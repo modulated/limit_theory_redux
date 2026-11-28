@@ -533,6 +533,32 @@ function LimitTheoryRedux:loadGame(slot)
     return true
 end
 
+--- Run a build (a new game, a load, a jump) a stage a frame behind the
+--- loading screen: `fn` runs as a coroutine, handing the frame back at each
+--- LoadingScreen.stage, so the screen keeps moving and its bar follows the
+--- work. Meanwhile the simulation and the scene's drawing wait
+--- (`buildTask`); onInput runs the next stage each frame.
+---@param fn function
+function LimitTheoryRedux:runBuild(fn)
+    self.buildTask = coroutine.create(fn)
+    self:stepBuild()
+end
+
+--- The build's next stage. An error in it is raised here, with the
+--- build's own traceback.
+function LimitTheoryRedux:stepBuild()
+    local task = self.buildTask
+    if not task then return end
+    LoadingScreen.inTask = true
+    local ok, problem = coroutine.resume(task)
+    LoadingScreen.inTask = false
+    if coroutine.status(task) == "dead" then self.buildTask = nil end
+    if not ok then
+        self.buildTask = nil
+        error(debug.traceback(task, tostring(problem)), 0)
+    end
+end
+
 --- A new game from the menu: the loading screen goes up, and the game is
 --- built behind it once it has been seen (`pendingStart`, onInput).
 ---@param seed any
@@ -558,14 +584,17 @@ end
 function LimitTheoryRedux:finishLoadGame()
     local pending = self.pendingLoad
     self.pendingLoad = nil
-    self.loading = true
-    self:startGame(pending.seed, pending.scenario, pending.state)
-    self.loading = false
-    LoadingScreen.finish()
-    local name = SaveGame.SLOT_NAMES[pending.slot] or pending.slot
-    self:notify(string.format("Loaded: %s%s", name,
-        pending.fromBackup and " (its last save was damaged: the one before it was loaded)" or ""),
-        pending.fromBackup and { 1.0, 0.7, 0.3 } or { 0.6, 0.9, 1.0 })
+    self:runBuild(function()
+        self.loading = true
+        self:startGame(pending.seed, pending.scenario, pending.state)
+        self.loading = false
+        -- A save in another system goes on to it (a jump, its own build)
+        if not self.jump then LoadingScreen.finish() end
+        local name = SaveGame.SLOT_NAMES[pending.slot] or pending.slot
+        self:notify(string.format("Loaded: %s%s", name,
+            pending.fromBackup and " (its last save was damaged: the one before it was loaded)" or ""),
+            pending.fromBackup and { 1.0, 0.7, 0.3 } or { 0.6, 0.9, 1.0 })
+    end)
 end
 
 --- Save into the autosave slot (on docking), quietly. Not while a save is
@@ -644,12 +673,17 @@ function LimitTheoryRedux:startGame(seed, scenario, load)
     end
     RenderCoreSystem:setDebugPhysics(self.world)
 
+    LoadingScreen.stage("Charting the galaxy", 0.10)
     self:createSkybox()
     self:resetGalaxy()
     -- A saved game: what the player owns and has done goes back before
     -- anything is built, so the ship is built in the saved hull
-    if load then SaveGame.restoreManagers(self, load) end
+    if load then
+        LoadingScreen.stage("Restoring your holdings", 0.18)
+        SaveGame.restoreManagers(self, load)
+    end
     self:buildScene()
+    LoadingScreen.stage("Taking the helm", 0.92)
 
     -- Player controller owns camera modes, input routing, and ship reference
     local orbit = Config.game.orbitCamera
@@ -763,18 +797,23 @@ end
 function LimitTheoryRedux:buildScene()
     self.sceneEntities = {}
     self.sceneConstructs = {}
+    LoadingScreen.stage("Forming the star system", 0.25)
     self:generateUniverse(self.scenario.ruleset or Scenarios.default.ruleset, self.seed)
+    LoadingScreen.stage("Fuelling your ship", 0.55)
     self:spawnPlayerShip()
+    LoadingScreen.stage("Building stations", 0.65)
     if self.scenario.stations ~= false then
         self:spawnStations()
     else
         self.stations = {}
     end
+    LoadingScreen.stage("Opening the gates", 0.75)
     self.jumpGates = {}
     if self.scenario.gates ~= false and self.scenario.stations ~= false then
         self:spawnJumpGates()
     end
     self.gateWatch = JumpGateSystem:watch(self.jumpGates)
+    LoadingScreen.stage("Ships under way", 0.82)
     self:populateSystem()
     -- The system's banner at the start of a game too
     self.systemBanner = self.galaxy and SYSTEM_BANNER_TIME or nil
@@ -4767,16 +4806,21 @@ function LimitTheoryRedux:finishJump()
     }
     UIViewInGame:setOverlayLines(nil)
 
+    LoadingScreen.stage("Crossing", 0.12)
     self.rng = RNG.Create(system.seed)
     self:createSkybox(system.seed)
     SystemMap3D:setSkybox(self.map3DState, self.skybox)
 
     self.sceneEntities = {}
     self.sceneConstructs = {}
+    LoadingScreen.stage("Forming " .. (system.name or "the system"), 0.25)
     self:generateUniverse(system.ruleset, system.seed)
+    LoadingScreen.stage("Building stations", 0.58)
     self:spawnStations()
+    LoadingScreen.stage("Opening the gates", 0.70)
     self:spawnJumpGates()
     self.gateWatch = JumpGateSystem:watch(self.jumpGates)
+    LoadingScreen.stage("Arriving", 0.78)
 
     if jump.arrival then
         -- A loaded game arriving where it was saved
@@ -4790,6 +4834,7 @@ function LimitTheoryRedux:finishJump()
     end
     self.player:setShip(self.playerShip)
     UIViewInGame:setPlayer(self.player)
+    LoadingScreen.stage("Ships under way", 0.86)
     self:populateSystem()
     self:collectSceneSystems()
 
@@ -5177,6 +5222,15 @@ end
 
 ---@param data EventData
 function LimitTheoryRedux:onRender(data)
+    -- A build under way: the scene is half made (no player controller yet,
+    -- say), so only the loading screen over it
+    if self.buildTask then
+        self:immediateUI(function()
+            Gui:draw()
+            LoadingScreen.draw()
+        end)
+        return
+    end
     if not self.playerShip then
         -- Menu phase: the background star system renders through the modern
         -- core first; the HmGui pages draw on top via Gui:draw below.
@@ -5299,8 +5353,15 @@ end
 
 ---@param data EventData
 function LimitTheoryRedux:onInput(data)
-    -- The flow and the flags it stands for agree (logged once if not)
-    if self.flow then self.flow:check(self) end
+    -- The flow and the flags it stands for agree (logged once if not; not
+    -- mid-build, when the flags are half set)
+    if self.flow and not self.buildTask then self.flow:check(self) end
+    -- A build under way (a new game, a load, a jump): its next stage, and
+    -- nothing else meanwhile
+    if self.buildTask then
+        self:stepBuild()
+        return
+    end
     -- A load waits a few frames between the old scene going and the saved one
     -- being built (loadGame); nothing else happens meanwhile
     if self.pendingLoad then
@@ -5314,8 +5375,10 @@ function LimitTheoryRedux:onInput(data)
         if self.pendingStart.frames <= 0 and LoadingScreen.ready() then
             local pending = self.pendingStart
             self.pendingStart = nil
-            self:startGame(pending.seed, pending.scenario)
-            LoadingScreen.finish()
+            self:runBuild(function()
+                self:startGame(pending.seed, pending.scenario)
+                LoadingScreen.finish()
+            end)
         end
         return
     end
@@ -5333,9 +5396,11 @@ function LimitTheoryRedux:onInput(data)
 
     if self.jump then
         self.jump.frames = self.jump.frames - 1
-        if self.jump.frames <= 0 and LoadingScreen.ready() then
-            self:finishJump()
-            LoadingScreen.finish()
+        if self.jump.frames <= 0 and LoadingScreen.ready() and not self.buildTask then
+            self:runBuild(function()
+                self:finishJump()
+                LoadingScreen.finish()
+            end)
         end
         return
     end
@@ -5546,7 +5611,7 @@ end
 
 ---@param data EventData
 function LimitTheoryRedux:onStateSim(data)
-    if not self.playerShip or self.jump then return end
+    if not self.playerShip or self.jump or self.buildTask then return end
     local dt = data:deltaTime()
 
     -- Static star system: skip orbital motion so bodies stay at their
@@ -5649,7 +5714,7 @@ end
 
 ---@param data EventData
 function LimitTheoryRedux:onStatePostSim(data)
-    if not self.playerShip then return end
+    if not self.playerShip or self.jump or self.buildTask then return end
     -- Projectiles, beams, expired effect lights
     Profiler.Begin('Sim.Weapons.PostUpdate')
     self.weaponCombat:postUpdate(data:deltaTime())

@@ -3,12 +3,16 @@ local DrawEx = require("UI.DrawEx")
 --- The loading screens: starting a new game, loading a save, jumping between
 --- systems.
 ---
---- Building a system is one long frame: whatever was drawn last stays on the
---- screen while it runs. So a screen is shown first (`show`) and held for a
---- moment (`ready` says when the work may start: it never just flashes);
---- the game then builds behind it, and `finish` fades it out over the new
---- scene. It is drawn over everything, menu or game (`draw`), and timed in
---- real time, not the game's.
+--- A screen is shown first (`show`) and held for a moment (`ready` says when
+--- the work may start: it never just flashes); the game then builds behind
+--- it, and `finish` fades it out over the new scene. It is drawn over
+--- everything, menu or game (`draw`), and timed in real time, not the game's.
+---
+--- The build runs a stage a frame (LimitTheoryRedux:runBuild, a coroutine):
+--- each stage says what it is and how far along the whole that is
+--- (`stage`), which hands the frame back, so the screen keeps moving and the
+--- bar follows the real work. It eases toward the stage reached and creeps
+--- on within a long one, never standing still; done, it fills and fades.
 ---
 --- What it shows: a starfield (streaking outward, a jump's warp, when
 --- jumping), the title and a subtitle in the destination's colour, a turning
@@ -73,7 +77,32 @@ function LoadingScreen.show(args)
         tip = TIPS[tipIndex],
         shown = TimeStamp.Now(),
         finished = nil,
+        target = 0.08,      -- how far the work is (0..1), from `stage`
+        stageAt = 0,        -- when that stage began (seconds since shown)
+        stageLabel = nil,
+        share = 0,          -- the bar as drawn, easing toward the target
+        drawnAt = 0,
     }
+end
+
+--- True while a build is running a stage at a time (set by the runner).
+LoadingScreen.inTask = false
+
+--- A stage of the work behind the screen: what it is, and how far along the
+--- whole it starts (0..1). Inside a running build it hands the frame back,
+--- so the screen is drawn before the stage runs; elsewhere it only notes it.
+---@param label string
+---@param progress number
+function LoadingScreen.stage(label, progress)
+    local c = LoadingScreen.current
+    if c and not c.finished then
+        c.stageLabel = label
+        c.target = math.max(c.target or 0, math.min(0.97, progress or 0))
+        c.stageAt = since(c.shown)
+    end
+    if LoadingScreen.inTask and coroutine.running() then
+        coroutine.yield()
+    end
 end
 
 --- Whether the work behind the screen may start: it has been up long enough.
@@ -157,16 +186,30 @@ function LoadingScreen.draw()
             Color(col[1], col[2], col[3], lit * alpha))
     end
 
-    -- Progress: it runs up toward full while held, and fills when done
+    -- Progress: toward the stage reached (`stage`), creeping on within it
+    -- so the bar never stands still, and full once done; eased, not jumped
     local barW = math.min(520, w * 0.5)
     local bx, by = cx - barW / 2, cy + 58
-    local share = c.finished and 1 or (1 - math.exp(-t / math.max(0.4, c.minTime * 0.9))) * 0.92
+    local dt = math.max(0, math.min(1.0, t - (c.drawnAt or 0)))
+    c.drawnAt = t
+    local goal
+    if c.finished then
+        goal = 1
+    else
+        local inStage = t - (c.stageAt or 0)
+        -- Within a stage: on toward a little past it, ever more slowly
+        goal = math.min(0.97, (c.target or 0) + 0.10 * (1 - math.exp(-inStage / 1.5)))
+    end
+    -- (never back: a stage may begin short of where the creep had got to)
+    local eased = (c.share or 0) + (goal - (c.share or 0)) * (1 - math.exp(-dt * (c.finished and 10 or 4)))
+    c.share = math.max(c.share or 0, eased)
+    local share = c.share
     DrawEx.SimpleRect(bx, by, barW, 4, Color(1, 1, 1, 0.12 * alpha))
     DrawEx.SimpleRect(bx, by, barW * share, 4, Color(col[1], col[2], col[3], 0.9 * alpha))
     -- A glint running along it
     local gx = bx + ((t * 0.7) % 1) * barW * share
     DrawEx.SimpleRect(gx - 12, by - 1, 24, 6, Color(1, 1, 1, 0.25 * alpha))
-    local step = c.finished and "Done"
+    local step = c.finished and "Done" or c.stageLabel
         or c.steps[math.min(#c.steps, math.floor(share / 0.92 * #c.steps) + 1)]
     DrawEx.TextAlpha(FONT, step, 12, 0, by + 10, w, 18, 0.75, 0.8, 0.88, alpha, 0.5, 0.5)
 
