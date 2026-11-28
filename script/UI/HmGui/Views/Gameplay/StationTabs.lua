@@ -1134,8 +1134,22 @@ function StationTabs.bounties(station, W, H)
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         txt(string.format("%s '%s'", c.tierName or "?", clip(c.callsign, 20)), F.HEAD_SEMI, 15, tc)
-        txt(c.revenge and "Hunting you" or (c.record and c.record.fleeing and "Running for a gate!" or "Hunt it: gold on the HUD"),
-            F.BODY, 12, c.record and c.record.fleeing and C.AMBER or C.DIM)
+        local where
+        if c.revenge then
+            where = "Hunting you"
+        elseif c.record and c.record.fleeing then
+            where = "Running for a gate!"
+        elseif c.systemId and c.systemId ~= g.currentSystemId then
+            local j = BountyBoard.jumpsBetween(g.galaxy, g.currentSystemId, c.systemId)
+            where = string.format("In %s, %s", c.systemName or "?", j and (j .. (j == 1 and " jump" or " jumps")) or "?")
+        else
+            where = "Here: on your HUD"
+        end
+        if c.expiresAt then
+            local left = math.max(0, c.expiresAt - (g.simTime or 0))
+            where = where .. string.format("  ·  %d:%02d left", math.floor(left / 60), math.floor(left % 60))
+        end
+        txt(where, F.BODY, 12, c.record and c.record.fleeing and C.AMBER or C.DIM)
         Gui:endContainer()
         if not c.revenge then
             Gui:beginStackContainer()
@@ -1206,6 +1220,9 @@ function StationTabs.bounties(station, W, H)
         Gui:endContainer()
     end
     pair("LURKING", o.area or "-")
+    local cfgB = Config.game.bounties
+    local limit = cfgB.time.base + cfgB.time.perTier * o.tier
+    pair("TIME", string.format("%d min to find it; it stays within %d jumps of here", math.floor(limit / 60), cfgB.range))
     pair("SHIP", string.format("%s, %d%% hull, %d%% shields", t.role == "pirateScout" and "Light raider" or "Gunship",
         math.floor((t.health or 1) * 100), math.floor((t.shield or 1) * 100)))
     pair("ESCORTS", (t.escorts or 0) == 0 and "none" or tostring(t.escorts))
@@ -1222,8 +1239,9 @@ function StationTabs.bounties(station, W, H)
         or string.format("%d%% chance of a Mk II fitting", math.floor(prize * 100)), C.TEXT)
     Gui:endContainer()
     rule()
-    StationFrame.para(detailW - 48, "Its voucher is lost if your ship is. A target that gets away, or kills you, comes "
-        .. "back a tier harder. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
+    StationFrame.para(detailW - 48, "Its voucher is lost if your ship is. Hurt, it may run through a gate: follow it, "
+        .. "you get more time. Out of range, or if it kills you, it comes back a tier harder. Let it go and the contract "
+        .. "just lapses. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
 
     if not g.playerBattery then
         Gui:beginHorizontalContainer()

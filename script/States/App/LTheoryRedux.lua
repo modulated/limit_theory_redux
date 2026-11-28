@@ -3323,7 +3323,11 @@ function LimitTheoryRedux:updateSensors(dt)
             entry.hidden = hidden
         end
     end
-    local void, escaped = BountyBoard:voidGone()
+    local void, escaped, followed = BountyBoard:voidGone(self)
+    for _, k in ipairs(followed) do
+        self:notify(string.format("'%s' fled to %s: follow it through the gate (contract +%d s).", k.callsign,
+            k.systemName or "?", Config.game.bounties.chaseBonus or 0), { 1.0, 0.8, 0.35 })
+    end
     for _, gone in ipairs(void) do
         self:notify(string.format("Bounty contract void: '%s' is gone.", gone), { 0.75, 0.75, 0.75 })
     end
@@ -3414,6 +3418,8 @@ function LimitTheoryRedux:populateSystem()
     end
     -- The player's own ships in this system, back at their posts
     self:spawnPlayerForces()
+    -- Bounty targets in this system: built where they were
+    BountyBoard:enterSystem(self)
 end
 
 --- A new game or a regenerated one starts in a new galaxy, in its first
@@ -3652,15 +3658,14 @@ function LimitTheoryRedux:destroyScene(keepShip)
         self.weaponCombat:clear()
     end
     EnginePlumeSystem:clear()
+    -- Bounty targets remembered (where, how hurt) before their ships go
+    BountyBoard:leaveSystem(self)
     if self.npcs then
         self.npcs:clear()
     end
     self.forceRecords = {}
-    -- The bounty board is the system's: its contracts end with it (the
-    -- vouchers, commendations and nemeses are the player's, and stay)
-    if #BountyBoard.contracts > 0 and self.playerShip then
-        self:notify("Bounty contracts end on leaving the system.", { 0.75, 0.75, 0.75 })
-    end
+    -- The board's offers are the system's; the contracts go on (their
+    -- targets remembered above)
     BountyBoard:resetSystem()
     for _, n in pairs(BountyBoard.nemeses) do n.posted = nil end
     -- Canisters float in this system's space, and go with it
@@ -5377,6 +5382,20 @@ function LimitTheoryRedux:drawNavigation()
                 color = { 0.55, 0.55, 0.8 } })
         end
     end
+    -- Bounty targets in other systems: where, how far, how long is left
+    for _, k in ipairs(BountyBoard.contracts) do
+        if not k.revenge and k.systemId and k.systemId ~= self.currentSystemId and k.expiresAt then
+            local jumps = BountyBoard.jumpsBetween(self.galaxy, self.currentSystemId, k.systemId)
+            local left = math.max(0, k.expiresAt - (self.simTime or 0))
+            local tc = BountyBoard.tierColor(k.tier)
+            table.insert(lines, {
+                text = string.format("%s '%s'  ·  in %s, %s  ·  %d:%02d left", k.tierName or "Bounty", k.callsign,
+                    k.systemName or "?", jumps and string.format("%d jump%s", jumps, jumps == 1 and "" or "s") or "?",
+                    math.floor(left / 60), math.floor(left % 60)),
+                color = { tc[1], tc[2], tc[3] },
+            })
+        end
+    end
     if self.gateSpool then
         local sp = self.gateSpool
         table.insert(lines, {
@@ -5875,6 +5894,8 @@ function LimitTheoryRedux:onStateSim(data)
     self:updateMining(dt)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
+    -- Contracts run out; targets elsewhere may move on
+    for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end
     -- A ship the refit screen asked for: the rebuild happens here, not inside
     -- the screen's own draw
     self:processShipChange()

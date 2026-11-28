@@ -1,4 +1,5 @@
 local DrawEx = require("UI.DrawEx")
+local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local MapLabels = require("UI.MapLabels")
 local MapFrame = require("UI.MapFrame")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
@@ -194,6 +195,14 @@ function GalaxyMap:draw(state, x, y, sx, sy)
         end
     end
 
+    -- Where the bounty contracts' targets are (the hardest one per system)
+    local bountyIn = {}
+    for _, k in ipairs(BountyBoard.contracts) do
+        if k.systemId and not k.revenge and (not bountyIn[k.systemId] or k.tier > bountyIn[k.systemId].tier) then
+            bountyIn[k.systemId] = k
+        end
+    end
+
     -- Systems; their names are placed after the loop, clear of each other
     local labels = MapLabels.begin()
     for _, system in ipairs(galaxy.systems) do
@@ -213,6 +222,12 @@ function GalaxyMap:draw(state, x, y, sx, sy)
             end
             if system.id == state.selectedId then
                 DrawEx.Ring(px, py, size + 9, COLORS.selected, true)
+            end
+            -- A bounty contract's target is here: a ring in its difficulty's colour
+            local hunted = bountyIn[system.id]
+            if hunted then
+                local tc = BountyBoard.tierColor(hunted.tier)
+                DrawEx.Ring(px, py, size + 14, { r = tc[1], g = tc[2], b = tc[3], a = 0.9 }, false)
             end
             local label = system.name
             if system.id == state.currentId then label = label .. "  (you are here)" end

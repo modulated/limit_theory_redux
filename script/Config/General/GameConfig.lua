@@ -722,6 +722,23 @@ Config.game = {
         },
         -- The tiers a system's board posts, by its hostility level
         tiersByHostility = { [0] = { 1, 2 }, [1] = { 1, 2 }, [2] = { 1, 3 }, [3] = { 2, 5 }, [4] = { 3, 6 } },
+        -- Across systems: a contract is the target's record, not its ship,
+        -- so it lasts through jumps. It runs `time.base + time.perTier x
+        -- tier` seconds (game time), then lapses (no penalty). Its target
+        -- stays within `range` jumps of the system that posted it: fleeing
+        -- through a gate it waits, hurt, in the next system (the contract
+        -- gaining `chaseBonus` seconds), unless that is beyond `range` --
+        -- then it got away (a nemesis). While the player is elsewhere it may
+        -- move on to a neighbouring system in range: every `wander.interval`
+        -- seconds, a `wander.chance` of it. Boards post targets up to
+        -- `postRange` jumps away (`postHereChance` of them in the system).
+        time         = { base = 900, perTier = 180 },
+        chaseBonus   = 240,
+        range        = 2,
+        postRange    = 2,
+        postHereChance = 0.6,
+        wander       = { interval = 300, chance = 0.35 },
+        warnAt       = 90,   -- a word when this many seconds are left
         -- A nemesis is posted on a board this often (each refresh, if not already)
         nemesisPostChance = 0.5,
         -- The requisitions: Mk II fittings for commendations, by kind

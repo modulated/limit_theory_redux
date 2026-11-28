@@ -90,6 +90,7 @@ end
 --- A new game: nothing posted, nothing owed, no one remembering.
 function BountyBoard:reset()
     self:resetSystem()
+    self.contracts = {}
     self.vouchers = {}
     self.commendations = 0
     self.notoriety = 0
@@ -97,11 +98,75 @@ function BountyBoard:reset()
     self.nemeses = {}
 end
 
---- A jump: the board is the system's.
+--- A jump: the board is the system's (the contracts are the player's, and
+--- go on: `leaveSystem`).
 function BountyBoard:resetSystem()
     self.offers = {}
-    self.contracts = {}
 end
+
+------------------------------------------------------------------------------
+-- Systems and jumps
+
+--- How many jumps between two systems through the gate network (nil when
+--- unreachable).
+---@param galaxy table
+---@param a integer
+---@param b integer
+---@return integer|nil
+function BountyBoard.jumpsBetween(galaxy, a, b)
+    if not galaxy or not a or not b then return nil end
+    if a == b then return 0 end
+    local seen, frontier, hops = { [a] = true }, { a }, 0
+    while #frontier > 0 do
+        hops = hops + 1
+        local nextFrontier = {}
+        for _, id in ipairs(frontier) do
+            local system = galaxy.systems[id]
+            for _, linkId in ipairs(system and system.links or {}) do
+                local link = galaxy.links[linkId]
+                local other = link.a == id and link.b or link.a
+                if other == b then return hops end
+                if not seen[other] then
+                    seen[other] = true
+                    nextFrontier[#nextFrontier + 1] = other
+                end
+            end
+        end
+        frontier = nextFrontier
+    end
+    return nil
+end
+
+--- The systems next to one.
+---@return integer[]
+function BountyBoard.neighbours(galaxy, id)
+    local out = {}
+    local system = galaxy and galaxy.systems[id]
+    for _, linkId in ipairs(system and system.links or {}) do
+        local link = galaxy.links[linkId]
+        out[#out + 1] = link.a == id and link.b or link.a
+    end
+    return out
+end
+
+--- The systems within `range` jumps of one (itself included).
+---@return integer[]
+function BountyBoard.within(galaxy, id, range)
+    local out = {}
+    if not galaxy then return { id } end
+    for other in pairs(galaxy.systems) do
+        local j = BountyBoard.jumpsBetween(galaxy, id, other)
+        if j and j <= range then out[#out + 1] = other end
+    end
+    table.sort(out)
+    return out
+end
+
+local function systemName(game, id)
+    local system = game.galaxy and game.galaxy.systems[id]
+    return system and system.name or "?"
+end
+BountyBoard.systemName = systemName
 
 ------------------------------------------------------------------------------
 -- The board
@@ -112,8 +177,6 @@ end
 function BountyBoard:refresh(game)
     if not game.npcs or not game.npcs.places then return end
     local c = cfg()
-    local _, hostility = game:currentHostility()
-    local range = c.tiersByHostility[hostility or 1] or { 1, 2 }
 
     -- A nemesis, if one is not already posted or hunted here
     if #self.offers < c.maxOffers and random():getUniform() < (c.nemesisPostChance or 0.5) then
@@ -128,16 +191,46 @@ function BountyBoard:refresh(game)
             end
         end
     end
-    while #self.offers < c.maxOffers do
-        if not self:post(game, random():getInt(range[1], range[2]), newCallsign(self)) then break end
+    -- The rest: here, or a system within reach of here, of the tiers that
+    -- system posts
+    local here = game.currentSystemId
+    local nearby = BountyBoard.within(game.galaxy, here, c.postRange or 0)
+    local away = {}
+    for _, id in ipairs(nearby) do if id ~= here then away[#away + 1] = id end end
+    local tries = 0
+    while #self.offers < c.maxOffers and tries < 10 do
+        tries = tries + 1
+        local where = here
+        if #away > 0 and random():getUniform() > (c.postHereChance or 0.6) then
+            where = away[random():getInt(1, #away)]
+        end
+        local system = game.galaxy and game.galaxy.systems[where]
+        local hostility = system and system.hostility
+        if where == here then
+            local _, h = game:currentHostility()
+            hostility = h
+        end
+        local range = c.tiersByHostility[hostility or 1] or { 1, 2 }
+        self:post(game, random():getInt(range[1], range[2]), newCallsign(self), nil, where)
     end
 end
 
---- Put an offer up: where the target lurks, its tier, its worth.
+--- Put an offer up: where the target lurks (here, or another system: it is
+--- placed there when the player arrives), its tier, its worth.
+---@param where integer|nil the system (default here)
 ---@return table|nil offer
-function BountyBoard:post(game, tierIndex, callsign, nemesis)
-    local spot = game.npcs:startingSpot("pirate")
-    if not spot then return nil end
+function BountyBoard:post(game, tierIndex, callsign, nemesis, where)
+    local here = game.currentSystemId
+    where = where or here
+    local spot, area
+    if where == here then
+        spot = game.npcs:startingSpot("pirate")
+        if not spot then return nil end
+        area = game:areaOf(spot)
+    else
+        local jumps = BountyBoard.jumpsBetween(game.galaxy, here, where) or 0
+        area = string.format("in %s, %d jump%s away", systemName(game, where), jumps, jumps == 1 and "" or "s")
+    end
     local t = BountyBoard.tier(tierIndex)
     local offer = {
         tier = tierIndex,
@@ -146,7 +239,8 @@ function BountyBoard:post(game, tierIndex, callsign, nemesis)
         kind = nemesis and "Nemesis" or (t.role == "pirateScout" and "Pirate scout" or "Pirate"),
         reward = t.credits,
         spot = spot,
-        area = game:areaOf(spot),
+        area = area,
+        systemId = where,
         nemesis = nemesis,
     }
     self.offers[#self.offers + 1] = offer
@@ -161,15 +255,126 @@ function BountyBoard:accept(offer, game)
     if #self.contracts >= cfg().maxContracts then return false, "you have as many contracts as you can work" end
     for i, o in ipairs(self.offers) do
         if o == offer then
-            local record = game and game:spawnBountyTarget(offer)
-            if not record then return false, "the target could not be found" end
+            local here = game and game.currentSystemId
+            offer.systemId = offer.systemId or here
+            offer.homeId = here
+            offer.systemName = systemName(game, offer.systemId)
+            local c = cfg()
+            offer.expiresAt = (game.simTime or 0) + c.time.base + c.time.perTier * offer.tier
+            offer.wanderTimer = c.wander.interval
+            offer.hull = 1
+            -- In this system: built now; elsewhere, when the player gets there
+            if offer.systemId == here then
+                local record = game:spawnBountyTarget(offer)
+                if not record then return false, "the target could not be found" end
+                offer.record = record
+            end
             table.remove(self.offers, i)
-            offer.record = record
             self.contracts[#self.contracts + 1] = offer
             return true
         end
     end
     return false, "the offer is gone"
+end
+
+--- Arriving in a system: the targets of the contracts here are built,
+--- where they were (or near the gate they came through), as hurt as they
+--- were.
+---@param game table
+function BountyBoard:enterSystem(game)
+    local here = game.currentSystemId
+    for _, c in ipairs(self.contracts) do
+        if c.systemId == here and not c.record and not c.revenge then
+            local spot = c.spot
+            if not spot and c.arrivedFrom and game.gateWatch then
+                -- Through the gate it fled by: waiting a little way out
+                local JumpGateSystem = require("Modules.Navigation.Systems.JumpGateSystem")
+                local gate = JumpGateSystem:gateTo(game.gateWatch, c.arrivedFrom)
+                if gate then spot = game.npcs:near(gate.position, gate.radius * 6) end
+            end
+            c.spot = spot or game.npcs:startingSpot("pirate")
+            if c.spot then
+                c.record = game:spawnBountyTarget(c)
+                if c.record and (c.hull or 1) < 1 then
+                    local CoreComponents = require("Modules.Core.Components")
+                    local health = c.record.entity:get(CoreComponents.Health)
+                    if health then health:setCurrentHealth(health:getMaxHealth() * math.max(0.05, c.hull)) end
+                end
+            end
+        end
+    end
+end
+
+--- Leaving a system: each target here is remembered where it is and how
+--- hurt (its ship goes with the scene). A revenge hunt ends.
+---@param game table
+function BountyBoard:leaveSystem(game)
+    local CoreComponents = require("Modules.Core.Components")
+    for i = #self.contracts, 1, -1 do
+        local c = self.contracts[i]
+        local r = c.record
+        if c.revenge then
+            table.remove(self.contracts, i)
+        elseif r and not r.dead and not r.removed and r.entity:isValid() then
+            local p = r.body and r.body:getPos()
+            if p then c.spot = { x = p.x, y = p.y, z = p.z } end
+            local health = r.entity:get(CoreComponents.Health)
+            if health and health:getMaxHealth() > 0 then c.hull = health:getCurrentHealth() / health:getMaxHealth() end
+        end
+        c.record = nil
+    end
+end
+
+--- Each simulation step: contracts run out of time; targets the player is
+--- not near may move on to a neighbouring system in range. Returns what to
+--- tell the player: { text, color } each.
+---@param game table
+---@param dt number
+---@return table[]
+function BountyBoard:update(game, dt)
+    local out = {}
+    local now = game.simTime or 0
+    local c = cfg()
+    for i = #self.contracts, 1, -1 do
+        local k = self.contracts[i]
+        if not k.revenge and k.expiresAt then
+            local left = k.expiresAt - now
+            if left <= 0 then
+                table.remove(self.contracts, i)
+                out[#out + 1] = { text = string.format("Contract on '%s' lapsed: the trail went cold.", k.callsign),
+                    color = { 0.75, 0.75, 0.75 } }
+            else
+                if left <= (c.warnAt or 90) and not k.warned then
+                    k.warned = true
+                    out[#out + 1] = { text = string.format("Contract on '%s': %d seconds left.", k.callsign,
+                        math.floor(left)), color = { 1.0, 0.75, 0.35 } }
+                end
+                -- Not in the player's system: it may move on
+                if k.systemId ~= game.currentSystemId and game.galaxy then
+                    k.wanderTimer = (k.wanderTimer or c.wander.interval) - dt
+                    if k.wanderTimer <= 0 then
+                        k.wanderTimer = c.wander.interval
+                        if random():getUniform() < c.wander.chance then
+                            local options = {}
+                            for _, n in ipairs(BountyBoard.neighbours(game.galaxy, k.systemId)) do
+                                local j = BountyBoard.jumpsBetween(game.galaxy, k.homeId or n, n)
+                                if j and j <= c.range then options[#options + 1] = n end
+                            end
+                            if #options > 0 then
+                                k.arrivedFrom = k.systemId
+                                k.systemId = options[random():getInt(1, #options)]
+                                k.systemName = systemName(game, k.systemId)
+                                k.spot = nil
+                                out[#out + 1] = { text = string.format("Word is '%s' has moved on to %s.", k.callsign,
+                                    k.systemName), color = { 1.0, 0.82, 0.4 } }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
 end
 
 --- Give a contract up (its target flies on, and goes with the system).
@@ -369,24 +574,45 @@ function BountyBoard:topNemesis()
     return best
 end
 
---- Contracts whose ship is gone: an escape (it reached a gate) promotes it
---- to a nemesis; any other end (someone else's kill) makes it void.
---- Returns the callsigns of each.
----@return string[] void, table[] escaped (nemeses)
-function BountyBoard:voidGone()
-    local void, escaped = {}, {}
+--- Contracts whose ship is gone from this system: killed by someone else
+--- (void); out through a gate (followed to the next system if in range,
+--- else it got away: a nemesis).
+---@param game table
+---@return string[] void, table[] escaped (nemeses), table[] followed (contracts)
+function BountyBoard:voidGone(game)
+    local void, escaped, followed = {}, {}, {}
+    local c = cfg()
+    local CoreComponents = require("Modules.Core.Components")
     for i = #self.contracts, 1, -1 do
-        local c = self.contracts[i]
-        if c.record.removed or c.record.dead then
+        local k = self.contracts[i]
+        local r = k.record
+        if r and r.dead then
+            -- Killed, and not by the player (their kill is claimed first)
             table.remove(self.contracts, i)
-            if c.record.escaped then
-                escaped[#escaped + 1] = self:promote(c, "escaped")
+            void[#void + 1] = k.callsign
+        elseif r and r.removed then
+            -- Out through a gate: on to the next system if it is in range,
+            -- hurt as it was, the contract a little longer for the chase
+            local dest = r.leftVia and r.leftVia.destination and r.leftVia.destination.id
+            local jumps = dest and game and BountyBoard.jumpsBetween(game.galaxy, k.homeId or dest, dest)
+            if dest and jumps and jumps <= c.range and not k.revenge then
+                k.arrivedFrom = game.currentSystemId
+                k.systemId = dest
+                k.systemName = systemName(game, dest)
+                k.spot = nil
+                k.expiresAt = (k.expiresAt or 0) + (c.chaseBonus or 0)
+                local health = r.entity:isValid() and r.entity:get(CoreComponents.Health)
+                if health and health:getMaxHealth() > 0 then k.hull = health:getCurrentHealth() / health:getMaxHealth() end
+                k.record = nil
+                followed[#followed + 1] = k
             else
-                void[#void + 1] = c.callsign
+                -- Beyond reach: it got away
+                table.remove(self.contracts, i)
+                escaped[#escaped + 1] = self:promote(k, "escaped")
             end
         end
     end
-    return void, escaped
+    return void, escaped, followed
 end
 
 ------------------------------------------------------------------------------
@@ -397,6 +623,18 @@ function BountyBoard:snapshot()
     local nemeses = {}
     for name, n in pairs(self.nemeses) do
         nemeses[#nemeses + 1] = { callsign = name, tier = n.tier, escapes = n.escapes, wins = n.wins }
+    end
+    local contracts = {}
+    for _, k in ipairs(self.contracts) do
+        if not k.revenge then
+            contracts[#contracts + 1] = {
+                callsign = k.callsign, tier = k.tier, kind = k.kind, reward = k.reward,
+                systemId = k.systemId, systemName = k.systemName, homeId = k.homeId,
+                arrivedFrom = k.arrivedFrom, expiresAt = k.expiresAt, hull = k.hull,
+                spot = k.spot and { x = k.spot.x, y = k.spot.y, z = k.spot.z } or nil,
+                nemesis = k.nemesis and k.nemesis.callsign or nil,
+            }
+        end
     end
     local vouchers = {}
     for _, v in ipairs(self.vouchers) do
@@ -409,6 +647,7 @@ function BountyBoard:snapshot()
         notoriety = self.notoriety,
         kills = self.kills,
         nemeses = nemeses,
+        contracts = contracts,
     }
 end
 
@@ -430,6 +669,19 @@ function BountyBoard:restore(state)
             self.nemeses[n.callsign] = { callsign = n.callsign, tier = tonumber(n.tier) or 1,
                 escapes = tonumber(n.escapes) or 0, wins = tonumber(n.wins) or 0 }
         end
+    end
+    -- The contracts under way (built when the player is in their system)
+    for _, k in ipairs(state.contracts or {}) do
+        local tier = tonumber(k.tier) or 1
+        self.contracts[#self.contracts + 1] = {
+            callsign = k.callsign, tier = tier, tierName = BountyBoard.tier(tier).name, kind = k.kind,
+            reward = tonumber(k.reward) or BountyBoard.tier(tier).credits,
+            systemId = tonumber(k.systemId), systemName = k.systemName, homeId = tonumber(k.homeId),
+            arrivedFrom = tonumber(k.arrivedFrom), expiresAt = tonumber(k.expiresAt), hull = tonumber(k.hull) or 1,
+            spot = k.spot and { x = tonumber(k.spot.x), y = tonumber(k.spot.y), z = tonumber(k.spot.z) } or nil,
+            nemesis = k.nemesis and self.nemeses[k.nemesis] or nil,
+            wanderTimer = cfg().wander.interval,
+        }
     end
 end
 
