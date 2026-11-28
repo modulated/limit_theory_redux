@@ -751,6 +751,51 @@ Config.game = {
         },
     },
 
+    -- Station contracts (Modules/Economy/Managers/ContractBoard.lua): what a
+    -- station asks of the player. Each station's board posts
+    -- `offersPerStation`, drawn afresh every `refresh` seconds:
+    --   courier   carry sealed cargo to a station up to `range` jumps away;
+    --             a deposit (`collateral` x the reward) is held until it is
+    --             delivered, and lost with the cargo or the deadline
+    --   procure   bring N of a good this station's lines use, here
+    --   mining    bring N of an ore here; one this system's belts do not
+    --             have pays a rare premium
+    --   escort    see a named trader safely to another station or out
+    --             through a gate; pirates ambush it on the way. It keeps
+    --             pace with the player while they stay close and waits
+    --             while they do not
+    -- Rewards are paid on delivery (escorts on arrival), with standing with
+    -- the station's owner. Deadlines in game seconds.
+    contracts = {
+        offersPerStation = 4,
+        refresh          = 600,
+        maxActive        = 5,
+        range            = 2,
+        weights          = { courier = 3, procure = 3, mining = 2, escort = 2 },
+        standing         = 0.03,
+        courier = {
+            packages   = { 2, 12 },      -- 5 t each
+            base       = 1000, perJump = 1200, perTonne = 25,
+            collateral = 2.0,           -- the deposit, times the reward
+            time       = { base = 480, perJump = 360 },
+        },
+        procure = { value = { 2000, 15000 }, premium = { 1.25, 1.6 }, time = { 720, 1500 } },
+        mining = {
+            units = { 20, 120 },
+            localPremium = { 1.2, 1.35 }, rarePremium = { 1.6, 2.2 },
+            time = { 900, 1800 },
+        },
+        escort = {
+            base         = 1500, perAmbush = 1500,
+            ambushes     = { 1, 2 },     -- one more in contested and lawless space
+            pirates      = { 1, 3 },     -- per ambush
+            traderHealth = 3.0,          -- the convoy ship's hull and shields, times a trader's
+            leash        = 12,           -- it keeps pace while the player is this near (or
+            leashSeconds = 2.5,          -- this many seconds of the player's travel)
+            time         = 1200,
+        },
+    },
+
     -- The action bar (Modules/Constructs/Managers/ActionBar.lua): how many
     -- slots, on the number keys from 1
     actionBar = {

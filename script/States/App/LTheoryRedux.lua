@@ -61,6 +61,8 @@ local PlayerStations = require('Modules.Economy.Managers.PlayerStations')
 local ActionBar = require('Modules.Constructs.Managers.ActionBar')
 local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
+local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
+local Actions = require('Modules.NPC.Actions')
 local PlayerForces = require('Modules.Economy.Managers.PlayerForces')
 local LootSystem = require('Modules.Economy.Systems.LootSystem')
 local LootData = require('Shared.Data.LootData')
@@ -1515,6 +1517,14 @@ function LimitTheoryRedux:dockPlayer(dock)
             self:notify(string.format("%d bounty voucher(s) cashed: +%s, +%d commendations, security standing +%.2f",
                 paid.count, PlayerWallet.format(paid.credits), paid.commendations, paid.standing), { 1.0, 0.85, 0.35 })
         end
+    end
+    -- Station contracts to hand in here
+    local due = 0
+    for _, k in ipairs(ContractBoard.contracts) do
+        if ContractBoard:canDeliver(self, dock, k) then due = due + 1 end
+    end
+    if due > 0 then
+        self:notify(string.format("%d contract(s) can be handed in here: the Contracts tab.", due), { 0.45, 0.95, 0.6 })
     end
     self:recordMarketIntel()
     -- The station's own screen: its market, its production and the way out
@@ -3024,6 +3034,31 @@ function LimitTheoryRedux:drawRadialGuides(w, h, font)
                 { r = tc[1], g = tc[2], b = tc[3], a = 1.0 }, 1.15)
         end
     end
+    -- Station contracts: the trader under escort, the station to deliver to
+    local docksByKey
+    for _, k in ipairs(ContractBoard.contracts) do
+        local kc = ContractBoard.kindColor(k.kind)
+        local color = { r = kc[1], g = kc[2], b = kc[3], a = 1.0 }
+        local r = k.record
+        if r and not r.dead and not r.removed and not (r.pilot and r.pilot.docked) then
+            add(r.entity, string.format("Convoy '%s'", k.convoy or "?"), color, 1.1)
+        elseif k.kind ~= "escort" then
+            local key = k.kind == "courier" and k.destKey or k.issuerKey
+            local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+            if system == self.currentSystemId then
+                if not docksByKey then
+                    docksByKey = {}
+                    for _, d in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+                        if d.key then docksByKey[d.key] = d end
+                    end
+                end
+                local d = docksByKey[key]
+                if d then
+                    add(d.entity, string.format("%s: %s", ContractBoard.KIND_NAMES[k.kind], d.label or "?"), color, 0.95)
+                end
+            end
+        end
+    end
     for _, entry in ipairs(self.targets or {}) do
         add(entry.entity, entry.name or "Target", { r = 1.0, g = 0.35, b = 0.3, a = 0.9 }, 1.0)
     end
@@ -3217,6 +3252,127 @@ function LimitTheoryRedux:onBountyFleeing(record, gate)
     if not contract then return end
     self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
         gate.destination and gate.destination.name or "?"), { 1.0, 0.7, 0.3 })
+end
+
+--- An escort contract's trader, launched from the station that posted it,
+--- bound for its destination (Actions.Convoy, paced by updateEscorts).
+---@param offer table the contract
+---@param dock table the station's dock place
+---@return table|nil record
+function LimitTheoryRedux:spawnConvoy(offer, dock)
+    if not self.npcs or not self.npcs.places then return nil end
+    local places, t = self.npcs.places, offer.escortTo
+    local to
+    if t.kind == "station" then
+        for _, d in ipairs(places.docks or {}) do
+            if d.key == t.key then to = { position = self.npcs:dockingPoint(d), dock = d } end
+        end
+    else
+        for _, g in ipairs(places.gates or {}) do
+            if g.destination and g.destination.id == t.gateTo then to = { position = g.position, gate = g } end
+        end
+    end
+    if not to then return nil end
+    local ec = Config.game.contracts.escort
+    local base = Config.game.npc.roles.trader
+    self.convoyRng = self.convoyRng or RNG.Create((self.seed or 1) + 173)
+    local start = self.npcs:dockingPoint(dock)
+    local record = self.npcs:spawn("trader", start, self.convoyRng:get64(), {
+        maxHealth = base.maxHealth * ec.traderHealth,
+        maxShield = (base.maxShield or 0) * ec.traderHealth,
+    })
+    if not record then return nil end
+    record.label = string.format("Convoy '%s'", offer.convoy)
+    record.labelEntry.label = record.label
+    -- The route split into stretches, an ambush at the end of some of them
+    local marks = {}
+    for i = 1, offer.ambushes do
+        marks[i] = 0.2 + 0.6 * (i - 0.5 + (self.convoyRng:getUniform() - 0.5) * 0.6) / offer.ambushes
+    end
+    table.sort(marks)
+    local dx, dy, dz = to.position.x - start.x, to.position.y - start.y, to.position.z - start.z
+    record.convoy = {
+        contract = offer, total = math.sqrt(dx * dx + dy * dy + dz * dz), marks = marks, nextMark = 1,
+        hold = true, speed = base.maxSpeed, ambushers = {},
+    }
+    record.pilot:clearActions(record)
+    record.pilot:pushAction(Actions.Convoy(to))
+    return record
+end
+
+--- Each step: the escorted traders' pace (the escort's speed while close,
+--- waiting while not), the ambushes on their way, and how they end.
+---@param dt number
+function LimitTheoryRedux:updateEscorts(dt)
+    local ec = Config.game.contracts.escort
+    for _, k in ipairs(ContractBoard.contracts) do
+        local record = k.record
+        local c = record and record.convoy
+        if c and not k.over then
+            local ended
+            if record.dead or record.removed and not c.arrived then
+                ended = "lost"
+            elseif c.arrived then
+                ended = "arrived"
+            end
+            if ended == "lost" then
+                k.over = true
+                ContractBoard:finish(k, false)
+                Reputation:modify(Factions.Trader or "trader", -Config.game.contracts.standing)
+                self:notify(string.format("'%s' was destroyed. The escort contract failed.", k.convoy), { 1.0, 0.4, 0.3 })
+            elseif ended == "arrived" then
+                k.over = true
+                PlayerWallet:add(k.reward, "Escort contract")
+                ContractBoard:finish(k, true)
+                self:notify(string.format("'%s' arrived safely: +%s.", k.convoy, PlayerWallet.format(k.reward)),
+                    { 0.45, 0.95, 0.6 })
+            else
+                -- Pace: as fast as the escort, while it is close
+                local ship = self.playerShip
+                local rb = ship and ship:get(PhysicsComponents.RigidBody)
+                local speed = rb and rb:getRigidBody():getSpeed() or 0
+                local d = math.huge
+                if ship and not self.docked and not self.playerDead then
+                    local p, q = ship:get(PhysicsComponents.Transform):getPos(), record.body:getPos()
+                    d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2)
+                end
+                local leash = math.max(ec.leash, speed * ec.leashSeconds)
+                -- Ambushers still about hold it up
+                local alive = 0
+                for _, a in ipairs(c.ambushers) do
+                    if not a.dead and not a.removed then alive = alive + 1 end
+                end
+                if c.ambushed and alive == 0 then
+                    c.ambushed = false
+                    self:notify(string.format("The ambush on '%s' is beaten off.", k.convoy), { 0.45, 0.95, 0.6 })
+                end
+                c.hold = d > leash or alive > 0
+                c.speed = math.max(Config.game.npc.roles.trader.maxSpeed, speed)
+                if not c.hold and c.waitingSaid then c.waitingSaid = nil end
+                if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 3 then
+                    c.waitingSaid = true
+                    self:notify(string.format("'%s' is waiting for its escort.", k.convoy), { 0.75, 0.85, 1.0 })
+                end
+                -- Its next ambush, at its mark along the way
+                local mark = c.marks[c.nextMark]
+                if mark and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                    c.nextMark = c.nextMark + 1
+                    c.ambushed = true
+                    local q = record.body:getPos()
+                    local n = self.convoyRng:getInt(ec.pirates[1], ec.pirates[2])
+                    for _ = 1, n do
+                        local pirate = self.npcs:spawn("pirate", self.npcs:near(q, 3.0), self.convoyRng:get64())
+                        if pirate then
+                            pirate.pilot:clearActions(pirate)
+                            pirate.pilot:pushAction(Actions.Attack(record.entity))
+                            c.ambushers[#c.ambushers + 1] = pirate
+                        end
+                    end
+                    self:notify(string.format("Pirates ambush '%s'!", k.convoy), { 1.0, 0.45, 0.3 })
+                end
+            end
+        end
+    end
 end
 
 --- The pirates come for a notorious player (Config.game.bounties.revenge):
@@ -3420,6 +3576,7 @@ function LimitTheoryRedux:populateSystem()
     self:spawnPlayerForces()
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
+    ContractBoard:enterSystem(self)
 end
 
 --- A new game or a regenerated one starts in a new galaxy, in its first
@@ -3431,6 +3588,7 @@ function LimitTheoryRedux:resetGalaxy()
     self.jump = nil
     Reputation:reset()
     BountyBoard:reset()
+    ContractBoard:reset()
     self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
@@ -3660,6 +3818,8 @@ function LimitTheoryRedux:destroyScene(keepShip)
     EnginePlumeSystem:clear()
     -- Bounty targets remembered (where, how hurt) before their ships go
     BountyBoard:leaveSystem(self)
+    -- An escort under way here ends with the system
+    for _, m in ipairs(ContractBoard:leaveSystem(self)) do self:notify(m.text, m.color) end
     if self.npcs then
         self.npcs:clear()
     end
@@ -5396,6 +5556,23 @@ function LimitTheoryRedux:drawNavigation()
             })
         end
     end
+    -- Station contracts to finish in other systems, and their time
+    for _, k in ipairs(ContractBoard.contracts) do
+        local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+        if system and system ~= self.currentSystemId and k.expiresAt then
+            local jumps = BountyBoard.jumpsBetween(self.galaxy, self.currentSystemId, system)
+            local left = math.max(0, k.expiresAt - (self.simTime or 0))
+            local kc = ContractBoard.kindColor(k.kind)
+            local s = self.galaxy and self.galaxy.systems[system]
+            table.insert(lines, {
+                text = string.format("%s  ·  %s in %s, %s  ·  %d:%02d left", ContractBoard.KIND_NAMES[k.kind],
+                    (k.kind == "courier" and k.destLabel or k.issuerLabel) or "?", s and s.name or "?",
+                    jumps and string.format("%d jump%s", jumps, jumps == 1 and "" or "s") or "?",
+                    math.floor(left / 60), math.floor(left % 60)),
+                color = { kc[1], kc[2], kc[3] },
+            })
+        end
+    end
     if self.gateSpool then
         local sp = self.gateSpool
         table.insert(lines, {
@@ -5896,6 +6073,9 @@ function LimitTheoryRedux:onStateSim(data)
     self:updateRevenge(dt)
     -- Contracts run out; targets elsewhere may move on
     for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end
+    -- Station contracts run out; escorted traders keep pace and get ambushed
+    for _, m in ipairs(ContractBoard:update(self, dt)) do self:notify(m.text, m.color) end
+    self:updateEscorts(dt)
     -- A ship the refit screen asked for: the rebuild happens here, not inside
     -- the screen's own draw
     self:processShipChange()

@@ -231,6 +231,7 @@ function SaveGame.capture(game)
         structures = PlayerStations:snapshot(),
         forces = PlayerForces:snapshot(),
         bounties = require("Modules.Economy.Managers.BountyBoard"):snapshot(),
+        contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
     }
 end
 
@@ -295,6 +296,8 @@ function SaveGame.restoreManagers(game, state)
     if state.wallet then PlayerWallet.balance = state.wallet.balance or PlayerWallet.balance end
     -- Vouchers, commendations, notoriety, nemeses (an older save: none)
     require("Modules.Economy.Managers.BountyBoard"):restore(state.bounties)
+    -- Station contracts under way (an older save: none)
+    require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)
     end

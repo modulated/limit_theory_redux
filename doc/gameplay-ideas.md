@@ -39,9 +39,12 @@ age). The other systems' economies run in the background (`GalaxyEconomy`), so
 prices move. NPC traders and miners move goods and prices. Cargo by mass; a
 hangar at every station used.
 
+**Since added:** station contracts (the Contracts tab, `ContractBoard`):
+courier runs of sealed cargo against a deposit, up to two jumps away, and
+procurement of what a station's lines use, on deadlines, for credits and
+standing; on the HUD, the HUD's guides and the galaxy map.
+
 **Missing:**
-- Requests: no station ever asks for anything (EVE's couriers, X4's trade
-  offers).
 - The arbitrage loop is reading a list; nothing spikes or crashes, nothing
   stops one route being run forever but a slow drift.
 - No risk on the lanes: a loaded ship is no more interesting to pirates.
@@ -74,7 +77,8 @@ ore worth a trip; no mining hulls or ore holds; mining at scale is hauling.
   of heat (EVE's crystals; Deep Rock's weak points).
 - Belts that deplete and refill, NPC miners racing the player.
 - Hired haulers collecting from an outpost (the forces system can carry them).
-- Mining contracts: "deliver N of an ore", rare ores at a premium.
+- Mining contracts: "deliver N of an ore", rare ores at a premium. (Done:
+  the Contracts tab; an ore this system lacks pays the rare premium.)
 
 ## Industrialist ●●●○○
 
@@ -101,8 +105,14 @@ nothing better than the base kit, so it does not feed combat.
 player's outposts (wages, damage kept across jumps); NPC guards escort pirate
 merchants.
 
-**Missing:** nobody hires the player: no escort contract, no defence of a
-station or outpost, no belt to clear; combat pays only through bounties.
+**Since added:** escort contracts: a named trader runs to another station or
+out through a gate, keeping pace with the player (at warp speed too) and
+waiting while they are away; pirates ambush it on the way and hold it up
+until beaten off. Paid on arrival; lost with the trader or by leaving the
+system.
+
+**Missing:** no defence of a station or outpost, no belt to clear; escorts
+stay within one system.
 
 **Ideas:**
 - Escort contracts: a named trader or convoy runs a route, possibly over

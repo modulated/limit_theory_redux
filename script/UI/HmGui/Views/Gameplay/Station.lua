@@ -621,6 +621,7 @@ local function tabList()
     if PlayerStations.isOwnedKey(stationKey()) then
         list[#list + 1] = { id = "forces", label = "FORCES" }
     else
+        list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
         list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
     end
     return list
@@ -638,6 +639,8 @@ local function drawTab(station, W, H)
         StationTabs.hangar(station, W, H)
     elseif Station.tab == "refit" then
         StationTabs.fitting(station, W, H)
+    elseif Station.tab == "contracts" and not owned then
+        StationTabs.contracts(station, W, H)
     elseif Station.tab == "bounties" and not owned then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "factory" then

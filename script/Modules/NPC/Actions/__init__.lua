@@ -10,4 +10,5 @@ return {
     DockAt = require('Modules.NPC.Actions.DockAt'),
     Undock = require('Modules.NPC.Actions.Undock'),
     MineAt = require('Modules.NPC.Actions.MineAt'),
+    Convoy = require('Modules.NPC.Actions.Convoy'),
 }

@@ -837,4 +837,16 @@ mass = 160
 energy_density = 11
 price = 3050
 
-# The next free item id: 94
+# --------------------------------------------------------------------------
+# Contracts: what a courier carries (Modules/Economy/Managers/ContractBoard).
+# Sealed: nobody trades it; a station only takes it in as scrap.
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 94
+name = "Sealed Cargo"
+group = "Miscellaneous"
+mass = 5
+energy_density = 1
+
+# The next free item id: 95

@@ -1,5 +1,6 @@
 local DrawEx = require("UI.DrawEx")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local MapLabels = require("UI.MapLabels")
 local MapFrame = require("UI.MapFrame")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
@@ -203,6 +204,13 @@ function GalaxyMap:draw(state, x, y, sx, sy)
         end
     end
 
+    -- Where station contracts are to be handed in (the first per system)
+    local contractIn = {}
+    for _, k in ipairs(ContractBoard.contracts) do
+        local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+        if system and not contractIn[system] then contractIn[system] = k end
+    end
+
     -- Systems; their names are placed after the loop, clear of each other
     local labels = MapLabels.begin()
     for _, system in ipairs(galaxy.systems) do
@@ -228,6 +236,12 @@ function GalaxyMap:draw(state, x, y, sx, sy)
             if hunted then
                 local tc = BountyBoard.tierColor(hunted.tier)
                 DrawEx.Ring(px, py, size + 14, { r = tc[1], g = tc[2], b = tc[3], a = 0.9 }, false)
+            end
+            -- A station contract is handed in here: a ring in its kind's colour
+            local job = contractIn[system.id]
+            if job then
+                local kc = ContractBoard.kindColor(job.kind)
+                DrawEx.Ring(px, py, size + 19, { r = kc[1], g = kc[2], b = kc[3], a = 0.8 }, false)
             end
             local label = system.name
             if system.id == state.currentId then label = label .. "  (you are here)" end
