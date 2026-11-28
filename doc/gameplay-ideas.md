@@ -1,0 +1,149 @@
+# Gameplay: play styles, what is there, and where to take them
+
+A review of the ways to play Limit Theory Redux, how complete each is in the
+code, what it lacks, and ideas taken from other games. Ratings run ●○○○○
+(barely there) to ●●●●● (complete). The plan at the end is the order the work
+is being done in.
+
+## Bounty hunter ●●●●○
+
+**There:** a station's bounty board posts named pirates by difficulty --
+Petty, Scoundrel, Rogue, Notorious, Warlord, Kingpin -- tougher, bigger and
+better escorted up the list (`Config.game.bounties`). A contract builds its
+target where it lurks; the HUD's radial guides point the way. A hurt target
+runs for a gate and can be chased through it; a contract runs on a time limit
+and its target stays within two jumps of the board that posted it (it wanders
+on while the player is elsewhere). The kill gives a voucher -- credits,
+security standing, commendations -- cashed on docking at any station not a
+pirate's, lost with the ship. The wreck drops Mk II fittings; commendations
+buy them at the requisitions. A target that gets away or kills the player
+comes back a tier up (a nemesis); notoriety sends revenge hunters.
+
+**Missing:** the targets fight like any pirate (a tier adds hull and escorts,
+no tactics); finding one is easy once in its system.
+
+**Ideas:**
+- Signature abilities by tier: a cloak, decoys, calling for help, a
+  reinforcement wave at half hull (Monster Hunter: each hunt its own fight).
+- "Last seen" leads that age and need a scan to confirm.
+- A wanted poster: a line of story; a bonus for bringing one in disabled
+  (Elite's and Cowboy Bebop's bounties).
+
+## Hauler and trader ●●●○○
+
+**There:** a real order-book market (`MarketSystem`): stations post buy and
+sell orders from what their lines need and hold; the player takes the market
+or places limit orders (broker's fee, sales tax). What was last seen of other
+markets within reach (`MarketIntel`, the Nearby tab's best spreads, with their
+age). The other systems' economies run in the background (`GalaxyEconomy`), so
+prices move. NPC traders and miners move goods and prices. Cargo by mass; a
+hangar at every station used.
+
+**Missing:**
+- Requests: no station ever asks for anything (EVE's couriers, X4's trade
+  offers).
+- The arbitrage loop is reading a list; nothing spikes or crashes, nothing
+  stops one route being run forever but a slow drift.
+- No risk on the lanes: a loaded ship is no more interesting to pirates.
+- No hauler's progression to speak of (big holds against fast runners), no
+  way to see a market without having been there.
+
+**Ideas:**
+- A station requests board: courier runs, procurement ("buy and deliver"),
+  passengers or data, with deadlines and collateral.
+- Market events: a refinery fire, a mining boom, a famine -- a few minutes of
+  shortage or glut, posted as news (X4, Elite's system states).
+- Price history, kept and graphed, so a spike reads as one.
+- Lane risk: pirates go for loaded haulers (more cargo value, more interest),
+  which is what escorts are for.
+- A market-scanner module reaching further (`MarketIntel:setRange` is there).
+
+## Miner ●●●○○
+
+**There:** the mining laser on a weapon mount, in cycles (a Mk II, faster);
+the survey scanner reads what a rock holds; rocks have ores and yields that
+run out; ores vary by system; NPC miners compete and stock the stations;
+pirates lurk in the belts; mining outposts deploy on a belt.
+
+**Missing:** the loop is target, cycle, haul, sell -- few decisions; no rare
+ore worth a trip; no mining hulls or ore holds; mining at scale is hauling.
+
+**Ideas:**
+- Rare deposits only a survey shows, sometimes guarded.
+- Tuning the laser to an ore for yield, or overloading it for speed at the cost
+  of heat (EVE's crystals; Deep Rock's weak points).
+- Belts that deplete and refill, NPC miners racing the player.
+- Hired haulers collecting from an outpost (the forces system can carry them).
+- Mining contracts: "deliver N of an ore", rare ores at a premium.
+
+## Industrialist ●●●○○
+
+**There:** the EVE-like factory screen -- blueprints, materials against the
+hangar, runs; lines to rent at stations (the station takes a cut); the
+player's own outposts with free lines and their own market that NPCs trade
+on; a workforce (no hands, no running lines); work done while away; 59
+recipes in a supply chain.
+
+**Missing:** no blueprint progression (everything known from the start), no
+research or quality; set and forget, no logistics puzzle; industry makes
+nothing better than the base kit, so it does not feed combat.
+
+**Ideas:**
+- Blueprint research: material and time efficiency (EVE).
+- Industry contracts: a station orders products (the requests board again).
+- Reverse-engineering a Mk II prize into a blueprint -- bounties feed industry
+  (Starsector's blueprint drops).
+- Outpost upgrades: lines, storage, defences, visible growth (X4 stations).
+
+## Mercenary and escort ●●○○○
+
+**There:** mercenaries hired and drones launched guard or patrol the
+player's outposts (wages, damage kept across jumps); NPC guards escort pirate
+merchants.
+
+**Missing:** nobody hires the player: no escort contract, no defence of a
+station or outpost, no belt to clear; combat pays only through bounties.
+
+**Ideas:**
+- Escort contracts: a named trader or convoy runs a route, possibly over
+  systems; pay on arrival, less for losses; pirates ambush at gates and belts
+  (Freelancer; Elite's wing missions). NPC trader runs, gate exits, guard
+  behaviour and contracts that last across systems are all there already.
+- Defence contracts: hold a station or outpost against waves for some minutes.
+- Security work: patrol routes, inspections, a rank with security (Elite's
+  faction work; X4's police licence).
+
+## Styles not there yet
+
+- **Pirate / outlaw:** reputation, loot tables for traders and pirate hideouts
+  are there. Hail a trader and demand the cargo or fire on it; sell the take
+  at a pirate market; a wanted level, with security hunting the player;
+  missions for the pirates. The mirror of bounty hunting (EVE's low-sec,
+  Freelancer).
+- **Explorer:** signatures and the survey scanner, but little to find.
+  Anomalies (derelicts, data caches, wreck fields), a scanning game, charts to
+  sell, systems only a jump drive reaches (EVE's exploration sites; Elite's
+  exploration data).
+- **Salvager:** wrecks leave canisters; a salvage tool that strips them for
+  components and blueprint fragments; it goes where the fighting was (EVE;
+  Hardspace: Shipbreaker).
+- **Smuggler:** contraband, scans at security stations, fat margins in
+  lawless space (Escape Velocity, Freelancer).
+- **Passengers:** VIPs and refugees on a deadline; cabin modules (Elite).
+- **Fleet and station tycoon:** the forces and outposts are the start of an
+  X4-style empire: hired ships trading and mining on their own for the player.
+
+## The plan
+
+1. A contract framework (from the bounty board's: saved, timed, across
+   systems, on the HUD and the maps, a payout) with **courier and procurement
+   contracts**.
+2. **Escort contracts** on it.
+3. **Mining contracts** on it.
+4. **Market events**, and **price history** kept per item and station and
+   graphed on the market screen.
+5. **The outlaw path** (its design to be agreed first).
+
+Then, by value for the work: signature abilities for the bounty tiers,
+blueprint research and reverse-engineering Mk II prizes, lane risk for loaded
+haulers, the explorer's anomalies, salvage.
