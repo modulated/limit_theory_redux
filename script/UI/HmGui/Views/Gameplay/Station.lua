@@ -470,6 +470,34 @@ local function nearby(s)
         UIComponent.Divider { color = RULE },
     }
 
+    -- The news: market events within reach
+    local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+    local news = {}
+    for _, e in ipairs(MarketEvents.events) do
+        local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
+        if j and j <= Config.game.marketEvents.newsRange then news[#news + 1] = { e = e, j = j } end
+    end
+    table.sort(news, function(a, b) return a.j < b.j end)
+    if #news > 0 then
+        rows[#rows + 1] = text("NEWS", "TitilliumWebSemiBold", math.floor(13 * s), ACCENT)
+        for _, n in ipairs(news) do
+            local e = n.e
+            local left = math.max(0, e.endsAt - now)
+            rows[#rows + 1] = Grid {
+                fixedHeight = math.floor(22 * s),
+                cells = { Grid.Fixed(300 * s), Grid.Fixed(480 * s), Grid.Fixed(200 * s) },
+                contents = {
+                    text(e.title .. (n.j == 0 and " (here)" or string.format(" (%d jump%s)", n.j, n.j == 1 and "" or "s")),
+                        "TitilliumWebSemiBold", size, e.factor > 1 and GOLD or GREEN),
+                    text(e.text, "TitilliumWeb", size, GREY),
+                    text(string.format("prices x%.1f  ·  %d min left", e.factor, math.ceil(left / 60)),
+                        "TitilliumWeb", size, WHITE, AlignHorizontal.Right),
+                }
+            }
+        end
+        rows[#rows + 1] = UIComponent.Divider { color = RULE }
+    end
+
     local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 8)
     if #spreads > 0 then
         rows[#rows + 1] = text("BEST SPREADS", "TitilliumWebSemiBold", math.floor(13 * s), ACCENT)

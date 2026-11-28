@@ -42,11 +42,17 @@ hangar at every station used.
 **Since added:** station contracts (the Contracts tab, `ContractBoard`):
 courier runs of sealed cargo against a deposit, up to two jumps away, and
 procurement of what a station's lines use, on deadlines, for credits and
-standing; on the HUD, the HUD's guides and the galaxy map.
+standing; on the HUD, the HUD's guides and the galaxy map. Market events
+(`MarketEvents`): a refinery fire, a mining boom, a supply crisis, pirate
+raids -- for twenty minutes or so a system's stations value a few goods at
+up to two and a half times (or under half) the usual, posted as news and
+listed on the Nearby tab. Price history (`PriceHistory`): every station's
+price for every good, a sample a minute for the last ninety, charted on the
+market tab (PRICE HISTORY), with the events moving it.
 
 **Missing:**
-- The arbitrage loop is reading a list; nothing spikes or crashes, nothing
-  stops one route being run forever but a slow drift.
+- Events move prices, but the stations' stock does not answer them yet (a
+  fire does not empty the shelves; NPC traders do not chase a spike).
 - No risk on the lanes: a loaded ship is no more interesting to pirates.
 - No hauler's progression to speak of (big holds against fast runners), no
   way to see a market without having been there.

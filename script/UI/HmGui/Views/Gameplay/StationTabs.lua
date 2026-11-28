@@ -21,6 +21,8 @@ local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+local PriceHistory = require("Modules.Economy.Managers.PriceHistory")
 local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local Hulls = require("Shared.Registries.Hulls")
@@ -37,7 +39,7 @@ local StationTabs = {}
 -- What each tab has picked, kept while the screen is open
 local state = {
     hangar = { where = nil, itemId = nil, qty = nil, filter = "all" },
-    market = { itemId = nil, side = "buy", qty = 1, price = nil, filter = "all" },
+    market = { itemId = nil, side = "buy", qty = 1, price = nil, filter = "all", view = "book" },
     fitting = { slot = nil, filter = "all" },
     bounty = { index = 1 },
     contracts = { index = 1 },
@@ -396,6 +398,175 @@ local MARKET_FILTERS = {
     { id = "cargo", label = "IN CARGO" },
 }
 
+--- The price history of a good here: an area chart, a column a sample, with
+--- the price scale on the left and the time along the foot; hovering a
+--- column reads it out.
+---@param W number
+---@param H number
+---@param samples table|nil oldest first; false where there was no price
+---@param at number|nil the time of the last sample
+---@param color table
+local function priceChart(W, H, samples, at, color)
+    local cfgH = Config.game.priceHistory
+    local axisW, footH = 76, 22
+    local chartW, chartH = W - axisW - 8, H - footH - 6
+    local n = samples and #samples or 0
+    local lo, hi = math.huge, -math.huge
+    for i = 1, n do
+        local v = samples[i]
+        if v then lo, hi = math.min(lo, v), math.max(hi, v) end
+    end
+    if lo > hi then
+        Gui:beginStackContainer()
+        Gui:setFixedSize(px(W), px(H))
+        txt("No prices recorded yet: they are taken every minute.", F.BODY, 14, C.DIM)
+        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+        Gui:endContainer()
+        return nil
+    end
+    -- Some room above and below, and never a flat line on the floor
+    local span = math.max(hi - lo, hi * 0.1, 1)
+    local bottom = math.max(0, lo - span * 0.25)
+    local top = hi + span * 0.15
+    local slots = cfgH.samples
+    local colW = math.max(2, math.floor(chartW / slots))
+    local hovered
+
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(px(8))
+    -- The scale
+    Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(axisW), px(chartH))
+    for i = 0, 3 do
+        local v = top - (top - bottom) * i / 3
+        Gui:beginStackContainer()
+        Gui:setFixedSize(px(axisW), px(math.floor(chartH / 4)))
+        txt(grouped(math.floor(v + 0.5)), F.MONO, 12, C.DIM)
+        Gui:setAlignment(AlignHorizontal.Right, i == 3 and AlignVertical.Bottom or AlignVertical.Top)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(px(6))
+    -- The columns, the newest at the right
+    Gui:beginHorizontalContainer()
+    Gui:setFixedSize(px(chartW), px(chartH))
+    Gui:setBackgroundColor(C.BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(C.RULE)
+    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(px(math.max(0, chartW - colW * n - 2)), px(1))
+    Gui:endContainer()
+    for i = 1, n do
+        local v = samples[i]
+        Gui:beginVerticalContainer()
+        Gui:setFixedSize(px(colW), px(chartH - 2))
+        Gui:setChildrenAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
+        local over = Gui:isMouseOver(FocusType.Mouse)
+        if over then
+            hovered = i
+            Gui:setBackgroundColor(C.SELECT)
+        end
+        if v then
+            local h = math.max(2, math.floor((chartH - 2) * (v - bottom) / (top - bottom)))
+            local last = i == n
+            -- The line: a bright cap; under it, the area
+            Gui:beginStackContainer()
+            Gui:setFixedSize(px(colW), px(2))
+            Gui:setBackgroundColor((last or over) and C.TEXT or color)
+            Gui:endContainer()
+            Gui:beginStackContainer()
+            Gui:setFixedSize(px(colW), px(math.max(0, h - 2)))
+            Gui:setBackgroundColor(Color(color.r, color.g, color.b, (last or over) and 0.45 or 0.22))
+            Gui:endContainer()
+        end
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+    -- The time along the foot
+    Gui:beginHorizontalContainer()
+    Gui:setFixedSize(px(chartW), px(footH))
+    local minutes = math.floor(slots * cfgH.interval / 60)
+    for i, label in ipairs({ string.format("-%d min", minutes), string.format("-%d min", math.floor(minutes / 2)), "now" }) do
+        Gui:beginStackContainer()
+        Gui:setFixedSize(px(math.floor(chartW / 3)), px(footH))
+        txt(label, F.MONO, 12, C.DIM)
+        Gui:setAlignment(i == 1 and AlignHorizontal.Left or (i == 2 and AlignHorizontal.Center or AlignHorizontal.Right),
+            AlignVertical.Center)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+    Gui:endContainer()
+    Gui:endContainer()
+    if hovered and samples[hovered] then
+        return samples[hovered], (n - hovered) * cfgH.interval
+    end
+    return nil
+end
+
+--- The history view: the chart and what moves the price here.
+local function historyPanel(station, item, W, H)
+    local g = game()
+    local key = stationKey()
+    StationFrame.panel(W, H)
+    local samples, at = nil, nil
+    if item and key then samples, at = PriceHistory:get(key, item.id) end
+    local lo, hi, first, latest = math.huge, -math.huge, nil, nil
+    for i = 1, samples and #samples or 0 do
+        local v = samples[i]
+        if v then
+            lo, hi = math.min(lo, v), math.max(hi, v)
+            first = first or v
+            latest = v
+        end
+    end
+    local change = first and latest and first > 0 and (latest - first) / first or nil
+    StationFrame.titleBar("PRICE HISTORY", item and item.displayName or nil, function()
+        if latest then
+            txt(string.format("LOW %s", grouped(math.floor(lo + 0.5))), F.MONO, 13, C.SUB)
+            txt(string.format("HIGH %s", grouped(math.floor(hi + 0.5))), F.MONO, 13, C.SUB)
+            txt(string.format("%+.1f%%", (change or 0) * 100), F.MONO, 13,
+                (change or 0) > 0.005 and C.AMBER or ((change or 0) < -0.005 and C.CYAN or C.SUB))
+        end
+    end)
+    local events = item and MarketEvents:affecting(g.currentSystemId, item.id) or {}
+    local eventsH = #events > 0 and (24 + 40 * #events) or 0
+    Gui:beginVerticalContainer()
+    Gui:setPadding(px(16), px(12))
+    Gui:setSpacing(px(10))
+    local chartH = H - 62 - 24 - eventsH - 30
+    local value, ago = priceChart(W - 32, chartH, samples, at, C.AMBER)
+    txt(value and string.format("%s CR  ·  %s", grouped(math.floor(value + 0.5)),
+            ago == 0 and "the latest" or string.format("%d min ago", math.floor(ago / 60)))
+        or "Point at the chart to read a price. Mid price between the best bid and ask, a sample a minute.",
+        F.BODY, 12, value and C.TEXT or C.DIM)
+    if #events > 0 then
+        txt("WHAT IS MOVING IT", F.BODY_SEMI, 12, C.DIM)
+        for _, e in ipairs(events) do
+            local now = g.simTime or 0
+            local w = MarketEvents.weight(e, now)
+            local f = 1 + (e.factor - 1) * w
+            Gui:beginStackContainer()
+            Gui:setFixedSize(px(W - 32), px(34))
+            Gui:setBackgroundColor(Color(C.AMBER.r, C.AMBER.g, C.AMBER.b, 0.08))
+            Gui:setBorderWidth(1)
+            Gui:setBorderColor(e.factor > 1 and C.AMBER or C.CYAN)
+            Gui:setPadding(px(10), 0)
+            txt(string.format("%s  ·  %s", e.title, e.text), F.BODY_SEMI, 13, e.factor > 1 and C.AMBER or C.CYAN)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            local left = math.max(0, e.endsAt - now)
+            txt(string.format("x%.2f now  ·  %d:%02d left", f, math.floor(left / 60), math.floor(left % 60)),
+                F.MONO, 12, C.SUB)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        end
+    end
+    Gui:endContainer()
+    StationFrame.endPanel()
+end
+
 function StationTabs.market(station, W, H)
     local st = state.market
     local key = stationKey()
@@ -527,13 +698,28 @@ function StationTabs.market(station, W, H)
     Gui:endContainer()
     StationFrame.endPanel()
 
-    -- The sell and buy orders
+    -- The sell and buy orders, or the price history
+    local viewH = 40
+    Gui:beginHorizontalContainer()
+    Gui:setFixedHeight(px(viewH - 8))
+    Gui:setSpacing(px(8))
+    for _, v in ipairs({ { "book", "ORDER BOOK" }, { "history", "PRICE HISTORY" } }) do
+        if button(v[2], { height = viewH - 8, size = 12, pad = 12, kind = st.view == v[1] and "on" or nil }) then
+            st.view = v[1]
+        end
+    end
+    local news = MarketEvents:affecting(game().currentSystemId)
+    if #news > 0 then
+        txt(string.format("  %d market event%s in this system", #news, #news == 1 and "" or "s"), F.BODY_SEMI, 12, C.AMBER)
+    end
+    Gui:endContainer()
     local bookW = math.floor((midW - 16) / 2)
-    local bookH = H - cardH - 16
+    local bookH = H - cardH - 16 - viewH
     Gui:beginHorizontalContainer()
     Gui:setSpacing(px(16))
     local book = MarketSystem:book(station)
-    for _, side in ipairs({ "sell", "buy" }) do
+    if st.view == "history" then historyPanel(station, item, midW, bookH) end
+    for _, side in ipairs(st.view == "history" and {} or { "sell", "buy" }) do
         local orders = {}
         for _, o in ipairs(item and book:orders(side, item.id) or {}) do orders[#orders + 1] = o end
         table.sort(orders, function(a, b)

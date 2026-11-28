@@ -62,6 +62,8 @@ local ActionBar = require('Modules.Constructs.Managers.ActionBar')
 local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
+local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
+local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Actions = require('Modules.NPC.Actions')
 local PlayerForces = require('Modules.Economy.Managers.PlayerForces')
 local LootSystem = require('Modules.Economy.Systems.LootSystem')
@@ -3603,6 +3605,8 @@ function LimitTheoryRedux:resetGalaxy()
     PlayerForces:reset()
     MarketIntel:reset()
     GalaxyEconomy:reset()
+    MarketEvents:reset()
+    PriceHistory:reset()
     self:connectMarket()
     -- A new galaxy's rocks are all unread
     self.surveyedRocks = {}
@@ -6082,6 +6086,14 @@ function LimitTheoryRedux:onStateSim(data)
     -- The overview: its list, the cursor it holds, and what it set going
     self:updateOverview(dt)
     self.simTime = (self.simTime or 0) + dt
+    -- News: market events start and end; one here re-prices the stations
+    for _, m in ipairs(MarketEvents:update(self, self.simTime)) do self:notify(m.text, m.color) end
+    if MarketEvents.liveChanged then
+        MarketEvents.liveChanged = nil
+        for _, d in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+            if d.entity and d.entity:isValid() then d.entity.marketRefreshedAt = nil end
+        end
+    end
     -- The other systems' markets, in the background
     GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1)
     -- The player's shields recharge (DefenseComponent:update had no caller)
@@ -6106,6 +6118,7 @@ function LimitTheoryRedux:onStateSim(data)
     -- stock moves
     local stations, keys = self:marketStations()
     MarketSystem:update(stations, keys, dt, self.simTime or 0)
+    PriceHistory:update(self, dt, self.simTime or 0)
     self.marketIntelTimer = (self.marketIntelTimer or 0) - dt
     if self.marketIntelTimer <= 0 then
         self.marketIntelTimer = Config.game.market.refreshInterval

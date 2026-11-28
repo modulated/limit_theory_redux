@@ -232,6 +232,8 @@ function SaveGame.capture(game)
         forces = PlayerForces:snapshot(),
         bounties = require("Modules.Economy.Managers.BountyBoard"):snapshot(),
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
+        marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
+        priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
     }
 end
 
@@ -298,6 +300,9 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.BountyBoard"):restore(state.bounties)
     -- Station contracts under way (an older save: none)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
+    -- Market events and the price history (an older save: none)
+    require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
+    require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)
     end

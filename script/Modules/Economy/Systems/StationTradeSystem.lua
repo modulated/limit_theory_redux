@@ -121,6 +121,8 @@ function StationTradeSystem:basePrice(station, itemId)
     local cfg = Config.game.trade
     local def = Items:getDefinition(itemId)
     local base = def and def.startEquilibriumPrice or cfg.defaultPrice
+    -- A market event in this system (a refinery fire, a mining boom)
+    base = base * require("Modules.Economy.Managers.MarketEvents"):liveFactor(itemId)
     local b = book(station)
     local target = b.target[itemId]
     if not target or target <= 0 then return base end

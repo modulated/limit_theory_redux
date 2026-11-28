@@ -271,6 +271,7 @@ function GalaxyEconomy:quote(ledger, itemId)
     local scarcity = (target + trade.priceSoftness) / (units + trade.priceSoftness)
     scarcity = math.max(trade.minScarcity, math.min(trade.maxScarcity, scarcity))
     local price = base * scarcity
+        * require("Modules.Economy.Managers.MarketEvents"):factor(ledger.systemId, itemId)
     local half = trade.spread * 0.5
     local bid = math.max(1, math.floor(price * (1 - half)))
     local ask = math.max(bid + 1, math.ceil(price * (1 + half)))

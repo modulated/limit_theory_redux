@@ -1,0 +1,216 @@
+local Items = require("Shared.Registries.Items")
+
+--- Market events (Config.game.marketEvents): something happens in a system
+--- -- a refinery fire, a mining boom, pirate raids -- and for a while every
+--- station there values a few goods at a multiple of what it otherwise
+--- would. The live markets (StationTradeSystem:basePrice) and the
+--- background ones (GalaxyEconomy:quote) both ask `factor`, so a spike shows
+--- in the books, the market notes and the price history alike.
+---
+--- An event eases in and out (`ramp` of its time each way), and is posted as
+--- news to a player within `newsRange` jumps.
+---@class MarketEvents
+local MarketEvents = {
+    events = {},
+    nextId = 1,
+    timer = nil,
+    liveSystem = nil, -- the system whose stations are live (set by the game)
+}
+
+local function cfg() return Config.game.marketEvents end
+
+local rng = nil
+local function random()
+    rng = rng or RNG.FromTime()
+    return rng
+end
+local function between(r, range) return range[1] + (range[2] - range[1]) * r:getUniform() end
+
+function MarketEvents:reset()
+    self.events = {}
+    self.nextId = 1
+    self.timer = nil
+    self.lastAt = nil
+end
+
+--- How strongly an event is felt at `now`: 0 before and after, 1 in its
+--- middle, easing between.
+---@return number 0..1
+function MarketEvents.weight(event, now)
+    local span = event.endsAt - event.startsAt
+    if span <= 0 or now < event.startsAt or now >= event.endsAt then return 0 end
+    local ramp = math.max(1, span * cfg().ramp)
+    local w = math.min(1, (now - event.startsAt) / ramp, (event.endsAt - now) / ramp)
+    return w * w * (3 - 2 * w)
+end
+
+--- What a system's stations multiply an item's value by now (1: nothing
+--- going on).
+---@param systemId integer|nil
+---@param itemId integer
+---@param now number|nil the game clock (default: the last update's)
+---@return number
+function MarketEvents:factor(systemId, itemId, now)
+    if not systemId then return 1 end
+    now = now or self.now or 0
+    local f = 1
+    for _, e in ipairs(self.events) do
+        if e.systemId == systemId and e.items[itemId] then
+            f = f * (1 + (e.factor - 1) * MarketEvents.weight(e, now))
+        end
+    end
+    return f
+end
+
+--- The live markets' factor: the system being played.
+function MarketEvents:liveFactor(itemId)
+    return self:factor(self.liveSystem, itemId)
+end
+
+--- The events touching an item in a system (the market tab).
+---@return table[]
+function MarketEvents:affecting(systemId, itemId)
+    local out = {}
+    for _, e in ipairs(self.events) do
+        if e.systemId == systemId and (not itemId or e.items[itemId]) then out[#out + 1] = e end
+    end
+    return out
+end
+
+--- The goods of some groups with a price, by id.
+local function goodsOf(groups)
+    local want, out = {}, {}
+    for _, g in ipairs(groups) do want[g] = true end
+    for _, def in pairs(Items.byName or {}) do
+        if want[def.group] and def.startEquilibriumPrice and not def.prize then out[#out + 1] = def end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+--- A new event, in a system within reach of `from`.
+---@param game table
+---@return table|nil event
+function MarketEvents:start(game, now)
+    local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+    local c = cfg()
+    local r = random()
+    local systems = BountyBoard.within(game.galaxy, game.currentSystemId, c.range)
+    if #systems == 0 then return nil end
+    -- Not twice at once in the same system
+    local busy = {}
+    for _, e in ipairs(self.events) do busy[e.systemId] = true end
+    local free = {}
+    for _, id in ipairs(systems) do if not busy[id] then free[#free + 1] = id end end
+    if #free == 0 then return nil end
+    local systemId = free[r:getInt(1, #free)]
+
+    local total = 0
+    for _, k in ipairs(c.kinds) do total = total + k.weight end
+    local roll, acc, kind = r:getUniform() * total, 0, c.kinds[1]
+    for _, k in ipairs(c.kinds) do
+        acc = acc + k.weight
+        if roll <= acc then kind = k break end
+    end
+    local goods = goodsOf(kind.groups)
+    if #goods == 0 then return nil end
+    local items, names = {}, {}
+    for _ = 1, math.min(#goods, r:getInt(kind.count[1], kind.count[2])) do
+        local def
+        repeat def = goods[r:getInt(1, #goods)] until not items[def.id]
+        items[def.id] = true
+        names[#names + 1] = def.displayName
+    end
+    local system = game.galaxy.systems[systemId]
+    local event = {
+        id = self.nextId, kind = kind.id, systemId = systemId, items = items,
+        factor = between(r, kind.factor),
+        startsAt = now, endsAt = now + between(r, kind.duration),
+        title = string.format(kind.title, system and system.name or "?"),
+        text = string.format(kind.text, #names > 1
+            and (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]) or names[1]),
+    }
+    self.nextId = self.nextId + 1
+    self.events[#self.events + 1] = event
+    return event
+end
+
+--- Each step: events end, new ones happen. Returns the news for the
+--- player: { text, color } each.
+---@param game table
+---@param now number the game clock
+---@return table[]
+function MarketEvents:update(game, now)
+    self.now = now
+    self.liveSystem = game.currentSystemId
+    local out = {}
+    local c = cfg()
+    if not c or not game.galaxy then return out end
+    local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+    local function near(systemId)
+        local j = BountyBoard.jumpsBetween(game.galaxy, game.currentSystemId, systemId)
+        return j and j <= c.newsRange, j
+    end
+    for i = #self.events, 1, -1 do
+        local e = self.events[i]
+        if now >= e.endsAt then
+            table.remove(self.events, i)
+            if e.systemId == game.currentSystemId then self.liveChanged = true end
+            if near(e.systemId) then
+                out[#out + 1] = { text = "NEWS  ·  " .. e.title .. ": over. Prices settling.", color = { 0.7, 0.8, 0.9 } }
+            end
+        end
+    end
+    self.timer = self.timer or between(random(), c.interval)
+    self.timer = self.timer - (now - (self.lastAt or now))
+    self.lastAt = now
+    if self.timer <= 0 then
+        self.timer = between(random(), c.interval)
+        if #self.events < c.maxActive then
+            local e = self:start(game, now)
+            if e and e.systemId == game.currentSystemId then self.liveChanged = true end
+            if e then
+                local ok, j = near(e.systemId)
+                if ok then
+                    local up = e.factor > 1
+                    out[#out + 1] = {
+                        text = string.format("NEWS  ·  %s%s. %s.", e.title,
+                            j == 0 and " (here)" or string.format(" (%d jump%s)", j, j == 1 and "" or "s"), e.text),
+                        color = up and { 1.0, 0.75, 0.35 } or { 0.55, 0.85, 1.0 },
+                    }
+                end
+            end
+        end
+    end
+    return out
+end
+
+------------------------------------------------------------------------------
+-- Saving
+
+function MarketEvents:snapshot()
+    local out = {}
+    for _, e in ipairs(self.events) do
+        local items = {}
+        for id in pairs(e.items) do items[#items + 1] = id end
+        out[#out + 1] = { id = e.id, kind = e.kind, systemId = e.systemId, items = items, factor = e.factor,
+            startsAt = e.startsAt, endsAt = e.endsAt, title = e.title, text = e.text }
+    end
+    return { events = out, nextId = self.nextId, timer = self.timer }
+end
+
+function MarketEvents:restore(state)
+    self:reset()
+    if not state then return end
+    self.nextId = tonumber(state.nextId) or 1
+    self.timer = tonumber(state.timer)
+    for _, e in ipairs(state.events or {}) do
+        local items = {}
+        for _, id in ipairs(e.items or {}) do items[tonumber(id)] = true end
+        self.events[#self.events + 1] = { id = tonumber(e.id), kind = e.kind, systemId = tonumber(e.systemId),
+            items = items, factor = tonumber(e.factor) or 1, startsAt = tonumber(e.startsAt) or 0,
+            endsAt = tonumber(e.endsAt) or 0, title = e.title, text = e.text }
+    end
+end
+
+return MarketEvents

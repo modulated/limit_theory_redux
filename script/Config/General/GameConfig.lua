@@ -463,6 +463,48 @@ Config.game = {
         provisionalStations = 3,
     },
 
+    -- Market events (Modules/Economy/Managers/MarketEvents.lua): every so
+    -- often something happens in a system within `range` jumps of the
+    -- player -- a refinery fire, a mining boom -- and for a while every
+    -- station there values some goods at `factor` times what it would
+    -- (easing in and out over `ramp` of the time). Posted as news within
+    -- `newsRange` jumps. Each kind picks `count` goods of its `groups`.
+    marketEvents = {
+        interval  = { 240, 480 },   -- seconds between events
+        maxActive = 4,
+        range     = 3,
+        newsRange = 3,
+        ramp      = 0.15,
+        kinds = {
+            { id = "fire", weight = 3, groups = { "Refined Materials" }, count = { 1, 2 },
+              factor = { 1.6, 2.4 }, duration = { 900, 1800 },
+              title = "Refinery fire in %s", text = "Output halted: %s prices climbing" },
+            { id = "boom", weight = 3, groups = { "Raw Materials" }, count = { 1, 2 },
+              factor = { 0.45, 0.7 }, duration = { 900, 2100 },
+              title = "Mining boom in %s", text = "Rich strikes flood the market: %s prices falling" },
+            { id = "famine", weight = 2, groups = { "Consumables" }, count = { 1, 2 },
+              factor = { 1.8, 2.6 }, duration = { 600, 1500 },
+              title = "Supply crisis in %s", text = "Stores running low: %s wanted at any price" },
+            { id = "raids", weight = 2, groups = { "Equipment" }, count = { 2, 3 },
+              factor = { 1.4, 1.9 }, duration = { 900, 1800 },
+              title = "Pirate raids around %s", text = "Security re-arming: %s in demand" },
+            { id = "gasGlut", weight = 1, groups = { "Gases" }, count = { 1, 2 },
+              factor = { 0.5, 0.75 }, duration = { 900, 1800 },
+              title = "Gas glut in %s", text = "A new skimmer fleet: %s cheap" },
+            { id = "dataRush", weight = 1, groups = { "Data" }, count = { 1, 1 },
+              factor = { 1.5, 2.2 }, duration = { 600, 1200 },
+              title = "Research rush in %s", text = "The labs pay well for %s" },
+        },
+    },
+
+    -- Price history (Modules/Economy/Managers/PriceHistory.lua): every
+    -- station's price for each good it deals in, every `interval` seconds,
+    -- the last `samples` kept (the market tab's chart).
+    priceHistory = {
+        interval = 60,
+        samples  = 90,
+    },
+
     economy = {
         startingCredits = 1000,
         hullRepairCost  = 2.0,   -- credits per point of hull; shields recharge free
