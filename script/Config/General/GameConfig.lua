@@ -242,6 +242,11 @@ Config.game = {
         -- J jumps through the nearest gate within this distance of its
         -- centre; a course's autopilot jumps on its own once this close.
         activationRange  = 8.0,
+        -- A gate takes a ship only out of warp speed and below this many
+        -- times its normal top speed (the autopilot slows for it), and
+        -- spools up for this long before the jump.
+        entrySpeed       = 1.6,
+        spoolTime        = 1.5,
         -- Where a jump arrives: this many ring radii out from the arrival
         -- gate, on the side away from the system the ship came from.
         arrivalDistance  = 4.0,

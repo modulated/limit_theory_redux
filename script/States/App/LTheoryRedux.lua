@@ -3395,6 +3395,7 @@ function LimitTheoryRedux:destroyScene(keepShip)
     if self.miningJob then self:stopMining() end
     MiningBeam:stop()
     self.driveJump = nil
+    self.gateSpool = nil
     self.lookingAt, self.arrivalAction = nil, nil
     self:clearAllTargets()
     self.confirmation = nil
@@ -4499,26 +4500,78 @@ function LimitTheoryRedux:continueCourse()
         Config.game.jumpGates.activationRange * 0.5)
 end
 
+--- Whether the ship is slow enough to go through a gate: out of warp speed
+--- (not engaged, charging down or still winding down) and near its normal
+--- top speed. A gate does not take a ship at warp: it slows first.
+---@return boolean
+function LimitTheoryRedux:slowEnoughForGate()
+    local ship = self.playerShip
+    local drive = ship and ship:get(ConstructComponents.TravelDrive)
+    local state = drive and drive:getState() or "idle"
+    if state == "active" or state == "decelerating" then return false end
+    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    local cfg = Config.game.jumpGates
+    return rb:getSpeed() <= Config.game.shipFlight.maxSpeedGame * (cfg.entrySpeed or 1.6)
+end
+
 --- Each simulation step: a jump when the ship flew through a gate, or when
---- the course's autopilot brought it in range of the gate it heads for.
-function LimitTheoryRedux:updateJumps()
+--- the course's autopilot brought it to the gate it heads for. Either way
+--- only out of warp and at flight speed: at warp the ring is flown through
+--- and the course's gate passed, the autopilot slows and comes back. Then
+--- the gate spools up for a moment (`gateSpool`, its line on the HUD)
+--- before the jump, rather than cutting from warp to the loading screen.
+---@param dt number|nil
+function LimitTheoryRedux:updateJumps(dt)
     if self.jump or not self.gateWatch or #self.gateWatch.gates == 0 then return end
     local rb = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local pos = rb:getPos()
+    local cfg = Config.game.jumpGates
 
-    local lastPos = self.gateWatch.lastPos
-    local crossed = JumpGateSystem:update(self.gateWatch, pos)
-    if crossed then
-        self:startJump(crossed)
+    -- A gate spooling up: it goes when the time is up, unless the ship left
+    local spool = self.gateSpool
+    if spool then
+        local c = spool.gate.position
+        local dx, dy, dz = pos.x - c.x, pos.y - c.y, pos.z - c.z
+        if dx * dx + dy * dy + dz * dz > (cfg.activationRange * 1.6) ^ 2 then
+            self.gateSpool = nil
+            self:notify("Left the gate's field: jump cancelled.", { 1.0, 0.75, 0.35 })
+        else
+            spool.left = spool.left - (dt or 0)
+            if spool.left <= 0 then
+                self.gateSpool = nil
+                self:startJump(spool.gate)
+                return
+            end
+        end
+        JumpGateSystem:update(self.gateWatch, pos) -- keep its sides current
         return
     end
 
-    if self.course and #self.course > 0 then
+    local slow = self:slowEnoughForGate()
+    local lastPos = self.gateWatch.lastPos
+    local crossed = JumpGateSystem:update(self.gateWatch, pos)
+    if crossed and slow then
+        self:spoolGate(crossed)
+        return
+    end
+
+    if self.course and #self.course > 0 and slow then
         local gate = JumpGateSystem:gateTo(self.gateWatch, self.course[1])
-        if gate and JumpGateSystem:passedWithin(gate, lastPos, pos, Config.game.jumpGates.activationRange) then
-            self:startJump(gate)
+        if gate and JumpGateSystem:passedWithin(gate, lastPos, pos, cfg.activationRange) then
+            self:spoolGate(gate)
         end
     end
+end
+
+--- The gate takes the ship: a moment's spool-up, then the jump.
+---@param gate JumpGatePlacement
+function LimitTheoryRedux:spoolGate(gate)
+    local time = Config.game.jumpGates.spoolTime or 1.5
+    if time <= 0 then
+        self:startJump(gate)
+        return
+    end
+    self.gateSpool = { gate = gate, left = time, total = time }
 end
 
 --- The nearest gate, if it is close enough to jump through with J.
@@ -4653,6 +4706,7 @@ end
 ---@param gate JumpGatePlacement|{ destination: table } (the jump drive: no gate)
 ---@param drive boolean|nil by the jump drive: the ship arrives in open space
 function LimitTheoryRedux:startJump(gate, drive)
+    self.gateSpool = nil
     if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
     local from = self.currentSystemId
     local to = gate.destination.id
@@ -4816,6 +4870,7 @@ function LimitTheoryRedux:enterDeath()
     if self.cloak then self.cloak.active = false end
     self.course = nil
     self.driveJump = nil
+    self.gateSpool = nil
     self.debugMenuOpen = false
     self:dismissOpenUI()
 
@@ -5053,7 +5108,14 @@ function LimitTheoryRedux:drawNavigation()
                 color = { 0.55, 0.55, 0.8 } })
         end
     end
-    local gate = self:gateInRange()
+    if self.gateSpool then
+        local sp = self.gateSpool
+        table.insert(lines, {
+            text = string.format("ENTERING GATE  ·  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
+            color = { 0.75, 0.92, 1.0 },
+        })
+    end
+    local gate = not self.gateSpool and self:gateInRange()
     if gate and not self.docked then
         local gl = levels[gate.destination.hostility] or levels[1]
         table.insert(lines, {
@@ -5410,9 +5472,15 @@ function LimitTheoryRedux:onInput(data)
         end
     end
 
-    if GeneralActions.Jump:isPressed() and not self.docked and self.mapMode == 0 then
+    if GeneralActions.Jump:isPressed() and not self.docked and self.mapMode == 0 and not self.gateSpool then
         local gate = self:gateInRange()
-        if gate then self:startJump(gate) end
+        if gate then
+            if self:slowEnoughForGate() then
+                self:spoolGate(gate)
+            else
+                self:notify("Too fast for the gate: drop out of warp speed and slow down.", { 1.0, 0.75, 0.35 })
+            end
+        end
     end
 
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Character, "character" },
@@ -5564,7 +5632,7 @@ function LimitTheoryRedux:onStateSim(data)
     Profiler.Begin('Sim.Physics')
     self.world:update(dt)
     Profiler.End()
-    self:updateJumps()
+    self:updateJumps(dt)
     if self.jump then return end -- the scene (and the scenario) just went
     Profiler.Begin('Sim.Weapons.Turrets')
     self.weaponCombat:syncTurrets()
