@@ -33,6 +33,8 @@ local function bodyPlace(entity)
     return transform:getPos(), radius
 end
 
+TravelDriveSystem.bodyPlace = bodyPlace
+
 --- The body the ship will reach within `reach` along its velocity, keeping
 --- `margin` radii above the surface: the body's kind, or nil.
 ---@param rb RigidBody
@@ -154,7 +156,7 @@ function TravelDriveSystem:update(dt, shipEntity)
             drive:setCurrentMult(1.0)
             setPhased(drive, rb, false)
             if LimitTheoryRedux and LimitTheoryRedux.notify then
-                LimitTheoryRedux:notify(string.format("Travel drive disengaged: %s ahead", kind),
+                LimitTheoryRedux:notify(string.format("Warp speed disengaged: %s ahead", kind),
                     { 1.0, 0.75, 0.35 })
             end
             return

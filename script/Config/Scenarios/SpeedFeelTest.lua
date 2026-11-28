@@ -80,7 +80,7 @@ return {
         { keys = "Numpad 1-7", action = "Speed cue on / off (field of view, shake, radial blur, aberration, vignette, travel overlay, dust)" },
         { keys = "Numpad 0", action = "All speed cues on / off" },
         { keys = "Numpad + -", action = "Speed cues stronger / weaker" },
-        { keys = "Numpad 8", action = "Leaving travel mode: expand / collapse" },
+        { keys = "Numpad 8", action = "Leaving warp speed: expand / collapse" },
         { keys = "Numpad / *", action = "Dust streaks thinner / wider" },
     },
 

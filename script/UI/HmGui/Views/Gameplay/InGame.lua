@@ -38,7 +38,9 @@ local function hudVisible()
 end
 
 ------------------------------------------------------------------------------
--- Speed tape, curved around the reticle on its left (Components/Hud/SpeedTape).
+-- Speed: a small readout centred under the reticle (speedReadout, below),
+-- fed the values the speed tape takes. (The big tape round the reticle,
+-- Components/Hud/SpeedTape, is no longer on the HUD: too much of the view.)
 
 -- ShipFlightSystem multiplies the thrust by 1 + 2 x boost; with linear drag the
 -- top speed scales with the thrust, so boosting triples it.
@@ -50,17 +52,96 @@ local speedTape = UIComponent.SpeedTape {
     scale = function() return Window:height() / 1080 * GameState.ui.hudScale end,
 }
 
+--- This frame's speed, for the readout
+local speedInput = nil
+
 local function updateSpeedTape(ship, dt)
     local drive = ship:get(ConstructComponents.TravelDrive)
     local state = drive and drive:getState()
     local maxSpeed = Config.game.shipFlight.maxSpeedGame
-    speedTape:update({
+    speedInput = {
         speed = ShipFlightSystem:getSpeed(ship),
         maxSpeed = maxSpeed,
         boostSpeed = maxSpeed * BOOST_SPEED_FACTOR,
         travelSpeed = maxSpeed * GravityWellSystem:getMaxDriveSpeed(),
         travel = state == "active" or state == "decelerating",
-    }, dt)
+    }
+    speedTape:update(speedInput, dt)
+end
+
+------------------------------------------------------------------------------
+-- The speed readout, centred a little under the reticle: the speed in small
+-- type over a slim bar, faint so it does not take the eye. The bar runs from
+-- stopped through top speed (its first three fifths) and boost to the top
+-- warp speed here (log scale), with hairline ticks at top speed and boost;
+-- it is blue in normal flight, cyan boosting, white at warp, and says BOOST
+-- or WARP beside the figure when either is on.
+
+local READOUT_WIDTH = 150
+local READOUT_BELOW = 0.085 -- of the window height, under the centre
+
+local function readoutFraction(v, input)
+    local maxV, boostV = input.maxSpeed, input.boostSpeed
+    local topV = math.max(input.travelSpeed or boostV, boostV * 1.0001)
+    if v <= maxV then return 0.6 * v / maxV end
+    if v <= boostV then return 0.6 + 0.2 * (v - maxV) / (boostV - maxV) end
+    local t = math.log(v / boostV) / math.log(topV / boostV)
+    return 0.8 + 0.2 * math.max(0, math.min(1, t))
+end
+
+local function renderSpeedReadout()
+    local input = speedInput
+    if not hudVisible() or not input or not input.maxSpeed or input.maxSpeed <= 0 then return end
+    local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
+    local s = math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
+    local v = input.speed or 0
+    local boosting = not input.travel and v > input.maxSpeed * 1.05
+    local color = input.travel and Color(0.92, 0.95, 1.0, 1)
+        or (boosting and Color(0.35, 0.92, 1.0, 1) or Color(0.45, 0.70, 1.0, 1))
+    local faint = 0.72
+
+    Gui:beginStackContainer()
+    Gui:setScale(s)
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
+    Gui:setPadding(0, math.floor(Window:height() * (0.5 + READOUT_BELOW) / s))
+
+    Gui:beginVerticalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
+    Gui:setSpacing(3)
+    Gui:beginHorizontalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:setSpacing(6)
+    Gui:text(UniverseScaleConfig:formatSpeed(v), Cache.Font("FiraMono", 13), Color(0.88, 0.92, 0.97, faint))
+    if input.travel or boosting then
+        Gui:text(input.travel and "WARP" or "BOOST", Cache.Font("RajdhaniBold", 12),
+            Color(color.r, color.g, color.b, faint))
+    end
+    Gui:endContainer()
+
+    -- The bar: a faint track, the fill, and hairlines at top speed and boost
+    local frac = readoutFraction(v, input)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(READOUT_WIDTH, 3)
+    Gui:setBackgroundColor(Color(0.6, 0.7, 0.85, 0.16))
+    if frac > 0.002 then
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
+        Gui:setFixedWidth(math.max(1, math.floor(READOUT_WIDTH * frac + 0.5)))
+        Gui:setBackgroundColor(Color(color.r, color.g, color.b, 0.75))
+        Gui:endContainer()
+    end
+    for _, at in ipairs({ 0.6, 0.8 }) do
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
+        Gui:setFixedWidth(1)
+        Gui:setMarginEx(math.floor(READOUT_WIDTH * at), 0, 0, 0)
+        Gui:setBackgroundColor(Color(1, 1, 1, 0.35))
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+    Gui:endContainer()
+    Gui:endContainer()
 end
 
 ------------------------------------------------------------------------------
@@ -78,16 +159,16 @@ local function updateDrive(ship, dt)
     if state == "charging" then
         local progress = math.min(1, drive:getChargeProgress())
         blinkPhase = (blinkPhase + dt * (BLINK_HZ_START + (BLINK_HZ_FULL - BLINK_HZ_START) * progress)) % 1
-        hud.driveText = string.format("TRAVEL DRIVE CHARGING  %d%%", math.floor(progress * 100))
+        hud.driveText = string.format("WARP SPEED CHARGING  %d%%", math.floor(progress * 100))
         hud.driveAlpha = 0.35 + 0.65 * (0.5 + 0.5 * math.cos(blinkPhase * 2 * math.pi))
         driveFadeLeft = 0
     elseif state == "active" then
-        hud.driveText = "TRAVEL DRIVE ACTIVE"
+        hud.driveText = "WARP SPEED"
         hud.driveAlpha = 1
         driveFadeLeft = DRIVE_FADE_TIME
     elseif driveFadeLeft > 0 then -- just left travel mode
         driveFadeLeft = math.max(0, driveFadeLeft - dt)
-        hud.driveText = "TRAVEL DRIVE ACTIVE"
+        hud.driveText = "WARP SPEED"
         hud.driveAlpha = driveFadeLeft / DRIVE_FADE_TIME
     else
         hud.driveText = ""
@@ -318,7 +399,7 @@ local pausedText = UIComponent.Container {
     },
 }
 
-InGame:addContent(speedTape)
+InGame:addContent({ state = {}, render = renderSpeedReadout })
 InGame:addContent(travelBlock)
 InGame:addContent(scenarioText)
 InGame:addContent(cameraLabel)

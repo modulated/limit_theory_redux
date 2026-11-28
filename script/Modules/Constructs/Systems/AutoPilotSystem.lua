@@ -136,6 +136,162 @@ end
 --- Update autopilot — steer ship toward target
 ---@param dt number
 ---@param shipEntity Entity
+--- A way round what is in the way. When the straight line from the ship to
+--- `target` passes within a planet's, moon's or star's margin (the one the
+--- travel drive drops out at, TravelDriveSystem), the first such body along
+--- the way and a point beside it to fly at instead: off the body's centre on
+--- the side the line already passes, far enough out that the course there
+--- clears the margin. Re-planned every frame, the ship curves round the body
+--- and makes for the target once the line is clear. The target itself (and a
+--- body the target sits right against) does not count: that is where it goes.
+---@param ap table the AutoPilot component (keeps the side chosen)
+---@param shipPos Position
+---@param target Position
+---@param targetEntity Entity|nil
+---@return Position|nil waypoint, string|nil name of the body
+function AutoPilotSystem:detour(ap, shipPos, target, targetEntity)
+    local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+    local bodies = TravelDriveSystem.bodies or {}
+    if #bodies == 0 then return nil end
+    local drop = (Config.game.travelDrive or {}).dropOut or {}
+    local margin = (drop.margin or 0.25) + 0.10
+    local tx, ty, tz = target.x - shipPos.x, target.y - shipPos.y, target.z - shipPos.z
+    local len = math.sqrt(tx * tx + ty * ty + tz * tz)
+    if len < 1e-6 then return nil end
+    local ux, uy, uz = tx / len, ty / len, tz / len
+
+    local best, bestAlong, bestC, bestR, bestHard
+    for _, b in ipairs(bodies) do
+        local isTarget = targetEntity and b.entity and b.entity.id == targetEntity.id
+        if not isTarget then
+            local pos, radius = TravelDriveSystem.bodyPlace(b.entity)
+            if pos and radius > 0 then
+                local cx, cy, cz = pos.x - shipPos.x, pos.y - shipPos.y, pos.z - shipPos.z
+                local hard = radius * (1 + margin)
+                -- A target close by the body (a gate in its orbit): only its
+                -- surface is in the way
+                local gx, gy, gz = target.x - pos.x, target.y - pos.y, target.z - pos.z
+                if gx * gx + gy * gy + gz * gz < hard * hard then hard = radius * 1.05 end
+                -- Setting off from inside the margin: only a path into it counts
+                if cx * cx + cy * cy + cz * cz < hard * hard then hard = radius * 1.02 end
+                local along = cx * ux + cy * uy + cz * uz
+                if along > 0 and along < len + radius then
+                    local px, py, pz = cx - ux * along, cy - uy * along, cz - uz * along
+                    local miss = math.sqrt(px * px + py * py + pz * pz)
+                    if miss < hard and (not bestAlong or along < bestAlong) then
+                        best, bestAlong, bestC, bestR, bestHard = b, along, pos, radius, hard
+                    end
+                end
+            end
+        end
+    end
+    if not best then
+        ap._detourBody, ap._detourAxis = nil, nil
+        return nil
+    end
+
+    -- Which way round: toward where the line already passes. Kept as the
+    -- axis of the turn while the same body is in the way, so the ship goes
+    -- on round the same way however it has turned (a fixed "side" lines up
+    -- with the ship-to-body line once the ship is over the top, and is lost)
+    local W = bestHard * 1.15
+    local ex, ey, ez = bestC.x - shipPos.x, bestC.y - shipPos.y, bestC.z - shipPos.z
+    local d = math.sqrt(ex * ex + ey * ey + ez * ez)
+    ex, ey, ez = ex / d, ey / d, ez / d -- ship -> body
+    local key = tostring(best.entity.id)
+    local axis = ap._detourBody == key and ap._detourAxis or nil
+    if not axis then
+        local px, py, pz = ux * bestAlong - (bestC.x - shipPos.x),
+            uy * bestAlong - (bestC.y - shipPos.y),
+            uz * bestAlong - (bestC.z - shipPos.z)
+        local pl = math.sqrt(px * px + py * py + pz * pz)
+        if pl < bestR * 1e-3 then
+            -- Straight through the middle: over the top (square to the
+            -- line, toward +y, else +x)
+            local qx, qy, qz = 0, 1, 0
+            if math.abs(uy) > 0.9 then qx, qy, qz = 1, 0, 0 end
+            local q = qx * ux + qy * uy + qz * uz
+            px, py, pz = qx - ux * q, qy - uy * q, qz - uz * q
+            pl = math.sqrt(px * px + py * py + pz * pz)
+        end
+        px, py, pz = px / pl, py / pl, pz / pl
+        -- axis = (body -> ship) x side
+        local rx, ry, rz = -ex, -ey, -ez
+        local ax, ay, az = ry * pz - rz * py, rz * px - rx * pz, rx * py - ry * px
+        local al = math.sqrt(ax * ax + ay * ay + az * az)
+        if al < 1e-9 then return nil end
+        axis = { x = ax / al, y = ay / al, z = az / al }
+        ap._detourBody, ap._detourAxis = key, axis
+    end
+    -- The way round from here: axis x (body -> ship)
+    local rx, ry, rz = -ex, -ey, -ez
+    local fx = axis.y * rz - axis.z * ry
+    local fy = axis.z * rx - axis.x * rz
+    local fz = axis.x * ry - axis.y * rx
+    local fl = math.sqrt(fx * fx + fy * fy + fz * fz)
+    if fl < 1e-9 then return nil end
+    fx, fy, fz = fx / fl, fy / fl, fz / fl
+    local px, py, pz
+    if d > W then
+        local cosA = W / d
+        local sinA = math.sqrt(math.max(0, 1 - cosA * cosA))
+        -- From the body's centre: back toward the ship turned toward the side
+        px = W * (-ex * cosA + fx * sinA)
+        py = W * (-ey * cosA + fy * sinA)
+        pz = W * (-ez * cosA + fz * sinA)
+    else
+        -- On the sphere (or inside it): a short step on round it. A point a
+        -- quarter turn on would be a chord cutting back in through the body.
+        local step = 0.35
+        px = W * (-ex * math.cos(step) + fx * math.sin(step))
+        py = W * (-ey * math.cos(step) + fy * math.sin(step))
+        pz = W * (-ez * math.cos(step) + fz * math.sin(step))
+    end
+    return Position(bestC.x + px, bestC.y + py, bestC.z + pz),
+        require("Modules.CelestialObjects.Managers.CelestialNames"):of(best.entity, best.kind)
+end
+
+--- How far the ship can go toward `target` before it enters a planet's,
+--- moon's or star's drop-out margin (where the travel drive cuts out): the
+--- end of the warp leg. nil when the way is clear to the target; 0 when the
+--- ship is already inside one and heading further in. The target body
+--- itself does not count.
+---@param shipPos Position
+---@param target Position
+---@param targetEntity Entity|nil
+---@return number|nil
+function AutoPilotSystem:marginEntry(shipPos, target, targetEntity)
+    local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+    local margin = (((Config.game.travelDrive or {}).dropOut or {}).margin or 0.25)
+    local tx, ty, tz = target.x - shipPos.x, target.y - shipPos.y, target.z - shipPos.z
+    local len = math.sqrt(tx * tx + ty * ty + tz * tz)
+    if len < 1e-6 then return nil end
+    local ux, uy, uz = tx / len, ty / len, tz / len
+    local nearest
+    for _, b in ipairs(TravelDriveSystem.bodies or {}) do
+        if not (targetEntity and b.entity and b.entity.id == targetEntity.id) then
+            local pos, radius = TravelDriveSystem.bodyPlace(b.entity)
+            if pos and radius > 0 then
+                local safe = radius * (1 + margin)
+                local cx, cy, cz = pos.x - shipPos.x, pos.y - shipPos.y, pos.z - shipPos.z
+                local distSq = cx * cx + cy * cy + cz * cz
+                local along = cx * ux + cy * uy + cz * uz
+                if distSq < safe * safe then
+                    -- Inside it already: it matters only if heading in
+                    if along > 0 then return 0 end
+                else
+                    local missSq = distSq - along * along
+                    if along > 0 and missSq < safe * safe then
+                        local entry = along - math.sqrt(safe * safe - missSq)
+                        if entry < len and (not nearest or entry < nearest) then nearest = entry end
+                    end
+                end
+            end
+        end
+    end
+    return nearest
+end
+
 function AutoPilotSystem:update(dt, shipEntity)
     if not shipEntity then return end
 
@@ -315,6 +471,12 @@ function AutoPilotSystem:update(dt, shipEntity)
         end
     end
 
+    -- Something big in the way: steer round it (the speed still goes by the
+    -- distance to the target, so the ship does not brake at the detour)
+    local waypoint, around = self:detour(ap, shipPos, targetPos, targetEntity)
+    ap.detourPos, ap.detourAround = waypoint, around
+    if waypoint then targetPos = waypoint end
+
     -- Compute DESIRED VELOCITY
     -- Direction to intercept point (for steering)
     local steerDx = targetPos.x - shipPos.x
@@ -420,21 +582,41 @@ function AutoPilotSystem:update(dt, shipEntity)
         local rampStartDist = finalApproachDist * 5  -- start reducing from here
         local driveEngageDist = rampStartDist * 2    -- engage only beyond this
 
+        -- The warp leg ends where the way to the target enters a planet's
+        -- drop-out margin (a gate orbiting close in): the drive winds down
+        -- before it and is not engaged again past it, so it does not cut
+        -- out there, re-engage, and cut out again
+        local driveDist = dist
+        if not waypoint then
+            local entry = self:marginEntry(shipPos, actualTargetPos, targetEntity)
+            if entry then driveDist = math.min(dist, entry) end
+        end
+
         -- Distance-proportional speed cap: faster when far, slower when close
         -- This ensures comfortable deceleration regardless of target size
-        local distBasedMax = math.max(1, math.sqrt(dist / math.max(1, safeRange)) * 5)
+        local distBasedMax = math.max(1, math.sqrt(driveDist / math.max(1, safeRange)) * 5)
         local speedCap = math.min(zoneMax, distBasedMax)
 
         local desiredMult = 1.0
-        if dist > rampStartDist then
+        if driveDist > rampStartDist then
             desiredMult = speedCap
-        elseif dist > finalApproachDist then
-            local t = (dist - finalApproachDist) / (rampStartDist - finalApproachDist)
+        elseif driveDist > finalApproachDist then
+            local t = (driveDist - finalApproachDist) / (rampStartDist - finalApproachDist)
             desiredMult = 1.0 + (speedCap - 1.0) * t * t
         end
 
+        -- A margin ahead: off before the drive's own look-ahead would cut it
+        -- (it looks 1.5 / drag s plus its reaction ahead at the speed now)
+        local nearMargin = false
+        if driveDist < dist then
+            local dropCfg = (Config.game.travelDrive or {}).dropOut or {}
+            local drag = math.max(cfg.linearDrag or 2, 0.1)
+            local stopDist = speed * (1.5 / drag + (dropCfg.reaction or 0.4)) * 1.3
+            nearMargin = driveDist < math.max(stopDist, finalApproachDist)
+        end
+
         if drive:isActive() then
-            if dist < finalApproachDist then
+            if driveDist < finalApproachDist or nearMargin then
                 -- Final approach: disengage
                 drive:setState("decelerating")
             else
@@ -450,7 +632,16 @@ function AutoPilotSystem:update(dt, shipEntity)
         local elapsed = ap:getElapsed() + dt
         ap:setElapsed(elapsed)
 
-        if enableTravelDrive and elapsed > travelDriveDelay and dist > driveEngageDist then
+        -- Not toward a planet: the drive would only drop out again (the
+        -- course is round anything in the way, so this waits for the turn)
+        local headingClear = true
+        if desVelLen > 1e-9 then
+            local course = Vec3f(desVelX / desVelLen, desVelY / desVelLen, desVelZ / desVelLen)
+            local f = rb:getRot():getForward()
+            headingClear = (f.x * course.x + f.y * course.y + f.z * course.z) > 0.97
+        end
+        if enableTravelDrive and elapsed > travelDriveDelay and driveDist > driveEngageDist
+            and headingClear and not nearMargin then
             if not drive:isActive() and drive:getState() == "idle" then
                 drive:setState("charging")
                 drive:setChargeTime(0)

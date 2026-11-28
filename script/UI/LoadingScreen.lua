@@ -30,7 +30,7 @@ local TIPS = {
     "Pirates lie in wait among the rocks of asteroid fields, where they are hard to hear.",
     "Bounty boards at stations post named pirates: their signatures show wherever they are.",
     "Hold the right mouse button to look around without turning the ship.",
-    "The travel drive drops out on its own before a planet, moon or star.",
+    "Warp speed drops out on its own before a planet, moon or star; the autopilot flies round them.",
     "Drag one action bar slot onto another to swap them.",
     "Outposts can be guarded by drones or hired mercenaries.",
     "Escape closes what is open first; pressed again, it opens the menu.",

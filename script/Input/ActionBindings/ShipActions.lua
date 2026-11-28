@@ -95,7 +95,7 @@ local ShipActions = {
 
     ---@type ActionBinding
     TravelDrive = ActionBinding({
-        label = "Travel drive", group = "Flight",
+        label = "Warp speed", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardT) },
         gamepad = { Control.Single(Button.GamepadLeftThumb) },
     }),

@@ -7,7 +7,7 @@
 --   0 to max speed: solid, linear, ticks at quarters of max
 --   max to boost:   dashed, compressed
 --   boost to the travel-mode top speed of the current zone: dotted, log scale
--- with a cap tick at each boundary and the names "BOOST" and "TRAVEL MODE"
+-- with a cap tick at each boundary and the names "BOOST" and "WARP"
 -- beside their parts. The tag's colour (and glow) follows the speed state:
 -- stopped, normal flight (deep blue at low speed to light blue at max),
 -- boosting, travel mode; it blends between states.
@@ -94,7 +94,7 @@ local STYLE = {
     -- The scale ("HUD blue").
     normal = Color(26 / 255, 153 / 255, 1.0, 1.0),  -- 0 to max speed, and the ticks at its quarters
     boost = Color(51 / 255, 230 / 255, 1.0, 1.0),   -- max to boost (dashed), and "BOOST"
-    travel = Color(190 / 255, 225 / 255, 1.0, 1.0), -- boost to the travel-mode top (dotted), its cap tick, "TRAVEL MODE"
+    travel = Color(190 / 255, 225 / 255, 1.0, 1.0), -- boost to the top warp speed (dotted), its cap tick, "WARP"
     cap = Color(1.0, 1.0, 1.0, 1.0),                -- the cap ticks at 0, max and boost
     -- The core line of the travel part and its cap tick, instead of
     -- `looks.tapeCore.boost`: 1 keeps their pale colour, which brightened
@@ -369,7 +369,7 @@ local function new(_, args)
             Gui:endContainer()
         end
         label("BOOST", 0.5 * (maxAt + boostAt), style.boost, style.boostLabelAlpha)
-        label("TRAVEL MODE", 0.5 * (boostAt + topAt), style.travel, style.travelLabelAlpha)
+        label("WARP", 0.5 * (boostAt + topAt), style.travel, style.travelLabelAlpha)
 
         -- The tag `< 167 m/s |`: pointed on the left with its tip just right
         -- of the line, straight on the right; dark fill, neon outline.
