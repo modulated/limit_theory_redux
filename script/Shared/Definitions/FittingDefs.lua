@@ -26,7 +26,8 @@ local Stat = FittingDefinition.Stat
 local Weapon = Enums.Weapon
 local Size = Weapon.MountSizeClass
 
-local FIELDS = { "id", "name", "item", "slot", "description", "weapon", "size", "class", "effects", "ability", "tool" }
+local FIELDS = { "id", "name", "item", "slot", "description", "weapon", "size", "class", "effects", "ability", "tool",
+    "prize" }
 -- A module's size class (EVE's S/M/L/capital): it fits a hull of that class
 -- or bigger (Shared/Definitions/HullDefs.lua); a C module only a capital
 local CLASSES = { S = true, M = true, L = true, C = true }
@@ -85,6 +86,11 @@ for _, entry in ipairs(file.module) do
         slot = slot,
         itemName = item.name,
     }
+    -- Won, not made: a bounty prize (no recipe makes it; data-check knows)
+    if entry.prize ~= nil then
+        if type(entry.prize) ~= "boolean" then f:fail("`prize` is true or false") end
+        def.prize = entry.prize
+    end
     if slot == Slot.Weapon then
         def.sizeClass = Size[f:oneOf("size", Size)]
         if entry.effects or entry.ability then f:fail("a weapon takes no `effects` or `ability`") end

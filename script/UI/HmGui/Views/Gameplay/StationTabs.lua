@@ -1034,11 +1034,15 @@ end
 
 ------------------------------------------------------------------------------
 -- BOUNTY BOARD
+--
+-- Left: the open bounties (difficulty, target, last seen, reward), then
+-- your contracts beside the requisitions (Mk II fittings for
+-- commendations). Right: the one picked, its bundle and the way to take it.
+-- Along the top: your vouchers to cash, commendations and notoriety.
 
-local function threatOf(reward)
-    if reward >= 4000 then return "HIGH", C.RED end
-    if reward >= 1500 then return "MEDIUM", C.AMBER end
-    return "LOW", C.GREEN
+local function tierColor(index)
+    local c = BountyBoard.tierColor(index)
+    return Color(c[1], c[2], c[3], 1)
 end
 
 function StationTabs.bounties(station, W, H)
@@ -1048,47 +1052,57 @@ function StationTabs.bounties(station, W, H)
     local offers = BountyBoard.offers
     local contracts = BountyBoard.contracts
     local maxC = Config.game.bounties.maxContracts
-    local detailW = 480
+    local detailW = 460
     local leftW = W - detailW - 24
     st.index = math.max(1, math.min(st.index or 1, math.max(1, #offers)))
+    local key = stationKey()
+    local hangar = key and PlayerFactories:hangar(key)
 
-    local contractsH = 80 + math.max(1, #contracts) * 64
-    local tableH = H - contractsH - 16
+    local bottomH = math.max(250, math.floor(H * 0.42))
+    local tableH = H - bottomH - 16
 
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(leftW), px(H))
     Gui:setSpacing(px(16))
+
+    -- The open bounties
+    local count, owed, owedComm = BountyBoard:voucherTotal()
     StationFrame.panel(leftW, tableH)
-    StationFrame.titleBar("OPEN BOUNTIES", string.format("%d posted  ·  in this system", #offers))
-    local nameW = leftW - 40 - 170 - 260 - 110 - 130 - 64
-    StationFrame.columns({ { nameW, "TARGET" }, { 170, "TYPE" }, { 260, "LAST SEEN" }, { 110, "THREAT" },
-        { 130, "REWARD", RIGHT } })
+    StationFrame.titleBar("OPEN BOUNTIES", string.format("%d posted  ·  in this system", #offers), function()
+        txt(string.format("VOUCHERS %d (%s)", count, grouped(owed) .. " CR"), F.MONO, 13,
+            count > 0 and C.AMBER or C.DIM)
+        txt(string.format("COMMENDATIONS %d", BountyBoard.commendations), F.MONO, 13, C.CYAN)
+        txt(string.format("NOTORIETY %d", BountyBoard.notoriety), F.MONO, 13, C.SUB)
+    end)
+    local nameW = leftW - 40 - 150 - 300 - 140 - 48
+    StationFrame.columns({ { 150, "DIFFICULTY" }, { nameW, "TARGET" }, { 300, "LAST SEEN" },
+        { 140, "REWARD", RIGHT } })
     local visible = math.max(1, math.floor((tableH - 62 - 36 - 20) / 58))
     local first, last = StationFrame.list("bounties", #offers, visible, 58)
     if #offers == 0 then
         Gui:beginStackContainer()
         Gui:setPadding(px(20), px(14))
-        txt("No pirate in this system has a price on its head just now.", F.BODY, 14, C.DIM)
+        txt("Nothing posted just now.", F.BODY, 14, C.DIM)
         Gui:endContainer()
     end
     for i = first, last do
         local o = offers[i]
-        local threat, tColor = threatOf(o.reward)
+        local tc = tierColor(o.tier)
         local _, click = StationFrame.row(58, st.index == i)
-        StationFrame.twoLine(nameW, "'" .. clip(o.callsign, 24) .. "'", "Pirate", C.TEXT, F.HEAD_SEMI)
-        cell(170, clip(o.kind, 20), F.BODY, 14, C.SUB)
-        cell(260, clip(o.area or "-", 32), F.BODY, 14, C.SUB)
         Gui:beginHorizontalContainer()
-        Gui:setFixedWidth(px(110))
+        Gui:setFixedWidth(px(150))
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:setSpacing(px(8))
         Gui:beginStackContainer()
         Gui:setFixedSize(px(8), px(8))
-        Gui:setBackgroundColor(tColor)
+        Gui:setBackgroundColor(tc)
         Gui:endContainer()
-        txt(threat, F.BODY_SEMI, 13, tColor)
+        txt(o.tierName:upper(), F.HEAD, 16, tc)
         Gui:endContainer()
-        cell(130, grouped(o.reward), F.MONO, 15, C.AMBER, RIGHT)
+        StationFrame.twoLine(nameW, "'" .. clip(o.callsign, 22) .. "'", o.nemesis and "NEMESIS  ·  it knows you" or o.kind,
+            C.TEXT, F.HEAD_SEMI)
+        cell(300, clip(o.area or "-", 38), F.BODY, 14, C.SUB)
+        cell(140, grouped(o.reward), F.MONO, 15, C.AMBER, RIGHT)
         StationFrame.endRow()
         if click then st.index = i end
     end
@@ -1096,60 +1110,91 @@ function StationTabs.bounties(station, W, H)
     StationFrame.more(#offers, last)
     StationFrame.endPanel()
 
-    StationFrame.panel(leftW, contractsH)
-    StationFrame.titleBar("MY ACTIVE CONTRACTS", string.format("%d of %d", #contracts, maxC), nil, 17)
+    -- Contracts and requisitions, side by side
+    local halfW = math.floor((leftW - 16) / 2)
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(px(16))
+    StationFrame.panel(halfW, bottomH)
+    StationFrame.titleBar("MY CONTRACTS", string.format("%d of %d", #contracts, maxC), nil, 17)
     Gui:beginVerticalContainer()
-    Gui:setPadding(px(20), px(12))
-    Gui:setSpacing(px(10))
+    Gui:setPadding(px(16), px(12))
+    Gui:setSpacing(px(8))
     if #contracts == 0 then
-        txt("None. Take one from the board; a contract ends if you leave the system.", F.BODY, 14, C.DIM)
+        StationFrame.para(halfW - 32, "None. Take one from the board: its target is tracked in gold on the HUD and the maps. "
+            .. "A kill gives a voucher; cash it at any station that is not a pirate's.", 13, C.DIM)
     end
     for _, c in ipairs(contracts) do
+        local tc = tierColor(c.tier)
         Gui:beginStackContainer()
-        Gui:setFixedSize(px(leftW - 40), px(54))
+        Gui:setFixedSize(px(halfW - 32), px(52))
         Gui:setBackgroundColor(C.BG)
         Gui:setBorderWidth(1)
         Gui:setBorderColor(C.RULE)
-        Gui:setPadding(px(16), 0)
+        Gui:setPadding(px(12), 0)
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt("'" .. c.callsign .. "'  ·  " .. c.kind, F.HEAD_SEMI, 16, C.TEXT)
-        txt("Hunt it: its signature is marked in gold on the maps and the HUD", F.BODY, 12, C.DIM)
+        txt(string.format("%s '%s'", c.tierName or "?", clip(c.callsign, 20)), F.HEAD_SEMI, 15, tc)
+        txt(c.revenge and "Hunting you" or (c.record and c.record.fleeing and "Running for a gate!" or "Hunt it: gold on the HUD"),
+            F.BODY, 12, c.record and c.record.fleeing and C.AMBER or C.DIM)
         Gui:endContainer()
-        Gui:beginHorizontalContainer()
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:setSpacing(px(16))
-        txt(grouped(c.reward) .. " CR", F.MONO, 15, C.AMBER)
-        if button("ABANDON", { height = 34, size = 12 }) then BountyBoard:abandon(c) end
-        Gui:endContainer()
+        if not c.revenge then
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            if button("ABANDON", { height = 30, size = 11, pad = 8 }) then BountyBoard:abandon(c) end
+            Gui:endContainer()
+        end
         Gui:endContainer()
     end
     Gui:endContainer()
     StationFrame.endPanel()
+
+    -- Requisitions: Mk II fittings for commendations, into the hangar here
+    local pool = BountyBoard.prizePool()
+    StationFrame.panel(halfW, bottomH)
+    StationFrame.titleBar("REQUISITIONS", string.format("%d commendations", BountyBoard.commendations), nil, 17)
+    local reqVisible = math.max(1, math.floor((bottomH - 62 - 10) / 44))
+    local rf, rl = StationFrame.list("requisitions", #pool, reqVisible, 44)
+    for i = rf, rl do
+        local f = pool[i]
+        local price = BountyBoard.requisitionPrice(f)
+        local can = BountyBoard.commendations >= price and hangar ~= nil
+        local _, click = StationFrame.row(44, false, 16, 10)
+        StationFrame.twoLine(halfW - 32 - 100 - 10, clip(f.displayName, 30),
+            f.slot == "weapon" and (f.tool and "tool" or (tostring(f.sizeClass or ""):upper() .. " gun")) or "module")
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(px(100))
+        txt(string.format("%d CMD", price), F.MONO, 13, can and C.CYAN or C.DIM)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:endContainer()
+        StationFrame.endRow()
+        if click then
+            local ok, why = BountyBoard:requisition(f, hangar)
+            notify(ok and string.format("%s requisitioned: in your hangar here.", f.displayName)
+                or ("Cannot requisition it: " .. (why or "no")), ok)
+        end
+    end
+    StationFrame.endList()
+    StationFrame.more(#pool, rl, 16)
+    StationFrame.endPanel()
+    Gui:endContainer()
     Gui:endContainer()
 
-    -- The one selected
+    -- The one picked
     local o = offers[st.index]
-    StationFrame.panel(detailW, H, { pad = 24, padY = 22, spacing = 16 })
+    StationFrame.panel(detailW, H, { pad = 24, padY = 22, spacing = 14 })
     if not o then
         txt("Nothing selected.", F.BODY, 15, C.DIM)
         StationFrame.endPanel()
         return
     end
-    local threat, tColor = threatOf(o.reward)
-    local record = o.record
-    txt(string.format("%s THREAT  ·  %s", threat, o.kind:upper()), F.BODY_SEMI, 12, tColor)
+    local t = BountyBoard.tier(o.tier)
+    local tc = tierColor(o.tier)
+    txt(string.format("%s  ·  %s", t.name:upper(), o.nemesis and "NEMESIS" or o.kind:upper()), F.HEAD, 16, tc)
     txt("'" .. o.callsign .. "'", F.HEAD, 32, C.TEXT)
-    txt(record and record.label or "Pirate", F.BODY, 14, C.DIM)
-    Gui:beginVerticalContainer()
-    Gui:setSpacing(px(2))
-    txt("REWARD", F.BODY_SEMI, 12, C.DIM)
-    Gui:beginHorizontalContainer()
-    txt(grouped(o.reward), F.MONO_MED, 34, C.AMBER)
-    txt(" CR", F.MONO, 18, C.DIM)
-    Gui:endContainer()
-    Gui:endContainer()
+    if o.nemesis then
+        txt(string.format("Escaped you %d time(s), beaten you %d", o.nemesis.escapes or 0, o.nemesis.wins or 0),
+            F.BODY_SEMI, 14, C.AMBER)
+    end
     rule()
     local function pair(label, value, color)
         Gui:beginStackContainer()
@@ -1160,52 +1205,43 @@ function StationTabs.bounties(station, W, H)
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         Gui:endContainer()
     end
-    pair("TARGET SHIP", o.kind)
-    pair("LAST SEEN", o.area or "-")
-    pair("ROUTE", "In this system")
-    pair("EXPIRES", "When you leave the system")
+    pair("LURKING", o.area or "-")
+    pair("SHIP", string.format("%s, %d%% hull, %d%% shields", t.role == "pirateScout" and "Light raider" or "Gunship",
+        math.floor((t.health or 1) * 100), math.floor((t.shield or 1) * 100)))
+    pair("ESCORTS", (t.escorts or 0) == 0 and "none" or tostring(t.escorts))
+    pair("WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
     rule()
-    txt("BRIEFING", F.BODY_SEMI, 12, C.DIM)
-    StationFrame.para(detailW - 48, string.format("'%s' flies a %s and was last seen near %s. Pirates lie quiet among "
-        .. "the rocks of asteroid fields; firing, mining and running hard make any ship louder. Sensor modules hear "
-        .. "further and place signatures closer.", o.callsign, o.kind, o.area or "the belts"), 14, C.SUB)
-    txt("OBJECTIVES", F.BODY_SEMI, 12, C.DIM)
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(10))
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(px(14), px(14))
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(C.CYAN)
+    txt("THE BUNDLE  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(px(6))
+    pair("Credits", grouped(t.credits) .. " CR", C.AMBER)
+    pair("Security standing", string.format("+%.2f", t.standing), C.GREEN)
+    pair("Commendations", string.format("+%d", t.commendations), C.CYAN)
+    local prize = t.prize or 0
+    pair("Prize in its wreck", prize >= 1 and string.format("a Mk II fitting%s", prize > 1 and string.format(", %d%% a second", math.floor((prize - 1) * 100)) or "")
+        or string.format("%d%% chance of a Mk II fitting", math.floor(prize * 100)), C.TEXT)
     Gui:endContainer()
-    txt(string.format("Destroy '%s'", o.callsign), F.BODY, 14, C.TEXT)
-    Gui:endContainer()
+    rule()
+    StationFrame.para(detailW - 48, "Its voucher is lost if your ship is. A target that gets away, or kills you, comes "
+        .. "back a tier harder. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
 
-    -- A word of warning when the ship cannot fight
     if not g.playerBattery then
         Gui:beginHorizontalContainer()
-        Gui:setPadding(px(14), px(12))
+        Gui:setPadding(px(12), px(10))
         Gui:setBackgroundColor(Color(C.AMBER.r, C.AMBER.g, C.AMBER.b, 0.10))
         Gui:setBorderWidth(1)
         Gui:setBorderColor(C.AMBER)
-        StationFrame.para(detailW - 80, string.format("Your active ship %s has no guns fitted. Fit some before you engage.",
-            PlayerFleet:active() and PlayerFleet:active().name or ""), 13, C.AMBER)
+        StationFrame.para(detailW - 76, "Your ship has no guns fitted. Fit some before you engage.", 13, C.AMBER)
         Gui:endContainer()
     end
 
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(8))
-    local half = math.floor((detailW - 48 - 8) / 2)
-    if button("SHOW ON MAP", { width = half, height = 48, size = 14, enabled = record and record.entity ~= nil }) then
-        g:showOnMap(record.entity, "'" .. o.callsign .. "'")
-    end
-    if button("ACCEPT CONTRACT", { kind = "primary", width = half, height = 48, size = 15,
+    if button("ACCEPT CONTRACT", { kind = "primary", width = detailW - 48, height = 52, size = 17,
             enabled = #contracts < maxC }) then
-        local ok, why = BountyBoard:accept(o)
-        g:notify(ok and string.format("Contract taken: '%s' -- tracked in gold on the maps and HUD.", o.callsign)
-            or ("Cannot take it: " .. (why or "no")), ok and { 1.0, 0.85, 0.35 } or { 1.0, 0.4, 0.3 })
+        local ok, why = BountyBoard:accept(o, g)
+        g:notify(ok and string.format("Contract taken: %s '%s' -- tracked in gold on the HUD and the maps.",
+            t.name, o.callsign) or ("Cannot take it: " .. (why or "no")),
+            ok and { 1.0, 0.85, 0.35 } or { 1.0, 0.4, 0.3 })
     end
-    Gui:endContainer()
     StationFrame.endPanel()
 end
 

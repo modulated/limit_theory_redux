@@ -78,6 +78,9 @@ function FittingDefinition.new(args)
     self.effects = args.effects
     self.ability = args.ability
     self.tool = args.tool
+    -- A bounty prize: won from bounty targets or bought with commendations,
+    -- made by no recipe
+    self.prize = args.prize == true
     return self
 end
 

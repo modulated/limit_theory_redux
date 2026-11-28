@@ -63,6 +63,13 @@ function DeathPanel.render()
     if dead.killer then
         Gui:text("Destroyed by " .. dead.killer, Cache.Font("TitilliumWebSemiBold", 20), Color(0.85, 0.89, 0.93, fade))
     end
+    if (dead.lostVouchers or 0) > 0 then
+        Gui:text(string.format("%d uncashed bounty voucher(s) lost with the ship", dead.lostVouchers),
+            Cache.Font("TitilliumWebSemiBold", 16), Color(1.0, 0.75, 0.35, fade))
+    end
+    if dead.nemesis then
+        Gui:text(dead.nemesis, Cache.Font("TitilliumWebSemiBold", 16), Color(1.0, 0.55, 0.3, fade))
+    end
     Gui:text("Hold the right mouse button to look around", Cache.Font("TitilliumWeb", 15),
         Color(0.62, 0.68, 0.75, fade))
     local over = false

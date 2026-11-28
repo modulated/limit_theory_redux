@@ -1,5 +1,6 @@
 local PhysicsComponents = require("Modules.Physics.Components")
 local CoreComponents = require("Modules.Core.Components")
+local Actions = require("Modules.NPC.Actions")
 local ConstructComponents = require("Modules.Constructs.Components")
 local NpcComponents = require("Modules.NPC.Components")
 local Factions = require("Modules.NPC.Factions")
@@ -363,12 +364,20 @@ end
 ---@param role string
 ---@param position table {x, y, z}
 ---@param seed integer
+---@param overrides table|nil stats on top of the role's (a bounty target's:
+---  tougher, bigger), and `label`
 ---@return table|nil record
-function NpcSystem:spawn(role, position, seed)
+function NpcSystem:spawn(role, position, seed, overrides)
     local stats = Config.game.npc.roles[role]
     if not stats then
         Log.Warn("NPC: no role %s in Config.game.npc.roles", tostring(role))
         return nil
+    end
+    if overrides then
+        local own = {}
+        for k, v in pairs(stats) do own[k] = v end
+        for k, v in pairs(overrides) do own[k] = v end
+        stats = own
     end
     local faction = stats.faction
     local game = self.game
@@ -433,6 +442,28 @@ function NpcSystem:spawn(role, position, seed)
     table.insert(self.records, record)
     self.byEntity[record.entity] = record
     return record
+end
+
+--- A bounty target below its flee share of hull: off to the nearest gate,
+--- guns still firing back (its escorts stay and fight).
+---@param record table
+function NpcSystem:checkFlee(record)
+    local health = record.entity:isValid() and record.entity:get(CoreComponents.Health)
+    if not health or health:getMaxHealth() <= 0 then return end
+    if health:getCurrentHealth() / health:getMaxHealth() > record.fleeAt then return end
+    local gates = self.places and self.places.gates or {}
+    if #gates == 0 then return end
+    local pos = record.body:getPos()
+    local best, bestD = nil, math.huge
+    for _, gate in ipairs(gates) do
+        local q = gate.position
+        local d = (pos.x - q.x) ^ 2 + (pos.y - q.y) ^ 2 + (pos.z - q.z) ^ 2
+        if d < bestD then best, bestD = gate, d end
+    end
+    record.fleeing = true
+    record.pilot:clearActions(record)
+    record.pilot:pushAction(Actions.LeaveSystem(best))
+    if self.game and self.game.onBountyFleeing then self.game:onBountyFleeing(record, best) end
 end
 
 --- Remove an NPC ship now (its battery goes with it on the next weapons step).
@@ -700,6 +731,9 @@ function NpcSystem:update(dt)
                 if record.battery then record.battery:setAIActive(false) end
             else
                 local pilot = record.pilot
+                -- A bounty target badly hurt runs for the nearest gate
+                -- (`fleeAt`: its hull share); out through it, it escaped
+                if record.fleeAt and not record.fleeing then self:checkFlee(record) end
                 -- Think: an idle pilot gets a job
                 if pilot:isIdle() then
                     local job = Think.chooseJob(record, self)
@@ -731,6 +765,8 @@ function NpcSystem:update(dt)
             record.dead = record.dead - dt
             if record.dead <= 0 then self:remove(record, "wreck cleared") end
         elseif record.pilot.leaving then
+            -- Got away (a bounty target that ran: BountyBoard makes it a nemesis)
+            if record.fleeing then record.escaped = true end
             -- Its guards jump out with it
             for _, guard in ipairs(record.guards or {}) do
                 if not guard.dead and not guard.removed then guard.pilot.leaving = true end

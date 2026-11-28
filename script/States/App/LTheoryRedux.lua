@@ -895,11 +895,8 @@ function LimitTheoryRedux:onCombatKill(event)
     if self:isOutpostDefense(event.attacker) or self:isPlayerUnit(event.attacker) then
         local record = self.npcs:recordOf(event.target)
         local economy = Config.game.economy
-        local contract = BountyBoard:claim(record)
-        if contract then
-            self:notify(string.format("Contract on '%s' complete: +%s", contract.callsign,
-                PlayerWallet.format(contract.reward)), { 1.0, 0.85, 0.35 })
-        end
+        local contract, voucher = BountyBoard:claim(record)
+        if contract then self:announceVoucher(contract, voucher) end
         if record and Factions.isHostile(economy.bountyIssuer, record.faction) then
             local bounty = economy.bounties[record.role] or economy.defaultBounty
             PlayerWallet:add(bounty, "Bounty (outpost defences): " .. record.label)
@@ -911,11 +908,8 @@ function LimitTheoryRedux:onCombatKill(event)
     if not self.playerShip or event.attacker ~= self.playerShip then return end
     local record = self.npcs:recordOf(event.target)
     if not record then return end
-    local contract = BountyBoard:claim(record)
-    if contract then
-        self:notify(string.format("Contract on '%s' complete: +%s", contract.callsign,
-            PlayerWallet.format(contract.reward)), { 1.0, 0.85, 0.35 })
-    end
+    local contract, voucher = BountyBoard:claim(record)
+    if contract then self:announceVoucher(contract, voucher) end
     local economy = Config.game.economy
     if Factions.isHostile(economy.bountyIssuer, record.faction) then
         local bounty = economy.bounties[record.role] or economy.defaultBounty
@@ -926,6 +920,16 @@ function LimitTheoryRedux:onCombatKill(event)
         self:notify(record.label .. " destroyed", { 0.9, 0.9, 0.9 })
     end
     Reputation:playerDestroyed(record.faction)
+end
+
+--- A bounty target down: its voucher, to cash at a station.
+function LimitTheoryRedux:announceVoucher(contract, voucher)
+    self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  ·  cash it at any station",
+        contract.tierName or "Bounty", contract.callsign, PlayerWallet.format(voucher.credits),
+        voucher.commendations), { 1.0, 0.85, 0.35 })
+    if contract.nemesis then
+        self:notify(string.format("Your nemesis '%s' is finished.", contract.callsign), { 1.0, 0.85, 0.35 })
+    end
 end
 
 --- The hull points missing, and what repairing them all would cost.
@@ -1504,6 +1508,14 @@ function LimitTheoryRedux:dockPlayer(dock)
     self:updatePlayerVisibility()
     self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))
     self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })
+    -- Bounty vouchers are cashed at any station that is not a pirate's
+    if dock.faction ~= Factions.Pirate then
+        local paid = BountyBoard:cash()
+        if paid then
+            self:notify(string.format("%d bounty voucher(s) cashed: +%s, +%d commendations, security standing +%.2f",
+                paid.count, PlayerWallet.format(paid.credits), paid.commendations, paid.standing), { 1.0, 0.85, 0.35 })
+        end
+    end
     self:recordMarketIntel()
     -- The station's own screen: its market, its production and the way out
     self:openStationScreen()
@@ -2980,6 +2992,99 @@ function LimitTheoryRedux:drawSignatureMarkers(w, h, font)
     end
 end
 
+--- The radial guides: round the reticle, a chevron for each thing being
+--- hunted -- the locked targets (the selected one larger and brighter), the
+--- bounty contracts (in their difficulty's colour), a revenge hunter --
+--- pointing the way to turn to it, with its name and distance beside. A
+--- faint ring carries them while there is any. A guide fades as its target
+--- comes near the crosshair (you are on it).
+---@param w number
+---@param h number
+---@param font string
+function LimitTheoryRedux:drawRadialGuides(w, h, font)
+    local here = self:shipPosition()
+    if not here then return end
+    -- What to point at: { entity, label, color, size }
+    local items, seen = {}, {}
+    local function add(entity, label, color, size)
+        if not entity or not entity:isValid() then return end
+        local key = tostring(entity.id)
+        if seen[key] then return end
+        seen[key] = true
+        items[#items + 1] = { entity = entity, label = label, color = color, size = size }
+    end
+    if self.target and self.target:isValid() then
+        add(self.target, self.targetName or "Target", { r = 0.45, g = 0.95, b = 1.0, a = 1.0 }, 1.35)
+    end
+    for _, c in ipairs(BountyBoard.contracts) do
+        local r = c.record
+        if r and not r.dead and not r.removed then
+            local tc = BountyBoard.tierColor(c.tier)
+            add(r.entity, string.format("%s '%s'", c.tierName or "Bounty", c.callsign),
+                { r = tc[1], g = tc[2], b = tc[3], a = 1.0 }, 1.15)
+        end
+    end
+    for _, entry in ipairs(self.targets or {}) do
+        add(entry.entity, entry.name or "Target", { r = 1.0, g = 0.35, b = 0.3, a = 0.9 }, 1.0)
+    end
+    if #items == 0 then return end
+
+    local camEntity = CameraManager:getActiveCameraEntity()
+    local camTransform = camEntity and camEntity:get(PhysicsComponents.Transform)
+    if not camTransform then return end
+    local cam = camTransform:getPos()
+    local rot = CameraManager:getViewRot()
+    local fwd, rt, up = rot:getForward(), rot:getRight(), rot:getUp()
+    local tanHalf = math.tan(math.rad(CameraManager:getFov()) / 2)
+    local aspect = w / h
+    local cx, cy = w / 2, h / 2
+    local R = h * 0.15
+
+    DrawEx.Ring(cx, cy, R, { r = 0.7, g = 0.85, b = 1.0, a = 0.10 }, false)
+    for _, it in ipairs(items) do
+        local rbCmp = it.entity:get(PhysicsComponents.RigidBody)
+        local body = rbCmp and rbCmp:getRigidBody()
+        if body then
+            local p = body:getPos()
+            local rx, ry, rz = p.x - cam.x, p.y - cam.y, p.z - cam.z
+            local depth = rx * fwd.x + ry * fwd.y + rz * fwd.z
+            local sx = rx * rt.x + ry * rt.y + rz * rt.z
+            local sy = rx * up.x + ry * up.y + rz * up.z
+            local dx, dy, onAxis
+            if depth > 0 then
+                -- Where it is on screen, from the centre
+                dx = sx / (depth * tanHalf * aspect) * cx
+                dy = -sy / (depth * tanHalf) * cy
+                onAxis = math.sqrt(dx * dx + dy * dy)
+            else
+                -- Behind: the way round
+                dx, dy = sx, -sy
+                onAxis = math.huge
+            end
+            local len = math.sqrt(dx * dx + dy * dy)
+            if len < 1e-6 then dx, dy, len = 0, -1, 1 end
+            dx, dy = dx / len, dy / len
+            -- On it (near the crosshair): the guide fades away
+            local fade = math.min(1, math.max(0, (onAxis - R * 0.5) / (R * 0.6)))
+            if fade > 0.02 then
+                local c = it.color
+                local col = { r = c.r, g = c.g, b = c.b, a = c.a * fade }
+                local s = 9 * it.size
+                local ex, ey = cx + dx * R, cy + dy * R
+                local nx, ny = -dy, dx
+                -- A chevron pointing out, a short tick inside it
+                DrawEx.Tri(ex + dx * s * 1.6, ey + dy * s * 1.6, ex + nx * s, ey + ny * s, ex - nx * s, ey - ny * s, col)
+                DrawEx.Line(cx + dx * (R - 10), cy + dy * (R - 10), ex, ey, { r = c.r, g = c.g, b = c.b, a = 0.5 * fade }, false)
+                local d = math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 + (p.z - here.z) ^ 2)
+                local text = string.format("%s  %s", it.label, UniverseScaleConfig:formatDistance(d))
+                -- Beside the chevron, on its outer side
+                local tx, ty = ex + dx * (s * 1.6 + 16), ey + dy * (s * 1.6 + 12)
+                DrawEx.TextAlpha(font, text, 11, tx - 130, ty - 7, 260, 14, c.r, c.g, c.b, 0.9 * fade, 0.5, 0.5)
+            end
+        end
+    end
+end
+
 --- Testing (debug.traceNpcLoss): anything other than NpcSystem that
 --- destroys an NPC ship's entity is logged with its call stack.
 function LimitTheoryRedux:traceNpcLoss()
@@ -3048,6 +3153,15 @@ end
 function LimitTheoryRedux:lastSeenArea(record)
     local p = record.body and record.body:getPos()
     if not p then return "somewhere in the system" end
+    return self:areaOf(p, record.lurkSpot)
+end
+
+--- A place in the system, in words: nearest which station or gate (and in
+--- an asteroid field, if `lurk`).
+---@param p table {x, y, z}
+---@param lurk any|nil
+---@return string
+function LimitTheoryRedux:areaOf(p, lurk)
     local best, bestD = nil, math.huge
     local places = self.npcs and self.npcs.places or {}
     for _, dock in ipairs(places.docks or {}) do
@@ -3060,10 +3174,95 @@ function LimitTheoryRedux:lastSeenArea(record)
         local d = (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2
         if d < bestD then best, bestD = "the gate to " .. (gate.destination and gate.destination.name or "?"), d end
     end
-    if record.lurkSpot then
+    if lurk then
         return "in an asteroid field" .. (best and (", nearest " .. best) or "")
     end
     return best and ("near " .. best) or "somewhere in the system"
+end
+
+--- Build a bounty target: a pirate of its tier (tougher and bigger up the
+--- list, Config.game.bounties.tiers) where the offer says it lurks, named
+--- for it, with its escorts, ready to run when badly hurt.
+---@param offer table { tier, callsign, spot }
+---@return table|nil record
+function LimitTheoryRedux:spawnBountyTarget(offer)
+    if not self.npcs or not offer.spot then return nil end
+    local t = BountyBoard.tier(offer.tier)
+    local base = Config.game.npc.roles[t.role]
+    if not base then return nil end
+    self.bountyRng = self.bountyRng or RNG.Create((self.seed or 1) + 131)
+    local big = (t.scale or 1) >= 1.3
+    local record = self.npcs:spawn(t.role, offer.spot, self.bountyRng:get64(), {
+        maxHealth = (base.maxHealth or 300) * (t.health or 1),
+        maxShield = (base.maxShield or 0) * (t.shield or 1),
+        shieldRegen = (base.shieldRegen or 0) * (t.shield or 1),
+        scale = (base.scale or 0.025) * (t.scale or 1),
+        sizeClass = big and "large" or base.sizeClass,
+    })
+    if not record then return nil end
+    record.label = string.format("%s '%s'", t.name, offer.callsign)
+    record.labelEntry.label = record.label
+    record.bountyTier = offer.tier
+    if (t.flee or 0) > 0 then record.fleeAt = t.flee end
+    for _ = 1, t.escorts or 0 do
+        local guard = self.npcs:spawn("pirate", self.npcs:near(offer.spot, 0.6), self.bountyRng:get64())
+        if guard then self.npcs:assignGuard(guard, record) end
+    end
+    return record
+end
+
+--- A bounty target ran for a gate: say so, so the player can cut it off.
+function LimitTheoryRedux:onBountyFleeing(record, gate)
+    local contract = BountyBoard:contractOn(record)
+    if not contract then return end
+    self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
+        gate.destination and gate.destination.name or "?"), { 1.0, 0.7, 0.3 })
+end
+
+--- The pirates come for a notorious player (Config.game.bounties.revenge):
+--- every few minutes in a dangerous enough system, a hunter -- a nemesis
+--- if there is one -- and its escorts arrive close by and attack. Its kill
+--- earns a voucher like a contract's.
+---@param dt number
+function LimitTheoryRedux:updateRevenge(dt)
+    local cfg = Config.game.bounties.revenge
+    if not cfg or BountyBoard.notoriety < cfg.notoriety then return end
+    if self.docked or self.playerDead or not self.npcs or not self.npcs.places or not self:isTravelGame() then return end
+    local _, hostility = self:currentHostility()
+    if (hostility or 0) < cfg.minHostility then return end
+    self.bountyRng = self.bountyRng or RNG.Create((self.seed or 1) + 131)
+    if not self.revengeTimer then
+        self.revengeTimer = self.bountyRng:getUniformRange(cfg.interval.min, cfg.interval.max)
+    end
+    self.revengeTimer = self.revengeTimer - dt
+    if self.revengeTimer > 0 then return end
+    self.revengeTimer = self.bountyRng:getUniformRange(cfg.interval.min, cfg.interval.max)
+    -- One hunt at a time
+    for _, c in ipairs(BountyBoard.contracts) do
+        if c.revenge and not c.record.dead and not c.record.removed then return end
+    end
+    local here = self:shipPosition()
+    if not here then return end
+    local nemesis = BountyBoard:topNemesis()
+    local tierCount = #Config.game.bounties.tiers
+    local tier = nemesis and nemesis.tier
+        or math.min(tierCount, 2 + math.floor((BountyBoard.notoriety - cfg.notoriety) / 10))
+    local callsign = nemesis and nemesis.callsign or BountyBoard:newCallsign()
+    local dir = self.bountyRng:getDir3()
+    local spot = { x = here.x + dir.x * cfg.distance, y = here.y + dir.y * cfg.distance * 0.3,
+                   z = here.z + dir.z * cfg.distance }
+    local record = self:spawnBountyTarget({ tier = tier, callsign = callsign, spot = spot })
+    if not record then return end
+    BountyBoard:track(record, tier, callsign, nemesis)
+    -- Straight at the player, and its escorts with it
+    local Actions = require("Modules.NPC.Actions")
+    record.pilot:clearActions(record)
+    record.pilot:pushAction(Actions.Attack(self.playerShip))
+    local t = BountyBoard.tier(tier)
+    self:notify(nemesis
+        and string.format("Your nemesis '%s' (%s) has come for revenge!", callsign, t.name)
+        or string.format("The pirates have sent '%s' (%s) after you!", callsign, t.name),
+        { 1.0, 0.4, 0.3 })
 end
 
 --- How far the ship's sensors identify a ship (Config.game.sensors; a
@@ -3124,8 +3323,13 @@ function LimitTheoryRedux:updateSensors(dt)
             entry.hidden = hidden
         end
     end
-    for _, gone in ipairs(BountyBoard:voidGone()) do
+    local void, escaped = BountyBoard:voidGone()
+    for _, gone in ipairs(void) do
         self:notify(string.format("Bounty contract void: '%s' is gone.", gone), { 0.75, 0.75, 0.75 })
+    end
+    for _, n in ipairs(escaped) do
+        self:notify(string.format("'%s' got away. It will remember you: a %s nemesis now.", n.callsign,
+            BountyBoard.tier(n.tier).name), { 1.0, 0.55, 0.3 })
     end
 end
 
@@ -3220,6 +3424,8 @@ function LimitTheoryRedux:resetGalaxy()
     self.course = nil
     self.jump = nil
     Reputation:reset()
+    BountyBoard:reset()
+    self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
     self.hostilityAccepted = {}
@@ -3450,11 +3656,13 @@ function LimitTheoryRedux:destroyScene(keepShip)
         self.npcs:clear()
     end
     self.forceRecords = {}
-    -- The bounty board is the system's: its contracts end with it
+    -- The bounty board is the system's: its contracts end with it (the
+    -- vouchers, commendations and nemeses are the player's, and stay)
     if #BountyBoard.contracts > 0 and self.playerShip then
         self:notify("Bounty contracts end on leaving the system.", { 0.75, 0.75, 0.75 })
     end
-    BountyBoard:reset()
+    BountyBoard:resetSystem()
+    for _, n in pairs(BountyBoard.nemeses) do n.posted = nil end
     -- Canisters float in this system's space, and go with it
     LootSystem:clear()
     -- Before the things it may follow go
@@ -4152,6 +4360,12 @@ function LimitTheoryRedux:onNpcDestroyed(record)
     if not ok then
         Log.Error("Loot: %s", tostring(contents))
         return
+    end
+    -- A bounty target's prizes: Mk II fittings
+    if record.bountyTier then
+        for _, prize in ipairs(BountyBoard.rollPrizes(record.bountyTier, self.lootRng)) do
+            contents[#contents + 1] = prize
+        end
     end
     local p = record.body:getPos()
     LootSystem:attach(self.world, self)
@@ -4906,6 +5120,16 @@ function LimitTheoryRedux:enterDeath()
         hudWasHidden = self.hudHidden,
     }
     Log.Info("The player's ship was destroyed%s", attacker and (" by " .. self.playerDead.killer) or "")
+    -- The vouchers aboard go with it; a bounty target that did it remembers
+    self.playerDead.lostVouchers = BountyBoard:loseVouchers()
+    local killerRecord = attacker and self.npcs and self.npcs:recordOf(attacker)
+    local killerContract = killerRecord and BountyBoard:contractOn(killerRecord)
+    if killerContract then
+        local n = BountyBoard:promote(killerContract, "won")
+        BountyBoard:abandon(killerContract)
+        self.playerDead.nemesis = string.format("'%s' will remember this: a %s nemesis now.", n.callsign,
+            BountyBoard.tier(n.tier).name)
+    end
 
     -- What it was doing stops
     AutoPilotSystem:disengage(ship)
@@ -5195,6 +5419,8 @@ function LimitTheoryRedux:drawNavigation()
 
     -- Signatures: the nearest few marked on screen, or at its edge
     if self:isTravelGame() and not self.docked then self:drawSignatureMarkers(w, h, font) end
+    -- What is being hunted: guides round the reticle pointing the way
+    if self:isTravelGame() and not self.docked and not self.playerDead then self:drawRadialGuides(w, h, font) end
 
     -- The virtual stick (shipFlight.chaseSteering = "virtual"): where the
     -- mouse has the stick, about the centre, and the dead zone round it
@@ -5648,6 +5874,7 @@ function LimitTheoryRedux:onStateSim(data)
     self:updateSensors(dt)
     self:updateMining(dt)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
+    self:updateRevenge(dt)
     -- A ship the refit screen asked for: the rebuild happens here, not inside
     -- the screen's own draw
     self:processShipChange()

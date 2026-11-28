@@ -230,6 +230,7 @@ function SaveGame.capture(game)
         stations = stationsOut(game),
         structures = PlayerStations:snapshot(),
         forces = PlayerForces:snapshot(),
+        bounties = require("Modules.Economy.Managers.BountyBoard"):snapshot(),
     }
 end
 
@@ -292,6 +293,8 @@ function SaveGame.restoreManagers(game, state)
         for faction, value in pairs(state.reputation) do Reputation.standing[faction] = value end
     end
     if state.wallet then PlayerWallet.balance = state.wallet.balance or PlayerWallet.balance end
+    -- Vouchers, commendations, notoriety, nemeses (an older save: none)
+    require("Modules.Economy.Managers.BountyBoard"):restore(state.bounties)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)
     end

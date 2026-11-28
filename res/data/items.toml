@@ -719,4 +719,122 @@ mass = 13
 energy_density = 50
 price = 600
 
-# The next free item id: 80
+# --------------------------------------------------------------------------
+# Bounty prizes: the Mk II of a weapon or module (res/data/modules.toml,
+# `prize`). Won from bounty targets or bought with commendations; no recipe
+# makes them, and no station stocks them. Priced well above the original.
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 80
+name = "Ship Weapon, Pulse Turret Mk II"
+group = "Equipment"
+mass = 100
+energy_density = 10
+price = 5050
+
+[[item]]
+id = 81
+name = "Ship Weapon, Beam Turret Mk II"
+group = "Equipment"
+mass = 120
+energy_density = 10
+price = 6500
+
+[[item]]
+id = 82
+name = "Ship Weapon, Launcher Turret Mk II"
+group = "Equipment"
+mass = 90
+energy_density = 8
+price = 5750
+
+[[item]]
+id = 83
+name = "Ship Weapon, Cannon Bay Mk II"
+group = "Equipment"
+mass = 2500
+energy_density = 10
+price = 16200
+
+[[item]]
+id = 84
+name = "Ship Weapon, Beam Bay Mk II"
+group = "Equipment"
+mass = 1200
+energy_density = 9
+price = 25200
+
+[[item]]
+id = 85
+name = "Shield Capacitor Mk II"
+group = "Equipment"
+mass = 120
+energy_density = 14
+price = 2700
+
+[[item]]
+id = 86
+name = "Armour Plating Mk II"
+group = "Equipment"
+mass = 380
+energy_density = 2
+price = 1600
+
+[[item]]
+id = 87
+name = "Manoeuvring Thrusters Mk II"
+group = "Equipment"
+mass = 150
+energy_density = 10
+price = 2500
+
+[[item]]
+id = 88
+name = "Ship Sensor Mk II"
+group = "Equipment"
+mass = 80
+energy_density = 19
+price = 4500
+
+[[item]]
+id = 89
+name = "Ship Computer Mk II"
+group = "Equipment"
+mass = 110
+energy_density = 22
+price = 4700
+
+[[item]]
+id = 90
+name = "Ship Engine, Thruster Mk II"
+group = "Equipment"
+mass = 600
+energy_density = 20
+price = 12950
+
+[[item]]
+id = 91
+name = "Shield Booster Mk II"
+group = "Equipment"
+mass = 90
+energy_density = 12
+price = 3250
+
+[[item]]
+id = 92
+name = "Afterburner Mk II"
+group = "Equipment"
+mass = 180
+energy_density = 16
+price = 3950
+
+[[item]]
+id = 93
+name = "Mining Laser Mk II"
+group = "Equipment"
+mass = 160
+energy_density = 11
+price = 3050
+
+# The next free item id: 94

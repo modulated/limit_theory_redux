@@ -36,6 +36,10 @@
 #                  ship's signature shows, and how closely it is placed),
 #                  jumpRange (add: the jump drive's reach, in shares of the
 #                  galaxy's radius)
+#   prize          true for a bounty prize (the Mk II variants): won from
+#                  bounty targets' wrecks or bought with commendations, made
+#                  by no recipe (Config.game.bounties)
+#
 #   ability        an active module, on the number keys:
 #                  { key = "<ability>", cooldown = <s>, duration = <s>,
 #                    magnitude = <how much> }; key is one of shieldBoost,
@@ -239,4 +243,143 @@ slot = "module"
 description = "Folds space to another star system within reach, no gate needed. Burns Radioactive Isotopes."
 effects.add = { jumpRange = 0.55 }
 
-# The next free module id: 23
+# Bounty prizes: the Mk II of a weapon or module, a step better than the
+# original. Won from bounty targets' wrecks or bought with commendations
+# (Config.game.bounties); no recipe makes them.
+
+[[module]]
+id = 23
+name = "Pulse Turret Mk II"
+item = "Ship Weapon, Pulse Turret Mk II"
+prize = true
+slot = "weapon"
+description = "A tuned plasma repeater: harder hitting, quicker to cycle, a little longer reaching."
+weapon = "PlasmaMk2"
+size = "M"
+
+[[module]]
+id = 24
+name = "Beam Turret Mk II"
+item = "Ship Weapon, Beam Turret Mk II"
+prize = true
+slot = "weapon"
+description = "A tuned bolt laser: more damage a bolt, faster cycling, longer reach."
+weapon = "LaserBoltMk2"
+size = "M"
+
+[[module]]
+id = 25
+name = "Launcher Turret Mk II"
+item = "Ship Weapon, Launcher Turret Mk II"
+prize = true
+slot = "weapon"
+description = "A tuned flak cannon: heavier bursts, sooner, further out."
+weapon = "FlakCannonMk2"
+size = "M"
+
+[[module]]
+id = 26
+name = "Cannon Bay Mk II"
+item = "Ship Weapon, Cannon Bay Mk II"
+prize = true
+slot = "weapon"
+description = "A tuned assault railgun: a heavier slug, a shorter wait, a longer reach."
+weapon = "RailgunMk2"
+size = "L"
+
+[[module]]
+id = 27
+name = "Beam Bay Mk II"
+item = "Ship Weapon, Beam Bay Mk II"
+prize = true
+slot = "weapon"
+description = "A tuned long-charge laser: charges sooner and lands harder."
+weapon = "XLLongChargeLaserMk2"
+size = "XL"
+
+[[module]]
+id = 28
+name = "Shield Capacitor Mk II"
+item = "Shield Capacitor Mk II"
+prize = true
+slot = "module"
+description = "More shield still, and it comes back faster."
+effects.add = { maxShield = 85 }
+effects.scale = { shieldRegen = 1.18 }
+
+[[module]]
+id = 29
+name = "Armour Plating Mk II"
+item = "Armour Plating Mk II"
+prize = true
+slot = "module"
+description = "Better plate: tougher, and less of a drag on the ship."
+effects.add = { armor = 6, maxHealth = 210 }
+effects.scale = { thrust = 0.95, turn = 0.93 }
+
+[[module]]
+id = 30
+name = "Manoeuvring Thrusters Mk II"
+item = "Manoeuvring Thrusters Mk II"
+prize = true
+slot = "module"
+description = "Turns the ship harder still."
+effects.scale = { turn = 1.42 }
+
+[[module]]
+id = 31
+name = "Ship Sensor Mk II"
+item = "Ship Sensor Mk II"
+prize = true
+slot = "module"
+description = "Sees further yet: labels, scans and prospecting."
+effects.scale = { scanRange = 1.75 }
+
+[[module]]
+id = 32
+name = "Ship Computer Mk II"
+item = "Ship Computer Mk II"
+prize = true
+slot = "module"
+description = "A faster gun computer: steadier still, and more shield."
+effects.scale = { shieldRegen = 1.32 }
+
+[[module]]
+id = 33
+name = "Thruster Engine Mk II"
+item = "Ship Engine, Thruster Mk II"
+prize = true
+slot = "module"
+description = "More push again, everywhere."
+effects.scale = { thrust = 1.34 }
+
+[[module]]
+id = 34
+name = "Shield Booster Mk II"
+item = "Shield Booster Mk II"
+prize = true
+slot = "module"
+description = "Slams the shield back up harder, and is ready again sooner."
+effects.add = { maxShield = 30 }
+ability = { key = "shieldBoost", cooldown = 21, magnitude = 0.72 }
+
+[[module]]
+id = 35
+name = "Afterburner Mk II"
+item = "Afterburner Mk II"
+prize = true
+slot = "module"
+description = "A longer, harder burn, sooner."
+ability = { key = "afterburner", cooldown = 15, duration = 7, magnitude = 2.45 }
+
+[[module]]
+id = 36
+name = "Mining Laser Mk II"
+item = "Mining Laser Mk II"
+prize = true
+slot = "weapon"
+size = "SM"
+description = "Cuts ore faster: shorter cycles, more a cycle."
+tool = { kind = "mining", cycle = 5, units = 3 }
+
+# The next free module id: 37

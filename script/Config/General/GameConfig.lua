@@ -686,10 +686,52 @@ Config.game = {
 
     -- The stations' bounty board (Modules/Economy/Managers/BountyBoard.lua):
     -- named pirates in the system, at this many times their usual bounty
+    -- Bounty contracts (Modules/Economy/Managers/BountyBoard.lua). A
+    -- contract's target is a named pirate built for it, of a difficulty
+    -- (`tiers`, Petty to Kingpin): tougher, bigger and better escorted up the
+    -- list. Killing it gives a voucher, cashed on docking at any station that
+    -- is not a pirate's (lost if the ship is), worth the tier's bundle:
+    -- credits, standing with security, commendations (spent on the bounty
+    -- board's requisitions). Its wreck drops prizes: Mk II fittings, with
+    -- `prize` chance (over 1: one sure, the rest a chance of another), a gun
+    -- `weaponShare` of the time.
+    --
+    -- A badly hurt target may run for a gate (`flee`: below this share of
+    -- its hull); one that gets away, or kills the player, comes back a tier
+    -- up as a nemesis (posted again, or hunting the player). Once the
+    -- player's notoriety (the tiers of the targets they killed, added up)
+    -- reaches `revenge.notoriety`, pirates come for them in systems of
+    -- hostility `revenge.minHostility` or more, every `revenge.interval`
+    -- seconds or so, led by a nemesis if there is one.
     bounties = {
         maxOffers        = 3,
         maxContracts     = 3,
-        rewardMultiplier = 3,
+        tiers = {
+            { name = "Petty",     role = "pirateScout", health = 1.3, shield = 1.3, escorts = 0,
+              credits = 1500,  standing = 0.03, commendations = 1,  prize = 0.30, weaponShare = 0.2, flee = 0.00 },
+            { name = "Scoundrel", role = "pirate",      health = 1.4, shield = 1.4, escorts = 0,
+              credits = 3000,  standing = 0.05, commendations = 2,  prize = 0.55, weaponShare = 0.3, flee = 0.25 },
+            { name = "Rogue",     role = "pirate",      health = 1.9, shield = 1.8, escorts = 1,
+              credits = 5500,  standing = 0.08, commendations = 3,  prize = 0.80, weaponShare = 0.4, flee = 0.30 },
+            { name = "Notorious", role = "pirate",      health = 2.6, shield = 2.4, escorts = 2, scale = 1.15,
+              credits = 9000,  standing = 0.11, commendations = 5,  prize = 1.00, weaponShare = 0.5, flee = 0.30 },
+            { name = "Warlord",   role = "pirate",      health = 4.2, shield = 3.4, escorts = 3, scale = 1.3,
+              credits = 16000, standing = 0.15, commendations = 8,  prize = 1.50, weaponShare = 0.6, flee = 0.25 },
+            { name = "Kingpin",   role = "pirate",      health = 6.5, shield = 5.0, escorts = 4, scale = 1.5,
+              credits = 28000, standing = 0.20, commendations = 12, prize = 2.20, weaponShare = 0.7, flee = 0.20 },
+        },
+        -- The tiers a system's board posts, by its hostility level
+        tiersByHostility = { [0] = { 1, 2 }, [1] = { 1, 2 }, [2] = { 1, 3 }, [3] = { 2, 5 }, [4] = { 3, 6 } },
+        -- A nemesis is posted on a board this often (each refresh, if not already)
+        nemesisPostChance = 0.5,
+        -- The requisitions: Mk II fittings for commendations, by kind
+        requisitionPrice = { module = 4, weaponM = 6, weaponL = 10, weaponXL = 16, tool = 4 },
+        revenge = {
+            notoriety    = 10,
+            minHostility = 2,
+            interval     = { min = 240, max = 480 },
+            distance     = 4.5,  -- how far from the player they arrive (game units: inside a pirate's detection range)
+        },
     },
 
     -- The action bar (Modules/Constructs/Managers/ActionBar.lua): how many

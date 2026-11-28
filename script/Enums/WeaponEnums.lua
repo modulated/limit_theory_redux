@@ -16,6 +16,12 @@ Enums.Weapon = {
         MissileTorpedo = 9,
         FlakCannon = 10,
         Railgun = 11,
+        -- Improved variants (bounty prizes: Shared/Definitions/WeaponDefs.lua)
+        PlasmaMk2 = 12,
+        LaserBoltMk2 = 13,
+        FlakCannonMk2 = 14,
+        RailgunMk2 = 15,
+        XLLongChargeLaserMk2 = 16,
     },
     LaserFamily = {
         Red = 1,

@@ -372,3 +372,36 @@ WeaponDefinition {
         targetRange = range(40000),
     },
 }
+
+-- Improved variants: the Mk II of a weapon, won from bounty targets (their
+-- wrecks drop them, Config.game.bounties) and bought with commendations.
+-- The same weapon, a step better: harder hitting, quicker to cycle, a little
+-- longer reaching.
+local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
+local MARK_II = {
+    { base = Enums.Weapon.Type.Plasma, id = Enums.Weapon.Type.PlasmaMk2 },
+    { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.LaserBoltMk2 },
+    { base = Enums.Weapon.Type.FlakCannon, id = Enums.Weapon.Type.FlakCannonMk2 },
+    { base = Enums.Weapon.Type.Railgun, id = Enums.Weapon.Type.RailgunMk2 },
+    { base = Enums.Weapon.Type.XLLongChargeLaser, id = Enums.Weapon.Type.XLLongChargeLaserMk2 },
+}
+local MK2_DAMAGE, MK2_COOLDOWN, MK2_RANGE = 1.2, 0.9, 1.1
+for _, v in ipairs(MARK_II) do
+    local base = WeaponRegistry:get(v.base)
+    if base then
+        local spec = {}
+        for k, value in pairs(base) do spec[k] = value end
+        spec.id = v.id
+        spec.name = base.name .. " Mk II"
+        spec.damage = (base.damage or 0) * MK2_DAMAGE
+        if base.damagePerSecond then spec.damagePerSecond = base.damagePerSecond * MK2_DAMAGE end
+        spec.cooldown = (base.cooldown or 0) * MK2_COOLDOWN
+        spec.range = (base.range or 0) * MK2_RANGE
+        if base.ai then
+            spec.ai = {}
+            for k, value in pairs(base.ai) do spec.ai[k] = value end
+            if base.ai.targetRange then spec.ai.targetRange = base.ai.targetRange * MK2_RANGE end
+        end
+        WeaponDefinition(spec)
+    end
+end
