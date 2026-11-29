@@ -270,8 +270,11 @@ function StationTabs.hangar(station, W, H)
     local shipsH = shipCards > 0 and (70 + math.ceil(shipCards / 2) * 76) or 0
     local listH = H - (shipsH > 0 and shipsH + 16 or 0)
 
-    -- The station hangar
-    local all = store:list()
+    -- The station hangar (hulls are in the berths beside it: STORED SHIPS)
+    local all = {}
+    for _, row in ipairs(store:list()) do
+        if not store:isBerthed(row.item.id) then all[#all + 1] = row end
+    end
     local rows = {}
     for _, row in ipairs(all) do
         if st.filter == "all" or hangarKind(row.item) == st.filter then rows[#rows + 1] = row end

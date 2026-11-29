@@ -435,6 +435,8 @@ function NpcSystem:spawn(role, position, seed, overrides)
         record.pilot = NpcComponents.Pilot(faction, stats)
         record.entity:add(record.pilot)
         record.cargo = { count = 0, capacity = stats.cargo or 10 }
+        -- What a hauler carries (Config.game.manifests): what its wreck drops
+        record.manifest = require("Modules.Economy.Managers.Manifests").roll(role, self.rng)
         return record
     end)
     if not ok then

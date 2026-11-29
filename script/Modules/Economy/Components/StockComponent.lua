@@ -27,13 +27,45 @@ function StockComponent:getCapacity()
     return self.capacity
 end
 
---- The mass of everything held.
+--- Whether an item is a ship's hull (Shared/Definitions/HullDefs.lua).
+---@param def ItemDefinition|nil
+---@return boolean
+local function isHull(def)
+    if not def then return false end
+    local Hulls = package.loaded["Shared.Registries.Hulls"]
+    if Hulls and Hulls.forItem and Hulls:forItem(def.id) then return true end
+    -- The registry is not loaded everywhere (the headless tools): the hulls
+    -- are the "Ship Hull, ..." constructs
+    return def.group == "Constructs" and (def.displayName or ""):find("^Ship Hull") ~= nil
+end
+StockComponent.isHull = isHull
+
+--- Give the store berths (a station hangar): hulls are kept in them, beside
+--- the hangar rather than in it, so they take none of its mass and any
+--- number fit. A hull is far heavier than a hangar holds (a Small hull is
+--- 32,000 t to a hangar's 25,000), and a hull has to be in the hangar to be
+--- bought, built or made into a ship. A ship's hold has no berths.
+---@param on boolean
+function StockComponent:setBerths(on)
+    self.berths = on and true or nil
+end
+
+--- Whether an item would be kept in a berth here rather than the hold.
+---@param itemId integer
+---@return boolean
+function StockComponent:isBerthed(itemId)
+    return self.berths == true and isHull(Items:getDefinition(itemId))
+end
+
+--- The mass of everything held (hulls in berths not counted).
 ---@return number
 function StockComponent:getUsedMass()
     local mass = 0
     for id, units in pairs(self.units) do
         local def = Items:getDefinition(id)
-        mass = mass + (def and def.mass or 0) * units
+        if not (self.berths and isHull(def)) then
+            mass = mass + (def and def.mass or 0) * units
+        end
     end
     return mass
 end
@@ -50,6 +82,7 @@ end
 ---@return integer
 function StockComponent:getRoomFor(itemId)
     if not self.capacity then return math.huge end
+    if self:isBerthed(itemId) then return math.huge end
     local def = Items:getDefinition(itemId)
     local mass = def and def.mass or 0
     if mass <= 0 then return math.huge end

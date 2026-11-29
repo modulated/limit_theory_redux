@@ -24,6 +24,10 @@ Built (see `Config.game.attrition`, `Config.game.economy.hullPerPlating`):
 | Repairs use the station's Armour Plating at its own valuation, dear without it | `Modules/Economy/Managers/Repairs.lua`, `Meridian:repairHull` | `economy-sim --repairs 2000` |
 | Procure contracts from real wants: rebuild parts first, then inputs a station is short of; delivered goods go on the station's shelves | `ContractBoard` (`stationWants`) | dock where a ship was lost |
 | The random "Pirate raids" event only in systems the player is not in | `marketEvents.kinds` (`offscreenOnly`) | |
+| Haulers carry real cargo (traders goods, pirate merchants parts, miners ore); a wreck drops 20-30% of each stack, the rest burns | `Modules/Economy/Managers/Manifests.lua`, `Meridian:onNpcDestroyed`, `manifests` | `--selftest` |
+| Pirates pillage: a pirate that kills a lawful hauler takes the surviving cargo home to the hideout, whose fence sells it (`hideouts.fenceRate`) and buys the parts its rebuilds want; shoot the pirate down first and the plunder is in its wreck | `Meridian:pillage`, `Jobs/Pillage`, `Attrition:fund` | `--pillage P` |
+| Hulls wait in berths beside a station hangar, taking none of its mass, so one can be bought, built and made into a ship | `StockComponent:setBerths` | |
+| Licences cost what `paybackRuns` runs earn (8 for a factory, 3 for a drydock) | `PlayerBlueprints.licenseCost`, `factory.licence` | `--recipes` |
 
 `luajit tools/economy-sim.lua --selftest` checks the orders, contracts and
 repairs end to end on one station.
@@ -41,8 +45,12 @@ short of roughly double what hauling pays (median ~2.8k to ~7k an hour). At 6
 an hour it builds almost none itself, and about one ship is out of service at
 any time. Without combat the incomes are unchanged.
 
-Not built yet: a pirate merchant's wreck does not drop the parts it was
-carrying; there is no "Rebuilding" panel on the
+Pillage is a minor supply next to the merchants at these settings: with
+the merchants gone, a Contested system's pillage fences about 7,500 credits a
+day, raising the pirates' own rebuilds from about 3% to 5%.
+
+Not built yet: lawful traders' cargo is only for loot (they do not deliver
+it to stations); there is no "Rebuilding" panel on the
 station screen, only the news line and the contracts; the ledger is not
 saved, and an order still open when the player leaves is shipped in.
 
@@ -170,9 +178,10 @@ reason rooted in the economy.
 3. ✅ **Contracts from real demand** (4).
 4. ✅ **Respawns wait for parts** (1, step 5), for the lawful roles.
 5. ✅ Pirates rebuilt at hideouts, supplied by the pirate merchants (7).
-6. Next: a "Rebuilding" panel on the station screen; merchant wrecks dropping
-   their parts; salvage → recyclers (2); then upkeep, construction and waste
-   as content.
+6. ✅ Hauler cargo in wrecks (20-30% survives) and pirates pillaging it home.
+7. Next: a "Rebuilding" panel on the station screen; lawful traders
+   delivering their cargo; salvage → recyclers (2); then upkeep, construction
+   and waste as content.
 
 Each step should come with a run of `tools/economy-sim.lua --seeds 8` before
 and after, so the incomes stay where `GameConfig.lua`'s trade note says they

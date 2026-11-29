@@ -5,5 +5,6 @@ return {
     Escort = require('Modules.NPC.Jobs.Escort'),
     Mining = require('Modules.NPC.Jobs.Mining'),
     Work = require('Modules.NPC.Jobs.Work'),
+    Pillage = require('Modules.NPC.Jobs.Pillage'),
     Think = require('Modules.NPC.Jobs.Think'),
 }

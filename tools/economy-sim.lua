@@ -68,8 +68,12 @@
                          lost in --combat are rebuilt there, the lawful ships
                          at the other stations
       --merchants N      pirate merchants calling at the hideout, each
-                         unloading the parts its orders want (default: the
-                         level's count; 0 to see the pirates' supply cut)
+                         unloading a cargo of parts (Config.game.manifests;
+                         default: the level's count; 0 to see that supply cut)
+      --pillage P        the share of the lawful haulers lost (--combat) that
+                         pirates shot down and carried the cargo of home to
+                         the hideout (default 0.75 with --hideout; 0 to see
+                         that supply cut)
       --repairs P        P hull points an hour repaired at the first station
                          (Repairs: its Armour Plating, else dear): what a point
                          costs, and the plating it uses
@@ -219,6 +223,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 -- looks for it), as in the game
 local Attrition = require("Modules.Economy.Managers.Attrition")
 local Repairs = require("Modules.Economy.Managers.Repairs")
+local Manifests = require("Modules.Economy.Managers.Manifests")
 
 ------------------------------------------------------------------------------
 -- Arguments
@@ -364,6 +369,7 @@ do
         elseif a == "--level" then args.level = tonumber(nextArg())
         elseif a == "--hideout" then args.hideout = true
         elseif a == "--merchants" then args.merchants = tonumber(nextArg())
+        elseif a == "--pillage" then args.pillage = tonumber(nextArg())
         elseif a == "--trip" then args.trip = tonumber(nextArg())
         elseif a == "--seed" then args.seed = tonumber(nextArg())
         elseif a == "--seeds" then args.seeds = tonumber(nextArg())
@@ -405,6 +411,7 @@ if args.level then
     if not args.workersSet then args.workers = levelNpcs("worker", args.level) or 0 end
 end
 args.merchants = args.merchants or levelNpcs("pirateMerchant", args.level) or 0
+args.pillage = args.pillage or 0.75
 
 ------------------------------------------------------------------------------
 -- --rebalance: what would a recipe have to eat for making it to pay?
@@ -544,7 +551,9 @@ if args.recipes then
     out("the run's duration, scaled by production.timeScale (%.0fx).",
         Config.game.production.timeScale)
     out("")
-    out("    %-32s %-11s %8s %8s %8s %7s %9s  %s", "recipe", "class", "in", "out", "margin", "fee", "cr/h", "rent")
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    out("    %-32s %-11s %8s %8s %8s %7s %9s  %-4s %9s %7s", "recipe", "class", "in", "out", "margin", "fee", "cr/h",
+        "rent", "licence", "payback")
     local rows = {}
     for _, recipe in ipairs(Productions:getAll()) do
         local inValue, outValue = value(recipe.inputs), value(recipe.outputs)
@@ -561,11 +570,20 @@ if args.recipes then
         local Class = require("Shared.Types.ProductionDefinition").Class
         local rentable = (row.recipe.class == Class.Factory or row.recipe.class == Class.Drydock)
             and #row.recipe.inputs > 0
-        out("    %-32s %-11s %8d %8d %8d %7d %9.0f  %s", row.recipe.displayName, row.recipe.class,
-            row.inValue, row.outValue, row.margin, row.fee, row.perHour, rentable and "yes" or "-")
+        local licence, payback = "", ""
+        if rentable then
+            local cost = PlayerBlueprints.licenseCost(row.recipe)
+            local net = row.margin - row.fee
+            licence = tostring(cost)
+            payback = net > 0 and string.format("%.0f runs", cost / net) or "never"
+        end
+        out("    %-32s %-11s %8d %8d %8d %7d %9.0f  %-4s %9s %7s", row.recipe.displayName, row.recipe.class,
+            row.inValue, row.outValue, row.margin, row.fee, row.perHour, rentable and "yes" or "-", licence, payback)
     end
     out("")
-    out("`rent`: whether a player can rent a line for it (stations run the rest).")
+    out("`rent`: whether a player can rent a line for it (stations run the rest);")
+    out("`licence` what its permanent schematic costs (factory.licence) and `payback`")
+    out("the runs it takes to earn that back at these prices.")
     out("A negative margin means the recipe destroys value as written: renting it")
     out("only pays where the scarcity pricing differs enough between what it eats")
     out("and what it makes (buy the input at a glutted station, sell the output")
@@ -689,14 +707,60 @@ if args.selftest then
     check(Attrition:open("pirate") == 1, "its replacement waits")
     StationTradeSystem:update({ den }, 3600)
     check(denStock:count(steel.id) == 0, "no lawful imports at a hideout")
-    local worth = Attrition:supply(den, 1e6)
-    check(worth > 0, "a pirate merchant unloads the parts: " .. worth .. " credits' worth")
+    local load = Manifests.roll("pirateMerchant", rng)
+    local carries = {}
+    for _, entry in ipairs(load or {}) do carries[entry.id] = entry.units end
+    check(load and (carries[turret.id] or 0) >= 1 and (carries[steel.id] or 0) >= 15,
+        "a pirate merchant carries the pirates' parts: " .. Manifests.worth(load) .. " credits' worth")
+    local worth = Manifests.unload(den, load)
+    check(worth > 0, "it unloads them at the hideout")
     Attrition:update(1)
     check(next(pirateOrder.needs) == nil, "the merchant's parts fill the order")
-    check(Attrition:supply(den, 1e6) == 0, "nothing more is unloaded than is wanted")
-    local cheap = Attrition:lose("pirate", { den })
-    Attrition:supply(den, 100)
-    check(next(cheap.needs) ~= nil, "a small budget brings only part of an order")
+
+    -- Wrecks: 20-30% of what a ship carried comes through
+    local hauler = { manifest = { { id = steel.id, units = 100 } }, cargo = { itemId = turret.id, count = 10 },
+                     plunder = { { id = steel.id, units = 100 } } }
+    local lo, hi = 1e9, 0
+    for _ = 1, 50 do
+        local survived = Manifests.survivors(hauler, rng)
+        local s = 0
+        for _, entry in ipairs(survived) do if entry.id == steel.id then s = entry.units end end
+        lo, hi = math.min(lo, s), math.max(hi, s)
+    end
+    check(lo >= 40 and hi <= 60 and hi > lo, string.format("20-30%% of 200 steel survives a wreck (%d-%d)", lo, hi))
+    local trader = Manifests.roll("trader", rng)
+    check(trader and #trader >= 2 and Manifests.worth(trader) >= 2000,
+        "a trader carries a cargo: " .. Manifests.worth(trader) .. " credits' worth")
+    local into = { { id = steel.id, units = 5 } }
+    Manifests.merge(into, { { id = steel.id, units = 3 }, { id = turret.id, units = 1 } })
+    check(#into == 2 and into[1].units == 8, "plunder piles up by item")
+    for _, e in ipairs(Attrition.bill("pirate")) do denStock:remove(e.item.id, 1e9) end
+    local funded = Attrition:lose("pirate", { den })
+    Attrition:fund(den, 100000)
+    Attrition:update(1)
+    check(next(funded.needs) == nil, "fenced plunder buys the parts a rebuild wants")
+    check(Attrition:fundsAt(den) < 100000 and Attrition:fundsAt(den) > 90000, "and the rest is put by")
+
+    -- Hulls wait in berths: a hangar holds them whatever their mass
+    local hangar = StockComponent(Config.game.factory.hangarCapacity)
+    hangar:setBerths(true)
+    local compact = Items:getByName("Ship Hull, Compact")
+    check(StockComponent(Config.game.factory.hangarCapacity):getRoomFor(compact.id) == 0,
+        "a hold without berths has no room for a Compact hull")
+    check(hangar:add(compact.id, 2) == 2, "a hangar berths two Compact hulls")
+    check(hangar:getUsedMass() == 0 and hangar:getRoomFor(steel.id) > 0, "berthed hulls take none of its mass")
+
+    -- Licences pay back after the same number of runs
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    local Productions = require("Shared.Registries.Productions")
+    local turretLine
+    for _, r in ipairs(Productions:getAll()) do
+        if r.displayName == "Pulse Turret Weapon Factory" then turretLine = r end
+    end
+    local cost = PlayerBlueprints.licenseCost(turretLine)
+    local net = PlayerBlueprints.runMargin(turretLine)
+    check(math.abs(cost / net - Config.game.factory.licence.paybackRuns.Factory) < 0.6,
+        string.format("the Pulse Turret licence (%d) pays back in %.1f runs", cost, cost / net))
 
     q = Repairs:quote(nil, 100)
     check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
@@ -1297,7 +1361,7 @@ local combat = {
     timer = 0, roles = {}, total = 0, lost = 0,
     lawful = { built = 0, shippedIn = 0, down = 0, lost = 0 },
     pirate = { built = 0, shippedIn = 0, down = 0, lost = 0, notRebuilt = 0 },
-    merchants = {}, supplied = 0,
+    merchants = {}, supplied = 0, plundered = 0, raids = {},
 }
 local function isPirateRole(role)
     local stats = Config.game.npc.roles[role]
@@ -1348,6 +1412,25 @@ local function updateCombat(dt)
         side.lost = side.lost + 1
         local at = pirate and (hideout and { hideout } or {}) or lawfulStations
         if not Attrition:lose(role, at) and pirate then side.notRebuilt = side.notRebuilt + 1 end
+        -- A hauler pirates shot down: what came through its wreck, flown home
+        if hideout and (role == "trader" or role == "miner") and rng:getUniform() < args.pillage then
+            local wreck = { manifest = Manifests.roll(role, rng) }
+            if role == "miner" then
+                wreck.cargo = { itemId = pickOre().id, count = Config.game.npc.roles.miner.cargo or 12 }
+            end
+            combat.raids[#combat.raids + 1] = { timer = args.trip, cargo = Manifests.survivors(wreck, rng) }
+        end
+    end
+    for index = #combat.raids, 1, -1 do
+        local raid = combat.raids[index]
+        raid.timer = raid.timer - dt
+        if raid.timer <= 0 then
+            -- As Jobs/Pillage: the fence sells it on and buys parts with it
+            local proceeds = Manifests.worth(raid.cargo) * Config.game.hideouts.fenceRate
+            Attrition:fund(hideout, proceeds)
+            combat.plundered = combat.plundered + proceeds
+            table.remove(combat.raids, index)
+        end
     end
     for _, order in ipairs(Attrition.orders) do
         local side = isPirateRole(order.role) and combat.pirate or combat.lawful
@@ -1358,7 +1441,7 @@ local function updateCombat(dt)
         merchant.timer = merchant.timer - dt
         if merchant.timer <= 0 then
             merchant.timer = merchant.timer + args.trip * 2 + 9
-            combat.supplied = combat.supplied + Attrition:supply(hideout, Config.game.hideouts.merchantCargo)
+            combat.supplied = combat.supplied + Manifests.unload(hideout, Manifests.roll("pirateMerchant", rng))
         end
     end
 end
@@ -1649,8 +1732,9 @@ if args.combat > 0 then
         if hideout then
             out("        Pirates: %.0f%% rebuilt from parts at the hideout, %d shipped in after the wait; %.1f out at",
                 pirClosed > 0 and 100 * pir.built / pirClosed or 0, pir.shippedIn, pir.down / totalSeconds)
-            out("        any time; %d merchant(s) unloaded %d credits' worth of parts",
-                #combat.merchants, combat.supplied)
+            out("        any time; %d merchant(s) unloaded %d credits' worth of parts; plunder fenced for %d,",
+                #combat.merchants, combat.supplied, combat.plundered)
+            out("        %d of it spent on parts", Attrition.stats.bought or 0)
         else
             out("        Pirates: %d lost, none rebuilt here (no hideout: they come from outside)", pir.lost)
         end

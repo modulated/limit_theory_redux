@@ -65,13 +65,38 @@ function PlayerBlueprints:canBuild(recipeId)
     return self:owns(recipeId) or self:copyRuns(recipeId) > 0
 end
 
---- Purchase price of a permanent schematic (BPO).
+local function recipeInputValue(recipe)
+    local value = 0
+    for _, entry in ipairs(recipe.inputs or {}) do
+        local price = entry.item.startEquilibriumPrice or Config.game.trade.defaultPrice
+        value = value + price * entry.count
+    end
+    return value
+end
+
+--- What one run of a recipe earns a renter at equilibrium prices: the
+--- outputs less the inputs and the station's cut (no Mastery).
+---@param recipe ProductionDefinition
+---@return number
+function PlayerBlueprints.runMargin(recipe)
+    local out = recipeOutputValue(recipe)
+    local cfg = Config.game.factory
+    local fee = math.max(cfg.rentMinFee, math.ceil(out * cfg.rentShare))
+    return out - recipeInputValue(recipe) - fee
+end
+
+--- Purchase price of a permanent schematic (BPO): what `paybackRuns` runs
+--- of it earn at equilibrium prices (Config.game.factory.licence), so every
+--- licence pays for itself after the same number of runs of its class. A
+--- recipe with a thin margin (or none) is priced off `minMarginShare` of its
+--- output instead, so it is never close to free.
 ---@param recipe ProductionDefinition
 ---@return integer
 function PlayerBlueprints.licenseCost(recipe)
-    local val = recipeOutputValue(recipe)
-    local mult = recipe.class == ProductionDefinition.Class.Drydock and 2.0 or 2.5
-    return math.max(400, math.floor(val * mult / 50 + 0.5) * 50)
+    local cfg = Config.game.factory.licence
+    local perRun = math.max(PlayerBlueprints.runMargin(recipe), recipeOutputValue(recipe) * cfg.minMarginShare)
+    local runs = cfg.paybackRuns[recipe.class] or cfg.paybackRuns.Factory
+    return math.max(cfg.minimum, math.floor(perRun * runs / 50 + 0.5) * 50)
 end
 
 --- Buy a permanent schematic (BPO) into the library.

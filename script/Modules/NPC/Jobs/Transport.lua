@@ -33,20 +33,20 @@ function BuyListings:onUpdate(npc, ctx, dt)
     self:finish(npc)
 end
 
---- At its hideout a pirate merchant unloads the parts the pirates' rebuild
---- orders want (Attrition:supply), up to `Config.game.hideouts.merchantCargo`
---- credits' worth a call: the supply line a player can cut.
+--- At its hideout a pirate merchant unloads its cargo of parts (its
+--- manifest, Config.game.manifests) into the hideout's stock, where the
+--- pirates' rebuild orders take what they want: the supply line a player
+--- can cut. A merchant shot down on the way drops a share of it instead.
 ---@class NpcUnloadParts: NpcAction
 local UnloadParts = Subclass("NpcUnloadParts", Action, function(self, dock) self.dock = dock end)
 function UnloadParts:getName() return "Unloading" end
 function UnloadParts:onUpdate(npc, ctx, dt)
     local dock = self.dock
-    if dock and dock.entity:isValid() and npc.pilot.docked == dock then
-        local Attrition = require("Modules.Economy.Managers.Attrition")
-        local worth = Attrition:supply(dock.entity, Config.game.hideouts.merchantCargo)
-        if worth > 0 then
-            Log.Debug("NPC: %s unloaded %d credits' worth of parts at %s", npc.label, worth, dock.label or "a hideout")
-        end
+    if dock and dock.entity:isValid() and npc.pilot.docked == dock and npc.manifest then
+        local Manifests = require("Modules.Economy.Managers.Manifests")
+        local worth = Manifests.unload(dock.entity, npc.manifest)
+        npc.manifest = nil
+        Log.Debug("NPC: %s unloaded %d credits' worth of parts at %s", npc.label, worth, dock.label or "a hideout")
     end
     self:finish(npc)
 end

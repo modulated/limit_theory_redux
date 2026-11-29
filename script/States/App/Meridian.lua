@@ -68,6 +68,7 @@ local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local Attrition = require('Modules.Economy.Managers.Attrition')
 local Repairs = require('Modules.Economy.Managers.Repairs')
+local Manifests = require('Modules.Economy.Managers.Manifests')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
 local StolenGoods = require('Modules.Economy.Managers.StolenGoods')
@@ -945,6 +946,10 @@ function Meridian:onCombatKill(event)
         Sfx.play("explosion", 0.95, 0.15)
     end
     if not self.npcs then return end
+    -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
+    -- its cargo home (onNpcDestroyed)
+    local victim = self.npcs:recordOf(event.target)
+    if victim then victim.killer = self.npcs:recordOf(event.attacker) end
     -- An outpost's guns or one of the player's own ships: an outlaw's
     -- bounty is the owner's; no standing moves
     if self:isOutpostDefense(event.attacker) or self:isPlayerUnit(event.attacker) then
@@ -5010,10 +5015,40 @@ function Meridian:onNpcDestroyed(record)
             contents[#contents + 1] = prize
         end
     end
+    -- What it was carrying: a share comes through the wreck. A pirate that
+    -- shot a lawful hauler down takes that share aboard and flies it home to
+    -- the hideout (Jobs/Pillage); otherwise it floats in the canister
+    local cargo = Manifests.survivors(record, self.lootRng)
+    if #cargo > 0 and not self:pillage(record, cargo) then
+        for _, entry in ipairs(cargo) do contents[#contents + 1] = entry end
+    end
     local p = record.body:getPos()
     LootSystem:attach(self.world, self)
     -- The wreck of a lawful ship the player destroyed: its cargo is stolen
     LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
+end
+
+--- A pirate shot down a lawful hauler: it takes what came through the wreck
+--- aboard and goes home with it, if the system has a hideout for it to go
+--- to. Returns whether it took the cargo.
+---@param victim table the wreck's record
+---@param cargo table[] { {id, units} }
+---@return boolean taken
+function Meridian:pillage(victim, cargo)
+    local pirate = victim.killer
+    if not pirate or pirate.dead or pirate.removed or pirate.faction ~= Factions.Pirate then return false end
+    if victim.faction == Factions.Pirate or not pirate.entity:isValid() then return false end
+    local home
+    for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and self.npcs:canDock(pirate, dock) then home = dock break end
+    end
+    if not home then return false end
+    pirate.plunder = pirate.plunder or {}
+    Manifests.merge(pirate.plunder, cargo)
+    -- Off home now: Think gives it the run (Jobs/Pillage) next
+    pirate.pilot:clearActions(pirate)
+    pirate.pilot:clearGoal()
+    return true
 end
 
 --- The system's stations that rebuild a faction's ships: the hideouts for

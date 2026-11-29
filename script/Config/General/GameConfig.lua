@@ -572,8 +572,9 @@ Config.game = {
     -- pirates are not hostile, or when the player is wanted in its system.
     -- It rebuilds the pirates lost in its system (`attrition`) and takes no
     -- lawful imports: its goods come with the pirate merchants, who unload
-    -- `merchantCargo` worth of the parts it wants on every call -- the
-    -- supply line a player can cut.
+    -- their cargo of parts there (`manifests`), and with the pirates who
+    -- bring home what they took from the haulers they shot down -- the supply
+    -- lines a player can cut.
     -- Its fence buys stolen goods at `fenceRate` of their base price and
     -- contraband at `contrabandSell`, sells contraband at `contrabandBuy`;
     -- a bribe clears the player's heat everywhere for `bribeFactor` times
@@ -590,9 +591,6 @@ Config.game = {
         -- `procure`: the parts of the pirate ships the hideout is rebuilding
         -- (gun-running), else what its lines are short of
         weights        = { raid = 3, hit = 2, smuggle = 3, procure = 2 },
-        -- A pirate merchant docking at the hideout unloads up to this many
-        -- credits' worth of the parts its rebuild orders want (Attrition:supply)
-        merchantCargo  = 8000,
         raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },
         hit   = { base = 6000, perEscort = 2000, escorts = { 1, 2 }, time = 1500 },
         smuggle = { units = { 4, 16 }, rewardShare = 1.2, base = 1500, perJump = 1500,
@@ -774,6 +772,15 @@ Config.game = {
         rentChoices       = 12,    -- legacy fallback
         rentShare         = 0.12,  -- the station's cut of what a run is worth
         rentMinFee        = 5,     -- ...but never less than this
+        -- A permanent schematic (Managers/PlayerBlueprints.lua licenseCost)
+        -- costs what this many runs of it earn at equilibrium prices, so
+        -- every licence of a class pays back after as many runs. It used to
+        -- be 2.5x a run's output, which paid back after 5 to 50 runs.
+        licence = {
+            paybackRuns    = { Factory = 8, Drydock = 3 },
+            minMarginShare = 0.08, -- a thin-margin recipe is priced off this share of its output a run
+            minimum        = 400,
+        },
         hangarCapacity    = 25000, -- mass a hangar holds (the ship's hold is 2,400)
         offlineCatchUpMax = 3600,  -- seconds of production credited on coming back
         reprocessBaseYield = 0.72, -- base mineral recovery at NPC stations
@@ -1024,6 +1031,23 @@ Config.game = {
     -- What wrecks leave (Modules/Economy/Systems/LootSystem.lua; what is in
     -- them: res/data/loot.toml). The player's ship draws canisters in from
     -- `tractorRange` and loads them at `collectRange` (game units).
+    -- What the haulers carry (Modules/Economy/Managers/Manifests.lua). A
+    -- trader comes in with `value` credits' worth of `kinds` goods of
+    -- `groups`; a pirate merchant with the parts the pirates' rebuilds call
+    -- for (attrition.losses, in proportion), which it unloads at the hideout.
+    -- A miner's cargo is its ore. When a ship is destroyed, `survival` of each
+    -- stack it carried comes through as loot and the rest burns. A pirate
+    -- that kills a lawful hauler in a system with a hideout takes that share
+    -- aboard and flies it home to the hideout (Jobs/Pillage) instead.
+    manifests = {
+        survival = { 0.2, 0.3 },
+        roles = {
+            trader = { value = { 3000, 9000 }, kinds = { 2, 4 },
+                       groups = { "Refined Materials", "Consumables", "Equipment" } },
+            pirateMerchant = { value = { 6000, 10000 }, pirateParts = true },
+        },
+    },
+
     loot = {
         lifetime            = 300,   -- seconds a canister floats before it is gone
         tractorRange        = 1.5,

@@ -5,6 +5,7 @@ local Transport = require("Modules.NPC.Jobs.Transport")
 local Escort = require("Modules.NPC.Jobs.Escort")
 local Mining = require("Modules.NPC.Jobs.Mining")
 local Work = require("Modules.NPC.Jobs.Work")
+local Pillage = require("Modules.NPC.Jobs.Pillage")
 
 --- Give an idle pilot its next job (Legacy Actions/Think and CriminalThink,
 --- without the economy: they weighed job payouts; here each role has its
@@ -42,6 +43,10 @@ local function transportJob(npc, ctx)
     local pool = {}
     local hideout
     if stats.stops == "hideouts" then
+        -- A new load of parts for each run (it came in from outside)
+        if not npc.manifest or #npc.manifest == 0 then
+            npc.manifest = require("Modules.Economy.Managers.Manifests").roll(npc.role, rng)
+        end
         for _, gate in ipairs(places.gates) do pool[#pool + 1] = gate.position end
         for _, p in ipairs(places.pointsOfInterest) do pool[#pool + 1] = p end
         -- The system's hideout, if it has one: every run calls there (to
@@ -119,6 +124,13 @@ function Think.chooseJob(npc, ctx)
     if npc.assignment then
         local nodes = npc.assignment.nodes and npc.assignment.nodes() or {}
         return #nodes > 0 and Patrolling(nodes) or nil
+    end
+
+    -- Plunder aboard: home to the hideout with it first
+    if npc.plunder and #npc.plunder > 0 then
+        for _, dock in ipairs(places.docks or {}) do
+            if dock.hideout and ctx:canDock(npc, dock) then return Pillage(dock) end
+        end
     end
 
     -- A guard: its charge, or a new one

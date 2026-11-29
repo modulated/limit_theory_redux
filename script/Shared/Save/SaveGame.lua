@@ -328,6 +328,7 @@ function SaveGame.restoreManagers(game, state)
             leases = copy(record.leases) or {},
             lastTick = record.lastTick,
         }
+        PlayerFactories.stations[key].hangar:setBerths(true)
     end
     MarketSystem.parked = copy(state.orders) or {}
     MarketIntel.stations = copy(state.intel) or {}

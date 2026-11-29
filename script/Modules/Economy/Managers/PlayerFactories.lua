@@ -53,6 +53,8 @@ function PlayerFactories:at(key)
             hangar = StockComponent(Config.game.factory.hangarCapacity),
             leases = {},
         }
+        -- Hulls bought or built here wait in berths beside the hangar
+        record.hangar:setBerths(true)
         self.stations[key] = record
     end
     return record
