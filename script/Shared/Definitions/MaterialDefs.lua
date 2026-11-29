@@ -56,13 +56,21 @@ MaterialType {
 
 ---@class Materials
 ---@field PlanetSurface MaterialType
--- Per instance: color1..4, oceanLevel and atmoScale (from the planet's gen options;
--- the shaders derive rPlanet/rAtmo from the draw's scale, so a rescaled body stays right).
+-- Per instance: color1..4, atmoScale and the look of its type (from the planet's gen
+-- options, PlanetMaterials.planet; the shaders derive rPlanet/rAtmo from the draw's
+-- scale, so a rescaled body stays right). The defaults are the look before there were
+-- planet types: a material that sets none of the type's fields looks as it always did.
 MaterialType {
     name     = "PlanetSurface",
     shader   = { "wvp", "material/planet" },
     state    = { blend = BlendMode.Disabled },
-    defaults = { heightMult = 1.0 },
+    defaults = {
+        heightMult = 1.0,
+        cloudCover = 1.0,
+        oceanColor = Vec3f(0.01, 0.13, 0.20),
+        seaLevel   = 0.8,
+        cloudTint  = Vec3f(1.0, 1.0, 1.0),
+    },
     textures = {
         surface = { sampler = Samplers.LinearMipClamp }, -- set per planet
     },

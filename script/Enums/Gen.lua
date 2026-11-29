@@ -50,10 +50,15 @@ Enums.Gen.StarTypes = {
 
 ---@enum GenPlanetTypes
 Enums.Gen.PlanetTypes = {
-    Rocky = "Rocky",
-    GasGiant = "GasGiant",
-    Icy = "Icy",
-    Desert = "Desert"
+    Rocky = "Rocky",       -- temperate land and sea
+    GasGiant = "GasGiant", -- banded, warm colours
+    Icy = "Icy",           -- frozen seas, wide caps
+    Desert = "Desert",     -- dry, ochre, thin cloud
+    Lava = "Lava",         -- close in, molten cracks that glow on the night side
+    Ocean = "Ocean",       -- mostly sea, heavy cloud
+    Barren = "Barren",     -- airless grey rock (Mercury, the Moon)
+    Toxic = "Toxic",       -- smothered in yellow cloud (Venus)
+    IceGiant = "IceGiant", -- banded, cold blues (Neptune)
 }
 
 ---@enum GenMoonTypes

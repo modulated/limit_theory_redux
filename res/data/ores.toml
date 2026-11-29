@@ -69,6 +69,18 @@ ores = [
     { item = "Iridosmine", weight = 0.03 },
 ]
 
+# Standard systems: a metallic belt, close in -- the rubble of a broken
+# world's core: iron, copper and the rare earths
+[composition.standard_belt_metallic]
+ores = [
+    { item = "Siderite", weight = 0.4 },
+    { item = "Chalcopyrite", weight = 0.25 },
+    { item = "Bauxite", weight = 0.15 },
+    { item = "Iridosmine", weight = 0.08 },
+    { item = "Monazite", weight = 0.07 },
+    { item = "Beryl", weight = 0.05 },
+]
+
 # Standard systems: an icy belt, out past the frost line
 [composition.standard_belt_icy]
 ores = [

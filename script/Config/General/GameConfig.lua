@@ -200,9 +200,13 @@ Config.game = {
         maxLinkStretch    = 2.5,
         -- The star-system ruleset of each system other than the one the game
         -- started in (which is the scenario's), picked by weight from the
-        -- system's seed. Standard systems need far more GPU memory.
+        -- system's seed. Frontier: three to six planets and one or two
+        -- belts (the career's start); Standard: three to eight planets and up
+        -- to three belts, so more GPU memory (each planet past the first two
+        -- has a half-size surface texture). Planet types by orbit:
+        -- Config/Gen/Rulesets/PlanetTables.lua.
         rulesets = {
-            { name = "SinglePlanetWithBelt",       weight = 4 },
+            { name = "Frontier",                   weight = 4 },
             { name = "StandardSolarSystem",        weight = 2 },
             { name = "StandardBinarySolarSystem",  weight = 1 },
             { name = "StandardTrinarySolarSystem", weight = 1 },

@@ -1,5 +1,6 @@
 local OreData = require("Shared.Data.OreData")
 local Items = require("Shared.Registries.Items")
+local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 
 ---@type Ruleset
 local Ruleset = {
@@ -173,97 +174,24 @@ local Ruleset = {
         }
     },
     planets = {
+        -- Up to eight: each planet is a generated surface texture, and a
+        -- station sits by the first two
         count = {
             type = Enums.Gen.Rule.Weighted,
             values = {
-                { value = 1,  weight = 0.05 },
-                { value = 2,  weight = 0.05 },
-                { value = 3,  weight = 0.05 },
-                { value = 4,  weight = 0.1 },
-                { value = 5,  weight = 0.15 },
-                { value = 6,  weight = 0.2 },
-                { value = 7,  weight = 0.2 },
-                { value = 8,  weight = 0.15 },
-                { value = 9,  weight = 0.1 },
-                { value = 10, weight = 0.05 },
-                { value = 11, weight = 0.03 },
-                { value = 12, weight = 0.02 }
+                { value = 3, weight = 0.1 },
+                { value = 4, weight = 0.15 },
+                { value = 5, weight = 0.25 },
+                { value = 6, weight = 0.25 },
+                { value = 7, weight = 0.15 },
+                { value = 8, weight = 0.1 },
             }
         },
         aspects = {
             orbitRadius = { type = Enums.Gen.Rule.Range, min = 0.2, max = 40.0 },
-            type = {
-                type = Enums.Gen.Rule.Weighted,
-                values = {
-                    { value = Enums.Gen.PlanetTypes.Rocky,    weight = 0.5 },
-                    { value = Enums.Gen.PlanetTypes.GasGiant, weight = 0.3 },
-                    { value = Enums.Gen.PlanetTypes.Icy,      weight = 0.15 },
-                    { value = Enums.Gen.PlanetTypes.Desert,   weight = 0.05 }
-                },
-                condition = {
-                    type = Enums.Gen.Condition.OrbitRadius,
-                    ranges = {
-                        {
-                            min = 0.1,
-                            max = 0.5,
-                            weights = {
-                                [Enums.Gen.PlanetTypes.Rocky] = 0.5,
-                                [Enums.Gen.PlanetTypes.Desert] = 0.5   -- scorched close-in
-                            }
-                        },
-                        {
-                            min = 0.5,
-                            max = 2.0,
-                            weights = {
-                                [Enums.Gen.PlanetTypes.Rocky] = 0.7,
-                                [Enums.Gen.PlanetTypes.Desert] = 0.2,
-                                [Enums.Gen.PlanetTypes.GasGiant] = 0.1  -- rare hot Jupiter
-                            }
-                        },
-                        {
-                            min = 2.0,
-                            max = 10.0,
-                            weights = {
-                                [Enums.Gen.PlanetTypes.Rocky] = 0.2,
-                                [Enums.Gen.PlanetTypes.GasGiant] = 0.6,
-                                [Enums.Gen.PlanetTypes.Icy] = 0.2
-                            }
-                        },
-                        {
-                            min = 10.0,
-                            max = 40.0,
-                            weights = {
-                                [Enums.Gen.PlanetTypes.GasGiant] = 0.3,
-                                [Enums.Gen.PlanetTypes.Icy] = 0.7
-                            }
-                        }
-                    }
-                }
-            },
-            atmosphere = {
-                type = Enums.Gen.Rule.Chance,
-                value = 0.6,
-                condition = {
-                    type = Enums.Gen.Condition.PlanetType,
-                    types = {
-                        [Enums.Gen.PlanetTypes.Rocky] = { chance = 0.7 },
-                        [Enums.Gen.PlanetTypes.GasGiant] = { chance = 0.9 },
-                        [Enums.Gen.PlanetTypes.Icy] = {
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.None] = 0.7,
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.1,
-                                [Enums.Gen.AsteroidRingTypes.Icy] = 0.2
-                            }
-                        },
-                        [Enums.Gen.PlanetTypes.Desert] = {
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.None] = 0.95,
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.05
-                            }
-                        }
-                    }
-                }
-            },
+            -- By orbit, from the shared tables (PlanetTables.lua)
+            type = PlanetTables.typeRule(),
+            atmosphere = PlanetTables.atmosphereRule(),
             -- New orbital parameters for 3D positioning
             longitudeOfAscendingNode = {
                 type = Enums.Gen.Rule.Range,
@@ -356,52 +284,10 @@ local Ruleset = {
         }
     },
     asteroidRings = {
-        count = { type = Enums.Gen.Rule.Chance, value = 0.3 },
+        count = { type = Enums.Gen.Rule.Chance, value = 0.3 }, -- (not read: the type decides)
         aspects = {
-            type = {
-                type = Enums.Gen.Rule.Weighted,
-                values = {
-                    { value = Enums.Gen.AsteroidRingTypes.Rocky, weight = 0.5 },
-                    { value = Enums.Gen.AsteroidRingTypes.Icy,   weight = 0.5 }
-                },
-                condition = {
-                    type = Enums.Gen.Condition.Combined,
-                    criteria = {
-                        -- Close-in orbit: mostly Rocky
-                        {
-                            conditions = { { type = Enums.Gen.Condition.OrbitRadius, min = 0.2, max = 5.0 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.8,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.2
-                            }
-                        },
-                        -- Far orbit: mostly Icy
-                        {
-                            conditions = { { type = Enums.Gen.Condition.OrbitRadius, min = 5.0, max = 40.0 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.2,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.8
-                            }
-                        },
-                        -- Young systems: slightly more Rocky
-                        {
-                            conditions = { { type = Enums.Gen.Condition.SystemAge, min = 0, max = 3e9 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.6,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.4
-                            }
-                        },
-                        -- Gas giant host planets: more icy debris
-                        {
-                            conditions = { { type = Enums.Gen.Condition.PlanetType, types = { [Enums.Gen.PlanetTypes.GasGiant] = true } } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.3,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.7
-                            }
-                        }
-                    }
-                }
-            },
+            -- Most planets have none; the giants most often (PlanetTables.lua)
+            type = PlanetTables.ringRule(),
             density = {
                 type = Enums.Gen.Rule.Range,
                 min = 0.2,
@@ -425,7 +311,16 @@ local Ruleset = {
         }
     },
     asteroidBelts = {
-        count = { type = Enums.Gen.Rule.Chance, value = 0.6 },
+        -- Each in its own gap between the planets (UniverseManager:_beltGaps)
+        count = {
+            type = Enums.Gen.Rule.Weighted,
+            values = {
+                { value = 0, weight = 0.15 },
+                { value = 1, weight = 0.4 },
+                { value = 2, weight = 0.3 },
+                { value = 3, weight = 0.15 },
+            }
+        },
         aspects = {
             orbitRadius = {
                 type = Enums.Gen.Rule.Range,
@@ -481,41 +376,19 @@ local Ruleset = {
                     }
                 }
             },
+            -- By where it lies (its gap's orbit, beltOrbit): metal and rock close
+            -- in, ice past the frost line
             type = {
-                type = Enums.Gen.Rule.Weighted,
-                values = {
-                    { value = Enums.Gen.AsteroidRingTypes.Rocky, weight = 0.4 },
-                    { value = Enums.Gen.AsteroidRingTypes.Icy,   weight = 0.6 }
-                },
-                condition = {
-                    type = Enums.Gen.Condition.Combined,
-                    criteria = {
-                        -- Close orbit: rocky
-                        {
-                            conditions = { { type = Enums.Gen.Condition.OrbitRadius, min = 0.5, max = 3.0 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.7,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.3
-                            }
-                        },
-                        -- Outer orbit: icy
-                        {
-                            conditions = { { type = Enums.Gen.Condition.OrbitRadius, min = 3.0, max = 15.0 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.2,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.8
-                            }
-                        },
-                        -- Young systems: more rocky
-                        {
-                            conditions = { { type = Enums.Gen.Condition.SystemAge, min = 0, max = 2e9 } },
-                            weights = {
-                                [Enums.Gen.AsteroidRingTypes.Rocky] = 0.6,
-                                [Enums.Gen.AsteroidRingTypes.Icy]   = 0.4
-                            }
-                        }
-                    }
-                }
+                type = Enums.Gen.Rule.Custom,
+                default = Enums.Gen.AsteroidBeltTypes.Rocky,
+                fn = function(rng, rule, context)
+                    local B = Enums.Gen.AsteroidBeltTypes
+                    local orbit = context:get("beltOrbit") or 2.7
+                    local weights = orbit < 2.0 and { [B.Metallic] = 0.45, [B.Rocky] = 0.55 }
+                        or orbit < 5.0 and { [B.Metallic] = 0.25, [B.Rocky] = 0.45, [B.Icy] = 0.3 }
+                        or { [B.Rocky] = 0.2, [B.Icy] = 0.8 }
+                    return PlanetTables.pick(rng, weights) or B.Rocky
+                end,
             },
             density = {
                 type = Enums.Gen.Rule.Range,
@@ -539,8 +412,9 @@ local Ruleset = {
                 type = Enums.Gen.Rule.ByType,
                 parentKey = "beltType",
                 types = {
-                    [Enums.Gen.AsteroidRingTypes.Rocky] = OreData.composition("standard_belt_rocky"),
-                    [Enums.Gen.AsteroidRingTypes.Icy] = OreData.composition("standard_belt_icy")
+                    [Enums.Gen.AsteroidBeltTypes.Rocky] = OreData.composition("standard_belt_rocky"),
+                    [Enums.Gen.AsteroidBeltTypes.Metallic] = OreData.composition("standard_belt_metallic"),
+                    [Enums.Gen.AsteroidBeltTypes.Icy] = OreData.composition("standard_belt_icy")
                 }
             }
         }
