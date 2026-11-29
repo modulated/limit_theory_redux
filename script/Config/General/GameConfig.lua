@@ -345,7 +345,8 @@ Config.game = {
                 maxHealth = 600, maxShield = 120, shieldRegen = 5,
                 maxSpeed = 0.20, accel = 0.06, turnRate = 0.5,
                 fleeFrom = { "pirate" }, fleeRange = 3.0,
-                cargo = 12,
+                cargo = 60,  -- units of ore a load: about a sixth of the player's hold (it was
+                             -- 12, from before the ore fed a real economy)
                 escorts = { min = 0, max = 1, role = "mercenary" },
             },
             worker = {
@@ -678,10 +679,10 @@ Config.game = {
     -- These were set with `luajit tools/economy-sim.lua --config
     -- tools/economy-presets/tuning.lua` (8 seeds, 2 days, prospector, trader
     -- and crafter), which runs this economy headless. At
-    -- these values mining pays 1,700-4,200 credits an hour (median ~2,300)
-    -- and hauling about the same in a median system, with a long tail upward
-    -- (to ~18k) where two stations' prices sit far apart -- all under a run
-    -- of contracts (5-15k an hour). A rented line pays a good margin
+    -- these values mining pays 1,400-4,000 credits an hour (median ~2,200)
+    -- and hauling about the same in a median system (~2,500), with a tail
+    -- upward (to ~7k) where two stations' prices sit far apart -- all under a
+    -- run of contracts (5-15k an hour). A rented line pays a good margin
     -- (~35%) but only as fast as the market sells its inputs: industry pays
     -- best fed from the player's own mining and hauling. Retune with the
     -- tool, not by eye.
@@ -717,7 +718,8 @@ Config.game = {
         salesTax       = 0.03,   -- of what a sale brings in
         orderLifetime  = 3600.0, -- game seconds an order stands for
         refreshInterval = 45.0,  -- game seconds between a station re-posting its orders
-        stationMargin  = 0.08,   -- how far a station's own orders sit either side of its valuation
+        stationMargin  = 0.10,   -- how far a station's own orders sit either side of its valuation
+                                 -- (0.08 let hauling pay twice mining once miners carried 60)
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
         scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
