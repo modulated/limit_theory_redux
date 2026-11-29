@@ -23,6 +23,7 @@ local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
 local PriceHistory = require("Modules.Economy.Managers.PriceHistory")
+local StolenGoods = require("Modules.Economy.Managers.StolenGoods")
 local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local Hulls = require("Shared.Registries.Hulls")
@@ -53,6 +54,26 @@ local function stationKey()
 end
 local function notify(text, ok)
     game():notify(text, ok == false and { 1.0, 0.4, 0.3 } or { 0.6, 0.9, 1.0 })
+end
+
+--- Whether the station docked at is a lawful one: it buys no stolen goods
+--- or contraband (the pirates' do; an outpost is the player's own).
+local function lawfulHere()
+    local dock = game().docked
+    return dock ~= nil and dock.faction ~= "pirate" and not dock.outpost
+        and not PlayerStations.isOwnedKey(dock.key)
+end
+
+--- How many of `units` a lawful market here will take (nil reason: all).
+local function lawfulLimit(itemId, units)
+    if not lawfulHere() then return units, nil end
+    if StolenGoods.isContraband(itemId) then return 0, "contraband: no lawful market touches it" end
+    local key = stationKey()
+    local hangar = key and PlayerFactories:hangar(key)
+    local have = hangar and hangar:count(itemId) or 0
+    local ok = math.min(units, StolenGoods:sellable(itemId, have, game().simTime or 0))
+    if ok < units then return ok, "stolen goods are hot: only a pirate fence buys them" end
+    return units, nil
 end
 
 ------------------------------------------------------------------------------
@@ -114,6 +135,13 @@ end
 
 local function sellNow(station, itemId, units)
     local def = Items:getDefinition(itemId)
+    local why
+    units, why = lawfulLimit(itemId, units)
+    if units <= 0 then
+        notify("Cannot sell it here: " .. why, false)
+        return
+    end
+    if why then notify(string.format("Selling only %d: %s.", units, why), false) end
     local result = MarketSystem:sellAtMarket(station, stationKey(), itemId, units)
     local sold = result.filled + (result.scrapped or 0)
     if sold > 0 then
@@ -127,6 +155,14 @@ local function sellNow(station, itemId, units)
 end
 
 local function placeOrder(station, side, itemId, units, price)
+    if side == "sell" then
+        local why
+        units, why = lawfulLimit(itemId, units)
+        if units <= 0 then
+            notify("Cannot sell it here: " .. why, false)
+            return
+        end
+    end
     local result = MarketSystem:placeOrder(station, stationKey(), side, itemId, units, price)
     if result.filled > 0 and result.resting then
         notify(string.format("%d filled at once, %d standing at %d", result.filled, result.resting.units, price))
@@ -882,6 +918,27 @@ function StationTabs.market(station, W, H)
         and "Bought goods go to your hangar here. Credits for an order are held until it fills, is cancelled or lapses."
         or "You sell from your hangar here: move goods out of the hold first. Goods for an order are held until it fills.",
         12, C.DIM)
+    -- Stolen or contraband: what a lawful market here makes of it
+    local now = game().simTime or 0
+    local hot = StolenGoods:hot(item.id, now)
+    if StolenGoods.isContraband(item.id) or hot > 0 then
+        local text
+        if StolenGoods.isContraband(item.id) then
+            text = "CONTRABAND. No lawful market buys it, and a security scan confiscates it from your hold."
+        else
+            local left = math.max(0, (StolenGoods:coolsAt(item.id) or now) - now)
+            text = string.format("%d HOT (stolen). %s Cools in %d:%02d; a scan confiscates it from your hold.", hot,
+                lawfulHere() and "This market will not buy it; a pirate fence will." or "",
+                math.floor(left / 60), math.floor(left % 60))
+        end
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(12), px(10))
+        Gui:setBackgroundColor(Color(C.RED.r, C.RED.g, C.RED.b, 0.10))
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(C.RED)
+        StationFrame.para(tradeW - 64, text, 12, C.RED)
+        Gui:endContainer()
+    end
     StationFrame.endPanel()
 end
 

@@ -65,6 +65,7 @@ local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
+local StolenGoods = require('Modules.Economy.Managers.StolenGoods')
 local Actions = require('Modules.NPC.Actions')
 local PlayerForces = require('Modules.Economy.Managers.PlayerForces')
 local LootSystem = require('Modules.Economy.Systems.LootSystem')
@@ -941,6 +942,7 @@ function LimitTheoryRedux:onCombatKill(event)
     if not self.playerShip or event.attacker ~= self.playerShip then return end
     local record = self.npcs:recordOf(event.target)
     if not record then return end
+    record.killedByPlayer = true
     local contract, voucher = BountyBoard:claim(record)
     if contract then self:announceVoucher(contract, voucher) end
     local economy = Config.game.economy
@@ -3525,6 +3527,61 @@ function LimitTheoryRedux:updateWanted(dt)
     self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
 end
 
+--- Each step: security ships close to the player scan the hold
+--- (Config.game.smuggling): a few seconds in range, then hot goods and
+--- contraband are confiscated, and it is a crime. Not while cloaked, docked
+--- or already wanted (security shoots then).
+---@param dt number
+function LimitTheoryRedux:updateScans(dt)
+    local cfg = Config.game.smuggling
+    if self.docked or self.playerDead or not self.npcs or (self.cloak and self.cloak.active)
+        or Wanted:stars() >= 1 or not self:isTravelGame() then
+        self.scan = nil
+        return
+    end
+    local here = self:shipPosition()
+    if not here then return end
+    local now = self.simTime or 0
+    -- The nearest security ship in range that may scan
+    local scanner, best = nil, cfg.scanRange
+    for _, record in ipairs(self.npcs.records) do
+        if record.faction == Factions.Security and not record.dead and not record.removed
+            and not (record.pilot and record.pilot.docked)
+            and (not record.scannedAt or now - record.scannedAt >= cfg.scanCooldown) then
+            local q = record.body:getPos()
+            local d = math.sqrt((here.x - q.x) ^ 2 + (here.y - q.y) ^ 2 + (here.z - q.z) ^ 2)
+            if d <= best then scanner, best = record, d end
+        end
+    end
+    if not scanner then
+        if self.scan then self.scan = nil end
+        return
+    end
+    if not self.scan or self.scan.record ~= scanner then
+        self.scan = { record = scanner, t = 0 }
+        self:notify(string.format("%s is scanning your hold...", scanner.label), { 0.75, 0.85, 1.0 })
+    end
+    self.scan.t = self.scan.t + dt
+    if self.scan.t < cfg.scanTime then return end
+    scanner.scannedAt = now
+    self.scan = nil
+    local hold = PlayerCargo:get()
+    local found = StolenGoods:findIn(hold, now)
+    if #found == 0 then
+        self:notify("Scan clean.", { 0.6, 0.9, 1.0 })
+        return
+    end
+    local taken, contraband = {}, false
+    for _, f in ipairs(found) do
+        local units = hold:remove(f.itemId, f.units)
+        if f.contraband then contraband = true else StolenGoods:consume(f.itemId, units) end
+        taken[#taken + 1] = { id = f.itemId, units = units }
+    end
+    Wanted:crime(contraband and "contraband" or "stolen")
+    self:notify(string.format("Security found %s in your hold: confiscated, and you are wanted.",
+        LootSystem.describe(taken)), { 1.0, 0.4, 0.3 })
+end
+
 --- How tough a ship is: its hull and shields at full.
 ---@param entity Entity
 ---@return number
@@ -3620,9 +3677,10 @@ function LimitTheoryRedux:hailTarget()
             return
         end
         LootSystem:attach(self.world, self)
-        LootSystem:drop({ x = there.x, y = there.y - 0.3, z = there.z }, contents, true)
-        self:notify(string.format("%s gives in and dumps its cargo: %s (stolen goods).", record.label,
-            LootSystem.describe(contents)), { 1.0, 0.75, 0.35 })
+        local hot = Wanted.isLawful(record.faction)
+        LootSystem:drop({ x = there.x, y = there.y - 0.3, z = there.z }, contents, hot)
+        self:notify(string.format("%s gives in and dumps its cargo: %s%s.", record.label,
+            LootSystem.describe(contents), hot and " (stolen: hot)" or ""), { 1.0, 0.75, 0.35 })
         return
     end
     -- It won't: its escorts (or its own guns) answer, else it runs
@@ -3825,6 +3883,7 @@ function LimitTheoryRedux:resetGalaxy()
     BountyBoard:reset()
     ContractBoard:reset()
     Wanted:reset()
+    StolenGoods:reset()
     self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
@@ -4772,7 +4831,8 @@ function LimitTheoryRedux:onNpcDestroyed(record)
     end
     local p = record.body:getPos()
     LootSystem:attach(self.world, self)
-    LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents)
+    -- The wreck of a lawful ship the player destroyed: its cargo is stolen
+    LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
 end
 
 --- Each frame: canisters drift in to the ship and into the hold, with a
@@ -4787,6 +4847,10 @@ function LimitTheoryRedux:updateLoot(dt)
         shipPos = body and body:getPos()
     end
     for _, event in ipairs(LootSystem:update(dt, shipPos, PlayerCargo:get(), self.simTime or 0)) do
+        -- Taken from a lawful ship: hot for a while
+        if event.hot then
+            for _, t in ipairs(event.taken or {}) do StolenGoods:add(t.id, t.units, self.simTime or 0) end
+        end
         self:notify(event.text, event.color)
     end
 end
@@ -6314,6 +6378,8 @@ function LimitTheoryRedux:onStateSim(data)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
     self:updateWanted(dt)
+    StolenGoods:update(self.simTime or 0)
+    self:updateScans(dt)
     -- Contracts run out; targets elsewhere may move on
     for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end
     -- Station contracts run out; escorted traders keep pace and get ambushed

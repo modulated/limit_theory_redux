@@ -539,6 +539,21 @@ Config.game = {
         leave      = { "Hull Scrap", "Salvaged Electronics" },
     },
 
+    -- Stolen goods and contraband (Modules/Economy/Managers/StolenGoods.lua).
+    -- What the player takes from a lawful ship -- a demand, its wreck -- is
+    -- hot for `hotTime` seconds: no lawful market buys it. Contraband (the
+    -- `contrabandGroup`) never is. A security ship within `scanRange` of
+    -- the player for `scanTime` seconds scans the hold (each ship once in
+    -- `scanCooldown`); hot goods or contraband found are confiscated, and it
+    -- is a crime. Cloaked or wanted (they shoot instead), no scan.
+    smuggling = {
+        hotTime         = 1800,
+        contrabandGroup = "Contraband",
+        scanRange       = 3.0,
+        scanTime        = 4.0,
+        scanCooldown    = 600,
+    },
+
     -- Price history (Modules/Economy/Managers/PriceHistory.lua): every
     -- station's price for each good it deals in, every `interval` seconds,
     -- the last `samples` kept (the market tab's chart).

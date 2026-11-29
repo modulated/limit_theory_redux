@@ -234,6 +234,7 @@ function SaveGame.capture(game)
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
+        stolen = require("Modules.Economy.Managers.StolenGoods"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
     }
 end
@@ -304,6 +305,7 @@ function SaveGame.restoreManagers(game, state)
     -- Market events and the price history (an older save: none)
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
     require("Modules.NPC.Wanted"):restore(state.wanted)
+    require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)

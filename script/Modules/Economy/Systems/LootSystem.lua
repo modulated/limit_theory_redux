@@ -206,7 +206,9 @@ function LootSystem:collect(canister, hold, now, events)
         end
     end
     if #taken > 0 then
-        events[#events + 1] = { text = "Collected: " .. LootSystem.describe(taken), color = { 0.55, 1.0, 0.6 } }
+        events[#events + 1] = { text = "Collected: " .. LootSystem.describe(taken)
+            .. (canister.hot and " (stolen: hot)" or ""), color = canister.hot and { 1.0, 0.75, 0.35 } or { 0.55, 1.0, 0.6 },
+            taken = taken, hot = canister.hot }
     end
     if #left == 0 then
         canister.empty = true
