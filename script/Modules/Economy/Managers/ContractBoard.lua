@@ -235,9 +235,18 @@ function ContractBoard:draw(game, dock, kind)
             premium = between(r, c.procure.premium)
             offer.title = string.format("Bring %d %s here", units, item.displayName)
         end
+        -- At a premium on what the station values it at now (short of it,
+        -- dearer), not its base value: bought cheap elsewhere, the haul is
+        -- the profit, as trading
         local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
+        if dock.entity and dock.entity:isValid() then
+            local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+            if StationTradeSystem:trades(dock.entity, item.id) then
+                price = StationTradeSystem:basePrice(dock.entity, item.id)
+            end
+        end
         offer.itemId, offer.units = item.id, units
-        offer.reward = roundTo(units * price * premium, 50)
+        offer.reward = math.max(50, roundTo(units * price * premium, 50))
         offer.duration = between(r, c.procure.time)
     elseif kind == "mining" then
         -- A local ore only when the station is short of it, for no more than

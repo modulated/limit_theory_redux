@@ -954,6 +954,8 @@ for _, ore in ipairs(ores) do oreIds[#oreIds + 1] = ore.def.id end
 local stations = {}
 for index = 1, args.stations do
     local station = FakeEntity("Station " .. index)
+    -- The first is the system's trade hub, as the game makes it (Meridian)
+    station.isTradeHub = index == 1
     station:add(SeedStub(index * 7919))
     station:add(StockComponent())
     -- Hands: the standing crew, plus this station's share of the system's
@@ -2120,6 +2122,8 @@ out("               market: brokerFee=%.2f salesTax=%.2f stationMargin=%.2f orde
     Config.game.market.stationMargin, Config.game.market.orderShare)
 out("               importShare=%.5f importFloor=%.2f exportPerSecond=%.5f exportAbove=%.2f",
     cfg.importShare, cfg.importFloor, cfg.exportPerSecond, cfg.exportAbove)
+out("               exportBudget: tradeHub=%d standard=%d hideout=%d an hour",
+    cfg.exportBudget.tradeHub, cfg.exportBudget.standard, cfg.exportBudget.hideout)
 out("               production: timeScale=%.1f stationCrew=%d stockCeiling=%.1f",
     Config.game.production.timeScale, Config.game.production.stationCrew,
     Config.game.production.stockCeiling)

@@ -249,6 +249,7 @@ function StationTradeSystem:update(stations, dt)
                 local made = produced(station)
                 stockCmp.importAcc = stockCmp.importAcc or {}
                 stockCmp.exportAcc = stockCmp.exportAcc or {}
+                local outgoing = {}
                 for id, target in pairs(b.target) do
                     local ceiling = math.floor(target * cfg.importFloor)
                     local held = stockCmp:count(id)
@@ -280,15 +281,52 @@ function StationTradeSystem:update(stations, dt)
                     -- one ore still drives its price down.
                     local surplusFloor = target * cfg.exportAbove + wantedExtra(station, id)
                     if held > surplusFloor and cfg.exportPerSecond > 0 then
-                        local acc = (stockCmp.exportAcc[id] or 0) + target * cfg.exportPerSecond * dt
-                        local whole = math.floor(acc)
-                        stockCmp.exportAcc[id] = acc - whole
-                        whole = math.min(whole, math.floor(held - surplusFloor))
-                        if whole > 0 then stockCmp:remove(id, whole) end
+                        local def = Items:getDefinition(id)
+                        outgoing[#outgoing + 1] = {
+                            id = id, units = target * cfg.exportPerSecond * dt,
+                            spare = math.floor(held - surplusFloor),
+                            price = def and def.startEquilibriumPrice or cfg.defaultPrice,
+                        }
                     end
                 end
+                self:ship(station, stockCmp, outgoing, dt)
             end
         end
+    end
+end
+
+--- What a station of this kind ships out an hour, in credits' worth at
+--- base prices (Config.game.trade.exportBudget): a trade hub's freighters
+--- carry more than an ordinary station's, a hideout's hardly any.
+---@param station Entity
+---@return number
+function StationTradeSystem:exportBudget(station)
+    local budgets = Config.game.trade.exportBudget
+    local kind = station.isHideout and "hideout" or station.isTradeHub and "tradeHub" or "standard"
+    return budgets[kind] or budgets.standard
+end
+
+--- Ship a station's surplus out: each good up to its own rate
+--- (`exportPerSecond` of its target), and all of them together no more than
+--- the station's budget -- shared out in proportion when they want more. A
+--- miner who floods every ore of the system in turn still only sells into
+--- one station's worth of freighters.
+---@param station Entity
+---@param stockCmp StockComponent
+---@param outgoing table[] { id, units (wanted this step), spare, price }
+---@param dt number
+function StationTradeSystem:ship(station, stockCmp, outgoing, dt)
+    if #outgoing == 0 then return end
+    local wanted = 0
+    for _, out in ipairs(outgoing) do wanted = wanted + out.units * out.price end
+    local budget = self:exportBudget(station) * dt / 3600
+    local scale = wanted > budget and budget / wanted or 1
+    for _, out in ipairs(outgoing) do
+        local acc = (stockCmp.exportAcc[out.id] or 0) + out.units * scale
+        local whole = math.floor(acc)
+        stockCmp.exportAcc[out.id] = acc - whole
+        whole = math.min(whole, out.spare)
+        if whole > 0 then stockCmp:remove(out.id, whole) end
     end
 end
 

@@ -712,16 +712,17 @@ Config.game = {
     -- Measured with `luajit tools/economy-sim.lua --config
     -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
     -- economy headless. At these values, credits an hour (median):
-    --   mining one ore for the whole run ~1,900; hauling ~3,600;
-    --   working the contract boards ~36,000 (courier and escort ~8,000 each,
-    --   mining contracts most of the rest); bounty hunting in a Contested
-    --   system (--level 3 --hunter) ~11,600.
-    -- But mining the ore with the best bid each load (--smart) pays ~31,000:
-    -- the surplus export (exportPerSecond, per good per station) buys every
-    -- ore near its full value, so a miner rotating ores sells into all of
-    -- them. Which way to close that gap is an open design decision (a
-    -- station-wide export budget, slower lasers, or a richer ladder).
-    -- Retune with the tool, not by eye.
+    --   mining one ore for the whole run ~1,800
+    --   hauling ~2,700
+    --   bounty hunting in a Contested system (--level 3 --hunter) ~6,800
+    --   mining the ore with the best bid each load (--smart) ~6,900
+    --   working the contract boards (--contractor) ~10,000 (courier and
+    --     escort ~8,500 each; mining and procure pay more an hour but only
+    --     when a station is short)
+    -- A station's surplus export has a budget by station kind
+    -- (exportBudget): without it every surplus good had its own freighters
+    -- and the market-reading miner made ~31,000. Retune with the tool, not
+    -- by eye.
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         minTargetUnits  = 4,     -- ...but at least this many units of it
@@ -741,8 +742,14 @@ Config.game = {
         importFloor     = 0.35,  -- ...up to this fraction of its target, and no further
         exportAbove     = 1.0,   -- a station ships out what it holds beyond this many targets...
         exportPerSecond = 0.00015, -- ...this share of the target a second (0 for never): about
-                                   -- 6k credits' worth an hour of each good, which is what
-                                   -- caps the income from selling one ore into a system
+                                   -- 6k credits' worth an hour of each good at most...
+        -- ...and all its goods together no more than this many credits' worth an
+        -- hour (at base prices), by the kind of station: the freighters a trade
+        -- hub draws carry more than an ordinary station's, and a pirate hideout
+        -- ships out little. Without a station-wide budget every surplus good had
+        -- its own freighters, and a miner rotating through the system's ores sold
+        -- into all of them (~31k an hour, economy-sim --prospector --smart)
+        exportBudget = { tradeHub = 5000, standard = 2500, hideout = 1000 },
     },
 
     -- The market (Modules/Economy/Systems/MarketSystem.lua). Every station
@@ -757,8 +764,9 @@ Config.game = {
         salesTax       = 0.03,   -- of what a sale brings in
         orderLifetime  = 3600.0, -- game seconds an order stands for
         refreshInterval = 45.0,  -- game seconds between a station re-posting its orders
-        stationMargin  = 0.12,   -- how far a station's own orders sit either side of its valuation
-                                 -- (0.10 let hauling pay 2.5x mining once imports went by value)
+        stationMargin  = 0.10,   -- how far a station's own orders sit either side of its valuation
+                                 -- (with the export budget, 0.12 left hauling under 1k an hour
+                                 -- and 0.08 let it pay 6.5k)
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
         scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
@@ -1049,13 +1057,16 @@ Config.game = {
         -- short of; only failing both a good its lines use at random
         -- (Hauling with a bonus: the goods are bought at the market; at
         -- 2000-15000 and 1.25-1.6 it paid 60-110k an hour)
-        procure = { value = { 1000, 6000 }, premium = { 1.08, 1.2 }, time = { 720, 1500 },
-                    rebuildPremium = { 1.15, 1.35 } },
+        -- Priced off the station's valuation of the good now (ContractBoard:draw)
+        procure = { value = { 1000, 6000 }, premium = { 1.0, 1.1 }, time = { 720, 1500 },
+                    rebuildPremium = { 1.1, 1.25 } },
         mining = {
             units = { 20, 120 },
             -- A local ore's premium is on the station's valuation of it now,
             -- a rare one's on its base value (ContractBoard:draw)
-            localPremium = { 1.2, 1.35 }, rarePremium = { 1.6, 2.2 },
+            -- (economy-sim --contractor: at 1.2-1.35 on a station short of the ore
+            -- a mining contract paid ~30k an hour of cutting)
+            localPremium = { 1.0, 1.1 }, rarePremium = { 1.4, 1.8 },
             time = { 900, 1800 },
         },
         escort = {
