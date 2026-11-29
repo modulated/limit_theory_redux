@@ -322,6 +322,14 @@ Config.game = {
     --   job         "mine" for miners, "work" for workers; otherwise by role (Jobs/Think)
     --   cargo       units a hauler's hold takes (miners)
     npc = {
+        -- Pathing round planets, moons, the star and stations
+        -- (Modules/NPC/Managers/Avoidance.lua): the clearance kept, in the
+        -- obstacle's radii, plus `minClearance` game units
+        avoidance = {
+            bodyMargin    = 0.15,
+            stationMargin = 0.4,
+            minClearance  = 0.3,
+        },
         roles = {
             security = {
                 faction = "security", label = "Security",
@@ -495,6 +503,89 @@ Config.game = {
               factor = { 1.5, 2.2 }, duration = { 600, 1200 },
               title = "Research rush in %s", text = "The labs pay well for %s" },
         },
+    },
+
+    -- The law (Modules/NPC/Wanted.lua). Crimes against lawful ships (the
+    -- `lawful` factions) heat up the system they happen in; heat makes
+    -- stars at `stars` and cools at `decay` a second (`awayDecay` while the
+    -- player is in another system). One star: security attacks on sight
+    -- and a lawful station takes the fine (`finePerHeat`) before docking;
+    -- `refuseAt` stars: lawful stations refuse to dock; `huntersAt`: security
+    -- hunters come every `hunterInterval` seconds. Every crime is a little
+    -- standing with the pirates (`pirateStanding` a point of heat).
+    wanted = {
+        lawful    = { security = true, trader = true },
+        crimes    = { hit = 3, kill = 35, killSecurity = 50, demand = 25, contraband = 20, stolen = 12 },
+        stars     = { 10, 30, 60, 100, 160 },
+        maxHeat   = 200,
+        decay     = 0.06,
+        awayDecay = 0.15,
+        finePerHeat = 40,
+        refuseAt  = 3,
+        huntersAt = 3,
+        hunterInterval = { 150, 300 },
+        pirateStanding = 0.003,
+    },
+
+    -- Piracy (LimitTheoryRedux:hailTarget, H): hail a targeted cargo ship
+    -- within `hailRange` and demand its cargo. Whether it gives in turns on
+    -- `threat`: the player's ship (hull + shields, more for each gun)
+    -- against it and its escorts. Below `fightBelow` an escorted ship
+    -- fights, an unescorted one runs; between, it may do either; it gives in
+    -- at `complyAt` and above. Giving in drops `share` of a cargo roll (its
+    -- loot table, rolled `rolls` times, scrap left out). Every demand of a
+    -- lawful ship is a crime (Config.game.wanted.crimes.demand).
+    piracy = {
+        hailRange  = 6.0,
+        roles      = { trader = true, miner = true, worker = true, pirateMerchant = true },
+        gunWeight  = 0.35,
+        armedWeight = 1.5,
+        fightBelow = 0.8,
+        complyAt   = 2.0,
+        rolls      = 3,
+        share      = 0.6,
+        leave      = { "Hull Scrap", "Salvaged Electronics" },
+    },
+
+    -- Stolen goods and contraband (Modules/Economy/Managers/StolenGoods.lua).
+    -- What the player takes from a lawful ship -- a demand, its wreck -- is
+    -- hot for `hotTime` seconds: no lawful market buys it. Contraband (the
+    -- `contrabandGroup`) never is. A security ship within `scanRange` of
+    -- the player for `scanTime` seconds scans the hold (each ship once in
+    -- `scanCooldown`); hot goods or contraband found are confiscated, and it
+    -- is a crime. Cloaked or wanted (they shoot instead), no scan.
+    smuggling = {
+        hotTime         = 1800,
+        contrabandGroup = "Contraband",
+        scanRange       = 3.0,
+        scanTime        = 4.0,
+        scanCooldown    = 600,
+    },
+
+    -- Pirate hideouts: in a system at least `minHostility` dangerous, one
+    -- station in `chance` is secretly the pirates'. It looks like any other
+    -- until the player comes within `revealRange` of it, or the pirates are
+    -- no longer hostile (they tell you). It docks the player when the
+    -- pirates are not hostile, or when the player is wanted in its system.
+    -- Its fence buys stolen goods at `fenceRate` of their base price and
+    -- contraband at `contrabandSell`, sells contraband at `contrabandBuy`;
+    -- a bribe clears the player's heat everywhere for `bribeFactor` times
+    -- the fines. Its job board (ContractBoard) posts pirate work.
+    hideouts = {
+        minHostility   = 3,
+        chance         = 0.75,
+        revealRange    = 12.0,
+        fenceRate      = 0.6,
+        contrabandSell = 0.85,
+        contrabandBuy  = 1.0,
+        contrabandStock = { 10, 40 },
+        bribeFactor    = 2.0,
+        weights        = { raid = 3, hit = 2, smuggle = 3 },
+        raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },
+        hit   = { base = 6000, perEscort = 2000, escorts = { 1, 2 }, time = 1500 },
+        smuggle = { units = { 4, 16 }, rewardShare = 1.2, base = 1500, perJump = 1500,
+                    collateral = 1.0, time = { base = 600, perJump = 420 } },
+        standing = 0.04,
     },
 
     -- Price history (Modules/Economy/Managers/PriceHistory.lua): every

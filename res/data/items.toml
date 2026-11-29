@@ -849,4 +849,34 @@ group = "Miscellaneous"
 mass = 5
 energy_density = 1
 
-# The next free item id: 95
+# --------------------------------------------------------------------------
+# Contraband (Config.game.smuggling): no lawful market trades it, a
+# security scan confiscates it; the pirate hideouts deal in it, and their
+# smuggling contracts carry it into lawful space.
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 95
+name = "Combat Stims"
+group = "Contraband"
+mass = 1
+energy_density = 1
+price = 420
+
+[[item]]
+id = 96
+name = "Unlicensed Arms"
+group = "Contraband"
+mass = 2
+energy_density = 1
+price = 880
+
+[[item]]
+id = 97
+name = "Xeno Relics"
+group = "Contraband"
+mass = 1
+energy_density = 1
+price = 1600
+
+# The next free item id: 98

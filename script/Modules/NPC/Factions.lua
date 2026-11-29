@@ -25,8 +25,14 @@ end
 ---@return boolean
 function Factions.isHostile(a, b)
     if a == b then return false end
-    if a == Factions.Player then return Factions.reputation():isHostile(b) end
-    if b == Factions.Player then return Factions.reputation():isHostile(a) end
+    -- With the player: the standing, or the law (wanted here: security
+    -- attacks on sight, and the player's guns answer)
+    if a == Factions.Player then
+        return Factions.reputation():isHostile(b) or require("Modules.NPC.Wanted"):hostileToPlayer(b)
+    end
+    if b == Factions.Player then
+        return Factions.reputation():isHostile(a) or require("Modules.NPC.Wanted"):hostileToPlayer(a)
+    end
     local hostile = config(a).hostileTo
     return hostile ~= nil and hostile[b] == true
 end

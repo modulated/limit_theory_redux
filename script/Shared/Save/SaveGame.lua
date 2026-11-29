@@ -214,6 +214,7 @@ function SaveGame.capture(game)
             time = game.simTime or 0,
             course = copy(game.course),
             hostilityAccepted = copy(game.hostilityAccepted) or {},
+            revealedHideouts = copy(game.revealedHideouts) or {},
         },
         player = playerOut(game),
         wallet = { balance = PlayerWallet.balance },
@@ -234,6 +235,8 @@ function SaveGame.capture(game)
         bounties = require("Modules.Economy.Managers.BountyBoard"):snapshot(),
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
+        wanted = require("Modules.NPC.Wanted"):snapshot(),
+        stolen = require("Modules.Economy.Managers.StolenGoods"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
     }
 end
@@ -292,6 +295,7 @@ function SaveGame.restoreManagers(game, state)
     game.simTime = g.time or 0
     game.course = copy(g.course)
     game.hostilityAccepted = copy(g.hostilityAccepted) or {}
+    game.revealedHideouts = copy(g.revealedHideouts) or {}
 
     if state.reputation then
         for faction, value in pairs(state.reputation) do Reputation.standing[faction] = value end
@@ -303,6 +307,8 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     -- Market events and the price history (an older save: none)
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
+    require("Modules.NPC.Wanted"):restore(state.wanted)
+    require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)

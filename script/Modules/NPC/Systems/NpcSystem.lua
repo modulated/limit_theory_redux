@@ -11,6 +11,7 @@ local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
 local MiningField = require("Modules.NPC.Managers.MiningField")
 local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
+local Avoidance = require("Modules.NPC.Managers.Avoidance")
 
 --- The star system's NPC ships: it builds them, gives them jobs (Think),
 --- runs their action stacks, flies them, and removes the dead and the ones
@@ -313,6 +314,9 @@ function NpcSystem:refreshHostility()
         if record.battery then
             local set = {}
             for _, team in ipairs(Factions.hostileTeams(record.faction)) do set[team] = true end
+            -- A ship with a grudge (the player robbed its charge) fires
+            -- on the player whatever the standing
+            if record.grudge then set[Factions.Player] = true end
             record.battery.hostileTeams = set
         end
     end
@@ -658,7 +662,7 @@ local function length(x, y, z) return math.sqrt(x * x + y * y + z * z) end
 --- stop at the goal, turn toward the way it is going.
 ---@param record table
 ---@param dt number
-local function steer(record, dt)
+local function steer(record, dt, obstacles)
     local pilot, body = record.pilot, record.body
     local stats = pilot.stats
     local v = pilot.velocity
@@ -671,8 +675,16 @@ local function steer(record, dt)
         local dist = length(dx, dy, dz)
         if dist > goal.range and dist > 1e-9 then
             local top = stats.maxSpeed * goal.speedFactor
-            -- Slow down so as to stop at the goal: v² = 2·a·d
+            -- Slow down so as to stop at the goal: v² = 2·a·d (the goal, not
+            -- the way round, so it does not brake at the turn)
             local speed = math.min(top, math.sqrt(2 * stats.accel * (dist - goal.range)))
+            -- Round whatever is in the way
+            local way = obstacles and Avoidance.waypoint(record, pos, goal, obstacles)
+            if way then
+                dx, dy, dz = way.x - pos.x, way.y - pos.y, way.z - pos.z
+                local wd = length(dx, dy, dz)
+                if wd > 1e-9 then dist = wd end
+            end
             wx, wy, wz = dx / dist * speed, dy / dist * speed, dz / dist * speed
         end
     end
@@ -708,6 +720,8 @@ end
 function NpcSystem:update(dt)
     if dt <= 0 then return end
     self.mining:update(dt)
+    -- What the pilots path round this step (Avoidance)
+    self.obstacles = Avoidance.gather(self.places and self.places.docks)
 
     for _, record in ipairs(self.records) do
         if not record.dead then
@@ -761,7 +775,7 @@ function NpcSystem:update(dt)
                     end
                     top:onUpdate(record, self, dt)
                 end
-                if not pilot.docked then steer(record, dt) end
+                if not pilot.docked then steer(record, dt, self.obstacles) end
                 record.labelEntry.label = record.label .. " · " .. pilot:getActivity()
             end
         end
