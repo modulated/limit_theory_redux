@@ -33,6 +33,24 @@ function BuyListings:onUpdate(npc, ctx, dt)
     self:finish(npc)
 end
 
+--- At its hideout a pirate merchant unloads the parts the pirates' rebuild
+--- orders want (Attrition:supply), up to `Config.game.hideouts.merchantCargo`
+--- credits' worth a call: the supply line a player can cut.
+---@class NpcUnloadParts: NpcAction
+local UnloadParts = Subclass("NpcUnloadParts", Action, function(self, dock) self.dock = dock end)
+function UnloadParts:getName() return "Unloading" end
+function UnloadParts:onUpdate(npc, ctx, dt)
+    local dock = self.dock
+    if dock and dock.entity:isValid() and npc.pilot.docked == dock then
+        local Attrition = require("Modules.Economy.Managers.Attrition")
+        local worth = Attrition:supply(dock.entity, Config.game.hideouts.merchantCargo)
+        if worth > 0 then
+            Log.Debug("NPC: %s unloaded %d credits' worth of parts at %s", npc.label, worth, dock.label or "a hideout")
+        end
+    end
+    self:finish(npc)
+end
+
 function Transport:getName() return self.name end
 
 function Transport:onStart(npc, ctx)
@@ -61,6 +79,9 @@ function Transport:onUpdate(npc, ctx, dt)
             -- A station: dock, trade a while, undock (pushed in reverse)
             npc.pilot:pushAction(Actions.Undock())
             if stop.dock.outpost then npc.pilot:pushAction(BuyListings(stop.dock)) end
+            if stop.dock.hideout and npc.role == "pirateMerchant" then
+                npc.pilot:pushAction(UnloadParts(stop.dock))
+            end
             npc.pilot:pushAction(Actions.Wait(ctx.rng:getUniformRange(6, 12), "Trading"))
             npc.pilot:pushAction(Actions.DockAt(stop.dock))
         else

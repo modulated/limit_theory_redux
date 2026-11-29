@@ -20,6 +20,7 @@ Built (see `Config.game.attrition`, `Config.game.economy.hullPerPlating`):
 |---|---|---|
 | Attrition orders: a lawful ship shot down opens a rebuild order for its parts at a station, which raises its target for them, takes them from stock as they come, and pauses imports of them | `Modules/Economy/Managers/Attrition.lua`, `StationTradeSystem` (`wantedExtra`), `Meridian:onShipLost` | `economy-sim --combat 2` |
 | Respawns wait for the rebuild (or `maxWait`, when the rest is shipped in) | `NpcSystem:replenishOne` | `attrition.respawnNeedsParts` |
+| Pirate hideouts (Contested and Lawless systems, `hideouts.chance`) rebuild the pirates lost there. A hideout gets no lawful imports: its parts come with the pirate merchants, who now dock there on every run and unload what its orders want. It also posts gun-running procure jobs. Without a hideout, pirates still arrive from outside | `Meridian:rebuildStations`, `Attrition:supply`, `Jobs/Think`, `Jobs/Transport` (`UnloadParts`), `hideouts.merchantCargo` | `economy-sim --level 3 --hideout --combat 6 [--merchants 0]` |
 | Repairs use the station's Armour Plating at its own valuation, dear without it | `Modules/Economy/Managers/Repairs.lua`, `Meridian:repairHull` | `economy-sim --repairs 2000` |
 | Procure contracts from real wants: rebuild parts first, then inputs a station is short of; delivered goods go on the station's shelves | `ContractBoard` (`stationWants`) | dock where a ship was lost |
 | The random "Pirate raids" event only in systems the player is not in | `marketEvents.kinds` (`offscreenOnly`) | |
@@ -27,14 +28,21 @@ Built (see `Config.game.attrition`, `Config.game.economy.hullPerPlating`):
 `luajit tools/economy-sim.lua --selftest` checks the orders, contracts and
 repairs end to end on one station.
 
+In a Contested system losing 6 ships an hour (8 seeds, 24 h) the pirates
+rebuild everything at their hideout while one merchant supplies it, with 0.1
+pirates out of service at a time; with the merchants hunted down they rebuild
+3% themselves and 0.5 are out at a time, five times as many. Lawful ships there
+are mostly shipped in (8% local), so the player can tip the system either way:
+supply security, or hunt the merchants.
+
 What the sim says (8 seeds, 24 h, Secure mix): at 2 losses an hour a system
 builds about a third of its ships from its own parts, and the parts it is
 short of roughly double what hauling pays (median ~2.8k to ~7k an hour). At 6
 an hour it builds almost none itself, and about one ship is out of service at
 any time. Without combat the incomes are unchanged.
 
-Not built yet: pirates are not rebuilt (no order; they arrive from outside), so
-there is no hideout supply line to cut; there is no "Rebuilding" panel on the
+Not built yet: a pirate merchant's wreck does not drop the parts it was
+carrying; there is no "Rebuilding" panel on the
 station screen, only the news line and the contracts; the ledger is not
 saved, and an order still open when the player leaves is shipped in.
 
@@ -161,9 +169,10 @@ reason rooted in the economy.
    are not modelled.
 3. ✅ **Contracts from real demand** (4).
 4. ✅ **Respawns wait for parts** (1, step 5), for the lawful roles.
-5. Next: a "Rebuilding" panel on the station screen; pirates rebuilt at
-   hideouts (so their supply runs can be cut); salvage → recyclers (2); then
-   upkeep, construction and waste as content.
+5. ✅ Pirates rebuilt at hideouts, supplied by the pirate merchants (7).
+6. Next: a "Rebuilding" panel on the station screen; merchant wrecks dropping
+   their parts; salvage → recyclers (2); then upkeep, construction and waste
+   as content.
 
 Each step should come with a run of `tools/economy-sim.lua --seeds 8` before
 and after, so the incomes stay where `GameConfig.lua`'s trade note says they

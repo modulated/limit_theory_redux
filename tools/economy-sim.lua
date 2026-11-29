@@ -51,6 +51,15 @@
                          which the station bids for and its lines make.
                          Reports how many were built from parts the system
                          supplied, how long a ship was out, and the parts used
+      --level N          the hostility level (Config.game.hostility.levels; 1
+                         Secure, 3 Contested, 4 Lawless) whose NPC mix the
+                         miners, workers and --combat losses are drawn from
+      --hideout          the last station is a pirate hideout: the pirates
+                         lost in --combat are rebuilt there, the lawful ships
+                         at the other stations
+      --merchants N      pirate merchants calling at the hideout, each
+                         unloading the parts its orders want (default: the
+                         level's count; 0 to see the pirates' supply cut)
       --repairs P        P hull points an hour repaired at the first station
                          (Repairs: its Armour Plating, else dear): what a point
                          costs, and the plating it uses
@@ -205,15 +214,16 @@ local Repairs = require("Modules.Economy.Managers.Repairs")
 -- Arguments
 ------------------------------------------------------------------------------
 
--- The miner count a Secure system actually spawns, so the default run is the
--- game's own supply of ore rather than a number made up here.
-local function secureLevelNpcs(role)
+-- The miner count a system of the level actually spawns (Secure unless
+-- --level says), so the default run is the game's own supply of ore rather
+-- than a number made up here.
+local function levelNpcs(role, levelIndex)
     local levels = Config.game.hostility and Config.game.hostility.levels
-    local level = levels and levels[Config.game.hostility.homeLevel or 1]
+    local level = levels and levels[levelIndex or Config.game.hostility.homeLevel or 1]
     return level and level.npcs and level.npcs[role]
 end
-local defaultMiners = secureLevelNpcs("miner") or 2
-local defaultWorkers = secureLevelNpcs("worker") or 2
+local defaultMiners = levelNpcs("miner") or 2
+local defaultWorkers = levelNpcs("worker") or 2
 
 local args = {
     hours = 48,
@@ -286,8 +296,11 @@ do
         elseif a == "--hours" then args.hours = tonumber(nextArg())
         elseif a == "--step" then args.step = tonumber(nextArg())
         elseif a == "--stations" then args.stations = tonumber(nextArg())
-        elseif a == "--miners" then args.miners = tonumber(nextArg())
-        elseif a == "--workers" then args.workers = tonumber(nextArg())
+        elseif a == "--miners" then args.miners = tonumber(nextArg()); args.minersSet = true
+        elseif a == "--workers" then args.workers = tonumber(nextArg()); args.workersSet = true
+        elseif a == "--level" then args.level = tonumber(nextArg())
+        elseif a == "--hideout" then args.hideout = true
+        elseif a == "--merchants" then args.merchants = tonumber(nextArg())
         elseif a == "--trip" then args.trip = tonumber(nextArg())
         elseif a == "--seed" then args.seed = tonumber(nextArg())
         elseif a == "--seeds" then args.seeds = tonumber(nextArg())
@@ -323,6 +336,12 @@ do
     end
 end
 for _, assignment in ipairs(overrides) do applyOverride(assignment) end
+if args.level then
+    if not Config.game.hostility.levels[args.level] then fail("no hostility level " .. args.level) end
+    if not args.minersSet then args.miners = levelNpcs("miner", args.level) or 0 end
+    if not args.workersSet then args.workers = levelNpcs("worker", args.level) or 0 end
+end
+args.merchants = args.merchants or levelNpcs("pirateMerchant", args.level) or 0
 
 ------------------------------------------------------------------------------
 -- --rebalance: what would a recipe have to eat for making it to pay?
@@ -531,7 +550,7 @@ if args.selftest then
     local targetBefore = StationTradeSystem:targetStock(station, turret.id)
 
     Attrition:reset()
-    check(Attrition:lose("pirate", { station }) == nil, "pirates are not rebuilt here")
+    check(Attrition:lose("pirate", {}) == nil, "a pirate is not rebuilt where there is no hideout")
     local order = Attrition:lose("security", { station }, "Security 1")
     check(order ~= nil, "a lost patrol opens an order")
     check(Attrition:open("security") == 1, "the role has one ship building")
@@ -591,6 +610,31 @@ if args.selftest then
     check(q.platedPoints == 400 and q.dearPoints == 600, "credit covers 400, the rest dear")
     check(q.cost == math.ceil(400 * q.perPoint + 600 * q.dearPerPoint), "cost adds up")
     check(Repairs:affordable(station, 1000, 100) < 1000, "100 credits do not pay for 1000 points")
+    -- A hideout: pirates rebuilt there, its parts from the pirate merchants
+    local den = FakeEntity("Den")
+    den:add(StockComponent())
+    den:add(WorkforceComponent(3))
+    ProductionSystem:assign(den, rng, false, {})
+    den:add(OrderBookComponent())
+    StationTradeSystem:stock(den, rng, {})
+    den.isHideout = true
+    local denStock = den:get(StockComponent)
+    for _, e in ipairs(Attrition.bill("pirate")) do denStock:remove(e.item.id, 1e9) end
+    Attrition:reset()
+    local pirateOrder = Attrition:lose("pirate", { den })
+    check(pirateOrder ~= nil and pirateOrder.station == den, "a lost pirate is rebuilt at the hideout")
+    check(Attrition:open("pirate") == 1, "its replacement waits")
+    StationTradeSystem:update({ den }, 3600)
+    check(denStock:count(steel.id) == 0, "no lawful imports at a hideout")
+    local worth = Attrition:supply(den, 1e6)
+    check(worth > 0, "a pirate merchant unloads the parts: " .. worth .. " credits' worth")
+    Attrition:update(1)
+    check(next(pirateOrder.needs) == nil, "the merchant's parts fill the order")
+    check(Attrition:supply(den, 1e6) == 0, "nothing more is unloaded than is wanted")
+    local cheap = Attrition:lose("pirate", { den })
+    Attrition:supply(den, 100)
+    check(next(cheap.needs) ~= nil, "a small budget brings only part of an order")
+
     q = Repairs:quote(nil, 100)
     check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
 
@@ -644,6 +688,8 @@ if args.seeds > 1 then
             row.level = tonumber(text:match("Price level: ([%d%.]+)")) or 0
             row.rebuilt = tonumber(text:match("Rebuilt: (%d+)%%")) or 0
             row.down = tonumber(text:match("; ([%d%.]+) ships out")) or 0
+            row.pirates = tonumber(text:match("Pirates: (%d+)%% rebuilt")) or 0
+            row.pdown = tonumber(text:match("shipped in after the wait; ([%d%.]+) out at")) or 0
             rows[#rows + 1] = row
         end
         seed = seed + parallel
@@ -658,14 +704,16 @@ if args.seeds > 1 then
     end
     out("economy-sim: %d seeds, %d hours each", args.seeds, args.hours)
     out("")
-    out("    %6s %12s %12s %12s %8s %6s %7s %6s %8s %6s", "seed", "mining cr/h", "trading cr/h",
-        "crafting cr/h", "starved", "idle", "pinned", "level", "rebuilt%", "down")
+    out("    %6s %12s %12s %12s %8s %6s %7s %6s %8s %6s %8s %6s", "seed", "mining cr/h", "trading cr/h",
+        "crafting cr/h", "starved", "idle", "pinned", "level", "rebuilt%", "down", "pirate%", "pdown")
     for _, row in ipairs(rows) do
-        out("    %6d %12d %12d %12d %8d %6d %7d %6.2f %8d %6.1f", row.seed, row.mining, row.trading,
-            row.crafting, row.starved, row.idle, row.bounds, row.level, row.rebuilt, row.down)
+        out("    %6d %12d %12d %12d %8d %6d %7d %6.2f %8d %6.1f %8d %6.1f", row.seed, row.mining, row.trading,
+            row.crafting, row.starved, row.idle, row.bounds, row.level, row.rebuilt, row.down,
+            row.pirates, row.pdown)
     end
     out("")
-    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level", "rebuilt", "down" }) do
+    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level",
+            "rebuilt", "down", "pirates", "pdown" }) do
         local lo, mid, hi, mean = stat(field)
         out("    %-9s min %8.2f   median %8.2f   max %8.2f   mean %8.2f", field, lo, mid, hi, mean)
     end
@@ -676,7 +724,8 @@ if args.seeds > 1 then
     out("fine), `pinned` station items stuck at a scarcity")
     out("bound most of the run, `level` the average price against equilibrium,")
     out("`rebuilt%` the lost ships (--combat) built from the system's own parts")
-    out("rather than shipped in, `down` the ships out of service at any time.")
+    out("rather than shipped in, `down` the ships out of service at any time,")
+    out("`pirate%` and `pdown` the same for the pirates at the hideout (--hideout).")
     os.exit(0)
 end
 
@@ -1177,12 +1226,33 @@ for index, station in ipairs(stations) do
 end
 out("")
 
---- The fighting: lawful ships lost at `--combat` an hour, by role in the
---- mix the Secure level spawns (only roles that are rebuilt).
-local combat = { timer = 0, roles = {}, total = 0, lost = 0, downSeconds = 0 }
+--- The fighting: ships lost at `--combat` an hour, by role in the mix the
+--- level spawns (only roles that are rebuilt). A pirate is rebuilt at the
+--- hideout (--hideout; without one it comes from outside, as in the game),
+--- a lawful ship at the other stations.
+local combat = {
+    timer = 0, roles = {}, total = 0, lost = 0,
+    lawful = { built = 0, shippedIn = 0, down = 0, lost = 0 },
+    pirate = { built = 0, shippedIn = 0, down = 0, lost = 0, notRebuilt = 0 },
+    merchants = {}, supplied = 0,
+}
+local function isPirateRole(role)
+    local stats = Config.game.npc.roles[role]
+    return stats and stats.faction == "pirate"
+end
+local hideout = args.hideout and #stations >= 2 and stations[#stations] or nil
+if hideout then
+    hideout.name = hideout.name .. " (hideout)"
+    -- As Meridian:markHideout: no lawful imports, the merchants bring its goods
+    hideout.isHideout = true
+end
+local lawfulStations = {}
+for _, station in ipairs(stations) do
+    if station ~= hideout then lawfulStations[#lawfulStations + 1] = station end
+end
 if args.combat > 0 then
     Attrition:reset()
-    local level = Config.game.hostility.levels[Config.game.hostility.homeLevel or 1]
+    local level = Config.game.hostility.levels[args.level or Config.game.hostility.homeLevel or 1]
     for role, n in pairs(level and level.npcs or {}) do
         if n > 0 and Attrition.rebuilds(role) then
             combat.roles[#combat.roles + 1] = { role = role, weight = n }
@@ -1191,6 +1261,10 @@ if args.combat > 0 then
     end
     table.sort(combat.roles, function(a, b) return a.role < b.role end)
     combat.timer = 3600 / args.combat
+    -- The pirate merchants' runs: a flight each way and a stop at the hideout
+    for index = 1, (hideout and args.merchants or 0) do
+        combat.merchants[index] = { timer = rng:getUniformRange(0, args.trip * 2) }
+    end
 end
 
 ---@param dt number
@@ -1206,9 +1280,33 @@ local function updateCombat(dt)
             if pick <= 0 then role = r.role break end
         end
         combat.lost = combat.lost + 1
-        Attrition:lose(role, stations)
+        local pirate = isPirateRole(role)
+        local side = pirate and combat.pirate or combat.lawful
+        side.lost = side.lost + 1
+        local at = pirate and (hideout and { hideout } or {}) or lawfulStations
+        if not Attrition:lose(role, at) and pirate then side.notRebuilt = side.notRebuilt + 1 end
     end
-    combat.downSeconds = combat.downSeconds + #Attrition.orders * dt
+    for _, order in ipairs(Attrition.orders) do
+        local side = isPirateRole(order.role) and combat.pirate or combat.lawful
+        side.down = side.down + dt
+    end
+    -- Pirate merchants unloading at the hideout
+    for _, merchant in ipairs(combat.merchants) do
+        merchant.timer = merchant.timer - dt
+        if merchant.timer <= 0 then
+            merchant.timer = merchant.timer + args.trip * 2 + 9
+            combat.supplied = combat.supplied + Attrition:supply(hideout, Config.game.hideouts.merchantCargo)
+        end
+    end
+end
+
+--- Count the orders finished this step, by side.
+---@param finished table[]
+local function countFinished(finished)
+    for _, order in ipairs(finished) do
+        local side = isPirateRole(order.role) and combat.pirate or combat.lawful
+        if order.shippedIn then side.shippedIn = side.shippedIn + 1 else side.built = side.built + 1 end
+    end
 end
 
 --- Repairs: a ship coming in every few minutes with `--repairs` an hour of
@@ -1284,7 +1382,7 @@ while elapsed < totalSeconds do
     if args.combat > 0 then
         updateCombat(step)
         before = snapshot()
-        Attrition:update(step)
+        countFinished(Attrition:update(step))
         record(flows.rebuilt, before)
     end
     -- The books: lapsed orders go, and each station re-posts its own as its
@@ -1477,12 +1575,23 @@ out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour)",
 if args.combat > 0 then
     local st = Attrition.stats
     local closed = st.built + st.shippedIn
-    out("Combat: %d ships lost; %d rebuilt from parts the system supplied, %d shipped in after",
-        combat.lost, st.built, st.shippedIn)
-    out("        the wait (%d still building), on average %.0f s out; parts used worth %d",
-        #Attrition.orders, closed > 0 and st.buildSeconds / closed or 0, st.partsValue)
-    out("        Rebuilt: %.0f%% from the system's own parts; %.1f ships out at any time (%.0f credits/hour of parts)",
-        closed > 0 and 100 * st.built / closed or 0, combat.downSeconds / totalSeconds, st.partsValue / args.hours)
+    local law, pir = combat.lawful, combat.pirate
+    local lawClosed, pirClosed = law.built + law.shippedIn, pir.built + pir.shippedIn
+    out("Combat: %d ships lost (%d lawful, %d pirate), %d still building; on average %.0f s out;",
+        combat.lost, law.lost, pir.lost, #Attrition.orders, closed > 0 and st.buildSeconds / closed or 0)
+    out("        parts used worth %d (%.0f credits/hour)", st.partsValue, st.partsValue / args.hours)
+    out("        Rebuilt: %.0f%% of lawful ships from the system's own parts; %.1f ships out at any time",
+        lawClosed > 0 and 100 * law.built / lawClosed or 0, law.down / totalSeconds)
+    if pir.lost > 0 then
+        if hideout then
+            out("        Pirates: %.0f%% rebuilt from parts at the hideout, %d shipped in after the wait; %.1f out at",
+                pirClosed > 0 and 100 * pir.built / pirClosed or 0, pir.shippedIn, pir.down / totalSeconds)
+            out("        any time; %d merchant(s) unloaded %d credits' worth of parts",
+                #combat.merchants, combat.supplied)
+        else
+            out("        Pirates: %d lost, none rebuilt here (no hideout: they come from outside)", pir.lost)
+        end
+    end
     for _, order in ipairs(Attrition.orders) do
         out("        building: %s at %s, short of %s", order.role, order.station.name, Attrition.describe(order))
     end

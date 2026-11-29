@@ -570,6 +570,10 @@ Config.game = {
     -- until the player comes within `revealRange` of it, or the pirates are
     -- no longer hostile (they tell you). It docks the player when the
     -- pirates are not hostile, or when the player is wanted in its system.
+    -- It rebuilds the pirates lost in its system (`attrition`) and takes no
+    -- lawful imports: its goods come with the pirate merchants, who unload
+    -- `merchantCargo` worth of the parts it wants on every call -- the
+    -- supply line a player can cut.
     -- Its fence buys stolen goods at `fenceRate` of their base price and
     -- contraband at `contrabandSell`, sells contraband at `contrabandBuy`;
     -- a bribe clears the player's heat everywhere for `bribeFactor` times
@@ -583,7 +587,12 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
         bribeFactor    = 2.0,
-        weights        = { raid = 3, hit = 2, smuggle = 3 },
+        -- `procure`: the parts of the pirate ships the hideout is rebuilding
+        -- (gun-running), else what its lines are short of
+        weights        = { raid = 3, hit = 2, smuggle = 3, procure = 2 },
+        -- A pirate merchant docking at the hideout unloads up to this many
+        -- credits' worth of the parts its rebuild orders want (Attrition:supply)
+        merchantCargo  = 8000,
         raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },
         hit   = { base = 6000, perEscort = 2000, escorts = { 1, 2 }, time = 1500 },
         smuggle = { units = { 4, 16 }, rewardShare = 1.2, base = 1500, perJump = 1500,
@@ -605,7 +614,9 @@ Config.game = {
     -- and its lines make them, it takes them out of stock as they come in,
     -- and the role's replacement waits until the ship is built (or until
     -- `maxWait`, when the parts nobody brought are shipped in from outside).
-    -- Roles not listed (pirates) are not rebuilt here: they come from outside.
+    -- A pirate's order goes to the system's hideout (Config.game.hideouts),
+    -- whose parts come with the pirate merchants; a system with no hideout
+    -- gets its pirates from outside, as ever. Roles not listed are not rebuilt.
     attrition = {
         enabled       = true,
         targetBoost   = 1.0,   -- a part still wanted counts this many times on top of the target
@@ -632,6 +643,16 @@ Config.game = {
             },
             worker = {
                 { "Steel", 20 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            -- The pirates' (at a hideout): lighter, cheaper ships
+            pirate = {
+                { "Steel", 15 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
+            },
+            pirateScout = {
+                { "Steel", 8 }, { "Ship Weapon, Pulse Turret", 1 },
+            },
+            pirateMerchant = {
+                { "Steel", 30 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
             },
         },
     },

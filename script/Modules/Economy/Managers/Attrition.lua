@@ -2,8 +2,10 @@ local Items = require("Shared.Registries.Items")
 
 --- What the fighting costs the economy (Config.game.attrition).
 ---
---- A lawful ship shot down in the system the player is in opens a rebuild
---- order at one of the system's stations: the parts its role takes to build
+--- A ship shot down in the system the player is in opens a rebuild order at
+--- one of its faction's stations there -- a lawful ship at the lawful
+--- stations, a pirate at the system's hideout (Config.game.hideouts), if it
+--- has one -- for the parts its role takes to build
 --- again (`attrition.losses`, by role), counted out item by item. While the
 --- order is open:
 ---
@@ -18,7 +20,9 @@ local Items = require("Shared.Registries.Items")
 ---    gets its patrols back sooner.
 ---
 --- The parts nobody brings are shipped in from outside after `maxWait`, so a
---- system that cannot make a pulse turret is slow to recover, not lost.
+--- system that cannot make a pulse turret is slow to recover, not lost. A
+--- hideout's parts come with the pirate merchants (`supply`): hunt them and
+--- the pirates are slow to come back.
 ---
 --- Imports do not fill an order (StationTradeSystem imports only up to the
 --- usual target) and exports leave the wanted parts alone. The ledger is
@@ -40,7 +44,7 @@ function Attrition:reset()
     self.orders = {}
     self.nextId = 1
     self.wantedAt = {}
-    self.stats = { opened = 0, built = 0, shippedIn = 0, partsValue = 0, buildSeconds = 0 }
+    self.stats = { opened = 0, built = 0, shippedIn = 0, partsValue = 0, buildSeconds = 0, supplied = 0 }
 end
 Attrition:reset()
 
@@ -131,6 +135,43 @@ function Attrition:lose(role, stations, label)
     -- It deals in the parts now: its book is made again with them
     require("Modules.Economy.Systems.StationTradeSystem"):invalidate(best)
     return order
+end
+
+--- A hauler unloads the parts a station's orders still want, oldest order
+--- first, up to `budget` credits' worth (by equilibrium value) -- a pirate
+--- merchant docking at its hideout. They go into the station's stock, where
+--- the orders take them on their next update. Returns the worth delivered.
+---@param station Entity
+---@param budget number
+---@return number delivered
+function Attrition:supply(station, budget)
+    if not station or not station:isValid() or budget <= 0 then return 0 end
+    local Economy = require("Modules.Economy.Components")
+    local stock = station:get(Economy.Stock)
+    if not stock then return 0 end
+    local left = budget
+    -- What the earlier orders already have on the shelves is theirs
+    local onShelf = {}
+    for _, order in ipairs(self.orders) do
+        if order.station == station then
+            for _, def in ipairs(order.items) do
+                local need = order.needs[def.id] or 0
+                local spare = (onShelf[def.id] or stock:count(def.id))
+                local short = math.max(0, need - spare)
+                onShelf[def.id] = math.max(0, spare - need)
+                local price = valueOf(def)
+                local units = math.min(short, math.floor(left / math.max(1, price)))
+                if units > 0 then
+                    stock:add(def.id, units)
+                    onShelf[def.id] = 0
+                    left = left - units * price
+                end
+            end
+        end
+    end
+    local delivered = budget - left
+    self.stats.supplied = self.stats.supplied + delivered
+    return delivered
 end
 
 --- Units of an item a station still wants for its open orders.

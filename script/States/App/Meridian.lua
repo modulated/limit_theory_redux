@@ -3619,6 +3619,8 @@ function Meridian:markHideout(docks)
     local dock = docks[#docks]
     dock.faction = Factions.Pirate
     dock.hideout = true
+    -- No lawful imports: its goods come with the pirate merchants
+    if dock.entity then dock.entity.isHideout = true end
     self.revealedHideouts = self.revealedHideouts or {}
     if self.revealedHideouts[dock.key] then self:revealHideout(dock, true) end
 end
@@ -5014,18 +5016,42 @@ function Meridian:onNpcDestroyed(record)
     LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
 end
 
---- A lawful ship shot down here: its faction orders the parts to build it
---- again at one of the system's stations (Attrition), and says so.
+--- The system's stations that rebuild a faction's ships: the hideouts for
+--- the pirates, every other station (not the player's) for the rest.
+---@param pirate boolean
+---@return Entity[]
+function Meridian:rebuildStations(pirate)
+    local hideout = {}
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and dock.entity then hideout[dock.entity] = true end
+    end
+    local out = {}
+    for _, station in ipairs(self.stations or {}) do
+        if (hideout[station] == true) == pirate then out[#out + 1] = station end
+    end
+    return out
+end
+
+--- A ship shot down here: its faction orders the parts to build it again at
+--- one of its stations in the system (Attrition) -- a pirate at the hideout,
+--- if there is one -- and the news says so (not of a hideout still hidden).
 ---@param record table the NPC's record
 function Meridian:onShipLost(record)
-    local order = Attrition:lose(record.role, self.stations or {}, record.label)
+    local pirate = record.faction == Factions.Pirate
+    local order = Attrition:lose(record.role, self:rebuildStations(pirate), record.label)
     if not order then return end
+    local where
     -- Its contract board is drawn again on the next look, with the parts
     for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
-        if dock.entity == order.station and dock.key then ContractBoard.boards[dock.key] = nil end
+        if dock.entity == order.station then
+            where = dock
+            if dock.key then ContractBoard.boards[dock.key] = nil end
+        end
     end
+    if where and where.hideout and not where.revealed then return end
     self:notify(string.format("%s lost: %s rebuilding it, wants %s", record.label or record.role,
-        self:contactName(order.station), Attrition.describe(order)), { 0.95, 0.75, 0.35 })
+        self:contactName(order.station), Attrition.describe(order)),
+        pirate and { 1.0, 0.55, 0.35 } or { 0.95, 0.75, 0.35 })
 end
 
 --- Each frame: canisters drift in to the ship and into the hold, with a

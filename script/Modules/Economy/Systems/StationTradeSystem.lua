@@ -253,7 +253,11 @@ function StationTradeSystem:update(stations, dt)
                     -- Not while a rebuild order wants it: the order would
                     -- eat the trickle as it came, and what nobody brings is
                     -- shipped in when the order gives up waiting (Attrition)
-                    if not made[id] and held < ceiling and wantedExtra(station, id) <= 0 then
+                    -- Nor at a pirate hideout (`station.isHideout`): the
+                    -- lawful freighters do not call there; its goods come
+                    -- with the pirate merchants (Attrition:supply)
+                    if not made[id] and held < ceiling and wantedExtra(station, id) <= 0
+                        and not station.isHideout then
                         local acc = (stockCmp.importAcc[id] or 0) + rate
                         local whole = math.floor(acc)
                         stockCmp.importAcc[id] = acc - whole

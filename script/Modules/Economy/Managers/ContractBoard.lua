@@ -221,7 +221,10 @@ function ContractBoard:draw(game, dock, kind)
             premium = want.rebuild and between(r, c.procure.rebuildPremium) or between(r, c.procure.premium)
             offer.rebuild = want.rebuild and true or nil
             offer.title = want.rebuild
-                and string.format("Rebuilding a lost %s: bring %d %s here", want.rebuild.role, units, item.displayName)
+                and string.format("Rebuilding a lost %s: bring %d %s here",
+                    Config.game.npc.roles[want.rebuild.role] and Config.game.npc.roles[want.rebuild.role].label
+                        and Config.game.npc.roles[want.rebuild.role].label:lower() or want.rebuild.role,
+                    units, item.displayName)
                 or string.format("Short of %s: bring %d here", item.displayName, units)
         else
             local needs = stationNeeds(dock.entity)
@@ -424,8 +427,9 @@ function ContractBoard:deliver(game, dock, contract)
     local _, hangar = onHand(dock, contract.itemId)
     if need > 0 and hangar then hangar:remove(contract.itemId, need) end
     -- What was asked for here goes on the station's shelves (and into the
-    -- ship it is rebuilding): it is what the station wanted
-    if not ContractBoard.carries(contract.kind) and not dock.outpost and not dock.hideout
+    -- ship it is rebuilding, a hideout's pirates included): it is what the
+    -- station wanted
+    if not ContractBoard.carries(contract.kind) and not dock.outpost
         and dock.entity and dock.entity:isValid() then
         require("Modules.Economy.Systems.StationTradeSystem"):deliver(dock.entity, contract.itemId, contract.units)
     end

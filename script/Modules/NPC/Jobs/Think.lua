@@ -40,9 +40,15 @@ end
 local function transportJob(npc, ctx)
     local places, rng, stats = ctx.places, ctx.rng, npc.pilot.stats
     local pool = {}
+    local hideout
     if stats.stops == "hideouts" then
         for _, gate in ipairs(places.gates) do pool[#pool + 1] = gate.position end
         for _, p in ipairs(places.pointsOfInterest) do pool[#pool + 1] = p end
+        -- The system's hideout, if it has one: every run calls there (to
+        -- unload the parts its rebuilds want: Transport, Attrition:supply)
+        for _, dock in ipairs(places.docks or {}) do
+            if dock.hideout and ctx:canDock(npc, dock) then hideout = { dock = dock } break end
+        end
     else
         -- Stations it may dock at; their positions otherwise
         for _, dock in ipairs(places.docks or {}) do
@@ -56,7 +62,8 @@ local function transportJob(npc, ctx)
         end
     end
     local stops = shuffled(rng, pool)
-    while #stops > 2 do table.remove(stops) end
+    while #stops > (hideout and 1 or 2) do table.remove(stops) end
+    if hideout then table.insert(stops, rng:getInt(1, #stops + 1), hideout) end
     local exitGate = #places.gates > 0 and rng:getUniform() < 0.5
         and places.gates[rng:getInt(1, #places.gates)] or nil
     if #stops == 0 and not exitGate then return nil end
