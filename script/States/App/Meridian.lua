@@ -995,14 +995,19 @@ function Meridian:announceVoucher(contract, voucher)
     if contract.nemesis then
         self:notify(string.format("Your nemesis '%s' is finished.", contract.callsign), { 1.0, 0.85, 0.35 })
     end
-    if math.random() < 0.45 then
+    -- A limited-run copy of a schematic in the wreck, now and then
+    -- (Config.game.progression.copyDrops)
+    local drops = Config.game.progression.copyDrops
+    if math.random() < drops.chance then
         local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
         local drop = PlayerBlueprints:randomDrop()
         if drop then
-            local runs = math.random(1, 3)
+            local runs = math.random(drops.runs[1], drops.runs[2])
             PlayerBlueprints:grantCopy(drop.id, runs)
-            self:notify(string.format("Salvaged Overclocked BPC: %s (×%d runs · 0%% fee, +25%% speed)",
-                drop.displayName, runs), { 0.45, 0.95, 0.65 })
+            local bonus = PlayerBlueprints.copyBonus()
+            self:notify(string.format("Salvaged Overclocked BPC: %s (×%d runs · %d%% fee, +%d%% speed)",
+                drop.displayName, runs, math.floor(bonus.feeMult * 100 + 0.5),
+                math.floor((bonus.speedMult - 1) * 100 + 0.5)), { 0.45, 0.95, 0.65 })
         end
     end
 end
@@ -1186,8 +1191,15 @@ end
 --- How long a mining cycle takes with this laser and this fit.
 ---@param def FittingDefinition
 ---@return number seconds
-function Meridian:miningCycle(def)
+--- The rarer the ore, the longer a cycle (OreData.cutTime: ores.toml
+--- [rarity], Config.game.mining.rarity); the ore is the job's rock's unless
+--- given.
+---@param itemId integer|nil
+function Meridian:miningCycle(def, itemId)
+    local job = self.miningJob
+    itemId = itemId or (job and job.rock and job.rock.rock and job.rock.rock.itemId)
     return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+        * require("Shared.Data.OreData").cutTime(itemId)
 end
 
 --- Whether a rock is within the laser's reach of the ship.

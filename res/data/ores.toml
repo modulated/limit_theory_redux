@@ -14,6 +14,18 @@
 #          they need not add up to 1.
 #
 # [fallback] is used for a field its ruleset gave no composition.
+#
+# [rarity] puts each ore in a tier, which sets how long it takes to cut
+# (Config.game.mining.rarity: a tier's time per unit, as a multiple of the
+# usual). Rarer ore pays a little more per hour of cutting, not five times
+# more: a unit of Monazite is worth five of Olivine, and takes three times as
+# long. An ore not listed is common.
+
+[rarity]
+common   = ["Olivine", "Bauxite", "Chondrite", "Siderite", "Water Ice", "Hydrogen", "Helium", "Nitrogen"]
+uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
+rare     = ["Monazite"]
+exotic   = ["Iridosmine"]
 
 [fallback]
 ores = [

@@ -448,12 +448,15 @@ Config.game = {
         rocksPerBelt    = 24,
         unitsPerScale   = 0.004, -- a rock of this scale holds one unit
         regrowPerSecond = 0.02,  -- units a rock grows back per second
-        timePerUnit     = 3.0,   -- seconds a miner takes per unit
+        timePerUnit     = 3.0,   -- seconds a miner takes per unit of common ore
+        -- How much longer the rarer ores take to cut, by tier (the tiers are
+        -- in res/data/ores.toml [rarity]): for the NPC miners and the
+        -- player's laser alike. Rarer ore pays a little more per hour.
+        rarity = { common = 1.0, uncommon = 1.4, rare = 3.0, exotic = 7.0 },
         sellTime        = 8.0,   -- seconds docked to sell the hold
         playerRange     = 1.8,   -- how close the player's ship mines a rock from (beyond its surface)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
-        playerTimePerUnit = 3.0, -- seconds the player's laser takes per unit (as the NPC miners)
         playerScanInterval = 0.3, -- seconds between looks for a rock in reach
         -- What the rocks hold is data: res/data/ores.toml
     },
@@ -611,6 +614,30 @@ Config.game = {
         samples  = 90,
     },
 
+    -- How a career grows (Modules/Economy/Managers/PlayerBlueprints.lua): the
+    -- schematics it starts with, what running one teaches, and the
+    -- limited-run copies won from bounty targets.
+    progression = {
+        -- A new career owns every schematic of these classes whose run makes at
+        -- most `maxOutputValue` (the basic alloys and materials, so a miner can
+        -- turn to industry at once), plus any named in `include`
+        starterSchematics = { classes = { "Factory" }, maxOutputValue = 350, include = {} },
+        -- Mastery of an owned schematic, by completed runs: faster runs, a
+        -- smaller station cut, a chance of a unit over. Highest tier first
+        -- matched from the top; the names are what the Industry tab shows.
+        mastery = {
+            { tier = "Master",  runs = 10, speed = 1.2, fee = 0.6, bonusChance = 0.1 },
+            { tier = "Skilled", runs = 3,  speed = 1.1, fee = 0.8, bonusChance = 0.0 },
+            { tier = "Novice",  runs = 0,  speed = 1.0, fee = 1.0, bonusChance = 0.0 },
+        },
+        -- Overclocked copies (BPCs): this much faster, and the station's cut times
+        -- `fee` (0: none)
+        copies = { speed = 1.25, fee = 0.0 },
+        -- A bounty target's wreck: `chance` of a copy of a Factory or Drydock
+        -- schematic whose run makes at least `minOutputValue`, for `runs` runs
+        copyDrops = { chance = 0.45, runs = { 1, 3 }, minOutputValue = 400 },
+    },
+
     -- What the fighting costs (Modules/Economy/Managers/Attrition.lua): a
     -- lawful ship shot down opens a rebuild order at one of the system's
     -- stations for the parts below. The station bids for them over the odds
@@ -671,7 +698,9 @@ Config.game = {
         hullPerPlating  = 500,   -- ~2.3 credits a point at plating's usual price
         noPlatingMarkup = 2.0,
         bountyIssuer    = "security",
-        bounties        = { pirate = 600, pirateMerchant = 300, pirateScout = 200 },
+        -- (A pirate's wreck sells for about as much again; with economy-sim
+        -- --hunter at 600/300/200 hunting paid ~14k an hour)
+        bounties        = { pirate = 400, pirateMerchant = 250, pirateScout = 150 },
         defaultBounty   = 250,   -- an outlaw of a role not listed
     },
 
@@ -680,16 +709,19 @@ Config.game = {
     -- by how far its shelves are from the target it likes to keep, so what
     -- its factories make gets cheaper and what they eat gets dearer.
     --
-    -- These were set with `luajit tools/economy-sim.lua --config
-    -- tools/economy-presets/tuning.lua` (8 seeds, 2 days, prospector, trader
-    -- and crafter), which runs this economy headless. At
-    -- these values mining pays 1,400-4,000 credits an hour (median ~2,200)
-    -- and hauling about the same in a median system (~2,500), with a tail
-    -- upward (to ~7k) where two stations' prices sit far apart -- all under a
-    -- run of contracts (5-15k an hour). A rented line pays a good margin
-    -- (~35%) but only as fast as the market sells its inputs: industry pays
-    -- best fed from the player's own mining and hauling. Retune with the
-    -- tool, not by eye.
+    -- Measured with `luajit tools/economy-sim.lua --config
+    -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
+    -- economy headless. At these values, credits an hour (median):
+    --   mining one ore for the whole run ~1,900; hauling ~3,600;
+    --   working the contract boards ~36,000 (courier and escort ~8,000 each,
+    --   mining contracts most of the rest); bounty hunting in a Contested
+    --   system (--level 3 --hunter) ~11,600.
+    -- But mining the ore with the best bid each load (--smart) pays ~31,000:
+    -- the surplus export (exportPerSecond, per good per station) buys every
+    -- ore near its full value, so a miner rotating ores sells into all of
+    -- them. Which way to close that gap is an open design decision (a
+    -- station-wide export budget, slower lasers, or a richer ladder).
+    -- Retune with the tool, not by eye.
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         minTargetUnits  = 4,     -- ...but at least this many units of it
@@ -702,7 +734,10 @@ Config.game = {
         defaultPrice    = 100,   -- for an item with no equilibrium price
         startStockMin   = 0.4,   -- a new station opens with this fraction of target...
         startStockMax   = 1.4,   -- ...to this much
-        importPerSecond = 0.02,  -- units a station imports per second of what it cannot make
+        importShare     = 0.00005, -- the share of its target a station imports a second of what it
+                                   -- cannot make: the same worth of anything (about two hours to
+                                   -- the floor). It was 0.02 units a second of anything, so 72
+                                   -- ship computers an hour arrived as readily as 72 ore
         importFloor     = 0.35,  -- ...up to this fraction of its target, and no further
         exportAbove     = 1.0,   -- a station ships out what it holds beyond this many targets...
         exportPerSecond = 0.00015, -- ...this share of the target a second (0 for never): about
@@ -722,8 +757,8 @@ Config.game = {
         salesTax       = 0.03,   -- of what a sale brings in
         orderLifetime  = 3600.0, -- game seconds an order stands for
         refreshInterval = 45.0,  -- game seconds between a station re-posting its orders
-        stationMargin  = 0.10,   -- how far a station's own orders sit either side of its valuation
-                                 -- (0.08 let hauling pay twice mining once miners carried 60)
+        stationMargin  = 0.12,   -- how far a station's own orders sit either side of its valuation
+                                 -- (0.10 let hauling pay 2.5x mining once imports went by value)
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
         scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
@@ -1003,22 +1038,28 @@ Config.game = {
         standing         = 0.03,
         courier = {
             packages   = { 2, 12 },      -- 5 t each
-            base       = 1000, perJump = 1200, perTonne = 25,
+            -- (Retuned with economy-sim --contractor: at 1000 and 25 a hop
+            -- inside the system paid ~50k an hour of flying)
+            base       = 150, perJump = 1200, perTonne = 5,
             collateral = 2.0,           -- the deposit, times the reward
             time       = { base = 480, perJump = 360 },
         },
         -- Procurement is the station's real wants: the parts of a ship it is
         -- rebuilding (Attrition) first, at `rebuildPremium`, else an input it is
         -- short of; only failing both a good its lines use at random
-        procure = { value = { 2000, 15000 }, premium = { 1.25, 1.6 }, time = { 720, 1500 },
-                    rebuildPremium = { 1.4, 1.8 } },
+        -- (Hauling with a bonus: the goods are bought at the market; at
+        -- 2000-15000 and 1.25-1.6 it paid 60-110k an hour)
+        procure = { value = { 1000, 6000 }, premium = { 1.08, 1.2 }, time = { 720, 1500 },
+                    rebuildPremium = { 1.15, 1.35 } },
         mining = {
             units = { 20, 120 },
+            -- A local ore's premium is on the station's valuation of it now,
+            -- a rare one's on its base value (ContractBoard:draw)
             localPremium = { 1.2, 1.35 }, rarePremium = { 1.6, 2.2 },
             time = { 900, 1800 },
         },
         escort = {
-            base         = 1500, perAmbush = 1500,
+            base         = 750, perAmbush = 750, -- (1500 each paid ~19k an hour)
             ambushes     = { 1, 2 },     -- one more in contested and lawless space
             pirates      = { 1, 3 },     -- per ambush
             traderHealth = 3.0,          -- the convoy ship's hull and shields, times a trader's

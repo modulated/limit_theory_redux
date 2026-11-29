@@ -240,12 +240,44 @@ function ContractBoard:draw(game, dock, kind)
         offer.reward = roundTo(units * price * premium, 50)
         offer.duration = between(r, c.procure.time)
     elseif kind == "mining" then
+        -- A local ore only when the station is short of it, for no more than
+        -- it is short (so the board is the station's real need, not a second
+        -- market for whatever the laser cuts); else one not mined in this
+        -- system, to bring in from elsewhere
         local all, here = oreChoices(game)
         if #all == 0 then return nil end
-        local item = all[r:getInt(1, #all)]
+        local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+        local Economy = require("Modules.Economy.Components")
+        local stock = dock.entity and dock.entity:isValid() and dock.entity:get(Economy.Stock)
+        local short = {}
+        for _, def in ipairs(all) do
+            if here[def.id] and stock and StationTradeSystem:trades(dock.entity, def.id) then
+                local missing = StationTradeSystem:targetStock(dock.entity, def.id) - stock:count(def.id)
+                if missing >= c.mining.units[1] then short[#short + 1] = { def = def, missing = missing } end
+            end
+        end
+        local item, cap
+        if #short > 0 then
+            local pick = short[r:getInt(1, #short)]
+            item, cap = pick.def, math.floor(pick.missing)
+        else
+            local rares = {}
+            for _, def in ipairs(all) do if not here[def.id] then rares[#rares + 1] = def end end
+            if #rares == 0 then return nil end
+            item = rares[r:getInt(1, #rares)]
+        end
         local rare = not here[item.id]
         local units = r:getInt(c.mining.units[1], c.mining.units[2])
+        if cap then units = math.min(units, cap) end
+        -- A local ore at a premium on what the station values it at now (a
+        -- glut of it pays less); a rare one off its base value, brought in
         local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
+        if not rare and dock.entity and dock.entity:isValid() then
+            local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+            if StationTradeSystem:trades(dock.entity, item.id) then
+                price = StationTradeSystem:basePrice(dock.entity, item.id)
+            end
+        end
         offer.itemId, offer.units, offer.rare = item.id, units, rare
         offer.reward = roundTo(units * price * between(r, rare and c.mining.rarePremium or c.mining.localPremium), 50)
         offer.duration = between(r, c.mining.time)

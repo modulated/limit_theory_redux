@@ -249,7 +249,7 @@ function GalaxyEconomy:advance(ledger, now)
         local held = stock[itemId] or 0
         if not made[itemId] then
             local ceiling = target * trade.importFloor
-            if held < ceiling then held = math.min(ceiling, held + trade.importPerSecond * dt) end
+            if held < ceiling then held = math.min(ceiling, held + target * trade.importShare * dt) end
         end
         -- Toward the target, off it by a slow random walk of the good's own
         -- (demand comes and goes), so prices wander over hours

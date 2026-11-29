@@ -237,8 +237,10 @@ end
 ---@param dt number real seconds
 function StationTradeSystem:update(stations, dt)
     local cfg = Config.game.trade
-    local rate = cfg.importPerSecond * dt
-    if rate <= 0 then return end
+    if dt <= 0 then return end
+    -- A share of the target a second: the same credits' worth of anything
+    -- (a hold of ore, or a ship computer now and then), not so many units
+    local share = cfg.importShare * dt
     for _, station in ipairs(stations) do
         if station:isValid() then
             local stockCmp = station:get(Economy.Stock)
@@ -258,7 +260,7 @@ function StationTradeSystem:update(stations, dt)
                     -- with the pirate merchants (Attrition:supply)
                     if not made[id] and held < ceiling and wantedExtra(station, id) <= 0
                         and not station.isHideout then
-                        local acc = (stockCmp.importAcc[id] or 0) + rate
+                        local acc = (stockCmp.importAcc[id] or 0) + target * share
                         local whole = math.floor(acc)
                         stockCmp.importAcc[id] = acc - whole
                         -- Never past the ceiling, however long the step was

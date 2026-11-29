@@ -8,7 +8,8 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 ---     (Novice -> Skilled -> Master) for faster builds and lower fees — no
 ---     tedious ME/TE research queues.
 ---   * Overclocked Copies (BPCs): limited-run schematics (e.g. looted from
----     bounties or wrecks) that build 25% faster with 0% station fee.
+---     bounties or wrecks) that build faster and with a smaller station fee
+---     (Config.game.progression.copies).
 ---@class PlayerBlueprints
 local PlayerBlueprints = {
     owned = {},  -- recipeId -> { runs = integer }
@@ -24,17 +25,23 @@ local function recipeOutputValue(recipe)
     return value
 end
 
---- Starter schematics unlocked on a new career (basic alloys & materials so
---- a miner can immediately transition into manufacturing).
+local function progression() return Config.game.progression end
+
+--- Starter schematics unlocked on a new career
+--- (Config.game.progression.starterSchematics): the basic alloys and
+--- materials, so a miner can turn to industry at once.
 function PlayerBlueprints:reset()
     self.owned = {}
     self.copies = {}
+    local starter = progression().starterSchematics
+    local classes, named = {}, {}
+    for _, class in ipairs(starter.classes or {}) do classes[class] = true end
+    for _, name in ipairs(starter.include or {}) do named[name] = true end
     for _, recipe in ipairs(Productions:getAll()) do
-        if recipe.class == ProductionDefinition.Class.Factory then
-            local val = recipeOutputValue(recipe)
-            if val > 0 and val <= 350 then
-                self.owned[recipe.id] = { runs = 0 }
-            end
+        local val = recipeOutputValue(recipe)
+        if named[recipe.displayName]
+            or (classes[recipe.class] and val > 0 and val <= starter.maxOutputValue) then
+            self.owned[recipe.id] = { runs = 0 }
         end
     end
 end
@@ -148,22 +155,29 @@ function PlayerBlueprints:recordCompletion(recipeId)
     end
 end
 
---- Mastery tier & bonuses for an owned schematic:
----   Novice  (0-2 runs): 1.00x speed, 1.00x fee
----   Skilled (3-9 runs): 1.10x speed, 0.80x fee
----   Master  (10+ runs): 1.20x speed, 0.60x fee, 10% bonus unit chance
+--- Mastery tier & bonuses for an owned schematic, by its completed runs
+--- (Config.game.progression.mastery: faster runs, a smaller station cut, a
+--- chance of a unit over).
 ---@param recipeId integer
 ---@return table { tier = string, runs = integer, speedMult = number, feeMult = number, bonusChance = number }
 function PlayerBlueprints:mastery(recipeId)
     self:ensureInit()
     local entry = self.owned[recipeId]
     local runs = entry and (entry.runs or 0) or 0
-    if runs >= 10 then
-        return { tier = "Master", runs = runs, speedMult = 1.20, feeMult = 0.60, bonusChance = 0.10 }
-    elseif runs >= 3 then
-        return { tier = "Skilled", runs = runs, speedMult = 1.10, feeMult = 0.80, bonusChance = 0.0 }
+    local best
+    for _, level in ipairs(progression().mastery) do
+        if runs >= level.runs and (not best or level.runs > best.runs) then best = level end
     end
-    return { tier = "Novice", runs = runs, speedMult = 1.00, feeMult = 1.00, bonusChance = 0.0 }
+    best = best or { tier = "Novice", speed = 1.0, fee = 1.0, bonusChance = 0.0 }
+    return { tier = best.tier, runs = runs, speedMult = best.speed, feeMult = best.fee,
+             bonusChance = best.bonusChance or 0 }
+end
+
+--- An Overclocked copy's bonuses (Config.game.progression.copies).
+---@return table { speedMult = number, feeMult = number }
+function PlayerBlueprints.copyBonus()
+    local copies = progression().copies
+    return { speedMult = copies.speed, feeMult = copies.fee }
 end
 
 --- Pick a random mid/high-tier Factory or Drydock blueprint for a BPC drop.
@@ -171,10 +185,11 @@ end
 ---@return ProductionDefinition|nil
 function PlayerBlueprints:randomDrop(rng)
     local pool = {}
+    local minValue = progression().copyDrops.minOutputValue
     for _, recipe in ipairs(Productions:getAll()) do
         if recipe.class == ProductionDefinition.Class.Factory
             or recipe.class == ProductionDefinition.Class.Drydock then
-            if recipeOutputValue(recipe) >= 400 then
+            if recipeOutputValue(recipe) >= minValue then
                 pool[#pool + 1] = recipe
             end
         end
