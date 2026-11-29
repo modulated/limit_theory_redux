@@ -50,14 +50,9 @@ MainView:addContent(UIComponent.MenuScreen {
                 UIComponent.MenuRaw {
                     x = 32, y = 84, w = 268, h = 68,
                     fn = function()
-                        Gui:beginVerticalContainer()
-                        Gui:setSpacing(6)
-                        Gui:text("MERIDIAN", Cache.Font("RajdhaniBold", 48), Color(0.94, 0.97, 1.0, 1.0))
-                        Gui:beginStackContainer()
-                        Gui:setFixedSize(160, 2)
-                        Gui:setBackgroundColor(Color(0.32, 0.78, 1.0, 0.75))
-                        Gui:endContainer()
-                        Gui:endContainer()
+                        -- The wordmark (Title.lua), the sidebar's width
+                        Gui:image(Cache.Texture("ui/meridian_wordmark", true))
+                        Gui:setFixedSize(268, math.floor(268 * 653 / 4096))
                     end
                 },
                 UIComponent.MenuMainNav {},

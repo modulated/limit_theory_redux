@@ -269,7 +269,8 @@ function Meridian:createMenuBackground()
     self.menuSeed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
-    self:generateUniverse(Scenarios.default.ruleset)
+    -- (Its seed: a ruleset need not carry one of its own; Frontier does not)
+    self:generateUniverse(Scenarios.default.ruleset, self.menuSeed)
 
     -- Orbit camera around the first planet (same registration pattern as
     -- PlanetTest: no controller, transform driven by updateMenuCamera).

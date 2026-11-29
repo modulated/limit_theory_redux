@@ -111,9 +111,9 @@ impl UIRenderer {
         self.layers[*current_layer_id].items.push(item);
     }
 
-    pub fn image(&mut self, image: Tex2D, pos: Vec2, size: Vec2) {
+    pub fn image(&mut self, image: Tex2D, pos: Vec2, size: Vec2, opacity: f32) {
         let id = self.images.len().into();
-        self.images.push(UIRendererImage { pos, size, image });
+        self.images.push(UIRendererImage { pos, size, image, opacity });
         self.push(UIRendererItem::Image(id));
     }
 

@@ -18,11 +18,12 @@ pub struct HmGuiImage {
 }
 
 impl HmGuiImage {
-    pub fn draw(&self, hmgui: &mut HmGui, mut pos: Vec2, size: Vec2) {
+    /// Draw at `opacity` (the widget's: `Gui:setOpacity`).
+    pub fn draw(&self, hmgui: &mut HmGui, mut pos: Vec2, size: Vec2, opacity: f32) {
         let image = self.image.clone();
 
         if self.layout == HmGuiImageLayout::Fit {
-            hmgui.renderer.image(image, pos, size);
+            hmgui.renderer.image(image, pos, size, opacity);
         } else {
             let tex_size = image.get_size().as_vec2();
 
@@ -32,7 +33,7 @@ impl HmGuiImage {
                 pos += (size - tex_size) / 2.0;
             }
 
-            hmgui.renderer.image(image, pos, tex_size);
+            hmgui.renderer.image(image, pos, tex_size, opacity);
 
             hmgui.renderer.end_layer();
         }

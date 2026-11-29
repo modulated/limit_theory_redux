@@ -7,4 +7,6 @@ pub struct UIRendererImage {
     pub pos: Vec2,
     pub size: Vec2,
     pub image: Tex2D,
+    /// The widget's opacity: the image is drawn at this alpha.
+    pub opacity: f32,
 }

@@ -94,14 +94,22 @@ impl UIRendererLayer {
 
     fn draw_image(r: &mut Renderer, image: &UIRendererImage) {
         // UI images were sampled with the texture's own state: nearest
-        // filtering, clamped (`Tex2D::load`).
+        // filtering, clamped (`Tex2D::load`). One with a mip chain (a logo
+        // loaded with `Cache.Texture(name, true)`, drawn smaller than it
+        // is) is filtered smoothly instead, or it would shimmer.
+        let sampler = if image.image.has_mips() {
+            Samplers::LinearMipClamp
+        } else {
+            Samplers::Point
+        };
+        let tint = Color::new(1.0, 1.0, 1.0, image.opacity.clamp(0.0, 1.0));
         r.imm_textured(
             Shape::Image,
             image.image.view(),
-            Samplers::Point.id(),
+            sampler.id(),
             [image.pos.x, image.pos.y, image.size.x, image.size.y],
             [0.0, 0.0, 1.0, 1.0],
-            &Color::WHITE,
+            &tint,
         );
     }
 
