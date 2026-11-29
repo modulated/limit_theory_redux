@@ -124,7 +124,7 @@ end
 
 -- The wordmark (res/images/meridian_wordmark.svg, rendered to 4096 px):
 -- loaded with its mip chain, so the UI draws it smoothly at any size
-local LOGO_ASPECT = 653 / 4096
+local LOGO_ASPECT = 674 / 4096
 -- and a soft dark shadow of it, drawn under it so it reads over a bright
 -- planet in the background
 local logoTexture, shadowTexture = nil, nil
