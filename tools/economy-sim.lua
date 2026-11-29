@@ -42,7 +42,9 @@
       --crafter          rent a line at the first station, buy its inputs
                          there, run it and sell the output back: what the
                          player's own industry pays, and whether the station's
-                         cut (factory.rentShare) leaves anything
+                         cut (factory.rentShare) leaves anything. It picks
+                         the best of the schematics a new career owns
+      --own-all          ...or of every schematic, as if all were bought
       --seed N           the seed everything is drawn from (default 1)
       --seeds N          run N seeds (seed..seed+N-1) and report the spread of
                          the outcomes: income swings by a lot with which
@@ -274,6 +276,7 @@ do
         elseif a == "--trader" then args.trader = true
         elseif a == "--prospector" then args.prospector = true
         elseif a == "--crafter" then args.crafter = true
+        elseif a == "--own-all" then args.ownAll = true
         elseif a == "--recipes" then args.recipes = true
         elseif a == "--rebalance" then
             args.rebalance = true
@@ -438,7 +441,7 @@ if args.recipes then
     out("the run's duration, scaled by production.timeScale (%.0fx).",
         Config.game.production.timeScale)
     out("")
-    out("    %-32s %-11s %8s %8s %8s %7s %9s", "recipe", "class", "in", "out", "margin", "fee", "cr/h")
+    out("    %-32s %-11s %8s %8s %8s %7s %9s  %s", "recipe", "class", "in", "out", "margin", "fee", "cr/h", "rent")
     local rows = {}
     for _, recipe in ipairs(Productions:getAll()) do
         local inValue, outValue = value(recipe.inputs), value(recipe.outputs)
@@ -452,10 +455,14 @@ if args.recipes then
     end
     table.sort(rows, function(a, b) return a.perHour > b.perHour end)
     for _, row in ipairs(rows) do
-        out("    %-32s %-11s %8d %8d %8d %7d %9.0f", row.recipe.displayName, row.recipe.class,
-            row.inValue, row.outValue, row.margin, row.fee, row.perHour)
+        local Class = require("Shared.Types.ProductionDefinition").Class
+        local rentable = (row.recipe.class == Class.Factory or row.recipe.class == Class.Drydock)
+            and #row.recipe.inputs > 0
+        out("    %-32s %-11s %8d %8d %8d %7d %9.0f  %s", row.recipe.displayName, row.recipe.class,
+            row.inValue, row.outValue, row.margin, row.fee, row.perHour, rentable and "yes" or "-")
     end
     out("")
+    out("`rent`: whether a player can rent a line for it (stations run the rest).")
     out("A negative margin means the recipe destroys value as written: renting it")
     out("only pays where the scarcity pricing differs enough between what it eats")
     out("and what it makes (buy the input at a glutted station, sell the output")
@@ -484,19 +491,32 @@ if args.seeds > 1 then
         end
     end
     local rows = {}
-    for seed = args.seed, args.seed + args.seeds - 1 do
-        local command = string.format("%q %q %s --quiet --seed %d",
-            arg[-1] or "luajit", selfPath, table.concat(passed, " "), seed)
-        local pipe = assert(io.popen(command))
-        local text = pipe:read("*a")
-        pipe:close()
-        local row = { seed = seed }
-        row.mining = tonumber(text:match("Prospector:.-%((%-?%d+) credits/hour%)")) or 0
-        row.trading = tonumber(text:match("Trader:.-%((%-?%d+) credits/hour%)")) or 0
-        row.starved = select(2, text:gsub("STARVED", "")) or 0
-        row.idle = select(2, text:gsub("idle %d+%%", "")) or 0
-        row.bounds = select(2, text:gsub("at the %w+ bound", "")) or 0
-        rows[#rows + 1] = row
+    -- A few at a time, in parallel: a pipe's process runs from when it is
+    -- opened, so open a batch and then read them in turn
+    local parallel = tonumber(os.getenv("ECONOMY_SIM_JOBS") or "") or 4
+    local seed = args.seed
+    local last = args.seed + args.seeds - 1
+    while seed <= last do
+        local batch = {}
+        for s = seed, math.min(last, seed + parallel - 1) do
+            local command = string.format("%q %q %s --quiet --seed %d",
+                arg[-1] or "luajit", selfPath, table.concat(passed, " "), s)
+            batch[#batch + 1] = { seed = s, pipe = assert(io.popen(command)) }
+        end
+        for _, job in ipairs(batch) do
+            local text = job.pipe:read("*a")
+            job.pipe:close()
+            local row = { seed = job.seed }
+            row.mining = tonumber(text:match("Prospector:.-%((%-?%d+) credits/hour%)")) or 0
+            row.trading = tonumber(text:match("Trader:.-%((%-?%d+) credits/hour%)")) or 0
+            row.crafting = tonumber(text:match("Crafter:.-%((%-?%d+) credits/hour%)")) or 0
+            row.starved = select(2, text:gsub("STARVED", "")) or 0
+            row.idle = select(2, text:gsub("<%- idle %d+%%", "")) or 0
+            row.bounds = tonumber(text:match("Pinned: (%d+)")) or 0
+            row.level = tonumber(text:match("Price level: ([%d%.]+)")) or 0
+            rows[#rows + 1] = row
+        end
+        seed = seed + parallel
     end
     local function stat(field)
         local values = {}
@@ -508,19 +528,21 @@ if args.seeds > 1 then
     end
     out("economy-sim: %d seeds, %d hours each", args.seeds, args.hours)
     out("")
-    out("    %6s %12s %12s %9s %7s %8s", "seed", "mining cr/h", "trading cr/h", "starved", "idle", "pinned")
+    out("    %6s %12s %12s %12s %8s %6s %7s %6s", "seed", "mining cr/h", "trading cr/h",
+        "crafting cr/h", "starved", "idle", "pinned", "level")
     for _, row in ipairs(rows) do
-        out("    %6d %12d %12d %9d %7d %8d", row.seed, row.mining, row.trading,
-            row.starved, row.idle, row.bounds)
+        out("    %6d %12d %12d %12d %8d %6d %7d %6.2f", row.seed, row.mining, row.trading,
+            row.crafting, row.starved, row.idle, row.bounds, row.level)
     end
     out("")
-    for _, field in ipairs({ "mining", "trading", "starved", "bounds" }) do
+    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level" }) do
         local lo, mid, hi, mean = stat(field)
-        out("    %-9s min %8d   median %8d   max %8d   mean %8.0f", field, lo, mid, hi, mean)
+        out("    %-9s min %8.2f   median %8.2f   max %8.2f   mean %8.2f", field, lo, mid, hi, mean)
     end
     out("")
     out("`starved` counts production lines that never completed a run, `idle` lines")
-    out("idle more than half the time, `pinned` prices stuck at a scarcity bound.")
+    out("idle more than half the time, `pinned` station items stuck at a scarcity")
+    out("bound most of the run, `level` the average price against equilibrium.")
     os.exit(0)
 end
 
@@ -587,7 +609,8 @@ for index = 1, args.stations do
     -- Count a line's completed runs: a line only leaves `running` by finishing
     station.lineState = {}
     for _, line in ipairs(station:get(ProductionComponent):getLines()) do
-        station.lineState[line] = { wasRunning = false, runs = 0, idleSeconds = 0 }
+        station.lineState[line] = { wasRunning = false, runs = 0, idleSeconds = 0,
+            uncrewed = 0, full = 0, starved = 0 }
     end
     stations[index] = station
 end
@@ -617,6 +640,18 @@ for index = 1, args.miners do
 end
 
 PlayerWallet:reset()
+
+--- Each actor keeps its own credits: the game has one wallet, so it is
+--- swapped in for whoever is trading. Otherwise the trader would be buying
+--- with what the prospector earned, and the profits could not be told apart.
+---@param actor table with `credits`
+---@param fn function
+local function withWallet(actor, fn)
+    PlayerWallet.balance = actor.credits
+    fn()
+    actor.credits = PlayerWallet.balance
+end
+
 local trader = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     station = stations[1],
@@ -624,7 +659,8 @@ local trader = {
     bought = 0,
     sold = 0,
     trips = 0,
-    startCredits = PlayerWallet:get(),
+    credits = Config.game.economy.startingCredits,
+    startCredits = Config.game.economy.startingCredits,
 }
 
 --- The trader: at each station in turn, sell whatever it is carrying into the
@@ -632,7 +668,7 @@ local trader = {
 --- another station. The point is not to be clever: it is to see whether the
 --- spreads the order books throw up are worth flying between.
 ---@param dt number
-local function updateTrader(dt)
+local function updateTraderInner(dt)
     trader.timer = trader.timer - dt
     if trader.timer > 0 then return end
     trader.timer = args.trip
@@ -677,6 +713,7 @@ local function updateTrader(dt)
     end
     useStore(nil)
 end
+local function updateTrader(dt) withWallet(trader, function() updateTraderInner(dt) end) end
 
 --- Where goods come from and go to, in units, per item: the answer to "is
 --- this station living off its miners or off its imports?".
@@ -722,31 +759,43 @@ local prospector = {
     trips = 0,
     earned = 0,
     mined = 0,
+    scrapped = 0,
+    credits = Config.game.economy.startingCredits,
 }
 prospector.unitsPerTrip = math.max(1, math.floor(Config.game.cargo.holdCapacity / prospector.ore.mass))
 prospector.timer = prospector.unitsPerTrip * Config.game.mining.playerTimePerUnit
 
 ---@param dt number
-local function updateProspector(dt)
+local function updateProspectorInner(dt)
     prospector.timer = prospector.timer - dt
     if prospector.timer > 0 then return end
     if prospector.state == "mining" then
-        prospector.hold:add(prospector.ore.id, prospector.unitsPerTrip)
-        prospector.mined = prospector.mined + prospector.unitsPerTrip
-        addFlow(flows.mined, prospector.ore.id, prospector.unitsPerTrip)
+        -- Only what fits: a hold that could not be emptied last time is not
+        -- mined into again
+        local added = prospector.hold:add(prospector.ore.id, prospector.unitsPerTrip)
+        prospector.mined = prospector.mined + added
+        addFlow(flows.mined, prospector.ore.id, added)
         prospector.state = "flying"
         prospector.timer = args.trip
     elseif prospector.state == "flying" then
-        local best, bestBid
+        -- The best bid standing anywhere; failing that, the station that
+        -- values the ore most, which takes what nobody bids for as scrap
+        -- (as the game's sell button does)
+        local best, bestBid, bestBase, bestValue
         for _, station in ipairs(stations) do
             local bid = MarketSystem:quote(station, prospector.ore.id).bid
             if bid and (not bestBid or bid > bestBid) then best, bestBid = station, bid end
+            local value = StationTradeSystem:basePrice(station, prospector.ore.id)
+            if not bestValue or value > bestValue then bestBase, bestValue = station, value end
         end
+        best = best or bestBase
         if best then
             useStore(prospector.hold)
+            local before = PlayerWallet:get()
             local result = MarketSystem:sellAtMarket(best, best.marketKey, prospector.ore.id,
                 prospector.hold:count(prospector.ore.id))
-            prospector.earned = prospector.earned + result.credits
+            prospector.earned = prospector.earned + (PlayerWallet:get() - before)
+            prospector.scrapped = prospector.scrapped + (result.scrapped or 0)
             useStore(nil)
         end
         prospector.trips = prospector.trips + 1
@@ -754,79 +803,128 @@ local function updateProspector(dt)
         prospector.timer = prospector.unitsPerTrip * Config.game.mining.playerTimePerUnit
     end
 end
+local function updateProspector(dt) withWallet(prospector, function() updateProspectorInner(dt) end) end
 
---- The player's own industry: rent the best line the first station offers,
---- buy its inputs off its book, let it run, sell what it makes back. Whether
---- the station's cut and the spread leave the renter anything.
-local crafter = { spent = 0, earned = 0, runs = 0, recipe = nil, key = "sim:factory" }
+--- The player's own industry: rent a line at the first station for the best
+--- recipe the player can build (the starter schematics a new career owns,
+--- or every one with --own-all), buy its inputs off that station's book, let
+--- it run, and sell what it makes back. Whether the station's cut and the
+--- spread leave the renter anything.
+local bestQuote
+local crafter = {
+    spent = 0, earned = 0, runs = 0, recipe = nil, key = "sim:factory",
+    credits = Config.game.economy.startingCredits, failure = nil, candidates = 0,
+}
+
+--- The station with the cheapest ask (`side` "ask") or the best bid ("bid")
+--- for an item, and that price.
+---@param itemId integer
+---@param side string
+---@return Entity|nil, integer|nil
+function bestQuote(itemId, side)
+    local best, price
+    for _, station in ipairs(stations) do
+        local p = MarketSystem:quote(station, itemId)[side]
+        if p and (not price or (side == "ask" and p < price) or (side == "bid" and p > price)) then
+            best, price = station, p
+        end
+    end
+    return best, price
+end
 
 local function startCrafter()
     PlayerFactories:reset()
-    local offered = PlayerFactories:offered(stations[1])
-    if #offered == 0 then return end
-    local function value(entries)
-        local total = 0
-        for _, entry in ipairs(entries) do
-            total = total + (entry.item.startEquilibriumPrice or Config.game.trade.defaultPrice) * entry.count
-        end
-        return total
-    end
-    -- A line is only worth renting if its inputs can actually be had here:
-    -- prefer the recipes whose every input has someone offering it
-    local function buyable(recipe)
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    PlayerBlueprints:reset()
+    local station = stations[1]
+    -- What a run is worth at the system's prices right now: the inputs at
+    -- the cheapest ask, the outputs at the best bid, less the station's cut
+    local function runMargin(recipe)
+        local cost, worth = 0, 0
         for _, entry in ipairs(recipe.inputs) do
-            if not MarketSystem:quote(stations[1], entry.item.id).ask then return false end
+            local _, ask = bestQuote(entry.item.id, "ask")
+            if not ask then return nil end
+            cost = cost + ask * entry.count
         end
-        return true
+        for _, entry in ipairs(recipe.outputs) do
+            local _, bid = bestQuote(entry.item.id, "bid")
+            worth = worth + (bid or 0) * entry.count
+        end
+        return (worth - cost - PlayerFactories:feeFor(recipe, crafter.key)) / recipe.duration
     end
-    table.sort(offered, function(a, b)
-        local ba, bb = buyable(a), buyable(b)
-        if ba ~= bb then return ba end
-        return (value(a.outputs) - value(a.inputs)) / a.duration
-            > (value(b.outputs) - value(b.inputs)) / b.duration
-    end)
-    crafter.recipe = offered[1]
-    PlayerFactories:lease(crafter.key, crafter.recipe.id)
+    local best, bestMargin
+    for _, recipe in ipairs(PlayerFactories:offered(station, crafter.key)) do
+        if args.ownAll or PlayerBlueprints:owns(recipe.id) then
+            crafter.candidates = crafter.candidates + 1
+            local margin = runMargin(recipe)
+            if margin and (not bestMargin or margin > bestMargin) then
+                best, bestMargin = recipe, margin
+            end
+        end
+    end
+    if not best then
+        crafter.failure = string.format("none of the %d schematics owned has every input on sale in the system",
+            crafter.candidates)
+        return
+    end
+    if args.ownAll and not PlayerBlueprints:owns(best.id) then
+        PlayerBlueprints.owned[best.id] = { runs = 0 }
+    end
+    local ok, reason = PlayerFactories:lease(crafter.key, best.id)
+    if not ok then
+        crafter.failure = "could not rent a line: " .. tostring(reason)
+        return
+    end
+    crafter.recipe = best
 end
 
 ---@param dt number
-local function updateCrafter(dt)
+local function updateCrafterInner(dt)
     if not crafter.recipe then return end
     local station = stations[1]
     local hangar = PlayerFactories:hangar(crafter.key)
     useStore(hangar)
 
-    -- Keep a couple of runs' worth of inputs in the hangar, bought off the book
+    -- Keep a couple of runs' worth of inputs in the hangar, bought wherever
+    -- they are cheapest (the flying to fetch them is not counted)
+    local before = PlayerWallet:get()
     for _, entry in ipairs(crafter.recipe.inputs) do
         local short = entry.count * 2 - hangar:count(entry.item.id)
-        if short > 0 then
-            local result = MarketSystem:buyAtMarket(station, crafter.key, entry.item.id, short)
-            crafter.spent = crafter.spent + result.credits
+        local seller = short > 0 and bestQuote(entry.item.id, "ask")
+        if seller then
+            MarketSystem:buyAtMarket(seller, crafter.key, entry.item.id, short)
         end
     end
+    crafter.spent = crafter.spent + (before - PlayerWallet:get())
 
-    local before = {}
+    local made = {}
     for _, entry in ipairs(crafter.recipe.outputs) do
-        before[entry.item.id] = hangar:count(entry.item.id)
+        made[entry.item.id] = hangar:count(entry.item.id)
     end
     PlayerFactories:update(station, crafter.key, dt)
+    local lease = PlayerFactories:leases(crafter.key)[1]
+    if lease and not lease.crewed then crafter.uncrewed = (crafter.uncrewed or 0) + dt end
     for _, entry in ipairs(crafter.recipe.outputs) do
-        if hangar:count(entry.item.id) > (before[entry.item.id] or 0) then
+        if hangar:count(entry.item.id) > (made[entry.item.id] or 0) then
             crafter.runs = crafter.runs + 1
             break
         end
     end
 
-    -- Sell what it made into the bids standing here
+    -- Sell what it made into the best bid in the system (waste and all:
+    -- what nobody bids for goes to this station as scrap)
+    before = PlayerWallet:get()
     for _, entry in ipairs(crafter.recipe.outputs) do
         local held = hangar:count(entry.item.id)
         if held > 0 then
-            local result = MarketSystem:sellAtMarket(station, crafter.key, entry.item.id, held)
-            crafter.earned = crafter.earned + result.credits
+            local buyer = bestQuote(entry.item.id, "bid") or station
+            MarketSystem:sellAtMarket(buyer, crafter.key, entry.item.id, held)
         end
     end
+    crafter.earned = crafter.earned + (PlayerWallet:get() - before)
     useStore(nil)
 end
+local function updateCrafter(dt) withWallet(crafter, function() updateCrafterInner(dt) end) end
 
 ------------------------------------------------------------------------------
 -- The run
@@ -872,8 +970,35 @@ if csv then
             header[#header + 1] = string.format("s%d_%s_ask", index, def.name)
         end
     end
-    header[#header + 1] = "credits"
+    header[#header + 1] = "trader_credits"
     csv:write(table.concat(header, ",") .. "\n")
+end
+
+-- The whole market, sampled once a game minute: every item every station
+-- deals in, as the station values it against equilibrium. A price level
+-- far under 1 is a glut economy (cheap goods, wide spreads between
+-- stations); time spent at a scarcity bound means the stock is running away.
+local level = { sum = 0, n = 0, items = {} }
+local function sampleMarket()
+    local cfg = Config.game.trade
+    for index, station in ipairs(stations) do
+        for _, row in ipairs(StationTradeSystem:listing(station)) do
+            local eq = row.item.startEquilibriumPrice or cfg.defaultPrice
+            local ratio = row.value / eq
+            level.sum = level.sum + ratio
+            level.n = level.n + 1
+            local key = index .. ":" .. row.item.id
+            local item = level.items[key]
+            if not item then
+                item = { def = row.item, station = index, n = 0, low = 0, high = 0, sum = 0 }
+                level.items[key] = item
+            end
+            item.n = item.n + 1
+            item.sum = item.sum + ratio
+            if ratio <= cfg.minScarcity * 1.001 then item.low = item.low + 1 end
+            if ratio >= cfg.maxScarcity * 0.999 then item.high = item.high + 1 end
+        end
+    end
 end
 
 -- Price extremes per station and item, for the summary: what things have
@@ -919,7 +1044,7 @@ if not quiet then
             header[#header + 1] = string.format("%18s", string.format("s%d %s", index, def.displayName))
         end
     end
-    header[#header + 1] = string.format("%12s", "credits")
+    header[#header + 1] = string.format("%12s", "trader cr")
     print(table.concat(header, " "))
 end
 
@@ -940,13 +1065,12 @@ local function reportHour(hour)
             csvRow[#csvRow + 1] = tostring(quote.ask or "")
         end
     end
-    row[#row + 1] = string.format("%12d", PlayerWallet:get())
-    csvRow[#csvRow + 1] = tostring(PlayerWallet:get())
+    row[#row + 1] = string.format("%12d", trader.credits)
+    csvRow[#csvRow + 1] = tostring(trader.credits)
     if not quiet then print(table.concat(row, " ")) end
     if csv then csv:write(table.concat(csvRow, ",") .. "\n") end
 end
 
-if args.crafter then startCrafter() end
 
 local totalSeconds = args.hours * 3600
 local step = args.step
@@ -970,11 +1094,20 @@ while elapsed < totalSeconds do
     MarketSystem:update(stations, keys, step, elapsed)
 
     -- Lines: count the runs, and the time spent waiting for stock
+    -- Why an idle line is idle, as the docked screen tells it: no hands, its
+    -- outputs piled to the ceiling, or (otherwise) not enough of its inputs
     for _, station in ipairs(stations) do
-        for _, line in ipairs(station:get(ProductionComponent):getLines()) do
+        local status = ProductionSystem:status(station)
+        for index, line in ipairs(station:get(ProductionComponent):getLines()) do
             local state = station.lineState[line]
+            local row = status[index]
             if state.wasRunning and not line.running then state.runs = state.runs + 1 end
-            if not line.running then state.idleSeconds = state.idleSeconds + step end
+            if not line.running then
+                state.idleSeconds = state.idleSeconds + step
+                if row and not row.crewed then state.uncrewed = state.uncrewed + step
+                elseif row and row.full then state.full = state.full + step
+                else state.starved = state.starved + step end
+            end
             state.wasRunning = line.running
         end
     end
@@ -997,10 +1130,20 @@ while elapsed < totalSeconds do
         record(flows.trader, before)
     end
     if args.prospector then updateProspector(step) end
-    if args.crafter then updateCrafter(step) end
+    if args.crafter then
+        -- Choose once the stations have posted their orders, and again every
+        -- hour while nothing could be rented
+        if not crafter.recipe and elapsed >= (crafter.retryAt or 0) then
+            crafter.candidates = 0
+            withWallet(crafter, startCrafter)
+            crafter.retryAt = elapsed + 3600
+        end
+        updateCrafter(step)
+    end
 
     elapsed = elapsed + step
     recordPrices()
+    if elapsed % 60 < step then sampleMarket() end
     if elapsed >= nextHour then
         reportHour(math.floor(elapsed / 3600))
         nextHour = nextHour + 3600
@@ -1024,10 +1167,21 @@ for index, station in ipairs(stations) do
         local state = station.lineState[line]
         local idleShare = 100 * state.idleSeconds / totalSeconds
         local note = ""
-        if state.runs == 0 then
-            note = "  <- STARVED: never completed a run"
-        elseif idleShare > 50 then
-            note = string.format("  <- idle %.0f%% of the time", idleShare)
+        if idleShare > 50 or state.runs == 0 then
+            -- The biggest reason first
+            local reasons = {
+                { "no inputs", state.starved }, { "output full", state.full }, { "no crew", state.uncrewed },
+            }
+            table.sort(reasons, function(a, b) return a[2] > b[2] end)
+            local parts = {}
+            for _, reason in ipairs(reasons) do
+                if reason[2] > 0 then
+                    parts[#parts + 1] = string.format("%s %.0f%%", reason[1], 100 * reason[2] / totalSeconds)
+                end
+            end
+            note = string.format("  <- %s %.0f%% of the time: %s",
+                state.runs == 0 and "STARVED, never completed a run; idle" or "idle",
+                idleShare, table.concat(parts, ", "))
         end
         out("    %-34s %5d runs (%.1f/h)%s", recipe.displayName, state.runs,
             state.runs / args.hours, note)
@@ -1062,6 +1216,24 @@ for index, station in ipairs(stations) do
             out("    %-22s %-10s %8d %8d %8.0f %8d%s", def.displayName, station.name,
                 equilibrium, range.min, range.sum / range.n, range.max, note)
         end
+    end
+end
+
+do
+    local pinned = {}
+    for _, item in pairs(level.items) do
+        if item.n > 0 and (item.low + item.high) / item.n > 0.5 then pinned[#pinned + 1] = item end
+    end
+    table.sort(pinned, function(a, b) return a.sum / a.n < b.sum / b.n end)
+    out("")
+    out("Price level: %.2f of equilibrium on average over everything traded", level.n > 0 and level.sum / level.n or 1)
+    out("Pinned: %d of %d station items spent most of the run at a scarcity bound",
+        #pinned, (function() local n = 0 for _ in pairs(level.items) do n = n + 1 end return n end)())
+    for i = 1, math.min(8, #pinned) do
+        local item = pinned[i]
+        out("    %-22s Station %d  %s %.0f%% of the time", item.def.displayName, item.station,
+            item.low >= item.high and "glut" or "shortage",
+            100 * math.max(item.low, item.high) / item.n)
     end
 end
 
@@ -1103,28 +1275,35 @@ out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour)",
 
 if args.crafter then
     if crafter.recipe then
-        local profit = crafter.earned - crafter.spent
+        -- The wallet's change: inputs, the station's cut, the fees and the
+        -- sales, with whatever is still in the hangar not counted
+        local profit = crafter.credits - Config.game.economy.startingCredits
         out("Crafter: %s, %d runs, spent %d on inputs, sold for %d, profit %d (%.0f credits/hour)",
             crafter.recipe.displayName, crafter.runs, crafter.spent, crafter.earned,
             profit, profit / args.hours)
+        local uncrewed = 100 * (crafter.uncrewed or 0) / totalSeconds
+        if uncrewed > 10 then
+            out("        <- the line had no crew %.0f%% of the time: the station's own lines take", uncrewed)
+            out("           its hands first (production.stationCrew, --workers)")
+        end
         if profit <= 0 then
             out("        <- renting a line does not pay here (factory.rentShare, trade.spread,")
             out("           and how far the station's prices move as you buy and sell)")
         end
     else
-        out("Crafter: this station offers no line worth renting")
+        out("Crafter: no line rented (%s) (0 credits/hour)", crafter.failure or "?")
     end
 end
 
 if args.prospector then
-    out("Prospector: %d loads of %s (%d units a load), %d units mined, earned %d (%.0f credits/hour)",
+    out("Prospector: %d loads of %s (%d units a load), %d units mined, %d of them sold as scrap,",
         prospector.trips, prospector.ore.displayName, prospector.unitsPerTrip,
-        prospector.mined, prospector.earned, prospector.earned / args.hours)
+        prospector.mined, prospector.scrapped)
+    out("        earned %d (%.0f credits/hour)", prospector.earned, prospector.earned / args.hours)
 end
 
 if args.trader then
-    local profit = PlayerWallet:get() - trader.startCredits
-        - (args.prospector and prospector.earned or 0)
+    local profit = trader.credits - trader.startCredits
     out("Trader: %d trips, spent %d, earned %d, profit %d (%.0f credits/hour)",
         trader.trips, trader.bought, trader.sold, profit, profit / args.hours)
     if profit <= 0 then
