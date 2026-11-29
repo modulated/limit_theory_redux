@@ -203,7 +203,7 @@ local function produced(station)
 end
 
 --- The trickle of goods a station cannot make itself and nothing local
---- brings it: what the freighters nobody sees unload. It only reaches a
+--- brings it, and the surplus it ships out: what the freighters nobody sees unload. It only reaches a
 --- fraction of the station's target, so an imported thing stays dear and a
 --- local one stays the better buy — and it keeps a refinery from dying for
 --- want of an input no station in the system produces.
@@ -220,6 +220,7 @@ function StationTradeSystem:update(stations, dt)
                 local b = book(station)
                 local made = produced(station)
                 stockCmp.importAcc = stockCmp.importAcc or {}
+                stockCmp.exportAcc = stockCmp.exportAcc or {}
                 for id, target in pairs(b.target) do
                     local ceiling = math.floor(target * cfg.importFloor)
                     local held = stockCmp:count(id)
@@ -230,6 +231,25 @@ function StationTradeSystem:update(stations, dt)
                         -- Never past the ceiling, however long the step was
                         whole = math.min(whole, ceiling - held)
                         if whole > 0 then stockCmp:add(id, whole) end
+                    end
+
+                    -- And the other way: what the station holds beyond what
+                    -- it wants is shipped out of the system (the freighters
+                    -- nobody sees take it to market). Without this nothing
+                    -- ever leaves a station but what the player buys: its
+                    -- lines stop at the stock ceiling, its prices sink to the
+                    -- glut bound and stay there, and the belts' ore piles up
+                    -- for ever. The freighters carry a fixed share of the
+                    -- target a second -- the same credits' worth of anything
+                    -- -- not a share of the pile, so flooding a station with
+                    -- one ore still drives its price down.
+                    local surplusFloor = target * cfg.exportAbove
+                    if held > surplusFloor and cfg.exportPerSecond > 0 then
+                        local acc = (stockCmp.exportAcc[id] or 0) + target * cfg.exportPerSecond * dt
+                        local whole = math.floor(acc)
+                        stockCmp.exportAcc[id] = acc - whole
+                        whole = math.min(whole, math.floor(held - surplusFloor))
+                        if whole > 0 then stockCmp:remove(id, whole) end
                     end
                 end
             end

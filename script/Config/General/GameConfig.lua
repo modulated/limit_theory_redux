@@ -610,11 +610,15 @@ Config.game = {
     -- by how far its shelves are from the target it likes to keep, so what
     -- its factories make gets cheaper and what they eat gets dearer.
     --
-    -- These were set with `luajit tools/economy-sim.lua --seeds 8 --prospector
-    -- --trader`, which runs this economy headless. At these values a day of
-    -- mining pays about 1,600 credits an hour in a median system and a day of
-    -- hauling about 900, with a long tail upward in systems whose refineries
-    -- happen to want what the belts hold. Retune with the tool, not by eye.
+    -- These were set with `luajit tools/economy-sim.lua --seeds 8 --days 2
+    -- --prospector --trader --crafter`, which runs this economy headless. At
+    -- these values mining pays 1,700-4,200 credits an hour (median ~2,300)
+    -- and hauling about the same in a median system, with a long tail upward
+    -- (to ~18k) where two stations' prices sit far apart -- all under a run
+    -- of contracts (5-15k an hour). A rented line pays a good margin
+    -- (~35%) but only as fast as the market sells its inputs: industry pays
+    -- best fed from the player's own mining and hauling. Retune with the
+    -- tool, not by eye.
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         minTargetUnits  = 4,     -- ...but at least this many units of it
@@ -629,6 +633,10 @@ Config.game = {
         startStockMax   = 1.4,   -- ...to this much
         importPerSecond = 0.02,  -- units a station imports per second of what it cannot make
         importFloor     = 0.35,  -- ...up to this fraction of its target, and no further
+        exportAbove     = 1.0,   -- a station ships out what it holds beyond this many targets...
+        exportPerSecond = 0.00015, -- ...this share of the target a second (0 for never): about
+                                   -- 6k credits' worth an hour of each good, which is what
+                                   -- caps the income from selling one ore into a system
     },
 
     -- The market (Modules/Economy/Systems/MarketSystem.lua). Every station
@@ -646,7 +654,8 @@ Config.game = {
         stationMargin  = 0.08,   -- how far a station's own orders sit either side of its valuation
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
-        scrapFactor    = 0.25,   -- what a station pays for something nobody bid for
+        scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
+                                 -- resort: at 0.25 dumping one ore paid ~10k an hour)
         remoteJumps    = 3,      -- jumps away whose books can still be read (a module may raise it)
     },
 
@@ -655,14 +664,16 @@ Config.game = {
     -- compresses Legacy's durations (4 s to 4 hours) into a session.
     production = {
         timeScale      = 20.0, -- game seconds of production per real second
-        stockCeiling   = 3.0,  -- a line stops once its outputs pile past this many targets
+        stockCeiling   = 1.5,  -- a line stops once its outputs pile past this many targets
+                               -- (at 3 what a station makes sat at the glut price for good)
         maxLineInputValue = 6000, -- credits' worth of input per run a station can keep up with
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand
         -- idle until someone flies workers in.
         workersPerLine = 1,
-        stationCrew    = 2,     -- hands a station has of its own
+        stationCrew    = 3,     -- hands a station has of its own (one spare for a rented
+                                -- line at a station of three lines in a Secure system)
         shiftSeconds   = 240.0, -- how long a worker stays docked
         linesMin       = 2,    -- recipes besides the powerplant
         linesMax       = 3,

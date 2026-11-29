@@ -511,7 +511,7 @@ if args.seeds > 1 then
             row.trading = tonumber(text:match("Trader:.-%((%-?%d+) credits/hour%)")) or 0
             row.crafting = tonumber(text:match("Crafter:.-%((%-?%d+) credits/hour%)")) or 0
             row.starved = select(2, text:gsub("STARVED", "")) or 0
-            row.idle = select(2, text:gsub("<%- idle %d+%%", "")) or 0
+            row.idle = select(2, text:gsub("<%- idle %d+%% of the time: no inputs", "")) or 0
             row.bounds = tonumber(text:match("Pinned: (%d+)")) or 0
             row.level = tonumber(text:match("Price level: ([%d%.]+)")) or 0
             rows[#rows + 1] = row
@@ -541,7 +541,9 @@ if args.seeds > 1 then
     end
     out("")
     out("`starved` counts production lines that never completed a run, `idle` lines")
-    out("idle more than half the time, `pinned` station items stuck at a scarcity")
+    out("idle more than half the time mostly for want of inputs (a line idle")
+    out("because its output is full is running as fast as its goods sell, which is")
+    out("fine), `pinned` station items stuck at a scarcity")
     out("bound most of the run, `level` the average price against equilibrium.")
     os.exit(0)
 end
@@ -587,6 +589,17 @@ end
 
 local rng = RNGCreate(args.seed)
 local ores = systemOres()
+
+--- An ore by the belts' weights, as a rock's ore is picked in the game.
+---@return ItemDefinition
+local function pickOre()
+    local pick = rng:getUniformRange(0, ores.total)
+    for _, candidate in ipairs(ores) do
+        pick = pick - candidate.weight
+        if pick <= 0 then return candidate.def end
+    end
+    return ores[#ores].def
+end
 local oreIds = {}
 for _, ore in ipairs(ores) do oreIds[#oreIds + 1] = ore.def.id end
 
@@ -622,12 +635,7 @@ local miners = {}
 for index = 1, args.miners do
     local cargo = (Config.game.npc and Config.game.npc.roles and Config.game.npc.roles.miner
         and Config.game.npc.roles.miner.cargo) or 12
-    local pick = rng:getUniformRange(0, ores.total)
-    local ore = ores[#ores].def
-    for _, candidate in ipairs(ores) do
-        pick = pick - candidate.weight
-        if pick <= 0 then ore = candidate.def break end
-    end
+    local ore = pickOre()
     miners[index] = {
         ore = ore,
         units = cargo,
@@ -753,7 +761,7 @@ end
 --- real `playerTimePerUnit` per unit and the hold is the real capacity.
 local prospector = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
-    ore = ores[rng:getInt(1, #ores)].def,
+    ore = pickOre(),
     state = "mining",
     timer = 0,
     trips = 0,
