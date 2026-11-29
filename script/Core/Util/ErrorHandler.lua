@@ -66,9 +66,13 @@ local function ErrorHandler(e)
             print()
             styleSource(format('%s:%d', path, info.currentline))
 
-            if info.currentline and io.open(path, 'r') then
-                lines = {}
-                for line in io.lines(path) do lines[#lines + 1] = line end
+            if info.currentline and info.currentline >= 1 then
+                local f = io.open(path, 'r')
+                if f then
+                    f:close()
+                    lines = {}
+                    for line in io.lines(path) do lines[#lines + 1] = line end
+                end
             end
         elseif info.source == '=[C]' then
             prevPath = nil
@@ -79,7 +83,7 @@ local function ErrorHandler(e)
             prevPath = nil
         end
 
-        if lines and #lines >= info.currentline then
+        if lines and info.currentline and info.currentline >= 1 and #lines >= info.currentline then
             local a = max(1, info.currentline - linesBefore)
             local b = min(#lines, info.currentline + linesAfter)
             for j = a, b do

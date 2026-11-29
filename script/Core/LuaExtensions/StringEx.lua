@@ -79,16 +79,16 @@ function string.split(str, delim)
 end
 
 function string.splitPair(str, delim)
-    local first, last = string.find(self, delim)
+    local first, last = string.find(str, delim)
     if not first then return nil end
-    return string.sub(str, 0, first - 1), string.sub(str, last + 1)
+    return string.sub(str, 1, first - 1), string.sub(str, last + 1)
 end
 
 function string.stripPrefix(str, pre)
     local index = 1
     local l1 = str:len()
     local l2 = pre:len()
-    while index <= l1 and index <= l2 and str[index] == pre[index] do
+    while index <= l1 and index <= l2 and string.byte(str, index) == string.byte(pre, index) do
         index = index + 1
     end
     return string.sub(str, index)

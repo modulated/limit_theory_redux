@@ -7,13 +7,7 @@ pub struct Polygon {
     pub vertices: Vec<Vec3>,
 }
 
-#[luajit_ffi_gen::luajit_ffi(
-    clone = true,
-    typedef = "
-        int32         vertices_size;
-        int32         vertices_capacity;
-        struct Vec3f* vertices_data;"
-)]
+#[luajit_ffi_gen::luajit_ffi]
 impl Polygon {
     pub fn to_plane(&self) -> Plane {
         let mut v_cur = self.vertices[self.vertices.len() - 1].as_dvec3();
@@ -67,6 +61,9 @@ impl Polygon {
         let mut split = false;
         let polygons = [&*front, &*back];
         'exit: for polygon_part in polygons {
+            if polygon_part.vertices.is_empty() {
+                continue;
+            }
             let mut v_prev = polygon_part.vertices[polygon_part.vertices.len() - 1];
             for v_cur in &polygon_part.vertices {
                 let edge_len = v_cur.distance(v_prev);
@@ -150,6 +147,18 @@ impl Polygon {
             return;
         }
 
+        let intersect_edge = |p0: Vec3, p1: Vec3| -> Vec3 {
+            let d0 = split_plane.n.dot(p0) - split_plane.d;
+            let d1 = split_plane.n.dot(p1) - split_plane.d;
+            let denom = d0 - d1;
+            let t = if denom.abs() > 1e-12 {
+                (d0 / denom).clamp(0.0, 1.0)
+            } else {
+                0.5
+            };
+            p0.lerp(p1, t)
+        };
+
         let mut a = *self.vertices.last().unwrap();
         let mut a_side = split_plane.classify_point(&a);
         for b in &self.vertices {
@@ -157,24 +166,16 @@ impl Polygon {
 
             if b_side == PointClassification::InFront {
                 if a_side == PointClassification::Behind {
-                    // let _lineSegment: LineSegment = LineSegment { p0: b, p1: a };
-                    front.vertices.push(Vec3::ZERO);
-                    back.vertices.push(Vec3::ZERO);
-
-                    // let hit: bool = Intersect::line_segment_plane(&mut lineSegment, &splitPlane, &mut i);
-                    // Assert(hit); UNUSED(hit);
-                    // Assert(Plane_ClassifyPoint(&splitPlane, &i) == PointClassification_Coplanar);
+                    let hit = intersect_edge(*b, a);
+                    front.vertices.push(hit);
+                    back.vertices.push(hit);
                 }
                 front.vertices.push(*b)
             } else if b_side == PointClassification::Behind {
                 if a_side == PointClassification::InFront {
-                    // let _lineSegment: LineSegment = LineSegment { p0: a, p1: b };
-                    front.vertices.push(Vec3::ZERO);
-                    back.vertices.push(Vec3::ZERO);
-
-                    // let hit: bool = Intersect::line_segment_plane(&mut lineSegment, &splitPlane, &mut i);
-                    // Assert(hit); UNUSED(hit);
-                    // Assert(Plane_ClassifyPoint(&splitPlane, &i) == PointClassification_Coplanar);
+                    let hit = intersect_edge(a, *b);
+                    front.vertices.push(hit);
+                    back.vertices.push(hit);
                 } else if a_side == PointClassification::Coplanar {
                     back.vertices.push(a);
                 }

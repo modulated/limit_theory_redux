@@ -3,7 +3,17 @@
 ---Runs after WeaponSystem:update in the tick order owned by the host
 ---state's Sim handler (see AIWeaponSystem.lua header).
 ---@class ProjectileSystem
+local Registry = require("Core.ECS.Registry")
+local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
+local RenderingComponents = require("Modules.Rendering.Components")
+local ConstructComponents
+local function getConstructComponents()
+    if not ConstructComponents then
+        ConstructComponents = require("Modules.Constructs.Components")
+    end
+    return ConstructComponents
+end
 ---@overload fun(): ProjectileSystem
 local ProjectileSystem = Class("ProjectileSystem", function() end)
 
@@ -222,8 +232,7 @@ function ProjectileSystem:update(state, dt)
                 projectile.effect.vel = Vec3f()
             end
             if projectile.entity then
-                local pointLight = projectile.entity:get(
-                    require("Modules.Rendering.Components").PointLight)
+                local pointLight = projectile.entity:get(RenderingComponents.PointLight)
                 if pointLight then
                     pointLight:setIntensity((projectile.lightBaseIntensity or 0) * fraction)
                 end
@@ -271,13 +280,9 @@ function ProjectileSystem:update(state, dt)
         -- bonus against their own target; unguided shots hit whatever they
         -- actually touch. The turret that fired it and the ship carrying
         -- that turret are excluded.
-        local Registry = require("Core.ECS.Registry")
-        local CoreComponents = require("Modules.Core.Components")
-        local ConstructComponents = require("Modules.Constructs.Components")
+        local constructComps = getConstructComponents()
         local bestHit, bestHitEntity, bestHitT = nil, nil, math.huge
-        for entity, targetable in
-            Registry:iterEntities(ConstructComponents.Targetable)
-        do
+        for entity, targetable in Registry:view(constructComps.Targetable) do
             -- By id: each Entity is a fresh handle, so `==` on the handles
             -- would never match
             if not (component.source and entity.id == component.source.id)
@@ -329,26 +334,24 @@ function ProjectileSystem:update(state, dt)
                 effect.pos = Position(hitPosition.x, hitPosition.y, hitPosition.z)
                 effect.dist = projectile.pulseDistance
             end
-            -- Damage the contact actually struck; shields absorb first.
+            -- Damage the contact actually struck; shields absorb first, armor mitigates hull.
             local impactHealth = bestHitEntity
-                and bestHitEntity:get(require("Modules.Core.Components").Health)
+                and bestHitEntity:get(CoreComponents.Health)
             if impactHealth then
-                local defense = bestHitEntity:get(
-                    require("Modules.Constructs.Components").Defense)
+                local defense = bestHitEntity:get(constructComps.Defense)
                 local totalDamage = component:getDamage()
+                local hullDamage = totalDamage
                 local absorbed = 0
                 local wasAlive = not impactHealth:isDestroyed()
                 if defense then
-                    absorbed = math.min(defense:getCurrentShield(), totalDamage)
-                    defense:setCurrentShield(defense:getCurrentShield() - absorbed)
+                    hullDamage, absorbed = defense:applyDamage(totalDamage)
                 end
-                local remaining = totalDamage - absorbed
-                if remaining > 0 then
-                    self:applyDamage(component, impactHealth, remaining)
+                if hullDamage > 0 then
+                    self:applyDamage(component, impactHealth, hullDamage)
                 end
                 -- Who hit what, and whether this was the killing blow (CombatLog)
                 if wasAlive and state.reportDamage then
-                    state:reportDamage(bestHitEntity, totalDamage, remaining, impactHealth:isDestroyed(),
+                    state:reportDamage(bestHitEntity, totalDamage, hullDamage, impactHealth:isDestroyed(),
                         projectile.mountId)
                 end
                 -- Impact effect: shield shimmer vs hull strike,
@@ -394,17 +397,25 @@ end
 function ProjectileSystem:applyImpact(state, projectile, hit, deferTargetDestroyed)
     assert(state and projectile and projectile.component and hit and hit.position)
     local component = projectile.component
-    local health = component.targetEntity
-        and component.targetEntity.isValid
-        and component.targetEntity:isValid()
-        and component.targetEntity:get(require("Modules.Core.Components").Health)
-    local wasAlive = health and not health:isDestroyed()
-    if not health or not self:applyDamage(projectile.component, health) then
+    local target = component.targetEntity
+    local health = target
+        and target.isValid
+        and target:isValid()
+        and target:get(CoreComponents.Health)
+    if not health or health:isDestroyed() then
         return false
     end
-    if wasAlive and state.reportDamage then
-        local damage = projectile.component:getDamage()
-        state:reportDamage(component.targetEntity, damage, damage, health:isDestroyed(),
+    local totalDamage = component:getDamage()
+    local hullDamage = totalDamage
+    local defense = target:get(getConstructComponents().Defense)
+    if defense then
+        hullDamage = defense:applyDamage(totalDamage)
+    end
+    if hullDamage > 0 and not self:applyDamage(component, health, hullDamage) then
+        return false
+    end
+    if state.reportDamage then
+        state:reportDamage(target, totalDamage, hullDamage, health:isDestroyed(),
             projectile.mountId)
     end
 

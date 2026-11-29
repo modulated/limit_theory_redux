@@ -148,8 +148,7 @@ impl UIRendererLayer {
     }
 
     fn draw_text(r: &mut Renderer, text: &UIRendererText) {
-        #[allow(unsafe_code)] // TODO: remove
-        let font = unsafe { &*text.font };
+        let font = &text.font;
         let (x, y) = (text.pos.x, text.pos.y);
         match &text.outline {
             Some(o) => font.draw_outlined(r, &text.text, x, y, &text.color, &o.outline, &o.halo),

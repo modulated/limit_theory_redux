@@ -69,6 +69,26 @@ function DefenseComponent:setShieldRegen(value)
     self._shieldRegen = value
 end
 
+-- DAMAGE MITIGATION
+--- Absorb incoming damage with shields first, then mitigate remaining hull
+--- damage using armor. Returns `(hullDamage, shieldAbsorbed)`.
+---@param damage number
+---@return number hullDamage, number absorbed
+function DefenseComponent:applyDamage(damage)
+    if not damage or damage <= 0 then
+        return 0, 0
+    end
+    local absorbed = math.min(self._currentShield, damage)
+    self:setCurrentShield(self._currentShield - absorbed)
+    local remaining = damage - absorbed
+    if remaining <= 0 then
+        return 0, absorbed
+    end
+    local armor = math.max(0, self._armor or 0)
+    local hullDamage = remaining * (10 / (10 + armor))
+    return hullDamage, absorbed
+end
+
 -- REGEN
 ---Advance shield recharge. Minimal per-tick state transition owned by the
 ---component; host states call this from their defense/regen update stage.

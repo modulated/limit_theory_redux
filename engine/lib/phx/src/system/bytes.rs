@@ -95,18 +95,32 @@ impl Bytes {
             Compression::default(),
         );
         if let Err(e) = encoder.write_all(self.cursor.get_ref().as_slice()) {
-            panic!("Bytes::compress: Encoding failed: {e}");
+            tracing::error!("Bytes::compress: Encoding failed: {e}");
+            return Bytes::new(0);
         }
-        Bytes::from_vec(encoder.finish().unwrap())
+        match encoder.finish() {
+            Ok(data) => Bytes::from_vec(data),
+            Err(e) => {
+                tracing::error!("Bytes::compress: Finish failed: {e}");
+                Bytes::new(0)
+            }
+        }
     }
 
     // TODO: Use Result<T>
     pub fn decompress(&self) -> Bytes {
         let mut decoder = ZlibDecoder::new(Vec::with_capacity(self.len() as usize));
         if let Err(e) = decoder.write_all(self.cursor.get_ref().as_slice()) {
-            panic!("Bytes::compress: Encoding failed: {e}");
+            tracing::error!("Bytes::decompress: Decoding failed: {e}");
+            return Bytes::new(0);
         }
-        Bytes::from_vec(decoder.finish().unwrap())
+        match decoder.finish() {
+            Ok(data) => Bytes::from_vec(data),
+            Err(e) => {
+                tracing::error!("Bytes::decompress: Finish failed: {e}");
+                Bytes::new(0)
+            }
+        }
     }
 
     pub fn save(&self, path: &str) {

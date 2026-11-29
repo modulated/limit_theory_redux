@@ -322,20 +322,26 @@ impl WgpuCommandExecutor {
         self.ensure_backbuffer();
 
         let present_started = Instant::now();
+        let mut need_reconfigure = false;
         let frame = self
             .surface
             .as_ref()
             .and_then(|surface| match surface.get_current_texture() {
-                wgpu::CurrentSurfaceTexture::Success(frame)
-                | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => Some(frame),
+                wgpu::CurrentSurfaceTexture::Success(frame) => Some(frame),
+                wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                    need_reconfigure = true;
+                    Some(frame)
+                }
                 wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                    Some(None).flatten()
+                    need_reconfigure = true;
+                    None
                 }
                 _ => None,
             });
         // An outdated or lost swapchain is reconfigured and the frame skipped.
-        if frame.is_none() && self.surface.is_some() {
+        if frame.is_none() && need_reconfigure && self.surface.is_some() {
             self.reconfigure_surface();
+            need_reconfigure = false;
         }
         if let Some(frame) = frame {
             let format = frame.texture.format();
@@ -376,6 +382,9 @@ impl WgpuCommandExecutor {
             }
             self.queue.submit([encoder.finish()]);
             self.queue.present(frame);
+        }
+        if need_reconfigure && self.surface.is_some() {
+            self.reconfigure_surface();
         }
         let present_wait_us = present_started.elapsed().as_micros() as u64;
 

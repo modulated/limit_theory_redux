@@ -3,13 +3,17 @@ local Map = Class("Map", function(self, ctor)
 end)
 
 function Map.__index(t, k)
+    local method = rawget(Map, k)
+    if method ~= nil then
+        return method
+    end
     t[k] = t.__ctor()
     return t[k]
 end
 
 -- Return a shallow copy of the map
 function Map:clone()
-    local clone = Map()
+    local clone = Map(self.__ctor)
     for k, v in pairs(self) do clone[k] = v end
     return clone
 end

@@ -31,6 +31,9 @@ function MarketEvents:reset()
     self.nextId = 1
     self.timer = nil
     self.lastAt = nil
+    self.now = nil
+    self.liveSystem = nil
+    self.liveChanged = nil
 end
 
 --- How strongly an event is felt at `now`: 0 before and after, 1 in its
@@ -196,7 +199,7 @@ function MarketEvents:snapshot()
         out[#out + 1] = { id = e.id, kind = e.kind, systemId = e.systemId, items = items, factor = e.factor,
             startsAt = e.startsAt, endsAt = e.endsAt, title = e.title, text = e.text }
     end
-    return { events = out, nextId = self.nextId, timer = self.timer }
+    return { events = out, nextId = self.nextId, timer = self.timer, now = self.now, liveSystem = self.liveSystem }
 end
 
 function MarketEvents:restore(state)
@@ -204,6 +207,8 @@ function MarketEvents:restore(state)
     if not state then return end
     self.nextId = tonumber(state.nextId) or 1
     self.timer = tonumber(state.timer)
+    self.now = tonumber(state.now)
+    self.liveSystem = tonumber(state.liveSystem)
     for _, e in ipairs(state.events or {}) do
         local items = {}
         for _, id in ipairs(e.items or {}) do items[tonumber(id)] = true end

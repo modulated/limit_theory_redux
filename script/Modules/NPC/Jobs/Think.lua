@@ -70,6 +70,8 @@ end
 ---@return table|nil {x, y, z}
 function Think.lurkSpot(places, rng)
     local CelestialComponents = require("Modules.CelestialObjects.Components")
+    local CoreComponents = require("Modules.Core.Components")
+    local PhysicsComponents = require("Modules.Physics.Components")
     local belts = places.belts or {}
     if #belts == 0 then return nil end
     for _ = 1, 3 do
@@ -78,7 +80,21 @@ function Think.lurkSpot(places, rng)
         local rocks = cmp and cmp:getAsteroidData()
         if rocks and #rocks > 0 then
             local a = rocks[rng:getInt(1, #rocks)]
-            if a and a.px then return { x = a.px, y = a.py, z = a.pz } end
+            if a and a.px then
+                -- Ring asteroid positions are relative to the parent planet's origin
+                local origin = belt
+                local parentCmp = belt:get(CoreComponents.Parent)
+                if parentCmp then
+                    local p = parentCmp:getParent()
+                    if p and p:get(PhysicsComponents.Transform) then origin = p end
+                end
+                local t = origin:get(PhysicsComponents.Transform)
+                local pos = t and t:getPos()
+                if pos then
+                    return { x = pos.x + a.px, y = pos.y + a.py, z = pos.z + a.pz }
+                end
+                return { x = a.px, y = a.py, z = a.pz }
+            end
         end
     end
     return nil

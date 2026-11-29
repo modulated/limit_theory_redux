@@ -68,11 +68,16 @@ pub unsafe extern "C" fn MemPool_Create(cellSize: u32, blockSize: u32) -> *mut M
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn MemPool_CreateAuto(elemSize: u32) -> *mut MemPool {
-    unsafe { MemPool_Create(elemSize, (0x1000_u32).wrapping_div(elemSize)) }
+    let elem = elemSize.max(1);
+    let block_size = (0x1000_u32 / elem).max(1);
+    unsafe { MemPool_Create(elem, block_size) }
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn MemPool_Free(this: *mut MemPool) {
+    if this.is_null() {
+        return;
+    }
     unsafe {
         let mut i: u16 = 0;
         while (i as i32) < (*this).blockCount as i32 {
@@ -80,6 +85,7 @@ pub unsafe extern "C" fn MemPool_Free(this: *mut MemPool) {
             i = i.wrapping_add(1);
         }
         mem_free((*this).blocks as *const _);
+        mem_free(this as *const _);
     }
 }
 

@@ -150,10 +150,17 @@ impl<IN: Send + 'static, OUT: Send + 'static> Worker<IN, OUT> {
 
     /// Get result from the worker thread if any. Never blocks.
     pub fn recv(&mut self) -> Result<Option<(TaskId, OUT)>, TaskQueueError> {
-        match self.out_receiver.try_recv() {
-            Ok(out_data) => Ok(self.handle_out_data(out_data)),
-            Err(TryRecvError::Empty) => Ok(None),
-            Err(TryRecvError::Disconnected) => Err(self.disconnected_error()),
+        loop {
+            match self.out_receiver.try_recv() {
+                Ok(out_data) => {
+                    if let Some(res) = self.handle_out_data(out_data) {
+                        return Ok(Some(res));
+                    }
+                    // Pong carries no task result: drain until Data or Empty.
+                }
+                Err(TryRecvError::Empty) => return Ok(None),
+                Err(TryRecvError::Disconnected) => return Err(self.disconnected_error()),
+            }
         }
     }
 

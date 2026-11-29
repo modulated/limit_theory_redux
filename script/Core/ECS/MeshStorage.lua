@@ -51,12 +51,11 @@ end
 ---@param seed integer
 ---@return boolean wasSuccessful
 function MeshStorage:dropMesh(meshType, seed)
-    local mesh = self.meshes[meshType][seed]
+    local bucket = self.meshes[meshType]
+    local mesh = bucket and bucket[seed]
 
     if mesh then
-        --TODO: Verify this properly cleans up data
-        mesh:free()
-        self.meshes[meshType][seed] = nil
+        bucket[seed] = nil
         return true
     end
     return false

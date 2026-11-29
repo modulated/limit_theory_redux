@@ -162,7 +162,7 @@ impl UIRenderer {
         let id = self.texts.len().into();
         self.texts.push(UIRendererText {
             pos,
-            font: font as _,
+            font: font.clone(),
             text: text.into(),
             color,
             outline,

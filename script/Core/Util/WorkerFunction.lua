@@ -25,9 +25,9 @@ function WorkerFunction.Create(f)
         end
         -- 'forget' about payload before sending it to the Rust
         ffi.gc(outPayloadPtr, nil)
-        -- cast payload pointer to number to be sent to Rust
-        local outPayload = tonumber(ffi.cast("uintptr_t", outPayloadPtr))
-        return outPayload
+        -- encode exact 64-bit pointer bytes (avoiding f64 53-bit truncation)
+        local ptrBuf = ffi.new("uintptr_t[1]", ffi.cast("uintptr_t", outPayloadPtr))
+        return ffi.string(ptrBuf, ffi.sizeof("uintptr_t"))
     end
 end
 

@@ -54,48 +54,22 @@ pub fn approximately_equal(x: f32, y: f32) -> bool {
 
 #[inline]
 pub fn validatef(x: f32) -> Error {
-    // TODO: this condition is always true, what is the point in it? Bad conversion from C?
-    let classification = if std::mem::size_of::<f32>() == std::mem::size_of::<f32>() {
-        f32::classify(x) as u32
-    } else if std::mem::size_of::<f32>() == std::mem::size_of::<f64>() {
-        f64::classify(x as f64) as u32
-    } else {
-        3
-    };
-    match classification {
-        1 => return 0x20 as Error,
-        2 => return 0x4 as Error,
-        3 | 4 => return 0 as Error,
-        5 => {}
-        _ => {
-            panic!("validatef: Unhandled case: {classification}");
-        }
+    match x.classify() {
+        std::num::FpCategory::Nan => 0x20 as Error,
+        std::num::FpCategory::Infinite => 0x4 as Error,
+        std::num::FpCategory::Zero
+        | std::num::FpCategory::Subnormal
+        | std::num::FpCategory::Normal => 0 as Error,
     }
-    0 as Error
 }
 
 #[inline]
 pub fn validate_f64(x: f64) -> Error {
-    // TODO: this condition is always false, what is the point in it? Bad conversion from C?
-    let classification = if std::mem::size_of::<f64>() as libc::c_ulong
-        == std::mem::size_of::<f32>() as libc::c_ulong
-    {
-        f32::classify(x as f32) as u32
-    } else if std::mem::size_of::<f64>() as libc::c_ulong
-        == std::mem::size_of::<f64>() as libc::c_ulong
-    {
-        f64::classify(x) as u32
-    } else {
-        3
-    };
-    match classification {
-        1 => 0x20 as Error,
-        2 => 0x4 as Error,
-        3 | 4 => 0 as Error,
-        5 => 0x8 as Error,
-        _ => {
-            panic!("validate_f64: Unhandled case: {classification}");
-        }
+    match x.classify() {
+        std::num::FpCategory::Nan => 0x20 as Error,
+        std::num::FpCategory::Infinite => 0x4 as Error,
+        std::num::FpCategory::Subnormal => 0x8 as Error,
+        std::num::FpCategory::Zero | std::num::FpCategory::Normal => 0 as Error,
     }
 }
 

@@ -21,6 +21,14 @@ pub struct SoundInstance {
 }
 
 impl SoundInstance {
+    pub fn silent(init_volume: f64) -> Self {
+        Self {
+            handle: None,
+            volume: init_volume,
+            emitter_info: None,
+        }
+    }
+
     pub fn new(
         handle: StaticSoundHandle,
         init_volume: f64,

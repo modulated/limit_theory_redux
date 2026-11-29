@@ -357,22 +357,29 @@ impl WgpuCommandExecutor {
             || self
                 .features
                 .contains(wgpu::Features::FLOAT32_FILTERABLE | wgpu::Features::FLOAT32_BLENDABLE);
+        let norm16 = self
+            .features
+            .contains(wgpu::Features::TEXTURE_FORMAT_16BIT_NORM);
         let (f, bpp) = match desc.format {
             TexFormat::R8 => (F::R8Unorm, 1),
-            TexFormat::R16 => (F::R16Unorm, 2),
+            TexFormat::R16 if norm16 => (F::R16Unorm, 2),
+            TexFormat::R16 => (F::R16Float, 2),
             TexFormat::R16F => (F::R16Float, 2),
             TexFormat::R32F if native32 => (F::R32Float, 4),
-            TexFormat::R32F => (F::Rgba16Float, 4),
+            TexFormat::R32F => (F::Rgba16Float, 8),
             TexFormat::RG8 => (F::Rg8Unorm, 2),
-            TexFormat::RG16 => (F::Rg16Unorm, 4),
+            TexFormat::RG16 if norm16 => (F::Rg16Unorm, 4),
+            TexFormat::RG16 => (F::Rg16Float, 4),
             TexFormat::RG16F => (F::Rg16Float, 4),
-            TexFormat::RG32F => (F::Rg32Float, 8),
+            TexFormat::RG32F if native32 => (F::Rg32Float, 8),
+            TexFormat::RG32F => (F::Rgba16Float, 8),
             TexFormat::RGBA8 => (F::Rgba8Unorm, 4),
-            TexFormat::RGBA16 => (F::Rgba16Unorm, 8),
+            TexFormat::RGBA16 if norm16 => (F::Rgba16Unorm, 8),
+            TexFormat::RGBA16 => (F::Rgba16Float, 8),
             TexFormat::RGBA16F => (F::Rgba16Float, 8),
             TexFormat::RGBA32F if native32 => (F::Rgba32Float, 16),
-            TexFormat::RGBA32F => (F::Rgba16Float, 16),
-            TexFormat::Depth16 => (F::Depth16Unorm, 4),
+            TexFormat::RGBA32F => (F::Rgba16Float, 8),
+            TexFormat::Depth16 => (F::Depth16Unorm, 2),
             TexFormat::Depth24 => (F::Depth24Plus, 4),
             TexFormat::Depth32F => (F::Depth32Float, 4),
         };
@@ -496,9 +503,24 @@ impl WgpuCommandExecutor {
     pub(super) fn cmd_destroy_resources(&mut self, ids: &[ResourceId]) {
         for id in ids {
             self.resources.remove(id);
+            self.generations.remove(id);
         }
         self.views
             .retain(|key, _| !ids.iter().any(|id| id.0 == key.tex));
+        self.fs_clamped
+            .retain(|(shader, _, _), _| !ids.contains(shader));
+        let mut dead_pipelines = Vec::new();
+        self.pipeline_descs.retain(|pid, desc| {
+            let dead = ids.contains(&desc.shader);
+            if dead {
+                dead_pipelines.push(*pid);
+            }
+            !dead
+        });
+        if !dead_pipelines.is_empty() {
+            self.variants
+                .retain(|key, _| !dead_pipelines.contains(&key.pipeline));
+        }
     }
 
     pub(super) fn cmd_create_pipeline(&mut self, id: PipelineId, desc: &PipelineDesc) {

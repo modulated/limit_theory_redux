@@ -331,9 +331,18 @@ function ContractBoard:update(game, dt)
         if left <= 0 then
             table.remove(self.contracts, i)
             if k.kind == "courier" then
-                -- The cargo is no longer theirs to deliver
+                -- The cargo is no longer theirs to deliver (check hold and station hangars)
+                local need = k.units
                 local hold = PlayerCargo:get()
-                hold:remove(k.itemId, k.units)
+                need = need - hold:remove(k.itemId, need)
+                if need > 0 then
+                    for _, rec in pairs(PlayerFactories.stations or {}) do
+                        if rec.hangar then
+                            need = need - rec.hangar:remove(k.itemId, need)
+                            if need <= 0 then break end
+                        end
+                    end
+                end
                 out[#out + 1] = { text = string.format("Courier contract to %s failed: the deposit of %s is forfeit.",
                     k.destLabel or "?", PlayerWallet.format(k.collateral or 0)), color = { 1.0, 0.45, 0.35 } }
             elseif k.kind == "escort" then

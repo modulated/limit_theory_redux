@@ -102,6 +102,8 @@ end
 --- go on: `leaveSystem`).
 function BountyBoard:resetSystem()
     self.offers = {}
+    self.drawnSystem = nil
+    self.drawnAt = nil
 end
 
 ------------------------------------------------------------------------------
@@ -177,6 +179,13 @@ BountyBoard.systemName = systemName
 function BountyBoard:refresh(game)
     if not game.npcs or not game.npcs.places then return end
     local c = cfg()
+    local here = game.currentSystemId
+    local now = game.simTime or 0
+    if self.drawnSystem == here and self.drawnAt and (now - self.drawnAt) < (c.refresh or 300) then
+        return
+    end
+    self.drawnSystem = here
+    self.drawnAt = now
 
     -- A nemesis, if one is not already posted or hunted here
     if #self.offers < c.maxOffers and random():getUniform() < (c.nemesisPostChance or 0.5) then
@@ -185,15 +194,15 @@ function BountyBoard:refresh(game)
             for _, o in ipairs(self.offers) do if o.callsign == name then busy = true end end
             for _, k in ipairs(self.contracts) do if k.callsign == name then busy = true end end
             if not busy and not n.posted then
-                n.posted = true -- once per system visit
-                self:post(game, n.tier, name, n)
+                if self:post(game, n.tier, name, n) then
+                    n.posted = true -- once per system visit
+                end
                 break
             end
         end
     end
     -- The rest: here, or a system within reach of here, of the tiers that
     -- system posts
-    local here = game.currentSystemId
     local nearby = BountyBoard.within(game.galaxy, here, c.postRange or 0)
     local away = {}
     for _, id in ipairs(nearby) do if id ~= here then away[#away + 1] = id end end
@@ -365,6 +374,9 @@ function BountyBoard:update(game, dt)
                                 k.systemId = options[random():getInt(1, #options)]
                                 k.systemName = systemName(game, k.systemId)
                                 k.spot = nil
+                                if k.systemId == game.currentSystemId and game.npcs then
+                                    self:enterSystem(game)
+                                end
                                 out[#out + 1] = { text = string.format("Word is '%s' has moved on to %s.", k.callsign,
                                     k.systemName), color = { 1.0, 0.82, 0.4 } }
                             end

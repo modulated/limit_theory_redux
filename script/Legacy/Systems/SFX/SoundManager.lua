@@ -19,9 +19,12 @@ function SoundManager:registerEvents()
 end
 
 function SoundManager:canSoundPlay(soundGroup)
-    if (not self.groups[soundGroup] or
-            #self.groups[soundGroup] < Enums.SoundGroupLimits[soundGroup]) and
-        GameState.audio.soundEnabled then
+    if not GameState.audio.soundEnabled then
+        return false
+    end
+
+    if not self.groups[soundGroup] or
+            #self.groups[soundGroup] < Enums.SoundGroupLimits[soundGroup] then
         return true
     end
 
@@ -56,9 +59,10 @@ end
 function SoundManager:addInstance(instance, soundGroup)
     if not instance then
         Log.Error("Sound instance is nil")
+        return
     end
 
-    if self.groups[soundGroup] and #self.groups[soundGroup] > Enums.SoundGroupLimits[soundGroup] then
+    if self.groups[soundGroup] and #self.groups[soundGroup] >= Enums.SoundGroupLimits[soundGroup] then
         instance:stop()
         instance:freeEmitter()
         Log.Warn("Cannot play sound as it would exceed group limits")
@@ -69,10 +73,10 @@ function SoundManager:addInstance(instance, soundGroup)
 end
 
 function SoundManager:getSoundsPlaying(soundGroup)
-    if self.groups[soundGroup] and #self.groups[soundGroup] < Enums.SoundGroupLimits[soundGroup] then
+    if self.groups[soundGroup] then
         return #self.groups[soundGroup]
     end
-    return nil
+    return 0
 end
 
 function SoundManager:onPostRender(dt)
@@ -80,7 +84,8 @@ function SoundManager:onPostRender(dt)
     if self.lastClean:getElapsed() > CLEAN_EVERY_S then
         local instanceCount = 0
         for _, soundGroup in ipairs(self.groups) do
-            for index, soundInstance in ipairs(soundGroup) do
+            for index = #soundGroup, 1, -1 do
+                local soundInstance = soundGroup[index]
                 if not soundInstance:isPlaying() then
                     instanceCount = instanceCount + 1
                     soundInstance:freeEmitter()

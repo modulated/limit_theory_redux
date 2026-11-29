@@ -190,9 +190,15 @@ impl Engine {
     }
 
     pub fn call_lua(&self, func_name: &str) -> Result<(), mlua::Error> {
-        CURRENT_LUA_CTX.with_borrow_mut(|v| *v = Some(self.lua.clone()));
+        Self::call_lua_with(&self.lua, func_name)
+    }
 
-        let lua = self.lua.as_ref();
+    /// Invoke a global Lua function without holding a borrow on `Engine`,
+    /// so Lua callbacks into `Engine_*` FFI functions do not alias `&mut Engine`.
+    pub fn call_lua_with(lua_ref: &Rf<Lua>, func_name: &str) -> Result<(), mlua::Error> {
+        CURRENT_LUA_CTX.with_borrow_mut(|v| *v = Some(lua_ref.clone()));
+
+        let lua = lua_ref.as_ref();
         let lua_func: Function = lua
             .globals()
             .get(func_name)
@@ -249,26 +255,32 @@ impl Engine {
                         .winit_window
                         .window()
                         .current_monitor()
-                        .unwrap_or_else(|| self.winit_window.window().primary_monitor().unwrap());
-                    let videomode = get_best_videomode(&monitor);
-                    self.winit_window
-                        .window()
-                        .set_fullscreen(Some(winit::window::Fullscreen::Exclusive(videomode)));
+                        .or_else(|| self.winit_window.window().primary_monitor());
+                    let fullscreen = monitor
+                        .as_ref()
+                        .and_then(get_best_videomode)
+                        .map(winit::window::Fullscreen::Exclusive)
+                        .unwrap_or_else(|| winit::window::Fullscreen::Borderless(monitor));
+                    self.winit_window.window().set_fullscreen(Some(fullscreen));
                 }
                 WindowMode::SizedFullscreen => {
                     let monitor = self
                         .winit_window
                         .window()
                         .current_monitor()
-                        .unwrap_or_else(|| self.winit_window.window().primary_monitor().unwrap());
-                    let videomode = get_fitting_videomode(
-                        &monitor,
-                        self.window.width() as u32,
-                        self.window.height() as u32,
-                    );
-                    self.winit_window
-                        .window()
-                        .set_fullscreen(Some(winit::window::Fullscreen::Exclusive(videomode)));
+                        .or_else(|| self.winit_window.window().primary_monitor());
+                    let fullscreen = monitor
+                        .as_ref()
+                        .and_then(|m| {
+                            get_fitting_videomode(
+                                m,
+                                self.window.width() as u32,
+                                self.window.height() as u32,
+                            )
+                        })
+                        .map(winit::window::Fullscreen::Exclusive)
+                        .unwrap_or_else(|| winit::window::Fullscreen::Borderless(monitor));
+                    self.winit_window.window().set_fullscreen(Some(fullscreen));
                 }
                 WindowMode::Windowed => {
                     self.winit_window.window().set_fullscreen(None);

@@ -24,7 +24,7 @@ impl<const N: usize> ButtonState<N> {
 
             true
         } else {
-            true // TODO: wrong index. Return an error/panic?
+            false // TODO: wrong index. Return an error/panic?
         }
     }
 

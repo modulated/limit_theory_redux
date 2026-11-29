@@ -432,6 +432,7 @@ end
 --- End the game in progress: its systems stop and its scene goes. What
 --- follows is the main menu, or (loading a save) another game.
 function LimitTheoryRedux:endGame()
+    self.docked = nil
     self:closePauseMenu()
 
     if self._simTunnel then
@@ -3880,6 +3881,8 @@ function LimitTheoryRedux:destroyScene(keepShip)
     self.gateWatch = nil
     self.starSystem = nil
 
+    AsteroidFieldSystem:cleanup(self.world)
+
     if self.universe then
         Registry:destroyEntity(self.universe, Enums.Registry.EntityDestroyMode.DestroyChildren)
         self.universe = nil
@@ -3899,7 +3902,7 @@ function LimitTheoryRedux:destroyScene(keepShip)
     self.labeledEntities = {}
     self.starEntity = nil
     self.beltEntities = {}
-    AsteroidFieldSystem:cleanup(self.world)
+    self.surveyedRocks = {}
 
     releaseGpuMemory()
 end

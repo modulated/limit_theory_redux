@@ -21,6 +21,15 @@ function AutoPilotSystem:engageEntity(shipEntity, targetEntity, arrivalRange)
     ap:setArrivalRange(arrivalRange or cfg.arrivalRange or 500)
     -- A range the caller asked for (docking, deploying) is where it stops
     ap._requestedArrival = arrivalRange
+    ap._parentEntity = nil
+    ap._localOffsetX = nil
+    ap._localOffsetZ = nil
+    ap._prevTargetPos = nil
+    ap._detourBody = nil
+    ap._detourAxis = nil
+    ap.targetVelX = 0
+    ap.targetVelY = 0
+    ap.targetVelZ = 0
     ap:setElapsed(0)
     Log.Info("AutoPilot: engaged to %s", tostring(targetEntity))
 end
@@ -46,6 +55,12 @@ function AutoPilotSystem:engagePosition(shipEntity, pos, arrivalRange, parentEnt
     ap._parentEntity = parentEntity
     ap._localOffsetX = localOffsetX
     ap._localOffsetZ = localOffsetZ
+    ap._prevTargetPos = nil
+    ap._detourBody = nil
+    ap._detourAxis = nil
+    ap.targetVelX = 0
+    ap.targetVelY = 0
+    ap.targetVelZ = 0
     Log.Info("AutoPilot: engaged to position")
 end
 
@@ -61,6 +76,16 @@ function AutoPilotSystem:disengage(shipEntity)
     ap:setActive(false)
     ap:setTargetEntity(nil)
     ap:setTargetPos(nil)
+    ap._requestedArrival = nil
+    ap._parentEntity = nil
+    ap._localOffsetX = nil
+    ap._localOffsetZ = nil
+    ap._prevTargetPos = nil
+    ap._detourBody = nil
+    ap._detourAxis = nil
+    ap.targetVelX = 0
+    ap.targetVelY = 0
+    ap.targetVelZ = 0
     ap:setElapsed(0)
 
     -- Reset travel drive through component

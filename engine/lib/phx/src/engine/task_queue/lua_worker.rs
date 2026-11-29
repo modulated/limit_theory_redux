@@ -78,10 +78,9 @@ pub fn lua_worker_body(
 fn run_task(safe_run: &Function, data: Payload) -> LuaTaskOutput {
     // Ownership of the input payload moves to the script, which frees it:
     // `WorkerFunction.Create` hands it to the Lua GC before the task runs, so
-    // an error in the task still frees it. A `Run` written without
-    // `WorkerFunction` that raises before taking ownership leaks the input
-    // (the engine cannot free it then: the script may already have).
-    let in_ptr = Box::into_raw(Box::new(data)) as usize;
+    // an error in the task still frees it. Passed as LightUserData to preserve
+    // full 64-bit pointer precision (LuaJIT numbers are f64 with 53-bit ints).
+    let in_ptr = mlua::LightUserData(Box::into_raw(Box::new(data)).cast());
 
     let (ok, value): (bool, Value) = safe_run
         .call(in_ptr)
@@ -96,6 +95,17 @@ fn run_task(safe_run: &Function, data: Payload) -> LuaTaskOutput {
 
     let ptr = match value {
         Value::Nil => return Ok(None),
+        Value::LightUserData(lud) => lud.0 as usize,
+        Value::String(s) => {
+            let bytes = s.as_bytes();
+            let Ok(raw) = <[u8; std::mem::size_of::<usize>()]>::try_from(&*bytes) else {
+                return Err(format!(
+                    "Worker function returned invalid pointer byte length: {}",
+                    bytes.len()
+                ));
+            };
+            usize::from_ne_bytes(raw)
+        }
         Value::Integer(i) => i as usize,
         Value::Number(n) => n as usize,
         other => {
@@ -133,11 +143,14 @@ mod tests {
 
     /// `mk_payload(n)` builds an I64 payload, `take_payload(ptr)` consumes one and returns its value.
     fn setup(lua: &Lua) -> mlua::Result<()> {
-        let mk =
-            lua.create_function(|_, n: i64| Ok(Box::into_raw(Box::new(Payload::I64(n))) as usize))?;
-        let take = lua.create_function(|_, p: usize| {
+        let mk = lua.create_function(|_, n: i64| {
+            Ok(mlua::LightUserData(
+                Box::into_raw(Box::new(Payload::I64(n))).cast(),
+            ))
+        })?;
+        let take = lua.create_function(|_, p: mlua::LightUserData| {
             #[allow(unsafe_code)]
-            let b = unsafe { Box::from_raw(p as *mut Payload) };
+            let b = unsafe { Box::from_raw(p.0.cast::<Payload>()) };
             match *b {
                 Payload::I64(v) => Ok(v),
                 _ => Ok(-1),

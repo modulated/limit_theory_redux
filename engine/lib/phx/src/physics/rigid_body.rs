@@ -173,8 +173,8 @@ impl RigidBody {
         // Remove this collider.
         self.remove_collider_from_world();
 
-        // Remove the rigid body if this is a parent.
-        if self.is_parent() {
+        // Remove the rigid body if this body owns one (standalone or parent).
+        if !self.is_child() && self.rigid_body.is_added() {
             self.rigid_body.set_removed(|handle, w| {
                 w.rigid_bodies
                     .remove(
@@ -516,7 +516,7 @@ impl RigidBody {
         }
 
         let (collider_handle, world) = self.collider.added_as_ref().unwrap();
-        let w = &mut *world.as_mut();
+        let w = world.as_ref();
 
         // Get AABB of the main collider.
         let mut aabb = w.get(*collider_handle).compute_aabb();
@@ -559,7 +559,7 @@ impl RigidBody {
         }
 
         let (collider_handle, world) = self.collider.added_as_ref().unwrap();
-        let w = &mut *world.as_mut();
+        let w = world.as_ref();
 
         // Get AABB of the main collider.
         let mut aabb = w.get(*collider_handle).shape().compute_local_aabb();
@@ -815,11 +815,15 @@ impl RigidBody {
     /// multiplied such that they retain the same relative position. Child
     /// scale is not affected by parent scale (i.e. it is not inherited).
     pub fn set_scale(&mut self, scale: f32) {
-        if scale == self.shape_scale {
+        if scale == self.shape_scale || scale <= 0.0 || !scale.is_finite() {
             return;
         }
 
-        let scale_ratio = scale / self.shape_scale;
+        let scale_ratio = if self.shape_scale > 0.0 {
+            scale / self.shape_scale
+        } else {
+            1.0
+        };
 
         // Update shape.
         self.shape_scale = scale;
@@ -850,6 +854,45 @@ impl RigidBody {
 
     pub fn is_sleeping(&self) -> bool {
         self.rigid_body.as_ref().is_sleeping()
+    }
+}
+
+impl Drop for RigidBody {
+    fn drop(&mut self) {
+        // Detach triggers and children so no dangling parent pointers remain.
+        for mut trigger in std::mem::take(&mut self.triggers) {
+            unsafe { trigger.as_mut() }.detach_from_parent_drop();
+        }
+        for mut child in std::mem::take(&mut self.children) {
+            let child_ref = unsafe { child.as_mut() };
+            child_ref.parent = None;
+            child_ref.remove_collider_from_world();
+        }
+        // Unlink from our own parent if we are a child.
+        if let Some(mut parent) = self.parent.take() {
+            let self_ptr = NonNull::from(&*self);
+            unsafe { parent.rigid_body.as_mut() }
+                .children
+                .retain(|c| *c != self_ptr);
+        }
+        // Remove collider and rigid body from PhysicsWorld so user_data is never dangling.
+        self.remove_collider_from_world();
+        if self.rigid_body.is_added() {
+            let mut impulse_joints = rp::ImpulseJointSet::new();
+            let mut multibody_joints = rp::MultibodyJointSet::new();
+            self.rigid_body.set_removed(|handle, w| {
+                w.rigid_bodies
+                    .remove(
+                        handle,
+                        &mut w.island_manager,
+                        &mut w.colliders,
+                        &mut impulse_joints,
+                        &mut multibody_joints,
+                        false,
+                    )
+                    .unwrap()
+            });
+        }
     }
 }
 

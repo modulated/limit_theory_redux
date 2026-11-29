@@ -3,6 +3,7 @@
 ---Runs after ProjectileSystem in the tick order owned by the host state's
 ---Sim handler (see AIWeaponSystem.lua header).
 local CoreComponents = require("Modules.Core.Components")
+local ConstructComponents = require("Modules.Constructs.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
@@ -292,16 +293,14 @@ function BeamSystem:update(state, dt)
         if targetHealth and not targetHealth:isDestroyed()
             and damageDuration > 0 and hitValidated
         then
-            -- Defense shields absorb beam damage first; remainder burns hull.
-            local defense = target and target:get(
-                require("Modules.Constructs.Components").Defense) or nil
+            -- Defense shields absorb beam damage first; armor mitigates hull damage.
+            local defense = target and target:get(ConstructComponents.Defense) or nil
             local rawDamage = component.damagePerSecond * damageDuration
+            local hullDamage = rawDamage
             local absorbed = 0
             if defense then
-                absorbed = math.min(defense:getCurrentShield(), rawDamage)
-                defense:setCurrentShield(defense:getCurrentShield() - absorbed)
+                hullDamage, absorbed = defense:applyDamage(rawDamage)
             end
-            local hullDamage = rawDamage - absorbed
             if hullDamage > 0 then
                 targetHealth:setCurrentHealth(targetHealth:getCurrentHealth() - hullDamage)
             end

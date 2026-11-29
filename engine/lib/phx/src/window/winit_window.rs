@@ -26,17 +26,27 @@ impl WinitWindow {
                 winit::window::Fullscreen::Borderless(event_loop.primary_monitor()),
             )),
             WindowMode::Fullscreen => {
-                window_attributes.with_fullscreen(Some(winit::window::Fullscreen::Exclusive(
-                    get_best_videomode(&event_loop.primary_monitor().unwrap()),
-                )))
+                let fullscreen = event_loop
+                    .primary_monitor()
+                    .and_then(|m| get_best_videomode(&m))
+                    .map(winit::window::Fullscreen::Exclusive)
+                    .unwrap_or_else(|| {
+                        winit::window::Fullscreen::Borderless(event_loop.primary_monitor())
+                    });
+                window_attributes.with_fullscreen(Some(fullscreen))
             }
-            WindowMode::SizedFullscreen => window_attributes.with_fullscreen(Some(
-                winit::window::Fullscreen::Exclusive(get_fitting_videomode(
-                    &event_loop.primary_monitor().unwrap(),
-                    window.width() as u32,
-                    window.height() as u32,
-                )),
-            )),
+            WindowMode::SizedFullscreen => {
+                let fullscreen = event_loop
+                    .primary_monitor()
+                    .and_then(|m| {
+                        get_fitting_videomode(&m, window.width() as u32, window.height() as u32)
+                    })
+                    .map(winit::window::Fullscreen::Exclusive)
+                    .unwrap_or_else(|| {
+                        winit::window::Fullscreen::Borderless(event_loop.primary_monitor())
+                    });
+                window_attributes.with_fullscreen(Some(fullscreen))
+            }
             WindowMode::Windowed => {
                 if let Some(position) = winit_window_position(
                     &window.position,
@@ -138,7 +148,7 @@ pub fn get_fitting_videomode(
     monitor: &winit::monitor::MonitorHandle,
     width: u32,
     height: u32,
-) -> winit::monitor::VideoModeHandle {
+) -> Option<winit::monitor::VideoModeHandle> {
     let mut modes = monitor.video_modes().collect::<Vec<_>>();
 
     fn abs_diff(a: u32, b: u32) -> u32 {
@@ -163,7 +173,7 @@ pub fn get_fitting_videomode(
         }
     });
 
-    modes.first().unwrap().clone()
+    modes.first().cloned()
 }
 
 /// Gets the "best" videomode from a monitor.
@@ -171,7 +181,7 @@ pub fn get_fitting_videomode(
 /// The heuristic for "best" prioritizes width, height, and refresh rate in that order.
 pub fn get_best_videomode(
     monitor: &winit::monitor::MonitorHandle,
-) -> winit::monitor::VideoModeHandle {
+) -> Option<winit::monitor::VideoModeHandle> {
     let mut modes = monitor.video_modes().collect::<Vec<_>>();
     modes.sort_by(|a, b| {
         use std::cmp::Ordering::*;
@@ -186,7 +196,7 @@ pub fn get_best_videomode(
         }
     });
 
-    modes.first().unwrap().clone()
+    modes.first().cloned()
 }
 
 pub(crate) fn attempt_grab(winit_window: &winit::window::Window, grab_mode: CursorGrabMode) {

@@ -236,8 +236,9 @@ impl BspBuild {
             /* Try to split any polygons with more than 1 triangle */
             if !split_found {
                 let mut best_polygon_index = node_data.polygons.len();
-                let mut polygon_index = rng.get32().wrapping_rem(polygons_len as u32) as usize;
-                for _ in 0..polygons_len {
+                let start_index = rng.get32().wrapping_rem(polygons_len as u32) as usize;
+                for offset in 0..polygons_len {
+                    let polygon_index = (start_index + offset) % polygons_len;
                     let polygon = &mut node_data.polygons[polygon_index];
                     if polygon.flags as u8 & PolygonFlag::Decompose as u8 != 0 {
                         continue;
@@ -281,8 +282,6 @@ impl BspBuild {
                     if split_found {
                         break;
                     }
-                    //if (numToCheck == 0) break;
-                    polygon_index = (polygon_index + 1) % polygons_len;
                 }
 
                 if split_found {
@@ -303,8 +302,9 @@ impl BspBuild {
                     d: 0.,
                 };
                 let mut best_polygon_index = node_data.polygons.len();
-                let mut polygon_index = rng.get32().wrapping_rem(polygons_len as u32) as usize;
-                for _ in 0..polygons_len {
+                let start_index = rng.get32().wrapping_rem(polygons_len as u32) as usize;
+                for offset in 0..polygons_len {
+                    let polygon_index = (start_index + offset) % polygons_len;
                     if node_data.polygons[polygon_index].flags as u8 & PolygonFlag::EdgeSplit as u8
                         != 0
                     {
@@ -345,7 +345,6 @@ impl BspBuild {
                     if num_to_check == 0 {
                         break;
                     }
-                    polygon_index = (polygon_index + 1) % polygons_len;
                 }
 
                 if split_found {
@@ -441,6 +440,7 @@ impl BspBuild {
             match classification {
                 PolygonClassification::Coplanar => {
                     polygon.flags = polygon.flags as u8 | PolygonFlag::FaceSplit as u8;
+                    back_node_data.append_polygon(polygon);
                 }
                 PolygonClassification::Behind => back_node_data.append_polygon(polygon),
                 PolygonClassification::InFront => front_node_data.append_polygon(polygon),

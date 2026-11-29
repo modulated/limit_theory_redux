@@ -29,41 +29,43 @@ impl ApplicationHandler for MainLoop {
             event_loop.set_control_flow(ControlFlow::Poll);
             // We need the Engine type to have a stable pointer, so we construct it within `MainLoop` right away.
             self.engine = Some(Engine::new(event_loop, self.settings));
-            let engine = self.engine.as_mut().unwrap();
+            let lua_ref = {
+                let engine = self.engine.as_mut().unwrap();
+                let engine_ptr = engine as *const Engine as usize;
+                let lua_ref = engine.lua.clone();
+                {
+                    let lua = lua_ref.as_ref();
+                    let globals = lua.globals();
 
-            // Set engine pointer.
+                    globals.set("__debug__", cfg!(debug_assertions)).unwrap();
+                    globals.set("__embedded__", true).unwrap();
+                    globals.set("__checklevel__", 0 as u64).unwrap();
 
-            let lua = engine.lua.as_ref();
-            let globals = lua.globals();
+                    if !self.settings.app_name.is_empty() {
+                        globals
+                            .set("__app__", self.settings.app_name.clone())
+                            .unwrap();
+                    }
 
-            globals.set("__debug__", cfg!(debug_assertions)).unwrap();
-            globals.set("__embedded__", true).unwrap();
-            globals.set("__checklevel__", 0 as u64).unwrap();
+                    lua.load(&*self.settings.entry_point)
+                        .exec()
+                        .unwrap_or_else(|e| {
+                            panic!("Error executing the entry point script: {e}");
+                        });
 
-            if !self.settings.app_name.is_empty() {
-                globals
-                    .set("__app__", self.settings.app_name.clone())
-                    .unwrap();
-            }
+                    let set_engine_func: Function = globals.get("SetEngine").unwrap();
+                    set_engine_func.call::<()>(engine_ptr).unwrap_or_else(|e| {
+                        panic!("Error calling SetEngine: {e}");
+                    });
+                }
+                lua_ref
+            };
 
-            lua.load(&*self.settings.entry_point)
-                .exec()
-                .unwrap_or_else(|e| {
-                    panic!("Error executing the entry point script: {e}");
-                });
-
-            let set_engine_func: Function = globals.get("SetEngine").unwrap();
-            set_engine_func
-                .call::<()>(engine as *const Engine as usize)
-                .unwrap_or_else(|e| {
-                    panic!("Error calling SetEngine: {e}");
-                });
-
-            engine.call_lua("InitSystem").unwrap_or_else(|e| {
+            Engine::call_lua_with(&lua_ref, "InitSystem").unwrap_or_else(|e| {
                 panic!("Error calling InitSystem: {e}");
             });
 
-            engine.call_lua("AppInit").unwrap_or_else(|e| {
+            Engine::call_lua_with(&lua_ref, "AppInit").unwrap_or_else(|e| {
                 panic!("Error calling AppInit: {e}");
             });
         }
@@ -182,7 +184,7 @@ impl ApplicationHandler for MainLoop {
                     .to_logical(engine.window.resolution.scale_factor());
                 let (x, y) =
                     if touch.phase == TouchPhase::Started || touch.phase == TouchPhase::Moved {
-                        (location.x, location.x)
+                        (location.x, location.y)
                     } else {
                         (-1.0, -1.0) // TODO: special value for no touch?
                     };
@@ -199,6 +201,7 @@ impl ApplicationHandler for MainLoop {
 
                 let size = engine.winit_window.window().inner_size();
 
+                engine.window.resolution.set_scale_factor(scale_factor);
                 engine
                     .window
                     .resolution
@@ -297,32 +300,50 @@ impl ApplicationHandler for MainLoop {
         engine.window.state = Some(WindowState::Suspended);
     }
 
-    fn about_to_wait(&mut self, _: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let lua_ref = {
+            let Some(engine) = self.engine.as_mut() else {
+                return;
+            };
+
+            if engine.exit_app {
+                event_loop.exit();
+                return;
+            }
+
+            // If the window is hidden, we can now show it.
+            if !engine
+                .winit_window
+                .window()
+                .is_visible()
+                .unwrap_or_default()
+            {
+                engine.winit_window.window().set_visible(true);
+            }
+
+            // Load all gamepad events
+            engine.input.update_gamepad(|state| state.update());
+
+            // Tick operations
+            // A new frame for the fonts' line caches.
+            Font::next_frame();
+
+            engine.lua.clone()
+        };
+
+        // Dispatch engine events without holding `&mut Engine` across Lua FFI callbacks.
+        Engine::call_lua_with(&lua_ref, "AppEventLoop").unwrap_or_else(|e| {
+            panic!("Error calling AppEventLoop: {e}");
+        });
+
         let Some(engine) = self.engine.as_mut() else {
             return;
         };
 
-        // If the window is hidden, we can now show it.
-        if !engine
-            .winit_window
-            .window()
-            .is_visible()
-            .unwrap_or_default()
-        {
-            engine.winit_window.window().set_visible(true);
+        if engine.exit_app {
+            event_loop.exit();
+            return;
         }
-
-        // Load all gamepad events
-        engine.input.update_gamepad(|state| state.update());
-
-        // Tick operations
-        // A new frame for the fonts' line caches.
-        Font::next_frame();
-
-        // Dispatch engine events
-        engine.call_lua("AppEventLoop").unwrap_or_else(|e| {
-            panic!("Error calling AppEventLoop: {e}");
-        });
 
         // Apply window changes made by a script
         engine.changed_window();
@@ -336,13 +357,13 @@ impl ApplicationHandler for MainLoop {
     }
 
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        let Some(engine) = self.engine.as_mut() else {
+        let Some(lua_ref) = self.engine.as_ref().map(|e| e.lua.clone()) else {
             return;
         };
 
         debug!("Stopping main loop!");
-        engine.call_lua("AppClose").unwrap_or_else(|e| {
-            panic!("Error calling AppInit: {e}");
+        Engine::call_lua_with(&lua_ref, "AppClose").unwrap_or_else(|e| {
+            panic!("Error calling AppClose: {e}");
         });
     }
 

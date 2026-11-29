@@ -144,6 +144,7 @@ local function ordersOut(game)
             for _, order in ipairs(MarketSystem:playerOrders(dock.entity)) do
                 local saved = copy(order)
                 saved.id = nil
+                saved.state = MarketSystem.OrderState.Parked
                 list[#list + 1] = saved
             end
             if #list > 0 then orders[dock.key] = list end

@@ -424,7 +424,7 @@ impl HmGuiWidget {
             // background, border, then content: in that order on screen
             self.draw_background(hmgui, pos, size);
 
-            if self.border_width > 0.0 || self.border_color.is_opaque() {
+            if self.border_width > 0.0 && self.border_color.a > 0.0 {
                 hmgui.renderer.rect(
                     pos - self.border_width,
                     size + self.border_width * 2.0,
@@ -479,7 +479,7 @@ impl HmGuiWidget {
     }
 
     fn draw_background(&self, hmgui: &mut HmGui, pos: Vec2, size: Vec2) {
-        if self.background_color.is_opaque() || self.opacity > 0.0 {
+        if self.background_color.a > 0.0 && self.opacity > 0.0 {
             hmgui
                 .renderer
                 .panel(pos, size, self.background_color, 0.0, self.opacity);

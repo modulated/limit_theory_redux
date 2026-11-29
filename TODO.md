@@ -33,8 +33,7 @@ In order: each step builds on the one before. The design for 1-4 is in `ai/ideas
          wheel, filters and sort remembered in user.ini; right click for Target, Attack, Look at,
          Approach, Dock or Jump (now, or on arrival) and Show on map; the scroll bar drags and
          pages; Tab locks the nearest hostile (again: the next). Still to do: naming systems'
-         belts; deleting the legacy System_Map view (UI/HmGui/Views/Gameplay/SystemMap.lua),
-         which nothing opens and whose Tab binding is dead.
+         belts.
 4. **Obstacle avoidance.** Autopilot flies straight lines and can fly through a planet. Expose
    `Physics::shape_cast`/`shape_overlap` (`engine/lib/phx/src/physics/physics.rs`) to Lua, then
    steer around bodies' bounding spheres. Optional: smooth routes with a 3D Catmull-Rom or
@@ -114,8 +113,6 @@ In order: each step builds on the one before. The design for 1-4 is in `ai/ideas
    - [ ] Credits only come from bounties, trading and mining sales; they go on hull repairs,
          factory leases, fittings and hulls. Insurance, fuel and ammunition are the obvious sinks
          still missing.
-   - [ ] Armor: DefenseComponent has an armor value no damage path reads yet, so Armour Plating's
-         armour does nothing (its hull and thrust changes do).
    - [ ] Jobs chosen by payout and threat, as Legacy's Think did, once there is an economy.
    - [ ] Respawn or a way back after the player's ship is destroyed (now: GAME OVER).
 8. **Scenario list.** The New Game test-seed list is a stopgap
@@ -166,45 +163,67 @@ them). 37 files are left, all of them live code:
 - [ ] **Mesh batching:** merge LOD meshes into one vertex and index buffer
       (`engine/lib/phx/src/render/lod_mesh.rs:4`); 16-bit indices where they fit.
 - [ ] **HmGui:** skip layout and drawing of widgets outside the screen or a clipped container;
-      reuse unchanged widgets instead of clearing all layers
-      (`engine/lib/phx/src/ui/hmgui/gui.rs:240,279,287,340`, `container.rs:514`,
+      reuse unchanged widgets instead of clearing all layers; fold stable IDs into widget hashes
+      (`engine/lib/phx/src/ui/hmgui/gui.rs:178,240,279,287,340`, `container.rs:514`,
       `widget.rs:345`).
-- [ ] **Text:** a texture per large text block costs memory (`hmgui/text/text_data.rs:285`).
+- [ ] **Text:** a texture per large text block costs memory (`hmgui/text/text_data.rs:285`);
+      reuse persistent `Tex2D` on edit when size matches; avoid `Font::wrap` `to_owned()`
+      and `Font::draw_atlas` per-frame `Vec`s (`render/font.rs:592,812`); optimize
+      `Atlas::flush` dirty region (`render/font.rs:339`).
 - [ ] **Octree:** drop the `Option<Box<>>` nodes (`engine/lib/phx/src/math/octree.rs:4`).
 - [ ] **Distribution sampling** is O(n); use the alias method (`script/Core/Util/Distribution.lua:8`).
 - [ ] **glam `scalar-math`:** check whether SIMD can be turned on without breaking the Lua FFI
-      struct layouts.
+      struct layouts (introduce 4-byte-aligned FFI wrapper structs for `Vec4`/`Mat4`/`Quat`).
+- [ ] **Rust hot-path allocations & locks:** replace `Metric` `Mutex` with `[AtomicU64; 9]`
+      (`system/metric.rs`), index `Profiler` scopes by ID (`system/profiler.rs`), share
+      `EventBus` `Payload` via `Arc` and index entity-targeted subscribers + replace `Vec::insert(0)`
+      (`engine/event_bus/bus.rs`), replace `FrameTimer` `HashMap` with fixed array, and avoid
+      dummy `PhysicsWorld` alloc in `RapierWrapper::replace` (`physics/wrappers.rs:83`).
+- [ ] **LuaJIT hot paths:** hoist per-frame `require(...)` calls and migrate `WeaponCombatSystem`
+      / `CameraSystem` off `Registry:iterEntities` coroutines to `view`;
+      cache view models/timers in `StationTabs` & `SystemMap3D` instead of rebuilding/sorting
+      every frame; preallocate scratch tables in `EnginePlumeSystem`, `AsteroidFieldSystem`,
+      `NpcSystem`, and `RenderCoreSystem`; cache `ffi.typeof` in `EventBus.lua` /
+      `PayloadConverter.lua`.
 
 ## 4. Engine robustness
 
-- [ ] **Contain panics at the FFI boundary.** Make `luajit-ffi-gen` wrap generated `extern "C"`
-      bodies in `catch_unwind`, log the panic and return a default. One generator change covers
-      every binding.
-- [ ] **Fewer `unwrap()`s and panics** in `phx`, worst first: `physics/` (raw rigid-body
-      pointers, `rigid_body.rs:61,214`), `render/`, `engine/task_queue/`. Return `Result`s;
-      `render/mesh.rs:508` asks for an error enum.
+- [ ] **Harden FFI inputs & buffers.** Validate nullable pointers / enum discriminants in
+      `luajit-ffi-gen` instead of taking `&T`/`&mut T`/`Box<T>`/Rust enums directly
+      (`impl_item/generate_rust.rs`, `enum_item/generate_rust.rs`), and replace single-slot
+      `thread_local!` buffer overwrites in `static_string!` / `gen_buffered_ret`.
+- [ ] **Fewer `unwrap()`s and panics** in `phx`, worst first: `physics/` (replace raw `NonNull` pointers
+      with arena indices), `render/`, and `engine.rs:70-106` panic hook (`process::exit(1)` skips
+      log flush). Return `Result`s; `render/mesh.rs:508` asks for an error enum.
 - [ ] **Remove `#[allow(unsafe_code)]`** where marked `TODO: remove`: `physics/rigid_body.rs`,
-      `physics/trigger.rs`, `render/mesh.rs:184,551`, `render/ui_renderer/layer.rs:151`,
-      `system/mem_pool.rs`, `system/memory.rs`, `error.rs:53`, `engine/engine.rs:67`,
-      `engine/task_queue/lua_worker.rs:40,113`, `ui/hmgui/mod.rs:54`, and the
+      `physics/trigger.rs`, `render/mesh.rs:184,551` (`get_vertex` aliasing UB),
+      `render/gpu/render_pass.rs:395` (`RenderPass_Alloc` raw `*mut u8` use-after-flush),
+      `system/mem_pool.rs`, `system/memory.rs`, `error.rs:53`,
+      `engine/engine.rs:67`, `engine/task_queue/lua_worker.rs:40,113`, `ui/hmgui/mod.rs:54`, and the
       `luajit-ffi-gen` tests.
 - [ ] **Bad indices return silent defaults** in input state (`input/button_state.rs`,
       `input/axis_state.rs`, `input/devices/gamepad/state.rs:241-283`); decide on errors or
       warnings.
 - [ ] **Hanging worker threads** have no handling (`engine/task_queue/worker_instance.rs:67`).
-- [ ] **Intersection tests** need proper epsilons and the parallel/degenerate cases
-      (`engine/lib/phx/src/math/intersect.rs`); `math/mod.rs:57,79` have conditions that are
-      always true or false.
-- [ ] **BSP:** soft abort on bad meshes, better split heuristics
-      (`render/bsp.rs:27,355,663`, `render/bsp_build.rs:123-260`).
+- [ ] **Intersection & math bugs:** `box_cast`/`sphere_cast` use `f32`, `ShapeCache::evict_all` misses
+      scaled caches; `Quat::angle_between` (`NaN` acos) & `to_euler`/`from_euler` order mismatch;
+      `Box3::intersects_ray` `inf * 0.0 = NaN`; `Rng::get_int` endpoint bias; `Profiler::sort_by`
+      non-transitive comparator; `File::close` doesn't close FD and `write_str` ignores partial writes
+      (`system/file.rs`).
+- [ ] **BSP:** soft abort on bad meshes, better split heuristics (`render/bsp.rs:27,355,663`,
+      `render/bsp_build.rs:123-260`).
+- [ ] **EventBus:** clean up `frame_stage_requests`/`current_message_request` on Lua error.
 - [ ] **Trigger offsets** go stale when a child moves (`physics/trigger.rs:67`).
-- [ ] **Unimplemented window and touch events** in `engine/main_loop.rs:180-251`.
+- [ ] **Unimplemented window and touch events** in `engine/main_loop.rs:180-251` (`ScaleFactorChanged`
+      doesn't notify renderer, `Resized` `try_resize` can drop final resize).
 - [ ] **Window position:** `Automatic` and `Centered` do not work (`window/mod.rs:215`).
 - [ ] **Input:** only one device per type except gamepads (`input/mod.rs:37`).
-- [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua:94`).
-- [ ] **Lua FFI `Type` hacks** (`script/Core/CFFI/Type.lua:50,176`) and
-      `PayloadConverter` cache slots that are never reused (`script/Core/Util/PayloadConverter.lua:4,166`).
-- [ ] **MeshStorage** cleanup is unverified (`script/Core/ECS/MeshStorage.lua:57`).
+- [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua:94`); `Core.Call`
+      vararg formatting bug (`Init.lua:207`).
+- [ ] **Lua FFI `Type` hacks** (`script/Core/CFFI/Type.lua:50,156,176`), `PayloadConverter.Cache`
+      unbounded leak (`script/Core/Util/PayloadConverter.lua:4,130,166`), and `StationOld` leaking
+      LuaJIT FFI callbacks (`Legacy/Systems/Gen/StationOld.lua:57`).
+- [ ] **ECS `DeepClone`:** `DeepClone` aliases native `cdata` (`Registry.lua:209`, `Clone.lua:13`).
 
 ## 5. Rendering (wgpu)
 
@@ -231,6 +250,12 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
       `doc/engine/render-api-v2.md` S2 notes).
 - [ ] Text rendering works around a 1-pixel shift from `swash`/`zeno`
       (`ui/hmgui/text/text_render.rs:19`, `text_data.rs:32`).
+- [ ] **wgpu format & cache robustness:** avoid forcing `R32F`/`RGBA32F` down when only
+      `FLOAT32_FILTERABLE` is present (`command_executor_wgpu.rs:354`); add scene-reset cache eviction
+      (`command_executor_wgpu.rs:496`); validate copy/readback bounds (`tex.rs:554`, `readback.rs:149`);
+      guard `VertexRing` 1 MiB overflow (`uniform_ring.rs:17`); guard comment/array edge cases in GLSL
+      adapter (`command_executor_wgpu/shader.rs`); prune `HmGui::data` and `HmGui::scaled_fonts`
+      (`hmgui/gui.rs:23,34,90`); gate `Renderer::swap_buffers` unsafe FFI bypass (`renderer_ffi.rs:280`).
 - [ ] UI font caching (`script/Render/Cache.lua:112`).
 
 ## 6. Build, CI and tooling
@@ -258,6 +283,33 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
       disabled containers and scroll views (`State.lua:111,196,200`, `ScrollView.lua:78,137`,
       `Panel.lua:89`, `NavGroup.lua:50`, `Slider.lua:30`, `Collapsible.lua:50`,
       `Canvas.lua:47`). Port the remaining users to HmGui or drop it.
+
+## 7. Lua & Gameplay Correctness
+
+- [ ] **Multi-system load:** avoid building system 1 before jumping when loading a save in another
+      system (`LTheoryRedux.lua:689-757`).
+- [ ] **Scene teardown & gate sync:** clear player/world refs in `endGame()` (`LTheoryRedux.lua:434`)
+      and tear down `reputationListening` closures; sync jump gate positions with orbiting
+      planets/rings (`JumpGateGenerator.lua:89`, `OrbitalSystem.lua:104`).
+- [ ] **Settings & core Lua utils:** fix `IOEx` `io.mkdir` (`IOEx.lua:83`), `InitFiles:writeUserInits`
+      (`InitFiles.lua:359`), and `EventManager:listenFirst` (`EventManager.lua:40`); remove/hide dead
+      `Settings.lua` HUD/Cursor dropdowns (`Settings.lua:166`) and throttle `MemoryReporter` logging
+      (`MemoryReporter.lua:75`).
+
+## 8. Architecture & Modularity
+
+- [ ] **Decompose `LTheoryRedux.lua` (6,247 lines):** extract `SceneSession`, `DockingController`,
+      `HudOverlayController`, and `PlayerCombatHooks` and decouple `NpcSystem`/`BountyBoard`/
+      `ContractBoard`/`PlayerStations` from calling `game:*` back onto the monolith.
+- [ ] **Modularize `ContractBoard`:** replace `offer.kind` `if/elseif` chains with a per-kind
+      handler table.
+- [ ] **Separate engine subsystems & `internal`/`luajit-ffi-gen` boundaries:** replace `Engine_*`
+      raw pointer callbacks with scoped subsystem borrows (`engine/engine.rs`, `main_loop.rs`),
+      pass `#[repr(C)]` settings across `ltr` -> `phx`, and decouple `luajit-ffi-gen` from
+      hardcoded `phx` paths/`COPY_TYPES`.
+- [ ] **Decouple generators from `_G`/ECS/GPU for Lua workers:** emit plain vertex/index/data
+      buffers from procedural generators and instantiate `Mesh`/`Tex2D`/ECS on the main thread;
+      retire `Namespace.Inline` global pollution.
 
 ## Done since the plans were written
 

@@ -275,6 +275,10 @@ impl Physics {
                 .contact_pair_at_index(rp::TemporaryInteractionIndex::new(iterator.index));
             iterator.index += 1;
 
+            if !contact_pair.has_any_active_contact {
+                continue;
+            }
+
             // Evaluate contact.
             let c1_parent = world
                 .colliders
@@ -306,15 +310,19 @@ impl Physics {
         let dir = to - from;
         let length = dir.norm();
 
-        let ray = rp::Ray::new(from, dir / length);
-        let filter = rp::QueryFilter::default();
-
         let mut result = RayCastResult {
             body: std::ptr::null_mut(),
             norm: Vec3::ZERO,
             pos: Position::ZERO,
             t: 0.0,
         };
+        if length <= 0.0 || !length.is_finite() {
+            return result;
+        }
+
+        let ray = rp::Ray::new(from, dir / length);
+        let filter = rp::QueryFilter::default();
+
         let world = self.world.as_ref();
         if let Some((handle, intersection)) = self.query_pipeline.cast_ray_and_get_normal(
             &world.rigid_bodies,

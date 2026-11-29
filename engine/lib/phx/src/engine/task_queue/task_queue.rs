@@ -114,12 +114,17 @@ impl TaskQueue {
 
     /// Stop Lua worker and remove it from the queue.
     pub fn stop_worker(&mut self, worker_id: u16) -> bool {
-        match self.process_worker(worker_id, |worker| worker.stop()) {
-            Ok(_) => true,
-            Err(err) => {
-                error!("{err}");
-                false
+        if let Some(worker) = self.lua_workers.remove(&worker_id) {
+            match worker.stop() {
+                Ok(_) => true,
+                Err(err) => {
+                    error!("{err}");
+                    false
+                }
             }
+        } else {
+            error!("Cannot find worker with id: {worker_id}");
+            false
         }
     }
 

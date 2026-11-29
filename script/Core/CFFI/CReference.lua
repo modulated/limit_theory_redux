@@ -54,11 +54,11 @@ local function CreateCReference(ElemT)
         end
     end
 
-    function mt.__gc()
+    function mt.__gc(self)
         self:set(nil)
     end
 
-    function mt.__tostring()
+    function mt.__tostring(self)
         if self.p ~= nil then
             return format('Reference<%s>[%p]', ElemT.niceName, self.p)
         else

@@ -256,14 +256,19 @@ function NpcSystem:dock(npc, dock)
     showLabel(self, npc, false)
 end
 
+local function leaveWorkforce(npc)
+    local dock = npc.pilot and npc.pilot.docked
+    if dock and npc.role == "worker" and dock.entity and dock.entity:isValid() then
+        local workforce = dock.entity:get(EconomyComponents.Workforce)
+        if workforce then workforce:leave(npc) end
+    end
+end
+
 --- A docked ship comes out at the docking point (Legacy Undock).
 function NpcSystem:undock(npc)
     local dock = npc.pilot.docked
     if not dock then return end
-    if npc.role == "worker" and dock.entity and dock.entity:isValid() then
-        local workforce = dock.entity:get(EconomyComponents.Workforce)
-        if workforce then workforce:leave(npc) end
-    end
+    leaveWorkforce(npc)
     npc.pilot.docked = nil
     local p = self:dockingPoint(dock)
     npc.body:setPos(Position(p.x, p.y, p.z))
@@ -485,6 +490,8 @@ function NpcSystem:remove(record, why)
             table.remove(self.game.labeledEntities, i)
         end
     end
+    leaveWorkforce(record)
+    if record.pilot then record.pilot.docked = nil end
     if record.battery then record.battery:setAIActive(false) end
     if self.game.player and self.game.player:getOrbitTarget() == record.entity then
         self.game.player:setOrbitTarget(nil)
@@ -728,7 +735,9 @@ function NpcSystem:update(dt)
                 if self.game and self.game.onNpcDestroyed then self.game:onNpcDestroyed(record) end
                 record.pilot:clearActions(record)
                 record.pilot:clearGoal()
-                if record.battery then record.battery:setAIActive(false) end
+                leaveWorkforce(record)
+    if record.pilot then record.pilot.docked = nil end
+    if record.battery then record.battery:setAIActive(false) end
             else
                 local pilot = record.pilot
                 -- A bounty target badly hurt runs for the nearest gate

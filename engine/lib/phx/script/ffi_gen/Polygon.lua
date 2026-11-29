@@ -4,11 +4,7 @@ local Loader = {}
 
 function Loader.declareType()
     ffi.cdef [[
-        typedef struct Polygon {
-            int32         vertices_size;
-            int32         vertices_capacity;
-            struct Vec3f* vertices_data;
-        } Polygon;
+        typedef struct Polygon {} Polygon;
     ]]
 
     return 1, 'Polygon'
@@ -27,16 +23,12 @@ function Loader.defineType()
             void   Polygon_SplitSafe   (Polygon const*, Plane const* splitPlane, Polygon* back, Polygon* front);
             void   Polygon_Split       (Polygon*, Plane const* splitPlane, Polygon* back, Polygon* front);
             Vec3f  Polygon_GetCentroid (Polygon*);
-            Error* Polygon_Validate    (Polygon*);
+            Error  Polygon_Validate    (Polygon*);
         ]]
     end
 
     do -- Global Symbol Table
         Polygon = {}
-
-        local mt = {
-            __call = function(t, ...) return Polygon_t(...) end,
-        }
 
         if onDef_Polygon then onDef_Polygon(Polygon, mt) end
         Polygon = setmetatable(Polygon, mt)
@@ -46,7 +38,6 @@ function Loader.defineType()
         local t  = ffi.typeof('Polygon')
         local mt = {
             __index = {
-                clone       = function(x) return Polygon_t(x) end,
                 toPlane     = function(self)
                     local _instance = libphx.Polygon_ToPlane(self)
                     return Core.ManagedObject(_instance, libphx.Plane_Free)
@@ -58,10 +49,7 @@ function Loader.defineType()
                 splitSafe   = libphx.Polygon_SplitSafe,
                 split       = libphx.Polygon_Split,
                 getCentroid = libphx.Polygon_GetCentroid,
-                validate    = function(self)
-                    local _instance = libphx.Polygon_Validate(self)
-                    return Core.ManagedObject(_instance, libphx.Error_Free)
-                end,
+                validate    = libphx.Polygon_Validate,
             },
         }
 

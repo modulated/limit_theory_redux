@@ -56,13 +56,32 @@ impl GLSLCode {
         group: Option<u8>,
         loader: &mut dyn FnMut(&str) -> String,
     ) -> GLSLCode {
+        let mut visiting = Vec::new();
+        Self::preprocess_inner(code, group, loader, &mut visiting)
+    }
+
+    fn preprocess_inner(
+        code: &str,
+        group: Option<u8>,
+        loader: &mut dyn FnMut(&str) -> String,
+        visiting: &mut Vec<String>,
+    ) -> GLSLCode {
         let mut result = GLSLCode::default();
         let mut group = group;
 
         for line in code.lines() {
             if let Some(include_val) = line.strip_prefix("#include ") {
                 let path = format!("{INCLUDE_PATH}{include_val}");
-                let include = Self::preprocess_with(&loader(&path), group, loader);
+                if visiting.contains(&path) {
+                    result
+                        .layout
+                        .errors
+                        .push(format!("circular #include '{path}'"));
+                    continue;
+                }
+                visiting.push(path.clone());
+                let include = Self::preprocess_inner(&loader(&path), group, loader, visiting);
+                visiting.pop();
 
                 result.code += &include.code;
                 result.code += "\n";

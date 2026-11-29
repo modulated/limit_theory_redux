@@ -151,6 +151,17 @@ function Registry:destroyEntity(entity, mode)
         end
     end
 
+    local parentComp = self:get(entity, ParentComponent)
+    if parentComp then
+        local parent = parentComp:getParent()
+        if parent and self:hasEntity(parent) then
+            local parentChildren = self:get(parent, ChildrenComponent)
+            if parentChildren then
+                parentChildren:removeChild(entity)
+            end
+        end
+    end
+
     local childrenComp = self:get(entity, ChildrenComponent)
     if childrenComp then
         local kids = { table.unpack(childrenComp.children) } -- copy list
@@ -342,7 +353,8 @@ end
 function Registry:remove(entity, componentType)
     local entityId = entity.id
     local storage = self.components[componentType]
-    if not storage or not storage.sparse[entityId] then
+    local comp = storage and storage.sparse[entityId]
+    if not comp then
         return false
     end
 
@@ -366,6 +378,10 @@ function Registry:remove(entity, componentType)
     local entityComponentIndex = self.entities[entityId]
     if entityComponentIndex then
         entityComponentIndex[componentType] = nil
+    end
+
+    if type(comp.onDestroy) == "function" then
+        comp:onDestroy(entityId)
     end
 
     return true
@@ -452,12 +468,14 @@ function Registry:view(componentType)
     end
 
     local dense = storage.dense
-    local i = 0
-    local n = #dense
+    local i = #dense + 1
 
     return function()
-        i = i + 1
-        if i <= n then
+        i = i - 1
+        if i > #dense then
+            i = #dense
+        end
+        if i >= 1 then
             local comp = dense[i]
             return Entity(comp:getEntityId()), comp
         end

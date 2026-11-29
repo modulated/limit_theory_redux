@@ -443,8 +443,7 @@ impl TextData {
                     let mut added = 0;
 
                     if *pos >= self.text.len() {
-                        if typed_text == "\n"
-                            && self.text.get(self.text.len() - 1..self.text.len()) != Some("\n")
+                        if typed_text == "\n" && !self.text.is_empty() && !self.text.ends_with('\n')
                         {
                             self.text += "\n";
                             added += 1;
@@ -494,22 +493,28 @@ impl TextData {
                 match &mut self.selection {
                     TextSelection::Cursor(pos) => {
                         if input.is_pressed(Button::KeyboardBackspace) {
-                            if *pos > 0 {
-                                *pos -= 1;
-                                self.text.remove(*pos);
+                            if *pos > 0 && *pos <= self.text.len()
+                                && let Some((prev_idx, ch)) =
+                                    self.text[..*pos].char_indices().next_back()
+                            {
+                                *pos = prev_idx;
+                                self.text.remove(prev_idx);
                                 text_changed = true;
 
                                 if !self.section_style.is_empty() {
-                                    change = Some((*pos, 1, 0));
+                                    change = Some((prev_idx, ch.len_utf8(), 0));
                                 }
                             }
-                        } else if input.is_pressed(Button::KeyboardDelete) && *pos < self.text.len()
+                        } else if input.is_pressed(Button::KeyboardDelete)
+                            && *pos < self.text.len()
+                            && self.text.is_char_boundary(*pos)
+                            && let Some(ch) = self.text[*pos..].chars().next()
                         {
                             self.text.remove(*pos);
                             text_changed = true;
 
                             if !self.section_style.is_empty() {
-                                change = Some((*pos, 1, 0));
+                                change = Some((*pos, ch.len_utf8(), 0));
                             }
                         }
                     }

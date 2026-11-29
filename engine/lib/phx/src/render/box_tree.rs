@@ -41,9 +41,11 @@ impl BoxTree {
     }
 
     pub fn add(&mut self, box3: Box3, data: &[u8]) {
+        let node = Node::new(box3, data);
         if let Some(root) = self.root.take() {
-            let node = Node::new(box3, data);
             self.root = Some(Node::merge(root.into(), node));
+        } else {
+            self.root = Some(node);
         }
     }
 

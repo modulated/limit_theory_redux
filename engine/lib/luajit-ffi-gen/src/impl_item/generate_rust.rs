@@ -21,11 +21,31 @@ impl ImplInfo {
         // Free wrapper function, if the type is managed.
         let free_method_token = if self.is_managed() {
             let free_method_ident = format_ident!("{module_name}_Free");
+            let free_func_name = format!("{module_name}_Free");
             let module_ident = format_ident!("{}", self.name);
 
             quote! {
                 #[unsafe(no_mangle)]
-                pub unsafe extern "C-unwind" fn #free_method_ident(_: Box<#module_ident>) {}
+                pub unsafe extern "C-unwind" fn #free_method_ident(ptr: Box<#module_ident>) {
+                    #[cfg(not(test))]
+                    {
+                        if let Err(err) = ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(move || {
+                            ::std::mem::drop(ptr);
+                        })) {
+                            let msg = err
+                                .downcast_ref::<&str>()
+                                .copied()
+                                .or_else(|| err.downcast_ref::<String>().map(|s| s.as_str()))
+                                .unwrap_or("non-string panic payload");
+                            eprintln!("FATAL: panic across LuaJIT FFI boundary in {}: {}", #free_func_name, msg);
+                            ::std::process::abort();
+                        }
+                    }
+                    #[cfg(test)]
+                    {
+                        ::std::mem::drop(ptr);
+                    }
+                }
             }
         } else {
             quote! {}
@@ -90,7 +110,31 @@ impl ImplInfo {
             pub unsafe extern "C-unwind" fn #func_ident(#self_token #(#param_tokens),*) #ret_token {
                 #ffi_call_log
 
-                #func_body
+                #[cfg(not(test))]
+                {
+                    #[inline(always)]
+                    fn __catch_ffi<R, F: FnOnce() -> R>(f: F) -> ::std::thread::Result<R> {
+                        ::std::panic::catch_unwind(::std::panic::AssertUnwindSafe(f))
+                    }
+                    match __catch_ffi(move || {
+                        #func_body
+                    }) {
+                        Ok(val) => val,
+                        Err(err) => {
+                            let msg = err
+                                .downcast_ref::<&str>()
+                                .copied()
+                                .or_else(|| err.downcast_ref::<String>().map(|s| s.as_str()))
+                                .unwrap_or("non-string panic payload");
+                            eprintln!("FATAL: panic across LuaJIT FFI boundary in {}: {}", #func_name, msg);
+                            ::std::process::abort();
+                        }
+                    }
+                }
+                #[cfg(test)]
+                {
+                    #func_body
+                }
             }
         }
     }

@@ -337,6 +337,9 @@ impl EventBus {
                             // println!("        No more subscribers for current event");
                             self.current_message_request = None;
                         }
+                    } else {
+                        // Event was unregistered while a request remained queued.
+                        self.current_message_request = None;
                     }
                 }
 

@@ -28,6 +28,10 @@ impl TouchpadState {
 
     pub fn reset(&mut self) {
         self.axis_state.reset();
+        self.axis_state
+            .update(TouchpadAxis::MagnifyDelta as usize, 0.0);
+        self.axis_state
+            .update(TouchpadAxis::RotateDelta as usize, 0.0);
     }
 
     pub fn update_position(&mut self, x: f32, y: f32) -> bool {

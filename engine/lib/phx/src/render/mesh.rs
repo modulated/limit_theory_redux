@@ -1,6 +1,8 @@
 use std::cell::{Ref, RefMut};
 use std::io::BufReader;
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static NEXT_MESH_UUID: AtomicU64 = AtomicU64::new(1);
 
 use glam::{Vec2, Vec3, Vec4};
 use tobj::LoadError;
@@ -216,12 +218,7 @@ impl Mesh {
 impl Mesh {
     #[bind(name = "Create")]
     pub fn new() -> Mesh {
-        // Take the first 64 bits of the nanoseconds since unix epoch as a UUID. 2^63 nanoseconds
-        // is 300 years, so we wont ever have any wraparounds of UUIDs.
-        let uuid = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .expect("Time cannot be before Unix epoch")
-            .as_nanos() as u64;
+        let uuid = NEXT_MESH_UUID.fetch_add(1, Ordering::Relaxed);
         Mesh {
             shared: Rf::new(MeshShared {
                 handle: None,
@@ -341,7 +338,7 @@ impl Mesh {
             for i in &model_mesh.indices {
                 mesh.add_index(start_index + *i as i32);
             }
-            start_index += model_mesh.indices.len() as i32;
+            start_index += num_vertices as i32;
         }
 
         mesh
@@ -722,6 +719,8 @@ impl Mesh {
         for v in &mut this.vertex {
             v.n = v.n.normalize();
         }
+
+        this.version += 1;
     }
 
     #[bind(name = "ComputeAO")]

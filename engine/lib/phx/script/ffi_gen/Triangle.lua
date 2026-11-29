@@ -23,7 +23,7 @@ function Loader.defineType()
             Plane* Triangle_ToPlane     (Triangle const*);
             Plane* Triangle_ToPlaneFast (Triangle const*);
             float  Triangle_GetArea     (Triangle const*);
-            Error* Triangle_Validate    (Triangle const*);
+            Error  Triangle_Validate    (Triangle const*);
         ]]
     end
 
@@ -52,10 +52,7 @@ function Loader.defineType()
                     return Core.ManagedObject(_instance, libphx.Plane_Free)
                 end,
                 getArea     = libphx.Triangle_GetArea,
-                validate    = function(self)
-                    local _instance = libphx.Triangle_Validate(self)
-                    return Core.ManagedObject(_instance, libphx.Error_Free)
-                end,
+                validate    = libphx.Triangle_Validate,
             },
         }
 

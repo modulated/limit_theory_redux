@@ -10,7 +10,7 @@ use crate::IDENT;
 
 const LUAJIT_FFI_GEN_DIR_ENV: &str = "LUAJIT_FFI_GEN_DIR";
 const LUAJIT_FFI_GEN_DIR: &str = "../phx/script/ffi_gen";
-const LUAJIT_FFI_META_DIR_ENV: &str = "LUAJIT_FFI_GEN_DIR";
+const LUAJIT_FFI_META_DIR_ENV: &str = "LUAJIT_FFI_META_DIR";
 const LUAJIT_FFI_META_DIR: &str = "../phx/script/meta";
 
 /// FFI type declaration type.
@@ -171,8 +171,10 @@ impl FFIGenerator {
     }
 
     fn ffi_dir() -> PathBuf {
-        // TODO: env!("OUT_DIR") doesn't work
-        PathBuf::from("target").join("ffi")
+        // Scope per rustc process so parallel lib + test compilations never race on <module>.json.
+        PathBuf::from("target")
+            .join("ffi")
+            .join(format!("pid-{}", std::process::id()))
     }
 
     fn ffi_file(module_name: &str) -> PathBuf {

@@ -230,7 +230,9 @@ impl Tex2D {
 
     /// Fill the mip levels below 0 from level 0.
     pub fn gen_mipmap(&mut self, r: &mut Renderer) {
-        let this = self.shared.as_ref();
+        let mut this = self.shared.as_mut();
+        let max_dim = this.desc.size[0].max(this.desc.size[1]).max(1);
+        this.desc.mips = max_dim.ilog2() + 1;
         r.generate_mips(this.handle.id());
     }
 

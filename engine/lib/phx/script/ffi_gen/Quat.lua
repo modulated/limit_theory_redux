@@ -22,42 +22,42 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            void   Quat_Free               (Quat*);
-            Quat*  Quat_Create             (float x, float y, float z, float w);
-            Quat*  Quat_Identity           ();
-            void   Quat_GetAxisX           (Quat const*, Vec3f* out);
-            void   Quat_GetAxisY           (Quat const*, Vec3f* out);
-            void   Quat_GetAxisZ           (Quat const*, Vec3f* out);
-            void   Quat_GetForward         (Quat const*, Vec3f* out);
-            void   Quat_GetRight           (Quat const*, Vec3f* out);
-            void   Quat_GetUp              (Quat const*, Vec3f* out);
-            Quat*  Quat_Canonicalize       (Quat const*);
-            void   Quat_ICanonicalize      (Quat*);
-            float  Quat_Dot                (Quat const*, Quat const* p);
-            bool   Quat_Equal              (Quat const*, Quat const* p);
-            bool   Quat_ApproximatelyEqual (Quat const*, Quat const* p);
-            Quat*  Quat_Inverse            (Quat const*);
-            void   Quat_IInverse           (Quat*);
-            Quat*  Quat_Lerp               (Quat const*, Quat const* p, float t);
-            void   Quat_ILerp              (Quat*, Quat const* p, float t);
-            Quat*  Quat_Mul                (Quat const*, Quat const* p);
-            void   Quat_IMul               (Quat*, Quat const* p);
-            void   Quat_MulV               (Quat const*, Vec3f const* v, Vec3f* out);
-            Quat*  Quat_Normalize          (Quat const*);
-            void   Quat_INormalize         (Quat*);
-            Quat*  Quat_Scale              (Quat const*, float scale);
-            void   Quat_IScale             (Quat*, float scale);
-            Quat*  Quat_Slerp              (Quat const*, Quat const* p, float t);
-            void   Quat_ISlerp             (Quat*, Quat const* p, float t);
-            Vec3f  Quat_ToEuler            (Quat const*);
-            Quat*  Quat_FromAxisAngle      (Vec3f const* axis, float radians);
-            Quat*  Quat_FromEuler          (float yaw, float pitch, float roll);
-            Quat*  Quat_FromLook           (Vec3f const* forward, Vec3f const* up);
-            Quat*  Quat_FromLookUp         (Vec3f const* look, Vec3f const* up);
-            Quat*  Quat_LookAt             (Vec3f const* eye, Vec3f const* target, Vec3f const* up);
-            Quat*  Quat_FromRotateTo       (Vec3f const* from, Vec3f const* to);
-            cstr   Quat_ToString           (Quat const*);
-            Error* Quat_Validate           (Quat const*);
+            void  Quat_Free               (Quat*);
+            Quat* Quat_Create             (float x, float y, float z, float w);
+            Quat* Quat_Identity           ();
+            void  Quat_GetAxisX           (Quat const*, Vec3f* out);
+            void  Quat_GetAxisY           (Quat const*, Vec3f* out);
+            void  Quat_GetAxisZ           (Quat const*, Vec3f* out);
+            void  Quat_GetForward         (Quat const*, Vec3f* out);
+            void  Quat_GetRight           (Quat const*, Vec3f* out);
+            void  Quat_GetUp              (Quat const*, Vec3f* out);
+            Quat* Quat_Canonicalize       (Quat const*);
+            void  Quat_ICanonicalize      (Quat*);
+            float Quat_Dot                (Quat const*, Quat const* p);
+            bool  Quat_Equal              (Quat const*, Quat const* p);
+            bool  Quat_ApproximatelyEqual (Quat const*, Quat const* p);
+            Quat* Quat_Inverse            (Quat const*);
+            void  Quat_IInverse           (Quat*);
+            Quat* Quat_Lerp               (Quat const*, Quat const* p, float t);
+            void  Quat_ILerp              (Quat*, Quat const* p, float t);
+            Quat* Quat_Mul                (Quat const*, Quat const* p);
+            void  Quat_IMul               (Quat*, Quat const* p);
+            void  Quat_MulV               (Quat const*, Vec3f const* v, Vec3f* out);
+            Quat* Quat_Normalize          (Quat const*);
+            void  Quat_INormalize         (Quat*);
+            Quat* Quat_Scale              (Quat const*, float scale);
+            void  Quat_IScale             (Quat*, float scale);
+            Quat* Quat_Slerp              (Quat const*, Quat const* p, float t);
+            void  Quat_ISlerp             (Quat*, Quat const* p, float t);
+            Vec3f Quat_ToEuler            (Quat const*);
+            Quat* Quat_FromAxisAngle      (Vec3f const* axis, float radians);
+            Quat* Quat_FromEuler          (float yaw, float pitch, float roll);
+            Quat* Quat_FromLook           (Vec3f const* forward, Vec3f const* up);
+            Quat* Quat_FromLookUp         (Vec3f const* look, Vec3f const* up);
+            Quat* Quat_LookAt             (Vec3f const* eye, Vec3f const* target, Vec3f const* up);
+            Quat* Quat_FromRotateTo       (Vec3f const* from, Vec3f const* to);
+            cstr  Quat_ToString           (Quat const*);
+            Error Quat_Validate           (Quat const*);
         ]]
     end
 
@@ -158,10 +158,7 @@ function Loader.defineType()
                 iSlerp             = libphx.Quat_ISlerp,
                 toEuler            = libphx.Quat_ToEuler,
                 toString           = libphx.Quat_ToString,
-                validate           = function(self)
-                    local _instance = libphx.Quat_Validate(self)
-                    return Core.ManagedObject(_instance, libphx.Error_Free)
-                end,
+                validate           = libphx.Quat_Validate,
             },
         }
 

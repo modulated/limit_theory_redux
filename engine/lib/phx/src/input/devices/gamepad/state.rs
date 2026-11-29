@@ -41,16 +41,22 @@ impl GamepadDeviceState {
 }
 
 pub struct GamepadState {
-    gilrs: Gilrs,
+    gilrs: Option<Gilrs>,
     device_state: IndexMap<GamepadId, GamepadDeviceState>,
 }
 
 impl Default for GamepadState {
     fn default() -> Self {
-        let gilrs = GilrsBuilder::new()
+        let gilrs = match GilrsBuilder::new()
             .add_included_mappings(true) // Load the latest mappings from GitHub
             .build()
-            .expect("Cannot create Gilrs");
+        {
+            Ok(gilrs) => Some(gilrs),
+            Err(err) => {
+                tracing::warn!("Gamepad support disabled (cannot initialize Gilrs): {err}");
+                None
+            }
+        };
 
         Self {
             gilrs,
@@ -67,14 +73,11 @@ impl GamepadState {
     }
 
     pub fn update(&mut self) -> Option<GamepadId> {
+        let gilrs = self.gilrs.as_mut()?;
         let mut res = None;
 
-        while let Some(gilrs_event) = self
-            .gilrs
-            .next_event()
-            .filter_ev(&axis_dpad_to_button, &mut self.gilrs)
-        {
-            self.gilrs.update(&gilrs_event);
+        while let Some(gilrs_event) = gilrs.next_event().filter_ev(&axis_dpad_to_button, gilrs) {
+            gilrs.update(&gilrs_event);
 
             let gamepad_id = gilrs_event.id;
 
@@ -84,7 +87,7 @@ impl GamepadState {
                         state.reset();
                         state.control_state_mut().connect();
                     } else {
-                        let pad = self.gilrs.gamepad(gilrs_event.id);
+                        let pad = gilrs.gamepad(gilrs_event.id);
                         let device_state = GamepadDeviceState::new(pad.name());
 
                         self.device_state.insert(gamepad_id, device_state);
@@ -124,7 +127,7 @@ impl GamepadState {
             };
         }
 
-        self.gilrs.inc();
+        gilrs.inc();
 
         res
     }
@@ -137,9 +140,7 @@ impl GamepadState {
     }
 
     pub fn gamepad_id(&self, index: usize) -> Option<GamepadId> {
-        let device_ids: Vec<_> = self.device_state.keys().collect();
-
-        device_ids.get(index).map(|id| **id)
+        self.device_state.get_index(index).map(|(id, _)| *id)
     }
 
     pub fn gamepad_name(&self, gamepad_id: GamepadId) -> Option<String> {

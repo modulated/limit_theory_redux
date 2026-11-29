@@ -1063,7 +1063,16 @@ impl Bsp {
                 self.triangles.append(&mut triangles);
             }
 
-            let leaf_len = (self.triangles.len() - leaf_index) as u8;
+            let raw_len = self.triangles.len() - leaf_index;
+            let leaf_len = if raw_len > u8::MAX as usize {
+                tracing::warn!(
+                    "BSP leaf triangle count ({raw_len}) exceeds u8::MAX; clamping to {}",
+                    u8::MAX
+                );
+                u8::MAX
+            } else {
+                raw_len as u8
+            };
             BspNodeRef {
                 index: -(leaf_index as i32),
                 triangle_count: leaf_len,

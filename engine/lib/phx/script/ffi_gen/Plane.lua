@@ -25,7 +25,7 @@ function Loader.defineType()
             void                   Plane_Free            (Plane*);
             PointClassification*   Plane_ClassifyPoint   (Plane const*, Vec3f const* p);
             PolygonClassification* Plane_ClassifyPolygon (Plane const*, Polygon const* polygon);
-            Error*                 Plane_Validate        (Plane const*);
+            Error                  Plane_Validate        (Plane const*);
             Plane*                 Plane_FromPolygon     (Polygon const* polygon);
             Plane*                 Plane_FromPolygonFast (Polygon const* polygon);
         ]]
@@ -64,10 +64,7 @@ function Loader.defineType()
                     local _instance = libphx.Plane_ClassifyPolygon(self, polygon)
                     return Core.ManagedObject(_instance, libphx.PolygonClassification_Free)
                 end,
-                validate        = function(self)
-                    local _instance = libphx.Plane_Validate(self)
-                    return Core.ManagedObject(_instance, libphx.Error_Free)
-                end,
+                validate        = libphx.Plane_Validate,
             },
         }
 

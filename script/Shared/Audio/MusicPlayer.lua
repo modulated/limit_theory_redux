@@ -8,19 +8,26 @@ local rng = RNG.FromTime()
 ---Initialize the player: read the current audio state and enumerate the
 ---track directory. Idempotent (state init + view open may both call it).
 function MusicPlayer:init()
+    self.volume = self:getEffectiveVolume()
+    self.lastVolume = self.volume
+    if self._initialized then
+        return
+    end
+    self._initialized = true
+
     self.trackList = {}
     self.queue = {}
     self.currentlyPlaying = nil
     self.currentTrackNum = 0
     self.loadList = {}
-    self.volume = self:getEffectiveVolume()
-    self.lastVolume = self.volume
 
     self:findMusic()
     self:registerEvents()
 end
 
 function MusicPlayer:registerEvents()
+    if self._eventsRegistered then return end
+    self._eventsRegistered = true
     EventBus:subscribe(Event.PreRender, self, self.onPreRender)
 end
 

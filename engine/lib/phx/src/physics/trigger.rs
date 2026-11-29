@@ -74,8 +74,22 @@ impl Trigger {
         }
     }
 
+    pub(crate) fn detach_from_parent_drop(&mut self) {
+        self.parent = None;
+        self.remove_from_world();
+    }
+
     pub fn is_attached(&self) -> bool {
         self.parent.is_some()
+    }
+}
+
+impl Drop for Trigger {
+    fn drop(&mut self) {
+        if let Some(mut parent) = self.parent.take() {
+            unsafe { parent.rigid_body.as_mut() }.remove_trigger(self);
+        }
+        self.remove_from_world();
     }
 }
 
@@ -196,22 +210,12 @@ impl Trigger {
 
     #[bind(name = "SetPosLocal")]
     pub fn set_position_local(&mut self, pos: &Position) {
-        if !self.is_attached() {
+        let Some(parent) = &mut self.parent else {
             panic!("Only allowed when attached to a RigidBody.");
-        }
-
-        let parent = unsafe { self.parent.as_mut().unwrap().rigid_body.as_mut() };
-
-        // Compute the new local transformation by taking the existing
-        // rigid body hierarchy into account. If the parent is itself
-        // a child, then we need to append to its relative transform.
-        let translation = rp::Isometry::translation(pos.v.x, pos.v.y, pos.v.z);
-        let transform = if parent.is_child() {
-            parent.get_collider_ref().position_wrt_parent().unwrap() * translation
-        } else {
-            translation
         };
-        self.collider.as_mut().set_position_wrt_parent(transform);
+
+        parent.translation = rp::Isometry::translation(pos.v.x, pos.v.y, pos.v.z);
+        self.refresh_collider_offset();
     }
 
     #[bind(name = "GetPos", out_param = true)]

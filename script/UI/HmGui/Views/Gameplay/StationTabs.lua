@@ -1432,7 +1432,19 @@ function StationTabs.bounties(station, W, H)
         .. "you get more time. Out of range, or if it kills you, it comes back a tier harder. Let it go and the contract "
         .. "just lapses. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
 
-    if not g.playerBattery then
+    local hasWeapons = g.playerBattery ~= nil
+    local ship = g.playerShip
+    local loadout = ship and ship:isValid() and ship:get(require("Modules.Constructs.Components").Loadout)
+    if loadout then
+        hasWeapons = false
+        for _, def in ipairs(loadout:listAll()) do
+            if def.slot == "weapon" and def.weaponId and not def.tool then
+                hasWeapons = true
+                break
+            end
+        end
+    end
+    if not hasWeapons then
         Gui:beginHorizontalContainer()
         Gui:setPadding(px(12), px(10))
         Gui:setBackgroundColor(Color(C.AMBER.r, C.AMBER.g, C.AMBER.b, 0.10))

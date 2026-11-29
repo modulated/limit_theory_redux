@@ -2,8 +2,6 @@ use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{LazyLock, Mutex};
 
-use crate::logging::warn;
-
 pub type Signal = i32;
 pub type SignalHandler = extern "C" fn(Signal) -> ();
 
@@ -15,14 +13,14 @@ pub const SIGNAL_TERM: Signal = libc::SIGTERM;
 pub const SIGNAL_ABRT: Signal = libc::SIGABRT;
 
 static IGNORE_DEFAULT: AtomicBool = AtomicBool::new(false);
-static HANDLER_DEFAULT: LazyLock<HashMap<Signal, SignalHandler>> = LazyLock::new(|| {
+static HANDLER_DEFAULT: LazyLock<HashMap<Signal, libc::sighandler_t>> = LazyLock::new(|| {
     HashMap::from([
-        (SIGNAL_INT, signal(SIGNAL_INT, signal_handler)),
-        (SIGNAL_ILL, signal(SIGNAL_ILL, signal_handler)),
-        (SIGNAL_FPE, signal(SIGNAL_FPE, signal_handler)),
-        (SIGNAL_SEGV, signal(SIGNAL_SEGV, signal_handler)),
-        (SIGNAL_TERM, signal(SIGNAL_TERM, signal_handler)),
-        (SIGNAL_ABRT, signal(SIGNAL_ABRT, signal_handler)),
+        (SIGNAL_INT, set_raw_signal(SIGNAL_INT, signal_handler as *const () as libc::sighandler_t)),
+        (SIGNAL_ILL, set_raw_signal(SIGNAL_ILL, signal_handler as *const () as libc::sighandler_t)),
+        (SIGNAL_FPE, set_raw_signal(SIGNAL_FPE, signal_handler as *const () as libc::sighandler_t)),
+        (SIGNAL_SEGV, set_raw_signal(SIGNAL_SEGV, signal_handler as *const () as libc::sighandler_t)),
+        (SIGNAL_TERM, set_raw_signal(SIGNAL_TERM, signal_handler as *const () as libc::sighandler_t)),
+        (SIGNAL_ABRT, set_raw_signal(SIGNAL_ABRT, signal_handler as *const () as libc::sighandler_t)),
     ])
 });
 static HANDLER_TABLE: LazyLock<Mutex<HashMap<Signal, Vec<SignalHandler>>>> = LazyLock::new(|| {
@@ -37,27 +35,27 @@ static HANDLER_TABLE: LazyLock<Mutex<HashMap<Signal, Vec<SignalHandler>>>> = Laz
     Mutex::new(m)
 });
 
-fn handler_default(signal: Signal) -> SignalHandler {
-    *HANDLER_DEFAULT.get(&signal).unwrap()
+fn handler_default(signal: Signal) -> libc::sighandler_t {
+    HANDLER_DEFAULT
+        .get(&signal)
+        .copied()
+        .unwrap_or(libc::SIG_DFL)
 }
 
-fn signal(signal: Signal, handler: SignalHandler) -> SignalHandler {
+fn set_raw_signal(signal: Signal, handler: libc::sighandler_t) -> libc::sighandler_t {
     #[allow(unsafe_code)]
     unsafe {
-        let ptr = libc::signal(signal, handler as *mut libc::c_void as libc::sighandler_t);
-        std::mem::transmute::<libc::sighandler_t, SignalHandler>(ptr)
+        libc::signal(signal, handler)
     }
 }
 
 extern "C" fn signal_handler(sig: Signal) {
-    warn!("Signal_Handler: Caught {:?}", signal_to_string(sig));
-
     signal_restore_default();
 
-    /* Call custom handlers. */
+    /* Call custom handlers only if the table lock is uncontended (avoid deadlock in signal context). */
+    if let Ok(handler_table) = HANDLER_TABLE.try_lock()
+        && let Some(handlers) = handler_table.get(&sig)
     {
-        let handler_table = HANDLER_TABLE.lock().unwrap();
-        let handlers = handler_table.get(&sig).unwrap();
         for handler in handlers {
             handler(sig);
         }
@@ -76,12 +74,12 @@ extern "C" fn signal_handler(sig: Signal) {
 }
 
 pub fn signal_restore_default() {
-    signal(SIGNAL_INT, handler_default(SIGNAL_INT));
-    signal(SIGNAL_ILL, handler_default(SIGNAL_ILL));
-    signal(SIGNAL_FPE, handler_default(SIGNAL_FPE));
-    signal(SIGNAL_SEGV, handler_default(SIGNAL_SEGV));
-    signal(SIGNAL_TERM, handler_default(SIGNAL_TERM));
-    signal(SIGNAL_ABRT, handler_default(SIGNAL_ABRT));
+    set_raw_signal(SIGNAL_INT, handler_default(SIGNAL_INT));
+    set_raw_signal(SIGNAL_ILL, handler_default(SIGNAL_ILL));
+    set_raw_signal(SIGNAL_FPE, handler_default(SIGNAL_FPE));
+    set_raw_signal(SIGNAL_SEGV, handler_default(SIGNAL_SEGV));
+    set_raw_signal(SIGNAL_TERM, handler_default(SIGNAL_TERM));
+    set_raw_signal(SIGNAL_ABRT, handler_default(SIGNAL_ABRT));
 }
 
 pub fn signal_add_handler(sig: Signal, handler: SignalHandler) {
