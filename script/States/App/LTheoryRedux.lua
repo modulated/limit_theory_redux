@@ -1526,6 +1526,14 @@ end
 ---@return string|nil reason
 function LimitTheoryRedux:dockRefusal(dock)
     if dock.outpost or dock.faction == Factions.Player then return nil end
+    -- A hideout: open to the pirates' friends, and to anyone the law here
+    -- is after
+    if dock.hideout then
+        if Reputation:isHostile(Factions.Pirate) and Wanted:stars() < 1 then
+            return "The pirates won't let you in: they don't trust you. Crimes earn their trust; being wanted here gets you in."
+        end
+        return nil
+    end
     if Reputation:isHostile(dock.faction) then
         return Factions.name(dock.faction) .. " refuse you docking."
     end
@@ -3111,10 +3119,9 @@ function LimitTheoryRedux:drawRadialGuides(w, h, font)
         local color = { r = kc[1], g = kc[2], b = kc[3], a = 1.0 }
         local r = k.record
         if r and not r.dead and not r.removed and not (r.pilot and r.pilot.docked) then
-            add(r.entity, string.format("Convoy '%s'", k.convoy or "?"), color, 1.1)
+            add(r.entity, k.markName and ("Mark: " .. k.markName) or string.format("Convoy '%s'", k.convoy or "?"), color, 1.1)
         elseif k.kind ~= "escort" then
-            local key = k.kind == "courier" and k.destKey or k.issuerKey
-            local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+            local key, _, system = ContractBoard.handInAt(k)
             if system == self.currentSystemId then
                 if not docksByKey then
                     docksByKey = {}
@@ -3582,6 +3589,119 @@ function LimitTheoryRedux:updateScans(dt)
         LootSystem.describe(taken)), { 1.0, 0.4, 0.3 })
 end
 
+--- A dangerous system's pirate hideout (Config.game.hideouts): one of its
+--- stations, picked from the system's seed, so it is the same one every
+--- visit. It passes for an ordinary station until revealed.
+---@param docks table[] this system's stations' docks
+function LimitTheoryRedux:markHideout(docks)
+    local cfg = Config.game.hideouts
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local _, hostility = self:currentHostility()
+    if not system or (hostility or 0) < cfg.minHostility or #docks < 2 then return end
+    local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
+    local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
+    if roll >= cfg.chance then return end
+    local dock = docks[#docks]
+    dock.faction = Factions.Pirate
+    dock.hideout = true
+    self.revealedHideouts = self.revealedHideouts or {}
+    if self.revealedHideouts[dock.key] then self:revealHideout(dock, true) end
+end
+
+--- A hideout found out: named for what it is, from now on.
+---@param dock table
+---@param quiet boolean|nil
+function LimitTheoryRedux:revealHideout(dock, quiet)
+    self.revealedHideouts = self.revealedHideouts or {}
+    self.revealedHideouts[dock.key] = true
+    dock.label = "Pirate Hideout"
+    dock.revealed = true
+    for _, entry in ipairs(self.labeledEntities or {}) do
+        if entry.entity == dock.entity then
+            entry.label = dock.label
+            entry.color = { 1.0, 0.35, 0.3 }
+        end
+    end
+    if not quiet then
+        self:notify("That station is a pirate hideout. They fence stolen goods, sell contraband and hire.",
+            { 1.0, 0.55, 0.35 })
+    end
+end
+
+--- Each step: a hidden hideout gives itself away to a player who comes
+--- close, or whom the pirates have come to trust.
+function LimitTheoryRedux:updateHideouts()
+    local places = self.npcs and self.npcs.places
+    local here = self:shipPosition()
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.hideout and not dock.revealed then
+            local near = here and dock.position and here:distance(dock.position) <= Config.game.hideouts.revealRange
+            if near or not Reputation:isHostile(Factions.Pirate) then self:revealHideout(dock) end
+        end
+    end
+end
+
+--- A hideout job's mark (ContractBoard raid / hit): a trader going about its
+--- business, or a security captain on patrol, with escorts.
+---@param offer table
+---@return table|nil record
+function LimitTheoryRedux:spawnMark(offer)
+    local places = self.npcs and self.npcs.places
+    if not places then return nil end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local spot
+    if offer.kind == "raid" then
+        local lawful = {}
+        for _, d in ipairs(places.docks or {}) do
+            if not d.hideout and not d.outpost then lawful[#lawful + 1] = d end
+        end
+        if #lawful == 0 then return nil end
+        spot = self.npcs:dockingPoint(lawful[self.lawRng:getInt(1, #lawful)])
+    else
+        local gates = places.gates or {}
+        if #gates == 0 then return nil end
+        local g = gates[self.lawRng:getInt(1, #gates)]
+        spot = self.npcs:near(g.position, (g.radius or 1) * 3 + 2)
+    end
+    local role = offer.kind == "raid" and "trader" or "security"
+    local base = Config.game.npc.roles[role]
+    local record = self.npcs:spawn(role, spot, self.lawRng:get64(), offer.kind == "hit" and {
+        maxHealth = (base.maxHealth or 500) * 1.5, maxShield = (base.maxShield or 0) * 1.5,
+    } or nil)
+    if not record then return nil end
+    record.label = offer.kind == "raid" and string.format("Trader '%s'", offer.markName) or offer.markName
+    record.labelEntry.label = record.label
+    record.markContract = offer
+    for _ = 1, offer.escorts or 0 do
+        local guard = self.npcs:spawn(offer.kind == "raid" and "mercenary" or "security",
+            self.npcs:near(spot, 0.6), self.lawRng:get64())
+        if guard then self.npcs:assignGuard(guard, record) end
+    end
+    return record
+end
+
+--- Each step: the hideout jobs' marks -- destroyed (paid) or gone through a
+--- gate (failed).
+function LimitTheoryRedux:updateMarks()
+    for _, k in ipairs(ContractBoard.contracts) do
+        local r = k.record
+        if ContractBoard.isMark(k.kind) and r and not k.over then
+            if r.dead then
+                k.over = true
+                PlayerWallet:add(k.reward, "Hideout job")
+                ContractBoard:finish(k, true)
+                self:notify(string.format("%s done: '%s' is destroyed. +%s from the pirates.",
+                    ContractBoard.KIND_NAMES[k.kind], k.markName or "?", PlayerWallet.format(k.reward)), { 1.0, 0.6, 0.4 })
+            elseif r.removed then
+                k.over = true
+                ContractBoard:finish(k, false)
+                self:notify(string.format("'%s' got away: the %s is off.", k.markName or "?",
+                    ContractBoard.KIND_NAMES[k.kind]:lower()), { 1.0, 0.45, 0.35 })
+            end
+        end
+    end
+end
+
 --- How tough a ship is: its hull and shields at full.
 ---@param entity Entity
 ---@return number
@@ -3845,6 +3965,8 @@ function LimitTheoryRedux:populateSystem()
             end
         end
     end
+    -- A dangerous system may hide a pirate hideout among its stations
+    self:markHideout(places.docks)
     -- The player's outposts are docks too, filed under their own keys
     for _, entry in ipairs(self.playerStationEntities or {}) do
         local dock = self:openPlayerStation(entry, places.docks)
@@ -3888,6 +4010,7 @@ function LimitTheoryRedux:resetGalaxy()
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
     self.hostilityAccepted = {}
+    self.revealedHideouts = {}
     PlayerWallet:reset()
     -- What the start gives (Config/Scenarios: `start`), else GameConfig's
     local start = self.scenario and self.scenario.start or {}
@@ -5860,7 +5983,7 @@ function LimitTheoryRedux:drawNavigation()
     end
     -- Station contracts to finish in other systems, and their time
     for _, k in ipairs(ContractBoard.contracts) do
-        local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+        local _, handLabel, system = ContractBoard.handInAt(k)
         if system and system ~= self.currentSystemId and k.expiresAt then
             local jumps = BountyBoard.jumpsBetween(self.galaxy, self.currentSystemId, system)
             local left = math.max(0, k.expiresAt - (self.simTime or 0))
@@ -5868,7 +5991,7 @@ function LimitTheoryRedux:drawNavigation()
             local s = self.galaxy and self.galaxy.systems[system]
             table.insert(lines, {
                 text = string.format("%s  ·  %s in %s, %s  ·  %d:%02d left", ContractBoard.KIND_NAMES[k.kind],
-                    (k.kind == "courier" and k.destLabel or k.issuerLabel) or "?", s and s.name or "?",
+                    handLabel or "?", s and s.name or "?",
                     jumps and string.format("%d jump%s", jumps, jumps == 1 and "" or "s") or "?",
                     math.floor(left / 60), math.floor(left % 60)),
                 color = { kc[1], kc[2], kc[3] },
@@ -6385,6 +6508,8 @@ function LimitTheoryRedux:onStateSim(data)
     -- Station contracts run out; escorted traders keep pace and get ambushed
     for _, m in ipairs(ContractBoard:update(self, dt)) do self:notify(m.text, m.color) end
     self:updateEscorts(dt)
+    self:updateMarks()
+    self:updateHideouts()
     -- A ship the refit screen asked for: the rebuild happens here, not inside
     -- the screen's own draw
     self:processShipChange()

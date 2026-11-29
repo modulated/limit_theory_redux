@@ -646,8 +646,13 @@ local function tabList()
     }
     -- The bounty board at the system's stations; the player's own ships are
     -- commanded from their outposts
+    local dock = LimitTheoryRedux.docked
     if PlayerStations.isOwnedKey(stationKey()) then
         list[#list + 1] = { id = "forces", label = "FORCES" }
+    elseif dock and dock.hideout then
+        -- A pirate hideout: its jobs and its fence, no bounties
+        list[#list + 1] = { id = "contracts", label = "JOBS" }
+        list[#list + 1] = { id = "fence", label = "FENCE" }
     else
         list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
         list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
@@ -669,7 +674,9 @@ local function drawTab(station, W, H)
         StationTabs.fitting(station, W, H)
     elseif Station.tab == "contracts" and not owned then
         StationTabs.contracts(station, W, H)
-    elseif Station.tab == "bounties" and not owned then
+    elseif Station.tab == "fence" and LimitTheoryRedux.docked and LimitTheoryRedux.docked.hideout then
+        StationTabs.fence(station, W, H)
+    elseif Station.tab == "bounties" and not owned and not (LimitTheoryRedux.docked and LimitTheoryRedux.docked.hideout) then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "factory" then
         StationTabs.panelled("INDUSTRY", "blueprints, materials and jobs at this station", factory(station, s), W, H)

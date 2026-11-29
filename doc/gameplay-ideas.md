@@ -129,13 +129,27 @@ stay within one system.
 - Security work: patrol routes, inspections, a rank with security (Elite's
   faction work; X4's police licence).
 
+## Outlaw ●●●○○
+
+**There:** hail a targeted cargo ship (H) and demand its cargo: it gives in,
+runs or fights by how outmatched it is. What is taken from a lawful ship is
+hot for half an hour; no market buys it. Crimes heat up the system they
+happen in (`Wanted`): one star and security shoots on sight and stations
+fine you on docking, three and they refuse you and send hunters; heat cools
+with time, faster away. Security scans holds and confiscates hot goods and
+contraband. In contested and lawless systems a station may secretly be a
+pirate hideout, found by coming close or by earning the pirates' trust
+(crimes raise it). It docks the wanted, and has a fence (hot goods at 60%,
+contraband bought and sold, a bribe that clears every record) and a job
+board: raids on traders, hits on security captains, smuggling contraband
+into lawful space.
+
+**Missing:** boarding a disabled ship; contraband prices that vary by
+system; the player's own bounty on the boards, with NPC hunters.
+
 ## Styles not there yet
 
-- **Pirate / outlaw:** reputation, loot tables for traders and pirate hideouts
-  are there. Hail a trader and demand the cargo or fire on it; sell the take
-  at a pirate market; a wanted level, with security hunting the player;
-  missions for the pirates. The mirror of bounty hunting (EVE's low-sec,
-  Freelancer).
+- **Pirate / outlaw:** now there (see below).
 - **Explorer:** signatures and the survey scanner, but little to find.
   Anomalies (derelicts, data caches, wreck fields), a scanning game, charts to
   sell, systems only a jump drive reaches (EVE's exploration sites; Elite's

@@ -27,13 +27,30 @@ local ContractBoard = {
 }
 
 local SEALED = "Sealed Cargo"
-local KIND_NAMES = { courier = "Courier", procure = "Procurement", mining = "Mining", escort = "Escort" }
+local KIND_NAMES = { courier = "Courier", procure = "Procurement", mining = "Mining", escort = "Escort",
+    raid = "Raid", hit = "Hit", smuggle = "Smuggling" }
 ContractBoard.KIND_NAMES = KIND_NAMES
 local KIND_COLORS = {
     courier = { 0.55, 0.80, 1.00 }, procure = { 0.95, 0.75, 0.35 },
     mining = { 0.85, 0.60, 0.35 }, escort = { 0.45, 0.95, 0.60 },
+    raid = { 1.00, 0.45, 0.35 }, hit = { 1.00, 0.30, 0.45 }, smuggle = { 0.80, 0.55, 1.00 },
 }
 function ContractBoard.kindColor(kind) return KIND_COLORS[kind] or { 0.8, 0.8, 0.8 } end
+
+--- Kinds that carry goods to another station (a courier, a smuggler).
+function ContractBoard.carries(kind) return kind == "courier" or kind == "smuggle" end
+--- Kinds whose target is a ship to destroy (the hideouts' raids and hits).
+function ContractBoard.isMark(kind) return kind == "raid" or kind == "hit" end
+--- Kinds that live with their system's ships (not saved; void on leaving).
+local function ofTheSystem(kind) return kind == "escort" or ContractBoard.isMark(kind) end
+
+--- Where a contract is handed in: key, label, system.
+function ContractBoard.handInAt(k)
+    if ContractBoard.carries(k.kind) then return k.destKey, k.destLabel, k.destSystem end
+    return k.issuerKey, k.issuerLabel, k.issuerSystem
+end
+
+local HIT_NAMES = { "Varga", "Oyelaran", "Kessler", "Mbeki", "Sorensen", "Achebe", "Delacroix", "Halvorsen" }
 
 local CALL_A = { "Steady", "Bright", "Patient", "Honest", "Swift", "Golden", "Quiet", "Far" }
 local CALL_B = { "Mule", "Barge", "Heron", "Ox", "Lark", "Tortoise", "Pelican", "Drover" }
@@ -101,7 +118,7 @@ local function courierDestinations(game, dock)
     local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
     local out = {}
     for _, d in ipairs(game.npcs and game.npcs.places and game.npcs.places.docks or {}) do
-        if d.key and d.key ~= dock.key and not d.outpost then
+        if d.key and d.key ~= dock.key and not d.outpost and not d.hideout then
             out[#out + 1] = { key = d.key, label = d.label, systemId = game.currentSystemId, jumps = 0 }
         end
     end
@@ -194,6 +211,45 @@ function ContractBoard:draw(game, dock, kind)
         offer.reward = roundTo(ec.base + ec.perAmbush * ambushes, 50)
         offer.duration = ec.time
         offer.title = string.format("See the trader '%s' safely to %s", offer.convoy, t.label)
+    elseif kind == "raid" or kind == "hit" then
+        -- A ship to destroy, here: a trader (raid) or a security captain (hit)
+        local hc = Config.game.hideouts[kind]
+        offer.escorts = r:getInt(hc.escorts[1], hc.escorts[2])
+        offer.reward = roundTo(hc.base + hc.perEscort * offer.escorts, 50)
+        offer.duration = hc.time
+        if kind == "raid" then
+            offer.markName = CALL_A[r:getInt(1, #CALL_A)] .. " " .. CALL_B[r:getInt(1, #CALL_B)]
+            offer.title = string.format("Destroy the trader '%s'%s", offer.markName,
+                offer.escorts > 0 and string.format(" and its %d escort%s", offer.escorts, offer.escorts == 1 and "" or "s") or "")
+        else
+            offer.markName = "Captain " .. HIT_NAMES[r:getInt(1, #HIT_NAMES)]
+            offer.title = string.format("Kill %s of security (%d escort%s)", offer.markName, offer.escorts,
+                offer.escorts == 1 and "" or "s")
+        end
+    elseif kind == "smuggle" then
+        -- Contraband to a lawful station, a deposit for the goods
+        local StolenGoods = require("Modules.Economy.Managers.StolenGoods")
+        local dests = courierDestinations(game, dock)
+        if #dests == 0 then return nil end
+        local d = dests[r:getInt(1, #dests)]
+        local goods = {}
+        for _, def in pairs(Items.byName or {}) do
+            if StolenGoods.isContraband(def.id) then goods[#goods + 1] = def end
+        end
+        if #goods == 0 then return nil end
+        table.sort(goods, function(a, b) return a.id < b.id end)
+        local item = goods[r:getInt(1, #goods)]
+        local sc = Config.game.hideouts.smuggle
+        local units = r:getInt(sc.units[1], sc.units[2])
+        local value = units * (item.startEquilibriumPrice or 500)
+        offer.itemId, offer.units = item.id, units
+        offer.destKey, offer.destLabel, offer.destSystem = d.key, d.label, d.systemId
+        offer.jumps = d.jumps
+        offer.reward = roundTo(sc.base + sc.perJump * d.jumps + value * (sc.rewardShare - 1), 50)
+        offer.collateral = roundTo(value * sc.collateral, 100)
+        offer.duration = sc.time.base + sc.time.perJump * d.jumps
+        offer.title = string.format("Smuggle %d %s to %s%s", units, item.displayName, d.label,
+            d.jumps > 0 and (" in " .. systemName(game, d.systemId)) or "")
     end
     offer.postedAt = now
     return offer
@@ -210,7 +266,8 @@ function ContractBoard:board(game, dock)
     if not b or now - b.drawnAt > cfg().refresh then
         b = { offers = {}, drawnAt = now }
         self.boards[dock.key] = b
-        local weights = cfg().weights
+        -- A hideout posts pirate work
+        local weights = dock.hideout and Config.game.hideouts.weights or cfg().weights
         local kinds, total = {}, 0
         for kind, w in pairs(weights) do kinds[#kinds + 1] = { kind = kind, w = w }; total = total + w end
         table.sort(kinds, function(a, c) return a.kind < c.kind end)
@@ -240,13 +297,17 @@ function ContractBoard:accept(game, dock, offer)
     local index
     for i, o in ipairs(b and b.offers or {}) do if o == offer then index = i end end
     if not index then return false, "the offer is gone" end
-    if offer.kind == "courier" then
+    if ContractBoard.carries(offer.kind) then
         if not PlayerWallet:has(offer.collateral) then return false, "not enough credits for the deposit" end
         local hold = PlayerCargo:get()
         local item = Items:getDefinition(offer.itemId)
         if hold:getFreeMass() < offer.units * (item.mass or 5) then return false, "no room in the hold for it" end
-        PlayerWallet:remove(offer.collateral, "Courier deposit")
+        PlayerWallet:remove(offer.collateral, KIND_NAMES[offer.kind] .. " deposit")
         hold:add(offer.itemId, offer.units)
+    elseif ContractBoard.isMark(offer.kind) then
+        local record = game:spawnMark(offer)
+        if not record then return false, "the mark could not be found" end
+        offer.record = record
     elseif offer.kind == "escort" then
         local record = game:spawnConvoy(offer, dock)
         if not record then return false, "the trader could not launch" end
@@ -274,8 +335,9 @@ end
 ---@return boolean, string|nil why not
 function ContractBoard:canDeliver(game, dock, contract)
     if contract.kind == "escort" then return false, "an escort ends when the trader arrives" end
+    if ContractBoard.isMark(contract.kind) then return false, "it is done when the mark is destroyed" end
     if not dock then return false, "dock to deliver" end
-    if contract.kind == "courier" then
+    if ContractBoard.carries(contract.kind) then
         local here = dock.key == contract.destKey
             -- The station it named is not there (a system's provisional
             -- stations): any station of that system takes it
@@ -302,7 +364,8 @@ function ContractBoard:deliver(game, dock, contract)
     if need > 0 and hangar then hangar:remove(contract.itemId, need) end
     PlayerWallet:add(contract.reward + (contract.collateral or 0),
         string.format("%s contract", KIND_NAMES[contract.kind]))
-    self:finish(contract, true, dock.faction)
+    -- A smuggler works for the pirates who hired them, not the receiving station
+    self:finish(contract, true, contract.kind == "smuggle" and contract.issuerFaction or dock.faction)
     return true
 end
 
@@ -314,7 +377,9 @@ function ContractBoard:finish(contract, success, faction)
     if success then
         self.completed = self.completed + 1
         faction = faction or contract.issuerFaction
-        if faction then Reputation:modify(faction, cfg().standing) end
+        if faction then
+            Reputation:modify(faction, faction == "pirate" and Config.game.hideouts.standing or cfg().standing)
+        end
     end
 end
 
@@ -330,12 +395,15 @@ function ContractBoard:update(game, dt)
         local left = (k.expiresAt or now) - now
         if left <= 0 then
             table.remove(self.contracts, i)
-            if k.kind == "courier" then
+            if ContractBoard.carries(k.kind) then
                 -- The cargo is no longer theirs to deliver
                 local hold = PlayerCargo:get()
                 hold:remove(k.itemId, k.units)
-                out[#out + 1] = { text = string.format("Courier contract to %s failed: the deposit of %s is forfeit.",
-                    k.destLabel or "?", PlayerWallet.format(k.collateral or 0)), color = { 1.0, 0.45, 0.35 } }
+                out[#out + 1] = { text = string.format("%s contract to %s failed: the deposit of %s is forfeit.",
+                    KIND_NAMES[k.kind], k.destLabel or "?", PlayerWallet.format(k.collateral or 0)), color = { 1.0, 0.45, 0.35 } }
+            elseif ContractBoard.isMark(k.kind) then
+                out[#out + 1] = { text = string.format("%s on '%s' ran out of time.", KIND_NAMES[k.kind], k.markName or "?"),
+                    color = { 1.0, 0.45, 0.35 } }
             elseif k.kind == "escort" then
                 out[#out + 1] = { text = string.format("Escort of '%s' ran out of time.", k.convoy or "?"),
                     color = { 1.0, 0.45, 0.35 } }
@@ -361,7 +429,7 @@ function ContractBoard:enterSystem(game)
         if d.key then keys[d.key] = true end
     end
     for _, k in ipairs(self.contracts) do
-        if k.kind == "courier" and k.destSystem == game.currentSystemId and not keys[k.destKey] then
+        if ContractBoard.carries(k.kind) and k.destSystem == game.currentSystemId and not keys[k.destKey] then
             k.destMissing = true
         end
     end
@@ -374,9 +442,11 @@ function ContractBoard:leaveSystem(game)
     local out = {}
     for i = #self.contracts, 1, -1 do
         local k = self.contracts[i]
-        if k.kind == "escort" then
+        if ofTheSystem(k.kind) then
             table.remove(self.contracts, i)
-            out[#out + 1] = { text = string.format("You left '%s' behind: the escort contract is void.", k.convoy or "?"),
+            out[#out + 1] = { text = k.kind == "escort"
+                and string.format("You left '%s' behind: the escort contract is void.", k.convoy or "?")
+                or string.format("You left the system: the %s on '%s' is off.", KIND_NAMES[k.kind]:lower(), k.markName or "?"),
                 color = { 1.0, 0.45, 0.35 } }
         end
     end
@@ -389,7 +459,7 @@ end
 function ContractBoard:snapshot()
     local out = {}
     for _, k in ipairs(self.contracts) do
-        if k.kind ~= "escort" then
+        if not ofTheSystem(k.kind) then
             out[#out + 1] = {
                 id = k.id, kind = k.kind, itemId = k.itemId, units = k.units, reward = k.reward,
                 collateral = k.collateral, expiresAt = k.expiresAt, rare = k.rare, title = k.title,

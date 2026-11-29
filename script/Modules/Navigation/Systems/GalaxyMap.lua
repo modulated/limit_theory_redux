@@ -207,7 +207,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
     -- Where station contracts are to be handed in (the first per system)
     local contractIn = {}
     for _, k in ipairs(ContractBoard.contracts) do
-        local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+        local _, _, system = ContractBoard.handInAt(k)
         if system and not contractIn[system] then contractIn[system] = k end
     end
 

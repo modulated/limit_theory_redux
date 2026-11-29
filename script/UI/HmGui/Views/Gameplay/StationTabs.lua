@@ -56,23 +56,21 @@ local function notify(text, ok)
     game():notify(text, ok == false and { 1.0, 0.4, 0.3 } or { 0.6, 0.9, 1.0 })
 end
 
---- Whether the station docked at is a lawful one: it buys no stolen goods
---- or contraband (the pirates' do; an outpost is the player's own).
-local function lawfulHere()
-    local dock = game().docked
-    return dock ~= nil and dock.faction ~= "pirate" and not dock.outpost
-        and not PlayerStations.isOwnedKey(dock.key)
-end
-
---- How many of `units` a lawful market here will take (nil reason: all).
+--- How many of `units` a market here will take (nil reason: all). Hot
+--- goods and contraband go through a hideout's fence, never a market.
 local function lawfulLimit(itemId, units)
-    if not lawfulHere() then return units, nil end
-    if StolenGoods.isContraband(itemId) then return 0, "contraband: no lawful market touches it" end
+    local dock = game().docked
+    local fenceHere = dock and dock.hideout
+    if StolenGoods.isContraband(itemId) then
+        return 0, fenceHere and "contraband: sell it to the fence" or "contraband: no lawful market touches it"
+    end
     local key = stationKey()
     local hangar = key and PlayerFactories:hangar(key)
     local have = hangar and hangar:count(itemId) or 0
     local ok = math.min(units, StolenGoods:sellable(itemId, have, game().simTime or 0))
-    if ok < units then return ok, "stolen goods are hot: only a pirate fence buys them" end
+    if ok < units then
+        return ok, fenceHere and "stolen goods are hot: sell them to the fence" or "stolen goods are hot: only a pirate fence buys them"
+    end
     return units, nil
 end
 
@@ -928,7 +926,7 @@ function StationTabs.market(station, W, H)
         else
             local left = math.max(0, (StolenGoods:coolsAt(item.id) or now) - now)
             text = string.format("%d HOT (stolen). %s Cools in %d:%02d; a scan confiscates it from your hold.", hot,
-                lawfulHere() and "This market will not buy it; a pirate fence will." or "",
+                (game().docked and game().docked.hideout) and "Sell it on the FENCE tab." or "No market buys it; a pirate fence will.",
                 math.floor(left / 60), math.floor(left % 60))
         end
         Gui:beginHorizontalContainer()
@@ -1533,9 +1531,11 @@ local function contractWhere(g, k)
         if c and c.hold then return "Waiting for you to escort it", C.SUB end
         return "Under way to " .. ((k.escortTo and k.escortTo.label) or "?"), C.SUB
     end
-    local key = k.kind == "courier" and k.destKey or k.issuerKey
-    local label = k.kind == "courier" and k.destLabel or k.issuerLabel
-    local system = k.kind == "courier" and k.destSystem or k.issuerSystem
+    if ContractBoard.isMark(k.kind) then
+        local r = k.record
+        return (r and not r.dead and not r.removed) and "The mark is on your HUD" or "The mark is gone", C.SUB
+    end
+    local key, label, system = ContractBoard.handInAt(k)
     if key == stationKey() then return "Hand in here", C.GREEN end
     if system ~= g.currentSystemId then
         local j = BountyBoard.jumpsBetween(g.galaxy, g.currentSystemId, system)
@@ -1595,7 +1595,8 @@ function StationTabs.contracts(station, W, H)
         Gui:endContainer()
         txt(ContractBoard.KIND_NAMES[o.kind]:upper(), F.HEAD, 15, kc)
         Gui:endContainer()
-        local sub = o.kind == "courier" and string.format("deposit %s CR", grouped(o.collateral))
+        local sub = ContractBoard.carries(o.kind) and string.format("deposit %s CR", grouped(o.collateral))
+            or (ContractBoard.isMark(o.kind) and (o.kind == "hit" and "a security captain: a serious crime" or "a trader: a crime"))
             or (o.kind == "escort" and string.format("%d ambush%s expected", o.ambushes, o.ambushes == 1 and "" or "es"))
             or (o.rare and "rare here: premium pay" or "for this station")
         StationFrame.twoLine(titleW, clip(o.title, 52), sub, C.TEXT, F.HEAD_SEMI)
@@ -1696,16 +1697,25 @@ function StationTabs.contracts(station, W, H)
     pair("FROM", o.issuerLabel or "-")
     pair("TIME", clock(o.duration))
     local note
-    if o.kind == "courier" then
+    if ContractBoard.isMark(o.kind) then
+        pair("MARK", o.markName or "?")
+        pair("ESCORTS", tostring(o.escorts or 0), C.AMBER)
+        note = "The mark is out there in this system when you accept: on your HUD. Destroy it before the time runs "
+            .. "out; paid on the kill. It is a crime, and the law will know. Leave the system and the job is off."
+    elseif ContractBoard.carries(o.kind) then
         local tonnes = o.units * (item and item.mass or 5)
         pair("TO", string.format("%s%s", o.destLabel or "?", o.jumps > 0 and string.format(", %d jump%s", o.jumps,
             o.jumps == 1 and "" or "s") or ", this system"))
-        pair("CARGO", string.format("%d packages, %d t", o.units, tonnes))
+        pair("CARGO", o.kind == "smuggle" and string.format("%d %s, %d t", o.units, item and item.displayName or "?", tonnes)
+            or string.format("%d packages, %d t", o.units, tonnes))
         pair("DEPOSIT", grouped(o.collateral) .. " CR", C.AMBER)
         local free = PlayerCargo:get():getFreeMass()
         pair("ROOM IN YOUR HOLD", string.format("%d t", math.floor(free)), free >= tonnes and C.GREEN or C.RED)
-        note = "The cargo goes in your hold now. Hand it in at the station named, before the time is up, for the "
-            .. "reward and your deposit back. Late, or with the ship lost, the deposit is forfeit."
+        note = o.kind == "smuggle"
+            and ("Contraband, in your hold now. A contact at the station named takes it. Keep clear of security: a "
+                .. "scan confiscates it, and the deposit with it. Cloaking stops a scan.")
+            or ("The cargo goes in your hold now. Hand it in at the station named, before the time is up, for the "
+                .. "reward and your deposit back. Late, or with the ship lost, the deposit is forfeit.")
     elseif o.kind == "procure" or o.kind == "mining" then
         local have = PlayerCargo:get():count(o.itemId)
         local hangar = dock and dock.key and PlayerFactories:hangar(dock.key)
@@ -1738,6 +1748,175 @@ function StationTabs.contracts(station, W, H)
             ok and { 0.45, 0.95, 0.6 } or { 1.0, 0.4, 0.3 })
     end
     StationFrame.endPanel()
+end
+
+------------------------------------------------------------------------------
+-- The fence (a pirate hideout): stolen goods and contraband bought at a
+-- cut, contraband sold, and the law paid off.
+
+local function fenceSell(itemId, units, price, hot, key)
+    local hold = PlayerCargo:get()
+    local hangar = key and PlayerFactories:hangar(key)
+    local taken = hold:remove(itemId, units)
+    if taken < units and hangar then taken = taken + hangar:remove(itemId, units - taken) end
+    if taken <= 0 then return end
+    if hot then StolenGoods:consume(itemId, taken) end
+    local credits = math.floor(taken * price)
+    PlayerWallet:add(credits, "Fence")
+    local def = Items:getDefinition(itemId)
+    notify(string.format("The fence takes %d %s: +%s, no questions asked.", taken, def and def.displayName or "?",
+        PlayerWallet.format(credits)))
+end
+
+function StationTabs.fence(station, W, H)
+    local g = game()
+    local cfgH = Config.game.hideouts
+    local key = stationKey()
+    local hangar = key and PlayerFactories:hangar(key)
+    local hold = PlayerCargo:get()
+    local now = g.simTime or 0
+    local leftW = math.floor(W * 0.56)
+    local rightW = W - leftW - 24
+
+    -- What the fence will take: hot goods and contraband, from the hold and
+    -- the hangar here
+    local rows, seen = {}, {}
+    for _, src in ipairs({ hold, hangar }) do
+        for _, r in ipairs(src and src:list() or {}) do
+            local id = r.item.id
+            if not seen[id] then
+                seen[id] = true
+                local have = hold:count(id) + (hangar and hangar:count(id) or 0)
+                local contraband = StolenGoods.isContraband(id)
+                local units = contraband and have or math.min(have, StolenGoods:hot(id, now))
+                if units > 0 then
+                    local base = r.item.startEquilibriumPrice or Config.game.trade.defaultPrice
+                    rows[#rows + 1] = { item = r.item, units = units, contraband = contraband,
+                        price = math.max(1, math.floor(base * (contraband and cfgH.contrabandSell or cfgH.fenceRate))) }
+                end
+            end
+        end
+    end
+    table.sort(rows, function(a, b) return a.item.id < b.item.id end)
+
+    StationFrame.panel(leftW, H)
+    StationFrame.titleBar("THE FENCE", string.format("stolen goods at %d%%  ·  contraband at %d%%",
+        math.floor(cfgH.fenceRate * 100), math.floor(cfgH.contrabandSell * 100)))
+    local nameW = leftW - 40 - 90 - 110 - 130 - 130 - 40
+    StationFrame.columns({ { nameW, "GOODS" }, { 90, "UNITS", RIGHT }, { 110, "EACH", RIGHT }, { 130, "TOTAL", RIGHT },
+        { 130, "" } })
+    local visible = math.max(1, math.floor((H - 62 - 36 - 20) / 52))
+    local first, last = StationFrame.list("fence", #rows, visible, 52)
+    if #rows == 0 then
+        Gui:beginStackContainer()
+        Gui:setPadding(px(20), px(14))
+        StationFrame.para(leftW - 40, "Nothing hot and no contraband in your hold or your hangar here. Take a trader's "
+            .. "cargo (H: hail it and demand it) or its wreck, and bring it here before it cools.", 14, C.DIM)
+        Gui:endContainer()
+    end
+    for i = first, last do
+        local r = rows[i]
+        StationFrame.row(52, false)
+        StationFrame.twoLine(nameW, clip(r.item.displayName, 28), r.contraband and "contraband" or "hot: stolen",
+            r.contraband and C.CYAN or C.AMBER)
+        cell(90, grouped(r.units), F.MONO, 14, C.TEXT, RIGHT)
+        cell(110, grouped(r.price), F.MONO, 14, C.SUB, RIGHT)
+        cell(130, grouped(r.units * r.price), F.MONO, 15, C.AMBER, RIGHT)
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(px(130))
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        if button("SELL ALL", { height = 30, size = 11, pad = 10, kind = "primary" }) then
+            fenceSell(r.item.id, r.units, r.price, not r.contraband, key)
+        end
+        Gui:endContainer()
+        StationFrame.endRow()
+    end
+    StationFrame.endList()
+    StationFrame.more(#rows, last)
+    StationFrame.endPanel()
+
+    Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(rightW), px(H))
+    Gui:setSpacing(px(16))
+
+    -- Contraband for sale: into the hold
+    local goods = {}
+    for _, def in pairs(Items.byName or {}) do
+        if StolenGoods.isContraband(def.id) then goods[#goods + 1] = def end
+    end
+    table.sort(goods, function(a, b) return a.id < b.id end)
+    local buyH = math.max(220, math.floor(H * 0.5))
+    StationFrame.panel(rightW, buyH)
+    StationFrame.titleBar("CONTRABAND", "into your hold  ·  a scan takes it", nil, 17)
+    Gui:beginVerticalContainer()
+    Gui:setPadding(px(16), px(10))
+    Gui:setSpacing(px(8))
+    for _, def in ipairs(goods) do
+        local price = math.max(1, math.floor((def.startEquilibriumPrice or 100) * cfgH.contrabandBuy))
+        Gui:beginHorizontalContainer()
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:setSpacing(px(10))
+        StationFrame.twoLine(rightW - 32 - 110 - 150 - 20, clip(def.displayName, 24),
+            string.format("%s t a unit  ·  you hold %d", grouped(def.mass or 1), hold:count(def.id)))
+        cell(110, grouped(price) .. " CR", F.MONO, 14, C.AMBER, RIGHT)
+        for _, n in ipairs({ 1, 5 }) do
+            if button("BUY " .. n, { height = 30, size = 11, pad = 8 }) then
+                if not PlayerWallet:has(price * n) then
+                    notify("Not enough credits.", false)
+                elseif hold:getFreeMass() < n * (def.mass or 1) then
+                    notify("No room in the hold.", false)
+                else
+                    PlayerWallet:remove(price * n, "Contraband")
+                    hold:add(def.id, n)
+                    notify(string.format("Bought %d %s: in your hold.", n, def.displayName))
+                end
+            end
+        end
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+    StationFrame.endPanel()
+
+    -- The law, paid off: every system's heat
+    local Wanted = require("Modules.NPC.Wanted")
+    local heatRows, total = {}, 0
+    for systemId in pairs(Wanted.heat) do
+        local fine = Wanted:fine(systemId)
+        if fine > 0 then
+            local s = g.galaxy and g.galaxy.systems[systemId]
+            heatRows[#heatRows + 1] = { name = s and s.name or "?", stars = Wanted:stars(systemId), fine = fine }
+            total = total + fine
+        end
+    end
+    table.sort(heatRows, function(a, b) return a.fine > b.fine end)
+    local bribe = math.floor(total * cfgH.bribeFactor)
+    StationFrame.panel(rightW, H - buyH - 16, { pad = 20, padY = 16, spacing = 10 })
+    txt("A WORD IN THE RIGHT EAR", F.HEAD, 16, C.TEXT)
+    if #heatRows == 0 then
+        StationFrame.para(rightW - 40, "The law has nothing on you just now.", 13, C.DIM)
+    else
+        for i, r in ipairs(heatRows) do
+            if i > 4 then break end
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(px(rightW - 40))
+            txt(string.format("%s  %s", r.name, string.rep("*", r.stars)), F.BODY_SEMI, 13, C.RED)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            txt("fine " .. grouped(r.fine), F.MONO, 13, C.SUB)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        end
+        StationFrame.para(rightW - 40, string.format("The pirates know people: for %s they make every record of you "
+            .. "go away, everywhere (%.0fx the fines).", grouped(bribe) .. " CR", cfgH.bribeFactor), 13, C.DIM)
+        if button(string.format("BRIBE  %s", grouped(bribe) .. " CR"), { kind = "primary", width = rightW - 40,
+                height = 44, size = 15, enabled = PlayerWallet:has(bribe) }) then
+            if PlayerWallet:remove(bribe, "Bribe") then
+                for systemId in pairs(Wanted.heat) do Wanted:clear(systemId) end
+                notify("Paid. Somewhere, records vanish: you are wanted nowhere.")
+            end
+        end
+    end
+    StationFrame.endPanel()
+    Gui:endContainer()
 end
 
 ------------------------------------------------------------------------------

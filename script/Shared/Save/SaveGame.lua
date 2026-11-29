@@ -213,6 +213,7 @@ function SaveGame.capture(game)
             time = game.simTime or 0,
             course = copy(game.course),
             hostilityAccepted = copy(game.hostilityAccepted) or {},
+            revealedHideouts = copy(game.revealedHideouts) or {},
         },
         player = playerOut(game),
         wallet = { balance = PlayerWallet.balance },
@@ -293,6 +294,7 @@ function SaveGame.restoreManagers(game, state)
     game.simTime = g.time or 0
     game.course = copy(g.course)
     game.hostilityAccepted = copy(g.hostilityAccepted) or {}
+    game.revealedHideouts = copy(g.revealedHideouts) or {}
 
     if state.reputation then
         for faction, value in pairs(state.reputation) do Reputation.standing[faction] = value end

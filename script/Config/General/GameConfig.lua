@@ -554,6 +554,32 @@ Config.game = {
         scanCooldown    = 600,
     },
 
+    -- Pirate hideouts: in a system at least `minHostility` dangerous, one
+    -- station in `chance` is secretly the pirates'. It looks like any other
+    -- until the player comes within `revealRange` of it, or the pirates are
+    -- no longer hostile (they tell you). It docks the player when the
+    -- pirates are not hostile, or when the player is wanted in its system.
+    -- Its fence buys stolen goods at `fenceRate` of their base price and
+    -- contraband at `contrabandSell`, sells contraband at `contrabandBuy`;
+    -- a bribe clears the player's heat everywhere for `bribeFactor` times
+    -- the fines. Its job board (ContractBoard) posts pirate work.
+    hideouts = {
+        minHostility   = 3,
+        chance         = 0.75,
+        revealRange    = 12.0,
+        fenceRate      = 0.6,
+        contrabandSell = 0.85,
+        contrabandBuy  = 1.0,
+        contrabandStock = { 10, 40 },
+        bribeFactor    = 2.0,
+        weights        = { raid = 3, hit = 2, smuggle = 3 },
+        raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },
+        hit   = { base = 6000, perEscort = 2000, escorts = { 1, 2 }, time = 1500 },
+        smuggle = { units = { 4, 16 }, rewardShare = 1.2, base = 1500, perJump = 1500,
+                    collateral = 1.0, time = { base = 600, perJump = 420 } },
+        standing = 0.04,
+    },
+
     -- Price history (Modules/Economy/Managers/PriceHistory.lua): every
     -- station's price for each good it deals in, every `interval` seconds,
     -- the last `samples` kept (the market tab's chart).
