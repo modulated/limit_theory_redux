@@ -23,8 +23,18 @@
       luajit tools/economy-sim.lua --set trade.spread=0.2 --set production.timeScale=5
       luajit tools/economy-sim.lua --trader --csv /tmp/economy.csv
       luajit tools/economy-sim.lua --watch "Siderite,Iron,Steel,Energy Cell"
+      luajit tools/economy-sim.lua --config tools/economy-presets/tuning.lua
+      luajit tools/economy-sim.lua --config tools/economy-presets/tuning.lua --days 1
 
   Options:
+      --config FILE      read options from a Lua file returning a table keyed
+                         by the option names below, without the dashes
+                         ("own-all" may be written own_all): numbers and
+                         strings are the value, true is a bare flag, false is
+                         left out, and `set` is a list of "path=value" strings
+                         or a table of path = value. They go in where --config
+                         stands, so options after it win. tools/economy-presets/
+                         holds the runs the settings were tuned with.
       --days N           days to simulate (default 2)
       --hours N          hours to simulate (overrides --days)
       --step S           seconds per step (default 2; smaller is slower, no
@@ -274,6 +284,59 @@ local function applyOverride(assignment)
     else
         target[last] = value
     end
+end
+
+--- Expand `--config FILE` into the options it stands for, in place, so the
+--- rest of the parsing (and the child runs of --seeds) sees plain options.
+do
+    local expanded = {}
+    local i = 1
+    while i <= #arg do
+        if arg[i] == "--config" then
+            local file = arg[i + 1]
+            if not file then fail("--config wants a file") end
+            local chunk, err = loadfile(file)
+            if not chunk then fail("--config: " .. tostring(err)) end
+            local ok, conf = pcall(chunk)
+            if not ok or type(conf) ~= "table" then
+                fail("--config: " .. file .. " must return a table" .. (ok and "" or (": " .. tostring(conf))))
+            end
+            -- In a fixed order, so the same file always means the same run
+            local keys = {}
+            for key in pairs(conf) do
+                if type(key) ~= "string" then fail("--config: keys are option names, not " .. tostring(key)) end
+                keys[#keys + 1] = key
+            end
+            table.sort(keys)
+            for _, key in ipairs(keys) do
+                local value = conf[key]
+                local flag = "--" .. key:gsub("_", "-")
+                if key == "set" then
+                    if type(value) ~= "table" then fail("--config: set is a list or a table") end
+                    local sets = {}
+                    for k, v in pairs(value) do
+                        sets[#sets + 1] = type(k) == "number" and tostring(v) or (k .. "=" .. tostring(v))
+                    end
+                    table.sort(sets)
+                    for _, assignment in ipairs(sets) do
+                        expanded[#expanded + 1] = "--set"
+                        expanded[#expanded + 1] = assignment
+                    end
+                elseif value == true then
+                    expanded[#expanded + 1] = flag
+                elseif value ~= false then
+                    expanded[#expanded + 1] = flag
+                    expanded[#expanded + 1] = tostring(value)
+                end
+            end
+            i = i + 2
+        else
+            expanded[#expanded + 1] = arg[i]
+            i = i + 1
+        end
+    end
+    for index = #arg, 1, -1 do arg[index] = nil end
+    for index, value in ipairs(expanded) do arg[index] = value end
 end
 
 local overrides = {}

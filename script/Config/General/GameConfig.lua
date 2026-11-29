@@ -677,8 +677,9 @@ Config.game = {
     -- by how far its shelves are from the target it likes to keep, so what
     -- its factories make gets cheaper and what they eat gets dearer.
     --
-    -- These were set with `luajit tools/economy-sim.lua --seeds 8 --days 2
-    -- --prospector --trader --crafter`, which runs this economy headless. At
+    -- These were set with `luajit tools/economy-sim.lua --config
+    -- tools/economy-presets/tuning.lua` (8 seeds, 2 days, prospector, trader
+    -- and crafter), which runs this economy headless. At
     -- these values mining pays 1,700-4,200 credits an hour (median ~2,300)
     -- and hauling about the same in a median system, with a long tail upward
     -- (to ~18k) where two stations' prices sit far apart -- all under a run
