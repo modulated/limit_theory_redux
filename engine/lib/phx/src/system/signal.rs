@@ -15,12 +15,48 @@ pub const SIGNAL_ABRT: Signal = libc::SIGABRT;
 static IGNORE_DEFAULT: AtomicBool = AtomicBool::new(false);
 static HANDLER_DEFAULT: LazyLock<HashMap<Signal, libc::sighandler_t>> = LazyLock::new(|| {
     HashMap::from([
-        (SIGNAL_INT, set_raw_signal(SIGNAL_INT, signal_handler as *const () as libc::sighandler_t)),
-        (SIGNAL_ILL, set_raw_signal(SIGNAL_ILL, signal_handler as *const () as libc::sighandler_t)),
-        (SIGNAL_FPE, set_raw_signal(SIGNAL_FPE, signal_handler as *const () as libc::sighandler_t)),
-        (SIGNAL_SEGV, set_raw_signal(SIGNAL_SEGV, signal_handler as *const () as libc::sighandler_t)),
-        (SIGNAL_TERM, set_raw_signal(SIGNAL_TERM, signal_handler as *const () as libc::sighandler_t)),
-        (SIGNAL_ABRT, set_raw_signal(SIGNAL_ABRT, signal_handler as *const () as libc::sighandler_t)),
+        (
+            SIGNAL_INT,
+            set_raw_signal(
+                SIGNAL_INT,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
+        (
+            SIGNAL_ILL,
+            set_raw_signal(
+                SIGNAL_ILL,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
+        (
+            SIGNAL_FPE,
+            set_raw_signal(
+                SIGNAL_FPE,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
+        (
+            SIGNAL_SEGV,
+            set_raw_signal(
+                SIGNAL_SEGV,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
+        (
+            SIGNAL_TERM,
+            set_raw_signal(
+                SIGNAL_TERM,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
+        (
+            SIGNAL_ABRT,
+            set_raw_signal(
+                SIGNAL_ABRT,
+                signal_handler as *const () as libc::sighandler_t,
+            ),
+        ),
     ])
 });
 static HANDLER_TABLE: LazyLock<Mutex<HashMap<Signal, Vec<SignalHandler>>>> = LazyLock::new(|| {

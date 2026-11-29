@@ -493,7 +493,8 @@ impl TextData {
                 match &mut self.selection {
                     TextSelection::Cursor(pos) => {
                         if input.is_pressed(Button::KeyboardBackspace) {
-                            if *pos > 0 && *pos <= self.text.len()
+                            if *pos > 0
+                                && *pos <= self.text.len()
                                 && let Some((prev_idx, ch)) =
                                     self.text[..*pos].char_indices().next_back()
                             {

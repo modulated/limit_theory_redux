@@ -113,7 +113,12 @@ impl UIRenderer {
 
     pub fn image(&mut self, image: Tex2D, pos: Vec2, size: Vec2, opacity: f32) {
         let id = self.images.len().into();
-        self.images.push(UIRendererImage { pos, size, image, opacity });
+        self.images.push(UIRendererImage {
+            pos,
+            size,
+            image,
+            opacity,
+        });
         self.push(UIRendererItem::Image(id));
     }
 

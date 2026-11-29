@@ -51,10 +51,7 @@ impl TimeStamp {
 
     /// Number of seconds elapsed since this timestamp.
     pub fn get_elapsed(&self) -> f64 {
-        self.value
-            .elapsed()
-            .map(|d| d.as_secs_f64())
-            .unwrap_or(0.0)
+        self.value.elapsed().map(|d| d.as_secs_f64()).unwrap_or(0.0)
     }
 
     /// Number of milliseconds elapsed since this timestamp.

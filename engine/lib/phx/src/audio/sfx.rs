@@ -64,7 +64,10 @@ impl SoundData for ProceduralSfxData {
     type Handle = ();
 
     fn into_sound(self) -> Result<(Box<dyn Sound>, Self::Handle), Self::Error> {
-        Ok((Box::new(ProceduralSfxSound::new(self.kind, self.volume)), ()))
+        Ok((
+            Box::new(ProceduralSfxSound::new(self.kind, self.volume)),
+            (),
+        ))
     }
 }
 
@@ -224,7 +227,15 @@ mod tests {
     #[test]
     fn procedural_sfx_kinds_generate_finite_and_finish() {
         let dt = 1.0 / 44_100.0;
-        for name in ["ui_click", "ui_confirm", "ui_error", "shield_hit", "hull_hit", "player_hit", "explosion"] {
+        for name in [
+            "ui_click",
+            "ui_confirm",
+            "ui_error",
+            "shield_hit",
+            "hull_hit",
+            "player_hit",
+            "explosion",
+        ] {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);
             let mut peak = 0.0_f32;
