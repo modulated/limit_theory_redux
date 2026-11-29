@@ -64,6 +64,7 @@ local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
+local Wanted = require('Modules.NPC.Wanted')
 local Actions = require('Modules.NPC.Actions')
 local PlayerForces = require('Modules.Economy.Managers.PlayerForces')
 local LootSystem = require('Modules.Economy.Systems.LootSystem')
@@ -672,6 +673,7 @@ function LimitTheoryRedux:startGame(seed, scenario, load)
     if not reputationListening then
         reputationListening = true
         Reputation:onChange(function(faction, old, new) self:onReputationChanged(faction, old, new) end)
+        Wanted:onChange(function(systemId, old, new) self:onWantedChanged(systemId, old, new) end)
         CombatLog:onHit(function(event) self:onCombatHit(event); self:battleText(event) end)
         CombatLog:onKill(function(event) self:onCombatKill(event) end)
     end
@@ -852,6 +854,32 @@ end
 --- A standing changed: who shoots whom changes with it, and the player hears
 --- about it.
 function LimitTheoryRedux:onReputationChanged(faction, old, new)
+    self:refreshHostilities()
+    -- A crime's few points with the pirates go unannounced
+    if Wanted.quiet then return end
+    local r, g, b = Factions.color(faction)
+    local delta = new - old
+    self:notify(string.format("%s standing %s%.2f (%s)", Factions.name(faction),
+        delta >= 0 and "+" or "", delta, Reputation:describe(faction)), { r, g, b })
+end
+
+--- Wanted stars changed in a system: security turns on the player (or
+--- stops), and the player hears about it.
+function LimitTheoryRedux:onWantedChanged(systemId, old, new)
+    if systemId ~= self.currentSystemId then return end
+    self:refreshHostilities()
+    if new > old then
+        self:notify(string.format("WANTED %s  ·  %s", string.rep("*", new),
+            new >= Config.game.wanted.huntersAt and "security hunters are coming for you"
+            or (new == 1 and "security will attack on sight; lawful stations fine you" or "the law is after you")),
+            { 1.0, 0.35, 0.3 })
+    elseif new == 0 then
+        self:notify("You are no longer wanted here.", { 0.6, 0.9, 1.0 })
+    end
+end
+
+--- Who shoots whom, after a standing or the law changed.
+function LimitTheoryRedux:refreshHostilities()
     if self.npcs then self.npcs:refreshHostility() end
     if self.playerBattery then
         local set = {}
@@ -867,10 +895,6 @@ function LimitTheoryRedux:onReputationChanged(faction, old, new)
             battery.hostileTeams = set
         end
     end
-    local r, g, b = Factions.color(faction)
-    local delta = new - old
-    self:notify(string.format("%s standing %s%.2f (%s)", Factions.name(faction),
-        delta >= 0 and "+" or "", delta, Reputation:describe(faction)), { r, g, b })
 end
 
 --- A hit the weapons landed (CombatLog): the player's hits on an NPC cost
@@ -885,6 +909,11 @@ function LimitTheoryRedux:onCombatHit(event)
     if not record.blamedAt or now - record.blamedAt >= 1.0 then
         record.blamedAt = now
         Reputation:playerDamaged(record.faction)
+        -- Shooting at lawful ships is a crime (not at security already
+        -- after the player: that is self-defence)
+        if Wanted.isLawful(record.faction) and not (record.faction == Factions.Security and Wanted:stars() >= 1) then
+            Wanted:crime("hit")
+        end
     end
 end
 
@@ -924,6 +953,10 @@ function LimitTheoryRedux:onCombatKill(event)
         self:notify(record.label .. " destroyed", { 0.9, 0.9, 0.9 })
     end
     Reputation:playerDestroyed(record.faction)
+    -- Killing a lawful ship is a crime; security's own the worst
+    if Wanted.isLawful(record.faction) then
+        Wanted:crime(record.faction == Factions.Security and "killSecurity" or "kill")
+    end
 end
 
 --- A bounty target down: its voucher, to cash at a station.
@@ -1472,7 +1505,7 @@ function LimitTheoryRedux:dockInRange()
         if dock.entity:isValid() then
             local d = pos:distance(dock.position)
             if d <= dock.radius * Config.game.docking.rangeFactor and d < bestDist then
-                if Factions.isHostile(dock.faction, Factions.Player) then
+                if self:dockRefusal(dock) then
                     refused = dock
                 else
                     best, bestDist = dock, d
@@ -1481,6 +1514,29 @@ function LimitTheoryRedux:dockInRange()
         end
     end
     return best, refused
+end
+
+--- Whether a station turns the player away, and why: its owner is hostile,
+--- or the player is wanted here (Config.game.wanted: a fine they cannot pay,
+--- or too many stars). Nil: welcome. The pirates ask no questions, and an
+--- outpost is the player's own.
+---@param dock table
+---@return string|nil reason
+function LimitTheoryRedux:dockRefusal(dock)
+    if dock.outpost or dock.faction == Factions.Player then return nil end
+    if Reputation:isHostile(dock.faction) then
+        return Factions.name(dock.faction) .. " refuse you docking."
+    end
+    if dock.faction == Factions.Pirate then return nil end
+    local stars = Wanted:stars()
+    if stars >= Config.game.wanted.refuseAt then
+        return string.format("Wanted (%d stars): the stations here refuse you. Lie low, leave, or bribe a pirate.", stars)
+    end
+    if stars >= 1 and not PlayerWallet:has(Wanted:fine()) then
+        return string.format("Wanted: docking means paying your fine of %s, and you cannot.",
+            PlayerWallet.format(Wanted:fine()))
+    end
+    return nil
 end
 
 --- Dock the player's ship (Legacy Dockable:addDocked): inside the station,
@@ -1512,6 +1568,16 @@ function LimitTheoryRedux:dockPlayer(dock)
     self:updatePlayerVisibility()
     self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))
     self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })
+    -- Wanted here: a lawful station takes the fine first (dockRefusal
+    -- made sure it can be paid)
+    if dock.faction ~= Factions.Pirate and not dock.outpost and Wanted:stars() >= 1 then
+        local fine = Wanted:fine()
+        if PlayerWallet:remove(fine, "Fine") then
+            Wanted:clear()
+            self:notify(string.format("Fine of %s paid: you are no longer wanted here.", PlayerWallet.format(fine)),
+                { 1.0, 0.75, 0.35 })
+        end
+    end
     -- Bounty vouchers are cashed at any station that is not a pirate's
     if dock.faction ~= Factions.Pirate then
         local paid = BountyBoard:cash()
@@ -2015,7 +2081,7 @@ function LimitTheoryRedux:dockAt(dock)
         return
     end
     if refused and SystemOverview.same(refused.entity, dock.entity) then
-        self:notify(Factions.name(refused.faction) .. " refuse you docking.", { 1.0, 0.4, 0.3 })
+        self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
         return
     end
     -- Stop well inside docking range, so the dock happens on arrival
@@ -2065,7 +2131,7 @@ function LimitTheoryRedux:processArrivalAction()
         if refused and SystemOverview.same(refused.entity, action.entity) then
             self.arrivalAction = nil
             AutoPilotSystem:disengage(self.playerShip)
-            self:notify(Factions.name(refused.faction) .. " refuse you docking.", { 1.0, 0.4, 0.3 })
+            self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
             return
         end
     elseif action.kind == "deploy" then
@@ -3423,6 +3489,42 @@ function LimitTheoryRedux:updateRevenge(dt)
         { 1.0, 0.4, 0.3 })
 end
 
+--- Each step: the law. Heat cools; with enough stars here, security
+--- hunters come for the player every few minutes (Config.game.wanted).
+---@param dt number
+function LimitTheoryRedux:updateWanted(dt)
+    Wanted.systemId = self.currentSystemId
+    Wanted:update(dt)
+    local cfg = Config.game.wanted
+    local stars = Wanted:stars()
+    if stars < cfg.huntersAt or self.docked or self.playerDead or not self.npcs or not self:isTravelGame() then
+        self.hunterTimer = nil
+        return
+    end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    -- The first wave soon after the stars are earned, the next ones later
+    self.hunterTimer = (self.hunterTimer or cfg.hunterInterval[1] * 0.25) - dt
+    if self.hunterTimer > 0 then return end
+    self.hunterTimer = self.lawRng:getUniformRange(cfg.hunterInterval[1], cfg.hunterInterval[2])
+    local here = self:shipPosition()
+    if not here then return end
+    local dir = self.lawRng:getDir3()
+    local spot = { x = here.x + dir.x * 4.5, y = here.y + dir.y * 1.2, z = here.z + dir.z * 4.5 }
+    local count = stars - cfg.huntersAt + 2
+    local base = Config.game.npc.roles.security
+    for _ = 1, count do
+        local hunter = self.npcs:spawn("security", self.npcs:near(spot, 1.0), self.lawRng:get64(), {
+            maxHealth = (base.maxHealth or 500) * (1 + 0.25 * (stars - cfg.huntersAt)),
+            label = "Security Hunter",
+        })
+        if hunter then
+            hunter.pilot:clearActions(hunter)
+            hunter.pilot:pushAction(Actions.Attack(self.playerShip))
+        end
+    end
+    self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
+end
+
 --- How far the ship's sensors identify a ship (Config.game.sensors; a
 --- better sensor fit reaches further).
 ---@return number game units
@@ -3591,6 +3693,7 @@ function LimitTheoryRedux:resetGalaxy()
     Reputation:reset()
     BountyBoard:reset()
     ContractBoard:reset()
+    Wanted:reset()
     self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
@@ -6005,7 +6108,7 @@ function LimitTheoryRedux:onInput(data)
                 self:dockPlayer(dock)
                 self:autosave()
             elseif refused then
-                self:notify(Factions.name(refused.faction) .. " refuse you docking.", { 1.0, 0.4, 0.3 })
+                self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
             end
         end
     end
@@ -6075,6 +6178,7 @@ function LimitTheoryRedux:onStateSim(data)
     self:updateMining(dt)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
+    self:updateWanted(dt)
     -- Contracts run out; targets elsewhere may move on
     for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end
     -- Station contracts run out; escorted traders keep pace and get ambushed

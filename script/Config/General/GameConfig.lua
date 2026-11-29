@@ -497,6 +497,28 @@ Config.game = {
         },
     },
 
+    -- The law (Modules/NPC/Wanted.lua). Crimes against lawful ships (the
+    -- `lawful` factions) heat up the system they happen in; heat makes
+    -- stars at `stars` and cools at `decay` a second (`awayDecay` while the
+    -- player is in another system). One star: security attacks on sight
+    -- and a lawful station takes the fine (`finePerHeat`) before docking;
+    -- `refuseAt` stars: lawful stations refuse to dock; `huntersAt`: security
+    -- hunters come every `hunterInterval` seconds. Every crime is a little
+    -- standing with the pirates (`pirateStanding` a point of heat).
+    wanted = {
+        lawful    = { security = true, trader = true },
+        crimes    = { hit = 3, kill = 35, killSecurity = 50, demand = 25, contraband = 20, stolen = 12 },
+        stars     = { 10, 30, 60, 100, 160 },
+        maxHeat   = 200,
+        decay     = 0.06,
+        awayDecay = 0.15,
+        finePerHeat = 40,
+        refuseAt  = 3,
+        huntersAt = 3,
+        hunterInterval = { 150, 300 },
+        pirateStanding = 0.003,
+    },
+
     -- Price history (Modules/Economy/Managers/PriceHistory.lua): every
     -- station's price for each good it deals in, every `interval` seconds,
     -- the last `samples` kept (the market tab's chart).

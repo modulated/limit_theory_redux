@@ -110,6 +110,20 @@ function StatusPanel.render()
         end
     end
 
+    -- The law: stars here, and the fine that clears them
+    local Wanted = require("Modules.NPC.Wanted")
+    local stars = Wanted:stars()
+    if stars > 0 then
+        Gui:beginStackContainer()
+        Gui:setFixedHeight(6)
+        Gui:endContainer()
+        Gui:text(string.format("WANTED  %s%s", string.rep("* ", stars), string.rep("- ", 5 - stars)),
+            font("RajdhaniBold", 17), Color(1.0, 0.35, 0.3, 1))
+        Gui:text(string.format("Fine %s  ·  %s", require("Modules.Economy.Managers.PlayerWallet").format(Wanted:fine()),
+            stars >= Config.game.wanted.refuseAt and "lawful stations closed" or "paid on docking"),
+            font("TitilliumWeb", 13), DIM)
+    end
+
     -- How the ship is
     local health = game.playerShip:get(CoreComponents.Health)
     local defense = game.playerShip:get(ConstructComponents.Defense)
