@@ -52,7 +52,19 @@ function Convoy:onUpdate(npc, ctx, dt)
         return
     end
     if c.hold or dt <= 0 then return end
+    -- Round planets and stations on the way (Avoidance): toward the way
+    -- round, by no more than is left to go
     local step = math.min((c.speed or npc.pilot.stats.maxSpeed) * dt, dist - arriveAt * 0.5)
+    local way = ctx.obstacles and require("Modules.NPC.Managers.Avoidance").waypoint(npc, pos, goal, ctx.obstacles)
+    if way then
+        local wx, wy, wz = way.x - pos.x, way.y - pos.y, way.z - pos.z
+        local wd = length(wx, wy, wz)
+        if wd > 1e-9 then
+            dx, dy, dz, dist = wx, wy, wz, wd
+            -- At warp pace, never past the turn in one step
+            step = math.min(step, wd)
+        end
+    end
     local k = step / dist
     local p = Position(pos.x + dx * k, pos.y + dy * k, pos.z + dz * k)
     npc.body:setPos(p)

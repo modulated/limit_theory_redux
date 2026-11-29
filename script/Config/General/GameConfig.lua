@@ -322,6 +322,14 @@ Config.game = {
     --   job         "mine" for miners, "work" for workers; otherwise by role (Jobs/Think)
     --   cargo       units a hauler's hold takes (miners)
     npc = {
+        -- Pathing round planets, moons, the star and stations
+        -- (Modules/NPC/Managers/Avoidance.lua): the clearance kept, in the
+        -- obstacle's radii, plus `minClearance` game units
+        avoidance = {
+            bodyMargin    = 0.15,
+            stationMargin = 0.4,
+            minClearance  = 0.3,
+        },
         roles = {
             security = {
                 faction = "security", label = "Security",
