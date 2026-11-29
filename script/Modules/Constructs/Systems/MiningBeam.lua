@@ -22,9 +22,9 @@ local MiningBeam = {
 local COLOR = { 1.00, 0.55, 0.20 }  -- a hot orange cutting beam
 local LIGHT_COLOR = Color(1.0, 0.6, 0.25, 1.0)
 local WIDTH = 0.004                  -- game units (40 m)
-local STRIKE_MIN, STRIKE_MAX = 0.7, 1.6 -- seconds on one spot
-local GAP = 0.09                     -- seconds the beam is off between spots
-local FLARE = 0.12                   -- seconds a strike takes to come up
+local STRIKE_MIN, STRIKE_MAX = 2.4, 4.2 -- seconds on one spot
+local GAP = 0.10                     -- seconds the beam is off between spots
+local FLARE = 0.14                   -- seconds a strike takes to come up
 
 local beamMesh, beamShader, DrawBlock
 
@@ -52,11 +52,12 @@ local function newSpot(s)
     local rel = shipPos:relativeTo(rockPos)
     local len = rel:length()
     if len < 1e-9 then return end
-    -- Toward the ship, tipped by up to ~55 degrees
+    -- Toward the ship, tightly clustered (~18 deg) so irregular asteroid meshes
+    -- are always hit cleanly rather than grazed in empty space.
     local x, y, z = rel.x / len, rel.y / len, rel.z / len
-    x = x + (rng:getUniform() * 2 - 1) * 0.8
-    y = y + (rng:getUniform() * 2 - 1) * 0.8
-    z = z + (rng:getUniform() * 2 - 1) * 0.8
+    x = x + (rng:getUniform() * 2 - 1) * 0.28
+    y = y + (rng:getUniform() * 2 - 1) * 0.28
+    z = z + (rng:getUniform() * 2 - 1) * 0.28
     local l = math.sqrt(x * x + y * y + z * z)
     if l < 1e-6 then x, y, z, l = rel.x / len, rel.y / len, rel.z / len, 1 end
     s.spot = { x / l, y / l, z / l }
@@ -78,8 +79,8 @@ local function endpoints(s)
         local k = shipRadius * 0.6
         from = Position(shipPos.x + f.x * k, shipPos.y + f.y * k, shipPos.z + f.z * k)
     end
-    -- The surface is rough: a little inside the collider's sphere
-    local r = rockRadius * 0.85
+    -- Anchor well inside the bounding sphere so bumpy asteroid faces are always hit
+    local r = rockRadius * 0.55
     local to = Position(rockPos.x + s.spot[1] * r, rockPos.y + s.spot[2] * r, rockPos.z + s.spot[3] * r)
     return from, to
 end

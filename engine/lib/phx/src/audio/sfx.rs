@@ -1,0 +1,243 @@
+use std::f32::consts::TAU;
+
+use kira::clock::clock_info::ClockInfoProvider;
+use kira::modulator::value_provider::ModulatorValueProvider;
+use kira::sound::{Sound, SoundData};
+use kira::{Frame, OutputDestination};
+
+/// Procedural one-shot UI and combat sound effects synthesized directly on the
+/// Kira audio thread (zero asset files, zero heap allocations in `process`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SfxKind {
+    UiClick,
+    UiConfirm,
+    UiError,
+    ShieldHit,
+    HullHit,
+    PlayerHitRumble,
+    Explosion,
+}
+
+impl SfxKind {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "ui_click" => Some(Self::UiClick),
+            "ui_confirm" => Some(Self::UiConfirm),
+            "ui_error" => Some(Self::UiError),
+            "shield_hit" => Some(Self::ShieldHit),
+            "hull_hit" => Some(Self::HullHit),
+            "player_hit" => Some(Self::PlayerHitRumble),
+            "explosion" => Some(Self::Explosion),
+            _ => None,
+        }
+    }
+
+    fn duration(self) -> f32 {
+        match self {
+            Self::UiClick => 0.045,
+            Self::UiConfirm => 0.24,
+            Self::UiError => 0.22,
+            Self::ShieldHit => 0.18,
+            Self::HullHit => 0.22,
+            Self::PlayerHitRumble => 0.34,
+            Self::Explosion => 0.95,
+        }
+    }
+}
+
+pub struct ProceduralSfxData {
+    kind: SfxKind,
+    volume: f32,
+}
+
+impl ProceduralSfxData {
+    pub fn new(kind: SfxKind, volume: f32) -> Self {
+        Self {
+            kind,
+            volume: volume.clamp(0.0, 1.5),
+        }
+    }
+}
+
+impl SoundData for ProceduralSfxData {
+    type Error = ();
+    type Handle = ();
+
+    fn into_sound(self) -> Result<(Box<dyn Sound>, Self::Handle), Self::Error> {
+        Ok((Box::new(ProceduralSfxSound::new(self.kind, self.volume)), ()))
+    }
+}
+
+struct ProceduralSfxSound {
+    kind: SfxKind,
+    volume: f32,
+    t: f32,
+    duration: f32,
+    phase_a: f32,
+    phase_b: f32,
+    lp_state: f32,
+    rng: u32,
+}
+
+impl ProceduralSfxSound {
+    fn new(kind: SfxKind, volume: f32) -> Self {
+        Self {
+            kind,
+            volume,
+            t: 0.0,
+            duration: kind.duration(),
+            phase_a: 0.0,
+            phase_b: 0.0,
+            lp_state: 0.0,
+            rng: 0x51A7_1235,
+        }
+    }
+
+    #[inline]
+    fn white(&mut self) -> f32 {
+        let mut x = self.rng;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.rng = if x == 0 { 1 } else { x };
+        (self.rng as f32) / (u32::MAX as f32) * 2.0 - 1.0
+    }
+
+    fn process_sample(&mut self, dt: f64) -> Frame {
+        if self.t >= self.duration {
+            return Frame::ZERO;
+        }
+        let dt_f = (dt as f32).clamp(1.0 / 192_000.0, 0.05);
+        let t = self.t;
+        self.t += dt_f;
+        let norm = (t / self.duration).clamp(0.0, 1.0);
+
+        let sig = match self.kind {
+            SfxKind::UiClick => {
+                // Crisp holographic UI click (soft 1.1 kHz -> 720 Hz blip + micro transient)
+                let env = (1.0 - norm).powi(3) * (t / 0.002).min(1.0);
+                let hz = 1150.0 - 420.0 * norm;
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                let click = self.white() * (-t * 240.0).exp() * 0.25;
+                ((self.phase_a * TAU).sin() * 0.75 + click) * env * 0.35
+            }
+            SfxKind::UiConfirm => {
+                // Warm two-note ascending fifth chime (523 Hz -> 784 Hz)
+                let split = 0.085;
+                let (hz, local_t) = if t < split {
+                    (523.25, t)
+                } else {
+                    (783.99, t - split)
+                };
+                let env = (-local_t * 14.0).exp() * (local_t / 0.004).min(1.0);
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                self.phase_b = (self.phase_b + hz * 2.0 * dt_f) % 1.0;
+                ((self.phase_a * TAU).sin() * 0.8 + (self.phase_b * TAU).sin() * 0.2) * env * 0.36
+            }
+            SfxKind::UiError => {
+                // Low muted double-thud (195 Hz -> 145 Hz)
+                let pulse = if t < 0.09 {
+                    (-t * 26.0).exp()
+                } else if t >= 0.11 {
+                    (-(t - 0.11) * 24.0).exp()
+                } else {
+                    0.0
+                };
+                let hz = if t < 0.10 { 195.0 } else { 145.0 };
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                let tri = 1.0 - 4.0 * (self.phase_a - 0.5).abs();
+                tri * pulse * 0.38
+            }
+            SfxKind::ShieldHit => {
+                // Resonant crystalline shield absorption zap
+                let env = (-t * 18.0).exp() * (t / 0.003).min(1.0);
+                let hz = 920.0 - 540.0 * norm;
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                self.phase_b = (self.phase_b + hz * 2.41 * dt_f) % 1.0;
+                let fm = (self.phase_b * TAU).sin() * 1.4 * env;
+                let shimmer = ((self.phase_a * TAU) + fm).sin();
+                let crackle = self.white() * (-t * 45.0).exp() * 0.35;
+                (shimmer * 0.7 + crackle) * env * 0.42
+            }
+            SfxKind::HullHit => {
+                // Heavy metallic hull crunch + sub impact thump
+                let env = (-t * 14.0).exp();
+                let hz = 125.0 - 75.0 * norm;
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                let noise = self.white();
+                self.lp_state += (noise - self.lp_state) * (dt_f * 900.0).min(1.0);
+                let thump = (self.phase_a * TAU).sin() * 0.65;
+                (thump + self.lp_state * 0.85) * env * 0.50
+            }
+            SfxKind::PlayerHitRumble => {
+                // Deep cabin noise rumble + sub-bass impact thump when taking hits
+                let env = (-t * 7.5).exp() * (t / 0.005).min(1.0);
+                let sub_hz = 62.0 - 28.0 * norm;
+                self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
+                let noise = self.white();
+                let cut = 260.0 * (1.0 - 0.6 * norm) + 75.0;
+                self.lp_state += (noise - self.lp_state) * (dt_f * cut * 2.5).min(1.0);
+                let sub = (self.phase_a * TAU).sin() * 0.55;
+                (sub + self.lp_state * 1.15) * env * 0.65
+            }
+            SfxKind::Explosion => {
+                // Deep cinematic ship explosion: sub-drop + filtered rumble tail
+                let env = (-t * 3.4).exp();
+                let sub_hz = 85.0 * (-t * 4.5).exp() + 28.0;
+                self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
+                let noise = self.white();
+                let cut = 750.0 * (-t * 3.0).exp() + 90.0;
+                self.lp_state += (noise - self.lp_state) * (dt_f * cut * 2.0).min(1.0);
+                let sub = (self.phase_a * TAU).sin() * (-t * 5.0).exp() * 0.65;
+                (sub + self.lp_state * 0.95) * env * 0.68
+            }
+        };
+
+        let out = (sig * self.volume).tanh();
+        Frame::new(out, out)
+    }
+}
+
+impl Sound for ProceduralSfxSound {
+    fn output_destination(&mut self) -> OutputDestination {
+        OutputDestination::Track(kira::track::TrackId::Main)
+    }
+
+    fn process(
+        &mut self,
+        dt: f64,
+        _clock_info_provider: &ClockInfoProvider,
+        _modulator_value_provider: &ModulatorValueProvider,
+    ) -> Frame {
+        self.process_sample(dt)
+    }
+
+    fn finished(&self) -> bool {
+        self.t >= self.duration
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn procedural_sfx_kinds_generate_finite_and_finish() {
+        let dt = 1.0 / 44_100.0;
+        for name in ["ui_click", "ui_confirm", "ui_error", "shield_hit", "hull_hit", "player_hit", "explosion"] {
+            let kind = SfxKind::from_name(name).expect("known sfx kind");
+            let mut sfx = ProceduralSfxSound::new(kind, 0.8);
+            let mut peak = 0.0_f32;
+            for _ in 0..44_100 * 2 {
+                let f = sfx.process_sample(dt);
+                assert!(f.left.is_finite() && f.right.is_finite());
+                peak = peak.max(f.left.abs());
+                if sfx.finished() {
+                    break;
+                }
+            }
+            assert!(peak > 0.02, "{name} should produce audible output");
+            assert!(sfx.finished(), "{name} should finish");
+        }
+    }
+}

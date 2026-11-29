@@ -23,6 +23,18 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
+    OrbitTarget = ActionBinding({
+        label = "Toggle orbit locked target", group = "Flight",
+        keyboard = { Control.Single(Button.KeyboardO) },
+    }),
+
+    ---@type ActionBinding
+    OrbitHold = ActionBinding({
+        label = "Hold to orbit locked target (optimal weapon range)", group = "Flight",
+        keyboard = { Control.Single(Button.KeyboardV) },
+    }),
+
+    ---@type ActionBinding
     Jump = ActionBinding({
         label = "Jump through a nearby gate", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardJ) },
@@ -148,6 +160,12 @@ local GeneralActions = {
     Standings = ActionBinding({
         label = "Faction standings", group = "General",
         keyboard = { Control.Single(Button.KeyboardY) },
+    }),
+
+    ---@type ActionBinding
+    MessageLog = ActionBinding({
+        label = "Message log", group = "General",
+        keyboard = { Control.Single(Button.KeyboardL) },
     }),
 
     ---@type ActionBinding

@@ -13,7 +13,7 @@ local self = {
     ToggleLights      = Button.KeyboardL,
     AutoNav           = Button.KeyboardM,      -- TODO: move to ShipBindings.lua
     Pause             = Button.KeyboardP,
-    ToggleHUD         = Button.KeyboardV,      -- TODO: move to ShipBindings.lua
+    ToggleHUD         = Button.KeyboardF9,     -- moved off V so V is Hold-to-Orbit
     ToggleSensors     = Button.KeyboardZ,      -- TODO: move to ShipBindings.lua
     ToggleWireframe   = Button.KeyboardF11,    -- the physics debug view (collider wireframes)
     ScoreNebulaBad    = Button.KeyboardMinus,  -- does nothing
@@ -44,7 +44,7 @@ local self = {
             Control.Key(Button.KeyboardS),
             Control.Key(Button.KeyboardT),
             Control.Key(Button.KeyboardU),
-            Control.Key(Button.KeyboardV),
+            Control.Key(Button.KeyboardF9),
             Control.Key(Button.KeyboardW),
             Control.Key(Button.KeyboardX),
             Control.Key(Button.KeyboardY),

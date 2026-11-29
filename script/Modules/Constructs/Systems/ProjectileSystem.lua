@@ -7,6 +7,7 @@ local Registry = require("Core.ECS.Registry")
 local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
+local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local ConstructComponents
 local function getConstructComponents()
     if not ConstructComponents then
@@ -245,6 +246,30 @@ function ProjectileSystem:update(state, dt)
 
         local body = projectile.body
         local startPosition = component.previousPosition or body:getPos()
+
+        -- EVE-style RPG hit roll once per locked-target projectile: rolled hits
+        -- track cleanly onto the target hull with quality-scaled damage; rolled
+        -- misses streak visibly past.
+        if component.targetEntity and component._rpgResolved == nil then
+            local hit, mult = TurretHitModel.roll(component.sourceShip, component.targetEntity, component.range, 0.90)
+            component._rpgResolved = true
+            component._rpgHit = hit
+            component._rpgMult = mult
+        end
+        if component._rpgHit and not component.guidance and component.targetBody and component.targetBody.getPos then
+            local tPos = component.targetBody:getPos()
+            local curVel = component:getVelocity()
+            local spd = length(curVel)
+            if spd > EPSILON then
+                local toDir = normalize(Vec3f(
+                    tPos.x - startPosition.x,
+                    tPos.y - startPosition.y,
+                    tPos.z - startPosition.z))
+                local nextDir = rotateDirection(normalize(curVel), toDir, math.min(math.pi, 5.5 * dt))
+                component:setVelocity(scale(nextDir, spd))
+            end
+        end
+
         self:updateGuidance(component, startPosition, dt)
         local velocity = component:getVelocity()
         local endPosition = Position(
@@ -294,10 +319,13 @@ function ProjectileSystem:update(state, dt)
                     local rbComponent = entity:get(PhysicsComponents.RigidBody)
                     local contactRadius = rbComponent and rbComponent:getRadius() or 0
                     local guidance = component.guidance
-                    if guidance and guidance.proximityRadius
-                        and component.targetEntity
-                        and component.targetEntity.id == entity.id
-                    then
+                    local isOwnTarget = component.targetEntity and component.targetEntity.id == entity.id
+                    if isOwnTarget and component._rpgResolved and not component._rpgHit then
+                        contactRadius = 0
+                    elseif isOwnTarget and component._rpgHit then
+                        contactRadius = math.max(contactRadius, 0.24)
+                    end
+                    if guidance and guidance.proximityRadius and isOwnTarget then
                         contactRadius = math.max(
                             contactRadius, guidance.proximityRadius)
                     end
@@ -339,7 +367,7 @@ function ProjectileSystem:update(state, dt)
                 and bestHitEntity:get(CoreComponents.Health)
             if impactHealth then
                 local defense = bestHitEntity:get(constructComps.Defense)
-                local totalDamage = component:getDamage()
+                local totalDamage = component:getDamage() * (component._rpgMult or 1.0)
                 local hullDamage = totalDamage
                 local absorbed = 0
                 local wasAlive = not impactHealth:isDestroyed()

@@ -37,7 +37,6 @@ local PlayerController = Class("PlayerController", function(self, shipEntity, co
         Enums.CameraMode.Chase,
         Enums.CameraMode.FirstPerson,
         Enums.CameraMode.Orbit,
-        Enums.CameraMode.Free,
     }
 
     self:_createCameras(config)
@@ -160,6 +159,7 @@ function PlayerController:setMode(mode)
         end
     end
 
+    local prevMode = self.mode
     self.mode = mode
     newController:enable()
     CameraManager:setActiveCamera(modeToCamera[mode])
@@ -177,7 +177,9 @@ function PlayerController:setMode(mode)
         if renderCmp then renderCmp:setVisible(true) end
     end
 
-    Log.Info("Camera mode: %s", Enums.CameraModeNames[mode])
+    if mode ~= prevMode then
+        Log.Info("Camera mode: %s", Enums.CameraModeNames[mode])
+    end
 end
 
 --- A camera position moved out of the ship if it is inside it (the first

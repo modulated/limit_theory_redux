@@ -22,6 +22,8 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 
+local Sfx = require("Shared.Audio.Sfx")
+
 local StationFrame = {}
 
 local function hex(h, a)
@@ -188,7 +190,9 @@ function StationFrame.button(label, opts)
         opts.size or 14, color)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:endContainer()
-    return clicked(hover)
+    local wasClicked = clicked(hover)
+    if wasClicked then Sfx.play("ui_click", 0.7) end
+    return wasClicked
 end
 local button = StationFrame.button
 
@@ -725,6 +729,36 @@ function StationFrame.draw(args)
     Gui:endContainer()
 
     Gui:endContainer()
+
+    -- Floating toast notifications so docked actions (contracts, trades, fitting)
+    -- always give immediate visual feedback above the opaque station screen.
+    local msgs = LimitTheoryRedux and LimitTheoryRedux.messages
+    if msgs and #msgs > 0 then
+        Gui:beginVerticalContainer()
+        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
+        Gui:setPadding(0, px(28))
+        Gui:setSpacing(px(8))
+        for _, m in ipairs(msgs) do
+            local mc = m.color or { 0.9, 0.9, 0.9 }
+            local accent = Color(mc[1], mc[2], mc[3], 1)
+            Gui:beginHorizontalContainer()
+            Gui:setBackgroundColor(Color(C.HEAD.r, C.HEAD.g, C.HEAD.b, 0.96))
+            Gui:setBorderWidth(1)
+            Gui:setBorderColor(accent)
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:beginStackContainer()
+            Gui:setFixedSize(px(4), px(38))
+            Gui:setBackgroundColor(accent)
+            Gui:endContainer()
+            Gui:beginStackContainer()
+            Gui:setPadding(px(16), px(8))
+            txt(m.text or "", F.BODY_SEMI, 14, accent)
+            Gui:endContainer()
+            Gui:endContainer()
+        end
+        Gui:endContainer()
+    end
+
     Gui:endContainer()
 end
 

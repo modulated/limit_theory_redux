@@ -11,6 +11,8 @@ LimitTheoryRedux = require('States.Application')
 local SoundManager = require('Legacy.Systems.SFX.SoundManager')
 local UIMouse = require("Input.UIMouse")
 local MusicPlayer = require('Shared.Audio.MusicPlayer')
+local MusicDirector = require('Shared.Audio.MusicDirector')
+local Sfx = require('Shared.Audio.Sfx')
 local InitFiles = require('Legacy.Systems.Files.InitFiles')
 local UserSettings = require('Shared.UserSettings')
 
@@ -57,6 +59,7 @@ local SystemMap3D = require('Modules.CelestialObjects.Systems.SystemMap3D')
 local MemoryReporter = require('Modules.Profiling.MemoryReporter')
 local ConstructManager = require('Modules.Constructs.Managers.ConstructManager')
 local StationGenerator = require('Modules.Constructs.Managers.Generators.StationGenerator')
+local StationNames = require('Shared.Generation.StationNames')
 local PlayerStations = require('Modules.Economy.Managers.PlayerStations')
 local ActionBar = require('Modules.Constructs.Managers.ActionBar')
 local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
@@ -644,7 +647,7 @@ function LimitTheoryRedux:startGame(seed, scenario, load)
     GameState:SetState(Enums.GameStates.InGame)
 
     -- In-game soundtrack: queue every non-menu track and play one.
-    MusicPlayer:playAmbient()
+    MusicDirector:start(self)
 
     -- Drop the menu background (its universe/world/camera) before building
     -- the gameplay scene.
@@ -848,9 +851,13 @@ end
 ---@param text string
 ---@param color table|nil {r, g, b}
 function LimitTheoryRedux:notify(text, color)
+    local c = color or { 0.9, 0.9, 0.9 }
     self.messages = self.messages or {}
-    table.insert(self.messages, { text = text, color = color or { 0.9, 0.9, 0.9 }, time = 5.0 })
+    table.insert(self.messages, { text = text, color = c, time = 5.0 })
     while #self.messages > 4 do table.remove(self.messages, 1) end
+    self.messageLog = self.messageLog or {}
+    table.insert(self.messageLog, { text = text, color = c, at = self.simTime or 0 })
+    while #self.messageLog > 120 do table.remove(self.messageLog, 1) end
 end
 
 --- A standing changed: who shoots whom changes with it, and the player hears
@@ -903,6 +910,14 @@ end
 --- standing with its faction (once a second per ship, not per bolt).
 ---@param event table
 function LimitTheoryRedux:onCombatHit(event)
+    if self.playerShip and (event.attacker == self.playerShip or event.target == self.playerShip) then
+        local isHull = (event.hullDamage or 0) > 0.5
+        local incoming = event.target == self.playerShip
+        Sfx.play(isHull and "hull_hit" or "shield_hit", incoming and 0.85 or 0.50, 0.08)
+        if incoming then
+            Sfx.play("player_hit", isHull and 1.0 or 0.75, 0.12)
+        end
+    end
     if not self.playerShip or event.attacker ~= self.playerShip or not self.npcs then return end
     local record = self.npcs:recordOf(event.target)
     -- The player's own ships: friendly fire costs no standing with anyone
@@ -924,6 +939,9 @@ end
 --- faction the bounty issuer is hostile to) bounty is paid.
 ---@param event table
 function LimitTheoryRedux:onCombatKill(event)
+    if self.playerShip and (event.attacker == self.playerShip or event.target == self.playerShip) then
+        Sfx.play("explosion", 0.95, 0.15)
+    end
     if not self.npcs then return end
     -- An outpost's guns or one of the player's own ships: an outlaw's
     -- bounty is the owner's; no standing moves
@@ -969,6 +987,16 @@ function LimitTheoryRedux:announceVoucher(contract, voucher)
         voucher.commendations), { 1.0, 0.85, 0.35 })
     if contract.nemesis then
         self:notify(string.format("Your nemesis '%s' is finished.", contract.callsign), { 1.0, 0.85, 0.35 })
+    end
+    if math.random() < 0.45 then
+        local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+        local drop = PlayerBlueprints:randomDrop()
+        if drop then
+            local runs = math.random(1, 3)
+            PlayerBlueprints:grantCopy(drop.id, runs)
+            self:notify(string.format("Salvaged Overclocked BPC: %s (×%d runs · 0%% fee, +25%% speed)",
+                drop.displayName, runs), { 0.45, 0.95, 0.65 })
+        end
     end
 end
 
@@ -3056,11 +3084,14 @@ function LimitTheoryRedux:drawSignatureMarkers(w, h, font)
         end
         local dist = UniverseScaleConfig:formatDistance(m.d)
         if onScreen then
-            -- Where the sensors put it: a diamond, the strength and distance
-            DrawEx.Ring(px, py, 9, color, m.c.bounty)
-            DrawEx.Point(px, py, 3, color)
-            DrawEx.TextAlpha(font, m.c.label .. "  " .. dist, 11, px - 140, py + 10, 280, 14,
-                color.r, color.g, color.b, color.a, 0.5, 0.5)
+            -- Only draw on-screen marker/text for unidentified sensor signatures;
+            -- identified ships already have a single clean WorldLabelRenderSystem label.
+            if m.c.signature then
+                DrawEx.Ring(px, py, 9, color, m.c.bounty)
+                DrawEx.Point(px, py, 3, color)
+                DrawEx.TextAlpha(font, m.c.label .. "  " .. dist, 11, px - 140, py + 10, 280, 14,
+                    color.r, color.g, color.b, color.a, 0.5, 0.5)
+            end
         else
             -- Off screen (or behind): an arrow at the edge, pointing the way
             local dx, dy = sx, -sy
@@ -3221,45 +3252,6 @@ function LimitTheoryRedux:traceNpcLoss()
     end
 end
 
---- Every `debug.censusInterval` seconds, a line in the log: how many NPC
---- ships there are and in what state, how many reach the maps and the
---- overview, and the nearest hostile. Where ships go missing shows here.
----@param dt number
-function LimitTheoryRedux:npcCensus(dt)
-    local cfg = Config.game.debug
-    if not (cfg and cfg.censusInterval and cfg.censusInterval > 0) then return end
-    self.censusTimer = (self.censusTimer or 0) - dt
-    if self.censusTimer > 0 then return end
-    self.censusTimer = cfg.censusInterval
-    local records = self.npcs and self.npcs.records or {}
-    local alive, docked, dead, invalid = 0, 0, 0, 0
-    for _, r in ipairs(records) do
-        if r.dead then dead = dead + 1
-        elseif not r.entity:isValid() then invalid = invalid + 1
-        elseif r.pilot.docked then docked = docked + 1
-        else alive = alive + 1 end
-    end
-    local listed, identified, hostile, nearest = 0, 0, 0, math.huge
-    local here = self:shipPosition()
-    for _, entry in ipairs(self:mapNpcs()) do
-        listed = listed + 1
-        if not entry.signature then identified = identified + 1 end
-        if not entry.signature and self:isHostileFaction(entry.faction) then
-            hostile = hostile + 1
-            local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
-            local p = rbCmp and rbCmp:getRigidBody() and rbCmp:getRigidBody():getPos()
-            if p and here then
-                nearest = math.min(nearest, math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 + (p.z - here.z) ^ 2))
-            end
-        end
-    end
-    Log.Info("NPC census: %d records (%d flying, %d docked, %d wrecks, %d invalid)  ·  maps list %d "
-        .. "(%d identified, %d hostile)  ·  nearest hostile %s  ·  ship at %s",
-        #records, alive, docked, dead, invalid, listed, identified, hostile,
-        nearest < math.huge and UniverseScaleConfig:formatDistance(nearest) or "none",
-        here and string.format("(%.0f, %.0f, %.0f)", here.x, here.y, here.z) or "nowhere")
-end
-
 --- Where a ship was last seen, in words, for the bounty board.
 ---@param record table
 ---@return string
@@ -3408,12 +3400,14 @@ function LimitTheoryRedux:updateEscorts(dt)
                 -- Pace: as fast as the escort, while it is close
                 local ship = self.playerShip
                 local rb = ship and ship:get(PhysicsComponents.RigidBody)
-                local speed = rb and rb:getRigidBody():getSpeed() or 0
+                local body = rb and rb:getRigidBody()
+                local speed = body and body:getSpeed() or 0
                 local d = math.huge
-                if ship and not self.docked and not self.playerDead then
-                    local p, q = ship:get(PhysicsComponents.Transform):getPos(), record.body:getPos()
+                if body and not self.docked and not self.playerDead then
+                    local p, q = body:getPos(), record.body:getPos()
                     d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2)
                 end
+                c.escortDist = d
                 local leash = math.max(ec.leash, speed * ec.leashSeconds)
                 -- Ambushers still about hold it up
                 local alive = 0
@@ -3426,6 +3420,11 @@ function LimitTheoryRedux:updateEscorts(dt)
                 end
                 c.hold = d > leash or alive > 0
                 c.speed = math.max(Config.game.npc.roles.trader.maxSpeed, speed)
+                if not c.hold and not c.departedSaid then
+                    c.departedSaid = true
+                    self:notify(string.format("'%s' is under way — stay close to escort it.", k.convoy),
+                        { 0.45, 0.95, 0.6 })
+                end
                 if not c.hold and c.waitingSaid then c.waitingSaid = nil end
                 if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 3 then
                     c.waitingSaid = true
@@ -3615,7 +3614,8 @@ end
 function LimitTheoryRedux:revealHideout(dock, quiet)
     self.revealedHideouts = self.revealedHideouts or {}
     self.revealedHideouts[dock.key] = true
-    dock.label = "Pirate Hideout"
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    dock.label = StationNames.forHideout(system, dock.key)
     dock.revealed = true
     for _, entry in ipairs(self.labeledEntities or {}) do
         if entry.entity == dock.entity then
@@ -3882,7 +3882,6 @@ function LimitTheoryRedux:updateSensors(dt)
         end
     end
     self.sensorContacts = contacts
-    self:npcCensus(0.25)
     for _, npc in ipairs(self.npcs:mapEntries()) do
         local entry = npc.record and npc.record.labelEntry
         if entry then
@@ -3891,6 +3890,18 @@ function LimitTheoryRedux:updateSensors(dt)
                 if self.target and self:isTarget(npc.entity) then self:clearTarget() end
             end
             entry.hidden = hidden
+            -- Contract priority: overwrite standard faction label for bounty/contract ships
+            local bc = BountyBoard:contractOn(npc.record)
+            if bc then
+                local tc = BountyBoard.tierColor(bc.tier)
+                npc.record.label = string.format("Bounty: '%s'", bc.callsign)
+                entry.label = npc.record.label
+                entry.color = { tc[1], tc[2], tc[3] }
+            elseif npc.record.convoy and npc.record.convoy.contract then
+                npc.record.label = string.format("Escort: '%s'", npc.record.convoy.contract.convoy or "Convoy")
+                entry.label = npc.record.label
+                entry.color = { 0.45, 0.95, 0.60 }
+            end
         end
     end
     local void, escaped, followed = BountyBoard:voidGone(self)
@@ -3936,6 +3947,8 @@ function LimitTheoryRedux:populateSystem()
         end
     end
     -- Stations are docks (Legacy Dockable), owned by Config.game.docking.owner
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local usedStationNames = {}
     places.docks = {}
     for index, station in ipairs(self.stations or {}) do
         local rbCmp = station:get(PhysicsComponents.RigidBody)
@@ -3945,9 +3958,20 @@ function LimitTheoryRedux:populateSystem()
             -- system and the station's place in it, which is stable because
             -- a system's stations are built from the system's own seed
             local key = self:stationKey(index)
+            local label = StationNames.forStation(system, index, {
+                station = station,
+                fallbackSeed = self.seed,
+                used = usedStationNames,
+            })
+            for _, entry in ipairs(self.labeledEntities or {}) do
+                if entry.entity == station then
+                    entry.label = label
+                    break
+                end
+            end
             table.insert(places.docks, {
                 entity = station,
-                label = "Station " .. index,
+                label = label,
                 key = key,
                 position = body:getPos(),
                 radius = body:getBoundingRadius(),
@@ -4048,6 +4072,7 @@ function LimitTheoryRedux:resetGalaxy()
     end
     self.simTime = 0
     self.messages = {}
+    self.messageLog = {}
     self.docked = nil
     self.cloak = { charge = Config.game.cloak.maxCharge, active = false }
     if self.galaxyMapState then GalaxyMap:reset(self.galaxyMapState) end
@@ -4637,6 +4662,8 @@ function LimitTheoryRedux:spawnStations()
     self.stations = {}
     local cfg = self.cfg
 
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local usedNames = {}
     local numStations = math.min(cfg.maxStations, #self.planets)
     for i = 1, numStations do
         local planet = self.planets[i]
@@ -4668,12 +4695,18 @@ function LimitTheoryRedux:spawnStations()
         station:add(EconomyComponents.Stock())
         station:add(EconomyComponents.Workforce(Config.game.production.stationCrew))
         station:add(EconomyComponents.OrderBook())
+        station.isTradeHub = (i == 1)
         local oreIds = self:systemOreIds()
         ProductionSystem:assign(station, self.rng, i == 1, oreIds)
         StationTradeSystem:stock(station, self.rng, oreIds)
 
         table.insert(self.stations, station)
-        table.insert(self.labeledEntities, { entity = station, label = "Station " .. i })
+        local stationLabel = StationNames.forStation(system, i, {
+            station = station,
+            fallbackSeed = self.seed,
+            used = usedNames,
+        })
+        table.insert(self.labeledEntities, { entity = station, label = stationLabel })
     end
     self:spawnPlayerStations()
 end
@@ -6024,21 +6057,53 @@ function LimitTheoryRedux:drawNavigation()
     for _, message in ipairs(self.messages or {}) do
         table.insert(centre, { text = message.text, color = message.color, alpha = math.min(1, message.time) })
     end
-    -- Above the action bar and the weapon bar over it (bottom centre: their
-    -- slots and margins, at the HUD's scale), growing upward
+    -- Fixed non-overlapping vertical zones in the centre column:
+    --   1. Center navigation circle radial HUD (Shield left, Hull right, Speed bottom)
+    --   2. Notifications / target box: strictly below the radial speed readout
+    --   3. Bottom status lines: anchored just above the weapon/action bars
     local hudScale = math.max(0.7, math.min(1.3, h / 1080)) * GameState.ui.hudScale
     local weaponBar = self.playerBattery and self.playerBattery.mountIds and #self.playerBattery.mountIds > 0
-    local bottom = h - (26 + 64 + 18 + (weaponBar and 72 or 0)) * hudScale
-    local top = bottom - #lines * 20
-    for i, line in ipairs(lines) do
-        DrawEx.TextAlpha(font, line.text, 14, 0, top + (i - 1) * 20, w, 18,
+    local lineStep = math.floor(20 * hudScale)
+    local notifStep = math.floor(21 * hudScale)
+    local barTop = h - (26 + 64 + 14 + (weaponBar and 72 or 0)) * hudScale
+
+    -- Draw the radial flight HUD around the centre navigation circle
+    local radialBottom = h * 0.5 + 70 * hudScale
+    if self.playerShip and self.playerShip:isValid() and not self.docked and not self.playerDead then
+        radialBottom = self:drawRadialFlightHud(w, h, font, hudScale)
+    end
+
+    local notifMinTop = radialBottom + 10 * hudScale
+    local bottom = barTop
+
+    -- Cap bottom status lines so they never push up into the notification zone
+    local maxStatusLines = math.min(#lines, math.max(0, math.floor((bottom - notifMinTop - 44 * hudScale) / math.max(1, lineStep))))
+    local statusStart = #lines - maxStatusLines + 1
+    local top = bottom - maxStatusLines * lineStep
+    for i = 1, maxStatusLines do
+        local line = lines[statusStart + i - 1]
+        DrawEx.TextAlpha(font, line.text, 14, 0, top + (i - 1) * lineStep, w, lineStep - 2,
             line.color[1], line.color[2], line.color[3], 0.9 * (line.alpha or 1), 0.5, 0.5)
     end
-    -- The target and the notifications: a block from just below the middle
-    local centreTop = math.min(h * 0.60, top - #centre * 20 - 10)
-    for i, line in ipairs(centre) do
-        DrawEx.TextAlpha(font, line.text, 15, 0, centreTop + (i - 1) * 21, w, 19,
-            line.color[1], line.color[2], line.color[3], 0.95 * (line.alpha or 1), 0.5, 0.5)
+
+    -- Notifications & target info: strictly inside [notifMinTop, top - 10*s]
+    local notifMaxBottom = top - 10 * hudScale
+    local availNotifH = notifMaxBottom - notifMinTop
+    if #centre > 0 and availNotifH >= notifStep then
+        local maxNotifs = math.max(1, math.min(#centre, math.floor(availNotifH / math.max(1, notifStep))))
+        local notifStart = #centre - maxNotifs + 1
+        local boxH = maxNotifs * notifStep + math.floor(10 * hudScale)
+        local boxW = math.min(w * 0.46, 560 * hudScale)
+        local boxX = (w - boxW) * 0.5
+        local boxY = notifMinTop
+        DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.02, 0.04, 0.07, 0.56))
+        DrawEx.SimpleBorder(1, boxX, boxY, boxW, boxH, Color(0.20, 0.30, 0.42, 0.35))
+        for i = 1, maxNotifs do
+            local line = centre[notifStart + i - 1]
+            DrawEx.TextAlpha(font, line.text, 15, boxX, boxY + 5 * hudScale + (i - 1) * notifStep,
+                boxW, notifStep - 2, line.color[1], line.color[2], line.color[3],
+                0.95 * (line.alpha or 1), 0.5, 0.5)
+        end
     end
 
     -- Signatures: the nearest few marked on screen, or at its edge
@@ -6068,6 +6133,100 @@ function LimitTheoryRedux:drawNavigation()
 
     -- Credits, the hold and the standings are in their windows (I, U, Y);
     -- the modules are on the action bar
+end
+
+--- Draw a smooth segmented radial arc from `a0` to `a1` (radians, screen Y down).
+local function drawArc(cx, cy, r, a0, a1, width, color, segs)
+    segs = segs or 20
+    local prevX = cx + math.cos(a0) * r
+    local prevY = cy + math.sin(a0) * r
+    for i = 1, segs do
+        local a = a0 + (a1 - a0) * (i / segs)
+        local nx = cx + math.cos(a) * r
+        local ny = cy + math.sin(a) * r
+        DrawEx.SimpleLine(prevX, prevY, nx, ny, color, width)
+        prevX, prevY = nx, ny
+    end
+end
+
+--- Radial flight HUD wrapped around the centre navigation circle:
+---   * Left arc:   SHIELD (fills bottom -> top, cyan)
+---   * Right arc:  HULL   (fills bottom -> top, green -> amber -> red)
+---   * Bottom arc: SPEED  (fills left -> right, blue -> cyan boost -> white warp)
+--- Returns the bottom Y coordinate below the speed readout so notifications
+--- below never overlap.
+function LimitTheoryRedux:drawRadialFlightHud(w, h, font, s)
+    local ship = self.playerShip
+    local R = h * (Config.game.shipFlight.stickRadius or 0.22)
+    local cx = w * 0.5
+    local cy = h * 0.5
+    local stroke = math.max(3, 5 * s)
+    local trough = Color(0.08, 0.13, 0.20, 0.45)
+    local rad = math.rad
+
+    -- Shield (left arc: 150 deg -> 210 deg, fills upward)
+    local defense = ship:get(ConstructComponents.Defense)
+    local maxSh = defense and defense:getMaxShield() or 0
+    local curSh = defense and defense:getCurrentShield() or 0
+    local shFrac = maxSh > 0 and math.max(0, math.min(1, curSh / maxSh)) or 0
+    drawArc(cx, cy, R, rad(150), rad(210), stroke + 2, trough, 24)
+    if shFrac > 0.005 then
+        drawArc(cx, cy, R, rad(150), rad(150 + 60 * shFrac), stroke, Color(0.31, 0.82, 0.91, 0.90), 24)
+    end
+    local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
+    DrawEx.TextAlpha(font, "SHD " .. shPct, math.floor(12 * s), cx - R - 88 * s, cy - 8 * s, 74 * s, 16 * s,
+        0.38, 0.86, 0.95, 0.88, 1.0, 0.5)
+
+    -- Hull (right arc: 30 deg -> -30 deg, fills upward)
+    local health = ship:get(CoreComponents.Health)
+    local maxHu = health and health:getMaxHealth() or 1
+    local curHu = health and math.max(0, health:getCurrentHealth()) or 0
+    local huFrac = maxHu > 0 and math.max(0, math.min(1, curHu / maxHu)) or 0
+    local huCol = huFrac < 0.25 and Color(1.00, 0.36, 0.30, 0.92)
+        or (huFrac < 0.50 and Color(0.95, 0.66, 0.23, 0.92) or Color(0.36, 0.84, 0.54, 0.90))
+    drawArc(cx, cy, R, rad(30), rad(-30), stroke + 2, trough, 24)
+    if huFrac > 0.005 then
+        drawArc(cx, cy, R, rad(30), rad(30 - 60 * huFrac), stroke, huCol, 24)
+    end
+    local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
+    DrawEx.TextAlpha(font, "HULL " .. huPct, math.floor(12 * s), cx + R + 14 * s, cy - 8 * s, 78 * s, 16 * s,
+        huCol.r, huCol.g, huCol.b, 0.88, 0.0, 0.5)
+
+    -- Speed (bottom arc: 118 deg -> 62 deg, fills left -> right)
+    local speed = ShipFlightSystem:getSpeed(ship) or 0
+    local drive = ship:get(ConstructComponents.TravelDrive)
+    local dState = drive and drive:getState() or "idle"
+    local travel = dState == "active" or dState == "decelerating"
+    local maxV = Config.game.shipFlight.maxSpeedGame or 1
+    local boostV = maxV * 3
+    local topV = math.max(maxV * GravityWellSystem:getMaxDriveSpeed(), boostV * 1.001)
+    local spFrac
+    if speed <= maxV then
+        spFrac = 0.6 * (speed / math.max(1e-6, maxV))
+    elseif speed <= boostV then
+        spFrac = 0.6 + 0.2 * ((speed - maxV) / math.max(1e-6, boostV - maxV))
+    else
+        spFrac = 0.8 + 0.2 * math.max(0, math.min(1, math.log(speed / boostV) / math.log(topV / boostV)))
+    end
+    spFrac = math.max(0, math.min(1, spFrac))
+    local boosting = not travel and speed > maxV * 1.05
+    local spCol = travel and Color(0.94, 0.97, 1.00, 0.95)
+        or (boosting and Color(0.35, 0.92, 1.00, 0.95) or Color(0.45, 0.72, 1.00, 0.90))
+    drawArc(cx, cy, R, rad(118), rad(62), stroke + 2, trough, 22)
+    if spFrac > 0.005 then
+        drawArc(cx, cy, R, rad(118), rad(118 - 56 * spFrac), stroke, spCol, 22)
+    end
+
+    -- Speed readout neatly below the bottom arc
+    local speedY = cy + R + 8 * s
+    local speedTxt = UniverseScaleConfig:formatSpeed(speed)
+    if travel or boosting then
+        speedTxt = speedTxt .. (travel and "  WARP" or "  BOOST")
+    end
+    DrawEx.TextAlpha(font, speedTxt, math.floor(13 * s), cx - 80 * s, speedY, 160 * s, 16 * s,
+        spCol.r, spCol.g, spCol.b, 0.92, 0.5, 0.5)
+
+    return speedY + 20 * s
 end
 
 ---@param data EventData
@@ -6288,6 +6447,8 @@ function LimitTheoryRedux:onInput(data)
 
     GeneralActions.CycleMapMode:update(dt)
     GeneralActions.AutoPilotToggle:update(dt)
+    GeneralActions.OrbitTarget:update(dt)
+    GeneralActions.OrbitHold:update(dt)
     GeneralActions.Regenerate:update(dt)
     GeneralActions.ReloadShaders:update(dt)
     GeneralActions.Jump:update(dt)
@@ -6297,6 +6458,7 @@ function LimitTheoryRedux:onInput(data)
     GeneralActions.Inventory:update(dt)
     GeneralActions.Character:update(dt)
     GeneralActions.Standings:update(dt)
+    GeneralActions.MessageLog:update(dt)
     GeneralActions.TargetNearest:update(dt)
     GeneralActions.QuickSave:update(dt)
     GeneralActions.QuickLoad:update(dt)
@@ -6387,6 +6549,49 @@ function LimitTheoryRedux:onInput(data)
         end
     end
 
+    if GeneralActions.OrbitTarget:isPressed() and not self.docked and self.mapMode == 0 and self.playerShip then
+        self.holdOrbitActive = false
+        if AutoPilotSystem:isOrbiting(self.playerShip) then
+            AutoPilotSystem:disengage(self.playerShip)
+            self:notify("Orbit disengaged.", { 0.75, 0.85, 1.0 })
+        elseif self.target and self.target:isValid() then
+            self.course = nil
+            self.pendingDock = nil
+            local opt = AutoPilotSystem:optimalOrbitRange(self.playerShip, self.target, self.playerBattery)
+            AutoPilotSystem:engageOrbit(self.playerShip, self.target, opt)
+            self:notify(string.format("Orbiting target at %s (O or N to cancel).",
+                UniverseScaleConfig:formatDistance(opt)), { 0.51, 0.92, 1.0 })
+        else
+            self:notify("Lock a target first to orbit it.", { 1.0, 0.75, 0.35 })
+        end
+    end
+
+    -- Hold V to orbit locked target at optimal weapon range; release to resume manual flight
+    if not self.docked and self.mapMode == 0 and self.playerShip then
+        if GeneralActions.OrbitHold:isDown() then
+            if self.target and self.target:isValid() then
+                local ap = self.playerShip:get(ConstructComponents.AutoPilot)
+                if not self.holdOrbitActive or not AutoPilotSystem:isOrbiting(self.playerShip)
+                    or (ap and ap:getTargetEntity() ~= self.target) then
+                    self.course = nil
+                    self.pendingDock = nil
+                    local opt = AutoPilotSystem:optimalOrbitRange(self.playerShip, self.target, self.playerBattery)
+                    AutoPilotSystem:engageOrbit(self.playerShip, self.target, opt)
+                    self.holdOrbitActive = true
+                end
+            elseif GeneralActions.OrbitHold:isPressed() then
+                self:notify("Lock a target first (Tab or click) to orbit it.", { 1.0, 0.75, 0.35 })
+            end
+        elseif self.holdOrbitActive then
+            self.holdOrbitActive = false
+            if AutoPilotSystem:isOrbiting(self.playerShip) then
+                AutoPilotSystem:disengage(self.playerShip)
+            end
+        end
+    elseif self.holdOrbitActive then
+        self.holdOrbitActive = false
+    end
+
     if GeneralActions.Jump:isPressed() and not self.docked and self.mapMode == 0 and not self.gateSpool then
         local gate = self:gateInRange()
         if gate then
@@ -6405,6 +6610,10 @@ function LimitTheoryRedux:onInput(data)
 
     if GeneralActions.Overview:isPressed() and self:overviewAvailable() then
         self:setOverview(not self.overviewShown)
+    end
+
+    if GeneralActions.MessageLog:isPressed() and not self.docked and self.mapMode == 0 and self:isTravelGame() then
+        require("UI.HmGui.Views.Gameplay.MessageLogPanel").toggle()
     end
 
     if GeneralActions.TargetNearest:isPressed() and self:isTravelGame() and not self.docked then
@@ -6529,6 +6738,8 @@ function LimitTheoryRedux:onStateSim(data)
     end
     -- The other systems' markets, in the background
     GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1)
+    -- Dynamic procedural soundtrack reacts to combat, warp, docking and system mood
+    MusicDirector:update(self, dt)
     -- The player's shields recharge (DefenseComponent:update had no caller)
     local playerDefense = self.playerShip:get(ConstructComponents.Defense)
     if playerDefense and not self.docked and not self.playerDead then playerDefense:update(dt) end

@@ -17,24 +17,29 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            void           Audio_Free           (Audio*);
-            Audio*         Audio_Create         ();
-            SoundInstance* Audio_Play           (Audio*, Sound* sound, double initVolume, uint64 fadeMillis);
-            SoundInstance* Audio_Play3D         (Audio*, Sound* sound, double initVolume, uint64 fadeMillis, Position initPos, float minDistance, float maxDistance);
-            void           Audio_SetListenerPos (Audio*, Position const* pos);
-            Position       Audio_ListenerPos    (Audio const*);
-            void           Audio_SetListenerRot (Audio*, Quat const* rot);
-            Quat*          Audio_ListenerRot    (Audio const*);
-            void           Audio_SetOriginPos   (Audio*, Position const* origin);
-            Position       Audio_OriginPos      (Audio const*);
-            uint64         Audio_GetLoadedCount (Audio const*);
-            uint64         Audio_GetTotalCount  (Audio const*);
+            void           Audio_Free                     (Audio*);
+            Audio*         Audio_Create                   ();
+            SoundInstance* Audio_Play                     (Audio*, Sound* sound, double initVolume, uint64 fadeMillis);
+            SoundInstance* Audio_Play3D                   (Audio*, Sound* sound, double initVolume, uint64 fadeMillis, Position initPos, float minDistance, float maxDistance);
+            void           Audio_SetListenerPos           (Audio*, Position const* pos);
+            Position       Audio_ListenerPos              (Audio const*);
+            void           Audio_SetListenerRot           (Audio*, Quat const* rot);
+            Quat*          Audio_ListenerRot              (Audio const*);
+            void           Audio_SetOriginPos             (Audio*, Position const* origin);
+            Position       Audio_OriginPos                (Audio const*);
+            uint64         Audio_GetLoadedCount           (Audio const*);
+            uint64         Audio_GetTotalCount            (Audio const*);
+            bool           Audio_StartProceduralMusic     (Audio*, float volume);
+            void           Audio_StopProceduralMusic      (Audio*);
+            void           Audio_SetProceduralMusicVolume (Audio*, float volume);
+            void           Audio_SetProceduralMusicState  (Audio*, float intensity, float warp, float docked, float hostility, uint32 seed);
+            void           Audio_PlaySfx                  (Audio*, cstr kind, float volume);
         ]]
     end
 
     do -- Global Symbol Table
         Audio = {
-            Create         = function()
+            Create                   = function()
                 local _instance = libphx.Audio_Create()
                 return Core.ManagedObject(_instance, libphx.Audio_Free)
             end,
@@ -48,25 +53,30 @@ function Loader.defineType()
         local t  = ffi.typeof('Audio')
         local mt = {
             __index = {
-                play           = function(self, sound, initVolume, fadeMillis)
+                play                     = function(self, sound, initVolume, fadeMillis)
                     local _instance = libphx.Audio_Play(self, sound, initVolume, fadeMillis)
                     return Core.ManagedObject(_instance, libphx.SoundInstance_Free)
                 end,
-                play3D         = function(self, sound, initVolume, fadeMillis, initPos, minDistance, maxDistance)
+                play3D                   = function(self, sound, initVolume, fadeMillis, initPos, minDistance, maxDistance)
                     local _instance = libphx.Audio_Play3D(self, sound, initVolume, fadeMillis, initPos, minDistance, maxDistance)
                     return Core.ManagedObject(_instance, libphx.SoundInstance_Free)
                 end,
-                setListenerPos = libphx.Audio_SetListenerPos,
-                listenerPos    = libphx.Audio_ListenerPos,
-                setListenerRot = libphx.Audio_SetListenerRot,
-                listenerRot    = function(self)
+                setListenerPos           = libphx.Audio_SetListenerPos,
+                listenerPos              = libphx.Audio_ListenerPos,
+                setListenerRot           = libphx.Audio_SetListenerRot,
+                listenerRot              = function(self)
                     local _instance = libphx.Audio_ListenerRot(self)
                     return Core.ManagedObject(_instance, libphx.Quat_Free)
                 end,
-                setOriginPos   = libphx.Audio_SetOriginPos,
-                originPos      = libphx.Audio_OriginPos,
-                getLoadedCount = libphx.Audio_GetLoadedCount,
-                getTotalCount  = libphx.Audio_GetTotalCount,
+                setOriginPos             = libphx.Audio_SetOriginPos,
+                originPos                = libphx.Audio_OriginPos,
+                getLoadedCount           = libphx.Audio_GetLoadedCount,
+                getTotalCount            = libphx.Audio_GetTotalCount,
+                startProceduralMusic     = libphx.Audio_StartProceduralMusic,
+                stopProceduralMusic      = libphx.Audio_StopProceduralMusic,
+                setProceduralMusicVolume = libphx.Audio_SetProceduralMusicVolume,
+                setProceduralMusicState  = libphx.Audio_SetProceduralMusicState,
+                playSfx                  = libphx.Audio_PlaySfx,
             },
         }
 

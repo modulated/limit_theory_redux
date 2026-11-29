@@ -17,7 +17,13 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local StationTradeSystem = {}
 
 --- What a station trades in: everything it can make, everything those
---- recipes need, and the ores of its system. Built once per station.
+--- recipes need, the ores of its system, plus a broader market catalog:
+---   * Every station trades common refined minerals & Energy Cells so miners
+---     and industrialists always have a liquid market.
+---   * Primary Trade Hubs (`station.isTradeHub`) stock and post buy/sell orders
+---     for all refined materials, consumables, data, T1 equipment, and starter/
+---     mid-tier constructs (hulls & drones).
+--- Built once per station.
 ---@param station Entity
 ---@return table<integer, boolean>
 local function tradedItems(station)
@@ -30,6 +36,30 @@ local function tradedItems(station)
     local stockCmp = station:get(Economy.Stock)
     for _, row in ipairs(stockCmp and stockCmp:list() or {}) do
         traded[row.item.id] = true
+    end
+
+    local isHub = station.isTradeHub == true
+    for _, def in pairs(Items.byName) do
+        local price = def.startEquilibriumPrice
+        if price and price > 0 then
+            local g = def.group
+            local name = def.displayName or ""
+            local isMk2 = name:find("Mk II", 1, true) ~= nil
+            if g == "Refined Materials" or name == "Energy Cell" then
+                traded[def.id] = true
+            elseif isHub then
+                if g == "Consumables" or g == "Data" or g == "Gases" then
+                    traded[def.id] = true
+                elseif g == "Equipment" and not isMk2 then
+                    traded[def.id] = true
+                elseif g == "Constructs" and price <= 150000 then
+                    traded[def.id] = true
+                end
+            elseif g == "Equipment" and not isMk2 and price <= 8000 then
+                -- Non-hub stations still trade basic fittings & tools
+                traded[def.id] = true
+            end
+        end
     end
     return traded
 end

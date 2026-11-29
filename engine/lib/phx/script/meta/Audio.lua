@@ -49,3 +49,29 @@ function Audio:getLoadedCount() end
 
 ---@return integer
 function Audio:getTotalCount() end
+
+-- Start the real-time procedural space soundtrack (idempotent).
+---@param volume number
+---@return boolean
+function Audio:startProceduralMusic(volume) end
+
+-- Fade out and stop the procedural soundtrack.
+function Audio:stopProceduralMusic() end
+
+-- Set the procedural soundtrack volume (0..1).
+---@param volume number
+function Audio:setProceduralMusicVolume(volume) end
+
+-- Update the procedural soundtrack's live game-state parameters.
+---@param intensity number
+---@param warp number
+---@param docked number
+---@param hostility number
+---@param seed integer
+function Audio:setProceduralMusicState(intensity, warp, docked, hostility, seed) end
+
+-- Play a procedural one-shot UI or combat SFX (`ui_click`, `ui_confirm`,
+-- `ui_error`, `shield_hit`, `hull_hit`, `explosion`).
+---@param kind string
+---@param volume number
+function Audio:playSfx(kind, volume) end

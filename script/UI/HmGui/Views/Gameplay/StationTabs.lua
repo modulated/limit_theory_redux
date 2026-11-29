@@ -17,11 +17,15 @@ local Items = require("Shared.Registries.Items")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+local ProductionDefinition = require("Shared.Types.ProductionDefinition")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
 local PriceHistory = require("Modules.Economy.Managers.PriceHistory")
 local StolenGoods = require("Modules.Economy.Managers.StolenGoods")
 local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
@@ -44,6 +48,7 @@ local state = {
     fitting = { slot = nil, filter = "all" },
     bounty = { index = 1 },
     contracts = { index = 1 },
+    industry = { mode = "manufacture", filter = "all", recipeId = nil, runs = 1 },
 }
 StationTabs.state = state
 
@@ -52,7 +57,9 @@ local function stationKey()
     local dock = game().docked
     return dock and dock.key or nil
 end
+local Sfx = require("Shared.Audio.Sfx")
 local function notify(text, ok)
+    Sfx.play(ok == false and "ui_error" or "ui_confirm", 0.75)
     game():notify(text, ok == false and { 1.0, 0.4, 0.3 } or { 0.6, 0.9, 1.0 })
 end
 
@@ -1169,8 +1176,9 @@ function StationTabs.fitting(station, W, H)
                 Gui:setPadding(px(12), 0)
                 txt(s.fitted and clip(s.fitted.displayName, 34) or (s.kind == "mount" and "Empty mount" or "Empty module slot"),
                     F.BODY_SEMI, 14, s.fitted and C.TEXT or C.DIM)
-                txt(s.kind == "mount" and string.format("%s  ·  %s", s.mountId, tostring(s.size or "any"):upper())
-                    or (s.fitted and clip(s.fitted:describeEffects(), 44) or string.format("slot %d", s.slot)),
+                txt(s.kind == "mount" and string.format("%s  ·  %s", ShipFittingSystem.formatMountName(s.mountId),
+                        tostring(s.size or "any"):upper())
+                    or (s.fitted and clip(s.fitted:describeEffects(), 44) or string.format("Slot %d", s.slot)),
                     F.MONO, 12, C.DIM)
                 Gui:endContainer()
                 Gui:endContainer()
@@ -1252,11 +1260,11 @@ function StationTabs.fitting(station, W, H)
     if selected then
         local f = selected.fitted
         txt(string.format("SELECTED SLOT  ·  %s", selected.kind == "mount"
-            and (tostring(selected.size or "any"):upper() .. " MOUNT") or "MODULE"), F.BODY_SEMI, 12, C.AMBER)
+            and (ShipFittingSystem.formatMountName(selected.mountId):upper()) or "MODULE"), F.BODY_SEMI, 12, C.AMBER)
         txt(f and clip(f.displayName, 28) or "Empty slot", F.HEAD, 22, C.TEXT)
         txt(f and (f.slot == "weapon" and string.format("%s mount%s", tostring(f.sizeClass or "any"):upper(),
                 f.tool and "  ·  tool" or "") or string.format("class %s  ·  %s", f.moduleClass or "S", f:describeEffects()))
-            or (selected.kind == "mount" and string.format("%s  ·  takes a %s gun or tool", selected.mountId,
+            or (selected.kind == "mount" and string.format("Takes a %s gun or tool",
                 tostring(selected.size or "any"):upper()) or "Takes a module"), F.MONO, 13, C.SUB)
         StationFrame.para(rightW - 40, f and (f.description or "") or
             "Pick a part from the hangar on the left to fit it here.", 14, C.SUB)
@@ -1753,8 +1761,29 @@ function StationTabs.contracts(station, W, H)
     pair("STANDING", string.format("+%.2f with the station's owners", Config.game.contracts.standing), C.GREEN)
     rule()
     StationFrame.para(detailW - 48, note or "", 13, C.DIM)
+    local blockReason = nil
+    if #contracts >= maxC then
+        blockReason = string.format("Contract limit reached (%d / %d active).", #contracts, maxC)
+    elseif ContractBoard.carries(o.kind) then
+        local tonnes = o.units * (item and item.mass or 5)
+        local free = PlayerCargo:get():getFreeMass()
+        if not PlayerWallet:has(o.collateral or 0) then
+            blockReason = string.format("Need %s CR for the deposit.", grouped(o.collateral or 0))
+        elseif free < tonnes then
+            blockReason = string.format("Not enough hold space (%d t needed, %d t free).", tonnes, math.floor(free))
+        end
+    end
+    if blockReason then
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(12), px(10))
+        Gui:setBackgroundColor(Color(C.RED.r, C.RED.g, C.RED.b, 0.12))
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(C.RED)
+        StationFrame.para(detailW - 76, blockReason, 13, C.RED)
+        Gui:endContainer()
+    end
     if button("ACCEPT CONTRACT", { kind = "primary", width = detailW - 48, height = 52, size = 17,
-            enabled = #contracts < maxC }) then
+            enabled = blockReason == nil }) then
         local ok, why = ContractBoard:accept(g, dock, o)
         g:notify(ok and ("Contract taken: " .. o.title) or ("Cannot take it: " .. (why or "no")),
             ok and { 0.45, 0.95, 0.6 } or { 1.0, 0.4, 0.3 })
@@ -1928,6 +1957,572 @@ function StationTabs.fence(station, W, H)
         end
     end
     StationFrame.endPanel()
+    Gui:endContainer()
+end
+
+------------------------------------------------------------------------------
+-- Industry: Direct Ore Reprocessing, Blueprint Library (with Mastery & BPCs),
+-- live material checklist with one-click "Buy Missing", and Active Jobs.
+
+local function recipeCategory(recipe)
+    if recipe.class == ProductionDefinition.Class.Drydock then return "ships" end
+    local out = recipe.outputs and recipe.outputs[1] and recipe.outputs[1].item
+    if out and out.group == "Equipment" then return "gear" end
+    if out and out.group == "Constructs" then return "ships" end
+    return "parts"
+end
+
+local function recipeValue(entries, station)
+    local total = 0
+    for _, e in ipairs(entries or {}) do
+        local p = station and StationTradeSystem:basePrice(station, e.item.id)
+            or e.item.startEquilibriumPrice or Config.game.trade.defaultPrice
+        total = total + p * e.count
+    end
+    return math.floor(total + 0.5)
+end
+
+function StationTabs.industry(station, W, H)
+    local g = game()
+    local key = stationKey()
+    if not key then
+        StationTabs.panelled("INDUSTRY", "not docked", nil, W, H)
+        return
+    end
+    local st = state.industry
+    local outpost = PlayerStations.isOwnedKey(key)
+    local hangar = PlayerFactories:hangar(key)
+    local allRecipes = PlayerFactories:offered(station, key)
+    local ores = PlayerFactories:reprocessableOres(station, key)
+    local yield, taxRate = PlayerFactories:reprocessRates(station, key)
+
+    local gap = 24
+    local leftW = math.floor(W * 0.44)
+    local rightW = W - leftW - gap
+
+    -- LEFT PANEL: Manufacturing Blueprints OR Ore Reprocessing
+    StationFrame.panel(leftW, H)
+    StationFrame.titleBar("INDUSTRY",
+        outpost and "your outpost · 0% tax"
+            or string.format("reprocess %d%% · fee %d%%", math.floor(yield * 100 + 0.5), math.floor(taxRate * 100 + 0.5)),
+        function()
+            if button("BLUEPRINTS", { height = 28, size = 12, pad = 10,
+                    kind = st.mode == "manufacture" and "primary" or nil }) then
+                st.mode = "manufacture"
+            end
+            local oreLabel = #ores > 0 and string.format("REPROCESS (%d)", #ores) or "REPROCESS"
+            if button(oreLabel, { height = 28, size = 12, pad = 10,
+                    kind = st.mode == "reprocess" and "primary" or nil }) then
+                st.mode = "reprocess"
+            end
+        end)
+
+    if st.mode == "reprocess" then
+        -- Direct Ore Reprocessing view
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+        Gui:setPadding(px(20), px(10))
+        Gui:setSpacing(px(12))
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        txt(string.format("Yield: %d%%   ·   Tax: %d%%   ·   Draws from hangar + ship hold",
+            math.floor(yield * 100 + 0.5), math.floor(taxRate * 100 + 0.5)), F.BODY, 13, C.SUB)
+        Gui:endContainer()
+        rule()
+
+        local qtyW, actW = 86, 132
+        local oreW = leftW - 40 - 32 - qtyW - actW
+        StationFrame.columns({
+            { oreW, "ORE & YIELD PREVIEW" },
+            { qtyW, "ON HAND", RIGHT },
+            { actW, "ACTION", RIGHT },
+        })
+        local rowH = 56
+        local vis = math.max(3, math.floor((H - 180) / (rowH + 1)))
+        local first, last = StationFrame.list("indReprocess", #ores, vis, rowH + 1)
+        if #ores == 0 then
+            Gui:beginHorizontalContainer()
+            Gui:setPadding(px(20), px(18))
+            txt("No raw ore in hangar or ship hold. Mine asteroid belts to gather ore.", F.BODY, 14, C.DIM)
+            Gui:endContainer()
+        else
+            for i = first, last do
+                local row = ores[i]
+                local prev = row.preview
+                local outParts = {}
+                for _, o in ipairs(prev and prev.outputs or {}) do
+                    outParts[#outParts + 1] = string.format("%s ×%d", o.item.displayName, o.count)
+                end
+                local sub = #outParts > 0
+                    and ("→ " .. table.concat(outParts, ", ") .. (prev.tax > 0 and string.format("  (fee %s CR)", grouped(prev.tax)) or ""))
+                    or string.format("need %d for 1 batch", row.orePerBatch)
+                StationFrame.row(rowH)
+                StationFrame.twoLine(oreW, row.item.displayName, clip(sub, 44), C.TEXT, F.BODY_SEMI)
+                cell(qtyW, tostring(row.total), F.MONO, 14, C.AMBER, RIGHT)
+                Gui:beginStackContainer()
+                Gui:setFixedWidth(px(actW))
+                Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                local canRep = prev and prev.batches > 0 and (prev.tax == 0 or PlayerWallet:has(prev.tax))
+                if button("REPROCESS", { height = 30, size = 11, pad = 10, kind = canRep and "primary" or nil, enabled = canRep }) then
+                    local ok, msg = PlayerFactories:reprocess(station, key, row.item.id, row.total)
+                    notify(msg, ok)
+                end
+                Gui:endContainer()
+                StationFrame.endRow()
+            end
+        end
+        StationFrame.endList()
+        StationFrame.more(#ores, last, 20)
+    else
+        -- Blueprint filter bar
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+        Gui:setPadding(px(20), px(9))
+        Gui:setSpacing(px(8))
+        for _, f in ipairs({
+            { id = "all", label = "ALL" },
+            { id = "owned", label = "OWNED" },
+            { id = "parts", label = "PARTS" },
+            { id = "gear", label = "GEAR" },
+            { id = "ships", label = "SHIPS" },
+        }) do
+            if button(f.label, { height = 26, size = 11, pad = 10,
+                    kind = st.filter == f.id and "primary" or nil }) then
+                st.filter = f.id
+            end
+        end
+        Gui:endContainer()
+        rule()
+
+        local filtered = {}
+        for _, r in ipairs(allRecipes) do
+            local owned = outpost or PlayerBlueprints:canBuild(r.id)
+            local cat = recipeCategory(r)
+            if st.filter == "all"
+                or (st.filter == "owned" and owned)
+                or st.filter == cat then
+                filtered[#filtered + 1] = r
+            end
+        end
+
+        local statusW, readyW = 112, 74
+        local nameW = leftW - 40 - 32 - statusW - readyW
+        StationFrame.columns({
+            { nameW, "BLUEPRINT" },
+            { statusW, "LICENSE", RIGHT },
+            { readyW, "RUNS", RIGHT },
+        })
+        local rowH = 48
+        local vis = math.max(3, math.floor((H - 180) / (rowH + 1)))
+        local first, last = StationFrame.list("indBlueprints", #filtered, vis, rowH + 1)
+        if #filtered == 0 then
+            Gui:beginHorizontalContainer()
+            Gui:setPadding(px(20), px(18))
+            txt("No blueprints match this filter.", F.BODY, 14, C.DIM)
+            Gui:endContainer()
+        else
+            for i = first, last do
+                local r = filtered[i]
+                local owned = outpost or PlayerBlueprints:owns(r.id)
+                local bpcRuns = PlayerBlueprints:copyRuns(r.id)
+                local canRuns = PlayerFactories:runsPossible(key, r)
+                local selected = st.recipeId == r.id
+                local licLabel, licColor
+                if outpost then
+                    licLabel, licColor = "OUTPOST", C.CYAN
+                elseif bpcRuns > 0 and not owned then
+                    licLabel, licColor = string.format("BPC ×%d", bpcRuns), C.AMBER
+                elseif owned then
+                    local m = PlayerBlueprints:mastery(r.id)
+                    licLabel = m.tier:upper()
+                    licColor = m.tier == "Master" and C.CYAN or (m.tier == "Skilled" and C.GREEN or C.SUB)
+                else
+                    licLabel, licColor = grouped(PlayerBlueprints.licenseCost(r)) .. " CR", C.DIM
+                end
+                local _, clicked = StationFrame.row(rowH, selected)
+                local outItem = r.outputs and r.outputs[1]
+                local sub = outItem and string.format("Makes %s ×%d", outItem.item.displayName, outItem.count) or r.class
+                StationFrame.twoLine(nameW, clip(r.displayName, 28), clip(sub, 32),
+                    (owned or bpcRuns > 0) and C.TEXT or C.SUB, F.BODY_SEMI)
+                cell(statusW, licLabel, F.MONO, 12, licColor, RIGHT)
+                cell(readyW, canRuns > 0 and ("×" .. tostring(canRuns)) or "—", F.MONO, 13,
+                    canRuns > 0 and C.GREEN or C.DIM, RIGHT)
+                StationFrame.endRow()
+                if clicked then
+                    st.recipeId = r.id
+                    st.runs = math.max(1, math.min(st.runs or 1, math.max(1, canRuns)))
+                end
+            end
+        end
+        StationFrame.endList()
+        StationFrame.more(#filtered, last, 20)
+    end
+    StationFrame.endPanel()
+
+    -- Find selected blueprint (default to first owned/buildable recipe)
+    local chosen = nil
+    for _, r in ipairs(allRecipes) do
+        if r.id == st.recipeId then chosen = r break end
+    end
+    if not chosen then
+        for _, r in ipairs(allRecipes) do
+            if PlayerBlueprints:canBuild(r.id) and PlayerFactories:runsPossible(key, r) > 0 then
+                chosen = r break
+            end
+        end
+        chosen = chosen or allRecipes[1]
+        st.recipeId = chosen and chosen.id or nil
+        st.runs = 1
+    end
+
+    -- RIGHT COLUMN: Blueprint Detail (top) + Active Jobs (bottom)
+    Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(rightW), px(H))
+    Gui:setSpacing(px(16))
+
+    local detailH = math.floor((H - 16) * 0.62)
+    local jobsH = H - detailH - 16
+
+    -- TOP: Selected Blueprint Detail
+    StationFrame.panel(rightW, detailH, { pad = 22, padY = 18, spacing = 10 })
+    if not chosen then
+        txt("Select a blueprint on the left.", F.BODY, 15, C.DIM)
+    else
+        local owned = outpost or PlayerBlueprints:owns(chosen.id)
+        local bpcRuns = PlayerBlueprints:copyRuns(chosen.id)
+        local mastery = PlayerBlueprints:mastery(chosen.id)
+        local useCopy = (not owned and bpcRuns > 0)
+        local speedMult = useCopy and 1.25 or (mastery.speedMult or 1.0)
+        local runSecs = math.max(1, math.ceil(chosen.duration / (Config.game.production.timeScale * speedMult)))
+        local fee = PlayerFactories:feeFor(chosen, key, useCopy)
+        local inCost = recipeValue(chosen.inputs, station)
+        local outVal = recipeValue(chosen.outputs, station)
+        local profit = outVal - inCost - fee
+
+        -- Header
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(px(rightW - 44))
+        txt(chosen.displayName:upper(), F.HEAD, 20, C.TEXT)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        local badgeText, badgeColor
+        if outpost then
+            badgeText, badgeColor = "OUTPOST LINE", C.CYAN
+        elseif useCopy then
+            badgeText, badgeColor = string.format("OVERCLOCKED BPC · %d RUNS", bpcRuns), C.AMBER
+        elseif owned then
+            badgeText = string.format("%s (%d runs)", mastery.tier:upper(), mastery.runs)
+            badgeColor = mastery.tier == "Master" and C.CYAN or (mastery.tier == "Skilled" and C.GREEN or C.SUB)
+        else
+            badgeText, badgeColor = "SCHEMATIC LOCKED", C.AMBER
+        end
+        txt(badgeText, F.MONO, 12, badgeColor)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:endContainer()
+
+        -- Economics summary strip
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(px(22))
+        StationFrame.stat("INPUT COST", grouped(inCost) .. " CR", C.SUB, nil, 15)
+        StationFrame.stat("OUTPUT VALUE", grouped(outVal) .. " CR", C.TEXT, nil, 15)
+        StationFrame.stat("EST. PROFIT", (profit >= 0 and "+" or "") .. grouped(profit) .. " CR",
+            profit >= 0 and C.GREEN or C.RED, nil, 15)
+        StationFrame.stat("RUN TIME", runSecs .. "s", C.CYAN, nil, 15)
+        StationFrame.stat("STATION FEE", fee > 0 and (grouped(fee) .. " CR") or "FREE",
+            fee == 0 and C.GREEN or C.SUB, nil, 15)
+        Gui:endContainer()
+        rule()
+
+        -- Material checklist
+        local runs = math.max(1, st.runs or 1)
+        local missingItems = {}
+        local totalMissingCost = 0
+        txt(string.format("MATERIALS FOR %d RUN%s (in hangar)", runs, runs == 1 and "" or "S"), F.BODY_SEMI, 12, C.DIM)
+        for _, inp in ipairs(chosen.inputs) do
+            local need = inp.count * runs
+            local have = hangar:count(inp.item.id)
+            local short = math.max(0, need - have)
+            if short > 0 then
+                missingItems[#missingItems + 1] = { item = inp.item, short = short }
+                local ask = MarketSystem:quote(station, inp.item.id)
+                local unitP = (ask and ask.ask) or StationTradeSystem:basePrice(station, inp.item.id)
+                totalMissingCost = totalMissingCost + math.ceil(unitP * short)
+            end
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(px(rightW - 44))
+            txt(inp.item.displayName, F.BODY, 14, short > 0 and C.TEXT or C.SUB)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            txt(string.format("%d / %d", have, need), F.MONO, 13, short > 0 and C.RED or C.GREEN)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        end
+
+        rule()
+
+        -- Action bar: Unlock Schematic OR Run selector + Buy Missing + Start Job
+        if not owned and bpcRuns <= 0 then
+            local licCost = PlayerBlueprints.licenseCost(chosen)
+            local canBuy = PlayerWallet:has(licCost)
+            Gui:beginHorizontalContainer()
+            Gui:setSpacing(px(14))
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            if button(string.format("UNLOCK SCHEMATIC  ·  %s CR", grouped(licCost)), {
+                    kind = "primary", height = 40, size = 14, pad = 18, enabled = canBuy }) then
+                local ok, why = PlayerBlueprints:buyLicense(chosen)
+                notify(ok and ("Unlocked schematic: " .. chosen.displayName) or ("Cannot unlock: " .. (why or "no")), ok)
+            end
+            txt("Permanent license · builds Mastery as you craft", F.BODY, 13, C.DIM)
+            Gui:endContainer()
+        else
+            local free = PlayerFactories:freeLines(key)
+            local canRuns = PlayerFactories:runsPossible(key, chosen)
+            Gui:beginHorizontalContainer()
+            Gui:setSpacing(px(10))
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            txt("RUNS", F.BODY_SEMI, 12, C.DIM)
+            if button("-", { height = 34, width = 32, size = 14 }) then
+                st.runs = math.max(1, runs - 1)
+            end
+            cell(36, tostring(runs), F.MONO_MED, 15, C.TEXT, AlignHorizontal.Center)
+            if button("+", { height = 34, width = 32, size = 14 }) then
+                st.runs = math.min(useCopy and bpcRuns or 99, runs + 1)
+            end
+            if canRuns > 1 and button("MAX (" .. canRuns .. ")", { height = 34, size = 12, pad = 10 }) then
+                st.runs = useCopy and math.min(canRuns, bpcRuns) or canRuns
+            end
+
+            if #missingItems > 0 then
+                local buyLabel = string.format("BUY MISSING (~%s CR)", grouped(totalMissingCost))
+                if button(buyLabel, { height = 34, size = 12, pad = 12, enabled = PlayerWallet:has(totalMissingCost) }) then
+                    local boughtAll = true
+                    for _, m in ipairs(missingItems) do
+                        local res = MarketSystem:buyAtMarket(station, key, m.item.id, m.short)
+                        if not res or (res.filled or 0) < m.short then boughtAll = false end
+                    end
+                    notify(boughtAll and "Bought missing materials into hangar."
+                        or "Some materials were unavailable on this station's market.", boughtAll)
+                end
+            end
+
+            local canStart = free > 0 and canRuns >= 1
+            local startLabel = free <= 0 and "NO FREE LINES"
+                or (useCopy and "START BPC JOB" or "START JOB")
+            if button(startLabel, { kind = "primary", height = 36, size = 13, pad = 16, enabled = canStart }) then
+                local ok, why = PlayerFactories:lease(key, chosen.id, runs, useCopy)
+                notify(ok and string.format("Started %s (%d run%s).", chosen.displayName, runs, runs == 1 and "" or "s")
+                    or ("Cannot start job: " .. (why or "no")), ok)
+            end
+            Gui:endContainer()
+        end
+    end
+    StationFrame.endPanel()
+
+    -- BOTTOM: Active Jobs
+    local leases = PlayerFactories:status(key)
+    local totalLines = outpost and PlayerStations:lines(key) or Config.game.factory.rentableLines
+    StationFrame.panel(rightW, jobsH)
+    StationFrame.titleBar("ACTIVE JOBS", string.format("%d of %d lines in use", #leases, totalLines))
+    local jRowH = 48
+    local jVis = math.max(1, math.floor((jobsH - 86) / (jRowH + 1)))
+    local jFirst, jLast = StationFrame.list("indJobs", #leases, jVis, jRowH + 1)
+    if #leases == 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(20), px(16))
+        txt("No jobs running. Reprocess ore or select a blueprint above to start manufacturing.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+    else
+        local barW, stopW = 160, 82
+        local jNameW = rightW - 40 - 32 - barW - stopW
+        for i = jFirst, jLast do
+            local lease = leases[i]
+            local statusStr, statusCol
+            if lease.running then
+                statusStr = string.format("Building · %d%%", math.floor(lease.progress * 100))
+                statusCol = C.CYAN
+            elseif not lease.crewed then
+                statusStr, statusCol = "Waiting: no station crew", C.AMBER
+            elseif lease.hangarFull then
+                statusStr, statusCol = "Paused: hangar full", C.RED
+            else
+                statusStr = "Waiting: " .. (PlayerFactories:missingFor(key, lease.recipe) or "inputs")
+                statusCol = C.DIM
+            end
+            local runsTxt = lease.runs and string.format(" (%d left)", lease.runs) or " (repeating)"
+            StationFrame.row(jRowH)
+            StationFrame.twoLine(jNameW, clip(lease.recipe.displayName .. runsTxt, 34), clip(statusStr, 42), C.TEXT, F.BODY_SEMI)
+            Gui:beginVerticalContainer()
+            Gui:setFixedWidth(px(barW))
+            Gui:setSpacing(px(4))
+            StationFrame.bar(barW, 10, lease.progress, lease.running and C.CYAN or C.AMBER)
+            Gui:endContainer()
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(px(stopW))
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            if button("STOP", { height = 28, size = 11, pad = 10 }) then
+                PlayerFactories:release(key, lease.index)
+                notify("Job stopped.")
+            end
+            Gui:endContainer()
+            StationFrame.endRow()
+        end
+    end
+    StationFrame.endList()
+    StationFrame.more(#leases, jLast, 20)
+    StationFrame.endPanel()
+
+    Gui:endContainer()
+end
+
+------------------------------------------------------------------------------
+-- Nearby markets: known stations within reach, best trade spreads, and active
+-- market news — each in its own aligned, scrollable panel.
+
+function StationTabs.nearby(station, W, H)
+    local g = game()
+    local galaxy = g.galaxy
+    local systemId = g.currentSystemId or 1
+    local now = g.simTime or 0
+    local range = MarketIntel:getRange()
+
+    local known = MarketIntel:nearby(galaxy, systemId, now)
+    local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 20)
+    local news = {}
+    for _, e in ipairs(MarketEvents.events) do
+        local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
+        if j and j <= Config.game.marketEvents.newsRange then
+            news[#news + 1] = { e = e, j = j }
+        end
+    end
+    table.sort(news, function(a, b) return a.j < b.j end)
+
+    local gap = 24
+    local leftW = math.floor(W * 0.48)
+    local rightW = W - leftW - gap
+
+    -- Left panel: Known markets
+    StationFrame.panel(leftW, H)
+    StationFrame.titleBar("KNOWN MARKETS",
+        string.format("%d within %d jump%s", #known, range, range == 1 and "" or "s"))
+    local distW, goodsW, updW = 76, 68, 116
+    local stW = leftW - 40 - 48 - distW - goodsW - updW
+    StationFrame.columns({
+        { stW, "STATION" },
+        { distW, "DIST", RIGHT },
+        { goodsW, "GOODS", RIGHT },
+        { updW, "UPDATED", RIGHT },
+    })
+    local rowH = 50
+    local visible = math.max(3, math.floor((H - 132) / (rowH + 1)))
+    local first, last = StationFrame.list("nearbyMarkets", #known, visible, rowH + 1)
+    if #known == 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(20), px(18))
+        txt("No markets recorded yet. Dock at stations to log their prices.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+    else
+        for i = first, last do
+            local rec = known[i]
+            local counted = 0
+            for _ in pairs(rec.quotes) do counted = counted + 1 end
+            local live = rec.jumps == 0
+            StationFrame.row(rowH)
+            StationFrame.twoLine(stW, clip(rec.label, 34), clip(rec.systemName, 34),
+                live and C.TEXT or C.SUB, F.BODY_SEMI)
+            cell(distW, live and "Here" or (rec.jumps .. "j"), F.MONO, 13, live and C.CYAN or C.SUB, RIGHT)
+            cell(goodsW, tostring(counted), F.MONO, 13, C.SUB, RIGHT)
+            cell(updW, live and "Live" or MarketIntel.describeAge(rec.age), F.MONO, 13,
+                live and C.CYAN or C.DIM, RIGHT)
+            StationFrame.endRow()
+        end
+    end
+    StationFrame.endList()
+    StationFrame.more(#known, last, 20)
+    StationFrame.endPanel()
+
+    -- Right column: Best spreads (top) + Market news (bottom)
+    Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(rightW), px(H))
+    Gui:setSpacing(px(16))
+
+    local spreadH = math.floor((H - 16) * 0.62)
+    local newsH = H - spreadH - 16
+
+    -- Top: Best spreads
+    StationFrame.panel(rightW, spreadH)
+    StationFrame.titleBar("BEST SPREADS",
+        #spreads > 0 and string.format("%d route%s", #spreads, #spreads == 1 and "" or "s") or "none")
+    local marginW = 104
+    local spAvail = rightW - 40 - 48 - marginW
+    local itemW = math.floor(spAvail * 0.30)
+    local legW = math.floor((spAvail - itemW) / 2)
+    StationFrame.columns({
+        { itemW, "ITEM" },
+        { legW, "BUY" },
+        { legW, "SELL" },
+        { marginW, "MARGIN", RIGHT },
+    })
+    local spRowH = 52
+    local spVis = math.max(2, math.floor((spreadH - 132) / (spRowH + 1)))
+    local spFirst, spLast = StationFrame.list("nearbySpreads", #spreads, spVis, spRowH + 1)
+    if #spreads == 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(20), px(18))
+        txt("Visit more stations to compare prices.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+    else
+        for i = spFirst, spLast do
+            local sp = spreads[i]
+            StationFrame.row(spRowH)
+            cell(itemW, clip(sp.item.displayName, 22), F.BODY_SEMI, 14, C.TEXT)
+            StationFrame.twoLine(legW, grouped(sp.buyPrice) .. " CR",
+                clip(sp.buyAt.label .. " · " .. sp.buyAt.systemName, 28), C.AMBER, F.MONO)
+            StationFrame.twoLine(legW, grouped(sp.sellPrice) .. " CR",
+                clip(sp.sellAt.label .. " · " .. sp.sellAt.systemName, 28), C.GREEN, F.MONO)
+            cell(marginW, "+" .. grouped(sp.margin) .. " CR", F.MONO_MED, 14, C.TEXT, RIGHT)
+            StationFrame.endRow()
+        end
+    end
+    StationFrame.endList()
+    StationFrame.more(#spreads, spLast, 20)
+    StationFrame.endPanel()
+
+    -- Bottom: Market news
+    StationFrame.panel(rightW, newsH)
+    StationFrame.titleBar("MARKET NEWS",
+        #news > 0 and string.format("%d active", #news) or "quiet")
+    local nDistW, nMultW, nLeftW = 64, 72, 72
+    local evW = rightW - 40 - 48 - nDistW - nMultW - nLeftW
+    StationFrame.columns({
+        { evW, "EVENT" },
+        { nDistW, "DIST", RIGHT },
+        { nMultW, "PRICE", RIGHT },
+        { nLeftW, "LEFT", RIGHT },
+    })
+    local nRowH = 52
+    local nVis = math.max(1, math.floor((newsH - 132) / (nRowH + 1)))
+    local nFirst, nLast = StationFrame.list("nearbyNews", #news, nVis, nRowH + 1)
+    if #news == 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setPadding(px(20), px(18))
+        txt("No market events within news range.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+    else
+        for i = nFirst, nLast do
+            local n = news[i]
+            local e = n.e
+            local leftMin = math.max(1, math.ceil(math.max(0, e.endsAt - now) / 60))
+            StationFrame.row(nRowH)
+            StationFrame.twoLine(evW, clip(e.title, 44), clip(e.text, 64),
+                e.factor > 1 and C.AMBER or C.GREEN, F.BODY_SEMI)
+            cell(nDistW, n.j == 0 and "Here" or (n.j .. "j"), F.MONO, 13, n.j == 0 and C.CYAN or C.SUB, RIGHT)
+            cell(nMultW, string.format("x%.1f", e.factor), F.MONO_MED, 13,
+                e.factor > 1 and C.AMBER or C.GREEN, RIGHT)
+            cell(nLeftW, leftMin .. "m", F.MONO, 13, C.DIM, RIGHT)
+            StationFrame.endRow()
+        end
+    end
+    StationFrame.endList()
+    StationFrame.more(#news, nLast, 20)
+    StationFrame.endPanel()
+
     Gui:endContainer()
 end
 

@@ -238,7 +238,9 @@ function SpeedFeelSystem:readShip(ship)
     d.boost = clamp01((d.speed - d.maxSpeed) / (2 * d.maxSpeed))
     -- The boost key only counts while the drive is off (the flight system
     -- ignores it otherwise)
-    d.boosting = d.state == "idle" and clamp01(ShipActions.Boost:get()) or 0
+    local AutoPilotSystem = require("Modules.Constructs.Systems.AutoPilotSystem")
+    local autoActive = AutoPilotSystem:isActive(ship)
+    d.boosting = (d.state == "idle" and not autoActive) and clamp01(ShipActions.Boost:get()) or 0
     local travelling = d.state == "active" or d.state == "decelerating"
     local cap = Config.game.travelDrive.maxSpeedByZone.openSpace
     d.travel = travelling and clamp01(math.log(math.max(1, d.multiplier)) / math.log(cap)) or 0

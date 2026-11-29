@@ -87,6 +87,65 @@ end
 ---@return table recipe
 function GunshipRecipe.build(seed, faction, stats, hull)
     local laser = LASER_BY_FACTION[faction] or LASER_BY_FACTION.pirate
+    local isNpcPirate = faction == "pirate" and not hull
+    local isSmallPirate = isNpcPirate and stats and stats.sizeClass == "small"
+    local defaultSockets = isSmallPirate and {
+        -- Light pirate scout: one forward pair + one point-defense pair
+        {
+            pairId = Weapon.MountPairId.ForeOuter,
+            zone = MountZone.Fore,
+            surfaceBand = MountSurfaceBand.Top,
+            mountSizeClass = MountSizeClass.M,
+            mountRole = MountRole.Line,
+            z = 0.95,
+            xFactor = 0.78,
+        },
+        {
+            pairId = Weapon.MountPairId.MidPd,
+            zone = MountZone.Mid,
+            surfaceBand = MountSurfaceBand.Top,
+            mountSizeClass = MountSizeClass.SM,
+            mountRole = MountRole.PointDefense,
+            z = 0.00,
+            xFactor = 0.78,
+        },
+    } or {
+        -- Main guns: forward, either side
+        {
+            pairId = Weapon.MountPairId.ForeOuter,
+            zone = MountZone.Fore,
+            surfaceBand = MountSurfaceBand.Top,
+            mountSizeClass = MountSizeClass.M,
+            mountRole = MountRole.Line,
+            z = 0.95,
+            xFactor = 0.78,
+        },
+        {
+            pairId = Weapon.MountPairId.MidOuter,
+            zone = MountZone.Mid,
+            surfaceBand = MountSurfaceBand.Top,
+            mountSizeClass = MountSizeClass.M,
+            mountRole = MountRole.Line,
+            z = 0.10,
+            xFactor = 0.88,
+        },
+        -- Point defence amidships
+        {
+            pairId = Weapon.MountPairId.MidPd,
+            zone = MountZone.Mid,
+            surfaceBand = MountSurfaceBand.Top,
+            mountSizeClass = MountSizeClass.SM,
+            mountRole = MountRole.PointDefense,
+            z = 0.00,
+            xFactor = 0.78,
+        },
+    }
+    local capMax = hull and hull.capacitor.maxCharge or (isSmallPirate and 8.0 or (isNpcPirate and 12.0 or 30.0))
+    local capRate = hull and hull.capacitor.chargeRate or (isSmallPirate and 2.5 or (isNpcPirate and 3.5 or 20.0))
+    local burstCount = isNpcPirate and 2 or 3
+    local pirateDmgMult = isNpcPirate and 0.45 or nil
+    local pirateBeamCd = isNpcPirate and 1.4 or nil
+    local pirateBoltCd = isNpcPirate and 1.2 or nil
     local recipe = {
         seed = seed,
         defaultWeapon = { generatedKey = laser.key },
@@ -106,37 +165,7 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                 generation = {
                     id = Enums.ShipGeneration.LayeredCapital,
                     mountDecks = {
-                        sockets = hull and hull.sockets or {
-                            -- Main guns: forward, either side
-                            {
-                                pairId = Weapon.MountPairId.ForeOuter,
-                                zone = MountZone.Fore,
-                                surfaceBand = MountSurfaceBand.Top,
-                                mountSizeClass = MountSizeClass.M,
-                                mountRole = MountRole.Line,
-                                z = 0.95,
-                                xFactor = 0.78,
-                            },
-                            {
-                                pairId = Weapon.MountPairId.MidOuter,
-                                zone = MountZone.Mid,
-                                surfaceBand = MountSurfaceBand.Top,
-                                mountSizeClass = MountSizeClass.M,
-                                mountRole = MountRole.Line,
-                                z = 0.10,
-                                xFactor = 0.88,
-                            },
-                            -- Point defence amidships
-                            {
-                                pairId = Weapon.MountPairId.MidPd,
-                                zone = MountZone.Mid,
-                                surfaceBand = MountSurfaceBand.Top,
-                                mountSizeClass = MountSizeClass.SM,
-                                mountRole = MountRole.PointDefense,
-                                z = 0.00,
-                                xFactor = 0.78,
-                            },
-                        },
+                        sockets = hull and hull.sockets or defaultSockets,
                     },
                 },
             },
@@ -159,8 +188,10 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                     family = Weapon.Family.Laser,
                     variant = Weapon.Variant.ShortBurst,
                     baseWeaponId = laser.base,
-                    burstCount = 3,
-                    duration = 0.30,
+                    burstCount = burstCount,
+                    duration = isNpcPirate and 0.22 or 0.30,
+                    cooldown = pirateBeamCd,
+                    damageMultiplier = pirateDmgMult,
                 },
             },
             {
@@ -169,7 +200,9 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                     family = Weapon.Family.Laser,
                     variant = Weapon.Variant.FastBolt,
                     baseWeaponId = Weapon.Type.LaserBolt,
-                    burstCount = 3,
+                    burstCount = burstCount,
+                    cooldown = pirateBoltCd,
+                    damageMultiplier = pirateDmgMult,
                 },
             },
         },
@@ -184,8 +217,8 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                     -- A bay weapon draws from the same bank on these hulls
                     supportedSizeClasses = { MountSizeClass.SM, MountSizeClass.M,
                                              MountSizeClass.L, MountSizeClass.XL },
-                    maxCharge = hull and hull.capacitor.maxCharge or 30.0,
-                    chargeRate = hull and hull.capacitor.chargeRate or 20.0,
+                    maxCharge = capMax,
+                    chargeRate = capRate,
                 },
             },
             policies = {

@@ -25,6 +25,8 @@ const ATLAS_SIZE: u32 = 1024;
 /// 1 MiB as a plain page. A font is drawn outlined in a few HUD lines, not in
 /// whole screens of text (and a glyph of up to ~500 px still fits).
 const OUTLINED_ATLAS_SIZE: u32 = 512;
+/// Maximum atlas page dimension when an oversized glyph requires a larger page.
+const MAX_ATLAS_SIZE: u32 = 4096;
 /// Empty texels around every glyph, so linear sampling of a scaled quad can
 /// never reach a neighbour.
 const ATLAS_PAD: u32 = 1;
@@ -306,17 +308,33 @@ impl Atlas {
 
         /* Find room for it in the atlas. */
         let kind = self.kind;
+        let required = sw.max(sh).saturating_add(ATLAS_PAD);
+        if required > MAX_ATLAS_SIZE {
+            tracing::warn!(
+                "Skipping glyph ({sw}x{sh}) larger than max atlas page size ({MAX_ATLAS_SIZE})"
+            );
+            return glyph;
+        }
         let slot = self
             .pages
             .iter_mut()
             .enumerate()
             .find_map(|(i, page)| page.alloc(sw, sh).map(|at| (i, at)));
-        let (page_index, (ax, ay)) = slot.unwrap_or_else(|| {
-            let mut page = AtlasPage::new(r, kind);
-            let at = page.alloc(sw, sh).expect("glyph larger than an atlas page");
-            self.pages.push(page);
-            (self.pages.len() - 1, at)
-        });
+        let (page_index, (ax, ay)) = match slot {
+            Some(found) => found,
+            None => {
+                let mut page = AtlasPage::new(r, kind, required);
+                let Some(at) = page.alloc(sw, sh) else {
+                    tracing::warn!(
+                        "Failed to allocate glyph ({sw}x{sh}) in atlas page of size {}",
+                        page.size
+                    );
+                    return glyph;
+                };
+                self.pages.push(page);
+                (self.pages.len() - 1, at)
+            }
+        };
 
         /* Copy its rows into the page. */
         let page = &mut self.pages[page_index];
@@ -380,8 +398,11 @@ struct Shelf {
 }
 
 impl AtlasPage {
-    fn new(r: &mut Renderer, kind: AtlasKind) -> Self {
-        let size = kind.page_size();
+    fn new(r: &mut Renderer, kind: AtlasKind, min_size: u32) -> Self {
+        let size = kind
+            .page_size()
+            .max(min_size.next_power_of_two())
+            .min(MAX_ATLAS_SIZE);
         let bytes = (size * size * kind.texel_bytes()) as usize;
         Self {
             tex: Tex2D::new_with_bytes(r, size as i32, size as i32, kind.format(), vec![0; bytes]),
@@ -807,7 +828,6 @@ impl Font {
 
         let x = x.floor();
         let y = y.floor();
-        let inv = 1.0 / kind.page_size() as f32;
         // Glyph quads by atlas page: corners and texture coordinates.
         let mut quads: Vec<Vec<[f32; 8]>> = Vec::new();
 
@@ -826,6 +846,7 @@ impl Font {
                     quads.resize_with(page + 1, Vec::new);
                 }
 
+                let inv = 1.0 / font_data.atlas(kind).pages[page].size as f32;
                 let x0 = base_x + glyph.x0 as f32;
                 let y0 = (y + placed.y).round() + glyph.y0 as f32;
                 let (x1, y1) = (x0 + glyph.sx as f32, y0 + glyph.sy as f32);

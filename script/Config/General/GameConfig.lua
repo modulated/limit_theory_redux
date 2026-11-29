@@ -127,7 +127,8 @@ Config.game = {
             --     stays where it is put).
             chaseSteering  = "virtual",
             stickRadius    = 0.22,
-            stickDeadZone  = 0.08,
+            stickDeadZone  = 0.18,
+            stickCurve     = 1.6,
             steeringDecay  = 4.0,
 
             -- Input inversion
@@ -341,8 +342,8 @@ Config.game = {
             miner = {
                 faction = "trader", label = "Miner", job = "mine",
                 gunship = false, hull = 3, scale = 0.03, sizeClass = "medium",
-                maxHealth = 350, maxShield = 50, shieldRegen = 4,
-                maxSpeed = 0.35, accel = 0.12, turnRate = 0.8,
+                maxHealth = 600, maxShield = 120, shieldRegen = 5,
+                maxSpeed = 0.20, accel = 0.06, turnRate = 0.5,
                 fleeFrom = { "pirate" }, fleeRange = 3.0,
                 cargo = 12,
                 escorts = { min = 0, max = 1, role = "mercenary" },
@@ -352,16 +353,16 @@ Config.game = {
                 -- they fly in, dock, work a shift and move on (Jobs/Work).
                 faction = "trader", label = "Worker", job = "work",
                 gunship = false, hull = 3, scale = 0.022, sizeClass = "small",
-                maxHealth = 250, maxShield = 40, shieldRegen = 4,
-                maxSpeed = 0.4, accel = 0.14, turnRate = 1.0,
+                maxHealth = 350, maxShield = 70, shieldRegen = 4,
+                maxSpeed = 0.28, accel = 0.10, turnRate = 0.75,
                 fleeFrom = { "pirate" }, fleeRange = 3.0,
                 escorts = { min = 0, max = 1, role = "mercenary" },
             },
             trader = {
                 faction = "trader", label = "Trader",
                 gunship = false, hull = 3, scale = 0.035, sizeClass = "medium",
-                maxHealth = 400, maxShield = 60, shieldRegen = 4,
-                maxSpeed = 0.4, accel = 0.12, turnRate = 0.8,
+                maxHealth = 950, maxShield = 220, shieldRegen = 8,
+                maxSpeed = 0.22, accel = 0.06, turnRate = 0.45,
                 fleeFrom = { "pirate" }, fleeRange = 3.0,
                 stops = "stations",
                 escorts = { min = 0, max = 2, role = "mercenary" },
@@ -371,7 +372,7 @@ Config.game = {
                 gunship = true, scale = 0.022, sizeClass = "medium",
                 maxHealth = 450, maxShield = 100, shieldRegen = 8,
                 -- A little faster than the haulers, to keep up and catch up
-                maxSpeed = 0.55, accel = 0.25, turnRate = 1.3,
+                maxSpeed = 0.45, accel = 0.20, turnRate = 1.2,
                 detectRange = 5.0,
                 -- Guards stay this close to their charge (chasing no further)
                 leash = 4.0,
@@ -379,8 +380,8 @@ Config.game = {
             pirate = {
                 faction = "pirate", label = "Pirate",
                 gunship = true, scale = 0.025, sizeClass = "medium",
-                maxHealth = 500, maxShield = 80, shieldRegen = 6,
-                maxSpeed = 0.7, accel = 0.25, turnRate = 1.2,
+                maxHealth = 280, maxShield = 50, shieldRegen = 3,
+                maxSpeed = 0.44, accel = 0.20, turnRate = 1.1,
                 detectRange = 6.0,
             },
             -- The player's own (Modules/Economy/Managers/PlayerForces.lua):
@@ -403,15 +404,15 @@ Config.game = {
             pirateScout = {
                 faction = "pirate", label = "Pirate scout",
                 gunship = true, scale = 0.02, sizeClass = "small",
-                maxHealth = 220, maxShield = 30, shieldRegen = 3,
-                maxSpeed = 0.55, accel = 0.2, turnRate = 1.0,
+                maxHealth = 150, maxShield = 25, shieldRegen = 2,
+                maxSpeed = 0.48, accel = 0.2, turnRate = 1.0,
                 detectRange = 3.5,
             },
             pirateMerchant = {
                 faction = "pirate", label = "Pirate merchant",
                 gunship = false, hull = 3, scale = 0.03, sizeClass = "medium",
-                maxHealth = 350, maxShield = 40, shieldRegen = 3,
-                maxSpeed = 0.45, accel = 0.14, turnRate = 0.9,
+                maxHealth = 600, maxShield = 120, shieldRegen = 5,
+                maxSpeed = 0.26, accel = 0.08, turnRate = 0.55,
                 fleeFrom = { "security", "player" }, fleeRange = 3.5,
                 stops = "hideouts",
                 escorts = { min = 0, max = 1, role = "pirate" },
@@ -444,7 +445,7 @@ Config.game = {
         regrowPerSecond = 0.02,  -- units a rock grows back per second
         timePerUnit     = 3.0,   -- seconds a miner takes per unit
         sellTime        = 8.0,   -- seconds docked to sell the hold
-        playerRange     = 0.9,   -- how close the player's ship mines a rock from (beyond its surface)
+        playerRange     = 1.8,   -- how close the player's ship mines a rock from (beyond its surface)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
         playerTimePerUnit = 3.0, -- seconds the player's laser takes per unit (as the NPC miners)
@@ -663,8 +664,8 @@ Config.game = {
         workersPerLine = 1,
         stationCrew    = 2,     -- hands a station has of its own
         shiftSeconds   = 240.0, -- how long a worker stays docked
-        linesMin       = 1,    -- recipes besides the powerplant
-        linesMax       = 2,
+        linesMin       = 2,    -- recipes besides the powerplant
+        linesMax       = 3,
         refineryChance = 0.6,  -- a line is a refinery this often, else a factory
         solarChance    = 0.75, -- the powerplant is a solar array this often (it needs no fuel)
         localRefineryChance = 0.85, -- a refinery line runs on a locally mined ore this often
@@ -690,12 +691,15 @@ Config.game = {
     -- floor. A rented line takes its inputs from the hangar and puts the
     -- outputs back in it; the station takes a cut of each finished run.
     factory = {
-        rentableLines     = 2,     -- lines a station will rent out
-        rentChoices       = 6,     -- recipes it offers to rent them for
-        rentShare         = 0.15,  -- the station's cut of what a run is worth
+        rentableLines     = 3,     -- lines a station will rent out
+        rentChoices       = 12,    -- legacy fallback
+        rentShare         = 0.12,  -- the station's cut of what a run is worth
         rentMinFee        = 5,     -- ...but never less than this
-        hangarCapacity    = 20000, -- mass a hangar holds (the ship's hold is 2,400)
+        hangarCapacity    = 25000, -- mass a hangar holds (the ship's hold is 2,400)
         offlineCatchUpMax = 3600,  -- seconds of production credited on coming back
+        reprocessBaseYield = 0.72, -- base mineral recovery at NPC stations
+        reprocessOutpostYield = 0.88, -- bonus yield at player-owned outposts
+        reprocessTax      = 0.05,  -- station reprocessing fee share of output value
     },
 
     -- What the player's ship can carry (mass, Modules/Economy/Components/StockComponent).
@@ -811,7 +815,6 @@ Config.game = {
     -- many the maps list, the nearest hostile). Off for normal play.
     debug = {
         revealShips    = true,
-        censusInterval = 10,
         -- Log every NPC removal and why, and the call stack of anything
         -- else that destroys an NPC ship's entity
         traceNpcLoss   = false,
@@ -840,17 +843,17 @@ Config.game = {
         maxOffers        = 3,
         maxContracts     = 3,
         tiers = {
-            { name = "Petty",     role = "pirateScout", health = 1.3, shield = 1.3, escorts = 0,
+            { name = "Petty",     role = "pirateScout", health = 1.0, shield = 1.0, escorts = 0,
               credits = 1500,  standing = 0.03, commendations = 1,  prize = 0.30, weaponShare = 0.2, flee = 0.00 },
-            { name = "Scoundrel", role = "pirate",      health = 1.4, shield = 1.4, escorts = 0,
+            { name = "Scoundrel", role = "pirate",      health = 1.15, shield = 1.15, escorts = 0,
               credits = 3000,  standing = 0.05, commendations = 2,  prize = 0.55, weaponShare = 0.3, flee = 0.25 },
-            { name = "Rogue",     role = "pirate",      health = 1.9, shield = 1.8, escorts = 1,
+            { name = "Rogue",     role = "pirate",      health = 1.5, shield = 1.4, escorts = 1,
               credits = 5500,  standing = 0.08, commendations = 3,  prize = 0.80, weaponShare = 0.4, flee = 0.30 },
-            { name = "Notorious", role = "pirate",      health = 2.6, shield = 2.4, escorts = 2, scale = 1.15,
+            { name = "Notorious", role = "pirate",      health = 2.0, shield = 1.8, escorts = 2, scale = 1.15,
               credits = 9000,  standing = 0.11, commendations = 5,  prize = 1.00, weaponShare = 0.5, flee = 0.30 },
-            { name = "Warlord",   role = "pirate",      health = 4.2, shield = 3.4, escorts = 3, scale = 1.3,
+            { name = "Warlord",   role = "pirate",      health = 3.2, shield = 2.6, escorts = 3, scale = 1.3,
               credits = 16000, standing = 0.15, commendations = 8,  prize = 1.50, weaponShare = 0.6, flee = 0.25 },
-            { name = "Kingpin",   role = "pirate",      health = 6.5, shield = 5.0, escorts = 4, scale = 1.5,
+            { name = "Kingpin",   role = "pirate",      health = 4.8, shield = 3.8, escorts = 4, scale = 1.5,
               credits = 28000, standing = 0.20, commendations = 12, prize = 2.20, weaponShare = 0.7, flee = 0.20 },
         },
         -- The tiers a system's board posts, by its hostility level

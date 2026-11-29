@@ -8,6 +8,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
+local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local ffi = require("ffi")
 
 local NULL_RIGID_BODY = ffi.cast("RigidBody*", nil)
@@ -273,15 +274,30 @@ function BeamSystem:update(state, dt)
         beam.baseTargetPoint = baseTargetPoint
         beam.targetPoint = targetPoint
 
-        -- Damage validation raycasts to the TRUE hull point; sway only
-        -- offsets the visual endpoint so beams don't "miss" a target they
-        -- are locked onto.
+        -- EVE-style RPG hit roll once per beam burst: range + angular velocity +
+        -- target size determine hit & quality multiplier. Rolled hits only fail
+        -- if physically blocked by another solid body (planet/station).
+        if target and component._rpgResolved == nil then
+            local hit, mult = TurretHitModel.roll(component:getSource(), target, nil, 1.05)
+            component._rpgResolved = true
+            component._rpgHit = hit
+            component._rpgMult = mult
+        end
+
         local hitValidated, hitReason, hitPosition = validateBeam(
             state,
             sourceBody,
             targetBody,
             sourcePosition,
             baseTargetPoint or targetPoint)
+        if component._rpgResolved then
+            if not component._rpgHit then
+                hitValidated = false
+                hitReason = "miss"
+            elseif hitReason ~= "blocked" then
+                hitValidated = true
+            end
+        end
         component.hitValidated = hitValidated
         component.hitReason = hitReason
         beam.hitValidated = hitValidated
@@ -295,7 +311,7 @@ function BeamSystem:update(state, dt)
         then
             -- Defense shields absorb beam damage first; armor mitigates hull damage.
             local defense = target and target:get(ConstructComponents.Defense) or nil
-            local rawDamage = component.damagePerSecond * damageDuration
+            local rawDamage = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0)
             local hullDamage = rawDamage
             local absorbed = 0
             if defense then

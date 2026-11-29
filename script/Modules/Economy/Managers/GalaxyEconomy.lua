@@ -104,6 +104,7 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
     local Economy = require("Modules.Economy.Components")
     local ProductionSystem = require("Modules.Economy.Systems.ProductionSystem")
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local StationNames = require("Shared.Generation.StationNames")
     local ores = require("Shared.Data.OreData").fallback()
     for _, system in ipairs(galaxy.systems) do
         if system.id ~= currentSystemId and not kept[system.id] then
@@ -122,13 +123,19 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                     end
                 end
             end
+            local usedNames = {}
             for i = 1, rng:getInt(1, cfg().provisionalStations or 3) do
                 local station = virtualStation()
                 station:add(Economy.Stock())
+                station.isTradeHub = (i == 1)
                 ProductionSystem:assign(station, rng, i == 1, oreIds)
                 StationTradeSystem:stock(station, rng, oreIds)
                 local key = string.format("%d:%d", system.id, i)
-                self:record(key, system.id, "Station " .. i, station, now)
+                local label = StationNames.forStation(system, i, {
+                    station = station,
+                    used = usedNames,
+                })
+                self:record(key, system.id, label, station, now)
                 self.stations[key].provisional = true
             end
         end

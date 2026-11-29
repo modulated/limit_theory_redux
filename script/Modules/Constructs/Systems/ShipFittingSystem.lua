@@ -139,6 +139,57 @@ function ShipFittingSystem:apply(ship)
     return stats
 end
 
+--- Human-readable name for a weapon mount id (e.g. `mid_pd_port` -> `Port Midships Point Defense`).
+local MOUNT_SIDE = {
+    port = "Port",
+    starboard = "Starboard",
+    stbd = "Starboard",
+    center = "Centerline",
+    centre = "Centerline",
+}
+local MOUNT_TOKEN = {
+    fore = "Bow",
+    mid = "Midships",
+    aft = "Stern",
+    pd = "Point Defense",
+    outer = "Outer",
+    inner = "Inner",
+    heavy = "Heavy",
+    flak = "Flak",
+    railgun = "Railgun",
+    battery = "Battery",
+    spinal = "Spinal",
+    dorsal = "Dorsal",
+    ventral = "Ventral",
+    bottom = "Ventral",
+    top = "Dorsal",
+    underside = "Ventral",
+    broadside = "Broadside",
+    turret = "Turret",
+    bay = "Bay",
+}
+
+---@param mountId string|nil
+---@return string
+function ShipFittingSystem.formatMountName(mountId)
+    if not mountId or mountId == "" then return "Weapon Mount" end
+    local side, surface, parts = nil, nil, {}
+    for tok in tostring(mountId):lower():gmatch("[^_%-%s]+") do
+        if MOUNT_SIDE[tok] then
+            side = MOUNT_SIDE[tok]
+        elseif tok == "bottom" or tok == "ventral" or tok == "underside" or tok == "top" or tok == "dorsal" then
+            surface = MOUNT_TOKEN[tok]
+        else
+            parts[#parts + 1] = MOUNT_TOKEN[tok] or (tok:sub(1, 1):upper() .. tok:sub(2))
+        end
+    end
+    local out = {}
+    if side then out[#out + 1] = side end
+    if surface then out[#out + 1] = surface end
+    for _, p in ipairs(parts) do out[#out + 1] = p end
+    return #out > 0 and table.concat(out, " ") or tostring(mountId)
+end
+
 --- The ship's weapon mounts: `{ mountId, sizeClass, turret }` each, in a
 --- stable order.
 ---@param ship Entity

@@ -8,7 +8,7 @@ use kira::spatial::listener::{ListenerHandle, ListenerSettings};
 use kira::spatial::scene::{SpatialSceneHandle, SpatialSceneSettings};
 use kira::tween::{Easing, Tween};
 
-use super::{Sound, SoundInstance};
+use super::{ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound, SoundInstance};
 use crate::math::*;
 
 const DEFAULT_COMMAND_CAPACITY: usize = 1024;
@@ -24,6 +24,7 @@ pub struct Audio {
     listener_pos: Position,
     listener_rot: Quat,
     audio_origin: Position,
+    procedural_music: Option<ProceduralMusicHandle>,
 }
 
 #[luajit_ffi_gen::luajit_ffi]
@@ -73,6 +74,7 @@ impl Audio {
             listener_pos: position,
             listener_rot: orientation,
             audio_origin: Position::ZERO,
+            procedural_music: None,
         }
     }
 
@@ -205,5 +207,75 @@ impl Audio {
             .as_ref()
             .map(|b| b.audio_manager.sound_capacity() as u64)
             .unwrap_or(0)
+    }
+
+    /// Start the real-time procedural space soundtrack (idempotent).
+    pub fn start_procedural_music(&mut self, volume: f32) -> bool {
+        if let Some(handle) = &self.procedural_music {
+            handle.params.set_volume(volume);
+            return true;
+        }
+        let Some(backend) = &mut self.backend else {
+            return false;
+        };
+        let (data, handle) = ProceduralMusicData::new();
+        handle.params.set_volume(volume);
+        match backend.audio_manager.play(data) {
+            Ok(_) => {
+                self.procedural_music = Some(handle);
+                true
+            }
+            Err(e) => {
+                tracing::warn!("Audio::start_procedural_music failed: {e}");
+                false
+            }
+        }
+    }
+
+    /// Fade out and stop the procedural soundtrack.
+    pub fn stop_procedural_music(&mut self) {
+        if let Some(handle) = self.procedural_music.take() {
+            handle.params.stop();
+        }
+    }
+
+    /// Set the procedural soundtrack volume (0..1).
+    pub fn set_procedural_music_volume(&mut self, volume: f32) {
+        if let Some(handle) = &self.procedural_music {
+            handle.params.set_volume(volume);
+        }
+    }
+
+    /// Update the procedural soundtrack's live game-state parameters.
+    pub fn set_procedural_music_state(
+        &mut self,
+        intensity: f32,
+        warp: f32,
+        docked: f32,
+        hostility: f32,
+        seed: u32,
+    ) {
+        if let Some(handle) = &self.procedural_music {
+            handle
+                .params
+                .set_state(intensity, warp, docked, hostility, seed);
+        }
+    }
+
+    /// Play a procedural one-shot UI or combat SFX (`ui_click`, `ui_confirm`,
+    /// `ui_error`, `shield_hit`, `hull_hit`, `explosion`).
+    pub fn play_sfx(&mut self, kind: &str, volume: f32) {
+        let Some(backend) = &mut self.backend else {
+            return;
+        };
+        let Some(sfx_kind) = SfxKind::from_name(kind) else {
+            return;
+        };
+        if volume <= 0.001 {
+            return;
+        }
+        let _ = backend
+            .audio_manager
+            .play(ProceduralSfxData::new(sfx_kind, volume));
     }
 }

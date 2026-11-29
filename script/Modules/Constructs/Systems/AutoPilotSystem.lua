@@ -21,6 +21,9 @@ function AutoPilotSystem:engageEntity(shipEntity, targetEntity, arrivalRange)
     ap:setArrivalRange(arrivalRange or cfg.arrivalRange or 500)
     -- A range the caller asked for (docking, deploying) is where it stops
     ap._requestedArrival = arrivalRange
+    ap._mode = nil
+    ap._orbitRange = nil
+    ap._orbitNormal = nil
     ap._parentEntity = nil
     ap._localOffsetX = nil
     ap._localOffsetZ = nil
@@ -51,6 +54,9 @@ function AutoPilotSystem:engagePosition(shipEntity, pos, arrivalRange, parentEnt
     ap:setTargetPos(pos)
     ap:setArrivalRange(arrivalRange or cfg.arrivalRange or 500)
     ap._requestedArrival = arrivalRange
+    ap._mode = nil
+    ap._orbitRange = nil
+    ap._orbitNormal = nil
     ap:setElapsed(0)
     ap._parentEntity = parentEntity
     ap._localOffsetX = localOffsetX
@@ -77,6 +83,9 @@ function AutoPilotSystem:disengage(shipEntity)
     ap:setTargetEntity(nil)
     ap:setTargetPos(nil)
     ap._requestedArrival = nil
+    ap._mode = nil
+    ap._orbitRange = nil
+    ap._orbitNormal = nil
     ap._parentEntity = nil
     ap._localOffsetX = nil
     ap._localOffsetZ = nil
@@ -95,6 +104,83 @@ function AutoPilotSystem:disengage(shipEntity)
         drive:setCurrentMult(1.0)
         drive:setChargeTime(0)
     end
+end
+
+--- Compute the optimal combat orbit radius for `shipEntity` around
+--- `targetEntity` based on the shortest fitted weapon's effective range
+--- (62% of max range so all mounted guns stay comfortably on target), clamped
+--- safely clear of the target's hull.
+---@param shipEntity Entity
+---@param targetEntity Entity|nil
+---@param battery table|nil WeaponBattery
+---@return number
+function AutoPilotSystem:optimalOrbitRange(shipEntity, targetEntity, battery)
+    local targetRadius = 0
+    if targetEntity and targetEntity:isValid() then
+        local tRbCmp = targetEntity:get(PhysicsComponents.RigidBody)
+        if tRbCmp and tRbCmp:getRigidBody() then
+            targetRadius = tRbCmp:getRigidBody():getBoundingRadius() or 0
+        else
+            local tTransform = targetEntity:get(PhysicsComponents.Transform)
+            if tTransform then targetRadius = tTransform:getScale() or 0 end
+        end
+    end
+    local minClearance = math.max(0.65, targetRadius * 2.5 + 0.35)
+
+    local minWeaponRange = math.huge
+    if battery and battery.turrets then
+        local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+        for _, mount in ipairs(battery.turrets) do
+            if mount.component then
+                local ok, spec = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
+                if ok and spec and spec.range and spec.range > 0 then
+                    minWeaponRange = math.min(minWeaponRange, spec.range)
+                end
+            end
+        end
+    end
+
+    if minWeaponRange < math.huge then
+        return math.max(minClearance, minWeaponRange * 0.62)
+    end
+    return math.max(minClearance, 1.8)
+end
+
+--- Engage autopilot to orbit a target entity at `orbitRange` (defaults to a
+--- comfortable combat/inspection distance scaled to target size).
+---@param shipEntity Entity
+---@param targetEntity Entity
+---@param orbitRange number|nil
+function AutoPilotSystem:engageOrbit(shipEntity, targetEntity, orbitRange)
+    local ap = shipEntity:get(ConstructComponents.AutoPilot)
+    if not ap then return end
+    ap:setActive(true)
+    ap:setTargetEntity(targetEntity)
+    ap:setTargetPos(nil)
+    ap:setArrivalRange(0)
+    ap._requestedArrival = nil
+    ap._mode = "orbit"
+    ap._orbitRange = orbitRange
+    ap._orbitNormal = { x = 0, y = 1, z = 0 }
+    ap._parentEntity = nil
+    ap._localOffsetX = nil
+    ap._localOffsetZ = nil
+    ap._prevTargetPos = nil
+    ap._detourBody = nil
+    ap._detourAxis = nil
+    ap.targetVelX = 0
+    ap.targetVelY = 0
+    ap.targetVelZ = 0
+    ap:setElapsed(0)
+    Log.Info("AutoPilot: orbiting %s", tostring(targetEntity))
+end
+
+--- Is autopilot currently orbiting a target?
+---@param shipEntity Entity
+---@return boolean
+function AutoPilotSystem:isOrbiting(shipEntity)
+    local ap = shipEntity and shipEntity:get(ConstructComponents.AutoPilot)
+    return ap ~= nil and ap:isActive() and ap._mode == "orbit"
 end
 
 --- Is autopilot currently active for this ship?
@@ -179,7 +265,9 @@ function AutoPilotSystem:detour(ap, shipPos, target, targetEntity)
     local bodies = TravelDriveSystem.bodies or {}
     if #bodies == 0 then return nil end
     local drop = (Config.game.travelDrive or {}).dropOut or {}
-    local margin = (drop.margin or 0.25) + 0.10
+    -- Generous clearance well outside TravelDriveSystem's drop-out shell so
+    -- high-speed warp curves never clip a planet/star and abort warp.
+    local margin = (drop.margin or 0.25) + 0.55
     local tx, ty, tz = target.x - shipPos.x, target.y - shipPos.y, target.z - shipPos.z
     local len = math.sqrt(tx * tx + ty * ty + tz * tz)
     if len < 1e-6 then return nil end
@@ -219,7 +307,7 @@ function AutoPilotSystem:detour(ap, shipPos, target, targetEntity)
     -- axis of the turn while the same body is in the way, so the ship goes
     -- on round the same way however it has turned (a fixed "side" lines up
     -- with the ship-to-body line once the ship is over the top, and is lost)
-    local W = bestHard * 1.15
+    local W = bestHard * 1.35
     local ex, ey, ez = bestC.x - shipPos.x, bestC.y - shipPos.y, bestC.z - shipPos.z
     local d = math.sqrt(ex * ex + ey * ey + ez * ez)
     ex, ey, ez = ex / d, ey / d, ez / d -- ship -> body
@@ -471,16 +559,25 @@ function AutoPilotSystem:update(dt, shipEntity)
         safeRange = math.min(safeRange, ap._requestedArrival)
     end
 
-    -- Arrival check
-    if dist < safeRange then
-        Log.Info("AutoPilot: arrived at destination (dist=%.0f, safe=%.0f)", dist, safeRange)
-        self:disengage(shipEntity)
-        return
-    end
+    local isOrbit = ap._mode == "orbit"
+    local orbitRange = isOrbit and (ap._orbitRange or math.max(1.5, targetRadius * 2.8)) or nil
 
+    -- Arrival check (orbit mode stays engaged and circles the target; approach
+    -- mode waits until the ship has decelerated out of warp before snapping in)
     local cfg = Config.game.shipFlight
     local vel = rb:getVelocity()
     local speed = rb:getSpeed()
+    local driveCmp = shipEntity:get(ConstructComponents.TravelDrive)
+    local driving = driveCmp and driveCmp:isActive()
+    if not isOrbit and dist < safeRange then
+        local maxArrivalSpeed = (cfg.maxSpeedGame or 1.0) * 2.5
+        if (not driving and speed <= maxArrivalSpeed) or dist < safeRange * 0.45 then
+            Log.Info("AutoPilot: arrived at destination (dist=%.0f, safe=%.0f)", dist, safeRange)
+            self:disengage(shipEntity)
+            return
+        end
+    end
+
     local rot = rb:getRot()
     local fwd = rot:getForward()
     local rt  = rot:getRight()
@@ -503,31 +600,58 @@ function AutoPilotSystem:update(dt, shipEntity)
     if waypoint then targetPos = waypoint end
 
     -- Compute DESIRED VELOCITY
-    -- Direction to intercept point (for steering)
-    local steerDx = targetPos.x - shipPos.x
-    local steerDy = targetPos.y - shipPos.y
-    local steerDz = targetPos.z - shipPos.z
-    local steerDist = math.sqrt(steerDx*steerDx + steerDy*steerDy + steerDz*steerDz)
-    -- (Not floored at 1 unit, 10 km: closer in that shrank the direction
-    -- and with it the approach speed)
-    if steerDist < 1e-6 then steerDist = 1e-6 end
-    local dirX, dirY, dirZ = steerDx / steerDist, steerDy / steerDist, steerDz / steerDist
+    local desVelX, desVelY, desVelZ
+    if isOrbit and not waypoint and dist < orbitRange * 2.5 then
+        -- Smooth tangential orbit around the target at `orbitRange`
+        local rx, ry, rz = shipPos.x - actualTargetPos.x, shipPos.y - actualTargetPos.y, shipPos.z - actualTargetPos.z
+        local rLen = math.sqrt(rx * rx + ry * ry + rz * rz)
+        if rLen < 1e-6 then rx, ry, rz, rLen = 1, 0, 0, 1 end
+        local ux, uy, uz = rx / rLen, ry / rLen, rz / rLen
 
-    -- Desired speed: deceleration curve
-    local maxDecel = cfg.thrustForward / rb:getMass()
-    local brakingDist = math.max(0, dist - safeRange)
-    -- Braking planned at half what the engines can do: the margin is what
-    -- lets the ship follow the curve down to a slow arrival instead of
-    -- lagging it and crossing the stop line at speed
-    local desiredApproachSpeed = math.min(
-        math.sqrt(2.0 * maxDecel * 0.5 * brakingDist),
-        dist * 0.5
-    )
+        local n = ap._orbitNormal or { x = 0, y = 1, z = 0 }
+        local dot = math.abs(ux * n.x + uy * n.y + uz * n.z)
+        local nx, ny, nz = n.x, n.y, n.z
+        if dot > 0.92 then nx, ny, nz = 1, 0, 0 end
+        -- Tangent = normalize(n x u)
+        local tx = ny * uz - nz * uy
+        local ty = nz * ux - nx * uz
+        local tz = nx * uy - ny * ux
+        local tLen = math.sqrt(tx * tx + ty * ty + tz * tz)
+        if tLen < 1e-6 then tx, ty, tz, tLen = 0, 0, 1, 1 end
+        tx, ty, tz = tx / tLen, ty / tLen, tz / tLen
 
-    -- Desired velocity = approach direction * approach speed + target's velocity (match orbit)
-    local desVelX = dirX * desiredApproachSpeed + targetVelX
-    local desVelY = dirY * desiredApproachSpeed + targetVelY
-    local desVelZ = dirZ * desiredApproachSpeed + targetVelZ
+        -- Blend radial correction so the ship curves smoothly onto the orbit ring
+        local radErr = Math.Clamp((rLen - orbitRange) / math.max(orbitRange * 0.55, 0.5), -1.0, 1.0)
+        local bx, by, bz = tx - ux * radErr, ty - uy * radErr, tz - uz * radErr
+        local bLen = math.sqrt(bx * bx + by * by + bz * bz)
+        if bLen < 1e-6 then bx, by, bz, bLen = tx, ty, tz, 1 end
+        bx, by, bz = bx / bLen, by / bLen, bz / bLen
+
+        local orbitSpeed = (cfg.maxSpeedGame or 1.0) * 0.78
+        desVelX = bx * orbitSpeed + ap.targetVelX
+        desVelY = by * orbitSpeed + ap.targetVelY
+        desVelZ = bz * orbitSpeed + ap.targetVelZ
+    else
+        -- Direction to intercept point (for steering)
+        local steerDx = targetPos.x - shipPos.x
+        local steerDy = targetPos.y - shipPos.y
+        local steerDz = targetPos.z - shipPos.z
+        local steerDist = math.sqrt(steerDx*steerDx + steerDy*steerDy + steerDz*steerDz)
+        if steerDist < 1e-6 then steerDist = 1e-6 end
+        local dirX, dirY, dirZ = steerDx / steerDist, steerDy / steerDist, steerDz / steerDist
+
+        -- Desired speed: deceleration curve
+        local maxDecel = cfg.thrustForward / rb:getMass()
+        local stopRef = isOrbit and orbitRange or safeRange
+        local brakingDist = math.max(0, dist - stopRef)
+        local desiredApproachSpeed = math.min(
+            math.sqrt(2.0 * maxDecel * 0.5 * brakingDist),
+            dist * 0.5
+        )
+        desVelX = dirX * desiredApproachSpeed + targetVelX
+        desVelY = dirY * desiredApproachSpeed + targetVelY
+        desVelZ = dirZ * desiredApproachSpeed + targetVelZ
+    end
 
     -- Velocity error
     local errX = desVelX - vel.x
@@ -536,8 +660,6 @@ function AutoPilotSystem:update(dt, shipEntity)
     local errLen = math.sqrt(errX * errX + errY * errY + errZ * errZ)
 
     -- Apply force to correct velocity error
-    local driveCmp = shipEntity:get(ConstructComponents.TravelDrive)
-    local driving = driveCmp and driveCmp:isActive()
     if driving then
         -- Under travel drive (which thrusts forward on its own): only nudge,
         -- as this always has
@@ -601,11 +723,14 @@ function AutoPilotSystem:update(dt, shipEntity)
         local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
         local zoneMax = GravityWellSystem:getMaxDriveSpeed()
 
-        -- Desired drive multiplier based on distance (smooth approach curve)
-        -- Far: full zone speed. Close: ramp down to 1x for final approach.
-        local finalApproachDist = safeRange * 10   -- within this: no drive
-        local rampStartDist = finalApproachDist * 5  -- start reducing from here
-        local driveEngageDist = rampStartDist * 2    -- engage only beyond this
+        -- Physics-matched warp deceleration curve:
+        -- Drop out of warp close enough (~2-4s of sublight glide) so the ship
+        -- neither overshoots nor slow-boats for 30+ seconds.
+        local stopRef = isOrbit and orbitRange or safeRange
+        local drag = math.max(cfg.linearDrag or 2.0, 0.2)
+        local baseSpeed = math.max(0.1, cfg.maxSpeedGame or 0.5)
+        local finalApproachDist = math.max(stopRef * 2.2, 1.5)
+        local driveEngageDist = math.max(finalApproachDist * 3.5, 8.0)
 
         -- The warp leg ends where the way to the target enters a planet's
         -- drop-out margin (a gate orbiting close in): the drive winds down
@@ -617,38 +742,35 @@ function AutoPilotSystem:update(dt, shipEntity)
             if entry then driveDist = math.min(dist, entry) end
         end
 
-        -- Distance-proportional speed cap: faster when far, slower when close
-        -- This ensures comfortable deceleration regardless of target size
-        local distBasedMax = math.max(1, math.sqrt(driveDist / math.max(1, safeRange)) * 5)
+        -- Desired speed scales linearly with remaining distance to finalApproachDist
+        -- at ~0.85 * drag s^-1 so exponential drag brings the ship smoothly to
+        -- sublight right at finalApproachDist without overshooting.
+        local remDist = math.max(0, driveDist - finalApproachDist)
+        local targetWarpSpeed = baseSpeed + remDist * (drag * 0.55)
+        local distBasedMax = math.max(1.0, targetWarpSpeed / baseSpeed)
         local speedCap = math.min(zoneMax, distBasedMax)
-
-        local desiredMult = 1.0
-        if driveDist > rampStartDist then
-            desiredMult = speedCap
-        elseif driveDist > finalApproachDist then
-            local t = (driveDist - finalApproachDist) / (rampStartDist - finalApproachDist)
-            desiredMult = 1.0 + (speedCap - 1.0) * t * t
+        if waypoint then
+            speedCap = math.min(speedCap, math.max(3.0, zoneMax * 0.35))
         end
 
+        local desiredMult = (driveDist > finalApproachDist) and speedCap or 1.0
+
         -- A margin ahead: off before the drive's own look-ahead would cut it
-        -- (it looks 1.5 / drag s plus its reaction ahead at the speed now)
         local nearMargin = false
         if driveDist < dist then
             local dropCfg = (Config.game.travelDrive or {}).dropOut or {}
-            local drag = math.max(cfg.linearDrag or 2, 0.1)
             local stopDist = speed * (1.5 / drag + (dropCfg.reaction or 0.4)) * 1.3
             nearMargin = driveDist < math.max(stopDist, finalApproachDist)
         end
 
         if drive:isActive() then
-            if driveDist < finalApproachDist or nearMargin then
-                -- Final approach: disengage
+            if driveDist <= finalApproachDist or nearMargin then
                 drive:setState("decelerating")
             else
-                -- Clamp multiplier to desired (smooth decel)
                 local currentMult = drive:getCurrentMult()
-                if currentMult > desiredMult * 1.1 then
-                    drive:setCurrentMult(currentMult * 0.95)  -- 5% per frame reduction
+                if currentMult > desiredMult then
+                    local nextMult = desiredMult + (currentMult - desiredMult) * math.exp(-5.0 * dt)
+                    drive:setCurrentMult(math.max(1.0, nextMult))
                 end
             end
         end

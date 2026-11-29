@@ -78,7 +78,9 @@ end
 -- or WARP beside the figure when either is on.
 
 local READOUT_WIDTH = 150
-local READOUT_BELOW = 0.085 -- of the window height, under the centre
+local READOUT_BOX_W = 166
+local READOUT_BOX_H = 34
+local READOUT_OFFSET_Y = 64 -- HUD pixels below screen centre (clears deadzone ring; notifications sit strictly below)
 
 local function readoutFraction(v, input)
     local maxV, boostV = input.maxSpeed, input.boostSpeed
@@ -90,58 +92,8 @@ local function readoutFraction(v, input)
 end
 
 local function renderSpeedReadout()
-    local input = speedInput
-    if not hudVisible() or not input or not input.maxSpeed or input.maxSpeed <= 0 then return end
-    local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
-    local s = math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-    local v = input.speed or 0
-    local boosting = not input.travel and v > input.maxSpeed * 1.05
-    local color = input.travel and Color(0.92, 0.95, 1.0, 1)
-        or (boosting and Color(0.35, 0.92, 1.0, 1) or Color(0.45, 0.70, 1.0, 1))
-    local faint = 0.72
-
-    Gui:beginStackContainer()
-    Gui:setScale(s)
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
-    Gui:setPadding(0, math.floor(Window:height() * (0.5 + READOUT_BELOW) / s))
-
-    Gui:beginVerticalContainer()
-    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
-    Gui:setSpacing(3)
-    Gui:beginHorizontalContainer()
-    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:setSpacing(6)
-    Gui:text(UniverseScaleConfig:formatSpeed(v), Cache.Font("FiraMono", 13), Color(0.88, 0.92, 0.97, faint))
-    if input.travel or boosting then
-        Gui:text(input.travel and "WARP" or "BOOST", Cache.Font("RajdhaniBold", 12),
-            Color(color.r, color.g, color.b, faint))
-    end
-    Gui:endContainer()
-
-    -- The bar: a faint track, the fill, and hairlines at top speed and boost
-    local frac = readoutFraction(v, input)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(READOUT_WIDTH, 3)
-    Gui:setBackgroundColor(Color(0.6, 0.7, 0.85, 0.16))
-    if frac > 0.002 then
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
-        Gui:setFixedWidth(math.max(1, math.floor(READOUT_WIDTH * frac + 0.5)))
-        Gui:setBackgroundColor(Color(color.r, color.g, color.b, 0.75))
-        Gui:endContainer()
-    end
-    for _, at in ipairs({ 0.6, 0.8 }) do
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
-        Gui:setFixedWidth(1)
-        Gui:setMarginEx(math.floor(READOUT_WIDTH * at), 0, 0, 0)
-        Gui:setBackgroundColor(Color(1, 1, 1, 0.35))
-        Gui:endContainer()
-    end
-    Gui:endContainer()
-    Gui:endContainer()
-    Gui:endContainer()
+    -- Speed, Shield and Hull are now unified on the central radial flight HUD
+    -- drawn by LimitTheoryRedux:drawRadialFlightHud.
 end
 
 ------------------------------------------------------------------------------
@@ -205,10 +157,18 @@ local function updateAutopilot(ship)
         return
     end
     local cmp = ship:get(ConstructComponents.AutoPilot)
-    hud.autopilotText = string.format("AUTOPILOT  ›  %s  ·  %s%s  ·  N to cancel",
-        targetName(AutoPilotSystem:getTargetName(ship)),
-        UniverseScaleConfig:formatDistance(cmp and cmp.distance or 0),
-        etaText(cmp and cmp.eta or 0))
+    if cmp and cmp._mode == "orbit" then
+        local optStr = cmp._orbitRange and (" (opt " .. UniverseScaleConfig:formatDistance(cmp._orbitRange) .. ")") or ""
+        hud.autopilotText = string.format("ORBITING  ›  %s  ·  %s%s  ·  V / O",
+            targetName(AutoPilotSystem:getTargetName(ship)),
+            UniverseScaleConfig:formatDistance(cmp.distance or 0),
+            optStr)
+    else
+        hud.autopilotText = string.format("AUTOPILOT  ›  %s  ·  %s%s  ·  N to cancel",
+            targetName(AutoPilotSystem:getTargetName(ship)),
+            UniverseScaleConfig:formatDistance(cmp and cmp.distance or 0),
+            etaText(cmp and cmp.eta or 0))
+    end
 end
 
 ------------------------------------------------------------------------------
@@ -413,6 +373,14 @@ InGame:addContent({ state = {}, render = function() UIMouse.beginFrame() end })
 -- The action bar, bottom centre (the number keys)
 local ActionBarPanel = require("UI.HmGui.Views.Gameplay.ActionBarPanel")
 InGame:addContent({ state = {}, render = function() ActionBarPanel.render() end })
+
+-- Quick-access menu buttons with hotkey hints, bottom left
+local MenuBarPanel = require("UI.HmGui.Views.Gameplay.MenuBarPanel")
+InGame:addContent({ state = {}, render = function() MenuBarPanel.render() end })
+
+-- Scrollable message log above the menu bar, bottom left
+local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
+InGame:addContent({ state = {}, render = function() MessageLogPanel.render() end })
 
 -- The weapon bar above it (each mount: what it is doing, at what) and the
 -- scrolling battle text right of the middle

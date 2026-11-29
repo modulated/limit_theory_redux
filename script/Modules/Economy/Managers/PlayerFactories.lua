@@ -3,9 +3,13 @@ local Economy = require("Modules.Economy.Components")
 local CoreComponents = require("Modules.Core.Components")
 local Items = require("Shared.Registries.Items")
 local Productions = require("Shared.Registries.Productions")
+local ProductionDefinition = require("Shared.Types.ProductionDefinition")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+local Reputation = require("Modules.NPC.Reputation")
 
 --- The player's own industry: a hangar at every station they have used, and
 --- the production lines they have rented there.
@@ -33,9 +37,10 @@ local PlayerFactories = {
     stations = {},
 }
 
---- A new game: no hangars, no leases.
+--- A new game: no hangars, no leases, starter blueprints only.
 function PlayerFactories:reset()
     self.stations = {}
+    PlayerBlueprints:reset()
 end
 
 --- The player's things at one station, made on demand.
@@ -77,72 +82,66 @@ function PlayerFactories:freeLines(key)
     return math.max(0, lines - #self:leases(key))
 end
 
---- What a station rents out.
----
---- Not what its own lines are running: a renter fighting the station's floor
---- for the same ore buys dear and sells cheap, which is no business at all.
---- It is the other recipes of the same trades (a refinery rents out
---- refining, a factory manufacturing), the ones a station could tool a spare
---- line for, minus anything too expensive to feed
---- (`production.maxLineInputValue`) and anything that needs no inputs -- a
---- solar array's free energy is the station's own business.
----
---- The list is a few of them (`factory.rentChoices`), chosen by the
---- station's seed, so each station is worth visiting for what it will rent.
+--- All manufacturable blueprints available to run at this station.
+--- Removes the old 6,000 CR input cap and random 6-recipe restriction: any
+--- station with manufacturing lines can run any Factory or Drydock blueprint
+--- you have unlocked (or buy the permanent schematic right in the Industry tab).
 ---@param station Entity
----@return ProductionDefinition[]
 ---@param key string|nil the station key (an outpost offers its whole specialisation)
+---@return ProductionDefinition[]
 function PlayerFactories:offered(station, key)
     if PlayerStations.isOwnedKey(key) then return PlayerStations:recipes(key) end
-    local cached = station.rentOffers
-    if cached then return cached end
-    local productionCmp = station:get(Economy.Production)
-    local own, classes = {}, {}
-    for _, recipe in ipairs(productionCmp and productionCmp:getRecipes() or {}) do
-        own[recipe.id] = true
-        classes[recipe.class] = true
-    end
-
-    local limit = Config.game.production.maxLineInputValue
-    local candidates = {}
-    for _, recipe in ipairs(Productions:getAll()) do
-        if classes[recipe.class] and not own[recipe.id] and #recipe.inputs > 0 then
-            local value = 0
-            for _, entry in ipairs(recipe.inputs) do
-                value = value + (entry.item.startEquilibriumPrice
-                    or Config.game.trade.defaultPrice) * entry.count
-            end
-            if value <= limit then candidates[#candidates + 1] = recipe end
-        end
-    end
-    table.sort(candidates, function(a, b) return a.id < b.id end)
-
-    -- A stable few: the station's seed decides where the list starts
     local offers = {}
-    local wanted = math.min(Config.game.factory.rentChoices, #candidates)
-    if wanted > 0 then
-        local seedCmp = station:get(CoreComponents.Seed)
-        local seed = seedCmp and seedCmp:getSeed() or 0
-        local start = math.floor(math.abs(tonumber(seed) or 0) % #candidates)
-        for index = 1, wanted do
-            offers[index] = candidates[(start + index - 1) % #candidates + 1]
+    local Class = ProductionDefinition.Class
+    for _, recipe in ipairs(Productions:getAll()) do
+        if (recipe.class == Class.Factory or recipe.class == Class.Drydock) and #recipe.inputs > 0 then
+            offers[#offers + 1] = recipe
         end
     end
-    station.rentOffers = offers
+    table.sort(offers, function(a, b)
+        if a.class ~= b.class then
+            return a.class == Class.Factory
+        end
+        return a.id < b.id
+    end)
     return offers
 end
 
 --- Rent a line to run `recipeId`: `runs` times (a job, which ends when they
 --- are done), or over and over until it is given back (nil).
+--- Consumes an Overclocked BPC run if the player doesn't own the permanent
+--- schematic (or opts into `useCopy`).
 ---@param key string
 ---@param recipeId integer
 ---@param runs integer|nil
+---@param useCopy boolean|nil
 ---@return boolean leased, string|nil reason
-function PlayerFactories:lease(key, recipeId, runs)
+function PlayerFactories:lease(key, recipeId, runs, useCopy)
     if not Productions:getDefinition(recipeId) then return false, "no such recipe" end
     if self:freeLines(key) <= 0 then return false, "this station has no line free" end
     if runs ~= nil and runs < 1 then return false, "no runs" end
-    table.insert(self:leases(key), { id = recipeId, progress = 0, running = false, runs = runs })
+
+    local outpost = PlayerStations.isOwnedKey(key)
+    local isCopy = false
+    if not outpost then
+        if useCopy or not PlayerBlueprints:owns(recipeId) then
+            local availCopies = PlayerBlueprints:copyRuns(recipeId)
+            if availCopies <= 0 then
+                return false, "unlock this schematic first"
+            end
+            runs = math.min(runs or 1, availCopies)
+            for _ = 1, runs do PlayerBlueprints:consumeCopy(recipeId) end
+            isCopy = true
+        end
+    end
+
+    table.insert(self:leases(key), {
+        id = recipeId,
+        progress = 0,
+        running = false,
+        runs = runs,
+        isCopy = isCopy,
+    })
     return true
 end
 
@@ -185,14 +184,191 @@ local function outputValue(recipe)
     return value
 end
 
---- The station's cut of one run.
+--- The station's cut of one run (reduced by Mastery; 0 at own outpost or for Overclocked BPCs).
 ---@param recipe ProductionDefinition
+---@param key string|nil
+---@param isCopy boolean|nil
 ---@return integer
----@param key string|nil the station key: the player's own outpost charges nothing
-function PlayerFactories:feeFor(recipe, key)
-    if PlayerStations.isOwnedKey(key) then return 0 end
+function PlayerFactories:feeFor(recipe, key, isCopy)
+    if isCopy or PlayerStations.isOwnedKey(key) then return 0 end
     local cfg = Config.game.factory
-    return math.max(cfg.rentMinFee, math.ceil(outputValue(recipe) * cfg.rentShare))
+    local m = PlayerBlueprints:mastery(recipe.id)
+    local raw = outputValue(recipe) * cfg.rentShare * (m.feeMult or 1.0)
+    return math.max(cfg.rentMinFee, math.ceil(raw))
+end
+
+------------------------------------------------------------------------------
+-- Direct Ore Reprocessing (miner -> mineral career loop)
+
+local reprocessCache = nil
+
+--- Build map: raw ore itemId -> { orePerBatch, outputs = { { item, count } } }
+--- derived directly from `Refinery` recipes (excluding Energy Cells & Waste).
+local function reprocessTable()
+    if reprocessCache then return reprocessCache end
+    reprocessCache = {}
+    for _, recipe in ipairs(Productions:ofClass(ProductionDefinition.Class.Refinery)) do
+        local oreEntry = nil
+        for _, inp in ipairs(recipe.inputs) do
+            if inp.item.displayName ~= "Energy Cell" then
+                oreEntry = inp
+                break
+            end
+        end
+        if oreEntry then
+            local outs = {}
+            for _, out in ipairs(recipe.outputs) do
+                if out.item.group ~= "Waste" then
+                    outs[#outs + 1] = { item = out.item, count = out.count }
+                end
+            end
+            if #outs > 0 then
+                reprocessCache[oreEntry.item.id] = {
+                    oreItem = oreEntry.item,
+                    orePerBatch = oreEntry.count,
+                    outputs = outs,
+                }
+            end
+        end
+    end
+    return reprocessCache
+end
+
+--- Effective reprocessing yield (0..1) at this station.
+---@param station Entity|nil
+---@param key string|nil
+---@return number yield, number taxRate
+function PlayerFactories:reprocessRates(station, key)
+    local cfg = Config.game.factory
+    if PlayerStations.isOwnedKey(key) then
+        return cfg.reprocessOutpostYield or 0.88, 0.0
+    end
+    local yield = cfg.reprocessBaseYield or 0.72
+    -- Refinery stations give a +5% bonus
+    local prod = station and station:get(Economy.Production)
+    for _, recipe in ipairs(prod and prod:getRecipes() or {}) do
+        if recipe.class == ProductionDefinition.Class.Refinery then
+            yield = yield + 0.05
+            break
+        end
+    end
+    -- Positive faction standing adds up to +8%
+    local standing = math.max(0, Reputation:get(Config.game.docking.owner or "security") or 0)
+    yield = math.min(0.92, yield + math.min(0.08, standing * 0.08))
+    return yield, cfg.reprocessTax or 0.05
+end
+
+--- All reprocessable ores currently held in the station hangar + active ship hold.
+---@param station Entity|nil
+---@param key string
+---@return table[]
+function PlayerFactories:reprocessableOres(station, key)
+    local tbl = reprocessTable()
+    local hangar = self:hangar(key)
+    local hold = PlayerCargo:get()
+    local rows = {}
+    for itemId, info in pairs(tbl) do
+        local inHangar = hangar:count(itemId)
+        local inHold = hold:count(itemId)
+        local total = inHangar + inHold
+        if total > 0 then
+            local preview = self:reprocessPreview(station, key, itemId, total)
+            rows[#rows + 1] = {
+                item = info.oreItem,
+                inHangar = inHangar,
+                inHold = inHold,
+                total = total,
+                orePerBatch = info.orePerBatch,
+                preview = preview,
+            }
+        end
+    end
+    table.sort(rows, function(a, b) return a.item.id < b.item.id end)
+    return rows
+end
+
+--- Preview reprocessing `units` of `itemId`.
+---@param station Entity|nil
+---@param key string
+---@param itemId integer
+---@param units integer
+---@return table|nil { batches, consumed, outputs = {{ item, count }}, tax, yield }
+function PlayerFactories:reprocessPreview(station, key, itemId, units)
+    local info = reprocessTable()[itemId]
+    if not info then return nil end
+    local yield, taxRate = self:reprocessRates(station, key)
+    local batches = math.floor((units or 0) / info.orePerBatch)
+    if batches <= 0 then
+        return { batches = 0, consumed = 0, outputs = {}, tax = 0, yield = yield }
+    end
+    local outs = {}
+    local outVal = 0
+    for _, o in ipairs(info.outputs) do
+        local qty = math.max(1, math.floor(o.count * batches * yield + 0.0001))
+        outs[#outs + 1] = { item = o.item, count = qty }
+        outVal = outVal + qty * (o.item.startEquilibriumPrice or Config.game.trade.defaultPrice)
+    end
+    local tax = taxRate > 0 and math.max(1, math.floor(outVal * taxRate + 0.5)) or 0
+    return {
+        batches = batches,
+        consumed = batches * info.orePerBatch,
+        outputs = outs,
+        tax = tax,
+        yield = yield,
+    }
+end
+
+--- Instantly reprocess `units` of `itemId` (drawing from hangar first, then
+--- ship hold) and deposit the refined minerals into the station hangar.
+---@param station Entity|nil
+---@param key string
+---@param itemId integer
+---@param units integer
+---@return boolean ok, string message
+function PlayerFactories:reprocess(station, key, itemId, units)
+    local preview = self:reprocessPreview(station, key, itemId, units)
+    if not preview or preview.batches <= 0 then
+        return false, "not enough ore for a batch"
+    end
+    if preview.tax > 0 and not PlayerWallet:has(preview.tax) then
+        return false, string.format("need %s for reprocessing fee", PlayerWallet.format(preview.tax))
+    end
+    local hangar = self:hangar(key)
+    local hold = PlayerCargo:get()
+    local available = hangar:count(itemId) + hold:count(itemId)
+    if available < preview.consumed then
+        return false, "not enough ore on hand"
+    end
+
+    -- Check hangar room for outputs
+    local addedMass = 0
+    for _, o in ipairs(preview.outputs) do
+        addedMass = addedMass + o.count * (o.item.mass or 1)
+    end
+    local takenFromHangar = math.min(hangar:count(itemId), preview.consumed)
+    local freedMass = takenFromHangar * ((Items:getDefinition(itemId) and Items:getDefinition(itemId).mass) or 1)
+    if hangar:getFreeMass() + freedMass < addedMass then
+        return false, "not enough hangar space for refined minerals"
+    end
+
+    if preview.tax > 0 then
+        PlayerWallet:remove(preview.tax, "Reprocessing fee")
+    end
+    local rem = preview.consumed
+    if takenFromHangar > 0 then
+        hangar:remove(itemId, takenFromHangar)
+        rem = rem - takenFromHangar
+    end
+    if rem > 0 then
+        hold:remove(itemId, rem)
+    end
+
+    local parts = {}
+    for _, o in ipairs(preview.outputs) do
+        hangar:add(o.item.id, o.count)
+        parts[#parts + 1] = string.format("%d %s", o.count, o.item.displayName)
+    end
+    return true, string.format("Reprocessed %d ore → %s", preview.consumed, table.concat(parts, ", "))
 end
 
 ---@param hangar StockComponent
@@ -252,7 +428,9 @@ function PlayerFactories:update(station, key, dt)
         local released = false
         if recipe then
             lease.crewed = not workforce or workforce:claim(needed)
-            local left = lease.crewed and scaled or 0
+            local mastery = PlayerBlueprints:mastery(recipe.id)
+            local speedMult = lease.isCopy and 1.25 or (mastery.speedMult or 1.0)
+            local left = lease.crewed and (scaled * speedMult) or 0
             -- A long step (coming back to a system) can finish several runs
             while left > 0 do
                 if not lease.running then
@@ -273,15 +451,18 @@ function PlayerFactories:update(station, key, dt)
                     lease.progress = 0
                     -- The station takes its cut of the run; if the credits
                     -- are not there it keeps the goods and the lease ends
-                    local fee = self:feeFor(recipe, key)
-                    if PlayerWallet:remove(fee, "Factory fee: " .. recipe.displayName) then
-                        for _, entry in ipairs(recipe.outputs) do
-                            local added = hangar:add(entry.item.id, entry.count)
-                            if added < entry.count then
-                                StationTradeSystem:deliver(station, entry.item.id, entry.count - added)
+                    local fee = self:feeFor(recipe, key, lease.isCopy)
+                    if fee == 0 or PlayerWallet:remove(fee, "Factory fee: " .. recipe.displayName) then
+                        PlayerBlueprints:recordCompletion(recipe.id)
+                        local bonusUnit = (mastery.bonusChance or 0) > 0 and math.random() < mastery.bonusChance
+                        for idx, entry in ipairs(recipe.outputs) do
+                            local qty = entry.count + ((idx == 1 and bonusUnit) and 1 or 0)
+                            local added = hangar:add(entry.item.id, qty)
+                            if added < qty then
+                                StationTradeSystem:deliver(station, entry.item.id, qty - added)
                                 events[#events + 1] = {
                                     text = string.format("Hangar full: %d %s went to the station",
-                                        entry.count - added, entry.item.displayName),
+                                        qty - added, entry.item.displayName),
                                 }
                             end
                         end

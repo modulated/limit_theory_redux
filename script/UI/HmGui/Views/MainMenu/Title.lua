@@ -89,6 +89,9 @@ function TitleView:onViewOpen(isPageOpen)
         else
             MusicPlayer:setVolume(0)
         end
+        if LimitTheoryRedux then
+            require("Shared.Audio.MusicDirector"):stop(LimitTheoryRedux)
+        end
         MusicPlayer:queueTrack(GameState.audio.menuTheme, true)
         timeOpened = TimeStamp.Now()
     end
@@ -152,7 +155,21 @@ local textContainer = UIComponent.Container {
     }
 }
 
+local versionContainer = UIComponent.Container {
+    align = { AlignHorizontal.Stretch, AlignVertical.Stretch },
+    childrenAlign = { AlignHorizontal.Right, AlignVertical.Bottom },
+    padding = { 28, 22 },
+    margin = { 0, 0 },
+    layoutType = GuiLayoutType.Vertical,
+    contents = {
+        UIComponent.RawInput { fn = function()
+            Gui:text("v" .. tostring(Config.gameVersion), Cache.Font("FiraMono", 13), Color(0.70, 0.78, 0.86, 0.75))
+        end }
+    }
+}
+
 TitleView:addContent(titleContainer)
 TitleView:addContent(textContainer)
+TitleView:addContent(versionContainer)
 
 return TitleView

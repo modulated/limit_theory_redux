@@ -11,6 +11,9 @@
 
 local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
+local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 local StatusPanel = {}
 
@@ -77,6 +80,111 @@ local function bar(label, cur, max, color)
     Gui:endContainer()
 end
 
+local function clip(str, max)
+    str = tostring(str or "")
+    if #str <= max then return str end
+    return str:sub(1, max - 1) .. "…"
+end
+
+local function formatClock(seconds)
+    seconds = math.max(0, math.floor(seconds or 0))
+    return string.format("%d:%02d", math.floor(seconds / 60), seconds % 60)
+end
+
+--- Live status line and color for an active station contract in flight.
+local function contractStatus(game, k)
+    if k.kind == "escort" then
+        local c = k.record and k.record.convoy
+        local dest = k.escortTo and k.escortTo.label or "destination"
+        if not c or (k.record and (k.record.dead or k.record.removed)) then
+            return "Convoy lost", HULL_BAD
+        elseif c.ambushed then
+            return "Under attack — defend convoy!", HULL_BAD
+        elseif c.hold then
+            local distStr = (c.escortDist and c.escortDist < math.huge)
+                and (" (" .. UniverseScaleConfig:formatDistance(c.escortDist) .. ")") or ""
+            return "Waiting for escort" .. distStr, HULL_LOW
+        else
+            local remStr = (c.remaining and c.remaining > 0)
+                and (" · " .. UniverseScaleConfig:formatDistance(c.remaining)) or ""
+            return "Escorting → " .. clip(dest, 22) .. remStr, HULL_OK
+        end
+    elseif ContractBoard.isMark(k.kind) then
+        if k.record and not k.record.dead and not k.record.removed then
+            return "Target active in system", HULL_BAD
+        end
+        return "Locate target in system", HULL_LOW
+    elseif ContractBoard.carries(k.kind) then
+        local hold = PlayerCargo:get()
+        local have = k.itemId and hold:count(k.itemId) or 0
+        local dest = k.destLabel or "?"
+        if k.destSystem and k.destSystem ~= game.currentSystemId and k.destSystemName then
+            dest = dest .. ", " .. k.destSystemName
+        end
+        if have < (k.units or 0) then
+            return string.format("Missing cargo (%d/%d) · %s", have, k.units or 0, clip(dest, 18)), HULL_BAD
+        end
+        return "Deliver → " .. clip(dest, 30), SHIELD
+    else
+        local hold = PlayerCargo:get()
+        local have = k.itemId and hold:count(k.itemId) or 0
+        local need = k.units or 0
+        local issuer = k.issuerLabel or "?"
+        if have >= need then
+            return "Ready — return to " .. clip(issuer, 22), HULL_OK
+        end
+        return string.format("%d / %d in hold · %s", have, need, clip(issuer, 20)), DIM
+    end
+end
+
+local function renderContracts(game)
+    local contracts = ContractBoard.contracts
+    if not contracts or #contracts == 0 then return end
+    if game.windowsShowing and game:windowsShowing() then return end
+
+    local now = game.simTime or 0
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(WIDTH)
+    Gui:setPadding(14, 10)
+    Gui:setSpacing(6)
+    Gui:setBackgroundColor(BG)
+
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(WIDTH - 28)
+    Gui:text("ACTIVE CONTRACTS", font("RajdhaniBold", 15), WHITE)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:text(tostring(#contracts), font("FiraMono", 12), DIM)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
+
+    for _, k in ipairs(contracts) do
+        local kc = ContractBoard.KIND_COLORS and ContractBoard.KIND_COLORS[k.kind]
+        local titleColor = kc and Color(kc[1], kc[2], kc[3], 1) or WHITE
+        local statusText, statusColor = contractStatus(game, k)
+        local left = k.expiresAt and (k.expiresAt - now) or nil
+
+        Gui:beginVerticalContainer()
+        Gui:setFixedWidth(WIDTH - 28)
+        Gui:setSpacing(1)
+
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(WIDTH - 28)
+        Gui:text(clip(k.title or "Contract", 34), font("TitilliumWebSemiBold", 13), titleColor)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        if left then
+            local tc = left < 120 and HULL_BAD or (left < 300 and HULL_LOW or DIM)
+            Gui:text(formatClock(left), font("FiraMono", 11), tc)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        end
+        Gui:endContainer()
+
+        Gui:text(statusText, font("TitilliumWeb", 12), statusColor)
+        Gui:endContainer()
+    end
+
+    Gui:endContainer()
+end
+
 function StatusPanel.render()
     local game = LimitTheoryRedux
     if not (game and game.playerShip and game.playerShip:isValid() and game.isTravelGame and game:isTravelGame())
@@ -89,6 +197,9 @@ function StatusPanel.render()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setPadding(24, 22)
+
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(10)
 
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)
@@ -124,21 +235,9 @@ function StatusPanel.render()
             font("TitilliumWeb", 13), DIM)
     end
 
-    -- How the ship is
-    local health = game.playerShip:get(CoreComponents.Health)
-    local defense = game.playerShip:get(ConstructComponents.Defense)
-    Gui:beginStackContainer()
-    Gui:setFixedHeight(8)
+    -- Shield and Hull bars are now displayed on the central radial flight HUD
     Gui:endContainer()
-    if defense and defense:getMaxShield() > 0 then
-        bar("SHIELD", defense:getCurrentShield(), defense:getMaxShield(), SHIELD)
-    end
-    if health and health:getMaxHealth() > 0 then
-        local frac = health:getCurrentHealth() / health:getMaxHealth()
-        bar("HULL", math.max(0, health:getCurrentHealth()), health:getMaxHealth(),
-            frac < 0.25 and HULL_BAD or (frac < 0.5 and HULL_LOW or HULL_OK))
-    end
-
+    renderContracts(game)
     Gui:endContainer()
     Gui:endContainer()
 end

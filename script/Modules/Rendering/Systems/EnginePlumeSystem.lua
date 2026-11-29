@@ -43,10 +43,12 @@ local CFG = {
     spread = 0.20,        -- side by side, this far apart
     headSize = 0.16,      -- the nozzle glow, at full throttle
     width = 0.10,         -- the jet's half-width at the nozzle
-    idleLength = 0.25,    -- the jet at idle
+    idleLength = 0.0,     -- absent when stationary / not thrusting
     fullLength = 2.4,     -- at full throttle (boost goes past it)
     travelLength = 7.0,   -- under the travel drive
-    idleAlpha = 0.12,
+    idleAlpha = 0.0,
+    minThrottle = 0.02,   -- below this (and not in travel drive), draw no plume
+    minSpeed = 0.004,     -- below this speed with no thrust input, target is 0
     -- With the hull's own engine positions (ShipData), in nozzle radii:
     nozzleHead = 1.6,     -- the nozzle glow
     nozzleLength = 8.0,   -- the jet, times the length share above
@@ -121,72 +123,81 @@ function EnginePlumeSystem:update(dt, ships)
 
                 -- The player's own thrust key, as pressed
                 local ctrl = entity:get(ConstructComponents.ShipFlightControl)
+                local pushed = 0
                 if ctrl and ctrl.thrustInput then
-                    local pushed = math.max(0, ctrl.thrustInput) * (1 + (ctrl.boostInput or 0) * 0.6)
+                    pushed = math.max(0, ctrl.thrustInput) * (1 + (ctrl.boostInput or 0) * 0.6)
                     target = math.max(target, pushed)
                     ctrl.thrustInput, ctrl.boostInput = nil, nil
                 end
                 local drive = entity:get(ConstructComponents.TravelDrive)
                 local travel = drive and drive:isActive()
-                if travel then target = 1.0 end
+                if travel then
+                    target = 1.0
+                elseif pushed <= 0 and speed < CFG.minSpeed then
+                    target = 0
+                end
                 st.throttle = st.throttle + (target - st.throttle) * ease
 
-                -- The nozzles: where the hull's generator put its engines
-                -- (ShipData), else estimated from the ship's size, at its stern
-                local radius = math.max(rb:getBoundingRadius(), 1e-4)
-                local color = COLORS[s.team or ""] or DEFAULT_COLOR
+                -- No plume or nozzle glow when stationary / not thrusting
                 local th = st.throttle
-                local lengthShare = travel and CFG.travelLength
-                    or (CFG.idleLength + (CFG.fullLength - CFG.idleLength) * th)
-                local alpha = travel and 1.0 or (CFG.idleAlpha + (1 - CFG.idleAlpha) * math.min(1, th))
-                local headShare = 0.45 + 0.55 * math.min(1, th)
-                local widthShare = travel and 1.3 or (0.6 + 0.4 * math.min(1, th))
+                if travel or th >= CFG.minThrottle then
+                    -- The nozzles: where the hull's generator put its engines
+                    -- (ShipData), else estimated from the ship's size, at its stern
+                    local radius = math.max(rb:getBoundingRadius(), 1e-4)
+                    local color = COLORS[s.team or ""] or DEFAULT_COLOR
+                    local thClamped = math.min(1, th)
+                    local lengthShare = travel and CFG.travelLength
+                        or (CFG.idleLength + (CFG.fullLength - CFG.idleLength) * th)
+                    local alpha = travel and 1.0 or (CFG.idleAlpha + (1 - CFG.idleAlpha) * thClamped)
+                    local headShare = travel and 1.0 or thClamped
+                    local widthShare = travel and 1.3 or (0.35 + 0.65 * thClamped)
 
-                local function add(i, x, y, z, head, width, length)
-                    count = count + 1
-                    local p = plumes[count]
-                    if not p then
-                        p = {}
-                        plumes[count] = p
+                    local function add(i, x, y, z, head, width, length)
+                        count = count + 1
+                        local p = plumes[count]
+                        if not p then
+                            p = {}
+                            plumes[count] = p
+                        end
+                        p.x, p.y, p.z = x, y, z
+                        p.fx, p.fy, p.fz = fwd.x, fwd.y, fwd.z
+                        p.r, p.g, p.b = color[1], color[2], color[3]
+                        p.alpha = alpha
+                        p.throttle = travel and 1.5 or th
+                        p.head, p.width, p.length = head, width, length
+                        p.seed = (i * 7.31 + (tonumber(entity.id) or 0) % 97) % 31
                     end
-                    p.x, p.y, p.z = x, y, z
-                    p.fx, p.fy, p.fz = fwd.x, fwd.y, fwd.z
-                    p.r, p.g, p.b = color[1], color[2], color[3]
-                    p.alpha = alpha
-                    p.throttle = travel and 1.5 or th
-                    p.head, p.width, p.length = head, width, length
-                    p.seed = (i * 7.31 + (tonumber(entity.id) or 0) % 97) % 31
-                end
 
-                local shipData = entity:get(ConstructComponents.ShipData)
-                local engines = shipData and shipData:getGeneratedEngines()
-                if engines and #engines > 0 then
-                    -- The hull's own space to the world, as the turrets go
-                    -- (RigidBodyComponent:toWorldScaled)
-                    local scale = rbCmp:getScale()
-                    for i, e in ipairs(engines) do
-                        local w = rbCmp:toWorldScaled(Vec3f(e.x, e.y, e.z))
-                        local nozzle = e.radius * scale
-                        -- The jet's length goes with the nozzle's size, in the
-                        -- same proportion to the hull as the estimate's
-                        add(i, w.x, w.y, w.z,
-                            nozzle * CFG.nozzleHead * headShare,
-                            nozzle * widthShare,
-                            nozzle * CFG.nozzleLength * lengthShare)
-                    end
-                else
-                    local targetable = entity:get(ConstructComponents.Targetable)
-                    local n = NOZZLES[targetable and targetable:getSizeClass() or "small"] or 1
-                    local right = rot:getRight()
-                    for i = 1, n do
-                        local side = (i - (n + 1) / 2) * CFG.spread * radius
-                        add(i,
-                            pos.x - fwd.x * CFG.stern * radius + right.x * side,
-                            pos.y - fwd.y * CFG.stern * radius + right.y * side,
-                            pos.z - fwd.z * CFG.stern * radius + right.z * side,
-                            CFG.headSize * radius * headShare,
-                            CFG.width * radius * widthShare,
-                            lengthShare * radius)
+                    local shipData = entity:get(ConstructComponents.ShipData)
+                    local engines = shipData and shipData:getGeneratedEngines()
+                    if engines and #engines > 0 then
+                        -- The hull's own space to the world, as the turrets go
+                        -- (RigidBodyComponent:toWorldScaled)
+                        local scale = rbCmp:getScale()
+                        for i, e in ipairs(engines) do
+                            local w = rbCmp:toWorldScaled(Vec3f(e.x, e.y, e.z))
+                            local nozzle = e.radius * scale
+                            -- The jet's length goes with the nozzle's size, in the
+                            -- same proportion to the hull as the estimate's
+                            add(i, w.x, w.y, w.z,
+                                nozzle * CFG.nozzleHead * headShare,
+                                nozzle * widthShare,
+                                nozzle * CFG.nozzleLength * lengthShare)
+                        end
+                    else
+                        local targetable = entity:get(ConstructComponents.Targetable)
+                        local n = NOZZLES[targetable and targetable:getSizeClass() or "small"] or 1
+                        local right = rot:getRight()
+                        for i = 1, n do
+                            local side = (i - (n + 1) / 2) * CFG.spread * radius
+                            add(i,
+                                pos.x - fwd.x * CFG.stern * radius + right.x * side,
+                                pos.y - fwd.y * CFG.stern * radius + right.y * side,
+                                pos.z - fwd.z * CFG.stern * radius + right.z * side,
+                                CFG.headSize * radius * headShare,
+                                CFG.width * radius * widthShare,
+                                lengthShare * radius)
+                        end
                     end
                 end
             end

@@ -452,108 +452,6 @@ local function factory(station, s)
     }
 end
 
---- What is known of the markets within reach: the best spreads first, then
---- every station whose book has been seen, with how stale the note is. Only
---- the system you are in is live, so this is memory, not a live feed -- which
---- is the point: you have to go and look.
----@param s number
----@return UILayoutGrid
-local function nearby(s)
-    local size = math.floor(14 * s)
-    local galaxy = LimitTheoryRedux.galaxy
-    local systemId = LimitTheoryRedux.currentSystemId or 1
-    local now = LimitTheoryRedux.simTime or 0
-    local rows = {
-        text(string.format("MARKETS WITHIN %d JUMPS        what was last seen of them",
-                MarketIntel:getRange()),
-            "TitilliumWebSemiBold", math.floor(13 * s), DIM),
-        UIComponent.Divider { color = RULE },
-    }
-
-    -- The news: market events within reach
-    local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
-    local news = {}
-    for _, e in ipairs(MarketEvents.events) do
-        local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
-        if j and j <= Config.game.marketEvents.newsRange then news[#news + 1] = { e = e, j = j } end
-    end
-    table.sort(news, function(a, b) return a.j < b.j end)
-    if #news > 0 then
-        rows[#rows + 1] = text("NEWS", "TitilliumWebSemiBold", math.floor(13 * s), ACCENT)
-        for _, n in ipairs(news) do
-            local e = n.e
-            local left = math.max(0, e.endsAt - now)
-            rows[#rows + 1] = Grid {
-                fixedHeight = math.floor(22 * s),
-                cells = { Grid.Fixed(300 * s), Grid.Fixed(480 * s), Grid.Fixed(200 * s) },
-                contents = {
-                    text(e.title .. (n.j == 0 and " (here)" or string.format(" (%d jump%s)", n.j, n.j == 1 and "" or "s")),
-                        "TitilliumWebSemiBold", size, e.factor > 1 and GOLD or GREEN),
-                    text(e.text, "TitilliumWeb", size, GREY),
-                    text(string.format("prices x%.1f  ·  %d min left", e.factor, math.ceil(left / 60)),
-                        "TitilliumWeb", size, WHITE, AlignHorizontal.Right),
-                }
-            }
-        end
-        rows[#rows + 1] = UIComponent.Divider { color = RULE }
-    end
-
-    local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 8)
-    if #spreads > 0 then
-        rows[#rows + 1] = text("BEST SPREADS", "TitilliumWebSemiBold", math.floor(13 * s), ACCENT)
-        for _, spread in ipairs(spreads) do
-            rows[#rows + 1] = Grid {
-                fixedHeight = math.floor(22 * s),
-                cells = { Grid.Fixed(COL_ITEM * s), Grid.Fixed(330 * s), Grid.Fixed(330 * s),
-                          Grid.Fixed(120 * s) },
-                contents = {
-                    text(spread.item.displayName, "TitilliumWeb", size, GREY),
-                    text(string.format("buy %d at %s, %s", spread.buyPrice, spread.buyAt.label,
-                        spread.buyAt.systemName), "TitilliumWeb", size, GOLD),
-                    text(string.format("sell %d at %s, %s", spread.sellPrice, spread.sellAt.label,
-                        spread.sellAt.systemName), "TitilliumWeb", size, GREEN),
-                    text(string.format("+%d a unit", spread.margin), "TitilliumWebSemiBold", size,
-                        WHITE, AlignHorizontal.Right),
-                }
-            }
-        end
-        rows[#rows + 1] = UIComponent.Divider { color = RULE }
-    end
-
-    local known = MarketIntel:nearby(galaxy, systemId, now)
-    if #known == 0 then
-        rows[#rows + 1] = text("No market has been seen yet. Dock at one.",
-            "TitilliumWeb", size, DIM)
-    end
-    for _, record in ipairs(known) do
-        local counted = 0
-        for _ in pairs(record.quotes) do counted = counted + 1 end
-        rows[#rows + 1] = Grid {
-            fixedHeight = math.floor(22 * s),
-            cells = { Grid.Fixed(300 * s), Grid.Fixed(240 * s), Grid.Fixed(180 * s),
-                      Grid.Fixed(180 * s) },
-            contents = {
-                text(string.format("%s, %s", record.label, record.systemName),
-                    "TitilliumWeb", size, GREY),
-                text(record.jumps == 0 and "this system"
-                    or string.format("%d jump%s away", record.jumps, record.jumps == 1 and "" or "s"),
-                    "TitilliumWeb", size, DIM),
-                text(string.format("%d goods quoted", counted), "TitilliumWeb", size, DIM),
-                text(record.jumps == 0 and "live" or MarketIntel.describeAge(record.age),
-                    "TitilliumWeb", size, record.jumps == 0 and ACCENT or DIM,
-                    AlignHorizontal.Right),
-            }
-        }
-    end
-
-    return Grid {
-        layoutType = GuiLayoutType.Vertical,
-        spacing = math.floor(2 * s),
-        cells = Grid.Fit(),
-        contents = rows
-    }
-end
-
 --- The Forces tab, at one of the player's outposts: launch a drone from the
 --- hangar, hire a mercenary, and give every unit in the system its order.
 ---@param s number
@@ -679,9 +577,9 @@ local function drawTab(station, W, H)
     elseif Station.tab == "bounties" and not owned and not (LimitTheoryRedux.docked and LimitTheoryRedux.docked.hideout) then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "factory" then
-        StationTabs.panelled("INDUSTRY", "blueprints, materials and jobs at this station", factory(station, s), W, H)
+        StationTabs.industry(station, W, H)
     elseif Station.tab == "nearby" then
-        StationTabs.panelled("MARKETS NEARBY", "what was last seen of them", nearby(s), W, H)
+        StationTabs.nearby(station, W, H)
     elseif Station.tab == "forces" and owned then
         StationTabs.panelled("YOUR FORCES", "drones and hired ships of this outpost", forces(s), W, H)
     else

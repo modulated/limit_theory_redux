@@ -776,7 +776,8 @@ function NpcSystem:update(dt)
                     top:onUpdate(record, self, dt)
                 end
                 if not pilot.docked then steer(record, dt, self.obstacles) end
-                record.labelEntry.label = record.label .. " · " .. pilot:getActivity()
+                -- Keep world labels clean (name / contract only; activity lives on the target/overview pane)
+                record.labelEntry.label = record.label
             end
         end
     end

@@ -196,7 +196,7 @@ function WeaponGenerator:generate(args)
         weapon.cooldown = args.cooldown or math.max(baseWeapon.cooldown,
             rng:getUniformRange(0.30, 0.42))
         weapon.interShotGap = effect.burst.gap
-        weapon.damagePerSecond = baseWeapon.damagePerSecond
+        weapon.damagePerSecond = baseWeapon.damagePerSecond * (args.damageMultiplier or 1.0)
     elseif args.family == Enums.Weapon.Family.Laser and args.variant == Enums.Weapon.Variant.LongCharge then
         assert(effect.kind == Enums.Weapon.Effect.Beam,
             "long-charge generation requires a beam base weapon")

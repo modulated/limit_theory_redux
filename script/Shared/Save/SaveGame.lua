@@ -238,6 +238,7 @@ function SaveGame.capture(game)
         wanted = require("Modules.NPC.Wanted"):snapshot(),
         stolen = require("Modules.Economy.Managers.StolenGoods"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
+        blueprints = require("Modules.Economy.Managers.PlayerBlueprints"):save(),
     }
 end
 
@@ -307,6 +308,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     -- Market events and the price history (an older save: none)
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
+    require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)
     require("Modules.NPC.Wanted"):restore(state.wanted)
     require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)

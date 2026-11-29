@@ -212,10 +212,14 @@ local function virtualSteering(shipEntity)
     flightCtrl:setTargetPitch(y)
 
     -- Within the dead zone (where "centred" is) the ship holds its heading;
-    -- the rate starts from 0 at its edge
-    local dead = cfg.stickDeadZone or 0.08
+    -- outside it, a gentle curve keeps small adjustments smooth while preserving
+    -- full turn rate at the rim.
+    local dead = cfg.stickDeadZone or 0.18
     if len < dead then return 0, 0 end
-    local k = (len - dead) / (1 - dead) / len
+    local mag = (len - dead) / (1 - dead)
+    local curve = cfg.stickCurve or 1.6
+    local shaped = mag ^ curve
+    local k = shaped / len
     return x * k, y * k
 end
 
@@ -227,7 +231,7 @@ function ShipFlightSystem:stick(shipEntity)
     local flightCtrl = shipEntity and shipEntity:get(ConstructComponents.ShipFlightControl)
     if not flightCtrl then return 0, 0, 0 end
     return flightCtrl:getTargetYaw() or 0, flightCtrl:getTargetPitch() or 0,
-        Config.game.shipFlight.stickDeadZone or 0.08
+        Config.game.shipFlight.stickDeadZone or 0.18
 end
 
 --- The stick back to the centre (the mouse handed to a panel, a new ship).
