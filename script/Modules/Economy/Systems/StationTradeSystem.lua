@@ -16,6 +16,25 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 ---@class StationTradeSystem
 local StationTradeSystem = {}
 
+--- The rebuild orders (Managers/Attrition), if the game has loaded them:
+--- parts a station wants on top of its usual target.
+---@return Attrition|nil
+local function attrition()
+    return package.loaded["Modules.Economy.Managers.Attrition"]
+end
+
+--- Extra units of an item a station wants for its rebuild orders.
+---@param station Entity
+---@param itemId integer
+---@return number
+local function wantedExtra(station, itemId)
+    local a = attrition()
+    if not a then return 0 end
+    local units = a:wanted(station, itemId)
+    if units <= 0 then return 0 end
+    return units * Config.game.attrition.targetBoost
+end
+
 --- What a station trades in: everything it can make, everything those
 --- recipes need, the ores of its system, plus a broader market catalog:
 ---   * Every station trades common refined minerals & Energy Cells so miners
@@ -36,6 +55,11 @@ local function tradedItems(station)
     local stockCmp = station:get(Economy.Stock)
     for _, row in ipairs(stockCmp and stockCmp:list() or {}) do
         traded[row.item.id] = true
+    end
+    -- The parts its rebuild orders want
+    local a = attrition()
+    for itemId in pairs(a and a:wantedItems(station) or {}) do
+        traded[itemId] = true
     end
 
     local isHub = station.isTradeHub == true
@@ -104,7 +128,7 @@ end
 function StationTradeSystem:targetStock(station, itemId)
     local cfg = Config.game.trade
     local target = book(station).target[itemId]
-    if target then return target end
+    if target then return target + wantedExtra(station, itemId) end
     local def = Items:getDefinition(itemId)
     local price = def and def.startEquilibriumPrice or cfg.defaultPrice
     return math.max(cfg.minTargetUnits, math.floor(cfg.targetValue / math.max(1, price)))
@@ -156,6 +180,8 @@ function StationTradeSystem:basePrice(station, itemId)
     local b = book(station)
     local target = b.target[itemId]
     if not target or target <= 0 then return base end
+    -- A rebuild order wants more of it than the shelves usually hold
+    target = target + wantedExtra(station, itemId)
     local stockCmp = station:get(Economy.Stock)
     local units = stockCmp and stockCmp:count(itemId) or 0
     -- Scarcity: 1 at the target, above it when short, below when flooded.
@@ -224,7 +250,10 @@ function StationTradeSystem:update(stations, dt)
                 for id, target in pairs(b.target) do
                     local ceiling = math.floor(target * cfg.importFloor)
                     local held = stockCmp:count(id)
-                    if not made[id] and held < ceiling then
+                    -- Not while a rebuild order wants it: the order would
+                    -- eat the trickle as it came, and what nobody brings is
+                    -- shipped in when the order gives up waiting (Attrition)
+                    if not made[id] and held < ceiling and wantedExtra(station, id) <= 0 then
                         local acc = (stockCmp.importAcc[id] or 0) + rate
                         local whole = math.floor(acc)
                         stockCmp.importAcc[id] = acc - whole
@@ -243,7 +272,7 @@ function StationTradeSystem:update(stations, dt)
                     -- target a second -- the same credits' worth of anything
                     -- -- not a share of the pile, so flooding a station with
                     -- one ore still drives its price down.
-                    local surplusFloor = target * cfg.exportAbove
+                    local surplusFloor = target * cfg.exportAbove + wantedExtra(station, id)
                     if held > surplusFloor and cfg.exportPerSecond > 0 then
                         local acc = (stockCmp.exportAcc[id] or 0) + target * cfg.exportPerSecond * dt
                         local whole = math.floor(acc)

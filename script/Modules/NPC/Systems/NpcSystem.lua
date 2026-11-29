@@ -644,8 +644,13 @@ end
 function NpcSystem:replenishOne()
     local level = self.level
     if not level or #self.places.gates == 0 then return end
+    -- A ship shot down is not replaced until its station has built it again
+    -- (Attrition); one that left through a gate is
+    local Attrition = require("Modules.Economy.Managers.Attrition")
+    local needsParts = Config.game.attrition and Config.game.attrition.respawnNeedsParts
     for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "trader", "miner", "security" }) do
-        if self:count(role) < (level.npcs[role] or 0) then
+        local building = needsParts and Attrition:open(role) or 0
+        if self:count(role) + building < (level.npcs[role] or 0) then
             local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
             self:spawnWithEscorts(role, self:near(gate.position, gate.radius * 3))
             return

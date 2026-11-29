@@ -12,6 +12,32 @@ goods leave the system and nothing in the game is any different for it. These
 are sinks a player can **see and act on**, roughly in the order worth building
 them.
 
+## Status
+
+Built (see `Config.game.attrition`, `Config.game.economy.hullPerPlating`):
+
+| Idea | Where | Try it |
+|---|---|---|
+| Attrition orders: a lawful ship shot down opens a rebuild order for its parts at a station, which raises its target for them, takes them from stock as they come, and pauses imports of them | `Modules/Economy/Managers/Attrition.lua`, `StationTradeSystem` (`wantedExtra`), `Meridian:onShipLost` | `economy-sim --combat 2` |
+| Respawns wait for the rebuild (or `maxWait`, when the rest is shipped in) | `NpcSystem:replenishOne` | `attrition.respawnNeedsParts` |
+| Repairs use the station's Armour Plating at its own valuation, dear without it | `Modules/Economy/Managers/Repairs.lua`, `Meridian:repairHull` | `economy-sim --repairs 2000` |
+| Procure contracts from real wants: rebuild parts first, then inputs a station is short of; delivered goods go on the station's shelves | `ContractBoard` (`stationWants`) | dock where a ship was lost |
+| The random "Pirate raids" event only in systems the player is not in | `marketEvents.kinds` (`offscreenOnly`) | |
+
+`luajit tools/economy-sim.lua --selftest` checks the orders, contracts and
+repairs end to end on one station.
+
+What the sim says (8 seeds, 24 h, Secure mix): at 2 losses an hour a system
+builds about a third of its ships from its own parts, and the parts it is
+short of roughly double what hauling pays (median ~2.8k to ~7k an hour). At 6
+an hour it builds almost none itself, and about one ship is out of service at
+any time. Without combat the incomes are unchanged.
+
+Not built yet: pirates are not rebuilt (no order; they arrive from outside), so
+there is no hideout supply line to cut; there is no "Rebuilding" panel on the
+station screen, only the news line and the contracts; the ledger is not
+saved, and an order still open when the player leaves is shipped in.
+
 ---
 
 ## 1. Attrition: what the fighting destroys has to be rebuilt  ★ start here
@@ -24,16 +50,17 @@ prices at random. Make it real instead.
 **The loop.**
 1. A ship dies (the kill paths in `States/App/Meridian.lua`, where the bounty is
    paid, and `NpcSystem` for NPC-on-NPC fights).
-2. Its owner's stations in that system get a **replacement order**: the hull
-   item plus each fitted module/weapon, by item, counted in a per-system
-   ledger (`SystemDemand`, new; shaped like `MarketEvents`).
+2. Its owner's stations in that system get a **replacement order**: the
+   parts its role takes (`attrition.losses`: steel, plating, weapons and
+   modules; NPC ships are not built from items, so this is the bill), counted
+   in a per-system ledger (`Attrition`).
 3. While an order is open, the station's **target** for those items goes up
    (not only its price). It then bids for volume, its own lines make more of
    them, and the order book shows the demand. A price-only factor, like
    `MarketEvents:liveFactor`, makes things dearer without anyone needing them.
-4. The station **consumes** the items as it rebuilds: a fixed rate drawn from
-   stock, like the export trickle, but going to a visible purpose. When the
-   order is filled, the ship respawns.
+4. The station **consumes** the items as it rebuilds: they are taken from
+   stock as they arrive. When the order is filled (and `buildSeconds` later),
+   the ship respawns.
 5. **Respawns wait for parts.** A security patrol lost in a fight comes back only
    once its station has rebuilt it. A system the player keeps supplied stays
    Secure; one starved of hulls slides toward Contested. Pirates work the same
@@ -47,7 +74,8 @@ off the order book. "Your forces destroyed X" now matters to the market as
 well as to the bounty.
 
 **Tuning hooks.**
-- `attrition.rebuildPerSecond`: how fast orders are consumed.
+- `attrition.buildSeconds` / `attrition.maxWait`: how long a ship takes to
+  build once it has every part, and how long it waits for them.
 - `attrition.targetBoost`: how far an order raises the target.
 - `attrition.maxOpen`: cap so a massacre does not lock a system.
 - `attrition.respawnNeedsParts` (bool): the gate in step 5.
@@ -126,14 +154,16 @@ reason rooted in the economy.
 
 ## Suggested order
 
-1. **Attrition ledger + target boost + consumption** (1, steps 1–4), and
-   `--combat` in `economy-sim`. Retire the random `raids` event, or keep it
-   only for systems the player is not in.
-2. **Repairs draw parts** (3, first row). Small change, constant sink.
-3. **Contracts from real demand** (4). Mostly wiring existing systems together.
-4. **Respawns wait for parts** (1, step 5). The big gameplay change; needs
-   the first three to be stable first.
-5. Salvage → recyclers (2), then upkeep, construction and waste as content.
+1. ✅ **Attrition ledger + target boost + consumption** (1, steps 1–4), and
+   `--combat` in `economy-sim`. The random `raids` event is kept only for
+   systems the player is not in.
+2. ✅ **Repairs draw parts** (3, first row): the player's repairs. NPC repairs
+   are not modelled.
+3. ✅ **Contracts from real demand** (4).
+4. ✅ **Respawns wait for parts** (1, step 5), for the lawful roles.
+5. Next: a "Rebuilding" panel on the station screen; pirates rebuilt at
+   hideouts (so their supply runs can be cut); salvage → recyclers (2); then
+   upkeep, construction and waste as content.
 
 Each step should come with a run of `tools/economy-sim.lua --seeds 8` before
 and after, so the incomes stay where `GameConfig.lua`'s trade note says they

@@ -494,7 +494,9 @@ Config.game = {
             { id = "famine", weight = 2, groups = { "Consumables" }, count = { 1, 2 },
               factor = { 1.8, 2.6 }, duration = { 600, 1500 },
               title = "Supply crisis in %s", text = "Stores running low: %s wanted at any price" },
-            { id = "raids", weight = 2, groups = { "Equipment" }, count = { 2, 3 },
+            -- Only in the systems the player is not in: in the live one the
+            -- real losses drive the demand for parts (`attrition`)
+            { id = "raids", weight = 2, groups = { "Equipment" }, count = { 2, 3 }, offscreenOnly = true,
               factor = { 1.4, 1.9 }, duration = { 900, 1800 },
               title = "Pirate raids around %s", text = "Security re-arming: %s in demand" },
             { id = "gasGlut", weight = 1, groups = { "Gases" }, count = { 1, 2 },
@@ -597,9 +599,53 @@ Config.game = {
         samples  = 90,
     },
 
+    -- What the fighting costs (Modules/Economy/Managers/Attrition.lua): a
+    -- lawful ship shot down opens a rebuild order at one of the system's
+    -- stations for the parts below. The station bids for them over the odds
+    -- and its lines make them, it takes them out of stock as they come in,
+    -- and the role's replacement waits until the ship is built (or until
+    -- `maxWait`, when the parts nobody brought are shipped in from outside).
+    -- Roles not listed (pirates) are not rebuilt here: they come from outside.
+    attrition = {
+        enabled       = true,
+        targetBoost   = 1.0,   -- a part still wanted counts this many times on top of the target
+        buildSeconds  = 60,    -- from the last part in to the ship out
+        maxWait       = 600,   -- seconds before the faction ships the rest in itself
+        maxOpen       = 8,     -- orders at once in a system; past it, losses are shipped in
+        respawnNeedsParts = true, -- a lost ship's replacement waits for its order
+        -- About 20k of parts for a patrol ship, 7-16k for the civilians
+        losses = {
+            security = {
+                { "Steel", 40 }, { "Armour Plating", 2 }, { "Ship Weapon, Pulse Turret", 2 },
+                { "Shield Capacitor", 1 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            mercenary = {
+                { "Steel", 20 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
+                { "Shield Capacitor", 1 },
+            },
+            trader = {
+                { "Steel", 60 }, { "Armour Plating", 1 }, { "Cargo Pod", 2 },
+                { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            miner = {
+                { "Steel", 40 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+            },
+            worker = {
+                { "Steel", 20 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+        },
+    },
+
     economy = {
         startingCredits = 1000,
-        hullRepairCost  = 2.0,   -- credits per point of hull; shields recharge free
+        hullRepairCost  = 2.0,   -- credits per point of hull where the station has no plating
+        -- Repairs are made of Armour Plating out of the docked station's
+        -- stock (Modules/Economy/Managers/Repairs.lua): this many hull points
+        -- a plate, at the station's own valuation of plating (dearer when it
+        -- is short). With none on its shelves it repairs at `hullRepairCost`
+        -- times `noPlatingMarkup` instead.
+        hullPerPlating  = 500,   -- ~2.3 credits a point at plating's usual price
+        noPlatingMarkup = 2.0,
         bountyIssuer    = "security",
         bounties        = { pirate = 600, pirateMerchant = 300, pirateScout = 200 },
         defaultBounty   = 250,   -- an outlaw of a role not listed
@@ -926,7 +972,11 @@ Config.game = {
             collateral = 2.0,           -- the deposit, times the reward
             time       = { base = 480, perJump = 360 },
         },
-        procure = { value = { 2000, 15000 }, premium = { 1.25, 1.6 }, time = { 720, 1500 } },
+        -- Procurement is the station's real wants: the parts of a ship it is
+        -- rebuilding (Attrition) first, at `rebuildPremium`, else an input it is
+        -- short of; only failing both a good its lines use at random
+        procure = { value = { 2000, 15000 }, premium = { 1.25, 1.6 }, time = { 720, 1500 },
+                    rebuildPremium = { 1.4, 1.8 } },
         mining = {
             units = { 20, 120 },
             localPremium = { 1.2, 1.35 }, rarePremium = { 1.6, 2.2 },

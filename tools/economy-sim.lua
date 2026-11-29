@@ -45,6 +45,15 @@
                          cut (factory.rentShare) leaves anything. It picks
                          the best of the schematics a new career owns
       --own-all          ...or of every schematic, as if all were bought
+      --combat N         N lawful ships shot down an hour, by role in the mix
+                         the Secure level spawns: each opens a rebuild order
+                         for its parts at a station (Config.game.attrition),
+                         which the station bids for and its lines make.
+                         Reports how many were built from parts the system
+                         supplied, how long a ship was out, and the parts used
+      --repairs P        P hull points an hour repaired at the first station
+                         (Repairs: its Armour Plating, else dear): what a point
+                         costs, and the plating it uses
       --seed N           the seed everything is drawn from (default 1)
       --seeds N          run N seeds (seed..seed+N-1) and report the spread of
                          the outcomes: income swings by a lot with which
@@ -69,6 +78,9 @@
                          Legacy's quantities were never balanced against the
                          item prices -- most recipes destroy value as written.
                          Prints the counts for res/data/recipes.toml, and stops.
+      --selftest         check the rebuild orders, the contracts they post and
+                         the repairs on one station, and stop (exit 1 on a
+                         failure)
       --help
 
   Read the summary for: lines that never ran (starved: their inputs have no
@@ -184,6 +196,10 @@ local ProductionSystem = require("Modules.Economy.Systems.ProductionSystem")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
 local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+-- Loaded, the stations want the parts of its rebuild orders (StationTradeSystem
+-- looks for it), as in the game
+local Attrition = require("Modules.Economy.Managers.Attrition")
+local Repairs = require("Modules.Economy.Managers.Repairs")
 
 ------------------------------------------------------------------------------
 -- Arguments
@@ -211,6 +227,8 @@ local args = {
     trader = false,
     prospector = false,
     crafter = false,
+    combat = 0,
+    repairs = 0,
     recipes = false,
     reprice = false,
     rebalance = false,
@@ -277,6 +295,9 @@ do
         elseif a == "--prospector" then args.prospector = true
         elseif a == "--crafter" then args.crafter = true
         elseif a == "--own-all" then args.ownAll = true
+        elseif a == "--combat" then args.combat = tonumber(nextArg())
+        elseif a == "--repairs" then args.repairs = tonumber(nextArg())
+        elseif a == "--selftest" then args.selftest = true
         elseif a == "--recipes" then args.recipes = true
         elseif a == "--rebalance" then
             args.rebalance = true
@@ -471,6 +492,113 @@ if args.recipes then
 end
 
 ------------------------------------------------------------------------------
+-- --selftest: the rebuild orders, the contracts they post and the repairs,
+-- end to end on one station (no engine)
+------------------------------------------------------------------------------
+
+if args.selftest then
+    local failed = 0
+        local function check(cond, msg)
+            if cond then out("ok    %s", msg) else failed = failed + 1 out("FAIL  %s", msg) end
+        end
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    package.loaded["Modules.NPC.Reputation"] = { modify = function() end }
+    local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+
+    local function FakeEntity(name)
+        local e = { name = name, comps = {} }
+        function e:add(c) self.comps[getmetatable(c)] = c return c end
+        function e:get(cls) return self.comps[cls] end
+        function e:isValid() return true end
+        return e
+    end
+    local rng = RNG.Create(5)
+    local station = FakeEntity("S1")
+    station:add(StockComponent())
+    station:add(WorkforceComponent(3))
+    ProductionSystem:assign(station, rng, true, {})
+    station:add(OrderBookComponent())
+    StationTradeSystem:stock(station, rng, {})
+    local stock = station:get(StockComponent)
+    local Items = require("Shared.Registries.Items")
+    local steel = Items:getByName("Steel")
+    local plating = Items:getByName("Armour Plating")
+    local turret = Items:getByName("Ship Weapon, Pulse Turret")
+
+    -- Empty the shelves of the security bill so the order has to wait
+    for _, e in ipairs(Attrition.bill("security")) do stock:remove(e.item.id, 1e9) end
+    local priceBefore = StationTradeSystem:basePrice(station, turret.id)
+    local targetBefore = StationTradeSystem:targetStock(station, turret.id)
+
+    Attrition:reset()
+    check(Attrition:lose("pirate", { station }) == nil, "pirates are not rebuilt here")
+    local order = Attrition:lose("security", { station }, "Security 1")
+    check(order ~= nil, "a lost patrol opens an order")
+    check(Attrition:open("security") == 1, "the role has one ship building")
+    check(Attrition:wanted(station, turret.id) == 2, "the station wants 2 pulse turrets")
+    check(StationTradeSystem:trades(station, turret.id), "the station deals in the parts now")
+    check(StationTradeSystem:targetStock(station, turret.id) == targetBefore + 2, "its target rises by what is wanted")
+    check(StationTradeSystem:basePrice(station, turret.id) >= priceBefore, "the part is valued at least as high")
+
+    -- Imports pause for wanted parts
+    StationTradeSystem:update({ station }, 600)
+    check(stock:count(turret.id) == 0, "no import trickle into a wanted part")
+
+    -- The board asks for the parts
+    local dock = { key = "s1", label = "S1", entity = station, faction = "trader" }
+    local game = { simTime = 0, currentSystemId = 1 }
+    local offer = ContractBoard:draw(game, dock, "procure")
+    check(offer and offer.rebuild, "procure offer comes from the rebuild order: " .. tostring(offer and offer.title))
+
+    -- Delivering it fills the order
+    local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+    PlayerCargo:reset()
+    local hold = PlayerCargo:get()
+    hold:setCapacity(nil)
+    hold:add(offer.itemId, offer.units)
+    ContractBoard:reset()
+    ContractBoard.contracts = { offer }
+    offer.issuerKey = "s1"
+    local ok, why = ContractBoard:deliver(game, dock, offer)
+    check(ok, "contract delivered" .. (why and (": " .. why) or ""))
+    Attrition:update(1)
+    check((order.needs[offer.itemId] or 0) == 0, "delivered parts went into the order")
+
+    -- Give it the rest and it builds after buildSeconds
+    for _, e in ipairs(Attrition.bill("security")) do stock:add(e.item.id, e.count) end
+    Attrition:update(1)
+    check(next(order.needs) == nil, "every part taken")
+    local done = Attrition:update(Config.game.attrition.buildSeconds + 1)
+    check(#done == 1 and not done[1].shippedIn, "built from local parts")
+    check(Attrition:open("security") == 0, "the replacement can come")
+    check(Attrition:wanted(station, turret.id) == 0, "nothing more wanted")
+
+    -- An order nobody supplies is shipped in after maxWait
+    for _, e in ipairs(Attrition.bill("trader")) do stock:remove(e.item.id, 1e9) end
+    Attrition:lose("trader", { station })
+    done = Attrition:update(Config.game.attrition.maxWait + 1)
+    check(#done == 1 and done[1].shippedIn, "an unsupplied order is shipped in at the deadline")
+
+    -- Repairs use plating, and get dear without it
+    stock:remove(plating.id, 1e9)
+    stock:add(plating.id, 2)
+    stock.platingCredit = 0
+    local q = Repairs:quote(station, 600)
+    check(q.platedPoints == 600 and q.plates == 2 and q.dearPoints == 0, "600 points from 2 plates")
+    Repairs:apply(station, 600)
+    check(stock:count(plating.id) == 0 and stock.platingCredit == 400, "plates used, 400 points of credit kept")
+    q = Repairs:quote(station, 1000)
+    check(q.platedPoints == 400 and q.dearPoints == 600, "credit covers 400, the rest dear")
+    check(q.cost == math.ceil(400 * q.perPoint + 600 * q.dearPerPoint), "cost adds up")
+    check(Repairs:affordable(station, 1000, 100) < 1000, "100 credits do not pay for 1000 points")
+    q = Repairs:quote(nil, 100)
+    check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
+
+    out(failed == 0 and "selftest: all passed" or string.format("selftest: %d FAILED", failed))
+    os.exit(failed == 0 and 0 or 1)
+end
+
+------------------------------------------------------------------------------
 -- Many seeds: run this same tool once per seed and gather the outcomes. What
 -- a system's stations happen to make swings the income by a lot, so one seed
 -- says little about a setting.
@@ -514,6 +642,8 @@ if args.seeds > 1 then
             row.idle = select(2, text:gsub("<%- idle %d+%% of the time: no inputs", "")) or 0
             row.bounds = tonumber(text:match("Pinned: (%d+)")) or 0
             row.level = tonumber(text:match("Price level: ([%d%.]+)")) or 0
+            row.rebuilt = tonumber(text:match("Rebuilt: (%d+)%%")) or 0
+            row.down = tonumber(text:match("; ([%d%.]+) ships out")) or 0
             rows[#rows + 1] = row
         end
         seed = seed + parallel
@@ -528,14 +658,14 @@ if args.seeds > 1 then
     end
     out("economy-sim: %d seeds, %d hours each", args.seeds, args.hours)
     out("")
-    out("    %6s %12s %12s %12s %8s %6s %7s %6s", "seed", "mining cr/h", "trading cr/h",
-        "crafting cr/h", "starved", "idle", "pinned", "level")
+    out("    %6s %12s %12s %12s %8s %6s %7s %6s %8s %6s", "seed", "mining cr/h", "trading cr/h",
+        "crafting cr/h", "starved", "idle", "pinned", "level", "rebuilt%", "down")
     for _, row in ipairs(rows) do
-        out("    %6d %12d %12d %12d %8d %6d %7d %6.2f", row.seed, row.mining, row.trading,
-            row.crafting, row.starved, row.idle, row.bounds, row.level)
+        out("    %6d %12d %12d %12d %8d %6d %7d %6.2f %8d %6.1f", row.seed, row.mining, row.trading,
+            row.crafting, row.starved, row.idle, row.bounds, row.level, row.rebuilt, row.down)
     end
     out("")
-    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level" }) do
+    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level", "rebuilt", "down" }) do
         local lo, mid, hi, mean = stat(field)
         out("    %-9s min %8.2f   median %8.2f   max %8.2f   mean %8.2f", field, lo, mid, hi, mean)
     end
@@ -544,7 +674,9 @@ if args.seeds > 1 then
     out("idle more than half the time mostly for want of inputs (a line idle")
     out("because its output is full is running as fast as its goods sell, which is")
     out("fine), `pinned` station items stuck at a scarcity")
-    out("bound most of the run, `level` the average price against equilibrium.")
+    out("bound most of the run, `level` the average price against equilibrium,")
+    out("`rebuilt%` the lost ships (--combat) built from the system's own parts")
+    out("rather than shipped in, `down` the ships out of service at any time.")
     os.exit(0)
 end
 
@@ -725,7 +857,7 @@ local function updateTrader(dt) withWallet(trader, function() updateTraderInner(
 
 --- Where goods come from and go to, in units, per item: the answer to "is
 --- this station living off its miners or off its imports?".
-local flows = { production = {}, imports = {}, mined = {}, trader = {} }
+local flows = { production = {}, imports = {}, mined = {}, trader = {}, rebuilt = {} }
 local function addFlow(bucket, itemId, units)
     if units == 0 then return end
     bucket[itemId] = (bucket[itemId] or 0) + units
@@ -1045,6 +1177,59 @@ for index, station in ipairs(stations) do
 end
 out("")
 
+--- The fighting: lawful ships lost at `--combat` an hour, by role in the
+--- mix the Secure level spawns (only roles that are rebuilt).
+local combat = { timer = 0, roles = {}, total = 0, lost = 0, downSeconds = 0 }
+if args.combat > 0 then
+    Attrition:reset()
+    local level = Config.game.hostility.levels[Config.game.hostility.homeLevel or 1]
+    for role, n in pairs(level and level.npcs or {}) do
+        if n > 0 and Attrition.rebuilds(role) then
+            combat.roles[#combat.roles + 1] = { role = role, weight = n }
+            combat.total = combat.total + n
+        end
+    end
+    table.sort(combat.roles, function(a, b) return a.role < b.role end)
+    combat.timer = 3600 / args.combat
+end
+
+---@param dt number
+local function updateCombat(dt)
+    if args.combat <= 0 or combat.total <= 0 then return end
+    combat.timer = combat.timer - dt
+    while combat.timer <= 0 do
+        combat.timer = combat.timer + 3600 / args.combat
+        local pick = rng:getUniformRange(0, combat.total)
+        local role = combat.roles[#combat.roles].role
+        for _, r in ipairs(combat.roles) do
+            pick = pick - r.weight
+            if pick <= 0 then role = r.role break end
+        end
+        combat.lost = combat.lost + 1
+        Attrition:lose(role, stations)
+    end
+    combat.downSeconds = combat.downSeconds + #Attrition.orders * dt
+end
+
+--- Repairs: a ship coming in every few minutes with `--repairs` an hour of
+--- damage between them.
+local repairs = { timer = 300, points = 0, cost = 0, plated = 0, dear = 0, plates = 0 }
+---@param dt number
+local function updateRepairs(dt)
+    if args.repairs <= 0 then return end
+    repairs.timer = repairs.timer - dt
+    if repairs.timer > 0 then return end
+    repairs.timer = repairs.timer + 300
+    local points = math.floor(args.repairs * 300 / 3600 + 0.5)
+    if points <= 0 then return end
+    local quote = Repairs:apply(stations[1], points)
+    repairs.points = repairs.points + points
+    repairs.cost = repairs.cost + quote.cost
+    repairs.plated = repairs.plated + quote.platedPoints
+    repairs.dear = repairs.dear + quote.dearPoints
+    repairs.plates = repairs.plates + quote.plates
+end
+
 if not quiet then
     local header = { string.format("%5s", "hour") }
     for index in ipairs(stations) do
@@ -1095,6 +1280,13 @@ while elapsed < totalSeconds do
     before = snapshot()
     StationTradeSystem:update(stations, step)
     record(flows.imports, before)
+    updateRepairs(step)
+    if args.combat > 0 then
+        updateCombat(step)
+        before = snapshot()
+        Attrition:update(step)
+        record(flows.rebuilt, before)
+    end
     -- The books: lapsed orders go, and each station re-posts its own as its
     -- stock moves
     local keys = {}
@@ -1248,7 +1440,7 @@ end
 out("")
 out("Where the goods came from, in units over the run (a negative number is")
 out("what was consumed or carried away)")
-out("    %-22s %12s %12s %12s %12s", "item", "produced", "imported", "mined", "hauled")
+out("    %-22s %12s %12s %12s %12s %12s", "item", "produced", "imp - exp", "mined", "hauled", "rebuilds")
 do
     local seen = {}
     for _, bucket in pairs(flows) do
@@ -1263,8 +1455,9 @@ do
         local imported = flows.imports[id] or 0
         local mined = flows.mined[id] or 0
         local hauled = flows.trader[id] or 0
-        if produced ~= 0 or imported ~= 0 or mined ~= 0 or hauled ~= 0 then
-            out("    %-22s %12d %12d %12d %12d", def.displayName, produced, imported, mined, hauled)
+        local rebuilt = flows.rebuilt[id] or 0
+        if produced ~= 0 or imported ~= 0 or mined ~= 0 or hauled ~= 0 or rebuilt ~= 0 then
+            out("    %-22s %12d %12d %12d %12d %12d", def.displayName, produced, imported, mined, hauled, rebuilt)
         end
     end
 end
@@ -1280,6 +1473,28 @@ out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour)",
         for _, miner in ipairs(miners) do units = units + miner.delivered end
         return units / args.hours
     end)())
+
+if args.combat > 0 then
+    local st = Attrition.stats
+    local closed = st.built + st.shippedIn
+    out("Combat: %d ships lost; %d rebuilt from parts the system supplied, %d shipped in after",
+        combat.lost, st.built, st.shippedIn)
+    out("        the wait (%d still building), on average %.0f s out; parts used worth %d",
+        #Attrition.orders, closed > 0 and st.buildSeconds / closed or 0, st.partsValue)
+    out("        Rebuilt: %.0f%% from the system's own parts; %.1f ships out at any time (%.0f credits/hour of parts)",
+        closed > 0 and 100 * st.built / closed or 0, combat.downSeconds / totalSeconds, st.partsValue / args.hours)
+    for _, order in ipairs(Attrition.orders) do
+        out("        building: %s at %s, short of %s", order.role, order.station.name, Attrition.describe(order))
+    end
+end
+
+if args.repairs > 0 then
+    out("Repairs: %d hull points for %d credits (%.2f a point; the old flat rate was %.2f);",
+        repairs.points, repairs.cost, repairs.points > 0 and repairs.cost / repairs.points or 0,
+        Config.game.economy.hullRepairCost)
+    out("        %d points from %d Armour Plating, %d patched dear for want of plating",
+        repairs.plated, repairs.plates, repairs.dear)
+end
 
 if args.crafter then
     if crafter.recipe then
@@ -1325,5 +1540,8 @@ out("Settings used: targetValue=%d priceSoftness=%d scarcity=%.2f..%.2f",
 out("               market: brokerFee=%.2f salesTax=%.2f stationMargin=%.2f orderShare=%.2f",
     Config.game.market.brokerFee, Config.game.market.salesTax,
     Config.game.market.stationMargin, Config.game.market.orderShare)
-out("               importPerSecond=%.2f importFloor=%.2f production.timeScale=%.1f",
-    cfg.importPerSecond, cfg.importFloor, Config.game.production.timeScale)
+out("               importPerSecond=%.2f importFloor=%.2f exportPerSecond=%.5f exportAbove=%.2f",
+    cfg.importPerSecond, cfg.importFloor, cfg.exportPerSecond, cfg.exportAbove)
+out("               production: timeScale=%.1f stationCrew=%d stockCeiling=%.1f",
+    Config.game.production.timeScale, Config.game.production.stationCrew,
+    Config.game.production.stockCeiling)

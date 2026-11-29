@@ -1,0 +1,258 @@
+local Items = require("Shared.Registries.Items")
+
+--- What the fighting costs the economy (Config.game.attrition).
+---
+--- A lawful ship shot down in the system the player is in opens a rebuild
+--- order at one of the system's stations: the parts its role takes to build
+--- again (`attrition.losses`, by role), counted out item by item. While the
+--- order is open:
+---
+---  * the station wants those parts on top of what it usually keeps
+---    (StationTradeSystem:targetStock asks `wanted`), so it trades them,
+---    bids for them over the odds and its own lines make more of them;
+---  * the parts are taken out of its stock as they arrive -- from its lines,
+---    from the player's sales and procure contracts, from anyone -- so the
+---    shelves stay short and the price stays up until the order is filled;
+---  * the role's replacement does not arrive (NpcSystem:replenishOne asks
+---    `open`) until the ship is built: a system the player keeps supplied
+---    gets its patrols back sooner.
+---
+--- The parts nobody brings are shipped in from outside after `maxWait`, so a
+--- system that cannot make a pulse turret is slow to recover, not lost.
+---
+--- Imports do not fill an order (StationTradeSystem imports only up to the
+--- usual target) and exports leave the wanted parts alone. The ledger is
+--- the live system's only: it goes with the system when the player leaves.
+---@class Attrition
+local Attrition = {
+    ---@type table[] the open orders, oldest first
+    orders = {},
+    nextId = 1,
+    ---@type table<table, table<integer, integer>> station -> itemId -> units still wanted
+    wantedAt = {},
+    stats = nil,
+}
+
+local function cfg() return Config.game.attrition end
+
+--- A new game, or a new system.
+function Attrition:reset()
+    self.orders = {}
+    self.nextId = 1
+    self.wantedAt = {}
+    self.stats = { opened = 0, built = 0, shippedIn = 0, partsValue = 0, buildSeconds = 0 }
+end
+Attrition:reset()
+
+--- What rebuilding a ship of a role takes: `{ item, count }` each, or nil
+--- for a role that is not rebuilt here (pirates come from outside).
+---@param role string
+---@return table[]|nil
+function Attrition.bill(role)
+    local c = cfg()
+    local losses = c and c.losses and c.losses[role]
+    if not losses then return nil end
+    local out = {}
+    for _, entry in ipairs(losses) do
+        local def = Items:getByName(entry[1])
+        if def then
+            out[#out + 1] = { item = def, count = entry[2] }
+        else
+            Log.Warn("Attrition: no item '%s' (Config.game.attrition.losses.%s)", tostring(entry[1]), role)
+        end
+    end
+    return #out > 0 and out or nil
+end
+
+--- Whether a destroyed ship of a role opens an order at all.
+---@param role string
+---@return boolean
+function Attrition.rebuilds(role)
+    local c = cfg()
+    return c ~= nil and c.enabled ~= false and c.losses ~= nil and c.losses[role] ~= nil
+end
+
+--- What one unit of an item is worth, for the stats and the contracts.
+local function valueOf(def)
+    return def.startEquilibriumPrice or Config.game.trade.defaultPrice
+end
+
+local function addWanted(self, station, itemId, units)
+    local at = self.wantedAt[station]
+    if not at then
+        at = {}
+        self.wantedAt[station] = at
+    end
+    local left = (at[itemId] or 0) + units
+    at[itemId] = left > 0 and left or nil
+end
+
+--- A ship of `role` was shot down: open its rebuild order at the station
+--- with the fewest open orders (the first such, so it is repeatable).
+---@param role string
+---@param stations Entity[] the system's NPC stations
+---@param label string|nil the lost ship's name, for the news
+---@return table|nil order
+function Attrition:lose(role, stations, label)
+    if not Attrition.rebuilds(role) then return nil end
+    local bill = Attrition.bill(role)
+    if not bill then return nil end
+    local best, fewest
+    for _, station in ipairs(stations or {}) do
+        if station:isValid() then
+            local n = 0
+            for _, order in ipairs(self.orders) do
+                if order.station == station then n = n + 1 end
+            end
+            if not fewest or n < fewest then best, fewest = station, n end
+        end
+    end
+    if not best then return nil end
+    -- Too many open at once: the rest are written off (shipped in at once),
+    -- so a massacre cannot lock a system's every ship out for good
+    if #self.orders >= cfg().maxOpen then
+        self.stats.shippedIn = self.stats.shippedIn + 1
+        return nil
+    end
+
+    local order = {
+        id = self.nextId, role = role, label = label, station = best,
+        needs = {}, items = {}, age = 0, buildLeft = nil, value = 0,
+    }
+    self.nextId = self.nextId + 1
+    for _, entry in ipairs(bill) do
+        if not order.needs[entry.item.id] then order.items[#order.items + 1] = entry.item end
+        order.needs[entry.item.id] = (order.needs[entry.item.id] or 0) + entry.count
+        order.value = order.value + valueOf(entry.item) * entry.count
+        addWanted(self, best, entry.item.id, entry.count)
+    end
+    self.orders[#self.orders + 1] = order
+    self.stats.opened = self.stats.opened + 1
+    -- It deals in the parts now: its book is made again with them
+    require("Modules.Economy.Systems.StationTradeSystem"):invalidate(best)
+    return order
+end
+
+--- Units of an item a station still wants for its open orders.
+---@param station Entity
+---@param itemId integer
+---@return integer
+function Attrition:wanted(station, itemId)
+    local at = self.wantedAt[station]
+    return at and at[itemId] or 0
+end
+
+--- Everything a station still wants: itemId -> units (do not change it).
+---@param station Entity
+---@return table<integer, integer>
+function Attrition:wantedItems(station)
+    return self.wantedAt[station] or {}
+end
+
+--- Open orders for a role: ships of it that cannot come back yet.
+---@param role string
+---@return integer
+function Attrition:open(role)
+    local n = 0
+    for _, order in ipairs(self.orders) do
+        if order.role == role then n = n + 1 end
+    end
+    return n
+end
+
+--- The open orders at a station (the docked screen, the contract board).
+---@param station Entity
+---@return table[]
+function Attrition:ordersAt(station)
+    local out = {}
+    for _, order in ipairs(self.orders) do
+        if order.station == station then out[#out + 1] = order end
+    end
+    return out
+end
+
+--- Whether an order has every part.
+local function complete(order)
+    return next(order.needs) == nil
+end
+
+--- Close an order: its station stops wanting what was left of it.
+local function close(self, index, shippedIn)
+    local order = table.remove(self.orders, index)
+    for itemId, units in pairs(order.needs) do
+        addWanted(self, order.station, itemId, -units)
+    end
+    order.needs = {}
+    if shippedIn then
+        self.stats.shippedIn = self.stats.shippedIn + 1
+    else
+        self.stats.built = self.stats.built + 1
+    end
+    self.stats.buildSeconds = self.stats.buildSeconds + order.age
+    order.shippedIn = shippedIn
+    if order.station:isValid() then
+        require("Modules.Economy.Systems.StationTradeSystem"):invalidate(order.station)
+    end
+    return order
+end
+
+--- Each step: the open orders take what parts their stations hold, and the
+--- ones with every part are built after `buildSeconds`. Returns the orders
+--- finished this step (`shippedIn` true for those that waited too long).
+---@param dt number real seconds
+---@return table[] finished
+function Attrition:update(dt)
+    local finished = {}
+    if dt <= 0 or #self.orders == 0 then return finished end
+    local Economy = require("Modules.Economy.Components")
+    local c = cfg()
+    local i = 1
+    while i <= #self.orders do
+        local order = self.orders[i]
+        order.age = order.age + dt
+        local station = order.station
+        if not station:isValid() then
+            -- The station went with its system: nothing to build at
+            finished[#finished + 1] = close(self, i, true)
+        else
+            local stock = station:get(Economy.Stock)
+            if stock then
+                for itemId, left in pairs(order.needs) do
+                    local taken = stock:remove(itemId, left)
+                    if taken > 0 then
+                        local def = Items:getDefinition(itemId)
+                        self.stats.partsValue = self.stats.partsValue + (def and valueOf(def) or 0) * taken
+                        addWanted(self, station, itemId, -taken)
+                        left = left - taken
+                        order.needs[itemId] = left > 0 and left or nil
+                    end
+                end
+            end
+            if complete(order) then
+                order.buildLeft = (order.buildLeft or c.buildSeconds) - dt
+            end
+            if complete(order) and order.buildLeft <= 0 then
+                finished[#finished + 1] = close(self, i, false)
+            elseif order.age >= c.maxWait then
+                finished[#finished + 1] = close(self, i, true)
+            else
+                i = i + 1
+            end
+        end
+    end
+    return finished
+end
+
+--- A word on an order's parts: "2 Armour Plating, 40 Steel".
+---@param order table
+---@return string
+function Attrition.describe(order)
+    local parts = {}
+    for _, def in ipairs(order.items) do
+        local left = order.needs[def.id]
+        if left then parts[#parts + 1] = string.format("%d %s", left, def.displayName) end
+    end
+    return table.concat(parts, ", ")
+end
+
+return Attrition

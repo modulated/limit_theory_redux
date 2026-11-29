@@ -99,6 +99,41 @@ local function stationNeeds(station)
     return out
 end
 
+--- What a station actually wants, most pressing first: the parts of the
+--- ships it is rebuilding (Attrition), then the inputs of its lines it is
+--- short of (under the import floor of its target). `{ item, units, rebuild }`.
+---@param station Entity|nil
+---@return table[]
+local function stationWants(station)
+    if not station or not station:isValid() then return {} end
+    local Attrition = require("Modules.Economy.Managers.Attrition")
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local Economy = require("Modules.Economy.Components")
+    local out, seen = {}, {}
+    for _, order in ipairs(Attrition:ordersAt(station)) do
+        for _, item in ipairs(order.items) do
+            local units = Attrition:wanted(station, item.id)
+            if units > 0 and not seen[item.id] then
+                seen[item.id] = true
+                out[#out + 1] = { item = item, units = units, rebuild = order }
+            end
+        end
+    end
+    local stock = station:get(Economy.Stock)
+    local floor = Config.game.trade.importFloor
+    for _, item in ipairs(stationNeeds(station)) do
+        if not seen[item.id] and stock then
+            local target = StationTradeSystem:targetStock(station, item.id)
+            local held = stock:count(item.id)
+            if held < target * floor then
+                seen[item.id] = true
+                out[#out + 1] = { item = item, units = math.max(1, math.floor(target - held)) }
+            end
+        end
+    end
+    return out
+end
+
 --- The ores there are (any system), and which this one has.
 local function oreChoices(game)
     local here = {}
@@ -166,15 +201,41 @@ function ContractBoard:draw(game, dock, kind)
         offer.title = string.format("Carry %d t of sealed cargo to %s%s", tonnes, d.label,
             d.jumps > 0 and (" in " .. systemName(game, d.systemId)) or "")
     elseif kind == "procure" then
-        local needs = stationNeeds(dock.entity)
-        if #needs == 0 then return nil end
-        local item = needs[r:getInt(1, #needs)]
+        -- What the station is really after, if anything: the first want not
+        -- already on the board
+        local taken = {}
+        local board = self.boards[dock.key]
+        for _, o in ipairs(board and board.offers or {}) do
+            if o.kind == "procure" then taken[o.itemId] = true end
+        end
+        local want
+        for _, w in ipairs(stationWants(dock.entity)) do
+            if not taken[w.item.id] then want = w break end
+        end
+        local item, units, premium
+        if want then
+            item = want.item
+            local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
+            -- No bigger than a large procurement, and never less than one
+            units = math.max(1, math.min(want.units, math.floor(c.procure.value[2] / math.max(1, price))))
+            premium = want.rebuild and between(r, c.procure.rebuildPremium) or between(r, c.procure.premium)
+            offer.rebuild = want.rebuild and true or nil
+            offer.title = want.rebuild
+                and string.format("Rebuilding a lost %s: bring %d %s here", want.rebuild.role, units, item.displayName)
+                or string.format("Short of %s: bring %d here", item.displayName, units)
+        else
+            local needs = stationNeeds(dock.entity)
+            if #needs == 0 then return nil end
+            item = needs[r:getInt(1, #needs)]
+            local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
+            units = math.max(1, math.floor(between(r, c.procure.value) / math.max(1, price)))
+            premium = between(r, c.procure.premium)
+            offer.title = string.format("Bring %d %s here", units, item.displayName)
+        end
         local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
-        local units = math.max(1, math.floor(between(r, c.procure.value) / math.max(1, price)))
         offer.itemId, offer.units = item.id, units
-        offer.reward = roundTo(units * price * between(r, c.procure.premium), 50)
+        offer.reward = roundTo(units * price * premium, 50)
         offer.duration = between(r, c.procure.time)
-        offer.title = string.format("Bring %d %s here", units, item.displayName)
     elseif kind == "mining" then
         local all, here = oreChoices(game)
         if #all == 0 then return nil end
@@ -362,6 +423,12 @@ function ContractBoard:deliver(game, dock, contract)
     need = need - hold:remove(contract.itemId, need)
     local _, hangar = onHand(dock, contract.itemId)
     if need > 0 and hangar then hangar:remove(contract.itemId, need) end
+    -- What was asked for here goes on the station's shelves (and into the
+    -- ship it is rebuilding): it is what the station wanted
+    if not ContractBoard.carries(contract.kind) and not dock.outpost and not dock.hideout
+        and dock.entity and dock.entity:isValid() then
+        require("Modules.Economy.Systems.StationTradeSystem"):deliver(dock.entity, contract.itemId, contract.units)
+    end
     PlayerWallet:add(contract.reward + (contract.collateral or 0),
         string.format("%s contract", KIND_NAMES[contract.kind]))
     -- A smuggler works for the pirates who hired them, not the receiving station
