@@ -4,6 +4,12 @@ local Items = require("Shared.Registries.Items")
 --- What a station or a ship is holding: units per item id, with an optional
 --- capacity in mass (a ship's hold; a station's store is unlimited).
 ---
+--- Some of the units of an item may be hot (stolen: StolenGoods): lots of
+--- `{ units, coolsAt }` kept with the store they are in, never more than
+--- the store holds. Taking goods out takes the clean ones first; a move to
+--- another store (`moveTo`) carries the hot ones with it, first. A lot past
+--- its time is clean again.
+---
 --- This is the plain store the trade and production systems move goods
 --- through. `InventoryComponent` is the other one, which holds an `Entity`
 --- per item for the order-book marketplace; a hold of 4,000 units of ore
@@ -95,6 +101,120 @@ function StockComponent:remove(itemId, units)
     if units <= 0 then return 0 end
     held = held - units
     self.units[itemId] = held > 0 and held or nil
+    -- Clean units went first: the hot ones go only once nothing else is left
+    self:clampHot(itemId)
+    return units
+end
+
+------------------------------------------------------------------------------
+-- Hot (stolen) units
+
+--- Mark `units` of what is held of an item as hot until `coolsAt`.
+---@param itemId integer
+---@param units integer
+---@param coolsAt number the game clock
+function StockComponent:addHot(itemId, units, coolsAt)
+    units = math.floor(units or 0)
+    if units <= 0 then return end
+    self.hot = self.hot or {}
+    local lots = self.hot[itemId] or {}
+    self.hot[itemId] = lots
+    lots[#lots + 1] = { units = units, coolsAt = coolsAt }
+    table.sort(lots, function(a, b) return a.coolsAt < b.coolsAt end)
+    self:clampHot(itemId)
+end
+
+--- Drop lots that have cooled (with `now`) and keep the hot units within
+--- what is held, dropping those nearest to cooling first.
+---@param itemId integer
+---@param now number|nil
+function StockComponent:clampHot(itemId, now)
+    local lots = self.hot and self.hot[itemId]
+    if not lots then return end
+    if now then
+        for i = #lots, 1, -1 do
+            if lots[i].coolsAt <= now then table.remove(lots, i) end
+        end
+    end
+    local total = 0
+    for _, lot in ipairs(lots) do total = total + lot.units end
+    local excess = total - (self.units[itemId] or 0)
+    local i = 1
+    while excess > 0 and lots[i] do
+        local k = math.min(excess, lots[i].units)
+        lots[i].units = lots[i].units - k
+        excess = excess - k
+        if lots[i].units <= 0 then table.remove(lots, i) else i = i + 1 end
+    end
+    if #lots == 0 then self.hot[itemId] = nil end
+end
+
+--- How many units of an item here are hot now.
+---@param itemId integer
+---@param now number|nil the game clock (nil: lots are not aged)
+---@return integer
+function StockComponent:hotCount(itemId, now)
+    if not (self.hot and self.hot[itemId]) then return 0 end
+    self:clampHot(itemId, now)
+    local n = 0
+    for _, lot in ipairs(self.hot[itemId] or {}) do n = n + lot.units end
+    return n
+end
+
+--- When the last hot unit of an item here cools, or nil.
+function StockComponent:hotUntil(itemId, now)
+    if self:hotCount(itemId, now) <= 0 then return nil end
+    local lots = self.hot[itemId]
+    return lots[#lots].coolsAt
+end
+
+--- Take out hot units first (confiscation, the fence): how many went, and
+--- how many of them were hot.
+---@return integer removed, integer hotRemoved
+function StockComponent:removeHotFirst(itemId, units, now)
+    local hot = self:hotCount(itemId, now)
+    local lots = self.hot and self.hot[itemId]
+    local hotTaken = math.min(units, hot)
+    -- The hot lots shrink first (furthest from cooling first) ...
+    local left = hotTaken
+    for i = #(lots or {}), 1, -1 do
+        if left <= 0 then break end
+        local k = math.min(left, lots[i].units)
+        lots[i].units = lots[i].units - k
+        left = left - k
+        if lots[i].units <= 0 then table.remove(lots, i) end
+    end
+    if lots and #lots == 0 then self.hot[itemId] = nil end
+    -- ... then the units themselves go
+    local removed = self:remove(itemId, units)
+    return removed, math.min(hotTaken, removed)
+end
+
+--- Move units of an item to another store, hot ones first and still hot
+--- there (to the same time). As many as fit.
+---@param to StockComponent
+---@return integer moved
+function StockComponent:moveTo(to, itemId, units, now)
+    units = math.min(math.floor(units or 0), self:count(itemId))
+    if units <= 0 then return 0 end
+    units = math.min(units, to:getRoomFor(itemId))
+    if units <= 0 then return 0 end
+    -- The lots that go, furthest from cooling first
+    self:hotCount(itemId, now)
+    local going, left = {}, units
+    local lots = self.hot and self.hot[itemId] or {}
+    for i = #lots, 1, -1 do
+        if left <= 0 then break end
+        local k = math.min(left, lots[i].units)
+        going[#going + 1] = { units = k, coolsAt = lots[i].coolsAt }
+        lots[i].units = lots[i].units - k
+        left = left - k
+        if lots[i].units <= 0 then table.remove(lots, i) end
+    end
+    if self.hot and lots and #lots == 0 then self.hot[itemId] = nil end
+    self:remove(itemId, units)
+    to:add(itemId, units)
+    for _, lot in ipairs(going) do to:addHot(itemId, lot.units, lot.coolsAt) end
     return units
 end
 
@@ -109,6 +229,7 @@ end
 function StockComponent:set(itemId, units)
     units = math.floor(units or 0)
     self.units[itemId] = units > 0 and units or nil
+    self:clampHot(itemId)
 end
 
 --- Every item held, as a list of `{ item = ItemDefinition, units = integer }`,
@@ -139,6 +260,7 @@ end
 
 function StockComponent:clear()
     self.units = {}
+    self.hot = nil
 end
 
 return StockComponent

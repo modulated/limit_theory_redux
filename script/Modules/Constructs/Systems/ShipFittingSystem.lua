@@ -80,6 +80,8 @@ function ShipFittingSystem:computeStats(ship)
         [Stat.SignatureAccuracy] = 1,
         -- No jump drive, no reach
         [Stat.JumpRange] = 0,
+        -- No smuggler's hold, nothing hidden from a scan
+        [Stat.HiddenCargo] = 0,
     }
 
     -- Every fitting's adds first, then every scale, so the order modules were

@@ -579,6 +579,8 @@ Config.game = {
         contrabandSell = 0.85,
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
+        -- Fittings the fence sells, into the hangar, at their base price
+        fittings       = { "Smuggler's Hold", "Smuggler's Hold, Large" },
         bribeFactor    = 2.0,
         weights        = { raid = 3, hit = 2, smuggle = 3 },
         raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },

@@ -326,9 +326,15 @@ end
 
 --- How many of an item the player has here: the hold and this station's
 --- hangar.
-local function onHand(dock, itemId)
+--- With `clean`, stolen (hot) units do not count: a lawful station's
+--- procurement takes no stolen goods (and the clean ones go first).
+local function onHand(dock, itemId, clean, now)
     local hangar = dock and dock.key and PlayerFactories:hangar(dock.key)
-    return PlayerCargo:get():count(itemId) + (hangar and hangar:count(itemId) or 0), hangar
+    local function n(store)
+        if not store then return 0 end
+        return store:count(itemId) - (clean and store:hotCount(itemId, now) or 0)
+    end
+    return n(PlayerCargo:get()) + n(hangar), hangar
 end
 
 --- Whether a contract can be handed in at this station.
@@ -346,7 +352,10 @@ function ContractBoard:canDeliver(game, dock, contract)
     elseif dock.key ~= contract.issuerKey then
         return false, "deliver at " .. (contract.issuerLabel or "?")
     end
-    local have = onHand(dock, contract.itemId)
+    -- Goods asked for by a lawful station must be clean; what a courier or a
+    -- smuggler carries is what was handed over
+    local clean = not ContractBoard.carries(contract.kind) and dock.faction ~= "pirate"
+    local have = onHand(dock, contract.itemId, clean, game.simTime or 0)
     if have < contract.units then return false, string.format("%d of %d on hand", have, contract.units) end
     return true
 end
@@ -357,11 +366,18 @@ end
 function ContractBoard:deliver(game, dock, contract)
     local ok, why = self:canDeliver(game, dock, contract)
     if not ok then return false, why end
+    -- From the hold, then the hangar here; for a lawful station only the
+    -- clean units of each (a store gives its clean ones first)
+    local clean = not ContractBoard.carries(contract.kind) and dock.faction ~= "pirate"
+    local now = game.simTime or 0
     local need = contract.units
-    local hold = PlayerCargo:get()
-    need = need - hold:remove(contract.itemId, need)
     local _, hangar = onHand(dock, contract.itemId)
-    if need > 0 and hangar then hangar:remove(contract.itemId, need) end
+    for _, store in ipairs({ PlayerCargo:get(), hangar or false }) do
+        if store and need > 0 then
+            local can = store:count(contract.itemId) - (clean and store:hotCount(contract.itemId, now) or 0)
+            need = need - store:remove(contract.itemId, math.min(need, can))
+        end
+    end
     PlayerWallet:add(contract.reward + (contract.collateral or 0),
         string.format("%s contract", KIND_NAMES[contract.kind]))
     -- A smuggler works for the pirates who hired them, not the receiving station

@@ -35,7 +35,10 @@
 #                  signatureRange, signatureAccuracy (hunting: how far off a
 #                  ship's signature shows, and how closely it is placed),
 #                  jumpRange (add: the jump drive's reach, in shares of the
-#                  galaxy's radius)
+#                  galaxy's radius), hiddenCargo (add: tonnes of the hold a
+#                  security scan cannot see)
+#   blackMarket    true for a fitting only the pirate hideouts' fences sell,
+#                  made by no recipe (Config.game.hideouts.fittings)
 #   prize          true for a bounty prize (the Mk II variants): won from
 #                  bounty targets' wrecks or bought with commendations, made
 #                  by no recipe (Config.game.bounties)
@@ -382,4 +385,23 @@ size = "SM"
 description = "Cuts ore faster: shorter cycles, more a cycle."
 tool = { kind = "mining", cycle = 5, units = 3 }
 
-# The next free module id: 37
+[[module]]
+id = 37
+name = "Smuggler's Hold"
+item = "Smuggler's Hold"
+blackMarket = true
+slot = "module"
+description = "A shielded compartment: 40 t of the hold a security scan does not see."
+effects.add = { hiddenCargo = 40 }
+
+[[module]]
+id = 38
+name = "Smuggler's Hold, Large"
+item = "Smuggler's Hold, Large"
+blackMarket = true
+slot = "module"
+class = "L"
+description = "A false bulkhead the length of the hold: 250 t a scan does not see, and a little less room."
+effects.add = { hiddenCargo = 250, cargoMass = -150 }
+
+# The next free module id: 39

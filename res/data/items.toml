@@ -879,4 +879,24 @@ mass = 1
 energy_density = 1
 price = 1600
 
-# The next free item id: 98
+# --------------------------------------------------------------------------
+# Smugglers' fittings: sold by the pirate hideouts' fences, made nowhere.
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 98
+name = "Smuggler's Hold"
+group = "Equipment"
+mass = 60
+energy_density = 4
+price = 6500
+
+[[item]]
+id = 99
+name = "Smuggler's Hold, Large"
+group = "Equipment"
+mass = 240
+energy_density = 4
+price = 22000
+
+# The next free item id: 100

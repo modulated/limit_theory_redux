@@ -3573,15 +3573,18 @@ function LimitTheoryRedux:updateScans(dt)
     scanner.scannedAt = now
     self.scan = nil
     local hold = PlayerCargo:get()
-    local found = StolenGoods:findIn(hold, now)
+    -- A smuggler's hold hides what it can
+    local found, concealed = StolenGoods.scan(hold, now, self:fitStat("hiddenCargo", 0))
     if #found == 0 then
-        self:notify("Scan clean.", { 0.6, 0.9, 1.0 })
+        self:notify(#concealed > 0 and ("Scan clean. Your smuggler's hold kept " .. LootSystem.describe(concealed)
+            .. " out of sight.") or "Scan clean.", { 0.6, 0.9, 1.0 })
         return
     end
     local taken, contraband = {}, false
     for _, f in ipairs(found) do
-        local units = hold:remove(f.itemId, f.units)
-        if f.contraband then contraband = true else StolenGoods:consume(f.itemId, units) end
+        -- Only the illegal units: the hot ones (contraband is all illegal)
+        local units = f.contraband and hold:remove(f.itemId, f.units) or hold:removeHotFirst(f.itemId, f.units, now)
+        if f.contraband then contraband = true end
         taken[#taken + 1] = { id = f.itemId, units = units }
     end
     Wanted:crime(contraband and "contraband" or "stolen")
@@ -4005,7 +4008,6 @@ function LimitTheoryRedux:resetGalaxy()
     BountyBoard:reset()
     ContractBoard:reset()
     Wanted:reset()
-    StolenGoods:reset()
     self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game
@@ -4972,7 +4974,8 @@ function LimitTheoryRedux:updateLoot(dt)
     for _, event in ipairs(LootSystem:update(dt, shipPos, PlayerCargo:get(), self.simTime or 0)) do
         -- Taken from a lawful ship: hot for a while
         if event.hot then
-            for _, t in ipairs(event.taken or {}) do StolenGoods:add(t.id, t.units, self.simTime or 0) end
+            local hold = PlayerCargo:get()
+            for _, t in ipairs(event.taken or {}) do StolenGoods.mark(hold, t.id, t.units, self.simTime or 0) end
         end
         self:notify(event.text, event.color)
     end
@@ -6501,7 +6504,6 @@ function LimitTheoryRedux:onStateSim(data)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
     self:updateWanted(dt)
-    StolenGoods:update(self.simTime or 0)
     self:updateScans(dt)
     -- Contracts run out; targets elsewhere may move on
     for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end
