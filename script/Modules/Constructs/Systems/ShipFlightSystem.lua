@@ -190,7 +190,7 @@ end
 --- is *is* the turn rate. Centred, the ship flies straight; it stays where
 --- it was left, so the same place always means the same turn. Nothing reads
 --- the OS cursor, so a confined cursor or a remote desktop cannot wedge it.
---- The HUD shows the stick (LimitTheoryRedux's flight HUD).
+--- The HUD shows the stick (Meridian's flight HUD).
 ---@param shipEntity Entity
 ---@return number yaw
 ---@return number pitch

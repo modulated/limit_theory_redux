@@ -2,7 +2,7 @@
 --- convention, and the HUD cases they are for (integrity rings, a curved
 --- speed tape that fades towards its ends, with a dark halo on a bright
 --- background and a pointed speed tag). All HmGui, no DrawEx.
---- Run: `./bin/ltr.exe HmGuiShapes` (capture with LTHEORY_CAPTURE).
+--- Run: `./bin/ltr.exe HmGuiShapes` (capture with MERIDIAN_CAPTURE).
 local Test = require('States.Application')
 
 function Test:getTitle() return 'HmGui Shapes' end

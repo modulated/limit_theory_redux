@@ -54,7 +54,7 @@ local function drawButton(key, label, active)
 end
 
 function MenuBarPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
         or game.docked or game.hudHidden or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
         return

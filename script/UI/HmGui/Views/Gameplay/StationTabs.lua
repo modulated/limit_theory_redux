@@ -52,7 +52,7 @@ local state = {
 }
 StationTabs.state = state
 
-local function game() return LimitTheoryRedux end
+local function game() return Meridian end
 local function stationKey()
     local dock = game().docked
     return dock and dock.key or nil

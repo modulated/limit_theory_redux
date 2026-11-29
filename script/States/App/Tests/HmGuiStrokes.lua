@@ -3,7 +3,7 @@
 --- and its look (core, glow, shade, dark halo) set from Lua. Ends with the
 --- curved speed tape of `HmGuiShapes` (25 wedges) next to the same tape built
 --- from 5 strokes.
---- Run: `./bin/ltr.exe HmGuiStrokes` (capture with LTHEORY_CAPTURE).
+--- Run: `./bin/ltr.exe HmGuiStrokes` (capture with MERIDIAN_CAPTURE).
 local Test = require('States.Application')
 
 function Test:getTitle() return 'HmGui Strokes' end

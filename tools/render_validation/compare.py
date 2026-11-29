@@ -6,8 +6,8 @@
 
 `--reference` compares against another capture directory instead of the
 baseline, e.g. the captures of a reference build of an earlier commit (run
-`capture.py` for it with its own `LTHEORY_EXE`, working tree and
-`LTHEORY_VALIDATION_ARTIFACT_DIR`).
+`capture.py` for it with its own `MERIDIAN_EXE`, working tree and
+`MERIDIAN_VALIDATION_ARTIFACT_DIR`).
 
 Per image: RMSE (0-255, RGB), max abs diff, % of pixels whose max channel diff
 exceeds --pixel-threshold. Exit 1 if RMSE > --max-rmse or bad pixels >
@@ -24,7 +24,7 @@ from PIL import Image, ImageChops
 
 workdir = Path(__file__).resolve().parents[2]
 artifact_dir = Path(
-    os.environ.get("LTHEORY_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")
+    os.environ.get("MERIDIAN_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")
 )
 baseline_dir = Path(__file__).resolve().parent / "baseline"
 sys.path.insert(0, str(Path(__file__).resolve().parent))

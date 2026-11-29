@@ -18,7 +18,7 @@ edits `res/shader/fragment/material/planet.glsl` after the scene is up:
 
 and the logs must show the reloads and no `ERROR`/panic lines. The shader file is
 restored at the end, also on failure. Needs Pillow. Override the binary with
-`LTHEORY_EXE`. Exit code 0 means pass.
+`MERIDIAN_EXE`. Exit code 0 means pass.
 """
 import math
 import os
@@ -35,7 +35,7 @@ from PIL import Image, ImageChops
 
 backend = launch.check_backend(sys.argv[1] if len(sys.argv) > 1 else "wgpu")
 workdir = Path(__file__).resolve().parents[2]
-artifact_dir = Path(os.environ.get("LTHEORY_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")) / "hot_reload"
+artifact_dir = Path(os.environ.get("MERIDIAN_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")) / "hot_reload"
 target_dir = Path(os.environ.get("CARGO_TARGET_DIR", workdir / "target"))
 exe = launch.exe(target_dir)
 shader = workdir / "res" / "shader" / "fragment" / "material" / "planet.glsl"
@@ -72,7 +72,7 @@ def capture(mode, original):
     log_path = artifact_dir / f"{mode}.log"
     png.unlink(missing_ok=True)
     env = os.environ.copy()
-    env.update(LTHEORY_CAPTURE=str(png), LTHEORY_CAPTURE_FRAME=FRAME)
+    env.update(MERIDIAN_CAPTURE=str(png), MERIDIAN_CAPTURE_FRAME=FRAME)
     launch.prepare_env(env, backend)
     with log_path.open("w", encoding="utf-8", newline="") as log:
         proc = subprocess.Popen([str(exe), "-e", "./script/Main.lua", "PlanetScene"],

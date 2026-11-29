@@ -10,7 +10,7 @@
 --         class | numpad + - size | numpad * / duration | numpad . freeze
 --         numpad 4 6 (held) scrub | numpad 0 clear | F5 reload shaders
 --         Escape pause menu
-local Game = require('States.App.LTheoryRedux')
+local Game = require('States.App.Meridian')
 
 Game.autostartScenario = require('Config.Scenarios').find('ExplosionShowcase')
 Game.autostartSeed = 1 -- the same scene every run (B for another)

@@ -10,7 +10,7 @@
 -- Keys:   F6 capital AI on/off | F7 fire mode, volley / sequence (AI off)
 --         F9 hold the trigger (AI off) | R reset the drones
 --         B regenerate (resets the drones too) | Escape pause menu
-local Game = require('States.App.LTheoryRedux')
+local Game = require('States.App.Meridian')
 
 Game.autostartScenario = require('Config.Scenarios').find('WeaponTestbed')
 Game.autostartSeed = 1 -- the same scene every run (B for another)

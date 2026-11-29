@@ -18,7 +18,7 @@ local ShipActions        = require("Input.ActionBindings.ShipActions")
 ---   travelDrive the travel drive overlay (ring + star streaks)
 ---   dust        space dust streaking past (SpaceDustEntity)
 ---
---- The game enables it for every game (LTheoryRedux:setupScenario) and
+--- The game enables it for every game (Meridian:setupScenario) and
 --- disables it when the game ends (destroyScene). Which cues run and how
 --- strong comes from Settings > Graphics > Speed Effects (GameState.render,
 --- see SETTING_KEYS), read every frame; the Speed Feel Test scenario puts a

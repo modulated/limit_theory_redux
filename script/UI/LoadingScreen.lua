@@ -8,7 +8,7 @@ local DrawEx = require("UI.DrawEx")
 --- it, and `finish` fades it out over the new scene. It is drawn over
 --- everything, menu or game (`draw`), and timed in real time, not the game's.
 ---
---- The build runs a stage a frame (LimitTheoryRedux:runBuild, a coroutine):
+--- The build runs a stage a frame (Meridian:runBuild, a coroutine):
 --- each stage says what it is and how far along the whole that is
 --- (`stage`), which hands the frame back, so the screen keeps moving and the
 --- bar follows the real work. It eases toward the stage reached and creeps

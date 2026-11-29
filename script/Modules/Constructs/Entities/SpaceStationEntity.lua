@@ -26,6 +26,6 @@ return function(seed, meshes, stats)
             stats and stats.defense.shieldRegen
         ),
         -- Its store, its market and the hands that work it are added by the
-        -- game state when it places the station (LTheoryRedux:spawnStations)
+        -- game state when it places the station (Meridian:spawnStations)
         Economy.Stock())
 end

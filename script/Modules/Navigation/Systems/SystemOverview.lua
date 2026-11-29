@@ -303,7 +303,7 @@ end
 ------------------------------------------------------------------------------
 
 --- Rebuild the list if it is time.
----@param game table the game state (LimitTheoryRedux)
+---@param game table the game state (Meridian)
 ---@param dt number
 ---@param force boolean|nil rebuild now regardless of the timer
 function SystemOverview:update(game, dt, force)
@@ -367,7 +367,7 @@ function SystemOverview:refresh(game)
 
     -- Ships in flight
     -- Ships, through the sensors: beyond their range, a signature at a rough
-    -- place, unnamed (LimitTheoryRedux:mapNpcs)
+    -- place, unnamed (Meridian:mapNpcs)
     for _, npc in ipairs(game.mapNpcs and game:mapNpcs() or {}) do
         local pos, radius = placeOf(npc.entity)
         if npc.signature then

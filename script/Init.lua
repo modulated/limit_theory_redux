@@ -20,14 +20,14 @@ lfs = require('lfs_ffi')
     the main thread's largest cost (doc/engine/parallel-recording.md), so
     the JIT is the default again, on every platform.
 
-    Set LTHEORY_JIT=0 to turn it off (to compare, or to tell a JIT bug from
+    Set MERIDIAN_JIT=0 to turn it off (to compare, or to tell a JIT bug from
     a script bug). If Apple Silicon turns out to still stall with the JIT
     on, measure it with the profiler before turning it off here again.
 
     Relevant context:
     * https://github.com/LuaJIT/LuaJIT/issues/285
 ]]
-if jit and os.getenv("LTHEORY_JIT") == "0" then
+if jit and os.getenv("MERIDIAN_JIT") == "0" then
     jit.off()
 end
 

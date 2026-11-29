@@ -6,9 +6,9 @@ local Paused = UICore.View {
 ---@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 
--- NOTE: Escape handling is owned by LimitTheoryRedux:onInput (single
+-- NOTE: Escape handling is owned by Meridian:onInput (single
 -- toggle point); the Paused view only provides the buttons. Pausing and the
--- cursor are owned by LimitTheoryRedux too (open/closePauseMenu), so
+-- cursor are owned by Meridian too (open/closePauseMenu), so
 -- switching to the Controls, Options or save screens and back doesn't
 -- unpause the game.
 --
@@ -16,14 +16,14 @@ local ResponsiveSize = require("Types.ResponsiveSize")
 -- focus (lit like a hovered button), Enter chooses it.
 
 local ENTRIES = {
-    { title = "Return to Game", run = function() LimitTheoryRedux:closePauseMenu() end },
-    { title = "Save Game", run = function() LimitTheoryRedux:openSaveSlots("save") end },
-    { title = "Load Game", run = function() LimitTheoryRedux:openSaveSlots("load") end },
-    { title = "Options", run = function() LimitTheoryRedux:openSettings() end },
-    { title = "Controls", run = function() LimitTheoryRedux:openControls() end },
-    { title = "Back to Main Menu", run = function() LimitTheoryRedux:returnToMainMenu() end },
+    { title = "Return to Game", run = function() Meridian:closePauseMenu() end },
+    { title = "Save Game", run = function() Meridian:openSaveSlots("save") end },
+    { title = "Load Game", run = function() Meridian:openSaveSlots("load") end },
+    { title = "Options", run = function() Meridian:openSettings() end },
+    { title = "Controls", run = function() Meridian:openControls() end },
+    { title = "Back to Main Menu", run = function() Meridian:returnToMainMenu() end },
     -- Run the pre-exit operations, then exit
-    { title = "Exit", run = function() LimitTheoryRedux:exit() end },
+    { title = "Exit", run = function() Meridian:exit() end },
 }
 
 --- The entry the keyboard is on.

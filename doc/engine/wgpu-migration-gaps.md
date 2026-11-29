@@ -21,7 +21,7 @@ could be modernized now that wgpu is in the picture. Appended as found.
     (`copy_texture_to_buffer`, `map_async`), for any texture kind, mip level, cube face or volume layer and for the
     backbuffer; the rows are unpadded and converted to the requested `TexFormat` on the render thread (`R32F` and
     `RGBA32F` live in RGBA16F textures, the surface may be BGRA). Sync polls the device until the buffer is mapped, async
-    polls once per frame at `BeginFrame`. `TexKinds` passes its readbacks under `LTHEORY_WGPU=1` (RG8, R32F and cube
+    polls once per frame at `BeginFrame`. `TexKinds` passes its readbacks under `MERIDIAN_WGPU=1` (RG8, R32F and cube
     faces included). Depth textures cannot be read back.
 
 2. **Hot-reload pipelines are stale**: `ReloadShader` compiles a fresh module
@@ -123,7 +123,7 @@ could be modernized now that wgpu is in the picture. Appended as found.
     the engine's panic hook (the run died on the first bad `write_texture`).
     `device.set_uncaptured_error_callback` (or `on_uncaptured_error`) +
     logging would surface errors without killing the app.
-    **Closed (S11):** the handler logs; `LTHEORY_WGPU_FATAL=1` makes the first error panic, and every validation script
+    **Closed (S11):** the handler logs; `MERIDIAN_WGPU_FATAL=1` makes the first error panic, and every validation script
     sets it.
 
 16. **Unbound sampler slots sample a 1x1 white texture**: GL would sample
@@ -217,4 +217,4 @@ could be modernized now that wgpu is in the picture. Appended as found.
 33. **The window goes through an offscreen backbuffer** and a blit at present (one extra full-screen copy per frame) so
     that every target has one orientation. Rendering straight to the swapchain would need a second vertex-shader variant
     per pipeline.
-34. **`LTHEORY_WGPU` stays threaded-only**; the immediate build does not compile the executor.
+34. **`MERIDIAN_WGPU` stays threaded-only**; the immediate build does not compile the executor.

@@ -5,7 +5,7 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 -- The overview: what is in the star system, on the right of the screen (O
 -- opens and closes it). Drawn by the in-game view (InGame.lua); the list is
--- SystemOverview's and the actions are the game's (LimitTheoryRedux:lookAt,
+-- SystemOverview's and the actions are the game's (Meridian:lookAt,
 -- approach, dockAt, jumpVia, lockTarget, attackTarget, showOnMap).
 --
 --   left click     select a row
@@ -17,7 +17,7 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 --
 -- The filters and the sort are remembered (GameState.ui.overview*, saved in
 -- user.ini). While the panel is up the cursor is free and the mouse does not
--- steer (LimitTheoryRedux:updateOverview), and the panel tells the cameras
+-- steer (Meridian:updateOverview), and the panel tells the cameras
 -- when the cursor is over it (UIMouse.overPanel), so a right click on a row
 -- opens the menu rather than starting an orbit drag, the wheel scrolls the
 -- list rather than zooming, and a left click is not the fire button.
@@ -114,7 +114,7 @@ end
 --- The entity the autopilot is flying to, if it is flying to one.
 ---@return Entity|nil
 local function autopilotTarget()
-    local ship = LimitTheoryRedux.playerShip
+    local ship = Meridian.playerShip
     local ap = ship and ship:isValid() and ship:get(ConstructComponents.AutoPilot)
     if ap and ap:isActive() then return ap:getTargetEntity() end
     return nil
@@ -155,7 +155,7 @@ end
 ---@param entry OverviewEntry
 ---@return table[]
 local function actionsFor(entry)
-    local game = LimitTheoryRedux
+    local game = Meridian
     local items = {}
     local function add(label, run, enabled)
         items[#items + 1] = { label = label, enabled = enabled ~= false, run = run }
@@ -327,7 +327,7 @@ end
 ---@param apTarget Entity|nil
 ---@return string|nil
 local function drawRow(entry, apTarget)
-    local game = LimitTheoryRedux
+    local game = Meridian
     Gui:beginHorizontalContainer()
     Gui:setFixedHeight(ROW_HEIGHT)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
@@ -470,7 +470,7 @@ end
 
 --- The whole panel, and the menu over it.
 function OverviewPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.overviewAvailable and game:overviewAvailable() and game:isTravelGame()) then
         menu = nil
         return

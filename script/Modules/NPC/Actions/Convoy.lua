@@ -2,7 +2,7 @@ local Action = require("Modules.NPC.Actions.Action")
 local PhysicsComponents = require("Modules.Physics.Components")
 
 --- A trader under the player's escort (ContractBoard's escort contracts)
---- running to a station or a gate. LimitTheoryRedux:updateEscorts sets its
+--- running to a station or a gate. Meridian:updateEscorts sets its
 --- pace each step in `npc.convoy`:
 ---   speed   how fast it goes: its own, or the escort's when that is faster
 ---           (so it keeps up at warp speed)

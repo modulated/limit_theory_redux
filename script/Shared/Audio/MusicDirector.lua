@@ -32,7 +32,7 @@ local function hashSeed(val)
 end
 
 --- Start the procedural soundtrack (stopping any queued static tracks).
----@param game table LimitTheoryRedux
+---@param game table Meridian
 function MusicDirector:start(game)
     local audio = game and game.audio
     if not audio or not audio.startProceduralMusic then return end
@@ -46,7 +46,7 @@ function MusicDirector:start(game)
 end
 
 --- Stop the procedural soundtrack (e.g. returning to main menu).
----@param game table LimitTheoryRedux
+---@param game table Meridian
 function MusicDirector:stop(game)
     self.active = false
     self.intensity = 0.0
@@ -58,7 +58,7 @@ function MusicDirector:stop(game)
 end
 
 --- Update live synth parameters from the player's current situation.
----@param game table LimitTheoryRedux
+---@param game table Meridian
 ---@param dt number
 function MusicDirector:update(game, dt)
     if not self.active then return end

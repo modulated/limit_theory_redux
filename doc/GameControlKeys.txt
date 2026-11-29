@@ -1,4 +1,4 @@
-These are the controls for Limit Theory Redux.
+These are the controls for Meridian.
 (Gamepad controls will be documented in an update.)
 
 *** MOVEMENT CONTROLS ***

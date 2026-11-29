@@ -1,4 +1,4 @@
-# Limit Theory Completed Restructure Status
+# Meridian Completed Restructure Status
 
 ## Status of all Legacy "Apps"
 

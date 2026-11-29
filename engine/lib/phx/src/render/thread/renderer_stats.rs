@@ -83,7 +83,7 @@ pub struct RenderStats {
     pub texture_bytes: u64,
     /// GPU time per render pass of a completed frame a few frames back
     /// (timestamp queries). `gpu.available` is false when the backend cannot
-    /// provide it or `LTHEORY_GPU_TIMING=0`.
+    /// provide it or `MERIDIAN_GPU_TIMING=0`.
     pub gpu: super::GpuTimings,
 }
 

@@ -12,7 +12,7 @@ local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 --   World  reveal ships, spawn an NPC of any role beside you, jump straight
 --          to any system
 -- Drawn over the flight view and the station screen alike; the game's own
--- (LimitTheoryRedux:debug*) does the work.
+-- (Meridian:debug*) does the work.
 
 local DebugMenu = {
     tab = "ship",
@@ -200,7 +200,7 @@ local TABS = {
 }
 
 function DebugMenu.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.debugMenuOpen and game.playerShip) or game.pauseMenuOpen then return end
     local s = hudScale()
 

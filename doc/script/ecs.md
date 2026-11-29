@@ -1,4 +1,4 @@
-# Introduction to the Limit Theory Redux Entity Component System
+# Introduction to the Meridian Entity Component System
 
 ## Basics
 

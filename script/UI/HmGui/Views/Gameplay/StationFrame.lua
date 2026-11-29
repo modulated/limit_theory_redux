@@ -496,7 +496,7 @@ end
 --- rows (how many hold rows fit)
 function StationFrame.activeShip(width, height, opts)
     opts = opts or {}
-    local game = LimitTheoryRedux
+    local game = Meridian
     StationFrame.panel(width, height)
 
     -- Who
@@ -732,7 +732,7 @@ function StationFrame.draw(args)
 
     -- Floating toast notifications so docked actions (contracts, trades, fitting)
     -- always give immediate visual feedback above the opaque station screen.
-    local msgs = LimitTheoryRedux and LimitTheoryRedux.messages
+    local msgs = Meridian and Meridian.messages
     if msgs and #msgs > 0 then
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)

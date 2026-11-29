@@ -6,8 +6,8 @@ local SaveSlots = UICore.View {
 local SaveGame = require("Shared.Save.SaveGame")
 
 -- The pause menu's Save Game and Load Game: the slots, what is in each, and
--- a button for each. LimitTheoryRedux.saveSlotsMode says which
--- (LimitTheoryRedux:openSaveSlots).
+-- a button for each. Meridian.saveSlotsMode says which
+-- (Meridian:openSaveSlots).
 --
 -- Saving over a slot that holds a game takes a second click within a few
 -- seconds; the slot's previous save is kept as its backup regardless
@@ -88,7 +88,7 @@ end
 SaveSlots:addContent({
     state = {},
     render = function()
-        local game = LimitTheoryRedux
+        local game = Meridian
         local saving = game.saveSlotsMode == "save"
         if armed and now() > armed.untilTime then armed = nil end
 

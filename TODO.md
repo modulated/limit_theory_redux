@@ -1,6 +1,6 @@
 # TODO
 
-Everything still open for Limit Theory Redux, in one place. Collected on 2026-11-25 from
+Everything still open for Meridian, in one place. Collected on 2026-11-25 from
 `ai/ideas.md`, the design docs under `doc/engine/`, `ai/*.md` and the `TODO`/`FIXME` comments in
 `engine/` and `script/` (except `script/Legacy/`, `script/jit/` and `_outdated` tests). Each item was
 checked against the code; finished items are left out (see [Done since the plans were
@@ -132,7 +132,7 @@ them). 37 files are left, all of them live code:
       `script/Shared/Generation/`.
 - [ ] **`Legacy.Systems.Events`** (`EventManager`, `EventListener`, `OldEvent`) is still loaded by
       `script/Init.lua` as the `Core.Events` namespace; the Rust `EventBus` replaces it.
-- [ ] **`Legacy.Systems.SFX.SoundManager`** is required by `LTheoryRedux`, `Types/SFXObject.lua`,
+- [ ] **`Legacy.Systems.SFX.SoundManager`** is required by `Meridian`, `Types/SFXObject.lua`,
       `Types/MusicObject.lua` and the audio test.
 - [ ] **`Legacy.Systems.Files.InitFiles`** (user.ini and the save folders) and
       `Legacy.Systems.Controls.Control` (the binding base the UI and application bindings use).
@@ -152,7 +152,7 @@ them). 37 files are left, all of them live code:
       per turret, and the JIT is on again on macOS ARM64. Left: a batched per-battery
       line-of-sight call, and re-profiling a Lawless combat scene to record the new numbers.
 - [x] **Permanent per-handler profiler scopes** in `EventBus:subscribe`
-      (`Lua.<Subscriber>.<Event>`) plus `Sim.*` scopes per system in `LTheoryRedux:onStateSim`,
+      (`Lua.<Subscriber>.<Event>`) plus `Sim.*` scopes per system in `Meridian:onStateSim`,
       so gameplay Lua shows up by system (`doc/engine/parallel-recording.md` §4.2).
 - [ ] **Worker-based ship generation**, only if a spawn measures over ~20 ms
       (`doc/engine/lua-workers.md`, step plan B, steps 1 and 3-6).
@@ -287,8 +287,8 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
 ## 7. Lua & Gameplay Correctness
 
 - [ ] **Multi-system load:** avoid building system 1 before jumping when loading a save in another
-      system (`LTheoryRedux.lua:689-757`).
-- [ ] **Scene teardown & gate sync:** clear player/world refs in `endGame()` (`LTheoryRedux.lua:434`)
+      system (`Meridian.lua:689-757`).
+- [ ] **Scene teardown & gate sync:** clear player/world refs in `endGame()` (`Meridian.lua:434`)
       and tear down `reputationListening` closures; sync jump gate positions with orbiting
       planets/rings (`JumpGateGenerator.lua:89`, `OrbitalSystem.lua:104`).
 - [ ] **Settings & core Lua utils:** fix `IOEx` `io.mkdir` (`IOEx.lua:83`), `InitFiles:writeUserInits`
@@ -298,7 +298,7 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
 
 ## 8. Architecture & Modularity
 
-- [ ] **Decompose `LTheoryRedux.lua` (6,247 lines):** extract `SceneSession`, `DockingController`,
+- [ ] **Decompose `Meridian.lua` (6,247 lines):** extract `SceneSession`, `DockingController`,
       `HudOverlayController`, and `PlayerCombatHooks` and decouple `NpcSystem`/`BountyBoard`/
       `ContractBoard`/`PlayerStations` from calling `game:*` back onto the monolith.
 - [ ] **Modularize `ContractBoard`:** replace `offer.kind` `if/elseif` chains with a per-kind
@@ -319,7 +319,7 @@ For reference, so these don't get re-added:
 - Render API v2 steps S2-S11, the glyph atlas and GPU timing per pass (G1).
 - Belt cull in Rust with rayon (`render/instance_field.rs`, D1).
 - Lua worker plumbing fixes (`doc/engine/lua-workers.md` step plan B, step 2).
-- The black main-game background (`ai/legacy_background_rendering_bug.md`): `LTheoryRedux`
+- The black main-game background (`ai/legacy_background_rendering_bug.md`): `Meridian`
   no longer uses the Legacy `GameView` path.
 - One audio crate: `rodio` removed, `kira` kept (PR #1).
 - CI cancels superseded PR runs; release packages include `doc/` (PR #1).

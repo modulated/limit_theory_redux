@@ -1,15 +1,15 @@
-Config.org                       = 'LimitTheoryRedux'
-Config.app                       = 'LimitTheoryRedux'
+Config.org                       = 'Meridian'
+Config.app                       = 'Meridian'
 
 Config.orgInfo                   = {
-    repository = "https://github.com/Limit-Theory-Redux/ltheory",
-    discord = "https://discord.gg/MrfRR5ytJF",
-    wiki = "https://wiki.ltredux.org",
-    blog = "https://blog.ltredux.org",
-    reddit = "https://www.reddit.com/r/LimitTheoryRedux/"
+    repository = "",
+    discord = "",
+    wiki = "",
+    blog = "",
+    reddit = ""
 }
 
-Config.gameTitle                 = "Limit Theory Redux"
+Config.gameTitle                 = "Meridian"
 
 Config.userInitFilename          = "user"
 Config.userInitFiletype          = ".ini"

@@ -8,7 +8,7 @@ import launch
 backend = sys.argv[1]
 workdir = Path(__file__).resolve().parents[2]
 artifact_dir = Path(
-    os.environ.get("LTHEORY_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")
+    os.environ.get("MERIDIAN_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")
 )
 artifact_dir.mkdir(parents=True, exist_ok=True)
 target_dir = Path(os.environ.get("CARGO_TARGET_DIR", workdir / "target"))

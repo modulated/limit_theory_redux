@@ -34,7 +34,7 @@ impl Renderer {
         self.wait_for_gpu();
     }
 
-    // === Frame stats (last completed frame; used by LTHEORY_CAPTURE) ===
+    // === Frame stats (last completed frame; used by MERIDIAN_CAPTURE) ===
 
     /// Draw calls of the last frame (mesh + immediate + instanced).
     pub fn stats_draw_calls(&mut self) -> u64 {
@@ -125,7 +125,7 @@ impl Renderer {
 
     // === GPU time (timestamp queries; results are a few frames old) ===
 
-    /// The backend times render passes (and `LTHEORY_GPU_TIMING` is not 0).
+    /// The backend times render passes (and `MERIDIAN_GPU_TIMING` is not 0).
     pub fn stats_gpu_available(&mut self) -> bool {
         self.get_stats().gpu.available
     }

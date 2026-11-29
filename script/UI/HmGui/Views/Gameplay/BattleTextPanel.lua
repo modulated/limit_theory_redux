@@ -1,5 +1,5 @@
 -- Scrolling battle text, right of the middle of the screen: what the ship's
--- weapons do and what is done to it (LimitTheoryRedux:battleText).
+-- weapons do and what is done to it (Meridian:battleText).
 --   "Pulse Turret hit Pirate Raider: 56 damage (2 hits, 20 to shields)"
 --   "Pirate Raider hit you: 12 damage"
 --   "Pirate Raider destroyed"
@@ -52,7 +52,7 @@ local function line(e)
 end
 
 function BattleTextPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     local log = game and game.battleLog
     if not log or #log == 0 or not game.playerShip or game.docked or game.hudHidden
         or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then

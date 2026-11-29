@@ -106,7 +106,7 @@ end
 function Think.chooseJob(npc, ctx)
     local places, rng = ctx.places, ctx.rng
 
-    -- The player's own ships: what their order says (LimitTheoryRedux
+    -- The player's own ships: what their order says (Meridian
     -- sets `assignment.nodes` to the outpost's surroundings or the round of
     -- the player's outposts)
     if npc.assignment then

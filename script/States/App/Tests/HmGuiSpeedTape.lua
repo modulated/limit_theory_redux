@@ -2,7 +2,7 @@
 --- stopped, slow, at max, boosting, and travel mode low and near the zone's
 --- top speed. A bright patch behind each tape's lower half shows that the
 --- scale stays readable on a bright background.
---- Run: `./bin/ltr.exe HmGuiSpeedTape` (capture with LTHEORY_CAPTURE).
+--- Run: `./bin/ltr.exe HmGuiSpeedTape` (capture with MERIDIAN_CAPTURE).
 local Test = require('States.Application')
 
 function Test:getTitle() return 'HmGui Speed Tape' end

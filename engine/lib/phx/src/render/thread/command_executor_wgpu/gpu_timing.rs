@@ -47,7 +47,7 @@ const BYTES: u64 = (2 * MAX_TIMED_PASSES * 8) as u64;
 
 impl WgpuTimer {
     /// `None` unless the device has `TIMESTAMP_QUERY` and timing is not
-    /// turned off with `LTHEORY_GPU_TIMING=0`.
+    /// turned off with `MERIDIAN_GPU_TIMING=0`.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Self> {
         if !gpu_timing_enabled() || !device.features().contains(wgpu::Features::TIMESTAMP_QUERY) {
             return None;

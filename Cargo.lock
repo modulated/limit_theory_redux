@@ -1614,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "internal"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "libc",
 ]
@@ -1861,19 +1861,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "ltr"
-version = "0.2.0"
-dependencies = [
- "build-time",
- "clap",
- "git-version",
- "internal",
- "libc",
- "phx",
- "winres",
-]
-
-[[package]]
 name = "lua-src"
 version = "547.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1884,7 +1871,7 @@ dependencies = [
 
 [[package]]
 name = "luajit-ffi-gen"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "internal",
  "libc",
@@ -1957,6 +1944,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "meridian"
+version = "0.3.0"
+dependencies = [
+ "build-time",
+ "clap",
+ "git-version",
+ "internal",
+ "libc",
+ "phx",
+ "winres",
 ]
 
 [[package]]
@@ -2819,7 +2819,7 @@ checksum = "e3148f5046208a5d56bcfc03053e3ca6334e51da8dfb19b6cdc8b306fae3283e"
 
 [[package]]
 name = "phx"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "byteorder",

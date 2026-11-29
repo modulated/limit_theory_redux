@@ -186,7 +186,7 @@ pub struct WgpuCommandExecutor {
     mip_blit: tex::MipBlit,
 
     // === Stats ===
-    /// GPU time per pass (`None`: the device cannot, or `LTHEORY_GPU_TIMING=0`).
+    /// GPU time per pass (`None`: the device cannot, or `MERIDIAN_GPU_TIMING=0`).
     timer: Option<gpu_timing::WgpuTimer>,
     stats: ExecutorStats,
     last_stats: RenderStats,
@@ -221,13 +221,13 @@ pub(super) struct FrameCounters {
 
 impl WgpuCommandExecutor {
     /// An executor for `device` and `queue`. Errors the device reports are
-    /// logged; with `LTHEORY_WGPU_FATAL=1` the first one panics (what the
+    /// logged; with `MERIDIAN_WGPU_FATAL=1` the first one panics (what the
     /// validation runs use, so nothing is silently ignored).
     pub fn with_device(device: wgpu::Device, queue: wgpu::Queue) -> Self {
-        let fatal = std::env::var("LTHEORY_WGPU_FATAL").is_ok_and(|v| v != "0" && !v.is_empty());
+        let fatal = std::env::var("MERIDIAN_WGPU_FATAL").is_ok_and(|v| v != "0" && !v.is_empty());
         device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {
             if fatal {
-                panic!("wgpu error (LTHEORY_WGPU_FATAL): {error}");
+                panic!("wgpu error (MERIDIAN_WGPU_FATAL): {error}");
             }
             error!("wgpu error: {error}");
         }));

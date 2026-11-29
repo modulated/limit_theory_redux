@@ -1,6 +1,6 @@
 # Gameplay: play styles, what is there, and where to take them
 
-A review of the ways to play Limit Theory Redux, how complete each is in the
+A review of the ways to play Meridian, how complete each is in the
 code, what it lacks, and ideas taken from other games. Ratings run ●○○○○
 (barely there) to ●●●●● (complete). The plan at the end is the order the work
 is being done in.

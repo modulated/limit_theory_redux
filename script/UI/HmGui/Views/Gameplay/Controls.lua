@@ -7,7 +7,7 @@ local Controls = UICore.View {
 local ResponsiveSize = require("Types.ResponsiveSize")
 local ControlsHelp = require("Input.ControlsHelp")
 
--- NOTE: Escape (back to the pause menu) is handled by LimitTheoryRedux:onInput,
+-- NOTE: Escape (back to the pause menu) is handled by Meridian:onInput,
 -- like the Paused view; this view only draws the list and the Back button.
 
 -- Built from the bindings each time the view opens.
@@ -17,7 +17,7 @@ Controls.groups = {}
 function Controls:onViewOpen(isPageOpen)
     self.groups = ControlsHelp.groups()
     -- The keys of the scenario being played, as a group of their own
-    local scenario = LimitTheoryRedux.scenario
+    local scenario = Meridian.scenario
     if scenario and scenario.controls then
         local rows = {}
         for _, row in ipairs(scenario.controls) do
@@ -142,7 +142,7 @@ local backButton = UIComponent.Button_MainMenu {
     size = ResponsiveSize(200, 40, true),
     font = { name = "Unageo-Medium", size = 20 },
     align = { AlignHorizontal.Center, AlignVertical.Center },
-    callback = function() LimitTheoryRedux:closeControls() end
+    callback = function() Meridian:closeControls() end
 }
 
 --- The whole screen: title, the groups in two columns, Back button.

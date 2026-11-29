@@ -1,4 +1,4 @@
--- Over the flight view once the ship is lost (LimitTheoryRedux.playerDead):
+-- Over the flight view once the ship is lost (Meridian.playerDead):
 -- the screen fades down, though not out, so the camera can still be swung
 -- round the wreck (right mouse) to see what happened; then
 --
@@ -44,7 +44,7 @@ local function button(label, primary)
 end
 
 function DeathPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     local dead = game and game.playerDead
     if not dead or game.pauseMenuOpen or (game.mapMode or 0) ~= 0 then return end
     local t = dead.time or 0

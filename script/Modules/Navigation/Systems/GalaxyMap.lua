@@ -8,7 +8,7 @@ local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 
 --- Galaxy Map: the galaxy's star systems from above (universe X/Z) and the
 --- jump-gate links between them. Click a system to plot the shortest route
---- to it; the game sets course along it (see LTheoryRedux).
+--- to it; the game sets course along it (see Meridian).
 ---@class GalaxyMap
 local GalaxyMap = {}
 
@@ -186,7 +186,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
     end
 
     -- The jump drive's reach, round where you are (a capital with a drive)
-    local game = LimitTheoryRedux
+    local game = Meridian
     local reach = game and game.jumpDriveReach and game:jumpDriveReach() or 0
     if reach > 0 and galaxy.radius and galaxy.systems[state.currentId] then
         local hx, hy = toScreen(state, galaxy.systems[state.currentId], cx, cy)
@@ -313,7 +313,7 @@ function GalaxyMap:drawInfo(state, x, y, w)
     end
 
     -- The jump drive, for a capital that has one
-    local game = LimitTheoryRedux
+    local game = Meridian
     local driveText, driveColor = nil, nil
     if game and game.jumpDriveLine then driveText, driveColor = game:jumpDriveLine(id) end
     if driveText then line(driveText, driveColor) end

@@ -1,4 +1,4 @@
-# build.ps1 - Builds and packages Limit Theory Redux: the PowerShell version
+# build.ps1 - Builds and packages Meridian: the PowerShell version
 # of build.sh, for Windows without Git Bash. Same flags, same result: the
 # binaries copied into the 'bin' directory.
 #
@@ -26,7 +26,7 @@ $bundle = $false
 foreach ($arg in $args) {
     switch -Regex ($arg) {
         '^--?(h|help)$' {
-            Write-Output "build.ps1 - Builds and packages Limit Theory Redux."
+            Write-Output "build.ps1 - Builds and packages Meridian."
             Write-Output ""
             Write-Output "options:"
             Write-Output "-h, --help          show brief help"
@@ -79,7 +79,7 @@ function Invoke-Cargo {
     }
 }
 
-# The stats/profiler server is a cargo feature of ltr (doc/STAT_SERVER.md)
+# The stats/profiler server is a cargo feature of meridian (doc/STAT_SERVER.md)
 $features = @()
 if ($profileServer) { $features = @('--features', 'stats-server') }
 
@@ -108,7 +108,7 @@ if ($runTests) {
 if (Test-Path bin) { Remove-Item -Recurse -Force bin }
 New-Item -ItemType Directory -Path bin | Out-Null
 
-Copy-Item (Join-Path $targetDir "ltr$binSuffix") (Join-Path 'bin' "ltr$binSuffix")
+Copy-Item (Join-Path $targetDir "meridian$binSuffix") (Join-Path 'bin' "meridian$binSuffix")
 Copy-Item (Join-Path $targetDir "${libPrefix}phx$libSuffix") (Join-Path 'bin' "${libPrefix}phx$libSuffix")
 
 if ($bundle) {

@@ -1,7 +1,7 @@
 local UIMouse = require("Input.UIMouse")
 
 -- Bottom-left scrollable message log (chat-box style), sitting right above
--- MenuBarPanel. Captures every LimitTheoryRedux:notify() message with a
+-- MenuBarPanel. Captures every Meridian:notify() message with a
 -- timestamp so the player can scroll back and review alerts at any time.
 
 local MessageLogPanel = {
@@ -85,7 +85,7 @@ end
 
 function MessageLogPanel.render()
     if not MessageLogPanel.shown then return end
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
         or game.docked or game.hudHidden or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
         return

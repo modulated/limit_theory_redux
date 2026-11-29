@@ -21,7 +21,7 @@ end
 ---@param gain number|nil default 1.0
 ---@param minGap number|nil minimum seconds between plays of this kind
 function Sfx.play(kind, gain, minGap)
-    local game = LimitTheoryRedux
+    local game = Meridian
     local audio = game and game.audio
     if not audio or not audio.playSfx then return end
     local vol = effectiveVolume(gain)

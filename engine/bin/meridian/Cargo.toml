@@ -1,5 +1,5 @@
 [package]
-name = "ltr"
+name = "meridian"
 
 version.workspace = true
 authors.workspace = true
@@ -69,7 +69,7 @@ fn_to_numeric_cast_any = "warn"
 # real build, so the test executable's link step has nowhere to find it, and
 # the ltr binary has no tests to run anyway. The engine's tests live in phx.
 [[bin]]
-name = "ltr"
+name = "meridian"
 path = "src/main.rs"
 test = false
 bench = false

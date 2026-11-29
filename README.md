@@ -2,9 +2,9 @@
 
 ---
 
-Limit Theory Redux is a fork of the now-cancelled open world space simulation game Limit Theory.
+Meridian is a fork of the now-cancelled open world space simulation game Meridian.
 
-This repository continues the game and engine code from the second generation of LT's development, when all work was originally migrated to C/C++ and Lua, which we have since ported to Rust and Lua. For the older, C++/LTSL version of Limit Theory, see https://github.com/JoshParnell/ltheory-old.
+This repository continues the game and engine code from the second generation of LT's development, when all work was originally migrated to C/C++ and Lua, which we have since ported to Rust and Lua. For the older, C++/LTSL version of Meridian, see https://github.com/JoshParnell/ltheory-old.
 
 [Documentation](doc/README.md).
 
@@ -16,7 +16,7 @@ This repository continues the game and engine code from the second generation of
 
 ![LTR Screenshot 3](./res/images/Readme_03.png)
 
-## Contributing to Limit Theory Redux
+## Contributing to Meridian
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
 
@@ -24,14 +24,14 @@ Open work, gameplay and engine, is listed in [TODO.md](TODO.md).
 
 ## Licensing
 
-Limit Theory Redux generally contains content under two different licenses based on origin:
+Meridian generally contains content under two different licenses based on origin:
 
-### Original Limit Theory Content
+### Original Meridian Content
 
-All content derived from Josh Parnell's original Limit Theory project (including code, assets, models, textures, sounds, documentation, etc.) remains under [The Unlicense](./UNLICENSE-ORIGINAL.txt), effectively placing it in the public domain. This means this portion of the project can be used for any purpose without restriction.
+All content derived from Josh Parnell's original Meridian project (including code, assets, models, textures, sounds, documentation, etc.) remains under [The Unlicense](./UNLICENSE-ORIGINAL.txt), effectively placing it in the public domain. This means this portion of the project can be used for any purpose without restriction.
 
 ### New Contributions
-All new content and substantial modifications created specifically for Limit Theory Redux are generally dual-licensed under:
+All new content and substantial modifications created specifically for Meridian are generally dual-licensed under:
 - [Apache License 2.0](./LICENSE-APACHE-2.0)
 - [MIT License](./LICENSE-MIT)
 
@@ -46,7 +46,7 @@ While we generally use an origin-based approach to licensing (original content u
 
 ### Contributing
 By contributing to this project, you agree that your contributions follow this same licensing structure:
-- Modifications to original Limit Theory content remain under The Unlicense
+- Modifications to original Meridian content remain under The Unlicense
 - New content and substantial modifications are generally dual-licensed under Apache 2.0/MIT
 - Exceptions may be made for specific types of content (e.g., music, artwork) with appropriate license headers or license files
 

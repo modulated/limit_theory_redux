@@ -137,7 +137,7 @@ calls. Two families cover gameplay Lua without any extra setup:
 - `Lua.<Subscriber>.<Event>`: every event handler, named after the
   subscriber's class and the event (`ffi_ext/EventBus.lua`), e.g.
   `Lua.CameraSystem.PreRender`.
-- `Sim.*`: each step of the sim loop (`LTheoryRedux:onStateSim`), e.g.
+- `Sim.*`: each step of the sim loop (`Meridian:onStateSim`), e.g.
   `Sim.NPCs`, `Sim.Physics`, `Sim.Weapons.Update`.
 
 The server returns:

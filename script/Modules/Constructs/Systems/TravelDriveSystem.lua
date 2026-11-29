@@ -155,8 +155,8 @@ function TravelDriveSystem:update(dt, shipEntity)
             drive:setState("idle")
             drive:setCurrentMult(1.0)
             setPhased(drive, rb, false)
-            if LimitTheoryRedux and LimitTheoryRedux.notify then
-                LimitTheoryRedux:notify(string.format("Warp speed disengaged: %s ahead", kind),
+            if Meridian and Meridian.notify then
+                Meridian:notify(string.format("Warp speed disengaged: %s ahead", kind),
                     { 1.0, 0.75, 0.35 })
             end
             return

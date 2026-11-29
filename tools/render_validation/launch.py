@@ -21,16 +21,16 @@ def check_backend(backend):
 
 
 def exe(target_dir):
-    """`LTHEORY_EXE`, or the debug build of `ltr` in `target_dir`."""
-    name = "ltr.exe" if os.name == "nt" else "ltr"
-    return Path(os.environ.get("LTHEORY_EXE", Path(target_dir) / "debug" / name))
+    """`MERIDIAN_EXE`, or the debug build of `meridian` in `target_dir`."""
+    name = "meridian.exe" if os.name == "nt" else "meridian"
+    return Path(os.environ.get("MERIDIAN_EXE", Path(target_dir) / "debug" / name))
 
 
 def prepare_env(env, backend):
     """Adjust a copy of the environment for a validation run of `backend`."""
     check_backend(backend)
     # Fatal mode: the first wgpu validation error panics instead of being logged.
-    env.setdefault("LTHEORY_WGPU_FATAL", "1")
+    env.setdefault("MERIDIAN_WGPU_FATAL", "1")
     return env
 
 

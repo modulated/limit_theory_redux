@@ -201,9 +201,9 @@ function ScrollArea:new(args)
                     (math.abs(scroll.x) > 0.3 or math.abs(scroll.y) > 0.3 or
                         math.abs(mouseDelata.x) > 0.5 or math.abs(mouseDelata.y) > 0.5)
                 then
-                    self.scrollbarActivationTime = LimitTheoryRedux.lastUpdate
+                    self.scrollbarActivationTime = Meridian.lastUpdate
                 elseif self.scrollbarActivationTime then
-                    local elapsedTime = self.scrollbarActivationTime:getDifference(LimitTheoryRedux.lastUpdate) * 1000
+                    local elapsedTime = self.scrollbarActivationTime:getDifference(Meridian.lastUpdate) * 1000
 
                     if elapsedTime <= self.state.scrollbarVisibilityStableTimeMs() then
                         fadeScale = 1

@@ -82,7 +82,7 @@ function Renderer:statsMeshes() end
 ---@return integer
 function Renderer:statsTextureBytes() end
 
--- The backend times render passes (and `LTHEORY_GPU_TIMING` is not 0).
+-- The backend times render passes (and `MERIDIAN_GPU_TIMING` is not 0).
 ---@return boolean
 function Renderer:statsGpuAvailable() end
 

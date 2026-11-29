@@ -1,6 +1,6 @@
 Config.credits = {
     ["BASED ON THE IDEAS & WORKS OF"] = {
-        { name = "Josh Parnell", teams = "Original Limit Theory Development" },
+        { name = "Josh Parnell", teams = "Original Meridian Development" },
     },
     ["MAINTAINERS"] = {
         { name = "Haron",        teams = "Engine Development & Design" },

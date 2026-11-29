@@ -321,7 +321,7 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
             entry.label = npc.label
             entry.color = npc.color
             -- Testing (debug.revealShips): hostiles big, red, always named
-            local game = LimitTheoryRedux
+            local game = Meridian
             local hostile = not npc.signature and game and game.isHostileFaction and game:isHostileFaction(npc.faction)
             if Config.game.debug and Config.game.debug.revealShips and hostile then
                 entry.color = { 1.0, 0.25, 0.2 }

@@ -1,5 +1,5 @@
 --[[
-Menu smoke test: boots the real game (LTheoryRedux) and opens every menu
+Menu smoke test: boots the real game (Meridian) and opens every menu
 screen for a few frames: the main menu screens with each Settings tab, then a
 new game with its HUD, the pause menu, the Controls screen and the game over
 screen (the player's ship at no health). It catches a screen that throws while
@@ -29,7 +29,7 @@ Not covered: the System_Map view of the Gameplay page, and the Station view
 (the docked station's market), which need a game with a station to dock at.
 ]]
 
-local Game = require('States.App.LTheoryRedux')
+local Game = require('States.App.Meridian')
 local UIPageMainMenu = require('UI.HmGui.Pages.MainMenu')
 local SettingsView = require('UI.HmGui.Views.MainMenu.Settings')
 local Scenarios = require('Config.Scenarios')

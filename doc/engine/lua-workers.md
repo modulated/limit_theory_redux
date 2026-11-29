@@ -88,11 +88,11 @@ time; "hitch" means a one-off stall at load or spawn.
 | 2 | **Belt cull** `AsteroidBeltRenderer.lua:339-475` | 2.9-3.5 ms/frame (measured, Benchmark) | 100k instances per frame | Pure | **Rust + optional rayon split** (plan D1 in `parallel-recording.md` §4.3, already scheduled) | Frame headroom (GPU-bound today) |
 | 3 | **Procedural ship/station meshes**: `ShipGenerator.lua` → `Legacy/Systems/Gen/ShipCapital.lua`, `ShipBasic`, `ShipFighter` (ShapeLib, `Shape:finalize` `ShapeLib/Shape.lua:768`), `CapitalHullGenerator.lua`, plus `HullMountDiscovery:discover` `:459` and `WeaponSystem:buildTargetSurface` `WeaponSystem.lua:102-135` | Unmeasured. *(est.)* 10-100+ ms per hull: thousands of lines of table-based geometry in Lua, then a per-vertex FFI scan. Runs at game start (stations, ships) and **at runtime on every testbed respawn** (`Testbeds/WeaponSystem.lua:1094-1146`) | In: seed, type, hull index (bytes). Out: vertex and index arrays (~0.2-2 MB *(est.)*) plus sockets | Pure given the seed, deterministic, no GPU | **Lua worker** (porting the shape grammar to Rust costs too much), once a mesh handoff exists (§3) | Hitch: removes spawn and respawn stalls; overlaps load |
 | 4 | **Belt generation**: `generateBeltAsteroids` `AsteroidBeltRenderer.lua:60-104` and the static-texture build `:110-150` (an `RNG.Create`, `Quat`, `Matrix` per asteroid) | *(est.)* 1-3 µs per asteroid → 20-60 ms for a 20k game belt (`SolarSystemVisualizer.lua:308`), 100-300 ms for Benchmark's 100k (`Benchmark.lua:41`) | In: params. Out: SoA floats (16 per asteroid) | Pure, deterministic per seed | **Rust** inside `InstanceField.Create` (D1), rayon over chunks if needed. A Lua worker would pay the array-return cost and still feed Rust | Load hitch |
-| 5 | **Starfield** `Shared/Generation/Starfield.lua` (30-45k stars, `GenConfig.lua:30`; ~15 FFI calls plus several cdata allocations per star) | *(est.)* 20-60 ms at skybox creation (`LTheoryRedux.lua:385-399`) | In: an RNG state shared with the nebula stream. Out: a mesh (~4 vertices per star, ~1.5 MB) | Pure, but depends on the order of the shared RNG stream | **Rust** `Starfield.Generate(seed, count)`, which reseeds deliberately (a one-time visual change) | Load hitch |
+| 5 | **Starfield** `Shared/Generation/Starfield.lua` (30-45k stars, `GenConfig.lua:30`; ~15 FFI calls plus several cdata allocations per star) | *(est.)* 20-60 ms at skybox creation (`Meridian.lua:385-399`) | In: an RNG state shared with the nebula stream. Out: a mesh (~4 vertices per star, ~1.5 MB) | Pure, but depends on the order of the shared RNG stream | **Rust** `Starfield.Generate(seed, count)`, which reseeds deliberately (a one-time visual change) | Load hitch |
 | 6 | Asteroid LOD meshes `Core/ECS/Mesh/CelestialObjects/AsteroidMesh.lua:38-47` | GPU density (`TexGen.Volume`) plus Rust SDF meshing; **cached on disk** (`AsteroidMeshPool.lua:47-90`) | – | The CPU part (`SDF:toMesh`, `computeOcclusion`) is pure Rust | Leave it; a rayon split per LOD only if first-run time matters | First run only |
 | 7 | Planet cube (~365 ms), nebula, IR map `Nebula1.lua`, `GenUtil.ShaderToTexCube` | **GPU** | – | Uses the GPU | Not workers. Optimise on the GPU (G1) or spread over frames | Load hitch |
 | 8 | Universe/system generation `UniverseManager.lua:43-215`, `UniverseGenerationSystem.lua:24-150` | Dozens of entities *(est. ≤ a few ms)*; creates ECS entities (game state) | – | Logic is pure, but its output *is* the registry | No | None |
-| 9 | Economy and AI | **Not active**: `LTheoryRedux.lua` loads no economy or AI system; only `Tests/Economy/*` and Legacy | – | – | Future: Rust, or snapshot-based worker jobs with coarse ticks | None today |
+| 9 | Economy and AI | **Not active**: `Meridian.lua` loads no economy or AI system; only `Tests/Economy/*` and Legacy | – | – | Future: Rust, or snapshot-based worker jobs with coarse ticks | None today |
 | 10 | Pathfinding/autopilot `AutoPilotSystem.lua:136` | Direct steering, no search | – | – | No | None |
 | 11 | Save/load | Does not exist | – | – | Rust (serde) when it does | – |
 | 12 | Planet terrain chunks (the "landable planets" plan; no such doc is in this repo) | Future, per-chunk meshing with heavy noise | In: chunk key and seed. Out: vertex buffers | Pure | **Rust workers** (rayon or a dedicated pool), output written straight into GPU-upload buffers. Lua workers are wrong here: the marshalling cost and no shared noise code | Streaming without frame drops |
@@ -130,7 +130,7 @@ starfield generation are small loops that belong in Rust.
 
 1. **(S, done)** Confirm the suspects. Every Lua event handler is now its own profiler scope
    (`Lua.<Subscriber>.<Event>`, in `ffi_ext/EventBus.lua`: the subscriber's class name and the event),
-   and each step of the sim loop has one (`Sim.*` in `LTheoryRedux:onStateSim`), so the frame's Lua
+   and each step of the sim loop has one (`Sim.*` in `Meridian:onStateSim`), so the frame's Lua
    cost is split per system in `/profile.json` without a build flag.
 2. **(S, done)** `buildTargetSurface` no longer walks the mesh in Lua: it builds a Rust
    `TargetSurface` (`engine/lib/phx/src/render/target_surface.rs`), which holds the triangles, their
@@ -144,7 +144,7 @@ starfield generation are small loops that belong in Rust.
    open: a batched per-battery line-of-sight call, and re-profiling the Lawless combat scene to
    record the new numbers in `parallel-recording.md`.
 5. **(S, done)** The JIT is on everywhere again, macOS ARM64 included (`script/Init.lua`), with
-   `LTHEORY_JIT=0` to turn it off.
+   `MERIDIAN_JIT=0` to turn it off.
 
 ### Step plan B: worker-based ship generation (only if the measurement justifies it)
 

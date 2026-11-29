@@ -1,5 +1,5 @@
 -- Scenarios: how a game starts. New Game lists them (in this order) and the
--- game state (LTheoryRedux) builds and runs the one picked: a star system from
+-- game state (Meridian) builds and runs the one picked: a star system from
 -- a ruleset, the player's ship, the stations, and whatever the scenario adds.
 -- After that it is the normal game: the player's ship and cameras, the HUD,
 -- the pause menu, the maps.

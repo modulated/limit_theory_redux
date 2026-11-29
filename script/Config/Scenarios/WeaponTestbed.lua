@@ -570,7 +570,7 @@ local function collectObstacles(game, center, reach)
     for _, belt in ipairs(game.beltEntities or {}) do
         local beltComponent = belt:get(CelestialComponents.AsteroidBelt)
         -- Rock positions are relative to the belt's render origin: its parent
-        -- body when it has one (as in LimitTheoryRedux:defaultShipSpawn)
+        -- body when it has one (as in Meridian:defaultShipSpawn)
         local origin = belt
         local parentComponent = belt:get(CoreComponents.Parent)
         local parent = parentComponent and parentComponent:getParent()

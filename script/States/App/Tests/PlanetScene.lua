@@ -43,8 +43,8 @@ function PlanetScene:onInit()
     Window:setPresentMode(PresentMode.NoVsync)
     Window:setFullscreen(false, true)
 
-    -- Capture variant (render validation): LTHEORY_CAPTURE_SEED picks a fixed planet, only under LTHEORY_CAPTURE.
-    self.seed = os.getenv('LTHEORY_CAPTURE') and tonumber(os.getenv('LTHEORY_CAPTURE_SEED')) or 0
+    -- Capture variant (render validation): MERIDIAN_CAPTURE_SEED picks a fixed planet, only under MERIDIAN_CAPTURE.
+    self.seed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or 0
     self.rng = RNG.FromTime()
 
     -- Timers

@@ -1,4 +1,4 @@
-# Limit Theory Redux documentation
+# Meridian documentation
 
 1. [Engine](engine/README.md)
    - [Phx](../engine/lib/phx/README.md)

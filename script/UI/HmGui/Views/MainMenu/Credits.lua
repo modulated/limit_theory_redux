@@ -8,8 +8,6 @@ local CreditsView = UICore.View {
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 
-local logo = Tex2D.Load("./res/images/LTR-logo-full-hori.png")
-
 function CreditsView:onInput() end
 function CreditsView:onUpdate(dt) end
 function CreditsView:onViewOpen(isPageOpen) end
@@ -89,7 +87,21 @@ CreditsView:addContent(UIComponent.MenuScreen {
         UIComponent.MenuPanel {
             x = 705, y = 55, w = MODAL_W, h = 1010, band = 172,
             contents = {
-                UIComponent.MenuImage { x = 64, y = 42, w = 462, image = logo },
+                UIComponent.MenuRaw {
+                    x = 0, y = 52, w = MODAL_W, h = 76,
+                    fn = function()
+                        Gui:beginVerticalContainer()
+                        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
+                        Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+                        Gui:setSpacing(8)
+                        Gui:text("M E R I D I A N", Cache.Font("RajdhaniBold", 52), Color(0.94, 0.97, 1.0, 1.0))
+                        Gui:beginStackContainer()
+                        Gui:setFixedSize(220, 2)
+                        Gui:setBackgroundColor(Color(0.32, 0.78, 1.0, 0.75))
+                        Gui:endContainer()
+                        Gui:endContainer()
+                    end
+                },
                 UIComponent.MenuClose { x = MODAL_W - 48, y = 6, callback = switchToMainScreen },
                 creditsList,
                 UIComponent.MenuButton { x = 226, y = 930, w = 138, h = 44, size = 26, title = "Close", callback = switchToMainScreen },

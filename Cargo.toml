@@ -4,7 +4,7 @@ members = ["engine/bin/*", "engine/lib/*"]
 
 [workspace.package]
 version = "0.3.0"
-authors = ["Limit Theory Redux Team"]
+authors = ["Meridian Team"]
 edition = "2024"
 license = "MIT/Apache-2.0"
 

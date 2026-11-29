@@ -1,4 +1,4 @@
-# Limit Theory Redux
+# Meridian
 
 ## Log output
 

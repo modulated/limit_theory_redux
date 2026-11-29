@@ -6,7 +6,7 @@
 --- time; a fine clears it at once. With a star in the system being played,
 --- security is hostile to the player whatever the standing (Factions asks
 --- `hostileToPlayer`); more stars close the lawful stations and bring
---- hunters (LimitTheoryRedux:updateWanted).
+--- hunters (Meridian:updateWanted).
 ---
 --- Each crime also earns a little standing with the pirates: the way into
 --- the hideouts.

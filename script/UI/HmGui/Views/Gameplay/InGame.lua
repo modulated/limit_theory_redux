@@ -11,15 +11,15 @@ local ConstructComponents = require("Modules.Constructs.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 -- NOTE: in-game input (pause, map, camera, autopilot) is owned by
--- LimitTheoryRedux:onInput and the PlayerController; the In_Game view only
+-- Meridian:onInput and the PlayerController; the In_Game view only
 -- draws.
 
--- Set by LimitTheoryRedux: the player's controller (ship and camera mode), and
+-- Set by Meridian: the player's controller (ship and camera mode), and
 -- whether the HUD is shown (hidden by the HUD toggle and in the 3D map).
 ---@type PlayerController|nil
 InGame.player = nil
 InGame.hudShown = false
--- Set by LimitTheoryRedux: the running scenario's text (Scenario.overlayLines).
+-- Set by Meridian: the running scenario's text (Scenario.overlayLines).
 ---@type (fun(): string[]|nil)|nil
 InGame.overlayLines = nil
 
@@ -93,7 +93,7 @@ end
 
 local function renderSpeedReadout()
     -- Speed, Shield and Hull are now unified on the central radial flight HUD
-    -- drawn by LimitTheoryRedux:drawRadialFlightHud.
+    -- drawn by Meridian:drawRadialFlightHud.
 end
 
 ------------------------------------------------------------------------------

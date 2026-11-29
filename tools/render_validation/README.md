@@ -10,25 +10,25 @@ python tools/render_validation/indexed_mrt_supervisor.py wgpu
 
 The renderer has one backend, wgpu; the backend argument only labels the
 artifacts, and anything but `wgpu` is rejected. Every run sets
-`LTHEORY_WGPU_FATAL=1`, so the first wgpu validation error fails the scene.
+`MERIDIAN_WGPU_FATAL=1`, so the first wgpu validation error fails the scene.
 `WGPU_BACKEND` (`vulkan`, `metal`, `dx12`) overrides the platform's native API.
 
 Build `ltr` first. Logs go to `target/render_validation/`. Override the binary
-with `LTHEORY_EXE` or `CARGO_TARGET_DIR`. Exit code 0 means the scene passed.
+with `MERIDIAN_EXE` or `CARGO_TARGET_DIR`. Exit code 0 means the scene passed.
 A run that times out is killed together with its process group
 (`launch.py`), on every platform.
 
 ## Capture baseline / regression diff
 
 Real scenes (PlanetTest, Benchmark, BenchmarkPhases, Benchmark1080, SolarSystemPlayable, MoonTest, plus the variants PlanetTestRing = PlanetTest with seed 1, which rolls a planet ring, and the WeaponSystem testbed with deferred point lights) are captured
-deterministically via `LTHEORY_CAPTURE=<out.png>` (+ `LTHEORY_CAPTURE_FRAME=<n>`,
+deterministically via `MERIDIAN_CAPTURE=<out.png>` (+ `MERIDIAN_CAPTURE_FRAME=<n>`,
 default 120): the engine uses a fixed 60 Hz delta time, a 1280x720 window, saves
 the backbuffer after frame n and exits, logging a `CAPTURE ...` stats line.
 
-More capture options (all only under `LTHEORY_CAPTURE`): `LTHEORY_CAPTURE_SIZE=WxH` (window size; re-requested
+More capture options (all only under `MERIDIAN_CAPTURE`): `MERIDIAN_CAPTURE_SIZE=WxH` (window size; re-requested
 during the first frames, since a size set before the OS window exists is lost),
-`LTHEORY_CAPTURE_EXTRA_FRAMES=a,b,...` (also save `<out>_f<a>.png`, ... in the same run; each logs a
-`CAPTURE_CULL` line with the scene list's submitted/culled counts) and `LTHEORY_CAPTURE_GC_FRAME=g` (full Lua GC at
+`MERIDIAN_CAPTURE_EXTRA_FRAMES=a,b,...` (also save `<out>_f<a>.png`, ... in the same run; each logs a
+`CAPTURE_CULL` line with the scene list's submitted/culled counts) and `MERIDIAN_CAPTURE_GC_FRAME=g` (full Lua GC at
 frame g). `capture.py` always forces the GC halfway to the first captured frame and fails a scene whose log reports a
 texture bound after it was destroyed (`texture ResourceId(n) not found`): a GPU resource kept alive only by a Lua object
 that something still draws with shows up there instead of after the first natural GC, minutes into a session. Two
@@ -53,7 +53,7 @@ its own planet scene (`Tests/PlanetScene.lua`, the former PlanetTest), so its
 baselines stay valid. Captures differ per driver and platform, so for a change that must
 not alter pixels, compare against captures of a reference build instead:
 check out the earlier commit in a separate worktree, build it there, run
-`capture.py` from that worktree with its own `LTHEORY_VALIDATION_ARTIFACT_DIR`,
+`capture.py` from that worktree with its own `MERIDIAN_VALIDATION_ARTIFACT_DIR`,
 then
 
 ```sh

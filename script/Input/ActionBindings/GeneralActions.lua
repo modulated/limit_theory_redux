@@ -93,7 +93,7 @@ local GeneralActions = {
     }),
 
     --- The action bar's slots: whatever is in a slot (an active module, the
-    --- mining laser) is used on its key (LimitTheoryRedux:useAction)
+    --- mining laser) is used on its key (Meridian:useAction)
     ---@type ActionBinding
     Module1 = ActionBinding({
         label = "Action bar slot 1", group = "Flight",

@@ -8,8 +8,6 @@ local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MusicPlayer = require('Shared.Audio.MusicPlayer')
 local Bindings = require('States.ApplicationBindings')
 
-local logo = Tex2D.Load("./res/images/LTR-logo-name.png")
-
 local logoOpacity = 0
 local textOpacity = 0
 local logoReachedMaxOpacity = false
@@ -89,8 +87,8 @@ function TitleView:onViewOpen(isPageOpen)
         else
             MusicPlayer:setVolume(0)
         end
-        if LimitTheoryRedux then
-            require("Shared.Audio.MusicDirector"):stop(LimitTheoryRedux)
+        if Meridian then
+            require("Shared.Audio.MusicDirector"):stop(Meridian)
         end
         MusicPlayer:queueTrack(GameState.audio.menuTheme, true)
         timeOpened = TimeStamp.Now()
@@ -132,10 +130,15 @@ local titleContainer = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     contents = {
         UIComponent.RawInput { fn = function()
+            Gui:beginVerticalContainer()
+            Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+            Gui:setSpacing(14)
+            local titleSize = math.max(48, math.floor(88 * logoScale))
+            Gui:text("M E R I D I A N", Cache.Font("RajdhaniBold", titleSize), Color(0.94, 0.97, 1.0, logoOpacity))
             Gui:beginStackContainer()
-            Gui:image(logo)
-            Gui:setFixedSize(getScaledImageSize((GameState.render.resX - 400) * logoScale,
-                (GameState.render.resY - 400) * logoScale, 1240, 240))
+            Gui:setFixedSize(math.max(120, math.floor(380 * logoScale)), 2)
+            Gui:setBackgroundColor(Color(0.32, 0.78, 1.0, 0.70 * logoOpacity))
+            Gui:endContainer()
             Gui:endContainer()
         end
         }

@@ -134,7 +134,7 @@ pub struct Window {
 impl Default for Window {
     fn default() -> Self {
         Self {
-            title: "Limit Theory Redux".to_owned(),
+            title: "Meridian".to_owned(),
             cursor: Default::default(),
             present_mode: Default::default(),
             mode: Default::default(),

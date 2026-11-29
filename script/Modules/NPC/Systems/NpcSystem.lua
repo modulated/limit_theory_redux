@@ -530,7 +530,7 @@ end
 --- How loud a ship is to sensors, 0..1: its hull's size, and what it is
 --- doing. Firing and mining are loud, running hard a little louder; a
 --- pirate lying in wait among the rocks of a field is hard to hear.
---- (LimitTheoryRedux:mapNpcs turns it into how far off the signature shows,
+--- (Meridian:mapNpcs turns it into how far off the signature shows,
 --- how far off the ship is identified, and how closely it is placed.)
 ---@param record table
 ---@return number loudness, boolean hiding
@@ -745,7 +745,7 @@ function NpcSystem:update(dt)
                 end
                 -- Destroyed: the weapon system explodes it; the wreck goes later
                 record.dead = Config.game.npc.wreckTime
-                -- What it leaves behind (LimitTheoryRedux: a cargo canister)
+                -- What it leaves behind (Meridian: a cargo canister)
                 if self.game and self.game.onNpcDestroyed then self.game:onNpcDestroyed(record) end
                 record.pilot:clearActions(record)
                 record.pilot:clearGoal()

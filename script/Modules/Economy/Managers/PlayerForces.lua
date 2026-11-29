@@ -6,7 +6,7 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 --- of the player's outposts in the system.
 ---
 --- These are records, not entities, like the outposts: a unit is flown (an
---- NPC gunship of the player's side, LimitTheoryRedux:spawnPlayerForces) only
+--- NPC gunship of the player's side, Meridian:spawnPlayerForces) only
 --- while the player is in its system, and built again from here when they
 --- come back. Its hull and shields are written back here as it flies, so a
 --- battered drone stays battered across a jump or a save.

@@ -190,7 +190,7 @@ local function playerOut(game)
 end
 
 --- Everything a save keeps of a game.
----@param game table LimitTheoryRedux
+---@param game table Meridian
 ---@return table state
 function SaveGame.capture(game)
     -- The ship's fit as it is now, not as it was last refitted
@@ -333,7 +333,7 @@ function SaveGame.restoreManagers(game, state)
     MarketIntel.stations = copy(state.intel) or {}
     GalaxyEconomy:restoreState(copy(state.galaxyEconomy))
     -- The stations of the saved system get their stock back as they are
-    -- built (LimitTheoryRedux:applySavedStationStock)
+    -- built (Meridian:applySavedStationStock)
     game.savedStationStock = copy(state.stations) or {}
 
     PlayerStations:restore(state.structures)

@@ -8,17 +8,17 @@ local GeneralActions = require('Input.ActionBindings.GeneralActions')
 local Application = Class("Application", function(self) end)
 
 -- Opt-in deterministic screenshot capture (render validation):
---   LTHEORY_CAPTURE=<out.png>   save the final backbuffer after frame N and exit
---   LTHEORY_CAPTURE_FRAME=<n>   frame to capture (default 120)
---   LTHEORY_CAPTURE_EXTRA_FRAMES=<a,b,...>  also save frames a, b, ... (each < n) to
+--   MERIDIAN_CAPTURE=<out.png>   save the final backbuffer after frame N and exit
+--   MERIDIAN_CAPTURE_FRAME=<n>   frame to capture (default 120)
+--   MERIDIAN_CAPTURE_EXTRA_FRAMES=<a,b,...>  also save frames a, b, ... (each < n) to
 --                               <out>_f<a>.png, ... in the same run (one launch, several phases)
---   LTHEORY_CAPTURE_SIZE=<w>x<h> window size (default 1280x720)
---   LTHEORY_CAPTURE_GC_FRAME=<g> run a full Lua GC at frame g (catches GPU resources whose
+--   MERIDIAN_CAPTURE_SIZE=<w>x<h> window size (default 1280x720)
+--   MERIDIAN_CAPTURE_GC_FRAME=<g> run a full Lua GC at frame g (catches GPU resources whose
 --                               only strong reference was a collected Lua object)
 -- Also fixes the window size and (engine-side) the frame delta time.
 local CAPTURE_SIZE_X, CAPTURE_SIZE_Y = 1280, 720
 do
-    local w, h = (os.getenv('LTHEORY_CAPTURE_SIZE') or ''):match('^(%d+)x(%d+)$')
+    local w, h = (os.getenv('MERIDIAN_CAPTURE_SIZE') or ''):match('^(%d+)x(%d+)$')
     if w then CAPTURE_SIZE_X, CAPTURE_SIZE_Y = tonumber(w), tonumber(h) end
 end
 
@@ -89,12 +89,12 @@ function Application:appInit()
     ShaderHotReload:init()
 
     self.eventsRegistered = false
-    self.capturePath = os.getenv('LTHEORY_CAPTURE')
+    self.capturePath = os.getenv('MERIDIAN_CAPTURE')
     self.captureMode = self.capturePath ~= nil
-    self.captureFrame = tonumber(os.getenv('LTHEORY_CAPTURE_FRAME')) or 120
-    self.captureGcFrame = tonumber(os.getenv('LTHEORY_CAPTURE_GC_FRAME'))
+    self.captureFrame = tonumber(os.getenv('MERIDIAN_CAPTURE_FRAME')) or 120
+    self.captureGcFrame = tonumber(os.getenv('MERIDIAN_CAPTURE_GC_FRAME'))
     self.captureExtraFrames = {}
-    for f in (os.getenv('LTHEORY_CAPTURE_EXTRA_FRAMES') or ''):gmatch('%d+') do
+    for f in (os.getenv('MERIDIAN_CAPTURE_EXTRA_FRAMES') or ''):gmatch('%d+') do
         self.captureExtraFrames[tonumber(f)] = true
     end
     self.frameCount = 0
@@ -320,7 +320,7 @@ function Application:onPostRender(data)
     end)
 
     -- Render info overlay: drawn last, on top. Hidden in capture mode unless
-    -- LTHEORY_OVERLAY=1 (so validation captures stay identical).
+    -- MERIDIAN_OVERLAY=1 (so validation captures stay identical).
     RenderInfoOverlay:tick()
     GeneralActions.RenderInfoOverlay:update(data:deltaTime())
     if GeneralActions.RenderInfoOverlay:isPressed() then RenderInfoOverlay:toggle() end

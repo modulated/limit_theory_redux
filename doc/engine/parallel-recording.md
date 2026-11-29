@@ -15,7 +15,7 @@ worker threads". This document measures where frame time goes after the render A
 - The render thread's CPU cost for passes is 0.2 to 1.7 ms per frame. Most of its time is spent
   waiting for the GPU.
 - The scenes are limited by three other things, and parallel recording speeds up none of them:
-  - **the GPU**: PlanetTest, the LTheoryRedux menu, Benchmark at 1080p;
+  - **the GPU**: PlanetTest, the Meridian menu, Benchmark at 1080p;
   - **gameplay Lua that is not render work**: WeaponSystem 16-17 ms, most of SolarSystemPlayable's
     main-thread time;
   - **one serial Lua loop**: the Benchmark asteroid belt cull, 2.9-3.5 ms. Today the GPU wait hides it.
@@ -51,7 +51,7 @@ taken with an instrumented copy of the tree, built outside `target/`, which is n
   - The printed table drops scopes under 1% of the window. A scope missing from a table below is
     therefore under about 1% of the frame (≈ 0.02-0.06 ms).
 - **Render-thread and main-thread Rust timing.** The snapshot has an added `rtprof` module, enabled by
-  `LTHEORY_RT_PROF=start:stop`. It records wall time per command around `executor.execute(cmd)`,
+  `MERIDIAN_RT_PROF=start:stop`. It records wall time per command around `executor.execute(cmd)`,
   keyed as follows:
   - `pass.begin|cmds|end:<label>` for pass commands;
   - `SwapBuffers`, `BeginFrame`, `recv_wait`;
@@ -386,7 +386,7 @@ each worker that records `PassCmd`s a `StagingRing` that owns whole chunks.
     override copy and no flag.
 - `rtprof.rs` plus hooks in `render_thread.rs`, `renderer_threaded.rs`, `renderer_immediate.rs` and the
   wgpu `frame.rs`: per-command render-thread timing and main-thread send/end-frame timing, gated by
-  `LTHEORY_RT_PROF`.
+  `MERIDIAN_RT_PROF`.
 
 ### 6.2 Making it permanent
 

@@ -10,7 +10,7 @@ local Fittings = require("Shared.Registries.Fittings")
 local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 
--- The in-flight windows, opened and closed by key (LimitTheoryRedux:toggleWindow):
+-- The in-flight windows, opened and closed by key (Meridian:toggleWindow):
 --
 --   Inventory (I)  what is in the hold, its mass and worth, and the credits
 --   Character (U)  the pilot's ship, its fit and state, and what they own
@@ -282,7 +282,7 @@ local ORDER = {
 }
 
 function WindowsPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.windowsShowing and game:windowsShowing()) then return end
     local s = hudScale()
 

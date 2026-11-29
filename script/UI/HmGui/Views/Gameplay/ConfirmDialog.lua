@@ -1,14 +1,14 @@
 local UIMouse = require("Input.UIMouse")
 
 -- A question in the middle of the screen with two answers: whatever the game
--- has put in LimitTheoryRedux.confirmation ({ title, lines, confirm,
--- cancel }), answered through LimitTheoryRedux:answerConfirmation. The first
+-- has put in Meridian.confirmation ({ title, lines, confirm,
+-- cancel }), answered through Meridian:answerConfirmation. The first
 -- is the warning before an attack turns a faction hostile
--- (LimitTheoryRedux:askHostilityConfirmation).
+-- (Meridian:askHostilityConfirmation).
 --
 -- Drawn last in the in-game view (InGame.lua), over the overview. While it
 -- is up the game frees the cursor and the mouse does not steer
--- (LimitTheoryRedux:updateOverview), and it is modal: it holds the mouse
+-- (Meridian:updateOverview), and it is modal: it holds the mouse
 -- wherever the cursor is (UIMouse.overPanel), and nothing under it takes a
 -- click. It is not answered by keys: a stray Enter in a fight should not
 -- start a war.
@@ -54,7 +54,7 @@ local function button(label, highlight)
 end
 
 function ConfirmDialog.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.confirmationShowing and game:confirmationShowing()) then return end
     local question = game.confirmation
 

@@ -32,7 +32,7 @@ local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local MarketSystem = {}
 
 --- Who the goods and credits move through for the player's side of a trade.
---- Set by the game state (`LTheoryRedux`): `hangar(key)` is the player's
+--- Set by the game state (`Meridian`): `hangar(key)` is the player's
 --- store at that station and `cargo()` their ship's hold.
 ---@type table|nil
 MarketSystem.player = nil

@@ -1,11 +1,11 @@
--- LTheoryRedux: the main game state. Flow: main menu (HmGui) -> New Game
+-- Meridian: the main game state. Flow: main menu (HmGui) -> New Game
 -- -> startGame(seed) builds the scene through UniverseManager + Rulesets
 -- + SolarSystemVisualizer, then renders via RenderCoreSystem with HUD,
 -- system maps, and player ship control.
 Namespace.LoadInline('Legacy')
 Namespace.LoadInline('Legacy.Systems')
 
-LimitTheoryRedux = require('States.Application')
+Meridian = require('States.Application')
 
 -- Sound / persistence
 local SoundManager = require('Legacy.Systems.SFX.SoundManager')
@@ -178,7 +178,7 @@ local function setGameScale()
 end
 
 ---@diagnostic disable-next-line: duplicate-set-field
-function LimitTheoryRedux:onInit()
+function Meridian:onInit()
     -- Two actions on one key: said once, at start-up (Input/BindingConflicts)
     require("Input.BindingConflicts").report()
     -- Where the game is in its life: one state, checked moves (GameFlow)
@@ -203,17 +203,17 @@ function LimitTheoryRedux:onInit()
     Window:setCursorPosition(Vec2f(GameState.ui.cursorX, GameState.ui.cursorY))
     SoundManager:init()
     MusicPlayer:loadMusic()
-    -- Captures (LTHEORY_CAPTURE) are silent: nobody listens to them, and the
+    -- Captures (MERIDIAN_CAPTURE) are silent: nobody listens to them, and the
     -- render validation runs a dozen in a row. (Not saved: captures never
     -- write user.ini.)
-    if os.getenv('LTHEORY_CAPTURE') then
+    if os.getenv('MERIDIAN_CAPTURE') then
         self:soundOff()
     end
 
     self:initMainMenu(true)
 end
 
-function LimitTheoryRedux:initMainMenu(isAppInit)
+function Meridian:initMainMenu(isAppInit)
     GameState:SetState(Enums.GameStates.MainMenu)
     setMenuScale()
 
@@ -224,13 +224,13 @@ function LimitTheoryRedux:initMainMenu(isAppInit)
     end
     Input:setCursorVisible(true)
 
-    -- Capture variant (render validation): LTHEORY_CAPTURE_VIEW picks the menu view, only under LTHEORY_CAPTURE.
-    UIPageMainMenu:setView(os.getenv('LTHEORY_CAPTURE') and os.getenv('LTHEORY_CAPTURE_VIEW') or "Title")
+    -- Capture variant (render validation): MERIDIAN_CAPTURE_VIEW picks the menu view, only under MERIDIAN_CAPTURE.
+    UIPageMainMenu:setView(os.getenv('MERIDIAN_CAPTURE') and os.getenv('MERIDIAN_CAPTURE_VIEW') or "Title")
 
     -- Straight into a game, skipping the main menu: LTR_AUTOSTART=1 (with
     -- LTR_SCENARIO=<scenario id>, else the default scenario), or a test state
     -- that set `autostartScenario` (Testbeds/WeaponSystem, PlanetTest...).
-    -- Under LTHEORY_CAPTURE, LTHEORY_CAPTURE_SEED fixes the seed.
+    -- Under MERIDIAN_CAPTURE, MERIDIAN_CAPTURE_SEED fixes the seed.
     local autostart = isAppInit and self.autostartScenario
     if isAppInit and not autostart and os.getenv("LTR_AUTOSTART") == "1" then
         local id = os.getenv("LTR_SCENARIO")
@@ -241,7 +241,7 @@ function LimitTheoryRedux:initMainMenu(isAppInit)
         end
     end
     if autostart then
-        local seed = os.getenv('LTHEORY_CAPTURE') and tonumber(os.getenv('LTHEORY_CAPTURE_SEED'))
+        local seed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
         self:startGame(seed or self.autostartSeed or rng:get64(), autostart)
     else
         -- Menu phase: spawn a star system behind the menu (the legacy
@@ -254,7 +254,7 @@ end
 --- Spawn the menu background star system through the modern scene pipeline
 --- (UniverseManager + Rulesets + SolarSystemVisualizer) with its own camera,
 --- mirroring the camera pattern of the working testbed states.
-function LimitTheoryRedux:createMenuBackground()
+function Meridian:createMenuBackground()
     if self.menuWorld then return end
 
     self.world = Physics.Create()
@@ -262,8 +262,8 @@ function LimitTheoryRedux:createMenuBackground()
 
     -- Skybox + universe at menu scale (Config.gen scaleSystemBack etc.)
     setMenuScale()
-    -- Capture variant (render validation): LTHEORY_CAPTURE_SEED fixes the menu scene, only under LTHEORY_CAPTURE.
-    self.menuSeed = os.getenv('LTHEORY_CAPTURE') and tonumber(os.getenv('LTHEORY_CAPTURE_SEED')) or rng:get64()
+    -- Capture variant (render validation): MERIDIAN_CAPTURE_SEED fixes the menu scene, only under MERIDIAN_CAPTURE.
+    self.menuSeed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
     self:generateUniverse(Scenarios.default.ruleset)
@@ -294,7 +294,7 @@ end
 
 --- Advance the menu camera on its orbit around the menu planet.
 ---@param dt number
-function LimitTheoryRedux:updateMenuCamera(dt)
+function Meridian:updateMenuCamera(dt)
     if not self.menuWorld then return end
 
     self.menuOrbitAngle = self.menuOrbitAngle + (self.menuOrbitSpeed * (dt or 0))
@@ -317,7 +317,7 @@ function LimitTheoryRedux:updateMenuCamera(dt)
 end
 
 --- Tear down the menu background before the game builds its own scene.
-function LimitTheoryRedux:cleanupMenuBackground()
+function Meridian:cleanupMenuBackground()
     if not self.menuWorld then return end
 
     if self.universe then
@@ -354,7 +354,7 @@ end
 
 --- Open the in-game pause menu (Escape). The Gameplay page's Paused view
 --- provides Return to Game / Controls / Back to Main Menu / Exit.
-function LimitTheoryRedux:openPauseMenu()
+function Meridian:openPauseMenu()
     self.pauseMenuOpen = true
     GameState:Pause()
     -- Free the cursor (visible, no grab): gameplay runs FPS-style Locked,
@@ -364,7 +364,7 @@ function LimitTheoryRedux:openPauseMenu()
 end
 
 --- Close the in-game pause menu and resume the sim.
-function LimitTheoryRedux:closePauseMenu()
+function Meridian:closePauseMenu()
     self.pauseMenuOpen = false
     self.controlsOpen = false
     self.settingsOpen = false
@@ -386,43 +386,43 @@ end
 
 --- Show the Controls (help) screen; the game stays paused.
 --- The Settings screen from the pause menu (Options); its Back comes here.
-function LimitTheoryRedux:openSettings()
+function Meridian:openSettings()
     local SettingsView = require("UI.HmGui.Views.MainMenu.Settings")
     self.settingsOpen = true
     SettingsView.exit = function() self:closeSettings() end
     UIPageGameplay:setView("Settings")
 end
 
-function LimitTheoryRedux:closeSettings()
+function Meridian:closeSettings()
     local SettingsView = require("UI.HmGui.Views.MainMenu.Settings")
     self.settingsOpen = false
     SettingsView.exit = nil
     UIPageGameplay:setView("Paused")
 end
 
-function LimitTheoryRedux:openControls()
+function Meridian:openControls()
     self.controlsOpen = true
     UIPageGameplay:setView("Controls")
 end
 
 --- Back from the Controls screen to the pause menu.
-function LimitTheoryRedux:closeControls()
+function Meridian:closeControls()
     self.controlsOpen = false
     UIPageGameplay:setView("Paused")
 end
 
 --- P freezes the sim without opening the pause menu.
-function LimitTheoryRedux:togglePause()
+function Meridian:togglePause()
     if self.pauseMenuOpen then return end
     if GameState.paused then GameState:Unpause() else GameState:Pause() end
 end
 
-function LimitTheoryRedux:toggleHUD()
+function Meridian:toggleHUD()
     self.hudHidden = not self.hudHidden
 end
 
 --- Tear down the gameplay scene and return to the main menu.
-function LimitTheoryRedux:returnToMainMenu()
+function Meridian:returnToMainMenu()
     if self.playerDead then
         self.hudHidden = self.playerDead.hudWasHidden or false
         self.playerDead = nil
@@ -436,7 +436,7 @@ end
 
 --- End the game in progress: its systems stop and its scene goes. What
 --- follows is the main menu, or (loading a save) another game.
-function LimitTheoryRedux:endGame()
+function Meridian:endGame()
     self.docked = nil
     self:closePauseMenu()
 
@@ -477,7 +477,7 @@ end
 ---@param quiet boolean|nil no message on success (the autosave)
 ---@return boolean ok
 ---@return string|nil problem
-function LimitTheoryRedux:saveGame(slot, quiet)
+function Meridian:saveGame(slot, quiet)
     if not self.playerShip or not self.playerShip:isValid() then return false, "no game to save" end
     if not self.flow:is(Phase.InSystem, Phase.Docked) then
         return false, "not now (" .. self.flow.phase .. ")"
@@ -499,7 +499,7 @@ end
 ---@param slot string
 ---@return boolean ok
 ---@return string|nil problem
-function LimitTheoryRedux:loadGame(slot)
+function Meridian:loadGame(slot)
     -- Who asked (a menu button, a key, the death screen): in the log, so a
     -- load nobody meant can be traced to its caller
     Log.Info("Load of %s asked for (phase %s)%s", tostring(slot), self.flow and self.flow.phase or "?",
@@ -549,14 +549,14 @@ end
 --- work. Meanwhile the simulation and the scene's drawing wait
 --- (`buildTask`); onInput runs the next stage each frame.
 ---@param fn function
-function LimitTheoryRedux:runBuild(fn)
+function Meridian:runBuild(fn)
     self.buildTask = coroutine.create(fn)
     self:stepBuild()
 end
 
 --- The build's next stage. An error in it is raised here, with the
 --- build's own traceback.
-function LimitTheoryRedux:stepBuild()
+function Meridian:stepBuild()
     local task = self.buildTask
     if not task then return end
     LoadingScreen.inTask = true
@@ -573,7 +573,7 @@ end
 --- built behind it once it has been seen (`pendingStart`, onInput).
 ---@param seed any
 ---@param scenario table|nil
-function LimitTheoryRedux:requestNewGame(seed, scenario)
+function Meridian:requestNewGame(seed, scenario)
     Log.Info("New game asked for: scenario %s, seed %s (phase %s)", scenario and scenario.id or "default",
         tostring(seed), self.flow.phase)
     if not self.flow:to(Phase.Starting, "new game") then
@@ -591,7 +591,7 @@ function LimitTheoryRedux:requestNewGame(seed, scenario)
 end
 
 --- The second half of a load: build the saved game.
-function LimitTheoryRedux:finishLoadGame()
+function Meridian:finishLoadGame()
     local pending = self.pendingLoad
     self.pendingLoad = nil
     self:runBuild(function()
@@ -609,21 +609,21 @@ end
 
 --- Save into the autosave slot (on docking), quietly. Not while a save is
 --- being loaded (that docking is the load's own).
-function LimitTheoryRedux:autosave()
+function Meridian:autosave()
     if self.loading then return end
     self:saveGame("autosave", true)
 end
 
 --- The pause menu's Save and Load screens.
 ---@param mode string "save" or "load"
-function LimitTheoryRedux:openSaveSlots(mode)
+function Meridian:openSaveSlots(mode)
     SaveGame.invalidate()
     self.saveSlotsMode = mode
     UIPageGameplay:setView("SaveSlots")
 end
 
 --- Back from them to the pause menu.
-function LimitTheoryRedux:closeSaveSlots()
+function Meridian:closeSaveSlots()
     self.saveSlotsMode = nil
     UIPageGameplay:setView("Paused")
 end
@@ -637,7 +637,7 @@ end
 ---@param scenario Scenario|nil
 ---@param load table|nil a saved game's state (SaveGame): the game is the
 ---  saved one, made again from its seed and put back as it was
-function LimitTheoryRedux:startGame(seed, scenario, load)
+function Meridian:startGame(seed, scenario, load)
     -- A death is over with the old game (its controller and ship go with it)
     if self.playerDead then
         self.hudHidden = self.playerDead.hudWasHidden or false
@@ -743,7 +743,7 @@ end
 --- system the way a jump goes (if the save was elsewhere), and the ship where
 --- it was.
 ---@param state table
-function LimitTheoryRedux:finishLoad(state)
+function Meridian:finishLoad(state)
     local saved = state.game and state.game.system or 1
     if self.galaxy and saved ~= self.currentSystemId and self.galaxy.systems[saved] then
         -- The rebuild a jump does (finishJump), arriving where the save was
@@ -765,7 +765,7 @@ end
 
 --- The ship where the save had it (a new one of the saved kind, at rest).
 ---@param player table { position, forward }
-function LimitTheoryRedux:placeShipFromSave(player)
+function Meridian:placeShipFromSave(player)
     local p, f = player.position, player.forward
     if not p then return end
     self:respawnPlayerShip(Position(p.x, p.y, p.z), f and Vec3f(f.x, f.y, f.z) or nil)
@@ -773,7 +773,7 @@ end
 
 --- Docked again at the station the save was docked at.
 ---@param player table { docked = station key }
-function LimitTheoryRedux:dockFromSave(player)
+function Meridian:dockFromSave(player)
     if not player.docked then return end
     local places = self.npcs and self.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
@@ -788,7 +788,7 @@ end
 --- A saved game's stock for a station of the saved system, as it is built.
 ---@param station Entity
 ---@param key string
-function LimitTheoryRedux:applySavedStationStock(station, key)
+function Meridian:applySavedStationStock(station, key)
     local saved = self.savedStationStock and self.savedStationStock[key]
     if not saved then return end
     self.savedStationStock[key] = nil
@@ -800,12 +800,12 @@ end
 
 --- The skybox for a seed (default `self.seed`): nebula, stars, light direction.
 ---@param seed integer|nil
-function LimitTheoryRedux:createSkybox(seed)
+function Meridian:createSkybox(seed)
     self.skybox = Skybox.Create(seed or self.seed)
 end
 
 --- The star system, the player's ship and the stations, from the scenario.
-function LimitTheoryRedux:buildScene()
+function Meridian:buildScene()
     self.sceneEntities = {}
     self.sceneConstructs = {}
     LoadingScreen.stage("Forming the star system", 0.25)
@@ -834,13 +834,13 @@ end
 --- gates, NPCs, combat and the player's gunship. The showcases and tests
 --- leave it out.
 ---@return boolean
-function LimitTheoryRedux:isTravelGame()
+function Meridian:isTravelGame()
     return self.scenario ~= nil and self.scenario.stations ~= false and self.scenario.combat ~= false
 end
 
 --- The current system's hostility level (Config.game.hostility.levels).
 ---@return table|nil level, integer|nil index
-function LimitTheoryRedux:currentHostility()
+function Meridian:currentHostility()
     local levels = Config.game.hostility.levels
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local index = system and system.hostility or Config.game.hostility.homeLevel
@@ -850,7 +850,7 @@ end
 --- A line under the HUD for a few seconds (standing changes and the like).
 ---@param text string
 ---@param color table|nil {r, g, b}
-function LimitTheoryRedux:notify(text, color)
+function Meridian:notify(text, color)
     local c = color or { 0.9, 0.9, 0.9 }
     self.messages = self.messages or {}
     table.insert(self.messages, { text = text, color = c, time = 5.0 })
@@ -862,7 +862,7 @@ end
 
 --- A standing changed: who shoots whom changes with it, and the player hears
 --- about it.
-function LimitTheoryRedux:onReputationChanged(faction, old, new)
+function Meridian:onReputationChanged(faction, old, new)
     self:refreshHostilities()
     -- A crime's few points with the pirates go unannounced
     if Wanted.quiet then return end
@@ -874,7 +874,7 @@ end
 
 --- Wanted stars changed in a system: security turns on the player (or
 --- stops), and the player hears about it.
-function LimitTheoryRedux:onWantedChanged(systemId, old, new)
+function Meridian:onWantedChanged(systemId, old, new)
     if systemId ~= self.currentSystemId then return end
     self:refreshHostilities()
     if new > old then
@@ -888,7 +888,7 @@ function LimitTheoryRedux:onWantedChanged(systemId, old, new)
 end
 
 --- Who shoots whom, after a standing or the law changed.
-function LimitTheoryRedux:refreshHostilities()
+function Meridian:refreshHostilities()
     if self.npcs then self.npcs:refreshHostility() end
     if self.playerBattery then
         local set = {}
@@ -909,7 +909,7 @@ end
 --- A hit the weapons landed (CombatLog): the player's hits on an NPC cost
 --- standing with its faction (once a second per ship, not per bolt).
 ---@param event table
-function LimitTheoryRedux:onCombatHit(event)
+function Meridian:onCombatHit(event)
     if self.playerShip and (event.attacker == self.playerShip or event.target == self.playerShip) then
         local isHull = (event.hullDamage or 0) > 0.5
         local incoming = event.target == self.playerShip
@@ -938,7 +938,7 @@ end
 --- likes the player less, its enemies more), and an outlaw's (a ship whose
 --- faction the bounty issuer is hostile to) bounty is paid.
 ---@param event table
-function LimitTheoryRedux:onCombatKill(event)
+function Meridian:onCombatKill(event)
     if self.playerShip and (event.attacker == self.playerShip or event.target == self.playerShip) then
         Sfx.play("explosion", 0.95, 0.15)
     end
@@ -981,7 +981,7 @@ function LimitTheoryRedux:onCombatKill(event)
 end
 
 --- A bounty target down: its voucher, to cash at a station.
-function LimitTheoryRedux:announceVoucher(contract, voucher)
+function Meridian:announceVoucher(contract, voucher)
     self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  ·  cash it at any station",
         contract.tierName or "Bounty", contract.callsign, PlayerWallet.format(voucher.credits),
         voucher.commendations), { 1.0, 0.85, 0.35 })
@@ -1002,7 +1002,7 @@ end
 
 --- The hull points missing, and what repairing them all would cost.
 ---@return number missing, number cost
-function LimitTheoryRedux:hullRepairQuote()
+function Meridian:hullRepairQuote()
     local health = self.playerShip and self.playerShip:get(CoreComponentsAll.Health)
     if not health then return 0, 0 end
     local missing = health:getMaxHealth() - health:getCurrentHealth()
@@ -1010,7 +1010,7 @@ function LimitTheoryRedux:hullRepairQuote()
 end
 
 --- Repair the hull at the station (docked): as much as the credits pay for.
-function LimitTheoryRedux:repairHull()
+function Meridian:repairHull()
     local health = self.playerShip:get(CoreComponentsAll.Health)
     local missing, cost = self:hullRepairQuote()
     if missing <= 0 then
@@ -1038,7 +1038,7 @@ end
 ---@param ignoreLaser boolean|nil true to find a rock even with nothing to cut it with
 ---@param reachScale number|nil further than the laser can cut (a scanner reads at range)
 ---@return table|nil info { entity, field, asteroid, pos, scale, rock }
-function LimitTheoryRedux:mineableRock(ignoreLaser, reachScale)
+function Meridian:mineableRock(ignoreLaser, reachScale)
     if self.docked or not self.playerShip or not self.npcs or not self.npcs.mining then return nil end
     -- A rock is just a rock without something to cut it with
     if not ignoreLaser and not self:miningMount() then return nil end
@@ -1074,7 +1074,7 @@ end
 --- yield the NPC miners take from (`MiningField`), so a stripped rock is
 --- stripped for everyone.
 ---@param dt number
-function LimitTheoryRedux:updateMining(dt)
+function Meridian:updateMining(dt)
     if not self:isTravelGame() then return end
     if self.docked or self.mapMode ~= 0 or self.jump then
         if self.miningJob then self:stopMining() end
@@ -1147,7 +1147,7 @@ end
 --- The mining laser on a mount (the given one, or the first), or nil.
 ---@param mountId string|nil
 ---@return FittingDefinition|nil def, string|nil mountId
-function LimitTheoryRedux:miningMount(mountId)
+function Meridian:miningMount(mountId)
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return nil end
@@ -1166,14 +1166,14 @@ end
 --- How long a mining cycle takes with this laser and this fit.
 ---@param def FittingDefinition
 ---@return number seconds
-function LimitTheoryRedux:miningCycle(def)
+function Meridian:miningCycle(def)
     return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
 end
 
 --- Whether a rock is within the laser's reach of the ship.
 ---@param info table
 ---@return boolean
-function LimitTheoryRedux:rockInReach(info)
+function Meridian:rockInReach(info)
     local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body or not info.pos then return false end
@@ -1185,7 +1185,7 @@ end
 --- from there, so a big rock is mined from as far off its face as a small one.
 ---@param info table
 ---@return number
-function LimitTheoryRedux:rockRadius(info)
+function Meridian:rockRadius(info)
     return (info.scale or 0) * (Config.game.mining.rockRadiusScale or 1.4)
 end
 
@@ -1193,7 +1193,7 @@ end
 --- is not one of the spawned rocks).
 ---@param entity Entity
 ---@return table|nil
-function LimitTheoryRedux:rockInfoFor(entity)
+function Meridian:rockInfoFor(entity)
     if not entity or not self.npcs or not self.npcs.mining then return nil end
     for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
         if info.entity and info.entity.id == entity.id and info.field and info.asteroid then
@@ -1209,7 +1209,7 @@ end
 --- Target a rock for the mining laser (the overview's Target on an asteroid).
 ---@param entity Entity
 ---@param name string|nil
-function LimitTheoryRedux:targetRock(entity, name)
+function Meridian:targetRock(entity, name)
     local info = self:rockInfoFor(entity)
     if not info then return end
     if not self:addTarget({ entity = entity, kind = "rock", rock = info,
@@ -1222,7 +1222,7 @@ end
 --- The mining laser, on or off (its action bar slot). It mines the targeted
 --- rock, or the nearest in reach (which it then targets).
 ---@param mountId string
-function LimitTheoryRedux:toggleMining(mountId)
+function Meridian:toggleMining(mountId)
     if self.miningJob then
         self:stopMining("Mining stopped.")
         return
@@ -1267,7 +1267,7 @@ end
 --- Where a mount on the player's ship is in the world now, or nil.
 ---@param mountId string|nil
 ---@return Position|nil
-function LimitTheoryRedux:mountPosition(mountId)
+function Meridian:mountPosition(mountId)
     local mount = mountId and self.playerMounts and self.playerMounts[mountId]
     local rbCmp = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(PhysicsComponents.RigidBody)
@@ -1280,7 +1280,7 @@ end
 --- Stop the mining laser, with a word why (nil: say nothing).
 ---@param why string|nil
 ---@param color table|nil
-function LimitTheoryRedux:stopMining(why, color)
+function Meridian:stopMining(why, color)
     self.miningJob = nil
     MiningBeam:stop()
     if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
@@ -1293,7 +1293,7 @@ end
 --- What the ship can do on command, in bar order: tools on mounts, then
 --- active modules by slot.
 ---@return string[] refs
-function LimitTheoryRedux:actionRefs()
+function Meridian:actionRefs()
     local refs = {}
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
@@ -1313,7 +1313,7 @@ function LimitTheoryRedux:actionRefs()
 end
 
 --- Keep the flown ship's bar in step with its fit (cheap: called each frame).
-function LimitTheoryRedux:syncActionBar()
+function Meridian:syncActionBar()
     local ship = PlayerFleet:active()
     if ship then ActionBar.sync(ship, self:actionRefs()) end
 end
@@ -1323,7 +1323,7 @@ end
 ---   remaining (s) } or nil for an empty slot.
 ---@param index integer
 ---@return table|nil
-function LimitTheoryRedux:actionSlot(index)
+function Meridian:actionSlot(index)
     local ship = PlayerFleet:active()
     local ref = ship and ActionBar.of(ship)[index]
     if not ref then return nil end
@@ -1365,7 +1365,7 @@ end
 --- "you" for the player's ship.
 ---@param entity Entity|nil
 ---@return string
-function LimitTheoryRedux:contactName(entity)
+function Meridian:contactName(entity)
     if not entity then return "?" end
     if self.playerShip and entity.id == self.playerShip.id then return "you" end
     local record = self.npcs and self.npcs:recordOf(entity)
@@ -1387,7 +1387,7 @@ end
 --- state is one of "firing", "reloading", "ready", "aiming", "no sight",
 --- "out of range", "no target", "holding" (weapons off, the trigger free).
 ---@return table[]
-function LimitTheoryRedux:weaponMounts()
+function Meridian:weaponMounts()
     local battery = self.playerBattery
     if not battery or not battery.mountIds then return {} end
     local loadout = self.playerShip and self.playerShip:isValid()
@@ -1449,7 +1449,7 @@ end
 --- on the player, and kills either way. Hits from one weapon on one target
 --- in quick succession (a beam's ticks, a burst) are added up into one line.
 ---@param event table CombatLog's
-function LimitTheoryRedux:battleText(event)
+function Meridian:battleText(event)
     local ship = self.playerShip
     if not ship or not event.target then return end
     local outgoing = event.attacker and event.attacker.id == ship.id
@@ -1492,7 +1492,7 @@ end
 
 --- Use what is in a bar slot (its number key, or a click on it).
 ---@param index integer
-function LimitTheoryRedux:useAction(index)
+function Meridian:useAction(index)
     local ship = PlayerFleet:active()
     local ref = ship and ActionBar.of(ship)[index]
     if not ref then
@@ -1510,14 +1510,14 @@ end
 --- Drag one bar slot onto another (the HUD's action bar).
 ---@param from integer
 ---@param to integer
-function LimitTheoryRedux:moveAction(from, to)
+function Meridian:moveAction(from, to)
     local ship = PlayerFleet:active()
     if ship then ActionBar.move(ship, from, to) end
 end
 
 --- What the pilots can see of the player's ship: nothing while it is docked,
 --- a fraction of their range while it is cloaked.
-function LimitTheoryRedux:updatePlayerVisibility()
+function Meridian:updatePlayerVisibility()
     if not self.npcs then return end
     local cloaked = self.cloak and self.cloak.active
     self.npcs:setPlayerVisibility(self.docked ~= nil, cloaked and Config.game.cloak.detection or 1)
@@ -1527,7 +1527,7 @@ end
 --- owner isn't hostile to the player. Second result: the nearest in range
 --- that refuses (to say why).
 ---@return table|nil dock, table|nil refused
-function LimitTheoryRedux:dockInRange()
+function Meridian:dockInRange()
     local places = self.npcs and self.npcs.places
     if not places or not places.docks or not self.playerShip then return nil end
     local pos = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
@@ -1553,7 +1553,7 @@ end
 --- outpost is the player's own.
 ---@param dock table
 ---@return string|nil reason
-function LimitTheoryRedux:dockRefusal(dock)
+function Meridian:dockRefusal(dock)
     if dock.outpost or dock.faction == Factions.Player then return nil end
     -- A hideout: open to the pirates' friends, and to anyone the law here
     -- is after
@@ -1582,7 +1582,7 @@ end
 --- hidden, out of reach; hull and shields repaired; the camera orbits the
 --- station.
 ---@param dock table
-function LimitTheoryRedux:dockPlayer(dock)
+function Meridian:dockPlayer(dock)
     if not self.flow:to(Phase.Docked, dock.label) then return end
     -- The travel drive cannot stay engaged (nor the ship passing through
     -- things) inside a station
@@ -1640,7 +1640,7 @@ end
 
 --- Where the market moves the player's goods: the hangar at the station
 --- being traded with, and the ship's hold. Set once, before any trading.
-function LimitTheoryRedux:connectMarket()
+function Meridian:connectMarket()
     MarketSystem:setPlayerAccess({
         hangar = function(key) return key and PlayerFactories:hangar(key) or nil end,
         cargo = function() return PlayerCargo:get() end,
@@ -1649,7 +1649,7 @@ end
 
 --- This system's stations by key, for the market and the player's lines.
 ---@return Entity[] stations, table<Entity, string> keys
-function LimitTheoryRedux:marketStations()
+function Meridian:marketStations()
     local stations, keys = {}, {}
     local places = self.npcs and self.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
@@ -1663,7 +1663,7 @@ end
 
 --- What the player knows of this system's books, written down so the markets
 --- of nearby systems can be read from the station screen later.
-function LimitTheoryRedux:recordMarketIntel()
+function Meridian:recordMarketIntel()
     local places = self.npcs and self.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
         if dock.key and dock.entity:isValid() then
@@ -1682,7 +1682,7 @@ end
 --- nothing moves between them (`PlayerFleet`).
 ---@param ship PlayerShip
 ---@return boolean taken
-function LimitTheoryRedux:flyShip(ship)
+function Meridian:flyShip(ship)
     if not ship then return false end
     if not self.docked then
         self:notify("Ships are changed at a station.", { 1.0, 0.7, 0.3 })
@@ -1700,7 +1700,7 @@ end
 --- here with its fit.
 ---@param hull HullDefinition
 ---@return boolean commissioned
-function LimitTheoryRedux:commissionHull(hull)
+function Meridian:commissionHull(hull)
     if not hull then return false end
     if not self.docked then
         self:notify("A hull is fitted out at a station.", { 1.0, 0.7, 0.3 })
@@ -1714,12 +1714,12 @@ end
 -- The debug menu (~, UI/HmGui/Views/Gameplay/DebugMenu.lua): for testing
 ------------------------------------------------------------------------------
 
-function LimitTheoryRedux:toggleDebugMenu()
+function Meridian:toggleDebugMenu()
     self.debugMenuOpen = not self.debugMenuOpen
 end
 
 ---@param n number
-function LimitTheoryRedux:debugGiveCredits(n)
+function Meridian:debugGiveCredits(n)
     PlayerWallet:add(n, "Debug")
     self:notify(string.format("Debug: +%s", PlayerWallet.format(n)), { 1.0, 0.6, 0.25 })
 end
@@ -1727,7 +1727,7 @@ end
 --- Units of an item into the hold (the hangar when docked), room or not.
 ---@param def ItemDefinition
 ---@param n integer
-function LimitTheoryRedux:debugGiveItem(def, n)
+function Meridian:debugGiveItem(def, n)
     local store = self.docked and self.docked.key and PlayerFactories:hangar(self.docked.key) or PlayerCargo:get()
     store:restore(def.id, n)
     self:notify(string.format("Debug: +%d %s (%s)", n, def.displayName, self.docked and "hangar" or "hold"),
@@ -1736,13 +1736,13 @@ end
 
 --- A new, empty ship of a hull, flown where the ship is now (docked or not).
 ---@param hull HullDefinition
-function LimitTheoryRedux:debugFlyHull(hull)
+function Meridian:debugFlyHull(hull)
     self.pendingShipChange = { debugHull = hull }
 end
 
 --- The best weapon that fits in every mount of the ship (tools stay), then
 --- the ship rebuilt so every mount is in its battery.
-function LimitTheoryRedux:debugArmShip()
+function Meridian:debugArmShip()
     local ship = PlayerFleet:active()
     if not ship or not self.playerShip then return end
     PlayerFleet:record(self.playerShip)
@@ -1772,7 +1772,7 @@ function LimitTheoryRedux:debugArmShip()
     self:notify(string.format("Debug: %d mount(s) armed", armed), { 1.0, 0.6, 0.25 })
 end
 
-function LimitTheoryRedux:debugRepair()
+function Meridian:debugRepair()
     if not self.playerShip then return end
     local health = self.playerShip:get(CoreComponentsAll.Health)
     if health then health:setCurrentHealth(health:getMaxHealth()) end
@@ -1782,7 +1782,7 @@ end
 
 --- An NPC of a role beside the ship.
 ---@param role string
-function LimitTheoryRedux:debugSpawn(role)
+function Meridian:debugSpawn(role)
     local here = self:shipPosition()
     if not (here and self.npcs) then return end
     self.npcs:spawnWithEscorts(role, self.npcs:near(here, 3))
@@ -1791,7 +1791,7 @@ end
 
 --- Straight to a system: no gate, no drive, no fuel.
 ---@param systemId integer
-function LimitTheoryRedux:debugJump(systemId)
+function Meridian:debugJump(systemId)
     if systemId == self.currentSystemId or not self.galaxy then return end
     if self.docked then
         self:notify("Debug: undock first.", { 1.0, 0.6, 0.25 })
@@ -1803,7 +1803,7 @@ end
 
 --- Carry out a queued change of ship (`flyShip`, `commissionHull`), between
 --- frames.
-function LimitTheoryRedux:processShipChange()
+function Meridian:processShipChange()
     local pending = self.pendingShipChange
     if not pending then return end
     self.pendingShipChange = nil
@@ -1880,7 +1880,7 @@ end
 --- station's hangar.
 ---@param ship PlayerShip
 ---@return boolean stripped
-function LimitTheoryRedux:stripShip(ship)
+function Meridian:stripShip(ship)
     local dock = self.docked
     if not ship then return false end
     if not dock then
@@ -1904,7 +1904,7 @@ end
 --- not the one being flown.
 ---@param ship PlayerShip
 ---@return boolean done
-function LimitTheoryRedux:decommissionShip(ship)
+function Meridian:decommissionShip(ship)
     local dock = self.docked
     if not ship or not dock then return false end
     local hangar = dock.key and PlayerFactories:hangar(dock.key)
@@ -1930,7 +1930,7 @@ local AUTOPILOT_MESSAGE_COLOR = { 0.51, 0.92, 1.0 }
 --- Whether the overview can be up at all: in flight, with no map, no pause
 --- menu and no jump under way. Docked, the station screen has the cursor.
 ---@return boolean
-function LimitTheoryRedux:overviewAvailable()
+function Meridian:overviewAvailable()
     return self.playerShip ~= nil and self.playerShip:isValid()
         and not self.docked and (self.mapMode or 0) == 0
         and not self.pauseMenuOpen and not self.jump
@@ -1938,20 +1938,20 @@ end
 
 --- Whether the overview is on the screen now.
 ---@return boolean
-function LimitTheoryRedux:overviewShowing()
+function Meridian:overviewShowing()
     return self.overviewShown == true and self:overviewAvailable()
 end
 
 --- The in-flight windows (WindowsPanel): which are open.
 ---@param id string "inventory", "character" or "standings"
-function LimitTheoryRedux:toggleWindow(id)
+function Meridian:toggleWindow(id)
     self.windows = self.windows or {}
     self.windows[id] = not self.windows[id]
 end
 
 --- Whether any window is on the screen now (in flight, no map or menu).
 ---@return boolean
-function LimitTheoryRedux:windowsShowing()
+function Meridian:windowsShowing()
     if not (self.windows and self:overviewAvailable()) then return false end
     for _, open in pairs(self.windows) do
         if open then return true end
@@ -1964,7 +1964,7 @@ end
 --- every window and the expanded overview together. Returns whether there
 --- was anything; with nothing open, Escape brings up the game menu instead.
 ---@return boolean
-function LimitTheoryRedux:dismissOpenUI()
+function Meridian:dismissOpenUI()
     if self.debugMenuOpen then
         self.debugMenuOpen = false
         return true
@@ -1995,7 +1995,7 @@ end
 
 --- Open or close the overview.
 ---@param shown boolean
-function LimitTheoryRedux:setOverview(shown)
+function Meridian:setOverview(shown)
     self.overviewShown = shown and true or false
     if self.overviewShown then SystemOverview:update(self, 0, true) end
 end
@@ -2005,7 +2005,7 @@ end
 --- things the overview started (a look, a dock or a jump on arrival) are
 --- seen through.
 ---@param dt number
-function LimitTheoryRedux:updateOverview(dt)
+function Meridian:updateOverview(dt)
     -- The cursor is the UI's while the overview or a question is on screen
     local overview = self:overviewShowing()
     local showing = overview or self:confirmationShowing() or self:windowsShowing()
@@ -2058,7 +2058,7 @@ end
 --- autopilot or not at all while the player looks.
 ---@param entity Entity
 ---@param name string|nil for the message
-function LimitTheoryRedux:lookAt(entity, name)
+function Meridian:lookAt(entity, name)
     if not entity or not entity:isValid() or not self.player then return end
     if SystemOverview.same(entity, self.playerShip) then
         self:lookAtShip(true)
@@ -2079,7 +2079,7 @@ end
 ---@param returnToCamera boolean|nil also go back to the camera the player
 ---  was in before looking (Stop looking); nil when the player has already
 ---  switched camera themselves
-function LimitTheoryRedux:lookAtShip(returnToCamera)
+function Meridian:lookAtShip(returnToCamera)
     local mode = self.lookReturnMode
     self.lookingAt, self.lookReturnMode = nil, nil
     if not self.player then return end
@@ -2094,7 +2094,7 @@ end
 ---@param name string|nil for the message
 ---@param arrivalRange number|nil stop this close (default: by the target's size)
 ---@return boolean engaged
-function LimitTheoryRedux:approach(entity, name, arrivalRange)
+function Meridian:approach(entity, name, arrivalRange)
     if not entity or not entity:isValid() or not self.playerShip then return false end
     if self.docked then
         self:notify("Undock first.", { 1.0, 0.7, 0.3 })
@@ -2111,7 +2111,7 @@ end
 --- Dock at a station: now, if it is in range; otherwise fly there and dock
 --- on arrival.
 ---@param dock table the station's dock record (npcs.places.docks)
-function LimitTheoryRedux:dockAt(dock)
+function Meridian:dockAt(dock)
     if not dock or not dock.entity:isValid() then return end
     local inRange, refused = self:dockInRange()
     if inRange and SystemOverview.same(inRange.entity, dock.entity) then
@@ -2133,7 +2133,7 @@ end
 --- Jump through a gate: now, if it is in range; otherwise fly there and
 --- jump on arrival.
 ---@param gate JumpGatePlacement
-function LimitTheoryRedux:jumpVia(gate)
+function Meridian:jumpVia(gate)
     if not gate or not gate.entity:isValid() then return end
     local near = self:gateInRange()
     if near and SystemOverview.same(near.entity, gate.entity) then
@@ -2151,7 +2151,7 @@ end
 --- What the overview asked to happen on arrival: dock or jump the moment
 --- the ship is in range, and let it go if the autopilot stops short (it
 --- arrived somewhere else, or the player took the controls).
-function LimitTheoryRedux:processArrivalAction()
+function Meridian:processArrivalAction()
     local action = self.arrivalAction
     if not action then return end
     if self.docked or self.jump or not action.entity:isValid() or not self.playerShip then
@@ -2207,7 +2207,7 @@ end
 --- How far the player's ship is from a position (math.huge without a ship).
 ---@param p table { x, y, z }
 ---@return number
-function LimitTheoryRedux:shipDistanceTo(p)
+function Meridian:shipDistanceTo(p)
     local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body then return math.huge end
@@ -2220,7 +2220,7 @@ end
 --- the player's hangars at the stations here.
 ---@param kind string
 ---@return table|nil source { kind ("hold"|"hangar"), stock (StockComponent), key, label }
-function LimitTheoryRedux:kitSource(kind)
+function Meridian:kitSource(kind)
     local def = PlayerStations.kitOf(kind)
     if not def then return nil end
     if PlayerCargo:count(def.id) > 0 then
@@ -2240,7 +2240,7 @@ end
 --- The outpost kinds the player could deploy here and now, in
 --- Config.game.outposts.order: { kind, name, source }.
 ---@return table[]
-function LimitTheoryRedux:deployableKinds()
+function Meridian:deployableKinds()
     local list = {}
     if not self:isTravelGame() then return list end
     for _, kind in ipairs(Config.game.outposts.order) do
@@ -2257,7 +2257,7 @@ end
 ---@param kind string
 ---@param parent Entity a planet or an asteroid belt
 ---@param parentName string|nil
-function LimitTheoryRedux:deployOutpost(kind, parent, parentName)
+function Meridian:deployOutpost(kind, parent, parentName)
     local cfg = PlayerStations.kindOf(kind)
     if not cfg or not parent or not parent:isValid() or not self.playerShip then return end
     if self.docked then
@@ -2292,7 +2292,7 @@ end
 --- The ship is at the slot: spend the kit, record the outpost and build it.
 ---@param kind string
 ---@param anchor table
-function LimitTheoryRedux:finishDeploy(kind, anchor)
+function Meridian:finishDeploy(kind, anchor)
     local source = self:kitSource(kind)
     local def = PlayerStations.kitOf(kind)
     if not source or not def then
@@ -2343,7 +2343,7 @@ end
 ---@param entity Entity
 ---@param name string|nil
 ---@param faction string|nil the ship's faction (Attack's warning needs it)
-function LimitTheoryRedux:lockTarget(entity, name, faction)
+function Meridian:lockTarget(entity, name, faction)
     if not entity or not entity:isValid() then return end
     if SystemOverview.same(entity, self.playerShip) then return end
     if not self:addTarget({ entity = entity, kind = "ship", name = name or "target", faction = faction }) then
@@ -2365,7 +2365,7 @@ end
 ---@param entity Entity
 ---@param name string|nil
 ---@param faction string|nil the ship's faction
-function LimitTheoryRedux:attackTarget(entity, name, faction)
+function Meridian:attackTarget(entity, name, faction)
     if not entity or not entity:isValid() then return end
     self:lockTarget(entity, name, faction)
     if not SystemOverview.same(self.target, entity) then return end
@@ -2378,7 +2378,7 @@ function LimitTheoryRedux:attackTarget(entity, name, faction)
 end
 
 --- Let go of the active ship target.
-function LimitTheoryRedux:clearTarget()
+function Meridian:clearTarget()
     if self.target then
         self:releaseTarget(self.target)
     end
@@ -2388,7 +2388,7 @@ end
 --- Whether an entity is among the targets.
 ---@param entity Entity|nil
 ---@return boolean
-function LimitTheoryRedux:isTarget(entity)
+function Meridian:isTarget(entity)
     return self:findTarget(entity) ~= nil
 end
 
@@ -2402,14 +2402,14 @@ end
 ------------------------------------------------------------------------------
 
 ---@return table[] { entity, kind = "ship"|"rock", name, faction, rock }
-function LimitTheoryRedux:targetList()
+function Meridian:targetList()
     self.targets = self.targets or {}
     return self.targets
 end
 
 ---@param entity Entity|nil
 ---@return table|nil entry, integer|nil index
-function LimitTheoryRedux:findTarget(entity)
+function Meridian:findTarget(entity)
     if not entity then return nil end
     for i, t in ipairs(self:targetList()) do
         if SystemOverview.same(t.entity, entity) then return t, i end
@@ -2421,7 +2421,7 @@ end
 --- active makes room. Returns the entry.
 ---@param entry table
 ---@return table|nil
-function LimitTheoryRedux:addTarget(entry)
+function Meridian:addTarget(entry)
     if not entry.entity or not entry.entity:isValid() then return nil end
     local list = self:targetList()
     local existing = self:findTarget(entry.entity)
@@ -2450,7 +2450,7 @@ end
 --- (Config.game.targeting) -- a bigger, better-armed hull tracks more, and
 --- its guns spread over them.
 ---@return integer
-function LimitTheoryRedux:maxTargets()
+function Meridian:maxTargets()
     local cfg = Config.game.targeting or {}
     local mounts = 0
     local loadout = self.playerShip and self.playerShip:isValid()
@@ -2465,7 +2465,7 @@ end
 --- Whether a target entry is the active ship target or the mining target.
 ---@param entry table
 ---@return boolean
-function LimitTheoryRedux:isActiveTarget(entry)
+function Meridian:isActiveTarget(entry)
     if entry.kind == "rock" then
         return self.rockTarget ~= nil and SystemOverview.same(self.rockTarget.entity, entry.entity)
     end
@@ -2474,7 +2474,7 @@ end
 
 --- Make a target the active one of its kind.
 ---@param entry table
-function LimitTheoryRedux:activateTarget(entry)
+function Meridian:activateTarget(entry)
     if not entry or not entry.entity:isValid() then return end
     if entry.kind == "rock" then
         self.rockTarget = entry.rock or self:rockInfoFor(entry.entity)
@@ -2488,7 +2488,7 @@ end
 --- clearing the active ship stops the attack on it.
 ---@param entity Entity
 ---@param quiet boolean|nil say nothing
-function LimitTheoryRedux:releaseTarget(entity, quiet)
+function Meridian:releaseTarget(entity, quiet)
     local entry, index = self:findTarget(entity)
     if index then table.remove(self:targetList(), index) end
     if SystemOverview.same(self.target, entity) then
@@ -2508,21 +2508,21 @@ end
 
 --- Stop shooting at a target the player chose to attack (it stays a target).
 ---@param entry table
-function LimitTheoryRedux:holdFire(entry)
+function Meridian:holdFire(entry)
     entry.attack = false
     if SystemOverview.same(self.target, entry.entity) then self.attacking = false end
     self:notify(string.format("Holding fire on %s.", entry.name or "the target"), { 0.75, 0.8, 0.85 })
 end
 
 --- Every target gone (docking, a jump, a new scene).
-function LimitTheoryRedux:clearAllTargets()
+function Meridian:clearAllTargets()
     self.targets = {}
     self.rockTarget = nil
     self.target, self.targetName, self.targetFaction, self.attacking = nil, nil, nil, false
 end
 
 --- Each frame: targets that have gone (destroyed, mined out) leave the list.
-function LimitTheoryRedux:pruneTargets()
+function Meridian:pruneTargets()
     local list = self:targetList()
     if #list == 0 then return end
     if self.docked or self.jump then
@@ -2554,7 +2554,7 @@ end
 --- Lock the nearest hostile ship (Tab). Pressed again with one locked, the
 --- next nearest after it, round to the nearest again: a way through every
 --- hostile in the system without the mouse.
-function LimitTheoryRedux:targetNearestHostile()
+function Meridian:targetNearestHostile()
     if not self.playerShip or not self.playerShip:isValid() or not self.npcs then return end
     local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
     local here = rbCmp and rbCmp:getRigidBody() and rbCmp:getRigidBody():getPos()
@@ -2594,7 +2594,7 @@ end
 --- the ship dies, not when the line is already crossed.
 ---@param faction string|nil
 ---@return boolean
-function LimitTheoryRedux:attackRisksHostility(faction)
+function Meridian:attackRisksHostility(faction)
     if not faction or Reputation:isHostile(faction) then return false end
     local cfg = Config.game.reputation
     local margin = cfg.killPenalty + (cfg.hostilityWarningHits or 3) * cfg.damagePenalty
@@ -2605,7 +2605,7 @@ end
 --- the target until the player answers: Keep attacking accepts that faction
 --- turning (it is not asked about again this game), Hold fire stops the
 --- attack and keeps the lock.
-function LimitTheoryRedux:askHostilityConfirmation()
+function Meridian:askHostilityConfirmation()
     local faction, name = self.targetFaction, self.targetName or "the target"
     local factionName = Factions.name(faction)
     -- The stations belong to one faction (Config.game.docking.owner): only
@@ -2641,7 +2641,7 @@ end
 
 --- The player answered the confirmation on screen.
 ---@param confirmed boolean
-function LimitTheoryRedux:answerConfirmation(confirmed)
+function Meridian:answerConfirmation(confirmed)
     local confirmation = self.confirmation
     if not confirmation then return end
     self.confirmation = nil
@@ -2652,7 +2652,7 @@ end
 --- Whether a confirmation is on the screen now (in flight; it waits through
 --- a map or the pause menu).
 ---@return boolean
-function LimitTheoryRedux:confirmationShowing()
+function Meridian:confirmationShowing()
     return self.confirmation ~= nil and self.playerShip ~= nil
         and not self.docked and (self.mapMode or 0) == 0 and not self.pauseMenuOpen
 end
@@ -2660,7 +2660,7 @@ end
 --- Each frame: drop a target that has gone, and tell the turrets about the
 --- one that has not. The battery is rebuilt with the ship (an undock, a
 --- jump, a change of ship), so this is set every frame rather than once.
-function LimitTheoryRedux:updateTargeting()
+function Meridian:updateTargeting()
     self:pruneTargets()
     if self.target and (not self.target:isValid() or self.docked or self.jump) then
         local name = self.targetName
@@ -2723,7 +2723,7 @@ end
 
 ---@param faction string|nil
 ---@return boolean
-function LimitTheoryRedux:isHostileFaction(faction)
+function Meridian:isHostileFaction(faction)
     return faction ~= nil and Factions.isHostile(faction, Factions.Player) == true
 end
 
@@ -2731,7 +2731,7 @@ end
 --- shield and hull it has left.
 ---@return string|nil text
 ---@return table|nil color
-function LimitTheoryRedux:targetReadout()
+function Meridian:targetReadout()
     local target = self.target
     if not target or not target:isValid() or not self.playerShip then return nil end
     local function place(entity)
@@ -2767,7 +2767,7 @@ end
 
 --- Open the 2D system map, its list of things rebuilt. (The M key's first
 --- step, and Show on map.)
-function LimitTheoryRedux:openSystemMap()
+function Meridian:openSystemMap()
     SystemMap3D:deactivate(self.map3DState)
     self.mapMode = 1
     self.mapState.enabled = true
@@ -2784,7 +2784,7 @@ end
 --- key there flies to it as usual.
 ---@param entity Entity
 ---@param name string|nil
-function LimitTheoryRedux:showOnMap(entity, name)
+function Meridian:showOnMap(entity, name)
     if not entity or not entity:isValid() or not self.mapState then return end
     self:openSystemMap()
     -- The map's own entry for it when it has one (planets, stations, gates,
@@ -2814,7 +2814,7 @@ end
 --- Fire the active module in a slot (the number keys). A slot with nothing
 --- in it, or a passive module, says so rather than doing nothing silently.
 ---@param slot integer
-function LimitTheoryRedux:fireModule(slot)
+function Meridian:fireModule(slot)
     if not self.playerShip or not self.playerShip:isValid() then return end
     local loadout = self.playerShip:get(ConstructComponents.Loadout)
     local fitting = loadout and loadout:getModule(slot)
@@ -2834,7 +2834,7 @@ end
 
 --- What the fit changes beyond the ship's own components: the hold's
 --- capacity, which lives with the player, not the hull.
-function LimitTheoryRedux:applyFitToShip()
+function Meridian:applyFitToShip()
     if not self.playerShip or not self.playerShip:isValid() then return end
     local loadout = self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return end
@@ -2850,7 +2850,7 @@ end
 ---@param stat string
 ---@param fallback number
 ---@return number
-function LimitTheoryRedux:fitStat(stat, fallback)
+function Meridian:fitStat(stat, fallback)
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return fallback end
@@ -2862,14 +2862,14 @@ end
 --- and the hold says what came up.
 ---@param info table|nil the rock, from `mineableRock`
 ---@return boolean
-function LimitTheoryRedux:knowsRock(info)
+function Meridian:knowsRock(info)
     if not info or not info.rock then return false end
     return (self.surveyedRocks or {})[info.rock] == true
 end
 
 --- Note that a rock's contents are known (a survey, or a unit mined out).
 ---@param info table|nil
-function LimitTheoryRedux:markSurveyed(info)
+function Meridian:markSurveyed(info)
     if not info or not info.rock then return end
     self.surveyedRocks = self.surveyedRocks or {}
     self.surveyedRocks[info.rock] = true
@@ -2878,7 +2878,7 @@ end
 --- The module the player has fitted for an ability, or nil.
 ---@param abilityKey string
 ---@return FittingDefinition|nil fitting, integer|nil slot the key it is on
-function LimitTheoryRedux:fittedAbility(abilityKey)
+function Meridian:fittedAbility(abilityKey)
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return nil end
@@ -2888,7 +2888,7 @@ end
 --- The player's rented lines at this system's stations, after the stations'
 --- own lines have claimed the crew (ProductionSystem:update).
 ---@param dt number
-function LimitTheoryRedux:updatePlayerFactories(dt)
+function Meridian:updatePlayerFactories(dt)
     local places = self.npcs and self.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
         if dock.key and dock.entity:isValid() then
@@ -2902,7 +2902,7 @@ end
 
 --- Open the docked station's screen (the market). The cursor is freed: the
 --- screen is clicked, not flown.
-function LimitTheoryRedux:openStationScreen()
+function Meridian:openStationScreen()
     if not self.docked then return end
     self:closeMap()
     CursorManager:free()
@@ -2911,13 +2911,13 @@ end
 
 --- Whether the station screen is the view that should be up.
 ---@return boolean
-function LimitTheoryRedux:stationScreenOpen()
+function Meridian:stationScreenOpen()
     return self.docked ~= nil and not self.pauseMenuOpen
 end
 
 --- Undock (Legacy Undock): the ship (a new one of the same kind, at rest)
 --- comes out above the station, and the chase camera takes over again.
-function LimitTheoryRedux:undockPlayer()
+function Meridian:undockPlayer()
     local dock = self.docked
     if not dock then return end
     local p = dock.position
@@ -2938,7 +2938,7 @@ end
 --- weapons can't lock on to the ship, NPCs notice it only close by, and its
 --- turrets hold fire.
 ---@param active boolean
-function LimitTheoryRedux:setCloak(active)
+function Meridian:setCloak(active)
     if active and (self.docked or self.cloak.charge < Config.game.cloak.minCharge) then return end
     self.cloak.active = active
     local targetable = self.playerShip and self.playerShip:get(ConstructComponents.Targetable)
@@ -2949,7 +2949,7 @@ end
 
 --- The cloak's charge drains while it is on and refills while it is off.
 ---@param dt number
-function LimitTheoryRedux:updateCloak(dt)
+function Meridian:updateCloak(dt)
     local cloak, cfg = self.cloak, Config.game.cloak
     if not cloak then return end
     if cloak.active then
@@ -2966,7 +2966,7 @@ end
 
 --- The NPC ships for the system maps ({entity, label, color} each).
 ---@return table[]
-function LimitTheoryRedux:mapNpcs()
+function Meridian:mapNpcs()
     local entries = self.npcs and self.npcs:mapEntries() or {}
     local here = self:shipPosition()
     if not here then return entries end
@@ -3034,7 +3034,7 @@ end
 ---@param w number
 ---@param h number
 ---@param font string
-function LimitTheoryRedux:drawSignatureMarkers(w, h, font)
+function Meridian:drawSignatureMarkers(w, h, font)
     local contacts = self.sensorContacts
     local here = self:shipPosition()
     if not contacts or #contacts == 0 or not here then return end
@@ -3121,7 +3121,7 @@ end
 ---@param w number
 ---@param h number
 ---@param font string
-function LimitTheoryRedux:drawRadialGuides(w, h, font)
+function Meridian:drawRadialGuides(w, h, font)
     local here = self:shipPosition()
     if not here then return end
     -- What to point at: { entity, label, color, size }
@@ -3231,7 +3231,7 @@ end
 
 --- Testing (debug.traceNpcLoss): anything other than NpcSystem that
 --- destroys an NPC ship's entity is logged with its call stack.
-function LimitTheoryRedux:traceNpcLoss()
+function Meridian:traceNpcLoss()
     if not (Config.game.debug and Config.game.debug.traceNpcLoss) or self.npcLossHooked then return end
     self.npcLossHooked = true
     local Reg = require("Core.ECS.Registry")
@@ -3255,7 +3255,7 @@ end
 --- Where a ship was last seen, in words, for the bounty board.
 ---@param record table
 ---@return string
-function LimitTheoryRedux:lastSeenArea(record)
+function Meridian:lastSeenArea(record)
     local p = record.body and record.body:getPos()
     if not p then return "somewhere in the system" end
     return self:areaOf(p, record.lurkSpot)
@@ -3266,7 +3266,7 @@ end
 ---@param p table {x, y, z}
 ---@param lurk any|nil
 ---@return string
-function LimitTheoryRedux:areaOf(p, lurk)
+function Meridian:areaOf(p, lurk)
     local best, bestD = nil, math.huge
     local places = self.npcs and self.npcs.places or {}
     for _, dock in ipairs(places.docks or {}) do
@@ -3290,7 +3290,7 @@ end
 --- for it, with its escorts, ready to run when badly hurt.
 ---@param offer table { tier, callsign, spot }
 ---@return table|nil record
-function LimitTheoryRedux:spawnBountyTarget(offer)
+function Meridian:spawnBountyTarget(offer)
     if not self.npcs or not offer.spot then return nil end
     local t = BountyBoard.tier(offer.tier)
     local base = Config.game.npc.roles[t.role]
@@ -3317,7 +3317,7 @@ function LimitTheoryRedux:spawnBountyTarget(offer)
 end
 
 --- A bounty target ran for a gate: say so, so the player can cut it off.
-function LimitTheoryRedux:onBountyFleeing(record, gate)
+function Meridian:onBountyFleeing(record, gate)
     local contract = BountyBoard:contractOn(record)
     if not contract then return end
     self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
@@ -3329,7 +3329,7 @@ end
 ---@param offer table the contract
 ---@param dock table the station's dock place
 ---@return table|nil record
-function LimitTheoryRedux:spawnConvoy(offer, dock)
+function Meridian:spawnConvoy(offer, dock)
     if not self.npcs or not self.npcs.places then return nil end
     local places, t = self.npcs.places, offer.escortTo
     local to
@@ -3373,7 +3373,7 @@ end
 --- Each step: the escorted traders' pace (the escort's speed while close,
 --- waiting while not), the ambushes on their way, and how they end.
 ---@param dt number
-function LimitTheoryRedux:updateEscorts(dt)
+function Meridian:updateEscorts(dt)
     local ec = Config.game.contracts.escort
     for _, k in ipairs(ContractBoard.contracts) do
         local record = k.record
@@ -3457,7 +3457,7 @@ end
 --- if there is one -- and its escorts arrive close by and attack. Its kill
 --- earns a voucher like a contract's.
 ---@param dt number
-function LimitTheoryRedux:updateRevenge(dt)
+function Meridian:updateRevenge(dt)
     local cfg = Config.game.bounties.revenge
     if not cfg or BountyBoard.notoriety < cfg.notoriety then return end
     if self.docked or self.playerDead or not self.npcs or not self.npcs.places or not self:isTravelGame() then return end
@@ -3501,7 +3501,7 @@ end
 --- Each step: the law. Heat cools; with enough stars here, security
 --- hunters come for the player every few minutes (Config.game.wanted).
 ---@param dt number
-function LimitTheoryRedux:updateWanted(dt)
+function Meridian:updateWanted(dt)
     Wanted.systemId = self.currentSystemId
     Wanted:update(dt)
     local cfg = Config.game.wanted
@@ -3539,7 +3539,7 @@ end
 --- contraband are confiscated, and it is a crime. Not while cloaked, docked
 --- or already wanted (security shoots then).
 ---@param dt number
-function LimitTheoryRedux:updateScans(dt)
+function Meridian:updateScans(dt)
     local cfg = Config.game.smuggling
     if self.docked or self.playerDead or not self.npcs or (self.cloak and self.cloak.active)
         or Wanted:stars() >= 1 or not self:isTravelGame() then
@@ -3593,7 +3593,7 @@ end
 --- stations, picked from the system's seed, so it is the same one every
 --- visit. It passes for an ordinary station until revealed.
 ---@param docks table[] this system's stations' docks
-function LimitTheoryRedux:markHideout(docks)
+function Meridian:markHideout(docks)
     local cfg = Config.game.hideouts
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local _, hostility = self:currentHostility()
@@ -3611,7 +3611,7 @@ end
 --- A hideout found out: named for what it is, from now on.
 ---@param dock table
 ---@param quiet boolean|nil
-function LimitTheoryRedux:revealHideout(dock, quiet)
+function Meridian:revealHideout(dock, quiet)
     self.revealedHideouts = self.revealedHideouts or {}
     self.revealedHideouts[dock.key] = true
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
@@ -3631,7 +3631,7 @@ end
 
 --- Each step: a hidden hideout gives itself away to a player who comes
 --- close, or whom the pirates have come to trust.
-function LimitTheoryRedux:updateHideouts()
+function Meridian:updateHideouts()
     local places = self.npcs and self.npcs.places
     local here = self:shipPosition()
     for _, dock in ipairs(places and places.docks or {}) do
@@ -3646,7 +3646,7 @@ end
 --- business, or a security captain on patrol, with escorts.
 ---@param offer table
 ---@return table|nil record
-function LimitTheoryRedux:spawnMark(offer)
+function Meridian:spawnMark(offer)
     local places = self.npcs and self.npcs.places
     if not places then return nil end
     self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
@@ -3683,7 +3683,7 @@ end
 
 --- Each step: the hideout jobs' marks -- destroyed (paid) or gone through a
 --- gate (failed).
-function LimitTheoryRedux:updateMarks()
+function Meridian:updateMarks()
     for _, k in ipairs(ContractBoard.contracts) do
         local r = k.record
         if ContractBoard.isMark(k.kind) and r and not k.over then
@@ -3706,7 +3706,7 @@ end
 --- How tough a ship is: its hull and shields at full.
 ---@param entity Entity
 ---@return number
-function LimitTheoryRedux:shipToughness(entity)
+function Meridian:shipToughness(entity)
     if not entity or not entity:isValid() then return 0 end
     local health = entity:get(CoreComponents.Health)
     local defense = entity:get(ConstructComponents.Defense)
@@ -3717,7 +3717,7 @@ end
 --- each gun) against it and its escorts (armed ones count for more).
 ---@param record table the NPC
 ---@return number threat 1 = an even match
-function LimitTheoryRedux:threatTo(record)
+function Meridian:threatTo(record)
     local cfg = Config.game.piracy
     local guns = #self:weaponMounts()
     local mine = self:shipToughness(self.playerShip) * (1 + cfg.gunWeight * guns)
@@ -3735,7 +3735,7 @@ end
 --- It gives in (dumps part of its hold: stolen goods), runs for a gate, or
 --- fights (its escorts first), by how outmatched it is. A demand of a lawful
 --- ship is a crime, whatever it answers.
-function LimitTheoryRedux:hailTarget()
+function Meridian:hailTarget()
     local cfg = Config.game.piracy
     if not self:isTravelGame() or self.docked or self.playerDead or not self.npcs then return end
     local record = self.target and self.target:isValid() and self.npcs:recordOf(self.target)
@@ -3838,13 +3838,13 @@ end
 --- How far the ship's sensors identify a ship (Config.game.sensors; a
 --- better sensor fit reaches further).
 ---@return number game units
-function LimitTheoryRedux:sensorRange()
+function Meridian:sensorRange()
     return Config.game.sensors.range * self:fitStat("scanRange", 1)
 end
 
 --- The player's ship's position, or nil.
 ---@return Position|nil
-function LimitTheoryRedux:shipPosition()
+function Meridian:shipPosition()
     local rbCmp = self.playerShip and self.playerShip:isValid() and self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     return body and body:getPos() or nil
@@ -3853,7 +3853,7 @@ end
 --- A few times a second: ships beyond sensor range lose their labels in
 --- space (they are only signatures on the maps and the overview).
 ---@param dt number
-function LimitTheoryRedux:updateSensors(dt)
+function Meridian:updateSensors(dt)
     self.sensorTimer = (self.sensorTimer or 0) - dt
     if self.sensorTimer > 0 or not self.npcs then return end
     self.sensorTimer = 0.25
@@ -3925,12 +3925,12 @@ end
 ---@param index integer
 ---@param systemId integer|nil default the current system
 ---@return string
-function LimitTheoryRedux:stationKey(index, systemId)
+function Meridian:stationKey(index, systemId)
     return string.format("%d:%d", systemId or self.currentSystemId or 1, index)
 end
 
 --- The NPC ships the current system's hostility calls for.
-function LimitTheoryRedux:populateSystem()
+function Meridian:populateSystem()
     self.npcs:clear()
     if not self:isTravelGame() then return end
     local places = { stations = {}, gates = self.jumpGates or {}, pointsOfInterest = {} }
@@ -4021,7 +4021,7 @@ end
 
 --- A new game or a regenerated one starts in a new galaxy, in its first
 --- system, with no course.
-function LimitTheoryRedux:resetGalaxy()
+function Meridian:resetGalaxy()
     self.galaxy = nil
     self.currentSystemId = 1
     self.course = nil
@@ -4079,7 +4079,7 @@ function LimitTheoryRedux:resetGalaxy()
 end
 
 --- Run the scenario's setup (after the scene and the player controller exist).
-function LimitTheoryRedux:setupScenario()
+function Meridian:setupScenario()
     self.scenarioData = {}
     -- The speed effects, as Settings has them (a scenario may try others)
     require('Modules.Rendering.Systems.SpeedFeelSystem'):enable(self)
@@ -4092,7 +4092,7 @@ function LimitTheoryRedux:setupScenario()
 end
 
 --- Orbits, gravity wells and the maps' entity lists, after the scene changed.
-function LimitTheoryRedux:collectSceneSystems()
+function Meridian:collectSceneSystems()
     self.orbiters, self.followers = OrbitalSystem:collectOrbiters(self.universe)
     GravityWellSystem:collectZones(self.universe)
     self.mapState._entityListBuilt = false
@@ -4104,7 +4104,7 @@ end
 --- Generate the universe through UniverseManager + SolarSystemVisualizer.
 ---@param ruleset Ruleset
 ---@param seed integer the star system's seed
-function LimitTheoryRedux:generateUniverse(ruleset, seed)
+function Meridian:generateUniverse(ruleset, seed)
     self.universe = UniverseManager:createUniverse(ruleset, seed)
 
     if not self.universe then
@@ -4142,7 +4142,7 @@ end
 --- (Back to Main Menu, Regenerate), and labelled if it has a label.
 ---@param entity Entity
 ---@param options { label: string|nil, addBody: boolean|nil, bodyAdded: boolean|nil }|nil addBody: put its rigid body into the physics world (and take it out again on removal); bodyAdded: it is in the world already (take it out on removal)
-function LimitTheoryRedux:addSceneEntity(entity, options)
+function Meridian:addSceneEntity(entity, options)
     options = options or {}
     local ownsBody = options.bodyAdded == true
     if options.addBody then
@@ -4162,7 +4162,7 @@ end
 --- scene, and labelled if it has a label.
 ---@param handle table
 ---@param label string|nil
-function LimitTheoryRedux:addSceneConstruct(handle, label)
+function Meridian:addSceneConstruct(handle, label)
     table.insert(self.sceneConstructs, handle)
     if label then
         table.insert(self.labeledEntities, { entity = handle.root, label = label })
@@ -4179,7 +4179,7 @@ end
 
 --- Remove something `addSceneEntity` added, now.
 ---@param entity Entity
-function LimitTheoryRedux:removeSceneEntity(entity)
+function Meridian:removeSceneEntity(entity)
     for i, item in ipairs(self.sceneEntities) do
         if item.entity == entity then
             if item.ownsBody then
@@ -4201,7 +4201,7 @@ end
 
 --- Destroy a construct `addSceneConstruct` added, now.
 ---@param handle table
-function LimitTheoryRedux:removeSceneConstruct(handle)
+function Meridian:removeSceneConstruct(handle)
     for i, h in ipairs(self.sceneConstructs) do
         if h == handle then
             table.remove(self.sceneConstructs, i)
@@ -4218,7 +4218,7 @@ end
 --- Start the orbit camera around an entity (a scenario's planet, station...).
 ---@param entity Entity
 ---@param distances table|nil zoom range, see `orbitDistances`
-function LimitTheoryRedux:setOrbitFocus(entity, distances)
+function Meridian:setOrbitFocus(entity, distances)
     self.player:setOrbitTarget(entity, distances)
     -- From the lit side: a little off the sun's direction, from slightly above
     local sun = CameraManager:getStarDir()
@@ -4229,7 +4229,7 @@ end
 --- A zoom range for orbiting something of this radius.
 ---@param radius number
 ---@return table
-function LimitTheoryRedux:orbitDistances(radius)
+function Meridian:orbitDistances(radius)
     return {
         distance    = radius * 3.0,
         minDistance = radius * 1.2,
@@ -4241,7 +4241,7 @@ end
 --- Remove what a game built: the scenario's things, the stations, the star
 --- system and (unless kept) the player's ship.
 ---@param keepShip boolean|nil
-function LimitTheoryRedux:destroyScene(keepShip)
+function Meridian:destroyScene(keepShip)
     require('Modules.Rendering.Systems.SpeedFeelSystem'):disable()
     -- The overview's list and anything it set going belong to this system
     SystemOverview:invalidate()
@@ -4353,7 +4353,7 @@ end
 --- system is built, and again once a new game's galaxy exists (it is made
 --- after the first system, and gives the system its name): the labels in
 --- space and the overview take the names then.
-function LimitTheoryRedux:nameCelestials()
+function Meridian:nameCelestials()
     if not self.universe then return end
     local CelestialNames = require("Modules.CelestialObjects.Managers.CelestialNames")
     local system = self.galaxy and self.galaxy.systems and self.galaxy.systems[self.currentSystemId]
@@ -4366,7 +4366,7 @@ end
 
 --- Walk the generated universe and collect planets/labels/star/belts.
 ---@param entity Entity
-function LimitTheoryRedux:collectEntities(entity)
+function Meridian:collectEntities(entity)
     local name = tostring(entity)
     -- The label in space: the celestial's name (its type name otherwise)
     local label = require("Modules.CelestialObjects.Managers.CelestialNames"):of(entity, name)
@@ -4400,7 +4400,7 @@ end
 --- a rock up close, with the ring/planet nearby); without rocks, just outside
 --- the first planet; without planets, well clear of the star.
 ---@return Position
-function LimitTheoryRedux:defaultShipSpawn()
+function Meridian:defaultShipSpawn()
     local cfg = self.cfg
     local planet = self.planets and self.planets[1]
 
@@ -4472,7 +4472,7 @@ function LimitTheoryRedux:defaultShipSpawn()
 end
 
 --- Spawn the player's ship where the scenario says, or at the default spot.
-function LimitTheoryRedux:spawnPlayerShip()
+function Meridian:spawnPlayerShip()
     local spawnPos = self.scenario.spawnShip and self.scenario.spawnShip(self) or self:defaultShipSpawn()
     self:createPlayerShip(spawnPos, Enums.ShipType.Fighter, 1, self.rng:get31())
 end
@@ -4482,7 +4482,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls (size and mass)
 ---@param seed integer
-function LimitTheoryRedux:createPlayerShip(position, shipType, hullIdx, seed)
+function Meridian:createPlayerShip(position, shipType, hullIdx, seed)
     local flightCfg = Config.game.shipFlight
     local hullCfg = Config.game.shipHulls
 
@@ -4583,7 +4583,7 @@ end
 --- the ship is unarmed until something goes in a mount.
 ---@param construction table the ArmedShipBuilder construction
 ---@return table|nil
-function LimitTheoryRedux:armedConstruction(construction)
+function Meridian:armedConstruction(construction)
     if not construction then return nil end
     local loadout = self.playerShip and self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return construction end
@@ -4616,7 +4616,7 @@ end
 ---@param position Position
 ---@param seed integer
 ---@return table|nil construction
-function LimitTheoryRedux:buildPlayerGunship(position, seed)
+function Meridian:buildPlayerGunship(position, seed)
     local cfg = Config.game.playerGunship
     -- The hull being flown decides the mounts, the capacitor, the stats and
     -- the size; the fit decides everything else (PlayerFleet, HullDefs)
@@ -4645,7 +4645,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls
 ---@param seed integer
-function LimitTheoryRedux:replacePlayerShip(shipType, hullIdx, seed)
+function Meridian:replacePlayerShip(shipType, hullIdx, seed)
     local oldBody = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local position = oldBody:getPos()
     -- The orbit camera goes back to following the ship (the new one)
@@ -4658,7 +4658,7 @@ function LimitTheoryRedux:replacePlayerShip(shipType, hullIdx, seed)
 end
 
 --- Spawn stations near planets.
-function LimitTheoryRedux:spawnStations()
+function Meridian:spawnStations()
     self.stations = {}
     local cfg = self.cfg
 
@@ -4714,7 +4714,7 @@ end
 --- The player's outposts in this system (PlayerStations), built from their
 --- records where they were deployed. They are kept apart from
 --- `self.stations`, whose keys are their places in the generated list.
-function LimitTheoryRedux:spawnPlayerStations()
+function Meridian:spawnPlayerStations()
     self.playerStationEntities = self.playerStationEntities or {}
     for _, record in ipairs(PlayerStations:inSystem(self.currentSystemId or 1)) do
         self:buildPlayerStation(record)
@@ -4726,7 +4726,7 @@ end
 --- hangar). No crew and no production of its own: its lines are the owner's.
 ---@param record PlayerStation
 ---@return Entity station
-function LimitTheoryRedux:buildPlayerStation(record)
+function Meridian:buildPlayerStation(record)
     local p = record.position
     local station = StationGenerator:createStation(1000003 * record.id + 17, {
         position = Position(p.x, p.y, p.z),
@@ -4761,7 +4761,7 @@ local DEFENSE_SIZE_CLASS = {
 --- Build an outpost's defence platform, unless it was shot down (then it
 --- waits for a rebuild). Its hull and shields are the record's, as saved.
 ---@param entry table { entity, record }
-function LimitTheoryRedux:buildOutpostDefense(entry)
+function Meridian:buildOutpostDefense(entry)
     local record = entry.record
     record.defense = record.defense or {}
     if record.defense.destroyed or not self.weaponCombat or not self.constructManager then return end
@@ -4808,7 +4808,7 @@ end
 
 --- Take an outpost's platform out of the scene (a jump, or a wreck cleared).
 ---@param entry table
-function LimitTheoryRedux:removeOutpostDefense(entry)
+function Meridian:removeOutpostDefense(entry)
     local d = entry.defense
     if not d then return end
     entry.defense = nil
@@ -4823,7 +4823,7 @@ end
 --- Each frame: the platforms' shields recharge, their state is kept on the
 --- records (what a save writes), and one shot down goes after its wreck.
 ---@param dt number
-function LimitTheoryRedux:updateOutpostDefenses(dt)
+function Meridian:updateOutpostDefenses(dt)
     for _, entry in ipairs(self.playerStationEntities or {}) do
         local d = entry.defense
         if d then
@@ -4857,7 +4857,7 @@ end
 --- Where an outpost is, for its units.
 ---@param key string
 ---@return table|nil position, number radius
-function LimitTheoryRedux:outpostPlace(key)
+function Meridian:outpostPlace(key)
     local entry = self:outpostEntry(key)
     local rbCmp = entry and entry.entity:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
@@ -4869,7 +4869,7 @@ end
 --- outpost of the player's in the system (patrol).
 ---@param unit PlayerUnit
 ---@return table[] positions
-function LimitTheoryRedux:unitNodes(unit)
+function Meridian:unitNodes(unit)
     local nodes = {}
     local function around(key, reach)
         local p, radius = self:outpostPlace(key)
@@ -4901,7 +4901,7 @@ end
 --- order as its job and its hull and shields as last seen.
 ---@param unit PlayerUnit
 ---@return table|nil record
-function LimitTheoryRedux:spawnUnit(unit)
+function Meridian:spawnUnit(unit)
     if not self.npcs or not self:isTravelGame() then return nil end
     local home, radius = self:outpostPlace(unit.homeKey)
     if not home then
@@ -4928,7 +4928,7 @@ function LimitTheoryRedux:spawnUnit(unit)
 end
 
 --- The player's units in this system, after it was built.
-function LimitTheoryRedux:spawnPlayerForces()
+function Meridian:spawnPlayerForces()
     self.forceRecords = {}
     for _, unit in ipairs(PlayerForces:inSystem(self.currentSystemId or 1)) do
         self:spawnUnit(unit)
@@ -4938,7 +4938,7 @@ end
 --- Each frame: wages, the units' state onto their records, and the ones
 --- that were destroyed off the books.
 ---@param dt number
-function LimitTheoryRedux:updatePlayerForces(dt)
+function Meridian:updatePlayerForces(dt)
     self.wageTimer = (self.wageTimer or 0) - dt
     if self.wageTimer <= 0 then
         self.wageTimer = Config.game.forces.wageInterval
@@ -4970,7 +4970,7 @@ end
 --- A ship died: it leaves a canister of what its role's loot table rolls
 --- (res/data/loot.toml). The player's own ships leave nothing.
 ---@param record table NpcSystem's record
-function LimitTheoryRedux:onNpcDestroyed(record)
+function Meridian:onNpcDestroyed(record)
     -- Only a ship that was shot to pieces: one whose entity is already gone
     -- (removed, not killed) has no wreck, and its body may be freed with it
     if record.unit or not record.body or not record.entity:isValid() then return end
@@ -4997,7 +4997,7 @@ end
 --- Each frame: canisters drift in to the ship and into the hold, with a
 --- word when something was collected or would not fit.
 ---@param dt number
-function LimitTheoryRedux:updateLoot(dt)
+function Meridian:updateLoot(dt)
     if #LootSystem.canisters == 0 then return end
     local shipPos
     if self.playerShip and not self.docked and not self.jump then
@@ -5017,7 +5017,7 @@ end
 --- Whether an entity is one of the player's units.
 ---@param entity Entity|nil
 ---@return boolean
-function LimitTheoryRedux:isPlayerUnit(entity)
+function Meridian:isPlayerUnit(entity)
     if not entity or not entity.id then return false end
     for _, record in pairs(self.forceRecords or {}) do
         if record.entity and record.entity.id == entity.id then return true end
@@ -5029,7 +5029,7 @@ end
 --- here (flying in this system) }.
 ---@param unit PlayerUnit
 ---@return table
-function LimitTheoryRedux:unitStatus(unit)
+function Meridian:unitStatus(unit)
     local record = self.forceRecords and self.forceRecords[unit.id]
     local status = { here = record ~= nil }
     local stats = Config.game.npc.roles[unit.kind == PlayerForces.Kind.Drone
@@ -5047,14 +5047,14 @@ end
 
 --- The drone item, and the hangar of the outpost the player is docked at.
 ---@return ItemDefinition|nil, StockComponent|nil, string|nil key
-function LimitTheoryRedux:droneStock()
+function Meridian:droneStock()
     local key = self.docked and self.docked.key
     if not PlayerStations.isOwnedKey(key) then return nil, nil, nil end
     return Items:getByName(Config.game.forces.drone.item), PlayerFactories:hangar(key), key
 end
 
 --- Launch a drone from the docked outpost's hangar.
-function LimitTheoryRedux:launchDrone()
+function Meridian:launchDrone()
     local def, hangar, key = self:droneStock()
     if not def or not hangar then return end
     if hangar:count(def.id) < 1 then
@@ -5072,7 +5072,7 @@ function LimitTheoryRedux:launchDrone()
 end
 
 --- Hire a mercenary at the docked outpost.
-function LimitTheoryRedux:hireMercenary()
+function Meridian:hireMercenary()
     local key = self.docked and self.docked.key
     if not PlayerStations.isOwnedKey(key) then return end
     local unit, reason = PlayerForces:hireMercenary(self.currentSystemId or 1, key, self.simTime or 0)
@@ -5090,7 +5090,7 @@ end
 --- Guard or patrol.
 ---@param unit PlayerUnit
 ---@param order string
-function LimitTheoryRedux:setUnitOrder(unit, order)
+function Meridian:setUnitOrder(unit, order)
     PlayerForces:setOrder(unit.id, order)
     local record = self.forceRecords and self.forceRecords[unit.id]
     -- The current round is dropped; Think gives the new one
@@ -5103,7 +5103,7 @@ end
 --- A drone back into its outpost's hangar (it must be here and docked with
 --- the player at its outpost), or a mercenary paid off.
 ---@param unit PlayerUnit
-function LimitTheoryRedux:releaseUnit(unit)
+function Meridian:releaseUnit(unit)
     local record = self.forceRecords and self.forceRecords[unit.id]
     if unit.kind == PlayerForces.Kind.Drone then
         local def, hangar, key = self:droneStock()
@@ -5127,7 +5127,7 @@ end
 --- Whether an entity is one of the outposts' defence platforms.
 ---@param entity Entity|nil
 ---@return boolean
-function LimitTheoryRedux:isOutpostDefense(entity)
+function Meridian:isOutpostDefense(entity)
     if not entity then return false end
     for _, entry in ipairs(self.playerStationEntities or {}) do
         if entry.defense and entry.defense.entity.id == entity.id then return true end
@@ -5138,7 +5138,7 @@ end
 --- The scene entry of the outpost at `key`, if it is in this system.
 ---@param key string
 ---@return table|nil
-function LimitTheoryRedux:outpostEntry(key)
+function Meridian:outpostEntry(key)
     for _, entry in ipairs(self.playerStationEntities or {}) do
         if PlayerStations.keyOf(entry.record.id) == key then return entry end
     end
@@ -5148,7 +5148,7 @@ end
 --- The state of an outpost's defences and what putting them right costs.
 ---@param key string
 ---@return table|nil { destroyed, hull, maxHull, shield, maxShield, cost }
-function LimitTheoryRedux:outpostDefenseQuote(key)
+function Meridian:outpostDefenseQuote(key)
     local entry = self:outpostEntry(key)
     if not entry then return nil end
     local cfg = Config.game.outposts.defense
@@ -5171,7 +5171,7 @@ end
 
 --- Repair an outpost's platform, or rebuild one that was shot down.
 ---@param key string
-function LimitTheoryRedux:repairOutpostDefense(key)
+function Meridian:repairOutpostDefense(key)
     local entry = self:outpostEntry(key)
     local quote = self:outpostDefenseQuote(key)
     if not entry or not quote then return end
@@ -5202,7 +5202,7 @@ end
 --- The dock record of an outpost, as `npcs.places.docks` keeps them.
 ---@param entry table { entity, record }
 ---@return table|nil dock
-function LimitTheoryRedux:playerStationDock(entry)
+function Meridian:playerStationDock(entry)
     local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body then return nil end
@@ -5222,7 +5222,7 @@ end
 ---@param entry table { entity, record }
 ---@param docks table[] the list to add the dock to
 ---@return table|nil dock
-function LimitTheoryRedux:openPlayerStation(entry, docks)
+function Meridian:openPlayerStation(entry, docks)
     local dock = self:playerStationDock(entry)
     if not dock then return nil end
     table.insert(docks, dock)
@@ -5236,7 +5236,7 @@ end
 --- The ores of this system's belts and rings, by item id: what its stations
 --- deal in besides what they make.
 ---@return integer[]
-function LimitTheoryRedux:systemOreIds()
+function Meridian:systemOreIds()
     local seen, ids = {}, {}
     for _, belt in ipairs(self.beltEntities or {}) do
         for _, ore in ipairs(AsteroidOre.forField(belt)) do
@@ -5252,7 +5252,7 @@ end
 --- The galaxy around the first star system (made once per game: jumps keep
 --- it) and the current system's jump gates, one per link, gathered at one or
 --- two planets or belts.
-function LimitTheoryRedux:spawnJumpGates()
+function Meridian:spawnJumpGates()
     if not self.starSystem then return end
 
     if not self.galaxy then
@@ -5295,7 +5295,7 @@ end
 --- Each galaxy system's seed and ruleset: the first is the game's own star
 --- system (the game seed, the scenario's ruleset); the others pick a ruleset
 --- by weight (Config.game.galaxy.rulesets) from their seed.
-function LimitTheoryRedux:assignRulesets()
+function Meridian:assignRulesets()
     local choices = Config.game.galaxy.rulesets
     local total = 0
     for _, choice in ipairs(choices) do total = total + choice.weight end
@@ -5322,7 +5322,7 @@ end
 --- Config.game.hostility.levels): the first system's is `homeLevel`; the
 --- others pick by weight, the weights leaning toward the dangerous levels
 --- the more jumps a system is from the first.
-function LimitTheoryRedux:assignHostility()
+function Meridian:assignHostility()
     local cfg = Config.game.hostility
     for _, system in ipairs(self.galaxy.systems) do
         if system.id == 1 then
@@ -5354,7 +5354,7 @@ end
 --- system on it; arriving there jumps (see `updateJumps`), and in each new
 --- system the course carries on until the last.
 ---@param route integer[] the systems after the current one
-function LimitTheoryRedux:setCourse(route)
+function Meridian:setCourse(route)
     if not route or #route == 0 then
         self.course = nil
         return
@@ -5364,7 +5364,7 @@ function LimitTheoryRedux:setCourse(route)
 end
 
 --- Autopilot to the gate of the course's next system, if there is one here.
-function LimitTheoryRedux:continueCourse()
+function Meridian:continueCourse()
     if not self.course or #self.course == 0 or not self.gateWatch then
         self.course = nil
         return
@@ -5383,7 +5383,7 @@ end
 --- (not engaged, charging down or still winding down) and near its normal
 --- top speed. A gate does not take a ship at warp: it slows first.
 ---@return boolean
-function LimitTheoryRedux:slowEnoughForGate()
+function Meridian:slowEnoughForGate()
     local ship = self.playerShip
     local drive = ship and ship:get(ConstructComponents.TravelDrive)
     local state = drive and drive:getState() or "idle"
@@ -5400,7 +5400,7 @@ end
 --- the gate spools up for a moment (`gateSpool`, its line on the HUD)
 --- before the jump, rather than cutting from warp to the loading screen.
 ---@param dt number|nil
-function LimitTheoryRedux:updateJumps(dt)
+function Meridian:updateJumps(dt)
     if self.jump or not self.gateWatch or #self.gateWatch.gates == 0 then return end
     local rb = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local pos = rb:getPos()
@@ -5444,7 +5444,7 @@ end
 
 --- The gate takes the ship: a moment's spool-up, then the jump.
 ---@param gate JumpGatePlacement
-function LimitTheoryRedux:spoolGate(gate)
+function Meridian:spoolGate(gate)
     local time = Config.game.jumpGates.spoolTime or 1.5
     if time <= 0 then
         self:startJump(gate)
@@ -5455,7 +5455,7 @@ end
 
 --- The nearest gate, if it is close enough to jump through with J.
 ---@return JumpGatePlacement|nil
-function LimitTheoryRedux:gateInRange()
+function Meridian:gateInRange()
     if not self.gateWatch or not self.playerShip then return nil end
     local pos = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
     local gate, dist = JumpGateSystem:nearest(self.gateWatch, pos)
@@ -5471,14 +5471,14 @@ end
 --- How far the fitted jump drive reaches, in shares of the galaxy's radius
 --- (0: no drive).
 ---@return number
-function LimitTheoryRedux:jumpDriveReach()
+function Meridian:jumpDriveReach()
     return self:fitStat("jumpRange", 0) or 0
 end
 
 --- How far a system is from this one, in shares of the galaxy's radius.
 ---@param targetId integer
 ---@return number|nil
-function LimitTheoryRedux:galaxyDistance(targetId)
+function Meridian:galaxyDistance(targetId)
     local galaxy = self.galaxy
     local here = galaxy and galaxy.systems[self.currentSystemId]
     local there = galaxy and galaxy.systems[targetId]
@@ -5490,7 +5490,7 @@ end
 --- The fuel a jump to a system takes.
 ---@param targetId integer
 ---@return integer units, ItemDefinition|nil fuel
-function LimitTheoryRedux:jumpDriveFuel(targetId)
+function Meridian:jumpDriveFuel(targetId)
     local cfg = Config.game.jumpDrive
     local fuel = Items:getByName(cfg.fuelItem)
     local d = self:galaxyDistance(targetId) or 0
@@ -5500,7 +5500,7 @@ end
 --- Whether the drive can jump to a system now, and if not, why.
 ---@param targetId integer|nil
 ---@return boolean, string|nil reason
-function LimitTheoryRedux:canDriveJump(targetId)
+function Meridian:canDriveJump(targetId)
     local reach = self:jumpDriveReach()
     if reach <= 0 then return false, "no jump drive fitted (a capital's C module)" end
     if self.flow and not self.flow:is(Phase.InSystem) then return false, "not now" end
@@ -5524,7 +5524,7 @@ end
 --- What the galaxy map says about jumping to a system with the drive.
 ---@param targetId integer
 ---@return string|nil text, table|nil color
-function LimitTheoryRedux:jumpDriveLine(targetId)
+function Meridian:jumpDriveLine(targetId)
     if self:jumpDriveReach() <= 0 or targetId == self.currentSystemId then return nil end
     if self.driveJump then
         return string.format("Jump drive charging: %ds", math.ceil(self.driveJump.time)), { 0.6, 0.9, 1.0 }
@@ -5539,7 +5539,7 @@ end
 
 --- Start the drive's charge toward a system.
 ---@param targetId integer
-function LimitTheoryRedux:engageJumpDrive(targetId)
+function Meridian:engageJumpDrive(targetId)
     if self.driveJump then
         self.driveJump = nil
         self:notify("Jump drive charge cancelled.", { 0.75, 0.8, 0.85 })
@@ -5557,7 +5557,7 @@ end
 
 --- Each frame: the charge runs down, and at its end the ship jumps.
 ---@param dt number
-function LimitTheoryRedux:updateJumpDrive(dt)
+function Meridian:updateJumpDrive(dt)
     local charge = self.driveJump
     if not charge then return end
     if self.docked or self.jump or not self.playerShip then
@@ -5584,7 +5584,7 @@ end
 --- destination is built and the ship arrives at its gate back.
 ---@param gate JumpGatePlacement|{ destination: table } (the jump drive: no gate)
 ---@param drive boolean|nil by the jump drive: the ship arrives in open space
-function LimitTheoryRedux:startJump(gate, drive)
+function Meridian:startJump(gate, drive)
     self.gateSpool = nil
     if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
     local from = self.currentSystemId
@@ -5634,7 +5634,7 @@ function LimitTheoryRedux:startJump(gate, drive)
 end
 
 --- The second half of a jump: build the destination system around the ship.
-function LimitTheoryRedux:finishJump()
+function Meridian:finishJump()
     local jump = self.jump
     local system = self.galaxy.systems[jump.to]
     self.currentSystemId = jump.to
@@ -5693,7 +5693,7 @@ end
 --- just outside the gate that leads back to `fromId`, on the far side from
 --- that system, facing away from the gate.
 ---@param fromId integer
-function LimitTheoryRedux:placeShipAtArrival(fromId)
+function Meridian:placeShipAtArrival(fromId)
     local cfg = Config.game.jumpGates
     local gate = JumpGateSystem:gateTo(self.gateWatch, fromId)
     local position, facing
@@ -5724,7 +5724,7 @@ end
 
 --- Once a frame: has the ship just been lost? And the death's clock.
 ---@param dt number
-function LimitTheoryRedux:checkPlayerDeath(dt)
+function Meridian:checkPlayerDeath(dt)
     if self.playerDead then
         self.playerDead.time = self.playerDead.time + dt
         return
@@ -5736,7 +5736,7 @@ function LimitTheoryRedux:checkPlayerDeath(dt)
 end
 
 --- The ship is lost: take it out of the world and the player out of it.
-function LimitTheoryRedux:enterDeath()
+function Meridian:enterDeath()
     local ship = self.playerShip
     local attacker = CombatLog:getLastAttacker(ship)
     self.playerDead = {
@@ -5798,7 +5798,7 @@ end
 
 --- A ship again (loading a game builds a new one; the debug menu's fly-a-
 --- hull too): the controls come back.
-function LimitTheoryRedux:leaveDeath()
+function Meridian:leaveDeath()
     local dead = self.playerDead
     if not dead then return end
     self.playerDead = nil
@@ -5810,7 +5810,7 @@ function LimitTheoryRedux:leaveDeath()
 end
 
 --- The death screen's Load Last Save: the most recent save of any slot.
-function LimitTheoryRedux:loadLastSave()
+function Meridian:loadLastSave()
     local slot = SaveGame.latest()
     if not slot then
         self:notify("No save to load.", { 1.0, 0.4, 0.3 })
@@ -5823,7 +5823,7 @@ end
 --- whole) at `position`, facing `facing` (nil: as built).
 ---@param position Position
 ---@param facing Vec3f|nil
-function LimitTheoryRedux:respawnPlayerShip(position, facing)
+function Meridian:respawnPlayerShip(position, facing)
     local spec = self.playerShipSpec
     if self.player:getOrbitTarget() == self.playerShip then
         self.player:setOrbitTarget(nil)
@@ -5850,7 +5850,7 @@ function LimitTheoryRedux:respawnPlayerShip(position, facing)
 end
 
 --- The frame over an open map: which map, its controls, how to leave.
-function LimitTheoryRedux:drawMapFrame()
+function Meridian:drawMapFrame()
     if self.mapMode == 0 or self.pauseMenuOpen then return end
     MapFrame.draw(self.mapMode, self.galaxy and 3 or 2, 0, 0, Window:width(), Window:height())
 end
@@ -5859,7 +5859,7 @@ end
 --- Open a map by number (1 the 2D system map, 2 the 3D one, 3 the galaxy;
 --- 0 closes): M cycles through them, the map's tabs pick one.
 ---@param mode integer
-function LimitTheoryRedux:setMapMode(mode)
+function Meridian:setMapMode(mode)
     self.mapMode = mode
     self.mapState.enabled = (self.mapMode == 1)
     self.map3DState.enabled = (self.mapMode == 2)
@@ -5881,7 +5881,7 @@ function LimitTheoryRedux:setMapMode(mode)
     end
 end
 
-function LimitTheoryRedux:closeMap()
+function Meridian:closeMap()
     if self.mapMode == 0 then return end
     SystemMap3D:deactivate(self.map3DState)
     self.mapState.enabled = false
@@ -5894,7 +5894,7 @@ end
 --- The navigation overlay: the jump's fade, the banner of the system just
 --- entered (its name and how dangerous it is), and the lines under the HUD
 --- (the system and its hostility, a gate in range, the course).
-function LimitTheoryRedux:drawNavigation()
+function Meridian:drawNavigation()
     local w, h = Window:width(), Window:height()
     local levels = Config.game.hostility.levels
     local font = 'Unageo-Medium'
@@ -6155,7 +6155,7 @@ end
 ---   * Bottom arc: SPEED  (fills left -> right, blue -> cyan boost -> white warp)
 --- Returns the bottom Y coordinate below the speed readout so notifications
 --- below never overlap.
-function LimitTheoryRedux:drawRadialFlightHud(w, h, font, s)
+function Meridian:drawRadialFlightHud(w, h, font, s)
     local ship = self.playerShip
     local R = h * (Config.game.shipFlight.stickRadius or 0.22)
     local cx = w * 0.5
@@ -6230,7 +6230,7 @@ function LimitTheoryRedux:drawRadialFlightHud(w, h, font, s)
 end
 
 ---@param data EventData
-function LimitTheoryRedux:onRender(data)
+function Meridian:onRender(data)
     -- A build under way: the scene is half made (no player controller yet,
     -- say), so only the loading screen over it
     if self.buildTask then
@@ -6361,7 +6361,7 @@ function LimitTheoryRedux:onRender(data)
 end
 
 ---@param data EventData
-function LimitTheoryRedux:onInput(data)
+function Meridian:onInput(data)
     -- The flow and the flags it stands for agree (logged once if not; not
     -- mid-build, when the flags are half set)
     if self.flow and not self.buildTask then self.flow:check(self) end
@@ -6673,7 +6673,7 @@ function LimitTheoryRedux:onInput(data)
 end
 
 ---@param data EventData
-function LimitTheoryRedux:onStateSim(data)
+function Meridian:onStateSim(data)
     if not self.playerShip or self.jump or self.buildTask then return end
     local dt = data:deltaTime()
 
@@ -6798,7 +6798,7 @@ function LimitTheoryRedux:onStateSim(data)
 end
 
 ---@param data EventData
-function LimitTheoryRedux:onStatePostSim(data)
+function Meridian:onStatePostSim(data)
     if not self.playerShip or self.jump or self.buildTask then return end
     -- Projectiles, beams, expired effect lights
     Profiler.Begin('Sim.Weapons.PostUpdate')
@@ -6833,7 +6833,7 @@ end
 
 --- Regenerate (B): what the scenario does for it, or by default a new seed
 --- and everything built again.
-function LimitTheoryRedux:regenerateScenario()
+function Meridian:regenerateScenario()
     if self.scenario.regenerate then
         self.scenario.regenerate(self)
     else
@@ -6849,7 +6849,7 @@ end
 --- frees the old scene's textures only once the frames that drew them are
 --- done, and building at once would need room for both (a Standard Solar
 --- System alone takes about 4 GB).
-function LimitTheoryRedux:regenerate()
+function Meridian:regenerate()
     if not self.flow:to(Phase.Rebuilding, "regenerate") then return end
     self:destroyScene()
     UIViewInGame:setPlayer(nil) -- no ship for the HUD meanwhile
@@ -6857,7 +6857,7 @@ function LimitTheoryRedux:regenerate()
 end
 
 --- The second half of `regenerate`: build the scene again.
-function LimitTheoryRedux:finishRegenerate()
+function Meridian:finishRegenerate()
     self.rng = RNG.Create(self.seed)
     self:resetGalaxy()
     self:buildScene()
@@ -6868,18 +6868,18 @@ function LimitTheoryRedux:finishRegenerate()
     self:collectSceneSystems()
 end
 
-function LimitTheoryRedux:soundOn()
+function Meridian:soundOn()
     GameState.audio.soundEnabled = true
     MusicPlayer:setVolume(MusicPlayer.lastVolume)
 end
 
-function LimitTheoryRedux:soundOff()
+function Meridian:soundOff()
     GameState.audio.soundEnabled = false
     MusicPlayer:setVolume(0)
 end
 
 --* any operations we want to do before exiting the game
-function LimitTheoryRedux:exit()
+function Meridian:exit()
     -- Update Session vars ; temporary until we have a save state
     GameState.player.startupCamera = GameState.player.currentCamera
     -- Write player-specific game variables to preserve them across gameplay sessions
@@ -6888,4 +6888,4 @@ function LimitTheoryRedux:exit()
     Engine:exit()
 end
 
-return LimitTheoryRedux
+return Meridian

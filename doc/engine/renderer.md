@@ -172,9 +172,9 @@ None of these belong in per-frame rendering except the automatic frame pacing.
 
 ## Debugging
 
-- `LTHEORY_WGPU_FATAL=1` makes the first wgpu validation error panic (the
+- `MERIDIAN_WGPU_FATAL=1` makes the first wgpu validation error panic (the
   validation scripts set it); otherwise errors are logged.
-- `LTHEORY_WGPU_DIAG`, `LTHEORY_WGPU_DUMP` (`command_executor_wgpu/diag.rs`):
+- `MERIDIAN_WGPU_DIAG`, `MERIDIAN_WGPU_DUMP` (`command_executor_wgpu/diag.rs`):
   per-pass waits and dumps. `WGPU_BACKEND=vulkan|metal|dx12` picks the API.
 - Ctrl+Shift+F3: render info overlay (backend, adapter, frame and GPU times).
 - A failed shader compile keeps the last working program and shows the error

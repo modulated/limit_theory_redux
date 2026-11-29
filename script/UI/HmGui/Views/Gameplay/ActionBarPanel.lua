@@ -1,7 +1,7 @@
 local UIMouse = require("Input.UIMouse")
 
 -- The action bar, bottom centre: the number keys 1..8 and what is on each
--- (LimitTheoryRedux:actionSlot). A slot shows its key, what is in it, and
+-- (Meridian:actionSlot). A slot shows its key, what is in it, and
 -- what it is doing: a module's cooldown and burn, the mining laser's cycle,
 -- as a bar filling from the bottom and the seconds left.
 --
@@ -102,7 +102,7 @@ local function drawSlot(index, info, highlight)
 end
 
 function ActionBarPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
         or game.docked or game.hudHidden or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
         press = nil

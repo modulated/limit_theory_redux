@@ -2,7 +2,7 @@
 //! that come and go between runs. Everything here is off unless an
 //! environment variable turns it on, and costs nothing then.
 //!
-//! `LTHEORY_WGPU_DIAG` is a comma-separated list of switches:
+//! `MERIDIAN_WGPU_DIAG` is a comma-separated list of switches:
 //!
 //! * `wait`: block until the GPU finished every submission.
 //! * `framewait`: block until the GPU finished each frame, at `SwapBuffers`.
@@ -13,9 +13,9 @@
 //!   mesh's vertices it reads, and compare them with the bytes the CPU
 //!   uploaded. A difference is logged as `CHECK MISMATCH`.
 //!
-//! `LTHEORY_WGPU_DUMP=<frame>` writes the first color attachment (and the
+//! `MERIDIAN_WGPU_DUMP=<frame>` writes the first color attachment (and the
 //! depth attachment) of every pass of that frame, raw, into
-//! `LTHEORY_WGPU_DUMP_DIR` (default `.`): `f<frame>_<n>_<label>_<w>x<h>_<format>.raw`.
+//! `MERIDIAN_WGPU_DUMP_DIR` (default `.`): `f<frame>_<n>_<label>_<w>x<h>_<format>.raw`.
 //! Two dumps of the same frame from different runs show the first pass whose
 //! output differs.
 //!
@@ -36,7 +36,7 @@ pub(super) struct Diag {
 
 impl Diag {
     pub fn from_env() -> Self {
-        let list = std::env::var("LTHEORY_WGPU_DIAG").unwrap_or_default();
+        let list = std::env::var("MERIDIAN_WGPU_DIAG").unwrap_or_default();
         let has = |k: &str| list.split(',').any(|s| s.trim() == k);
         let diag = Self {
             wait: has("wait"),
@@ -44,7 +44,7 @@ impl Diag {
             pass_submit: has("passsubmit"),
             no_bg_cache: has("nobgcache"),
             check: has("check"),
-            dump: std::env::var("LTHEORY_WGPU_DUMP")
+            dump: std::env::var("MERIDIAN_WGPU_DUMP")
                 .ok()
                 .and_then(|f| f.parse().ok()),
         };
@@ -335,7 +335,7 @@ impl WgpuCommandExecutor {
         if self.diag_state.dumps.is_empty() {
             return;
         }
-        let dir = std::env::var("LTHEORY_WGPU_DUMP_DIR").unwrap_or_else(|_| ".".into());
+        let dir = std::env::var("MERIDIAN_WGPU_DUMP_DIR").unwrap_or_else(|_| ".".into());
         let _ = std::fs::create_dir_all(&dir);
         for dump in std::mem::take(&mut self.diag_state.dumps) {
             let slice = dump.staging.slice(..);

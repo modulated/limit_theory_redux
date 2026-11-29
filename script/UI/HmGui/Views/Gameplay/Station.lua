@@ -22,7 +22,7 @@ local Hulls = require("Shared.Registries.Hulls")
 
 -- The screen the player sees while docked: what the station has and what it
 -- pays, what the hold is carrying, what its factory floor is making, and the
--- way out. Docking opens it (LimitTheoryRedux:dockPlayer) and undocking
+-- way out. Docking opens it (Meridian:dockPlayer) and undocking
 -- closes it; F undocks as well, wherever the cursor is.
 --
 -- Four tabs: the Market (the station's order book: trade at the market or
@@ -74,7 +74,7 @@ end
 
 ---@return Entity|nil station the station the player is docked at
 local function dockedStation()
-    local dock = LimitTheoryRedux.docked
+    local dock = Meridian.docked
     local station = dock and dock.entity
     if station and station:isValid() then return station end
     return nil
@@ -82,13 +82,13 @@ end
 
 ---@return string|nil key the station key the player's hangar is filed under
 local function stationKey()
-    local dock = LimitTheoryRedux.docked
+    local dock = Meridian.docked
     return dock and dock.key or nil
 end
 
 ---@return string
 local function stationName()
-    local dock = LimitTheoryRedux.docked
+    local dock = Meridian.docked
     return dock and dock.label or "Station"
 end
 
@@ -177,7 +177,7 @@ local function outpostHeader(key, s)
             string.upper(kindCfg.name), PlayerWallet.format(income.sales or 0),
             PlayerWallet.format(income.purchases or 0), PlayerWallet.format(income.taxes or 0)),
         "TitilliumWebSemiBold", math.floor(13 * s), ACCENT)
-    local quote = LimitTheoryRedux:outpostDefenseQuote(key)
+    local quote = Meridian:outpostDefenseQuote(key)
     if quote then
         local state = quote.destroyed and "Defences destroyed"
             or string.format("Defences: hull %d/%d  ·  shields %d/%d",
@@ -192,7 +192,7 @@ local function outpostHeader(key, s)
                     "TitilliumWeb", size, DIM, AlignHorizontal.Right),
                 wideButton(quote.destroyed and "Rebuild" or "Repair", s, 110,
                     quote.cost > 0 and PlayerWallet:has(quote.cost), false, function()
-                        LimitTheoryRedux:repairOutpostDefense(key)
+                        Meridian:repairOutpostDefense(key)
                     end),
             }
         }
@@ -345,7 +345,7 @@ local function blueprintDetail(key, recipe, outpost, s)
             wideButton(string.format("Start job (%d run%s)", runs, runs == 1 and "" or "s"), s, 190, canStart, true,
                 function()
                     local ok, reason = PlayerFactories:lease(key, recipe.id, runs)
-                    LimitTheoryRedux:notify(ok
+                    Meridian:notify(ok
                         and string.format("Job started: %s x%d", recipe.displayName, runs)
                         or ("Cannot start: " .. (reason or "no")), ok and { 0.6, 0.9, 1.0 } or { 1.0, 0.4, 0.3 })
                 end),
@@ -398,7 +398,7 @@ local function jobRows(key, outpost, s)
                     lease.running and ACCENT or (not lease.crewed and GOLD or DIM)),
                 wideButton("Stop", s, 110, true, false, function()
                     PlayerFactories:release(key, index)
-                    LimitTheoryRedux:notify("Job stopped.", { 0.6, 0.9, 1.0 })
+                    Meridian:notify("Job stopped.", { 0.6, 0.9, 1.0 })
                 end),
             }
         }
@@ -457,7 +457,7 @@ end
 ---@param s number
 ---@return UILayoutGrid
 local function forces(s)
-    local game = LimitTheoryRedux
+    local game = Meridian
     local key = stationKey()
     local size = math.floor(14 * s)
     local cfg = Config.game.forces
@@ -544,7 +544,7 @@ local function tabList()
     }
     -- The bounty board at the system's stations; the player's own ships are
     -- commanded from their outposts
-    local dock = LimitTheoryRedux.docked
+    local dock = Meridian.docked
     if PlayerStations.isOwnedKey(stationKey()) then
         list[#list + 1] = { id = "forces", label = "FORCES" }
     elseif dock and dock.hideout then
@@ -572,9 +572,9 @@ local function drawTab(station, W, H)
         StationTabs.fitting(station, W, H)
     elseif Station.tab == "contracts" and not owned then
         StationTabs.contracts(station, W, H)
-    elseif Station.tab == "fence" and LimitTheoryRedux.docked and LimitTheoryRedux.docked.hideout then
+    elseif Station.tab == "fence" and Meridian.docked and Meridian.docked.hideout then
         StationTabs.fence(station, W, H)
-    elseif Station.tab == "bounties" and not owned and not (LimitTheoryRedux.docked and LimitTheoryRedux.docked.hideout) then
+    elseif Station.tab == "bounties" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.bounties(station, W, H)
     elseif Station.tab == "factory" then
         StationTabs.industry(station, W, H)
@@ -589,7 +589,7 @@ local function drawTab(station, W, H)
 end
 
 local function screen()
-    local game = LimitTheoryRedux
+    local game = Meridian
     local station = dockedStation()
     local dock = game.docked
     local missing, repairCost = game:hullRepairQuote()

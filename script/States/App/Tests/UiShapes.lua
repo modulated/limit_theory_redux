@@ -1,6 +1,6 @@
 --- Deterministic UI coverage: every `DrawEx` shape, both text blends, nested
 --- clipping and alpha, an icon, and an HmGui panel (rects, text, images). Used
---- to compare UI output across renderer changes (capture with LTHEORY_CAPTURE).
+--- to compare UI output across renderer changes (capture with MERIDIAN_CAPTURE).
 local Test = require('States.Application')
 local DrawEx = require('UI.DrawEx')
 

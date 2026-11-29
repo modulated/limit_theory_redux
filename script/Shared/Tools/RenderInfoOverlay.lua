@@ -2,7 +2,7 @@
     RenderInfoOverlay - compact renderer statistics panel (top-right).
 
     Toggled with Ctrl+Shift+F3 (GeneralActions.RenderInfoOverlay); the env var
-    LTHEORY_OVERLAY=1 forces it visible (also in capture mode, for checking it).
+    MERIDIAN_OVERLAY=1 forces it visible (also in capture mode, for checking it).
 
     Usage (Application does this):
         RenderInfoOverlay:tick(dt)   -- every frame, even when hidden (frame history)
@@ -45,7 +45,7 @@ local colors = {
 }
 
 function RenderInfoOverlay:init()
-    self.forced = os.getenv('LTHEORY_OVERLAY') == '1'
+    self.forced = os.getenv('MERIDIAN_OVERLAY') == '1'
     self.visible = self.forced
     self.font = Font.Load('DejaVuSansMono', self.fontSize)
     self.lineH = math.floor(self.font:getLineHeight()) + 1
@@ -200,7 +200,7 @@ function RenderInfoOverlay:buildLines()
                 tonumber(Renderer:statsGpuPassSmoothUs(i)) / 1000))
         end
     else
-        add(Renderer:statsGpuAvailable() and "Total  (measuring...)" or "n/a (no timestamp queries / LTHEORY_GPU_TIMING=0)")
+        add(Renderer:statsGpuAvailable() and "Total  (measuring...)" or "n/a (no timestamp queries / MERIDIAN_GPU_TIMING=0)")
     end
 
     -- Work

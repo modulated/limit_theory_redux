@@ -427,7 +427,7 @@ Config.game = {
         spawnSpread = 1.5,
     },
 
-    -- The player's targets (LimitTheoryRedux:maxTargets, TargetsPanel): how
+    -- The player's targets (Meridian:maxTargets, TargetsPanel): how
     -- many the ship can hold, base + perMount for each weapon or tool mount,
     -- kept within min..cap. The guns spread over the ones being attacked.
     targeting = {
@@ -528,7 +528,7 @@ Config.game = {
         pirateStanding = 0.003,
     },
 
-    -- Piracy (LimitTheoryRedux:hailTarget, H): hail a targeted cargo ship
+    -- Piracy (Meridian:hailTarget, H): hail a targeted cargo ship
     -- within `hailRange` and demand its cargo. Whether it gives in turns on
     -- `threat`: the player's ship (hull + shields, more for each gun)
     -- against it and its escorts. Below `fightBelow` an escorted ship
@@ -779,7 +779,7 @@ Config.game = {
         },
     },
 
-    -- Sensors (LimitTheoryRedux:mapNpcs): a ship within `range` game units
+    -- Sensors (Meridian:mapNpcs): a ship within `range` game units
     -- (10 km each; times the fitted scanRange stat) is identified on the maps,
     -- the overview and in space. Beyond it, it is only a signature: a marker at
     -- a rough position (off by `noiseShare` of the distance, at most

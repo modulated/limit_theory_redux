@@ -89,7 +89,7 @@ function GameFlow:to(to, why)
 end
 
 --- The state the game's own flags describe.
----@param game table LimitTheoryRedux
+---@param game table Meridian
 ---@return string
 function GameFlow.fromFlags(game)
     if game.pendingStart then return P.Starting end

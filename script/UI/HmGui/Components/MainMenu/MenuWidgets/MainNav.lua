@@ -20,14 +20,14 @@ local function MainNav(args)
                 enabled = function() return SaveGame.latest() ~= nil end,
                 callback = function()
                     local slot = SaveGame.latest()
-                    if slot then LimitTheoryRedux:loadGame(slot) end
+                    if slot then Meridian:loadGame(slot) end
                 end,
             },
             { title = "New Game",  callback = goTo("Newgame") },
             { title = "Load Game", callback = goTo("Loadgame") },
             { title = "Settings",  callback = goTo("Settings") },
             { title = "Credits",   callback = goTo("Credits") },
-            { title = "Exit Game", callback = function() LimitTheoryRedux:exit() end }, -- pre-exit operations, then exit
+            { title = "Exit Game", callback = function() Meridian:exit() end }, -- pre-exit operations, then exit
         }
     }
 end

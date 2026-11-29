@@ -5,7 +5,7 @@ local Reputation = require("Modules.NPC.Reputation")
 ---
 --- The board: a station posts named pirates, each of a difficulty (a tier,
 --- Petty to Kingpin, by the system's hostility), with where it lurks. Taking
---- one on builds the target there (LimitTheoryRedux:spawnBountyTarget): a
+--- one on builds the target there (Meridian:spawnBountyTarget): a
 --- ship of its tier, tougher and bigger up the list, with escorts. It is
 --- tracked in gold on the maps, at the screen edge and on the HUD's guides.
 ---
@@ -18,7 +18,7 @@ local Reputation = require("Modules.NPC.Reputation")
 --- kills the player comes back a tier up, posted again on some board or
 --- hunting the player. Notoriety -- the tiers of the targets killed, added up
 --- -- makes the pirates come for the player once it is high enough
---- (LimitTheoryRedux:updateRevenge).
+--- (Meridian:updateRevenge).
 ---
 --- Offers and contracts are the system's (a jump ends them); vouchers,
 --- commendations, notoriety and nemeses are the player's, and saved.
@@ -175,7 +175,7 @@ BountyBoard.systemName = systemName
 
 --- Bring the board up to `maxOffers`: a nemesis now and then, the rest new
 --- targets of the tiers this system posts.
----@param game table LimitTheoryRedux
+---@param game table Meridian
 function BountyBoard:refresh(game)
     if not game.npcs or not game.npcs.places then return end
     local c = cfg()
@@ -258,7 +258,7 @@ end
 
 --- Take an offer on: the target is built where it lurks.
 ---@param offer table
----@param game table LimitTheoryRedux
+---@param game table Meridian
 ---@return boolean, string|nil reason
 function BountyBoard:accept(offer, game)
     if #self.contracts >= cfg().maxContracts then return false, "you have as many contracts as you can work" end

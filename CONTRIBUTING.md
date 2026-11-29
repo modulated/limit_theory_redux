@@ -4,9 +4,9 @@ We discuss all features, fixes etc. to be contributed on Discord.
 
 ## Licensing Information
 
-By contributing to Limit Theory Redux, you agree to the following licensing structure:
+By contributing to Meridian, you agree to the following licensing structure:
 
-- **Original Limit Theory Content**: All content derived from Josh Parnell's original Limit Theory project remains under [The Unlicense](./UNLICENSE-ORIGINAL.txt), effectively placing it in the public domain.
+- **Original Meridian Content**: All content derived from Josh Parnell's original Meridian project remains under [The Unlicense](./UNLICENSE-ORIGINAL.txt), effectively placing it in the public domain.
 
 - **New Contributions**: New content and substantial modifications you create are dual-licensed under the [Apache License 2.0](./LICENSE-APACHE-2.0) and [MIT License](./LICENSE-MIT). By submitting your contribution, you explicitly grant the project the right to distribute your work under both of these licenses.
 
@@ -47,11 +47,11 @@ It´s highly recommended you document what you are doing in code. For more gener
 
 # Getting Started
 
-In this file we´ll go over the whole process of getting started & the workflow of Limit Theory Redux development.
+In this file we´ll go over the whole process of getting started & the workflow of Meridian development.
 
 ## Prerequisites
 
-To build Limit Theory, you'll need a few standard developer tools. All of them are available to download for free.
+To build Meridian, you'll need a few standard developer tools. All of them are available to download for free.
 
 ### Windows
 
@@ -126,7 +126,7 @@ Once you've completed these steps, you can skip straight to [Running a Lua App](
 
 > As mentioned in [Prerequisites](#prerequisites), the additional optional dependencies are required to compile libphx manually.
 
-Limit Theory Redux is a Rust application, and therefore utilises the `cargo` toolchain for building. We also have a helper script `build.sh` written in Bash to do some of the heavy lifting. If you're on Windows, you'll need to use the Git Bash terminal (included when installing Git itself), it likely won't work from cmd.exe.
+Meridian is a Rust application, and therefore utilises the `cargo` toolchain for building. We also have a helper script `build.sh` written in Bash to do some of the heavy lifting. If you're on Windows, you'll need to use the Git Bash terminal (included when installing Git itself), it likely won't work from cmd.exe.
 
 From a terminal in the directory of the checked-out repository, run:
 
@@ -141,13 +141,13 @@ This will build the engine code and place it in the `bin` directory. `build.sh` 
 - `--debug`: disable optimizations for the engine and incorporate debug symbols (dependencies stay optimized).
 - `--fast`: an optimized build that compiles much faster than the default, by using thin LTO and parallel code generation. It runs nearly as fast as the default build; use it for play-testing, and the default for anything you ship.
 - `--run-tests`: also run clippy and the unit tests. Optimized builds test in the `ci-test` profile (optimized, without LTO), so tests don't repeat the slow shipping build.
-- `--bundle`: on macOS, also assemble `bin/Limit Theory Redux.app`, signed ad hoc.
+- `--bundle`: on macOS, also assemble `bin/Meridian.app`, signed ad hoc.
 
 ## Running a Lua App
 
-If the compilation is successful, you now have `bin/ltr` (or `bin/ltr.exe` on Windows), which is the main executable. This program launches a Lua script. The intention is for Limit Theory (and all mods) to be broken into many Lua scripts, which would then implement the gameplay, using script functions exposed by the underlying engine.
+If the compilation is successful, you now have `bin/ltr` (or `bin/ltr.exe` on Windows), which is the main executable. This program launches a Lua script. The intention is for Meridian (and all mods) to be broken into many Lua scripts, which would then implement the gameplay, using script functions exposed by the underlying engine.
 
-To launch the default script ('LTheoryRedux'), you can run the launcher directly from a terminal / command prompt:
+To launch the default script ('Meridian'), you can run the launcher directly from a terminal / command prompt:
 
 - Windows: `./bin/ltr.exe`
 - macOS/Linux: `./bin/ltr`

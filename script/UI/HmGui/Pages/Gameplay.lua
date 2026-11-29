@@ -21,7 +21,7 @@ Gameplay:addViewToPage(StationView)
 local SaveSlotsView = require("UI.HmGui.Views.Gameplay.SaveSlots")
 Gameplay:addViewToPage(SaveSlotsView)
 -- The main menu's Settings, as the pause menu's Options (its Back returns
--- to the pause menu: LimitTheoryRedux:openSettings)
+-- to the pause menu: Meridian:openSettings)
 local SettingsView = require("UI.HmGui.Views.MainMenu.Settings")
 Gameplay:addViewToPage(SettingsView)
 
@@ -29,7 +29,7 @@ local deathTextVisible = false
 
 ---@return boolean destroyed the player's ship exists and has no health left
 local function isPlayerShipDestroyed()
-    local ship = LimitTheoryRedux.playerShip
+    local ship = Meridian.playerShip
     if not ship or not ship:isValid() then
         return false
     end
@@ -89,7 +89,7 @@ local deathText = UIComponent.Container {
             margin = { 0, 40 },
             font = { name = "Unageo-Medium", size = 24 },
             align = { AlignHorizontal.Center, AlignVertical.Center },
-            callback = function() LimitTheoryRedux:returnToMainMenu() end
+            callback = function() Meridian:returnToMainMenu() end
         },
     }
 }

@@ -6,7 +6,7 @@ local CoreComponents = require("Modules.Core.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 -- The targets, top centre: a card for each thing the player has targeted
--- (LimitTheoryRedux:targetList), ships and rocks. A card shows what it is,
+-- (Meridian:targetList), ships and rocks. A card shows what it is,
 -- how far, and how much is left of it (shield and hull, or ore); the active
 -- target (the guns' focus, or the mining laser's rock) is outlined, in red
 -- while it is being attacked.
@@ -262,7 +262,7 @@ function TargetsPanel.closeMenu()
 end
 
 function TargetsPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
         or game.docked or game.hudHidden or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
         menu = nil

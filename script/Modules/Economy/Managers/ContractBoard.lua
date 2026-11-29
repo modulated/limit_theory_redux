@@ -13,7 +13,7 @@ local Items = require("Shared.Registries.Items")
 ---             premium)
 ---   escort    a named trader seen safely to another station or out through
 ---             a gate, pirates ambushing it on the way
----             (LimitTheoryRedux:updateEscorts flies it)
+---             (Meridian:updateEscorts flies it)
 ---
 --- A contract is a record (where, what, until when), saved with the game;
 --- an escort's ship lives only in its system, and the contract ends with it.

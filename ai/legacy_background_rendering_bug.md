@@ -11,8 +11,8 @@ This was found while validating the batch-rendering port
 `RenderCoreSystem.lua` (the only file touched by that work) is never invoked
 by `Main`'s actual gameplay path. Traced the real path:
 
-- `cargo run` (no app arg) → `script/States/App/LTheoryRedux.lua` →
-  `GameView(...)` (`LTheoryRedux.lua:58,81-83`) → `GameView:draw`
+- `cargo run` (no app arg) → `script/States/App/Meridian.lua` →
+  `GameView(...)` (`Meridian.lua:58,81-83`) → `GameView:draw`
   (`script/Legacy/Systems/Overlay/GameView.lua:14`), which owns its own
   `RenderPipeline()` (`GameView.lua:306`, `script/Render/RenderPipeline.lua`)
   — completely separate from `RenderCoreSystem`/`Renderer:addEntity`.

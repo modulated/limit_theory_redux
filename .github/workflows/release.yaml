@@ -108,7 +108,7 @@ jobs:
       - name: Upload distributable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ltheory-windows
+          name: meridian-windows
           path: |
             ${{github.workspace}}/bin/*
             !${{github.workspace}}/bin/*.pdb
@@ -145,7 +145,7 @@ jobs:
       - name: Upload distributable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ltheory-macos
+          name: meridian-macos
           path: ${{github.workspace}}/bin/*.app
 
   build-linux:
@@ -173,7 +173,7 @@ jobs:
       - name: Upload distributable
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ltheory-linux
+          name: meridian-linux
           path: |
             ${{github.workspace}}/bin/*
             ${{github.workspace}}/doc/*
@@ -244,7 +244,7 @@ jobs:
             exit 1
           fi
           for archive in ./*.zip; do
-            minisign -S -W -s "${key_path}" -m "${archive}" -x "${archive}.minisig" -t "Limit Theory Redux ${{ needs.gen-build-version.outputs.build }}"
+            minisign -S -W -s "${key_path}" -m "${archive}" -x "${archive}.minisig" -t "Meridian ${{ needs.gen-build-version.outputs.build }}"
           done
       # A nightly always moves the `latest` tag onto the commit it was built
       # from, so the old release and tag are cleared first. There may be
@@ -290,7 +290,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          name: ${{ needs.gen-build-version.outputs.kind == 'tagged' && format('Limit Theory Redux {0}', needs.gen-build-version.outputs.build) || format('Nightly {0}', needs.gen-build-version.outputs.build) }}
+          name: ${{ needs.gen-build-version.outputs.kind == 'tagged' && format('Meridian {0}', needs.gen-build-version.outputs.build) || format('Nightly {0}', needs.gen-build-version.outputs.build) }}
           body: |
             Build log: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
             ${{ needs.gen-build-version.outputs.kind == 'tagged' && 'Each archive has a Minisign signature (.minisig) beside it.' || 'A nightly build off main, unsigned. Signed archives come with tagged releases.' }}

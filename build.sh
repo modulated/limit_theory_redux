@@ -12,7 +12,7 @@ bundle=false
 while test $# -gt 0; do
   case "$1" in
     -h|--help)
-      echo "build.sh - Builds and packages Limit Theory Redux."
+      echo "build.sh - Builds and packages Meridian."
       echo " "
       echo "options:"
       echo "-h, --help          show brief help"
@@ -76,7 +76,7 @@ if [ -z "$PHX_VERSION" ]; then
     export PHX_VERSION
 fi
 
-# The stats/profiler server is a cargo feature of ltr (doc/STAT_SERVER.md)
+# The stats/profiler server is a cargo feature of meridian (doc/STAT_SERVER.md)
 features=()
 if [[ $profile_server == true ]]; then
     features=(--features stats-server)
@@ -109,7 +109,7 @@ fi
 # Re-populate the 'bin' directory.
 rm -rf bin && mkdir -p bin
 
-cp "${target_dir}/ltr${binsuffix}" "bin/ltr${binsuffix}"
+cp "${target_dir}/meridian${binsuffix}" "bin/meridian${binsuffix}"
 cp "${target_dir}/${libprefix}phx${libsuffix}" "bin/${libprefix}phx${libsuffix}"
 
 if [[ $bundle == true ]]; then

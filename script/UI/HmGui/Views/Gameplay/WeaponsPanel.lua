@@ -1,5 +1,5 @@
 -- The weapon bar, bottom centre above the action bar: one slot per gun in
--- the ship's mounts (LimitTheoryRedux:weaponMounts), each showing
+-- the ship's mounts (Meridian:weaponMounts), each showing
 --   * the weapon, and its mount size
 --   * what it is doing: firing (the slot flashes with each shot), reloading,
 --     ready, aiming, no sight, out of range, no target, holding fire
@@ -107,7 +107,7 @@ local function drawSlot(info)
 end
 
 function WeaponsPanel.render()
-    local game = LimitTheoryRedux
+    local game = Meridian
     if not (game and game.playerShip and game.weaponMounts and game.isTravelGame and game:isTravelGame())
         or game.docked or game.hudHidden or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
         return

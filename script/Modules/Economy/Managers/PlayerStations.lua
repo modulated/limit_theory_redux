@@ -6,7 +6,7 @@ local Productions = require("Shared.Registries.Productions")
 ---
 --- Each is a record here, not an entity: the entities go with their system
 --- on a jump and are built again from these records when the player comes
---- back (LimitTheoryRedux:spawnPlayerStations), as the generated stations are
+--- back (Meridian:spawnPlayerStations), as the generated stations are
 --- built again from their system's seed. A record keeps where the station
 --- stands (its position, saved, so nothing about it depends on the slot
 --- arithmetic staying the same), what kind it is, and what it has earned.
@@ -209,7 +209,7 @@ end
 --- station, an outpost or a gate is taken. Each has a stable id (the planet's
 --- or the belt's place and the slot's number): a system is generated the
 --- same every time.
----@param game table LimitTheoryRedux
+---@param game table Meridian
 ---@return table[] { id, kind ("orbit"|"belt"), parent (Entity), parentName, position, free }
 function PlayerStations:anchors(game)
     local cfg = Config.game.outposts

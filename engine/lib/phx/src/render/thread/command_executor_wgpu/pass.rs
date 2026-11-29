@@ -111,7 +111,7 @@ pub(super) struct PassRt {
     pub slot: usize,
     /// The viewport is empty after clamping: draws do nothing.
     pub no_viewport: bool,
-    /// Diagnostics (`LTHEORY_WGPU_DUMP`): the first color attachment (texture,
+    /// Diagnostics (`MERIDIAN_WGPU_DUMP`): the first color attachment (texture,
     /// mip level) and the depth texture, copied when the pass ends.
     pub dump: Option<DumpSources>,
 }
@@ -390,7 +390,7 @@ impl WgpuCommandExecutor {
         }
     }
 
-    /// Diagnostics: what `LTHEORY_WGPU_DUMP` copies of the pass `desc`.
+    /// Diagnostics: what `MERIDIAN_WGPU_DUMP` copies of the pass `desc`.
     fn dump_sources(&self, desc: &RenderPassDesc) -> DumpSources {
         if desc.backbuffer {
             let color = self.backbuffer.as_ref().map(|b| (b.color.clone(), 0));

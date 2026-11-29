@@ -32,7 +32,7 @@ const SMOOTH: f64 = 0.08;
 /// GPU timings of one completed frame.
 #[derive(Debug, Clone)]
 pub struct GpuTimings {
-    /// The backend can time passes and it is enabled (`LTHEORY_GPU_TIMING=0`
+    /// The backend can time passes and it is enabled (`MERIDIAN_GPU_TIMING=0`
     /// disables it). When false every other field is zero ("n/a").
     pub available: bool,
     /// Frames measured so far (changes whenever a new measurement arrives).
@@ -210,9 +210,9 @@ impl GpuTimingState {
     }
 }
 
-/// `LTHEORY_GPU_TIMING=0` turns GPU timing off.
+/// `MERIDIAN_GPU_TIMING=0` turns GPU timing off.
 pub fn gpu_timing_enabled() -> bool {
-    std::env::var("LTHEORY_GPU_TIMING").map_or(true, |v| v != "0")
+    std::env::var("MERIDIAN_GPU_TIMING").map_or(true, |v| v != "0")
 }
 
 /// The wgpu features GPU timing needs from `available` (none when timing is

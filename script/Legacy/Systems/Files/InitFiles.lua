@@ -296,7 +296,7 @@ function InitFiles:writeUserInits()
     end
 
     comment {
-        "Hello World! This is the Limit Theory Redux Configuration File",
+        "Meridian Configuration File",
         "Support the LTR project by discussing, contributing or silent participation:",
         "GitHub: " .. Config.orgInfo.repository,
         "Discord: " .. Config.orgInfo.discord,

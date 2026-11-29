@@ -1,6 +1,6 @@
 # Project Analysis & Ideas
 
-Analysis of the current state of Limit Theory Redux (branch `feat/multithreaded_rendering`,
+Analysis of the current state of Meridian (branch `feat/multithreaded_rendering`,
 2026-07) with prioritized improvement ideas and a design proposal for the upcoming
 **navigation** feature. Grounded in the skills under `ai/skills/` and the roadmap in
 `doc/engine/render-thread.md`.

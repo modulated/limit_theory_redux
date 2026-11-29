@@ -1,5 +1,5 @@
 --[[
-Jump test: boots the real game (LTheoryRedux) and travels the gate network.
+Jump test: boots the real game (Meridian) and travels the gate network.
 
 1. Starts Single Planet With Belt and checks the galaxy and its gates.
 2. Opens the Galaxy Map and plots a course to the farthest system (by jumps).
@@ -21,7 +21,7 @@ Exit code 0 and "JumpTest: passed". A failed check stops the game with its
 error and exit code 1. It needs a GPU and a window, so CI does not run it.
 ]]
 
-local Game = require('States.App.LTheoryRedux')
+local Game = require('States.App.Meridian')
 local Scenarios = require('Config.Scenarios')
 local GalaxyGenerator = require('Modules.Navigation.Managers.GalaxyGenerator')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')

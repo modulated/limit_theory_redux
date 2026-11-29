@@ -21,9 +21,9 @@ end
 
 function InitSystem()
     Core.Call(function()
-        -- Default state: LTheoryRedux. The engine passes "" (not nil) when no
+        -- Default state: Meridian. The engine passes "" (not nil) when no
         -- --app-name is given, so an empty string must fall through too.
-        local app = (__app__ or "") ~= "" and __app__ or 'LTheoryRedux'
+        local app = (__app__ or "") ~= "" and __app__ or 'Meridian'
         Log.Debug("Application name: %s", app)
 
         GlobalRestrict.On()

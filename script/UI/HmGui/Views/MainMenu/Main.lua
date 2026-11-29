@@ -7,8 +7,6 @@ local MainView = UICore.View {
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 
-local logo = Tex2D.Load("./res/images/LTR-logo-name.png")
-
 local function distance(x1, y1, x2, y2)
     return math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
 end
@@ -49,7 +47,19 @@ MainView:addContent(UIComponent.MenuScreen {
     contents = {
         UIComponent.MenuSidebar {
             contents = {
-                UIComponent.MenuImage { x = 32, y = 92, w = 268, image = logo },
+                UIComponent.MenuRaw {
+                    x = 32, y = 84, w = 268, h = 68,
+                    fn = function()
+                        Gui:beginVerticalContainer()
+                        Gui:setSpacing(6)
+                        Gui:text("MERIDIAN", Cache.Font("RajdhaniBold", 48), Color(0.94, 0.97, 1.0, 1.0))
+                        Gui:beginStackContainer()
+                        Gui:setFixedSize(160, 2)
+                        Gui:setBackgroundColor(Color(0.32, 0.78, 1.0, 0.75))
+                        Gui:endContainer()
+                        Gui:endContainer()
+                    end
+                },
                 UIComponent.MenuMainNav {},
                 UIComponent.MenuNav {
                     y = 980, size = 26, itemHeight = 60,

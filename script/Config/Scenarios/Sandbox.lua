@@ -10,7 +10,7 @@ return {
     description = "Start from nothing: a basic ship, one gun, a mining laser and a few credits, in a peaceful system.",
     ruleset = Rulesets.SinglePlanetWithBelt,
     -- What the game starts with, instead of Config.game.fitting/economy's
-    -- defaults (LimitTheoryRedux:resetGalaxy, assignHostility)
+    -- defaults (Meridian:resetGalaxy, assignHostility)
     start = {
         credits = 500,
         hull = "Solo Hull",

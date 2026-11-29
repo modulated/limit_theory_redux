@@ -700,7 +700,7 @@ Original plan:
 - **Lua.** 22 `ShaderVar.Push*` in 10 files:
   Modules/Cameras/Managers/CameraManager.lua (5, along with
   `Renderer:updateCameraUbo`, becoming `Renderer:setCamera`); `envMap`/`irMap`
-  in LTheoryRedux, CameraTest, PlanetTest, MoonTest, ShipTest, StationTest,
+  in Meridian, CameraTest, PlanetTest, MoonTest, ShipTest, StationTest,
   SolarSystemPlayable and Testbeds/WeaponSystem (2 each, becoming
   `Renderer:setEnvironment`); UI/Graph.lua (1, becoming
   `pass:setUiTransform`). The validation scenes are also ported fully to
@@ -827,7 +827,7 @@ these paths correctly. S11 replaced it (see the S11 notes).
   states (2 RS + 1 set + 2 setTex each), AsteroidBeltRenderer (1 + 2),
   BeamEntity (5), ImpactEffectEntity (4), PointLightSystem diagnostics (6),
   PlanetTest ring (7 `addStaticShaderVar`), and ad-hoc `Material(...)` in
-  LTheoryRedux.lua:747 and SolarSystemPlayable.lua:489.
+  Meridian.lua:747 and SolarSystemPlayable.lua:489.
 - **Removal.** Delete `SetInstanceUniforms`, `InstanceUniformsCmd`,
   `GenericUniformName`, `SetUniformMat4ByGenericName`,
   `RenderBatch::process_batch_intern`/`flush_batch`/`add_entity`,
@@ -1034,7 +1034,7 @@ replaced it.
 
 *Legacy modules.* `Generator`, `Starfield`, `ColorLUT`, `Nebula1` and `Nebula2` moved to `script/Shared/Generation/`
 (Nebula1/2 are ported to `TexGen`; the requirers in the states, the Legacy nebula object and `SystemBasic-unused` are
-updated). Nebula2 registered itself through the `Namespace.LoadInline('Legacy')` of LTheoryRedux, so that state
+updated). Nebula2 registered itself through the `Namespace.LoadInline('Legacy')` of Meridian, so that state
 requires it explicitly now. `Legacy.Systems.Gen.GenUtil` keeps `FindMountPoint` and forwards `ShaderToTexCube`; its
 `ShaderToTex3D` is gone (the unreferenced Legacy `Asteroid.lua` called it). `Primitive` and `MathUtil` stay in Legacy
 (pure Lua, no GL). `GenTex2D` starts again (it needed the `Gen` global; it requires `MathUtil` now, and its inline
@@ -1053,8 +1053,8 @@ MoonTest and PlanetTestRing 220 -> 90, SolarSystemPlayable 893 -> 754, WeaponSys
 passes and the per-frame mip-range resets are gone). Frame times, draw calls and render idle time are unchanged within
 noise (the post chain is the same draws through passes).
 
-*Capture baseline.* `PlanetTestRing` (PlanetTest with `LTHEORY_CAPTURE_SEED=27`, a seed that rolls a ring; the
-variable is read only under `LTHEORY_CAPTURE`) and `WeaponSystem` (the testbed, with deferred point lights) joined the
+*Capture baseline.* `PlanetTestRing` (PlanetTest with `MERIDIAN_CAPTURE_SEED=27`, a seed that rolls a ring; the
+variable is read only under `MERIDIAN_CAPTURE`) and `WeaponSystem` (the testbed, with deferred point lights) joined the
 four scenes. All six are bit-identical to their baselines after S5 on both builds.
 
 ### S6. Immediate batching, UI and glyph atlas (the removal gate)
@@ -1176,7 +1176,7 @@ start-up) likewise; the testbed's `RenderState` wrap is gone. Not ported, and br
 
 *Capture and validation additions.* `UiShapes` (every `DrawEx` shape, both text paths, clipping, alpha, an icon) and
 `UiMaps` (the dots, the trail ribbon, an annulus and the 3D debug primitives) in `States/App/Tests` cover the UI paths.
-Under `LTHEORY_CAPTURE`, `LTHEORY_CAPTURE_SEED` fixes the `LTheoryRedux` menu scene and `LTHEORY_CAPTURE_VIEW` picks the
+Under `MERIDIAN_CAPTURE`, `MERIDIAN_CAPTURE_SEED` fixes the `Meridian` menu scene and `MERIDIAN_CAPTURE_VIEW` picks the
 menu view. `GenTex2D` and `AudioTest` define `onDraw`, which `Application` stopped calling long ago; they define
 `onRender` now. GenTex2D's "black texture with one white quadrant" was the immediate draws running without a shader; with
 `Imm` it generates its worn plate pattern.
@@ -1210,7 +1210,7 @@ replaced it.
 - **Lua.** RenderCoreSystem auto-exposure (1 site, which replaces 128 reads
   per frame); 37 probe `:sample()` calls in 13 validation scenes (become
   `Renderer:readSync`); `Tex2D.ScreenCapture` (Application.lua:313); the
-  `LTHEORY_CAPTURE` path in Rust (explicit sync).
+  `MERIDIAN_CAPTURE` path in Rust (explicit sync).
 - **Removal.** Delete `Tex2D:sample`, `SamplePixel2DByResource`,
   `ReadFramebufferPixels` and the per-kind `Read*Data` commands.
 - **Verification.** Auto-exposure lags by 2–3 frames, so the frame-120
@@ -1278,7 +1278,7 @@ the ticket anyway, and a read still in flight just drops its pixels when it arri
 `Renderer::read_texture_sync/read_texture_async(ReadSource, TexRegion, TexFormat)`; `Tex1D/2D/3D/Cube::get_data` (and
 `getDataBytes`, `Tex2D:save`, `TexCube:save`, `Mesh::compute_ao/occlusion`, `SDF.FromTex3D`) are one `read_layout` call over
 it (`(PixelFormat, DataFormat)` mapped to a `TexFormat` by `format_for_layout`; a three-component layout has none and
-reads as zeros with a warning). `Tex2D.ScreenCapture` (and so `LTHEORY_CAPTURE`, which is Lua in `Application:captureTick`,
+reads as zeros with a warning). `Tex2D.ScreenCapture` (and so `MERIDIAN_CAPTURE`, which is Lua in `Application:captureTick`,
 not Rust) reads `ReadSource::Backbuffer` synchronously.
 
 *GL.* Sync: the texture goes onto the scratch read framebuffer of `CopyTexture` (`FramebufferTexture1D/2D/Layer` or a cube
@@ -1333,12 +1333,12 @@ measurement does not depend on the part of the frame that is sampled, so it is t
 The same scene times `tonemap` on the main thread: 12.6 ms per frame before, 0.07 ms after (threaded; 1.1 ms on the
 immediate backend, where the GL calls run inline).
 
-*Cost* (frame 400, three runs each, threaded GL, auto-exposure switched on through a temporary `LTHEORY_AUTOEXPOSE` check
+*Cost* (frame 400, three runs each, threaded GL, auto-exposure switched on through a temporary `MERIDIAN_AUTOEXPOSE` check
 in `PostFxConfig` that is not committed): PlanetTest 15.6 to 17.0 ms per frame before, 3.3 ms after (2.8 ms with
 auto-exposure off); WeaponSystem 39.4 to 44.1 ms before, 22.8 to 25.3 ms after (23.0 ms off).
 
 *Pixels.* Auto-exposure is off in all capture scenes, so all six are bit-identical to the baseline on both builds (RMSE 0)
-and 13/13 supervisors pass on both builds. The `GL_INVALID_OPERATION` that `LTHEORY_GL_CHECK=1` logs once per run
+and 13/13 supervisors pass on both builds. The `GL_INVALID_OPERATION` that `MERIDIAN_GL_CHECK=1` logs once per run
 ("commands before this PassCommands") comes from the first `SwapBuffers` and is in `197d5bf6` too (checked with a worktree
 at that commit); the 12-scene frame-40 smoke shows no new error line on the default and immediate builds.
 
@@ -1388,7 +1388,7 @@ filter (nearest for 32F formats), pipelines cached per target format. A texture 
 fill: `GenerateMips` warns and does nothing, so the sites above ask for mips at creation. Samplers
 (`CreateSampler`) are real `wgpu::Sampler`s now, bound with the texture of the unit they came with (`SetInputs`,
 `SetBindGroup`) unless the format is 32F: filters, wrap, anisotropy and LOD clamps reach the GPU (gaps 5, 6 and 18).
-These paths ran (`TexKinds` under `LTHEORY_WGPU=1` creates 2D, 3D, 1D and cube textures, uploads, and generates mips
+These paths ran (`TexKinds` under `MERIDIAN_WGPU=1` creates 2D, 3D, 1D and cube textures, uploads, and generates mips
 without a validation error) before the executor could render scenes; S11 moved them onto the frame encoder.
 
 *Probe.* `States/App/Tests/TexKinds` creates one texture of each kind with mips, uploads in layouts that differ from
@@ -1430,18 +1430,18 @@ dropped and reported), gives back the old arena slice and bind group and re-poin
 `changed`, `copied`, `added`, `dropped` and `textures_dropped`. Hot reload runs in `onPreRender`, outside any pass.
 
 *Test.* `tools/render_validation/hot_reload_probe.py` runs `PlanetTest` four times to frame 9000 and edits
-`material/planet.glsl` 8 s after the start (while the scene runs, `LTHEORY_CAPTURE` set only for the picture): untouched
+`material/planet.glsl` 8 s after the start (while the scene runs, `MERIDIAN_CAPTURE` set only for the picture): untouched
 (reference); albedo tinted red (differs from the reference only inside the planet's bounding box, RMSE 5.07); tinted
 and reverted (identical); and a new *first* member `vec4 hotProbe` in `MaterialParams`, which moves every other member
 by 16 bytes (identical to the reference, so the copy by name worked; the log shows `changed=1 ... added=hotProbe`). A
-plain run without `LTHEORY_CAPTURE` for 20 s with four edits in a row (a comment, the tint, the new member, the revert)
+plain run without `MERIDIAN_CAPTURE` for 20 s with four edits in a row (a comment, the tint, the new member, the revert)
 reloaded four times without an `ERROR` or panic line, `added=hotProbe` after the third and `dropped=hotProbe` after the
 fourth.
 
 ### S11. The wgpu executor
 
 **Status: implemented.** `command_executor_wgpu.rs` and its modules (about 4.6k lines) replace the 4.9k-line executor
-that translated the GL command stream one command at a time. `LTHEORY_WGPU=1` (threaded renderer only; the immediate
+that translated the GL command stream one command at a time. `MERIDIAN_WGPU=1` (threaded renderer only; the immediate
 build stays GL-only and does not compile the executor) renders the 13 validation scenes, the six capture scenes, `TexKinds`
 and the auto-exposure test. Of the gaps in `wgpu-migration-gaps.md`, 1 to 15 and 18 are closed, 16 is improved and 17 is open.
 
@@ -1521,7 +1521,7 @@ generates them; wgpu cannot).
 **Frame pacing and errors.** `PacingFence` answers from `queue.on_submitted_work_done` (the render thread polls the device
 whenever its command channel is idle and after each frame, so a waiting main thread never starves its own callback);
 `BeginFrame { slot }` waits for the callback of the frame that last used the slot. The device's uncaptured-error handler
-logs; with `LTHEORY_WGPU_FATAL=1` it panics. All validation scripts set it (`setdefault`, so a caller can override).
+logs; with `MERIDIAN_WGPU_FATAL=1` it panics. All validation scripts set it (`setdefault`, so a caller can override).
 `ReadTextureSync` waits for its submission in the driver (up to 120 s).
 
 **Deleted.** The framebuffer stack and pending clears, the per-draw encoder and submit, the plain-uniform staging and
@@ -1537,7 +1537,7 @@ attribute, format and blit tests, rewritten against the new functions).
 - GL (default and immediate): supervisors 13/13, six captures RMSE 0 against the re-blessed baseline; the two builds are
   bit-identical to each other.
 - wgpu: supervisors 13/13, `TexKinds` 23/23, auto-exposure test PASS, no validation error and no panic in the frame-40
-  smoke of ShipTest, StationTest, CameraTest, the LTheoryRedux menu, WeaponSystem, PlanetTest, MoonTest,
+  smoke of ShipTest, StationTest, CameraTest, the Meridian menu, WeaponSystem, PlanetTest, MoonTest,
   SolarSystemPlayable, GenTex2D, UiShapes and UiMaps.
 
 wgpu against the baseline (`compare.py`, default thresholds):
@@ -1678,7 +1678,7 @@ Every render pass is timed on the GPU, keyed by its `RenderPassDesc` label, plus
   section shows total avg / max, and the five heaviest passes.
 - **Capture**: the `CAPTURE` line (and the JSON of `capture.py`) has `gpu_ms` (median of the measured frames, `-1` if
   n/a) and `gpu_top=label=ms,...` (the three heaviest, smoothed). Timing does not change any pixel.
-- **Opt out**: `LTHEORY_GPU_TIMING=0` (no queries are issued; the getters report n/a).
+- **Opt out**: `MERIDIAN_GPU_TIMING=0` (no queries are issued; the getters report n/a).
 - **Caveat**: the GPU clock covers the passes only; copies, mip generation and uploads between passes show up in
   `total_us - busy_us`. Time-slicing with other GPU users (the compositor) is included in the passes.
 
@@ -1690,7 +1690,7 @@ Every render pass is timed on the GPU, keyed by its `RenderPassDesc` label, plus
    `Legacy.Systems.Gen.{Generator,Starfield,Primitive,GenUtil}` (7/7/5/4
    requirers), `Legacy.Systems.Gen.Nebula.Nebula1`,
    `Legacy.GameObjects.Material` (PlanetTest) and
-   `Legacy.Systems.Overlay.GameView` (PhysicsTest), and LTheoryRedux uses
+   `Legacy.Systems.Overlay.GameView` (PhysicsTest), and Meridian uses
    `LoadInline('Legacy.Systems')`. Proposal: promote and port Gen (S5), drop
    PhysicsTest's GameView path, and switch PlanetTest to MaterialType. Is
    that OK?

@@ -12,7 +12,7 @@ local ffi = require("ffi")
 --- flicker, and the hit point glows (a point light at the cut).
 ---
 --- One entity while it runs (a render fn and the light), gone when it stops.
---- Looks only: what is cut and when is LimitTheoryRedux:updateMining's.
+--- Looks only: what is cut and when is Meridian:updateMining's.
 ---@class MiningBeam
 local MiningBeam = {
     entity = nil,
