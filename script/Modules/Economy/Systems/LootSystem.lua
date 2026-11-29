@@ -112,7 +112,8 @@ end
 ---@param position table {x, y, z}
 ---@param contents table[] { {id, units} }
 ---@return table|nil canister
-function LootSystem:drop(position, contents)
+---@param hot boolean|nil stolen goods: hot once in the hold (StolenGoods)
+function LootSystem:drop(position, contents, hot)
     local any = false
     for _, entry in ipairs(contents) do
         if entry.units > 0 then any = true end
@@ -120,7 +121,7 @@ function LootSystem:drop(position, contents)
     if not any then return nil end
     self.count = self.count + 1
     local entity, body = LootSystem.createEntity(position, 104729 * self.count + 7)
-    local canister = { entity = entity, body = body, contents = contents, age = 0 }
+    local canister = { entity = entity, body = body, contents = contents, age = 0, hot = hot or nil }
     if self.world and body then
         self.world:addRigidBody(body)
         canister.inWorld = true

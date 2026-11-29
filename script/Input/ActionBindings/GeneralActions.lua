@@ -36,6 +36,12 @@ local GeneralActions = {
 
 
     ---@type ActionBinding
+    Hail = ActionBinding({
+        label = "Hail the target: demand its cargo", group = "Flight",
+        keyboard = { Control.Single(Button.KeyboardH) },
+    }),
+
+    ---@type ActionBinding
     Cloak = ActionBinding({
         label = "Cloak on / off", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardX) },

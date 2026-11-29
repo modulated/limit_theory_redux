@@ -3525,6 +3525,137 @@ function LimitTheoryRedux:updateWanted(dt)
     self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
 end
 
+--- How tough a ship is: its hull and shields at full.
+---@param entity Entity
+---@return number
+function LimitTheoryRedux:shipToughness(entity)
+    if not entity or not entity:isValid() then return 0 end
+    local health = entity:get(CoreComponents.Health)
+    local defense = entity:get(ConstructComponents.Defense)
+    return (health and health:getMaxHealth() or 0) + (defense and defense:getMaxShield() or 0)
+end
+
+--- What a hailed ship makes of the player: the player's ship (tougher with
+--- each gun) against it and its escorts (armed ones count for more).
+---@param record table the NPC
+---@return number threat 1 = an even match
+function LimitTheoryRedux:threatTo(record)
+    local cfg = Config.game.piracy
+    local guns = #self:weaponMounts()
+    local mine = self:shipToughness(self.playerShip) * (1 + cfg.gunWeight * guns)
+    local theirs = self:shipToughness(record.entity) * (record.battery and cfg.armedWeight or 1)
+    for _, guard in ipairs(record.guards or {}) do
+        if not guard.dead and not guard.removed then
+            theirs = theirs + self:shipToughness(guard.entity) * (guard.battery and cfg.armedWeight or 1)
+        end
+    end
+    if guns == 0 then mine = mine * 0.1 end
+    return mine / math.max(1, theirs)
+end
+
+--- H: hail the targeted cargo ship and demand its cargo (Config.game.piracy).
+--- It gives in (dumps part of its hold: stolen goods), runs for a gate, or
+--- fights (its escorts first), by how outmatched it is. A demand of a lawful
+--- ship is a crime, whatever it answers.
+function LimitTheoryRedux:hailTarget()
+    local cfg = Config.game.piracy
+    if not self:isTravelGame() or self.docked or self.playerDead or not self.npcs then return end
+    local record = self.target and self.target:isValid() and self.npcs:recordOf(self.target)
+    if not record or record.dead or record.removed or (record.pilot and record.pilot.docked) then
+        self:notify("Hail: target a cargo ship first.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    if not cfg.roles[record.role] or record.convoy then
+        self:notify(record.label .. " has no cargo for you.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    if record.hailed then
+        self:notify(record.label .. " won't answer you again.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    local here = self:shipPosition()
+    local there = record.body:getPos()
+    local d = here and math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2 + (here.z - there.z) ^ 2) or math.huge
+    if d > cfg.hailRange then
+        self:notify(string.format("Too far to hail %s: close to %.0f.", record.label, cfg.hailRange), { 0.8, 0.8, 0.8 })
+        return
+    end
+    record.hailed = true
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local threat = self:threatTo(record)
+    local comply = threat >= cfg.complyAt
+    if not comply and threat >= cfg.fightBelow then
+        comply = self.lawRng:getUniform() < (threat - cfg.fightBelow) / (cfg.complyAt - cfg.fightBelow)
+    end
+    -- The crime: reported whatever it answers (a pirate's merchant only
+    -- minds for its own faction)
+    if Wanted.isLawful(record.faction) then
+        Wanted:crime("demand")
+        Reputation:modify(record.faction, -0.05)
+    else
+        Reputation:modify(record.faction, -0.05)
+    end
+    if comply then
+        local leave = {}
+        for _, name in ipairs(cfg.leave) do
+            local def = Items:getByName(name)
+            if def then leave[def.id] = true end
+        end
+        local byId = {}
+        for _ = 1, cfg.rolls do
+            local ok, rolled = pcall(LootData.roll, record.role, self.lawRng)
+            for _, e in ipairs(ok and rolled or {}) do
+                if not leave[e.id] then byId[e.id] = (byId[e.id] or 0) + e.units end
+            end
+        end
+        local contents = {}
+        for id, units in pairs(byId) do
+            units = math.max(1, math.floor(units * cfg.share))
+            contents[#contents + 1] = { id = id, units = units }
+        end
+        table.sort(contents, function(a, b) return a.id < b.id end)
+        if #contents == 0 then
+            self:notify(string.format("%s: \"We're running empty! Take it up with the station.\"", record.label),
+                { 0.9, 0.85, 0.6 })
+            return
+        end
+        LootSystem:attach(self.world, self)
+        LootSystem:drop({ x = there.x, y = there.y - 0.3, z = there.z }, contents, true)
+        self:notify(string.format("%s gives in and dumps its cargo: %s (stolen goods).", record.label,
+            LootSystem.describe(contents)), { 1.0, 0.75, 0.35 })
+        return
+    end
+    -- It won't: its escorts (or its own guns) answer, else it runs
+    local fighters = {}
+    for _, guard in ipairs(record.guards or {}) do
+        if not guard.dead and not guard.removed and guard.battery then fighters[#fighters + 1] = guard end
+    end
+    if record.battery then fighters[#fighters + 1] = record end
+    if #fighters > 0 then
+        for _, f in ipairs(fighters) do
+            f.grudge = true
+            if f.battery.hostileTeams then f.battery.hostileTeams[Factions.Player] = true end
+            f.pilot:clearActions(f)
+            f.pilot:pushAction(Actions.Attack(self.playerShip))
+        end
+        self:notify(string.format("%s refuses -- its escorts open fire!", record.label), { 1.0, 0.4, 0.3 })
+    else
+        local gates = self.npcs.places and self.npcs.places.gates or {}
+        local best, bestD = nil, math.huge
+        for _, gate in ipairs(gates) do
+            local q = gate.position
+            local gd = (there.x - q.x) ^ 2 + (there.y - q.y) ^ 2 + (there.z - q.z) ^ 2
+            if gd < bestD then best, bestD = gate, gd end
+        end
+        if best then
+            record.pilot:clearActions(record)
+            record.pilot:pushAction(Actions.LeaveSystem(best))
+        end
+        self:notify(string.format("%s refuses and runs%s!", record.label,
+            best and (" for the gate to " .. best.destination.name) or ""), { 1.0, 0.6, 0.35 })
+    end
+end
+
 --- How far the ship's sensors identify a ship (Config.game.sensors; a
 --- better sensor fit reaches further).
 ---@return number game units
@@ -6111,6 +6242,10 @@ function LimitTheoryRedux:onInput(data)
                 self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
             end
         end
+    end
+
+    if GeneralActions.Hail:isPressed() and self:isTravelGame() and not self.docked then
+        self:hailTarget()
     end
 
     if GeneralActions.Cloak:isPressed() and self:isTravelGame() then

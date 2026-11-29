@@ -519,6 +519,26 @@ Config.game = {
         pirateStanding = 0.003,
     },
 
+    -- Piracy (LimitTheoryRedux:hailTarget, H): hail a targeted cargo ship
+    -- within `hailRange` and demand its cargo. Whether it gives in turns on
+    -- `threat`: the player's ship (hull + shields, more for each gun)
+    -- against it and its escorts. Below `fightBelow` an escorted ship
+    -- fights, an unescorted one runs; between, it may do either; it gives in
+    -- at `complyAt` and above. Giving in drops `share` of a cargo roll (its
+    -- loot table, rolled `rolls` times, scrap left out). Every demand of a
+    -- lawful ship is a crime (Config.game.wanted.crimes.demand).
+    piracy = {
+        hailRange  = 6.0,
+        roles      = { trader = true, miner = true, worker = true, pirateMerchant = true },
+        gunWeight  = 0.35,
+        armedWeight = 1.5,
+        fightBelow = 0.8,
+        complyAt   = 2.0,
+        rolls      = 3,
+        share      = 0.6,
+        leave      = { "Hull Scrap", "Salvaged Electronics" },
+    },
+
     -- Price history (Modules/Economy/Managers/PriceHistory.lua): every
     -- station's price for each good it deals in, every `interval` seconds,
     -- the last `samples` kept (the market tab's chart).

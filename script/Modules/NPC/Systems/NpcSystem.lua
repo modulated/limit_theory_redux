@@ -308,6 +308,9 @@ function NpcSystem:refreshHostility()
         if record.battery then
             local set = {}
             for _, team in ipairs(Factions.hostileTeams(record.faction)) do set[team] = true end
+            -- A ship with a grudge (the player robbed its charge) fires
+            -- on the player whatever the standing
+            if record.grudge then set[Factions.Player] = true end
             record.battery.hostileTeams = set
         end
     end
