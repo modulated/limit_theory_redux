@@ -75,8 +75,14 @@ function GalaxyEconomy:record(key, systemId, label, station, now)
         if units and units > 0 then ledger.stock[itemId] = units end
     end
     local productionCmp = station:get(Economy.Production)
-    for _, recipe in ipairs(productionCmp and productionCmp:getRecipes() or {}) do
-        ledger.recipes[#ledger.recipes + 1] = { id = recipe.id, acc = 0 }
+    for _, line in ipairs(productionCmp and productionCmp:getLines() or {}) do
+        if Productions:getDefinition(line.id) then
+            ledger.recipes[#ledger.recipes + 1] = {
+                id = line.id,
+                acc = 0,
+                flex = line.flex or nil,
+            }
+        end
     end
     self.stations[key] = ledger
 end
@@ -201,6 +207,62 @@ local function noise(ledger)
     return (ledger.seed / 2147483647) * 2 - 1
 end
 
+--- Live scarcity + MarketEvents valuation of an item on a ledger.
+---@param ledger table
+---@param itemId integer
+---@return number
+local function ledgerPrice(ledger, itemId)
+    local trade = Config.game.trade
+    local def = Items:getDefinition(itemId)
+    local base = def and def.startEquilibriumPrice or trade.defaultPrice
+    local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
+        or require("Modules.Economy.Managers.MarketEvents")
+    local factor = (MarketEvents and MarketEvents.factor)
+        and MarketEvents:factor(ledger.systemId, itemId) or 1
+    local target = ledger.target[itemId]
+    if not target or target <= 0 then return base * factor end
+    local units = ledger.stock[itemId] or 0
+    local scarcity = (target + trade.priceSoftness) / (units + trade.priceSoftness)
+    scarcity = math.max(trade.minScarcity, math.min(trade.maxScarcity, scarcity))
+    return base * scarcity * factor
+end
+
+--- Score and gate a ledger recipe by live profit margin and output shortage.
+---@param ledger table
+---@param recipe ProductionDefinition
+---@return boolean shouldRun, number score
+local function evaluateLedgerRecipe(ledger, recipe)
+    local production = Config.game.production
+    local stock = ledger.stock
+    local inCost = 0
+    for _, entry in ipairs(recipe.inputs) do
+        inCost = inCost + ledgerPrice(ledger, entry.item.id) * entry.count
+    end
+    local outVal = 0
+    local minFill = 1.5
+    local nonWaste = 0
+    for _, entry in ipairs(recipe.outputs) do
+        if entry.item.group ~= "Waste" then
+            nonWaste = nonWaste + 1
+            local id = entry.item.id
+            outVal = outVal + ledgerPrice(ledger, id) * entry.count
+            local target = ledger.target[id]
+            if target and target > 0 then
+                local fill = (stock[id] or 0) / target
+                if fill < minFill then minFill = fill end
+            end
+        end
+    end
+    if nonWaste == 0 then minFill = 1.0 end
+    local minRatio = production.minProfitRatio or 0.95
+    local urgentRatio = production.urgentStockRatio or 0.70
+    local profitable = (inCost <= 0) or ((outVal / inCost) >= minRatio)
+    local shouldRun = profitable or (minFill < urgentRatio)
+    local dur = math.max(10, recipe.duration or 10)
+    local score = math.max(-50, (outVal - inCost) / dur) + (1.5 - math.min(1.5, minFill)) * 25
+    return shouldRun, score
+end
+
 --- Move a ledger on from its time to `now`.
 ---@param ledger table
 ---@param now number
@@ -212,34 +274,50 @@ function GalaxyEconomy:advance(ledger, now)
     local production = Config.game.production
     local stock = ledger.stock
 
-    -- Production: the lines run off the station's own stock
+    -- Production: prioritize lines by live profit + scarcity before claiming shared inputs
     local made = {}
+    local order = {}
     for _, line in ipairs(ledger.recipes) do
         local recipe = Productions:getDefinition(line.id)
         if recipe and recipe.duration > 0 then
             for _, entry in ipairs(recipe.outputs) do made[entry.item.id] = true end
-            line.acc = (line.acc or 0) + dt * production.timeScale / recipe.duration
-            local runs = math.floor(line.acc)
-            line.acc = line.acc - runs
-            for _ = 1, math.min(runs, cfg().maxRunsPerStep) do
-                local ok = true
-                for _, entry in ipairs(recipe.inputs) do
-                    if (stock[entry.item.id] or 0) < entry.count then ok = false break end
-                end
-                for _, entry in ipairs(recipe.outputs) do
+            local _, score = evaluateLedgerRecipe(ledger, recipe)
+            order[#order + 1] = { line = line, recipe = recipe, score = score }
+        end
+    end
+    if #order > 1 then
+        table.sort(order, function(a, b)
+            if a.score ~= b.score then return a.score > b.score end
+            return a.recipe.id < b.recipe.id
+        end)
+    end
+    for _, item in ipairs(order) do
+        local line, recipe = item.line, item.recipe
+        line.acc = (line.acc or 0) + dt * production.timeScale / recipe.duration
+        local runs = math.floor(line.acc)
+        line.acc = line.acc - runs
+        for _ = 1, math.min(runs, cfg().maxRunsPerStep) do
+            local shouldRun = evaluateLedgerRecipe(ledger, recipe)
+            if not shouldRun then break end
+            local ok = true
+            for _, entry in ipairs(recipe.inputs) do
+                if (stock[entry.item.id] or 0) < entry.count then ok = false break end
+            end
+            for _, entry in ipairs(recipe.outputs) do
+                if entry.item.group ~= "Waste" then
                     local target = ledger.target[entry.item.id]
                     if target and (stock[entry.item.id] or 0) >= target * production.stockCeiling then
                         ok = false
                     end
                 end
-                if not ok then break end
-                for _, entry in ipairs(recipe.inputs) do
-                    stock[entry.item.id] = stock[entry.item.id] - entry.count
-                end
-                for _, entry in ipairs(recipe.outputs) do
-                    if ledger.target[entry.item.id] then
-                        stock[entry.item.id] = (stock[entry.item.id] or 0) + entry.count
-                    end
+            end
+            if not ok then break end
+            for _, entry in ipairs(recipe.inputs) do
+                stock[entry.item.id] = stock[entry.item.id] - entry.count
+            end
+            for _, entry in ipairs(recipe.outputs) do
+                if ledger.target[entry.item.id] then
+                    stock[entry.item.id] = (stock[entry.item.id] or 0) + entry.count
                 end
             end
         end
@@ -274,13 +352,8 @@ function GalaxyEconomy:quote(ledger, itemId)
     local trade = Config.game.trade
     local target = ledger.target[itemId]
     if not target then return nil, nil end
-    local def = Items:getDefinition(itemId)
-    local base = def and def.startEquilibriumPrice or trade.defaultPrice
     local units = ledger.stock[itemId] or 0
-    local scarcity = (target + trade.priceSoftness) / (units + trade.priceSoftness)
-    scarcity = math.max(trade.minScarcity, math.min(trade.maxScarcity, scarcity))
-    local price = base * scarcity
-        * require("Modules.Economy.Managers.MarketEvents"):factor(ledger.systemId, itemId)
+    local price = ledgerPrice(ledger, itemId)
     local half = trade.spread * 0.5
     local bid = math.max(1, math.floor(price * (1 - half)))
     local ask = math.max(bid + 1, math.ceil(price * (1 + half)))

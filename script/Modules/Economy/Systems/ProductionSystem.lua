@@ -55,12 +55,61 @@ local function affordableRecipes(class, budgetMult)
     return list
 end
 
---- The recipes a station runs, picked from its seed and visual archetype:
----   * `refinery`: solar/powerplant + 2..3 refinery lines (strongly favoring local ores)
----   * `shipyard`: solar/powerplant + factory lines + guaranteed hull drydock line
----   * `tradeHub`: balanced refinery + factory mix (+ optional drydock)
----   * `hideout`:  munitions/components factory lines + local refinery
----   * `outpost` / default: standard balanced mix
+--- Per-archetype industrial profile (lines, drydocks, flex bays, crew, budget).
+---@param archetype string|nil
+---@return table
+function ProductionSystem.archetypeProfile(archetype)
+    local cfg = Config.game.production
+    local map = cfg and cfg.archetypes
+    if archetype and map and map[archetype] then
+        return map[archetype]
+    end
+    return (map and map.outpost) or {
+        linesMin = cfg.linesMin or 2,
+        linesMax = cfg.linesMax or 3,
+        flexBays = 0,
+        crew = cfg.stationCrew or 3,
+        rentableLines = Config.game.factory and Config.game.factory.rentableLines or 3,
+        budgetMult = 1.0,
+    }
+end
+
+--- Standing crew for a station of a given visual/industrial archetype.
+---@param archetype string|nil
+---@return integer
+function ProductionSystem.standingCrew(archetype)
+    local profile = ProductionSystem.archetypeProfile(archetype)
+    return profile.crew or Config.game.production.stationCrew or 3
+end
+
+--- Pick a random recipe from `list` not already in `seen`. Falls back to a
+--- linear scan if random probes collide so larger stations reliably fill all
+--- of their industrial bays.
+---@param list ProductionDefinition[]
+---@param seen table<integer, boolean>
+---@param rng RNG
+---@return ProductionDefinition|nil
+local function pickUnique(list, seen, rng)
+    local n = #list
+    if n == 0 then return nil end
+    for _ = 1, 8 do
+        local cand = list[rng:getInt(1, n)]
+        if cand and not seen[cand.id] then return cand end
+    end
+    local start = rng:getInt(1, n)
+    for offset = 0, n - 1 do
+        local cand = list[((start + offset - 1) % n) + 1]
+        if cand and not seen[cand.id] then return cand end
+    end
+    return nil
+end
+
+--- The recipes a station runs, scaled by its visual/industrial archetype:
+---   * `tradeHub`: powerplant + 5..6 balanced refinery/factory lines + Flex Assembly Bay (+ optional drydock)
+---   * `shipyard`: powerplant + 3..4 factory lines + 2 hull drydocks + Flex Assembly Bay
+---   * `refinery`: powerplant + 4..5 refinery lines (favoring local ores) + 1 factory line
+---   * `hideout`:  powerplant + 2 factory + 1 refinery + 1 drydock + Flex Assembly Bay
+---   * `outpost` / default: powerplant + 2..3 balanced lines
 ---@param station Entity
 ---@param rng RNG
 ---@param allowDrydock boolean|nil
@@ -70,12 +119,29 @@ end
 function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
     local cfg = Config.game.production
     archetype = archetype or station.stationArchetype
-    local budgetMult = (archetype == "shipyard") and 2.5 or 1.0
+    local profile = ProductionSystem.archetypeProfile(archetype)
+    local budgetMult = profile.budgetMult or ((archetype == "shipyard") and 2.5 or 1.0)
+    local Class = ProductionDefinition.Class
 
+    local recipes, seen = {}, {}
+    local function addUnique(recipe, opts)
+        if recipe and not seen[recipe.id] then
+            seen[recipe.id] = true
+            recipes[#recipes + 1] = { recipe = recipe, opts = opts }
+            return true
+        end
+        return false
+    end
+
+    local classCache = {}
+    local function listOf(class)
+        if not classCache[class] then
+            classCache[class] = affordableRecipes(class, budgetMult)
+        end
+        return classCache[class]
+    end
     local function pick(class)
-        local list = affordableRecipes(class, budgetMult)
-        if #list == 0 then return nil end
-        return list[rng:getInt(1, #list)]
+        return pickUnique(listOf(class), seen, rng)
     end
 
     -- A refinery that runs on what the local belts hold, so the miners'
@@ -84,7 +150,7 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
     if oreIds and #oreIds > 0 then
         local isLocal = {}
         for _, id in ipairs(oreIds) do isLocal[id] = true end
-        for _, recipe in ipairs(affordableRecipes(ProductionDefinition.Class.Refinery, budgetMult)) do
+        for _, recipe in ipairs(listOf(Class.Refinery)) do
             for _, entry in ipairs(recipe.inputs) do
                 if isLocal[entry.item.id] then
                     localRefineries[#localRefineries + 1] = recipe
@@ -95,20 +161,12 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
     end
     local function pickRefinery()
         if #localRefineries > 0 and rng:getUniform() < cfg.localRefineryChance then
-            return localRefineries[rng:getInt(1, #localRefineries)]
+            local localPick = pickUnique(localRefineries, seen, rng)
+            if localPick then return localPick end
         end
-        return pick(ProductionDefinition.Class.Refinery)
+        return pick(Class.Refinery)
     end
 
-    local recipes, seen = {}, {}
-    local function addUnique(recipe)
-        if recipe and not seen[recipe.id] then
-            seen[recipe.id] = true
-            recipes[#recipes + 1] = recipe
-        end
-    end
-
-    local Class = ProductionDefinition.Class
     -- Mostly a solar array: it needs nothing but the sun, so a station can
     -- always make energy.
     local power = rng:getUniform() < cfg.solarChance
@@ -116,29 +174,43 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
         or pick(Class.Powerplant)
     addUnique(power)
 
-    local count = rng:getInt(cfg.linesMin, cfg.linesMax)
+    local minLines = profile.linesMin or cfg.linesMin or 2
+    local maxLines = profile.linesMax or cfg.linesMax or 3
+    local count = rng:getInt(minLines, math.max(minLines, maxLines))
+
     if archetype == "refinery" then
-        -- Pure industrial refinery: local ore smelters & gas/bio vats
-        for _ = 1, math.max(2, count) do
+        -- Heavy industrial refinery: local ore smelters & gas/bio vats + supporting factory
+        for _ = 1, count do
             addUnique(pickRefinery())
         end
+        for _ = 1, (profile.factories or 1) do
+            addUnique(pick(Class.Factory))
+        end
     elseif archetype == "shipyard" then
-        -- Orbital shipyard: component/weapon factories + guaranteed hull drydock
+        -- Orbital shipyard: component/weapon factories + multiple hull drydocks
         for _ = 1, count do
             addUnique(pick(Class.Factory))
         end
-        addUnique(pick(Class.Drydock))
+        for _ = 1, (profile.drydocks or 2) do
+            addUnique(pick(Class.Drydock) or pick(Class.Factory))
+        end
     elseif archetype == "hideout" then
-        -- Pirate dread-fortress: arms/parts factory + scrap/ore smelter
-        addUnique(pick(Class.Factory))
-        addUnique(pick(Class.Factory))
-        addUnique(pickRefinery())
+        -- Pirate dread-fortress: arms/parts factories + scrap/ore smelter + outlaw drydock
+        for _ = 1, count do
+            addUnique(pick(Class.Factory))
+        end
+        for _ = 1, (profile.refineries or 1) do
+            addUnique(pickRefinery())
+        end
+        for _ = 1, (profile.drydocks or 1) do
+            addUnique(pick(Class.Drydock) or pick(Class.Factory))
+        end
     else
         local refChance = (archetype == "tradeHub") and 0.45 or cfg.refineryChance
         for _ = 1, count do
             local recipe = rng:getUniform() < refChance
-                and pickRefinery()
-                or pick(Class.Factory)
+                and (pickRefinery() or pick(Class.Factory))
+                or (pick(Class.Factory) or pickRefinery())
             addUnique(recipe)
         end
         if allowDrydock and rng:getUniform() < cfg.drydockChance then
@@ -146,13 +218,21 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
         end
     end
 
-    local ids = {}
-    for _, recipe in ipairs(recipes) do ids[#ids + 1] = recipe.id end
+    -- Dynamic Flex Assembly Bay(s) for major structures: re-tool automatically
+    -- toward profitable or Attrition-demanded recipes when idle.
+    for _ = 1, (profile.flexBays or 0) do
+        local seedRecipe = pick(Class.Factory) or pickRefinery()
+        if seedRecipe then
+            addUnique(seedRecipe, { flex = true })
+        end
+    end
+
     local cmp = station:get(Economy.Production)
-    if cmp then
-        for _, id in ipairs(ids) do cmp:addRecipe(id) end
-    else
-        cmp = station:add(Economy.Production(ids))
+    if not cmp then
+        cmp = station:add(Economy.Production())
+    end
+    for _, entry in ipairs(recipes) do
+        cmp:addRecipe(entry.recipe.id, entry.opts)
     end
     StationTradeSystem:invalidate(station)
     return cmp
@@ -220,42 +300,258 @@ local function takeInputs(stock, recipe)
     return true
 end
 
---- One station's lines move on.
----@param station Entity
+--- Speed multiplier from live MarketEvents (refinery fire / boom).
+---@param recipe ProductionDefinition
+---@return number
 local function eventSpeedMult(recipe)
     local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
     if not MarketEvents or not MarketEvents.liveSpeedMult then return 1.0 end
     return MarketEvents:liveSpeedMult(recipe)
 end
 
----@param dt number seconds, already scaled
-local function updateStation(station, dt)
+--- Evaluate a recipe at a station's live local prices, Attrition rebuild
+--- demand, internal supply-chain urgency, and shelf fill ratio.
+---@param station Entity
+---@param stock StockComponent
+---@param recipe ProductionDefinition
+---@param downstreamNeeds table<integer, boolean>|nil
+---@return table { margin, profitRatio, shouldRun, score, attritionWanted, minFillRatio }
+local function evaluateRecipe(station, stock, recipe, downstreamNeeds)
+    local cfg = Config.game.production
+    local Attrition = package.loaded["Modules.Economy.Managers.Attrition"]
+
+    local inCost = 0
+    for _, entry in ipairs(recipe.inputs) do
+        inCost = inCost + StationTradeSystem:basePrice(station, entry.item.id) * entry.count
+    end
+
+    local outVal = 0
+    local minFill = 1.5
+    local nonWasteCount = 0
+    local attritionWanted = 0
+    local downstreamUrgent = false
+    for _, entry in ipairs(recipe.outputs) do
+        if entry.item.group ~= WASTE_GROUP then
+            nonWasteCount = nonWasteCount + 1
+            local id = entry.item.id
+            outVal = outVal + StationTradeSystem:basePrice(station, id) * entry.count
+            local target = math.max(1, StationTradeSystem:targetStock(station, id))
+            local fill = stock:count(id) / target
+            if fill < minFill then minFill = fill end
+            if Attrition and Attrition.wanted then
+                local w = Attrition:wanted(station, id)
+                if w and w > 0 then attritionWanted = attritionWanted + w end
+            end
+            if downstreamNeeds and downstreamNeeds[id] then
+                downstreamUrgent = true
+            end
+        end
+    end
+    if nonWasteCount == 0 then minFill = 1.0 end
+
+    local margin = outVal - inCost
+    local profitRatio = (inCost > 0) and (outVal / inCost) or math.huge
+    local minRatio = cfg.minProfitRatio or 0.95
+    local urgentRatio = cfg.urgentStockRatio or 0.70
+
+    local profitable = (inCost <= 0) or (profitRatio >= minRatio)
+    local urgent = (attritionWanted > 0) or downstreamUrgent or (minFill < urgentRatio)
+    local shouldRun = profitable or urgent
+
+    local dur = math.max(10, recipe.duration or 10)
+    local profitRate = math.max(-50, margin / dur)
+    local score = profitRate + (1.5 - math.min(1.5, minFill)) * 25
+    if downstreamUrgent then score = score + 40 end
+    if attritionWanted > 0 then score = score + 150 + math.min(50, attritionWanted * 10) end
+    if eventSpeedMult(recipe) > 1.0 then score = score + 20 end
+
+    return {
+        margin = margin,
+        profitRatio = profitRatio,
+        shouldRun = shouldRun,
+        score = score,
+        attritionWanted = attritionWanted,
+        minFillRatio = minFill,
+    }
+end
+
+--- Candidate recipe classes a Flex Assembly Bay may re-tool into.
+---@param archetype string|nil
+---@return string[]
+local function flexClassesFor(archetype)
+    local Class = ProductionDefinition.Class
+    if archetype == "shipyard" then
+        return { Class.Factory, Class.Drydock }
+    elseif archetype == "hideout" then
+        return { Class.Factory, Class.Drydock, Class.Refinery }
+    end
+    return { Class.Factory, Class.Refinery }
+end
+
+--- Re-tool an idle Flex Assembly Bay toward the highest-priority profitable
+--- or Attrition-demanded recipe the station can build (or needs for rebuilds).
+---@param station Entity
+---@param productionCmp ProductionComponent
+---@param stock StockComponent
+---@param line table
+---@param downstreamNeeds table<integer, boolean>
+---@param realDt number
+local function maybeRetoolFlex(station, productionCmp, stock, line, downstreamNeeds, realDt)
+    if not line.flex or line.running then return end
+    line.retoolTimer = (line.retoolTimer or 0) - realDt
+    if line.retoolTimer > 0 then return end
+
+    local cfg = Config.game.production
+    local cooldown = cfg.flexRetoolCooldown or 45.0
+    local archetype = station.stationArchetype
+    local profile = ProductionSystem.archetypeProfile(archetype)
+    local budgetMult = profile.budgetMult or 1.0
+
+    local curRecipe = Productions:getDefinition(line.id)
+    local curEval = curRecipe and evaluateRecipe(station, stock, curRecipe, downstreamNeeds) or nil
+    local curRunnable = curRecipe ~= nil
+        and hasRoomForOutputs(station, stock, curRecipe)
+        and hasInputs(stock, curRecipe)
+        and curEval ~= nil and curEval.shouldRun
+
+    local used = {}
+    for _, other in ipairs(productionCmp:getLines()) do
+        if other ~= line then used[other.id] = true end
+    end
+
+    local bestRecipe, bestScore, bestAttrition = nil, -math.huge, 0
+    for _, class in ipairs(flexClassesFor(archetype)) do
+        for _, cand in ipairs(affordableRecipes(class, budgetMult)) do
+            if not used[cand.id] and hasRoomForOutputs(station, stock, cand) then
+                local ready = hasInputs(stock, cand)
+                local ev = evaluateRecipe(station, stock, cand, downstreamNeeds)
+                if ev.shouldRun and (ready or ev.attritionWanted > 0) then
+                    local s = ev.score + (ready and 80 or 0)
+                    if s > bestScore then
+                        bestRecipe = cand
+                        bestScore = s
+                        bestAttrition = ev.attritionWanted
+                    end
+                end
+            end
+        end
+    end
+
+    if bestRecipe and bestRecipe.id ~= line.id then
+        local switch = not curRunnable
+        if not switch and curEval then
+            local curTotal = curEval.score + 80
+            if (bestAttrition > 0 and curEval.attritionWanted == 0)
+                or (bestScore > math.max(10, curTotal) * 1.25) then
+                switch = true
+            end
+        end
+        if switch and productionCmp:retoolLine(line, bestRecipe.id) then
+            line.retoolTimer = cooldown
+            StationTradeSystem:invalidate(station)
+            return
+        end
+    end
+
+    -- Short backoff before scanning recipes again so idle bays don't scan every frame
+    line.retoolTimer = math.min(10.0, cooldown * 0.25)
+end
+
+--- One station's lines move on:
+---   1. Running lines claim crew first so in-flight runs finish cleanly.
+---   2. Idle Flex Assembly Bays check whether a higher-profit or Attrition-
+---      demanded recipe is worth re-tooling into.
+---   3. Idle runnable lines are scored by live profit + shortage + Attrition
+---      + internal supply-chain urgency, gated against negative-margin runs
+---      when stock is healthy, and claim Workforce + shared inputs in priority
+---      order without wasting crew on full/unprofitable lines.
+---@param station Entity
+---@param scaledDt number seconds, already scaled by timeScale
+---@param realDt number unscaled real seconds
+local function updateStation(station, scaledDt, realDt)
     local productionCmp = station:get(Economy.Production)
     local stock = station:get(Economy.Stock)
     if not productionCmp or not stock then return end
     local workforce = station:get(Economy.Workforce)
     local needed = Config.game.production.workersPerLine
+    local lines = productionCmp:getLines()
 
-    for _, line in ipairs(productionCmp:getLines()) do
-        local recipe = Productions:getDefinition(line.id)
-        -- Hands first: a line with no one on it neither starts nor advances.
-        -- One already running keeps what it has taken and waits.
-        line.crewed = not workforce or workforce:claim(needed)
-        if recipe and line.crewed then
-            if not line.running then
-                -- Idle: start when the store has what the recipe needs, and
-                -- somewhere to put what it makes
-                if hasRoomForOutputs(station, stock, recipe) and takeInputs(stock, recipe) then
-                    line.running = true
-                    line.progress = 0
-                end
-            else
-                line.progress = line.progress + dt * eventSpeedMult(recipe)
+    -- Phase 1: Advance already-running lines (they keep first claim on crew)
+    local finishedThisTick = {}
+    for _, line in ipairs(lines) do
+        if line.running then
+            local recipe = Productions:getDefinition(line.id)
+            line.crewed = not workforce or workforce:claim(needed)
+            line.unprofitable = false
+            if recipe and line.crewed then
+                line.progress = line.progress + scaledDt * eventSpeedMult(recipe)
                 if line.progress >= recipe.duration then
                     storeOutputs(station, stock, recipe)
                     line.running = false
                     line.progress = 0
+                    finishedThisTick[line] = true
                 end
+            end
+        end
+    end
+
+    -- Phase 2: Collect internal supply-chain input needs & update Flex Bays
+    local downstreamNeeds = {}
+    for _, line in ipairs(lines) do
+        if not line.running then
+            local recipe = Productions:getDefinition(line.id)
+            if recipe and hasRoomForOutputs(station, stock, recipe) then
+                for _, entry in ipairs(recipe.inputs) do
+                    if stock:count(entry.item.id) < entry.count then
+                        downstreamNeeds[entry.item.id] = true
+                    end
+                end
+            end
+        end
+    end
+    for _, line in ipairs(lines) do
+        if line.flex and not line.running and not finishedThisTick[line] then
+            maybeRetoolFlex(station, productionCmp, stock, line, downstreamNeeds, realDt)
+        end
+    end
+
+    -- Phase 3: Score & prioritize idle lines for remaining Workforce & inputs
+    local candidates = {}
+    for _, line in ipairs(lines) do
+        if not line.running and not finishedThisTick[line] then
+            local recipe = Productions:getDefinition(line.id)
+            line.unprofitable = false
+            line.crewed = true
+            if recipe and hasRoomForOutputs(station, stock, recipe) and hasInputs(stock, recipe) then
+                local ev = evaluateRecipe(station, stock, recipe, downstreamNeeds)
+                line.lastMargin = ev.margin
+                if ev.shouldRun then
+                    candidates[#candidates + 1] = {
+                        line = line,
+                        recipe = recipe,
+                        score = ev.score,
+                    }
+                else
+                    line.unprofitable = true
+                end
+            end
+        end
+    end
+
+    if #candidates > 1 then
+        table.sort(candidates, function(a, b)
+            if a.score ~= b.score then return a.score > b.score end
+            return a.recipe.id < b.recipe.id
+        end)
+    end
+
+    for _, cand in ipairs(candidates) do
+        local line, recipe = cand.line, cand.recipe
+        if hasInputs(stock, recipe) then
+            line.crewed = not workforce or workforce:claim(needed)
+            if line.crewed and takeInputs(stock, recipe) then
+                line.running = true
+                line.progress = 0
             end
         end
     end
@@ -273,13 +569,13 @@ function ProductionSystem:update(stations, dt)
             -- claim here, and PlayerFactories claims what is left after
             local workforce = station:get(Economy.Workforce)
             if workforce then workforce:beginTick() end
-            updateStation(station, scaled)
+            updateStation(station, scaled, dt)
         end
     end
 end
 
 --- What a station is doing, for the docked screen: one row per line,
---- `{ recipe, running, progress (0..1) }`.
+--- `{ recipe, running, progress (0..1), crewed, full, unprofitable, flex, margin }`.
 ---@param station Entity
 ---@return table[]
 function ProductionSystem:status(station)
@@ -298,6 +594,9 @@ function ProductionSystem:status(station)
                 crewed = line.crewed ~= false,
                 full = not line.running and stock ~= nil
                     and not hasRoomForOutputs(station, stock, recipe),
+                unprofitable = not line.running and line.unprofitable == true,
+                flex = line.flex == true,
+                margin = line.lastMargin,
             }
         end
     end

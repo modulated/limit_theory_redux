@@ -363,7 +363,7 @@ end
 ---@return table[] rows
 local function jobRows(key, outpost, s)
     local size = math.floor(13 * s)
-    local total = outpost and PlayerStations:lines(key) or Config.game.factory.rentableLines
+    local total = PlayerFactories:totalLines(key)
     local leases = PlayerFactories:status(key)
     local rows = {
         text(string.format("JOBS   %d of %d line(s) in use%s", #leases, total,

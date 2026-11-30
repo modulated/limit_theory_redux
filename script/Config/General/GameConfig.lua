@@ -652,12 +652,25 @@ Config.game = {
         stationCrew    = 3,     -- hands a station has of its own (one spare for a rented
                                 -- line at a station of three lines in a Secure system)
         shiftSeconds   = 240.0, -- how long a worker stays docked
-        linesMin       = 2,    -- recipes besides the powerplant
+        linesMin       = 2,    -- default/outpost recipes besides the powerplant
         linesMax       = 3,
         refineryChance = 0.6,  -- a line is a refinery this often, else a factory
         solarChance    = 0.75, -- the powerplant is a solar array this often (it needs no fuel)
         localRefineryChance = 0.85, -- a refinery line runs on a locally mined ore this often
-        drydockChance  = 0.25, -- the chance the one allowed station also builds hulls
+        drydockChance  = 0.25, -- the chance an allowed non-shipyard station also builds hulls
+        -- Per-archetype industrial scale: larger structures run more lines,
+        -- keep a larger standing crew, and offer more rentable factory bays.
+        archetypes = {
+            tradeHub = { linesMin = 5, linesMax = 6, flexBays = 1, crew = 7, rentableLines = 5, budgetMult = 1.2 },
+            shipyard = { linesMin = 3, linesMax = 4, drydocks = 2, flexBays = 1, crew = 7, rentableLines = 6, budgetMult = 2.5 },
+            refinery = { linesMin = 4, linesMax = 5, factories = 1, flexBays = 0, crew = 6, rentableLines = 4, budgetMult = 1.1 },
+            hideout  = { linesMin = 2, linesMax = 2, refineries = 1, drydocks = 1, flexBays = 1, crew = 5, rentableLines = 3, budgetMult = 1.2 },
+            outpost  = { linesMin = 2, linesMax = 3, flexBays = 0, crew = 3, rentableLines = 3, budgetMult = 1.0 },
+        },
+        -- Profit & demand-driven station crafting (ProductionSystem + GalaxyEconomy)
+        minProfitRatio     = 0.95, -- skip idle line when live output < input * ratio (unless urgent/short)
+        urgentStockRatio   = 0.70, -- below this share of target, produce even on thin/negative margin
+        flexRetoolCooldown = 45.0, -- real seconds between Flex Assembly Bay recipe switches
     },
 
     -- Fitting out a ship (Modules/Constructs/Systems/ShipFittingSystem.lua).

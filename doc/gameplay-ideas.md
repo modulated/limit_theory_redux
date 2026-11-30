@@ -173,9 +173,19 @@ system; the player's own bounty on the boards, with NPC hunters.
 - Real inter-station NPC cargo hauling (`Think.lua` + `Transport.lua`): traders
   pick profitable or `Attrition`-urgent routes, remove stock at the source, carry
   it in `npc.manifest`, and deliver at the destination (including player outposts).
-- Archetype-matched station industry (`ProductionSystem:assign` + `WorldAndScene`):
-  Refineries focus on local ores, Shipyards run factories & hull drydocks with a
-  higher input budget, and Hideouts manufacture munitions/parts.
+- Archetype-matched station industry & scale (`ProductionSystem:assign`,
+  `WorldAndScene`, `PlayerFactories`): larger structures run more lines, keep
+  larger standing crews, and rent more player factory bays (`tradeHub` 7–8 lines
+  / 5 rentable, `shipyard` 7–8 lines with 2 drydocks / 6 rentable, `refinery`
+  6–7 lines / 4 rentable, `hideout` 6 lines / 3 rentable, `outpost` 3–4 lines /
+  3 rentable).
+- Profit- & demand-driven station crafting (`ProductionSystem` + `GalaxyEconomy`):
+  idle lines evaluate live local margin, `Attrition` rebuild orders, internal
+  supply-chain input urgency, and shelf fill ratios; unprofitable well-stocked
+  lines pause without wasting Workforce; active candidates claim crew & shared
+  inputs in priority order; major structures (`tradeHub`, `shipyard`, `hideout`)
+  include a **Flex Assembly Bay** that dynamically re-tools toward high-margin
+  or `Attrition`-demanded recipes.
 - Closed crafting loops: `Bio-Synthesis Vat` (Nitrogen -> Biomass) and
   `Helium-3 Isotope Enrichment` (Helium -> Helium-3), plus `zones.toml`
   harvested gases/exotics verified in `tools/data-check.lua`.

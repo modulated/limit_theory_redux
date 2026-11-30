@@ -16,8 +16,9 @@ end)
 
 --- Run this recipe here too.
 ---@param recipeId integer
+---@param opts table|nil optional flags `{ flex = boolean }`
 ---@return boolean added false when the id names no recipe, or it is already run here
-function ProductionComponent:addRecipe(recipeId)
+function ProductionComponent:addRecipe(recipeId, opts)
     if not Productions:getDefinition(recipeId) then
         Log.Warn("ProductionComponent: no recipe with id %s", tostring(recipeId))
         return false
@@ -25,11 +26,34 @@ function ProductionComponent:addRecipe(recipeId)
     for _, line in ipairs(self.lines) do
         if line.id == recipeId then return false end
     end
-    table.insert(self.lines, { id = recipeId, progress = 0, running = false })
+    local line = { id = recipeId, progress = 0, running = false }
+    if opts and opts.flex then
+        line.flex = true
+        line.retoolTimer = 0
+    end
+    table.insert(self.lines, line)
     return true
 end
 
----@return table[] lines { id, progress, running }
+--- Switch an idle production line to a different recipe (used by Flex Assembly Bays).
+---@param line table an entry from `self.lines`
+---@param newRecipeId integer
+---@return boolean switched
+function ProductionComponent:retoolLine(line, newRecipeId)
+    if not line or line.running then return false end
+    if not Productions:getDefinition(newRecipeId) then return false end
+    if line.id == newRecipeId then return false end
+    for _, other in ipairs(self.lines) do
+        if other ~= line and other.id == newRecipeId then return false end
+    end
+    line.id = newRecipeId
+    line.progress = 0
+    line.running = false
+    line.unprofitable = false
+    return true
+end
+
+---@return table[] lines { id, progress, running, flex, ... }
 function ProductionComponent:getLines()
     return self.lines
 end

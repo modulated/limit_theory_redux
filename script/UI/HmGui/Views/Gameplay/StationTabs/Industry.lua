@@ -374,7 +374,7 @@ function StationTabs.industry(station, W, H)
             txt("Permanent license Â· builds Mastery as you craft", F.BODY, 13, C.DIM)
             Gui:endContainer()
         else
-            local free = PlayerFactories:freeLines(key)
+            local free = PlayerFactories:freeLines(key, station)
             local canRuns = PlayerFactories:runsPossible(key, chosen)
             Gui:beginHorizontalContainer()
             Gui:setSpacing(px(10))
@@ -419,7 +419,7 @@ function StationTabs.industry(station, W, H)
 
     -- BOTTOM: Active Jobs
     local leases = PlayerFactories:status(key)
-    local totalLines = outpost and PlayerStations:lines(key) or Config.game.factory.rentableLines
+    local totalLines = PlayerFactories:totalLines(key, station)
     StationFrame.panel(rightW, jobsH)
     StationFrame.titleBar("ACTIVE JOBS", string.format("%d of %d lines in use", #leases, totalLines))
     local jRowH = 48

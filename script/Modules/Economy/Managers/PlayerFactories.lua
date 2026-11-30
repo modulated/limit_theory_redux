@@ -74,13 +74,36 @@ function PlayerFactories:leases(key)
     return self:at(key).leases
 end
 
+--- Total factory lines available to the player at this station (scaled by
+--- station archetype for larger NPC structures, or the outpost's own count).
+---@param key string
+---@param station Entity|nil
+---@return integer
+function PlayerFactories:totalLines(key, station)
+    if PlayerStations.isOwnedKey(key) then
+        return PlayerStations:lines(key)
+    end
+    local record = key and self.stations[key]
+    if station and station.stationArchetype then
+        local map = Config.game.production and Config.game.production.archetypes
+        local profile = map and map[station.stationArchetype]
+        if profile and profile.rentableLines then
+            if record then record.rentableLines = profile.rentableLines end
+            return profile.rentableLines
+        end
+    end
+    if record and record.rentableLines then
+        return record.rentableLines
+    end
+    return Config.game.factory.rentableLines
+end
+
 --- How many more lines this station will rent out.
 ---@param key string
+---@param station Entity|nil
 ---@return integer
-function PlayerFactories:freeLines(key)
-    -- At the player's own outpost: the lines its kind has, all theirs
-    local lines = PlayerStations.isOwnedKey(key) and PlayerStations:lines(key)
-        or Config.game.factory.rentableLines
+function PlayerFactories:freeLines(key, station)
+    local lines = self:totalLines(key, station)
     return math.max(0, lines - #self:leases(key))
 end
 
@@ -92,6 +115,10 @@ end
 ---@param key string|nil the station key (an outpost offers its whole specialisation)
 ---@return ProductionDefinition[]
 function PlayerFactories:offered(station, key)
+    if key and station and not PlayerStations.isOwnedKey(key) then
+        local record = self:at(key)
+        record.rentableLines = self:totalLines(key, station)
+    end
     if PlayerStations.isOwnedKey(key) then return PlayerStations:recipes(key) end
     local offers = {}
     local Class = ProductionDefinition.Class

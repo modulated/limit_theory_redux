@@ -859,7 +859,7 @@ function Meridian:spawnStations()
         -- A shop and a factory floor: what it makes, and what it opens with
         -- (the ores of this system, so there is something to trade on day one)
         station:add(EconomyComponents.Stock())
-        station:add(EconomyComponents.Workforce(Config.game.production.stationCrew))
+        station:add(EconomyComponents.Workforce(ProductionSystem.standingCrew(station.stationArchetype)))
         station:add(EconomyComponents.OrderBook())
         station.isTradeHub = (i == 1)
         local oreIds = self:systemOreIds()
