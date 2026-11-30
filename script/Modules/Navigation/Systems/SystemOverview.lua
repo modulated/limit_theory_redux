@@ -30,7 +30,7 @@ local Factions = require("Modules.NPC.Factions")
 ---@class SystemOverview
 local SystemOverview = {
     ---@type table<string, boolean> which categories are listed
-    filters = { celestial = true, station = true, gate = true, ship = true, asteroid = true },
+    filters = { celestial = true, station = true, gate = true, ship = true, asteroid = true, salvage = true, resource = true },
     ---@type OverviewEntry[] everything found at the last refresh, nearest first
     entries = {},
     ---@type table<string, integer> how many of each category the last refresh found
@@ -62,7 +62,7 @@ local SystemOverview = {
 ---@field gate JumpGatePlacement|nil for a gate
 
 --- The order the categories are offered in.
-SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid" }
+SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid", "salvage", "resource" }
 
 --- What each category is called on its filter button.
 SystemOverview.CATEGORY_NAMES = {
@@ -71,6 +71,8 @@ SystemOverview.CATEGORY_NAMES = {
     gate = "Gates",
     ship = "Ships",
     asteroid = "Asteroids",
+    salvage = "Salvage",
+    resource = "Zones",
 }
 
 --- The columns the list can be sorted by.
@@ -369,24 +371,76 @@ function SystemOverview:refresh(game)
     -- Ships, through the sensors: beyond their range, a signature at a rough
     -- place, unnamed (Meridian:mapNpcs)
     for _, npc in ipairs(game.mapNpcs and game:mapNpcs() or {}) do
-        local pos, radius = placeOf(npc.entity)
-        if npc.signature then
-            if pos and npc.offset then
-                pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
+        if npc.salvage then
+            -- Undiscovered salvage signals show under Salvage as signatures;
+            -- discovered salvage sites & hulks are added below via SalvageSites:overviewEntries
+            if npc.signature and npc.entity then
+                local pos = placeOf(npc.entity)
+                if pos and npc.offset then
+                    pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
+                end
+                add({ entity = npc.entity, name = npc.label or "Salvage Signal", kind = "Signal",
+                    category = "salvage", radius = 0, color = npc.color, signature = true }, pos)
             end
-            add({ entity = npc.entity, name = npc.label, kind = "Signature",
-                category = "ship", radius = 0, color = npc.color, hostile = false,
-                signature = true }, pos)
+        elseif npc.resourceZone then
+            -- Undiscovered gas/radiation signals show under Zones; discovered zones added below
+            if npc.signature and npc.entity then
+                local pos = placeOf(npc.entity)
+                if pos and npc.offset then
+                    pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
+                end
+                add({ entity = npc.entity, name = npc.label or "Resource Signal", kind = "Signal",
+                    category = "resource", radius = 0, color = npc.color, signature = true }, pos)
+            end
         else
-            local hostile = npc.faction and Factions.isHostile(npc.faction, Factions.Player) or false
-            add({ entity = npc.entity, name = npc.label or "Ship", kind = hostile and "HOSTILE" or "Ship",
-                category = "ship", radius = radius, color = npc.color, hostile = hostile,
-                faction = npc.faction }, pos)
+            local pos, radius = placeOf(npc.entity)
+            if npc.signature then
+                if pos and npc.offset then
+                    pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
+                end
+                add({ entity = npc.entity, name = npc.label, kind = "Signature",
+                    category = "ship", radius = 0, color = npc.color, hostile = false,
+                    signature = true }, pos)
+            else
+                local hostile = npc.faction and Factions.isHostile(npc.faction, Factions.Player) or false
+                add({ entity = npc.entity, name = npc.label or "Ship", kind = hostile and "HOSTILE" or "Ship",
+                    category = "ship", radius = radius, color = npc.color, hostile = hostile,
+                    faction = npc.faction }, pos)
+            end
         end
     end
 
-    -- Asteroids: the nearest few, within reach of being worth listing
-    local range = cfg.asteroidRange or 10
+    -- Discovered salvage sites, nearby wrecks/hulks, and cargo caches
+    local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
+    for _, sEntry in ipairs(SalvageSites:overviewEntries(here)) do
+        entries[#entries + 1] = sEntry
+        counts[sEntry.category] = (counts[sEntry.category] or 0) + 1
+    end
+
+    -- Discovered gas fields and pulsar / cosmic radiation anomalies
+    local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
+    for _, rEntry in ipairs(ResourceZones:overviewEntries(here)) do
+        entries[#entries + 1] = rEntry
+        counts[rEntry.category] = (counts[rEntry.category] or 0) + 1
+    end
+
+    -- Asteroids: scaled by the ship's sensor `scanRange` and boosted further
+    -- when a Survey Scanner module is fitted.
+    local scan = game.fitStat and game:fitStat("scanRange", 1) or 1
+    local hasSurvey = false
+    local ConstructComponents = require("Modules.Constructs.Components")
+    local loadout = ship and ship:isValid() and ship:get(ConstructComponents.Loadout)
+    if loadout then
+        for slot = 1, loadout:getModuleSlots() do
+            local def = loadout:getModule(slot)
+            if def and def.ability and def.ability.key == "surveyScan" then
+                hasSurvey = true
+                break
+            end
+        end
+    end
+    local range = (cfg.asteroidRange or 45.0) * scan * (hasSurvey and (cfg.surveyRangeBonus or 2.2) or 1)
+    local maxRocks = math.floor((cfg.maxAsteroids or 60) * math.min(2.5, scan) * (hasSurvey and (cfg.surveyMaxBonus or 2.0) or 1))
     local near = {}
     for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
         if info.entity and info.entity:isValid() and info.pos then
@@ -396,7 +450,7 @@ function SystemOverview:refresh(game)
     end
     table.sort(near, function(a, b) return a.d < b.d end)
     local mining = game.npcs and game.npcs.mining
-    for i = 1, math.min(#near, cfg.maxAsteroids or 25) do
+    for i = 1, math.min(#near, maxRocks) do
         local info = near[i].info
         -- A rock the player has surveyed (or cut into) is named by its ore.
         -- rockFor only looks: a rock nobody has touched is not tracked, and

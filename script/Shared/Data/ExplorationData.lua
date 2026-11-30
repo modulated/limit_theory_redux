@@ -1,0 +1,161 @@
+local Toml = require("Shared.Data.Toml")
+require("Shared.Definitions.ItemDefs")
+local Items = require("Shared.Registries.Items")
+
+--- Loads `res/data/salvage.toml` and `res/data/zones.toml` once on first use,
+--- validating item names against `items.toml` and providing hostility/security
+--- tier filtering (`min_hostility`, `max_hostility`).
+---@class ExplorationData
+local ExplorationData = {}
+
+local salvageCache = nil
+local zonesCache = nil
+
+local function checkItem(file, where, name)
+    if not name or name == "" then return nil end
+    local def = Items:getByName(name)
+    if not def then
+        error(string.format("res/data/%s: %s names no item '%s' (see items.toml)",
+            file, where, tostring(name)), 0)
+    end
+    return def.name
+end
+
+local function checkItemList(file, where, list)
+    local out = {}
+    for i, name in ipairs(list or {}) do
+        out[#out + 1] = checkItem(file, string.format("%s[%d]", where, i), name)
+    end
+    return out
+end
+
+--- Load and validate `res/data/salvage.toml`.
+---@return table
+function ExplorationData.salvage()
+    if salvageCache then return salvageCache end
+    local file = "salvage.toml"
+    local raw = Toml.load(file)
+    local s = raw.settings or {}
+    local m = raw.materials or {}
+    local p = raw.pools or {}
+
+    local archetypes = {}
+    local archetypeOrder = {}
+    for key, a in pairs(raw.archetypes or {}) do
+        archetypeOrder[#archetypeOrder + 1] = key
+        archetypes[key] = {
+            key          = key,
+            label        = a.label or key,
+            tier         = a.tier or 1,
+            weight       = a.weight or 1.0,
+            minHostility = a.min_hostility or 0,
+            maxHostility = a.max_hostility or 99,
+            hulks        = a.hulks or { 1, 2 },
+            caches       = a.caches or { 1, 1 },
+            charges      = a.charges or { 3, 5 },
+            guardChance  = a.guard_chance or 0.25,
+            guardCount   = a.guard_count or { 1, 2 },
+            moduleChance = a.module_chance or 0.25,
+            bpcChance    = a.bpc_chance or 0.15,
+        }
+    end
+    table.sort(archetypeOrder)
+
+    salvageCache = {
+        sitesPerSystem  = s.sites_per_system or { 3, 5 },
+        detectRange     = s.detect_range or 8.0e6,
+        identifyRange   = s.identify_range or 2.0e5,
+        streamRange     = s.stream_range or 1.5e5,
+        salvageRange    = s.salvage_range or 2.5,
+        cacheScanRange  = s.cache_scan_range or 0.8,
+        cacheScanTime   = s.cache_scan_time or 3.0,
+        scanInterval    = s.scan_interval or 0.35,
+        guardSpawnRange = s.guard_spawn_range or 1.2e4,
+        materials = {
+            scrap       = checkItem(file, "[materials].scrap", m.scrap or "Hull Scrap"),
+            electronics = checkItem(file, "[materials].electronics", m.electronics or "Salvaged Electronics"),
+            data        = checkItem(file, "[materials].data", m.data or "Data Cube"),
+            wafer       = checkItem(file, "[materials].wafer", m.wafer or "Info Wafer"),
+            relic       = checkItem(file, "[materials].relic", m.relic or "Xeno Relics"),
+        },
+        archetypes      = archetypes,
+        archetypeOrder  = archetypeOrder,
+        modulePool      = checkItemList(file, "[pools].modules", p.modules),
+        rareModulePool  = checkItemList(file, "[pools].rare_modules", p.rare_modules),
+    }
+    return salvageCache
+end
+
+--- Load and validate `res/data/zones.toml`.
+---@return table
+function ExplorationData.zones()
+    if zonesCache then return zonesCache end
+    local file = "zones.toml"
+    local raw = Toml.load(file)
+    local s = raw.settings or {}
+    local g = raw.gas or {}
+    local r = raw.radiation or {}
+
+    local function parseTypes(section, list)
+        local out = {}
+        for i, t in ipairs(list or {}) do
+            local where = string.format("[%s.types][%d]", section, i)
+            out[#out + 1] = {
+                name         = t.name or ("Zone " .. i),
+                item         = checkItem(file, where .. ".item", t.item),
+                secondary    = t.secondary and checkItem(file, where .. ".secondary", t.secondary) or nil,
+                color        = t.color or { 0.5, 0.8, 1.0 },
+                weight       = t.weight or 1.0,
+                minHostility = t.min_hostility or 0,
+                maxHostility = t.max_hostility or 99,
+            }
+        end
+        return out
+    end
+
+    zonesCache = {
+        detectRange   = s.detect_range or 1.0e7,
+        identifyRange = s.identify_range or 2.5e5,
+        streamRange   = s.stream_range or 1.8e5,
+        scanInterval  = s.scan_interval or 0.35,
+        gas = {
+            perSystem      = g.per_system or { 2, 4 },
+            radius         = g.radius or { 1.8, 3.2 },
+            capacity       = g.capacity or { 60, 140 },
+            moveSpeedBonus = g.move_speed_bonus or 0.45,
+            types          = parseTypes("gas", g.types),
+        },
+        radiation = {
+            perSystem    = r.per_system or { 1, 2 },
+            radius       = r.radius or { 2.4, 3.8 },
+            coreRadius   = r.core_radius or 0.55,
+            capacity     = r.capacity or { 35, 80 },
+            maxYieldMult = r.max_yield_mult or 2.6,
+            shieldDrain  = r.shield_drain or 14.0,
+            hullBurn     = r.hull_burn or 5.0,
+            types        = parseTypes("radiation", r.types),
+        },
+    }
+    return zonesCache
+end
+
+--- Filter a list of entries with `{ minHostility, maxHostility }` for a system's
+--- hostility level (0..4). Returns empty table if none qualify (so e.g. Peaceful
+--- systems can legitimately have zero Pulsar anomalies).
+---@param list table[]
+---@param hostility integer|nil
+---@return table[]
+function ExplorationData.filterByHostility(list, hostility)
+    local h = tonumber(hostility) or 0
+    local out = {}
+    for _, entry in ipairs(list or {}) do
+        local minH = entry.minHostility or 0
+        local maxH = entry.maxHostility or 99
+        if h >= minH and h <= maxH then
+            out[#out + 1] = entry
+        end
+    end
+    return out
+end
+
+return ExplorationData

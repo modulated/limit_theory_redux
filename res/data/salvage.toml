@@ -1,0 +1,111 @@
+# Salvage Sites: ship wrecks, derelict vessels, and abandoned stations
+# (loaded by script/Shared/Data/ExplorationData.lua).
+#
+# Security / hostility tiers (matching Config.game.hostility.levels):
+#   0 = Peaceful   (high-sec starter)
+#   1 = Secure     (high-sec)
+#   2 = Guarded    (mid-sec)
+#   3 = Contested  (low-sec)
+#   4 = Lawless    (null-sec)
+#
+# Any archetype or loot pool entry may specify `min_hostility` and/or
+# `max_hostility` so higher-value sites and rare drops only appear in
+# more dangerous systems.
+
+[settings]
+sites_per_system = [3, 5]
+detect_range     = 8000000    # ~0.53 AU base sensor signature range
+identify_range   = 200000     # ~2M km base discovery range
+stream_range     = 150000     # spawn physical hulks/caches within this distance
+salvage_range    = 2.5        # Salvager Beam reach beyond target surface (25 km)
+cache_scan_range = 0.8        # close-range cargo cache scan distance (8 km)
+cache_scan_time  = 3.0        # seconds in range to unlock a cache
+scan_interval    = 0.35
+guard_spawn_range = 12000
+
+# Base salvage material item names (from items.toml) so renaming them in
+# items.toml only requires updating this file.
+[materials]
+scrap       = "Hull Scrap"
+electronics = "Salvaged Electronics"
+data        = "Data Cube"
+wafer       = "Info Wafer"
+relic       = "Xeno Relics"
+
+[archetypes.wreck]
+label         = "Ship Wreckage"
+tier          = 1
+weight        = 0.50
+min_hostility = 0
+max_hostility = 4
+hulks         = [2, 3]
+caches        = [1, 2]
+charges       = [3, 5]
+guard_chance  = 0.25
+guard_count   = [1, 2]
+module_chance = 0.22
+bpc_chance    = 0.14
+
+[archetypes.derelict]
+label         = "Derelict Vessel"
+tier          = 2
+weight        = 0.32
+min_hostility = 1
+max_hostility = 4
+hulks         = [1, 2]
+caches        = [1, 2]
+charges       = [5, 7]
+guard_chance  = 0.45
+guard_count   = [2, 3]
+module_chance = 0.36
+bpc_chance    = 0.24
+
+[archetypes.abandoned_station]
+label         = "Abandoned Station"
+tier          = 3
+weight        = 0.18
+min_hostility = 2
+max_hostility = 4
+hulks         = [2, 3]
+caches        = [2, 3]
+charges       = [6, 9]
+guard_chance  = 0.65
+guard_count   = [2, 4]
+module_chance = 0.50
+bpc_chance    = 0.38
+
+# Intact modules/weapons dropped from wrecks and cargo caches (names from items.toml).
+[pools]
+modules = [
+    "Shield Capacitor",
+    "Armour Plating",
+    "Manoeuvring Thrusters",
+    "Ship Sensor",
+    "Ship Computer",
+    "Shield Booster",
+    "Afterburner",
+    "Cargo Pod",
+    "Mining Laser",
+    "Salvager Beam",
+    "Gas Scoop",
+    "Radiation Collector",
+    "Survey Scanner",
+    "Ship Weapon, Pulse Turret",
+    "Ship Weapon, Beam Turret",
+    "Ship Weapon, Launcher Turret",
+]
+
+rare_modules = [
+    "Salvager Beam Mk II",
+    "Mining Laser Mk II",
+    "Gas Scoop Mk II",
+    "Radiation Collector Mk II",
+    "Shield Capacitor Mk II",
+    "Armour Plating Mk II",
+    "Afterburner Mk II",
+    "Ship Sensor Mk II",
+    "Ship Weapon, Pulse Turret Mk II",
+    "Ship Weapon, Beam Turret Mk II",
+    "Deep-Space Sensor Array",
+    "Signal Triangulator",
+]

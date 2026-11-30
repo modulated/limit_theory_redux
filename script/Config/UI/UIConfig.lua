@@ -16,7 +16,7 @@ Config.ui.general = {
 
     -- The overview (O): the categories it lists, comma separated, and the
     -- column it sorts by (distance, name or type)
-    overviewFilters                  = "celestial,station,gate,ship,asteroid",
+    overviewFilters                  = "celestial,station,gate,ship,asteroid,salvage,resource",
     overviewSort                     = "distance",
     overviewSortDescending           = false,
     showIndicatorNames               = true, -- name labels next to planets, stations and asteroids

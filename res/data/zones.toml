@@ -1,0 +1,81 @@
+# Resource Zones: Gas Fields and Pulsar / Cosmic Radiation Anomalies
+# (loaded by script/Shared/Data/ExplorationData.lua).
+#
+# Security / hostility tiers (matching Config.game.hostility.levels):
+#   0 = Peaceful   (high-sec starter)
+#   1 = Secure     (high-sec)
+#   2 = Guarded    (mid-sec)
+#   3 = Contested  (low-sec)
+#   4 = Lawless    (null-sec)
+#
+# Use `min_hostility` / `max_hostility` on each gas or radiation type to gate
+# exotic resources (like Helium-3 and Pulsar Flux) to more dangerous space.
+
+[settings]
+detect_range   = 10000000   # ~0.67 AU base sensor signature range
+identify_range = 250000     # ~2.5M km auto-discovery range
+stream_range   = 180000     # spawn visual cloud/anomaly within this distance
+scan_interval  = 0.35
+
+[gas]
+per_system       = [2, 4]
+radius           = [1.8, 3.2]   # harvestable cloud radius (18-32 km)
+capacity         = [60, 140]    # gas units before cloud depletes
+move_speed_bonus = 0.45         # up to +45% scoop speed when flying/orbiting inside
+
+[[gas.types]]
+name          = "Hydrogen Nebula"
+item          = "Hydrogen"
+secondary     = "Helium"
+color         = [0.35, 0.72, 1.00]
+weight        = 0.40
+min_hostility = 0
+
+[[gas.types]]
+name          = "Nitrogen Drift"
+item          = "Nitrogen"
+secondary     = "Oxygen"
+color         = [0.62, 0.80, 1.00]
+weight        = 0.24
+min_hostility = 0
+
+[[gas.types]]
+name          = "Volatiles Cloud"
+item          = "Oxygen"
+secondary     = "Helium-3"
+color         = [0.95, 0.72, 0.40]
+weight        = 0.16
+min_hostility = 1
+
+[[gas.types]]
+name          = "Helium-3 Pocket"
+item          = "Helium-3"
+secondary     = "Helium"
+color         = [0.40, 0.96, 0.75]
+weight        = 0.28
+min_hostility = 2
+
+[radiation]
+per_system     = [1, 2]
+radius         = [2.4, 3.8]     # outer harvest & hazard zone (24-38 km)
+core_radius    = 0.55           # intense inner sweet-spot radius
+capacity       = [35, 80]       # total flux charges before anomaly quiets
+max_yield_mult = 2.6            # yield & speed multiplier near core
+shield_drain   = 14.0           # shield HP/s drained at peak core proximity
+hull_burn      = 5.0            # hull HP/s drained if shields collapse
+
+[[radiation.types]]
+name          = "Solar Flare Vent"
+item          = "Radioactive Isotopes"
+secondary     = "Energy Cell"
+color         = [1.00, 0.52, 0.85]
+weight        = 0.45
+min_hostility = 1
+
+[[radiation.types]]
+name          = "Pulsar Micro-Jet"
+item          = "Pulsar Flux"
+secondary     = "Radioactive Isotopes"
+color         = [0.72, 0.42, 1.00]
+weight        = 0.55
+min_hostility = 3

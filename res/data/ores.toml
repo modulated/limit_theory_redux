@@ -27,6 +27,15 @@ uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
 rare     = ["Monazite"]
 exotic   = ["Iridosmine"]
 
+# Security / hostility gating (0 = Peaceful, 1 = Secure, 2 = Guarded,
+# 3 = Contested, 4 = Lawless). Ores listed here only appear in belts and
+# rings of systems within [min_hostility, max_hostility]. Individual entries
+# below may also set `min_hostility` / `max_hostility` to override.
+[security]
+Beryl      = { min_hostility = 1 }
+Monazite   = { min_hostility = 2 }
+Iridosmine = { min_hostility = 3 }
+
 [fallback]
 ores = [
     { item = "Olivine", weight = 5 },

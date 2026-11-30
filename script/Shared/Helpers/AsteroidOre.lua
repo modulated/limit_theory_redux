@@ -39,18 +39,37 @@ local oresByField = setmetatable({}, { __mode = "k" })
 --- Which fields fell back to the config list (same keys as above).
 local fallbackFields = setmetatable({}, { __mode = "k" })
 local configOresCache
+--- Current system's hostility level (0..4), set on system entry to gate
+--- high-value ores to more dangerous systems (ores.toml [security]).
+local currentHostility = nil
+
+---@param hostility integer|nil
+function AsteroidOre.setHostility(hostility)
+    if currentHostility == hostility then return end
+    currentHostility = hostility
+    oresByField = setmetatable({}, { __mode = "k" })
+    fallbackFields = setmetatable({}, { __mode = "k" })
+    configOresCache = nil
+end
 
 --- The fallback ores (res/data/ores.toml, `[fallback]`) as a weighted list
---- of registry items.
+--- of registry items, filtered by the current system's hostility.
 ---@return table list of { def = ItemDefinition, weight = number }, with `total`
 local function configOres()
     if configOresCache then return configOresCache end
+    local OreData = require("Shared.Data.OreData")
     local ores, total = {}, 0
-    for _, ore in ipairs(require("Shared.Data.OreData").fallback()) do
+    local all, allTotal = {}, 0
+    for _, ore in ipairs(OreData.fallback()) do
         local def = Items:getDefinition(ore.id)
-        ores[#ores + 1] = { def = def, weight = ore.weight }
-        total = total + ore.weight
+        all[#all + 1] = { def = def, weight = ore.weight }
+        allTotal = allTotal + ore.weight
+        if OreData.allowedAtHostility(ore.id, currentHostility, ore.minHostility, ore.maxHostility) then
+            ores[#ores + 1] = { def = def, weight = ore.weight }
+            total = total + ore.weight
+        end
     end
+    if total <= 0 then ores, total = all, allTotal end
     assert(total > 0, "no ores: res/data/ores.toml has an empty [fallback]")
     ores.total = total
     configOresCache = ores
@@ -78,17 +97,24 @@ local function fieldComposition(field)
     end
     if not composition then return nil end
 
+    local OreData = require("Shared.Data.OreData")
     local ores, total = {}, 0
+    local all, allTotal = {}, 0
     for _, entry in ipairs(composition) do
         local def = entry.id and Items:getDefinition(entry.id)
         local weight = entry.weight or 1
         if def and weight > 0 then
-            ores[#ores + 1] = { def = def, weight = weight }
-            total = total + weight
+            all[#all + 1] = { def = def, weight = weight }
+            allTotal = allTotal + weight
+            if OreData.allowedAtHostility(entry.id, currentHostility, entry.minHostility, entry.maxHostility) then
+                ores[#ores + 1] = { def = def, weight = weight }
+                total = total + weight
+            end
         elseif entry.id then
             Log.Warn("AsteroidOre: field composition names unknown item id %s", tostring(entry.id))
         end
     end
+    if total <= 0 then ores, total = all, allTotal end
     if total <= 0 then return nil end
     ores.total = total
     return ores

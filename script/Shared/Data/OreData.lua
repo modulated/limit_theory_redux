@@ -31,7 +31,12 @@ local function resolve(list, where)
             error(string.format("res/data/%s: %s, ore %d (%s) needs a positive weight",
                 FILE, where, i, entry.item), 0)
         end
-        out[#out + 1] = { id = def.id, weight = entry.weight }
+        out[#out + 1] = {
+            id = def.id,
+            weight = entry.weight,
+            minHostility = entry.min_hostility,
+            maxHostility = entry.max_hostility,
+        }
     end
     return out
 end
@@ -65,7 +70,35 @@ local function load()
             data.rarity[def.id] = tier
         end
     end
+    -- [security]: ore name -> { min_hostility = n, max_hostility = n }
+    data.security = {}
+    for name, rule in pairs(raw.security or {}) do
+        local def = Items:getByName(name)
+        if not def then
+            error(string.format("res/data/%s: [security] names no item '%s' (see items.toml)", FILE, tostring(name)), 0)
+        end
+        if type(rule) == "table" then
+            data.security[def.id] = {
+                minHostility = rule.min_hostility,
+                maxHostility = rule.max_hostility,
+            }
+        end
+    end
     return data
+end
+
+--- Whether an ore is allowed to spawn in a star system of `hostility` (0..4).
+---@param itemId integer|nil
+---@param hostility integer|nil
+---@param entryMin integer|nil per-composition override
+---@param entryMax integer|nil per-composition override
+---@return boolean
+function OreData.allowedAtHostility(itemId, hostility, entryMin, entryMax)
+    if hostility == nil then return true end
+    local sec = itemId and load().security[itemId]
+    local minH = entryMin ~= nil and entryMin or (sec and sec.minHostility) or 0
+    local maxH = entryMax ~= nil and entryMax or (sec and sec.maxHostility) or 99
+    return hostility >= minH and hostility <= maxH
 end
 
 --- An ore's rarity tier (ores.toml [rarity]): "common" when not listed.

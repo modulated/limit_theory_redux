@@ -19,8 +19,10 @@ local MiningBeam = {
     state = nil,
 }
 
-local COLOR = { 1.00, 0.55, 0.20 }  -- a hot orange cutting beam
-local LIGHT_COLOR = Color(1.0, 0.6, 0.25, 1.0)
+local STYLES = {
+    mining  = { color = { 1.00, 0.55, 0.20 }, light = Color(1.0, 0.6, 0.25, 1.0) },
+    salvage = { color = { 0.20, 0.92, 0.88 }, light = Color(0.25, 0.95, 0.90, 1.0) },
+}
 local WIDTH = 0.004                  -- game units (40 m)
 local STRIKE_MIN, STRIKE_MAX = 2.4, 4.2 -- seconds on one spot
 local GAP = 0.10                     -- seconds the beam is off between spots
@@ -124,23 +126,27 @@ local function render(entity, blendMode)
     local d = pass:alloc(DrawBlock)
     ffi.copy(d.mWorld, matrix, 64)
     local user = d.drawUser
-    user[0], user[1], user[2], user[3] = COLOR[1], COLOR[2], COLOR[3], a
+    local col = (STYLES[s.style] or STYLES.mining).color
+    user[0], user[1], user[2], user[3] = col[1], col[2], col[3], a
     user[4], user[5], user[6] = WIDTH * (0.7 + 0.3 * a), length, s.seed
     pass:drawMesh(beamMesh)
 end
 
---- Start the beam (mining began), or keep it on the same rock.
+--- Start the beam (mining or salvaging began), or keep it on the same target.
 ---@param ship Entity
 ---@param rock Entity
 ---@param source (fun(): Position|nil)|nil where the laser's mount is now (else the ship's nose)
-function MiningBeam:start(ship, rock, source)
-    if self.state and self.state.rock == rock and self.state.ship == ship then return end
+---@param style string|nil "mining" (default) or "salvage"
+function MiningBeam:start(ship, rock, source, style)
+    style = style or "mining"
+    if self.state and self.state.rock == rock and self.state.ship == ship and self.state.style == style then return end
     self:stop()
-    self.state = { ship = ship, rock = rock, t = 0, source = source }
+    self.state = { ship = ship, rock = rock, t = 0, source = source, style = style }
     newSpot(self.state)
+    local lightColor = (STYLES[style] or STYLES.mining).light
     self.entity = Entity.Create("MiningBeamEntity",
         Physics.Transform(),
-        Rendering.PointLight(LIGHT_COLOR, 0.25, 0),
+        Rendering.PointLight(lightColor, 0.25, 0),
         Rendering.Render(render))
 end
 

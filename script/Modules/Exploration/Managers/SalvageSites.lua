@@ -1,0 +1,988 @@
+local Registry = require("Core.ECS.Registry")
+local PhysicalEntity = require("Modules.PhysicalEntity")
+local PhysicsComponents = require("Modules.Physics.Components")
+local RenderingComponents = require("Modules.Rendering.Components")
+local Items = require("Shared.Registries.Items")
+local ExplorationData = require("Shared.Data.ExplorationData")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+local LootSystem = require("Modules.Economy.Systems.LootSystem")
+local Sfx = require("Shared.Audio.Sfx")
+
+--- Salvage Sites: hidden points of interest (ship wrecks, derelict vessels,
+--- abandoned stations) scattered across each star system.
+---
+--- Discovery:
+---   * Passive sensors: within `detectRange * scanRange * signatureRange` a
+---     site shows as a faint cyan-teal "Salvage Signal" signature on the HUD
+---     and System Map. Flying within `identifyRange * scanRange` discovers it,
+---     revealing its name and archetype in the Overview, Map, and world labels.
+---   * Beacon / Contract leads: accepting a Salvage Lead contract at a station
+---     immediately reveals the target site's coordinates.
+---
+--- Gameplay:
+---   * Salvageable hulks are stripped with a Salvager Beam (`tool.kind == "salvage"`)
+---     in cycles, yielding Hull Scrap, Salvaged Electronics, Data Cubes, intact
+---     ship modules/weapons, and rare Blueprint Copies (BPCs).
+---   * Cargo Caches float among the debris and unlock automatically when the
+---     player holds position within `cacheScanRange` for `cacheScanTime` seconds.
+---   * Higher-tier sites may be guarded by pirate scavengers.
+---@class SalvageSites
+local SalvageSites = {
+    ---@type table[] sites in the current star system
+    sites = {},
+    ---@type table<string, table> persisted per-site state keyed by "sysId:siteId"
+    persisted = {},
+    ---@type integer|nil
+    currentSystemId = nil,
+    ---@type table|nil Physics world
+    world = nil,
+    ---@type number
+    scanTimer = 0,
+}
+
+local WRECK_PREFIXES = { "Shattered", "Broken", "Drifting", "Scorched", "Split", "Burned" }
+local WRECK_NOUNS = { "Convoy", "Freighter", "Escort", "Skiff", "Barge", "Cutter", "Liner" }
+local DERELICT_PREFIXES = { "Derelict", "Ghost", "Silent", "Adrift", "Cold", "Lost" }
+local DERELICT_NOUNS = { "Corvette", "Frigate", "Hauler", "Cruiser", "Surveyor", "Tender" }
+local STATION_PREFIXES = { "Abandoned", "Silent", "Decommissioned", "Dark", "Ruined", "Hollow" }
+local STATION_NOUNS = { "Outpost", "Relay", "Depot", "Listening Post", "Drydock", "Waystation" }
+local CALLSIGNS = {
+    "Harrow", "Vesper", "Aethel", "Sable", "Kestrel", "Orpheus",
+    "Cinder", "Talon", "Merrow", "Vigil", "Halcyon", "Bramble",
+    "Solstice", "Warden", "Nadir", "Caldera", "Dusk", "Osprey",
+}
+
+local cacheModelCache = nil
+
+local function cfg()
+    return ExplorationData.salvage()
+end
+
+local function siteKey(systemId, siteId)
+    return string.format("%d:%d", systemId or 1, siteId or 1)
+end
+
+local function itemByName(name)
+    if not name then return nil end
+    local def = Items:getByName(name)
+    if def then return def end
+    return Items.byName and Items.byName[name:gsub("[^%w]", "")]
+end
+
+local function distance3(a, b)
+    local dx = a.x - b.x
+    local dy = a.y - b.y
+    local dz = a.z - b.z
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+local function getCacheModel()
+    if cacheModelCache then return cacheModelCache end
+    local Materials = require("Shared.Registries.Materials")
+    local mesh = Mesh.Box(2)
+    mesh:scale(1.1, 0.75, 0.75)
+    local mat = Materials.DebugColor:instance()
+    local col = mat:params().color
+    col.x, col.y, col.z = 0.20, 0.90, 0.85
+    mat:commit()
+    cacheModelCache = { { mesh = mesh, material = mat } }
+    return cacheModelCache
+end
+
+local function buildHulkMesh(archetype, seed)
+    local rng = RNG.Create(seed)
+    local ok, mesh = pcall(function()
+        if archetype == "abandoned_station" then
+            local GenerateStationOld = require("Legacy.Systems.Gen.StationOld")
+            return GenerateStationOld(seed)
+        elseif archetype == "derelict" then
+            local ShipCapital = require("Legacy.Systems.Gen.ShipCapital")
+            return ShipCapital.Sausage(rng, nil)
+        else
+            local ShipBasic = require("Legacy.Systems.Gen.ShipBasic")
+            return ShipBasic.Tube(rng, nil)
+        end
+    end)
+    if not ok or not mesh then
+        mesh = Mesh.Box(2)
+        mesh:scale(2.2, 0.8, 1.2)
+    else
+        if type(mesh) == "table" and mesh.mesh then mesh = mesh.mesh end
+        pcall(function()
+            mesh:computeNormals()
+            mesh:computeAO(0.3 * mesh:getRadius())
+        end)
+    end
+    local Materials = require("Shared.Registries.Materials")
+    local mat = Materials.Metal and Materials.Metal:instance() or Materials.DebugColor:instance()
+    return { { mesh = mesh, material = mat } }
+end
+
+local function createStaticEntity(name, seed, pos, scale, meshes, lightColor, lightRadius, lightIntensity, collidable)
+    local comps = {
+        PhysicsComponents.RigidBody(),
+    }
+    if lightColor then
+        comps[#comps + 1] = RenderingComponents.PointLight(lightColor, lightRadius or 0.08, lightIntensity or 2.5)
+    end
+    if meshes then
+        comps[#comps + 1] = RenderingComponents.Render(meshes)
+    end
+    local entity = PhysicalEntity(name, seed, unpack(comps))
+    local rb = RigidBody.CreateSphere()
+    rb:setKinematic(true)
+    rb:setCollidable(collidable == true)
+    rb:setPos(Position(pos.x, pos.y, pos.z))
+    rb:setScale(scale)
+    entity:get(PhysicsComponents.RigidBody):setRigidBody(rb)
+    local tr = entity:get(PhysicsComponents.Transform)
+    if tr then
+        tr:setPos(Position(pos.x, pos.y, pos.z))
+        tr:setScale(scale)
+    end
+    return entity, rb
+end
+
+local function destroyEntity(self, entity, body, inWorld)
+    if self.world and inWorld and body then
+        pcall(function() self.world:removeRigidBody(body) end)
+    end
+    if entity and entity:isValid() then
+        Registry:destroyEntity(entity, Enums.Registry.EntityDestroyMode.DestroyChildren)
+    end
+end
+
+local function addLabel(game, entity, text, color, kind)
+    if not game or not game.labeledEntities or not entity then return end
+    game.labeledEntities[entity.id] = {
+        entity = entity,
+        name = text,
+        color = color or { 0.25, 0.88, 0.82 },
+        kind = kind or "salvage",
+    }
+end
+
+local function removeLabel(game, entity)
+    if not game or not game.labeledEntities or not entity then return end
+    game.labeledEntities[entity.id] = nil
+end
+
+local function pickArchetype(rng, hostility)
+    local c = cfg()
+    local archetypes = c.archetypes
+    local h = tonumber(hostility) or 0
+    local eligible = {}
+    local total = 0
+    for _, key in ipairs(c.archetypeOrder) do
+        local a = archetypes[key]
+        if a and h >= (a.minHostility or 0) and h <= (a.maxHostility or 99) then
+            local w = a.weight
+            if key == "abandoned_station" then w = w * (1 + h * 0.4) end
+            if key == "derelict" then w = w * (1 + h * 0.2) end
+            eligible[#eligible + 1] = { key = key, cfg = a, w = w }
+            total = total + w
+        end
+    end
+    if #eligible == 0 then
+        local firstKey = c.archetypeOrder[1] or "wreck"
+        return firstKey, archetypes[firstKey]
+    end
+    local roll = rng:getUniform() * total
+    local acc = 0
+    for _, e in ipairs(eligible) do
+        acc = acc + e.w
+        if roll <= acc then return e.key, e.cfg end
+    end
+    return eligible[1].key, eligible[1].cfg
+end
+
+local function generateSiteName(archetype, rng, index)
+    local callsign = CALLSIGNS[rng:getInt(1, #CALLSIGNS)]
+    if archetype == "abandoned_station" then
+        local pre = STATION_PREFIXES[rng:getInt(1, #STATION_PREFIXES)]
+        local noun = STATION_NOUNS[rng:getInt(1, #STATION_NOUNS)]
+        return string.format("%s %s '%s-%d'", pre, noun, callsign, index)
+    elseif archetype == "derelict" then
+        local pre = DERELICT_PREFIXES[rng:getInt(1, #DERELICT_PREFIXES)]
+        local noun = DERELICT_NOUNS[rng:getInt(1, #DERELICT_NOUNS)]
+        return string.format("%s %s '%s'", pre, noun, callsign)
+    else
+        local pre = WRECK_PREFIXES[rng:getInt(1, #WRECK_PREFIXES)]
+        local noun = WRECK_NOUNS[rng:getInt(1, #WRECK_NOUNS)]
+        return string.format("%s %s '%s'", pre, noun, callsign)
+    end
+end
+
+--- Pick a safe position in the star system away from planets/stars.
+local function pickSitePosition(game, rng, existing)
+    local avoid = {}
+    local docks = game.npcs and game.npcs.places and game.npcs.places.docks or {}
+    for _, d in ipairs(docks) do
+        if d.position then
+            avoid[#avoid + 1] = { pos = d.position, radius = 4.0e4 }
+        end
+    end
+    -- Also avoid origin (star)
+    avoid[#avoid + 1] = { pos = { x = 0, y = 0, z = 0 }, radius = 4.0e6 }
+
+    -- Pick an orbital radius between 0.6 AU and 5.5 AU (1 AU ~ 1.5e7 game units)
+    local AU = 1.5e7
+    for _ = 1, 24 do
+        local r = AU * (0.6 + rng:getUniform() * 4.9)
+        local angle = rng:getUniform() * math.pi * 2
+        local y = (rng:getUniform() * 2 - 1) * AU * 0.12
+        local pos = { x = math.cos(angle) * r, y = y, z = math.sin(angle) * r }
+        local ok = true
+        for _, a in ipairs(avoid) do
+            if distance3(pos, a.pos) < a.radius then
+                ok = false
+                break
+            end
+        end
+        if ok then
+            for _, other in ipairs(existing) do
+                if distance3(pos, other.position) < 4.0e6 then
+                    ok = false
+                    break
+                end
+            end
+        end
+        if ok then return pos end
+    end
+    local r = AU * (1.2 + rng:getUniform() * 2.5)
+    local angle = rng:getUniform() * math.pi * 2
+    return { x = math.cos(angle) * r, y = 0, z = math.sin(angle) * r }
+end
+
+--- Reset all salvage state for a new galaxy.
+function SalvageSites:reset()
+    self:clear()
+    self.persisted = {}
+    self.currentSystemId = nil
+end
+
+--- Remove all live entities for the current system.
+function SalvageSites:clear(game)
+    for _, site in ipairs(self.sites) do
+        self:despawnSiteContents(site, game)
+        if site.anchorEntity then
+            removeLabel(game, site.anchorEntity)
+            destroyEntity(self, site.anchorEntity, site.anchorBody, false)
+            site.anchorEntity = nil
+            site.anchorBody = nil
+        end
+    end
+    self.sites = {}
+    self.world = nil
+end
+
+--- Populate deterministic salvage sites for the current star system.
+---@param game table
+function SalvageSites:enterSystem(game)
+    self:clear(game)
+    if not game or not game:isTravelGame() then return end
+    self.world = game.physics
+    self.currentSystemId = game.currentSystemId or 1
+
+    local sys = game.galaxy and game.galaxy.systems and game.galaxy.systems[self.currentSystemId]
+    local baseSeed = (sys and sys.seed or game.seed or 42) + 918273 + self.currentSystemId * 7919
+    local rng = RNG.Create(baseSeed)
+    local c = cfg()
+    local _, hostility = 0, 0
+    if game.currentHostility then _, hostility = game:currentHostility() end
+    hostility = tonumber(hostility) or 0
+    local count = rng:getInt(c.sitesPerSystem[1], c.sitesPerSystem[2])
+
+    for i = 1, count do
+        local archetype, archCfg = pickArchetype(rng, hostility)
+        local pos = pickSitePosition(game, rng, self.sites)
+        local key = siteKey(self.currentSystemId, i)
+        local saved = self.persisted[key]
+
+        local hulkCount = rng:getInt(archCfg.hulks[1], archCfg.hulks[2])
+        local cacheCount = rng:getInt(archCfg.caches[1], archCfg.caches[2])
+        local hulks = {}
+        for h = 1, hulkCount do
+            local ang = (h / hulkCount) * math.pi * 2 + rng:getUniform() * 0.8
+            local dist = (h == 1 and archetype == "abandoned_station") and 0
+                or (0.6 + rng:getUniform() * 1.4)
+            local offset = {
+                x = math.cos(ang) * dist,
+                y = (rng:getUniform() * 2 - 1) * 0.35,
+                z = math.sin(ang) * dist,
+            }
+            local scale = archetype == "abandoned_station" and (h == 1 and 0.12 or 0.035)
+                or (archetype == "derelict" and 0.055 or 0.032)
+            local maxCharges = rng:getInt(archCfg.charges[1], archCfg.charges[2])
+            local savedCharges = saved and saved.hulkCharges and saved.hulkCharges[h]
+            hulks[h] = {
+                index = h,
+                seed = baseSeed + i * 101 + h * 17,
+                offset = offset,
+                pos = { x = pos.x + offset.x, y = pos.y + offset.y, z = pos.z + offset.z },
+                scale = scale,
+                maxCharges = maxCharges,
+                charges = savedCharges ~= nil and savedCharges or maxCharges,
+                tumbleAxis = {
+                    x = rng:getUniform() * 2 - 1,
+                    y = rng:getUniform() * 2 - 1,
+                    z = rng:getUniform() * 2 - 1,
+                },
+                tumbleSpeed = 0.04 + rng:getUniform() * 0.08,
+                tumbleAngle = rng:getUniform() * math.pi * 2,
+                entity = nil,
+                body = nil,
+                inWorld = false,
+            }
+        end
+
+        local caches = {}
+        for k = 1, cacheCount do
+            local ang = rng:getUniform() * math.pi * 2
+            local dist = 0.45 + rng:getUniform() * 1.1
+            local offset = {
+                x = math.cos(ang) * dist,
+                y = (rng:getUniform() * 2 - 1) * 0.3,
+                z = math.sin(ang) * dist,
+            }
+            local opened = saved and saved.openedCaches and saved.openedCaches[k] == true or false
+            caches[k] = {
+                index = k,
+                seed = baseSeed + i * 211 + k * 29,
+                offset = offset,
+                pos = { x = pos.x + offset.x, y = pos.y + offset.y, z = pos.z + offset.z },
+                opened = opened,
+                scanProgress = 0,
+                entity = nil,
+                body = nil,
+            }
+        end
+
+        local site = {
+            id = i,
+            key = key,
+            systemId = self.currentSystemId,
+            seed = baseSeed + i * 37,
+            archetype = archetype,
+            archetypeLabel = archCfg.label,
+            tier = archCfg.tier,
+            name = generateSiteName(archetype, rng, i),
+            position = pos,
+            loudness = archetype == "abandoned_station" and 0.72 or (archetype == "derelict" and 0.50 or 0.32),
+            discovered = saved and saved.discovered == true or false,
+            cleared = saved and saved.cleared == true or false,
+            guardsSpawned = saved and saved.guardsSpawned == true or false,
+            hasGuards = rng:getUniform() < archCfg.guardChance,
+            guardCount = rng:getInt(archCfg.guardCount[1], archCfg.guardCount[2]),
+            contractId = nil,
+            streamed = false,
+            anchorEntity = nil,
+            anchorBody = nil,
+            hulks = hulks,
+            caches = caches,
+        }
+
+        -- Always create the lightweight anchor entity so SystemMap, SystemMap3D,
+        -- and HUD signature markers can project both undiscovered signals and
+        -- discovered sites; only discovered sites receive a world label.
+        self:ensureAnchor(site, game)
+
+        self.sites[#self.sites + 1] = site
+    end
+end
+
+function SalvageSites:syncPersisted(site)
+    local hulkCharges = {}
+    for i, h in ipairs(site.hulks) do hulkCharges[i] = h.charges end
+    local openedCaches = {}
+    for i, c in ipairs(site.caches) do openedCaches[i] = c.opened end
+    self.persisted[site.key] = {
+        discovered = site.discovered,
+        cleared = site.cleared,
+        guardsSpawned = site.guardsSpawned,
+        hulkCharges = hulkCharges,
+        openedCaches = openedCaches,
+    }
+end
+
+--- Create the lightweight site anchor entity so Overview, Map, and AutoPilot
+--- can target/approach/warp to a salvage site (and signatures can project it).
+function SalvageSites:ensureAnchor(site, game)
+    if not (site.anchorEntity and site.anchorEntity:isValid()) then
+        local entity, body = createStaticEntity(
+            "SalvageSite",
+            site.seed,
+            site.position,
+            0.15,
+            nil,
+            nil,
+            nil,
+            nil,
+            false
+        )
+        site.anchorEntity = entity
+        site.anchorBody = body
+    end
+    if site.discovered then
+        local label = site.cleared and (site.name .. " (Cleared)") or site.name
+        addLabel(game, site.anchorEntity, label, site.cleared and { 0.45, 0.55, 0.58 } or { 0.25, 0.90, 0.84 }, "salvage")
+    end
+end
+
+--- Mark a site as discovered (either via passive sensors or a station lead).
+function SalvageSites:discoverSite(site, game, silent)
+    if not site or site.discovered then return end
+    site.discovered = true
+    self:ensureAnchor(site, game)
+    self:syncPersisted(site)
+    if not silent and game then
+        if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        game:notify(string.format("Salvage site discovered: %s (%s)", site.name, site.archetypeLabel),
+            { 0.25, 0.92, 0.85 })
+    end
+end
+
+--- Reveal a site by id (used by Salvage Lead contracts).
+function SalvageSites:revealSite(systemId, siteId, game)
+    local key = siteKey(systemId, siteId)
+    local p = self.persisted[key] or {}
+    p.discovered = true
+    self.persisted[key] = p
+    if self.currentSystemId == systemId then
+        for _, site in ipairs(self.sites) do
+            if site.id == siteId then
+                self:discoverSite(site, game, true)
+                return site
+            end
+        end
+    end
+    return nil
+end
+
+--- Pick an uncleared salvage site in the current system for a Salvage Lead contract.
+function SalvageSites:pickContractSite(rng)
+    local candidates = {}
+    for _, site in ipairs(self.sites) do
+        if not site.cleared then
+            candidates[#candidates + 1] = site
+        end
+    end
+    if #candidates == 0 then return nil end
+    local idx = rng and rng:getInt(1, #candidates) or math.random(1, #candidates)
+    return candidates[idx]
+end
+
+--- Spawn physical hulks and cargo caches when the player enters streamRange.
+function SalvageSites:spawnSiteContents(site, game)
+    if site.streamed then return end
+    site.streamed = true
+    for _, h in ipairs(site.hulks) do
+        local meshes = buildHulkMesh(site.archetype, h.seed)
+        local entity, body = createStaticEntity(
+            "SalvageHulk",
+            h.seed,
+            h.pos,
+            h.scale,
+            meshes,
+            nil, nil, nil,
+            true
+        )
+        if self.world and body then
+            pcall(function() self.world:addRigidBody(body) end)
+            h.inWorld = true
+        end
+        h.entity = entity
+        h.body = body
+        h.site = site
+        local hLabel = h.charges > 0
+            and string.format("%s Wreck (%d)", site.archetypeLabel, h.charges)
+            or "Stripped Hulk"
+        addLabel(game, entity, hLabel,
+            h.charges > 0 and { 0.30, 0.92, 0.85 } or { 0.45, 0.50, 0.54 }, "salvage_hulk")
+    end
+
+    for _, cache in ipairs(site.caches) do
+        if not cache.opened then
+            local entity, body = createStaticEntity(
+                "SalvageCache",
+                cache.seed,
+                cache.pos,
+                0.015,
+                getCacheModel(),
+                Color(0.20, 0.95, 0.88, 1.0),
+                0.15,
+                3.0,
+                false
+            )
+            cache.entity = entity
+            cache.body = body
+            cache.site = site
+            addLabel(game, entity, "Cargo Cache (Approach to Scan)", { 0.35, 1.00, 0.92 }, "salvage_cache")
+        end
+    end
+end
+
+function SalvageSites:despawnSiteContents(site, game)
+    if not site.streamed then return end
+    site.streamed = false
+    for _, h in ipairs(site.hulks) do
+        removeLabel(game, h.entity)
+        destroyEntity(self, h.entity, h.body, h.inWorld)
+        h.entity, h.body, h.inWorld = nil, nil, false
+    end
+    for _, cache in ipairs(site.caches) do
+        removeLabel(game, cache.entity)
+        destroyEntity(self, cache.entity, cache.body, false)
+        cache.entity, cache.body = nil, nil
+    end
+end
+
+--- Spawn pirate scavengers guarding a salvage site once.
+function SalvageSites:spawnGuards(site, game)
+    if site.guardsSpawned or not site.hasGuards or site.cleared then return end
+    site.guardsSpawned = true
+    self:syncPersisted(site)
+    if not game or not game.npcs or not game.npcs.spawn then return end
+    local rng = RNG.Create(site.seed + 555)
+    local spawned = 0
+    for i = 1, site.guardCount do
+        local ang = (i / math.max(1, site.guardCount)) * math.pi * 2
+        local dist = 1.8 + rng:getUniform() * 1.2
+        local pos = Position(
+            site.position.x + math.cos(ang) * dist,
+            site.position.y + (rng:getUniform() * 2 - 1) * 0.4,
+            site.position.z + math.sin(ang) * dist
+        )
+        local role = (site.tier >= 2 and i == 1) and "pirate" or "pirateScout"
+        local rec = game.npcs:spawn(role, pos, site.seed + 900 + i)
+        if rec then spawned = spawned + 1 end
+    end
+    if spawned > 0 then
+        game:notify(string.format("Warning: %d pirate scavenger%s detected at %s!",
+            spawned, spawned == 1 and "" or "s", site.name), { 1.0, 0.42, 0.32 })
+    end
+end
+
+--- Roll loot for a salvage cycle or a cracked cargo cache.
+function SalvageSites:rollLoot(site, rng, mult, isCache)
+    local c = cfg()
+    local archCfg = c.archetypes[site.archetype] or c.archetypes.wreck
+    local drops = {}
+    local function addDrop(name, count)
+        if count <= 0 then return end
+        local def = itemByName(name)
+        if def then drops[#drops + 1] = { id = def.id, name = def.displayName, units = count } end
+    end
+
+    local mat = c.materials
+    if isCache then
+        addDrop(mat.electronics, rng:getInt(3, 7) * site.tier)
+        addDrop(mat.data, rng:getInt(1, 3) * site.tier)
+        if site.tier >= 2 then addDrop(mat.wafer, rng:getInt(1, 3)) end
+        if site.tier >= 3 and rng:getUniform() < 0.45 then
+            addDrop(mat.relic, rng:getInt(1, 2))
+        end
+    else
+        addDrop(mat.scrap, rng:getInt(5, 11) * mult)
+        if rng:getUniform() < 0.75 then
+            addDrop(mat.electronics, rng:getInt(1, 3) * mult)
+        end
+        if rng:getUniform() < (0.25 + 0.12 * site.tier) then
+            addDrop(mat.data, rng:getInt(1, 2))
+        end
+    end
+
+    -- Intact module / weapon drop
+    local modChance = archCfg.moduleChance * (isCache and 1.8 or 1.0)
+    if rng:getUniform() < modChance then
+        local rareChance = site.tier >= 3 and 0.40 or (site.tier == 2 and 0.18 or 0.05)
+        local pool = (rng:getUniform() < rareChance) and c.rareModulePool or c.modulePool
+        if pool and #pool > 0 then
+            addDrop(pool[rng:getInt(1, #pool)], 1)
+        end
+    end
+
+    -- Blueprint Copy (BPC) drop
+    local bpc = nil
+    local bpcChance = archCfg.bpcChance * (isCache and 1.7 or 0.75)
+    if rng:getUniform() < bpcChance then
+        local recipe = PlayerBlueprints:randomDrop(rng)
+        if recipe then
+            local runs = rng:getInt(1, 2 + site.tier)
+            PlayerBlueprints:grantCopy(recipe.id, runs)
+            bpc = { name = recipe.displayName, runs = runs }
+        end
+    end
+
+    return drops, bpc
+end
+
+--- Deliver rolled drops into the player's hold (overflow dropped as a canister).
+function SalvageSites:grantDrops(game, pos, drops, bpc, prefix)
+    local hold = PlayerCargo:get()
+    local gotNames, overflow = {}, {}
+    for _, d in ipairs(drops) do
+        local room = hold:getRoomFor(d.id)
+        local take = math.min(d.units, room)
+        if take > 0 then
+            PlayerCargo:add(d.id, take)
+            gotNames[#gotNames + 1] = take > 1 and string.format("%s x%d", d.name, take) or d.name
+        end
+        if d.units > take then
+            overflow[#overflow + 1] = { id = d.id, units = d.units - take }
+        end
+    end
+    if #overflow > 0 and pos then
+        LootSystem:drop(pos, overflow, false)
+    end
+    if bpc then
+        gotNames[#gotNames + 1] = string.format("BPC: %s (%d runs)", bpc.name, bpc.runs)
+    end
+    if game and #gotNames > 0 then
+        game:notify(string.format("%s: %s", prefix, table.concat(gotNames, ", ")), { 0.30, 0.95, 0.85 })
+    elseif game and #overflow > 0 then
+        game:notify(prefix .. ": hold full — salvage ejected in canister.", { 1.0, 0.7, 0.3 })
+    end
+end
+
+--- Check if all hulks and caches at a site are exhausted.
+function SalvageSites:checkCleared(site, game)
+    if site.cleared then return true end
+    for _, h in ipairs(site.hulks) do
+        if h.charges > 0 then return false end
+    end
+    for _, c in ipairs(site.caches) do
+        if not c.opened then return false end
+    end
+    site.cleared = true
+    self:syncPersisted(site)
+    if site.anchorEntity then
+        addLabel(game, site.anchorEntity, site.name .. " (Cleared)", { 0.45, 0.55, 0.58 }, "salvage")
+    end
+    if game then
+        game:notify(string.format("Salvage site cleared: %s", site.name), { 0.45, 0.95, 0.65 })
+    end
+    return true
+end
+
+--- Execute one Salvager Beam cycle on a hulk.
+---@param game table
+---@param hulk table
+---@param units integer
+---@return boolean ok
+function SalvageSites:salvageCycle(game, hulk, units)
+    if not hulk or hulk.charges < 1 then return false end
+    local site = hulk.site
+    local take = math.min(hulk.charges, math.max(1, units or 1))
+    hulk.charges = hulk.charges - take
+    local rng = RNG.Create(hulk.seed + (hulk.maxCharges - hulk.charges) * 97 + math.floor((game.simTime or 0) * 10))
+    local drops, bpc = self:rollLoot(site, rng, take, false)
+    self:grantDrops(game, hulk.pos, drops, bpc, "Salvaged")
+
+    if hulk.entity then
+        local hLabel = hulk.charges > 0
+            and string.format("%s Wreck (%d)", site.archetypeLabel, hulk.charges)
+            or "Stripped Hulk"
+        addLabel(game, hulk.entity, hLabel,
+            hulk.charges > 0 and { 0.30, 0.92, 0.85 } or { 0.45, 0.50, 0.54 }, "salvage_hulk")
+    end
+    self:syncPersisted(site)
+    self:checkCleared(site, game)
+
+    -- Notify ContractBoard if a salvage contract targets this site
+    local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+    if ContractBoard.onSalvageProgress then
+        ContractBoard:onSalvageProgress(game, site, take)
+    end
+    return true
+end
+
+--- Crack open a Cargo Cache once scanned.
+function SalvageSites:openCache(cache, game)
+    if cache.opened then return end
+    cache.opened = true
+    local site = cache.site
+    local rng = RNG.Create(cache.seed + 777)
+    local drops, bpc = self:rollLoot(site, rng, 1, true)
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
+    self:grantDrops(game, cache.pos, drops, bpc, "Cargo Cache unlocked")
+    removeLabel(game, cache.entity)
+    destroyEntity(self, cache.entity, cache.body, false)
+    cache.entity, cache.body = nil, nil
+    self:syncPersisted(site)
+    self:checkCleared(site, game)
+
+    local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+    if ContractBoard.onSalvageProgress then
+        ContractBoard:onSalvageProgress(game, site, 2)
+    end
+end
+
+--- Find the hulk record for a targeted entity.
+function SalvageSites:hulkInfoFor(entity)
+    if not entity then return nil end
+    for _, site in ipairs(self.sites) do
+        if site.streamed then
+            for _, h in ipairs(site.hulks) do
+                if h.entity and h.entity.id == entity.id then
+                    return h
+                end
+            end
+        end
+    end
+    return nil
+end
+
+--- Whether a hulk is within the Salvager Beam's reach of shipPos.
+function SalvageSites:hulkInReach(shipPos, hulk, extraScale)
+    if not shipPos or not hulk or not hulk.pos then return false end
+    local reach = (hulk.scale or 0.04) * 2.0 + cfg().salvageRange * (extraScale or 1)
+    return distance3(shipPos, hulk.pos) <= reach * 1.05
+end
+
+--- Nearest salvageable hulk within reach.
+function SalvageSites:nearestHulk(shipPos, extraScale)
+    if not shipPos then return nil end
+    local best, bestD = nil, math.huge
+    for _, site in ipairs(self.sites) do
+        if site.streamed then
+            for _, h in ipairs(site.hulks) do
+                if h.charges > 0 and h.entity and h.entity:isValid() and self:hulkInReach(shipPos, h, extraScale) then
+                    local d = distance3(shipPos, h.pos)
+                    if d < bestD then
+                        best, bestD = h, d
+                    end
+                end
+            end
+        end
+    end
+    return best
+end
+
+--- Per-frame update: passive sensor discovery, entity streaming, guard spawns,
+--- cargo cache scanning, and slow derelict tumble.
+function SalvageSites:update(game, dt)
+    if not game or not game:isTravelGame() or #self.sites == 0 then return end
+    local shipPos = game:shipPosition()
+    if not shipPos then return end
+
+    local c = cfg()
+    local scan = game:fitStat("scanRange", 1)
+
+    -- Slow tumble for streamed hulks (cheap visual life)
+    for _, site in ipairs(self.sites) do
+        if site.streamed then
+            for _, h in ipairs(site.hulks) do
+                if h.body then
+                    h.tumbleAngle = h.tumbleAngle + h.tumbleSpeed * dt
+                    local ax, ay, az = h.tumbleAxis.x, h.tumbleAxis.y, h.tumbleAxis.z
+                    local l = math.sqrt(ax * ax + ay * ay + az * az)
+                    if l > 1e-5 then
+                        local q = Quat.FromAxisAngle(Vec3f(ax / l, ay / l, az / l), h.tumbleAngle)
+                        h.body:setRot(q)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Cargo cache close-range scanning (runs smoothly every frame when near)
+    if not game.docked and not game.jump then
+        for _, site in ipairs(self.sites) do
+            if site.streamed then
+                for _, cache in ipairs(site.caches) do
+                    if not cache.opened and cache.entity and cache.entity:isValid() then
+                        local d = distance3(shipPos, cache.pos)
+                        if d <= c.cacheScanRange then
+                            cache.scanProgress = cache.scanProgress + dt
+                            local pct = math.min(100, math.floor(cache.scanProgress / c.cacheScanTime * 100))
+                            addLabel(game, cache.entity,
+                                string.format("Scanning Cache... %d%%", pct),
+                                { 0.45, 1.00, 0.90 }, "salvage_cache")
+                            if cache.scanProgress >= c.cacheScanTime then
+                                self:openCache(cache, game)
+                            end
+                        elseif cache.scanProgress > 0 then
+                            cache.scanProgress = math.max(0, cache.scanProgress - dt * 0.5)
+                            if cache.scanProgress <= 0 then
+                                addLabel(game, cache.entity, "Cargo Cache (Approach to Scan)",
+                                    { 0.35, 1.00, 0.92 }, "salvage_cache")
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Periodic sensor discovery, streaming, and guard checks
+    self.scanTimer = self.scanTimer - dt
+    if self.scanTimer > 0 then return end
+    self.scanTimer = c.scanInterval
+
+    local identifyAt = c.identifyRange * scan
+    for _, site in ipairs(self.sites) do
+        local d = distance3(shipPos, site.position)
+        if not site.discovered and d <= identifyAt then
+            self:discoverSite(site, game, false)
+        end
+        if site.discovered and not site.streamed and d <= c.streamRange then
+            self:spawnSiteContents(site, game)
+        elseif site.streamed and d > c.streamRange * 1.4 then
+            self:despawnSiteContents(site, game)
+        end
+        if site.discovered and not site.guardsSpawned and d <= c.guardSpawnRange then
+            self:spawnGuards(site, game)
+        end
+    end
+end
+
+--- Sensor signatures & discovered site entries for SystemMap and HUD markers.
+---@param game table
+---@return table[]
+function SalvageSites:mapEntries(game)
+    local out = {}
+    if not game or #self.sites == 0 then return out end
+    local here = game:shipPosition()
+    if not here then return out end
+    local c = cfg()
+    local scan = game:fitStat("scanRange", 1)
+    local reach = game:fitStat("signatureRange", 1)
+    local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
+    local sCfg = Config.game.sensors
+    local bucket = math.floor((game.simTime or 0) / sCfg.refresh)
+
+    for _, site in ipairs(self.sites) do
+        local d = distance3(here, site.position)
+        if site.discovered then
+            if site.anchorEntity and site.anchorEntity:isValid() then
+                out[#out + 1] = {
+                    entity = site.anchorEntity,
+                    position = site.position,
+                    label = site.cleared and (site.name .. " (Cleared)") or site.name,
+                    color = site.cleared and { 0.45, 0.55, 0.58 } or { 0.25, 0.90, 0.84 },
+                    salvage = true,
+                    discovered = true,
+                    cleared = site.cleared,
+                    site = site,
+                }
+            end
+        else
+            local detectAt = c.detectRange * scan * reach * (0.4 + site.loudness)
+            if d <= detectAt then
+                local noise = math.min(d * sCfg.noiseShare * 0.8, sCfg.maxNoise) / accuracy
+                local function jitter(ch)
+                    local v = math.sin(site.seed * 12.9898 + bucket * 78.233 + ch * 37.719) * 43758.5453
+                    return (v - math.floor(v)) * 2 - 1
+                end
+                if site.anchorEntity and site.anchorEntity:isValid() then
+                    out[#out + 1] = {
+                        entity = site.anchorEntity,
+                        position = site.position,
+                        signature = true,
+                        salvage = true,
+                        loudness = site.loudness,
+                        label = "Salvage Signal",
+                        color = { 0.25, 0.88, 0.84 },
+                        offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
+                        site = site,
+                    }
+                end
+            end
+        end
+    end
+    return out
+end
+
+--- Overview entries for discovered salvage sites and nearby streamed hulks/caches.
+---@param shipPos Position
+---@return table[]
+function SalvageSites:overviewEntries(shipPos)
+    local out = {}
+    if not shipPos then return out end
+    for _, site in ipairs(self.sites) do
+        if site.discovered and site.anchorEntity and site.anchorEntity:isValid() then
+            local d = distance3(shipPos, site.position)
+            out[#out + 1] = {
+                entity = site.anchorEntity,
+                name = site.cleared and (site.name .. " (Cleared)") or site.name,
+                kind = site.archetypeLabel,
+                category = "salvage",
+                distance = math.max(0, d - 0.15),
+                radius = 0.15,
+                color = site.cleared and { 0.45, 0.55, 0.58 } or { 0.25, 0.90, 0.84 },
+                salvageSite = site,
+            }
+            -- When streamed and nearby, list individual salvageable hulks and caches
+            if site.streamed then
+                for _, h in ipairs(site.hulks) do
+                    if h.charges > 0 and h.entity and h.entity:isValid() then
+                        local hd = distance3(shipPos, h.pos)
+                        out[#out + 1] = {
+                            entity = h.entity,
+                            name = string.format("%s Wreck #%d (%d)", site.archetypeLabel, h.index, h.charges),
+                            kind = "Salvage Hulk",
+                            category = "salvage",
+                            distance = math.max(0, hd - (h.scale or 0.04)),
+                            radius = h.scale or 0.04,
+                            color = { 0.30, 0.94, 0.86 },
+                            salvageHulk = h,
+                        }
+                    end
+                end
+                for _, cache in ipairs(site.caches) do
+                    if not cache.opened and cache.entity and cache.entity:isValid() then
+                        local cd = distance3(shipPos, cache.pos)
+                        out[#out + 1] = {
+                            entity = cache.entity,
+                            name = string.format("Cargo Cache #%d", cache.index),
+                            kind = "Cargo Cache",
+                            category = "salvage",
+                            distance = math.max(0, cd - 0.015),
+                            radius = 0.015,
+                            color = { 0.40, 1.00, 0.92 },
+                            salvageCache = cache,
+                        }
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+function SalvageSites:save()
+    local out = {}
+    for k, v in pairs(self.persisted) do
+        local hc, oc = {}, {}
+        for i, n in ipairs(v.hulkCharges or {}) do hc[i] = n end
+        for i, b in ipairs(v.openedCaches or {}) do oc[i] = b end
+        out[k] = {
+            discovered = v.discovered == true,
+            cleared = v.cleared == true,
+            guardsSpawned = v.guardsSpawned == true,
+            hulkCharges = hc,
+            openedCaches = oc,
+        }
+    end
+    return out
+end
+
+function SalvageSites:restore(data)
+    self.persisted = {}
+    if type(data) ~= "table" then return end
+    for k, v in pairs(data) do
+        if type(v) == "table" then
+            self.persisted[k] = {
+                discovered = v.discovered == true,
+                cleared = v.cleared == true,
+                guardsSpawned = v.guardsSpawned == true,
+                hulkCharges = v.hulkCharges or {},
+                openedCaches = v.openedCaches or {},
+            }
+        end
+    end
+end
+
+return SalvageSites

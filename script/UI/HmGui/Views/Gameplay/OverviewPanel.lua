@@ -55,6 +55,8 @@ local CATEGORY_COLORS = {
     gate = Color(0.35, 0.85, 1.00, 1.00),
     ship = Color(0.85, 0.90, 0.95, 1.00),
     asteroid = Color(0.80, 0.68, 0.52, 1.00),
+    salvage = Color(0.25, 0.90, 0.84, 1.00),
+    resource = Color(0.68, 0.52, 1.00, 1.00),
 }
 local HOSTILE = Color(1.00, 0.38, 0.32, 1.00)
 
@@ -107,6 +109,9 @@ local function colorOf(entry)
         if entry.hostile then return HOSTILE end
         local c = entry.color
         if c then return Color(c[1] or 1, c[2] or 1, c[3] or 1, 1) end
+    elseif (entry.category == "resource" or entry.category == "salvage") and entry.color then
+        local c = entry.color
+        return Color(c[1] or 1, c[2] or 1, c[3] or 1, 1)
     end
     return CATEGORY_COLORS[entry.category] or WHITE
 end
@@ -182,6 +187,15 @@ local function actionsFor(entry)
             add("Clear target", function() game:releaseTarget(entry.entity) end)
         else
             add("Target for mining", function() game:targetRock(entry.entity, entry.name) end)
+        end
+    end
+
+    -- Salvage hulks: the Salvager Beam's target
+    if entry.salvageHulk then
+        if game:isTarget(entry.entity) then
+            add("Clear target", function() game:releaseTarget(entry.entity) end)
+        else
+            add("Target for salvaging", function() game:targetSalvage(entry.entity, entry.name) end)
         end
     end
 

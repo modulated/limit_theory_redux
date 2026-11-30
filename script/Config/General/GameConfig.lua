@@ -933,10 +933,10 @@ Config.game = {
     -- neighbourhood (identify, ~1M km) and a good part of the system (detect,
     -- ~3 AU for an ordinary ship, ~1.4 AU for a pirate hiding in a field).
     sensors = {
-        range       = 1.0e5,  -- 1M km
-        detectRange = 6.0e7,  -- 4 AU
+        range       = 6.0e4,  -- ~600k km base identify range (scaled by scanRange & loudness)
+        detectRange = 2.5e6,  -- ~0.17 AU base radar signature threshold (scaled by scanRange * signatureRange)
         noiseShare  = 0.10,
-        maxNoise    = 1.0e6,  -- 10M km
+        maxNoise    = 3.5e5,  -- ~3.5M km max signature offset
         refresh     = 5,
         markers     = 6,   -- signatures marked at the screen's edge, nearest first
         -- Loudness under each threshold reads as this word
@@ -949,7 +949,7 @@ Config.game = {
     -- NPCs is logged every `censusInterval` seconds (how many there are, how
     -- many the maps list, the nearest hostile). Off for normal play.
     debug = {
-        revealShips    = true,
+        revealShips    = false,
         -- Log every NPC removal and why, and the call stack of anything
         -- else that destroys an NPC ship's entity
         traceNpcLoss   = false,
@@ -1042,7 +1042,7 @@ Config.game = {
         refresh          = 600,
         maxActive        = 5,
         range            = 2,
-        weights          = { courier = 3, procure = 3, mining = 2, escort = 2 },
+        weights          = { courier = 3, procure = 3, mining = 2, escort = 2, salvage = 2 },
         standing         = 0.03,
         courier = {
             packages   = { 2, 12 },      -- 5 t each
@@ -1140,13 +1140,14 @@ Config.game = {
     -- (Modules/Navigation/Systems/SystemOverview.lua,
     -- UI/HmGui/Views/Gameplay/OverviewPanel.lua).
     overview = {
-        refreshInterval = 0.25, -- seconds between rebuilds of the list
-        -- A belt holds thousands of rocks, so only the nearest are listed:
-        -- those within this many game units (about twenty times the mining
-        -- laser's reach), and no more than `maxAsteroids` of them.
-        asteroidRange   = 10.0,
-        maxAsteroids    = 25,
-        maxRows         = 18,   -- rows in view at once; the wheel scrolls the rest
+        refreshInterval  = 0.25, -- seconds between rebuilds of the list
+        -- Base asteroid radar range (game units, 10 km each) and cap, scaled
+        -- by the ship's `scanRange` stat and boosted further by a Survey Scanner.
+        asteroidRange    = 45.0,
+        maxAsteroids     = 60,
+        surveyRangeBonus = 2.2,
+        surveyMaxBonus   = 2.0,
+        maxRows          = 18,   -- rows in view at once; the wheel scrolls the rest
     },
 
     -- The player's armed ship in the travel scenarios (those with stations):
@@ -1170,6 +1171,10 @@ Config.game = {
         travelDriveDelay  = 5.0,    -- seconds before auto-engaging travel drive
         enableTravelDrive = true,   -- auto-engage travel drive during autopilot
     },
+
+    -- Salvage Sites and Resource Zones (Gas Fields, Pulsar / Radiation Anomalies)
+    -- are configured in res/data/salvage.toml and res/data/zones.toml
+    -- (loaded by script/Shared/Data/ExplorationData.lua).
 
     chaseCamera = {
         minRadius      = 0.5,    -- Min zoom (multiplier on ship radius)

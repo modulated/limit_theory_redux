@@ -28,12 +28,13 @@ local ContractBoard = {
 
 local SEALED = "Sealed Cargo"
 local KIND_NAMES = { courier = "Courier", procure = "Procurement", mining = "Mining", escort = "Escort",
-    raid = "Raid", hit = "Hit", smuggle = "Smuggling" }
+    raid = "Raid", hit = "Hit", smuggle = "Smuggling", salvage = "Salvage" }
 ContractBoard.KIND_NAMES = KIND_NAMES
 local KIND_COLORS = {
     courier = { 0.55, 0.80, 1.00 }, procure = { 0.95, 0.75, 0.35 },
     mining = { 0.85, 0.60, 0.35 }, escort = { 0.45, 0.95, 0.60 },
     raid = { 1.00, 0.45, 0.35 }, hit = { 1.00, 0.30, 0.45 }, smuggle = { 0.80, 0.55, 1.00 },
+    salvage = { 0.25, 0.90, 0.84 },
 }
 function ContractBoard.kindColor(kind) return KIND_COLORS[kind] or { 0.8, 0.8, 0.8 } end
 
@@ -355,6 +356,22 @@ function ContractBoard:draw(game, dock, kind)
         offer.duration = sc.time.base + sc.time.perJump * d.jumps
         offer.title = string.format("Smuggle %d %s to %s%s", units, item.displayName, d.label,
             d.jumps > 0 and (" in " .. systemName(game, d.systemId)) or "")
+    elseif kind == "salvage" then
+        -- Beacon lead to an uncleared salvage site in this system
+        local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
+        local site = SalvageSites:pickContractSite(r)
+        if not site then return nil end
+        local goal = math.max(2, site.tier * 2)
+        offer.siteId = site.id
+        offer.siteSystem = site.systemId
+        offer.siteName = site.name
+        offer.siteArchetype = site.archetypeLabel
+        offer.goal = goal
+        offer.progress = 0
+        offer.reward = roundTo(2200 + site.tier * 1800, 50)
+        offer.duration = 2400
+        offer.title = string.format("Salvage Lead: strip %d cycles/caches at %s (%s)",
+            goal, site.name, site.archetypeLabel)
     end
     offer.postedAt = now
     return offer
@@ -417,6 +434,9 @@ function ContractBoard:accept(game, dock, offer)
         local record = game:spawnConvoy(offer, dock)
         if not record then return false, "the trader could not launch" end
         offer.record = record
+    elseif offer.kind == "salvage" then
+        local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
+        SalvageSites:revealSite(offer.siteSystem, offer.siteId, game)
     end
     table.remove(b.offers, index)
     offer.id = self.nextId
@@ -451,6 +471,14 @@ function ContractBoard:canDeliver(game, dock, contract)
     elseif dock.key ~= contract.issuerKey then
         return false, "deliver at " .. (contract.issuerLabel or "?")
     end
+    if contract.kind == "salvage" then
+        local prog = contract.progress or 0
+        local goal = contract.goal or 1
+        if prog < goal then
+            return false, string.format("%d of %d salvage cycles completed at %s", prog, goal, contract.siteName or "site")
+        end
+        return true
+    end
     local have = onHand(dock, contract.itemId)
     if have < contract.units then return false, string.format("%d of %d on hand", have, contract.units) end
     return true
@@ -462,23 +490,45 @@ end
 function ContractBoard:deliver(game, dock, contract)
     local ok, why = self:canDeliver(game, dock, contract)
     if not ok then return false, why end
-    local need = contract.units
-    local hold = PlayerCargo:get()
-    need = need - hold:remove(contract.itemId, need)
-    local _, hangar = onHand(dock, contract.itemId)
-    if need > 0 and hangar then hangar:remove(contract.itemId, need) end
-    -- What was asked for here goes on the station's shelves (and into the
-    -- ship it is rebuilding, a hideout's pirates included): it is what the
-    -- station wanted
-    if not ContractBoard.carries(contract.kind) and not dock.outpost
-        and dock.entity and dock.entity:isValid() then
-        require("Modules.Economy.Systems.StationTradeSystem"):deliver(dock.entity, contract.itemId, contract.units)
+    if contract.kind ~= "salvage" then
+        local need = contract.units
+        local hold = PlayerCargo:get()
+        need = need - hold:remove(contract.itemId, need)
+        local _, hangar = onHand(dock, contract.itemId)
+        if need > 0 and hangar then hangar:remove(contract.itemId, need) end
+        -- What was asked for here goes on the station's shelves (and into the
+        -- ship it is rebuilding, a hideout's pirates included): it is what the
+        -- station wanted
+        if not ContractBoard.carries(contract.kind) and not dock.outpost
+            and dock.entity and dock.entity:isValid() then
+            require("Modules.Economy.Systems.StationTradeSystem"):deliver(dock.entity, contract.itemId, contract.units)
+        end
     end
     PlayerWallet:add(contract.reward + (contract.collateral or 0),
         string.format("%s contract", KIND_NAMES[contract.kind]))
     -- A smuggler works for the pirates who hired them, not the receiving station
     self:finish(contract, true, contract.kind == "smuggle" and contract.issuerFaction or dock.faction)
     return true
+end
+
+--- Record salvage progress at a site for any active Salvage Lead contract.
+---@param game table
+---@param site table
+---@param amount integer
+function ContractBoard:onSalvageProgress(game, site, amount)
+    if not site then return end
+    for _, k in ipairs(self.contracts) do
+        if k.kind == "salvage" and k.siteSystem == site.systemId and k.siteId == site.id then
+            local prev = k.progress or 0
+            local goal = k.goal or 1
+            k.progress = math.min(goal, prev + (amount or 1))
+            if site.cleared then k.progress = goal end
+            if prev < goal and k.progress >= goal and game then
+                game:notify(string.format("Salvage Lead complete! Return to %s to claim %s.",
+                    k.issuerLabel or "station", PlayerWallet.format(k.reward or 0)), { 0.45, 0.98, 0.65 })
+            end
+        end
+    end
 end
 
 --- A contract over: off the list; done well, standing with the issuer.

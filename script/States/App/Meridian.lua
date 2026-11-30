@@ -65,6 +65,8 @@ local ActionBar = require('Modules.Constructs.Managers.ActionBar')
 local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
+local SalvageSites = require('Modules.Exploration.Managers.SalvageSites')
+local ResourceZones = require('Modules.Exploration.Managers.ResourceZones')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local Attrition = require('Modules.Economy.Managers.Attrition')
 local Repairs = require('Modules.Economy.Managers.Repairs')
@@ -1288,6 +1290,7 @@ function Meridian:toggleMining(mountId)
         self:notify("The hold is full.", { 1.0, 0.4, 0.3 })
         return
     end
+    if self.salvageJob then self:stopSalvage() end
     self.miningJob = { mountId = mountId, rock = info, progress = 0 }
     MiningBeam:start(self.playerShip, info.entity, function()
         return self:mountPosition(mountId)
@@ -1317,6 +1320,277 @@ function Meridian:stopMining(why, color)
     self.miningJob = nil
     MiningBeam:stop()
     if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
+end
+
+------------------------------------------------------------------------------
+-- Salvaging (Modules/Exploration/Managers/SalvageSites.lua)
+------------------------------------------------------------------------------
+
+--- The Salvager Beam on a mount (the given one, or the first), or nil.
+---@param mountId string|nil
+---@return FittingDefinition|nil def, string|nil mountId
+function Meridian:salvageMount(mountId)
+    local loadout = self.playerShip and self.playerShip:isValid()
+        and self.playerShip:get(ConstructComponents.Loadout)
+    if not loadout then return nil end
+    local ids = {}
+    for id in pairs(loadout.weapons or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        if not mountId or id == mountId then
+            local def = loadout:getWeapon(id)
+            if def and def.tool and def.tool.kind == "salvage" then return def, id end
+        end
+    end
+    return nil
+end
+
+--- How long one salvage cycle takes with this Salvager Beam and fit.
+---@param def FittingDefinition
+---@return number seconds
+function Meridian:salvageCycle(def)
+    return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+end
+
+--- Target a salvageable wreck/hulk (from Overview or world).
+---@param entity Entity
+---@param name string|nil
+function Meridian:targetSalvage(entity, name)
+    local hulk = SalvageSites:hulkInfoFor(entity)
+    if not hulk then return end
+    if not self:addTarget({ entity = entity, kind = "salvage", hulk = hulk,
+        name = name or (hulk.site and hulk.site.archetypeLabel .. " Wreck" or "Salvage Hulk") }) then return end
+    self.salvageTarget = hulk
+    local inReach = SalvageSites:hulkInReach(self:shipPosition(), hulk, self:fitStat("scanRange", 1))
+    self:notify(string.format("Wreck targeted: %s (%d charges)%s",
+        name or "Salvage Hulk", hulk.charges, inReach and "" or "  ·  out of salvager reach"),
+        { 0.30, 0.92, 0.85 })
+end
+
+--- Start or stop the Salvager Beam on the given mount (action bar slot).
+---@param mountId string|nil
+function Meridian:toggleSalvage(mountId)
+    if self.salvageJob then
+        self:stopSalvage("Salvaging stopped.")
+        return
+    end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    local def, beamMount = self:salvageMount(mountId)
+    if not def then return end
+    mountId = beamMount
+    local shipPos = self:shipPosition()
+    local scan = self:fitStat("scanRange", 1)
+
+    local hulk = self.salvageTarget
+    if hulk and (not hulk.entity or not hulk.entity:isValid() or hulk.charges < 1) then
+        if hulk.entity then self:releaseTarget(hulk.entity, true) end
+        self.salvageTarget = nil
+        hulk = nil
+    end
+    if hulk and not SalvageSites:hulkInReach(shipPos, hulk, scan) then
+        self:notify("Targeted wreck is out of salvager reach: approach closer.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    hulk = hulk or SalvageSites:nearestHulk(shipPos, scan)
+    if not hulk then
+        self:notify("No salvageable wreck in reach.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    if self.miningJob then self:stopMining() end
+    self.salvageJob = { mountId = mountId, hulk = hulk, progress = 0 }
+    MiningBeam:start(self.playerShip, hulk.entity, function()
+        return self:mountPosition(mountId)
+    end, "salvage")
+    self:notify(string.format("Salvaging %s (%d charges left): a cycle every %.1fs",
+        hulk.site and hulk.site.archetypeLabel or "Wreck", hulk.charges, self:salvageCycle(def)),
+        { 0.30, 0.94, 0.86 })
+end
+
+--- Stop the Salvager Beam.
+---@param why string|nil
+---@param color table|nil
+function Meridian:stopSalvage(why, color)
+    self.salvageJob = nil
+    MiningBeam:stop()
+    if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
+end
+
+--- Each frame: advance active Salvager Beam cycle and update SalvageSites.
+---@param dt number
+function Meridian:updateSalvage(dt)
+    if not self:isTravelGame() then return end
+    SalvageSites:update(self, dt)
+    if self.docked or self.mapMode ~= 0 or self.jump then
+        if self.salvageJob then self:stopSalvage() end
+        return
+    end
+    local job = self.salvageJob
+    if not job then return end
+    MiningBeam:update(dt)
+    local def = self:salvageMount(job.mountId)
+    if not def then
+        self:stopSalvage("The salvager beam is gone.")
+        return
+    end
+    local hulk = job.hulk
+    if not hulk or not hulk.entity or not hulk.entity:isValid() or hulk.charges < 1 then
+        self:stopSalvage("Salvaging complete: wreck stripped clean.")
+        return
+    end
+    if not SalvageSites:hulkInReach(self:shipPosition(), hulk, self:fitStat("scanRange", 1)) then
+        self:stopSalvage("Salvaging stopped: wreck out of reach.")
+        return
+    end
+    local cycle = self:salvageCycle(def)
+    job.progress = job.progress + dt
+    if job.progress < cycle then return end
+    job.progress = 0
+    SalvageSites:salvageCycle(self, hulk, def.tool.units or 1)
+    if hulk.charges < 1 then
+        self:stopSalvage("Wreck stripped clean.", { 0.45, 0.95, 0.65 })
+    end
+end
+
+------------------------------------------------------------------------------
+-- Gas Scooping & Cosmic Radiation Collection (ResourceZones.lua)
+------------------------------------------------------------------------------
+
+function Meridian:toolMountOfKind(kind, mountId)
+    local loadout = self.playerShip and self.playerShip:isValid()
+        and self.playerShip:get(ConstructComponents.Loadout)
+    if not loadout then return nil end
+    local ids = {}
+    for id in pairs(loadout.weapons or {}) do ids[#ids + 1] = id end
+    table.sort(ids)
+    for _, id in ipairs(ids) do
+        if not mountId or id == mountId then
+            local def = loadout:getWeapon(id)
+            if def and def.tool and def.tool.kind == kind then return def, id end
+        end
+    end
+    return nil
+end
+
+function Meridian:toggleScoop(mountId)
+    local def, id = self:toolMountOfKind("scoop", mountId)
+    local label = (def and def.displayName) or "Gas Scoop"
+    if self.scoopJob then
+        self:stopScoop(label .. " disengaged.")
+        return
+    end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    if not def then return end
+    local zone = ResourceZones:activeGasZone(self:shipPosition())
+    if not zone then
+        self:notify("Fly inside a Gas Field cloud to engage " .. label .. ".", { 1.0, 0.7, 0.3 })
+        return
+    end
+    self.scoopJob = { mountId = id, zone = zone, progress = 0, label = label }
+    self:notify(string.format("%s active in %s (%s) — drift/orbit for faster intake.",
+        label, zone.name, zone.primaryItem), zone.color)
+end
+
+function Meridian:stopScoop(why, color)
+    self.scoopJob = nil
+    if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
+end
+
+function Meridian:toggleCollector(mountId)
+    local def, id = self:toolMountOfKind("collector", mountId)
+    local label = (def and def.displayName) or "Radiation Collector"
+    if self.collectorJob then
+        self:stopCollector(label .. " disengaged.")
+        return
+    end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    if not def then return end
+    local zone, intensity = ResourceZones:activeRadiationZone(self:shipPosition())
+    if not zone then
+        self:notify("Fly into a Pulsar / Radiation Anomaly zone to engage " .. label .. ".", { 1.0, 0.7, 0.3 })
+        return
+    end
+    self.collectorJob = { mountId = id, zone = zone, progress = 0, label = label }
+    self:notify(string.format("%s active in %s (%.1fx flux) — watch your shields!",
+        label, zone.name, intensity), zone.color)
+end
+
+function Meridian:stopCollector(why, color)
+    self.collectorJob = nil
+    if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
+end
+
+function Meridian:updateResourceHarvesting(dt)
+    if not self:isTravelGame() then return end
+    ResourceZones:update(self, dt)
+    if self.docked or self.mapMode ~= 0 or self.jump then
+        if self.scoopJob then self:stopScoop() end
+        if self.collectorJob then self:stopCollector() end
+        return
+    end
+    local shipPos = self:shipPosition()
+    local rate = math.max(0.1, self:fitStat("miningRate", 1))
+
+    -- Gas Scoop job
+    if self.scoopJob then
+        local job = self.scoopJob
+        local def = self:toolMountOfKind("scoop", job.mountId)
+        local label = (def and def.displayName) or job.label or "Gas Scoop"
+        local zone = ResourceZones:activeGasZone(shipPos)
+        if not def then
+            self:stopScoop(label .. " removed.")
+        elseif not zone then
+            self:stopScoop(label .. " stopped: left gas cloud.")
+        else
+            job.zone = zone
+            -- Flying/orbiting inside the cloud boosts ram-scoop intake speed
+            local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
+            local body = rbCmp and rbCmp:getRigidBody()
+            local vel = body and body:getVelocity()
+            local speed = vel and math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z) or 0
+            local moveBonus = require("Shared.Data.ExplorationData").zones().gas.moveSpeedBonus or 0.45
+            local moveMult = 1 + math.min(1, speed / 0.12) * moveBonus
+            local cycle = def.tool.cycle / (rate * moveMult)
+            job.progress = job.progress + dt
+            if job.progress >= cycle then
+                job.progress = 0
+                if not ResourceZones:scoopCycle(self, zone, def.tool.units or 2) or zone.remaining < 1 then
+                    self:stopScoop(zone.remaining < 1 and "Gas cloud depleted." or nil)
+                end
+            end
+        end
+    end
+
+    -- Radiation Collector job
+    if self.collectorJob then
+        local job = self.collectorJob
+        local def = self:toolMountOfKind("collector", job.mountId)
+        local label = (def and def.displayName) or job.label or "Radiation Collector"
+        local zone, intensity = ResourceZones:activeRadiationZone(shipPos)
+        if not def then
+            self:stopCollector(label .. " removed.")
+        elseif not zone then
+            self:stopCollector(label .. " stopped: left radiation zone.")
+        else
+            job.zone = zone
+            local cycle = def.tool.cycle / (rate * (0.75 + 0.25 * intensity))
+            job.progress = job.progress + dt
+            if job.progress >= cycle then
+                job.progress = 0
+                if not ResourceZones:collectCycle(self, zone, def.tool.units or 2, intensity) or zone.remaining < 1 then
+                    self:stopCollector(zone.remaining < 1 and "Radiation anomaly subsided." or nil)
+                end
+            end
+        end
+    end
 end
 
 ------------------------------------------------------------------------------
@@ -1367,6 +1641,34 @@ function Meridian:actionSlot(index)
     if kind == "mount" then
         local def = loadout:getWeapon(where)
         if not def then return nil end
+        if def.tool and def.tool.kind == "salvage" then
+            local job = self.salvageJob
+            local running = job ~= nil and job.mountId == where
+            local cyc = self:salvageCycle(def)
+            return {
+                ref = ref, name = def.displayName, kind = "tool", ready = true, active = running,
+                progress = running and math.min(1, job.progress / cyc) or 0,
+                remaining = running and math.max(0, cyc - job.progress) or 0,
+            }
+        elseif def.tool and def.tool.kind == "scoop" then
+            local job = self.scoopJob
+            local running = job ~= nil and job.mountId == where
+            local cyc = def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+            return {
+                ref = ref, name = def.displayName, kind = "tool", ready = true, active = running,
+                progress = running and math.min(1, job.progress / cyc) or 0,
+                remaining = running and math.max(0, cyc - job.progress) or 0,
+            }
+        elseif def.tool and def.tool.kind == "collector" then
+            local job = self.collectorJob
+            local running = job ~= nil and job.mountId == where
+            local cyc = def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+            return {
+                ref = ref, name = def.displayName, kind = "tool", ready = true, active = running,
+                progress = running and math.min(1, job.progress / cyc) or 0,
+                remaining = running and math.max(0, cyc - job.progress) or 0,
+            }
+        end
         local job = self.miningJob
         local running = job ~= nil and job.mountId == where
         return {
@@ -1534,7 +1836,18 @@ function Meridian:useAction(index)
     end
     local kind, where = ActionBar.parse(ref)
     if kind == "mount" then
-        self:toggleMining(where)
+        local loadout = self.playerShip and self.playerShip:isValid()
+            and self.playerShip:get(ConstructComponents.Loadout)
+        local def = loadout and loadout:getWeapon(where)
+        if def and def.tool and def.tool.kind == "salvage" then
+            self:toggleSalvage(where)
+        elseif def and def.tool and def.tool.kind == "scoop" then
+            self:toggleScoop(where)
+        elseif def and def.tool and def.tool.kind == "collector" then
+            self:toggleCollector(where)
+        else
+            self:toggleMining(where)
+        end
     elseif kind == "module" then
         self:fireModule(where)
     end
@@ -3057,10 +3370,14 @@ function Meridian:mapNpcs()
             }
         end
     end
+    for _, s in ipairs(SalvageSites:mapEntries(self)) do
+        out[#out + 1] = s
+    end
+    for _, z in ipairs(ResourceZones:mapEntries(self)) do
+        out[#out + 1] = z
+    end
     return out
 end
-
---- The sensors' signatures on the HUD: the nearest `markers` of them (and
 --- every bounty target), as a small diamond where the sensors put it when it
 --- is on screen, and as an arrow at the screen's edge pointing the way to it
 --- when it is not, with the distance. Bounty targets in gold.
@@ -3103,7 +3420,10 @@ function Meridian:drawSignatureMarkers(w, h, font)
     for i, m in ipairs(list) do
         if i > Config.game.sensors.markers and not (m.c.bounty or m.c.hostile) then break end
         local color = (m.c.hostile and { r = 1.0, g = 0.25, b = 0.2, a = 1.0 })
-            or (m.c.bounty and { r = 1.0, g = 0.82, b = 0.3, a = 0.95 }) or { r = 0.9, g = 0.78, b = 0.45, a = 0.8 }
+            or (m.c.bounty and { r = 1.0, g = 0.82, b = 0.3, a = 0.95 })
+            or (m.c.salvage and { r = 0.25, g = 0.92, b = 0.86, a = 0.92 })
+            or (m.c.resourceZone and { r = (m.c.color and m.c.color[1]) or 0.72, g = (m.c.color and m.c.color[2]) or 0.50, b = (m.c.color and m.c.color[3]) or 1.0, a = 0.92 })
+            or { r = 0.9, g = 0.78, b = 0.45, a = 0.8 }
         local rx, ry, rz = m.x - cam.x, m.y - cam.y, m.z - cam.z
         local depth = rx * fwd.x + ry * fwd.y + rz * fwd.z
         local sx = (rx * rt.x + ry * rt.y + rz * rt.z)
@@ -4043,12 +4363,16 @@ function Meridian:populateSystem()
     self:updatePlayerVisibility()
 
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
-    local level = self:currentHostility()
+    local level, hostilityIdx = self:currentHostility()
+    require("Shared.Helpers.AsteroidOre").setHostility(hostilityIdx)
     if level then
         self.npcs:populate(level, system and system.seed or self.seed)
     end
     -- The player's own ships in this system, back at their posts
     self:spawnPlayerForces()
+    -- Salvage sites & resource zones in this system
+    SalvageSites:enterSystem(self)
+    ResourceZones:enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
@@ -4064,6 +4388,8 @@ function Meridian:resetGalaxy()
     Reputation:reset()
     BountyBoard:reset()
     ContractBoard:reset()
+    SalvageSites:reset()
+    ResourceZones:reset()
     Wanted:reset()
     StolenGoods:reset()
     self.revengeTimer = nil
@@ -4312,6 +4638,8 @@ function Meridian:destroyScene(keepShip)
     for _, n in pairs(BountyBoard.nemeses) do n.posted = nil end
     -- Canisters float in this system's space, and go with it
     LootSystem:clear()
+    SalvageSites:clear(self)
+    ResourceZones:clear(self)
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)
@@ -6818,6 +7146,8 @@ function Meridian:onStateSim(data)
     self:syncActionBar()
     self:updateSensors(dt)
     self:updateMining(dt)
+    self:updateSalvage(dt)
+    self:updateResourceHarvesting(dt)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
     self:updateWanted(dt)

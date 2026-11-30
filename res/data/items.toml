@@ -879,4 +879,76 @@ mass = 1
 energy_density = 1
 price = 1600
 
-# The next free item id: 98
+# --------------------------------------------------------------------------
+# Salvage & Exploration Tools
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 98
+name = "Salvager Beam"
+group = "Equipment"
+mass = 140
+energy_density = 11
+price = 1950
+
+[[item]]
+id = 99
+name = "Salvager Beam Mk II"
+group = "Equipment"
+mass = 140
+energy_density = 12
+price = 3600
+
+# --------------------------------------------------------------------------
+# Exotic Gas & Cosmic Radiation Harvestables + Harvesters
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 100
+name = "Helium-3"
+group = "Raw Materials"
+mass = 2
+energy_density = 12
+price = 185
+
+[[item]]
+id = 101
+name = "Pulsar Flux"
+group = "Raw Materials"
+mass = 3
+energy_density = 24
+price = 320
+
+[[item]]
+id = 102
+name = "Gas Scoop"
+group = "Equipment"
+mass = 130
+energy_density = 10
+price = 2100
+
+[[item]]
+id = 103
+name = "Gas Scoop Mk II"
+group = "Equipment"
+mass = 130
+energy_density = 11
+price = 3850
+
+[[item]]
+id = 104
+name = "Radiation Collector"
+group = "Equipment"
+mass = 150
+energy_density = 14
+price = 2600
+
+[[item]]
+id = 105
+name = "Radiation Collector Mk II"
+group = "Equipment"
+mass = 150
+energy_density = 16
+price = 4600
+
+# The next free item id: 106
