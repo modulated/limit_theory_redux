@@ -150,9 +150,10 @@ function Meridian:populateSystem()
     end
     -- The player's own ships in this system, back at their posts
     self:spawnPlayerForces()
-    -- Salvage sites & resource zones in this system
+    -- Salvage sites, resource zones & unstable anomalies in this system
     SalvageSites:enterSystem(self)
     ResourceZones:enterSystem(self)
+    require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
@@ -170,6 +171,8 @@ function Meridian:resetGalaxy()
     ContractBoard:reset()
     SalvageSites:reset()
     ResourceZones:reset()
+    require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
+    require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     StolenGoods:reset()
     self.revengeTimer = nil
@@ -420,6 +423,7 @@ function Meridian:destroyScene(keepShip)
     LootSystem:clear()
     SalvageSites:clear(self)
     ResourceZones:clear(self)
+    require("Modules.Exploration.Managers.UnstableAnomalies"):clear(self)
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)

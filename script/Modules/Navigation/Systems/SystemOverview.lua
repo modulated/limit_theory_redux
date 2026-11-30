@@ -424,6 +424,13 @@ function SystemOverview:refresh(game)
         counts[rEntry.category] = (counts[rEntry.category] or 0) + 1
     end
 
+    -- Discovered unstable anomalies (wormholes)
+    local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
+    for _, aEntry in ipairs(UnstableAnomalies:overviewEntries(here)) do
+        entries[#entries + 1] = aEntry
+        counts[aEntry.category] = (counts[aEntry.category] or 0) + 1
+    end
+
     -- Asteroids: scaled by the ship's sensor `scanRange` and boosted further
     -- when a Survey Scanner module is fitted.
     local scan = game.fitStat and game:fitStat("scanRange", 1) or 1

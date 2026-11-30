@@ -116,7 +116,8 @@ function Meridian:updateMining(dt)
     if got > 0 then
         -- A unit in the hold is the rock identified, whatever the scanner said
         if not self:knowsRock(info) then self:markSurveyed(info) end
-        self:notify(string.format("+%d %s  Â·  hold %s", got, info.rock.item, PlayerCargo:describeLoad()),
+        require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
+        self:notify(string.format("+%d %s  ·  hold %s", got, info.rock.item, PlayerCargo:describeLoad()),
             { 0.5, 1.0, 0.7 })
     end
 end
@@ -480,6 +481,7 @@ end
 function Meridian:updateResourceHarvesting(dt)
     if not self:isTravelGame() then return end
     ResourceZones:update(self, dt)
+    require("Modules.Exploration.Managers.UnstableAnomalies"):update(self, dt)
     if self.docked or self.mapMode ~= 0 or self.jump then
         if self.scoopJob then self:stopScoop() end
         if self.collectorJob then self:stopCollector() end

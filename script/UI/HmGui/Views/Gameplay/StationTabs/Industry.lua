@@ -72,9 +72,54 @@ function StationTabs.industry(station, W, H)
                     kind = st.mode == "reprocess" and "primary" or nil }) then
                 st.mode = "reprocess"
             end
+            if button("REVERSE ENG.", { height = 28, size = 12, pad = 10,
+                    kind = st.mode == "research" and "primary" or nil }) then
+                st.mode = "research"
+            end
         end)
 
-    if st.mode == "reprocess" then
+    if st.mode == "research" then
+        local DataResearch = require("Modules.Economy.Managers.DataResearch")
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+        Gui:setPadding(px(20), px(10))
+        Gui:setSpacing(px(12))
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        txt("Decode salvaged data & relics into Blueprint Copies (BPCs), Mk II modules, and Anomaly leads.", F.BODY, 13, C.SUB)
+        Gui:endContainer()
+        rule()
+
+        local qtyW, actW = 92, 128
+        local nameW = leftW - 40 - 32 - qtyW - actW
+        StationFrame.columns({
+            { nameW, "DATA ITEM & REWARDS" },
+            { qtyW, "ON HAND", RIGHT },
+            { actW, "ACTION", RIGHT },
+        })
+        local programs = DataResearch.list(key)
+        local listH = H - 180
+        StationFrame.beginList("ind_research", listH)
+        for _, row in ipairs(programs) do
+            local canRun = row.have >= row.program.cost
+            StationFrame.beginRow(48, false, nil)
+            Gui:beginVerticalContainer()
+            Gui:setFixedWidth(px(nameW))
+            txt(string.format("%s  (uses %d)", row.def.displayName, row.program.cost), F.BOLD, 14, canRun and C.TEXT or C.DIM)
+            txt(row.program.summary, F.UI, 11, C.SUB)
+            Gui:endContainer()
+            cell(qtyW, tostring(row.have), F.MONO, 14, canRun and C.GREEN or C.DIM, RIGHT)
+            Gui:beginHorizontalContainer()
+            Gui:setFixedWidth(px(actW))
+            Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            if button("DECODE", { height = 28, size = 12, pad = 12, kind = canRun and "primary" or nil, enabled = canRun }) then
+                local ok, msg = DataResearch.decode(g, key, row.program)
+                notify(msg, ok)
+            end
+            Gui:endContainer()
+            StationFrame.endRow()
+        end
+        StationFrame.endList()
+    elseif st.mode == "reprocess" then
         -- Direct Ore Reprocessing view
         Gui:beginHorizontalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)

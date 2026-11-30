@@ -241,6 +241,8 @@ function SaveGame.capture(game)
         blueprints = require("Modules.Economy.Managers.PlayerBlueprints"):save(),
         salvageSites = require("Modules.Exploration.Managers.SalvageSites"):save(),
         resourceZones = require("Modules.Exploration.Managers.ResourceZones"):save(),
+        unstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies"):save(),
+        professions = require("Modules.Progression.ProfessionTracks"):save(),
     }
 end
 
@@ -313,6 +315,8 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)
     require("Modules.Exploration.Managers.SalvageSites"):restore(state.salvageSites)
     require("Modules.Exploration.Managers.ResourceZones"):restore(state.resourceZones)
+    require("Modules.Exploration.Managers.UnstableAnomalies"):restore(state.unstableAnomalies)
+    require("Modules.Progression.ProfessionTracks"):restore(state.professions)
     require("Modules.NPC.Wanted"):restore(state.wanted)
     require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)

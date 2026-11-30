@@ -223,6 +223,14 @@ local function actionsFor(entry)
         local near = game:gateInRange()
         local here = near and same(near.entity, entry.entity)
         add(here and "Jump" or "Approach and jump", function() game:jumpVia(entry.gate) end)
+    elseif entry.anomaly then
+        local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
+        local near = UnstableAnomalies:inRange(game:shipPosition())
+        if near and near == entry.anomaly then
+            add("Enter anomaly", function() UnstableAnomalies:enter(game, entry.anomaly) end)
+        else
+            add("Approach anomaly", function() game:approach(entry.entity, entry.name) end)
+        end
     end
 
     -- Planets and belts: an outpost from a kit the player has here, at the

@@ -501,29 +501,34 @@ local function forces(s)
         local status = game:unitStatus(unit)
         local home = PlayerStations:byKey(unit.homeKey)
         local guarding = unit.order == PlayerForces.Order.Guard
-        local orderText = guarding and ("guarding " .. (home and home.name or "its outpost"))
-            or "patrolling your outposts"
+        local escorting = unit.order == PlayerForces.Order.Escort
+        local orderText = escorting and "escorting your ship"
+            or (guarding and ("guarding " .. (home and home.name or "its outpost"))
+            or "patrolling your outposts")
         local here = unit.homeKey == key
         rows[#rows + 1] = Grid {
             fixedHeight = math.floor(28 * s),
-            cells = { Grid.Fixed(500 * s), Grid.Fixed(200 * s), Grid.Fixed(110 * s), Grid.Fixed(110 * s) },
+            cells = { Grid.Fixed(420 * s), Grid.Fixed(180 * s), Grid.Fixed(105 * s), Grid.Fixed(105 * s), Grid.Fixed(105 * s) },
             contents = {
                 text(string.format("%s  ·  %s", unit.name, orderText), "TitilliumWeb", size, GREY),
                 text(string.format("hull %d%%  shield %d%%",
                         math.floor(100 * status.hull / math.max(1, status.maxHull)),
                         math.floor(100 * status.shield / math.max(1, status.maxShield))),
                     "TitilliumWeb", size, status.hull < status.maxHull * 0.4 and GOLD or DIM, AlignHorizontal.Right),
-                wideButton(guarding and "Patrol" or "Guard", s, 100, true, false, function()
+                wideButton(escorting and "Guard" or "Escort Me", s, 96, true, false, function()
+                    game:setUnitOrder(unit, escorting and PlayerForces.Order.Guard or PlayerForces.Order.Escort)
+                end),
+                wideButton(guarding and "Patrol" or "Guard", s, 96, true, false, function()
                     game:setUnitOrder(unit, guarding and PlayerForces.Order.Patrol or PlayerForces.Order.Guard)
                 end),
-                wideButton(unit.kind == PlayerForces.Kind.Drone and "Recall" or "Dismiss", s, 100,
+                wideButton(unit.kind == PlayerForces.Kind.Drone and "Recall" or "Dismiss", s, 96,
                     unit.kind ~= PlayerForces.Kind.Drone or (here and status.here), false,
                     function() game:releaseUnit(unit) end),
             }
         }
     end
-    rows[#rows + 1] = text("A drone is recalled into its own outpost's hangar. Guards fly around their outpost; "
-        .. "patrols make the round of all your outposts here.", "TitilliumWeb", math.floor(12 * s), DIM)
+    rows[#rows + 1] = text("Escort Me: unit follows your ship across systems and guards you while mining, scooping, or salvaging. "
+        .. "Guard/Patrol protect your outposts.", "TitilliumWeb", math.floor(12 * s), DIM)
 
     return Grid {
         layoutType = GuiLayoutType.Vertical,
@@ -541,6 +546,7 @@ local function tabList()
         { id = "factory", label = "FACTORY" },
         { id = "refit", label = "SHIP FITTING" },
         { id = "nearby", label = "NEARBY" },
+        { id = "career", label = "CAREER" },
     }
     -- The bounty board at the system's stations; the player's own ships are
     -- commanded from their outposts
@@ -580,6 +586,8 @@ local function drawTab(station, W, H)
         StationTabs.industry(station, W, H)
     elseif Station.tab == "nearby" then
         StationTabs.nearby(station, W, H)
+    elseif Station.tab == "career" then
+        StationTabs.career(station, W, H)
     elseif Station.tab == "forces" and owned then
         StationTabs.panelled("YOUR FORCES", "drones and hired ships of this outpost", forces(s), W, H)
     else

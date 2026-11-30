@@ -438,6 +438,7 @@ function SalvageSites:discoverSite(site, game, silent)
     self:syncPersisted(site)
     if not silent and game then
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        require("Modules.Progression.ProfessionTracks"):addXp("explorer", 15, game)
         game:notify(string.format("Salvage site discovered: %s (%s)", site.name, site.archetypeLabel),
             { 0.25, 0.92, 0.85 })
     end
@@ -599,8 +600,9 @@ function SalvageSites:rollLoot(site, rng, mult, isCache)
         end
     end
 
-    -- Intact module / weapon drop
-    local modChance = archCfg.moduleChance * (isCache and 1.8 or 1.0)
+    -- Intact module / weapon drop (boosted by Salvager profession rank)
+    local salvMult = require("Modules.Progression.ProfessionTracks"):multiplier("salvager")
+    local modChance = archCfg.moduleChance * (isCache and 1.8 or 1.0) * salvMult
     if rng:getUniform() < modChance then
         local rareChance = site.tier >= 3 and 0.40 or (site.tier == 2 and 0.18 or 0.05)
         local pool = (rng:getUniform() < rareChance) and c.rareModulePool or c.modulePool
@@ -685,6 +687,7 @@ function SalvageSites:salvageCycle(game, hulk, units)
     local rng = RNG.Create(hulk.seed + (hulk.maxCharges - hulk.charges) * 97 + math.floor((game.simTime or 0) * 10))
     local drops, bpc = self:rollLoot(site, rng, take, false)
     self:grantDrops(game, hulk.pos, drops, bpc, "Salvaged")
+    require("Modules.Progression.ProfessionTracks"):addXp("salvager", take * 8, game)
 
     if hulk.entity then
         local hLabel = hulk.charges > 0
@@ -713,6 +716,7 @@ function SalvageSites:openCache(cache, game)
     local drops, bpc = self:rollLoot(site, rng, 1, true)
     if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
     self:grantDrops(game, cache.pos, drops, bpc, "Cargo Cache unlocked")
+    require("Modules.Progression.ProfessionTracks"):addXp("salvager", 18, game)
     removeLabel(game, cache.entity)
     destroyEntity(self, cache.entity, cache.body, false)
     cache.entity, cache.body = nil, nil

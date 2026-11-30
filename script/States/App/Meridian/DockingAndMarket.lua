@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local Sfx = D.Sfx
     local Phase = D.Phase
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -108,6 +109,8 @@ function Meridian:dockPlayer(dock)
     if defense then defense:setCurrentShield(defense:getMaxShield()) end
 
     self.docked = dock
+    self.dockTransition = { kind = "dock", label = dock.label or "Station", timer = 1.6, duration = 1.6 }
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.7) end
     self:updatePlayerVisibility()
     self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))
     self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })

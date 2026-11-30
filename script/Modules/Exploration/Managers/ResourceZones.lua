@@ -301,6 +301,7 @@ function ResourceZones:discoverZone(zone, game, silent)
     self:syncPersisted(zone)
     if not silent and game then
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        require("Modules.Progression.ProfessionTracks"):addXp("explorer", 12, game)
         local kindLabel = zone.kind == "gas" and "Gas field" or "Radiation anomaly"
         game:notify(string.format("%s discovered: %s (%s)", kindLabel, zone.name, zone.primaryItem), zone.color)
     end
@@ -455,6 +456,7 @@ function ResourceZones:scoopCycle(game, zone, units)
 
     self:syncPersisted(zone)
     self:updateZoneLabel(zone, game)
+    require("Modules.Progression.ProfessionTracks"):addXp("prospector", math.max(4, take * 2), game)
     game:notify(string.format("Scooped +%d %s%s  ·  %d left in cloud",
         take, def.displayName, extraMsg, math.floor(zone.remaining)), zone.color)
     return true
@@ -488,6 +490,7 @@ function ResourceZones:collectCycle(game, zone, units, intensity)
 
     self:syncPersisted(zone)
     self:updateZoneLabel(zone, game)
+    require("Modules.Progression.ProfessionTracks"):addXp("prospector", math.max(8, take * 4), game)
     game:notify(string.format("Collected +%d %s%s (%.1fx flux)  ·  %d left",
         take, def.displayName, extraMsg, intensity or 1, math.floor(zone.remaining)), zone.color)
     return true

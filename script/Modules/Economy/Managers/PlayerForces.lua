@@ -34,7 +34,7 @@ local PlayerForces = {
 ---@field shield number|nil
 
 PlayerForces.Kind = { Drone = "drone", Mercenary = "mercenary" }
-PlayerForces.Order = { Guard = "guard", Patrol = "patrol" }
+PlayerForces.Order = { Guard = "guard", Patrol = "patrol", Escort = "escort" }
 
 ---@return table Config.game.forces
 local function cfg()
@@ -144,11 +144,24 @@ function PlayerForces:remove(id)
     self.units[id] = nil
 end
 
+--- Units assigned to escort the player ship (they follow across jumps).
+---@return PlayerUnit[]
+function PlayerForces:escorts()
+    local list = {}
+    for _, unit in pairs(self.units) do
+        if unit.order == PlayerForces.Order.Escort then list[#list + 1] = unit end
+    end
+    table.sort(list, function(a, b) return a.id < b.id end)
+    return list
+end
+
 ---@param id integer
 ---@param order string
 function PlayerForces:setOrder(id, order)
     local unit = self.units[id]
-    if unit and (order == PlayerForces.Order.Guard or order == PlayerForces.Order.Patrol) then
+    if unit and (order == PlayerForces.Order.Guard
+        or order == PlayerForces.Order.Patrol
+        or order == PlayerForces.Order.Escort) then
         unit.order = order
     end
 end

@@ -611,7 +611,10 @@ function Meridian:onCombatKill(event)
     local economy = Config.game.economy
     if Factions.isHostile(economy.bountyIssuer, record.faction) then
         local bounty = economy.bounties[record.role] or economy.defaultBounty
+        local prof = require("Modules.Progression.ProfessionTracks")
+        bounty = math.floor(bounty * prof:multiplier("hunter") + 0.5)
         PlayerWallet:add(bounty, "Bounty: " .. record.label)
+        prof:addXp("hunter", 20, self)
         self:notify(string.format("Bounty +%s: %s destroyed", PlayerWallet.format(bounty), record.label),
             { 1.0, 0.85, 0.35 })
     else
@@ -1065,6 +1068,11 @@ function Meridian:onInput(data)
 
     if GeneralActions.Jump:isPressed() and not self.docked and self.mapMode == 0 and not self.gateSpool then
         local gate = self:gateInRange()
+        if not gate then
+            local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
+            local anom = UnstableAnomalies:inRange(self:shipPosition())
+            if anom then UnstableAnomalies:enter(self, anom) end
+        end
         if gate then
             if self:slowEnoughForGate() then
                 self:spoolGate(gate)

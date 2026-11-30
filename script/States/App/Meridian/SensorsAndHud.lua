@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local Sfx = D.Sfx
     local UIPageGameplay = D.UIPageGameplay
     local DrawEx = D.DrawEx
     local LoadingScreen = D.LoadingScreen
@@ -129,8 +130,13 @@ end
 function Meridian:fitStat(stat, fallback)
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
-    if not loadout then return fallback end
-    return loadout:getStat(stat, fallback)
+    local val = loadout and loadout:getStat(stat, fallback) or fallback
+    if stat == "scanRange" and val then
+        val = val * require("Modules.Progression.ProfessionTracks"):multiplier("explorer")
+    elseif stat == "miningRate" and val then
+        val = val * require("Modules.Progression.ProfessionTracks"):multiplier("prospector")
+    end
+    return val
 end
 
 --- Whether the player knows what a rock holds. A rock is just a rock until
@@ -200,6 +206,8 @@ function Meridian:undockPlayer()
     local position = Position(p.x, p.y + dock.radius * 1.5 + 0.05, p.z + dock.radius * 0.5)
     self.flow:to(Phase.InSystem, "undocked")
     self.docked = nil
+    self.dockTransition = { kind = "undock", label = dock.label or "Station", timer = 1.8, duration = 1.8 }
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
     UIPageGameplay:setView("In_Game")
     self:respawnPlayerShip(position, Vec3f(0, 0, -1))
     self.player:setShip(self.playerShip)
@@ -305,6 +313,9 @@ function Meridian:mapNpcs()
     end
     for _, z in ipairs(ResourceZones:mapEntries(self)) do
         out[#out + 1] = z
+    end
+    for _, a in ipairs(require("Modules.Exploration.Managers.UnstableAnomalies"):mapEntries(self)) do
+        out[#out + 1] = a
     end
     return out
 end
@@ -599,6 +610,43 @@ function Meridian:drawNavigation()
             0.85, 0.85, 0.85, alpha, 0.5, 0.5)
     end
 
+    -- Dock / Undock visual transition polish (smooth bay fade + clearance banner)
+    if self.dockTransition and self.dockTransition.timer > 0 then
+        local dtNow = self.lastDt or (1 / 60)
+        self.dockTransition.timer = math.max(0, self.dockTransition.timer - dtNow)
+        local t = self.dockTransition.timer / math.max(0.01, self.dockTransition.duration)
+        local alpha = math.min(1.0, t * 2.2)
+        local fade = math.max(0, (t - 0.55) / 0.45)
+        if fade > 0 then
+            DrawEx.SimpleRect(0, 0, w, h, Color(0.01, 0.03, 0.06, 0.55 * fade))
+        end
+        local by = h * 0.24
+        local accent = self.dockTransition.kind == "dock" and { 0.30, 0.85, 1.0 } or { 0.40, 0.96, 0.72 }
+        DrawEx.SimpleRect(0, by - 10, w, 70, Color(0.01, 0.03, 0.06, 0.55 * alpha))
+        DrawEx.SimpleRect(0, by - 10, w, 2, Color(accent[1], accent[2], accent[3], 0.85 * alpha))
+        DrawEx.SimpleRect(0, by + 58, w, 2, Color(accent[1], accent[2], accent[3], 0.85 * alpha))
+        local heading = self.dockTransition.kind == "dock" and "DOCKING CLAMPS ENGAGED" or "UNDOCKING  ·  LAUNCH CLEARANCE"
+        DrawEx.TextAlpha(font, heading, 16, 0, by, w, 24, accent[1], accent[2], accent[3], alpha, 0.5, 0.5)
+        DrawEx.TextAlpha(font, self.dockTransition.label or "", 24, 0, by + 24, w, 30, 1.0, 1.0, 1.0, alpha, 0.5, 0.5)
+        if self.dockTransition.timer <= 0 then self.dockTransition = nil end
+    end
+
+    -- Warp entry crisp flash when TravelDrive transitions charging -> active
+    if self.playerShip and self.playerShip:isValid() then
+        local drive = self.playerShip:get(ConstructComponents.TravelDrive)
+        local dState = drive and drive:getState() or "idle"
+        if dState == "active" and self._prevDriveState == "charging" then
+            self.warpFlash = 0.55
+            if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        end
+        self._prevDriveState = dState
+        if self.warpFlash and self.warpFlash > 0 then
+            self.warpFlash = math.max(0, self.warpFlash - (self.lastDt or (1 / 60)))
+            local a = (self.warpFlash / 0.55) ^ 2
+            DrawEx.SimpleRect(0, 0, w, h, Color(0.35, 0.85, 1.0, 0.22 * a))
+        end
+    end
+
     if self.mapMode ~= 0 or self.hudHidden or self.pauseMenuOpen then return end
     -- (The system and its hostility are top left: StatusPanel)
     local lines = {}
@@ -713,6 +761,14 @@ function Meridian:drawNavigation()
             text = string.format("J: jump to %s (%s)", gate.destination.name, gl.name),
             color = { 0.6, 0.9, 1.0 },
         })
+    elseif not self.docked and not self.gateSpool then
+        local anom = require("Modules.Exploration.Managers.UnstableAnomalies"):inRange(self:shipPosition())
+        if anom then
+            table.insert(lines, {
+                text = string.format("J: enter Unstable Anomaly -> %s (%s space)", anom.destName, anom.destHostilityName),
+                color = { 0.68, 0.50, 1.00 },
+            })
+        end
     end
     if self.course and #self.course > 0 then
         local names = {}

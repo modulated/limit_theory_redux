@@ -164,6 +164,17 @@ function Meridian:unitNodes(unit)
             nodes[#nodes + 1] = { x = p.x + math.cos(a) * r, y = p.y, z = p.z + math.sin(a) * r }
         end
     end
+    if unit.order == PlayerForces.Order.Escort then
+        local p = self:shipPosition()
+        if p then
+            local r = 0.45
+            for i = 0, 3 do
+                local a = (i + unit.id) * math.pi / 2
+                nodes[#nodes + 1] = { x = p.x + math.cos(a) * r, y = p.y + 0.06, z = p.z + math.sin(a) * r }
+            end
+            return nodes
+        end
+    end
     if unit.order == PlayerForces.Order.Patrol then
         for _, entry in ipairs(self.playerStationEntities or {}) do
             local p, radius = self:outpostPlace(PlayerStations.keyOf(entry.record.id))
@@ -188,8 +199,14 @@ function Meridian:spawnUnit(unit)
     if not self.npcs or not self:isTravelGame() then return nil end
     local home, radius = self:outpostPlace(unit.homeKey)
     if not home then
-        Log.Warn("Forces: %s has no outpost to come back to (%s)", unit.name, tostring(unit.homeKey))
-        return nil
+        if unit.order == PlayerForces.Order.Escort then
+            home = self:shipPosition()
+            radius = 0.25
+        end
+        if not home then
+            Log.Warn("Forces: %s has no outpost to come back to (%s)", unit.name, tostring(unit.homeKey))
+            return nil
+        end
     end
     local forces = Config.game.forces
     local role = unit.kind == PlayerForces.Kind.Drone and forces.drone.role or forces.mercenary.role
@@ -210,11 +227,19 @@ function Meridian:spawnUnit(unit)
     return record
 end
 
---- The player's units in this system, after it was built.
+--- The player's units in this system (plus any escorts following the player).
 function Meridian:spawnPlayerForces()
     self.forceRecords = {}
+    local spawned = {}
     for _, unit in ipairs(PlayerForces:inSystem(self.currentSystemId or 1)) do
+        spawned[unit.id] = true
         self:spawnUnit(unit)
+    end
+    for _, unit in ipairs(PlayerForces:escorts()) do
+        if not spawned[unit.id] then
+            unit.systemId = self.currentSystemId or 1
+            self:spawnUnit(unit)
+        end
     end
 end
 
@@ -231,6 +256,27 @@ function Meridian:updatePlayerForces(dt)
             local record = self.forceRecords and self.forceRecords[id]
             if record and not record.removed then self.npcs:remove(record, "wages unpaid") end
             if self.forceRecords then self.forceRecords[id] = nil end
+        end
+    end
+    -- Keep escort wingmen regrouped near the player after warp/long flights
+    if not self.docked and not self.jump and self.forceRecords then
+        local p = self:shipPosition()
+        if p then
+            for _, record in pairs(self.forceRecords) do
+                local unit = record.unit
+                if unit and unit.order == PlayerForces.Order.Escort and record.entity and record.entity:isValid() then
+                    local rbCmp = record.entity:get(PhysicsComponents.RigidBody)
+                    local body = rbCmp and rbCmp:getRigidBody()
+                    if body then
+                        local uPos = body:getPos()
+                        local dx, dy, dz = uPos.x - p.x, uPos.y - p.y, uPos.z - p.z
+                        if dx * dx + dy * dy + dz * dz > 64.0 then -- > 8.0 game units (80 km) behind: warp-catchup
+                            local a = unit.id * 2.1
+                            body:setPos(Position(p.x + math.cos(a) * 0.55, p.y + 0.08, p.z + math.sin(a) * 0.55))
+                        end
+                    end
+                end
+            end
         end
     end
     for id, record in pairs(self.forceRecords or {}) do

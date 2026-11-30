@@ -1,0 +1,171 @@
+local Items = require("Shared.Registries.Items")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+local ExplorationData = require("Shared.Data.ExplorationData")
+local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
+local Sfx = require("Shared.Audio.Sfx")
+
+--- Reverse Engineering & Data Decoding: converts salvaged data items
+--- (Data Cube, Info Wafer, Encrypted Black Box, Xeno Relics, Ancient Core Fragment)
+--- into Blueprint Copies (BPCs), rare Mk II modules, hidden site/anomaly leads,
+--- and Explorer profession XP.
+---@class DataResearch
+local DataResearch = {}
+
+DataResearch.PROGRAMS = {
+    {
+        item = "Data Cube",
+        cost = 2,
+        bpcRuns = { 1, 2 },
+        rareModChance = 0.08,
+        revealLead = "salvage",
+        xp = 15,
+        summary = "1-2 run BPC, chance of Salvage Site coordinates (+15 Explorer XP)",
+    },
+    {
+        item = "Info Wafer",
+        cost = 2,
+        bpcRuns = { 2, 3 },
+        rareModChance = 0.18,
+        revealLead = "salvage",
+        xp = 25,
+        summary = "2-3 run Factory/Drydock BPC, 18% Mk II module (+25 Explorer XP)",
+    },
+    {
+        item = "Encrypted Black Box",
+        cost = 1,
+        bpcRuns = { 3, 4 },
+        rareModChance = 0.35,
+        revealLead = "anomaly",
+        xp = 45,
+        summary = "3-4 run BPC, 35% Mk II module, Unstable Anomaly coordinates (+45 Explorer XP)",
+    },
+    {
+        item = "Xeno Relics",
+        cost = 1,
+        bpcRuns = { 2, 4 },
+        rareModChance = 0.65,
+        revealLead = "anomaly",
+        xp = 55,
+        summary = "65% rare Mk II module + high-tier BPC (+55 Explorer XP)",
+    },
+    {
+        item = "Ancient Core Fragment",
+        cost = 1,
+        bpcRuns = { 4, 5 },
+        rareModChance = 1.00,
+        revealLead = "anomaly",
+        xp = 90,
+        summary = "Guaranteed Mk II module + 4-5 run BPC + Anomaly lead (+90 Explorer XP)",
+    },
+}
+
+local function itemDef(name)
+    local def = Items:getByName(name)
+    if def then return def end
+    return Items.byName and Items.byName[name:gsub("[^%w]", "")]
+end
+
+--- How many units of `itemId` are available across hold + docked hangar.
+function DataResearch.available(stationKey, itemId)
+    local hold = PlayerCargo:get()
+    local hangar = stationKey and PlayerFactories:hangar(stationKey)
+    return (hold and hold:count(itemId) or 0) + (hangar and hangar:count(itemId) or 0)
+end
+
+--- Consume `count` units from hangar first, then ship hold.
+local function consume(stationKey, itemId, count)
+    local need = count
+    local hangar = stationKey and PlayerFactories:hangar(stationKey)
+    if hangar then need = need - hangar:remove(itemId, need) end
+    if need > 0 then
+        local hold = PlayerCargo:get()
+        if hold then need = need - hold:remove(itemId, need) end
+    end
+    return need <= 0
+end
+
+--- List all decode programs with current available counts.
+function DataResearch.list(stationKey)
+    local out = {}
+    for _, p in ipairs(DataResearch.PROGRAMS) do
+        local def = itemDef(p.item)
+        if def then
+            out[#out + 1] = {
+                program = p,
+                def = def,
+                have = DataResearch.available(stationKey, def.id),
+            }
+        end
+    end
+    return out
+end
+
+--- Execute a reverse-engineering decode. Returns ok, message.
+---@param game table
+---@param stationKey string|nil
+---@param program table
+---@return boolean, string
+function DataResearch.decode(game, stationKey, program)
+    local def = itemDef(program.item)
+    if not def then return false, "Unknown data item." end
+    if DataResearch.available(stationKey, def.id) < program.cost then
+        return false, string.format("Need %d %s.", program.cost, def.displayName)
+    end
+    consume(stationKey, def.id, program.cost)
+
+    local rng = RNG.FromTime()
+    local rewards = {}
+
+    -- 1. Blueprint Copy (BPC)
+    local recipe = PlayerBlueprints:randomDrop(rng)
+    if recipe then
+        local runs = rng:getInt(program.bpcRuns[1], program.bpcRuns[2])
+        PlayerBlueprints:grantCopy(recipe.id, runs)
+        rewards[#rewards + 1] = string.format("BPC: %s (%d runs)", recipe.displayName, runs)
+    end
+
+    -- 2. Rare Mk II module recovery
+    local bonusChance = program.rareModChance * ProfessionTracks:multiplier("explorer")
+    if rng:getUniform() < bonusChance then
+        local pool = ExplorationData.salvage().rareModulePool
+        if pool and #pool > 0 then
+            local modName = pool[rng:getInt(1, #pool)]
+            local modDef = itemDef(modName)
+            if modDef then
+                local hangar = stationKey and PlayerFactories:hangar(stationKey)
+                local targetStore = hangar or PlayerCargo:get()
+                if targetStore then
+                    targetStore:add(modDef.id, 1)
+                    rewards[#rewards + 1] = modDef.displayName .. " (in hangar)"
+                end
+            end
+        end
+    end
+
+    -- 3. Hidden site / Unstable Anomaly coordinates lead
+    if program.revealLead == "anomaly" then
+        local anom = require("Modules.Exploration.Managers.UnstableAnomalies"):revealOne(game)
+        if anom then
+            rewards[#rewards + 1] = "Anomaly coords -> " .. anom.destName
+        end
+    elseif program.revealLead == "salvage" then
+        local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
+        for _, s in ipairs(SalvageSites.sites or {}) do
+            if not s.discovered and not s.cleared then
+                SalvageSites:discoverSite(s, game, true)
+                rewards[#rewards + 1] = "Salvage coords: " .. s.name
+                break
+            end
+        end
+    end
+
+    ProfessionTracks:addXp("explorer", program.xp, game)
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.75) end
+    local msg = string.format("Decoded %s -> %s", def.displayName,
+        #rewards > 0 and table.concat(rewards, "  ·  ") or "data logged")
+    return true, msg
+end
+
+return DataResearch
