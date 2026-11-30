@@ -50,6 +50,7 @@ function StationGenerator:createStation(seed, config, stats)
 
     -- Create entity
     local entity = SpaceStationEntity(seed, meshes, stats)
+    entity.stationArchetype = model.archetype
 
     -- Setup physics if configured
     if config.position or config.scale or config.rotation or config.isKinematic ~= nil then

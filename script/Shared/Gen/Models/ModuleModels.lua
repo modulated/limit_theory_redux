@@ -46,16 +46,17 @@ function ModuleModels.classify(def)
     end
 end
 
---- Add one module pod's geometry into `hull` and `glow` builders at `(px, py, pz)`
---- scaled by `s` (hull-relative scale) and mirrored if `mirror` is true.
-local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
+--- Add one module pod's geometry into `hull`, `glow`, and `trim` builders at
+--- `(px, py, pz)` scaled by `s` (hull-relative scale) and mirrored if `mirror`.
+local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror, isMk2)
     if kind == "cargoPod" then
         -- External strapped octagonal cargo container rack
-        hull:addBeveledBox({ px, py, pz }, { 0.24 * s, 0.22 * s, 0.56 * s }, 0.06 * s, { ao = 0.84, mirror = mirror })
-        -- Retaining strap bands
-        for _, oz in ipairs({ -0.32 * s, 0, 0.32 * s }) do
-            hull:addBox({ px, py, pz + oz }, { 0.27 * s, 0.24 * s, 0.045 * s }, { ao = 0.68, mirror = mirror })
+        hull:addBeveledBox({ px, py, pz }, { 0.24 * s, 0.22 * s, 0.56 * s }, 0.06 * s, { ao = 0.86, mirror = mirror })
+        -- Retaining strap bands & end-cap bumper frames on dark trim
+        for _, oz in ipairs({ -0.34 * s, 0, 0.34 * s }) do
+            trim:addBox({ px, py, pz + oz }, { 0.27 * s, 0.24 * s, 0.045 * s }, { ao = 0.68, mirror = mirror })
         end
+        trim:addBox({ px, py - 0.22 * s, pz }, { 0.16 * s, 0.04 * s, 0.48 * s }, { ao = 0.64, mirror = mirror })
         glow:addBox({ px, py + 0.18 * s, pz }, { 0.05 * s, 0.03 * s, 0.36 * s }, { mirror = mirror })
 
     elseif kind == "armour" then
@@ -63,10 +64,10 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
         hull:addBeveledBox({ px, py, pz }, { 0.14 * s, 0.28 * s, 0.68 * s }, 0.05 * s, {
             ao = 0.92, foreScale = 0.85, aftScale = 0.92, mirror = mirror,
         })
-        -- Structural rib bolts
+        -- Structural rib bolts & backing mount frame
         for _, oz in ipairs({ -0.36 * s, 0, 0.36 * s }) do
-            hull:addBox({ px + (px >= 0 and 0.14 or -0.14) * s, py, pz + oz },
-                { 0.04 * s, 0.20 * s, 0.08 * s }, { ao = 0.78, mirror = mirror })
+            trim:addBox({ px + (px >= 0 and 0.14 or -0.14) * s, py, pz + oz },
+                { 0.045 * s, 0.22 * s, 0.08 * s }, { ao = 0.72, mirror = mirror })
         end
         if isMk2 then
             glow:addBox({ px, py + 0.24 * s, pz }, { 0.04 * s, 0.025 * s, 0.44 * s }, { mirror = mirror })
@@ -77,9 +78,15 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
         hull:addPrism({ px, py, pz }, 0.88 * s, {
             radiusA = 0.19 * s, radiusB = 0.19 * s, sides = 8, axis = "z", ao = 0.88, mirror = mirror,
         })
+        -- End cap shrouds + containment ribs on dark trim
+        for _, oz in ipairs({ -0.44 * s, 0.44 * s }) do
+            trim:addPrism({ px, py, pz + oz }, 0.08 * s, {
+                radiusA = 0.17 * s, radiusB = 0.17 * s, sides = 8, axis = "z", ao = 0.68, mirror = mirror,
+            })
+        end
         for _, oz in ipairs({ -0.26 * s, 0, 0.26 * s }) do
-            hull:addPrism({ px, py, pz + oz }, 0.06 * s, {
-                radiusA = 0.23 * s, radiusB = 0.23 * s, sides = 8, axis = "z", ao = 0.74, mirror = mirror,
+            trim:addPrism({ px, py, pz + oz }, 0.06 * s, {
+                radiusA = 0.23 * s, radiusB = 0.23 * s, sides = 8, axis = "z", ao = 0.72, mirror = mirror,
             })
             glow:addPrism({ px, py, pz + oz }, 0.025 * s, {
                 radiusA = 0.245 * s, radiusB = 0.245 * s, sides = 8, axis = "z", mirror = mirror,
@@ -89,10 +96,11 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
     elseif kind == "thruster" then
         -- Bolt-on auxiliary thruster nacelle / vernier engine pod
         hull:addBeveledBox({ px, py, pz }, { 0.18 * s, 0.18 * s, 0.46 * s }, 0.05 * s, {
-            ao = 0.86, foreScale = 0.72, mirror = mirror,
+            ao = 0.88, foreScale = 0.72, mirror = mirror,
         })
-        hull:addEngineBell({ px, py, pz + 0.50 * s }, 0.15 * s, 0.19 * s, 0.22 * s, {
-            sides = 8, ao = 0.76, mirror = mirror,
+        trim:addHullRibs({ px, py, pz }, { 0.20 * s, 0.20 * s, 0.34 * s }, 2, { ao = 0.68, mirror = mirror })
+        trim:addEngineBell({ px, py, pz + 0.50 * s }, 0.15 * s, 0.19 * s, 0.22 * s, {
+            sides = 8, ao = 0.74, mirror = mirror,
         })
         -- Glowing exhaust ring
         glow:addPrism({ px, py, pz + 0.58 * s }, 0.05 * s, {
@@ -101,12 +109,15 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
 
     elseif kind == "sensor" then
         -- Extending dorsal/flank parabolic sensor dish & antenna mast
-        hull:addBox({ px, py, pz }, { 0.14 * s, 0.10 * s, 0.24 * s }, { ao = 0.84, mirror = mirror })
-        hull:addPrism({ px, py + 0.20 * s, pz }, 0.26 * s, {
-            radiusA = 0.045 * s, radiusB = 0.06 * s, sides = 6, axis = "y", ao = 0.76, mirror = mirror,
+        hull:addBox({ px, py, pz }, { 0.14 * s, 0.10 * s, 0.24 * s }, { ao = 0.86, mirror = mirror })
+        trim:addPrism({ px, py + 0.20 * s, pz }, 0.26 * s, {
+            radiusA = 0.045 * s, radiusB = 0.06 * s, sides = 6, axis = "y", ao = 0.74, mirror = mirror,
         })
         hull:addDish({ px, py + 0.34 * s, pz - 0.04 * s }, 0.26 * s, 0.16 * s, {
             sides = 8, axis = "z", ao = 0.92, mirror = mirror,
+        })
+        trim:addTorus({ px, py + 0.34 * s, pz - 0.14 * s }, 0.25 * s, 0.022 * s, {
+            ringSegs = 8, tubeSegs = 4, axis = "z", ao = 0.74, mirror = mirror,
         })
         glow:addPrism({ px, py + 0.34 * s, pz - 0.22 * s }, 0.08 * s, {
             radiusA = 0.04 * s, radiusB = 0.02 * s, sides = 6, axis = "z", mirror = mirror,
@@ -115,9 +126,10 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
     elseif kind == "jumpDrive" then
         -- Prominent capital dorsal folding-space ring & core assembly
         hull:addBeveledBox({ px, py, pz }, { 0.34 * s, 0.20 * s, 0.62 * s }, 0.06 * s, { ao = 0.88 })
-        hull:addTorus({ px, py + 0.26 * s, pz }, 0.36 * s, 0.07 * s, {
-            ringSegs = 12, tubeSegs = 6, axis = "z", ao = 0.82,
+        trim:addTorus({ px, py + 0.26 * s, pz }, 0.36 * s, 0.07 * s, {
+            ringSegs = 12, tubeSegs = 6, axis = "z", ao = 0.76,
         })
+        trim:addHullRibs({ px, py, pz }, { 0.37 * s, 0.18 * s, 0.44 * s }, 2, { ao = 0.68 })
         glow:addTorus({ px, py + 0.26 * s, pz }, 0.28 * s, 0.04 * s, {
             ringSegs = 12, tubeSegs = 6, axis = "z",
         })
@@ -126,20 +138,34 @@ local function emitModule(hull, glow, kind, px, py, pz, s, mirror, isMk2)
         })
 
     elseif kind == "repair" then
-        -- Armored hull-repair welder bay with twin emitter arms
+        -- Armored hull-repair welder bay with twin emitter arms & cooling vent
         hull:addBeveledBox({ px, py, pz }, { 0.20 * s, 0.16 * s, 0.38 * s }, 0.05 * s, { ao = 0.88, mirror = mirror })
-        hull:addBox({ px, py + 0.18 * s, pz }, { 0.06 * s, 0.10 * s, 0.22 * s }, { ao = 0.80, mirror = mirror })
-        glow:addBox({ px, py + 0.20 * s, pz }, { 0.14 * s, 0.04 * s, 0.10 * s }, { mirror = mirror })
+        trim:addBox({ px, py + 0.18 * s, pz }, { 0.06 * s, 0.10 * s, 0.22 * s }, { ao = 0.74, mirror = mirror })
+        trim:addVentGrille({ px, py + 0.16 * s, pz + 0.16 * s }, { 0.12 * s, 0.035 * s, 0.14 * s }, 3, {
+            ao = 0.66, mirror = mirror,
+        })
+        glow:addBox({ px, py + 0.20 * s, pz - 0.08 * s }, { 0.14 * s, 0.04 * s, 0.10 * s }, { mirror = mirror })
 
     else -- "computer" / avionics core
         hull:addBeveledBox({ px, py, pz }, { 0.18 * s, 0.14 * s, 0.36 * s }, 0.04 * s, { ao = 0.90, mirror = mirror })
-        -- Cooling ridge vanes
+        -- Cooling ridge vanes on dark trim
         for _, oz in ipairs({ -0.18 * s, 0, 0.18 * s }) do
-            hull:addBox({ px, py + 0.15 * s, pz + oz }, { 0.15 * s, 0.04 * s, 0.04 * s }, { ao = 0.76, mirror = mirror })
+            trim:addBox({ px, py + 0.15 * s, pz + oz }, { 0.15 * s, 0.045 * s, 0.04 * s }, { ao = 0.72, mirror = mirror })
         end
         glow:addBox({ px, py + 0.15 * s, pz - 0.32 * s }, { 0.10 * s, 0.04 * s, 0.04 * s }, { mirror = mirror })
     end
 end
+
+local MODULE_TEX = {
+    cargoPod  = "02_tan",
+    armour    = "01",
+    shield    = "02_gray",
+    thruster  = "02_gray",
+    sensor    = "02_gray",
+    jumpDrive = "02_gray",
+    repair    = "02_tan",
+    computer  = "02_gray",
+}
 
 --- Build a standalone centered showcase model for one module kind (e.g. for
 --- previews or floating module pods).
@@ -148,6 +174,7 @@ end
 ---@return MeshWithMaterial[]
 function ModuleModels.buildStandalone(kind, isMk2)
     local hull = MeshBuilder.new()
+    local trim = MeshBuilder.new()
     local glow = MeshBuilder.new()
     local glowRGB = ({
         cargoPod  = { 0.95, 0.72, 0.25 },
@@ -160,10 +187,12 @@ function ModuleModels.buildStandalone(kind, isMk2)
         computer  = { 0.40, 0.90, 0.65 },
     })[kind] or { 0.4, 0.9, 1.0 }
 
-    emitModule(hull, glow, kind, 0, 0, 0, 1.6, false, isMk2 == true)
+    emitModule(hull, glow, trim, kind, 0, 0, 0, 1.6, false, isMk2 == true)
     local paint = isMk2 and { 0.92, 0.76, 0.28, 0.60 } or { glowRGB[1] * 0.7, glowRGB[2] * 0.7, glowRGB[3] * 0.7, 0.35 }
+    local texSet = MODULE_TEX[kind] or "02_gray"
     return MeshBuilder.assemble({
-        { mesh = hull, material = MeshBuilder.metalMaterial(paint, { 0.18, 1.6, 0.5, 0.0 }) },
+        { mesh = hull, material = MeshBuilder.metalMaterial(paint, { 0.20, 1.6, 0.4, 0.0 }, texSet) },
+        { mesh = trim, material = MeshBuilder.trimMaterial("03") },
         { mesh = glow, material = MeshBuilder.emissiveMaterial(glowRGB[1], glowRGB[2], glowRGB[3]) },
     })
 end
@@ -194,6 +223,7 @@ function ModuleModels.buildForLoadout(loadout, dimensions)
     local podScale = math.min(B, H) * 0.52
 
     local hull = MeshBuilder.new()
+    local trim = MeshBuilder.new()
     local glowByKey = {}
     local anyModule = false
     local hasMk2 = false
@@ -224,7 +254,7 @@ function ModuleModels.buildForLoadout(loadout, dimensions)
                 glowEntry = { builder = MeshBuilder.new(), rgb = rgb }
                 glowByKey[colorKey] = glowEntry
             end
-            emitModule(hull, glowEntry.builder, kind, px, py, pz, podScale, mirror, isMk2)
+            emitModule(hull, glowEntry.builder, trim, kind, px, py, pz, podScale, mirror, isMk2)
         end
     end
 
@@ -234,7 +264,8 @@ function ModuleModels.buildForLoadout(loadout, dimensions)
         and { 0.88, 0.74, 0.30, 0.48 }
         or { 0.45, 0.62, 0.78, 0.32 }
     local entries = {
-        { mesh = hull, material = MeshBuilder.metalMaterial(paint, { 0.20, 2.0, 0.5, 0.0 }) },
+        { mesh = hull, material = MeshBuilder.metalMaterial(paint, { 0.20, 2.0, 0.4, 0.0 }, "02_gray") },
+        { mesh = trim, material = MeshBuilder.trimMaterial("03") },
     }
     -- Deterministic order over accent color buckets
     local keys = {}

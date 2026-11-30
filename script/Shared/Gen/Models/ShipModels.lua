@@ -13,21 +13,42 @@ local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 
 local ShipModels = {}
 
--- Faction/role hull paint accents (for Materials.Metal paintColor) and
--- emissive accent colors (cockpit glass, bridge strips, nav beacons).
+-- Faction/role hull paint accents (for Materials.Metal paintColor),
+-- emissive accent colors (cockpit glass, bridge strips, nav beacons), and
+-- texture set pairings (`hullTex` + contrasting `trimTex`).
 local PALETTES = {
-    player          = { paint = { 0.30, 0.72, 0.96, 0.55 }, glow = { 0.35, 0.88, 1.00 }, trim = { 0.25, 0.95, 0.55 } },
-    security        = { paint = { 0.25, 0.55, 1.00, 0.65 }, glow = { 0.35, 0.75, 1.00 }, trim = { 0.85, 0.95, 1.00 } },
-    pirate          = { paint = { 0.92, 0.24, 0.16, 0.68 }, glow = { 1.00, 0.45, 0.15 }, trim = { 1.00, 0.25, 0.18 } },
-    pirateScout     = { paint = { 0.96, 0.32, 0.14, 0.70 }, glow = { 1.00, 0.52, 0.16 }, trim = { 1.00, 0.30, 0.15 } },
-    pirateMerchant  = { paint = { 0.72, 0.30, 0.18, 0.58 }, glow = { 1.00, 0.58, 0.22 }, trim = { 0.95, 0.40, 0.18 } },
-    mercenary       = { paint = { 0.76, 0.66, 0.30, 0.55 }, glow = { 1.00, 0.78, 0.32 }, trim = { 0.90, 0.72, 0.28 } },
-    trader          = { paint = { 0.72, 0.74, 0.58, 0.48 }, glow = { 0.65, 0.90, 1.00 }, trim = { 0.95, 0.78, 0.32 } },
-    miner           = { paint = { 0.96, 0.74, 0.16, 0.72 }, glow = { 1.00, 0.82, 0.28 }, trim = { 1.00, 0.62, 0.12 } },
-    worker          = { paint = { 0.88, 0.64, 0.18, 0.65 }, glow = { 1.00, 0.84, 0.35 }, trim = { 0.35, 0.92, 0.82 } },
-    drone           = { paint = { 0.28, 0.85, 0.68, 0.62 }, glow = { 0.25, 1.00, 0.78 }, trim = { 0.35, 0.95, 1.00 } },
-    defensePlatform = { paint = { 0.32, 0.76, 0.62, 0.62 }, glow = { 0.32, 0.98, 0.65 }, trim = { 0.40, 0.88, 1.00 } },
-    default         = { paint = { 0.48, 0.64, 0.82, 0.45 }, glow = { 0.40, 0.85, 1.00 }, trim = { 0.45, 0.88, 1.00 } },
+    player          = { paint = { 0.30, 0.72, 0.96, 0.55 }, glow = { 0.35, 0.88, 1.00 }, trim = { 0.25, 0.95, 0.55 }, hullTex = "02_gray",  trimTex = "03" },
+    security        = { paint = { 0.25, 0.55, 1.00, 0.65 }, glow = { 0.35, 0.75, 1.00 }, trim = { 0.85, 0.95, 1.00 }, hullTex = "02_gray",  trimTex = "03" },
+    pirate          = { paint = { 0.92, 0.24, 0.16, 0.68 }, glow = { 1.00, 0.45, 0.15 }, trim = { 1.00, 0.25, 0.18 }, hullTex = "03",       trimTex = "01" },
+    pirateScout     = { paint = { 0.96, 0.32, 0.14, 0.70 }, glow = { 1.00, 0.52, 0.16 }, trim = { 1.00, 0.30, 0.15 }, hullTex = "03",       trimTex = "01" },
+    pirateMerchant  = { paint = { 0.72, 0.30, 0.18, 0.58 }, glow = { 1.00, 0.58, 0.22 }, trim = { 0.95, 0.40, 0.18 }, hullTex = "03",       trimTex = "01" },
+    mercenary       = { paint = { 0.76, 0.66, 0.30, 0.55 }, glow = { 1.00, 0.78, 0.32 }, trim = { 0.90, 0.72, 0.28 }, hullTex = "02_green", trimTex = "03" },
+    trader          = { paint = { 0.72, 0.74, 0.58, 0.48 }, glow = { 0.65, 0.90, 1.00 }, trim = { 0.95, 0.78, 0.32 }, hullTex = "02_tan",   trimTex = "03" },
+    miner           = { paint = { 0.96, 0.74, 0.16, 0.72 }, glow = { 1.00, 0.82, 0.28 }, trim = { 1.00, 0.62, 0.12 }, hullTex = "02_tan",   trimTex = "03" },
+    worker          = { paint = { 0.88, 0.64, 0.18, 0.65 }, glow = { 1.00, 0.84, 0.35 }, trim = { 0.35, 0.92, 0.82 }, hullTex = "02_tan",   trimTex = "03" },
+    drone           = { paint = { 0.28, 0.85, 0.68, 0.62 }, glow = { 0.25, 1.00, 0.78 }, trim = { 0.35, 0.95, 1.00 }, hullTex = "02_gray",  trimTex = "03" },
+    defensePlatform = { paint = { 0.32, 0.76, 0.62, 0.62 }, glow = { 0.32, 0.98, 0.65 }, trim = { 0.40, 0.88, 1.00 }, hullTex = "02_green", trimTex = "03" },
+    default         = { paint = { 0.48, 0.64, 0.82, 0.45 }, glow = { 0.40, 0.85, 1.00 }, trim = { 0.45, 0.88, 1.00 }, hullTex = "01",       trimTex = "03" },
+}
+
+-- Archetype-level texture overrides so sleek fighters use crisp aerospace panels
+-- while heavy warships use riveted battleship armor.
+local ARCHETYPE_TEX = {
+    solo            = "02_gray",
+    fighter         = "02_gray",
+    security        = "02_gray",
+    drone           = "02_gray",
+    defensePlatform = "02_green",
+    compact         = "01",
+    medium          = "01",
+    large           = "01",
+    capital         = "01",
+    miner           = "02_tan",
+    trader          = "02_tan",
+    worker          = "02_tan",
+    pirate          = "03",
+    pirateScout     = "03",
+    pirateMerchant  = "03",
 }
 
 local function paletteFor(archetype, faction)
@@ -38,8 +59,12 @@ end
 
 --- Helper to record an engine nozzle in `EnginePlumeSystem` coordinates
 --- (`e.z = -zMesh` so `toWorldScaled` places plumes right at mesh `+zMesh`).
-local function addEngine(engines, hull, glow, x, y, zMesh, rBase, rTip, len, mirror)
-    hull:addEngineBell({ x, y, zMesh }, rBase, rTip, len, { sides = 8, ao = 0.74, mirror = mirror })
+local function addEngine(engines, trim, glow, x, y, zMesh, rBase, rTip, len, mirror)
+    -- Armored outer collar ring + flared gunmetal exhaust bell
+    trim:addPrism({ x, y, zMesh - len * 0.42 }, len * 0.24, {
+        radiusA = rBase * 1.12, radiusB = rBase * 1.08, sides = 8, axis = "z", ao = 0.66, mirror = mirror,
+    })
+    trim:addEngineBell({ x, y, zMesh }, rBase, rTip, len, { sides = 8, ao = 0.74, mirror = mirror })
     -- Subtle glowing inner plasma ring at exhaust exit
     glow:addPrism({ x, y, zMesh + len * 0.44 }, len * 0.10, {
         radiusA = rTip * 0.62, radiusB = rTip * 0.62, sides = 8, axis = "z", mirror = mirror,
@@ -54,7 +79,7 @@ end
 -------------------------------------------------------------------------------
 -- 1. SOLO / LIGHT FIGHTER (sleek angular interceptor, delta wings, dorsal fin)
 -------------------------------------------------------------------------------
-local function buildSoloGeometry(hull, glow, dims, rng)
+local function buildSoloGeometry(hull, glow, trim, dims, rng)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -69,9 +94,16 @@ local function buildSoloGeometry(hull, glow, dims, rng)
         { z =  hL * 0.94, x = hB * 0.44, y = hH * 0.32, yOff =  0.00,      ao = 0.72 },
     })
 
-    -- Raised fighter cockpit frame + glowing canopy glass
+    -- Raised fighter cockpit frame + glowing canopy glass + structural canopy bow arch
     hull:addWedge({ 0, hH * 0.56, -hL * 0.16 }, { hB * 0.28, hH * 0.24, hL * 0.26 }, "fore", { ao = 0.94 })
     glow:addWedge({ 0, hH * 0.60, -hL * 0.20 }, { hB * 0.22, hH * 0.17, hL * 0.20 }, "fore")
+    trim:addBox({ 0, hH * 0.64, -hL * 0.14 }, { hB * 0.25, hH * 0.04, hL * 0.03 }, { ao = 0.76 })
+    -- Recessed dark fuselage side intake cowls flanking the cockpit
+    trim:addBeveledBox({ hB * 0.56, 0.0, -hL * 0.16 }, { hB * 0.14, hH * 0.20, hL * 0.22 }, 0.04, {
+        ao = 0.66, foreScale = 0.78, mirror = true,
+    })
+    -- Dorsal radiator vent louvers behind canopy
+    trim:addVentGrille({ 0, hH * 0.51, hL * 0.14 }, { hB * 0.24, hH * 0.05, hL * 0.16 }, 3, { ao = 0.66 })
 
     -- Swept delta wings (optional slight wing variation from seed)
     local sweep = rng and rng:getUniformRange(0.28, 0.48) or 0.38
@@ -83,6 +115,10 @@ local function buildSoloGeometry(hull, glow, dims, rng)
         sweepZ = hL * sweep, dihedralY = hH * dihedral,
         ao = 0.90, mirror = true,
     })
+    -- Under-wing gun pods / hardpoint pylons
+    trim:addPrism({ hB * 0.94, -hH * 0.14, hL * 0.06 }, L * 0.28, {
+        radiusA = hH * 0.08, radiusB = hH * 0.11, sides = 6, axis = "z", ao = 0.68, mirror = true,
+    })
     -- Wingtip vertical stabilizer winglets + nav lights
     local tipX = hB * 1.64
     local tipZ = hL * (0.12 + sweep)
@@ -90,18 +126,24 @@ local function buildSoloGeometry(hull, glow, dims, rng)
     hull:addBox({ tipX, tipY + hH * 0.18, tipZ }, { hB * 0.04, hH * 0.32, hL * 0.14 }, {
         ao = 0.86, foreScaleY = 0.65, mirror = true,
     })
+    trim:addPrism({ tipX, tipY, tipZ - hL * 0.02 }, L * 0.18, {
+        radiusA = hH * 0.05, radiusB = hH * 0.06, sides = 6, axis = "z", ao = 0.72, mirror = true,
+    })
     glow:addBox({ tipX + hB * 0.04, tipY, tipZ - hL * 0.04 }, { hB * 0.03, hH * 0.04, hL * 0.06 }, { mirror = true })
 
-    -- Dorsal spine fin
+    -- Dorsal spine fin + ventral micro-strake
     hull:addBox({ 0, hH * 0.68, hL * 0.44 }, { hB * 0.06, hH * 0.36, hL * 0.28 }, {
         ao = 0.88, foreScaleY = 0.45,
     })
+    trim:addBox({ 0, -hH * 0.46, hL * 0.40 }, { hB * 0.05, hH * 0.14, hL * 0.24 }, {
+        ao = 0.66, foreScaleY = 0.50,
+    })
 
     -- Twin recessed stern engine nacelles + thruster bells
-    hull:addPrism({ hB * 0.34, 0, hL * 0.68 }, L * 0.24, {
-        radiusA = hH * 0.28, radiusB = hH * 0.30, sides = 8, axis = "z", ao = 0.82, mirror = true,
+    trim:addPrism({ hB * 0.34, 0, hL * 0.68 }, L * 0.24, {
+        radiusA = hH * 0.28, radiusB = hH * 0.30, sides = 8, axis = "z", ao = 0.78, mirror = true,
     })
-    addEngine(engines, hull, glow, hB * 0.34, 0, hL * 0.92, hH * 0.24, hH * 0.28, L * 0.12, true)
+    addEngine(engines, trim, glow, hB * 0.34, 0, hL * 0.92, hH * 0.24, hH * 0.28, L * 0.12, true)
 
     return engines
 end
@@ -109,7 +151,7 @@ end
 -------------------------------------------------------------------------------
 -- 2. SMALL GUNSHIP / CORVETTE (armored twin-chine nose, outboard engine pods)
 -------------------------------------------------------------------------------
-local function buildSmallGunshipGeometry(hull, glow, dims, rng)
+local function buildSmallGunshipGeometry(hull, glow, trim, dims, rng)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -122,15 +164,20 @@ local function buildSmallGunshipGeometry(hull, glow, dims, rng)
         { z =  hL * 0.88, x = hB * 0.62, y = hH * 0.46, yOff =  0.00,      ao = 0.78 },
     })
 
-    -- Forward armored strake plates flanking the nose
+    -- Forward armored strake plates flanking the nose + chin sensor turret pod
     hull:addBeveledBox({ hB * 0.42, -hH * 0.02, -hL * 0.44 }, { hB * 0.18, hH * 0.20, hL * 0.38 }, 0.08, {
         ao = 0.88, foreScale = 0.62, mirror = true,
     })
+    trim:addPrism({ 0, -hH * 0.34, -hL * 0.58 }, L * 0.16, {
+        radiusA = hB * 0.14, radiusB = hB * 0.18, sides = 8, axis = "z", ao = 0.68,
+    })
 
-    -- Armored bridge housing + recessed glowing visor strip
+    -- Armored bridge housing + recessed glowing visor strip + aft radiator vent
     hull:addBeveledBox({ 0, hH * 0.72, -hL * 0.04 }, { hB * 0.38, hH * 0.24, hL * 0.30 }, 0.08, {
         ao = 0.94, foreScale = 0.74,
     })
+    trim:addVentGrille({ 0, hH * 0.65, hL * 0.44 }, { hB * 0.32, hH * 0.06, hL * 0.22 }, 4, { ao = 0.66 })
+    trim:addSensorMast({ hB * 0.18, hH * 0.94, hL * 0.10 }, hH * 0.42, hB * 0.035, { ao = 0.78 })
     glow:addBox({ 0, hH * 0.74, -hL * 0.30 }, { hB * 0.24, hH * 0.08, hL * 0.04 })
 
     -- Stubby armored wings connecting twin heavy outboard engine nacelles
@@ -141,16 +188,19 @@ local function buildSmallGunshipGeometry(hull, glow, dims, rng)
         sweepZ = hL * 0.16, dihedralY = -hH * 0.06,
         ao = 0.86, mirror = true,
     })
-    -- Outboard engine nacelles
+    -- Outboard engine nacelles + dark reinforcement collar ribs
     hull:addBeveledBox({ hB * 1.18, -hH * 0.06, hL * 0.52 }, { hB * 0.24, hH * 0.30, hL * 0.38 }, 0.08, {
         ao = 0.84, foreScale = 0.74, mirror = true,
+    })
+    trim:addHullRibs({ hB * 1.18, -hH * 0.06, hL * 0.54 }, { hB * 0.27, hH * 0.33, hL * 0.26 }, 2, {
+        ao = 0.68, mirror = true,
     })
     -- Running light strips on outboard pods
     glow:addBox({ hB * 1.42, -hH * 0.06, hL * 0.34 }, { hB * 0.03, hH * 0.05, hL * 0.18 }, { mirror = true })
 
     -- 3 stern thruster bells (central + twin outboard)
-    addEngine(engines, hull, glow, 0, 0, hL * 0.90, hH * 0.30, hH * 0.34, L * 0.12, false)
-    addEngine(engines, hull, glow, hB * 1.18, -hH * 0.06, hL * 0.90, hH * 0.22, hH * 0.26, L * 0.12, true)
+    addEngine(engines, trim, glow, 0, 0, hL * 0.90, hH * 0.30, hH * 0.34, L * 0.12, false)
+    addEngine(engines, trim, glow, hB * 1.18, -hH * 0.06, hL * 0.90, hH * 0.22, hH * 0.26, L * 0.12, true)
 
     return engines
 end
@@ -158,7 +208,7 @@ end
 -------------------------------------------------------------------------------
 -- 3. PIRATE RAIDER & PIRATE SCOUT (forward-swept jagged wings, bow mandibles)
 -------------------------------------------------------------------------------
-local function buildPirateGeometry(hull, glow, dims, isScout)
+local function buildPirateGeometry(hull, glow, trim, dims, isScout)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -171,9 +221,12 @@ local function buildPirateGeometry(hull, glow, dims, isScout)
         { z =  hL * 0.78, x = hB * 0.58, y = hH * 0.42, ao = 0.76 },
     })
 
-    -- Twin jagged forward bow mandibles / ram spikes
+    -- Twin jagged forward bow mandibles / ram spikes + welded patch armor ribs
     hull:addBeveledBox({ hB * 0.38, -hH * 0.04, -hL * 0.72 }, { hB * 0.12, hH * 0.16, hL * 0.46 }, 0.05, {
         ao = 0.86, foreScale = 0.35, yaw = 0.06, mirror = true,
+    })
+    trim:addHullRibs({ hB * 0.38, -hH * 0.04, -hL * 0.64 }, { hB * 0.14, hH * 0.18, hL * 0.22 }, 2, {
+        ao = 0.76, mirror = true,
     })
 
     -- Aggressive forward-swept raider wings
@@ -187,12 +240,17 @@ local function buildPirateGeometry(hull, glow, dims, isScout)
         ao = 0.84, mirror = true,
     })
     -- Upper canted dagger fins
-    hull:addWing({
+    trim:addWing({
         rootX = hB * 0.52, rootY = hH * 0.24, rootZ = hL * 0.32,
         span = span * 0.55, rootChord = L * 0.26, tipChord = L * 0.08,
         rootThick = H * 0.10, tipThick = H * 0.04,
         sweepZ = hL * 0.22, dihedralY = hH * 0.55,
         ao = 0.82, mirror = true,
+    })
+    -- Dorsal exhaust spine vents & jagged ventral fin
+    trim:addVentGrille({ 0, hH * 0.58, hL * 0.34 }, { hB * 0.26, hH * 0.06, hL * 0.22 }, 3, { ao = 0.68 })
+    trim:addBox({ 0, -hH * 0.52, hL * 0.36 }, { hB * 0.06, hH * 0.22, hL * 0.26 }, {
+        ao = 0.66, foreScaleY = 0.40,
     })
 
     -- Low-slung armored cockpit + menacing amber/red visor slit
@@ -204,12 +262,12 @@ local function buildPirateGeometry(hull, glow, dims, isScout)
 
     -- Exposed twin outboard thruster pods
     local engX = isScout and (hB * 0.42) or (hB * 0.72)
-    hull:addPrism({ engX, -hH * 0.06, hL * 0.58 }, L * 0.34, {
+    trim:addPrism({ engX, -hH * 0.06, hL * 0.58 }, L * 0.34, {
         radiusA = hH * 0.24, radiusB = hH * 0.28, sides = 6, axis = "z", ao = 0.78, mirror = true,
     })
-    addEngine(engines, hull, glow, engX, -hH * 0.06, hL * 0.88, hH * 0.22, hH * 0.27, L * 0.12, true)
+    addEngine(engines, trim, glow, engX, -hH * 0.06, hL * 0.88, hH * 0.22, hH * 0.27, L * 0.12, true)
     if not isScout then
-        addEngine(engines, hull, glow, 0, hH * 0.04, hL * 0.84, hH * 0.22, hH * 0.26, L * 0.11, false)
+        addEngine(engines, trim, glow, 0, hH * 0.04, hL * 0.84, hH * 0.22, hH * 0.26, L * 0.11, false)
     end
 
     return engines
@@ -218,7 +276,7 @@ end
 -------------------------------------------------------------------------------
 -- 4. SECURITY PATROL CORVETTE (crisp naval wedge, dorsal sensor fin, strobes)
 -------------------------------------------------------------------------------
-local function buildSecurityGeometry(hull, glow, dims)
+local function buildSecurityGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -231,7 +289,7 @@ local function buildSecurityGeometry(hull, glow, dims)
         { z =  hL * 0.92, x = hB * 0.58, y = hH * 0.42, ao = 0.82 },
     })
 
-    -- Crisp swept naval wing-strakes
+    -- Crisp swept naval wing-strakes + intake collars
     hull:addWing({
         rootX = hB * 0.80, rootY = -hH * 0.04, rootZ = hL * 0.16,
         span = hB * 0.62, rootChord = L * 0.44, tipChord = L * 0.18,
@@ -239,19 +297,24 @@ local function buildSecurityGeometry(hull, glow, dims)
         sweepZ = hL * 0.24, dihedralY = 0.0,
         ao = 0.92, mirror = true,
     })
+    trim:addBeveledBox({ hB * 0.88, -hH * 0.02, -hL * 0.04 }, { hB * 0.10, hH * 0.16, hL * 0.22 }, 0.04, {
+        ao = 0.72, foreScale = 0.75, mirror = true,
+    })
 
-    -- Elevated naval bridge & dorsal comms fin
+    -- Elevated naval bridge, dorsal comms fin, & sensor mast
     hull:addBeveledBox({ 0, hH * 0.72, hL * 0.06 }, { hB * 0.34, hH * 0.24, hL * 0.28 }, 0.08, {
         ao = 0.96, foreScale = 0.78,
     })
     hull:addBox({ 0, hH * 1.06, hL * 0.26 }, { hB * 0.05, hH * 0.30, hL * 0.20 }, { ao = 0.92, foreScaleY = 0.55 })
+    trim:addSensorMast({ 0, hH * 0.96, hL * 0.06 }, hH * 0.38, hB * 0.035, { ao = 0.80 })
+    trim:addVentGrille({ 0, hH * 0.58, hL * 0.56 }, { hB * 0.28, hH * 0.05, hL * 0.18 }, 3, { ao = 0.68 })
 
     -- Patrol lightbars & glowing bridge visor
     glow:addBox({ 0, hH * 0.74, -hL * 0.20 }, { hB * 0.24, hH * 0.07, hL * 0.04 })
     glow:addBox({ hB * 0.48, hH * 0.52, -hL * 0.34 }, { hB * 0.12, hH * 0.04, hL * 0.18 }, { mirror = true })
 
-    addEngine(engines, hull, glow, 0, 0, hL * 0.94, hH * 0.26, hH * 0.30, L * 0.12, false)
-    addEngine(engines, hull, glow, hB * 0.48, -hH * 0.04, hL * 0.92, hH * 0.20, hH * 0.24, L * 0.11, true)
+    addEngine(engines, trim, glow, 0, 0, hL * 0.94, hH * 0.26, hH * 0.30, L * 0.12, false)
+    addEngine(engines, trim, glow, hB * 0.48, -hH * 0.04, hL * 0.92, hH * 0.20, hH * 0.24, L * 0.11, true)
 
     return engines
 end
@@ -259,7 +322,7 @@ end
 -------------------------------------------------------------------------------
 -- 5. COMBAT DRONE (compact angular hexagonal autonomous frame + central eye)
 -------------------------------------------------------------------------------
-local function buildDroneGeometry(hull, glow, dims)
+local function buildDroneGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -283,17 +346,21 @@ local function buildDroneGeometry(hull, glow, dims)
         })
     end
 
-    -- Prominent glowing autonomous sensor eye on the nose
-    hull:addPrism({ 0, 0, -hL * 0.86 }, L * 0.08, {
-        radiusA = hH * 0.28, radiusB = hH * 0.34, sides = 8, axis = "z", ao = 0.72,
+    -- Prominent glowing autonomous sensor eye on the nose + armored collar + cooling fins
+    trim:addPrism({ 0, 0, -hL * 0.86 }, L * 0.10, {
+        radiusA = hH * 0.30, radiusB = hH * 0.36, sides = 8, axis = "z", ao = 0.68,
     })
     glow:addPrism({ 0, 0, -hL * 0.92 }, L * 0.06, {
         radiusA = hH * 0.20, radiusB = hH * 0.22, sides = 8, axis = "z",
     })
+    trim:addVentGrille({ 0, hH * 0.60, hL * 0.28 }, { hB * 0.28, hH * 0.05, hL * 0.22 }, 3, { ao = 0.66 })
+    trim:addPrism({ 0, -hH * 0.62, -hL * 0.05 }, hH * 0.18, {
+        radiusA = hB * 0.20, radiusB = hB * 0.14, sides = 8, axis = "y", ao = 0.68,
+    })
     -- Dorsal telemetry beacon
-    glow:addBox({ 0, hH * 0.66, 0 }, { hB * 0.18, hH * 0.05, hL * 0.24 })
+    glow:addBox({ 0, hH * 0.66, -hL * 0.12 }, { hB * 0.18, hH * 0.05, hL * 0.18 })
 
-    addEngine(engines, hull, glow, 0, 0, hL * 0.86, hH * 0.28, hH * 0.34, L * 0.14, false)
+    addEngine(engines, trim, glow, 0, 0, hL * 0.86, hH * 0.28, hH * 0.34, L * 0.14, false)
 
     return engines
 end
@@ -301,7 +368,7 @@ end
 -------------------------------------------------------------------------------
 -- 6. FRIGATE / CRUISER / BATTLESHIP / CAPITAL WARSHIPS (tiered naval hulls)
 -------------------------------------------------------------------------------
-local function buildWarshipGeometry(hull, glow, dims, tier)
+local function buildWarshipGeometry(hull, glow, trim, dims, tier)
     -- tier: "compact" | "medium" | "large" | "capital"
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
@@ -329,6 +396,10 @@ local function buildWarshipGeometry(hull, glow, dims, tier)
         hull:addBeveledBox({ hB * 0.40, 0, -hL * 0.72 }, { hB * 0.22, hH * 0.34, hL * 0.30 }, 0.09, {
             ao = 0.92, foreScale = 0.62, mirror = true,
         })
+        -- Armored structural ribs along the twin bow prongs
+        trim:addHullRibs({ hB * 0.40, 0, -hL * 0.70 }, { hB * 0.24, hH * 0.36, hL * 0.24 }, 3, {
+            ao = 0.70, mirror = true,
+        })
         -- Glowing spinal charge channel between the bow prongs
         glow:addBox({ 0, 0, -hL * 0.80 }, { hB * 0.08, hH * 0.08, hL * 0.20 })
     elseif tier == "compact" then
@@ -336,8 +407,14 @@ local function buildWarshipGeometry(hull, glow, dims, tier)
         hull:addBeveledBox({ 0, 0, -hL * 0.78 }, { hB * 0.98, hH * 0.30, hL * 0.20 }, 0.08, {
             ao = 0.94, foreScale = 0.86,
         })
+        trim:addHullRibs({ 0, 0, -hL * 0.78 }, { hB * 0.86, hH * 0.33, hL * 0.14 }, 4, {
+            axis = "x", ao = 0.70,
+        })
         hull:addBeveledBox({ hB * 1.06, -hH * 0.04, -hL * 0.16 }, { hB * 0.18, hH * 0.28, hL * 0.56 }, 0.06, {
             ao = 0.88, foreScale = 0.84, mirror = true,
+        })
+        trim:addHullRibs({ hB * 1.06, -hH * 0.04, -hL * 0.14 }, { hB * 0.20, hH * 0.30, hL * 0.42 }, 3, {
+            ao = 0.68, mirror = true,
         })
         glow:addBox({ hB * 0.72, hH * 0.04, -hL * 0.98 }, { hB * 0.16, hH * 0.08, hL * 0.04 }, { mirror = true })
     else -- "medium" cruiser: sharp sloped prow + swept armor fins + dorsal spine fin
@@ -352,40 +429,49 @@ local function buildWarshipGeometry(hull, glow, dims, tier)
         hull:addBox({ 0, hH * 1.14, hL * 0.52 }, { hB * 0.06, hH * 0.42, hL * 0.26 }, {
             ao = 0.90, foreScaleY = 0.45,
         })
+        trim:addSensorMast({ 0, hH * 1.42, hL * 0.22 }, hH * 0.38, hB * 0.035, { ao = 0.82 })
     end
 
     -- Stepped dorsal superstructure & command bridge citadel
     hull:addBeveledBox({ 0, hH * 0.82, hL * 0.14 }, { hB * 0.48, hH * 0.28, hL * 0.36 }, 0.10, {
         ao = 0.94, foreScale = 0.80,
     })
+    trim:addHullRibs({ 0, hH * 0.82, hL * 0.14 }, { hB * 0.50, hH * 0.16, hL * 0.28 }, 3, { ao = 0.72 })
     hull:addBeveledBox({ 0, hH * 1.18, hL * 0.22 }, { hB * 0.30, hH * 0.24, hL * 0.18 }, 0.08, {
         ao = 0.96, foreScale = 0.76,
     })
-    -- Glowing command bridge panoramic window strip
+    -- Glowing command bridge panoramic window strip + dorsal radiator louvers aft of bridge
     glow:addBox({ 0, hH * 1.20, hL * 0.04 }, { hB * 0.22, hH * 0.07, hL * 0.03 })
+    trim:addVentGrille({ 0, hH * 0.84, hL * 0.62 }, { hB * 0.36, hH * 0.06, hL * 0.16 }, 4, { ao = 0.64 })
 
-    -- Ventral keel spine
+    -- Ventral keel spine + armored keel ribs
     hull:addBeveledBox({ 0, -hH * 0.80, hL * 0.04 }, { hB * 0.36, hH * 0.24, hL * 0.46 }, 0.08, {
         ao = 0.76, foreScale = 0.72,
     })
+    trim:addHullRibs({ 0, -hH * 0.82, hL * 0.04 }, { hB * 0.38, hH * 0.20, hL * 0.36 }, 3, { ao = 0.64 })
 
-    -- Flanking lateral armor sponsons / broadside skirts
+    -- Flanking lateral armor sponsons / broadside skirts + recessed armor ribs
     if tier ~= "compact" then
         hull:addBeveledBox({ hB * 0.96, hH * 0.04, hL * 0.02 }, { hB * 0.16, hH * 0.36, hL * 0.56 }, 0.07, {
             ao = 0.88, foreScale = 0.84, aftScale = 0.88, mirror = true,
         })
+        trim:addHullRibs({ hB * 0.98, hH * 0.04, hL * 0.02 }, { hB * 0.17, hH * 0.34, hL * 0.46 }, 4, {
+            ao = 0.68, mirror = true,
+        })
+    end
+
+    -- Heavy warship comms/targeting mast on large hulls
+    if tier == "large" then
+        trim:addSensorMast({ 0, hH * 1.42, hL * 0.24 }, hH * 0.46, hB * 0.04, { ao = 0.84 })
     end
 
     -- Capital lateral hangar bay recessed lights & upper sensor mast
     if isCapital then
-        hull:addBox({ hB * 1.14, 0, -hL * 0.08 }, { hB * 0.06, hH * 0.24, hL * 0.26 }, { ao = 0.55, mirror = true })
+        trim:addBox({ hB * 1.14, 0, -hL * 0.08 }, { hB * 0.06, hH * 0.24, hL * 0.26 }, { ao = 0.55, mirror = true })
         glow:addBox({ hB * 1.18, 0, -hL * 0.08 }, { hB * 0.03, hH * 0.08, hL * 0.22 }, { mirror = true })
         -- Tall dorsal sensor & comm spire
-        hull:addPrism({ 0, hH * 1.56, hL * 0.26 }, hH * 0.52, {
-            radiusA = hB * 0.06, radiusB = hB * 0.03, sides = 6, axis = "y", ao = 0.92,
-        })
-        hull:addBox({ 0, hH * 1.66, hL * 0.26 }, { hB * 0.24, hH * 0.05, hL * 0.04 }, { ao = 0.92 })
-        glow:addBox({ 0, hH * 1.84, hL * 0.26 }, { hB * 0.05, hH * 0.05, hL * 0.04 })
+        trim:addSensorMast({ 0, hH * 1.42, hL * 0.26 }, hH * 0.60, hB * 0.055, { ao = 0.88 })
+        glow:addBox({ 0, hH * 2.04, hL * 0.26 }, { hB * 0.05, hH * 0.05, hL * 0.04 })
     end
 
     -- Stern armored engine pods + thruster bank
@@ -394,10 +480,10 @@ local function buildWarshipGeometry(hull, glow, dims, tier)
     })
 
     -- Engine bells scaled by warship tier
-    addEngine(engines, hull, glow, 0, 0, hL * 0.98, hH * 0.32, hH * 0.38, L * 0.10, false)
-    addEngine(engines, hull, glow, hB * 0.82, -hH * 0.14, hL * 0.98, hH * 0.24, hH * 0.28, L * 0.10, true)
+    addEngine(engines, trim, glow, 0, 0, hL * 0.98, hH * 0.32, hH * 0.38, L * 0.10, false)
+    addEngine(engines, trim, glow, hB * 0.82, -hH * 0.14, hL * 0.98, hH * 0.24, hH * 0.28, L * 0.10, true)
     if isHeavy then
-        addEngine(engines, hull, glow, hB * 0.44, hH * 0.22, hL * 0.96, hH * 0.20, hH * 0.24, L * 0.09, true)
+        addEngine(engines, trim, glow, hB * 0.44, hH * 0.22, hL * 0.96, hH * 0.20, hH * 0.24, L * 0.09, true)
     end
 
     return engines
@@ -406,7 +492,7 @@ end
 -------------------------------------------------------------------------------
 -- 7. OUTPOST DEFENSE PLATFORM (octagonal armored star-fortress weapons citadel)
 -------------------------------------------------------------------------------
-local function buildDefensePlatformGeometry(hull, glow, dims)
+local function buildDefensePlatformGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local R = math.max(L, B) * 0.42
     local hH = H * 0.5
@@ -420,26 +506,27 @@ local function buildDefensePlatformGeometry(hull, glow, dims)
     hull:addTorus({ 0, 0, 0 }, R * 1.02, H * 0.18, {
         minorRy = H * 0.24, ringSegs = 16, tubeSegs = 6, axis = "y", ao = 0.86,
     })
-    -- 4 heavy radial bastion arms connecting core to perimeter ring
+    -- 4 heavy radial bastion arms + dark outer sensor/shield emitter collars
     for i = 0, 3 do
         local ang = i * (math.pi * 0.5)
-        hull:addBox({ math.cos(ang) * R * 0.72, 0, math.sin(ang) * R * 0.72 },
+        local ca, sa = math.cos(ang), math.sin(ang)
+        hull:addBox({ ca * R * 0.72, 0, sa * R * 0.72 },
             { R * 0.42, hH * 0.55, R * 0.22 }, { ao = 0.88, yaw = -ang })
+        trim:addBox({ ca * R * 1.08, 0, sa * R * 1.08 },
+            { R * 0.14, hH * 0.64, R * 0.26 }, { ao = 0.72, yaw = -ang })
     end
     -- Dorsal command dome & tall targeting sensor spire
     hull:addPrism({ 0, hH * 0.76, 0 }, H * 0.36, {
         radiusA = R * 0.42, radiusB = R * 0.28, sides = 8, axis = "y", ao = 0.94,
     })
-    hull:addPrism({ 0, hH * 1.35, 0 }, H * 0.85, {
-        radiusA = R * 0.08, radiusB = R * 0.04, sides = 6, axis = "y", ao = 0.90,
-    })
+    trim:addSensorMast({ 0, hH * 1.12, 0 }, H * 0.88, R * 0.075, { ao = 0.86 })
     -- Ventral reactor core housing
-    hull:addPrism({ 0, -hH * 0.82, 0 }, H * 0.42, {
-        radiusA = R * 0.34, radiusB = R * 0.46, sides = 8, axis = "y", ao = 0.76,
+    trim:addPrism({ 0, -hH * 0.82, 0 }, H * 0.42, {
+        radiusA = R * 0.34, radiusB = R * 0.46, sides = 8, axis = "y", ao = 0.74,
     })
     -- Glowing perimeter defense beacons & reactor collar
     glow:addTorus({ 0, hH * 0.46, 0 }, R * 0.80, H * 0.04, { ringSegs = 16, tubeSegs = 4, axis = "y" })
-    glow:addPrism({ 0, hH * 1.82, 0 }, H * 0.12, { radiusA = R * 0.08, radiusB = R * 0.08, sides = 6, axis = "y" })
+    glow:addPrism({ 0, hH * 2.02, 0 }, H * 0.12, { radiusA = R * 0.08, radiusB = R * 0.08, sides = 6, axis = "y" })
 
     return engines
 end
@@ -447,7 +534,7 @@ end
 -------------------------------------------------------------------------------
 -- 8. INDUSTRIAL MINER (twin forward ore-cutter booms, dorsal ore silos)
 -------------------------------------------------------------------------------
-local function buildMinerGeometry(hull, glow, dims)
+local function buildMinerGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
@@ -459,6 +546,9 @@ local function buildMinerGeometry(hull, glow, dims)
     hull:addBeveledBox({ hB * 0.62, -hH * 0.06, -hL * 0.56 }, { hB * 0.22, hH * 0.32, hL * 0.46 }, 0.08, {
         ao = 0.90, foreScale = 0.72, mirror = true,
     })
+    trim:addHullRibs({ hB * 0.62, -hH * 0.06, -hL * 0.52 }, { hB * 0.25, hH * 0.35, hL * 0.32 }, 3, {
+        ao = 0.68, mirror = true,
+    })
     -- Glowing yellow-amber floodlights & cutter emitters on boom tips
     glow:addBox({ hB * 0.62, -hH * 0.06, -hL * 1.02 }, { hB * 0.12, hH * 0.14, hL * 0.04 }, { mirror = true })
 
@@ -468,19 +558,24 @@ local function buildMinerGeometry(hull, glow, dims)
     })
     glow:addBox({ 0, hH * 0.70, -hL * 0.48 }, { hB * 0.32, hH * 0.10, hL * 0.04 })
 
-    -- Twin dorsal cylindrical ore-hopper silos
+    -- Twin dorsal cylindrical ore-hopper silos + dark retaining band collars
     hull:addPrism({ hB * 0.42, hH * 0.68, hL * 0.38 }, L * 0.34, {
         radiusA = hB * 0.28, radiusB = hB * 0.28, sides = 8, axis = "z", ao = 0.86, mirror = true,
     })
+    for _, oz in ipairs({ hL * 0.24, hL * 0.52 }) do
+        trim:addPrism({ hB * 0.42, hH * 0.68, oz }, L * 0.05, {
+            radiusA = hB * 0.31, radiusB = hB * 0.31, sides = 8, axis = "z", ao = 0.68, mirror = true,
+        })
+    end
     -- Industrial roll-cage gantry bars
-    hull:addStrut({ -hB * 0.78, hH * 0.55, -hL * 0.45 }, { -hB * 0.78, hH * 0.55, hL * 0.68 },
+    trim:addStrut({ -hB * 0.78, hH * 0.55, -hL * 0.45 }, { -hB * 0.78, hH * 0.55, hL * 0.68 },
         hB * 0.05, { ao = 0.72, mirror = true })
 
     -- Twin heavy industrial stern thruster pods
     hull:addBeveledBox({ hB * 0.64, -hH * 0.08, hL * 0.72 }, { hB * 0.28, hH * 0.36, hL * 0.22 }, 0.08, {
         ao = 0.80, mirror = true,
     })
-    addEngine(engines, hull, glow, hB * 0.64, -hH * 0.08, hL * 0.96, hH * 0.28, hH * 0.34, L * 0.12, true)
+    addEngine(engines, trim, glow, hB * 0.64, -hH * 0.08, hL * 0.96, hH * 0.28, hH * 0.34, L * 0.12, true)
 
     return engines
 end
@@ -488,18 +583,19 @@ end
 -------------------------------------------------------------------------------
 -- 9. TRADER / CARGO FREIGHTER (central spine + 6 modular shipping container pods)
 -------------------------------------------------------------------------------
-local function buildTraderGeometry(hull, glow, dims, isSmuggler)
+local function buildTraderGeometry(hull, glow, trim, dims, isSmuggler)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
 
-    -- Long reinforced central structural spine
-    hull:addBeveledBox({ 0, 0, 0 }, { hB * 0.34, hH * 0.44, hL * 0.86 }, 0.08, { ao = 0.84 })
+    -- Long reinforced central structural spine (dark gunmetal truss core)
+    trim:addBeveledBox({ 0, 0, 0 }, { hB * 0.34, hH * 0.44, hL * 0.86 }, 0.08, { ao = 0.78 })
 
-    -- Forward armored command bridge prow
+    -- Forward armored command bridge prow + comms antenna
     hull:addBeveledBox({ 0, hH * 0.24, -hL * 0.78 }, { hB * 0.54, hH * 0.42, hL * 0.24 }, 0.10, {
         ao = 0.94, foreScale = 0.78,
     })
+    trim:addSensorMast({ hB * 0.26, hH * 0.66, -hL * 0.72 }, hH * 0.48, hB * 0.035, { ao = 0.78 })
     glow:addBox({ 0, hH * 0.32, -hL * 1.00 }, { hB * 0.36, hH * 0.09, hL * 0.04 })
 
     -- Modular shipping containers strapped along both sides of the spine
@@ -509,18 +605,21 @@ local function buildTraderGeometry(hull, glow, dims, isSmuggler)
         hull:addBeveledBox({ hB * 0.66, 0, rz }, { hB * 0.32, hH * 0.44, podHalfZ }, 0.08, {
             ao = 0.90, mirror = true,
         })
-        -- Structural clamp straps
-        hull:addBox({ hB * 0.66, 0, rz }, { hB * 0.35, hH * 0.47, podHalfZ * 0.18 }, { ao = 0.72, mirror = true })
+        -- Structural clamp straps & corner ribs on dark trim
+        trim:addHullRibs({ hB * 0.66, 0, rz }, { hB * 0.35, hH * 0.47, podHalfZ * 0.88 }, 2, {
+            ao = 0.68, mirror = true,
+        })
     end
 
     -- Navigation strobe strips on outer cargo frame
     glow:addBox({ hB * 1.00, hH * 0.28, -hL * 0.36 }, { hB * 0.03, hH * 0.05, hL * 0.10 }, { mirror = true })
     glow:addBox({ hB * 1.00, hH * 0.28,  hL * 0.44 }, { hB * 0.03, hH * 0.05, hL * 0.10 }, { mirror = true })
 
-    -- Heavy aft pusher engine bulkhead
+    -- Heavy aft pusher engine bulkhead + dorsal radiator vent
     hull:addBeveledBox({ 0, 0, hL * 0.80 }, { hB * 0.84, hH * 0.56, hL * 0.16 }, 0.09, { ao = 0.82 })
-    addEngine(engines, hull, glow, hB * 0.52, 0, hL * 0.98, hH * 0.30, hH * 0.36, L * 0.12, true)
-    addEngine(engines, hull, glow, 0, -hH * 0.12, hL * 0.98, hH * 0.22, hH * 0.26, L * 0.10, false)
+    trim:addVentGrille({ 0, hH * 0.56, hL * 0.80 }, { hB * 0.44, hH * 0.06, hL * 0.10 }, 3, { ao = 0.66 })
+    addEngine(engines, trim, glow, hB * 0.52, 0, hL * 0.98, hH * 0.30, hH * 0.36, L * 0.12, true)
+    addEngine(engines, trim, glow, 0, -hH * 0.12, hL * 0.98, hH * 0.22, hH * 0.26, L * 0.10, false)
 
     return engines
 end
@@ -528,31 +627,35 @@ end
 -------------------------------------------------------------------------------
 -- 10. WORKER / ORBITAL UTILITY TUG (compact bumper tug + dorsal beacon mast)
 -------------------------------------------------------------------------------
-local function buildWorkerGeometry(hull, glow, dims)
+local function buildWorkerGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}
 
     -- Compact boxy orbital tug chassis
     hull:addBeveledBox({ 0, 0, 0 }, { hB * 0.76, hH * 0.66, hL * 0.66 }, 0.12, { ao = 0.90 })
-    -- Reinforced forward pusher bumper bars
-    hull:addBox({ 0, -hH * 0.16, -hL * 0.78 }, { hB * 0.86, hH * 0.22, hL * 0.14 }, { ao = 0.82 })
-    hull:addBox({ hB * 0.56, 0, -hL * 0.66 }, { hB * 0.14, hH * 0.48, hL * 0.14 }, { ao = 0.80, mirror = true })
+    -- Reinforced forward pusher bumper bars on dark trim
+    trim:addBox({ 0, -hH * 0.16, -hL * 0.78 }, { hB * 0.86, hH * 0.22, hL * 0.14 }, { ao = 0.74 })
+    trim:addBox({ hB * 0.56, 0, -hL * 0.66 }, { hB * 0.14, hH * 0.48, hL * 0.14 }, { ao = 0.74, mirror = true })
+    trim:addVentGrille({ 0, hH * 0.68, hL * 0.32 }, { hB * 0.38, hH * 0.06, hL * 0.18 }, 3, { ao = 0.68 })
     -- Panoramic work cab window
     glow:addBox({ 0, hH * 0.28, -hL * 0.68 }, { hB * 0.48, hH * 0.18, hL * 0.04 })
     -- Dorsal utility beacon mast
-    hull:addPrism({ 0, hH * 0.92, hL * 0.12 }, hH * 0.56, {
-        radiusA = hB * 0.08, radiusB = hB * 0.06, sides = 6, axis = "y", ao = 0.84,
+    trim:addPrism({ 0, hH * 0.92, hL * 0.12 }, hH * 0.56, {
+        radiusA = hB * 0.08, radiusB = hB * 0.06, sides = 6, axis = "y", ao = 0.80,
     })
     glow:addPrism({ 0, hH * 1.24, hL * 0.12 }, hH * 0.14, {
         radiusA = hB * 0.10, radiusB = hB * 0.10, sides = 6, axis = "y",
     })
-    -- Side thruster pods
+    -- Side thruster pods + retaining collar
     hull:addPrism({ hB * 0.92, 0, hL * 0.18 }, L * 0.46, {
         radiusA = hH * 0.30, radiusB = hH * 0.34, sides = 8, axis = "z", ao = 0.82, mirror = true,
     })
-    addEngine(engines, hull, glow, hB * 0.92, 0, hL * 0.68, hH * 0.24, hH * 0.28, L * 0.12, true)
-    addEngine(engines, hull, glow, 0, 0, hL * 0.74, hH * 0.24, hH * 0.28, L * 0.12, false)
+    trim:addPrism({ hB * 0.92, 0, hL * 0.18 }, L * 0.12, {
+        radiusA = hH * 0.36, radiusB = hH * 0.36, sides = 8, axis = "z", ao = 0.68, mirror = true,
+    })
+    addEngine(engines, trim, glow, hB * 0.92, 0, hL * 0.68, hH * 0.24, hH * 0.28, L * 0.12, true)
+    addEngine(engines, trim, glow, 0, 0, hL * 0.74, hH * 0.24, hH * 0.28, L * 0.12, false)
 
     return engines
 end
@@ -561,50 +664,55 @@ end
 -- Dispatchers
 -------------------------------------------------------------------------------
 
---- Build hull + glow geometry into existing `hull` and `glow` MeshBuilders for
---- any named archetype (called by `CapitalHullGenerator` as well as standalone
---- ship builders).
+--- Build hull + glow (+ optional dark trim) geometry into existing MeshBuilders
+--- for any named archetype (called by `CapitalHullGenerator` as well as
+--- standalone ship builders).
 ---@param archetype string
 ---@param hull MeshBuilder
 ---@param glow MeshBuilder
 ---@param dims table { length, beam, height }
 ---@param rng RNG|nil
+---@param trim MeshBuilder|nil
 ---@return table[] engines
-function ShipModels.emitArchetype(archetype, hull, glow, dims, rng)
+function ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
+    local t = trim or hull
     if archetype == "solo" or archetype == "fighter" then
-        return buildSoloGeometry(hull, glow, dims, rng)
+        return buildSoloGeometry(hull, glow, t, dims, rng)
     elseif archetype == "pirateScout" then
-        return buildPirateGeometry(hull, glow, dims, true)
+        return buildPirateGeometry(hull, glow, t, dims, true)
     elseif archetype == "pirate" then
-        return buildPirateGeometry(hull, glow, dims, false)
+        return buildPirateGeometry(hull, glow, t, dims, false)
     elseif archetype == "security" then
-        return buildSecurityGeometry(hull, glow, dims)
+        return buildSecurityGeometry(hull, glow, t, dims)
     elseif archetype == "drone" then
-        return buildDroneGeometry(hull, glow, dims)
+        return buildDroneGeometry(hull, glow, t, dims)
     elseif archetype == "defensePlatform" then
-        return buildDefensePlatformGeometry(hull, glow, dims)
+        return buildDefensePlatformGeometry(hull, glow, t, dims)
     elseif archetype == "compact" or archetype == "medium" or archetype == "large" or archetype == "capital" then
-        return buildWarshipGeometry(hull, glow, dims, archetype)
+        return buildWarshipGeometry(hull, glow, t, dims, archetype)
     elseif archetype == "miner" then
-        return buildMinerGeometry(hull, glow, dims)
+        return buildMinerGeometry(hull, glow, t, dims)
     elseif archetype == "trader" then
-        return buildTraderGeometry(hull, glow, dims, false)
+        return buildTraderGeometry(hull, glow, t, dims, false)
     elseif archetype == "pirateMerchant" then
-        return buildTraderGeometry(hull, glow, dims, true)
+        return buildTraderGeometry(hull, glow, t, dims, true)
     elseif archetype == "worker" then
-        return buildWorkerGeometry(hull, glow, dims)
+        return buildWorkerGeometry(hull, glow, t, dims)
     else
         -- Default armed gunship / mercenary / small hull
-        return buildSmallGunshipGeometry(hull, glow, dims, rng)
+        return buildSmallGunshipGeometry(hull, glow, t, dims, rng)
     end
 end
 
---- Build materials for a ship's `{ hull, glow }` pair given archetype & faction.
+--- Build materials for a ship's `{ hull, glow, trim }` set given archetype & faction.
 function ShipModels.materialsFor(archetype, faction, customMaterial)
     local pal = paletteFor(archetype, faction)
-    local hullMat = customMaterial or MeshBuilder.metalMaterial(pal.paint, { 0.18, 2.4, 0.45, 0.0 })
+    local hullTex = ARCHETYPE_TEX[archetype] or pal.hullTex or "01"
+    local trimTex = pal.trimTex or (hullTex == "03" and "01" or "03")
+    local hullMat = customMaterial or MeshBuilder.metalMaterial(pal.paint, { 0.22, 2.4, 0.35, 0.12 }, hullTex)
     local glowMat = MeshBuilder.emissiveMaterial(pal.glow[1], pal.glow[2], pal.glow[3])
-    return hullMat, glowMat, pal
+    local trimMat = MeshBuilder.trimMaterial(trimTex)
+    return hullMat, glowMat, pal, trimMat
 end
 
 --- Recommended default dimensions for each ship archetype.
@@ -644,11 +752,13 @@ function ShipModels.build(seed, archetype, opts)
     local dims = opts.dimensions or ShipModels.defaultDimensions(archetype)
     local hull = MeshBuilder.new()
     local glow = MeshBuilder.new()
-    local engines = ShipModels.emitArchetype(archetype, hull, glow, dims, rng)
+    local trim = MeshBuilder.new()
+    local engines = ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
     local hullMesh = hull:getMesh()
-    local hullMat, glowMat = ShipModels.materialsFor(archetype, opts.faction, opts.material)
+    local hullMat, glowMat, _, trimMat = ShipModels.materialsFor(archetype, opts.faction, opts.material)
     local meshes = MeshBuilder.assemble({
         { mesh = hullMesh, material = hullMat },
+        { mesh = trim,     material = trimMat },
         { mesh = glow,     material = glowMat },
     })
     return {

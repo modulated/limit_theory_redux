@@ -383,18 +383,29 @@ function Meridian:updateScans(dt)
         LootSystem.describe(taken)), { 1.0, 0.4, 0.3 })
 end
 
+--- Deterministic check for whether the current system spawns a pirate hideout
+--- on its last station (`docks[#docks]`). Shared between station model
+--- generation (`WorldAndScene`) and hideout marking (`markHideout`).
+---@param stationCount integer
+---@return boolean
+function Meridian:systemHasHideout(stationCount)
+    local cfg = Config.game.hideouts
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local _, hostility = self:currentHostility()
+    if not system or (hostility or 0) < cfg.minHostility or (stationCount or 0) < 2 then
+        return false
+    end
+    local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
+    local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
+    return roll < cfg.chance
+end
+
 --- A dangerous system's pirate hideout (Config.game.hideouts): one of its
 --- stations, picked from the system's seed, so it is the same one every
 --- visit. It passes for an ordinary station until revealed.
 ---@param docks table[] this system's stations' docks
 function Meridian:markHideout(docks)
-    local cfg = Config.game.hideouts
-    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
-    local _, hostility = self:currentHostility()
-    if not system or (hostility or 0) < cfg.minHostility or #docks < 2 then return end
-    local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
-    local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
-    if roll >= cfg.chance then return end
+    if not self:systemHasHideout(#docks) then return end
     local dock = docks[#docks]
     dock.faction = Factions.Pirate
     dock.hideout = true

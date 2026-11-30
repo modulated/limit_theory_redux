@@ -696,24 +696,125 @@ function MeshBuilder:addDish(center, radius, depth, opts)
     })
 end
 
+--- Add evenly spaced raised armor ribs / structural bulkhead bands along `axis` ("z", "x", or "y").
+function MeshBuilder:addHullRibs(center, half, count, opts)
+    opts = opts or {}
+    local n = max(1, count or 3)
+    local cx, cy, cz = center[1], center[2], center[3]
+    local hx, hy, hz = half[1], half[2], half[3]
+    local axis = opts.axis or "z"
+    local ribThick = opts.ribThick or 0.16
+    local ao = opts.ao or 0.74
+    local mirror = opts.mirror == true
+
+    for i = 0, n - 1 do
+        local t = (n == 1) and 0 or ((i / (n - 1)) * 2 - 1)
+        if axis == "x" then
+            local rx = cx + t * hx * 0.72
+            self:addBox({ rx, cy, cz }, { hx * ribThick / n, hy, hz }, { ao = ao, mirror = mirror })
+        elseif axis == "y" then
+            local ry = cy + t * hy * 0.72
+            self:addBox({ cx, ry, cz }, { hx, hy * ribThick / n, hz }, { ao = ao, mirror = mirror })
+        else
+            local rz = cz + t * hz * 0.72
+            self:addBox({ cx, cy, rz }, { hx, hy, hz * ribThick / n }, { ao = ao, mirror = mirror })
+        end
+    end
+end
+
+--- Add a recessed radiator / intake vent housing with angled louver slats.
+function MeshBuilder:addVentGrille(center, half, louvers, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local hx, hy, hz = half[1], half[2], half[3]
+    local n = max(2, louvers or 3)
+    local ao = opts.ao or 0.64
+    local mirror = opts.mirror == true
+    -- Outer dark frame
+    self:addBox({ cx, cy, cz }, { hx, hy, hz }, { ao = ao * 0.72, mirror = mirror })
+    -- Raised louver slats along Z
+    for i = 0, n - 1 do
+        local t = ((i + 0.5) / n) * 2 - 1
+        local sz = cz + t * hz * 0.78
+        self:addBox({ cx, cy + hy * 0.65, sz }, { hx * 0.88, hy * 0.55, hz * (0.28 / n) }, {
+            ao = ao * 1.15, pitch = 0.22, mirror = mirror,
+        })
+    end
+end
+
+--- Add a stepped dorsal communications / sensor mast with cross-bar dipole arms.
+function MeshBuilder:addSensorMast(basePos, height, radius, opts)
+    opts = opts or {}
+    local bx, by, bz = basePos[1], basePos[2], basePos[3]
+    local r = radius or 0.05
+    local h = height or 0.45
+    local ao = opts.ao or 0.80
+    local mirror = opts.mirror == true
+    -- Pedestal collar
+    self:addPrism({ bx, by + h * 0.12, bz }, h * 0.24, {
+        radiusA = r * 1.55, radiusB = r * 1.15, sides = 6, axis = "y", ao = ao * 0.90, mirror = mirror,
+    })
+    -- Tapered mast shaft
+    self:addPrism({ bx, by + h * 0.60, bz }, h * 0.80, {
+        radiusA = r, radiusB = r * 0.42, sides = 6, axis = "y", ao = ao, mirror = mirror,
+    })
+    -- Dipole crossbar arms
+    if opts.crossbar ~= false then
+        self:addBox({ bx, by + h * 0.68, bz }, { r * 4.2, r * 0.55, r * 0.55 }, { ao = ao * 1.05, mirror = mirror })
+        self:addBox({ bx, by + h * 0.86, bz }, { r * 2.4, r * 0.45, r * 0.45 }, { ao = ao * 1.05, mirror = mirror })
+    end
+end
+
 -------------------------------------------------------------------------------
 -- Material helpers (safe in headless tests when Materials is stubbed)
 
---- Create a `Materials.Metal` instance with optional safe hull paint markings.
---- Note: `paintScale` is clamped >= 0.5 so `metal.glsl`'s `1.0 / paintScale`
---- never divides by zero.
+local METAL_TEXTURE_SETS = {
+    ["01"]       = { d = "metal/01_d",       n = "metal/01_n", s = "metal/01_s" },
+    ["02_gray"]  = { d = "metal/02_d_gray",  n = "metal/02_n", s = "metal/02_s" },
+    ["02_green"] = { d = "metal/02_d_green", n = "metal/02_n", s = "metal/02_s" },
+    ["02_tan"]   = { d = "metal/02_d",       n = "metal/02_n", s = "metal/02_s" },
+    ["03"]       = { d = "metal/03_d",       n = "metal/03_n", s = "metal/03_s" },
+}
+
+local function applyMetalTextureSet(mat, texSet)
+    local set = texSet and METAL_TEXTURE_SETS[texSet]
+    if not set or texSet == "01" then return false end
+    if not mat or not mat.setTexture then return false end
+    local texCache = Cache
+    if not texCache or not texCache.Texture then
+        local ok, mod = pcall(require, "Render.Cache")
+        if ok and mod and mod.Texture then texCache = mod end
+    end
+    if not texCache or not texCache.Texture then return false end
+    local okD, td = pcall(texCache.Texture, set.d)
+    local okN, tn = pcall(texCache.Texture, set.n)
+    local okS, ts = pcall(texCache.Texture, set.s)
+    if okD and okN and okS and td and tn and ts then
+        mat:setTexture("texDiffuse", td)
+        mat:setTexture("texNormal", tn)
+        mat:setTexture("texSpec", ts)
+        return true
+    end
+    return false
+end
+
+--- Create a `Materials.Metal` instance with optional hull paint markings and
+--- texture set selection (`"01"`, `"02_gray"`, `"02_green"`, `"02_tan"`, `"03"`).
+--- Note: `paintScale` is clamped >= 0.5 so `metal.glsl` never divides by zero.
 ---@param paintColor table|nil { r, g, b, weight? }
 ---@param paintAttrib table|nil { gloss?, scale?, shape?, phase? }
+---@param texSet string|nil
 ---@return Material
-function MeshBuilder.metalMaterial(paintColor, paintAttrib)
+function MeshBuilder.metalMaterial(paintColor, paintAttrib, texSet)
     local Materials = require("Shared.Registries.Materials")
     local mat = Materials.Metal and Materials.Metal:instance()
         or Materials.DebugColor:instance()
+    local dirty = applyMetalTextureSet(mat, texSet)
     if mat and mat.params and paintColor then
         local p = mat:params()
         if p and p.paintColor and p.paintAttrib then
             local a = paintAttrib or {}
-            p.paintAttrib.x = a[1] or 0.18
+            p.paintAttrib.x = a[1] or 0.22
             p.paintAttrib.y = max(0.5, a[2] or 2.2)
             p.paintAttrib.z = a[3] or 0.45
             p.paintAttrib.w = a[4] or 0.0
@@ -721,10 +822,24 @@ function MeshBuilder.metalMaterial(paintColor, paintAttrib)
             p.paintColor.y = paintColor[2] or 0.65
             p.paintColor.z = paintColor[3] or 0.85
             p.paintColor.w = paintColor[4] or 0.65
-            mat:commit()
+            dirty = true
         end
     end
+    if dirty and mat and mat.commit then
+        mat:commit()
+    end
     return mat
+end
+
+--- Create a contrasting darker structural/gunmetal trim `Materials.Metal`
+--- instance (defaults to heavy dark layered `"03"` plating) for engine shrouds,
+--- structural trusses, gun barrels, vents, and hull greebles.
+---@param texSet string|nil
+---@param tintColor table|nil { r, g, b, weight? }
+---@return Material
+function MeshBuilder.trimMaterial(texSet, tintColor)
+    local paint = tintColor or { 0.18, 0.21, 0.26, 0.35 }
+    return MeshBuilder.metalMaterial(paint, { 0.42, 3.5, 0.5, 0.35 }, texSet or "03")
 end
 
 --- Create an unlit emissive accent material (`Materials.DebugColor`).
