@@ -455,6 +455,8 @@ Config.game = {
         contrabandSell = 0.85,
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
+        -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
+        fittings       = { "Smuggler's Hold", "Smuggler's Hold, Large" },
         bribeFactor    = 2.0,
         -- `procure`: the parts of the pirate ships the hideout is rebuilding
         -- (gun-running), else what its lines are short of

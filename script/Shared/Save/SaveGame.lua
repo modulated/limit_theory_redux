@@ -90,7 +90,15 @@ local function stockOut(stock)
     for itemId, n in pairs(stock.units or {}) do
         if n and n > 0 then units[itemId] = n end
     end
-    return { units = units, capacity = stock.capacity }
+    -- Stolen goods: the hot lots, by item
+    local hot
+    for itemId, lots in pairs(stock.hot or {}) do
+        hot = hot or {}
+        local list = {}
+        for i, lot in ipairs(lots) do list[i] = { units = lot.units, cools = lot.coolsAt } end
+        hot[itemId] = list
+    end
+    return { units = units, capacity = stock.capacity, hot = hot }
 end
 
 ---@param saved table|nil
@@ -99,6 +107,12 @@ end
 local function stockIn(saved, capacity)
     local stock = StockComponent(saved and saved.capacity or capacity)
     for itemId, n in pairs(saved and saved.units or {}) do stock.units[itemId] = n end
+    for itemId, lots in pairs(saved and saved.hot or {}) do
+        for _, lot in ipairs(lots) do
+            local units, cools = tonumber(lot.units), tonumber(lot.cools)
+            if units and cools then stock:addHot(tonumber(itemId) or itemId, units, cools) end
+        end
+    end
     return stock
 end
 
@@ -236,7 +250,6 @@ function SaveGame.capture(game)
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
-        stolen = require("Modules.Economy.Managers.StolenGoods"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
         blueprints = require("Modules.Economy.Managers.PlayerBlueprints"):save(),
         salvageSites = require("Modules.Exploration.Managers.SalvageSites"):save(),
@@ -318,11 +331,12 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Exploration.Managers.UnstableAnomalies"):restore(state.unstableAnomalies)
     require("Modules.Progression.ProfessionTracks"):restore(state.professions)
     require("Modules.NPC.Wanted"):restore(state.wanted)
-    require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
     if state.cargo then
         PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)
     end
+    -- An older save's stolen goods, kept apart: into the hold's lots
+    require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
     if state.fleet and state.fleet.ships then
         PlayerFleet.ships = {}
         for id, ship in pairs(state.fleet.ships) do PlayerFleet.ships[tonumber(id) or id] = copy(ship) end

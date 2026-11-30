@@ -174,7 +174,6 @@ function Meridian:resetGalaxy()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
-    StolenGoods:reset()
     self.revengeTimer = nil
     MarketSystem:resetParked()
     -- Which factions the player chose to turn against: asked afresh each game

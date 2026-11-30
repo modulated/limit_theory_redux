@@ -79,8 +79,8 @@ function Shared.lawfulLimit(itemId, units)
     end
     local key = Shared.stationKey()
     local hangar = key and PlayerFactories:hangar(key)
-    local have = hangar and hangar:count(itemId) or 0
-    local ok = math.min(units, StolenGoods:sellable(itemId, have, Shared.game().simTime or 0))
+    -- Only the clean units: the hot ones stay hot whatever else is held
+    local ok = math.min(units, StolenGoods.sellable(hangar, itemId, Shared.game().simTime or 0))
     if ok < units then
         return ok, fenceHere and "stolen goods are hot: sell them to the fence" or "stolen goods are hot: only a pirate fence buys them"
     end
@@ -184,9 +184,8 @@ end
 --- Move goods between two stores; says what happened
 function Shared.move(item, from, to, units, what)
     if units < 1 then return end
-    local taken = from:remove(item.id, units)
-    local put = to:add(item.id, taken)
-    if put < taken then from:add(item.id, taken - put) end
+    -- Stolen goods go first and stay hot where they go
+    local put = from:moveTo(to, item.id, units, Shared.game().simTime or 0)
     if put > 0 then
         Shared.notify(string.format("Moved %d %s %s", put, item.displayName, what))
     else

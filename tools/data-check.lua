@@ -167,8 +167,8 @@ for _, role in ipairs(LootData.roles()) do
 end
 
 for _, f in ipairs(Fittings:getAll()) do
-    -- (a bounty prize is won, not made)
-    if not made[f.itemId] and not f.prize then
+    -- (a bounty prize is won, a black-market fitting bought from a fence: not made)
+    if not made[f.itemId] and not f.prize and not f.blackMarket then
         problem("module %d (%s): no recipe makes %s", f.id, f.displayName, Items:getDefinition(f.itemId).displayName)
     end
 end

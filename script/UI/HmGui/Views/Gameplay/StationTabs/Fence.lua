@@ -21,13 +21,21 @@ local StationTabs = {}
 -- The fence (a pirate hideout): stolen goods and contraband bought at a
 -- cut, contraband sold, and the law paid off.
 
-local function fenceSell(itemId, units, price, hot, key)
-    local hold = PlayerCargo:get()
-    local hangar = key and PlayerFactories:hangar(key)
-    local taken = hold:remove(itemId, units)
-    if taken < units and hangar then taken = taken + hangar:remove(itemId, units - taken) end
+--- Sell the fence every illegal unit of an item in the hold and the hangar
+--- here: all of a contraband, only the hot units of anything else.
+local function fenceSell(itemId, price, contraband, key, now)
+    local taken = 0
+    for _, store in ipairs({ PlayerCargo:get(), key and PlayerFactories:hangar(key) or false }) do
+        if store then
+            if contraband then
+                taken = taken + store:remove(itemId, store:count(itemId))
+            else
+                local _, hotTaken = store:removeHotFirst(itemId, store:hotCount(itemId, now), now)
+                taken = taken + hotTaken
+            end
+        end
+    end
     if taken <= 0 then return end
-    if hot then StolenGoods:consume(itemId, taken) end
     local credits = math.floor(taken * price)
     PlayerWallet:add(credits, "Fence")
     local def = Items:getDefinition(itemId)
@@ -55,7 +63,8 @@ function StationTabs.fence(station, W, H)
                 seen[id] = true
                 local have = hold:count(id) + (hangar and hangar:count(id) or 0)
                 local contraband = StolenGoods.isContraband(id)
-                local units = contraband and have or math.min(have, StolenGoods:hot(id, now))
+                local units = contraband and have
+                    or (StolenGoods.hot(hold, id, now) + StolenGoods.hot(hangar, id, now))
                 if units > 0 then
                     local base = r.item.startEquilibriumPrice or Config.game.trade.defaultPrice
                     rows[#rows + 1] = { item = r.item, units = units, contraband = contraband,
@@ -67,7 +76,7 @@ function StationTabs.fence(station, W, H)
     table.sort(rows, function(a, b) return a.item.id < b.item.id end)
 
     StationFrame.panel(leftW, H)
-    StationFrame.titleBar("THE FENCE", string.format("stolen goods at %d%%  Â·  contraband at %d%%",
+    StationFrame.titleBar("THE FENCE", string.format("stolen goods at %d%%  ·  contraband at %d%%",
         math.floor(cfgH.fenceRate * 100), math.floor(cfgH.contrabandSell * 100)))
     local nameW = leftW - 40 - 90 - 110 - 130 - 130 - 40
     StationFrame.columns({ { nameW, "GOODS" }, { 90, "UNITS", RIGHT }, { 110, "EACH", RIGHT }, { 130, "TOTAL", RIGHT },
@@ -93,7 +102,7 @@ function StationTabs.fence(station, W, H)
         Gui:setFixedWidth(px(130))
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         if button("SELL ALL", { height = 30, size = 11, pad = 10, kind = "primary" }) then
-            fenceSell(r.item.id, r.units, r.price, not r.contraband, key)
+            fenceSell(r.item.id, r.price, r.contraband, key, now)
         end
         Gui:endContainer()
         StationFrame.endRow()
@@ -112,9 +121,14 @@ function StationTabs.fence(station, W, H)
         if StolenGoods.isContraband(def.id) then goods[#goods + 1] = def end
     end
     table.sort(goods, function(a, b) return a.id < b.id end)
+    local fittings = {}
+    for _, name in ipairs(cfgH.fittings or {}) do
+        local def = Items:getByName(name)
+        if def then fittings[#fittings + 1] = def end
+    end
     local buyH = math.max(220, math.floor(H * 0.5))
     StationFrame.panel(rightW, buyH)
-    StationFrame.titleBar("CONTRABAND", "into your hold  Â·  a scan takes it", nil, 17)
+    StationFrame.titleBar("UNDER THE COUNTER", "contraband into your hold  ·  fittings into your hangar", nil, 17)
     Gui:beginVerticalContainer()
     Gui:setPadding(px(16), px(10))
     Gui:setSpacing(px(8))
@@ -124,7 +138,7 @@ function StationTabs.fence(station, W, H)
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:setSpacing(px(10))
         StationFrame.twoLine(rightW - 32 - 110 - 150 - 20, clip(def.displayName, 24),
-            string.format("%s t a unit  Â·  you hold %d", grouped(def.mass or 1), hold:count(def.id)))
+            string.format("%s t a unit  ·  you hold %d", grouped(def.mass or 1), hold:count(def.id)))
         cell(110, grouped(price) .. " CR", F.MONO, 14, C.AMBER, RIGHT)
         for _, n in ipairs({ 1, 5 }) do
             if button("BUY " .. n, { height = 30, size = 11, pad = 8 }) then
@@ -137,6 +151,23 @@ function StationTabs.fence(station, W, H)
                     hold:add(def.id, n)
                     notify(string.format("Bought %d %s: in your hold.", n, def.displayName))
                 end
+            end
+        end
+        Gui:endContainer()
+    end
+    -- Smugglers' fittings: into the hangar, to fit on the SHIP FITTING tab
+    for _, def in ipairs(fittings) do
+        local price = def.startEquilibriumPrice or 5000
+        Gui:beginHorizontalContainer()
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:setSpacing(px(10))
+        StationFrame.twoLine(rightW - 32 - 110 - 110 - 10, clip(def.displayName, 26),
+            string.format("a module  ·  in your hangar %d", hangar and hangar:count(def.id) or 0))
+        cell(110, grouped(price) .. " CR", F.MONO, 14, C.AMBER, RIGHT)
+        if button("BUY", { height = 30, size = 11, pad = 8, enabled = hangar ~= nil and PlayerWallet:has(price) }) then
+            if hangar and PlayerWallet:remove(price, def.displayName) then
+                hangar:add(def.id, 1)
+                notify(string.format("%s bought: in your hangar here. Fit it on the SHIP FITTING tab.", def.displayName))
             end
         end
         Gui:endContainer()

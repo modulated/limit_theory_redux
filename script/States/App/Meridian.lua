@@ -1194,7 +1194,7 @@ function Meridian:onStateSim(data)
     if not self.playerDead then AbilitySystem:update(self.playerShip, dt) end
     self:updateRevenge(dt)
     self:updateWanted(dt)
-    StolenGoods:update(self.simTime or 0)
+    -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     -- Contracts run out; targets elsewhere may move on
     for _, m in ipairs(BountyBoard:update(self, dt)) do self:notify(m.text, m.color) end

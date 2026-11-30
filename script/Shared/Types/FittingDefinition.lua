@@ -57,6 +57,7 @@ FittingDefinition.Stat = {
     SignatureRange = "signatureRange",       -- scale: how far off a ship's signature shows (sensors)
     SignatureAccuracy = "signatureAccuracy", -- scale: how closely a signature is placed (sensors)
     JumpRange = "jumpRange", -- add: how far the jump drive reaches, in shares of the galaxy's radius
+    HiddenCargo = "hiddenCargo", -- add: tonnes of illegal cargo a security scan cannot see (smuggler's hold)
 }
 
 ---@param args table
@@ -81,6 +82,8 @@ function FittingDefinition.new(args)
     -- A bounty prize: won from bounty targets or bought with commendations,
     -- made by no recipe
     self.prize = args.prize == true
+    -- Sold only by pirate fences, made by no recipe (the smuggler's holds)
+    self.blackMarket = args.blackMarket == true
     return self
 end
 

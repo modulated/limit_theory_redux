@@ -512,14 +512,16 @@ function StationTabs.market(station, W, H)
         12, C.DIM)
     -- Stolen or contraband: what a lawful market here makes of it
     local now = game().simTime or 0
-    local hot = StolenGoods:hot(item.id, now)
+    local hot = StolenGoods.hot(store, item.id, now) + StolenGoods.hot(hold, item.id, now)
     if StolenGoods.isContraband(item.id) or hot > 0 then
         local text
         if StolenGoods.isContraband(item.id) then
             text = "CONTRABAND. No lawful market buys it, and a security scan confiscates it from your hold."
         else
-            local left = math.max(0, (StolenGoods:coolsAt(item.id) or now) - now)
-            text = string.format("%d HOT (stolen). %s Cools in %d:%02d; a scan confiscates it from your hold.", hot,
+            local cools = math.max(StolenGoods.coolsAt(store, item.id, now) or now, StolenGoods.coolsAt(hold, item.id, now) or now)
+            local left = math.max(0, cools - now)
+            text = string.format("%d HOT (stolen): %d in the hangar, %d in the hold. %s Cools in %d:%02d; a scan "
+                .. "confiscates it from your hold.", hot, StolenGoods.hot(store, item.id, now), StolenGoods.hot(hold, item.id, now),
                 (game().docked and game().docked.hideout) and "Sell it on the FENCE tab." or "No market buys it; a pirate fence will.",
                 math.floor(left / 60), math.floor(left % 60))
         end

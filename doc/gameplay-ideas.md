@@ -144,6 +144,11 @@ contraband bought and sold, a bribe that clears every record) and a job
 board: raids on traders, hits on security captains, smuggling contraband
 into lawful space.
 
+Stolen goods are hot per unit, with the hold or hangar they are in: honest
+goods of the same kind are never held back, and moved goods stay hot. A
+smuggler's hold (40 t, or 250 t on a large hull; sold by the fences) hides
+that much from a scan, the goods worth most a tonne first.
+
 **Missing:** boarding a disabled ship; contraband prices that vary by
 system; the player's own bounty on the boards, with NPC hunters.
 

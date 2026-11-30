@@ -3,21 +3,17 @@ local Items = require("Shared.Registries.Items")
 --- Stolen goods and contraband (Config.game.smuggling).
 ---
 --- What the player takes from a lawful ship -- a cargo demand, the wreck of
---- one they destroyed -- is hot for a while: lots of `units` of an item,
---- each cooling at its own time. No lawful market buys hot goods (the
---- player's hot units of an item are held back from what they can sell
---- there); the pirates' fence does, at a cut. Contraband is always
---- unlawful. A security scan confiscates both from the hold.
+--- one they destroyed -- is hot for a while. Hot is kept per unit, with the
+--- store the goods are in (StockComponent's hot lots): moving stolen goods
+--- from the hold to a hangar takes their heat along, and goods the player
+--- came by honestly are never held back with them. No market buys hot
+--- units (only clean ones are sold); the pirates' fence does, at a cut.
+--- Contraband is always unlawful. A security scan confiscates both from the
+--- hold, except what a smuggler's hold hides (the `hiddenCargo` fit stat).
 ---@class StolenGoods
-local StolenGoods = {
-    lots = {}, -- { itemId, units, coolsAt }
-}
+local StolenGoods = {}
 
 local function cfg() return Config.game.smuggling end
-
-function StolenGoods:reset()
-    self.lots = {}
-end
 
 --- Whether an item is contraband.
 ---@param itemId integer
@@ -27,89 +23,79 @@ function StolenGoods.isContraband(itemId)
     return def ~= nil and def.group == cfg().contrabandGroup
 end
 
---- Some goods just stolen.
-function StolenGoods:add(itemId, units, now)
-    if units <= 0 then return end
-    self.lots[#self.lots + 1] = { itemId = itemId, units = units, coolsAt = now + cfg().hotTime }
+--- Goods just stolen, now in `stock`: hot from now.
+---@param stock StockComponent
+function StolenGoods.mark(stock, itemId, units, now)
+    stock:addHot(itemId, units, now + cfg().hotTime)
 end
 
---- How many units of an item are hot now.
+--- How many units of an item in `stock` are hot now.
+function StolenGoods.hot(stock, itemId, now)
+    return stock and stock:hotCount(itemId, now) or 0
+end
+
+--- When the last hot units of an item in `stock` cool (nil: none hot).
+function StolenGoods.coolsAt(stock, itemId, now)
+    return stock and stock:hotUntil(itemId, now) or nil
+end
+
+--- How many units of an item in `stock` a market will take now: the clean
+--- ones (none of contraband).
 ---@return integer
-function StolenGoods:hot(itemId, now)
-    local n = 0
-    for _, lot in ipairs(self.lots) do
-        if lot.itemId == itemId and (not now or lot.coolsAt > now) then n = n + lot.units end
-    end
-    return n
+function StolenGoods.sellable(stock, itemId, now)
+    if not stock or StolenGoods.isContraband(itemId) then return 0 end
+    return math.max(0, stock:count(itemId) - stock:hotCount(itemId, now))
 end
 
---- When the hottest lot of an item cools (nil: none hot).
-function StolenGoods:coolsAt(itemId)
-    local t
-    for _, lot in ipairs(self.lots) do
-        if lot.itemId == itemId then t = math.max(t or 0, lot.coolsAt) end
-    end
-    return t
-end
-
---- How many of `have` units of an item a lawful market would take now.
----@return integer
-function StolenGoods:sellable(itemId, have, now)
-    if StolenGoods.isContraband(itemId) then return 0 end
-    return math.max(0, have - self:hot(itemId, now))
-end
-
---- Hot units gone (sold to the fence, confiscated): the oldest lots first.
-function StolenGoods:consume(itemId, units)
-    for i = 1, #self.lots do
-        if units <= 0 then break end
-        local lot = self.lots[i]
-        if lot.itemId == itemId then
-            local k = math.min(lot.units, units)
-            lot.units = lot.units - k
-            units = units - k
-        end
-    end
-    for i = #self.lots, 1, -1 do
-        if self.lots[i].units <= 0 then table.remove(self.lots, i) end
-    end
-end
-
---- What a scan of a hold finds: { itemId, units, contraband } each.
+--- What a scan of a hold finds: { itemId, units, contraband } each -- after
+--- the smuggler's hold has hidden what it can (`hidden` tonnes, the goods
+--- worth most a tonne first). Second result: how much it hid ({ id, units }).
 ---@param hold StockComponent
----@return table[]
-function StolenGoods:findIn(hold, now)
-    local found = {}
+---@param now number
+---@param hidden number|nil tonnes a scan cannot see
+---@return table[] found, table[] concealed
+function StolenGoods.scan(hold, now, hidden)
+    local illegal = {}
     for _, entry in ipairs(hold:list()) do
         local id = entry.item.id
-        if StolenGoods.isContraband(id) then
-            found[#found + 1] = { itemId = id, units = entry.units, contraband = true }
-        else
-            local hot = math.min(entry.units, self:hot(id, now))
-            if hot > 0 then found[#found + 1] = { itemId = id, units = hot } end
+        local contraband = StolenGoods.isContraband(id)
+        local units = contraband and entry.units or math.min(entry.units, hold:hotCount(id, now))
+        if units > 0 then
+            local mass = math.max(1e-6, entry.item.mass or 1)
+            illegal[#illegal + 1] = { itemId = id, units = units, contraband = contraband, mass = mass,
+                worth = (entry.item.startEquilibriumPrice or 1) / mass }
         end
     end
-    return found
-end
-
---- Each step: lots that have cooled go.
-function StolenGoods:update(now)
-    for i = #self.lots, 1, -1 do
-        if self.lots[i].coolsAt <= now then table.remove(self.lots, i) end
+    table.sort(illegal, function(a, b) return a.worth > b.worth end)
+    local room = hidden or 0
+    local found, concealed = {}, {}
+    for _, f in ipairs(illegal) do
+        local hide = math.min(f.units, math.floor(room / f.mass + 1e-9))
+        if hide > 0 then
+            room = room - hide * f.mass
+            concealed[#concealed + 1] = { id = f.itemId, units = hide }
+        end
+        if f.units - hide > 0 then
+            found[#found + 1] = { itemId = f.itemId, units = f.units - hide, contraband = f.contraband }
+        end
     end
+    return found, concealed
 end
 
-function StolenGoods:snapshot()
-    local out = {}
-    for _, lot in ipairs(self.lots) do out[#out + 1] = { item = lot.itemId, units = lot.units, cools = lot.coolsAt } end
-    return { lots = out }
-end
+------------------------------------------------------------------------------
+-- Saving: hot lots go with their stores (SaveGame's stockOut). An older
+-- save kept them in one list, for the hold: they are put back there.
+
+function StolenGoods:reset() end
+
+function StolenGoods:snapshot() return nil end
 
 function StolenGoods:restore(state)
-    self:reset()
-    for _, lot in ipairs(state and state.lots or {}) do
+    if not state or not state.lots then return end
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    for _, lot in ipairs(state.lots) do
         local id, units, cools = tonumber(lot.item), tonumber(lot.units), tonumber(lot.cools)
-        if id and units and cools then self.lots[#self.lots + 1] = { itemId = id, units = units, coolsAt = cools } end
+        if id and units and cools then hold:addHot(id, units, cools) end
     end
 end
 

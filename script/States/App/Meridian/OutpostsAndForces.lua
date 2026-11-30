@@ -406,7 +406,8 @@ function Meridian:updateLoot(dt)
     for _, event in ipairs(LootSystem:update(dt, shipPos, PlayerCargo:get(), self.simTime or 0)) do
         -- Taken from a lawful ship: hot for a while
         if event.hot then
-            for _, t in ipairs(event.taken or {}) do StolenGoods:add(t.id, t.units, self.simTime or 0) end
+            local hold = PlayerCargo:get()
+            for _, t in ipairs(event.taken or {}) do StolenGoods.mark(hold, t.id, t.units, self.simTime or 0) end
         end
         self:notify(event.text, event.color)
     end
