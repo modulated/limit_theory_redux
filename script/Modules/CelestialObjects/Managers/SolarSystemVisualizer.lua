@@ -23,7 +23,12 @@ local SolarSystemVisualizer = {}
 function SolarSystemVisualizer:materialize(universe, physicsWorld)
     -- Pre-load asteroid mesh pool (loads from cache or generates once)
     AsteroidMeshPool:init(8, 42)
+    -- Planets are walked innermost first; the first two have the stations.
+    -- Counted only while a whole system is made: a body made on its own
+    -- (materializeEntity) gets the full texture
+    self.planetsMade = 0
     self:_walkEntity(universe, physicsWorld)
+    self.planetsMade = nil
 end
 
 ---@param entity Entity
@@ -110,6 +115,70 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     physicsWorld:addRigidBody(rb)
 end
 
+--- A color from hue, saturation and lightness ranges, as the shader wants it
+--- (before its tone curve: lightness 0.1 comes out dark, 0.3 bright).
+---@param rng RNG
+local function hsl(rng, h1, h2, s1, s2, l1, l2)
+    local c = Color.FromHSL(rng:getUniformRange(h1, h2), rng:getUniformRange(s1, s2), rng:getUniformRange(l1, l2))
+    return Vec3f(c.r, c.g, c.b)
+end
+
+local PT = Enums.Gen.PlanetTypes
+
+--- How each planet type looks (planet.glsl's MaterialParams): its four
+--- colors and what it has of sea, cloud, ice, bands and glow, and how thick
+--- its air looks (`atmoScale`: the scattering is blue whatever the planet,
+--- so a thick one turns any surface pale blue; the giants and the dry worlds
+--- get a thin one). `rng` is the planet's own, apart from the one its
+--- terrain is drawn from.
+---@type table<string, fun(rng: RNG): table>
+local LOOKS = {
+    [PT.Ocean] = function(rng)
+        return { atmoScale = 1.1, color1 = hsl(rng, 0.22, 0.3, 0.35, 0.5, 0.1, 0.14), color2 = hsl(rng, 0.09, 0.12, 0.35, 0.45, 0.15, 0.19),
+                 color3 = hsl(rng, 0.25, 0.3, 0.3, 0.4, 0.08, 0.11), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 0.3, oceanColor = Vec3f(0.01, 0.07, 0.2), cloudCover = 0.9, highlands = 0.4, iceCaps = 0.14 }
+    end,
+    [PT.Desert] = function(rng)
+        return { atmoScale = 1.02, color1 = hsl(rng, 0.06, 0.09, 0.6, 0.75, 0.12, 0.16), color2 = hsl(rng, 0.02, 0.05, 0.6, 0.75, 0.08, 0.11),
+                 color3 = hsl(rng, 0.09, 0.12, 0.4, 0.5, 0.17, 0.2), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 1.0, cloudCover = 0.1, highlands = 0.6, iceCaps = 0.04 }
+    end,
+    [PT.Icy] = function(rng)
+        return { atmoScale = 1.03, color1 = hsl(rng, 0.54, 0.6, 0.2, 0.3, 0.16, 0.2), color2 = hsl(rng, 0.5, 0.56, 0.25, 0.35, 0.1, 0.13),
+                 color3 = hsl(rng, 0.55, 0.6, 0.1, 0.15, 0.24, 0.27), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 0.6, oceanColor = Vec3f(0.45, 0.6, 0.72), cloudCover = 0.25, highlands = 0.5, iceCaps = 0.4 }
+    end,
+    [PT.Barren] = function(rng)
+        return { atmoScale = 1.02, color1 = hsl(rng, 0.05, 0.1, 0.05, 0.12, 0.1, 0.13), color2 = hsl(rng, 0.05, 0.1, 0.05, 0.12, 0.06, 0.08),
+                 color3 = hsl(rng, 0.05, 0.1, 0.03, 0.06, 0.16, 0.19), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 1.0, cloudCover = 0.0, highlands = 0.5 }
+    end,
+    [PT.Lava] = function(rng)
+        return { atmoScale = 1.02, color1 = hsl(rng, 0.0, 0.04, 0.1, 0.2, 0.04, 0.06), color2 = hsl(rng, 0.0, 0.05, 0.15, 0.25, 0.06, 0.08),
+                 color3 = hsl(rng, 0.03, 0.06, 0.2, 0.3, 0.09, 0.11), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 1.0, cloudCover = 0.25, cloudTint = Vec3f(0.4, 0.36, 0.34), highlands = 0.3,
+                 glowColor = Vec3f(1.0, 0.25, 0.02), glow = 1.0 }
+    end,
+    [PT.Toxic] = function(rng)
+        return { atmoScale = 1.04, color1 = hsl(rng, 0.11, 0.15, 0.5, 0.65, 0.1, 0.13), color2 = hsl(rng, 0.08, 0.11, 0.5, 0.6, 0.07, 0.1),
+                 color3 = Vec3f(0, 0, 0), color4 = Vec3f(0, 0, 0),
+                 seaLevel = 1.0, cloudCover = 2.2, cloudTint = Vec3f(0.6, 0.48, 0.14) }
+    end,
+    [PT.GasGiant] = function(rng)
+        return { atmoScale = 1.02, color1 = hsl(rng, 0.07, 0.1, 0.5, 0.65, 0.13, 0.17), color2 = hsl(rng, 0.03, 0.07, 0.6, 0.75, 0.08, 0.11),
+                 color3 = hsl(rng, 0.1, 0.13, 0.35, 0.5, 0.18, 0.21), color4 = hsl(rng, 0.02, 0.05, 0.5, 0.65, 0.05, 0.08),
+                 style = 1, seaLevel = 1.0, cloudCover = 0.0 }
+    end,
+    [PT.IceGiant] = function(rng)
+        return { atmoScale = 1.02, color1 = hsl(rng, 0.5, 0.55, 0.5, 0.65, 0.12, 0.15), color2 = hsl(rng, 0.56, 0.61, 0.6, 0.75, 0.08, 0.11),
+                 color3 = hsl(rng, 0.48, 0.52, 0.35, 0.45, 0.17, 0.2), color4 = hsl(rng, 0.6, 0.64, 0.6, 0.75, 0.05, 0.08),
+                 style = 1, seaLevel = 1.0, cloudCover = 0.0 }
+    end,
+    -- Earth-like: the colors the terrain was always drawn in, with some
+    -- high ground and a little polar ice
+    [PT.Rocky] = function(rng) return { highlands = 0.25, iceCaps = 0.1 } end,
+}
+
 ---@param entity Entity
 ---@param physicsWorld Physics
 function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
@@ -144,7 +213,25 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
         atmoScale    = 1.1,
     }
 
+    -- Its type's look on top (a planet with no type keeps the look above).
+    -- Drawn from an RNG of its own, so the terrain is the same either way.
+    local typeCmp = entity:get(CoreComponents.Type)
+    local planetType = typeCmp and typeCmp:getSubtype()
+    local look = planetType and LOOKS[planetType] and LOOKS[planetType](RNG.Create(seed + 7919))
+    if look then
+        for key, value in pairs(look) do genOptions[key] = value end
+    end
+    -- No air, no halo, and only a breath of the surface's own scattering
+    local airless = planetType ~= nil and not entity:get(CelestialComponents.Atmosphere)
+    if airless then genOptions.atmoScale = 1.03 end
+
+    -- Full resolution for the two planets with stations by them, half for
+    -- the rest: each is a cube map of its own (1024: ~64 MB with mips)
     local texRes = Config.game.planetTexRes or 1024
+    if self.planetsMade then
+        self.planetsMade = self.planetsMade + 1
+        if self.planetsMade > 2 then texRes = math.max(256, math.floor(texRes / 2)) end
+    end
     local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/planet', {
         seed  = planetRNG:getUniform(),
         freq  = genOptions.surfaceFreq,
@@ -167,17 +254,13 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
     end
 
     -- Set meshes on existing RenderComponent or add one
+    local meshes = { { mesh = mesh, material = matPlanet } }
+    if not airless then meshes[#meshes + 1] = { mesh = meshAtmo, material = matAtmo } end
     local renderCmp = entity:get(RenderComp)
     if renderCmp then
-        renderCmp:setMeshes({
-            { mesh = mesh,     material = matPlanet },
-            { mesh = meshAtmo, material = matAtmo },
-        })
+        renderCmp:setMeshes(meshes)
     else
-        entity:add(RenderComp({
-            { mesh = mesh,     material = matPlanet },
-            { mesh = meshAtmo, material = matAtmo },
-        }))
+        entity:add(RenderComp(meshes))
     end
 
     -- Setup physics rigid body

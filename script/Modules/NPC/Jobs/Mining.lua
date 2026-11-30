@@ -71,7 +71,9 @@ return function(npc, ctx)
         miner.rock = rock
         local list = {
             Actions.MoveTo(rock.position, rock.radius * 1.5 + 0.1, "Flying to the belt"),
-            Actions.MineAt(rock, Config.game.mining.timePerUnit),
+            -- The rarer the ore, the longer each unit takes (ores.toml [rarity])
+            Actions.MineAt(rock, Config.game.mining.timePerUnit
+                * require("Shared.Data.OreData").cutTime(rock.itemId)),
         }
         local dock = system:sellDock(miner, rock.itemId, miner.cargo.capacity or 1)
         if dock then

@@ -64,7 +64,7 @@ name = "Infolytic Chip"
 group = "Data"
 mass = 3
 energy_density = 1.35
-price = 430
+price = 470
 
 # --------------------------------------------------------------------------
 # Raw Materials
@@ -155,7 +155,7 @@ name = "Copper"
 group = "Refined Materials"
 mass = 5
 energy_density = 1
-price = 70
+price = 75
 
 [[item]]
 id = 13
@@ -195,7 +195,7 @@ name = "Steel"
 group = "Refined Materials"
 mass = 7
 energy_density = 1
-price = 150
+price = 160
 
 [[item]]
 id = 18
@@ -211,7 +211,7 @@ name = "Glassiron"
 group = "Refined Materials"
 mass = 11
 energy_density = 1
-price = 250
+price = 280
 
 [[item]]
 id = 20
@@ -287,7 +287,7 @@ name = "Iridium"
 group = "Refined Materials"
 mass = 6
 energy_density = 1.2
-price = 1150
+price = 1350
 
 # --------------------------------------------------------------------------
 # Gases
@@ -363,7 +363,7 @@ name = "Ship Computer"
 group = "Equipment"
 mass = 110
 energy_density = 22
-price = 2600
+price = 2850
 
 [[item]]
 id = 30
@@ -371,7 +371,7 @@ name = "Ship Sensor"
 group = "Equipment"
 mass = 80
 energy_density = 19
-price = 2500
+price = 3150
 
 [[item]]
 id = 31
@@ -379,7 +379,7 @@ name = "Ship Engine, Thruster"
 group = "Equipment"
 mass = 600
 energy_density = 20
-price = 7200
+price = 7400
 
 [[item]]
 id = 32
@@ -395,7 +395,7 @@ name = "Ship Weapon, Pulse Turret"
 group = "Equipment"
 mass = 100
 energy_density = 10
-price = 2800
+price = 3200
 
 [[item]]
 id = 34
@@ -536,7 +536,7 @@ name = "Drone Control Core"
 group = "Equipment"
 mass = 20
 energy_density = 25
-price = 13500
+price = 17000
 
 # Hunting sensors (modules.toml): how far off a ship's signature shows, and
 # how closely it is placed
@@ -546,7 +546,7 @@ name = "Deep-Space Sensor Array"
 group = "Equipment"
 mass = 140
 energy_density = 20
-price = 4900
+price = 7050
 
 [[item]]
 id = 78
@@ -554,7 +554,7 @@ name = "Signal Triangulator"
 group = "Equipment"
 mass = 60
 energy_density = 24
-price = 3800
+price = 4550
 
 # --------------------------------------------------------------------------
 # Constructs
@@ -574,7 +574,7 @@ name = "Ship Hull, Solo"
 group = "Constructs"
 mass = 15000
 energy_density = 50
-price = 24000
+price = 26500
 
 [[item]]
 id = 41
@@ -622,7 +622,7 @@ name = "Space Station, Small"
 group = "Constructs"
 mass = 1550000
 energy_density = 40
-price = 1000000
+price = 1075000
 
 # Outpost kits: a station's core, prefabricated, that grows the rest
 # on site. Light enough to carry in a hold (the Space Station, Small
@@ -633,7 +633,7 @@ name = "Refinery Outpost Kit"
 group = "Constructs"
 mass = 2000
 energy_density = 30
-price = 450000
+price = 455000
 
 [[item]]
 id = 70
@@ -641,7 +641,7 @@ name = "Manufacturing Outpost Kit"
 group = "Constructs"
 mass = 2000
 energy_density = 30
-price = 650000
+price = 665000
 
 # An unmanned gunship, crated. Launched from an outpost's hangar to guard it
 # or patrol the player's stations (Forces tab).
@@ -651,7 +651,7 @@ name = "Combat Drone"
 group = "Constructs"
 mass = 900
 energy_density = 30
-price = 52000
+price = 69000
 
 # --------------------------------------------------------------------------
 # Waste
@@ -689,7 +689,7 @@ name = "Hull Scrap"
 group = "Waste"
 mass = 5
 energy_density = 1
-price = 18
+price = 13
 
 [[item]]
 id = 76
@@ -697,7 +697,7 @@ name = "Salvaged Electronics"
 group = "Waste"
 mass = 2
 energy_density = 3
-price = 85
+price = 60
 
 # --------------------------------------------------------------------------
 # Miscellaneous
@@ -717,7 +717,7 @@ name = "Radioactive Isotopes"
 group = "Miscellaneous"
 mass = 13
 energy_density = 50
-price = 600
+price = 630
 
 # --------------------------------------------------------------------------
 # Bounty prizes: the Mk II of a weapon or module (res/data/modules.toml,

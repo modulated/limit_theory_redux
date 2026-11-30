@@ -1,0 +1,171 @@
+local Items = require("Shared.Registries.Items")
+
+--- What the haulers carry (Config.game.manifests): real cargo, not a loot
+--- table's guess.
+---
+---  * A trader comes into the system with a manifest of goods (`roll`).
+---  * A pirate merchant carries parts for the pirates' ships -- the mix their
+---    rebuild bills call for (Config.game.attrition.losses) -- and unloads it
+---    at the hideout (`unload`), where the rebuild orders take what they want.
+---  * A miner's hold is its ore (NpcSystem's `cargo`).
+---  * A pirate that shot a hauler down carries the plunder home (`plunder`).
+---
+--- When a ship carrying any of it is destroyed, `survival` of each stack
+--- comes through as loot and the rest goes up with the wreck (`survivors`).
+---@class Manifests
+local Manifests = {}
+
+local function cfg() return Config.game.manifests end
+
+local function valueOf(def)
+    return def.startEquilibriumPrice or Config.game.trade.defaultPrice
+end
+
+--- The goods of some groups a hauler may carry: priced, not a bounty prize,
+--- and no dearer than `ceiling` a unit.
+local function goodsOf(groups, ceiling)
+    local want, out = {}, {}
+    for _, g in ipairs(groups) do want[g] = true end
+    for _, def in pairs(Items.byName or {}) do
+        local price = def.startEquilibriumPrice
+        if want[def.group] and price and price > 0 and price <= ceiling and not def.prize then
+            out[#out + 1] = def
+        end
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+--- The pirates' parts, in the proportions of their rebuild bills.
+local function pirateParts()
+    local losses = Config.game.attrition and Config.game.attrition.losses or {}
+    local mix, value = {}, 0
+    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant" }) do
+        for _, entry in ipairs(losses[role] or {}) do
+            local def = Items:getByName(entry[1])
+            if def then
+                mix[def.id] = (mix[def.id] or 0) + entry[2]
+                value = value + valueOf(def) * entry[2]
+            end
+        end
+    end
+    return mix, value
+end
+
+--- A new cargo for a ship of a role, `{ {id, units} }`, or nil for a role that
+--- carries none (miners carry their ore in `cargo`).
+---@param role string
+---@param rng table
+---@return table[]|nil
+function Manifests.roll(role, rng)
+    local c = cfg()
+    local spec = c and c.roles and c.roles[role]
+    if not spec then return nil end
+    local budget = spec.value[1] + (spec.value[2] - spec.value[1]) * rng:getUniform()
+    local out = {}
+    if spec.pirateParts then
+        local mix, value = pirateParts()
+        if value <= 0 then return nil end
+        local scale = budget / value
+        local ids = {}
+        for id in pairs(mix) do ids[#ids + 1] = id end
+        table.sort(ids)
+        for _, id in ipairs(ids) do
+            out[#out + 1] = { id = id, units = math.max(1, math.floor(mix[id] * scale + 0.5)) }
+        end
+        return out
+    end
+    local goods = goodsOf(spec.groups, budget)
+    if #goods == 0 then return nil end
+    local kinds = math.min(#goods, rng:getInt(spec.kinds[1], spec.kinds[2]))
+    local chosen = {}
+    for _ = 1, kinds do
+        local def
+        repeat def = goods[rng:getInt(1, #goods)] until not chosen[def.id]
+        chosen[def.id] = true
+        local units = math.max(1, math.floor(budget / kinds / valueOf(def)))
+        out[#out + 1] = { id = def.id, units = units }
+    end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+--- Everything a ship is carrying: its manifest, its ore and its plunder.
+---@param record table an NPC's record
+---@return table[] { {id, units} }
+function Manifests.carried(record)
+    local byId = {}
+    local function add(id, units)
+        if id and units and units > 0 then byId[id] = (byId[id] or 0) + units end
+    end
+    for _, entry in ipairs(record.manifest or {}) do add(entry.id, entry.units) end
+    for _, entry in ipairs(record.plunder or {}) do add(entry.id, entry.units) end
+    if record.cargo then add(record.cargo.itemId, record.cargo.count) end
+    local out = {}
+    for id, units in pairs(byId) do out[#out + 1] = { id = id, units = units } end
+    table.sort(out, function(a, b) return a.id < b.id end)
+    return out
+end
+
+--- What comes through a wreck: `survival` of each stack (a fresh share for
+--- each), the rest burnt up.
+---@param record table an NPC's record
+---@param rng table
+---@return table[] { {id, units} }
+function Manifests.survivors(record, rng)
+    local share = cfg().survival
+    local out = {}
+    for _, entry in ipairs(Manifests.carried(record)) do
+        local units = math.floor(entry.units * (share[1] + (share[2] - share[1]) * rng:getUniform()) + 0.5)
+        if units > 0 then out[#out + 1] = { id = entry.id, units = units } end
+    end
+    return out
+end
+
+--- Add stacks to a list of stacks, in place.
+---@param into table[]
+---@param stacks table[]
+function Manifests.merge(into, stacks)
+    for _, entry in ipairs(stacks) do
+        local found = false
+        for _, have in ipairs(into) do
+            if have.id == entry.id then
+                have.units = have.units + entry.units
+                found = true
+                break
+            end
+        end
+        if not found then into[#into + 1] = { id = entry.id, units = entry.units } end
+    end
+end
+
+--- Unload stacks into a station's stock (a pirate merchant or a pillaging
+--- pirate at the hideout). Returns their worth at equilibrium prices.
+---@param station Entity
+---@param stacks table[]|nil
+---@return number worth
+function Manifests.unload(station, stacks)
+    if not station or not station:isValid() or not stacks then return 0 end
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local worth = 0
+    for _, entry in ipairs(stacks) do
+        local added = StationTradeSystem:deliver(station, entry.id, entry.units)
+        local def = Items:getDefinition(entry.id)
+        worth = worth + (def and valueOf(def) or 0) * added
+    end
+    return worth
+end
+
+--- The worth of some stacks at equilibrium prices.
+---@param stacks table[]|nil
+---@return number
+function Manifests.worth(stacks)
+    local worth = 0
+    for _, entry in ipairs(stacks or {}) do
+        local def = Items:getDefinition(entry.id)
+        worth = worth + (def and valueOf(def) or 0) * entry.units
+    end
+    return worth
+end
+
+return Manifests

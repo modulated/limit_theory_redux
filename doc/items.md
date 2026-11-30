@@ -325,7 +325,7 @@ a ship module can raise it later (`MarketIntel:setRange`).
 | The station's own production | makes its outputs, eats its inputs (section 5) |
 | NPC miners | `Jobs/Mining.lua` unloads a full hold into the station it docks at, which becomes an offer |
 | The player | every fill on the book, and scrap sales |
-| Imports | a trickle (`importPerSecond`) of what the station cannot make itself, capped at `importFloor` of its target, standing in for the freighters nobody sees |
+| Imports | a trickle (`importShare` of its target a second, the same worth of anything) of what the station cannot make itself, capped at `importFloor` of its target, standing in for the freighters nobody sees |
 
 **The player's side:** `PlayerCargo` is the ship's hold, kept beside the wallet rather than on the
 ship (which is destroyed and rebuilt on undocking, on a jump and on a respawn); its capacity is a
@@ -549,7 +549,8 @@ Four things it already caught, all fixed:
   full bin would stop the floor);
 - imports were supplying 21,000 units of ore against the miners' nothing, so
   `trade.importPerSecond` came down from 0.5 to 0.02 — a trickle, not a
-  supplier;
+  supplier (it is now `trade.importShare`, a share of the target: the same
+  worth of anything, not the same units);
 - stations were handed ship-part factories whose inputs no one in the system
   makes, so recipes above `production.maxLineInputValue` are not assigned, and
   refineries now prefer an ore the local belts hold

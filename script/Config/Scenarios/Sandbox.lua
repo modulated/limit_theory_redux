@@ -8,7 +8,7 @@ local Rulesets = require("Config.Gen.Rulesets")
 return {
     name = "Sandbox",
     description = "Start from nothing: a basic ship, one gun, a mining laser and a few credits, in a peaceful system.",
-    ruleset = Rulesets.SinglePlanetWithBelt,
+    ruleset = Rulesets.Frontier,
     -- What the game starts with, instead of Config.game.fitting/economy's
     -- defaults (Meridian:resetGalaxy, assignHostility)
     start = {

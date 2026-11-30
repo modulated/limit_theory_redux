@@ -66,6 +66,9 @@ local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
+local Attrition = require('Modules.Economy.Managers.Attrition')
+local Repairs = require('Modules.Economy.Managers.Repairs')
+local Manifests = require('Modules.Economy.Managers.Manifests')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
 local StolenGoods = require('Modules.Economy.Managers.StolenGoods')
@@ -266,7 +269,8 @@ function Meridian:createMenuBackground()
     self.menuSeed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
-    self:generateUniverse(Scenarios.default.ruleset)
+    -- (Its seed: a ruleset need not carry one of its own; Frontier does not)
+    self:generateUniverse(Scenarios.default.ruleset, self.menuSeed)
 
     -- Orbit camera around the first planet (same registration pattern as
     -- PlanetTest: no controller, transform driven by updateMenuCamera).
@@ -943,6 +947,10 @@ function Meridian:onCombatKill(event)
         Sfx.play("explosion", 0.95, 0.15)
     end
     if not self.npcs then return end
+    -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
+    -- its cargo home (onNpcDestroyed)
+    local victim = self.npcs:recordOf(event.target)
+    if victim then victim.killer = self.npcs:recordOf(event.attacker) end
     -- An outpost's guns or one of the player's own ships: an outlaw's
     -- bounty is the owner's; no standing moves
     if self:isOutpostDefense(event.attacker) or self:isPlayerUnit(event.attacker) then
@@ -988,49 +996,67 @@ function Meridian:announceVoucher(contract, voucher)
     if contract.nemesis then
         self:notify(string.format("Your nemesis '%s' is finished.", contract.callsign), { 1.0, 0.85, 0.35 })
     end
-    if math.random() < 0.45 then
+    -- A limited-run copy of a schematic in the wreck, now and then
+    -- (Config.game.progression.copyDrops)
+    local drops = Config.game.progression.copyDrops
+    if math.random() < drops.chance then
         local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
         local drop = PlayerBlueprints:randomDrop()
         if drop then
-            local runs = math.random(1, 3)
+            local runs = math.random(drops.runs[1], drops.runs[2])
             PlayerBlueprints:grantCopy(drop.id, runs)
-            self:notify(string.format("Salvaged Overclocked BPC: %s (×%d runs · 0%% fee, +25%% speed)",
-                drop.displayName, runs), { 0.45, 0.95, 0.65 })
+            local bonus = PlayerBlueprints.copyBonus()
+            self:notify(string.format("Salvaged Overclocked BPC: %s (×%d runs · %d%% fee, +%d%% speed)",
+                drop.displayName, runs, math.floor(bonus.feeMult * 100 + 0.5),
+                math.floor((bonus.speedMult - 1) * 100 + 0.5)), { 0.45, 0.95, 0.65 })
         end
     end
 end
 
---- The hull points missing, and what repairing them all would cost.
----@return number missing, number cost
-function Meridian:hullRepairQuote()
-    local health = self.playerShip and self.playerShip:get(CoreComponentsAll.Health)
-    if not health then return 0, 0 end
-    local missing = health:getMaxHealth() - health:getCurrentHealth()
-    return missing, math.ceil(missing * Config.game.economy.hullRepairCost)
+--- The station the player is docked at, if it keeps a shop (an NPC
+--- station; not one of the player's outposts or a hideout).
+---@return Entity|nil
+function Meridian:dockedShop()
+    local dock = self.docked
+    if not dock or dock.outpost or dock.hideout or not dock.entity or not dock.entity:isValid() then
+        return nil
+    end
+    return dock.entity
 end
 
---- Repair the hull at the station (docked): as much as the credits pay for.
+--- The hull points missing, what repairing them all would cost here, and
+--- of what (Repairs: the station's Armour Plating, else dear).
+---@return number missing, number cost, table|nil quote
+function Meridian:hullRepairQuote()
+    local health = self.playerShip and self.playerShip:get(CoreComponentsAll.Health)
+    if not health then return 0, 0, nil end
+    local missing = math.floor(health:getMaxHealth() - health:getCurrentHealth())
+    if missing <= 0 then return 0, 0, nil end
+    local quote = Repairs:quote(self:dockedShop(), missing)
+    return missing, quote.cost, quote
+end
+
+--- Repair the hull at the station (docked): as much as the credits pay for,
+--- out of the station's plating where it has some.
 function Meridian:repairHull()
     local health = self.playerShip:get(CoreComponentsAll.Health)
-    local missing, cost = self:hullRepairQuote()
+    local missing = self:hullRepairQuote()
     if missing <= 0 then
         self:notify("The hull needs no repair.", { 0.6, 0.9, 1.0 })
         return
     end
-    local rate = Config.game.economy.hullRepairCost
-    local points = missing
-    if not PlayerWallet:has(cost) then
-        points = math.floor(PlayerWallet:get() / rate)
-        cost = math.ceil(points * rate)
-    end
+    local station = self:dockedShop()
+    local points = Repairs:affordable(station, missing, PlayerWallet:get())
     if points <= 0 then
         self:notify("Not enough credits to repair the hull.", { 1.0, 0.4, 0.3 })
         return
     end
-    PlayerWallet:remove(cost, "Hull repair")
+    local cost = Repairs:quote(station, points).cost
+    if not PlayerWallet:remove(cost, "Hull repair") then return end
+    local quote = Repairs:apply(station, points)
     health:setCurrentHealth(health:getCurrentHealth() + points)
-    self:notify(string.format("Hull repaired %d/%d for %s", math.floor(health:getCurrentHealth()),
-        math.floor(health:getMaxHealth()), PlayerWallet.format(cost)), { 0.6, 0.9, 1.0 })
+    self:notify(string.format("Hull repaired %d/%d for %s (%s)", math.floor(health:getCurrentHealth()),
+        math.floor(health:getMaxHealth()), PlayerWallet.format(cost), Repairs.describe(quote)), { 0.6, 0.9, 1.0 })
 end
 
 --- The rock the player's ship could mine now: the nearest spawned asteroid
@@ -1166,8 +1192,15 @@ end
 --- How long a mining cycle takes with this laser and this fit.
 ---@param def FittingDefinition
 ---@return number seconds
-function Meridian:miningCycle(def)
+--- The rarer the ore, the longer a cycle (OreData.cutTime: ores.toml
+--- [rarity], Config.game.mining.rarity); the ore is the job's rock's unless
+--- given.
+---@param itemId integer|nil
+function Meridian:miningCycle(def, itemId)
+    local job = self.miningJob
+    itemId = itemId or (job and job.rock and job.rock.rock and job.rock.rock.itemId)
     return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+        * require("Shared.Data.OreData").cutTime(itemId)
 end
 
 --- Whether a rock is within the laser's reach of the ship.
@@ -3604,6 +3637,8 @@ function Meridian:markHideout(docks)
     local dock = docks[#docks]
     dock.faction = Factions.Pirate
     dock.hideout = true
+    -- No lawful imports: its goods come with the pirate merchants
+    if dock.entity then dock.entity.isHideout = true end
     self.revealedHideouts = self.revealedHideouts or {}
     if self.revealedHideouts[dock.key] then self:revealHideout(dock, true) end
 end
@@ -4047,6 +4082,7 @@ function Meridian:resetGalaxy()
     MarketIntel:reset()
     GalaxyEconomy:reset()
     MarketEvents:reset()
+    Attrition:reset()
     PriceHistory:reset()
     self:connectMarket()
     -- A new galaxy's rocks are all unread
@@ -4299,6 +4335,9 @@ function Meridian:destroyScene(keepShip)
         Registry:destroyEntity(station, Enums.Registry.EntityDestroyMode.DestroyChildren)
     end
     self.stations = {}
+    -- The rebuild orders were these stations'; what they still wanted is
+    -- shipped in off screen
+    Attrition:reset()
     for _, entry in ipairs(self.playerStationEntities or {}) do
         self:removeOutpostDefense(entry)
         MarketSystem:park(entry.entity, PlayerStations.keyOf(entry.record.id))
@@ -4976,6 +5015,7 @@ function Meridian:onNpcDestroyed(record)
     if record.unit or not record.body or not record.entity:isValid() then return end
     local health = record.entity:get(CoreComponentsAll.Health)
     if not (health and health:isDestroyed()) then return end
+    self:onShipLost(record)
     self.lootRng = self.lootRng or RNG.Create((self.seed or 1) + 77)
     local ok, contents = pcall(LootData.roll, record.role, self.lootRng)
     if not ok then
@@ -4988,10 +5028,78 @@ function Meridian:onNpcDestroyed(record)
             contents[#contents + 1] = prize
         end
     end
+    -- What it was carrying: a share comes through the wreck. A pirate that
+    -- shot a lawful hauler down takes that share aboard and flies it home to
+    -- the hideout (Jobs/Pillage); otherwise it floats in the canister
+    local cargo = Manifests.survivors(record, self.lootRng)
+    if #cargo > 0 and not self:pillage(record, cargo) then
+        for _, entry in ipairs(cargo) do contents[#contents + 1] = entry end
+    end
     local p = record.body:getPos()
     LootSystem:attach(self.world, self)
     -- The wreck of a lawful ship the player destroyed: its cargo is stolen
     LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
+end
+
+--- A pirate shot down a lawful hauler: it takes what came through the wreck
+--- aboard and goes home with it, if the system has a hideout for it to go
+--- to. Returns whether it took the cargo.
+---@param victim table the wreck's record
+---@param cargo table[] { {id, units} }
+---@return boolean taken
+function Meridian:pillage(victim, cargo)
+    local pirate = victim.killer
+    if not pirate or pirate.dead or pirate.removed or pirate.faction ~= Factions.Pirate then return false end
+    if victim.faction == Factions.Pirate or not pirate.entity:isValid() then return false end
+    local home
+    for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and self.npcs:canDock(pirate, dock) then home = dock break end
+    end
+    if not home then return false end
+    pirate.plunder = pirate.plunder or {}
+    Manifests.merge(pirate.plunder, cargo)
+    -- Off home now: Think gives it the run (Jobs/Pillage) next
+    pirate.pilot:clearActions(pirate)
+    pirate.pilot:clearGoal()
+    return true
+end
+
+--- The system's stations that rebuild a faction's ships: the hideouts for
+--- the pirates, every other station (not the player's) for the rest.
+---@param pirate boolean
+---@return Entity[]
+function Meridian:rebuildStations(pirate)
+    local hideout = {}
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and dock.entity then hideout[dock.entity] = true end
+    end
+    local out = {}
+    for _, station in ipairs(self.stations or {}) do
+        if (hideout[station] == true) == pirate then out[#out + 1] = station end
+    end
+    return out
+end
+
+--- A ship shot down here: its faction orders the parts to build it again at
+--- one of its stations in the system (Attrition) -- a pirate at the hideout,
+--- if there is one -- and the news says so (not of a hideout still hidden).
+---@param record table the NPC's record
+function Meridian:onShipLost(record)
+    local pirate = record.faction == Factions.Pirate
+    local order = Attrition:lose(record.role, self:rebuildStations(pirate), record.label)
+    if not order then return end
+    local where
+    -- Its contract board is drawn again on the next look, with the parts
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.entity == order.station then
+            where = dock
+            if dock.key then ContractBoard.boards[dock.key] = nil end
+        end
+    end
+    if where and where.hideout and not where.revealed then return end
+    self:notify(string.format("%s lost: %s rebuilding it, wants %s", record.label or record.role,
+        self:contactName(order.station), Attrition.describe(order)),
+        pirate and { 1.0, 0.55, 0.35 } or { 0.95, 0.75, 0.35 })
 end
 
 --- Each frame: canisters drift in to the ship and into the hold, with a
@@ -6758,6 +6866,13 @@ function Meridian:onStateSim(data)
     ProductionSystem:update(self.stations or {}, dt)
     self:updatePlayerFactories(dt)
     StationTradeSystem:update(self.stations or {}, dt)
+    -- Ships lost here being built again out of the stations' stock
+    for _, order in ipairs(Attrition:update(dt)) do
+        if order.role == "security" and not order.shippedIn then
+            self:notify(string.format("%s has rebuilt a patrol ship from local parts", self:contactName(order.station)),
+                { 0.6, 0.9, 1.0 })
+        end
+    end
     -- The books: lapsed orders go, and the stations re-post theirs as their
     -- stock moves
     local stations, keys = self:marketStations()

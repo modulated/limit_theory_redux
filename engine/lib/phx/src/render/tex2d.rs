@@ -27,6 +27,12 @@ impl Tex2DShared {
 }
 
 impl Tex2D {
+    /// Whether the texture has a mip chain (`genMipmap`): the UI draws such
+    /// an image smoothly filtered, and one without it pixel for pixel.
+    pub(crate) fn has_mips(&self) -> bool {
+        self.shared.as_ref().desc.mips > 1
+    }
+
     pub fn resource_id(&self) -> ResourceId {
         self.shared.as_ref().handle.id()
     }

@@ -23,8 +23,18 @@
       luajit tools/economy-sim.lua --set trade.spread=0.2 --set production.timeScale=5
       luajit tools/economy-sim.lua --trader --csv /tmp/economy.csv
       luajit tools/economy-sim.lua --watch "Siderite,Iron,Steel,Energy Cell"
+      luajit tools/economy-sim.lua --config tools/economy-presets/tuning.lua
+      luajit tools/economy-sim.lua --config tools/economy-presets/tuning.lua --days 1
 
   Options:
+      --config FILE      read options from a Lua file returning a table keyed
+                         by the option names below, without the dashes
+                         ("own-all" may be written own_all): numbers and
+                         strings are the value, true is a bare flag, false is
+                         left out, and `set` is a list of "path=value" strings
+                         or a table of path = value. They go in where --config
+                         stands, so options after it win. tools/economy-presets/
+                         holds the runs the settings were tuned with.
       --days N           days to simulate (default 2)
       --hours N          hours to simulate (overrides --days)
       --step S           seconds per step (default 2; smaller is slower, no
@@ -42,7 +52,49 @@
       --crafter          rent a line at the first station, buy its inputs
                          there, run it and sell the output back: what the
                          player's own industry pays, and whether the station's
-                         cut (factory.rentShare) leaves anything
+                         cut (factory.rentShare) leaves anything. It picks
+                         the best of the schematics a new career owns
+      --own-all          ...or of every schematic, as if all were bought
+      --combat N         N lawful ships shot down an hour, by role in the mix
+                         the Secure level spawns: each opens a rebuild order
+                         for its parts at a station (Config.game.attrition),
+                         which the station bids for and its lines make.
+                         Reports how many were built from parts the system
+                         supplied, how long a ship was out, and the parts used
+      --level N          the hostility level (Config.game.hostility.levels; 1
+                         Secure, 3 Contested, 4 Lawless) whose NPC mix the
+                         miners, workers and --combat losses are drawn from
+      --hideout          the last station is a pirate hideout: the pirates
+                         lost in --combat are rebuilt there, the lawful ships
+                         at the other stations
+      --merchants N      pirate merchants calling at the hideout, each
+                         unloading a cargo of parts (Config.game.manifests;
+                         default: the level's count; 0 to see that supply cut)
+      --pillage P        the share of the lawful haulers lost (--combat) that
+                         pirates shot down and carried the cargo of home to
+                         the hideout (default 0.75 with --hideout; 0 to see
+                         that supply cut)
+      --smart            the prospector picks, for each load, the system's ore with
+                         the best bid standing (as a player reading the market
+                         would) instead of one ore for the whole run
+      --contractor       a player working the stations' contract boards (the
+                         game's ContractBoard): of each board it takes the offer
+                         paying best per hour -- procure (bought at the best
+                         ask), mining (cut with the laser), courier (paid as the
+                         game pays, with --jump seconds a jump) or escort (hull
+                         damage per ambush, repaired) -- and reports its income
+      --hunter           a player hunting the level's pirates (--level): a kill
+                         every --hunt seconds while any are in the system, for
+                         the bounty (economy.bounties) and the wreck's loot sold
+                         to the stations, less the repairs of --damage hull
+                         points a kill. The pirates come back as the game sends
+                         them (npc.replenishInterval; at a hideout, rebuilt)
+      --jump S           seconds a jump takes, for couriers (default 300)
+      --hunt S           seconds to find, fight and loot a pirate (default 240)
+      --damage P         hull points a fight costs (default 120)
+      --repairs P        P hull points an hour repaired at the first station
+                         (Repairs: its Armour Plating, else dear): what a point
+                         costs, and the plating it uses
       --seed N           the seed everything is drawn from (default 1)
       --seeds N          run N seeds (seed..seed+N-1) and report the spread of
                          the outcomes: income swings by a lot with which
@@ -67,6 +119,9 @@
                          Legacy's quantities were never balanced against the
                          item prices -- most recipes destroy value as written.
                          Prints the counts for res/data/recipes.toml, and stops.
+      --selftest         check the rebuild orders, the contracts they post and
+                         the repairs on one station, and stop (exit 1 on a
+                         failure)
       --help
 
   Read the summary for: lines that never ran (starved: their inputs have no
@@ -182,20 +237,27 @@ local ProductionSystem = require("Modules.Economy.Systems.ProductionSystem")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
 local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+-- Loaded, the stations want the parts of its rebuild orders (StationTradeSystem
+-- looks for it), as in the game
+local Attrition = require("Modules.Economy.Managers.Attrition")
+local Repairs = require("Modules.Economy.Managers.Repairs")
+local Manifests = require("Modules.Economy.Managers.Manifests")
+local OreData = require("Shared.Data.OreData")
 
 ------------------------------------------------------------------------------
 -- Arguments
 ------------------------------------------------------------------------------
 
--- The miner count a Secure system actually spawns, so the default run is the
--- game's own supply of ore rather than a number made up here.
-local function secureLevelNpcs(role)
+-- The miner count a system of the level actually spawns (Secure unless
+-- --level says), so the default run is the game's own supply of ore rather
+-- than a number made up here.
+local function levelNpcs(role, levelIndex)
     local levels = Config.game.hostility and Config.game.hostility.levels
-    local level = levels and levels[Config.game.hostility.homeLevel or 1]
+    local level = levels and levels[levelIndex or Config.game.hostility.homeLevel or 1]
     return level and level.npcs and level.npcs[role]
 end
-local defaultMiners = secureLevelNpcs("miner") or 2
-local defaultWorkers = secureLevelNpcs("worker") or 2
+local defaultMiners = levelNpcs("miner") or 2
+local defaultWorkers = levelNpcs("worker") or 2
 
 local args = {
     hours = 48,
@@ -209,6 +271,14 @@ local args = {
     trader = false,
     prospector = false,
     crafter = false,
+    combat = 0,
+    repairs = 0,
+    contractor = false,
+    smart = false,
+    hunter = false,
+    jump = 300,
+    hunt = 240,
+    damage = 120,
     recipes = false,
     reprice = false,
     rebalance = false,
@@ -246,6 +316,59 @@ local function applyOverride(assignment)
     end
 end
 
+--- Expand `--config FILE` into the options it stands for, in place, so the
+--- rest of the parsing (and the child runs of --seeds) sees plain options.
+do
+    local expanded = {}
+    local i = 1
+    while i <= #arg do
+        if arg[i] == "--config" then
+            local file = arg[i + 1]
+            if not file then fail("--config wants a file") end
+            local chunk, err = loadfile(file)
+            if not chunk then fail("--config: " .. tostring(err)) end
+            local ok, conf = pcall(chunk)
+            if not ok or type(conf) ~= "table" then
+                fail("--config: " .. file .. " must return a table" .. (ok and "" or (": " .. tostring(conf))))
+            end
+            -- In a fixed order, so the same file always means the same run
+            local keys = {}
+            for key in pairs(conf) do
+                if type(key) ~= "string" then fail("--config: keys are option names, not " .. tostring(key)) end
+                keys[#keys + 1] = key
+            end
+            table.sort(keys)
+            for _, key in ipairs(keys) do
+                local value = conf[key]
+                local flag = "--" .. key:gsub("_", "-")
+                if key == "set" then
+                    if type(value) ~= "table" then fail("--config: set is a list or a table") end
+                    local sets = {}
+                    for k, v in pairs(value) do
+                        sets[#sets + 1] = type(k) == "number" and tostring(v) or (k .. "=" .. tostring(v))
+                    end
+                    table.sort(sets)
+                    for _, assignment in ipairs(sets) do
+                        expanded[#expanded + 1] = "--set"
+                        expanded[#expanded + 1] = assignment
+                    end
+                elseif value == true then
+                    expanded[#expanded + 1] = flag
+                elseif value ~= false then
+                    expanded[#expanded + 1] = flag
+                    expanded[#expanded + 1] = tostring(value)
+                end
+            end
+            i = i + 2
+        else
+            expanded[#expanded + 1] = arg[i]
+            i = i + 1
+        end
+    end
+    for index = #arg, 1, -1 do arg[index] = nil end
+    for index, value in ipairs(expanded) do arg[index] = value end
+end
+
 local overrides = {}
 do
     local i = 1
@@ -266,14 +389,28 @@ do
         elseif a == "--hours" then args.hours = tonumber(nextArg())
         elseif a == "--step" then args.step = tonumber(nextArg())
         elseif a == "--stations" then args.stations = tonumber(nextArg())
-        elseif a == "--miners" then args.miners = tonumber(nextArg())
-        elseif a == "--workers" then args.workers = tonumber(nextArg())
+        elseif a == "--miners" then args.miners = tonumber(nextArg()); args.minersSet = true
+        elseif a == "--workers" then args.workers = tonumber(nextArg()); args.workersSet = true
+        elseif a == "--level" then args.level = tonumber(nextArg())
+        elseif a == "--hideout" then args.hideout = true
+        elseif a == "--merchants" then args.merchants = tonumber(nextArg())
+        elseif a == "--pillage" then args.pillage = tonumber(nextArg())
         elseif a == "--trip" then args.trip = tonumber(nextArg())
         elseif a == "--seed" then args.seed = tonumber(nextArg())
         elseif a == "--seeds" then args.seeds = tonumber(nextArg())
         elseif a == "--trader" then args.trader = true
         elseif a == "--prospector" then args.prospector = true
         elseif a == "--crafter" then args.crafter = true
+        elseif a == "--own-all" then args.ownAll = true
+        elseif a == "--combat" then args.combat = tonumber(nextArg())
+        elseif a == "--repairs" then args.repairs = tonumber(nextArg())
+        elseif a == "--contractor" then args.contractor = true
+        elseif a == "--smart" then args.smart = true
+        elseif a == "--hunter" then args.hunter = true
+        elseif a == "--jump" then args.jump = tonumber(nextArg())
+        elseif a == "--hunt" then args.hunt = tonumber(nextArg())
+        elseif a == "--damage" then args.damage = tonumber(nextArg())
+        elseif a == "--selftest" then args.selftest = true
         elseif a == "--recipes" then args.recipes = true
         elseif a == "--rebalance" then
             args.rebalance = true
@@ -299,6 +436,13 @@ do
     end
 end
 for _, assignment in ipairs(overrides) do applyOverride(assignment) end
+if args.level then
+    if not Config.game.hostility.levels[args.level] then fail("no hostility level " .. args.level) end
+    if not args.minersSet then args.miners = levelNpcs("miner", args.level) or 0 end
+    if not args.workersSet then args.workers = levelNpcs("worker", args.level) or 0 end
+end
+args.merchants = args.merchants or levelNpcs("pirateMerchant", args.level) or 0
+args.pillage = args.pillage or 0.75
 
 ------------------------------------------------------------------------------
 -- --rebalance: what would a recipe have to eat for making it to pay?
@@ -438,7 +582,9 @@ if args.recipes then
     out("the run's duration, scaled by production.timeScale (%.0fx).",
         Config.game.production.timeScale)
     out("")
-    out("    %-32s %-11s %8s %8s %8s %7s %9s", "recipe", "class", "in", "out", "margin", "fee", "cr/h")
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    out("    %-32s %-11s %8s %8s %8s %7s %9s  %-4s %9s %7s", "recipe", "class", "in", "out", "margin", "fee", "cr/h",
+        "rent", "licence", "payback")
     local rows = {}
     for _, recipe in ipairs(Productions:getAll()) do
         local inValue, outValue = value(recipe.inputs), value(recipe.outputs)
@@ -452,15 +598,209 @@ if args.recipes then
     end
     table.sort(rows, function(a, b) return a.perHour > b.perHour end)
     for _, row in ipairs(rows) do
-        out("    %-32s %-11s %8d %8d %8d %7d %9.0f", row.recipe.displayName, row.recipe.class,
-            row.inValue, row.outValue, row.margin, row.fee, row.perHour)
+        local Class = require("Shared.Types.ProductionDefinition").Class
+        local rentable = (row.recipe.class == Class.Factory or row.recipe.class == Class.Drydock)
+            and #row.recipe.inputs > 0
+        local licence, payback = "", ""
+        if rentable then
+            local cost = PlayerBlueprints.licenseCost(row.recipe)
+            local net = row.margin - row.fee
+            licence = tostring(cost)
+            payback = net > 0 and string.format("%.0f runs", cost / net) or "never"
+        end
+        out("    %-32s %-11s %8d %8d %8d %7d %9.0f  %-4s %9s %7s", row.recipe.displayName, row.recipe.class,
+            row.inValue, row.outValue, row.margin, row.fee, row.perHour, rentable and "yes" or "-", licence, payback)
     end
     out("")
+    out("`rent`: whether a player can rent a line for it (stations run the rest);")
+    out("`licence` what its permanent schematic costs (factory.licence) and `payback`")
+    out("the runs it takes to earn that back at these prices.")
     out("A negative margin means the recipe destroys value as written: renting it")
     out("only pays where the scarcity pricing differs enough between what it eats")
     out("and what it makes (buy the input at a glutted station, sell the output")
     out("where it is short).")
     os.exit(0)
+end
+
+------------------------------------------------------------------------------
+-- --selftest: the rebuild orders, the contracts they post and the repairs,
+-- end to end on one station (no engine)
+------------------------------------------------------------------------------
+
+if args.selftest then
+    local failed = 0
+        local function check(cond, msg)
+            if cond then out("ok    %s", msg) else failed = failed + 1 out("FAIL  %s", msg) end
+        end
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    package.loaded["Modules.NPC.Reputation"] = { modify = function() end }
+    local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+
+    local function FakeEntity(name)
+        local e = { name = name, comps = {} }
+        function e:add(c) self.comps[getmetatable(c)] = c return c end
+        function e:get(cls) return self.comps[cls] end
+        function e:isValid() return true end
+        return e
+    end
+    local rng = RNG.Create(5)
+    local station = FakeEntity("S1")
+    station:add(StockComponent())
+    station:add(WorkforceComponent(3))
+    ProductionSystem:assign(station, rng, true, {})
+    station:add(OrderBookComponent())
+    StationTradeSystem:stock(station, rng, {})
+    local stock = station:get(StockComponent)
+    local Items = require("Shared.Registries.Items")
+    local steel = Items:getByName("Steel")
+    local plating = Items:getByName("Armour Plating")
+    local turret = Items:getByName("Ship Weapon, Pulse Turret")
+
+    -- Empty the shelves of the security bill so the order has to wait
+    for _, e in ipairs(Attrition.bill("security")) do stock:remove(e.item.id, 1e9) end
+    local priceBefore = StationTradeSystem:basePrice(station, turret.id)
+    local targetBefore = StationTradeSystem:targetStock(station, turret.id)
+
+    Attrition:reset()
+    check(Attrition:lose("pirate", {}) == nil, "a pirate is not rebuilt where there is no hideout")
+    local order = Attrition:lose("security", { station }, "Security 1")
+    check(order ~= nil, "a lost patrol opens an order")
+    check(Attrition:open("security") == 1, "the role has one ship building")
+    check(Attrition:wanted(station, turret.id) == 2, "the station wants 2 pulse turrets")
+    check(StationTradeSystem:trades(station, turret.id), "the station deals in the parts now")
+    check(StationTradeSystem:targetStock(station, turret.id) == targetBefore + 2, "its target rises by what is wanted")
+    check(StationTradeSystem:basePrice(station, turret.id) >= priceBefore, "the part is valued at least as high")
+
+    -- Imports pause for wanted parts
+    StationTradeSystem:update({ station }, 600)
+    check(stock:count(turret.id) == 0, "no import trickle into a wanted part")
+
+    -- The board asks for the parts
+    local dock = { key = "s1", label = "S1", entity = station, faction = "trader" }
+    local game = { simTime = 0, currentSystemId = 1 }
+    local offer = ContractBoard:draw(game, dock, "procure")
+    check(offer and offer.rebuild, "procure offer comes from the rebuild order: " .. tostring(offer and offer.title))
+
+    -- Delivering it fills the order
+    local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+    PlayerCargo:reset()
+    local hold = PlayerCargo:get()
+    hold:setCapacity(nil)
+    hold:add(offer.itemId, offer.units)
+    ContractBoard:reset()
+    ContractBoard.contracts = { offer }
+    offer.issuerKey = "s1"
+    local neededBefore = order.needs[offer.itemId] or 0
+    local ok, why = ContractBoard:deliver(game, dock, offer)
+    check(ok, "contract delivered" .. (why and (": " .. why) or ""))
+    Attrition:update(1)
+    -- (A contract is capped at procure.value: it may bring part of the need)
+    check((order.needs[offer.itemId] or 0) == math.max(0, neededBefore - offer.units),
+        string.format("delivered parts went into the order (%d of %d)", offer.units, neededBefore))
+
+    -- Give it the rest and it builds after buildSeconds
+    for _, e in ipairs(Attrition.bill("security")) do stock:add(e.item.id, e.count) end
+    Attrition:update(1)
+    check(next(order.needs) == nil, "every part taken")
+    local done = Attrition:update(Config.game.attrition.buildSeconds + 1)
+    check(#done == 1 and not done[1].shippedIn, "built from local parts")
+    check(Attrition:open("security") == 0, "the replacement can come")
+    check(Attrition:wanted(station, turret.id) == 0, "nothing more wanted")
+
+    -- An order nobody supplies is shipped in after maxWait
+    for _, e in ipairs(Attrition.bill("trader")) do stock:remove(e.item.id, 1e9) end
+    Attrition:lose("trader", { station })
+    done = Attrition:update(Config.game.attrition.maxWait + 1)
+    check(#done == 1 and done[1].shippedIn, "an unsupplied order is shipped in at the deadline")
+
+    -- Repairs use plating, and get dear without it
+    stock:remove(plating.id, 1e9)
+    stock:add(plating.id, 2)
+    stock.platingCredit = 0
+    local q = Repairs:quote(station, 600)
+    check(q.platedPoints == 600 and q.plates == 2 and q.dearPoints == 0, "600 points from 2 plates")
+    Repairs:apply(station, 600)
+    check(stock:count(plating.id) == 0 and stock.platingCredit == 400, "plates used, 400 points of credit kept")
+    q = Repairs:quote(station, 1000)
+    check(q.platedPoints == 400 and q.dearPoints == 600, "credit covers 400, the rest dear")
+    check(q.cost == math.ceil(400 * q.perPoint + 600 * q.dearPerPoint), "cost adds up")
+    check(Repairs:affordable(station, 1000, 100) < 1000, "100 credits do not pay for 1000 points")
+    -- A hideout: pirates rebuilt there, its parts from the pirate merchants
+    local den = FakeEntity("Den")
+    den:add(StockComponent())
+    den:add(WorkforceComponent(3))
+    ProductionSystem:assign(den, rng, false, {})
+    den:add(OrderBookComponent())
+    StationTradeSystem:stock(den, rng, {})
+    den.isHideout = true
+    local denStock = den:get(StockComponent)
+    for _, e in ipairs(Attrition.bill("pirate")) do denStock:remove(e.item.id, 1e9) end
+    Attrition:reset()
+    local pirateOrder = Attrition:lose("pirate", { den })
+    check(pirateOrder ~= nil and pirateOrder.station == den, "a lost pirate is rebuilt at the hideout")
+    check(Attrition:open("pirate") == 1, "its replacement waits")
+    StationTradeSystem:update({ den }, 3600)
+    check(denStock:count(steel.id) == 0, "no lawful imports at a hideout")
+    local load = Manifests.roll("pirateMerchant", rng)
+    local carries = {}
+    for _, entry in ipairs(load or {}) do carries[entry.id] = entry.units end
+    check(load and (carries[turret.id] or 0) >= 1 and (carries[steel.id] or 0) >= 15,
+        "a pirate merchant carries the pirates' parts: " .. Manifests.worth(load) .. " credits' worth")
+    local worth = Manifests.unload(den, load)
+    check(worth > 0, "it unloads them at the hideout")
+    Attrition:update(1)
+    check(next(pirateOrder.needs) == nil, "the merchant's parts fill the order")
+
+    -- Wrecks: 20-30% of what a ship carried comes through
+    local hauler = { manifest = { { id = steel.id, units = 100 } }, cargo = { itemId = turret.id, count = 10 },
+                     plunder = { { id = steel.id, units = 100 } } }
+    local lo, hi = 1e9, 0
+    for _ = 1, 50 do
+        local survived = Manifests.survivors(hauler, rng)
+        local s = 0
+        for _, entry in ipairs(survived) do if entry.id == steel.id then s = entry.units end end
+        lo, hi = math.min(lo, s), math.max(hi, s)
+    end
+    check(lo >= 40 and hi <= 60 and hi > lo, string.format("20-30%% of 200 steel survives a wreck (%d-%d)", lo, hi))
+    local trader = Manifests.roll("trader", rng)
+    check(trader and #trader >= 2 and Manifests.worth(trader) >= 2000,
+        "a trader carries a cargo: " .. Manifests.worth(trader) .. " credits' worth")
+    local into = { { id = steel.id, units = 5 } }
+    Manifests.merge(into, { { id = steel.id, units = 3 }, { id = turret.id, units = 1 } })
+    check(#into == 2 and into[1].units == 8, "plunder piles up by item")
+    for _, e in ipairs(Attrition.bill("pirate")) do denStock:remove(e.item.id, 1e9) end
+    local funded = Attrition:lose("pirate", { den })
+    Attrition:fund(den, 100000)
+    Attrition:update(1)
+    check(next(funded.needs) == nil, "fenced plunder buys the parts a rebuild wants")
+    check(Attrition:fundsAt(den) < 100000 and Attrition:fundsAt(den) > 90000, "and the rest is put by")
+
+    -- Hulls wait in berths: a hangar holds them whatever their mass
+    local hangar = StockComponent(Config.game.factory.hangarCapacity)
+    hangar:setBerths(true)
+    local compact = Items:getByName("Ship Hull, Compact")
+    check(StockComponent(Config.game.factory.hangarCapacity):getRoomFor(compact.id) == 0,
+        "a hold without berths has no room for a Compact hull")
+    check(hangar:add(compact.id, 2) == 2, "a hangar berths two Compact hulls")
+    check(hangar:getUsedMass() == 0 and hangar:getRoomFor(steel.id) > 0, "berthed hulls take none of its mass")
+
+    -- Licences pay back after the same number of runs
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    local Productions = require("Shared.Registries.Productions")
+    local turretLine
+    for _, r in ipairs(Productions:getAll()) do
+        if r.displayName == "Pulse Turret Weapon Factory" then turretLine = r end
+    end
+    local cost = PlayerBlueprints.licenseCost(turretLine)
+    local net = PlayerBlueprints.runMargin(turretLine)
+    check(math.abs(cost / net - Config.game.factory.licence.paybackRuns.Factory) < 0.6,
+        string.format("the Pulse Turret licence (%d) pays back in %.1f runs", cost, cost / net))
+
+    q = Repairs:quote(nil, 100)
+    check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
+
+    out(failed == 0 and "selftest: all passed" or string.format("selftest: %d FAILED", failed))
+    os.exit(failed == 0 and 0 or 1)
 end
 
 ------------------------------------------------------------------------------
@@ -484,19 +824,38 @@ if args.seeds > 1 then
         end
     end
     local rows = {}
-    for seed = args.seed, args.seed + args.seeds - 1 do
-        local command = string.format("%q %q %s --quiet --seed %d",
-            arg[-1] or "luajit", selfPath, table.concat(passed, " "), seed)
-        local pipe = assert(io.popen(command))
-        local text = pipe:read("*a")
-        pipe:close()
-        local row = { seed = seed }
-        row.mining = tonumber(text:match("Prospector:.-%((%-?%d+) credits/hour%)")) or 0
-        row.trading = tonumber(text:match("Trader:.-%((%-?%d+) credits/hour%)")) or 0
-        row.starved = select(2, text:gsub("STARVED", "")) or 0
-        row.idle = select(2, text:gsub("idle %d+%%", "")) or 0
-        row.bounds = select(2, text:gsub("at the %w+ bound", "")) or 0
-        rows[#rows + 1] = row
+    -- A few at a time, in parallel: a pipe's process runs from when it is
+    -- opened, so open a batch and then read them in turn
+    local parallel = tonumber(os.getenv("ECONOMY_SIM_JOBS") or "") or 4
+    local seed = args.seed
+    local last = args.seed + args.seeds - 1
+    while seed <= last do
+        local batch = {}
+        for s = seed, math.min(last, seed + parallel - 1) do
+            local command = string.format("%q %q %s --quiet --seed %d",
+                arg[-1] or "luajit", selfPath, table.concat(passed, " "), s)
+            batch[#batch + 1] = { seed = s, pipe = assert(io.popen(command)) }
+        end
+        for _, job in ipairs(batch) do
+            local text = job.pipe:read("*a")
+            job.pipe:close()
+            local row = { seed = job.seed }
+            row.mining = tonumber(text:match("Prospector:.-%((%-?%d+) credits/hour%)")) or 0
+            row.trading = tonumber(text:match("Trader:.-%((%-?%d+) credits/hour%)")) or 0
+            row.crafting = tonumber(text:match("Crafter:.-%((%-?%d+) credits/hour%)")) or 0
+            row.starved = select(2, text:gsub("STARVED", "")) or 0
+            row.idle = select(2, text:gsub("<%- idle %d+%% of the time: no inputs", "")) or 0
+            row.bounds = tonumber(text:match("Pinned: (%d+)")) or 0
+            row.level = tonumber(text:match("Price level: ([%d%.]+)")) or 0
+            row.rebuilt = tonumber(text:match("Rebuilt: (%d+)%%")) or 0
+            row.down = tonumber(text:match("; ([%d%.]+) ships out")) or 0
+            row.pirates = tonumber(text:match("Pirates: (%d+)%% rebuilt")) or 0
+            row.pdown = tonumber(text:match("shipped in after the wait; ([%d%.]+) out at")) or 0
+            row.contracts = tonumber(text:match("Contractor:.-%((%-?%d+) credits/hour%)")) or 0
+            row.hunting = tonumber(text:match("Hunter:.-%((%-?%d+) credits/hour%)")) or 0
+            rows[#rows + 1] = row
+        end
+        seed = seed + parallel
     end
     local function stat(field)
         local values = {}
@@ -508,19 +867,31 @@ if args.seeds > 1 then
     end
     out("economy-sim: %d seeds, %d hours each", args.seeds, args.hours)
     out("")
-    out("    %6s %12s %12s %9s %7s %8s", "seed", "mining cr/h", "trading cr/h", "starved", "idle", "pinned")
+    out("    %6s %10s %10s %10s %10s %10s %7s %5s %6s %6s %8s %6s %8s %6s", "seed", "mining", "trading",
+        "crafting", "contracts", "hunting", "starved", "idle", "pinned", "level", "rebuilt%", "down",
+        "pirate%", "pdown")
     for _, row in ipairs(rows) do
-        out("    %6d %12d %12d %9d %7d %8d", row.seed, row.mining, row.trading,
-            row.starved, row.idle, row.bounds)
+        out("    %6d %10d %10d %10d %10d %10d %7d %5d %6d %6.2f %8d %6.1f %8d %6.1f", row.seed, row.mining,
+            row.trading, row.crafting, row.contracts, row.hunting, row.starved, row.idle, row.bounds, row.level,
+            row.rebuilt, row.down, row.pirates, row.pdown)
     end
     out("")
-    for _, field in ipairs({ "mining", "trading", "starved", "bounds" }) do
+    out("    (incomes in credits an hour)")
+    out("")
+    for _, field in ipairs({ "mining", "trading", "crafting", "starved", "idle", "bounds", "level",
+            "rebuilt", "down", "pirates", "pdown", "contracts", "hunting" }) do
         local lo, mid, hi, mean = stat(field)
-        out("    %-9s min %8d   median %8d   max %8d   mean %8.0f", field, lo, mid, hi, mean)
+        out("    %-9s min %8.2f   median %8.2f   max %8.2f   mean %8.2f", field, lo, mid, hi, mean)
     end
     out("")
     out("`starved` counts production lines that never completed a run, `idle` lines")
-    out("idle more than half the time, `pinned` prices stuck at a scarcity bound.")
+    out("idle more than half the time mostly for want of inputs (a line idle")
+    out("because its output is full is running as fast as its goods sell, which is")
+    out("fine), `pinned` station items stuck at a scarcity")
+    out("bound most of the run, `level` the average price against equilibrium,")
+    out("`rebuilt%` the lost ships (--combat) built from the system's own parts")
+    out("rather than shipped in, `down` the ships out of service at any time,")
+    out("`pirate%` and `pdown` the same for the pirates at the hideout (--hideout).")
     os.exit(0)
 end
 
@@ -565,6 +936,17 @@ end
 
 local rng = RNGCreate(args.seed)
 local ores = systemOres()
+
+--- An ore by the belts' weights, as a rock's ore is picked in the game.
+---@return ItemDefinition
+local function pickOre()
+    local pick = rng:getUniformRange(0, ores.total)
+    for _, candidate in ipairs(ores) do
+        pick = pick - candidate.weight
+        if pick <= 0 then return candidate.def end
+    end
+    return ores[#ores].def
+end
 local oreIds = {}
 for _, ore in ipairs(ores) do oreIds[#oreIds + 1] = ore.def.id end
 
@@ -572,6 +954,8 @@ for _, ore in ipairs(ores) do oreIds[#oreIds + 1] = ore.def.id end
 local stations = {}
 for index = 1, args.stations do
     local station = FakeEntity("Station " .. index)
+    -- The first is the system's trade hub, as the game makes it (Meridian)
+    station.isTradeHub = index == 1
     station:add(SeedStub(index * 7919))
     station:add(StockComponent())
     -- Hands: the standing crew, plus this station's share of the system's
@@ -587,7 +971,8 @@ for index = 1, args.stations do
     -- Count a line's completed runs: a line only leaves `running` by finishing
     station.lineState = {}
     for _, line in ipairs(station:get(ProductionComponent):getLines()) do
-        station.lineState[line] = { wasRunning = false, runs = 0, idleSeconds = 0 }
+        station.lineState[line] = { wasRunning = false, runs = 0, idleSeconds = 0,
+            uncrewed = 0, full = 0, starved = 0 }
     end
     stations[index] = station
 end
@@ -599,24 +984,32 @@ local miners = {}
 for index = 1, args.miners do
     local cargo = (Config.game.npc and Config.game.npc.roles and Config.game.npc.roles.miner
         and Config.game.npc.roles.miner.cargo) or 12
-    local pick = rng:getUniformRange(0, ores.total)
-    local ore = ores[#ores].def
-    for _, candidate in ipairs(ores) do
-        pick = pick - candidate.weight
-        if pick <= 0 then ore = candidate.def break end
-    end
+    local ore = pickOre()
     miners[index] = {
         ore = ore,
         units = cargo,
         station = stations[rng:getInt(1, #stations)],
         -- One run: mine the hold, fly, sell
-        runSeconds = cargo * Config.game.mining.timePerUnit + args.trip + Config.game.mining.sellTime,
+        runSeconds = cargo * Config.game.mining.timePerUnit * OreData.cutTime(ore.id)
+            + args.trip + Config.game.mining.sellTime,
         timer = rng:getUniformRange(0, 60),
         delivered = 0,
     }
 end
 
 PlayerWallet:reset()
+
+--- Each actor keeps its own credits: the game has one wallet, so it is
+--- swapped in for whoever is trading. Otherwise the trader would be buying
+--- with what the prospector earned, and the profits could not be told apart.
+---@param actor table with `credits`
+---@param fn function
+local function withWallet(actor, fn)
+    PlayerWallet.balance = actor.credits
+    fn()
+    actor.credits = PlayerWallet.balance
+end
+
 local trader = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     station = stations[1],
@@ -624,7 +1017,8 @@ local trader = {
     bought = 0,
     sold = 0,
     trips = 0,
-    startCredits = PlayerWallet:get(),
+    credits = Config.game.economy.startingCredits,
+    startCredits = Config.game.economy.startingCredits,
 }
 
 --- The trader: at each station in turn, sell whatever it is carrying into the
@@ -632,7 +1026,7 @@ local trader = {
 --- another station. The point is not to be clever: it is to see whether the
 --- spreads the order books throw up are worth flying between.
 ---@param dt number
-local function updateTrader(dt)
+local function updateTraderInner(dt)
     trader.timer = trader.timer - dt
     if trader.timer > 0 then return end
     trader.timer = args.trip
@@ -677,10 +1071,11 @@ local function updateTrader(dt)
     end
     useStore(nil)
 end
+local function updateTrader(dt) withWallet(trader, function() updateTraderInner(dt) end) end
 
 --- Where goods come from and go to, in units, per item: the answer to "is
 --- this station living off its miners or off its imports?".
-local flows = { production = {}, imports = {}, mined = {}, trader = {} }
+local flows = { production = {}, imports = {}, mined = {}, trader = {}, rebuilt = {} }
 local function addFlow(bucket, itemId, units)
     if units == 0 then return end
     bucket[itemId] = (bucket[itemId] or 0) + units
@@ -711,122 +1106,219 @@ local function record(bucket, before)
     end
 end
 
+--- The player's mining laser, as res/data/modules.toml has it: units a
+--- cycle and the cycle's seconds (the game's Meridian:miningCycle, with no
+--- module speeding it up).
+-- The best price standing in the system for an item (defined with the
+-- crafter, below)
+local bestQuote
+
+local laser = (function()
+    local data = require("Shared.Data.Toml").load("modules.toml")
+    for _, module in ipairs(data.module or {}) do
+        if module.item == "Mining Laser" and module.tool then
+            return { cycle = module.tool.cycle, units = module.tool.units }
+        end
+    end
+    fail("no Mining Laser with a tool in res/data/modules.toml")
+end)()
+
+--- Seconds the player's laser takes to cut `units` of an ore: the laser's
+--- rate, longer for the rarer ores (ores.toml [rarity]).
+local function cutSeconds(oreId, units)
+    return units / laser.units * laser.cycle * OreData.cutTime(oreId)
+end
+
 --- The other way a player makes money: fill the hold out of a belt and sell
 --- it into the best bid standing anywhere in the system. Mining takes the
---- real `playerTimePerUnit` per unit and the hold is the real capacity.
+--- Mining Laser's real cycle (slower for rarer ore) and the hold is the real
+--- capacity.
 local prospector = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
-    ore = ores[rng:getInt(1, #ores)].def,
+    ore = pickOre(),
     state = "mining",
     timer = 0,
     trips = 0,
     earned = 0,
     mined = 0,
+    scrapped = 0,
+    credits = Config.game.economy.startingCredits,
 }
 prospector.unitsPerTrip = math.max(1, math.floor(Config.game.cargo.holdCapacity / prospector.ore.mass))
-prospector.timer = prospector.unitsPerTrip * Config.game.mining.playerTimePerUnit
+prospector.timer = cutSeconds(prospector.ore.id, prospector.unitsPerTrip)
 
 ---@param dt number
-local function updateProspector(dt)
+local function updateProspectorInner(dt)
     prospector.timer = prospector.timer - dt
     if prospector.timer > 0 then return end
     if prospector.state == "mining" then
-        prospector.hold:add(prospector.ore.id, prospector.unitsPerTrip)
-        prospector.mined = prospector.mined + prospector.unitsPerTrip
-        addFlow(flows.mined, prospector.ore.id, prospector.unitsPerTrip)
+        -- Only what fits: a hold that could not be emptied last time is not
+        -- mined into again
+        local added = prospector.hold:add(prospector.ore.id, prospector.unitsPerTrip)
+        prospector.mined = prospector.mined + added
+        addFlow(flows.mined, prospector.ore.id, added)
         prospector.state = "flying"
         prospector.timer = args.trip
     elseif prospector.state == "flying" then
-        local best, bestBid
+        -- The best bid standing anywhere; failing that, the station that
+        -- values the ore most, which takes what nobody bids for as scrap
+        -- (as the game's sell button does)
+        local best, bestBid, bestBase, bestValue
         for _, station in ipairs(stations) do
             local bid = MarketSystem:quote(station, prospector.ore.id).bid
             if bid and (not bestBid or bid > bestBid) then best, bestBid = station, bid end
+            local value = StationTradeSystem:basePrice(station, prospector.ore.id)
+            if not bestValue or value > bestValue then bestBase, bestValue = station, value end
         end
+        best = best or bestBase
         if best then
             useStore(prospector.hold)
+            local before = PlayerWallet:get()
             local result = MarketSystem:sellAtMarket(best, best.marketKey, prospector.ore.id,
                 prospector.hold:count(prospector.ore.id))
-            prospector.earned = prospector.earned + result.credits
+            prospector.earned = prospector.earned + (PlayerWallet:get() - before)
+            prospector.scrapped = prospector.scrapped + (result.scrapped or 0)
             useStore(nil)
         end
         prospector.trips = prospector.trips + 1
         prospector.state = "mining"
-        prospector.timer = prospector.unitsPerTrip * Config.game.mining.playerTimePerUnit
+        if args.smart then
+            -- The ore of this system with the best bid standing now
+            local bestOre, bestBid
+            for _, id in ipairs(oreIds) do
+                local _, bid = bestQuote(id, "bid")
+                local perSecond = bid and bid / OreData.cutTime(id)
+                if perSecond and (not bestBid or perSecond > bestBid) then bestOre, bestBid = id, perSecond end
+            end
+            if bestOre and bestOre ~= prospector.ore.id then
+                prospector.ore = Items:getDefinition(bestOre)
+                prospector.unitsPerTrip = math.max(1, math.floor(Config.game.cargo.holdCapacity / prospector.ore.mass))
+            end
+        end
+        prospector.timer = cutSeconds(prospector.ore.id, prospector.unitsPerTrip)
     end
 end
+local function updateProspector(dt) withWallet(prospector, function() updateProspectorInner(dt) end) end
 
---- The player's own industry: rent the best line the first station offers,
---- buy its inputs off its book, let it run, sell what it makes back. Whether
---- the station's cut and the spread leave the renter anything.
-local crafter = { spent = 0, earned = 0, runs = 0, recipe = nil, key = "sim:factory" }
+--- The player's own industry: rent a line at the first station for the best
+--- recipe the player can build (the starter schematics a new career owns,
+--- or every one with --own-all), buy its inputs off that station's book, let
+--- it run, and sell what it makes back. Whether the station's cut and the
+--- spread leave the renter anything.
+local crafter = {
+    spent = 0, earned = 0, runs = 0, recipe = nil, key = "sim:factory",
+    credits = Config.game.economy.startingCredits, failure = nil, candidates = 0,
+}
+
+--- The station with the cheapest ask (`side` "ask") or the best bid ("bid")
+--- for an item, and that price.
+---@param itemId integer
+---@param side string
+---@return Entity|nil, integer|nil
+function bestQuote(itemId, side)
+    local best, price
+    for _, station in ipairs(stations) do
+        local p = MarketSystem:quote(station, itemId)[side]
+        if p and (not price or (side == "ask" and p < price) or (side == "bid" and p > price)) then
+            best, price = station, p
+        end
+    end
+    return best, price
+end
 
 local function startCrafter()
     PlayerFactories:reset()
-    local offered = PlayerFactories:offered(stations[1])
-    if #offered == 0 then return end
-    local function value(entries)
-        local total = 0
-        for _, entry in ipairs(entries) do
-            total = total + (entry.item.startEquilibriumPrice or Config.game.trade.defaultPrice) * entry.count
-        end
-        return total
-    end
-    -- A line is only worth renting if its inputs can actually be had here:
-    -- prefer the recipes whose every input has someone offering it
-    local function buyable(recipe)
+    local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+    PlayerBlueprints:reset()
+    local station = stations[1]
+    -- What a run is worth at the system's prices right now: the inputs at
+    -- the cheapest ask, the outputs at the best bid, less the station's cut
+    local function runMargin(recipe)
+        local cost, worth = 0, 0
         for _, entry in ipairs(recipe.inputs) do
-            if not MarketSystem:quote(stations[1], entry.item.id).ask then return false end
+            local _, ask = bestQuote(entry.item.id, "ask")
+            if not ask then return nil end
+            cost = cost + ask * entry.count
         end
-        return true
+        for _, entry in ipairs(recipe.outputs) do
+            local _, bid = bestQuote(entry.item.id, "bid")
+            worth = worth + (bid or 0) * entry.count
+        end
+        return (worth - cost - PlayerFactories:feeFor(recipe, crafter.key)) / recipe.duration
     end
-    table.sort(offered, function(a, b)
-        local ba, bb = buyable(a), buyable(b)
-        if ba ~= bb then return ba end
-        return (value(a.outputs) - value(a.inputs)) / a.duration
-            > (value(b.outputs) - value(b.inputs)) / b.duration
-    end)
-    crafter.recipe = offered[1]
-    PlayerFactories:lease(crafter.key, crafter.recipe.id)
+    local best, bestMargin
+    for _, recipe in ipairs(PlayerFactories:offered(station, crafter.key)) do
+        if args.ownAll or PlayerBlueprints:owns(recipe.id) then
+            crafter.candidates = crafter.candidates + 1
+            local margin = runMargin(recipe)
+            if margin and (not bestMargin or margin > bestMargin) then
+                best, bestMargin = recipe, margin
+            end
+        end
+    end
+    if not best then
+        crafter.failure = string.format("none of the %d schematics owned has every input on sale in the system",
+            crafter.candidates)
+        return
+    end
+    if args.ownAll and not PlayerBlueprints:owns(best.id) then
+        PlayerBlueprints.owned[best.id] = { runs = 0 }
+    end
+    local ok, reason = PlayerFactories:lease(crafter.key, best.id)
+    if not ok then
+        crafter.failure = "could not rent a line: " .. tostring(reason)
+        return
+    end
+    crafter.recipe = best
 end
 
 ---@param dt number
-local function updateCrafter(dt)
+local function updateCrafterInner(dt)
     if not crafter.recipe then return end
     local station = stations[1]
     local hangar = PlayerFactories:hangar(crafter.key)
     useStore(hangar)
 
-    -- Keep a couple of runs' worth of inputs in the hangar, bought off the book
+    -- Keep a couple of runs' worth of inputs in the hangar, bought wherever
+    -- they are cheapest (the flying to fetch them is not counted)
+    local before = PlayerWallet:get()
     for _, entry in ipairs(crafter.recipe.inputs) do
         local short = entry.count * 2 - hangar:count(entry.item.id)
-        if short > 0 then
-            local result = MarketSystem:buyAtMarket(station, crafter.key, entry.item.id, short)
-            crafter.spent = crafter.spent + result.credits
+        local seller = short > 0 and bestQuote(entry.item.id, "ask")
+        if seller then
+            MarketSystem:buyAtMarket(seller, crafter.key, entry.item.id, short)
         end
     end
+    crafter.spent = crafter.spent + (before - PlayerWallet:get())
 
-    local before = {}
+    local made = {}
     for _, entry in ipairs(crafter.recipe.outputs) do
-        before[entry.item.id] = hangar:count(entry.item.id)
+        made[entry.item.id] = hangar:count(entry.item.id)
     end
     PlayerFactories:update(station, crafter.key, dt)
+    local lease = PlayerFactories:leases(crafter.key)[1]
+    if lease and not lease.crewed then crafter.uncrewed = (crafter.uncrewed or 0) + dt end
     for _, entry in ipairs(crafter.recipe.outputs) do
-        if hangar:count(entry.item.id) > (before[entry.item.id] or 0) then
+        if hangar:count(entry.item.id) > (made[entry.item.id] or 0) then
             crafter.runs = crafter.runs + 1
             break
         end
     end
 
-    -- Sell what it made into the bids standing here
+    -- Sell what it made into the best bid in the system (waste and all:
+    -- what nobody bids for goes to this station as scrap)
+    before = PlayerWallet:get()
     for _, entry in ipairs(crafter.recipe.outputs) do
         local held = hangar:count(entry.item.id)
         if held > 0 then
-            local result = MarketSystem:sellAtMarket(station, crafter.key, entry.item.id, held)
-            crafter.earned = crafter.earned + result.credits
+            local buyer = bestQuote(entry.item.id, "bid") or station
+            MarketSystem:sellAtMarket(buyer, crafter.key, entry.item.id, held)
         end
     end
+    crafter.earned = crafter.earned + (PlayerWallet:get() - before)
     useStore(nil)
 end
+local function updateCrafter(dt) withWallet(crafter, function() updateCrafterInner(dt) end) end
 
 ------------------------------------------------------------------------------
 -- The run
@@ -872,8 +1364,35 @@ if csv then
             header[#header + 1] = string.format("s%d_%s_ask", index, def.name)
         end
     end
-    header[#header + 1] = "credits"
+    header[#header + 1] = "trader_credits"
     csv:write(table.concat(header, ",") .. "\n")
+end
+
+-- The whole market, sampled once a game minute: every item every station
+-- deals in, as the station values it against equilibrium. A price level
+-- far under 1 is a glut economy (cheap goods, wide spreads between
+-- stations); time spent at a scarcity bound means the stock is running away.
+local level = { sum = 0, n = 0, items = {} }
+local function sampleMarket()
+    local cfg = Config.game.trade
+    for index, station in ipairs(stations) do
+        for _, row in ipairs(StationTradeSystem:listing(station)) do
+            local eq = row.item.startEquilibriumPrice or cfg.defaultPrice
+            local ratio = row.value / eq
+            level.sum = level.sum + ratio
+            level.n = level.n + 1
+            local key = index .. ":" .. row.item.id
+            local item = level.items[key]
+            if not item then
+                item = { def = row.item, station = index, n = 0, low = 0, high = 0, sum = 0 }
+                level.items[key] = item
+            end
+            item.n = item.n + 1
+            item.sum = item.sum + ratio
+            if ratio <= cfg.minScarcity * 1.001 then item.low = item.low + 1 end
+            if ratio >= cfg.maxScarcity * 0.999 then item.high = item.high + 1 end
+        end
+    end
 end
 
 -- Price extremes per station and item, for the summary: what things have
@@ -912,6 +1431,340 @@ for index, station in ipairs(stations) do
 end
 out("")
 
+--- The fighting: ships lost at `--combat` an hour, by role in the mix the
+--- level spawns (only roles that are rebuilt). A pirate is rebuilt at the
+--- hideout (--hideout; without one it comes from outside, as in the game),
+--- a lawful ship at the other stations.
+local combat = {
+    timer = 0, roles = {}, total = 0, lost = 0,
+    lawful = { built = 0, shippedIn = 0, down = 0, lost = 0 },
+    pirate = { built = 0, shippedIn = 0, down = 0, lost = 0, notRebuilt = 0 },
+    merchants = {}, supplied = 0, plundered = 0, raids = {},
+}
+local function isPirateRole(role)
+    local stats = Config.game.npc.roles[role]
+    return stats and stats.faction == "pirate"
+end
+local hideout = args.hideout and #stations >= 2 and stations[#stations] or nil
+if hideout then
+    hideout.name = hideout.name .. " (hideout)"
+    -- As Meridian:markHideout: no lawful imports, the merchants bring its goods
+    hideout.isHideout = true
+end
+local lawfulStations = {}
+for _, station in ipairs(stations) do
+    if station ~= hideout then lawfulStations[#lawfulStations + 1] = station end
+end
+if args.combat > 0 then
+    Attrition:reset()
+    local level = Config.game.hostility.levels[args.level or Config.game.hostility.homeLevel or 1]
+    for role, n in pairs(level and level.npcs or {}) do
+        if n > 0 and Attrition.rebuilds(role) then
+            combat.roles[#combat.roles + 1] = { role = role, weight = n }
+            combat.total = combat.total + n
+        end
+    end
+    table.sort(combat.roles, function(a, b) return a.role < b.role end)
+    combat.timer = 3600 / args.combat
+    -- The pirate merchants' runs: a flight each way and a stop at the hideout
+    for index = 1, (hideout and args.merchants or 0) do
+        combat.merchants[index] = { timer = rng:getUniformRange(0, args.trip * 2) }
+    end
+end
+
+---@param dt number
+local function updateCombat(dt)
+    if args.combat <= 0 or combat.total <= 0 then return end
+    combat.timer = combat.timer - dt
+    while combat.timer <= 0 do
+        combat.timer = combat.timer + 3600 / args.combat
+        local pick = rng:getUniformRange(0, combat.total)
+        local role = combat.roles[#combat.roles].role
+        for _, r in ipairs(combat.roles) do
+            pick = pick - r.weight
+            if pick <= 0 then role = r.role break end
+        end
+        combat.lost = combat.lost + 1
+        local pirate = isPirateRole(role)
+        local side = pirate and combat.pirate or combat.lawful
+        side.lost = side.lost + 1
+        local at = pirate and (hideout and { hideout } or {}) or lawfulStations
+        if not Attrition:lose(role, at) and pirate then side.notRebuilt = side.notRebuilt + 1 end
+        -- A hauler pirates shot down: what came through its wreck, flown home
+        if hideout and (role == "trader" or role == "miner") and rng:getUniform() < args.pillage then
+            local wreck = { manifest = Manifests.roll(role, rng) }
+            if role == "miner" then
+                wreck.cargo = { itemId = pickOre().id, count = Config.game.npc.roles.miner.cargo or 12 }
+            end
+            combat.raids[#combat.raids + 1] = { timer = args.trip, cargo = Manifests.survivors(wreck, rng) }
+        end
+    end
+    for index = #combat.raids, 1, -1 do
+        local raid = combat.raids[index]
+        raid.timer = raid.timer - dt
+        if raid.timer <= 0 then
+            -- As Jobs/Pillage: the fence sells it on and buys parts with it
+            local proceeds = Manifests.worth(raid.cargo) * Config.game.hideouts.fenceRate
+            Attrition:fund(hideout, proceeds)
+            combat.plundered = combat.plundered + proceeds
+            table.remove(combat.raids, index)
+        end
+    end
+    for _, order in ipairs(Attrition.orders) do
+        local side = isPirateRole(order.role) and combat.pirate or combat.lawful
+        side.down = side.down + dt
+    end
+    -- Pirate merchants unloading at the hideout
+    for _, merchant in ipairs(combat.merchants) do
+        merchant.timer = merchant.timer - dt
+        if merchant.timer <= 0 then
+            merchant.timer = merchant.timer + args.trip * 2 + 9
+            combat.supplied = combat.supplied + Manifests.unload(hideout, Manifests.roll("pirateMerchant", rng))
+        end
+    end
+end
+
+--- Count the orders finished this step, by side.
+---@param finished table[]
+local function countFinished(finished)
+    for _, order in ipairs(finished) do
+        local side = isPirateRole(order.role) and combat.pirate or combat.lawful
+        if order.shippedIn then side.shippedIn = side.shippedIn + 1 else side.built = side.built + 1 end
+    end
+end
+
+--- The contract boards (the game's ContractBoard, drawn at the simulated
+--- stations): a player taking, of each station's board, the offer that pays
+--- best per hour of the time it takes.
+package.loaded["Modules.NPC.Reputation"] = package.loaded["Modules.NPC.Reputation"] or { modify = function() end }
+local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local LootData = require("Shared.Data.LootData")
+local contractor = {
+    credits = Config.game.economy.startingCredits, hold = StockComponent(Config.game.cargo.holdCapacity),
+    timer = 0, job = nil, done = 0, failed = 0, earned = 0, spent = 0, repairs = 0, kinds = {},
+    byKind = {}, -- kind -> { net, seconds }: what each kind paid an hour
+    clock = 0,   -- the game clock the boards refresh by
+}
+
+--- The game's view of the system, as ContractBoard asks for it.
+local function boardGame()
+    local docks = {}
+    for _, station in ipairs(stations) do
+        docks[#docks + 1] = { key = station.marketKey, label = station.name, entity = station, faction = "trader" }
+    end
+    return {
+        simTime = contractor.clock, currentSystemId = 1,
+        npcs = { places = { docks = docks, gates = {} } },
+        systemOreIds = function() return oreIds end,
+        currentHostility = function() return nil, args.level or 1 end,
+    }, docks
+end
+
+--- What an offer would take and pay: { seconds, net } or nil when the player
+--- cannot do it (an ore the system has no rock of, goods nobody sells).
+local function planContract(offer)
+    local c = Config.game.contracts
+    local def = offer.itemId and Items:getDefinition(offer.itemId)
+    if offer.kind == "procure" then
+        local _, ask = bestQuote(offer.itemId, "ask")
+        if not ask or contractor.hold:getRoomFor(offer.itemId) < offer.units then return nil end
+        return { seconds = args.trip * 2, net = offer.reward - ask * offer.units }
+    elseif offer.kind == "mining" then
+        local here = false
+        for _, id in ipairs(oreIds) do if id == offer.itemId then here = true end end
+        if not here or contractor.hold:getRoomFor(offer.itemId) < offer.units then return nil end
+        return { seconds = cutSeconds(offer.itemId, offer.units) + args.trip, net = offer.reward }
+    elseif offer.kind == "courier" then
+        -- The board only offers stations of this system here; a courier run
+        -- is as often one to three jumps out, paid as the game pays it
+        local jumps = rng:getInt(0, c.range)
+        local tonnes = offer.units * (def and def.mass or 5)
+        local reward = math.floor((c.courier.base + c.courier.perJump * jumps + c.courier.perTonne * tonnes) / 50 + 0.5) * 50
+        return { seconds = args.trip + args.jump * jumps * 2, net = reward, reward = reward, jumps = jumps }
+    elseif offer.kind == "escort" then
+        -- The convoy flies at a hauler's pace, and each ambush is a fight
+        local repair = Repairs:quote(stations[1], args.damage * (offer.ambushes or 1)).cost
+        return { seconds = args.trip * 4 + 120 * (offer.ambushes or 1), net = offer.reward - repair, repair = repair }
+    end
+    return nil
+end
+
+---@param dt number
+local function updateContractorInner(dt)
+    contractor.clock = contractor.clock + dt
+    contractor.timer = contractor.timer - dt
+    if contractor.timer > 0 then return end
+    local job = contractor.job
+    if job then
+        -- Done: deliver, get paid
+        local offer = job.offer
+        useStore(contractor.hold)
+        if offer.kind == "procure" or offer.kind == "mining" then
+            local have = contractor.hold:count(offer.itemId)
+            if have >= offer.units then
+                contractor.hold:remove(offer.itemId, offer.units)
+                StationTradeSystem:deliver(job.station, offer.itemId, offer.units)
+                PlayerWallet:add(offer.reward, "Contract")
+                contractor.earned = contractor.earned + offer.reward
+                contractor.done = contractor.done + 1
+            else
+                contractor.failed = contractor.failed + 1
+            end
+            -- Whatever is left over goes back to the market
+            for _, row in ipairs(contractor.hold:list()) do
+                MarketSystem:sellAtMarket(job.station, job.station.marketKey, row.item.id, row.units)
+            end
+        else
+            local reward = job.plan.reward or offer.reward
+            PlayerWallet:add(reward, "Contract")
+            contractor.earned = contractor.earned + reward
+            if job.plan.repair then
+                local quote = Repairs:apply(stations[1], args.damage * (offer.ambushes or 1))
+                PlayerWallet.balance = PlayerWallet.balance - quote.cost
+                contractor.repairs = contractor.repairs + quote.cost
+            end
+            contractor.done = contractor.done + 1
+        end
+        contractor.kinds[offer.kind] = (contractor.kinds[offer.kind] or 0) + 1
+        local k = contractor.byKind[offer.kind] or { net = 0, seconds = 0 }
+        k.net, k.seconds = k.net + job.plan.net, k.seconds + job.plan.seconds
+        contractor.byKind[offer.kind] = k
+        useStore(nil)
+        contractor.job = nil
+    end
+
+    -- The boards as the game keeps them: drawn afresh every
+    -- `contracts.refresh` seconds, an offer gone once taken. The best paying
+    -- offer at any station of the system
+    local game, docks = boardGame()
+    local best, bestPlan, bestRate, dock, board
+    for _, d in ipairs(docks) do
+        local offers = ContractBoard:board(game, d)
+        for index, offer in ipairs(offers) do
+            local plan = planContract(offer)
+            if plan and plan.net > 0 then
+                local rate = plan.net / plan.seconds
+                if not bestRate or rate > bestRate then
+                    best, bestPlan, bestRate, dock, board = offer, plan, rate, d, { offers = offers, index = index }
+                end
+            end
+        end
+    end
+    if not best then
+        contractor.timer = 60 -- nothing worth taking: look again in a minute
+        return
+    end
+    table.remove(board.offers, board.index)
+    -- Procure: buy the goods now, wherever they are cheapest
+    if best.kind == "procure" then
+        useStore(contractor.hold)
+        local before = PlayerWallet:get()
+        local left = best.units
+        for _ = 1, #stations do
+            local seller = bestQuote(best.itemId, "ask")
+            if not seller or left <= 0 then break end
+            left = left - MarketSystem:buyAtMarket(seller, seller.marketKey, best.itemId, left).filled
+        end
+        contractor.spent = contractor.spent + (before - PlayerWallet:get())
+        useStore(nil)
+    elseif best.kind == "mining" then
+        contractor.hold:add(best.itemId, best.units)
+    end
+    contractor.job = { offer = best, plan = bestPlan, station = dock.entity }
+    contractor.timer = bestPlan.seconds
+end
+local function updateContractor(dt) withWallet(contractor, function() updateContractorInner(dt) end) end
+
+--- Bounty hunting: the level's pirates, killed one every `--hunt` seconds
+--- while any are in the system, for the bounty and what their wrecks hold.
+local hunter = {
+    credits = Config.game.economy.startingCredits, hold = StockComponent(),
+    timer = args.hunt, kills = 0, bounties = 0, loot = 0, repairs = 0, byRole = {},
+    alive = {}, level = {}, replenish = Config.game.npc.replenishInterval,
+}
+do
+    local level = Config.game.hostility.levels[args.level or Config.game.hostility.homeLevel or 1]
+    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant" }) do
+        hunter.level[role] = level and level.npcs and level.npcs[role] or 0
+        hunter.alive[role] = hunter.level[role]
+    end
+end
+
+---@param dt number
+local function updateHunterInner(dt)
+    -- The game sends one missing pirate every replenishInterval, unless its
+    -- rebuild is not done (NpcSystem:replenishOne)
+    hunter.replenish = hunter.replenish - dt
+    if hunter.replenish <= 0 then
+        hunter.replenish = Config.game.npc.replenishInterval
+        for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant" }) do
+            if hunter.alive[role] + Attrition:open(role) < hunter.level[role] then
+                hunter.alive[role] = hunter.alive[role] + 1
+                break
+            end
+        end
+    end
+    local total = 0
+    for _, n in pairs(hunter.alive) do total = total + n end
+    if total <= 0 then return end
+    hunter.timer = hunter.timer - dt
+    if hunter.timer > 0 then return end
+    hunter.timer = args.hunt
+
+    -- Which one: by how many of each are about
+    local pick, role = rng:getUniformRange(0, total), "pirate"
+    for _, r in ipairs({ "pirate", "pirateScout", "pirateMerchant" }) do
+        pick = pick - hunter.alive[r]
+        if hunter.alive[r] > 0 and pick <= 0 then role = r break end
+    end
+    hunter.alive[role] = hunter.alive[role] - 1
+    hunter.kills = hunter.kills + 1
+    hunter.byRole[role] = (hunter.byRole[role] or 0) + 1
+    if hideout then Attrition:lose(role, { hideout }) end
+
+    local economy = Config.game.economy
+    local bounty = economy.bounties[role] or economy.defaultBounty
+    PlayerWallet:add(bounty, "Bounty")
+    hunter.bounties = hunter.bounties + bounty
+    -- The wreck: its loot table, and a share of what it carried
+    local wreck = LootData.roll(role, rng)
+    local carried = role == "pirateMerchant" and Manifests.survivors({ manifest = Manifests.roll(role, rng) }, rng) or {}
+    useStore(hunter.hold)
+    for _, entry in ipairs(wreck) do hunter.hold:add(entry.id, entry.units) end
+    for _, entry in ipairs(carried) do hunter.hold:add(entry.id, entry.units) end
+    local before = PlayerWallet:get()
+    for _, row in ipairs(hunter.hold:list()) do
+        local buyer = bestQuote(row.item.id, "bid") or stations[1]
+        MarketSystem:sellAtMarket(buyer, buyer.marketKey, row.item.id, row.units)
+    end
+    hunter.loot = hunter.loot + (PlayerWallet:get() - before)
+    useStore(nil)
+    -- The fight's damage, repaired
+    local quote = Repairs:apply(stations[1], args.damage)
+    PlayerWallet.balance = PlayerWallet.balance - quote.cost
+    hunter.repairs = hunter.repairs + quote.cost
+end
+local function updateHunter(dt) withWallet(hunter, function() updateHunterInner(dt) end) end
+
+--- Repairs: a ship coming in every few minutes with `--repairs` an hour of
+--- damage between them.
+local repairs = { timer = 300, points = 0, cost = 0, plated = 0, dear = 0, plates = 0 }
+---@param dt number
+local function updateRepairs(dt)
+    if args.repairs <= 0 then return end
+    repairs.timer = repairs.timer - dt
+    if repairs.timer > 0 then return end
+    repairs.timer = repairs.timer + 300
+    local points = math.floor(args.repairs * 300 / 3600 + 0.5)
+    if points <= 0 then return end
+    local quote = Repairs:apply(stations[1], points)
+    repairs.points = repairs.points + points
+    repairs.cost = repairs.cost + quote.cost
+    repairs.plated = repairs.plated + quote.platedPoints
+    repairs.dear = repairs.dear + quote.dearPoints
+    repairs.plates = repairs.plates + quote.plates
+end
+
 if not quiet then
     local header = { string.format("%5s", "hour") }
     for index in ipairs(stations) do
@@ -919,7 +1772,7 @@ if not quiet then
             header[#header + 1] = string.format("%18s", string.format("s%d %s", index, def.displayName))
         end
     end
-    header[#header + 1] = string.format("%12s", "credits")
+    header[#header + 1] = string.format("%12s", "trader cr")
     print(table.concat(header, " "))
 end
 
@@ -940,13 +1793,12 @@ local function reportHour(hour)
             csvRow[#csvRow + 1] = tostring(quote.ask or "")
         end
     end
-    row[#row + 1] = string.format("%12d", PlayerWallet:get())
-    csvRow[#csvRow + 1] = tostring(PlayerWallet:get())
+    row[#row + 1] = string.format("%12d", trader.credits)
+    csvRow[#csvRow + 1] = tostring(trader.credits)
     if not quiet then print(table.concat(row, " ")) end
     if csv then csv:write(table.concat(csvRow, ",") .. "\n") end
 end
 
-if args.crafter then startCrafter() end
 
 local totalSeconds = args.hours * 3600
 local step = args.step
@@ -963,6 +1815,15 @@ while elapsed < totalSeconds do
     before = snapshot()
     StationTradeSystem:update(stations, step)
     record(flows.imports, before)
+    updateRepairs(step)
+    if args.contractor then updateContractor(step) end
+    if args.hunter then updateHunter(step) end
+    if args.combat > 0 then
+        updateCombat(step)
+        before = snapshot()
+        countFinished(Attrition:update(step))
+        record(flows.rebuilt, before)
+    end
     -- The books: lapsed orders go, and each station re-posts its own as its
     -- stock moves
     local keys = {}
@@ -970,11 +1831,20 @@ while elapsed < totalSeconds do
     MarketSystem:update(stations, keys, step, elapsed)
 
     -- Lines: count the runs, and the time spent waiting for stock
+    -- Why an idle line is idle, as the docked screen tells it: no hands, its
+    -- outputs piled to the ceiling, or (otherwise) not enough of its inputs
     for _, station in ipairs(stations) do
-        for _, line in ipairs(station:get(ProductionComponent):getLines()) do
+        local status = ProductionSystem:status(station)
+        for index, line in ipairs(station:get(ProductionComponent):getLines()) do
             local state = station.lineState[line]
+            local row = status[index]
             if state.wasRunning and not line.running then state.runs = state.runs + 1 end
-            if not line.running then state.idleSeconds = state.idleSeconds + step end
+            if not line.running then
+                state.idleSeconds = state.idleSeconds + step
+                if row and not row.crewed then state.uncrewed = state.uncrewed + step
+                elseif row and row.full then state.full = state.full + step
+                else state.starved = state.starved + step end
+            end
             state.wasRunning = line.running
         end
     end
@@ -997,10 +1867,20 @@ while elapsed < totalSeconds do
         record(flows.trader, before)
     end
     if args.prospector then updateProspector(step) end
-    if args.crafter then updateCrafter(step) end
+    if args.crafter then
+        -- Choose once the stations have posted their orders, and again every
+        -- hour while nothing could be rented
+        if not crafter.recipe and elapsed >= (crafter.retryAt or 0) then
+            crafter.candidates = 0
+            withWallet(crafter, startCrafter)
+            crafter.retryAt = elapsed + 3600
+        end
+        updateCrafter(step)
+    end
 
     elapsed = elapsed + step
     recordPrices()
+    if elapsed % 60 < step then sampleMarket() end
     if elapsed >= nextHour then
         reportHour(math.floor(elapsed / 3600))
         nextHour = nextHour + 3600
@@ -1024,10 +1904,21 @@ for index, station in ipairs(stations) do
         local state = station.lineState[line]
         local idleShare = 100 * state.idleSeconds / totalSeconds
         local note = ""
-        if state.runs == 0 then
-            note = "  <- STARVED: never completed a run"
-        elseif idleShare > 50 then
-            note = string.format("  <- idle %.0f%% of the time", idleShare)
+        if idleShare > 50 or state.runs == 0 then
+            -- The biggest reason first
+            local reasons = {
+                { "no inputs", state.starved }, { "output full", state.full }, { "no crew", state.uncrewed },
+            }
+            table.sort(reasons, function(a, b) return a[2] > b[2] end)
+            local parts = {}
+            for _, reason in ipairs(reasons) do
+                if reason[2] > 0 then
+                    parts[#parts + 1] = string.format("%s %.0f%%", reason[1], 100 * reason[2] / totalSeconds)
+                end
+            end
+            note = string.format("  <- %s %.0f%% of the time: %s",
+                state.runs == 0 and "STARVED, never completed a run; idle" or "idle",
+                idleShare, table.concat(parts, ", "))
         end
         out("    %-34s %5d runs (%.1f/h)%s", recipe.displayName, state.runs,
             state.runs / args.hours, note)
@@ -1065,10 +1956,28 @@ for index, station in ipairs(stations) do
     end
 end
 
+do
+    local pinned = {}
+    for _, item in pairs(level.items) do
+        if item.n > 0 and (item.low + item.high) / item.n > 0.5 then pinned[#pinned + 1] = item end
+    end
+    table.sort(pinned, function(a, b) return a.sum / a.n < b.sum / b.n end)
+    out("")
+    out("Price level: %.2f of equilibrium on average over everything traded", level.n > 0 and level.sum / level.n or 1)
+    out("Pinned: %d of %d station items spent most of the run at a scarcity bound",
+        #pinned, (function() local n = 0 for _ in pairs(level.items) do n = n + 1 end return n end)())
+    for i = 1, math.min(8, #pinned) do
+        local item = pinned[i]
+        out("    %-22s Station %d  %s %.0f%% of the time", item.def.displayName, item.station,
+            item.low >= item.high and "glut" or "shortage",
+            100 * math.max(item.low, item.high) / item.n)
+    end
+end
+
 out("")
 out("Where the goods came from, in units over the run (a negative number is")
 out("what was consumed or carried away)")
-out("    %-22s %12s %12s %12s %12s", "item", "produced", "imported", "mined", "hauled")
+out("    %-22s %12s %12s %12s %12s %12s", "item", "produced", "imp - exp", "mined", "hauled", "rebuilds")
 do
     local seen = {}
     for _, bucket in pairs(flows) do
@@ -1083,8 +1992,9 @@ do
         local imported = flows.imports[id] or 0
         local mined = flows.mined[id] or 0
         local hauled = flows.trader[id] or 0
-        if produced ~= 0 or imported ~= 0 or mined ~= 0 or hauled ~= 0 then
-            out("    %-22s %12d %12d %12d %12d", def.displayName, produced, imported, mined, hauled)
+        local rebuilt = flows.rebuilt[id] or 0
+        if produced ~= 0 or imported ~= 0 or mined ~= 0 or hauled ~= 0 or rebuilt ~= 0 then
+            out("    %-22s %12d %12d %12d %12d %12d", def.displayName, produced, imported, mined, hauled, rebuilt)
         end
     end
 end
@@ -1101,30 +2011,102 @@ out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour)",
         return units / args.hours
     end)())
 
+if args.combat > 0 then
+    local st = Attrition.stats
+    local closed = st.built + st.shippedIn
+    local law, pir = combat.lawful, combat.pirate
+    local lawClosed, pirClosed = law.built + law.shippedIn, pir.built + pir.shippedIn
+    out("Combat: %d ships lost (%d lawful, %d pirate), %d still building; on average %.0f s out;",
+        combat.lost, law.lost, pir.lost, #Attrition.orders, closed > 0 and st.buildSeconds / closed or 0)
+    out("        parts used worth %d (%.0f credits/hour)", st.partsValue, st.partsValue / args.hours)
+    out("        Rebuilt: %.0f%% of lawful ships from the system's own parts; %.1f ships out at any time",
+        lawClosed > 0 and 100 * law.built / lawClosed or 0, law.down / totalSeconds)
+    if pir.lost > 0 then
+        if hideout then
+            out("        Pirates: %.0f%% rebuilt from parts at the hideout, %d shipped in after the wait; %.1f out at",
+                pirClosed > 0 and 100 * pir.built / pirClosed or 0, pir.shippedIn, pir.down / totalSeconds)
+            out("        any time; %d merchant(s) unloaded %d credits' worth of parts; plunder fenced for %d,",
+                #combat.merchants, combat.supplied, combat.plundered)
+            out("        %d of it spent on parts", Attrition.stats.bought or 0)
+        else
+            out("        Pirates: %d lost, none rebuilt here (no hideout: they come from outside)", pir.lost)
+        end
+    end
+    for _, order in ipairs(Attrition.orders) do
+        out("        building: %s at %s, short of %s", order.role, order.station.name, Attrition.describe(order))
+    end
+end
+
+if args.contractor then
+    local kinds = {}
+    for kind, n in pairs(contractor.kinds) do kinds[#kinds + 1] = string.format("%d %s", n, kind) end
+    table.sort(kinds)
+    local profit = contractor.credits - Config.game.economy.startingCredits
+    out("Contractor: %d contracts (%s), %d failed; paid %d, spent %d on goods, %d on repairs",
+        contractor.done, table.concat(kinds, ", "), contractor.failed, contractor.earned, contractor.spent,
+        contractor.repairs)
+    local rates = {}
+    for kind, k in pairs(contractor.byKind) do
+        rates[#rates + 1] = string.format("%s %.0f", kind, k.seconds > 0 and k.net * 3600 / k.seconds or 0)
+    end
+    table.sort(rates)
+    out("        profit %d (%.0f credits/hour); each kind an hour of its own: %s", profit, profit / args.hours,
+        table.concat(rates, ", "))
+end
+
+if args.hunter then
+    local roles = {}
+    for role, n in pairs(hunter.byRole) do roles[#roles + 1] = string.format("%d %s", n, role) end
+    table.sort(roles)
+    local profit = hunter.credits - Config.game.economy.startingCredits
+    if hunter.kills == 0 then
+        out("Hunter: no pirates at this level (--level 3 or 4 has them) (0 credits/hour)")
+    else
+        out("Hunter: %d kills (%s); bounties %d, loot sold for %d, repairs %d",
+            hunter.kills, table.concat(roles, ", "), hunter.bounties, hunter.loot, hunter.repairs)
+        out("        profit %d (%.0f credits/hour)", profit, profit / args.hours)
+    end
+end
+
+if args.repairs > 0 then
+    out("Repairs: %d hull points for %d credits (%.2f a point; the old flat rate was %.2f);",
+        repairs.points, repairs.cost, repairs.points > 0 and repairs.cost / repairs.points or 0,
+        Config.game.economy.hullRepairCost)
+    out("        %d points from %d Armour Plating, %d patched dear for want of plating",
+        repairs.plated, repairs.plates, repairs.dear)
+end
+
 if args.crafter then
     if crafter.recipe then
-        local profit = crafter.earned - crafter.spent
+        -- The wallet's change: inputs, the station's cut, the fees and the
+        -- sales, with whatever is still in the hangar not counted
+        local profit = crafter.credits - Config.game.economy.startingCredits
         out("Crafter: %s, %d runs, spent %d on inputs, sold for %d, profit %d (%.0f credits/hour)",
             crafter.recipe.displayName, crafter.runs, crafter.spent, crafter.earned,
             profit, profit / args.hours)
+        local uncrewed = 100 * (crafter.uncrewed or 0) / totalSeconds
+        if uncrewed > 10 then
+            out("        <- the line had no crew %.0f%% of the time: the station's own lines take", uncrewed)
+            out("           its hands first (production.stationCrew, --workers)")
+        end
         if profit <= 0 then
             out("        <- renting a line does not pay here (factory.rentShare, trade.spread,")
             out("           and how far the station's prices move as you buy and sell)")
         end
     else
-        out("Crafter: this station offers no line worth renting")
+        out("Crafter: no line rented (%s) (0 credits/hour)", crafter.failure or "?")
     end
 end
 
 if args.prospector then
-    out("Prospector: %d loads of %s (%d units a load), %d units mined, earned %d (%.0f credits/hour)",
+    out("Prospector: %d loads of %s (%d units a load), %d units mined, %d of them sold as scrap,",
         prospector.trips, prospector.ore.displayName, prospector.unitsPerTrip,
-        prospector.mined, prospector.earned, prospector.earned / args.hours)
+        prospector.mined, prospector.scrapped)
+    out("        earned %d (%.0f credits/hour)", prospector.earned, prospector.earned / args.hours)
 end
 
 if args.trader then
-    local profit = PlayerWallet:get() - trader.startCredits
-        - (args.prospector and prospector.earned or 0)
+    local profit = trader.credits - trader.startCredits
     out("Trader: %d trips, spent %d, earned %d, profit %d (%.0f credits/hour)",
         trader.trips, trader.bought, trader.sold, profit, profit / args.hours)
     if profit <= 0 then
@@ -1138,5 +2120,10 @@ out("Settings used: targetValue=%d priceSoftness=%d scarcity=%.2f..%.2f",
 out("               market: brokerFee=%.2f salesTax=%.2f stationMargin=%.2f orderShare=%.2f",
     Config.game.market.brokerFee, Config.game.market.salesTax,
     Config.game.market.stationMargin, Config.game.market.orderShare)
-out("               importPerSecond=%.2f importFloor=%.2f production.timeScale=%.1f",
-    cfg.importPerSecond, cfg.importFloor, Config.game.production.timeScale)
+out("               importShare=%.5f importFloor=%.2f exportPerSecond=%.5f exportAbove=%.2f",
+    cfg.importShare, cfg.importFloor, cfg.exportPerSecond, cfg.exportAbove)
+out("               exportBudget: tradeHub=%d standard=%d hideout=%d an hour",
+    cfg.exportBudget.tradeHub, cfg.exportBudget.standard, cfg.exportBudget.hideout)
+out("               production: timeScale=%.1f stationCrew=%d stockCeiling=%.1f",
+    Config.game.production.timeScale, Config.game.production.stationCrew,
+    Config.game.production.stockCeiling)

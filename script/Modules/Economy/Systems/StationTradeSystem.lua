@@ -16,6 +16,25 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 ---@class StationTradeSystem
 local StationTradeSystem = {}
 
+--- The rebuild orders (Managers/Attrition), if the game has loaded them:
+--- parts a station wants on top of its usual target.
+---@return Attrition|nil
+local function attrition()
+    return package.loaded["Modules.Economy.Managers.Attrition"]
+end
+
+--- Extra units of an item a station wants for its rebuild orders.
+---@param station Entity
+---@param itemId integer
+---@return number
+local function wantedExtra(station, itemId)
+    local a = attrition()
+    if not a then return 0 end
+    local units = a:wanted(station, itemId)
+    if units <= 0 then return 0 end
+    return units * Config.game.attrition.targetBoost
+end
+
 --- What a station trades in: everything it can make, everything those
 --- recipes need, the ores of its system, plus a broader market catalog:
 ---   * Every station trades common refined minerals & Energy Cells so miners
@@ -36,6 +55,11 @@ local function tradedItems(station)
     local stockCmp = station:get(Economy.Stock)
     for _, row in ipairs(stockCmp and stockCmp:list() or {}) do
         traded[row.item.id] = true
+    end
+    -- The parts its rebuild orders want
+    local a = attrition()
+    for itemId in pairs(a and a:wantedItems(station) or {}) do
+        traded[itemId] = true
     end
 
     local isHub = station.isTradeHub == true
@@ -104,7 +128,7 @@ end
 function StationTradeSystem:targetStock(station, itemId)
     local cfg = Config.game.trade
     local target = book(station).target[itemId]
-    if target then return target end
+    if target then return target + wantedExtra(station, itemId) end
     local def = Items:getDefinition(itemId)
     local price = def and def.startEquilibriumPrice or cfg.defaultPrice
     return math.max(cfg.minTargetUnits, math.floor(cfg.targetValue / math.max(1, price)))
@@ -156,6 +180,8 @@ function StationTradeSystem:basePrice(station, itemId)
     local b = book(station)
     local target = b.target[itemId]
     if not target or target <= 0 then return base end
+    -- A rebuild order wants more of it than the shelves usually hold
+    target = target + wantedExtra(station, itemId)
     local stockCmp = station:get(Economy.Stock)
     local units = stockCmp and stockCmp:count(itemId) or 0
     -- Scarcity: 1 at the target, above it when short, below when flooded.
@@ -203,7 +229,7 @@ local function produced(station)
 end
 
 --- The trickle of goods a station cannot make itself and nothing local
---- brings it: what the freighters nobody sees unload. It only reaches a
+--- brings it, and the surplus it ships out: what the freighters nobody sees unload. It only reaches a
 --- fraction of the station's target, so an imported thing stays dear and a
 --- local one stays the better buy — and it keeps a refinery from dying for
 --- want of an input no station in the system produces.
@@ -211,8 +237,10 @@ end
 ---@param dt number real seconds
 function StationTradeSystem:update(stations, dt)
     local cfg = Config.game.trade
-    local rate = cfg.importPerSecond * dt
-    if rate <= 0 then return end
+    if dt <= 0 then return end
+    -- A share of the target a second: the same credits' worth of anything
+    -- (a hold of ore, or a ship computer now and then), not so many units
+    local share = cfg.importShare * dt
     for _, station in ipairs(stations) do
         if station:isValid() then
             local stockCmp = station:get(Economy.Stock)
@@ -220,20 +248,85 @@ function StationTradeSystem:update(stations, dt)
                 local b = book(station)
                 local made = produced(station)
                 stockCmp.importAcc = stockCmp.importAcc or {}
+                stockCmp.exportAcc = stockCmp.exportAcc or {}
+                local outgoing = {}
                 for id, target in pairs(b.target) do
                     local ceiling = math.floor(target * cfg.importFloor)
                     local held = stockCmp:count(id)
-                    if not made[id] and held < ceiling then
-                        local acc = (stockCmp.importAcc[id] or 0) + rate
+                    -- Not while a rebuild order wants it: the order would
+                    -- eat the trickle as it came, and what nobody brings is
+                    -- shipped in when the order gives up waiting (Attrition)
+                    -- Nor at a pirate hideout (`station.isHideout`): the
+                    -- lawful freighters do not call there; its goods come
+                    -- with the pirate merchants (Attrition:supply)
+                    if not made[id] and held < ceiling and wantedExtra(station, id) <= 0
+                        and not station.isHideout then
+                        local acc = (stockCmp.importAcc[id] or 0) + target * share
                         local whole = math.floor(acc)
                         stockCmp.importAcc[id] = acc - whole
                         -- Never past the ceiling, however long the step was
                         whole = math.min(whole, ceiling - held)
                         if whole > 0 then stockCmp:add(id, whole) end
                     end
+
+                    -- And the other way: what the station holds beyond what
+                    -- it wants is shipped out of the system (the freighters
+                    -- nobody sees take it to market). Without this nothing
+                    -- ever leaves a station but what the player buys: its
+                    -- lines stop at the stock ceiling, its prices sink to the
+                    -- glut bound and stay there, and the belts' ore piles up
+                    -- for ever. The freighters carry a fixed share of the
+                    -- target a second -- the same credits' worth of anything
+                    -- -- not a share of the pile, so flooding a station with
+                    -- one ore still drives its price down.
+                    local surplusFloor = target * cfg.exportAbove + wantedExtra(station, id)
+                    if held > surplusFloor and cfg.exportPerSecond > 0 then
+                        local def = Items:getDefinition(id)
+                        outgoing[#outgoing + 1] = {
+                            id = id, units = target * cfg.exportPerSecond * dt,
+                            spare = math.floor(held - surplusFloor),
+                            price = def and def.startEquilibriumPrice or cfg.defaultPrice,
+                        }
+                    end
                 end
+                self:ship(station, stockCmp, outgoing, dt)
             end
         end
+    end
+end
+
+--- What a station of this kind ships out an hour, in credits' worth at
+--- base prices (Config.game.trade.exportBudget): a trade hub's freighters
+--- carry more than an ordinary station's, a hideout's hardly any.
+---@param station Entity
+---@return number
+function StationTradeSystem:exportBudget(station)
+    local budgets = Config.game.trade.exportBudget
+    local kind = station.isHideout and "hideout" or station.isTradeHub and "tradeHub" or "standard"
+    return budgets[kind] or budgets.standard
+end
+
+--- Ship a station's surplus out: each good up to its own rate
+--- (`exportPerSecond` of its target), and all of them together no more than
+--- the station's budget -- shared out in proportion when they want more. A
+--- miner who floods every ore of the system in turn still only sells into
+--- one station's worth of freighters.
+---@param station Entity
+---@param stockCmp StockComponent
+---@param outgoing table[] { id, units (wanted this step), spare, price }
+---@param dt number
+function StationTradeSystem:ship(station, stockCmp, outgoing, dt)
+    if #outgoing == 0 then return end
+    local wanted = 0
+    for _, out in ipairs(outgoing) do wanted = wanted + out.units * out.price end
+    local budget = self:exportBudget(station) * dt / 3600
+    local scale = wanted > budget and budget / wanted or 1
+    for _, out in ipairs(outgoing) do
+        local acc = (stockCmp.exportAcc[out.id] or 0) + out.units * scale
+        local whole = math.floor(acc)
+        stockCmp.exportAcc[out.id] = acc - whole
+        whole = math.min(whole, out.spare)
+        if whole > 0 then stockCmp:remove(out.id, whole) end
     end
 end
 

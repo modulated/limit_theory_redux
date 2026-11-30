@@ -52,16 +52,15 @@
 //! framebuffer.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
+use crossbeam::channel::Sender;
 // The executor looks resources, pipelines and bind groups up several times
 // per draw, by small keys it made itself (ids, ints): FxHash does that far
 // faster than the default SipHash, whose resistance to crafted keys buys
 // nothing here.
 use rustc_hash::FxHashMap;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use crossbeam::channel::Sender;
 use tracing::{error, warn};
 
 use crate::render::thread::ExecutorStats;

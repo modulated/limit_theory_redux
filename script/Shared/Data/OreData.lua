@@ -44,7 +44,44 @@ local function load()
     for key, comp in pairs(raw.composition or {}) do
         data.compositions[key] = resolve(comp.ores, "[composition." .. key .. "]")
     end
+    -- [rarity]: tier name -> list of ore names, as itemId -> tier name
+    data.rarity = {}
+    -- (A tool may load the data without the game's config: then the tier
+    -- names are not checked against it)
+    local tiers = rawget(_G, "Config") and Config.game and Config.game.mining and Config.game.mining.rarity
+    for tier, names in pairs(raw.rarity or {}) do
+        if tiers and not tiers[tier] then
+            error(string.format("res/data/%s: [rarity] tier '%s' is not in Config.game.mining.rarity", FILE, tier), 0)
+        end
+        for i, name in ipairs(names) do
+            local def = Items:getByName(name)
+            if not def then
+                error(string.format("res/data/%s: [rarity] %s, ore %d names no item '%s' (see items.toml)",
+                    FILE, tier, i, tostring(name)), 0)
+            end
+            if data.rarity[def.id] then
+                error(string.format("res/data/%s: [rarity] puts %s in two tiers", FILE, name), 0)
+            end
+            data.rarity[def.id] = tier
+        end
+    end
     return data
+end
+
+--- An ore's rarity tier (ores.toml [rarity]): "common" when not listed.
+---@param itemId integer|nil
+---@return string
+function OreData.tier(itemId)
+    return itemId and load().rarity[itemId] or "common"
+end
+
+--- How long an ore takes to cut, as a multiple of the usual time
+--- (Config.game.mining.rarity, by its tier).
+---@param itemId integer|nil
+---@return number
+function OreData.cutTime(itemId)
+    local tiers = rawget(_G, "Config") and Config.game and Config.game.mining and Config.game.mining.rarity or {}
+    return tiers[OreData.tier(itemId)] or 1.0
 end
 
 --- A composition by its key in ores.toml, as `{ { id, weight }, ... }` (a

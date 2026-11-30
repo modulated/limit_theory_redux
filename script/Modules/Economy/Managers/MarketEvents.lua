@@ -108,10 +108,16 @@ function MarketEvents:start(game, now)
     if #free == 0 then return nil end
     local systemId = free[r:getInt(1, #free)]
 
-    local total = 0
-    for _, k in ipairs(c.kinds) do total = total + k.weight end
-    local roll, acc, kind = r:getUniform() * total, 0, c.kinds[1]
+    -- Some kinds are only for the systems the player is not in
+    local kinds = {}
     for _, k in ipairs(c.kinds) do
+        if not (k.offscreenOnly and systemId == game.currentSystemId) then kinds[#kinds + 1] = k end
+    end
+    if #kinds == 0 then return nil end
+    local total = 0
+    for _, k in ipairs(kinds) do total = total + k.weight end
+    local roll, acc, kind = r:getUniform() * total, 0, kinds[1]
+    for _, k in ipairs(kinds) do
         acc = acc + k.weight
         if roll <= acc then kind = k break end
     end

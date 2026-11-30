@@ -13,6 +13,9 @@
 #define time (drawUser[0].x)      // cloud motion time
 
 #group 1
+// The planet's look (SolarSystemVisualizer, by planet type). Every field past
+// color4 defaults (MaterialDefs.lua) to what the shader did before there were
+// types, so a material that sets none of them looks as it always did.
 layout(std140) uniform MaterialParams {
   vec3 color1;
   float heightMult;
@@ -21,12 +24,21 @@ layout(std140) uniform MaterialParams {
   vec3 color3;
   float atmoScale;  // atmosphere radius / planet radius
   vec3 color4;
-  float _pad0;
+  float cloudCover; // 0 none .. 1 the usual cover (more is thicker)
+  vec3 oceanColor;
+  float seaLevel;   // terrain below this (h2 above it) is sea: 0.8 the usual, 1 none, lower more
+  vec3 glowColor;
+  float style;      // 0 terrain, 1 gas giant bands
+  vec3 cloudTint;
+  float highlands;  // how far the high ground takes color3 (0 not at all)
+  float glow;       // lava: how bright the cracks glow, lit or not
+  float iceCaps;    // the share of each pole under ice (0 none)
+  float _pad1;
+  float _pad2;
 };
 uniform samplerCube surface;
 
 const float kSpecular = 1.0;
-const vec3 kOceanColor = vec3(0.01, 0.13, 0.20);
 
 // Terrain height from noise
 float heightFn(float h, int octaves, float roughness) {
@@ -99,12 +111,34 @@ void main() {
     vec4 map = texture(surface, vertPos);
     float h1 = heightFn(map.x, 9, 0.70);
     float h2 = heightFn(map.x, 3, 0.20);
+    float latitude = abs(vertPos.y) / max(1e-6, length(vertPos));
 
-    // Base terrain color
-    vec3 color = mix(color1, color2, h1);
-    color = 1.0 - exp(-pow2(4.0 * color));
-    color *= visibility(vertPos, 9, 0.70, h1, 0.002, 2.0);
-    color = mix(color, kOceanColor, 1.0 - exp(-sqrt(16.0 * max(0.0, h2 - 0.8))));
+    vec3 color;
+    float crack = 0.0;
+    if (style > 0.5) {
+        // A gas giant: bands of latitude, warped by the surface noise into
+        // eddies, in its four colors; no ground, no sea
+        float lat = vertPos.y / max(1e-6, length(vertPos));
+        float warp = (map.x - 0.5) * 0.45 + (map.y - 0.5) * 0.25;
+        float b1 = 0.5 + 0.5 * sin(lat * 19.0 + warp * 7.0);
+        float b2 = 0.5 + 0.5 * sin(lat * 7.0 + warp * 3.0 + 1.7);
+        color = mix(mix(color1, color2, b1), mix(color3, color4, b1), b2);
+        color = 1.0 - exp(-pow2(4.0 * color));
+    } else {
+        // Base terrain color, the high ground toward color3
+        color = mix(color1, color2, h1);
+        color = mix(color, color3, highlands * smoothstep(0.55, 0.9, h1));
+        color = 1.0 - exp(-pow2(4.0 * color));
+        color *= visibility(vertPos, 9, 0.70, h1, 0.002, 2.0);
+        color = mix(color, oceanColor, 1.0 - exp(-sqrt(16.0 * max(0.0, h2 - seaLevel))));
+        // Polar ice
+        // (its edge ragged by the terrain, not a line of latitude)
+        float capEdge = 1.0 - iceCaps + ((map.x - 0.5) * 0.5 + (h1 - 0.5) * 0.5) * iceCaps;
+        float cap = smoothstep(capEdge, capEdge + 0.06, latitude);
+        color = mix(color, vec3(0.85, 0.9, 0.95), cap);
+        // Lava: the low ground is molten
+        crack = 1.0 - smoothstep(0.02, 0.12, h1);
+    }
 
     // Multi-layer clouds
     float cloudSpeedMod = 0.01;
@@ -116,14 +150,15 @@ void main() {
     clouds = pow(clouds, 1.1);
 
     // Latitude-based coverage
-    float latitude = abs(vertPos.y);
-    float latitudeVariation = smoothstep(0.3, 0.7, latitude);
+    float latitudeVariation = smoothstep(0.3, 0.7, abs(vertPos.y));
     clouds = mix(clouds, clouds * 1.2, latitudeVariation * 0.3);
 
     // Cloud density
     float cloudDensity = smoothstep(0.15, 0.65, clouds);
     cloudDensity = pow(cloudDensity, 0.9);
-    cloudDensity *= 0.7;
+    // Up to 1 thins the cover; past 1 a haze over the whole planet (Venus)
+    cloudDensity *= 0.7 * min(cloudCover, 1.0);
+    cloudDensity += max(0.0, cloudCover - 1.0) * 0.35;
 
     // Cloud shading
     vec3 cloudColor = vec3(0.98, 1.0, 1.02);
@@ -140,6 +175,8 @@ void main() {
 
     vec3 ambient = vec3(0.22, 0.25, 0.28);
     cloudLit += ambient;
+    // The type's tint last, so the ambient lift does not wash it to white
+    cloudLit *= cloudTint;
 
     // Blend clouds
     float finalCloudAlpha = clamp(cloudDensity * 1.2, 0.0, 0.8);
@@ -147,6 +184,8 @@ void main() {
 
     // Atmosphere
     color *= light;
+    // What glows of itself (lava) shows on the night side too
+    color += glowColor * glow * crack * (1.0 - finalCloudAlpha);
     vec4 atmo = atmosphereDefault(V, eye - origin, rPlanet, rAtmo);
     color = atmo.xyz + color * (1.0 - atmo.w);
 

@@ -107,7 +107,13 @@ impl SvFilter {
     }
 
     #[inline]
-    fn process_lp_bp(&mut self, input: f32, cutoff_hz: f32, q: f32, sample_rate: f32) -> (f32, f32) {
+    fn process_lp_bp(
+        &mut self,
+        input: f32,
+        cutoff_hz: f32,
+        q: f32,
+        sample_rate: f32,
+    ) -> (f32, f32) {
         let f = (2.0 * (std::f32::consts::PI * cutoff_hz / sample_rate).sin()).clamp(0.001, 0.85);
         let damp = (1.0 / q.max(0.5)).clamp(0.15, 2.0);
         self.low += f * self.band;
@@ -324,9 +330,9 @@ const CHORDS_SECURE: [[f32; 3]; 4] = [
 ];
 
 const CHORDS_FRONTIER: [[f32; 3]; 4] = [
-    [7.0, 12.0, 15.0], // i minor
-    [7.0, 10.0, 14.0], // i9 / v over tonic pedal
-    [5.0, 12.0, 15.0], // iv7
+    [7.0, 12.0, 15.0],  // i minor
+    [7.0, 10.0, 14.0],  // i9 / v over tonic pedal
+    [5.0, 12.0, 15.0],  // iv7
     [10.0, 14.0, 17.0], // bVII
 ];
 
@@ -343,12 +349,10 @@ const PLUCK_SCALE_DARK: [f32; 6] = [12.0, 15.0, 19.0, 22.0, 24.0, 27.0];
 
 // 16-step combat bass pulse accents & in-key intervals
 const PULSE_PATTERN: [f32; 16] = [
-    1.0, 0.35, 0.55, 0.85, 0.40, 0.30, 0.80, 0.45,
-    0.95, 0.35, 0.60, 0.85, 0.50, 0.35, 0.90, 0.50,
+    1.0, 0.35, 0.55, 0.85, 0.40, 0.30, 0.80, 0.45, 0.95, 0.35, 0.60, 0.85, 0.50, 0.35, 0.90, 0.50,
 ];
 const PULSE_INTERVAL: [f32; 16] = [
-    0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 7.0, 0.0,
-    0.0, 0.0, 12.0, 7.0, 0.0, 0.0, 10.0, 7.0,
+    0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 12.0, 7.0, 0.0, 0.0, 10.0, 7.0,
 ];
 
 /// Real-time procedural space soundtrack synthesizer.
@@ -617,8 +621,12 @@ impl ProceduralMusicSound {
 
         self.root_phase_a = (self.root_phase_a + self.root_hz * 0.9994 * dt_f) % 1.0;
         self.root_phase_b = (self.root_phase_b + self.root_hz * 1.0006 * dt_f) % 1.0;
-        let drone_l = ((self.root_phase_a * TAU).sin() + (0.10 + 0.14 * evolve_a) * (self.root_phase_a * 2.0 * TAU).sin()) * 0.28;
-        let drone_r = ((self.root_phase_b * TAU).sin() + (0.10 + 0.14 * evolve_a) * (self.root_phase_b * 2.0 * TAU).sin()) * 0.28;
+        let drone_l = ((self.root_phase_a * TAU).sin()
+            + (0.10 + 0.14 * evolve_a) * (self.root_phase_a * 2.0 * TAU).sin())
+            * 0.28;
+        let drone_r = ((self.root_phase_b * TAU).sin()
+            + (0.10 + 0.14 * evolve_a) * (self.root_phase_b * 2.0 * TAU).sin())
+            * 0.28;
 
         let mut pad_l = drone_l;
         let mut pad_r = drone_r;
@@ -629,15 +637,23 @@ impl ProceduralMusicSound {
         for i in 0..3 {
             let fa = self.bank_a_hz[i];
             let fb = self.bank_b_hz[i];
-            self.bank_a_phase_l[i] = (self.bank_a_phase_l[i] + fa * (1.0 - detunes[i]) * dt_f) % 1.0;
-            self.bank_a_phase_r[i] = (self.bank_a_phase_r[i] + fa * (1.0 + detunes[i]) * dt_f) % 1.0;
-            self.bank_b_phase_l[i] = (self.bank_b_phase_l[i] + fb * (1.0 - detunes[i]) * dt_f) % 1.0;
-            self.bank_b_phase_r[i] = (self.bank_b_phase_r[i] + fb * (1.0 + detunes[i]) * dt_f) % 1.0;
+            self.bank_a_phase_l[i] =
+                (self.bank_a_phase_l[i] + fa * (1.0 - detunes[i]) * dt_f) % 1.0;
+            self.bank_a_phase_r[i] =
+                (self.bank_a_phase_r[i] + fa * (1.0 + detunes[i]) * dt_f) % 1.0;
+            self.bank_b_phase_l[i] =
+                (self.bank_b_phase_l[i] + fb * (1.0 - detunes[i]) * dt_f) % 1.0;
+            self.bank_b_phase_r[i] =
+                (self.bank_b_phase_r[i] + fb * (1.0 + detunes[i]) * dt_f) % 1.0;
 
-            let al = triangle(self.bank_a_phase_l[i]) * (1.0 - saw_blend) + soft_saw(self.bank_a_phase_l[i]) * saw_blend;
-            let ar = triangle(self.bank_a_phase_r[i]) * (1.0 - saw_blend) + soft_saw(self.bank_a_phase_r[i]) * saw_blend;
-            let bl = triangle(self.bank_b_phase_l[i]) * (1.0 - saw_blend) + soft_saw(self.bank_b_phase_l[i]) * saw_blend;
-            let br = triangle(self.bank_b_phase_r[i]) * (1.0 - saw_blend) + soft_saw(self.bank_b_phase_r[i]) * saw_blend;
+            let al = triangle(self.bank_a_phase_l[i]) * (1.0 - saw_blend)
+                + soft_saw(self.bank_a_phase_l[i]) * saw_blend;
+            let ar = triangle(self.bank_a_phase_r[i]) * (1.0 - saw_blend)
+                + soft_saw(self.bank_a_phase_r[i]) * saw_blend;
+            let bl = triangle(self.bank_b_phase_l[i]) * (1.0 - saw_blend)
+                + soft_saw(self.bank_b_phase_l[i]) * saw_blend;
+            let br = triangle(self.bank_b_phase_r[i]) * (1.0 - saw_blend)
+                + soft_saw(self.bank_b_phase_r[i]) * saw_blend;
 
             pad_l += (al * gain_a + bl * gain_b) * voice_gains[i];
             pad_r += (ar * gain_a + br * gain_b) * voice_gains[i];
@@ -649,10 +665,18 @@ impl ProceduralMusicSound {
         self.shimmer_phase_a = (self.shimmer_phase_a + shim_hz_a * dt_f) % 1.0;
         self.shimmer_phase_b = (self.shimmer_phase_b + shim_hz_b * dt_f) % 1.0;
         let shim_gain = 0.085 * evolve_b * evolve_b * (1.0 - 0.5 * self.cur_docked);
-        let shim_l = ((self.shimmer_phase_a * TAU).sin() * 0.7 + (self.shimmer_phase_b * TAU).sin() * 0.3) * shim_gain;
-        let shim_r = ((self.shimmer_phase_b * TAU).sin() * 0.7 + (self.shimmer_phase_a * TAU).sin() * 0.3) * shim_gain;
+        let shim_l = ((self.shimmer_phase_a * TAU).sin() * 0.7
+            + (self.shimmer_phase_b * TAU).sin() * 0.3)
+            * shim_gain;
+        let shim_r = ((self.shimmer_phase_b * TAU).sin() * 0.7
+            + (self.shimmer_phase_a * TAU).sin() * 0.3)
+            * shim_gain;
 
-        let base_cutoff = 240.0 + 380.0 * lfo + 260.0 * evolve_a + 700.0 * self.cur_warp + 480.0 * self.cur_intensity;
+        let base_cutoff = 240.0
+            + 380.0 * lfo
+            + 260.0 * evolve_a
+            + 700.0 * self.cur_warp
+            + 480.0 * self.cur_intensity;
         let pad_cutoff = base_cutoff * (1.0 - 0.55 * self.cur_docked);
         pad_l = self.pad_filter_l.lowpass(pad_l, pad_cutoff, 0.8, sr);
         pad_r = self.pad_filter_r.lowpass(pad_r, pad_cutoff * 1.03, 0.8, sr);
@@ -662,10 +686,17 @@ impl ProceduralMusicSound {
         let pink = self.pink.process(white);
         self.tex_lfo = (self.tex_lfo + dt_f * 0.031) % 1.0;
         let tex_sweep = 0.5 + 0.5 * (self.tex_lfo * TAU).sin();
-        let rumble = self.tex_rumble_filter.lowpass(pink, 110.0 + 70.0 * tex_sweep, 0.7, sr) * 0.24;
+        let rumble = self
+            .tex_rumble_filter
+            .lowpass(pink, 110.0 + 70.0 * tex_sweep, 0.7, sr)
+            * 0.24;
         let wind_cut = 520.0 + 900.0 * tex_sweep + 800.0 * self.cur_warp;
-        let wind_l = self.tex_wind_filter_l.bandpass(pink, wind_cut, 2.2, sr) * (0.14 + 0.16 * self.cur_warp);
-        let wind_r = self.tex_wind_filter_r.bandpass(pink, wind_cut * 1.12, 2.2, sr) * (0.14 + 0.16 * self.cur_warp);
+        let wind_l = self.tex_wind_filter_l.bandpass(pink, wind_cut, 2.2, sr)
+            * (0.14 + 0.16 * self.cur_warp);
+        let wind_r = self
+            .tex_wind_filter_r
+            .bandpass(pink, wind_cut * 1.12, 2.2, sr)
+            * (0.14 + 0.16 * self.cur_warp);
         let tex_l = (rumble + wind_l) * (1.0 - 0.35 * self.cur_docked);
         let tex_r = (rumble + wind_r) * (1.0 - 0.35 * self.cur_docked);
 
@@ -725,7 +756,10 @@ impl ProceduralMusicSound {
                 self.pulse_hz = midi_to_hz(bass_root + PULSE_INTERVAL[step]);
                 self.pulse_env = accent;
 
-                if step == 0 || step == 8 || (self.cur_intensity > 0.55 && (step == 4 || step == 12)) {
+                if step == 0
+                    || step == 8
+                    || (self.cur_intensity > 0.55 && (step == 4 || step == 12))
+                {
                     self.kick_env = 1.0;
                     self.kick_phase = 0.0;
                 }
@@ -752,7 +786,8 @@ impl ProceduralMusicSound {
             self.pulse_phase_b = (self.pulse_phase_b + self.pulse_hz * 1.002 * dt_f) % 1.0;
             let raw_pulse = (soft_saw(self.pulse_phase_a) + soft_saw(self.pulse_phase_b)) * 0.5
                 + (self.pulse_phase_a * TAU).sin() * 0.45;
-            let pulse_cut = 140.0 + (750.0 + 1300.0 * self.cur_intensity) * self.pulse_env * self.pulse_env;
+            let pulse_cut =
+                140.0 + (750.0 + 1300.0 * self.cur_intensity) * self.pulse_env * self.pulse_env;
             let filt_pulse = self.pulse_filter.lowpass(raw_pulse, pulse_cut, 1.3, sr)
                 * self.pulse_env
                 * 0.36
@@ -769,7 +804,10 @@ impl ProceduralMusicSound {
 
             let mut hat = 0.0_f32;
             if self.hat_env > 1e-4 {
-                hat = self.hat_filter.bandpass(white, 5800.0, 1.8, sr) * self.hat_env * 0.08 * self.cur_intensity;
+                hat = self.hat_filter.bandpass(white, 5800.0, 1.8, sr)
+                    * self.hat_env
+                    * 0.08
+                    * self.cur_intensity;
                 self.hat_env *= (-dt_f * 38.0).exp();
             }
 
@@ -808,14 +846,38 @@ impl ProceduralMusicSound {
             pluck_r + shim_r * 0.8 + pad_r * 0.18 + arp_send_r,
             delay_fb,
         );
-        let rev_in_l = pad_l * 0.65 + shim_l * 0.9 + tex_l * 0.45 + (pluck_l + del_l) * 0.75 + warp_l * 0.9 + arp_send_l * 0.40;
-        let rev_in_r = pad_r * 0.65 + shim_r * 0.9 + tex_r * 0.45 + (pluck_r + del_r) * 0.75 + warp_r * 0.9 + arp_send_r * 0.40;
+        let rev_in_l = pad_l * 0.65
+            + shim_l * 0.9
+            + tex_l * 0.45
+            + (pluck_l + del_l) * 0.75
+            + warp_l * 0.9
+            + arp_send_l * 0.40;
+        let rev_in_r = pad_r * 0.65
+            + shim_r * 0.9
+            + tex_r * 0.45
+            + (pluck_r + del_r) * 0.75
+            + warp_r * 0.9
+            + arp_send_r * 0.40;
         let (rev_l, rev_r) = self.reverb.process(rev_in_l, rev_in_r);
 
         // 8. Ambient-forward stereo mix + warm soft limiter
         let rev_mix = 0.58 + 0.14 * evolve_a;
-        let mix_l = pad_l * 0.62 + shim_l * 0.55 + tex_l + pluck_l * 0.8 + del_l * 0.62 + combat_l + warp_l + rev_l * rev_mix;
-        let mix_r = pad_r * 0.62 + shim_r * 0.55 + tex_r + pluck_r * 0.8 + del_r * 0.62 + combat_r + warp_r + rev_r * rev_mix;
+        let mix_l = pad_l * 0.62
+            + shim_l * 0.55
+            + tex_l
+            + pluck_l * 0.8
+            + del_l * 0.62
+            + combat_l
+            + warp_l
+            + rev_l * rev_mix;
+        let mix_r = pad_r * 0.62
+            + shim_r * 0.55
+            + tex_r
+            + pluck_r * 0.8
+            + del_r * 0.62
+            + combat_r
+            + warp_r
+            + rev_r * rev_mix;
 
         let out_l = (mix_l * self.cur_vol).tanh();
         let out_r = (mix_r * self.cur_vol).tanh();
@@ -860,7 +922,10 @@ mod tests {
             assert!(f.left.is_finite() && f.right.is_finite());
             peak_ambient = peak_ambient.max(f.left.abs()).max(f.right.abs());
         }
-        assert!(peak_ambient > 0.01, "expected audible ambient signal, got {peak_ambient}");
+        assert!(
+            peak_ambient > 0.01,
+            "expected audible ambient signal, got {peak_ambient}"
+        );
         assert!(peak_ambient <= 1.0, "output must stay bounded");
 
         handle.params.set_state(1.0, 0.0, 0.0, 0.8, 42);
@@ -870,7 +935,10 @@ mod tests {
             assert!(f.left.is_finite() && f.right.is_finite());
             peak_combat = peak_combat.max(f.left.abs()).max(f.right.abs());
         }
-        assert!(peak_combat > 0.05, "expected audible combat pulse, got {peak_combat}");
+        assert!(
+            peak_combat > 0.05,
+            "expected audible combat pulse, got {peak_combat}"
+        );
 
         handle.params.stop();
         for _ in 0..44_100 * 3 {

@@ -200,9 +200,13 @@ Config.game = {
         maxLinkStretch    = 2.5,
         -- The star-system ruleset of each system other than the one the game
         -- started in (which is the scenario's), picked by weight from the
-        -- system's seed. Standard systems need far more GPU memory.
+        -- system's seed. Frontier: three to six planets and one or two
+        -- belts (the career's start); Standard: three to eight planets and up
+        -- to three belts, so more GPU memory (each planet past the first two
+        -- has a half-size surface texture). Planet types by orbit:
+        -- Config/Gen/Rulesets/PlanetTables.lua.
         rulesets = {
-            { name = "SinglePlanetWithBelt",       weight = 4 },
+            { name = "Frontier",                   weight = 4 },
             { name = "StandardSolarSystem",        weight = 2 },
             { name = "StandardBinarySolarSystem",  weight = 1 },
             { name = "StandardTrinarySolarSystem", weight = 1 },
@@ -345,7 +349,8 @@ Config.game = {
                 maxHealth = 600, maxShield = 120, shieldRegen = 5,
                 maxSpeed = 0.20, accel = 0.06, turnRate = 0.5,
                 fleeFrom = { "pirate" }, fleeRange = 3.0,
-                cargo = 12,
+                cargo = 60,  -- units of ore a load: about a sixth of the player's hold (it was
+                             -- 12, from before the ore fed a real economy)
                 escorts = { min = 0, max = 1, role = "mercenary" },
             },
             worker = {
@@ -443,12 +448,15 @@ Config.game = {
         rocksPerBelt    = 24,
         unitsPerScale   = 0.004, -- a rock of this scale holds one unit
         regrowPerSecond = 0.02,  -- units a rock grows back per second
-        timePerUnit     = 3.0,   -- seconds a miner takes per unit
+        timePerUnit     = 3.0,   -- seconds a miner takes per unit of common ore
+        -- How much longer the rarer ores take to cut, by tier (the tiers are
+        -- in res/data/ores.toml [rarity]): for the NPC miners and the
+        -- player's laser alike. Rarer ore pays a little more per hour.
+        rarity = { common = 1.0, uncommon = 1.4, rare = 3.0, exotic = 7.0 },
         sellTime        = 8.0,   -- seconds docked to sell the hold
         playerRange     = 1.8,   -- how close the player's ship mines a rock from (beyond its surface)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
-        playerTimePerUnit = 3.0, -- seconds the player's laser takes per unit (as the NPC miners)
         playerScanInterval = 0.3, -- seconds between looks for a rock in reach
         -- What the rocks hold is data: res/data/ores.toml
     },
@@ -494,7 +502,9 @@ Config.game = {
             { id = "famine", weight = 2, groups = { "Consumables" }, count = { 1, 2 },
               factor = { 1.8, 2.6 }, duration = { 600, 1500 },
               title = "Supply crisis in %s", text = "Stores running low: %s wanted at any price" },
-            { id = "raids", weight = 2, groups = { "Equipment" }, count = { 2, 3 },
+            -- Only in the systems the player is not in: in the live one the
+            -- real losses drive the demand for parts (`attrition`)
+            { id = "raids", weight = 2, groups = { "Equipment" }, count = { 2, 3 }, offscreenOnly = true,
               factor = { 1.4, 1.9 }, duration = { 900, 1800 },
               title = "Pirate raids around %s", text = "Security re-arming: %s in demand" },
             { id = "gasGlut", weight = 1, groups = { "Gases" }, count = { 1, 2 },
@@ -568,6 +578,11 @@ Config.game = {
     -- until the player comes within `revealRange` of it, or the pirates are
     -- no longer hostile (they tell you). It docks the player when the
     -- pirates are not hostile, or when the player is wanted in its system.
+    -- It rebuilds the pirates lost in its system (`attrition`) and takes no
+    -- lawful imports: its goods come with the pirate merchants, who unload
+    -- their cargo of parts there (`manifests`), and with the pirates who
+    -- bring home what they took from the haulers they shot down -- the supply
+    -- lines a player can cut.
     -- Its fence buys stolen goods at `fenceRate` of their base price and
     -- contraband at `contrabandSell`, sells contraband at `contrabandBuy`;
     -- a bribe clears the player's heat everywhere for `bribeFactor` times
@@ -581,7 +596,9 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
         bribeFactor    = 2.0,
-        weights        = { raid = 3, hit = 2, smuggle = 3 },
+        -- `procure`: the parts of the pirate ships the hideout is rebuilding
+        -- (gun-running), else what its lines are short of
+        weights        = { raid = 3, hit = 2, smuggle = 3, procure = 2 },
         raid  = { base = 3000, perEscort = 1500, escorts = { 0, 2 }, time = 1200 },
         hit   = { base = 6000, perEscort = 2000, escorts = { 1, 2 }, time = 1500 },
         smuggle = { units = { 4, 16 }, rewardShare = 1.2, base = 1500, perJump = 1500,
@@ -597,11 +614,93 @@ Config.game = {
         samples  = 90,
     },
 
+    -- How a career grows (Modules/Economy/Managers/PlayerBlueprints.lua): the
+    -- schematics it starts with, what running one teaches, and the
+    -- limited-run copies won from bounty targets.
+    progression = {
+        -- A new career owns every schematic of these classes whose run makes at
+        -- most `maxOutputValue` (the basic alloys and materials, so a miner can
+        -- turn to industry at once), plus any named in `include`
+        starterSchematics = { classes = { "Factory" }, maxOutputValue = 350, include = {} },
+        -- Mastery of an owned schematic, by completed runs: faster runs, a
+        -- smaller station cut, a chance of a unit over. Highest tier first
+        -- matched from the top; the names are what the Industry tab shows.
+        mastery = {
+            { tier = "Master",  runs = 10, speed = 1.2, fee = 0.6, bonusChance = 0.1 },
+            { tier = "Skilled", runs = 3,  speed = 1.1, fee = 0.8, bonusChance = 0.0 },
+            { tier = "Novice",  runs = 0,  speed = 1.0, fee = 1.0, bonusChance = 0.0 },
+        },
+        -- Overclocked copies (BPCs): this much faster, and the station's cut times
+        -- `fee` (0: none)
+        copies = { speed = 1.25, fee = 0.0 },
+        -- A bounty target's wreck: `chance` of a copy of a Factory or Drydock
+        -- schematic whose run makes at least `minOutputValue`, for `runs` runs
+        copyDrops = { chance = 0.45, runs = { 1, 3 }, minOutputValue = 400 },
+    },
+
+    -- What the fighting costs (Modules/Economy/Managers/Attrition.lua): a
+    -- lawful ship shot down opens a rebuild order at one of the system's
+    -- stations for the parts below. The station bids for them over the odds
+    -- and its lines make them, it takes them out of stock as they come in,
+    -- and the role's replacement waits until the ship is built (or until
+    -- `maxWait`, when the parts nobody brought are shipped in from outside).
+    -- A pirate's order goes to the system's hideout (Config.game.hideouts),
+    -- whose parts come with the pirate merchants; a system with no hideout
+    -- gets its pirates from outside, as ever. Roles not listed are not rebuilt.
+    attrition = {
+        enabled       = true,
+        targetBoost   = 1.0,   -- a part still wanted counts this many times on top of the target
+        buildSeconds  = 60,    -- from the last part in to the ship out
+        maxWait       = 600,   -- seconds before the faction ships the rest in itself
+        maxOpen       = 8,     -- orders at once in a system; past it, losses are shipped in
+        respawnNeedsParts = true, -- a lost ship's replacement waits for its order
+        -- About 20k of parts for a patrol ship, 7-16k for the civilians
+        losses = {
+            security = {
+                { "Steel", 40 }, { "Armour Plating", 2 }, { "Ship Weapon, Pulse Turret", 2 },
+                { "Shield Capacitor", 1 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            mercenary = {
+                { "Steel", 20 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
+                { "Shield Capacitor", 1 },
+            },
+            trader = {
+                { "Steel", 60 }, { "Armour Plating", 1 }, { "Cargo Pod", 2 },
+                { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            miner = {
+                { "Steel", 40 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+            },
+            worker = {
+                { "Steel", 20 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+            },
+            -- The pirates' (at a hideout): lighter, cheaper ships
+            pirate = {
+                { "Steel", 15 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
+            },
+            pirateScout = {
+                { "Steel", 8 }, { "Ship Weapon, Pulse Turret", 1 },
+            },
+            pirateMerchant = {
+                { "Steel", 30 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+            },
+        },
+    },
+
     economy = {
         startingCredits = 1000,
-        hullRepairCost  = 2.0,   -- credits per point of hull; shields recharge free
+        hullRepairCost  = 2.0,   -- credits per point of hull where the station has no plating
+        -- Repairs are made of Armour Plating out of the docked station's
+        -- stock (Modules/Economy/Managers/Repairs.lua): this many hull points
+        -- a plate, at the station's own valuation of plating (dearer when it
+        -- is short). With none on its shelves it repairs at `hullRepairCost`
+        -- times `noPlatingMarkup` instead.
+        hullPerPlating  = 500,   -- ~2.3 credits a point at plating's usual price
+        noPlatingMarkup = 2.0,
         bountyIssuer    = "security",
-        bounties        = { pirate = 600, pirateMerchant = 300, pirateScout = 200 },
+        -- (A pirate's wreck sells for about as much again; with economy-sim
+        -- --hunter at 600/300/200 hunting paid ~14k an hour)
+        bounties        = { pirate = 400, pirateMerchant = 250, pirateScout = 150 },
         defaultBounty   = 250,   -- an outlaw of a role not listed
     },
 
@@ -610,11 +709,20 @@ Config.game = {
     -- by how far its shelves are from the target it likes to keep, so what
     -- its factories make gets cheaper and what they eat gets dearer.
     --
-    -- These were set with `luajit tools/economy-sim.lua --seeds 8 --prospector
-    -- --trader`, which runs this economy headless. At these values a day of
-    -- mining pays about 1,600 credits an hour in a median system and a day of
-    -- hauling about 900, with a long tail upward in systems whose refineries
-    -- happen to want what the belts hold. Retune with the tool, not by eye.
+    -- Measured with `luajit tools/economy-sim.lua --config
+    -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
+    -- economy headless. At these values, credits an hour (median):
+    --   mining one ore for the whole run ~1,800
+    --   hauling ~2,700
+    --   bounty hunting in a Contested system (--level 3 --hunter) ~6,800
+    --   mining the ore with the best bid each load (--smart) ~6,900
+    --   working the contract boards (--contractor) ~10,000 (courier and
+    --     escort ~8,500 each; mining and procure pay more an hour but only
+    --     when a station is short)
+    -- A station's surplus export has a budget by station kind
+    -- (exportBudget): without it every surplus good had its own freighters
+    -- and the market-reading miner made ~31,000. Retune with the tool, not
+    -- by eye.
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         minTargetUnits  = 4,     -- ...but at least this many units of it
@@ -627,8 +735,21 @@ Config.game = {
         defaultPrice    = 100,   -- for an item with no equilibrium price
         startStockMin   = 0.4,   -- a new station opens with this fraction of target...
         startStockMax   = 1.4,   -- ...to this much
-        importPerSecond = 0.02,  -- units a station imports per second of what it cannot make
+        importShare     = 0.00005, -- the share of its target a station imports a second of what it
+                                   -- cannot make: the same worth of anything (about two hours to
+                                   -- the floor). It was 0.02 units a second of anything, so 72
+                                   -- ship computers an hour arrived as readily as 72 ore
         importFloor     = 0.35,  -- ...up to this fraction of its target, and no further
+        exportAbove     = 1.0,   -- a station ships out what it holds beyond this many targets...
+        exportPerSecond = 0.00015, -- ...this share of the target a second (0 for never): about
+                                   -- 6k credits' worth an hour of each good at most...
+        -- ...and all its goods together no more than this many credits' worth an
+        -- hour (at base prices), by the kind of station: the freighters a trade
+        -- hub draws carry more than an ordinary station's, and a pirate hideout
+        -- ships out little. Without a station-wide budget every surplus good had
+        -- its own freighters, and a miner rotating through the system's ores sold
+        -- into all of them (~31k an hour, economy-sim --prospector --smart)
+        exportBudget = { tradeHub = 5000, standard = 2500, hideout = 1000 },
     },
 
     -- The market (Modules/Economy/Systems/MarketSystem.lua). Every station
@@ -643,10 +764,13 @@ Config.game = {
         salesTax       = 0.03,   -- of what a sale brings in
         orderLifetime  = 3600.0, -- game seconds an order stands for
         refreshInterval = 45.0,  -- game seconds between a station re-posting its orders
-        stationMargin  = 0.08,   -- how far a station's own orders sit either side of its valuation
+        stationMargin  = 0.10,   -- how far a station's own orders sit either side of its valuation
+                                 -- (with the export budget, 0.12 left hauling under 1k an hour
+                                 -- and 0.08 let it pay 6.5k)
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
-        scrapFactor    = 0.25,   -- what a station pays for something nobody bid for
+        scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
+                                 -- resort: at 0.25 dumping one ore paid ~10k an hour)
         remoteJumps    = 3,      -- jumps away whose books can still be read (a module may raise it)
     },
 
@@ -655,14 +779,16 @@ Config.game = {
     -- compresses Legacy's durations (4 s to 4 hours) into a session.
     production = {
         timeScale      = 20.0, -- game seconds of production per real second
-        stockCeiling   = 3.0,  -- a line stops once its outputs pile past this many targets
+        stockCeiling   = 1.5,  -- a line stops once its outputs pile past this many targets
+                               -- (at 3 what a station makes sat at the glut price for good)
         maxLineInputValue = 6000, -- credits' worth of input per run a station can keep up with
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand
         -- idle until someone flies workers in.
         workersPerLine = 1,
-        stationCrew    = 2,     -- hands a station has of its own
+        stationCrew    = 3,     -- hands a station has of its own (one spare for a rented
+                                -- line at a station of three lines in a Secure system)
         shiftSeconds   = 240.0, -- how long a worker stays docked
         linesMin       = 2,    -- recipes besides the powerplant
         linesMax       = 3,
@@ -695,6 +821,15 @@ Config.game = {
         rentChoices       = 12,    -- legacy fallback
         rentShare         = 0.12,  -- the station's cut of what a run is worth
         rentMinFee        = 5,     -- ...but never less than this
+        -- A permanent schematic (Managers/PlayerBlueprints.lua licenseCost)
+        -- costs what this many runs of it earn at equilibrium prices, so
+        -- every licence of a class pays back after as many runs. It used to
+        -- be 2.5x a run's output, which paid back after 5 to 50 runs.
+        licence = {
+            paybackRuns    = { Factory = 8, Drydock = 3 },
+            minMarginShare = 0.08, -- a thin-margin recipe is priced off this share of its output a run
+            minimum        = 400,
+        },
         hangarCapacity    = 25000, -- mass a hangar holds (the ship's hold is 2,400)
         offlineCatchUpMax = 3600,  -- seconds of production credited on coming back
         reprocessBaseYield = 0.72, -- base mineral recovery at NPC stations
@@ -911,18 +1046,31 @@ Config.game = {
         standing         = 0.03,
         courier = {
             packages   = { 2, 12 },      -- 5 t each
-            base       = 1000, perJump = 1200, perTonne = 25,
+            -- (Retuned with economy-sim --contractor: at 1000 and 25 a hop
+            -- inside the system paid ~50k an hour of flying)
+            base       = 150, perJump = 1200, perTonne = 5,
             collateral = 2.0,           -- the deposit, times the reward
             time       = { base = 480, perJump = 360 },
         },
-        procure = { value = { 2000, 15000 }, premium = { 1.25, 1.6 }, time = { 720, 1500 } },
+        -- Procurement is the station's real wants: the parts of a ship it is
+        -- rebuilding (Attrition) first, at `rebuildPremium`, else an input it is
+        -- short of; only failing both a good its lines use at random
+        -- (Hauling with a bonus: the goods are bought at the market; at
+        -- 2000-15000 and 1.25-1.6 it paid 60-110k an hour)
+        -- Priced off the station's valuation of the good now (ContractBoard:draw)
+        procure = { value = { 1000, 6000 }, premium = { 1.0, 1.1 }, time = { 720, 1500 },
+                    rebuildPremium = { 1.1, 1.25 } },
         mining = {
             units = { 20, 120 },
-            localPremium = { 1.2, 1.35 }, rarePremium = { 1.6, 2.2 },
+            -- A local ore's premium is on the station's valuation of it now,
+            -- a rare one's on its base value (ContractBoard:draw)
+            -- (economy-sim --contractor: at 1.2-1.35 on a station short of the ore
+            -- a mining contract paid ~30k an hour of cutting)
+            localPremium = { 1.0, 1.1 }, rarePremium = { 1.4, 1.8 },
             time = { 900, 1800 },
         },
         escort = {
-            base         = 1500, perAmbush = 1500,
+            base         = 750, perAmbush = 750, -- (1500 each paid ~19k an hour)
             ambushes     = { 1, 2 },     -- one more in contested and lawless space
             pirates      = { 1, 3 },     -- per ambush
             traderHealth = 3.0,          -- the convoy ship's hull and shields, times a trader's
@@ -941,6 +1089,23 @@ Config.game = {
     -- What wrecks leave (Modules/Economy/Systems/LootSystem.lua; what is in
     -- them: res/data/loot.toml). The player's ship draws canisters in from
     -- `tractorRange` and loads them at `collectRange` (game units).
+    -- What the haulers carry (Modules/Economy/Managers/Manifests.lua). A
+    -- trader comes in with `value` credits' worth of `kinds` goods of
+    -- `groups`; a pirate merchant with the parts the pirates' rebuilds call
+    -- for (attrition.losses, in proportion), which it unloads at the hideout.
+    -- A miner's cargo is its ore. When a ship is destroyed, `survival` of each
+    -- stack it carried comes through as loot and the rest burns. A pirate
+    -- that kills a lawful hauler in a system with a hideout takes that share
+    -- aboard and flies it home to the hideout (Jobs/Pillage) instead.
+    manifests = {
+        survival = { 0.2, 0.3 },
+        roles = {
+            trader = { value = { 3000, 9000 }, kinds = { 2, 4 },
+                       groups = { "Refined Materials", "Consumables", "Equipment" } },
+            pirateMerchant = { value = { 6000, 10000 }, pirateParts = true },
+        },
+    },
+
     loot = {
         lifetime            = 300,   -- seconds a canister floats before it is gone
         tractorRange        = 1.5,

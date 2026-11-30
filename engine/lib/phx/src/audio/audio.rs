@@ -8,7 +8,9 @@ use kira::spatial::listener::{ListenerHandle, ListenerSettings};
 use kira::spatial::scene::{SpatialSceneHandle, SpatialSceneSettings};
 use kira::tween::{Easing, Tween};
 
-use super::{ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound, SoundInstance};
+use super::{
+    ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound, SoundInstance,
+};
 use crate::math::*;
 
 const DEFAULT_COMMAND_CAPACITY: usize = 1024;

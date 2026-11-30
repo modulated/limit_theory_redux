@@ -192,24 +192,64 @@ function UniverseManager:_generateStarSystem(rng, cfg, context, systemIndex)
     local orbits = self:_calculateOrbits(ssRNG, cfg.planets.aspects.orbitRadius, planetCount)
     for i = 1, planetCount do
         context:set("orbitRadius", orbits[i])
+        context:set("planetIndex", i)
         local planet = self:_generatePlanet(ssRNG, cfg, context)
         if planet then
             Registry:attachEntity(starSystem, planet)
         end
     end
+    context:set("planetIndex", nil)
 
-    -- Generate asteroid belt (star-system orbiting, separate from planet rings)
-    local hasAsteroidBelt = RuleEvaluator.evaluate(ssRNG, cfg.asteroidBelts.count, context)
-    -- Lua treats 0 as truthy - a Fixed(0) count must mean "no belt"
-    if hasAsteroidBelt and hasAsteroidBelt ~= 0 then
+    -- Asteroid belts (around the star, apart from the planets' rings). The
+    -- count rule may give a number or a yes/no (a Chance rule); Lua treats 0
+    -- as truthy, so a Fixed(0) must mean none.
+    local beltCount = RuleEvaluator.evaluate(ssRNG, cfg.asteroidBelts.count, context)
+    if beltCount == true then beltCount = 1 elseif not beltCount or beltCount == false then beltCount = 0 end
+    beltCount = math.floor(tonumber(beltCount) or 0)
+    -- Each in its own gap between planet orbits, clear of both
+    local gaps = self:_beltGaps(orbits)
+    for b = 1, beltCount do
+        local gap = table.remove(gaps, #gaps > 0 and ssRNG:getInt(1, #gaps) or 1)
+        if gap then
+            context:set("beltGapOrbit", gap.orbit)
+            context:set("beltGapWidth", gap.width)
+        else
+            context:set("beltGapOrbit", nil)
+            context:set("beltGapWidth", nil)
+        end
         local belt = self:_generateAsteroidBelt(ssRNG, cfg, context)
         if belt then
             Registry:attachEntity(starSystem, belt)
         end
     end
+    context:set("beltGapOrbit", nil)
+    context:set("beltGapWidth", nil)
 
     self:_applyOverrides(ssRNG, starSystem, cfg.overrides and cfg.overrides.starSystem)
     return starSystem
+end
+
+--- Where belts can go: between two planets whose orbits are far enough apart
+--- (the outer at least 1.6 times the inner), and beyond the outermost. Each
+--- gap is `{ orbit, width }` in AU: its middle (geometric) and how wide a
+--- belt may be there without reaching either planet.
+---@param orbits number[] the planets' orbits, ascending
+---@return table[]
+function UniverseManager:_beltGaps(orbits)
+    local gaps = {}
+    for i = 1, #orbits - 1 do
+        local inner, outer = orbits[i], orbits[i + 1]
+        if outer >= inner * 1.6 then
+            gaps[#gaps + 1] = { orbit = math.sqrt(inner * outer), width = (outer - inner) * 0.35 }
+        end
+    end
+    local last = orbits[#orbits]
+    if last then
+        gaps[#gaps + 1] = { orbit = last * 1.6, width = last * 0.35 }
+    else
+        gaps[#gaps + 1] = { orbit = 2.7, width = 1.0 }
+    end
+    return gaps
 end
 
 --- Calculate orbital radii for planets
@@ -230,6 +270,22 @@ function UniverseManager:_calculateOrbits(rng, rule, count)
     return orbits
 end
 
+--- What each planet type is made of: density (kg/m3), albedo, its day
+--- (base hours), whether it keeps a magnetic field (above a size, in Earth
+--- radii; nil never), and its size range (Earth radii; nil: by orbit, below).
+local PT = Enums.Gen.PlanetTypes
+local PLANET_PHYSICS = {
+    [PT.Rocky]    = { density = 5500, albedo = 0.3,  day = 24, field = 0.5 },
+    [PT.Desert]   = { density = 5500, albedo = 0.3,  day = 24 },
+    [PT.Icy]      = { density = 2000, albedo = 0.6,  day = 50, field = 0.3 },
+    [PT.GasGiant] = { density = 1300, albedo = 0.5,  day = 10, field = 0 },
+    [PT.Lava]     = { density = 5500, albedo = 0.1,  day = 24, field = 0.8, size = { 0.4, 1.4 } },
+    [PT.Ocean]    = { density = 4000, albedo = 0.25, day = 24, field = 0.5, size = { 0.8, 2.0 } },
+    [PT.Barren]   = { density = 5000, albedo = 0.12, day = 60,              size = { 0.3, 1.0 } },
+    [PT.Toxic]    = { density = 5200, albedo = 0.75, day = 90,              size = { 0.7, 1.4 } },
+    [PT.IceGiant] = { density = 1600, albedo = 0.3,  day = 16, field = 0,   size = { 3.5, 5.0 } },
+}
+
 --- Compute gravity and mass for a celestial body
 ---@param size number
 ---@param bodyType string
@@ -238,11 +294,7 @@ local function computeGravity(size, bodyType)
     local G = 6.67430e-11
     local earthRadius = 6.371e6
     local radius = size * earthRadius
-    local density = bodyType == Enums.Gen.PlanetTypes.Rocky and 5500
-        or bodyType == Enums.Gen.PlanetTypes.Desert and 5500
-        or bodyType == Enums.Gen.PlanetTypes.Icy and 2000
-        or bodyType == Enums.Gen.PlanetTypes.GasGiant and 1300
-        or 5500
+    local density = (PLANET_PHYSICS[bodyType] or PLANET_PHYSICS[PT.Rocky]).density
     local mass = density * (4 / 3) * math.pi * radius ^ 3
     local gravity = (G * mass) / (radius ^ 2) / 9.81
     return math.max(0.05, math.min(5.0, gravity)), mass
@@ -254,9 +306,7 @@ end
 ---@param orbitRadius number
 ---@return number
 local function computeRotationPeriod(bodyType, size, orbitRadius)
-    local basePeriod = bodyType == Enums.Gen.PlanetTypes.GasGiant and 10
-        or bodyType == Enums.Gen.PlanetTypes.Icy and 50
-        or 24
+    local basePeriod = (PLANET_PHYSICS[bodyType] or PLANET_PHYSICS[PT.Rocky]).day
     return math.max(8, math.min(100, basePeriod / math.max(1.0, size) * (1 + orbitRadius * 0.1)))
 end
 
@@ -286,11 +336,7 @@ local function computeTemperature(starLuminosity, orbitRadius, planetType)
     local sigma = 5.6704e-8
     local AU = 1.496e11
     local distance = orbitRadius * AU
-    local albedo = planetType == Enums.Gen.PlanetTypes.Rocky and 0.3
-        or planetType == Enums.Gen.PlanetTypes.Desert and 0.3
-        or planetType == Enums.Gen.PlanetTypes.Icy and 0.6
-        or planetType == Enums.Gen.PlanetTypes.GasGiant and 0.5
-        or 0.3
+    local albedo = (PLANET_PHYSICS[planetType] or PLANET_PHYSICS[PT.Rocky]).albedo
     local solarConstant = 1361
     local luminosityFactor = starLuminosity * solarConstant
     local temp = ((1 - albedo) * luminosityFactor / (16 * math.pi * sigma * (distance ^ 2))) ^ 0.25
@@ -302,9 +348,8 @@ end
 ---@param size number
 ---@return boolean
 local function hasMagneticField(bodyType, size)
-    return (bodyType == Enums.Gen.PlanetTypes.Rocky and size > 0.5)
-        or bodyType == Enums.Gen.PlanetTypes.GasGiant
-        or (bodyType == Enums.Gen.PlanetTypes.Icy and size > 0.3)
+    local above = (PLANET_PHYSICS[bodyType] or {}).field
+    return above ~= nil and size > above
 end
 
 --- Attach a spatial zone to an entity
@@ -404,6 +449,9 @@ function UniverseManager:_generatePlanet(rng, cfg, context)
         size = math.min(5.0, math.max(1.0, (1.0 + orbitRadius * 0.5) * pRNG:getUniformRange(0.8, 1.3)))
     elseif planetType == Enums.Gen.PlanetTypes.GasGiant then
         size = math.min(10.0, math.max(5.0, (6.0 + orbitRadius * 0.3) * pRNG:getUniformRange(0.85, 1.15)))
+    elseif PLANET_PHYSICS[planetType] and PLANET_PHYSICS[planetType].size then
+        local range = PLANET_PHYSICS[planetType].size
+        size = pRNG:getUniformRange(range[1], range[2])
     else
         size = 1.0
     end
@@ -471,7 +519,8 @@ function UniverseManager:_generatePlanet(rng, cfg, context)
     end
     -- Close-in planets lose atmospheres (< 0.2 AU for rocky, always for desert)
     local hasAtmosphere = RuleEvaluator.evaluate(pRNG, cfg.planets.aspects.atmosphere, context, "planets.aspects.atmosphere")
-    if hasAtmosphere and orbitRadius < 0.2 and planetType ~= Enums.Gen.PlanetTypes.GasGiant then
+    if hasAtmosphere and orbitRadius < 0.2 and planetType ~= Enums.Gen.PlanetTypes.GasGiant
+        and planetType ~= Enums.Gen.PlanetTypes.IceGiant then
         hasAtmosphere = false -- too close to star, atmosphere stripped
     end
     if hasAtmosphere then
@@ -609,7 +658,9 @@ function UniverseManager:_generateAsteroidBelt(rng, cfg, context)
         return nil
     end
 
-    local beltOrbitRadius = RuleEvaluator.evaluate(bRNG, cfg.asteroidBelts.aspects.orbitRadius, context, "asteroidBelts.aspects.orbitRadius")
+    -- In the gap between planets the system left for it, if it did
+    local beltOrbitRadius = context:get("beltGapOrbit")
+        or RuleEvaluator.evaluate(bRNG, cfg.asteroidBelts.aspects.orbitRadius, context, "asteroidBelts.aspects.orbitRadius")
     if not beltOrbitRadius or beltOrbitRadius < 0.1 then
         beltOrbitRadius = 2.0 + bRNG:getUniform() * 8.0  -- 2-10 AU fallback
     end
@@ -632,6 +683,9 @@ function UniverseManager:_generateAsteroidBelt(rng, cfg, context)
     context:set("beltComposition", composition)
 
     local widthAU = RuleEvaluator.evaluate(bRNG, cfg.asteroidBelts.aspects.width, context, "asteroidBelts.aspects.width") or 1.0
+    -- No wider than its gap allows: it must not reach the planets either side
+    local gapWidth = context:get("beltGapWidth")
+    if gapWidth then widthAU = math.min(widthAU, gapWidth) end
     context:set("beltWidth", widthAU)
 
     local parentPos = context:get("parentPosition") or Position(0, 0, 0)

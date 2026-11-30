@@ -14,6 +14,18 @@
 #          they need not add up to 1.
 #
 # [fallback] is used for a field its ruleset gave no composition.
+#
+# [rarity] puts each ore in a tier, which sets how long it takes to cut
+# (Config.game.mining.rarity: a tier's time per unit, as a multiple of the
+# usual). Rarer ore pays a little more per hour of cutting, not five times
+# more: a unit of Monazite is worth five of Olivine, and takes three times as
+# long. An ore not listed is common.
+
+[rarity]
+common   = ["Olivine", "Bauxite", "Chondrite", "Siderite", "Water Ice", "Hydrogen", "Helium", "Nitrogen"]
+uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
+rare     = ["Monazite"]
+exotic   = ["Iridosmine"]
 
 [fallback]
 ores = [
@@ -67,6 +79,18 @@ ores = [
     { item = "Siderite", weight = 0.4 },
     { item = "Chondrite", weight = 0.1 },
     { item = "Iridosmine", weight = 0.03 },
+]
+
+# Standard systems: a metallic belt, close in -- the rubble of a broken
+# world's core: iron, copper and the rare earths
+[composition.standard_belt_metallic]
+ores = [
+    { item = "Siderite", weight = 0.4 },
+    { item = "Chalcopyrite", weight = 0.25 },
+    { item = "Bauxite", weight = 0.15 },
+    { item = "Iridosmine", weight = 0.08 },
+    { item = "Monazite", weight = 0.07 },
+    { item = "Beryl", weight = 0.05 },
 ]
 
 # Standard systems: an icy belt, out past the frost line

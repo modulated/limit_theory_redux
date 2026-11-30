@@ -448,14 +448,14 @@ impl HmGuiWidget {
                     shape.draw(&hmgui.looks, &mut hmgui.renderer, pos, size);
                 }
                 WidgetItem::Image(image) => {
-                    image.draw(hmgui, pos, size);
+                    image.draw(hmgui, pos, size, self.opacity);
                 }
                 WidgetItem::TextView(image) => {
                     let image = image
                         .as_ref()
                         .expect("Expected TextView to have a valid image.");
 
-                    image.draw(hmgui, pos, size);
+                    image.draw(hmgui, pos, size, self.opacity);
 
                     if hmgui.in_focus(self) {
                         // draw cursor (only where the player can type)

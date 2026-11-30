@@ -10,11 +10,19 @@ local PlanetMaterials = {}
 ---@param gen table `color1..4`, `oceanLevel`, `atmoScale` (the planet's gen options)
 --- The radii come from the draw's scale (`drawScale`), so they follow the body
 --- when it is rescaled after creation (Benchmark scales its planet to Earth size).
+---   and, from its type (SolarSystemVisualizer), any of `cloudCover`,
+---   `oceanColor`, `seaLevel`, `glowColor`, `style`, `cloudTint`, `highlands`,
+---   `glow`, `iceCaps` -- left out, the material's default (the look from
+---   before planet types)
 function PlanetMaterials.planet(matPlanet, matAtmo, gen)
     local p = matPlanet:params()
     p.color1, p.color2, p.color3, p.color4 = gen.color1, gen.color2, gen.color3, gen.color4
     p.oceanLevel = gen.oceanLevel
     p.atmoScale = gen.atmoScale
+    for _, key in ipairs({ "cloudCover", "oceanColor", "seaLevel", "glowColor", "style",
+                           "cloudTint", "highlands", "glow", "iceCaps" }) do
+        if gen[key] ~= nil then p[key] = gen[key] end
+    end
     matPlanet:commit()
 
     if matAtmo then

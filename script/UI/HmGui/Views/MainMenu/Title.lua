@@ -122,6 +122,21 @@ local function getScaledImageSize(containerWidth, containerHeight, imageWidth, i
     return newImageWidth, newImageHeight
 end
 
+-- The wordmark (res/images/meridian_wordmark.svg, rendered to 4096 px):
+-- loaded with its mip chain, so the UI draws it smoothly at any size
+local LOGO_ASPECT = 674 / 4096
+-- and a soft dark shadow of it, drawn under it so it reads over a bright
+-- planet in the background
+local logoTexture, shadowTexture = nil, nil
+local function logo()
+    logoTexture = logoTexture or Cache.Texture("ui/meridian_wordmark", true)
+    return logoTexture
+end
+local function logoShadow()
+    shadowTexture = shadowTexture or Cache.Texture("ui/meridian_wordmark_shadow", true)
+    return shadowTexture
+end
+
 local titleContainer = UIComponent.Container {
     align = { AlignHorizontal.Stretch, AlignVertical.Stretch },
     childrenAlign = { AlignHorizontal.Center, AlignVertical.Center },
@@ -130,15 +145,17 @@ local titleContainer = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     contents = {
         UIComponent.RawInput { fn = function()
-            Gui:beginVerticalContainer()
-            Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-            Gui:setSpacing(14)
-            local titleSize = math.max(48, math.floor(88 * logoScale))
-            Gui:text("M E R I D I A N", Cache.Font("RajdhaniBold", titleSize), Color(0.94, 0.97, 1.0, logoOpacity))
+            -- About 62% of the window wide (no more than 1400 px), scaling in
+            local width = math.floor(math.min(Window:width() * 0.62, 1400) * logoScale)
+            local height = math.floor(width * LOGO_ASPECT)
             Gui:beginStackContainer()
-            Gui:setFixedSize(math.max(120, math.floor(380 * logoScale)), 2)
-            Gui:setBackgroundColor(Color(0.32, 0.78, 1.0, 0.70 * logoOpacity))
-            Gui:endContainer()
+            Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+            Gui:image(logoShadow())
+            Gui:setFixedSize(width, height)
+            Gui:setOpacity(0.8 * logoOpacity)
+            Gui:image(logo())
+            Gui:setFixedSize(width, height)
+            Gui:setOpacity(logoOpacity)
             Gui:endContainer()
         end
         }

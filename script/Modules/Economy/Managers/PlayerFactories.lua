@@ -53,6 +53,8 @@ function PlayerFactories:at(key)
             hangar = StockComponent(Config.game.factory.hangarCapacity),
             leases = {},
         }
+        -- Hulls bought or built here wait in berths beside the hangar
+        record.hangar:setBerths(true)
         self.stations[key] = record
     end
     return record
@@ -184,16 +186,19 @@ local function outputValue(recipe)
     return value
 end
 
---- The station's cut of one run (reduced by Mastery; 0 at own outpost or for Overclocked BPCs).
+--- The station's cut of one run (reduced by Mastery; none at the player's own
+--- outpost; an Overclocked BPC's by Config.game.progression.copies.fee).
 ---@param recipe ProductionDefinition
 ---@param key string|nil
 ---@param isCopy boolean|nil
 ---@return integer
 function PlayerFactories:feeFor(recipe, key, isCopy)
-    if isCopy or PlayerStations.isOwnedKey(key) then return 0 end
+    if PlayerStations.isOwnedKey(key) then return 0 end
     local cfg = Config.game.factory
-    local m = PlayerBlueprints:mastery(recipe.id)
-    local raw = outputValue(recipe) * cfg.rentShare * (m.feeMult or 1.0)
+    local feeMult = isCopy and PlayerBlueprints.copyBonus().feeMult
+        or (PlayerBlueprints:mastery(recipe.id).feeMult or 1.0)
+    if feeMult <= 0 then return 0 end
+    local raw = outputValue(recipe) * cfg.rentShare * feeMult
     return math.max(cfg.rentMinFee, math.ceil(raw))
 end
 
@@ -429,7 +434,7 @@ function PlayerFactories:update(station, key, dt)
         if recipe then
             lease.crewed = not workforce or workforce:claim(needed)
             local mastery = PlayerBlueprints:mastery(recipe.id)
-            local speedMult = lease.isCopy and 1.25 or (mastery.speedMult or 1.0)
+            local speedMult = lease.isCopy and PlayerBlueprints.copyBonus().speedMult or (mastery.speedMult or 1.0)
             local left = lease.crewed and (scaled * speedMult) or 0
             -- A long step (coming back to a system) can finish several runs
             while left > 0 do
