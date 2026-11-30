@@ -1,7 +1,10 @@
 name: CI
 
-# Only commits on main: pushes to other branches and pull requests don't run
-# it. To check another branch, start it by hand (Actions > CI > Run workflow).
+# On pushes to main, CI runs the linter checks while release.yaml runs the
+# single Windows / macOS (macos-latest) / Linux build & test matrix so we
+# never queue duplicate builds (especially scarce macOS arm64 runners).
+# Trigger manually (Actions > CI > Run workflow) to run the full build matrix
+# on any branch without publishing a release.
 on:
   push:
     branches:
@@ -44,6 +47,7 @@ jobs:
 
   gen-build-version:
     needs: run-linters
+    if: github.event_name == 'workflow_dispatch'
     name: Generate Build Version
     runs-on: ubuntu-latest
     outputs:
