@@ -1,0 +1,348 @@
+-- Bottom-right sleek dark-glass target sensor telemetry card.
+-- Replaces the large circular SensorHud stand-in panel during live Meridian
+-- flight: stays completely hidden when nothing is targeted, and matches the
+-- dark glass + 1 px cyan-slate aesthetic of StatusPanel and OverviewPanel.
+
+local SensorModel     = require("Modules.Sensors.SensorModel")
+local SensorText      = require("Modules.Sensors.SensorText")
+local MeridianSensors = require("Modules.Sensors.MeridianSensors")
+
+local TargetSensorPanel = {}
+
+local WHITE      = Color(0.92, 0.96, 1.00, 1.00)
+local GREY       = Color(0.76, 0.82, 0.88, 1.00)
+local DIM        = Color(0.56, 0.64, 0.74, 1.00)
+local ACCENT     = Color(0.28, 0.82, 1.00, 1.00)
+local BG         = Color(0.02, 0.04, 0.08, 0.72)
+local HEADER_BG  = Color(0.04, 0.08, 0.14, 0.82)
+local BORDER     = Color(0.10, 0.60, 1.00, 0.34)
+local RULE       = Color(0.10, 0.60, 1.00, 0.22)
+local TROUGH     = Color(0.05, 0.08, 0.13, 0.92)
+local BAR_EDGE   = Color(0.18, 0.30, 0.44, 0.60)
+local PILL_BG    = Color(0.06, 0.11, 0.18, 0.90)
+local SHIELD_COL = Color(0.28, 0.85, 0.98, 1.00)
+local HULL_OK    = Color(0.32, 0.88, 0.56, 1.00)
+local HULL_MID   = Color(0.98, 0.70, 0.22, 1.00)
+local HULL_BAD   = Color(1.00, 0.34, 0.30, 1.00)
+local UNKNOWN    = Color(1.00, 0.84, 0.30, 1.00)
+local SCAN_COL   = Color(0.88, 0.95, 1.00, 1.00)
+local WARN_COL   = Color(1.00, 0.74, 0.32, 1.00)
+
+local STANDING_COLORS = {
+    owned    = Color(0.35, 0.90, 0.55, 1.00),
+    friendly = Color(0.28, 0.85, 1.00, 1.00),
+    neutral  = Color(0.68, 0.73, 0.80, 1.00),
+    hostile  = Color(1.00, 0.34, 0.32, 1.00),
+}
+local STANDING_LABELS = {
+    owned    = "OWNED",
+    friendly = "FRIENDLY",
+    neutral  = "NEUTRAL",
+    hostile  = "HOSTILE",
+}
+local CLASS_NAMES = { "FIGHTER", "FRIGATE", "CAPITAL SHIP" }
+local SHIP_ICONS  = { "fighter", "corvette", "capital-ship" }
+local KIND_ICONS  = {
+    station  = "station",
+    asteroid = "asteroid",
+    planet   = "planet-rocky",
+    star     = "star",
+    wreck    = "beacon",
+}
+local ACTIVITY_LABELS = {
+    idle   = "IDLE",
+    thrust = "THRUSTING",
+    firing = "WEAPONS HOT",
+    cloak  = "CLOAKED",
+}
+
+local WIDTH = 306
+local INNER = WIDTH - 24
+
+local iconCache = {}
+
+local function iconTexture(name)
+    local tex = iconCache[name]
+    if not tex then
+        local src = Tex2D.Load("map-icon/" .. name)
+        if not src then return nil end
+        local sz = src:getSize()
+        tex = Tex2D.Create(sz.x, sz.y, TexFormat.RGBA8, { mips = true })
+        tex:copyFrom(src)
+        tex:genMipmap()
+        iconCache[name] = tex
+    end
+    return tex
+end
+
+local function iconNameFor(o)
+    if o.kind == "ship" then
+        return SHIP_ICONS[SensorModel.shipClass(o)] or "fighter"
+    end
+    return KIND_ICONS[o.kind] or "beacon"
+end
+
+local function hudScale()
+    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
+end
+
+local function font(name, size)
+    return Cache.Font(name, size)
+end
+
+local function clip(str, max)
+    str = tostring(str or "")
+    if #str <= max then return str end
+    return str:sub(1, max - 1) .. "…"
+end
+
+local function withAlpha(c, a)
+    return Color(c.r, c.g, c.b, a)
+end
+
+local function drawBar(label, frac, fillCol, valueText, stale)
+    frac = math.max(0, math.min(1, frac or 0))
+    local barCol = stale and DIM or fillCol
+    Gui:beginHorizontalContainer()
+    Gui:setFixedWidth(INNER)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(8)
+
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(44)
+    Gui:text(label, font("RajdhaniBold", 11), DIM)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:endContainer()
+
+    local barW = INNER - 44 - 46 - 16
+    Gui:beginStackContainer()
+    Gui:setFixedSize(barW, 7)
+    Gui:setBackgroundColor(TROUGH)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(BAR_EDGE)
+    if frac > 0.005 then
+        Gui:beginStackContainer()
+        Gui:setFixedSize(math.max(2, math.floor((barW - 2) * frac + 0.5)), 5)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:setMargin(1, 0)
+        Gui:setBackgroundColor(withAlpha(barCol, stale and 0.55 or 0.92))
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(46)
+    Gui:text(valueText, font("FiraMono", 11), stale and DIM or WHITE)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
+
+    Gui:endContainer()
+end
+
+local function drawRule()
+    Gui:beginStackContainer()
+    Gui:setFixedSize(INNER, 1)
+    Gui:setBackgroundColor(RULE)
+    Gui:endContainer()
+end
+
+local function formatMw(mw)
+    if not mw or mw <= 0 then return "0 MW" end
+    if mw >= 1000 then return string.format("%.1f GW", mw / 1000) end
+    if mw >= 10 then return string.format("%d MW", math.floor(mw + 0.5)) end
+    return string.format("%.1f MW", mw)
+end
+
+function TargetSensorPanel.render()
+    local game = Meridian
+    if not (game and game.playerShip and game.playerShip:isValid())
+        or game.docked or game.playerDead or game.hudHidden
+        or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
+        return
+    end
+    -- Only render in Meridian flight (scenarios with their own HUD keep theirs)
+    if MeridianSensors.managedByScenario then return end
+
+    local picture = MeridianSensors.lastPicture
+    local target = picture and picture.target
+    if not target or not target.contact then return end
+
+    local contact = target.contact
+    local o = contact.object
+    local tier = contact.reading.tier or 0
+    local known = contact.known or 0
+    local ghost = known >= 2 and tier < 1
+    local stale = ghost or contact.stale
+    local shown = math.max(tier, known)
+    local read = math.max(target.read or 0, shown >= 3 and 3 or 0)
+
+    local accent = shown <= 1 and UNKNOWN or (STANDING_COLORS[o.standing] or GREY)
+    if ghost then accent = DIM end
+
+    local title
+    if read >= 3 and o.name then
+        title = o.name
+    elseif shown >= 2 then
+        if o.kind == "ship" then
+            title = CLASS_NAMES[SensorModel.shipClass(o)] or "SHIP"
+        else
+            title = (SensorModel.kinds[o.kind] and SensorModel.kinds[o.kind].name or o.kind):upper()
+        end
+    else
+        title = "UNKNOWN SIGNAL"
+    end
+
+    local standingText = shown >= 2 and (STANDING_LABELS[o.standing] or "NEUTRAL") or "UNRESOLVED"
+    if ghost then standingText = "LAST KNOWN POSITION" end
+    local badgeText = ghost and "GHOST" or (stale and string.format("T%d · STALE", shown) or string.format("T%d", shown))
+
+    local s = hudScale()
+    Gui:beginStackContainer()
+    Gui:setScale(s)
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
+    Gui:setPadding(24, 24)
+
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(WIDTH)
+    Gui:setBackgroundColor(BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(withAlpha(accent, ghost and 0.30 or 0.45))
+
+    -- Header bar: icon + target name/class + tier badge
+    Gui:beginStackContainer()
+    Gui:setFixedSize(WIDTH - 2, 30)
+    Gui:setPadding(10, 4)
+    Gui:setBackgroundColor(HEADER_BG)
+
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(7)
+    if shown >= 2 then
+        local tex = iconTexture(iconNameFor(o))
+        if tex then
+            Gui:image(tex)
+            Gui:setImageColor(withAlpha(accent, ghost and 0.65 or 0.95))
+            Gui:setImageSmooth(true)
+            Gui:setFixedSize(16, 16)
+        end
+    end
+    Gui:text(clip(title, 22), font("RajdhaniBold", 15), ghost and GREY or WHITE)
+    Gui:endContainer()
+
+    -- Right-aligned tier pill
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:setPadding(6, 2)
+    Gui:setBackgroundColor(PILL_BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(withAlpha(accent, 0.55))
+    Gui:text(badgeText, font("FiraMono", 10), accent)
+    Gui:endContainer()
+
+    Gui:endContainer()
+
+    -- Body
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(WIDTH - 2)
+    Gui:setPadding(12, 9)
+    Gui:setSpacing(6)
+
+    -- Standing + distance
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(INNER)
+    Gui:text(standingText, font("RajdhaniBold", 12), accent)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:text(SensorText.distance(contact.distance), font("FiraMono", 12), WHITE)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
+
+    -- Live telemetry at T3+ (Shield, Hull, Power & Activity)
+    if read >= 3 then
+        if o.shield ~= nil then
+            drawBar("SHD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
+        end
+        if o.hull ~= nil then
+            local huCol = o.hull < 0.25 and HULL_BAD or (o.hull < 0.50 and HULL_MID or HULL_OK)
+            drawBar("HULL", o.hull, huCol, string.format("%d%%", math.floor(o.hull * 100 + 0.5)), stale)
+        end
+
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(INNER)
+        Gui:text("PWR  " .. formatMw(o.mw), font("FiraMono", 11), stale and DIM or GREY)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        if o.kind == "ship" then
+            local act = ACTIVITY_LABELS[o.activity or "idle"] or "IDLE"
+            local actCol = (o.activity == "firing" and HULL_BAD)
+                or (o.activity == "cloak" and ACCENT)
+                or (stale and DIM or GREY)
+            Gui:text(act, font("RajdhaniBold", 11), actCol)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        end
+        Gui:endContainer()
+    elseif shown == 1 then
+        Gui:text("Unclassified passive signature — close in or pulse (Z)", font("TitilliumWeb", 11), DIM)
+    end
+
+    -- Active scan & echo bar
+    drawRule()
+    local scanLabel, scanCol, barFrac, barRight
+    if target.reading then
+        scanLabel = "SCANNING"
+        scanCol = SCAN_COL
+        barFrac = target.progress or 0
+        barRight = string.format("%d%%", math.floor(barFrac * 100 + 0.5))
+    elseif read >= 4 then
+        scanLabel = "SCAN"
+        scanCol = HULL_OK
+        barFrac = 1.0
+        barRight = "FULL"
+    else
+        local snr = target.echo and target.echo.snr or 0
+        barFrac = math.max(0, math.min(1, math.log10(math.max(1, snr)) / 6))
+        if target.echo and target.echo.level > read then
+            scanLabel = "G: SCAN"
+            scanCol = ACCENT
+            barRight = string.format("T%d RDY", target.echo.level)
+        elseif picture.scanning then
+            scanLabel = "ECHO"
+            scanCol = WARN_COL
+            barRight = "CLOSER"
+        else
+            scanLabel = "ECHO"
+            scanCol = DIM
+            barRight = "WEAK"
+        end
+    end
+    drawBar(scanLabel, barFrac, scanCol, barRight, false)
+
+    if picture.scanning and tier >= 1 and (o.kind == "ship" or o.kind == "station") then
+        Gui:text("Active beam detected by target", font("TitilliumWeb", 11), WARN_COL)
+    end
+
+    -- T4 deep scan readout
+    if read >= 4 and o.contents and #o.contents > 0 then
+        drawRule()
+        for _, line in ipairs(o.contents) do
+            local key, val = line:match("^([^:]+):%s*(.+)$")
+            if key and val then
+                Gui:beginStackContainer()
+                Gui:setFixedWidth(INNER)
+                Gui:text(key:upper(), font("RajdhaniBold", 11), DIM)
+                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+                Gui:text(clip(val, 24), font("TitilliumWebSemiBold", 12), stale and DIM or WHITE)
+                Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                Gui:endContainer()
+            else
+                Gui:text(clip(line, 36), font("TitilliumWeb", 12), stale and DIM or GREY)
+            end
+        end
+    end
+
+    Gui:endContainer()
+    Gui:endContainer()
+    Gui:endContainer()
+end
+
+return TargetSensorPanel

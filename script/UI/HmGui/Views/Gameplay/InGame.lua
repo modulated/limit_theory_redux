@@ -439,9 +439,13 @@ InGame:addContent({ state = {}, render = function() WeaponsPanel.render() end })
 local BattleTextPanel = require("UI.HmGui.Views.Gameplay.BattleTextPanel")
 InGame:addContent({ state = {}, render = function() BattleTextPanel.render() end })
 
--- Top left: the system, its hostility, and the ship's shield and hull
+-- Top left: the system, its hostility, and active contracts
 local StatusPanel = require("UI.HmGui.Views.Gameplay.StatusPanel")
 InGame:addContent({ state = {}, render = function() StatusPanel.render() end })
+
+-- Bottom right: sleek dark-glass target sensor telemetry (auto-hidden without target)
+local TargetSensorPanel = require("UI.HmGui.Views.Gameplay.TargetSensorPanel")
+InGame:addContent({ state = {}, render = function() TargetSensorPanel.render() end })
 
 -- The windows (I, U, Y), left of the screen
 local WindowsPanel = require("UI.HmGui.Views.Gameplay.WindowsPanel")

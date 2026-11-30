@@ -326,6 +326,7 @@ local function new(_, args)
         key = args.focusKey,
         offsetY = args.radarOffsetY or 0,
         focusedOffsetY = args.focusedRadarOffsetY or args.radarOffsetY or 0,
+        hidePanel = args.showTargetPanel == false,
     }
 
     function hud:update(newPicture, dt)
@@ -947,8 +948,8 @@ local function new(_, args)
 
         ------------------------------------------------------------------
         -- The target panel
+        if not focus.hidePanel then
         anchorBottomRight()
-        do
             local x, y, R = PANEL.x, PANEL.y, PANEL.r
             local contact = target and target.contact
             local tier = contact and contact.reading.tier or 0

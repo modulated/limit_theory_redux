@@ -9,6 +9,7 @@ local SensorModel      = require("Modules.Sensors.SensorModel")
 local SensorPicture    = require("Modules.Sensors.SensorPicture")
 local SensorComponents = require("Modules.Sensors.Components")
 local SensorSystem     = require("Modules.Sensors.Systems.SensorSystem")
+local CoreComponents      = require("Modules.Core.Components")
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
@@ -22,6 +23,7 @@ local Sfx                 = require("Shared.Audio.Sfx")
 local MeridianSensors = {
     managedByScenario = false,
     hud = nil,
+    lastPicture = nil,
     syncTimer = 0,
     baseDials = nil,
     lastHull = nil,
@@ -95,6 +97,18 @@ local function shieldFractionOf(entity)
     if maxS <= 0 then return nil end
     local curS = def:getCurrentShield() or 0
     return math.max(0, math.min(1, curS / maxS))
+end
+
+--- Hull fraction (0..1) from HealthComponent, or nil if absent.
+---@param entity Entity
+---@return number|nil
+local function hullFractionOf(entity)
+    local hp = entity:get(CoreComponents.Health)
+    if not hp then return nil end
+    local maxH = hp:getMaxHealth() or 0
+    if maxH <= 0 then return nil end
+    local curH = math.max(0, hp:getCurrentHealth() or 0)
+    return math.max(0, math.min(1, curH / maxH))
 end
 
 --- Ensure an entity has a SensorSignatureComponent and return its underlying object table.
@@ -226,6 +240,7 @@ local function syncSignatures(game)
                 obj.name = label
                 obj.standing = st
                 obj.shield = shieldFractionOf(ent)
+                obj.hull = hullFractionOf(ent)
 
                 -- Determine live ship activity for thermal/EM signature & T3 icon
                 local firing = rec and rec.battery and rec.battery.firing
@@ -317,6 +332,7 @@ function MeridianSensors:setup(game)
         focusKey = "M3",
         radarOffsetY = -132,
         focusedRadarOffsetY = -104,
+        showTargetPanel = false,
     }
     return { self.hud }
 end
@@ -373,6 +389,7 @@ function MeridianSensors:update(game, dt)
 
     local ship = game.playerShip
     if not ship or not ship:isValid() or game.docked or game.playerDead then
+        self.lastPicture = nil
         self.hud:update(nil, dt)
         return
     end
@@ -449,8 +466,10 @@ function MeridianSensors:update(game, dt)
     local rot = rb and rb:getRot()
     if rot then
         local picture = SensorPicture.build(sensor, rot:getForward(), rot:getRight(), rot:getUp())
+        self.lastPicture = picture
         self.hud:update(picture, dt)
     else
+        self.lastPicture = nil
         self.hud:update(nil, dt)
     end
 end
@@ -460,6 +479,7 @@ function MeridianSensors:reset()
         self.hud:update(nil, 0)
         self.hud:setFocused(false)
     end
+    self.lastPicture = nil
     self.managedByScenario = false
     self.syncTimer = 0
     self.baseDials = nil
