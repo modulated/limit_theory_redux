@@ -1080,8 +1080,79 @@ inputs = [
     { item = "Thorium", count = 1 },
 ]
 outputs = [
-    { item = "Radioactive Isotopes", count = 4 },
+    { item = "Radioactive Isotopes", count = 6 },
     { item = "Radioactive Waste", count = 4 },
 ]
 
-# The next free recipe id: 65
+[[recipe]]
+id = 65
+name = "Cobaltite Armor Alloy"
+class = "Refinery"
+duration = 360
+inputs = [
+    { item = "Cobaltite", count = 2 },
+    { item = "Iron", count = 2 },
+]
+outputs = [
+    { item = "Steel", count = 4 },
+    { item = "Waste", count = 18 },
+]
+
+[[recipe]]
+id = 66
+name = "Neutronium Hull Forging"
+class = "Refinery"
+duration = 540
+inputs = [
+    { item = "Neutronium Ore", count = 2 },
+    { item = "Iridium", count = 1 },
+]
+outputs = [
+    { item = "Glassiron", count = 6 },
+    { item = "Waste", count = 24 },
+]
+
+[[recipe]]
+id = 67
+name = "Xenon Thruster Cell"
+class = "Refinery"
+duration = 320
+inputs = [
+    { item = "Xenon Gas", count = 2 },
+    { item = "Carbon", count = 2 },
+]
+outputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Waste", count = 10 },
+]
+
+[[recipe]]
+id = 68
+name = "Fullerene Shield Matrix"
+class = "Factory"
+duration = 600
+inputs = [
+    { item = "Fullerene Vapor", count = 2 },
+    { item = "Platinum", count = 1 },
+    { item = "Infolytic Chip", count = 1 },
+]
+outputs = [
+    { item = "Shield Capacitor", count = 1 },
+    { item = "Waste", count = 30 },
+]
+
+[[recipe]]
+id = 69
+name = "Zero-Point Core Refining"
+class = "Refinery"
+duration = 480
+inputs = [
+    { item = "Zero-Point Condensate", count = 1 },
+    { item = "Thorium", count = 2 },
+]
+outputs = [
+    { item = "Radioactive Isotopes", count = 10 },
+    { item = "Radioactive Waste", count = 6 },
+]
+
+# The next free recipe id: 70

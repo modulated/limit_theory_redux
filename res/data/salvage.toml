@@ -26,11 +26,13 @@ guard_spawn_range = 12000
 # Base salvage material item names (from items.toml) so renaming them in
 # items.toml only requires updating this file.
 [materials]
-scrap       = "Hull Scrap"
-electronics = "Salvaged Electronics"
-data        = "Data Cube"
-wafer       = "Info Wafer"
-relic       = "Xeno Relics"
+scrap         = "Hull Scrap"
+electronics   = "Salvaged Electronics"
+data          = "Data Cube"
+wafer         = "Info Wafer"
+relic         = "Xeno Relics"
+black_box     = "Encrypted Black Box"
+core_fragment = "Ancient Core Fragment"
 
 [archetypes.wreck]
 label         = "Ship Wreckage"
@@ -43,8 +45,8 @@ caches        = [1, 2]
 charges       = [3, 5]
 guard_chance  = 0.25
 guard_count   = [1, 2]
-module_chance = 0.22
-bpc_chance    = 0.14
+module_chance = 0.03
+bpc_chance    = 0.04
 
 [archetypes.derelict]
 label         = "Derelict Vessel"
@@ -54,25 +56,39 @@ min_hostility = 1
 max_hostility = 4
 hulks         = [1, 2]
 caches        = [1, 2]
-charges       = [5, 7]
+charges       = [4, 6]
 guard_chance  = 0.45
 guard_count   = [2, 3]
-module_chance = 0.36
-bpc_chance    = 0.24
+module_chance = 0.05
+bpc_chance    = 0.06
 
 [archetypes.abandoned_station]
 label         = "Abandoned Station"
 tier          = 3
-weight        = 0.18
-min_hostility = 2
+weight        = 0.22
+min_hostility = 3
 max_hostility = 4
 hulks         = [2, 3]
 caches        = [2, 3]
-charges       = [6, 9]
+charges       = [5, 8]
 guard_chance  = 0.65
 guard_count   = [2, 4]
-module_chance = 0.50
-bpc_chance    = 0.38
+module_chance = 0.08
+bpc_chance    = 0.09
+
+[archetypes.capital_graveyard]
+label         = "Capital Graveyard"
+tier          = 4
+weight        = 0.16
+min_hostility = 4
+max_hostility = 4
+hulks         = [2, 4]
+caches        = [2, 3]
+charges       = [6, 9]
+guard_chance  = 0.85
+guard_count   = [3, 4]
+module_chance = 0.12
+bpc_chance    = 0.14
 
 # Intact modules/weapons dropped from wrecks and cargo caches (names from items.toml).
 [pools]

@@ -24,17 +24,19 @@
 [rarity]
 common   = ["Olivine", "Bauxite", "Chondrite", "Siderite", "Water Ice", "Hydrogen", "Helium", "Nitrogen"]
 uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
-rare     = ["Monazite"]
-exotic   = ["Iridosmine"]
+rare     = ["Monazite", "Cobaltite"]
+exotic   = ["Iridosmine", "Neutronium Ore"]
 
 # Security / hostility gating (0 = Peaceful, 1 = Secure, 2 = Guarded,
-# 3 = Contested, 4 = Lawless). Ores listed here only appear in belts and
-# rings of systems within [min_hostility, max_hostility]. Individual entries
-# below may also set `min_hostility` / `max_hostility` to override.
+# 3 = Contested, 4 = Lawless).
+#   Tier 1 (0..2): Olivine, Siderite, Bauxite, Chondrite, Chalcopyrite, Beryl, Water Ice
+#   Tier 2 (3+):   Monazite, Iridosmine, Cobaltite
+#   Tier 3 (4):    Neutronium Ore
 [security]
-Beryl      = { min_hostility = 1 }
-Monazite   = { min_hostility = 2 }
-Iridosmine = { min_hostility = 3 }
+Monazite         = { min_hostility = 3 }
+Iridosmine       = { min_hostility = 3 }
+Cobaltite        = { min_hostility = 3 }
+"Neutronium Ore" = { min_hostility = 4 }
 
 [fallback]
 ores = [
@@ -94,12 +96,14 @@ ores = [
 # world's core: iron, copper and the rare earths
 [composition.standard_belt_metallic]
 ores = [
-    { item = "Siderite", weight = 0.4 },
-    { item = "Chalcopyrite", weight = 0.25 },
-    { item = "Bauxite", weight = 0.15 },
-    { item = "Iridosmine", weight = 0.08 },
-    { item = "Monazite", weight = 0.07 },
-    { item = "Beryl", weight = 0.05 },
+    { item = "Siderite", weight = 0.36 },
+    { item = "Chalcopyrite", weight = 0.22 },
+    { item = "Bauxite", weight = 0.14 },
+    { item = "Beryl", weight = 0.06 },
+    { item = "Cobaltite", weight = 0.08 },
+    { item = "Iridosmine", weight = 0.06 },
+    { item = "Monazite", weight = 0.05 },
+    { item = "Neutronium Ore", weight = 0.03 },
 ]
 
 # Standard systems: an icy belt, out past the frost line

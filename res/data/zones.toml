@@ -44,7 +44,7 @@ name          = "Volatiles Cloud"
 item          = "Oxygen"
 secondary     = "Helium-3"
 color         = [0.95, 0.72, 0.40]
-weight        = 0.16
+weight        = 0.18
 min_hostility = 1
 
 [[gas.types]]
@@ -52,8 +52,24 @@ name          = "Helium-3 Pocket"
 item          = "Helium-3"
 secondary     = "Helium"
 color         = [0.40, 0.96, 0.75]
-weight        = 0.28
-min_hostility = 2
+weight        = 0.26
+min_hostility = 3
+
+[[gas.types]]
+name          = "Xenon Cloud"
+item          = "Xenon Gas"
+secondary     = "Helium-3"
+color         = [0.30, 0.85, 0.98]
+weight        = 0.22
+min_hostility = 3
+
+[[gas.types]]
+name          = "Fullerene Nebula"
+item          = "Fullerene Vapor"
+secondary     = "Xenon Gas"
+color         = [0.95, 0.45, 0.85]
+weight        = 0.24
+min_hostility = 4
 
 [radiation]
 per_system     = [1, 2]
@@ -77,5 +93,13 @@ name          = "Pulsar Micro-Jet"
 item          = "Pulsar Flux"
 secondary     = "Radioactive Isotopes"
 color         = [0.72, 0.42, 1.00]
-weight        = 0.55
+weight        = 0.40
 min_hostility = 3
+
+[[radiation.types]]
+name          = "Magnetar Conduit"
+item          = "Zero-Point Condensate"
+secondary     = "Pulsar Flux"
+color         = [0.55, 0.85, 1.00]
+weight        = 0.30
+min_hostility = 4

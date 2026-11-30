@@ -276,6 +276,9 @@ local args = {
     contractor = false,
     smart = false,
     hunter = false,
+    salvager = false,
+    gasMiner = false,
+    fluxHarvester = false,
     jump = 300,
     hunt = 240,
     damage = 120,
@@ -407,6 +410,9 @@ do
         elseif a == "--contractor" then args.contractor = true
         elseif a == "--smart" then args.smart = true
         elseif a == "--hunter" then args.hunter = true
+        elseif a == "--salvager" then args.salvager = true
+        elseif a == "--gas-miner" then args.gasMiner = true
+        elseif a == "--flux-harvester" then args.fluxHarvester = true
         elseif a == "--jump" then args.jump = tonumber(nextArg())
         elseif a == "--hunt" then args.hunt = tonumber(nextArg())
         elseif a == "--damage" then args.damage = tonumber(nextArg())
@@ -1200,6 +1206,214 @@ local function updateProspectorInner(dt)
 end
 local function updateProspector(dt) withWallet(prospector, function() updateProspectorInner(dt) end) end
 
+------------------------------------------------------------------------------
+-- New exploration & harvesting roles: Salvager, Gas Miner, Flux Harvester
+------------------------------------------------------------------------------
+local ExplorationData = require("Shared.Data.ExplorationData")
+
+local function sellHoldAtBest(actor)
+    useStore(actor.hold)
+    local rows = actor.hold:list()
+    for _, row in ipairs(rows) do
+        if row.units > 0 then
+            local best, bestBid, bestBase, bestValue
+            for _, station in ipairs(stations) do
+                local bid = MarketSystem:quote(station, row.item.id).bid
+                if bid and (not bestBid or bid > bestBid) then best, bestBid = station, bid end
+                local value = StationTradeSystem:basePrice(station, row.item.id)
+                if not bestValue or value > bestValue then bestBase, bestValue = station, value end
+            end
+            best = best or bestBase
+            if best then
+                local before = PlayerWallet:get()
+                local result = MarketSystem:sellAtMarket(best, best.marketKey, row.item.id, row.units)
+                actor.earned = actor.earned + (PlayerWallet:get() - before)
+                actor.scrapped = (actor.scrapped or 0) + (result.scrapped or 0)
+            end
+        end
+    end
+    useStore(nil)
+end
+
+-- 1. Salvager: tracks down salvage sites eligible for args.level (salvage.toml),
+-- strips hulks with Salvager Beam (5s/cycle) and cracks caches, then sells loot.
+local salvager = {
+    hold = StockComponent(Config.game.cargo.holdCapacity),
+    timer = args.trip * 1.5,
+    sites = 0,
+    cycles = 0,
+    modules = 0,
+    bpcs = 0,
+    earned = 0,
+    scrapped = 0,
+    credits = Config.game.economy.startingCredits,
+}
+local function updateSalvagerInner(dt)
+    salvager.timer = salvager.timer - dt
+    if salvager.timer > 0 then return end
+    local sCfg = ExplorationData.salvage()
+    local eligible, totalW = {}, 0
+    for _, key in ipairs(sCfg.archetypeOrder) do
+        local a = sCfg.archetypes[key]
+        if a and args.level >= (a.minHostility or 0) and args.level <= (a.maxHostility or 99) then
+            local w = a.weight
+            if key == "abandoned_station" then w = w * (1 + args.level * 0.4) end
+            if key == "derelict" then w = w * (1 + args.level * 0.2) end
+            eligible[#eligible + 1] = { key = key, cfg = a, w = w }
+            totalW = totalW + w
+        end
+    end
+    if #eligible == 0 then
+        salvager.timer = 600
+        return
+    end
+    local roll, acc, arch = math.random() * totalW, 0, eligible[1].cfg
+    for _, e in ipairs(eligible) do
+        acc = acc + e.w
+        if roll <= acc then arch = e.cfg break end
+    end
+    local hulks = math.random(arch.hulks[1], arch.hulks[2])
+    local caches = math.random(arch.caches[1], arch.caches[2])
+    local totalCycles = 0
+    local mat = sCfg.materials
+    local function addName(name, count)
+        if not name or count < 1 then return end
+        local def = Items:getByName(name)
+        if def then salvager.hold:add(def.id, count) end
+    end
+    for _ = 1, hulks do
+        local charges = math.random(arch.charges[1], arch.charges[2])
+        totalCycles = totalCycles + charges
+        for _ = 1, charges do
+            addName(mat.scrap, math.random(5, 11))
+            if math.random() < 0.75 then addName(mat.electronics, math.random(1, 3)) end
+            if math.random() < (0.25 + 0.12 * arch.tier) then addName(mat.data, math.random(1, 2)) end
+            if math.random() < arch.moduleChance then
+                local rareC = arch.tier >= 3 and 0.40 or (arch.tier == 2 and 0.18 or 0.05)
+                local pool = (math.random() < rareC) and sCfg.rareModulePool or sCfg.modulePool
+                if pool and #pool > 0 then
+                    addName(pool[math.random(1, #pool)], 1)
+                    salvager.modules = salvager.modules + 1
+                end
+            end
+            if math.random() < arch.bpcChance * 0.75 then salvager.bpcs = salvager.bpcs + 1 end
+        end
+    end
+    for _ = 1, caches do
+        addName(mat.electronics, math.random(3, 7) * arch.tier)
+        addName(mat.data, math.random(1, 3) * arch.tier)
+        if arch.tier >= 2 then addName(mat.wafer, math.random(1, 3)) end
+        if arch.tier >= 3 and mat.black_box and math.random() < 0.55 then addName(mat.black_box, 1) end
+        if arch.tier >= 3 and math.random() < 0.40 then addName(mat.relic, math.random(1, 2)) end
+        if arch.tier >= 4 and mat.core_fragment and math.random() < 0.55 then addName(mat.core_fragment, 1) end
+        if math.random() < arch.moduleChance * 1.8 then
+            local rareC = arch.tier >= 3 and 0.40 or (arch.tier == 2 and 0.18 or 0.05)
+            local pool = (math.random() < rareC) and sCfg.rareModulePool or sCfg.modulePool
+            if pool and #pool > 0 then
+                addName(pool[math.random(1, #pool)], 1)
+                salvager.modules = salvager.modules + 1
+            end
+        end
+        if math.random() < arch.bpcChance * 1.7 then salvager.bpcs = salvager.bpcs + 1 end
+    end
+    sellHoldAtBest(salvager)
+    salvager.sites = salvager.sites + 1
+    salvager.cycles = salvager.cycles + totalCycles
+    -- Next site: travel/search time + stripping cycles (5s each) + cache scans + guard combat overhead
+    local guardTime = math.random() < arch.guardChance and 90 or 0
+    salvager.timer = args.trip * 1.8 + totalCycles * 5.0 + caches * sCfg.cacheScanTime + guardTime
+end
+local function updateSalvager(dt) withWallet(salvager, function() updateSalvagerInner(dt) end) end
+
+-- 2. Gas Miner: harvests the highest-value gas cloud eligible at args.level (zones.toml)
+-- with a Gas Scoop (4.5s / 1.35 moving bonus, 3 units/cycle), flies back and sells.
+local gasMiner = {
+    hold = StockComponent(Config.game.cargo.holdCapacity),
+    timer = args.trip,
+    trips = 0,
+    harvested = 0,
+    earned = 0,
+    scrapped = 0,
+    itemLabel = "none",
+    credits = Config.game.economy.startingCredits,
+}
+local function updateGasMinerInner(dt)
+    gasMiner.timer = gasMiner.timer - dt
+    if gasMiner.timer > 0 then return end
+    local zCfg = ExplorationData.zones()
+    local types = ExplorationData.filterByHostility(zCfg.gas.types, args.level)
+    if #types == 0 then gasMiner.timer = 600 return end
+    -- Pick the highest equilibrium-price gas available at this security tier
+    local pick, bestP = types[1], -1
+    for _, t in ipairs(types) do
+        local def = Items:getByName(t.item)
+        local p = def and (def.startEquilibriumPrice or 0) or 0
+        if p > bestP then pick, bestP = t, p end
+    end
+    local def = Items:getByName(pick.item)
+    local sec = pick.secondary and Items:getByName(pick.secondary) or nil
+    gasMiner.itemLabel = def and def.displayName or pick.item
+    local unitsPerCycle = 3
+    local cycleSec = 4.5 / (1 + (zCfg.gas.moveSpeedBonus or 0.45) * 0.75)
+    local cap = math.max(1, math.floor(Config.game.cargo.holdCapacity / math.max(1, def.mass)))
+    local cycles = math.ceil(cap / unitsPerCycle)
+    local added = gasMiner.hold:add(def.id, cap)
+    gasMiner.harvested = gasMiner.harvested + added
+    if sec then
+        local secUnits = math.floor(cycles * 0.35)
+        if secUnits > 0 then gasMiner.hold:add(sec.id, secUnits) end
+    end
+    sellHoldAtBest(gasMiner)
+    gasMiner.trips = gasMiner.trips + 1
+    gasMiner.timer = cycles * cycleSec + args.trip * 1.3
+end
+local function updateGasMiner(dt) withWallet(gasMiner, function() updateGasMinerInner(dt) end) end
+
+-- 3. Flux Harvester: harvests the highest-value pulsar/radiation anomaly eligible
+-- at args.level (zones.toml) with a Radiation Collector (5.0s, ~1.6x proximity flux).
+local fluxHarvester = {
+    hold = StockComponent(Config.game.cargo.holdCapacity),
+    timer = args.trip,
+    trips = 0,
+    harvested = 0,
+    earned = 0,
+    scrapped = 0,
+    itemLabel = "none",
+    credits = Config.game.economy.startingCredits,
+}
+local function updateFluxHarvesterInner(dt)
+    fluxHarvester.timer = fluxHarvester.timer - dt
+    if fluxHarvester.timer > 0 then return end
+    local zCfg = ExplorationData.zones()
+    local types = ExplorationData.filterByHostility(zCfg.radiation.types, args.level)
+    if #types == 0 then fluxHarvester.timer = 600 return end
+    local pick, bestP = types[1], -1
+    for _, t in ipairs(types) do
+        local def = Items:getByName(t.item)
+        local p = def and (def.startEquilibriumPrice or 0) or 0
+        if p > bestP then pick, bestP = t, p end
+    end
+    local def = Items:getByName(pick.item)
+    local sec = pick.secondary and Items:getByName(pick.secondary) or nil
+    fluxHarvester.itemLabel = def and def.displayName or pick.item
+    local intensity = 1.6 -- realistic sustainable proximity without losing shields
+    local unitsPerCycle = math.max(1, math.floor(2 * intensity + 0.5))
+    local cycleSec = 5.0 / (0.75 + 0.25 * intensity)
+    local cap = math.max(1, math.floor(Config.game.cargo.holdCapacity / math.max(1, def.mass)))
+    local cycles = math.ceil(cap / unitsPerCycle)
+    local added = fluxHarvester.hold:add(def.id, cap)
+    fluxHarvester.harvested = fluxHarvester.harvested + added
+    if sec then
+        local secUnits = math.floor(cycles * 0.40)
+        if secUnits > 0 then fluxHarvester.hold:add(sec.id, secUnits) end
+    end
+    sellHoldAtBest(fluxHarvester)
+    fluxHarvester.trips = fluxHarvester.trips + 1
+    -- Includes periodic shield-cooldown pull-back time (+35% overhead) + travel
+    fluxHarvester.timer = cycles * cycleSec * 1.35 + args.trip * 1.5
+end
+local function updateFluxHarvester(dt) withWallet(fluxHarvester, function() updateFluxHarvesterInner(dt) end) end
+
 --- The player's own industry: rent a line at the first station for the best
 --- recipe the player can build (the starter schematics a new career owns,
 --- or every one with --own-all), buy its inputs off that station's book, let
@@ -1867,6 +2081,9 @@ while elapsed < totalSeconds do
         record(flows.trader, before)
     end
     if args.prospector then updateProspector(step) end
+    if args.salvager then updateSalvager(step) end
+    if args.gasMiner then updateGasMiner(step) end
+    if args.fluxHarvester then updateFluxHarvester(step) end
     if args.crafter then
         -- Choose once the stations have posted their orders, and again every
         -- hour while nothing could be rented
@@ -2103,6 +2320,28 @@ if args.prospector then
         prospector.trips, prospector.ore.displayName, prospector.unitsPerTrip,
         prospector.mined, prospector.scrapped)
     out("        earned %d (%.0f credits/hour)", prospector.earned, prospector.earned / args.hours)
+end
+
+if args.salvager then
+    out("Salvager: %d sites cleared (%d cycles, %d modules, %d BPCs), %d units sold as scrap,",
+        salvager.sites, salvager.cycles, salvager.modules, salvager.bpcs, salvager.scrapped)
+    out("        earned %d (%.0f credits/hour)", salvager.earned, salvager.earned / args.hours)
+end
+
+if args.gasMiner then
+    out("Gas Miner: %d loads of %s (%d units scooped), %d units sold as scrap,",
+        gasMiner.trips, gasMiner.itemLabel, gasMiner.harvested, gasMiner.scrapped)
+    out("        earned %d (%.0f credits/hour)", gasMiner.earned, gasMiner.earned / args.hours)
+end
+
+if args.fluxHarvester then
+    if fluxHarvester.trips == 0 then
+        out("Flux Harvester: no radiation anomalies at --level %d (0 credits/hour)", args.level)
+    else
+        out("Flux Harvester: %d loads of %s (%d units collected), %d units sold as scrap,",
+            fluxHarvester.trips, fluxHarvester.itemLabel, fluxHarvester.harvested, fluxHarvester.scrapped)
+        out("        earned %d (%.0f credits/hour)", fluxHarvester.earned, fluxHarvester.earned / args.hours)
+    end
 end
 
 if args.trader then

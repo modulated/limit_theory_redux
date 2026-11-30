@@ -917,7 +917,7 @@ name = "Pulsar Flux"
 group = "Raw Materials"
 mass = 3
 energy_density = 24
-price = 320
+price = 650
 
 [[item]]
 id = 102
@@ -951,4 +951,64 @@ mass = 150
 energy_density = 16
 price = 4600
 
-# The next free item id: 106
+# --------------------------------------------------------------------------
+# Tier 2 (Contested) & Tier 3 (Lawless) Resources and Salvage Artifacts
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 106
+name = "Cobaltite"
+group = "Raw Materials"
+mass = 7
+energy_density = 2.0
+price = 165
+
+[[item]]
+id = 107
+name = "Neutronium Ore"
+group = "Raw Materials"
+mass = 10
+energy_density = 4.5
+price = 420
+
+[[item]]
+id = 108
+name = "Xenon Gas"
+group = "Raw Materials"
+mass = 2
+energy_density = 10
+price = 230
+
+[[item]]
+id = 109
+name = "Fullerene Vapor"
+group = "Raw Materials"
+mass = 3
+energy_density = 16
+price = 440
+
+[[item]]
+id = 110
+name = "Zero-Point Condensate"
+group = "Raw Materials"
+mass = 3
+energy_density = 36
+price = 980
+
+[[item]]
+id = 111
+name = "Encrypted Black Box"
+group = "Data"
+mass = 2
+energy_density = 2
+price = 850
+
+[[item]]
+id = 112
+name = "Ancient Core Fragment"
+group = "Data"
+mass = 4
+energy_density = 18
+price = 2100
+
+# The next free item id: 113
