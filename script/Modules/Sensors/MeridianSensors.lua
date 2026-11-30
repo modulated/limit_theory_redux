@@ -314,7 +314,7 @@ function MeridianSensors:setup(game)
         scale = function()
             return Window:height() / 1080 * GameState.ui.hudScale
         end,
-        focusKey = "G",
+        focusKey = "M3",
         radarOffsetY = -140,
         focusedRadarOffsetY = -108,
     }

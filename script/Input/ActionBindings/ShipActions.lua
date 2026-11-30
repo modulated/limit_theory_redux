@@ -19,7 +19,7 @@ local ShipActions = {
     ---@type ActionBinding
     ThrustY = ActionBinding({
         label = "Up / down", group = "Flight",
-        keyboard = { Control.Pair(Button.KeyboardSpace, Button.KeyboardControlLeft) },
+        keyboard = { Control.Pair(Button.KeyboardAltLeft, Button.KeyboardControlLeft) },
         gamepad = { Control.Pair(Button.GamepadDPadUp, Button.GamepadDPadDown) },
     }),
 

@@ -60,8 +60,8 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
-    SensorFocus = ActionBinding({
-        label = "Focus tactical radar", group = "Sensors",
+    SensorScan = ActionBinding({
+        label = "Hold to active-scan locked target", group = "Sensors",
         keyboard = { Control.Single(Button.KeyboardG) },
     }),
 
@@ -72,9 +72,10 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
-    SensorScan = ActionBinding({
-        label = "Hold to active-scan locked target", group = "Sensors",
-        keyboard = { Control.Single(Button.KeyboardAltLeft) },
+    SensorFocus = ActionBinding({
+        label = "Focus tactical radar", group = "Sensors",
+        keyboard = { Control.Single(Button.KeyboardKey9) },
+        mouse = { Control.Single(Button.MouseMiddle) },
     }),
 
     --- Save into the quicksave slot.
