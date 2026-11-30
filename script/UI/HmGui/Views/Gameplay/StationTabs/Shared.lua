@@ -1,0 +1,227 @@
+-- Shared state, helpers, and trading actions for all docked StationTabs submodules.
+
+local Items = require("Shared.Registries.Items")
+local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+local ProductionDefinition = require("Shared.Types.ProductionDefinition")
+local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
+local PriceHistory = require("Modules.Economy.Managers.PriceHistory")
+local StolenGoods = require("Modules.Economy.Managers.StolenGoods")
+local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
+local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
+local Hulls = require("Shared.Registries.Hulls")
+local StationFrame = require("UI.HmGui.Views.Gameplay.StationFrame")
+local Sfx = require("Shared.Audio.Sfx")
+
+local C, F = StationFrame.C, StationFrame.F
+local px = StationFrame.px
+
+local Shared = {
+    Items = Items,
+    PlayerWallet = PlayerWallet,
+    PlayerCargo = PlayerCargo,
+    MarketSystem = MarketSystem,
+    StationTradeSystem = StationTradeSystem,
+    PlayerStations = PlayerStations,
+    PlayerFactories = PlayerFactories,
+    PlayerBlueprints = PlayerBlueprints,
+    ProductionDefinition = ProductionDefinition,
+    BountyBoard = BountyBoard,
+    ContractBoard = ContractBoard,
+    MarketEvents = MarketEvents,
+    MarketIntel = MarketIntel,
+    PriceHistory = PriceHistory,
+    StolenGoods = StolenGoods,
+    ShipFittingSystem = ShipFittingSystem,
+    PlayerFleet = PlayerFleet,
+    Hulls = Hulls,
+    StationFrame = StationFrame,
+    Sfx = Sfx,
+}
+
+-- What each tab has picked, kept while the screen is open
+Shared.state = {
+    hangar = { where = nil, itemId = nil, qty = nil, filter = "all" },
+    market = { itemId = nil, side = "buy", qty = 1, price = nil, filter = "all", view = "book" },
+    fitting = { slot = nil, filter = "all" },
+    bounty = { index = 1 },
+    contracts = { index = 1 },
+    industry = { mode = "manufacture", filter = "all", recipeId = nil, runs = 1 },
+}
+
+function Shared.game() return Meridian end
+
+function Shared.stationKey()
+    local dock = Shared.game().docked
+    return dock and dock.key or nil
+end
+
+function Shared.notify(text, ok)
+    Sfx.play(ok == false and "ui_error" or "ui_confirm", 0.75)
+    Shared.game():notify(text, ok == false and { 1.0, 0.4, 0.3 } or { 0.6, 0.9, 1.0 })
+end
+
+--- How many of `units` a market here will take (nil reason: all). Hot
+--- goods and contraband go through a hideout's fence, never a market.
+function Shared.lawfulLimit(itemId, units)
+    local dock = Shared.game().docked
+    local fenceHere = dock and dock.hideout
+    if StolenGoods.isContraband(itemId) then
+        return 0, fenceHere and "contraband: sell it to the fence" or "contraband: no lawful market touches it"
+    end
+    local key = Shared.stationKey()
+    local hangar = key and PlayerFactories:hangar(key)
+    local have = hangar and hangar:count(itemId) or 0
+    local ok = math.min(units, StolenGoods:sellable(itemId, have, Shared.game().simTime or 0))
+    if ok < units then
+        return ok, fenceHere and "stolen goods are hot: sell them to the fence" or "stolen goods are hot: only a pirate fence buys them"
+    end
+    return units, nil
+end
+
+local fields = {}
+---@param id string
+---@param value integer
+---@param onTyped fun(n: integer)
+---@return table UIComponent
+function Shared.numberField(id, value, onTyped)
+    local f = fields[id]
+    if f and f.value ~= value then f = nil end
+    if not f then
+        f = {
+            value = value,
+            view = UIComponent.TextView {
+                text = tostring(value),
+                editable = true,
+                multiline = false,
+                style = {
+                    font = { size = px(16), family = "FiraMono" },
+                    brush = C.TEXT,
+                    selectionBrush = C.SELECT,
+                    cursorBrush = C.TEXT,
+                },
+                width = px(90),
+                backgroundColor = C.BG,
+                align = { AlignHorizontal.Right, AlignVertical.Center },
+                callback = function() end,
+            },
+        }
+        fields[id] = f
+    end
+    local ok, typed = pcall(function() return require("ffi").string(f.view.state.textData():text()) end)
+    local n = ok and tonumber((typed or ""):match("^%s*(%d+)%s*$"))
+    if n and n >= 1 and n ~= f.value then
+        n = math.min(n, 1000000000)
+        f.value = n
+        onTyped(n)
+    end
+    return f.view
+end
+
+function Shared.buyNow(station, itemId, units)
+    local def = Items:getDefinition(itemId)
+    local result = MarketSystem:buyAtMarket(station, Shared.stationKey(), itemId, units)
+    if result.filled > 0 then
+        Shared.notify(string.format("Bought %d %s for %s (%.0f a unit)", result.filled, def.displayName,
+            PlayerWallet.format(result.credits), result.average or 0))
+    else
+        Shared.notify("Nothing on offer: " .. (result.reason or "no sellers"), false)
+    end
+end
+
+function Shared.sellNow(station, itemId, units)
+    local def = Items:getDefinition(itemId)
+    local why
+    units, why = Shared.lawfulLimit(itemId, units)
+    if units <= 0 then
+        Shared.notify("Cannot sell it here: " .. why, false)
+        return
+    end
+    if why then Shared.notify(string.format("Selling only %d: %s.", units, why), false) end
+    local result = MarketSystem:sellAtMarket(station, Shared.stationKey(), itemId, units)
+    local sold = result.filled + (result.scrapped or 0)
+    if sold > 0 then
+        local note = (result.scrapped or 0) > 0
+            and string.format(" (%d of it as scrap: nobody was bidding)", result.scrapped) or ""
+        Shared.notify(string.format("Sold %d %s for %s, %.0f a unit%s", sold, def.displayName,
+            PlayerWallet.format(result.credits), result.average or 0, note))
+    else
+        Shared.notify("Could not sell: " .. (result.reason or "nothing to sell"), false)
+    end
+end
+
+function Shared.placeOrder(station, side, itemId, units, price)
+    if side == "sell" then
+        local why
+        units, why = Shared.lawfulLimit(itemId, units)
+        if units <= 0 then
+            Shared.notify("Cannot sell it here: " .. why, false)
+            return
+        end
+    end
+    local result = MarketSystem:placeOrder(station, Shared.stationKey(), side, itemId, units, price)
+    if result.filled > 0 and result.resting then
+        Shared.notify(string.format("%d filled at once, %d standing at %d", result.filled, result.resting.units, price))
+    elseif result.filled > 0 then
+        Shared.notify(string.format("Filled %d at an average of %.0f", result.filled, result.average or 0))
+    elseif result.resting then
+        Shared.notify(string.format("%s order standing: %d at %d", side == "buy" and "Buy" or "Sell",
+            result.resting.units, price))
+    else
+        Shared.notify("Order refused: " .. (result.reason or "no"), false)
+    end
+end
+
+--- Move goods between two stores; says what happened
+function Shared.move(item, from, to, units, what)
+    if units < 1 then return end
+    local taken = from:remove(item.id, units)
+    local put = to:add(item.id, taken)
+    if put < taken then from:add(item.id, taken - put) end
+    if put > 0 then
+        Shared.notify(string.format("Moved %d %s %s", put, item.displayName, what))
+    else
+        Shared.notify("No room for that.", false)
+    end
+end
+
+--- What filling `units` at the market would cost (buying) or bring
+--- (selling): walks the book's best orders. Returns credits, units filled.
+function Shared.marketFill(station, side, itemId, units)
+    local book = MarketSystem:book(station)
+    local orders = book:orders(side == "buy" and "sell" or "buy", itemId)
+    local sorted = {}
+    for _, o in ipairs(orders) do sorted[#sorted + 1] = o end
+    table.sort(sorted, function(a, b)
+        if side == "buy" then return a.price < b.price end
+        return a.price > b.price
+    end)
+    local credits, filled = 0, 0
+    for _, o in ipairs(sorted) do
+        if filled >= units then break end
+        if o.owner ~= "player" then
+            local take = math.min(units - filled, o.units)
+            credits = credits + take * o.price
+            filled = filled + take
+        end
+    end
+    return credits, filled
+end
+
+--- Who an order is from, in a word
+function Shared.ownerName(order)
+    if order.owner == "player" then return "you" end
+    if order.owner == "station" then return "this station" end
+    if order.owner == "npc" then return "trader" end
+    return tostring(order.owner or "-")
+end
+
+return Shared

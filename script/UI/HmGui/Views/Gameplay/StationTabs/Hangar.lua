@@ -1,0 +1,229 @@
+local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
+local Items, PlayerWallet, PlayerCargo = S.Items, S.PlayerWallet, S.PlayerCargo
+local MarketSystem, StationTradeSystem = S.MarketSystem, S.StationTradeSystem
+local PlayerStations, PlayerFactories, PlayerBlueprints = S.PlayerStations, S.PlayerFactories, S.PlayerBlueprints
+local ProductionDefinition, BountyBoard, ContractBoard = S.ProductionDefinition, S.BountyBoard, S.ContractBoard
+local MarketEvents, MarketIntel, PriceHistory, StolenGoods = S.MarketEvents, S.MarketIntel, S.PriceHistory, S.StolenGoods
+local ShipFittingSystem, PlayerFleet, Hulls = S.ShipFittingSystem, S.PlayerFleet, S.Hulls
+local StationFrame, Sfx, state = S.StationFrame, S.Sfx, S.state
+local C, F = StationFrame.C, StationFrame.F
+local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
+local grouped, clip = StationFrame.grouped, StationFrame.clip
+local button, rule = StationFrame.button, StationFrame.rule
+local RIGHT = AlignHorizontal.Right
+local game, stationKey, notify = S.game, S.stationKey, S.notify
+local lawfulLimit, numberField = S.lawfulLimit, S.numberField
+local buyNow, sellNow, placeOrder, move = S.buyNow, S.sellNow, S.placeOrder, S.move
+local marketFill, ownerName = S.marketFill, S.ownerName
+
+local StationTabs = {}
+------------------------------------------------------------------------------
+-- HANGAR
+
+local HANGAR_FILTERS = {
+    { id = "all", label = "ALL" },
+    { id = "ore", label = "ORE & METALS" },
+    { id = "equip", label = "EQUIPMENT" },
+    { id = "cons", label = "CONSUMABLES" },
+    { id = "other", label = "OTHER" },
+}
+local function hangarKind(item)
+    local g = item.group or ""
+    if g == "Raw Materials" or g == "Refined Materials" or g == "Gases" then return "ore" end
+    if g == "Equipment" or g == "Constructs" then return "equip" end
+    if g == "Consumables" or g == "Data" then return "cons" end
+    return "other"
+end
+
+function StationTabs.hangar(station, W, H)
+    local st = state.hangar
+    local key = stationKey()
+    local store = key and PlayerFactories:hangar(key)
+    local hold = PlayerCargo:get()
+    if not store then
+        StationFrame.panel(W, H, { pad = 24 })
+        txt("No hangar here.", F.BODY, 16, C.DIM)
+        StationFrame.endPanel()
+        return
+    end
+
+    local midW = 132
+    local leftW = math.floor((W - midW - 48) * 0.58)
+    local rightW = W - midW - 48 - leftW
+
+    -- What the player's other ships and spare hulls here are
+    local parked = PlayerFleet:parkedAt(key)
+    local spareHulls = {}
+    for _, row in ipairs(store:list()) do
+        local itsHull = Hulls:forItem(row.item.id)
+        if itsHull then spareHulls[#spareHulls + 1] = { hull = itsHull, units = row.units } end
+    end
+    local shipCards = #parked + #spareHulls
+    local shipsH = shipCards > 0 and (70 + math.ceil(shipCards / 2) * 76) or 0
+    local listH = H - (shipsH > 0 and shipsH + 16 or 0)
+
+    -- The station hangar (hulls are in the berths beside it: STORED SHIPS)
+    local all = {}
+    for _, row in ipairs(store:list()) do
+        if not store:isBerthed(row.item.id) then all[#all + 1] = row end
+    end
+    local rows = {}
+    for _, row in ipairs(all) do
+        if st.filter == "all" or hangarKind(row.item) == st.filter then rows[#rows + 1] = row end
+    end
+    local totalValue = 0
+    for _, row in ipairs(all) do
+        local q = station and MarketSystem:quote(station, row.item.id)
+        totalValue = totalValue + (q and (q.bid or q.last) or 0) * row.units
+    end
+
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(px(leftW))
+    Gui:setSpacing(px(16))
+    StationFrame.panel(leftW, listH)
+    StationFrame.titleBar("STATION HANGAR", string.format("%d stacks  Â·  %s / %s t", #all,
+        grouped(store:getUsedMass()), grouped(store:getCapacity() or 0)))
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+    Gui:setPadding(px(20), px(12))
+    local pick = StationFrame.filters(HANGAR_FILTERS, st.filter)
+    if pick then st.filter = pick end
+    Gui:endContainer()
+    rule()
+    local nameW = leftW - 40 - 36 - 110 - 110 - 150 - 64
+    StationFrame.columns({ { 36, "" }, { nameW, "ITEM" }, { 110, "QTY", RIGHT }, { 110, "MASS", RIGHT },
+        { 150, "EST. VALUE", RIGHT } })
+    local visible = math.max(1, math.floor((listH - 62 - 56 - 36 - 50 - 24) / 56))
+    local first, last = StationFrame.list("hangar", #rows, visible, 56)
+    if #rows == 0 then
+        Gui:beginStackContainer()
+        Gui:setPadding(px(20), px(14))
+        txt(#all == 0 and "Nothing in your hangar here." or "Nothing of that kind.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+    end
+    for i = first, last do
+        local row = rows[i]
+        local q = station and MarketSystem:quote(station, row.item.id)
+        local price = q and (q.bid or q.last)
+        local _, click = StationFrame.row(56, st.where == "hangar" and st.itemId == row.item.id)
+        StationFrame.badge(row.item, 36)
+        StationFrame.twoLine(nameW, clip(row.item.displayName, 34), row.item.group)
+        cell(110, grouped(row.units), F.MONO, 14, C.TEXT, RIGHT)
+        cell(110, grouped((row.item.mass or 0) * row.units) .. " t", F.MONO, 14, C.SUB, RIGHT)
+        cell(150, price and grouped(price * row.units) or "-", F.MONO, 14, price and C.CYAN or C.DIM, RIGHT)
+        StationFrame.endRow()
+        if click then st.where, st.itemId, st.qty = "hangar", row.item.id, nil end
+    end
+    StationFrame.endList()
+    StationFrame.more(#rows, last)
+    StationFrame.footer("HANGAR TOTAL", grouped(totalValue) .. " CR")
+    StationFrame.endPanel()
+
+    -- Stored ships and hulls
+    if shipsH > 0 then
+        StationFrame.panel(leftW, shipsH, { pad = 20, padY = 16, spacing = 12 })
+        txt("STORED SHIPS", F.HEAD, 16, C.SUB)
+        local cards = {}
+        for _, other in ipairs(parked) do
+            local otherHull = PlayerFleet.hullOf(other)
+            cards[#cards + 1] = {
+                name = other.name,
+                line = string.format("%s  Â·  %s", otherHull and otherHull.displayName or "?", PlayerFleet.describe(other)),
+                label = "BOARD",
+                act = function() game():flyShip(other) end,
+            }
+        end
+        for _, row in ipairs(spareHulls) do
+            cards[#cards + 1] = {
+                name = string.format("%s hull  x%d", row.hull.displayName, row.units),
+                line = "A new ship starts with nothing in it",
+                label = "FIT OUT",
+                act = function() game():commissionHull(row.hull) end,
+            }
+        end
+        local cardW = math.floor((leftW - 40 - 12) / 2)
+        for i = 1, #cards, 2 do
+            Gui:beginHorizontalContainer()
+            Gui:setSpacing(px(12))
+            for j = i, math.min(i + 1, #cards) do
+                local card = cards[j]
+                Gui:beginStackContainer()
+                Gui:setFixedSize(px(cardW), px(64))
+                Gui:setBackgroundColor(C.BG)
+                Gui:setBorderWidth(1)
+                Gui:setBorderColor(C.RULE)
+                Gui:setPadding(px(16), 0)
+                Gui:beginVerticalContainer()
+                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+                txt(clip(card.name, 30), F.HEAD_SEMI, 16, C.TEXT)
+                txt(clip(card.line, 46), F.BODY, 12, C.DIM)
+                Gui:endContainer()
+                Gui:beginStackContainer()
+                Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                if button(card.label, { kind = "outline", height = 40, size = 14 }) then card.act() end
+                Gui:endContainer()
+                Gui:endContainer()
+            end
+            Gui:endContainer()
+        end
+        StationFrame.endPanel()
+    end
+    Gui:endContainer()
+
+    -- The transfer column
+    local item = st.itemId and Items:getDefinition(st.itemId)
+    local from = st.where == "hold" and hold or store
+    local have = item and from:count(item.id) or 0
+    if item and have == 0 then st.itemId, item = nil, nil end
+    Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(midW), px(H))
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:setSpacing(px(14))
+    txt("SELECTED", F.BODY_SEMI, 12, C.DIM)
+    if item then
+        StationFrame.badge(item, 44)
+        txt(clip(item.displayName, 16), F.HEAD_SEMI, 15, C.AMBER)
+        txt(st.where == "hold" and "in your hold" or "in the hangar", F.BODY, 12, C.DIM)
+        st.qty = math.max(1, math.min(st.qty or have, have))
+        txt("QTY", F.BODY_SEMI, 12, C.DIM)
+        Gui:beginStackContainer()
+        Gui:setFixedSize(px(110), px(40))
+        Gui:setBackgroundColor(C.BG)
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(C.EDGE)
+        numberField("hangarQty", st.qty, function(n) st.qty = math.min(n, have) end):render()
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:endContainer()
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(px(4))
+        if button("1", { width = 34, height = 30, size = 12, pad = 2 }) then st.qty = 1 end
+        if button("Â½", { width = 34, height = 30, size = 12, pad = 2 }) then st.qty = math.max(1, math.floor(have / 2)) end
+        if button("ALL", { width = 34, height = 30, size = 11, pad = 2 }) then st.qty = have end
+        Gui:endContainer()
+    else
+        txt("Pick a row", F.BODY, 13, C.DIM)
+    end
+    if button("SHIP  >", { kind = "primary", width = 120, height = 52, size = 15,
+            enabled = item ~= nil and st.where == "hangar" }) then
+        move(item, store, hold, st.qty, "to the ship")
+    end
+    if button("<  HANGAR", { kind = "outline", width = 120, height = 52, size = 15,
+            enabled = item ~= nil and st.where == "hold" }) then
+        move(item, hold, store, st.qty, "to the hangar")
+    end
+    if item and st.where == "hangar" and station then
+        if button("SELL ALL", { width = 120, height = 36, size = 12 }) then sellNow(station, item.id, have) end
+    end
+    Gui:endContainer()
+
+    -- The active ship and its hold
+    StationFrame.activeShip(rightW, H, {
+        station = station,
+        selected = st.where == "hold" and st.itemId or nil,
+        onPick = function(id) st.where, st.itemId, st.qty = "hold", id, nil end,
+        rows = math.floor((H - 380) / 56),
+    })
+end
+
+
+return StationTabs.hangar
