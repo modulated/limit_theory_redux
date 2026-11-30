@@ -779,176 +779,64 @@ function Meridian:drawNavigation()
         table.insert(centre, { text = message.text, color = message.color, alpha = math.min(1, message.time) })
     end
     -- Fixed non-overlapping vertical zones in the centre column:
-    --   1. Center navigation circle radial HUD (Shield left, Hull right, Speed bottom)
-    --   2. Notifications / target box: strictly below the radial speed readout
-    --   3. Bottom status lines: anchored just above the weapon/action bars
+    --   1. Center SDF RadialFlightHud (Shield left, Hull right, Speed bottom, Cloak top)
+    --   2. Notifications / prompts: strictly inside the breathing lane below the radial HUD
+    --      and above the compact 3D SensorHud radar
+    --   3. Bottom status lines: anchored cleanly above the compact radar / weapon console
     local hudScale = math.max(0.7, math.min(1.3, h / 1080)) * GameState.ui.hudScale
     local weaponBar = self.playerBattery and self.playerBattery.mountIds and #self.playerBattery.mountIds > 0
-    local lineStep = math.floor(20 * hudScale)
-    local notifStep = math.floor(21 * hudScale)
-    local barTop = h - (26 + 64 + 14 + (weaponBar and 72 or 0)) * hudScale
+    local lineStep = math.floor(19 * hudScale)
+    local notifStep = math.floor(20 * hudScale)
+    local hasLiveRadar = not (self.scenario and self.scenario.hud)
+    local radarClearTop = hasLiveRadar and (h - 285 * hudScale)
+        or (h - (24 + 54 + 12 + (weaponBar and 64 or 0)) * hudScale)
 
-    -- Draw the radial flight HUD around the centre navigation circle
-    local radialBottom = h * 0.5 + 70 * hudScale
-    if self.playerShip and self.playerShip:isValid() and not self.docked and not self.playerDead then
-        radialBottom = self:drawRadialFlightHud(w, h, font, hudScale)
-    end
-
-    local notifMinTop = radialBottom + 10 * hudScale
-    local bottom = barTop
+    -- RadialFlightHud occupies the centre up to h*0.5 + (148 + 34)*hudScale
+    local radialBottom = h * 0.5 + 182 * hudScale
+    local notifMinTop = radialBottom + 8 * hudScale
+    local bottom = radarClearTop
 
     -- Cap bottom status lines so they never push up into the notification zone
-    local maxStatusLines = math.min(#lines, math.max(0, math.floor((bottom - notifMinTop - 44 * hudScale) / math.max(1, lineStep))))
+    local maxStatusLines = math.min(#lines, math.max(0, math.floor((bottom - notifMinTop - 32 * hudScale) / math.max(1, lineStep))))
     local statusStart = #lines - maxStatusLines + 1
     local top = bottom - maxStatusLines * lineStep
     for i = 1, maxStatusLines do
         local line = lines[statusStart + i - 1]
-        DrawEx.TextAlpha(font, line.text, 14, 0, top + (i - 1) * lineStep, w, lineStep - 2,
-            line.color[1], line.color[2], line.color[3], 0.9 * (line.alpha or 1), 0.5, 0.5)
+        DrawEx.TextAlpha(font, line.text, 13, 0, top + (i - 1) * lineStep, w, lineStep - 2,
+            line.color[1], line.color[2], line.color[3], 0.88 * (line.alpha or 1), 0.5, 0.5)
     end
 
-    -- Notifications & target info: strictly inside [notifMinTop, top - 10*s]
-    local notifMaxBottom = top - 10 * hudScale
+    -- Transient notifications: strictly inside [notifMinTop, top - 8*s]
+    local notifMaxBottom = top - 8 * hudScale
     local availNotifH = notifMaxBottom - notifMinTop
     if #centre > 0 and availNotifH >= notifStep then
         local maxNotifs = math.max(1, math.min(#centre, math.floor(availNotifH / math.max(1, notifStep))))
         local notifStart = #centre - maxNotifs + 1
         local boxH = maxNotifs * notifStep + math.floor(10 * hudScale)
-        local boxW = math.min(w * 0.46, 560 * hudScale)
+        local boxW = math.min(w * 0.40, 480 * hudScale)
         local boxX = (w - boxW) * 0.5
         local boxY = notifMinTop
-        DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.02, 0.04, 0.07, 0.56))
-        DrawEx.SimpleBorder(1, boxX, boxY, boxW, boxH, Color(0.20, 0.30, 0.42, 0.35))
+        DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.02, 0.04, 0.08, 0.62))
+        DrawEx.SimpleBorder(1, boxX, boxY, boxW, boxH, Color(0.10, 0.60, 1.00, 0.30))
         for i = 1, maxNotifs do
             local line = centre[notifStart + i - 1]
-            DrawEx.TextAlpha(font, line.text, 15, boxX, boxY + 5 * hudScale + (i - 1) * notifStep,
+            DrawEx.TextAlpha(font, line.text, 14, boxX, boxY + 5 * hudScale + (i - 1) * notifStep,
                 boxW, notifStep - 2, line.color[1], line.color[2], line.color[3],
                 0.95 * (line.alpha or 1), 0.5, 0.5)
         end
     end
 
-    -- Signatures: the nearest few marked on screen, or at its edge
-    if self:isTravelGame() and not self.docked then self:drawSignatureMarkers(w, h, font) end
+    -- Legacy signature markers only when live SensorHud is not drawing crisp vector icons
+    if self:isTravelGame() and not self.docked and not hasLiveRadar then
+        self:drawSignatureMarkers(w, h, font)
+    end
     -- What is being hunted: guides round the reticle pointing the way
-    if self:isTravelGame() and not self.docked and not self.playerDead then self:drawRadialGuides(w, h, font) end
-
-    -- The virtual stick (shipFlight.chaseSteering = "virtual"): where the
-    -- mouse has the stick, about the centre, and the dead zone round it
-    if self.player and self.player:isPiloting() and not self.player.mouseSteeringOff
-        and (Config.game.shipFlight.chaseSteering or "virtual") == "virtual"
-        and not require("Modules.Cameras.FreeLook").held
-        and not AutoPilotSystem:isActive(self.playerShip) then
-        local sx, sy, dead = ShipFlightSystem:stick(self.playerShip)
-        local radius = h * (Config.game.shipFlight.stickRadius or 0.22)
-        local cx, cy = w / 2, h / 2
-        DrawEx.Ring(cx, cy, math.max(4, dead * radius), { r = 0.6, g = 0.85, b = 1.0, a = 0.35 }, false)
-        DrawEx.Ring(cx, cy, radius, { r = 0.6, g = 0.85, b = 1.0, a = 0.10 }, false)
-        local live = math.sqrt(sx * sx + sy * sy) >= dead
-        local px, py = cx + sx * radius, cy - sy * radius
-        if live then
-            DrawEx.Line(cx, cy, px, py, { r = 0.6, g = 0.85, b = 1.0, a = 0.30 }, false)
-        end
-        DrawEx.Point(px, py, 5, live and { r = 0.5, g = 1.0, b = 0.75, a = 0.9 }
-            or { r = 0.6, g = 0.85, b = 1.0, a = 0.6 })
+    if self:isTravelGame() and not self.docked and not self.playerDead then
+        self:drawRadialGuides(w, h, font)
     end
 
     -- Credits, the hold and the standings are in their windows (I, U, Y);
-    -- the modules are on the action bar
+    -- the modules are on the action bar; Shield/Hull/Speed/Reticle are in RadialFlightHud.
 end
 
---- Draw a smooth segmented radial arc from `a0` to `a1` (radians, screen Y down).
-local function drawArc(cx, cy, r, a0, a1, width, color, segs)
-    segs = segs or 20
-    local prevX = cx + math.cos(a0) * r
-    local prevY = cy + math.sin(a0) * r
-    for i = 1, segs do
-        local a = a0 + (a1 - a0) * (i / segs)
-        local nx = cx + math.cos(a) * r
-        local ny = cy + math.sin(a) * r
-        DrawEx.SimpleLine(prevX, prevY, nx, ny, color, width)
-        prevX, prevY = nx, ny
-    end
-end
-
---- Radial flight HUD wrapped around the centre navigation circle:
----   * Left arc:   SHIELD (fills bottom -> top, cyan)
----   * Right arc:  HULL   (fills bottom -> top, green -> amber -> red)
----   * Bottom arc: SPEED  (fills left -> right, blue -> cyan boost -> white warp)
---- Returns the bottom Y coordinate below the speed readout so notifications
---- below never overlap.
-function Meridian:drawRadialFlightHud(w, h, font, s)
-    local ship = self.playerShip
-    local R = h * (Config.game.shipFlight.stickRadius or 0.22)
-    local cx = w * 0.5
-    local cy = h * 0.5
-    local stroke = math.max(3, 5 * s)
-    local trough = Color(0.08, 0.13, 0.20, 0.45)
-    local rad = math.rad
-
-    -- Shield (left arc: 150 deg -> 210 deg, fills upward)
-    local defense = ship:get(ConstructComponents.Defense)
-    local maxSh = defense and defense:getMaxShield() or 0
-    local curSh = defense and defense:getCurrentShield() or 0
-    local shFrac = maxSh > 0 and math.max(0, math.min(1, curSh / maxSh)) or 0
-    drawArc(cx, cy, R, rad(150), rad(210), stroke + 2, trough, 24)
-    if shFrac > 0.005 then
-        drawArc(cx, cy, R, rad(150), rad(150 + 60 * shFrac), stroke, Color(0.31, 0.82, 0.91, 0.90), 24)
-    end
-    local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "â€”"
-    DrawEx.TextAlpha(font, "SHD " .. shPct, math.floor(12 * s), cx - R - 88 * s, cy - 8 * s, 74 * s, 16 * s,
-        0.38, 0.86, 0.95, 0.88, 1.0, 0.5)
-
-    -- Hull (right arc: 30 deg -> -30 deg, fills upward)
-    local health = ship:get(CoreComponents.Health)
-    local maxHu = health and health:getMaxHealth() or 1
-    local curHu = health and math.max(0, health:getCurrentHealth()) or 0
-    local huFrac = maxHu > 0 and math.max(0, math.min(1, curHu / maxHu)) or 0
-    local huCol = huFrac < 0.25 and Color(1.00, 0.36, 0.30, 0.92)
-        or (huFrac < 0.50 and Color(0.95, 0.66, 0.23, 0.92) or Color(0.36, 0.84, 0.54, 0.90))
-    drawArc(cx, cy, R, rad(30), rad(-30), stroke + 2, trough, 24)
-    if huFrac > 0.005 then
-        drawArc(cx, cy, R, rad(30), rad(30 - 60 * huFrac), stroke, huCol, 24)
-    end
-    local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
-    DrawEx.TextAlpha(font, "HULL " .. huPct, math.floor(12 * s), cx + R + 14 * s, cy - 8 * s, 78 * s, 16 * s,
-        huCol.r, huCol.g, huCol.b, 0.88, 0.0, 0.5)
-
-    -- Speed (bottom arc: 118 deg -> 62 deg, fills left -> right)
-    local speed = ShipFlightSystem:getSpeed(ship) or 0
-    local drive = ship:get(ConstructComponents.TravelDrive)
-    local dState = drive and drive:getState() or "idle"
-    local travel = dState == "active" or dState == "decelerating"
-    local maxV = Config.game.shipFlight.maxSpeedGame or 1
-    local boostV = maxV * 3
-    local topV = math.max(maxV * GravityWellSystem:getMaxDriveSpeed(), boostV * 1.001)
-    local spFrac
-    if speed <= maxV then
-        spFrac = 0.6 * (speed / math.max(1e-6, maxV))
-    elseif speed <= boostV then
-        spFrac = 0.6 + 0.2 * ((speed - maxV) / math.max(1e-6, boostV - maxV))
-    else
-        spFrac = 0.8 + 0.2 * math.max(0, math.min(1, math.log(speed / boostV) / math.log(topV / boostV)))
-    end
-    spFrac = math.max(0, math.min(1, spFrac))
-    local boosting = not travel and speed > maxV * 1.05
-    local spCol = travel and Color(0.94, 0.97, 1.00, 0.95)
-        or (boosting and Color(0.35, 0.92, 1.00, 0.95) or Color(0.45, 0.72, 1.00, 0.90))
-    drawArc(cx, cy, R, rad(118), rad(62), stroke + 2, trough, 22)
-    if spFrac > 0.005 then
-        drawArc(cx, cy, R, rad(118), rad(118 - 56 * spFrac), stroke, spCol, 22)
-    end
-
-    -- Speed readout neatly below the bottom arc
-    local speedY = cy + R + 8 * s
-    local speedTxt = UniverseScaleConfig:formatSpeed(speed)
-    if travel or boosting then
-        speedTxt = speedTxt .. (travel and "  WARP" or "  BOOST")
-    end
-    DrawEx.TextAlpha(font, speedTxt, math.floor(13 * s), cx - 80 * s, speedY, 160 * s, 16 * s,
-        spCol.r, spCol.g, spCol.b, 0.92, 0.5, 0.5)
-
-    return speedY + 20 * s
-end
-
----@param data EventData
 end

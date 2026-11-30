@@ -29,10 +29,10 @@ local STATE = {
     ["holding"]      = { label = "HOLDING",      color = Color(0.50, 0.53, 0.58, 1.00) },
 }
 
-local WIDTH = 104 -- a slot, HUD pixels at 1080p
-local HEIGHT = 62
-local GAP = 6
-local ABOVE = 26 + 64 + 10 -- clear of the action bar (its padding and slots)
+local WIDTH = 96 -- a slot, HUD pixels at 1080p
+local HEIGHT = 54
+local GAP = 5
+local ABOVE = 24 + 54 + 8 -- clear of the action bar (its padding and slots)
 
 ---@return number
 local function hudScale()

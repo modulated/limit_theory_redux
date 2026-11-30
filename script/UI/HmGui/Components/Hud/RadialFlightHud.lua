@@ -1,0 +1,356 @@
+-- GPU-antialiased SDF radial flight HUD (HmGui):
+--   * Left arc:   SHIELD (fills bottom -> top, luminous cyan)
+--   * Right arc:  HULL   (fills bottom -> top, emerald -> amber -> crimson pulse)
+--   * Bottom arc: SPEED  (fills left -> right, HUD blue -> cyan boost -> white warp)
+--   * Top arc:    CLOAK  (subtle micro-arc, shown only while cloaked or recharging)
+--   * Reticle:    Crisp SDF virtual steering deadzone, guide ticks & stick pip
+--
+-- Rendered via `Gui:arc` / `Gui:ring` / `Gui:strokeBetween` signed-distance-field
+-- shaders instead of immediate-mode line segments, so arcs stay razor-sharp and
+-- smoothly antialiased at every resolution and HUD scale.
+
+local CoreComponents      = require("Modules.Core.Components")
+local ConstructComponents = require("Modules.Constructs.Components")
+local ShipFlightSystem    = require("Modules.Constructs.Systems.ShipFlightSystem")
+local AutoPilotSystem     = require("Modules.Constructs.Systems.AutoPilotSystem")
+local GravityWellSystem   = require("Modules.Physics.Systems.GravityWellSystem")
+local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
+local FreeLook            = require("Modules.Cameras.FreeLook")
+
+local RadialFlightHud = {}
+
+local DEG = math.pi / 180
+local NO_OUTLINE = Color(0, 0, 0, 0)
+local HALO_COL   = Color(0.0, 0.02, 0.05, 0.70)
+
+-- Colours (unified with Meridian's dark glass + cyan-slate cockpit palette)
+local COL_TROUGH   = { 0.07, 0.13, 0.21 }
+local COL_TICK     = { 0.55, 0.76, 0.94 }
+local COL_SHIELD   = { 0.28, 0.85, 0.98 }
+local COL_SHD_LOW  = { 0.42, 0.68, 0.95 }
+local COL_HULL_OK  = { 0.32, 0.88, 0.56 }
+local COL_HULL_MID = { 0.98, 0.70, 0.22 }
+local COL_HULL_BAD = { 1.00, 0.32, 0.28 }
+local COL_SP_NORM  = { 0.34, 0.72, 1.00 }
+local COL_SP_BOOST = { 0.22, 0.94, 1.00 }
+local COL_SP_WARP  = { 0.94, 0.98, 1.00 }
+local COL_CLOAK    = { 0.66, 0.52, 1.00 }
+local COL_RETICLE  = { 0.58, 0.84, 1.00 }
+local COL_STICK_ON = { 0.40, 0.98, 0.74 }
+local COL_LABEL    = { 0.62, 0.72, 0.84 }
+
+-- Geometry in 1080p HUD pixels (balanced around the centre reticle, leaving
+-- generous room above the compact 3D radar and weapon/action console).
+local ARC_RADIUS    = 148 -- radius of Shield / Hull / Speed arcs
+local ARC_WIDTH     = 5.0 -- active SDF arc thickness
+local TROUGH_WIDTH  = 6.4 -- subtle recessed track behind active arc
+local SIDE_SPAN     = 62  -- Shield & Hull arc span (degrees)
+local SPEED_SPAN    = 54  -- Speed arc span (degrees)
+local CLOAK_RADIUS  = 162 -- outer micro-arc for Cloak charge
+local CLOAK_SPAN    = 34  -- Cloak arc span (degrees)
+
+-- SDF stroke look presets (scaled with HUD scale)
+local LOOKS = {
+    trough  = { core = 0.85, coreWidth = 0.85, glow = 0.00, halo = 0.55, haloWidth = 3.5, shade = 1 },
+    arc     = { core = 0.95, coreWidth = 0.78, glow = 0.40, glowWidth = 5.0, halo = 0.32, haloWidth = 2.6, boost = 1.25, shade = 1 },
+    arcWarn = { core = 0.98, coreWidth = 0.82, glow = 0.65, glowWidth = 8.0, halo = 0.35, haloWidth = 3.0, boost = 1.45, shade = 1 },
+    tick    = { core = 0.90, coreWidth = 0.70, glow = 0.00, halo = 0.40, haloWidth = 1.8, shade = 1 },
+    reticle = { core = 0.88, coreWidth = 0.65, glow = 0.18, glowWidth = 2.4, halo = 0.35, haloWidth = 1.8, shade = 1 },
+}
+local SCALED_LOOK_PARAMS = { coreWidth = true, glowWidth = true, haloWidth = true }
+
+local lookNames = {}
+local definedScale = nil
+
+-- Smoothly damped display fractions (prevents jitter on discrete shield/hull ticks)
+local dispShield = 1.0
+local dispHull   = 1.0
+local dispSpeed  = 0.0
+local dispCloak  = 1.0
+local clock      = 0.0
+local lastTime   = nil
+
+local function clamp(x, lo, hi)
+    if x < lo then return lo end
+    if x > hi then return hi end
+    return x
+end
+
+local function damp(cur, target, rate, dt)
+    if dt <= 0 then return target end
+    local k = 1 - math.exp(-rate * dt)
+    return cur + (target - cur) * k
+end
+
+local function col(rgb, a)
+    return Color(rgb[1], rgb[2], rgb[3], clamp(a or 1, 0, 1))
+end
+
+local function hudScale()
+    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
+end
+
+local function defineLooks(s)
+    if definedScale == s then return end
+    definedScale = s
+    for key, values in pairs(LOOKS) do
+        local scaled = {}
+        for param, val in pairs(values) do
+            scaled[param] = SCALED_LOOK_PARAMS[param] and val * s or val
+        end
+        lookNames[key] = "radialFlightHud." .. key
+        UICore.Look.define(lookNames[key], scaled)
+    end
+end
+
+local function drawArc(cx, cy, r, startDeg, sweepDeg, width, rgb, alpha, look, s)
+    if sweepDeg <= 0.15 then return end
+    Gui:arc(col(rgb, alpha), width * s, startDeg, sweepDeg)
+    Gui:setFixedSize(2 * r * s, 2 * r * s)
+    Gui:setPosition(cx - r * s, cy - r * s)
+    Gui:setStrokeLook(lookNames[look or "arc"])
+end
+
+local function drawLine(x0, y0, x1, y1, width, rgb, alpha, look, s)
+    local pad = (width + 4) * s
+    local left = math.min(x0, x1) - pad
+    local top  = math.min(y0, y1) - pad
+    local w    = math.abs(x1 - x0) + 2 * pad
+    local h    = math.abs(y1 - y0) + 2 * pad
+    if w < 1 or h < 1 then return end
+    Gui:strokeBetween(col(rgb, alpha), (x0 - left) / w, (y0 - top) / h, (x1 - left) / w, (y1 - top) / h, 0, width * s)
+    Gui:setFixedSize(w, h)
+    Gui:setPosition(left, top)
+    Gui:setStrokeLook(lookNames[look or "tick"])
+end
+
+local function drawTick(cx, cy, rIn, rOut, deg, width, rgb, alpha, s)
+    -- 0 deg = up (12 o'clock), clockwise positive (matches Gui:arc)
+    local a = deg * DEG
+    local sa, ca = math.sin(a), -math.cos(a)
+    drawLine(cx + sa * rIn * s, cy + ca * rIn * s, cx + sa * rOut * s, cy + ca * rOut * s, width, rgb, alpha, "tick", s)
+end
+
+local function drawRing(cx, cy, rPx, width, rgb, alpha, look, s)
+    if rPx < 2 then return end
+    Gui:arc(col(rgb, alpha), width * s, 0, 360)
+    Gui:setFixedSize(2 * rPx, 2 * rPx)
+    Gui:setPosition(cx - rPx, cy - rPx)
+    Gui:setStrokeLook(lookNames[look or "reticle"])
+end
+
+local function drawText(str, x, y, size, fontName, rgb, alpha, align, s)
+    local px = math.max(9, math.floor(size * s + 0.5))
+    local boxW, boxH = 180 * s, size * 1.6 * s
+    local left = x
+    if align == "right" then
+        left = x - boxW
+    elseif align == "center" then
+        left = x - boxW * 0.5
+    end
+    Gui:beginStackContainer()
+    Gui:setClipping(false)
+    Gui:setFixedSize(boxW, boxH)
+    Gui:setPosition(left, y - boxH * 0.5)
+    Gui:textOutlined(
+        str,
+        Cache.Font(fontName, px),
+        col(rgb, alpha),
+        NO_OUTLINE,
+        Color(HALO_COL.r, HALO_COL.g, HALO_COL.b, HALO_COL.a * clamp(alpha, 0, 1))
+    )
+    Gui:setAlignment(
+        align == "right" and AlignHorizontal.Right
+            or (align == "center" and AlignHorizontal.Center or AlignHorizontal.Left),
+        AlignVertical.Center
+    )
+    Gui:endContainer()
+end
+
+--- Bottom screen Y (pixels) occupied by the radial flight HUD & speed readout,
+--- so transient notifications below stay cleanly separated.
+---@return number
+function RadialFlightHud.bottomY()
+    local s = hudScale()
+    return Window:height() * 0.5 + (ARC_RADIUS + 34) * s
+end
+
+function RadialFlightHud.render()
+    local game = Meridian
+    if not (game and game.playerShip and game.playerShip:isValid())
+        or game.docked or game.playerDead or game.hudHidden
+        or (game.mapMode or 0) ~= 0 or game.pauseMenuOpen then
+        return
+    end
+    -- Let dedicated scenarios with their own HUD (e.g. SensorTestbed) own the centre
+    if game.scenario and game.scenario.hud then return end
+
+    local now = game.simTime or 0
+    local dt = lastTime and clamp(now - lastTime, 0, 0.1) or 0.016
+    lastTime = now
+    clock = clock + dt
+
+    local s = hudScale()
+    defineLooks(s)
+
+    local W, H = Window:width(), Window:height()
+    local cx, cy = W * 0.5, H * 0.5
+    local ship = game.playerShip
+
+    -- Gather live ship telemetry
+    local defense = ship:get(ConstructComponents.Defense)
+    local maxSh = defense and defense:getMaxShield() or 0
+    local curSh = defense and defense:getCurrentShield() or 0
+    local shFrac = maxSh > 0 and clamp(curSh / maxSh, 0, 1) or 0
+
+    local health = ship:get(CoreComponents.Health)
+    local maxHu = health and health:getMaxHealth() or 1
+    local curHu = health and math.max(0, health:getCurrentHealth()) or 0
+    local huFrac = maxHu > 0 and clamp(curHu / maxHu, 0, 1) or 0
+
+    local speed = ShipFlightSystem:getSpeed(ship) or 0
+    local drive = ship:get(ConstructComponents.TravelDrive)
+    local dState = drive and drive:getState() or "idle"
+    local travel = dState == "active" or dState == "decelerating"
+    local maxV = Config.game.shipFlight.maxSpeedGame or 1
+    local boostV = maxV * 3
+    local topV = math.max(maxV * GravityWellSystem:getMaxDriveSpeed(), boostV * 1.001)
+    local spFrac
+    if speed <= maxV then
+        spFrac = 0.60 * (speed / math.max(1e-6, maxV))
+    elseif speed <= boostV then
+        spFrac = 0.60 + 0.20 * ((speed - maxV) / math.max(1e-6, boostV - maxV))
+    else
+        spFrac = 0.80 + 0.20 * clamp(math.log(speed / boostV) / math.log(topV / boostV), 0, 1)
+    end
+    spFrac = clamp(spFrac, 0, 1)
+    local boosting = not travel and speed > maxV * 1.05
+
+    local cloak = game.cloak
+    local maxCloak = Config.game.cloak and Config.game.cloak.maxCharge or 1
+    local cloakFrac = cloak and clamp((cloak.charge or 0) / math.max(1e-4, maxCloak), 0, 1) or 1
+    local showCloak = cloak and (cloak.active or cloakFrac < 0.995)
+
+    -- Smooth interpolation for silky bar motion
+    dispShield = damp(dispShield, shFrac, 14, dt)
+    dispHull   = damp(dispHull,   huFrac, 14, dt)
+    dispSpeed  = damp(dispSpeed,  spFrac, 16, dt)
+    dispCloak  = damp(dispCloak,  cloakFrac, 14, dt)
+
+    local pulse = 0.72 + 0.28 * math.sin(clock * 6.5)
+
+    Gui:beginStackContainer()
+    Gui:setClipping(false)
+
+    -- 1. Crisp SDF virtual steering reticle (replaces legacy pixelated DrawEx.Ring)
+    if game.player and game.player:isPiloting() and not game.player.mouseSteeringOff
+        and (Config.game.shipFlight.chaseSteering or "virtual") == "virtual"
+        and not FreeLook.held
+        and not AutoPilotSystem:isActive(ship) then
+        local sx, sy, dead = ShipFlightSystem:stick(ship)
+        local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
+        local deadR = math.max(5 * s, dead * stickR)
+        -- Subtle inner deadzone ring + 4 delicate crosshair hairline ticks
+        drawRing(cx, cy, deadR, 1.1, COL_RETICLE, 0.34, "reticle", s)
+        for _, deg in ipairs({ 0, 90, 180, 270 }) do
+            local a = deg * DEG
+            local sa, ca = math.sin(a), -math.cos(a)
+            drawLine(
+                cx + sa * (deadR + 3 * s), cy + ca * (deadR + 3 * s),
+                cx + sa * (deadR + 8 * s), cy + ca * (deadR + 8 * s),
+                1.0, COL_RETICLE, 0.28, "tick", s
+            )
+        end
+        -- Very subtle outer boundary ring
+        drawRing(cx, cy, stickR, 0.9, COL_RETICLE, 0.08, "tick", s)
+
+        local mag = math.sqrt(sx * sx + sy * sy)
+        local live = mag >= dead
+        local px, py = cx + sx * stickR, cy - sy * stickR
+        if live then
+            drawLine(cx, cy, px, py, 1.15, COL_RETICLE, 0.30, "reticle", s)
+        end
+        local pipR = (live and 3.4 or 2.5) * s
+        Gui:circle(col(live and COL_STICK_ON or COL_RETICLE, live and 0.92 or 0.55), live)
+        Gui:setFixedSize(2 * pipR, 2 * pipR)
+        Gui:setPosition(px - pipR, py - pipR)
+    end
+
+    -- 2. Left Arc: SHIELD (239 deg -> 301 deg, fills bottom -> top)
+    local shStart = 270 - SIDE_SPAN * 0.5
+    drawArc(cx, cy, ARC_RADIUS, shStart, SIDE_SPAN, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    -- Subtle quarter graduation ticks on the outer rim
+    for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
+        drawTick(cx, cy, ARC_RADIUS + 4.5, ARC_RADIUS + 8.0, shStart + SIDE_SPAN * f, 1.0, COL_TICK, 0.28, s)
+    end
+    if maxSh > 0 and dispShield > 0.004 then
+        local low = shFrac < 0.22
+        local shCol = low and COL_SHD_LOW or COL_SHIELD
+        drawArc(cx, cy, ARC_RADIUS, shStart, SIDE_SPAN * dispShield, ARC_WIDTH,
+            shCol, low and (0.90 * pulse) or 0.94, low and "arcWarn" or "arc", s)
+    end
+    local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
+    local sideX = ARC_RADIUS + 18
+    drawText("SHD", cx - sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "right", s)
+    drawText(shPct, cx - sideX * s, cy + 7 * s, 14, "FiraMono", COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
+
+    -- 3. Right Arc: HULL (59 deg -> 121 deg, fills bottom -> top)
+    local huTop = 90 - SIDE_SPAN * 0.5
+    local huBot = 90 + SIDE_SPAN * 0.5
+    local huCrit = huFrac < 0.25
+    local huLow  = huFrac < 0.50
+    local huCol  = huCrit and COL_HULL_BAD or (huLow and COL_HULL_MID or COL_HULL_OK)
+    drawArc(cx, cy, ARC_RADIUS, huTop, SIDE_SPAN, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
+        drawTick(cx, cy, ARC_RADIUS + 4.5, ARC_RADIUS + 8.0, huBot - SIDE_SPAN * f, 1.0, COL_TICK, 0.28, s)
+    end
+    if dispHull > 0.004 then
+        local sweep = SIDE_SPAN * dispHull
+        drawArc(cx, cy, ARC_RADIUS, huBot - sweep, sweep, ARC_WIDTH,
+            huCol, huCrit and (0.95 * pulse) or 0.94, huCrit and "arcWarn" or "arc", s)
+    end
+    local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
+    drawText("HULL", cx + sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "left", s)
+    drawText(huPct, cx + sideX * s, cy + 7 * s, 14, "FiraMono", huCol, 0.95, "left", s)
+
+    -- 4. Bottom Arc: SPEED (153 deg -> 207 deg, fills left -> right)
+    local spRight = 180 - SPEED_SPAN * 0.5
+    local spLeft  = 180 + SPEED_SPAN * 0.5
+    local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
+    drawArc(cx, cy, ARC_RADIUS, spRight, SPEED_SPAN, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.52, "trough", s)
+    -- Threshold ticks at max speed (60%) and boost cap (80%)
+    drawTick(cx, cy, ARC_RADIUS + 4.0, ARC_RADIUS + 8.0, spLeft - SPEED_SPAN * 0.60, 1.1, COL_TICK, 0.42, s)
+    drawTick(cx, cy, ARC_RADIUS + 4.0, ARC_RADIUS + 8.0, spLeft - SPEED_SPAN * 0.80, 1.1, COL_SP_BOOST, 0.48, s)
+    if dispSpeed > 0.004 then
+        local sweep = SPEED_SPAN * dispSpeed
+        drawArc(cx, cy, ARC_RADIUS, spLeft - sweep, sweep, ARC_WIDTH - 0.8,
+            spCol, 0.94, (travel or boosting) and "arcWarn" or "arc", s)
+    end
+
+    local speedTxt = UniverseScaleConfig:formatSpeed(speed)
+    if travel then
+        speedTxt = speedTxt .. "  WARP"
+    elseif boosting then
+        speedTxt = speedTxt .. "  BOOST"
+    end
+    drawText(speedTxt, cx, cy + (ARC_RADIUS + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
+
+    -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
+    if showCloak then
+        local cStart = -CLOAK_SPAN * 0.5
+        drawArc(cx, cy, CLOAK_RADIUS, cStart, CLOAK_SPAN, 4.2, COL_TROUGH, 0.50, "trough", s)
+        if dispCloak > 0.004 then
+            local sweep = CLOAK_SPAN * dispCloak
+            drawArc(cx, cy, CLOAK_RADIUS, -sweep * 0.5, sweep, 3.0,
+                COL_CLOAK, cloak.active and 0.95 or 0.65, cloak.active and "arc" or "tick", s)
+        end
+        drawText(cloak.active and "CLOAKED" or "CLOAK", cx, cy - (CLOAK_RADIUS + 14) * s,
+            10, "RajdhaniBold", COL_CLOAK, cloak.active and 0.95 or 0.65, "center", s)
+    end
+
+    Gui:endContainer()
+    Gui:setPosition(0, 0)
+    Gui:setPercentSize(100, 100)
+end
+
+return RadialFlightHud

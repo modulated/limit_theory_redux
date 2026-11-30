@@ -282,7 +282,7 @@ function TargetsPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
-    Gui:setPadding(0, 56)
+    Gui:setPadding(0, 22)
 
     Gui:beginVerticalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)

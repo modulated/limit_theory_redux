@@ -27,8 +27,8 @@ end
 
 local function drawButton(key, label, active)
     Gui:beginHorizontalContainer()
-    Gui:setFixedHeight(32)
-    Gui:setPadding(8, 5)
+    Gui:setFixedHeight(30)
+    Gui:setPadding(7, 4)
     Gui:setSpacing(6)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     local hover = Gui:isMouseOver(FocusType.Mouse)
@@ -38,7 +38,7 @@ local function drawButton(key, label, active)
 
     -- Hotkey badge
     Gui:beginStackContainer()
-    Gui:setFixedSize(20, 20)
+    Gui:setFixedSize(19, 19)
     Gui:setBackgroundColor(KEY_BG)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(active and BORDER_ACTIVE or KEY_BORDER)
@@ -47,7 +47,7 @@ local function drawButton(key, label, active)
     Gui:endContainer()
 
     -- Label
-    Gui:text(label, Cache.Font("TitilliumWebSemiBold", 13), (active or hover) and WHITE or GREY)
+    Gui:text(label, Cache.Font("TitilliumWebSemiBold", 12), (active or hover) and WHITE or GREY)
     Gui:endContainer()
 
     return hover, hover and Input:mouse():isPressed(MouseControl.Left)
@@ -69,7 +69,7 @@ function MenuBarPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
-    Gui:setPadding(24, 26)
+    Gui:setPadding(24, 24)
 
     Gui:beginHorizontalContainer()
     local over = Gui:isMouseOver(FocusType.Scroll)

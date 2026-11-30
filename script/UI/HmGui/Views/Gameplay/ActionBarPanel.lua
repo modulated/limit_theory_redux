@@ -25,8 +25,8 @@ local FILL_COOL = Color(0.60, 0.62, 0.66, 0.25)
 local GHOST_BG = Color(0.10, 0.30, 0.50, 0.85)
 local NO_COLOR = Color(0, 0, 0, 0)
 
-local SIZE = 64      -- a slot, HUD pixels at 1080p
-local GAP = 6
+local SIZE = 54      -- a slot, HUD pixels at 1080p
+local GAP = 5
 local DRAG_START = 6 -- pixels the cursor moves before a press is a drag
 
 ---@return number
@@ -121,7 +121,7 @@ function ActionBarPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
-    Gui:setPadding(0, 26)
+    Gui:setPadding(0, 24)
 
     Gui:beginHorizontalContainer()
     over = Gui:isMouseOver(FocusType.Scroll)

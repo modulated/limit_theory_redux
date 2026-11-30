@@ -407,7 +407,8 @@ function scenarioHud:render()
     end
 end
 
-InGame:addContent({ state = {}, render = renderSpeedReadout })
+local RadialFlightHud = require("UI.HmGui.Components.Hud.RadialFlightHud")
+InGame:addContent({ state = {}, render = function() RadialFlightHud.render() end })
 InGame:addContent(scenarioHud)
 InGame:addContent(travelBlock)
 InGame:addContent(scenarioText)

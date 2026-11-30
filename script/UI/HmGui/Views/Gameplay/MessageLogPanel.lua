@@ -21,11 +21,11 @@ local RULE = Color(0.10, 0.60, 1.00, 0.22)
 local TRACK_BG = Color(1.00, 1.00, 1.00, 0.08)
 local THUMB_BG = Color(0.35, 0.78, 1.00, 0.55)
 
-local WIDTH = 420
+local WIDTH = 376
 local LINE_H = 18
-local COMPACT_LINES = 6
+local COMPACT_LINES = 4
 local EXPANDED_LINES = 13
-local WRAP_CHARS = 50
+local WRAP_CHARS = 44
 
 local scrollBack = 0 -- lines scrolled up from the newest line (0 = pinned to bottom)
 local lastCount = 0
@@ -111,7 +111,7 @@ function MessageLogPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
-    Gui:setPadding(24, 66) -- sits cleanly above MenuBarPanel (26 + 32 + 8)
+    Gui:setPadding(24, 62) -- sits cleanly above MenuBarPanel (24 + 30 + 8)
 
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)

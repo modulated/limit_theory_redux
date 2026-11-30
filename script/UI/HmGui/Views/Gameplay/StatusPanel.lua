@@ -17,9 +17,10 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 local StatusPanel = {}
 
-local WHITE = Color(0.92, 0.95, 0.98, 1.0)
-local DIM = Color(0.62, 0.68, 0.75, 1.0)
-local BG = Color(0.03, 0.05, 0.08, 0.62)
+local WHITE = Color(0.92, 0.96, 1.00, 1.0)
+local DIM = Color(0.62, 0.70, 0.78, 1.0)
+local BG = Color(0.02, 0.04, 0.08, 0.68)
+local BORDER = Color(0.10, 0.60, 1.00, 0.30)
 local TROUGH = Color(0.04, 0.06, 0.09, 0.85)
 local EDGE = Color(0.20, 0.28, 0.36, 0.9)
 local SHIELD = Color(0.31, 0.82, 0.91, 1.0)
@@ -27,7 +28,7 @@ local HULL_OK = Color(0.36, 0.84, 0.54, 1.0)
 local HULL_LOW = Color(0.95, 0.66, 0.23, 1.0)
 local HULL_BAD = Color(1.00, 0.36, 0.30, 1.0)
 
-local WIDTH = 340
+local WIDTH = 306
 
 local function hudScale()
     return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
@@ -145,13 +146,15 @@ local function renderContracts(game)
     local now = game.simTime or 0
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)
-    Gui:setPadding(14, 10)
-    Gui:setSpacing(6)
+    Gui:setPadding(12, 9)
+    Gui:setSpacing(5)
     Gui:setBackgroundColor(BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(BORDER)
 
     Gui:beginStackContainer()
-    Gui:setFixedWidth(WIDTH - 28)
-    Gui:text("ACTIVE CONTRACTS", font("RajdhaniBold", 15), WHITE)
+    Gui:setFixedWidth(WIDTH - 24)
+    Gui:text("ACTIVE CONTRACTS", font("RajdhaniBold", 14), WHITE)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:text(tostring(#contracts), font("FiraMono", 12), DIM)
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
@@ -164,12 +167,12 @@ local function renderContracts(game)
         local left = k.expiresAt and (k.expiresAt - now) or nil
 
         Gui:beginVerticalContainer()
-        Gui:setFixedWidth(WIDTH - 28)
+        Gui:setFixedWidth(WIDTH - 24)
         Gui:setSpacing(1)
 
         Gui:beginStackContainer()
-        Gui:setFixedWidth(WIDTH - 28)
-        Gui:text(clip(k.title or "Contract", 34), font("TitilliumWebSemiBold", 13), titleColor)
+        Gui:setFixedWidth(WIDTH - 24)
+        Gui:text(clip(k.title or "Contract", 30), font("TitilliumWebSemiBold", 13), titleColor)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         if left then
             local tc = left < 120 and HULL_BAD or (left < 300 and HULL_LOW or DIM)
@@ -199,25 +202,27 @@ function StatusPanel.render()
     Gui:setPadding(24, 22)
 
     Gui:beginVerticalContainer()
-    Gui:setSpacing(10)
+    Gui:setSpacing(8)
 
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)
-    Gui:setPadding(14, 12)
-    Gui:setSpacing(3)
+    Gui:setPadding(12, 10)
+    Gui:setSpacing(2)
     Gui:setBackgroundColor(BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(BORDER)
 
     -- Where
     local system = game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
     local level = game.currentHostility and game:currentHostility()
     if system then
-        Gui:text(system.name:upper(), font("RajdhaniBold", 24), WHITE)
+        Gui:text(system.name:upper(), font("RajdhaniBold", 22), WHITE)
     end
     if level then
         local c = level.color or { 1, 1, 1 }
-        Gui:text(level.name:upper() .. " SPACE", font("RajdhaniBold", 15), Color(c[1], c[2], c[3], 1))
-        for _, l in ipairs(wrap(level.description, 46)) do
-            Gui:text(l, font("TitilliumWeb", 13), DIM)
+        Gui:text(level.name:upper() .. " SPACE", font("RajdhaniBold", 14), Color(c[1], c[2], c[3], 1))
+        for _, l in ipairs(wrap(level.description, 40)) do
+            Gui:text(l, font("TitilliumWeb", 12), DIM)
         end
     end
 

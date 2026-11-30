@@ -449,7 +449,7 @@ end
 --- The overview in brief, always on screen: the nearest few entries (the
 --- filters and the sort still apply), and the key that expands it. It takes
 --- no clicks, so it never holds the mouse.
-local BRIEF_ROWS = 8
+local BRIEF_ROWS = 7
 drawBrief = function()
     local s = hudScale()
     local list = SystemOverview:visible()
@@ -457,27 +457,27 @@ drawBrief = function()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setPadding(20, math.floor(Window:height() * 0.27 / s))
+    Gui:setPadding(24, 22)
     Gui:beginVerticalContainer()
-    Gui:setFixedWidth(300)
-    Gui:setBackgroundColor(Color(0.02, 0.04, 0.07, 0.55))
+    Gui:setFixedWidth(306)
+    Gui:setBackgroundColor(Color(0.02, 0.04, 0.08, 0.66))
     Gui:setBorderWidth(1)
     Gui:setBorderColor(PANEL_BORDER)
-    Gui:setPadding(6, 5)
-    Gui:setSpacing(1)
+    Gui:setPadding(10, 8)
+    Gui:setSpacing(2)
     Gui:beginHorizontalContainer()
     cell("OVERVIEW", 120, ACCENT, 13, AlignHorizontal.Left)
-    cell("R to expand", 300 - 12 - 120, DIM, 11, AlignHorizontal.Right)
+    cell("R to expand", 306 - 20 - 120, DIM, 11, AlignHorizontal.Right)
     Gui:endContainer()
     for i = 1, math.min(#list, BRIEF_ROWS) do
         local entry = list[i]
         Gui:beginHorizontalContainer()
-        cell(clip(entry.name, 24), 200, colorOf(entry), 12)
+        cell(clip(entry.name, 24), 202, colorOf(entry), 12)
         cell(entry.distance and UniverseScaleConfig:formatDistance(entry.distance) or "",
-            300 - 12 - 200, GREY, 12, AlignHorizontal.Right)
+            306 - 20 - 202, GREY, 12, AlignHorizontal.Right)
         Gui:endContainer()
     end
-    if #list == 0 then cell("Nothing in range", 288, DIM, 12) end
+    if #list == 0 then cell("Nothing in range", 286, DIM, 12) end
     Gui:endContainer()
     Gui:endContainer()
 end
@@ -507,7 +507,7 @@ function OverviewPanel.render()
     local s = hudScale()
     local cfg = Config.game.overview
     local list = SystemOverview:visible()
-    local rows = math.max(1, cfg.maxRows or 18)
+    local rows = math.max(1, math.min(cfg.maxRows or 18, 16))
     local total = #list
     -- A question on screen has the mouse: the list waits for it
     local modal = game.confirmationShowing and game:confirmationShowing()
@@ -529,13 +529,12 @@ function OverviewPanel.render()
     local apTarget = autopilotTarget()
     local clickedEntry, clickKind = nil, nil
 
-    -- A full-screen container that puts the panel on the right, below the
-    -- credits, the hold, the modules and the standings
+    -- Symmetrical top-right placement opposite StatusPanel (clear above SensorHud target panel)
     Gui:beginStackContainer()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setPadding(20, math.floor(Window:height() * 0.27 / s))
+    Gui:setPadding(24, 22)
 
     Gui:beginVerticalContainer()
     local overPanel = Gui:isMouseOver(FocusType.Scroll)
@@ -543,7 +542,7 @@ function OverviewPanel.render()
     Gui:setBackgroundColor(PANEL_BG)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(PANEL_BORDER)
-    Gui:setPadding(8, 8)
+    Gui:setPadding(10, 8)
     Gui:setSpacing(3)
 
     -- Heading
