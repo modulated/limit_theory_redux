@@ -251,7 +251,9 @@ function ProjectileSystem:update(state, dt)
         -- track cleanly onto the target hull with quality-scaled damage; rolled
         -- misses streak visibly past.
         if component.targetEntity and component._rpgResolved == nil then
-            local hit, mult = TurretHitModel.roll(component.sourceShip, component.targetEntity, component.range, 0.90)
+            local WeaponClassData = require("Shared.Data.WeaponClassData")
+            local profile = WeaponClassData.forWeaponId(projectile.weaponId)
+            local hit, mult = TurretHitModel.roll(component.sourceShip, component.targetEntity, component.range, 0.90, profile)
             component._rpgResolved = true
             component._rpgHit = hit
             component._rpgMult = mult
@@ -366,13 +368,15 @@ function ProjectileSystem:update(state, dt)
             local impactHealth = bestHitEntity
                 and bestHitEntity:get(CoreComponents.Health)
             if impactHealth then
+                local WeaponClassData = require("Shared.Data.WeaponClassData")
+                local profile = WeaponClassData.forWeaponId(projectile.weaponId)
                 local defense = bestHitEntity:get(constructComps.Defense)
                 local totalDamage = component:getDamage() * (component._rpgMult or 1.0)
                 local hullDamage = totalDamage
                 local absorbed = 0
                 local wasAlive = not impactHealth:isDestroyed()
                 if defense then
-                    hullDamage, absorbed = defense:applyDamage(totalDamage)
+                    hullDamage, absorbed = defense:applyDamage(totalDamage, profile)
                 end
                 if hullDamage > 0 then
                     self:applyDamage(component, impactHealth, hullDamage)

@@ -36,30 +36,55 @@ local function entityKinematics(entity)
     return tr and tr:getPos() or nil, Vec3f(0, 0, 0)
 end
 
---- Compute hit probability (0.08 .. 0.96) for a shot from `sourceShip` at `targetEntity`.
+--- Classify a target distance against a weapon's optimal & falloff range band.
+---@param dist number game units
+---@param profile table|nil WeaponClassData profile
+---@param fallbackRange number|nil
+---@return string band "OPTIMAL"|"FALLOFF"|"OUT"
+function TurretHitModel.rangeBand(dist, profile, fallbackRange)
+    local optimal = profile and profile.optimal or ((fallbackRange or 3.5) * 0.75)
+    local falloff = profile and profile.falloff or math.max(0.5, (fallbackRange or 3.5) * 0.40)
+    if dist <= optimal then return "OPTIMAL"
+    elseif dist <= optimal + falloff * 1.35 then return "FALLOFF"
+    else return "OUT" end
+end
+
+--- Compute hit probability (0.10 .. 0.96) for a shot from `sourceShip` at `targetEntity`.
 ---@param sourceShip Entity|nil
 ---@param targetEntity Entity|nil
 ---@param weaponRange number|nil
----@param trackingSpeed number|nil rad/s (default 0.9)
----@return number chance
-function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackingSpeed)
+---@param trackingSpeed number|nil rad/s
+---@param profile table|nil WeaponClassData profile
+---@return number chance, number damageScale
+function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackingSpeed, profile)
     local sPos, sVel = entityKinematics(sourceShip)
     local tPos, tVel = entityKinematics(targetEntity)
-    if not sPos or not tPos then return 0.82 end
+    if not sPos or not tPos then return 0.82, 1.0 end
 
     local dx = tPos.x - sPos.x
     local dy = tPos.y - sPos.y
     local dz = tPos.z - sPos.z
     local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-    if dist < 1e-4 then return 0.92 end
+    if dist < 1e-4 then return 0.92, 1.0 end
 
     local range = math.max(1.5, weaponRange or 3.5)
-    local optimal = range * 0.75
-    local falloff = math.max(0.5, range * 0.40)
+    local optimal = profile and profile.optimal or (range * 0.75)
+    local falloff = profile and profile.falloff or math.max(0.5, range * 0.40)
     local rangeExp = 0
     if dist > optimal then
-        local over = (dist - optimal) / falloff
+        local over = (dist - optimal) / math.max(0.25, falloff)
         rangeExp = over * over
+    end
+
+    local targetable = targetEntity and targetEntity:get(ConstructComponents.Targetable)
+    local sizeClass = targetable and targetable:getSizeClass() or "medium"
+    local sig = SIZE_SIG[sizeClass] or 1.0
+
+    -- Guided missiles ignore turret angular tracking; instead scale application by target size
+    if profile and profile.guided then
+        local chance = math.max(0.15, math.min(0.96, 0.5 ^ rangeExp))
+        local sigScale = math.min(1.15, math.max(0.68, sig))
+        return chance, sigScale
     end
 
     -- Transversal (tangential) speed -> angular velocity
@@ -72,15 +97,17 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local vTan = math.sqrt(tx * tx + ty * ty + tz * tz)
     local omega = vTan / math.max(dist, 0.35)
 
-    local targetable = targetEntity and targetEntity:get(ConstructComponents.Targetable)
-    local sig = SIZE_SIG[targetable and targetable:getSizeClass() or "medium"] or 1.0
-    local track = (trackingSpeed or 0.85) * sig
+    local baseTrack = (profile and profile.tracking) or trackingSpeed or 0.85
+    local track = baseTrack * sig
     local trackRatio = omega / math.max(0.05, track)
     local trackExp = trackRatio * trackRatio
 
     local chance = 0.5 ^ (rangeExp + trackExp)
-    -- Clamp so orbiting at optimal feels reliable (~80-95%) and extreme angles can still graze
-    return math.max(0.10, math.min(0.95, chance))
+    local bonusScale = 1.0
+    if profile and profile.antiSwarm and (sizeClass == "small" or sizeClass == Enums.Target.SizeClass.Small) then
+        bonusScale = 1.45
+    end
+    return math.max(0.10, math.min(0.95, chance)), bonusScale
 end
 
 --- Roll hit & EVE-style quality multiplier.
@@ -88,22 +115,23 @@ end
 ---@param targetEntity Entity|nil
 ---@param weaponRange number|nil
 ---@param trackingSpeed number|nil
+---@param profile table|nil WeaponClassData profile
 ---@return boolean hit, number damageMult, string quality
-function TurretHitModel.roll(sourceShip, targetEntity, weaponRange, trackingSpeed)
-    local chance = TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackingSpeed)
+function TurretHitModel.roll(sourceShip, targetEntity, weaponRange, trackingSpeed, profile)
+    local chance, bonusScale = TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackingSpeed, profile)
     local r = math.random()
     if r > chance then
         return false, 0.0, "miss"
     end
     local q = r / math.max(1e-6, chance)
     if q < 0.08 then
-        return true, 1.50, "wrecking"
+        return true, 1.50 * bonusScale, "wrecking"
     elseif q < 0.35 then
-        return true, 1.20, "penetrating"
+        return true, 1.20 * bonusScale, "penetrating"
     elseif q < 0.82 then
-        return true, 1.00, "hit"
+        return true, 1.00 * bonusScale, "hit"
     else
-        return true, 0.65, "glancing"
+        return true, 0.65 * bonusScale, "glancing"
     end
 end
 

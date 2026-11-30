@@ -1011,4 +1011,20 @@ mass = 4
 energy_density = 18
 price = 2100
 
-# The next free item id: 113
+[[item]]
+id = 113
+name = "Ship Weapon, Missile Pod"
+group = "Equipment"
+mass = 100
+energy_density = 9
+price = 4400
+
+[[item]]
+id = 114
+name = "Ship Weapon, Torpedo Bay"
+group = "Equipment"
+mass = 1800
+energy_density = 11
+price = 14800
+
+# The next free item id: 115

@@ -714,10 +714,31 @@ function Meridian:weaponMounts()
             else
                 state = "ready"
             end
+            local WeaponClassData = require("Shared.Data.WeaponClassData")
+            local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
+            local profile = weapon and WeaponClassData.forWeapon(weapon) or nil
+            local evalTarget = targetEntity or (self.target and self.target.entity)
+            local rangeBand, hitPct
+            if evalTarget and evalTarget:isValid() and self.playerShip and self.playerShip:isValid() then
+                local shipPos = self:shipPosition()
+                local tRb = evalTarget:get(PhysicsComponents.RigidBody)
+                local tBody = tRb and tRb:getRigidBody()
+                local tPos = tBody and tBody:getPos()
+                if shipPos and tPos then
+                    local dx, dy, dz = tPos.x - shipPos.x, tPos.y - shipPos.y, tPos.z - shipPos.z
+                    local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+                    rangeBand = TurretHitModel.rangeBand(d, profile, weapon and weapon.range)
+                    local ch = TurretHitModel.hitChance(self.playerShip, evalTarget, weapon and weapon.range, nil, profile)
+                    hitPct = math.floor(ch * 100 + 0.5)
+                end
+            end
             list[#list + 1] = {
                 mountId = mountId,
                 name = def and def.name or (weapon and weapon.name) or mountId,
                 size = weapon and weapon.mountSizeClass,
+                classLabel = profile and profile.label or nil,
+                rangeBand = rangeBand,
+                hitPct = hitPct,
                 state = state,
                 firing = firing,
                 glow = turret.shotGlow or 0,

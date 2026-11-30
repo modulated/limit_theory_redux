@@ -439,4 +439,22 @@ size = "SM"
 description = "Hardened flux siphon: faster cycles and higher capture yield inside pulsar radiation zones."
 tool = { kind = "collector", cycle = 3.8, units = 3 }
 
-# The next free module id: 43
+[[module]]
+id = 43
+name = "Missile Pod"
+item = "Ship Weapon, Missile Pod"
+slot = "weapon"
+size = "M"
+description = "Guided rocket pod: ignores turret angular tracking, strong explosive damage vs medium/large hulls."
+weapon = "MissileRocket"
+
+[[module]]
+id = 44
+name = "Torpedo Bay"
+item = "Ship Weapon, Torpedo Bay"
+slot = "weapon"
+size = "L"
+description = "Heavy guided torpedo launcher: standoff armor-cracking alpha strike against large and capital hulls."
+weapon = "MissileTorpedo"
+
+# The next free module id: 45

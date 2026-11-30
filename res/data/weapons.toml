@@ -1,0 +1,81 @@
+# Weapon Classes & Tactical Tradeoffs (5-class RPG combat model)
+# Loaded by script/Shared/Data/WeaponClassData.lua.
+#
+# No ammunition micro: classes differentiate via Optimal/Falloff range bands,
+# tracking speed vs angular velocity, Shield vs Armor damage multipliers,
+# guided missile signature scaling, and anti-swarm flak bonuses.
+#
+# Ranges are in meters (converted to game units at load time: 10,000 m = 1.0 GU).
+
+[classes.laser]
+label       = "LASER"
+description = "Precision beam weapon. High tracking and shreds shields, weak against thick armor."
+optimal_m   = 22000
+falloff_m   = 14000
+tracking    = 1.15
+shield_mult = 1.35
+armor_mult  = 0.75
+guided      = false
+anti_swarm  = false
+
+[classes.pulse_rifle]
+label       = "PULSE"
+description = "Rapid close-range plasma brawler. High angular tracking, balanced damage, short reach."
+optimal_m   = 9000
+falloff_m   = 9000
+tracking    = 1.65
+shield_mult = 1.05
+armor_mult  = 1.05
+guided      = false
+anti_swarm  = false
+
+[classes.railgun]
+label       = "RAIL"
+description = "Long-range hyper-velocity sniper. Pierces armor & hull, poor close-range tracking."
+optimal_m   = 28000
+falloff_m   = 18000
+tracking    = 0.42
+shield_mult = 0.75
+armor_mult  = 1.45
+guided      = false
+anti_swarm  = false
+
+[classes.missile]
+label       = "MISSILE"
+description = "Guided standoff ordnance. Ignores angular velocity, deals heavy explosive damage to medium/large hulls."
+optimal_m   = 26000
+falloff_m   = 10000
+tracking    = 1.00
+shield_mult = 1.00
+armor_mult  = 1.25
+guided      = true
+anti_swarm  = false
+
+[classes.flak]
+label       = "FLAK"
+description = "Short-range point-defense screen. Blistering tracking with bonus damage against small scouts & drones."
+optimal_m   = 7500
+falloff_m   = 6500
+tracking    = 2.20
+shield_mult = 0.90
+armor_mult  = 0.85
+guided      = false
+anti_swarm  = true
+
+# Map Enums.Weapon.Type names (and Mk II variants) to their weapon class.
+[weapon_map]
+Laser               = "laser"
+LaserGreen          = "laser"
+LaserBlue           = "laser"
+LaserBolt           = "laser"
+LaserBoltMk2        = "laser"
+XLLongChargeLaser   = "laser"
+XLLongChargeLaserMk2 = "laser"
+Plasma              = "pulse_rifle"
+PlasmaMk2           = "pulse_rifle"
+Railgun             = "railgun"
+RailgunMk2          = "railgun"
+MissileRocket       = "missile"
+MissileTorpedo      = "missile"
+FlakCannon          = "flak"
+FlakCannonMk2       = "flak"

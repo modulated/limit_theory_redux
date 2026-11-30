@@ -82,8 +82,16 @@ local function drawSlot(info)
     Gui:endContainer()
     -- What it is doing
     Gui:text(st.label, font(11), st.color)
-    -- What at
-    Gui:text(info.target and clip(info.target, 16) or "-", font(10), info.target and GREY or DIM)
+    -- Range band & hit chance (when a target is locked), else weapon class tag
+    if info.rangeBand and info.hitPct then
+        local bandCol = info.rangeBand == "OPTIMAL" and Color(0.30, 0.96, 0.58, 1.0)
+            or (info.rangeBand == "FALLOFF" and Color(1.00, 0.78, 0.30, 1.0)
+            or Color(1.00, 0.38, 0.32, 1.0))
+        local tag = info.rangeBand == "OPTIMAL" and "OPT" or (info.rangeBand == "FALLOFF" and "FALL" or "OUT")
+        Gui:text(string.format("%s · %d%%", tag, info.hitPct), font(10), bandCol)
+    else
+        Gui:text(info.classLabel or (info.target and clip(info.target, 16)) or "-", font(10), info.classLabel and GREY or DIM)
+    end
     Gui:endContainer()
 
     -- The reload, along the bottom, and the seconds left

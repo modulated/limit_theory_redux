@@ -278,7 +278,9 @@ function BeamSystem:update(state, dt)
         -- target size determine hit & quality multiplier. Rolled hits only fail
         -- if physically blocked by another solid body (planet/station).
         if target and component._rpgResolved == nil then
-            local hit, mult = TurretHitModel.roll(component:getSource(), target, nil, 1.05)
+            local WeaponClassData = require("Shared.Data.WeaponClassData")
+            local profile = WeaponClassData.forWeaponId(beam.weaponId) or WeaponClassData.class("laser")
+            local hit, mult = TurretHitModel.roll(component:getSource(), target, nil, 1.05, profile)
             component._rpgResolved = true
             component._rpgHit = hit
             component._rpgMult = mult
@@ -310,12 +312,14 @@ function BeamSystem:update(state, dt)
             and damageDuration > 0 and hitValidated
         then
             -- Defense shields absorb beam damage first; armor mitigates hull damage.
+            local WeaponClassData = require("Shared.Data.WeaponClassData")
+            local profile = WeaponClassData.forWeaponId(beam.weaponId) or WeaponClassData.class("laser")
             local defense = target and target:get(ConstructComponents.Defense) or nil
             local rawDamage = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0)
             local hullDamage = rawDamage
             local absorbed = 0
             if defense then
-                hullDamage, absorbed = defense:applyDamage(rawDamage)
+                hullDamage, absorbed = defense:applyDamage(rawDamage, profile)
             end
             if hullDamage > 0 then
                 targetHealth:setCurrentHealth(targetHealth:getCurrentHealth() - hullDamage)

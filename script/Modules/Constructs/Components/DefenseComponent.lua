@@ -71,21 +71,32 @@ end
 
 -- DAMAGE MITIGATION
 --- Absorb incoming damage with shields first, then mitigate remaining hull
---- damage using armor. Returns `(hullDamage, shieldAbsorbed)`.
+--- damage using armor. Optional `profile` (`{ shieldMult, armorMult }` from
+--- WeaponClassData) scales shield vs armor effectiveness per weapon class.
 ---@param damage number
+---@param profile table|nil
 ---@return number hullDamage, number absorbed
-function DefenseComponent:applyDamage(damage)
+function DefenseComponent:applyDamage(damage, profile)
     if not damage or damage <= 0 then
         return 0, 0
     end
-    local absorbed = math.min(self._currentShield, damage)
-    self:setCurrentShield(self._currentShield - absorbed)
-    local remaining = damage - absorbed
+    local sMult = profile and profile.shieldMult or 1.0
+    local aMult = profile and profile.armorMult or 1.0
+    local absorbed = 0
+    local remaining = damage
+    if self._currentShield > 0 then
+        local shieldDmg = damage * sMult
+        absorbed = math.min(self._currentShield, shieldDmg)
+        self:setCurrentShield(self._currentShield - absorbed)
+        -- Fraction of incoming hit left over after breaking shields
+        local usedFrac = shieldDmg > 0 and (absorbed / shieldDmg) or 1.0
+        remaining = damage * math.max(0, 1.0 - usedFrac)
+    end
     if remaining <= 0 then
         return 0, absorbed
     end
     local armor = math.max(0, self._armor or 0)
-    local hullDamage = remaining * (10 / (10 + armor))
+    local hullDamage = remaining * aMult * (10 / (10 + armor))
     return hullDamage, absorbed
 end
 
