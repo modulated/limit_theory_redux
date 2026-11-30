@@ -59,9 +59,10 @@ function InitSystem()
             end
 
             for _, fpath in ipairs(configDir) do
-                -- Skip App.lua, __init__.lua, and the Rulesets and Scenarios
-                -- directories (loaded through their lists when needed)
+                -- Skip App.lua, Version.lua (already loaded and resolved above),
+                -- __init__.lua, and the Rulesets and Scenarios directories
                 if fpath ~= "./script/Config/App.lua" and
+                    fpath ~= "./script/Config/Version.lua" and
                     not string.find(fpath, "__init__") and
                     not string.find(fpath, "Rulesets") and
                     not string.find(fpath, "Scenarios") then
