@@ -20,7 +20,7 @@ local ConstructComponents = require("Modules.Constructs.Components")
 local ConstructEntities = require("Modules.Constructs.Entities")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
-local Pulse = require("Legacy.GameObjects.Entities.Effects.Pulse")
+local Pulse = require("Modules.Constructs.Effects.Pulse")
 local CombatLog = require("Modules.Constructs.Systems.CombatLog")
 
 -- Where surface target points wander and how far they may face away from the

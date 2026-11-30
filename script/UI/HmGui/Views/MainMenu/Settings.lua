@@ -7,7 +7,7 @@ local SettingsView = UICore.View {
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MusicPlayer = require("Shared.Audio.MusicPlayer")
-local InitFiles = require("Legacy.Systems.Files.InitFiles")
+local InitFiles = require("Core.Util.InitFiles")
 local UserSettings = require("Shared.UserSettings")
 local ControlsHelp = require("Input.ControlsHelp")
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")

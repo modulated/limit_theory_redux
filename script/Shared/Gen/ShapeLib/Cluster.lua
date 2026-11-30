@@ -1,12 +1,12 @@
-local RandomShapes = require('Legacy.Systems.Gen.ShapeLib.RandomShapes')
-local BasicShapes  = require('Legacy.Systems.Gen.ShapeLib.BasicShapes')
-local MathUtil     = require('Legacy.Systems.Gen.MathUtil')
-local Joint        = require('Legacy.Systems.Gen.ShapeLib.Joint')
-local JointField   = require('Legacy.Systems.Gen.ShapeLib.JointField')
-local Shape        = require('Legacy.Systems.Gen.ShapeLib.Shape')
-local Parametric   = require('Legacy.Systems.Gen.ShapeLib.Parametric')
-local Style        = require('Legacy.Systems.Gen.ShapeLib.Style')
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
+local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
+local MathUtil     = require('Shared.Gen.MathUtil')
+local Joint        = require('Shared.Gen.ShapeLib.Joint')
+local JointField   = require('Shared.Gen.ShapeLib.JointField')
+local Shape        = require('Shared.Gen.ShapeLib.Shape')
+local Parametric   = require('Shared.Gen.ShapeLib.Parametric')
+local Style        = require('Shared.Gen.ShapeLib.Style')
+require('Shared.Gen.ShapeLib.Warp')
 
 local Cluster = {}
 

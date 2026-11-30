@@ -36,7 +36,7 @@ local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local BeamSystem = require("Modules.Constructs.Systems.BeamSystem")
 local ExplosionEffectEntity = require("Modules.Constructs.Entities.ExplosionEffectEntity")
-local Pulse = require("Legacy.GameObjects.Entities.Effects.Pulse")
+local Pulse = require("Modules.Constructs.Effects.Pulse")
 
 ---@class WeaponCombatSystem
 ---@field world Physics

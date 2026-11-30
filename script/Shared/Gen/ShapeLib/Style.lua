@@ -1,12 +1,12 @@
 -- objects
-local Shape        = require('Legacy.Systems.Gen.ShapeLib.Shape')
+local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
-local BasicShapes  = require('Legacy.Systems.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Legacy.Systems.Gen.ShapeLib.RandomShapes')
-local Parametric   = require('Legacy.Systems.Gen.ShapeLib.Parametric')
-local Scaffolding  = require('Legacy.Systems.Gen.ShapeLib.Scaffolding')
+local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
+local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
+local Parametric   = require('Shared.Gen.ShapeLib.Parametric')
+local Scaffolding  = require('Shared.Gen.ShapeLib.Scaffolding')
 -- warps
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+require('Shared.Gen.ShapeLib.Warp')
 
 local Style = {}
 Style.__index = Style

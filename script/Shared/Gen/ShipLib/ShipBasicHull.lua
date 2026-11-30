@@ -1,15 +1,15 @@
 -- objects
-local Shape        = require('Legacy.Systems.Gen.ShapeLib.Shape')
+local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
-local BasicShapes  = require('Legacy.Systems.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Legacy.Systems.Gen.ShapeLib.RandomShapes')
+local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
+local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 -- ships
-local ShipWarps    = require('Legacy.Systems.Gen.ShipLib.ShipWarps')
-local ShipDetail   = require('Legacy.Systems.Gen.ShipLib.ShipDetail')
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+local ShipWarps    = require('Shared.Gen.ShipLib.ShipWarps')
+local ShipDetail   = require('Shared.Gen.ShipLib.ShipDetail')
+require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil      = require('Legacy.Systems.Gen.MathUtil')
-local Parametric    = require('Legacy.Systems.Gen.ShapeLib.Parametric')
+local MathUtil      = require('Shared.Gen.MathUtil')
+local Parametric    = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipBasicHull = {}
 

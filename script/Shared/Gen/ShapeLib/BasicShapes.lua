@@ -1,9 +1,9 @@
-local MeshUtil = require('Legacy.Systems.Gen.MeshUtil')
-local Shape    = require('Legacy.Systems.Gen.ShapeLib.Shape')
-require('Legacy.Systems.Gen.ShapeLib.Warp')
-local Parametric  = require('Legacy.Systems.Gen.ShapeLib.Parametric')
-local MathUtil    = require('Legacy.Systems.Gen.MathUtil')
-local Warp        = require('Legacy.Systems.Gen.ShapeLib.Warp')
+local MeshUtil = require('Shared.Gen.MeshUtil')
+local Shape    = require('Shared.Gen.ShapeLib.Shape')
+require('Shared.Gen.ShapeLib.Warp')
+local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
+local MathUtil    = require('Shared.Gen.MathUtil')
+local Warp        = require('Shared.Gen.ShapeLib.Warp')
 
 local BasicShapes = {}
 

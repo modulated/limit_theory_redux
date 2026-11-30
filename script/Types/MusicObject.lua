@@ -1,4 +1,4 @@
-local SoundManager = require('Legacy.Systems.SFX.SoundManager')
+local SoundManager = require('Shared.Audio.SoundManager')
 
 ---@class MusicObject
 local MusicObject = {}

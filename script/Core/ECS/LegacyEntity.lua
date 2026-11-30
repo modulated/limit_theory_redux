@@ -1,5 +1,5 @@
 local Registry = require("Core.ECS.Registry")
-local LegacyEntityComponent = require('Legacy.GameObjects.LegacyEntityComponent')
+local LegacyEntityComponent = require('Core.ECS.LegacyEntityComponent')
 
 local id = 1
 

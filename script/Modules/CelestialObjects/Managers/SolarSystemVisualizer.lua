@@ -7,7 +7,7 @@ local CelestialComponents = require("Modules.CelestialObjects.Components")
 local RenderComp          = require("Modules.Rendering.Components").Render
 local Materials           = require("Shared.Registries.Materials")
 
-local Primitive           = require("Legacy.Systems.Gen.Primitive")
+local Primitive           = require("Shared.Gen.Primitive")
 local GenUtil             = require("Core.ECS.Mesh.Util.GenUtil")
 local AsteroidBeltRenderer = require("Modules.CelestialObjects.Systems.AsteroidBeltRenderer")
 local AsteroidMeshPool    = require("Modules.CelestialObjects.Systems.AsteroidMeshPool")

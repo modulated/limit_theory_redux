@@ -1,4 +1,4 @@
-local Camera = require('Legacy.Systems.Camera.Camera')
+local Camera = require('Modules.Cameras.Camera')
 local Control = {}
 
 local ControlT = Class("ControlT", function(self)

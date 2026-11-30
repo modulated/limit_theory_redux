@@ -1,4 +1,4 @@
-local Control = require('Legacy.Systems.Controls.Control')
+local Control = require('Input.LegacyControl')
 
 local self = {
     Escape            = Button.KeyboardEscape,

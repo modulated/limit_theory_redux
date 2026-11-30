@@ -2,18 +2,17 @@
 -- -> startGame(seed) builds the scene through UniverseManager + Rulesets
 -- + SolarSystemVisualizer, then renders via RenderCoreSystem with HUD,
 -- system maps, and player ship control.
-Namespace.LoadInline('Legacy')
-Namespace.LoadInline('Legacy.Systems')
+rawset(_G, 'Gen', requireAll('Shared.Gen'))
 
 Meridian = require('States.Application')
 
 -- Sound / persistence
-local SoundManager = require('Legacy.Systems.SFX.SoundManager')
+local SoundManager = require('Shared.Audio.SoundManager')
 local UIMouse = require("Input.UIMouse")
 local MusicPlayer = require('Shared.Audio.MusicPlayer')
 local MusicDirector = require('Shared.Audio.MusicDirector')
 local Sfx = require('Shared.Audio.Sfx')
-local InitFiles = require('Legacy.Systems.Files.InitFiles')
+local InitFiles = require('Core.Util.InitFiles')
 local UserSettings = require('Shared.UserSettings')
 
 -- UI pages (HmGui): the Main_Menu page before a game, the Gameplay page in

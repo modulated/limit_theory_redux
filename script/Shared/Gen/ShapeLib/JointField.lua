@@ -1,6 +1,6 @@
-local Shape = require('Legacy.Systems.Gen.ShapeLib.Shape')
-local Joint = require('Legacy.Systems.Gen.ShapeLib.Joint')
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+local Shape = require('Shared.Gen.ShapeLib.Shape')
+local Joint = require('Shared.Gen.ShapeLib.Joint')
+require('Shared.Gen.ShapeLib.Warp')
 
 -- JointFields are lists of joints
 -- with helper functions to generate them.

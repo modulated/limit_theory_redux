@@ -22,7 +22,7 @@
 --- WeaponCombatSystem's projectiles; `clear` removes it with the scene.
 local ffi = require("ffi")
 local Pipelines = require("Render.Pipelines")
-local Primitive = require("Legacy.Systems.Gen.Primitive")
+local Primitive = require("Shared.Gen.Primitive")
 local Entity = require("Core.ECS.Entity")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")

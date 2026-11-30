@@ -1,14 +1,14 @@
 -- objects
-local Joint       = require('Legacy.Systems.Gen.ShapeLib.Joint')
-local Shape       = require('Legacy.Systems.Gen.ShapeLib.Shape')
-local Style       = require('Legacy.Systems.Gen.ShapeLib.Style')
+local Joint       = require('Shared.Gen.ShapeLib.Joint')
+local Shape       = require('Shared.Gen.ShapeLib.Shape')
+local Style       = require('Shared.Gen.ShapeLib.Style')
 -- shapes
-local BasicShapes = require('Legacy.Systems.Gen.ShapeLib.BasicShapes')
-local Cluster     = require('Legacy.Systems.Gen.ShapeLib.Cluster')
+local BasicShapes = require('Shared.Gen.ShapeLib.BasicShapes')
+local Cluster     = require('Shared.Gen.ShapeLib.Cluster')
 -- warps
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+require('Shared.Gen.ShapeLib.Warp')
 -- util
-local Parametric = require('Legacy.Systems.Gen.ShapeLib.Parametric')
+local Parametric = require('Shared.Gen.ShapeLib.Parametric')
 
 local Module     = {}
 

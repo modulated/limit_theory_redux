@@ -94,13 +94,13 @@ local function buildHulkMesh(archetype, seed)
     local rng = RNG.Create(seed)
     local ok, mesh = pcall(function()
         if archetype == "abandoned_station" then
-            local GenerateStationOld = require("Legacy.Systems.Gen.StationOld")
+            local GenerateStationOld = require("Shared.Gen.StationOld")
             return GenerateStationOld(seed)
         elseif archetype == "derelict" then
-            local ShipCapital = require("Legacy.Systems.Gen.ShipCapital")
+            local ShipCapital = require("Shared.Gen.ShipCapital")
             return ShipCapital.Sausage(rng, nil)
         else
-            local ShipBasic = require("Legacy.Systems.Gen.ShipBasic")
+            local ShipBasic = require("Shared.Gen.ShipBasic")
             return ShipBasic.Tube(rng, nil)
         end
     end)

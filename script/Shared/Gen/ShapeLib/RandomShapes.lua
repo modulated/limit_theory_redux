@@ -1,8 +1,8 @@
-local BasicShapes = require('Legacy.Systems.Gen.ShapeLib.BasicShapes')
-local MathUtil    = require('Legacy.Systems.Gen.MathUtil')
-local Parametric  = require('Legacy.Systems.Gen.ShapeLib.Parametric')
-local Shape       = require('Legacy.Systems.Gen.ShapeLib.Shape')
-require('Legacy.Systems.Gen.ShapeLib.Warp')
+local BasicShapes = require('Shared.Gen.ShapeLib.BasicShapes')
+local MathUtil    = require('Shared.Gen.MathUtil')
+local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
+local Shape       = require('Shared.Gen.ShapeLib.Shape')
+require('Shared.Gen.ShapeLib.Warp')
 
 local RandomShapes = {}
 

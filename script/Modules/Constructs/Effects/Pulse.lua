@@ -1,9 +1,9 @@
 local Pipelines = require('Render.Pipelines')
 local ffi = require('ffi')
-local Entity = require('Legacy.GameObjects.Entity')
+local Entity = require('Core.ECS.LegacyEntity')
 -- Required here, not the Gen global: that is only there once the game state
 -- has loaded the Legacy namespace, and the menu loads this file for every app.
-local Primitive = require('Legacy.Systems.Gen.Primitive')
+local Primitive = require('Shared.Gen.Primitive')
 
 local Pulse = CType.Struct('Pulse')
 Pulse:add(CType.Int32, 'source')
