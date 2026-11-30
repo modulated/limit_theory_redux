@@ -5,9 +5,9 @@
 ---the weapon systems tick each frame. Mounts are lifted off the hull surface
 ---by ShipArmamentManager before this runs.
 local Registry = require("Core.ECS.Registry")
-local Materials = require("Shared.Registries.Materials")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local ConstructEntities = require("Modules.Constructs.Entities")
+local WeaponModels = require("Shared.Gen.Models.WeaponModels")
 
 ---@class TurretLoadoutGenerator
 ---@overload fun(): TurretLoadoutGenerator
@@ -29,19 +29,12 @@ function TurretLoadoutGenerator:create(parent, mounts)
             mount.weaponId,
             mount.weaponRef)
         assert(mountWeapon, "missing weapon definition for mount " .. mount.mountId)
-        local mesh = Mesh.Box(8)
-        local material = Materials.DebugColor:instance()
-        local visual = WeaponRegistry:getPresentation(mountWeapon)
-        if visual and visual.bodyColor then
-            local color = material:params().color
-            color.x, color.y, color.z = visual.bodyColor.r, visual.bodyColor.g, visual.bodyColor.b
-            material:commit()
-        end
+        local meshes, mesh = WeaponModels.getTurretMeshes(mountWeapon, mount.toolKind)
         local bodyLocalPosition = mount.bodyLocalPosition or mount.localPosition
         local turret = ConstructEntities.Turret(
             mount.mountId,
             bodyLocalPosition,
-            { { mesh = mesh, material = material } },
+            meshes,
             {
                 bodyMesh = mesh,
                 position = mount.position,

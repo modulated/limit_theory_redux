@@ -130,12 +130,64 @@ function ShipFittingSystem:apply(ship)
         flight.fitTurnScale = stats[Stat.Turn]
     end
 
-    -- The guns: each mount's turret resolves whatever is fitted
+    -- The guns & mounted tools: each mount's turret resolves whatever is fitted
+    -- and swaps its 3D turret model to match (including tools like Mining Laser,
+    -- Salvager Beam, Gas Scoop, Radiation Collector).
+    local canRender = rawget(_G, "Mesh") ~= nil
+    local RenderComp = canRender and require("Modules.Rendering.Components").Render or nil
+    local WeaponRegistry = canRender and require("Shared.Registries.WeaponRegistry") or nil
+    local WeaponModels = canRender and require("Shared.Gen.Models.WeaponModels") or nil
+
     for _, mount in ipairs(self:mounts(ship)) do
         local def = loadout:getWeapon(mount.mountId)
         if def and def.weaponId then
             mount.turret.weaponId = def.weaponId
             mount.turret.weaponRef = nil
+        end
+        if canRender and mount.entity and mount.entity:isValid() then
+            local rend = mount.entity:get(RenderComp)
+            if rend then
+                local toolKind = def and def.tool and def.tool.kind or nil
+                local weaponDef = WeaponRegistry:resolveIdentity(mount.turret.weaponId, mount.turret.weaponRef)
+                local ok, meshes = pcall(WeaponModels.getTurretMeshes, weaponDef, toolKind)
+                if ok and meshes then
+                    rend:setMeshes(meshes)
+                end
+                if mount.body and weaponDef and weaponDef.turretScale and not toolKind then
+                    mount.body:setScale(weaponDef.turretScale)
+                elseif mount.body and toolKind then
+                    mount.body:setScale(0.00062)
+                end
+            end
+        end
+    end
+
+    -- External fitted modules: rebuild bolt-on module pods onto the ship's
+    -- RenderComponent without touching its base hull meshes.
+    if canRender and ship.get then
+        local rend = ship:get(RenderComp)
+        if rend then
+            if not ship._baseRenderMeshes then
+                local existing = rend:getMeshes() or {}
+                local base = {}
+                for i = 1, #existing do base[i] = existing[i] end
+                ship._baseRenderMeshes = base
+            end
+            local shipData = ship:get(ConstructComponents.ShipData)
+            local meta = shipData and shipData:getGenerationMetadata()
+            local dims = meta and meta.dimensions or nil
+            local ModuleModels = require("Shared.Gen.Models.ModuleModels")
+            local ok, modMeshes = pcall(ModuleModels.buildForLoadout, loadout, dims)
+            local combined = {}
+            for i = 1, #ship._baseRenderMeshes do
+                combined[#combined + 1] = ship._baseRenderMeshes[i]
+            end
+            if ok and modMeshes then
+                for i = 1, #modMeshes do
+                    combined[#combined + 1] = modMeshes[i]
+                end
+            end
+            rend:setMeshes(combined)
         end
     end
     return stats
@@ -192,7 +244,7 @@ function ShipFittingSystem.formatMountName(mountId)
     return #out > 0 and table.concat(out, " ") or tostring(mountId)
 end
 
---- The ship's weapon mounts: `{ mountId, sizeClass, turret }` each, in a
+--- The ship's weapon mounts: `{ mountId, sizeClass, turret, entity, body }` each, in a
 --- stable order.
 ---@param ship Entity
 ---@return table[]
@@ -206,6 +258,8 @@ function ShipFittingSystem:mounts(ship)
                 mountId = component:getMountId(),
                 sizeClass = component.mountSizeClass,
                 turret = component,
+                entity = turret.entity,
+                body = turret.body,
             }
         end
     end

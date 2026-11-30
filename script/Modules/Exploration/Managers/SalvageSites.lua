@@ -79,42 +79,20 @@ end
 
 local function getCacheModel()
     if cacheModelCache then return cacheModelCache end
-    local Materials = require("Shared.Registries.Materials")
-    local mesh = Mesh.Box(2)
-    mesh:scale(1.1, 0.75, 0.75)
-    local mat = Materials.DebugColor:instance()
-    local col = mat:params().color
-    col.x, col.y, col.z = 0.20, 0.90, 0.85
-    mat:commit()
-    cacheModelCache = { { mesh = mesh, material = mat } }
+    local PropModels = require("Shared.Gen.Models.PropModels")
+    cacheModelCache = PropModels.getSalvageCacheModel()
     return cacheModelCache
 end
 
 local function buildHulkMesh(archetype, seed)
-    local rng = RNG.Create(seed)
-    local ok, mesh = pcall(function()
-        if archetype == "abandoned_station" then
-            local GenerateStationOld = require("Shared.Gen.StationOld")
-            return GenerateStationOld(seed)
-        elseif archetype == "derelict" then
-            local ShipCapital = require("Shared.Gen.ShipCapital")
-            return ShipCapital.Sausage(rng, nil)
-        else
-            local ShipBasic = require("Shared.Gen.ShipBasic")
-            return ShipBasic.Tube(rng, nil)
-        end
-    end)
-    if not ok or not mesh then
-        mesh = Mesh.Box(2)
-        mesh:scale(2.2, 0.8, 1.2)
-    else
-        if type(mesh) == "table" and mesh.mesh then mesh = mesh.mesh end
-        pcall(function()
-            mesh:computeNormals()
-            mesh:computeAO(0.3 * mesh:getRadius())
-        end)
+    local PropModels = require("Shared.Gen.Models.PropModels")
+    local ok, meshes = pcall(PropModels.buildWreck, archetype, seed)
+    if ok and meshes and #meshes > 0 then
+        return meshes
     end
     local Materials = require("Shared.Registries.Materials")
+    local mesh = Mesh.Box(2)
+    mesh:scale(2.2, 0.8, 1.2)
     local mat = Materials.Metal and Materials.Metal:instance() or Materials.DebugColor:instance()
     return { { mesh = mesh, material = mat } }
 end

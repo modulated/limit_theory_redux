@@ -54,8 +54,11 @@ function Meridian:buildOutpostDefense(entry)
     if not body then return end
     local p, radius = body:getPos(), body:getBoundingRadius()
     local position = Position(p.x + radius * cfg.offset, p.y, p.z)
+    local defenseStats = {}
+    for k, v in pairs(cfg) do defenseStats[k] = v end
+    defenseStats.archetype = "defensePlatform"
     local ok, construction = pcall(function()
-        return ArmedShipBuilder:build(GunshipRecipe.build(1000003 * record.id + 29, Factions.Player, cfg), {
+        return ArmedShipBuilder:build(GunshipRecipe.build(1000003 * record.id + 29, Factions.Player, defenseStats), {
             constructManager = self.constructManager,
             shipConfig = { position = position, scale = cfg.scale, isKinematic = true },
         })

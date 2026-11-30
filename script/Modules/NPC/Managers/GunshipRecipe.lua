@@ -74,6 +74,36 @@ local function addHeavyArmament(recipe)
     }
 end
 
+local HULL_ARCHETYPE_BY_ID = {
+    [1] = "solo",
+    [2] = "small",
+    [3] = "compact",
+    [4] = "medium",
+    [5] = "large",
+    [6] = "capital",
+}
+
+local function resolveArchetype(faction, stats, hull)
+    if stats and stats.archetype then
+        return stats.archetype
+    end
+    if hull and hull.id and HULL_ARCHETYPE_BY_ID[hull.id] then
+        return HULL_ARCHETYPE_BY_ID[hull.id]
+    end
+    local role = stats and stats.role or nil
+    if role == "pirateScout" then return "pirateScout" end
+    if role == "pirate" then return "pirate" end
+    if role == "security" then return "security" end
+    if role == "drone" then return "drone" end
+    if role == "mercenary" or role == "hiredMercenary" then return "mercenary" end
+    if faction == "pirate" then
+        return (stats and stats.sizeClass == "small") and "pirateScout" or "pirate"
+    elseif faction == "security" then
+        return "security"
+    end
+    return "small"
+end
+
 --- An ArmedShipBuilder recipe for a gunship of `faction`.
 ---
 --- With a `hull` (`Shared/Definitions/HullDefs.lua`) the recipe takes that
@@ -89,6 +119,7 @@ function GunshipRecipe.build(seed, faction, stats, hull)
     local laser = LASER_BY_FACTION[faction] or LASER_BY_FACTION.pirate
     local isNpcPirate = faction == "pirate" and not hull
     local isSmallPirate = isNpcPirate and stats and stats.sizeClass == "small"
+    local archetype = resolveArchetype(faction, stats, hull)
     local defaultSockets = isSmallPirate and {
         -- Light pirate scout: one forward pair + one point-defense pair
         {
@@ -164,6 +195,8 @@ function GunshipRecipe.build(seed, faction, stats, hull)
             config = {
                 generation = {
                     id = Enums.ShipGeneration.LayeredCapital,
+                    archetype = archetype,
+                    faction = faction,
                     mountDecks = {
                         sockets = hull and hull.sockets or defaultSockets,
                     },

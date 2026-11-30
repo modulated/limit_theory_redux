@@ -1,0 +1,763 @@
+--- Hard-surface procedural 3D mesh builder for placeholder game models.
+---
+--- Builds crisp faceted sci-fi geometry directly into engine `Mesh` objects
+--- with explicit per-face outward normals (preserved even if a caller invokes
+--- `mesh:computeNormals()`) and baked procedural ambient occlusion in `uv.x`
+--- (which `res/shader/fragment/material/metal.glsl` multiplies albedo by:
+--- `c *= uv.x`, so every vertex stays properly lit and never turns black).
+---
+--- Coordinate convention (right-handed, matching RigidBody::get_to_world_matrix
+--- and Quat::get_forward = -Z):
+---   -Z = forward (bow / barrel tip)
+---   +Z = aft (stern / engines)
+---   +Y = up (dorsal)
+---   +X = right (starboard)
+---@class MeshBuilder
+local MeshBuilder = {}
+MeshBuilder.__index = MeshBuilder
+
+local sin = math.sin
+local cos = math.cos
+local sqrt = math.sqrt
+local pi = math.pi
+local max = math.max
+local min = math.min
+
+local function clamp(x, a, b)
+    if x < a then return a end
+    if x > b then return b end
+    return x
+end
+
+local function normalize3(x, y, z)
+    local len = sqrt(x * x + y * y + z * z)
+    if len <= 1e-7 then return 0, 1, 0 end
+    return x / len, y / len, z / len
+end
+
+local function cross3(ax, ay, az, bx, by, bz)
+    return ay * bz - az * by,
+        az * bx - ax * bz,
+        ax * by - ay * bx
+end
+
+--- Build a 3x3 rotation matrix (row-major 9 numbers) from yaw (Y), pitch (X), roll (Z).
+local function rotMatrixYPR(yaw, pitch, roll)
+    local cy, sy = cos(yaw or 0), sin(yaw or 0)
+    local cp, sp = cos(pitch or 0), sin(pitch or 0)
+    local cr, sr = cos(roll or 0), sin(roll or 0)
+    -- R = Ry(yaw) * Rx(pitch) * Rz(roll)
+    return {
+        cy * cr + sy * sp * sr,  -cy * sr + sy * sp * cr,  sy * cp,
+        cp * sr,                  cp * cr,                 -sp,
+        -sy * cr + cy * sp * sr,  sy * sr + cy * sp * cr,  cy * cp,
+    }
+end
+
+local function applyRot(m, x, y, z)
+    if not m then return x, y, z end
+    return m[1] * x + m[2] * y + m[3] * z,
+        m[4] * x + m[5] * y + m[6] * z,
+        m[7] * x + m[8] * y + m[9] * z
+end
+
+--- Directional AO bias: top surfaces catch slightly more ambient light than
+--- undersides, giving immediate 3D form readability on metallic hulls.
+local function faceAO(baseAO, ny)
+    local ao = baseAO or 0.85
+    local bias = 0.90 + 0.14 * ny
+    return clamp(ao * bias, 0.18, 1.0)
+end
+
+--- Create a new builder targeting an existing Mesh or a fresh `Mesh.Create()`.
+---@param mesh Mesh|nil
+---@return MeshBuilder
+function MeshBuilder.new(mesh)
+    return setmetatable({
+        mesh = mesh or Mesh.Create(),
+        mirrorX = false,
+    }, MeshBuilder)
+end
+
+--- Return the underlying engine Mesh.
+---@return Mesh
+function MeshBuilder:getMesh()
+    return self.mesh
+end
+
+--- Add a single flat-shaded triangle (CCW winding -> outward normal).
+function MeshBuilder:addTri(p0, p1, p2, ao)
+    local mesh = self.mesh
+    local ex1, ey1, ez1 = p1[1] - p0[1], p1[2] - p0[2], p1[3] - p0[3]
+    local ex2, ey2, ez2 = p2[1] - p0[1], p2[2] - p0[2], p2[3] - p0[3]
+    local nx, ny, nz = normalize3(cross3(ex1, ey1, ez1, ex2, ey2, ez2))
+    local u = faceAO(ao, ny)
+    local i0 = mesh:getVertexCount()
+    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, 0.5)
+    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, 0.5)
+    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, 0.5)
+    mesh:addTri(i0, i0 + 1, i0 + 2)
+end
+
+--- Add a single flat-shaded quad (p0, p1, p2, p3 in CCW order from outside).
+function MeshBuilder:addQuad(p0, p1, p2, p3, ao)
+    local mesh = self.mesh
+    local ex1, ey1, ez1 = p1[1] - p0[1], p1[2] - p0[2], p1[3] - p0[3]
+    local ex2, ey2, ez2 = p2[1] - p0[1], p2[2] - p0[2], p2[3] - p0[3]
+    local nx, ny, nz = normalize3(cross3(ex1, ey1, ez1, ex2, ey2, ez2))
+    local u = faceAO(ao, ny)
+    local i0 = mesh:getVertexCount()
+    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, 0.0)
+    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, 0.25)
+    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, 0.75)
+    mesh:addVertex(p3[1], p3[2], p3[3], nx, ny, nz, u, 1.0)
+    mesh:addTri(i0, i0 + 1, i0 + 2)
+    mesh:addTri(i0, i0 + 2, i0 + 3)
+end
+
+--- Add a quad with mirrored X copy when `mirror` is true (reversing winding on
+--- the mirrored side so normals remain strictly outward!).
+function MeshBuilder:addQuadSym(p0, p1, p2, p3, ao, mirror)
+    self:addQuad(p0, p1, p2, p3, ao)
+    if mirror then
+        self:addQuad(
+            { -p0[1], p0[2], p0[3] },
+            { -p3[1], p3[2], p3[3] },
+            { -p2[1], p2[2], p2[3] },
+            { -p1[1], p1[2], p1[3] },
+            ao)
+    end
+end
+
+function MeshBuilder:addTriSym(p0, p1, p2, ao, mirror)
+    self:addTri(p0, p1, p2, ao)
+    if mirror then
+        self:addTri(
+            { -p0[1], p0[2], p0[3] },
+            { -p2[1], p2[2], p2[3] },
+            { -p1[1], p1[2], p1[3] },
+            ao)
+    end
+end
+
+--- Add a box (optionally tapered along Z and/or rotated by {yaw, pitch, roll}).
+--- `center` = {x, y, z}, `half` = {hx, hy, hz}.
+--- `opts` = { aftScaleX, aftScaleY, foreScaleX, foreScaleY, yaw, pitch, roll, ao, mirror }
+--- Note: fore is -Z, aft is +Z.
+function MeshBuilder:addBox(center, half, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local hx, hy, hz = half[1], half[2], half[3]
+    local fxS = opts.foreScaleX or opts.foreScale or 1.0
+    local fyS = opts.foreScaleY or opts.foreScale or 1.0
+    local axS = opts.aftScaleX or opts.aftScale or 1.0
+    local ayS = opts.aftScaleY or opts.aftScale or 1.0
+    local ao = opts.ao or 0.85
+    local m = (opts.yaw or opts.pitch or opts.roll)
+        and rotMatrixYPR(opts.yaw, opts.pitch, opts.roll) or nil
+
+    local function pt(lx, ly, lz)
+        local rx, ry, rz = applyRot(m, lx, ly, lz)
+        return { cx + rx, cy + ry, cz + rz }
+    end
+
+    -- Fore face (-hz), Aft face (+hz)
+    local fTL = pt(-hx * fxS,  hy * fyS, -hz)
+    local fTR = pt( hx * fxS,  hy * fyS, -hz)
+    local fBL = pt(-hx * fxS, -hy * fyS, -hz)
+    local fBR = pt( hx * fxS, -hy * fyS, -hz)
+
+    local aTL = pt(-hx * axS,  hy * ayS,  hz)
+    local aTR = pt( hx * axS,  hy * ayS,  hz)
+    local aBL = pt(-hx * axS, -hy * ayS,  hz)
+    local aBR = pt( hx * axS, -hy * ayS,  hz)
+
+    local mirror = opts.mirror == true
+    -- Top (+Y)
+    self:addQuadSym(fTL, aTL, aTR, fTR, ao, mirror)
+    -- Bottom (-Y)
+    self:addQuadSym(fBL, fBR, aBR, aBL, ao * 0.88, mirror)
+    -- Fore (-Z)
+    self:addQuadSym(fTL, fTR, fBR, fBL, ao * 0.96, mirror)
+    -- Aft (+Z)
+    self:addQuadSym(aTR, aTL, aBL, aBR, ao * 0.86, mirror)
+    -- Port (-X)
+    self:addQuadSym(aTL, fTL, fBL, aBL, ao * 0.92, mirror)
+    -- Starboard (+X)
+    self:addQuadSym(fTR, aTR, aBR, fBR, ao * 0.92, mirror)
+end
+
+--- Add a chamfered / beveled hull block along Z (3-station octagonal-section box).
+function MeshBuilder:addBeveledBox(center, half, bevel, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local hx, hy, hz = half[1], half[2], half[3]
+    local bx = min(bevel or (min(hx, hy) * 0.22), hx * 0.45)
+    local by = min(bevel or (min(hx, hy) * 0.22), hy * 0.45)
+    local bz = min(bevel or (min(hx, hy, hz) * 0.18), hz * 0.40)
+    local ao = opts.ao or 0.88
+    local mirror = opts.mirror == true
+    local m = (opts.yaw or opts.pitch or opts.roll)
+        and rotMatrixYPR(opts.yaw, opts.pitch, opts.roll) or nil
+
+    local function ring(z, sx, sy)
+        local x0, x1 = (hx - bx) * sx, hx * sx
+        local y0, y1 = (hy - by) * sy, hy * sy
+        local raw = {
+            { -x0,  y1, z },
+            {  x0,  y1, z },
+            {  x1,  y0, z },
+            {  x1, -y0, z },
+            {  x0, -y1, z },
+            { -x0, -y1, z },
+            { -x1, -y0, z },
+            { -x1,  y0, z },
+        }
+        local out = {}
+        for i = 1, 8 do
+            local rx, ry, rz = applyRot(m, raw[i][1], raw[i][2], raw[i][3])
+            out[i] = { cx + rx, cy + ry, cz + rz }
+        end
+        return out
+    end
+
+    local foreScale = opts.foreScale or 1.0
+    local aftScale = opts.aftScale or 1.0
+    local r0 = ring(-hz, foreScale * 0.85, foreScale * 0.85)
+    local r1 = ring(-hz + bz, foreScale, foreScale)
+    local r2 = ring( hz - bz, aftScale, aftScale)
+    local r3 = ring( hz, aftScale * 0.85, aftScale * 0.85)
+
+    local rings = { r0, r1, r2, r3 }
+    for s = 1, 3 do
+        local a, b = rings[s], rings[s + 1]
+        for i = 1, 8 do
+            local j = (i % 8) + 1
+            -- Outward normal: a is more fore (-Z), b is more aft (+Z),
+            -- ring goes clockwise looking from +Z (Wait: (-x,+y) -> (+x,+y) -> (+x,-y) = CW in XY!)
+            -- Check: a[1]=(-x0,y1,-z), a[2]=(+x0,y1,-z), b[2]=(+x0,y1,+z), b[1]=(-x0,y1,+z)
+            -- (a[1], b[1], b[2], a[2]): e1=(0,0,+dz), e2=(+dx,0,0) -> e1 x e2 = (0,+1,0) OUTWARD!
+            self:addQuadSym(a[i], b[i], b[j], a[j], ao, mirror)
+        end
+    end
+
+    -- Fore cap (-Z normal)
+    local fc = { applyRot(m, 0, 0, -hz) }
+    fc[1], fc[2], fc[3] = cx + fc[1], cy + fc[2], cz + fc[3]
+    for i = 1, 8 do
+        local j = (i % 8) + 1
+        self:addTriSym(fc, r0[i], r0[j], ao * 0.94, mirror)
+    end
+    -- Aft cap (+Z normal)
+    local ac = { applyRot(m, 0, 0, hz) }
+    ac[1], ac[2], ac[3] = cx + ac[1], cy + ac[2], cz + ac[3]
+    for i = 1, 8 do
+        local j = (i % 8) + 1
+        self:addTriSym(ac, r3[j], r3[i], ao * 0.84, mirror)
+    end
+end
+
+--- Add a sloped wedge (great for cockpits, armored prows, intake cowls).
+--- `slope` = "fore" (top slopes down toward -Z), "aft" (top slopes down toward +Z),
+---           "foreBottom" (bottom slopes up toward -Z), "aftBottom" (bottom slopes up toward +Z).
+function MeshBuilder:addWedge(center, half, slope, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local hx, hy, hz = half[1], half[2], half[3]
+    local tipScale = opts.tipScale or 0.72
+    local ao = opts.ao or 0.88
+    local mirror = opts.mirror == true
+    local m = (opts.yaw or opts.pitch or opts.roll)
+        and rotMatrixYPR(opts.yaw, opts.pitch, opts.roll) or nil
+
+    local function pt(lx, ly, lz)
+        local rx, ry, rz = applyRot(m, lx, ly, lz)
+        return { cx + rx, cy + ry, cz + rz }
+    end
+
+    local fTL, fTR, fBL, fBR, aTL, aTR, aBL, aBR
+    if slope == "aft" then
+        fTL = pt(-hx,  hy, -hz); fTR = pt( hx,  hy, -hz)
+        fBL = pt(-hx, -hy, -hz); fBR = pt( hx, -hy, -hz)
+        aTL = pt(-hx * tipScale, -hy * 0.65, hz); aTR = pt( hx * tipScale, -hy * 0.65, hz)
+        aBL = pt(-hx * tipScale, -hy, hz);        aBR = pt( hx * tipScale, -hy, hz)
+    elseif slope == "foreBottom" then
+        fTL = pt(-hx * tipScale,  hy, -hz);       fTR = pt( hx * tipScale,  hy, -hz)
+        fBL = pt(-hx * tipScale,  hy * 0.55, -hz); fBR = pt( hx * tipScale,  hy * 0.55, -hz)
+        aTL = pt(-hx,  hy, hz); aTR = pt( hx,  hy, hz)
+        aBL = pt(-hx, -hy, hz); aBR = pt( hx, -hy, hz)
+    else -- "fore": classic nose/canopy sloping down toward -Z
+        fTL = pt(-hx * tipScale, -hy * 0.65, -hz); fTR = pt( hx * tipScale, -hy * 0.65, -hz)
+        fBL = pt(-hx * tipScale, -hy, -hz);        fBR = pt( hx * tipScale, -hy, -hz)
+        aTL = pt(-hx,  hy, hz); aTR = pt( hx,  hy, hz)
+        aBL = pt(-hx, -hy, hz); aBR = pt( hx, -hy, hz)
+    end
+
+    self:addQuadSym(fTL, aTL, aTR, fTR, ao * 1.02, mirror)
+    self:addQuadSym(fBL, fBR, aBR, aBL, ao * 0.85, mirror)
+    self:addQuadSym(fTL, fTR, fBR, fBL, ao * 0.92, mirror)
+    self:addQuadSym(aTR, aTL, aBL, aBR, ao * 0.85, mirror)
+    self:addQuadSym(aTL, fTL, fBL, aBL, ao * 0.92, mirror)
+    self:addQuadSym(fTR, aTR, aBR, fBR, ao * 0.92, mirror)
+end
+
+--- Add a cylinder / polygonal prism / frustum along X, Y, or Z.
+--- `axis` = "z" (default), "y", or "x".
+--- `opts` = { radiusA, radiusB, rxA, ryA, rxB, ryB, sides, axis, ao, capA, capB, yaw, pitch, roll, mirror, phase }
+function MeshBuilder:addPrism(center, length, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local halfL = length * 0.5
+    local sides = max(3, opts.sides or 8)
+    local rxA = opts.rxA or opts.radiusA or opts.radius or 0.5
+    local ryA = opts.ryA or opts.radiusA or opts.radius or 0.5
+    local rxB = opts.rxB or opts.radiusB or opts.radius or rxA
+    local ryB = opts.ryB or opts.radiusB or opts.radius or ryA
+    local axis = opts.axis or "z"
+    local ao = opts.ao or 0.85
+    local capA = opts.capA ~= false
+    local capB = opts.capB ~= false
+    local phase = opts.phase or (pi / sides)
+    local mirror = opts.mirror == true
+    local m = (opts.yaw or opts.pitch or opts.roll)
+        and rotMatrixYPR(opts.yaw, opts.pitch, opts.roll) or nil
+
+    local function toLocal(u, v, w)
+        if axis == "y" then
+            return u, w, -v
+        elseif axis == "x" then
+            return w, v, -u
+        else
+            return u, v, w
+        end
+    end
+
+    local function pt(u, v, w)
+        local lx, ly, lz = toLocal(u, v, w)
+        local rx, ry, rz = applyRot(m, lx, ly, lz)
+        return { cx + rx, cy + ry, cz + rz }
+    end
+
+    -- Ring A at -halfL, Ring B at +halfL.
+    -- Angle runs clockwise around +w so (ringA[i], ringB[i], ringB[j], ringA[j]) faces outward.
+    local ringA, ringB = {}, {}
+    for i = 0, sides - 1 do
+        local ang = phase - (i / sides) * 2 * pi
+        local ca, sa = cos(ang), sin(ang)
+        ringA[i + 1] = pt(ca * rxA, sa * ryA, -halfL)
+        ringB[i + 1] = pt(ca * rxB, sa * ryB,  halfL)
+    end
+
+    for i = 1, sides do
+        local j = (i % sides) + 1
+        self:addQuadSym(ringA[i], ringB[i], ringB[j], ringA[j], ao, mirror)
+    end
+
+    if capA then
+        local cA = pt(0, 0, -halfL)
+        for i = 1, sides do
+            local j = (i % sides) + 1
+            self:addTriSym(cA, ringA[i], ringA[j], ao * 0.92, mirror)
+        end
+    end
+    if capB then
+        local cB = pt(0, 0, halfL)
+        for i = 1, sides do
+            local j = (i % sides) + 1
+            self:addTriSym(cB, ringB[j], ringB[i], ao * 0.86, mirror)
+        end
+    end
+end
+
+--- Add a lofted hull along Z from ordered cross-section stations.
+--- Each station is `{ z, x, y, yOff?, chine? }` ordered from fore (-Z) to aft (+Z).
+--- Uses an 8-point chined naval/sci-fi cross-section for crisp armored hulls!
+function MeshBuilder:addChinedLoft(stations, opts)
+    opts = opts or {}
+    local ao = opts.ao or 0.90
+    local closeFore = opts.closeFore ~= false
+    local closeAft = opts.closeAft ~= false
+    local rings = {}
+
+    for idx, st in ipairs(stations) do
+        local z = st.z
+        local bx = st.x or st.beam or 1.0
+        local by = st.y or st.height or 0.5
+        local yOff = st.yOff or 0.0
+        local topW = st.topW or 0.58
+        local botW = st.botW or 0.62
+        local chineY = st.chineY or 0.15
+        local chineBotY = st.chineBotY or -0.25
+        -- 8 points clockwise looking from +Z
+        rings[idx] = {
+            { -bx * topW, yOff + by,            z }, -- 1 top port
+            {  bx * topW, yOff + by,            z }, -- 2 top stbd
+            {  bx,        yOff + by * chineY,   z }, -- 3 upper chine stbd
+            {  bx * 0.96, yOff + by * chineBotY, z }, -- 4 lower chine stbd
+            {  bx * botW, yOff - by,            z }, -- 5 bottom stbd
+            { -bx * botW, yOff - by,            z }, -- 6 bottom port
+            { -bx * 0.96, yOff + by * chineBotY, z }, -- 7 lower chine port
+            { -bx,        yOff + by * chineY,   z }, -- 8 upper chine port
+        }
+    end
+
+    for s = 1, #rings - 1 do
+        local a, b = rings[s], rings[s + 1]
+        local segAO = stations[s].ao or ao
+        for i = 1, 8 do
+            local j = (i % 8) + 1
+            self:addQuad(a[i], b[i], b[j], a[j], segAO)
+        end
+    end
+
+    if closeFore and #rings > 0 then
+        local st = stations[1]
+        local fc = { 0, st.yOff or 0, st.z }
+        local r = rings[1]
+        for i = 1, 8 do
+            local j = (i % 8) + 1
+            self:addTri(fc, r[i], r[j], (st.ao or ao) * 0.92)
+        end
+    end
+    if closeAft and #rings > 0 then
+        local st = stations[#stations]
+        local ac = { 0, st.yOff or 0, st.z }
+        local r = rings[#rings]
+        for i = 1, 8 do
+            local j = (i % 8) + 1
+            self:addTri(ac, r[j], r[i], (st.ao or ao) * 0.78)
+        end
+    end
+end
+
+--- Add a swept sci-fi wing / stabilizer fin (optionally mirrored across X).
+--- `spec` = { rootX, rootY, rootZ, span, rootChord, tipChord, rootThick, tipThick,
+---            sweepZ, dihedralY, side, ao, mirror }
+function MeshBuilder:addWing(spec)
+    local side = spec.side or 1
+    local rx = (spec.rootX or 0.5) * side
+    local ry = spec.rootY or 0.0
+    local rz = spec.rootZ or 0.0
+    local span = (spec.span or 1.5) * side
+    local rc = (spec.rootChord or 1.4) * 0.5
+    local tc = (spec.tipChord or 0.5) * 0.5
+    local rt = (spec.rootThick or 0.14) * 0.5
+    local tt = (spec.tipThick or 0.05) * 0.5
+    local sweep = spec.sweepZ or 0.6 -- positive sweeps aft (+Z), negative sweeps forward (-Z)
+    local dih = spec.dihedralY or 0.0
+    local ao = spec.ao or 0.88
+    local mirror = spec.mirror == true
+
+    local tx = rx + span
+    local ty = ry + dih
+    local tz = rz + sweep
+
+    -- Build with right-side (+X) winding, flip if side < 0
+    local rFT = { rx, ry + rt, rz - rc }
+    local rFB = { rx, ry - rt, rz - rc }
+    local rAT = { rx, ry + rt, rz + rc }
+    local rAB = { rx, ry - rt, rz + rc }
+
+    local tFT = { tx, ty + tt, tz - tc }
+    local tFB = { tx, ty - tt, tz - tc }
+    local tAT = { tx, ty + tt, tz + tc }
+    local tAB = { tx, ty - tt, tz + tc }
+
+    local function emitWing(s, aFT, aFB, aAT, aAB, bFT, bFB, bAT, bAB)
+        if s >= 0 then
+            -- Top (+Y)
+            self:addQuad(aFT, aAT, bAT, bFT, ao * 1.02)
+            -- Bottom (-Y)
+            self:addQuad(aFB, bFB, bAB, aAB, ao * 0.84)
+            -- Leading edge (-Z)
+            self:addQuad(aFT, bFT, bFB, aFB, ao * 0.96)
+            -- Trailing edge (+Z)
+            self:addQuad(bAT, aAT, aAB, bAB, ao * 0.82)
+            -- Wingtip (+X)
+            self:addQuad(bFT, bAT, bAB, bFB, ao * 0.90)
+            -- Root (-X)
+            self:addQuad(aAT, aFT, aFB, aAB, ao * 0.72)
+        else
+            -- Mirror across X reverses orientation
+            self:addQuad(aFT, bFT, bAT, aAT, ao * 1.02)
+            self:addQuad(aFB, aAB, bAB, bFB, ao * 0.84)
+            self:addQuad(aFT, aFB, bFB, bFT, ao * 0.96)
+            self:addQuad(bAT, bAB, aAB, aAT, ao * 0.82)
+            self:addQuad(bFT, bFB, bAB, bAT, ao * 0.90)
+            self:addQuad(aAT, aAB, aFB, aFT, ao * 0.72)
+        end
+    end
+
+    emitWing(side, rFT, rFB, rAT, rAB, tFT, tFB, tAT, tAB)
+    if mirror then
+        local function mx(p) return { -p[1], p[2], p[3] } end
+        emitWing(-side,
+            mx(rFT), mx(rFB), mx(rAT), mx(rAB),
+            mx(tFT), mx(tFB), mx(tAT), mx(tAB))
+    end
+end
+
+--- Add a strut / girder beam connecting arbitrary 3D points `p1` and `p2`.
+function MeshBuilder:addStrut(p1, p2, radius, opts)
+    opts = opts or {}
+    local dx, dy, dz = p2[1] - p1[1], p2[2] - p1[2], p2[3] - p1[3]
+    local len = sqrt(dx * dx + dy * dy + dz * dz)
+    if len <= 1e-6 then return end
+    local wx, wy, wz = dx / len, dy / len, dz / len
+    -- Pick an orthonormal basis (u, v, w)
+    local upx, upy, upz = 0, 1, 0
+    if math.abs(wy) > 0.92 then upx, upy, upz = 1, 0, 0 end
+    local ux, uy, uz = normalize3(cross3(upx, upy, upz, wx, wy, wz))
+    local vx, vy, vz = normalize3(cross3(wx, wy, wz, ux, uy, uz))
+
+    local sides = max(3, opts.sides or 4)
+    local r = radius or 0.08
+    local ao = opts.ao or 0.72
+    local mirror = opts.mirror == true
+    local phase = opts.phase or (pi / sides)
+
+    local ringA, ringB = {}, {}
+    for i = 0, sides - 1 do
+        local ang = phase - (i / sides) * 2 * pi
+        local ca, sa = cos(ang) * r, sin(ang) * r
+        local ox = ux * ca + vx * sa
+        local oy = uy * ca + vy * sa
+        local oz = uz * ca + vz * sa
+        ringA[i + 1] = { p1[1] + ox, p1[2] + oy, p1[3] + oz }
+        ringB[i + 1] = { p2[1] + ox, p2[2] + oy, p2[3] + oz }
+    end
+
+    for i = 1, sides do
+        local j = (i % sides) + 1
+        self:addQuadSym(ringA[i], ringB[i], ringB[j], ringA[j], ao, mirror)
+    end
+    if opts.caps ~= false then
+        for i = 1, sides do
+            local j = (i % sides) + 1
+            self:addTriSym(p1, ringA[i], ringA[j], ao * 0.85, mirror)
+            self:addTriSym(p2, ringB[j], ringB[i], ao * 0.85, mirror)
+        end
+    end
+end
+
+--- Add a faceted torus or partial arc ring (for stations, jump gates, broken wreck rings).
+--- `axis` = "y" (ring lies in XZ plane, default) or "z" (ring lies in XY plane, like jump gates).
+function MeshBuilder:addTorus(center, majorR, minorRx, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local minorRy = opts.minorRy or minorRx
+    local ringSegs = max(6, opts.ringSegs or 24)
+    local tubeSegs = max(4, opts.tubeSegs or 6)
+    local axis = opts.axis or "y"
+    local arcStart = opts.arcStart or 0
+    local arcEnd = opts.arcEnd or (2 * pi)
+    local fullLoop = math.abs((arcEnd - arcStart) - 2 * pi) < 1e-4
+    local ao = opts.ao or 0.88
+    local tubePhase = opts.tubePhase or (pi / tubeSegs)
+
+    local rings = {}
+    local steps = fullLoop and ringSegs or (ringSegs + 1)
+    for i = 0, ringSegs do
+        if fullLoop and i == ringSegs then break end
+        local t = i / ringSegs
+        local u = arcStart + t * (arcEnd - arcStart)
+        local cu, su = cos(u), sin(u)
+        local ring = {}
+        for j = 0, tubeSegs - 1 do
+            local v = tubePhase + (j / tubeSegs) * 2 * pi
+            local cv, sv = cos(v), sin(v)
+            local px, py, pz
+            if axis == "z" then
+                -- Ring in XY plane around Z axis
+                px = cx + (majorR + minorRx * cv) * cu
+                py = cy + (majorR + minorRx * cv) * su
+                pz = cz + minorRy * sv
+            else
+                -- Ring in XZ plane around Y axis
+                px = cx + (majorR + minorRx * cv) * cu
+                py = cy + minorRy * sv
+                pz = cz + (majorR + minorRx * cv) * su
+            end
+            ring[j + 1] = { px, py, pz }
+        end
+        rings[i + 1] = ring
+    end
+
+    local numRings = #rings
+    local segCount = fullLoop and numRings or (numRings - 1)
+    for i = 1, segCount do
+        local a = rings[i]
+        local b = rings[(i % numRings) + 1]
+        for j = 1, tubeSegs do
+            local jn = (j % tubeSegs) + 1
+            if axis == "z" then
+                self:addQuad(a[j], b[j], b[jn], a[jn], ao)
+            else
+                self:addQuad(a[j], a[jn], b[jn], b[j], ao)
+            end
+        end
+    end
+
+    -- Cap ends when building a partial/broken arc (e.g. shattered station wreck ring!)
+    if not fullLoop and numRings >= 2 then
+        local function capRing(ring, u, flip)
+            local cu, su = cos(u), sin(u)
+            local c
+            if axis == "z" then
+                c = { cx + majorR * cu, cy + majorR * su, cz }
+            else
+                c = { cx + majorR * cu, cy, cz + majorR * su }
+            end
+            for j = 1, tubeSegs do
+                local jn = (j % tubeSegs) + 1
+                if flip then
+                    self:addTri(c, ring[jn], ring[j], ao * 0.55)
+                else
+                    self:addTri(c, ring[j], ring[jn], ao * 0.55)
+                end
+            end
+        end
+        capRing(rings[1], arcStart, axis == "z")
+        capRing(rings[numRings], arcEnd, axis ~= "z")
+    end
+end
+
+--- Add a flared thruster engine bell pointing aft (+Z) with darkened interior nozzle recess.
+function MeshBuilder:addEngineBell(center, rBase, rTip, length, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local sides = opts.sides or 8
+    local ao = opts.ao or 0.74
+    local mirror = opts.mirror == true
+
+    -- Outer nozzle shroud (tapers slightly outward toward +Z exhaust lip)
+    self:addPrism({ cx, cy, cz }, length, {
+        radiusA = rBase,
+        radiusB = rTip,
+        sides = sides,
+        axis = "z",
+        ao = ao,
+        capA = true,
+        capB = false,
+        mirror = mirror,
+    })
+    -- Recessed dark inner throat disc slightly inside the exhaust exit
+    self:addPrism({ cx, cy, cz + length * 0.36 }, length * 0.12, {
+        radiusA = rTip * 0.78,
+        radiusB = rTip * 0.78,
+        sides = sides,
+        axis = "z",
+        ao = 0.28,
+        capA = false,
+        capB = true,
+        mirror = mirror,
+    })
+end
+
+--- Add a parabolic radar/sensor dish (pointing along `axis`, default "+y" or "-z").
+function MeshBuilder:addDish(center, radius, depth, opts)
+    opts = opts or {}
+    local cx, cy, cz = center[1], center[2], center[3]
+    local sides = max(6, opts.sides or 10)
+    local axis = opts.axis or "y"
+    local ao = opts.ao or 0.88
+    local mirror = opts.mirror == true
+
+    -- Outer dish bowl (2 concentric tiers)
+    self:addPrism({ cx, cy, cz }, depth * 0.5, {
+        radiusA = radius * 0.28,
+        radiusB = radius * 0.72,
+        sides = sides,
+        axis = axis,
+        ao = ao,
+        mirror = mirror,
+    })
+    local ox, oy, oz = 0, 0, 0
+    if axis == "y" then oy = depth * 0.45
+    elseif axis == "z" then oz = -depth * 0.45
+    else ox = depth * 0.45 end
+    self:addPrism({ cx + ox, cy + oy, cz + oz }, depth * 0.4, {
+        radiusA = radius * 0.72,
+        radiusB = radius,
+        sides = sides,
+        axis = axis,
+        ao = ao * 0.94,
+        capB = false,
+        mirror = mirror,
+    })
+    -- Feed horn spike
+    self:addPrism({ cx + ox * 1.4, cy + oy * 1.4, cz + oz * 1.4 }, depth * 0.9, {
+        radiusA = radius * 0.08,
+        radiusB = radius * 0.04,
+        sides = 6,
+        axis = axis,
+        ao = ao * 0.75,
+        mirror = mirror,
+    })
+end
+
+-------------------------------------------------------------------------------
+-- Material helpers (safe in headless tests when Materials is stubbed)
+
+--- Create a `Materials.Metal` instance with optional safe hull paint markings.
+--- Note: `paintScale` is clamped >= 0.5 so `metal.glsl`'s `1.0 / paintScale`
+--- never divides by zero.
+---@param paintColor table|nil { r, g, b, weight? }
+---@param paintAttrib table|nil { gloss?, scale?, shape?, phase? }
+---@return Material
+function MeshBuilder.metalMaterial(paintColor, paintAttrib)
+    local Materials = require("Shared.Registries.Materials")
+    local mat = Materials.Metal and Materials.Metal:instance()
+        or Materials.DebugColor:instance()
+    if mat and mat.params and paintColor then
+        local p = mat:params()
+        if p and p.paintColor and p.paintAttrib then
+            local a = paintAttrib or {}
+            p.paintAttrib.x = a[1] or 0.18
+            p.paintAttrib.y = max(0.5, a[2] or 2.2)
+            p.paintAttrib.z = a[3] or 0.45
+            p.paintAttrib.w = a[4] or 0.0
+            p.paintColor.x = paintColor[1] or 0.5
+            p.paintColor.y = paintColor[2] or 0.65
+            p.paintColor.z = paintColor[3] or 0.85
+            p.paintColor.w = paintColor[4] or 0.65
+            mat:commit()
+        end
+    end
+    return mat
+end
+
+--- Create an unlit emissive accent material (`Materials.DebugColor`).
+---@param r number
+---@param g number
+---@param b number
+---@return Material
+function MeshBuilder.emissiveMaterial(r, g, b)
+    local Materials = require("Shared.Registries.Materials")
+    local mat = Materials.DebugColor:instance()
+    if mat and mat.params then
+        local c = mat:params().color
+        if c then
+            c.x, c.y, c.z = r or 0.3, g or 0.85, b or 1.0
+            mat:commit()
+        end
+    end
+    return mat
+end
+
+--- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes.
+---@param entries table[] list of `{ mesh = Mesh|MeshBuilder, material = Material }`
+---@return MeshWithMaterial[]
+function MeshBuilder.assemble(entries)
+    local out = {}
+    for _, e in ipairs(entries) do
+        local m = e.mesh
+        if m and m.getMesh then m = m:getMesh() end
+        if m and m:getVertexCount() > 0 and e.material then
+            out[#out + 1] = { mesh = m, material = e.material }
+        end
+    end
+    return out
+end
+
+return MeshBuilder

@@ -6,80 +6,23 @@ local NavigationComponents = require("Modules.Navigation.Components")
 local NavigationEntities = require("Modules.Navigation.Entities")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 
+local PropModels = require("Shared.Gen.Models.PropModels")
+
 --- Builds the jump gates of the played star system: one per link of its
 --- galaxy node, gathered at one or two of the system's points of interest.
 ---
---- The model is a placeholder: a metal ring with a thin glowing ring on its
---- inner edge and four clamps, built here from a unit torus (ring radius 1,
---- in the XY plane, so ships fly through it along Z). The ring is turned to
---- face the direction of the system it leads to.
+--- The model is built at unit ring radius (1.0 in the XY plane, so ships fly
+--- through it along Z) with faceted structural rings, 8 radial pylons, 4 outer
+--- projector arms, dual inner field rings, and approach chevron beacons. The
+--- ring is turned to face the direction of the system it leads to.
 ---@class JumpGateGenerator
 local JumpGateGenerator = {}
-
-local RING_TUBE = 0.08        -- the metal ring's tube radius (ring radius 1)
-local GLOW_TUBE = 0.02        -- the glow ring's tube radius
-local RING_SEGMENTS = 64      -- around the ring
-local TUBE_SEGMENTS = 12      -- around the tube
-local GLOW_COLOR = { 0.35, 0.85, 1.0 }
-
---- Add a torus around the Z axis to `mesh`: ring radius `R`, tube radius `r`.
----@param mesh Mesh
-local function addTorus(mesh, R, r, ringSegments, tubeSegments)
-    local base = mesh:getVertexCount()
-    for i = 0, ringSegments do
-        local u = (i / ringSegments) * 2 * math.pi
-        local cu, su = math.cos(u), math.sin(u)
-        for j = 0, tubeSegments do
-            local v = (j / tubeSegments) * 2 * math.pi
-            local cv, sv = math.cos(v), math.sin(v)
-            local nx, ny, nz = cv * cu, cv * su, sv
-            mesh:addVertex(R * cu + r * nx, R * su + r * ny, r * nz, nx, ny, nz,
-                i / ringSegments, j / tubeSegments)
-        end
-    end
-    -- Quads in increasing u then v: their normal is du × dv, which points out
-    -- of the tube (the winding Mesh's own planes use).
-    local stride = tubeSegments + 1
-    for i = 0, ringSegments - 1 do
-        for j = 0, tubeSegments - 1 do
-            local a = base + i * stride + j
-            mesh:addQuad(a, a + stride, a + stride + 1, a + 1)
-        end
-    end
-end
-
---- Four blocks on the ring, like the clamps of a frame.
----@param mesh Mesh
-local function addClamps(mesh)
-    for k = 0, 3 do
-        local angle = k * math.pi / 2 + math.pi / 4
-        local clamp = Mesh.Box(2)
-        clamp:scale(0.07, 0.16, 0.14)
-        clamp:translate(1.0, 0, 0)
-        clamp:rotateZ(angle)
-        mesh:addMesh(clamp)
-    end
-end
 
 --- The placeholder gate model, at unit size.
 ---@return MeshWithMaterial[] meshes
 ---@return Mesh frame the metal frame (for the physics shape)
 function JumpGateGenerator:createModel()
-    local frame = Mesh.Create()
-    addTorus(frame, 1.0, RING_TUBE, RING_SEGMENTS, TUBE_SEGMENTS)
-    addClamps(frame)
-
-    local glow = Mesh.Create()
-    addTorus(glow, 1.0 - RING_TUBE, GLOW_TUBE, RING_SEGMENTS, 6)
-    local glowMaterial = Materials.DebugColor:instance()
-    local color = glowMaterial:params().color
-    color.x, color.y, color.z = GLOW_COLOR[1], GLOW_COLOR[2], GLOW_COLOR[3]
-    glowMaterial:commit()
-
-    return {
-        { mesh = frame, material = Materials.Metal:instance() },
-        { mesh = glow,  material = glowMaterial },
-    }, frame
+    return PropModels.buildJumpGateModel()
 end
 
 --- What a point of interest is and how big, for placing gates around it.

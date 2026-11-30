@@ -50,6 +50,9 @@ function TargetGenerator:create(seed, config)
     }
     local entity = ShipGenerator:create(seed, shipType, {
         hull = config.hull,
+        role = config.role,
+        archetype = config.archetype,
+        faction = config.faction or config.team,
         position = config.position,
         scale = config.scale,
         rotation = config.rotation,

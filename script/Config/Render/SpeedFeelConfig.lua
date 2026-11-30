@@ -46,16 +46,16 @@ Config.render.speedFeel = {
         boost  = 0.5,
         travel = 0.9,
     },
-    -- Chromatic aberration: added to the post setting's strength (capped at
-    -- 1), and it widens the colour split towards the edges
+    -- Chromatic aberration: disabled during travel drive (warp uses pure
+    -- metric lensing & vignette distortion without RGB splitting)
     aberration = {
         boosting = 0.8,
-        travel   = 0.8,
+        travel   = 0.0,
     },
     -- A round vignette on top of the post setting's (0..1, 1 = black edges)
     vignette = {
         boost  = 0.25,
-        travel = 0.45,
+        travel = 0.32,
     },
     -- The travel drive overlay (filter/traveldrive.glsl): ring + star streaks
     travelDrive = {

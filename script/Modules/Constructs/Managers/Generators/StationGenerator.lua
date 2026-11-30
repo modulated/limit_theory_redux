@@ -3,10 +3,8 @@ local SpaceStationEntity = require('Modules.Constructs.Entities.SpaceStationEnti
 local StationComponents = require("Modules.Constructs.Components")
 local Physics = require("Modules.Physics.Components")
 
--- Legacy Generator Imports
-local GenerateStationOld = require('Shared.Gen.StationOld')
-
-local Materials = require("Shared.Registries.Materials")
+-- Model Generator
+local StationModels = require('Shared.Gen.Models.StationModels')
 
 ---@class StationGenerator
 ---@overload fun(): StationGenerator
@@ -14,21 +12,24 @@ local StationGenerator = Class("StationGenerator", function()
     -- Station generator initialization
 end)
 
----Generate station mesh
+---Generate station model bundle
 ---@param seed integer
----@return Mesh
-local function generateStationMesh(seed)
+---@param config StationGenConfig|nil
+---@return table { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string }
+local function generateStationModel(seed, config)
     Log.Debug("@@@ StationGenerator:(create) - seed = %s", seed)
 
     Profiler.Begin('Gen.Station')
-    local result = GenerateStationOld(seed)
+    local result = StationModels.generate(seed, config)
     Profiler.End()
 
     return result
 end
 
 ---@class StationGenConfig
+---@field archetype string|nil "tradeHub"|"refinery"|"shipyard"|"outpost"|"hideout"
 ---@field material Material|nil
+---@field paintColor table|nil
 ---@field position Position|nil
 ---@field scale number|nil
 ---@field rotation Quat|nil
@@ -36,21 +37,16 @@ end
 
 ---Create a Station with automatic mesh generation
 ---@param seed integer
----@param config StationGenConfig|nil Configuration {material, stationType, position, scale, rotation, isKinematic}
+---@param config StationGenConfig|nil Configuration {archetype, material, position, scale, rotation, isKinematic}
 ---@param stats StationStats|nil
 ---@return Entity
 function StationGenerator:createStation(seed, config, stats)
     config = config or {}
 
-    -- Generate mesh
-    local mesh = generateStationMesh(seed)
-    mesh:computeNormals()
-    mesh:computeAO(0.3 * mesh:getRadius())
-
-    -- Get or create material
-    local material = config.material or (Materials.Metal and Materials.Metal:instance())
-
-    local meshes = { { mesh = mesh, material = material } }
+    -- Generate multi-mesh station model (metallic structure + emissive bays/beacons)
+    local model = generateStationModel(seed, config)
+    local mesh = model.mesh
+    local meshes = model.meshes
 
     -- Create entity
     local entity = SpaceStationEntity(seed, meshes, stats)

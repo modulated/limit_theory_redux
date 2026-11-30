@@ -26,21 +26,14 @@ local function cfg()
     return Config.game.loot
 end
 
-local model -- built once: a small box in a bright, flat colour
+local model -- built once: chamfered octagonal cargo canister with beacon bands
 
 --- The canister's look: built on first use (the engine must be up).
 ---@return MeshWithMaterial[]
 local function canisterModel()
     if model then return model end
-    local Materials = require("Shared.Registries.Materials")
-    local mesh = Mesh.Box(2)
-    mesh:scale(1.0, 0.6, 0.6)
-    local material = Materials.DebugColor:instance()
-    local color = material:params().color
-    local c = cfg().color
-    color.x, color.y, color.z = c[1], c[2], c[3]
-    material:commit()
-    model = { { mesh = mesh, material = material } }
+    local PropModels = require("Shared.Gen.Models.PropModels")
+    model = PropModels.getLootCanisterModel(cfg().color)
     return model
 end
 

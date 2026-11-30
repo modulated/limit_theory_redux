@@ -632,7 +632,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls (size and mass)
 ---@param seed integer
-function Meridian:createPlayerShip(position, shipType, hullIdx, seed)
+function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     local flightCfg = Config.game.shipFlight
     local hullCfg = Config.game.shipHulls
 
@@ -652,6 +652,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed)
                 position = position,
                 scale = hullCfg.scale[hullIdx],
                 isKinematic = false,
+                archetype = archetype,
                 -- The Legacy basic and capital generators size the hull by its
                 -- index; the fighter's has its own size
                 hull = shipType ~= Enums.ShipType.Fighter and hullIdx or nil,
@@ -795,7 +796,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls
 ---@param seed integer
-function Meridian:replacePlayerShip(shipType, hullIdx, seed)
+function Meridian:replacePlayerShip(shipType, hullIdx, seed, archetype)
     local oldBody = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local position = oldBody:getPos()
     -- The orbit camera goes back to following the ship (the new one)
@@ -803,7 +804,7 @@ function Meridian:replacePlayerShip(shipType, hullIdx, seed)
         self.player:setOrbitTarget(nil)
     end
     self.constructManager:destroy(self.playerShipHandle)
-    self:createPlayerShip(Position(position.x, position.y, position.z), shipType, hullIdx, seed)
+    self:createPlayerShip(Position(position.x, position.y, position.z), shipType, hullIdx, seed, archetype)
     self.player:setShip(self.playerShip)
 end
 
@@ -830,6 +831,7 @@ function Meridian:spawnStations()
         )
 
         local station = StationGenerator:createStation(self.rng:get31(), {
+            archetype = (i == 1) and "tradeHub" or nil,
             position = stationPos,
             scale = cfg.stationScale,
             isKinematic = true,
@@ -879,6 +881,7 @@ end
 function Meridian:buildPlayerStation(record)
     local p = record.position
     local station = StationGenerator:createStation(1000003 * record.id + 17, {
+        archetype = "outpost",
         position = Position(p.x, p.y, p.z),
         scale = self.cfg.stationScale * (Config.game.outposts.scale or 0.8),
         isKinematic = true,

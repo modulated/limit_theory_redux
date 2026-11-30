@@ -1,31 +1,23 @@
----Layered capital hull mesh generator (Enums.ShipGeneration.LayeredCapital).
----From a seed plus a recipe it builds the tapered core hull, stacked deck
----layers and bilateral structural mount sockets, then returns
----{mesh, sockets, generator}. The sockets are the contract
----HullMountDiscovery validates against when placing mounts. Deterministic:
----each recipe section draws from its own child RNG stream.
+---Layered hull mesh generator (Enums.ShipGeneration.LayeredCapital).
+---From a seed plus a recipe it builds an archetype-appropriate sci-fi hull
+---(via Shared.Gen.Models.ShipModels), bilateral structural mount sockets, and
+---emissive accent meshes, then returns {mesh, meshes, sockets, engines,
+---generator}. The sockets are the contract HullMountDiscovery validates
+---against when placing mounts. Deterministic: each recipe section draws from
+---its own child RNG stream.
 ---@class CapitalHullGenerator
 local CapitalHullGenerator = {}
 
+local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
+local ShipModels = require("Shared.Gen.Models.ShipModels")
+
 local GENERATOR_ID = Enums.ShipGeneration.LayeredCapital
-local GENERATOR_VERSION = 1
+local GENERATOR_VERSION = 2
 local MountZone = Enums.Weapon.MountZone
 local MountSide = Enums.Weapon.MountSide
 local MountSurfaceBand = Enums.Weapon.MountSurfaceBand
 local MountId = Enums.Weapon.MountId
 local MountPairId = Enums.Weapon.MountPairId
-
-local DEFAULT_PROFILE = {
-    { z = 0.00, beam = 0.24, height = 0.28 },
-    { z = 0.12, beam = 0.56, height = 0.55 },
-    { z = 0.25, beam = 0.82, height = 0.78 },
-    { z = 0.40, beam = 0.96, height = 0.92 },
-    { z = 0.55, beam = 1.00, height = 1.00 },
-    { z = 0.70, beam = 0.96, height = 0.92 },
-    { z = 0.82, beam = 0.82, height = 0.78 },
-    { z = 0.94, beam = 0.56, height = 0.55 },
-    { z = 1.00, beam = 0.22, height = 0.26 },
-}
 
 local DEFAULT_SOCKETS = {
     { pairId = "fore_top", zone = MountZone.Fore, surfaceBand = MountSurfaceBand.Top },
@@ -136,126 +128,6 @@ local function childRng(master)
     return child
 end
 
-local function sampleProfile(profile, normalizedZ)
-    if #profile == 0 then
-        profile = DEFAULT_PROFILE
-    end
-    if normalizedZ <= profile[1].z then
-        return profile[1].beam, profile[1].height
-    end
-    for index = 2, #profile do
-        local previous = profile[index - 1]
-        local current = profile[index]
-        if normalizedZ <= current.z then
-            local span = math.max(current.z - previous.z, 0.000001)
-            local factor = (normalizedZ - previous.z) / span
-            return previous.beam + (current.beam - previous.beam) * factor,
-                previous.height + (current.height - previous.height) * factor
-        end
-    end
-    local last = profile[#profile]
-    return last.beam, last.height
-end
-
-local function addVertex(mesh, x, y, z, u, v)
-    local index = mesh:getVertexCount()
-    mesh:addVertex(x, y, z, 1, 0, 0, u or 0, v or 0)
-    return index
-end
-
-local function addTaperedBox(mesh, center, halfX, halfY, halfZ, aftScale, foreScale)
-    local first = mesh:getVertexCount()
-    aftScale = aftScale or 1
-    foreScale = foreScale or 1
-
-    local aftX = halfX * aftScale
-    local aftY = halfY * aftScale
-    local foreX = halfX * foreScale
-    local foreY = halfY * foreScale
-    local zAft = center.z - halfZ
-    local zFore = center.z + halfZ
-
-    addVertex(mesh, center.x - aftX, center.y + aftY, zAft)
-    addVertex(mesh, center.x + aftX, center.y + aftY, zAft)
-    addVertex(mesh, center.x - foreX, center.y + foreY, zFore)
-    addVertex(mesh, center.x + foreX, center.y + foreY, zFore)
-    addVertex(mesh, center.x - aftX, center.y - aftY, zAft)
-    addVertex(mesh, center.x + aftX, center.y - aftY, zAft)
-    addVertex(mesh, center.x - foreX, center.y - foreY, zFore)
-    addVertex(mesh, center.x + foreX, center.y - foreY, zFore)
-
-    -- top, bottom, aft, fore, port, starboard
-    mesh:addTri(first + 0, first + 2, first + 3)
-    mesh:addTri(first + 0, first + 3, first + 1)
-    mesh:addTri(first + 4, first + 5, first + 7)
-    mesh:addTri(first + 4, first + 7, first + 6)
-    mesh:addTri(first + 0, first + 1, first + 5)
-    mesh:addTri(first + 0, first + 5, first + 4)
-    mesh:addTri(first + 2, first + 6, first + 7)
-    mesh:addTri(first + 2, first + 7, first + 3)
-    mesh:addTri(first + 0, first + 4, first + 6)
-    mesh:addTri(first + 0, first + 6, first + 2)
-    mesh:addTri(first + 1, first + 3, first + 7)
-    mesh:addTri(first + 1, first + 7, first + 5)
-end
-
-local function addCoreHull(mesh, dimensions, frame, rng)
-    local stations = math.floor(bounded(frame.stations, 5, 17, 9))
-    local slices = math.floor(bounded(frame.slices, 8, 32, 12))
-    local variation = bounded(frame.variation, 0, 0.30, 0.08)
-    local profile = frame.profile or DEFAULT_PROFILE
-    local length = dimensions.length
-    local beam = dimensions.beam
-    local height = dimensions.height
-    local rings = {}
-
-    for station = 1, stations do
-        local normalizedZ = (station - 1) / (stations - 1)
-        local beamFactor, heightFactor = sampleProfile(profile, normalizedZ)
-        local jitter = (station == 1 or station == stations)
-            and 1
-            or 1 + rng:getUniformRange(-variation, variation)
-        local ring = {}
-        local z = (normalizedZ - 0.5) * length
-        local ringBeam = math.max(beam * beamFactor * jitter, beam * 0.04)
-        local ringHeight = math.max(height * heightFactor * jitter, height * 0.04)
-
-        for slice = 0, slices - 1 do
-            local angle = (2 * math.pi * slice) / slices
-            local x = 0.5 * ringBeam * math.cos(angle)
-            local y = 0.5 * ringHeight * math.sin(angle)
-            ring[slice + 1] = addVertex(mesh, x, y, z,
-                slice / slices,
-                normalizedZ)
-        end
-        rings[station] = ring
-    end
-
-    for station = 1, stations - 1 do
-        local current = rings[station]
-        local nextRing = rings[station + 1]
-        for slice = 1, slices do
-            local nextSlice = slice == slices and 1 or slice + 1
-            local a = current[slice]
-            local b = current[nextSlice]
-            local c = nextRing[nextSlice]
-            local d = nextRing[slice]
-            mesh:addTri(a, b, c)
-            mesh:addTri(a, c, d)
-        end
-    end
-
-    local aftCenter = addVertex(mesh, 0, 0, -0.5 * length)
-    local foreCenter = addVertex(mesh, 0, 0, 0.5 * length)
-    local aftRing = rings[1]
-    local foreRing = rings[stations]
-    for slice = 1, slices do
-        local nextSlice = slice == slices and 1 or slice + 1
-        mesh:addTri(aftCenter, aftRing[nextSlice], aftRing[slice])
-        mesh:addTri(foreCenter, foreRing[slice], foreRing[nextSlice])
-    end
-end
-
 local function normalForSurface(surfaceBand, sideSign)
     if surfaceBand == MountSurfaceBand.Bottom
         or surfaceBand == MountSurfaceBand.Ventral
@@ -268,11 +140,12 @@ local function normalForSurface(surfaceBand, sideSign)
     return Vec3f(0, 1, 0)
 end
 
-local function addStructuralSockets(mesh, dimensions, mountDecks)
+--- Add bilateral weapon mount pads into `hull` and return structural socket
+--- records whose `localPosition` lies strictly on a matching pad triangle.
+local function addStructuralSockets(hull, dimensions, mountDecks)
     local sockets = {}
     local layout = mountDecks.sockets or DEFAULT_SOCKETS
     local halfBeam = dimensions.beam * 0.5
-    local halfHeight = dimensions.height * 0.5
 
     for index, descriptor in ipairs(layout) do
         local surfaceBand = descriptor.surfaceBand or MountSurfaceBand.Top
@@ -303,30 +176,44 @@ local function addStructuralSockets(mesh, dimensions, mountDecks)
             centerY = dimensions.height * (descriptor.yFactor or 0.30)
         end
 
+        -- Use a uniform pad scale (sF == sA) so the mounting face is strictly
+        -- planar and perpendicular to `normalForSurface`, satisfying
+        -- HullMountDiscovery's `pointOnTriangle` check with zero error.
+        local padScale = descriptor.foreScale or descriptor.aftScale or 0.96
+
         for _, side in ipairs({ MountSide.Port, MountSide.Starboard }) do
             local sideSign = side == MountSide.Port and -1 or 1
             local x = sideSign * centerX
-            addTaperedBox(
-                mesh,
-                { x = x, y = centerY, z = z },
-                halfX,
-                halfY,
-                halfZ,
-                descriptor.aftScale or 0.96,
-                descriptor.foreScale or 0.96)
+
+            -- Structural socket pad at z (validated by HullMountDiscovery)
+            hull:addBox({ x, centerY, z }, { halfX, halfY, halfZ }, {
+                foreScale = padScale,
+                aftScale = padScale,
+                ao = 0.84,
+            })
+
+            -- Visual hardpoint collar at -z (where WeaponBattery:syncTurretTransforms
+            -- places the rendered turret via RigidBodyComponent:toWorldScaled)
+            if math.abs(z) > 0.05 then
+                hull:addBox({ x, centerY, -z }, { halfX * 0.95, halfY * 0.95, halfZ * 0.95 }, {
+                    foreScale = padScale,
+                    aftScale = padScale,
+                    ao = 0.82,
+                })
+            end
 
             local normal = normalForSurface(surfaceBand, sideSign)
             local surfaceX = x
             local surfaceY = centerY
             if surfaceBand == MountSurfaceBand.Side then
-                surfaceX = x + sideSign * halfX * (descriptor.foreScale or 0.96)
+                surfaceX = x + sideSign * halfX * padScale
             elseif surfaceBand == MountSurfaceBand.Bottom
                 or surfaceBand == MountSurfaceBand.Ventral
                 or surfaceBand == MountSurfaceBand.Underside
             then
-                surfaceY = centerY - halfY * (descriptor.aftScale or 0.96)
+                surfaceY = centerY - halfY * padScale
             else
-                surfaceY = centerY + halfY * (descriptor.foreScale or 0.96)
+                surfaceY = centerY + halfY * padScale
             end
 
             local footprint = descriptor.footprintRadius
@@ -356,157 +243,31 @@ local function addStructuralSockets(mesh, dimensions, mountDecks)
     return sockets
 end
 
-local function addLayeredStructure(mesh, dimensions, layers, rng)
-    local length = dimensions.length
-    local beam = dimensions.beam
-    local height = dimensions.height
-    local detailDensity = bounded(layers.detailDensity, 0, 1, 0.15)
-    local variation = bounded(layers.variation, 0, 0.20, 0.08)
-
-    addTaperedBox(
-        mesh,
-        { x = 0, y = height * 0.40, z = length * 0.06 },
-        beam * 0.24,
-        height * 0.18,
-        length * 0.18,
-        0.78,
-        0.92)
-    addTaperedBox(
-        mesh,
-        { x = 0, y = height * 0.66, z = length * 0.10 },
-        beam * 0.16,
-        height * 0.16,
-        length * 0.09,
-        0.72,
-        0.88)
-    addTaperedBox(
-        mesh,
-        { x = 0, y = -height * 0.43, z = -length * 0.04 },
-        beam * 0.22,
-        height * 0.16,
-        length * 0.22,
-        0.90,
-        0.74)
-
-    for _, sideSign in ipairs({ -1, 1 }) do
-        addTaperedBox(
-            mesh,
-            {
-                x = sideSign * beam * 0.40,
-                y = -height * 0.13,
-                z = -length * 0.36,
-            },
-            beam * 0.10,
-            height * 0.15,
-            length * 0.13,
-            0.82,
-            0.68)
-        addTaperedBox(
-            mesh,
-            {
-                x = sideSign * beam * 0.46,
-                y = height * 0.05,
-                z = length * 0.01,
-            },
-            beam * 0.07,
-            height * 0.20,
-            length * 0.27,
-            0.94,
-            0.88)
-    end
-
-    local detailCount = math.floor(detailDensity * 4 + rng:getUniform() * 2)
-    for index = 1, detailCount do
-        local z = rng:getUniformRange(-length * 0.28, length * 0.30)
-        local scale = 1 + rng:getUniformRange(-variation, variation)
-        for _, sideSign in ipairs({ -1, 1 }) do
-            addTaperedBox(
-                mesh,
-                {
-                    x = sideSign * beam * (0.47 + 0.02 * index),
-                    y = height * 0.18,
-                    z = z,
-                },
-                beam * 0.035 * scale,
-                height * 0.07 * scale,
-                length * 0.035 * scale,
-                1,
-                1)
-        end
-    end
-end
-
---- Where the engines are, in the hull's own space (fore is +z, so they fire
---- toward -z): a nozzle at the middle of the core hull's aft cap, and one in
---- the aft face of each of the two stern pods addLayeredStructure builds (at
---- x +-0.40 beam, y -0.13 height, their faces at z -0.49 length). Each is
---- { x, y, z, radius }, the radius what the face it sits in leaves room for.
----
---- A recipe can place them itself, `engines = { { x, y, z, radius } }`, in
---- shares of the hull's beam (x, radius), height (y) and length (z): for
---- a hull shaped otherwise.
----@param dimensions table
----@param frame table
----@param recipe table
----@return table[]
-local function engineNozzles(dimensions, frame, recipe)
-    local length, beam, height = dimensions.length, dimensions.beam, dimensions.height
-    local engines = {}
-    if type(recipe.engines) == "table" and #recipe.engines > 0 then
-        for _, e in ipairs(recipe.engines) do
-            engines[#engines + 1] = {
-                x = (e.x or 0) * beam,
-                y = (e.y or 0) * height,
-                z = (e.z or -0.5) * length,
-                radius = (e.radius or 0.08) * beam,
-            }
-        end
-        return engines
-    end
-    -- The core hull's stern ring (the profile at its aft end)
-    local aftBeam, aftHeight = sampleProfile(frame.profile or DEFAULT_PROFILE, 0)
-    engines[1] = {
-        x = 0, y = 0, z = -0.5 * length,
-        radius = 0.9 * math.min(0.5 * aftBeam * beam, 0.5 * aftHeight * height),
-    }
-    -- The stern pods' aft faces (their boxes' half sizes times the aft taper)
-    for _, sideSign in ipairs({ -1, 1 }) do
-        engines[#engines + 1] = {
-            x = sideSign * beam * 0.40,
-            y = -height * 0.13,
-            z = -length * (0.36 + 0.13),
-            radius = 0.85 * math.min(beam * 0.10 * 0.82, height * 0.15 * 0.82),
-        }
-    end
-    return engines
-end
-
 ---@param seed integer
 ---@param recipe table|nil
----@return table {mesh, generator, sockets, engines}
+---@return table {mesh, meshes, generator, sockets, engines}
 function CapitalHullGenerator:generate(seed, recipe)
     assert(seed ~= nil, "capital hull generation requires a seed")
     recipe = recipe or {}
+    local archetype = recipe.archetype or "capital"
+    local defaults = ShipModels.defaultDimensions(archetype)
     local dimensionsRecipe = recipe.dimensions or {}
     local dimensions = {
-        length = bounded(dimensionsRecipe.length, 2.0, 40.0, 6.0),
-        beam = bounded(dimensionsRecipe.beam, 1.0, 20.0, 2.2),
-        height = bounded(dimensionsRecipe.height, 0.7, 16.0, 1.4),
+        length = bounded(dimensionsRecipe.length, 2.0, 40.0, defaults.length),
+        beam = bounded(dimensionsRecipe.beam, 1.0, 20.0, defaults.beam),
+        height = bounded(dimensionsRecipe.height, 0.7, 16.0, defaults.height),
     }
-    local frame = recipe.frame or {}
-    local layers = recipe.layers or {}
     local mountDecks = recipe.mountDecks or {}
     local master = RNG.Create(seed)
     assert(master, "capital hull generation could not create its master RNG")
     local frameRng = childRng(master)
-    local layerRng = childRng(master)
     local deckRng = childRng(master)
-    local detailRng = childRng(master)
 
-    local mesh = Mesh.Create()
-    addCoreHull(mesh, dimensions, frame, frameRng)
-    addLayeredStructure(mesh, dimensions, layers, layerRng)
-    local sockets = addStructuralSockets(mesh, dimensions, mountDecks)
+    local hull = MeshBuilder.new()
+    local glow = MeshBuilder.new()
+    local engines = ShipModels.emitArchetype(archetype, hull, glow, dimensions, frameRng)
+    local sockets = addStructuralSockets(hull, dimensions, mountDecks)
+
     if mountDecks.jitter then
         -- Sample once per bilateral pair so mirrored socket capabilities remain equal.
         local jitterByPair = {}
@@ -520,19 +281,40 @@ function CapitalHullGenerator:generate(seed, recipe)
             socket.forwardClearance = math.max(0.05, socket.forwardClearance + jitter)
         end
     end
-    mesh:computeNormals()
+
+    -- Recipe-specified custom engine placements override archetype defaults
+    if type(recipe.engines) == "table" and #recipe.engines > 0 then
+        engines = {}
+        for _, e in ipairs(recipe.engines) do
+            engines[#engines + 1] = {
+                x = (e.x or 0) * dimensions.beam,
+                y = (e.y or 0) * dimensions.height,
+                z = (e.z or -0.5) * dimensions.length,
+                radius = (e.radius or 0.08) * dimensions.beam,
+            }
+        end
+    end
+
+    local hullMesh = hull:getMesh()
+    local hullMat, glowMat = ShipModels.materialsFor(archetype, recipe.faction, recipe.material)
+    local meshes = MeshBuilder.assemble({
+        { mesh = hullMesh, material = hullMat },
+        { mesh = glow,     material = glowMat },
+    })
 
     return {
-        mesh = mesh,
+        mesh = hullMesh,
+        meshes = meshes,
         generator = {
             id = GENERATOR_ID,
             version = GENERATOR_VERSION,
             seed = seed,
+            archetype = archetype,
             dimensions = copyTable(dimensions),
             socketCount = #sockets,
         },
         sockets = sockets,
-        engines = engineNozzles(dimensions, frame, recipe),
+        engines = engines,
     }
 end
 

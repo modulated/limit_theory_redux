@@ -395,7 +395,10 @@ function NpcSystem:spawn(role, position, seed, overrides)
     local ok, result = pcall(function()
         local record = { faction = faction, role = role }
         if stats.gunship then
-            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, stats), {
+            local recipeStats = {}
+            for k, v in pairs(stats) do recipeStats[k] = v end
+            recipeStats.role = role
+            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, recipeStats), {
                 constructManager = game.constructManager,
                 shipConfig = {
                     position = Position(position.x, position.y, position.z),
@@ -419,6 +422,8 @@ function NpcSystem:spawn(role, position, seed, overrides)
                 seed = seed,
                 shipType = Enums.ShipType.Basic,
                 hull = stats.hull,
+                role = role,
+                faction = faction,
                 position = Position(position.x, position.y, position.z),
                 scale = stats.scale,
                 isKinematic = true,

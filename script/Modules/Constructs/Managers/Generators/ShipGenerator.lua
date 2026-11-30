@@ -9,11 +9,9 @@ local ShipEntity = require('Modules.Constructs.Entities.SpaceshipEntity')
 local ShipComponents = require("Modules.Constructs.Components")
 local Physics = require("Modules.Physics.Components")
 
--- Legacy Generator Imports
-local ShipBasic = require('Shared.Gen.ShipBasic')
-local ShipCapital = require('Shared.Gen.ShipCapital')
-local ShipFighter = require('Shared.Gen.ShipFighter')
+-- Generator Imports
 local CapitalHullGenerator = require("Modules.Constructs.Managers.Generators.CapitalHullGenerator")
+local ShipModels = require("Shared.Gen.Models.ShipModels")
 
 local Materials = require("Shared.Registries.Materials")
 
@@ -23,55 +21,55 @@ local ShipGenerator = Class("ShipGenerator", function()
     -- hello world
 end)
 
----Generate mesh based on ship type
+---Generate mesh/model bundle based on ship type
 ---@param seed integer
 ---@param shipType ShipType
 ---@param hull any
 ---@param res any
 ---@param config table|nil
----@return Mesh|table
+---@return table
 local function generateShipMesh(seed, shipType, hull, res, config)
-    local rng = RNG.Create(seed)
+    config = config or {}
 
     if shipType == Enums.ShipType.Fighter then
         Log.Debug("@@@ ShipGenerator.Fighter:(create) - hull = %s, res = %s", hull, res)
-
-        local type = rng:choose({ 1, 2 })
-        if type == 1 then
-            Profiler.Begin('Gen.ShipFighter.Standard')
-            local result = ShipFighter.Standard(rng, hull)
-            Profiler.End()
-            return result
-        elseif type == 3 then
-            Profiler.Begin('Gen.ShipFighter.Surreal')
-            local result = ShipFighter.Surreal(rng, hull)
-            Profiler.End()
-            return result
-        else
-            Log.Debug("Ship type non-existent. Defaulting to Standard.")
-            Profiler.Begin('Gen.ShipFighter.StandardDefault')
-            local result = ShipFighter.Standard(rng, hull)
-            Profiler.End()
-            return result
-        end
+        Profiler.Begin('Gen.ShipFighter.Placeholder')
+        local result = ShipModels.build(seed, config.archetype or "fighter", {
+            faction = config.faction,
+            material = config.material,
+        })
+        Profiler.End()
+        return result
     elseif shipType == Enums.ShipType.Capital then
         Log.Debug("@@@ ShipGenerator.Capital:(create) - hull = %s, res = %s", hull, res)
-        if config and config.generation
-            and config.generation.id == Enums.ShipGeneration.LayeredCapital
-        then
+        if config.generation and config.generation.id == Enums.ShipGeneration.LayeredCapital then
             Profiler.Begin('Gen.ShipCapital.Layered')
-            local result = CapitalHullGenerator:generate(seed, config.generation)
+            local genRecipe = config.generation
+            if config.material and not genRecipe.material then
+                local copy = {}
+                for k, v in pairs(genRecipe) do copy[k] = v end
+                copy.material = config.material
+                genRecipe = copy
+            end
+            local result = CapitalHullGenerator:generate(seed, genRecipe)
             Profiler.End()
             return result
         end
-        Profiler.Begin('Gen.ShipCapital')
-        local result = ShipCapital.Sausage(rng, hull)
+        Profiler.Begin('Gen.ShipCapital.Placeholder')
+        local result = ShipModels.build(seed, config.archetype or "capital", {
+            faction = config.faction,
+            material = config.material,
+        })
         Profiler.End()
         return result
     elseif shipType == Enums.ShipType.Basic then
         Log.Debug("@@@ ShipGenerator.Basic:(create) - hull = %s, res = %s", hull, res)
-        Profiler.Begin('Gen.ShipBasic')
-        local result = ShipBasic.Tube(rng, hull)
+        Profiler.Begin('Gen.ShipBasic.Placeholder')
+        local archetype = config.archetype or config.role or "trader"
+        local result = ShipModels.build(seed, archetype, {
+            faction = config.faction,
+            material = config.material,
+        })
         Profiler.End()
         return result
     end
@@ -80,14 +78,21 @@ local function generateShipMesh(seed, shipType, hull, res, config)
     return generateShipMesh(seed, Enums.ShipType.Fighter, hull, res, config)
 end
 
-local function unpackGeneratedGeometry(generated)
+local function unpackGeneratedGeometry(generated, fallbackMaterial)
     if type(generated) == "table" and generated.mesh then
-        return generated.mesh, generated
+        local meshes = generated.meshes
+        if not meshes or #meshes == 0 then
+            local mat = fallbackMaterial or (Materials.Metal and Materials.Metal:instance())
+            meshes = { { mesh = generated.mesh, material = mat } }
+        end
+        return generated.mesh, meshes, generated
     end
-    return generated, nil
+    local mat = fallbackMaterial or (Materials.Metal and Materials.Metal:instance())
+    return generated, { { mesh = generated, material = mat } }, nil
 end
 
-local function applyGeneratedShipData(entity, shipType, config, generated, mesh)
+local function applyGeneratedShipData(entity, shipType, config, generated, mesh, meshes)
+    entity._baseRenderMeshes = meshes
     local shipData = entity:get(ShipComponents.ShipData)
     if not shipData then
         return
@@ -99,7 +104,36 @@ local function applyGeneratedShipData(entity, shipType, config, generated, mesh)
     if type(generated) == "table" then
         shipData:setGeneratedMountSockets(generated.sockets)
         shipData:setGeneratedEngines(generated.engines)
-        shipData:setGenerationMetadata(generated.generator)
+        shipData:setGenerationMetadata(generated.generator or (generated.dimensions and {
+            dimensions = generated.dimensions,
+        }) or nil)
+    end
+end
+
+local function setupShipPhysics(entity, mesh, config)
+    if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
+        local rbCmp = entity:get(Physics.RigidBody)
+        if rbCmp then
+            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
+
+            if config.isKinematic then
+                rb:setKinematic(true)
+            end
+
+            if config.position then
+                rb:setPos(config.position)
+            end
+
+            if config.scale then
+                rb:setScale(config.scale)
+            end
+
+            if config.rotation then
+                rb:setRot(config.rotation)
+            end
+
+            rbCmp:setRigidBody(rb)
+        end
     end
 end
 
@@ -119,51 +153,14 @@ end
 ---@return Entity
 function ShipGenerator:createFighter(seed, config, stats)
     config = config or {}
-
     local shipType = Enums.ShipType.Fighter
 
-    -- Generate mesh
     local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
-    local mesh = unpackGeneratedGeometry(generated)
-    mesh:computeNormals()
-    mesh:computeAO(0.3 * mesh:getRadius())
+    local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
-    -- Get or create material
-    local material = config.material or (Materials.Metal and Materials.Metal:instance())
-
-    local meshes = { { mesh = mesh, material = material } }
-
-    -- Create entity
     local entity = ShipEntity(seed, meshes, shipType, stats)
-
-    -- Setup physics if configured
-    if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
-        local rbCmp = entity:get(Physics.RigidBody)
-        if rbCmp then
-            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
-
-            if config.isKinematic then
-                rb:setKinematic(true)
-            end
-
-            if config.position then
-                rb:setPos(config.position)
-            end
-
-            if config.scale then
-                rb:setScale(config.scale)
-            end
-
-            if config.rotation then
-                rb:setRot(config.rotation)
-            end
-
-            rbCmp:setRigidBody(rb)
-        end
-    end
-
-    -- Set additional ship data
-    applyGeneratedShipData(entity, shipType, config, nil, mesh)
+    setupShipPhysics(entity, mesh, config)
+    applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity
 end
@@ -175,50 +172,14 @@ end
 ---@return Entity
 function ShipGenerator:createCapital(seed, config, stats)
     config = config or {}
-
     local shipType = Enums.ShipType.Capital
 
-    -- Generate mesh
     local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
-    local mesh = unpackGeneratedGeometry(generated)
-    mesh:computeNormals()
+    local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
-    -- Get or create material
-    local material = config.material or (Materials.Metal and Materials.Metal:instance())
-
-    local meshes = { { mesh = mesh, material = material } }
-
-    -- Create entity
     local entity = ShipEntity(seed, meshes, shipType, stats)
-
-    -- Setup physics if configured
-    if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
-        local rbCmp = entity:get(Physics.RigidBody)
-        if rbCmp then
-            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
-
-            if config.isKinematic then
-                rb:setKinematic(true)
-            end
-
-            if config.position then
-                rb:setPos(config.position)
-            end
-
-            if config.scale then
-                rb:setScale(config.scale)
-            end
-
-            if config.rotation then
-                rb:setRot(config.rotation)
-            end
-
-            rbCmp:setRigidBody(rb)
-        end
-    end
-
-    -- Set additional ship data
-    applyGeneratedShipData(entity, shipType, config, generated, mesh)
+    setupShipPhysics(entity, mesh, config)
+    applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity
 end
@@ -230,50 +191,14 @@ end
 ---@return Entity
 function ShipGenerator:createBasic(seed, config, stats)
     config = config or {}
-
     local shipType = Enums.ShipType.Basic
 
-    -- Generate mesh
     local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
-    local mesh = unpackGeneratedGeometry(generated)
-    mesh:computeNormals()
+    local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
-    -- Get or create material
-    local material = config.material or (Materials.Metal and Materials.Metal:instance())
-
-    local meshes = { { mesh = mesh, material = material } }
-
-    -- Create entity
     local entity = ShipEntity(seed, meshes, shipType, stats)
-
-    -- Setup physics if configured
-    if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
-        local rbCmp = entity:get(Physics.RigidBody)
-        if rbCmp then
-            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
-
-            if config.isKinematic then
-                rb:setKinematic(true)
-            end
-
-            if config.position then
-                rb:setPos(config.position)
-            end
-
-            if config.scale then
-                rb:setScale(config.scale)
-            end
-
-            if config.rotation then
-                rb:setRot(config.rotation)
-            end
-
-            rbCmp:setRigidBody(rb)
-        end
-    end
-
-    -- Set additional ship data
-    applyGeneratedShipData(entity, shipType, config, nil, mesh)
+    setupShipPhysics(entity, mesh, config)
+    applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity
 end
