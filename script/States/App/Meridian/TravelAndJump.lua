@@ -458,6 +458,8 @@ function Meridian:finishJump()
     LoadingScreen.stage("Ships under way", 0.86)
     self:populateSystem()
     self:collectSceneSystems()
+    local MeridianSensors = require("Modules.Sensors.MeridianSensors")
+    UIViewInGame:setScenarioHud(MeridianSensors:setup(self))
 
     self.jump = nil
     self.flow:to(Phase.InSystem, "arrived")

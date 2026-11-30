@@ -233,6 +233,9 @@ function Meridian:setupScenario()
     -- The scenario's text, which the HUD shows under its zone line
     local overlayLines = self.scenario.overlayLines
     UIViewInGame:setOverlayLines(overlayLines and function() return overlayLines(self) end or nil)
+    -- Scenario HUD components (e.g. SensorTestbed), or Meridian's live tactical sensor HUD
+    local MeridianSensors = require("Modules.Sensors.MeridianSensors")
+    UIViewInGame:setScenarioHud(MeridianSensors:setup(self))
 end
 
 --- Orbits, gravity wells and the maps' entity lists, after the scene changed.

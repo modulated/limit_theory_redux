@@ -59,6 +59,24 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardX) },
     }),
 
+    ---@type ActionBinding
+    SensorFocus = ActionBinding({
+        label = "Focus tactical radar", group = "Sensors",
+        keyboard = { Control.Single(Button.KeyboardG) },
+    }),
+
+    ---@type ActionBinding
+    SensorPulse = ActionBinding({
+        label = "Active sensor pulse (reveals cold/stealthed contacts)", group = "Sensors",
+        keyboard = { Control.Single(Button.KeyboardZ) },
+    }),
+
+    ---@type ActionBinding
+    SensorScan = ActionBinding({
+        label = "Hold to active-scan locked target", group = "Sensors",
+        keyboard = { Control.Single(Button.KeyboardAltLeft) },
+    }),
+
     --- Save into the quicksave slot.
     ---@type ActionBinding
     QuickSave = ActionBinding({

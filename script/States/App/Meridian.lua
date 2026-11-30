@@ -63,6 +63,7 @@ local PlayerStations = require('Modules.Economy.Managers.PlayerStations')
 local ActionBar = require('Modules.Constructs.Managers.ActionBar')
 local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
+local MeridianSensors = require('Modules.Sensors.MeridianSensors')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
 local SalvageSites = require('Modules.Exploration.Managers.SalvageSites')
 local ResourceZones = require('Modules.Exploration.Managers.ResourceZones')
@@ -467,6 +468,8 @@ function Meridian:endGame()
     self.rebuildInFrames = nil
     UIViewInGame:setPlayer(nil)
     UIViewInGame:setOverlayLines(nil)
+    MeridianSensors:reset()
+    UIViewInGame:setScenarioHud(nil)
     self.mapMode = 0
     self.playerShip = nil
     self.overviewShown = false
@@ -1136,6 +1139,8 @@ function Meridian:onInput(data)
         end
     end
 
+    MeridianSensors:handleInput(self, dt)
+
     if self.scenario.onInput then
         self.scenario.onInput(self, dt)
     end
@@ -1188,6 +1193,7 @@ function Meridian:onStateSim(data)
     self:updateCloak(dt)
     self:syncActionBar()
     self:updateSensors(dt)
+    MeridianSensors:update(self, dt)
     self:updateMining(dt)
     self:updateSalvage(dt)
     self:updateResourceHarvesting(dt)

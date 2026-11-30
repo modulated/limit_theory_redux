@@ -1,0 +1,470 @@
+-- Meridian live sensor bridge: wires upstream's passive/active SensorModel,
+-- SensorSystem and tilted 3D SensorHud into Meridian's universe (ships, cloak,
+-- stations, outposts, wrecks/salvage, anomalies, gates, planets and star).
+--
+-- Scenarios that supply their own `scenario.hud` (such as SensorTestbed) take
+-- priority and run unmodified.
+
+local SensorModel      = require("Modules.Sensors.SensorModel")
+local SensorPicture    = require("Modules.Sensors.SensorPicture")
+local SensorComponents = require("Modules.Sensors.Components")
+local SensorSystem     = require("Modules.Sensors.Systems.SensorSystem")
+local PhysicsComponents   = require("Modules.Physics.Components")
+local ConstructComponents = require("Modules.Constructs.Components")
+local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
+local GeneralActions      = require("Input.ActionBindings.GeneralActions")
+local ShipFlightSystem    = require("Modules.Constructs.Systems.ShipFlightSystem")
+local Factions            = require("Modules.Economy.Managers.Factions")
+local SalvageSites        = require("Modules.Exploration.Managers.SalvageSites")
+local UnstableAnomalies   = require("Modules.Exploration.Managers.UnstableAnomalies")
+local Sfx                 = require("Shared.Audio.Sfx")
+
+local MeridianSensors = {
+    managedByScenario = false,
+    hud = nil,
+    syncTimer = 0,
+    baseDials = nil,
+    lastHull = nil,
+    lastShipId = nil,
+    pulseToastCooldown = 0,
+}
+
+--- Pick fighter / frigate / capital sensor preset from hull name or radius.
+---@param game table
+---@param ship Entity
+---@return table dials
+local function presetForPlayerShip(game, ship)
+    local hullName = game.playerHullName or ""
+    local lower = hullName:lower()
+    local preset = SensorModel.hulls.frigate
+    if lower:find("fighter") or lower:find("interceptor") or lower:find("scout") or lower:find("shuttle") then
+        preset = SensorModel.hulls.fighter
+    elseif lower:find("capital") or lower:find("battleship") or lower:find("carrier") or lower:find("dreadnought") or lower:find("cruiser") then
+        preset = SensorModel.hulls.capital
+    else
+        local rbCmp = ship:get(PhysicsComponents.RigidBody)
+        local rb = rbCmp and rbCmp:getRigidBody()
+        local r = rb and rb:getBoundingRadiusCompound() or 0
+        local metres = r / UniverseScaleConfig.globalScale
+        if metres > 0 and metres < 20 then
+            preset = SensorModel.hulls.fighter
+        elseif metres > 140 then
+            preset = SensorModel.hulls.capital
+        end
+    end
+    return SensorModel.copyDials(preset)
+end
+
+--- Compute a ship's power draw (MW) from its physical radius so fighters,
+--- frigates/haulers and capitals have distinct passive EM/thermal footprints.
+---@param entity Entity
+---@return number mw
+local function shipPowerMw(entity)
+    local rbCmp = entity:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    local r = rb and rb:getBoundingRadiusCompound() or 0
+    local metres = r / UniverseScaleConfig.globalScale
+    if metres >= 140 then return 120 end
+    if metres >= 40 then return 25 end
+    return 4
+end
+
+--- Standing string for SensorHud colours ("owned", "friendly", "neutral", "hostile").
+---@param game table
+---@param faction integer|nil
+---@return string
+local function standingFor(game, faction)
+    if not faction then return "neutral" end
+    if faction == Factions.Player then return "owned" end
+    if game.isHostileFaction and game:isHostileFaction(faction) then return "hostile" end
+    if Factions.areHostile and Factions.areHostile(Factions.Player, faction) then return "hostile" end
+    if Factions.standing then
+        local rep = Factions.standing(faction)
+        if rep and rep >= 0.25 then return "friendly" end
+    end
+    return "neutral"
+end
+
+--- Shield fraction (0..1) from DefenseComponent, or nil if unshielded.
+---@param entity Entity
+---@return number|nil
+local function shieldFractionOf(entity)
+    local def = entity:get(ConstructComponents.Defense)
+    if not def then return nil end
+    local maxS = def:getMaxShield() or 0
+    if maxS <= 0 then return nil end
+    local curS = def:getCurrentShield() or 0
+    return math.max(0, math.min(1, curS / maxS))
+end
+
+--- Ensure an entity has a SensorSignatureComponent and return its underlying object table.
+---@param entity Entity
+---@param args SensorSignatureArgs
+---@return SensorObject|nil
+local function ensureSignature(entity, args)
+    if not entity or not entity:isValid() then return nil end
+    local sig = entity:get(SensorComponents.SensorSignature)
+    if not sig then
+        sig = SensorComponents.SensorSignature(args)
+        entity:add(sig)
+    end
+    return sig:getObject()
+end
+
+--- Sync SensorSignature components onto Meridian's live world entities.
+---@param game table
+local function syncSignatures(game)
+    local toMetres = 1 / UniverseScaleConfig.globalScale
+
+    -- Star (strong glow across the whole system; causes star glare)
+    if game.starEntity and game.starEntity:isValid() then
+        local obj = ensureSignature(game.starEntity, {
+            kind = "star",
+            label = "Star",
+            name = (game.starSystem and game.starSystem.name or "System") .. " Star",
+            glow = 1e20,
+            standing = "neutral",
+        })
+        if obj then
+            local sp = SensorSystem:positionOf(game.starEntity)
+            local pp = game.playerShip and SensorSystem:positionOf(game.playerShip)
+            if sp and pp then
+                local dx = (sp.x - pp.x) * toMetres
+                local dy = (sp.y - pp.y) * toMetres
+                local dz = (sp.z - pp.z) * toMetres
+                local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+                -- Keep the star reliably visible across any system scale
+                obj.glow = math.max(1e12, d * d * 0.25)
+            end
+        end
+    end
+
+    -- Planets and moons (act as real line-of-sight sensor occluders)
+    for _, planet in ipairs(game.planets or {}) do
+        if planet and planet:isValid() then
+            ensureSignature(planet, {
+                kind = "planet",
+                label = planet.name or "Planet",
+                name = planet.name or "Planet",
+                standing = "neutral",
+            })
+        end
+    end
+
+    -- Stations
+    for _, st in ipairs(game.stations or {}) do
+        if st and st:isValid() then
+            local name = (game.contactName and game:contactName(st)) or st.name or "Station"
+            local obj = ensureSignature(st, {
+                kind = "station",
+                label = name,
+                name = name,
+                mw = 220,
+                standing = standingFor(game, st.faction),
+            })
+            if obj then
+                obj.name = name
+                obj.label = name
+                obj.standing = standingFor(game, st.faction)
+                obj.shield = shieldFractionOf(st) or 1.0
+            end
+        end
+    end
+
+    -- Player outposts
+    for _, entry in ipairs(game.playerStationEntities or {}) do
+        local ent = entry.entity
+        if ent and ent:isValid() then
+            local name = entry.name or "Outpost"
+            local obj = ensureSignature(ent, {
+                kind = "station",
+                label = name,
+                name = name,
+                mw = 180,
+                standing = "owned",
+                shield = 1.0,
+            })
+            if obj then
+                obj.standing = "owned"
+                obj.shield = shieldFractionOf(ent) or 1.0
+            end
+        end
+    end
+
+    -- Jump gates (bright navigational beacon)
+    for _, gate in ipairs(game.jumpGates or {}) do
+        local ent = gate.entity or gate
+        if ent and ent:isValid() then
+            local name = gate.label or gate.name or "Jump Gate"
+            ensureSignature(ent, {
+                kind = "station",
+                label = name,
+                name = name,
+                mw = 140,
+                standing = "friendly",
+            })
+        end
+    end
+
+    -- NPC ships (live standing, shields, thrust/firing activity, T4 scan contents)
+    local npcs = game.npcs and game.npcs:mapEntries() or {}
+    for _, entry in ipairs(npcs) do
+        local ent = entry.entity
+        if ent and ent:isValid() then
+            local rec = entry.record
+            local label = (rec and rec.label) or entry.label or "Ship"
+            local st = standingFor(game, entry.faction)
+            local obj = ensureSignature(ent, {
+                kind = "ship",
+                label = label,
+                name = label,
+                mw = shipPowerMw(ent),
+                standing = st,
+            })
+            if obj then
+                obj.label = label
+                obj.name = label
+                obj.standing = st
+                obj.shield = shieldFractionOf(ent)
+
+                -- Determine live ship activity for thermal/EM signature & T3 icon
+                local firing = rec and rec.battery and rec.battery.firing
+                local speed = ShipFlightSystem:getSpeed(ent) or 0
+                if firing then
+                    obj.activity = "firing"
+                elseif speed > 0.01 then
+                    obj.activity = "thrust"
+                else
+                    obj.activity = "idle"
+                end
+
+                -- T4 full scan intel lines
+                local contents = {}
+                if entry.faction then
+                    contents[#contents + 1] = "faction: " .. (Factions.name(entry.faction) or "Unknown")
+                end
+                if rec and rec.role then
+                    contents[#contents + 1] = "role: " .. tostring(rec.role)
+                end
+                if rec and rec.bounty and rec.bounty > 0 then
+                    contents[#contents + 1] = string.format("bounty: %d cr", math.floor(rec.bounty))
+                end
+                if #contents > 0 then obj.contents = contents end
+            end
+        end
+    end
+
+    -- Salvage sites & wrecks (cold, low passive EM: reward active sensor pulses!)
+    local salvage = SalvageSites.mapEntries and SalvageSites:mapEntries(game) or {}
+    for _, entry in ipairs(salvage) do
+        local ent = entry.entity
+        if ent and ent:isValid() then
+            local name = entry.label or "Wreck"
+            ensureSignature(ent, {
+                kind = "wreck",
+                label = name,
+                name = name,
+                mw = 0,
+                fixedEm = 0.02,
+                fixedHeat = 0.02,
+                standing = "neutral",
+                contents = { "salvage: Derelict Hull", "cargo: Potential Salvage" },
+            })
+        end
+    end
+
+    -- Unstable anomalies (strong exotic EM spike detectable at long range)
+    local anomalies = UnstableAnomalies.mapEntries and UnstableAnomalies:mapEntries(game) or {}
+    for _, entry in ipairs(anomalies) do
+        local ent = entry.entity
+        if ent and ent:isValid() then
+            local name = entry.label or "Unstable Anomaly"
+            ensureSignature(ent, {
+                kind = "wreck",
+                label = name,
+                name = name,
+                mw = 0,
+                fixedEm = 45,
+                fixedHeat = 12,
+                standing = "neutral",
+                contents = { "anomaly: Unstable Spatial Rift" },
+            })
+        end
+    end
+end
+
+--- Attach either the scenario's own HUD or Meridian's live tactical SensorHud.
+---@param game table
+---@return UIComponent[]|nil
+function MeridianSensors:setup(game)
+    self:reset()
+    if game.scenario and game.scenario.hud then
+        self.managedByScenario = true
+        return game.scenario.hud
+    end
+    self.managedByScenario = false
+    self.hud = UIComponent.SensorHud {
+        visible = function()
+            return game.playerShip ~= nil
+                and not game.docked
+                and not game.playerDead
+                and (game.mapMode or 0) == 0
+                and not game.pauseMenuOpen
+        end,
+        scale = function()
+            return Window:height() / 1080 * GameState.ui.hudScale
+        end,
+        focusKey = "G",
+        radarOffsetY = -140,
+        focusedRadarOffsetY = -108,
+    }
+    return { self.hud }
+end
+
+--- Handle sensor hotkeys in flight (Focus Radar, Active Pulse, Hold Scan).
+---@param game table
+---@param dt number
+function MeridianSensors:handleInput(game, dt)
+    if self.managedByScenario or not self.hud or not game.playerShip or not game.playerShip:isValid() then
+        return
+    end
+    if game.docked or game.playerDead or (game.mapMode or 0) ~= 0 then
+        local sensor = game.playerShip:get(SensorComponents.Sensor)
+        if sensor then sensor:setScanning(false) end
+        return
+    end
+
+    GeneralActions.SensorFocus:update(dt)
+    GeneralActions.SensorPulse:update(dt)
+    GeneralActions.SensorScan:update(dt)
+
+    if GeneralActions.SensorFocus:isPressed() then
+        self.hud:toggleFocus()
+        if Sfx and Sfx.play then Sfx.play("ui_click", 0.45) end
+    end
+
+    local sensor = game.playerShip:get(SensorComponents.Sensor)
+    if not sensor then return end
+
+    if GeneralActions.SensorPulse:isPressed() then
+        sensor:requestPulse()
+        if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        -- Active pulse briefly breaks stealth emission discipline
+        if self.pulseToastCooldown <= 0 then
+            self.pulseToastCooldown = 2.5
+            if game.cloak and game.cloak.active then
+                game:notify("Active sensor pulse emitted — signature briefly spiked.", { 1.0, 0.85, 0.40 })
+            end
+        end
+    end
+
+    local scanning = GeneralActions.SensorScan:isDown() and sensor:getTarget() ~= nil
+    sensor:setScanning(scanning)
+end
+
+--- Step the live sensor simulation and feed Meridian's tactical SensorHud.
+---@param game table
+---@param dt number
+function MeridianSensors:update(game, dt)
+    if self.managedByScenario or not self.hud then return end
+    if self.pulseToastCooldown > 0 then
+        self.pulseToastCooldown = math.max(0, self.pulseToastCooldown - dt)
+    end
+
+    local ship = game.playerShip
+    if not ship or not ship:isValid() or game.docked or game.playerDead then
+        self.hud:update(nil, dt)
+        return
+    end
+
+    -- Ensure the player's ship carries a SensorComponent scaled to hull & fittings
+    local sensor = ship:get(SensorComponents.Sensor)
+    local hullName = game.playerHullName or ""
+    if not sensor or self.lastShipId ~= ship.id or self.lastHull ~= hullName then
+        local base = presetForPlayerShip(game, ship)
+        self.baseDials = base
+        self.lastShipId = ship.id
+        self.lastHull = hullName
+        if not sensor then
+            sensor = SensorComponents.Sensor(base)
+            ship:add(sensor)
+        else
+            sensor:setDials(base)
+        end
+    end
+
+    -- Apply fitted sensor bonuses and live stealth / flight emission state
+    local dials = sensor:getDials()
+    local base = self.baseDials or SensorModel.hulls.frigate
+    local scanBonus = game.fitStat and game:fitStat("scanRange", 1) or 1
+    local sigBonus = game.fitStat and game:fitStat("signatureRange", 1) or 1
+    local sensBoost = math.max(0.5, scanBonus * sigBonus)
+    dials.sensitivity = base.sensitivity * sensBoost
+    dials.power = base.power * scanBonus
+
+    local cloaked = game.cloak and game.cloak.active
+    local drive = ship:get(ConstructComponents.TravelDrive)
+    local driveState = drive and drive:getState()
+    local speed = ShipFlightSystem:getSpeed(ship) or 0
+    local maxSpeed = Config.game.shipFlight.maxSpeedGame or 1
+    local firing = game.playerBattery and game.playerBattery.firing
+
+    if cloaked then
+        dials.ownMw = base.ownMw * 0.08
+    elseif driveState == "active" or driveState == "charging" then
+        dials.ownMw = base.ownMw * 4.5
+    elseif firing then
+        dials.ownMw = base.ownMw * 3.0
+    elseif speed > maxSpeed * 1.2 then
+        dials.ownMw = base.ownMw * 2.2
+    elseif speed > maxSpeed * 0.15 then
+        dials.ownMw = base.ownMw * 1.25
+    else
+        dials.ownMw = base.ownMw * 0.75
+    end
+
+    -- Sync world signatures periodically (plus on first frame)
+    self.syncTimer = self.syncTimer - dt
+    if self.syncTimer <= 0 then
+        self.syncTimer = 0.35
+        syncSignatures(game)
+    end
+
+    -- Step sensor simulation
+    SensorSystem:update(dt)
+
+    -- Keep SensorComponent target synced with Meridian's locked target
+    local targetView = nil
+    if game.target and game.target:isValid() then
+        local sig = game.target:get(SensorComponents.SensorSignature)
+        if sig then
+            targetView = sensor:getView(sig)
+        end
+    end
+    sensor:setTarget(targetView)
+
+    -- Build ship-frame picture for SensorHud
+    local rbCmp = ship:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    local rot = rb and rb:getRot()
+    if rot then
+        local picture = SensorPicture.build(sensor, rot:getForward(), rot:getRight(), rot:getUp())
+        self.hud:update(picture, dt)
+    else
+        self.hud:update(nil, dt)
+    end
+end
+
+function MeridianSensors:reset()
+    if self.hud then
+        self.hud:update(nil, 0)
+        self.hud:setFocused(false)
+    end
+    self.managedByScenario = false
+    self.syncTimer = 0
+    self.baseDials = nil
+    self.lastHull = nil
+    self.lastShipId = nil
+end
+
+return MeridianSensors

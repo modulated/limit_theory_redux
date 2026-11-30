@@ -22,6 +22,10 @@ InGame.hudShown = false
 -- Set by Meridian: the running scenario's text (Scenario.overlayLines).
 ---@type (fun(): string[]|nil)|nil
 InGame.overlayLines = nil
+-- Set by Meridian: the running scenario's own HUD components (or Meridian's
+-- live tactical sensor HUD when no scenario overrides it).
+---@type UIComponent[]|nil
+InGame.scenarioHud = nil
 
 local NO_LINES = {}
 
@@ -232,6 +236,11 @@ function InGame:setOverlayLines(overlayLines)
     hud.overlayLines = NO_LINES
 end
 
+---@param components UIComponent[]|nil HUD components drawn with the in-game HUD; nil = none
+function InGame:setScenarioHud(components)
+    self.scenarioHud = components
+end
+
 function InGame:onInput() end
 
 -- Views get no frame time from the UI router, so the HUD keeps its own clock.
@@ -383,7 +392,23 @@ local pausedText = UIComponent.Container {
     },
 }
 
+-- Scenario or tactical sensor HUD components, drawn under the interactive
+-- panels so Overview, menus and dialogs always sit on top.
+local scenarioHud = {
+    state = UICore.ComponentState {
+        visible = function() return hudVisible() and InGame.scenarioHud ~= nil end,
+    },
+}
+function scenarioHud:render()
+    for _, component in ipairs(InGame.scenarioHud) do
+        if not (component.state.visible and not component.state.visible()) then
+            component:render()
+        end
+    end
+end
+
 InGame:addContent({ state = {}, render = renderSpeedReadout })
+InGame:addContent(scenarioHud)
 InGame:addContent(travelBlock)
 InGame:addContent(scenarioText)
 InGame:addContent(cameraLabel)
