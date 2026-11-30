@@ -1,0 +1,402 @@
+-- Meridian domain controller: SaveAndLifecycle
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local MusicDirector = D.MusicDirector
+    local UIRouter = D.UIRouter
+    local UIPageGameplay = D.UIPageGameplay
+    local UIViewInGame = D.UIViewInGame
+    local LoadingScreen = D.LoadingScreen
+    local Phase = D.Phase
+    local Registry = D.Registry
+    local EconomyComponents = D.EconomyComponents
+    local RenderCoreSystem = D.RenderCoreSystem
+    local PlayerController = D.PlayerController
+    local SaveGame = D.SaveGame
+    local SystemMap = D.SystemMap
+    local SystemMap3D = D.SystemMap3D
+    local ConstructManager = D.ConstructManager
+    local Wanted = D.Wanted
+    local JumpGateSystem = D.JumpGateSystem
+    local GalaxyMap = D.GalaxyMap
+    local NpcSystem = D.NpcSystem
+    local Reputation = D.Reputation
+    local CombatLog = D.CombatLog
+    local WeaponBattery = D.WeaponBattery
+    local WeaponCombatSystem = D.WeaponCombatSystem
+    local Skybox = D.Skybox
+    local Scenarios = D.Scenarios
+    local rng = D.rng
+    local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
+    local SYSTEM_BANNER_TIME = D.SYSTEM_BANNER_TIME
+    local SceneConfig = D.SceneConfig
+    local setGameScale = D.setGameScale
+    local reputationListening = false
+
+------------------------------------------------------------------------------
+-- Saving and loading (Shared/Save/SaveGame.lua: what is kept and how)
+------------------------------------------------------------------------------
+
+--- Save the game into a slot.
+---@param slot string
+---@param quiet boolean|nil no message on success (the autosave)
+---@return boolean ok
+---@return string|nil problem
+function Meridian:saveGame(slot, quiet)
+    if not self.playerShip or not self.playerShip:isValid() then return false, "no game to save" end
+    if not self.flow:is(Phase.InSystem, Phase.Docked) then
+        return false, "not now (" .. self.flow.phase .. ")"
+    end
+    local ok, problem = SaveGame.save(self, slot)
+    if ok then
+        if not quiet then
+            self:notify(string.format("Saved: %s", SaveGame.SLOT_NAMES[slot] or slot), { 0.6, 0.9, 1.0 })
+        end
+    else
+        Log.Error("Save to %s failed: %s", slot, tostring(problem))
+        self:notify("Could not save: " .. tostring(problem), { 1.0, 0.4, 0.3 })
+    end
+    return ok, problem
+end
+
+--- Load a slot: the game in progress (if any) ends, and the saved one is
+--- made again from its seed and put back as it was.
+---@param slot string
+---@return boolean ok
+---@return string|nil problem
+function Meridian:loadGame(slot)
+    -- Who asked (a menu button, a key, the death screen): in the log, so a
+    -- load nobody meant can be traced to its caller
+    Log.Info("Load of %s asked for (phase %s)%s", tostring(slot), self.flow and self.flow.phase or "?",
+        (debug.traceback("", 2):gsub("\n%s*", " <- "):sub(1, 400)))
+    if not self.flow:can(Phase.Loading) then
+        return false, "not now (" .. self.flow.phase .. ")"
+    end
+    local meta, state, fromBackup = SaveGame.read(slot)
+    if not meta then
+        local problem = tostring(state)
+        Log.Warn("Load of %s failed: %s", slot, problem)
+        SaveGame.lastProblem = string.format("%s: %s", SaveGame.SLOT_NAMES[slot] or slot, problem)
+        if self.playerShip then self:notify("Could not load: " .. problem, { 1.0, 0.4, 0.3 }) end
+        return false, problem
+    end
+    SaveGame.lastProblem = nil
+
+    -- The scene in hand goes now and the saved one is built a few frames
+    -- later, as Regenerate and a jump do: the GPU frees the old scene's
+    -- textures only once the frames that drew them are done, and building at
+    -- once would need room for both
+    if self._simTunnel then self:endGame() end
+    self:cleanupMenuBackground()
+    if GameState.paused then GameState:Unpause() end
+    self.flow:to(Phase.Loading, SaveGame.SLOT_NAMES[slot] or slot)
+    LoadingScreen.show({
+        kind = "load",
+        title = "Loading",
+        subtitle = SaveGame.SLOT_NAMES[slot] or slot,
+        minTime = 1.2,
+        steps = { "Reading the save", "Rebuilding the star system", "Restoring your ship and holdings" },
+    })
+    self.pendingLoad = {
+        state = state,
+        seed = SaveGame.unpackSeed(state.game.seed),
+        scenario = Scenarios.find(state.game and state.game.scenario) or Scenarios.default,
+        slot = slot,
+        fromBackup = fromBackup,
+        frames = REBUILD_DELAY_FRAMES,
+    }
+    return true
+end
+
+--- Run a build (a new game, a load, a jump) a stage a frame behind the
+--- loading screen: `fn` runs as a coroutine, handing the frame back at each
+--- LoadingScreen.stage, so the screen keeps moving and its bar follows the
+--- work. Meanwhile the simulation and the scene's drawing wait
+--- (`buildTask`); onInput runs the next stage each frame.
+---@param fn function
+function Meridian:runBuild(fn)
+    self.buildTask = coroutine.create(fn)
+    self:stepBuild()
+end
+
+--- The build's next stage. An error in it is raised here, with the
+--- build's own traceback.
+function Meridian:stepBuild()
+    local task = self.buildTask
+    if not task then return end
+    LoadingScreen.inTask = true
+    local ok, problem = coroutine.resume(task)
+    LoadingScreen.inTask = false
+    if coroutine.status(task) == "dead" then self.buildTask = nil end
+    if not ok then
+        self.buildTask = nil
+        error(debug.traceback(task, tostring(problem)), 0)
+    end
+end
+
+--- A new game from the menu: the loading screen goes up, and the game is
+--- built behind it once it has been seen (`pendingStart`, onInput).
+---@param seed any
+---@param scenario table|nil
+function Meridian:requestNewGame(seed, scenario)
+    Log.Info("New game asked for: scenario %s, seed %s (phase %s)", scenario and scenario.id or "default",
+        tostring(seed), self.flow.phase)
+    if not self.flow:to(Phase.Starting, "new game") then
+        Log.Warn("New game refused: the game is %s", self.flow.phase)
+        return
+    end
+    LoadingScreen.show({
+        kind = "new",
+        title = "New game",
+        subtitle = scenario and scenario.name and ("Scenario: " .. scenario.name) or nil,
+        minTime = 1.4,
+        steps = { "Charting the galaxy", "Forming the star system", "Building stations", "Fuelling your ship" },
+    })
+    self.pendingStart = { seed = seed, scenario = scenario, frames = REBUILD_DELAY_FRAMES }
+end
+
+--- The second half of a load: build the saved game.
+function Meridian:finishLoadGame()
+    local pending = self.pendingLoad
+    self.pendingLoad = nil
+    self:runBuild(function()
+        self.loading = true
+        self:startGame(pending.seed, pending.scenario, pending.state)
+        self.loading = false
+        -- A save in another system goes on to it (a jump, its own build)
+        if not self.jump then LoadingScreen.finish() end
+        local name = SaveGame.SLOT_NAMES[pending.slot] or pending.slot
+        self:notify(string.format("Loaded: %s%s", name,
+            pending.fromBackup and " (its last save was damaged: the one before it was loaded)" or ""),
+            pending.fromBackup and { 1.0, 0.7, 0.3 } or { 0.6, 0.9, 1.0 })
+    end)
+end
+
+--- Save into the autosave slot (on docking), quietly. Not while a save is
+--- being loaded (that docking is the load's own).
+function Meridian:autosave()
+    if self.loading then return end
+    self:saveGame("autosave", true)
+end
+
+--- The pause menu's Save and Load screens.
+---@param mode string "save" or "load"
+function Meridian:openSaveSlots(mode)
+    SaveGame.invalidate()
+    self.saveSlotsMode = mode
+    UIPageGameplay:setView("SaveSlots")
+end
+
+--- Back from them to the pause menu.
+function Meridian:closeSaveSlots()
+    self.saveSlotsMode = nil
+    UIPageGameplay:setView("Paused")
+end
+
+--- Start a game: the scenario's star system (ruleset-driven generation, then
+--- materialization of planets/rings/belts), the player's ship, the stations
+--- and the scenario's own things; then the systems that run it.
+---@param seed integer|nil nil = a random seed
+---@param scenario Scenario|nil nil = the default scenario
+---@param seed any the game's seed (nil: a new one)
+---@param scenario Scenario|nil
+---@param load table|nil a saved game's state (SaveGame): the game is the
+---  saved one, made again from its seed and put back as it was
+function Meridian:startGame(seed, scenario, load)
+    -- A death is over with the old game (its controller and ship go with it)
+    if self.playerDead then
+        self.hudHidden = self.playerDead.hudWasHidden or false
+        self.playerDead = nil
+    end
+    setGameScale()
+    GameState:SetState(Enums.GameStates.InGame)
+
+    -- In-game soundtrack: queue every non-menu track and play one.
+    MusicDirector:start(self)
+
+    -- Drop the menu background (its universe/world/camera) before building
+    -- the gameplay scene.
+    self:cleanupMenuBackground()
+
+    self.cfg = SceneConfig
+    self.scenario = scenario or Scenarios.default
+    Log.Info("Starting %s: scenario %s, seed %s", load and "a saved game" or "a new game",
+        self.scenario.id or "?", tostring(seed))
+    -- The scenario the game began as: a jump replaces self.scenario with a
+    -- plain description, and a save has to name the scenario it came from
+    self.startScenarioId = self.scenario.id
+    -- Bodies stay at their generated positions unless the scenario has
+    -- orbits (see onStateSim)
+    self.staticStarSystem = not self.scenario.orbits
+    -- Random universe each game: a nil seed means "surprise me", never a
+    -- fixed default (the same universe on every New Game would be stale).
+    self.seed = seed or rng:get64()
+    self.rng = RNG.Create(self.seed)
+    -- The Draw HUD setting; V still toggles the HUD during the game.
+    self.hudHidden = not GameState.ui.drawHud
+    self.world = Physics.Create()
+    self.constructManager = ConstructManager(Registry, self.world)
+    -- Every armed ship's weapons (WeaponBattery) run through this
+    self.weaponCombat = WeaponCombatSystem(self.world)
+    -- The star system's NPC ships (combat scenarios only)
+    self.npcs = NpcSystem(self)
+    if not reputationListening then
+        reputationListening = true
+        Reputation:onChange(function(faction, old, new) self:onReputationChanged(faction, old, new) end)
+        Wanted:onChange(function(systemId, old, new) self:onWantedChanged(systemId, old, new) end)
+        CombatLog:onHit(function(event) self:onCombatHit(event); self:battleText(event) end)
+        CombatLog:onKill(function(event) self:onCombatKill(event) end)
+    end
+    RenderCoreSystem:setDebugPhysics(self.world)
+
+    LoadingScreen.stage("Charting the galaxy", 0.10)
+    self:createSkybox()
+    self:resetGalaxy()
+    -- A saved game: what the player owns and has done goes back before
+    -- anything is built, so the ship is built in the saved hull
+    if load then
+        LoadingScreen.stage("Restoring your holdings", 0.18)
+        SaveGame.restoreManagers(self, load)
+    end
+    self:buildScene()
+    LoadingScreen.stage("Taking the helm", 0.92)
+
+    -- Player controller owns camera modes, input routing, and ship reference
+    local orbit = Config.game.orbitCamera
+    local free = Config.game.freeCamera
+    self.player = PlayerController(self.playerShip, {
+        orbit = {
+            distance    = orbit.distance,
+            minDistance = orbit.minDistance,
+            maxDistance = orbit.maxDistance,
+            zoomSpeed   = orbit.zoomSpeed,
+            zoomRatio   = orbit.zoomRatio,
+            smoothing   = orbit.smoothing,
+        },
+        free = {
+            moveSpeed      = free.moveSpeed,
+            fastMultiplier = free.fastMultiplier,
+            mouseSensitivity = free.mouseSensitivity,
+        },
+    })
+    UIViewInGame:setPlayer(self.player)
+
+    -- System maps
+    self.mapState = SystemMap:create()
+    self.map3DState = SystemMap3D:create()
+    SystemMap3D:setSkybox(self.map3DState, self.skybox)
+    self.galaxyMapState = GalaxyMap:create()
+    self.mapMode = 0  -- 0=off, 1=2D, 2=3D, 3=galaxy
+
+    self:setupScenario()
+    self:collectSceneSystems()
+
+    self._simTunnel = EventBus:subscribe(Event.Sim, self, self.onStateSim)
+    self._postSimTunnel = EventBus:subscribe(Event.PostSim, self, self.onStatePostSim)
+
+    -- Swap the menu for the Gameplay page. Its In_Game view draws on top of
+    -- the HUD and labels that the state's onRender draws.
+    UIRouter:setCurrentPage("Gameplay")
+    UIPageGameplay:setView("In_Game")
+
+    -- The game is up (a load may now dock, or jump to its saved system)
+    self.flow:to(Phase.InSystem, "game built")
+    if load then self:finishLoad(load) end
+end
+
+--- The rest of loading, once the game's own start has run: into the saved
+--- system the way a jump goes (if the save was elsewhere), and the ship where
+--- it was.
+---@param state table
+function Meridian:finishLoad(state)
+    local saved = state.game and state.game.system or 1
+    if self.galaxy and saved ~= self.currentSystemId and self.galaxy.systems[saved] then
+        -- The rebuild a jump does (finishJump), arriving where the save was
+        -- rather than at a gate
+        self.flow:to(Phase.Jumping, "to the saved system")
+        self.jump = { from = nil, to = saved, name = self.galaxy.systems[saved].name,
+                      frames = REBUILD_DELAY_FRAMES, arrival = state.player or {} }
+        self:destroyScene(true)
+        if self.skybox then
+            Registry:destroyEntity(self.skybox, Enums.Registry.EntityDestroyMode.DestroyChildren)
+            self.skybox = nil
+        end
+        UIViewInGame:setPlayer(nil)
+        return
+    end
+    self:placeShipFromSave(state.player or {})
+    self:dockFromSave(state.player or {})
+end
+
+--- The ship where the save had it (a new one of the saved kind, at rest).
+---@param player table { position, forward }
+function Meridian:placeShipFromSave(player)
+    local p, f = player.position, player.forward
+    if not p then return end
+    self:respawnPlayerShip(Position(p.x, p.y, p.z), f and Vec3f(f.x, f.y, f.z) or nil)
+end
+
+--- Docked again at the station the save was docked at.
+---@param player table { docked = station key }
+function Meridian:dockFromSave(player)
+    if not player.docked then return end
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.key == player.docked then
+            self:dockPlayer(dock)
+            return
+        end
+    end
+    Log.Warn("Load: the station the save was docked at (%s) is not here", tostring(player.docked))
+end
+
+--- A saved game's stock for a station of the saved system, as it is built.
+---@param station Entity
+---@param key string
+function Meridian:applySavedStationStock(station, key)
+    local saved = self.savedStationStock and self.savedStationStock[key]
+    if not saved then return end
+    self.savedStationStock[key] = nil
+    local stock = station:get(EconomyComponents.Stock)
+    if not stock then return end
+    stock.units = {}
+    for itemId, n in pairs(saved.units or {}) do stock.units[itemId] = n end
+end
+
+--- The skybox for a seed (default `self.seed`): nebula, stars, light direction.
+---@param seed integer|nil
+function Meridian:createSkybox(seed)
+    self.skybox = Skybox.Create(seed or self.seed)
+end
+
+--- The star system, the player's ship and the stations, from the scenario.
+function Meridian:buildScene()
+    self.sceneEntities = {}
+    self.sceneConstructs = {}
+    LoadingScreen.stage("Forming the star system", 0.25)
+    self:generateUniverse(self.scenario.ruleset or Scenarios.default.ruleset, self.seed)
+    LoadingScreen.stage("Fuelling your ship", 0.55)
+    self:spawnPlayerShip()
+    LoadingScreen.stage("Building stations", 0.65)
+    if self.scenario.stations ~= false then
+        self:spawnStations()
+    else
+        self.stations = {}
+    end
+    LoadingScreen.stage("Opening the gates", 0.75)
+    self.jumpGates = {}
+    if self.scenario.gates ~= false and self.scenario.stations ~= false then
+        self:spawnJumpGates()
+    end
+    self.gateWatch = JumpGateSystem:watch(self.jumpGates)
+    LoadingScreen.stage("Ships under way", 0.82)
+    self:populateSystem()
+    -- The system's banner at the start of a game too
+    self.systemBanner = self.galaxy and SYSTEM_BANNER_TIME or nil
+end
+
+--- Whether this is the travel game (the star-system scenarios): stations,
+--- gates, NPCs, combat and the player's gunship. The showcases and tests
+--- leave it out.
+---@return boolean
+end

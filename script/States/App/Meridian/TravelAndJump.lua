@@ -1,0 +1,634 @@
+-- Meridian domain controller: TravelAndJump
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local UIViewInGame = D.UIViewInGame
+    local LoadingScreen = D.LoadingScreen
+    local Phase = D.Phase
+    local Registry = D.Registry
+    local CoreComponentsAll = D.CoreComponentsAll
+    local PhysicsComponents = D.PhysicsComponents
+    local ConstructComponents = D.ConstructComponents
+    local RenderComponent = D.RenderComponent
+    local AutoPilotSystem = D.AutoPilotSystem
+    local SaveGame = D.SaveGame
+    local Rulesets = D.Rulesets
+    local SystemMap3D = D.SystemMap3D
+    local ConstructManager = D.ConstructManager
+    local PlayerStations = D.PlayerStations
+    local MiningBeam = D.MiningBeam
+    local BountyBoard = D.BountyBoard
+    local Items = D.Items
+    local GalaxyGenerator = D.GalaxyGenerator
+    local JumpGateGenerator = D.JumpGateGenerator
+    local JumpGateSystem = D.JumpGateSystem
+    local CombatLog = D.CombatLog
+    local PlayerCargo = D.PlayerCargo
+    local GalaxyEconomy = D.GalaxyEconomy
+    local UniverseScaleConfig = D.UniverseScaleConfig
+    local WeaponCombatSystem = D.WeaponCombatSystem
+    local Skybox = D.Skybox
+    local Scenarios = D.Scenarios
+    local rng = D.rng
+    local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
+    local SYSTEM_BANNER_TIME = D.SYSTEM_BANNER_TIME
+
+function Meridian:spawnJumpGates()
+    if not self.starSystem then return end
+
+    if not self.galaxy then
+        -- A seed of its own, next to the game seed (RNG.Create mixes the
+        -- seed, so neighbouring seeds give unrelated streams)
+        self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
+            UniverseScaleConfig.universe, Config.game.galaxy)
+        self:assignRulesets()
+        for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
+            Log.Info("Galaxy: %s", line)
+        end
+        -- The first system has its name now
+        self:nameCelestials()
+    end
+
+    local system = self.galaxy.systems[self.currentSystemId]
+    self.jumpGates = JumpGateGenerator:createGates({
+        seed = system.seed + 2,
+        galaxy = self.galaxy,
+        systemId = system.id,
+        starSystem = self.starSystem,
+        planets = self.planets or {},
+        belts = self.beltEntities or {},
+        star = self.starEntity,
+        world = self.world,
+        cfg = Config.game.jumpGates,
+    })
+    -- Each gate's label says, in its colour, how dangerous the other side is
+    local levels = Config.game.hostility.levels
+    for _, gate in ipairs(self.jumpGates) do
+        local level = levels[gate.destination.hostility] or levels[1]
+        table.insert(self.labeledEntities, {
+            entity = gate.entity,
+            label = string.format("Gate to %s Â· %s", gate.destination.name, level.name),
+            color = level.color,
+        })
+    end
+end
+
+--- Each galaxy system's seed and ruleset: the first is the game's own star
+--- system (the game seed, the scenario's ruleset); the others pick a ruleset
+--- by weight (Config.game.galaxy.rulesets) from their seed.
+function Meridian:assignRulesets()
+    local choices = Config.game.galaxy.rulesets
+    local total = 0
+    for _, choice in ipairs(choices) do total = total + choice.weight end
+
+    for _, system in ipairs(self.galaxy.systems) do
+        if system.id == 1 then
+            system.seed = self.seed
+            system.ruleset = self.scenario.ruleset or Scenarios.default.ruleset
+        else
+            local pick = RNG.Create(system.seed):getUniformRange(0, total)
+            for _, choice in ipairs(choices) do
+                pick = pick - choice.weight
+                if pick <= 0 or choice == choices[#choices] then
+                    system.ruleset = Rulesets[choice.name]
+                    break
+                end
+            end
+        end
+    end
+    self:assignHostility()
+end
+
+--- Each galaxy system's hostility level (an index into
+--- Config.game.hostility.levels): the first system's is `homeLevel`; the
+--- others pick by weight, the weights leaning toward the dangerous levels
+--- the more jumps a system is from the first.
+function Meridian:assignHostility()
+    local cfg = Config.game.hostility
+    for _, system in ipairs(self.galaxy.systems) do
+        if system.id == 1 then
+            -- The start may ask for its own (the Sandbox's: Peaceful)
+            local start = self.scenario and self.scenario.start
+            system.hostility = start and start.homeLevel or cfg.homeLevel
+        else
+            local route = GalaxyGenerator:route(self.galaxy, 1, system.id)
+            local jumps = route and #route or 1
+            local weights, total = {}, 0
+            for i, level in ipairs(cfg.levels) do
+                weights[i] = level.weight * (1 + cfg.distanceBias * jumps) ^ (i - 1)
+                total = total + weights[i]
+            end
+            local pick = RNG.Create(system.seed + 5):getUniformRange(0, total)
+            system.hostility = #cfg.levels
+            for i, w in ipairs(weights) do
+                pick = pick - w
+                if pick <= 0 then
+                    system.hostility = i
+                    break
+                end
+            end
+        end
+    end
+end
+
+--- Follow a route through the galaxy: autopilot to the gate of the next
+--- system on it; arriving there jumps (see `updateJumps`), and in each new
+--- system the course carries on until the last.
+---@param route integer[] the systems after the current one
+function Meridian:setCourse(route)
+    if not route or #route == 0 then
+        self.course = nil
+        return
+    end
+    self.course = route
+    self:continueCourse()
+end
+
+--- Autopilot to the gate of the course's next system, if there is one here.
+function Meridian:continueCourse()
+    if not self.course or #self.course == 0 or not self.gateWatch then
+        self.course = nil
+        return
+    end
+    local gate = JumpGateSystem:gateTo(self.gateWatch, self.course[1])
+    if not gate then
+        Log.Warn("Course: no gate to %s here", self.galaxy.systems[self.course[1]].name)
+        self.course = nil
+        return
+    end
+    AutoPilotSystem:engageEntity(self.playerShip, gate.entity,
+        Config.game.jumpGates.activationRange * 0.5)
+end
+
+--- Whether the ship is slow enough to go through a gate: out of warp speed
+--- (not engaged, charging down or still winding down) and near its normal
+--- top speed. A gate does not take a ship at warp: it slows first.
+---@return boolean
+function Meridian:slowEnoughForGate()
+    local ship = self.playerShip
+    local drive = ship and ship:get(ConstructComponents.TravelDrive)
+    local state = drive and drive:getState() or "idle"
+    if state == "active" or state == "decelerating" then return false end
+    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    local cfg = Config.game.jumpGates
+    return rb:getSpeed() <= Config.game.shipFlight.maxSpeedGame * (cfg.entrySpeed or 1.6)
+end
+
+--- Each simulation step: a jump when the ship flew through a gate, or when
+--- the course's autopilot brought it to the gate it heads for. Either way
+--- only out of warp and at flight speed: at warp the ring is flown through
+--- and the course's gate passed, the autopilot slows and comes back. Then
+--- the gate spools up for a moment (`gateSpool`, its line on the HUD)
+--- before the jump, rather than cutting from warp to the loading screen.
+---@param dt number|nil
+function Meridian:updateJumps(dt)
+    if self.jump or not self.gateWatch or #self.gateWatch.gates == 0 then return end
+    local rb = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
+    local pos = rb:getPos()
+    local cfg = Config.game.jumpGates
+
+    -- A gate spooling up: it goes when the time is up, unless the ship left
+    local spool = self.gateSpool
+    if spool then
+        local c = spool.gate.position
+        local dx, dy, dz = pos.x - c.x, pos.y - c.y, pos.z - c.z
+        if dx * dx + dy * dy + dz * dz > (cfg.activationRange * 1.6) ^ 2 then
+            self.gateSpool = nil
+            self:notify("Left the gate's field: jump cancelled.", { 1.0, 0.75, 0.35 })
+        else
+            spool.left = spool.left - (dt or 0)
+            if spool.left <= 0 then
+                self.gateSpool = nil
+                self:startJump(spool.gate)
+                return
+            end
+        end
+        JumpGateSystem:update(self.gateWatch, pos) -- keep its sides current
+        return
+    end
+
+    local slow = self:slowEnoughForGate()
+    local lastPos = self.gateWatch.lastPos
+    local crossed = JumpGateSystem:update(self.gateWatch, pos)
+    if crossed and slow then
+        self:spoolGate(crossed)
+        return
+    end
+
+    if self.course and #self.course > 0 and slow then
+        local gate = JumpGateSystem:gateTo(self.gateWatch, self.course[1])
+        if gate and JumpGateSystem:passedWithin(gate, lastPos, pos, cfg.activationRange) then
+            self:spoolGate(gate)
+        end
+    end
+end
+
+--- The gate takes the ship: a moment's spool-up, then the jump.
+---@param gate JumpGatePlacement
+function Meridian:spoolGate(gate)
+    local time = Config.game.jumpGates.spoolTime or 1.5
+    if time <= 0 then
+        self:startJump(gate)
+        return
+    end
+    self.gateSpool = { gate = gate, left = time, total = time }
+end
+
+--- The nearest gate, if it is close enough to jump through with J.
+---@return JumpGatePlacement|nil
+function Meridian:gateInRange()
+    if not self.gateWatch or not self.playerShip then return nil end
+    local pos = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
+    local gate, dist = JumpGateSystem:nearest(self.gateWatch, pos)
+    if gate and dist < Config.game.jumpGates.activationRange then return gate end
+    return nil
+end
+
+------------------------------------------------------------------------------
+-- The jump drive (Config.game.jumpDrive): a capital's way between systems
+-- without a gate
+------------------------------------------------------------------------------
+
+--- How far the fitted jump drive reaches, in shares of the galaxy's radius
+--- (0: no drive).
+---@return number
+function Meridian:jumpDriveReach()
+    return self:fitStat("jumpRange", 0) or 0
+end
+
+--- How far a system is from this one, in shares of the galaxy's radius.
+---@param targetId integer
+---@return number|nil
+function Meridian:galaxyDistance(targetId)
+    local galaxy = self.galaxy
+    local here = galaxy and galaxy.systems[self.currentSystemId]
+    local there = galaxy and galaxy.systems[targetId]
+    if not here or not there or not galaxy.radius or galaxy.radius <= 0 then return nil end
+    local a, b = here.position, there.position
+    return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) / galaxy.radius
+end
+
+--- The fuel a jump to a system takes.
+---@param targetId integer
+---@return integer units, ItemDefinition|nil fuel
+function Meridian:jumpDriveFuel(targetId)
+    local cfg = Config.game.jumpDrive
+    local fuel = Items:getByName(cfg.fuelItem)
+    local d = self:galaxyDistance(targetId) or 0
+    return math.max(cfg.minFuel or 0, math.ceil(d * cfg.fuelPerRadius)), fuel
+end
+
+--- Whether the drive can jump to a system now, and if not, why.
+---@param targetId integer|nil
+---@return boolean, string|nil reason
+function Meridian:canDriveJump(targetId)
+    local reach = self:jumpDriveReach()
+    if reach <= 0 then return false, "no jump drive fitted (a capital's C module)" end
+    if self.flow and not self.flow:is(Phase.InSystem) then return false, "not now" end
+    if not targetId or targetId == self.currentSystemId then return false, "you are in that system" end
+    if self.docked then return false, "undock first" end
+    if self.jump then return false, "already jumping" end
+    local d = self:galaxyDistance(targetId)
+    if not d then return false, "no such system" end
+    if d > reach then
+        return false, string.format("out of reach (%.0f%% of the drive's range)", 100 * d / reach)
+    end
+    local left = (self.jumpDriveReady or 0) - (self.simTime or 0)
+    if left > 0 then return false, string.format("the drive is cooling down: %ds", math.ceil(left)) end
+    local units, fuel = self:jumpDriveFuel(targetId)
+    if not fuel or PlayerCargo:get():count(fuel.id) < units then
+        return false, string.format("needs %d %s in the hold", units, Config.game.jumpDrive.fuelItem)
+    end
+    return true
+end
+
+--- What the galaxy map says about jumping to a system with the drive.
+---@param targetId integer
+---@return string|nil text, table|nil color
+function Meridian:jumpDriveLine(targetId)
+    if self:jumpDriveReach() <= 0 or targetId == self.currentSystemId then return nil end
+    if self.driveJump then
+        return string.format("Jump drive charging: %ds", math.ceil(self.driveJump.time)), { 0.6, 0.9, 1.0 }
+    end
+    local ok, reason = self:canDriveJump(targetId)
+    if ok then
+        local units = self:jumpDriveFuel(targetId)
+        return string.format("J: jump drive (%d %s)", units, Config.game.jumpDrive.fuelItem), { 0.4, 1.0, 0.6 }
+    end
+    return "Jump drive: " .. reason, { 1.0, 0.6, 0.4 }
+end
+
+--- Start the drive's charge toward a system.
+---@param targetId integer
+function Meridian:engageJumpDrive(targetId)
+    if self.driveJump then
+        self.driveJump = nil
+        self:notify("Jump drive charge cancelled.", { 0.75, 0.8, 0.85 })
+        return
+    end
+    local ok, reason = self:canDriveJump(targetId)
+    if not ok then
+        self:notify("Jump drive: " .. reason, { 1.0, 0.6, 0.4 })
+        return
+    end
+    self.driveJump = { to = targetId, time = Config.game.jumpDrive.spoolTime }
+    self:notify(string.format("Jump drive charging for %s: %ds", self.galaxy.systems[targetId].name,
+        Config.game.jumpDrive.spoolTime), { 0.6, 0.9, 1.0 })
+end
+
+--- Each frame: the charge runs down, and at its end the ship jumps.
+---@param dt number
+function Meridian:updateJumpDrive(dt)
+    local charge = self.driveJump
+    if not charge then return end
+    if self.docked or self.jump or not self.playerShip then
+        self.driveJump = nil
+        return
+    end
+    charge.time = charge.time - dt
+    if charge.time > 0 then return end
+    self.driveJump = nil
+    -- Checked again: the hold or the fit may have changed while it charged
+    local ok, reason = self:canDriveJump(charge.to)
+    if not ok then
+        self:notify("Jump drive: " .. reason, { 1.0, 0.6, 0.4 })
+        return
+    end
+    local units, fuel = self:jumpDriveFuel(charge.to)
+    PlayerCargo:get():remove(fuel.id, units)
+    self.jumpDriveReady = (self.simTime or 0) + Config.game.jumpDrive.cooldown
+    self:startJump({ destination = self.galaxy.systems[charge.to] }, true)
+end
+
+--- Jump through a gate: the screen goes dark, this star system goes, and a
+--- few frames later (the GPU frees the old system's memory meanwhile) the
+--- destination is built and the ship arrives at its gate back.
+---@param gate JumpGatePlacement|{ destination: table } (the jump drive: no gate)
+---@param drive boolean|nil by the jump drive: the ship arrives in open space
+function Meridian:startJump(gate, drive)
+    self.gateSpool = nil
+    if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
+    local from = self.currentSystemId
+    local to = gate.destination.id
+    Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
+
+    if self.course and self.course[1] == to then
+        table.remove(self.course, 1)
+        if #self.course == 0 then self.course = nil end
+    elseif self.course then
+        self.course = nil -- flew off course
+    end
+    AutoPilotSystem:disengage(self.playerShip)
+
+    -- The stations left behind go on in the background (GalaxyEconomy)
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.key and dock.entity:isValid() and not PlayerStations.isOwnedKey(dock.key) then
+            GalaxyEconomy:record(dock.key, from, dock.label, dock.entity, self.simTime or 0)
+        end
+    end
+
+    -- Close any map (a course can jump while one is open)
+    self:closeMap()
+
+    -- Leaving the scenario's own system ends the scenario: its things go
+    -- with the scene (destroyScene runs its teardown), and from the next
+    -- system on it is plain travel (finishJump).
+    self.jump = { from = from, to = to, name = gate.destination.name, frames = REBUILD_DELAY_FRAMES, drive = drive }
+    local destination = self.galaxy.systems[to]
+    local levels = Config.game.hostility.levels
+    local level = destination and levels[destination.hostility] or levels[1]
+    LoadingScreen.show({
+        kind = "jump",
+        title = (drive and "Jump drive: " or "Jumping to ") .. gate.destination.name,
+        subtitle = level and (level.name:upper() .. " SPACE" .. (level.description and ("  Â·  " .. level.description) or "")) or nil,
+        color = level and level.color or nil,
+        minTime = 1.6,
+        steps = { "Entering the gate's field", "Crossing", "Forming " .. gate.destination.name, "Arriving" },
+    })
+    self:destroyScene(true)
+    if self.skybox then
+        Registry:destroyEntity(self.skybox, Enums.Registry.EntityDestroyMode.DestroyChildren)
+        self.skybox = nil
+    end
+    UIViewInGame:setPlayer(nil)
+end
+
+--- The second half of a jump: build the destination system around the ship.
+function Meridian:finishJump()
+    local jump = self.jump
+    local system = self.galaxy.systems[jump.to]
+    self.currentSystemId = jump.to
+
+    self.scenario = {
+        name = self.scenario.name,
+        ruleset = self.scenario.ruleset,
+        orbits = self.scenario.orbits,
+    }
+    UIViewInGame:setOverlayLines(nil)
+
+    LoadingScreen.stage("Crossing", 0.12)
+    self.rng = RNG.Create(system.seed)
+    self:createSkybox(system.seed)
+    SystemMap3D:setSkybox(self.map3DState, self.skybox)
+
+    self.sceneEntities = {}
+    self.sceneConstructs = {}
+    LoadingScreen.stage("Forming " .. (system.name or "the system"), 0.25)
+    self:generateUniverse(system.ruleset, system.seed)
+    LoadingScreen.stage("Building stations", 0.58)
+    self:spawnStations()
+    LoadingScreen.stage("Opening the gates", 0.70)
+    self:spawnJumpGates()
+    self.gateWatch = JumpGateSystem:watch(self.jumpGates)
+    LoadingScreen.stage("Arriving", 0.78)
+
+    if jump.arrival then
+        -- A loaded game arriving where it was saved
+        self:placeShipFromSave(jump.arrival)
+        if not jump.arrival.position then self:placeShipAtArrival(nil) end
+    elseif jump.drive then
+        -- The jump drive: in the system's open space, no gate
+        self:placeShipAtArrival(nil)
+    else
+        self:placeShipAtArrival(jump.from)
+    end
+    self.player:setShip(self.playerShip)
+    UIViewInGame:setPlayer(self.player)
+    LoadingScreen.stage("Ships under way", 0.86)
+    self:populateSystem()
+    self:collectSceneSystems()
+
+    self.jump = nil
+    self.flow:to(Phase.InSystem, "arrived")
+    self.jumpFade = nil -- the loading screen fades out over the arrival
+    self.systemBanner = SYSTEM_BANNER_TIME
+    if jump.arrival then
+        self:dockFromSave(jump.arrival)
+    else
+        self:continueCourse()
+    end
+end
+
+--- Put the player's ship (a new one of the same kind: it arrives at rest)
+--- just outside the gate that leads back to `fromId`, on the far side from
+--- that system, facing away from the gate.
+---@param fromId integer
+function Meridian:placeShipAtArrival(fromId)
+    local cfg = Config.game.jumpGates
+    local gate = JumpGateSystem:gateTo(self.gateWatch, fromId)
+    local position, facing
+    if gate then
+        local a, d = gate.axis, gate.radius * cfg.arrivalDistance
+        position = Position(gate.position.x - a.x * d, gate.position.y - a.y * d, gate.position.z - a.z * d)
+        facing = Vec3f(-a.x, -a.y, -a.z)
+    else
+        position = self:defaultShipSpawn()
+    end
+
+    self:respawnPlayerShip(position, facing)
+
+    -- Where and by which gate the ship arrived (for JumpTest)
+    self.lastArrival = { position = position, gate = gate }
+    JumpGateSystem:reset(self.gateWatch)
+end
+
+------------------------------------------------------------------------------
+-- The ship lost
+--
+-- When the hull reaches zero the ship blows up (WeaponCombatSystem's death
+-- explosion) and is gone: hidden, frozen where it died, out of the fight,
+-- its guns silent. Nothing flies any more; the camera goes to the orbit view
+-- round the wreck so the player can swing it about (right mouse) and see
+-- what happened, while the screen fades down (DeathPanel) and offers the
+-- last save or the main menu. Escape and the pause menu still work.
+
+--- Once a frame: has the ship just been lost? And the death's clock.
+---@param dt number
+function Meridian:checkPlayerDeath(dt)
+    if self.playerDead then
+        self.playerDead.time = self.playerDead.time + dt
+        return
+    end
+    if self.docked or self.debugGod or not self:isTravelGame() then return end
+    local ship = self.playerShip
+    local health = ship and ship:isValid() and ship:get(CoreComponentsAll.Health)
+    if health and health:isDestroyed() then self:enterDeath() end
+end
+
+--- The ship is lost: take it out of the world and the player out of it.
+function Meridian:enterDeath()
+    local ship = self.playerShip
+    local attacker = CombatLog:getLastAttacker(ship)
+    self.playerDead = {
+        time = 0,
+        killer = attacker and self:contactName(attacker) or nil,
+        canLoad = SaveGame.latest() ~= nil,
+        hudWasHidden = self.hudHidden,
+    }
+    Log.Info("The player's ship was destroyed%s", attacker and (" by " .. self.playerDead.killer) or "")
+    -- The vouchers aboard go with it; a bounty target that did it remembers
+    self.playerDead.lostVouchers = BountyBoard:loseVouchers()
+    local killerRecord = attacker and self.npcs and self.npcs:recordOf(attacker)
+    local killerContract = killerRecord and BountyBoard:contractOn(killerRecord)
+    if killerContract then
+        local n = BountyBoard:promote(killerContract, "won")
+        BountyBoard:abandon(killerContract)
+        self.playerDead.nemesis = string.format("'%s' will remember this: a %s nemesis now.", n.callsign,
+            BountyBoard.tier(n.tier).name)
+    end
+
+    -- What it was doing stops
+    AutoPilotSystem:disengage(ship)
+    require("Modules.Constructs.Systems.TravelDriveSystem"):reset(ship)
+    if self.miningJob then self:stopMining() end
+    MiningBeam:stop()
+    if self.cloak then self.cloak.active = false end
+    self.course = nil
+    self.driveJump = nil
+    self.gateSpool = nil
+    self.debugMenuOpen = false
+    self:dismissOpenUI()
+
+    -- Gone: unseen, untouchable, out of the fight, its guns silent
+    local render = ship:get(RenderComponent)
+    if render then render:setVisible(false) end
+    for _, mount in pairs(self.playerMounts or {}) do
+        local turretRender = mount.entity and mount.entity:isValid() and mount.entity:get(RenderComponent)
+        if turretRender then turretRender:setVisible(false) end
+    end
+    local targetable = ship:get(ConstructComponents.Targetable)
+    if targetable then targetable:setEnabled(false) end
+    local rb = ship:get(PhysicsComponents.RigidBody)
+    rb = rb and rb:getRigidBody()
+    if rb then
+        rb:setCollidable(false)
+        rb:setKinematic(true) -- held where it died
+    end
+    if self.playerBattery then
+        self.weaponCombat:removeBattery(self.playerBattery)
+        self.playerBattery = nil
+    end
+
+    -- The player only looks: the orbit camera round the wreck, no flying
+    self.player.dead = true
+    self.player:setOrbitTarget(nil)
+    self.player:setMode(Enums.CameraMode.Orbit)
+    self.hudHidden = true
+end
+
+--- A ship again (loading a game builds a new one; the debug menu's fly-a-
+--- hull too): the controls come back.
+function Meridian:leaveDeath()
+    local dead = self.playerDead
+    if not dead then return end
+    self.playerDead = nil
+    self.hudHidden = dead.hudWasHidden or false
+    if self.player then
+        self.player.dead = false
+        self.player:setMode(Enums.CameraMode.Chase)
+    end
+end
+
+--- The death screen's Load Last Save: the most recent save of any slot.
+function Meridian:loadLastSave()
+    local slot = SaveGame.latest()
+    if not slot then
+        self:notify("No save to load.", { 1.0, 0.4, 0.3 })
+        return
+    end
+    self:loadGame(slot)
+end
+
+--- Replace the player's ship with a new one of the same kind (at rest,
+--- whole) at `position`, facing `facing` (nil: as built).
+---@param position Position
+---@param facing Vec3f|nil
+function Meridian:respawnPlayerShip(position, facing)
+    local spec = self.playerShipSpec
+    if self.player:getOrbitTarget() == self.playerShip then
+        self.player:setOrbitTarget(nil)
+    end
+    if self.playerBattery then
+        self.weaponCombat:removeBattery(self.playerBattery)
+        self.playerBattery = nil
+    end
+    self.constructManager:destroy(self.playerShipHandle)
+    self:createPlayerShip(position, spec.shipType, spec.hullIdx, spec.seed)
+    if facing then
+        local up = math.abs(facing.y) > 0.99 and Vec3f(1, 0, 0) or Vec3f(0, 1, 0)
+        self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():setRot(Quat.FromLookUp(facing, up))
+    end
+    if self.cloak then self.cloak.active = false end
+    -- A new ship is a live one (the debug menu's fly-a-hull after a death)
+    if self.playerDead then self:leaveDeath() end
+    -- The controls, the camera, the NPCs and the HUD follow the new ship:
+    -- left on the old (destroyed) one, nothing the player pressed moved it
+    self.player:setShip(self.playerShip)
+    if self.npcs then self.npcs:setPlayer(self.playerShip) end
+    UIViewInGame:setPlayer(self.player)
+    self:updatePlayerVisibility()
+end
+
+--- The frame over an open map: which map, its controls, how to leave.
+end

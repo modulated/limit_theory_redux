@@ -6,7 +6,7 @@ Tracked list of the largest source files and modularization priorities (measured
 
 | Lines | File | Status | Recommended Refactor |
 |---:|---|---|---|
-| **7,335** | `script/States/App/Meridian.lua` | Planned | Split god-state into clean domain controllers under `script/States/App/Meridian/` (Harvesting, Targeting & Combat HUD, Sensors & Markers, Outposts & Forces, Travel & System Lifecycle, Debug Menu) keeping `Meridian.lua` as a thin orchestrator. |
+| **7,335 → 1,391** | `script/States/App/Meridian.lua` | Done | Split into 11 cohesive domain controllers + `Deps.lua` under `script/States/App/Meridian/` (`SaveAndLifecycle`, `HarvestingAndTools`, `DockingAndMarket`, `DebugAndFleet`, `OverviewAndAutopilot`, `TargetingAndCombat`, `SensorsAndHud`, `MissionsAndLaw`, `WorldAndScene`, `OutpostsAndForces`, `TravelAndJump`). |
 | **2,549 → 40** | `script/UI/HmGui/Views/Gameplay/StationTabs.lua` | Done | Extracted into 9 submodules under `script/UI/HmGui/Views/Gameplay/StationTabs/` (`Shared`, `Hangar`, `Market`, `Fitting`, `Bounties`, `Contracts`, `Fence`, `Industry`, `Nearby`). |
 | **2,157** | `engine/lib/phx/src/ui/hmgui/mod.rs` | Backlog | Separate container/layout state, FFI bindings, and rendering glue into submodules. |
 | **1,969** | `script/Modules/Constructs/Systems/WeaponSystem.lua` | Backlog | Split projectile/beam simulation, RPG hit-chance/tracking math, and impact/VFX handling. |

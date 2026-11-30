@@ -1,0 +1,720 @@
+-- Meridian domain controller: MissionsAndLaw
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local Registry = D.Registry
+    local CoreComponents = D.CoreComponents
+    local PhysicsComponents = D.PhysicsComponents
+    local ConstructComponents = D.ConstructComponents
+    local StationNames = D.StationNames
+    local BountyBoard = D.BountyBoard
+    local ContractBoard = D.ContractBoard
+    local Wanted = D.Wanted
+    local StolenGoods = D.StolenGoods
+    local Actions = D.Actions
+    local LootSystem = D.LootSystem
+    local LootData = D.LootData
+    local Items = D.Items
+    local NpcSystem = D.NpcSystem
+    local Reputation = D.Reputation
+    local PlayerWallet = D.PlayerWallet
+    local PlayerCargo = D.PlayerCargo
+    local Factions = D.Factions
+    local rng = D.rng
+
+function Meridian:traceNpcLoss()
+    if not (Config.game.debug and Config.game.debug.traceNpcLoss) or self.npcLossHooked then return end
+    self.npcLossHooked = true
+    local Reg = require("Core.ECS.Registry")
+    local original = Reg.destroyEntity
+    local game = self
+    Reg.destroyEntity = function(registry, entity, mode)
+        local npcs = game.npcs
+        if npcs and entity and entity.id then
+            for _, record in ipairs(npcs.records or {}) do
+                if record.entity and record.entity.id == entity.id and not record.removing then
+                    Log.Warn("NPC ship destroyed from outside NpcSystem: %s (%s)\n%s",
+                        tostring(record.label), tostring(record.role), debug.traceback("", 2))
+                    break
+                end
+            end
+        end
+        return original(registry, entity, mode)
+    end
+end
+
+--- Where a ship was last seen, in words, for the bounty board.
+---@param record table
+---@return string
+function Meridian:lastSeenArea(record)
+    local p = record.body and record.body:getPos()
+    if not p then return "somewhere in the system" end
+    return self:areaOf(p, record.lurkSpot)
+end
+
+--- A place in the system, in words: nearest which station or gate (and in
+--- an asteroid field, if `lurk`).
+---@param p table {x, y, z}
+---@param lurk any|nil
+---@return string
+function Meridian:areaOf(p, lurk)
+    local best, bestD = nil, math.huge
+    local places = self.npcs and self.npcs.places or {}
+    for _, dock in ipairs(places.docks or {}) do
+        local q = dock.position
+        local d = (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2
+        if d < bestD then best, bestD = dock.label, d end
+    end
+    for _, gate in ipairs(places.gates or {}) do
+        local q = gate.position
+        local d = (p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2
+        if d < bestD then best, bestD = "the gate to " .. (gate.destination and gate.destination.name or "?"), d end
+    end
+    if lurk then
+        return "in an asteroid field" .. (best and (", nearest " .. best) or "")
+    end
+    return best and ("near " .. best) or "somewhere in the system"
+end
+
+--- Build a bounty target: a pirate of its tier (tougher and bigger up the
+--- list, Config.game.bounties.tiers) where the offer says it lurks, named
+--- for it, with its escorts, ready to run when badly hurt.
+---@param offer table { tier, callsign, spot }
+---@return table|nil record
+function Meridian:spawnBountyTarget(offer)
+    if not self.npcs or not offer.spot then return nil end
+    local t = BountyBoard.tier(offer.tier)
+    local base = Config.game.npc.roles[t.role]
+    if not base then return nil end
+    self.bountyRng = self.bountyRng or RNG.Create((self.seed or 1) + 131)
+    local big = (t.scale or 1) >= 1.3
+    local record = self.npcs:spawn(t.role, offer.spot, self.bountyRng:get64(), {
+        maxHealth = (base.maxHealth or 300) * (t.health or 1),
+        maxShield = (base.maxShield or 0) * (t.shield or 1),
+        shieldRegen = (base.shieldRegen or 0) * (t.shield or 1),
+        scale = (base.scale or 0.025) * (t.scale or 1),
+        sizeClass = big and "large" or base.sizeClass,
+    })
+    if not record then return nil end
+    record.label = string.format("%s '%s'", t.name, offer.callsign)
+    record.labelEntry.label = record.label
+    record.bountyTier = offer.tier
+    if (t.flee or 0) > 0 then record.fleeAt = t.flee end
+    for _ = 1, t.escorts or 0 do
+        local guard = self.npcs:spawn("pirate", self.npcs:near(offer.spot, 0.6), self.bountyRng:get64())
+        if guard then self.npcs:assignGuard(guard, record) end
+    end
+    return record
+end
+
+--- A bounty target ran for a gate: say so, so the player can cut it off.
+function Meridian:onBountyFleeing(record, gate)
+    local contract = BountyBoard:contractOn(record)
+    if not contract then return end
+    self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
+        gate.destination and gate.destination.name or "?"), { 1.0, 0.7, 0.3 })
+end
+
+--- An escort contract's trader, launched from the station that posted it,
+--- bound for its destination (Actions.Convoy, paced by updateEscorts).
+---@param offer table the contract
+---@param dock table the station's dock place
+---@return table|nil record
+function Meridian:spawnConvoy(offer, dock)
+    if not self.npcs or not self.npcs.places then return nil end
+    local places, t = self.npcs.places, offer.escortTo
+    local to
+    if t.kind == "station" then
+        for _, d in ipairs(places.docks or {}) do
+            if d.key == t.key then to = { position = self.npcs:dockingPoint(d), dock = d } end
+        end
+    else
+        for _, g in ipairs(places.gates or {}) do
+            if g.destination and g.destination.id == t.gateTo then to = { position = g.position, gate = g } end
+        end
+    end
+    if not to then return nil end
+    local ec = Config.game.contracts.escort
+    local base = Config.game.npc.roles.trader
+    self.convoyRng = self.convoyRng or RNG.Create((self.seed or 1) + 173)
+    local start = self.npcs:dockingPoint(dock)
+    local record = self.npcs:spawn("trader", start, self.convoyRng:get64(), {
+        maxHealth = base.maxHealth * ec.traderHealth,
+        maxShield = (base.maxShield or 0) * ec.traderHealth,
+    })
+    if not record then return nil end
+    record.label = string.format("Convoy '%s'", offer.convoy)
+    record.labelEntry.label = record.label
+    -- The route split into stretches, an ambush at the end of some of them
+    local marks = {}
+    for i = 1, offer.ambushes do
+        marks[i] = 0.2 + 0.6 * (i - 0.5 + (self.convoyRng:getUniform() - 0.5) * 0.6) / offer.ambushes
+    end
+    table.sort(marks)
+    local dx, dy, dz = to.position.x - start.x, to.position.y - start.y, to.position.z - start.z
+    record.convoy = {
+        contract = offer, total = math.sqrt(dx * dx + dy * dy + dz * dz), marks = marks, nextMark = 1,
+        hold = true, speed = base.maxSpeed, ambushers = {},
+    }
+    record.pilot:clearActions(record)
+    record.pilot:pushAction(Actions.Convoy(to))
+    return record
+end
+
+--- Each step: the escorted traders' pace (the escort's speed while close,
+--- waiting while not), the ambushes on their way, and how they end.
+---@param dt number
+function Meridian:updateEscorts(dt)
+    local ec = Config.game.contracts.escort
+    for _, k in ipairs(ContractBoard.contracts) do
+        local record = k.record
+        local c = record and record.convoy
+        if c and not k.over then
+            local ended
+            if record.dead or record.removed and not c.arrived then
+                ended = "lost"
+            elseif c.arrived then
+                ended = "arrived"
+            end
+            if ended == "lost" then
+                k.over = true
+                ContractBoard:finish(k, false)
+                Reputation:modify(Factions.Trader or "trader", -Config.game.contracts.standing)
+                self:notify(string.format("'%s' was destroyed. The escort contract failed.", k.convoy), { 1.0, 0.4, 0.3 })
+            elseif ended == "arrived" then
+                k.over = true
+                PlayerWallet:add(k.reward, "Escort contract")
+                ContractBoard:finish(k, true)
+                self:notify(string.format("'%s' arrived safely: +%s.", k.convoy, PlayerWallet.format(k.reward)),
+                    { 0.45, 0.95, 0.6 })
+            else
+                -- Pace: as fast as the escort, while it is close
+                local ship = self.playerShip
+                local rb = ship and ship:get(PhysicsComponents.RigidBody)
+                local body = rb and rb:getRigidBody()
+                local speed = body and body:getSpeed() or 0
+                local d = math.huge
+                if body and not self.docked and not self.playerDead then
+                    local p, q = body:getPos(), record.body:getPos()
+                    d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2)
+                end
+                c.escortDist = d
+                local leash = math.max(ec.leash, speed * ec.leashSeconds)
+                -- Ambushers still about hold it up
+                local alive = 0
+                for _, a in ipairs(c.ambushers) do
+                    if not a.dead and not a.removed then alive = alive + 1 end
+                end
+                if c.ambushed and alive == 0 then
+                    c.ambushed = false
+                    self:notify(string.format("The ambush on '%s' is beaten off.", k.convoy), { 0.45, 0.95, 0.6 })
+                end
+                c.hold = d > leash or alive > 0
+                c.speed = math.max(Config.game.npc.roles.trader.maxSpeed, speed)
+                if not c.hold and not c.departedSaid then
+                    c.departedSaid = true
+                    self:notify(string.format("'%s' is under way â€” stay close to escort it.", k.convoy),
+                        { 0.45, 0.95, 0.6 })
+                end
+                if not c.hold and c.waitingSaid then c.waitingSaid = nil end
+                if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 3 then
+                    c.waitingSaid = true
+                    self:notify(string.format("'%s' is waiting for its escort.", k.convoy), { 0.75, 0.85, 1.0 })
+                end
+                -- Its next ambush, at its mark along the way
+                local mark = c.marks[c.nextMark]
+                if mark and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                    c.nextMark = c.nextMark + 1
+                    c.ambushed = true
+                    local q = record.body:getPos()
+                    local n = self.convoyRng:getInt(ec.pirates[1], ec.pirates[2])
+                    for _ = 1, n do
+                        local pirate = self.npcs:spawn("pirate", self.npcs:near(q, 3.0), self.convoyRng:get64())
+                        if pirate then
+                            pirate.pilot:clearActions(pirate)
+                            pirate.pilot:pushAction(Actions.Attack(record.entity))
+                            c.ambushers[#c.ambushers + 1] = pirate
+                        end
+                    end
+                    self:notify(string.format("Pirates ambush '%s'!", k.convoy), { 1.0, 0.45, 0.3 })
+                end
+            end
+        end
+    end
+end
+
+--- The pirates come for a notorious player (Config.game.bounties.revenge):
+--- every few minutes in a dangerous enough system, a hunter -- a nemesis
+--- if there is one -- and its escorts arrive close by and attack. Its kill
+--- earns a voucher like a contract's.
+---@param dt number
+function Meridian:updateRevenge(dt)
+    local cfg = Config.game.bounties.revenge
+    if not cfg or BountyBoard.notoriety < cfg.notoriety then return end
+    if self.docked or self.playerDead or not self.npcs or not self.npcs.places or not self:isTravelGame() then return end
+    local _, hostility = self:currentHostility()
+    if (hostility or 0) < cfg.minHostility then return end
+    self.bountyRng = self.bountyRng or RNG.Create((self.seed or 1) + 131)
+    if not self.revengeTimer then
+        self.revengeTimer = self.bountyRng:getUniformRange(cfg.interval.min, cfg.interval.max)
+    end
+    self.revengeTimer = self.revengeTimer - dt
+    if self.revengeTimer > 0 then return end
+    self.revengeTimer = self.bountyRng:getUniformRange(cfg.interval.min, cfg.interval.max)
+    -- One hunt at a time
+    for _, c in ipairs(BountyBoard.contracts) do
+        if c.revenge and not c.record.dead and not c.record.removed then return end
+    end
+    local here = self:shipPosition()
+    if not here then return end
+    local nemesis = BountyBoard:topNemesis()
+    local tierCount = #Config.game.bounties.tiers
+    local tier = nemesis and nemesis.tier
+        or math.min(tierCount, 2 + math.floor((BountyBoard.notoriety - cfg.notoriety) / 10))
+    local callsign = nemesis and nemesis.callsign or BountyBoard:newCallsign()
+    local dir = self.bountyRng:getDir3()
+    local spot = { x = here.x + dir.x * cfg.distance, y = here.y + dir.y * cfg.distance * 0.3,
+                   z = here.z + dir.z * cfg.distance }
+    local record = self:spawnBountyTarget({ tier = tier, callsign = callsign, spot = spot })
+    if not record then return end
+    BountyBoard:track(record, tier, callsign, nemesis)
+    -- Straight at the player, and its escorts with it
+    local Actions = require("Modules.NPC.Actions")
+    record.pilot:clearActions(record)
+    record.pilot:pushAction(Actions.Attack(self.playerShip))
+    local t = BountyBoard.tier(tier)
+    self:notify(nemesis
+        and string.format("Your nemesis '%s' (%s) has come for revenge!", callsign, t.name)
+        or string.format("The pirates have sent '%s' (%s) after you!", callsign, t.name),
+        { 1.0, 0.4, 0.3 })
+end
+
+--- Each step: the law. Heat cools; with enough stars here, security
+--- hunters come for the player every few minutes (Config.game.wanted).
+---@param dt number
+function Meridian:updateWanted(dt)
+    Wanted.systemId = self.currentSystemId
+    Wanted:update(dt)
+    local cfg = Config.game.wanted
+    local stars = Wanted:stars()
+    if stars < cfg.huntersAt or self.docked or self.playerDead or not self.npcs or not self:isTravelGame() then
+        self.hunterTimer = nil
+        return
+    end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    -- The first wave soon after the stars are earned, the next ones later
+    self.hunterTimer = (self.hunterTimer or cfg.hunterInterval[1] * 0.25) - dt
+    if self.hunterTimer > 0 then return end
+    self.hunterTimer = self.lawRng:getUniformRange(cfg.hunterInterval[1], cfg.hunterInterval[2])
+    local here = self:shipPosition()
+    if not here then return end
+    local dir = self.lawRng:getDir3()
+    local spot = { x = here.x + dir.x * 4.5, y = here.y + dir.y * 1.2, z = here.z + dir.z * 4.5 }
+    local count = stars - cfg.huntersAt + 2
+    local base = Config.game.npc.roles.security
+    for _ = 1, count do
+        local hunter = self.npcs:spawn("security", self.npcs:near(spot, 1.0), self.lawRng:get64(), {
+            maxHealth = (base.maxHealth or 500) * (1 + 0.25 * (stars - cfg.huntersAt)),
+            label = "Security Hunter",
+        })
+        if hunter then
+            hunter.pilot:clearActions(hunter)
+            hunter.pilot:pushAction(Actions.Attack(self.playerShip))
+        end
+    end
+    self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
+end
+
+--- Each step: security ships close to the player scan the hold
+--- (Config.game.smuggling): a few seconds in range, then hot goods and
+--- contraband are confiscated, and it is a crime. Not while cloaked, docked
+--- or already wanted (security shoots then).
+---@param dt number
+function Meridian:updateScans(dt)
+    local cfg = Config.game.smuggling
+    if self.docked or self.playerDead or not self.npcs or (self.cloak and self.cloak.active)
+        or Wanted:stars() >= 1 or not self:isTravelGame() then
+        self.scan = nil
+        return
+    end
+    local here = self:shipPosition()
+    if not here then return end
+    local now = self.simTime or 0
+    -- The nearest security ship in range that may scan
+    local scanner, best = nil, cfg.scanRange
+    for _, record in ipairs(self.npcs.records) do
+        if record.faction == Factions.Security and not record.dead and not record.removed
+            and not (record.pilot and record.pilot.docked)
+            and (not record.scannedAt or now - record.scannedAt >= cfg.scanCooldown) then
+            local q = record.body:getPos()
+            local d = math.sqrt((here.x - q.x) ^ 2 + (here.y - q.y) ^ 2 + (here.z - q.z) ^ 2)
+            if d <= best then scanner, best = record, d end
+        end
+    end
+    if not scanner then
+        if self.scan then self.scan = nil end
+        return
+    end
+    if not self.scan or self.scan.record ~= scanner then
+        self.scan = { record = scanner, t = 0 }
+        self:notify(string.format("%s is scanning your hold...", scanner.label), { 0.75, 0.85, 1.0 })
+    end
+    self.scan.t = self.scan.t + dt
+    if self.scan.t < cfg.scanTime then return end
+    scanner.scannedAt = now
+    self.scan = nil
+    local hold = PlayerCargo:get()
+    local found = StolenGoods:findIn(hold, now)
+    if #found == 0 then
+        self:notify("Scan clean.", { 0.6, 0.9, 1.0 })
+        return
+    end
+    local taken, contraband = {}, false
+    for _, f in ipairs(found) do
+        local units = hold:remove(f.itemId, f.units)
+        if f.contraband then contraband = true else StolenGoods:consume(f.itemId, units) end
+        taken[#taken + 1] = { id = f.itemId, units = units }
+    end
+    Wanted:crime(contraband and "contraband" or "stolen")
+    self:notify(string.format("Security found %s in your hold: confiscated, and you are wanted.",
+        LootSystem.describe(taken)), { 1.0, 0.4, 0.3 })
+end
+
+--- A dangerous system's pirate hideout (Config.game.hideouts): one of its
+--- stations, picked from the system's seed, so it is the same one every
+--- visit. It passes for an ordinary station until revealed.
+---@param docks table[] this system's stations' docks
+function Meridian:markHideout(docks)
+    local cfg = Config.game.hideouts
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local _, hostility = self:currentHostility()
+    if not system or (hostility or 0) < cfg.minHostility or #docks < 2 then return end
+    local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
+    local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
+    if roll >= cfg.chance then return end
+    local dock = docks[#docks]
+    dock.faction = Factions.Pirate
+    dock.hideout = true
+    -- No lawful imports: its goods come with the pirate merchants
+    if dock.entity then dock.entity.isHideout = true end
+    self.revealedHideouts = self.revealedHideouts or {}
+    if self.revealedHideouts[dock.key] then self:revealHideout(dock, true) end
+end
+
+--- A hideout found out: named for what it is, from now on.
+---@param dock table
+---@param quiet boolean|nil
+function Meridian:revealHideout(dock, quiet)
+    self.revealedHideouts = self.revealedHideouts or {}
+    self.revealedHideouts[dock.key] = true
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    dock.label = StationNames.forHideout(system, dock.key)
+    dock.revealed = true
+    for _, entry in ipairs(self.labeledEntities or {}) do
+        if entry.entity == dock.entity then
+            entry.label = dock.label
+            entry.color = { 1.0, 0.35, 0.3 }
+        end
+    end
+    if not quiet then
+        self:notify("That station is a pirate hideout. They fence stolen goods, sell contraband and hire.",
+            { 1.0, 0.55, 0.35 })
+    end
+end
+
+--- Each step: a hidden hideout gives itself away to a player who comes
+--- close, or whom the pirates have come to trust.
+function Meridian:updateHideouts()
+    local places = self.npcs and self.npcs.places
+    local here = self:shipPosition()
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.hideout and not dock.revealed then
+            local near = here and dock.position and here:distance(dock.position) <= Config.game.hideouts.revealRange
+            if near or not Reputation:isHostile(Factions.Pirate) then self:revealHideout(dock) end
+        end
+    end
+end
+
+--- A hideout job's mark (ContractBoard raid / hit): a trader going about its
+--- business, or a security captain on patrol, with escorts.
+---@param offer table
+---@return table|nil record
+function Meridian:spawnMark(offer)
+    local places = self.npcs and self.npcs.places
+    if not places then return nil end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local spot
+    if offer.kind == "raid" then
+        local lawful = {}
+        for _, d in ipairs(places.docks or {}) do
+            if not d.hideout and not d.outpost then lawful[#lawful + 1] = d end
+        end
+        if #lawful == 0 then return nil end
+        spot = self.npcs:dockingPoint(lawful[self.lawRng:getInt(1, #lawful)])
+    else
+        local gates = places.gates or {}
+        if #gates == 0 then return nil end
+        local g = gates[self.lawRng:getInt(1, #gates)]
+        spot = self.npcs:near(g.position, (g.radius or 1) * 3 + 2)
+    end
+    local role = offer.kind == "raid" and "trader" or "security"
+    local base = Config.game.npc.roles[role]
+    local record = self.npcs:spawn(role, spot, self.lawRng:get64(), offer.kind == "hit" and {
+        maxHealth = (base.maxHealth or 500) * 1.5, maxShield = (base.maxShield or 0) * 1.5,
+    } or nil)
+    if not record then return nil end
+    record.label = offer.kind == "raid" and string.format("Trader '%s'", offer.markName) or offer.markName
+    record.labelEntry.label = record.label
+    record.markContract = offer
+    for _ = 1, offer.escorts or 0 do
+        local guard = self.npcs:spawn(offer.kind == "raid" and "mercenary" or "security",
+            self.npcs:near(spot, 0.6), self.lawRng:get64())
+        if guard then self.npcs:assignGuard(guard, record) end
+    end
+    return record
+end
+
+--- Each step: the hideout jobs' marks -- destroyed (paid) or gone through a
+--- gate (failed).
+function Meridian:updateMarks()
+    for _, k in ipairs(ContractBoard.contracts) do
+        local r = k.record
+        if ContractBoard.isMark(k.kind) and r and not k.over then
+            if r.dead then
+                k.over = true
+                PlayerWallet:add(k.reward, "Hideout job")
+                ContractBoard:finish(k, true)
+                self:notify(string.format("%s done: '%s' is destroyed. +%s from the pirates.",
+                    ContractBoard.KIND_NAMES[k.kind], k.markName or "?", PlayerWallet.format(k.reward)), { 1.0, 0.6, 0.4 })
+            elseif r.removed then
+                k.over = true
+                ContractBoard:finish(k, false)
+                self:notify(string.format("'%s' got away: the %s is off.", k.markName or "?",
+                    ContractBoard.KIND_NAMES[k.kind]:lower()), { 1.0, 0.45, 0.35 })
+            end
+        end
+    end
+end
+
+--- How tough a ship is: its hull and shields at full.
+---@param entity Entity
+---@return number
+function Meridian:shipToughness(entity)
+    if not entity or not entity:isValid() then return 0 end
+    local health = entity:get(CoreComponents.Health)
+    local defense = entity:get(ConstructComponents.Defense)
+    return (health and health:getMaxHealth() or 0) + (defense and defense:getMaxShield() or 0)
+end
+
+--- What a hailed ship makes of the player: the player's ship (tougher with
+--- each gun) against it and its escorts (armed ones count for more).
+---@param record table the NPC
+---@return number threat 1 = an even match
+function Meridian:threatTo(record)
+    local cfg = Config.game.piracy
+    local guns = #self:weaponMounts()
+    local mine = self:shipToughness(self.playerShip) * (1 + cfg.gunWeight * guns)
+    local theirs = self:shipToughness(record.entity) * (record.battery and cfg.armedWeight or 1)
+    for _, guard in ipairs(record.guards or {}) do
+        if not guard.dead and not guard.removed then
+            theirs = theirs + self:shipToughness(guard.entity) * (guard.battery and cfg.armedWeight or 1)
+        end
+    end
+    if guns == 0 then mine = mine * 0.1 end
+    return mine / math.max(1, theirs)
+end
+
+--- H: hail the targeted cargo ship and demand its cargo (Config.game.piracy).
+--- It gives in (dumps part of its hold: stolen goods), runs for a gate, or
+--- fights (its escorts first), by how outmatched it is. A demand of a lawful
+--- ship is a crime, whatever it answers.
+function Meridian:hailTarget()
+    local cfg = Config.game.piracy
+    if not self:isTravelGame() or self.docked or self.playerDead or not self.npcs then return end
+    local record = self.target and self.target:isValid() and self.npcs:recordOf(self.target)
+    if not record or record.dead or record.removed or (record.pilot and record.pilot.docked) then
+        self:notify("Hail: target a cargo ship first.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    if not cfg.roles[record.role] or record.convoy then
+        self:notify(record.label .. " has no cargo for you.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    if record.hailed then
+        self:notify(record.label .. " won't answer you again.", { 0.8, 0.8, 0.8 })
+        return
+    end
+    local here = self:shipPosition()
+    local there = record.body:getPos()
+    local d = here and math.sqrt((here.x - there.x) ^ 2 + (here.y - there.y) ^ 2 + (here.z - there.z) ^ 2) or math.huge
+    if d > cfg.hailRange then
+        self:notify(string.format("Too far to hail %s: close to %.0f.", record.label, cfg.hailRange), { 0.8, 0.8, 0.8 })
+        return
+    end
+    record.hailed = true
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local threat = self:threatTo(record)
+    local comply = threat >= cfg.complyAt
+    if not comply and threat >= cfg.fightBelow then
+        comply = self.lawRng:getUniform() < (threat - cfg.fightBelow) / (cfg.complyAt - cfg.fightBelow)
+    end
+    -- The crime: reported whatever it answers (a pirate's merchant only
+    -- minds for its own faction)
+    if Wanted.isLawful(record.faction) then
+        Wanted:crime("demand")
+        Reputation:modify(record.faction, -0.05)
+    else
+        Reputation:modify(record.faction, -0.05)
+    end
+    if comply then
+        local leave = {}
+        for _, name in ipairs(cfg.leave) do
+            local def = Items:getByName(name)
+            if def then leave[def.id] = true end
+        end
+        local byId = {}
+        for _ = 1, cfg.rolls do
+            local ok, rolled = pcall(LootData.roll, record.role, self.lawRng)
+            for _, e in ipairs(ok and rolled or {}) do
+                if not leave[e.id] then byId[e.id] = (byId[e.id] or 0) + e.units end
+            end
+        end
+        local contents = {}
+        for id, units in pairs(byId) do
+            units = math.max(1, math.floor(units * cfg.share))
+            contents[#contents + 1] = { id = id, units = units }
+        end
+        table.sort(contents, function(a, b) return a.id < b.id end)
+        if #contents == 0 then
+            self:notify(string.format("%s: \"We're running empty! Take it up with the station.\"", record.label),
+                { 0.9, 0.85, 0.6 })
+            return
+        end
+        LootSystem:attach(self.world, self)
+        local hot = Wanted.isLawful(record.faction)
+        LootSystem:drop({ x = there.x, y = there.y - 0.3, z = there.z }, contents, hot)
+        self:notify(string.format("%s gives in and dumps its cargo: %s%s.", record.label,
+            LootSystem.describe(contents), hot and " (stolen: hot)" or ""), { 1.0, 0.75, 0.35 })
+        return
+    end
+    -- It won't: its escorts (or its own guns) answer, else it runs
+    local fighters = {}
+    for _, guard in ipairs(record.guards or {}) do
+        if not guard.dead and not guard.removed and guard.battery then fighters[#fighters + 1] = guard end
+    end
+    if record.battery then fighters[#fighters + 1] = record end
+    if #fighters > 0 then
+        for _, f in ipairs(fighters) do
+            f.grudge = true
+            if f.battery.hostileTeams then f.battery.hostileTeams[Factions.Player] = true end
+            f.pilot:clearActions(f)
+            f.pilot:pushAction(Actions.Attack(self.playerShip))
+        end
+        self:notify(string.format("%s refuses -- its escorts open fire!", record.label), { 1.0, 0.4, 0.3 })
+    else
+        local gates = self.npcs.places and self.npcs.places.gates or {}
+        local best, bestD = nil, math.huge
+        for _, gate in ipairs(gates) do
+            local q = gate.position
+            local gd = (there.x - q.x) ^ 2 + (there.y - q.y) ^ 2 + (there.z - q.z) ^ 2
+            if gd < bestD then best, bestD = gate, gd end
+        end
+        if best then
+            record.pilot:clearActions(record)
+            record.pilot:pushAction(Actions.LeaveSystem(best))
+        end
+        self:notify(string.format("%s refuses and runs%s!", record.label,
+            best and (" for the gate to " .. best.destination.name) or ""), { 1.0, 0.6, 0.35 })
+    end
+end
+
+--- How far the ship's sensors identify a ship (Config.game.sensors; a
+--- better sensor fit reaches further).
+---@return number game units
+function Meridian:sensorRange()
+    return Config.game.sensors.range * self:fitStat("scanRange", 1)
+end
+
+--- The player's ship's position, or nil.
+---@return Position|nil
+function Meridian:shipPosition()
+    local rbCmp = self.playerShip and self.playerShip:isValid() and self.playerShip:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    return body and body:getPos() or nil
+end
+
+--- A few times a second: ships beyond sensor range lose their labels in
+--- space (they are only signatures on the maps and the overview).
+---@param dt number
+function Meridian:updateSensors(dt)
+    self.sensorTimer = (self.sensorTimer or 0) - dt
+    if self.sensorTimer > 0 or not self.npcs then return end
+    self.sensorTimer = 0.25
+    -- What the sensors make of every ship: identified ones keep their label
+    -- in space; signatures lose it (and a lock on one is dropped)
+    local identified = {}
+    local contacts = {}
+    for _, entry in ipairs(self:mapNpcs()) do
+        if entry.signature then
+            contacts[#contacts + 1] = entry
+        else
+            identified[entry.entity.id] = true
+        end
+    end
+    -- Testing (debug.revealShips): every hostile is marked like a contact,
+    -- in red, wherever it is
+    local reveal = Config.game.debug and Config.game.debug.revealShips
+    if reveal then
+        for _, entry in ipairs(self:mapNpcs()) do
+            if not entry.signature and self:isHostileFaction(entry.faction) then
+                contacts[#contacts + 1] = {
+                    entity = entry.entity, label = entry.label or "Hostile", hostile = true,
+                    offset = { x = 0, y = 0, z = 0 },
+                }
+            end
+        end
+    end
+    self.sensorContacts = contacts
+    for _, npc in ipairs(self.npcs:mapEntries()) do
+        local entry = npc.record and npc.record.labelEntry
+        if entry then
+            local hidden = not identified[npc.entity.id]
+            if hidden and not entry.hidden then
+                if self.target and self:isTarget(npc.entity) then self:clearTarget() end
+            end
+            entry.hidden = hidden
+            -- Contract priority: overwrite standard faction label for bounty/contract ships
+            local bc = BountyBoard:contractOn(npc.record)
+            if bc then
+                local tc = BountyBoard.tierColor(bc.tier)
+                npc.record.label = string.format("Bounty: '%s'", bc.callsign)
+                entry.label = npc.record.label
+                entry.color = { tc[1], tc[2], tc[3] }
+            elseif npc.record.convoy and npc.record.convoy.contract then
+                npc.record.label = string.format("Escort: '%s'", npc.record.convoy.contract.convoy or "Convoy")
+                entry.label = npc.record.label
+                entry.color = { 0.45, 0.95, 0.60 }
+            end
+        end
+    end
+    local void, escaped, followed = BountyBoard:voidGone(self)
+    for _, k in ipairs(followed) do
+        self:notify(string.format("'%s' fled to %s: follow it through the gate (contract +%d s).", k.callsign,
+            k.systemName or "?", Config.game.bounties.chaseBonus or 0), { 1.0, 0.8, 0.35 })
+    end
+    for _, gone in ipairs(void) do
+        self:notify(string.format("Bounty contract void: '%s' is gone.", gone), { 0.75, 0.75, 0.75 })
+    end
+    for _, n in ipairs(escaped) do
+        self:notify(string.format("'%s' got away. It will remember you: a %s nemesis now.", n.callsign,
+            BountyBoard.tier(n.tier).name), { 1.0, 0.55, 0.3 })
+    end
+end
+
+--- The key a generated station's player-side things are filed under (its
+--- hangar, leases and waiting orders): the system and the station's place in
+--- it, which is stable because a system's stations are built from the
+--- system's own seed, in the same order every time.
+---@param index integer
+---@param systemId integer|nil default the current system
+end

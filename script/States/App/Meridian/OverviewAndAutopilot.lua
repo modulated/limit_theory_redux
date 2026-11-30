@@ -1,0 +1,428 @@
+-- Meridian domain controller: OverviewAndAutopilot
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local PhysicsComponents = D.PhysicsComponents
+    local AutoPilotSystem = D.AutoPilotSystem
+    local CursorManager = D.CursorManager
+    local SystemOverview = D.SystemOverview
+    local PlayerStations = D.PlayerStations
+    local Actions = D.Actions
+    local PlayerCargo = D.PlayerCargo
+    local PlayerFactories = D.PlayerFactories
+
+--- The autopilot's colour in the messages the overview's actions leave.
+local AUTOPILOT_MESSAGE_COLOR = { 0.51, 0.92, 1.0 }
+
+------------------------------------------------------------------------------
+-- The overview: what is in the system, and what to do about it
+-- (Modules/Navigation/Systems/SystemOverview.lua lists it,
+-- UI/HmGui/Views/Gameplay/OverviewPanel.lua draws it)
+------------------------------------------------------------------------------
+
+--- Whether the overview can be up at all: in flight, with no map, no pause
+--- menu and no jump under way. Docked, the station screen has the cursor.
+---@return boolean
+function Meridian:overviewAvailable()
+    return self.playerShip ~= nil and self.playerShip:isValid()
+        and not self.docked and (self.mapMode or 0) == 0
+        and not self.pauseMenuOpen and not self.jump
+end
+
+--- Whether the overview is on the screen now.
+---@return boolean
+function Meridian:overviewShowing()
+    return self.overviewShown == true and self:overviewAvailable()
+end
+
+--- The in-flight windows (WindowsPanel): which are open.
+---@param id string "inventory", "character" or "standings"
+function Meridian:toggleWindow(id)
+    self.windows = self.windows or {}
+    self.windows[id] = not self.windows[id]
+end
+
+--- Whether any window is on the screen now (in flight, no map or menu).
+---@return boolean
+function Meridian:windowsShowing()
+    if not (self.windows and self:overviewAvailable()) then return false end
+    for _, open in pairs(self.windows) do
+        if open then return true end
+    end
+    return false
+end
+
+--- Escape in flight: put away what is open on the screen, one layer a
+--- press -- a question (answered no), the overview's context menu, then
+--- every window and the expanded overview together. Returns whether there
+--- was anything; with nothing open, Escape brings up the game menu instead.
+---@return boolean
+function Meridian:dismissOpenUI()
+    if self.debugMenuOpen then
+        self.debugMenuOpen = false
+        return true
+    end
+    if self:confirmationShowing() then
+        self:answerConfirmation(false)
+        return true
+    end
+    if require("UI.HmGui.Views.Gameplay.OverviewPanel").closeMenu() then
+        return true
+    end
+    if require("UI.HmGui.Views.Gameplay.TargetsPanel").closeMenu() then
+        return true
+    end
+    local closed = false
+    if self:windowsShowing() then
+        for id, open in pairs(self.windows) do
+            if open then self.windows[id] = false end
+        end
+        closed = true
+    end
+    if self:overviewShowing() then
+        self:setOverview(false)
+        closed = true
+    end
+    return closed
+end
+
+--- Open or close the overview.
+---@param shown boolean
+function Meridian:setOverview(shown)
+    self.overviewShown = shown and true or false
+    if self.overviewShown then SystemOverview:update(self, 0, true) end
+end
+
+--- Each frame: the cursor and the mouse go to the overview while it shows
+--- and back to the camera when it goes, the list stays current, and the
+--- things the overview started (a look, a dock or a jump on arrival) are
+--- seen through.
+---@param dt number
+function Meridian:updateOverview(dt)
+    -- The cursor is the UI's while the overview or a question is on screen
+    local overview = self:overviewShowing()
+    local showing = overview or self:confirmationShowing() or self:windowsShowing()
+        or (self.debugMenuOpen and not self.docked)
+    if showing ~= (self.overviewHoldsCursor == true) then
+        self.overviewHoldsCursor = showing
+        if self.player then self.player:setMouseSteering(not showing) end
+        -- Closed in flight: the camera's own cursor comes back. (Closed by
+        -- docking or a map: whatever opened takes the cursor itself.)
+        if not showing and self.player and not self.docked and (self.mapMode or 0) == 0 then
+            self.player:setMode(self.player:getMode())
+        end
+    end
+    if showing then
+        -- Freed every frame, since a camera switch re-grabs it
+        CursorManager:free()
+    end
+    -- The list is kept current whenever it is on screen, brief or expanded
+    if self:overviewAvailable() then SystemOverview:update(self, dt) end
+
+    -- A look at something ends when it goes, or when the camera leaves it.
+    -- Docking and jumping take the camera themselves: the look is just
+    -- forgotten, and the camera left to them.
+    if self.lookingAt then
+        if self.docked or self.jump then
+            self.lookingAt, self.lookReturnMode = nil, nil
+        elseif not self.lookingAt:isValid()
+                or (self.player and self.player:getMode() ~= Enums.CameraMode.Orbit) then
+            self:lookAtShip()
+        end
+    end
+    self:processArrivalAction()
+    self:updateTargeting()
+end
+
+--- The radius to frame an entity by.
+---@param entity Entity
+---@return number
+local function radiusOf(entity)
+    local rbCmp = entity:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if body then return body:getBoundingRadius() end
+    local transform = entity:get(PhysicsComponents.Transform)
+    return transform and transform:getScale() or 1
+end
+
+--- Point the orbit camera at something: it circles that, framed by its size,
+--- until the player stops looking (the overview's menu) or switches camera.
+--- The orbit camera is not a piloting one, so the ship flies on its
+--- autopilot or not at all while the player looks.
+---@param entity Entity
+---@param name string|nil for the message
+function Meridian:lookAt(entity, name)
+    if not entity or not entity:isValid() or not self.player then return end
+    if SystemOverview.same(entity, self.playerShip) then
+        self:lookAtShip(true)
+        return
+    end
+    -- The camera to go back to: the one the player was in before the first
+    -- look, not a look before this one
+    if not self.lookingAt then self.lookReturnMode = self.player:getMode() end
+    self.lookingAt = entity
+    self:setOrbitFocus(entity, self:orbitDistances(math.max(radiusOf(entity), 1e-3)))
+    if name then
+        self:notify(string.format("Looking at %s  Â·  Stop looking from the overview", name),
+            { 0.6, 0.9, 1.0 })
+    end
+end
+
+--- The orbit camera back on the player's own ship.
+---@param returnToCamera boolean|nil also go back to the camera the player
+---  was in before looking (Stop looking); nil when the player has already
+---  switched camera themselves
+function Meridian:lookAtShip(returnToCamera)
+    local mode = self.lookReturnMode
+    self.lookingAt, self.lookReturnMode = nil, nil
+    if not self.player then return end
+    self.player:setOrbitTarget(nil)
+    if returnToCamera and mode and mode ~= self.player:getMode() then
+        self.player:setMode(mode)
+    end
+end
+
+--- Fly to something on the autopilot. It stops short of it by its size.
+---@param entity Entity
+---@param name string|nil for the message
+---@param arrivalRange number|nil stop this close (default: by the target's size)
+---@return boolean engaged
+function Meridian:approach(entity, name, arrivalRange)
+    if not entity or not entity:isValid() or not self.playerShip then return false end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return false
+    end
+    self.arrivalAction = nil
+    -- A course between systems is left alone: if this is the course's gate
+    -- the jump keeps it, and any other gate drops it (startJump)
+    AutoPilotSystem:engageEntity(self.playerShip, entity, arrivalRange)
+    if name then self:notify("Autopilot: approaching " .. name, AUTOPILOT_MESSAGE_COLOR) end
+    return true
+end
+
+--- Dock at a station: now, if it is in range; otherwise fly there and dock
+--- on arrival.
+---@param dock table the station's dock record (npcs.places.docks)
+function Meridian:dockAt(dock)
+    if not dock or not dock.entity:isValid() then return end
+    local inRange, refused = self:dockInRange()
+    if inRange and SystemOverview.same(inRange.entity, dock.entity) then
+        self:dockPlayer(dock)
+        self:autosave()
+        return
+    end
+    if refused and SystemOverview.same(refused.entity, dock.entity) then
+        self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
+        return
+    end
+    -- Stop well inside docking range, so the dock happens on arrival
+    if self:approach(dock.entity, nil, dock.radius * Config.game.docking.rangeFactor * 0.7) then
+        self.arrivalAction = { kind = "dock", entity = dock.entity }
+        self:notify(string.format("Autopilot: docking at %s", dock.label), AUTOPILOT_MESSAGE_COLOR)
+    end
+end
+
+--- Jump through a gate: now, if it is in range; otherwise fly there and
+--- jump on arrival.
+---@param gate JumpGatePlacement
+function Meridian:jumpVia(gate)
+    if not gate or not gate.entity:isValid() then return end
+    local near = self:gateInRange()
+    if near and SystemOverview.same(near.entity, gate.entity) then
+        self:startJump(near)
+        return
+    end
+    -- Into the gate's activation range, where the jump happens
+    if self:approach(gate.entity, nil, Config.game.jumpGates.activationRange * 0.5) then
+        self.arrivalAction = { kind = "jump", entity = gate.entity }
+        self:notify(string.format("Autopilot: jumping to %s", gate.destination.name),
+            AUTOPILOT_MESSAGE_COLOR)
+    end
+end
+
+--- What the overview asked to happen on arrival: dock or jump the moment
+--- the ship is in range, and let it go if the autopilot stops short (it
+--- arrived somewhere else, or the player took the controls).
+function Meridian:processArrivalAction()
+    local action = self.arrivalAction
+    if not action then return end
+    if self.docked or self.jump or not action.entity:isValid() or not self.playerShip then
+        self.arrivalAction = nil
+        return
+    end
+    if action.kind == "dock" then
+        local dock, refused = self:dockInRange()
+        if dock and SystemOverview.same(dock.entity, action.entity) then
+            self.arrivalAction = nil
+            AutoPilotSystem:disengage(self.playerShip)
+            self:dockPlayer(dock)
+            self:autosave()
+            return
+        end
+        if refused and SystemOverview.same(refused.entity, action.entity) then
+            self.arrivalAction = nil
+            AutoPilotSystem:disengage(self.playerShip)
+            self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
+            return
+        end
+    elseif action.kind == "deploy" then
+        if self:shipDistanceTo(action.anchor.position) <= Config.game.outposts.deployRange then
+            self.arrivalAction = nil
+            AutoPilotSystem:disengage(self.playerShip)
+            self:finishDeploy(action.kind_, action.anchor)
+            return
+        end
+    elseif action.kind == "jump" then
+        local gate = self:gateInRange()
+        if gate and SystemOverview.same(gate.entity, action.entity) then
+            self.arrivalAction = nil
+            self:startJump(gate)
+            return
+        end
+    end
+    if not AutoPilotSystem:isActive(self.playerShip) then
+        self.arrivalAction = nil
+        local stopped = {
+            dock = "Stopped short of the station: not docking.",
+            jump = "Stopped short of the gate: not jumping.",
+            deploy = "Stopped short of the slot: not deploying.",
+        }
+        self:notify(stopped[action.kind] or "Autopilot stopped.", { 1.0, 0.7, 0.3 })
+    end
+end
+
+------------------------------------------------------------------------------
+-- Deploying an outpost (PlayerStations): a kit, a free slot on a planet's
+-- station ring or along a belt, and the ship there
+------------------------------------------------------------------------------
+
+--- How far the player's ship is from a position (math.huge without a ship).
+---@param p table { x, y, z }
+---@return number
+function Meridian:shipDistanceTo(p)
+    local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if not body then return math.huge end
+    local pos = body:getPos()
+    local dx, dy, dz = pos.x - p.x, pos.y - p.y, pos.z - p.z
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+--- Where a kind's kit is to be had in this system: the hold first, then
+--- the player's hangars at the stations here.
+---@param kind string
+---@return table|nil source { kind ("hold"|"hangar"), stock (StockComponent), key, label }
+function Meridian:kitSource(kind)
+    local def = PlayerStations.kitOf(kind)
+    if not def then return nil end
+    if PlayerCargo:count(def.id) > 0 then
+        return { kind = "hold", stock = PlayerCargo:get(), label = "your hold" }
+    end
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        local record = dock.key and PlayerFactories.stations[dock.key]
+        if record and record.hangar:count(def.id) > 0 then
+            return { kind = "hangar", stock = record.hangar, key = dock.key,
+                     label = "your hangar at " .. dock.label }
+        end
+    end
+    return nil
+end
+
+--- The outpost kinds the player could deploy here and now, in
+--- Config.game.outposts.order: { kind, name, source }.
+---@return table[]
+function Meridian:deployableKinds()
+    local list = {}
+    if not self:isTravelGame() then return list end
+    for _, kind in ipairs(Config.game.outposts.order) do
+        local cfg = PlayerStations.kindOf(kind)
+        local source = cfg and self:kitSource(kind)
+        if source then list[#list + 1] = { kind = kind, name = cfg.name, source = source } end
+    end
+    return list
+end
+
+--- Deploy an outpost of `kind` at the nearest free slot of a planet or a
+--- belt: now, if the ship is at it; otherwise fly there and deploy on
+--- arrival (processArrivalAction).
+---@param kind string
+---@param parent Entity a planet or an asteroid belt
+---@param parentName string|nil
+function Meridian:deployOutpost(kind, parent, parentName)
+    local cfg = PlayerStations.kindOf(kind)
+    if not cfg or not parent or not parent:isValid() or not self.playerShip then return end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    if not self:kitSource(kind) then
+        self:notify(string.format("No %s here: carry one in your hold, or keep one in a hangar in this system.",
+            PlayerStations.kitOf(kind).name), { 1.0, 0.7, 0.3 })
+        return
+    end
+    local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
+    local from = rbCmp:getRigidBody():getPos()
+    local anchor = PlayerStations:nearestFreeAnchor(self, parent, from)
+    if not anchor then
+        self:notify(string.format("No free slot at %s.", parentName or "that"), { 1.0, 0.7, 0.3 })
+        return
+    end
+    if self:shipDistanceTo(anchor.position) <= Config.game.outposts.deployRange then
+        self:finishDeploy(kind, anchor)
+        return
+    end
+    self.arrivalAction = nil
+    local p = anchor.position
+    AutoPilotSystem:engagePosition(self.playerShip, Position(p.x, p.y, p.z),
+        Config.game.outposts.deployRange * 0.5)
+    self.arrivalAction = { kind = "deploy", kind_ = kind, anchor = anchor, entity = parent }
+    self:notify(string.format("Autopilot: deploying a %s at %s", cfg.name, parentName or "the slot"),
+        AUTOPILOT_MESSAGE_COLOR)
+end
+
+--- The ship is at the slot: spend the kit, record the outpost and build it.
+---@param kind string
+---@param anchor table
+function Meridian:finishDeploy(kind, anchor)
+    local source = self:kitSource(kind)
+    local def = PlayerStations.kitOf(kind)
+    if not source or not def then
+        self:notify("The kit is gone: not deploying.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    -- Someone may have taken the slot meanwhile (another outpost)
+    for _, other in ipairs(PlayerStations:anchors(self)) do
+        if other.id == anchor.id and not other.free then
+            self:notify("That slot is taken now: not deploying.", { 1.0, 0.7, 0.3 })
+            return
+        end
+    end
+    if source.stock:remove(def.id, 1) < 1 then return end
+    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    local record = PlayerStations:deploy(kind, self.currentSystemId or 1, anchor, system and system.name)
+    if not record then
+        source.stock:add(def.id, 1)
+        return
+    end
+    local station = self:buildPlayerStation(record)
+    local entry = self.playerStationEntities[#self.playerStationEntities]
+    local places = self.npcs and self.npcs.places
+    if places then
+        local dock = self:openPlayerStation(entry, places.docks)
+        if dock then table.insert(places.stations, dock.position) end
+    end
+    SystemOverview:invalidate()
+    if self.mapState then
+        self.mapState._entityListBuilt = false
+        self.mapState._dotCache = nil
+    end
+    self:notify(string.format("%s deployed (the kit from %s). Dock to set up its lines and market.",
+        record.name, source.label), { 0.3, 1.0, 0.45 })
+    Log.Info("Outpost: %s (%s) at %s in system %d", record.name, kind, anchor.id, record.systemId)
+    self:autosave()
+    return station
+end
+
+end

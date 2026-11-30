@@ -1,0 +1,217 @@
+-- Meridian domain controller: DockingAndMarket
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local Phase = D.Phase
+    local PhysicsComponents = D.PhysicsComponents
+    local ConstructComponents = D.ConstructComponents
+    local EconomyComponents = D.EconomyComponents
+    local RenderComponent = D.RenderComponent
+    local AutoPilotSystem = D.AutoPilotSystem
+    local BountyBoard = D.BountyBoard
+    local ContractBoard = D.ContractBoard
+    local Wanted = D.Wanted
+    local Reputation = D.Reputation
+    local PlayerWallet = D.PlayerWallet
+    local PlayerCargo = D.PlayerCargo
+    local PlayerFactories = D.PlayerFactories
+    local MarketSystem = D.MarketSystem
+    local MarketIntel = D.MarketIntel
+    local Factions = D.Factions
+    local PlayerFleet = D.PlayerFleet
+    local Fittings = D.Fittings
+
+function Meridian:updatePlayerVisibility()
+    if not self.npcs then return end
+    local cloaked = self.cloak and self.cloak.active
+    self.npcs:setPlayerVisibility(self.docked ~= nil, cloaked and Config.game.cloak.detection or 1)
+end
+
+--- The station the player can dock at now: the nearest one in range whose
+--- owner isn't hostile to the player. Second result: the nearest in range
+--- that refuses (to say why).
+---@return table|nil dock, table|nil refused
+function Meridian:dockInRange()
+    local places = self.npcs and self.npcs.places
+    if not places or not places.docks or not self.playerShip then return nil end
+    local pos = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
+    local best, refused, bestDist = nil, nil, math.huge
+    for _, dock in ipairs(places.docks) do
+        if dock.entity:isValid() then
+            local d = pos:distance(dock.position)
+            if d <= dock.radius * Config.game.docking.rangeFactor and d < bestDist then
+                if self:dockRefusal(dock) then
+                    refused = dock
+                else
+                    best, bestDist = dock, d
+                end
+            end
+        end
+    end
+    return best, refused
+end
+
+--- Whether a station turns the player away, and why: its owner is hostile,
+--- or the player is wanted here (Config.game.wanted: a fine they cannot pay,
+--- or too many stars). Nil: welcome. The pirates ask no questions, and an
+--- outpost is the player's own.
+---@param dock table
+---@return string|nil reason
+function Meridian:dockRefusal(dock)
+    if dock.outpost or dock.faction == Factions.Player then return nil end
+    -- A hideout: open to the pirates' friends, and to anyone the law here
+    -- is after
+    if dock.hideout then
+        if Reputation:isHostile(Factions.Pirate) and Wanted:stars() < 1 then
+            return "The pirates won't let you in: they don't trust you. Crimes earn their trust; being wanted here gets you in."
+        end
+        return nil
+    end
+    if Reputation:isHostile(dock.faction) then
+        return Factions.name(dock.faction) .. " refuse you docking."
+    end
+    if dock.faction == Factions.Pirate then return nil end
+    local stars = Wanted:stars()
+    if stars >= Config.game.wanted.refuseAt then
+        return string.format("Wanted (%d stars): the stations here refuse you. Lie low, leave, or bribe a pirate.", stars)
+    end
+    if stars >= 1 and not PlayerWallet:has(Wanted:fine()) then
+        return string.format("Wanted: docking means paying your fine of %s, and you cannot.",
+            PlayerWallet.format(Wanted:fine()))
+    end
+    return nil
+end
+
+--- Dock the player's ship (Legacy Dockable:addDocked): inside the station,
+--- hidden, out of reach; hull and shields repaired; the camera orbits the
+--- station.
+---@param dock table
+function Meridian:dockPlayer(dock)
+    if not self.flow:to(Phase.Docked, dock.label) then return end
+    -- The travel drive cannot stay engaged (nor the ship passing through
+    -- things) inside a station
+    require("Modules.Constructs.Systems.TravelDriveSystem"):reset(self.playerShip)
+    if self.cloak.active then self:setCloak(false) end
+    AutoPilotSystem:disengage(self.playerShip)
+    self.course = nil
+    local rb = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
+    rb:setKinematic(true)
+    rb:setPos(Position(dock.position.x, dock.position.y, dock.position.z))
+    local render = self.playerShip:get(RenderComponent)
+    if render then render:setVisible(false) end
+    local targetable = self.playerShip:get(ConstructComponents.Targetable)
+    if targetable then targetable:setEnabled(false) end
+    if self.playerBattery then self.playerBattery:setAIActive(false) end
+
+    -- Shields recharge free at a station; the hull costs (R, repairHull)
+    local defense = self.playerShip:get(ConstructComponents.Defense)
+    if defense then defense:setCurrentShield(defense:getMaxShield()) end
+
+    self.docked = dock
+    self:updatePlayerVisibility()
+    self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))
+    self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })
+    -- Wanted here: a lawful station takes the fine first (dockRefusal
+    -- made sure it can be paid)
+    if dock.faction ~= Factions.Pirate and not dock.outpost and Wanted:stars() >= 1 then
+        local fine = Wanted:fine()
+        if PlayerWallet:remove(fine, "Fine") then
+            Wanted:clear()
+            self:notify(string.format("Fine of %s paid: you are no longer wanted here.", PlayerWallet.format(fine)),
+                { 1.0, 0.75, 0.35 })
+        end
+    end
+    -- Bounty vouchers are cashed at any station that is not a pirate's
+    if dock.faction ~= Factions.Pirate then
+        local paid = BountyBoard:cash()
+        if paid then
+            self:notify(string.format("%d bounty voucher(s) cashed: +%s, +%d commendations, security standing +%.2f",
+                paid.count, PlayerWallet.format(paid.credits), paid.commendations, paid.standing), { 1.0, 0.85, 0.35 })
+        end
+    end
+    -- Station contracts to hand in here
+    local due = 0
+    for _, k in ipairs(ContractBoard.contracts) do
+        if ContractBoard:canDeliver(self, dock, k) then due = due + 1 end
+    end
+    if due > 0 then
+        self:notify(string.format("%d contract(s) can be handed in here: the Contracts tab.", due), { 0.45, 0.95, 0.6 })
+    end
+    self:recordMarketIntel()
+    -- The station's own screen: its market, its production and the way out
+    self:openStationScreen()
+end
+
+--- Where the market moves the player's goods: the hangar at the station
+--- being traded with, and the ship's hold. Set once, before any trading.
+function Meridian:connectMarket()
+    MarketSystem:setPlayerAccess({
+        hangar = function(key) return key and PlayerFactories:hangar(key) or nil end,
+        cargo = function() return PlayerCargo:get() end,
+    })
+end
+
+--- This system's stations by key, for the market and the player's lines.
+---@return Entity[] stations, table<Entity, string> keys
+function Meridian:marketStations()
+    local stations, keys = {}, {}
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.key and dock.entity:isValid() then
+            stations[#stations + 1] = dock.entity
+            keys[dock.entity] = dock.key
+        end
+    end
+    return stations, keys
+end
+
+--- What the player knows of this system's books, written down so the markets
+--- of nearby systems can be read from the station screen later.
+function Meridian:recordMarketIntel()
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.key and dock.entity:isValid() then
+            local book = dock.entity:get(EconomyComponents.OrderBook)
+            if book then
+                MarketIntel:record(dock.key, self.currentSystemId or 1, dock.label,
+                    book, self.simTime or 0)
+            end
+        end
+    end
+end
+
+--- Take one of the player's other ships, parked at this station. The ship
+--- being flown is left here with its fittings in it, and the one taken comes
+--- with whatever is in its own mounts and slots: a fit belongs to a ship, so
+--- nothing moves between them (`PlayerFleet`).
+---@param ship PlayerShip
+---@return boolean taken
+function Meridian:flyShip(ship)
+    if not ship then return false end
+    if not self.docked then
+        self:notify("Ships are changed at a station.", { 1.0, 0.7, 0.3 })
+        return false
+    end
+    -- The button that calls this is drawn by the station screen, and the
+    -- change destroys the ship the screen is reading: it happens on the next
+    -- simulation step instead, with the screen between frames.
+    self.pendingShipChange = { ship = ship }
+    return true
+end
+
+--- Make a ship of a hull in this station's hangar and fly it. The hull item
+--- is spent, the new ship has nothing in it, and the ship being flown stays
+--- here with its fit.
+---@param hull HullDefinition
+---@return boolean commissioned
+function Meridian:commissionHull(hull)
+    if not hull then return false end
+    if not self.docked then
+        self:notify("A hull is fitted out at a station.", { 1.0, 0.7, 0.3 })
+        return false
+    end
+    self.pendingShipChange = { hull = hull }
+    return true
+end
+
+end

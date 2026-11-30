@@ -1,0 +1,607 @@
+-- Meridian domain controller: OutpostsAndForces
+-- Attached onto the Meridian state table by script/States/App/Meridian.lua.
+
+return function(Meridian, D)
+    local CoreComponentsAll = D.CoreComponentsAll
+    local PhysicsComponents = D.PhysicsComponents
+    local ConstructComponents = D.ConstructComponents
+    local ConstructManager = D.ConstructManager
+    local PlayerStations = D.PlayerStations
+    local BountyBoard = D.BountyBoard
+    local ContractBoard = D.ContractBoard
+    local Attrition = D.Attrition
+    local Manifests = D.Manifests
+    local Wanted = D.Wanted
+    local StolenGoods = D.StolenGoods
+    local PlayerForces = D.PlayerForces
+    local LootSystem = D.LootSystem
+    local LootData = D.LootData
+    local Items = D.Items
+    local NpcSystem = D.NpcSystem
+    local PlayerWallet = D.PlayerWallet
+    local PlayerCargo = D.PlayerCargo
+    local PlayerFactories = D.PlayerFactories
+    local MarketSystem = D.MarketSystem
+    local AsteroidOre = D.AsteroidOre
+    local Factions = D.Factions
+    local GunshipRecipe = D.GunshipRecipe
+    local Fittings = D.Fittings
+    local ArmedShipBuilder = D.ArmedShipBuilder
+    local WeaponBattery = D.WeaponBattery
+    local rng = D.rng
+
+------------------------------------------------------------------------------
+-- An outpost's defences: an armed platform beside it. The station is safe;
+-- its guns can fall, and are repaired or rebuilt at the station.
+------------------------------------------------------------------------------
+
+local DEFENSE_SIZE_CLASS = {
+    small = Enums.Target.SizeClass.Small,
+    medium = Enums.Target.SizeClass.Medium,
+    large = Enums.Target.SizeClass.Large,
+}
+
+--- Build an outpost's defence platform, unless it was shot down (then it
+--- waits for a rebuild). Its hull and shields are the record's, as saved.
+---@param entry table { entity, record }
+function Meridian:buildOutpostDefense(entry)
+    local record = entry.record
+    record.defense = record.defense or {}
+    if record.defense.destroyed or not self.weaponCombat or not self.constructManager then return end
+    local cfg = Config.game.outposts.defense
+    local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if not body then return end
+    local p, radius = body:getPos(), body:getBoundingRadius()
+    local position = Position(p.x + radius * cfg.offset, p.y, p.z)
+    local ok, construction = pcall(function()
+        return ArmedShipBuilder:build(GunshipRecipe.build(1000003 * record.id + 29, Factions.Player, cfg), {
+            constructManager = self.constructManager,
+            shipConfig = { position = position, scale = cfg.scale, isKinematic = true },
+        })
+    end)
+    if not ok then
+        Log.Error("Outpost %s: its defences could not be built: %s", record.name, tostring(construction))
+        return
+    end
+    construction.shipBody:setCollidable(true)
+    local ship = construction.ship
+    ship:add(ConstructComponents.Targetable(Factions.Player,
+        DEFENSE_SIZE_CLASS[cfg.sizeClass] or Enums.Target.SizeClass.Large))
+    local battery = self.weaponCombat:addBattery(WeaponBattery(construction, {
+        name = record.name .. " defences",
+        aiActive = true,
+        team = Factions.Player,
+        hostileTeams = Factions.hostileTeams(Factions.Player),
+    }))
+    -- As saved: a battered platform comes back battered
+    local health = ship:get(CoreComponentsAll.Health)
+    local defense = ship:get(ConstructComponents.Defense)
+    if health and record.defense.hull then
+        health:setCurrentHealth(math.max(1, math.min(record.defense.hull, health:getMaxHealth())))
+    end
+    if defense and record.defense.shield then
+        defense:setCurrentShield(math.min(record.defense.shield, defense:getMaxShield()))
+    end
+    local r, g, b = Factions.color(Factions.Player)
+    local label = { entity = ship, label = record.name .. " Defences", color = { r, g, b } }
+    table.insert(self.labeledEntities, label)
+    entry.defense = { handle = construction.shipHandle, entity = ship, battery = battery, label = label }
+end
+
+--- Take an outpost's platform out of the scene (a jump, or a wreck cleared).
+---@param entry table
+function Meridian:removeOutpostDefense(entry)
+    local d = entry.defense
+    if not d then return end
+    entry.defense = nil
+    for i = #(self.labeledEntities or {}), 1, -1 do
+        if self.labeledEntities[i] == d.label then table.remove(self.labeledEntities, i) end
+    end
+    if d.battery then d.battery:setAIActive(false) end
+    if self.player and self.player:getOrbitTarget() == d.entity then self.player:setOrbitTarget(nil) end
+    if self.constructManager and d.handle then self.constructManager:destroy(d.handle) end
+end
+
+--- Each frame: the platforms' shields recharge, their state is kept on the
+--- records (what a save writes), and one shot down goes after its wreck.
+---@param dt number
+function Meridian:updateOutpostDefenses(dt)
+    for _, entry in ipairs(self.playerStationEntities or {}) do
+        local d = entry.defense
+        if d then
+            if d.wreck then
+                d.wreck = d.wreck - dt
+                if d.wreck <= 0 then self:removeOutpostDefense(entry) end
+            elseif d.entity:isValid() then
+                local health = d.entity:get(CoreComponentsAll.Health)
+                local defense = d.entity:get(ConstructComponents.Defense)
+                if defense then defense:update(dt) end
+                local state = entry.record.defense
+                state.hull = health and health:getCurrentHealth() or state.hull
+                state.shield = defense and defense:getCurrentShield() or state.shield
+                if health and health:isDestroyed() then
+                    state.destroyed, state.hull, state.shield = true, 0, 0
+                    if d.battery then d.battery:setAIActive(false) end
+                    d.wreck = Config.game.npc.wreckTime
+                    self:notify(string.format("%s: its defences have been destroyed. Rebuild them there.",
+                        entry.record.name), { 1.0, 0.4, 0.3 })
+                end
+            end
+        end
+    end
+end
+
+------------------------------------------------------------------------------
+-- The player's forces (PlayerForces): drones and mercenaries, flown as NPC
+-- gunships of the player's side while the player is in their system
+------------------------------------------------------------------------------
+
+--- Where an outpost is, for its units.
+---@param key string
+---@return table|nil position, number radius
+function Meridian:outpostPlace(key)
+    local entry = self:outpostEntry(key)
+    local rbCmp = entry and entry.entity:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if not body then return nil, 0 end
+    return body:getPos(), body:getBoundingRadius()
+end
+
+--- The round a unit flies: four points about its outpost (guard), or every
+--- outpost of the player's in the system (patrol).
+---@param unit PlayerUnit
+---@return table[] positions
+function Meridian:unitNodes(unit)
+    local nodes = {}
+    local function around(key, reach)
+        local p, radius = self:outpostPlace(key)
+        if not p then return end
+        local r = math.max(reach, radius * 2)
+        -- Each unit starts its round at a different quarter, so they spread out
+        for i = 0, 3 do
+            local a = (i + unit.id) * math.pi / 2
+            nodes[#nodes + 1] = { x = p.x + math.cos(a) * r, y = p.y, z = p.z + math.sin(a) * r }
+        end
+    end
+    if unit.order == PlayerForces.Order.Patrol then
+        for _, entry in ipairs(self.playerStationEntities or {}) do
+            local p, radius = self:outpostPlace(PlayerStations.keyOf(entry.record.id))
+            if p then
+                local a = unit.id * 1.7
+                local r = radius * 2.5
+                nodes[#nodes + 1] = { x = p.x + math.cos(a) * r, y = p.y, z = p.z + math.sin(a) * r }
+            end
+        end
+        if #nodes > 1 then return nodes end
+        nodes = {}
+    end
+    around(unit.homeKey, Config.game.forces.guardRadius)
+    return nodes
+end
+
+--- Fly one unit: an NPC gunship of its role near its outpost, with its
+--- order as its job and its hull and shields as last seen.
+---@param unit PlayerUnit
+---@return table|nil record
+function Meridian:spawnUnit(unit)
+    if not self.npcs or not self:isTravelGame() then return nil end
+    local home, radius = self:outpostPlace(unit.homeKey)
+    if not home then
+        Log.Warn("Forces: %s has no outpost to come back to (%s)", unit.name, tostring(unit.homeKey))
+        return nil
+    end
+    local forces = Config.game.forces
+    local role = unit.kind == PlayerForces.Kind.Drone and forces.drone.role or forces.mercenary.role
+    local a = unit.id * 2.39996
+    local r = radius * 2.2
+    local spot = { x = home.x + math.cos(a) * r, y = home.y + radius * 0.5, z = home.z + math.sin(a) * r }
+    local record = self.npcs:spawn(role, spot, 7919 * unit.id + 101)
+    if not record then return nil end
+    record.unit = unit
+    record.label = unit.name
+    record.assignment = { nodes = function() return self:unitNodes(unit) end }
+    local health = record.entity:get(CoreComponentsAll.Health)
+    local defense = record.entity:get(ConstructComponents.Defense)
+    if health and unit.hull then health:setCurrentHealth(math.max(1, math.min(unit.hull, health:getMaxHealth()))) end
+    if defense and unit.shield then defense:setCurrentShield(math.min(unit.shield, defense:getMaxShield())) end
+    self.forceRecords = self.forceRecords or {}
+    self.forceRecords[unit.id] = record
+    return record
+end
+
+--- The player's units in this system, after it was built.
+function Meridian:spawnPlayerForces()
+    self.forceRecords = {}
+    for _, unit in ipairs(PlayerForces:inSystem(self.currentSystemId or 1)) do
+        self:spawnUnit(unit)
+    end
+end
+
+--- Each frame: wages, the units' state onto their records, and the ones
+--- that were destroyed off the books.
+---@param dt number
+function Meridian:updatePlayerForces(dt)
+    self.wageTimer = (self.wageTimer or 0) - dt
+    if self.wageTimer <= 0 then
+        self.wageTimer = Config.game.forces.wageInterval
+        local events, left = PlayerForces:payWages(self.simTime or 0)
+        for _, event in ipairs(events) do self:notify(event.text, { 1.0, 0.6, 0.3 }) end
+        for _, id in ipairs(left) do
+            local record = self.forceRecords and self.forceRecords[id]
+            if record and not record.removed then self.npcs:remove(record, "wages unpaid") end
+            if self.forceRecords then self.forceRecords[id] = nil end
+        end
+    end
+    for id, record in pairs(self.forceRecords or {}) do
+        local unit = PlayerForces:get(id)
+        if not unit or record.removed then
+            self.forceRecords[id] = nil
+        elseif record.dead then
+            PlayerForces:remove(id)
+            self.forceRecords[id] = nil
+            self:notify(string.format("%s was destroyed.", unit.name), { 1.0, 0.4, 0.3 })
+        elseif record.entity:isValid() then
+            local health = record.entity:get(CoreComponentsAll.Health)
+            local defense = record.entity:get(ConstructComponents.Defense)
+            unit.hull = health and health:getCurrentHealth() or unit.hull
+            unit.shield = defense and defense:getCurrentShield() or unit.shield
+        end
+    end
+end
+
+--- A ship died: it leaves a canister of what its role's loot table rolls
+--- (res/data/loot.toml). The player's own ships leave nothing.
+---@param record table NpcSystem's record
+function Meridian:onNpcDestroyed(record)
+    -- Only a ship that was shot to pieces: one whose entity is already gone
+    -- (removed, not killed) has no wreck, and its body may be freed with it
+    if record.unit or not record.body or not record.entity:isValid() then return end
+    local health = record.entity:get(CoreComponentsAll.Health)
+    if not (health and health:isDestroyed()) then return end
+    self:onShipLost(record)
+    self.lootRng = self.lootRng or RNG.Create((self.seed or 1) + 77)
+    local ok, contents = pcall(LootData.roll, record.role, self.lootRng)
+    if not ok then
+        Log.Error("Loot: %s", tostring(contents))
+        return
+    end
+    -- A bounty target's prizes: Mk II fittings
+    if record.bountyTier then
+        for _, prize in ipairs(BountyBoard.rollPrizes(record.bountyTier, self.lootRng)) do
+            contents[#contents + 1] = prize
+        end
+    end
+    -- What it was carrying: a share comes through the wreck. A pirate that
+    -- shot a lawful hauler down takes that share aboard and flies it home to
+    -- the hideout (Jobs/Pillage); otherwise it floats in the canister
+    local cargo = Manifests.survivors(record, self.lootRng)
+    if #cargo > 0 and not self:pillage(record, cargo) then
+        for _, entry in ipairs(cargo) do contents[#contents + 1] = entry end
+    end
+    local p = record.body:getPos()
+    LootSystem:attach(self.world, self)
+    -- The wreck of a lawful ship the player destroyed: its cargo is stolen
+    LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
+end
+
+--- A pirate shot down a lawful hauler: it takes what came through the wreck
+--- aboard and goes home with it, if the system has a hideout for it to go
+--- to. Returns whether it took the cargo.
+---@param victim table the wreck's record
+---@param cargo table[] { {id, units} }
+---@return boolean taken
+function Meridian:pillage(victim, cargo)
+    local pirate = victim.killer
+    if not pirate or pirate.dead or pirate.removed or pirate.faction ~= Factions.Pirate then return false end
+    if victim.faction == Factions.Pirate or not pirate.entity:isValid() then return false end
+    local home
+    for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and self.npcs:canDock(pirate, dock) then home = dock break end
+    end
+    if not home then return false end
+    pirate.plunder = pirate.plunder or {}
+    Manifests.merge(pirate.plunder, cargo)
+    -- Off home now: Think gives it the run (Jobs/Pillage) next
+    pirate.pilot:clearActions(pirate)
+    pirate.pilot:clearGoal()
+    return true
+end
+
+--- The system's stations that rebuild a faction's ships: the hideouts for
+--- the pirates, every other station (not the player's) for the rest.
+---@param pirate boolean
+---@return Entity[]
+function Meridian:rebuildStations(pirate)
+    local hideout = {}
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.hideout and dock.entity then hideout[dock.entity] = true end
+    end
+    local out = {}
+    for _, station in ipairs(self.stations or {}) do
+        if (hideout[station] == true) == pirate then out[#out + 1] = station end
+    end
+    return out
+end
+
+--- A ship shot down here: its faction orders the parts to build it again at
+--- one of its stations in the system (Attrition) -- a pirate at the hideout,
+--- if there is one -- and the news says so (not of a hideout still hidden).
+---@param record table the NPC's record
+function Meridian:onShipLost(record)
+    local pirate = record.faction == Factions.Pirate
+    local order = Attrition:lose(record.role, self:rebuildStations(pirate), record.label)
+    if not order then return end
+    local where
+    -- Its contract board is drawn again on the next look, with the parts
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.entity == order.station then
+            where = dock
+            if dock.key then ContractBoard.boards[dock.key] = nil end
+        end
+    end
+    if where and where.hideout and not where.revealed then return end
+    self:notify(string.format("%s lost: %s rebuilding it, wants %s", record.label or record.role,
+        self:contactName(order.station), Attrition.describe(order)),
+        pirate and { 1.0, 0.55, 0.35 } or { 0.95, 0.75, 0.35 })
+end
+
+--- Each frame: canisters drift in to the ship and into the hold, with a
+--- word when something was collected or would not fit.
+---@param dt number
+function Meridian:updateLoot(dt)
+    if #LootSystem.canisters == 0 then return end
+    local shipPos
+    if self.playerShip and not self.docked and not self.jump then
+        local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
+        local body = rbCmp and rbCmp:getRigidBody()
+        shipPos = body and body:getPos()
+    end
+    for _, event in ipairs(LootSystem:update(dt, shipPos, PlayerCargo:get(), self.simTime or 0)) do
+        -- Taken from a lawful ship: hot for a while
+        if event.hot then
+            for _, t in ipairs(event.taken or {}) do StolenGoods:add(t.id, t.units, self.simTime or 0) end
+        end
+        self:notify(event.text, event.color)
+    end
+end
+
+--- Whether an entity is one of the player's units.
+---@param entity Entity|nil
+---@return boolean
+function Meridian:isPlayerUnit(entity)
+    if not entity or not entity.id then return false end
+    for _, record in pairs(self.forceRecords or {}) do
+        if record.entity and record.entity.id == entity.id then return true end
+    end
+    return false
+end
+
+--- A unit's state for the Forces tab: { hull, maxHull, shield, maxShield,
+--- here (flying in this system) }.
+---@param unit PlayerUnit
+---@return table
+function Meridian:unitStatus(unit)
+    local record = self.forceRecords and self.forceRecords[unit.id]
+    local status = { here = record ~= nil }
+    local stats = Config.game.npc.roles[unit.kind == PlayerForces.Kind.Drone
+        and Config.game.forces.drone.role or Config.game.forces.mercenary.role]
+    status.maxHull, status.maxShield = stats.maxHealth, stats.maxShield
+    status.hull, status.shield = unit.hull or stats.maxHealth, unit.shield or stats.maxShield
+    if record and record.entity:isValid() then
+        local health = record.entity:get(CoreComponentsAll.Health)
+        local defense = record.entity:get(ConstructComponents.Defense)
+        if health then status.hull, status.maxHull = health:getCurrentHealth(), health:getMaxHealth() end
+        if defense then status.shield, status.maxShield = defense:getCurrentShield(), defense:getMaxShield() end
+    end
+    return status
+end
+
+--- The drone item, and the hangar of the outpost the player is docked at.
+---@return ItemDefinition|nil, StockComponent|nil, string|nil key
+function Meridian:droneStock()
+    local key = self.docked and self.docked.key
+    if not PlayerStations.isOwnedKey(key) then return nil, nil, nil end
+    return Items:getByName(Config.game.forces.drone.item), PlayerFactories:hangar(key), key
+end
+
+--- Launch a drone from the docked outpost's hangar.
+function Meridian:launchDrone()
+    local def, hangar, key = self:droneStock()
+    if not def or not hangar then return end
+    if hangar:count(def.id) < 1 then
+        self:notify("No " .. def.displayName .. " in this hangar.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    local unit, reason = PlayerForces:launchDrone(self.currentSystemId or 1, key)
+    if not unit then
+        self:notify("Cannot launch: " .. reason, { 1.0, 0.4, 0.3 })
+        return
+    end
+    hangar:remove(def.id, 1)
+    self:spawnUnit(unit)
+    self:notify(string.format("%s launched: guarding %s.", unit.name, self.docked.label), { 0.3, 1.0, 0.45 })
+end
+
+--- Hire a mercenary at the docked outpost.
+function Meridian:hireMercenary()
+    local key = self.docked and self.docked.key
+    if not PlayerStations.isOwnedKey(key) then return end
+    local unit, reason = PlayerForces:hireMercenary(self.currentSystemId or 1, key, self.simTime or 0)
+    if not unit then
+        self:notify("Cannot hire: " .. reason, { 1.0, 0.4, 0.3 })
+        return
+    end
+    self:spawnUnit(unit)
+    local cfg = Config.game.forces.mercenary
+    self:notify(string.format("%s hired for %s, at %s an hour: guarding %s.", unit.name,
+        PlayerWallet.format(cfg.hireCost), PlayerWallet.format(cfg.wagePerHour), self.docked.label),
+        { 0.3, 1.0, 0.45 })
+end
+
+--- Guard or patrol.
+---@param unit PlayerUnit
+---@param order string
+function Meridian:setUnitOrder(unit, order)
+    PlayerForces:setOrder(unit.id, order)
+    local record = self.forceRecords and self.forceRecords[unit.id]
+    -- The current round is dropped; Think gives the new one
+    if record and not record.dead and not record.removed then
+        record.pilot:clearActions(record)
+        record.pilot:clearGoal()
+    end
+end
+
+--- A drone back into its outpost's hangar (it must be here and docked with
+--- the player at its outpost), or a mercenary paid off.
+---@param unit PlayerUnit
+function Meridian:releaseUnit(unit)
+    local record = self.forceRecords and self.forceRecords[unit.id]
+    if unit.kind == PlayerForces.Kind.Drone then
+        local def, hangar, key = self:droneStock()
+        if not def or key ~= unit.homeKey or not record then
+            self:notify("A drone is recalled at its own outpost, while it is in the system.", { 1.0, 0.7, 0.3 })
+            return
+        end
+        if hangar:add(def.id, 1) < 1 then
+            self:notify("No room in the hangar for the drone.", { 1.0, 0.4, 0.3 })
+            return
+        end
+        self:notify(unit.name .. " recalled to the hangar.", { 0.6, 0.9, 1.0 })
+    else
+        self:notify(unit.name .. " paid off and gone.", { 0.6, 0.9, 1.0 })
+    end
+    PlayerForces:remove(unit.id)
+    if record and not record.removed then self.npcs:remove(record, "recalled or paid off") end
+    if self.forceRecords then self.forceRecords[unit.id] = nil end
+end
+
+--- Whether an entity is one of the outposts' defence platforms.
+---@param entity Entity|nil
+---@return boolean
+function Meridian:isOutpostDefense(entity)
+    if not entity then return false end
+    for _, entry in ipairs(self.playerStationEntities or {}) do
+        if entry.defense and entry.defense.entity.id == entity.id then return true end
+    end
+    return false
+end
+
+--- The scene entry of the outpost at `key`, if it is in this system.
+---@param key string
+---@return table|nil
+function Meridian:outpostEntry(key)
+    for _, entry in ipairs(self.playerStationEntities or {}) do
+        if PlayerStations.keyOf(entry.record.id) == key then return entry end
+    end
+    return nil
+end
+
+--- The state of an outpost's defences and what putting them right costs.
+---@param key string
+---@return table|nil { destroyed, hull, maxHull, shield, maxShield, cost }
+function Meridian:outpostDefenseQuote(key)
+    local entry = self:outpostEntry(key)
+    if not entry then return nil end
+    local cfg = Config.game.outposts.defense
+    local state = entry.record.defense or {}
+    if state.destroyed or not entry.defense then
+        return { destroyed = true, hull = 0, maxHull = cfg.maxHealth, shield = 0,
+                 maxShield = cfg.maxShield, cost = cfg.rebuildCost }
+    end
+    local health = entry.defense.entity:get(CoreComponentsAll.Health)
+    local defense = entry.defense.entity:get(ConstructComponents.Defense)
+    local hull = health and health:getCurrentHealth() or 0
+    local maxHull = health and health:getMaxHealth() or cfg.maxHealth
+    return {
+        destroyed = false, hull = hull, maxHull = maxHull,
+        shield = defense and defense:getCurrentShield() or 0,
+        maxShield = defense and defense:getMaxShield() or cfg.maxShield,
+        cost = math.ceil((maxHull - hull) * Config.game.economy.hullRepairCost),
+    }
+end
+
+--- Repair an outpost's platform, or rebuild one that was shot down.
+---@param key string
+function Meridian:repairOutpostDefense(key)
+    local entry = self:outpostEntry(key)
+    local quote = self:outpostDefenseQuote(key)
+    if not entry or not quote then return end
+    if quote.cost <= 0 then
+        self:notify("The defences need no repair.", { 0.6, 0.9, 1.0 })
+        return
+    end
+    if not PlayerWallet:remove(quote.cost, quote.destroyed and "Outpost defences rebuilt"
+            or "Outpost defences repaired") then
+        self:notify("Not enough credits.", { 1.0, 0.4, 0.3 })
+        return
+    end
+    if quote.destroyed then
+        self:removeOutpostDefense(entry)
+        entry.record.defense = {}
+        self:buildOutpostDefense(entry)
+        self:notify(string.format("%s: defences rebuilt for %s", entry.record.name,
+            PlayerWallet.format(quote.cost)), { 0.3, 1.0, 0.45 })
+    else
+        local health = entry.defense.entity:get(CoreComponentsAll.Health)
+        health:setCurrentHealth(health:getMaxHealth())
+        entry.record.defense.hull = health:getMaxHealth()
+        self:notify(string.format("%s: defences repaired for %s", entry.record.name,
+            PlayerWallet.format(quote.cost)), { 0.6, 0.9, 1.0 })
+    end
+end
+
+--- The dock record of an outpost, as `npcs.places.docks` keeps them.
+---@param entry table { entity, record }
+---@return table|nil dock
+function Meridian:playerStationDock(entry)
+    local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if not body then return nil end
+    return {
+        entity = entry.entity,
+        label = entry.record.name,
+        key = PlayerStations.keyOf(entry.record.id),
+        position = body:getPos(),
+        radius = body:getBoundingRadius(),
+        faction = Factions.Player,
+        outpost = entry.record,
+    }
+end
+
+--- Open the doors of an outpost that has just been built: its dock, the
+--- owner's orders back in its book, what its lines made meanwhile.
+---@param entry table { entity, record }
+---@param docks table[] the list to add the dock to
+---@return table|nil dock
+function Meridian:openPlayerStation(entry, docks)
+    local dock = self:playerStationDock(entry)
+    if not dock then return nil end
+    table.insert(docks, dock)
+    MarketSystem:unpark(entry.entity, dock.key)
+    for _, event in ipairs(PlayerFactories:catchUp(entry.entity, dock.key, self.simTime or 0)) do
+        self:notify(event.text, { 0.6, 0.9, 1.0 })
+    end
+    return dock
+end
+
+--- The ores of this system's belts and rings, by item id: what its stations
+--- deal in besides what they make.
+---@return integer[]
+function Meridian:systemOreIds()
+    local seen, ids = {}, {}
+    for _, belt in ipairs(self.beltEntities or {}) do
+        for _, ore in ipairs(AsteroidOre.forField(belt)) do
+            if not seen[ore.def.id] then
+                seen[ore.def.id] = true
+                ids[#ids + 1] = ore.def.id
+            end
+        end
+    end
+    return ids
+end
+
+--- The galaxy around the first star system (made once per game: jumps keep
+--- it) and the current system's jump gates, one per link, gathered at one or
+--- two planets or belts.
+end
