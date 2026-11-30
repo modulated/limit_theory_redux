@@ -1,23 +1,20 @@
-use std::time::Duration;
-
 use glam::Quat;
-use kira::StartTime;
-use kira::manager::{AudioManager, AudioManagerSettings, Capacities};
-use kira::spatial::emitter::{EmitterDistances, EmitterSettings};
-use kira::spatial::listener::{ListenerHandle, ListenerSettings};
-use kira::spatial::scene::{SpatialSceneHandle, SpatialSceneSettings};
-use kira::tween::{Easing, Tween};
+use kira::listener::ListenerHandle;
+use kira::track::{SpatialTrackBuilder, SpatialTrackDistances};
+use kira::{AudioManager, AudioManagerSettings, Tween};
 
+use super::convert::{amplitude_to_decibels, linear_tween};
 use super::{
     ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound, SoundInstance,
 };
 use crate::math::*;
 
-const DEFAULT_COMMAND_CAPACITY: usize = 1024;
+/// How far 3D sounds pan between the ears: the ear facing away from a sound
+/// keeps half of its amplitude.
+const SPATIALIZATION_STRENGTH: f32 = 0.5;
 
 struct AudioBackend {
     audio_manager: AudioManager,
-    spatial_scene: SpatialSceneHandle,
     listener: ListenerHandle,
 }
 
@@ -31,42 +28,27 @@ pub struct Audio {
 
 #[luajit_ffi_gen::luajit_ffi]
 impl Audio {
+    /// Opens the default output device and creates the listener for 3D sounds.
+    ///
+    /// Falls back to a silent no-op backend if no audio output device is available.
     #[bind(name = "Create")]
     pub fn new() -> Self {
-        let settings = AudioManagerSettings {
-            capacities: Capacities {
-                command_capacity: DEFAULT_COMMAND_CAPACITY,
-                ..Default::default()
-            },
-            ..Default::default()
-        };
-
         let position = Position::ZERO;
         let orientation = Quat::IDENTITY;
 
-        let backend = AudioManager::new(settings)
+        let backend = AudioManager::new(AudioManagerSettings::default())
             .map_err(|e| tracing::warn!("Audio disabled (cannot create audio manager): {e}"))
             .ok()
             .and_then(|mut audio_manager| {
-                let mut spatial_scene = audio_manager
-                    .add_spatial_scene(
-                        SpatialSceneSettings::new()
-                            .emitter_capacity(128)
-                            .listener_capacity(2),
-                    )
-                    .map_err(|e| tracing::warn!("Audio disabled (cannot add spatial scene): {e}"))
-                    .ok()?;
-                let listener = spatial_scene
+                let listener = audio_manager
                     .add_listener(
-                        position.relative_to(Position::ZERO),
-                        orientation,
-                        ListenerSettings::default(),
+                        position.relative_to(Position::ZERO).to_array(),
+                        orientation.to_array(),
                     )
                     .map_err(|e| tracing::warn!("Audio disabled (cannot add listener): {e}"))
                     .ok()?;
                 Some(AudioBackend {
                     audio_manager,
-                    spatial_scene,
                     listener,
                 })
             });
@@ -84,16 +66,12 @@ impl Audio {
         let Some(backend) = &mut self.backend else {
             return SoundInstance::silent(init_volume);
         };
-        let mut sound_data_clone = sound.sound_data().clone();
-        sound_data_clone.settings.volume = init_volume.into();
+        let sound_data = sound
+            .sound_data()
+            .volume(amplitude_to_decibels(init_volume))
+            .fade_in_tween(linear_tween(fade_millis));
 
-        sound_data_clone.settings.fade_in_tween = Some(Tween {
-            start_time: StartTime::Immediate,
-            duration: Duration::from_millis(fade_millis),
-            easing: Easing::Linear,
-        });
-
-        match backend.audio_manager.play(sound_data_clone) {
+        match backend.audio_manager.play(sound_data) {
             Ok(sound_handle) => SoundInstance::new(sound_handle, init_volume, None),
             Err(e) => {
                 tracing::warn!("Audio::play failed: {e}");
@@ -102,6 +80,11 @@ impl Audio {
         }
     }
 
+    /// Plays the sound at a position on a spatial track of its own, panned and
+    /// attenuated for the listener.
+    ///
+    /// The volume falls off linearly in decibels, from full volume at the
+    /// minimum distance to silence at the maximum distance.
     pub fn play_3d(
         &mut self,
         sound: &mut Sound,
@@ -114,36 +97,34 @@ impl Audio {
         let Some(backend) = &mut self.backend else {
             return SoundInstance::silent(init_volume);
         };
-        let emitter_handle = match backend.spatial_scene.add_emitter(
-            init_pos.relative_to(self.audio_origin),
-            EmitterSettings::new().distances(EmitterDistances {
-                min_distance,
-                max_distance,
-            }),
+        let mut spatial_track = match backend.audio_manager.add_spatial_sub_track(
+            &backend.listener,
+            init_pos.relative_to(self.audio_origin).to_array(),
+            SpatialTrackBuilder::new()
+                .distances(SpatialTrackDistances {
+                    min_distance,
+                    max_distance,
+                })
+                .spatialization_strength(SPATIALIZATION_STRENGTH)
+                .sound_capacity(1),
         ) {
             Ok(h) => h,
             Err(e) => {
-                tracing::warn!("Audio::play_3d failed (cannot add emitter): {e}");
+                tracing::warn!("Audio::play_3d failed (cannot add spatial track): {e}");
                 return SoundInstance::silent(init_volume);
             }
         };
 
-        let mut sound_data_clone = sound.sound_data().clone();
-        sound_data_clone.settings.volume = init_volume.into();
+        let sound_data = sound
+            .sound_data()
+            .volume(amplitude_to_decibels(init_volume))
+            .fade_in_tween(linear_tween(fade_millis));
 
-        sound_data_clone.settings.fade_in_tween = Some(Tween {
-            start_time: StartTime::Immediate,
-            duration: Duration::from_millis(fade_millis),
-            easing: Easing::Linear,
-        });
-
-        sound_data_clone.settings.output_destination = (&emitter_handle).into();
-
-        match backend.audio_manager.play(sound_data_clone) {
+        match spatial_track.play(sound_data) {
             Ok(sound_handle) => SoundInstance::new(
                 sound_handle,
                 init_volume,
-                Some((emitter_handle, init_pos, self.audio_origin)),
+                Some((spatial_track, init_pos, self.audio_origin)),
             ),
             Err(e) => {
                 tracing::warn!("Audio::play_3d failed: {e}");
@@ -154,9 +135,10 @@ impl Audio {
 
     pub fn set_listener_pos(&mut self, pos: &Position) {
         if let Some(backend) = &mut self.backend {
-            backend
-                .listener
-                .set_position(pos.relative_to(self.audio_origin), Tween::default());
+            backend.listener.set_position(
+                pos.relative_to(self.audio_origin).to_array(),
+                Tween::default(),
+            );
         }
         self.listener_pos = *pos;
     }
@@ -169,7 +151,7 @@ impl Audio {
         if let Some(backend) = &mut self.backend {
             backend
                 .listener
-                .set_orientation([rot.x, rot.y, rot.z, rot.w], Tween::default());
+                .set_orientation(rot.to_array(), Tween::default());
         }
         self.listener_rot = *rot;
     }
@@ -187,7 +169,7 @@ impl Audio {
 
         if let Some(backend) = &mut self.backend {
             backend.listener.set_position(
-                self.listener_pos.relative_to(self.audio_origin),
+                self.listener_pos.relative_to(self.audio_origin).to_array(),
                 Tween::default(),
             );
         }
@@ -197,17 +179,27 @@ impl Audio {
         self.audio_origin
     }
 
-    pub fn get_loaded_count(&self) -> u64 {
+    /// Number of sounds alive: sounds on the main track plus one per spatial
+    /// track of a 3D sound.
+    pub fn get_loaded_count(&mut self) -> u64 {
         self.backend
-            .as_ref()
-            .map(|b| b.audio_manager.num_sounds() as u64)
+            .as_mut()
+            .map(|b| {
+                (b.audio_manager.main_track().num_sounds() + b.audio_manager.num_sub_tracks())
+                    as u64
+            })
             .unwrap_or(0)
     }
 
-    pub fn get_total_count(&self) -> u64 {
+    /// Maximum number of sounds: the main track's sound capacity plus the
+    /// maximum number of spatial tracks for 3D sounds.
+    pub fn get_total_count(&mut self) -> u64 {
         self.backend
-            .as_ref()
-            .map(|b| b.audio_manager.sound_capacity() as u64)
+            .as_mut()
+            .map(|b| {
+                (b.audio_manager.main_track().sound_capacity()
+                    + b.audio_manager.sub_track_capacity()) as u64
+            })
             .unwrap_or(0)
     }
 

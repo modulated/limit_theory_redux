@@ -1,9 +1,8 @@
 use std::f32::consts::TAU;
 
-use kira::clock::clock_info::ClockInfoProvider;
-use kira::modulator::value_provider::ModulatorValueProvider;
+use kira::Frame;
+use kira::info::Info;
 use kira::sound::{Sound, SoundData};
-use kira::{Frame, OutputDestination};
 
 /// Procedural one-shot UI and combat sound effects synthesized directly on the
 /// Kira audio thread (zero asset files, zero heap allocations in `process`).
@@ -202,17 +201,10 @@ impl ProceduralSfxSound {
 }
 
 impl Sound for ProceduralSfxSound {
-    fn output_destination(&mut self) -> OutputDestination {
-        OutputDestination::Track(kira::track::TrackId::Main)
-    }
-
-    fn process(
-        &mut self,
-        dt: f64,
-        _clock_info_provider: &ClockInfoProvider,
-        _modulator_value_provider: &ModulatorValueProvider,
-    ) -> Frame {
-        self.process_sample(dt)
+    fn process(&mut self, out: &mut [Frame], dt: f64, _info: &Info) {
+        for frame in out.iter_mut() {
+            *frame = self.process_sample(dt);
+        }
     }
 
     fn finished(&self) -> bool {

@@ -1,12 +1,14 @@
 use glam::Vec2;
 
-use crate::render::Tex2D;
+use crate::render::{Color, Tex2D};
 
 #[derive(Clone)]
 pub struct UIRendererImage {
     pub pos: Vec2,
     pub size: Vec2,
     pub image: Tex2D,
-    /// The widget's opacity: the image is drawn at this alpha.
-    pub opacity: f32,
+    /// Multiplies every texel (`HmGui::set_image_color` combined with widget opacity).
+    pub color: Color,
+    /// Sample bilinearly between mip levels instead of taking the nearest texel.
+    pub smooth: bool,
 }

@@ -4,6 +4,9 @@
 ---@class Audio
 Audio = {}
 
+-- Opens the default output device and creates the listener for 3D sounds.
+--
+-- Falls back to a silent no-op backend if no audio output device is available.
 ---@return Audio
 function Audio.Create() end
 
@@ -13,6 +16,11 @@ function Audio.Create() end
 ---@return SoundInstance
 function Audio:play(sound, initVolume, fadeMillis) end
 
+-- Plays the sound at a position on a spatial track of its own, panned and
+-- attenuated for the listener.
+--
+-- The volume falls off linearly in decibels, from full volume at the
+-- minimum distance to silence at the maximum distance.
 ---@param sound Sound
 ---@param initVolume number
 ---@param fadeMillis integer
@@ -44,9 +52,13 @@ function Audio:setOriginPos(origin) end
 ---@return Position
 function Audio:originPos() end
 
+-- Number of sounds alive: sounds on the main track plus one per spatial
+-- track of a 3D sound.
 ---@return integer
 function Audio:getLoadedCount() end
 
+-- Maximum number of sounds: the main track's sound capacity plus the
+-- maximum number of spatial tracks for 3D sounds.
 ---@return integer
 function Audio:getTotalCount() end
 

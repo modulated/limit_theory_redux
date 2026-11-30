@@ -9,7 +9,7 @@ use super::{
     UIRendererImageId, UIRendererLayerId, UIRendererPanelId, UIRendererRectId, UIRendererShapeId,
     UIRendererTextId,
 };
-use crate::render::{ClipRect, Color, Renderer, Samplers, Shape};
+use crate::render::{ClipRect, Renderer, Samplers, Shape};
 
 /// One thing a layer draws, in the order it was added: what is added later is
 /// drawn over what came before (painter's order, as in the widget tree).
@@ -93,23 +93,21 @@ impl UIRendererLayer {
     }
 
     fn draw_image(r: &mut Renderer, image: &UIRendererImage) {
-        // UI images were sampled with the texture's own state: nearest
-        // filtering, clamped (`Tex2D::load`). One with a mip chain (a logo
-        // loaded with `Cache.Texture(name, true)`, drawn smaller than it
-        // is) is filtered smoothly instead, or it would shimmer.
-        let sampler = if image.image.has_mips() {
+        // Sample smoothly when explicitly requested (`Gui:setImageSmooth(true)`)
+        // or when the texture carries a mip chain (e.g. logos loaded via
+        // `Cache.Texture(name, true)`). Otherwise keep pixel-exact point sampling.
+        let sampler = if image.smooth || image.image.has_mips() {
             Samplers::LinearMipClamp
         } else {
             Samplers::Point
         };
-        let tint = Color::new(1.0, 1.0, 1.0, image.opacity.clamp(0.0, 1.0));
         r.imm_textured(
             Shape::Image,
             image.image.view(),
             sampler.id(),
             [image.pos.x, image.pos.y, image.size.x, image.size.y],
             [0.0, 0.0, 1.0, 1.0],
-            &tint,
+            &image.color,
         );
     }
 

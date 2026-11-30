@@ -2,10 +2,9 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use kira::clock::clock_info::ClockInfoProvider;
-use kira::modulator::value_provider::ModulatorValueProvider;
+use kira::Frame;
+use kira::info::Info;
 use kira::sound::{Sound, SoundData};
-use kira::{Frame, OutputDestination};
 
 /// Lock-free parameters shared between Lua/main thread and the Kira audio thread.
 pub struct MusicParams {
@@ -886,17 +885,10 @@ impl ProceduralMusicSound {
 }
 
 impl Sound for ProceduralMusicSound {
-    fn output_destination(&mut self) -> OutputDestination {
-        OutputDestination::Track(kira::track::TrackId::Main)
-    }
-
-    fn process(
-        &mut self,
-        dt: f64,
-        _clock_info_provider: &ClockInfoProvider,
-        _modulator_value_provider: &ModulatorValueProvider,
-    ) -> Frame {
-        self.process_sample(dt)
+    fn process(&mut self, out: &mut [Frame], dt: f64, _info: &Info) {
+        for frame in out.iter_mut() {
+            *frame = self.process_sample(dt);
+        }
     }
 
     fn finished(&self) -> bool {
