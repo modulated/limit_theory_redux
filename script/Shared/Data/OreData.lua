@@ -70,6 +70,13 @@ local function load()
             data.rarity[def.id] = tier
         end
     end
+    -- [cut_time]: optional tier -> cycle-time multiplier (overrides GameConfig)
+    data.cutTime = {}
+    for tier, mult in pairs(raw.cut_time or {}) do
+        if type(mult) == "number" and mult > 0 then
+            data.cutTime[tier] = mult
+        end
+    end
     -- [security]: ore name -> { min_hostility = n, max_hostility = n }
     data.security = {}
     for name, rule in pairs(raw.security or {}) do
@@ -113,8 +120,11 @@ end
 ---@param itemId integer|nil
 ---@return number
 function OreData.cutTime(itemId)
+    local d = load()
+    local tier = itemId and d.rarity[itemId] or "common"
+    if d.cutTime and d.cutTime[tier] then return d.cutTime[tier] end
     local tiers = rawget(_G, "Config") and Config.game and Config.game.mining and Config.game.mining.rarity or {}
-    return tiers[OreData.tier(itemId)] or 1.0
+    return tiers[tier] or 1.0
 end
 
 --- A composition by its key in ores.toml, as `{ { id, weight }, ... }` (a

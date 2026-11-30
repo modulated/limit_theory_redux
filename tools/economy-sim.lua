@@ -929,11 +929,13 @@ end
 ---@return table[] { def, weight }, with `total`
 local function systemOres()
     local ores, total = {}, 0
-    for _, ore in ipairs(require("Shared.Data.OreData").fallback()) do
-        local def = Items:getDefinition(ore.id)
-        if def then
-            ores[#ores + 1] = { def = def, weight = ore.weight }
-            total = total + ore.weight
+    for _, ore in ipairs(OreData.fallback()) do
+        if OreData.allowedAtHostility(ore.id, args.level, ore.minHostility, ore.maxHostility) then
+            local def = Items:getDefinition(ore.id)
+            if def then
+                ores[#ores + 1] = { def = def, weight = ore.weight }
+                total = total + ore.weight
+            end
         end
     end
     ores.total = total

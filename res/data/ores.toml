@@ -27,6 +27,13 @@ uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
 rare     = ["Monazite", "Cobaltite"]
 exotic   = ["Iridosmine", "Neutronium Ore"]
 
+# Mining laser cut-time multiplier per rarity tier (1.0 = base cycle time).
+[cut_time]
+common   = 1.0
+uncommon = 1.3
+rare     = 2.2
+exotic   = 4.5
+
 # Security / hostility gating (0 = Peaceful, 1 = Secure, 2 = Guarded,
 # 3 = Contested, 4 = Lawless).
 #   Tier 1 (0..2): Olivine, Siderite, Bauxite, Chondrite, Chalcopyrite, Beryl, Water Ice
@@ -48,7 +55,10 @@ ores = [
     # feedstock the refineries want
     { item = "Chondrite", weight = 2.5 },
     { item = "Beryl", weight = 1 },
-    { item = "Monazite", weight = 0.3 },
+    { item = "Monazite", weight = 0.5 },
+    { item = "Cobaltite", weight = 0.5 },
+    { item = "Iridosmine", weight = 0.3 },
+    { item = "Neutronium Ore", weight = 0.25 },
 ]
 
 # The small systems (one planet and its ring): the basic ores only

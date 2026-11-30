@@ -311,10 +311,8 @@ Config.game = {
         unitsPerScale   = 0.004, -- a rock of this scale holds one unit
         regrowPerSecond = 0.02,  -- units a rock grows back per second
         timePerUnit     = 3.0,   -- seconds a miner takes per unit of common ore
-        -- How much longer the rarer ores take to cut, by tier (the tiers are
-        -- in res/data/ores.toml [rarity]): for the NPC miners and the
-        -- player's laser alike. Rarer ore pays a little more per hour.
-        rarity = { common = 1.0, uncommon = 1.4, rare = 3.0, exotic = 7.0 },
+        -- Fallback cut-time multipliers (authoritative values live in res/data/ores.toml [cut_time])
+        rarity = { common = 1.0, uncommon = 1.3, rare = 2.2, exotic = 4.5 },
         sellTime        = 8.0,   -- seconds docked to sell the hold
         playerRange     = 1.8,   -- how close the player's ship mines a rock from (beyond its surface)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
