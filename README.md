@@ -1,20 +1,24 @@
-<img src="res\images\LTR_logo2.png" style="width:rem;"/><br>
+<p align="center">
+  <img src="res/tex2d/ui/meridian_wordmark.png" alt="Meridian" width="520"/>
+</p>
+
+# Meridian
 
 ---
 
-Meridian is a fork of the now-cancelled open world space simulation game Meridian.
+Meridian is an open-world space simulation, trading, exploration, salvage, and combat game built in Rust and Lua.
 
-This repository continues the game and engine code from the second generation of LT's development, when all work was originally migrated to C/C++ and Lua, which we have since ported to Rust and Lua. For the older, C++/LTSL version of Meridian, see https://github.com/JoshParnell/ltheory-old.
+This repository continues and expands the engine and gameplay in Rust and Lua, featuring a dynamic station economy, manufacturing & blueprints, salvage sites, gas & pulsar harvesting, unstable wormhole anomalies, profession tracks, and multi-class RPG space combat.
 
 [Documentation](doc/README.md).
 
 ## Screenshots
 
-![LTR Screenshot](./res/images/Readme_01.png)
+![Meridian Screenshot](./res/images/Readme_01.png)
 
-![LTR Screenshot 2](./res/images/Readme_02.png)
+![Meridian Screenshot 2](./res/images/Readme_02.png)
 
-![LTR Screenshot 3](./res/images/Readme_03.png)
+![Meridian Screenshot 3](./res/images/Readme_03.png)
 
 ## Contributing to Meridian
 

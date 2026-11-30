@@ -7,7 +7,7 @@ local DrawEx = require('UI.DrawEx')
 function Test:getTitle() return 'UI Shapes' end
 
 function Test:onInit()
-    self.icon = Tex2D.Load('./res/images/LTR-logo-icon.png')
+    self.icon = Tex2D.Load('./res/tex2d/ui/meridian_wordmark.png')
 end
 
 function Test:onInput() end
