@@ -1188,4 +1188,33 @@ outputs = [
     { item = "Waste", count = 140 },
 ]
 
-# The next free recipe id: 72
+[[recipe]]
+id = 72
+name = "Bio-Synthesis Vat"
+class = "Refinery"
+duration = 120
+inputs = [
+    { item = "Nitrogen", count = 3 },
+    { item = "Carbon", count = 1 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Biomass", count = 3 },
+    { item = "Waste", count = 12 },
+]
+
+[[recipe]]
+id = 73
+name = "Helium-3 Isotope Enrichment"
+class = "Refinery"
+duration = 240
+inputs = [
+    { item = "Helium", count = 10 },
+    { item = "Energy Cell", count = 3 },
+]
+outputs = [
+    { item = "Helium-3", count = 1 },
+    { item = "Waste", count = 10 },
+]
+
+# The next free recipe id: 74

@@ -124,11 +124,13 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                 end
             end
             local usedNames = {}
+            local archPool = { "tradeHub", "refinery", "shipyard" }
             for i = 1, rng:getInt(1, cfg().provisionalStations or 3) do
                 local station = virtualStation()
                 station:add(Economy.Stock())
                 station.isTradeHub = (i == 1)
-                ProductionSystem:assign(station, rng, i == 1, oreIds)
+                station.stationArchetype = archPool[i] or "outpost"
+                ProductionSystem:assign(station, rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
                 StationTradeSystem:stock(station, rng, oreIds)
                 local key = string.format("%d:%d", system.id, i)
                 local label = StationNames.forStation(system, i, {
@@ -287,19 +289,83 @@ function GalaxyEconomy:quote(ledger, itemId)
     return bid, ask
 end
 
---- Each frame: every so often, move every ledger on and refresh what the
---- market notes say of it.
+--- Move modest regional trade flows across jump-gate links between offscreen
+--- systems: when one system's station sits on a surplus (> 110% of target) and
+--- a connected neighbor is short (< 90% of target), a fraction transfers across
+--- the link, creating organic regional trade gradients and ripple effects.
+---@param galaxy table|nil
+---@param currentSystemId integer
+function GalaxyEconomy:flowAcrossGates(galaxy, currentSystemId)
+    if not galaxy or not galaxy.links then return end
+    local bySys = {}
+    for _, ledger in pairs(self.stations) do
+        if ledger.systemId ~= currentSystemId then
+            local list = bySys[ledger.systemId]
+            if not list then
+                list = {}
+                bySys[ledger.systemId] = list
+            end
+            list[#list + 1] = ledger
+        end
+    end
+    local flowShare = cfg().gateFlowShare or 0.12
+    for _, link in pairs(galaxy.links) do
+        local listA, listB = bySys[link.a], bySys[link.b]
+        if listA and listB then
+            local srcA, srcB = listA[1], listB[1]
+            if srcA and srcB then
+                for itemId, targetA in pairs(srcA.target) do
+                    local targetB = srcB.target[itemId]
+                    if targetA and targetB and targetA > 0 and targetB > 0 then
+                        local heldA = srcA.stock[itemId] or 0
+                        local heldB = srcB.stock[itemId] or 0
+                        local ratioA = heldA / targetA
+                        local ratioB = heldB / targetB
+                        if ratioA > 1.10 and ratioB < 0.90 then
+                            local surplus = heldA - targetA
+                            local deficit = targetB - heldB
+                            local move = math.min(surplus, deficit) * flowShare
+                            if move >= 0.5 then
+                                srcA.stock[itemId] = heldA - move
+                                srcB.stock[itemId] = heldB + move
+                            end
+                        elseif ratioB > 1.10 and ratioA < 0.90 then
+                            local surplus = heldB - targetB
+                            local deficit = targetA - heldA
+                            local move = math.min(surplus, deficit) * flowShare
+                            if move >= 0.5 then
+                                srcB.stock[itemId] = heldB - move
+                                srcA.stock[itemId] = heldA + move
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
+--- Each frame: every so often, move every ledger on, propagate cross-gate
+--- regional trade flows, and refresh what the market notes say of it.
 ---@param dt number
 ---@param now number the game clock
 ---@param currentSystemId integer the system that is live (its stations have no ledger)
-function GalaxyEconomy:update(dt, now, currentSystemId)
+---@param galaxy table|nil optional galaxy graph for cross-gate trade flow
+function GalaxyEconomy:update(dt, now, currentSystemId, galaxy)
     self.timer = self.timer - dt
     if self.timer > 0 then return end
     self.timer = cfg().interval
     local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
-    for key, ledger in pairs(self.stations) do
+    for _, ledger in pairs(self.stations) do
         if ledger.systemId ~= currentSystemId then
             self:advance(ledger, now)
+        end
+    end
+    if galaxy then
+        self:flowAcrossGates(galaxy, currentSystemId)
+    end
+    for key, ledger in pairs(self.stations) do
+        if ledger.systemId ~= currentSystemId then
             local quotes = {}
             for itemId in pairs(ledger.target) do
                 local bid, ask = self:quote(ledger, itemId)

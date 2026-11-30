@@ -41,15 +41,13 @@ local function inputValue(recipe)
     return value
 end
 
---- The recipes of a class a lone station could actually keep running: ones
---- whose inputs are cheap enough to mine, make or import. The ship-part
---- factories and the drydocks need a supply chain (freighters hauling
---- glassiron and steel in), so they are left out until there is one -- a
---- line that can never complete a run is worse than no line at all.
+--- The recipes of a class a station can keep running. Shipyards get a higher
+--- input-value budget so heavy component and hull drydock lines actually run.
 ---@param class string
+---@param budgetMult number|nil
 ---@return ProductionDefinition[]
-local function affordableRecipes(class)
-    local limit = Config.game.production.maxLineInputValue
+local function affordableRecipes(class, budgetMult)
+    local limit = (Config.game.production.maxLineInputValue or 18000) * (budgetMult or 1.0)
     local list = {}
     for _, recipe in ipairs(Productions:ofClass(class)) do
         if inputValue(recipe) <= limit then list[#list + 1] = recipe end
@@ -57,19 +55,25 @@ local function affordableRecipes(class)
     return list
 end
 
---- The recipes a station runs, picked from its seed: a powerplant always (it
---- needs energy, and so does everything else), plus a refinery or a factory
---- or two. Drydocks are rare: one station in a system at most, and only if
---- the seed says so.
+--- The recipes a station runs, picked from its seed and visual archetype:
+---   * `refinery`: solar/powerplant + 2..3 refinery lines (strongly favoring local ores)
+---   * `shipyard`: solar/powerplant + factory lines + guaranteed hull drydock line
+---   * `tradeHub`: balanced refinery + factory mix (+ optional drydock)
+---   * `hideout`:  munitions/components factory lines + local refinery
+---   * `outpost` / default: standard balanced mix
 ---@param station Entity
 ---@param rng RNG
 ---@param allowDrydock boolean|nil
 ---@param oreIds integer[]|nil the ores of this system: a refinery that eats one of them is preferred
+---@param archetype string|nil optional station archetype ("tradeHub"|"refinery"|"shipyard"|"outpost"|"hideout")
 ---@return ProductionComponent
-function ProductionSystem:assign(station, rng, allowDrydock, oreIds)
+function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
     local cfg = Config.game.production
+    archetype = archetype or station.stationArchetype
+    local budgetMult = (archetype == "shipyard") and 2.5 or 1.0
+
     local function pick(class)
-        local list = affordableRecipes(class)
+        local list = affordableRecipes(class, budgetMult)
         if #list == 0 then return nil end
         return list[rng:getInt(1, #list)]
     end
@@ -80,7 +84,7 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds)
     if oreIds and #oreIds > 0 then
         local isLocal = {}
         for _, id in ipairs(oreIds) do isLocal[id] = true end
-        for _, recipe in ipairs(affordableRecipes(ProductionDefinition.Class.Refinery)) do
+        for _, recipe in ipairs(affordableRecipes(ProductionDefinition.Class.Refinery, budgetMult)) do
             for _, entry in ipairs(recipe.inputs) do
                 if isLocal[entry.item.id] then
                     localRefineries[#localRefineries + 1] = recipe
@@ -96,24 +100,50 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds)
         return pick(ProductionDefinition.Class.Refinery)
     end
 
-    local recipes = {}
+    local recipes, seen = {}, {}
+    local function addUnique(recipe)
+        if recipe and not seen[recipe.id] then
+            seen[recipe.id] = true
+            recipes[#recipes + 1] = recipe
+        end
+    end
+
     local Class = ProductionDefinition.Class
     -- Mostly a solar array: it needs nothing but the sun, so a station can
-    -- always make energy. The reactors want fuel or water hauled in, which
-    -- only works once something is hauling.
+    -- always make energy.
     local power = rng:getUniform() < cfg.solarChance
         and Productions:getByName("Solar Energy Array")
         or pick(Class.Powerplant)
-    if power then recipes[#recipes + 1] = power end
-    for _ = 1, rng:getInt(cfg.linesMin, cfg.linesMax) do
-        local recipe = rng:getUniform() < cfg.refineryChance
-            and pickRefinery()
-            or pick(Class.Factory)
-        if recipe then recipes[#recipes + 1] = recipe end
-    end
-    if allowDrydock and rng:getUniform() < cfg.drydockChance then
-        local recipe = pick(Class.Drydock)
-        if recipe then recipes[#recipes + 1] = recipe end
+    addUnique(power)
+
+    local count = rng:getInt(cfg.linesMin, cfg.linesMax)
+    if archetype == "refinery" then
+        -- Pure industrial refinery: local ore smelters & gas/bio vats
+        for _ = 1, math.max(2, count) do
+            addUnique(pickRefinery())
+        end
+    elseif archetype == "shipyard" then
+        -- Orbital shipyard: component/weapon factories + guaranteed hull drydock
+        for _ = 1, count do
+            addUnique(pick(Class.Factory))
+        end
+        addUnique(pick(Class.Drydock))
+    elseif archetype == "hideout" then
+        -- Pirate dread-fortress: arms/parts factory + scrap/ore smelter
+        addUnique(pick(Class.Factory))
+        addUnique(pick(Class.Factory))
+        addUnique(pickRefinery())
+    else
+        local refChance = (archetype == "tradeHub") and 0.45 or cfg.refineryChance
+        for _ = 1, count do
+            local recipe = rng:getUniform() < refChance
+                and pickRefinery()
+                or pick(Class.Factory)
+            addUnique(recipe)
+        end
+        if allowDrydock and rng:getUniform() < cfg.drydockChance then
+            addUnique(pick(Class.Drydock))
+        end
     end
 
     local ids = {}
@@ -192,6 +222,12 @@ end
 
 --- One station's lines move on.
 ---@param station Entity
+local function eventSpeedMult(recipe)
+    local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
+    if not MarketEvents or not MarketEvents.liveSpeedMult then return 1.0 end
+    return MarketEvents:liveSpeedMult(recipe)
+end
+
 ---@param dt number seconds, already scaled
 local function updateStation(station, dt)
     local productionCmp = station:get(Economy.Production)
@@ -214,7 +250,7 @@ local function updateStation(station, dt)
                     line.progress = 0
                 end
             else
-                line.progress = line.progress + dt
+                line.progress = line.progress + dt * eventSpeedMult(recipe)
                 if line.progress >= recipe.duration then
                     storeOutputs(station, stock, recipe)
                     line.running = false

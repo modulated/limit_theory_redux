@@ -833,8 +833,19 @@ function Meridian:spawnStations()
             planetPos.z + math.sin(angle) * orbitDist
         )
 
+        local hasHideout = self.systemHasHideout and self:systemHasHideout(numStations)
+        local stationArchetype
+        if i == 1 then
+            stationArchetype = "tradeHub"
+        elseif hasHideout and i == numStations then
+            stationArchetype = "hideout"
+        elseif i == 2 then
+            stationArchetype = "refinery"
+        elseif i == 3 then
+            stationArchetype = "shipyard"
+        end
         local station = StationGenerator:createStation(self.rng:get31(), {
-            archetype = (i == 1) and "tradeHub" or nil,
+            archetype = stationArchetype,
             position = stationPos,
             scale = cfg.stationScale,
             isKinematic = true,
@@ -852,7 +863,7 @@ function Meridian:spawnStations()
         station:add(EconomyComponents.OrderBook())
         station.isTradeHub = (i == 1)
         local oreIds = self:systemOreIds()
-        ProductionSystem:assign(station, self.rng, i == 1, oreIds)
+        ProductionSystem:assign(station, self.rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, self.rng, oreIds)
 
         table.insert(self.stations, station)

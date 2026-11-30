@@ -29,7 +29,7 @@ function Marauding:onUpdatePassive(npc, ctx, dt)
     self.scan = (self.scan or 0) - dt
     if self.scan > 0 or ctx:isFighting(npc) then return end
     self.scan = SCAN_INTERVAL
-    local prey = ctx:findHostile(npc, npc.pilot.stats.detectRange, PREY)
+    local prey = ctx:findHostile(npc, npc.pilot.stats.detectRange, PREY, { preferCargo = true })
     if prey then
         npc.pilot:pushAction(Actions.Attack(prey))
     end

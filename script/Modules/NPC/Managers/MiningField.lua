@@ -168,16 +168,21 @@ function MiningField:update(dt)
     end
 end
 
---- The nearest unclaimed rock with at least one unit, from a position.
+--- The best unclaimed rock with at least one unit from `pos`. When
+--- `preferredOres` (`itemId -> weight >= 1`) is provided, rocks holding
+--- higher-demand ores win over slightly closer low-demand rocks.
 ---@param pos table {x, y, z}
+---@param preferredOres table<integer, number>|nil
 ---@return MiningRock|nil
-function MiningField:findRock(pos)
-    local best, bestDist = nil, math.huge
+function MiningField:findRock(pos, preferredOres)
+    local best, bestScore = nil, math.huge
     for _, rock in ipairs(self.rocks) do
         if rock.yield >= 1 and not (rock.claimed and not rock.claimed.removed and not rock.claimed.dead) then
             local dx, dy, dz = rock.position.x - pos.x, rock.position.y - pos.y, rock.position.z - pos.z
-            local d = dx * dx + dy * dy + dz * dz
-            if d < bestDist then best, bestDist = rock, d end
+            local d2 = dx * dx + dy * dy + dz * dz
+            local w = (preferredOres and rock.itemId and preferredOres[rock.itemId]) or 1.0
+            local score = d2 / (w * w)
+            if score < bestScore then best, bestScore = rock, score end
         end
     end
     return best

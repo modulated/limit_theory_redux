@@ -33,6 +33,74 @@ function BuyListings:onUpdate(npc, ctx, dt)
     self:finish(npc)
 end
 
+--- Load real cargo from a station's stock into the hauler's manifest so its
+--- hold reflects actual inter-station trade (and spills on destruction).
+---@class NpcLoadCargo: NpcAction
+local LoadCargo = Subclass("NpcLoadCargo", Action, function(self, dock, order)
+    self.dock = dock
+    self.order = order
+end)
+function LoadCargo:getName() return "Loading cargo" end
+function LoadCargo:onUpdate(npc, ctx, dt)
+    local dock, order = self.dock, self.order
+    if dock and order and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock then
+        local Economy = require("Modules.Economy.Components")
+        local Manifests = require("Modules.Economy.Managers.Manifests")
+        local stockCmp = dock.entity:get(Economy.Stock)
+        if stockCmp then
+            local available = stockCmp:count(order.id)
+            local take = math.min(available, order.units)
+            if take > 0 then
+                local removed = stockCmp:remove(order.id, take)
+                if removed > 0 then
+                    npc.manifest = npc.manifest or {}
+                    Manifests.merge(npc.manifest, { { id = order.id, units = removed } })
+                    dock.entity.marketRefreshedAt = nil
+                    Log.Debug("NPC: %s loaded %d x item %d at %s",
+                        npc.label, removed, order.id, dock.label or "station")
+                end
+            end
+        end
+    end
+    self:finish(npc)
+end
+
+--- Deliver real cargo from the hauler's manifest into the destination station.
+---@class NpcDeliverCargo: NpcAction
+local DeliverCargo = Subclass("NpcDeliverCargo", Action, function(self, dock, order)
+    self.dock = dock
+    self.order = order
+end)
+function DeliverCargo:getName() return "Unloading cargo" end
+function DeliverCargo:onUpdate(npc, ctx, dt)
+    local dock, order = self.dock, self.order
+    if dock and order and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock and npc.manifest then
+        local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+        local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+        for i = #npc.manifest, 1, -1 do
+            local stack = npc.manifest[i]
+            if stack.id == order.id and stack.units > 0 then
+                local qty = math.min(stack.units, order.units)
+                local delivered
+                if dock.outpost then
+                    delivered = MarketSystem:npcSell(dock.entity, dock.key, stack.id, qty)
+                else
+                    delivered = StationTradeSystem:deliver(dock.entity, stack.id, qty)
+                end
+                if delivered > 0 then
+                    stack.units = stack.units - delivered
+                    if stack.units <= 0 then table.remove(npc.manifest, i) end
+                    dock.entity.marketRefreshedAt = nil
+                    Log.Debug("NPC: %s delivered %d x item %d at %s",
+                        npc.label, delivered, order.id, dock.label or "station")
+                end
+                break
+            end
+        end
+    end
+    self:finish(npc)
+end
+
 --- At its hideout a pirate merchant unloads its cargo of parts (its
 --- manifest, Config.game.manifests) into the hideout's stock, where the
 --- pirates' rebuild orders take what they want: the supply line a player
@@ -67,6 +135,9 @@ function Transport:onUpdatePassive(npc, ctx, dt)
     local range = stats.fleeRange or 3
     local threat = ctx:findShip(npc, range, stats.fleeFrom or { Factions.Pirate })
     if threat then
+        if npc.faction == Factions.Trader and ctx.broadcastDistress then
+            ctx:broadcastDistress(npc, threat)
+        end
         npc.pilot:pushAction(Actions.Flee(threat, range * 2.5))
     end
 end
@@ -78,7 +149,15 @@ function Transport:onUpdate(npc, ctx, dt)
         if stop.dock then
             -- A station: dock, trade a while, undock (pushed in reverse)
             npc.pilot:pushAction(Actions.Undock())
-            if stop.dock.outpost then npc.pilot:pushAction(BuyListings(stop.dock)) end
+            if stop.deliver then
+                npc.pilot:pushAction(DeliverCargo(stop.dock, stop.deliver))
+            end
+            if stop.load then
+                npc.pilot:pushAction(LoadCargo(stop.dock, stop.load))
+            end
+            if stop.dock.outpost and not stop.deliver then
+                npc.pilot:pushAction(BuyListings(stop.dock))
+            end
             if stop.dock.hideout and npc.role == "pirateMerchant" then
                 npc.pilot:pushAction(UnloadParts(stop.dock))
             end

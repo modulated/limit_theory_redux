@@ -65,7 +65,8 @@ return function(npc, ctx)
                 }
             end
         end
-        local rock = system.mining:findRock(miner.body:getPos())
+        local preferred = system.oreDemand and system:oreDemand() or nil
+        local rock = system.mining:findRock(miner.body:getPos(), preferred)
         if not rock then return nil end
         rock.claimed = miner
         miner.rock = rock
@@ -94,6 +95,9 @@ return function(npc, ctx)
         local range = stats.fleeRange or 3
         local threat = system:findShip(miner, range, stats.fleeFrom or { Factions.Pirate })
         if threat then
+            if system.broadcastDistress then
+                system:broadcastDistress(miner, threat)
+            end
             miner.pilot:pushAction(Actions.Flee(threat, range * 2.5))
         end
     end

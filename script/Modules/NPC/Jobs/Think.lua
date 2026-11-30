@@ -37,6 +37,92 @@ local function patrolNodes(places)
     return nodes
 end
 
+--- Pick a real profitable (or Attrition-urgent) cargo run between two stations
+--- in the current system. Returns `{ srcStop, dstStop, label }` or nil.
+local function pickTradeRoute(npc, ctx, docks)
+    if #docks < 2 then return nil end
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+    local Attrition = package.loaded["Modules.Economy.Managers.Attrition"]
+    local Economy = require("Modules.Economy.Components")
+
+    local candidates = {}
+    for _, srcDock in ipairs(docks) do
+        local src = srcDock.entity
+        if src and src:isValid() and not srcDock.outpost and not srcDock.hideout then
+            for _, row in ipairs(StationTradeSystem:listing(src)) do
+                local id = row.item.id
+                local target = StationTradeSystem:targetStock(src, id)
+                -- Only haul out of a station that actually has spare stock
+                if row.units >= 2 and target > 0 and row.units >= target * 0.30 and row.value > 0 then
+                    local srcPrice = row.value
+                    for _, dstDock in ipairs(docks) do
+                        local dst = dstDock.entity
+                        if dstDock ~= srcDock and dst and dst:isValid() and not dstDock.hideout then
+                            local dstPrice, urgent, maxUnits = nil, 0, nil
+                            if dstDock.outpost then
+                                local demand = MarketSystem:playerDemand(dst, id, srcPrice * 1.05)
+                                if demand >= 1 then
+                                    dstPrice = srcPrice * 1.25
+                                    maxUnits = demand
+                                    urgent = 0.20
+                                end
+                            elseif StationTradeSystem:trades(dst, id) then
+                                dstPrice = StationTradeSystem:basePrice(dst, id)
+                                local wanted = Attrition and Attrition:wanted(dst, id) or 0
+                                if wanted > 0 then
+                                    urgent = 0.65
+                                    maxUnits = wanted
+                                else
+                                    local dstTarget = StationTradeSystem:targetStock(dst, id)
+                                    local dstStock = dst:get(Economy.Stock)
+                                    local dstHeld = dstStock and dstStock:count(id) or 0
+                                    if dstHeld < dstTarget * 0.65 then
+                                        urgent = 0.20
+                                        maxUnits = math.max(1, math.floor(dstTarget - dstHeld))
+                                    end
+                                end
+                            end
+                            if dstPrice then
+                                local margin = (dstPrice - srcPrice) / math.max(1, srcPrice)
+                                local score = margin + urgent
+                                if score >= 0.10 then
+                                    candidates[#candidates + 1] = {
+                                        srcDock = srcDock,
+                                        dstDock = dstDock,
+                                        id = id,
+                                        name = row.item.displayName or "cargo",
+                                        srcPrice = srcPrice,
+                                        srcUnits = row.units,
+                                        maxUnits = maxUnits,
+                                        score = score,
+                                    }
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if #candidates == 0 then return nil end
+    table.sort(candidates, function(a, b) return a.score > b.score end)
+    -- Pick among the top 3 routes so traders spread across distinct shortages
+    local topN = math.min(3, #candidates)
+    local pick = candidates[ctx.rng:getInt(1, topN)]
+    local budget = ctx.rng:getUniformRange(2500, 6500)
+    local affordable = math.max(1, math.floor(budget / math.max(1, pick.srcPrice)))
+    local spare = math.max(1, math.floor(pick.srcUnits * 0.35))
+    local qty = math.min(affordable, spare)
+    if pick.maxUnits then qty = math.min(qty, math.max(1, pick.maxUnits)) end
+    qty = math.max(1, qty)
+    return {
+        { dock = pick.srcDock, load = { id = pick.id, units = qty } },
+        { dock = pick.dstDock, deliver = { id = pick.id, units = qty } },
+    }, "Hauling " .. pick.name
+end
+
 --- A hauler's run: two stops of its kind, and maybe out through a gate.
 local function transportJob(npc, ctx)
     local places, rng, stats = ctx.places, ctx.rng, npc.pilot.stats
@@ -55,9 +141,19 @@ local function transportJob(npc, ctx)
             if dock.hideout and ctx:canDock(npc, dock) then hideout = { dock = dock } break end
         end
     else
-        -- Stations it may dock at; their positions otherwise
+        -- Stations it may dock at; try a real profit/shortage trade route first
+        local dockable = {}
         for _, dock in ipairs(places.docks or {}) do
-            if ctx:canDock(npc, dock) then pool[#pool + 1] = { dock = dock } end
+            if ctx:canDock(npc, dock) then
+                dockable[#dockable + 1] = dock
+                pool[#pool + 1] = { dock = dock }
+            end
+        end
+        local route, label = pickTradeRoute(npc, ctx, dockable)
+        if route then
+            local exitGate = #places.gates > 0 and rng:getUniform() < 0.35
+                and places.gates[rng:getInt(1, #places.gates)] or nil
+            return Transport(route, exitGate, label)
         end
         if #pool == 0 then
             for _, p in ipairs(places.stations) do pool[#pool + 1] = p end

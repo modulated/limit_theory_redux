@@ -1223,8 +1223,8 @@ function Meridian:onStateSim(data)
             if d.entity and d.entity:isValid() then d.entity.marketRefreshedAt = nil end
         end
     end
-    -- The other systems' markets, in the background
-    GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1)
+    -- The other systems' markets, in the background (with cross-gate trade flow)
+    GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1, self.galaxy)
     -- Dynamic procedural soundtrack reacts to combat, warp, docking and system mood
     MusicDirector:update(self, dt)
     -- The player's shields recharge (DefenseComponent:update had no caller)

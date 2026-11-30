@@ -65,6 +65,57 @@ function MarketEvents:factor(systemId, itemId, now)
     return f
 end
 
+--- Production speed multiplier for a recipe in the live system based on active
+--- market events (a refinery fire slows output lines for affected goods; a
+--- boom accelerates them).
+---@param recipe table ProductionDefinition
+---@return number
+function MarketEvents:liveSpeedMult(recipe)
+    if not self.liveSystem or not recipe or not recipe.outputs then return 1.0 end
+    local now = self.now or 0
+    local mult = 1.0
+    for _, e in ipairs(self.events) do
+        if e.systemId == self.liveSystem then
+            local w = MarketEvents.weight(e, now)
+            if w > 0 then
+                local hits = false
+                for _, out in ipairs(recipe.outputs) do
+                    if e.items[out.item.id] then hits = true break end
+                end
+                if hits then
+                    if e.kind == "fire" then
+                        mult = mult * (1.0 - 0.65 * w)
+                    elseif e.kind == "boom" then
+                        mult = mult * (1.0 + 0.30 * w)
+                    end
+                end
+            end
+        end
+    end
+    return math.max(0.25, mult)
+end
+
+--- Extra NPC role slots driven by active events in the live system.
+---@param role string
+---@return integer
+function MarketEvents:liveRoleBonus(role)
+    if not self.liveSystem then return 0 end
+    local now = self.now or 0
+    local bonus = 0
+    for _, e in ipairs(self.events) do
+        if e.systemId == self.liveSystem and MarketEvents.weight(e, now) > 0.15 then
+            if e.kind == "raids" and (role == "pirate" or role == "security") then
+                bonus = bonus + 1
+            elseif e.kind == "boom" and (role == "trader" or role == "miner") then
+                bonus = bonus + 1
+            elseif (e.kind == "fire" or e.kind == "famine") and role == "trader" then
+                bonus = bonus + 1
+            end
+        end
+    end
+    return math.min(2, bonus)
+end
+
 --- The live markets' factor: the system being played.
 function MarketEvents:liveFactor(itemId)
     return self:factor(self.liveSystem, itemId)
@@ -89,6 +140,112 @@ local function goodsOf(groups)
     end
     table.sort(out, function(a, b) return a.id < b.id end)
     return out
+end
+
+local function formatNames(names)
+    if #names > 1 then
+        return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+    end
+    return names[1] or "goods"
+end
+
+local function findKind(kindId)
+    for _, k in ipairs(cfg().kinds or {}) do
+        if k.id == kindId then return k end
+    end
+    return nil
+end
+
+--- Attempt to trigger a live-system market event directly from real world
+--- simulation state (active Attrition ship losses -> Pirate Raids; overstocked
+--- station silos -> Industrial/Mining Boom). Returns the event or nil.
+---@param game table
+---@param now number
+---@return table|nil
+function MarketEvents:triggerFromWorld(game, now)
+    local sysId = game and game.currentSystemId
+    if not sysId or not game.galaxy then return nil end
+    for _, e in ipairs(self.events) do
+        if e.systemId == sysId then return nil end
+    end
+    local r = random()
+    local system = game.galaxy.systems[sysId]
+    local sysName = system and system.name or "?"
+
+    -- 1. Heavy ship losses -> Pirate Raids event on actual wanted rebuild parts
+    local Attrition = package.loaded["Modules.Economy.Managers.Attrition"]
+    if Attrition and Attrition.orders and #Attrition.orders >= 2 then
+        local kind = findKind("raids")
+        if kind then
+            local items, names = {}, {}
+            for _, order in ipairs(Attrition.orders) do
+                for _, def in ipairs(order.items or {}) do
+                    if not items[def.id] and #names < 3 then
+                        items[def.id] = true
+                        names[#names + 1] = def.displayName
+                    end
+                end
+            end
+            if #names == 0 then
+                for _, def in ipairs(goodsOf(kind.groups)) do
+                    if #names < 2 then
+                        items[def.id] = true
+                        names[#names + 1] = def.displayName
+                    end
+                end
+            end
+            if #names > 0 then
+                local event = {
+                    id = self.nextId, kind = kind.id, systemId = sysId, items = items,
+                    factor = between(r, kind.factor),
+                    startsAt = now, endsAt = now + between(r, kind.duration),
+                    title = string.format(kind.title, sysName),
+                    text = string.format(kind.text, formatNames(names)),
+                }
+                self.nextId = self.nextId + 1
+                self.events[#self.events + 1] = event
+                return event
+            end
+        end
+    end
+
+    -- 2. Full station silos -> Mining/Industrial Boom on actually overstocked goods
+    local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
+    if StationTradeSystem and game.stations then
+        local surplusItems, surplusNames = {}, {}
+        for _, st in ipairs(game.stations) do
+            if st and st:isValid() then
+                for _, row in ipairs(StationTradeSystem:listing(st)) do
+                    local g = row.item.group
+                    if (g == "Raw Materials" or g == "Refined Materials") and not surplusItems[row.item.id] then
+                        local target = StationTradeSystem:targetStock(st, row.item.id)
+                        if target > 0 and row.units >= target * 1.35 then
+                            surplusItems[row.item.id] = true
+                            surplusNames[#surplusNames + 1] = row.item.displayName
+                            if #surplusNames >= 2 then break end
+                        end
+                    end
+                end
+            end
+            if #surplusNames >= 2 then break end
+        end
+        if #surplusNames >= 2 then
+            local kind = findKind("boom")
+            if kind then
+                local event = {
+                    id = self.nextId, kind = kind.id, systemId = sysId, items = surplusItems,
+                    factor = between(r, kind.factor),
+                    startsAt = now, endsAt = now + between(r, kind.duration),
+                    title = string.format(kind.title, sysName),
+                    text = string.format(kind.text, formatNames(surplusNames)),
+                }
+                self.nextId = self.nextId + 1
+                self.events[#self.events + 1] = event
+                return event
+            end
+        end
+    end
+    return nil
 end
 
 --- A new event, in a system within reach of `from`.
@@ -136,8 +293,7 @@ function MarketEvents:start(game, now)
         factor = between(r, kind.factor),
         startsAt = now, endsAt = now + between(r, kind.duration),
         title = string.format(kind.title, system and system.name or "?"),
-        text = string.format(kind.text, #names > 1
-            and (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]) or names[1]),
+        text = string.format(kind.text, formatNames(names)),
     }
     self.nextId = self.nextId + 1
     self.events[#self.events + 1] = event
@@ -176,7 +332,7 @@ function MarketEvents:update(game, now)
     if self.timer <= 0 then
         self.timer = between(random(), c.interval)
         if #self.events < c.maxActive then
-            local e = self:start(game, now)
+            local e = self:triggerFromWorld(game, now) or self:start(game, now)
             if e and e.systemId == game.currentSystemId then self.liveChanged = true end
             if e then
                 local ok, j = near(e.systemId)

@@ -165,6 +165,22 @@ local salvaged = {}
 for _, role in ipairs(LootData.roles()) do
     for _, drop in ipairs(LootData.drops(role)) do salvaged[drop.id] = true end
 end
+-- Gas clouds & radiation anomalies are harvestable sources too (res/data/zones.toml)
+local harvested = {}
+local okZones, zones = pcall(require("Shared.Data.Toml").load, "zones.toml")
+if okZones and type(zones) == "table" then
+    local function addZoneGroup(group)
+        for _, entry in ipairs((group and group.types) or {}) do
+            for _, fieldName in ipairs({ "item", "secondary" }) do
+                local itemName = entry[fieldName]
+                local def = itemName and Items:getByName(itemName)
+                if def then harvested[def.id] = true end
+            end
+        end
+    end
+    addZoneGroup(zones.gas)
+    addZoneGroup(zones.radiation)
+end
 
 for _, f in ipairs(Fittings:getAll()) do
     -- (a bounty prize is won, a black-market fitting bought from a fence: not made)
@@ -180,8 +196,8 @@ end
 local warnings = {}
 for _, r in ipairs(Productions:getAll()) do
     for _, e in ipairs(r.inputs) do
-        if not made[e.item.id] and not mined[e.item.id] and not salvaged[e.item.id] then
-            warnings[#warnings + 1] = string.format("recipe %d (%s) needs %s, which nothing makes, mines or salvages (imports only)",
+        if not made[e.item.id] and not mined[e.item.id] and not salvaged[e.item.id] and not harvested[e.item.id] then
+            warnings[#warnings + 1] = string.format("recipe %d (%s) needs %s, which nothing makes, mines, harvests or salvages (imports only)",
                 r.id, r.displayName, e.item.displayName)
         end
     end

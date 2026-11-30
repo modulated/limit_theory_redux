@@ -154,19 +154,55 @@ system; the player's own bounty on the boards, with NPC hunters.
 
 ## Styles not there yet
 
-- **Pirate / outlaw:** now there (see below).
-- **Explorer:** signatures and the survey scanner, but little to find.
-  Anomalies (derelicts, data caches, wreck fields), a scanning game, charts to
-  sell, systems only a jump drive reaches (EVE's exploration sites; Elite's
-  exploration data).
-- **Salvager:** wrecks leave canisters; a salvage tool that strips them for
-  components and blueprint fragments; it goes where the fighting was (EVE;
-  Hardspace: Shipbreaker).
+- **Pirate / outlaw:** now there (see above).
+- **Explorer:** signatures, survey scanner, gas clouds, radiation anomalies, and
+  salvage sites (`ResourceZones`, `SalvageSites`) are in; deeper charting &
+  jump-drive-only systems remain future work.
+- **Salvager:** wrecks, derelicts, abandoned station ruins, encrypted caches,
+  and the Salvager Beam tool are in; an autonomous NPC salvager role and
+  blueprint-fragment reconstruction remain future work.
 - **Smuggler:** contraband, scans at security stations, fat margins in
   lawless space (Escape Velocity, Freelancer).
 - **Passengers:** VIPs and refugees on a deadline; cabin modules (Elite).
 - **Fleet and station tycoon:** the forces and outposts are the start of an
   X4-style empire: hired ships trading and mining on their own for the player.
+
+## Economy & NPC Simulation — Next-Tier Ideas (Medium Effort)
+
+**Recently wired in:**
+- Real inter-station NPC cargo hauling (`Think.lua` + `Transport.lua`): traders
+  pick profitable or `Attrition`-urgent routes, remove stock at the source, carry
+  it in `npc.manifest`, and deliver at the destination (including player outposts).
+- Archetype-matched station industry (`ProductionSystem:assign` + `WorldAndScene`):
+  Refineries focus on local ores, Shipyards run factories & hull drydocks with a
+  higher input budget, and Hideouts manufacture munitions/parts.
+- Closed crafting loops: `Bio-Synthesis Vat` (Nitrogen -> Biomass) and
+  `Helium-3 Isotope Enrichment` (Helium -> Helium-3), plus `zones.toml`
+  harvested gases/exotics verified in `tools/data-check.lua`.
+- Reactive NPC behavior: lawful haulers & miners broadcast distress calls that
+  pull nearby Security/Mercenary interceptors; miners prioritize high-demand ores
+  and high-paying docks; marauding pirates prioritize loaded cargo ships.
+- World-driven `MarketEvents` (real `Attrition` losses -> raids, full silos ->
+  boom; fires slow affected factories; events boost relevant NPC traffic) and
+  cross-gate regional trade flow in `GalaxyEconomy`.
+
+**Medium-effort ideas to build next:**
+- **Player-owned autonomous traders & miners:** Extend `PlayerForces` and
+  `Think.lua` (which already dispatches player patrol ships via `npc.assignment`)
+  with `mine` and `trade` assignments so player-owned ships haul ore/goods
+  between stations, player factories, and player outposts on their own.
+- **Dynamic system security & hostility drift:** Track sustained pirate losses
+  vs. unchecked raids per system so heavy player/security patrols gradually
+  stabilize a Contested system toward Guarded, while neglected lanes degrade
+  toward Lawless — dynamically shifting traffic, prices, and hideout activity.
+- **Competing regional factions & corporations:** Expand `Factions.lua` beyond
+  the 4 static teams (`player`, `security`, `trader`, `pirate`) into named
+  regional corporations/factions with treasuries, station ownership, trade
+  rivalries, border skirmishes, and faction-specific ship liveries/contracts.
+- **Autonomous NPC salvagers:** Add a `salvager` role in `res/data/npcs.toml`
+  with a `Salvaging` job that visits post-battle wrecks and `SalvageSites`,
+  strips components, and feeds `Hull Scrap` / `Salvaged Electronics` back into
+  station markets and rebuild orders.
 
 ## The plan
 
@@ -180,5 +216,5 @@ system; the player's own bounty on the boards, with NPC hunters.
 5. **The outlaw path** (its design to be agreed first).
 
 Then, by value for the work: signature abilities for the bounty tiers,
-blueprint research and reverse-engineering Mk II prizes, lane risk for loaded
-haulers, the explorer's anomalies, salvage.
+blueprint research and reverse-engineering Mk II prizes, player-owned autonomous
+traders/miners, dynamic system security drift, and competing regional factions.

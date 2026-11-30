@@ -114,17 +114,44 @@ function NpcSystem:contacts()
     return list
 end
 
+--- Estimate cargo value aboard a contact (for cargo-aware pirate targeting).
+local function contactCargoValue(contact)
+    local Manifests = package.loaded["Modules.Economy.Managers.Manifests"]
+        or require("Modules.Economy.Managers.Manifests")
+    if contact.manifest or contact.cargo or contact.plunder then
+        return Manifests.worth(Manifests.carried(contact))
+    end
+    -- Player ship hold value
+    if contact.faction == Factions.Player then
+        local PlayerCargo = package.loaded["Modules.Economy.Managers.PlayerCargo"]
+        local Items = package.loaded["Shared.Registries.Items"]
+        if PlayerCargo and Items and PlayerCargo.list then
+            local total = 0
+            for _, row in ipairs(PlayerCargo:list()) do
+                local def = row.item or (row.id and Items:getDefinition(row.id))
+                local price = def and def.startEquilibriumPrice or 0
+                total = total + price * (row.units or row.count or 0)
+            end
+            return total
+        end
+    end
+    return 0
+end
+
 --- The nearest ship within `range` whose faction is in `factions` (in that
 --- order of preference: a ship of an earlier faction wins over a nearer one
---- of a later), or nil.
+--- of a later), or nil. When `opts.preferCargo` is true, loaded haulers and
+--- high-value cargo ships score as much closer/more attractive prey.
 ---@param npc table
 ---@param range number
 ---@param factions string[]
+---@param opts table|nil { preferCargo?: boolean }
 ---@return Entity|nil
-function NpcSystem:findShip(npc, range, factions)
+function NpcSystem:findShip(npc, range, factions, opts)
     local rank = {}
     for i, faction in ipairs(factions) do rank[faction] = i end
-    local best, bestRank, bestDist = nil, math.huge, math.huge
+    local best, bestRank, bestScore = nil, math.huge, math.huge
+    local preferCargo = opts and opts.preferCargo == true
     -- Sensors (Legacy Elements/Components/Sensor): a better rating sees
     -- further; a cloaked contact is seen only a fraction as far
     local sensor = npc.pilot and npc.pilot.stats.sensor or 1
@@ -134,8 +161,21 @@ function NpcSystem:findShip(npc, range, factions)
             local pos = self:positionOf(contact.entity)
             local d = pos and self:distance(npc, pos) or math.huge
             local reach = range * sensor * (contact.detection or 1)
-            if d <= reach and (r < bestRank or (r == bestRank and d < bestDist)) then
-                best, bestRank, bestDist = contact.entity, r, d
+            if d <= reach then
+                local score = d
+                if preferCargo then
+                    local worth = contactCargoValue(contact)
+                    if worth > 0 then
+                        -- Loaded ships pull pirate attention strongly (up to 3.5x effective priority)
+                        score = d / (1.0 + math.min(2.5, worth / 2500.0))
+                    else
+                        -- Empty ships are less interesting than loaded haulers
+                        score = d * 1.35
+                    end
+                end
+                if r < bestRank or (r == bestRank and score < bestScore) then
+                    best, bestRank, bestScore = contact.entity, r, score
+                end
             end
         end
     end
@@ -147,8 +187,9 @@ end
 ---@param npc table
 ---@param range number
 ---@param prefer string[]|nil
+---@param opts table|nil { preferCargo?: boolean }
 ---@return Entity|nil
-function NpcSystem:findHostile(npc, range, prefer)
+function NpcSystem:findHostile(npc, range, prefer, opts)
     local factions = {}
     for _, faction in ipairs(prefer or {}) do
         if Factions.isHostile(npc.faction, faction) then factions[#factions + 1] = faction end
@@ -158,7 +199,41 @@ function NpcSystem:findHostile(npc, range, prefer)
         for _, f in ipairs(factions) do listed = listed or f == faction end
         if not listed then factions[#factions + 1] = faction end
     end
-    return self:findShip(npc, range, factions)
+    return self:findShip(npc, range, factions, opts)
+end
+
+--- Broadcast a distress call when a lawful ship is threatened by a hostile,
+--- alerting up to 2 nearby non-fighting Security (or unattached Mercenary)
+--- ships to intercept the attacker.
+---@param victim table NPC record under threat
+---@param attacker Entity hostile ship entity
+function NpcSystem:broadcastDistress(victim, attacker)
+    if not victim or not attacker or not self:isAlive(attacker) then return end
+    local now = (self.game and self.game.simTime) or 0
+    if victim._lastDistress and (now - victim._lastDistress) < 12.0 then return end
+    victim._lastDistress = now
+
+    local pos = self:positionOf(attacker) or (victim.body and victim.body:getPos())
+    if not pos then return end
+    local Actions = require("Modules.NPC.Actions")
+    local responders = {}
+    for _, record in ipairs(self.records) do
+        if record ~= victim and not record.dead and not record.removed
+            and not record.pilot.docked and not self:isFighting(record)
+            and (record.role == "security" or (record.role == "mercenary" and not record.charge))
+        then
+            local d = self:distance(record, pos)
+            if d <= 35.0 then
+                responders[#responders + 1] = { rec = record, dist = d }
+            end
+        end
+    end
+    table.sort(responders, function(a, b) return a.dist < b.dist end)
+    for i = 1, math.min(2, #responders) do
+        local r = responders[i].rec
+        r.pilot:pushAction(Actions.Attack(attacker))
+        Log.Debug("NPC: %s responding to distress call from %s", tostring(r.label), tostring(victim.label))
+    end
 end
 
 local function stackHas(npc, field)
@@ -204,25 +279,59 @@ function NpcSystem:nearestDock(npc)
     return best
 end
 
---- The nearest station a miner may sell a hold of `itemId` at: any
---- generated station (it takes all of it into its store), or one of the
---- player's outposts if the owner bids for at least `units` of it at the
---- miners' floor price or better (an outpost buys only what is bid for).
+--- Compute local ore demand weights (`itemId -> weight` in `1.0..2.8`) across
+--- dockable stations so NPC miners prioritize ores local refineries are short on.
+---@return table<integer, number>
+function NpcSystem:oreDemand()
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local Items = require("Shared.Registries.Items")
+    local demand = {}
+    for _, dock in ipairs(self.places.docks or {}) do
+        local st = dock.entity
+        if st and st:isValid() and not dock.hideout and not dock.outpost then
+            local prodCmp = st:get(EconomyComponents.Production)
+            for _, recipe in ipairs(prodCmp and prodCmp:getRecipes() or {}) do
+                for _, entry in ipairs(recipe.inputs) do
+                    local id = entry.item.id
+                    local def = Items:getDefinition(id)
+                    local eq = (def and def.startEquilibriumPrice) or 10
+                    local ratio = StationTradeSystem:basePrice(st, id) / math.max(1, eq)
+                    local w = math.max(1.0, math.min(2.8, 0.9 + ratio * 0.7))
+                    if not demand[id] or w > demand[id] then demand[id] = w end
+                end
+            end
+        end
+    end
+    return demand
+end
+
+--- The best station a miner may sell a hold of `itemId` at: balances travel
+--- distance against price paid / refinery demand (player outposts still qualify
+--- whenever the owner bids for at least `units` at or above the miner floor).
 ---@param npc table
 ---@param itemId integer|nil
 ---@param units integer
 function NpcSystem:sellDock(npc, itemId, units)
     local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
-    local best, bestDist = nil, math.huge
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local Items = require("Shared.Registries.Items")
+    local eq = (itemId and Items:getDefinition(itemId) and Items:getDefinition(itemId).startEquilibriumPrice) or 10
+    local best, bestScore = nil, math.huge
     for _, dock in ipairs(self.places.docks or {}) do
         local ok = self:canDock(npc, dock)
+        local priceWeight = 1.0
         if ok and dock.outpost then
             ok = itemId ~= nil and MarketSystem:playerDemand(dock.entity, itemId,
                 MarketSystem:minerFloor(itemId)) >= math.max(1, units)
+            priceWeight = 1.35
+        elseif ok and itemId then
+            local val = StationTradeSystem:basePrice(dock.entity, itemId)
+            priceWeight = math.max(0.7, math.min(2.2, val / math.max(1, eq)))
         end
         if ok then
             local d = self:distance(npc, dock.position)
-            if d < bestDist then best, bestDist = dock, d end
+            local score = (d + 2.0) / priceWeight
+            if score < bestScore then best, bestScore = dock, score end
         end
     end
     return best
@@ -654,10 +763,13 @@ function NpcSystem:replenishOne()
     -- A ship shot down is not replaced until its station has built it again
     -- (Attrition); one that left through a gate is
     local Attrition = require("Modules.Economy.Managers.Attrition")
+    local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
     local needsParts = Config.game.attrition and Config.game.attrition.respawnNeedsParts
     for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "trader", "miner", "security" }) do
         local building = needsParts and Attrition:open(role) or 0
-        if self:count(role) + building < (level.npcs[role] or 0) then
+        local eventBonus = (MarketEvents and MarketEvents.liveRoleBonus) and MarketEvents:liveRoleBonus(role) or 0
+        local desired = (level.npcs[role] or 0) + eventBonus
+        if self:count(role) + building < desired then
             local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
             self:spawnWithEscorts(role, self:near(gate.position, gate.radius * 3))
             return
