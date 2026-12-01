@@ -257,3 +257,72 @@ fleeFrom    = ["security", "player"]
 fleeRange   = 3.5
 cargo       = 16
 escorts     = { min = 0, max = 1, role = "pirate" }
+
+[npc.roles.hiredMiner]
+faction     = "player"
+label       = "Hired Miner"
+job         = "mine"
+gunship     = false
+hull        = 3
+scale       = 0.028
+sizeClass   = "medium"
+maxHealth   = 600
+maxShield   = 150
+shieldRegen = 6
+maxSpeed    = 0.28
+accel       = 0.09
+turnRate    = 0.60
+fleeFrom    = ["pirate"]
+fleeRange   = 3.5
+cargo       = 16
+
+[npc.roles.hiredTrader]
+faction     = "player"
+label       = "Hired Trader"
+gunship     = false
+hull        = 3
+scale       = 0.033
+sizeClass   = "medium"
+maxHealth   = 950
+maxShield   = 240
+shieldRegen = 9
+maxSpeed    = 0.28
+accel       = 0.08
+turnRate    = 0.55
+fleeFrom    = ["pirate"]
+fleeRange   = 3.5
+cargo       = 32
+
+[npc.roles.hiredWorker]
+faction     = "player"
+label       = "Station Crew"
+job         = "work"
+gunship     = false
+hull        = 3
+scale       = 0.022
+sizeClass   = "small"
+maxHealth   = 400
+maxShield   = 90
+shieldRegen = 5
+maxSpeed    = 0.30
+accel       = 0.11
+turnRate    = 0.80
+fleeFrom    = ["pirate"]
+fleeRange   = 3.5
+
+[npc.roles.hiredHarvester]
+faction     = "player"
+label       = "Hired Harvester"
+gunship     = false
+hull        = 3
+scale       = 0.030
+sizeClass   = "medium"
+maxHealth   = 680
+maxShield   = 200
+shieldRegen = 8
+maxSpeed    = 0.32
+accel       = 0.11
+turnRate    = 0.70
+fleeFrom    = ["pirate"]
+fleeRange   = 3.5
+cargo       = 14

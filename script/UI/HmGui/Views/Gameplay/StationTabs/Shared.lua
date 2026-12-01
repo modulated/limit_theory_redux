@@ -7,6 +7,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
 local ProductionDefinition = require("Shared.Types.ProductionDefinition")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
@@ -32,6 +33,7 @@ local Shared = {
     StationTradeSystem = StationTradeSystem,
     PlayerStations = PlayerStations,
     PlayerFactories = PlayerFactories,
+    PlayerForces = PlayerForces,
     PlayerBlueprints = PlayerBlueprints,
     ProductionDefinition = ProductionDefinition,
     BountyBoard = BountyBoard,
@@ -55,6 +57,7 @@ Shared.state = {
     bounty = { index = 1 },
     contracts = { index = 1 },
     industry = { mode = "manufacture", filter = "all", recipeId = nil, runs = 1 },
+    crew = { scope = "here" },
 }
 
 function Shared.game() return Meridian end

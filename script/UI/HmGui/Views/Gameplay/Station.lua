@@ -534,14 +534,14 @@ local function tabList()
         { id = "market", label = "MARKET" },
         { id = "factory", label = "FACTORY" },
         { id = "refit", label = "SHIP FITTING" },
+        { id = "crew", label = "CREW" },
         { id = "nearby", label = "NEARBY" },
         { id = "career", label = "CAREER" },
     }
-    -- The bounty board at the system's stations; the player's own ships are
-    -- commanded from their outposts
+    -- The bounty/contract boards at NPC stations; hideouts offer jobs + fence
     local dock = Meridian.docked
     if PlayerStations.isOwnedKey(stationKey()) then
-        list[#list + 1] = { id = "forces", label = "FORCES" }
+        -- Outposts already have CREW, FACTORY, MARKET, HANGAR, etc.
     elseif dock and dock.hideout then
         -- A pirate hideout: its jobs and its fence, no bounties
         list[#list + 1] = { id = "contracts", label = "JOBS" }
@@ -555,7 +555,6 @@ end
 
 --- Draw the current tab into the main area (W x H design pixels).
 local function drawTab(station, W, H)
-    local s = scale()
     if not station then
         StationTabs.panelled("NOT DOCKED", nil, nil, W, H)
         return
@@ -565,6 +564,9 @@ local function drawTab(station, W, H)
         StationTabs.hangar(station, W, H)
     elseif Station.tab == "refit" then
         StationTabs.fitting(station, W, H)
+    elseif Station.tab == "crew" or Station.tab == "forces" then
+        Station.tab = "crew"
+        StationTabs.crew(station, W, H)
     elseif Station.tab == "contracts" and not owned then
         StationTabs.contracts(station, W, H)
     elseif Station.tab == "fence" and Meridian.docked and Meridian.docked.hideout then
@@ -577,8 +579,6 @@ local function drawTab(station, W, H)
         StationTabs.nearby(station, W, H)
     elseif Station.tab == "career" then
         StationTabs.career(station, W, H)
-    elseif Station.tab == "forces" and owned then
-        StationTabs.panelled("YOUR FORCES", "drones and hired ships of this outpost", forces(s), W, H)
     else
         Station.tab = "market"
         StationTabs.market(station, W, H)

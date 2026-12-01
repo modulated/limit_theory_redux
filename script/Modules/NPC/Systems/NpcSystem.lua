@@ -352,8 +352,8 @@ end
 --- out of reach of weapons, its own weapons quiet.
 function NpcSystem:dock(npc, dock)
     npc.pilot.docked = dock
-    -- A worker that docks is one of the station's hands until it leaves
-    if npc.role == "worker" and dock.entity and dock.entity:isValid() then
+    -- A worker (or hired station crew) that docks is one of the station's hands until it leaves
+    if (npc.role == "worker" or npc.role == "hiredWorker") and dock.entity and dock.entity:isValid() then
         local workforce = dock.entity:get(EconomyComponents.Workforce)
         if workforce then workforce:arrive(npc) end
     end
@@ -371,7 +371,7 @@ end
 
 local function leaveWorkforce(npc)
     local dock = npc.pilot and npc.pilot.docked
-    if dock and npc.role == "worker" and dock.entity and dock.entity:isValid() then
+    if dock and (npc.role == "worker" or npc.role == "hiredWorker") and dock.entity and dock.entity:isValid() then
         local workforce = dock.entity:get(EconomyComponents.Workforce)
         if workforce then workforce:leave(npc) end
     end

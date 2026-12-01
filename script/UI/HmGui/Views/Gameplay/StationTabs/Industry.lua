@@ -221,7 +221,7 @@ function StationTabs.industry(station, W, H)
                 local r = filtered[i]
                 local owned = outpost or PlayerBlueprints:owns(r.id)
                 local bpcRuns = PlayerBlueprints:copyRuns(r.id)
-                local canRuns = PlayerFactories:runsPossible(key, r)
+                local canRuns = PlayerFactories:runsPossible(key, r, true)
                 local selected = st.recipeId == r.id
                 local licLabel, licColor
                 if outpost then
@@ -262,7 +262,7 @@ function StationTabs.industry(station, W, H)
     end
     if not chosen then
         for _, r in ipairs(allRecipes) do
-            if PlayerBlueprints:canBuild(r.id) and PlayerFactories:runsPossible(key, r) > 0 then
+            if PlayerBlueprints:canBuild(r.id) and PlayerFactories:runsPossible(key, r, true) > 0 then
                 chosen = r break
             end
         end
@@ -328,14 +328,15 @@ function StationTabs.industry(station, W, H)
         Gui:endContainer()
         rule()
 
-        -- Material checklist
+        -- Material checklist (hangar + docked ship hold)
+        local hold = PlayerCargo:get()
         local runs = math.max(1, st.runs or 1)
         local missingItems = {}
         local totalMissingCost = 0
-        txt(string.format("MATERIALS FOR %d RUN%s (in hangar)", runs, runs == 1 and "" or "S"), F.BODY_SEMI, 12, C.DIM)
+        txt(string.format("MATERIALS FOR %d RUN%s (hangar + ship hold)", runs, runs == 1 and "" or "S"), F.BODY_SEMI, 12, C.DIM)
         for _, inp in ipairs(chosen.inputs) do
             local need = inp.count * runs
-            local have = hangar:count(inp.item.id)
+            local have = hangar:count(inp.item.id) + (hold and hold:count(inp.item.id) or 0)
             local short = math.max(0, need - have)
             if short > 0 then
                 missingItems[#missingItems + 1] = { item = inp.item, short = short }
@@ -343,9 +344,13 @@ function StationTabs.industry(station, W, H)
                 local unitP = (ask and ask.ask) or StationTradeSystem:basePrice(station, inp.item.id)
                 totalMissingCost = totalMissingCost + math.ceil(unitP * short)
             end
+            local label = inp.item.displayName
+            if short > 0 and label == "Energy Cell" then
+                label = "Energy Cell  (sold at every station · or recycle Waste)"
+            end
             Gui:beginStackContainer()
             Gui:setFixedWidth(px(rightW - 44))
-            txt(inp.item.displayName, F.BODY, 14, short > 0 and C.TEXT or C.SUB)
+            txt(label, F.BODY, 14, short > 0 and C.TEXT or C.SUB)
             Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
             txt(string.format("%d / %d", have, need), F.MONO, 13, short > 0 and C.RED or C.GREEN)
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
@@ -370,7 +375,7 @@ function StationTabs.industry(station, W, H)
             Gui:endContainer()
         else
             local free = PlayerFactories:freeLines(key, station)
-            local canRuns = PlayerFactories:runsPossible(key, chosen)
+            local canRuns = PlayerFactories:runsPossible(key, chosen, true)
             Gui:beginHorizontalContainer()
             Gui:setSpacing(px(10))
             Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
@@ -403,7 +408,7 @@ function StationTabs.industry(station, W, H)
             local startLabel = free <= 0 and "NO FREE LINES"
                 or (useCopy and "START BPC JOB" or "START JOB")
             if button(startLabel, { kind = "primary", height = 36, size = 13, pad = 16, enabled = canStart }) then
-                local ok, why = PlayerFactories:lease(key, chosen.id, runs, useCopy)
+                local ok, why = PlayerFactories:lease(key, chosen.id, runs, useCopy, true)
                 notify(ok and string.format("Started %s (%d run%s).", chosen.displayName, runs, runs == 1 and "" or "s")
                     or ("Cannot start job: " .. (why or "no")), ok)
             end

@@ -229,12 +229,19 @@ local function character(game)
     line("Credits", PlayerWallet.format(PlayerWallet:get()), GOLD)
     line("Ships", tostring(#PlayerFleet:all()))
     line("Outposts", tostring(#PlayerStations:all()))
-    local drones, mercs = 0, 0
+    local drones, mercs, crew = 0, 0, 0
     for _, unit in pairs(PlayerForces.units) do
-        if unit.kind == PlayerForces.Kind.Drone then drones = drones + 1 else mercs = mercs + 1 end
+        if unit.kind == PlayerForces.Kind.Drone then
+            drones = drones + 1
+        elseif unit.kind == PlayerForces.Kind.Mercenary then
+            mercs = mercs + 1
+        else
+            crew = crew + 1
+        end
     end
-    line("Drones / mercenaries", string.format("%d / %d", drones, mercs))
-    if mercs > 0 then line("Wages", PlayerWallet.format(PlayerForces:wageBill()) .. " an hour", BAD) end
+    line("Crew / mercs / drones", string.format("%d / %d / %d", crew, mercs, drones))
+    local wages = PlayerForces:wageBill()
+    if wages > 0 then line("Wages", PlayerWallet.format(wages) .. " an hour", BAD) end
     local t = game.simTime or 0
     line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
 end

@@ -136,8 +136,10 @@ function Meridian:updateOutpostDefenses(dt)
 end
 
 ------------------------------------------------------------------------------
--- The player's forces (PlayerForces): drones and mercenaries, flown as NPC
--- gunships of the player's side while the player is in their system
+-- The player's crew & forces (PlayerForces): combat units (drones, hired
+-- mercenaries) and autonomous industrial crew (miners, traders, station crew,
+-- harvesters), flown as live NPC ships in-system with offscreen catch-up
+-- while the player is in another star system.
 ------------------------------------------------------------------------------
 
 --- Where an outpost is, for its units.
@@ -151,14 +153,94 @@ function Meridian:outpostPlace(key)
     return body:getPos(), body:getBoundingRadius()
 end
 
---- The round a unit flies: four points about its outpost (guard), or every
---- outpost of the player's in the system (patrol).
+--- Where any home base (player outpost OR NPC station in the current system) is.
+---@param key string
+---@return table|nil position, number radius, table|nil dock
+function Meridian:basePlace(key)
+    if not key then return nil, 0, nil end
+    local dockMatch
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.key == key and dock.entity and dock.entity:isValid() then
+            dockMatch = dock
+            break
+        end
+    end
+    local p, r = self:outpostPlace(key)
+    if p then return p, r, dockMatch end
+    if dockMatch then
+        return dockMatch.position, dockMatch.radius or 0.5, dockMatch
+    end
+    return nil, 0, nil
+end
+
+--- Human-readable name for any station/outpost key (works across systems).
+---@param key string|nil
+---@return string
+function Meridian:baseName(key)
+    if not key then return "Unknown base" end
+    local outpost = PlayerStations:byKey(key)
+    if outpost and outpost.name then return outpost.name end
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.key == key and dock.label then return dock.label end
+    end
+    local sysStr, idxStr = tostring(key):match("^(%d+):(%d+)$")
+    if sysStr then
+        local sys = self.galaxy and self.galaxy.systems and self.galaxy.systems[tonumber(sysStr)]
+        if sys and sys.name then
+            return string.format("%s Station %s", sys.name, idxStr)
+        end
+    end
+    return tostring(key)
+end
+
+--- Stations and outposts eligible as a crew home base (all dockable bases in
+--- the current system plus all player-owned outposts across the galaxy).
+---@return table[] list `{ key, systemId, label, isOutpost, room }`
+function Meridian:availableBases()
+    local list, seen = {}, {}
+    local curSys = self.currentSystemId or 1
+    for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+        if dock.key and not seen[dock.key] and dock.entity and dock.entity:isValid() then
+            local ok = (not dock.hideout or self.docked == dock)
+                and not Factions.isHostile(dock.faction, Factions.Player)
+            if ok then
+                seen[dock.key] = true
+                list[#list + 1] = {
+                    key = dock.key,
+                    systemId = curSys,
+                    label = dock.label or self:baseName(dock.key),
+                    isOutpost = dock.outpost ~= nil,
+                    room = PlayerForces:room(dock.key),
+                }
+            end
+        end
+    end
+    for _, st in ipairs(PlayerStations:all()) do
+        local k = PlayerStations.keyOf(st.id)
+        if not seen[k] then
+            seen[k] = true
+            local sys = self.galaxy and self.galaxy.systems and self.galaxy.systems[st.systemId]
+            local suffix = (sys and sys.name and st.systemId ~= curSys) and (" (" .. sys.name .. ")") or ""
+            list[#list + 1] = {
+                key = k,
+                systemId = st.systemId or curSys,
+                label = (st.name or k) .. suffix,
+                isOutpost = true,
+                room = PlayerForces:room(k),
+            }
+        end
+    end
+    return list
+end
+
+--- The round a combat unit flies: four points about its home base (guard),
+--- every outpost/station in the system (patrol), or close escort around player.
 ---@param unit PlayerUnit
 ---@return table[] positions
 function Meridian:unitNodes(unit)
     local nodes = {}
     local function around(key, reach)
-        local p, radius = self:outpostPlace(key)
+        local p, radius = self:basePlace(key)
         if not p then return end
         local r = math.max(reach, radius * 2)
         -- Each unit starts its round at a different quarter, so they spread out
@@ -187,6 +269,15 @@ function Meridian:unitNodes(unit)
                 nodes[#nodes + 1] = { x = p.x + math.cos(a) * r, y = p.y, z = p.z + math.sin(a) * r }
             end
         end
+        if #nodes < 2 then
+            for _, dock in ipairs(self.npcs and self.npcs.places and self.npcs.places.docks or {}) do
+                if dock.position and not dock.hideout and not Factions.isHostile(dock.faction, Factions.Player) then
+                    local a = unit.id * 1.7
+                    local r = math.max(Config.game.forces.guardRadius, (dock.radius or 0.5) * 2.5)
+                    nodes[#nodes + 1] = { x = dock.position.x + math.cos(a) * r, y = dock.position.y, z = dock.position.z + math.sin(a) * r }
+                end
+            end
+        end
         if #nodes > 1 then return nodes end
         nodes = {}
     end
@@ -194,33 +285,34 @@ function Meridian:unitNodes(unit)
     return nodes
 end
 
---- Fly one unit: an NPC gunship of its role near its outpost, with its
---- order as its job and its hull and shields as last seen.
+--- Fly one unit: an NPC ship of its role near its home station/outpost, with
+--- its order as its job and its hull and shields as last seen.
 ---@param unit PlayerUnit
 ---@return table|nil record
 function Meridian:spawnUnit(unit)
     if not self.npcs or not self:isTravelGame() then return nil end
-    local home, radius = self:outpostPlace(unit.homeKey)
+    local home, radius = self:basePlace(unit.homeKey)
     if not home then
         if unit.order == PlayerForces.Order.Escort then
             home = self:shipPosition()
             radius = 0.25
         end
         if not home then
-            Log.Warn("Forces: %s has no outpost to come back to (%s)", unit.name, tostring(unit.homeKey))
+            Log.Warn("Forces: %s has no home base in this system (%s)", unit.name, tostring(unit.homeKey))
             return nil
         end
     end
-    local forces = Config.game.forces
-    local role = unit.kind == PlayerForces.Kind.Drone and forces.drone.role or forces.mercenary.role
+    local role = PlayerForces.roleOf(unit.kind)
     local a = unit.id * 2.39996
-    local r = radius * 2.2
-    local spot = { x = home.x + math.cos(a) * r, y = home.y + radius * 0.5, z = home.z + math.sin(a) * r }
+    local r = math.max(0.35, (radius or 0.4) * 2.2)
+    local spot = { x = home.x + math.cos(a) * r, y = home.y + (radius or 0.4) * 0.5, z = home.z + math.sin(a) * r }
     local record = self.npcs:spawn(role, spot, 7919 * unit.id + 101)
     if not record then return nil end
     record.unit = unit
     record.label = unit.name
-    record.assignment = { nodes = function() return self:unitNodes(unit) end }
+    if PlayerForces.isCombat(unit.kind) then
+        record.assignment = { nodes = function() return self:unitNodes(unit) end }
+    end
     local health = record.entity:get(CoreComponentsAll.Health)
     local defense = record.entity:get(ConstructComponents.Defense)
     if health and unit.hull then health:setCurrentHealth(math.max(1, math.min(unit.hull, health:getMaxHealth()))) end
@@ -231,35 +323,51 @@ function Meridian:spawnUnit(unit)
 end
 
 --- The player's units in this system (plus any escorts following the player).
+--- Settles any offscreen work accrued while the player was in other systems.
 function Meridian:spawnPlayerForces()
     self.forceRecords = {}
+    local sysId = self.currentSystemId or 1
+    local now = self.simTime or 0
+    local _, hostilityIdx = self:currentHostility()
+    for _, ev in ipairs(PlayerForces:catchUpSystem(sysId, now, hostilityIdx)) do
+        self:notify(ev.text, { 0.55, 0.92, 0.78 })
+    end
+    PlayerForces:markLive(sysId, now)
+
     local spawned = {}
-    for _, unit in ipairs(PlayerForces:inSystem(self.currentSystemId or 1)) do
+    for _, unit in ipairs(PlayerForces:inSystem(sysId)) do
         spawned[unit.id] = true
         self:spawnUnit(unit)
     end
     for _, unit in ipairs(PlayerForces:escorts()) do
         if not spawned[unit.id] then
-            unit.systemId = self.currentSystemId or 1
+            unit.systemId = sysId
             self:spawnUnit(unit)
         end
     end
 end
 
---- Each frame: wages, the units' state onto their records, and the ones
---- that were destroyed off the books.
+--- Each frame: wages, offscreen crew catch-up, live state sync, and permanent
+--- loss handling when a unit is destroyed.
 ---@param dt number
 function Meridian:updatePlayerForces(dt)
     self.wageTimer = (self.wageTimer or 0) - dt
     if self.wageTimer <= 0 then
         self.wageTimer = Config.game.forces.wageInterval
-        local events, left = PlayerForces:payWages(self.simTime or 0)
+        local now = self.simTime or 0
+        local events, left = PlayerForces:payWages(now)
         for _, event in ipairs(events) do self:notify(event.text, { 1.0, 0.6, 0.3 }) end
         for _, id in ipairs(left) do
             local record = self.forceRecords and self.forceRecords[id]
             if record and not record.removed then self.npcs:remove(record, "wages unpaid") end
             if self.forceRecords then self.forceRecords[id] = nil end
         end
+        -- Background catch-up for workers homed in other star systems
+        local curSys = self.currentSystemId or 1
+        for _, ev in ipairs(PlayerForces:catchUpOffscreen(curSys, now, self.galaxy)) do
+            self:notify(ev.text, { 0.55, 0.92, 0.78 })
+        end
+        PlayerForces:markLive(curSys, now)
     end
     -- Keep escort wingmen regrouped near the player after warp/long flights
     if not self.docked and not self.jump and self.forceRecords then
@@ -427,15 +535,19 @@ function Meridian:isPlayerUnit(entity)
     return false
 end
 
---- A unit's state for the Forces tab: { hull, maxHull, shield, maxShield,
---- here (flying in this system) }.
+--- A unit's state for the Crew tab: { hull, maxHull, shield, maxShield,
+--- here (flying in this system), activity, docked }.
 ---@param unit PlayerUnit
 ---@return table
 function Meridian:unitStatus(unit)
     local record = self.forceRecords and self.forceRecords[unit.id]
-    local status = { here = record ~= nil }
-    local stats = Config.game.npc.roles[unit.kind == PlayerForces.Kind.Drone
-        and Config.game.forces.drone.role or Config.game.forces.mercenary.role]
+    local status = {
+        here = record ~= nil,
+        activity = record and record.pilot and record.pilot:getActivity() or nil,
+        docked = record and record.pilot and record.pilot.docked ~= nil or false,
+    }
+    local role = PlayerForces.roleOf(unit.kind)
+    local stats = Config.game.npc.roles[role] or Config.game.npc.roles.hiredMercenary
     status.maxHull, status.maxShield = stats.maxHealth, stats.maxShield
     status.hull, status.shield = unit.hull or stats.maxHealth, unit.shield or stats.maxShield
     if record and record.entity:isValid() then
@@ -473,29 +585,78 @@ function Meridian:launchDrone()
     self:notify(string.format("%s launched: guarding %s.", unit.name, self.docked.label), { 0.3, 1.0, 0.45 })
 end
 
---- Hire a mercenary at the docked outpost.
-function Meridian:hireMercenary()
-    local key = self.docked and self.docked.key
-    if not PlayerStations.isOwnedKey(key) then return end
-    local unit, reason = PlayerForces:hireMercenary(self.currentSystemId or 1, key, self.simTime or 0)
+--- Hire any crew member or mercenary at any docked NPC station or player outpost.
+---@param kind string one of PlayerForces.HIREABLE_ORDER
+---@param homeKey string|nil defaults to the currently docked station/outpost
+---@return PlayerUnit|nil
+function Meridian:hireCrew(kind, homeKey)
+    local dock = self.docked
+    local key = homeKey or (dock and dock.key)
+    if not key then return nil end
+    local outpost = PlayerStations:byKey(key)
+    local targetSys = (outpost and outpost.systemId) or (self.currentSystemId or 1)
+    local unit, reason = PlayerForces:hire(kind, targetSys, key, self.simTime or 0)
     if not unit then
-        self:notify("Cannot hire: " .. reason, { 1.0, 0.4, 0.3 })
-        return
+        self:notify("Cannot hire: " .. tostring(reason), { 1.0, 0.4, 0.3 })
+        return nil
     end
-    self:spawnUnit(unit)
-    local cfg = Config.game.forces.mercenary
-    self:notify(string.format("%s hired for %s, at %s an hour: guarding %s.", unit.name,
-        PlayerWallet.format(cfg.hireCost), PlayerWallet.format(cfg.wagePerHour), self.docked.label),
+    if targetSys == (self.currentSystemId or 1) then
+        self:spawnUnit(unit)
+    end
+    local kc = PlayerForces.configOf(kind) or {}
+    self:notify(string.format("%s hired for %s (%s/hr) at %s.",
+        unit.name, PlayerWallet.format(kc.hireCost or 0),
+        PlayerWallet.format(kc.wagePerHour or 0), self:baseName(key)),
         { 0.3, 1.0, 0.45 })
+    return unit
 end
 
---- Guard or patrol.
+--- Hire a mercenary at the currently docked station or outpost.
+function Meridian:hireMercenary()
+    return self:hireCrew(PlayerForces.Kind.Mercenary)
+end
+
+--- Reassign a unit to a different home station or player outpost.
+---@param unit PlayerUnit
+---@param targetSystemId integer
+---@param targetHomeKey string
+---@return boolean
+function Meridian:reassignUnit(unit, targetSystemId, targetHomeKey)
+    local ok, reason = PlayerForces:setHome(unit.id, targetSystemId, targetHomeKey)
+    if not ok then
+        self:notify("Cannot reassign: " .. tostring(reason), { 1.0, 0.4, 0.3 })
+        return false
+    end
+    local curSys = self.currentSystemId or 1
+    local record = self.forceRecords and self.forceRecords[unit.id]
+    if targetSystemId ~= curSys then
+        unit.lastTick = self.simTime or 0
+        if record and not record.removed and unit.order ~= PlayerForces.Order.Escort then
+            self.npcs:remove(record, "reassigned to another system")
+            self.forceRecords[unit.id] = nil
+        end
+    else
+        if record and not record.dead and not record.removed then
+            if record.pilot and record.pilot.docked then
+                self.npcs:undock(record)
+            end
+            record.pilot:clearActions(record)
+            record.pilot:clearGoal()
+        elseif not record then
+            self:spawnUnit(unit)
+        end
+    end
+    self:notify(string.format("%s reassigned to %s.", unit.name, self:baseName(targetHomeKey)), { 0.6, 0.9, 1.0 })
+    return true
+end
+
+--- Change a unit's order / cargo mode (guard/patrol/escort or deposit/sell).
 ---@param unit PlayerUnit
 ---@param order string
 function Meridian:setUnitOrder(unit, order)
-    PlayerForces:setOrder(unit.id, order)
+    if not PlayerForces:setOrder(unit.id, order) then return end
     local record = self.forceRecords and self.forceRecords[unit.id]
-    -- The current round is dropped; Think gives the new one
+    -- The current job/round is dropped; Think gives the new one
     if record and not record.dead and not record.removed then
         record.pilot:clearActions(record)
         record.pilot:clearGoal()
@@ -503,7 +664,7 @@ function Meridian:setUnitOrder(unit, order)
 end
 
 --- A drone back into its outpost's hangar (it must be here and docked with
---- the player at its outpost), or a mercenary paid off.
+--- the player at its outpost), or a hired crew member / mercenary paid off.
 ---@param unit PlayerUnit
 function Meridian:releaseUnit(unit)
     local record = self.forceRecords and self.forceRecords[unit.id]
@@ -519,10 +680,10 @@ function Meridian:releaseUnit(unit)
         end
         self:notify(unit.name .. " recalled to the hangar.", { 0.6, 0.9, 1.0 })
     else
-        self:notify(unit.name .. " paid off and gone.", { 0.6, 0.9, 1.0 })
+        self:notify(unit.name .. " dismissed from your service.", { 0.6, 0.9, 1.0 })
     end
     PlayerForces:remove(unit.id)
-    if record and not record.removed then self.npcs:remove(record, "recalled or paid off") end
+    if record and not record.removed then self.npcs:remove(record, "recalled or dismissed") end
     if self.forceRecords then self.forceRecords[unit.id] = nil end
 end
 

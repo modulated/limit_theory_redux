@@ -6,6 +6,8 @@ local Escort = require("Modules.NPC.Jobs.Escort")
 local Mining = require("Modules.NPC.Jobs.Mining")
 local Work = require("Modules.NPC.Jobs.Work")
 local Pillage = require("Modules.NPC.Jobs.Pillage")
+local PlayerWorker = require("Modules.NPC.Jobs.PlayerWorker")
+local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 
 --- Give an idle pilot its next job (Legacy Actions/Think and CriminalThink,
 --- without the economy: they weighed job payouts; here each role has its
@@ -319,9 +321,13 @@ end
 function Think.chooseJob(npc, ctx)
     local places, rng = ctx.places, ctx.rng
 
-    -- The player's own ships: what their order says (Meridian
-    -- sets `assignment.nodes` to the outpost's surroundings or the round of
-    -- the player's outposts)
+    -- Player-hired industrial & economic crew (miners, traders, station crew, harvesters)
+    if npc.unit and not PlayerForces.isCombat(npc.unit.kind) then
+        return PlayerWorker(npc, ctx)
+    end
+
+    -- The player's combat ships: what their order says (Meridian
+    -- sets `assignment.nodes` to the home base's surroundings or patrol round)
     if npc.assignment then
         local nodes = npc.assignment.nodes and npc.assignment.nodes() or {}
         return #nodes > 0 and Patrolling(nodes) or nil
