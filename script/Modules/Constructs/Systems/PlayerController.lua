@@ -18,6 +18,14 @@ local GeneralActions           = require("Input.ActionBindings.GeneralActions")
 local ShipFraming             = require("Modules.Cameras.ShipFraming")
 
 ---@class PlayerController
+---@field public ship Entity
+---@field public mode integer
+---@field public controllers table<integer, any>
+---@field public cameraEntities table<integer, Entity>
+---@field public pilotingModes table<integer, boolean>
+---@field public cycleModes integer[]
+---@field public shipOrbitDistances table
+---@field public orbitTarget Entity|nil
 ---@overload fun(shipEntity: Entity, config?: table): PlayerController
 local PlayerController = Class("PlayerController", function(self, shipEntity, config)
     config = config or {}

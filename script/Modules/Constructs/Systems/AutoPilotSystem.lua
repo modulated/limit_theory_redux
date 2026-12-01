@@ -510,12 +510,6 @@ function AutoPilotSystem:update(dt, shipEntity)
     local adz = actualTargetPos.z - shipPos.z
     local actualDist = math.sqrt(adx * adx + ady * ady + adz * adz)
 
-    -- Distance to intercept (for steering)
-    local idx = interceptPos.x - shipPos.x
-    local idy = interceptPos.y - shipPos.y
-    local idz = interceptPos.z - shipPos.z
-    local interceptDist = math.sqrt(idx * idx + idy * idy + idz * idz)
-
     -- Store nav data on component for map/HUD
     ap.interceptPos = interceptPos
     ap.distance = actualDist

@@ -1,5 +1,5 @@
 local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
-local PlayerWallet = S.PlayerWallet
+local PlayerWallet, PlayerCargo = S.PlayerWallet, S.PlayerCargo
 local MarketSystem, StationTradeSystem = S.MarketSystem, S.StationTradeSystem
 local PlayerStations, PlayerFactories, PlayerBlueprints = S.PlayerStations, S.PlayerFactories, S.PlayerBlueprints
 local ProductionDefinition = S.ProductionDefinition

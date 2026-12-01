@@ -143,14 +143,6 @@ function ChaseCameraController:onPreRender(dt)
         shipPos.z + (shipRt.z * pr.x + shipUp.z * pr.y + shipFwd.z * pr.z) * scale
     )
 
-    -- Look-at point in world space (far ahead of ship)
-    local la = self.lookAtRel
-    local lookWorld = Vec3f(
-        shipPos.x + (shipRt.x * la.x + shipUp.x * la.y + shipFwd.x * la.z),
-        shipPos.y + (shipRt.y * la.x + shipUp.y * la.y + shipFwd.y * la.z),
-        shipPos.z + (shipRt.z * la.x + shipUp.z * la.y + shipFwd.z * la.z)
-    )
-
     -- Compute target rotation: look from camera toward ship (always valid direction)
     local lookDir = Vec3f(
         shipPos.x - self.posT.x,

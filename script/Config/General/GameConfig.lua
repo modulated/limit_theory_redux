@@ -62,13 +62,11 @@ Config.game = {
 
         -- Define desired real-world values
         local maxSpeedReal    = 8800     -- m/s max speed (~8.8 km/s for fighter)
-        local accelTimeReal   = 8.0      -- seconds to reach max speed
         local lateralRatio    = 0.5      -- lateral/vertical thrust vs forward
         local verticalRatio   = 0.25     -- vertical thrust vs forward
 
         -- Convert to game units using ScaleConfig
         local maxSpeedGame = ScaleConfig:toGameUnits(maxSpeedReal, "starSystem")
-        local accelGame    = maxSpeedGame / accelTimeReal
 
         -- Derive physics values
         -- Mass from hull config (Solo = index 1)

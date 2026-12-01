@@ -1,12 +1,12 @@
 local Component = require("Core.ECS.Component")
 
 ---@class DefenseComponent: Component
----@field private _maxHealth number
----@field private _currentHealth number
----@field private _maxShield number
----@field private _currentShield number
----@field private _armor number
----@field private _shieldRegen number
+---@field _maxHealth number
+---@field _currentHealth number
+---@field _maxShield number
+---@field _currentShield number
+---@field _armor number
+---@field _shieldRegen number
 ---@overload fun(self: DefenseComponent, maxHealth: number|nil, maxShield: number|nil, armor: number|nil, shieldRegen: number|nil): DefenseComponent subclass internal
 ---@overload fun(maxHealth: number|nil, maxShield: number|nil, armor: number|nil, shieldRegen: number|nil): DefenseComponent subclass external
 local DefenseComponent = Subclass("DefenseComponent", Component, function(

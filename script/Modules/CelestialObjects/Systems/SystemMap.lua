@@ -826,8 +826,6 @@ function SystemMap:draw(state, x, y, sx, sy)
             -- Highlight selected asteroid
             if state.selected and state.selected.clickPos and state.selected.entity == entry.entity then
                 local cp = state.selected.clickPos
-                local ctrX = entry.parentPos and entry.parentPos.x or 0
-                local ctrZ = entry.parentPos and entry.parentPos.z or 0
                 local ax, ay = self:toScreen(state, cx, cy, cp)
                 DrawEx.SimpleRect(ax - 3, ay - 3, 6, 6, Color(1.0, 0.8, 0.3, 1.0))
             end

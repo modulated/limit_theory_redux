@@ -169,7 +169,6 @@ function RTSCameraController:onInput(dt)
             local pitchDelta = delta.y * pitchSensitivity * dt
 
             -- Adjust pitch with clamping relative to base pitch
-            local basePitch = self.basePitch or self.pitch -- Store base if not set
             if not self.basePitch then
                 self.basePitch = self.pitch
             end

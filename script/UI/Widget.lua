@@ -385,10 +385,6 @@ function Widget:getCenter()
     return Vec2f(self.x + 0.5 * self.sx, self.y + 0.5 * self.sy)
 end
 
-function Widget:getPosGlobal()
-    return self.originX + self.x, self.originY + self.y
-end
-
 function Widget:getRect()
     return self.x, self.y, self.sx, self.sy
 end

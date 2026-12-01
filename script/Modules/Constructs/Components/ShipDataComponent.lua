@@ -1,14 +1,15 @@
 local Component = require("Core.ECS.Component")
 
 ---@class ShipDataComponent: Component
----@field private _shipType ShipType
----@field private _hull ShipHull
----@field private _res any
----@field private _variant string|nil
----@field private _class string|nil
----@field private _generatedMesh Mesh|nil
----@field private _generatedMountSockets table[]
----@field private _generationMetadata table|nil
+---@field _shipType ShipType
+---@field _hull any
+---@field _res any
+---@field _variant string|nil
+---@field _class string|nil
+---@field _generatedMesh Mesh|nil
+---@field _generatedMountSockets table[]
+---@field _generatedEngines table[]
+---@field _generationMetadata table|nil
 ---@overload fun(self: ShipDataComponent, shipType: ShipType, hull: any, res: any): ShipDataComponent subclass internal
 ---@overload fun(shipType: ShipType, hull: any, res: any): ShipDataComponent subclass external
 local ShipDataComponent = Subclass("ShipDataComponent", Component, function(

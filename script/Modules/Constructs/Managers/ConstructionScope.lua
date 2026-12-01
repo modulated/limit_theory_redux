@@ -61,7 +61,7 @@ function ConstructionScope:commit(metadata)
     handle.entities = self.entities
     handle.rigidBodies = self.rigidBodies
     handle.scope = self
-    function handle:destroy()
+    handle.destroy = function()
         scope:destroy()
     end
     return handle

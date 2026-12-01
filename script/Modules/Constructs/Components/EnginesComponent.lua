@@ -1,13 +1,13 @@
 local Component = require("Core.ECS.Component")
 
 ---@class EnginesComponent: Component
----@field private _engines table
----@field private _exhaustScale number
----@field private _thrustPower number
----@field private _afterburnerPower number
----@field private _afterburnerFuel number
----@field private _currentFuel number
----@field private _fuelRegenRate number
+---@field _engines table
+---@field _exhaustScale number
+---@field _thrustPower number
+---@field _afterburnerPower number
+---@field _afterburnerFuel number
+---@field _currentFuel number
+---@field _fuelRegenRate number
 ---@overload fun(self: EnginesComponent, exhaustScale: number|nil, thrustPower: number|nil, afterburnerPower: number|nil, afterburnerFuel: number|nil, fuelRegenRate: number|nil): EnginesComponent subclass internal
 ---@overload fun(exhaustScale: number|nil, thrustPower: number|nil, afterburnerPower: number|nil, afterburnerFuel: number|nil, fuelRegenRate: number|nil): EnginesComponent subclass external
 local EnginesComponent = Subclass("EnginesComponent", Component, function(
