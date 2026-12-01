@@ -1,0 +1,97 @@
+name: Lua Static Analysis
+
+on:
+  pull_request:
+    paths:
+      - "script/**/*.lua"
+      - "engine/lib/phx/script/meta/**/*.lua"
+      - "engine/lib/phx/script/meta_manual/**/*.lua"
+      - ".luacheckrc"
+      - ".luarc.json"
+      - "tools/ci/lua_check.py"
+      - ".github/workflows/lua-check.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "script/**/*.lua"
+      - "engine/lib/phx/script/meta/**/*.lua"
+      - "engine/lib/phx/script/meta_manual/**/*.lua"
+      - ".luacheckrc"
+      - ".luarc.json"
+      - "tools/ci/lua_check.py"
+      - ".github/workflows/lua-check.yaml"
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "Files to check: 'changed' (diff against base) or 'all' (entire script/ tree)"
+        type: choice
+        default: all
+        options:
+          - changed
+          - all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LUALS_VERSION: "3.15.0"
+
+jobs:
+  lua-check:
+    name: luacheck & lua-language-server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Install luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends luacheck
+          luacheck --version
+
+      - name: Cache lua-language-server
+        id: cache-luals
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/luals
+          key: luals-${{ runner.os }}-${{ env.LUALS_VERSION }}
+
+      - name: Install lua-language-server
+        if: steps.cache-luals.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/luals
+          curl -fsSL "https://github.com/LuaLS/lua-language-server/releases/download/${LUALS_VERSION}/lua-language-server-${LUALS_VERSION}-linux-x64.tar.gz" \
+            | tar -xz -C ~/.local/luals
+
+      - name: Verify lua-language-server
+        run: ~/.local/luals/bin/lua-language-server --version
+
+      - name: Run Lua static & type analysis
+        shell: bash
+        run: |
+          MODE="changed"
+          BASE_REF=""
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            MODE="${{ inputs.scope }}"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            MODE="changed"
+            BASE_REF="${{ github.event.pull_request.base.sha }}"
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            MODE="changed"
+            BASE_REF="${{ github.event.before }}"
+          fi
+
+          ARGS=(--mode "$MODE" --checklevel Warning --luals-bin "$HOME/.local/luals/bin/lua-language-server")
+          if [ -n "$BASE_REF" ]; then
+            ARGS+=(--base-ref "$BASE_REF")
+          fi
+
+          python3 tools/ci/lua_check.py "${ARGS[@]}"

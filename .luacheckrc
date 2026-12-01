@@ -1,0 +1,194 @@
+-- Luacheck configuration for Meridian / Limit Theory Redux (LuaJIT)
+-- Used locally (`luacheck script/`) and in CI (`.github/workflows/lua-check.yaml`).
+
+std = "luajit"
+
+-- Exclude vendored LuaJIT standard/profiler scripts
+exclude_files = {
+    "script/jit/**/*.lua",
+}
+
+-- Focus on correctness and real bugs rather than line wrapping or whitespace
+max_line_length = false
+
+ignore = {
+    -- Allow unused `self` and `_`-prefixed parameters/variables
+    "212/self",
+    "212/^_",
+    "211/^_",
+    "213/^_",
+    -- Ignore pure whitespace warnings (focus on correctness)
+    "611",
+    "612",
+    "614",
+    -- `not (x > y)` is intentionally used for NaN-safe comparisons
+    "581",
+}
+
+-- Files that intentionally extend standard library tables or define global aliases
+files["script/Core/LuaExtensions/**/*.lua"] = {
+    ignore = { "111", "121", "122", "142" },
+}
+files["script/Config/Aliases.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/RequireAll.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/Clone.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/Iterator.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/TableLengthMetamethod.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/ToKey.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/CFFI/Ref.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Events/OldEvent.lua"] = {
+    ignore = { "111", "121" },
+}
+
+-- Mutable globals intentionally created/updated by the engine and startup scripts
+globals = {
+    -- Globals.lua namespaces
+    "Core",
+    "Render",
+    "Config",
+    "Enums",
+    "GameState",
+    "UICore",
+    "UILayout",
+    "UIComponent",
+    "AppInit",
+    "AppEventLoop",
+    "EventTunnels",
+    "AppClose",
+    "Meridian",
+
+    -- Engine / Main.lua entrypoints and singletons
+    "Engine",
+    "EventBus",
+    "TaskQueue",
+    "Input",
+    "Window",
+    "Gui",
+    "Renderer",
+    "SetEngine",
+    "InitSystem",
+    "HandleEngineError",
+
+    -- Init.lua / startup flags & libraries
+    "__debug__",
+    "__checklevel__",
+    "__embedded__",
+    "__app__",
+    "ffi",
+    "jit",
+    "lfs",
+    "Log",
+}
+
+-- Read-only globals injected at startup via Namespace.Inline, Aliases, LuaExtensions, ffi_common, and engine meta
+read_globals = {
+    -- Config/Aliases.lua, RequireAll.lua, and Core/LuaExtensions globals
+    "insert",
+    "remove",
+    "format",
+    "join",
+    "printf",
+    "trace",
+    "traceFn",
+    "requireAll",
+    "requireAllGenerated",
+    "collectAllLuaFiles",
+    "rawtype",
+    "typeName",
+    "classOf",
+    "isInstance",
+    "isPlainTable",
+    "ShallowClone",
+    "DeepClone",
+    "SetLengthMetamethod",
+    "IteratorIndexed",
+    "IncRef",
+    "DecRef",
+    "Deref",
+    "OnEvent",
+    "SendEvent",
+    "ptrToKey",
+    "guidToKey",
+    "_tostring",
+
+    -- math.* functions copied into _G by Init.lua
+    "abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg",
+    "exp", "floor", "fmod", "frexp", "huge", "ldexp", "log", "log10",
+    "max", "min", "modf", "pi", "pow", "rad", "random", "randomseed",
+    "sin", "sinh", "sqrt", "tan", "tanh",
+
+    -- Core.Util (inlined into _G)
+    "Clone", "Converter", "Distribution", "ErrorHandler", "GC",
+    "GlobalRestrict", "InitFiles", "Inspect", "Iterator", "Jit",
+    "Namespace", "PayloadConverter", "RequireAll", "TableLengthMetamethod",
+    "ToKey", "WorkerFunction",
+
+    -- Core.Structures (inlined into _G)
+    "Class", "Subclass", "List", "Map", "MapList", "Settings",
+
+    -- Core.Events (inlined into _G)
+    "EventListener", "EventManager", "OldEvent",
+
+    -- Core.CFFI (inlined into _G)
+    "CArray", "CMultiArray", "CMultiPointer", "CPointer", "CReference",
+    "CStruct", "CType", "Ref", "Type", "Wrapper",
+
+    -- Render (inlined into _G)
+    "Backdrop", "Cache", "LegacyMaterial", "Pipelines", "PolyMesh",
+    "Preload", "ScreenCap", "ShaderHotReload",
+
+    -- UI & Gen namespaces
+    "UI", "UIRouter", "Gen",
+
+    -- LuaJIT built with 5.2 compat exposes table.unpack
+    table = { fields = { "unpack" } },
+
+    -- engine/lib/phx/script/ffi_common (inlined into _G)
+    "Box3d", "Box3f", "Box3i", "Collision", "CollisionGroup", "CollisionMask",
+    "Color", "Error", "IntersectSphereProfiling", "Memory", "MemPool",
+    "PointClassification", "PolygonClassification", "Position",
+    "RayCastResult", "ShapeCastResult", "TriangleTest",
+    "Vec2d", "Vec2f", "Vec2i", "Vec2u",
+    "Vec3d", "Vec3f", "Vec3i", "Vec3u",
+    "Vec4d", "Vec4f", "Vec4i", "Vec4u",
+    "Vertex",
+
+    -- engine/lib/phx/script/meta (FFI generated globals)
+    "AlignHorizontal", "AlignVertical", "Audio", "BindGroup", "BindGroupDesc",
+    "Bit", "BlendMode", "BoxMesh", "BoxTree", "BSP", "BSPNodeRef", "BSPNodeRel",
+    "Button", "Bytes", "ClipRect", "CmdPrimitiveType", "CompareFn", "CubeFace",
+    "CullFace", "Cursor", "CursorGrabMode", "CursorIcon", "DataFormat",
+    "Directory", "DragAndDropEvent", "DragAndDropState", "Event", "EventData",
+    "File", "FocusType", "Font", "FrameStage", "GamepadAxis", "GamepadButton",
+    "GamepadState", "GenDesc", "Guid", "GuiLayoutType", "Hash", "HmGui", "Imm",
+    "InputDevice", "InputDeviceId", "InputDeviceType", "InstanceField",
+    "InstantTime", "Intersect", "KeyboardButton", "KeyboardState", "LineSegment",
+    "LoadOp", "LodMesh", "Logger", "Material", "Math", "Matrix", "MemoryReport",
+    "Mesh", "Metric", "MipFilter", "MouseControl", "MouseState", "Octree",
+    "Payload", "PayloadTable", "PayloadType", "Physics", "Pipeline",
+    "PipelineDesc", "PixelFormat", "Plane", "Polygon", "PolygonMode",
+    "PresentMode", "Profiler", "Quat", "Ray", "ReadbackTicket", "RenderPass",
+    "RenderPassDesc", "Resource", "ResourceType", "RigidBody", "RNG", "Sampler",
+    "SamplerDesc", "SamplerFilter", "Samplers", "SceneList", "SDF", "Shader",
+    "ShaderError", "ShaderWatcher", "Shape", "Sound", "SoundInstance", "Sphere",
+    "SystemEvent", "SystemEventState", "TargetSurface", "TaskQueue", "TaskResult",
+    "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFilter", "TexFormat", "TexGen",
+    "TextAlignment", "TextData", "TextStyle", "TexUsage", "TexView",
+    "TexWrapMode", "Time", "Timer", "TimeStamp", "Topology", "TouchpadAxis",
+    "TouchpadState", "Triangle", "Trigger", "VertexLayout", "WindowMode",
+    "WorkerId",
+}

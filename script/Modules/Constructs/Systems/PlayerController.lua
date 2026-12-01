@@ -369,7 +369,7 @@ end
 --- The orbit camera's zoom range on the player's ship: the configured one,
 --- grown for a hull too big for it (it frames a fighter; a capital is many
 --- times that).
----@return table distances, as OrbitCameraController:setDistances takes them
+---@return table distances -- as OrbitCameraController:setDistances takes them
 function PlayerController:shipOrbitRange()
     local base = self.shipOrbitDistances
     local r = ShipFraming.radius(self.ship)

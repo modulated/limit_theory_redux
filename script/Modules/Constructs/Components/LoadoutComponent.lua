@@ -100,6 +100,7 @@ end
 --- Whether a module of this kind is fitted (one mining laser is enough).
 ---@param abilityKey string
 ---@return FittingDefinition|nil
+---@return string|nil slot
 function LoadoutComponent:findAbility(abilityKey)
     for _, row in ipairs(self:listAbilities()) do
         if row.fitting.ability.key == abilityKey then return row.fitting, row.slot end

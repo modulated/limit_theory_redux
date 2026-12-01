@@ -94,7 +94,7 @@ end
 ---@param sourcePosition Vec3f
 ---@param targetPosition Vec3f
 ---@param obstacles table[]|nil
----@return boolean, string, Vec3f|nil
+---@return boolean, string|nil, Vec3f|nil
 function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePosition, targetPosition, obstacles)
     assert(world and sourceBody and targetBody and sourcePosition and targetPosition)
 

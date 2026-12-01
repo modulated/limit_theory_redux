@@ -194,7 +194,7 @@ end
 
 --- Get max travel drive speed — smooth linear falloff based on distance to nearest body
 --- Far away = full speed, close to body = zone minimum speed
----@return number maxSpeed, string zoneName
+---@return number maxSpeed
 function GravityWellSystem:getMaxDriveSpeed()
     local cfg = Config.game.travelDrive.maxSpeedByZone
     local maxSpeed = cfg.openSpace

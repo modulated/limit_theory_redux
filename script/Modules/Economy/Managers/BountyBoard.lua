@@ -590,7 +590,9 @@ end
 --- (void); out through a gate (followed to the next system if in range,
 --- else it got away: a nemesis).
 ---@param game table
----@return string[] void, table[] escaped (nemeses), table[] followed (contracts)
+---@return string[] void
+---@return table[] escaped nemeses
+---@return table[] followed contracts
 function BountyBoard:voidGone(game)
     local void, escaped, followed = {}, {}, {}
     local c = cfg()

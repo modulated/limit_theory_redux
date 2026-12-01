@@ -238,13 +238,11 @@ local function settle(station, key, buy, sell, units, price)
         if owned then PlayerStations:recordIncome(key, "sales", gross) end
     end
 
-    -- The buyer takes them
+    -- The buyer takes them (NPC buyers take goods into their own hold, nothing to do here)
     if buy.owner == "station" then
         if stock then stock:add(buy.itemId, units) end
         StationTradeSystem:invalidate(station)
-    elseif buy.owner == "npc" then
-        -- Into the NPC's own hold: nothing here to do
-    else
+    elseif buy.owner ~= "npc" then
         if owned then PlayerStations:recordIncome(key, "purchases", gross) end
         if hangar then
             -- A fill is never more than the hangar has room for (`submit`)

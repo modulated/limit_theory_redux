@@ -182,7 +182,8 @@ end
 ---@param ship PlayerShip
 ---@param store StockComponent|nil where the parts go
 ---@param entity Entity|nil the flown ship's entity, when this is that ship
----@return integer taken how many fittings came out, string|nil reason
+---@return integer taken how many fittings came out
+---@return string|nil reason
 function PlayerFleet:strip(ship, store, entity)
     if not ship or not self.ships[ship.id] then return 0, "no such ship" end
     if not store then return 0, "no hangar here" end

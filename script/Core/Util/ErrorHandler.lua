@@ -52,7 +52,6 @@ local function ErrorHandler(e)
     end
 
     local indent = ' '
-    local prevPath = nil
 
     for i = bottomFrame, topFrame do
         local info = debug.getinfo(i)
@@ -74,13 +73,10 @@ local function ErrorHandler(e)
                     for line in io.lines(path) do lines[#lines + 1] = line end
                 end
             end
-        elseif info.source == '=[C]' then
-            prevPath = nil
-        else
+        elseif info.source ~= '=[C]' then
             print()
             styleSource(format('%s', 'String'))
             lines = info.source:split('\n')
-            prevPath = nil
         end
 
         if lines and info.currentline and info.currentline >= 1 and #lines >= info.currentline then
@@ -92,15 +88,6 @@ local function ErrorHandler(e)
                 else
                     styleLine(format('%s   %-4d| %s', indent, j, lines[j]))
                 end
-            end
-        end
-
-        -- TODO : Print locals
-        if false then
-            for j = 1, 128 do
-                local name, value = debug.getlocal(i, j)
-                if not name then break end
-                print('  ', name, tostringRaw(value))
             end
         end
 

@@ -81,7 +81,7 @@ end
 -- Shape shape [optional]
 -- )
 -- Generates on x,z plane
-function Cluster.GenerateCurve(style, length, shape)
+function Cluster.GenerateCurve(style, length, shape, joint)
     -- p0, p3 = endpoints
     local p0 = Vec2d(0, 0)
     local p3 = Vec2d(length, 0)

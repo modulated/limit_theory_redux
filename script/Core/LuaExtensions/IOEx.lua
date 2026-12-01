@@ -80,13 +80,13 @@ function io.mkdir(path)
     for i, dir in ipairs(paths) do
         local attr = lfs.attributes(dir)
         if attr == nil then
-            if not lfs.mkdir(dir) then errorf("Failed to make directory '%s'", dir) end
+            if not lfs.mkdir(dir) then error(format("Failed to make directory '%s'", dir)) end
         elseif attr.mode ~= 'directory' then
-            errorf("'%s' already exists but is not a directory", dir)
+            error(format("'%s' already exists but is not a directory", dir))
         end
         if not lfs.chdir(dir) then
             lfs.chdir(cwd)
-            errorf("Failed to change directory to '%s'", dir)
+            error(format("Failed to change directory to '%s'", dir))
         end
     end
     lfs.chdir(cwd)

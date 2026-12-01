@@ -172,7 +172,7 @@ local function createUVMap(mesh, res)
         end
     end
 
-    do -- Write UVs to mesh
+    self:lockVertexData(function(vertices) -- Write UVs to mesh
         for i = 1, #tris do
             local tri = tris[i]
             local v1 = vertices + tri.i1
@@ -182,7 +182,7 @@ local function createUVMap(mesh, res)
             v2.u, v2.v = tri.x, tri.y + tri.sy
             v3.u, v3.v = tri.x + tri.sx, tri.y + tri.oy
         end
-    end
+    end)
 
     mesh:free()
     Profiler.End()

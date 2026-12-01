@@ -34,7 +34,7 @@ local TRANSIT_RANGE  = 1.2     -- 12 km approach range to enter wormhole
 local BASE_LIFETIME  = 1800    -- 30 min game time before collapse
 
 local quadMesh, quadShader, QuadDrawBlock
-local beamMesh, beamShader, BeamDrawBlock
+local beamMesh, beamShader
 
 local function anomKey(sysId, id)
     return string.format("%d:%d", sysId or 1, id or 1)
@@ -56,7 +56,6 @@ local function ensureShaders()
     if not beamMesh then
         beamMesh = Gen.Primitive.Billboard(-1, 0, 1, 1)
         beamShader = Cache.Shader("billboard/axis_draw", "effect/beam_draw")
-        BeamDrawBlock = beamShader:blockType("DrawBlock")
     end
 end
 

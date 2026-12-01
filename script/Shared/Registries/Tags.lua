@@ -7,7 +7,7 @@
 ---@field _tagToId table<string, integer>
 ---@field _idToTag table<integer, TagDefinition>
 ---@field _count integer
----@field _groupMasks table<string, uint64_t[?]>
+---@field _groupMasks table<string, ffi.cdata*>
 local Tags = {
     _tagToId = {},   -- [tagName] = id
     _idToTag = {},   -- [id] = TagDefinition

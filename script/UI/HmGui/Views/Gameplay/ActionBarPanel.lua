@@ -115,7 +115,7 @@ function ActionBarPanel.render()
     local s = hudScale()
     local mouse = Input:mouse()
     local hovered = nil
-    local over = false
+    local over
 
     Gui:beginStackContainer()
     Gui:setScale(s)

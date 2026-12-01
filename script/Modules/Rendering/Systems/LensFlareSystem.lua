@@ -14,8 +14,9 @@ local DEFAULT_COLOR = { 1.0, 0.9, 0.7 }
 --- General entry point: drawAt(worldPos, opts) works for any bright source
 --- (explosion flash, sun, muzzle flash); draw(entity, ...) is a thin
 --- entity-bound wrapper over it.
----@class LensFlareSystem
 local warnedNaN = false
+
+---@class LensFlareSystem
 local LensFlareSystem = {}
 
 ---@class LensFlareOptions

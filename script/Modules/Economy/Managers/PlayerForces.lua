@@ -170,7 +170,8 @@ end
 --- those it cannot pay (the most recently hired first). Returns what to tell
 --- the player and the ids that left.
 ---@param now number game time (seconds)
----@return table[] events { text }, integer[] left
+---@return table[] events { text }
+---@return integer[] left
 function PlayerForces:payWages(now)
     local events, left = {}, {}
     local elapsed = now - (self.paidUntil or 0)

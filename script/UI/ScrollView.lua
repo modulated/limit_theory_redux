@@ -164,7 +164,7 @@ function ScrollView:onDrawChildren(focus, active)
 end
 
 function ScrollView:onDrawDebugChildren(focus, active)
-    ClipRect.PushCombined(widget:getRectGlobal())
+    ClipRect.PushCombined(self:getRectGlobal())
     for i = 1, #self.children do self.children[i]:drawDebug(focus, active) end
     ClipRect.Pop()
 end

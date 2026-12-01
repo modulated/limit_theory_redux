@@ -205,7 +205,7 @@ end
 --- The whole save.
 ---@param bytes string
 ---@return table|nil meta
----@return table|string state, or the problem
+---@return table|string state -- or the problem
 function SaveFile.unpack(bytes)
     local meta, problem = SaveFile.unpackMeta(bytes)
     if not meta then return nil, problem end
@@ -344,7 +344,7 @@ end
 --- read instead and the third result says whether it was the backup.
 ---@param path string
 ---@return table|nil meta
----@return table|string state, or the problem
+---@return table|string state -- or the problem
 ---@return boolean|nil fromBackup
 function SaveFile.read(path)
     return readBest(path, SaveFile.unpack)

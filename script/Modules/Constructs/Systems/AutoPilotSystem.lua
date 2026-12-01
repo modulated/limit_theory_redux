@@ -445,11 +445,10 @@ function AutoPilotSystem:update(dt, shipEntity)
     local speed = rb:getSpeed()
 
     -- Compute target velocity from position delta (works for kinematic bodies moved by setPos)
-    local tVelX, tVelY, tVelZ = 0, 0, 0
     if ap._prevTargetPos and dt > 0 then
-        tVelX = (targetPos.x - ap._prevTargetPos.x) / dt
-        tVelY = (targetPos.y - ap._prevTargetPos.y) / dt
-        tVelZ = (targetPos.z - ap._prevTargetPos.z) / dt
+        local tVelX = (targetPos.x - ap._prevTargetPos.x) / dt
+        local tVelY = (targetPos.y - ap._prevTargetPos.y) / dt
+        local tVelZ = (targetPos.z - ap._prevTargetPos.z) / dt
         -- Smooth velocity (low-pass filter to reduce jitter)
         local s = math.min(1, 5 * dt)
         ap.targetVelX = ap.targetVelX + (tVelX - ap.targetVelX) * s

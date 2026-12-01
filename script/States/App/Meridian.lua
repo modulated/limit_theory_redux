@@ -759,18 +759,6 @@ function Meridian:onRender(data)
             Gui:draw()
             LoadingScreen.draw()
         end)
-    elseif false then -- 3D system map removed
-        SystemMap3D:collectEntities(self.map3DState, self.universe, self.playerShip, self:mapNpcs())
-        SystemMap3D:render(self.map3DState, data)
-
-        self:immediateUI(function()
-            -- The flare goes under the HUD and the pause menu
-            LensFlareSystem:draw(self.starEntity, self.labeledEntities)
-            Gui:draw()
-            SystemMap3D:renderOverlay(self.map3DState, 0, 0, Window:width(), Window:height())
-            self:drawMapFrame()
-            LoadingScreen.draw()
-        end)
     else
         RenderCoreSystem:render(data)
 

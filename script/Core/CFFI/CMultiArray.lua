@@ -7,6 +7,7 @@
 local Type     = require('Core.CFFI.Type')
 local CArray   = require('Core.CFFI.CArray')
 local CPointer = require('Core.CFFI.CPointer')
+local libphx   = require('libphx').lib
 
 local T        = Type.Create('MultiArray')
 T.niceName     = 'MultiArray'

@@ -60,7 +60,8 @@ function AIWeaponSystem:getWeaponAIConfig(state)
         return state.aiConfig
     end
 
-    for _, mount in ipairs(state.turrets or {}) do
+    local mount = (state.turrets or {})[1]
+    if mount then
         local turret = mount.component
         local weapon = resolveWeapon(turret)
         local weaponAI = weapon.ai or {}

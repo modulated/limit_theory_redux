@@ -18,7 +18,7 @@ Hidden.expanded = false
 Hidden:setPad(2, 0, 2, 2)
 Hidden:setMinWidth(128)
 
-function Hidden:onFindMouseFocusChildren(mx, my, focii)
+function Hidden:onFindMouseFocusChildren(mx, my, foci)
     if self.expanded then
         for i = #self.children, 1, -1 do
             self.children[i]:findMouseFocus(mx, my, foci)

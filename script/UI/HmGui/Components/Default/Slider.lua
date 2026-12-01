@@ -212,8 +212,6 @@ function Slider:new(args)
         local sliderValueText
 
         if not self.state.showValueAsPercentage() then
-            local decimalPlaces = 0
-
             local function countDecimalPlaces(number)
                 local str = tostring(number)
                 local _, decimalPart = math.modf(number)
@@ -223,7 +221,7 @@ function Slider:new(args)
                 return #str - str:find("%.")
             end
 
-            decimalPlaces = countDecimalPlaces(increment)
+            local decimalPlaces = countDecimalPlaces(increment)
             sliderValueText = string.format("%." .. decimalPlaces .. "f", outerValue)
         else
             sliderValueText = string.format("%.0f", outerValue * 100) -- display as percentage

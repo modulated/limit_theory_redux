@@ -400,7 +400,7 @@ local function new(_, args)
         --- stroke is bent by the turn of the curve's direction between its
         --- ends, so a few dozen strokes follow the curve smoothly.
         local function radarCurve(c, alpha, width, radiusAt, segments, look, from, to, dash)
-            from, to = from or 0, to or 2 * math.pi
+            from, to = from or 0, to or (2 * math.pi)
             local function at(a)
                 local r = radiusAt(a)
                 return onRadar(r * math.sin(a), r * math.cos(a))

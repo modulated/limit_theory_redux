@@ -328,8 +328,6 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
     end
 end
 
---- Get all currently spawned asteroid entities (for map, labels, etc.)
----@return table Array of { entity, label, pos }
 --- Update all spawned asteroid positions every frame (follows parent movement)
 --- Also handles trimesh collider upgrade/downgrade based on distance
 function AsteroidFieldSystem:updatePositions()
@@ -355,6 +353,8 @@ function AsteroidFieldSystem:updatePositions()
     end
 end
 
+--- Get all currently spawned asteroid entities (for map, labels, etc.)
+---@return table Array of { entity, label, pos }
 function AsteroidFieldSystem:getSpawnedEntities()
     local result = {}
     for beltEntity, spawned in pairs(spawnedAsteroids) do
