@@ -123,30 +123,62 @@ function PlayerFactories:offered(station, key)
     local offers = {}
     local Class = ProductionDefinition.Class
     for _, recipe in ipairs(Productions:getAll()) do
-        if (recipe.class == Class.Factory or recipe.class == Class.Drydock) and #recipe.inputs > 0 then
+        if (recipe.class == Class.Factory or recipe.class == Class.Drydock or recipe.class == Class.Powerplant)
+            and #recipe.inputs > 0 then
             offers[#offers + 1] = recipe
         end
     end
+    local classOrder = { [Class.Powerplant] = 1, [Class.Factory] = 2, [Class.Drydock] = 3 }
     table.sort(offers, function(a, b)
-        if a.class ~= b.class then
-            return a.class == Class.Factory
-        end
+        local oa, ob = classOrder[a.class] or 9, classOrder[b.class] or 9
+        if oa ~= ob then return oa < ob end
         return a.id < b.id
     end)
     return offers
 end
 
+--- Move any inputs missing from `hangar` for `runs` of `recipe` out of the
+--- player's ship hold (`PlayerCargo`) into `hangar` (while docked).
+---@param key string
+---@param recipe ProductionDefinition
+---@param runs integer
+local function stageInputsFromHold(self, key, recipe, runs)
+    local hold = PlayerCargo and PlayerCargo.get and PlayerCargo:get()
+    if not hold then return end
+    local hangar = self:hangar(key)
+    for _, entry in ipairs(recipe.inputs) do
+        local need = entry.count * runs
+        local have = hangar:count(entry.item.id)
+        local short = math.max(0, need - have)
+        if short > 0 then
+            local inHold = hold:count(entry.item.id)
+            local room = hangar:getRoomFor(entry.item.id)
+            local move = math.min(short, inHold, room)
+            if move > 0 then
+                local removed = hold:remove(entry.item.id, move)
+                if removed > 0 then
+                    hangar:add(entry.item.id, removed)
+                end
+            end
+        end
+    end
+end
+
 --- Rent a line to run `recipeId`: `runs` times (a job, which ends when they
 --- are done), or over and over until it is given back (nil).
 --- Consumes an Overclocked BPC run if the player doesn't own the permanent
---- schematic (or opts into `useCopy`).
+--- schematic (or opts into `useCopy`). When `stageFromHold` is true (docked
+--- UI), any needed inputs currently in the ship's cargo hold are staged into
+--- the station hangar automatically so jobs keep running if you undock.
 ---@param key string
 ---@param recipeId integer
 ---@param runs integer|nil
 ---@param useCopy boolean|nil
+---@param stageFromHold boolean|nil
 ---@return boolean leased, string|nil reason
-function PlayerFactories:lease(key, recipeId, runs, useCopy)
-    if not Productions:getDefinition(recipeId) then return false, "no such recipe" end
+function PlayerFactories:lease(key, recipeId, runs, useCopy, stageFromHold)
+    local recipe = Productions:getDefinition(recipeId)
+    if not recipe then return false, "no such recipe" end
     if self:freeLines(key) <= 0 then return false, "this station has no line free" end
     if runs ~= nil and runs < 1 then return false, "no runs" end
 
@@ -164,6 +196,10 @@ function PlayerFactories:lease(key, recipeId, runs, useCopy)
         end
     end
 
+    if stageFromHold then
+        stageInputsFromHold(self, key, recipe, runs or 1)
+    end
+
     table.insert(self:leases(key), {
         id = recipeId,
         progress = 0,
@@ -174,15 +210,19 @@ function PlayerFactories:lease(key, recipeId, runs, useCopy)
     return true
 end
 
---- How many runs of a recipe the hangar holds the inputs for.
+--- How many runs of a recipe the hangar (and optionally the docked ship's
+--- cargo hold) holds the inputs for.
 ---@param key string
 ---@param recipe ProductionDefinition
+---@param includeHold boolean|nil
 ---@return integer
-function PlayerFactories:runsPossible(key, recipe)
+function PlayerFactories:runsPossible(key, recipe, includeHold)
     local hangar = self:hangar(key)
+    local hold = includeHold and PlayerCargo and PlayerCargo.get and PlayerCargo:get() or nil
     local runs = math.huge
     for _, entry in ipairs(recipe.inputs) do
-        runs = math.min(runs, math.floor(hangar:count(entry.item.id) / entry.count))
+        local have = hangar:count(entry.item.id) + (hold and hold:count(entry.item.id) or 0)
+        runs = math.min(runs, math.floor(have / entry.count))
     end
     if runs == math.huge then return 0 end
     return runs

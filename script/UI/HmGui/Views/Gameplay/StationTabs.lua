@@ -17,6 +17,7 @@ local StationTabs = {
     contracts = require("UI.HmGui.Views.Gameplay.StationTabs.Contracts"),
     fence     = require("UI.HmGui.Views.Gameplay.StationTabs.Fence"),
     industry  = require("UI.HmGui.Views.Gameplay.StationTabs.Industry"),
+    crew      = require("UI.HmGui.Views.Gameplay.StationTabs.Crew"),
     nearby    = require("UI.HmGui.Views.Gameplay.StationTabs.Nearby"),
     career    = require("UI.HmGui.Views.Gameplay.StationTabs.Career"),
 }

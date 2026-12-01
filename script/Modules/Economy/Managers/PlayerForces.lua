@@ -1,19 +1,18 @@
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
+local Items = require("Shared.Registries.Items")
+local OreData = require("Shared.Data.OreData")
 
---- The ships that work for the player: combat drones launched from an
---- outpost's hangar, and mercenaries hired at one. Each belongs to a star
---- system and has a home outpost, and either guards it or patrols every one
---- of the player's outposts in the system.
+--- The ships and crew that work for the player:
+---   * Combat units: drones (launched from an outpost hangar) and hired
+---     mercenaries (guard home base, patrol, or escort the player).
+---   * Industrial & economic crew: autonomous miners, traders, station crew
+---     (adding Workforce hands to their home station), and salvagers/harvesters.
 ---
---- These are records, not entities, like the outposts: a unit is flown (an
---- NPC gunship of the player's side, Meridian:spawnPlayerForces) only
---- while the player is in its system, and built again from here when they
---- come back. Its hull and shields are written back here as it flies, so a
---- battered drone stays battered across a jump or a save.
----
---- A drone costs nothing to keep: it was hard enough to build. A mercenary
---- costs a fee to hire and a wage for every hour of game time, wherever the
---- player is; one whose wage cannot be paid leaves.
+--- Recruited at any docked station or outpost and homed at either an NPC
+--- station hangar or a player outpost (up to `maxPerBase` per base). They fly
+--- as physical ships when you are in their system, and accrue background
+--- catch-up work (`catchUpSystem` / `catchUpOffscreen`) while you are in
+--- another star system. Permanent loss if destroyed by pirates.
 ---@class PlayerForces
 local PlayerForces = {
     ---@type table<integer, PlayerUnit>
@@ -21,24 +20,104 @@ local PlayerForces = {
     nextId = 1,
     -- Game time up to which wages have been paid
     paidUntil = 0,
+    owed = 0,
 }
 
 ---@class PlayerUnit
 ---@field id integer
----@field kind string "drone" or "mercenary"
+---@field kind string one of PlayerForces.Kind
 ---@field name string
 ---@field systemId integer
----@field homeKey string the outpost's key ("p:<id>")
----@field order string "guard" or "patrol"
----@field hull number|nil the hull as last seen (nil: full)
----@field shield number|nil
+---@field homeKey string station/outpost key ("<sys>:<idx>" or "p:<id>")
+---@field order string one of PlayerForces.Order
+---@field hull number|nil last seen hull
+---@field shield number|nil last seen shield
+---@field earned number|nil lifetime credits earned for player
+---@field delivered number|nil lifetime cargo units deposited into home hangar
+---@field cycles integer|nil lifetime completed work cycles
+---@field lastTick number|nil simTime of last credited cycle / live presence
 
-PlayerForces.Kind = { Drone = "drone", Mercenary = "mercenary" }
-PlayerForces.Order = { Guard = "guard", Patrol = "patrol", Escort = "escort" }
+PlayerForces.Kind = {
+    Drone     = "drone",
+    Mercenary = "mercenary",
+    Miner     = "miner",
+    Trader    = "trader",
+    Worker    = "worker",
+    Harvester = "harvester",
+}
+
+PlayerForces.Order = {
+    Guard   = "guard",
+    Patrol  = "patrol",
+    Escort  = "escort",
+    Deposit = "deposit", -- Miners/Harvesters: deposit into home hangar; Traders: supply home factory inputs
+    Sell    = "sell",    -- Miners/Harvesters: auto-sell for credits; Traders: arbitrage for profit
+    Work    = "work",    -- Station Crew: work shifts at home station (+1 Workforce hand)
+}
+
+PlayerForces.HIREABLE_ORDER = {
+    PlayerForces.Kind.Miner,
+    PlayerForces.Kind.Trader,
+    PlayerForces.Kind.Worker,
+    PlayerForces.Kind.Harvester,
+    PlayerForces.Kind.Mercenary,
+}
 
 ---@return table Config.game.forces
 local function cfg()
     return Config.game.forces
+end
+
+---@param kind string
+---@return boolean
+function PlayerForces.isCombat(kind)
+    return kind == PlayerForces.Kind.Drone or kind == PlayerForces.Kind.Mercenary
+end
+
+---@param kind string
+---@return boolean
+function PlayerForces.isValidKind(kind)
+    for _, v in pairs(PlayerForces.Kind) do
+        if v == kind then return true end
+    end
+    return false
+end
+
+---@param kind string
+---@return table|nil
+function PlayerForces.configOf(kind)
+    local c = cfg()
+    return c and c[kind] or nil
+end
+
+---@param kind string
+---@return string
+function PlayerForces.roleOf(kind)
+    local kc = PlayerForces.configOf(kind)
+    return (kc and kc.role) or "hiredMercenary"
+end
+
+---@param kind string
+---@return string
+function PlayerForces.defaultOrder(kind)
+    if PlayerForces.isCombat(kind) then return PlayerForces.Order.Guard end
+    if kind == PlayerForces.Kind.Trader then return PlayerForces.Order.Sell end
+    if kind == PlayerForces.Kind.Worker then return PlayerForces.Order.Work end
+    return PlayerForces.Order.Deposit
+end
+
+---@param kind string
+---@param order string
+---@return boolean
+function PlayerForces.validOrder(kind, order)
+    local O = PlayerForces.Order
+    if PlayerForces.isCombat(kind) then
+        return order == O.Guard or order == O.Patrol or order == O.Escort
+    elseif kind == PlayerForces.Kind.Worker then
+        return order == O.Work
+    else
+        return order == O.Deposit or order == O.Sell
+    end
 end
 
 --- A new game: nobody.
@@ -55,7 +134,16 @@ function PlayerForces:get(id)
     return self.units[id]
 end
 
---- Units of one system, by id.
+--- All units, sorted by id.
+---@return PlayerUnit[]
+function PlayerForces:all()
+    local list = {}
+    for _, unit in pairs(self.units) do list[#list + 1] = unit end
+    table.sort(list, function(a, b) return a.id < b.id end)
+    return list
+end
+
+--- Units of one star system, by id.
 ---@param systemId integer
 ---@return PlayerUnit[]
 function PlayerForces:inSystem(systemId)
@@ -67,7 +155,7 @@ function PlayerForces:inSystem(systemId)
     return list
 end
 
---- Units whose home is one outpost.
+--- Units whose home is one station or outpost.
 ---@param key string
 ---@return PlayerUnit[]
 function PlayerForces:homedAt(key)
@@ -79,34 +167,59 @@ function PlayerForces:homedAt(key)
     return list
 end
 
---- How many more units an outpost may be home to.
+--- Maximum units per station or outpost.
+---@return integer
+function PlayerForces.maxPerBase()
+    local c = cfg()
+    return (c and (c.maxPerBase or c.maxPerOutpost)) or 6
+end
+
+--- How many more units a station or outpost may be home to.
 ---@param key string
 ---@return integer
 function PlayerForces:room(key)
-    return math.max(0, cfg().maxPerOutpost - #self:homedAt(key))
+    return math.max(0, PlayerForces.maxPerBase() - #self:homedAt(key))
 end
 
---- The mercenaries' wages per game hour, all told.
+--- Hourly wage of one unit (0 for drones).
+---@param unit PlayerUnit
+---@return number
+function PlayerForces.unitWage(unit)
+    local kc = unit and PlayerForces.configOf(unit.kind)
+    return (kc and kc.wagePerHour) or 0
+end
+
+--- Total wages per game hour across all hired units.
 ---@return number
 function PlayerForces:wageBill()
-    local n = 0
+    local total = 0
     for _, unit in pairs(self.units) do
-        if unit.kind == PlayerForces.Kind.Mercenary then n = n + 1 end
+        total = total + PlayerForces.unitWage(unit)
     end
-    return n * cfg().mercenary.wagePerHour
+    return total
 end
 
 ---@param kind string
 ---@param systemId integer
 ---@param homeKey string
+---@param now number|nil
 ---@return PlayerUnit
-local function newUnit(self, kind, systemId, homeKey)
+local function newUnit(self, kind, systemId, homeKey, now)
     local id = self.nextId
     self.nextId = id + 1
-    local label = kind == PlayerForces.Kind.Drone and "Drone" or "Mercenary"
+    local kc = PlayerForces.configOf(kind)
+    local label = (kc and kc.label) or (kind == PlayerForces.Kind.Drone and "Drone" or "Crew")
     local unit = {
-        id = id, kind = kind, name = string.format("%s %d", label, id),
-        systemId = systemId, homeKey = homeKey, order = PlayerForces.Order.Guard,
+        id = id,
+        kind = kind,
+        name = string.format("%s %d", label, id),
+        systemId = systemId,
+        homeKey = homeKey,
+        order = PlayerForces.defaultOrder(kind),
+        earned = 0,
+        delivered = 0,
+        cycles = 0,
+        lastTick = now or 0,
     }
     self.units[id] = unit
     return unit
@@ -118,24 +231,56 @@ end
 ---@param homeKey string
 ---@return PlayerUnit|nil unit, string|nil reason
 function PlayerForces:launchDrone(systemId, homeKey)
-    if self:room(homeKey) < 1 then return nil, "this outpost has all the ships it can berth" end
-    return newUnit(self, PlayerForces.Kind.Drone, systemId, homeKey)
+    if self:room(homeKey) < 1 then return nil, "this base has all the crew/ships it can berth" end
+    return newUnit(self, PlayerForces.Kind.Drone, systemId, homeKey, 0)
 end
 
---- Hire a mercenary at an outpost: the fee now, the wage from now on.
+--- Hire a crew member or mercenary at a station or outpost: one-time hire fee
+--- now, hourly wage from now on.
+---@param kind string one of PlayerForces.HIREABLE_ORDER
+---@param systemId integer
+---@param homeKey string
+---@param now number game time
+---@return PlayerUnit|nil unit, string|nil reason
+function PlayerForces:hire(kind, systemId, homeKey, now)
+    if not PlayerForces.isValidKind(kind) or kind == PlayerForces.Kind.Drone then
+        return nil, "unknown crew role"
+    end
+    if self:room(homeKey) < 1 then
+        return nil, "this base has all the crew/ships it can berth"
+    end
+    local kc = PlayerForces.configOf(kind)
+    local fee = (kc and kc.hireCost) or 5000
+    if not PlayerWallet:remove(fee, (kc and kc.label or kind) .. " hired") then
+        return nil, "not enough credits for the hire fee"
+    end
+    -- Settle accrued wages before adding a new earner
+    if (self.paidUntil or 0) < (now or 0) then self:payWages(now or 0) end
+    return newUnit(self, kind, systemId, homeKey, now or 0)
+end
+
+--- Backwards-compatible helper for hiring a mercenary.
 ---@param systemId integer
 ---@param homeKey string
 ---@param now number game time
 ---@return PlayerUnit|nil unit, string|nil reason
 function PlayerForces:hireMercenary(systemId, homeKey, now)
-    if self:room(homeKey) < 1 then return nil, "this outpost has all the ships it can berth" end
-    local fee = cfg().mercenary.hireCost
-    if not PlayerWallet:remove(fee, "Mercenary hired") then
-        return nil, "not enough credits for the fee"
-    end
-    -- Wages run from now: settle what is owed before the bill grows
-    if self.paidUntil < now then self:payWages(now) end
-    return newUnit(self, PlayerForces.Kind.Mercenary, systemId, homeKey)
+    return self:hire(PlayerForces.Kind.Mercenary, systemId, homeKey, now)
+end
+
+--- Reassign a unit's home station/outpost (respects per-base berth cap).
+---@param id integer
+---@param systemId integer
+---@param homeKey string
+---@return boolean ok, string|nil reason
+function PlayerForces:setHome(id, systemId, homeKey)
+    local unit = self.units[id]
+    if not unit then return false, "unit not found" end
+    if unit.homeKey == homeKey and unit.systemId == systemId then return true end
+    if self:room(homeKey) < 1 then return false, "target base has no free berths" end
+    unit.systemId = systemId
+    unit.homeKey = homeKey
+    return true
 end
 
 --- Take a unit off the books (dismissed, recalled, or destroyed).
@@ -157,18 +302,18 @@ end
 
 ---@param id integer
 ---@param order string
+---@return boolean changed
 function PlayerForces:setOrder(id, order)
     local unit = self.units[id]
-    if unit and (order == PlayerForces.Order.Guard
-        or order == PlayerForces.Order.Patrol
-        or order == PlayerForces.Order.Escort) then
+    if unit and PlayerForces.validOrder(unit.kind, order) then
         unit.order = order
+        return true
     end
+    return false
 end
 
---- Pay the mercenaries for the game time since the last pay, and send away
---- those it cannot pay (the most recently hired first). Returns what to tell
---- the player and the ids that left.
+--- Pay all hired crew & mercenaries for game time elapsed since last pay,
+--- dismissing the most recently hired if credits run dry.
 ---@param now number game time (seconds)
 ---@return table[] events { text }, integer[] left
 function PlayerForces:payWages(now)
@@ -179,32 +324,243 @@ function PlayerForces:payWages(now)
         return events, left
     end
     self.paidUntil = now
-    local perUnit = cfg().mercenary.wagePerHour * elapsed / 3600
-    local mercs = {}
+    local earners = {}
+    local totalPerHour = 0
     for _, unit in pairs(self.units) do
-        if unit.kind == PlayerForces.Kind.Mercenary then mercs[#mercs + 1] = unit end
+        local w = PlayerForces.unitWage(unit)
+        if w > 0 then
+            earners[#earners + 1] = { unit = unit, wage = w }
+            totalPerHour = totalPerHour + w
+        end
     end
-    if #mercs == 0 or perUnit <= 0 then return events, left end
-    table.sort(mercs, function(a, b) return a.id < b.id end)
+    if #earners == 0 or totalPerHour <= 0 then return events, left end
+    table.sort(earners, function(a, b) return a.unit.id < b.unit.id end)
     -- Whole credits: the fraction rides on to the next payday
-    self.owed = (self.owed or 0) + perUnit * #mercs
+    self.owed = (self.owed or 0) + totalPerHour * elapsed / 3600
     local due = math.floor(self.owed)
     if due <= 0 then return events, left end
-    if PlayerWallet:remove(due, "Mercenary wages") then
+    if PlayerWallet:remove(due, "Crew & mercenary wages") then
         self.owed = self.owed - due
         return events, left
     end
-    -- Not enough: pay who can be paid, the longest-serving first
-    local each = self.owed / #mercs
-    for _, unit in ipairs(mercs) do
-        if not PlayerWallet:remove(math.ceil(each), "Mercenary wages") then
-            self.units[unit.id] = nil
-            left[#left + 1] = unit.id
-            events[#events + 1] = { text = string.format("%s left your service: their wages went unpaid.", unit.name) }
+    -- Not enough: pay who can be paid, longest-serving first
+    local scale = self.owed / totalPerHour
+    for _, entry in ipairs(earners) do
+        local share = math.max(1, math.ceil(entry.wage * scale))
+        if not PlayerWallet:remove(share, "Crew wages") then
+            self.units[entry.unit.id] = nil
+            left[#left + 1] = entry.unit.id
+            events[#events + 1] = {
+                text = string.format("%s left your service: their wages went unpaid.", entry.unit.name),
+            }
         end
     end
     self.owed = 0
     return events, left
+end
+
+------------------------------------------------------------------------------
+-- Offscreen Background Catch-Up
+------------------------------------------------------------------------------
+
+local HARVEST_POOL_BY_TIER = {
+    [0] = { "Hull Scrap", "Nitrogen", "Helium" },
+    [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Info Wafer" },
+    [3] = { "Salvaged Electronics", "Info Wafer", "Helium-3", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Helium-3", "Xenon Gas", "Fullerene Vapor", "Zero-Point Condensate" },
+}
+
+--- Pick a deterministic tier-appropriate ore for offscreen miner catch-up.
+local function pickOffscreenOre(hostility, seed)
+    local list = {}
+    for _, ore in ipairs(OreData.fallback()) do
+        if OreData.allowedAtHostility(ore.id, hostility, ore.minHostility, ore.maxHostility) then
+            list[#list + 1] = ore
+        end
+    end
+    if #list == 0 then list = OreData.fallback() end
+    local idx = (math.abs(math.floor(seed)) % #list) + 1
+    return Items:getDefinition(list[idx].id)
+end
+
+--- Pick a deterministic tier-appropriate salvage/gas item for offscreen harvester catch-up.
+local function pickOffscreenHarvest(hostility, seed)
+    local h = math.max(0, math.min(4, math.floor(hostility or 1)))
+    local names = HARVEST_POOL_BY_TIER[h] or HARVEST_POOL_BY_TIER[1]
+    for offset = 0, #names - 1 do
+        local name = names[((math.abs(math.floor(seed)) + offset) % #names) + 1]
+        local def = Items:getByName(name)
+        if def then return def end
+    end
+    return Items:getByName("Hull Scrap") or Items:getByName("Steel")
+end
+
+--- Mark live workers in `systemId` as up-to-date so returning doesn't double-credit.
+---@param systemId integer
+---@param now number
+function PlayerForces:markLive(systemId, now)
+    for _, unit in pairs(self.units) do
+        if unit.systemId == systemId and not PlayerForces.isCombat(unit.kind) then
+            unit.lastTick = now
+        end
+    end
+end
+
+--- Credit simplified offscreen work for all non-combat crew homed in `systemId`
+--- for elapsed time since `unit.lastTick` (capped at `offlineCatchUpMax`).
+---@param systemId integer
+---@param now number
+---@param hostility integer|nil
+---@return table[] events `{ text = string }`
+function PlayerForces:catchUpSystem(systemId, now, hostility)
+    local events = {}
+    local c = cfg()
+    local maxSec = (c and c.offlineCatchUpMax) or 3600
+    local h = hostility ~= nil and hostility or 1
+    local riskMult = ({ [0] = 0.95, [1] = 1.0, [2] = 1.15, [3] = 1.45, [4] = 1.80 })[h] or 1.0
+    local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+    local Productions = require("Shared.Registries.Productions")
+
+    for _, unit in ipairs(self:inSystem(systemId)) do
+        if not PlayerForces.isCombat(unit.kind) and unit.kind ~= PlayerForces.Kind.Worker then
+            local kc = PlayerForces.configOf(unit.kind)
+            local cycle = (kc and kc.cycleSeconds) or 180
+            local last = unit.lastTick or now
+            local elapsed = math.min(maxSec, math.max(0, now - last))
+            local cycles = math.floor(elapsed / cycle)
+            if cycles >= 1 then
+                unit.lastTick = last + cycles * cycle
+                unit.cycles = (unit.cycles or 0) + cycles
+                local hangar = PlayerFactories:hangar(unit.homeKey)
+
+                if unit.kind == PlayerForces.Kind.Miner then
+                    local ore = pickOffscreenOre(h, unit.id * 31 + unit.cycles)
+                    local units = cycles * ((kc and kc.unitsPerCycle) or 18)
+                    if ore and units > 0 then
+                        local unitPrice = math.max(1, math.floor((ore.startEquilibriumPrice or 15) * riskMult))
+                        if unit.order == PlayerForces.Order.Deposit then
+                            local added = hangar:add(ore.id, units)
+                            unit.delivered = (unit.delivered or 0) + added
+                            local overflow = units - added
+                            if overflow > 0 then
+                                local cr = overflow * unitPrice
+                                PlayerWallet:add(cr, unit.name .. " ore overflow")
+                                unit.earned = (unit.earned or 0) + cr
+                            end
+                            events[#events + 1] = {
+                                text = string.format("%s mined %d %s into hangar.", unit.name, added, ore.displayName),
+                            }
+                        else
+                            local cr = units * unitPrice
+                            PlayerWallet:add(cr, unit.name .. " ore sales")
+                            unit.earned = (unit.earned or 0) + cr
+                            events[#events + 1] = {
+                                text = string.format("%s sold %d %s for %s.",
+                                    unit.name, units, ore.displayName, PlayerWallet.format(cr)),
+                            }
+                        end
+                    end
+
+                elseif unit.kind == PlayerForces.Kind.Harvester then
+                    local item = pickOffscreenHarvest(h, unit.id * 47 + unit.cycles)
+                    local units = cycles * ((kc and kc.unitsPerCycle) or 6)
+                    if item and units > 0 then
+                        local unitPrice = math.max(1, math.floor((item.startEquilibriumPrice or 60) * riskMult))
+                        if unit.order == PlayerForces.Order.Deposit then
+                            local added = hangar:add(item.id, units)
+                            unit.delivered = (unit.delivered or 0) + added
+                            local overflow = units - added
+                            if overflow > 0 then
+                                local cr = overflow * unitPrice
+                                PlayerWallet:add(cr, unit.name .. " salvage overflow")
+                                unit.earned = (unit.earned or 0) + cr
+                            end
+                            events[#events + 1] = {
+                                text = string.format("%s harvested %d %s into hangar.", unit.name, added, item.displayName),
+                            }
+                        else
+                            local cr = units * unitPrice
+                            PlayerWallet:add(cr, unit.name .. " salvage sales")
+                            unit.earned = (unit.earned or 0) + cr
+                            events[#events + 1] = {
+                                text = string.format("%s sold %d %s for %s.",
+                                    unit.name, units, item.displayName, PlayerWallet.format(cr)),
+                            }
+                        end
+                    end
+
+                elseif unit.kind == PlayerForces.Kind.Trader then
+                    if unit.order == PlayerForces.Order.Deposit then
+                        -- Supply Home Hangar: buy missing inputs for active leases at homeKey
+                        local budget = cycles * ((kc and kc.supplyBudget) or 4500)
+                        local boughtUnits = 0
+                        for _, lease in ipairs(PlayerFactories:leases(unit.homeKey)) do
+                            local recipe = Productions:getDefinition(lease.id)
+                            if recipe and budget > 0 then
+                                local runs = lease.runs or 3
+                                for _, entry in ipairs(recipe.inputs) do
+                                    local need = entry.count * runs - hangar:count(entry.item.id)
+                                    if need > 0 then
+                                        local price = math.max(1, math.ceil(entry.item.startEquilibriumPrice or 20))
+                                        local canBuy = math.min(need, math.floor(budget / price), hangar:getRoomFor(entry.item.id))
+                                        if canBuy > 0 and PlayerWallet:remove(canBuy * price, unit.name .. " supply buy") then
+                                            hangar:add(entry.item.id, canBuy)
+                                            budget = budget - canBuy * price
+                                            boughtUnits = boughtUnits + canBuy
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        if boughtUnits > 0 then
+                            unit.delivered = (unit.delivered or 0) + boughtUnits
+                            events[#events + 1] = {
+                                text = string.format("%s stocked %d factory input unit(s) into hangar.", unit.name, boughtUnits),
+                            }
+                        else
+                            -- Nothing needed by factories: earn baseline trade profit instead
+                            local cr = math.floor(cycles * ((kc and kc.profitPerCycle) or 2400) * riskMult * 0.75)
+                            if cr > 0 then
+                                PlayerWallet:add(cr, unit.name .. " trade profit")
+                                unit.earned = (unit.earned or 0) + cr
+                            end
+                        end
+                    else
+                        local cr = math.floor(cycles * ((kc and kc.profitPerCycle) or 2400) * riskMult)
+                        if cr > 0 then
+                            PlayerWallet:add(cr, unit.name .. " trade profit")
+                            unit.earned = (unit.earned or 0) + cr
+                            events[#events + 1] = {
+                                text = string.format("%s earned %s trading.", unit.name, PlayerWallet.format(cr)),
+                            }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return events
+end
+
+--- Run offscreen catch-up for all systems other than `currentSystemId`.
+---@param currentSystemId integer
+---@param now number
+---@param galaxy table|nil
+---@return table[] events
+function PlayerForces:catchUpOffscreen(currentSystemId, now, galaxy)
+    local events, seen = {}, {}
+    for _, unit in pairs(self.units) do
+        if unit.systemId and unit.systemId ~= currentSystemId and not seen[unit.systemId] then
+            seen[unit.systemId] = true
+            local sys = galaxy and galaxy.systems and galaxy.systems[unit.systemId]
+            local h = sys and sys.hostility or 1
+            for _, ev in ipairs(self:catchUpSystem(unit.systemId, now, h)) do
+                events[#events + 1] = ev
+            end
+        end
+    end
+    return events
 end
 
 ------------------------------------------------------------------------------
@@ -216,8 +572,18 @@ function PlayerForces:snapshot()
     local units = {}
     for _, unit in pairs(self.units) do
         units[#units + 1] = {
-            id = unit.id, kind = unit.kind, name = unit.name, systemId = unit.systemId,
-            homeKey = unit.homeKey, order = unit.order, hull = unit.hull, shield = unit.shield,
+            id = unit.id,
+            kind = unit.kind,
+            name = unit.name,
+            systemId = unit.systemId,
+            homeKey = unit.homeKey,
+            order = unit.order,
+            hull = unit.hull,
+            shield = unit.shield,
+            earned = unit.earned or 0,
+            delivered = unit.delivered or 0,
+            cycles = unit.cycles or 0,
+            lastTick = unit.lastTick or 0,
         }
     end
     table.sort(units, function(a, b) return a.id < b.id end)
@@ -229,7 +595,14 @@ function PlayerForces:restore(saved)
     self:reset()
     if not saved then return end
     for _, unit in ipairs(saved.units or {}) do
-        if unit.kind == PlayerForces.Kind.Drone or unit.kind == PlayerForces.Kind.Mercenary then
+        if PlayerForces.isValidKind(unit.kind) then
+            if not PlayerForces.validOrder(unit.kind, unit.order) then
+                unit.order = PlayerForces.defaultOrder(unit.kind)
+            end
+            unit.earned = unit.earned or 0
+            unit.delivered = unit.delivered or 0
+            unit.cycles = unit.cycles or 0
+            unit.lastTick = unit.lastTick or 0
             self.units[unit.id] = unit
         end
     end

@@ -483,7 +483,7 @@ Config.game = {
         -- A new career owns every schematic of these classes whose run makes at
         -- most `maxOutputValue` (the basic alloys and materials, so a miner can
         -- turn to industry at once), plus any named in `include`
-        starterSchematics = { classes = { "Factory" }, maxOutputValue = 350, include = {} },
+        starterSchematics = { classes = { "Factory" }, maxOutputValue = 350, include = { "Waste Recycler" } },
         -- Mastery of an owned schematic, by completed runs: faster runs, a
         -- smaller station cut, a chance of a unit over. Highest tier first
         -- matched from the top; the names are what the Industry tab shows.
@@ -766,8 +766,8 @@ Config.game = {
             },
             manufacturing = {
                 name = "Manufacturing Outpost", kit = "ManufacturingOutpostKit",
-                classes = { "Factory", "Drydock" }, lines = 4,
-                description = "Builds parts, modules, weapons and hulls: four lines of its own.",
+                classes = { "Factory", "Drydock", "Powerplant" }, lines = 4,
+                description = "Builds parts, modules, weapons, hulls and power: four lines of its own.",
             },
             trading = {
                 name = "Trading Post", kit = "SpaceStationSmall",
@@ -918,14 +918,53 @@ Config.game = {
     -- patrols all of the player's outposts in the system (the Forces tab).
     -- They fly as npc.roles.drone and npc.roles.hiredMercenary.
     forces = {
-        maxPerOutpost = 6,         -- ships one outpost can be home to
-        guardRadius   = 3.0,       -- how far around its outpost a guard flies
-        wageInterval  = 60,        -- seconds of game time between paydays
-        drone = { item = "Combat Drone", role = "drone" },
+        maxPerBase        = 6,     -- ships/crew one station or outpost can be home to
+        maxPerOutpost     = 6,     -- legacy alias for maxPerBase
+        guardRadius       = 3.0,   -- how far around its base a guard flies
+        wageInterval      = 60,    -- seconds of game time between paydays
+        offlineCatchUpMax = 3600,  -- max offscreen seconds credited per catch-up pass
+        drone = { item = "Combat Drone", role = "drone", label = "Combat Drone" },
         mercenary = {
             role = "hiredMercenary",
+            label = "Mercenary Escort",
             hireCost = 8000,       -- credits, once
             wagePerHour = 1500,    -- credits per hour of game time
+            description = "Armed gunship: guards home base, patrols outposts, or escorts your ship across systems.",
+        },
+        miner = {
+            role = "hiredMiner",
+            label = "Autonomous Miner",
+            hireCost = 6000,
+            wagePerHour = 900,
+            cycleSeconds = 180,
+            unitsPerCycle = 18,
+            description = "Mines local asteroid belts: deposits ore into home hangar or auto-sells for credits.",
+        },
+        trader = {
+            role = "hiredTrader",
+            label = "Autonomous Trader",
+            hireCost = 9000,
+            wagePerHour = 1100,
+            cycleSeconds = 200,
+            profitPerCycle = 2400,
+            supplyBudget = 4500,
+            description = "Arbitrages local markets for credits, or buys missing inputs for your active factory jobs.",
+        },
+        worker = {
+            role = "hiredWorker",
+            label = "Station Crew",
+            hireCost = 3500,
+            wagePerHour = 500,
+            description = "Flies work shifts at home station: adds +1 Workforce hand so rented lines stay crewed.",
+        },
+        harvester = {
+            role = "hiredHarvester",
+            label = "Salvager & Harvester",
+            hireCost = 7500,
+            wagePerHour = 1050,
+            cycleSeconds = 210,
+            unitsPerCycle = 6,
+            description = "Strips local salvage sites & gas/radiation zones: deposits into hangar or auto-sells.",
         },
     },
 
