@@ -496,8 +496,8 @@ function ShipFighter.WingsSurreal(rng, bodyAABB, ship)
         -- decoration
         if Settings.get('genship.override') == false or
             (Settings.get('genship.override') and Settings.get('genship.global.randDetail')) then
-            local n = rng:getInt(0, 3)
-            for i = 0, n do
+            local numDetails = rng:getInt(0, 3)
+            for _ = 0, numDetails do
                 local ind = rng:getInt(1, #wing1.polys)
                 wing1:extrudePoly(ind, rng:getUniformRange(0.2, 1.0))
             end

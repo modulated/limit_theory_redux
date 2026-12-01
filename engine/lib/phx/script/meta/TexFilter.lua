@@ -1,13 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class TexFilter
----@field Point integer
----@field PointMipPoint integer
----@field PointMipLinear integer
----@field Linear integer
----@field LinearMipPoint integer
----@field LinearMipLinear integer
+---@enum TexFilter
 TexFilter = {
     Point = 0,
     PointMipPoint = 1,

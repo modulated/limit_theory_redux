@@ -292,20 +292,20 @@ function SpeedFeelSystem:onPreRender(e)
     end
     local exitScale, exitFade, flash = 1, 0, 0
     if self.exitT then
-        local e = cfg.travelExit
+        local ex = cfg.travelExit
         local t = self.exitT
-        local k = clamp01(t / e.duration)
+        local k = clamp01(t / ex.duration)
         local done
         if self:getExitStyle() == "collapse" then
             exitScale = (1 - k) ^ 2
-            exitFade = t < e.duration and 1 or 0
-            flash = t >= e.duration and e.blink * math.exp(-(t - e.duration) / e.blinkTime) or 0
-            done = t > e.duration + 4 * e.blinkTime
+            exitFade = t < ex.duration and 1 or 0
+            flash = t >= ex.duration and ex.blink * math.exp(-(t - ex.duration) / ex.blinkTime) or 0
+            done = t > ex.duration + 4 * ex.blinkTime
         else
-            exitScale = 1 + (e.expandTo - 1) * (1 - (1 - k) ^ 2)
+            exitScale = 1 + (ex.expandTo - 1) * (1 - (1 - k) ^ 2)
             exitFade = (1 - k) ^ 2
-            flash = e.blink * math.exp(-t / e.blinkTime)
-            done = t > e.duration
+            flash = ex.blink * math.exp(-t / ex.blinkTime)
+            done = t > ex.duration
         end
         self.exitT = (not done) and (t + (paused and 0 or dt)) or nil
     end

@@ -98,6 +98,7 @@ local function buildHulkMesh(archetype, seed)
 end
 
 local function createStaticEntity(name, seed, pos, scale, meshes, lightColor, lightRadius, lightIntensity, collidable)
+    ---@type any[]
     local comps = {
         PhysicsComponents.RigidBody(),
     }
@@ -113,7 +114,8 @@ local function createStaticEntity(name, seed, pos, scale, meshes, lightColor, li
     rb:setCollidable(collidable == true)
     rb:setPos(Position(pos.x, pos.y, pos.z))
     rb:setScale(scale)
-    entity:get(PhysicsComponents.RigidBody):setRigidBody(rb)
+    local rbCmp = entity:get(PhysicsComponents.RigidBody)
+    if rbCmp then rbCmp:setRigidBody(rb) end
     local tr = entity:get(PhysicsComponents.Transform)
     if tr then
         tr:setPos(Position(pos.x, pos.y, pos.z))

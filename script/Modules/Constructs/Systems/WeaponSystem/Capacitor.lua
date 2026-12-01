@@ -568,10 +568,4 @@ function WeaponSystem:gateFirePlan(mode, plan, weaponByMount, capacitor)
         denied = {},
     }
 end
-
----@param mode string
----@param mountIds string[]
----@param readyByMount table<string, boolean>
----@param sequenceIndex integer|nil
----@return table
 end

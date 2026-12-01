@@ -382,6 +382,7 @@ function StationTradeSystem:stock(station, rng, oreIds)
     if not stockCmp then
         stockCmp = station:add(Economy.Stock())
     end
+    if not stockCmp then return end
     local cfg = Config.game.trade
     self:invalidate(station)
 

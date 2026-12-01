@@ -2,10 +2,7 @@
 ---@meta
 
 -- Container element layout type.
----@class GuiLayoutType
----@field Stack integer
----@field Horizontal integer
----@field Vertical integer
+---@enum GuiLayoutType
 GuiLayoutType = {
     Stack = 0,
     Horizontal = 1,

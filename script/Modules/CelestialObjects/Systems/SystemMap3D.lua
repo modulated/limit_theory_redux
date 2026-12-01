@@ -344,8 +344,7 @@ function SystemMap3D:updateCamera(state)
         -- being surrounded by ring asteroids.
         local selTransform = state.selected.entity:get(PhysicsComponents.Transform)
         local selScale = selTransform and selTransform:getScale() or 0
-        local norm = state.maxOrbit or 1
-        state.bodyRadiusFloor = (selScale / norm) * 1.05  -- 5% clearance
+        state.bodyRadiusFloor = (selScale / (norm or 1)) * 1.05  -- 5% clearance
         -- Clear manual offset when following an entity
         state.manualFocusX = 0
         state.manualFocusZ = 0

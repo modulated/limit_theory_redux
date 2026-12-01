@@ -295,9 +295,9 @@ local function new(_, args)
         Gui:setClipping(false)
 
         --- An arc on the tape's circle, from `from` to `to` (pixels along).
-        local function arc(color, width, from, to, look)
+        local function arc(col, width, from, to, look)
             local start = angleAt(from)
-            Gui:arc(color, width * scale, start, angleAt(to) - start)
+            Gui:arc(col, width * scale, start, angleAt(to) - start)
             Gui:setFixedSize(2 * r, 2 * r)
             Gui:setPosition(cx - r, cy - r)
             Gui:setShapeFade(270, fadeVisible, fadeGone)
@@ -318,8 +318,8 @@ local function new(_, args)
             { color = style.travel, width = DOT_WIDTH, from = boostAt, to = topAt, dash = { 0, DOT_GAP },
                 roundCaps = true, travel = true },
         }
-        local function tick(at, size, color, travel)
-            pieces[#pieces + 1] = { color = color, width = size.length,
+        local function tick(at, size, col, travel)
+            pieces[#pieces + 1] = { color = col, width = size.length,
                 from = at - 0.5 * size.width, to = at + 0.5 * size.width, corner = 0.5 * size.width, travel = travel }
         end
         for i = 1, TICKS_PER_MAX - 1 do
@@ -355,7 +355,7 @@ local function new(_, args)
 
         -- Names beside their parts, scrolling and fading with them.
         local labelFont = Cache.Font(LABEL_FONT, math.max(LABEL_FONT_MIN, math.floor(LABEL_FONT_SIZE * scale + 0.5)))
-        local function label(text, at, color, alpha)
+        local function label(text, at, col, alpha)
             local fade = fadeAt(at - here, FADE_VISIBLE, FADE_GONE)
             if fade <= 0 then return end
             local a = math.rad(angleAt(at))
@@ -364,7 +364,7 @@ local function new(_, args)
             Gui:beginStackContainer()
             Gui:setFixedSize(LABEL_WIDTH * scale, LABEL_HEIGHT * scale)
             Gui:setPosition(x - LABEL_WIDTH * scale, y - 0.5 * LABEL_HEIGHT * scale)
-            Gui:text(text, labelFont, Color(color.r, color.g, color.b, color.a * alpha * fade))
+            Gui:text(text, labelFont, Color(col.r, col.g, col.b, col.a * alpha * fade))
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
             Gui:endContainer()
         end

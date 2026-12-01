@@ -1,13 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class InputDeviceType
----@field Cursor integer
----@field Gamepad integer
----@field Keyboard integer
----@field Mouse integer
----@field Touchpad integer
----@field SystemEvent integer
+---@enum InputDeviceType
 InputDeviceType = {
     Cursor = 0,
     Gamepad = 1,

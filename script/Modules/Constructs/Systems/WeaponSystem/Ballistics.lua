@@ -136,7 +136,7 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
     for _, obstacle in ipairs(obstacles or {}) do
         local obstacleBody = obstacle.body or obstacle
         if hitBody == obstacleBody then
-            local hitPosition = getRayHitPosition(hit, hitBody)
+            hitPosition = getRayHitPosition(hit, hitBody)
             if obstacle.kind == "hull" then
                 local center = obstacle.position
                     or (obstacleBody.getPos and obstacleBody:getPos())
@@ -209,8 +209,7 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
         end
     end
 
-    local hitPosition = getRayHitPosition(hit, hitBody)
-    return false, "other", hitPosition
+    return false, "other", getRayHitPosition(hit, hitBody)
 end
 
 ---@param origin Vec3f

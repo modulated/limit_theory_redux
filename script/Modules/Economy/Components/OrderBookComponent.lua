@@ -27,7 +27,7 @@ local OrderBookComponent = Subclass("OrderBookComponent", Component, function(se
 end)
 
 ---@class MarketOrder
----@field id integer
+---@field id? integer
 ---@field side string "buy" or "sell"
 ---@field itemId integer
 ---@field price integer credits a unit

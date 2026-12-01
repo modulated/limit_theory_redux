@@ -52,10 +52,6 @@ local meta = {
 ---@field highlight Color|nil
 ---@field selected Color|nil
 
----@class UIComponentFont
----@field name string
----@field size number
-
 -- Component draws vertical or horizontal elements using `renderItem` function and
 -- allows to select one of them using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentListSelectorConstructor

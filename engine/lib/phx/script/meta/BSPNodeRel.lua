@@ -1,10 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class BSPNodeRel
----@field Parent integer
----@field Back integer
----@field Front integer
+---@enum BSPNodeRel
 BSPNodeRel = {
     Parent = 0,
     Back = 1,

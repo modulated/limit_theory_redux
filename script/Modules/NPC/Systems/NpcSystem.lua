@@ -215,7 +215,6 @@ function NpcSystem:broadcastDistress(victim, attacker)
 
     local pos = self:positionOf(attacker) or (victim.body and victim.body:getPos())
     if not pos then return end
-    local Actions = require("Modules.NPC.Actions")
     local responders = {}
     for _, record in ipairs(self.records) do
         if record ~= victim and not record.dead and not record.removed

@@ -196,10 +196,8 @@ end
 --- Start a game: the scenario's star system (ruleset-driven generation, then
 --- materialization of planets/rings/belts), the player's ship, the stations
 --- and the scenario's own things; then the systems that run it.
----@param seed integer|nil nil = a random seed
----@param scenario Scenario|nil nil = the default scenario
 ---@param seed any the game's seed (nil: a new one)
----@param scenario Scenario|nil
+---@param scenario Scenario|nil nil = the default scenario
 ---@param load table|nil a saved game's state (SaveGame): the game is the
 ---  saved one, made again from its seed and put back as it was
 function Meridian:startGame(seed, scenario, load)

@@ -290,6 +290,7 @@ function PlayerFleet:restore(entity, turrets, spare)
     if not loadout then
         loadout = entity:add(ConstructComponents.Loadout(moduleSlots))
     end
+    if not loadout then return 0, 0 end
     loadout:setModuleSlots(moduleSlots)
     -- What size of module the hull takes (S, M, L, C)
     loadout.hullClass = hull and hull.class or nil

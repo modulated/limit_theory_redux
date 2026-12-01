@@ -8,7 +8,7 @@ local NewgameView = UICore.View {
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 local Scenarios = require("Config.Scenarios")
----@type RandomNumberGenerator
+---@type RNG
 local rng = RNG.FromTime()
 
 -- Known seeds for testing, picked in the Test Seed dropdown (which then

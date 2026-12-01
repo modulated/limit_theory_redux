@@ -550,7 +550,4 @@ function WeaponSystem:update(state, dt)
     control.interShotGap = weaponByMount[plan.shots[1]].interShotGap
     state.lastShotOrder = plan.shots
 end
-
----@param direction Vec3f
----@return number yaw, number pitch
 end

@@ -2,14 +2,7 @@
 ---@meta
 
 -- Primitive type for drawing operations (command buffer version)
----@class CmdPrimitiveType
----@field Points integer
----@field Lines integer
----@field LineStrip integer
----@field Triangles integer
----@field TriangleStrip integer
----@field TriangleFan integer
----@field Quads integer
+---@enum CmdPrimitiveType
 CmdPrimitiveType = {
     Points = 0,
     Lines = 1,

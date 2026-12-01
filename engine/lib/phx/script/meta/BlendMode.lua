@@ -1,11 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class BlendMode
----@field Disabled integer
----@field Additive integer
----@field Alpha integer
----@field PreMultAlpha integer
+---@enum BlendMode
 BlendMode = {
     Disabled = 0,
     Additive = 1,

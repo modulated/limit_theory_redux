@@ -410,7 +410,7 @@ end
 ---@param state table
 ---@param entity Entity
 ---@param parentPos Position|nil
----@param parentPos Position|nil
+---@param parentEntity Entity|nil
 function SystemMap:_walk(state, entity, parentPos, parentEntity)
     local name = tostring(entity)
     local transform = entity:get(PhysicsComponents.Transform)

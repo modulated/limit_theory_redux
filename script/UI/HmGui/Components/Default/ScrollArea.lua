@@ -7,9 +7,6 @@ local meta = {
     end
 }
 
----@class UIComponent
----@field render function|nil
-
 ---@class UIComponentScrollArea: UIComponent
 ---@field visible boolean
 ---@field scrollDirection ScrollDirection|nil

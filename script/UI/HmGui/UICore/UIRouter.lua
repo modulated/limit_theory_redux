@@ -22,7 +22,6 @@ end
 
 -- routing the input loop through to the views
 -- so it can be used there
----@param dt integer
 function UIRouter:input()
     Profiler.Begin('UIRouter.Input')
     if self.currentPage then

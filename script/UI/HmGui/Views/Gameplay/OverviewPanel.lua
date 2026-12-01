@@ -109,9 +109,9 @@ local function colorOf(entry)
         if entry.hostile then return HOSTILE end
         local c = entry.color
         if c then return Color(c[1] or 1, c[2] or 1, c[3] or 1, 1) end
-    elseif (entry.category == "resource" or entry.category == "salvage") and entry.color then
+    elseif entry.category == "resource" or entry.category == "salvage" then
         local c = entry.color
-        return Color(c[1] or 1, c[2] or 1, c[3] or 1, 1)
+        if c then return Color(c[1] or 1, c[2] or 1, c[3] or 1, 1) end
     end
     return CATEGORY_COLORS[entry.category] or WHITE
 end

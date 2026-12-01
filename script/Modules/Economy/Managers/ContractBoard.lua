@@ -283,7 +283,6 @@ function ContractBoard:draw(game, dock, kind)
         -- glut of it pays less); a rare one off its base value, brought in
         local price = item.startEquilibriumPrice or Config.game.trade.defaultPrice
         if not rare and dock.entity and dock.entity:isValid() then
-            local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
             if StationTradeSystem:trades(dock.entity, item.id) then
                 price = StationTradeSystem:basePrice(dock.entity, item.id)
             end

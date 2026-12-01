@@ -355,3 +355,29 @@ Box3i = {}
 ---@field public mulV fun(self: Quat, v: Vec3f): Vec3f
 ---@operator mul(Quat): Quat
 Quat = {}
+
+---@class Matrix
+---@field public mulBox fun(self: Matrix, box: Box3f): Box3f
+---@field public mulDir fun(self: Matrix, dir: Vec3f): Vec3f
+---@field public mulPoint fun(self: Matrix, p: Vec3f): Vec3f
+---@field public mulVec fun(self: Matrix, v: Vec4f): Vec4f
+---@field public getRight fun(self: Matrix): Vec3f
+---@field public getUp fun(self: Matrix): Vec3f
+---@field public getForward fun(self: Matrix): Vec3f
+---@field public getPos fun(self: Matrix): Vec3f
+---@field public getRow fun(self: Matrix): Vec4f
+---@operator add(Matrix): Matrix
+---@operator mul(Matrix): Matrix
+
+---@class RNG
+---@field public choose fun(self: RNG, t: table): any
+---@field public getAxis2 fun(self: RNG): Vec2f
+---@field public getAxis3 fun(self: RNG): Vec3f
+---@field public getDir2 fun(self: RNG): Vec2f
+---@field public getDir3 fun(self: RNG): Vec3f
+---@field public getDisc fun(self: RNG): Vec2f
+---@field public getSphere fun(self: RNG): Vec3f
+---@field public getVec2 fun(self: RNG, l: number, u: number): Vec2f
+---@field public getVec3 fun(self: RNG, l: number, u: number): Vec3f
+---@field public getVec4 fun(self: RNG, l: number, u: number): Vec4f
+---@field public getQuat fun(self: RNG): Quat

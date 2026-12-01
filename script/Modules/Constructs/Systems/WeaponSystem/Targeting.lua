@@ -323,6 +323,4 @@ function WeaponSystem:advanceBurst(turret, weapon)
         or 0
     return turret.burstRemaining
 end
-
----@param state table
 end

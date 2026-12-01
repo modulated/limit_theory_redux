@@ -279,7 +279,6 @@ function Meridian:updateRevenge(dt)
     if not record then return end
     BountyBoard:track(record, tier, callsign, nemesis)
     -- Straight at the player, and its escorts with it
-    local Actions = require("Modules.NPC.Actions")
     record.pilot:clearActions(record)
     record.pilot:pushAction(Actions.Attack(self.playerShip))
     local t = BountyBoard.tier(tier)
@@ -724,11 +723,4 @@ function Meridian:updateSensors(dt)
             BountyBoard.tier(n.tier).name), { 1.0, 0.55, 0.3 })
     end
 end
-
---- The key a generated station's player-side things are filed under (its
---- hangar, leases and waiting orders): the system and the station's place in
---- it, which is stable because a system's stations are built from the
---- system's own seed, in the same order every time.
----@param index integer
----@param systemId integer|nil default the current system
 end

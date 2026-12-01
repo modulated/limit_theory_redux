@@ -8,8 +8,8 @@ require('Init')
 local ErrorHandler = require('Core.Util.ErrorHandler')
 
 function SetEngine(engine)
+    ---@type Engine
     Engine = ffi.cast('Engine*', engine)
-    ---@cast Engine Engine
 
     EventBus = Engine:eventBus()
     TaskQueue = Engine:taskQueue()
@@ -51,14 +51,14 @@ function InitSystem()
 
         local configDir = io.listdir('./script/Config', true)
 
-        local function loadConfigFiles(configDir)
+        local function loadConfigFiles(files)
             -- Ensure dependencies are loaded first
-            local success, items = pcall(require, "Shared.Registries.Items")
-            if not success then
+            local itemsOk, items = pcall(require, "Shared.Registries.Items")
+            if not itemsOk then
                 Log.Error("Failed to load Shared.Registries.Items: %s", tostring(items))
             end
 
-            for _, fpath in ipairs(configDir) do
+            for _, fpath in ipairs(files) do
                 -- Skip App.lua, Version.lua (already loaded and resolved above),
                 -- __init__.lua, and the Rulesets and Scenarios directories
                 if fpath ~= "./script/Config/App.lua" and
@@ -67,8 +67,8 @@ function InitSystem()
                     not string.find(fpath, "Rulesets") and
                     not string.find(fpath, "Scenarios") then
                     Log.Debug("Loading config file: %s", fpath)
-                    local success, res = pcall(dofile, fpath)
-                    if not success then
+                    local ok, res = pcall(dofile, fpath)
+                    if not ok then
                         Log.Warn("Config file %s could not be executed: %s", fpath, tostring(res))
                     end
                 end

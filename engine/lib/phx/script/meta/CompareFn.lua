@@ -1,15 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class CompareFn
----@field Never integer
----@field Less integer
----@field Equal integer
----@field LessEqual integer
----@field Greater integer
----@field NotEqual integer
----@field GreaterEqual integer
----@field Always integer
+---@enum CompareFn
 CompareFn = {
     Never = 0,
     Less = 1,

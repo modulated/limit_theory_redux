@@ -4,16 +4,7 @@
 -- Frame stages in order they are processed.
 -- Standard game loop: gather input → simulate physics → render.
 -- Events can be registered for each stage that will be dispatched in order they were sent.
----@class FrameStage
----@field PreInput integer Before input handling
----@field Input integer Input handling
----@field PostInput integer After input handling
----@field PreSim integer Before physics update
----@field Sim integer Physics update
----@field PostSim integer After physics update
----@field PreRender integer Before frame render
----@field Render integer Frame render
----@field PostRender integer After frame render
+---@enum FrameStage
 FrameStage = {
     -- Before input handling
     PreInput = 0,

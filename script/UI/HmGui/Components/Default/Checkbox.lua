@@ -41,10 +41,6 @@ local meta = {
 ---@field highlight Color|nil
 ---@field clickArea { border: Color, checked: Color, notChecked: Color}|nil
 
----@class UIComponentFont
----@field name string
----@field size number
-
 ---returns a checkbox object
 ---@param args UIComponentCheckboxConstructor
 ---@return UIComponentCheckbox|nil

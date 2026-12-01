@@ -89,9 +89,9 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
 
     -- Transversal (tangential) speed -> angular velocity
     local ux, uy, uz = dx / dist, dy / dist, dz / dist
-    local rvx = (tVel.x or 0) - (sVel.x or 0)
-    local rvy = (tVel.y or 0) - (sVel.y or 0)
-    local rvz = (tVel.z or 0) - (sVel.z or 0)
+    local rvx = (tVel and tVel.x or 0) - (sVel and sVel.x or 0)
+    local rvy = (tVel and tVel.y or 0) - (sVel and sVel.y or 0)
+    local rvz = (tVel and tVel.z or 0) - (sVel and sVel.z or 0)
     local radial = rvx * ux + rvy * uy + rvz * uz
     local tx, ty, tz = rvx - ux * radial, rvy - uy * radial, rvz - uz * radial
     local vTan = math.sqrt(tx * tx + ty * ty + tz * tz)

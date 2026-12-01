@@ -47,10 +47,6 @@ local meta = {
 ---@field highlight Color|nil
 ---@field clickArea { border: Color, checked: Color, notChecked: Color}|nil
 
----@class UIComponentFont
----@field name string
----@field size number
-
 -- Dropdown component. Set selections list to choose from.
 ---@param args UIComponentDropdownConstructor
 ---@return UIComponentDropdown|nil

@@ -1,11 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class TexWrapMode
----@field Clamp integer
----@field MirrorClamp integer
----@field MirrorRepeat integer
----@field Repeat integer
+---@enum TexWrapMode
 TexWrapMode = {
     Clamp = 0,
     MirrorClamp = 1,

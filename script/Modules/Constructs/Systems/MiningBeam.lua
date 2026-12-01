@@ -104,7 +104,7 @@ local function render(entity, blendMode)
     local a = strength(s)
     if a <= 0.01 then return end
     local from, to = endpoints(s)
-    if not from then return end
+    if not from or not to then return end
 
     local axis = Vec3f(to.x - from.x, to.y - from.y, to.z - from.z)
     local length = axis:length()

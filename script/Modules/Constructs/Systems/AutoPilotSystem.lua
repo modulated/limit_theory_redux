@@ -244,9 +244,6 @@ local function expMap(x)
     end
 end
 
---- Update autopilot — steer ship toward target
----@param dt number
----@param shipEntity Entity
 --- A way round what is in the way. When the straight line from the ship to
 --- `target` passes within a planet's, moon's or star's margin (the one the
 --- travel drive drops out at, TravelDriveSystem), the first such body along
@@ -498,11 +495,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         end
 
         -- Blend lead prediction: full lead when far, direct approach when close
-        local tdx = targetPos.x - shipPos.x
-        local tdy = targetPos.y - shipPos.y
-        local tdz = targetPos.z - shipPos.z
-        local rawDist = math.sqrt(tdx*tdx + tdy*tdy + tdz*tdz)
-        local leadBlend = math.min(1.0, rawDist / math.max(1, speed * 30))  -- fade over 30s travel
+        local leadBlend = math.min(1.0, currentDist / math.max(1, speed * 30))  -- fade over 30s travel
 
         interceptPos = Position(
             targetPos.x + ap.targetVelX * eta * leadBlend,
@@ -565,7 +558,7 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- mode waits until the ship has decelerated out of warp before snapping in)
     local cfg = Config.game.shipFlight
     local vel = rb:getVelocity()
-    local speed = rb:getSpeed()
+    speed = rb:getSpeed()
     local driveCmp = shipEntity:get(ConstructComponents.TravelDrive)
     local driving = driveCmp and driveCmp:isActive()
     if not isOrbit and dist < safeRange then
@@ -719,7 +712,6 @@ function AutoPilotSystem:update(dt, shipEntity)
         local autoPilotCfg = Config.game.autoPilot or {}
         local travelDriveDelay = autoPilotCfg.travelDriveDelay or 5.0
         local enableTravelDrive = autoPilotCfg.enableTravelDrive ~= false
-        local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
         local zoneMax = GravityWellSystem:getMaxDriveSpeed()
 
         -- Physics-matched warp deceleration curve:

@@ -1,3 +1,5 @@
+---@class UILayoutGridModule
+---@overload fun(args: UILayoutGridConstructor): UILayoutGrid
 local Grid = {}
 Grid.__index = Grid
 
@@ -21,22 +23,22 @@ local meta = {
 
 ---@class UILayoutGrid: UILayout
 
----@class UILayoutGridConstructor: UILayout
----@field visible boolean
----@field align table<AlignHorizontal, AlignVertical>
+---@class UILayoutGridConstructor
+---@field visible boolean|nil
+---@field align table<AlignHorizontal, AlignVertical>|nil
 ---@field childrenAlign table<AlignHorizontal, AlignVertical>|nil where cells that don't fill the grid sit in it (like `UIComponent.Container`'s `childrenAlign`)
 ---@field cellAlign table<AlignHorizontal, AlignVertical>|nil when set, every child keeps its own size and sits in its cell at this alignment
----@field padding table<number, number> `{ x, y }` or `{ left, top, right, bottom }`
----@field margin table<number, number> `{ x, y }` or `{ left, top, right, bottom }`
+---@field padding table<number, number>|nil `{ x, y }` or `{ left, top, right, bottom }`
+---@field margin table<number, number>|nil `{ x, y }` or `{ left, top, right, bottom }`
 ---@field spacing number|nil pixels between cells
 ---@field fixedWidth number|nil width of the grid in pixels (default: from `align` and the contents)
 ---@field fixedHeight number|nil height of the grid in pixels (default: from `align` and the contents)
----@field layoutType GuiLayoutType Horizontal (cells side by side, the default) or Vertical (cells top to bottom)
+---@field layoutType GuiLayoutType|nil Horizontal (cells side by side, the default) or Vertical (cells top to bottom)
 ---@field cells UILayoutGridCell|table<UILayoutGridCell>|nil the cells' sizes along the layout direction: one for every cell, or a list with one per child (see below)
----@field contents table<UIComponent>
----@field widthInLayout number
----@field heightInLayout number
----@field color UIGridColors
+---@field contents table<UIComponent>|nil
+---@field widthInLayout number|nil
+---@field heightInLayout number|nil
+---@field color UIGridColors|nil
 ---@field showGrid boolean|nil
 
 ---@class UIGridColors
@@ -269,8 +271,7 @@ end
 
 setmetatable(Grid, meta)
 
--- Add to global UIComponent table
----@type UILayoutGridConstructor
+-- Add to global UILayout table
 UILayout.Grid = Grid
 
 return Grid

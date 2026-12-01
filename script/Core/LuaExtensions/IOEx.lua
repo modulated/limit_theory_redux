@@ -24,10 +24,10 @@ function io.islink(path)
 end
 
 function io.listdir(root, recurse)
-    local root = root:gsub('/$', '')
+    root = root:gsub('/$', '')
     local files = {}
-    local result, iter, dir_obj = pcall(lfs.dir, root)
-    if not result then return files end
+    local ok, iter, dir_obj = pcall(lfs.dir, root)
+    if not ok then return files end
     for file in iter, dir_obj do
         if file ~= '.' and file ~= '..' then
             local path = root .. '/' .. file
@@ -35,8 +35,8 @@ function io.listdir(root, recurse)
             if mode == 'file' then
                 files[#files + 1] = path
             elseif recurse and mode == 'directory' and not io.islink(path) then
-                local result = io.listdir(path, recurse)
-                for i = 1, #result do files[#files + 1] = result[i] end
+                local subFiles = io.listdir(path, recurse)
+                for i = 1, #subFiles do files[#files + 1] = subFiles[i] end
             end
         end
     end

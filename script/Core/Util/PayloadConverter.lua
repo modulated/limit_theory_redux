@@ -69,8 +69,8 @@ end
 ---@return PayloadTable
 function PayloadConverter:valueToPayloadTable(value)
     local result = PayloadTable.Create()
-    for name, payload in pairs(value) do
-        local payload = self:valueToPayload(payload, true)
+    for name, val in pairs(value) do
+        local payload = self:valueToPayload(val, true)
         if payload ~= nil then
             result:add(name, payload)
         end

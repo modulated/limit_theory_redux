@@ -321,7 +321,8 @@ end
 ---@return boolean removed, string|nil reason
 function ShipFittingSystem:unfitWeapon(ship, store, mountId)
     local loadout = ship:get(ConstructComponents.Loadout)
-    local def = loadout and loadout:getWeapon(mountId)
+    if not loadout then return false, "nothing fitted there" end
+    local def = loadout:getWeapon(mountId)
     if not def then return false, "nothing fitted there" end
     loadout:setWeapon(mountId, nil)
     if store then store:add(def.itemId, 1) end
@@ -371,7 +372,8 @@ end
 ---@return boolean removed, string|nil reason
 function ShipFittingSystem:unfitModule(ship, store, slot)
     local loadout = ship:get(ConstructComponents.Loadout)
-    local def = loadout and loadout:getModule(slot)
+    if not loadout then return false, "nothing fitted there" end
+    local def = loadout:getModule(slot)
     if not def then return false, "nothing fitted there" end
     loadout:setModule(slot, nil)
     if store then store:add(def.itemId, 1) end

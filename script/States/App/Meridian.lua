@@ -701,12 +701,6 @@ function Meridian:repairHull()
         math.floor(health:getMaxHealth()), PlayerWallet.format(cost), Repairs.describe(quote)), { 0.6, 0.9, 1.0 })
 end
 
---- The rock the player's ship could mine now: the nearest spawned asteroid
---- within range of the ship, with something left in it.
----@param ignoreLaser boolean|nil true to find a rock even with nothing to cut it with
----@param reachScale number|nil further than the laser can cut (a scanner reads at range)
----@return table|nil info { entity, field, asteroid, pos, scale, rock }
-
 function Meridian:onRender(data)
     -- A build under way: the scene is half made (no player controller yet,
     -- say), so only the loading screen over it

@@ -1,8 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class SystemEvent
----@field Exit integer
+---@enum SystemEvent
 SystemEvent = {
     Exit = 0,
 }

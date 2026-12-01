@@ -142,7 +142,7 @@ function Meridian:populateSystem()
     self.npcs:setPlayer(self.playerShip)
     self:updatePlayerVisibility()
 
-    local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local level, hostilityIdx = self:currentHostility()
     require("Shared.Helpers.AsteroidOre").setHostility(hostilityIdx)
     if level then

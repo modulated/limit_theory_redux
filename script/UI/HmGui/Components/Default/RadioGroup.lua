@@ -48,10 +48,6 @@ local meta = {
 ---@field highlight Color|nil
 ---@field clickArea { border: Color, checked: Color, notChecked: Color}|nil
 
----@class UIComponentFont
----@field name string
----@field size number
-
 -- Component draws vertically list of radio button elements and allows to select one of them
 -- using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentRadioGroupConstructor

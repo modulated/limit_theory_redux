@@ -44,10 +44,6 @@ local meta = {
 ---@field background Color|nil
 ---@field highlight Color|nil
 
----@class UIComponentFont
----@field name string
----@field size number
-
 ---returns a button object
 ---@param args UIComponentSwitchConstructor
 ---@return UIComponentSwitch|nil

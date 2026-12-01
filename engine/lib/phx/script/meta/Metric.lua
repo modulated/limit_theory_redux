@@ -1,16 +1,7 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class Metric
----@field None integer
----@field DrawCalls integer
----@field Immediate integer
----@field PolysDrawn integer
----@field TrisDrawn integer
----@field VertsDrawn integer
----@field Flush integer
----@field FBOSwap integer
----@field SIZE integer
+---@enum Metric
 Metric = {
     None = 0,
     DrawCalls = 1,

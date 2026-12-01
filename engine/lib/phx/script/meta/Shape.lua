@@ -26,30 +26,7 @@
 -- `Text` and `TextOutlined` are the glyph quads of `Font::draw` and
 -- `Font::draw_outlined` (`TextOutlined`: `p` = outline colour, `q` = halo
 -- colour).
----@class Shape
----@field Solid integer
----@field Image integer
----@field Text integer
----@field Box integer
----@field Circle integer
----@field Grid integer
----@field Hex integer
----@field Icon integer
----@field Panel integer
----@field PanelGlow integer
----@field Point integer
----@field PointGlow integer
----@field Ring integer
----@field RingGlow integer
----@field RingDim integer
----@field Triangle integer
----@field Wedge integer
----@field Annulus integer
----@field LineGlow integer
----@field CircleAlpha integer
----@field TriangleAlpha integer
----@field Stroke integer
----@field TextOutlined integer
+---@enum Shape
 Shape = {
     Solid = 0,
     Image = 1,

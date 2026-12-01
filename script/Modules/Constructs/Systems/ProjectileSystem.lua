@@ -2,7 +2,6 @@
 ---
 ---Runs after WeaponSystem:update in the tick order owned by the host
 ---state's Sim handler (see AIWeaponSystem.lua header).
----@class ProjectileSystem
 local Registry = require("Core.ECS.Registry")
 local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
@@ -15,6 +14,7 @@ local function getConstructComponents()
     end
     return ConstructComponents
 end
+---@class ProjectileSystem
 ---@overload fun(): ProjectileSystem
 local ProjectileSystem = Class("ProjectileSystem", function() end)
 
@@ -465,7 +465,7 @@ end
 ---Spawn a transient impact light at the hit position. Effect data comes
 ---from the weapon's effect.visual.impact (hull vs shield variants).
 ---@param state table
----@param effectDef table Projectile/beam effect definition (visual.impact)
+---@param visual table Projectile/beam effect definition (visual.impact)
 ---@param position Position|Vec3f Hit position
 ---@param shieldUp boolean|nil True when the target's shield absorbed the hit
 function ProjectileSystem:spawnImpactEffect(state, visual, position, shieldUp)
