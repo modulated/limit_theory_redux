@@ -36,8 +36,8 @@ function DrawEx.Arrow(p, n, color)
 end
 
 function DrawEx.Circle(x, y, r, color)
-    local x, y, sx, sy = padAndCenter(padCircle, x, y, r, r)
-    Imm.Shape(Shape.Circle, x, y, sx, sy, tint(color), r)
+    local px, py, sx, sy = padAndCenter(padCircle, x, y, r, r)
+    Imm.Shape(Shape.Circle, px, py, sx, sy, tint(color), r)
 end
 
 function DrawEx.Cross(x, y, r, color)
@@ -50,17 +50,17 @@ function DrawEx.GetAlpha()
 end
 
 function DrawEx.Grid(x, y, sx, sy, c)
-    local x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
+    x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
     Imm.Shape(Shape.Grid, x, y, sx, sy, tint(c))
 end
 
 function DrawEx.Hex(x, y, r, c)
-    local x, y, sx, sy = padAndCenter(padRing, x, y, r, r)
-    Imm.Shape(Shape.Hex, x, y, sx, sy, tint(c), r)
+    local px, py, sx, sy = padAndCenter(padRing, x, y, r, r)
+    Imm.Shape(Shape.Hex, px, py, sx, sy, tint(c), r)
 end
 
 function DrawEx.Icon(icon, x, y, sx, sy, color)
-    local x, y, sx, sy = padAndCenter(0, x, y, sx, sy)
+    x, y, sx, sy = padAndCenter(0, x, y, sx, sy)
     Imm.Icon(icon, Samplers.Point, x, y, sx, sy, tint(color))
 end
 
@@ -113,27 +113,27 @@ function DrawEx.MeterV(x, y, sx, sy, color, spacing, total, level)
 end
 
 function DrawEx.Panel(x, y, sx, sy, color, innerAlpha)
-    local color = color or Color(0.2, 0.2, 0.2, 1.0)
-    local innerAlpha = innerAlpha or 1
+    color = color or Color(0.2, 0.2, 0.2, 1.0)
+    innerAlpha = innerAlpha or 1
     local alpha = alphaStack:last() or 1
-    local x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
+    x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
     -- bevel: the panel shader's own default (the old uniform was never set here)
     Imm.Shape(Shape.Panel, x, y, sx, sy, tint(color), innerAlpha * alpha, 0)
 end
 
 function DrawEx.PanelGlow(x, y, sx, sy, color)
-    local x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
+    x, y, sx, sy = padOffCenter(padPanel, x, y, sx, sy)
     Imm.Shape(Shape.PanelGlow, x, y, sx, sy, tint(color))
 end
 
 function DrawEx.Point(x, y, r, color)
-    local x, y, sx, sy = padAndCenter(padPoint, x, y, r, r)
-    Imm.Shape(Shape.Point, x, y, sx, sy, tint(color))
+    local px, py, sx, sy = padAndCenter(padPoint, x, y, r, r)
+    Imm.Shape(Shape.Point, px, py, sx, sy, tint(color))
 end
 
 function DrawEx.PointGlow(x, y, r, color)
-    local x, y, sx, sy = padAndCenter(padPoint, x, y, r, r)
-    Imm.Shape(Shape.PointGlow, x, y, sx, sy, tint(color))
+    local px, py, sx, sy = padAndCenter(padPoint, x, y, r, r)
+    Imm.Shape(Shape.PointGlow, px, py, sx, sy, tint(color))
 end
 
 function DrawEx.PushAlpha(a)
@@ -167,7 +167,7 @@ function DrawEx.SimplePoint(x, y, size, color)
 end
 
 function DrawEx.Rect(x, y, sx, sy, color)
-    local x, y, sx, sy = padOffCenter(padBox, x, y, sx, sy)
+    x, y, sx, sy = padOffCenter(padBox, x, y, sx, sy)
     Imm.Shape(Shape.Box, x, y, sx, sy, tint(color))
 end
 
@@ -182,13 +182,13 @@ function DrawEx.RectOutline(x, y, sx, sy, color)
 end
 
 function DrawEx.Ring(x, y, r, c, glow)
-    local x, y, sx, sy = padAndCenter(padRing, x, y, r, r)
-    Imm.Shape(glow and Shape.RingGlow or Shape.Ring, x, y, sx, sy, tint(c), r)
+    local px, py, sx, sy = padAndCenter(padRing, x, y, r, r)
+    Imm.Shape(glow and Shape.RingGlow or Shape.Ring, px, py, sx, sy, tint(c), r)
 end
 
 function DrawEx.RingDim(x, y, r, c)
-    local x, y, sx, sy = padAndCenter(padRing, x, y, r, r)
-    Imm.Shape(Shape.RingDim, x, y, sx, sy, tint(c), r)
+    local px, py, sx, sy = padAndCenter(padRing, x, y, r, r)
+    Imm.Shape(Shape.RingDim, px, py, sx, sy, tint(c), r)
 end
 
 function DrawEx.Tri(x1, y1, x2, y2, x3, y3, color)
@@ -200,19 +200,19 @@ function DrawEx.TriV(p1, p2, p3, color)
 end
 
 function DrawEx.Wedge(x, y, r1, r2, to, tw, c, a)
-    local x, y, sx, sy = padAndCenter(padWedge, x, y, 2.0 * r2, 2.0 * r2)
-    Imm.Shape(Shape.Wedge, x, y, sx, sy, tint(c, a), r1, r2, to, tw)
+    local px, py, sx, sy = padAndCenter(padWedge, x, y, 2.0 * r2, 2.0 * r2)
+    Imm.Shape(Shape.Wedge, px, py, sx, sy, tint(c, a), r1, r2, to, tw)
 end
 
 local function drawText(font, text, size, x, y, sx, sy, cr, cg, cb, ca, alignX, alignY)
     local ax = alignX or 0.0
     local ay = alignY or 1.0
-    local font = Cache.Font(font, size)
-    local bound = font:getSize(text)
+    local cachedFont = Cache.Font(font, size)
+    local bound = cachedFont:getSize(text)
     tmp.r, tmp.g, tmp.b, tmp.a = cr, cg, cb, ca * (alphaStack:last() or 1)
     local tx = x + ax * (sx - bound.z) - bound.x
     local ty = y + ay * (sy - bound.w) + bound.w
-    font:draw(text, tx, ty, tmp)
+    cachedFont:draw(text, tx, ty, tmp)
 end
 
 --- `Font:draw` always blended with alpha, whatever state surrounded it, so the

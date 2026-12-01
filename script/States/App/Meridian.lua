@@ -4,6 +4,48 @@
 -- system maps, and player ship control.
 rawset(_G, 'Gen', requireAll('Shared.Gen'))
 
+---@class Meridian : Application
+---@field public npcs any
+---@field public galaxy table|nil
+---@field public player any
+---@field public playerShip Entity|nil
+---@field public playerBattery table|nil
+---@field public currentSystemId integer|nil
+---@field public seed any
+---@field public simTime number|nil
+---@field public universe Entity|nil
+---@field public starEntity Entity|nil
+---@field public labeledEntities table|nil
+---@field public beltEntities table|nil
+---@field public stations table|nil
+---@field public gates table|nil
+---@field public docked table|nil
+---@field public jump table|nil
+---@field public target any
+---@field public buildTask thread|nil
+---@field public mapMode integer|nil
+---@field public mapState table|nil
+---@field public map3DState table|nil
+---@field public galaxyMapState table|nil
+---@field public hudHidden boolean|nil
+---@field public playerDead table|nil
+---@field public pendingLoad table|nil
+---@field public saveSlotsMode string|nil
+---@field public systemBanner number|nil
+---@field public bountyRng RNG|nil
+---@field public lawRng RNG|nil
+---@field public hunterTimer number|nil
+---@field public windows table|nil
+---@field public anomaly any
+---@field public approach any
+---@field public cloak any
+---@field public attacking any
+---@field public attackTarget any
+---@field public lookingAt any
+---@field public lastProblem string|nil
+---@field public overviewAvailable boolean|nil
+---@field public confirmationShowing boolean|nil
+---@type Meridian
 Meridian = require('States.Application')
 
 -- Sound / persistence

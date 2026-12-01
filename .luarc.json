@@ -24,6 +24,10 @@
         "tools"
     ],
     "workspace.checkThirdParty": false,
+    "type.castNumberToInteger": false,
+    "diagnostics.unusedLocalExclude": [
+        "_*"
+    ],
     "diagnostics.globals": [
         "Core", "Render", "Config", "Enums", "GameState",
         "UICore", "UILayout", "UIComponent", "UI", "UIRouter",
@@ -66,12 +70,21 @@
     "diagnostics.severity": {
         "undefined-field": "Error",
         "undefined-global": "Error",
+        "need-check-nil": "Error",
         "param-type-mismatch": "Error",
         "assign-type-mismatch": "Error",
         "return-type-mismatch": "Error",
         "cast-local-type": "Error",
         "missing-parameter": "Error",
         "redundant-parameter": "Error",
-        "unbalanced-assignments": "Error"
+        "missing-return": "Error",
+        "missing-return-value": "Error",
+        "redundant-return-value": "Error",
+        "unbalanced-assignments": "Error",
+        "ambiguity-1": "Error",
+        "undefined-doc-param": "Error",
+        "duplicate-doc-param": "Error",
+        "duplicate-doc-field": "Error",
+        "unknown-cast-variable": "Error"
     }
 }

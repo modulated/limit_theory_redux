@@ -152,8 +152,13 @@ read_globals = {
     -- UI & Gen namespaces
     "UI", "UIRouter", "Gen",
 
-    -- LuaJIT built with 5.2 compat exposes table.unpack
-    table = { fields = { "unpack" } },
+    -- LuaJIT 5.2-compat & Core/LuaExtensions stdlib methods
+    io = { fields = { "abspath", "exists", "isdir", "islink", "listdir", "listdirex", "mkdir" } },
+    table = { fields = { "unpack", "clear", "tostring", "equal", "removeValue", "copy", "toSet", "contains" } },
+    string = { fields = {
+        "__mod", "beginsWith", "capitalize", "contains", "endsWith", "escape",
+        "indent", "join", "parse", "replace", "split", "splitPair", "stripPrefix", "stripTo",
+    } },
 
     -- engine/lib/phx/script/ffi_common (inlined into _G)
     "Box3d", "Box3f", "Box3i", "Collision", "CollisionGroup", "CollisionMask",

@@ -55,3 +55,7 @@ ehthumbs.db
 ehthumbs_vista.db
 *.stackdump
 [Dd]esktop.ini
+
+# Python bytecode
+__pycache__/
+*.pyc
