@@ -43,7 +43,7 @@ function Collapsible:onFindMouseFocusChildren(mx, my, foci)
     end
 end
 
-function Collapsible:onClick(state)
+function Collapsible:onClick(_state)
     self.expanded = not self.expanded
 end
 

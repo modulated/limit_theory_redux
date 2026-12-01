@@ -5,7 +5,6 @@
 ---{entity, body, health, shipData, radius, targetPointSeed} for
 ---ConstructManager:createTarget.
 local PhysicsComponents = require("Modules.Physics.Components")
-local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local ShipGenerator = require("Modules.Constructs.Managers.Generators.ShipGenerator")
 

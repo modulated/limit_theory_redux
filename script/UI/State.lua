@@ -65,7 +65,7 @@ function State:onWidgetEnabled(widget)
     end
 end
 
-function State:onWidgetDisabled(widget)
+function State:onWidgetDisabled(_widget)
     local function isDisabled(w)
         return w and w:hasParentOrSelfWhere(function(p)
             return p.removed or (p.isContainer and not p:isEnabled())

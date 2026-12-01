@@ -9,7 +9,7 @@ Slider.value     = 0
 Slider.minValue  = 0.0
 Slider.maxValue  = 1.0
 Slider.getFn     = function() return 0.0 end
-Slider.setFn     = function(value) Log.Warn('Slider - setFn has not been assigned') end
+Slider.setFn     = function(_value) Log.Warn('Slider - setFn has not been assigned') end
 Slider.thumbSX   = 4
 Slider.thumbSY   = 12
 
@@ -22,13 +22,13 @@ Slider.minX = 128
 
 function Slider:onDrag(state)
     local setValue
-    local x, y = self:getPosGlobal()
+    local x, _ = self:getPosGlobal()
     setValue = Math.InverseLerp(x, x + self.sx - self.thumbSX, state.mousePosX)
     self:setValueNormalized(setValue)
 end
 
 -- TODO : Nuking scroll as a way to move sliders temporarily. It needs work.
-function Slider:onInput(state)
+function Slider:onInput(_state)
     local sensitivity = 0.1
 
     -- HACK : Jank-fucking-tastic.

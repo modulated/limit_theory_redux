@@ -30,9 +30,9 @@ local MARKET_FILTERS = {
 ---@param W number
 ---@param H number
 ---@param samples table|nil oldest first; false where there was no price
----@param at number|nil the time of the last sample
+---@param _at number|nil the time of the last sample
 ---@param color table
-local function priceChart(W, H, samples, at, color)
+local function priceChart(W, H, samples, _at, color)
     local cfgH = Config.game.priceHistory
     local axisW, footH = 76, 22
     local chartW, chartH = W - axisW - 8, H - footH - 6
@@ -133,7 +133,7 @@ local function priceChart(W, H, samples, at, color)
 end
 
 --- The history view: the chart and what moves the price here.
-local function historyPanel(station, item, W, H)
+local function historyPanel(_station, item, W, H)
     local g = game()
     local key = stationKey()
     StationFrame.panel(W, H)

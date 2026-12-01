@@ -10,7 +10,7 @@ Image:setStretch(0, 0)
 local default
 local white = Color(1, 1, 1, 1)
 
-function Image:onDraw(focus, active)
+function Image:onDraw(_focus, _active)
     local x, y, sx, sy = self:getRectGlobal()
     Imm.Image(self.tex, Samplers.Point, x, y, sx, sy, 0, 0, 1, 1, white)
 end

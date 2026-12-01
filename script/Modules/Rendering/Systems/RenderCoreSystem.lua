@@ -4,7 +4,6 @@ local CameraManager      = require("Modules.Cameras.Managers.CameraManager")
 local RenderComp         = require("Modules.Rendering.Components").Render
 local PointLightSystem   = require("Modules.Rendering.Systems.PointLightSystem")
 local LightManager       = require("Modules.Rendering.Managers.LightManager")
-local CameraComponent    = require("Modules.Cameras.Components.CameraDataComponent")
 local RigidBodyComponent = require("Modules.Physics.Components.RigidBodyComponent")
 local Cache              = require("Render.Cache")
 local Pipelines          = require("Render.Pipelines")
@@ -800,7 +799,7 @@ function RenderCoreSystem:bloom(radius)
         pass:finish()
     end
 
-    for i = 1, 3 do
+    for _ = 1, 3 do
         self:blur(B, A, 1, 0, radius, width)
         self:blur(A, B, 0, 1, radius, width)
 
@@ -968,7 +967,7 @@ function RenderCoreSystem:autoExposureTarget(settings, bytes, w, h, dt)
     local seed = (self.frameCounter or 0) + dt * 1000
     math.randomseed(math.floor(seed * 1000))
 
-    for i = 1, numSamples do
+    for _ = 1, numSamples do
         local u = math.random()
         local v = math.random()
 

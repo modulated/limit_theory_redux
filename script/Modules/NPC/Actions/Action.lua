@@ -15,10 +15,10 @@
 local Action = Class("NpcAction", function(self) end)
 
 function Action:getName() return "Busy" end
-function Action:onStart(npc, ctx) end
-function Action:onUpdate(npc, ctx, dt) end
-function Action:onUpdatePassive(npc, ctx, dt) end
-function Action:onStop(npc) end
+function Action:onStart(_npc, _ctx) end
+function Action:onUpdate(_npc, _ctx, _dt) end
+function Action:onUpdatePassive(_npc, _ctx, _dt) end
+function Action:onStop(_npc) end
 
 --- Done: take this action off the pilot's stack.
 function Action:finish(npc)

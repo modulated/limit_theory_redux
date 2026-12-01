@@ -7,7 +7,7 @@ local function generateStarfield(rng, count)
     local stars = {}
     insert(stars, rng:getDir3():scale(rng:getExp()))
     local sum = stars[1]
-    for i = 1, count do
+    for _ = 1, count do
         local p = rng:choose(stars)
         p = p + rng:getDir3():scale(rng:getExp())
         -- p.y = p.y * 0.5 * rng:getExp()

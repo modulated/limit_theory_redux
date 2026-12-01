@@ -19,7 +19,7 @@ local function solveKeplersEquation(meanAnomaly, eccentricity)
     local tolerance = 1e-6
     local maxIterations = 30
 
-    for i = 1, maxIterations do
+    for _ = 1, maxIterations do
         local dE = (E - eccentricity * math.sin(E) - meanAnomaly) / (1.0 - eccentricity * math.cos(E))
         E = E - dE
         if math.abs(dE) < tolerance then

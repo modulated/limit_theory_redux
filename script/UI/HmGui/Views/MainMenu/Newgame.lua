@@ -163,9 +163,9 @@ end
 -- A new random seed each time the view opens, so the player can see (and note
 -- down or share) the seed of the game they start.
 function NewgameView:onInput() end
-function NewgameView:onUpdate(dt) end
-function NewgameView:onViewOpen(isPageOpen) rollSeed() end
-function NewgameView:onViewClose(isPageClose) end
+function NewgameView:onUpdate(_dt) end
+function NewgameView:onViewOpen(_isPageOpen) rollSeed() end
+function NewgameView:onViewClose(_isPageClose) end
 
 local function switchToMainScreen()
     UIRouter:getCurrentPage():setView("Main")
@@ -190,7 +190,7 @@ end
 
 local seedField = UIComponent.MenuRaw {
     x = 305, y = 236, w = FIELD_W, h = FIELD_H,
-    fn = function(ctx)
+    fn = function(_ctx)
         local C = MenuStyle.color
         Gui:setBackgroundColor(usingTestSeed() and C.box or C.field)
         Gui:setBorderWidth(2)

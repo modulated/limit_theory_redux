@@ -23,9 +23,9 @@ function GravityWellSystem:collectZones(rootEntity)
 end
 
 ---@param entity Entity
----@param parentEntity Entity|nil
----@param parentName string|nil
-function GravityWellSystem:_walkForZones(entity, parentEntity, parentName)
+---@param _parentEntity Entity|nil
+---@param _parentName string|nil
+function GravityWellSystem:_walkForZones(entity, _parentEntity, _parentName)
     local name = tostring(entity)
 
     -- Detect zone type from entity name
@@ -92,9 +92,9 @@ function GravityWellSystem:_walkForZones(entity, parentEntity, parentName)
 end
 
 --- Update: detect which zone the ship is in, apply velocity matching
----@param dt number
+---@param _dt number
 ---@param shipEntity Entity
-function GravityWellSystem:update(dt, shipEntity)
+function GravityWellSystem:update(_dt, shipEntity)
     if not shipEntity or #self.zones == 0 then return end
 
     local shipRbCmp = shipEntity:get(PhysicsComponents.RigidBody)

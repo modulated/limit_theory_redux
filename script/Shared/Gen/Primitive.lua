@@ -23,7 +23,7 @@ local function IcoSphere(n, radius)
         :addTri(9, 0, 7):addTri(9, 7, 11):addTri(5, 9, 11):addTri(5, 11, 3):addTri(5, 3, 4)
         :addTri(4, 3, 10):addTri(4, 10, 8):addTri(8, 10, 6):addTri(0, 8, 6):addTri(0, 6, 7)
 
-    for i = 1, n or 1 do self:tessellate() end
+    for _ = 1, n or 1 do self:tessellate() end
     self:spherize()
     self:scale(radius, radius, radius)
     local mesh = self:getMesh()

@@ -407,7 +407,7 @@ function StationFrame.list(id, total, visible, rowHeight)
     scrolls[id] = first
     return first, math.min(total, first + visible - 1)
 end
-function StationFrame.endList(total, visible)
+function StationFrame.endList(_total, _visible)
     Gui:endContainer()
 end
 --- A line saying how many more there are past the list, if any

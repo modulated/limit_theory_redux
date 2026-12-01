@@ -8,7 +8,6 @@
   could be used to provide additional debug information in the future.
 ----------------------------------------------------------------------------]]
 --
-local Log = require('Core.Util.Log')
 
 local Namespace = {}
 
@@ -18,7 +17,7 @@ function Namespace.Inline(namespace, name)
     Namespace.Inject(_G, '_G', namespace, name)
 end
 
-function Namespace.Inject(dst, dstName, src, srcName)
+function Namespace.Inject(dst, _dstName, src, srcName)
     keySource[dst] = keySource[dst] or {}
     for k, v in pairs(src) do
         if type(v) ~= 'boolean' then

@@ -4,7 +4,6 @@ local MainMenu = UICore.Page {
 }
 
 ---@type UIRouter
-local UIRouter = require("UI.HmGui.UICore.UIRouter")
 
 local TitleView = require("UI.HmGui.Views.MainMenu.Title")
 MainMenu:addViewToPage(TitleView)
@@ -39,6 +38,6 @@ function MainMenu:onPageOpen() end
 
 function MainMenu:onPageClose() end
 
-function MainMenu:onUpdate(dt) end
+function MainMenu:onUpdate(_dt) end
 
 return MainMenu

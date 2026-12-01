@@ -174,7 +174,7 @@ local LOOKS = {
     end,
     -- Earth-like: the colors the terrain was always drawn in, with some
     -- high ground and a little polar ice
-    [PT.Rocky] = function(rng) return { highlands = 0.25, iceCaps = 0.1 } end,
+    [PT.Rocky] = function(_rng) return { highlands = 0.25, iceCaps = 0.1 } end,
 }
 
 ---@param entity Entity
@@ -361,8 +361,8 @@ end
 
 --- Materialize an asteroid belt with batch rendering
 ---@param entity Entity
----@param physicsWorld Physics
-function SolarSystemVisualizer:_materializeAsteroidBelt(entity, physicsWorld)
+---@param _physicsWorld Physics
+function SolarSystemVisualizer:_materializeAsteroidBelt(entity, _physicsWorld)
     local seedCmp = entity:get(CoreComponents.Seed)
     local seed = seedCmp and seedCmp:getSeed() or 12345
     local transform = entity:get(PhysicsComponents.Transform)

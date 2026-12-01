@@ -2,7 +2,6 @@ local CArray     = require('Core.CFFI.CArray')
 local CPointer   = require('Core.CFFI.CPointer')
 local CReference = require('Core.CFFI.CReference')
 local CStruct    = require('Core.CFFI.CStruct')
-local Type       = require('Core.CFFI.Type')
 
 local CType      = {}
 

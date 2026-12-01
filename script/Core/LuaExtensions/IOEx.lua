@@ -77,7 +77,7 @@ function io.mkdir(path)
 
     local paths = path:split('/')
     local cwd = lfs.currentdir()
-    for i, dir in ipairs(paths) do
+    for _, dir in ipairs(paths) do
         local attr = lfs.attributes(dir)
         if attr == nil then
             if not lfs.mkdir(dir) then error(format("Failed to make directory '%s'", dir)) end

@@ -23,7 +23,7 @@ local function tierColor(index)
     return Color(c[1], c[2], c[3], 1)
 end
 
-function StationTabs.bounties(station, W, H)
+function StationTabs.bounties(_station, W, H)
     local st = state.bounty
     local g = game()
     BountyBoard:refresh(g)
@@ -44,7 +44,7 @@ function StationTabs.bounties(station, W, H)
     Gui:setSpacing(px(16))
 
     -- The open bounties
-    local count, owed, owedComm = BountyBoard:voucherTotal()
+    local count, owed, _ = BountyBoard:voucherTotal()
     StationFrame.panel(leftW, tableH)
     StationFrame.titleBar("OPEN BOUNTIES", string.format("%d posted  Â·  in this system", #offers), function()
         txt(string.format("VOUCHERS %d (%s)", count, grouped(owed) .. " CR"), F.MONO, 13,

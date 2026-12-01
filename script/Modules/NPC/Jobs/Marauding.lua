@@ -19,7 +19,7 @@ local PREY = { Factions.Trader, Factions.Player, Factions.Security }
 
 function Marauding:getName() return "Marauding" end
 
-function Marauding:onStart(npc, ctx)
+function Marauding:onStart(_npc, _ctx)
     self.searches = 0
     self.scan = 0
 end
@@ -35,7 +35,7 @@ function Marauding:onUpdatePassive(npc, ctx, dt)
     end
 end
 
-function Marauding:onUpdate(npc, ctx, dt)
+function Marauding:onUpdate(npc, ctx, _dt)
     if self.searches >= MAX_SEARCHES then
         self:finish(npc)
         return

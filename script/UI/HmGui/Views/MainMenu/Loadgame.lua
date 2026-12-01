@@ -14,9 +14,9 @@ local SaveGame = require("Shared.Save.SaveGame")
 -- when the screen opens (SaveGame.listCached), not every frame.
 
 function LoadgameView:onInput() end
-function LoadgameView:onUpdate(dt) end
-function LoadgameView:onViewOpen(isPageOpen) SaveGame.invalidate() end
-function LoadgameView:onViewClose(isPageClose) end
+function LoadgameView:onUpdate(_dt) end
+function LoadgameView:onViewOpen(_isPageOpen) SaveGame.invalidate() end
+function LoadgameView:onViewClose(_isPageClose) end
 
 --- The slot at a row of the list (SaveGame.SLOTS order), read when shown.
 ---@param index integer

@@ -22,8 +22,8 @@ function Main:onUpdate(dt)
     someState = someState + dt
 end
 
-function Main:onViewOpen(isPageOpen) end
-function Main:onViewClose(isPageClose) end
+function Main:onViewOpen(_isPageOpen) end
+function Main:onViewClose(_isPageClose) end
 
 local function getSomeState()
     return math.floor(someState)

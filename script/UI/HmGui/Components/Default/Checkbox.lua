@@ -77,7 +77,7 @@ function Checkbox:new(args)
             }
         },
         sound = args.sound,
-        callback = args.callback or function(checked)
+        callback = args.callback or function(_checked)
             Log.Warn("undefined checkbox callback function: " ..
                 tostring(args.title))
         end

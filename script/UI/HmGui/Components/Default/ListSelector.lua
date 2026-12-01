@@ -85,7 +85,7 @@ function ListSelector:new(args)
             selected = args.color and args.color.selected or nil,
         },
         sound = args.sound,
-        renderItem = args.renderItem or function(selectedIndex)
+        renderItem = args.renderItem or function(_selectedIndex)
             Log.Warn("undefined list selector item rendering function: " .. args.selections)
         end,
         callback = args.callback,

@@ -3,8 +3,6 @@ local QuickProfiler = require("Shared.Tools.QuickProfiler")
 local CelestialObjects = require("Modules.CelestialObjects.Entities")
 local SpatialEntities = require("Modules.Spatial.Entities")
 local SpatialComponents = require("Modules.Spatial.Components")
-local Constructs = require("Modules.Constructs.Entities")
-local Core = require("Modules.Core.Components")
 
 ---@class UniverseGenerationSystem
 ---@overload fun(self: UniverseGenerationSystem): UniverseGenerationSystem class internal
@@ -29,7 +27,7 @@ function UniverseGenerationSystem:createUniverse(seed)
 
     -- Generate star systems
     local numStarSystems = universeRNG:getInt(1, 3) --* Replace with config later
-    for i = 1, numStarSystems do
+    for _ = 1, numStarSystems do
         local starSystemSeed = universeRNG:get64()
         local starSystem = CelestialObjects.StarSystem(starSystemSeed)
         local starSystemRNG = RNG.Create(starSystemSeed)
@@ -70,7 +68,7 @@ function UniverseGenerationSystem:generateStarAndCelestialBodies(starSystem, rng
 
     -- Generate planets
     local numPlanets = starRNG:getInt(1, 3) --* Replace with config later
-    for i = 1, numPlanets do
+    for _ = 1, numPlanets do
         local planetSeed = rng:get64()
         local planet = CelestialObjects.Planet(planetSeed)
         local planetSystemRNG = RNG.Create(planetSeed)
@@ -82,7 +80,7 @@ function UniverseGenerationSystem:generateStarAndCelestialBodies(starSystem, rng
 
     -- Generate asteroid belts
     local numAsteroidBelts = starRNG:getInt(0, 1) --* Replace with config later
-    for i = 1, numAsteroidBelts do
+    for _ = 1, numAsteroidBelts do
         local beltSeed = starRNG:get64()
         local asteroidBelt = CelestialObjects.AsteroidBelt(beltSeed)
         local asteroidBeltRNG = RNG.Create(beltSeed)
@@ -90,7 +88,7 @@ function UniverseGenerationSystem:generateStarAndCelestialBodies(starSystem, rng
 
         -- Add individual asteroids to the belt
         local numAsteroids = asteroidBeltRNG:getInt(5, 10) --* Replace with config later
-        for j = 1, numAsteroids do
+        for _ = 1, numAsteroids do
             local asteroidSeed = asteroidBeltRNG:get64()
             local asteroid = CelestialObjects.Asteroid(asteroidSeed)
             Registry:attachEntity(asteroidBelt, asteroid)
@@ -104,7 +102,7 @@ end
 function UniverseGenerationSystem:generatePlanetaryFeatures(planet, rng)
     -- Generate moons
     local numMoons = rng:getInt(0, 3) --* Replace with config later
-    for i = 1, numMoons do
+    for _ = 1, numMoons do
         local moonSeed = rng:get64()
         local moon = CelestialObjects.Moon(moonSeed)
         Registry:attachEntity(planet, moon)
@@ -112,7 +110,7 @@ function UniverseGenerationSystem:generatePlanetaryFeatures(planet, rng)
 
     -- Generate asteroid rings
     local numAsteroidRings = rng:getInt(0, 1) --* Replace with config later
-    for i = 1, numAsteroidRings do
+    for _ = 1, numAsteroidRings do
         local ringSeed = rng:get64()
         local asteroidRing = CelestialObjects.AsteroidRing(ringSeed)
         local asteroidRingRNG = RNG.Create(ringSeed)
@@ -120,7 +118,7 @@ function UniverseGenerationSystem:generatePlanetaryFeatures(planet, rng)
 
         -- Add individual asteroids to the belt
         local numAsteroids = asteroidRingRNG:getInt(5, 10) --* Replace with config later
-        for j = 1, numAsteroids do
+        for _ = 1, numAsteroids do
             local asteroidSeed = asteroidRingRNG:get64()
             local asteroid = CelestialObjects.Asteroid(asteroidSeed)
             Registry:attachEntity(asteroidRing, asteroid)
@@ -134,7 +132,7 @@ end
 function UniverseGenerationSystem:generateConstructs(starSystem, rng)
     -- Generate space stations
     local numSpaceStations = rng:getInt(0, 3) --* Replace with config later
-    for i = 1, numSpaceStations do
+    for _ = 1, numSpaceStations do
         local spaceStationSeed = rng:get64()
         local spaceStation = CelestialObjects.SpaceStation(spaceStationSeed)
         Registry:attachEntity(starSystem, spaceStation)
@@ -142,7 +140,7 @@ function UniverseGenerationSystem:generateConstructs(starSystem, rng)
 
     -- Generate spaceships
     local numSpaceships = rng:getInt(0, 5) --* Replace with config later
-    for i = 1, numSpaceships do
+    for _ = 1, numSpaceships do
         local spaceshipSeed = rng:get64()
         local spaceship = CelestialObjects.Spaceship(spaceshipSeed)
         Registry:attachEntity(starSystem, spaceship)

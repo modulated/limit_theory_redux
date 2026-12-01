@@ -12,7 +12,7 @@ end)
 
 function Repeat:getName() return self.name end
 
-function Repeat:onUpdate(npc, ctx, dt)
+function Repeat:onUpdate(npc, ctx, _dt)
     local actions = self.make(npc, ctx)
     if not actions or #actions == 0 then
         self:finish(npc)

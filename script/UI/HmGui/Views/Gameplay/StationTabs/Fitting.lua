@@ -28,7 +28,7 @@ local KIND_COLOR = { weapon = C.AMBER, tool = C.ORE, module = C.CYAN }
 local KIND_LETTER = { weapon = "W", tool = "T", module = "M" }
 local SIZE_ORDER = { sm = 1, m = 2, l = 3, xl = 4 }
 
-function StationTabs.fitting(station, W, H)
+function StationTabs.fitting(_station, W, H)
     local st = state.fitting
     local g = game()
     local key = stationKey()

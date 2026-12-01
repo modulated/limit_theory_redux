@@ -2,16 +2,12 @@
 local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 -- ships
-local ShipWarps    = require('Shared.Gen.ShipLib.ShipWarps')
 local ShipDetail   = require('Shared.Gen.ShipLib.ShipDetail')
 local ShipHull     = require('Shared.Gen.ShipLib.ShipCapitalHull')
 local ShipCockpit  = require('Shared.Gen.ShipLib.ShipCapitalCockpit')
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil    = require('Shared.Gen.MathUtil')
-local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipCapital = {}
 
@@ -59,7 +55,7 @@ function ShipCapital.Sausage(rng, hull)
     -- base segments
     local segments = rng:getInt(minSegments, maxSegments)
     shape:add(ShipHull.Hull(rng))
-    for i = 1, segments - 1 do
+    for _ = 1, segments - 1 do
         local seg = ShipHull.Hull(rng, hull)
 
         local overlap = rng:chance(0.5)
@@ -97,7 +93,7 @@ function ShipCapital.Sausage(rng, hull)
     return shape:finalize()
 end
 
-function ShipCapital.Top(rng)
+function ShipCapital.Top(_rng)
     local shape = BasicShapes.Box(0)
 
     -- base

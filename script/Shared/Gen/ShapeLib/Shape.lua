@@ -18,7 +18,7 @@ Shape.__index  = Shape
 -- verts: list of Vec3d
 -- polys: list of int indicies, of variable size
 setmetatable(Shape, {
-    __call = function(T)
+    __call = function(_T)
         return setmetatable({
             verts = {},
             polys = {}
@@ -650,7 +650,7 @@ function Shape:intersectRay(rayOrigin, rayDir)
     return intersection
 end
 
-function Shape:checkRayIntersectTri(rayOrigin, rayDir, tri, oldT)
+function Shape:checkRayIntersectTri(rayOrigin, rayDir, tri, _oldT)
     local p0 = self.verts[tri[1] + 1]
     local p1 = self.verts[tri[2] + 1]
     local p2 = self.verts[tri[3] + 1]

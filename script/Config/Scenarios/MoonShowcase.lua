@@ -39,7 +39,7 @@ return {
         { keys = "B", action = "New moon" },
     },
 
-    overlayLines = function(game)
+    overlayLines = function(_game)
         return {
             "Moon Showcase",
             "B: new moon    C: camera / fly    Right mouse: orbit    Wheel: zoom",

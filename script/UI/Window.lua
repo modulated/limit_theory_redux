@@ -1,4 +1,3 @@
-local Bindings = require('UI.Bindings')
 local Button   = require('UI.Button')
 local DrawEx   = require('UI.DrawEx')
 local Panel    = require('UI.Panel')
@@ -62,7 +61,7 @@ function Window:onLayoutPos(px, py, psx, psy)
     end
 end
 
-function Window:onDraw(focus, active)
+function Window:onDraw(_focus, _active)
     -- Full window background
     local x, y, sx, sy = self:getRectGlobal()
     DrawEx.Panel(x, y, sx, sy, Config.ui.color.windowBackground, 0.8)
@@ -84,7 +83,7 @@ end
 function Window:setCloseButton(enabled)
     if enabled then
         if not self.closeBtn then
-            self.closeBtn = Button('x', function(button) self:cancel() end)
+            self.closeBtn = Button('x', function(_button) self:cancel() end)
             self:add(self.closeBtn)
         end
     else

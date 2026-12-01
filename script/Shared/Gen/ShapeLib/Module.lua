@@ -1,14 +1,11 @@
 -- objects
 local Joint       = require('Shared.Gen.ShapeLib.Joint')
 local Shape       = require('Shared.Gen.ShapeLib.Shape')
-local Style       = require('Shared.Gen.ShapeLib.Style')
 -- shapes
-local BasicShapes = require('Shared.Gen.ShapeLib.BasicShapes')
 local Cluster     = require('Shared.Gen.ShapeLib.Cluster')
 -- warps
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local Parametric = require('Shared.Gen.ShapeLib.Parametric')
 
 local Module     = {}
 
@@ -57,7 +54,7 @@ function Module.Core(style)
     local numRings = style.rng:getInt(1, 7)
     local ringRadius = style.rng:getExp() * 10.0 + 3.0
     local ring = Cluster.GenerateRing(style, ringRadius, true)
-    for i = 0, numRings do
+    for _ = 0, numRings do
         shape:add(
             ring:clone()
             :rotate(style.rng:getAngle(), style.rng:getAngle(), style.rng:getAngle())

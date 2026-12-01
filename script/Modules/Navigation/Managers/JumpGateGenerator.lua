@@ -1,5 +1,4 @@
 local Registry = require("Core.ECS.Registry")
-local Materials = require("Shared.Registries.Materials")
 local PhysicsComponents = require("Modules.Physics.Components")
 local SpatialComponents = require("Modules.Spatial.Components")
 local NavigationComponents = require("Modules.Navigation.Components")

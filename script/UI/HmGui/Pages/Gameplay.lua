@@ -4,7 +4,6 @@ local Gameplay = UICore.Page {
 }
 
 ---@type UIRouter
-local UIRouter = require("UI.HmGui.UICore.UIRouter")
 ---@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 local CoreComponents = require("Modules.Core.Components")
@@ -41,7 +40,7 @@ function Gameplay:onInput() end
 
 -- Checked every frame rather than latched: the player's ship can be replaced
 -- by a new one while the page stays open.
-function Gameplay:onUpdate(dt)
+function Gameplay:onUpdate(_dt)
     local destroyed = isPlayerShipDestroyed()
     if destroyed and not deathTextVisible then
         -- Visible and not grabbed: a locked cursor can't reach the button

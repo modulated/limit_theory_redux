@@ -90,6 +90,6 @@ function Settings.set(key, value)
     self.value = value
 end
 
-setmetatable(Settings, { __index = function(t, k) return Settings.get(k) end })
+setmetatable(Settings, { __index = function(_t, k) return Settings.get(k) end })
 
 return Settings

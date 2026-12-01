@@ -1,19 +1,11 @@
 -- objects
-local Joint        = require('Shared.Gen.ShapeLib.Joint')
-local JointField   = require('Shared.Gen.ShapeLib.JointField')
 local Shape        = require('Shared.Gen.ShapeLib.Shape')
-local Style        = require('Shared.Gen.ShapeLib.Style')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local Cluster      = require('Shared.Gen.ShapeLib.Cluster')
-local Scaffolding  = require('Shared.Gen.ShapeLib.Scaffolding')
-local Module       = require('Shared.Gen.ShapeLib.Module')
 local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 -- local ShipWarps    = require('Shared.Gen.ShipWarps')
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil    = require('Shared.Gen.MathUtil')
-local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipFighter = {}
 
@@ -285,7 +277,7 @@ function ShipFighter.WingMounts(rng, bodyAABB, res)
     return mount
 end
 
-function ShipFighter.HullStandard(rng, hull)
+function ShipFighter.HullStandard(rng, _hull)
     -- settings
     local length, cxy, r, res
     if Settings.get('genship.override') then
@@ -345,7 +337,7 @@ function ShipFighter.HullStandard(rng, hull)
     return shape
 end
 
-function ShipFighter.HullSurreal(rng, hull, res)
+function ShipFighter.HullSurreal(rng, _hull, res)
     local shape
 
     local hullSize
@@ -430,7 +422,7 @@ function ShipFighter.WingsSurreal(rng, bodyAABB, ship)
         n = rng:getInt(1, 5)
     end
 
-    for i = 1, n do
+    for _ = 1, n do
         -- wing shape type
         local baseWing
 
@@ -578,7 +570,7 @@ function ShipFighter.WingsStandard(rng, bodyAABB)
         n = rng:getUniformRange(1, 3)
     end
 
-    for i = 1, n do
+    for _ = 1, n do
         local wing1 = BasicShapes.Box(0)
 
         local l, w, point
@@ -691,7 +683,7 @@ function ShipFighter.WingsTie(rng)
         ndist:add(3, 0.20)
         ndist:add(10, 0.10)
         local n = ndist:sample(rng)
-        for i = 0, n do
+        for _ = 0, n do
             local ind = rng:getInt(1, #wing.polys)
             local length = 0.5
             local norm = wing:getFaceNormal(wing.polys[ind])

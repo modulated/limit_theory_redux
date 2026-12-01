@@ -4,7 +4,7 @@ local Icon = Class("Icon", function(self, onDraw)
     self:setOnDraw(onDraw)
 end)
 
-local defaultOnDraw = function(self, focus, active) end
+local defaultOnDraw = function(self, _focus, _active) end
 
 function Icon:setOnDraw(onDraw)
     onDraw = onDraw or defaultOnDraw

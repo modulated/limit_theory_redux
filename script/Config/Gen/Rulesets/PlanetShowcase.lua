@@ -1,5 +1,4 @@
 local OreData = require("Shared.Data.OreData")
-local Items = require("Shared.Registries.Items")
 
 --- PlanetShowcase: one planet to look at, different per seed (the Planet
 --- Showcase scenario; was the PlanetTest state). One star, one planet of a

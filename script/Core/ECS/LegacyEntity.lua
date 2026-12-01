@@ -32,7 +32,7 @@ end
 
 function Entity:send(event)
     if self.handlers[event.type] then
-        for i, v in ipairs(self.handlers[event.type]) do
+        for _, v in ipairs(self.handlers[event.type]) do
             --if event.type == OldEvent.Debug then
             --Log.Debug("Entity:send() - '%s' eventType = %s, context = %s", self:getName(), event.type, event.context)
             --end

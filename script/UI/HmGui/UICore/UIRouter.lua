@@ -130,7 +130,7 @@ end
 ---@return table<string>
 function UIRouter:getAvailablePages()
     local pageNames = {}
-    for name, page in pairs(self.pages) do
+    for name, _ in pairs(self.pages) do
         table.insert(pageNames, name)
     end
     return pageNames

@@ -33,7 +33,7 @@ function Escort:onUpdatePassive(npc, ctx, dt)
     end
 end
 
-function Escort:onUpdate(npc, ctx, dt)
+function Escort:onUpdate(npc, ctx, _dt)
     if not ctx:isGuarding(self.charge) then
         self:finish(npc)
         return

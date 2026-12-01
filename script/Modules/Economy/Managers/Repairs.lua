@@ -45,7 +45,7 @@ function Repairs:quote(station, points)
                   dearPerPoint = dearPerPoint }
     local stock = stockOf(station)
     local def = Repairs.platingItem()
-    if stock and def and c.hullPerPlating > 0 and points > 0 then
+    if station and stock and def and c.hullPerPlating > 0 and points > 0 then
         local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
         local credit = stock.platingCredit or 0
         local reach = credit + stock:count(def.id) * c.hullPerPlating

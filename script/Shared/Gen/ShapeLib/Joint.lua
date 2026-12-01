@@ -1,4 +1,3 @@
-local MathUtil = require('Shared.Gen.MathUtil')
 
 local Joint = {}
 Joint.__index = Joint

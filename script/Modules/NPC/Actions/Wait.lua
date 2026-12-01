@@ -9,11 +9,11 @@ end)
 
 function Wait:getName() return self.name end
 
-function Wait:onStart(npc, ctx)
+function Wait:onStart(_npc, _ctx)
     self.left = self.duration
 end
 
-function Wait:onUpdate(npc, ctx, dt)
+function Wait:onUpdate(npc, _ctx, dt)
     npc.pilot:clearGoal()
     self.left = self.left - dt
     if self.left <= 0 then self:finish(npc) end

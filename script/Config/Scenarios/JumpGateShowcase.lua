@@ -28,7 +28,7 @@ return {
         spawnGate(game)
     end,
 
-    overlayLines = function(game)
+    overlayLines = function(_game)
         return {
             "Jump Gate Showcase",
             "C: camera / fly    Right mouse: orbit    Wheel: zoom",

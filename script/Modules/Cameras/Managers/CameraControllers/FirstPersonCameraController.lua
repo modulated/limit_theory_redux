@@ -77,8 +77,8 @@ function FirstPersonCameraController:setFollowRotation(follow)
     self.followRotation = follow
 end
 
----@param dt number
-function FirstPersonCameraController:onInput(dt)
+---@param _dt number
+function FirstPersonCameraController:onInput(_dt)
     -- No mouse input here — ship rotation is handled by ShipFlightSystem.
     -- This controller purely follows the ship's rigid body transform.
 end
@@ -90,8 +90,8 @@ function FirstPersonCameraController:onPreRender(dt)
 end
 
 ---Update camera position to follow target's rigid body transform directly
----@param dt number Delta time
-function FirstPersonCameraController:updateCameraPosition(dt)
+---@param _dt number Delta time
+function FirstPersonCameraController:updateCameraPosition(_dt)
     if not self.target then return end
 
     local rbCmp = self.target:get(PhysicsComponents.RigidBody)

@@ -8,11 +8,11 @@ Label.name = 'Label'
 Label:setStretch(0.0, 0.0)
 Label:setAlign(0.0, 0.5)
 
-function Label:onUpdate(state)
+function Label:onUpdate(_state)
     if self.pollFn then self:setText(self.pollFn()) end
 end
 
-function Label:onDraw(focus, active)
+function Label:onDraw(_focus, _active)
     self:drawText(self.font, self.text, self.bound, self.fontColor)
 end
 

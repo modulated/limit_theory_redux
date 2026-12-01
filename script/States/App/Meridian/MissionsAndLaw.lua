@@ -163,8 +163,8 @@ end
 
 --- Each step: the escorted traders' pace (the escort's speed while close,
 --- waiting while not), the ambushes on their way, and how they end.
----@param dt number
-function Meridian:updateEscorts(dt)
+---@param _dt number
+function Meridian:updateEscorts(_dt)
     local ec = Config.game.contracts.escort
     for _, k in ipairs(ContractBoard.contracts) do
         local record = k.record

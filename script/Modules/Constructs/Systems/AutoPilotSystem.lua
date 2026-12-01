@@ -110,11 +110,11 @@ end
 --- `targetEntity` based on the shortest fitted weapon's effective range
 --- (62% of max range so all mounted guns stay comfortably on target), clamped
 --- safely clear of the target's hull.
----@param shipEntity Entity
+---@param _shipEntity Entity
 ---@param targetEntity Entity|nil
 ---@param battery table|nil WeaponBattery
 ---@return number
-function AutoPilotSystem:optimalOrbitRange(shipEntity, targetEntity, battery)
+function AutoPilotSystem:optimalOrbitRange(_shipEntity, targetEntity, battery)
     local targetRadius = 0
     if targetEntity and targetEntity:isValid() then
         local tRbCmp = targetEntity:get(PhysicsComponents.RigidBody)

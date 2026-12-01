@@ -37,7 +37,7 @@ local function fenceSell(itemId, price, contraband, key, now)
         PlayerWallet.format(credits)))
 end
 
-function StationTabs.fence(station, W, H)
+function StationTabs.fence(_station, W, H)
     local g = game()
     local cfgH = Config.game.hideouts
     local key = stationKey()

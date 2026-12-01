@@ -23,10 +23,8 @@ local PhysicsComponents   = require("Modules.Physics.Components")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
 local CoreComponents      = require('Modules.Core.Components')
 local RenderComp          = require("Modules.Rendering.Components").Render
-local CameraDataComponent = require('Modules.Cameras.Components.CameraDataComponent')
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
-local Entity              = require("Core.ECS.Entity")
 local DrawEx              = require("UI.DrawEx")
 
 -- New camera system
@@ -35,7 +33,6 @@ local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 ---! still using legacy
 local Primitive           = require("Shared.Gen.Primitive")
 local GenUtil             = require("Core.ECS.Mesh.Util.GenUtil")
-local Material            = require("Render.LegacyMaterial")
 local Generator           = require("Shared.Generation.Generator")
 local Starfield           = require("Shared.Generation.Starfield")
 
@@ -463,7 +460,7 @@ function PlanetScene:updateCameraZoomLimitsForFocus()
 end
 
 -- NEW: Update orbit camera position based on angle, pitch, radius
-function PlanetScene:updateOrbitCamera(dt)
+function PlanetScene:updateOrbitCamera(_dt)
     -- Get focus position
     local targetPos = self.planetPos
     if self.focusEntity then
@@ -807,7 +804,7 @@ function PlanetScene:animateCameraToTarget(targetEntity, targetPos, distance, fo
     print("Target angle:", math.deg(targetAngle), "pitch:", math.deg(targetPitch), "radius:", distance)
 end
 
-function PlanetScene:onStateInput(data)
+function PlanetScene:onStateInput(_data)
     local mouseState = Input:mouse()
     local scrollState = mouseState:scroll()
 

@@ -100,8 +100,8 @@ end
 --- Per-frame hook: sample on a fixed interval (cheap otherwise).
 --- Uses wall-clock time (Engine:getTime) - sim dt can be 0 (paused/
 --- frame-locked states) and must not stall the census.
----@param dt number|table (ignored; kept for call-site compatibility)
-function MemoryReporter.update(dt)
+---@param _dt number|table (ignored; kept for call-site compatibility)
+function MemoryReporter.update(_dt)
     if not (Config.game.debug and Config.game.debug.memoryReport) then return end
     local now = Engine:getTime()
     if now - lastSample < SAMPLE_INTERVAL then return end

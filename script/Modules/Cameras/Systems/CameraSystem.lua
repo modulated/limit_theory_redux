@@ -1,5 +1,4 @@
 local Registry = require("Core.ECS.Registry")
-local DeltaTimer = require("Shared.Tools.DeltaTimer")
 
 local Camera = require("Modules.Cameras.Components")
 

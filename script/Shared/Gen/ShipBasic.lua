@@ -2,15 +2,10 @@
 local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 -- ships
-local ShipWarps    = require('Shared.Gen.ShipLib.ShipWarps')
-local ShipDetail   = require('Shared.Gen.ShipLib.ShipDetail')
 local ShipHull     = require('Shared.Gen.ShipLib.ShipBasicHull')
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil   = require('Shared.Gen.MathUtil')
-local Parametric = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipBasic  = {}
 

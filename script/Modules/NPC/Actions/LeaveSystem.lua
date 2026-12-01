@@ -11,7 +11,7 @@ function LeaveSystem:getName()
     return "Leaving for " .. self.gate.destination.name
 end
 
-function LeaveSystem:onUpdate(npc, ctx, dt)
+function LeaveSystem:onUpdate(npc, ctx, _dt)
     npc.pilot:setGoal(self.gate.position, self.gate.radius * 0.5)
     if ctx:distance(npc, self.gate.position) <= self.gate.radius * 0.8 then
         npc.pilot.leaving = true

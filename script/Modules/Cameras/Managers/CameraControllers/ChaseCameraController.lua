@@ -70,7 +70,7 @@ function ChaseCameraController:modRadius(scrollDelta)
     self.radiusT = Math.Clamp(self.radiusT * factor, self.minRadius, self.maxRadius)
 end
 
-function ChaseCameraController:onInput(dt)
+function ChaseCameraController:onInput(_dt)
     if not self.enabled or not Window:isFocused() then return end
 
     -- Zoom with mouse wheel (not over a panel)

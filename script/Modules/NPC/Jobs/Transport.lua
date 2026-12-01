@@ -21,7 +21,7 @@ local SCAN_INTERVAL = 0.5
 ---@class NpcBuyListings: NpcAction
 local BuyListings = Subclass("NpcBuyListings", Action, function(self, dock) self.dock = dock end)
 function BuyListings:getName() return "Trading" end
-function BuyListings:onUpdate(npc, ctx, dt)
+function BuyListings:onUpdate(npc, _ctx, _dt)
     local dock = self.dock
     if dock and dock.entity:isValid() and npc.pilot.docked == dock then
         local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
@@ -41,7 +41,7 @@ local LoadCargo = Subclass("NpcLoadCargo", Action, function(self, dock, order)
     self.order = order
 end)
 function LoadCargo:getName() return "Loading cargo" end
-function LoadCargo:onUpdate(npc, ctx, dt)
+function LoadCargo:onUpdate(npc, _ctx, _dt)
     local dock, order = self.dock, self.order
     if dock and order and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock then
         local Economy = require("Modules.Economy.Components")
@@ -72,7 +72,7 @@ local DeliverCargo = Subclass("NpcDeliverCargo", Action, function(self, dock, or
     self.order = order
 end)
 function DeliverCargo:getName() return "Unloading cargo" end
-function DeliverCargo:onUpdate(npc, ctx, dt)
+function DeliverCargo:onUpdate(npc, _ctx, _dt)
     local dock, order = self.dock, self.order
     if dock and order and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock and npc.manifest then
         local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
@@ -108,7 +108,7 @@ end
 ---@class NpcUnloadParts: NpcAction
 local UnloadParts = Subclass("NpcUnloadParts", Action, function(self, dock) self.dock = dock end)
 function UnloadParts:getName() return "Unloading" end
-function UnloadParts:onUpdate(npc, ctx, dt)
+function UnloadParts:onUpdate(npc, _ctx, _dt)
     local dock = self.dock
     if dock and dock.entity:isValid() and npc.pilot.docked == dock and npc.manifest then
         local Manifests = require("Modules.Economy.Managers.Manifests")
@@ -121,7 +121,7 @@ end
 
 function Transport:getName() return self.name end
 
-function Transport:onStart(npc, ctx)
+function Transport:onStart(_npc, _ctx)
     self.next = 1
     self.scan = 0
 end
@@ -142,7 +142,7 @@ function Transport:onUpdatePassive(npc, ctx, dt)
     end
 end
 
-function Transport:onUpdate(npc, ctx, dt)
+function Transport:onUpdate(npc, ctx, _dt)
     local stop = self.stops[self.next]
     if stop then
         self.next = self.next + 1

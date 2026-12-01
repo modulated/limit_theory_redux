@@ -1,6 +1,5 @@
 local Items = require("Shared.Registries.Items")
 local Economy = require("Modules.Economy.Components")
-local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 
 --- A station's own side of the economy: what it holds, what it thinks things
 --- are worth, what it is short of and what arrives from off screen.

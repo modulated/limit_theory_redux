@@ -57,8 +57,8 @@ function TypeT:ensureMeta()
         self.metatable = {}
         self.metatable.__index = {
             getType = function() return self end,
-            hasField = function(e, name) return self.fieldTable[name] ~= nil end,
-            hasMethod = function(e, name) return self.methods[name] ~= nil end,
+            hasField = function(_e, name) return self.fieldTable[name] ~= nil end,
+            hasMethod = function(_e, name) return self.methods[name] ~= nil end,
         }
 
         self.metatable.__pairs = function(table)

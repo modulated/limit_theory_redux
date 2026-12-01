@@ -71,7 +71,7 @@ function Widget:dragBegin(state)
     self:onDragBegin(state)
 end
 
-function Widget:onDragBegin(state)
+function Widget:onDragBegin(_state)
 end
 
 function Widget:drag(state)
@@ -104,14 +104,14 @@ function Widget:dragEnd(state)
     state.dragDuration  = nil
 end
 
-function Widget:onDragEnd(state)
+function Widget:onDragEnd(_state)
 end
 
 function Widget:click(state)
     self:onClick(state)
 end
 
-function Widget:onClick(state)
+function Widget:onClick(_state)
 end
 
 function Widget:inputFocused(state)
@@ -122,14 +122,14 @@ function Widget:input(state)
     self:onInput(state)
 end
 
-function Widget:onInput(state)
+function Widget:onInput(_state)
 end
 
 function Widget:update(state)
     self:onUpdate(state)
 end
 
-function Widget:onUpdate(state)
+function Widget:onUpdate(_state)
 end
 
 function Widget:layoutSize()
@@ -178,14 +178,14 @@ function Widget:draw(focus, active)
     self:onDraw(focus, active)
 end
 
-function Widget:onDraw(focus, active)
+function Widget:onDraw(_focus, _active)
 end
 
 function Widget:drawDebug(focus, active)
     self:onDrawDebug(focus, active)
 end
 
-function Widget:onDrawDebug(focus, active)
+function Widget:onDrawDebug(_focus, _active)
     local x, y, sx, sy = self:getRectGlobal()
     UI.DrawEx.SimpleRect(x, y, sx, sy, Config.ui.color.debugRect)
 end
@@ -293,7 +293,7 @@ end
 
 function Widget:findInHierarchy(predicate, filter)
     -- NOTE : Breadth first search
-    filter = filter or function(w) return true end
+    filter = filter or function(_w) return true end
 
     local i, queue = 1, List({ self })
     while i <= #queue do
@@ -315,7 +315,7 @@ end
 
 function Widget:findAllInHierarchy(predicate, filter)
     -- NOTE : Breadth first search
-    filter = filter or function(w) return true end
+    filter = filter or function(_w) return true end
 
     local results = List()
     local i, queue = 1, List({ self })
@@ -474,7 +474,7 @@ function Widget:isParentOfOrSelf(widget)
     return false
 end
 
-function Widget:setDebug(debug)
+function Widget:setDebug(_debug)
     self.debug = true
     return self
 end

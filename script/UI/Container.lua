@@ -153,7 +153,7 @@ function Container:drawDebug(focus, active)
     end
 end
 
-function Container:onDrawDebug(focus, active)
+function Container:onDrawDebug(_focus, _active)
     local x, y, sx, sy = self:getRectGlobal()
     DrawEx.SimpleRect(x, y, sx, sy, Config.ui.color.debugRect)
     if self.padSumX > 0 or self.padSumY > 0 then

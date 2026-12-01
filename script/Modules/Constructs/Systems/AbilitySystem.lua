@@ -87,7 +87,7 @@ end
 
 --- Survey scanner: reads the rock in reach, and says what is in it. It reads
 --- further than the laser cuts, and what it reads stays known.
-HANDLERS.surveyScan = function(ship, fitting, game)
+HANDLERS.surveyScan = function(_ship, fitting, game)
     local reach = fitting.ability.magnitude or 2.5
     local info = game.mineableRock and game:mineableRock(true, reach) or nil
     if not info then return false, "nothing in scanner range" end

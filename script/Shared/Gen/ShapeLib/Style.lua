@@ -1,8 +1,6 @@
 -- objects
-local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 local Parametric   = require('Shared.Gen.ShapeLib.Parametric')
 local Scaffolding  = require('Shared.Gen.ShapeLib.Scaffolding')
 -- warps
@@ -16,7 +14,7 @@ Style.__index = Style
 -- favoredWarps: list of Shape member function*s for warps
 -- rng: cached RNG
 setmetatable(Style, {
-    __call = function(T)
+    __call = function(_T)
         return setmetatable({
             favoredShapes         = {},
             favoredWarps          = {},

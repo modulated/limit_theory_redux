@@ -29,13 +29,13 @@ function MainView:onInput()
     end
 end
 
-function MainView:onUpdate(dt) end
+function MainView:onUpdate(_dt) end
 
-function MainView:onViewOpen(isPageOpen)
+function MainView:onViewOpen(_isPageOpen)
     lastMoved = TimeStamp.Now()
 end
 
-function MainView:onViewClose(isPageClose) end
+function MainView:onViewClose(_isPageClose) end
 
 -- The idle screensaver view, on demand (it also opens after `timeTillBackground`
 -- seconds without mouse movement).

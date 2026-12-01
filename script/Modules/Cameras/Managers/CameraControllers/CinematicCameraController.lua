@@ -172,8 +172,8 @@ function CinematicCameraController:updateCameraTransform(dt)
 end
 
 ---Empty input handler (no input processing for cinematic camera)
----@param dt number Delta time in seconds
-function CinematicCameraController:onInput(dt)
+---@param _dt number Delta time in seconds
+function CinematicCameraController:onInput(_dt)
     -- Cinematic camera ignores all input
 end
 

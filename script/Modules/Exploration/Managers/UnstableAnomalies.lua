@@ -70,7 +70,7 @@ local function drawBillboard(pass, eye, wx, wy, wz, r, g, b, alpha, size)
 end
 
 local function makeVortexRenderer(anom)
-    return function(entity, blendMode)
+    return function(_entity, blendMode)
         if blendMode ~= BlendMode.Additive then return end
         if anom.collapsed then return end
         ensureShaders()

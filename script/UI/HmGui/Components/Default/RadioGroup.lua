@@ -88,7 +88,7 @@ function RadioGroup:new(args)
             }
         },
         sound = args.sound,
-        callback = args.callback or function(selectedIndex)
+        callback = args.callback or function(_selectedIndex)
             Log.Warn("undefined radio group callback function: " .. args.selections)
         end
     }

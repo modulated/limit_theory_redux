@@ -1,11 +1,7 @@
 -- objects
-local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
-local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil = require('Shared.Gen.MathUtil')
 
 Settings.addFloat('genship.global.curveZ', 'Curve Z', 0.0, -3.0, 3.0)
 Settings.addFloat('genship.global.curveY', 'Curve Y', 0.0, -3.0, 3.0)

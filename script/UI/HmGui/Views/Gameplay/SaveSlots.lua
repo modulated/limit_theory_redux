@@ -15,8 +15,8 @@ local SaveGame = require("Shared.Save.SaveGame")
 -- the quicksave can (it is what F4 writes and Ctrl+F4 reads).
 
 function SaveSlots:onInput() end
-function SaveSlots:onUpdate(dt) end
-function SaveSlots:onViewOpen(isPageOpen) SaveGame.invalidate() end
+function SaveSlots:onUpdate(_dt) end
+function SaveSlots:onViewOpen(_isPageOpen) SaveGame.invalidate() end
 
 local WHITE = Color(1.00, 1.00, 1.00, 1.00)
 local GREY = Color(0.75, 0.77, 0.80, 1.00)

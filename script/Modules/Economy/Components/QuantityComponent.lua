@@ -26,7 +26,7 @@ end
 ---@return integer availableQuantity
 function QuantityComponent:getAvailableQuantity()
     local availableQuantity = self.quantity
-    for owner, lockedQuantity in pairs(self.lockedQuantity) do
+    for _, lockedQuantity in pairs(self.lockedQuantity) do
         availableQuantity = availableQuantity - lockedQuantity
     end
     return availableQuantity

@@ -12,7 +12,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 ---@class NpcSellCargo: NpcAction
 local SellCargo = Subclass("NpcSellCargo", Action, function(self) end)
 function SellCargo:getName() return "Selling" end
-function SellCargo:onUpdate(npc, ctx, dt)
+function SellCargo:onUpdate(npc, _ctx, _dt)
     local units = npc.cargo.count or 0
     local left = 0
     if units > 0 then
@@ -42,10 +42,10 @@ end
 --- the other haulers. Ends when there is nothing left to mine.
 local SCAN_INTERVAL = 0.5
 
----@param npc table
----@param ctx table NpcSystem
+---@param _npc table
+---@param _ctx table NpcSystem
 ---@return NpcAction|nil
-return function(npc, ctx)
+return function(_npc, _ctx)
     local job = Actions.Repeat(function(miner, system)
         -- Let go of the last rock; take the nearest free one with ore
         if miner.rock and miner.rock.claimed == miner then miner.rock.claimed = nil end

@@ -258,7 +258,7 @@ function Shape:tessellate(n)
         return self
     end
 
-    for j = 1, n do -- # of tessellations
+    for _ = 1, n do -- # of tessellations
         -- triangulates any polys of degree > 4
         -- (leaves tris & quads alone till next step)
         for i = 1, #self.polys do

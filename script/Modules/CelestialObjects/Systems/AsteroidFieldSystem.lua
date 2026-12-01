@@ -134,7 +134,7 @@ end
 ---@return integer|nil idx, number farthestDistSq
 local function findFarthestSpawned(asteroids, beltPosX, beltPosY, beltPosZ, refX, refY, refZ, spawned)
     local farthestIdx, farthestDistSq = nil, -1
-    for idx, entity in pairs(spawned) do
+    for idx, _ in pairs(spawned) do
         local a = asteroids[idx]
         if a then
             local dx = beltPosX + a.px - refX
@@ -401,8 +401,8 @@ end
 --- Clean up all spawned entities (on regenerate, etc.)
 ---@param physicsWorld Physics
 function AsteroidFieldSystem:cleanup(physicsWorld)
-    for beltEntity, spawned in pairs(spawnedAsteroids) do
-        for idx, entity in pairs(spawned) do
+    for _, spawned in pairs(spawnedAsteroids) do
+        for _, entity in pairs(spawned) do
             local rbCmp = entity:get(PhysicsComponents.RigidBody)
             if rbCmp and rbCmp:getRigidBody() and physicsWorld then
                 physicsWorld:removeRigidBody(rbCmp:getRigidBody())

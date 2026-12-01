@@ -12,7 +12,7 @@ local MainView = require("UI.HmGui.Views.Example.Main")
 Example:addViewToPage(MainView)
 
 function Example:onInput() end
-function Example:onUpdate(dt) end
+function Example:onUpdate(_dt) end
 function Example:onPageOpen() end
 function Example:onPageClose() end
 

@@ -9,7 +9,7 @@ function GenUtil.FindMountPoint(mesh, bsp, rng, normal, facing, maxTries)
     --Log.Debug("@@@ GenUtil.FindMountPoint - radius = %s, center = %s", radius, center)
     local e2, e3 = Math.OrthoBasis(normal)
     local t = ffi.new('float[1]')
-    for i = 1, maxTries do
+    for _ = 1, maxTries do
         local ortho = rng:getDisc():scale(radius)
         local p1 = center + normal:scale(radius) + e2:scale(ortho.x) + e3:scale(ortho.y)
         local p2 = p1 - normal:scale(2.0 * radius)

@@ -564,7 +564,7 @@ end
 -- Each step: deadlines
 
 --- Returns what to tell the player: { text, color } each.
-function ContractBoard:update(game, dt)
+function ContractBoard:update(game, _dt)
     local out = {}
     local now = game.simTime or 0
     for i = #self.contracts, 1, -1 do
@@ -624,7 +624,7 @@ end
 --- Leaving a system: an escort under way there fails (its trader goes
 --- with the scene).
 ---@return table[] messages
-function ContractBoard:leaveSystem(game)
+function ContractBoard:leaveSystem(_game)
     local out = {}
     for i = #self.contracts, 1, -1 do
         local k = self.contracts[i]

@@ -22,7 +22,7 @@ Attack.isAttack = true
 
 function Attack:getName() return "Attacking" end
 
-function Attack:onStart(npc, ctx)
+function Attack:onStart(_npc, _ctx)
     self.timer = 0
     self.outOfReach = 0
 end

@@ -252,7 +252,7 @@ function RenderInfoOverlay:draw()
     Imm.Border(1, x0, y0, w, h, colors.border)
 
     local y = y0 + pad
-    for i, line in ipairs(self.lines) do
+    for _, line in ipairs(self.lines) do
         local text = line[1]
         if #text > maxChars then text = text:sub(1, maxChars - 1) .. "~" end
         if text ~= "" then self.font:draw(text, x0 + pad, y + self.textOff, colors[line[2]]) end

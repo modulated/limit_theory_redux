@@ -6,7 +6,6 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local Reputation = require("Modules.NPC.Reputation")
 local Factions = require("Modules.NPC.Factions")
-local Fittings = require("Shared.Registries.Fittings")
 local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 

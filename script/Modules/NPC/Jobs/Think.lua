@@ -39,7 +39,7 @@ end
 
 --- Pick a real profitable (or Attrition-urgent) cargo run between two stations
 --- in the current system. Returns `{ srcStop, dstStop, label }` or nil.
-local function pickTradeRoute(npc, ctx, docks)
+local function pickTradeRoute(_npc, ctx, docks)
     if #docks < 2 then return nil end
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local MarketSystem = require("Modules.Economy.Systems.MarketSystem")

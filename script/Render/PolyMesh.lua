@@ -309,7 +309,7 @@ function PolyMesh:getVertexCount()
     return #self.verts
 end
 
-function PolyMesh:tessellate(fn)
+function PolyMesh:tessellate(_fn)
     self:triangulateCentroid()
     local edgeMap = {}
     local vc = self:getVertexCount()

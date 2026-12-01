@@ -12,7 +12,7 @@ end)
 
 function MineAt:getName() return "Mining " .. self.rock.item end
 
-function MineAt:onStart(npc, ctx)
+function MineAt:onStart(_npc, ctx)
     self.timer = 0
     self.time = ctx.rng:getUniformRange(0, 30)
 end

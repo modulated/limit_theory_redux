@@ -1,7 +1,6 @@
 --[[
     Log required for "RequireAll", but shouldn't be in global space
 ]]
-local Log = require('Core.Util.Log')
 
 local requireAllCache = {}
 
@@ -11,7 +10,7 @@ function requireAll(path)
     if requireAllCache[path] then return requireAllCache[path] end
 
     return collectAllLuaFiles(path,
-        function(fileName, filePath) return require(filePath) end,
+        function(_fileName, filePath) return require(filePath) end,
         function(path, results) requireAllCache[path] = results end)
 end
 

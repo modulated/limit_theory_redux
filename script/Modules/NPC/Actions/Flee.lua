@@ -14,7 +14,7 @@ Flee.isFlee = true
 
 function Flee:getName() return "Fleeing" end
 
-function Flee:onStart(npc, ctx)
+function Flee:onStart(_npc, _ctx)
     self.left = self.duration
 end
 

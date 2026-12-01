@@ -110,3 +110,21 @@
 ---@field public getSize2 fun(self: Font, text: string): Vec2i
 ---@field public draw fun(self: Font, text: string, x: number, y: number, color: Color)
 ---@field public drawOutlined fun(self: Font, text: string, x: number, y: number, color: Color, outlineColor: Color)
+
+--------------------------------------------------------------------------------
+-- Imm (ffi_ext/Imm.lua)
+
+---@class Imm
+---@field public Rect fun(x: number, y: number, w: number, h: number, color: Color)
+---@field public Border fun(s: number, x: number, y: number, w: number, h: number, color: Color)
+---@field public Image fun(tex: Tex2D|TexView, sampler: Sampler|integer, x: number, y: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, color: Color)
+---@field public Icon fun(tex: Tex2D|TexView, sampler: Sampler|integer, x: number, y: number, w: number, h: number, color: Color)
+---@field public Shape fun(shape: Shape|integer, x: number, y: number, w: number, h: number, color: Color, a?: number, b?: number, c?: number, d?: number)
+---@field public Tri fun(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: Color)
+---@field public TriGlow fun(x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: Color, pad: number)
+---@field public Line fun(x1: number, y1: number, x2: number, y2: number, color: Color, width: number)
+---@field public LineGlow fun(x1: number, y1: number, x2: number, y2: number, color: Color, fade: boolean, pad: number)
+---@field public Point fun(x: number, y: number, size: number, color: Color)
+---@field public Box3 fun(b: Box3f|Box3d)
+---@field public Line3 fun(p1: Vec3f|Position, p2: Vec3f|Position, color: Color, width: number, depth?: boolean)
+---@field public Point3 fun(p: Vec3f|Position, color: Color, size: number, depth?: boolean)

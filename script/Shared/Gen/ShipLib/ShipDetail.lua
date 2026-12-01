@@ -1,22 +1,17 @@
 -- objects
-local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 require('Shared.Gen.ShapeLib.Warp')
 -- ships
-local ShipWarps  = require('Shared.Gen.ShipLib.ShipWarps')
 -- util
-local MathUtil   = require('Shared.Gen.MathUtil')
-local Parametric = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipDetail = {}
 
-function ShipDetail.Box(rng)
+function ShipDetail.Box(_rng)
     return BasicShapes.Box(0):scale(0.2, 0.6, 0.2)
 end
 
-function ShipDetail.Fin(rng)
+function ShipDetail.Fin(_rng)
 
 end
 
@@ -25,7 +20,7 @@ function ShipDetail.Plate(rng)
     shape:scale(1, 0.2, 1)
 
     local n = rng:getInt(1, 4)
-    for i = 1, n do
+    for _ = 1, n do
         local pi = shape:getPolyWithNormal(Vec3d(0, 0, rng:choose({ 1, -1 })))
         local scale = Vec3d(rng:getUniformRange(0.2, 1.4), 1, 1)
         local length = rng:getUniformRange(0.2, 2)
@@ -35,7 +30,7 @@ function ShipDetail.Plate(rng)
     return shape
 end
 
-function ShipDetail.AddDetail(shape, rng, symmetrical)
+function ShipDetail.AddDetail(shape, _rng, symmetrical)
     if symmetrical == nil then symmetrical = true end
     shape:center()
 

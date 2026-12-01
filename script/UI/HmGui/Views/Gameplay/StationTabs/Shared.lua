@@ -21,7 +21,7 @@ local Hulls = require("Shared.Registries.Hulls")
 local StationFrame = require("UI.HmGui.Views.Gameplay.StationFrame")
 local Sfx = require("Shared.Audio.Sfx")
 
-local C, F = StationFrame.C, StationFrame.F
+local C, _ = StationFrame.C, StationFrame.F
 local px = StationFrame.px
 
 local Shared = {

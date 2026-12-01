@@ -170,7 +170,7 @@ function FreeCameraController:setRollEnabled(enabled)
     self.allowRoll = enabled
 end
 
-function FreeCameraController:onPreRender(dt)
+function FreeCameraController:onPreRender(_dt)
 end
 
 return FreeCameraController

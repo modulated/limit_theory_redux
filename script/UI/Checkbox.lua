@@ -6,7 +6,7 @@ setmetatable(Checkbox, Widget)
 
 Checkbox.checked   = false
 Checkbox.getFn     = function() return false end
-Checkbox.setFn     = function(enabled) Log.Warn('Checkbox - setFn has not been assigned') end
+Checkbox.setFn     = function(_enabled) Log.Warn('Checkbox - setFn has not been assigned') end
 Checkbox.dimBox    = 14
 Checkbox.dimFill   = 6
 
@@ -16,17 +16,17 @@ Checkbox.focusable = true
 Checkbox.desiredSX = Checkbox.dimBox + Checkbox.padSumX
 Checkbox.desiredSY = Checkbox.dimBox + Checkbox.padSumY
 
-function Checkbox:onClick(state)
+function Checkbox:onClick(_state)
     self.setFn(not self.checked)
     self.checked = self.getFn()
 end
 
-function Checkbox:onUpdate(state)
+function Checkbox:onUpdate(_state)
     self.checked = self.getFn()
 end
 
 function Checkbox:onDraw(focus, active)
-    local x, y, sx, sy = self:getRectGlobal()
+    local x, y, _, sy = self:getRectGlobal()
 
     -- Background
     local boxX = x + self.padSumX / 2

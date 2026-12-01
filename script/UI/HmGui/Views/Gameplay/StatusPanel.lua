@@ -9,8 +9,6 @@
 -- The hull bar goes amber under half and red under a quarter. Hidden with
 -- the HUD, on the maps, docked and in the pause menu.
 
-local CoreComponents = require("Modules.Core.Components")
-local ConstructComponents = require("Modules.Constructs.Components")
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")

@@ -123,7 +123,7 @@ function Pulse.Render(projectiles, state)
     end
 end
 
-function Pulse.UpdatePrePhysics(system, projectiles, dt)
+function Pulse.UpdatePrePhysics(_system, projectiles, dt)
     Profiler.Begin('Pulse.UpdatePre')
     local t = 1.0 - exp(-dt)
     for i = #projectiles, 1, -1 do

@@ -1,6 +1,4 @@
-local Registry = require("Core.ECS.Registry")
 local SpaceStationEntity = require('Modules.Constructs.Entities.SpaceStationEntity')
-local StationComponents = require("Modules.Constructs.Components")
 local Physics = require("Modules.Physics.Components")
 
 -- Model Generator

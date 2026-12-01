@@ -86,7 +86,7 @@ end
 -------------------------------------------------------------------------------
 -- 2. INDUSTRIAL REFINERY (ore silos, fuel drums, glowing furnace core, gantry)
 -------------------------------------------------------------------------------
-local function buildRefinery(hull, glow, beacon, trim, rng)
+local function buildRefinery(hull, glow, beacon, trim, _rng)
     -- Heavy central industrial reactor spine
     hull:addBeveledBox({ 0, 0, 0 }, { 2.2, 6.2, 2.2 }, 0.45, { ao = 0.86 })
     -- Glowing molten smelter furnace core exposed in midship recesses
@@ -137,7 +137,7 @@ end
 -------------------------------------------------------------------------------
 -- 3. ORBITAL SHIPYARD / DRYDOCK (massive U-shaped construction gantry cradle)
 -------------------------------------------------------------------------------
-local function buildShipyard(hull, glow, beacon, trim, rng)
+local function buildShipyard(hull, glow, beacon, trim, _rng)
     -- Massive lower keel platform & modular parts hangars
     hull:addBeveledBox({ 0, -3.2, 0 }, { 4.4, 1.1, 8.6 }, 0.35, { ao = 0.84 })
     trim:addHullRibs({ 0, -2.05, 0 }, { 3.6, 0.16, 7.6 }, 5, { ao = 0.68 })
@@ -178,7 +178,7 @@ end
 -------------------------------------------------------------------------------
 -- 4. MODULAR FRONTIER / PLAYER OUTPOST (octagonal hub + 4 solar wings + dish)
 -------------------------------------------------------------------------------
-local function buildOutpost(hull, glow, beacon, trim, rng)
+local function buildOutpost(hull, glow, beacon, trim, _rng)
     -- Central octagonal operations hub
     hull:addPrism({ 0, 0, 0 }, 3.8, { radiusA = 3.2, radiusB = 3.2, sides = 8, axis = "y", ao = 0.92 })
     -- Recessed midship docking collar
@@ -215,7 +215,7 @@ end
 -------------------------------------------------------------------------------
 -- 5. PIRATE HIDEOUT (massive spiky outlaw dread-fortress, jagged crown & tusks)
 -------------------------------------------------------------------------------
-local function buildHideout(hull, glow, beacon, trim, rng)
+local function buildHideout(hull, glow, beacon, trim, _rng)
     -- Helper: chiseled 4-sided armored blade-spike from base point `p1` toward
     -- unit direction `(dx, dy, dz)` of length `len` and base half-widths `wx, wy`.
     local function addBladeSpike(builder, bx, by, bz, dx, dy, dz, len, wx, wy, ao)

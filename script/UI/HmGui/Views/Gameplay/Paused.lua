@@ -41,10 +41,10 @@ function Paused:onInput()
     end
 end
 
-function Paused:onUpdate(dt) end
+function Paused:onUpdate(_dt) end
 
 --- The menu opens on its first entry.
-function Paused:onViewOpen(isPageOpen)
+function Paused:onViewOpen(_isPageOpen)
     Paused.focus = 1
 end
 

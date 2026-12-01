@@ -25,7 +25,7 @@ return {
         game.scenarioData.fov = Config.render.camera.fov
     end,
 
-    onInput = function(game, dt)
+    onInput = function(game, _dt)
         for _, camera in ipairs(CAMERA_KEYS) do
             if Input:isPressed(camera.key) then
                 game.player:setMode(camera.mode)

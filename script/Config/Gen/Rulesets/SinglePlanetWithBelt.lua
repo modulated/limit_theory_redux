@@ -1,5 +1,4 @@
 local OreData = require("Shared.Data.OreData")
-local Items = require("Shared.Registries.Items")
 
 --- SinglePlanetWithBelt: a focused single-planet scene. One star, one
 --- rocky planet with an asteroid RING + BELT forced ON (Earth-sized body,

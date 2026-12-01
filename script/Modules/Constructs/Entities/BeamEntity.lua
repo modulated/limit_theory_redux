@@ -82,10 +82,10 @@ local function render(entity, blendMode)
 end
 
 ---@param seed integer
----@param meshes MeshWithMaterial[]|nil
+---@param _meshes MeshWithMaterial[]|nil
 ---@param config table
 ---@return Entity
-return function(seed, meshes, config)
+return function(seed, _meshes, config)
     config = config or {}
     local effect = config.effect
     assert(effect and effect.kind == Enums.Weapon.Effect.Beam,

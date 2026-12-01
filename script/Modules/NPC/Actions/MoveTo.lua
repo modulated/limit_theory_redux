@@ -11,7 +11,7 @@ end)
 
 function MoveTo:getName() return self.name end
 
-function MoveTo:onUpdate(npc, ctx, dt)
+function MoveTo:onUpdate(npc, ctx, _dt)
     local pos = ctx:positionOf(self.target)
     if not pos then
         self:finish(npc) -- the ship it was going to is gone

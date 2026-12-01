@@ -1,6 +1,6 @@
 -- Manages scale conversions and unit transformations for universe generation
 
----@class gameunit ---engine units (m)
+---@alias gameunit number ---engine units (m)
 
 ---@class UniverseScaleConfig
 local UniverseScaleConfig = {

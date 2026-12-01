@@ -12,7 +12,7 @@ end)
 
 function DockAt:getName() return "Docking" end
 
-function DockAt:onUpdate(npc, ctx, dt)
+function DockAt:onUpdate(npc, ctx, _dt)
     if not ctx:canDock(npc, self.dock) then
         self:finish(npc)
         return

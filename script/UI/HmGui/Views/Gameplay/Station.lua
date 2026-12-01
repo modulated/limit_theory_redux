@@ -4,21 +4,10 @@ local Station = UICore.View {
 }
 
 local Grid = UILayout.Grid
-local Items = require("Shared.Registries.Items")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
-local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
-local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
-local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
-local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
-local EconomyComponents = require("Modules.Economy.Components")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
-local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
-local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
-local Fittings = require("Shared.Registries.Fittings")
-local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
-local Hulls = require("Shared.Registries.Hulls")
 
 -- The screen the player sees while docked: what the station has and what it
 -- pays, what the hold is carrying, what its factory floor is making, and the
@@ -62,7 +51,7 @@ local BUTTON_BG = C.BG
 local BUTTON_HI = C.SELECT
 
 --- Column widths at the design size (1500 x 950), scaled to the window.
-local COL_ITEM, COL_NUM, COL_BUTTON = 260, 90, 54
+local _, _, COL_BUTTON = 260, 90, 54
 
 --- The screen grows with the window (it used to stop at 1920 px wide's
 --- size, and sat small in the middle of anything bigger): as big as fits
@@ -632,7 +621,7 @@ local function screen()
     })
 end
 
-function Station:onViewOpen(isPageOpen) end
+function Station:onViewOpen(_isPageOpen) end
 
 -- Rebuilt every frame: the stock, the prices and the hold all move while the
 -- screen is open (the station's factory floor is running), and the buttons

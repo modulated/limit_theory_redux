@@ -2,7 +2,6 @@ local Application      = require('States.Application')
 
 local InputTest        = Subclass("InputTest", Application)
 
-local Cache            = require("Render.Cache")
 local CameraManager    = require("Modules.Cameras.Managers.CameraManager")
 local CameraEntity     = require("Modules.Cameras.Entities").Camera
 local DeltaTimer       = require("Shared.Tools.DeltaTimer")
@@ -187,7 +186,7 @@ function InputTest:drawInputState()
     if #self.lastPressedMouseButtons == 0 then
         DrawEx.TextAdditive('Unageo-Medium', "(press any)", 10, recentMouseX, y, 200, lineHeight, 0.5, 0.5, 0.5, 0.7, 0.0, 0.5)
     else
-        for i, entry in ipairs(self.lastPressedMouseButtons) do
+        for _, entry in ipairs(self.lastPressedMouseButtons) do
             local age = self.time - entry.time
             local alpha = math.max(0.2, 1.0 - (age / self.keyHistoryDuration))
             DrawEx.TextAdditive('Unageo-Medium', entry.name, 10, recentMouseX, y, 80, lineHeight, 0.9, 0.7, 0.7, alpha, 0.0, 0.5)
@@ -214,7 +213,7 @@ function InputTest:drawInputState()
     if #self.lastPressedKbKeys == 0 then
         DrawEx.TextAdditive('Unageo-Medium', "(press any)", 10, recentKbX, y, 200, lineHeight, 0.5, 0.5, 0.5, 0.7, 0.0, 0.5)
     else
-        for i, entry in ipairs(self.lastPressedKbKeys) do
+        for _, entry in ipairs(self.lastPressedKbKeys) do
             local age = self.time - entry.time
             local alpha = math.max(0.2, 1.0 - (age / self.keyHistoryDuration))
             DrawEx.TextAdditive('Unageo-Medium', entry.name, 10, recentKbX, y, 80, lineHeight, 0.7, 0.7, 0.9, alpha, 0.0, 0.5)
@@ -255,7 +254,7 @@ function InputTest:drawInputState()
         if #self.lastPressedGpButtons == 0 then
             DrawEx.TextAdditive('Unageo-Medium', "(press any)", 10, recentGpX, y, 200, lineHeight, 0.5, 0.5, 0.5, 0.7, 0.0, 0.5)
         else
-            for i, entry in ipairs(self.lastPressedGpButtons) do
+            for _, entry in ipairs(self.lastPressedGpButtons) do
                 local age = self.time - entry.time
                 local alpha = math.max(0.2, 1.0 - (age / self.keyHistoryDuration))
                 DrawEx.TextAdditive('Unageo-Medium', entry.name, 10, recentGpX, y, 80, lineHeight, 0.7, 0.9, 0.7, alpha, 0.0, 0.5)
@@ -607,7 +606,7 @@ function InputTest:onStatePreRender(data)
     end
 end
 
-function InputTest:onPreRender(data)
+function InputTest:onPreRender(_data)
 end
 
 function InputTest:onRender(data)
@@ -622,7 +621,7 @@ function InputTest:onRender(data)
     end)
 end
 
-function InputTest:onStateInput(data)
+function InputTest:onStateInput(_data)
     local time = self.time
     local maxHist = self.maxKeyHistory
 

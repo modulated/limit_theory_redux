@@ -71,12 +71,12 @@ end
 local DEBUG_INPUT = (os.getenv("LTR_DEBUG_INPUT") or "") ~= ""
 local debugTimer = 0
 
----@param rb RigidBody
+---@param _rb RigidBody
 ---@param yaw number
 ---@param pitch number
 ---@param spin table the ship's angular velocity, in its own axes
 ---@param dt number
-local function logSteering(rb, yaw, pitch, spin, dt)
+local function logSteering(_rb, yaw, pitch, spin, dt)
     debugTimer = debugTimer + (dt or 0)
     if debugTimer < 1.0 then return end
     debugTimer = 0

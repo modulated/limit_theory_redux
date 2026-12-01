@@ -10,7 +10,7 @@ OptionSlider.minValue  = 0
 OptionSlider.maxValue  = 1
 OptionSlider.elems     = nil
 OptionSlider.getFn     = function() return 0.0 end
-OptionSlider.setFn     = function(value) Log.Warn('OptionSlider - setFn has not been assigned') end
+OptionSlider.setFn     = function(_value) Log.Warn('OptionSlider - setFn has not been assigned') end
 
 OptionSlider.dimBox    = 14
 
@@ -22,11 +22,11 @@ OptionSlider:setHeight(14)
 OptionSlider:setAlign(0.0, 0.5)
 OptionSlider.minX = 128
 
-function OptionSlider:onClick(state)
+function OptionSlider:onClick(_state)
     self:setNextValue()
 end
 
-function OptionSlider:onInput(state)
+function OptionSlider:onInput(_state)
     if Bindings.Right:get() > 0 or Bindings.Down:get() > 0 then
         self:setNextValue()
     end

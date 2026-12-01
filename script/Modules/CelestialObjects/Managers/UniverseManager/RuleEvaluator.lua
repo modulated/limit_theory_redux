@@ -74,7 +74,7 @@ local conditionHandlers = {
         end
         return nil
     end,
-    [Enums.Gen.Condition.StarCount] = function(rng, rule, context)
+    [Enums.Gen.Condition.StarCount] = function(_rng, rule, context)
         local starCount = context:get("starCount")
         if not starCount then
             Log.Error("StarCount condition requires starCount in context")
@@ -109,7 +109,7 @@ local conditionHandlers = {
         end
         return nil
     end,
-    [Enums.Gen.Condition.StarIndex] = function(rng, rule, context)
+    [Enums.Gen.Condition.StarIndex] = function(_rng, rule, context)
         local starIndex = context:get("starIndex")
         if not starIndex then
             Log.Error("StarIndex condition requires starIndex in context")

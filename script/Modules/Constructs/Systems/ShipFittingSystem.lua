@@ -316,7 +316,7 @@ end
 --- Take the weapon out of a mount, into `store`. A mount with nothing in it
 --- keeps the gun it was built with, so the ship is never unarmed by a refit.
 ---@param ship Entity
----@param store StockComponent
+---@param store StockComponent|nil
 ---@param mountId string
 ---@return boolean removed, string|nil reason
 function ShipFittingSystem:unfitWeapon(ship, store, mountId)
@@ -342,7 +342,7 @@ end
 
 --- Fit a module into a slot, out of `store`.
 ---@param ship Entity
----@param store StockComponent
+---@param store StockComponent|nil
 ---@param slot integer
 ---@param def FittingDefinition
 ---@return boolean fitted, string|nil reason
@@ -367,7 +367,7 @@ end
 
 --- Take a module out of a slot, into `store`.
 ---@param ship Entity
----@param store StockComponent
+---@param store StockComponent|nil
 ---@param slot integer
 ---@return boolean removed, string|nil reason
 function ShipFittingSystem:unfitModule(ship, store, slot)
@@ -383,10 +383,10 @@ end
 
 --- Everything in `store` that could be fitted somewhere on this ship, for
 --- the refit screen: `{ fitting, units, fitsHere }`.
----@param ship Entity
+---@param _ship Entity
 ---@param store StockComponent
 ---@return table[]
-function ShipFittingSystem:fittableFrom(ship, store)
+function ShipFittingSystem:fittableFrom(_ship, store)
     local rows = {}
     if not store then return rows end
     for _, row in ipairs(store:list()) do

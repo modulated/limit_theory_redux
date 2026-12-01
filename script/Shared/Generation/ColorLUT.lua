@@ -6,7 +6,7 @@ local function GenerateColorLUT(rng, iterations, variation, rough)
         :add(Vec3f(0, 0, 0))
         :add(Vec3f(1, 1, 1))
     local v = variation
-    for i = 1, iterations do
+    for _ = 1, iterations do
         local newPoints = List()
         for j = 1, #cPoints - 1 do
             local p0 = cPoints[j + 0]

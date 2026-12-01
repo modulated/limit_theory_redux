@@ -63,8 +63,8 @@ local function quatEquals(a, b, eps)
     end
 end
 
----@param data EventData
-function TransformSystem:onPreSim(data)
+---@param _data EventData
+function TransformSystem:onPreSim(_data)
     self.profiler:start("PreSim")
 
     for entity, transform in Registry:iterEntities(PhysicsComponents.Transform) do
@@ -117,8 +117,8 @@ function TransformSystem:onPreSim(data)
     self.profiler:stop("PreSim")
 end
 
----@param data EventData
-function TransformSystem:onPostSim(data)
+---@param _data EventData
+function TransformSystem:onPostSim(_data)
     self.profiler:start("PostSim")
 
     for entity, rbCmp in Registry:iterEntities(PhysicsComponents.RigidBody) do

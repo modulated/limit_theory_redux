@@ -1,5 +1,4 @@
 local OreData = require("Shared.Data.OreData")
-local Items = require("Shared.Registries.Items")
 local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 
 ---@type Ruleset
@@ -381,7 +380,7 @@ local Ruleset = {
             type = {
                 type = Enums.Gen.Rule.Custom,
                 default = Enums.Gen.AsteroidBeltTypes.Rocky,
-                fn = function(rng, rule, context)
+                fn = function(rng, _rule, context)
                     local B = Enums.Gen.AsteroidBeltTypes
                     local orbit = context:get("beltOrbit") or 2.7
                     local weights = orbit < 2.0 and { [B.Metallic] = 0.45, [B.Rocky] = 0.55 }

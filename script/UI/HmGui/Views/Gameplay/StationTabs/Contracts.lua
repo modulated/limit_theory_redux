@@ -50,7 +50,7 @@ local function contractWhere(g, k)
     return "At " .. (label or "?") .. " (on your HUD)", C.SUB
 end
 
-function StationTabs.contracts(station, W, H)
+function StationTabs.contracts(_station, W, H)
     local st = state.contracts
     local g = game()
     local dock = g.docked

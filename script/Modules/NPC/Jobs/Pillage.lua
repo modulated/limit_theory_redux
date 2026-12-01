@@ -19,7 +19,7 @@ function Pillage:getName() return "Hauling plunder" end
 ---@class NpcUnloadPlunder: NpcAction
 local UnloadPlunder = Subclass("NpcUnloadPlunder", Action, function(self, dock) self.dock = dock end)
 function UnloadPlunder:getName() return "Unloading plunder" end
-function UnloadPlunder:onUpdate(npc, ctx, dt)
+function UnloadPlunder:onUpdate(npc, _ctx, _dt)
     local dock = self.dock
     if dock and dock.entity:isValid() and npc.pilot.docked == dock and npc.plunder then
         local Manifests = require("Modules.Economy.Managers.Manifests")
@@ -32,7 +32,7 @@ function UnloadPlunder:onUpdate(npc, ctx, dt)
     self:finish(npc)
 end
 
-function Pillage:onUpdate(npc, ctx, dt)
+function Pillage:onUpdate(npc, ctx, _dt)
     if not self.pushed then
         self.pushed = true
         -- In reverse: dock, a moment to unload, unload, out again

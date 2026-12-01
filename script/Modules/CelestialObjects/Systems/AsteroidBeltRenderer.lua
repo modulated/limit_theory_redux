@@ -82,7 +82,7 @@ function AsteroidBeltRenderer.generateBeltAsteroids(params)
     -- get a 3-8x sigma boost -> a few visible outliers above/below the
     -- plane, the rest hug the mid-plane (engine RNG provides gaussian).
     local sigma = width * 0.08
-    for i = 1, count do
+    for _ = 1, count do
         local angle = rng:getUniform() * math.pi * 2
         local radialOffset = (rng:getUniform() + rng:getUniform() - 1.0) * width * 0.5
         local vertOffset = rng:getGaussian() * sigma

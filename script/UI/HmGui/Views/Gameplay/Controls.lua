@@ -14,7 +14,7 @@ local ControlsHelp = require("Input.ControlsHelp")
 ---@type ControlsHelpGroup[]
 Controls.groups = {}
 
-function Controls:onViewOpen(isPageOpen)
+function Controls:onViewOpen(_isPageOpen)
     self.groups = ControlsHelp.groups()
     -- The keys of the scenario being played, as a group of their own
     local scenario = Meridian.scenario

@@ -4,7 +4,6 @@
 ---legacy capital generator otherwise. Every path returns a ShipEntity with
 ---ShipData (generated mesh + mount sockets) and, when placement config is
 ---given, a rigid body positioned/scaled accordingly.
-local Registry = require("Core.ECS.Registry")
 local ShipEntity = require('Modules.Constructs.Entities.SpaceshipEntity')
 local ShipComponents = require("Modules.Constructs.Components")
 local Physics = require("Modules.Physics.Components")

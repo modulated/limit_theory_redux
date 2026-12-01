@@ -46,7 +46,7 @@ vowels:add('oo', 0.7)
 function Words.genName(rng)
     -- Word generator
     local name = {}
-    for i = 1, rng:getInt(2, 5) do
+    for _ = 1, rng:getInt(2, 5) do
         insert(name, cons:sample(rng))
         insert(name, vowels:sample(rng))
     end

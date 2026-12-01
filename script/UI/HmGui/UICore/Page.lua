@@ -85,7 +85,7 @@ function Page:new(args)
 
     newPage.getAvailableViews = function(self)
         local viewNames = {}
-        for name, page in pairs(self.views) do
+        for name, _ in pairs(self.views) do
             table.insert(viewNames, name)
         end
         return viewNames

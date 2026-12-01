@@ -263,7 +263,7 @@ function InGame:onUpdate()
     updateCamera(player, dt)
 end
 
-function InGame:onViewOpen(isPageOpen)
+function InGame:onViewOpen(_isPageOpen)
     GameState:SetState(Enums.GameStates.InGame)
 end
 

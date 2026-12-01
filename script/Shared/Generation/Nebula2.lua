@@ -1,6 +1,6 @@
 local Generator = require('Shared.Generation.Generator')
 
-local function generateNebulaLightTransport(rng, res, starDir)
+local function generateNebulaLightTransport(rng, res, _starDir)
     Profiler.Begin('Nebula.Generate.LightTransport')
     -- Either cube ends up as the result, so both get a mip chain.
     local buffDst = TexCube.Create(res, TexFormat.RGBA16F, { mips = true })
@@ -12,8 +12,8 @@ local function generateNebulaLightTransport(rng, res, starDir)
     local EmitParams = emit:blockType('Params')
     local AbsorbParams = absorb:blockType('Params')
 
-    for i = 1, 8 do
-        for j = 1, rng:getInt(4, 8) do -- Emission
+    for _ = 1, 8 do
+        for _ = 1, rng:getInt(4, 8) do -- Emission
             local p = EmitParams()
             local rot = rng:getQuat()
             local dir = rng:getDir3()
@@ -31,7 +31,7 @@ local function generateNebulaLightTransport(rng, res, starDir)
             buffSrc, buffDst = buffDst, buffSrc
         end
 
-        for j = 1, rng:getInt(2, 4) do -- Extinction
+        for _ = 1, rng:getInt(2, 4) do -- Extinction
             local p = AbsorbParams()
             local rot = rng:getQuat()
             p.density = 1.0 + rng:getExp()

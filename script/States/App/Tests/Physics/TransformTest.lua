@@ -1,7 +1,6 @@
 local Application       = require("States.Application")
 local Registry          = require("Core.ECS.Registry")
 local PhysicsComponents = require("Modules.Physics.Components")
-local TransformSystem   = require("Modules.Physics.Systems.TransformSystem")
 
 ---@class TransformTest: Application
 local TransformTest     = Subclass("TransformTest", Application)

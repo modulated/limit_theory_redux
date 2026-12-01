@@ -11,8 +11,8 @@ local textures = {}
 local shaderInfo = {}
 
 function Cache.Clear()
-    for k, v in pairs(shaders) do v:free() end
-    for k, v in pairs(textures) do v:free() end
+    for _, v in pairs(shaders) do v:free() end
+    for _, v in pairs(textures) do v:free() end
     shaders = {}
     shaderInfo = {}
     textures = {}

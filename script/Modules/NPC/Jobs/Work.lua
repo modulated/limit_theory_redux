@@ -14,7 +14,7 @@ end)
 
 function Shift:getName() return "On shift" end
 
-function Shift:onUpdate(npc, ctx, dt)
+function Shift:onUpdate(npc, _ctx, dt)
     -- Only a docked worker is working; one that never made it in gives up
     if not npc.pilot.docked then
         self:finish(npc)
@@ -33,10 +33,10 @@ end
 --- like the other haulers.
 local SCAN_INTERVAL = 0.5
 
----@param npc table
----@param ctx table NpcSystem
+---@param _npc table
+---@param _ctx table NpcSystem
 ---@return NpcAction|nil
-return function(npc, ctx)
+return function(_npc, _ctx)
     local cfg = Config.game.production
     local job = Actions.Repeat(function(worker, system)
         -- Somewhere to work: a station that takes the ship, the nearest one

@@ -13,7 +13,7 @@ local SCAN_INTERVAL = 0.5
 
 function Patrolling:getName() return "Patrolling" end
 
-function Patrolling:onStart(npc, ctx)
+function Patrolling:onStart(_npc, _ctx)
     self.next = 1
     self.scan = 0
 end
@@ -29,7 +29,7 @@ function Patrolling:onUpdatePassive(npc, ctx, dt)
     end
 end
 
-function Patrolling:onUpdate(npc, ctx, dt)
+function Patrolling:onUpdate(npc, _ctx, _dt)
     local node = self.nodes[self.next]
     if not node then
         self:finish(npc) -- round done

@@ -234,7 +234,7 @@ function Benchmark:createPlanetRing(seed)
 end
 
 -- Input is a benchmark: no human interaction, no camera drag.
-function Benchmark:onStateInput(data)
+function Benchmark:onStateInput(_data)
     -- intentionally empty (PlanetScene's input handler is not called)
 end
 
@@ -333,7 +333,7 @@ function Benchmark:pickZoomTarget()
     -- Threshold relative to the realistic belt max (5.0 game units).
     local prefScale = 5.0
     local best, bestScale = nil, 0
-    for attempt = 1, 8 do
+    for _ = 1, 8 do
         local idx = self.rng:getInt(1, #spawned)
         local a = spawned[idx]
         if a and a.pos then

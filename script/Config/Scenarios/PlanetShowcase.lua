@@ -24,7 +24,7 @@ return {
         { keys = "B", action = "New planet" },
     },
 
-    overlayLines = function(game)
+    overlayLines = function(_game)
         return {
             "Planet Showcase",
             "B: new planet    C: camera / fly    Right mouse: orbit    Wheel: zoom",

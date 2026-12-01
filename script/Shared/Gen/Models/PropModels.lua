@@ -75,7 +75,7 @@ end
 -------------------------------------------------------------------------------
 -- 2. DERELICT VESSEL (split cruiser hulk, exposed bulkheads, tilted bridge)
 -------------------------------------------------------------------------------
-local function buildDerelictHulk(hull, glow, trim, rng)
+local function buildDerelictHulk(hull, glow, trim, _rng)
     -- Forward split cruiser bow section
     hull:addChinedLoft({
         { z = -3.6, x = 0.42, y = 0.34, ao = 0.72 },
@@ -125,7 +125,7 @@ end
 -------------------------------------------------------------------------------
 -- 3. ABANDONED STATION RUIN (shattered partial habitat ring + tilted tower)
 -------------------------------------------------------------------------------
-local function buildAbandonedStationRuin(hull, glow, trim, rng)
+local function buildAbandonedStationRuin(hull, glow, trim, _rng)
     -- Tilted central docking spire with torn top section
     hull:addPrism({ 0, -0.4, 0 }, 8.6, {
         radiusA = 1.65, radiusB = 1.80, sides = 8, axis = "y", ao = 0.64, roll = 0.12,

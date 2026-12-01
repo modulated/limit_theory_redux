@@ -1,19 +1,14 @@
 -- objects
-local Shape        = require('Shared.Gen.ShapeLib.Shape')
 -- shapes
 local BasicShapes  = require('Shared.Gen.ShapeLib.BasicShapes')
-local RandomShapes = require('Shared.Gen.ShapeLib.RandomShapes')
 -- ships
-local ShipWarps    = require('Shared.Gen.ShipLib.ShipWarps')
 local ShipDetail   = require('Shared.Gen.ShipLib.ShipDetail')
 require('Shared.Gen.ShapeLib.Warp')
 -- util
-local MathUtil        = require('Shared.Gen.MathUtil')
-local Parametric      = require('Shared.Gen.ShapeLib.Parametric')
 
 local ShipCapitalHull = {}
 
-function ShipCapitalHull.Hull(rng, hull)
+function ShipCapitalHull.Hull(rng, _hull)
     local shape
 
     -- settings
@@ -47,7 +42,7 @@ function ShipCapitalHull.Hull(rng, hull)
     end
 
     local segments = rng:getInt(1, 3)
-    for i = 0, segments do
+    for _ = 0, segments do
         local dir = rng:choose({ 1, -1 })
         local pi = shape:getPolyWithNormal(Vec3d(0, 0, dir))
         local extrusionLength = rng:getUniformRange(0.2, 3.0)
@@ -62,7 +57,7 @@ function ShipCapitalHull.Hull(rng, hull)
 
     if baseShape ~= 2 then
         local np = rng:getInt(minP, maxP)
-        for i = 1, np do
+        for _ = 1, np do
             local poly = shape:getRandomPolyWithNormalList({ Vec3d(0, 1, 0), Vec3d(0, -1, 0) }, rng, 1.0)
             shape:extrudePoly(poly, rng:getUniformRange(0.2, 1.0))
         end

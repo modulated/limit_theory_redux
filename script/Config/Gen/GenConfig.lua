@@ -14,7 +14,7 @@ Config.gen = {
     nPlanets                         = 1,
     nPlanetsMax                      = 1,
     nStations                        = 1,
-    nBeltSize                        = function(rng) return 0 end, -- asteroids per planetary belt
+    nBeltSize                        = function(_rng) return 0 end, -- asteroids per planetary belt
 
     nAIPlayers                       = 0,                          -- # of AI players (who manage Economic assets)
     randomizeAIPlayers               = false,

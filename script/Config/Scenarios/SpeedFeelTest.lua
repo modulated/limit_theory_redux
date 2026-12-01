@@ -42,15 +42,15 @@ return {
     description = "Fly, boost (Shift) and travel (T) with the speed effects on numpad keys.",
 
     -- The game runs SpeedFeelSystem; the scenario only overrides its settings
-    setup = function(game)
+    setup = function(_game)
         SpeedFeelSystem:beginTest()
     end,
 
-    teardown = function(game)
+    teardown = function(_game)
         SpeedFeelSystem:endTest()
     end,
 
-    onInput = function(game, dt)
+    onInput = function(_game, _dt)
         for _, c in ipairs(CUES) do
             if Input:isPressed(c.key) then
                 SpeedFeelSystem:setCue(c.cue, not SpeedFeelSystem:isCueOn(c.cue))
@@ -84,7 +84,7 @@ return {
         { keys = "Numpad / *", action = "Dust streaks thinner / wider" },
     },
 
-    overlayLines = function(game)
+    overlayLines = function(_game)
         local d = SpeedFeelSystem:getDrive()
         local cues = {}
         for i, c in ipairs(CUES) do

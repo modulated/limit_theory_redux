@@ -178,7 +178,7 @@ return {
 
     setup = setup,
 
-    onInput = function(game, dt)
+    onInput = function(game, _dt)
         local data = game.scenarioData
         if Input:isPressed(Button.KeyboardNumpadDivide) then
             data.selected = data.selected ~= 1 and 1 or nil
@@ -191,7 +191,7 @@ return {
     end,
 
     -- The collisions of this step (after the physics step)
-    postUpdate = function(game, dt)
+    postUpdate = function(game, _dt)
         local data = game.scenarioData
         local collision = Collision()
         data.collisions = {}

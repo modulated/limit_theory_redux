@@ -110,7 +110,7 @@ end
 
 --- Build the additive render callback for a streamed zone.
 local function makeZoneRenderer(zone)
-    return function(entity, blendMode)
+    return function(_entity, blendMode)
         if blendMode ~= BlendMode.Additive then return end
         if zone.remaining <= 0 then return end
         ensureShaders()

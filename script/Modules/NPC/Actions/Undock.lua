@@ -7,7 +7,7 @@ local Undock = Subclass("NpcUndock", Action, function(self) end)
 
 function Undock:getName() return "Undocking" end
 
-function Undock:onUpdate(npc, ctx, dt)
+function Undock:onUpdate(npc, ctx, _dt)
     ctx:undock(npc)
     self:finish(npc)
 end

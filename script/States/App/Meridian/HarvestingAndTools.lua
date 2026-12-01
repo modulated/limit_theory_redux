@@ -77,7 +77,7 @@ function Meridian:updateMining(dt)
     MiningBeam:update(dt)
     -- The laser has to still be there, and the rock still in reach with
     -- something left in it
-    local def, mountId = self:miningMount(job.mountId)
+    local def, _ = self:miningMount(job.mountId)
     if not def then
         self:stopMining("The mining laser is gone.")
         return

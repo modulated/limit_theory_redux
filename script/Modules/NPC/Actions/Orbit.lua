@@ -14,7 +14,7 @@ end)
 
 function Orbit:getName() return self.name end
 
-function Orbit:onStart(npc, ctx)
+function Orbit:onStart(_npc, ctx)
     self.time = ctx.rng:getUniformRange(0, self.period)
     self.plane = ctx.rng:getInt(1, 2)
     self.left = self.duration

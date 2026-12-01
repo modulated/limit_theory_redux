@@ -755,9 +755,9 @@ end
 --- they held given back.
 ---@param stations Entity[]
 ---@param keys table<Entity, string> each station's key, for the player's store
----@param dt number real seconds
+---@param _dt number real seconds
 ---@param now number the game clock
-function MarketSystem:update(stations, keys, dt, now)
+function MarketSystem:update(stations, keys, _dt, now)
     self.now = now
     local cfg = Config.game.market
     for _, station in ipairs(stations) do

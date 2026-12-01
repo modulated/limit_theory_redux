@@ -52,7 +52,7 @@ function ScrollView:onDrag(state)
     self.vDrag = -(state.mousePosY + state.dragOffsetY - self.y) * Math.Sign0(self.vScrollMax)
 end
 
-function ScrollView:onDragEnd(state)
+function ScrollView:onDragEnd(_state)
     self.hScrollValue = self.hScrollValue + self.hDrag
     self.vScrollValue = self.vScrollValue + self.vDrag
     self.hScrollTarget = Math.Clamp(self.hScrollTarget + self.hDrag, 0, self.hScrollMax)

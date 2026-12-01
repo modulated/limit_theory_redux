@@ -9,9 +9,9 @@ local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 
 function CreditsView:onInput() end
-function CreditsView:onUpdate(dt) end
-function CreditsView:onViewOpen(isPageOpen) end
-function CreditsView:onViewClose(isPageClose) end
+function CreditsView:onUpdate(_dt) end
+function CreditsView:onViewOpen(_isPageOpen) end
+function CreditsView:onViewClose(_isPageClose) end
 
 local function switchToMainScreen()
     UIRouter:getCurrentPage():setView("Main")
@@ -58,7 +58,7 @@ local MODAL_W = 590
 
 local creditsList = UIComponent.MenuRaw {
     x = 0, y = 180, w = MODAL_W, h = 730,
-    fn = function(ctx)
+    fn = function(_ctx)
         local C = MenuStyle.color
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)

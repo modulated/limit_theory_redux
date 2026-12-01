@@ -36,16 +36,16 @@ local savedSettings
 local confirmBack = false
 
 function SettingsView:onInput() end
-function SettingsView:onUpdate(dt) end
+function SettingsView:onUpdate(_dt) end
 
-function SettingsView:onViewOpen(isPageOpen)
+function SettingsView:onViewOpen(_isPageOpen)
     savedSettings = UserSettings.snapshot()
     confirmBack = false
 end
 
 --- Leaving the Settings screen saves the settings to user.ini, so they are kept
 --- however the game is closed afterwards (not only through the Exit button).
-function SettingsView:onViewClose(isPageClose)
+function SettingsView:onViewClose(_isPageClose)
     confirmBack = false
     InitFiles:writeUserInits()
 end

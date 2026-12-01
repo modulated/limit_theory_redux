@@ -316,8 +316,8 @@ end
 
 --- Leaving a system: each target here is remembered where it is and how
 --- hurt (its ship goes with the scene). A revenge hunt ends.
----@param game table
-function BountyBoard:leaveSystem(game)
+---@param _game table
+function BountyBoard:leaveSystem(_game)
     local CoreComponents = require("Modules.Core.Components")
     for i = #self.contracts, 1, -1 do
         local c = self.contracts[i]

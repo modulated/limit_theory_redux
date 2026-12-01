@@ -13,7 +13,7 @@ local StationTabs = {}
 -- Nearby markets: known stations within reach, best trade spreads, and active
 -- market news â€” each in its own aligned, scrollable panel.
 
-function StationTabs.nearby(station, W, H)
+function StationTabs.nearby(_station, W, H)
     local g = game()
     local galaxy = g.galaxy
     local systemId = g.currentSystemId or 1

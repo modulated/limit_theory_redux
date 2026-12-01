@@ -1,6 +1,5 @@
 local StockComponent = require("Modules.Economy.Components.StockComponent")
 local Economy = require("Modules.Economy.Components")
-local CoreComponents = require("Modules.Core.Components")
 local Items = require("Shared.Registries.Items")
 local Productions = require("Shared.Registries.Productions")
 local ProductionDefinition = require("Shared.Types.ProductionDefinition")

@@ -97,7 +97,7 @@ local function strength(s)
     return up * flicker
 end
 
-local function render(entity, blendMode)
+local function render(_entity, blendMode)
     if blendMode ~= BlendMode.Additive then return end
     local s = MiningBeam.state
     if not s then return end

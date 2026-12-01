@@ -7,7 +7,7 @@ setmetatable(Stretch, Widget)
 Stretch.desiredSX = 0
 Stretch.desiredSY = 0
 
-function Stretch:onDraw(focus, active)
+function Stretch:onDraw(_focus, _active)
     if self.fillColor then
         local x, y, sx, sy = self:getRectGlobal()
         UI.DrawEx.SimpleRect(x, y, sx, sy, self.fillColor)

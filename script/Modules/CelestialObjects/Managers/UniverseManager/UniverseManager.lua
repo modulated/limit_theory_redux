@@ -11,7 +11,6 @@ local GenerationContext = require("Modules.CelestialObjects.Managers.UniverseMan
 local RulesetValidator = require("Modules.CelestialObjects.Managers.UniverseManager.RulesetValidator")
 local PositionCalculator = require("Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
-local Items = require("Shared.Registries.Items")
 
 ---@class UniverseManager
 ---@field profiler QuickProfiler
@@ -208,7 +207,7 @@ function UniverseManager:_generateStarSystem(rng, cfg, context, systemIndex)
     beltCount = math.floor(tonumber(beltCount) or 0)
     -- Each in its own gap between planet orbits, clear of both
     local gaps = self:_beltGaps(orbits)
-    for b = 1, beltCount do
+    for _ = 1, beltCount do
         local gap = table.remove(gaps, #gaps > 0 and ssRNG:getInt(1, #gaps) or 1)
         if gap then
             context:set("beltGapOrbit", gap.orbit)
@@ -253,11 +252,11 @@ function UniverseManager:_beltGaps(orbits)
 end
 
 --- Calculate orbital radii for planets
----@param rng RNG
+---@param _rng RNG
 ---@param rule table
 ---@param count number
 ---@return table
-function UniverseManager:_calculateOrbits(rng, rule, count)
+function UniverseManager:_calculateOrbits(_rng, rule, count)
     local orbits = {}
     local min = rule.min or 0.7
     local max = rule.max or 4.0
@@ -546,7 +545,7 @@ function UniverseManager:_generatePlanet(rng, cfg, context)
     end
 
     local moonCount = RuleEvaluator.evaluate(pRNG, cfg.moons.count, context) or 0
-    for i = 1, moonCount do
+    for _ = 1, moonCount do
         local moonContext = GenerationContext()
         moonContext:set("parentPosition", planetAbsPos)
         moonContext:set("eccentricity", context:get("eccentricity"))

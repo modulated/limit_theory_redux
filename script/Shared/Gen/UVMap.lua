@@ -21,7 +21,7 @@ local function createUVMap(mesh, res)
     local self = Mesh.Create()
 
     do
-        mesh:lockVertexData(function(vertices, vertexCount)
+        mesh:lockVertexData(function(vertices, _vertexCount)
             mesh:lockIndexData(function(indices, indexCount)
                 do -- Copy all tris into new mesh without sharing any vertices
                     for i = 0, indexCount - 1 do
@@ -38,7 +38,7 @@ local function createUVMap(mesh, res)
     local totalSX = 0
     local totalSY = 0
 
-    self:lockVertexData(function(vertices, vertexCount)
+    self:lockVertexData(function(vertices, _vertexCount)
         self:lockIndexData(function(indices, indexCount)
             do -- Build tri list with oriented local UVs
                 for i = 0, indexCount - 1, 3 do

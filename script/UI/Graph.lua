@@ -45,7 +45,7 @@ Graph:setPadUniform(1)
   Middle click to pop out into resizable Panel
 --]]
 
-function Graph:onClick(state)
+function Graph:onClick(_state)
     self:setMode((self.mode + 1) % Graph.Mode.SIZE)
 end
 

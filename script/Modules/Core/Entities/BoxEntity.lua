@@ -1,5 +1,4 @@
 local Entity = require("Core.ECS.Entity")
-local Core = require("Modules.Core.Components")
 local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 

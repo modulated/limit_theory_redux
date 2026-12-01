@@ -75,7 +75,7 @@ function GenTex2D:onGenerate()
     end
 end
 
-function GenTex2D:DrawWorn(tex)
+function GenTex2D:DrawWorn(_tex)
     -- blank grey texture
     Imm.Rect(0, 0, kTexSize, kTexSize, light)
 
@@ -99,7 +99,7 @@ function GenTex2D:DrawWorn(tex)
 end
 
 --- Fill the open pass with the cel shader (one fullscreen draw).
-function GenTex2D:DrawCel(tex)
+function GenTex2D:DrawCel(_tex)
     local pass = Renderer:currentPass()
     pass:setPipeline(Pipelines.get(self.genShader, { vertex = VertexLayout.Fullscreen }))
     local p = pass:alloc(self.CelParams)
@@ -109,7 +109,7 @@ function GenTex2D:DrawCel(tex)
     pass:drawFullscreen()
 end
 
-function GenTex2D:DrawRect1(tex)
+function GenTex2D:DrawRect1(_tex)
     local kHalfTS = kTexSize * 0.5
 
     -- blank grey texture

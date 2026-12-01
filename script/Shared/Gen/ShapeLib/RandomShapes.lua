@@ -1,7 +1,5 @@
 local BasicShapes = require('Shared.Gen.ShapeLib.BasicShapes')
-local MathUtil    = require('Shared.Gen.MathUtil')
 local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
-local Shape       = require('Shared.Gen.ShapeLib.Shape')
 require('Shared.Gen.ShapeLib.Warp')
 
 local RandomShapes = {}

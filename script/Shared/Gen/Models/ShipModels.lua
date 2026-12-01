@@ -155,7 +155,7 @@ end
 -------------------------------------------------------------------------------
 -- 2. SMALL GUNSHIP / CORVETTE (armored twin-chine nose, outboard engine pods)
 -------------------------------------------------------------------------------
-local function buildSmallGunshipGeometry(hull, glow, trim, dims, rng)
+local function buildSmallGunshipGeometry(hull, glow, trim, dims, _rng)
     local L, B, H = dims.length, dims.beam, dims.height
     local hL, hB, hH = L * 0.5, B * 0.5, H * 0.5
     local engines = {}

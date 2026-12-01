@@ -79,7 +79,7 @@ function SoundManager:getSoundsPlaying(soundGroup)
     return 0
 end
 
-function SoundManager:onPostRender(dt)
+function SoundManager:onPostRender(_dt)
     -- Clean up finished sounds.
     if self.lastClean:getElapsed() > CLEAN_EVERY_S then
         local instanceCount = 0

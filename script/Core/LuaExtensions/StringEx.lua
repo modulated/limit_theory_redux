@@ -95,7 +95,7 @@ function string.stripPrefix(str, pre)
 end
 
 function string.stripTo(str, pattern)
-    local first, last = string.find(str, pattern)
+    local _, last = string.find(str, pattern)
     if not last then return nil end
     return string.sub(str, last + 1)
 end

@@ -67,7 +67,7 @@ function MusicPlayer:setGlobalVolume()
     end
 end
 
-function MusicPlayer:onPreRender(dt)
+function MusicPlayer:onPreRender(_dt)
     local effectiveVolume = self:getEffectiveVolume()
     if effectiveVolume ~= self.volume then
         self.volume = effectiveVolume

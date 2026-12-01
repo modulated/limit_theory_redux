@@ -35,13 +35,13 @@ function BackgroundView:onInput()
     end
 end
 
-function BackgroundView:onUpdate(dt) end
+function BackgroundView:onUpdate(_dt) end
 
-function BackgroundView:onViewOpen(isPageOpen)
+function BackgroundView:onViewOpen(_isPageOpen)
     lastMoved = TimeStamp.Now()
 end
 
-function BackgroundView:onViewClose(isPageClose)
+function BackgroundView:onViewClose(_isPageClose)
     menuVisible = true
     Input:setCursorVisible(true) -- reset
 end

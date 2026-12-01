@@ -37,7 +37,7 @@ function TitleView:onInput()
     end
 end
 
-function TitleView:onUpdate(dt)
+function TitleView:onUpdate(_dt)
     if not timeOpened then
         return
     end

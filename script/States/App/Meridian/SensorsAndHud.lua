@@ -683,7 +683,7 @@ function Meridian:drawNavigation()
                 local what = self:knowsRock(rock)
                     and string.format("%s (%d left)", rock.rock.item, math.floor(rock.rock.yield))
                     or "an unsurveyed rock"
-                local scanner, scannerSlot = self:fittedAbility("surveyScan")
+                local scanner, _ = self:fittedAbility("surveyScan")
                 local scan = (not self:knowsRock(rock) and scanner)
                     and string.format("  Â·  survey it from the action bar") or ""
                 table.insert(lines, {

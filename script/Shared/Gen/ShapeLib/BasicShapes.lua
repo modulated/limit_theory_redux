@@ -1,9 +1,7 @@
-local MeshUtil = require('Shared.Gen.MeshUtil')
 local Shape    = require('Shared.Gen.ShapeLib.Shape')
 require('Shared.Gen.ShapeLib.Warp')
 local Parametric  = require('Shared.Gen.ShapeLib.Parametric')
 local MathUtil    = require('Shared.Gen.MathUtil')
-local Warp        = require('Shared.Gen.ShapeLib.Warp')
 
 local BasicShapes = {}
 
@@ -342,7 +340,7 @@ function BasicShapes.IrregularPrism(rng, res, numV)
     local angles2 = MathUtil.GenerateNumsThatAddToSum(halfV, math.pi, rng)
 
     local j = 1
-    for i = #angles + 1, #angles + #angles2 do
+    for _ = #angles + 1, #angles + #angles2 do
         table.insert(angles, angles2[j])
         j = j + 1
     end
@@ -375,7 +373,7 @@ function BasicShapes.IrregularPrism(rng, res, numV)
 
     -- extrude face along y 'res' times
     local heightPerStack = 1.0 / res
-    for i = 1, res do
+    for _ = 1, res do
         local pi = self:getPolyWithNormal(Vec3d(0, -1, 0))
         self:extrudePoly(pi, heightPerStack, Vec3d(1, 1, 1), Vec3d(0, -1, 0), true)
     end

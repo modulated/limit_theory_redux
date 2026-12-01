@@ -1,6 +1,3 @@
-local Gen       = require('Shared.Gen.GenUtil')
-local Boxes     = require('Shared.Gen.Boxes')
-local MeshUtil  = require('Shared.Gen.MeshUtil')
 
 local GenMesh   = {}
 GenMesh.__index = GenMesh
@@ -38,7 +35,7 @@ function GenMesh:column(rng, h, pieces, r)
     end
 end
 
-function GenMesh:ring(rng, h, r, spokes, th)
+function GenMesh:ring(_rng, h, r, spokes, th)
     local o = Vec3f(0, h, 0)
     for i = 0, spokes - 1 do
         local t = i / spokes

@@ -12,7 +12,6 @@ local BoxEntity           = require("Modules.Core.Entities").Box
 local Physics             = require("Modules.Physics.Components")
 local RenderComp          = require("Modules.Rendering.Components").Render
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
-local CameraSystem        = require("Modules.Cameras.Systems.CameraSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
 local Entity              = require("Core.ECS.Entity")
 local DrawEx              = require("UI.DrawEx")

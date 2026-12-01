@@ -27,10 +27,10 @@ function TagTest:onInit()
     -- === Create 100 components with random tags ===
     local numComponents = 100
     local components = {}
-    for i = 1, numComponents do
+    for _ = 1, numComponents do
         local comp = TagComponent()
         -- assign 100 random tags per component
-        for j = 1, 100 do
+        for _ = 1, 100 do
             local t = "Tag" .. math.random(1, tagCount)
             comp:addTag(t)
         end
@@ -42,7 +42,7 @@ function TagTest:onInit()
     Log.Info("[TagTest] Initialized 100 components with random tags and groups")
 
     -- === Test tag queries ===
-    for i = 1, 10 do
+    for _ = 1, 10 do
         local a = components[math.random(1, numComponents)]
         local b = components[math.random(1, numComponents)]
         assert(a:hasAnyTag(b) or true)

@@ -37,7 +37,7 @@ end
 
 function Application:onInit() end
 function Application:onDraw() end
-function Application:onResize(sx, sy) end
+function Application:onResize(_sx, _sy) end
 function Application:onExit() end
 
 function Application:quit()
@@ -158,9 +158,9 @@ function Application:registerEvents()
     EventBus:subscribe(Event.PostInput, self, self.onPostInput)
 end
 
-function Application:onPreSim(data) end
-function Application:onSim(data) end
-function Application:onPostSim(data) end
+function Application:onPreSim(_data) end
+function Application:onSim(_data) end
+function Application:onPostSim(_data) end
 
 function Application:onPreRender(data)
     ShaderHotReload:update()
@@ -220,7 +220,7 @@ function Application:onPreRender(data)
     Profiler.End()
 end
 
-function Application:onRender(data)
+function Application:onRender(_data)
     Profiler.SetValue('gcmem', GC.GetMemory())
     Profiler.Begin('App.onRender')
 
@@ -441,9 +441,9 @@ function Application:captureSave(path)
     end
 end
 
-function Application:onPreInput(data) end
+function Application:onPreInput(_data) end
 
-function Application:onInput(data)
+function Application:onInput(_data)
     Profiler.SetValue('gcmem', GC.GetMemory())
     Profiler.Begin('App.onInput')
     self:handleAppInput()
@@ -496,7 +496,7 @@ function Application:handleAppInput()
     return false
 end
 
-function Application:onPostInput(data) end
+function Application:onPostInput(_data) end
 
 function Application:doExit()
     if self.profiling then Profiler.Disable() end

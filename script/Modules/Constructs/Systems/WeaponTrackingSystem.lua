@@ -3,7 +3,6 @@
 ---Consumes the AI-selected targets (battery focus or per-mount assignments)
 ---and produces ready/fireSolution state consumed by WeaponSystem:update.
 ---See AIWeaponSystem.lua header for the owned tick order.
-local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
 local ProceduralCatalog = require("Shared.Content.ProceduralCatalog")
@@ -253,7 +252,7 @@ function WeaponTrackingSystem:updateContactTrack(state, contactBody, contactKey,
     return track
 end
 
-function WeaponTrackingSystem:updateMotionTrack(component, state, targetBody, targetKey, dt, config)
+function WeaponTrackingSystem:updateMotionTrack(component, _state, targetBody, targetKey, dt, config)
     local currentPosition = targetBody:getPos()
     local currentRotation = targetBody.getRot and targetBody:getRot() or Quat.Identity()
     local currentAngularVelocity = getBodyAngularVelocity(targetBody)

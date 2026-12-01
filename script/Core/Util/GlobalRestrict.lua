@@ -6,11 +6,11 @@
 local GlobalRestrict = {}
 
 local GlobalMT = {}
-function GlobalMT.__index(t, k)
+function GlobalMT.__index(_t, k)
     Log.Error("Attempt to access undefined global variable '%s'", k)
 end
 
-function GlobalMT.__newindex(t, k, v)
+function GlobalMT.__newindex(_t, k, _v)
     Log.Error("Attempt to create global variable '%s'", k)
 end
 

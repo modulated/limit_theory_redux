@@ -27,7 +27,7 @@ function Hidden:onFindMouseFocusChildren(mx, my, foci)
     end
 end
 
-function Hidden:onUpdate(state)
+function Hidden:onUpdate(_state)
     if self.pollFn then self.expanded = self.pollFn() end
 end
 
@@ -83,7 +83,7 @@ function Hidden:onLayoutPosChildren()
     end
 end
 
-function Hidden:onDraw(focus, active)
+function Hidden:onDraw(_focus, _active)
     local x, y = self:getPosGlobal()
 
     -- Header background
