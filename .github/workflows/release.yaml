@@ -2,30 +2,16 @@ name: Release
 
 # Two kinds of build come out of here:
 #
-#   * a push to main makes a *nightly*: published over the `latest` tag,
-#     marked a prerelease, and unsigned. No signing key is needed, so an
-#     ordinary commit cannot fail the release on one.
 #   * a push of a version tag (v0.2.0, say) makes a *release*: published
 #     under that tag, not a prerelease, and signed with Minisign. Here the
 #     key is required, and a missing or malformed one fails the run.
-#
-# workflow_dispatch is the manual way to run either (the ref decides which).
+#   * workflow_dispatch on main (Actions > Release > Run workflow) makes a
+#     *nightly*: published over the `latest` tag, marked a prerelease, and
+#     unsigned. Ordinary commits to main do not trigger platform builds.
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
-    paths-ignore:
-      - "**/README.md"
-      - "**/CONTRIBUTING.md"
-      - "**/LICENSE-MIT"
-      - "**/LICENSE-APACHE-2.0"
-      - "**/.vscode/**"
-      - "**/doc/**"
-      - "**/.gitignore"
-      - "**/.gitattributes"
-      - "**/.editorconfig"
   workflow_dispatch:
 
 concurrency:

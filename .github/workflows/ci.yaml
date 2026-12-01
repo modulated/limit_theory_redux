@@ -1,10 +1,9 @@
 name: CI
 
-# On pushes to main, CI runs the linter checks while release.yaml runs the
-# single Windows / macOS (macos-latest) / Linux build & test matrix so we
-# never queue duplicate builds (especially scarce macOS arm64 runners).
-# Trigger manually (Actions > CI > Run workflow) to run the full build matrix
-# on any branch without publishing a release.
+# On pushes to main, CI runs only the fast linter checks; full platform builds
+# run on release tags (v*) via release.yaml. Trigger CI manually
+# (Actions > CI > Run workflow) to run the full build & test matrix on any
+# branch without publishing a release.
 on:
   push:
     branches:
