@@ -12,9 +12,14 @@ local ShipGenerator = require("Modules.Constructs.Managers.Generators.ShipGenera
 local TargetGenerator = require("Modules.Constructs.Managers.Generators.TargetGenerator")
 
 ---@class ConstructManager
+---@field registry Registry
+---@field physicsWorld table|nil
+---@field handles table[]
 ---@overload fun(registry?: Registry, physicsWorld?: table): ConstructManager
 local ConstructManager = Class("ConstructManager", function(self, registry, physicsWorld)
     ---@cast self ConstructManager
+    ---@cast registry Registry|nil
+    ---@cast physicsWorld table|nil
     self.registry = registry or Registry
     self.physicsWorld = physicsWorld
     self.handles = {}

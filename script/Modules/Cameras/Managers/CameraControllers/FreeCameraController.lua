@@ -5,9 +5,24 @@ local CursorManager    = require("Input.CursorManager")
 local UserSettings     = require("Shared.UserSettings")
 
 ---@class FreeCameraController : CameraController
+---@field moveSpeed number
+---@field fastMultiplier number
+---@field slowMultiplier number
+---@field mouseSensitivity number
+---@field rollSpeed number
+---@field yaw number
+---@field pitch number
+---@field roll number
+---@field allowRoll boolean
+---@field smoothing number
+---@field velocity Vec3f
+---@field moveInput Vec3f
+---@field mouseCaptured boolean
 ---@overload fun(entity: Entity, config?: table): FreeCameraController
 local FreeCameraController = Subclass("FreeCameraController", CameraController, function(self, entity, config)
     ---@cast self FreeCameraController
+    ---@cast entity Entity
+    ---@cast config table|nil
     self:initController(entity)
 
     config = config or {}

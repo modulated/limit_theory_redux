@@ -30,11 +30,11 @@ local BYTES = {
 
 local lastSample = 0
 --- Count entities by class name (from tostring) and component totals.
----@return table<string, number> byClass
----@return number rigidBodies
----@return number renders
----@return number transforms
----@return number meshes
+---@return table<string, integer> byClass
+---@return integer rigidBodies
+---@return integer renders
+---@return integer transforms
+---@return integer meshes
 local function censusEntities()
     local byClass = {}
     local rigidBodies = 0

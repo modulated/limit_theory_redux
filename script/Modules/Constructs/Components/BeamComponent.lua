@@ -1,9 +1,36 @@
 local Component = require("Core.ECS.Component")
 
 ---@class BeamComponent: Component
----@overload fun(source: Entity, target: Entity, effect: BeamDefinition, damagePerSecond: number, duration: number, targetPoint: Vec3f|nil, visual: table|nil, targetPointLocal: Vec3f|nil, aimAngles: Vec3f|nil, swayPhase: number|nil, swayTime: number|nil, swayBasis: table|nil): BeamComponent
+---@field source Entity
+---@field target Entity
+---@field effect BeamDefinition
+---@field damagePerSecond number
+---@field duration number
+---@field baseTargetPoint Position|Vec3f|nil
+---@field targetPoint Position|Vec3f|nil
+---@field targetPointLocal Vec3f|nil
+---@field aimAngles Vec3f
+---@field swayPhase number
+---@field swayTime number
+---@field swayBasis table|nil
+---@field visual table|nil
+---@field remainingDuration number
+---@field nextTick number
+---@overload fun(source: Entity, target: Entity, effect: BeamDefinition, damagePerSecond: number, duration: number, targetPoint: Position|Vec3f|nil, visual: table|nil, targetPointLocal: Vec3f|nil, aimAngles: Vec3f|nil, swayPhase: number|nil, swayTime: number|nil, swayBasis: table|nil): BeamComponent
 local BeamComponent = Subclass("BeamComponent", Component, function(self, source, target, effect, damagePerSecond, duration, targetPoint, visual, targetPointLocal, aimAngles, swayPhase, swayTime, swayBasis)
     ---@cast self BeamComponent
+    ---@cast source Entity
+    ---@cast target Entity
+    ---@cast effect BeamDefinition
+    ---@cast damagePerSecond number
+    ---@cast duration number
+    ---@cast targetPoint Position|Vec3f|nil
+    ---@cast visual table|nil
+    ---@cast targetPointLocal Vec3f|nil
+    ---@cast aimAngles Vec3f|nil
+    ---@cast swayPhase number|nil
+    ---@cast swayTime number|nil
+    ---@cast swayBasis table|nil
     self:setComponentName("Beam")
     self.source = source
     self.target = target

@@ -7,7 +7,7 @@ local Component = require("Core.ECS.Component")
 ---@field fitThrustScale number|nil
 ---@field fitTurnScale number|nil
 ---@field thrustInput number|nil
----@field boostInput boolean|nil
+---@field boostInput number|boolean|nil
 ---@field torqueScale number|nil
 ---@overload fun(): ShipFlightControlComponent
 local ShipFlightControlComponent = Subclass("ShipFlightControlComponent", Component, function(self)

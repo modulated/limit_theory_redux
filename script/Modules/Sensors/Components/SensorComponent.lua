@@ -10,9 +10,14 @@ local SensorModel = require("Modules.Sensors.SensorModel")
 --- sensor's own `pos` (metres from it) and `entity`, reading everything else
 --- through from the signature.
 ---@class SensorComponent: Component
+---@field state SensorState
+---@field views table<SensorSignatureComponent, SensorObject>
+---@field readings table<SensorObject, SensorResult>
+---@field pulseRequested boolean
 ---@overload fun(dials: SensorDials): SensorComponent
 local SensorComponent = Subclass("SensorComponent", Component, function(self, dials)
     ---@cast self SensorComponent
+    ---@cast dials SensorDials
     self:setComponentName("Sensor")
     self.state = SensorModel.newState(SensorModel.copyDials(dials))
     ---@type table<SensorSignatureComponent, SensorObject>

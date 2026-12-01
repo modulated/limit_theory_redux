@@ -215,8 +215,8 @@ function Application:onPreRender(data)
         Profiler.Begin('App.onResize')
         local size = Window:size()
         if size.x ~= self.resX or size.y ~= self.resY then
-            self.resX = size.x
-            self.resY = size.y
+            self.resX = math.floor(size.x)
+            self.resY = math.floor(size.y)
             GameState.render.resX = self.resX
             GameState.render.resY = self.resY
             self:onResize(self.resX, self.resY)

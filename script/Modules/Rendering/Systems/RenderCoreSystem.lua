@@ -614,7 +614,7 @@ local paramsTypes = {}
 --- `fill(p)` writes the filter's group-2 `Params` block (nil for a filter
 --- without one). `extra` is a second sampled view (slot 1).
 ---@param fragName string
----@param fill fun(p: ffi.cdata*)|nil
+---@param fill fun(p: any)|nil
 ---@param extra TexView|nil
 function RenderCoreSystem:applyFilter(fragName, fill, extra)
     local shader = Cache.Shader('fullscreen_ndc', 'filter/' .. fragName)

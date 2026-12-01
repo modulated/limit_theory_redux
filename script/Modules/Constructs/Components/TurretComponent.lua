@@ -1,9 +1,39 @@
 local Component = require("Core.ECS.Component")
 
 ---@class TurretComponent: Component
+---@field mountId string
+---@field localPosition Position
+---@field localRotation Quat
+---@field weaponId integer|nil
+---@field weaponRef table|nil
+---@field pairId string|nil
+---@field mountSizeClass any
+---@field mountRole any
+---@field surfaceBand any
+---@field arc any
+---@field trackingModuleRef any
+---@field trackingModuleStats table
+---@field burstRemaining integer
+---@field burstGap number
+---@field yaw number
+---@field pitch number
+---@field desiredYaw number
+---@field desiredPitch number
+---@field yawMin number
+---@field yawMax number
+---@field pitchMin number
+---@field pitchMax number
+---@field traverseRate number
+---@field cooldown number
+---@field ready boolean
+---@field aimError number|nil
+---@field withinAimLimits boolean|nil
 ---@overload fun(mountId: string, localPosition: Position, config?: table): TurretComponent
 local TurretComponent = Subclass("TurretComponent", Component, function(self, mountId, localPosition, config)
     ---@cast self TurretComponent
+    ---@cast mountId string
+    ---@cast localPosition Position
+    ---@cast config table|nil
     self:setComponentName("Turret")
 
     assert(type(mountId) == "string" and #mountId > 0)

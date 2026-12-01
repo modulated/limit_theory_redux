@@ -1,6 +1,6 @@
 ---@class InGameView: UIView
 ---@field hudShown boolean
----@field overlayLines table|nil
+---@field overlayLines table|(fun(): string[]|nil)|nil
 ---@field player any
 ---@field scenarioHud any
 local InGame = UICore.View {

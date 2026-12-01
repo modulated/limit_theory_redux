@@ -1,9 +1,29 @@
 local Component = require("Core.ECS.Component")
 
 ---@class ProjectileComponent: Component
+---@field source Entity
+---@field velocity Vec3f
+---@field damage number
+---@field remainingLifetime number
+---@field guidance table|nil
+---@field targetBody RigidBody|table|nil
+---@field targetEntity Entity|nil
+---@field visual table
+---@field dissipationDuration number
+---@field guidanceFuel number|nil
+---@field guidanceState table
+---@field previousPosition Position|Vec3f|nil
 ---@overload fun(source: Entity, velocity: Vec3f, damage: number, lifetime: number, guidance?: table, targetBody?: table, targetEntity?: Entity, visual?: table): ProjectileComponent
 local ProjectileComponent = Subclass("ProjectileComponent", Component, function(self, source, velocity, damage, lifetime, guidance, targetBody, targetEntity, visual)
     ---@cast self ProjectileComponent
+    ---@cast source Entity
+    ---@cast velocity Vec3f
+    ---@cast damage number
+    ---@cast lifetime number
+    ---@cast guidance table|nil
+    ---@cast targetBody RigidBody|table|nil
+    ---@cast targetEntity Entity|nil
+    ---@cast visual table|nil
     self:setComponentName("Projectile")
     self.source = source
     self.velocity = velocity or Vec3f()

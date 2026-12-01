@@ -12,9 +12,18 @@ local Component = require("Core.ECS.Component")
 --- go, how close is close enough, and how fast. NpcSystem flies the ship
 --- toward it.
 ---@class PilotComponent: Component
+---@field faction string
+---@field stats table
+---@field actions table[]
+---@field velocity table
+---@field goal table|nil
+---@field job table|nil
+---@field leaving boolean
 ---@overload fun(faction: string, stats: table): PilotComponent
 local PilotComponent = Subclass("PilotComponent", Component, function(self, faction, stats)
     ---@cast self PilotComponent
+    ---@cast faction string
+    ---@cast stats table
     self:setComponentName("NPCPilot")
     self.faction = faction
     self.stats = stats -- Config.game.npc.roles[role]
