@@ -1,20 +1,17 @@
 local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
-local Items, PlayerWallet, PlayerCargo = S.Items, S.PlayerWallet, S.PlayerCargo
-local MarketSystem, StationTradeSystem = S.MarketSystem, S.StationTradeSystem
-local PlayerStations, PlayerFactories, PlayerBlueprints = S.PlayerStations, S.PlayerFactories, S.PlayerBlueprints
-local ProductionDefinition, BountyBoard, ContractBoard = S.ProductionDefinition, S.BountyBoard, S.ContractBoard
-local MarketEvents, MarketIntel, PriceHistory, StolenGoods = S.MarketEvents, S.MarketIntel, S.PriceHistory, S.StolenGoods
-local ShipFittingSystem, PlayerFleet, Hulls = S.ShipFittingSystem, S.PlayerFleet, S.Hulls
-local StationFrame, Sfx, state = S.StationFrame, S.Sfx, S.state
+local Items, PlayerCargo = S.Items, S.PlayerCargo
+local MarketSystem = S.MarketSystem
+local PlayerFactories = S.PlayerFactories
+local PlayerFleet, Hulls = S.PlayerFleet, S.Hulls
+local StationFrame, state = S.StationFrame, S.state
 local C, F = StationFrame.C, StationFrame.F
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
 local grouped, clip = StationFrame.grouped, StationFrame.clip
 local button, rule = StationFrame.button, StationFrame.rule
 local RIGHT = AlignHorizontal.Right
-local game, stationKey, notify = S.game, S.stationKey, S.notify
-local lawfulLimit, numberField = S.lawfulLimit, S.numberField
-local buyNow, sellNow, placeOrder, move = S.buyNow, S.sellNow, S.placeOrder, S.move
-local marketFill, ownerName = S.marketFill, S.ownerName
+local game, stationKey = S.game, S.stationKey
+local numberField = S.numberField
+local sellNow, move = S.sellNow, S.move
 
 local StationTabs = {}
 ------------------------------------------------------------------------------

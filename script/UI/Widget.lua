@@ -49,30 +49,6 @@ Widget.alignY     = 0.0
 
 -- UI Loop Events, presented in the order they are called ----------------------
 
-function Widget:findMouseFocus(mx, my, foci) end
-
-function Widget:dragBegin(state) end
-
-function Widget:drag(state) end
-
-function Widget:dragEnd(state) end
-
-function Widget:click(state) end
-
-function Widget:inputFocused(state) end
-
-function Widget:input(state) end
-
-function Widget:update(state) end
-
-function Widget:layoutSize() end
-
-function Widget:layoutPos(ox, oy, px, py, psx, psy) end
-
-function Widget:draw(focus, active) end
-
-function Widget:drawDebug(focus, active) end
-
 -- Default implementations -----------------------------------------------------
 
 function Widget:findMouseFocus(mx, my, foci)

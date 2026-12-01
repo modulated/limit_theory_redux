@@ -50,7 +50,6 @@ Meridian = require('States.Application')
 
 -- Sound / persistence
 local SoundManager = require('Shared.Audio.SoundManager')
-local UIMouse = require("Input.UIMouse")
 local MusicPlayer = require('Shared.Audio.MusicPlayer')
 local MusicDirector = require('Shared.Audio.MusicDirector')
 local Sfx = require('Shared.Audio.Sfx')
@@ -71,16 +70,12 @@ local ApplicationBindings = require('States.ApplicationBindings')
 -- render core, player controller, and the simulation systems the scene
 -- runs on.
 local Registry = require('Core.ECS.Registry')
-local CoreComponents = require('Modules.Core.Components')
 local PhysicsComponents = require('Modules.Physics.Components')
 local ConstructComponents = require('Modules.Constructs.Components')
-local CelestialComponents = require('Modules.CelestialObjects.Components')
 local CameraManager = require('Modules.Cameras.Managers.CameraManager')
 local CameraEntity = require('Modules.Cameras.Entities').Camera
 local RenderCoreSystem = require('Modules.Rendering.Systems.RenderCoreSystem')
-local PlayerController = require('Modules.Constructs.Systems.PlayerController')
 local AutoPilotSystem = require('Modules.Constructs.Systems.AutoPilotSystem')
-local ShipFlightSystem = require('Modules.Constructs.Systems.ShipFlightSystem')
 local GravityWellSystem = require('Modules.Physics.Systems.GravityWellSystem')
 local CelestialLightingSystem = require('Modules.Rendering.Systems.CelestialLightingSystem')
 local LensFlareSystem = require('Modules.Rendering.Systems.LensFlareSystem')
@@ -88,81 +83,38 @@ local WorldLabelRenderSystem = require('Modules.UI.Systems.WorldLabelRenderSyste
 local AsteroidFieldSystem = require('Modules.CelestialObjects.Systems.AsteroidFieldSystem')
 local GeneralActions = require('Input.ActionBindings.GeneralActions')
 local CursorManager = require('Input.CursorManager')
-local SystemOverview = require('Modules.Navigation.Systems.SystemOverview')
-local SaveGame = require('Shared.Save.SaveGame')
-local Rulesets = require('Config.Gen.Rulesets')
-local UniverseManager = require('Modules.CelestialObjects.Managers.UniverseManager')
-local SolarSystemVisualizer = require('Modules.CelestialObjects.Managers.SolarSystemVisualizer')
-local CoordinateRebaser = require('Modules.CelestialObjects.Managers.CoordinateRebaser')
 local OrbitalSystem = require('Modules.CelestialObjects.Systems.OrbitalSystem')
 local SystemMap = require('Modules.CelestialObjects.Systems.SystemMap')
 local SystemMap3D = require('Modules.CelestialObjects.Systems.SystemMap3D')
 local MemoryReporter = require('Modules.Profiling.MemoryReporter')
-local ConstructManager = require('Modules.Constructs.Managers.ConstructManager')
-local StationGenerator = require('Modules.Constructs.Managers.Generators.StationGenerator')
-local StationNames = require('Shared.Generation.StationNames')
-local PlayerStations = require('Modules.Economy.Managers.PlayerStations')
-local ActionBar = require('Modules.Constructs.Managers.ActionBar')
-local MiningBeam = require('Modules.Constructs.Systems.MiningBeam')
 local BountyBoard = require('Modules.Economy.Managers.BountyBoard')
 local MeridianSensors = require('Modules.Sensors.MeridianSensors')
 local ContractBoard = require('Modules.Economy.Managers.ContractBoard')
-local SalvageSites = require('Modules.Exploration.Managers.SalvageSites')
-local ResourceZones = require('Modules.Exploration.Managers.ResourceZones')
 local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local Attrition = require('Modules.Economy.Managers.Attrition')
 local Repairs = require('Modules.Economy.Managers.Repairs')
-local Manifests = require('Modules.Economy.Managers.Manifests')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
-local StolenGoods = require('Modules.Economy.Managers.StolenGoods')
-local Actions = require('Modules.NPC.Actions')
-local PlayerForces = require('Modules.Economy.Managers.PlayerForces')
-local LootSystem = require('Modules.Economy.Systems.LootSystem')
-local LootData = require('Shared.Data.LootData')
-local Items = require('Shared.Registries.Items')
-local GalaxyGenerator = require('Modules.Navigation.Managers.GalaxyGenerator')
-local JumpGateGenerator = require('Modules.Navigation.Managers.JumpGateGenerator')
-local JumpGateSystem = require('Modules.Navigation.Systems.JumpGateSystem')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')
-local NpcSystem = require('Modules.NPC.Systems.NpcSystem')
 local Reputation = require('Modules.NPC.Reputation')
-local CombatLog = require('Modules.Constructs.Systems.CombatLog')
 local EnginePlumeSystem = require('Modules.Rendering.Systems.EnginePlumeSystem')
-local WeaponSystem = require('Modules.Constructs.Systems.WeaponSystem')
 local PlayerWallet = require('Modules.Economy.Managers.PlayerWallet')
-local PlayerCargo = require('Modules.Economy.Managers.PlayerCargo')
-local PlayerFactories = require('Modules.Economy.Managers.PlayerFactories')
 local MarketSystem = require('Modules.Economy.Systems.MarketSystem')
 local GalaxyEconomy = require('Modules.Economy.Managers.GalaxyEconomy')
-local MarketIntel = require('Modules.Economy.Managers.MarketIntel')
 local StationTradeSystem = require('Modules.Economy.Systems.StationTradeSystem')
 local ProductionSystem = require('Modules.Economy.Systems.ProductionSystem')
-local EconomyComponents = require('Modules.Economy.Components')
-local AsteroidOre = require('Shared.Helpers.AsteroidOre')
 local CoreComponentsAll = require('Modules.Core.Components')
-local RenderComponent = require('Modules.Rendering.Components').Render
 local Factions = require('Modules.NPC.Factions')
-local GunshipRecipe = require('Modules.NPC.Managers.GunshipRecipe')
-local PlayerFleet = require('Modules.Constructs.Managers.PlayerFleet')
-local ShipFittingSystem = require('Modules.Constructs.Systems.ShipFittingSystem')
 local AbilitySystem = require('Modules.Constructs.Systems.AbilitySystem')
-local Hulls = require('Shared.Definitions.HullDefs')
-local Fittings = require('Shared.Registries.Fittings')
-local ArmedShipBuilder = require('Modules.Constructs.Managers.ArmedShipBuilder')
-local WeaponBattery = require('Modules.Constructs.Systems.WeaponBattery')
-local DrawEx = require('UI.DrawEx')
 local LoadingScreen = require('UI.LoadingScreen')
 local GameFlow = require('States.App.GameFlow')
 local Phase = GameFlow.Phase
 local MapFrame = require('UI.MapFrame')
 local UniverseScaleConfig = require('Config.Gen.UniverseScaleConfig')
-local WeaponCombatSystem = require('Modules.Constructs.Systems.WeaponCombatSystem')
 local ExplosionEffectSystem = require('Modules.Constructs.Systems.ExplosionEffectSystem')
 
 -- Skybox. This state also draws from the light-transport nebula, which the
 -- Legacy namespace load used to register.
-local Skybox = require('Shared.Generation.Skybox')
 require('Shared.Generation.Nebula2')
 
 -- How a game starts (New Game's Scenario list)
@@ -195,11 +147,9 @@ local SceneConfig = {
 -- renderer keeps up to three frames in flight.
 local REBUILD_DELAY_FRAMES = 4
 -- Seconds the name and hostility of a system just entered stay on screen
-local SYSTEM_BANNER_TIME = 6.0
 
 -- Standing changes reach the game state (registered once; the state is a
 -- single object)
-local reputationListening = false
 
 local function releaseGpuMemory()
     collectgarbage('collect')
@@ -213,15 +163,6 @@ local function setMenuScale()
     Config.gen.scalePlanetMod = Config.gen.scalePlanetModBack
     GameState.render.zNear    = Config.gen.zNearBack
     GameState.render.zFar     = Config.gen.zFarBack
-end
-
-local function setGameScale()
-    -- Use the "real" system generation sizes for a gameplay star system
-    Config.gen.scaleSystem    = Config.gen.scaleSystemReal
-    Config.gen.scalePlanet    = Config.gen.scalePlanetReal
-    Config.gen.scalePlanetMod = Config.gen.scalePlanetModReal
-    GameState.render.zNear    = Config.gen.zNearReal
-    GameState.render.zFar     = Config.gen.zFarReal
 end
 
 ---@diagnostic disable-next-line: duplicate-set-field
