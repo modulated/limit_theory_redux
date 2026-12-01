@@ -6,6 +6,7 @@ local RenderingComponents = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
 local Sfx = require("Shared.Audio.Sfx")
+local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Unstable Anomalies (Wormholes): temporary deep-space shortcuts linking
 --- distant star systems (often bridging Secure/Guarded <-> Contested/Lawless).
@@ -171,6 +172,7 @@ function UnstableAnomalies:discover(anom, game, silent)
     self:syncPersisted(anom)
     if not silent and game then
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
+        ShipVoice.play("anomaly_detected")
         require("Modules.Progression.ProfessionTracks"):addXp("explorer", 25, game)
         game:notify(string.format("Unstable Anomaly discovered -> %s (%s space)",
             anom.destName, anom.destHostilityName), { 0.68, 0.50, 1.00 })
@@ -311,6 +313,7 @@ function UnstableAnomalies:update(game, dt)
                 self:syncPersisted(a)
                 if a.discovered then
                     game:notify("Unstable Anomaly to " .. a.destName .. " has collapsed.", { 0.75, 0.55, 0.95 })
+                    ShipVoice.play("anomaly_collapsed")
                 end
             end
         end

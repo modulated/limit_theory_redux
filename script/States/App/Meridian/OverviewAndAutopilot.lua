@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
     local AutoPilotSystem = D.AutoPilotSystem
     local CursorManager = D.CursorManager
@@ -214,6 +215,7 @@ function Meridian:dockAt(dock)
     end
     if refused and SystemOverview.same(refused.entity, dock.entity) then
         self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("docking_denied")
         return
     end
     -- Stop well inside docking range, so the dock happens on arrival
@@ -264,6 +266,7 @@ function Meridian:processArrivalAction()
             self.arrivalAction = nil
             AutoPilotSystem:disengage(self.playerShip)
             self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
+            ShipVoice.play("docking_denied")
             return
         end
     elseif action.kind == "deploy" then
@@ -420,6 +423,7 @@ function Meridian:finishDeploy(kind, anchor)
     end
     self:notify(string.format("%s deployed (the kit from %s). Dock to set up its lines and market.",
         record.name, source.label), { 0.3, 1.0, 0.45 })
+    ShipVoice.play("outpost_online")
     Log.Info("Outpost: %s (%s) at %s in system %d", record.name, kind, anchor.id, record.systemId)
     self:autosave()
     return station

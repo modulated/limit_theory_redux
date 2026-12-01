@@ -12,6 +12,7 @@ local UIMouse = require("Input.UIMouse")
 local MusicPlayer = require('Shared.Audio.MusicPlayer')
 local MusicDirector = require('Shared.Audio.MusicDirector')
 local Sfx = require('Shared.Audio.Sfx')
+local ShipVoice = require('Shared.Audio.ShipVoice')
 local InitFiles = require('Core.Util.InitFiles')
 local UserSettings = require('Shared.UserSettings')
 
@@ -469,6 +470,7 @@ function Meridian:endGame()
     UIViewInGame:setPlayer(nil)
     UIViewInGame:setOverlayLines(nil)
     MeridianSensors:reset()
+    self:resetShipVoiceState(true)
     UIViewInGame:setScenarioHud(nil)
     self.mapMode = 0
     self.playerShip = nil
@@ -525,6 +527,9 @@ function Meridian:onWantedChanged(systemId, old, new)
             new >= Config.game.wanted.huntersAt and "security hunters are coming for you"
             or (new == 1 and "security will attack on sight; lawful stations fine you" or "the law is after you")),
             { 1.0, 0.35, 0.3 })
+        if old == 0 and ShipVoice.timeSince("contraband_detected") > 2.0 then
+            ShipVoice.play("bounty_on_vessel")
+        end
     elseif new == 0 then
         self:notify("You are no longer wanted here.", { 0.6, 0.9, 1.0 })
     end
@@ -559,6 +564,9 @@ function Meridian:onCombatHit(event)
         Sfx.play(isHull and "hull_hit" or "shield_hit", incoming and 0.85 or 0.50, 0.08)
         if incoming then
             Sfx.play("player_hit", isHull and 1.0 or 0.75, 0.12)
+            if event.attacker ~= self.playerShip then
+                ShipVoice.play("under_attack")
+            end
         end
     end
     if not self.playerShip or event.attacker ~= self.playerShip or not self.npcs then return end
@@ -610,7 +618,11 @@ function Meridian:onCombatKill(event)
     if not record then return end
     record.killedByPlayer = true
     local contract, voucher = BountyBoard:claim(record)
-    if contract then self:announceVoucher(contract, voucher) end
+    if contract then
+        self:announceVoucher(contract, voucher)
+    else
+        ShipVoice.play("target_destroyed")
+    end
     local economy = Config.game.economy
     if Factions.isHostile(economy.bountyIssuer, record.faction) then
         local bounty = economy.bounties[record.role] or economy.defaultBounty
@@ -632,6 +644,7 @@ end
 
 --- A bounty target down: its voucher, to cash at a station.
 function Meridian:announceVoucher(contract, voucher)
+    ShipVoice.play("bounty_eliminated")
     self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  Â·  cash it at any station",
         contract.tierName or "Bounty", contract.callsign, PlayerWallet.format(voucher.credits),
         voucher.commendations), { 1.0, 0.85, 0.35 })
@@ -839,6 +852,7 @@ end
 
 ---@param data EventData
 function Meridian:onInput(data)
+    ShipVoice.update(data and data:deltaTime() or 0)
     -- The flow and the flags it stands for agree (logged once if not; not
     -- mid-build, when the flags are half set)
     if self.flow and not self.buildTask then self.flow:check(self) end
@@ -1121,6 +1135,7 @@ function Meridian:onInput(data)
                 self:autosave()
             elseif refused then
                 self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
+                ShipVoice.play("docking_denied")
             end
         end
     end
@@ -1227,6 +1242,8 @@ function Meridian:onStateSim(data)
     GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1, self.galaxy)
     -- Dynamic procedural soundtrack reacts to combat, warp, docking and system mood
     MusicDirector:update(self, dt)
+    -- Ship AI voice observer for shields, hull, capacitor, warp, autopilot, hostiles
+    self:updateShipVoice(dt)
     -- The player's shields recharge (DefenseComponent:update had no caller)
     local playerDefense = self.playerShip:get(ConstructComponents.Defense)
     if playerDefense and not self.docked and not self.playerDead then playerDefense:update(dt) end
@@ -1365,11 +1382,13 @@ end
 function Meridian:soundOn()
     GameState.audio.soundEnabled = true
     MusicPlayer:setVolume(MusicPlayer.lastVolume)
+    ShipVoice.refreshVolume()
 end
 
 function Meridian:soundOff()
     GameState.audio.soundEnabled = false
     MusicPlayer:setVolume(0)
+    ShipVoice.refreshVolume()
 end
 
 --* any operations we want to do before exiting the game
@@ -1398,6 +1417,7 @@ for _, modName in ipairs({
     'WorldAndScene',
     'OutpostsAndForces',
     'TravelAndJump',
+    'ShipVoiceHooks',
 }) do
     require('States.App.Meridian.' .. modName)(Meridian, Deps)
 end

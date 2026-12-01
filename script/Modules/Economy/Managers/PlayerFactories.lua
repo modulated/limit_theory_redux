@@ -545,6 +545,7 @@ function PlayerFactories:update(station, key, dt)
                                 table.remove(record.leases, index)
                                 released = true
                                 events[#events + 1] = {
+                                    kind = "job_done",
                                     text = string.format("Job done: %s", recipe.displayName),
                                 }
                                 break

@@ -8,6 +8,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
 local LootSystem = require("Modules.Economy.Systems.LootSystem")
 local Sfx = require("Shared.Audio.Sfx")
+local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Salvage Sites: hidden points of interest (ship wrecks, derelict vessels,
 --- abandoned stations) scattered across each star system.
@@ -416,6 +417,7 @@ function SalvageSites:discoverSite(site, game, silent)
     self:syncPersisted(site)
     if not silent and game then
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+        ShipVoice.play("salvage_detected")
         require("Modules.Progression.ProfessionTracks"):addXp("explorer", 15, game)
         game:notify(string.format("Salvage site discovered: %s (%s)", site.name, site.archetypeLabel),
             { 0.25, 0.92, 0.85 })
@@ -629,6 +631,7 @@ function SalvageSites:grantDrops(game, pos, drops, bpc, prefix)
         game:notify(string.format("%s: %s", prefix, table.concat(gotNames, ", ")), { 0.30, 0.95, 0.85 })
     elseif game and #overflow > 0 then
         game:notify(prefix .. ": hold full — salvage ejected in canister.", { 1.0, 0.7, 0.3 })
+        ShipVoice.play("cargo_full")
     end
 end
 
@@ -648,6 +651,7 @@ function SalvageSites:checkCleared(site, game)
     end
     if game then
         game:notify(string.format("Salvage site cleared: %s", site.name), { 0.45, 0.95, 0.65 })
+        ShipVoice.play("salvage_cleared")
     end
     return true
 end

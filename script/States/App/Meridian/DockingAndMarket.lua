@@ -3,6 +3,7 @@
 
 return function(Meridian, D)
     local Sfx = D.Sfx
+    local ShipVoice = D.ShipVoice
     local Phase = D.Phase
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -111,6 +112,7 @@ function Meridian:dockPlayer(dock)
     self.docked = dock
     self.dockTransition = { kind = "dock", label = dock.label or "Station", timer = 1.6, duration = 1.6 }
     if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.7) end
+    ShipVoice.play("docking_complete")
     self:updatePlayerVisibility()
     self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))
     self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })
