@@ -648,7 +648,7 @@ local function findAnchor(game)
     end
     Log.Warn("Weapon Testbed: no free spot near the player's ship, using the clearest one (%.2f free)",
         bestClearance)
-    return best
+    return best or ship
 end
 
 --- A drone on its orbit around the capital, `time` seconds after it started.

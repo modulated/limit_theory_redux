@@ -51,7 +51,7 @@ local function writeVarint(out, n)
     -- integer here may be up to 2^53
     repeat
         local byte = n % 128
-        n = (n - byte) / 128
+        n = math.floor((n - byte) / 128)
         if n > 0 then byte = byte + 128 end
         out[#out + 1] = string.char(byte)
     until n == 0

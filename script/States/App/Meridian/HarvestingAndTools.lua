@@ -216,8 +216,9 @@ function Meridian:toggleMining(mountId)
         return
     end
     local def, laserMount = self:miningMount(mountId)
-    if not def then return end
+    if not def or not laserMount then return end
     mountId = laserMount
+    ---@type table|nil
     local info = self.rockTarget
     if info and (not info.entity:isValid() or info.rock.yield < 1) then
         self:releaseTarget(info.entity, true)

@@ -205,7 +205,7 @@ end
 --- The whole save.
 ---@param bytes string
 ---@return table|nil meta
----@return table|string state -- or the problem
+---@return table|string|nil state -- or the problem
 function SaveFile.unpack(bytes)
     local meta, problem = SaveFile.unpackMeta(bytes)
     if not meta then return nil, problem end

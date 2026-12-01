@@ -21,7 +21,7 @@
         "res",
         "script/jit",
         "target",
-        "tools"
+        "/tools"
     ],
     "workspace.checkThirdParty": false,
     "type.castNumberToInteger": false,

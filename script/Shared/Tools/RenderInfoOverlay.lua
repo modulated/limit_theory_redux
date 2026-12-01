@@ -74,7 +74,7 @@ function RenderInfoOverlay:tick()
 
     -- GPU frame times (one per new measurement, only while the panel shows)
     if self.visible then
-        local gf = tonumber(Renderer:statsGpuFrames())
+        local gf = math.floor(tonumber(Renderer:statsGpuFrames()) or 0)
         if gf ~= self.gpuFrame then
             self.gpuFrame = gf
             if gf > 0 then

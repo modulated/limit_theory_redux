@@ -85,7 +85,7 @@ end
 
 --- How many units of an item would still fit.
 ---@param itemId integer
----@return integer
+---@return number
 function StockComponent:getRoomFor(itemId)
     if not self.capacity then return math.huge end
     if self:isBerthed(itemId) then return math.huge end
@@ -103,7 +103,7 @@ function StockComponent:add(itemId, units)
     units = math.floor(units or 0)
     if units <= 0 then return 0 end
     local room = self:getRoomFor(itemId)
-    if room < units then units = room end
+    if room < units then units = math.floor(room) end
     if units <= 0 then return 0 end
     self.units[itemId] = (self.units[itemId] or 0) + units
     return units

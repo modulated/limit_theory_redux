@@ -3,7 +3,7 @@ local Entity = require("Core.ECS.Entity")
 local NameComponent = require("Modules.Core.Components.NameComponent")
 local QuantityComponent = require("Modules.Economy.Components").Quantity
 
----@param component InventoryComponent
+---@param component any
 local function printInventory(component)
     local parentEntity = Entity(component:getEntityId())
     Log.Debug("%s - Inventory", parentEntity)
@@ -42,7 +42,7 @@ local function formatBuyerSeller(isSeller)
     end
 end
 
----@param component InventoryComponent
+---@param component any
 ---@param itemTypeName string
 ---@param saleQty number
 ---@param isSeller boolean

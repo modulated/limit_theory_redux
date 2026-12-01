@@ -27,7 +27,7 @@ function SettingList.new(_, args)
     local newList = UILayout.Grid {
         align = { AlignHorizontal.Stretch, AlignVertical.Center },
         layoutType = GuiLayoutType.Vertical,
-        contents = rows
+        contents = rows ---@diagnostic disable-line: assign-type-mismatch
     }
 
     local renderGrid = newList.render
@@ -47,6 +47,7 @@ function SettingList.new(_, args)
         renderGrid(self)
     end
 
+    ---@cast newList UILayoutSettingList
     return newList
 end
 

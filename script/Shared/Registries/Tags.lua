@@ -85,7 +85,7 @@ end
 
 --- Get the precomputed group mask (ffi array)
 ---@param groupName string
----@return uint64_t[?]|nil
+---@return ffi.cdata*|nil
 function Tags:getGroupMask(groupName)
     return self._groupMasks[groupName]
 end

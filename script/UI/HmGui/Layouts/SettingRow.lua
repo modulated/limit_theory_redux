@@ -46,6 +46,7 @@ function SettingRow.new(_, args)
         align = { AlignHorizontal.Left, AlignVertical.Center }
     }
 
+    ---@diagnostic disable-next-line: cast-local-type
     newRow = UILayout.Grid {
         align = { AlignHorizontal.Stretch, AlignVertical.Center },
         layoutType = GuiLayoutType.Horizontal,
@@ -58,6 +59,7 @@ function SettingRow.new(_, args)
         return Cache.Font(labelFont, labelSize):getSize2(args.label).x
     end
 
+    ---@cast newRow UILayoutSettingRow
     return newRow
 end
 

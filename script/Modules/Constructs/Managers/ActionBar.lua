@@ -36,7 +36,10 @@ end
 function ActionBar.parse(ref)
     if type(ref) ~= "string" then return nil end
     local kind, rest = ref:match("^(%a):(.+)$")
-    if kind == "m" then return "module", tonumber(rest) end
+    if kind == "m" then
+        local n = tonumber(rest)
+        return "module", n and math.floor(n) or nil
+    end
     if kind == "w" then return "mount", rest end
     return nil
 end

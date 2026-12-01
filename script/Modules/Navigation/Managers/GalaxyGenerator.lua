@@ -78,7 +78,7 @@ local function placeSystems(rng, systems, count, universe, cfg)
             id = id,
             name = Words.getCoolName(rng),
             seed = rng:get64(),
-            position = best,
+            position = assert(best),
             links = {},
         }
     end

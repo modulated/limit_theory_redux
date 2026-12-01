@@ -37,10 +37,10 @@ for _, entry in ipairs(file.item) do
     end
     local items = groups[group]
     items[#items + 1] = ItemDefinition {
-        id = id,
-        name = name,
-        mass = f:num("mass", 0),
-        energyDensity = f:num("energy_density", 0),
+        id = math.floor(id),
+        name = assert(name),
+        mass = assert(f:num("mass", 0)),
+        energyDensity = assert(f:num("energy_density", 0)),
         startEquilibriumPrice = f:num("price", 0, true),
     }
 end

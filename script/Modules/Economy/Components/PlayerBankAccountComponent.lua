@@ -76,7 +76,7 @@ function PlayerBankAccount:getBankAccount()
     return self.account
 end
 
----@return integer
+---@return number
 function PlayerBankAccount:getAccountBalance()
     return self.account.balance
 end

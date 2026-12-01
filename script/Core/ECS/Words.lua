@@ -44,14 +44,13 @@ vowels:add('oo', 0.7)
 
 function Words.genName(rng)
     -- Word generator
-    local name = {}
+    local parts = {}
     for _ = 1, rng:getInt(2, 5) do
-        insert(name, cons:sample(rng))
-        insert(name, vowels:sample(rng))
+        insert(parts, cons:sample(rng))
+        insert(parts, vowels:sample(rng))
     end
-    name[1] = name[1]:sub(1, 1):upper() .. name[1]:sub(2)
-    name = join(name)
-    return name
+    parts[1] = parts[1]:sub(1, 1):upper() .. parts[1]:sub(2)
+    return join(parts)
 end
 
 function Words.getCoolName(rngv)

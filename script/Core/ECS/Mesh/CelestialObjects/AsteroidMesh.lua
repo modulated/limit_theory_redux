@@ -9,7 +9,7 @@ local profiler = QuickProfiler("Generate Asteroid", false, false, false)
 ---@param lodRanges table|nil Array of { min, max } raw-unit distance
 --- ranges (LOD 0 first); defaults to the shared AsteroidMeshPool.LOD_RANGES
 --- when omitted (lazy require avoids a load-order cycle).
----@return Mesh
+---@return LodMesh
 local function GenerateAsteroidMesh(seed, lodRanges)
     -- Start Profiler
     profiler:start()

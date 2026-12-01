@@ -19,7 +19,10 @@ local Application = Class("Application", function(self) end)
 local CAPTURE_SIZE_X, CAPTURE_SIZE_Y = 1280, 720
 do
     local w, h = (os.getenv('MERIDIAN_CAPTURE_SIZE') or ''):match('^(%d+)x(%d+)$')
-    if w then CAPTURE_SIZE_X, CAPTURE_SIZE_Y = tonumber(w), tonumber(h) end
+    if w then
+        CAPTURE_SIZE_X = math.floor(tonumber(w) or 1280)
+        CAPTURE_SIZE_Y = math.floor(tonumber(h) or 720)
+    end
 end
 
 function Application:getDefaultSize()

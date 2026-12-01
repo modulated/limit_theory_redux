@@ -8,6 +8,7 @@ local Materials = require("Shared.Registries.Materials")
 ---@return Entity
 return function(seed, item, itemQuantity)
     return PhysicalEntity("AsteroidEntity", seed,
+        ---@diagnostic disable-next-line: assign-type-mismatch, redundant-parameter
         Rendering.Render({ Materials.Asteroid }, Enums.MeshType.Asteroid),
         Economy.Item(item.id),
         Economy.Quantity(itemQuantity))

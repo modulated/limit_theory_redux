@@ -32,7 +32,7 @@ function QuickProfiler:start()
     end
 end
 
----@return integer|nil
+---@return number|nil
 function QuickProfiler:stop()
     if self.enabled and self.startTime then
         local stop = TimeStamp.Now()

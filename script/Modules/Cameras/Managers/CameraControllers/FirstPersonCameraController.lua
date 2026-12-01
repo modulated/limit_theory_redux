@@ -18,8 +18,8 @@ local FreeLook = require("Modules.Cameras.FreeLook")
 ---@field justCaptured boolean Whether the mouse was just captured this frame
 ---@field wasCapturedLastFrame boolean Whether the mouse was captured last frame
 ---@field followRotation boolean Whether to follow target's rotation
----@overload fun(self: FirstPersonCameraController, entity: Entity, config?: table): FirstPersonCameraController
 ---@overload fun(entity: Entity, config?: table): FirstPersonCameraController
+---@overload fun(self: FirstPersonCameraController, entity: Entity, config?: table): FirstPersonCameraController
 local FirstPersonCameraController = Subclass("FirstPersonCameraController", CameraController, function(self, entity, config)
     self:initController(entity)
 

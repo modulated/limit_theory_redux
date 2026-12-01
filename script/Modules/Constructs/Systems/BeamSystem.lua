@@ -29,7 +29,7 @@ local function getRigidBody(entity)
 end
 
 ---@param entity Entity|nil
----@return Vec3f|nil
+---@return Position|nil
 local function getEntityPosition(entity)
     local body = getRigidBody(entity)
     if body and body.getPos then
@@ -44,9 +44,9 @@ end
 
 ---@param beam table
 ---@param component BeamComponent
----@param sourcePosition Vec3f|nil
----@param targetPoint Vec3f|nil
----@param hitPosition Vec3f|nil
+---@param sourcePosition Position|nil
+---@param targetPoint Position|nil
+---@param hitPosition Position|nil
 local function updateBeamLightTransform(beam, component, sourcePosition, targetPoint, hitPosition)
     local entity = beam and beam.entity
     if not entity or (entity.isValid and not entity:isValid()) then
@@ -94,7 +94,7 @@ local function updateBeamLightTransform(beam, component, sourcePosition, targetP
 end
 
 ---@param component BeamComponent
----@return Vec3f|nil base target point
+---@return Position|nil base target point
 local function updateTargetPoint(component)
     local targetPointLocal = component:getTargetPointLocal()
     local target = component:getTarget()
@@ -166,12 +166,12 @@ local function getDamageDuration(component, duration)
     return damageDuration
 end
 
----@param sourcePosition Vec3f
----@param targetPosition Vec3f
+---@param sourcePosition Position
+---@param targetPosition Position
 ---@param effect BeamDefinition|nil
 ---@param time number
 ---@param phase number
----@return Vec3f
+---@return Position
 function BeamSystem:computeSwayedTargetPoint(sourcePosition, targetPosition, effect, time, phase)
     return BeamAimHelper.computeEndpoint(
         sourcePosition,

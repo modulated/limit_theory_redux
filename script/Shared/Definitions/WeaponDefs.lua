@@ -107,7 +107,7 @@ WeaponDefinition {
     turretScale = 0.00075,
     mountSizeClass = Enums.Weapon.MountSizeClass.L,
     combatRole = Enums.Weapon.CombatRole.Heavy,
-    effect = ProjectileRegistry:get(Enums.Weapon.Projectile.Plasma),
+    effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.Plasma)),
     accuracy = {
         spread = math.rad(0.65),
         trackingJitter = math.rad(0.20),
@@ -154,7 +154,7 @@ WeaponDefinition {
     turretScale = 0.00045,
     mountSizeClass = Enums.Weapon.MountSizeClass.SM,
     combatRole = Enums.Weapon.CombatRole.PointDefense,
-    effect = ProjectileRegistry:get(Enums.Weapon.Projectile.LaserBolt),
+    effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.LaserBolt)),
     accuracy = {
         spread = math.rad(0.35),
         trackingJitter = math.rad(0.10),
@@ -200,7 +200,7 @@ WeaponDefinition {
     turretScale = 0.00125,
     mountSizeClass = Enums.Weapon.MountSizeClass.XL,
     combatRole = Enums.Weapon.CombatRole.CapitalHeavy,
-    effect = BeamRegistry:get(Enums.Weapon.Beam.Laser),
+    effect = assert(BeamRegistry:get(Enums.Weapon.Beam.Laser)),
     laserProfileId = Enums.Weapon.LaserProfile.Red,
     laserProfile = LaserProfileRegistry:get(Enums.Weapon.LaserProfile.Red),
     accuracy = {
@@ -295,7 +295,7 @@ WeaponDefinition {
     turretScale = 0.0005,
     mountSizeClass = Enums.Weapon.MountSizeClass.SM,
     combatRole = Enums.Weapon.CombatRole.PointDefense,
-    effect = ProjectileRegistry:get(Enums.Weapon.Projectile.Flak),
+    effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.Flak)),
     accuracy = {
         spread = math.rad(0.6),
         trackingJitter = math.rad(0.15),
@@ -341,7 +341,7 @@ WeaponDefinition {
     turretScale = 0.0007,
     mountSizeClass = Enums.Weapon.MountSizeClass.M,
     combatRole = Enums.Weapon.CombatRole.Line,
-    effect = ProjectileRegistry:get(Enums.Weapon.Projectile.RailSlug),
+    effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.RailSlug)),
     accuracy = {
         spread = math.rad(0.25),
         trackingJitter = math.rad(0.08),

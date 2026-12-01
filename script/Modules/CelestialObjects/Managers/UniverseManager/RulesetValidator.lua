@@ -1,4 +1,4 @@
----@class RuleEvaluator
+---@class RulesetValidator
 local RuleEvaluator = {}
 
 ---@type table<integer, fun(rng: RNG, rule: Rule, context: GenerationContext): any>

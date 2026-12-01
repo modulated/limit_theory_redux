@@ -53,7 +53,7 @@ end
 --- The `Params` struct of `shader` with `args` written into it. Arguments the
 --- shader does not declare are ignored.
 ---@param shader Shader
----@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f>|nil
+---@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f|Vec2Base|Vec3Base|Vec4Base>|nil
 ---@return ffi.cdata*
 local function buildParams(shader, args)
     local T = shader:blockType('Params')
@@ -88,7 +88,7 @@ local defaultInputs = {
 ---@param fragShader string fragment shader name, e.g. 'sdf/asteroid'
 ---@param res integer
 ---@param fmt TexFormat
----@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f>|nil `Params` fields
+---@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f|Vec2Base|Vec3Base|Vec4Base>|nil `Params` fields
 ---@return Tex3D
 function GenUtil.ShaderToTex3D(fragShader, res, fmt, args)
     local shader = Cache.Shader('fullscreen_ndc', fragShader)
@@ -106,7 +106,7 @@ end
 ---@param res integer
 ---@param fmt TexFormat
 ---@param fragShader string fragment shader name, e.g. 'gen/planet'
----@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f>|nil `Params` fields
+---@param args table<string, number|boolean|Vec2f|Vec3f|Vec4f|Vec2Base|Vec3Base|Vec4Base>|nil `Params` fields
 ---@return TexCube
 function GenUtil.ShaderToTexCube(res, fmt, fragShader, args)
     Profiler.Begin('Gen.ShaderToTexCube')

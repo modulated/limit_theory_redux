@@ -684,6 +684,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     end
     if gunship then
         -- Turn like the fighter: torque scaled by the size difference
+        ---@type string|number
         local turnScale = Config.game.playerGunship.turnScale
         if turnScale == "auto" then
             local ratio = rb:getBoundingRadius() / hullCfg.radius[hullIdx]

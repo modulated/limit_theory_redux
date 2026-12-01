@@ -1,5 +1,4 @@
 -- Types --
----@type MaterialType
 local MaterialType = require("Shared.Types.MaterialType")
 
 local CelestialComponents = require("Modules.CelestialObjects.Components")

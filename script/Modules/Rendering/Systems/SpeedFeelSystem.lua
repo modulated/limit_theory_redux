@@ -383,7 +383,7 @@ function SpeedFeelSystem:onPreRender(e)
         end
         local u, w, depth = project(x, y, z)
         fx.ringDistance = math.sqrt(x * x + y * y + z * z)
-        if u then
+        if u and w then
             local tanHalf = math.tan(math.rad(CameraManager:getFov()) / 2)
             ringU, ringV = u, w
             ringR = Math.Clamp(rc.size * shipRadius / (2 * depth * tanHalf), rc.minRadius, 0.4)

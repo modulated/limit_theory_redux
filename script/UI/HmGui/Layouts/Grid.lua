@@ -24,7 +24,7 @@ local meta = {
 ---@class UILayoutGrid: UILayout
 
 ---@class UILayoutGridConstructor
----@field visible boolean|nil
+---@field visible boolean|(fun(): boolean)|nil
 ---@field align table<AlignHorizontal, AlignVertical>|nil
 ---@field childrenAlign table<AlignHorizontal, AlignVertical>|nil where cells that don't fill the grid sit in it (like `UIComponent.Container`'s `childrenAlign`)
 ---@field cellAlign table<AlignHorizontal, AlignVertical>|nil when set, every child keeps its own size and sits in its cell at this alignment
@@ -36,8 +36,8 @@ local meta = {
 ---@field layoutType GuiLayoutType|nil Horizontal (cells side by side, the default) or Vertical (cells top to bottom)
 ---@field cells UILayoutGridCell|table<UILayoutGridCell>|nil the cells' sizes along the layout direction: one for every cell, or a list with one per child (see below)
 ---@field contents table<UIComponent>|nil
----@field widthInLayout number|nil
----@field heightInLayout number|nil
+---@field widthInLayout number|(fun(): number)|nil
+---@field heightInLayout number|(fun(): number)|nil
 ---@field color UIGridColors|nil
 ---@field showGrid boolean|nil
 

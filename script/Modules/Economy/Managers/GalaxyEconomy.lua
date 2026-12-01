@@ -365,6 +365,7 @@ function GalaxyEconomy:quote(ledger, itemId)
     local price = ledgerPrice(ledger, itemId)
     local half = trade.spread * 0.5
     local bid = math.max(1, math.floor(price * (1 - half)))
+    ---@type number|nil
     local ask = math.max(bid + 1, math.ceil(price * (1 + half)))
     -- Nothing on the shelves: nothing to sell
     if units < 1 then ask = nil end

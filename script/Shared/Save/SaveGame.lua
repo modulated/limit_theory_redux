@@ -395,7 +395,7 @@ end
 --- Read a slot.
 ---@param slot string
 ---@return table|nil meta
----@return table|string state or the problem
+---@return table|string|nil state or the problem
 ---@return boolean|nil fromBackup
 function SaveGame.read(slot)
     local meta, state, fromBackup = SaveFile.read(SaveGame.path(slot))

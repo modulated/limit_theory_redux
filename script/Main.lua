@@ -8,7 +8,7 @@ require('Init')
 local ErrorHandler = require('Core.Util.ErrorHandler')
 
 function SetEngine(engine)
-    ---@type Engine
+    ---@diagnostic disable-next-line: assign-type-mismatch
     Engine = ffi.cast('Engine*', engine)
 
     EventBus = Engine:eventBus()

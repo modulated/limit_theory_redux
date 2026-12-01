@@ -85,6 +85,7 @@ end
 ---@return table|nil list of { def = ItemDefinition, weight = number }, with `total`
 local function fieldComposition(field)
     local composition
+    ---@type Entity|nil
     local entity = field
     for _ = 1, 4 do
         if not entity then break end

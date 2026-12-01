@@ -142,6 +142,7 @@ end
 function MarketSystem:book(station)
     local book = station:get(Economy.OrderBook)
     if not book then book = station:add(Economy.OrderBook()) end
+    ---@cast book OrderBookComponent
     return book
 end
 

@@ -235,6 +235,7 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
         cmp:addRecipe(entry.recipe.id, entry.opts)
     end
     StationTradeSystem:invalidate(station)
+    ---@cast cmp ProductionComponent
     return cmp
 end
 

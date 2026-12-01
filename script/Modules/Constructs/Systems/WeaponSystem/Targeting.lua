@@ -48,7 +48,7 @@ end
 
 ---@param sizeClass string|nil
 ---@param aiConfig table|nil
----@return string
+---@return integer
 function WeaponSystem:selectFireMode(sizeClass, aiConfig)
     aiConfig = aiConfig or {}
     local modeBySizeClass = aiConfig.modeBySizeClass or {}

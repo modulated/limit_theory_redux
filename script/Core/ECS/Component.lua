@@ -74,7 +74,7 @@ function Component:getEvents()
     return self.events
 end
 
----@return IteratorIndexed
+---@return fun(): integer, table
 function Component:iterEvents()
     return IteratorIndexed(self.events)
 end

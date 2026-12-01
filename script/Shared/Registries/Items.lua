@@ -13,7 +13,8 @@ local Items = {}
 Items.itemCount = 0
 ---@private
 Items.__index = Items
----@private Items by their key (the plain letters of the name), for `getByName`
+--- Items by their key (the plain letters of the name), for `getByName`
+---@type table<string, ItemDefinition>
 Items.byName = {}
 
 ---@class ItemId

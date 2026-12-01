@@ -101,7 +101,7 @@ step("galaxy", function()
     local best, bestRoute = nil, {}
     for _, system in ipairs(galaxy.systems) do
         local route = GalaxyGenerator:route(galaxy, 1, system.id)
-        if #route > #bestRoute then best, bestRoute = system, route end
+        if route and #route > #bestRoute then best, bestRoute = system, route end
     end
     state.target, state.route = best.id, bestRoute
     Log.Info("JumpTest: course to %s, %d jumps", best.name, #bestRoute)

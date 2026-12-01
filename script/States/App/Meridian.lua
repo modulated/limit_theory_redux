@@ -46,6 +46,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public overviewAvailable boolean|nil
 ---@field public confirmationShowing boolean|nil
 ---@type Meridian
+---@diagnostic disable-next-line: assign-type-mismatch
 Meridian = require('States.Application')
 
 -- Sound / persistence

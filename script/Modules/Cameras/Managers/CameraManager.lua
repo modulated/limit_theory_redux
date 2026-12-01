@@ -177,8 +177,10 @@ function CameraManager:setActiveCamera(name)
     end
 
     self.activeCamera = name
-    self.activeCameraData = camera:get(Cameras.CameraData)
-    self.activeCameraTransform = camera:get(Physics.Transform)
+    local camData = camera:get(Cameras.CameraData) ---@cast camData CameraDataComponent|nil
+    local camTransform = camera:get(Physics.Transform) ---@cast camTransform TransformComponent|nil
+    self.activeCameraData = camData
+    self.activeCameraTransform = camTransform
 
     -- activate controller
     if self.activeCameraData:hasController() then

@@ -1,8 +1,8 @@
 local Component = require("Core.ECS.Component")
 
 ---@class PlayerListComponent: Component
----@overload fun(self: PlayerList): PlayerList subclass internal
----@overload fun(): PlayerList subclass external
+---@overload fun(self: PlayerListComponent): PlayerListComponent subclass internal
+---@overload fun(): PlayerListComponent subclass external
 local PlayerListComponent = Subclass("PlayerListComponent", Component, function(self)
     self:setComponentName("EconomyPlayerList")
 
@@ -13,7 +13,7 @@ function PlayerListComponent:addPlayerList()
     self.players = {}
 end
 
----@return table<PlayerEntity>
+---@return Entity[]
 function PlayerListComponent:getPlayerList()
     return self.players
 end

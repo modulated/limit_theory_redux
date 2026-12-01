@@ -30,7 +30,8 @@ end
 local function stockOf(station)
     if not station or not station:isValid() then return nil end
     local Economy = require("Modules.Economy.Components")
-    return station:get(Economy.Stock)
+    local stock = station:get(Economy.Stock) ---@cast stock StockComponent|nil
+    return stock
 end
 
 --- What repairing `points` of hull at a station costs, and of what.

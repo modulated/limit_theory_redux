@@ -42,7 +42,7 @@ local SystemMap = {}
 
 local LAYOUT_RADIUS = 1000
 
----@param e table
+---@param e number
 ---@return number
 local function smooth(e)
     e = math.max(0, math.min(1, e))

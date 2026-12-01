@@ -150,6 +150,7 @@ function ActionBinding:readBind(bind)
     -- screen asking for a hard turn.
     if t == Enums.ControlType.MouseX then
         local pos = Input:mouse():position()
+        ---@type number
         local sx = Window:physicalWidth()
         if not sx or sx <= 0 then sx = Window:width() end
         local normalized = Math.Clamp(2.0 * pos.x / sx - 1.0, -1.0, 1.0)
@@ -158,6 +159,7 @@ function ActionBinding:readBind(bind)
 
     if t == Enums.ControlType.MouseY then
         local pos = Input:mouse():position()
+        ---@type number
         local sy = Window:physicalHeight()
         if not sy or sy <= 0 then sy = Window:height() end
         local normalized = Math.Clamp(2.0 * pos.y / sy - 1.0, -1.0, 1.0)
