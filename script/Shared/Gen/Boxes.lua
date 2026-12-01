@@ -25,16 +25,16 @@ function Boxes.BoxesToMesh(boxes, bevel, res, mirror)
         local box = boxes[i]
         local b = box.b or Vec3d(bevel, bevel, bevel)
         boxMesh:add(
-            box.p.x, box.p.y, box.p.z,
-            box.s.x, box.s.y, box.s.z,
-            box.r.x, box.r.y, box.r.z,
-            b.x, b.y, b.z)
+            Vec3f(box.p.x, box.p.y, box.p.z),
+            Vec3f(box.s.x, box.s.y, box.s.z),
+            Vec3f(box.r.x, box.r.y, box.r.z),
+            Vec3f(b.x, b.y, b.z))
         if mirror == true then
             boxMesh:add(
-                -box.p.x, box.p.y, box.p.z,
-                0.99 * box.s.x, 0.99 * box.s.y, 0.99 * box.s.z,
-                box.r.x, box.r.y, box.r.z,
-                b.x, b.y, b.z)
+                Vec3f(-box.p.x, box.p.y, box.p.z),
+                Vec3f(0.99 * box.s.x, 0.99 * box.s.y, 0.99 * box.s.z),
+                Vec3f(box.r.x, box.r.y, box.r.z),
+                Vec3f(b.x, b.y, b.z))
         end
     end
 

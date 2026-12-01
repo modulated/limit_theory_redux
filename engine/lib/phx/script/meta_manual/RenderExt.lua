@@ -128,3 +128,112 @@
 ---@field public Box3 fun(b: Box3f|Box3d)
 ---@field public Line3 fun(p1: Vec3f|Position, p2: Vec3f|Position, color: Color, width: number, depth?: boolean)
 ---@field public Point3 fun(p: Vec3f|Position, color: Color, size: number, depth?: boolean)
+
+--------------------------------------------------------------------------------
+-- ClipRect (ffi_ext/ClipRect.lua)
+
+---@class ClipRect
+---@field public Push fun(x: number, y: number, sx: number, sy: number)
+---@field public PushCombined fun(x: number, y: number, sx: number, sy: number)
+---@field public PushDisabled fun()
+---@field public PushTransform fun(tx: number, ty: number, sx: number, sy: number)
+---@field public Pop fun()
+---@field public PopTransform fun()
+
+--------------------------------------------------------------------------------
+-- HmGui (ffi_ext/HmGui.lua)
+
+---@class HmGui
+---@field public endGui fun(self: HmGui)
+---@field public draw fun(self: HmGui)
+---@field public beginWindow fun(self: HmGui, name?: string)
+---@field public endWindow fun(self: HmGui)
+---@field public spacer fun(self: HmGui)
+---@field public horizontalDivider fun(self: HmGui, height: number)
+---@field public verticalDivider fun(self: HmGui, width: number)
+
+--------------------------------------------------------------------------------
+-- Material (ffi_ext/Material.lua — Rust GPU Material)
+
+---@class Material
+---@field public Create fun(shader: Shader, blend: BlendMode, cull: CullFace, depthTest: boolean, depthWrite: boolean): Material
+---@field public commit fun(self: Material)
+---@field public refreshShader fun(self: Material): ffi.cdata*
+---@field public paramsPointer fun(self: Material): ffi.cdata*
+
+--------------------------------------------------------------------------------
+-- SDF (ffi_ext/SDF.lua)
+
+---@class SDF
+---@field public FromTex3D fun(tex: Tex3D): SDF
+
+--------------------------------------------------------------------------------
+-- ShaderError (ffi_ext/ShaderError.lua)
+
+---@class ShaderError
+---@field public GetCount fun(): integer
+---@field public HasNewErrors fun(): boolean
+---@field public AcknowledgeErrors fun()
+---@field public GetShaderKey fun(index: integer): string
+---@field public GetErrorType fun(index: integer): string
+---@field public GetMessage fun(index: integer): string
+---@field public GetTimestamp fun(index: integer): number
+---@field public Clear fun()
+---@field public ClearAt fun(index: integer)
+---@field public ClearForShader fun(shaderKey: string)
+---@field public Update fun()
+---@field public GetLatestMessage fun(): string
+---@field public GetLatestShaderKey fun(): string
+
+--------------------------------------------------------------------------------
+-- ShaderWatcher (ffi_ext/ShaderWatcher.lua)
+
+---@class ShaderWatcher
+---@field public Init fun(): boolean
+---@field public Shutdown fun()
+---@field public IsActive fun(): boolean
+---@field public Register fun(shaderKey: string, vsPath: string, fsPath: string)
+---@field public Poll fun(): integer
+---@field public GetChanged fun(index: integer): string
+---@field public ClearChanged fun()
+
+--------------------------------------------------------------------------------
+-- TexGen (ffi_ext/TexGen.lua)
+
+---@class TexGenOpts
+---@field shader Shader
+---@field size? integer
+---@field format? TexFormat
+---@field params? ffi.cdata*
+---@field inputs? table[]
+---@field label? string
+---@field mips? boolean
+
+---@class TexGen
+---@field public Cube fun(opts: TexGenOpts): TexCube
+---@field public CubeInto fun(cube: TexCube, opts: TexGenOpts)
+---@field public Volume fun(opts: TexGenOpts): Tex3D
+
+--------------------------------------------------------------------------------
+-- Window (ffi_ext/Window.lua)
+
+---@class Window
+---@field public beginDraw fun(self: Window)
+---@field public endDraw fun(self: Window)
+
+--------------------------------------------------------------------------------
+-- Physics (ffi_ext/Physics.lua)
+
+---@class Physics
+---@field public rayCast fun(self: Physics, ray: Ray): RayCastResult
+---@field public sphereCast fun(self: Physics, sphere: Sphere): ShapeCastResult
+---@field public boxCast fun(self: Physics, pos: Position, rot: Quat, halfExtents: Vec3f): ShapeCastResult
+---@field public drawWireframes fun(self: Physics, eye: Position)
+---@field public drawWireframesInRange fun(self: Physics, eye: Position, maxRange: number)
+
+--------------------------------------------------------------------------------
+-- SoundInstance (ffi_ext/SoundInstance.lua)
+
+---@class SoundInstance
+---@field public setVolume fun(self: SoundInstance, volume: number, fadeMS?: integer)
+---@field public stop fun(self: SoundInstance, fadeMS?: integer)

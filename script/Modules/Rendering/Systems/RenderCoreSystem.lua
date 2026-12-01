@@ -356,7 +356,7 @@ function RenderCoreSystem:render(data)
     Profiler.End()
 
     Profiler.Begin('Render.Post.Aberration')
-    self:aberration(dt)
+    self:aberration()
     Profiler.End()
 
     Profiler.Begin('Render.Post.Bloom')
@@ -364,15 +364,15 @@ function RenderCoreSystem:render(data)
     Profiler.End()
 
     Profiler.Begin('Render.Post.FXAA')
-    self:fxaa(dt)
+    self:fxaa()
     Profiler.End()
 
     Profiler.Begin('Render.Post.Sharpen')
-    self:sharpen(dt)
+    self:sharpen()
     Profiler.End()
 
     Profiler.Begin('Render.Post.ColorGrade')
-    self:colorgrade(dt)
+    self:colorgrade()
     Profiler.End()
 
     Profiler.Begin('Render.Post.Tonemap')
@@ -384,15 +384,15 @@ function RenderCoreSystem:render(data)
     Profiler.End()
 
     Profiler.Begin('Render.Post.Dither')
-    self:dither(dt)
+    self:dither()
     Profiler.End()
 
     Profiler.Begin('Render.Post.Vignette')
-    self:vignette(dt)
+    self:vignette()
     Profiler.End()
 
     Profiler.Begin('Render.Post.RadialBlur')
-    self:radialBlur(dt)
+    self:radialBlur()
     Profiler.End()
 
     Profiler.Begin('Render.Present')

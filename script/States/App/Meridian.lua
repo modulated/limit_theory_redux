@@ -1137,7 +1137,7 @@ function Meridian:onStateSim(data)
     -- 3D system map removed
     Profiler.End()
 
-    MemoryReporter:update(dt)
+    MemoryReporter:update()
 
     Profiler.Begin('Sim.Player')
     self:checkPlayerDeath(dt)

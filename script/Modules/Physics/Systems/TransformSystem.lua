@@ -25,7 +25,7 @@ end
 -- Helper: Compare two vectors with epsilon tolerance
 ---@param a table Vector with x, y, z
 ---@param b table Vector with x, y, z
----@param eps number Epsilon tolerance (default 0.0001)
+---@param eps? number Epsilon tolerance (default 0.0001)
 ---@return boolean True if vectors are equal within epsilon
 local function vecEquals(a, b, eps)
     if not a or not b then return a == b end
@@ -38,7 +38,7 @@ end
 -- Helper: Compare two quaternions with epsilon tolerance
 ---@param a table Quaternion with x, y, z, w
 ---@param b table Quaternion with x, y, z, w
----@param eps number Epsilon tolerance (default 0.0001)
+---@param eps? number Epsilon tolerance (default 0.0001)
 ---@return boolean True if quaternions are equal within epsilon (handles negation)
 local function quatEquals(a, b, eps)
     if not a or not b then return a == b end
@@ -65,7 +65,7 @@ end
 
 ---@param _data EventData
 function TransformSystem:onPreSim(_data)
-    self.profiler:start("PreSim")
+    self.profiler:start()
 
     for entity, transform in Registry:iterEntities(PhysicsComponents.Transform) do
         -- Check validity
@@ -114,12 +114,12 @@ function TransformSystem:onPreSim(_data)
         ::continue::
     end
 
-    self.profiler:stop("PreSim")
+    self.profiler:stop()
 end
 
 ---@param _data EventData
 function TransformSystem:onPostSim(_data)
-    self.profiler:start("PostSim")
+    self.profiler:start()
 
     for entity, rbCmp in Registry:iterEntities(PhysicsComponents.RigidBody) do
         if not entity:isValid() or not rbCmp then
@@ -172,7 +172,7 @@ function TransformSystem:onPostSim(_data)
         ::continue::
     end
 
-    self.profiler:stop("PostSim")
+    self.profiler:stop()
 end
 
 return TransformSystem()

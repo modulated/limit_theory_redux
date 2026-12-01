@@ -1,7 +1,7 @@
 local Component = require("Core.ECS.Component")
 
 ---@class AsteroidBeltComponent: Component
----@overload fun(asteroidData: table, orbitRadius: number, width: number): AsteroidBeltComponent
+---@overload fun(asteroidData: table, orbitRadius: number, width: number, lodMesh?: LodMesh): AsteroidBeltComponent
 local AsteroidBeltComponent = Subclass("AsteroidBeltComponent", Component, function(self, asteroidData, orbitRadius, width, lodMesh)
     self:setComponentName("AsteroidBelt")
 

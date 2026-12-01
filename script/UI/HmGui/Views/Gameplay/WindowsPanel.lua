@@ -297,9 +297,9 @@ end
 ------------------------------------------------------------------------------
 
 local ORDER = {
-    { id = "inventory", title = "INVENTORY", key = "I", body = function() inventory() end },
+    { id = "inventory", title = "INVENTORY", key = "I", body = function(_game) inventory() end },
     { id = "character", title = "CHARACTER", key = "U", body = function(game) character(game) end },
-    { id = "standings", title = "STANDINGS", key = "Y", body = function() standings() end },
+    { id = "standings", title = "STANDINGS", key = "Y", body = function(_game) standings() end },
 }
 
 function WindowsPanel.render()

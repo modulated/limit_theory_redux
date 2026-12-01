@@ -34,8 +34,8 @@ function AsteroidMeshPool.getLodRanges()
 end
 
 --- Initialize the pool with N asteroid mesh variants
----@param count number Number of variants (default 8)
----@param baseSeed number Base seed for generation (default 42)
+---@param count? number Number of variants (default 8)
+---@param baseSeed? number Base seed for generation (default 42)
 function AsteroidMeshPool:init(count, baseSeed)
     count = count or 8
     baseSeed = baseSeed or 42

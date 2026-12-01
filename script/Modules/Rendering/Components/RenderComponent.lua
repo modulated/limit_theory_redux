@@ -5,8 +5,8 @@ local Component = require("Core.ECS.Component")
 ---@field material Material
 
 ---@class RenderComponent: Component
----@overload fun(self: RenderComponent, meshesOrRenderFn: MeshWithMaterial[]|function): RenderComponent subclass internal
----@overload fun(meshesOrRenderFn: MeshWithMaterial[]|function): RenderComponent subclass external
+---@overload fun(self: RenderComponent, meshesOrRenderFn?: MeshWithMaterial[]|function): RenderComponent subclass internal
+---@overload fun(meshesOrRenderFn?: MeshWithMaterial[]|function): RenderComponent subclass external
 local RenderComponent = Subclass("RenderComponent", Component, function(self, meshesOrRenderFn)
     self:setComponentName("RenderComponent")
 
