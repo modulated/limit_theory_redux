@@ -1,6 +1,29 @@
 local Component = require("Core.ECS.Component")
 
 ---@class AutoPilotComponent: Component
+---@field _active boolean
+---@field _targetEntity Entity|nil
+---@field _targetPos Position|nil
+---@field _arrivalRange number
+---@field _requestedArrival number|nil
+---@field _elapsed number
+---@field _mode string|nil
+---@field _orbitRange number|nil
+---@field _orbitNormal table|nil
+---@field _localOffsetX number|nil
+---@field _localOffsetZ number|nil
+---@field _parentEntity Entity|nil
+---@field _prevTargetPos Position|nil
+---@field _detourBody Entity|nil
+---@field _detourAxis table|nil
+---@field _detourBestDist number|nil
+---@field _detourStall number|nil
+---@field interceptPos Position|nil
+---@field distance number
+---@field eta number
+---@field targetVelX number
+---@field targetVelY number
+---@field targetVelZ number
 ---@overload fun(): AutoPilotComponent
 local AutoPilotComponent = Subclass("AutoPilotComponent", Component, function(self)
     self:setComponentName("AutoPilot")

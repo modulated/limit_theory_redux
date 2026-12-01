@@ -1,4 +1,5 @@
----@type UIView
+---@class PausedView: UIView
+---@field screenScale number
 local Paused = UICore.View {
     name = "Paused"
 }

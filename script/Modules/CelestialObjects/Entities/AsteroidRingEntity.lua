@@ -4,7 +4,7 @@ local Rendering = require("Modules.Rendering.Components")
 local CelestialObjects = require("Modules.CelestialObjects.Components")
 
 ---@param seed integer
----@param meshes MeshWithMaterial[]
+---@param meshes? MeshWithMaterial[]
 ---@return Entity
 return function(seed, meshes)
     return PhysicalEntity("AsteroidRingEntity", seed,

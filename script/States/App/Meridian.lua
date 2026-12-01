@@ -45,6 +45,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public lastProblem string|nil
 ---@field public overviewAvailable boolean|nil
 ---@field public confirmationShowing boolean|nil
+---@field [string] any
 ---@type Meridian
 ---@diagnostic disable-next-line: assign-type-mismatch
 Meridian = require('States.Application')

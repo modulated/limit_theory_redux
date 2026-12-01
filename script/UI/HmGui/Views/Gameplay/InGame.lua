@@ -1,4 +1,8 @@
----@type UIView
+---@class InGameView: UIView
+---@field hudShown boolean
+---@field overlayLines table|nil
+---@field player any
+---@field scenarioHud any
 local InGame = UICore.View {
     name = "In_Game",
     noDarken = true -- in-game overlay: never dim the game view

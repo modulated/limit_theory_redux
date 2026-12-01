@@ -69,15 +69,47 @@ end
 ---@field name string
 ---@field construction ArmedShipConstruction
 ---@field ship Entity
+---@field shipHandle table
 ---@field shipBody RigidBody
+---@field shipBodyComponent RigidBodyComponent
+---@field radius number
+---@field capitalBody RigidBody
+---@field team string|nil
+---@field hostileTeams table<string, boolean>|nil
+---@field control WeaponControlComponent
+---@field targeting TargetingComponent
+---@field weaponTrackingComponent WeaponTrackingComponent
+---@field weaponCapacitor WeaponCapacitorComponent
+---@field turrets table[]
+---@field turretsById table<string, table>
+---@field mountIds string[]
+---@field mountCount integer
+---@field weapon WeaponDefinition|nil
+---@field aiWeaponCombatRole any
+---@field aiConfig table|nil
+---@field aiTargetRotationInterval number|nil
+---@field targetPointOptions table
+---@field losObstacles table[]
 ---@field world Physics|nil set by WeaponCombatSystem:addBattery
 ---@field capacitorOwnerKey string|nil unique per battery, set by WeaponCombatSystem:addBattery
 ---@field projectiles table[]
 ---@field beams table[]
 ---@field lightEffects Entity[]
+---@field lastShotOrder table
 ---@field targetCandidates table[]
+---@field focusTargetEntity Entity|nil
+---@field attackEntity Entity|nil
+---@field attackEntities Entity[]
+---@field mountFocus table<string, Entity>
+---@field longestRange number
+---@field engagementRange number
+---@field manualTrigger boolean
+---@field weaponRoleByMount table<string, any>
 ---@overload fun(construction: ArmedShipConstruction, options: WeaponBatteryOptions|nil): WeaponBattery
 local WeaponBattery = Class("WeaponBattery", function(self, construction, options)
+    ---@cast self WeaponBattery
+    ---@cast construction ArmedShipConstruction
+    ---@cast options WeaponBatteryOptions|nil
     assert(type(construction) == "table" and construction.shipHandle,
         "a weapon battery needs an armed ship construction (ArmedShipBuilder:build)")
     options = options or {}

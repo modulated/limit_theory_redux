@@ -3,7 +3,7 @@ local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 
 ---@param seed integer
----@param meshes MeshWithMaterial[]
+---@param meshes? MeshWithMaterial[]
 ---@return Entity
 return function(seed, meshes)
     return PhysicalEntity("MoonEntity", seed,

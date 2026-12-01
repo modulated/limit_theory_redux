@@ -5,6 +5,7 @@ local RenderInfoOverlay = require('Shared.Tools.RenderInfoOverlay')
 local GeneralActions = require('Input.ActionBindings.GeneralActions')
 
 ---@class Application
+---@field [string] any
 local Application = Class("Application", function(self) end)
 
 -- Opt-in deterministic screenshot capture (render validation):

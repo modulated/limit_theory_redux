@@ -1,19 +1,26 @@
 local Component = require("Core.ECS.Component")
 
+---@class MoonGenOptions
+---@field craterDensity number
+---@field craterSharpness number
+---@field mariaAmount number
+---@field highlandColor Vec3f
+---@field mariaColor Vec3f
+---@field heightMult number
+---@field enableAtmosphere boolean
+
 ---@class MoonGenComponent: Component
+---@field craterDensity number
+---@field craterSharpness number
+---@field mariaAmount number
+---@field highlandColor Vec3f
+---@field mariaColor Vec3f
+---@field heightMult number
+---@field enableAtmosphere boolean
 ---@overload fun(self: MoonGenComponent, genOptions: MoonGenOptions): MoonGenComponent subclass internal
----@overload fun(genOptions: PlanetGenOptions): MoonGenComponent subclass external
+---@overload fun(genOptions: MoonGenOptions): MoonGenComponent subclass external
 local MoonGenComponent = Subclass("MoonGenComponent", Component, function(self, genOptions)
     self:setComponentName("CelestialMoonGenComponent")
-
-    ---@class MoonGenOptions
-    ---@field craterDensity number
-    ---@field craterSharpness number
-    ---@field mariaAmount number
-    ---@field highlandColor Vec3f
-    ---@field mariaColor Vec3f
-    ---@field heightMult number
-    ---@field enableAtmosphere boolean
 
     -- Surface
     self.craterDensity    = genOptions.craterDensity

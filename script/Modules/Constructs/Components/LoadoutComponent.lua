@@ -8,6 +8,12 @@ local Fittings = require("Shared.Registries.Fittings")
 --- that a weapon fits the mount, and working the stats out of the fit are
 --- `Modules/Constructs/Systems/ShipFittingSystem.lua`.
 ---@class LoadoutComponent: Component
+---@field weapons table<string, any>
+---@field modules table<integer, any>
+---@field moduleSlots integer
+---@field stats table
+---@field base table|nil
+---@field hullClass string|nil
 ---@overload fun(self: LoadoutComponent, moduleSlots: integer|nil): LoadoutComponent subclass internal
 ---@overload fun(moduleSlots: integer|nil): LoadoutComponent subclass external
 local LoadoutComponent = Subclass("LoadoutComponent", Component, function(self, moduleSlots)

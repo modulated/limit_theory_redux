@@ -15,6 +15,13 @@ local Items = require("Shared.Registries.Items")
 --- per item for the order-book marketplace; a hold of 4,000 units of ore
 --- cannot be 4,000 entities, so bulk goods live here.
 ---@class StockComponent: Component
+---@field units table<integer, integer>
+---@field capacity number|nil
+---@field tradeBook table|nil
+---@field exportAcc table|nil
+---@field importAcc table|nil
+---@field producedItems table|nil
+---@field platingCredit number|nil
 ---@overload fun(self: StockComponent, capacity: number|nil): StockComponent subclass internal
 ---@overload fun(capacity: number|nil): StockComponent subclass external
 local StockComponent = Subclass("StockComponent", Component, function(self, capacity)

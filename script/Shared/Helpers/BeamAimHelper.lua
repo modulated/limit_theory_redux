@@ -71,8 +71,8 @@ local function getBasis(sourcePosition, targetPosition, previousBasis)
     }
 end
 
----@param sourcePosition Vec3f
----@param targetPosition Vec3f
+---@param sourcePosition Position|Vec3f
+---@param targetPosition Position|Vec3f
 ---@param previousBasis table|nil
 ---@return table|nil
 function BeamAimHelper.getBasis(sourcePosition, targetPosition, previousBasis)
@@ -80,8 +80,8 @@ function BeamAimHelper.getBasis(sourcePosition, targetPosition, previousBasis)
     return getBasis(sourcePosition, targetPosition, previousBasis)
 end
 
----@param sourcePosition Vec3f
----@param targetPosition Vec3f
+---@param sourcePosition Position|Vec3f
+---@param targetPosition Position|Vec3f
 ---@param effect BeamDefinition|nil
 ---@param time number
 ---@param phase number

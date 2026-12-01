@@ -1,22 +1,32 @@
 local Component = require("Core.ECS.Component")
 
+---@class PlanetGenOptions
+---@field surfaceFreq number
+---@field surfacePower number
+---@field surfaceCoef Vec4f
+---@field color1 Vec3f
+---@field color2 Vec3f
+---@field color3 Vec3f
+---@field color4 Vec3f
+---@field oceanLevel number
+---@field cloudLevel number
+---@field atmoScale number
+
 ---@class PlanetGenComponent: Component
+---@field surfaceFreq number
+---@field surfacePower number
+---@field surfaceCoef Vec4f
+---@field color1 Vec3f
+---@field color2 Vec3f
+---@field color3 Vec3f
+---@field color4 Vec3f
+---@field oceanLevel number
+---@field cloudLevel number
+---@field atmoScale number
 ---@overload fun(self: PlanetGenComponent, genOptions: PlanetGenOptions): PlanetGenComponent subclass internal
 ---@overload fun(genOptions: PlanetGenOptions): PlanetGenComponent subclass external
 local PlanetGenComponent = Subclass("PlanetGenComponent", Component, function(self, genOptions)
     self:setComponentName("CelestialPlanetGenComponent")
-
-    ---@class PlanetGenOptions
-    ---@field surfaceFreq number
-    ---@field surfacePower number
-    ---@field surfaceCoef Vec4f
-    ---@field color1 Vec3f
-    ---@field color2 Vec3f
-    ---@field color3 Vec3f
-    ---@field color4 Vec3f
-    ---@field oceanLevel number
-    ---@field cloudLevel number
-    ---@field atmoScale number
 
     -- Surface
     self.surfaceFreq  = genOptions.surfaceFreq

@@ -1,4 +1,6 @@
----@type UIView
+---@class ControlsView: UIView
+---@field exit fun()|nil
+---@field screenScale number
 local Controls = UICore.View {
     name = "Controls"
 }

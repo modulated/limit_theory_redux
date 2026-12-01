@@ -8,8 +8,9 @@ require('Init')
 local ErrorHandler = require('Core.Util.ErrorHandler')
 
 function SetEngine(engine)
-    ---@diagnostic disable-next-line: assign-type-mismatch
-    Engine = ffi.cast('Engine*', engine)
+    local eng = ffi.cast('Engine*', engine)
+    ---@cast eng Engine
+    Engine = eng
 
     EventBus = Engine:eventBus()
     TaskQueue = Engine:taskQueue()

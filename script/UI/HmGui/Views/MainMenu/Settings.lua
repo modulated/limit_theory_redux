@@ -1,4 +1,6 @@
----@type UIView
+---@class SettingsView: UIView
+---@field exit fun()|nil
+---@field back fun()|nil
 local SettingsView = UICore.View {
     name = "Settings",
     noDarken = true -- the sidebar and the panel carry their own backgrounds

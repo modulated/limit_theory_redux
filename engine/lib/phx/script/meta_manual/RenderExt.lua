@@ -103,6 +103,8 @@
 ---@field public computeOcclusion fun(self: Mesh, tex: Tex3D, radius: number)
 ---@field public resourceId fun(self: Mesh): integer
 ---@field public drawNormals fun(self: Mesh, scale: number)
+---@field public lockVertexData fun(self: Mesh, fn: fun(vertices: ffi.cdata*, vertexCount: integer))
+---@field public lockIndexData fun(self: Mesh, fn: fun(indices: ffi.cdata*, indexCount: integer))
 
 ---@class Font
 ---@field public Load fun(name: string, size: integer): Font
@@ -237,3 +239,10 @@
 ---@class SoundInstance
 ---@field public setVolume fun(self: SoundInstance, volume: number, fadeMS?: integer)
 ---@field public stop fun(self: SoundInstance, fadeMS?: integer)
+
+--------------------------------------------------------------------------------
+-- Audio (ffi_ext/Audio.lua)
+
+---@class Audio
+---@field public play fun(self: Audio, sound: Sound, initialVolume?: number, fadeMS?: integer): SoundInstance
+---@field public play3d fun(self: Audio, sound: Sound, initialVolume?: number, fadeMS?: integer, initPos?: Position, minDistance?: number, maxDistance?: number): SoundInstance
