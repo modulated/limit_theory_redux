@@ -162,15 +162,28 @@ function TravelDriveSystem:update(dt, shipEntity)
             return
         end
 
-        -- Zone-based speed cap
+        -- Zone-based speed cap, proportionally boosted in open space for distant
+        -- targets (>1 AU) so any reachable in-system destination takes < 30s.
         local maxSpeed = GravityWellSystem:getMaxDriveSpeed()
+        if GravityWellSystem:getZoneType() == "openSpace" then
+            local ap = shipEntity:get(ConstructComponents.AutoPilot)
+            local dist = ap and ap:isActive() and ap.distance or nil
+            if dist and dist > 0 then
+                local baseSpeed = math.max(0.05, Config.game.shipFlight.maxSpeedGame or 0.1)
+                local targetCruiseMult = dist / (baseSpeed * 12.0)
+                maxSpeed = math.max(maxSpeed, math.min(5e8, targetCruiseMult))
+            end
+        end
 
         if currentMult > maxSpeed then
             currentMult = math.max(maxSpeed,
-                currentMult - (currentMult - maxSpeed) * cfg.rampDownSpeed * dt)
+                maxSpeed + (currentMult - maxSpeed) * math.exp(-cfg.rampDownSpeed * 2.5 * dt))
         else
+            -- Smooth exponential ramp-up so short hops stay gentle while
+            -- interplanetary (>1 AU) cruises reach high multiples within ~8s.
+            local expRate = math.max(1.2, (cfg.rampUpSpeed or 0.3) * 7.5)
             currentMult = math.min(maxSpeed,
-                currentMult + (maxSpeed - 1) * cfg.rampUpSpeed * dt)
+                math.max(currentMult + 12.0 * dt, currentMult * math.exp(expRate * dt)))
         end
 
         -- Apply forward thrust
@@ -180,7 +193,8 @@ function TravelDriveSystem:update(dt, shipEntity)
         rb:applyForce(fwd:scale(thrustForward * currentMult))
 
     elseif state == "decelerating" then
-        currentMult = math.max(1.0, currentMult - (cfg.speedMultiplier - 1) * cfg.rampDownSpeed * dt)
+        currentMult = math.max(1.0,
+            currentMult * math.exp(-cfg.rampDownSpeed * 3.0 * dt) - 10.0 * dt)
         if currentMult <= 1.1 then
             drive:setState("idle")
             currentMult = 1.0

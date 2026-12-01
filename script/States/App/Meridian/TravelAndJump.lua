@@ -430,7 +430,6 @@ function Meridian:finishJump()
     LoadingScreen.stage("Crossing", 0.12)
     self.rng = RNG.Create(system.seed)
     self:createSkybox(system.seed)
-    SystemMap3D:setSkybox(self.map3DState, self.skybox)
 
     self.sceneEntities = {}
     self.sceneConstructs = {}

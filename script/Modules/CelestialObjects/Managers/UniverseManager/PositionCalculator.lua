@@ -79,7 +79,9 @@ function PositionCalculator.orbitalPosition(semiMajorAxis, eccentricity, inclina
 
     local z = (sinOmega_small * sinI) * x_orb + (cosOmega_small * sinI) * y_orb
 
-    return Position(x, y, z)
+    -- Map orbital plane (x, y) into the engine's Y-up X-Z ecliptic plane,
+    -- with orbital inclination z mapped to vertical Y.
+    return Position(x, z, y)
 end
 
 ---Calculate positions for binary stars around their barycenter

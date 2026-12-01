@@ -281,12 +281,10 @@ function Meridian:startGame(seed, scenario, load)
     })
     UIViewInGame:setPlayer(self.player)
 
-    -- System maps
+    -- System & galaxy maps (2D schematic system map + galaxy map)
     self.mapState = SystemMap:create()
-    self.map3DState = SystemMap3D:create()
-    SystemMap3D:setSkybox(self.map3DState, self.skybox)
     self.galaxyMapState = GalaxyMap:create()
-    self.mapMode = 0  -- 0=off, 1=2D, 2=3D, 3=galaxy
+    self.mapMode = 0  -- 0=off, 1=2D system, 2=galaxy
 
     self:setupScenario()
     self:collectSceneSystems()

@@ -244,6 +244,7 @@ function RadialFlightHud.render()
 
     -- 1. Crisp SDF virtual steering reticle (replaces legacy pixelated DrawEx.Ring)
     if game.player and game.player:isPiloting() and not game.player.mouseSteeringOff
+        and not game.player.freeCursorHeld
         and (Config.game.shipFlight.chaseSteering or "virtual") == "virtual"
         and not FreeLook.held
         and not AutoPilotSystem:isActive(ship) then

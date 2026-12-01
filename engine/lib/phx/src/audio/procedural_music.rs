@@ -128,6 +128,7 @@ impl SvFilter {
         self.process_lp_bp(input, cutoff_hz, q, sample_rate).0
     }
 
+    #[allow(dead_code)]
     #[inline]
     fn bandpass(&mut self, input: f32, cutoff_hz: f32, q: f32, sample_rate: f32) -> f32 {
         self.process_lp_bp(input, cutoff_hz, q, sample_rate).1
@@ -342,9 +343,19 @@ const CHORDS_LAWLESS: [[f32; 3]; 4] = [
     [7.0, 12.0, 14.0], // isus2
 ];
 
+// Dark, ominous deep-space voicings (Phrygian b2, tritone shadow, bVI) that
+// occasionally weave into any system's ambient soundtrack.
+const CHORDS_OMINOUS: [[f32; 3]; 4] = [
+    [6.0, 12.0, 15.0], // diminished 5th / dark minor shadow
+    [7.0, 13.0, 15.0], // Phrygian b2 + minor 3rd
+    [8.0, 12.0, 15.0], // bVI ominous swell
+    [7.0, 10.0, 13.0], // dark suspended b2/b7
+];
+
 // Pure pentatonic/diatonic intervals for exploration bells (always in key)
 const PLUCK_SCALE_SECURE: [f32; 6] = [12.0, 16.0, 19.0, 21.0, 24.0, 28.0];
 const PLUCK_SCALE_DARK: [f32; 6] = [12.0, 15.0, 19.0, 22.0, 24.0, 27.0];
+const PLUCK_SCALE_OMINOUS: [f32; 6] = [12.0, 13.0, 15.0, 18.0, 19.0, 22.0];
 
 // 16-step combat bass pulse accents & in-key intervals
 const PULSE_PATTERN: [f32; 16] = [
@@ -371,6 +382,11 @@ struct ProceduralMusicSound {
     root_hz: f32,
     root_phase_a: f32,
     root_phase_b: f32,
+    sub_phase: f32,
+
+    // Occasional ominous mood drift (weaves dark passages into ambient exploration)
+    ominous_chords_left: u8,
+    ominous_blend: f32,
 
     // Dual crossfading chord banks (amplitude crossfade, zero pitch sliding!)
     chord_timer: f32,
@@ -446,6 +462,9 @@ impl ProceduralMusicSound {
             root_hz: midi_to_hz(38.0),
             root_phase_a: 0.0,
             root_phase_b: 0.25,
+            sub_phase: 0.0,
+            ominous_chords_left: 0,
+            ominous_blend: 0.0,
             chord_timer: 0.0,
             chord_step: 0,
             chord_xfade: 0.0,
@@ -522,7 +541,9 @@ impl ProceduralMusicSound {
 
     fn chord_frequencies(&self, step: usize) -> [f32; 3] {
         let root = self.root_midi();
-        let bank = if self.cur_hostility < 0.35 {
+        let bank = if self.ominous_chords_left > 0 {
+            &CHORDS_OMINOUS
+        } else if self.cur_hostility < 0.35 {
             &CHORDS_SECURE
         } else if self.cur_hostility < 0.65 {
             &CHORDS_FRONTIER
@@ -541,6 +562,7 @@ impl ProceduralMusicSound {
         self.active_seed = seed;
         self.rng_state = seed.wrapping_mul(1664525).wrapping_add(1013904223).max(1);
         self.root_hz = midi_to_hz(self.root_midi());
+        self.ominous_chords_left = 0;
         let freqs = self.chord_frequencies(0);
         self.bank_a_hz = freqs;
         self.bank_b_hz = freqs;
@@ -550,6 +572,15 @@ impl ProceduralMusicSound {
 
     fn trigger_next_chord(&mut self) {
         self.chord_step = (self.chord_step + 1) % 4;
+        if self.ominous_chords_left > 0 {
+            self.ominous_chords_left -= 1;
+        } else {
+            // Periodically drift into an ominous 2-3 chord passage even in secure space
+            let chance = 0.28 + 0.25 * self.cur_hostility;
+            if self.next_rand() < chance {
+                self.ominous_chords_left = if self.next_rand() < 0.5 { 2 } else { 3 };
+            }
+        }
         let next = self.chord_frequencies(self.chord_step);
         self.using_bank_b = !self.using_bank_b;
         if self.using_bank_b {
@@ -620,12 +651,19 @@ impl ProceduralMusicSound {
 
         self.root_phase_a = (self.root_phase_a + self.root_hz * 0.9994 * dt_f) % 1.0;
         self.root_phase_b = (self.root_phase_b + self.root_hz * 1.0006 * dt_f) % 1.0;
+        self.sub_phase = (self.sub_phase + (self.root_hz * 0.5) * dt_f) % 1.0;
+        let om_target = if self.ominous_chords_left > 0 { 1.0 } else { 0.0 };
+        self.ominous_blend += (om_target - self.ominous_blend) * k_slow;
+
+        let sub_drone = (self.sub_phase * TAU).sin() * (0.06 + 0.14 * self.ominous_blend + 0.22 * self.cur_warp);
         let drone_l = ((self.root_phase_a * TAU).sin()
             + (0.10 + 0.14 * evolve_a) * (self.root_phase_a * 2.0 * TAU).sin())
-            * 0.28;
+            * 0.28
+            + sub_drone;
         let drone_r = ((self.root_phase_b * TAU).sin()
             + (0.10 + 0.14 * evolve_a) * (self.root_phase_b * 2.0 * TAU).sin())
-            * 0.28;
+            * 0.28
+            + sub_drone;
 
         let mut pad_l = drone_l;
         let mut pad_r = drone_r;
@@ -671,40 +709,43 @@ impl ProceduralMusicSound {
             + (self.shimmer_phase_a * TAU).sin() * 0.3)
             * shim_gain;
 
-        let base_cutoff = 240.0
-            + 380.0 * lfo
-            + 260.0 * evolve_a
-            + 700.0 * self.cur_warp
-            + 480.0 * self.cur_intensity;
+        let base_cutoff = (220.0
+            + 340.0 * lfo
+            + 220.0 * evolve_a
+            + 420.0 * self.cur_warp
+            + 420.0 * self.cur_intensity)
+            * (1.0 - 0.28 * self.ominous_blend);
         let pad_cutoff = base_cutoff * (1.0 - 0.55 * self.cur_docked);
         pad_l = self.pad_filter_l.lowpass(pad_l, pad_cutoff, 0.8, sr);
         pad_r = self.pad_filter_r.lowpass(pad_r, pad_cutoff * 1.03, 0.8, sr);
 
-        // 3. Atmospheric Space Noise & Texture (deep hull rumble + solar wind shimmer)
+        // 3. Atmospheric Space Noise & Texture (low-passed warm rumble, stronger on boost/warp)
         let white = self.next_white();
         let pink = self.pink.process(white);
         self.tex_lfo = (self.tex_lfo + dt_f * 0.031) % 1.0;
         let tex_sweep = 0.5 + 0.5 * (self.tex_lfo * TAU).sin();
+        let rumble_cut = 72.0 + 48.0 * tex_sweep + 55.0 * self.cur_warp;
+        let rumble_gain = 0.20 + 0.42 * self.cur_warp + 0.08 * self.ominous_blend;
         let rumble = self
             .tex_rumble_filter
-            .lowpass(pink, 110.0 + 70.0 * tex_sweep, 0.7, sr)
-            * 0.24;
-        let wind_cut = 520.0 + 900.0 * tex_sweep + 800.0 * self.cur_warp;
-        let wind_l = self.tex_wind_filter_l.bandpass(pink, wind_cut, 2.2, sr)
-            * (0.14 + 0.16 * self.cur_warp);
-        let wind_r = self
-            .tex_wind_filter_r
-            .bandpass(pink, wind_cut * 1.12, 2.2, sr)
-            * (0.14 + 0.16 * self.cur_warp);
-        let tex_l = (rumble + wind_l) * (1.0 - 0.35 * self.cur_docked);
-        let tex_r = (rumble + wind_r) * (1.0 - 0.35 * self.cur_docked);
+            .lowpass(pink, rumble_cut, 0.85, sr)
+            * rumble_gain;
+        // Gentle low-pass air texture (tames harsh high-frequency hiss)
+        let wind_cut = 210.0 + 180.0 * tex_sweep + 160.0 * self.cur_warp;
+        let wind_gain = 0.055 + 0.055 * self.cur_warp;
+        let wind_l = self.tex_wind_filter_l.lowpass(pink, wind_cut, 0.75, sr) * wind_gain;
+        let wind_r = self.tex_wind_filter_r.lowpass(pink, wind_cut * 1.08, 0.75, sr) * wind_gain;
+        let tex_l = (rumble + wind_l) * (1.0 - 0.40 * self.cur_docked);
+        let tex_r = (rumble + wind_r) * (1.0 - 0.40 * self.cur_docked);
 
         // 4. Sparse In-Key Starlight Bell Plucks
         self.pluck_timer -= dt_f;
         if self.pluck_timer <= 0.0 {
             self.pluck_timer = 3.2 + self.next_rand() * 4.5;
             if self.cur_intensity < 0.45 && self.cur_docked < 0.7 {
-                let scale = if self.cur_hostility < 0.45 {
+                let scale = if self.ominous_chords_left > 0 {
+                    &PLUCK_SCALE_OMINOUS
+                } else if self.cur_hostility < 0.45 {
                     &PLUCK_SCALE_SECURE
                 } else {
                     &PLUCK_SCALE_DARK
@@ -803,9 +844,9 @@ impl ProceduralMusicSound {
 
             let mut hat = 0.0_f32;
             if self.hat_env > 1e-4 {
-                hat = self.hat_filter.bandpass(white, 5800.0, 1.8, sr)
+                hat = self.hat_filter.lowpass(pink, 2400.0, 0.9, sr)
                     * self.hat_env
-                    * 0.08
+                    * 0.045
                     * self.cur_intensity;
                 self.hat_env *= (-dt_f * 38.0).exp();
             }

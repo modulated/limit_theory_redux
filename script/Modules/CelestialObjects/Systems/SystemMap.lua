@@ -107,7 +107,7 @@ function SystemMap:_buildLayout(state)
     table.sort(radii)
     local gap = LAYOUT_RADIUS * 0.3
     for i = 2, #radii do gap = math.min(gap, radii[i] - radii[i - 1]) end
-    layout.neighbourhood = math.max(14, math.min(90, gap * 0.42))
+    layout.neighbourhood = math.max(32, math.min(115, gap * 0.48))
     state.layout = layout
 end
 
@@ -420,47 +420,49 @@ function SystemMap:_walk(state, entity, parentPos, parentEntity)
         local scale = transform:getScale()
         local label, color, pointSize, isMoon, isBelt = nil, nil, nil, false, false
 
-        local isStar, isPlanet, isRing = false, false, false
+        local isStar, isPlanet, isRing, isStation, isGate = false, false, false, false, false
         if name:find("StarEntity") then
             isStar = true
             label = "Star"
             color = { 1.0, 0.9, 0.3 }
-            pointSize = 8
+            pointSize = 24
         elseif name:find("PlanetEntity") then
             state._planetIdx = state._planetIdx + 1
             isPlanet = true
             label = "Planet " .. state._planetIdx
-            color = { 0.3, 0.6, 1.0 }
-            pointSize = 5
+            color = { 0.35, 0.68, 1.0 }
+            pointSize = 14
         elseif name:find("MoonEntity") then
             label = "Moon"
-            color = { 0.6, 0.6, 0.6 }
-            pointSize = 3
+            color = { 0.72, 0.75, 0.80 }
+            pointSize = 7
             isMoon = true
         elseif name:find("SpaceStationEntity") then
             label = "Station"
-            color = { 1.0, 0.5, 0.1 }
-            pointSize = 4
+            color = { 1.0, 0.58, 0.16 }
+            pointSize = 11
+            isStation = true
         elseif name:find("JumpGateEntity") then
             local nameCmp = entity:get(CoreComponents.Name)
             label = nameCmp and nameCmp:getName() or "Jump Gate"
-            color = { 0.35, 0.85, 1.0 }
-            pointSize = 4
+            color = { 0.35, 0.90, 1.0 }
+            pointSize = 11
+            isGate = true
         elseif name:find("AsteroidBeltEntity") then
             label = "Asteroid Belt"
-            color = { 0.7, 0.5, 0.3 }
-            pointSize = 3
+            color = { 0.75, 0.55, 0.32 }
+            pointSize = 4
             isBelt = true
         elseif name:find("AsteroidRingEntity") then
             label = "Asteroid Ring"
             isRing = true
-            color = { 0.6, 0.5, 0.4 }
-            pointSize = 3
+            color = { 0.65, 0.55, 0.42 }
+            pointSize = 4
             isBelt = true  -- reuse belt rendering logic (annulus + dots)
         elseif name:find("AsteroidEntity") then
             label = "Asteroid"
             color = { 0.7, 0.5, 0.3 }
-            pointSize = 2
+            pointSize = 3
         end
 
         if label then
@@ -496,6 +498,8 @@ function SystemMap:_walk(state, entity, parentPos, parentEntity)
                 isStar      = isStar,
                 isPlanet    = isPlanet,
                 isRing      = isRing,
+                isStation   = isStation,
+                isGate      = isGate,
                 -- Planets are walked before their children: the planet's entry
                 _parentPlanet = parentEntity and state._planetEntries and state._planetEntries[parentEntity] or nil,
                 beltWidth   = isBelt and (entity:get(SpatialComponents.Width) and entity:get(SpatialComponents.Width):getWidth() or 0) or nil,
@@ -600,22 +604,15 @@ function SystemMap:updateInput(state, dt)
         state.panY = state.panY + (targetPanY - state.panY) * f
     end
 
-    -- The corner label switches the layout (schematic / true scale)
-    local toggle = state.toggleRect
-    if MapActions.Select:isPressed() and toggle and mp.x >= toggle[1] and mp.x <= toggle[1] + toggle[3]
-        and mp.y >= toggle[2] and mp.y <= toggle[2] + toggle[4] then
-        state.schematic = not state.schematic
-        state.hasAutoFit = false
-        state.selected = nil
-        return
-    end
+    -- Always schematic (non-to-scale) for clear readability
+    state.schematic = true
 
     -- Click to select nearest entity
     if MapActions.Select:isPressed() then
         local sx = Window:width()
         local sy = Window:height()
         local hx, hy = sx / 2, sy / 2
-        local bestDist = 400
+        local bestDist = 625
         local bestEntry = nil
         local bestClickPos = nil
 
@@ -623,7 +620,7 @@ function SystemMap:updateInput(state, dt)
             -- Skip hidden moons
             if entry.isMoon and entry.orbitRadius then
                 local _, _, moonScreenRadius = self:orbitOnScreen(state, hx, hy, entry)
-                if moonScreenRadius < 14 then goto next_click end
+                if moonScreenRadius < 8 then goto next_click end
             end
 
             if entry.isBelt and entry.orbitRadius and entry.orbitRadius > 0 then
@@ -849,7 +846,7 @@ function SystemMap:draw(state, x, y, sx, sy)
         -- Hide moons unless zoomed in close to their parent planet
         if entry.isMoon and entry.parentPos then
             local _, _, parentScreenDist = self:orbitOnScreen(state, cx, cy, entry)
-            if parentScreenDist < 14 then goto next_map_entity end
+            if parentScreenDist < 8 then goto next_map_entity end
         end
 
         -- Belt entities: draw label at top of ring, not as a point
@@ -875,16 +872,34 @@ function SystemMap:draw(state, x, y, sx, sy)
            screenY >= y - 50 and screenY <= y + sy + 50 then
 
             local c = entry.color
-            local ps = entry.size
+            local ps = math.max(7, entry.size or 7)
+            local r = ps * 0.5
 
-            -- Draw point
-            DrawEx.Rect(screenX - ps / 2, screenY - ps / 2, ps, ps,
-                Color(c[1], c[2], c[3], 1.0))
+            -- Distinct, sized-up schematic icons for easy visual parsing
+            if entry.isStar then
+                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 1.0))
+                DrawEx.Ring(screenX, screenY, r + 5, { r = c[1], g = c[2], b = c[3], a = 0.45 }, true)
+                DrawEx.Ring(screenX, screenY, r + 10, { r = c[1], g = c[2], b = c[3], a = 0.18 }, false)
+            elseif entry.isPlanet then
+                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 0.95))
+                DrawEx.Ring(screenX, screenY, r + 2, { r = math.min(1, c[1] + 0.2), g = math.min(1, c[2] + 0.2), b = 1.0, a = 0.55 }, false)
+            elseif entry.isMoon then
+                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 0.95))
+            elseif entry.isStation then
+                DrawEx.SimpleRect(screenX - r, screenY - r, ps, ps, Color(c[1], c[2], c[3], 0.92))
+                DrawEx.SimpleBorder(1.5, screenX - r - 2, screenY - r - 2, ps + 4, ps + 4, Color(1.0, 0.85, 0.45, 0.85))
+            elseif entry.isGate then
+                DrawEx.Ring(screenX, screenY, r + 1, { r = c[1], g = c[2], b = c[3], a = 0.95 }, true)
+                DrawEx.Circle(screenX, screenY, math.max(2.5, r * 0.45), Color(0.85, 0.98, 1.0, 1.0))
+            else
+                DrawEx.Rect(screenX - r, screenY - r, ps, ps,
+                    Color(c[1], c[2], c[3], 1.0))
+            end
 
             -- Draw selection ring
             if state.selected and state.selected.entity == entry.entity then
-                DrawEx.Ring(screenX, screenY, ps + 6,
-                    { r = 1.0, g = 0.3, b = 0.3, a = 1.0 }, true)
+                DrawEx.Ring(screenX, screenY, r + 8,
+                    { r = 1.0, g = 0.35, b = 0.30, a = 1.0 }, true)
             end
 
             -- Label: placed with the others after the loop, clear of them
@@ -998,17 +1013,11 @@ function SystemMap:draw(state, x, y, sx, sy)
         self:drawSelectedInfo(state, x + sx - 250, y + MapFrame.barHeight + 12, 240)
     end
 
-    -- Draw zoom level
-    -- The layout, and the switch to the other (a click on it)
-    local tx, ty, tw, th = x + 10, y + sy - 30, 330, 20
-    state.toggleRect = { tx, ty, tw, th }
-    local mp = Input:mouse():position()
-    local hover = mp.x >= tx and mp.x <= tx + tw and mp.y >= ty and mp.y <= ty + th
-    DrawEx.SimpleRect(tx - 4, ty, tw, th, Color(0.10, 0.30, 0.50, hover and 0.6 or 0.3))
-    DrawEx.TextAlpha('Unageo-Medium', state.schematic
-        and "SCHEMATIC LAYOUT  ·  click for true scale"
-        or "TRUE SCALE  ·  click for the schematic layout", 11,
-        tx, ty + 3, tw, 14, 0.85, 0.9, 1.0, hover and 1.0 or 0.75, 0.0, 0.5)
+    -- Schematic layout badge
+    local tx, ty, tw, th = x + 10, y + sy - 30, 260, 20
+    DrawEx.SimpleRect(tx - 4, ty, tw, th, Color(0.08, 0.16, 0.26, 0.55))
+    DrawEx.TextAlpha('Unageo-Medium', "SCHEMATIC SYSTEM MAP  ·  NOT TO SCALE", 11,
+        tx, ty + 3, tw, 14, 0.72, 0.85, 0.95, 0.85, 0.0, 0.5)
 end
 
 --- Draw info panel for selected entity

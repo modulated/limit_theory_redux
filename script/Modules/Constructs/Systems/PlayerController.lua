@@ -245,6 +245,7 @@ end
 ---@param blocked boolean
 function PlayerController:setInputBlocked(blocked)
     self.inputBlocked = blocked
+    if blocked then self.freeCursorHeld = false end
 end
 
 --- Whether the mouse steers the ship. Off while the cursor belongs to a
@@ -283,13 +284,32 @@ function PlayerController:update(dt)
     local FreeLook = require("Modules.Cameras.FreeLook")
     FreeLook.update(dt, self:isPiloting())
 
+    -- Free cursor (hold Space): releases the mouse for clicking HUD/menu
+    -- buttons without turning the ship; releasing Space recentres the cursor
+    -- and virtual stick back to flight control.
+    local wantFreeCursor = self:isPiloting() and ShipActions.FreeCursor and ShipActions.FreeCursor:get() > 0.5
+    if wantFreeCursor and not self.freeCursorHeld then
+        self.freeCursorHeld = true
+        CursorManager:free()
+        ShipFlightSystem:centreStick(self.ship)
+    elseif not wantFreeCursor and self.freeCursorHeld then
+        self.freeCursorHeld = false
+        ShipFlightSystem:centreStick(self.ship)
+        Window:setCursorPosition(Vec2f(Window:width() * 0.5, Window:height() * 0.5))
+        if self.mode == Enums.CameraMode.FirstPerson then
+            CursorManager:locked()
+        elseif self.mode == Enums.CameraMode.Chase then
+            CursorManager:confined()
+        end
+    end
+
     -- Manual flight only when piloting AND not on autopilot. The mouse
     -- steers in both piloting cameras: by its movement in first person, and
     -- toward the cursor in chase.
     if self:isPiloting() and not AutoPilotSystem:isActive(self.ship) then
         local isFPS = (self.mode == Enums.CameraMode.FirstPerson)
         local drive = self.ship:get(ConstructComponents.TravelDrive)
-        local mouseAim = not self.mouseSteeringOff and not FreeLook.held
+        local mouseAim = not self.mouseSteeringOff and not FreeLook.held and not self.freeCursorHeld
         if drive and drive:isActive() then
             ShipFlightSystem:updateSteeringOnly(dt, self.ship, mouseAim, isFPS)
         else

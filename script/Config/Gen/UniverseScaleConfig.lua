@@ -182,9 +182,9 @@ end
 
 local SPEED_OF_LIGHT = 299792458 -- m/s
 
----A distance in the unit that reads best, with about three significant
----figures: m, km, thousands and millions of km, AU, then light years
----("850 m", "4,820 km", "125k km", "1.25M km", "5.20 AU", "2.50 ly").
+---A distance in the unit that reads best: m, comma-formatted km up to 1M km,
+---millions of km, AU, then light years
+---("850 m", "4,820 km", "125,400 km", "1.25M km", "5.20 AU", "2.50 ly").
 ---@param gameUnits gameunit
 ---@return string
 function UniverseScaleConfig:formatDistance(gameUnits)
@@ -193,10 +193,8 @@ function UniverseScaleConfig:formatDistance(gameUnits)
     local au = m / self.units.AU_TO_METERS
     if m < 1000 then
         return string.format("%.0f m", m)
-    elseif km < 10000 then
-        return figures(km) .. " km"
     elseif km < 1e6 then
-        return figures(km / 1000) .. "k km"
+        return figures(km) .. " km"
     elseif au < 0.1 then
         return figures(km / 1e6) .. "M km"
     elseif au < 10000 then

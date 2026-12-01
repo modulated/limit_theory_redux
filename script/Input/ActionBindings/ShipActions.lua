@@ -24,6 +24,12 @@ local ShipActions = {
     }),
 
     ---@type ActionBinding
+    FreeCursor = ActionBinding({
+        label = "Free cursor (hold for UI)", group = "Flight",
+        keyboard = { Control.Single(Button.KeyboardSpace) },
+    }),
+
+    ---@type ActionBinding
     Roll = ActionBinding({
         label = "Roll right / left", group = "Flight",
         keyboard = { Control.Pair(Button.KeyboardE, Button.KeyboardQ) },

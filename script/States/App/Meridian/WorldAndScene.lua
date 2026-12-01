@@ -245,7 +245,6 @@ function Meridian:collectSceneSystems()
     self.mapState._entityListBuilt = false
     self.mapState._dotCache = nil
     SystemMap:collectEntities(self.mapState, self.universe, self.playerShip, self:mapNpcs())
-    SystemMap3D:collectEntities(self.map3DState, self.universe, self.playerShip, self:mapNpcs())
 end
 
 --- Generate the universe through UniverseManager + SolarSystemVisualizer.

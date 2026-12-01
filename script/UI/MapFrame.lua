@@ -16,8 +16,7 @@ local BAR = Color(0.03, 0.05, 0.08, 0.92)
 
 --- The maps in M's order: tab name and each map's own controls.
 local MAPS = {
-    { tab = "2D",     controls = "Left click: select  ·  N: autopilot to it  ·  Wheel: zoom  ·  Right drag: pan  ·  Amber: unidentified signatures" },
-    { tab = "3D",     controls = "Left click: select  ·  N: autopilot to it  ·  WASD: move  ·  Right drag: rotate  ·  Wheel: zoom" },
+    { tab = "SYSTEM", controls = "Left click: select  ·  N: autopilot to it  ·  Wheel: zoom  ·  Right drag: pan  ·  Amber: unidentified signatures" },
     { tab = "GALAXY", controls = "Left click: plot a route  ·  N: set course  ·  Wheel: zoom  ·  Right drag: pan" },
 }
 

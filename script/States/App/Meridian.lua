@@ -748,7 +748,7 @@ function Meridian:onRender(data)
     end
 
     -- The HUD text (In_Game view) hides with the HUD toggle and in the 3D map.
-    UIViewInGame:setHudShown(not self.hudHidden and self.mapMode ~= 2)
+    UIViewInGame:setHudShown(not self.hudHidden)
 
     if self.docked and self.mapMode == 0 then
         -- Docked: the station screen is the whole picture. Nothing of the
@@ -759,7 +759,7 @@ function Meridian:onRender(data)
             Gui:draw()
             LoadingScreen.draw()
         end)
-    elseif self.mapMode == 2 then
+    elseif false then -- 3D system map removed
         SystemMap3D:collectEntities(self.map3DState, self.universe, self.playerShip, self:mapNpcs())
         SystemMap3D:render(self.map3DState, data)
 
@@ -809,7 +809,7 @@ function Meridian:onRender(data)
             end
 
             self:drawNavigation()
-            if self.mapMode == 3 then
+            if self.mapMode == 2 then
                 GalaxyMap:draw(self.galaxyMapState, 0, 0, Window:width(), Window:height())
             end
 
@@ -951,7 +951,7 @@ function Meridian:onInput(data)
 
     if GeneralActions.CycleMapMode:isPressed() then
         -- 2D map, 3D map, then the galaxy map when there is a galaxy
-        self:setMapMode((self.mapMode + 1) % (self.galaxy and 4 or 3))
+        self:setMapMode((self.mapMode + 1) % (self.galaxy and 3 or 2))
     elseif self.mapMode ~= 0 and Input:mouse():isPressed(MouseControl.Left) then
         -- A click on a tab of the map's top bar opens that map
         local pos = Input:mouse():position()
@@ -972,7 +972,7 @@ function Meridian:onInput(data)
         if ctrl and ctrl:isEnabled() then ctrl:disable() end
         self.player:setInputBlocked(true)
 
-        if self.mapMode == 3 then
+        if self.mapMode == 2 then
             GalaxyMap:updateInput(self.galaxyMapState, dt)
 
             -- J: the jump drive to the selected system
@@ -1182,7 +1182,7 @@ function Meridian:onStateSim(data)
     AsteroidFieldSystem:update(dt, self.beltEntities, self.world, self.playerShip)
     Profiler.End()
     Profiler.Begin('Sim.MapTrails')
-    SystemMap3D:updateTrails(self.map3DState, dt)
+    -- 3D system map removed
     Profiler.End()
 
     MemoryReporter:update(dt)

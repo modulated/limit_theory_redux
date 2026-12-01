@@ -45,10 +45,8 @@ return function(Meridian, D)
 --- Open the 2D system map, its list of things rebuilt. (The M key's first
 --- step, and Show on map.)
 function Meridian:openSystemMap()
-    SystemMap3D:deactivate(self.map3DState)
     self.mapMode = 1
     self.mapState.enabled = true
-    self.map3DState.enabled = false
     self.galaxyMapState.enabled = false
     self.mapState._entityListBuilt = false
     self.mapState._dotCache = nil
@@ -528,40 +526,31 @@ end
 
 function Meridian:drawMapFrame()
     if self.mapMode == 0 or self.pauseMenuOpen then return end
-    MapFrame.draw(self.mapMode, self.galaxy and 3 or 2, 0, 0, Window:width(), Window:height())
+    MapFrame.draw(self.mapMode, self.galaxy and 2 or 1, 0, 0, Window:width(), Window:height())
 end
 
 --- Close whichever map is open; the ship's controls come back next frame.
---- Open a map by number (1 the 2D system map, 2 the 3D one, 3 the galaxy;
---- 0 closes): M cycles through them, the map's tabs pick one.
+--- Open a map by number (1 the 2D system map, 2 the galaxy map; 0 closes):
+--- M cycles through them, the map's tabs pick one.
 ---@param mode integer
 function Meridian:setMapMode(mode)
     self.mapMode = mode
     self.mapState.enabled = (self.mapMode == 1)
-    self.map3DState.enabled = (self.mapMode == 2)
-    self.galaxyMapState.enabled = (self.mapMode == 3)
+    self.galaxyMapState.enabled = (self.mapMode == 2)
 
     if self.mapMode == 1 then
         self:openSystemMap()
     elseif self.mapMode == 2 then
-        SystemMap3D:collectEntities(self.map3DState, self.universe, self.playerShip, self:mapNpcs())
-        SystemMap3D:activate(self.map3DState)
+        GalaxyMap:open(self.galaxyMapState, self.galaxy, self.currentSystemId, self.course)
+        CursorManager:free()
     else
-        SystemMap3D:deactivate(self.map3DState)
-        if self.mapMode == 3 then
-            GalaxyMap:open(self.galaxyMapState, self.galaxy, self.currentSystemId, self.course)
-            CursorManager:free()
-        else
-            self.mapClosedFrame = true
-        end
+        self.mapClosedFrame = true
     end
 end
 
 function Meridian:closeMap()
     if self.mapMode == 0 then return end
-    SystemMap3D:deactivate(self.map3DState)
     self.mapState.enabled = false
-    self.map3DState.enabled = false
     self.galaxyMapState.enabled = false
     self.mapMode = 0
     self.mapClosedFrame = true

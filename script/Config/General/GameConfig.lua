@@ -160,17 +160,17 @@ Config.game = {
     },
 
     travelDrive = {
-        chargeRequired  = 3.0,     -- seconds holding T to activate
-        speedMultiplier = 40000,   -- adjusted for higher base thrust
+        chargeRequired  = 3.0,      -- seconds holding T to activate
+        speedMultiplier = 30000000, -- open-space cruise multiplier (~0.2 AU/s at 1000 m/s base)
         rampUpSpeed     = 0.3,
         rampDownSpeed   = 1.5,
 
         -- Max speed multiplier per zone type
         maxSpeedByZone = {
-            moon      = 200,
-            planet    = 2000,
-            star      = 8000,
-            openSpace = 40000,
+            moon      = 2000,
+            planet    = 15000,
+            star      = 200000,
+            openSpace = 30000000,
         },
 
         -- The drive drops out by itself just short of a planet, moon or star

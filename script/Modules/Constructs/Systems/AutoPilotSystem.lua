@@ -746,6 +746,10 @@ function AutoPilotSystem:update(dt, shipEntity)
         -- at ~0.85 * drag s^-1 so exponential drag brings the ship smoothly to
         -- sublight right at finalApproachDist without overshooting.
         local remDist = math.max(0, driveDist - finalApproachDist)
+        if GravityWellSystem:getZoneType() == "openSpace" and remDist > 0 then
+            local targetCruiseMult = remDist / (baseSpeed * 12.0)
+            zoneMax = math.max(zoneMax, math.min(5e8, targetCruiseMult))
+        end
         local targetWarpSpeed = baseSpeed + remDist * (drag * 0.55)
         local distBasedMax = math.max(1.0, targetWarpSpeed / baseSpeed)
         local speedCap = math.min(zoneMax, distBasedMax)

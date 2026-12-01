@@ -318,12 +318,13 @@ end
 local function resolveOrbitalParams(rng, cfg, context, bodyKind)
     local aspects = bodyKind == "moon" and cfg.moons.aspects or cfg.planets.aspects
     local params = {
-        longitudeOfAscendingNode = 0,
-        argumentOfPeriapsis = 0,
-        meanAnomaly = 0
+        longitudeOfAscendingNode = rng:getUniformRange(0, 360),
+        argumentOfPeriapsis = rng:getUniformRange(0, 360),
+        meanAnomaly = rng:getUniformRange(0, 360),
     }
     for key, default in pairs(params) do
-        context:set(key, context:get(key) or RuleEvaluator.evaluate(rng, aspects[key], context, bodyKind .. ".aspects." .. key) or default)
+        local val = aspects and aspects[key] and RuleEvaluator.evaluate(rng, aspects[key], context, bodyKind .. ".aspects." .. key)
+        context:set(key, val or default)
     end
 end
 
@@ -550,9 +551,6 @@ function UniverseManager:_generatePlanet(rng, cfg, context)
         moonContext:set("parentPosition", planetAbsPos)
         moonContext:set("eccentricity", context:get("eccentricity"))
         moonContext:set("inclination", context:get("inclination"))
-        moonContext:set("longitudeOfAscendingNode", context:get("longitudeOfAscendingNode"))
-        moonContext:set("argumentOfPeriapsis", context:get("argumentOfPeriapsis"))
-        moonContext:set("meanAnomaly", context:get("meanAnomaly"))
         moonContext:set("planetType", planetType)
         moonContext:set("planetSize", size)
         moonContext:set("gravity", gravity)
