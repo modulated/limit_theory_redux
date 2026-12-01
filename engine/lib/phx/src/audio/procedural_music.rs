@@ -652,10 +652,15 @@ impl ProceduralMusicSound {
         self.root_phase_a = (self.root_phase_a + self.root_hz * 0.9994 * dt_f) % 1.0;
         self.root_phase_b = (self.root_phase_b + self.root_hz * 1.0006 * dt_f) % 1.0;
         self.sub_phase = (self.sub_phase + (self.root_hz * 0.5) * dt_f) % 1.0;
-        let om_target = if self.ominous_chords_left > 0 { 1.0 } else { 0.0 };
+        let om_target = if self.ominous_chords_left > 0 {
+            1.0
+        } else {
+            0.0
+        };
         self.ominous_blend += (om_target - self.ominous_blend) * k_slow;
 
-        let sub_drone = (self.sub_phase * TAU).sin() * (0.06 + 0.14 * self.ominous_blend + 0.22 * self.cur_warp);
+        let sub_drone = (self.sub_phase * TAU).sin()
+            * (0.06 + 0.14 * self.ominous_blend + 0.22 * self.cur_warp);
         let drone_l = ((self.root_phase_a * TAU).sin()
             + (0.10 + 0.14 * evolve_a) * (self.root_phase_a * 2.0 * TAU).sin())
             * 0.28
@@ -726,15 +731,15 @@ impl ProceduralMusicSound {
         let tex_sweep = 0.5 + 0.5 * (self.tex_lfo * TAU).sin();
         let rumble_cut = 72.0 + 48.0 * tex_sweep + 55.0 * self.cur_warp;
         let rumble_gain = 0.20 + 0.42 * self.cur_warp + 0.08 * self.ominous_blend;
-        let rumble = self
-            .tex_rumble_filter
-            .lowpass(pink, rumble_cut, 0.85, sr)
-            * rumble_gain;
+        let rumble = self.tex_rumble_filter.lowpass(pink, rumble_cut, 0.85, sr) * rumble_gain;
         // Gentle low-pass air texture (tames harsh high-frequency hiss)
         let wind_cut = 210.0 + 180.0 * tex_sweep + 160.0 * self.cur_warp;
         let wind_gain = 0.055 + 0.055 * self.cur_warp;
         let wind_l = self.tex_wind_filter_l.lowpass(pink, wind_cut, 0.75, sr) * wind_gain;
-        let wind_r = self.tex_wind_filter_r.lowpass(pink, wind_cut * 1.08, 0.75, sr) * wind_gain;
+        let wind_r = self
+            .tex_wind_filter_r
+            .lowpass(pink, wind_cut * 1.08, 0.75, sr)
+            * wind_gain;
         let tex_l = (rumble + wind_l) * (1.0 - 0.40 * self.cur_docked);
         let tex_r = (rumble + wind_r) * (1.0 - 0.40 * self.cur_docked);
 
