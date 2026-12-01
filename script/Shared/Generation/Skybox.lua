@@ -17,6 +17,7 @@ local Skybox = {}
 ---@param entity Entity
 ---@param blendMode BlendMode|nil
 local function render(entity, blendMode)
+    ---@type any
     local placeholder = entity:get(CoreComponents.Empty)
     if not placeholder then
         placeholder = entity:add(CoreComponents.Empty())

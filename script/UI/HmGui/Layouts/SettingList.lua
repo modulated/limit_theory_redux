@@ -24,15 +24,17 @@ function SettingList.new(_, args)
 
     local rows = args.rows or {}
 
+    ---@type UILayoutSettingList
     local newList = UILayout.Grid {
         align = { AlignHorizontal.Stretch, AlignVertical.Center },
         layoutType = GuiLayoutType.Vertical,
         contents = rows ---@diagnostic disable-line: assign-type-mismatch
-    }
+    } ---@diagnostic disable-line: assign-type-mismatch
 
     local renderGrid = newList.render
     local labelBlockWidth
 
+    ---@diagnostic disable-next-line: inject-field
     newList.render = function(self)
         if not labelBlockWidth then
             labelBlockWidth = 0

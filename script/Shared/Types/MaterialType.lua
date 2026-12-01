@@ -74,7 +74,7 @@ function MaterialType.new(args)
         defaults = args.defaults or {},
         textures = args.textures or {},
         perDraw = args.perDraw,
-    }, MaterialType)
+    }, MaterialType --[[@as table]])
 
     self:regenerate()
 

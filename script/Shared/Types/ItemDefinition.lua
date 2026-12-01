@@ -21,7 +21,7 @@ function ItemDefinition.new(args)
         return nil
     end
 
-    local self = setmetatable({}, ItemDefinition)
+    local self = setmetatable({}, ItemDefinition --[[@as table]])
     self.id = args.id
     self.name = args.name
     self.displayName = args.displayName or args.name

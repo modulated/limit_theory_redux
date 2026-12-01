@@ -1,6 +1,11 @@
 local Component = require("Core.ECS.Component")
 
 ---@class TravelDriveComponent: Component
+---@field _state string
+---@field _chargeTime number
+---@field _currentMult number
+---@field _activeTime number
+---@field phased boolean|nil
 ---@overload fun(): TravelDriveComponent
 local TravelDriveComponent = Subclass("TravelDriveComponent", Component, function(self)
     self:setComponentName("TravelDrive")

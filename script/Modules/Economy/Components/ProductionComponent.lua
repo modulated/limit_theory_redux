@@ -5,6 +5,7 @@ local Productions = require("Shared.Registries.Productions")
 --- `ProductionSystem` takes the inputs out of the station's `Stock` when a
 --- run starts and puts the outputs in when it finishes.
 ---@class ProductionComponent: Component
+---@field lines table[]
 ---@overload fun(self: ProductionComponent, recipeIds: integer[]|nil): ProductionComponent subclass internal
 ---@overload fun(recipeIds: integer[]|nil): ProductionComponent subclass external
 local ProductionComponent = Subclass("ProductionComponent", Component, function(self, recipeIds)

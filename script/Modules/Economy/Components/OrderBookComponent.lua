@@ -41,6 +41,7 @@ end)
 ---@field expiresAt number|nil when it lapses
 ---@field escrowCredits integer|nil credits held against a player's buy order
 ---@field escrowUnits integer|nil goods held against a player's sell order
+---@field state string|nil order lifecycle state ("open", "filled", "cancelled", "expired")
 
 ---@param side string "buy" or "sell"
 ---@param itemId integer

@@ -25,7 +25,7 @@ function BeamDefinition.new(args)
         return BeamRegistry[args.id]
     end
 
-    local definition = setmetatable({}, BeamDefinition)
+    local definition = setmetatable({}, BeamDefinition --[[@as table]])
     definition.kind = Enums.Weapon.Effect.Beam
     for field, value in pairs(args) do
         definition[field] = value

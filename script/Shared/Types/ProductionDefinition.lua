@@ -30,7 +30,7 @@ ProductionDefinition.Class = {
 function ProductionDefinition.new(args)
     assert(args.name, "ProductionDefinition needs a name")
     assert(args.class, "production '" .. args.name .. "' needs a class")
-    local self = setmetatable({}, ProductionDefinition)
+    local self = setmetatable({}, ProductionDefinition --[[@as table]])
     self.id = args.id
     self.displayName = args.displayName or args.name
     self.name = (args.name:gsub("[^%w]", ""))

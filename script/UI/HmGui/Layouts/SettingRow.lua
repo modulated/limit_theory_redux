@@ -55,6 +55,7 @@ function SettingRow.new(_, args)
         contents = { label, args.control }
     }
 
+    ---@diagnostic disable-next-line: inject-field
     newRow.measureLabel = function(self)
         return Cache.Font(labelFont, labelSize):getSize2(args.label).x
     end

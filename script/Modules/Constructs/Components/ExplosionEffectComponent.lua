@@ -1,6 +1,13 @@
 local Component = require("Core.ECS.Component")
 
 ---@class ExplosionEffectComponent: Component
+---@field seed number
+---@field size number
+---@field age number
+---@field duration number
+---@field loop boolean
+---@field frozen boolean
+---@field flare boolean
 ---@overload fun(config?: table): ExplosionEffectComponent
 ---Data-only parameters and runtime state for a volumetric explosion effect.
 ---Behavior (aging, looping, teardown, light envelope) lives in

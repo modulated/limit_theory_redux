@@ -28,6 +28,9 @@ local ShipFraming             = require("Modules.Cameras.ShipFraming")
 ---@field public orbitTarget Entity|nil
 ---@overload fun(shipEntity: Entity, config?: table): PlayerController
 local PlayerController = Class("PlayerController", function(self, shipEntity, config)
+    ---@cast self PlayerController
+    ---@cast shipEntity Entity
+    ---@cast config table|nil
     config = config or {}
     self.ship = shipEntity
     self.mode = Enums.CameraMode.Chase

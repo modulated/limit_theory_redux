@@ -84,6 +84,7 @@ end
 ---@field always boolean|nil shown even when it overlaps (the selection)
 ---@field color table { r, g, b[, a] } or a Color
 ---@field size number|nil font size (default 10)
+---@field order integer|nil insertion order (set by MapLabels.add)
 
 ---@param layout table
 ---@param label MapLabel

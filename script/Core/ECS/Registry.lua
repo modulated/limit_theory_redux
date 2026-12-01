@@ -8,6 +8,10 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 
 ---@class Entity A non-owning handle to an entity in the ECS.
 ---@field id EntityId
+---@field stationArchetype string|nil
+---@field _baseRenderMeshes table|nil
+---@field turretHandles table|nil
+---@field marketRefreshedAt number|nil
 ---@overload fun(self: Entity, id: EntityId): Entity class internal
 ---@overload fun(id: EntityId): Entity class external
 local Entity            = Class("Entity", function(self, id)

@@ -94,7 +94,7 @@ local function updateBeamLightTransform(beam, component, sourcePosition, targetP
 end
 
 ---@param component BeamComponent
----@return Position|nil base target point
+---@return Position|Vec3f|nil base target point
 local function updateTargetPoint(component)
     local targetPointLocal = component:getTargetPointLocal()
     local target = component:getTarget()

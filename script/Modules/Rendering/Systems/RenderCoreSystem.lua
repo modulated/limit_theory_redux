@@ -43,6 +43,8 @@ local MOTION_BLUR_REACH = 4           -- radial blur streak length, x the settin
 local MOTION_ABERRATION_SPLIT = 0.016 -- red/blue split, share of the distance from the centre
 
 ---@class RenderCoreSystem
+---@field resX integer
+---@field resY integer
 ---@overload fun(self): RenderCoreSystem
 ---@overload fun(): RenderCoreSystem
 local RenderCoreSystem = Class("RenderCoreSystem", function(self)

@@ -20,8 +20,11 @@ local Component = require("Core.ECS.Component")
 --- Holds a `SensorObject` without a position: each sensor sees it from its
 --- own place (see SensorSystem).
 ---@class SensorSignatureComponent: Component
+---@field object SensorObject
 ---@overload fun(args: SensorSignatureArgs): SensorSignatureComponent
 local SensorSignatureComponent = Subclass("SensorSignatureComponent", Component, function(self, args)
+    ---@cast self SensorSignatureComponent
+    ---@cast args SensorSignatureArgs
     self:setComponentName("SensorSignature")
     self.object = {
         kind = args.kind,

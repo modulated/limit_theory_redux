@@ -18,7 +18,7 @@ function ItemGroup.new(args)
     local self = setmetatable({
         name = args.name,
         items = args.items
-    }, ItemGroup)
+    }, ItemGroup --[[@as table]])
 
     -- Add New ItemDef to Item Registery
     Items:new(args.name, self)

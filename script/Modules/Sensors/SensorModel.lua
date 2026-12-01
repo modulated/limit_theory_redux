@@ -117,6 +117,8 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field name string|nil what a T3 read shows, "[Manufacturer] [Model] (Year)" for vessels
 ---@field details string|nil a second T3 line (faction, condition ...)
 ---@field shield number|nil its shields, 0 to 1, as a T3 read shows them
+---@field hull number|nil its hull, 0 to 1
+---@field entity Entity|nil the ECS entity this sensor view represents
 ---@field standing string|nil owned, friendly, neutral or hostile; known once the object is classed (T2)
 ---@field contents string[]|nil what a T4 read shows (cargo, logs ...)
 ---@field world table|nil a sensor's view: where it is in the world, game units

@@ -10,6 +10,10 @@ local Component = require("Core.ECS.Component")
 --- lines claim first (`ProductionSystem`), then what is left goes to the
 --- lines the player has rented (`PlayerFactories`).
 ---@class WorkforceComponent: Component
+---@field crew integer
+---@field docked table<any, boolean>
+---@field dockedCount integer
+---@field used integer
 ---@overload fun(self: WorkforceComponent, crew: integer|nil): WorkforceComponent subclass internal
 ---@overload fun(crew: integer|nil): WorkforceComponent subclass external
 local WorkforceComponent = Subclass("WorkforceComponent", Component, function(self, crew)

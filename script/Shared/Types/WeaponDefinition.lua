@@ -43,7 +43,7 @@ function WeaponDefinition.new(args)
         return WeaponRegistry[args.id]
     end
 
-    local definition = setmetatable({}, WeaponDefinition)
+    local definition = setmetatable({}, WeaponDefinition --[[@as table]])
     for field, value in pairs(args) do
         definition[field] = value
     end

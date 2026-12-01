@@ -13,7 +13,7 @@ local meta = {
 ---@field noDarken boolean|nil Opt out of the UIRouter scene-darken overlay
 ---@field windowCount integer
 ---@field addWindowToView fun(self: UIView, window: UIComponentWindow)
----@field addContent fun(self, component: UIComponent)
+---@field addContent fun(self, component: UIComponent|UILayout|table)
 ---@field input fun(self: UIView)
 ---@field update fun(self: UIView, dt: integer)
 ---@field close fun(self: UIView)

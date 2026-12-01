@@ -7,6 +7,21 @@ local UserSettings      = require("Shared.UserSettings")
 local ShipFraming       = require("Modules.Cameras.ShipFraming")
 
 ---@class OrbitCameraController : CameraController
+---@field target Entity|nil
+---@field targetOffset Vec3f
+---@field distance number
+---@field minDistance number
+---@field maxDistance number
+---@field zoomSpeed number
+---@field zoomRatio number|nil
+---@field mouseSensitivity number
+---@field yaw number
+---@field pitch number
+---@field minPitch number
+---@field maxPitch number
+---@field smoothing number
+---@field currentDistance number
+---@field dragging boolean
 ---@overload fun(entity: Entity, config?: table): OrbitCameraController
 local OrbitCameraController = Subclass("OrbitCameraController", CameraController, function(self, entity, config)
     ---@cast self OrbitCameraController

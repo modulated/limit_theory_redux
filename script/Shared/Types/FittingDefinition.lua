@@ -28,6 +28,7 @@
 ---@field sizeClass string|nil for a weapon: the smallest mount it fits (Enums.Weapon.MountSizeClass)
 ---@field moduleClass string|nil for a module: "S", "M", "L" or "C", the smallest hull class it fits
 ---@field itemName string the item that *is* this fitting, by registry key
+---@field itemId integer|nil the registry item id (populated by Fittings:add)
 ---@field weaponId integer|nil the weapon it mounts (Enums.Weapon.Type)
 ---@field effects table|nil { add = { stat = number }, scale = { stat = number } }
 ---@field ability table|nil { key = string, cooldown = number, duration = number|nil, magnitude = number|nil }
@@ -66,7 +67,7 @@ function FittingDefinition.new(args)
     assert(args.itemName, "fitting '" .. args.name .. "' needs the item it is")
     assert(args.slot == FittingDefinition.Slot.Weapon or args.slot == FittingDefinition.Slot.Module,
         "fitting '" .. args.name .. "' needs a slot of 'weapon' or 'module'")
-    local self = setmetatable({}, FittingDefinition)
+    local self = setmetatable({}, FittingDefinition --[[@as table]])
     self.id = args.id
     self.displayName = args.displayName or args.name
     self.name = (args.name:gsub("[^%w]", ""))

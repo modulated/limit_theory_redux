@@ -97,7 +97,9 @@ local ids = {
     "CameraTest",
 }
 
----@type Scenario[]
+---@class Scenarios: Scenario[]
+---@field default Scenario
+---@field find fun(id: string|nil): Scenario|nil
 local Scenarios = {}
 for i, id in ipairs(ids) do
     local scenario = require("Config.Scenarios." .. id)

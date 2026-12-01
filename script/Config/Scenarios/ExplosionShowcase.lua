@@ -50,7 +50,8 @@ local function spawn(game, loop)
         flare = true,
     })
     -- A frozen clock stays frozen for the new one
-    data.explosion:get(ExplosionEffectComponent).frozen = data.frozen
+    local effect = data.explosion:get(ExplosionEffectComponent)
+    if effect then effect.frozen = data.frozen end
 end
 
 return {

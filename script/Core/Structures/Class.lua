@@ -66,7 +66,7 @@ function Class(name, ctor)
 end
 
 ---@param name string
----@param base table
+---@param base any
 ---@param ctor? fun(self: any, ...: any)
 ---@return table
 function Subclass(name, base, ctor)
@@ -119,7 +119,7 @@ end
 
 --- Whether a value is an instance of `cls` or of a subclass of it.
 ---@param v any
----@param cls table a class made by Class or Subclass
+---@param cls any a class made by Class or Subclass
 ---@return boolean
 function isInstance(v, cls)
     local c = classOf(v)

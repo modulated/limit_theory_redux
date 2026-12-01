@@ -523,7 +523,8 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
     })
     -- Its own ship is not something it can hit: the shot starts inside the
     -- ship's contact sphere, and would strike it the moment it was fired
-    entity:get(ConstructComponents.Projectile).sourceShip = self.ship
+    local projCmp = entity:get(ConstructComponents.Projectile)
+    if projCmp then projCmp.sourceShip = self.ship end
     table.insert(self.projectiles, {
         entity = entity,
         body = entity:get(PhysicsComponents.RigidBody):getRigidBody(),

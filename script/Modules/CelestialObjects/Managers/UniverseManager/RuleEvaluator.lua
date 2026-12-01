@@ -55,7 +55,7 @@ local conditionHandlers = {
         if not planetSize then return nil end
         for _, range in ipairs(rule.condition.ranges) do
             if planetSize >= range.min and planetSize <= range.max then
-                return rng:getUniformRange(range.minGravity or range.minDistance, range.maxGravity or range.maxDistance)
+                return rng:getUniformRange(range.minGravity or range.minDistance or 0, range.maxGravity or range.maxDistance or 1)
             end
         end
         return nil
@@ -142,7 +142,7 @@ local conditionHandlers = {
         if not planetCount then return nil end
         for _, range in ipairs(rule.condition.ranges) do
             if planetCount >= range.min and planetCount <= range.max then
-                return rng:getInt(range.min, range.max)
+                return rng:getInt(math.floor(range.min), math.floor(range.max))
             end
         end
         return nil
@@ -283,8 +283,8 @@ function RuleEvaluator.evaluate(rng, rule, context, ruleLabel)
             return rng:getUniformRange(0, 1) < (rule.value or 0.5)
         end
     elseif rule.type == Enums.Gen.Rule.Count then
-        local min = rule.min or 0
-        local max = rule.max or 0
+        local min = math.floor(rule.min or 0)
+        local max = math.floor(rule.max or 0)
         if min > max then min, max = max, min end
         return rng:getInt(min, max)
     elseif rule.type == Enums.Gen.Rule.ByType then

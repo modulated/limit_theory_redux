@@ -47,6 +47,7 @@ local PlayerFleet = {
 ---@field stationKey string|nil where it is parked (nil while it is flown)
 ---@field weapons table<string, integer> mount id -> fitting id
 ---@field modules table<integer, integer> slot -> fitting id
+---@field pendingWeapons table<string, integer>|nil
 
 ------------------------------------------------------------------------------
 -- The fleet

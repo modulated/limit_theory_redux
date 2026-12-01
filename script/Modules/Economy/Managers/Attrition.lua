@@ -37,6 +37,7 @@ local Attrition = {
     wantedAt = {},
     ---@type table<table, number> station -> credits put by for parts (a hideout's fenced plunder)
     funds = {},
+    ---@type table|nil
     stats = nil,
 }
 

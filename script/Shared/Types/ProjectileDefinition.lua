@@ -31,7 +31,7 @@ function ProjectileDefinition.new(args)
         return ProjectileRegistry[args.id]
     end
 
-    local definition = setmetatable({}, ProjectileDefinition)
+    local definition = setmetatable({}, ProjectileDefinition --[[@as table]])
     definition.kind = Enums.Weapon.Effect.Projectile
     for field, value in pairs(args) do
         definition[field] = value
