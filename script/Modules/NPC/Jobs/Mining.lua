@@ -65,7 +65,7 @@ return function(npc, ctx)
                 }
             end
         end
-        local preferred = system.oreDemand and system:oreDemand() or nil
+        local preferred = system.oreDemand and system:oreDemand(miner) or nil
         local rock = system.mining:findRock(miner.body:getPos(), preferred)
         if not rock then return nil end
         rock.claimed = miner
@@ -86,7 +86,7 @@ return function(npc, ctx)
         return list
     end, "Mining")
 
-    -- Watching for pirates while it works, like Transport
+    -- Watching for threats while it works, like Transport
     function job:onUpdatePassive(miner, system, dt)
         self.scan = (self.scan or 0) - dt
         if self.scan > 0 or system:isFleeing(miner) or miner.pilot.docked then return end
@@ -95,7 +95,7 @@ return function(npc, ctx)
         local range = stats.fleeRange or 3
         local threat = system:findShip(miner, range, stats.fleeFrom or { Factions.Pirate })
         if threat then
-            if system.broadcastDistress then
+            if miner.faction ~= Factions.Pirate and system.broadcastDistress then
                 system:broadcastDistress(miner, threat)
             end
             miner.pilot:pushAction(Actions.Flee(threat, range * 2.5))

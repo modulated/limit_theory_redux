@@ -24,7 +24,9 @@ local PALETTES = {
     pirateMerchant  = { paint = { 0.72, 0.30, 0.18, 0.58 }, glow = { 1.00, 0.58, 0.22 }, trim = { 0.95, 0.40, 0.18 }, hullTex = "03",       trimTex = "01" },
     mercenary       = { paint = { 0.76, 0.66, 0.30, 0.55 }, glow = { 1.00, 0.78, 0.32 }, trim = { 0.90, 0.72, 0.28 }, hullTex = "02_green", trimTex = "03" },
     trader          = { paint = { 0.72, 0.74, 0.58, 0.48 }, glow = { 0.65, 0.90, 1.00 }, trim = { 0.95, 0.78, 0.32 }, hullTex = "02_tan",   trimTex = "03" },
+    blockadeRunner  = { paint = { 0.32, 0.66, 0.92, 0.58 }, glow = { 0.35, 0.96, 1.00 }, trim = { 1.00, 0.78, 0.28 }, hullTex = "02_gray",  trimTex = "03" },
     miner           = { paint = { 0.96, 0.74, 0.16, 0.72 }, glow = { 1.00, 0.82, 0.28 }, trim = { 1.00, 0.62, 0.12 }, hullTex = "02_tan",   trimTex = "03" },
+    pirateMiner     = { paint = { 0.78, 0.24, 0.16, 0.68 }, glow = { 1.00, 0.42, 0.16 }, trim = { 0.95, 0.52, 0.18 }, hullTex = "03",       trimTex = "01" },
     worker          = { paint = { 0.88, 0.64, 0.18, 0.65 }, glow = { 1.00, 0.84, 0.35 }, trim = { 0.35, 0.92, 0.82 }, hullTex = "02_tan",   trimTex = "03" },
     drone           = { paint = { 0.28, 0.85, 0.68, 0.62 }, glow = { 0.25, 1.00, 0.78 }, trim = { 0.35, 0.95, 1.00 }, hullTex = "02_gray",  trimTex = "03" },
     defensePlatform = { paint = { 0.32, 0.76, 0.62, 0.62 }, glow = { 0.32, 0.98, 0.65 }, trim = { 0.40, 0.88, 1.00 }, hullTex = "02_green", trimTex = "03" },
@@ -45,10 +47,12 @@ local ARCHETYPE_TEX = {
     capital         = "01",
     miner           = "02_tan",
     trader          = "02_tan",
+    blockadeRunner  = "02_gray",
     worker          = "02_tan",
     pirate          = "03",
     pirateScout     = "03",
     pirateMerchant  = "03",
+    pirateMiner     = "03",
 }
 
 local function paletteFor(archetype, faction)
@@ -690,11 +694,11 @@ function ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
         return buildDefensePlatformGeometry(hull, glow, t, dims)
     elseif archetype == "compact" or archetype == "medium" or archetype == "large" or archetype == "capital" then
         return buildWarshipGeometry(hull, glow, t, dims, archetype)
-    elseif archetype == "miner" then
+    elseif archetype == "miner" or archetype == "pirateMiner" then
         return buildMinerGeometry(hull, glow, t, dims)
     elseif archetype == "trader" then
         return buildTraderGeometry(hull, glow, t, dims, false)
-    elseif archetype == "pirateMerchant" then
+    elseif archetype == "pirateMerchant" or archetype == "blockadeRunner" then
         return buildTraderGeometry(hull, glow, t, dims, true)
     elseif archetype == "worker" then
         return buildWorkerGeometry(hull, glow, t, dims)
@@ -725,9 +729,9 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 4.6, beam = 4.6, height = 2.0 }
     elseif archetype == "worker" then
         return { length = 3.8, beam = 2.2, height = 1.4 }
-    elseif archetype == "miner" then
+    elseif archetype == "miner" or archetype == "pirateMiner" then
         return { length = 5.2, beam = 2.8, height = 1.6 }
-    elseif archetype == "trader" or archetype == "pirateMerchant" then
+    elseif archetype == "trader" or archetype == "pirateMerchant" or archetype == "blockadeRunner" then
         return { length = 6.2, beam = 2.4, height = 1.5 }
     elseif archetype == "compact" then
         return { length = 5.2, beam = 2.2, height = 1.35 }

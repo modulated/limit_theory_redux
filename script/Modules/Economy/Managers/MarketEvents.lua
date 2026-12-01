@@ -104,11 +104,11 @@ function MarketEvents:liveRoleBonus(role)
     local bonus = 0
     for _, e in ipairs(self.events) do
         if e.systemId == self.liveSystem and MarketEvents.weight(e, now) > 0.15 then
-            if e.kind == "raids" and (role == "pirate" or role == "security") then
+            if e.kind == "raids" and (role == "pirate" or role == "security" or role == "blockadeRunner") then
                 bonus = bonus + 1
             elseif e.kind == "boom" and (role == "trader" or role == "miner") then
                 bonus = bonus + 1
-            elseif (e.kind == "fire" or e.kind == "famine") and role == "trader" then
+            elseif (e.kind == "fire" or e.kind == "famine") and (role == "trader" or role == "blockadeRunner") then
                 bonus = bonus + 1
             end
         end
@@ -171,10 +171,14 @@ function MarketEvents:triggerFromWorld(game, now)
     local r = random()
     local system = game.galaxy.systems[sysId]
     local sysName = system and system.name or "?"
+    local hostility = (system and system.hostility)
+        or (game.currentHostility and select(2, game:currentHostility())) or 1
 
-    -- 1. Heavy ship losses -> Pirate Raids event on actual wanted rebuild parts
+    -- 1. Ship losses -> Pirate Raids event on actual wanted rebuild parts
+    --    (Lawless spawns very few lawful ships, so even 1 open loss triggers raids)
     local Attrition = package.loaded["Modules.Economy.Managers.Attrition"]
-    if Attrition and Attrition.orders and #Attrition.orders >= 2 then
+    local minRaidOrders = (hostility >= 4) and 1 or 2
+    if Attrition and Attrition.orders and #Attrition.orders >= minRaidOrders then
         local kind = findKind("raids")
         if kind then
             local items, names = {}, {}
@@ -210,10 +214,10 @@ function MarketEvents:triggerFromWorld(game, now)
     end
 
     -- 2. Full station silos -> Mining/Industrial Boom on genuinely overstocked goods
-    --    (skip during active wartime Attrition losses so raids aren't crowded out)
+    --    (skip during active wartime Attrition losses or in Lawless space)
     local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
     local hasAttrition = Attrition and Attrition.orders and #Attrition.orders >= 1
-    if StationTradeSystem and game.stations and not hasAttrition then
+    if StationTradeSystem and game.stations and not hasAttrition and hostility < 4 then
         local surplusItems, surplusNames = {}, {}
         for _, st in ipairs(game.stations) do
             if st and st:isValid() then

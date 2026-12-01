@@ -408,7 +408,7 @@ Config.game = {
     -- lawful ship is a crime (Config.game.wanted.crimes.demand).
     piracy = {
         hailRange  = 6.0,
-        roles      = { trader = true, miner = true, worker = true, pirateMerchant = true },
+        roles      = { trader = true, blockadeRunner = true, miner = true, pirateMiner = true, worker = true, pirateMerchant = true },
         gunWeight  = 0.35,
         armedWeight = 1.5,
         fightBelow = 0.8,
@@ -530,6 +530,10 @@ Config.game = {
                 { "Steel", 60 }, { "Armour Plating", 1 }, { "Cargo Pod", 2 },
                 { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
             },
+            blockadeRunner = {
+                { "Steel", 55 }, { "Armour Plating", 2 }, { "Shield Capacitor", 2 },
+                { "Afterburner", 1 }, { "Cargo Pod", 2 }, { "Manoeuvring Thrusters", 2 },
+            },
             miner = {
                 { "Steel", 40 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
             },
@@ -545,6 +549,9 @@ Config.game = {
             },
             pirateMerchant = {
                 { "Steel", 30 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+            },
+            pirateMiner = {
+                { "Steel", 35 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
             },
         },
     },
@@ -562,7 +569,7 @@ Config.game = {
         bountyIssuer    = "security",
         -- (A pirate's wreck sells for about as much again; with economy-sim
         -- --hunter at 600/300/200 hunting paid ~14k an hour)
-        bounties        = { pirate = 400, pirateMerchant = 250, pirateScout = 150 },
+        bounties        = { pirate = 400, pirateMerchant = 250, pirateMiner = 200, pirateScout = 150 },
         defaultBounty   = 250,   -- an outlaw of a role not listed
     },
 
@@ -612,6 +619,17 @@ Config.game = {
         -- its own freighters, and a miner rotating through the system's ores sold
         -- into all of them (~31k an hour, economy-sim --prospector --smart)
         exportBudget = { tradeHub = 5000, standard = 2500, hideout = 1000 },
+        -- Frontier risk pricing & offscreen import throttle by system hostility (0..4):
+        -- Dangerous systems receive fewer ghost freighter imports, pay more for
+        -- finished goods/consumables/refined materials, and offer cheaper raw
+        -- frontier resources (creating a lucrative two-way blockade-runner loop).
+        hostility = {
+            importScale    = { [0] = 1.0, [1] = 1.0, [2] = 0.85, [3] = 0.55, [4] = 0.20 },
+            finishedMult   = { [0] = 1.0, [1] = 1.0, [2] = 1.03, [3] = 1.12, [4] = 1.28 },
+            rawMult        = { [0] = 1.0, [1] = 1.0, [2] = 0.98, [3] = 0.92, [4] = 0.85 },
+            hideoutBuyMult = 1.20, -- hideouts pay extra for weapons, modules, constructs & consumables
+            hideoutRawMult = 0.85, -- hideouts fence plundered raw materials cheaply
+        },
     },
 
     -- The market (Modules/Economy/Systems/MarketSystem.lua). Every station
@@ -875,6 +893,8 @@ Config.game = {
         roles = {
             trader = { value = { 3000, 9000 }, kinds = { 2, 4 },
                        groups = { "Refined Materials", "Consumables", "Equipment" } },
+            blockadeRunner = { value = { 9000, 18000 }, kinds = { 2, 3 },
+                               groups = { "Equipment", "Refined Materials", "Consumables" } },
             pirateMerchant = { value = { 6000, 10000 }, pirateParts = true },
         },
     },

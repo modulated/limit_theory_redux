@@ -976,6 +976,7 @@ for index = 1, args.stations do
     end
     -- The first is the system's trade hub, as the game makes it (Meridian)
     station.isTradeHub = index == 1
+    station.systemHostility = args.level or 1
     station:add(SeedStub(index * 7919))
     station:add(StockComponent())
     -- Hands: the archetype standing crew, plus this station's share of the

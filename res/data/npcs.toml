@@ -38,14 +38,14 @@ name        = "Contested"
 description = "Pirates and security fight over this system."
 color       = [1.0, 0.75, 0.25]
 weight      = 2
-npcs        = { security = 1, trader = 1, pirate = 3, pirateMerchant = 1, miner = 1, worker = 1 }
+npcs        = { security = 1, trader = 1, blockadeRunner = 1, pirate = 3, pirateMerchant = 1, pirateMiner = 1, miner = 1, worker = 1 }
 
 [hostility.levels."4"]
 name        = "Lawless"
 description = "No security. Pirates attack on sight."
 color       = [1.0, 0.3, 0.25]
 weight      = 1
-npcs        = { security = 0, trader = 1, pirate = 4, pirateMerchant = 2, miner = 0, worker = 0 }
+npcs        = { security = 0, trader = 1, blockadeRunner = 2, pirate = 4, pirateMerchant = 2, pirateMiner = 2, miner = 0, worker = 0 }
 
 # --------------------------------------------------------------------------
 # NPC Ship Roles
@@ -219,4 +219,41 @@ turnRate    = 0.55
 fleeFrom    = ["security", "player"]
 fleeRange   = 3.5
 stops       = "hideouts"
+escorts     = { min = 0, max = 1, role = "pirate" }
+
+[npc.roles.blockadeRunner]
+faction     = "trader"
+label       = "Blockade runner"
+gunship     = false
+hull        = 3
+scale       = 0.032
+sizeClass   = "medium"
+maxHealth   = 1100
+maxShield   = 360
+shieldRegen = 14
+maxSpeed    = 0.42
+accel       = 0.16
+turnRate    = 0.85
+fleeFrom    = ["pirate"]
+fleeRange   = 4.0
+stops       = "blockade"
+escorts     = { min = 1, max = 2, role = "mercenary" }
+
+[npc.roles.pirateMiner]
+faction     = "pirate"
+label       = "Pirate miner"
+job         = "mine"
+gunship     = false
+hull        = 3
+scale       = 0.029
+sizeClass   = "medium"
+maxHealth   = 650
+maxShield   = 140
+shieldRegen = 6
+maxSpeed    = 0.25
+accel       = 0.08
+turnRate    = 0.55
+fleeFrom    = ["security", "player"]
+fleeRange   = 3.5
+cargo       = 16
 escorts     = { min = 0, max = 1, role = "pirate" }

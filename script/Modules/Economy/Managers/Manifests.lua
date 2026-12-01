@@ -40,7 +40,7 @@ end
 local function pirateParts()
     local losses = Config.game.attrition and Config.game.attrition.losses or {}
     local mix, value = {}, 0
-    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant" }) do
+    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "pirateMiner" }) do
         for _, entry in ipairs(losses[role] or {}) do
             local def = Items:getByName(entry[1])
             if def then

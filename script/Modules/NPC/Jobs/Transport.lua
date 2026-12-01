@@ -147,13 +147,13 @@ function Transport:onUpdate(npc, ctx, dt)
     if stop then
         self.next = self.next + 1
         if stop.dock then
-            -- A station: dock, trade a while, undock (pushed in reverse)
+            -- A station: dock, trade a while, undock (pushed in reverse: Deliver runs before Load)
             npc.pilot:pushAction(Actions.Undock())
-            if stop.deliver then
-                npc.pilot:pushAction(DeliverCargo(stop.dock, stop.deliver))
-            end
             if stop.load then
                 npc.pilot:pushAction(LoadCargo(stop.dock, stop.load))
+            end
+            if stop.deliver then
+                npc.pilot:pushAction(DeliverCargo(stop.dock, stop.deliver))
             end
             if stop.dock.outpost and not stop.deliver then
                 npc.pilot:pushAction(BuyListings(stop.dock))

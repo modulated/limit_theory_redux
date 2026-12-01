@@ -862,6 +862,8 @@ function Meridian:spawnStations()
         station:add(EconomyComponents.Workforce(ProductionSystem.standingCrew(station.stationArchetype)))
         station:add(EconomyComponents.OrderBook())
         station.isTradeHub = (i == 1)
+        local _, hostilityIdx = self:currentHostility()
+        station.systemHostility = hostilityIdx
         local oreIds = self:systemOreIds()
         ProductionSystem:assign(station, self.rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, self.rng, oreIds)

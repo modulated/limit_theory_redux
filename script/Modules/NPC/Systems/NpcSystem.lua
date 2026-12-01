@@ -281,14 +281,18 @@ end
 
 --- Compute local ore demand weights (`itemId -> weight` in `1.0..2.8`) across
 --- dockable stations so NPC miners prioritize ores local refineries are short on.
+--- Pirate miners query hideout demand; lawful miners query lawful stations.
+---@param npc table|nil
 ---@return table<integer, number>
-function NpcSystem:oreDemand()
+function NpcSystem:oreDemand(npc)
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local Items = require("Shared.Registries.Items")
+    local isPirate = npc and npc.faction == Factions.Pirate
     local demand = {}
     for _, dock in ipairs(self.places.docks or {}) do
         local st = dock.entity
-        if st and st:isValid() and not dock.hideout and not dock.outpost then
+        local matches = isPirate and dock.hideout or (not isPirate and not dock.hideout)
+        if st and st:isValid() and matches and not dock.outpost then
             local prodCmp = st:get(EconomyComponents.Production)
             for _, recipe in ipairs(prodCmp and prodCmp:getRecipes() or {}) do
                 for _, entry in ipairs(recipe.inputs) do
@@ -694,12 +698,17 @@ function NpcSystem:near(pos, spread)
     return { x = pos.x + dir.x * r, y = pos.y + dir.y * r * 0.3, z = pos.z + dir.z * r }
 end
 
---- Where a ship of a role starts: haulers that stop at hideouts and armed
+--- Where a ship of a role starts: blockade runners arrive at Jump Gates,
 --- pirates at gates and belts (where traffic passes); the rest at stations.
 function NpcSystem:startingSpot(role)
     local places, stats = self.places, Config.game.npc.roles[role]
     local pool = {}
-    if stats.faction == Factions.Pirate then
+    if stats.stops == "blockade" then
+        for _, gate in ipairs(places.gates) do pool[#pool + 1] = gate.position end
+        if #pool == 0 then
+            for _, p in ipairs(places.stations) do pool[#pool + 1] = p end
+        end
+    elseif stats.faction == Factions.Pirate then
         for _, gate in ipairs(places.gates) do pool[#pool + 1] = gate.position end
         for _, p in ipairs(places.pointsOfInterest) do pool[#pool + 1] = p end
     else
@@ -729,7 +738,7 @@ function NpcSystem:spawnWithEscorts(role, spot)
 end
 
 -- The roles in the order a system is filled and topped up
-local ROLES = { "security", "trader", "miner", "pirate", "pirateScout", "pirateMerchant" }
+local ROLES = { "security", "trader", "blockadeRunner", "miner", "pirate", "pirateScout", "pirateMerchant", "pirateMiner" }
 
 --- Fill the system with the NPCs its hostility level calls for.
 ---@param level table Config.game.hostility.levels[n]
@@ -765,7 +774,7 @@ function NpcSystem:replenishOne()
     local Attrition = require("Modules.Economy.Managers.Attrition")
     local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
     local needsParts = Config.game.attrition and Config.game.attrition.respawnNeedsParts
-    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "trader", "miner", "security" }) do
+    for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "pirateMiner", "blockadeRunner", "trader", "miner", "security" }) do
         local building = needsParts and Attrition:open(role) or 0
         local eventBonus = (MarketEvents and MarketEvents.liveRoleBonus) and MarketEvents:liveRoleBonus(role) or 0
         local desired = (level.npcs[role] or 0) + eventBonus

@@ -164,10 +164,49 @@ function StationTradeSystem:listing(station)
     return rows
 end
 
+--- Frontier risk & black-market price multiplier for an item based on system
+--- hostility (0..4) and whether the station is a pirate hideout. Shared by
+--- live markets (`basePrice`) and offscreen ledgers (`GalaxyEconomy`).
+---@param hostility integer|nil
+---@param isHideout boolean|nil
+---@param def ItemDefinition|nil
+---@return number
+function StationTradeSystem.frontierPriceFactor(hostility, isHideout, def)
+    local hCfg = Config.game.trade and Config.game.trade.hostility
+    if not hCfg or not def then return 1.0 end
+    local h = hostility ~= nil and hostility or 1
+    local g = def.group
+    local mult = 1.0
+    if g == "Equipment" or g == "Constructs" or g == "Consumables"
+        or g == "Refined Materials" or g == "Data" then
+        mult = mult * ((hCfg.finishedMult and hCfg.finishedMult[h]) or 1.0)
+    elseif g == "Raw Materials" or g == "Gases" then
+        mult = mult * ((hCfg.rawMult and hCfg.rawMult[h]) or 1.0)
+    end
+    if isHideout then
+        if g == "Equipment" or g == "Constructs" or g == "Consumables" then
+            mult = mult * (hCfg.hideoutBuyMult or 1.20)
+        elseif g == "Raw Materials" or g == "Gases" then
+            mult = mult * (hCfg.hideoutRawMult or 0.85)
+        end
+    end
+    return mult
+end
+
+--- Offscreen freighter import scale for a system hostility level (0..4):
+--- lawful ghost freighters rarely risk Contested or Lawless space.
+---@param hostility integer|nil
+---@return number
+function StationTradeSystem.importScale(hostility)
+    local hCfg = Config.game.trade and Config.game.trade.hostility
+    local h = hostility ~= nil and hostility or 1
+    return (hCfg and hCfg.importScale and hCfg.importScale[h]) or 1.0
+end
+
 --- What the station reckons an item is worth here: its base value, scaled by
---- how short of its target the shelves are. The station's own orders are
---- posted either side of this; the price anyone actually trades at is the
---- book's.
+--- frontier risk / hideout black-market pricing, active market events, and how
+--- short of its target the shelves are. The station's own orders are posted
+--- either side of this; the price anyone actually trades at is the book's.
 ---@param station Entity
 ---@param itemId integer
 ---@return number
@@ -175,6 +214,7 @@ function StationTradeSystem:basePrice(station, itemId)
     local cfg = Config.game.trade
     local def = Items:getDefinition(itemId)
     local base = def and def.startEquilibriumPrice or cfg.defaultPrice
+    base = base * StationTradeSystem.frontierPriceFactor(station.systemHostility, station.isHideout, def)
     -- A market event in this system (a refinery fire, a mining boom)
     base = base * require("Modules.Economy.Managers.MarketEvents"):liveFactor(itemId)
     local b = book(station)
@@ -240,18 +280,20 @@ function StationTradeSystem:update(stations, dt)
     if dt <= 0 then return end
     -- A share of the target a second: the same credits' worth of anything
     -- (a hold of ore, or a ship computer now and then), not so many units
-    local share = cfg.importShare * dt
+    local baseShare = cfg.importShare * dt
     for _, station in ipairs(stations) do
         if station:isValid() then
             local stockCmp = station:get(Economy.Stock)
             if stockCmp then
                 local b = book(station)
                 local made = produced(station)
+                local impScale = StationTradeSystem.importScale(station.systemHostility)
+                local share = baseShare * impScale
                 stockCmp.importAcc = stockCmp.importAcc or {}
                 stockCmp.exportAcc = stockCmp.exportAcc or {}
                 local outgoing = {}
                 for id, target in pairs(b.target) do
-                    local ceiling = math.floor(target * cfg.importFloor)
+                    local ceiling = math.floor(target * cfg.importFloor * impScale)
                     local held = stockCmp:count(id)
                     -- Not while a rebuild order wants it: the order would
                     -- eat the trickle as it came, and what nobody brings is

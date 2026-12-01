@@ -62,6 +62,8 @@ function GalaxyEconomy:record(key, systemId, label, station, now)
     local ledger = {
         systemId = systemId,
         label = label,
+        hostility = station.systemHostility,
+        isHideout = station.isHideout or nil,
         at = now,
         stock = {},
         target = {},
@@ -136,6 +138,7 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                 station:add(Economy.Stock())
                 station.isTradeHub = (i == 1)
                 station.stationArchetype = archPool[i] or "outpost"
+                station.systemHostility = system.hostility
                 ProductionSystem:assign(station, rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
                 StationTradeSystem:stock(station, rng, oreIds)
                 local key = string.format("%d:%d", system.id, i)
@@ -207,7 +210,7 @@ local function noise(ledger)
     return (ledger.seed / 2147483647) * 2 - 1
 end
 
---- Live scarcity + MarketEvents valuation of an item on a ledger.
+--- Live scarcity + frontier risk + MarketEvents valuation of an item on a ledger.
 ---@param ledger table
 ---@param itemId integer
 ---@return number
@@ -215,6 +218,9 @@ local function ledgerPrice(ledger, itemId)
     local trade = Config.game.trade
     local def = Items:getDefinition(itemId)
     local base = def and def.startEquilibriumPrice or trade.defaultPrice
+    local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
+        or require("Modules.Economy.Systems.StationTradeSystem")
+    base = base * StationTradeSystem.frontierPriceFactor(ledger.hostility, ledger.isHideout, def)
     local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
         or require("Modules.Economy.Managers.MarketEvents")
     local factor = (MarketEvents and MarketEvents.factor)
@@ -323,13 +329,16 @@ function GalaxyEconomy:advance(ledger, now)
         end
     end
 
-    -- Imports and NPC trade, good by good
+    -- Imports and NPC trade, good by good (throttled in Contested/Lawless systems)
+    local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
+        or require("Modules.Economy.Systems.StationTradeSystem")
+    local impScale = ledger.isHideout and 0 or StationTradeSystem.importScale(ledger.hostility)
     local settle = 1 - math.exp(-dt / cfg().settleTime)
     for itemId, target in pairs(ledger.target) do
         local held = stock[itemId] or 0
-        if not made[itemId] then
-            local ceiling = target * trade.importFloor
-            if held < ceiling then held = math.min(ceiling, held + target * trade.importShare * dt) end
+        if not made[itemId] and impScale > 0 then
+            local ceiling = target * trade.importFloor * impScale
+            if held < ceiling then held = math.min(ceiling, held + target * trade.importShare * impScale * dt) end
         end
         -- Toward the target, off it by a slow random walk of the good's own
         -- (demand comes and goes), so prices wander over hours

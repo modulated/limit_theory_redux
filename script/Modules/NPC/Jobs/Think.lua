@@ -123,12 +123,117 @@ local function pickTradeRoute(npc, ctx, docks)
     }, "Hauling " .. pick.name
 end
 
+--- Build a high-stakes cross-gate blockade run for a `blockadeRunner`:
+--- arrives from a Jump Gate with real scarce/Attrition-wanted goods in its
+--- manifest, dashes to the most starved lawful station to deliver them,
+--- loads discounted frontier raw materials (or surplus) for the return leg,
+--- and streaks back out through a Jump Gate.
+local function blockadeRunJob(npc, ctx, docks)
+    local places, rng = ctx.places, ctx.rng
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local Attrition = package.loaded["Modules.Economy.Managers.Attrition"]
+    local Economy = require("Modules.Economy.Components")
+    local Items = require("Shared.Registries.Items")
+
+    local lawful = {}
+    for _, dock in ipairs(docks) do
+        if dock.entity and dock.entity:isValid() and not dock.hideout and not dock.outpost then
+            lawful[#lawful + 1] = dock
+        end
+    end
+    if #lawful == 0 then return nil end
+
+    -- Find the highest-need inbound delivery target across lawful stations
+    local bestDst, bestInId, bestInName, bestInQty, bestInScore = nil, nil, nil, 0, -math.huge
+    for _, dock in ipairs(lawful) do
+        local st = dock.entity
+        local stock = st:get(Economy.Stock)
+        for _, row in ipairs(StationTradeSystem:listing(st)) do
+            local def = row.item
+            local g = def.group
+            if g == "Equipment" or g == "Refined Materials" or g == "Consumables" then
+                local id = def.id
+                local eq = def.startEquilibriumPrice or Config.game.trade.defaultPrice
+                local wanted = Attrition and Attrition:wanted(st, id) or 0
+                local target = StationTradeSystem:targetStock(st, id)
+                local held = stock and stock:count(id) or 0
+                local deficit = math.max(0, math.floor(target - held))
+                if wanted > 0 or deficit >= 2 then
+                    local priceRatio = row.value / math.max(1, eq)
+                    local score = priceRatio + (wanted > 0 and 2.5 or 0) + (deficit / math.max(1, target))
+                    if score > bestInScore then
+                        local budget = rng:getUniformRange(8000, 16000)
+                        local qty = math.max(1, math.floor(budget / math.max(1, eq)))
+                        if wanted > 0 then
+                            qty = math.min(qty, math.max(wanted, 4))
+                        else
+                            qty = math.min(qty, math.max(2, deficit))
+                        end
+                        bestDst, bestInId, bestInName, bestInQty, bestInScore = dock, id, def.displayName or "supplies", qty, score
+                    end
+                end
+            end
+        end
+    end
+
+    if not bestDst then
+        bestDst = lawful[rng:getInt(1, #lawful)]
+        local fallback = Items:getByName("Steel") or Items:getByName("Energy Cell")
+        if fallback then
+            bestInId, bestInName, bestInQty = fallback.id, fallback.displayName, 25
+        end
+    end
+
+    -- Put the inbound delivery goods into npc.manifest so intercepting pirates
+    -- (or an outlaw player) actually loot the runner's real shipment!
+    local stop = { dock = bestDst }
+    if bestInId and bestInQty > 0 then
+        npc.manifest = { { id = bestInId, units = bestInQty } }
+        stop.deliver = { id = bestInId, units = bestInQty }
+    end
+
+    -- Return leg: load cheap frontier raw materials or surplus goods to carry back through the gate
+    local st = bestDst.entity
+    local bestOutId, bestOutQty, bestOutScore = nil, 0, -math.huge
+    for _, row in ipairs(StationTradeSystem:listing(st)) do
+        local def = row.item
+        local target = StationTradeSystem:targetStock(st, def.id)
+        if def.id ~= bestInId and row.units >= 4 and target > 0 and row.units >= target * 0.45 then
+            local eq = def.startEquilibriumPrice or Config.game.trade.defaultPrice
+            local cheapness = eq / math.max(1, row.value)
+            local isFrontierRaw = (def.group == "Raw Materials" or def.group == "Gases")
+            local score = cheapness + (isFrontierRaw and 0.6 or 0)
+            if score > bestOutScore then
+                local budget = rng:getUniformRange(5000, 11000)
+                local qty = math.min(math.floor(row.units * 0.35), math.max(1, math.floor(budget / math.max(1, row.value))))
+                if qty >= 1 then
+                    bestOutId, bestOutQty, bestOutScore = def.id, qty, score
+                end
+            end
+        end
+    end
+    if bestOutId and bestOutQty > 0 then
+        stop.load = { id = bestOutId, units = bestOutQty }
+    end
+
+    local exitGate = #places.gates > 0 and places.gates[rng:getInt(1, #places.gates)] or nil
+    local label = bestInName and ("Blockade run: " .. bestInName) or "Blockade running"
+    return Transport({ stop }, exitGate, label)
+end
+
 --- A hauler's run: two stops of its kind, and maybe out through a gate.
 local function transportJob(npc, ctx)
     local places, rng, stats = ctx.places, ctx.rng, npc.pilot.stats
     local pool = {}
     local hideout
-    if stats.stops == "hideouts" then
+    if stats.stops == "blockade" then
+        local dockable = {}
+        for _, dock in ipairs(places.docks or {}) do
+            if ctx:canDock(npc, dock) then dockable[#dockable + 1] = dock end
+        end
+        local run = blockadeRunJob(npc, ctx, dockable)
+        if run then return run end
+    elseif stats.stops == "hideouts" then
         -- A new load of parts for each run (it came in from outside)
         if not npc.manifest or #npc.manifest == 0 then
             npc.manifest = require("Modules.Economy.Managers.Manifests").roll(npc.role, rng)
