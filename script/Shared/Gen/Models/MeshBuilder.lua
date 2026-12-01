@@ -867,7 +867,7 @@ function MeshBuilder.assemble(entries)
     local out = {}
     for _, e in ipairs(entries) do
         local m = e.mesh
-        if m and m.getMesh then m = m:getMesh() end
+        if type(m) == "table" and m.getMesh then m = m:getMesh() end
         if m and m:getVertexCount() > 0 and e.material then
             out[#out + 1] = { mesh = m, material = e.material }
         end

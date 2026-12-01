@@ -379,9 +379,10 @@ function StationFrame.endRow()
 end
 
 --- A name with a smaller line under it
-function StationFrame.twoLine(width, top, bottom, topColor, topFont)
+function StationFrame.twoLine(width, top, bottom, topColor, topFont, align)
     Gui:beginVerticalContainer()
     if width then Gui:setFixedWidth(px(width)) end
+    if align then Gui:setChildrenAlignment(align, AlignVertical.Center) end
     Gui:setSpacing(px(1))
     txt(top, topFont or F.BODY_SEMI, 15, topColor or C.TEXT)
     if bottom and bottom ~= "" then txt(bottom, F.BODY, 12, C.DIM) end

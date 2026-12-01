@@ -153,33 +153,94 @@ end
 ---@param fromId integer
 ---@param now number
 ---@param limit integer|nil how many to return (default 6)
----@return table[] rows { item, buyAt, buyPrice, sellAt, sellPrice, margin, jumps, age }
-function MarketIntel:bestSpreads(galaxy, fromId, now, limit)
+---@param opts table|nil { maxBudget?: number, cargoCapacity?: number, affordableOnly?: boolean, sortBy?: "trip"|"roi"|"margin", uniqueItems?: boolean }
+---@return table[] rows { item, buyAt, buyPrice, sellAt, sellPrice, margin, roi, units, tripProfit, jumps, age }
+function MarketIntel:bestSpreads(galaxy, fromId, now, limit, opts)
+    opts = opts or {}
     local nearby = self:nearby(galaxy, fromId, now)
+    local maxBudget = opts.maxBudget
+    local cargoCap = opts.cargoCapacity
+    local affordableOnly = opts.affordableOnly == true
+    local sortBy = opts.sortBy or "margin"
+    local uniqueItems = opts.uniqueItems ~= false
+
     local best = {}
+    local bestByItem = {}
+
     for _, from in ipairs(nearby) do
         for itemId, quote in pairs(from.quotes) do
-            if quote.ask then
+            if quote.ask and quote.ask > 0 then
+                if affordableOnly and maxBudget and quote.ask > maxBudget then
+                    goto next_item
+                end
                 for _, to in ipairs(nearby) do
                     local other = to.quotes[itemId]
                     if to.key ~= from.key and other and other.bid and other.bid > quote.ask then
                         local def = Items:getDefinition(itemId)
                         if def then
-                            best[#best + 1] = {
+                            local margin = other.bid - quote.ask
+                            local roi = margin / quote.ask
+                            local units = 1
+                            if maxBudget and maxBudget > 0 then
+                                units = math.max(1, math.floor(maxBudget / quote.ask))
+                            end
+                            local mass = def.mass or 1
+                            if cargoCap and cargoCap > 0 and mass > 0 then
+                                local maxByHold = math.max(1, math.floor(cargoCap / mass))
+                                units = math.min(units, maxByHold)
+                            end
+                            local tripProfit = units * margin
+                            local entry = {
                                 item = def,
                                 buyAt = from, buyPrice = quote.ask,
                                 sellAt = to, sellPrice = other.bid,
-                                margin = other.bid - quote.ask,
+                                margin = margin,
+                                roi = roi,
+                                units = units,
+                                tripProfit = tripProfit,
                                 jumps = math.max(from.jumps, to.jumps),
                                 age = math.max(from.age, to.age),
                             }
+                            if uniqueItems then
+                                local prev = bestByItem[itemId]
+                                local better = not prev
+                                if prev then
+                                    if sortBy == "trip" then
+                                        better = tripProfit > prev.tripProfit
+                                    elseif sortBy == "roi" then
+                                        better = roi > prev.roi
+                                    else
+                                        better = margin > prev.margin
+                                    end
+                                end
+                                if better then bestByItem[itemId] = entry end
+                            else
+                                best[#best + 1] = entry
+                            end
                         end
                     end
                 end
             end
+            ::next_item::
         end
     end
-    table.sort(best, function(a, b) return a.margin > b.margin end)
+
+    if uniqueItems then
+        for _, entry in pairs(bestByItem) do
+            best[#best + 1] = entry
+        end
+    end
+
+    table.sort(best, function(a, b)
+        if sortBy == "trip" then
+            if a.tripProfit ~= b.tripProfit then return a.tripProfit > b.tripProfit end
+            return a.roi > b.roi
+        elseif sortBy == "roi" then
+            if a.roi ~= b.roi then return a.roi > b.roi end
+            return a.tripProfit > b.tripProfit
+        end
+        return a.margin > b.margin
+    end)
     while #best > (limit or 6) do table.remove(best) end
     return best
 end

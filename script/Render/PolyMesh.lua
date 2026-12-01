@@ -114,7 +114,7 @@ function PolyMesh:center()
 end
 
 function PolyMesh:extrude(length, scale)
-    local scale = scale or 1
+    scale = scale or 1
     for i = 1, #self.selected do
         self:extrudeFace(self.selected[i], length, scale)
     end

@@ -30,6 +30,8 @@ function AutoPilotSystem:engageEntity(shipEntity, targetEntity, arrivalRange)
     ap._prevTargetPos = nil
     ap._detourBody = nil
     ap._detourAxis = nil
+    ap._detourStall = 0
+    ap._detourBestDist = nil
     ap.targetVelX = 0
     ap.targetVelY = 0
     ap.targetVelZ = 0
@@ -64,6 +66,8 @@ function AutoPilotSystem:engagePosition(shipEntity, pos, arrivalRange, parentEnt
     ap._prevTargetPos = nil
     ap._detourBody = nil
     ap._detourAxis = nil
+    ap._detourStall = 0
+    ap._detourBestDist = nil
     ap.targetVelX = 0
     ap.targetVelY = 0
     ap.targetVelZ = 0
@@ -92,6 +96,8 @@ function AutoPilotSystem:disengage(shipEntity)
     ap._prevTargetPos = nil
     ap._detourBody = nil
     ap._detourAxis = nil
+    ap._detourStall = 0
+    ap._detourBestDist = nil
     ap.targetVelX = 0
     ap.targetVelY = 0
     ap.targetVelZ = 0
@@ -168,6 +174,8 @@ function AutoPilotSystem:engageOrbit(shipEntity, targetEntity, orbitRange)
     ap._prevTargetPos = nil
     ap._detourBody = nil
     ap._detourAxis = nil
+    ap._detourStall = 0
+    ap._detourBestDist = nil
     ap.targetVelX = 0
     ap.targetVelY = 0
     ap.targetVelZ = 0
@@ -505,6 +513,35 @@ function AutoPilotSystem:update(dt, shipEntity)
 
     -- Distance to ACTUAL target (for arrival check + drive decel)
     local actualTargetPos = ap._prevTargetPos or targetPos
+
+    -- Unreachable target check: if the destination (e.g. a ship) lies inside
+    -- a celestial body other than the target itself, cancel cleanly instead
+    -- of endlessly orbiting the planet in warp.
+    do
+        local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+        for _, b in ipairs(TravelDriveSystem.bodies or {}) do
+            if b.entity ~= targetEntity then
+                local bPos, bRadius = TravelDriveSystem.bodyPlace(b.entity)
+                if bPos and bRadius > 0 then
+                    local bx = actualTargetPos.x - bPos.x
+                    local by = actualTargetPos.y - bPos.y
+                    local bz = actualTargetPos.z - bPos.z
+                    if (bx * bx + by * by + bz * bz) < (bRadius * 1.12) ^ 2 then
+                        self:disengage(shipEntity)
+                        if Meridian then
+                            Meridian.course = nil
+                            Meridian.pendingDock = nil
+                            if Meridian.notify then
+                                Meridian:notify("Unable to navigate toward target", { 1.0, 0.4, 0.3 })
+                            end
+                        end
+                        return
+                    end
+                end
+            end
+        end
+    end
+
     local adx = actualTargetPos.x - shipPos.x
     local ady = actualTargetPos.y - shipPos.y
     local adz = actualTargetPos.z - shipPos.z
@@ -583,7 +620,29 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- distance to the target, so the ship does not brake at the detour)
     local waypoint, around = self:detour(ap, shipPos, targetPos, targetEntity)
     ap.detourPos, ap.detourAround = waypoint, around
-    if waypoint then targetPos = waypoint end
+    if waypoint then
+        if not ap._detourBestDist or dist < ap._detourBestDist - 0.5 then
+            ap._detourBestDist = dist
+            ap._detourStall = 0
+        else
+            ap._detourStall = (ap._detourStall or 0) + dt
+            if ap._detourStall > 14.0 then
+                self:disengage(shipEntity)
+                if Meridian then
+                    Meridian.course = nil
+                    Meridian.pendingDock = nil
+                    if Meridian.notify then
+                        Meridian:notify("Unable to navigate toward target", { 1.0, 0.4, 0.3 })
+                    end
+                end
+                return
+            end
+        end
+        targetPos = waypoint
+    else
+        ap._detourStall = 0
+        ap._detourBestDist = nil
+    end
 
     -- Compute DESIRED VELOCITY
     local desVelX, desVelY, desVelZ
@@ -700,7 +759,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         require("Modules.Constructs.Systems.ShipFlightSystem"):steer(shipEntity, pitchError, yawError, dt)
     end
 
-    -- Smart travel drive: smooth speed curve based on distance
+    -- Smart travel drive: unified ease-in / cruise / ease-out speed profile
     local drive = shipEntity:get(ConstructComponents.TravelDrive)
     if drive then
         local autoPilotCfg = Config.game.autoPilot or {}
@@ -708,14 +767,14 @@ function AutoPilotSystem:update(dt, shipEntity)
         local enableTravelDrive = autoPilotCfg.enableTravelDrive ~= false
         local zoneMax = GravityWellSystem:getMaxDriveSpeed()
 
-        -- Physics-matched warp deceleration curve:
-        -- Drop out of warp close enough (~2-4s of sublight glide) so the ship
-        -- neither overshoots nor slow-boats for 30+ seconds.
+        -- Leave ~3.5 seconds of sublight flight between warp drop-out and the
+        -- arrival/docking radius so the ship exits warp cleanly ahead of target.
         local stopRef = isOrbit and orbitRange or safeRange
         local drag = math.max(cfg.linearDrag or 2.0, 0.2)
         local baseSpeed = math.max(0.1, cfg.maxSpeedGame or 0.5)
-        local finalApproachDist = math.max(stopRef * 2.2, 1.5)
-        local driveEngageDist = math.max(finalApproachDist * 3.5, 8.0)
+        local sublightGlideTime = 3.5
+        local dropOutDist = math.max(stopRef + baseSpeed * sublightGlideTime, stopRef * 2.5, 2.0)
+        local driveEngageDist = math.max(dropOutDist * 2.5, 10.0)
 
         -- The warp leg ends where the way to the target enters a planet's
         -- drop-out margin (a gate orbiting close in): the drive winds down
@@ -727,41 +786,55 @@ function AutoPilotSystem:update(dt, shipEntity)
             if entry then driveDist = math.min(dist, entry) end
         end
 
-        -- Desired speed scales linearly with remaining distance to finalApproachDist
-        -- at ~0.85 * drag s^-1 so exponential drag brings the ship smoothly to
-        -- sublight right at finalApproachDist without overshooting.
-        local remDist = math.max(0, driveDist - finalApproachDist)
-        if GravityWellSystem:getZoneType() == "openSpace" and remDist > 0 then
-            local targetCruiseMult = remDist / (baseSpeed * 12.0)
-            zoneMax = math.max(zoneMax, math.min(5e8, targetCruiseMult))
+        local remWarpDist = math.max(0, driveDist - dropOutDist)
+
+        -- Cruise cap: scales smoothly with trip distance so interplanetary legs
+        -- complete in ~12-18s without ever exceeding open-space limits.
+        local cruiseMax = zoneMax
+        if GravityWellSystem:getZoneType() == "openSpace" and remWarpDist > 0 then
+            local targetCruiseMult = remWarpDist / (baseSpeed * 10.0)
+            cruiseMax = math.max(cruiseMax, math.min(5e8, targetCruiseMult))
         end
-        local targetWarpSpeed = baseSpeed + remDist * (drag * 0.55)
-        local distBasedMax = math.max(1.0, targetWarpSpeed / baseSpeed)
-        local speedCap = math.min(zoneMax, distBasedMax)
         if waypoint then
-            speedCap = math.min(speedCap, math.max(3.0, zoneMax * 0.35))
+            cruiseMax = math.min(cruiseMax, math.max(3.0, zoneMax * 0.35))
         end
 
-        local desiredMult = (driveDist > finalApproachDist) and speedCap or 1.0
+        -- 1. Smooth log-space ease-in (cubic smoothstep over 4.5s)
+        local activeTime = drive:getActiveTime() or 0
+        local rampT = Math.Clamp(activeTime / 4.5, 0, 1)
+        local easeIn = rampT * rampT * (3.0 - 2.0 * rampT)
+        local easeInMult = (cruiseMax > 1.0) and (cruiseMax ^ easeIn) or 1.0
+
+        -- 2. Physics-safe ease-out deceleration envelope:
+        --    v_decel(s) = baseSpeed + s * (drag * 0.28)
+        --    Required decel rate (0.28 * drag) is ~3.5x below drag alone (1.0 * drag),
+        --    guaranteeing smooth, zero-overshoot deceleration from any speed (>50c)
+        --    right down to sublight at dropOutDist.
+        local targetWarpSpeed = baseSpeed + remWarpDist * (drag * 0.28)
+        local decelMult = math.max(1.0, targetWarpSpeed / baseSpeed)
+
+        local desiredMult = (remWarpDist > 0) and math.max(1.0, math.min(cruiseMax, easeInMult, decelMult)) or 1.0
 
         -- A margin ahead: off before the drive's own look-ahead would cut it
         local nearMargin = false
         if driveDist < dist then
             local dropCfg = (Config.game.travelDrive or {}).dropOut or {}
             local stopDist = speed * (1.5 / drag + (dropCfg.reaction or 0.4)) * 1.3
-            nearMargin = driveDist < math.max(stopDist, finalApproachDist)
+            nearMargin = driveDist < math.max(stopDist, dropOutDist)
         end
 
         if drive:isActive() then
-            if driveDist <= finalApproachDist or nearMargin then
+            if driveDist <= dropOutDist or nearMargin then
+                ap.warpTargetMult = nil
                 drive:setState("decelerating")
             else
-                local currentMult = drive:getCurrentMult()
-                if currentMult > desiredMult then
-                    local nextMult = desiredMult + (currentMult - desiredMult) * math.exp(-5.0 * dt)
-                    drive:setCurrentMult(math.max(1.0, nextMult))
-                end
+                -- Publish authoritative target multiplier so TravelDriveSystem
+                -- tracks this ease-in/cruise/ease-out curve instead of ramping past it.
+                ap.warpTargetMult = desiredMult
+                ap.warpBaseSpeed = baseSpeed
             end
+        else
+            ap.warpTargetMult = nil
         end
 
         -- Engage drive when far enough and after delay

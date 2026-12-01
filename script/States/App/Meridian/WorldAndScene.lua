@@ -18,8 +18,6 @@ return function(Meridian, D)
     local CoordinateRebaser = D.CoordinateRebaser
     local OrbitalSystem = D.OrbitalSystem
     local SystemMap = D.SystemMap
-    local SystemMap3D = D.SystemMap3D
-    local ConstructManager = D.ConstructManager
     local StationGenerator = D.StationGenerator
     local StationNames = D.StationNames
     local PlayerStations = D.PlayerStations
@@ -32,7 +30,6 @@ return function(Meridian, D)
     local Attrition = D.Attrition
     local PriceHistory = D.PriceHistory
     local Wanted = D.Wanted
-    local StolenGoods = D.StolenGoods
     local PlayerForces = D.PlayerForces
     local LootSystem = D.LootSystem
     local GalaxyMap = D.GalaxyMap
@@ -46,17 +43,13 @@ return function(Meridian, D)
     local MarketIntel = D.MarketIntel
     local StationTradeSystem = D.StationTradeSystem
     local ProductionSystem = D.ProductionSystem
-    local AsteroidOre = D.AsteroidOre
     local Factions = D.Factions
     local GunshipRecipe = D.GunshipRecipe
     local PlayerFleet = D.PlayerFleet
     local AbilitySystem = D.AbilitySystem
-    local Hulls = D.Hulls
     local Fittings = D.Fittings
     local ArmedShipBuilder = D.ArmedShipBuilder
     local WeaponBattery = D.WeaponBattery
-    local Scenarios = D.Scenarios
-    local rng = D.rng
     local releaseGpuMemory = D.releaseGpuMemory
 
 ---@return string
@@ -75,11 +68,18 @@ function Meridian:populateSystem()
             table.insert(places.stations, rbCmp:getRigidBody():getPos())
         end
     end
-    for _, list in ipairs({ self.planets or {}, self.beltEntities or {} }) do
-        for _, entity in ipairs(list) do
-            local transform = entity:get(PhysicsComponents.Transform)
-            if transform then table.insert(places.pointsOfInterest, transform:getPos()) end
+    for _, planet in ipairs(self.planets or {}) do
+        local transform = planet:get(PhysicsComponents.Transform)
+        if transform then
+            local p = transform:getPos()
+            local r = math.max(transform:getScale() or 0, 1.0)
+            local safe = r * 2.2 + 3.0
+            table.insert(places.pointsOfInterest, Position(p.x + safe, p.y, p.z))
         end
+    end
+    for _, belt in ipairs(self.beltEntities or {}) do
+        local transform = belt:get(PhysicsComponents.Transform)
+        if transform then table.insert(places.pointsOfInterest, transform:getPos()) end
     end
     -- Stations are docks (Legacy Dockable), owned by Config.game.docking.owner
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
@@ -873,7 +873,7 @@ function Meridian:spawnStations()
             fallbackSeed = self.seed,
             used = usedNames,
         })
-        table.insert(self.labeledEntities, { entity = station, label = stationLabel })
+        table.insert(self.labeledEntities, { entity = station, label = stationLabel, category = "station" })
     end
     self:spawnPlayerStations()
 end
@@ -910,7 +910,7 @@ function Meridian:buildPlayerStation(record)
     local entry = { entity = station, record = record }
     table.insert(self.playerStationEntities, entry)
     local r, g, b = Factions.color(Factions.Player)
-    table.insert(self.labeledEntities, { entity = station, label = record.name, color = { r, g, b } })
+    table.insert(self.labeledEntities, { entity = station, label = record.name, color = { r, g, b }, category = "station" })
     self:buildOutpostDefense(entry)
     return station
 end

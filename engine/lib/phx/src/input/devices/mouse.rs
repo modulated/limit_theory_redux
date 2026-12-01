@@ -79,6 +79,10 @@ pub struct MouseState {
     /// Raw motion goes on arriving while the window keeps focus, and none of
     /// it is meant for the game.
     cursor_outside: bool,
+    /// Number of frames after regaining focus / re-entering the window during
+    /// which mouse motion deltas are discarded (flushes OS-queued WM_INPUT
+    /// packets and cursor-grab warps from multi-monitor transitions).
+    discard_delta_frames: u8,
 }
 
 /// No mouse reports moving this far in a single packet (they arrive at up to
@@ -118,6 +122,7 @@ impl MouseState {
         self.axis_state.zero(MouseControl::ScrollY as _);
         self.axis_state.zero(MouseControl::ScrollPixelX as _);
         self.axis_state.zero(MouseControl::ScrollPixelY as _);
+        self.discard_delta_frames = self.discard_delta_frames.saturating_sub(1);
     }
 
     pub fn update_button(&mut self, control: MouseControl, pressed: bool) -> bool {
@@ -153,7 +158,7 @@ impl MouseState {
         // Only where no raw motion arrives: a cursor held in the window (the
         // camera's grab) stops at its edge while the mouse keeps moving.
         // Away from the window, the cursor's moves are not the game's either.
-        if self.unfocused || self.cursor_outside {
+        if self.unfocused || self.cursor_outside || self.discard_delta_frames > 0 {
             self.skip_next_delta = true;
         } else if !self.has_raw_motion {
             let (dx, dy) = (x - prev_pos.x, y - prev_pos.y);
@@ -180,6 +185,9 @@ impl MouseState {
         self.cursor_outside = !in_window;
         // Wherever the cursor comes back, it did not travel there
         self.skip_next_delta = true;
+        self.discard_delta_frames = self.discard_delta_frames.max(2);
+        self.axis_state.zero(MouseControl::DeltaX as _);
+        self.axis_state.zero(MouseControl::DeltaY as _);
 
         self.control_state.update()
     }
@@ -198,6 +206,8 @@ impl MouseState {
             self.oversized_streak = 0;
         }
         self.skip_next_delta = true;
+        // Discard OS-queued WM_INPUT / cursor-grab deltas across the focus transition
+        self.discard_delta_frames = 3;
         self.axis_state.zero(MouseControl::DeltaX as _);
         self.axis_state.zero(MouseControl::DeltaY as _);
     }
@@ -248,8 +258,9 @@ impl MouseState {
         self.oversized_streak = 0;
         self.has_raw_motion = true;
         // The device moves whether or not the game has it: only movement
-        // while the window has focus and the cursor is in it counts
-        if self.unfocused || self.cursor_outside {
+        // while the window has focus, the cursor is in it, and the focus
+        // transition has settled counts.
+        if self.unfocused || self.cursor_outside || self.discard_delta_frames > 0 {
             return false;
         }
         self.axis_state.add(MouseControl::DeltaX as _, dx)

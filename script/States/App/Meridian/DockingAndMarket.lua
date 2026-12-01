@@ -19,8 +19,6 @@ return function(Meridian, D)
     local MarketSystem = D.MarketSystem
     local MarketIntel = D.MarketIntel
     local Factions = D.Factions
-    local PlayerFleet = D.PlayerFleet
-    local Fittings = D.Fittings
 
 function Meridian:updatePlayerVisibility()
     if not self.npcs then return end

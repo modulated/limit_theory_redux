@@ -172,7 +172,8 @@ end
 ---@return number
 function RadialFlightHud.bottomY()
     local s = hudScale()
-    return Window:height() * 0.5 + (ARC_RADIUS + 34) * s
+    local stickR = Window:height() * (Config.game.shipFlight.stickRadius or 0.22)
+    return Window:height() * 0.5 + stickR + 34 * s
 end
 
 function RadialFlightHud.render()
@@ -277,54 +278,65 @@ function RadialFlightHud.render()
         Gui:setPosition(px - pipR, py - pipR)
     end
 
-    -- 2. Left Arc: SHIELD (239 deg -> 301 deg, fills bottom -> top)
-    local shStart = 270 - SIDE_SPAN * 0.5
-    drawArc(cx, cy, ARC_RADIUS, shStart, SIDE_SPAN, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    -- Place Shield, Hull, Speed and Cloak arcs right on the outer steering
+    -- circle while preserving their physical arc length (matching the larger
+    -- circle's curvature).
+    local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
+    local arcR = math.max(ARC_RADIUS, stickR / math.max(0.01, s))
+    local spanScale = ARC_RADIUS / arcR
+    local sideSpan  = SIDE_SPAN * spanScale
+    local speedSpan = SPEED_SPAN * spanScale
+    local cloakR    = arcR + 14
+    local cloakSpan = CLOAK_SPAN * (CLOAK_RADIUS / cloakR)
+
+    -- 2. Left Arc: SHIELD (fills bottom -> top)
+    local shStart = 270 - sideSpan * 0.5
+    drawArc(cx, cy, arcR, shStart, sideSpan, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
     -- Subtle quarter graduation ticks on the outer rim
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, ARC_RADIUS + 4.5, ARC_RADIUS + 8.0, shStart + SIDE_SPAN * f, 1.0, COL_TICK, 0.28, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, shStart + sideSpan * f, 1.0, COL_TICK, 0.28, s)
     end
     if maxSh > 0 and dispShield > 0.004 then
         local low = shFrac < 0.22
         local shCol = low and COL_SHD_LOW or COL_SHIELD
-        drawArc(cx, cy, ARC_RADIUS, shStart, SIDE_SPAN * dispShield, ARC_WIDTH,
+        drawArc(cx, cy, arcR, shStart, sideSpan * dispShield, ARC_WIDTH,
             shCol, low and (0.90 * pulse) or 0.94, low and "arcWarn" or "arc", s)
     end
     local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
-    local sideX = ARC_RADIUS + 18
+    local sideX = arcR + 18
     drawText("SHD", cx - sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "right", s)
     drawText(shPct, cx - sideX * s, cy + 7 * s, 14, "FiraMono", COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
 
-    -- 3. Right Arc: HULL (59 deg -> 121 deg, fills bottom -> top)
-    local huTop = 90 - SIDE_SPAN * 0.5
-    local huBot = 90 + SIDE_SPAN * 0.5
+    -- 3. Right Arc: HULL (fills bottom -> top)
+    local huTop = 90 - sideSpan * 0.5
+    local huBot = 90 + sideSpan * 0.5
     local huCrit = huFrac < 0.25
     local huLow  = huFrac < 0.50
     local huCol  = huCrit and COL_HULL_BAD or (huLow and COL_HULL_MID or COL_HULL_OK)
-    drawArc(cx, cy, ARC_RADIUS, huTop, SIDE_SPAN, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    drawArc(cx, cy, arcR, huTop, sideSpan, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, ARC_RADIUS + 4.5, ARC_RADIUS + 8.0, huBot - SIDE_SPAN * f, 1.0, COL_TICK, 0.28, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, huBot - sideSpan * f, 1.0, COL_TICK, 0.28, s)
     end
     if dispHull > 0.004 then
-        local sweep = SIDE_SPAN * dispHull
-        drawArc(cx, cy, ARC_RADIUS, huBot - sweep, sweep, ARC_WIDTH,
+        local sweep = sideSpan * dispHull
+        drawArc(cx, cy, arcR, huBot - sweep, sweep, ARC_WIDTH,
             huCol, huCrit and (0.95 * pulse) or 0.94, huCrit and "arcWarn" or "arc", s)
     end
     local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
     drawText("HULL", cx + sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "left", s)
     drawText(huPct, cx + sideX * s, cy + 7 * s, 14, "FiraMono", huCol, 0.95, "left", s)
 
-    -- 4. Bottom Arc: SPEED (153 deg -> 207 deg, fills left -> right)
-    local spRight = 180 - SPEED_SPAN * 0.5
-    local spLeft  = 180 + SPEED_SPAN * 0.5
+    -- 4. Bottom Arc: SPEED (fills left -> right)
+    local spRight = 180 - speedSpan * 0.5
+    local spLeft  = 180 + speedSpan * 0.5
     local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
-    drawArc(cx, cy, ARC_RADIUS, spRight, SPEED_SPAN, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.52, "trough", s)
+    drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.52, "trough", s)
     -- Threshold ticks at max speed (60%) and boost cap (80%)
-    drawTick(cx, cy, ARC_RADIUS + 4.0, ARC_RADIUS + 8.0, spLeft - SPEED_SPAN * 0.60, 1.1, COL_TICK, 0.42, s)
-    drawTick(cx, cy, ARC_RADIUS + 4.0, ARC_RADIUS + 8.0, spLeft - SPEED_SPAN * 0.80, 1.1, COL_SP_BOOST, 0.48, s)
+    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.1, COL_TICK, 0.42, s)
+    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.1, COL_SP_BOOST, 0.48, s)
     if dispSpeed > 0.004 then
-        local sweep = SPEED_SPAN * dispSpeed
-        drawArc(cx, cy, ARC_RADIUS, spLeft - sweep, sweep, ARC_WIDTH - 0.8,
+        local sweep = speedSpan * dispSpeed
+        drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH - 0.8,
             spCol, 0.94, (travel or boosting) and "arcWarn" or "arc", s)
     end
 
@@ -334,18 +346,18 @@ function RadialFlightHud.render()
     elseif boosting then
         speedTxt = speedTxt .. "  BOOST"
     end
-    drawText(speedTxt, cx, cy + (ARC_RADIUS + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
+    drawText(speedTxt, cx, cy + (arcR + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
     if showCloak then
-        local cStart = -CLOAK_SPAN * 0.5
-        drawArc(cx, cy, CLOAK_RADIUS, cStart, CLOAK_SPAN, 4.2, COL_TROUGH, 0.50, "trough", s)
+        local cStart = -cloakSpan * 0.5
+        drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, 0.50, "trough", s)
         if dispCloak > 0.004 then
-            local sweep = CLOAK_SPAN * dispCloak
-            drawArc(cx, cy, CLOAK_RADIUS, -sweep * 0.5, sweep, 3.0,
+            local sweep = cloakSpan * dispCloak
+            drawArc(cx, cy, cloakR, -sweep * 0.5, sweep, 3.0,
                 COL_CLOAK, cloak.active and 0.95 or 0.65, cloak.active and "arc" or "tick", s)
         end
-        drawText(cloak.active and "CLOAKED" or "CLOAK", cx, cy - (CLOAK_RADIUS + 14) * s,
+        drawText(cloak.active and "CLOAKED" or "CLOAK", cx, cy - (cloakR + 14) * s,
             10, "RajdhaniBold", COL_CLOAK, cloak.active and 0.95 or 0.65, "center", s)
     end
 

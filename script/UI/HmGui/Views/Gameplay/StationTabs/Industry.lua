@@ -55,8 +55,8 @@ function StationTabs.industry(station, W, H)
     -- LEFT PANEL: Manufacturing Blueprints OR Ore Reprocessing
     StationFrame.panel(leftW, H)
     StationFrame.titleBar("INDUSTRY",
-        outpost and "your outpost Â· 0% tax"
-            or string.format("reprocess %d%% Â· fee %d%%", math.floor(yield * 100 + 0.5), math.floor(taxRate * 100 + 0.5)),
+        outpost and "your outpost · 0% tax"
+            or string.format("reprocess %d%% · fee %d%%", math.floor(yield * 100 + 0.5), math.floor(taxRate * 100 + 0.5)),
         function()
             if button("BLUEPRINTS", { height = 28, size = 12, pad = 10,
                     kind = st.mode == "manufacture" and "primary" or nil }) then
@@ -121,7 +121,7 @@ function StationTabs.industry(station, W, H)
         Gui:setPadding(px(20), px(10))
         Gui:setSpacing(px(12))
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt(string.format("Yield: %d%%   Â·   Tax: %d%%   Â·   Draws from hangar + ship hold",
+        txt(string.format("Yield: %d%%   ·   Tax: %d%%   ·   Draws from hangar + ship hold",
             math.floor(yield * 100 + 0.5), math.floor(taxRate * 100 + 0.5)), F.BODY, 13, C.SUB)
         Gui:endContainer()
         rule()
@@ -147,10 +147,10 @@ function StationTabs.industry(station, W, H)
                 local prev = row.preview
                 local outParts = {}
                 for _, o in ipairs(prev and prev.outputs or {}) do
-                    outParts[#outParts + 1] = string.format("%s Ã—%d", o.item.displayName, o.count)
+                    outParts[#outParts + 1] = string.format("%s x%d", o.item.displayName, o.count)
                 end
                 local sub = #outParts > 0
-                    and ("â†’ " .. table.concat(outParts, ", ") .. (prev.tax > 0 and string.format("  (fee %s CR)", grouped(prev.tax)) or ""))
+                    and ("-> " .. table.concat(outParts, ", ") .. (prev.tax > 0 and string.format("  (fee %s CR)", grouped(prev.tax)) or ""))
                     or string.format("need %d for 1 batch", row.orePerBatch)
                 StationFrame.row(rowH)
                 StationFrame.twoLine(oreW, row.item.displayName, clip(sub, 44), C.TEXT, F.BODY_SEMI)
@@ -227,7 +227,7 @@ function StationTabs.industry(station, W, H)
                 if outpost then
                     licLabel, licColor = "OUTPOST", C.CYAN
                 elseif bpcRuns > 0 and not owned then
-                    licLabel, licColor = string.format("BPC Ã—%d", bpcRuns), C.AMBER
+                    licLabel, licColor = string.format("BPC x%d", bpcRuns), C.AMBER
                 elseif owned then
                     local m = PlayerBlueprints:mastery(r.id)
                     licLabel = m.tier:upper()
@@ -237,11 +237,11 @@ function StationTabs.industry(station, W, H)
                 end
                 local _, clicked = StationFrame.row(rowH, selected)
                 local outItem = r.outputs and r.outputs[1]
-                local sub = outItem and string.format("Makes %s Ã—%d", outItem.item.displayName, outItem.count) or r.class
+                local sub = outItem and string.format("Makes %s x%d", outItem.item.displayName, outItem.count) or r.class
                 StationFrame.twoLine(nameW, clip(r.displayName, 28), clip(sub, 32),
                     (owned or bpcRuns > 0) and C.TEXT or C.SUB, F.BODY_SEMI)
                 cell(statusW, licLabel, F.MONO, 12, licColor, RIGHT)
-                cell(readyW, canRuns > 0 and ("Ã—" .. tostring(canRuns)) or "â€”", F.MONO, 13,
+                cell(readyW, canRuns > 0 and ("x" .. tostring(canRuns)) or "-", F.MONO, 13,
                     canRuns > 0 and C.GREEN or C.DIM, RIGHT)
                 StationFrame.endRow()
                 if clicked then
@@ -304,7 +304,7 @@ function StationTabs.industry(station, W, H)
         if outpost then
             badgeText, badgeColor = "OUTPOST LINE", C.CYAN
         elseif useCopy then
-            badgeText, badgeColor = string.format("OVERCLOCKED BPC Â· %d RUNS", bpcRuns), C.AMBER
+            badgeText, badgeColor = string.format("OVERCLOCKED BPC · %d RUNS", bpcRuns), C.AMBER
         elseif owned then
             badgeText = string.format("%s (%d runs)", mastery.tier:upper(), mastery.runs)
             badgeColor = mastery.tier == "Master" and C.CYAN or (mastery.tier == "Skilled" and C.GREEN or C.SUB)
@@ -366,12 +366,12 @@ function StationTabs.industry(station, W, H)
             Gui:beginHorizontalContainer()
             Gui:setSpacing(px(14))
             Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-            if button(string.format("UNLOCK SCHEMATIC  Â·  %s CR", grouped(licCost)), {
+            if button(string.format("UNLOCK SCHEMATIC  ·  %s CR", grouped(licCost)), {
                     kind = "primary", height = 40, size = 14, pad = 18, enabled = canBuy }) then
                 local ok, why = PlayerBlueprints:buyLicense(chosen)
                 notify(ok and ("Unlocked schematic: " .. chosen.displayName) or ("Cannot unlock: " .. (why or "no")), ok)
             end
-            txt("Permanent license Â· builds Mastery as you craft", F.BODY, 13, C.DIM)
+            txt("Permanent license · builds Mastery as you craft", F.BODY, 13, C.DIM)
             Gui:endContainer()
         else
             local free = PlayerFactories:freeLines(key, station)
@@ -435,17 +435,15 @@ function StationTabs.industry(station, W, H)
         local jNameW = rightW - 40 - 32 - barW - stopW
         for i = jFirst, jLast do
             local lease = leases[i]
-            local statusStr, statusCol
+            local statusStr
             if lease.running then
-                statusStr = string.format("Building Â· %d%%", math.floor(lease.progress * 100))
-                statusCol = C.CYAN
+                statusStr = string.format("Building · %d%%", math.floor(lease.progress * 100))
             elseif not lease.crewed then
-                statusStr, statusCol = "Waiting: no station crew", C.AMBER
+                statusStr = "Waiting: no station crew"
             elseif lease.hangarFull then
-                statusStr, statusCol = "Paused: hangar full", C.RED
+                statusStr = "Paused: hangar full"
             else
                 statusStr = "Waiting: " .. (PlayerFactories:missingFor(key, lease.recipe) or "inputs")
-                statusCol = C.DIM
             end
             local runsTxt = lease.runs and string.format(" (%d left)", lease.runs) or " (repeating)"
             StationFrame.row(jRowH)

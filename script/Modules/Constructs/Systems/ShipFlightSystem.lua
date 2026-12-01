@@ -301,14 +301,16 @@ function ShipFlightSystem:update(dt, shipEntity, mouseAim, useDelta)
     -- Read rotation input
     local yaw   = 0
     local pitch = 0
-    if mouseAim and Window:isFocused() then
+    local focused = Window:isFocused()
+    if mouseAim and focused and self._wasFocused then
         yaw, pitch = mouseSteering(shipEntity, dt, useDelta)
         yaw, pitch = applyInversion(yaw, pitch)
     else
-        -- The mouse is elsewhere (a panel, free look): the stick recentres,
-        -- so taking it back is not a sudden turn
+        -- The mouse is elsewhere (a panel, free look, or just regained focus):
+        -- the stick recentres so taking it back is not a sudden turn
         ShipFlightSystem:centreStick(shipEntity)
     end
+    self._wasFocused = focused
 
     -- Boost (matches legacy: 1.0 + 2.0 * boost)
     local mult = 1.0 + 2.0 * boost
@@ -346,12 +348,14 @@ function ShipFlightSystem:updateSteeringOnly(dt, shipEntity, mouseAim, useDelta)
 
     local roll = ShipActions.Roll:get()
     local yaw, pitch = 0, 0
-    if mouseAim and Window:isFocused() then
+    local focused = Window:isFocused()
+    if mouseAim and focused and self._wasFocused then
         yaw, pitch = mouseSteering(shipEntity, dt, useDelta)
         yaw, pitch = applyInversion(yaw, pitch)
     else
         ShipFlightSystem:centreStick(shipEntity)
     end
+    self._wasFocused = focused
 
     -- A tenth of the turn rate under travel drive: the ship is covering
     -- ground, not dogfighting

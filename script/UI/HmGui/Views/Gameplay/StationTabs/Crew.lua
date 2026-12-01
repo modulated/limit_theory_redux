@@ -60,7 +60,7 @@ local function nextBaseFor(unit, bases)
     return nil
 end
 
-local function drawCrew(station, W, H)
+local function drawCrew(_station, W, H)
     local g = game()
     local key = stationKey()
     if not key then

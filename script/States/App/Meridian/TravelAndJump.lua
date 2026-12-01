@@ -13,8 +13,6 @@ return function(Meridian, D)
     local AutoPilotSystem = D.AutoPilotSystem
     local SaveGame = D.SaveGame
     local Rulesets = D.Rulesets
-    local SystemMap3D = D.SystemMap3D
-    local ConstructManager = D.ConstructManager
     local PlayerStations = D.PlayerStations
     local MiningBeam = D.MiningBeam
     local BountyBoard = D.BountyBoard
@@ -26,10 +24,7 @@ return function(Meridian, D)
     local PlayerCargo = D.PlayerCargo
     local GalaxyEconomy = D.GalaxyEconomy
     local UniverseScaleConfig = D.UniverseScaleConfig
-    local WeaponCombatSystem = D.WeaponCombatSystem
-    local Skybox = D.Skybox
     local Scenarios = D.Scenarios
-    local rng = D.rng
     local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
     local SYSTEM_BANNER_TIME = D.SYSTEM_BANNER_TIME
 
@@ -69,6 +64,7 @@ function Meridian:spawnJumpGates()
             entity = gate.entity,
             label = string.format("Gate to %s Â· %s", gate.destination.name, level.name),
             color = level.color,
+            category = "gate",
         })
     end
 end

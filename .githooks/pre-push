@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Pre-push gate: verify Rust formatting/clippy and Lua static/type analysis
+# before pushing to GitHub.
+#
+# Installed via: git config core.hooksPath .githooks
+# Bypass in an emergency only: git push --no-verify
+
+set -euo pipefail
+
+# Ensure user-local tool shims (Scoop on Windows, ~/.local/bin on Unix) are on PATH
+export PATH="$HOME/scoop/shims:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+# Determine base commit to diff against (upstream tracking branch or HEAD~1)
+BASE_REF=""
+if git rev-parse --verify '@{u}' >/dev/null 2>&1; then
+    BASE_REF="$(git rev-parse '@{u}')"
+elif git rev-parse --verify origin/main >/dev/null 2>&1; then
+    BASE_REF="$(git rev-parse origin/main)"
+elif git rev-parse --verify HEAD~1 >/dev/null 2>&1; then
+    BASE_REF="$(git rev-parse HEAD~1)"
+fi
+
+CHANGED_FILES=""
+if [ -n "$BASE_REF" ]; then
+    CHANGED_FILES="$(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null || git diff --name-only "$BASE_REF" HEAD || true)"
+fi
+
+echo "==> [pre-push] Checking Rust formatting (cargo +nightly fmt --check)..."
+cargo +nightly fmt --check
+
+if echo "$CHANGED_FILES" | grep -qE '(\.rs$|Cargo\.toml$|Cargo\.lock$)'; then
+    echo "==> [pre-push] Rust files changed; running cargo clippy..."
+    cargo clippy --workspace --all-targets -- -D warnings
+fi
+
+if echo "$CHANGED_FILES" | grep -qE '^script/.*\.lua$'; then
+    PY_BIN="python3"
+    if ! command -v "$PY_BIN" >/dev/null 2>&1; then
+        PY_BIN="python"
+    fi
+
+    if command -v stylua >/dev/null 2>&1 && [ -f stylua.toml -o -f .stylua.toml ]; then
+        echo "==> [pre-push] Checking Lua formatting (stylua --check)..."
+        echo "$CHANGED_FILES" | grep -E '^script/.*\.lua$' | xargs -r stylua --check
+    fi
+
+    echo "==> [pre-push] Running Lua static & type analysis (luacheck + lua-language-server)..."
+    if [ -n "$BASE_REF" ]; then
+        "$PY_BIN" tools/ci/lua_check.py --mode changed --base-ref "$BASE_REF" --checklevel Warning
+    else
+        "$PY_BIN" tools/ci/lua_check.py --mode changed --checklevel Warning
+    fi
+fi
+
+echo "==> [pre-push] All checks passed."

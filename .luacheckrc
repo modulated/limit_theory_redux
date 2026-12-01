@@ -51,6 +51,18 @@ files["script/Core/CFFI/Ref.lua"] = {
 files["script/Core/Events/OldEvent.lua"] = {
     ignore = { "111", "121" },
 }
+files["script/Core/Events/EventListener.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Structures/Class.lua"] = {
+    ignore = { "111", "121" },
+}
+files["script/Core/Util/RequireAll.lua"] = {
+    ignore = { "111", "121", "143" },
+}
+files["script/States/App/**/Workers/*.lua"] = {
+    globals = { "Run" },
+}
 
 -- Mutable globals intentionally created/updated by the engine and startup scripts
 globals = {
@@ -90,6 +102,9 @@ globals = {
     "jit",
     "lfs",
     "Log",
+    "CType",
+    "GC",
+    "InputContext",
 }
 
 -- Read-only globals injected at startup via Namespace.Inline, Aliases, LuaExtensions, ffi_common, and engine meta
@@ -130,7 +145,7 @@ read_globals = {
     "sin", "sinh", "sqrt", "tan", "tanh",
 
     -- Core.Util (inlined into _G)
-    "Clone", "Converter", "Distribution", "ErrorHandler", "GC",
+    "Clone", "Converter", "Distribution", "ErrorHandler",
     "GlobalRestrict", "InitFiles", "Inspect", "Iterator", "Jit",
     "Namespace", "PayloadConverter", "RequireAll", "TableLengthMetamethod",
     "ToKey", "WorkerFunction",
@@ -143,7 +158,7 @@ read_globals = {
 
     -- Core.CFFI (inlined into _G)
     "CArray", "CMultiArray", "CMultiPointer", "CPointer", "CReference",
-    "CStruct", "CType", "Ref", "Type", "Wrapper",
+    "CStruct", "Ref", "Type", "Wrapper",
 
     -- Render (inlined into _G)
     "Backdrop", "Cache", "LegacyMaterial", "Pipelines", "PolyMesh",

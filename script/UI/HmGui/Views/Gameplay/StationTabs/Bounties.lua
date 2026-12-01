@@ -46,7 +46,7 @@ function StationTabs.bounties(_station, W, H)
     -- The open bounties
     local count, owed, _ = BountyBoard:voucherTotal()
     StationFrame.panel(leftW, tableH)
-    StationFrame.titleBar("OPEN BOUNTIES", string.format("%d posted  Â·  in this system", #offers), function()
+    StationFrame.titleBar("OPEN BOUNTIES", string.format("%d posted  ·  in this system", #offers), function()
         txt(string.format("VOUCHERS %d (%s)", count, grouped(owed) .. " CR"), F.MONO, 13,
             count > 0 and C.AMBER or C.DIM)
         txt(string.format("COMMENDATIONS %d", BountyBoard.commendations), F.MONO, 13, C.CYAN)
@@ -77,7 +77,7 @@ function StationTabs.bounties(_station, W, H)
         Gui:endContainer()
         txt(o.tierName:upper(), F.HEAD, 16, tc)
         Gui:endContainer()
-        StationFrame.twoLine(nameW, "'" .. clip(o.callsign, 22) .. "'", o.nemesis and "NEMESIS  Â·  it knows you" or o.kind,
+        StationFrame.twoLine(nameW, "'" .. clip(o.callsign, 22) .. "'", o.nemesis and "NEMESIS  ·  it knows you" or o.kind,
             C.TEXT, F.HEAD_SEMI)
         cell(300, clip(o.area or "-", 38), F.BODY, 14, C.SUB)
         cell(140, grouped(o.reward), F.MONO, 15, C.AMBER, RIGHT)
@@ -125,7 +125,7 @@ function StationTabs.bounties(_station, W, H)
         end
         if c.expiresAt then
             local left = math.max(0, c.expiresAt - (g.simTime or 0))
-            where = where .. string.format("  Â·  %d:%02d left", math.floor(left / 60), math.floor(left % 60))
+            where = where .. string.format("  ·  %d:%02d left", math.floor(left / 60), math.floor(left % 60))
         end
         txt(where, F.BODY, 12, c.record and c.record.fleeing and C.AMBER or C.DIM)
         Gui:endContainer()
@@ -181,7 +181,7 @@ function StationTabs.bounties(_station, W, H)
     end
     local t = BountyBoard.tier(o.tier)
     local tc = tierColor(o.tier)
-    txt(string.format("%s  Â·  %s", t.name:upper(), o.nemesis and "NEMESIS" or o.kind:upper()), F.HEAD, 16, tc)
+    txt(string.format("%s  ·  %s", t.name:upper(), o.nemesis and "NEMESIS" or o.kind:upper()), F.HEAD, 16, tc)
     txt("'" .. o.callsign .. "'", F.HEAD, 32, C.TEXT)
     if o.nemesis then
         txt(string.format("Escaped you %d time(s), beaten you %d", o.nemesis.escapes or 0, o.nemesis.wins or 0),
@@ -206,7 +206,7 @@ function StationTabs.bounties(_station, W, H)
     pair("ESCORTS", (t.escorts or 0) == 0 and "none" or tostring(t.escorts))
     pair("WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
     rule()
-    txt("THE BUNDLE  Â·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
+    txt("THE BUNDLE  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
     pair("Credits", grouped(t.credits) .. " CR", C.AMBER)

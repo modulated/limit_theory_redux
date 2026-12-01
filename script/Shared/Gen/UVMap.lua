@@ -17,7 +17,7 @@ end
 
 local function createUVMap(mesh, res)
     Profiler.Begin('Gen.UVMap')
-    local res = res or 4096
+    res = res or 4096
     local self = Mesh.Create()
 
     do

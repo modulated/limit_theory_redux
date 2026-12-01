@@ -176,7 +176,7 @@ local function updateAutopilot(ship)
             UniverseScaleConfig:formatDistance(cmp.distance or 0),
             optStr)
     else
-        hud.autopilotText = string.format("AUTOPILOT  ›  %s  ·  %s%s  ·  N to cancel",
+        hud.autopilotText = string.format("AUTOPILOT  ›  %s  ·  %s%s  ·  T / N to cancel",
             targetName(AutoPilotSystem:getTargetName(ship)),
             UniverseScaleConfig:formatDistance(cmp and cmp.distance or 0),
             etaText(cmp and cmp.eta or 0))

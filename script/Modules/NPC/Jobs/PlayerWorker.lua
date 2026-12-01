@@ -95,7 +95,7 @@ local DeliverCargo = Subclass("PlayerDeliverCargo", Action, function(self, label
     self.label = label or "Unloading cargo"
 end)
 function DeliverCargo:getName() return self.label end
-function DeliverCargo:onUpdate(npc, ctx, dt)
+function DeliverCargo:onUpdate(npc, ctx, _dt)
     local unit = npc.unit
     local cargo = ensureCargo(npc)
     local units = cargo.count or 0
@@ -149,7 +149,7 @@ local CollectHarvest = Subclass("PlayerCollectHarvest", Action, function(self, i
     self.units = units
 end)
 function CollectHarvest:getName() return "Securing haul" end
-function CollectHarvest:onUpdate(npc, ctx, dt)
+function CollectHarvest:onUpdate(npc, _ctx, _dt)
     local cargo = ensureCargo(npc)
     if self.itemId and self.units and self.units > 0 then
         local take = math.min(self.units, cargo.capacity or self.units)
@@ -169,7 +169,7 @@ local BuySupply = Subclass("PlayerBuySupply", Action, function(self, dock, itemI
     self.itemName = itemName
 end)
 function BuySupply:getName() return "Buying supplies" end
-function BuySupply:onUpdate(npc, ctx, dt)
+function BuySupply:onUpdate(npc, _ctx, _dt)
     local unit = npc.unit
     local dock = self.dock
     local cargo = ensureCargo(npc)
@@ -207,7 +207,7 @@ end
 ---@class PlayerDepositSupply: NpcAction
 local DepositSupply = Subclass("PlayerDepositSupply", Action, function(self) end)
 function DepositSupply:getName() return "Stocking hangar" end
-function DepositSupply:onUpdate(npc, ctx, dt)
+function DepositSupply:onUpdate(npc, ctx, _dt)
     local unit = npc.unit
     local cargo = ensureCargo(npc)
     local units = cargo.count or 0
@@ -244,7 +244,7 @@ local TradeLoad = Subclass("PlayerTradeLoad", Action, function(self, dock, itemI
     self.itemName = itemName
 end)
 function TradeLoad:getName() return "Loading trade cargo" end
-function TradeLoad:onUpdate(npc, ctx, dt)
+function TradeLoad:onUpdate(npc, _ctx, _dt)
     local dock = self.dock
     local cargo = ensureCargo(npc)
     if dock and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock then
@@ -273,7 +273,7 @@ local TradeDeliver = Subclass("PlayerTradeDeliver", Action, function(self, dock)
     self.dock = dock
 end)
 function TradeDeliver:getName() return "Selling trade cargo" end
-function TradeDeliver:onUpdate(npc, ctx, dt)
+function TradeDeliver:onUpdate(npc, ctx, _dt)
     local unit = npc.unit
     local dock = self.dock
     local cargo = ensureCargo(npc)
@@ -382,7 +382,7 @@ local function pickSupplyRun(npc, ctx, unit, homeDock)
     return nil
 end
 
-local function pickProfitRun(npc, ctx, unit)
+local function pickProfitRun(npc, ctx, _unit)
     local docks = {}
     for _, dock in ipairs(ctx.places.docks or {}) do
         if dock.entity and dock.entity:isValid() and not dock.outpost and not dock.hideout and ctx:canDock(npc, dock) then
@@ -505,10 +505,10 @@ end
 -- Main Repeat Job
 ------------------------------------------------------------------------------
 
----@param npc table
----@param ctx table NpcSystem
+---@param _npc table
+---@param _ctx table NpcSystem
 ---@return NpcAction|nil
-return function(npc, ctx)
+return function(_npc, _ctx)
     local job = Actions.Repeat(function(worker, system)
         local unit = worker.unit
         if not unit then return nil end

@@ -482,6 +482,57 @@ end
 --- Build an NPC ship of a role (Config.game.npc.roles) and its pilot. A
 --- ship that fails to build is logged and skipped: the game goes on without
 --- it.
+--- Push a candidate spawn position safely outside all celestial bodies
+--- (planets, moons, star) and station structures so ships never spawn stuck
+--- inside geometry.
+---@param position table {x, y, z}
+---@return table {x, y, z}
+function NpcSystem:clearSpawnPosition(position)
+    local px, py, pz = position.x, position.y, position.z
+    local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+    for _, b in ipairs(TravelDriveSystem.bodies or {}) do
+        local bPos, bRadius = TravelDriveSystem.bodyPlace(b.entity)
+        if bPos and bRadius > 0 then
+            local dx, dy, dz = px - bPos.x, py - bPos.y, pz - bPos.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            local minClear = bRadius * 1.40 + 2.0
+            if dist < minClear then
+                local nx, ny, nz
+                if dist > 1e-6 then
+                    nx, ny, nz = dx / dist, dy / dist, dz / dist
+                else
+                    local dir = self.rng:getDir3()
+                    nx, ny, nz = dir.x, dir.y * 0.25, dir.z
+                    local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+                    if len > 1e-6 then nx, ny, nz = nx / len, ny / len, nz / len else nx, ny, nz = 1, 0, 0 end
+                end
+                local safe = bRadius * 1.55 + 2.5
+                px, py, pz = bPos.x + nx * safe, bPos.y + ny * safe, bPos.z + nz * safe
+            end
+        end
+    end
+    for _, dock in ipairs((self.places and self.places.docks) or {}) do
+        local dp = dock.position
+        local dr = dock.radius or 0.5
+        if dp then
+            local dx, dy, dz = px - dp.x, py - dp.y, pz - dp.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            local minClear = dr * 1.8 + 0.6
+            if dist < minClear then
+                local nx, ny, nz
+                if dist > 1e-6 then
+                    nx, ny, nz = dx / dist, dy / dist, dz / dist
+                else
+                    nx, ny, nz = 0, 1, 0
+                end
+                local safe = dr * 2.2 + 1.0
+                px, py, pz = dp.x + nx * safe, dp.y + ny * safe, dp.z + nz * safe
+            end
+        end
+    end
+    return { x = px, y = py, z = pz }
+end
+
 ---@param role string
 ---@param position table {x, y, z}
 ---@param seed integer
@@ -489,6 +540,7 @@ end
 ---  tougher, bigger), and `label`
 ---@return table|nil record
 function NpcSystem:spawn(role, position, seed, overrides)
+    position = self:clearSpawnPosition(position)
     local stats = Config.game.npc.roles[role]
     if not stats then
         Log.Warn("NPC: no role %s in Config.game.npc.roles", tostring(role))
@@ -557,7 +609,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
         return record
     end)
     if not ok then
-        Log.Error("NPC: could not build a %s (seed %s): %s", role, tostring(seed), tostring(result))
+        Log.Warn("NPC: could not build a %s (seed %s): %s", role, tostring(seed), tostring(result))
         return nil
     end
 
@@ -565,7 +617,13 @@ function NpcSystem:spawn(role, position, seed, overrides)
     self.spawnCount = self.spawnCount + 1
     local r, g, b = Factions.color(faction)
     record.label = stats.label or Factions.name(faction)
-    record.labelEntry = { entity = record.entity, label = record.label, color = { r, g, b } }
+    record.labelEntry = {
+        entity = record.entity,
+        label = record.label,
+        color = { r, g, b },
+        npcRecord = record,
+        category = "npc",
+    }
     table.insert(game.labeledEntities, record.labelEntry)
     table.insert(self.records, record)
     self.byEntity[record.entity] = record
@@ -697,6 +755,26 @@ function NpcSystem:near(pos, spread)
     return { x = pos.x + dir.x * r, y = pos.y + dir.y * r * 0.3, z = pos.z + dir.z * r }
 end
 
+local function pushClearOfStar(game, spot)
+    if not spot or not game or not game.starEntity or not game.starEntity:isValid() then
+        return spot
+    end
+    local tr = game.starEntity:get(PhysicsComponents.Transform)
+    if not tr then return spot end
+    local sp = tr:getPos()
+    local radius = tr:getScale() or 1
+    local minDist = math.max(radius * 6.0, 20.0)
+    local dx = spot.x - sp.x
+    local dy = spot.y - sp.y
+    local dz = spot.z - sp.z
+    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist >= minDist then return spot end
+    if dist < 1e-4 then dx, dy, dz, dist = 1, 0, 0, 1 end
+    local target = minDist * 1.15
+    local k = target / dist
+    return { x = sp.x + dx * k, y = sp.y + dy * k, z = sp.z + dz * k }
+end
+
 --- Where a ship of a role starts: blockade runners arrive at Jump Gates,
 --- pirates at gates and belts (where traffic passes); the rest at stations.
 function NpcSystem:startingSpot(role)
@@ -717,7 +795,28 @@ function NpcSystem:startingSpot(role)
         end
     end
     if #pool == 0 then return nil end
-    return self:near(pool[self.rng:getInt(1, #pool)], Config.game.npc.spawnSpread)
+    -- Prefer spawn anchors that are well outside the star's exclusion zone
+    local starPos, minStarDist
+    if self.game and self.game.starEntity and self.game.starEntity:isValid() then
+        local tr = self.game.starEntity:get(PhysicsComponents.Transform)
+        if tr then
+            starPos = tr:getPos()
+            minStarDist = math.max((tr:getScale() or 1) * 6.0, 20.0)
+        end
+    end
+    if starPos then
+        local safe = {}
+        local minSq = minStarDist * minStarDist
+        for _, p in ipairs(pool) do
+            local dx, dy, dz = p.x - starPos.x, p.y - starPos.y, p.z - starPos.z
+            if dx * dx + dy * dy + dz * dz >= minSq then
+                safe[#safe + 1] = p
+            end
+        end
+        if #safe > 0 then pool = safe end
+    end
+    local spot = self:near(pool[self.rng:getInt(1, #pool)], Config.game.npc.spawnSpread)
+    return pushClearOfStar(self.game, spot)
 end
 
 --- A ship of a role and, if the role has escorts, its guards beside it.

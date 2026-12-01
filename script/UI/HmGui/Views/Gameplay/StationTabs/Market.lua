@@ -164,7 +164,7 @@ local function historyPanel(_station, item, W, H)
     Gui:setSpacing(px(10))
     local chartH = H - 62 - 24 - eventsH - 30
     local value, ago = priceChart(W - 32, chartH, samples, at, C.AMBER)
-    txt(value and string.format("%s CR  Â·  %s", grouped(math.floor(value + 0.5)),
+    txt(value and string.format("%s CR  ·  %s", grouped(math.floor(value + 0.5)),
             ago == 0 and "the latest" or string.format("%d min ago", math.floor(ago / 60)))
         or "Point at the chart to read a price. Mid price between the best bid and ask, a sample a minute.",
         F.BODY, 12, value and C.TEXT or C.DIM)
@@ -180,10 +180,10 @@ local function historyPanel(_station, item, W, H)
             Gui:setBorderWidth(1)
             Gui:setBorderColor(e.factor > 1 and C.AMBER or C.CYAN)
             Gui:setPadding(px(10), 0)
-            txt(string.format("%s  Â·  %s", e.title, e.text), F.BODY_SEMI, 13, e.factor > 1 and C.AMBER or C.CYAN)
+            txt(string.format("%s  ·  %s", e.title, e.text), F.BODY_SEMI, 13, e.factor > 1 and C.AMBER or C.CYAN)
             Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
             local left = math.max(0, e.endsAt - now)
-            txt(string.format("x%.2f now  Â·  %d:%02d left", f, math.floor(left / 60), math.floor(left % 60)),
+            txt(string.format("x%.2f now  ·  %d:%02d left", f, math.floor(left / 60), math.floor(left % 60)),
                 F.MONO, 12, C.SUB)
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
             Gui:endContainer()
@@ -298,7 +298,7 @@ function StationTabs.market(station, W, H)
     local mine = MarketSystem:playerOrders(station)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
-    txt(string.format("YOUR ORDERS HERE  Â·  %d", #mine), F.BODY_SEMI, 12, C.DIM)
+    txt(string.format("YOUR ORDERS HERE  ·  %d", #mine), F.BODY_SEMI, 12, C.DIM)
     if #mine == 0 then
         txt("None standing. Place one from the trade panel.", F.BODY, 13, C.DIM)
     end
@@ -509,7 +509,6 @@ function StationTabs.market(station, W, H)
         or "You sell from your hangar here: move goods out of the hold first. Goods for an order are held until it fills.",
         12, C.DIM)
     -- Stolen or contraband: what a lawful market here makes of it
-    local now = game().simTime or 0
     local hot = StolenGoods.hot(store, item.id, now) + StolenGoods.hot(hold, item.id, now)
     if StolenGoods.isContraband(item.id) or hot > 0 then
         local text

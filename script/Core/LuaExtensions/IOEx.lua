@@ -49,7 +49,7 @@ end
 -- NOTE : Unlike io.listdir, returns name only (not path), since this function
 -- is never recursive
 function io.listdirex(root)
-    local root = root:gsub('/$', '')
+    root = root:gsub('/$', '')
     local files, dirs = {}, {}
     local result, iter, dir_obj = pcall(lfs.dir, root)
     if not result then return files, dirs end
@@ -71,7 +71,7 @@ function io.listdirex(root)
 end
 
 function io.mkdir(path)
-    local path = path
+    path = path
         :gsub('^%./', '')
         :gsub('/$', '')
 

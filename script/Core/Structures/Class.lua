@@ -65,6 +65,10 @@ function Class(name, ctor)
     return cls
 end
 
+---@param name string
+---@param base table
+---@param ctor? fun(self: any, ...: any)
+---@return table
 function Subclass(name, base, ctor)
     -- Define the class.
     local cls = {}

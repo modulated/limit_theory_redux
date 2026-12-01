@@ -737,6 +737,21 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
                     end
                 end
 
+                -- If explicit structural sockets exist on a compact/narrow hull
+                -- and only failed strict inter-mount spacing, accept the
+                -- validated mirrored structural socket pair rather than failing.
+                if (not foundPort or not foundStarboard)
+                    and portSocket and starboardSocket
+                    and #portCandidates == 1 and #starboardCandidates == 1
+                then
+                    foundPort = portCandidates[1]
+                    foundStarboard = starboardCandidates[1]
+                    foundPortZoneMatch = inZone(foundPort.position, center, longitudinalRadius, portSpec.zone)
+                    foundPortSideMatch = onSide(foundPort.position, center, transverseRadius, portSpec.side)
+                    foundStarboardZoneMatch = inZone(foundStarboard.position, center, longitudinalRadius, starboardSpec.zone)
+                    foundStarboardSideMatch = onSide(foundStarboard.position, center, transverseRadius, starboardSpec.side)
+                end
+
                 assert(foundPort and foundStarboard,
                     string.format(
                         "unable to discover mirrored hull mount pair %s (seed=%d tolerance=%.6f candidates=%d/%d)",

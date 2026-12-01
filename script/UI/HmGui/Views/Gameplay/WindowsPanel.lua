@@ -8,6 +8,7 @@ local Reputation = require("Modules.NPC.Reputation")
 local Factions = require("Modules.NPC.Factions")
 local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
+local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 
 -- The in-flight windows, opened and closed by key (Meridian:toggleWindow):
 --
@@ -244,6 +245,20 @@ local function character(game)
     if wages > 0 then line("Wages", PlayerWallet.format(wages) .. " an hour", BAD) end
     local t = game.simTime or 0
     line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
+
+    rule()
+    cell("CAREER  ·  PROFESSION TRACKS", WIDTH - 20, DIM, 11)
+    for _, tr in ipairs(ProfessionTracks:all()) do
+        local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
+        local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)
+        local frac = tr.nextXp and math.min(1, tr.xp / math.max(1, tr.nextXp)) or 1
+        Gui:beginHorizontalContainer()
+        cell(string.format("%s  ·  %s (%d/%d)", tr.name, tr.title, tr.rank, tr.maxRank), WIDTH - 20 - 104, col, 12)
+        cell(xpText, 104, DIM, 11, AlignHorizontal.Right)
+        Gui:endContainer()
+        bar(frac, col)
+        cell(tr.perk, WIDTH - 20, GREY, 11)
+    end
 end
 
 ------------------------------------------------------------------------------

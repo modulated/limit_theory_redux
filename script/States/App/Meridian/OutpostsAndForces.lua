@@ -5,7 +5,6 @@ return function(Meridian, D)
     local CoreComponentsAll = D.CoreComponentsAll
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
-    local ConstructManager = D.ConstructManager
     local PlayerStations = D.PlayerStations
     local BountyBoard = D.BountyBoard
     local ContractBoard = D.ContractBoard
@@ -17,7 +16,6 @@ return function(Meridian, D)
     local LootSystem = D.LootSystem
     local LootData = D.LootData
     local Items = D.Items
-    local NpcSystem = D.NpcSystem
     local PlayerWallet = D.PlayerWallet
     local PlayerCargo = D.PlayerCargo
     local PlayerFactories = D.PlayerFactories
@@ -25,10 +23,8 @@ return function(Meridian, D)
     local AsteroidOre = D.AsteroidOre
     local Factions = D.Factions
     local GunshipRecipe = D.GunshipRecipe
-    local Fittings = D.Fittings
     local ArmedShipBuilder = D.ArmedShipBuilder
     local WeaponBattery = D.WeaponBattery
-    local rng = D.rng
 
 ------------------------------------------------------------------------------
 -- An outpost's defences: an armed platform beside it. The station is safe;

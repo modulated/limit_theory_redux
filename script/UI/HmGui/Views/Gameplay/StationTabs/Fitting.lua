@@ -121,7 +121,7 @@ function StationTabs.fitting(_station, W, H)
         StationFrame.letter(KIND_LETTER[kind], KIND_COLOR[kind], 32)
         StationFrame.twoLine(leftW - 32 - 32 - 60 - 24,
             clip(row.fitting.displayName, 26),
-            kind == "module" and string.format("class %s  Â·  %s", row.fitting.moduleClass or "S",
+            kind == "module" and string.format("class %s  ·  %s", row.fitting.moduleClass or "S",
                 clip(row.fitting:describeEffects(), 26))
                 or string.format("%s mount", tostring(row.fitting.sizeClass or "any"):upper()),
             good and C.TEXT or C.SUB)
@@ -182,8 +182,8 @@ function StationTabs.fitting(_station, W, H)
         if not byKey[gk] then
             byKey[gk] = {
                 key = gk,
-                label = s.kind == "mount" and string.format("%s MOUNTS  Â·  GUNS & TOOLS", tostring(s.size or "any"):upper())
-                    or string.format("MODULE SLOTS  Â·  CLASS %s HULL", loadout.hullClass or "?"),
+                label = s.kind == "mount" and string.format("%s MOUNTS  ·  GUNS & TOOLS", tostring(s.size or "any"):upper())
+                    or string.format("MODULE SLOTS  ·  CLASS %s HULL", loadout.hullClass or "?"),
                 color = s.kind == "mount" and C.AMBER or C.CYAN,
                 order = s.kind == "mount" and (SIZE_ORDER[s.size] or 5) or 9,
                 slots = {},
@@ -240,7 +240,7 @@ function StationTabs.fitting(_station, W, H)
                 Gui:setPadding(px(12), 0)
                 txt(s.fitted and clip(s.fitted.displayName, 34) or (s.kind == "mount" and "Empty mount" or "Empty module slot"),
                     F.BODY_SEMI, 14, s.fitted and C.TEXT or C.DIM)
-                txt(s.kind == "mount" and string.format("%s  Â·  %s", ShipFittingSystem.formatMountName(s.mountId),
+                txt(s.kind == "mount" and string.format("%s  ·  %s", ShipFittingSystem.formatMountName(s.mountId),
                         tostring(s.size or "any"):upper())
                     or (s.fitted and clip(s.fitted:describeEffects(), 44) or string.format("Slot %d", s.slot)),
                     F.MONO, 12, C.DIM)
@@ -323,11 +323,11 @@ function StationTabs.fitting(_station, W, H)
     StationFrame.panel(rightW, nil, { pad = 20, padY = 18, spacing = 10, accent = true })
     if selected then
         local f = selected.fitted
-        txt(string.format("SELECTED SLOT  Â·  %s", selected.kind == "mount"
+        txt(string.format("SELECTED SLOT  ·  %s", selected.kind == "mount"
             and (ShipFittingSystem.formatMountName(selected.mountId):upper()) or "MODULE"), F.BODY_SEMI, 12, C.AMBER)
         txt(f and clip(f.displayName, 28) or "Empty slot", F.HEAD, 22, C.TEXT)
         txt(f and (f.slot == "weapon" and string.format("%s mount%s", tostring(f.sizeClass or "any"):upper(),
-                f.tool and "  Â·  tool" or "") or string.format("class %s  Â·  %s", f.moduleClass or "S", f:describeEffects()))
+                f.tool and "  ·  tool" or "") or string.format("class %s  ·  %s", f.moduleClass or "S", f:describeEffects()))
             or (selected.kind == "mount" and string.format("Takes a %s gun or tool",
                 tostring(selected.size or "any"):upper()) or "Takes a module"), F.MONO, 13, C.SUB)
         StationFrame.para(rightW - 40, f and (f.description or "") or

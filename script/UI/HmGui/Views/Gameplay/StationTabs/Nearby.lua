@@ -1,4 +1,5 @@
 local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
+local PlayerWallet, PlayerCargo = S.PlayerWallet, S.PlayerCargo
 local BountyBoard = S.BountyBoard
 local MarketEvents, MarketIntel = S.MarketEvents, S.MarketIntel
 local StationFrame = S.StationFrame
@@ -9,9 +10,15 @@ local RIGHT = AlignHorizontal.Right
 local game = S.game
 
 local StationTabs = {}
+local spreadMode = "affordable" -- "affordable" | "roi" | "all"
+local SPREAD_MODES = {
+    { id = "affordable", label = "AFFORDABLE" },
+    { id = "roi", label = "BEST ROI %" },
+    { id = "all", label = "ALL ROUTES" },
+}
 ------------------------------------------------------------------------------
 -- Nearby markets: known stations within reach, best trade spreads, and active
--- market news â€” each in its own aligned, scrollable panel.
+-- market news - each in its own aligned, scrollable panel.
 
 function StationTabs.nearby(_station, W, H)
     local g = game()
@@ -19,9 +26,18 @@ function StationTabs.nearby(_station, W, H)
     local systemId = g.currentSystemId or 1
     local now = g.simTime or 0
     local range = MarketIntel:getRange()
+    local wallet = PlayerWallet:get() or 0
+    local _, cargoCap = PlayerCargo:getLoad()
 
     local known = MarketIntel:nearby(galaxy, systemId, now)
-    local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 20)
+    local spreadOpts = {
+        maxBudget = wallet,
+        cargoCapacity = cargoCap,
+        affordableOnly = spreadMode ~= "all",
+        sortBy = spreadMode == "affordable" and "trip" or (spreadMode == "roi" and "roi" or "margin"),
+        uniqueItems = true,
+    }
+    local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 20, spreadOpts)
     local news = {}
     for _, e in ipairs(MarketEvents.events) do
         local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
@@ -86,35 +102,55 @@ function StationTabs.nearby(_station, W, H)
     -- Top: Best spreads
     StationFrame.panel(rightW, spreadH)
     StationFrame.titleBar("BEST SPREADS",
-        #spreads > 0 and string.format("%d route%s", #spreads, #spreads == 1 and "" or "s") or "none")
-    local marginW = 104
+        #spreads > 0 and string.format("%d item%s · %s CR budget", #spreads, #spreads == 1 and "" or "s", grouped(wallet))
+            or "none")
+    Gui:beginHorizontalContainer()
+    Gui:setPadding(px(20), px(6))
+    local pickedMode = StationFrame.chips(SPREAD_MODES, spreadMode)
+    if pickedMode then spreadMode = pickedMode end
+    Gui:endContainer()
+    local marginW = 136
     local spAvail = rightW - 40 - 48 - marginW
     local itemW = math.floor(spAvail * 0.30)
     local legW = math.floor((spAvail - itemW) / 2)
+    local rightColLabel = spreadMode == "affordable" and "TRIP PROFIT"
+        or (spreadMode == "roi" and "ROI / UNIT" or "MARGIN")
     StationFrame.columns({
         { itemW, "ITEM" },
         { legW, "BUY" },
         { legW, "SELL" },
-        { marginW, "MARGIN", RIGHT },
+        { marginW, rightColLabel, RIGHT },
     })
     local spRowH = 52
-    local spVis = math.max(2, math.floor((spreadH - 132) / (spRowH + 1)))
+    local spVis = math.max(2, math.floor((spreadH - 172) / (spRowH + 1)))
     local spFirst, spLast = StationFrame.list("nearbySpreads", #spreads, spVis, spRowH + 1)
     if #spreads == 0 then
         Gui:beginHorizontalContainer()
         Gui:setPadding(px(20), px(18))
-        txt("Visit more stations to compare prices.", F.BODY, 14, C.DIM)
+        txt(spreadMode ~= "all"
+            and "No affordable spreads yet. Switch to ALL ROUTES or visit more stations."
+            or "Visit more stations to compare prices.", F.BODY, 14, C.DIM)
         Gui:endContainer()
     else
         for i = spFirst, spLast do
             local sp = spreads[i]
+            local roiPct = math.floor((sp.roi or 0) * 100 + 0.5)
             StationFrame.row(spRowH)
             cell(itemW, clip(sp.item.displayName, 22), F.BODY_SEMI, 14, C.TEXT)
             StationFrame.twoLine(legW, grouped(sp.buyPrice) .. " CR",
-                clip(sp.buyAt.label .. " Â· " .. sp.buyAt.systemName, 28), C.AMBER, F.MONO)
+                clip(sp.buyAt.label .. " · " .. sp.buyAt.systemName, 28), C.AMBER, F.MONO)
             StationFrame.twoLine(legW, grouped(sp.sellPrice) .. " CR",
-                clip(sp.sellAt.label .. " Â· " .. sp.sellAt.systemName, 28), C.GREEN, F.MONO)
-            cell(marginW, "+" .. grouped(sp.margin) .. " CR", F.MONO_MED, 14, C.TEXT, RIGHT)
+                clip(sp.sellAt.label .. " · " .. sp.sellAt.systemName, 28), C.GREEN, F.MONO)
+            if spreadMode == "affordable" then
+                StationFrame.twoLine(marginW, "+" .. grouped(sp.tripProfit) .. " CR",
+                    string.format("x%d  (+%d%%)", sp.units, roiPct), C.CYAN, F.MONO_MED, RIGHT)
+            elseif spreadMode == "roi" then
+                StationFrame.twoLine(marginW, string.format("+%d%%", roiPct),
+                    "+" .. grouped(sp.margin) .. " CR/u", C.GREEN, F.MONO_MED, RIGHT)
+            else
+                StationFrame.twoLine(marginW, "+" .. grouped(sp.margin) .. " CR",
+                    string.format("+%d%% ROI", roiPct), C.TEXT, F.MONO_MED, RIGHT)
+            end
             StationFrame.endRow()
         end
     end

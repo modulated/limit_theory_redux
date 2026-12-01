@@ -30,8 +30,8 @@ end
 -- Scale (float sx, float sy [optional], float sz [optional])
 function Shape:scale(sx, sy, sz)
     -- default values
-    local sy = sy or sx
-    local sz = sz or sx
+    sy = sy or sx
+    sz = sz or sx
     -- bad input protection
     if not sx or sx < 1e-6 or sy < 1e-6 or sz < 1e-6 then
         return self
@@ -48,14 +48,14 @@ end
 
 -- Center (float x [optional], float y [optional], float z [optional])
 function Shape:center(x, y, z)
-    local x, y, z = x or 0, y or 0, z or 0
+    x, y, z = x or 0, y or 0, z or 0
     local c = self:getCenter()
     return self:translate(x - c.x, y - c.y, z - c.z)
 end
 
 -- Translate (float dx, float dy, float dz)
 function Shape:translate(dx, dy, dz)
-    local dx, dy, dz = dx or 0, dy or 0, dz or 0
+    dx, dy, dz = dx or 0, dy or 0, dz or 0
     if dx == 0 and dy == 0 and dz == 0 then return self end
 
     for i = 1, #self.verts do
@@ -92,7 +92,7 @@ end
 -- Rotate (float dx, float dy, float dz)
 -- dx, dy, dz are taken as yaw, pitch, roll in radians
 function Shape:rotate(dx, dy, dz)
-    local dx, dy, dz = dx or 0, dy or 0, dz or 0
+    dx, dy, dz = dx or 0, dy or 0, dz or 0
     if dx == 0 and dy == 0 and dz == 0 then return self end
 
     local rotMatrix = Matrix.YawPitchRoll(dx, dy, dz)
@@ -123,7 +123,7 @@ end
 -- Optional p parameter allows specifying a p-norm
 -- other than the standard p=2 norm.
 function Shape:sphereize(p)
-    local p = p or 2
+    p = p or 2
     self:warp(function(v)
         local vp = v:pNormalize(p)
         v.x, v.y, v.z = vp.x, vp.y, vp.z
@@ -218,8 +218,8 @@ end
 -- Even extrusion of all polys
 function Shape:extrude(length, scale)
     -- default vals
-    local length = length or 0.5
-    local scale = scale or Vec3d(1, 1, 1)
+    length = length or 0.5
+    scale = scale or Vec3d(1, 1, 1)
     -- bad input protection
     if scale:length() < 1e-6 then
         assert(scale:length() > 1e-6)

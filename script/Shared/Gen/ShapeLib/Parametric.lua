@@ -5,14 +5,14 @@ function Parametric.Circle()
 end
 
 function Parametric.Ellipse(sx, sy)
-    local sx, sy = sx or 1, sy or 2
+    sx, sy = sx or 1, sy or 2
     return function(t)
         return Vec2d(sx * cos(t), sy * sin(t))
     end
 end
 
 function Parametric.Shroom(sx)
-    local sx = sx or 3
+    sx = sx or 3
     return function(t)
         return Vec2d((sx + cos(t)) * cos(t),
             (sx + sin(t)) * sin(t))
@@ -26,7 +26,7 @@ end
 -- divides each result by a to guaruntee that
 -- the resulting shape has a max radius of (about) a
 function Parametric.Hypocycloid(a)
-    local a = a or 5
+    a = a or 5
     a = a - 1
     return function(t)
         return Vec2d(
@@ -37,14 +37,14 @@ function Parametric.Hypocycloid(a)
 end
 
 function Parametric.Parabola(sx, sy)
-    local sx, sy = sx or 1, sy or 1
+    sx, sy = sx or 1, sy or 1
     return function(t)
         return Vec2d(sx * cos(2 * t), sy * sin(t))
     end
 end
 
 function Parametric.Rectangle(sx, sy)
-    local sx, sy = sx or 1, sy or 1
+    sx, sy = sx or 1, sy or 1
     return function(t)
         local c, s = cos(t), sin(t)
         return Vec2d(

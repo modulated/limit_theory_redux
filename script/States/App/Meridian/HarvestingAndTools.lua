@@ -9,7 +9,6 @@ return function(Meridian, D)
     local MiningBeam = D.MiningBeam
     local SalvageSites = D.SalvageSites
     local ResourceZones = D.ResourceZones
-    local CombatLog = D.CombatLog
     local WeaponSystem = D.WeaponSystem
     local PlayerCargo = D.PlayerCargo
     local PlayerFleet = D.PlayerFleet

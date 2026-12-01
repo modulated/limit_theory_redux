@@ -3,12 +3,76 @@ local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local DrawEx              = require("UI.DrawEx")
 
---- WorldLabelRenderSystem — projects 3D entity labels onto the screen.
+--- WorldLabelRenderSystem — projects 3D entity labels onto the screen with
+--- icon clearance, priority-based ordering (enemies > NPCs > stations/gates
+--- > celestials > asteroids), vertical nudging, and overlap gating.
 ---@class WorldLabelRenderSystem
 local WorldLabelRenderSystem = {}
 
+local FONT_NAME      = "Unageo-Medium"
+local FONT_SIZE      = 12
+local LABEL_HEIGHT   = 16
+local ICON_CLEARANCE = 18  -- horizontal gap from projected entity center (clears ship/marker icons)
+local ICON_KEEP_OUT  = 13  -- half-size of anchor keep-out box so nudged labels avoid other icons
+local PAD_X          = 5
+local PAD_Y          = 3
+local NUDGE_OFFSETS  = { 0, -18, 18, -36, 36 }
+
+local PRIORITY = {
+    enemy     = 50,
+    npc       = 40,
+    station   = 30,
+    gate      = 30,
+    poi       = 30,
+    celestial = 20,
+    moon      = 18,
+    asteroid  = 10,
+}
+
+---@type table[]|nil
+local frameOccupied = nil
+
+--- Reset shared per-frame label occupancy. Call once per frame before one or
+--- more `draw()` calls so lower-priority passes (e.g. asteroids) respect
+--- screen rects already claimed by higher-priority labels.
+function WorldLabelRenderSystem:beginFrame()
+    frameOccupied = {}
+end
+
+local function entryPriority(entry)
+    if entry.priority then return entry.priority end
+    local rec = entry.npcRecord
+    if entry.hostile or entry.isBounty then
+        return PRIORITY.enemy
+    end
+    if rec then
+        local pilot = rec.pilot
+        if (pilot and pilot.hostile) or rec.faction == "pirate" or rec.bounty then
+            return PRIORITY.enemy
+        end
+        return PRIORITY.npc
+    end
+    if entry.category and PRIORITY[entry.category] then
+        return PRIORITY[entry.category]
+    end
+    if entry.isMoon then
+        return PRIORITY.moon
+    end
+    return PRIORITY.celestial
+end
+
+local function overlapsAny(occupied, x1, y1, x2, y2)
+    for i = 1, #occupied do
+        local r = occupied[i]
+        if x1 < r[3] and x2 > r[1] and y1 < r[4] and y2 > r[2] then
+            return true
+        end
+    end
+    return false
+end
+
 --- Draw labels for a list of labeled entities
----@param labeledEntities table Array of { entity, label, isMoon, parentPos }
+---@param labeledEntities table Array of { entity, label, isMoon, parentPos, category, priority, npcRecord }
 ---@param moonDistThreshold number|nil Max camera distance to parent for moon labels (default 100000)
 function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
     if not labeledEntities then return end
@@ -35,6 +99,10 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
     local tanHalfFov = math.tan(math.rad(CameraManager:getFov()) / 2)
     local aspect = resX / resY
     local cx, cy, cz = camPos.x, camPos.y, camPos.z
+
+    local font = Cache.Font(FONT_NAME, FONT_SIZE)
+    local occupied = frameOccupied or {}
+    local candidates = {}
 
     for _, entry in ipairs(labeledEntities) do
         -- A ship beyond sensor range carries no label (Meridian:updateSensors)
@@ -70,25 +138,99 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
         local px = (screenX + 1) * 0.5 * resX
         local py = (1 - screenY) * 0.5 * resY
 
-        -- Only draw if on screen
+        -- Only consider if on screen
         if px >= -100 and px <= resX + 100 and py >= -50 and py <= resY + 50 then
-            -- The text is remade only when the label or the distance moved
-            -- enough to show (half a percent): formatting it every frame for
-            -- every label is most of what this costs
+            -- The text and its measured width are remade only when the label or
+            -- the distance moved enough to show (half a percent)
             local dist = math.sqrt(relX * relX + relY * relY + relZ * relZ)
             local shown = entry.shownDist
-            if entry.shownLabel ~= label or not shown or math.abs(dist - shown) > shown * 0.005 then
+            if entry.shownLabel ~= label or not shown or math.abs(dist - shown) > shown * 0.005 or not entry.shownWidth then
                 entry.shownLabel = label
                 entry.shownDist = dist
                 entry.shownText = label .. " [" .. UniverseScaleConfig:formatDistance(dist) .. "]"
+                entry.shownWidth = font:getSize(entry.shownText).z
             end
-            -- An entry may have its own colour {r, g, b} (an NPC's faction)
-            local c = entry.color
-            DrawEx.TextAdditive('Unageo-Medium', entry.shownText, 12, px - 50, py - 8, 200, 16,
-                c and c[1] or 1.0, c and c[2] or 1.0, c and c[3] or 0.5, 0.9, 0.5, 0.5)
+
+            candidates[#candidates + 1] = {
+                entry = entry,
+                px = px,
+                py = py,
+                dist = dist,
+                priority = entryPriority(entry),
+                width = entry.shownWidth,
+            }
         end
 
         ::next_label::
+    end
+
+    -- Higher priority first (enemies > NPCs > stations/gates > celestials > asteroids),
+    -- then closer distance first within the same tier.
+    table.sort(candidates, function(a, b)
+        if a.priority ~= b.priority then return a.priority > b.priority end
+        return a.dist < b.dist
+    end)
+
+    -- Reserve anchor keep-out boxes for ships/NPCs so nudged labels never slide
+    -- over another ship's icon.
+    for i = 1, #candidates do
+        local c = candidates[i]
+        if c.priority >= PRIORITY.npc then
+            occupied[#occupied + 1] = {
+                c.px - ICON_KEEP_OUT,
+                c.py - ICON_KEEP_OUT,
+                c.px + ICON_KEEP_OUT,
+                c.py + ICON_KEEP_OUT,
+            }
+        end
+    end
+
+    for i = 1, #candidates do
+        local item = candidates[i]
+        local entry = item.entry
+        local textW = item.width
+        local clearance = item.priority >= PRIORITY.npc and ICON_CLEARANCE or 10
+
+        -- Place text cleanly to the right of the icon/anchor; flip left near right screen edge
+        local baseX = item.px + clearance
+        if baseX + textW > resX - 8 then
+            baseX = item.px - clearance - textW
+        end
+        local baseY = item.py - LABEL_HEIGHT * 0.5
+
+        local placedX, placedY
+        for _, dy in ipairs(NUDGE_OFFSETS) do
+            local tryY = baseY + dy
+            if tryY >= 4 and tryY + LABEL_HEIGHT <= resY - 4 then
+                local x1 = baseX - PAD_X
+                local y1 = tryY - PAD_Y
+                local x2 = baseX + textW + PAD_X
+                local y2 = tryY + LABEL_HEIGHT + PAD_Y
+                if not overlapsAny(occupied, x1, y1, x2, y2) then
+                    placedX, placedY = baseX, tryY
+                    occupied[#occupied + 1] = { x1, y1, x2, y2 }
+                    break
+                end
+            end
+        end
+
+        -- Always show critical threats (enemies/bounties) even in dense clusters;
+        -- gate lower-priority labels when no clean slot is available nearby.
+        if not placedX and item.priority >= PRIORITY.enemy then
+            placedX, placedY = baseX, baseY
+            occupied[#occupied + 1] = {
+                placedX - PAD_X,
+                placedY - PAD_Y,
+                placedX + textW + PAD_X,
+                placedY + LABEL_HEIGHT + PAD_Y,
+            }
+        end
+
+        if placedX then
+            local col = entry.color
+            DrawEx.TextAdditive(FONT_NAME, entry.shownText, FONT_SIZE, placedX, placedY, textW + 8, LABEL_HEIGHT,
+                col and col[1] or 1.0, col and col[2] or 1.0, col and col[3] or 0.5, 0.9, 0.0, 0.5)
+        end
     end
 end
 
@@ -126,7 +268,7 @@ function WorldLabelRenderSystem:drawAsteroidMarkers(beltEntities, maxDist)
             local rx = a.px - camPos.x
             local ry = a.py - camPos.y
             local rz = a.pz - camPos.z
-            local dist = math.sqrt(rx*rx + ry*ry + rz*rz)
+            local dist = math.sqrt(rx * rx + ry * ry + rz * rz)
 
             if dist > maxDist then goto next_asteroid end
 
@@ -143,8 +285,8 @@ function WorldLabelRenderSystem:drawAsteroidMarkers(beltEntities, maxDist)
             if px >= -100 and px <= resX + 100 and py >= -50 and py <= resY + 50 then
                 local distStr = " [" .. UniverseScaleConfig:formatDistance(dist) .. "]"
                 local text = "Asteroid " .. idx .. distStr
-                DrawEx.TextAdditive('Unageo-Medium', text, 10, px - 40, py - 6, 200, 14,
-                    0.7, 0.5, 0.3, 0.7, 0.5, 0.5)
+                DrawEx.TextAdditive('Unageo-Medium', text, 10, px + 10, py - 6, 200, 14,
+                    0.7, 0.5, 0.3, 0.7, 0.0, 0.5)
             end
 
             ::next_asteroid::

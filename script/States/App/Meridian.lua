@@ -297,11 +297,11 @@ function Meridian:updateMenuCamera(dt)
     local x = math.cos(self.menuOrbitAngle) * r
     local y = math.sin(self.menuOrbitPitch) * r
     local z = math.sin(self.menuOrbitAngle) * r
-    local targetPos = Vec3f(self.menuPlanetPos.x, self.menuPlanetPos.y, self.menuPlanetPos.z)
-    local camPos = Vec3f(targetPos.x + x, targetPos.y + y, targetPos.z + z)
-
-    transform:setPos(Position(camPos.x, camPos.y, camPos.z))
-    local lookDir = (targetPos - camPos):normalize()
+    local p = self.menuPlanetPos
+    -- Keep full 64-bit double precision for the camera position (converting
+    -- planet coords at AU distances through 32-bit Vec3f causes rapid jiggle).
+    transform:setPos(Position(p.x + x, p.y + y, p.z + z))
+    local lookDir = Vec3f(-x, -y, -z):normalize()
     transform:setRot(Quat.FromLook(lookDir, Vec3f(0, 1, 0)))
 end
 
@@ -751,6 +751,7 @@ function Meridian:onRender(data)
             -- the Show HUD Indicator Names setting.
             local showLabels = showHud and GameState.ui.showIndicatorNames
             if showLabels then
+                WorldLabelRenderSystem:beginFrame()
                 WorldLabelRenderSystem:draw(self.labeledEntities)
             end
 
@@ -768,6 +769,7 @@ function Meridian:onRender(data)
                     table.insert(asteroidLabels, {
                         entity = spawned[i].entity,
                         label = spawned[i].label,
+                        category = "asteroid",
                     })
                 end
                 WorldLabelRenderSystem:draw(asteroidLabels, 20000)
@@ -1110,7 +1112,7 @@ function Meridian:onInput(data)
         self.scenario.onInput(self, dt)
     end
 
-    if GeneralActions.Regenerate:isPressed() then
+    if GeneralActions.Regenerate:isPressed() and (not self:isTravelGame() or self.debugMenuOpen) then
         self:regenerateScenario()
     end
 

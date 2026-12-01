@@ -14,7 +14,6 @@ return function(Meridian, D)
     local PlayerController = D.PlayerController
     local SaveGame = D.SaveGame
     local SystemMap = D.SystemMap
-    local SystemMap3D = D.SystemMap3D
     local ConstructManager = D.ConstructManager
     local Wanted = D.Wanted
     local JumpGateSystem = D.JumpGateSystem
@@ -22,7 +21,6 @@ return function(Meridian, D)
     local NpcSystem = D.NpcSystem
     local Reputation = D.Reputation
     local CombatLog = D.CombatLog
-    local WeaponBattery = D.WeaponBattery
     local WeaponCombatSystem = D.WeaponCombatSystem
     local Skybox = D.Skybox
     local Scenarios = D.Scenarios

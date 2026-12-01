@@ -66,7 +66,7 @@ function LensFlareSystem:drawAt(worldPos, opts)
     -- Only draw if reasonably on screen
     if screenU < -0.5 or screenU > 1.5 or screenV < -0.5 or screenV > 1.5 then return end
 
-    local maxDist = opts.maxDist or 5000000
+    local maxDist = opts.maxDist or 1e9
     local dist = rel:length()
     -- Written so a NaN fails it: a position that is not a number gets past
     -- every comparison above (each is false), and normalising it asserts
@@ -104,16 +104,23 @@ function LensFlareSystem:drawAt(worldPos, opts)
         end
     end
 
-    -- Distance falloff: quadratic
-    local distFactor = 1.0 - (dist / maxDist)
-    distFactor = distFactor * distFactor
+    -- Distance falloff: logarithmic so a star stays radiant across the entire
+    -- star system (0.1 AU to 50+ AU) while intensifying dramatically up close.
+    local distFactor
+    if opts.maxDist and opts.maxDist < 1e7 then
+        distFactor = 1.0 - (dist / maxDist)
+        distFactor = distFactor * distFactor
+    else
+        local logRatio = math.log(1.0 + dist / 50000.0) / math.log(1.0 + maxDist / 50000.0)
+        distFactor = Math.Clamp(1.0 - logRatio * 0.55, 0.45, 1.0)
+    end
 
-    -- Look-at factor: stronger when centered on screen
+    -- Look-at factor: strong when centered on screen, still luminous off-center
     local screenCenterDist = math.sqrt((screenU - 0.5) ^ 2 + (screenV - 0.5) ^ 2)
-    local lookAtFactor = Math.Clamp(1.0 - screenCenterDist * 2.0, 0.05, 1.0)
+    local lookAtFactor = Math.Clamp(1.0 - screenCenterDist * 1.45, 0.18, 1.0)
     lookAtFactor = lookAtFactor * lookAtFactor
 
-    local intensity = lookAtFactor * distFactor * 1.5
+    local intensity = lookAtFactor * distFactor * 2.2
 
     -- Fade at screen edges
     local edgeFade = Math.Clamp(1.0 - math.max(
@@ -136,7 +143,7 @@ function LensFlareSystem:drawAt(worldPos, opts)
     p.lightColor.x, p.lightColor.y, p.lightColor.z = tint[1], tint[2], tint[3]
     p.intensity = intensity * (opts.intensity or 1.0)
     p.screenSize.x, p.screenSize.y = resX, resY
-    p.xStreak = opts.xStreak or Math.Clamp((intensity - 0.4) * 3.0, 0, 1)
+    p.xStreak = opts.xStreak or Math.Clamp((intensity - 0.2) * 1.6, 0.25, 1.0)
     p.ghosts = opts.ghosts or 1.0
     p.halo = opts.halo or 1.0
     pass:drawFullscreen()

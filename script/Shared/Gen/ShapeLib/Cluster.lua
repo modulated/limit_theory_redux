@@ -47,7 +47,7 @@ end
 --)
 -- Generates on x,y plane
 function Cluster.GenerateParametric(style, r, fn, shape, joint)
-    local fn = fn or style:getParametric()
+    fn = fn or style:getParametric()
     local numShapes = style.rng:getExp() * 150 + 10
     local scale = (2 * math.pi * r) / numShapes
 
@@ -108,7 +108,7 @@ function Cluster.GenerateCurve(style, length, shape, joint)
     )
 
     -- create shape
-    local shape = shape or style:getShape()
+    shape = shape or style:getShape()
     if joint == nil then
         joint = Joint()
         joint:generateFromPoly(shape, shape:getRandomPoly(style.rng))
@@ -135,7 +135,7 @@ function Cluster.GeneratePlane(style, nX, sX, nY, sY, shape, joint)
     joint2.up = Vec3d(0, 1, 0)
     joint2.scale = Vec3d(1, 1, 1)
 
-    local shape = Cluster.GenerateLinear(style, nY, sY, linearX, joint2)
+    shape = Cluster.GenerateLinear(style, nY, sY, linearX, joint2)
     shape:rotate(0, math.pi / 2.0, 0)
 
     return shape
@@ -231,7 +231,7 @@ function Cluster.GenerateSpherical(style, r, shape, joint)
     assert(field:valid())
 
     -- create shape
-    local shape = shape or style:getShape()
+    shape = shape or style:getShape()
     if joint == nil then
         joint = Joint()
         joint:generateFromPoly(shape, shape:getRandomPoly(style.rng))

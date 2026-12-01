@@ -115,8 +115,26 @@ function TravelDriveSystem:update(dt, shipEntity)
     local cfg = Config.game.travelDrive
     local state = drive:getState()
 
-    -- Toggle travel drive with dedicated key (T)
+    -- Toggle travel drive with dedicated key (T). If autopilot/approach is
+    -- active, pressing T cancels approach & warp cleanly.
     if ShipActions.TravelDrive:isPressed() then
+        local AutoPilotSystem = require("Modules.Constructs.Systems.AutoPilotSystem")
+        if AutoPilotSystem:isActive(shipEntity) then
+            local wasWarp = (state == "active" or state == "charging")
+            AutoPilotSystem:disengage(shipEntity)
+            if Meridian then
+                Meridian.course = nil
+                Meridian.pendingDock = nil
+                if Meridian.notify then
+                    Meridian:notify(wasWarp and "Warp & approach cancelled." or "Approach cancelled.",
+                        { 0.75, 0.85, 1.0 })
+                end
+            end
+            if wasWarp then
+                drive:setState("decelerating")
+            end
+            return
+        end
         if state == "idle" then
             drive:setState("charging")
             drive:setChargeTime(0)
@@ -162,35 +180,52 @@ function TravelDriveSystem:update(dt, shipEntity)
             return
         end
 
-        -- Zone-based speed cap, proportionally boosted in open space for distant
-        -- targets (>1 AU) so any reachable in-system destination takes < 30s.
-        local maxSpeed = GravityWellSystem:getMaxDriveSpeed()
-        if GravityWellSystem:getZoneType() == "openSpace" then
-            local ap = shipEntity:get(ConstructComponents.AutoPilot)
-            local dist = ap and ap:isActive() and ap.distance or nil
-            if dist and dist > 0 then
-                local baseSpeed = math.max(0.05, Config.game.shipFlight.maxSpeedGame or 0.1)
-                local targetCruiseMult = dist / (baseSpeed * 12.0)
-                maxSpeed = math.max(maxSpeed, math.min(5e8, targetCruiseMult))
+        -- When AutoPilot is active, follow its authoritative ease-in / cruise /
+        -- ease-out target multiplier so TravelDriveSystem never fights autopilot
+        -- deceleration. Otherwise use manual zone-based warp ramp.
+        local ap = shipEntity:get(ConstructComponents.AutoPilot)
+        local apTarget = ap and ap:isActive() and ap.warpTargetMult or nil
+
+        if apTarget then
+            if currentMult > apTarget then
+                -- Decelerating: track the ease-out curve tightly
+                currentMult = math.max(apTarget,
+                    apTarget + (currentMult - apTarget) * math.exp(-8.0 * dt))
+            else
+                -- Accelerating: follow the smoothstep ease-in curve
+                currentMult = apTarget
+            end
+        else
+            local maxSpeed = GravityWellSystem:getMaxDriveSpeed()
+            if currentMult > maxSpeed then
+                currentMult = math.max(maxSpeed,
+                    maxSpeed + (currentMult - maxSpeed) * math.exp(-cfg.rampDownSpeed * 2.5 * dt))
+            else
+                local expRate = math.max(1.2, (cfg.rampUpSpeed or 0.3) * 7.5)
+                currentMult = math.min(maxSpeed,
+                    math.max(currentMult + 12.0 * dt, currentMult * math.exp(expRate * dt)))
             end
         end
 
-        if currentMult > maxSpeed then
-            currentMult = math.max(maxSpeed,
-                maxSpeed + (currentMult - maxSpeed) * math.exp(-cfg.rampDownSpeed * 2.5 * dt))
+        -- Apply forward thrust, or cut thrust + gently retro-brake when actual
+        -- velocity exceeds the deceleration envelope (prevents high-C overshoot).
+        local baseSpeed = (ap and ap.warpBaseSpeed) or math.max(0.1, Config.game.shipFlight.maxSpeedGame or 0.5)
+        local targetSpeed = baseSpeed * currentMult
+        local speed = rb:getSpeed()
+        if apTarget and speed > targetSpeed * 1.05 then
+            local excess = speed - targetSpeed
+            local vel = rb:getVelocity()
+            if speed > 1e-6 then
+                local brakeAccel = math.min(excess * 3.0, speed * drag * 1.5)
+                local scale = -brakeAccel * rb:getMass() / speed
+                rb:applyForce(Vec3f(vel.x * scale, vel.y * scale, vel.z * scale))
+            end
         else
-            -- Smooth exponential ramp-up so short hops stay gentle while
-            -- interplanetary (>1 AU) cruises reach high multiples within ~8s.
-            local expRate = math.max(1.2, (cfg.rampUpSpeed or 0.3) * 7.5)
-            currentMult = math.min(maxSpeed,
-                math.max(currentMult + 12.0 * dt, currentMult * math.exp(expRate * dt)))
+            local rot = rb:getRot()
+            local fwd = rot:getForward()
+            local thrustForward = Config.game.shipFlight.thrustForward
+            rb:applyForce(fwd:scale(thrustForward * currentMult))
         end
-
-        -- Apply forward thrust
-        local rot = rb:getRot()
-        local fwd = rot:getForward()
-        local thrustForward = Config.game.shipFlight.thrustForward
-        rb:applyForce(fwd:scale(thrustForward * currentMult))
 
     elseif state == "decelerating" then
         currentMult = math.max(1.0,

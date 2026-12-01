@@ -71,7 +71,7 @@ function StationTabs.contracts(_station, W, H)
     -- What the station asks for
     local drawnAt = ContractBoard.boards[dock and dock.key or ""] and ContractBoard.boards[dock.key].drawnAt or 0
     StationFrame.panel(leftW, tableH)
-    StationFrame.titleBar("STATION REQUESTS", string.format("%d posted  Â·  new ones in %s", #offers,
+    StationFrame.titleBar("STATION REQUESTS", string.format("%d posted  ·  new ones in %s", #offers,
         clock(Config.game.contracts.refresh - ((g.simTime or 0) - drawnAt))), function()
         txt(string.format("DONE %d", ContractBoard.completed), F.MONO, 13, C.SUB)
     end)
@@ -144,8 +144,8 @@ function StationTabs.contracts(_station, W, H)
             Gui:setFixedWidth(px(leftW - 32 - 24 - 150 - 140 - 24))
             txt(clip(k.title or "?", 64), F.HEAD_SEMI, 14, kc)
             local where, wc = contractWhere(g, k)
-            if why and why:find("on hand") then where = where .. "  Â·  " .. why end
-            if k.expiresAt then where = where .. "  Â·  " .. clock(k.expiresAt - (g.simTime or 0)) .. " left" end
+            if why and why:find("on hand") then where = where .. "  ·  " .. why end
+            if k.expiresAt then where = where .. "  ·  " .. clock(k.expiresAt - (g.simTime or 0)) .. " left" end
             txt(where, F.BODY, 12, wc)
             Gui:endContainer()
             cell(150, grouped(k.reward) .. " CR", F.MONO, 14, C.AMBER, RIGHT)

@@ -536,19 +536,18 @@ local function tabList()
         { id = "refit", label = "SHIP FITTING" },
         { id = "crew", label = "CREW" },
         { id = "nearby", label = "NEARBY" },
-        { id = "career", label = "CAREER" },
     }
     -- The bounty/contract boards at NPC stations; hideouts offer jobs + fence
     local dock = Meridian.docked
-    if PlayerStations.isOwnedKey(stationKey()) then
-        -- Outposts already have CREW, FACTORY, MARKET, HANGAR, etc.
-    elseif dock and dock.hideout then
-        -- A pirate hideout: its jobs and its fence, no bounties
-        list[#list + 1] = { id = "contracts", label = "JOBS" }
-        list[#list + 1] = { id = "fence", label = "FENCE" }
-    else
-        list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
-        list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
+    if not PlayerStations.isOwnedKey(stationKey()) then
+        if dock and dock.hideout then
+            -- A pirate hideout: its jobs and its fence, no bounties
+            list[#list + 1] = { id = "contracts", label = "JOBS" }
+            list[#list + 1] = { id = "fence", label = "FENCE" }
+        else
+            list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
+            list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
+        end
     end
     return list
 end
@@ -577,8 +576,6 @@ local function drawTab(station, W, H)
         StationTabs.industry(station, W, H)
     elseif Station.tab == "nearby" then
         StationTabs.nearby(station, W, H)
-    elseif Station.tab == "career" then
-        StationTabs.career(station, W, H)
     else
         Station.tab = "market"
         StationTabs.market(station, W, H)

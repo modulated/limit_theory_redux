@@ -2,7 +2,6 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
-    local Registry = D.Registry
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -15,12 +14,10 @@ return function(Meridian, D)
     local LootSystem = D.LootSystem
     local LootData = D.LootData
     local Items = D.Items
-    local NpcSystem = D.NpcSystem
     local Reputation = D.Reputation
     local PlayerWallet = D.PlayerWallet
     local PlayerCargo = D.PlayerCargo
     local Factions = D.Factions
-    local rng = D.rng
 
 function Meridian:traceNpcLoss()
     if not (Config.game.debug and Config.game.debug.traceNpcLoss) or self.npcLossHooked then return end
@@ -87,8 +84,25 @@ function Meridian:spawnBountyTarget(offer)
     local base = Config.game.npc.roles[t.role]
     if not base then return nil end
     self.bountyRng = self.bountyRng or RNG.Create((self.seed or 1) + 131)
+    -- Never spawn a bounty target inside or right next to the star
+    local spawnSpot = offer.spot
+    if self.starEntity and self.starEntity:isValid() then
+        local tr = self.starEntity:get(PhysicsComponents.Transform)
+        if tr then
+            local sp = tr:getPos()
+            local minDist = math.max((tr:getScale() or 1) * 6.0, 20.0)
+            local dx, dy, dz = spawnSpot.x - sp.x, spawnSpot.y - sp.y, spawnSpot.z - sp.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if dist < minDist then
+                if dist < 1e-4 then dx, dy, dz, dist = 1, 0, 0, 1 end
+                local k = (minDist * 1.15) / dist
+                spawnSpot = { x = sp.x + dx * k, y = sp.y + dy * k, z = sp.z + dz * k }
+                offer.spot = spawnSpot
+            end
+        end
+    end
     local big = (t.scale or 1) >= 1.3
-    local record = self.npcs:spawn(t.role, offer.spot, self.bountyRng:get64(), {
+    local record = self.npcs:spawn(t.role, spawnSpot, self.bountyRng:get64(), {
         maxHealth = (base.maxHealth or 300) * (t.health or 1),
         maxShield = (base.maxShield or 0) * (t.shield or 1),
         shieldRegen = (base.shieldRegen or 0) * (t.shield or 1),
@@ -101,7 +115,7 @@ function Meridian:spawnBountyTarget(offer)
     record.bountyTier = offer.tier
     if (t.flee or 0) > 0 then record.fleeAt = t.flee end
     for _ = 1, t.escorts or 0 do
-        local guard = self.npcs:spawn("pirate", self.npcs:near(offer.spot, 0.6), self.bountyRng:get64())
+        local guard = self.npcs:spawn("pirate", self.npcs:near(spawnSpot, 0.6), self.bountyRng:get64())
         if guard then self.npcs:assignGuard(guard, record) end
     end
     return record

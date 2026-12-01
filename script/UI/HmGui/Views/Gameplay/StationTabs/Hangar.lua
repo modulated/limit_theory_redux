@@ -78,7 +78,7 @@ function StationTabs.hangar(station, W, H)
     Gui:setFixedWidth(px(leftW))
     Gui:setSpacing(px(16))
     StationFrame.panel(leftW, listH)
-    StationFrame.titleBar("STATION HANGAR", string.format("%d stacks  Â·  %s / %s t", #all,
+    StationFrame.titleBar("STATION HANGAR", string.format("%d stacks  ·  %s / %s t", #all,
         grouped(store:getUsedMass()), grouped(store:getCapacity() or 0)))
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
@@ -125,7 +125,7 @@ function StationTabs.hangar(station, W, H)
             local otherHull = PlayerFleet.hullOf(other)
             cards[#cards + 1] = {
                 name = other.name,
-                line = string.format("%s  Â·  %s", otherHull and otherHull.displayName or "?", PlayerFleet.describe(other)),
+                line = string.format("%s  ·  %s", otherHull and otherHull.displayName or "?", PlayerFleet.describe(other)),
                 label = "BOARD",
                 act = function() game():flyShip(other) end,
             }
@@ -194,7 +194,7 @@ function StationTabs.hangar(station, W, H)
         Gui:beginHorizontalContainer()
         Gui:setSpacing(px(4))
         if button("1", { width = 34, height = 30, size = 12, pad = 2 }) then st.qty = 1 end
-        if button("Â½", { width = 34, height = 30, size = 12, pad = 2 }) then st.qty = math.max(1, math.floor(have / 2)) end
+        if button("1/2", { width = 34, height = 30, size = 12, pad = 2 }) then st.qty = math.max(1, math.floor(have / 2)) end
         if button("ALL", { width = 34, height = 30, size = 11, pad = 2 }) then st.qty = have end
         Gui:endContainer()
     else

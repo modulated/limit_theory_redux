@@ -7,7 +7,6 @@ return function(Meridian, D)
     local CursorManager = D.CursorManager
     local SystemOverview = D.SystemOverview
     local PlayerStations = D.PlayerStations
-    local Actions = D.Actions
     local PlayerCargo = D.PlayerCargo
     local PlayerFactories = D.PlayerFactories
 
