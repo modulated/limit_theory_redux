@@ -41,22 +41,56 @@ function PlanetMaterials.moon(matMoon, gen)
     matMoon:commit()
 end
 
---- The procedural band of a planetary ring.
+local ringMaterials = setmetatable({}, { __mode = "k" })
+local currentSceneDepth = nil
+local fallbackSceneDepth = nil
+
+local function getSceneDepth()
+    if currentSceneDepth then return currentSceneDepth end
+    if not fallbackSceneDepth and rawget(_G, "Tex2D") and rawget(_G, "TexFormat") then
+        local t = Tex2D.Create(1, 1, TexFormat.R32F, { mips = false })
+        t:clear(0, 0, 0, 0)
+        fallbackSceneDepth = t
+    end
+    return fallbackSceneDepth
+end
+
+--- Supply the opaque pass linear depth buffer (`zBufferL`) to all live and
+--- future `PlanetRing` materials so volumetric raymarching clips cleanly
+--- against planets, moons, asteroids, and ships. Called by RenderCoreSystem
+--- on startup and whenever buffers are reallocated on resize.
+---@param tex Tex2D|nil
+function PlanetMaterials.setSceneDepth(tex)
+    currentSceneDepth = tex
+    if not tex then return end
+    for mat in pairs(ringMaterials) do
+        mat:setTexture("sceneDepth", tex, Samplers.Point, false)
+        mat:commit()
+    end
+end
+
+--- The procedural volumetric band of a planetary ring.
 ---@param matRing Material a `PlanetRing` instance
 ---@param innerRadius number
 ---@param outerRadius number
 ---@param seed integer the ring entity's seed
----@param layers integer|nil the mesh's stacked annuli (default 1: a flat band)
----@param sigma number|nil with layers: how its matter spreads about the plane
-function PlanetMaterials.ring(matRing, innerRadius, outerRadius, seed, layers, sigma)
+---@param layers integer|nil kept for backwards compatibility
+---@param sigma number|nil vertical Gaussian spread about the ring plane
+---@param planetRadius number|nil parent planet radius (for umbra shadow & occlusion)
+function PlanetMaterials.ring(matRing, innerRadius, outerRadius, seed, layers, sigma, planetRadius)
     local p = matRing:params()
+    local width = math.max(outerRadius - innerRadius, 0.1)
     p.rMin = innerRadius
     p.rMax = outerRadius
     p.seed = seed
-    if layers and layers > 1 then
-        p.layers = layers
-        p.ringHeight = sigma
+    p.ringHeight = (sigma and sigma > 0) and sigma or (width * 0.015)
+    p.planetRadius = (planetRadius and planetRadius > 0) and planetRadius or (innerRadius * 0.55)
+    p.layers = layers or 1
+    local depthTex = getSceneDepth()
+    if depthTex then
+        matRing:setTexture("sceneDepth", depthTex, Samplers.Point, false)
     end
+    ringMaterials[matRing] = true
     matRing:commit()
 end
 

@@ -175,6 +175,7 @@ function RenderCoreSystem:initializeBuffers()
         [Enums.BufferName.dsBuffer0] = create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
         [Enums.BufferName.dsBuffer1] = create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
     }
+    require("Shared.Rendering.PlanetMaterials").setSceneDepth(self.buffers[Enums.BufferName.zBufferL])
 end
 
 function RenderCoreSystem:registerPasses()

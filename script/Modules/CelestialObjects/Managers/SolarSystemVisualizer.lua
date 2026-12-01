@@ -469,20 +469,17 @@ function SolarSystemVisualizer:_materializeAsteroidRing(entity, physicsWorld)
     -- which the generator emits as its own entity.
     local innerRadius = orbitRadius - width * 0.5
     local outerRadius = orbitRadius + width * 0.5
-    -- A single flat band is a line edge-on, and edge-on is where its rocks
-    -- are: from among them the ring all but vanished. So the band is a
-    -- stack of thin layers spread as the rocks are (a gaussian about the
-    -- plane, AsteroidBeltRenderer's sigma), each carrying its share of the
-    -- ring's opacity: face-on it looks as one band did, and from inside it
-    -- is a haze all round, thickest toward the plane's horizon.
-    local sigma = width * 0.08
-    local layers = 7
-    local mesh = Primitive.Ring(innerRadius, outerRadius, 128, layers, sigma * 5)
+    -- Volumetric bounding cylinder spanning +-3 sigma vertically (matching
+    -- AsteroidBeltRenderer's vertical rock spread); planetring.glsl raymarches
+    -- the continuous 3D ring density field inside, with planet umbra shadows
+    -- and exact scene-depth occlusion around asteroids and ships.
+    local sigma = width * 0.015
+    local mesh = Primitive.Ring(innerRadius, outerRadius, 128, 1, sigma * 6.4)
 
-    -- rMin, rMax, the seed and the stack are this ring's parameters; the rest
-    -- (rotationSpeed, twistFactor, debug off) are the PlanetRing defaults.
+    -- rMin, rMax, sigma, planetRadius and the seed are this ring's parameters;
+    -- the rest (rotationSpeed, twistFactor, debug off) are the PlanetRing defaults.
     local matRing = Materials.PlanetRing:instance()
-    PlanetMaterials.ring(matRing, innerRadius, outerRadius, seed, layers, sigma)
+    PlanetMaterials.ring(matRing, innerRadius, outerRadius, seed, 1, sigma, planetScale)
 
     local renderCmp = entity:get(RenderComp)
     if not renderCmp then
