@@ -101,7 +101,7 @@ end)
 
 --- The typed `MaterialParams` struct (`shader:blockType('MaterialParams')`):
 --- write its fields, then `commit()`. Errors if the shader has no such block.
----@return ffi.cdata*
+---@return any
 function Material:params()
     local p = self.paramsPtr
     if not p then

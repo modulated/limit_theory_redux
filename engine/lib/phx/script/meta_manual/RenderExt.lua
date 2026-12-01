@@ -246,3 +246,12 @@
 ---@class Audio
 ---@field public play fun(self: Audio, sound: Sound, initialVolume?: number, fadeMS?: integer): SoundInstance
 ---@field public play3d fun(self: Audio, sound: Sound, initialVolume?: number, fadeMS?: integer, initPos?: Position, minDistance?: number, maxDistance?: number): SoundInstance
+
+--------------------------------------------------------------------------------
+-- SceneList (ffi_ext/SceneList.lua)
+
+---@class SceneList
+---@field public reset fun(self: SceneList)
+---@field public addTransform fun(self: SceneList): any
+---@field public addItem fun(self: SceneList, transform: integer, mesh: Mesh, material: Material, entity?: Entity): integer
+---@field public submit fun(self: SceneList, pass: RenderPass, blend: BlendMode, cull?: boolean)

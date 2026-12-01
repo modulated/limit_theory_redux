@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class ProjectileComponent: Component
 ---@overload fun(source: Entity, velocity: Vec3f, damage: number, lifetime: number, guidance?: table, targetBody?: table, targetEntity?: Entity, visual?: table): ProjectileComponent
 local ProjectileComponent = Subclass("ProjectileComponent", Component, function(self, source, velocity, damage, lifetime, guidance, targetBody, targetEntity, visual)
+    ---@cast self ProjectileComponent
     self:setComponentName("Projectile")
     self.source = source
     self.velocity = velocity or Vec3f()

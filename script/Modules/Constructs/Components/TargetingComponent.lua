@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class TargetingComponent: Component
 ---@overload fun(range?: number): TargetingComponent
 local TargetingComponent = Subclass("TargetingComponent", Component, function(self, range)
+    ---@cast self TargetingComponent
     self:setComponentName("Targeting")
     self.target = nil
     self.range = range or math.huge

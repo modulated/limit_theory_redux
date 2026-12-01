@@ -14,6 +14,7 @@ local TargetGenerator = require("Modules.Constructs.Managers.Generators.TargetGe
 ---@class ConstructManager
 ---@overload fun(registry?: Registry, physicsWorld?: table): ConstructManager
 local ConstructManager = Class("ConstructManager", function(self, registry, physicsWorld)
+    ---@cast self ConstructManager
     self.registry = registry or Registry
     self.physicsWorld = physicsWorld
     self.handles = {}

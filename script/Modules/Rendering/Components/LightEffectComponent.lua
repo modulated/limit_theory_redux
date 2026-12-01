@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class LightEffectComponent: Component
 ---@overload fun(duration: number, fadeOutDuration: number|nil, kind: string|nil): LightEffectComponent
 local LightEffectComponent = Subclass("LightEffectComponent", Component, function(self, duration, fadeOutDuration, kind)
+    ---@cast self LightEffectComponent
     self:setComponentName("LightEffect")
     self.duration = math.max(0, duration or 0)
     self.remaining = self.duration

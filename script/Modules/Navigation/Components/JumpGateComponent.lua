@@ -3,6 +3,10 @@ local Component = require("Core.ECS.Component")
 --- A jump gate's place in the galaxy's gate network: the link it is one end
 --- of, and the star system at the other end (see GalaxyGenerator).
 ---@class JumpGateComponent: Component
+---@field linkId integer
+---@field systemId integer
+---@field destinationId integer
+---@field destinationName string
 ---@overload fun(self: JumpGateComponent, linkId: integer, systemId: integer, destinationId: integer, destinationName: string): JumpGateComponent subclass internal
 ---@overload fun(linkId: integer, systemId: integer, destinationId: integer, destinationName: string): JumpGateComponent subclass external
 local JumpGateComponent = Subclass("JumpGateComponent", Component, function(self, linkId, systemId, destinationId, destinationName)

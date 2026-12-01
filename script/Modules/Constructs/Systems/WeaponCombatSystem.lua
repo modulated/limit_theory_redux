@@ -43,6 +43,7 @@ local Pulse = require("Modules.Constructs.Effects.Pulse")
 ---@field batteries WeaponBattery[]
 ---@overload fun(world: Physics): WeaponCombatSystem
 local WeaponCombatSystem = Class("WeaponCombatSystem", function(self, world)
+    ---@cast self WeaponCombatSystem
     assert(world, "the weapon combat system needs the physics world")
     self.world = world
     self.batteries = {}

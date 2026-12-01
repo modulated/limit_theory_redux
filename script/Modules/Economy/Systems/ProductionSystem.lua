@@ -473,6 +473,8 @@ local function updateStation(station, scaledDt, realDt)
     local productionCmp = station:get(Economy.Production)
     local stock = station:get(Economy.Stock)
     if not productionCmp or not stock then return end
+    ---@cast productionCmp ProductionComponent
+    ---@cast stock StockComponent
     local workforce = station:get(Economy.Workforce)
     local needed = Config.game.production.workersPerLine
     local lines = productionCmp:getLines()
@@ -586,7 +588,7 @@ function ProductionSystem:status(station)
     for _, line in ipairs(productionCmp:getLines()) do
         local recipe = Productions:getDefinition(line.id)
         if recipe then
-            local stock = station:get(Economy.Stock)
+            local stock = station:get(Economy.Stock) ---@cast stock StockComponent|nil
             rows[#rows + 1] = {
                 recipe = recipe,
                 running = line.running,

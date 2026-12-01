@@ -5,6 +5,8 @@ local RenderInfoOverlay = require('Shared.Tools.RenderInfoOverlay')
 local GeneralActions = require('Input.ActionBindings.GeneralActions')
 
 ---@class Application
+---@field resX integer
+---@field resY integer
 ---@field [string] any
 local Application = Class("Application", function(self) end)
 

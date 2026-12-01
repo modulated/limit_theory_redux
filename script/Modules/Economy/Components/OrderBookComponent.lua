@@ -12,6 +12,10 @@ local Component = require("Core.ECS.Component")
 --- are `Modules/Economy/Systems/MarketSystem.lua`.
 ---
 ---@class OrderBookComponent: Component
+---@field bids table<integer, table[]>
+---@field asks table<integer, table[]>
+---@field lastTrade table<integer, table>
+---@field volume table<integer, integer>
 ---@overload fun(self: OrderBookComponent): OrderBookComponent subclass internal
 ---@overload fun(): OrderBookComponent subclass external
 local OrderBookComponent = Subclass("OrderBookComponent", Component, function(self)

@@ -9,6 +9,7 @@ local ErrorHandler = require('Core.Util.ErrorHandler')
 
 function SetEngine(engine)
     local eng = ffi.cast('Engine*', engine)
+    ---@diagnostic disable-next-line: cast-type-mismatch
     ---@cast eng Engine
     Engine = eng
 

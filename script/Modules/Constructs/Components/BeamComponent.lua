@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class BeamComponent: Component
 ---@overload fun(source: Entity, target: Entity, effect: BeamDefinition, damagePerSecond: number, duration: number, targetPoint: Vec3f|nil, visual: table|nil, targetPointLocal: Vec3f|nil, aimAngles: Vec3f|nil, swayPhase: number|nil, swayTime: number|nil, swayBasis: table|nil): BeamComponent
 local BeamComponent = Subclass("BeamComponent", Component, function(self, source, target, effect, damagePerSecond, duration, targetPoint, visual, targetPointLocal, aimAngles, swayPhase, swayTime, swayBasis)
+    ---@cast self BeamComponent
     self:setComponentName("Beam")
     self.source = source
     self.target = target

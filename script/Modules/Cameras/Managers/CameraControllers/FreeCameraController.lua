@@ -7,6 +7,7 @@ local UserSettings     = require("Shared.UserSettings")
 ---@class FreeCameraController : CameraController
 ---@overload fun(entity: Entity, config?: table): FreeCameraController
 local FreeCameraController = Subclass("FreeCameraController", CameraController, function(self, entity, config)
+    ---@cast self FreeCameraController
     self:initController(entity)
 
     config = config or {}

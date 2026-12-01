@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class WeaponControlComponent: Component
 ---@overload fun(mode?: string, sequence?: string[]): WeaponControlComponent
 local WeaponControlComponent = Subclass("WeaponControlComponent", Component, function(self, mode, sequence)
+    ---@cast self WeaponControlComponent
     self:setComponentName("WeaponControl")
     local fireModes = Enums.Weapon.FireMode
     self.mode = mode or fireModes.Volley

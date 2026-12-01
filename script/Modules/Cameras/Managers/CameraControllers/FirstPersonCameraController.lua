@@ -21,6 +21,7 @@ local FreeLook = require("Modules.Cameras.FreeLook")
 ---@overload fun(entity: Entity, config?: table): FirstPersonCameraController
 ---@overload fun(self: FirstPersonCameraController, entity: Entity, config?: table): FirstPersonCameraController
 local FirstPersonCameraController = Subclass("FirstPersonCameraController", CameraController, function(self, entity, config)
+    ---@cast self FirstPersonCameraController
     self:initController(entity)
 
     Input:setCursorVisible(false)

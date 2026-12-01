@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class TurretComponent: Component
 ---@overload fun(mountId: string, localPosition: Position, config?: table): TurretComponent
 local TurretComponent = Subclass("TurretComponent", Component, function(self, mountId, localPosition, config)
+    ---@cast self TurretComponent
     self:setComponentName("Turret")
 
     assert(type(mountId) == "string" and #mountId > 0)

@@ -35,13 +35,13 @@ function StationTabs.fitting(_station, W, H)
     local ship = g.playerShip
     local ConstructComponents = require("Modules.Constructs.Components")
     local loadout = ship and ship:isValid() and ship:get(ConstructComponents.Loadout)
-    if not loadout then
+    local hangar = key and PlayerFactories:hangar(key)
+    if not ship or not loadout or not hangar then
         StationFrame.panel(W, H, { pad = 24 })
         txt("This ship cannot be refitted.", F.BODY, 16, C.DIM)
         StationFrame.endPanel()
         return
     end
-    local hangar = key and PlayerFactories:hangar(key)
     local flying = PlayerFleet:active()
     local hull = PlayerFleet.hullOf(flying)
 

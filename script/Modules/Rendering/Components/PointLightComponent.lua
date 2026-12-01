@@ -3,6 +3,7 @@ local Component = require("Core.ECS.Component")
 ---@class PointLightComponent: Component
 ---@overload fun(color: Color|Vec3f, radius: number, intensity: number, enabled?: boolean): PointLightComponent
 local PointLightComponent = Subclass("PointLightComponent", Component, function(self, color, radius, intensity, enabled)
+    ---@cast self PointLightComponent
     self:setComponentName("PointLight")
     self.color = color or Vec3f()
     self.radius = radius or 0

@@ -12,6 +12,7 @@ local SensorModel = require("Modules.Sensors.SensorModel")
 ---@class SensorComponent: Component
 ---@overload fun(dials: SensorDials): SensorComponent
 local SensorComponent = Subclass("SensorComponent", Component, function(self, dials)
+    ---@cast self SensorComponent
     self:setComponentName("Sensor")
     self.state = SensorModel.newState(SensorModel.copyDials(dials))
     ---@type table<SensorSignatureComponent, SensorObject>

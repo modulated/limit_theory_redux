@@ -14,6 +14,7 @@ local Component = require("Core.ECS.Component")
 ---@class PilotComponent: Component
 ---@overload fun(faction: string, stats: table): PilotComponent
 local PilotComponent = Subclass("PilotComponent", Component, function(self, faction, stats)
+    ---@cast self PilotComponent
     self:setComponentName("NPCPilot")
     self.faction = faction
     self.stats = stats -- Config.game.npc.roles[role]

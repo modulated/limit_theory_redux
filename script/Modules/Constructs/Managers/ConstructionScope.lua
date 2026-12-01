@@ -10,6 +10,7 @@ local CoreComponents = require("Modules.Core.Components")
 ---@class ConstructionScope
 ---@overload fun(registry?: Registry, physicsWorld?: table): ConstructionScope
 local ConstructionScope = Class("ConstructionScope", function(self, registry, physicsWorld)
+    ---@cast self ConstructionScope
     self.registry = registry or Registry
     self.physicsWorld = physicsWorld
     self.entities = {}

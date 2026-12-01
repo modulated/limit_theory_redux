@@ -115,7 +115,7 @@ function RenderCoreSystem:registerVars()
     }
 
     local win            = Window:size()
-    self.resX, self.resY = win.x, win.y
+    self.resX, self.resY = math.floor(win.x), math.floor(win.y)
     local ssRate         = self:fittingSuperSampleRate(self.resX, self.resY)
     self.ssResX          = self.resX * ssRate
     self.ssResY          = self.resY * ssRate
