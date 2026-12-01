@@ -52,7 +52,7 @@ local meta = {
 -- using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentRadioGroupConstructor
 ---@return UIComponentRadioGroup|nil
-function RadioGroup:new(args)
+function RadioGroup.new(_, args)
     if not args then
         return
     end

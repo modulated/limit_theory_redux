@@ -17,7 +17,7 @@ local meta = {
 ---the labels form one left-aligned block, centred in the label column.
 ---@param args UILayoutSettingListConstructor
 ---@return UILayoutSettingList|nil
-function SettingList:new(args)
+function SettingList.new(_, args)
     if not args then
         return
     end

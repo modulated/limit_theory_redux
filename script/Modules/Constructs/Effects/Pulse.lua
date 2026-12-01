@@ -149,7 +149,6 @@ end
 
 function Pulse.UpdatePostPhysics(system, projectiles, dt)
     Profiler.Begin('Pulse.UpdatePostPhysics')
-    local restitution = 0.4 * Config.gen.compTurretPulseStats.size
     local ray = Ray()
     ray.tMin = 0
     ray.tMax = 1

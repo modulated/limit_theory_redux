@@ -52,7 +52,6 @@ local BENCH_ZOOM_DIST_F   = 3.0       -- camera distance = asteroid scale * this
 local BENCH_ZOOM_DIST_MIN = 5.0       -- ... but never closer than this
 local BENCH_MOON_DIST_F  = 2.0       -- camera distance = moon scale * this
 local BENCH_MOON_DIST_MIN = 4.0      -- ... but never closer than this
-local BENCH_ZOOM_PITCH    = 0.3       -- viewing angle at the close-up
 local BENCH_PLANET_CLEAR  = 1.6       -- min camera distance from planet center (x radius)
 local BENCH_SPAWN_TOTAL   = 100       -- max concurrent spawned asteroid entities (game default)
 local BENCH_SPAWN_PER_UPDATE = 5     -- max new entities per spawn check (game default)
@@ -160,7 +159,7 @@ function Benchmark:onInit()
 
     -- Ring geometry (stored by createPlanetRing): belt fills the ring band
     local beltInner = self.ringInnerRadius or 200
-    local beltOuter = self.ringOuterRadius or beltInner + 200
+    beltOuter = self.ringOuterRadius or beltInner + 200
     local beltRadius = (beltInner + beltOuter) * 0.5
     local beltWidth = math.max(beltOuter - beltInner, 100)
     local beltTilt = self.ringTiltRad or math.rad(25)

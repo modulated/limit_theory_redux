@@ -10,10 +10,6 @@ local function sortHeight(a, b)
     return a.sy > b.sy
 end
 
-local function sortArea(a, b)
-    return a.area > b.area
-end
-
 
 local function createUVMap(mesh, res)
     Profiler.Begin('Gen.UVMap')
@@ -58,16 +54,16 @@ local function createUVMap(mesh, res)
                     local l2 = e2:length()
                     local l3 = e3:length()
                     local maxLen = max(l1, max(l2, l3))
-                    if l1 == maxLen then
-                        --
-                    elseif l2 == maxLen then
-                        e1, e2, e3 = e2, e3, e1
-                        l1, l2, l3 = l2, l3, l1
-                        i1, i2, i3 = i2, i3, i1
-                    else
-                        e1, e2, e3 = e3, e1, e2
-                        l1, l2, l3 = l3, l1, l2
-                        i1, i2, i3 = i3, i1, i2
+                    if l1 ~= maxLen then
+                        if l2 == maxLen then
+                            e1, e2, e3 = e2, e3, e1
+                            l1 = l2
+                            i1, i2, i3 = i2, i3, i1
+                        else
+                            e1, e2, e3 = e3, e1, e2
+                            l1 = l3
+                            i1, i2, i3 = i3, i1, i2
+                        end
                     end
 
                     local e1n = e1:scale(1.0 / l1)

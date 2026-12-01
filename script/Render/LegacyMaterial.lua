@@ -62,8 +62,10 @@ function Material:free()
 end
 
 function Material:reload()
+    local shaderState = rawget(_G, 'ShaderState')
+    if not shaderState then return end
     local shader = Cache.Shader('wvp', self.name)
-    self.state = ShaderState.Create(shader)
+    self.state = shaderState.Create(shader)
 
     if self.texDiffuse and shader:hasVariable('texDiffuse') then
         self.state:setTex2D('texDiffuse', self.texDiffuse)

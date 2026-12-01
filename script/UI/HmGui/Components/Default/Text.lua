@@ -43,7 +43,7 @@ local NO_OUTLINE = Color(0, 0, 0, 0)
 ---returns a text object
 ---@param args UIComponentTextConstructor
 ---@return UIComponentText|nil
-function Text:new(args)
+function Text.new(_, args)
     if not args then
         return
     end

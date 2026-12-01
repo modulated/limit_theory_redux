@@ -30,7 +30,6 @@ local PANEL_BORDER = Color(1.00, 0.55, 0.20, 0.55)
 local BUTTON_BG = Color(0.12, 0.08, 0.04, 1.00)
 local BUTTON_HI = Color(0.45, 0.25, 0.08, 1.00)
 local BUTTON_ON = Color(0.30, 0.18, 0.06, 1.00)
-local NO_COLOR = Color(0, 0, 0, 0)
 
 local WIDTH = 560
 local PAGE = 14

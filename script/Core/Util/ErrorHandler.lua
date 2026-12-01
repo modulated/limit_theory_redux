@@ -4,11 +4,11 @@ local function bg(x) return 40 + x end
 local function style(...)
     local args = { ... }
     for i = 1, #args do args[i] = tostring(args[i]) end
-    local style = table.concat(args, ';')
+    local code = table.concat(args, ';')
     return function(s)
         Log.Info(
             '\x1B[41m \x1B[0m \x1B[%sm%s\x1B[0m',
-            style,
+            code,
             format('%-78s', s))
     end
 end
@@ -17,20 +17,11 @@ local bright           = 1
 local dim              = 2
 local itallic          = 3
 local underline        = 4
-local inverted         = 7
-local invisible        = 8
-local strikethrough    = 9
 
 local black            = 0
 local red              = 1
-local green            = 2
-local yellow           = 3
-local blue             = 4
-local magenta          = 5
-local cyan             = 6
 local white            = 7
 
-local styleRedBar      = style(bg(red))
 local styleError       = style(fg(red), bright, bg(black))
 local styleErrorHeader = style(fg(red), bright, underline)
 local styleSource      = style(fg(white), itallic)

@@ -18,7 +18,6 @@ local AsteroidFieldSystem = {}
 
 local SPAWN_RADIUS    = 50000    -- Spawn entities within this distance
 local DESPAWN_RADIUS  = 80000    -- Remove beyond this (wide hysteresis)
-local TRIMESH_RADIUS  = 1000     -- Upgrade to trimesh collider within this distance
 local MAX_SPAWNED_TOTAL = 100    -- Max concurrent spawned entities ACROSS ALL belts/rings
 local MAX_SPAWN_PER_UPDATE = 5   -- Max new entities to spawn per update
 local UPDATE_INTERVAL = 1.0      -- Seconds between spawn checks

@@ -88,18 +88,6 @@ local function nextReservationId(capacitor, prefix)
     return (prefix or "capacitor") .. ":" .. tostring(capacitor.reservationSerial)
 end
 
-local function getBankById(capacitor, banks, id)
-    if capacitor.getBank then
-        return capacitor:getBank(id)
-    end
-    for _, bank in ipairs(banks or {}) do
-        if tostring(bank.id) == tostring(id) then
-            return bank
-        end
-    end
-    return nil
-end
-
 local function sortedReservationIds(ledger)
     local ids = {}
     for id in pairs(ledger or {}) do

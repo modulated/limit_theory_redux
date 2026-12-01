@@ -122,22 +122,6 @@ local Scenarios = require('Config.Scenarios')
 
 local rng = RNG.FromTime()
 
--- Scene tuning: spawn placement + station layout for this state. Camera
--- defaults and ship scale live in the generic game config (orbitCamera,
--- freeCamera, shipHulls).
-local SceneConfig = {
-    defaultSeed        = 12345,
-
-    -- Ship spawn
-    shipSpawnOffset    = 1.3,     -- Multiplier of planet radius (just outside the surface), without belt rocks
-    starSpawnOffset    = 3.0,     -- Multiplier of star radius, without planets
-
-    -- Station spawn
-    maxStations        = 2,       -- Max stations to spawn (limited by planet count)
-    stationScale       = 0.3,     -- ~3km station
-    stationOrbitMult   = 2.5,     -- Multiplier of planet radius for station orbit distance
-}
-
 --- Free the GPU memory of a scene that was just destroyed. Its textures and
 --- meshes are freed by the finalizers of their Lua objects, and the frame GC is
 --- paced by Lua memory, which barely sees them (a planet's surface texture is

@@ -47,8 +47,6 @@ function ShipCapital.Sausage(rng, hull)
     -- overall size settings
     local minS = 0.5
     local maxS = 1.5
-    -- overlap
-    local overlapChance = 0.5
     -- extra segments
     local cockpitChance = 0.5
 
@@ -134,8 +132,6 @@ function ShipCapital.Triangle(rng)
     shape:triangulatePolyCentroid(backTri, 1)
 
     -- attachment thingy on top
-    local aabb = shape:getAABB()
-    local length = math.abs(aabb.upper.z - aabb.lower.z)
     local top = ShipCapital.Top(rng)
     top:scale(0.75)
     shape:addAtIntersection(Vec3d(0, 10, -0.5), Vec3d(0, -10, -0.5), top)

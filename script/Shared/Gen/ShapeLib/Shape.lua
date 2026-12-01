@@ -210,11 +210,10 @@ function Shape:getFaceNormal(poly)
     if n:length() > 1e-6 then
         n:inormalize()
         return n
-    else
-        -- Log.Debug("Bad normal at poly:") -- TEMP: disabled to keep it from interrupting other testing
-        -- self:printPoly(poly)         -- TEMP: disabled to keep it from interrupting other testing
-        --assert(n:length() > 1e-6)
     end
+    -- Log.Debug("Bad normal at poly:") -- TEMP: disabled to keep it from interrupting other testing
+    -- self:printPoly(poly)         -- TEMP: disabled to keep it from interrupting other testing
+    --assert(n:length() > 1e-6)
     return nil
 end
 
@@ -568,7 +567,6 @@ function Shape:roofQuad(pi, h, preserveOriginal)
         self:invertPoly(pi)
     else
         self.polys[pi] = { v1, v2, o4, o2 }
-        quad = nil
     end
 
     return self

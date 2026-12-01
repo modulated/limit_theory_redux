@@ -44,7 +44,7 @@ local meta = {
 ---returns a checkbox object
 ---@param args UIComponentCheckboxConstructor
 ---@return UIComponentCheckbox|nil
-function Checkbox:new(args)
+function Checkbox.new(_, args)
     if not args then
         return
     end

@@ -19,8 +19,6 @@ local WHITE = Color(0.92, 0.96, 1.00, 1.0)
 local DIM = Color(0.62, 0.70, 0.78, 1.0)
 local BG = Color(0.02, 0.04, 0.08, 0.68)
 local BORDER = Color(0.10, 0.60, 1.00, 0.30)
-local TROUGH = Color(0.04, 0.06, 0.09, 0.85)
-local EDGE = Color(0.20, 0.28, 0.36, 0.9)
 local SHIELD = Color(0.31, 0.82, 0.91, 1.0)
 local HULL_OK = Color(0.36, 0.84, 0.54, 1.0)
 local HULL_LOW = Color(0.95, 0.66, 0.23, 1.0)
@@ -49,34 +47,6 @@ local function wrap(text, chars)
     end
     if #line > 0 then lines[#lines + 1] = line end
     return lines
-end
-
-local function bar(label, cur, max, color)
-    Gui:beginHorizontalContainer()
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(8)
-    Gui:beginStackContainer()
-    Gui:setFixedWidth(56)
-    Gui:text(label, font("TitilliumWebSemiBold", 12), DIM)
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:endContainer()
-    local frac = max > 0 and math.max(0, math.min(1, cur / max)) or 0
-    Gui:beginStackContainer()
-    Gui:setFixedSize(170, 12)
-    Gui:setBackgroundColor(TROUGH)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(EDGE)
-    if frac > 0 then
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
-        Gui:setPercentWidth(math.max(1, frac * 100))
-        Gui:setBackgroundColor(color)
-        Gui:endContainer()
-    end
-    Gui:endContainer()
-    Gui:text(string.format("%d / %d", math.floor(cur + 0.5), math.floor(max + 0.5)),
-        font("FiraMono", 12), frac < 0.25 and color or WHITE)
-    Gui:endContainer()
 end
 
 local function clip(str, max)

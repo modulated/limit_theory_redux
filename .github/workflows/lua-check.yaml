@@ -73,6 +73,9 @@ jobs:
       - name: Verify lua-language-server
         run: ~/.local/luals/bin/lua-language-server --version
 
+      - name: Run full-repo luacheck
+        run: luacheck script --config .luacheckrc --no-color --codes
+
       - name: Run Lua static & type analysis
         shell: bash
         run: |

@@ -174,9 +174,9 @@ function ShipFighter.TurretSingle(rng)
     turret:center(0, 0, -z / 2.0)
 
     -- extrude backward-facing face so that it looks more 'attached' to the ship
-    local pi = turret:getPolyWithNormal(Vec3d(0, 0, -1))
-    local t = math.pi * 1.05
-    local l = 0.1
+    pi = turret:getPolyWithNormal(Vec3d(0, 0, -1))
+    t = math.pi * 1.05
+    l = 0.1
     r = 0.25
     turret:extrudePoly(pi, l,
         Vec3d(r, r, r),
@@ -207,9 +207,9 @@ function ShipFighter.BaySingle(rng)
     bay:center(0, 0, -z / 2.0)
 
     -- extrude backward-facing face so that it looks more 'attached' to the ship
-    local pi = bay:getPolyWithNormal(Vec3d(0, 0, -1))
-    local t = math.pi * 1.05
-    local l = 0.1
+    pi = bay:getPolyWithNormal(Vec3d(0, 0, -1))
+    t = math.pi * 1.05
+    l = 0.1
     r = 0.25
     bay:extrudePoly(pi, l,
         Vec3d(r, r, r),
@@ -240,9 +240,9 @@ function ShipFighter.DroneSingle(rng)
     drone:center(0, 0, -z / 2.0)
 
     -- extrude backward-facing face so that it looks more 'attached' to the ship
-    local pi = drone:getPolyWithNormal(Vec3d(0, 0, -1))
-    local t = math.pi * 1.05
-    local l = 0.1
+    pi = drone:getPolyWithNormal(Vec3d(0, 0, -1))
+    t = math.pi * 1.05
+    l = 0.1
     r = 0.25
     drone:extrudePoly(pi, l,
         Vec3d(r, r, r),
@@ -296,7 +296,7 @@ function ShipFighter.HullStandard(rng, _hull)
     -- basic shape
     local shape, type
 
-    local type = Settings.get('genship.standard.hullType')
+    type = Settings.get('genship.standard.hullType')
     if type == 1 or Settings.get('genship.override') == false then
         local dist = Distribution()
         dist:add(2, 0.85) -- standard prism

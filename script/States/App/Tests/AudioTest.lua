@@ -9,8 +9,6 @@ local Music = {
     AltTheme  = './res/sound/system/audio/music/LTR_Parallax_Universe.ogg'
 }
 
-local kMoveSpeed = 100.0
-
 function AudioTest:getTitle()
     return 'Audio Test'
 end
@@ -99,16 +97,16 @@ function AudioTest:onInput()
         self.currentlyPlaying = self.audio:play(self.music[self.musicToggle], 1.0, 5000)
     end
 
-    if Input:isDown(Button.MouseLeft) then
-        --if self.lastFireTime:getElapsed() > 0.12 then
-        --    self.lastFireTime = self.lastUpdate
-        --    local sound = Sound.Load(SFX.Gun, false, true)
-        --    sound:setFreeOnFinish(true)
-        --    sound:set3DPos(Vec3f(0, 0, 0), Vec3f(0, 0, 0))
-        --    sound:setVolume(Math.Lerp(0.2, 0.6, self.rng:getUniform() ^ 2.0))
-        --    sound:play()
-        --end
-    end
+    --if Input:isDown(Button.MouseLeft) then
+    --    if self.lastFireTime:getElapsed() > 0.12 then
+    --        self.lastFireTime = self.lastUpdate
+    --        local sound = Sound.Load(SFX.Gun, false, true)
+    --        sound:setFreeOnFinish(true)
+    --        sound:set3DPos(Vec3f(0, 0, 0), Vec3f(0, 0, 0))
+    --        sound:setVolume(Math.Lerp(0.2, 0.6, self.rng:getUniform() ^ 2.0))
+    --        sound:play()
+    --    end
+    --end
 
     if Input:isDown(Button.MouseRight) then
         local is = Input:mouse():position()

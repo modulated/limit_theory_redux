@@ -1,4 +1,3 @@
-local istype = ffi.istype
 local Words = {}
 
 local cons = Distribution()

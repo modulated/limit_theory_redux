@@ -160,7 +160,7 @@ end
 ---Rows of a table: a vertical grid of horizontal grids that use the same `cells`.
 ---@param args UILayoutGridConstructor
 ---@return UILayoutGrid|nil
-function Grid:new(args)
+function Grid.new(_, args)
     if not args then
         return
     end

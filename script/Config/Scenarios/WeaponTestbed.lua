@@ -548,11 +548,6 @@ local FIRE_MODE_NAMES = {
     [Weapon.FireMode.Sequence] = "sequence",
 }
 
-local function rigidBodyOf(entity)
-    local bodyComponent = entity and entity:get(PhysicsComponents.RigidBody)
-    return bodyComponent and bodyComponent:getRigidBody()
-end
-
 --- Spheres to keep the capital and its drones away from: belt rocks,
 --- planets and moons, stations, the player's ship. Only those that could be
 --- near a candidate spot.

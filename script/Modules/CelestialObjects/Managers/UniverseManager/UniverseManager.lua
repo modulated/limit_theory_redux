@@ -586,7 +586,6 @@ function UniverseManager:_generateMoon(rng, cfg, context)
     end
 
     local planetType = context:get("planetType")
-    local planetSize = context:get("planetSize")
     local planetGravity = context:get("gravity")
     local planetRotation = context:get("rotationPeriod")
     local parentPos = context:get("parentPosition")

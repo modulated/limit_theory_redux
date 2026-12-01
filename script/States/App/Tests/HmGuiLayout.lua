@@ -127,7 +127,7 @@ end
 
 --- One small panel built with the same design pixels at different UI scales:
 --- its size, padding, spacing, border, text and shape all follow the scale.
-function Test:scaledPanel(scale, label)
+function Test:scaledPanel(scale, title)
     Gui:beginVerticalContainer()
     Gui:setScale(scale)
     Gui:setPadding(10, 8)
@@ -137,7 +137,7 @@ function Test:scaledPanel(scale, label)
     Gui:setBorderColor(dim)
     Gui:setChildrenHorizontalAlignment(AlignHorizontal.Center)
 
-    Gui:text(label or string.format('scale %g', scale), self.font, white)
+    Gui:text(title or string.format('scale %g', scale), self.font, white)
     Gui:annulus(boxColor2, 6, false)
     Gui:setFixedSize(50, 50)
     Gui:rect()

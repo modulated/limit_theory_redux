@@ -47,7 +47,6 @@ local RowInfo = ffi.typeof('_Grid_Row')
 local ColInfo = ffi.typeof('_Grid_Col')
 
 function Grid:onLayoutSizeChildren()
-    local indexToRow, indexToCol
     if self.fixedRows then
         self.rows = self.fixedRows
         self.cols = ceil(#self.children / self.fixedRows)

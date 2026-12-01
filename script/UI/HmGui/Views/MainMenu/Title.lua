@@ -101,27 +101,6 @@ function TitleView:onViewClose(isPageClose)
     end
 end
 
-local function calculateScaledSize(containerWidth, containerHeight, imageWidth, imageHeight)
-    local containerRatio = containerWidth / containerHeight
-    local imageRatio = imageWidth / imageHeight
-
-    if containerRatio > imageRatio then
-        local scaleFactor = containerHeight / imageHeight
-        return imageWidth * scaleFactor, imageHeight * scaleFactor
-    else
-        local scaleFactor = containerWidth / imageWidth
-        return imageWidth * scaleFactor, imageHeight * scaleFactor
-    end
-end
-
-local function getScaledImageSize(containerWidth, containerHeight, imageWidth, imageHeight)
-    local availableWidth = containerWidth
-    local availableHeight = containerHeight
-
-    local newImageWidth, newImageHeight = calculateScaledSize(availableWidth, availableHeight, imageWidth, imageHeight)
-    return newImageWidth, newImageHeight
-end
-
 -- The wordmark (res/images/meridian_wordmark.svg, rendered to 4096 px):
 -- loaded with its mip chain, so the UI draws it smoothly at any size
 local LOGO_ASPECT = 674 / 4096

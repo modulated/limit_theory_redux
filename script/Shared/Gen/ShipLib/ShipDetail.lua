@@ -34,8 +34,6 @@ function ShipDetail.AddDetail(shape, _rng, symmetrical)
     if symmetrical == nil then symmetrical = true end
     shape:center()
 
-    local aabb = shape:getAABB()
-
     local z1 = 0 -- aabb.lower.z
     local ray = { Vec3d(10, 0, z1), Vec3d(-10, 0, z1) }
     local detail = ShipDetail.Box()

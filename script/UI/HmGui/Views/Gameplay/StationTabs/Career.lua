@@ -2,9 +2,7 @@ local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
 local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 local StationFrame = S.StationFrame
 local C, F = StationFrame.C, StationFrame.F
-local px, txt, _ = StationFrame.px, StationFrame.txt, StationFrame.cell
-local rule = StationFrame.rule
-local RIGHT = AlignHorizontal.Right
+local px, txt = StationFrame.px, StationFrame.txt
 
 local function careerTab(_station, W, H)
     local tracks = ProfessionTracks:all()

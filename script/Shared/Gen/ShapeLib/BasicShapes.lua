@@ -330,7 +330,6 @@ function BasicShapes.IrregularPrism(rng, res, numV)
     local self = Shape()
 
     local maxRadius = 1
-    local height = 0.2
     local halfV = numV / 2
 
     -- Generate TWO lists of angles between 0-180 and then add them together
@@ -351,12 +350,11 @@ function BasicShapes.IrregularPrism(rng, res, numV)
 
     -- create vertex list for base face
     local lastAngle = 0
-    local dh = height / (res - 1)
-    for j = 1, numV do
-        local r = radii[j]
+    for k = 1, numV do
+        local r = radii[k]
         local theta = 0
-        if j ~= 1 then
-            theta = lastAngle + angles[j]
+        if k ~= 1 then
+            theta = lastAngle + angles[k]
         end
         local x = math.cos(theta) * r
         local z = math.sin(theta) * r

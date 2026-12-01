@@ -16,7 +16,7 @@ local function generateNebulaLightTransport(rng, res, _starDir)
         for _ = 1, rng:getInt(4, 8) do -- Emission
             local p = EmitParams()
             local rot = rng:getQuat()
-            local dir = rng:getDir3()
+            rng:getDir3() -- preserve RNG sequence
             local T = rng:getUniform()
             local K = Math.Lerp(1600.0, 15000.0, T)
             local C = Color.FromTemperature(K, 2.5):toVec3():normalize():scale(1.0 + rng:getExp())

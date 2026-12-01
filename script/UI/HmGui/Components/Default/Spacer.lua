@@ -17,7 +17,7 @@ local meta = {
 ---returns a spacer object
 ---@param args UIComponentSpacerConstructor
 ---@return UIComponentSpacer|nil
-function Spacer:new(args)
+function Spacer.new(_, args)
     if not args then
         return
     end

@@ -16,7 +16,7 @@ local meta = {
 ---@param baseX number
 ---@param baseY number
 ---@return ResponsiveSize|nil
-function ResponsiveSize:new(baseX, baseY, ignoreUIScaling)
+function ResponsiveSize.new(_, baseX, baseY, ignoreUIScaling)
     if not baseX or not baseY then
         return
     end

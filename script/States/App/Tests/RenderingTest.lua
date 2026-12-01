@@ -10,7 +10,6 @@ local CinematicCamera     = require("Modules.Cameras.Managers.CameraControllers.
 local CameraEntity        = require("Modules.Cameras.Entities").Camera
 local BoxEntity           = require("Modules.Core.Entities").Box
 local Physics             = require("Modules.Physics.Components")
-local RenderComp          = require("Modules.Rendering.Components").Render
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
 local Entity              = require("Core.ECS.Entity")

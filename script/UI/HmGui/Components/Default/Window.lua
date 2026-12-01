@@ -31,7 +31,7 @@ local meta = {
 ---returns a window object
 ---@param args UIComponentWindowConstructor
 ---@return UIComponentWindow|nil
-function Window:new(args)
+function Window.new(_, args)
     if not args then
         Log.Error("nil ui window arguments")
         return
@@ -125,3 +125,5 @@ function Window:new(args)
 
     return newWindow
 end
+
+return setmetatable(Window, meta)

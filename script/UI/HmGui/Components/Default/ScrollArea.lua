@@ -68,7 +68,7 @@ local function lerp(a, b, t) return a * (1 - t) + b * t end
 ---returns a scroll area object
 ---@param args UIComponentScrollAreaConstructor
 ---@return UIComponentScrollArea|nil
-function ScrollArea:new(args)
+function ScrollArea.new(_, args)
     if not args then
         return
     end

@@ -36,9 +36,9 @@ function ShipBasic.EngineSingle(rng, hull)
     engine:center(0, 0, -z / 2.0)
 
     -- extrude forward-facing face so that it looks more 'attached' to the ship
-    local pi = engine:getPolyWithNormal(Vec3d(0, 0, 1))
-    local t = math.pi * 1.05
-    local l = 0.2
+    pi = engine:getPolyWithNormal(Vec3d(0, 0, 1))
+    t = math.pi * 1.05
+    l = 0.2
     r = 0.4
     engine:extrudePoly(pi, l,
         Vec3d(r, r, r),
@@ -71,9 +71,9 @@ function ShipBasic.TurretSingle(rng)
     turret:center(0, 0, -z / 2.0)
 
     -- extrude backward-facing face so that it looks more 'attached' to the ship
-    local pi = turret:getPolyWithNormal(Vec3d(0, 0, -1))
-    local t = math.pi * 1.05
-    local l = 0.1
+    pi = turret:getPolyWithNormal(Vec3d(0, 0, -1))
+    t = math.pi * 1.05
+    l = 0.1
     r = 0.25
     turret:extrudePoly(pi, l,
         Vec3d(r, r, r),
@@ -85,11 +85,6 @@ end
 
 function ShipBasic.Tube(rng, hull)
     local shape = Shape()
-
-    -- settings
-    -- overall size settings
-    local minS = 0.5
-    local maxS = 1.5
 
     -- base segments
     Log.Debug("@@@ ShipBasic.Tube - hull = %s", hull)

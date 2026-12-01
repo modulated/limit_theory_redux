@@ -5,11 +5,6 @@ local analogBiasThreshold = 0.001
 -- Threshold time for considering a digital input as "held"
 local digitalHoldThreshold = 0.3
 
-local digitalBindTypes = {
-    Single = true,
-    Combo = true,
-}
-
 local analogBindTypes = {
     Pair = true,
     Axis = true,
@@ -27,8 +22,7 @@ local function getCategory(def)
     for _, deviceBinds in pairs(def) do
         if type(deviceBinds) == "table" then
             for _, bind in ipairs(deviceBinds) do
-                if type(bind) == "number" then
-                elseif type(bind) == "table" and bind.type then
+                if type(bind) == "table" and bind.type then
                     if analogBindTypes[bind.type] then
                         return Enums.ControlCategory.Analog
                     end

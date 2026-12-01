@@ -32,7 +32,7 @@ local meta = {
 ---returns a page object
 ---@param args UIPageConstructor
 ---@return UIPage|nil
-function Page:new(args)
+function Page.new(_, args)
     if not args then
         return
     end

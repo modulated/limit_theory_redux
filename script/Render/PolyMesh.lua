@@ -52,7 +52,6 @@ end
 function PolyMesh:bevel(t)
     local result = PolyMesh.Create()
     local top = self:getTopology()
-    local edgeMap = {}
     local e2v = {} -- Directed Edge to Bevel Corner { ref, subindex }
     local vc = self:getVertexCount()
 
@@ -74,7 +73,6 @@ function PolyMesh:bevel(t)
 
     -- Connect bevelled corners with quads
     for i = 1, #self.verts do
-        local faces = top.v2f[i - 1]
         local verts = top.v2v[i - 1]
         for j = 1, #verts do
             if (i - 1) < verts[j] then

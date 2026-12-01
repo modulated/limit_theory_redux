@@ -29,8 +29,6 @@ end
 
 -- TODO : Nuking scroll as a way to move sliders temporarily. It needs work.
 function Slider:onInput(_state)
-    local sensitivity = 0.1
-
     -- HACK : Jank-fucking-tastic.
     Bindings.Right:get()
     Bindings.Left:get()

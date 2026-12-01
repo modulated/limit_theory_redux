@@ -50,7 +50,7 @@ local meta = {
 -- Dropdown component. Set selections list to choose from.
 ---@param args UIComponentDropdownConstructor
 ---@return UIComponentDropdown|nil
-function Dropdown:new(args)
+function Dropdown.new(_, args)
     if not args then
         return
     end

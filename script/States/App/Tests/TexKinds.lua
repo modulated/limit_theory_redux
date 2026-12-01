@@ -120,8 +120,8 @@ local function readbackChecks()
         local asBytes = readAll(Renderer:readSync(r32:view(), 0, 0, 2, 2, TexFormat.RGBA8), 'readU8', 16)
         check('R32F as RGBA8', sameList({ asBytes[1], asBytes[5], asBytes[9], asBytes[13] }, { 64, 128, 255, 0 }, 1)
             and asBytes[4] == 255, table.concat(asBytes, ','))
-        checkAsync('readAsync R32F', Renderer:readAsync(r32:view(), 0, 0, 2, 2, TexFormat.R32F), function(bytes)
-            return sameList(readAll(bytes, 'readF32', 4), { 0.25, 0.5, 2.0, -1.0 }, 1e-6)
+        checkAsync('readAsync R32F', Renderer:readAsync(r32:view(), 0, 0, 2, 2, TexFormat.R32F), function(data)
+            return sameList(readAll(data, 'readF32', 4), { 0.25, 0.5, 2.0, -1.0 }, 1e-6)
         end)
     end
 

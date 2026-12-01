@@ -16,8 +16,6 @@ local Rulesets            = require("Config.Gen.Rulesets")
 
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
-local seed                = 1
-
 -- Helper function to extract entity class from tostring(entity)
 local function getEntityClass(entity)
     local str = tostring(entity)                         -- e.g., "UniverseEntity(U123)"
@@ -115,7 +113,6 @@ function SolarSystemGenTest:processEntityHierarchy(entity, prefix, isLast)
         local atmosphereCmp = entity:get(CelestialComponents.Atmosphere)
         local gravityCmp = entity:get(CelestialComponents.Gravity)
         local rotationCmp = entity:get(CelestialComponents.RotationPeriod)
-        local transformCmp = entity:get(PhysicsComponents.Transform)
 
         -- Orbit radius
         if orbitCmp then

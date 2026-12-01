@@ -75,7 +75,7 @@ end
 ---returns a container object
 ---@param args UIComponentContainerConstructor
 ---@return UIComponentContainer|nil
-function Container:new(args)
+function Container.new(_, args)
     if not args then
         return
     end

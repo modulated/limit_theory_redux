@@ -556,7 +556,6 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
     local tubePhase = opts.tubePhase or (pi / tubeSegs)
 
     local rings = {}
-    local steps = fullLoop and ringSegs or (ringSegs + 1)
     for i = 0, ringSegs do
         if fullLoop and i == ringSegs then break end
         local t = i / ringSegs

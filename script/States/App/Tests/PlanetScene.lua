@@ -22,7 +22,6 @@ local SkyboxEntity        = require("Modules.CelestialObjects.Entities.SkyboxEnt
 local PhysicsComponents   = require("Modules.Physics.Components")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
 local CoreComponents      = require('Modules.Core.Components')
-local RenderComp          = require("Modules.Rendering.Components").Render
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
 local DrawEx              = require("UI.DrawEx")
@@ -734,7 +733,6 @@ function PlanetScene:focusOnObject(raycastResult)
         local ringRb = self.ring:get(PhysicsComponents.RigidBody)
         if ringRb and hitBody == ringRb:getRigidBody() then
             print("=== FOCUSING ON RING ===")
-            local planetRb = self.planet:get(PhysicsComponents.RigidBody):getRigidBody()
             local targetRadius = self.ringOuterRadius * 1.5
             self:animateCameraToTarget(self.ring, planetRb:getPos(), targetRadius, math.rad(45))
             return
@@ -811,7 +809,6 @@ function PlanetScene:onStateInput(_data)
     if self.planet then
         local rb = self.planet:get(PhysicsComponents.RigidBody)
         local planetRadius = rb:getRadius()
-        local planetPos = rb:getPos()
 
         local distance = math.max(1.0, self.orbitRadius)
         local surfaceDist = math.max(0.0, distance - planetRadius)

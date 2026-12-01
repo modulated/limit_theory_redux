@@ -110,8 +110,6 @@ function GenTex2D:DrawCel(_tex)
 end
 
 function GenTex2D:DrawRect1(_tex)
-    local kHalfTS = kTexSize * 0.5
-
     -- blank grey texture
     Imm.Rect(0, 0, kTexSize, kTexSize, light)
 
@@ -119,14 +117,12 @@ function GenTex2D:DrawRect1(_tex)
     local lineWidth = 2
     local numRows = 10
     local rowHeight = kTexSize / numRows
-    local numCols = 0
-    local columnWidths = {}
     local x, y
     for i = 0, numRows - 1 do
         x = 0
         y = rowHeight * i
-        numCols = rng:getInt(5, 20)
-        columnWidths = MathUtil.GenerateNumsThatAddToSum(numCols, kTexSize, rng)
+        local numCols = rng:getInt(5, 20)
+        local columnWidths = MathUtil.GenerateNumsThatAddToSum(numCols, kTexSize, rng)
         for j = 1, numCols do
             Imm.Border(lineWidth, x, y, columnWidths[j], rowHeight, dark)
             -- vertical box subdivision

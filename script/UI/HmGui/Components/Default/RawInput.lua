@@ -20,7 +20,7 @@ local meta = {
 ---returns a spacer object
 ---@param args UIRawInputConstructor
 ---@return UIRawInput|nil
-function RawInput:new(args)
+function RawInput.new(_, args)
     if not args then
         return
     end

@@ -244,7 +244,7 @@ end
 -- returns a text object
 ---@param args UIComponentTextViewConstructor
 ---@return UIComponentTextView|nil
-function TextView:new(args)
+function TextView.new(_, args)
     if not args then
         return
     end

@@ -12,7 +12,7 @@
          not for indexing (indexing is, again, simply mapList[i]).
 ----------------------------------------------------------------------------]]
 --
-local MapList = {}
+local MapListMT = {}
 
 local function mapListGet(self, k)
     local v = self.__map[k]
@@ -28,7 +28,7 @@ local function MapList(constructor)
         get = mapListGet,
         __constructor = constructor,
         __map = {},
-    }, MapList)
+    }, MapListMT)
 end
 
 return MapList

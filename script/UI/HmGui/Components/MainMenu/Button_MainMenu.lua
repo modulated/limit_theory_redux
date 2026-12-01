@@ -42,7 +42,7 @@ local meta = {
 ---returns a button object
 ---@param args UIComponentMainMenuButtonConstructor
 ---@return UIComponentMainMenuButton|nil
-function Button:new(args)
+function Button.new(_, args)
     if not args then
         return
     end

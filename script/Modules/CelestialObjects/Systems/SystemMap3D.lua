@@ -20,9 +20,7 @@ local trailParamsType
 ---@class SystemMap3D
 local SystemMap3D = {}
 
-function SystemMap3D:create(config)
-    config = config or {}
-
+function SystemMap3D:create(_config)
     -- Create a dedicated camera entity for the map
     local cam = CameraEntity()
     CameraManager:registerCamera("SystemMap3D", cam)

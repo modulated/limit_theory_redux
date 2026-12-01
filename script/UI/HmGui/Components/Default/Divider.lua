@@ -23,7 +23,7 @@ local meta = {
 ---of a table.
 ---@param args UIComponentDividerConstructor
 ---@return UIComponentDivider|nil
-function Divider:new(args)
+function Divider.new(_, args)
     if not args then
         return
     end

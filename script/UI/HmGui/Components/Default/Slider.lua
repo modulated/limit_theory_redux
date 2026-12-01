@@ -50,7 +50,7 @@ local meta = {
 ---returns a button object
 ---@param args UIComponentSliderConstructor
 ---@return UIComponentSlider|nil
-function Slider:new(args)
+function Slider.new(_, args)
     if not args then
         return
     end

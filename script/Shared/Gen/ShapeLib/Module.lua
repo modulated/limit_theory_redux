@@ -10,7 +10,6 @@ require('Shared.Gen.ShapeLib.Warp')
 local Module     = {}
 
 function Module.ConstructionYard(style)
-    local shape = Shape()
     local rng = style.rng
 
     -- ring cluster
@@ -26,7 +25,7 @@ function Module.ConstructionYard(style)
     joint.scale = Vec3d(1, 1, 1)
     local n = rng:getInt(3, 5)
     local spacing = rng:getUniformRange(2, 4)
-    shape = Cluster.GenerateLinear(style, n, spacing, ring, joint)
+    local shape = Cluster.GenerateLinear(style, n, spacing, ring, joint)
 
     -- side attachments
     local aabb = shape:getAABB()

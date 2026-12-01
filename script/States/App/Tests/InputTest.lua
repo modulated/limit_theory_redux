@@ -236,11 +236,6 @@ function InputTest:drawInputState()
         local rStickX = Input:getValue(Button.GamepadRightStickX)
         local rStickY = Input:getValue(Button.GamepadRightStickY)
 
-        local lStickXDelta = Input:gamepad():delta(GamepadAxis.LeftStickX)
-        local lStickYDelta = Input:gamepad():delta(GamepadAxis.LeftStickY)
-        local rStickXDelta = Input:gamepad():delta(GamepadAxis.RightStickX)
-        local rStickYDelta = Input:gamepad():delta(GamepadAxis.RightStickY)
-
         y = y + lineHeight
         drawStickVisualizer("L Stick", lStickX, lStickY, x, y - 10, 100, 'Unageo-Medium', 11)
         drawStickVisualizer("R Stick", rStickX, rStickY, x + 120, y - 10, 100, 'Unageo-Medium', 11)

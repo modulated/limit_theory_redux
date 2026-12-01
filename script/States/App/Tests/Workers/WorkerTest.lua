@@ -77,13 +77,14 @@ function WorkerTest:onInit()
     -- Top-level array, and mixed arrays are rejected instead of silently mis-typed
     expectedTaskId = TaskQueue:sendTask(workerId2, { 1, 2, 3 })
     taskId, payload = waitResult(workerId2, "top level array")
+    assert(taskId == expectedTaskId)
     assert(#payload == 3 and payload[3] == 3)
     assert(TaskQueue:sendTask(workerId2, { 1, "two", 3 }) == nil, "mixed arrays must be rejected")
 
     -- Error in the worker function: error result, worker keeps running
     expectedTaskId = TaskQueue:sendTask(workerId3, "error")
     taskId, payload, err = waitResult(workerId3, "error task")
-    assert(taskId == expectedTaskId)
+    assert(taskId == expectedTaskId and payload == nil)
     assert(err ~= nil and err:find("intentional worker error"), "error message missing: " .. tostring(err))
     assert(err:find("traceback"), "traceback missing")
 

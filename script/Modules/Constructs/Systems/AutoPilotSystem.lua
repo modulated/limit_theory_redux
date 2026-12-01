@@ -243,15 +243,6 @@ function AutoPilotSystem:getDistanceAndSpeed(shipEntity)
     return math.sqrt(dx * dx + dy * dy + dz * dz), speed
 end
 
---- Exponential mapping for smooth control output (from legacy)
-local function expMap(x)
-    if x >= 0 then
-        return 1.0 - math.exp(-x)
-    else
-        return -(1.0 - math.exp(x))
-    end
-end
-
 --- A way round what is in the way. When the straight line from the ship to
 --- `target` passes within a planet's, moon's or star's margin (the one the
 --- travel drive drops out at, TravelDriveSystem), the first such body along

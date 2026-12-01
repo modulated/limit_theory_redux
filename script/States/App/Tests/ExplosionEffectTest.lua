@@ -23,7 +23,7 @@ local LOOP_DURATION = 1.2 --- looping explosion cycle length (seconds)
 local PHASE_WAIT = 1.0   --- grace seconds before teardown assertions
 
 local rng = RNG.Create(0xE0C1)
-local explosionSystem = ExplosionEffectSystem()
+ExplosionEffectSystem()
 
 function ExplosionEffectTest:onInit()
     -- Environment: the game's nebula and starfield (and the light direction).

@@ -47,7 +47,7 @@ local meta = {
 ---returns a progress bar object
 ---@param args UIComponentProgressBarConstructor
 ---@return UIComponentProgressBar|nil
-function ProgressBar:new(args)
+function ProgressBar.new(_, args)
     if not args then
         return
     end
@@ -104,14 +104,8 @@ function ProgressBar:new(args)
         if self.state.padding then Gui:setPadding(self.state.padding()[1], self.state.padding()[2]) end
         if self.state.margin then Gui:setMargin(self.state.margin()[1], self.state.margin()[2]) end
 
-        local containerPos = Gui:containerPos()
-        local containerSize = Gui:containerSize()
-
         Gui:setBorderWidth(self.state.borderWidth())
         Gui:setBorderColor(self.state.borderColor())
-
-        -- check mouse interaction
-        local isMouseOverProgressBar = Gui:isMouseOver(FocusType.Mouse)
 
         -- progress bar stack
         Gui:beginStackContainer()

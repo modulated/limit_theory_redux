@@ -11,7 +11,7 @@ function requireAll(path)
 
     return collectAllLuaFiles(path,
         function(_fileName, filePath) return require(filePath) end,
-        function(path, results) requireAllCache[path] = results end)
+        function(p, results) requireAllCache[p] = results end)
 end
 
 -- Loads generated Lua modules from the path recursively. Calls `declareType` function of each module loader.

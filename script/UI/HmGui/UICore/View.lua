@@ -29,7 +29,7 @@ local meta = {
 ---returns a view object
 ---@param args UIViewConstructor
 ---@return UIView|nil
-function View:new(args)
+function View.new(_, args)
     if not args then
         return
     end

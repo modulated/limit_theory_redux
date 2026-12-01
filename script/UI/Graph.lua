@@ -14,7 +14,6 @@ Graph.Mode          = {
 local barSX         = 1
 local barSpace      = 0
 local barTotal      = barSX + barSpace
-local hysteresis    = 0.5
 
 Graph.rangeMin      = nil
 Graph.rangeMax      = nil
@@ -56,11 +55,9 @@ function Graph:onUpdate(state)
     end
 
     if not self.fixedRangeMin then
-        local change = math.abs(self.minValue - self.rangeMin.target)
         self.rangeMin.target = self.minValue - 0.5 * math.abs(self.minValue)
     end
     if not self.fixedRangeMax then
-        local change = math.abs(self.maxValue - self.rangeMax.target)
         self.rangeMax.target = self.maxValue + 0.5 * math.abs(self.maxValue)
     end
 
@@ -142,7 +139,6 @@ function Graph:onDraw(focus, active)
             local fx = ix
             for i = 1, #self.values do
                 local value = self.values:get(i)
-                local y = dydv * (value - vMin)
                 for j = 1, #self.rulers do
                     local ruler = self.rulers[j]
                     if value >= ruler.value then

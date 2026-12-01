@@ -92,7 +92,6 @@ local function parseInfo(s)
     return t
 end
 
-local function num(v) return tonumber(v) end
 local function isNA(v) return v >= NA end
 
 local function fmtCount(v)
@@ -185,17 +184,17 @@ function RenderInfoOverlay:buildLines()
 
     add("GPU", 'section')
     if gpuOn then
-        local sum, mxg = 0, 0
+        local gpuSum, mxg = 0, 0
         for i = 1, self.gpuCount do
             local g = self.gpuHist[i]
-            sum = sum + g
+            gpuSum = gpuSum + g
             if g > mxg then mxg = g end
         end
-        local avgG = self.gpuCount > 0 and sum / self.gpuCount or gpuMs
+        local avgG = self.gpuCount > 0 and gpuSum / self.gpuCount or gpuMs
         add(string.format("Total  avg %5.2f ms  max %5.2f ms  (busy %.2f)",
             avgG, mxg, tonumber(Renderer:statsGpuBusyUs()) / 1000), avgG <= 16.7 and "good" or (avgG <= 33 and "warn" or "bad"))
-        local n = math.min(5, tonumber(Renderer:statsGpuPassCount()))
-        for i = 0, n - 1 do
+        local passCount = math.min(5, tonumber(Renderer:statsGpuPassCount()))
+        for i = 0, passCount - 1 do
             add(string.format("%-28s %6.2f ms", ffi.string(Renderer:statsGpuPassLabel(i)):sub(1, 28),
                 tonumber(Renderer:statsGpuPassSmoothUs(i)) / 1000))
         end

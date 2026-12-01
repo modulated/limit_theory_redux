@@ -44,7 +44,7 @@ local FLIPPED_GAP = 4
 -- in case of Button that its outer container.
 ---@param args UIComponentToolTipConstructor
 ---@return UIComponentToolTip|nil
-function ToolTip:new(args)
+function ToolTip.new(_, args)
     if not args then
         return
     end

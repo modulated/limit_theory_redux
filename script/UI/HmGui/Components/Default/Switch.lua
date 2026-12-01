@@ -47,7 +47,7 @@ local meta = {
 ---returns a button object
 ---@param args UIComponentSwitchConstructor
 ---@return UIComponentSwitch|nil
-function Switch:new(args)
+function Switch.new(_, args)
     if not args then
         return
     end

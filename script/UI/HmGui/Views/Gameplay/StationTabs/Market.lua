@@ -440,7 +440,6 @@ function StationTabs.market(station, W, H)
     Gui:endContainer()
 
     -- How many, at what
-    local maxUnits = buying and 1000000 or math.max(1, inH)
     st.qty = math.max(1, math.min(st.qty or 1, buying and 1000000000 or math.max(1, inH)))
     local best = buying and (quote.ask or quote.bid or quote.last) or (quote.bid or quote.ask or quote.last)
     st.price = math.max(1, st.price or math.floor(best or item.startEquilibriumPrice or 10))

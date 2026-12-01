@@ -90,11 +90,11 @@ function mt.__index:getType(index)
 end
 
 function mt.__index:getByType(typeName)
-    local T = Type.Get(typeName)
+    local elemT = Type.Get(typeName)
     for i = 1, #self do
         local arr = self.data[i - 1]
-        if arr.tid == T.id then
-            local ArrayT = CArray(CPointer(T))
+        if arr.tid == elemT.id then
+            local ArrayT = CArray(CPointer(elemT))
             return ArrayT:cast(self.data + i - 1)
         end
     end

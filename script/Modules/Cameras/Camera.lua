@@ -35,11 +35,6 @@ end
 function Camera:beginDraw()
     self:push()
     self:refreshMatrices()
-    ShaderVar.PushMatrix('mView', self.mView)
-    ShaderVar.PushMatrix('mViewInv', self.mViewInv)
-    ShaderVar.PushMatrix('mProj', self.mProj)
-    ShaderVar.PushMatrix('mProjInv', self.mProjInv)
-    ShaderVar.PushFloat3('eye', 0.0, 0.0, 0.0)
 
     local sd = self.starDir
     Renderer:updateCameraUbo(
@@ -50,11 +45,6 @@ function Camera:beginDraw()
 end
 
 function Camera:endDraw()
-    ShaderVar.Pop('mView')
-    ShaderVar.Pop('mViewInv')
-    ShaderVar.Pop('mProj')
-    ShaderVar.Pop('mProjInv')
-    ShaderVar.Pop('eye')
     self:pop()
 end
 

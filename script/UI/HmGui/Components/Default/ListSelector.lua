@@ -56,7 +56,7 @@ local meta = {
 -- allows to select one of them using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentListSelectorConstructor
 ---@return UIComponentListSelector|nil
-function ListSelector:new(args)
+function ListSelector.new(_, args)
     if not args then
         return
     end

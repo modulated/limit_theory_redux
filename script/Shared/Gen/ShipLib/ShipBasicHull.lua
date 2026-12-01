@@ -10,23 +10,11 @@ local ShipBasicHull = {}
 function ShipBasicHull.Hull(rng, _hull)
     local shape
 
-    -- settings
-    -- extrusion settings
-    local minX = 0.2
-    local maxX = 1.5
-    local minY = 1.0
-    local maxY = 1.5
-    local maxT = math.pi - 0.2
-    local minT = math.pi + 0.2
-    -- extra polys
-    local minP = 0
-    local maxP = 4
     -- base shape types
-    local baseShape
     local baseDist = Distribution()
     baseDist:add(1, 0.5)
     baseDist:add(2, 0.5)
-    baseShape = baseDist:sample(rng)
+    baseDist:sample(rng)
 
     -- if baseShape == 1 then
         shape = BasicShapes.Box(0)

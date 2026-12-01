@@ -59,8 +59,8 @@ local function define(self)
     local parent = self.parent
     if parent then
         table.insert(parent.children, self)
-        local mt = parent:getMetatable()
-        for k, v in pairs(mt.__index) do
+        local parentMt = parent:getMetatable()
+        for k, v in pairs(parentMt.__index) do
             if not ignore[k] then
                 self[k] = v
             end

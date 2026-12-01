@@ -24,7 +24,7 @@ local meta = {
 ---`UILayout.SettingList`, which lines up their labels.
 ---@param args UILayoutSettingRowConstructor
 ---@return UILayoutSettingRow|nil
-function SettingRow:new(args)
+function SettingRow.new(_, args)
     if not args then
         return
     end
