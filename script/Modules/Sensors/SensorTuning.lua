@@ -70,7 +70,7 @@ end
 ---@param hi number
 ---@return number
 function SensorTuning.logBar(x, lo, hi)
-    if not (x > 0) then return 0 end
+    if x ~= x or x <= 0 then return 0 end
     return clamp((math.log10(x) - lo) / (hi - lo), 0, 1)
 end
 

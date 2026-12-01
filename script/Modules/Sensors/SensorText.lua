@@ -18,7 +18,7 @@ end
 ---@param d number metres
 ---@return string
 function SensorText.distance(d)
-    if not (d > 0) then return "—" end
+    if d ~= d or d <= 0 then return "—" end
     if d == math.huge then return "any distance" end
     local metres = math.floor(d + 0.5)
     if metres < 1000 then return string.format("%d m", metres) end

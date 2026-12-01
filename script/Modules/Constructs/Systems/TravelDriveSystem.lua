@@ -44,7 +44,7 @@ TravelDriveSystem.bodyPlace = bodyPlace
 function TravelDriveSystem:bodyAhead(rb, reach, margin)
     local vel = rb:getVelocity()
     local speed = math.sqrt(vel.x * vel.x + vel.y * vel.y + vel.z * vel.z)
-    if not (speed > 1e-6) then return nil end
+    if speed ~= speed or speed <= 1e-6 then return nil end
     local dx, dy, dz = vel.x / speed, vel.y / speed, vel.z / speed
     local range = speed * reach
     local shipPos = rb:getPos()

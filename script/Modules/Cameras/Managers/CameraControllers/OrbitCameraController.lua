@@ -161,7 +161,7 @@ function OrbitCameraController:updateCameraPosition(dt)
 
     local zoomLerp = math.min(1.0, 4.0 * dt)
     self.currentDistance = self.currentDistance + (self.distance - self.currentDistance) * zoomLerp
-    if not (self.currentDistance >= floor) then self.currentDistance = floor end
+    if self.currentDistance ~= self.currentDistance or self.currentDistance < floor then self.currentDistance = floor end
 
     -- The target's rigid body, or its Transform when it has no body (an
     -- empty anchor, an effect)

@@ -21,8 +21,6 @@ ignore = {
     "611",
     "612",
     "614",
-    -- `not (x > y)` is intentionally used for NaN-safe comparisons
-    "581",
 }
 
 -- Files that intentionally extend standard library tables or define global aliases

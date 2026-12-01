@@ -108,7 +108,7 @@ local function render(entity, blendMode)
 
     local axis = Vec3f(to.x - from.x, to.y - from.y, to.z - from.z)
     local length = axis:length()
-    if not (length > 1e-6) then return end
+    if length ~= length or length <= 1e-6 then return end
 
     if not beamMesh then
         beamMesh = Gen.Primitive.Billboard(-1, 0, 1, 1)

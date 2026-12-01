@@ -399,8 +399,8 @@ function CameraManager:screenToRay(screenPos, length)
 
     -- Calculate ray direction
     local dir = farPoint - nearPoint
-    -- `not (>=)` also catches NaN from a degenerate projection
-    if not (dir:length() >= 1e-6) then
+    local dirLen = dir:length()
+    if dirLen ~= dirLen or dirLen < 1e-6 then
         dir = self.activeCameraTransform:getRot():getForward()
     else
         dir = dir:normalize()

@@ -20,8 +20,7 @@ function ShipFraming.bodyRadius(body)
         local compound = body:getBoundingRadiusCompound() or 0
         if compound > r then r = compound end
     end
-    -- (a NaN radius reads as none)
-    if not (r > 0) or r == math.huge then return 0 end
+    if r ~= r or r <= 0 or r == math.huge then return 0 end
     return r
 end
 

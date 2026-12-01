@@ -158,8 +158,7 @@ function ChaseCameraController:onPreRender(dt)
         shipPos.z - self.posT.z
     )
     local len = lookDir:length()
-    -- (written so a NaN length takes this branch too)
-    if not (len > 1e-6) then
+    if len ~= len or len <= 1e-6 then
         lookDir = shipFwd
     else
         lookDir = lookDir:normalize()
