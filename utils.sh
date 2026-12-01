@@ -9,7 +9,7 @@ function create_app_bundle {
     mkdir "$destination/Meridian.app/Contents/"
     mkdir "$destination/Meridian.app/Contents/Resources/"
     mkdir "$destination/Meridian.app/Contents/MacOS/"
-    cp "res/images/LTR-Icon.icns" "$destination/Meridian.app/Contents/Resources/meridian.icns"
+    cp "res/images/meridian_icon.icns" "$destination/Meridian.app/Contents/Resources/meridian.icns"
 
     cat > "$destination/Meridian.app/Contents/Info.plist" << EOF
     {

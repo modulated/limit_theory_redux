@@ -1,17 +1,155 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="100 -2200 17388 2860" width="17388" height="2860">
-<!-- The Meridian wordmark: Michroma capitals (outlined) with a black hole for
-     the D: the disk is its upright, the lensed halo its bowl, the event
-     horizon (cut in half by the disk) its counter. Rendered to
-     res/tex2d/ui/meridian_wordmark.png for the title screen. -->
+<!-- The Meridian wordmark: Michroma capitals (outlined) with a monochrome
+     vectorised wispy black hole for the D (flat vertical accretion spine,
+     true circular bowl & photon ring, tapered wisps). Rendered to
+     res/tex2d/ui/meridian_wordmark.png at 4096x674 for the title screen. -->
+
+  <defs>
+    <!-- Pure monochrome vertical accretion spine gradient (crisp white/ivory core tapering cleanly to transparent tips) -->
+    <linearGradient id="wm_spineGrad" x1="0" y1="-2140" x2="0" y2="604" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#D8D5CE" stop-opacity="0.0"/>
+      <stop offset="0.05" stop-color="#D8D5CE" stop-opacity="0.72"/>
+      <stop offset="0.16" stop-color="#EAE6DE" stop-opacity="0.92"/>
+      <stop offset="0.32" stop-color="#F4EFE6" stop-opacity="1.0"/>
+      <stop offset="0.50" stop-color="#FFFFFF" stop-opacity="1.0"/>
+      <stop offset="0.68" stop-color="#F4EFE6" stop-opacity="1.0"/>
+      <stop offset="0.84" stop-color="#EAE6DE" stop-opacity="0.92"/>
+      <stop offset="0.95" stop-color="#D8D5CE" stop-opacity="0.72"/>
+      <stop offset="1.00" stop-color="#D8D5CE" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Bright white inner accretion core streak -->
+    <linearGradient id="wm_coreSpine" x1="0" y1="-2060" x2="0" y2="524" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#FFFFFF" stop-opacity="0.0"/>
+      <stop offset="0.09" stop-color="#EAE6DE" stop-opacity="0.70"/>
+      <stop offset="0.24" stop-color="#F7F4EE" stop-opacity="0.98"/>
+      <stop offset="0.50" stop-color="#FFFFFF" stop-opacity="1.0"/>
+      <stop offset="0.76" stop-color="#F7F4EE" stop-opacity="0.98"/>
+      <stop offset="0.91" stop-color="#EAE6DE" stop-opacity="0.70"/>
+      <stop offset="1.00" stop-color="#FFFFFF" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Outer wispy silver-white ribbon gradient -->
+    <linearGradient id="wm_wispOuter" x1="0" y1="-2120" x2="0" y2="584" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#CFCBC4" stop-opacity="0.0"/>
+      <stop offset="0.07" stop-color="#D4D0C8" stop-opacity="0.55"/>
+      <stop offset="0.20" stop-color="#E6E2DA" stop-opacity="0.68"/>
+      <stop offset="0.50" stop-color="#F8F6F2" stop-opacity="0.82"/>
+      <stop offset="0.80" stop-color="#E6E2DA" stop-opacity="0.68"/>
+      <stop offset="0.93" stop-color="#D4D0C8" stop-opacity="0.55"/>
+      <stop offset="1.00" stop-color="#CFCBC4" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Secondary mid-grey/white wispy strand -->
+    <linearGradient id="wm_wispMid" x1="0" y1="-2060" x2="0" y2="524" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#BDBAB4" stop-opacity="0.0"/>
+      <stop offset="0.12" stop-color="#DCD8D0" stop-opacity="0.62"/>
+      <stop offset="0.50" stop-color="#FFFFFF" stop-opacity="0.84"/>
+      <stop offset="0.88" stop-color="#DCD8D0" stop-opacity="0.62"/>
+      <stop offset="1.00" stop-color="#BDBAB4" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Subtle internal tonal wisp shading (monochrome light-silver -> pure white) -->
+    <linearGradient id="wm_wispInner" x1="250" y1="-1750" x2="1080" y2="214" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#CFCBC4" stop-opacity="0.0"/>
+      <stop offset="0.20" stop-color="#E2DFD8" stop-opacity="0.65"/>
+      <stop offset="0.50" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.80" stop-color="#E2DFD8" stop-opacity="0.65"/>
+      <stop offset="1.00" stop-color="#CFCBC4" stop-opacity="0.0"/>
+    </linearGradient>
+
+    <!-- Circular lensed arch radial gradient (bright ivory rim -> soft fading white-silver outer halo) -->
+    <radialGradient id="wm_archGrad" cx="316" cy="-768" r="840" gradientUnits="userSpaceOnUse">
+      <stop offset="0.56" stop-color="#FFFFFF" stop-opacity="1.0"/>
+      <stop offset="0.76" stop-color="#F4EFE6" stop-opacity="0.96"/>
+      <stop offset="0.89" stop-color="#DFDCD5" stop-opacity="0.72"/>
+      <stop offset="0.96" stop-color="#B8B5AE" stop-opacity="0.32"/>
+      <stop offset="1.00" stop-color="#8A8884" stop-opacity="0.0"/>
+    </radialGradient>
+
+    <!-- Pure deep black event-horizon counter fill (used on icon; subtle on wordmark) -->
+    <radialGradient id="wm_horizonGrad" cx="350" cy="-768" r="540" gradientUnits="userSpaceOnUse">
+      <stop offset="0.00" stop-color="#000000" stop-opacity="0.98"/>
+      <stop offset="0.75" stop-color="#050506" stop-opacity="0.96"/>
+      <stop offset="0.94" stop-color="#141416" stop-opacity="0.92"/>
+      <stop offset="1.00" stop-color="#2E2E32" stop-opacity="0.85"/>
+    </radialGradient>
+
+    <filter id="wm_softGlow" x="-40%" y="-15%" width="190%" height="130%">
+      <feGaussianBlur stdDeviation="34"/>
+    </filter>
+    <filter id="wm_tightGlow" x="-25%" y="-10%" width="160%" height="120%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+  </defs>
 <g fill="#F4EFE6">
 <path d="M196 0V-1536H482L1411 -283L2326 -1536H2612V0H2420V-1362L1503 -101H1329L388 -1362V0Z"/>
 <path d="M3560 0V-1536H5068V-1376H3752V-864H5013V-704H3752V-160H5096V0Z"/>
 <path d="M5916 -1536H6944Q7169 -1536 7306 -1516Q7444 -1496 7515 -1447Q7586 -1398 7611 -1313Q7636 -1228 7636 -1098V-1058Q7636 -938 7608 -852Q7579 -765 7498 -712Q7417 -658 7258 -636L7592 0H7400L7073 -622Q7053 -621 7032 -621Q7010 -621 6987 -621H6108V0H5916ZM6108 -787H6957Q7128 -787 7226 -798Q7325 -810 7372 -839Q7418 -868 7431 -921Q7444 -974 7444 -1058V-1098Q7444 -1193 7426 -1248Q7408 -1303 7354 -1329Q7300 -1355 7193 -1362Q7086 -1370 6907 -1370H6108Z"/>
 <path d="M8559 0V-1536H8751V0Z"/>
 <g transform="translate(9503 0)">
-<path fill-rule="evenodd" d="M292 -1800C296 -1680 369 -1559 578 -1490A840 768 0 0 1 578 -46C369 23 296 144 292 264ZM292 -1344A576 576 0 0 1 292 -192Z"/>
-<path d="M292 -1288A520 520 0 0 1 292 -248" fill="none" stroke="#F4EFE6" stroke-width="12"/>
-<path d="M292 -2096Q490 -768 292 560Q94 -768 292 -2096Z"/>
+
+    <!-- 1. Subtle monochrome white outer glow -->
+    <g opacity="0.32" filter="url(#wm_softGlow)">
+      <path fill-rule="evenodd" fill="url(#wm_wispOuter)" d="M 246.0,-2060.0 C 282.1,-1800.0 476.5,-1602.3 697.2,-1485.0 A 812.0,812.0 0 0 1 697.2,-51.0 C 476.5,66.3 282.1,264.0 246.0,524.0 C 205.2,164.0 198.0,-148.0 198.0,-768.0 C 198.0,-1388.0 205.2,-1700.0 246.0,-2060.0 Z M 316.0,-1264.0 A 496.0,496.0 0 0 1 316.0,-272.0 Z"/>
+    </g>
+
+    <!-- 2. True semicircular event-horizon counter (flat straight left base) -->
+    <path d="M 316.0,-1268.0 A 500,500 0 0 1 316.0,-268.0 Z" fill="url(#wm_horizonGrad)" opacity="0.28"/>
+
+    <!-- 3. Layered wispy monochrome outer accretion veil -->
+    <path fill-rule="evenodd" fill="url(#wm_wispOuter)" opacity="0.62" d="M 254.0,-2125.0 C 288.9,-1850.0 473.4,-1585.8 689.7,-1470.8 A 796.0,796.0 0 0 1 689.7,-65.2 C 473.4,49.8 288.9,314.0 254.0,589.0 C 211.5,229.0 204.0,-148.0 204.0,-768.0 C 204.0,-1388.0 211.5,-1765.0 254.0,-2125.0 Z M 316.0,-1264.0 A 496.0,496.0 0 0 1 316.0,-272.0 Z"/>
+
+    <!-- Sweeping detached vectorised wisps curling over the circular arch & streaming into needles -->
+    <path fill="none" stroke="url(#wm_wispOuter)" stroke-width="22" stroke-linecap="round" opacity="0.58" d="M 244.0,-2090.0 C 279.5,-1825.0 460.2,-1612.6 687.4,-1496.8 A 818.0,818.0 0 0 1 687.4,-39.2 C 460.2,76.6 279.5,289.0 244.0,554.0"/>
+    <path fill="none" stroke="url(#wm_wispMid)" stroke-width="16" stroke-linecap="round" opacity="0.66" d="M 260.0,-1980.0 C 294.9,-1730.0 490.6,-1567.6 696.1,-1453.7 A 784.0,784.0 0 0 1 696.1,-82.3 C 490.6,31.6 294.9,194.0 260.0,444.0"/>
+
+    <!-- Sleek wispy multi-strand streamers hugging the flat straight left spine -->
+    <path fill="none" stroke="url(#wm_wispOuter)" stroke-width="18" stroke-linecap="round" opacity="0.52"
+          d="M 228,-1940 C 206,-1560 198,-1150 198,-768 C 198,-386 206,24 228,404"/>
+    <path fill="none" stroke="url(#wm_wispMid)" stroke-width="12" stroke-linecap="round" opacity="0.64"
+          d="M 244,-2040 C 222,-1620 214,-1180 214,-768 C 214,-356 222,84 244,504"/>
+    <path fill="none" stroke="#E8E4DC" stroke-width="8" stroke-linecap="round" opacity="0.48"
+          d="M 218,-1580 C 208,-1260 206,-1010 206,-768 C 206,-526 208,-276 218,44"/>
+
+    <!-- 4. Primary crisp vectorised black-hole D body (true circular R=768 bowl + flat left spine) -->
+    <path fill-rule="evenodd" fill="url(#wm_archGrad)" d="M 264.0,-2075.0 C 297.9,-1805.0 482.8,-1553.6 688.3,-1439.7 A 768.0,768.0 0 0 1 688.3,-96.3 C 482.8,17.6 297.9,269.0 264.0,539.0 C 230.0,179.0 224.0,-148.0 224.0,-768.0 C 224.0,-1388.0 230.0,-1715.0 264.0,-2075.0 Z M 316.0,-1264.0 A 496.0,496.0 0 0 1 316.0,-272.0 Z"/>
+    <path fill-rule="evenodd" fill="#F4EFE6" opacity="0.88" d="M 274.0,-1870.0 C 306.5,-1625.0 493.8,-1506.0 680.0,-1398.5 A 728.0,728.0 0 0 1 680.0,-137.5 C 493.8,-30.0 306.5,89.0 274.0,334.0 C 248.5,-26.0 244.0,-148.0 244.0,-768.0 C 244.0,-1388.0 248.5,-1510.0 274.0,-1870.0 Z M 316.0,-1264.0 A 496.0,496.0 0 0 1 316.0,-272.0 Z"/>
+
+    <!-- 5. C1-smooth internal wispy tonal streaks (gives sculpted monochrome flow lines) -->
+    <path fill="none" stroke="#18181A" stroke-width="26" stroke-linecap="round" opacity="0.12" d="M 278.0,-1780.0 C 309.7,-1560.0 508.9,-1444.6 674.2,-1341.3 A 676.0,676.0 0 0 1 674.2,-194.7 C 508.9,-91.4 309.7,24.0 278.0,244.0"/>
+    <path fill="none" stroke="url(#wm_wispInner)" stroke-width="26" stroke-linecap="round" opacity="0.88" d="M 286.0,-1620.0 C 315.9,-1425.0 514.3,-1374.9 659.3,-1277.0 A 614.0,614.0 0 0 1 659.3,-259.0 C 514.3,-161.1 315.9,-111.0 286.0,84.0"/>
+    <path fill="none" stroke="#FFFFFF" stroke-width="16" stroke-linecap="round" opacity="0.94" d="M 294.0,-1480.0 C 321.8,-1310.0 520.3,-1304.4 641.6,-1216.2 A 554.0,554.0 0 0 1 641.6,-319.8 C 520.3,-231.6 321.8,-226.0 294.0,-56.0"/>
+
+    <!-- 6. Crisp flat straight vertical accretion disc spine -->
+    <path fill="url(#wm_spineGrad)"
+          d="M 264,-2130
+             C 284,-1760 318,-1320 318,-768
+             C 318,-216 284,224 264,594
+             C 240,224 226,-216 226,-768
+             C 226,-1320 240,-1760 264,-2130 Z"/>
+
+    <!-- Razor-bright straight inner accretion core streak -->
+    <path fill="url(#wm_coreSpine)"
+          d="M 276,-2020
+             C 290,-1670 308,-1280 308,-768
+             C 308,-256 290,134 276,484
+             C 260,134 252,-256 252,-768
+             C 252,-1280 260,-1670 276,-2020 Z"/>
+
+    <!-- Secondary crisp wispy needle filament -->
+    <path fill="none" stroke="url(#wm_spineGrad)" stroke-width="11" stroke-linecap="round" opacity="0.76"
+          d="M 294,-1920 C 304,-1620 312,-1280 312,-768 C 312,-256 304,84 294,384"/>
+
+    <!-- 7. Luminous circular photon-sphere rim + delicate concentric inner photon ring -->
+    <path fill="none" stroke="#FFFFFF" stroke-width="18" opacity="0.95" filter="url(#wm_tightGlow)"
+          d="M 316.0,-1264.0 A 496,496 0 0 1 316.0,-272.0"/>
+    <path fill="none" stroke="#F4EFE6" stroke-width="13" opacity="0.92"
+          d="M 316.0,-1218.0 A 450,450 0 0 1 316.0,-318.0"/>
+    <!-- Crisp straight bright edge along the flat base of the event horizon -->
+    <line x1="314.0" y1="-1266.0" x2="314.0" y2="-270.0"
+          stroke="#FFFFFF" stroke-width="14" stroke-linecap="round" opacity="0.95"/>
+
 </g>
 <g transform="translate(-172 0)">
 <path d="M11755 0V-1536H11947V0Z"/>
