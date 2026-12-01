@@ -668,9 +668,9 @@ Config.game = {
             outpost  = { linesMin = 2, linesMax = 3, flexBays = 0, crew = 3, rentableLines = 3, budgetMult = 1.0 },
         },
         -- Profit & demand-driven station crafting (ProductionSystem + GalaxyEconomy)
-        minProfitRatio     = 0.95, -- skip idle line when live output < input * ratio (unless urgent/short)
-        urgentStockRatio   = 0.70, -- below this share of target, produce even on thin/negative margin
-        flexRetoolCooldown = 45.0, -- real seconds between Flex Assembly Bay recipe switches
+        minProfitRatio     = 0.95,  -- skip idle line when live output < input * ratio (unless urgent/short)
+        urgentStockRatio   = 0.70,  -- below this share of target, produce even on thin/negative margin
+        flexRetoolCooldown = 300.0, -- real seconds (5 min) between Flex Assembly Bay recipe switches
     },
 
     -- Fitting out a ship (Modules/Constructs/Systems/ShipFittingSystem.lua).

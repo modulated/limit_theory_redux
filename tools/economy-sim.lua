@@ -962,25 +962,37 @@ for _, ore in ipairs(ores) do oreIds[#oreIds + 1] = ore.def.id end
 local stations = {}
 for index = 1, args.stations do
     local station = FakeEntity("Station " .. index)
+    -- Assign archetypes matching WorldAndScene.lua
+    if index == 1 then
+        station.stationArchetype = "tradeHub"
+    elseif args.hideout and args.stations >= 2 and index == args.stations then
+        station.stationArchetype = "hideout"
+    elseif index == 2 then
+        station.stationArchetype = "refinery"
+    elseif index == 3 then
+        station.stationArchetype = "shipyard"
+    else
+        station.stationArchetype = "outpost"
+    end
     -- The first is the system's trade hub, as the game makes it (Meridian)
     station.isTradeHub = index == 1
     station:add(SeedStub(index * 7919))
     station:add(StockComponent())
-    -- Hands: the standing crew, plus this station's share of the system's
-    -- workers, as if they were docked the whole time
-    local workforce = station:add(WorkforceComponent(Config.game.production.stationCrew))
+    -- Hands: the archetype standing crew, plus this station's share of the
+    -- system's workers, as if they were docked the whole time
+    local workforce = station:add(WorkforceComponent(ProductionSystem.standingCrew(station.stationArchetype)))
     for worker = 1, math.floor(args.workers / args.stations + 0.5) do
         workforce:arrive({ worker = worker, station = index })
     end
-    ProductionSystem:assign(station, rng, index == 1, oreIds)
+    ProductionSystem:assign(station, rng, index == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
     station:add(OrderBookComponent())
     station.marketKey = "sim:" .. index
     StationTradeSystem:stock(station, rng, oreIds)
     -- Count a line's completed runs: a line only leaves `running` by finishing
     station.lineState = {}
     for _, line in ipairs(station:get(ProductionComponent):getLines()) do
-        station.lineState[line] = { wasRunning = false, runs = 0, idleSeconds = 0,
-            uncrewed = 0, full = 0, starved = 0 }
+        station.lineState[line] = { wasRunning = false, lastId = line.id, runs = 0, idleSeconds = 0,
+            uncrewed = 0, full = 0, unprofitable = 0, starved = 0, retools = 0 }
     end
     stations[index] = station
 end
@@ -2048,17 +2060,22 @@ while elapsed < totalSeconds do
 
     -- Lines: count the runs, and the time spent waiting for stock
     -- Why an idle line is idle, as the docked screen tells it: no hands, its
-    -- outputs piled to the ceiling, or (otherwise) not enough of its inputs
+    -- outputs piled to the ceiling, negative live margin, or missing inputs
     for _, station in ipairs(stations) do
         local status = ProductionSystem:status(station)
         for index, line in ipairs(station:get(ProductionComponent):getLines()) do
             local state = station.lineState[line]
             local row = status[index]
+            if line.id ~= state.lastId then
+                state.retools = state.retools + 1
+                state.lastId = line.id
+            end
             if state.wasRunning and not line.running then state.runs = state.runs + 1 end
             if not line.running then
                 state.idleSeconds = state.idleSeconds + step
                 if row and not row.crewed then state.uncrewed = state.uncrewed + step
                 elseif row and row.full then state.full = state.full + step
+                elseif row and row.unprofitable then state.unprofitable = state.unprofitable + step
                 else state.starved = state.starved + step end
             end
             state.wasRunning = line.running
@@ -2117,7 +2134,7 @@ out("After %d hours", args.hours)
 out("")
 local cfg = Config.game.trade
 for index, station in ipairs(stations) do
-    out("%s", station.name)
+    out("%s [%s]", station.name, station.stationArchetype or "outpost")
     for _, line in ipairs(station:get(ProductionComponent):getLines()) do
         local recipe = Productions:getDefinition(line.id)
         local state = station.lineState[line]
@@ -2126,7 +2143,10 @@ for index, station in ipairs(stations) do
         if idleShare > 50 or state.runs == 0 then
             -- The biggest reason first
             local reasons = {
-                { "no inputs", state.starved }, { "output full", state.full }, { "no crew", state.uncrewed },
+                { "no inputs", state.starved },
+                { "output full", state.full },
+                { "profit-paused", state.unprofitable },
+                { "no crew", state.uncrewed },
             }
             table.sort(reasons, function(a, b) return a[2] > b[2] end)
             local parts = {}
@@ -2139,8 +2159,9 @@ for index, station in ipairs(stations) do
                 state.runs == 0 and "STARVED, never completed a run; idle" or "idle",
                 idleShare, table.concat(parts, ", "))
         end
-        out("    %-34s %5d runs (%.1f/h)%s", recipe.displayName, state.runs,
-            state.runs / args.hours, note)
+        local flexTag = line.flex and string.format(" [flex, %d retools]", state.retools) or ""
+        out("    %-34s %5d runs (%.1f/h)%s%s", recipe.displayName, state.runs,
+            state.runs / args.hours, flexTag, note)
     end
     local workforce = station:get(WorkforceComponent)
     out("    crew: %d (standing %d, docked %d), %d needed per line",

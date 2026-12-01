@@ -402,7 +402,7 @@ local function maybeRetoolFlex(station, productionCmp, stock, line, downstreamNe
     if line.retoolTimer > 0 then return end
 
     local cfg = Config.game.production
-    local cooldown = cfg.flexRetoolCooldown or 45.0
+    local cooldown = cfg.flexRetoolCooldown or 300.0
     local archetype = station.stationArchetype
     local profile = ProductionSystem.archetypeProfile(archetype)
     local budgetMult = profile.budgetMult or 1.0
@@ -442,7 +442,7 @@ local function maybeRetoolFlex(station, productionCmp, stock, line, downstreamNe
         if not switch and curEval then
             local curTotal = curEval.score + 80
             if (bestAttrition > 0 and curEval.attritionWanted == 0)
-                or (bestScore > math.max(10, curTotal) * 1.25) then
+                or (bestScore > math.max(10, curTotal) * 1.50) then
                 switch = true
             end
         end
@@ -453,8 +453,8 @@ local function maybeRetoolFlex(station, productionCmp, stock, line, downstreamNe
         end
     end
 
-    -- Short backoff before scanning recipes again so idle bays don't scan every frame
-    line.retoolTimer = math.min(10.0, cooldown * 0.25)
+    -- Backoff before scanning recipes again so idle bays don't scan every frame
+    line.retoolTimer = math.min(30.0, cooldown * 0.15)
 end
 
 --- One station's lines move on:

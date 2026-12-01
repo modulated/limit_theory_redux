@@ -209,9 +209,11 @@ function MarketEvents:triggerFromWorld(game, now)
         end
     end
 
-    -- 2. Full station silos -> Mining/Industrial Boom on actually overstocked goods
+    -- 2. Full station silos -> Mining/Industrial Boom on genuinely overstocked goods
+    --    (skip during active wartime Attrition losses so raids aren't crowded out)
     local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
-    if StationTradeSystem and game.stations then
+    local hasAttrition = Attrition and Attrition.orders and #Attrition.orders >= 1
+    if StationTradeSystem and game.stations and not hasAttrition then
         local surplusItems, surplusNames = {}, {}
         for _, st in ipairs(game.stations) do
             if st and st:isValid() then
@@ -219,17 +221,17 @@ function MarketEvents:triggerFromWorld(game, now)
                     local g = row.item.group
                     if (g == "Raw Materials" or g == "Refined Materials") and not surplusItems[row.item.id] then
                         local target = StationTradeSystem:targetStock(st, row.item.id)
-                        if target > 0 and row.units >= target * 1.35 then
+                        if target > 0 and row.units >= target * 1.45 then
                             surplusItems[row.item.id] = true
                             surplusNames[#surplusNames + 1] = row.item.displayName
-                            if #surplusNames >= 2 then break end
+                            if #surplusNames >= 3 then break end
                         end
                     end
                 end
             end
-            if #surplusNames >= 2 then break end
+            if #surplusNames >= 3 then break end
         end
-        if #surplusNames >= 2 then
+        if #surplusNames >= 3 then
             local kind = findKind("boom")
             if kind then
                 local event = {
