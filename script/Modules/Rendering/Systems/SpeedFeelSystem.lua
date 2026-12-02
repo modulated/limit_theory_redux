@@ -27,6 +27,8 @@ local ShipActions        = require("Input.ActionBindings.ShipActions")
 --- only to the camera manager (field of view offset, shake) and to
 --- RenderCoreSystem.motionFx, and puts everything back on `disable()`.
 ---@class SpeedFeelSystem
+---@field cueNames string[]
+---@field settingsCues table
 local SpeedFeelSystem = Class("SpeedFeelSystem", function(self)
     self.cueNames = { "fov", "shake", "radialBlur", "aberration", "vignette", "travelDrive", "dust" }
     self.test = nil        -- the Speed Feel Test's override: { cues = { name = bool }, intensity }

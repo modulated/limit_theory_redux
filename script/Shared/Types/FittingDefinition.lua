@@ -33,6 +33,8 @@
 ---@field effects table|nil { add = { stat = number }, scale = { stat = number } }
 ---@field ability table|nil { key = string, cooldown = number, duration = number|nil, magnitude = number|nil }
 ---@field tool table|nil a mounted tool (not a gun): { kind = "mining", cycle = seconds, units = per cycle }
+---@field prize boolean|nil
+---@field blackMarket boolean|nil
 ---@overload fun(args: table): FittingDefinition
 local FittingDefinition = Class("FittingDefinition")
 

@@ -60,6 +60,9 @@ local SystemOverview = {
 ---@field faction string|nil a ship's faction
 ---@field dock table|nil for a station: its dock record
 ---@field gate JumpGatePlacement|nil for a gate
+---@field signature any
+---@field salvageHulk any
+---@field anomaly any
 
 --- The order the categories are offered in.
 SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid", "salvage", "resource" }

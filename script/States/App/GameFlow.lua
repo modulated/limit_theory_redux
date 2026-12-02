@@ -23,6 +23,7 @@
 --- saying so shows up.
 ---@class GameFlow
 ---@field phase string
+---@field reported table<string, boolean>
 local GameFlow = {}
 GameFlow.__index = GameFlow
 

@@ -10,7 +10,7 @@ local meta = {
 ---@class UIPage
 ---@field name string
 ---@field views string<UIView>
----@field currentView integer
+---@field currentView UIView|nil
 ---@field addViewToPage fun(self: UIPage, view: UIView)
 ---@field setView fun(self: UIPage, viewName: string)
 ---@field getLastView fun(self: UIPage)
@@ -19,6 +19,8 @@ local meta = {
 ---@field addContent fun(self, component: UIComponent)
 ---@field input fun(self: UIPage)
 ---@field update fun(self: UIPage, dt: integer)
+---@field open fun(self: UIPage)
+---@field close fun(self: UIPage)
 ---@field onInput fun(self: UIPage)
 ---@field onUpdate fun(self: UIPage, dt: integer)
 ---@field onPageOpen fun(self: UIPage)

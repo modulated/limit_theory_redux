@@ -19,6 +19,8 @@ local NO_OUTLINE = Color(0, 0, 0, 0)
 ---@field size number
 ---@field color Color
 ---@field text string
+---@field width number|nil
+---@field height number|nil
 ---@field widthInLayout number
 ---@field heightInLayout number
 ---@field render fun(self: UIComponentText) renders the text
@@ -31,6 +33,8 @@ local NO_OUTLINE = Color(0, 0, 0, 0)
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field color Color
 ---@field text string
+---@field width number|nil
+---@field height number|nil
 ---@field widthInLayout number
 ---@field heightInLayout number
 ---@field align table<AlignHorizontal, AlignVertical>

@@ -12,6 +12,7 @@
 ---@field mass number
 ---@field energy number
 ---@field startEquilibriumPrice number|nil
+---@field prize boolean|nil
 ---@overload fun(args: {id: integer, name: string, mass: number, energyDensity: number, startEquilibriumPrice: number|nil, displayName: string|nil}): ItemDefinition
 local ItemDefinition = Class("ItemDefinition")
 

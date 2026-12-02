@@ -13,6 +13,7 @@ local LaserProfileRegistry = require("Shared.Registries.LaserProfileRegistry")
 ---@field powerWatts number
 ---@field strength number
 ---@field baseDamagePerSecond number
+---@field damagePerSecond number|nil
 ---@field presentation table
 
 ---@class LaserProfileDefinition: LaserProfileDefinitionConstructor

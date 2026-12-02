@@ -5,6 +5,7 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 
 ---@class WeaponDefinitionConstructor
 ---@field id integer
+---@field weaponRef ProceduralContentIdentity|nil
 ---@field name string
 ---@field category integer
 ---@field range number

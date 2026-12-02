@@ -1,4 +1,5 @@
 ---@class RulesetValidator
+---@field validate? fun(ruleset: Ruleset)
 local RuleEvaluator = {}
 
 ---@type table<integer, fun(rng: RNG, rule: Rule, context: GenerationContext): any>

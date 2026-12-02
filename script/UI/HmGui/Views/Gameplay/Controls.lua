@@ -185,7 +185,9 @@ Controls:addContent({
             Controls.screen = screen(Controls.groups, s)
             Controls.screenScale = s
         end
-        Controls.screen:render()
+        if Controls.screen then
+            (Controls.screen --[[@as any]]):render()
+        end
     end
 })
 

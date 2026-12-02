@@ -39,6 +39,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 --- `schema` is the version of this layout; MIGRATIONS[n] brings a save at
 --- schema n up to n + 1, so an old save is upgraded rather than refused.
 ---@class SaveGame
+---@field lastProblem string|nil
 local SaveGame = {}
 
 SaveGame.SCHEMA = 1

@@ -22,6 +22,12 @@ local function normalizeSupportedSizes(value)
 end
 
 ---@class WeaponCapacitorComponent: Component
+---@field banks table[]
+---@field banksById table<string, table>
+---@field banksByGroup table<integer, table[]>
+---@field reservations table
+---@field reservationSerial integer
+---@field policies table
 ---@overload fun(config?: table): WeaponCapacitorComponent
 local WeaponCapacitorComponent = Subclass("WeaponCapacitorComponent", Component, function(self, config)
     self:setComponentName("WeaponCapacitor")

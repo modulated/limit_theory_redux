@@ -24,6 +24,8 @@ local Component = require("Core.ECS.Component")
 ---@field targetVelX number
 ---@field targetVelY number
 ---@field targetVelZ number
+---@field warpTargetMult number|nil
+---@field warpBaseSpeed number|nil
 ---@overload fun(): AutoPilotComponent
 local AutoPilotComponent = Subclass("AutoPilotComponent", Component, function(self)
     self:setComponentName("AutoPilot")

@@ -13,6 +13,9 @@ local TurretLoadoutGenerator = require("Modules.Constructs.Managers.Generators.T
 local WeaponResolver = require("Shared.Content.WeaponResolver")
 
 ---@class ShipArmamentManager
+---@field mountDiscovery any
+---@field loadoutGenerator any
+---@field turretGenerator any
 ---@overload fun(): ShipArmamentManager
 local ShipArmamentManager = Class("ShipArmamentManager", function(self)
     self.mountDiscovery = HullMountDiscovery

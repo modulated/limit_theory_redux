@@ -17,6 +17,7 @@ local meta = {
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field color UIComponentButtonColors
 ---@field font UIComponentFont
+---@field focused boolean|(fun(): boolean)|nil
 ---@field callback function
 ---@field render fun(self: UIComponentButton) renders the button
 
@@ -32,6 +33,7 @@ local meta = {
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field color UIComponentButtonColors
 ---@field font UIComponentFont
+---@field focused boolean|(fun(): boolean)|nil
 ---@field callback function
 
 ---@class UIComponentMainMenuButtonColors

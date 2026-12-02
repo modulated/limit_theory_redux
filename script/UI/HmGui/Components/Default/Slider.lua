@@ -28,6 +28,8 @@ local meta = {
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the slider sits in its parent
 ---@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center} the title's alignment
+---@field borderWidth number|nil
+---@field borderColor Color|nil
 ---@field color UIComponentSliderColors
 ---@field font UIComponentFont
 ---@field toolTip UIComponentToolTip

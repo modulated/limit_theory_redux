@@ -36,6 +36,7 @@ local KIND_COLORS = {
     raid = { 1.00, 0.45, 0.35 }, hit = { 1.00, 0.30, 0.45 }, smuggle = { 0.80, 0.55, 1.00 },
     salvage = { 0.25, 0.90, 0.84 },
 }
+ContractBoard.KIND_COLORS = KIND_COLORS
 function ContractBoard.kindColor(kind) return KIND_COLORS[kind] or { 0.8, 0.8, 0.8 } end
 
 --- Kinds that carry goods to another station (a courier, a smuggler).

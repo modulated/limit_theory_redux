@@ -22,6 +22,7 @@ local RenderInfoOverlay = {
     frames = {}, -- ring of frame times, ms
     head = 0,
     count = 0,
+    ---@type TimeStamp|nil
     last = nil,
     info = nil, -- parsed Renderer:backendInfo()
     lines = {}, -- cached text lines { text, colorKey }

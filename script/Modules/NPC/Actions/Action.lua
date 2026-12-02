@@ -12,6 +12,7 @@
 --- `ctx` is NpcSystem itself: what the pilot can see and where it can go
 --- (hostiles, positions, the system's places, an RNG).
 ---@class NpcAction
+---@field [string] any
 local Action = Class("NpcAction", function(self) end)
 
 function Action:getName() return "Busy" end

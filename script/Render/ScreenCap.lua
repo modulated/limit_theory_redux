@@ -7,12 +7,12 @@ local function getPath(n)
     local ext = '.png'
     local month = time.month
     local day = time.dayOfMonth
-    if n < 10 then n = '0' .. n else n = tostring(n) end
-    if month < 10 then month = '0' .. month else month = tostring(month) end
-    if day < 10 then day = '0' .. day else day = tostring(day) end
+    local nStr = n < 10 and ('0' .. n) or tostring(n)
+    local monthStr = month < 10 and ('0' .. month) or tostring(month)
+    local dayStr = day < 10 and ('0' .. day) or tostring(day)
 
-    path = path .. time.year .. '-' .. month .. '-' .. day
-    path = path .. ' ' .. n .. ext
+    path = path .. time.year .. '-' .. monthStr .. '-' .. dayStr
+    path = path .. ' ' .. nStr .. ext
     return path
 end
 

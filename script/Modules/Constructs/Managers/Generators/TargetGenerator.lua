@@ -21,6 +21,9 @@ local TargetGenerator = Class("TargetGenerator", function() end)
 ---@field isKinematic boolean|nil
 ---@field collidable boolean|nil
 ---@field team string|nil
+---@field role string|nil
+---@field archetype string|nil
+---@field faction string|nil
 ---@field sizeClass string|nil
 ---@field stats ShipStats|nil
 ---@field maxHealth number|nil

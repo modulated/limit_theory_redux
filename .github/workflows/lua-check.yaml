@@ -79,16 +79,16 @@ jobs:
       - name: Run Lua static & type analysis
         shell: bash
         run: |
-          MODE="changed"
+          MODE="all"
           BASE_REF=""
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             MODE="${{ inputs.scope }}"
           elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            MODE="changed"
+            MODE="all"
             BASE_REF="${{ github.event.pull_request.base.sha }}"
           elif [ "${{ github.event_name }}" = "push" ]; then
-            MODE="changed"
+            MODE="all"
             BASE_REF="${{ github.event.before }}"
           fi
 

@@ -16,6 +16,7 @@ local meta = {
 ---@field addContent fun(self, component: UIComponent|UILayout|table)
 ---@field input fun(self: UIView)
 ---@field update fun(self: UIView, dt: integer)
+---@field open? fun(self: UIView)
 ---@field close fun(self: UIView)
 ---@field onInput fun(self: UIView)
 ---@field onUpdate fun(self: UIView, dt: integer)
@@ -25,6 +26,7 @@ local meta = {
 ---@class UIViewConstructor
 ---@field name string
 ---@field contents table
+---@field noDarken? boolean
 
 ---returns a view object
 ---@param args UIViewConstructor

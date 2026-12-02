@@ -31,16 +31,17 @@ function EventTest:onInit()
         end
     end)
 
-    Event.AddEvents({ "TestEvent" })
+    local ev = Event --[[@as any]]
+    ev.AddEvents({ "TestEvent" })
 
-    EventBus:register(Event.TestEvent, "TestEvent", FrameStage.Render)
-    EventBus:subscribe(Event.TestEvent, fakeEntity, function() Log.Debug("TestEvent") end)
+    EventBus:register(ev.TestEvent, "TestEvent", FrameStage.Render)
+    EventBus:subscribe(ev.TestEvent, fakeEntity, function() Log.Debug("TestEvent") end)
 
     for event = 0, Event.EngineEventsCount - 1 do
         EventBus:send(event, fakeEntity)
     end
 
-    EventBus:send(Event.TestEvent, fakeEntity)
+    EventBus:send(ev.TestEvent, fakeEntity)
 end
 
 function EventTest:onPreRender() end

@@ -38,7 +38,8 @@ function Application:getTitle()
 end
 
 function Application:getWindowMode()
-    return Bit.Or32(WindowMode.Shown, WindowMode.Resizable)
+    local wm = WindowMode --[[@as table]]
+    return Bit.Or32(wm.Shown, wm.Resizable)
 end
 
 function Application:onInit() end
@@ -205,9 +206,11 @@ function Application:onPreRender(data)
 
     local timeScaledDt = data:deltaTime()
 
-    if GameState.player.humanPlayer and GameState.player.humanPlayer:getRoot().update then
-        GameState.player.humanPlayer:getRoot():update(timeScaledDt)
-        GameState.render.uiCanvas:update(timeScaledDt)
+    local humanPlayer = GameState.player.humanPlayer --[[@as any]]
+    local uiCanvas = GameState.render.uiCanvas --[[@as any]]
+    if humanPlayer and humanPlayer:getRoot().update then
+        humanPlayer:getRoot():update(timeScaledDt)
+        uiCanvas:update(timeScaledDt)
     end
 
     do
@@ -496,7 +499,7 @@ function Application:handleAppInput()
     end
 
     if GameState.render.uiCanvas ~= nil then
-        GameState.render.uiCanvas:input()
+        (GameState.render.uiCanvas --[[@as any]]):input()
     end
 
     return false

@@ -29,6 +29,11 @@ local UserSettings     = require("Shared.UserSettings")
 ---@field _wasMouseCaptured boolean Internal previous mouse capture state
 ---@field lastMousePos Vec2f|nil Last mouse position
 ---@field _cursorVisible boolean Current cursor visibility
+---@field defaultYaw number
+---@field defaultPitch number
+---@field defaultHeight number
+---@field defaultFocusPoint Vec3f
+---@field defaultPlaneY number
 local RTSCameraController = Subclass("RTSCameraController", CameraController, function(self, entity, cfg)
     self:initController(entity)
 

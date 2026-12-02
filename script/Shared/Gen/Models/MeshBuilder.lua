@@ -13,6 +13,8 @@
 ---   +Y = up (dorsal)
 ---   +X = right (starboard)
 ---@class MeshBuilder
+---@field mesh Mesh
+---@field mirrorX boolean
 local MeshBuilder = {}
 MeshBuilder.__index = MeshBuilder
 

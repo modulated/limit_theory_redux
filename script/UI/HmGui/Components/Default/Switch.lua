@@ -32,6 +32,8 @@ local meta = {
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the switch sits in its parent
 ---@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Center, v: AlignVertical.Center} the title's alignment
+---@field borderWidth number|nil
+---@field borderColor Color|nil
 ---@field color UIComponentSwitchColors
 ---@field font UIComponentFont
 ---@field toolTip string
@@ -43,6 +45,7 @@ local meta = {
 ---@field text Color|nil
 ---@field background Color|nil
 ---@field highlight Color|nil
+---@field thumb Color|nil
 
 ---returns a button object
 ---@param args UIComponentSwitchConstructor

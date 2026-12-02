@@ -112,7 +112,7 @@ end
 --- NPCs pass none and get the gunship as before.
 ---@param seed integer
 ---@param faction string
----@param stats { maxHealth: number, maxShield: number, shieldRegen: number }
+---@param stats { maxHealth: number, maxShield: number, shieldRegen: number, sizeClass?: string }
 ---@param hull HullDefinition|nil
 ---@return table recipe
 function GunshipRecipe.build(seed, faction, stats, hull)

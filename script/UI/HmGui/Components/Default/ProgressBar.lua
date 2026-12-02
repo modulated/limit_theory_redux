@@ -27,6 +27,8 @@ local meta = {
 ---@field margin { marginX: number, marginY: number }|nil
 ---@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the progress bar sits in its parent
 ---@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Center, v: AlignVertical.Center} the title's alignment
+---@field borderWidth number|nil
+---@field borderColor Color|nil
 ---@field color UIComponentProgressBarColors
 ---@field font UIComponentFont
 ---@field toolTip UIComponentToolTip

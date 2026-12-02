@@ -1,6 +1,8 @@
 local Component = require("Core.ECS.Component")
 
 ---@class RigidBodyComponent: Component
+---@field addChild? fun(self: RigidBodyComponent, child: any)
+---@field removeChild? fun(self: RigidBodyComponent, child: any)
 ---@overload fun(self:RigidBodyComponent, rigidBody: RigidBody): RigidBodyComponent subclass internal
 ---@overload fun(): RigidBodyComponent subclass external
 local RigidBodyComponent = Subclass("RigidBodyComponent", Component, function(self, rigidBody)

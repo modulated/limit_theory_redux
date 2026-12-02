@@ -4,6 +4,13 @@
 ---generator's RNG stream (RNG.FromStr(canonicalKey)), which is what makes
 ---generation reproducible.
 ---@class ProceduralContentIdentity
+---@field domain string
+---@field generatorId string
+---@field generatorVersion integer
+---@field universeSeed any
+---@field contentSeed any
+---@field ordinal integer
+---@field canonicalKey string
 local ProceduralContentIdentity = {}
 
 local function requireNonEmptyString(value, label)

@@ -16,10 +16,12 @@ return {
 
 ---@class Rule
 ---@field type GenRule
+---@field name? string
 ---@field min? number
 ---@field max? number
 ---@field value? any
 ---@field values? { value: any, weight: number }[]
+---@field types? table
 ---@field fn? fun(rng: RNG, rule: Rule, context: GenerationContext): any
 ---@field parentKey? string for a ByType rule: the context key holding the type to look up (e.g. "beltType")
 ---@field condition? Condition
@@ -27,8 +29,9 @@ return {
 
 ---@class Condition
 ---@field type GenCondition
+---@field criteria? table
 ---@field ranges? { min: number, max: number, minSize?: number, maxSize?: number, minTemp?: number, maxTemp?: number, minGravity?: number, maxGravity?: number, minWidth?: number, maxWidth?: number, minDensity?: number, maxDensity?: number, minDistance?: number, maxDistance?: number, minLuminosity?: number, maxLuminosity?: number, weights?: table<integer, number>, itemWeights?: table<integer, table<string, number>>, value?: any }[]
----@field types? table<integer, { min?: number, max?: number, chance?: number, weights?: table<integer, number> }>
+---@field types? table<integer, { min?: number, max?: number, chance?: number, value?: any, weights?: table<integer, number> }>
 
 ---@class Ruleset
 ---@field name string
@@ -40,7 +43,9 @@ return {
 ---@field asteroidRings RingRules
 ---@field asteroidBelts AsteroidBeltRules
 ---@field starZoneRadius Rule
----@field overrides? { universe?: EntityOverride[], starSystem?: EntityOverride[] }
+---@field planetZoneRadius? Rule
+---@field moonZoneRadius? Rule
+---@field overrides? { universe?: EntityOverride[], starSystem?: EntityOverride[], planet?: EntityOverride[] }
 
 ---@class EntityOverride
 ---@field type string
@@ -49,24 +54,24 @@ return {
 
 ---@class StarSystemRules
 ---@field count Rule
----@field aspects { age: Rule, metallicity: Rule, stability: Rule }
+---@field aspects { age: Rule, metallicity: Rule, stability: Rule, type?: Rule }
 
 ---@class StarRules
 ---@field count Rule
----@field aspects { type: Rule, mass: Rule, luminosity: Rule }
+---@field aspects { type: Rule, mass: Rule, luminosity: Rule, position?: Rule }
 
 ---@class PlanetRules
 ---@field count Rule
----@field aspects { orbitRadius: Rule, size: Rule, type: Rule, atmosphere: Rule, asteroidRing: Rule, temperature: Rule, gravity: Rule, rotationPeriod: Rule, eccentricity: Rule, magneticField: Rule, inclination: Rule }
+---@field aspects { orbitRadius: Rule, size: Rule, type: Rule, atmosphere: Rule, asteroidRing: Rule, temperature: Rule, gravity: Rule, rotationPeriod: Rule, eccentricity: Rule, magneticField: Rule, inclination: Rule, planet?: Rule }
 
 ---@class MoonRules
 ---@field count Rule
----@field aspects { size: Rule, type: Rule, orbitalRadius: Rule, inclination: Rule }
+---@field aspects { size: Rule, type: Rule, orbitalRadius: Rule, orbitRadius?: Rule, inclination: Rule }
 
 ---@class RingRules
 ---@field count Rule
----@field aspects { composition: Rule, thickness: Rule }
+---@field aspects { composition: Rule, thickness: Rule, type?: Rule, density?: Rule, width?: Rule, orbitRadius?: Rule, inclination?: Rule }
 
 ---@class AsteroidBeltRules
 ---@field count Rule
----@field aspects { density: Rule, composition: Rule, width: Rule }
+---@field aspects { density: Rule, composition: Rule, width: Rule, type?: Rule, orbitRadius?: Rule, inclination?: Rule }

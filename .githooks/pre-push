@@ -47,15 +47,8 @@ if echo "$CHANGED_FILES" | grep -qE '^script/.*\.lua$'; then
         echo "$CHANGED_FILES" | grep -E '^script/.*\.lua$' | xargs -r stylua --check
     fi
 
-    echo "==> [pre-push] Running full-repo luacheck..."
-    luacheck script --config .luacheckrc --no-color --codes
-
-    echo "==> [pre-push] Running Lua static & type analysis (luacheck + lua-language-server)..."
-    if [ -n "$BASE_REF" ]; then
-        "$PY_BIN" tools/ci/lua_check.py --mode changed --base-ref "$BASE_REF" --checklevel Warning
-    else
-        "$PY_BIN" tools/ci/lua_check.py --mode changed --checklevel Warning
-    fi
+    echo "==> [pre-push] Running full-repo Lua static & type analysis (luacheck + lua-language-server)..."
+    "$PY_BIN" tools/ci/lua_check.py --mode all --checklevel Warning
 fi
 
 echo "==> [pre-push] All checks passed."

@@ -8,6 +8,17 @@
 ---callbacks, which must run ProjectileSystem/BeamSystem afterwards (tick
 ---order is owned by the host state; see AIWeaponSystem.lua).
 ---@class WeaponSystem
+---@field buildTargetSurface fun(self: WeaponSystem, ...): any
+---@field chooseBestTarget fun(self: WeaponSystem, ...): any
+---@field selectNearestTarget fun(self: WeaponSystem, ...): any
+---@field selectPriorityTarget fun(self: WeaponSystem, ...): any
+---@field selectFireMode fun(self: WeaponSystem, ...): any
+---@field releaseStateCapacitorReservation fun(self: WeaponSystem, ...): any
+---@field sampleTargetPoint fun(self: WeaponSystem, ...): any
+---@field targetPointToWorld fun(self: WeaponSystem, ...): any
+---@field applyAccuracy fun(self: WeaponSystem, ...): any
+---@field aimTurret fun(self: WeaponSystem, ...): any
+---@field update fun(self: WeaponSystem, ...): any
 ---@overload fun(): WeaponSystem
 local WeaponSystem = Class("WeaponSystem", function() end)
 

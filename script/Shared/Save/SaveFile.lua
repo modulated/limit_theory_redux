@@ -319,7 +319,7 @@ local function readBest(path, unpack)
     local missing = not SaveFile.exists(path)
     local firstProblem = nil
     for _, c in ipairs(candidates(path)) do
-        if not c.onlyIfMissing or missing then
+        if not (c --[[@as table]]).onlyIfMissing or missing then
             local bytes = readAll(c.path)
             if bytes then
                 local a, b = unpack(bytes)

@@ -1,4 +1,9 @@
 
+---@class Joint
+---@field pos Vec3d
+---@field dir Vec3d
+---@field up Vec3d
+---@field scale Vec3d
 local Joint = {}
 Joint.__index = Joint
 

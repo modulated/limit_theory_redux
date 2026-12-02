@@ -1,5 +1,6 @@
 -- General Purpose Component Object
 ---@class Component
+---@field onDestroy? fun(self: Component, entityId?: EntityId)
 local Component = Class("Component", function(self)
     ---@cast self Component
     self:addGuid()

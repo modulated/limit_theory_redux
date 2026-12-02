@@ -73,7 +73,7 @@ end
 
 function mt.__index:foreach(fn)
     for i = 1, #self do
-        local objs = self:get(i)
+        local objs = self:get(i) --[[@as any]]
         for j = 1, #objs do fn(objs:get(j)) end
     end
 end

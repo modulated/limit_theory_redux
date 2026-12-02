@@ -6,6 +6,10 @@ local SpatialComponents = require("Modules.Spatial.Components")
 --- applies velocity matching so the ship drifts with orbiting bodies,
 --- and reports zone type for travel drive speed limiting.
 ---@class GravityWellSystem
+---@field zones table[]
+---@field currentZone table|nil
+---@field currentZoneType string
+---@field prevBodyPositions table
 ---@overload fun(): GravityWellSystem
 local GravityWellSystem = Class("GravityWellSystem", function(self)
     self.zones = {}           -- collected zones: { entity, parentEntity, parentName, zoneType, radius }

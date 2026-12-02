@@ -604,8 +604,11 @@ function Meridian:defaultShipSpawn()
         local radius = planet:get(PhysicsComponents.Transform):getScale()
         local sx, sy, sz = 0, 0, 0
         if self.starEntity then
-            local p = self.starEntity:get(PhysicsComponents.Transform):getPos()
-            sx, sy, sz = p.x, p.y, p.z
+            local t = self.starEntity:get(PhysicsComponents.Transform) --[[@as TransformComponent|nil]]
+            if t then
+                local p = t:getPos()
+                sx, sy, sz = p.x, p.y, p.z
+            end
         end
         local nx, ny, nz = planetPos.x - sx, planetPos.y - sy, planetPos.z - sz
         local len = math.sqrt(nx * nx + ny * ny + nz * nz)

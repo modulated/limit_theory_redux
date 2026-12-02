@@ -13,6 +13,7 @@ local Fittings = require("Shared.Registries.Fittings")
 ---@field moduleSlots integer
 ---@field stats table
 ---@field base table|nil
+---@field baseCargoMass number|nil
 ---@field hullClass string|nil
 ---@overload fun(self: LoadoutComponent, moduleSlots: integer|nil): LoadoutComponent subclass internal
 ---@overload fun(moduleSlots: integer|nil): LoadoutComponent subclass external

@@ -33,6 +33,7 @@ local PlayerStations = {
 ---@class PlayerStation
 ---@field id integer
 ---@field kind string a key of Config.game.outposts.kinds
+---@field defense? { hull?: number, shield?: number, destroyed?: boolean }
 ---@field name string
 ---@field systemId integer
 ---@field anchorId string the slot it was deployed at ("o:2:3", "b:1:5")

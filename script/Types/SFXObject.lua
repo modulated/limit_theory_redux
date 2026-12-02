@@ -1,6 +1,11 @@
 local SoundManager = require('Shared.Audio.SoundManager')
 
 ---@class SFXObject
+---@field name string
+---@field path string
+---@field sound Sound
+---@field volume number
+---@field last_created TimeStamp
 local SFXObject = {}
 SFXObject.__index = SFXObject
 

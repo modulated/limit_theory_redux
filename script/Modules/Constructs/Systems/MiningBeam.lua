@@ -14,6 +14,8 @@ local ffi = require("ffi")
 --- One entity while it runs (a render fn and the light), gone when it stops.
 --- Looks only: what is cut and when is Meridian:updateMining's.
 ---@class MiningBeam
+---@field entity Entity|nil
+---@field state table|nil
 local MiningBeam = {
     entity = nil,
     state = nil,

@@ -49,7 +49,8 @@ end
 
 -- TODO : Engine-level _ref trickery to save LuaJIT from itself
 function TypeT:dynamicCast(x)
-    return ffi.cast(byID[ffi.cast(self.ptrName, x).tid].ptrName, x)
+    local ptr = ffi.cast(self.ptrName, x) --[[@as any]]
+    return ffi.cast(byID[ptr.tid].ptrName, x)
 end
 
 function TypeT:ensureMeta()

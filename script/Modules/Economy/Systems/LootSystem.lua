@@ -17,6 +17,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local LootSystem = {
     ---@type table[] { entity, body, contents = { {id, units} }, age, warnedAt }
     canisters = {},
+    ---@type Physics|nil
     world = nil,
     count = 0,
 }

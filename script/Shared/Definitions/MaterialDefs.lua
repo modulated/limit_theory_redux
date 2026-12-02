@@ -164,7 +164,7 @@ MaterialType {
     defaults = { effectScale = 1.5 }, -- inflation distance along normals
     -- drawUser[0].x: time, .y: intensity, .z: driveSpeed
     perDraw  = function(_, user)
-        local TDS = require("Modules.Constructs.Systems.TravelDriveSystem")
+        local TDS = require("Modules.Constructs.Systems.TravelDriveSystem") --[[@as any]]
         user[0].x = Engine:getTime()
 
         local intensity = 0

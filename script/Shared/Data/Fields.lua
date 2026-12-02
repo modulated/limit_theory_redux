@@ -9,6 +9,9 @@ local Toml = require("Shared.Data.Toml")
 --- Unknown fields are an error too, so a misspelt key ("enrgy_density") is
 --- caught rather than silently ignored.
 ---@class Fields
+---@field entry table
+---@field kind string
+---@field known table<string, boolean>
 local Fields = {}
 Fields.__index = Fields
 

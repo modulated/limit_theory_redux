@@ -68,6 +68,7 @@
 ---@field public view fun(self: Tex2D, opts?: TexViewOpts): TexView
 ---@field public save fun(self: Tex2D, path: string)
 ---@field public clear fun(self: Tex2D, r: number, g: number, b: number, a: number)
+---@field public copyFrom fun(self: Tex2D, src: Tex2D)
 ---@field public deepClone fun(self: Tex2D): Tex2D
 ---@field public genMipmap fun(self: Tex2D)
 ---@field public getDataBytes fun(self: Tex2D, pf: PixelFormat, df: DataFormat): Bytes
@@ -255,3 +256,44 @@
 ---@field public addTransform fun(self: SceneList): any
 ---@field public addItem fun(self: SceneList, transform: integer, mesh: Mesh, material: Material, entity?: Entity): integer
 ---@field public submit fun(self: SceneList, pass: RenderPass, blend: BlendMode, cull?: boolean)
+
+--------------------------------------------------------------------------------
+-- FFI struct fields & legacy/ext methods not in generated meta
+
+---@class Matrix
+---@field public m number[]
+
+---@class ReadbackTicket
+---@field public free fun(self: ReadbackTicket)
+
+---@class BoxMesh
+---@field public free fun(self: BoxMesh)
+
+---@class TimeStamp
+---@field public getElapsed fun(self: TimeStamp): number
+
+---@class Sound
+---@field public set3DPos fun(self: Sound, pos: Vec3f, vel?: Vec3f)
+
+---@class WindowMode
+---@field public Resizable integer
+---@field public Shown integer
+
+---@class Time
+---@field public year integer
+---@field public month integer
+---@field public dayOfMonth integer
+
+---@class string
+---@field public beginsWith fun(self: string, prefix: string): boolean
+---@field public split fun(self: string, sep?: string): string[]
+
+---@class RayCastResult
+---@field public body RigidBody|nil
+
+---@class HmGui
+---@field public button fun(self: HmGui, label: string): boolean
+---@field public checkbox fun(self: HmGui, label: string, value: boolean): boolean
+
+---@class Renderer
+---@field public updateCameraUbo fun(self: Renderer, mView: Matrix, mProj: Matrix, ex: number, ey: number, ez: number, sx: number, sy: number, sz: number)

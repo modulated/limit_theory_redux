@@ -1,6 +1,11 @@
 local SoundManager = require('Shared.Audio.SoundManager')
 
 ---@class MusicObject
+---@field name string
+---@field path string
+---@field sound Sound
+---@field volume number
+---@field instance SoundInstance|nil
 local MusicObject = {}
 MusicObject.__index = MusicObject
 

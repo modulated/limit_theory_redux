@@ -22,6 +22,7 @@ local Sfx                 = require("Shared.Audio.Sfx")
 
 local MeridianSensors = {
     managedByScenario = false,
+    ---@type any
     hud = nil,
     lastPicture = nil,
     syncTimer = 0,
@@ -79,9 +80,10 @@ local function standingFor(game, faction)
     if not faction then return "neutral" end
     if faction == Factions.Player then return "owned" end
     if game.isHostileFaction and game:isHostileFaction(faction) then return "hostile" end
-    if Factions.areHostile and Factions.areHostile(Factions.Player, faction) then return "hostile" end
-    if Factions.standing then
-        local rep = Factions.standing(faction)
+    local factions = Factions --[[@as table]]
+    if factions.areHostile and factions.areHostile(Factions.Player, faction) then return "hostile" end
+    if factions.standing then
+        local rep = factions.standing(faction)
         if rep and rep >= 0.25 then return "friendly" end
     end
     return "neutral"

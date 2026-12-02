@@ -23,6 +23,7 @@ local ShipFraming             = require("Modules.Cameras.ShipFraming")
 ---@field public controllers table<integer, any>
 ---@field public cameraEntities table<integer, Entity>
 ---@field public pilotingModes table<integer, boolean>
+---@field public dead boolean|nil
 ---@field public cycleModes integer[]
 ---@field public shipOrbitDistances table
 ---@field public orbitTarget Entity|nil

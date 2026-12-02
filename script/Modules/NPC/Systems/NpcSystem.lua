@@ -27,6 +27,16 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 --- It is also the pilots' view of the world (`ctx` in the actions): the
 --- system's places, the ships around, an RNG.
 ---@class NpcSystem
+---@field game table
+---@field records table[]
+---@field places table
+---@field rng RNG
+---@field player table|nil
+---@field playerHidden boolean
+---@field playerDetection number
+---@field spawnCount integer
+---@field mining table
+---@field byEntity table<Entity, table>
 ---@overload fun(game: table): NpcSystem
 local NpcSystem = Class("NpcSystem", function(self, game)
     self.game = game

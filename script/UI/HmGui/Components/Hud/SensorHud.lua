@@ -70,6 +70,9 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 ---@field visible boolean|(fun(): boolean)|nil
 ---@field scale number|(fun(): number)|nil sizes relative to 1080p; default window height / 1080
 ---@field focusKey string|nil the focus key's name, shown on the button beside the radar; nil: no button
+---@field radarOffsetY number|nil
+---@field focusedRadarOffsetY number|nil
+---@field showTargetPanel boolean|nil
 
 local DEG = math.pi / 180
 

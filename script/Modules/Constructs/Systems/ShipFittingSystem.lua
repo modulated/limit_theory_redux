@@ -145,7 +145,7 @@ function ShipFittingSystem:apply(ship)
             mount.turret.weaponId = def.weaponId
             mount.turret.weaponRef = nil
         end
-        if canRender and mount.entity and mount.entity:isValid() then
+        if canRender and RenderComp and WeaponRegistry and WeaponModels and mount.entity and mount.entity:isValid() then
             local rend = mount.entity:get(RenderComp)
             local turret = mount.turret
             if rend and turret then
