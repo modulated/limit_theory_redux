@@ -49,60 +49,81 @@ local function pickTradeRoute(_npc, ctx, docks)
     local Economy = require("Modules.Economy.Components")
 
     local candidates = {}
-    for _, srcDock in ipairs(docks) do
-        local src = srcDock.entity
-        if src and src:isValid() and not srcDock.outpost and not srcDock.hideout then
-            for _, row in ipairs(StationTradeSystem:listing(src)) do
-                local id = row.item.id
-                local target = StationTradeSystem:targetStock(src, id)
-                -- Only haul out of a station that actually has spare stock
-                if row.units >= 2 and target > 0 and row.units >= target * 0.30 and row.value > 0 then
-                    local srcPrice = row.value
-                    for _, dstDock in ipairs(docks) do
-                        local dst = dstDock.entity
-                        if dstDock ~= srcDock and dst and dst:isValid() and not dstDock.hideout then
-                            local dstPrice, urgent, maxUnits = nil, 0, nil
-                            if dstDock.outpost then
-                                local demand = MarketSystem:playerDemand(dst, id, srcPrice * 1.05)
-                                if demand >= 1 then
-                                    dstPrice = srcPrice * 1.25
-                                    maxUnits = demand
-                                    urgent = 0.20
-                                end
-                            elseif StationTradeSystem:trades(dst, id) then
-                                dstPrice = StationTradeSystem:basePrice(dst, id)
-                                local wanted = Attrition and Attrition:wanted(dst, id) or 0
-                                if wanted > 0 then
-                                    urgent = 0.65
-                                    maxUnits = wanted
-                                else
-                                    local dstTarget = StationTradeSystem:targetStock(dst, id)
-                                    local dstStock = dst:get(Economy.Stock)
-                                    local dstHeld = dstStock and dstStock:count(id) or 0
-                                    if dstHeld < dstTarget * 0.65 then
-                                        urgent = 0.20
-                                        maxUnits = math.max(1, math.floor(dstTarget - dstHeld))
-                                    end
-                                end
-                            end
-                            if dstPrice then
-                                local margin = (dstPrice - srcPrice) / math.max(1, srcPrice)
-                                local score = margin + urgent
-                                if score >= 0.10 then
-                                    candidates[#candidates + 1] = {
-                                        srcDock = srcDock,
-                                        dstDock = dstDock,
-                                        id = id,
-                                        name = row.item.displayName or "cargo",
-                                        srcPrice = srcPrice,
-                                        srcUnits = row.units,
-                                        maxUnits = maxUnits,
-                                        score = score,
-                                    }
-                                end
-                            end
+
+    local function considerDestinations(srcDock, id, itemName, srcPrice, srcUnits, fromOrderBook)
+        for _, dstDock in ipairs(docks) do
+            local dst = dstDock.entity
+            if dstDock ~= srcDock and dst and dst:isValid() and not dstDock.hideout then
+                local dstPrice, urgent, maxUnits = nil, 0, nil
+
+                -- Check player buy orders on ANY station or outpost first
+                local demand, bestBid = MarketSystem:playerBestBid(dst, id, srcPrice * 1.05)
+                if demand >= 1 and bestBid then
+                    dstPrice = bestBid
+                    maxUnits = demand
+                    urgent = 0.25
+                end
+
+                -- Otherwise (or if station pays even more / has urgent shortage), check NPC station trade
+                if not dstDock.outpost and StationTradeSystem:trades(dst, id) then
+                    local stPrice = StationTradeSystem:basePrice(dst, id)
+                    local stUrgent, stMax = 0, nil
+                    local wanted = Attrition and Attrition:wanted(dst, id) or 0
+                    if wanted > 0 then
+                        stUrgent = 0.65
+                        stMax = wanted
+                    else
+                        local dstTarget = StationTradeSystem:targetStock(dst, id)
+                        local dstStock = dst:get(Economy.Stock)
+                        local dstHeld = dstStock and dstStock:count(id) or 0
+                        if dstHeld < dstTarget * 0.65 then
+                            stUrgent = 0.20
+                            stMax = math.max(1, math.floor(dstTarget - dstHeld))
                         end
                     end
+                    if not dstPrice or (stPrice + stUrgent * srcPrice) > (dstPrice + urgent * srcPrice) then
+                        dstPrice, urgent, maxUnits = stPrice, stUrgent, stMax
+                    end
+                end
+
+                if dstPrice then
+                    local margin = (dstPrice - srcPrice) / math.max(1, srcPrice)
+                    local score = margin + urgent + (fromOrderBook and 0.15 or 0)
+                    if score >= 0.10 then
+                        candidates[#candidates + 1] = {
+                            srcDock = srcDock,
+                            dstDock = dstDock,
+                            id = id,
+                            name = itemName or "cargo",
+                            srcPrice = srcPrice,
+                            srcUnits = srcUnits,
+                            maxUnits = maxUnits,
+                            fromOrderBook = fromOrderBook,
+                            score = score,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    for _, srcDock in ipairs(docks) do
+        local src = srcDock.entity
+        if src and src:isValid() and not srcDock.hideout then
+            -- 1. NPC station surplus stock
+            if not srcDock.outpost then
+                for _, row in ipairs(StationTradeSystem:listing(src)) do
+                    local id = row.item.id
+                    local target = StationTradeSystem:targetStock(src, id)
+                    if row.units >= 2 and target > 0 and row.units >= target * 0.30 and row.value > 0 then
+                        considerDestinations(srcDock, id, row.item.displayName, row.value, row.units, false)
+                    end
+                end
+            end
+            -- 2. Player sell listings on any station or outpost order book
+            if srcDock.key then
+                for _, listing in ipairs(MarketSystem:playerListings(src)) do
+                    considerDestinations(srcDock, listing.itemId, listing.name, listing.price, listing.units, true)
                 end
             end
         end
@@ -115,12 +136,20 @@ local function pickTradeRoute(_npc, ctx, docks)
     local pick = candidates[ctx.rng:getInt(1, topN)]
     local budget = ctx.rng:getUniformRange(2500, 6500)
     local affordable = math.max(1, math.floor(budget / math.max(1, pick.srcPrice)))
-    local spare = math.max(1, math.floor(pick.srcUnits * 0.35))
+    local spare = pick.fromOrderBook and pick.srcUnits or math.max(1, math.floor(pick.srcUnits * 0.35))
     local qty = math.min(affordable, spare)
     if pick.maxUnits then qty = math.min(qty, math.max(1, pick.maxUnits)) end
     qty = math.max(1, qty)
     return {
-        { dock = pick.srcDock, load = { id = pick.id, units = qty } },
+        {
+            dock = pick.srcDock,
+            load = {
+                id = pick.id,
+                units = qty,
+                fromOrderBook = pick.fromOrderBook,
+                maxPrice = pick.fromOrderBook and math.ceil(pick.srcPrice * 1.05) or nil,
+            },
+        },
         { dock = pick.dstDock, deliver = { id = pick.id, units = qty } },
     }, "Hauling " .. pick.name
 end

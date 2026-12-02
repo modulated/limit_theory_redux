@@ -3,9 +3,14 @@
 -- flight: stays completely hidden when nothing is targeted, and matches the
 -- dark glass + 1 px cyan-slate aesthetic of StatusPanel and OverviewPanel.
 
-local SensorModel     = require("Modules.Sensors.SensorModel")
-local SensorText      = require("Modules.Sensors.SensorText")
-local MeridianSensors = require("Modules.Sensors.MeridianSensors")
+local SensorModel       = require("Modules.Sensors.SensorModel")
+local SensorText        = require("Modules.Sensors.SensorText")
+local MeridianSensors   = require("Modules.Sensors.MeridianSensors")
+local Hologram          = require("Render.Hologram")
+local HologramStyle     = require("UI.HmGui.Styles.HologramStyle")
+local CoreComponents    = require("Modules.Core.Components")
+local PhysicsComponents = require("Modules.Physics.Components")
+local RenderComp        = require("Modules.Rendering.Components").Render
 
 local TargetSensorPanel = {}
 
@@ -152,6 +157,149 @@ local function formatMw(mw)
     return string.format("%.1f MW", mw)
 end
 
+local HOLO_BOX_H = 124
+local HOLO_SIZE  = 112
+local HOLO_BG    = Color(0.015, 0.03, 0.06, 0.86)
+
+local Holo = {
+    views = {
+        ship = { view = "side", faceGain = 0.45, edgeGain = 0.72, edgeAngle = 40 },
+        station = { view = "quarter", faceGain = 0.40, edgeGain = 0.75, edgeAngle = 40 },
+    },
+    turnRate = 2.0,
+    flash = 0.30,
+    meshLists = setmetatable({}, { __mode = "k" }),
+    state = nil,
+}
+
+local function meshesOf(o)
+    local entity = o.entity
+    if not entity or not entity:isValid() then return nil end
+    local rend = entity:get(RenderComp)
+    local list = rend and rend:getMeshes()
+    if not list or #list == 0 then return nil end
+    local meshes = Holo.meshLists[list]
+    if not meshes then
+        meshes = {}
+        for i, entry in ipairs(list) do meshes[i] = entry.mesh end
+        Holo.meshLists[list] = meshes
+    end
+    return meshes
+end
+
+local function attitudeOf(o, frame)
+    local rbCmp = frame and o.entity and o.entity:isValid() and o.entity:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    if not rb then return nil end
+    local q = rb:getRot()
+    local theirs = { q:getRight(), q:getUp(), q:getForward() }
+    local ours = { frame.right, frame.up, frame.forward }
+    local m = {}
+    for i = 1, 3 do
+        for j = 1, 3 do
+            local sign = (i == 3) ~= (j == 3) and -1 or 1
+            local a, b = ours[i], theirs[j]
+            m[(i - 1) * 3 + j] = sign * (a.x * b.x + a.y * b.y + a.z * b.z)
+        end
+    end
+    return m
+end
+
+local function partway(m, t)
+    if not m or t <= 0.001 then return nil end
+    if t >= 0.999 then return m end
+    local w, x, y, z
+    local trace = m[1] + m[5] + m[9]
+    if trace > 0 then
+        local k = math.sqrt(trace + 1) * 2
+        w, x, y, z = 0.25 * k, (m[8] - m[6]) / k, (m[3] - m[7]) / k, (m[4] - m[2]) / k
+    elseif m[1] > m[5] and m[1] > m[9] then
+        local k = math.sqrt(1 + m[1] - m[5] - m[9]) * 2
+        w, x, y, z = (m[8] - m[6]) / k, 0.25 * k, (m[2] + m[4]) / k, (m[3] + m[7]) / k
+    elseif m[5] > m[9] then
+        local k = math.sqrt(1 + m[5] - m[1] - m[9]) * 2
+        w, x, y, z = (m[3] - m[7]) / k, (m[2] + m[4]) / k, 0.25 * k, (m[6] + m[8]) / k
+    else
+        local k = math.sqrt(1 + m[9] - m[1] - m[5]) * 2
+        w, x, y, z = (m[4] - m[2]) / k, (m[3] + m[7]) / k, (m[6] + m[8]) / k, 0.25 * k
+    end
+    if w < 0 then w, x, y, z = -w, -x, -y, -z end
+    w, x, y, z = 1 + (w - 1) * t, x * t, y * t, z * t
+    local len = math.sqrt(w * w + x * x + y * y + z * z)
+    w, x, y, z = w / len, x / len, y / len, z / len
+    return {
+        1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y),
+        2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x),
+        2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y),
+    }
+end
+
+local function drawTargetHologram(o, frame, read, ghost, stale, s, accent)
+    local view = o.kind == "station" and Holo.views.station
+        or (o.kind == "ship" or o.kind == "wreck") and Holo.views.ship
+    local meshes = view and meshesOf(o)
+    if not view or not meshes then return end
+    ---@cast view HologramView
+
+    local now = Engine and Engine.getTime and Engine:getTime() or 0
+    local st = Holo.state
+    if not st or st.object ~= o then
+        st = {
+            object = o,
+            holo = st and st.holo or Hologram.Create(),
+            turned = 0,
+            at = now,
+            hitAt = -math.huge,
+        }
+        Holo.state = st
+    end
+    local dt = math.max(0, math.min(0.25, now - st.at))
+    st.at = now
+
+    local health = o.entity and o.entity:isValid() and o.entity:get(CoreComponents.Health)
+    local hull = o.hull
+    if hull == nil then
+        hull = health and health:getCurrentHealth() / math.max(1e-6, health:getMaxHealth()) or 1
+    end
+    if st.hull and hull < st.hull - 1e-4 then st.hitAt = now end
+    st.hull = hull
+
+    if view == Holo.views.ship then
+        if read >= 4 and not stale then st.attitude = attitudeOf(o, frame) end
+        local want = (read >= 4 and st.attitude) and 1 or 0
+        local step = dt * Holo.turnRate
+        st.turned = want > st.turned and math.min(want, st.turned + step) or math.max(want, st.turned - step)
+        local eased = st.turned * st.turned * (3 - 2 * st.turned)
+        view.rotation = partway(st.attitude, eased)
+    end
+
+    local band = (ghost or o.kind == "wreck") and HologramStyle.bands.grey or HologramStyle.band(hull)
+    local hit = math.max(0, 1 - (now - st.hitAt) / Holo.flash) ^ 2 * 0.8
+    view.rim, view.fill = band.rim, band.fill
+    view.flash, view.burst = hit, hit * 0.7
+    view.brightness = ghost and 0.50 or stale and 0.72 or read >= 4 and 1.0 or 0.90
+    view.time, view.pixelScale = now, s
+
+    if not st.holo:draw(meshes, HOLO_SIZE * s, view) then return end
+
+    Gui:beginStackContainer()
+    Gui:setFixedSize(INNER, HOLO_BOX_H)
+    Gui:setBackgroundColor(HOLO_BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(withAlpha(accent, ghost and 0.22 or 0.34))
+    Gui:setClipping(true)
+
+    -- Live shield field + arc around the target hologram
+    if o.shield ~= nil then
+        HologramStyle.shieldRing(INNER * 0.5, HOLO_BOX_H * 0.5, HOLO_SIZE * 0.48, o.shield, 1)
+    end
+
+    Gui:image(st.holo:texture())
+    Gui:setFixedSize(HOLO_SIZE, HOLO_SIZE)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:endContainer()
+end
+
 function TargetSensorPanel.render()
     local game = Meridian
     if not (game and game.playerShip and game.playerShip:isValid())
@@ -257,8 +405,9 @@ function TargetSensorPanel.render()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:endContainer()
 
-    -- Live telemetry at T3+ (Shield, Hull, Power & Activity)
+    -- Live telemetry at T3+ (3D Hologram, Shield, Hull, Power & Activity)
     if read >= 3 then
+        drawTargetHologram(o, picture.frame, read, ghost, stale, s, accent)
         if o.shield ~= nil then
             drawBar("SHD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
         end

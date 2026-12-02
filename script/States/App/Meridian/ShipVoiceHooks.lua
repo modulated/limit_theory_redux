@@ -148,9 +148,12 @@ return function(Meridian, D)
 
         -- 4. Warp / Travel Drive transitions
         if driveState ~= st.driveState then
+            local Sfx = require("Shared.Audio.Sfx")
             if driveState == "charging" then
+                Sfx.play("warp_charge", 0.72, 0.5)
                 ShipVoice.play("warp_drive_charging")
             elseif driveState == "active" then
+                Sfx.play("warp_engage", 0.88, 0.5)
                 ShipVoice.play("warp_drive_active")
             elseif st.driveState == "active" and (driveState == "decelerating" or driveState == "idle") then
                 ShipVoice.play("warp_drive_disengaged")

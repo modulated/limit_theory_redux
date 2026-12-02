@@ -69,4 +69,67 @@ function Sfx.playExplosion(pos, sizeClass)
     Sfx.play(kind, math.min(1.4, gain), 0.10)
 end
 
+local WEAPON_MIN_GAP = {
+    weapon_laser   = 0.065,
+    weapon_cannon  = 0.055,
+    weapon_plasma  = 0.075,
+    weapon_railgun = 0.095,
+    weapon_missile = 0.120,
+}
+
+--- Classify a weapon definition into one of the procedural weapon-fire SFX kinds.
+---@param weapon table|nil
+---@return string
+local function classifyWeapon(weapon)
+    if not weapon then return "weapon_cannon" end
+    local eff = weapon.effect
+    if eff and eff.kind == Enums.Weapon.Effect.Beam then
+        return "weapon_laser"
+    end
+    if eff and eff.archetype == "missile" then
+        return "weapon_missile"
+    end
+    local role = weapon.combatRole
+    if role and role == Enums.Weapon.CombatRole.Missile then
+        return "weapon_missile"
+    end
+    local tag = string.lower(tostring(weapon.id or weapon.name or weapon.displayName or ""))
+    if tag:find("missile") or tag:find("torpedo") or tag:find("rocket") then
+        return "weapon_missile"
+    elseif tag:find("rail") or tag:find("gauss") or tag:find("lance") or tag:find("artillery") then
+        return "weapon_railgun"
+    elseif tag:find("plasma") or tag:find("ion") or tag:find("blaster") or tag:find("pulse") then
+        return "weapon_plasma"
+    elseif tag:find("laser") or tag:find("beam") then
+        return "weapon_laser"
+    end
+    if role and (role == Enums.Weapon.CombatRole.Heavy or role == Enums.Weapon.CombatRole.CapitalHeavy) then
+        return "weapon_railgun"
+    end
+    return "weapon_cannon"
+end
+
+--- Play a distance-attenuated weapon fire sound effect.
+---@param pos table|nil world muzzle position with x, y, z fields
+---@param weapon table|nil weapon definition
+---@param isPlayer boolean|nil true when fired by the player's own ship
+function Sfx.playWeaponFire(pos, weapon, isPlayer)
+    local kind = classifyWeapon(weapon)
+    local baseGain = isPlayer and 0.62 or 0.42
+    local atten = 1.0
+    if not isPlayer and pos then
+        local CameraManager = require("Modules.Cameras.Managers.CameraManager")
+        local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
+        if eye then
+            local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            if dist > 45.0 then return end
+            atten = 1.0 / (1.0 + (dist / 10.0) ^ 1.5)
+        end
+    end
+    local gain = baseGain * atten
+    if gain < 0.05 then return end
+    Sfx.play(kind, gain, WEAPON_MIN_GAP[kind] or 0.06)
+end
+
 return Sfx

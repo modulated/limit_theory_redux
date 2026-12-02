@@ -458,6 +458,9 @@ function WeaponBattery:spawnBeam(mount, solution, weapon, shotSerial)
         lightRadius = presentation and presentation.lightRadius,
         lightIntensity = presentation and presentation.lightIntensity,
     })
+    local Sfx = require("Shared.Audio.Sfx")
+    local isPlayer = Meridian and self.ship == Meridian.playerShip
+    Sfx.playWeaponFire(mount.body and mount.body:getPos(), weapon, isPlayer)
 end
 
 ---How fast a mount is moving: the ship's velocity (the turret bodies are
@@ -555,6 +558,9 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
         pulseTailLength = visual.tailLength,
         shaderKey = projectile.shaderKey or (projectile.archetype == "missile" and "missile"),
     })
+    local Sfx = require("Shared.Audio.Sfx")
+    local isPlayer = Meridian and self.ship == Meridian.playerShip
+    Sfx.playWeaponFire(sourcePosition, weapon, isPlayer)
 end
 
 ---BeamSystem callback: a beam ended.

@@ -44,28 +44,41 @@ function LoadCargo:getName() return "Loading cargo" end
 function LoadCargo:onUpdate(npc, _ctx, _dt)
     local dock, order = self.dock, self.order
     if dock and order and dock.entity and dock.entity:isValid() and npc.pilot.docked == dock then
-        local Economy = require("Modules.Economy.Components")
         local Manifests = require("Modules.Economy.Managers.Manifests")
-        local stockCmp = dock.entity:get(Economy.Stock)
-        if stockCmp then
-            local available = stockCmp:count(order.id)
-            local take = math.min(available, order.units)
-            if take > 0 then
-                local removed = stockCmp:remove(order.id, take)
-                if removed > 0 then
-                    npc.manifest = npc.manifest or {}
-                    Manifests.merge(npc.manifest, { { id = order.id, units = removed } })
-                    dock.entity.marketRefreshedAt = nil
-                    Log.Debug("NPC: %s loaded %d x item %d at %s",
-                        npc.label, removed, order.id, dock.label or "station")
+        local loaded = 0
+        if order.fromOrderBook and dock.key then
+            local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+            local bought, spent = MarketSystem:npcBuyItem(
+                dock.entity, dock.key, order.id, order.units, order.maxPrice or 0)
+            loaded = bought
+            if bought > 0 then
+                Log.Debug("NPC: %s bought %d x item %d for %d from player order at %s",
+                    npc.label, bought, order.id, spent, dock.label or "station")
+            end
+        else
+            local Economy = require("Modules.Economy.Components")
+            local stockCmp = dock.entity:get(Economy.Stock)
+            if stockCmp then
+                local available = stockCmp:count(order.id)
+                local take = math.min(available, order.units)
+                if take > 0 then
+                    loaded = stockCmp:remove(order.id, take)
                 end
             end
+        end
+        if loaded > 0 then
+            npc.manifest = npc.manifest or {}
+            Manifests.merge(npc.manifest, { { id = order.id, units = loaded } })
+            dock.entity.marketRefreshedAt = nil
+            Log.Debug("NPC: %s loaded %d x item %d at %s",
+                npc.label, loaded, order.id, dock.label or "station")
         end
     end
     self:finish(npc)
 end
 
---- Deliver real cargo from the hauler's manifest into the destination station.
+--- Deliver real cargo from the hauler's manifest into the destination station,
+--- filling active player buy orders on the station's order book first.
 ---@class NpcDeliverCargo: NpcAction
 local DeliverCargo = Subclass("NpcDeliverCargo", Action, function(self, dock, order)
     self.dock = dock
@@ -81,11 +94,14 @@ function DeliverCargo:onUpdate(npc, _ctx, _dt)
             local stack = npc.manifest[i]
             if stack.id == order.id and stack.units > 0 then
                 local qty = math.min(stack.units, order.units)
-                local delivered
-                if dock.outpost then
-                    delivered = MarketSystem:npcSell(dock.entity, dock.key, stack.id, qty)
-                else
-                    delivered = StationTradeSystem:deliver(dock.entity, stack.id, qty)
+                local delivered = 0
+                if dock.key then
+                    local soldToPlayer = MarketSystem:npcSell(dock.entity, dock.key, stack.id, qty)
+                    delivered = delivered + soldToPlayer
+                end
+                local rem = qty - delivered
+                if rem > 0 and not dock.outpost then
+                    delivered = delivered + StationTradeSystem:deliver(dock.entity, stack.id, rem)
                 end
                 if delivered > 0 then
                     stack.units = stack.units - delivered

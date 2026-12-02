@@ -582,6 +582,64 @@ function MarketSystem:npcSell(station, key, itemId, units)
     return result.filled or 0
 end
 
+--- Total units and highest bid price of the player's buy orders for `itemId`
+--- at `station` paying at least `minPrice`.
+---@param station Entity
+---@param itemId integer
+---@param minPrice number
+---@return integer units
+---@return integer|nil bestPrice
+function MarketSystem:playerBestBid(station, itemId, minPrice)
+    local book = station and station:isValid() and station:get(Economy.OrderBook)
+    if not book then return 0, nil end
+    local units, best = 0, nil
+    for _, order in ipairs(book:orders("buy", itemId)) do
+        if order.owner == "player" and order.units > 0 and order.price >= minPrice then
+            units = units + order.units
+            if not best or order.price > best then best = order.price end
+        end
+    end
+    return units, best
+end
+
+--- Player sell listings currently resting on `station`'s order book.
+---@param station Entity
+---@return table[] list of `{ itemId, units, price, name }`
+function MarketSystem:playerListings(station)
+    local book = station and station:isValid() and station:get(Economy.OrderBook)
+    if not book then return {} end
+    local out = {}
+    for _, order in ipairs(book:allOrders("sell")) do
+        if order.owner == "player" and order.units > 0 and order.price > 0 then
+            local def = Items:getDefinition(order.itemId)
+            out[#out + 1] = {
+                itemId = order.itemId,
+                units = order.units,
+                price = order.price,
+                name = def and def.displayName or "cargo",
+            }
+        end
+    end
+    return out
+end
+
+--- A hauler buys a specific item from the player's sell listings at `station`,
+--- up to `maxPrice` per unit. Returns units bought and credits paid.
+---@param station Entity
+---@param key string
+---@param itemId integer
+---@param units integer
+---@param maxPrice integer
+---@return integer bought
+---@return integer spent
+function MarketSystem:npcBuyItem(station, key, itemId, units, maxPrice)
+    if not (station and station:isValid() and key and units > 0 and maxPrice > 0) then
+        return 0, 0
+    end
+    local result = self:submit(station, key, "buy", itemId, units, maxPrice, "npc", false)
+    return result.filled or 0, result.credits or 0
+end
+
 --- A trader buys from the owner's listings: the cheapest first, at up to
 --- `traderMaxMarkup` of each item's base price, spending up to `budget`.
 ---@param station Entity
