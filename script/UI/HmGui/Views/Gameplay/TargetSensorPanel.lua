@@ -407,7 +407,7 @@ function TargetSensorPanel.render()
 
     -- Live telemetry at T3+ (3D Hologram, Shield, Hull, Power & Activity)
     if read >= 3 then
-        drawTargetHologram(o, picture.frame, read, ghost, stale, s, accent)
+        drawTargetHologram(o, picture and picture.frame or nil, read, ghost, stale, s, accent)
         if o.shield ~= nil then
             drawBar("SHD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
         end

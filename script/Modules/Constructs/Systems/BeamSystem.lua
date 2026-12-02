@@ -9,6 +9,7 @@ local RenderingComponents = require("Modules.Rendering.Components")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
 local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
+local WeaponClassData = require("Shared.Data.WeaponClassData")
 local ffi = require("ffi")
 
 local NULL_RIGID_BODY = ffi.cast("RigidBody*", nil)
@@ -278,7 +279,6 @@ function BeamSystem:update(state, dt)
         -- target size determine hit & quality multiplier. Rolled hits only fail
         -- if physically blocked by another solid body (planet/station).
         if target and component._rpgResolved == nil then
-            local WeaponClassData = require("Shared.Data.WeaponClassData")
             local profile = WeaponClassData.forWeaponId(beam.weaponId) or WeaponClassData.class("laser")
             local hit, mult = TurretHitModel.roll(component:getSource(), target, nil, 1.05, profile)
             component._rpgResolved = true
@@ -312,7 +312,6 @@ function BeamSystem:update(state, dt)
             and damageDuration > 0 and hitValidated
         then
             -- Defense shields absorb beam damage first; armor mitigates hull damage.
-            local WeaponClassData = require("Shared.Data.WeaponClassData")
             local profile = WeaponClassData.forWeaponId(beam.weaponId) or WeaponClassData.class("laser")
             local defense = target and target:get(ConstructComponents.Defense) or nil
             local rawDamage = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0)

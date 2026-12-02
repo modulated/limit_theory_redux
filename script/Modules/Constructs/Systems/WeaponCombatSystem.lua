@@ -37,6 +37,7 @@ local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local BeamSystem = require("Modules.Constructs.Systems.BeamSystem")
 local ExplosionEffectEntity = require("Modules.Constructs.Entities.ExplosionEffectEntity")
 local Pulse = require("Modules.Constructs.Effects.Pulse")
+local Sfx = require("Shared.Audio.Sfx")
 
 ---@class WeaponCombatSystem
 ---@field world Physics
@@ -327,7 +328,6 @@ function WeaponCombatSystem:explodeDestroyedTargets()
     end
     -- Same seeds in the same order on every run (pairs has no fixed order)
     table.sort(dead, function(a, b) return a.id < b.id end)
-    local Sfx = require("Shared.Audio.Sfx")
     local presets = Config.weapons.deathExplosion
     for _, record in ipairs(dead) do
         local preset = presets[record.sizeClass]

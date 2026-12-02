@@ -1,6 +1,8 @@
 --- Lightweight Lua facade over the Rust Kira procedural SFX synthesizer
 --- (`Audio:playSfx`). Respects master/SFX volume and mute, and rate-limits
 --- rapid combat impacts so multi-turret salvos stay punchy without clipping.
+local CameraManager = require("Modules.Cameras.Managers.CameraManager")
+
 ---@class Sfx
 local Sfx = {}
 
@@ -53,7 +55,6 @@ function Sfx.playExplosion(pos, sizeClass)
     local baseGain = SIZE_GAIN[sizeClass] or 1.0
     local atten = 1.0
     if pos then
-        local CameraManager = require("Modules.Cameras.Managers.CameraManager")
         local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
         if eye then
             local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z
@@ -118,7 +119,6 @@ function Sfx.playWeaponFire(pos, weapon, isPlayer)
     local baseGain = isPlayer and 0.62 or 0.42
     local atten = 1.0
     if not isPlayer and pos then
-        local CameraManager = require("Modules.Cameras.Managers.CameraManager")
         local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
         if eye then
             local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z

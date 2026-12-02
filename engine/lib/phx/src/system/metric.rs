@@ -1,4 +1,4 @@
-use std::sync::{LazyLock, Mutex};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 #[luajit_ffi_gen::luajit_ffi(with_impl = true)]
 #[derive(Debug, Clone, Copy)]
@@ -14,14 +14,14 @@ pub enum Metric {
     SIZE,
 }
 
-pub static VALUE_CURR: LazyLock<Mutex<[u64; Metric::SIZE as usize]>> =
-    LazyLock::new(Default::default);
+const METRIC_SLOTS: usize = Metric::SIZE as usize;
+
+pub static VALUE_CURR: [AtomicU64; METRIC_SLOTS] = [const { AtomicU64::new(0) }; METRIC_SLOTS];
 
 #[luajit_ffi_gen::luajit_ffi]
 impl Metric {
     pub fn get(this: Self) -> i32 {
-        let value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[this as usize] as i32
+        VALUE_CURR[this as usize].load(Ordering::Relaxed) as i32
     }
 
     pub fn get_name(this: Self) -> Option<&'static str> {
@@ -40,42 +40,38 @@ impl Metric {
 
 impl Metric {
     pub fn add_draw(polys: u64, tris: u64, verts: u64) {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[Self::DrawCalls as usize] += 1;
-        value_curr[Self::PolysDrawn as usize] += polys as u64;
-        value_curr[Self::TrisDrawn as usize] += tris as u64;
-        value_curr[Self::VertsDrawn as usize] += verts as u64;
+        VALUE_CURR[Self::DrawCalls as usize].fetch_add(1, Ordering::Relaxed);
+        VALUE_CURR[Self::PolysDrawn as usize].fetch_add(polys, Ordering::Relaxed);
+        VALUE_CURR[Self::TrisDrawn as usize].fetch_add(tris, Ordering::Relaxed);
+        VALUE_CURR[Self::VertsDrawn as usize].fetch_add(verts, Ordering::Relaxed);
     }
 
-    /// `count` mesh draws at once (one lock instead of one per draw).
+    /// `count` mesh draws at once.
     pub fn add_draws(count: u64, polys: u64, tris: u64, verts: u64) {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[Self::DrawCalls as usize] += count;
-        value_curr[Self::PolysDrawn as usize] += polys;
-        value_curr[Self::TrisDrawn as usize] += tris;
-        value_curr[Self::VertsDrawn as usize] += verts;
+        VALUE_CURR[Self::DrawCalls as usize].fetch_add(count, Ordering::Relaxed);
+        VALUE_CURR[Self::PolysDrawn as usize].fetch_add(polys, Ordering::Relaxed);
+        VALUE_CURR[Self::TrisDrawn as usize].fetch_add(tris, Ordering::Relaxed);
+        VALUE_CURR[Self::VertsDrawn as usize].fetch_add(verts, Ordering::Relaxed);
     }
 
     pub fn add_draw_imm(polys: u64, tris: u64, verts: u64) {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[Self::Immediate as usize] += 1;
-        value_curr[Self::PolysDrawn as usize] += polys as u64;
-        value_curr[Self::TrisDrawn as usize] += tris as u64;
-        value_curr[Self::VertsDrawn as usize] += verts as u64;
+        VALUE_CURR[Self::Immediate as usize].fetch_add(1, Ordering::Relaxed);
+        VALUE_CURR[Self::PolysDrawn as usize].fetch_add(polys, Ordering::Relaxed);
+        VALUE_CURR[Self::TrisDrawn as usize].fetch_add(tris, Ordering::Relaxed);
+        VALUE_CURR[Self::VertsDrawn as usize].fetch_add(verts, Ordering::Relaxed);
     }
 
     pub fn inc(self) {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[self as usize] += 1;
+        VALUE_CURR[self as usize].fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn inc_delta(self, delta: u64) {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr[self as usize] += delta;
+        VALUE_CURR[self as usize].fetch_add(delta, Ordering::Relaxed);
     }
 
     pub fn reset() {
-        let mut value_curr = VALUE_CURR.lock().expect("Cannot lock metric values");
-        value_curr.iter_mut().for_each(|v| *v = 0);
+        for v in &VALUE_CURR {
+            v.store(0, Ordering::Relaxed);
+        }
     }
 }

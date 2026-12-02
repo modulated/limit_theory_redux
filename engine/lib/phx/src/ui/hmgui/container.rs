@@ -511,9 +511,25 @@ impl HmGuiContainer {
 
         // In order: a later child is drawn over an earlier one, as the mouse
         // finds it first (`HmGui::check_mouse_over`).
-        // TODO: [optimization] do not draw children outside of clipped container or screen
+        // Skip children completely outside a clipped container (e.g. scrolled
+        // out of view in Overview, Market, or Contracts lists), keeping a
+        // 64 px margin for panel shadows, borders, and text halos/glows.
+        let clip_min = pos - Vec2::splat(64.0);
+        let clip_max = pos + size + Vec2::splat(64.0);
         for widget_rf in &self.children {
-            widget_rf.as_ref().draw(hmgui);
+            let widget = widget_rf.as_ref();
+            if self.clip {
+                let w_min = widget.inner_pos;
+                let w_max = w_min + widget.inner_size;
+                if w_max.x < clip_min.x
+                    || w_min.x > clip_max.x
+                    || w_max.y < clip_min.y
+                    || w_min.y > clip_max.y
+                {
+                    continue;
+                }
+            }
+            widget.draw(hmgui);
         }
 
         hmgui.renderer.end_layer();

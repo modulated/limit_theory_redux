@@ -20,6 +20,13 @@ local ShipGenerator = Class("ShipGenerator", function()
     -- hello world
 end)
 
+-- Variant mesh cache keyed by (shipType, archetype, faction, hull, variant).
+-- Reusing the same Mesh object per variant also hits Rust's physics ShapeCache
+-- inside RigidBody.CreateConvexDecompositionFromMesh, eliminating 10-100+ ms
+-- mid-flight spawn hitches while preserving 6 distinct silhouettes per hull class.
+local SHIP_MESH_VARIANTS = 6
+local shipMeshCache = {}
+
 ---Generate mesh/model bundle based on ship type
 ---@param seed integer
 ---@param shipType ShipType
@@ -30,18 +37,46 @@ end)
 local function generateShipMesh(seed, shipType, hull, res, config)
     config = config or {}
 
+    local isLayeredCapital = shipType == Enums.ShipType.Capital
+        and config.generation and config.generation.id == Enums.ShipGeneration.LayeredCapital
+
+    local cacheKey
+    local effectiveSeed = seed
+    if not isLayeredCapital and not config.material then
+        local archetype
+        if shipType == Enums.ShipType.Fighter then
+            archetype = config.archetype or "fighter"
+        elseif shipType == Enums.ShipType.Capital then
+            archetype = config.archetype or "capital"
+        elseif shipType == Enums.ShipType.Basic then
+            archetype = config.archetype or config.role or "trader"
+        end
+        if archetype then
+            local variant = math.abs(math.floor(tonumber(seed) or 0)) % SHIP_MESH_VARIANTS
+            cacheKey = string.format("%s|%s|%s|%s|%d",
+                tostring(shipType), tostring(archetype),
+                tostring(config.faction or ""), tostring(hull or ""), variant)
+            local cached = shipMeshCache[cacheKey]
+            if cached then
+                return cached
+            end
+            -- Deterministic per-variant seed so the cached silhouette is stable
+            effectiveSeed = variant * 7919 + 17
+        end
+    end
+
+    local result
     if shipType == Enums.ShipType.Fighter then
         Log.Debug("@@@ ShipGenerator.Fighter:(create) - hull = %s, res = %s", hull, res)
         Profiler.Begin('Gen.ShipFighter.Placeholder')
-        local result = ShipModels.build(seed, config.archetype or "fighter", {
+        result = ShipModels.build(effectiveSeed, config.archetype or "fighter", {
             faction = config.faction,
             material = config.material,
         })
         Profiler.End()
-        return result
     elseif shipType == Enums.ShipType.Capital then
         Log.Debug("@@@ ShipGenerator.Capital:(create) - hull = %s, res = %s", hull, res)
-        if config.generation and config.generation.id == Enums.ShipGeneration.LayeredCapital then
+        if isLayeredCapital then
             Profiler.Begin('Gen.ShipCapital.Layered')
             local genRecipe = config.generation
             if config.material and not genRecipe.material then
@@ -50,31 +85,34 @@ local function generateShipMesh(seed, shipType, hull, res, config)
                 copy.material = config.material
                 genRecipe = copy
             end
-            local result = CapitalHullGenerator:generate(seed, genRecipe)
+            result = CapitalHullGenerator:generate(seed, genRecipe)
             Profiler.End()
             return result
         end
         Profiler.Begin('Gen.ShipCapital.Placeholder')
-        local result = ShipModels.build(seed, config.archetype or "capital", {
+        result = ShipModels.build(effectiveSeed, config.archetype or "capital", {
             faction = config.faction,
             material = config.material,
         })
         Profiler.End()
-        return result
     elseif shipType == Enums.ShipType.Basic then
         Log.Debug("@@@ ShipGenerator.Basic:(create) - hull = %s, res = %s", hull, res)
         Profiler.Begin('Gen.ShipBasic.Placeholder')
         local archetype = config.archetype or config.role or "trader"
-        local result = ShipModels.build(seed, archetype, {
+        result = ShipModels.build(effectiveSeed, archetype, {
             faction = config.faction,
             material = config.material,
         })
         Profiler.End()
-        return result
+    else
+        Log.Warn("Unknown ship type: %s, defaulting to Fighter", shipType)
+        return generateShipMesh(seed, Enums.ShipType.Fighter, hull, res, config)
     end
 
-    Log.Warn("Unknown ship type: %s, defaulting to Fighter", shipType)
-    return generateShipMesh(seed, Enums.ShipType.Fighter, hull, res, config)
+    if cacheKey and result then
+        shipMeshCache[cacheKey] = result
+    end
+    return result
 end
 
 local function unpackGeneratedGeometry(generated, fallbackMaterial)

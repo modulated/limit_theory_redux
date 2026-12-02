@@ -98,8 +98,10 @@ function MusicDirector:update(game, dt)
             end
         end
         if warp < 0.45 then
-            local ShipActions = require("Input.ActionBindings.ShipActions")
-            local ShipFlightSystem = require("Modules.Constructs.Systems.ShipFlightSystem")
+            local ShipActions = package.loaded["Input.ActionBindings.ShipActions"]
+                or require("Input.ActionBindings.ShipActions")
+            local ShipFlightSystem = package.loaded["Modules.Constructs.Systems.ShipFlightSystem"]
+                or require("Modules.Constructs.Systems.ShipFlightSystem")
             local maxSpd = Config.game.shipFlight and Config.game.shipFlight.maxSpeedGame or 0.1
             local spd = ShipFlightSystem:getSpeed(ship) or 0
             if ShipActions.Boost and ShipActions.Boost:get() > 0.5 and spd > maxSpd * 0.2 then

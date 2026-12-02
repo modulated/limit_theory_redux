@@ -172,7 +172,8 @@ impl ProceduralSfxSound {
                 let click = self.lp_state * (-t * 165.0).exp() * 0.90;
                 let thock_hz = 220.0 - 80.0 * norm;
                 self.phase_a = (self.phase_a + thock_hz * dt_f) % 1.0;
-                let thock = (self.phase_a * TAU).sin() * (-t * 120.0).exp() * (t / 0.001).min(1.0) * 0.32;
+                let thock =
+                    (self.phase_a * TAU).sin() * (-t * 120.0).exp() * (t / 0.001).min(1.0) * 0.32;
                 // Subtle high glassy harmonic sheen (1860 Hz + 2790 Hz, fast decay)
                 self.phase_b = (self.phase_b + 1860.0 * dt_f) % 1.0;
                 let sheen_env = (-t * 72.0).exp() * (t / 0.0015).min(1.0);
@@ -264,10 +265,11 @@ impl ProceduralSfxSound {
                 self.lp_state_r += (nr - self.lp_state_r) * (alpha * 0.96);
                 self.lp_state2_r += (self.lp_state_r - self.lp_state2_r) * (alpha * 0.96);
 
-                let rumble_env = (-t * if large { 1.15 } else { 1.75 }).exp()
-                    * (t / 0.014).min(1.0);
+                let rumble_env =
+                    (-t * if large { 1.15 } else { 1.75 }).exp() * (t / 0.014).min(1.0);
                 let billow_l = 0.80 + 0.20 * (t * (if large { 4.2 } else { 5.8 }) * TAU).sin();
-                let billow_r = 0.80 + 0.20 * (t * (if large { 3.7 } else { 5.1 }) * TAU + 1.1).sin();
+                let billow_r =
+                    0.80 + 0.20 * (t * (if large { 3.7 } else { 5.1 }) * TAU + 1.1).sin();
 
                 // 4. Secondary hull-rending crackle / debris pops in stereo
                 let crackle_env = (-t * if large { 2.4 } else { 3.5 }).exp()
@@ -278,11 +280,17 @@ impl ProceduralSfxSound {
                 let crack_l = nl * crack_env * 0.50;
                 let crack_r = nr * crack_env * 0.50;
 
-                let left = (sub + punch + crack_l + self.lp_state2 * 1.95 * rumble_env * billow_l
+                let left = (sub
+                    + punch
+                    + crack_l
+                    + self.lp_state2 * 1.95 * rumble_env * billow_l
                     + crackle_l)
                     * tail_fade
                     * 0.85;
-                let right = (sub + punch + crack_r + self.lp_state2_r * 1.95 * rumble_env * billow_r
+                let right = (sub
+                    + punch
+                    + crack_r
+                    + self.lp_state2_r * 1.95 * rumble_env * billow_r
                     + crackle_r)
                     * tail_fade
                     * 0.85;
@@ -319,8 +327,8 @@ impl ProceduralSfxSound {
                 self.phase_b = (self.phase_b + (hz * 0.5) * dt_f) % 1.0;
                 let n = self.white();
                 self.lp_state += (n - self.lp_state) * (dt_f * 900.0 * TAU).min(0.85);
-                let tone = ((self.phase_a * TAU).sin() * 0.75 + (self.phase_b * TAU).sin() * 0.45)
-                    .tanh();
+                let tone =
+                    ((self.phase_a * TAU).sin() * 0.75 + (self.phase_b * TAU).sin() * 0.45).tanh();
                 (tone + self.lp_state * 0.45) * env * 0.52
             }
             SfxKind::WeaponRailgun => {
@@ -358,7 +366,8 @@ impl ProceduralSfxSound {
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + hz * 1.5 * dt_f) % 1.0;
                 let n = self.white();
-                self.lp_state += (n - self.lp_state) * (dt_f * (320.0 + 950.0 * norm) * TAU).min(0.85);
+                self.lp_state +=
+                    (n - self.lp_state) * (dt_f * (320.0 + 950.0 * norm) * TAU).min(0.85);
                 let chord = (self.phase_a * TAU).sin() * 0.55 + (self.phase_b * TAU).sin() * 0.30;
                 (chord + self.lp_state * 0.35) * env * 0.48
             }

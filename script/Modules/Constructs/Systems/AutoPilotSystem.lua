@@ -1,6 +1,30 @@
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 
+local cachedTravelDrive
+local function getTravelDrive()
+    if not cachedTravelDrive then
+        cachedTravelDrive = require("Modules.Constructs.Systems.TravelDriveSystem")
+    end
+    return cachedTravelDrive
+end
+
+local cachedGravityWell
+local function getGravityWell()
+    if not cachedGravityWell then
+        cachedGravityWell = require("Modules.Physics.Systems.GravityWellSystem")
+    end
+    return cachedGravityWell
+end
+
+local cachedWeaponSystem
+local function getWeaponSystem()
+    if not cachedWeaponSystem then
+        cachedWeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+    end
+    return cachedWeaponSystem
+end
+
 --- AutoPilot System — steers a ship toward a target entity or position.
 --- Operates on the AutoPilotComponent attached to ship entities.
 ---@class AutoPilotSystem
@@ -135,7 +159,7 @@ function AutoPilotSystem:optimalOrbitRange(_shipEntity, targetEntity, battery)
 
     local minWeaponRange = math.huge
     if battery and battery.turrets then
-        local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+        local WeaponSystem = getWeaponSystem()
         for _, mount in ipairs(battery.turrets) do
             if mount.component then
                 local ok, spec = pcall(WeaponSystem.resolveWeapon, WeaponSystem, mount.component)
@@ -257,7 +281,7 @@ end
 ---@param targetEntity Entity|nil
 ---@return Position|nil waypoint, string|nil name of the body
 function AutoPilotSystem:detour(ap, shipPos, target, targetEntity)
-    local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+    local TravelDriveSystem = getTravelDrive()
     local bodies = TravelDriveSystem.bodies or {}
     if #bodies == 0 then return nil end
     local drop = (Config.game.travelDrive or {}).dropOut or {}
@@ -370,7 +394,7 @@ end
 ---@param targetEntity Entity|nil
 ---@return number|nil
 function AutoPilotSystem:marginEntry(shipPos, target, targetEntity)
-    local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+    local TravelDriveSystem = getTravelDrive()
     local margin = (((Config.game.travelDrive or {}).dropOut or {}).margin or 0.25)
     local tx, ty, tz = target.x - shipPos.x, target.y - shipPos.y, target.z - shipPos.z
     local len = math.sqrt(tx * tx + ty * ty + tz * tz)
@@ -461,7 +485,7 @@ function AutoPilotSystem:update(dt, shipEntity)
 
     -- Lead prediction: aim where target WILL BE when we arrive
     -- Skip leading when close (within 5000 units) or inside any gravity well — fly direct
-    local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
+    local GravityWellSystem = getGravityWell()
     local closeApproach = quickDist < 5000
     local inGravityWell = GravityWellSystem:getZoneType() ~= "openSpace"
     local inTargetZone = closeApproach or inGravityWell
@@ -509,7 +533,7 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- a celestial body other than the target itself, cancel cleanly instead
     -- of endlessly orbiting the planet in warp.
     do
-        local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
+        local TravelDriveSystem = getTravelDrive()
         for _, b in ipairs(TravelDriveSystem.bodies or {}) do
             if b.entity ~= targetEntity then
                 local bPos, bRadius = TravelDriveSystem.bodyPlace(b.entity)

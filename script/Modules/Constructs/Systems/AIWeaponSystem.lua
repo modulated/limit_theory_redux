@@ -12,6 +12,7 @@
 local PhysicsComponents = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
+local Registry = require("Core.ECS.Registry")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 
 ---@class AIWeaponSystem
@@ -80,7 +81,6 @@ end
 -- a Targetable component (and a rigid body) is a potential contact. This
 -- keeps weapon targeting generic - no scenario table required.
 function AIWeaponSystem:getCandidatesFromRegistry()
-    local Registry = require("Core.ECS.Registry")
     local candidates = {}
     for entity, targetable in Registry:iterEntities(ConstructComponents.Targetable) do
         local record = targetRecord(entity)

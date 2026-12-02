@@ -22,6 +22,7 @@ local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local Pulse = require("Modules.Constructs.Effects.Pulse")
 local CombatLog = require("Modules.Constructs.Systems.CombatLog")
+local Sfx = require("Shared.Audio.Sfx")
 
 -- Where surface target points wander and how far they may face away from the
 -- shooter (see WeaponSystem:sampleTargetPoint).
@@ -458,7 +459,6 @@ function WeaponBattery:spawnBeam(mount, solution, weapon, shotSerial)
         lightRadius = presentation and presentation.lightRadius,
         lightIntensity = presentation and presentation.lightIntensity,
     })
-    local Sfx = require("Shared.Audio.Sfx")
     local isPlayer = Meridian and self.ship == Meridian.playerShip
     Sfx.playWeaponFire(mount.body and mount.body:getPos(), weapon, isPlayer)
 end
@@ -558,7 +558,6 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
         pulseTailLength = visual.tailLength,
         shaderKey = projectile.shaderKey or (projectile.archetype == "missile" and "missile"),
     })
-    local Sfx = require("Shared.Audio.Sfx")
     local isPlayer = Meridian and self.ship == Meridian.playerShip
     Sfx.playWeaponFire(sourcePosition, weapon, isPlayer)
 end
