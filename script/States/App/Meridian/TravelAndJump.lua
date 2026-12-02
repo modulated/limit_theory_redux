@@ -351,7 +351,7 @@ function Meridian:updateJumpDrive(dt)
         return
     end
     local units, fuel = self:jumpDriveFuel(charge.to)
-    PlayerCargo:get():remove(fuel.id, units)
+    if fuel then PlayerCargo:get():remove(fuel.id, units) end
     self.jumpDriveReady = (self.simTime or 0) + Config.game.jumpDrive.cooldown
     self:startJump({ destination = self.galaxy.systems[charge.to] }, true)
 end

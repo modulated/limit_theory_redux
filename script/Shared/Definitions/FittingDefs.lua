@@ -75,6 +75,7 @@ for _, entry in ipairs(file.module) do
     local name = f:str("name")
     local item = Items:getByName(f:str("item"))
     if not item then f:fail("`item` names no item '%s' (names are as in items.toml)", entry.item) end
+    assert(item)
     if claimed[item.id] then f:fail("is the item '%s', which '%s' already is", entry.item, claimed[item.id]) end
     claimed[item.id] = name
     local slot = f:oneOf("slot", slots)

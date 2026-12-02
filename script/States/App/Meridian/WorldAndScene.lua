@@ -617,8 +617,10 @@ function Meridian:defaultShipSpawn()
     -- No planets: well clear of the star (it sits at the origin otherwise)
     if self.starEntity then
         local t = self.starEntity:get(PhysicsComponents.Transform)
-        local p = t:getPos()
-        return Position(p.x + t:getScale() * cfg.starSpawnOffset, p.y, p.z)
+        if t then
+            local p = t:getPos()
+            return Position(p.x + t:getScale() * cfg.starSpawnOffset, p.y, p.z)
+        end
     end
     return Position(0, 0, 0)
 end

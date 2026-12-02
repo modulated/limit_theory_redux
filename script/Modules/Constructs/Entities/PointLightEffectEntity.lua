@@ -23,6 +23,6 @@ return function(seed, config)
             config.kind or "transient"))
 
     local transform = entity:get(Physics.Transform)
-    transform:setPos(config.position or Position())
+    if transform then transform:setPos(config.position or Position()) end
     return entity
 end

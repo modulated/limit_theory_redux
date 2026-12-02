@@ -200,9 +200,9 @@ function BeamSystem:validateHit(world, sourceBody, targetBody, sourcePosition, t
         return false, "none", hit and hit.position
     end
     if hitBody == targetBody then
-        return true, "target", hit.position
+        return true, "target", hit and hit.position
     end
-    return false, "blocked", hit.position
+    return false, "blocked", hit and hit.position
 end
 
 ---@param state table

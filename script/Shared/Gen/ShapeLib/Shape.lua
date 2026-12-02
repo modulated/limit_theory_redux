@@ -655,6 +655,7 @@ function Shape:checkRayIntersectTri(rayOrigin, rayDir, tri, _oldT)
 
     -- 1) check if ray intersects plane
     local n = self:getFaceNormal(tri)
+    if not n then return nil end
     local dot = n:dot(rayDir)
 
     if dot >= 0.0 then

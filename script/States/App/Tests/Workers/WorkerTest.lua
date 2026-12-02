@@ -68,7 +68,7 @@ function WorkerTest:onInit()
     }
     expectedTaskId = TaskQueue:sendTask(workerId2, arrays)
     taskId, payload = waitResult(workerId2, "array task")
-    assert(expectedTaskId == taskId)
+    assert(expectedTaskId == taskId and payload ~= nil)
     assert(#payload.numbers == 4 and payload.numbers[2] == 2.5 and payload.numbers[4] == 1e300, "numbers")
     assert(#payload.bools == 3 and payload.bools[1] == true and payload.bools[2] == false, "bools")
     assert(#payload.strings == 3 and payload.strings[2] == "bb" and payload.strings[3] == "", "strings")
@@ -78,7 +78,7 @@ function WorkerTest:onInit()
     -- Top-level array, and mixed arrays are rejected instead of silently mis-typed
     expectedTaskId = TaskQueue:sendTask(workerId2, { 1, 2, 3 })
     taskId, payload = waitResult(workerId2, "top level array")
-    assert(taskId == expectedTaskId)
+    assert(taskId == expectedTaskId and payload ~= nil)
     assert(#payload == 3 and payload[3] == 3)
     assert(TaskQueue:sendTask(workerId2, { 1, "two", 3 }) == nil, "mixed arrays must be rejected")
 

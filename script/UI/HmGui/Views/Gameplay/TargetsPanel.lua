@@ -303,11 +303,11 @@ function TargetsPanel.render()
 
     if drawMenu(game, s) then over = true end
 
-    if action == "x" then
+    if action == "x" and actionEntry then
         game:releaseTarget(actionEntry.entity)
     elseif action == "card" then
         game:activateTarget(actionEntry)
-    elseif action == "menu" then
+    elseif action == "menu" and actionEntry then
         local pos = Input:mouse():position()
         menu = { entity = actionEntry.entity, x = pos.x, y = pos.y }
     end

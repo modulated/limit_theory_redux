@@ -103,7 +103,7 @@ function SoundManager:onPostRender(_dt)
 
     -- If the listener has strayed too far from the origin, update it.
     local audio = GameState.audio.manager
-    if audio:listenerPos():distanceSquared(audio:originPos()) > (UPDATE_DIST * UPDATE_DIST) then
+    if audio and audio:listenerPos():distanceSquared(audio:originPos()) > (UPDATE_DIST * UPDATE_DIST) then
         local newOrigin = audio:listenerPos()
         audio:setOriginPos(newOrigin)
 

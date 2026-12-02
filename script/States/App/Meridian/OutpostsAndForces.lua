@@ -666,7 +666,7 @@ function Meridian:releaseUnit(unit)
     local record = self.forceRecords and self.forceRecords[unit.id]
     if unit.kind == PlayerForces.Kind.Drone then
         local def, hangar, key = self:droneStock()
-        if not def or key ~= unit.homeKey or not record then
+        if not def or not hangar or key ~= unit.homeKey or not record then
             self:notify("A drone is recalled at its own outpost, while it is in the system.", { 1.0, 0.7, 0.3 })
             return
         end

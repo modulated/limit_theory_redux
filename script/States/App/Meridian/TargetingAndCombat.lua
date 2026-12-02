@@ -306,7 +306,7 @@ function Meridian:askHostilityConfirmation()
         confirm = "Keep attacking",
         cancel = "Hold fire",
         onConfirm = function()
-            self.hostilityAccepted[faction] = true
+            if faction then self.hostilityAccepted[faction] = true end
             self:notify(string.format("Attacking %s: %s will turn hostile.", name, factionName),
                 { 1.0, 0.45, 0.35 })
         end,

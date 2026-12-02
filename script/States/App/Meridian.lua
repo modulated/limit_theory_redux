@@ -665,6 +665,7 @@ function Meridian:repairHull()
     local cost = Repairs:quote(station, points).cost
     if not PlayerWallet:remove(cost, "Hull repair") then return end
     local quote = Repairs:apply(station, points)
+    if not health then return end
     health:setCurrentHealth(health:getCurrentHealth() + points)
     self:notify(string.format("Hull repaired %d/%d for %s (%s)", math.floor(health:getCurrentHealth()),
         math.floor(health:getMaxHealth()), PlayerWallet.format(cost), Repairs.describe(quote)), { 0.6, 0.9, 1.0 })

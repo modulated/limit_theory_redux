@@ -304,7 +304,7 @@ function TargetSensorPanel.render()
             scanLabel = "G: SCAN"
             scanCol = ACCENT
             barRight = string.format("T%d RDY", target.echo.level)
-        elseif picture.scanning then
+        elseif picture and picture.scanning then
             scanLabel = "ECHO"
             scanCol = WARN_COL
             barRight = "CLOSER"
@@ -316,7 +316,7 @@ function TargetSensorPanel.render()
     end
     drawBar(scanLabel, barFrac, scanCol, barRight, false)
 
-    if picture.scanning and tier >= 1 and (o.kind == "ship" or o.kind == "station") then
+    if picture and picture.scanning and tier >= 1 and (o.kind == "ship" or o.kind == "station") then
         Gui:text("Active beam detected by target", font("TitilliumWeb", 11), WARN_COL)
     end
 

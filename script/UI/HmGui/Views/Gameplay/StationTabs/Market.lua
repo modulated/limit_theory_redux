@@ -36,10 +36,11 @@ local function priceChart(W, H, samples, _at, color)
     local cfgH = Config.game.priceHistory
     local axisW, footH = 76, 22
     local chartW, chartH = W - axisW - 8, H - footH - 6
-    local n = samples and #samples or 0
+    local list = samples or {}
+    local n = #list
     local lo, hi = math.huge, -math.huge
     for i = 1, n do
-        local v = samples[i]
+        local v = list[i]
         if v then lo, hi = math.min(lo, v), math.max(hi, v) end
     end
     if lo > hi then
@@ -86,7 +87,7 @@ local function priceChart(W, H, samples, _at, color)
     Gui:setFixedSize(px(math.max(0, chartW - colW * n - 2)), px(1))
     Gui:endContainer()
     for i = 1, n do
-        local v = samples[i]
+        local v = list[i]
         Gui:beginVerticalContainer()
         Gui:setFixedSize(px(colW), px(chartH - 2))
         Gui:setChildrenAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
@@ -126,8 +127,8 @@ local function priceChart(W, H, samples, _at, color)
     Gui:endContainer()
     Gui:endContainer()
     Gui:endContainer()
-    if hovered and samples[hovered] then
-        return samples[hovered], (n - hovered) * cfgH.interval
+    if hovered and list[hovered] then
+        return list[hovered], (n - hovered) * cfgH.interval
     end
     return nil
 end
@@ -140,12 +141,14 @@ local function historyPanel(_station, item, W, H)
     local samples, at = nil, nil
     if item and key then samples, at = PriceHistory:get(key, item.id) end
     local lo, hi, first, latest = math.huge, -math.huge, nil, nil
-    for i = 1, samples and #samples or 0 do
-        local v = samples[i]
-        if v then
-            lo, hi = math.min(lo, v), math.max(hi, v)
-            first = first or v
-            latest = v
+    if samples then
+        for i = 1, #samples do
+            local v = samples[i]
+            if v then
+                lo, hi = math.min(lo, v), math.max(hi, v)
+                first = first or v
+                latest = v
+            end
         end
     end
     local change = first and latest and first > 0 and (latest - first) / first or nil

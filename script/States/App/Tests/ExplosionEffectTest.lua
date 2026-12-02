@@ -87,8 +87,8 @@ function ExplosionEffectTest:onSim(data)
         assert(math.abs(comp.duration - DURATION) < 1e-6,
             "[ExplosionEffectTest] FAIL: duration not applied")
         assert(comp.loop == false, "[ExplosionEffectTest] FAIL: default must be non-looping")
-        local lcfg = self.loopEntity:get(
-            require("Modules.Constructs.Components.ExplosionEffectComponent"))
+        local lcfg = assert(self.loopEntity:get(
+            require("Modules.Constructs.Components.ExplosionEffectComponent")))
         assert(lcfg.loop == true, "[ExplosionEffectTest] FAIL: loop flag not applied")
         local light = self.entity:get(Rendering.PointLight)
         assert(light ~= nil, "[ExplosionEffectTest] FAIL: point light missing")
@@ -120,7 +120,7 @@ function ExplosionEffectTest:onSim(data)
     -- wrapped (restart without respawn).
     if not self.loopVerdictSent and self.elapsed > LOOP_DURATION + PHASE_WAIT then
         self.loopVerdictSent = true
-        local lcfg = self.loopEntity:get(ExplosionEffectComponent)
+        local lcfg = assert(self.loopEntity:get(ExplosionEffectComponent))
         assert(self.loopEntity:isValid(),
             "[ExplosionEffectTest] FAIL: looping entity was destroyed")
         assert(lcfg.age < LOOP_DURATION,

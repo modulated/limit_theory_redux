@@ -972,7 +972,7 @@ local function new(_, args)
                 arc(scanningNothing and style.white or style.hud,
                     scanningNothing and (0.6 + 0.3 * math.sin(clock * 8)) or 0.35, 1.2, x, y, R, 0, 360, "line", { 3, 7 })
                 staticDots(x, y, R, 40, 0.55)
-            else
+            elseif target and contact and o then
                 local col = contactColor(o, shown)
                 -- the ring: once its shields are known, it glows as strongly as they are
                 local shield = read >= 3 and o.shield or nil

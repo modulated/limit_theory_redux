@@ -56,6 +56,7 @@ end
 local function checkArrival(fromId)
     local back = JumpGateSystem:gateTo(Game.gateWatch, fromId)
     check(back, "%s has no gate back to %s", systemName(Game.currentSystemId), systemName(fromId))
+    assert(back)
     local arrival = Game.lastArrival
     check(arrival and arrival.gate == back, "the ship did not arrive at the gate back")
     local placed = arrival.position:distance(back.position)
@@ -104,6 +105,7 @@ step("galaxy", function()
         local route = GalaxyGenerator:route(galaxy, 1, system.id)
         if route and #route > #bestRoute then best, bestRoute = system, route end
     end
+    assert(best)
     state.target, state.route = best.id, bestRoute
     Log.Info("JumpTest: course to %s, %d jumps", best.name, #bestRoute)
     return 1
@@ -169,6 +171,7 @@ step("course", function()
     -- it heads for; the course jumps on its own from there.
     local gate = JumpGateSystem:gateTo(Game.gateWatch, Game.course[1])
     check(gate, "no gate to the course's next system")
+    assert(gate)
     local rb = Game.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local a = gate.axis
     rb:setPos(Position(gate.position.x - a.x * gate.radius * 2, gate.position.y - a.y * gate.radius * 2,

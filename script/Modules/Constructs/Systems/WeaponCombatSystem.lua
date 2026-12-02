@@ -181,7 +181,7 @@ function WeaponCombatSystem:refreshTargets(dt)
             record.sizeClass = targetable:getSizeClass()
             local maxHealth = health and health:getMaxHealth() or 0
             -- Weakened contacts are attractive finishes (WeaponSystem:chooseBestTarget)
-            record.healthFraction = maxHealth > 0 and health:getCurrentHealth() / maxHealth or 1.0
+            record.healthFraction = (health and maxHealth > 0) and health:getCurrentHealth() / maxHealth or 1.0
             record.frame = frame
             record.exploded = nil -- alive (again): it explodes when it dies
             count = count + 1

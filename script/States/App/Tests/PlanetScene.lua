@@ -99,7 +99,7 @@ function PlanetScene:onInit()
     local initialCamPos = Vec3f(self.planetPos.x + x, self.planetPos.y + y, self.planetPos.z + z)
 
     -- Set initial camera transform directly
-    local transform = cam:get(PhysicsComponents.Transform)
+    local transform = assert(cam:get(PhysicsComponents.Transform))
     transform:setPos(Position(initialCamPos.x, initialCamPos.y, initialCamPos.z))
 
     local lookDir = (self.planetPos - initialCamPos):normalize()
@@ -230,7 +230,7 @@ function PlanetScene:createPlanet(seed)
     self.planet:add(planetCmp)
     self.matPlanet:setTexture("surface", texSurface)
 
-    local rbCmp = self.planet:get(PhysicsComponents.RigidBody)
+    local rbCmp = assert(self.planet:get(PhysicsComponents.RigidBody))
     local rb = RigidBody.CreateSphereFromMesh(mesh)
     rbCmp:setRigidBody(rb)
     rb:setKinematic(true)
@@ -321,6 +321,7 @@ function PlanetScene:createMoons(seed, numMoons)
     self.moons = {}
 
     local planetRb = self.planet:get(PhysicsComponents.RigidBody)
+    if not planetRb then return end
     local planetRadius = planetRb:getRadius()
     local planetPos = planetRb:getPos()
     local baseSpeed = 0.00065
@@ -429,6 +430,7 @@ function PlanetScene:updateCameraZoomLimits()
     if not self.planet then return end
 
     local rb = self.planet:get(PhysicsComponents.RigidBody)
+    if not rb then return end
     local planetRadius = rb:getRadius()
 
     self.zoomMinDistance = planetRadius * 1.05
@@ -443,9 +445,11 @@ function PlanetScene:updateCameraZoomLimitsForFocus()
         -- Reset to planet limits
         if self.planet then
             local rb = self.planet:get(PhysicsComponents.RigidBody)
-            local planetRadius = rb:getRadius()
-            self.zoomMinDistance = planetRadius * 1.05
-            self.zoomSensitivity = Math.Clamp(math.sqrt(planetRadius) * 0.02, 0.05, 10.0)
+            if rb then
+                local planetRadius = rb:getRadius()
+                self.zoomMinDistance = planetRadius * 1.05
+                self.zoomSensitivity = Math.Clamp(math.sqrt(planetRadius) * 0.02, 0.05, 10.0)
+            end
         end
         return
     end
@@ -809,6 +813,7 @@ function PlanetScene:onStateInput(_data)
 
     if self.planet then
         local rb = self.planet:get(PhysicsComponents.RigidBody)
+        if not rb then return end
         local planetRadius = rb:getRadius()
 
         local distance = math.max(1.0, self.orbitRadius)

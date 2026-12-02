@@ -229,7 +229,7 @@ function ProductionSystem:assign(station, rng, allowDrydock, oreIds, archetype)
 
     local cmp = station:get(Economy.Production)
     if not cmp then
-        cmp = station:add(Economy.Production())
+        cmp = assert(station:add(Economy.Production()))
     end
     for _, entry in ipairs(recipes) do
         cmp:addRecipe(entry.recipe.id, entry.opts)

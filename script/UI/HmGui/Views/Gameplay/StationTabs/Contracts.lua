@@ -69,7 +69,8 @@ function StationTabs.contracts(_station, W, H)
     Gui:setSpacing(px(16))
 
     -- What the station asks for
-    local drawnAt = ContractBoard.boards[dock and dock.key or ""] and ContractBoard.boards[dock.key].drawnAt or 0
+    local board = dock and ContractBoard.boards[dock.key]
+    local drawnAt = board and board.drawnAt or 0
     StationFrame.panel(leftW, tableH)
     StationFrame.titleBar("STATION REQUESTS", string.format("%d posted  ·  new ones in %s", #offers,
         clock(Config.game.contracts.refresh - ((g.simTime or 0) - drawnAt))), function()

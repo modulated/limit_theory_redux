@@ -285,7 +285,7 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
                 EconomyComponents.Quantity(units)
             )
 
-            local transform = entity:get(PhysicsComponents.Transform)
+            local transform = assert(entity:get(PhysicsComponents.Transform))
             transform:setPos(Position(worldX, worldY, worldZ))
             transform:setScale(a.scale)
 
@@ -301,7 +301,7 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
             rb:setKinematic(true)
             rb:setPos(Position(worldX, worldY, worldZ))
             rb:setScale(a.scale)
-            local rbCmp = entity:add(PhysicsComponents.RigidBody())
+            local rbCmp = assert(entity:add(PhysicsComponents.RigidBody()))
             rbCmp:setRigidBody(rb)
             if physicsWorld then
                 physicsWorld:addRigidBody(rb)

@@ -261,6 +261,7 @@ local function new(_, args)
 
     --- Where speed `v` sits on the scale, in pixels along the arc from 0.
     local function along(v)
+        if not input then return 0 end
         if v <= input.maxSpeed then
             return LENGTH_NORMAL * v / input.maxSpeed
         end

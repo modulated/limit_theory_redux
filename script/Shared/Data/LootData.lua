@@ -41,6 +41,7 @@ local function load()
                 or min % 1 ~= 0 or max % 1 ~= 0 then
                 f:fail("drop %d (%s): `min` and `max` must be whole numbers, 1 <= min <= max", i, drop.item)
             end
+            assert(item)
             drops[#drops + 1] = { id = item.id, chance = chance, min = min, max = max }
         end
         tables[role] = drops

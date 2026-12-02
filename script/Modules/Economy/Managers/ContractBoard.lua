@@ -422,7 +422,7 @@ function ContractBoard:accept(game, dock, offer)
         if not PlayerWallet:has(offer.collateral) then return false, "not enough credits for the deposit" end
         local hold = PlayerCargo:get()
         local item = Items:getDefinition(offer.itemId)
-        if hold:getFreeMass() < offer.units * (item.mass or 5) then return false, "no room in the hold for it" end
+        if hold:getFreeMass() < offer.units * (item and item.mass or 5) then return false, "no room in the hold for it" end
         PlayerWallet:remove(offer.collateral, KIND_NAMES[offer.kind] .. " deposit")
         hold:add(offer.itemId, offer.units)
     elseif ContractBoard.isMark(offer.kind) then

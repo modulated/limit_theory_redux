@@ -454,9 +454,9 @@ function WeaponBattery:spawnBeam(mount, solution, weapon, shotSerial)
         targetPointLocal = solution.targetPointLocal,
         mountId = mount.mountId,
         shotSerial = shotSerial,
-        lightColor = presentation.lightColor,
-        lightRadius = presentation.lightRadius,
-        lightIntensity = presentation.lightIntensity,
+        lightColor = presentation and presentation.lightColor,
+        lightRadius = presentation and presentation.lightRadius,
+        lightIntensity = presentation and presentation.lightIntensity,
     })
 end
 

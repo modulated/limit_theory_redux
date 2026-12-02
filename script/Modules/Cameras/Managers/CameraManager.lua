@@ -302,7 +302,9 @@ function CameraManager:beginDraw()
     end
 
     local camData = self.activeCameraData
-    Renderer:setCamera(camData:getView(), camData:getProjection(), self.starDir)
+    if camData then
+        Renderer:setCamera(camData:getView(), camData:getProjection(), self.starDir)
+    end
 end
 
 ---Update the view matrix from the active camera's transform

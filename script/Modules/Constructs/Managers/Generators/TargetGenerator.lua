@@ -90,7 +90,7 @@ function TargetGenerator:create(seed, config)
         body = body,
         health = health,
         shipData = shipData,
-        radius = bodyComponent:getRadius(),
+        radius = bodyComponent and bodyComponent:getRadius() or 0,
         targetPointSeed = pointRng:getInt(0, 2147483646),
     }
 end

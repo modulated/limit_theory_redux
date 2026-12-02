@@ -135,7 +135,7 @@ function Shared.buyNow(station, itemId, units)
     local def = Items:getDefinition(itemId)
     local result = MarketSystem:buyAtMarket(station, key, itemId, units)
     if result.filled > 0 then
-        Shared.notify(string.format("Bought %d %s for %s (%.0f a unit)", result.filled, def.displayName,
+        Shared.notify(string.format("Bought %d %s for %s (%.0f a unit)", result.filled, def and def.displayName or "?",
             PlayerWallet.format(result.credits), result.average or 0))
     else
         Shared.notify("Nothing on offer: " .. (result.reason or "no sellers"), false)
@@ -159,7 +159,7 @@ function Shared.sellNow(station, itemId, units)
         require("Modules.Progression.ProfessionTracks"):addXp("industrialist", math.max(1, math.floor((result.credits or 0) / 500)), Shared.game())
         local note = (result.scrapped or 0) > 0
             and string.format(" (%d of it as scrap: nobody was bidding)", result.scrapped) or ""
-        Shared.notify(string.format("Sold %d %s for %s, %.0f a unit%s", sold, def.displayName,
+        Shared.notify(string.format("Sold %d %s for %s, %.0f a unit%s", sold, def and def.displayName or "?",
             PlayerWallet.format(result.credits), result.average or 0, note))
     else
         Shared.notify("Could not sell: " .. (result.reason or "nothing to sell"), false)

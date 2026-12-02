@@ -107,8 +107,10 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     local transform = entity:get(PhysicsComponents.Transform)
     local rb = RigidBody.CreateSphereFromMesh(mesh)
     rb:setKinematic(true)
-    rb:setPos(transform:getPos())
-    rb:setScale(transform:getScale())
+    if transform then
+        rb:setPos(transform:getPos())
+        rb:setScale(transform:getScale())
+    end
     rbCmp:setRigidBody(rb)
     physicsWorld:addRigidBody(rb)
 end
@@ -271,8 +273,10 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
     local transform = entity:get(PhysicsComponents.Transform)
     local rb = RigidBody.CreateSphereFromMesh(mesh)
     rb:setKinematic(true)
-    rb:setPos(transform:getPos())
-    rb:setScale(transform:getScale())
+    if transform then
+        rb:setPos(transform:getPos())
+        rb:setScale(transform:getScale())
+    end
     rbCmp:setRigidBody(rb)
     physicsWorld:addRigidBody(rb)
 end
@@ -353,8 +357,10 @@ function SolarSystemVisualizer:_materializeMoon(entity, physicsWorld)
     local transform = entity:get(PhysicsComponents.Transform)
     local rb = RigidBody.CreateSphereFromMesh(mesh)
     rb:setKinematic(true)
-    rb:setPos(transform:getPos())
-    rb:setScale(transform:getScale())
+    if transform then
+        rb:setPos(transform:getPos())
+        rb:setScale(transform:getScale())
+    end
     rbCmp:setRigidBody(rb)
     physicsWorld:addRigidBody(rb)
 end
@@ -501,7 +507,7 @@ function SolarSystemVisualizer:_materializeAsteroidRing(entity, physicsWorld)
     end
     local rb = RigidBody.CreateSphere()
     rb:setKinematic(true)
-    rb:setPos(transform:getPos())
+    if transform then rb:setPos(transform:getPos()) end
     rb:setRot(Quat.FromAxisAngle(Vec3f(1, 0, 0), tiltRad))
     rbCmp:setRigidBody(rb)
     if physicsWorld then
@@ -516,7 +522,7 @@ function SolarSystemVisualizer:_materializeAsteroidRing(entity, physicsWorld)
     -- current position.
     local beltEntity = Entity.Create("AsteroidBeltEntity", CoreComponents.Seed(seed + 99))
     local beltTransform = beltEntity:get(PhysicsComponents.Transform)
-    if beltTransform then beltTransform:setPos(transform:getPos()) end
+    if beltTransform and transform then beltTransform:setPos(transform:getPos()) end
     local lodMesh = AsteroidMeshPool:getFromSeed(seed)
     local beltCount = math.min(2000, math.max(200, math.floor(density * 2000)))
     local asteroids = AsteroidBeltRenderer.generateBeltAsteroids({

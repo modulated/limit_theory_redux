@@ -147,9 +147,10 @@ function ShipFittingSystem:apply(ship)
         end
         if canRender and mount.entity and mount.entity:isValid() then
             local rend = mount.entity:get(RenderComp)
-            if rend then
+            local turret = mount.turret
+            if rend and turret then
                 local toolKind = def and def.tool and def.tool.kind or nil
-                local weaponDef = WeaponRegistry:resolveIdentity(mount.turret.weaponId, mount.turret.weaponRef)
+                local weaponDef = WeaponRegistry:resolveIdentity(turret.weaponId, turret.weaponRef)
                 local ok, meshes = pcall(WeaponModels.getTurretMeshes, weaponDef, toolKind)
                 if ok and meshes then
                     rend:setMeshes(meshes)

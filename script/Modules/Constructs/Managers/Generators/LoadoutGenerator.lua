@@ -42,8 +42,8 @@ local function selectPolicyEntry(policy, mount, cursors)
     local assignments = policy.sizeClassAssignments
         or policy.byMountSizeClass
         or {}
-    local choices = assignments[sizeClass]
-    if choices and #choices > 0 then
+    local choices = sizeClass and assignments[sizeClass]
+    if sizeClass and choices and #choices > 0 then
         cursors[sizeClass] = (cursors[sizeClass] or 0) + 1
         local choice = choices[((cursors[sizeClass] - 1) % #choices) + 1]
         return table.copy(choice)

@@ -367,7 +367,7 @@ function ProjectileSystem:update(state, dt)
             -- Damage the contact actually struck; shields absorb first, armor mitigates hull.
             local impactHealth = bestHitEntity
                 and bestHitEntity:get(CoreComponents.Health)
-            if impactHealth then
+            if bestHitEntity and impactHealth then
                 ---@cast impactHealth HealthComponent
                 local WeaponClassData = require("Shared.Data.WeaponClassData")
                 local profile = WeaponClassData.forWeaponId(projectile.weaponId)

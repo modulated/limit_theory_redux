@@ -264,7 +264,9 @@ function Registry:attachEntity(parentEntity, childEntity)
     if not childrenComponent then
         childrenComponent = self:add(parentEntity, ChildrenComponent())
     end
-    childrenComponent:addChild(childEntity)
+    if childrenComponent then
+        childrenComponent:addChild(childEntity)
+    end
     return true
 end
 

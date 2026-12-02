@@ -717,7 +717,7 @@ function SensorModel.step(state, results, dt)
 
     local o = state.target
     local r = o and results[o]
-    if state.scanning and r and r.tier >= 1 then
+    if state.scanning and o and r and r.tier >= 1 then
         local level = SensorModel.scanEcho(state, r.passive).level
         local read = state.reads[o] or 0
         if level > read then

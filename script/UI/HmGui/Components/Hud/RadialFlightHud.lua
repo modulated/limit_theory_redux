@@ -197,6 +197,7 @@ function RadialFlightHud.render()
     local W, H = Window:width(), Window:height()
     local cx, cy = W * 0.5, H * 0.5
     local ship = game.playerShip
+    ---@cast ship Entity
 
     -- Gather live ship telemetry
     local defense = ship:get(ConstructComponents.Defense)
@@ -204,7 +205,6 @@ function RadialFlightHud.render()
     local curSh = defense and defense:getCurrentShield() or 0
     local shFrac = maxSh > 0 and clamp(curSh / maxSh, 0, 1) or 0
 
-    ---@cast ship Entity
     local health = ship:get(CoreComponents.Health)
     local maxHu = health and health:getMaxHealth() or 1
     local curHu = health and math.max(0, health:getCurrentHealth()) or 0

@@ -51,7 +51,7 @@ function RenderingTest:onInit()
     )
 
     self.gridParentEntity = Entity.Create("Anchor")
-    local parentRB = self.gridParentEntity:add(Physics.RigidBody())
+    local parentRB = assert(self.gridParentEntity:add(Physics.RigidBody()))
     local parentBody = RigidBody.CreateSphere()
     parentBody:setPos(Position(self.gridCenter.x, self.gridCenter.y, self.gridCenter.z))
     parentBody:setKinematic(true)
@@ -90,7 +90,7 @@ function RenderingTest:createBox(relativePos, id, res)
     local mat       = Materials.DebugColor:instance()
 
     local boxEntity = BoxEntity({ { mesh = mesh, material = mat } })
-    local rbCmp     = boxEntity:get(Physics.RigidBody)
+    local rbCmp     = assert(boxEntity:get(Physics.RigidBody))
     rbCmp:setRigidBody(RigidBody.CreateBoxFromMesh(mesh))
     rbCmp:getRigidBody():setPos(Position(
         self.gridCenter.x + relativePos.x,

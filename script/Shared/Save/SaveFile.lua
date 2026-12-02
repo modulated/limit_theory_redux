@@ -210,6 +210,7 @@ function SaveFile.unpack(bytes)
     local meta, problem = SaveFile.unpackMeta(bytes)
     if not meta then return nil, problem end
     local h = header(bytes)
+    if not h then return nil, "damaged" end
     local start = SaveFile.HEADER_SIZE + h.metaLength + 1
     local payload = bytes:sub(start, start + h.payloadLength - 1)
     -- The checksum first: the decompressor is not to see damaged data

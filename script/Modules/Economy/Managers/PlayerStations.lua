@@ -62,7 +62,7 @@ end
 ---@param key string|nil
 ---@return PlayerStation|nil
 function PlayerStations:byKey(key)
-    if not PlayerStations.isOwnedKey(key) then return nil end
+    if not key or not PlayerStations.isOwnedKey(key) then return nil end
     return self.stations[tonumber(key:sub(3))]
 end
 

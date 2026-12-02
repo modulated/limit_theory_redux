@@ -54,6 +54,7 @@ function EntityDestroyHookTest:onSim(data)
     local childProbe = Registry:add(child, HookProbeComponent("child"))
 
     Registry:attachEntity(parent, child)
+    assert(parentProbe and childProbe)
 
     -- Sanity: both alive, neither released yet.
     assert(parent:isValid() and child:isValid(), "FAIL: entities invalid before destroy")

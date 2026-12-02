@@ -520,7 +520,7 @@ function RenderCoreSystem:buildPassLists()
 
     for entity in Registry:view(RenderComp) do
         local rend = entity:get(RenderComp)
-        if not rend:isVisible() then goto next_entity end
+        if not rend or not rend:isVisible() then goto next_entity end
 
         if rend:getRenderFn() then
             local n = passRenderFns.n + 1
@@ -921,7 +921,7 @@ function RenderCoreSystem:updateAutoExposureTarget(settings, dt)
         resolve = ae.ticketAge >= CAPTURE_READBACK_FRAMES
         if resolve then ticket:wait(Renderer) end
     end
-    if resolve then
+    if ticket and resolve then
         local w, h = ticket:getWidth(), ticket:getHeight()
         local bytes = ticket:data()
         ticket:free()

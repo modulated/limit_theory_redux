@@ -102,8 +102,8 @@ local function makeHit(result, rayOrigin)
 end
 
 ---@param world Physics
----@param origin Vec3f
----@param target Vec3f
+---@param origin Position|Vec3f
+---@param target Position|Vec3f
 ---@param options table|nil
 ---@return table|nil
 function RaycastHelper:castSegment(world, origin, target, options)

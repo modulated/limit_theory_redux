@@ -12,7 +12,7 @@ local function normalizeSupportedSizes(value)
     local result = {}
     local seen = {}
     for _, sizeClass in ipairs(value) do
-        local normalized = WeaponMountSizing:normalize(sizeClass)
+        local normalized = assert(WeaponMountSizing:normalize(sizeClass))
         assert(not seen[normalized], "duplicate capacitor supported size class: " .. normalized)
         seen[normalized] = true
         table.insert(result, normalized)

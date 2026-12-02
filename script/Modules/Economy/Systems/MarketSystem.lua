@@ -477,7 +477,8 @@ end
 function MarketSystem:sellAtMarket(station, key, itemId, units)
     local result = self:submit(station, key, "sell", itemId, units, nil, "player", false)
     local hangar = self:playerStore(key)
-    local left = math.min(units - result.filled, hangar and hangar:count(itemId) or 0)
+    if not hangar then return result end
+    local left = math.min(units - result.filled, hangar:count(itemId))
     if left <= 0 then return result end
     -- Nobody buys scrap at the player's own outpost: the owner would be
     -- paying themselves out of nothing

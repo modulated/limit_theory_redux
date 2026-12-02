@@ -16,7 +16,7 @@ function WorkerBench:onInit()
     assert(workerId ~= nil, "Cannot start bench worker")
 
     for _ = 1, messagesCount do
-        local taskId = TaskQueue:sendTask(workerId, "TestPayload")
+        local taskId = assert(TaskQueue:sendTask(workerId, "TestPayload"))
         pending[taskId] = true
         left = left + 1
     end

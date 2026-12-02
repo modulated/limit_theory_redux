@@ -76,8 +76,10 @@ local function newAsteroid(game, seed, position, scale)
         CoreComponents.Type("Asteroid"),
         PhysicsComponents.Transform())
     local transform = entity:get(PhysicsComponents.Transform)
-    transform:setPos(position)
-    transform:setScale(scale)
+    if transform then
+        transform:setPos(position)
+        transform:setScale(scale)
+    end
     local lodMesh = AsteroidMeshPool:getFromSeed(seed)
     local mesh = lodMesh and lodMesh:get(0)
     if mesh then
@@ -279,11 +281,13 @@ local function buildSetup(game, index)
     fitPlayerShip(game, setup.hull)
 
     local sensor = sensorOf(game)
-    sensor:setDials(SensorModel.hulls[setup.hull])
-    sensor:setSurroundings(setup.surroundings or "open")
-    sensor:setResolutionRule("background")
-    sensor:setMerging(true)
-    sensor:reset()
+    if sensor then
+        sensor:setDials(SensorModel.hulls[setup.hull])
+        sensor:setSurroundings(setup.surroundings or "open")
+        sensor:setResolutionRule("background")
+        sensor:setMerging(true)
+        sensor:reset()
+    end
 
     local body = game.playerShip:get(PhysicsComponents.RigidBody)
     local pos, forward, right, up = body:getPos(), body:getForward(), body:getRight(), body:getUp()

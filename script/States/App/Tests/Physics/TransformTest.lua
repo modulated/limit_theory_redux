@@ -65,7 +65,7 @@ function TransformTest:onStatePreSim()
     if self.finished then return end
 
     self.step = self.step + 1
-    local t   = self.t
+    local t   = assert(self.t)
     local rb  = self.rbCmp:getRigidBody()
 
     if self.step == 1 then
@@ -150,9 +150,9 @@ function TransformTest:onStatePostSim()
         return
     end
 
-    local t        = self.t
+    local t        = assert(self.t)
     local rb       = self.rbCmp:getRigidBody()
-    local exp      = self.expected
+    local exp      = assert(self.expected)
 
     local stepName = ({
         [1] = "Transform to RB (world pos)",

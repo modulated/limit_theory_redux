@@ -102,7 +102,10 @@ function Cache.File(path)
     if not File.Exists(path) then return nil end
     if files[path] then return files[path] end
     local f = io.open(path, 'rb')
-    if not f then Log.Error('Failed to open file <%s> for reading', path) end
+    if not f then
+        Log.Error('Failed to open file <%s> for reading', path)
+        return nil
+    end
     local self = f:read('*a')
     f:close()
     files[path] = self

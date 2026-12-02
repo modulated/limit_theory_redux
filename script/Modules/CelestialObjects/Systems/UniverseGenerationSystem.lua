@@ -61,8 +61,10 @@ function UniverseGenerationSystem:generateStarAndCelestialBodies(starSystem, rng
     -- Add star area
     local starZone = SpatialEntities.Zone()
     local starZoneShapeComponent = starZone:get(SpatialComponents.Shape)
-    starZoneShapeComponent:setShape(Enums.ZoneShape.Sphere)
-    starZoneShapeComponent:setRadius(1.7952e13) --* Hardcode to solar system radius for now
+    if starZoneShapeComponent then
+        starZoneShapeComponent:setShape(Enums.ZoneShape.Sphere)
+        starZoneShapeComponent:setRadius(1.7952e13) --* Hardcode to solar system radius for now
+    end
 
     Registry:attachEntity(starSystem, star)
 

@@ -82,6 +82,6 @@ return function(seed, config)
         Rendering.Render(render))
 
     local transform = entity:get(Physics.Transform)
-    transform:setPos(config.position or Position())
+    if transform then transform:setPos(config.position or Position()) end
     return entity
 end

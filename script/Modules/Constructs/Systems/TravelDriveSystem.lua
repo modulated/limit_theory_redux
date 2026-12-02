@@ -89,7 +89,8 @@ end
 --- be left engaged, or passing through things, inside a station).
 ---@param shipEntity Entity|nil
 function TravelDriveSystem:reset(shipEntity)
-    local drive = shipEntity and shipEntity:isValid() and shipEntity:get(ConstructComponents.TravelDrive)
+    if not shipEntity or not shipEntity:isValid() then return end
+    local drive = shipEntity:get(ConstructComponents.TravelDrive)
     if not drive then return end
     ---@cast drive TravelDriveComponent
     drive:setState("idle")

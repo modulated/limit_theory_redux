@@ -14,8 +14,10 @@ local function spawnMoon(game)
 
     local moon = CelestialEntities.Moon(game.rng:get64())
     local transform = moon:get(PhysicsComponents.Transform)
-    transform:setScale(radius)
-    transform:setPos(Helpers.outward(game, radius * 4))
+    if transform then
+        transform:setScale(radius)
+        transform:setPos(Helpers.outward(game, radius * 4))
+    end
     SolarSystemVisualizer:materializeEntity(moon, game.world)
 
     game:addSceneEntity(moon, { label = "Moon", bodyAdded = true })

@@ -73,7 +73,7 @@ local cache = {}
 ---@param state PipelineState
 ---@return integer
 function Pipelines.get(shader, state)
-    local resource = tonumber(shader:resourceId())
+    local resource = assert(tonumber(shader:resourceId()))
     local byState = cache[resource]
     if not byState then
         byState = setmetatable({}, { __mode = 'k' })

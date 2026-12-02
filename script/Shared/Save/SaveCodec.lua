@@ -235,6 +235,7 @@ function SaveCodec.decode(bytes)
             for _ = 1, pairsCount do
                 local key = readValue(depth + 1)
                 if key == nil then fail("a nil key") end
+                assert(key ~= nil)
                 result[key] = readValue(depth + 1)
             end
             return result

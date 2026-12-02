@@ -126,7 +126,7 @@ end
 -- )
 -- Generates on the x,y plane
 function Cluster.GeneratePlane(style, nX, sX, nY, sY, shape, joint)
-    local linearX = Cluster.GenerateLinear(style, nX, sX, shape, joint)
+    local linearX = assert(Cluster.GenerateLinear(style, nX, sX, shape, joint))
     linearX:rotate(math.pi / 2.0, 0, 0)
 
     local joint2 = Joint()
@@ -135,7 +135,7 @@ function Cluster.GeneratePlane(style, nX, sX, nY, sY, shape, joint)
     joint2.up = Vec3d(0, 1, 0)
     joint2.scale = Vec3d(1, 1, 1)
 
-    shape = Cluster.GenerateLinear(style, nY, sY, linearX, joint2)
+    shape = assert(Cluster.GenerateLinear(style, nY, sY, linearX, joint2))
     shape:rotate(0, math.pi / 2.0, 0)
 
     return shape
@@ -165,7 +165,7 @@ function Cluster.GenerateRing(style, r, addConnector)
     else
         local p = style:getParametric()
         ring = Cluster.GenerateParametric(style, r, p)
-        if addConnector then
+        if addConnector and ring then
             ring:add(
                 BasicShapes.Torus(p, style:getParametricSafe(), r, 0.1)
             )
