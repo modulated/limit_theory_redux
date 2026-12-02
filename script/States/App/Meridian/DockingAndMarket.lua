@@ -84,9 +84,24 @@ end
 
 --- Dock the player's ship (Legacy Dockable:addDocked): inside the station,
 --- hidden, out of reach; hull and shields repaired; the camera orbits the
---- station.
+--- station. Smoothly fades to black before opening the station screen unless
+--- `instant` is true (e.g. restoring a docked save).
 ---@param dock table
-function Meridian:dockPlayer(dock)
+---@param instant boolean|nil
+function Meridian:dockPlayer(dock, instant)
+    if instant then
+        self:completeDockPlayer(dock)
+        return
+    end
+    if self.dockFade or self.docked then return end
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.7) end
+    self:startDockFade("dock", dock.label or "Station", function()
+        self:completeDockPlayer(dock)
+    end)
+end
+
+---@param dock table
+function Meridian:completeDockPlayer(dock)
     if not self.flow:to(Phase.Docked, dock.label) then return end
     -- The travel drive cannot stay engaged (nor the ship passing through
     -- things) inside a station
@@ -108,8 +123,6 @@ function Meridian:dockPlayer(dock)
     if defense then defense:setCurrentShield(defense:getMaxShield()) end
 
     self.docked = dock
-    self.dockTransition = { kind = "dock", label = dock.label or "Station", timer = 1.6, duration = 1.6 }
-    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.7) end
     ShipVoice.play("docking_complete")
     self:updatePlayerVisibility()
     self:setOrbitFocus(dock.entity, self:orbitDistances(dock.radius))

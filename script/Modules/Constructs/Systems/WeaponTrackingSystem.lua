@@ -121,8 +121,8 @@ local function buildTrackingConfig(weapon, turret, component)
     config.velocityResponse = config.velocityResponse or DEFAULT_VELOCITY_RESPONSE
     config.accelerationResponse = config.accelerationResponse or DEFAULT_ACCELERATION_RESPONSE
     config.predictionHorizon = config.predictionHorizon or DEFAULT_PREDICTION_HORIZON
-    config.aimTolerance = config.aimTolerance or math.rad(0.5)
-    config.traverseRate = config.traverseRate or math.rad(90)
+    config.aimTolerance = math.max(config.aimTolerance or 0, math.rad(3.5))
+    config.traverseRate = config.traverseRate or math.rad(180)
     config.confidenceFloor = config.confidenceFloor or 0.05
     config.turnRateFloor = config.turnRateFloor or 0.0005
     config.turnRateLimit = config.turnRateLimit or 8.0
@@ -542,7 +542,9 @@ function WeaponTrackingSystem:update(state, dt)
         local effect = weapon.effect
         assert(effect, "ship weapon has no effect definition: " .. tostring(turret.weaponId))
         local sourcePosition = mount.body:getPos()
-        local sourceVelocity = getBodyVelocity(mount.body)
+        local sourceVelocity = (state.sourceVelocity and state:sourceVelocity(mount))
+            or (mount.parentBody and getBodyVelocity(mount.parentBody))
+            or getBodyVelocity(mount.body)
         -- Per-mount target: role groups may engage different contacts.
         local mountTargetBody = state.mountTargetByMount
             and state.mountTargetByMount[mount.mountId]
@@ -644,12 +646,22 @@ function WeaponTrackingSystem:update(state, dt)
                 model = solution.model,
             }
             aimPosition = solution.position
+            -- For projectiles whose velocity inherits the ship's velocity, aim
+            -- the turret barrel along the ship-frame muzzle vector so the shot
+            -- intercepts `solution.position` accurately while orbiting.
+            local barrelAim = aimPosition
+            if effect.kind ~= Enums.Weapon.Effect.Beam and solution.time and solution.time > 0 then
+                barrelAim = Position(
+                    aimPosition.x - sourceVelocity.x * solution.time,
+                    aimPosition.y - sourceVelocity.y * solution.time,
+                    aimPosition.z - sourceVelocity.z * solution.time)
+            end
             local parentRotation = mount.parentBody and mount.parentBody:getRot() or Quat.Identity()
             local mountRotation = parentRotation * turret:getLocalRotation()
             aim = WeaponSystem:aimTurret(
                 turret,
                 sourcePosition,
-                aimPosition,
+                barrelAim,
                 dt,
                 weapon,
                 mountRotation,

@@ -311,13 +311,13 @@ function ContractBoard:draw(game, dock, kind)
         local t = targets[r:getInt(1, #targets)]
         local _, hostility = game:currentHostility()
         local ec = c.escort
-        local ambushes = r:getInt(ec.ambushes[1], ec.ambushes[2]) + ((hostility or 0) >= 3 and 1 or 0)
+        local ambushes = math.min(3, r:getInt(ec.ambushes[1], ec.ambushes[2]) + ((hostility or 0) >= 3 and 1 or 0))
         offer.escortTo = t
         offer.ambushes = ambushes
         offer.convoy = CALL_A[r:getInt(1, #CALL_A)] .. " " .. CALL_B[r:getInt(1, #CALL_B)]
         offer.reward = roundTo(ec.base + ec.perAmbush * ambushes, 50)
         offer.duration = ec.time
-        offer.title = string.format("See the trader '%s' safely to %s", offer.convoy, t.label)
+        offer.title = string.format("Escort '%s' to warp point (%d waves)", offer.convoy, ambushes)
     elseif kind == "raid" or kind == "hit" then
         -- A ship to destroy, here: a trader (raid) or a security captain (hit)
         local hc = Config.game.hideouts[kind]

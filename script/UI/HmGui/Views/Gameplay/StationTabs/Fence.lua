@@ -137,7 +137,7 @@ function StationTabs.fence(_station, W, H)
         for _, n in ipairs({ 1, 5 }) do
             if button("BUY " .. n, { height = 30, size = 11, pad = 8 }) then
                 if not PlayerWallet:has(price * n) then
-                    notify("Not enough credits.", false)
+                    notify("Insufficient CR", false)
                 elseif hold:getFreeMass() < n * (def.mass or 1) then
                     notify("No room in the hold.", false)
                 else

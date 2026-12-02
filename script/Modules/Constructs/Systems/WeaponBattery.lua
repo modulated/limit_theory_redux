@@ -483,12 +483,23 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
     -- with the ship's own velocity, or a ship going faster than its shots
     -- overtakes them
     local sourceVelocity = self:sourceVelocity(mount)
-    local dx = solution.position.x - sourcePosition.x
-    local dy = solution.position.y - sourcePosition.y
-    local dz = solution.position.z - sourcePosition.z
+    -- `solution.position` is the world-space intercept point at `t = solution.time`.
+    -- Because the projectile inherits `sourceVelocity`, subtract `sourceVelocity * t`
+    -- from the aim vector so `sourcePosition + (muzzleDir * speed + sourceVelocity) * t`
+    -- lands directly on `solution.position` even while orbiting at high lateral speed.
+    local leadTime = solution.time or 0
+    local dx = solution.position.x - sourcePosition.x - sourceVelocity.x * leadTime
+    local dy = solution.position.y - sourcePosition.y - sourceVelocity.y * leadTime
+    local dz = solution.position.z - sourcePosition.z - sourceVelocity.z * leadTime
     local length = math.sqrt(dx * dx + dy * dy + dz * dz)
     if length < 0.000001 then
-        return
+        dx = solution.position.x - sourcePosition.x
+        dy = solution.position.y - sourcePosition.y
+        dz = solution.position.z - sourcePosition.z
+        length = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if length < 0.000001 then
+            return
+        end
     end
 
     local projectile = weapon.effect

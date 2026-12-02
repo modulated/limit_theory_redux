@@ -141,11 +141,13 @@ rarePremium  = [1.4, 1.8]
 time         = [900, 1800]
 
 [contracts.escort]
-base         = 750
-perAmbush    = 750
-ambushes     = [1, 2]
-pirates      = [1, 3]
-traderHealth = 3.0
-leash        = 12
-leashSeconds = 2.5
-time         = 1200
+base         = 900
+perAmbush    = 850
+ambushes     = [2, 3]
+pirates      = [2, 3]
+traderHealth = 3.5
+cruiseSpeed  = 0.45
+maxDistance  = 18.0
+leash        = 18
+leashSeconds = 3.0
+time         = 900

@@ -446,7 +446,7 @@ function Meridian:toggleScoop(mountId)
         return
     end
     self.scoopJob = { mountId = id, zone = zone, progress = 0, label = label }
-    self:notify(string.format("%s active in %s (%s) â€” drift/orbit for faster intake.",
+    self:notify(string.format("%s active in %s (%s) - drift/orbit for faster intake.",
         label, zone.name, zone.primaryItem), zone.color)
 end
 
@@ -473,7 +473,7 @@ function Meridian:toggleCollector(mountId)
         return
     end
     self.collectorJob = { mountId = id, zone = zone, progress = 0, label = label }
-    self:notify(string.format("%s active in %s (%.1fx flux) â€” watch your shields!",
+    self:notify(string.format("%s active in %s (%.1fx flux) - watch your shields!",
         label, zone.name, intensity), zone.color)
 end
 

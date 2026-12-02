@@ -65,7 +65,7 @@ function ProfessionTracks:addXp(trackId, amount, game)
         if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.75) end
         local bonusPct = math.floor((newRank - 1) * (track.perk_step or 0) * 100 + 0.5)
         local perkDesc = string.format(track.perk_label or "+%d%% bonus", bonusPct)
-        game:notify(string.format("RANK UP! %s %s (Rank %d) — %s",
+        game:notify(string.format("RANK UP! %s %s (Rank %d) - %s",
             track.name, newTitle, newRank, perkDesc), track.color or { 1.0, 0.85, 0.35 })
     end
 end

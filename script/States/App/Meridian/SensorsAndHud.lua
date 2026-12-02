@@ -190,17 +190,88 @@ function Meridian:stationScreenOpen()
     return self.docked ~= nil and not self.pauseMenuOpen
 end
 
---- Undock (Legacy Undock): the ship (a new one of the same kind, at rest)
---- comes out above the station, and the chase camera takes over again.
+--- Start a smooth fade-to-black -> switch -> fade-from-black transition for
+--- docking and undocking.
+---@param kind "dock"|"undock"
+---@param label string|nil
+---@param onBlack fun()
+function Meridian:startDockFade(kind, label, onBlack)
+    if self.dockFade then return end
+    self.dockFade = {
+        kind = kind,
+        label = label or "Station",
+        phase = "out",
+        elapsed = 0,
+        outDur = 0.36,
+        holdDur = 0.14,
+        inDur = 0.46,
+        onBlack = onBlack,
+    }
+end
+
+--- Draw and advance the full-screen dock/undock fade transition on top of both
+--- space and station screens.
+---@param dt number
+function Meridian:drawDockFade(dt)
+    local f = self.dockFade
+    if not f then return end
+    local step = math.min(0.1, math.max(0, dt or (1 / 60)))
+    f.elapsed = f.elapsed + step
+
+    local alpha
+    if f.phase == "out" then
+        alpha = math.min(1.0, f.elapsed / f.outDur)
+        if f.elapsed >= f.outDur then
+            f.phase = "hold"
+            f.elapsed = 0
+            local cb = f.onBlack
+            f.onBlack = nil
+            if cb then cb() end
+            alpha = 1.0
+        end
+    elseif f.phase == "hold" then
+        alpha = 1.0
+        if f.elapsed >= f.holdDur then
+            f.phase = "in"
+            f.elapsed = 0
+        end
+    else
+        alpha = math.max(0.0, 1.0 - (f.elapsed / f.inDur))
+        if f.elapsed >= f.inDur then
+            self.dockFade = nil
+            return
+        end
+    end
+
+    local w, h = Window:width(), Window:height()
+    local font = 'Unageo-Medium'
+    DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
+    local accent = f.kind == "dock" and { 0.30, 0.85, 1.0 } or { 0.40, 0.96, 0.72 }
+    local heading = f.kind == "dock" and "DOCKING CLAMPS ENGAGED" or "UNDOCKING  |  LAUNCH CLEARANCE"
+    local textAlpha = math.min(1.0, alpha * 1.15)
+    local by = h * 0.44
+    DrawEx.TextAlpha(font, heading, 16, 0, by, w, 24, accent[1], accent[2], accent[3], textAlpha, 0.5, 0.5)
+    DrawEx.TextAlpha(font, f.label or "", 26, 0, by + 28, w, 34, 1.0, 1.0, 1.0, textAlpha, 0.5, 0.5)
+end
+
+--- Undock (Legacy Undock): smoothly fades to black, then places the ship above
+--- the station and fades back in to space.
 function Meridian:undockPlayer()
+    local dock = self.docked
+    if not dock or self.dockFade then return end
+    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
+    self:startDockFade("undock", dock.label or "Station", function()
+        self:completeUndockPlayer()
+    end)
+end
+
+function Meridian:completeUndockPlayer()
     local dock = self.docked
     if not dock then return end
     local p = dock.position
     local position = Position(p.x, p.y + dock.radius * 1.5 + 0.05, p.z + dock.radius * 0.5)
     self.flow:to(Phase.InSystem, "undocked")
     self.docked = nil
-    self.dockTransition = { kind = "undock", label = dock.label or "Station", timer = 1.8, duration = 1.8 }
-    if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
     ShipVoice.play("undocking")
     UIPageGameplay:setView("In_Game")
     self:respawnPlayerShip(position, Vec3f(0, 0, -1))
@@ -275,7 +346,7 @@ function Meridian:mapNpcs()
                 npc = {
                     entity = npc.entity, faction = npc.faction, role = npc.role, record = record,
                     sizeClass = npc.sizeClass, color = { 1.0, 0.82, 0.3 },
-                    label = string.format("BOUNTY: %s '%s'", npc.label or "Pirate", contract.callsign),
+                    label = string.format("BOUNTY: '%s'", contract.callsign),
                     bounty = true,
                 }
             end
@@ -712,7 +783,7 @@ function Meridian:drawNavigation()
             local left = math.max(0, k.expiresAt - (self.simTime or 0))
             local tc = BountyBoard.tierColor(k.tier)
             table.insert(lines, {
-                text = string.format("%s '%s'  Â·  in %s, %s  Â·  %d:%02d left", k.tierName or "Bounty", k.callsign,
+                text = string.format("%s '%s'  |  in %s, %s  |  %d:%02d left", k.tierName or "Bounty", k.callsign,
                     k.systemName or "?", jumps and string.format("%d jump%s", jumps, jumps == 1 and "" or "s") or "?",
                     math.floor(left / 60), math.floor(left % 60)),
                 color = { tc[1], tc[2], tc[3] },
@@ -728,7 +799,7 @@ function Meridian:drawNavigation()
             local kc = ContractBoard.kindColor(k.kind)
             local s = self.galaxy and self.galaxy.systems[system]
             table.insert(lines, {
-                text = string.format("%s  Â·  %s in %s, %s  Â·  %d:%02d left", ContractBoard.KIND_NAMES[k.kind],
+                text = string.format("%s  |  %s in %s, %s  |  %d:%02d left", ContractBoard.KIND_NAMES[k.kind],
                     handLabel or "?", s and s.name or "?",
                     jumps and string.format("%d jump%s", jumps, jumps == 1 and "" or "s") or "?",
                     math.floor(left / 60), math.floor(left % 60)),
@@ -739,7 +810,7 @@ function Meridian:drawNavigation()
     if self.gateSpool then
         local sp = self.gateSpool
         table.insert(lines, {
-            text = string.format("ENTERING GATE  Â·  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
+            text = string.format("ENTERING GATE  |  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
             color = { 0.75, 0.92, 1.0 },
         })
     end
@@ -795,22 +866,65 @@ function Meridian:drawNavigation()
             line.color[1], line.color[2], line.color[3], 0.88 * (line.alpha or 1), 0.5, 0.5)
     end
 
-    -- Transient notifications: strictly inside [notifMinTop, top - 8*s]
+    -- Transient notifications: strictly inside [notifMinTop, top - 8*s],
+    -- auto-sized and word-wrapped so text never overflows the background box.
     local notifMaxBottom = top - 8 * hudScale
     local availNotifH = notifMaxBottom - notifMinTop
     if #centre > 0 and availNotifH >= notifStep then
-        local maxNotifs = math.max(1, math.min(#centre, math.floor(availNotifH / math.max(1, notifStep))))
-        local notifStart = #centre - maxNotifs + 1
+        local notifFont = Cache.Font(font, 14)
+        local padX = math.floor(18 * hudScale)
+        local minBoxW = math.min(w * 0.32, 340 * hudScale)
+        local maxBoxW = math.min(w * 0.72, 760 * hudScale)
+        local maxTextW = math.max(120, maxBoxW - padX * 2)
+
+        local wrapped = {}
+        for _, item in ipairs(centre) do
+            local raw = tostring(item.text or "")
+            local bound = notifFont and notifFont:getSize(raw)
+            if not bound or bound.z <= maxTextW then
+                wrapped[#wrapped + 1] = { text = raw, color = item.color, alpha = item.alpha, w = bound and bound.z or 0 }
+            else
+                local cur = ""
+                for word in raw:gmatch("%S+") do
+                    local cand = cur == "" and word or (cur .. " " .. word)
+                    local cb = notifFont:getSize(cand)
+                    if cur ~= "" and cb.z > maxTextW then
+                        wrapped[#wrapped + 1] = {
+                            text = cur, color = item.color, alpha = item.alpha,
+                            w = notifFont:getSize(cur).z,
+                        }
+                        cur = word
+                    else
+                        cur = cand
+                    end
+                end
+                if cur ~= "" then
+                    wrapped[#wrapped + 1] = {
+                        text = cur, color = item.color, alpha = item.alpha,
+                        w = notifFont:getSize(cur).z,
+                    }
+                end
+            end
+        end
+
+        local maxNotifs = math.max(1, math.min(#wrapped, math.floor(availNotifH / math.max(1, notifStep))))
+        local notifStart = #wrapped - maxNotifs + 1
+        local widest = 0
+        for i = 1, maxNotifs do
+            local line = wrapped[notifStart + i - 1]
+            if line.w > widest then widest = line.w end
+        end
+
         local boxH = maxNotifs * notifStep + math.floor(10 * hudScale)
-        local boxW = math.min(w * 0.40, 480 * hudScale)
+        local boxW = math.max(minBoxW, math.min(maxBoxW, widest + padX * 2))
         local boxX = (w - boxW) * 0.5
         local boxY = notifMinTop
         DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.02, 0.04, 0.08, 0.62))
         DrawEx.SimpleBorder(1, boxX, boxY, boxW, boxH, Color(0.10, 0.60, 1.00, 0.30))
         for i = 1, maxNotifs do
-            local line = centre[notifStart + i - 1]
-            DrawEx.TextAlpha(font, line.text, 14, boxX, boxY + 5 * hudScale + (i - 1) * notifStep,
-                boxW, notifStep - 2, line.color[1], line.color[2], line.color[3],
+            local line = wrapped[notifStart + i - 1]
+            DrawEx.TextAlpha(font, line.text, 14, boxX + padX, boxY + 5 * hudScale + (i - 1) * notifStep,
+                boxW - padX * 2, notifStep - 2, line.color[1], line.color[2], line.color[3],
                 0.95 * (line.alpha or 1), 0.5, 0.5)
         end
     end

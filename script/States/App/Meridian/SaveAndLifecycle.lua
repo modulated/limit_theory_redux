@@ -337,7 +337,7 @@ function Meridian:dockFromSave(player)
     local places = self.npcs and self.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
         if dock.key == player.docked then
-            self:dockPlayer(dock)
+            self:dockPlayer(dock, true)
             return
         end
     end

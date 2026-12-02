@@ -95,12 +95,19 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local radial = rvx * ux + rvy * uy + rvz * uz
     local tx, ty, tz = rvx - ux * radial, rvy - uy * radial, rvz - uz * radial
     local vTan = math.sqrt(tx * tx + ty * ty + tz * tz)
-    local omega = vTan / math.max(dist, 0.35)
+    local omega = vTan / math.max(dist, 0.65)
 
-    local baseTrack = (profile and profile.tracking) or trackingSpeed or 0.85
+    -- Agile/smaller attackers track orbiting targets better than heavy capitals
+    local srcTargetable = sourceShip and sourceShip:get(ConstructComponents.Targetable)
+    local srcSize = srcTargetable and srcTargetable:getSizeClass() or "medium"
+    local srcTrackBonus = (srcSize == "small" or srcSize == Enums.Target.SizeClass.Small) and 1.35
+        or ((srcSize == "large" or srcSize == Enums.Target.SizeClass.Large) and 0.80
+        or ((srcSize == "capital" or srcSize == Enums.Target.SizeClass.Capital) and 0.60 or 1.10))
+
+    local baseTrack = ((profile and profile.tracking) or trackingSpeed or 1.10) * srcTrackBonus
     local track = baseTrack * sig
     local trackRatio = omega / math.max(0.05, track)
-    local trackExp = trackRatio * trackRatio
+    local trackExp = trackRatio * trackRatio * 0.65
 
     local chance = 0.5 ^ (rangeExp + trackExp)
     local bonusScale = 1.0

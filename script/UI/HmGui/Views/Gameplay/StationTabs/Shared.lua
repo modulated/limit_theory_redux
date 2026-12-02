@@ -137,6 +137,8 @@ function Shared.buyNow(station, itemId, units)
     if result.filled > 0 then
         Shared.notify(string.format("Bought %d %s for %s (%.0f a unit)", result.filled, def and def.displayName or "?",
             PlayerWallet.format(result.credits), result.average or 0))
+    elseif result.reason == "Insufficient CR" then
+        Shared.notify("Insufficient CR", false)
     else
         Shared.notify("Nothing on offer: " .. (result.reason or "no sellers"), false)
     end
@@ -185,6 +187,8 @@ function Shared.placeOrder(station, side, itemId, units, price)
     elseif result.resting then
         Shared.notify(string.format("%s order standing: %d at %d", side == "buy" and "Buy" or "Sell",
             result.resting.units, price))
+    elseif result.reason == "Insufficient CR" then
+        Shared.notify("Insufficient CR", false)
     else
         Shared.notify("Order refused: " .. (result.reason or "no"), false)
     end

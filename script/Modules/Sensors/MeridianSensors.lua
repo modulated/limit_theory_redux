@@ -371,7 +371,7 @@ function MeridianSensors:handleInput(game, dt)
         if self.pulseToastCooldown <= 0 then
             self.pulseToastCooldown = 2.5
             if game.cloak and game.cloak.active then
-                game:notify("Active sensor pulse emitted — signature briefly spiked.", { 1.0, 0.85, 0.40 })
+                game:notify("Active sensor pulse emitted - signature briefly spiked.", { 1.0, 0.85, 0.40 })
             end
         end
     end

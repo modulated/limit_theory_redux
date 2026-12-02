@@ -128,7 +128,6 @@ impl SvFilter {
         self.process_lp_bp(input, cutoff_hz, q, sample_rate).0
     }
 
-    #[allow(dead_code)]
     #[inline]
     fn bandpass(&mut self, input: f32, cutoff_hz: f32, q: f32, sample_rate: f32) -> f32 {
         self.process_lp_bp(input, cutoff_hz, q, sample_rate).1
@@ -269,32 +268,189 @@ impl SpaceReverb {
     }
 }
 
-/// Stereo ping-pong delay for exploration plucks and combat arpeggios.
+/// Filtered stereo ping-pong tape delay for ambient arpeggios, plucks, and textures.
 struct PingPongDelay {
     buf_l: Vec<f32>,
     buf_r: Vec<f32>,
     idx_l: usize,
     idx_r: usize,
+    lp_l: f32,
+    lp_r: f32,
 }
 
 impl PingPongDelay {
     fn new() -> Self {
         Self {
-            buf_l: vec![0.0; 24255], // ~550 ms @ 44.1 kHz
-            buf_r: vec![0.0; 32634], // ~740 ms @ 44.1 kHz
+            buf_l: vec![0.0; 27121], // ~615 ms @ 44.1 kHz
+            buf_r: vec![0.0; 39028], // ~885 ms @ 44.1 kHz
             idx_l: 0,
             idx_r: 0,
+            lp_l: 0.0,
+            lp_r: 0.0,
         }
     }
 
     #[inline]
-    fn process(&mut self, in_l: f32, in_r: f32, feedback: f32) -> (f32, f32) {
-        let out_l = self.buf_l[self.idx_l];
-        let out_r = self.buf_r[self.idx_r];
-        self.buf_l[self.idx_l] = in_l + out_r * feedback;
-        self.buf_r[self.idx_r] = in_r + out_l * feedback;
-        self.idx_l = (self.idx_l + 1) % self.buf_l.len();
-        self.idx_r = (self.idx_r + 1) % self.buf_r.len();
+    fn process(&mut self, in_l: f32, in_r: f32, feedback: f32, damp: f32) -> (f32, f32) {
+        let raw_l = self.buf_l[self.idx_l];
+        let raw_r = self.buf_r[self.idx_r];
+        // One-pole low-pass inside feedback loop so echoes darken and melt into space
+        let alpha = (1.0 - damp).clamp(0.08, 0.95);
+        self.lp_l += (raw_l - self.lp_l) * alpha;
+        self.lp_r += (raw_r - self.lp_r) * alpha;
+        self.buf_l[self.idx_l] = (in_l + self.lp_r * feedback).clamp(-4.0, 4.0);
+        self.buf_r[self.idx_r] = (in_r + self.lp_l * feedback).clamp(-4.0, 4.0);
+        self.idx_l += 1;
+        if self.idx_l >= self.buf_l.len() {
+            self.idx_l = 0;
+        }
+        self.idx_r += 1;
+        if self.idx_r >= self.buf_r.len() {
+            self.idx_r = 0;
+        }
+        (self.lp_l, self.lp_r)
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Grain {
+    active: bool,
+    read_pos: f32,
+    rate: f32,
+    phase: f32,
+    inv_dur: f32,
+    pan_l: f32,
+    pan_r: f32,
+    gain: f32,
+}
+
+impl Grain {
+    fn inactive() -> Self {
+        Self {
+            active: false,
+            read_pos: 0.0,
+            rate: 1.0,
+            phase: 0.0,
+            inv_dur: 1.0,
+            pan_l: 0.5,
+            pan_r: 0.5,
+            gain: 0.0,
+        }
+    }
+}
+
+/// Real-time stereo granular cloud: records ambient synth/arp/texture audio into a
+/// ring buffer and plays back overlapping Hann-windowed, pitch-shifted micro-grains
+/// (0.5x deep wash, 1x cloud, 1.5x fifth shimmer, 2x crystalline octave sparkle).
+struct GranularCloud {
+    buf_l: Vec<f32>,
+    buf_r: Vec<f32>,
+    write_idx: usize,
+    grains: [Grain; 6],
+    spawn_timer: f32,
+    next_slot: usize,
+}
+
+impl GranularCloud {
+    const BUF_LEN: usize = 110_250; // ~2.5 s @ 44.1 kHz
+
+    fn new() -> Self {
+        Self {
+            buf_l: vec![0.0; Self::BUF_LEN],
+            buf_r: vec![0.0; Self::BUF_LEN],
+            write_idx: 0,
+            grains: [Grain::inactive(); 6],
+            spawn_timer: 0.35,
+            next_slot: 0,
+        }
+    }
+
+    #[inline]
+    fn read_interp(buf: &[f32], pos: f32) -> f32 {
+        let len = buf.len();
+        let len_f = len as f32;
+        let wrapped = pos.rem_euclid(len_f);
+        let i0 = (wrapped as usize) % len;
+        let i1 = (i0 + 1) % len;
+        let frac = wrapped - wrapped.floor();
+        buf[i0] * (1.0 - frac) + buf[i1] * frac
+    }
+
+    #[inline]
+    fn process(
+        &mut self,
+        in_l: f32,
+        in_r: f32,
+        dt: f32,
+        sr: f32,
+        r1: f32,
+        r2: f32,
+        r3: f32,
+        r4: f32,
+    ) -> (f32, f32) {
+        self.buf_l[self.write_idx] = in_l;
+        self.buf_r[self.write_idx] = in_r;
+
+        self.spawn_timer -= dt;
+        if self.spawn_timer <= 0.0 {
+            self.spawn_timer = 0.22 + r1 * 0.34;
+            let slot = self.next_slot % self.grains.len();
+            self.next_slot = (self.next_slot + 1) % self.grains.len();
+
+            // Pitch rates: deep half-speed wash, unison haze, fifth & octave shimmer
+            const RATES: [f32; 5] = [0.5, 1.0, 1.0, 1.5, 2.0];
+            let rate = RATES[((r2 * RATES.len() as f32) as usize).min(RATES.len() - 1)];
+            let dur = 0.85 + r3 * 1.45;
+            // Read 0.20s..2.15s behind write head so forward-pitched grains stay in valid audio
+            let delay_samples = (0.20 + r4 * 1.95) * sr;
+            let len_f = Self::BUF_LEN as f32;
+            let read_pos = (self.write_idx as f32 - delay_samples).rem_euclid(len_f);
+
+            let pan = (r1 * 1.5 - 0.75).clamp(-0.85, 0.85);
+            let pan_r = 0.5 * (1.0 + pan);
+            let gain = if rate > 1.2 { 0.30 } else { 0.42 };
+
+            self.grains[slot] = Grain {
+                active: true,
+                read_pos,
+                rate,
+                phase: 0.0,
+                inv_dur: 1.0 / dur,
+                pan_l: 1.0 - pan_r,
+                pan_r,
+                gain,
+            };
+        }
+
+        let mut out_l = 0.0_f32;
+        let mut out_r = 0.0_f32;
+        let len_f = Self::BUF_LEN as f32;
+
+        for g in &mut self.grains {
+            if !g.active {
+                continue;
+            }
+            let win = 0.5 * (1.0 - (g.phase * TAU).cos()); // smooth Hann window
+            let sl = Self::read_interp(&self.buf_l, g.read_pos);
+            let sr_s = Self::read_interp(&self.buf_r, g.read_pos);
+            let mono = (sl + sr_s) * 0.5 * win * g.gain;
+            out_l += mono * g.pan_l;
+            out_r += mono * g.pan_r;
+
+            g.read_pos += g.rate;
+            if g.read_pos >= len_f {
+                g.read_pos -= len_f;
+            }
+            g.phase += dt * g.inv_dur;
+            if g.phase >= 1.0 {
+                g.active = false;
+            }
+        }
+
+        self.write_idx += 1;
+        if self.write_idx >= Self::BUF_LEN {
+            self.write_idx = 0;
+        }
         (out_l, out_r)
     }
 }
@@ -320,42 +476,55 @@ fn triangle(phase: f32) -> f32 {
     }
 }
 
-// Consonantly voiced chords anchored to a steady tonic pedal (semitones above root).
-// No pitch bending between chords — banks crossfade cleanly by amplitude.
-const CHORDS_SECURE: [[f32; 3]; 4] = [
-    [7.0, 12.0, 16.0], // I major (open fifth + octave + 3rd)
-    [7.0, 14.0, 19.0], // V sus / add9 over tonic pedal
-    [5.0, 12.0, 16.0], // IV maj7 over tonic pedal
-    [9.0, 12.0, 16.0], // vi7 over tonic pedal
+// Wide, open-interval harmonic dyads (semitones above bass root) — spaced high and
+// sparse so they read as an airy deep-space haze rather than sustained organ triads.
+const HAZE_SECURE: [[f32; 2]; 4] = [
+    [19.0, 26.0], // open fifth + 9th (+1 oct)
+    [14.0, 24.0], // sus2 + double octave
+    [17.0, 26.0], // open 4th + 9th
+    [19.0, 28.0], // 5th + major 10th shimmer
 ];
 
-const CHORDS_FRONTIER: [[f32; 3]; 4] = [
-    [7.0, 12.0, 15.0],  // i minor
-    [7.0, 10.0, 14.0],  // i9 / v over tonic pedal
-    [5.0, 12.0, 15.0],  // iv7
-    [10.0, 14.0, 17.0], // bVII
+const HAZE_FRONTIER: [[f32; 2]; 4] = [
+    [19.0, 27.0], // 5th + minor 10th
+    [14.0, 22.0], // 9th + b7
+    [17.0, 24.0], // sus4 + octave
+    [19.0, 26.0], // open 5th + 9th
 ];
 
-const CHORDS_LAWLESS: [[f32; 3]; 4] = [
-    [7.0, 12.0, 15.0], // i minor
-    [7.0, 10.0, 15.0], // i7
-    [8.0, 12.0, 15.0], // bVI
-    [7.0, 12.0, 14.0], // isus2
+const HAZE_LAWLESS: [[f32; 2]; 4] = [
+    [19.0, 27.0], // minor shadow
+    [20.0, 27.0], // b6 + minor 10th
+    [14.0, 22.0], // hollow sus2 / b7
+    [19.0, 25.0], // dark 5th + b9
 ];
 
-// Dark, ominous deep-space voicings (Phrygian b2, tritone shadow, bVI) that
-// occasionally weave into any system's ambient soundtrack.
-const CHORDS_OMINOUS: [[f32; 3]; 4] = [
-    [6.0, 12.0, 15.0], // diminished 5th / dark minor shadow
-    [7.0, 13.0, 15.0], // Phrygian b2 + minor 3rd
-    [8.0, 12.0, 15.0], // bVI ominous swell
-    [7.0, 10.0, 13.0], // dark suspended b2/b7
+const HAZE_OMINOUS: [[f32; 2]; 4] = [
+    [18.0, 27.0], // tritone shadow + minor 10th
+    [13.0, 25.0], // Phrygian b9 octave
+    [20.0, 26.0], // b6 + 9th tension
+    [18.0, 24.0], // diminished 5th + octave
 ];
 
-// Pure pentatonic/diatonic intervals for exploration bells (always in key)
-const PLUCK_SCALE_SECURE: [f32; 6] = [12.0, 16.0, 19.0, 21.0, 24.0, 28.0];
-const PLUCK_SCALE_DARK: [f32; 6] = [12.0, 15.0, 19.0, 22.0, 24.0, 27.0];
-const PLUCK_SCALE_OMINOUS: [f32; 6] = [12.0, 13.0, 15.0, 18.0, 19.0, 22.0];
+// High-register modal arpeggio patterns (semitones above bass root) for EVE-like
+// hypnotic background synth sequences during exploration.
+const AMBIENT_ARP_SECURE: [[f32; 8]; 2] = [
+    [24.0, 26.0, 31.0, 28.0, 24.0, 31.0, 33.0, 26.0], // open Lydian/add9 drift
+    [19.0, 24.0, 28.0, 31.0, 26.0, 31.0, 28.0, 24.0], // shimmering fifths
+];
+const AMBIENT_ARP_DARK: [[f32; 8]; 2] = [
+    [24.0, 27.0, 31.0, 26.0, 24.0, 31.0, 34.0, 27.0], // Aeolian/Dorian space drift
+    [19.0, 24.0, 27.0, 31.0, 29.0, 27.0, 26.0, 24.0], // melancholic descent
+];
+const AMBIENT_ARP_OMINOUS: [[f32; 8]; 2] = [
+    [24.0, 25.0, 31.0, 27.0, 24.0, 30.0, 25.0, 31.0], // Phrygian/tritone tension
+    [19.0, 25.0, 27.0, 31.0, 25.0, 24.0, 30.0, 27.0], // deep-space void arp
+];
+
+// Pure pentatonic/diatonic intervals for occasional distant starlight bells
+const PLUCK_SCALE_SECURE: [f32; 6] = [24.0, 26.0, 28.0, 31.0, 33.0, 36.0];
+const PLUCK_SCALE_DARK: [f32; 6] = [24.0, 26.0, 27.0, 31.0, 34.0, 36.0];
+const PLUCK_SCALE_OMINOUS: [f32; 6] = [24.0, 25.0, 27.0, 30.0, 31.0, 34.0];
 
 // 16-step combat bass pulse accents & in-key intervals
 const PULSE_PATTERN: [f32; 16] = [
@@ -378,41 +547,56 @@ struct ProceduralMusicSound {
     active_seed: u32,
     rng_state: u32,
 
-    // Steady tonic root drone (never bends out of key)
+    // Deep breathing bass drone (primary foundation)
     root_hz: f32,
     root_phase_a: f32,
     root_phase_b: f32,
     sub_phase: f32,
+    fifth_drone_phase: f32,
+    drone_filter_l: SvFilter,
+    drone_filter_r: SvFilter,
 
     // Occasional ominous mood drift (weaves dark passages into ambient exploration)
     ominous_chords_left: u8,
     ominous_blend: f32,
 
-    // Dual crossfading chord banks (amplitude crossfade, zero pitch sliding!)
+    // Sparse, wide-spaced 2-voice atmospheric haze (replaces organ triads)
     chord_timer: f32,
     chord_step: usize,
     chord_xfade: f32, // 0 = bank A, 1 = bank B
     using_bank_b: bool,
-    bank_a_hz: [f32; 3],
-    bank_b_hz: [f32; 3],
-    bank_a_phase_l: [f32; 3],
-    bank_a_phase_r: [f32; 3],
-    bank_b_phase_l: [f32; 3],
-    bank_b_phase_r: [f32; 3],
+    bank_a_hz: [f32; 2],
+    bank_b_hz: [f32; 2],
+    bank_a_phase_l: [f32; 2],
+    bank_a_phase_r: [f32; 2],
+    bank_b_phase_l: [f32; 2],
+    bank_b_phase_r: [f32; 2],
     lfo_phase: f32,
     evolve_phase_a: f32,
     evolve_phase_b: f32,
-    shimmer_phase_a: f32,
-    shimmer_phase_b: f32,
 
-    // Atmospheric space noise / texture layer
+    // Atmospheric space noise & resonant cosmic dust textures
     pink: PinkNoise,
     tex_lfo: f32,
+    tex_lfo_b: f32,
     tex_rumble_filter: SvFilter,
-    tex_wind_filter_l: SvFilter,
-    tex_wind_filter_r: SvFilter,
+    tex_dust_filter_l: SvFilter,
+    tex_dust_filter_r: SvFilter,
 
-    // Exploration starlight pluck voice
+    // Background ambient high-synth arpeggiator (EVE Online style)
+    amb_arp_timer: f32,
+    amb_arp_step: usize,
+    amb_arp_phrase_lfo: f32,
+    amb_arp_env: f32,
+    amb_arp_attack: f32,
+    amb_arp_hz: f32,
+    amb_arp_phase: f32,
+    amb_arp_mod_phase: f32,
+    amb_arp_pan: f32,
+    amb_arp_vel: f32,
+    amb_arp_filter: SvFilter,
+
+    // Sparse distant starlight bell plucks
     pluck_timer: f32,
     pluck_env: f32,
     pluck_attack: f32,
@@ -421,7 +605,7 @@ struct ProceduralMusicSound {
     pluck_mod_phase: f32,
     pluck_pan: f32,
 
-    // Combat synth pulse + kick + hi-hat texture + arp
+    // Combat synth pulse + kick + hi-hat texture + tension arp
     step_timer: f32,
     step_index: usize,
     pulse_env: f32,
@@ -440,10 +624,11 @@ struct ProceduralMusicSound {
     warp_phase_a: f32,
     warp_phase_b: f32,
 
-    // Filters & spatial FX
+    // Filters & spatial FX (granular cloud + filtered ping-pong delay + space reverb)
     pad_filter_l: SvFilter,
     pad_filter_r: SvFilter,
     pulse_filter: SvFilter,
+    granular: GranularCloud,
     delay: PingPongDelay,
     reverb: SpaceReverb,
 }
@@ -459,33 +644,46 @@ impl ProceduralMusicSound {
             cur_hostility: 0.0,
             active_seed: 1,
             rng_state: 0x9E37_79B9,
-            root_hz: midi_to_hz(38.0),
+            root_hz: midi_to_hz(36.0),
             root_phase_a: 0.0,
             root_phase_b: 0.25,
             sub_phase: 0.0,
+            fifth_drone_phase: 0.13,
+            drone_filter_l: SvFilter::new(),
+            drone_filter_r: SvFilter::new(),
             ominous_chords_left: 0,
             ominous_blend: 0.0,
             chord_timer: 0.0,
             chord_step: 0,
             chord_xfade: 0.0,
             using_bank_b: false,
-            bank_a_hz: [110.0, 146.83, 185.0],
-            bank_b_hz: [110.0, 146.83, 185.0],
-            bank_a_phase_l: [0.0, 0.17, 0.41],
-            bank_a_phase_r: [0.11, 0.53, 0.79],
-            bank_b_phase_l: [0.05, 0.29, 0.63],
-            bank_b_phase_r: [0.19, 0.67, 0.89],
+            bank_a_hz: [220.0, 329.63],
+            bank_b_hz: [220.0, 329.63],
+            bank_a_phase_l: [0.0, 0.41],
+            bank_a_phase_r: [0.17, 0.79],
+            bank_b_phase_l: [0.05, 0.63],
+            bank_b_phase_r: [0.29, 0.89],
             lfo_phase: 0.0,
             evolve_phase_a: 0.15,
             evolve_phase_b: 0.42,
-            shimmer_phase_a: 0.0,
-            shimmer_phase_b: 0.31,
             pink: PinkNoise::new(),
             tex_lfo: 0.0,
+            tex_lfo_b: 0.37,
             tex_rumble_filter: SvFilter::new(),
-            tex_wind_filter_l: SvFilter::new(),
-            tex_wind_filter_r: SvFilter::new(),
-            pluck_timer: 3.0,
+            tex_dust_filter_l: SvFilter::new(),
+            tex_dust_filter_r: SvFilter::new(),
+            amb_arp_timer: 0.6,
+            amb_arp_step: 0,
+            amb_arp_phrase_lfo: 0.18, // start partway into first gentle swell
+            amb_arp_env: 0.0,
+            amb_arp_attack: 0.0,
+            amb_arp_hz: 523.25,
+            amb_arp_phase: 0.0,
+            amb_arp_mod_phase: 0.0,
+            amb_arp_pan: 0.0,
+            amb_arp_vel: 0.7,
+            amb_arp_filter: SvFilter::new(),
+            pluck_timer: 4.5,
             pluck_env: 0.0,
             pluck_attack: 0.0,
             pluck_hz: 440.0,
@@ -495,7 +693,7 @@ impl ProceduralMusicSound {
             step_timer: 0.0,
             step_index: 0,
             pulse_env: 0.0,
-            pulse_hz: 73.42,
+            pulse_hz: 65.41,
             pulse_phase_a: 0.0,
             pulse_phase_b: 0.0,
             kick_env: 0.0,
@@ -510,6 +708,7 @@ impl ProceduralMusicSound {
             pad_filter_l: SvFilter::new(),
             pad_filter_r: SvFilter::new(),
             pulse_filter: SvFilter::new(),
+            granular: GranularCloud::new(),
             delay: PingPongDelay::new(),
             reverb: SpaceReverb::new(),
         };
@@ -534,28 +733,24 @@ impl ProceduralMusicSound {
 
     #[inline]
     fn root_midi(&self) -> f32 {
-        // Stable musical roots: D2 (38), E2 (40), F2 (41), G2 (43), A2 (45)
-        const ROOTS: [f32; 5] = [38.0, 40.0, 41.0, 43.0, 45.0];
+        // Deep, resonant space roots: A1 (33), C2 (36), D2 (38), E2 (40), F2 (41)
+        const ROOTS: [f32; 5] = [33.0, 36.0, 38.0, 40.0, 41.0];
         ROOTS[(self.active_seed as usize) % ROOTS.len()]
     }
 
-    fn chord_frequencies(&self, step: usize) -> [f32; 3] {
+    fn haze_frequencies(&self, step: usize) -> [f32; 2] {
         let root = self.root_midi();
         let bank = if self.ominous_chords_left > 0 {
-            &CHORDS_OMINOUS
+            &HAZE_OMINOUS
         } else if self.cur_hostility < 0.35 {
-            &CHORDS_SECURE
+            &HAZE_SECURE
         } else if self.cur_hostility < 0.65 {
-            &CHORDS_FRONTIER
+            &HAZE_FRONTIER
         } else {
-            &CHORDS_LAWLESS
+            &HAZE_LAWLESS
         };
-        let chord = bank[step % bank.len()];
-        [
-            midi_to_hz(root + chord[0]),
-            midi_to_hz(root + chord[1]),
-            midi_to_hz(root + chord[2]),
-        ]
+        let dyad = bank[step % bank.len()];
+        [midi_to_hz(root + dyad[0]), midi_to_hz(root + dyad[1])]
     }
 
     fn set_system_key(&mut self, seed: u32) {
@@ -563,11 +758,12 @@ impl ProceduralMusicSound {
         self.rng_state = seed.wrapping_mul(1664525).wrapping_add(1013904223).max(1);
         self.root_hz = midi_to_hz(self.root_midi());
         self.ominous_chords_left = 0;
-        let freqs = self.chord_frequencies(0);
+        let freqs = self.haze_frequencies(0);
         self.bank_a_hz = freqs;
         self.bank_b_hz = freqs;
         self.chord_step = 0;
         self.chord_timer = 0.0;
+        self.amb_arp_step = 0;
     }
 
     fn trigger_next_chord(&mut self) {
@@ -575,13 +771,13 @@ impl ProceduralMusicSound {
         if self.ominous_chords_left > 0 {
             self.ominous_chords_left -= 1;
         } else {
-            // Periodically drift into an ominous 2-3 chord passage even in secure space
-            let chance = 0.28 + 0.25 * self.cur_hostility;
+            // Periodically drift into an ominous deep-space passage even in secure space
+            let chance = 0.25 + 0.28 * self.cur_hostility;
             if self.next_rand() < chance {
                 self.ominous_chords_left = if self.next_rand() < 0.5 { 2 } else { 3 };
             }
         }
-        let next = self.chord_frequencies(self.chord_step);
+        let next = self.haze_frequencies(self.chord_step);
         self.using_bank_b = !self.using_bank_b;
         if self.using_bank_b {
             self.bank_b_hz = next;
@@ -622,17 +818,17 @@ impl ProceduralMusicSound {
             return Frame::ZERO;
         }
 
-        // 1. Calm harmonic progression (20s per chord in exploration, 10s in combat)
-        let chord_period = 20.0 - 10.0 * self.cur_intensity;
+        // 1. Slow harmonic drift (28s per shift in exploration, 12s in combat)
+        let chord_period = 28.0 - 16.0 * self.cur_intensity;
         self.chord_timer += dt_f;
         if self.chord_timer >= chord_period {
             self.chord_timer -= chord_period;
             self.trigger_next_chord();
         }
 
-        // Smooth equal-power amplitude crossfade between chord banks (4s fade, zero pitch bend)
+        // Long 7s equal-power crossfade so harmonic shifts dissolve seamlessly
         let xfade_target = if self.using_bank_b { 1.0 } else { 0.0 };
-        let xfade_step = dt_f / 4.0;
+        let xfade_step = dt_f / 7.0;
         if self.chord_xfade < xfade_target {
             self.chord_xfade = (self.chord_xfade + xfade_step).min(1.0);
         } else if self.chord_xfade > xfade_target {
@@ -641,17 +837,18 @@ impl ProceduralMusicSound {
         let gain_a = (self.chord_xfade * FRAC_PI_2).cos();
         let gain_b = (self.chord_xfade * FRAC_PI_2).sin();
 
-        // 2. Steady Tonic Pedal Drone + Crossfaded In-Key Chord Pad + Slow Evolution
-        self.lfo_phase = (self.lfo_phase + dt_f * (0.040 + 0.06 * self.cur_intensity)) % 1.0;
+        // 2. Deep Breathing Bass Drone (harmonic foundation) + Sparse Ghostly Haze
+        self.lfo_phase = (self.lfo_phase + dt_f * (0.028 + 0.045 * self.cur_intensity)) % 1.0;
         self.evolve_phase_a = (self.evolve_phase_a + dt_f * 0.0085) % 1.0; // ~118s slow arc
         self.evolve_phase_b = (self.evolve_phase_b + dt_f * 0.0135) % 1.0; // ~74s counter-arc
         let lfo = 0.5 + 0.5 * (self.lfo_phase * TAU).sin();
         let evolve_a = 0.5 + 0.5 * (self.evolve_phase_a * TAU).sin();
         let evolve_b = 0.5 + 0.5 * (self.evolve_phase_b * TAU).sin();
 
-        self.root_phase_a = (self.root_phase_a + self.root_hz * 0.9994 * dt_f) % 1.0;
-        self.root_phase_b = (self.root_phase_b + self.root_hz * 1.0006 * dt_f) % 1.0;
+        self.root_phase_a = (self.root_phase_a + self.root_hz * 0.9992 * dt_f) % 1.0;
+        self.root_phase_b = (self.root_phase_b + self.root_hz * 1.0008 * dt_f) % 1.0;
         self.sub_phase = (self.sub_phase + (self.root_hz * 0.5) * dt_f) % 1.0;
+        self.fifth_drone_phase = (self.fifth_drone_phase + (self.root_hz * 1.4983) * dt_f) % 1.0;
         let om_target = if self.ominous_chords_left > 0 {
             1.0
         } else {
@@ -659,24 +856,41 @@ impl ProceduralMusicSound {
         };
         self.ominous_blend += (om_target - self.ominous_blend) * k_slow;
 
+        // Solid, warm sub + detuned bass fundamental + gentle breathing overtone
         let sub_drone = (self.sub_phase * TAU).sin()
-            * (0.06 + 0.14 * self.ominous_blend + 0.22 * self.cur_warp);
-        let drone_l = ((self.root_phase_a * TAU).sin()
-            + (0.10 + 0.14 * evolve_a) * (self.root_phase_a * 2.0 * TAU).sin())
-            * 0.28
+            * (0.24 + 0.12 * evolve_a + 0.10 * self.ominous_blend + 0.18 * self.cur_warp);
+        let fifth_under = (self.fifth_drone_phase * TAU).sin() * (0.055 * evolve_b);
+        let raw_drone_l = (self.root_phase_a * TAU).sin() * 0.30
+            + soft_saw(self.root_phase_a) * (0.14 + 0.10 * lfo)
+            + fifth_under
             + sub_drone;
-        let drone_r = ((self.root_phase_b * TAU).sin()
-            + (0.10 + 0.14 * evolve_a) * (self.root_phase_b * 2.0 * TAU).sin())
-            * 0.28
+        let raw_drone_r = (self.root_phase_b * TAU).sin() * 0.30
+            + soft_saw(self.root_phase_b) * (0.14 + 0.10 * lfo)
+            + fifth_under
             + sub_drone;
+        let drone_cut = (95.0
+            + 110.0 * lfo
+            + 65.0 * evolve_a
+            + 120.0 * self.cur_warp
+            + 90.0 * self.cur_intensity)
+            * (1.0 - 0.35 * self.cur_docked);
+        let drone_l = self
+            .drone_filter_l
+            .lowpass(raw_drone_l, drone_cut, 1.15, sr);
+        let drone_r = self
+            .drone_filter_r
+            .lowpass(raw_drone_r, drone_cut * 1.04, 1.15, sr);
 
-        let mut pad_l = drone_l;
-        let mut pad_r = drone_r;
-        let voice_gains = [0.20_f32, 0.16, 0.14];
-        let detunes = [0.0008_f32, 0.0011, 0.0013];
-        let saw_blend = 0.18 + 0.34 * evolve_a; // morphs slowly from pure/warm to richer harmonics
+        // Ghostly, wide-interval 2-voice atmospheric haze (no sustained mid organ triads!)
+        let mut haze_l = 0.0_f32;
+        let mut haze_r = 0.0_f32;
+        let voice_gains = [
+            0.085_f32 * (0.35 + 0.65 * evolve_a),
+            0.065_f32 * (0.25 + 0.75 * evolve_b),
+        ];
+        let detunes = [0.0014_f32, 0.0019];
 
-        for i in 0..3 {
+        for i in 0..2 {
             let fa = self.bank_a_hz[i];
             let fb = self.bank_b_hz[i];
             self.bank_a_phase_l[i] =
@@ -688,65 +902,119 @@ impl ProceduralMusicSound {
             self.bank_b_phase_r[i] =
                 (self.bank_b_phase_r[i] + fb * (1.0 + detunes[i]) * dt_f) % 1.0;
 
-            let al = triangle(self.bank_a_phase_l[i]) * (1.0 - saw_blend)
-                + soft_saw(self.bank_a_phase_l[i]) * saw_blend;
-            let ar = triangle(self.bank_a_phase_r[i]) * (1.0 - saw_blend)
-                + soft_saw(self.bank_a_phase_r[i]) * saw_blend;
-            let bl = triangle(self.bank_b_phase_l[i]) * (1.0 - saw_blend)
-                + soft_saw(self.bank_b_phase_l[i]) * saw_blend;
-            let br = triangle(self.bank_b_phase_r[i]) * (1.0 - saw_blend)
-                + soft_saw(self.bank_b_phase_r[i]) * saw_blend;
+            let al = (self.bank_a_phase_l[i] * TAU).sin() * 0.75
+                + triangle(self.bank_a_phase_l[i]) * 0.25;
+            let ar = (self.bank_a_phase_r[i] * TAU).sin() * 0.75
+                + triangle(self.bank_a_phase_r[i]) * 0.25;
+            let bl = (self.bank_b_phase_l[i] * TAU).sin() * 0.75
+                + triangle(self.bank_b_phase_l[i]) * 0.25;
+            let br = (self.bank_b_phase_r[i] * TAU).sin() * 0.75
+                + triangle(self.bank_b_phase_r[i]) * 0.25;
 
-            pad_l += (al * gain_a + bl * gain_b) * voice_gains[i];
-            pad_r += (ar * gain_a + br * gain_b) * voice_gains[i];
+            haze_l += (al * gain_a + bl * gain_b) * voice_gains[i];
+            haze_r += (ar * gain_a + br * gain_b) * voice_gains[i];
         }
 
-        // Evolving high harmonic shimmer (+1 octave fifth & +2 octave ninth swelling over ~74s)
-        let shim_hz_a = midi_to_hz(self.root_midi() + 19.0);
-        let shim_hz_b = midi_to_hz(self.root_midi() + 26.0);
-        self.shimmer_phase_a = (self.shimmer_phase_a + shim_hz_a * dt_f) % 1.0;
-        self.shimmer_phase_b = (self.shimmer_phase_b + shim_hz_b * dt_f) % 1.0;
-        let shim_gain = 0.085 * evolve_b * evolve_b * (1.0 - 0.5 * self.cur_docked);
-        let shim_l = ((self.shimmer_phase_a * TAU).sin() * 0.7
-            + (self.shimmer_phase_b * TAU).sin() * 0.3)
-            * shim_gain;
-        let shim_r = ((self.shimmer_phase_b * TAU).sin() * 0.7
-            + (self.shimmer_phase_a * TAU).sin() * 0.3)
-            * shim_gain;
+        let haze_cutoff = (260.0
+            + 320.0 * lfo
+            + 200.0 * evolve_b
+            + 360.0 * self.cur_warp
+            + 260.0 * self.cur_intensity)
+            * (1.0 - 0.25 * self.ominous_blend)
+            * (1.0 - 0.50 * self.cur_docked);
+        haze_l = self.pad_filter_l.lowpass(haze_l, haze_cutoff, 0.75, sr);
+        haze_r = self
+            .pad_filter_r
+            .lowpass(haze_r, haze_cutoff * 1.05, 0.75, sr);
 
-        let base_cutoff = (220.0
-            + 340.0 * lfo
-            + 220.0 * evolve_a
-            + 420.0 * self.cur_warp
-            + 420.0 * self.cur_intensity)
-            * (1.0 - 0.28 * self.ominous_blend);
-        let pad_cutoff = base_cutoff * (1.0 - 0.55 * self.cur_docked);
-        pad_l = self.pad_filter_l.lowpass(pad_l, pad_cutoff, 0.8, sr);
-        pad_r = self.pad_filter_r.lowpass(pad_r, pad_cutoff * 1.03, 0.8, sr);
-
-        // 3. Atmospheric Space Noise & Texture (low-passed warm rumble, stronger on boost/warp)
+        // 3. Atmospheric Space Noise & Resonant Cosmic Dust Textures
         let white = self.next_white();
         let pink = self.pink.process(white);
-        self.tex_lfo = (self.tex_lfo + dt_f * 0.031) % 1.0;
-        let tex_sweep = 0.5 + 0.5 * (self.tex_lfo * TAU).sin();
-        let rumble_cut = 72.0 + 48.0 * tex_sweep + 55.0 * self.cur_warp;
-        let rumble_gain = 0.20 + 0.42 * self.cur_warp + 0.08 * self.ominous_blend;
-        let rumble = self.tex_rumble_filter.lowpass(pink, rumble_cut, 0.85, sr) * rumble_gain;
-        // Gentle low-pass air texture (tames harsh high-frequency hiss)
-        let wind_cut = 210.0 + 180.0 * tex_sweep + 160.0 * self.cur_warp;
-        let wind_gain = 0.055 + 0.055 * self.cur_warp;
-        let wind_l = self.tex_wind_filter_l.lowpass(pink, wind_cut, 0.75, sr) * wind_gain;
-        let wind_r = self
-            .tex_wind_filter_r
-            .lowpass(pink, wind_cut * 1.08, 0.75, sr)
-            * wind_gain;
-        let tex_l = (rumble + wind_l) * (1.0 - 0.40 * self.cur_docked);
-        let tex_r = (rumble + wind_r) * (1.0 - 0.40 * self.cur_docked);
+        self.tex_lfo = (self.tex_lfo + dt_f * 0.023) % 1.0;
+        self.tex_lfo_b = (self.tex_lfo_b + dt_f * 0.037) % 1.0;
+        let tex_sweep_a = 0.5 + 0.5 * (self.tex_lfo * TAU).sin();
+        let tex_sweep_b = 0.5 + 0.5 * (self.tex_lfo_b * TAU).sin();
 
-        // 4. Sparse In-Key Starlight Bell Plucks
+        let rumble_cut = 62.0 + 44.0 * tex_sweep_a + 60.0 * self.cur_warp;
+        let rumble_gain = 0.22 + 0.42 * self.cur_warp + 0.10 * self.ominous_blend;
+        let rumble = self.tex_rumble_filter.lowpass(pink, rumble_cut, 0.9, sr) * rumble_gain;
+
+        // Swept stereo band-pass cosmic dust/air whispers (feeds granulator & reverb)
+        let dust_cut_l = 280.0 + 780.0 * tex_sweep_a + 240.0 * self.cur_warp;
+        let dust_cut_r = 340.0 + 820.0 * tex_sweep_b + 240.0 * self.cur_warp;
+        let dust_gain = (0.055 + 0.055 * self.cur_warp) * (1.0 - 0.45 * self.cur_docked);
+        let dust_l = self.tex_dust_filter_l.bandpass(pink, dust_cut_l, 2.4, sr) * dust_gain;
+        let dust_r = self.tex_dust_filter_r.bandpass(pink, dust_cut_r, 2.4, sr) * dust_gain;
+        let tex_l = rumble * (1.0 - 0.35 * self.cur_docked) + dust_l;
+        let tex_r = rumble * (1.0 - 0.35 * self.cur_docked) + dust_r;
+
+        // 4a. Background Ambient High-Synth Arpeggiator (EVE Online exploration texture)
+        self.amb_arp_phrase_lfo = (self.amb_arp_phrase_lfo + dt_f * 0.0225) % 1.0; // ~44s breathing cycle
+        let phrase_raw = 0.5 + 0.5 * (self.amb_arp_phrase_lfo * TAU).sin();
+        // Smooth swell that recedes gently for ~15s and blooms for ~29s
+        let phrase_swell = ((phrase_raw - 0.18) / 0.82).clamp(0.0, 1.0);
+        let phrase_level = phrase_swell * phrase_swell * (1.0 - 0.70 * self.cur_intensity);
+
+        let amb_bpm = 74.0 + ((self.active_seed % 5) as f32) * 3.0;
+        let amb_step_dur = 60.0 / (amb_bpm * 2.0); // hypnotic 8th-note drift (~0.35..0.41s)
+        self.amb_arp_timer -= dt_f;
+        if self.amb_arp_timer <= 0.0 {
+            self.amb_arp_timer += amb_step_dur;
+            let step = self.amb_arp_step;
+            self.amb_arp_step = (self.amb_arp_step + 1) % 8;
+
+            // Subtle probabilistic rests on offbeats keep the arp organic & non-mechanical
+            let play_prob = if step % 2 == 0 { 0.88 } else { 0.68 };
+            if phrase_level > 0.02 && self.cur_docked < 0.85 && self.next_rand() < play_prob {
+                let patterns = if self.ominous_chords_left > 0 {
+                    &AMBIENT_ARP_OMINOUS
+                } else if self.cur_hostility < 0.40 {
+                    &AMBIENT_ARP_SECURE
+                } else {
+                    &AMBIENT_ARP_DARK
+                };
+                let pat =
+                    &patterns[((self.active_seed as usize) + self.chord_step) % patterns.len()];
+                let semi = pat[step];
+                self.amb_arp_hz = midi_to_hz(self.root_midi() + semi);
+                self.amb_arp_env = 1.0;
+                self.amb_arp_attack = 0.0;
+                self.amb_arp_vel = 0.55 + 0.45 * self.next_rand();
+                // Gentle stereo drift across the background
+                let base_pan = if step % 2 == 0 { -0.45 } else { 0.45 };
+                self.amb_arp_pan = (base_pan + (self.next_rand() - 0.5) * 0.45).clamp(-0.85, 0.85);
+            }
+        }
+
+        let mut amb_arp_l = 0.0_f32;
+        let mut amb_arp_r = 0.0_f32;
+        if self.amb_arp_env > 1e-4 {
+            self.amb_arp_attack = (self.amb_arp_attack + dt_f * 26.0).min(1.0); // soft 38ms pluck attack
+            self.amb_arp_phase = (self.amb_arp_phase + self.amb_arp_hz * dt_f) % 1.0;
+            self.amb_arp_mod_phase = (self.amb_arp_mod_phase + self.amb_arp_hz * 2.0 * dt_f) % 1.0;
+            // Glassy FM + triangle tone, muted through a decaying low-pass filter
+            let fm = (self.amb_arp_mod_phase * TAU).sin() * (0.28 * self.amb_arp_env);
+            let raw_arp = ((self.amb_arp_phase * TAU) + fm).sin() * 0.65
+                + triangle(self.amb_arp_phase) * 0.35;
+            let arp_cut = (680.0 + 1650.0 * self.amb_arp_env * self.amb_arp_env)
+                * (1.0 - 0.45 * self.cur_docked);
+            let filt_arp = self.amb_arp_filter.lowpass(raw_arp, arp_cut, 1.05, sr);
+            let sig = filt_arp
+                * self.amb_arp_env
+                * self.amb_arp_attack
+                * self.amb_arp_vel
+                * phrase_level
+                * 0.135;
+            let pan_r = 0.5 * (1.0 + self.amb_arp_pan);
+            amb_arp_l = sig * (1.0 - pan_r);
+            amb_arp_r = sig * pan_r;
+            self.amb_arp_env *= (-dt_f * 2.6).exp();
+        }
+
+        // 4b. Sparse Distant Starlight Bell Plucks
         self.pluck_timer -= dt_f;
         if self.pluck_timer <= 0.0 {
-            self.pluck_timer = 3.2 + self.next_rand() * 4.5;
+            self.pluck_timer = 5.5 + self.next_rand() * 6.5;
             if self.cur_intensity < 0.45 && self.cur_docked < 0.7 {
                 let scale = if self.ominous_chords_left > 0 {
                     &PLUCK_SCALE_OMINOUS
@@ -759,29 +1027,29 @@ impl ProceduralMusicSound {
                 self.pluck_hz = midi_to_hz(self.root_midi() + scale[idx]);
                 self.pluck_env = 1.0;
                 self.pluck_attack = 0.0;
-                self.pluck_pan = self.next_rand() * 1.2 - 0.6;
+                self.pluck_pan = self.next_rand() * 1.4 - 0.7;
             }
         }
 
         let mut pluck_l = 0.0_f32;
         let mut pluck_r = 0.0_f32;
         if self.pluck_env > 1e-4 {
-            self.pluck_attack = (self.pluck_attack + dt_f * 8.0).min(1.0); // soft 125ms ambient swell
+            self.pluck_attack = (self.pluck_attack + dt_f * 7.0).min(1.0); // soft ambient swell
             self.pluck_phase = (self.pluck_phase + self.pluck_hz * dt_f) % 1.0;
-            self.pluck_mod_phase = (self.pluck_mod_phase + self.pluck_hz * 2.0 * dt_f) % 1.0;
-            let fm = (self.pluck_mod_phase * TAU).sin() * 0.22 * self.pluck_env;
+            self.pluck_mod_phase = (self.pluck_mod_phase + self.pluck_hz * 3.0 * dt_f) % 1.0;
+            let fm = (self.pluck_mod_phase * TAU).sin() * 0.18 * self.pluck_env;
             let sig = ((self.pluck_phase * TAU) + fm).sin()
                 * self.pluck_env
                 * self.pluck_attack
-                * 0.14
+                * 0.10
                 * (1.0 - self.cur_intensity * 0.7);
             let pan_r = 0.5 * (1.0 + self.pluck_pan);
             pluck_l = sig * (1.0 - pan_r);
             pluck_r = sig * pan_r;
-            self.pluck_env *= (-dt_f * 0.65).exp(); // long dreamy decay
+            self.pluck_env *= (-dt_f * 0.55).exp(); // long dreamy decay
         }
 
-        // 5. Dramatic In-Key Combat Synth Pulse + Sub-Kick + Hi-Hat Texture + Arp
+        // 5. Dramatic In-Key Combat Synth Pulse + Sub-Kick + Hi-Hat Texture + Tension Arp
         let mut combat_l = 0.0_f32;
         let mut combat_r = 0.0_f32;
         let mut arp_send_l = 0.0_f32;
@@ -797,7 +1065,7 @@ impl ProceduralMusicSound {
                 self.step_index = (self.step_index + 1) % 16;
 
                 let accent = PULSE_PATTERN[step];
-                let bass_root = self.root_midi() - 12.0;
+                let bass_root = self.root_midi();
                 self.pulse_hz = midi_to_hz(bass_root + PULSE_INTERVAL[step]);
                 self.pulse_env = accent;
 
@@ -884,42 +1152,61 @@ impl ProceduralMusicSound {
             warp_r = (sb * 0.65 + sa * 0.35) * g;
         }
 
-        // 7. Deep Stereo Ping-Pong Delay + Lush Space Reverb
-        let delay_fb = 0.56 + 0.10 * evolve_b;
+        // 7. Granular Shimmer Cloud + Filtered Stereo Tape Delay + Lush Space Reverb
+        let r1 = self.next_rand();
+        let r2 = self.next_rand();
+        let r3 = self.next_rand();
+        let r4 = self.next_rand();
+        let gran_in_l = amb_arp_l * 0.90 + pluck_l * 0.85 + dust_l * 0.95 + haze_l * 0.45;
+        let gran_in_r = amb_arp_r * 0.90 + pluck_r * 0.85 + dust_r * 0.95 + haze_r * 0.45;
+        let (gran_l, gran_r) = self
+            .granular
+            .process(gran_in_l, gran_in_r, dt_f, sr, r1, r2, r3, r4);
+
+        let delay_fb = 0.58 + 0.10 * evolve_b;
+        let delay_damp = 0.42 + 0.18 * self.cur_docked;
         let (del_l, del_r) = self.delay.process(
-            pluck_l + shim_l * 0.8 + pad_l * 0.18 + arp_send_l,
-            pluck_r + shim_r * 0.8 + pad_r * 0.18 + arp_send_r,
+            amb_arp_l * 0.85 + pluck_l * 0.90 + gran_l * 0.25 + arp_send_l,
+            amb_arp_r * 0.85 + pluck_r * 0.90 + gran_r * 0.25 + arp_send_r,
             delay_fb,
+            delay_damp,
         );
-        let rev_in_l = pad_l * 0.65
-            + shim_l * 0.9
-            + tex_l * 0.45
-            + (pluck_l + del_l) * 0.75
-            + warp_l * 0.9
+
+        let rev_in_l = drone_l * 0.15
+            + haze_l * 0.85
+            + gran_l * 0.85
+            + dust_l * 0.65
+            + (amb_arp_l + pluck_l + del_l) * 0.72
+            + warp_l * 0.90
             + arp_send_l * 0.40;
-        let rev_in_r = pad_r * 0.65
-            + shim_r * 0.9
-            + tex_r * 0.45
-            + (pluck_r + del_r) * 0.75
-            + warp_r * 0.9
+        let rev_in_r = drone_r * 0.15
+            + haze_r * 0.85
+            + gran_r * 0.85
+            + dust_r * 0.65
+            + (amb_arp_r + pluck_r + del_r) * 0.72
+            + warp_r * 0.90
             + arp_send_r * 0.40;
         let (rev_l, rev_r) = self.reverb.process(rev_in_l, rev_in_r);
 
-        // 8. Ambient-forward stereo mix + warm soft limiter
-        let rev_mix = 0.58 + 0.14 * evolve_a;
-        let mix_l = pad_l * 0.62
-            + shim_l * 0.55
+        // 8. Drone-anchored, textural space mix + warm soft limiter
+        let rev_mix = 0.64 + 0.14 * evolve_a;
+        let mix_l = drone_l * 0.82
+            + haze_l * 0.22
             + tex_l
-            + pluck_l * 0.8
-            + del_l * 0.62
+            + amb_arp_l * 0.24
+            + pluck_l * 0.45
+            + gran_l * 0.55
+            + del_l * 0.65
             + combat_l
             + warp_l
             + rev_l * rev_mix;
-        let mix_r = pad_r * 0.62
-            + shim_r * 0.55
+        let mix_r = drone_r * 0.82
+            + haze_r * 0.22
             + tex_r
-            + pluck_r * 0.8
-            + del_r * 0.62
+            + amb_arp_r * 0.24
+            + pluck_r * 0.45
+            + gran_r * 0.55
+            + del_r * 0.65
             + combat_r
             + warp_r
             + rev_r * rev_mix;

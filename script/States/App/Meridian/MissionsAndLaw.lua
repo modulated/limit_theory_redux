@@ -153,6 +153,16 @@ function Meridian:spawnConvoy(offer, dock)
     local base = Config.game.npc.roles.trader
     self.convoyRng = self.convoyRng or RNG.Create((self.seed or 1) + 173)
     local start = self.npcs:dockingPoint(dock)
+    local rawDx, rawDy, rawDz = to.position.x - start.x, to.position.y - start.y, to.position.z - start.z
+    local rawDist = math.sqrt(rawDx * rawDx + rawDy * rawDy + rawDz * rawDz)
+    local maxLeg = ec.maxDistance or 18.0
+    if rawDist > maxLeg * 1.25 then
+        -- Cap escort leg to a crisp safe jump-point distance along the route
+        local scale = maxLeg / math.max(1e-4, rawDist)
+        to = {
+            position = Position(start.x + rawDx * scale, start.y + rawDy * scale, start.z + rawDz * scale),
+        }
+    end
     local record = self.npcs:spawn("trader", start, self.convoyRng:get64(), {
         maxHealth = base.maxHealth * ec.traderHealth,
         maxShield = (base.maxShield or 0) * ec.traderHealth,
@@ -160,24 +170,25 @@ function Meridian:spawnConvoy(offer, dock)
     if not record then return nil end
     record.label = string.format("Convoy '%s'", offer.convoy)
     record.labelEntry.label = record.label
-    -- The route split into stretches, an ambush at the end of some of them
-    local marks = {}
-    for i = 1, offer.ambushes do
-        marks[i] = 0.2 + 0.6 * (i - 0.5 + (self.convoyRng:getUniform() - 0.5) * 0.6) / offer.ambushes
-    end
-    table.sort(marks)
+    -- Planned wave trigger points along the short route (2 or 3 structured waves)
+    local waveCount = math.max(1, math.min(3, offer.ambushes or 2))
+    local marks = waveCount == 1 and { 0.50 }
+        or (waveCount == 2 and { 0.30, 0.72 } or { 0.24, 0.56, 0.86 })
     local dx, dy, dz = to.position.x - start.x, to.position.y - start.y, to.position.z - start.z
+    local cruiseSpeed = ec.cruiseSpeed or math.max(0.45, base.maxSpeed)
     record.convoy = {
-        contract = offer, total = math.sqrt(dx * dx + dy * dy + dz * dz), marks = marks, nextMark = 1,
-        hold = true, speed = base.maxSpeed, ambushers = {},
+        contract = offer, total = math.sqrt(dx * dx + dy * dy + dz * dz),
+        marks = marks, nextMark = 1, totalWaves = waveCount,
+        hold = true, speed = cruiseSpeed, ambushers = {},
     }
     record.pilot:clearActions(record)
     record.pilot:pushAction(Actions.Convoy(to))
     return record
 end
 
---- Each step: the escorted traders' pace (the escort's speed while close,
---- waiting while not), the ambushes on their way, and how they end.
+--- Each step: the escorted traders' pace (brisk cruise or the escort's speed
+--- while close, waiting while not), planned enemy waves along the way, and
+--- completion once the convoy reaches its safe warp point.
 ---@param _dt number
 function Meridian:updateEscorts(_dt)
     local ec = Config.game.contracts.escort
@@ -200,10 +211,10 @@ function Meridian:updateEscorts(_dt)
                 k.over = true
                 PlayerWallet:add(k.reward, "Escort contract")
                 ContractBoard:finish(k, true)
-                self:notify(string.format("'%s' arrived safely: +%s.", k.convoy, PlayerWallet.format(k.reward)),
+                self:notify(string.format("'%s' reached safe warp space: +%s.", k.convoy, PlayerWallet.format(k.reward)),
                     { 0.45, 0.95, 0.6 })
             else
-                -- Pace: as fast as the escort, while it is close
+                -- Pace: brisk cruise speed (or matching escort if faster), while close
                 local ship = self.playerShip
                 local rb = ship and ship:get(PhysicsComponents.RigidBody)
                 local body = rb and rb:getRigidBody()
@@ -214,7 +225,7 @@ function Meridian:updateEscorts(_dt)
                     d = math.sqrt((p.x - q.x) ^ 2 + (p.y - q.y) ^ 2 + (p.z - q.z) ^ 2)
                 end
                 c.escortDist = d
-                local leash = math.max(ec.leash, speed * ec.leashSeconds)
+                local leash = math.max(ec.leash or 18, speed * (ec.leashSeconds or 3.0))
                 -- Ambushers still about hold it up
                 local alive = 0
                 for _, a in ipairs(c.ambushers) do
@@ -222,36 +233,61 @@ function Meridian:updateEscorts(_dt)
                 end
                 if c.ambushed and alive == 0 then
                     c.ambushed = false
-                    self:notify(string.format("The ambush on '%s' is beaten off.", k.convoy), { 0.45, 0.95, 0.6 })
+                    local cleared = c.nextMark - 1
+                    local totalW = c.totalWaves or #c.marks
+                    self:notify(string.format("Wave %d/%d cleared! '%s' resuming course.", cleared, totalW, k.convoy),
+                        { 0.45, 0.95, 0.6 })
                 end
                 c.hold = d > leash or alive > 0
-                c.speed = math.max(Config.game.npc.roles.trader.maxSpeed, speed)
+                local cruiseSpeed = ec.cruiseSpeed or math.max(0.45, Config.game.npc.roles.trader.maxSpeed)
+                c.speed = math.max(cruiseSpeed, speed)
                 if not c.hold and not c.departedSaid then
                     c.departedSaid = true
-                    self:notify(string.format("'%s' is under way â€” stay close to escort it.", k.convoy),
+                    self:notify(string.format("'%s' is under way - stay close to escort it.", k.convoy),
                         { 0.45, 0.95, 0.6 })
                 end
                 if not c.hold and c.waitingSaid then c.waitingSaid = nil end
-                if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 3 then
+                if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 2.5 then
                     c.waitingSaid = true
                     self:notify(string.format("'%s' is waiting for its escort.", k.convoy), { 0.75, 0.85, 1.0 })
                 end
-                -- Its next ambush, at its mark along the way
+                -- Planned enemy waves at structured checkpoints along the route
                 local mark = c.marks[c.nextMark]
-                if mark and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                if mark and not c.ambushed and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                    local waveIdx = c.nextMark
+                    local totalW = c.totalWaves or #c.marks
                     c.nextMark = c.nextMark + 1
                     c.ambushed = true
                     local q = record.body:getPos()
-                    local n = self.convoyRng:getInt(ec.pirates[1], ec.pirates[2])
-                    for _ = 1, n do
-                        local pirate = self.npcs:spawn("pirate", self.npcs:near(q, 3.0), self.convoyRng:get64())
+                    local waveSpecs
+                    local waveLabel
+                    if waveIdx == 1 then
+                        waveSpecs = { { role = "pirateScout" }, { role = "pirateScout" } }
+                        waveLabel = string.format("Wave 1/%d: Pirate scouts intercepting '%s'!", totalW, k.convoy)
+                    elseif waveIdx < totalW then
+                        waveSpecs = { { role = "pirate" }, { role = "pirate" }, { role = "pirateScout" } }
+                        waveLabel = string.format("Wave %d/%d: Pirate raiders ambushing '%s'!", waveIdx, totalW, k.convoy)
+                    else
+                        local pBase = Config.game.npc.roles.pirate
+                        waveSpecs = {
+                            { role = "pirate", opts = {
+                                maxHealth = (pBase.maxHealth or 300) * 1.4,
+                                maxShield = (pBase.maxShield or 150) * 1.4,
+                            } },
+                            { role = "pirate" },
+                            { role = "pirateScout" },
+                        }
+                        waveLabel = string.format("Final Wave %d/%d: Heavy pirates closing on '%s'!", waveIdx, totalW, k.convoy)
+                    end
+                    for _, spec in ipairs(waveSpecs) do
+                        local pirate = self.npcs:spawn(spec.role, self.npcs:near(q, 2.4), self.convoyRng:get64(), spec.opts)
                         if pirate then
                             pirate.pilot:clearActions(pirate)
                             pirate.pilot:pushAction(Actions.Attack(record.entity))
                             c.ambushers[#c.ambushers + 1] = pirate
                         end
                     end
-                    self:notify(string.format("Pirates ambush '%s'!", k.convoy), { 1.0, 0.45, 0.3 })
+                    self:notify(waveLabel, { 1.0, 0.45, 0.3 })
                 end
             end
         end

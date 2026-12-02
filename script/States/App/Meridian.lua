@@ -630,7 +630,7 @@ function Meridian:announceVoucher(contract, voucher)
             local runs = math.random(drops.runs[1], drops.runs[2])
             PlayerBlueprints:grantCopy(drop.id, runs)
             local bonus = PlayerBlueprints.copyBonus()
-            self:notify(string.format("Salvaged Overclocked BPC: %s (Ã—%d runs Â· %d%% fee, +%d%% speed)",
+            self:notify(string.format("Salvaged Overclocked BPC: %s (x%d runs | %d%% fee, +%d%% speed)",
                 drop.displayName, runs, math.floor(bonus.feeMult * 100 + 0.5),
                 math.floor((bonus.speedMult - 1) * 100 + 0.5)), { 0.45, 0.95, 0.65 })
         end
@@ -690,6 +690,7 @@ function Meridian:onRender(data)
     if self.buildTask then
         self:immediateUI(function()
             Gui:draw()
+            self:drawDockFade(data:deltaTime())
             LoadingScreen.draw()
         end)
         return
@@ -704,6 +705,7 @@ function Meridian:onRender(data)
         end
         self:immediateUI(function()
             Gui:draw()
+            self:drawDockFade(data:deltaTime())
             LoadingScreen.draw()
         end)
         return
@@ -734,6 +736,7 @@ function Meridian:onRender(data)
         -- pokes out over the screen; the world goes on underneath.
         self:immediateUI(function()
             Gui:draw()
+            self:drawDockFade(data:deltaTime())
             LoadingScreen.draw()
         end)
     else
@@ -799,6 +802,7 @@ function Meridian:onRender(data)
                 SystemMap:draw(self.mapState, 0, 0, Window:width(), Window:height())
             end
             self:drawMapFrame()
+            self:drawDockFade(data:deltaTime())
             LoadingScreen.draw()
         end)
     end

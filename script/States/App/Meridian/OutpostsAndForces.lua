@@ -749,7 +749,7 @@ function Meridian:repairOutpostDefense(key)
     end
     if not PlayerWallet:remove(quote.cost, quote.destroyed and "Outpost defences rebuilt"
             or "Outpost defences repaired") then
-        self:notify("Not enough credits.", { 1.0, 0.4, 0.3 })
+        self:notify("Insufficient CR", { 1.0, 0.4, 0.3 })
         return
     end
     if quote.destroyed then
