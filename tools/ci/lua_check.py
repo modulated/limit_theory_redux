@@ -185,12 +185,11 @@ def run_luals(luals_bin: str, target_set: set[str] | None, checklevel: str) -> l
             f"--logpath={tmpdir}",
         ]
         proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
-        if proc.returncode != 0:
+        report_file = out_path / "check.json" if out_path.is_dir() else out_path
+        if proc.returncode not in (0, 1) or (proc.returncode == 1 and not report_file.is_file()):
             raise RuntimeError(
                 f"lua-language-server exited with code {proc.returncode}:\n{proc.stdout}\n{proc.stderr}"
             )
-
-        report_file = out_path / "check.json" if out_path.is_dir() else out_path
         if not report_file.is_file():
             # LuaLS omits check.json when zero diagnostics are found
             return []
