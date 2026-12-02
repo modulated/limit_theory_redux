@@ -12,14 +12,6 @@ This repository continues and expands the engine and gameplay in Rust and Lua, f
 
 [Documentation](doc/README.md).
 
-## Screenshots
-
-![Meridian Screenshot](./res/images/Readme_01.png)
-
-![Meridian Screenshot 2](./res/images/Readme_02.png)
-
-![Meridian Screenshot 3](./res/images/Readme_03.png)
-
 ## Contributing to Meridian
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
