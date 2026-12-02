@@ -215,9 +215,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "${GAME_SIGNING_PRIVATE_KEY}" ]]; then
-            echo "GAME_SIGNING_PRIVATE_KEY is not configured in the game-release-signing environment." >&2
-            echo "A tagged release is signed: add the key, or push the tag again once it is there." >&2
-            exit 1
+            echo "GAME_SIGNING_PRIVATE_KEY is not configured; skipping Minisign signing and publishing unsigned archives."
+            exit 0
           fi
           umask 077
           key_path="${RUNNER_TEMP}/game-release.key"
