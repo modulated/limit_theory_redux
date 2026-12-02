@@ -67,7 +67,7 @@ local function iconTexture(name)
         if not src then return nil end
         local sz = src:getSize()
         tex = Tex2D.Create(math.floor(sz.x), math.floor(sz.y), TexFormat.RGBA8, { mips = true })
-        tex:copyFrom(src)
+        tex:setDataBytes(src:getDataBytes(PixelFormat.RGBA, DataFormat.U8), PixelFormat.RGBA, DataFormat.U8)
         tex:genMipmap()
         iconCache[name] = tex
     end

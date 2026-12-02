@@ -68,7 +68,6 @@
 ---@field public view fun(self: Tex2D, opts?: TexViewOpts): TexView
 ---@field public save fun(self: Tex2D, path: string)
 ---@field public clear fun(self: Tex2D, r: number, g: number, b: number, a: number)
----@field public copyFrom fun(self: Tex2D, src: Tex2D)
 ---@field public deepClone fun(self: Tex2D): Tex2D
 ---@field public genMipmap fun(self: Tex2D)
 ---@field public getDataBytes fun(self: Tex2D, pf: PixelFormat, df: DataFormat): Bytes
