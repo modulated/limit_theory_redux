@@ -33,11 +33,15 @@ void main () {
   }
 
   else if (mat == Material_Metal) {
-    #ifdef HIGHQ
-      light += linear(textureLod(irMap, R, roughnessToLOD(rough)).xyz);
-    #else
-      light += linear(texture(envMap, R).xyz);
-    #endif
+    float NdotV = max(0.001, dot(N, -V));
+    float r = clamp(rough, 0.18, 0.98);
+    float fresnel = pow(1.0 - NdotV, 4.0) * (1.0 - r * 0.60);
+    vec3 envDiff = linear(textureLod(irMap, N, 8.0).xyz);
+    vec3 envSpec = linear(textureLod(irMap, R, roughnessToLOD(r)).xyz);
+    // Weathered hull plates rely on soft hemisphere irradiance (never chrome);
+    // bare-alloy scuffs and grazing armor bevels catch controlled env sheen.
+    float specWeight = clamp((1.0 - r) * 0.52 + fresnel * 0.38, 0.05, 0.66);
+    light += mix(envDiff * 0.72, envSpec * 0.88, specWeight);
   }
 
   else if (mat == Material_NoShade) {

@@ -3,6 +3,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
 local Reputation = require("Modules.NPC.Reputation")
 local Items = require("Shared.Registries.Items")
+local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Station contracts: what a station asks of the player (Config.game.contracts).
 ---
@@ -554,6 +555,7 @@ function ContractBoard:finish(contract, success, faction)
     end
     if success then
         self.completed = self.completed + 1
+        ShipVoice.play("contract_complete")
         faction = faction or contract.issuerFaction
         if faction then
             Reputation:modify(faction, faction == "pirate" and Config.game.hideouts.standing or cfg().standing)

@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local ShipVoice = D.ShipVoice
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -300,6 +301,7 @@ function Meridian:updateRevenge(dt)
         and string.format("Your nemesis '%s' (%s) has come for revenge!", callsign, t.name)
         or string.format("The pirates have sent '%s' (%s) after you!", callsign, t.name),
         { 1.0, 0.4, 0.3 })
+    ShipVoice.play("nemesis_inbound")
 end
 
 --- Each step: the law. Heat cools; with enough stars here, security
@@ -336,6 +338,7 @@ function Meridian:updateWanted(dt)
         end
     end
     self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
+    ShipVoice.play("nemesis_inbound")
 end
 
 --- Each step: security ships close to the player scan the hold
@@ -371,6 +374,7 @@ function Meridian:updateScans(dt)
     if not self.scan or self.scan.record ~= scanner then
         self.scan = { record = scanner, t = 0 }
         self:notify(string.format("%s is scanning your hold...", scanner.label), { 0.75, 0.85, 1.0 })
+        ShipVoice.play("scan_detected")
     end
     self.scan.t = self.scan.t + dt
     if self.scan.t < cfg.scanTime then return end
@@ -391,6 +395,7 @@ function Meridian:updateScans(dt)
         if f.contraband then contraband = true end
         taken[#taken + 1] = { id = f.itemId, units = units }
     end
+    ShipVoice.play("contraband_detected")
     Wanted:crime(contraband and "contraband" or "stolen")
     self:notify(string.format("Security found %s in your hold: confiscated, and you are wanted.",
         LootSystem.describe(taken)), { 1.0, 0.4, 0.3 })
@@ -446,6 +451,7 @@ function Meridian:revealHideout(dock, quiet)
     if not quiet then
         self:notify("That station is a pirate hideout. They fence stolen goods, sell contraband and hire.",
             { 1.0, 0.55, 0.35 })
+        ShipVoice.play("hideout_identified")
     end
 end
 

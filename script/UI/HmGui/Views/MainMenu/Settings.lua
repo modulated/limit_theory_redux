@@ -9,6 +9,7 @@ local SettingsView = UICore.View {
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local MusicPlayer = require("Shared.Audio.MusicPlayer")
+local ShipVoice = require("Shared.Audio.ShipVoice")
 local InitFiles = require("Core.Util.InitFiles")
 local UserSettings = require("Shared.UserSettings")
 local ControlsHelp = require("Input.ControlsHelp")
@@ -296,12 +297,13 @@ local graphicsTab = flatten {
 local audioTab = flatten {
     UIComponent.MenuSlider {
         x = 110, y = 112, label = "Master Volume",
-        toolTip = "Scales the music and the sound effects.",
+        toolTip = "Scales the music, sound effects, and ship AI voice.",
         min = 0, max = 1, increment = 0.01, format = percent,
         get = function() return GameState.audio.masterVolume end,
         set = function(v)
             GameState.audio.masterVolume = v
             MusicPlayer:setGlobalVolume()
+            ShipVoice.refreshVolume()
         end
     },
     UIComponent.MenuSlider {
@@ -318,12 +320,23 @@ local audioTab = flatten {
         get = function() return GameState.audio.effectsVolume end,
         set = function(v) GameState.audio.effectsVolume = v end
     },
-    checkRow(272, 446, "Sound Enabled",
+    UIComponent.MenuSlider {
+        x = 110, y = 412, label = "Ship AI Voice Volume",
+        toolTip = "Adjusts the volume of the ship computer voice alerts.",
+        min = 0, max = 1, increment = 0.01, format = percent,
+        get = function() return GameState.audio.voiceVolume end,
+        set = function(v)
+            GameState.audio.voiceVolume = v
+            ShipVoice.refreshVolume()
+        end
+    },
+    checkRow(272, 546, "Sound Enabled",
         "Turns all game audio off and on.",
         function() return GameState.audio.soundEnabled end,
         function(v)
             GameState.audio.soundEnabled = v
             MusicPlayer:setGlobalVolume()
+            ShipVoice.refreshVolume()
         end),
     resetButton("audio"),
 }

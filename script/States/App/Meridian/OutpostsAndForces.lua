@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local ShipVoice = D.ShipVoice
     local CoreComponentsAll = D.CoreComponentsAll
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -125,6 +126,7 @@ function Meridian:updateOutpostDefenses(dt)
                     d.wreck = Config.game.npc.wreckTime
                     self:notify(string.format("%s: its defences have been destroyed. Rebuild them there.",
                         entry.record.name), { 1.0, 0.4, 0.3 })
+                    ShipVoice.play("outpost_defense_down")
                 end
             end
         end
@@ -353,6 +355,9 @@ function Meridian:updatePlayerForces(dt)
         local now = self.simTime or 0
         local events, left = PlayerForces:payWages(now)
         for _, event in ipairs(events) do self:notify(event.text, { 1.0, 0.6, 0.3 }) end
+        if #left > 0 then
+            ShipVoice.play("crew_unpaid")
+        end
         for _, id in ipairs(left) do
             local record = self.forceRecords and self.forceRecords[id]
             if record and not record.removed then self.npcs:remove(record, "wages unpaid") end
@@ -394,6 +399,7 @@ function Meridian:updatePlayerForces(dt)
             PlayerForces:remove(id)
             self.forceRecords[id] = nil
             self:notify(string.format("%s was destroyed.", unit.name), { 1.0, 0.4, 0.3 })
+            ShipVoice.play("crew_lost")
         elseif record.entity:isValid() then
             local health = record.entity:get(CoreComponentsAll.Health)
             local defense = record.entity:get(ConstructComponents.Defense)
@@ -517,6 +523,9 @@ function Meridian:updateLoot(dt)
             for _, t in ipairs(event.taken or {}) do StolenGoods.mark(hold, t.id, t.units, self.simTime or 0) end
         end
         self:notify(event.text, event.color)
+        if event.text and event.text:sub(1, 10) == "Hold full:" then
+            ShipVoice.play("cargo_full")
+        end
     end
 end
 

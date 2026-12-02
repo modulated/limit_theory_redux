@@ -66,6 +66,7 @@ GameState.audio = {
     soundEnabled  = Config.audio.general.soundEnabled,
     masterVolume  = Config.audio.general.masterVolume,
     effectsVolume = Config.audio.general.effectsVolume,
+    voiceVolume   = Config.audio.general.voiceVolume,
     musicVolume   = Config.audio.general.musicVolume,
     menuTheme     = Config.audio.general.mainMenu
 }

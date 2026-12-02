@@ -13,7 +13,7 @@ fn main() {
     if target_os == "windows" && target_env == "msvc" {
         // App Icon
         WindowsResource::new()
-            .set_icon("../../../res/images/LTR-Icon.ico")
+            .set_icon("../../../res/images/meridian_icon.ico")
             .compile()
             .unwrap();
 

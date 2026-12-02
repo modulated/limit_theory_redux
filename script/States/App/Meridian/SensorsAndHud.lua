@@ -3,6 +3,7 @@
 
 return function(Meridian, D)
     local Sfx = D.Sfx
+    local ShipVoice = D.ShipVoice
     local UIPageGameplay = D.UIPageGameplay
     local DrawEx = D.DrawEx
     local LoadingScreen = D.LoadingScreen
@@ -165,6 +166,9 @@ function Meridian:updatePlayerFactories(dt)
         if dock.key and dock.entity:isValid() then
             for _, event in ipairs(PlayerFactories:update(dock.entity, dock.key, dt)) do
                 self:notify(event.text, { 1.0, 0.7, 0.3 })
+                if event.kind == "job_done" then
+                    ShipVoice.play("job_complete")
+                end
             end
             PlayerFactories:mark(dock.key, self.simTime or 0)
         end
@@ -197,6 +201,7 @@ function Meridian:undockPlayer()
     self.docked = nil
     self.dockTransition = { kind = "undock", label = dock.label or "Station", timer = 1.8, duration = 1.8 }
     if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.65) end
+    ShipVoice.play("undocking")
     UIPageGameplay:setView("In_Game")
     self:respawnPlayerShip(position, Vec3f(0, 0, -1))
     self.player:setShip(self.playerShip)
@@ -213,11 +218,15 @@ end
 ---@param active boolean
 function Meridian:setCloak(active)
     if active and (self.docked or self.cloak.charge < Config.game.cloak.minCharge) then return end
+    local wasActive = self.cloak.active == true
     self.cloak.active = active
     local targetable = self.playerShip and self.playerShip:get(ConstructComponents.Targetable)
     if targetable then targetable:setEnabled(not active) end
     if self.playerBattery then self.playerBattery:setAIActive(not active) end
     self:updatePlayerVisibility()
+    if active ~= wasActive and not self.docked and not self.playerDead then
+        ShipVoice.play(active and "cloak_active" or "cloak_disengaged")
+    end
 end
 
 --- The cloak's charge drains while it is on and refills while it is off.

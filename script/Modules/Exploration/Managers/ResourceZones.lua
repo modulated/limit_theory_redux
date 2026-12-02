@@ -11,6 +11,7 @@ local Items = require("Shared.Registries.Items")
 local ExplorationData = require("Shared.Data.ExplorationData")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local Sfx = require("Shared.Audio.Sfx")
+local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Non-asteroid Resource Zones:
 ---   * Gas Fields: luminous nebulous clouds harvested with a Gas Scoop while
@@ -437,6 +438,7 @@ function ResourceZones:scoopCycle(game, zone, units)
     local room = hold:getRoomFor(def.id)
     if room < 1 then
         game:notify("Gas Scoop paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("cargo_full")
         return false
     end
     local take = math.min(units or 2, math.floor(zone.remaining), room)
@@ -471,6 +473,7 @@ function ResourceZones:collectCycle(game, zone, units, intensity)
     local room = hold:getRoomFor(def.id)
     if room < 1 then
         game:notify("Radiation Collector paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("cargo_full")
         return false
     end
     local scaled = math.max(1, math.floor((units or 1) * (intensity or 1) + 0.5))
@@ -525,9 +528,11 @@ function ResourceZones:update(game, dt)
                 if shieldLeft <= 5 then
                     game:notify(string.format("CRITICAL RADIATION (%.1fx): shields down — hull taking thermal damage!", intensity),
                         { 1.0, 0.28, 0.25 })
+                    ShipVoice.play("radiation_critical")
                 else
                     game:notify(string.format("Radiation zone (%.1fx flux): shields absorbing cosmic discharge.", intensity),
                         { 0.85, 0.55, 1.00 })
+                    ShipVoice.play("radiation_high")
                 end
             end
         else

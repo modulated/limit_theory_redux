@@ -31,50 +31,64 @@ local function IcoSphere(n, radius)
     return mesh
 end
 
---- A flat annulus in the xz plane. With `layers` above 1, that many
---- annuli stacked evenly over `thickness` (centred on the plane): a ring with
---- depth, which still shows when seen edge-on or from inside it.
+--- A watertight, strictly convex solid cylinder enclosing a planetary ring's
+--- volumetric slab (`radius = outerRadius`, `y in [-thickness/2, +thickness/2]`).
+--- Rendered with `CullFace.Front` by `material/planetring.glsl`, which raymarches
+--- the continuous 3D annular density field inside (skipping the inner hole and
+--- clipping against opaque scene depth). Every camera ray — outside, edge-on, or
+--- flying inside the ring — executes the fragment shader at most once.
 ---@param innerRadius number|nil
 ---@param outerRadius number|nil
 ---@param segments integer|nil
----@param layers integer|nil default 1
----@param thickness number|nil the stack's full height, with `layers` above 1
+---@param _layers integer|nil unused (kept for API compatibility)
+---@param thickness number|nil full height of the bounding slab (defaults to 0.36 * ring width)
 ---@return Mesh
-local function Ring(innerRadius, outerRadius, segments, layers, thickness)
+local function Ring(innerRadius, outerRadius, segments, _layers, thickness)
     innerRadius = innerRadius or 1.0
     outerRadius = outerRadius or 2.0
-    segments = segments or 64
-    layers = math.max(1, math.floor(layers or 1))
-    thickness = thickness or 0
+    segments = math.max(16, math.floor(segments or 96))
+    local width = math.max(outerRadius - innerRadius, 0.1)
+    thickness = (thickness and thickness > 0) and thickness or (width * 0.36)
+    local halfH = thickness * 0.5
+    -- Slight radial padding so polygonal chord edges never clip outerRadius
+    local pad = 1.0 / math.cos(math.pi / segments)
+    local rBound = outerRadius * pad * 1.005
 
-    local self = PolyMesh()
-    for layer = 0, layers - 1 do
-        local y = 0
-        if layers > 1 then y = (layer / (layers - 1) - 0.5) * thickness end
-        local first = layer * (segments + 1) * 2
+    local mesh = Mesh.Create()
 
-        -- Generate vertices
-        for i = 0, segments do
-            local a = i / segments * math.pi * 2
-            local c, s = math.cos(a), math.sin(a)
-            local u = i / segments
+    -- Cap centers (indices 0 = top center, 1 = bottom center)
+    mesh:addVertex(0,  halfH, 0,  0,  1, 0,  0.5, 0.5)
+    mesh:addVertex(0, -halfH, 0,  0, -1, 0,  0.5, 0.5)
 
-            -- Outer
-            self:addVertex(c * outerRadius, y, s * outerRadius, 0, 1, 0, u, 0.0)
-            -- Inner
-            self:addVertex(c * innerRadius, y, s * innerRadius, 0, 1, 0, u, 1.0)
-        end
-
-        -- Generate quads
-        for i = 1, segments do
-            local base = first + (i - 1) * 2
-            local next = first + i * 2
-            self:addQuad(base, base + 1, next + 1, next)
-        end
+    -- Rim rings: top rim [2 .. 2+segments], bottom rim [3+segments .. 3+2*segments]
+    local topBase = 2
+    local botBase = 2 + (segments + 1)
+    for i = 0, segments do
+        local a = (i / segments) * math.pi * 2.0
+        local c, s = math.cos(a), math.sin(a)
+        local u = i / segments
+        mesh:addVertex(c * rBound,  halfH, s * rBound,  c, 0, s,  u, 1.0)
+    end
+    for i = 0, segments do
+        local a = (i / segments) * math.pi * 2.0
+        local c, s = math.cos(a), math.sin(a)
+        local u = i / segments
+        mesh:addVertex(c * rBound, -halfH, s * rBound,  c, 0, s,  u, 0.0)
     end
 
-    local mesh = self:getMesh()
-    mesh:computeNormals()
+    -- Outward-facing CCW triangles (CullFace.Front renders back faces cleanly)
+    for i = 0, segments - 1 do
+        local t0, t1 = topBase + i, topBase + i + 1
+        local b0, b1 = botBase + i, botBase + i + 1
+        -- Top cap (+Y outward)
+        mesh:addTri(0, t1, t0)
+        -- Bottom cap (-Y outward)
+        mesh:addTri(1, b0, b1)
+        -- Outer cylindrical wall (+radial outward)
+        mesh:addTri(b0, t0, t1)
+        mesh:addTri(b0, t1, b1)
+    end
+
     return mesh
 end
 

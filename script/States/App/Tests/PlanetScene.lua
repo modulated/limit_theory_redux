@@ -272,12 +272,13 @@ function PlanetScene:createPlanetRing(seed)
     local outerRadius = innerRadius + ringWidth
     self.ringOuterRadius = outerRadius
 
-    local mesh = Primitive.Ring(innerRadius, outerRadius, 128)
+    local sigma = ringWidth * 0.014
+    local mesh = Primitive.Ring(innerRadius, outerRadius, 128, 1, sigma * 6.4)
 
-    -- The ring band's parameters (ringHeight, rotationSpeed, twistFactor come
-    -- from the PlanetRing defaults; the debug toggles are MaterialParams too).
+    -- The ring band's parameters (rotationSpeed, twistFactor come from the
+    -- PlanetRing defaults; the debug toggles are MaterialParams too).
     self.matRing = Materials.PlanetRing:instance()
-    PlanetMaterials.ring(self.matRing, innerRadius, outerRadius, seed)
+    PlanetMaterials.ring(self.matRing, innerRadius, outerRadius, seed, 1, sigma, planetRadius)
     local ringParams = self.matRing:params()
     ringParams.enableDebug = self.enableRingDebug and 1 or 0
     ringParams.debugMode = self.ringDebug

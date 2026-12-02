@@ -20,6 +20,7 @@ Config.paths                     = {
     files         = Directory.GetPrefPath(Config.org, Config.app), -- base directory using environment-agnostic path
     soundAmbiance = "./res/sound/system/audio/music/",
     soundEffects  = "./res/sound/system/audio/fx/",
+    soundVoice    = "./res/sound/system/audio/voice/",
     enums         = "./script/Enums/",
     types         = "./script/Types/"
 }

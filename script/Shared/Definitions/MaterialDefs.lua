@@ -91,18 +91,27 @@ MaterialType {
 
 ---@class Materials
 ---@field PlanetRing MaterialType
--- Per instance: rMin, rMax and seed; enableDebug/debugMode for tests.
+-- Per instance: rMin, rMax, ringHeight, planetRadius, seed; sceneDepth bound automatically.
 MaterialType {
     name     = "PlanetRing",
     shader   = { "wvp", "material/planetring" },
-    state    = { blend = BlendMode.Alpha },
+    state    = {
+        blend      = BlendMode.Alpha,
+        cull       = CullFace.Front,
+        depthTest  = false,
+        depthWrite = false,
+    },
     defaults = {
         ringHeight    = 50,
+        planetRadius  = 0,
         rotationSpeed = 2.0,
         twistFactor   = 0.25,
         enableDebug   = 0,
         debugMode     = 0,
-        layers        = 1, -- the mesh's stacked annuli (Primitive.Ring)
+        layers        = 1,
+    },
+    textures = {
+        sceneDepth = { sampler = Samplers.Point },
     },
     -- drawUser[0].x: the time of the ring rotation
     perDraw  = function(entity, user)

@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local ShipVoice = D.ShipVoice
     local UIViewInGame = D.UIViewInGame
     local LoadingScreen = D.LoadingScreen
     local Phase = D.Phase
@@ -191,6 +192,7 @@ function Meridian:updateJumps(dt)
         if dx * dx + dy * dy + dz * dz > (cfg.activationRange * 1.6) ^ 2 then
             self.gateSpool = nil
             self:notify("Left the gate's field: jump cancelled.", { 1.0, 0.75, 0.35 })
+            ShipVoice.play("jump_aborted")
         else
             spool.left = spool.left - (dt or 0)
             if spool.left <= 0 then
@@ -228,6 +230,7 @@ function Meridian:spoolGate(gate)
         return
     end
     self.gateSpool = { gate = gate, left = time, total = time }
+    ShipVoice.play("jump_initiating")
 end
 
 --- The nearest gate, if it is close enough to jump through with J.
@@ -320,6 +323,7 @@ function Meridian:engageJumpDrive(targetId)
     if self.driveJump then
         self.driveJump = nil
         self:notify("Jump drive charge cancelled.", { 0.75, 0.8, 0.85 })
+        ShipVoice.play("jump_aborted")
         return
     end
     local ok, reason = self:canDriveJump(targetId)
@@ -330,6 +334,7 @@ function Meridian:engageJumpDrive(targetId)
     self.driveJump = { to = targetId, time = Config.game.jumpDrive.spoolTime }
     self:notify(string.format("Jump drive charging for %s: %ds", self.galaxy.systems[targetId].name,
         Config.game.jumpDrive.spoolTime), { 0.6, 0.9, 1.0 })
+    ShipVoice.play("jump_initiating")
 end
 
 --- Each frame: the charge runs down, and at its end the ship jumps.
@@ -348,6 +353,7 @@ function Meridian:updateJumpDrive(dt)
     local ok, reason = self:canDriveJump(charge.to)
     if not ok then
         self:notify("Jump drive: " .. reason, { 1.0, 0.6, 0.4 })
+        ShipVoice.play("jump_aborted")
         return
     end
     local units, fuel = self:jumpDriveFuel(charge.to)
@@ -364,6 +370,7 @@ end
 function Meridian:startJump(gate, drive)
     self.gateSpool = nil
     if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
+    ShipVoice.play("jump_initiating")
     local from = self.currentSystemId
     local to = gate.destination.id
     Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
@@ -460,9 +467,12 @@ function Meridian:finishJump()
     self.flow:to(Phase.InSystem, "arrived")
     self.jumpFade = nil -- the loading screen fades out over the arrival
     self.systemBanner = SYSTEM_BANNER_TIME
+    self:resetShipVoiceState(false)
     if jump.arrival then
         self:dockFromSave(jump.arrival)
     else
+        ShipVoice.play("jump_complete")
+        self:announceSystemSecurity()
         self:continueCourse()
     end
 end
@@ -515,6 +525,7 @@ end
 
 --- The ship is lost: take it out of the world and the player out of it.
 function Meridian:enterDeath()
+    ShipVoice.play("hull_failure", { force = true })
     local ship = self.playerShip
     local attacker = CombatLog:getLastAttacker(ship)
     self.playerDead = {

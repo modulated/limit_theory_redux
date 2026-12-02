@@ -2,6 +2,7 @@
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
 return function(Meridian, D)
+    local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
     local AsteroidFieldSystem = D.AsteroidFieldSystem
@@ -84,6 +85,7 @@ function Meridian:updateMining(dt)
     local info = job.rock
     if not info or not info.entity or not info.entity:isValid() or info.rock.yield < 1 then
         self:stopMining("Mining stopped: nothing left in the rock.")
+        ShipVoice.play("asteroid_depleted")
         return
     end
     if not self:rockInReach(info) then
@@ -93,6 +95,7 @@ function Meridian:updateMining(dt)
     local hold = PlayerCargo:get()
     if hold:getRoomFor(info.rock.itemId) < 1 then
         self:stopMining("Mining stopped: the hold is full.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("cargo_full")
         return
     end
 
@@ -238,6 +241,7 @@ function Meridian:toggleMining(mountId)
     end
     if PlayerCargo:get():getRoomFor(info.rock.itemId) < 1 then
         self:notify("The hold is full.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("cargo_full")
         return
     end
     if self.salvageJob then self:stopSalvage() end

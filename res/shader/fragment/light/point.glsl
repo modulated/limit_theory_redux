@@ -38,7 +38,9 @@ void main () {
 
   vec3 light = vec3(0.0);
   if (mat == Material_Metal) {
-    light += lightColor * Lmag * cookTorrance(L * Lmag, p, N, rough, 1.0)
+    float r = clamp(rough, 0.22, 0.96);
+    float specWeight = mix(0.68, 0.14, r);
+    light += lightColor * Lmag * cookTorrance(L * Lmag, p, N, max(r * r, 0.05), specWeight)
       * radiusAttenuation * radiusAttenuation;
   }
   else if (mat != Material_NoShade) {
