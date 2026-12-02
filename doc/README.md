@@ -10,6 +10,7 @@
    -. [Entity Component System](script/ecs.md)
    - [HmGui](../script/UI/HmGui/README.md)
    - [Sensors](script/sensors.md)
+   - [HUD holograms](script/hud-holograms.md)
 1. [Items, ore, trade and production](items.md)
    - [Economy: where the goods go](economy-sinks.md)
 1. [Full structure](LTheory%20Full%20Restructure.md)

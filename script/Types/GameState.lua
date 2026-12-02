@@ -88,6 +88,8 @@ GameState.ui = {
     overviewSort                     = Config.ui.general.overviewSort,
     overviewSortDescending           = Config.ui.general.overviewSortDescending,
     showIndicatorNames               = Config.ui.general.showIndicatorNames,
+    hudShipPanel                     = Config.ui.general.hudShipPanel,
+    hudPopupTime                     = Config.ui.general.hudPopupTime,
 
     -- Trackers
     showTrackers                     = Config.ui.general.showTrackers,
