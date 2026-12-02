@@ -39,10 +39,12 @@ function StationTabs.nearby(_station, W, H)
     }
     local spreads = MarketIntel:bestSpreads(galaxy, systemId, now, 20, spreadOpts)
     local news = {}
-    for _, e in ipairs(MarketEvents.events) do
-        local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
-        if j and j <= Config.game.marketEvents.newsRange then
-            news[#news + 1] = { e = e, j = j }
+    if galaxy then
+        for _, e in ipairs(MarketEvents.events) do
+            local j = BountyBoard.jumpsBetween(galaxy, systemId, e.systemId)
+            if j and j <= Config.game.marketEvents.newsRange then
+                news[#news + 1] = { e = e, j = j }
+            end
         end
     end
     table.sort(news, function(a, b) return a.j < b.j end)

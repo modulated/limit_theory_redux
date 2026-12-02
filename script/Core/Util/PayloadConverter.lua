@@ -100,15 +100,15 @@ function PayloadConverter:valueToPayload(value, rustPayload)
 
         if rawtype(value) == "table" then
             local kind, count = PayloadConverter.SequenceKind(value)
-            if kind == "boolean" then
+            if kind == "boolean" and count then
                 local array = ffi.new("bool[?]", count, value)
                 return Payload.FromBoolArray(array, count)
             end
-            if kind == "number" then
+            if kind == "number" and count then
                 local array = ffi.new("double[?]", count, value)
                 return Payload.FromF64Array(array, count)
             end
-            if kind == "string" then
+            if kind == "string" and count then
                 local array = ffi.new("cstr[?]", count, value)
                 return Payload.FromStringArray(array, count)
             end
@@ -183,7 +183,7 @@ function PayloadConverter:payloadToValue(payload)
     -- array types: bulk access through the raw element address, no per-element FFI calls or callbacks
     local arrayInfo = PayloadConverter.ArrayTypes[payloadType]
     if arrayInfo ~= nil then
-        local count = tonumber(payload:arrayLen())
+        local count = math.floor(tonumber(payload:arrayLen()) or 0)
         local result = newTable(count, 0)
         if count == 0 then
             return result

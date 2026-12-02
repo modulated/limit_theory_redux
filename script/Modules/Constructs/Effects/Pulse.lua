@@ -49,7 +49,7 @@ end)
 Pulse:define()
 
 function Pulse:refreshMatrix(eye)
-    self.matrix = Matrix.LookUp(self.pos:relativeTo(eye), -self.dir, Math.OrthoVector(self.dir))
+    self.matrix = Matrix.LookUp(self.pos:relativeTo(eye), self.dir:inverse(), Math.OrthoVector(self.dir))
 end
 
 local function isPulse(proj)

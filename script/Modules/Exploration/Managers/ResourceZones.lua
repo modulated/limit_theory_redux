@@ -370,7 +370,7 @@ function ResourceZones:enterSystem(game)
 
     local _, hostility = 0, 0
     if game.currentHostility then _, hostility = game:currentHostility() end
-    hostility = tonumber(hostility) or 0
+    hostility = math.floor(tonumber(hostility) or 0)
 
     local gasTypes = ExplorationData.filterByHostility(c.gas.types, hostility)
     if #gasTypes > 0 then

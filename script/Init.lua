@@ -175,7 +175,7 @@ Namespace.Inject(Core.FFI, 'Core.FFI', Core.FFI.Base, 'Core.FFI.Base')
 --- Generated objects
 
 -- Load type definitions
-for k, v in pairs(genFiles) do
+for k, v in pairs(genFiles or {}) do
     local obj = v.defineType()
     if obj then
         genObjects[k] = obj
@@ -186,12 +186,12 @@ Core.FFI.Gen = genObjects
 Namespace.Inline(Core.FFI.Gen, 'Core.FFI.Gen')
 Namespace.Inject(Core.FFI, 'Core.FFI', Core.FFI.Gen, 'Core.FFI.Gen')
 
-for _, name in ipairs(genOpaques) do
+for _, name in ipairs(genOpaques or {}) do
     table.insert(Core.FFI.Lib.Opaques, name)
     registerOpaqueType(name)
 end
 
-for _, name in ipairs(genStructs) do
+for _, name in ipairs(genStructs or {}) do
     table.insert(Core.FFI.Lib.Structs, name)
     registerStructType(name)
 end

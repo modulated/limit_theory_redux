@@ -85,6 +85,7 @@ end)
 step("galaxy", function()
     local galaxy = Game.galaxy
     check(galaxy, "no galaxy")
+    ---@cast galaxy Galaxy
     local cfg = Config.game.galaxy
     check(#galaxy.systems >= cfg.systemCount.min and #galaxy.systems <= cfg.systemCount.max,
         "%d systems", #galaxy.systems)

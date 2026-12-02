@@ -431,7 +431,7 @@ end
 
 function RenderCoreSystem:handleResize()
     local win = Window:size()
-    local rx, ry = win.x, win.y
+    local rx, ry = math.floor(win.x), math.floor(win.y)
     local ssRate = self:fittingSuperSampleRate(rx, ry)
     local ssx = rx * ssRate
     local dsx = rx / self.settings.downSampleRate
@@ -947,7 +947,7 @@ function RenderCoreSystem:updateAutoExposureTarget(settings, dt)
         mip = math.max(mip, 2)
 
         local smallSize = src:getSizeLevel(mip)
-        ae.ticket = Renderer:readAsync(src:mipView(mip), 0, 0, smallSize.x, smallSize.y, TexFormat.RGBA8)
+        ae.ticket = Renderer:readAsync(src:mipView(mip), 0, 0, math.floor(smallSize.x), math.floor(smallSize.y), TexFormat.RGBA8)
         ae.ticketAge = 0
     end
 end

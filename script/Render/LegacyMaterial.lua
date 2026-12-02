@@ -58,7 +58,12 @@ function Material:free()
     self.texNormal = nil
     self.texSpec = nil
     self.state = nil
-    remove(allMaterials, self)
+    for i, m in ipairs(allMaterials) do
+        if m == self then
+            remove(allMaterials, i)
+            break
+        end
+    end
 end
 
 function Material:reload()

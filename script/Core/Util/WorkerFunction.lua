@@ -17,14 +17,14 @@ function WorkerFunction.Create(f)
         local inPayloadPtr = ffi.cast("Payload*", payload)
         -- register payload in GC to avoid memory leaks
         local managedPayload = Core.ManagedObject(inPayloadPtr, libphx.Payload_Free)
-        local result = f(PayloadConverter:payloadToValue(managedPayload))
+        local result = f(PayloadConverter:payloadToValue(managedPayload --[[@as Payload]]))
         local outPayloadPtr = PayloadConverter:valueToPayload(result, true)
         if outPayloadPtr == nil then
             -- nil result: the engine delivers an empty task result
             return nil
         end
         -- 'forget' about payload before sending it to the Rust
-        ffi.gc(outPayloadPtr, nil)
+        ffi.gc(outPayloadPtr --[[@as ffi.cdata*]], nil)
         -- encode exact 64-bit pointer bytes (avoiding f64 53-bit truncation)
         local ptrBuf = ffi.new("uintptr_t[1]", ffi.cast("uintptr_t", outPayloadPtr))
         return ffi.string(ptrBuf, ffi.sizeof("uintptr_t"))

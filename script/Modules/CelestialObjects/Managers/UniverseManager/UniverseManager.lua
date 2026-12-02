@@ -48,7 +48,7 @@ function UniverseManager:createUniverse(ruleset, seed)
         return nil
     end
 
-    local rng = RNG.Create(universeSeed)
+    local rng = RNG.Create(math.floor(universeSeed))
     if not rng then
         Log.Error("Failed to create master RNG")
         return nil

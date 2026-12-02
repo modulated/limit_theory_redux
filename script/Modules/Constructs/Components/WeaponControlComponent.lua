@@ -34,7 +34,7 @@ function WeaponControlComponent:getMode()
     return self.mode
 end
 
----@param mode string
+---@param mode integer|string
 function WeaponControlComponent:setMode(mode)
     local fireModes = Enums.Weapon.FireMode
     assert(mode == fireModes.Volley or mode == fireModes.Sequence)

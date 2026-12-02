@@ -86,10 +86,10 @@ local function writeValue(out, value, strings, seen, path)
             and not (value == 0 and 1 / value < 0) then
             if value >= 0 then
                 out[#out + 1] = string.char(TAG_UINT)
-                writeVarint(out, value)
+                writeVarint(out, math.floor(value))
             else
                 out[#out + 1] = string.char(TAG_NINT)
-                writeVarint(out, -value)
+                writeVarint(out, math.floor(-value))
             end
         else
             doubleBox[0] = value

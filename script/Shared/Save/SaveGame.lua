@@ -110,7 +110,8 @@ local function stockIn(saved, capacity)
     for itemId, lots in pairs(saved and saved.hot or {}) do
         for _, lot in ipairs(lots) do
             local units, cools = tonumber(lot.units), tonumber(lot.cools)
-            if units and cools then stock:addHot(tonumber(itemId) or itemId, units, cools) end
+            local idNum = tonumber(itemId)
+            if idNum and units and cools then stock:addHot(math.floor(idNum), math.floor(units), cools) end
         end
     end
     return stock
@@ -399,7 +400,7 @@ end
 ---@return boolean|nil fromBackup
 function SaveGame.read(slot)
     local meta, state, fromBackup = SaveFile.read(SaveGame.path(slot))
-    if not meta then return nil, state end
+    if not meta or type(state) ~= "table" then return nil, state end
     local ok, problem = SaveGame.migrate(state)
     if not ok then return nil, problem end
     return meta, state, fromBackup

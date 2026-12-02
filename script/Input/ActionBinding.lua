@@ -102,7 +102,7 @@ end
 function ActionBinding:readBind(bind)
     -- A raw key (e.g. the last key of a Control.Combo) reads directly
     if type(bind) == "number" then
-        return Input:getValue(bind)
+        return Input:getValue(bind --[[@as Button]])
     end
 
     local t = bind.type
@@ -117,7 +117,7 @@ function ActionBinding:readBind(bind)
         for i = 1, #keys - 1 do
             local key = keys[i]
             if type(key) == "number" then
-                if Input:getValue(key) == 0 then
+                if Input:getValue(key --[[@as Button]]) == 0 then
                     return 0.0
                 end
             elseif type(key) == "table" then

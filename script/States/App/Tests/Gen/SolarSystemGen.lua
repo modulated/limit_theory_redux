@@ -166,7 +166,7 @@ function SolarSystemGenTest:processEntityHierarchy(entity, prefix, isLast)
         end
 
         if orbitCmp then
-            local radiusAU = orbitCmp:getOrbitRadius()
+            local radiusAU = orbitCmp:getOrbitRadius() or 0
             local scaledMeters = UniverseScaleConfig:auToGameUnits(radiusAU, "asteroidBelt")
             local realMeters = scaledMeters / (UniverseScaleConfig.globalScale * (UniverseScaleConfig.objectScales.asteroidBelt or 1))
             local realKm = realMeters / 1000

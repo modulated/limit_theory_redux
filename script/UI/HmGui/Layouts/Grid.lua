@@ -269,7 +269,7 @@ function Grid.new(_, args)
     return newGridLayout
 end
 
-setmetatable(Grid, meta)
+setmetatable(Grid --[[@as table]], meta)
 
 -- Add to global UILayout table
 UILayout.Grid = Grid

@@ -44,9 +44,9 @@ end
 
 ---@param beam table
 ---@param component BeamComponent
----@param sourcePosition Position|nil
----@param targetPoint Position|nil
----@param hitPosition Position|nil
+---@param sourcePosition Position|Vec3f|nil
+---@param targetPoint Position|Vec3f|nil
+---@param hitPosition Position|Vec3f|nil
 local function updateBeamLightTransform(beam, component, sourcePosition, targetPoint, hitPosition)
     local entity = beam and beam.entity
     if not entity or (entity.isValid and not entity:isValid()) then
@@ -185,9 +185,9 @@ end
 ---@param world Physics
 ---@param sourceBody RigidBody
 ---@param targetBody RigidBody
----@param sourcePosition Vec3f
----@param targetPosition Vec3f
----@return boolean, string, Vec3f|nil
+---@param sourcePosition Position|Vec3f
+---@param targetPosition Position|Vec3f
+---@return boolean, string, Position|Vec3f|nil
 function BeamSystem:validateHit(world, sourceBody, targetBody, sourcePosition, targetPosition)
     assert(world and sourceBody and targetBody and sourcePosition and targetPosition)
     local hit = RaycastHelper:castSegment(
@@ -208,9 +208,9 @@ end
 ---@param state table
 ---@param sourceBody RigidBody|nil
 ---@param targetBody RigidBody|nil
----@param sourcePosition Vec3f|nil
----@param targetPoint Vec3f|nil
----@return boolean, string, Vec3f|nil
+---@param sourcePosition Position|Vec3f|nil
+---@param targetPoint Position|Vec3f|nil
+---@return boolean, string, Position|Vec3f|nil
 local function validateBeam(state, sourceBody, targetBody, sourcePosition, targetPoint)
     if not state.world then
         -- Isolated component tests do not have a physics world. The live

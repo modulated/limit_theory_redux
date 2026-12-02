@@ -54,7 +54,7 @@ function StationTabs.contracts(_station, W, H)
     local st = state.contracts
     local g = game()
     local dock = g.docked
-    local offers = ContractBoard:board(g, dock)
+    local offers = dock and ContractBoard:board(g, dock) or {}
     local contracts = ContractBoard.contracts
     local maxC = Config.game.contracts.maxActive
     local detailW = 460

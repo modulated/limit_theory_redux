@@ -37,7 +37,7 @@ end
 ---@field minRadius number
 ---@field maxRadius number
 ---@field zoomSpeed number
----@field offsetSmooth number
+---@field offsetSmooth table
 ---@overload fun(entity: Entity, config?: table): ChaseCameraController
 local ChaseCameraController = Subclass("ChaseCameraController", CameraController, function(self, entity, config)
     ---@cast self ChaseCameraController

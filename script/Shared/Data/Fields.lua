@@ -43,18 +43,20 @@ function Fields:get(key)
 end
 
 --- A whole number above zero (the permanent ids).
+---@return integer
 function Fields:id(key)
     local v = self.entry[key or "id"]
     if type(v) ~= "number" or v < 1 or v % 1 ~= 0 then
         self:fail("needs `%s`, a whole number above 0", key or "id")
     end
-    return v
+    return math.floor(v)
 end
 
 --- A non-empty string.
+---@return string
 function Fields:str(key, optional)
     local v = self.entry[key]
-    if v == nil and optional then return nil end
+    if v == nil and optional then return nil end ---@diagnostic disable-line: return-type-mismatch
     if type(v) ~= "string" or v == "" then self:fail("needs `%s`, a non-empty string", key) end
     return v
 end
@@ -90,9 +92,10 @@ function Fields:oneOf(key, choices, optional)
 end
 
 --- A table (an inline table or a sub-table), when given.
+---@return table
 function Fields:tbl(key, optional)
     local v = self.entry[key]
-    if v == nil and optional then return nil end
+    if v == nil and optional then return nil end ---@diagnostic disable-line: return-type-mismatch
     if type(v) ~= "table" then self:fail("needs `%s`, a table", key) end
     return v
 end

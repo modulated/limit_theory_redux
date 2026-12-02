@@ -130,8 +130,10 @@ function Shared.numberField(id, value, onTyped)
 end
 
 function Shared.buyNow(station, itemId, units)
+    local key = Shared.stationKey()
+    if not key then return end
     local def = Items:getDefinition(itemId)
-    local result = MarketSystem:buyAtMarket(station, Shared.stationKey(), itemId, units)
+    local result = MarketSystem:buyAtMarket(station, key, itemId, units)
     if result.filled > 0 then
         Shared.notify(string.format("Bought %d %s for %s (%.0f a unit)", result.filled, def.displayName,
             PlayerWallet.format(result.credits), result.average or 0))
@@ -141,6 +143,8 @@ function Shared.buyNow(station, itemId, units)
 end
 
 function Shared.sellNow(station, itemId, units)
+    local key = Shared.stationKey()
+    if not key then return end
     local def = Items:getDefinition(itemId)
     local why
     units, why = Shared.lawfulLimit(itemId, units)
@@ -149,7 +153,7 @@ function Shared.sellNow(station, itemId, units)
         return
     end
     if why then Shared.notify(string.format("Selling only %d: %s.", units, why), false) end
-    local result = MarketSystem:sellAtMarket(station, Shared.stationKey(), itemId, units)
+    local result = MarketSystem:sellAtMarket(station, key, itemId, units)
     local sold = result.filled + (result.scrapped or 0)
     if sold > 0 then
         require("Modules.Progression.ProfessionTracks"):addXp("industrialist", math.max(1, math.floor((result.credits or 0) / 500)), Shared.game())
@@ -163,6 +167,8 @@ function Shared.sellNow(station, itemId, units)
 end
 
 function Shared.placeOrder(station, side, itemId, units, price)
+    local key = Shared.stationKey()
+    if not key then return end
     if side == "sell" then
         local why
         units, why = Shared.lawfulLimit(itemId, units)
@@ -171,7 +177,7 @@ function Shared.placeOrder(station, side, itemId, units, price)
             return
         end
     end
-    local result = MarketSystem:placeOrder(station, Shared.stationKey(), side, itemId, units, price)
+    local result = MarketSystem:placeOrder(station, key, side, itemId, units, price)
     if result.filled > 0 and result.resting then
         Shared.notify(string.format("%d filled at once, %d standing at %d", result.filled, result.resting.units, price))
     elseif result.filled > 0 then

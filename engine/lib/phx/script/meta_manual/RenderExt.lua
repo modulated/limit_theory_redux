@@ -88,9 +88,9 @@
 ---@field public clear fun(self: TexCube, r: number, g: number, b: number, a: number)
 ---@field public save fun(self: TexCube, path: string)
 ---@field public saveLevel fun(self: TexCube, path: string, level: integer)
----@field public getDataBytes fun(self: TexCube, face: CubeFace, level: integer, pf: PixelFormat, df: DataFormat): Bytes
+---@field public getDataBytes fun(self: TexCube, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat): Bytes
 ---@field public genMipmap fun(self: TexCube)
----@field public setDataBytes fun(self: TexCube, data: Bytes|ffi.cdata*, face: CubeFace, level: integer, pf: PixelFormat, df: DataFormat)
+---@field public setDataBytes fun(self: TexCube, data: Bytes|ffi.cdata*, face: CubeFace, level: integer, pf: PixelFormat|TexFormat, df: DataFormat)
 ---@field public genIRMap fun(self: TexCube, sampleCount: integer): TexCube
 
 --------------------------------------------------------------------------------
@@ -103,8 +103,8 @@
 ---@field public computeOcclusion fun(self: Mesh, tex: Tex3D, radius: number)
 ---@field public resourceId fun(self: Mesh): integer
 ---@field public drawNormals fun(self: Mesh, scale: number)
----@field public lockVertexData fun(self: Mesh, fn: fun(vertices: ffi.cdata*, vertexCount: integer))
----@field public lockIndexData fun(self: Mesh, fn: fun(indices: ffi.cdata*, indexCount: integer))
+---@field public lockVertexData fun(self: Mesh, fn: (fun(vertices: ffi.cdata*, vertexCount: integer))|ffi.cdata*)
+---@field public lockIndexData fun(self: Mesh, fn: (fun(indices: ffi.cdata*, indexCount: integer))|ffi.cdata*)
 
 ---@class Font
 ---@field public Load fun(name: string, size: integer): Font

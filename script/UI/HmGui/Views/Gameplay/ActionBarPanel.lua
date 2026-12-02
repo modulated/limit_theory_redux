@@ -129,7 +129,7 @@ function ActionBarPanel.render()
     Gui:setBackgroundColor(NO_COLOR)
     for i = 1, n do
         -- The slot a drag would land on is lit (last frame's hover)
-        local target = press and press.dragging and press.over == i and press.slot ~= i
+        local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
         if drawSlot(i, slots[i], target) then hovered = i end
     end
     Gui:endContainer()

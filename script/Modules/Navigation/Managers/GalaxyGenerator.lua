@@ -122,14 +122,15 @@ local function linkSpanningTree(galaxy)
                 next, nextDist = i, bestDist[i]
             end
         end
-        inTree[next] = true
-        addLink(galaxy, bestFrom[next], next, true)
-
-        for i = 2, n do
-            if not inTree[i] then
-                local d = distance(systems[next].position, systems[i].position)
-                if d < bestDist[i] then
-                    bestDist[i], bestFrom[i] = d, next
+        if next then
+            inTree[next] = true
+            addLink(galaxy, bestFrom[next], next, true)
+            for i = 2, n do
+                if not inTree[i] then
+                    local d = distance(systems[next].position, systems[i].position)
+                    if d < bestDist[i] then
+                        bestDist[i], bestFrom[i] = d, next
+                    end
                 end
             end
         end

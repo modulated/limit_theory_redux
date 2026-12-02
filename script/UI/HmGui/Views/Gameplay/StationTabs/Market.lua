@@ -314,7 +314,7 @@ function StationTabs.market(station, W, H)
         cell(44, order.side == "buy" and "BUY" or "SELL", F.HEAD, 14, order.side == "buy" and C.CYAN or C.AMBER)
         cell(150, clip(def and def.displayName or "?", 18), F.BODY, 13, C.TEXT)
         cell(120, string.format("%s @ %s", grouped(order.units), grouped(order.price)), F.MONO, 13, C.SUB, RIGHT)
-        if button("CANCEL", { height = 26, size = 11, pad = 8 }) then
+        if button("CANCEL", { height = 26, size = 11, pad = 8 }) and key then
             MarketSystem:cancel(station, key, order)
             notify("Order cancelled; the broker keeps the fee.")
         end

@@ -13,9 +13,9 @@ local ProbeRead = {}
 ---@return Vec3f
 function ProbeRead.sample(tex, x, y)
     local size = tex:getSize()
-    x = math.max(0, math.min(size.x - 1, x))
-    y = math.max(0, math.min(size.y - 1, y))
-    local bytes = Renderer:readSync(tex:view(), x, size.y - 1 - y, 1, 1, TexFormat.RGBA8)
+    x = math.floor(math.max(0, math.min(size.x - 1, x)))
+    y = math.floor(math.max(0, math.min(size.y - 1, y)))
+    local bytes = Renderer:readSync(tex:view(), x, math.floor(size.y) - 1 - y, 1, 1, TexFormat.RGBA8)
     return Vec3f(bytes:readU8() / 255, bytes:readU8() / 255, bytes:readU8() / 255)
 end
 

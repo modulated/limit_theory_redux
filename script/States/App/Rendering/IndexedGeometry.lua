@@ -44,9 +44,9 @@ function RenderingIndexedGeometry:onRender()
     pass:setPipeline(self.pipeline)
     if self.stage == "canonical" then
         local p = pass:alloc(self.Params)
-        ffi.copy(p.mProj, self.mProj, ffi.sizeof(p.mProj))
-        ffi.copy(p.mView, self.mView, ffi.sizeof(p.mView))
-        ffi.copy(p.mWorld, self.mWorld, ffi.sizeof(p.mWorld))
+        ffi.copy(p.mProj, self.mProj, assert(ffi.sizeof(p.mProj)))
+        ffi.copy(p.mView, self.mView, assert(ffi.sizeof(p.mView)))
+        ffi.copy(p.mWorld, self.mWorld, assert(ffi.sizeof(p.mWorld)))
     end
     pass:drawMesh(self.mesh)
     pass:finish()

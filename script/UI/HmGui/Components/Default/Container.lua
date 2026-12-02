@@ -132,16 +132,16 @@ function Container.new(_, args)
         end
 
         local widthKind, width = sizeOf(self.state.width and self.state.width(), "width")
-        if widthKind == "fixed" then
+        if widthKind == "fixed" and width then
             Gui:setFixedWidth(width)
-        elseif widthKind == "percent" then
+        elseif widthKind == "percent" and width then
             Gui:setPercentWidth(width)
         end
 
         local heightKind, height = sizeOf(self.state.height and self.state.height(), "height")
-        if heightKind == "fixed" then
+        if heightKind == "fixed" and height then
             Gui:setFixedHeight(height)
-        elseif heightKind == "percent" then
+        elseif heightKind == "percent" and height then
             Gui:setPercentHeight(height)
         end
 

@@ -66,7 +66,7 @@ local function iconTexture(name)
         local src = Tex2D.Load("map-icon/" .. name)
         if not src then return nil end
         local sz = src:getSize()
-        tex = Tex2D.Create(sz.x, sz.y, TexFormat.RGBA8, { mips = true })
+        tex = Tex2D.Create(math.floor(sz.x), math.floor(sz.y), TexFormat.RGBA8, { mips = true })
         tex:copyFrom(src)
         tex:genMipmap()
         iconCache[name] = tex

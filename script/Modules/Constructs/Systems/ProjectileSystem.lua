@@ -20,9 +20,9 @@ local ProjectileSystem = Class("ProjectileSystem", function() end)
 
 local EPSILON = 0.000001
 
----@param startPosition Vec3f
----@param endPosition Vec3f
----@param center Vec3f
+---@param startPosition Position|Vec3f
+---@param endPosition Position|Vec3f
+---@param center Position|Vec3f
 ---@param radius number
 ---@return table|nil
 function ProjectileSystem:segmentSphereHit(startPosition, endPosition, center, radius)
@@ -133,7 +133,7 @@ local function rotateDirection(current, desired, maximumAngle)
 end
 
 ---@param component ProjectileComponent
----@param position Vec3f
+---@param position Position|Vec3f
 ---@param dt number
 function ProjectileSystem:updateGuidance(component, position, dt)
     local guidance = component.guidance
@@ -368,6 +368,7 @@ function ProjectileSystem:update(state, dt)
             local impactHealth = bestHitEntity
                 and bestHitEntity:get(CoreComponents.Health)
             if impactHealth then
+                ---@cast impactHealth HealthComponent
                 local WeaponClassData = require("Shared.Data.WeaponClassData")
                 local profile = WeaponClassData.forWeaponId(projectile.weaponId)
                 local defense = bestHitEntity:get(constructComps.Defense)

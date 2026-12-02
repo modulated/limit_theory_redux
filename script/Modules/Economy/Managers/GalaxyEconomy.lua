@@ -116,7 +116,7 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
     local ores = require("Shared.Data.OreData").fallback()
     for _, system in ipairs(galaxy.systems) do
         if system.id ~= currentSystemId and not kept[system.id] then
-            local rng = RNG.Create((tonumber(system.seed) or system.id) + 7177)
+            local rng = RNG.Create(math.floor((tonumber(system.seed) or system.id) + 7177))
             -- The local ore: a few of the known ores, by their weights
             local oreIds, picked = {}, {}
             local total = 0

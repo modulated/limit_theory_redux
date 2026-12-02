@@ -153,7 +153,7 @@ function ShaderErrorOverlay:handleInput()
         return true
     end
 
-    if Input:mouse():isPressed(Button.MouseLeft) then
+    if Input:mouse():isPressed(MouseControl.Left) then
         self:hide()
         return true
     end

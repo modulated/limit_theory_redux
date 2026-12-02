@@ -159,7 +159,7 @@ function StationTabs.bounties(_station, W, H)
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         Gui:endContainer()
         StationFrame.endRow()
-        if click then
+        if click and hangar then
             local ok, why = BountyBoard:requisition(f, hangar)
             notify(ok and string.format("%s requisitioned: in your hangar here.", f.displayName)
                 or ("Cannot requisition it: " .. (why or "no")), ok)

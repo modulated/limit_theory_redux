@@ -686,7 +686,7 @@ function BountyBoard:restore(state)
     end
     -- The contracts under way (built when the player is in their system)
     for _, k in ipairs(state.contracts or {}) do
-        local tier = tonumber(k.tier) or 1
+        local tier = math.floor(tonumber(k.tier) or 1)
         self.contracts[#self.contracts + 1] = {
             callsign = k.callsign, tier = tier, tierName = BountyBoard.tier(tier).name, kind = k.kind,
             reward = tonumber(k.reward) or BountyBoard.tier(tier).credits,

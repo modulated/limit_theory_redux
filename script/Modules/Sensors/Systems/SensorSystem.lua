@@ -64,6 +64,7 @@ function SensorSystem:update(dt)
     end
 
     for entity, sensor in Registry:view(SensorComponents.Sensor) do
+        ---@cast sensor SensorComponent
         self:updateSensor(entity, sensor, signatures, dt)
     end
 end

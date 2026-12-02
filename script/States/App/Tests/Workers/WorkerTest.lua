@@ -14,6 +14,7 @@ function WorkerTest:onInit()
     -- Failure to start must not return an id
     local badId = TaskQueue:startWorker("TestWorkerMissing", "script/States/App/Tests/Workers/DoesNotExist.lua", 1)
     assert(badId == nil, "startWorker of a missing script must return nil")
+    ---@diagnostic disable-next-line: param-type-mismatch
     assert(TaskQueue:sendTask(badId, "x") == nil, "sendTask to an invalid worker must return nil, not crash")
 
     local workerId1 = TaskQueue:startWorker("TestWorker", "script/States/App/Tests/Workers/TestWorkerFunction.lua", 1)

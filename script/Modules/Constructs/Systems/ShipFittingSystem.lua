@@ -60,6 +60,7 @@ end
 function ShipFittingSystem:computeStats(ship)
     local loadout = ship:get(ConstructComponents.Loadout)
     if not loadout then return {} end
+    ---@cast loadout LoadoutComponent
     local base = baseStats(ship, loadout)
 
     local stats = {

@@ -330,6 +330,7 @@ function StationTradeSystem:update(stations, dt)
                         }
                     end
                 end
+                ---@cast stockCmp StockComponent
                 self:ship(station, stockCmp, outgoing, dt)
             end
         end

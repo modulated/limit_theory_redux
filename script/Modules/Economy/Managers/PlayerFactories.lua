@@ -118,7 +118,7 @@ function PlayerFactories:offered(station, key)
         local record = self:at(key)
         record.rentableLines = self:totalLines(key, station)
     end
-    if PlayerStations.isOwnedKey(key) then return PlayerStations:recipes(key) end
+    if key and PlayerStations.isOwnedKey(key) then return PlayerStations:recipes(key) end
     local offers = {}
     local Class = ProductionDefinition.Class
     for _, recipe in ipairs(Productions:getAll()) do

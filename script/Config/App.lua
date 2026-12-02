@@ -35,5 +35,5 @@ Config.ui                        = {}
 Config.weapons                   = {}
 
 function Config.getCurrentTimestamp()
-    return os.time(os.date("!*t"))
+    return os.time(os.date("!*t") --[[@as osdateparam]])
 end

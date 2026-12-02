@@ -40,7 +40,7 @@ function CameraController:isEnabled()
 end
 
 ---Handle input events
----@param _dt integer
+---@param _dt number
 function CameraController:onInput(_dt)
     -- Override in subclasses
 end

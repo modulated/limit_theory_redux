@@ -39,7 +39,7 @@ local function copyColor(color)
     if not color then
         return nil
     end
-    vec3fType = vec3fType or ffi.typeof(Vec3f())
+    vec3fType = vec3fType or ffi.typeof('Vec3f')
     if type(color) == "cdata" and ffi.istype(vec3fType, color) then
         return Vec3f(color.x, color.y, color.z)
     end
@@ -135,6 +135,7 @@ function PointLightSystem:collect()
             and component:isEnabled()
             or component.enabled == true
         if enabled then
+            ---@cast component PointLightComponent
             local sources = component.getSources and component:getSources() or nil
             if sources and #sources > 0 then
                 local sourceCount = #sources

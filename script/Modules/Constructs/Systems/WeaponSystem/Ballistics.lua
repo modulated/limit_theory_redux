@@ -447,7 +447,7 @@ function WeaponSystem:applyAccuracy(sourcePosition, targetPosition, weapon, seed
     local accuracy = weapon.accuracy or {}
     local spread = math.max(0, accuracy.spread or 0)
     local trackingJitter = math.max(0, accuracy.trackingJitter or 0)
-    local accuracyRng = RNG.Create(seed or 0)
+    local accuracyRng = RNG.Create(math.floor(seed or 0))
     assert(accuracyRng, "weapon accuracy could not create a deterministic RNG")
     local angleRight = (accuracyRng:getUniform() * 2 - 1) * spread
         + (accuracyRng:getUniform() * 2 - 1) * trackingJitter

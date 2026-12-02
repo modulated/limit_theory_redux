@@ -826,7 +826,7 @@ end
 function NpcSystem:spawnWithEscorts(role, spot)
     local record = self:spawn(role, spot, self.rng:get64())
     local escorts = record and record.pilot.stats.escorts
-    if escorts then
+    if record and escorts then
         for _ = 1, self.rng:getInt(escorts.min, escorts.max) do
             local guard = self:spawn(escorts.role, self:near(spot, 0.6), self.rng:get64())
             if guard then self:assignGuard(guard, record) end

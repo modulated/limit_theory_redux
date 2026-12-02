@@ -127,7 +127,7 @@ local function release(key, order)
         PlayerWallet:add(order.escrowCredits, "Order closed: credits back")
     elseif order.side == "sell" and (order.escrowUnits or 0) > 0 then
         -- Back in full: they came out of this hangar (room or not)
-        local hangar = MarketSystem:playerStore(key)
+        local hangar = key and MarketSystem:playerStore(key)
         if hangar then
             hangar:restore(order.itemId, order.escrowUnits)
         elseif MarketSystem.player and MarketSystem.player.cargo then

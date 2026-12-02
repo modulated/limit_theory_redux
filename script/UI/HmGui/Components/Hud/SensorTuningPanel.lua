@@ -165,7 +165,7 @@ local function new(_, args)
         frame(STYLE.hud, 0.45, 0, 0, PANEL.w, PANEL.h)
         text("BEHIND THE SCENES", COL.label, ROWS.title, 13, STYLE.hud, 1, "left", true)
 
-        if reading then
+        if reading and target then
             local p = reading.passive
             local class = SensorModel.shipClass(target)
             text(string.format("T%d · %s · %s", reading.tier,

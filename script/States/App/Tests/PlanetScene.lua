@@ -77,7 +77,7 @@ function PlanetScene:onInit()
 
         Backdrop.draw(placeholder, blendMode)
     end
-    self.skybox = SkyboxEntity(self.seed, skyboxFn)
+    self.skybox = SkyboxEntity(math.floor(self.seed), skyboxFn)
     skyboxFn(self.skybox, nil)
 
     self.planetPos = Vec3f(0, 0, 0)
@@ -635,6 +635,7 @@ end
 -- Mouse click handler for PlanetScene
 function PlanetScene:handleMouseClick()
     local ray = CameraManager:mouseToRay(1e7)
+    if not ray then return end
     local result = self.world:rayCast(ray)
 
     if not result or not result.body then

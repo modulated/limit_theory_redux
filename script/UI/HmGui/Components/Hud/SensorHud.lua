@@ -170,7 +170,7 @@ local function iconTexture(name)
     if not tex then
         local src = Tex2D.Load("map-icon/" .. name)
         local size = src:getSize()
-        tex = Tex2D.Create(size.x, size.y, TexFormat.RGBA8, { mips = true })
+        tex = Tex2D.Create(math.floor(size.x), math.floor(size.y), TexFormat.RGBA8, { mips = true })
         tex:setDataBytes(src:getDataBytes(PixelFormat.RGBA, DataFormat.U8), PixelFormat.RGBA, DataFormat.U8)
         tex:genMipmap()
         iconTextures[name] = tex
@@ -996,7 +996,7 @@ local function new(_, args)
                         contact.reading.count > 1 and MERGED_PANEL_BLOB or PANEL_BLOB)
                 elseif read < 3 then
                     mapIcon(iconName(o), x, y, PANEL_ICON, col, ghost and 0.5 or stale and 0.65 or 0.95, stale and 0.3 or 0.9)
-                else
+                elseif o then
                     -- the hologram's stand-in: a wireframe of what it is, in its colour, brighter at T4
                     local class = "class" .. math.max(1, SensorModel.shipClass(o))
                     local sil = SILHOUETTES[o.kind] or SILHOUETTES[class] or SILHOUETTES.class2

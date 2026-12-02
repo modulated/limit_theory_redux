@@ -106,7 +106,7 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@class SensorObject
 ---@field kind string a key of `SensorModel.kinds`
 ---@field label string
----@field pos SensorVec metres from the sensor
+---@field pos SensorVec|nil metres from the sensor
 ---@field radius number metres
 ---@field mw number|nil power draw, MW
 ---@field activity string|nil ships: idle, thrust, firing or cloak

@@ -470,7 +470,7 @@ end
 --- Put the player's ship (a new one of the same kind: it arrives at rest)
 --- just outside the gate that leads back to `fromId`, on the far side from
 --- that system, facing away from the gate.
----@param fromId integer
+---@param fromId integer|nil
 function Meridian:placeShipAtArrival(fromId)
     local cfg = Config.game.jumpGates
     local gate = JumpGateSystem:gateTo(self.gateWatch, fromId)

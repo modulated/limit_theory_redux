@@ -95,7 +95,7 @@ function StolenGoods:restore(state)
     local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
     for _, lot in ipairs(state.lots) do
         local id, units, cools = tonumber(lot.item), tonumber(lot.units), tonumber(lot.cools)
-        if id and units and cools then hold:addHot(id, units, cools) end
+        if id and units and cools then hold:addHot(math.floor(id), math.floor(units), cools) end
     end
 end
 

@@ -216,7 +216,7 @@ function ScrollArea.new(_, args)
             end
 
             if isMouseOver then
-                Gui:updateElementOffset(scroll:scale(self.state.scrollScale()))
+                Gui:updateElementOffset(scroll:scale(self.state.scrollScale()) --[[@as Vec2f]])
             end
 
             if fadeScale > 0 then
