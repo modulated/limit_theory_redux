@@ -77,7 +77,7 @@ function PlanetScene:onInit()
 
         Backdrop.draw(placeholder, blendMode)
     end
-    self.skybox = SkyboxEntity(math.floor(self.seed), skyboxFn)
+    self.skybox = SkyboxEntity(self.seed --[[@as integer]], skyboxFn)
     skyboxFn(self.skybox, nil)
 
     self.planetPos = Vec3f(0, 0, 0)

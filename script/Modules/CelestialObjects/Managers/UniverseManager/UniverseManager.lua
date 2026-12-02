@@ -37,7 +37,7 @@ end
 
 --- Create a universe with the specified ruleset and seed
 ---@param ruleset string|Ruleset
----@param seed number
+---@param seed integer|number|nil
 ---@return Entity|nil
 function UniverseManager:createUniverse(ruleset, seed)
     --self.profiler:start()
@@ -48,7 +48,7 @@ function UniverseManager:createUniverse(ruleset, seed)
         return nil
     end
 
-    local rng = RNG.Create(math.floor(universeSeed))
+    local rng = RNG.Create(universeSeed --[[@as integer]])
     if not rng then
         Log.Error("Failed to create master RNG")
         return nil
