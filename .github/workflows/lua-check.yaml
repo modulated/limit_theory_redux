@@ -51,8 +51,10 @@ jobs:
               with:
                   fetch-depth: 0
 
-            - name: Install luacheck
+            - name: Run full-repo luacheck
               uses: lunarmodules/luacheck@v1
+              with:
+                  args: script --config .luacheckrc --no-color --codes
 
             - name: Cache lua-language-server
               id: cache-luals
@@ -71,10 +73,7 @@ jobs:
             - name: Verify lua-language-server
               run: ~/.local/luals/bin/lua-language-server --version
 
-            - name: Run full-repo luacheck
-              run: luacheck script --config .luacheckrc --no-color --codes
-
-            - name: Run Lua static & type analysis
+            - name: Run Lua type analysis (lua-language-server)
               shell: bash
               run: |
                   MODE="all"
@@ -90,7 +89,7 @@ jobs:
                     BASE_REF="${{ github.event.before }}"
                   fi
 
-                  ARGS=(--mode "$MODE" --checklevel Warning --luals-bin "$HOME/.local/luals/bin/lua-language-server")
+                  ARGS=(--mode "$MODE" --checklevel Warning --skip-luacheck --luals-bin "$HOME/.local/luals/bin/lua-language-server")
                   if [ -n "$BASE_REF" ]; then
                     ARGS+=(--base-ref "$BASE_REF")
                   fi

@@ -3,9 +3,13 @@
 
 std = "luajit"
 
--- Exclude vendored LuaJIT standard/profiler scripts
+-- Exclude vendored LuaJIT standard/profiler scripts, generated engine FFI files, build outputs, and standalone tools
 exclude_files = {
     "script/jit/**/*.lua",
+    "engine/**/*.lua",
+    "res/**/*.lua",
+    "target/**/*.lua",
+    "tools/**/*.lua",
 }
 
 -- Focus on correctness and real bugs rather than line wrapping or whitespace
