@@ -814,7 +814,7 @@ function MeshBuilder.metalMaterial(paintColor, paintAttrib, texSet)
         local p = mat:params()
         if p and p.paintColor and p.paintAttrib then
             local a = paintAttrib or {}
-            p.paintAttrib.x = a[1] or 0.22
+            p.paintAttrib.x = a[1] or 0.48
             p.paintAttrib.y = max(0.5, a[2] or 2.2)
             p.paintAttrib.z = a[3] or 0.45
             p.paintAttrib.w = a[4] or 0.0
@@ -839,7 +839,7 @@ end
 ---@return Material
 function MeshBuilder.trimMaterial(texSet, tintColor)
     local paint = tintColor or { 0.18, 0.21, 0.26, 0.35 }
-    return MeshBuilder.metalMaterial(paint, { 0.42, 3.5, 0.5, 0.35 }, texSet or "03")
+    return MeshBuilder.metalMaterial(paint, { 0.62, 3.5, 0.5, 0.35 }, texSet or "03")
 end
 
 --- Create an unlit emissive accent material (`Materials.DebugColor`).
