@@ -559,9 +559,6 @@ end
 --- faction the bounty issuer is hostile to) bounty is paid.
 ---@param event table
 function Meridian:onCombatKill(event)
-    if self.playerShip and (event.attacker == self.playerShip or event.target == self.playerShip) then
-        Sfx.play("explosion", 0.95, 0.15)
-    end
     if not self.npcs then return end
     -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
     -- its cargo home (onNpcDestroyed)

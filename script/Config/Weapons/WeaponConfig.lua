@@ -41,8 +41,8 @@ Config.weapons.targetPriorityByRole = {
 -- units; the impact effects are about 0.2-0.4). WeaponCombatSystem spawns
 -- one where a Targetable contact dies.
 Config.weapons.deathExplosion = {
-    small   = { size = 0.30, duration = 1.6, lightIntensity = 5.0,  lightRadius = 0.35 },
-    medium  = { size = 0.55, duration = 2.0, lightIntensity = 8.0,  lightRadius = 0.55 },
-    large   = { size = 0.95, duration = 2.4, lightIntensity = 12.0, lightRadius = 0.80 },
-    capital = { size = 1.60, duration = 3.0, lightIntensity = 18.0, lightRadius = 1.20 },
+    small   = { size = 0.42, duration = 2.1, lightIntensity = 6.5,  lightRadius = 0.50, secondary = 0 },
+    medium  = { size = 0.72, duration = 2.5, lightIntensity = 10.5, lightRadius = 0.80, secondary = 1 },
+    large   = { size = 1.15, duration = 3.0, lightIntensity = 15.0, lightRadius = 1.15, secondary = 2 },
+    capital = { size = 1.85, duration = 3.6, lightIntensity = 22.0, lightRadius = 1.75, secondary = 3 },
 }

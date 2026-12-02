@@ -11,7 +11,7 @@
 #define size (drawUser[1].w)
 #define up (drawUser[2].xyz)
 
-const float QUAD_SCALE = 1.7;
+const float QUAD_SCALE = 2.45;
 
 void main() {
   VS_BEGIN

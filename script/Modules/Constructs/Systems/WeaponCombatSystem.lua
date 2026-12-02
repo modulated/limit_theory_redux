@@ -327,19 +327,44 @@ function WeaponCombatSystem:explodeDestroyedTargets()
     end
     -- Same seeds in the same order on every run (pairs has no fixed order)
     table.sort(dead, function(a, b) return a.id < b.id end)
+    local Sfx = require("Shared.Audio.Sfx")
     local presets = Config.weapons.deathExplosion
     for _, record in ipairs(dead) do
         local preset = presets[record.sizeClass]
         if preset then
             local pos = record.body:getPos()
             self.explosionCount = self.explosionCount + 1
-            self.explosions[#self.explosions + 1] = ExplosionEffectEntity(self.explosionCount * 7919, {
+            local baseSeed = self.explosionCount * 7919
+            self.explosions[#self.explosions + 1] = ExplosionEffectEntity(baseSeed, {
                 position = Position(pos.x, pos.y, pos.z),
                 size = preset.size,
                 duration = preset.duration,
+                flare = true,
                 lightIntensity = preset.lightIntensity,
                 lightRadius = preset.lightRadius,
             })
+
+            -- Offset secondary hull-breach detonations for medium+ hulls
+            local secondaryCount = preset.secondary or 0
+            for s = 1, secondaryCount do
+                local sSeed = baseSeed + s * 3571
+                local a1 = (sSeed % 360) * (math.pi / 180)
+                local a2 = ((sSeed * 13) % 360) * (math.pi / 180)
+                local off = preset.size * (0.28 + 0.14 * s)
+                local ox = math.cos(a1) * math.cos(a2) * off
+                local oy = math.sin(a2) * off
+                local oz = math.sin(a1) * math.cos(a2) * off
+                self.explosions[#self.explosions + 1] = ExplosionEffectEntity(sSeed, {
+                    position = Position(pos.x + ox, pos.y + oy, pos.z + oz),
+                    size = preset.size * (0.58 - 0.06 * s),
+                    duration = preset.duration * (0.78 + 0.08 * s),
+                    flare = false,
+                    lightIntensity = preset.lightIntensity * 0.45,
+                    lightRadius = preset.lightRadius * 0.65,
+                })
+            end
+
+            Sfx.playExplosion(pos, record.sizeClass)
         end
     end
 end

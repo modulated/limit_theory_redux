@@ -15,6 +15,7 @@ pub enum SfxKind {
     HullHit,
     PlayerHitRumble,
     Explosion,
+    ExplosionLarge,
 }
 
 impl SfxKind {
@@ -27,6 +28,7 @@ impl SfxKind {
             "hull_hit" => Some(Self::HullHit),
             "player_hit" => Some(Self::PlayerHitRumble),
             "explosion" => Some(Self::Explosion),
+            "explosion_large" => Some(Self::ExplosionLarge),
             _ => None,
         }
     }
@@ -39,7 +41,8 @@ impl SfxKind {
             Self::ShieldHit => 0.18,
             Self::HullHit => 0.22,
             Self::PlayerHitRumble => 0.34,
-            Self::Explosion => 0.95,
+            Self::Explosion => 1.85,
+            Self::ExplosionLarge => 2.75,
         }
     }
 }
@@ -78,7 +81,11 @@ struct ProceduralSfxSound {
     phase_a: f32,
     phase_b: f32,
     lp_state: f32,
+    lp_state2: f32,
+    lp_state_r: f32,
+    lp_state2_r: f32,
     rng: u32,
+    rng_r: u32,
 }
 
 impl ProceduralSfxSound {
@@ -91,7 +98,11 @@ impl ProceduralSfxSound {
             phase_a: 0.0,
             phase_b: 0.0,
             lp_state: 0.0,
+            lp_state2: 0.0,
+            lp_state_r: 0.0,
+            lp_state2_r: 0.0,
             rng: 0x51A7_1235,
+            rng_r: 0x9E37_79B9,
         }
     }
 
@@ -103,6 +114,16 @@ impl ProceduralSfxSound {
         x ^= x << 5;
         self.rng = if x == 0 { 1 } else { x };
         (self.rng as f32) / (u32::MAX as f32) * 2.0 - 1.0
+    }
+
+    #[inline]
+    fn white_r(&mut self) -> f32 {
+        let mut x = self.rng_r;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        self.rng_r = if x == 0 { 1 } else { x };
+        (self.rng_r as f32) / (u32::MAX as f32) * 2.0 - 1.0
     }
 
     fn process_sample(&mut self, dt: f64) -> Frame {
@@ -182,16 +203,66 @@ impl ProceduralSfxSound {
                 let sub = (self.phase_a * TAU).sin() * 0.55;
                 (sub + self.lp_state * 1.15) * env * 0.65
             }
-            SfxKind::Explosion => {
-                // Deep cinematic ship explosion: sub-drop + filtered rumble tail
-                let env = (-t * 3.4).exp();
-                let sub_hz = 85.0 * (-t * 4.5).exp() + 28.0;
+            SfxKind::Explosion | SfxKind::ExplosionLarge => {
+                let large = matches!(self.kind, SfxKind::ExplosionLarge);
+                let tail_fade = (1.0 - ((norm - 0.78) / 0.22).clamp(0.0, 1.0)).powi(2);
+
+                // 1. Sharp reactor-breach crack & mid-punch transient (first ~55 ms)
+                let crack_env = (-t * if large { 24.0 } else { 32.0 }).exp() * (t / 0.002).min(1.0);
+                let punch_hz = (if large { 155.0 } else { 195.0 }) * (-t * 22.0).exp() + 38.0;
+                self.phase_b = (self.phase_b + punch_hz * dt_f) % 1.0;
+                let punch = (self.phase_b * TAU).sin() * (-t * 14.0).exp() * 0.55;
+
+                // 2. Deep sub-bass drop & chest-rattling boom (with 2nd harmonic warmth)
+                let sub_hz = if large {
+                    76.0 * (-t * 2.2).exp() + 22.0
+                } else {
+                    92.0 * (-t * 3.1).exp() + 26.0
+                };
                 self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
-                let noise = self.white();
-                let cut = 750.0 * (-t * 3.0).exp() + 90.0;
-                self.lp_state += (noise - self.lp_state) * (dt_f * cut * 2.0).min(1.0);
-                let sub = (self.phase_a * TAU).sin() * (-t * 5.0).exp() * 0.65;
-                (sub + self.lp_state * 0.95) * env * 0.68
+                let sub_env = (-t * if large { 1.45 } else { 2.15 }).exp() * (t / 0.008).min(1.0);
+                let sub_raw = (self.phase_a * TAU).sin()
+                    + 0.28 * (self.phase_a * TAU * 2.0).sin() * (-t * 4.0).exp();
+                let sub = (sub_raw * 1.35).tanh() * sub_env * if large { 0.82 } else { 0.72 };
+
+                // 3. Stereo 2-pole lowpass rolling rumble roar (billowing plasma & shockwave)
+                let nl = self.white();
+                let nr = self.white_r();
+                let cut = if large {
+                    580.0 * (-t * 1.55).exp() + 62.0
+                } else {
+                    720.0 * (-t * 2.25).exp() + 75.0
+                };
+                let alpha = (dt_f * cut * TAU).min(0.85);
+                self.lp_state += (nl - self.lp_state) * alpha;
+                self.lp_state2 += (self.lp_state - self.lp_state2) * alpha;
+                self.lp_state_r += (nr - self.lp_state_r) * (alpha * 0.96);
+                self.lp_state2_r += (self.lp_state_r - self.lp_state2_r) * (alpha * 0.96);
+
+                let rumble_env = (-t * if large { 1.15 } else { 1.75 }).exp()
+                    * (t / 0.014).min(1.0);
+                let billow_l = 0.80 + 0.20 * (t * (if large { 4.2 } else { 5.8 }) * TAU).sin();
+                let billow_r = 0.80 + 0.20 * (t * (if large { 3.7 } else { 5.1 }) * TAU + 1.1).sin();
+
+                // 4. Secondary hull-rending crackle / debris pops in stereo
+                let crackle_env = (-t * if large { 2.4 } else { 3.5 }).exp()
+                    * ((t - 0.04).max(0.0) / 0.04).min(1.0);
+                let crackle_l = (nl - self.lp_state) * crackle_env * 0.22;
+                let crackle_r = (nr - self.lp_state_r) * crackle_env * 0.22;
+
+                let crack_l = nl * crack_env * 0.50;
+                let crack_r = nr * crack_env * 0.50;
+
+                let left = (sub + punch + crack_l + self.lp_state2 * 1.95 * rumble_env * billow_l
+                    + crackle_l)
+                    * tail_fade
+                    * 0.85;
+                let right = (sub + punch + crack_r + self.lp_state2_r * 1.95 * rumble_env * billow_r
+                    + crackle_r)
+                    * tail_fade
+                    * 0.85;
+
+                return Frame::new((left * self.volume).tanh(), (right * self.volume).tanh());
             }
         };
 
@@ -227,14 +298,15 @@ mod tests {
             "hull_hit",
             "player_hit",
             "explosion",
+            "explosion_large",
         ] {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);
             let mut peak = 0.0_f32;
-            for _ in 0..44_100 * 2 {
+            for _ in 0..44_100 * 4 {
                 let f = sfx.process_sample(dt);
                 assert!(f.left.is_finite() && f.right.is_finite());
-                peak = peak.max(f.left.abs());
+                peak = peak.max(f.left.abs()).max(f.right.abs());
                 if sfx.finished() {
                     break;
                 }
