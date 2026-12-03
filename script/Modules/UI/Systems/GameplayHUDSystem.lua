@@ -59,7 +59,7 @@ function GameplayHUDSystem:draw(shipEntity, modeName, piloting)
         elseif etaSec > 0 then
             etaStr = string.format(" | ETA: %.0fs", etaSec)
         end
-        apLine = string.format("AUTOPILOT: %s | %s%s [N to cancel]", apName, distStr, etaStr)
+        apLine = string.format("AUTOPILOT: %s | %s%s [T to cancel]", apName, distStr, etaStr)
     else
         apLine = string.format("Camera: %s %s", modeName, piloting and "(piloting)" or "(observer)")
     end
@@ -83,7 +83,7 @@ function GameplayHUDSystem:draw(shipEntity, modeName, piloting)
     y = y + 10
     local controls = {
         "WASD - Thrust | Q/E - Roll | Shift - Boost | T - Warp Speed",
-        "M - Map | N - Navigate (map) / Cancel | C - Camera",
+        "M - Map | N - Navigate (map) | C - Camera",
     }
     for _, line in ipairs(controls) do
         DrawEx.TextAdditive('Unageo-Medium', line, 9, 40, y, 400, 16, 0.6, 0.6, 0.6, 0.7, 0.0, 0.5)

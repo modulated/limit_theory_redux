@@ -157,23 +157,23 @@ local function updateDrive(ship, dt)
     if state == "charging" then
         local progress = math.min(1, drive:getChargeProgress())
         blinkPhase = (blinkPhase + dt * (BLINK_HZ_START + (BLINK_HZ_FULL - BLINK_HZ_START) * progress)) % 1
-        hud.driveText = "WARP DRIVE CHARGING"
+        hud.driveText = "WARP CHARGING"
         hud.driveProgress = progress
         hud.driveCharging = true
         hud.driveAlpha = 0.72 + 0.28 * (0.5 + 0.5 * math.cos(blinkPhase * 2 * math.pi))
         driveFadeLeft = 0
     elseif state == "active" then
-        hud.driveText = "WARP ENGAGED"
+        hud.driveText = AutoPilotSystem:isActive(ship) and "WARP" or "WARP  [T]"
         hud.driveProgress = 1
         hud.driveCharging = false
-        hud.driveAlpha = 0.92
+        hud.driveAlpha = 0.88
         driveFadeLeft = DRIVE_FADE_TIME
-    elseif driveFadeLeft > 0 then -- just left travel mode
+    elseif driveFadeLeft > 0 then -- fade out cleanly after leaving warp
         driveFadeLeft = math.max(0, driveFadeLeft - dt)
-        hud.driveText = "WARP DISENGAGED"
+        hud.driveText = "WARP"
         hud.driveProgress = 0
         hud.driveCharging = false
-        hud.driveAlpha = driveFadeLeft / DRIVE_FADE_TIME
+        hud.driveAlpha = 0.88 * (driveFadeLeft / DRIVE_FADE_TIME)
     else
         hud.driveText = ""
         hud.driveProgress = 0
@@ -196,11 +196,11 @@ end
 
 local function etaText(seconds)
     if seconds > 3600 then
-        return string.format("  ·  ETA %dh %02dm", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
+        return string.format("  |  %dh %02dm", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
     elseif seconds > 60 then
-        return string.format("  ·  ETA %dm %02ds", math.floor(seconds / 60), math.floor(seconds % 60))
+        return string.format("  |  %dm %02ds", math.floor(seconds / 60), math.floor(seconds % 60))
     elseif seconds > 0 then
-        return string.format("  ·  ETA %ds", math.floor(seconds))
+        return string.format("  |  %ds", math.floor(seconds))
     end
     return ""
 end
@@ -212,13 +212,11 @@ local function updateAutopilot(ship)
     end
     local cmp = ship:get(ConstructComponents.AutoPilot)
     if cmp and cmp._mode == "orbit" then
-        local optStr = cmp._orbitRange and (" (opt " .. UniverseScaleConfig:formatDistance(cmp._orbitRange) .. ")") or ""
-        hud.autopilotText = string.format("ORBITING  ›  %s  ·  %s%s  ·  V / O",
+        hud.autopilotText = string.format("ORBIT: %s  |  %s",
             targetName(AutoPilotSystem:getTargetName(ship)),
-            UniverseScaleConfig:formatDistance(cmp.distance or 0),
-            optStr)
+            UniverseScaleConfig:formatDistance(cmp.distance or 0))
     else
-        hud.autopilotText = string.format("AUTOPILOT  ›  %s  ·  %s%s  ·  T / N to cancel",
+        hud.autopilotText = string.format("AUTOPILOT: %s  |  %s%s  [T]",
             targetName(AutoPilotSystem:getTargetName(ship)),
             UniverseScaleConfig:formatDistance(cmp and cmp.distance or 0),
             etaText(cmp and cmp.eta or 0))
@@ -335,13 +333,13 @@ local travelBlock = UIComponent.Container {
     childrenAlign = { AlignHorizontal.Center, AlignVertical.Top },
     scale = hudScale,
     -- 30 % of the window height down to the drive text (padding is in HUD pixels)
-    padding = function() return { 0, Window:height() * 0.30 / hudScale() - 34 - 28 } end,
+    padding = function() return { 0, Window:height() * 0.30 / hudScale() - 22 - 18 } end,
     contents = {
         UIComponent.Text {
             text = function() return hud.autopilotText end,
             font = "Unageo-Medium",
-            size = 24,
-            height = 34,
+            size = 15,
+            height = 22,
             color = AUTOPILOT_COLOR,
             outline = true,
         },
@@ -349,13 +347,13 @@ local travelBlock = UIComponent.Container {
             visible = function() return hud.driveText ~= "" end,
             text = function() return hud.driveText end,
             font = "Unageo-Semibold",
-            size = 24,
+            size = 16,
             color = function() return Color(0.65, 0.92, 1.0, hud.driveAlpha) end,
             outline = true,
         },
         UIComponent.RawInput { fn = function()
             if not hud.driveCharging then return end
-            local barW, barH = 340, 10
+            local barW, barH = 180, 5
             local fillW = math.max(2, math.floor(barW * hud.driveProgress + 0.5))
             Gui:beginStackContainer()
             Gui:setFixedSize(barW, barH)

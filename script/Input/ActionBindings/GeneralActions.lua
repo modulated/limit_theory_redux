@@ -18,7 +18,7 @@ local GeneralActions = {
 
     ---@type ActionBinding
     AutoPilotToggle = ActionBinding({
-        label = "Autopilot / set course / cancel", group = "Map",
+        label = "Autopilot / set course (map)", group = "Map",
         keyboard = { Control.Single(Button.KeyboardN) },
     }),
 

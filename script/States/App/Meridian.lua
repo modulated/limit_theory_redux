@@ -988,13 +988,6 @@ function Meridian:onInput(data)
         self.player:setInputBlocked(false)
     end
 
-    if GeneralActions.AutoPilotToggle:isPressed() then
-        if AutoPilotSystem:isActive(self.playerShip) then
-            AutoPilotSystem:disengage(self.playerShip)
-            self.course = nil -- cancelling the autopilot cancels the course
-        end
-    end
-
     if GeneralActions.OrbitTarget:isPressed() and not self.docked and self.mapMode == 0 and self.playerShip then
         self.holdOrbitActive = false
         if AutoPilotSystem:isOrbiting(self.playerShip) then
@@ -1005,7 +998,7 @@ function Meridian:onInput(data)
             self.pendingDock = nil
             local opt = AutoPilotSystem:optimalOrbitRange(self.playerShip, self.target, self.playerBattery)
             AutoPilotSystem:engageOrbit(self.playerShip, self.target, opt)
-            self:notify(string.format("Orbiting target at %s (O or N to cancel).",
+            self:notify(string.format("Orbiting target at %s (O to cancel).",
                 UniverseScaleConfig:formatDistance(opt)), { 0.51, 0.92, 1.0 })
         else
             self:notify("Lock a target first to orbit it.", { 1.0, 0.75, 0.35 })
