@@ -1,11 +1,13 @@
-local Spacer = {}
-Spacer.__index = Spacer
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentSpacerFactory
+---@overload fun(args: UIComponentSpacerConstructor): UIComponentSpacer
+local Spacer = setmetatable({}, meta)
+Spacer.__index = Spacer
 
 ---@class UIComponentSpacer: UIComponent
 ---@field size number
@@ -16,12 +18,11 @@ local meta = {
 
 ---returns a spacer object
 ---@param args UIComponentSpacerConstructor
----@return UIComponentSpacer|nil
+---@return UIComponentSpacer
 function Spacer.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Spacer needs its arguments")
 
+    ---@class UIComponentSpacer
     local newSpacer = {}
     newSpacer.size = args.size
 
@@ -32,10 +33,7 @@ function Spacer.new(_, args)
     return newSpacer
 end
 
-setmetatable(Spacer, meta)
-
 -- Add to global UIComponent table
----@type UIComponentSpacerConstructor
 UIComponent.Spacer = Spacer
 
 return Spacer

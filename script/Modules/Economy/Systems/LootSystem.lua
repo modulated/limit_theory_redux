@@ -42,7 +42,7 @@ end
 --- without the engine.
 ---@param position table {x, y, z}
 ---@param seed integer
----@return Entity entity, table body
+---@return Entity entity, RigidBody body
 function LootSystem.createEntity(position, seed)
     local PhysicalEntity = require("Modules.PhysicalEntity")
     local Rendering = require("Modules.Rendering.Components")
@@ -90,7 +90,7 @@ end
 
 --- The world canisters' bodies go into, and the game whose labelled things
 --- they are listed with (`game.labeledEntities`, which a scene replaces).
----@param world table|nil Physics
+---@param world Physics|nil
 ---@param game table|nil
 function LootSystem:attach(world, game)
     self.world = world
@@ -132,8 +132,8 @@ end
 function LootSystem:removeAt(index)
     local canister = table.remove(self.canisters, index)
     if not canister then return end
-    local list = labels(self)
-    for i = #(list or {}), 1, -1 do
+    local list = labels(self) or {}
+    for i = #list, 1, -1 do
         if list[i] == canister.label then table.remove(list, i) end
     end
     LootSystem.destroyEntity(canister)

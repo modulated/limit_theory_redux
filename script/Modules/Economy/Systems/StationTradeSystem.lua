@@ -23,7 +23,7 @@ local function attrition()
 end
 
 --- Extra units of an item a station wants for its rebuild orders.
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@return number
 local function wantedExtra(station, itemId)
@@ -42,7 +42,7 @@ end
 ---     for all refined materials, consumables, data, T1 equipment, and starter/
 ---     mid-tier constructs (hulls & drones).
 --- Built once per station.
----@param station Entity
+---@param station StationEntity
 ---@return table<integer, boolean>
 local function tradedItems(station)
     local traded = {}
@@ -88,7 +88,7 @@ local function tradedItems(station)
 end
 
 --- The station's price table, made on demand and kept on the entity.
----@param station Entity
+---@param station StationEntity
 ---@return table { traded = table<integer, boolean>, target = table<integer, number> }
 local function book(station)
     local cmp = station:get(Economy.Stock)
@@ -109,7 +109,7 @@ local function book(station)
 end
 
 --- Forget the price table (after its recipes or its stock change in bulk).
----@param station Entity
+---@param station StationEntity
 function StationTradeSystem:invalidate(station)
     local cmp = station:get(Economy.Stock)
     if cmp then
@@ -121,7 +121,7 @@ end
 --- How much of an item this station likes to keep on the shelves: the
 --- target its prices are measured against, and what its production lines
 --- treat as a full store.
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@return number
 function StationTradeSystem:targetStock(station, itemId)
@@ -134,7 +134,7 @@ function StationTradeSystem:targetStock(station, itemId)
 end
 
 --- Does this station deal in the item at all?
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@return boolean
 function StationTradeSystem:trades(station, itemId)
@@ -143,7 +143,7 @@ end
 
 --- Everything the station deals in, in item order, with what it holds and
 --- what it reckons each is worth: `{ item, units, value }`.
----@param station Entity
+---@param station StationEntity
 ---@return table[]
 function StationTradeSystem:listing(station)
     local stockCmp = station:get(Economy.Stock)
@@ -206,7 +206,7 @@ end
 --- frontier risk / hideout black-market pricing, active market events, and how
 --- short of its target the shelves are. The station's own orders are posted
 --- either side of this; the price anyone actually trades at is the book's.
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@return number
 function StationTradeSystem:basePrice(station, itemId)
@@ -238,7 +238,7 @@ end
 
 --- Put goods in a station's store without money changing hands (an NPC
 --- miner unloading its hold, the initial stock).
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@param units integer
 ---@return integer added
@@ -253,7 +253,7 @@ function StationTradeSystem:deliver(station, itemId, units)
 end
 
 --- What a station's own lines can make.
----@param station Entity
+---@param station StationEntity
 ---@return table<integer, boolean>
 local function produced(station)
     local cmp = station:get(Economy.Stock)
@@ -340,7 +340,7 @@ end
 --- What a station of this kind ships out an hour, in credits' worth at
 --- base prices (Config.game.trade.exportBudget): a trade hub's freighters
 --- carry more than an ordinary station's, a hideout's hardly any.
----@param station Entity
+---@param station StationEntity
 ---@return number
 function StationTradeSystem:exportBudget(station)
     local budgets = Config.game.trade.exportBudget
@@ -353,7 +353,7 @@ end
 --- the station's budget -- shared out in proportion when they want more. A
 --- miner who floods every ore of the system in turn still only sells into
 --- one station's worth of freighters.
----@param station Entity
+---@param station StationEntity
 ---@param stockCmp StockComponent
 ---@param outgoing table[] { id, units (wanted this step), spare, price }
 ---@param dt number
@@ -374,7 +374,7 @@ end
 
 --- Give a station its shop: the stock it opens with, around the target for
 --- everything it deals in, and a little of the system's ore.
----@param station Entity
+---@param station StationEntity
 ---@param rng RNG
 ---@param oreIds integer[]|nil the ores of this system, from its belts
 function StationTradeSystem:stock(station, rng, oreIds)

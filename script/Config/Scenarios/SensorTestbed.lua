@@ -145,6 +145,16 @@ local function newObject(game, spec, position, dist)
     return entity, handle, false
 end
 
+--- Where an entity is; every entity this scenario measures has a place.
+---@param entity Entity
+---@return Position
+local function positionOf(entity)
+    return assert(SensorSystem:positionOf(entity), "sensor testbed entity has no position")
+end
+
+---@param a Position
+---@param b Position
+---@return number
 local function distanceBetween(a, b)
     local dx, dy, dz = b.x - a.x, b.y - a.y, b.z - a.z
     return math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -154,7 +164,7 @@ end
 --- is a separate entity at the marker's place, for the eye only: the marker
 --- keeps the signature, so the sensor's views of it stay as they are.
 local function growModels(game)
-    local shipPos = SensorSystem:positionOf(game.playerShip)
+    local shipPos = positionOf(game.playerShip)
     for _, object in ipairs(game.scenarioData.objects) do
         if object.marker and not object.model and object.entity:isValid() then
             local pos = object.entity:get(PhysicsComponents.Transform):getPos()
@@ -218,9 +228,9 @@ end
 
 --- Signatures for the star system's own bodies.
 local function signCelestials(game)
-    local shipPos = SensorSystem:positionOf(game.playerShip)
+    local shipPos = positionOf(game.playerShip)
     if game.starEntity then
-        local k = (distanceBetween(shipPos, SensorSystem:positionOf(game.starEntity)) / G / STAR_REFERENCE.dist) ^ 2
+        local k = (distanceBetween(shipPos, positionOf(game.starEntity)) / G / STAR_REFERENCE.dist) ^ 2
         game.starEntity:add(SensorComponents.SensorSignature {
             kind = "star", label = "Star",
             fixedEm = STAR_REFERENCE.em * k, fixedHeat = STAR_REFERENCE.heat * k, glow = STAR_REFERENCE.glow * k,
@@ -367,7 +377,7 @@ local function listenerLines(game, sensor)
     local lines = {}
     local state = sensor:getState()
     local pulseHeard = state.pulseAge < PULSE_HEARD_TIME
-    local shipPos = SensorSystem:positionOf(game.playerShip)
+    local shipPos = positionOf(game.playerShip)
     for _, object in ipairs(game.scenarioData.objects) do
         local listener = object.entity:isValid() and object.entity:get(SensorComponents.Sensor)
         if listener then
@@ -379,7 +389,7 @@ local function listenerLines(game, sensor)
             local line = string.format("%s: %s", string.upper(object.spec.label),
                 heard and string.format("HEARS YOU, T%d (%s)", reading.tier, string.upper(reading.why))
                 or "DOESN'T HEAR YOU" .. (reading and " (" .. string.upper(reading.why) .. ")" or ""))
-            local dist = distanceBetween(shipPos, SensorSystem:positionOf(object.entity)) / G
+            local dist = distanceBetween(shipPos, positionOf(object.entity)) / G
             if pulseHeard and dist <= SensorModel.heardWithin(state.dials.power) then
                 line = line .. " · HEARD YOUR PULSE"
             end

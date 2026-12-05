@@ -1,13 +1,16 @@
-local ScrollArea = {}
-ScrollArea.__index = ScrollArea
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIComponentScrollAreaFactory
+---@overload fun(args: UIComponentScrollAreaConstructor): UIComponentScrollArea
+local ScrollArea = setmetatable({}, meta)
+ScrollArea.__index = ScrollArea
+
 ---@class UIComponentScrollArea: UIComponent
+---@field scrollbarActivationTime TimeStamp|nil when the scrollbars were last woken (scrolled or moused)
 ---@field visible boolean
 ---@field scrollDirection ScrollDirection|nil
 ---@field showHScroolbar boolean|true
@@ -19,13 +22,13 @@ local meta = {
 ---@field scrollbarSize number|4
 ---@field scrollbarBackgroundColor Color|Color(0.3, 0.3, 0.3, 0.3)
 ---@field scrollbarKnobColor Color|Color(0.1, 0.1, 0.1, 0.5)
----@field align table<AlignHorizontal, AlignVertical>
----@field childrenAlign table<AlignHorizontal, AlignVertical>
+---@field align UIAlign
+---@field childrenAlign UIAlign
 ---@field width number
 ---@field height number
 ---@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|{ paddingX: 0, paddingY: 0 }
----@field margin { marginX: number, marginY: number }|{ marginX: 0, marginY: 0 }
+---@field padding { [1]: number, [2]: number }
+---@field margin { [1]: number, [2]: number }
 ---@field borderWidth number
 ---@field borderColor Color
 ---@field layoutType GuiLayoutType
@@ -35,30 +38,30 @@ local meta = {
 ---@field showContainer boolean
 
 ---@class UIComponentScrollAreaConstructor
----@field visible boolean|nil
----@field scrollDirection ScrollDirection|nil
----@field showHScrollbar boolean
----@field showVScrollbar boolean
----@field scrollbarFading boolean
----@field scrollScale number
----@field scrollbarVisibilityStableTimeMs number
----@field scrollbarVisibilityFadeTimeMs number
----@field scrollbarSize number
----@field scrollbarBackgroundColor Color|nil
----@field scrollbarKnobColor Color|nil
----@field align table<AlignHorizontal, AlignVertical>
----@field childrenAlign table<AlignHorizontal, AlignVertical>
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field borderWidth number
----@field borderColor Color
----@field layoutType GuiLayoutType
----@field color UIComponentButtonColors
----@field contents table
----@field showContainer boolean
+---@field visible? boolean|(fun(): boolean)
+---@field scrollDirection? ScrollDirection|(fun(): ScrollDirection)
+---@field showHScrollbar? boolean|(fun(): boolean)
+---@field showVScrollbar? boolean|(fun(): boolean)
+---@field scrollbarFading? boolean|(fun(): boolean) false keeps the scrollbars shown
+---@field scrollScale? number|(fun(): number)
+---@field scrollbarVisibilityStableTimeMs? number|(fun(): number)
+---@field scrollbarVisibilityFadeTimeMs? number|(fun(): number)
+---@field scrollbarSize? number|(fun(): number)
+---@field scrollbarBackgroundColor? Color|(fun(): Color)
+---@field scrollbarKnobColor? Color|(fun(): Color)
+---@field align? UIAlign|(fun(): UIAlign)
+---@field childrenAlign? UIAlign|(fun(): UIAlign)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field layoutType? GuiLayoutType|(fun(): GuiLayoutType)
+---@field color? UIComponentButtonColors
+---@field contents table|(fun(): table)
+---@field showContainer? boolean|(fun(): boolean)
 
 ---@class UIComponentScrollAreaColors
 ---@field background Color|nil
@@ -67,12 +70,11 @@ local function lerp(a, b, t) return a * (1 - t) + b * t end
 
 ---returns a scroll area object
 ---@param args UIComponentScrollAreaConstructor
----@return UIComponentScrollArea|nil
+---@return UIComponentScrollArea
 function ScrollArea.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "ScrollArea needs its arguments")
 
+    ---@class UIComponentScrollArea
     local newScrollArea = {
         scrollbarActivationTime = nil,
     }
@@ -280,10 +282,7 @@ function ScrollArea.new(_, args)
     return newScrollArea
 end
 
-setmetatable(ScrollArea, meta)
-
 -- Add to global UIComponent table
----@type UIComponentScrollAreaConstructor
 UIComponent.ScrollArea = ScrollArea
 
 return ScrollArea

@@ -49,6 +49,8 @@ local WeaponCombatSystem = Class("WeaponCombatSystem", function(self, world)
     self.world = world
     self.batteries = {}
     self.batteryCount = 0 -- for unique capacitor owner keys
+    -- Turrets that ride a ship without being in a battery (see addRiders)
+    self.riders = {}
     -- Entity id -> target candidate record. Records (and their entity handles)
     -- live as long as their contact, so the weapon systems can compare them
     -- across frames.
@@ -83,6 +85,71 @@ function WeaponCombatSystem:removeBattery(battery)
             table.remove(self.batteries, index)
             battery:destroy()
             return
+        end
+    end
+end
+
+---Keep turrets that are in no battery on their ship: a tool's mount, an
+---empty mount, or every mount of a ship flying unarmed. Turret bodies stay
+---out of the physics world, so without this nothing moves them and they
+---hang where the ship was when they were installed. `construction` is the
+---ship's ArmedShipBuilder construction; mounts a battery already moves can
+---be listed in `skipMountIds` (a set) and are left to it.
+---@param construction table
+---@param skipMountIds table<string, boolean>|nil
+---@return table|nil rider (pass to removeRiders), nil when nothing is left over
+function WeaponCombatSystem:addRiders(construction, skipMountIds)
+    local handle = construction and construction.shipHandle
+    if not handle then return nil end
+    local turrets = {}
+    for _, turret in ipairs(construction.turrets or {}) do
+        local mountId = turret.mountId
+            or (turret.component and turret.component:getMountId())
+        if turret.body and not (skipMountIds and mountId and skipMountIds[mountId]) then
+            turrets[#turrets + 1] = turret
+        end
+    end
+    if #turrets == 0 then return nil end
+    local rider = {
+        shipBody = construction.shipBody,
+        shipBodyComponent = handle.bodyComponent,
+        root = construction.ship or handle.root,
+        turrets = turrets,
+    }
+    self.riders[#self.riders + 1] = rider
+    self:syncRider(rider)
+    return rider
+end
+
+---@param rider table|nil from addRiders
+function WeaponCombatSystem:removeRiders(rider)
+    for index = #self.riders, 1, -1 do
+        if self.riders[index] == rider then
+            table.remove(self.riders, index)
+        end
+    end
+end
+
+---@private
+---@return boolean alive false once the ship is gone
+function WeaponCombatSystem:syncRider(rider)
+    if not (rider.root and rider.root:isValid() and rider.shipBodyComponent and rider.shipBody) then
+        return false
+    end
+    local parentRotation = rider.shipBody:getRot()
+    for _, turret in ipairs(rider.turrets) do
+        turret.body:setPos(rider.shipBodyComponent:toWorldScaled(
+            turret.bodyLocalPosition or turret.localPosition))
+        turret.body:setRot(parentRotation * turret.localRotation)
+    end
+    return true
+end
+
+---@private
+function WeaponCombatSystem:syncAllRiders()
+    for index = #self.riders, 1, -1 do
+        if not self:syncRider(self.riders[index]) then
+            table.remove(self.riders, index)
         end
     end
 end
@@ -244,6 +311,7 @@ end
 ---Before the physics step: target candidates, per-mount targets, turrets.
 ---@param dt number
 function WeaponCombatSystem:preUpdate(dt)
+    self:syncAllRiders()
     if dt <= 0 or #self.batteries == 0 then
         return
     end
@@ -273,6 +341,7 @@ function WeaponCombatSystem:syncTurrets()
             battery:syncTurretTransforms()
         end
     end
+    self:syncAllRiders()
 end
 
 ---Right after the physics step: target choice and trigger, aim, firing.
@@ -373,6 +442,7 @@ end
 ---the death explosions and the projectile render entity. The system can be
 ---used again afterwards.
 function WeaponCombatSystem:clear()
+    self.riders = {}
     for index = #self.batteries, 1, -1 do
         self.batteries[index]:destroy()
         self.batteries[index] = nil

@@ -9,13 +9,21 @@ local SoundManager = require('Shared.Audio.SoundManager')
 local SFXObject = {}
 SFXObject.__index = SFXObject
 
+---@class SFXObjectArgs
+---@field name string
+---@field path string under Config.paths.soundEffects
+---@field volume number
+---@field isLooping? boolean
+
+---@param arg SFXObjectArgs
+---@return SFXObject
 function SFXObject:create(arg)
     if not arg.name or not arg.path or not arg.volume then
-        Log.Warn("Cannot create SFXObject")
-        return
+        error("SFXObject:create needs a name, a path and a volume: " .. tostring(arg.name or arg.path))
     end
     Log.Debug("SFXObject: create new sound: " .. arg.name)
 
+    ---@class SFXObject
     local object = {}
     object.name = arg.name
     object.path = Config.paths.soundEffects .. arg.path

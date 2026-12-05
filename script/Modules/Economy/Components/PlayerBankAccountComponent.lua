@@ -1,7 +1,7 @@
 local Component = require("Core.ECS.Component")
 
 ---@class BankAccount
----@field balance integer current account balance
+---@field balance number current account balance
 ---@field transactions table<Transaction> all account transactions
 
 ---@class Transaction
@@ -10,6 +10,7 @@ local Component = require("Core.ECS.Component")
 ---@field timestamp TimeStamp
 
 ---@class PlayerBankAccount: Component
+---@field account BankAccount
 ---@overload fun(self: PlayerBankAccount, initialBalance: number): PlayerBankAccount subclass internal
 ---@overload fun(initialBalance: number): PlayerBankAccount subclass external
 local PlayerBankAccount = Subclass("PlayerBankAccount", Component, function(self, initialBalance)

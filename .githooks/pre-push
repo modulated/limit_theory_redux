@@ -36,7 +36,9 @@ if echo "$CHANGED_FILES" | grep -qE '(\.rs$|Cargo\.toml$|Cargo\.lock$)'; then
     cargo clippy --workspace --all-targets -- -D warnings
 fi
 
-if echo "$CHANGED_FILES" | grep -qE '^script/.*\.lua$'; then
+# Lua checks: scripts, the engine's Lua (types the scripts use), or the
+# checker's own config/code changed.
+if echo "$CHANGED_FILES" | grep -qE '^(script/.*\.lua|engine/lib/phx/script/.*\.lua|\.luacheckrc|\.luarc\.json|tools/ci/(test_)?lua_check\.py)$'; then
     PY_BIN="python3"
     if ! command -v "$PY_BIN" >/dev/null 2>&1; then
         PY_BIN="python"
@@ -48,7 +50,14 @@ if echo "$CHANGED_FILES" | grep -qE '^script/.*\.lua$'; then
     fi
 
     echo "==> [pre-push] Running full-repo Lua static & type analysis (luacheck + lua-language-server)..."
-    "$PY_BIN" tools/ci/lua_check.py --mode all --checklevel Warning
+    # Downloads the pinned lua-language-server on first use; no luacheck on
+    # PATH means CI's luacheck step is the only one (say so, don't fail).
+    LUACHECK_ARGS=()
+    if ! command -v luacheck >/dev/null 2>&1; then
+        echo "    (luacheck not installed; skipping it locally - CI still runs it)"
+        LUACHECK_ARGS=(--skip-luacheck)
+    fi
+    "$PY_BIN" tools/ci/lua_check.py --mode all --checklevel Warning ${LUACHECK_ARGS[@]+"${LUACHECK_ARGS[@]}"}
 fi
 
 echo "==> [pre-push] All checks passed."

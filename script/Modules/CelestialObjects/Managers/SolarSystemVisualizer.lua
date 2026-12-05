@@ -202,6 +202,7 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
         return Vec3f(c.r, c.g, c.b)
     end
 
+    ---@type PlanetGenOptions
     local genOptions = {
         surfaceFreq  = 4 + planetRNG:getExp(),
         surfacePower = 1 + 0.5 * planetRNG:getExp(),

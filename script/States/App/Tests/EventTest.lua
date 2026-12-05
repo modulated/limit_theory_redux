@@ -31,17 +31,17 @@ function EventTest:onInit()
         end
     end)
 
-    local ev = Event --[[@as any]]
-    ev.AddEvents({ "TestEvent" })
+    local testEvent = Event.AddEvents({ "TestEvent" }).TestEvent
+    assert(testEvent, "AddEvents gives back the new event's id")
 
-    EventBus:register(ev.TestEvent, "TestEvent", FrameStage.Render)
-    EventBus:subscribe(ev.TestEvent, fakeEntity, function() Log.Debug("TestEvent") end)
+    EventBus:register(testEvent, "TestEvent", FrameStage.Render)
+    EventBus:subscribe(testEvent, fakeEntity, function() Log.Debug("TestEvent") end)
 
     for event = 0, Event.EngineEventsCount - 1 do
         EventBus:send(event, fakeEntity)
     end
 
-    EventBus:send(ev.TestEvent, fakeEntity)
+    EventBus:send(testEvent, fakeEntity)
 end
 
 function EventTest:onPreRender() end

@@ -56,35 +56,58 @@ function Fields:id(key)
 end
 
 --- A non-empty string.
+---@param key string
 ---@return string
-function Fields:str(key, optional)
+function Fields:str(key)
     local v = self.entry[key]
-    if v == nil and optional then return nil end ---@diagnostic disable-line: return-type-mismatch
     if type(v) ~= "string" or v == "" then self:fail("needs `%s`, a non-empty string", key) end
     return v
 end
 
+--- A non-empty string, or nil when there is none.
+---@param key string
+---@return string|nil
+function Fields:optStr(key)
+    if self.entry[key] == nil then return nil end
+    return self:str(key)
+end
+
 --- A number, at least `min` when given.
-function Fields:num(key, min, optional)
+---@param key string
+---@param min number|nil
+---@return number
+function Fields:num(key, min)
     local v = self.entry[key]
-    if v == nil and optional then return nil end
     if type(v) ~= "number" or v ~= v then self:fail("needs `%s`, a number", key) end
     if min and v < min then self:fail("`%s` is %s; it must be at least %s", key, tostring(v), tostring(min)) end
     return v
 end
 
+--- A number at least `min`, or nil when there is none.
+---@param key string
+---@param min number|nil
+---@return number|nil
+function Fields:optNum(key, min)
+    if self.entry[key] == nil then return nil end
+    return self:num(key, min)
+end
+
 --- A whole number, at least `min` when given.
-function Fields:int(key, min, optional)
-    local v = self:num(key, min, optional)
-    if v ~= nil and v % 1 ~= 0 then self:fail("`%s` must be a whole number", key) end
-    return v
+---@param key string
+---@param min integer|nil
+---@return integer
+function Fields:int(key, min)
+    local v = self:num(key, min)
+    if v % 1 ~= 0 then self:fail("`%s` must be a whole number", key) end
+    return math.floor(v)
 end
 
 --- One of a set of strings.
+---@param key string
 ---@param choices table<string, any> the allowed values as keys
-function Fields:oneOf(key, choices, optional)
+---@return string
+function Fields:oneOf(key, choices)
     local v = self.entry[key]
-    if v == nil and optional then return nil end
     if choices[v] == nil then
         local names = {}
         for name in pairs(choices) do names[#names + 1] = name end
@@ -94,13 +117,30 @@ function Fields:oneOf(key, choices, optional)
     return v
 end
 
---- A table (an inline table or a sub-table), when given.
+--- One of a set of strings, or nil when there is none.
+---@param key string
+---@param choices table<string, any>
+---@return string|nil
+function Fields:optOneOf(key, choices)
+    if self.entry[key] == nil then return nil end
+    return self:oneOf(key, choices)
+end
+
+--- A table (an inline table or a sub-table).
+---@param key string
 ---@return table
-function Fields:tbl(key, optional)
+function Fields:tbl(key)
     local v = self.entry[key]
-    if v == nil and optional then return nil end ---@diagnostic disable-line: return-type-mismatch
     if type(v) ~= "table" then self:fail("needs `%s`, a table", key) end
     return v
+end
+
+--- A table, or nil when there is none.
+---@param key string
+---@return table|nil
+function Fields:optTbl(key)
+    if self.entry[key] == nil then return nil end
+    return self:tbl(key)
 end
 
 --- Ids must not repeat across a file: `seen` collects them.

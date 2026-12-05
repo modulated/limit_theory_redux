@@ -4,7 +4,6 @@ local Paused = UICore.View {
     name = "Paused"
 }
 
----@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 
 -- NOTE: Escape handling is owned by Meridian:onInput (single

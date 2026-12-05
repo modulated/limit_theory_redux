@@ -10,12 +10,14 @@ local meta = {
 }
 
 ---@class UILayout
+---@field state UIComponentState
+---@field render fun(self: UILayout)
 ---@field visible boolean
----@field align table<AlignHorizontal, AlignVertical>
+---@field align UIAlign
 ---@field padding table<number, number>
 ---@field margin table<number, number>
 ---@field layoutType GuiLayoutType
----@field contents table<UIComponent>
+---@field contents (UIComponent|UILayout)[]
 ---@field widthInLayout number
 ---@field heightInLayout number
 ---@field color UIGridColors
@@ -24,29 +26,29 @@ local meta = {
 ---@class UILayoutGrid: UILayout
 
 ---@class UILayoutGridConstructor
----@field visible boolean|(fun(): boolean)|nil
----@field align table<AlignHorizontal, AlignVertical>|nil
----@field childrenAlign table<AlignHorizontal, AlignVertical>|nil where cells that don't fill the grid sit in it (like `UIComponent.Container`'s `childrenAlign`)
----@field cellAlign table<AlignHorizontal, AlignVertical>|nil when set, every child keeps its own size and sits in its cell at this alignment
----@field padding table<number, number>|nil `{ x, y }` or `{ left, top, right, bottom }`
----@field margin table<number, number>|nil `{ x, y }` or `{ left, top, right, bottom }`
----@field spacing number|nil pixels between cells
----@field fixedWidth number|nil width of the grid in pixels (default: from `align` and the contents)
----@field fixedHeight number|nil height of the grid in pixels (default: from `align` and the contents)
----@field layoutType GuiLayoutType|nil Horizontal (cells side by side, the default) or Vertical (cells top to bottom)
----@field cells UILayoutGridCell|table<UILayoutGridCell>|nil the cells' sizes along the layout direction: one for every cell, or a list with one per child (see below)
----@field contents table<UIComponent>|nil
----@field widthInLayout number|(fun(): number)|nil
----@field heightInLayout number|(fun(): number)|nil
----@field color UIGridColors|nil
----@field showGrid boolean|nil
+---@field visible? boolean|(fun(): boolean)
+---@field align? UIAlign|(fun(): UIAlign)
+---@field childrenAlign? UIAlign|(fun(): UIAlign) where cells that don't fill the grid sit in it (like `UIComponent.Container`'s `childrenAlign`)
+---@field cellAlign? UIAlign|(fun(): UIAlign) when set, every child keeps its own size and sits in its cell at this alignment
+---@field padding? table<number, number>|(fun(): table<number, number>) `{ x, y }` or `{ left, top, right, bottom }`
+---@field margin? table<number, number>|(fun(): table<number, number>) `{ x, y }` or `{ left, top, right, bottom }`
+---@field spacing? number|(fun(): number) pixels between cells
+---@field fixedWidth? number|(fun(): number) width of the grid in pixels (default: from `align` and the contents)
+---@field fixedHeight? number|(fun(): number) height of the grid in pixels (default: from `align` and the contents)
+---@field layoutType? GuiLayoutType|(fun(): GuiLayoutType) Horizontal (cells side by side, the default) or Vertical (cells top to bottom)
+---@field cells? UILayoutGridCell|table<UILayoutGridCell>|(fun(): UILayoutGridCell|table<UILayoutGridCell>) the cells' sizes along the layout direction: one for every cell, or a list with one per child (see below)
+---@field contents? (UIComponent|UILayout)[]|(fun(): (UIComponent|UILayout)[])
+---@field widthInLayout? number|(fun(): number)
+---@field heightInLayout? number|(fun(): number)
+---@field color? UIGridColors
+---@field showGrid? boolean|(fun(): boolean)
 
 ---@class UIGridColors
 ---@field background Color|nil
 
 ---@class UILayoutGridCell
----@field kind string "fraction", "fixed" or "fit"
----@field value number|fun(): number|nil
+---@field kind "fraction"|"fixed"|"fit"
+---@field value? number|(fun(): number) the share or the pixels; none for "fit"
 
 ---A cell that takes this share of the grid along the layout direction, like a child's
 ---`widthInLayout` / `heightInLayout`.

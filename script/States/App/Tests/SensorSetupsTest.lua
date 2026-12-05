@@ -160,10 +160,14 @@ local function checkExpectations(game, setup, hull)
     if not expected then return end
     local readings = readingsByLabel(game)
     for label, want in pairs(expected) do
-        local wantTier, wantWhy = want, nil
+        -- `2` is a tier; "2!why" a tier and the reason for it
+        local wantTier, wantWhy
         if type(want) == "string" then
-            wantTier, wantWhy = want:match("^(%d)!(.+)$")
-            wantTier = tonumber(wantTier)
+            local tier, why = want:match("^(%d)!(.+)$")
+            assert(tier, "expectation '" .. want .. "' is not 'tier!why'")
+            wantTier, wantWhy = tonumber(tier), why
+        else
+            wantTier = want
         end
         local r = readings[label]
         if not r then
@@ -251,7 +255,8 @@ end)
 
 local current, waited = 1, 0
 local gameOnInit = Game.onInit
-function Game:onInit()
+-- the game's own, wrapped
+Game.onInit = function(self)
     gameOnInit(self)
     -- The scenario sets the scan from the X key every frame; hold it here
     local scenarioInput = self.scenario.onInput

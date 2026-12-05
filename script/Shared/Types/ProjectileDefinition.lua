@@ -4,16 +4,11 @@
 ---source.
 local ProjectileRegistry = require("Shared.Registries.ProjectileRegistry")
 
----@class ProjectileDefinitionConstructor
----@field id integer
----@field name string
+---@class ProjectileDefinitionConstructor: WeaponEffectDefinition
 ---@field speed number
 ---@field lifetime number
 ---@field scale number
----@field visual table
 ---@field guidance table|nil
----@field archetype string|nil
----@field shaderKey string|nil
 
 ---@class ProjectileDefinition: ProjectileDefinitionConstructor
 ---@overload fun(args: ProjectileDefinitionConstructor): ProjectileDefinition
@@ -31,6 +26,7 @@ function ProjectileDefinition.new(args)
         return ProjectileRegistry[args.id]
     end
 
+    ---@class ProjectileDefinition
     local definition = setmetatable({}, ProjectileDefinition --[[@as table]])
     definition.kind = Enums.Weapon.Effect.Projectile
     for field, value in pairs(args) do

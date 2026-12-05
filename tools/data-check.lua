@@ -103,8 +103,8 @@ local function row(...)
 end
 
 if csv == "items" then
-    row("id", "name", "group", "mass", "energy", "price")
-    for _, d in ipairs(allItems()) do row(d.id, d.displayName, d.group, d.mass, d.energy, d.startEquilibriumPrice) end
+    row("id", "name", "group", "mass", "price")
+    for _, d in ipairs(allItems()) do row(d.id, d.displayName, d.group, d.mass, d.startEquilibriumPrice) end
     os.exit(0)
 elseif csv == "recipes" then
     row("id", "name", "class", "duration", "inputs", "outputs", "input_cost", "output_value", "margin")

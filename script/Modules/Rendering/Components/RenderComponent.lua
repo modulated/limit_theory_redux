@@ -2,7 +2,7 @@ local Component = require("Core.ECS.Component")
 
 ---@class MeshWithMaterial
 ---@field mesh Mesh
----@field material Material
+---@field material MaterialInstance
 
 ---@class RenderComponent: Component
 ---@overload fun(self: RenderComponent, meshesOrRenderFn?: MeshWithMaterial[]|function): RenderComponent subclass internal

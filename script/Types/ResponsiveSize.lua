@@ -1,27 +1,33 @@
-local ResponsiveSize = {}
-ResponsiveSize.__index = ResponsiveSize
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class ResponsiveSizeFactory
+---@overload fun(baseX: number, baseY: number, ignoreUIScaling?: boolean): ResponsiveSize
+local ResponsiveSize = setmetatable({}, meta)
+ResponsiveSize.__index = ResponsiveSize
+
+--- A size given for a 1600x900 window, scaled to the real one (`x`, `y` are
+--- read through the metatable).
 ---@class ResponsiveSize
 ---@field x number
 ---@field y number
----@field ignoreUIScaling boolean -- if true, will not scale with the UI Scale setting (GameState.ui.hudScale)
+---@field baseX number
+---@field baseY number
+---@field useUIScale boolean false: does not scale with the UI Scale setting (GameState.ui.hudScale)
 
 ---returns a ResponsiveSize object
 ---@param baseX number
 ---@param baseY number
----@return ResponsiveSize|nil
+---@param ignoreUIScaling? boolean
+---@return ResponsiveSize
 function ResponsiveSize.new(_, baseX, baseY, ignoreUIScaling)
-    if not baseX or not baseY then
-        return
-    end
+    assert(baseX and baseY, "ResponsiveSize needs a width and a height")
 
     --todo: remove hardcode to 16:9 aspect ratio
+    ---@class ResponsiveSize
     local newResponsiveSize = {}
     newResponsiveSize.baseX = baseX
     newResponsiveSize.baseY = baseY
@@ -49,7 +55,5 @@ function ResponsiveSize.new(_, baseX, baseY, ignoreUIScaling)
 
     return newResponsiveSize
 end
-
-setmetatable(ResponsiveSize, meta)
 
 return ResponsiveSize

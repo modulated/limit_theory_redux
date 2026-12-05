@@ -22,7 +22,6 @@ local function getEntityClass(entity)
     return str:match("^(%w+)Entity%(.+%)$") or "Unknown" -- Extracts "Universe" from "UniverseEntity(U123)"
 end
 
----@diagnostic disable-next-line: duplicate-set-field
 function SolarSystemGenTest:onInit()
     local rulesets = {
         { name = "StandardSolarSystem",        ruleset = Rulesets.StandardSolarSystem,        seed = 1 },

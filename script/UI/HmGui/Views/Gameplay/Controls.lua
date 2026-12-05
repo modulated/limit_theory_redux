@@ -1,11 +1,11 @@
 ---@class ControlsView: UIView
 ---@field exit fun()|nil
 ---@field screenScale number
+---@field screen UILayoutGrid|nil built for `screenScale`
 local Controls = UICore.View {
     name = "Controls"
 }
 
----@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 local ControlsHelp = require("Input.ControlsHelp")
 
@@ -178,7 +178,6 @@ end
 -- Built on the first render after the view opens, and again when the window size
 -- changes the scale.
 Controls:addContent({
-    state = {},
     render = function()
         local s = scale()
         if not Controls.screen or Controls.screenScale ~= s then
@@ -186,7 +185,7 @@ Controls:addContent({
             Controls.screenScale = s
         end
         if Controls.screen then
-            (Controls.screen --[[@as any]]):render()
+            Controls.screen:render()
         end
     end
 })

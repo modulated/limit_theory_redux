@@ -728,6 +728,13 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
                 hostileTeams = Factions.hostileTeams(Factions.Player),
             }))
         end
+        -- The mounts the battery doesn't move (the mining laser's, empty
+        -- ones, or all of them when unarmed) still have to ride the ship,
+        -- or they hang where it spawned
+        if self.playerTurretRiders then self.weaponCombat:removeRiders(self.playerTurretRiders) end
+        local batteryMounts = {}
+        for _, mountId in ipairs(armed and armed.mountIds or {}) do batteryMounts[mountId] = true end
+        self.playerTurretRiders = self.weaponCombat:addRiders(gunship, batteryMounts)
     end
 
     Log.Info("Player ship spawned at (%.1f, %.1f, %.1f)", position.x, position.y, position.z)

@@ -4,7 +4,7 @@
 --- the same hull generator, socket fields, mount discovery options,
 --- weapon generators and capacitor bank, with fewer and smaller mounts.
 ---
----     local recipe = GunshipRecipe.build(seed, "pirate")
+---     local recipe = GunshipRecipe.build(seed, "pirate", { maxHealth = 400 })
 ---     local construction = ArmedShipBuilder:build(recipe, { constructManager = ..., shipConfig = {...} })
 local Weapon = Enums.Weapon
 local MountSurfaceBand = Weapon.MountSurfaceBand
@@ -83,6 +83,19 @@ local HULL_ARCHETYPE_BY_ID = {
     [6] = "capital",
 }
 
+--- What a gunship is built to: its durability, and what picks its look.
+---@class GunshipStats
+---@field maxHealth number
+---@field maxShield? number
+---@field shieldRegen? number
+---@field sizeClass? string
+---@field archetype? string a model archetype that overrides the hull's and the faction's
+---@field role? string the NPC role (`pirateScout`, `pirate`, ...)
+
+---@param faction string
+---@param stats GunshipStats|nil
+---@param hull HullDefinition|nil
+---@return string
 local function resolveArchetype(faction, stats, hull)
     if stats and stats.archetype then
         return stats.archetype
@@ -112,7 +125,7 @@ end
 --- NPCs pass none and get the gunship as before.
 ---@param seed integer
 ---@param faction string
----@param stats { maxHealth: number, maxShield: number, shieldRegen: number, sizeClass?: string }
+---@param stats GunshipStats
 ---@param hull HullDefinition|nil
 ---@return table recipe
 function GunshipRecipe.build(seed, faction, stats, hull)

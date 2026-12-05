@@ -28,9 +28,22 @@ local Items = require("Shared.Registries.Items")
 --- Imports do not fill an order (StationTradeSystem imports only up to the
 --- usual target) and exports leave the wanted parts alone. The ledger is
 --- the live system's only: it goes with the system when the player leaves.
+--- A station's order for the parts of a ship it lost.
+---@class AttritionOrder
+---@field id integer
+---@field role string the role of the ship lost
+---@field label string|nil the lost ship's name
+---@field station Entity where it is built
+---@field needs table<integer, integer> itemId -> units still to come
+---@field items ItemDefinition[] the parts, in the bill's order
+---@field age number seconds open
+---@field buildLeft number|nil seconds of building left, once it has every part
+---@field value number what its parts are worth
+---@field shippedIn boolean|nil closed without being built here
+
 ---@class Attrition
 local Attrition = {
-    ---@type table[] the open orders, oldest first
+    ---@type AttritionOrder[] the open orders, oldest first
     orders = {},
     nextId = 1,
     ---@type table<table, table<integer, integer>> station -> itemId -> units still wanted
@@ -86,6 +99,10 @@ local function valueOf(def)
     return def.startEquilibriumPrice or Config.game.trade.defaultPrice
 end
 
+---@param self Attrition
+---@param station table
+---@param itemId integer
+---@param units integer more wanted
 local function addWanted(self, station, itemId, units)
     local at = self.wantedAt[station]
     if not at then
@@ -96,12 +113,23 @@ local function addWanted(self, station, itemId, units)
     at[itemId] = left > 0 and left or nil
 end
 
+---@param self Attrition
+---@param station table
+---@param itemId integer
+---@param units integer fewer wanted (no fewer than none)
+local function removeWanted(self, station, itemId, units)
+    local at = self.wantedAt[station]
+    if not at then return end
+    local left = (at[itemId] or 0) - units
+    at[itemId] = left > 0 and left or nil
+end
+
 --- A ship of `role` was shot down: open its rebuild order at the station
 --- with the fewest open orders (the first such, so it is repeatable).
 ---@param role string
 ---@param stations Entity[] the system's NPC stations
 ---@param label string|nil the lost ship's name, for the news
----@return table|nil order
+---@return AttritionOrder|nil order
 function Attrition:lose(role, stations, label)
     if not Attrition.rebuilds(role) then return nil end
     local bill = Attrition.bill(role)
@@ -124,6 +152,7 @@ function Attrition:lose(role, stations, label)
         return nil
     end
 
+    ---@type AttritionOrder
     local order = {
         id = self.nextId, role = role, label = label, station = best,
         needs = {}, items = {}, age = 0, buildLeft = nil, value = 0,
@@ -146,7 +175,7 @@ end
 --- hideout's fence sells the plunder its pirates bring home (Jobs/Pillage)
 --- and buys arms with it. Spent as orders come in (`update`); what is not
 --- spent waits for the next.
----@param station Entity
+---@param station StationEntity
 ---@param credits number
 function Attrition:fund(station, credits)
     if not station or credits <= 0 then return end
@@ -155,7 +184,7 @@ function Attrition:fund(station, credits)
 end
 
 --- What a station has put by.
----@param station Entity
+---@param station StationEntity
 ---@return number
 function Attrition:fundsAt(station)
     return self.funds[station] or 0
@@ -185,7 +214,7 @@ local function spendFunds(self, station, stock)
 end
 
 --- Units of an item a station still wants for its open orders.
----@param station Entity
+---@param station StationEntity
 ---@param itemId integer
 ---@return integer
 function Attrition:wanted(station, itemId)
@@ -194,7 +223,7 @@ function Attrition:wanted(station, itemId)
 end
 
 --- Everything a station still wants: itemId -> units (do not change it).
----@param station Entity
+---@param station StationEntity
 ---@return table<integer, integer>
 function Attrition:wantedItems(station)
     return self.wantedAt[station] or {}
@@ -212,7 +241,7 @@ function Attrition:open(role)
 end
 
 --- The open orders at a station (the docked screen, the contract board).
----@param station Entity
+---@param station StationEntity
 ---@return table[]
 function Attrition:ordersAt(station)
     local out = {}
@@ -223,15 +252,20 @@ function Attrition:ordersAt(station)
 end
 
 --- Whether an order has every part.
+---@param order AttritionOrder
 local function complete(order)
     return next(order.needs) == nil
 end
 
 --- Close an order: its station stops wanting what was left of it.
+---@param self Attrition
+---@param index integer
+---@param shippedIn boolean|nil
+---@return AttritionOrder
 local function close(self, index, shippedIn)
     local order = table.remove(self.orders, index)
     for itemId, units in pairs(order.needs) do
-        addWanted(self, order.station, itemId, -units)
+        removeWanted(self, order.station, itemId, units)
     end
     order.needs = {}
     if shippedIn then
@@ -274,7 +308,7 @@ function Attrition:update(dt)
                     if taken > 0 then
                         local def = Items:getDefinition(itemId)
                         self.stats.partsValue = self.stats.partsValue + (def and valueOf(def) or 0) * taken
-                        addWanted(self, station, itemId, -taken)
+                        removeWanted(self, station, itemId, taken)
                         left = left - taken
                         order.needs[itemId] = left > 0 and left or nil
                     end

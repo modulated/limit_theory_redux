@@ -19,6 +19,7 @@ Config.ui.general = {
     overviewFilters                  = "celestial,station,gate,ship,asteroid,salvage,resource",
     overviewSort                     = "distance",
     overviewSortDescending           = false,
+    overviewFilterOrder              = "celestial,station,gate,ship,asteroid,salvage,resource", -- the filter buttons, as dragged
     showIndicatorNames               = true, -- name labels next to planets, stations and asteroids
     hudShipPanel                     = "popup", -- your ship's panel: "popup" (on a hit) or "on" (Settings > HUD)
     hudPopupTime                     = 5,    -- seconds a HUD popup stays after its news (Settings > HUD)

@@ -71,13 +71,6 @@ function mt.__index:free()
     libphx.CArray_Free(ffi.cast('CArray*', self))
 end
 
-function mt.__index:foreach(fn)
-    for i = 1, #self do
-        local objs = self:get(i) --[[@as any]]
-        for j = 1, #objs do fn(objs:get(j)) end
-    end
-end
-
 function mt.__index:get(index)
     local arr = self.data[index - 1]
     local ArrayT = CArray(CPointer(Type.GetByID(arr.tid)))

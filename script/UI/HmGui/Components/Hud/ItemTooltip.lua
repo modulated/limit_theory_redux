@@ -24,7 +24,7 @@ local ABIL_TEXT   = Color(0.76, 0.92, 1.00, 1.00)
 local CARD_W = 296
 local INNER_W = CARD_W - 26
 
----@type any
+---@type ItemRef|nil
 local hoveredItem = nil
 
 --- Register an item (ItemDefinition, id, fitting, or name) as hovered for this
@@ -123,12 +123,150 @@ function ItemTooltip.renderTextWithLinks(text, fontName, size, baseColor)
     Gui:endContainer()
 end
 
-local function estimateHeight(data)
-    local h = 92 -- header + dividers + padding + footer + safety margin
-    h = h + #data.stats * 21
-    if data.ability then h = h + 42 end
-    if data.description and #data.description > 0 then h = h + 48 end
-    return math.max(120, h)
+-- Text measuring, in the card's own (unscaled) pixels: the card is laid out
+-- at scale 1 and scaled as a whole, so widths measured with the font at its
+-- nominal size are the widths it draws at.
+local function textWidth(fontName, size, text)
+    if text == nil or text == "" then return 0 end
+    return Cache.Font(fontName, size):getSize2(text).x
+end
+
+local function lineHeight(fontName, size)
+    return Cache.Font(fontName, size):getLineHeight()
+end
+
+--- `text` cut to fit `maxW` pixels, with an ellipsis when cut.
+local function fitText(text, fontName, size, maxW)
+    text = tostring(text or "")
+    if textWidth(fontName, size, text) <= maxW then return text end
+    -- Where each character ends, so a cut never splits a UTF-8 sequence
+    -- (the text goes to the engine, which wants valid UTF-8)
+    local ends = {}
+    for at in text:gmatch("[%z\1-\127\194-\244][\128-\191]*()") do ends[#ends + 1] = at - 1 end
+    local lo, hi = 0, #ends
+    while lo < hi do -- the most characters that fit with the ellipsis
+        local mid = math.floor((lo + hi + 1) / 2)
+        if textWidth(fontName, size, text:sub(1, ends[mid]) .. "…") <= maxW then lo = mid else hi = mid - 1 end
+    end
+    local kept = lo > 0 and text:sub(1, ends[lo]) or ""
+    return (kept:gsub("%s+$", "")) .. "…"
+end
+
+--- `text` broken into lines no wider than `maxW` (at spaces; a word wider
+--- than a line is cut), at most `maxLines` of them, the last one ending in
+--- an ellipsis when there was more.
+local function wrapText(text, fontName, size, maxW, maxLines)
+    local lines, line = {}, ""
+    for word in tostring(text or ""):gmatch("%S+") do
+        local candidate = line == "" and word or (line .. " " .. word)
+        if textWidth(fontName, size, candidate) <= maxW then
+            line = candidate
+        else
+            if line ~= "" then lines[#lines + 1] = line end
+            line = fitText(word, fontName, size, maxW)
+        end
+    end
+    if line ~= "" then lines[#lines + 1] = line end
+    if maxLines and #lines > maxLines then
+        local kept = {}
+        for i = 1, maxLines do kept[i] = lines[i] end
+        -- The next line's first word didn't fit after this one, so this
+        -- always cuts, and ends in the ellipsis
+        kept[maxLines] = fitText(kept[maxLines] .. " " .. lines[maxLines + 1], fontName, size, maxW)
+        lines = kept
+    end
+    return lines
+end
+
+local NAME_FONT, NAME_SIZE   = "RajdhaniBold", 15
+local PILL_FONT, PILL_SIZE   = "DejaVuSansMonoBold", 9
+local SMALL_FONT, SMALL_SIZE = "TitilliumWeb", 11
+local MONO_FONT              = "FiraMono"
+local ABIL_FONT              = "TitilliumWebSemiBold"
+local COLUMN_GAP             = 10 -- least room between a row's left and right text
+local DESC_MAX_LINES         = 5
+local ABIL_MAX_LINES         = 3
+
+--- How the card's text is laid out: every string cut or wrapped to the card
+--- so no two pieces can overlap, and the card's height from the result.
+local function layout(data, style)
+    local L = {}
+    -- Name and tier pill: the pill is measured, the name gets the rest
+    local pillW = textWidth(PILL_FONT, PILL_SIZE, style.label) + 12
+    L.name = fitText(data.name, NAME_FONT, NAME_SIZE, INNER_W - pillW - COLUMN_GAP)
+    -- Group and slot badge
+    local badgeW = textWidth(MONO_FONT, 10, data.badge)
+    L.badge = data.badge
+    L.group = fitText(data.group, SMALL_FONT, SMALL_SIZE, INNER_W - badgeW - COLUMN_GAP)
+    -- Stats: the value is measured first; a value too wide to share the row
+    -- with its label goes on a line of its own under it
+    L.stats = {}
+    for _, st in ipairs(data.stats) do
+        local value = tostring(st.value or "")
+        local valueW = textWidth(MONO_FONT, 11, value)
+        local labelW = textWidth(SMALL_FONT, SMALL_SIZE, st.label)
+        local row = { tone = st.tone }
+        if valueW + COLUMN_GAP + math.min(labelW, 60) <= INNER_W then
+            row.label = fitText(st.label, SMALL_FONT, SMALL_SIZE, INNER_W - valueW - COLUMN_GAP)
+            row.value = value
+        else
+            row.label = fitText(st.label, SMALL_FONT, SMALL_SIZE, INNER_W)
+            row.below = fitText(value, MONO_FONT, 11, INNER_W)
+        end
+        L.stats[#L.stats + 1] = row
+    end
+    L.ability = data.ability and wrapText(data.ability, ABIL_FONT, 11, INNER_W - 14, ABIL_MAX_LINES) or nil
+    L.description = (data.description and #data.description > 0)
+        and wrapText(data.description, SMALL_FONT, SMALL_SIZE, INNER_W, DESC_MAX_LINES) or nil
+    -- Footer: mass and value on the right, the origin in what is left; both
+    -- on their own lines when they can't share one
+    L.footerRight = data.massText .. " · " .. data.priceText
+    local rightW = textWidth(MONO_FONT, 10, L.footerRight)
+    if rightW + COLUMN_GAP + 60 <= INNER_W then
+        L.origin = fitText(data.origin, MONO_FONT, 10, INNER_W - rightW - COLUMN_GAP)
+    else
+        L.footerStacked = true
+        L.origin = fitText(data.origin, MONO_FONT, 10, INNER_W)
+        L.footerRight = fitText(L.footerRight, MONO_FONT, 10, INNER_W)
+    end
+
+    -- Height, as the containers below add it up (padding, spacing, lines)
+    local small, mono11, mono10 = lineHeight(SMALL_FONT, SMALL_SIZE), lineHeight(MONO_FONT, 11), lineHeight(MONO_FONT, 10)
+    local h = 8 + math.max(lineHeight(NAME_FONT, NAME_SIZE), lineHeight(PILL_FONT, PILL_SIZE) + 2)
+        + 3 + math.max(small, mono10) + 8        -- header
+    h = h + 1                                    -- divider
+    local body, items = 0, 0
+    for _, row in ipairs(L.stats) do
+        body = body + (row.below and (small + mono11) or math.max(small, mono11))
+        items = items + 1
+    end
+    if L.ability then
+        body = body + 10 + #L.ability * lineHeight(ABIL_FONT, 11)
+        items = items + 1
+    end
+    if L.description then
+        body = body + 1 + #L.description * small
+        items = items + 2
+    end
+    body = body + 1 + (L.footerStacked and 2 * mono10 or mono10)
+    items = items + 2
+    h = h + 8 + body + math.max(0, items - 1) * 5 + 8 + 2 -- body padding, spacing, border
+    L.height = h
+    return L
+end
+
+--- Lines of text, one under the other.
+---@param lines string[]
+---@param fontName string
+---@param size number
+---@param color Color
+local function textLines(lines, fontName, size, color)
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(0)
+    for _, line in ipairs(lines) do
+        Gui:text(line, Cache.Font(fontName, size), color)
+    end
+    Gui:endContainer()
 end
 
 --- Render the floating Meridian Hybrid item tooltip right beside the mouse cursor
@@ -144,6 +282,7 @@ function ItemTooltip.renderOverlay()
     if not data then return end
 
     local style = data.style
+    local L = layout(data, style)
     local win = Window:size()
     local winW, winH = win.x, win.y
     local s = math.max(0.75, math.min(1.25, winH / 1080)) * (GameState and GameState.ui and GameState.ui.hudScale or 1)
@@ -151,7 +290,7 @@ function ItemTooltip.renderOverlay()
     local mx, my = mp.x, mp.y
 
     local cardW = CARD_W * s
-    local cardH = estimateHeight(data) * s
+    local cardH = L.height * s
     local margin = 8
     local gapX = 12
 
@@ -200,7 +339,7 @@ function ItemTooltip.renderOverlay()
     -- Row 1: Item Name + Tier Pill (with color-blind-safe glyph)
     Gui:beginStackContainer()
     Gui:setFixedWidth(INNER_W)
-    Gui:text(clipText(data.name, 22), Cache.Font("RajdhaniBold", 15), style.color)
+    Gui:text(L.name, Cache.Font(NAME_FONT, NAME_SIZE), style.color)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
 
     Gui:beginStackContainer()
@@ -209,16 +348,16 @@ function ItemTooltip.renderOverlay()
     Gui:setBackgroundColor(style.bg)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(style.border)
-    Gui:text(style.label, Cache.Font("DejaVuSansMonoBold", 9), style.color)
+    Gui:text(style.label, Cache.Font(PILL_FONT, PILL_SIZE), style.color)
     Gui:endContainer()
     Gui:endContainer()
 
     -- Row 2: Group + Slot/Class Badge
     Gui:beginStackContainer()
     Gui:setFixedWidth(INNER_W)
-    Gui:text(data.group, Cache.Font("TitilliumWeb", 11), LABEL_COL)
+    Gui:text(L.group, Cache.Font(SMALL_FONT, SMALL_SIZE), LABEL_COL)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:text(data.badge, Cache.Font("FiraMono", 10), LABEL_COL)
+    Gui:text(L.badge, Cache.Font(MONO_FONT, 10), LABEL_COL)
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:endContainer()
 
@@ -237,36 +376,48 @@ function ItemTooltip.renderOverlay()
     Gui:setSpacing(5)
 
     -- Stats
-    for _, st in ipairs(data.stats) do
-        local vCol = st.tone == "good" and GOOD_COL or (st.tone == "warn" and WARN_COL or VALUE_COL)
-        Gui:beginStackContainer()
-        Gui:setFixedWidth(INNER_W)
-        Gui:text(st.label, Cache.Font("TitilliumWeb", 11), LABEL_COL)
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        Gui:text(st.value, Cache.Font("FiraMono", 11), vCol)
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:endContainer()
+    for _, row in ipairs(L.stats) do
+        local vCol = row.tone == "good" and GOOD_COL or (row.tone == "warn" and WARN_COL or VALUE_COL)
+        if row.below then
+            Gui:beginVerticalContainer()
+            Gui:setFixedWidth(INNER_W)
+            Gui:setSpacing(0)
+            Gui:text(row.label, Cache.Font(SMALL_FONT, SMALL_SIZE), LABEL_COL)
+            Gui:text(row.below, Cache.Font(MONO_FONT, 11), vCol)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        else
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(INNER_W)
+            Gui:text(row.label, Cache.Font(SMALL_FONT, SMALL_SIZE), LABEL_COL)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:text(row.value, Cache.Font(MONO_FONT, 11), vCol)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        end
     end
 
     -- Active ability callout
-    if data.ability then
+    local ability = L.ability
+    if ability then
         Gui:beginStackContainer()
         Gui:setFixedWidth(INNER_W)
         Gui:setPadding(7, 5)
         Gui:setBackgroundColor(ABIL_BG)
         Gui:setBorderWidth(1)
         Gui:setBorderColor(ABIL_BORDER)
-        Gui:text(data.ability, Cache.Font("TitilliumWebSemiBold", 11), ABIL_TEXT)
+        textLines(ability, ABIL_FONT, 11, ABIL_TEXT)
         Gui:endContainer()
     end
 
     -- Description
-    if data.description and #data.description > 0 then
+    local description = L.description
+    if description then
         Gui:beginStackContainer()
         Gui:setFixedSize(INNER_W, 1)
         Gui:setBackgroundColor(RULE_COL)
         Gui:endContainer()
-        Gui:text(clipText(data.description, 110), Cache.Font("TitilliumWeb", 11), DESC_COL)
+        textLines(description, SMALL_FONT, SMALL_SIZE, DESC_COL)
     end
 
     -- Footer: Origin + Mass / Base Value
@@ -275,13 +426,22 @@ function ItemTooltip.renderOverlay()
     Gui:setBackgroundColor(RULE_COL)
     Gui:endContainer()
 
-    Gui:beginStackContainer()
-    Gui:setFixedWidth(INNER_W)
-    Gui:text(data.origin, Cache.Font("FiraMono", 10), FOOTER_COL)
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:text(data.massText .. " · " .. data.priceText, Cache.Font("FiraMono", 10), VALUE_COL)
-    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-    Gui:endContainer()
+    if L.footerStacked then
+        Gui:beginVerticalContainer()
+        Gui:setFixedWidth(INNER_W)
+        Gui:setSpacing(0)
+        Gui:text(L.origin, Cache.Font(MONO_FONT, 10), FOOTER_COL)
+        Gui:text(L.footerRight, Cache.Font(MONO_FONT, 10), VALUE_COL)
+        Gui:endContainer()
+    else
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(INNER_W)
+        Gui:text(L.origin, Cache.Font(MONO_FONT, 10), FOOTER_COL)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:text(L.footerRight, Cache.Font(MONO_FONT, 10), VALUE_COL)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:endContainer()
+    end
 
     Gui:endContainer() -- body
     Gui:endContainer() -- content col

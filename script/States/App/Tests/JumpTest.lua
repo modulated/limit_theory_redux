@@ -46,13 +46,19 @@ local function shipPos()
     return Game.playerShip:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
 end
 
+---@return Galaxy
+local function theGalaxy()
+    return assert(Game.galaxy, "JumpTest: the game has no galaxy")
+end
+
 local function systemName(id)
-    return Game.galaxy.systems[id].name
+    return theGalaxy().systems[id].name
 end
 
 --- Right after a jump from `fromId`: the ship was placed by the gate back to
 --- `fromId`, and is still near it. Checked on the first frame after the jump:
 --- on a course the autopilot sets off for the next gate at once.
+---@param fromId integer
 local function checkArrival(fromId)
     local back = JumpGateSystem:gateTo(Game.gateWatch, fromId)
     check(back, "%s has no gate back to %s", systemName(Game.currentSystemId), systemName(fromId))
@@ -64,14 +70,27 @@ local function checkArrival(fromId)
     check(math.abs(placed - expected) < 1e-3, "ship placed %.3f from the gate (expected %.3f)", placed, expected)
     local now = shipPos():distance(back.position)
     check(now < Config.game.jumpGates.activationRange, "ship already %.3f from the gate", now)
-    check(#Game.jumpGates == #Game.galaxy.systems[Game.currentSystemId].links,
+    check(#Game.jumpGates == #theGalaxy().systems[Game.currentSystemId].links,
         "%s has %d gates for %d links", systemName(Game.currentSystemId), #Game.jumpGates,
-        #Game.galaxy.systems[Game.currentSystemId].links)
+        #theGalaxy().systems[Game.currentSystemId].links)
 end
 
 -- The steps, each a function run once; it returns the frames to wait before
 -- the next one, or `wait` to be called again next frame.
 local steps = {}
+---@class JumpTestState
+---@field target integer|nil the system the course goes to
+---@field route integer[]|nil
+---@field arrivedFrom integer|nil the system of the last jump
+---@field arrivalChecked boolean|nil
+---@field startWait integer|nil
+---@field settle integer|nil
+---@field flyFrom integer|nil
+---@field flyTo integer|nil
+---@field flyWait integer|nil
+---@field flyRadius number|nil
+---@field flyMoved boolean|nil
+---@field flyCross (fun(t: number): Position)|nil the point `t` along the gate's axis, off its centre
 local state = {}
 
 local function step(name, fn)
@@ -84,9 +103,7 @@ step("start", function()
 end)
 
 step("galaxy", function()
-    local galaxy = Game.galaxy
-    check(galaxy, "no galaxy")
-    ---@cast galaxy Galaxy
+    local galaxy = theGalaxy()
     local cfg = Config.game.galaxy
     check(#galaxy.systems >= cfg.systemCount.min and #galaxy.systems <= cfg.systemCount.max,
         "%d systems", #galaxy.systems)
@@ -115,9 +132,9 @@ step("galaxy map", function()
     -- As M pressed three times would (2D, 3D, galaxy), then a click on the target
     Game.mapMode = 3
     Game.galaxyMapState.enabled = true
-    GalaxyMap:open(Game.galaxyMapState, Game.galaxy, Game.currentSystemId, nil)
+    GalaxyMap:open(Game.galaxyMapState, theGalaxy(), Game.currentSystemId, nil)
     Game.galaxyMapState.selectedId = state.target
-    Game.galaxyMapState.route = GalaxyGenerator:route(Game.galaxy, Game.currentSystemId, state.target)
+    Game.galaxyMapState.route = GalaxyGenerator:route(theGalaxy(), Game.currentSystemId, state.target)
     return 5
 end)
 
@@ -143,7 +160,7 @@ step("course", function()
         end
         state.startWait = 0
         if not state.arrivalChecked then
-            checkArrival(state.arrivedFrom)
+            checkArrival(assert(state.arrivedFrom))
             check(Game.course == nil or AutoPilotSystem:isActive(Game.playerShip),
                 "the course did not carry on from %s", systemName(Game.currentSystemId))
             Log.Info("JumpTest: arrived in %s", systemName(Game.currentSystemId))
@@ -211,7 +228,7 @@ step("fly through", function()
     end
     check(Game.currentSystemId == state.flyTo, "flying through the gate to %s left the ship in %s",
         systemName(state.flyTo), systemName(Game.currentSystemId))
-    checkArrival(state.flyFrom)
+    checkArrival(assert(state.flyFrom))
     Log.Info("JumpTest: flew through to %s", systemName(state.flyTo))
     return 1
 end)
@@ -255,7 +272,8 @@ local function advance()
 end
 
 local gameOnInit = Game.onInit
-function Game:onInit()
+-- the game's own, wrapped
+Game.onInit = function(self)
     gameOnInit(self)
     GameState.render.fullscreen = false
     Window:setFullscreen(false, false)
@@ -263,7 +281,8 @@ function Game:onInit()
 end
 
 local gameOnPreRender = Game.onPreRender
-function Game:onPreRender(data)
+-- the game's own, wrapped
+Game.onPreRender = function(self, data)
     gameOnPreRender(self, data)
     advance()
 end

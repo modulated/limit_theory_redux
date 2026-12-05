@@ -110,7 +110,7 @@ end
 ---   * `refinery`: powerplant + 4..5 refinery lines (favoring local ores) + 1 factory line
 ---   * `hideout`:  powerplant + 2 factory + 1 refinery + 1 drydock + Flex Assembly Bay
 ---   * `outpost` / default: powerplant + 2..3 balanced lines
----@param station Entity
+---@param station StationEntity
 ---@param rng RNG
 ---@param allowDrydock boolean|nil
 ---@param oreIds integer[]|nil the ores of this system: a refinery that eats one of them is preferred
@@ -244,7 +244,7 @@ end
 --- past `Config.game.production.stockCeiling` times what the station likes
 --- to keep, the line stops until the goods move. Without this a line with no
 --- inputs (a solar array) runs for ever and buries the system in its output.
----@param station Entity
+---@param station StationEntity
 ---@param stock StockComponent
 ---@param recipe ProductionDefinition
 ---@return boolean
@@ -264,7 +264,7 @@ end
 --- Put a finished run's outputs in the store. Waste past the ceiling is
 --- vented rather than kept: a station is not a rubbish tip, and without this
 --- the waste of every recipe would eventually block the whole floor.
----@param station Entity
+---@param station StationEntity
 ---@param stock StockComponent
 ---@param recipe ProductionDefinition
 local function storeOutputs(station, stock, recipe)
@@ -312,7 +312,7 @@ end
 
 --- Evaluate a recipe at a station's live local prices, Attrition rebuild
 --- demand, internal supply-chain urgency, and shelf fill ratio.
----@param station Entity
+---@param station StationEntity
 ---@param stock StockComponent
 ---@param recipe ProductionDefinition
 ---@param downstreamNeeds table<integer, boolean>|nil
@@ -391,7 +391,7 @@ end
 
 --- Re-tool an idle Flex Assembly Bay toward the highest-priority profitable
 --- or Attrition-demanded recipe the station can build (or needs for rebuilds).
----@param station Entity
+---@param station StationEntity
 ---@param productionCmp ProductionComponent
 ---@param stock StockComponent
 ---@param line table
@@ -466,7 +466,7 @@ end
 ---      + internal supply-chain urgency, gated against negative-margin runs
 ---      when stock is healthy, and claim Workforce + shared inputs in priority
 ---      order without wasting crew on full/unprofitable lines.
----@param station Entity
+---@param station StationEntity
 ---@param scaledDt number seconds, already scaled by timeScale
 ---@param realDt number unscaled real seconds
 local function updateStation(station, scaledDt, realDt)
@@ -579,7 +579,7 @@ end
 
 --- What a station is doing, for the docked screen: one row per line,
 --- `{ recipe, running, progress (0..1), crewed, full, unprofitable, flex, margin }`.
----@param station Entity
+---@param station StationEntity
 ---@return table[]
 function ProductionSystem:status(station)
     local productionCmp = station:get(Economy.Production)

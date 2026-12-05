@@ -69,6 +69,7 @@ function FittingDefinition.new(args)
     assert(args.itemName, "fitting '" .. args.name .. "' needs the item it is")
     assert(args.slot == FittingDefinition.Slot.Weapon or args.slot == FittingDefinition.Slot.Module,
         "fitting '" .. args.name .. "' needs a slot of 'weapon' or 'module'")
+    ---@class FittingDefinition
     local self = setmetatable({}, FittingDefinition --[[@as table]])
     self.id = args.id
     self.displayName = args.displayName or args.name
@@ -106,19 +107,118 @@ function FittingDefinition:isActive()
     return self.ability ~= nil
 end
 
---- What this fitting does, in words, for the refit screen.
+--- Each stat's name on screen, and how an added amount of it reads (the
+--- unit after the number). In the order the attributes are listed.
+FittingDefinition.STATS = {
+    { key = "maxShield",         label = "Max Shield" },
+    { key = "shieldRegen",       label = "Shield Regen",   unit = "/s" },
+    { key = "maxHealth",         label = "Hull Integrity" },
+    { key = "armor",             label = "Armor" },
+    { key = "thrust",            label = "Thrust" },
+    { key = "turn",              label = "Turn Rate" },
+    { key = "cargoMass",         label = "Cargo Hold",     unit = " t", thousands = true },
+    { key = "hiddenCargo",       label = "Hidden Hold",    unit = " t", thousands = true },
+    { key = "miningRate",        label = "Mining Speed" },
+    { key = "scanRange",         label = "Scan Range" },
+    { key = "signatureRange",    label = "Signature Range" },
+    { key = "signatureAccuracy", label = "Track Accuracy" },
+    { key = "marketReach",       label = "Market Reach",   unit = " jumps" },
+    { key = "jumpRange",         label = "Jump Range",     percent = true, unit = " of galaxy radius" },
+}
+
+--- Active abilities: their name, and what one use does from its magnitude
+--- (as AbilitySystem applies it).
+FittingDefinition.ABILITIES = {
+    shieldBoost = { name = "Shield Boost", effect = function(a)
+        return string.format("restores %d%% of shield", math.floor((a.magnitude or 0.5) * 100 + 0.5)) end },
+    afterburner = { name = "Afterburner", effect = function(a)
+        return string.format("x%.1f thrust for %gs", a.magnitude or 2.0, a.duration or 0) end },
+    repairPulse = { name = "Repair Pulse", effect = function(a)
+        return string.format("repairs %d%% of hull", math.floor((a.magnitude or 0.2) * 100 + 0.5)) end },
+    surveyScan  = { name = "Survey Scan", effect = function(a)
+        return string.format("x%.1f scan reach", a.magnitude or 2.5) end },
+    cloak       = { name = "Phase Cloak", effect = function(a)
+        return a.duration and string.format("hidden for %gs", a.duration) or "hides the ship" end },
+}
+
+local function grouped(n)
+    local str = string.format("%d", math.floor(math.abs(n) + 0.5))
+    return (str:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+
+---@class FittingAttribute
+---@field label string
+---@field value string
+---@field tone "good"|"warn"|"normal" better, worse, or neither
+
+--- What this fitting does, one line per attribute, for tooltips and the
+--- refit screen: its stat changes (a scale as a percentage), the ability
+--- it gives, a tool's cycle. Every stat here is better higher, so a rise
+--- is "good" and a fall "warn".
+---@return FittingAttribute[]
+function FittingDefinition:attributes()
+    local out = {}
+    local add = self.effects and self.effects.add or {}
+    local scale = self.effects and self.effects.scale or {}
+    for _, stat in ipairs(FittingDefinition.STATS) do
+        local v = add[stat.key]
+        if type(v) == "number" and v ~= 0 then
+            local amount
+            if stat.percent then
+                amount = string.format("%d%%", math.floor(math.abs(v) * 100 + 0.5))
+            elseif stat.thousands then
+                amount = grouped(v)
+            else
+                amount = string.format("%g", math.abs(v))
+            end
+            out[#out + 1] = { label = stat.label, value = (v > 0 and "+" or "-") .. amount .. (stat.unit or ""),
+                tone = v > 0 and "good" or "warn" }
+        end
+        local m = scale[stat.key]
+        if type(m) == "number" and math.abs(m - 1) > 1e-4 then
+            local pct = math.floor((m - 1) * 100 + (m >= 1 and 0.5 or -0.5))
+            out[#out + 1] = { label = stat.label, value = string.format("%+d%%", pct),
+                tone = pct > 0 and "good" or "warn" }
+        end
+    end
+    -- Stats the list above doesn't know yet still show, by their key
+    local known = {}
+    for _, stat in ipairs(FittingDefinition.STATS) do known[stat.key] = true end
+    for _, kind in ipairs({ "add", "scale" }) do
+        local t = kind == "add" and add or scale
+        local keys = {}
+        for k in pairs(t) do if not known[k] then keys[#keys + 1] = k end end
+        table.sort(keys)
+        for _, k in ipairs(keys) do
+            local v = t[k]
+            out[#out + 1] = { label = k, value = kind == "add" and string.format("%+g", v)
+                or string.format("x%.2f", v), tone = "normal" }
+        end
+    end
+    local ability = self.ability
+    if ability then
+        local kind = FittingDefinition.ABILITIES[ability.key]
+        out[#out + 1] = { label = "Active: " .. (kind and kind.name or tostring(ability.key)),
+            value = kind and kind.effect(ability) or "", tone = "good" }
+        out[#out + 1] = { label = "Cooldown", value = string.format("%gs", ability.cooldown or 0), tone = "normal" }
+    end
+    if self.tool then
+        out[#out + 1] = { label = "Cycle", value = string.format("%gs · %d unit%s", self.tool.cycle,
+            self.tool.units, self.tool.units == 1 and "" or "s"), tone = "normal" }
+    end
+    return out
+end
+
+--- What this fitting does, in a line, for the refit screen's lists:
+--- "Max Shield +60, Shield Regen +10%" (the description when it changes no
+--- stat).
 ---@return string
 function FittingDefinition:describeEffects()
     local parts = {}
-    for stat, value in pairs(self.effects and self.effects.add or {}) do
-        parts[#parts + 1] = string.format("%+g %s", value, stat)
-    end
-    for stat, value in pairs(self.effects and self.effects.scale or {}) do
-        parts[#parts + 1] = string.format("%s x%.2f", stat, value)
-    end
-    table.sort(parts)
-    if self.ability then
-        parts[#parts + 1] = string.format("ability every %gs", self.ability.cooldown)
+    for _, attr in ipairs(self:attributes()) do
+        if attr.label ~= "Cooldown" then
+            parts[#parts + 1] = attr.value ~= "" and (attr.label .. " " .. attr.value) or attr.label
+        end
     end
     if #parts == 0 then return self.description end
     return table.concat(parts, ", ")

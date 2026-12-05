@@ -18,10 +18,8 @@ local Items = require("Shared.Registries.Items")
 ---@field border Color
 ---@field headerTint Color
 
----@class ItemTooltipStat
----@field label string
----@field value string
----@field tone "good"|"warn"|"normal"
+---A tooltip row: the same shape as a fitting's attribute
+---@alias ItemTooltipStat FittingAttribute
 
 ---@class ItemTooltipData
 ---@field item table
@@ -96,9 +94,10 @@ ItemTiers.STYLES = {
 
 local Fittings = require("Shared.Registries.Fittings")
 
----@type table<string, table>|nil
+---@type table<string, ItemDefinition>|nil
 local nameIndex = nil
 
+---@return table<string, ItemDefinition>
 local function ensureNameIndex()
     if nameIndex then return nameIndex end
     nameIndex = {}
@@ -110,10 +109,14 @@ local function ensureNameIndex()
     return nameIndex
 end
 
+--- Anything that names an item: its definition, its id, its display name, or a
+--- table that carries one (`itemId`, or `item` as a definition or a name).
+---@alias ItemRef ItemDefinition|integer|string|{ itemId: integer }|{ item: ItemDefinition|string }
+
 --- Resolve an ItemDefinition, item id, fitting definition, or display name
 --- string to an ItemDefinition (or nil if unknown).
----@param itemOrId any
----@return table|nil
+---@param itemOrId ItemRef|nil
+---@return ItemDefinition|nil
 function ItemTiers.resolveItem(itemOrId)
     if not itemOrId then return nil end
     local t = type(itemOrId)
@@ -123,23 +126,25 @@ function ItemTiers.resolveItem(itemOrId)
         return Items:getByName(itemOrId) or ensureNameIndex()[string.lower(itemOrId)]
     elseif t == "table" then
         if itemOrId.id and itemOrId.displayName and itemOrId.group then
+            ---@cast itemOrId ItemDefinition
             return itemOrId
         end
         if itemOrId.itemId then
             return Items:getDefinition(itemOrId.itemId)
         end
-        if type(itemOrId.item) == "table" then
-            return ItemTiers.resolveItem(itemOrId.item)
-        elseif type(itemOrId.item) == "string" then
-            return Items:getByName(itemOrId.item) or ensureNameIndex()[string.lower(itemOrId.item)]
+        local item = itemOrId.item
+        if type(item) == "table" then
+            return ItemTiers.resolveItem(item)
+        elseif type(item) == "string" then
+            return Items:getByName(item) or ensureNameIndex()[string.lower(item)]
         end
     end
     return nil
 end
 
 --- Look up the FittingDefinition associated with an ItemDefinition, if any.
----@param item table|nil
----@return table|nil
+---@param item ItemDefinition|nil
+---@return FittingDefinition|nil
 function ItemTiers.fittingOf(item)
     if not item or not item.id then return nil end
     return Fittings:forItem(item.id)
@@ -155,8 +160,8 @@ function ItemTiers.tierOf(itemOrId)
     local fit = ItemTiers.fittingOf(item)
     if fit then
         if fit.blackMarket then return 5 end
-        if fit.prize or fit.class == "C" or fit.size == "XL" then return 4 end
-        if fit.class == "L" or fit.size == "L" then return 3 end
+        if fit.prize or fit.moduleClass == "C" or fit.sizeClass == "xl" then return 4 end
+        if fit.moduleClass == "L" or fit.sizeClass == "l" then return 3 end
         local fn = string.lower(tostring(fit.displayName or fit.name or ""))
         if fn:find("mk ii") or fn:find("mk 2") then return 4 end
         if fn:find("railgun") or fn:find("torpedo") or fn:find("deep%-space") or fn:find("triangulator") then
@@ -203,30 +208,18 @@ function ItemTiers.colorOf(itemOrId)
     return ItemTiers.styleOf(itemOrId).color
 end
 
-local STAT_LABELS = {
-    maxShield         = "Max Shield",
-    shieldRegen       = "Shield Regen",
-    armor             = "Armor",
-    maxHealth         = "Hull Integrity",
-    cargoMass         = "Cargo Capacity",
-    thrust            = "Thrust",
-    turn              = "Turn Rate",
-    scanRange         = "Scan Range",
-    miningRate        = "Mining Yield",
-    marketReach       = "Market Reach",
-    signatureRange    = "Signature Range",
-    signatureAccuracy = "Track Accuracy",
-    jumpRange         = "Jump Range",
-    hiddenCargo       = "Hidden Hold",
-}
-
-local ABILITY_NAMES = {
-    shieldBoost = "Shield Boost",
-    afterburner = "Afterburner",
-    repairPulse = "Hull Repair Pulse",
-    surveyScan  = "Survey Scan",
-    cloak       = "Phase Cloak",
-}
+--- Weapon type id -> a readable name ("MissileTorpedo" -> "Missile Torpedo"),
+--- built on first use (the enums load after this file can be required)
+local weaponNames = nil
+local function weaponName(id)
+    if not weaponNames then
+        weaponNames = {}
+        for name, typeId in pairs(Enums.Weapon.Type) do
+            weaponNames[typeId] = (name:gsub("(%l)(%u)", "%1 %2"):gsub("^XL", "XL "))
+        end
+    end
+    return weaponNames[id]
+end
 
 local function formatCredits(n)
     if not n or n <= 0 then return "—" end
@@ -256,52 +249,28 @@ function ItemTiers.describe(itemOrId)
     if fit then
         desc = fit.description
         if fit.slot == "weapon" then
-            badge = string.format("%s · WEAPON", tostring(fit.size or "M"))
-            if fit.weapon then
-                stats[#stats + 1] = { label = "Weapon Class", value = tostring(fit.weapon), tone = "normal" }
-            end
+            local size = string.upper(tostring(fit.sizeClass or "M"))
             if fit.tool and fit.tool.kind then
-                badge = string.format("%s · TOOL", tostring(fit.size or "S"))
-                stats[#stats + 1] = {
-                    label = "Cycle",
-                    value = string.format("%.1fs · %d units", fit.tool.cycle or 1, fit.tool.units or 1),
-                    tone = "good",
-                }
+                badge = string.format("%s · TOOL", size)
+            else
+                badge = string.format("%s · WEAPON", size)
+                local typeName = fit.weaponId and weaponName(fit.weaponId)
+                if typeName then
+                    stats[#stats + 1] = { label = "Weapon Class", value = typeName, tone = "normal" }
+                end
             end
         else
-            badge = string.format("%s · MODULE", tostring(fit.class or "S"))
+            badge = string.format("CLASS %s · MODULE", tostring(fit.moduleClass or "S"))
         end
 
-        if fit.effects and fit.effects.add then
-            for k, v in pairs(fit.effects.add) do
-                if type(v) == "number" and v ~= 0 then
-                    stats[#stats + 1] = {
-                        label = STAT_LABELS[k] or tostring(k),
-                        value = string.format("%+g", v),
-                        tone = v > 0 and "good" or "warn",
-                    }
-                end
+        -- What it does: the same attributes the refit screen lists. An
+        -- active ability gets the callout instead of two rows.
+        for _, attr in ipairs(fit:attributes()) do
+            if fit.ability and attr.label:find("^Active: ") then
+                abilityText = string.format("%s — %s, every %gs", attr.label, attr.value, fit.ability.cooldown or 0)
+            elseif not (fit.ability and attr.label == "Cooldown") then
+                stats[#stats + 1] = attr
             end
-        end
-        if fit.effects and fit.effects.scale then
-            for k, v in pairs(fit.effects.scale) do
-                if type(v) == "number" and math.abs(v - 1) > 1e-4 then
-                    local pct = math.floor((v - 1) * 100 + 0.5)
-                    stats[#stats + 1] = {
-                        label = STAT_LABELS[k] or tostring(k),
-                        value = string.format("%+d%%", pct),
-                        tone = pct > 0 and "good" or "warn",
-                    }
-                end
-            end
-        end
-        table.sort(stats, function(a, b) return a.label < b.label end)
-
-        if fit.ability then
-            local a = fit.ability
-            local aName = ABILITY_NAMES[a.key] or tostring(a.key or "Active")
-            abilityText = string.format("Active: %s (%gs dur · %gs CD)",
-                aName, a.duration or 0, a.cooldown or 0)
         end
 
         if fit.blackMarket then
@@ -314,13 +283,6 @@ function ItemTiers.describe(itemOrId)
         end
     else
         local g = tostring(item.group or "Goods")
-        if item.energyDensity and item.energyDensity > 0 then
-            stats[#stats + 1] = {
-                label = "Energy Density",
-                value = string.format("%.2f GJ/t", item.energyDensity),
-                tone = "normal",
-            }
-        end
         if string.lower(g):find("contraband") then
             stats[#stats + 1] = { label = "Legality", value = "Contraband (Scanned)", tone = "warn" }
             origin = "Pirate Fence · Illicit"

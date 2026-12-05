@@ -50,6 +50,45 @@
 ---@field public toVec4d fun(self: self): Vec4d
 
 ---@class Vec2f : Vec2Base
+-- Vec2Base methods, typed for Vec2f (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec2f): Vec2f
+---@field public iadd fun(self: Vec2f, b: Vec2f)
+---@field public idiv fun(self: Vec2f, b: Vec2f)
+---@field public idivs fun(self: Vec2f, s: number)
+---@field public divs fun(self: Vec2f, s: number): Vec2f
+---@field public imadds fun(self: Vec2f, b: Vec2f, s: number)
+---@field public imul fun(self: Vec2f, b: Vec2f)
+---@field public imuls fun(self: Vec2f, s: number)
+---@field public muls fun(self: Vec2f, s: number): Vec2f
+---@field public isub fun(self: Vec2f, b: Vec2f)
+---@field public abs fun(self: Vec2f): Vec2f
+---@field public clamp fun(self: Vec2f, lower: Vec2f, upper: Vec2f): Vec2f
+---@field public iclampLength fun(self: Vec2f, clamp: number)
+---@field public clampLength fun(self: Vec2f, clamp: number): Vec2f
+---@field public distance fun(self: Vec2f, b: Vec2f): number
+---@field public distanceSquared fun(self: Vec2f, b: Vec2f): number
+---@field public dot fun(self: Vec2f, b: Vec2f): number
+---@field public approximatelyEqual fun(self: Vec2f, b: Vec2f): boolean
+---@field public equal fun(self: Vec2f, b: Vec2f): boolean
+---@field public isZero fun(self: Vec2f): boolean
+---@field public length fun(self: Vec2f): number
+---@field public lengthSquared fun(self: Vec2f): number
+---@field public ilerp fun(self: Vec2f, b: Vec2f, t: number)
+---@field public lerp fun(self: Vec2f, b: Vec2f, t: number): Vec2f
+---@field public lerpv fun(self: Vec2f, b: Vec2f, t: Vec2f): Vec2f
+---@field public inormalize fun(self: Vec2f)
+---@field public normalize fun(self: Vec2f): Vec2f
+---@field public iscale fun(self: Vec2f, s: number)
+---@field public scale fun(self: Vec2f, s: number): Vec2f
+---@field public toVec2i fun(self: Vec2f): Vec2i
+---@field public toVec2f fun(self: Vec2f): Vec2f
+---@field public toVec2d fun(self: Vec2f): Vec2d
+---@field public toVec3i fun(self: Vec2f): Vec3i
+---@field public toVec3f fun(self: Vec2f): Vec3f
+---@field public toVec3d fun(self: Vec2f): Vec3d
+---@field public toVec4i fun(self: Vec2f): Vec4i
+---@field public toVec4f fun(self: Vec2f): Vec4f
+---@field public toVec4d fun(self: Vec2f): Vec4d
 ---@operator add(Vec2f|number): Vec2f
 ---@operator sub(Vec2f|number): Vec2f
 ---@operator mul(Vec2f|number): Vec2f
@@ -62,6 +101,45 @@ Vec2f = {}
 function Vec2f.Identity() end
 
 ---@class Vec2d : Vec2Base
+-- Vec2Base methods, typed for Vec2d (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec2d): Vec2d
+---@field public iadd fun(self: Vec2d, b: Vec2d)
+---@field public idiv fun(self: Vec2d, b: Vec2d)
+---@field public idivs fun(self: Vec2d, s: number)
+---@field public divs fun(self: Vec2d, s: number): Vec2d
+---@field public imadds fun(self: Vec2d, b: Vec2d, s: number)
+---@field public imul fun(self: Vec2d, b: Vec2d)
+---@field public imuls fun(self: Vec2d, s: number)
+---@field public muls fun(self: Vec2d, s: number): Vec2d
+---@field public isub fun(self: Vec2d, b: Vec2d)
+---@field public abs fun(self: Vec2d): Vec2d
+---@field public clamp fun(self: Vec2d, lower: Vec2d, upper: Vec2d): Vec2d
+---@field public iclampLength fun(self: Vec2d, clamp: number)
+---@field public clampLength fun(self: Vec2d, clamp: number): Vec2d
+---@field public distance fun(self: Vec2d, b: Vec2d): number
+---@field public distanceSquared fun(self: Vec2d, b: Vec2d): number
+---@field public dot fun(self: Vec2d, b: Vec2d): number
+---@field public approximatelyEqual fun(self: Vec2d, b: Vec2d): boolean
+---@field public equal fun(self: Vec2d, b: Vec2d): boolean
+---@field public isZero fun(self: Vec2d): boolean
+---@field public length fun(self: Vec2d): number
+---@field public lengthSquared fun(self: Vec2d): number
+---@field public ilerp fun(self: Vec2d, b: Vec2d, t: number)
+---@field public lerp fun(self: Vec2d, b: Vec2d, t: number): Vec2d
+---@field public lerpv fun(self: Vec2d, b: Vec2d, t: Vec2d): Vec2d
+---@field public inormalize fun(self: Vec2d)
+---@field public normalize fun(self: Vec2d): Vec2d
+---@field public iscale fun(self: Vec2d, s: number)
+---@field public scale fun(self: Vec2d, s: number): Vec2d
+---@field public toVec2i fun(self: Vec2d): Vec2i
+---@field public toVec2f fun(self: Vec2d): Vec2f
+---@field public toVec2d fun(self: Vec2d): Vec2d
+---@field public toVec3i fun(self: Vec2d): Vec3i
+---@field public toVec3f fun(self: Vec2d): Vec3f
+---@field public toVec3d fun(self: Vec2d): Vec3d
+---@field public toVec4i fun(self: Vec2d): Vec4i
+---@field public toVec4f fun(self: Vec2d): Vec4f
+---@field public toVec4d fun(self: Vec2d): Vec4d
 ---@operator add(Vec2d|number): Vec2d
 ---@operator sub(Vec2d|number): Vec2d
 ---@operator mul(Vec2d|number): Vec2d
@@ -74,6 +152,45 @@ Vec2d = {}
 function Vec2d.Identity() end
 
 ---@class Vec2i : Vec2Base
+-- Vec2Base methods, typed for Vec2i (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec2i): Vec2i
+---@field public iadd fun(self: Vec2i, b: Vec2i)
+---@field public idiv fun(self: Vec2i, b: Vec2i)
+---@field public idivs fun(self: Vec2i, s: number)
+---@field public divs fun(self: Vec2i, s: number): Vec2i
+---@field public imadds fun(self: Vec2i, b: Vec2i, s: number)
+---@field public imul fun(self: Vec2i, b: Vec2i)
+---@field public imuls fun(self: Vec2i, s: number)
+---@field public muls fun(self: Vec2i, s: number): Vec2i
+---@field public isub fun(self: Vec2i, b: Vec2i)
+---@field public abs fun(self: Vec2i): Vec2i
+---@field public clamp fun(self: Vec2i, lower: Vec2i, upper: Vec2i): Vec2i
+---@field public iclampLength fun(self: Vec2i, clamp: number)
+---@field public clampLength fun(self: Vec2i, clamp: number): Vec2i
+---@field public distance fun(self: Vec2i, b: Vec2i): number
+---@field public distanceSquared fun(self: Vec2i, b: Vec2i): number
+---@field public dot fun(self: Vec2i, b: Vec2i): number
+---@field public approximatelyEqual fun(self: Vec2i, b: Vec2i): boolean
+---@field public equal fun(self: Vec2i, b: Vec2i): boolean
+---@field public isZero fun(self: Vec2i): boolean
+---@field public length fun(self: Vec2i): number
+---@field public lengthSquared fun(self: Vec2i): number
+---@field public ilerp fun(self: Vec2i, b: Vec2i, t: number)
+---@field public lerp fun(self: Vec2i, b: Vec2i, t: number): Vec2i
+---@field public lerpv fun(self: Vec2i, b: Vec2i, t: Vec2i): Vec2i
+---@field public inormalize fun(self: Vec2i)
+---@field public normalize fun(self: Vec2i): Vec2i
+---@field public iscale fun(self: Vec2i, s: number)
+---@field public scale fun(self: Vec2i, s: number): Vec2i
+---@field public toVec2i fun(self: Vec2i): Vec2i
+---@field public toVec2f fun(self: Vec2i): Vec2f
+---@field public toVec2d fun(self: Vec2i): Vec2d
+---@field public toVec3i fun(self: Vec2i): Vec3i
+---@field public toVec3f fun(self: Vec2i): Vec3f
+---@field public toVec3d fun(self: Vec2i): Vec3d
+---@field public toVec4i fun(self: Vec2i): Vec4i
+---@field public toVec4f fun(self: Vec2i): Vec4f
+---@field public toVec4d fun(self: Vec2i): Vec4d
 ---@operator add(Vec2i|number): Vec2i
 ---@operator sub(Vec2i|number): Vec2i
 ---@operator mul(Vec2i|number): Vec2i
@@ -86,6 +203,45 @@ Vec2i = {}
 function Vec2i.Identity() end
 
 ---@class Vec2u : Vec2Base
+-- Vec2Base methods, typed for Vec2u (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec2u): Vec2u
+---@field public iadd fun(self: Vec2u, b: Vec2u)
+---@field public idiv fun(self: Vec2u, b: Vec2u)
+---@field public idivs fun(self: Vec2u, s: number)
+---@field public divs fun(self: Vec2u, s: number): Vec2u
+---@field public imadds fun(self: Vec2u, b: Vec2u, s: number)
+---@field public imul fun(self: Vec2u, b: Vec2u)
+---@field public imuls fun(self: Vec2u, s: number)
+---@field public muls fun(self: Vec2u, s: number): Vec2u
+---@field public isub fun(self: Vec2u, b: Vec2u)
+---@field public abs fun(self: Vec2u): Vec2u
+---@field public clamp fun(self: Vec2u, lower: Vec2u, upper: Vec2u): Vec2u
+---@field public iclampLength fun(self: Vec2u, clamp: number)
+---@field public clampLength fun(self: Vec2u, clamp: number): Vec2u
+---@field public distance fun(self: Vec2u, b: Vec2u): number
+---@field public distanceSquared fun(self: Vec2u, b: Vec2u): number
+---@field public dot fun(self: Vec2u, b: Vec2u): number
+---@field public approximatelyEqual fun(self: Vec2u, b: Vec2u): boolean
+---@field public equal fun(self: Vec2u, b: Vec2u): boolean
+---@field public isZero fun(self: Vec2u): boolean
+---@field public length fun(self: Vec2u): number
+---@field public lengthSquared fun(self: Vec2u): number
+---@field public ilerp fun(self: Vec2u, b: Vec2u, t: number)
+---@field public lerp fun(self: Vec2u, b: Vec2u, t: number): Vec2u
+---@field public lerpv fun(self: Vec2u, b: Vec2u, t: Vec2u): Vec2u
+---@field public inormalize fun(self: Vec2u)
+---@field public normalize fun(self: Vec2u): Vec2u
+---@field public iscale fun(self: Vec2u, s: number)
+---@field public scale fun(self: Vec2u, s: number): Vec2u
+---@field public toVec2i fun(self: Vec2u): Vec2i
+---@field public toVec2f fun(self: Vec2u): Vec2f
+---@field public toVec2d fun(self: Vec2u): Vec2d
+---@field public toVec3i fun(self: Vec2u): Vec3i
+---@field public toVec3f fun(self: Vec2u): Vec3f
+---@field public toVec3d fun(self: Vec2u): Vec3d
+---@field public toVec4i fun(self: Vec2u): Vec4i
+---@field public toVec4f fun(self: Vec2u): Vec4f
+---@field public toVec4d fun(self: Vec2u): Vec4d
 ---@overload fun(x?: integer, y?: integer): Vec2u
 Vec2u = {}
 
@@ -142,6 +298,51 @@ Vec2u = {}
 ---@field public sqrt fun(self: self): self
 
 ---@class Vec3f : Vec3Base
+-- Vec3Base methods, typed for Vec3f (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec3f): Vec3f
+---@field public iadd fun(self: Vec3f, b: Vec3f)
+---@field public iadds fun(self: Vec3f, s: number)
+---@field public idiv fun(self: Vec3f, b: Vec3f)
+---@field public idivs fun(self: Vec3f, s: number)
+---@field public divs fun(self: Vec3f, s: number): Vec3f
+---@field public imadds fun(self: Vec3f, b: Vec3f, s: number)
+---@field public imul fun(self: Vec3f, b: Vec3f)
+---@field public imuls fun(self: Vec3f, s: number)
+---@field public muls fun(self: Vec3f, s: number): Vec3f
+---@field public isub fun(self: Vec3f, b: Vec3f)
+---@field public abs fun(self: Vec3f): Vec3f
+---@field public clamp fun(self: Vec3f, lower: Vec3f, upper: Vec3f): Vec3f
+---@field public iclampLength fun(self: Vec3f, clamp: number)
+---@field public clampLength fun(self: Vec3f, clamp: number): Vec3f
+---@field public icross fun(self: Vec3f, b: Vec3f, out: Vec3f)
+---@field public cross fun(self: Vec3f, b: Vec3f): Vec3f
+---@field public distance fun(self: Vec3f, b: Vec3f): number
+---@field public distanceSquared fun(self: Vec3f, b: Vec3f): number
+---@field public dot fun(self: Vec3f, b: Vec3f): number
+---@field public approximatelyEqual fun(self: Vec3f, b: Vec3f): boolean
+---@field public equal fun(self: Vec3f, b: Vec3f): boolean
+---@field public iinverse fun(self: Vec3f)
+---@field public inverse fun(self: Vec3f): Vec3f
+---@field public isZero fun(self: Vec3f): boolean
+---@field public length fun(self: Vec3f): number
+---@field public lengthSquared fun(self: Vec3f): number
+---@field public ilerp fun(self: Vec3f, b: Vec3f, t: number)
+---@field public lerp fun(self: Vec3f, b: Vec3f, t: number): Vec3f
+---@field public lerpv fun(self: Vec3f, b: Vec3f, tv: Vec3f): Vec3f
+---@field public max fun(self: Vec3f, b: Vec3f): Vec3f
+---@field public maxComponent fun(self: Vec3f): number
+---@field public min fun(self: Vec3f, b: Vec3f): Vec3f
+---@field public minComponent fun(self: Vec3f): number
+---@field public inormalize fun(self: Vec3f)
+---@field public normalize fun(self: Vec3f): Vec3f
+---@field public pNormalize fun(self: Vec3f, p: number): Vec3f
+---@field public project fun(self: Vec3f, b: Vec3f): Vec3f
+---@field public reject fun(self: Vec3f, b: Vec3f): Vec3f
+---@field public iscale fun(self: Vec3f, s: number)
+---@field public scale fun(self: Vec3f, s: number): Vec3f
+---@field public set fun(self: Vec3f, x: number, y: number, z: number)
+---@field public setv fun(self: Vec3f, other: Vec3f)
+---@field public sqrt fun(self: Vec3f): Vec3f
 ---@operator add(Vec3f|number): Vec3f
 ---@operator sub(Vec3f|number): Vec3f
 ---@operator mul(Vec3f|number): Vec3f
@@ -154,6 +355,51 @@ Vec3f = {}
 function Vec3f.Identity() end
 
 ---@class Vec3d : Vec3Base
+-- Vec3Base methods, typed for Vec3d (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec3d): Vec3d
+---@field public iadd fun(self: Vec3d, b: Vec3d)
+---@field public iadds fun(self: Vec3d, s: number)
+---@field public idiv fun(self: Vec3d, b: Vec3d)
+---@field public idivs fun(self: Vec3d, s: number)
+---@field public divs fun(self: Vec3d, s: number): Vec3d
+---@field public imadds fun(self: Vec3d, b: Vec3d, s: number)
+---@field public imul fun(self: Vec3d, b: Vec3d)
+---@field public imuls fun(self: Vec3d, s: number)
+---@field public muls fun(self: Vec3d, s: number): Vec3d
+---@field public isub fun(self: Vec3d, b: Vec3d)
+---@field public abs fun(self: Vec3d): Vec3d
+---@field public clamp fun(self: Vec3d, lower: Vec3d, upper: Vec3d): Vec3d
+---@field public iclampLength fun(self: Vec3d, clamp: number)
+---@field public clampLength fun(self: Vec3d, clamp: number): Vec3d
+---@field public icross fun(self: Vec3d, b: Vec3d, out: Vec3d)
+---@field public cross fun(self: Vec3d, b: Vec3d): Vec3d
+---@field public distance fun(self: Vec3d, b: Vec3d): number
+---@field public distanceSquared fun(self: Vec3d, b: Vec3d): number
+---@field public dot fun(self: Vec3d, b: Vec3d): number
+---@field public approximatelyEqual fun(self: Vec3d, b: Vec3d): boolean
+---@field public equal fun(self: Vec3d, b: Vec3d): boolean
+---@field public iinverse fun(self: Vec3d)
+---@field public inverse fun(self: Vec3d): Vec3d
+---@field public isZero fun(self: Vec3d): boolean
+---@field public length fun(self: Vec3d): number
+---@field public lengthSquared fun(self: Vec3d): number
+---@field public ilerp fun(self: Vec3d, b: Vec3d, t: number)
+---@field public lerp fun(self: Vec3d, b: Vec3d, t: number): Vec3d
+---@field public lerpv fun(self: Vec3d, b: Vec3d, tv: Vec3d): Vec3d
+---@field public max fun(self: Vec3d, b: Vec3d): Vec3d
+---@field public maxComponent fun(self: Vec3d): number
+---@field public min fun(self: Vec3d, b: Vec3d): Vec3d
+---@field public minComponent fun(self: Vec3d): number
+---@field public inormalize fun(self: Vec3d)
+---@field public normalize fun(self: Vec3d): Vec3d
+---@field public pNormalize fun(self: Vec3d, p: number): Vec3d
+---@field public project fun(self: Vec3d, b: Vec3d): Vec3d
+---@field public reject fun(self: Vec3d, b: Vec3d): Vec3d
+---@field public iscale fun(self: Vec3d, s: number)
+---@field public scale fun(self: Vec3d, s: number): Vec3d
+---@field public set fun(self: Vec3d, x: number, y: number, z: number)
+---@field public setv fun(self: Vec3d, other: Vec3d)
+---@field public sqrt fun(self: Vec3d): Vec3d
 ---@field public toVec3i fun(self: Vec3d): Vec3i
 ---@field public toVec3f fun(self: Vec3d): Vec3f
 ---@field public toVec2d fun(self: Vec3d): Vec2d
@@ -170,6 +416,51 @@ Vec3d = {}
 function Vec3d.Identity() end
 
 ---@class Vec3i : Vec3Base
+-- Vec3Base methods, typed for Vec3i (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec3i): Vec3i
+---@field public iadd fun(self: Vec3i, b: Vec3i)
+---@field public iadds fun(self: Vec3i, s: number)
+---@field public idiv fun(self: Vec3i, b: Vec3i)
+---@field public idivs fun(self: Vec3i, s: number)
+---@field public divs fun(self: Vec3i, s: number): Vec3i
+---@field public imadds fun(self: Vec3i, b: Vec3i, s: number)
+---@field public imul fun(self: Vec3i, b: Vec3i)
+---@field public imuls fun(self: Vec3i, s: number)
+---@field public muls fun(self: Vec3i, s: number): Vec3i
+---@field public isub fun(self: Vec3i, b: Vec3i)
+---@field public abs fun(self: Vec3i): Vec3i
+---@field public clamp fun(self: Vec3i, lower: Vec3i, upper: Vec3i): Vec3i
+---@field public iclampLength fun(self: Vec3i, clamp: number)
+---@field public clampLength fun(self: Vec3i, clamp: number): Vec3i
+---@field public icross fun(self: Vec3i, b: Vec3i, out: Vec3i)
+---@field public cross fun(self: Vec3i, b: Vec3i): Vec3i
+---@field public distance fun(self: Vec3i, b: Vec3i): number
+---@field public distanceSquared fun(self: Vec3i, b: Vec3i): number
+---@field public dot fun(self: Vec3i, b: Vec3i): number
+---@field public approximatelyEqual fun(self: Vec3i, b: Vec3i): boolean
+---@field public equal fun(self: Vec3i, b: Vec3i): boolean
+---@field public iinverse fun(self: Vec3i)
+---@field public inverse fun(self: Vec3i): Vec3i
+---@field public isZero fun(self: Vec3i): boolean
+---@field public length fun(self: Vec3i): number
+---@field public lengthSquared fun(self: Vec3i): number
+---@field public ilerp fun(self: Vec3i, b: Vec3i, t: number)
+---@field public lerp fun(self: Vec3i, b: Vec3i, t: number): Vec3i
+---@field public lerpv fun(self: Vec3i, b: Vec3i, tv: Vec3i): Vec3i
+---@field public max fun(self: Vec3i, b: Vec3i): Vec3i
+---@field public maxComponent fun(self: Vec3i): number
+---@field public min fun(self: Vec3i, b: Vec3i): Vec3i
+---@field public minComponent fun(self: Vec3i): number
+---@field public inormalize fun(self: Vec3i)
+---@field public normalize fun(self: Vec3i): Vec3i
+---@field public pNormalize fun(self: Vec3i, p: number): Vec3i
+---@field public project fun(self: Vec3i, b: Vec3i): Vec3i
+---@field public reject fun(self: Vec3i, b: Vec3i): Vec3i
+---@field public iscale fun(self: Vec3i, s: number)
+---@field public scale fun(self: Vec3i, s: number): Vec3i
+---@field public set fun(self: Vec3i, x: number, y: number, z: number)
+---@field public setv fun(self: Vec3i, other: Vec3i)
+---@field public sqrt fun(self: Vec3i): Vec3i
 ---@field public toVec3f fun(self: Vec3i): Vec3f
 ---@field public toVec3d fun(self: Vec3i): Vec3d
 ---@field public toVec2i fun(self: Vec3i): Vec2i
@@ -186,10 +477,100 @@ Vec3i = {}
 function Vec3i.Identity() end
 
 ---@class Vec3u : Vec3Base
+-- Vec3Base methods, typed for Vec3u (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec3u): Vec3u
+---@field public iadd fun(self: Vec3u, b: Vec3u)
+---@field public iadds fun(self: Vec3u, s: number)
+---@field public idiv fun(self: Vec3u, b: Vec3u)
+---@field public idivs fun(self: Vec3u, s: number)
+---@field public divs fun(self: Vec3u, s: number): Vec3u
+---@field public imadds fun(self: Vec3u, b: Vec3u, s: number)
+---@field public imul fun(self: Vec3u, b: Vec3u)
+---@field public imuls fun(self: Vec3u, s: number)
+---@field public muls fun(self: Vec3u, s: number): Vec3u
+---@field public isub fun(self: Vec3u, b: Vec3u)
+---@field public abs fun(self: Vec3u): Vec3u
+---@field public clamp fun(self: Vec3u, lower: Vec3u, upper: Vec3u): Vec3u
+---@field public iclampLength fun(self: Vec3u, clamp: number)
+---@field public clampLength fun(self: Vec3u, clamp: number): Vec3u
+---@field public icross fun(self: Vec3u, b: Vec3u, out: Vec3u)
+---@field public cross fun(self: Vec3u, b: Vec3u): Vec3u
+---@field public distance fun(self: Vec3u, b: Vec3u): number
+---@field public distanceSquared fun(self: Vec3u, b: Vec3u): number
+---@field public dot fun(self: Vec3u, b: Vec3u): number
+---@field public approximatelyEqual fun(self: Vec3u, b: Vec3u): boolean
+---@field public equal fun(self: Vec3u, b: Vec3u): boolean
+---@field public iinverse fun(self: Vec3u)
+---@field public inverse fun(self: Vec3u): Vec3u
+---@field public isZero fun(self: Vec3u): boolean
+---@field public length fun(self: Vec3u): number
+---@field public lengthSquared fun(self: Vec3u): number
+---@field public ilerp fun(self: Vec3u, b: Vec3u, t: number)
+---@field public lerp fun(self: Vec3u, b: Vec3u, t: number): Vec3u
+---@field public lerpv fun(self: Vec3u, b: Vec3u, tv: Vec3u): Vec3u
+---@field public max fun(self: Vec3u, b: Vec3u): Vec3u
+---@field public maxComponent fun(self: Vec3u): number
+---@field public min fun(self: Vec3u, b: Vec3u): Vec3u
+---@field public minComponent fun(self: Vec3u): number
+---@field public inormalize fun(self: Vec3u)
+---@field public normalize fun(self: Vec3u): Vec3u
+---@field public pNormalize fun(self: Vec3u, p: number): Vec3u
+---@field public project fun(self: Vec3u, b: Vec3u): Vec3u
+---@field public reject fun(self: Vec3u, b: Vec3u): Vec3u
+---@field public iscale fun(self: Vec3u, s: number)
+---@field public scale fun(self: Vec3u, s: number): Vec3u
+---@field public set fun(self: Vec3u, x: number, y: number, z: number)
+---@field public setv fun(self: Vec3u, other: Vec3u)
+---@field public sqrt fun(self: Vec3u): Vec3u
 ---@overload fun(x?: integer, y?: integer, z?: integer): Vec3u
 Vec3u = {}
 
 ---@class Position : Vec3Base
+-- Vec3Base methods, typed for Position (a `self` in the base resolves to the base)
+---@field public clone fun(self: Position): Position
+---@field public iadd fun(self: Position, b: Position)
+---@field public iadds fun(self: Position, s: number)
+---@field public idiv fun(self: Position, b: Position)
+---@field public idivs fun(self: Position, s: number)
+---@field public divs fun(self: Position, s: number): Position
+---@field public imadds fun(self: Position, b: Position, s: number)
+---@field public imul fun(self: Position, b: Position)
+---@field public imuls fun(self: Position, s: number)
+---@field public muls fun(self: Position, s: number): Position
+---@field public isub fun(self: Position, b: Position)
+---@field public abs fun(self: Position): Position
+---@field public clamp fun(self: Position, lower: Position, upper: Position): Position
+---@field public iclampLength fun(self: Position, clamp: number)
+---@field public clampLength fun(self: Position, clamp: number): Position
+---@field public icross fun(self: Position, b: Position, out: Position)
+---@field public cross fun(self: Position, b: Position): Position
+---@field public distance fun(self: Position, b: Position): number
+---@field public distanceSquared fun(self: Position, b: Position): number
+---@field public dot fun(self: Position, b: Position): number
+---@field public approximatelyEqual fun(self: Position, b: Position): boolean
+---@field public equal fun(self: Position, b: Position): boolean
+---@field public iinverse fun(self: Position)
+---@field public inverse fun(self: Position): Position
+---@field public isZero fun(self: Position): boolean
+---@field public length fun(self: Position): number
+---@field public lengthSquared fun(self: Position): number
+---@field public ilerp fun(self: Position, b: Position, t: number)
+---@field public lerp fun(self: Position, b: Position, t: number): Position
+---@field public lerpv fun(self: Position, b: Position, tv: Position): Position
+---@field public max fun(self: Position, b: Position): Position
+---@field public maxComponent fun(self: Position): number
+---@field public min fun(self: Position, b: Position): Position
+---@field public minComponent fun(self: Position): number
+---@field public inormalize fun(self: Position)
+---@field public normalize fun(self: Position): Position
+---@field public pNormalize fun(self: Position, p: number): Position
+---@field public project fun(self: Position, b: Position): Position
+---@field public reject fun(self: Position, b: Position): Position
+---@field public iscale fun(self: Position, s: number)
+---@field public scale fun(self: Position, s: number): Position
+---@field public set fun(self: Position, x: number, y: number, z: number)
+---@field public setv fun(self: Position, other: Position)
+---@field public sqrt fun(self: Position): Position
 ---@field public toVec3i fun(self: Position): Vec3i
 ---@field public toVec3f fun(self: Position): Vec3f
 ---@field public toVec3d fun(self: Position): Vec3d
@@ -247,6 +628,39 @@ function Position.Identity() end
 ---@field public toVec3d fun(self: self): Vec3d
 
 ---@class Vec4f : Vec4Base
+-- Vec4Base methods, typed for Vec4f (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec4f): Vec4f
+---@field public iadd fun(self: Vec4f, b: Vec4f)
+---@field public idiv fun(self: Vec4f, b: Vec4f)
+---@field public idivs fun(self: Vec4f, s: number)
+---@field public divs fun(self: Vec4f, s: number): Vec4f
+---@field public imadds fun(self: Vec4f, b: Vec4f, s: number)
+---@field public imul fun(self: Vec4f, b: Vec4f)
+---@field public imuls fun(self: Vec4f, s: number)
+---@field public muls fun(self: Vec4f, s: number): Vec4f
+---@field public isub fun(self: Vec4f, b: Vec4f)
+---@field public abs fun(self: Vec4f): Vec4f
+---@field public clamp fun(self: Vec4f, lower: Vec4f, upper: Vec4f): Vec4f
+---@field public iclampLength fun(self: Vec4f, clamp: number)
+---@field public clampLength fun(self: Vec4f, clamp: number): Vec4f
+---@field public dot fun(self: Vec4f, b: Vec4f): number
+---@field public approximatelyEqual fun(self: Vec4f, b: Vec4f): boolean
+---@field public equal fun(self: Vec4f, b: Vec4f): boolean
+---@field public isZero fun(self: Vec4f): boolean
+---@field public length fun(self: Vec4f): number
+---@field public lengthSquared fun(self: Vec4f): number
+---@field public ilerp fun(self: Vec4f, b: Vec4f, t: number)
+---@field public lerp fun(self: Vec4f, b: Vec4f, t: number): Vec4f
+---@field public normalize fun(self: Vec4f): Vec4f
+---@field public toVec4i fun(self: Vec4f): Vec4i
+---@field public toVec4f fun(self: Vec4f): Vec4f
+---@field public toVec4d fun(self: Vec4f): Vec4d
+---@field public toVec2i fun(self: Vec4f): Vec2i
+---@field public toVec2f fun(self: Vec4f): Vec2f
+---@field public toVec2d fun(self: Vec4f): Vec2d
+---@field public toVec3i fun(self: Vec4f): Vec3i
+---@field public toVec3f fun(self: Vec4f): Vec3f
+---@field public toVec3d fun(self: Vec4f): Vec3d
 ---@operator add(Vec4f|number): Vec4f
 ---@operator sub(Vec4f|number): Vec4f
 ---@operator mul(Vec4f|number): Vec4f
@@ -259,6 +673,39 @@ Vec4f = {}
 function Vec4f.Identity() end
 
 ---@class Vec4d : Vec4Base
+-- Vec4Base methods, typed for Vec4d (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec4d): Vec4d
+---@field public iadd fun(self: Vec4d, b: Vec4d)
+---@field public idiv fun(self: Vec4d, b: Vec4d)
+---@field public idivs fun(self: Vec4d, s: number)
+---@field public divs fun(self: Vec4d, s: number): Vec4d
+---@field public imadds fun(self: Vec4d, b: Vec4d, s: number)
+---@field public imul fun(self: Vec4d, b: Vec4d)
+---@field public imuls fun(self: Vec4d, s: number)
+---@field public muls fun(self: Vec4d, s: number): Vec4d
+---@field public isub fun(self: Vec4d, b: Vec4d)
+---@field public abs fun(self: Vec4d): Vec4d
+---@field public clamp fun(self: Vec4d, lower: Vec4d, upper: Vec4d): Vec4d
+---@field public iclampLength fun(self: Vec4d, clamp: number)
+---@field public clampLength fun(self: Vec4d, clamp: number): Vec4d
+---@field public dot fun(self: Vec4d, b: Vec4d): number
+---@field public approximatelyEqual fun(self: Vec4d, b: Vec4d): boolean
+---@field public equal fun(self: Vec4d, b: Vec4d): boolean
+---@field public isZero fun(self: Vec4d): boolean
+---@field public length fun(self: Vec4d): number
+---@field public lengthSquared fun(self: Vec4d): number
+---@field public ilerp fun(self: Vec4d, b: Vec4d, t: number)
+---@field public lerp fun(self: Vec4d, b: Vec4d, t: number): Vec4d
+---@field public normalize fun(self: Vec4d): Vec4d
+---@field public toVec4i fun(self: Vec4d): Vec4i
+---@field public toVec4f fun(self: Vec4d): Vec4f
+---@field public toVec4d fun(self: Vec4d): Vec4d
+---@field public toVec2i fun(self: Vec4d): Vec2i
+---@field public toVec2f fun(self: Vec4d): Vec2f
+---@field public toVec2d fun(self: Vec4d): Vec2d
+---@field public toVec3i fun(self: Vec4d): Vec3i
+---@field public toVec3f fun(self: Vec4d): Vec3f
+---@field public toVec3d fun(self: Vec4d): Vec3d
 ---@operator add(Vec4d|number): Vec4d
 ---@operator sub(Vec4d|number): Vec4d
 ---@operator mul(Vec4d|number): Vec4d
@@ -271,6 +718,39 @@ Vec4d = {}
 function Vec4d.Identity() end
 
 ---@class Vec4i : Vec4Base
+-- Vec4Base methods, typed for Vec4i (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec4i): Vec4i
+---@field public iadd fun(self: Vec4i, b: Vec4i)
+---@field public idiv fun(self: Vec4i, b: Vec4i)
+---@field public idivs fun(self: Vec4i, s: number)
+---@field public divs fun(self: Vec4i, s: number): Vec4i
+---@field public imadds fun(self: Vec4i, b: Vec4i, s: number)
+---@field public imul fun(self: Vec4i, b: Vec4i)
+---@field public imuls fun(self: Vec4i, s: number)
+---@field public muls fun(self: Vec4i, s: number): Vec4i
+---@field public isub fun(self: Vec4i, b: Vec4i)
+---@field public abs fun(self: Vec4i): Vec4i
+---@field public clamp fun(self: Vec4i, lower: Vec4i, upper: Vec4i): Vec4i
+---@field public iclampLength fun(self: Vec4i, clamp: number)
+---@field public clampLength fun(self: Vec4i, clamp: number): Vec4i
+---@field public dot fun(self: Vec4i, b: Vec4i): number
+---@field public approximatelyEqual fun(self: Vec4i, b: Vec4i): boolean
+---@field public equal fun(self: Vec4i, b: Vec4i): boolean
+---@field public isZero fun(self: Vec4i): boolean
+---@field public length fun(self: Vec4i): number
+---@field public lengthSquared fun(self: Vec4i): number
+---@field public ilerp fun(self: Vec4i, b: Vec4i, t: number)
+---@field public lerp fun(self: Vec4i, b: Vec4i, t: number): Vec4i
+---@field public normalize fun(self: Vec4i): Vec4i
+---@field public toVec4i fun(self: Vec4i): Vec4i
+---@field public toVec4f fun(self: Vec4i): Vec4f
+---@field public toVec4d fun(self: Vec4i): Vec4d
+---@field public toVec2i fun(self: Vec4i): Vec2i
+---@field public toVec2f fun(self: Vec4i): Vec2f
+---@field public toVec2d fun(self: Vec4i): Vec2d
+---@field public toVec3i fun(self: Vec4i): Vec3i
+---@field public toVec3f fun(self: Vec4i): Vec3f
+---@field public toVec3d fun(self: Vec4i): Vec3d
 ---@operator add(Vec4i|number): Vec4i
 ---@operator sub(Vec4i|number): Vec4i
 ---@operator mul(Vec4i|number): Vec4i
@@ -283,6 +763,39 @@ Vec4i = {}
 function Vec4i.Identity() end
 
 ---@class Vec4u : Vec4Base
+-- Vec4Base methods, typed for Vec4u (a `self` in the base resolves to the base)
+---@field public clone fun(self: Vec4u): Vec4u
+---@field public iadd fun(self: Vec4u, b: Vec4u)
+---@field public idiv fun(self: Vec4u, b: Vec4u)
+---@field public idivs fun(self: Vec4u, s: number)
+---@field public divs fun(self: Vec4u, s: number): Vec4u
+---@field public imadds fun(self: Vec4u, b: Vec4u, s: number)
+---@field public imul fun(self: Vec4u, b: Vec4u)
+---@field public imuls fun(self: Vec4u, s: number)
+---@field public muls fun(self: Vec4u, s: number): Vec4u
+---@field public isub fun(self: Vec4u, b: Vec4u)
+---@field public abs fun(self: Vec4u): Vec4u
+---@field public clamp fun(self: Vec4u, lower: Vec4u, upper: Vec4u): Vec4u
+---@field public iclampLength fun(self: Vec4u, clamp: number)
+---@field public clampLength fun(self: Vec4u, clamp: number): Vec4u
+---@field public dot fun(self: Vec4u, b: Vec4u): number
+---@field public approximatelyEqual fun(self: Vec4u, b: Vec4u): boolean
+---@field public equal fun(self: Vec4u, b: Vec4u): boolean
+---@field public isZero fun(self: Vec4u): boolean
+---@field public length fun(self: Vec4u): number
+---@field public lengthSquared fun(self: Vec4u): number
+---@field public ilerp fun(self: Vec4u, b: Vec4u, t: number)
+---@field public lerp fun(self: Vec4u, b: Vec4u, t: number): Vec4u
+---@field public normalize fun(self: Vec4u): Vec4u
+---@field public toVec4i fun(self: Vec4u): Vec4i
+---@field public toVec4f fun(self: Vec4u): Vec4f
+---@field public toVec4d fun(self: Vec4u): Vec4d
+---@field public toVec2i fun(self: Vec4u): Vec2i
+---@field public toVec2f fun(self: Vec4u): Vec2f
+---@field public toVec2d fun(self: Vec4u): Vec2d
+---@field public toVec3i fun(self: Vec4u): Vec3i
+---@field public toVec3f fun(self: Vec4u): Vec3f
+---@field public toVec3d fun(self: Vec4u): Vec3d
 ---@overload fun(x?: integer, y?: integer, z?: integer, w?: integer): Vec4u
 Vec4u = {}
 
@@ -330,14 +843,20 @@ function Color.Random(rng, minHue, maxHue, minSat, maxSat, minLum, maxLum) end
 ---@field public clone fun(self: self): self
 
 ---@class Box3f : Box3Base
+-- Box3Base methods, typed for Box3f (a `self` in the base resolves to the base)
+---@field public clone fun(self: Box3f): Box3f
 ---@overload fun(lowerx?: number, lowery?: number, lowerz?: number, upperx?: number, uppery?: number, upperz?: number): Box3f
 Box3f = {}
 
 ---@class Box3d : Box3Base
+-- Box3Base methods, typed for Box3d (a `self` in the base resolves to the base)
+---@field public clone fun(self: Box3d): Box3d
 ---@overload fun(lowerx?: number, lowery?: number, lowerz?: number, upperx?: number, uppery?: number, upperz?: number): Box3d
 Box3d = {}
 
 ---@class Box3i : Box3Base
+-- Box3Base methods, typed for Box3i (a `self` in the base resolves to the base)
+---@field public clone fun(self: Box3i): Box3i
 ---@overload fun(lowerx?: integer, lowery?: integer, lowerz?: integer, upperx?: integer, uppery?: integer, upperz?: integer): Box3i
 Box3i = {}
 

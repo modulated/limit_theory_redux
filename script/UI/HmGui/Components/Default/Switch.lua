@@ -1,11 +1,13 @@
-local Switch = {}
-Switch.__index = Switch
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentSwitchFactory
+---@overload fun(args: UIComponentSwitchConstructor): UIComponentSwitch
+local Switch = setmetatable({}, meta)
+Switch.__index = Switch
 
 ---@class UIComponentSwitch: UIComponent
 ---@field visible boolean
@@ -23,23 +25,23 @@ local meta = {
 ---@field render fun(self: UIComponentSwitch) renders the button
 
 ---@class UIComponentSwitchConstructor
----@field visible boolean
----@field title string
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the switch sits in its parent
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Center, v: AlignVertical.Center} the title's alignment
----@field borderWidth number|nil
----@field borderColor Color|nil
----@field color UIComponentSwitchColors
----@field font UIComponentFont
----@field toolTip string
----@field sound SFXObject|nil
----@field currentValue boolean
----@field callback function
+---@field visible? boolean|(fun(): boolean)
+---@field title? string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign) where the switch sits in its parent
+---@field textAlign? UIAlign|(fun(): UIAlign) the title's alignment
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field color? UIComponentSwitchColors
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field toolTip? string|(fun(): string) shown while the mouse is over it
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field currentValue? boolean|(fun(): boolean)
+---@field callback? function
 
 ---@class UIComponentSwitchColors
 ---@field text Color|nil
@@ -49,12 +51,11 @@ local meta = {
 
 ---returns a button object
 ---@param args UIComponentSwitchConstructor
----@return UIComponentSwitch|nil
+---@return UIComponentSwitch
 function Switch.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Switch needs its arguments")
 
+    ---@class UIComponentSwitch
     local newSwitch = {}
     newSwitch.state = UICore.ComponentState {
         visible = args.visible,
@@ -156,10 +157,7 @@ function Switch.new(_, args)
     return newSwitch
 end
 
-setmetatable(Switch, meta)
-
 -- Add to global UIComponent table
----@type UIComponentSwitchConstructor
 UIComponent.Switch = Switch
 
 return Switch

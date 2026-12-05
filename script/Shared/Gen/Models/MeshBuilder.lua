@@ -805,7 +805,7 @@ end
 ---@param paintColor table|nil { r, g, b, weight? }
 ---@param paintAttrib table|nil { gloss?, scale?, shape?, phase? }
 ---@param texSet string|nil
----@return Material
+---@return MaterialInstance
 function MeshBuilder.metalMaterial(paintColor, paintAttrib, texSet)
     local Materials = require("Shared.Registries.Materials")
     local mat = Materials.Metal and Materials.Metal:instance()
@@ -837,7 +837,7 @@ end
 --- structural trusses, gun barrels, vents, and hull greebles.
 ---@param texSet string|nil
 ---@param tintColor table|nil { r, g, b, weight? }
----@return Material
+---@return MaterialInstance
 function MeshBuilder.trimMaterial(texSet, tintColor)
     local paint = tintColor or { 0.18, 0.21, 0.26, 0.35 }
     return MeshBuilder.metalMaterial(paint, { 0.62, 3.5, 0.5, 0.35 }, texSet or "03")
@@ -847,7 +847,7 @@ end
 ---@param r number
 ---@param g number
 ---@param b number
----@return Material
+---@return MaterialInstance
 function MeshBuilder.emissiveMaterial(r, g, b)
     local Materials = require("Shared.Registries.Materials")
     local mat = Materials.DebugColor:instance()
@@ -862,7 +862,7 @@ function MeshBuilder.emissiveMaterial(r, g, b)
 end
 
 --- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes.
----@param entries table[] list of `{ mesh = Mesh|MeshBuilder, material = Material }`
+---@param entries table[] list of `{ mesh = Mesh|MeshBuilder, material = MaterialInstance }`
 ---@return MeshWithMaterial[]
 function MeshBuilder.assemble(entries)
     local out = {}

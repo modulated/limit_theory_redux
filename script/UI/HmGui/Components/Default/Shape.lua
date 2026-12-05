@@ -43,12 +43,12 @@
 ---@field gone number not drawn beyond this many degrees of `centre`
 
 ---@class UIComponentShapeConstructor
----@field visible boolean|nil
----@field size number|{ [1]: number, [2]: number } widget size in pixels: a square, or { width, height }
----@field color Color|nil default white
----@field glow boolean|nil draw additive (brightens only; neon) instead of alpha blended (can darken). Default false
----@field align { [1]: AlignHorizontal, [2]: AlignVertical }|nil
----@field margin { [1]: number, [2]: number }|nil
+---@field visible? boolean|(fun(): boolean)
+---@field size? number|{ [1]: number, [2]: number }|(fun(): number|{ [1]: number, [2]: number }) widget size in pixels: a square, or { width, height }
+---@field color? Color|(fun(): Color) default white
+---@field glow? boolean|(fun(): boolean) draw additive (brightens only; neon) instead of alpha blended (can darken). Default false
+---@field align? UIAlign|(fun(): UIAlign)
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
 
 ---@class UIComponentRoundShapeConstructor: UIComponentShapeConstructor
 ---@field fade UIComponentShapeFade|nil fade out by direction, measured from the shape's centre

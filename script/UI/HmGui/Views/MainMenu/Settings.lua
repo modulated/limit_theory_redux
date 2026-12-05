@@ -464,7 +464,7 @@ local keybindingScroll = UIComponent.ScrollArea {
     scrollbarBackgroundColor = MenuStyle.color.track,
     scrollbarKnobColor = MenuStyle.color.fill,
     contents = {
-        { state = {}, render = function() keybindingRows({ s = keyScale, ox = 0, oy = 0 }) end }
+        { render = function() keybindingRows({ s = keyScale, ox = 0, oy = 0 }) end }
     }
 }
 

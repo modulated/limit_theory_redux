@@ -11,46 +11,9 @@ local function Dropdown(args)
     local H, ROW_H = 40, 34
     local open = false
 
-    local dropdown
-    dropdown = widget(function(self, ctx)
-        local enabled = not args.enabled or args.enabled()
-        local selections = value(args.selections) or {}
-        local index = args.getIndex()
-        local w = args.w
-
-        MenuStyle.beginAt(ctx, args.x, args.y, w, H)
-        local hoverField = enabled and Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor(hoverField and C.fieldHover or C.field)
-        Gui:setBorderWidth(2)
-        Gui:setBorderColor(C.fieldBorder)
-        Gui:text(selections[index] or "", MenuStyle.fontOf("light", 26), enabled and C.text or C.disabled)
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        Gui:setMarginEx(10, 0, 0, 0)
-        Gui:setMaxWidth(w - 60) -- left of the arrow box; a longer name ends with "…"
-        Gui:rect()
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Stretch)
-        Gui:setFixedWidth(38)
-        Gui:setBackgroundColor(C.arrowBox)
-        Gui:triangle(enabled and C.arrow or C.disabled, 0, 0, 1, 0, 0.5, 1, false)
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:setFixedSize(22, 17)
-        Gui:setMarginEx(0, 0, 8, 0)
-        Gui:endContainer()
-        if toolTip and not open then toolTip:render() end
-
-        if hoverField and MenuStyle.clicked() then
-            MenuStyle.playClick()
-            open = not open
-        elseif not enabled then
-            open = false
-        elseif open then
-            self:renderList(w, selections, index)
-        end
-    end)
-
     ---The open list, on a layer of its own below the field; as wide as the
     ---field, or wider when a choice's name needs it.
-    dropdown.renderList = function(self, w, selections, index)
+    local function renderList(w, selections, index)
         local listFont = MenuStyle.fontOf("light", 24)
         Gui:beginLayerBelow()
         Gui:beginVerticalContainer()
@@ -92,7 +55,41 @@ local function Dropdown(args)
         end
     end
 
-    return dropdown
+    return widget(function(_, ctx)
+        local enabled = not args.enabled or args.enabled()
+        local selections = value(args.selections) or {}
+        local index = args.getIndex()
+        local w = args.w
+
+        MenuStyle.beginAt(ctx, args.x, args.y, w, H)
+        local hoverField = enabled and Gui:isMouseOver(FocusType.Mouse)
+        Gui:setBackgroundColor(hoverField and C.fieldHover or C.field)
+        Gui:setBorderWidth(2)
+        Gui:setBorderColor(C.fieldBorder)
+        Gui:text(selections[index] or "", MenuStyle.fontOf("light", 26), enabled and C.text or C.disabled)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:setMarginEx(10, 0, 0, 0)
+        Gui:setMaxWidth(w - 60) -- left of the arrow box; a longer name ends with "…"
+        Gui:rect()
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Stretch)
+        Gui:setFixedWidth(38)
+        Gui:setBackgroundColor(C.arrowBox)
+        Gui:triangle(enabled and C.arrow or C.disabled, 0, 0, 1, 0, 0.5, 1, false)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:setFixedSize(22, 17)
+        Gui:setMarginEx(0, 0, 8, 0)
+        Gui:endContainer()
+        if toolTip and not open then toolTip:render() end
+
+        if hoverField and MenuStyle.clicked() then
+            MenuStyle.playClick()
+            open = not open
+        elseif not enabled then
+            open = false
+        elseif open then
+            renderList(w, selections, index)
+        end
+    end)
 end
 
 -- Add to the global UIComponent table

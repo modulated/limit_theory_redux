@@ -5,8 +5,8 @@
 local PlanetMaterials = {}
 
 --- A planet and its atmosphere.
----@param matPlanet Material a `PlanetSurface` instance
----@param matAtmo Material|nil a `PlanetAtmosphere` instance
+---@param matPlanet MaterialInstance a `PlanetSurface` instance
+---@param matAtmo MaterialInstance|nil a `PlanetAtmosphere` instance
 ---@param gen table `color1..4`, `oceanLevel`, `atmoScale` (the planet's gen options)
 --- The radii come from the draw's scale (`drawScale`), so they follow the body
 --- when it is rescaled after creation (Benchmark scales its planet to Earth size).
@@ -32,7 +32,7 @@ function PlanetMaterials.planet(matPlanet, matAtmo, gen)
 end
 
 --- A moon.
----@param matMoon Material a `MoonSurface` instance
+---@param matMoon MaterialInstance a `MoonSurface` instance
 ---@param gen table `highlandColor`, `mariaColor` (the moon's gen options)
 function PlanetMaterials.moon(matMoon, gen)
     local p = matMoon:params()
@@ -70,7 +70,7 @@ function PlanetMaterials.setSceneDepth(tex)
 end
 
 --- The procedural volumetric band of a planetary ring.
----@param matRing Material a `PlanetRing` instance
+---@param matRing MaterialInstance a `PlanetRing` instance
 ---@param innerRadius number
 ---@param outerRadius number
 ---@param seed integer the ring entity's seed
