@@ -49,21 +49,37 @@ impl SfxKind {
 
     fn duration(self) -> f32 {
         match self {
-            Self::UiClick => 0.045,
-            Self::UiConfirm => 0.052,
-            Self::UiError => 0.22,
-            Self::ShieldHit => 0.18,
-            Self::HullHit => 0.22,
+            Self::UiClick => 0.03,
+            Self::UiConfirm => 0.024,
+            Self::UiError => 0.23,
+            Self::ShieldHit => 0.08,
+            Self::HullHit => 0.13,
             Self::PlayerHitRumble => 0.34,
-            Self::Explosion => 1.85,
-            Self::ExplosionLarge => 2.75,
-            Self::WeaponLaser => 0.22,
-            Self::WeaponCannon => 0.16,
+            Self::Explosion => 2.40,
+            Self::ExplosionLarge => 3.85,
+            Self::WeaponLaser => 0.11,
+            Self::WeaponCannon => 0.30,
             Self::WeaponPlasma => 0.26,
-            Self::WeaponRailgun => 0.34,
-            Self::WeaponMissile => 0.42,
-            Self::WarpCharge => 0.85,
-            Self::WarpEngage => 0.95,
+            Self::WeaponRailgun => 0.22,
+            Self::WeaponMissile => 0.64,
+            Self::WarpCharge => 0.50,
+            Self::WarpEngage => 1.30,
+        }
+    }
+
+    /// Output bus dynamics & grit profile: `(drive, comp_thresh, comp_ratio, makeup)`.
+    /// UI clicks stay crisp with light glue; weapons, impacts, and explosions get
+    /// punchy peak compression and warm asymmetric saturation.
+    fn bus_profile(self) -> (f32, f32, f32, f32) {
+        match self {
+            Self::UiClick | Self::UiConfirm | Self::UiError => (1.12, 0.55, 2.0, 1.05),
+            Self::WeaponLaser | Self::WeaponMissile => (1.50, 0.28, 3.8, 1.25),
+            Self::WeaponCannon | Self::WeaponPlasma | Self::WeaponRailgun => {
+                (1.75, 0.25, 4.2, 1.32)
+            }
+            Self::ShieldHit | Self::HullHit | Self::PlayerHitRumble => (1.75, 0.24, 4.2, 1.30),
+            Self::Explosion | Self::ExplosionLarge => (1.85, 0.24, 4.5, 1.35),
+            Self::WarpCharge | Self::WarpEngage => (1.38, 0.32, 3.2, 1.18),
         }
     }
 }
@@ -105,6 +121,7 @@ struct ProceduralSfxSound {
     lp_state2: f32,
     lp_state_r: f32,
     lp_state2_r: f32,
+    env_state: f32,
     rng: u32,
     rng_r: u32,
 }
@@ -122,6 +139,7 @@ impl ProceduralSfxSound {
             lp_state2: 0.0,
             lp_state_r: 0.0,
             lp_state2_r: 0.0,
+            env_state: 0.0,
             rng: 0x51A7_1235,
             rng_r: 0x9E37_79B9,
         }
@@ -147,6 +165,43 @@ impl ProceduralSfxSound {
         (self.rng_r as f32) / (u32::MAX as f32) * 2.0 - 1.0
     }
 
+    /// Punchy peak compressor + warm asymmetric soft-clipping distortion bus.
+    #[inline]
+    fn apply_bus(&mut self, l: f32, r: f32, dt_f: f32) -> Frame {
+        let (drive, thresh, ratio, makeup) = self.kind.bus_profile();
+
+        // Fast-attack (2 ms) / snappy-release (65 ms) peak detector
+        let peak = l.abs().max(r.abs());
+        let coeff = if peak > self.env_state {
+            (dt_f / 0.002).min(1.0)
+        } else {
+            (dt_f / 0.065).min(1.0)
+        };
+        self.env_state += (peak - self.env_state) * coeff;
+
+        let comp_gain = if self.env_state > thresh {
+            let over = self.env_state / thresh;
+            over.powf(1.0 / ratio - 1.0)
+        } else {
+            1.0
+        } * makeup;
+
+        #[inline]
+        fn saturate(x: f32, drive: f32) -> f32 {
+            let d = x * drive;
+            // Subtle asymmetric tube/tape curve (zero DC offset at silence)
+            if d >= 0.0 {
+                (d * 1.12).tanh() / 1.06
+            } else {
+                (d * 0.94).tanh() / 0.97
+            }
+        }
+
+        let out_l = (saturate(l * comp_gain, drive) * self.volume).tanh();
+        let out_r = (saturate(r * comp_gain, drive) * self.volume).tanh();
+        Frame::new(out_l, out_r)
+    }
+
     fn process_sample(&mut self, dt: f64) -> Frame {
         if self.t >= self.duration {
             return Frame::ZERO;
@@ -158,65 +213,67 @@ impl ProceduralSfxSound {
 
         let sig = match self.kind {
             SfxKind::UiClick => {
-                // Crisp holographic UI click (soft 1.1 kHz -> 720 Hz blip + micro transient)
+                // Crisp holographic UI click (1.11 kHz -> 470 Hz blip + snappy transient)
                 let env = (1.0 - norm).powi(3) * (t / 0.002).min(1.0);
-                let hz = 1150.0 - 420.0 * norm;
+                let hz = 1110.0 - 640.0 * norm;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
-                let click = self.white() * (-t * 240.0).exp() * 0.25;
-                ((self.phase_a * TAU).sin() * 0.75 + click) * env * 0.35
+                let click = self.white() * (-t * 240.0).exp() * 0.44;
+                ((self.phase_a * TAU).sin() * 0.75 + click) * env * 0.44
             }
             SfxKind::UiConfirm => {
-                // Crisp percussive micro-detent click + subtle high glassy chime sheen
+                // Tight percussive micro-detent click + punchy thock + glassy sheen
                 let n = self.white();
-                self.lp_state += (n - self.lp_state) * (dt_f * 1900.0 * TAU).min(0.85);
-                let click = self.lp_state * (-t * 165.0).exp() * 0.90;
-                let thock_hz = 220.0 - 80.0 * norm;
+                self.lp_state += (n - self.lp_state) * (dt_f * 2600.0 * TAU).min(0.85);
+                let click = self.lp_state * (-t * 165.0).exp() * 0.60;
+                let thock_hz = 480.0 - 80.0 * norm;
                 self.phase_a = (self.phase_a + thock_hz * dt_f) % 1.0;
                 let thock =
-                    (self.phase_a * TAU).sin() * (-t * 120.0).exp() * (t / 0.001).min(1.0) * 0.32;
-                // Subtle high glassy harmonic sheen (1860 Hz + 2790 Hz, fast decay)
-                self.phase_b = (self.phase_b + 1860.0 * dt_f) % 1.0;
+                    (self.phase_a * TAU).sin() * (-t * 120.0).exp() * (t / 0.001).min(1.0) * 0.40;
+                // Subtle high glassy harmonic sheen (2040 Hz + 3060 Hz, fast decay)
+                self.phase_b = (self.phase_b + 2040.0 * dt_f) % 1.0;
                 let sheen_env = (-t * 72.0).exp() * (t / 0.0015).min(1.0);
                 let sheen = ((self.phase_b * TAU).sin() * 0.65
                     + (self.phase_b * TAU * 1.5).sin() * 0.35)
                     * sheen_env
-                    * 0.24;
-                (click + thock + sheen) * 0.54
+                    * 0.22;
+                (click + thock + sheen) * 0.60
             }
             SfxKind::UiError => {
-                // Low muted double-thud (195 Hz -> 145 Hz)
-                let pulse = if t < 0.09 {
-                    (-t * 26.0).exp()
-                } else if t >= 0.11 {
-                    (-(t - 0.11) * 24.0).exp()
+                // Tight muted double-thud (195 Hz -> 150 Hz)
+                let split = self.duration * 0.45;
+                let gap = self.duration * 0.50;
+                let pulse = if t < split {
+                    (-t * 42.0).exp()
+                } else if t >= gap {
+                    (-(t - gap) * (42.0 * 0.92)).exp()
                 } else {
                     0.0
                 };
-                let hz = if t < 0.10 { 195.0 } else { 145.0 };
+                let hz = if t < gap { 195.0 } else { 150.0 };
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 let tri = 1.0 - 4.0 * (self.phase_a - 0.5).abs();
                 tri * pulse * 0.38
             }
             SfxKind::ShieldHit => {
-                // Resonant crystalline shield absorption zap
-                let env = (-t * 18.0).exp() * (t / 0.003).min(1.0);
-                let hz = 920.0 - 540.0 * norm;
+                // Tight low-resonant shield absorption thump + crackle
+                let env = (-t * 8.0).exp() * (t / 0.003).min(1.0);
+                let hz = 300.0 - 100.0 * norm;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + hz * 2.41 * dt_f) % 1.0;
-                let fm = (self.phase_b * TAU).sin() * 1.4 * env;
+                let fm = (self.phase_b * TAU).sin() * 0.8 * env;
                 let shimmer = ((self.phase_a * TAU) + fm).sin();
-                let crackle = self.white() * (-t * 45.0).exp() * 0.35;
-                (shimmer * 0.7 + crackle) * env * 0.42
+                let crackle = self.white() * (-t * 45.0).exp() * 0.60;
+                (shimmer * 0.7 + crackle) * env * 0.20
             }
             SfxKind::HullHit => {
                 // Heavy metallic hull crunch + sub impact thump
-                let env = (-t * 14.0).exp();
-                let hz = 125.0 - 75.0 * norm;
+                let env = (-t * 12.0).exp();
+                let hz = 110.0 - 75.0 * norm;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 let noise = self.white();
-                self.lp_state += (noise - self.lp_state) * (dt_f * 900.0).min(1.0);
+                self.lp_state += (noise - self.lp_state) * (dt_f * 1250.0).min(1.0);
                 let thump = (self.phase_a * TAU).sin() * 0.65;
-                (thump + self.lp_state * 0.85) * env * 0.50
+                (thump + self.lp_state * 1.20) * env * 0.50
             }
             SfxKind::PlayerHitRumble => {
                 // Deep cabin noise rumble + sub-bass impact thump when taking hits
@@ -233,7 +290,7 @@ impl ProceduralSfxSound {
                 let large = matches!(self.kind, SfxKind::ExplosionLarge);
                 let tail_fade = (1.0 - ((norm - 0.78) / 0.22).clamp(0.0, 1.0)).powi(2);
 
-                // 1. Sharp reactor-breach crack & mid-punch transient (first ~55 ms)
+                // 1. Sharp reactor-breach crack & mid-punch transient
                 let crack_env = (-t * if large { 24.0 } else { 32.0 }).exp() * (t / 0.002).min(1.0);
                 let punch_hz = (if large { 155.0 } else { 195.0 }) * (-t * 22.0).exp() + 38.0;
                 self.phase_b = (self.phase_b + punch_hz * dt_f) % 1.0;
@@ -241,15 +298,15 @@ impl ProceduralSfxSound {
 
                 // 2. Deep sub-bass drop & chest-rattling boom (with 2nd harmonic warmth)
                 let sub_hz = if large {
-                    76.0 * (-t * 2.2).exp() + 22.0
+                    52.0 * (-t * 2.2).exp() + 22.0
                 } else {
-                    92.0 * (-t * 3.1).exp() + 26.0
+                    70.0 * (-t * 3.1).exp() + 26.0
                 };
                 self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
                 let sub_env = (-t * if large { 1.45 } else { 2.15 }).exp() * (t / 0.008).min(1.0);
                 let sub_raw = (self.phase_a * TAU).sin()
                     + 0.28 * (self.phase_a * TAU * 2.0).sin() * (-t * 4.0).exp();
-                let sub = (sub_raw * 1.35).tanh() * sub_env * if large { 0.82 } else { 0.72 };
+                let sub = (sub_raw * 1.35).tanh() * sub_env * if large { 0.95 } else { 0.70 };
 
                 // 3. Stereo 2-pole lowpass rolling rumble roar (billowing plasma & shockwave)
                 let nl = self.white();
@@ -257,7 +314,7 @@ impl ProceduralSfxSound {
                 let cut = if large {
                     580.0 * (-t * 1.55).exp() + 62.0
                 } else {
-                    720.0 * (-t * 2.25).exp() + 75.0
+                    920.0 * (-t * 2.25).exp() + 75.0
                 };
                 let alpha = (dt_f * cut * TAU).min(0.85);
                 self.lp_state += (nl - self.lp_state) * alpha;
@@ -266,10 +323,11 @@ impl ProceduralSfxSound {
                 self.lp_state2_r += (self.lp_state_r - self.lp_state2_r) * (alpha * 0.96);
 
                 let rumble_env =
-                    (-t * if large { 1.15 } else { 1.75 }).exp() * (t / 0.014).min(1.0);
+                    (-t * if large { 0.85 } else { 1.50 }).exp() * (t / 0.014).min(1.0);
                 let billow_l = 0.80 + 0.20 * (t * (if large { 4.2 } else { 5.8 }) * TAU).sin();
                 let billow_r =
                     0.80 + 0.20 * (t * (if large { 3.7 } else { 5.1 }) * TAU + 1.1).sin();
+                let rumble_mix = if large { 0.20 } else { 0.85 };
 
                 // 4. Secondary hull-rending crackle / debris pops in stereo
                 let crackle_env = (-t * if large { 2.4 } else { 3.5 }).exp()
@@ -277,123 +335,124 @@ impl ProceduralSfxSound {
                 let crackle_l = (nl - self.lp_state) * crackle_env * 0.22;
                 let crackle_r = (nr - self.lp_state_r) * crackle_env * 0.22;
 
-                let crack_l = nl * crack_env * 0.50;
-                let crack_r = nr * crack_env * 0.50;
+                let crack_mix = if large { 0.15 } else { 0.35 };
+                let crack_l = nl * crack_env * crack_mix;
+                let crack_r = nr * crack_env * crack_mix;
 
+                let exp_gain = if large { 1.00 } else { 0.85 };
                 let left = (sub
                     + punch
                     + crack_l
-                    + self.lp_state2 * 1.95 * rumble_env * billow_l
+                    + self.lp_state2 * rumble_mix * rumble_env * billow_l
                     + crackle_l)
                     * tail_fade
-                    * 0.85;
+                    * exp_gain;
                 let right = (sub
                     + punch
                     + crack_r
-                    + self.lp_state2_r * 1.95 * rumble_env * billow_r
+                    + self.lp_state2_r * rumble_mix * rumble_env * billow_r
                     + crackle_r)
                     * tail_fade
-                    * 0.85;
+                    * exp_gain;
 
-                return Frame::new((left * self.volume).tanh(), (right * self.volume).tanh());
+                return self.apply_bus(left, right, dt_f);
             }
             SfxKind::WeaponLaser => {
-                // Crisp energy beam / pulse laser: fast FM chirp + harmonic shimmer
-                let env = (-t * 14.0).exp() * (t / 0.002).min(1.0);
-                let hz = 1320.0 * (-t * 22.0).exp() + 310.0;
+                // Snappy energy beam / pulse laser: bright FM chirp + crisp air crackle
+                let env = (-t * 7.0).exp() * (t / 0.002).min(1.0);
+                let hz = 1920.0 * (-t * 23.0).exp() + 450.0;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + hz * 1.995 * dt_f) % 1.0;
                 let core = (self.phase_a * TAU).sin() * 0.65 + (self.phase_b * TAU).sin() * 0.30;
-                let air = self.white() * (-t * 28.0).exp() * 0.25;
-                (core + air) * env * 0.42
+                let air = self.white() * (-t * 28.0).exp() * 0.46;
+                (core + air) * env * 0.36
             }
             SfxKind::WeaponCannon => {
-                // Punchy autocannon / kinetic bark: breech snap + low-mid thump + filtered blast
-                let env = (-t * 20.0).exp() * (t / 0.0015).min(1.0);
-                let hz = 185.0 * (-t * 32.0).exp() + 56.0;
+                // Deep autocannon / kinetic boom: heavy low-mid thump + dark filtered blast
+                let env = (-t * 10.0).exp() * (t / 0.0015).min(1.0);
+                let hz = 85.0 * (-t * 32.0).exp() + 67.0;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 let n = self.white();
-                let cut = 1400.0 * (-t * 18.0).exp() + 220.0;
+                let cut = 450.0 * (-t * 18.0).exp() + 220.0;
                 self.lp_state += (n - self.lp_state) * (dt_f * cut * TAU).min(0.85);
                 let thump = (self.phase_a * TAU).sin() * 0.70;
-                let snap = n * (-t * 75.0).exp() * 0.50;
-                (thump + self.lp_state * 0.95 + snap) * env * 0.55
+                let snap = n * (-t * 75.0).exp() * 0.10;
+                (thump + self.lp_state * 0.75 + snap) * env * 0.55
             }
             SfxKind::WeaponPlasma => {
-                // Weighty plasma bolt: resonant downward sweep + gritty overdriven sizzle
-                let env = (-t * 10.5).exp() * (t / 0.004).min(1.0);
-                let hz = 520.0 * (-t * 14.0).exp() + 115.0;
+                // Weighty plasma bolt: deep resonant sweep + dark overdriven sizzle
+                let env = (-t * 7.5).exp() * (t / 0.004).min(1.0);
+                let hz = 410.0 * (-t * 14.0).exp() + 65.0;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + (hz * 0.5) * dt_f) % 1.0;
                 let n = self.white();
-                self.lp_state += (n - self.lp_state) * (dt_f * 900.0 * TAU).min(0.85);
+                self.lp_state += (n - self.lp_state) * (dt_f * 400.0 * TAU).min(0.85);
                 let tone =
-                    ((self.phase_a * TAU).sin() * 0.75 + (self.phase_b * TAU).sin() * 0.45).tanh();
-                (tone + self.lp_state * 0.45) * env * 0.52
+                    ((self.phase_a * TAU).sin() * 0.75 + (self.phase_b * TAU).sin() * 0.60).tanh();
+                (tone + self.lp_state * 0.70) * env * 0.38
             }
             SfxKind::WeaponRailgun => {
-                // Hyper-velocity electromagnetic crack: supersonic snap + metallic ring + sub-kick
-                let env = (-t * 8.5).exp() * (t / 0.001).min(1.0);
-                let sub_hz = 125.0 * (-t * 16.0).exp() + 34.0;
-                let ring_hz = 1780.0 * (-t * 11.0).exp() + 410.0;
+                // Heavy EM railgun punch: dominant sub-kick + controlled crack & ring
+                let env = (-t * 10.5).exp() * (t / 0.001).min(1.0);
+                let sub_hz = 90.0 * (-t * 16.0).exp() + 34.0;
+                let ring_hz = 820.0 * (-t * 11.0).exp() + 410.0;
                 self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + ring_hz * dt_f) % 1.0;
                 let n = self.white();
-                let crack = n * (-t * 48.0).exp() * 0.85;
-                let kick = (self.phase_a * TAU).sin() * (-t * 10.0).exp() * 0.75;
-                let ring = (self.phase_b * TAU).sin() * (-t * 14.0).exp() * 0.35;
-                (crack + kick + ring) * env * 0.62
+                let crack = n * (-t * 48.0).exp() * 0.15;
+                let kick = (self.phase_a * TAU).sin() * (-t * 10.0).exp() * 1.20;
+                let ring = (self.phase_b * TAU).sin() * (-t * 14.0).exp() * 0.15;
+                (crack + kick + ring) * env * 0.64
             }
             SfxKind::WeaponMissile => {
-                // Missile/torpedo launch: pneumatic tube thump + filtered rocket exhaust whoosh
+                // Missile/torpedo launch: solid tube thump + longer dark rocket exhaust whoosh
                 let atk = (t / 0.035).min(1.0);
-                let tail = (-t * 5.2).exp();
-                let thump_hz = 110.0 * (-t * 24.0).exp() + 42.0;
+                let tail = (-t * 3.8).exp();
+                let thump_hz = 140.0 * (-t * 24.0).exp() + 42.0;
                 self.phase_a = (self.phase_a + thump_hz * dt_f) % 1.0;
                 let n = self.white();
-                let cut = 480.0 + 1650.0 * (t / 0.14).min(1.0) * (-t * 3.5).exp();
+                let cut = 480.0 + 850.0 * (t / 0.14).min(1.0) * (-t * 3.5).exp();
                 let alpha = (dt_f * cut * TAU).min(0.85);
                 self.lp_state += (n - self.lp_state) * alpha;
                 self.lp_state2 += (self.lp_state - self.lp_state2) * alpha;
-                let thump = (self.phase_a * TAU).sin() * (-t * 22.0).exp() * 0.55;
-                (thump + self.lp_state2 * 1.45 * atk * tail) * 0.55
+                let thump = (self.phase_a * TAU).sin() * (-t * 22.0).exp() * 0.60;
+                (thump + self.lp_state2 * 1.55 * atk * tail) * 0.52
             }
             SfxKind::WarpCharge => {
-                // Smooth sci-fi warp spool-up: rising harmonic fifth + shimmering air swell
+                // Deep sci-fi warp spool-up: low harmonic fifth + airy swell
                 let fade_out = (1.0 - ((norm - 0.82) / 0.18).clamp(0.0, 1.0)).powi(2);
                 let env = (t / 0.18).min(1.0) * fade_out;
-                let hz = 108.0 + 225.0 * norm * norm;
+                let hz = 70.0 + 90.0 * norm * norm;
                 self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + hz * 1.5 * dt_f) % 1.0;
                 let n = self.white();
                 self.lp_state +=
                     (n - self.lp_state) * (dt_f * (320.0 + 950.0 * norm) * TAU).min(0.85);
-                let chord = (self.phase_a * TAU).sin() * 0.55 + (self.phase_b * TAU).sin() * 0.30;
-                (chord + self.lp_state * 0.35) * env * 0.48
+                let chord = (self.phase_a * TAU).sin() * 0.55 + (self.phase_b * TAU).sin() * 0.52;
+                (chord + self.lp_state * 0.78) * env * 0.24
             }
             SfxKind::WarpEngage => {
-                // Cinematic warp engagement: resonant whoosh + deep sub-drop + stereo shimmer
+                // Cinematic warp engagement: deep resonant sub-drop + subtle stereo air
                 let tail_fade = (1.0 - ((norm - 0.72) / 0.28).clamp(0.0, 1.0)).powi(2);
-                let sub_hz = 138.0 * (-t * 4.2).exp() + 34.0;
+                let sub_hz = 74.0 * (-t * 4.2).exp() + 34.0;
                 self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
                 self.phase_b = (self.phase_b + (sub_hz * 2.0) * dt_f) % 1.0;
                 let nl = self.white();
                 let nr = self.white_r();
-                let cut = 1800.0 * (-t * 3.8).exp() + 180.0;
+                let cut = 2800.0 * (-t * 3.8).exp() + 180.0;
                 let alpha = (dt_f * cut * TAU).min(0.85);
                 self.lp_state += (nl - self.lp_state) * alpha;
                 self.lp_state_r += (nr - self.lp_state_r) * (alpha * 0.94);
-                let sub = (self.phase_a * TAU).sin() * (-t * 2.8).exp() * 0.72
+                let sub = (self.phase_a * TAU).sin() * (-t * 2.8).exp() * 1.15
                     + (self.phase_b * TAU).sin() * (-t * 5.0).exp() * 0.25;
                 let whoosh_env = (-t * 2.6).exp() * (t / 0.015).min(1.0);
-                let left = (sub + self.lp_state * 0.90 * whoosh_env) * tail_fade * 0.68;
-                let right = (sub + self.lp_state_r * 0.90 * whoosh_env) * tail_fade * 0.68;
-                return Frame::new((left * self.volume).tanh(), (right * self.volume).tanh());
+                let left = (sub + self.lp_state * 0.10 * whoosh_env) * tail_fade * 0.68;
+                let right = (sub + self.lp_state_r * 0.10 * whoosh_env) * tail_fade * 0.68;
+                return self.apply_bus(left, right, dt_f);
             }
         };
 
-        let out = (sig * self.volume).tanh();
-        Frame::new(out, out)
+        self.apply_bus(sig, sig, dt_f)
     }
 }
 
@@ -436,7 +495,7 @@ mod tests {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);
             let mut peak = 0.0_f32;
-            for _ in 0..44_100 * 4 {
+            for _ in 0..44_100 * 5 {
                 let f = sfx.process_sample(dt);
                 assert!(f.left.is_finite() && f.right.is_finite());
                 peak = peak.max(f.left.abs()).max(f.right.abs());

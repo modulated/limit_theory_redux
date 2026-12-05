@@ -69,7 +69,7 @@ void main() {
 
     // Bright magnetic plasma filaments (ridged turbulence along current shears)
     float ridgeRaw = 1.0 - abs(fbm4(Pr * 2.6 + warp1 * 0.55 - vec3(tFlow * 0.5, 0.0, tFlow * 0.35), 5.0));
-    float filaments = pow(clamp(ridgeRaw, 0.0, 1.0), 3.2);
+    float filaments = pow(max(clamp(ridgeRaw, 0.0, 1.0), 1e-4), 3.2);
 
     // Shimmering high-frequency photosphere granulation
     float shimmerPhase = time * 0.32;
@@ -79,7 +79,7 @@ void main() {
     float granules = clamp(0.5 + 0.35 * granA + 0.20 * granB, 0.0, 1.0);
 
     // Blend with sun surface texture advected by the solar currents
-    float u = atan(Pr.z, Pr.x) / TAU + 0.5;
+    float u = ((abs(Pr.x) + abs(Pr.z)) > 1e-5 ? atan(Pr.z, Pr.x) : 0.0) / TAU + 0.5;
     float v = asin(clamp(Pr.y, -1.0, 1.0)) / PI + 0.5;
     vec2 warpedUV = vec2(u + warp1.x * 0.045, clamp(v + warp1.y * 0.035, 0.02, 0.98));
     vec3 texSample = texture(sunTex, warpedUV).rgb;
@@ -104,7 +104,9 @@ void main() {
     plasma += hotCol * flareBoost;
 
     // Subtle inner limb darkening + fierce blazing HDR coronal Fresnel rim
-    float NdotV = max(0.0, dot(N, V));
+    // Clamp strictly inside (0, 1) so pow(NdotV, 0.45) and pow(1.0 - NdotV, 2.8)
+    // can never evaluate pow(<= 0.0, frac) -> NaN and poison the bloom blur passes.
+    float NdotV = clamp(dot(N, V), 1e-4, 1.0 - 1e-4);
     float innerLimb = 0.48 + 0.52 * pow(NdotV, 0.45);
     float coronaRim = pow(1.0 - NdotV, 2.8) * (1.2 + 0.45 * filaments + 0.25 * shimmer);
     vec3 coronaColor = mix(starTint * vec3(1.4, 0.75, 0.25), vec3(1.5, 1.35, 1.05), 0.45);
@@ -112,8 +114,9 @@ void main() {
     // Living solar pulse
     float pulse = 1.0 + 0.03 * sin(time * 0.85) + 0.02 * sin(time * 2.1);
 
-    // Strong HDR emission so bloom radiates genuine stellar magnitude
+    // Strong HDR emission so bloom radiates genuine stellar magnitude (capped for RGBA16F safety)
     vec3 finalColor = (plasma * innerLimb + coronaColor * coronaRim * 2.4) * starTemp * pulse * 3.8;
+    finalColor = clamp(finalColor, vec3(0.0), vec3(64.0));
 
     setAlbedo(finalColor);
     setAlpha(1.0);

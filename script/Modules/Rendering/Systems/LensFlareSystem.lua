@@ -79,7 +79,9 @@ function LensFlareSystem:drawAt(worldPos, opts)
         return
     end
 
-    -- Geometric occlusion: check if any occluder disc covers the light's screen position
+    -- Geometric occlusion: smoothly attenuate if an occluder disc grazes or covers
+    -- the light's screen position (avoids hard 1-frame pop/flicker at planetary limbs).
+    local occlusionVisibility = 1.0
     local lightDir = rel:normalize()
     for _, entry in ipairs(opts.occluders or {}) do
         local entTransform = entry.entity:get(PhysicsComponents.Transform)
@@ -92,12 +94,19 @@ function LensFlareSystem:drawAt(worldPos, opts)
             if entDist > 10 and entDist < dist then
                 local entDir = toCam:normalize()
                 local dotProduct = lightDir.x * entDir.x + lightDir.y * entDir.y + lightDir.z * entDir.z
-                if dotProduct > 0.99 then
+                if dotProduct > 0.95 then
                     local entScale = entTransform:getScale() or 0
                     local angularRadius = entScale / math.max(1, entDist)
-                    local angularSep = math.acos(Math.Clamp(dotProduct, -1, 1))
-                    if angularSep < angularRadius then
-                        return -- light is behind this object
+                    if angularRadius > 0 then
+                        local angularSep = math.acos(Math.Clamp(dotProduct, -1, 1))
+                        local innerR = angularRadius * 0.94
+                        local outerR = angularRadius * 1.08
+                        if angularSep <= innerR then
+                            return -- light is fully behind this object
+                        elseif angularSep < outerR then
+                            local t = (angularSep - innerR) / (outerR - innerR)
+                            occlusionVisibility = math.min(occlusionVisibility, t * t * (3.0 - 2.0 * t))
+                        end
                     end
                 end
             end
@@ -120,7 +129,7 @@ function LensFlareSystem:drawAt(worldPos, opts)
     local lookAtFactor = Math.Clamp(1.0 - screenCenterDist * 1.45, 0.18, 1.0)
     lookAtFactor = lookAtFactor * lookAtFactor
 
-    local intensity = lookAtFactor * distFactor * 2.2
+    local intensity = lookAtFactor * distFactor * 2.2 * occlusionVisibility
 
     -- Fade at screen edges
     local edgeFade = Math.Clamp(1.0 - math.max(

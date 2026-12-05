@@ -33,9 +33,9 @@ void main () {
   }
 
   else if (mat == Material_Metal) {
-    float NdotV = max(0.001, dot(N, -V));
+    float NdotV = clamp(dot(N, -V), 0.001, 1.0);
     float r = clamp(rough, 0.18, 0.98);
-    float fresnel = pow(1.0 - NdotV, 4.0) * (1.0 - r * 0.60);
+    float fresnel = pow(max(1.0 - NdotV, 1e-4), 4.0) * (1.0 - r * 0.60);
     vec3 envDiff = linear(textureLod(irMap, N, 8.0).xyz);
     vec3 envSpec = linear(textureLod(irMap, R, roughnessToLOD(r)).xyz);
     // Weathered hull plates rely on soft hemisphere irradiance (never chrome);

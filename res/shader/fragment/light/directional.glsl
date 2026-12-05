@@ -39,7 +39,7 @@ void main () {
     float NdotL = max(0.0, dot(N, L));
     float NdotV = max(0.001, dot(N, V));
     float NdotH = max(0.0, dot(N, H));
-    float VdotH = max(0.0, dot(V, H));
+    float VdotH = clamp(dot(V, H), 0.0, 1.0);
 
     float r = clamp(rough, 0.18, 0.96);
     float a = r * r;
@@ -48,7 +48,7 @@ void main () {
     float D = a2 / max(3.14159265 * denom * denom, 0.0003);
     float k = (r + 1.0) * (r + 1.0) * 0.125;
     float G = (NdotL / (NdotL * (1.0 - k) + k)) * (NdotV / (NdotV * (1.0 - k) + k));
-    float F = mix(0.32, 1.0, pow(1.0 - VdotH, 5.0));
+    float F = mix(0.32, 1.0, pow(max(1.0 - VdotH, 1e-4), 5.0));
     float spec = min((D * G * F) / max(4.0 * NdotL * NdotV, 0.001), 3.6);
 
     float diffScale = mix(0.66, 0.94, r);

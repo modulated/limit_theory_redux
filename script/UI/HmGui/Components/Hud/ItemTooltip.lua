@@ -124,16 +124,17 @@ function ItemTooltip.renderTextWithLinks(text, fontName, size, baseColor)
 end
 
 local function estimateHeight(data)
-    local h = 76 -- header + padding + footer
-    h = h + #data.stats * 19
-    if data.ability then h = h + 38 end
-    if data.description then h = h + 42 end
-    return math.max(110, h)
+    local h = 92 -- header + dividers + padding + footer + safety margin
+    h = h + #data.stats * 21
+    if data.ability then h = h + 42 end
+    if data.description and #data.description > 0 then h = h + 48 end
+    return math.max(120, h)
 end
 
---- Render the floating Meridian Hybrid item tooltip near the mouse cursor if
---- any `[Item]` link or item row was hovered this frame. Call once per frame
---- at the end of the active gameplay/station UI view.
+--- Render the floating Meridian Hybrid item tooltip right beside the mouse cursor
+--- if any `[Item]` link or item row was hovered this frame. Uses `beginLayerAtPos`
+--- so positioning is in exact window pixels (never drifted by parent layout or scale)
+--- and clamps strictly inside all four window edges.
 function ItemTooltip.renderOverlay()
     local target = hoveredItem
     hoveredItem = nil
@@ -143,29 +144,37 @@ function ItemTooltip.renderOverlay()
     if not data then return end
 
     local style = data.style
-    local winW, winH = Window:width(), Window:height()
+    local win = Window:size()
+    local winW, winH = win.x, win.y
     local s = math.max(0.75, math.min(1.25, winH / 1080)) * (GameState and GameState.ui and GameState.ui.hudScale or 1)
     local mp = Input:mouse():position()
     local mx, my = mp.x, mp.y
 
     local cardW = CARD_W * s
     local cardH = estimateHeight(data) * s
-    local pad = 16
-    local x = mx + pad
-    local y = my + pad
-    if x + cardW > winW - 10 then x = mx - cardW - pad end
-    if y + cardH > winH - 10 then y = my - cardH - pad end
-    x = math.max(8, math.min(winW - cardW - 8, x))
-    y = math.max(8, math.min(winH - cardH - 8, y))
+    local margin = 8
+    local gapX = 12
 
-    Gui:beginStackContainer()
-    Gui:setFixedSize(winW, winH)
-    Gui:setClipping(false)
+    -- Place closely to the right of the cursor and vertically aligned with it;
+    -- flip to the left if it would overflow the right edge, and clamp strictly
+    -- inside all four window bounds so it can never go off-screen.
+    local x = mx + gapX
+    if x + cardW > winW - margin then
+        x = mx - cardW - gapX
+    end
+    local y = my - 6
+    if y + cardH > winH - margin then
+        y = winH - cardH - margin
+    end
+    x = math.max(margin, math.min(winW - cardW - margin, x))
+    y = math.max(margin, math.min(winH - cardH - margin, y))
 
-    -- Positioned tooltip card with 3 px tier left accent stripe
+    Gui:beginLayerAtPos(Vec2f(x, y))
+
+    -- Tooltip card with 3 px tier left accent stripe
     Gui:beginHorizontalContainer()
     Gui:setScale(s)
-    Gui:setPosition(x, y)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setBackgroundColor(CARD_BG)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(CARD_BORDER)
@@ -277,7 +286,7 @@ function ItemTooltip.renderOverlay()
     Gui:endContainer() -- body
     Gui:endContainer() -- content col
     Gui:endContainer() -- card
-    Gui:endContainer() -- screen overlay
+    Gui:endLayer()     -- screen overlay
 end
 
 return ItemTooltip
