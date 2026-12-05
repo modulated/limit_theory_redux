@@ -26,9 +26,9 @@ function MainMenu:onInput()
         local lastView = MainMenu:getLastView()
         local currentView = MainMenu:getCurrentView()
 
-        if lastView and lastView ~= currentView and currentView.name ~= "Main" then --todo: maybe introduce view hierarchies?
+        if lastView and currentView and lastView ~= currentView and currentView.name ~= "Main" then --todo: maybe introduce view hierarchies?
             MainMenu:setView(lastView.name)
-        elseif lastView and lastView ~= currentView and currentView.name == "Main" then
+        elseif lastView and currentView and lastView ~= currentView and currentView.name == "Main" then
             MainMenu:setView("Background")
         end
     end

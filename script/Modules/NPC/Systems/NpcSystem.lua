@@ -569,9 +569,15 @@ function NpcSystem:spawn(role, position, seed, overrides)
     local ok, result = pcall(function()
         local record = { faction = faction, role = role }
         if stats.gunship then
-            local recipeStats = {}
-            for k, v in pairs(stats) do recipeStats[k] = v end
-            recipeStats.role = role
+            ---@type GunshipStats
+            local recipeStats = {
+                maxHealth = stats.maxHealth,
+                maxShield = stats.maxShield,
+                shieldRegen = stats.shieldRegen,
+                sizeClass = stats.sizeClass,
+                archetype = stats.archetype,
+                role = role,
+            }
             local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, recipeStats), {
                 constructManager = game.constructManager,
                 shipConfig = {

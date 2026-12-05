@@ -153,6 +153,52 @@ def check_preload_limits() -> None:
         )
 
 
+# --------------------------------------------------------------------------- suppressions
+
+# Hand-written engine Lua the scripts are typed against: held to the same rule.
+SUPPRESSION_EXTRA_DIRS = ("engine/lib/phx/script/ffi_ext", "engine/lib/phx/script/meta_manual")
+# A finding is fixed, not hidden: no checker is told to look away, and no value is
+# typed `any` to get past one. A cast to a real type (`--[[@as Engine]]` on an
+# ffi.cast) states a fact the checker cannot see, and stays allowed.
+SUPPRESSION_PATTERNS = (
+    (re.compile(r"---@diagnostic\b"), "a `---@diagnostic` directive hides LuaLS findings: fix them"),
+    (re.compile(r"@as\s+any\b"), "`@as any` turns type checking off for a value: give it its real type"),
+    (re.compile(r"---@(?:type|cast\s+\w+)\s+any(?:\[\])?\s*$"),
+     "a value typed `any` is not checked: give it its real type"),
+    (re.compile(r"--\s*luacheck\s*:"), "an inline `luacheck:` directive hides luacheck findings: fix them"),
+)
+
+
+def suppression_files() -> list[Path]:
+    files = list_script_lua_files()
+    for extra in SUPPRESSION_EXTRA_DIRS:
+        files.extend((REPO_ROOT / extra).rglob("*.lua"))
+    return sorted(files)
+
+
+def find_suppressions(rel_path: str, text: str) -> list[Diagnostic]:
+    """Every line of `text` that tells a checker to look away."""
+    found: list[Diagnostic] = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        for pattern, message in SUPPRESSION_PATTERNS:
+            match = pattern.search(line)
+            if match:
+                found.append(Diagnostic("suppression", rel_path, number, match.start() + 1, "error",
+                                        "suppression", message))
+                break
+    return found
+
+
+def check_suppressions(target_set: set[str] | None) -> list[Diagnostic]:
+    found: list[Diagnostic] = []
+    for path in suppression_files():
+        rel = normalize_rel_path(path)
+        if target_set is not None and rel not in target_set:
+            continue
+        found.extend(find_suppressions(rel, path.read_text(encoding="utf-8", errors="replace")))
+    return found
+
+
 # --------------------------------------------------------------------------- luacheck
 
 
@@ -419,12 +465,13 @@ def write_step_summary(
     luacheck_diags: list[Diagnostic],
     luals_diags: list[Diagnostic],
     failures: list[str],
+    suppression_diags: list[Diagnostic] = (),
 ) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
         return
 
-    all_diags = luacheck_diags + luals_diags
+    all_diags = luacheck_diags + luals_diags + list(suppression_diags)
     errors = sum(1 for d in all_diags if d.severity == "error")
     warnings = len(all_diags) - errors
     scope_desc = f"{len(target_files)} changed Lua file(s)" if target_files is not None else "all files in `script/`"
@@ -435,6 +482,7 @@ def write_step_summary(
         f"- **Scope:** {scope_desc} (`--mode {mode}`)",
         f"- **luacheck:** {len(luacheck_diags)} issue(s)",
         f"- **lua-language-server:** {len(luals_diags)} issue(s)",
+        f"- **suppressions:** {len(suppression_diags)}",
         f"- **Total:** {errors} error(s), {warnings} warning(s)",
         "",
     ]
@@ -554,12 +602,19 @@ def main() -> int:
                 failures.append(f"lua-language-server: {e}")
                 print(f"lua-language-server did not complete: {e}", file=sys.stderr)
 
-    all_diags = sorted(luacheck_diags + luals_diags, key=lambda d: (d.file, d.line, d.col, d.tool))
+    print("\n=== suppressions ===")
+    suppression_diags = check_suppressions(target_set)
+    for d in suppression_diags:
+        print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+    print(f"found {len(suppression_diags)} suppression(s).")
+
+    all_diags = sorted(luacheck_diags + luals_diags + suppression_diags,
+                       key=lambda d: (d.file, d.line, d.col, d.tool))
     emit_annotations(all_diags)
     for failure in failures:
         if os.environ.get("GITHUB_ACTIONS") == "true":
             print(f"::error title=Lua check did not complete::{escape_gh_message(failure)}")
-    write_step_summary(args.mode, target_files, luacheck_diags, luals_diags, failures)
+    write_step_summary(args.mode, target_files, luacheck_diags, luals_diags, failures, suppression_diags)
 
     if failures:
         print(f"\nLua static analysis could NOT COMPLETE ({len(failures)} tool failure(s)).", file=sys.stderr)

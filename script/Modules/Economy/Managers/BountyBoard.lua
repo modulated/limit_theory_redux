@@ -63,7 +63,9 @@ function BountyBoard.tierColor(index)
     return TIER_COLORS[math.max(1, math.min(#TIER_COLORS, index or 1))]
 end
 
+---@type RNG|nil
 local rng = nil
+---@return RNG
 local function random()
     rng = rng or RNG.FromTime()
     return rng
@@ -507,7 +509,7 @@ end
 
 --- What a target of a tier leaves in its wreck: Mk II fittings.
 ---@param tierIndex integer
----@param roll table|nil an RNG
+---@param roll RNG|nil
 ---@return table[] { id, units } items
 function BountyBoard.rollPrizes(tierIndex, roll)
     roll = roll or random()

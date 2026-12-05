@@ -9,6 +9,7 @@ neither tool installed: python3 tools/ci/test_lua_check.py
 from __future__ import annotations
 
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -134,6 +135,113 @@ class Helpers(unittest.TestCase):
     def test_preload_limits_hold_for_this_tree(self):
         lc.check_preload_limits()
 
+
+ENGINE_SCRIPT = lc.REPO_ROOT / "engine" / "lib" / "phx" / "script"
+# Structs whose LuaLS class must list exactly the cdef's fields
+FFI_STRUCTS = (
+    "Vertex", "Collision", "ShapeCastResult", "TriangleTest", "InstanceData",
+    "IntersectSphereProfiling", "Time", "RayCastResult", "Box3d", "Box3f", "Box3i",
+)
+
+
+def cdef_fields() -> dict[str, set[str]]:
+    text = (ENGINE_SCRIPT / "libphx.lua").read_text()
+    structs = {}
+    for name, body in re.findall(r"typedef struct (\w+) \{(.*?)\} \1;", text, re.S):
+        structs[name] = set(re.findall(r"(\w+)\s*(?:\[\d+\])?\s*;", body))
+    return structs
+
+
+def meta_fields() -> dict[str, set[str]]:
+    """Data fields (not methods) of each class in meta_manual, parents included."""
+    fields, parents, current = {}, {}, None
+    for path in sorted((ENGINE_SCRIPT / "meta_manual").glob("*.lua")):
+        for line in path.read_text().splitlines():
+            m = re.match(r"---@class ([\w.]+)(?:\s*:\s*(\w+))?", line)
+            if m:
+                current = m.group(1)
+                fields.setdefault(current, set())
+                if m.group(2):
+                    parents[current] = m.group(2)
+                continue
+            m = re.match(r"---@field (?:public )?(\w+) (\S+)", line)
+            if m and current and not m.group(2).startswith("fun("):
+                fields[current].add(m.group(1))
+            elif not line.startswith("---@field"):
+                current = None
+    resolved = {}
+    for name in fields:
+        own, cls = set(), name
+        while cls:
+            own |= fields.get(cls, set())
+            cls = parents.get(cls)
+        resolved[name] = own
+    return resolved
+
+
+class FfiStructAnnotations(unittest.TestCase):
+    def test_struct_fields_match_cdefs(self):
+        cdefs, meta = cdef_fields(), meta_fields()
+        for name in FFI_STRUCTS:
+            with self.subTest(struct=name):
+                self.assertIn(name, cdefs, "no cdef in libphx.lua")
+                self.assertIn(name, meta, "no ---@class in meta_manual")
+                self.assertEqual(meta[name], cdefs[name])
+
+
+
+class Suppressions(unittest.TestCase):
+    def found(self, text):
+        return [(d.line, d.col) for d in lc.find_suppressions("script/X.lua", text)]
+
+    def test_flags_each_way_of_looking_away(self):
+        text = "\n".join([
+            "---@diagnostic disable-next-line: need-check-nil",
+            "local a = b ---@diagnostic disable-line: undefined-field",
+            "local c = d --[[@as any]]",
+            "---@type any",
+            "---@type any[]",
+            "---@cast e any",
+            "local f = g -- luacheck: ignore",
+        ])
+        self.assertEqual([line for line, _ in self.found(text)], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(self.found("local c = d --[[@as any]]"), [(1, 17)])
+
+    def test_allows_real_types_and_prose(self):
+        text = "\n".join([
+            "Engine = ffi.cast('Engine*', engine) --[[@as Engine]]",
+            "---@type any_thing",
+            "---@type table<string, any>",
+            "---@param value any what to print",
+            "-- this mentions a diagnostic and luacheck in passing",
+        ])
+        self.assertEqual(self.found(text), [])
+
+    def test_tree_has_none(self):
+        self.assertEqual(lc.check_suppressions(None), [])
+
+
+class VectorStubs(unittest.TestCase):
+    """A `self` in a base class's field resolves to the base, so every vector
+    type repeats its base's `self`-typed methods with its own type."""
+
+    def test_each_vector_type_has_its_base_methods(self):
+        text = (lc.REPO_ROOT / "engine/lib/phx/script/meta_manual/MathTypes.lua").read_text()
+        blocks = re.split(r"\n(?=---@class )", text)
+        bases, subs = {}, {}
+        for block in blocks:
+            head = re.match(r"---@class (\w+)(?:\s*:\s*(\w+))?", block)
+            if not head:
+                continue
+            fields = set(re.findall(r"^---@field public (\w+) fun\([^\n]*\bself\b", block, re.M))
+            if head.group(1).endswith("Base"):
+                bases[head.group(1)] = fields
+            elif head.group(2):
+                subs[head.group(1)] = (head.group(2), set(re.findall(r"^---@field public (\w+)", block, re.M)))
+        self.assertTrue(bases)
+        for name, (base, fields) in subs.items():
+            with self.subTest(type=name):
+                self.assertEqual(bases.get(base, set()) - fields, set())
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

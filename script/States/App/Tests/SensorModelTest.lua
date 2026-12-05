@@ -146,7 +146,11 @@ local function check(ok, fmt, ...)
 end
 
 -- Reference values have three significant figures; "0.00" is exactly zero.
+---@param actual number|nil nil (nothing computed) is never close
+---@param reference number|nil nil (a reference that is not a number) never is either
+---@return boolean
 local function close(actual, reference)
+    if actual == nil or reference == nil then return false end
     if reference == 0 then return math.abs(actual) < 1e-12 end
     return math.abs(actual - reference) <= 0.006 * math.abs(reference)
 end

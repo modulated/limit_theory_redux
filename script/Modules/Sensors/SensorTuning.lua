@@ -36,7 +36,18 @@ SensorTuning.dials = {
     { key = "ownMw", name = "OWN", min = 1, max = 2000, log = true, format = SensorText.power },
 }
 
+---@param x number
+---@param lo number
+---@param hi number
+---@return number
 local function clamp(x, lo, hi) return math.min(hi, math.max(lo, x)) end
+
+--- A slider dial's range (a toggle has none).
+---@param spec SensorDialSpec
+---@return number lo, number hi
+local function range(spec)
+    return assert(spec.min, spec.key .. " has no minimum"), assert(spec.max, spec.key .. " has no maximum")
+end
 
 --- A dial's value one step up (`direction` 1) or down (-1), within its range;
 --- a toggle flips.
@@ -46,10 +57,11 @@ local function clamp(x, lo, hi) return math.min(hi, math.max(lo, x)) end
 ---@return any
 function SensorTuning.step(spec, value, direction)
     if spec.toggle then return not value end
+    local lo, hi = range(spec)
     if spec.log then
-        return clamp(value * 10 ^ (direction / LOG_STEPS), spec.min, spec.max)
+        return clamp(value * 10 ^ (direction / LOG_STEPS), lo, hi)
     end
-    return clamp(value + direction * spec.step, spec.min, spec.max)
+    return clamp(value + direction * assert(spec.step, spec.key .. " has no step"), lo, hi)
 end
 
 --- Where a value sits along its dial's slider, 0 to 1 (a toggle: 0 or 1).
@@ -58,10 +70,11 @@ end
 ---@return number
 function SensorTuning.position(spec, value)
     if spec.toggle then return value and 1 or 0 end
+    local lo, hi = range(spec)
     if spec.log then
-        return clamp(math.log(value / spec.min) / math.log(spec.max / spec.min), 0, 1)
+        return clamp(math.log(value / lo) / math.log(hi / lo), 0, 1)
     end
-    return clamp((value - spec.min) / (spec.max - spec.min), 0, 1)
+    return clamp((value - lo) / (hi - lo), 0, 1)
 end
 
 --- Where a positive number sits on a log bar from 10^lo to 10^hi, 0 to 1.

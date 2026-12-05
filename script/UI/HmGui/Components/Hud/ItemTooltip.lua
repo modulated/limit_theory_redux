@@ -24,7 +24,7 @@ local ABIL_TEXT   = Color(0.76, 0.92, 1.00, 1.00)
 local CARD_W = 296
 local INNER_W = CARD_W - 26
 
----@type any
+---@type ItemRef|nil
 local hoveredItem = nil
 
 --- Register an item (ItemDefinition, id, fitting, or name) as hovered for this
@@ -256,6 +256,10 @@ local function layout(data, style)
 end
 
 --- Lines of text, one under the other.
+---@param lines string[]
+---@param fontName string
+---@param size number
+---@param color Color
 local function textLines(lines, fontName, size, color)
     Gui:beginVerticalContainer()
     Gui:setSpacing(0)
@@ -394,24 +398,26 @@ function ItemTooltip.renderOverlay()
     end
 
     -- Active ability callout
-    if L.ability then
+    local ability = L.ability
+    if ability then
         Gui:beginStackContainer()
         Gui:setFixedWidth(INNER_W)
         Gui:setPadding(7, 5)
         Gui:setBackgroundColor(ABIL_BG)
         Gui:setBorderWidth(1)
         Gui:setBorderColor(ABIL_BORDER)
-        textLines(L.ability, ABIL_FONT, 11, ABIL_TEXT)
+        textLines(ability, ABIL_FONT, 11, ABIL_TEXT)
         Gui:endContainer()
     end
 
     -- Description
-    if L.description then
+    local description = L.description
+    if description then
         Gui:beginStackContainer()
         Gui:setFixedSize(INNER_W, 1)
         Gui:setBackgroundColor(RULE_COL)
         Gui:endContainer()
-        textLines(L.description, SMALL_FONT, SMALL_SIZE, DESC_COL)
+        textLines(description, SMALL_FONT, SMALL_SIZE, DESC_COL)
     end
 
     -- Footer: Origin + Mass / Base Value

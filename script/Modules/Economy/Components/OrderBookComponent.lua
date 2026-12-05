@@ -34,7 +34,7 @@ end)
 ---@field id? integer
 ---@field side string "buy" or "sell"
 ---@field itemId integer
----@field price integer credits a unit
+---@field price integer|nil credits a unit; nil for a market order, which never rests in a book
 ---@field units integer units still wanted or offered
 ---@field owner string "station" or "player"
 ---@field placedAt number the game clock when it was placed

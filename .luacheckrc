@@ -28,38 +28,30 @@ ignore = {
 }
 
 -- Files that intentionally extend standard library tables or define global aliases
-files["script/Core/LuaExtensions/**/*.lua"] = {
-    ignore = { "111", "121", "122", "142" },
+-- Files that define the globals and stdlib extensions the rest of the scripts read
+-- (declared read-only below): each may set what it defines, and nothing else.
+files["script/Core/LuaExtensions/IOEx.lua"] = {
+    globals = { io = { fields = { "abspath", "exists", "isdir", "islink", "listdir", "listdirex", "mkdir" } } },
 }
+files["script/Core/LuaExtensions/TableEx.lua"] = {
+    globals = { table = { fields = { "clear", "tostring", "equal", "removeValue", "copy", "toSet", "contains" } } },
+}
+files["script/Core/LuaExtensions/ToString.lua"] = { globals = { "_tostring", "tostring" } }
+files["script/Core/LuaExtensions/TypeEx.lua"] = { globals = { "rawtype", "typeName" } }
 files["script/Config/Aliases.lua"] = {
-    ignore = { "111", "121" },
+    globals = { "insert", "remove", "format", "join", "printf", "trace", "traceFn" },
 }
-files["script/Core/Util/Clone.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/Util/Iterator.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/Util/TableLengthMetamethod.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/Util/ToKey.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/CFFI/Ref.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/Events/OldEvent.lua"] = {
-    ignore = { "111", "121" },
-}
-files["script/Core/Events/EventListener.lua"] = {
-    ignore = { "111", "121" },
-}
+files["script/Core/Util/Clone.lua"] = { globals = { "ShallowClone", "DeepClone" } }
+files["script/Core/Util/Iterator.lua"] = { globals = { "Iterator", "IteratorIndexed" } }
+files["script/Core/Util/TableLengthMetamethod.lua"] = { globals = { "SetLengthMetamethod" } }
+files["script/Core/Util/ToKey.lua"] = { globals = { "ptrToKey", "guidToKey" } }
+files["script/Core/CFFI/Ref.lua"] = { globals = { "IncRef", "Deref", "DecRef" } }
+files["script/Core/Events/EventListener.lua"] = { globals = { "OnEvent", "SendEvent" } }
 files["script/Core/Structures/Class.lua"] = {
-    ignore = { "111", "121" },
+    globals = { "Class", "Subclass", "classOf", "isInstance", "isPlainTable" },
 }
 files["script/Core/Util/RequireAll.lua"] = {
-    ignore = { "111", "121", "143" },
+    globals = { "requireAll", "requireAllGenerated", "collectAllLuaFiles" },
 }
 files["script/States/App/**/Workers/*.lua"] = {
     globals = { "Run" },

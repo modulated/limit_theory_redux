@@ -426,7 +426,7 @@ end
 ---WeaponSystem callback: a beam weapon fired.
 ---@param mount table
 ---@param solution table
----@param weapon table
+---@param weapon WeaponDefinition
 ---@param shotSerial integer
 function WeaponBattery:spawnBeam(mount, solution, weapon, shotSerial)
     assert(weapon.effect.kind == Enums.Weapon.Effect.Beam,
@@ -477,7 +477,7 @@ end
 ---WeaponSystem callback: a projectile weapon fired.
 ---@param mount table
 ---@param solution table
----@param weapon table
+---@param weapon WeaponDefinition
 ---@param shotSerial integer
 function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
     local sourcePosition = mount.body:getPos()

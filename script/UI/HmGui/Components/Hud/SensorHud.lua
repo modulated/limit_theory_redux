@@ -74,12 +74,12 @@ local HologramStyle = require("UI.HmGui.Styles.HologramStyle")
 ---@field isFocused fun(self: UIComponentSensorHud): boolean whether the radar is focused (or on its way)
 
 ---@class UIComponentSensorHudConstructor
----@field visible boolean|(fun(): boolean)|nil
----@field scale number|(fun(): number)|nil sizes relative to 1080p; default window height / 1080
----@field focusKey string|nil the focus key's name, shown on the button beside the radar; nil: no button
----@field radarOffsetY number|nil
----@field focusedRadarOffsetY number|nil
----@field showTargetPanel boolean|nil
+---@field visible? boolean|(fun(): boolean)
+---@field scale? number|(fun(): number) sizes relative to 1080p; default window height / 1080
+---@field focusKey? string the focus key's name, shown on the button beside the radar; nil: no button
+---@field radarOffsetY? number
+---@field focusedRadarOffsetY? number
+---@field showTargetPanel? boolean
 
 local DEG = math.pi / 180
 
@@ -441,10 +441,11 @@ end
 
 ---@param _ table
 ---@param args UIComponentSensorHudConstructor
----@return UIComponentSensorHud|nil
+---@return UIComponentSensorHud
 local function new(_, args)
-    if not args then return end
+    assert(args, "SensorHud needs its arguments")
 
+    ---@class UIComponentSensorHud
     local hud = {}
     hud.state = UICore.ComponentState {
         visible = args.visible,
@@ -633,6 +634,13 @@ local function new(_, args)
         local function font(size) return Cache.Font(FONT, math.max(FONT_MIN, math.floor(size * s + 0.5))) end
 
         --- Text with a dark halo, its baseline at y; align "left", "right" or "center".
+        ---@param str string
+        ---@param x number
+        ---@param y number
+        ---@param size number
+        ---@param c number[] { r, g, b }
+        ---@param alpha number
+        ---@param align "left"|"right"|"center"
         local function text(str, x, y, size, c, alpha, align)
             local w, h = 700 * s, size * 1.6 * s
             local left = X(x)
@@ -1254,6 +1262,9 @@ local function new(_, args)
     return hud
 end
 
-UIComponent.SensorHud = setmetatable({ style = STYLE }, { __call = new })
+---@class UIComponentSensorHudFactory
+---@overload fun(args: UIComponentSensorHudConstructor): UIComponentSensorHud
+local Factory = setmetatable({ style = STYLE }, { __call = new })
+UIComponent.SensorHud = Factory
 
 return UIComponent.SensorHud

@@ -39,8 +39,8 @@ for _, entry in ipairs(file.item) do
     items[#items + 1] = ItemDefinition {
         id = math.floor(id),
         name = assert(name),
-        mass = assert(f:num("mass", 0)),
-        startEquilibriumPrice = f:num("price", 0, true),
+        mass = f:num("mass", 0),
+        startEquilibriumPrice = f:optNum("price", 0),
     }
 end
 

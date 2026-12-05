@@ -3,7 +3,7 @@
 ---ordinal. The key both deduplicates catalog lookups and seeds the
 ---generator's RNG stream (RNG.FromStr(canonicalKey)), which is what makes
 ---generation reproducible.
----@class ProceduralContentIdentity
+---@class ProceduralContentIdentity: ProceduralContentRef
 ---@field domain string
 ---@field generatorId string
 ---@field generatorVersion integer
@@ -13,12 +13,27 @@
 ---@field canonicalKey string
 local ProceduralContentIdentity = {}
 
+--- What names a piece of procedural content: its canonical key (a full
+--- identity is one; so is a weapon's `weaponRef`).
+---@class ProceduralContentRef
+---@field kind? integer Enums.Weapon.IdentityKind, on a weapon's ref
+---@field canonicalKey string
+
 local function requireNonEmptyString(value, label)
     assert(type(value) == "string" and #value > 0, label .. " must be a non-empty string")
     return value
 end
 
----@param args table
+---@class ProceduralContentIdentityArgs
+---@field domain string
+---@field generatorId string
+---@field generatorVersion integer
+---@field universeSeed any
+---@field contentSeed any
+---@field ordinal? integer default 0
+---@field canonicalKey? string default: built from the rest
+
+---@param args ProceduralContentIdentityArgs
 ---@return ProceduralContentIdentity
 function ProceduralContentIdentity.new(args)
     assert(type(args) == "table")
@@ -59,7 +74,15 @@ end
 ---@return ProceduralContentIdentity
 function ProceduralContentIdentity.copy(ref)
     assert(type(ref) == "table" and ref.canonicalKey)
-    return ProceduralContentIdentity.new(ref)
+    return ProceduralContentIdentity.new({
+        domain = ref.domain,
+        generatorId = ref.generatorId,
+        generatorVersion = ref.generatorVersion,
+        universeSeed = ref.universeSeed,
+        contentSeed = ref.contentSeed,
+        ordinal = ref.ordinal,
+        canonicalKey = ref.canonicalKey,
+    })
 end
 
 return ProceduralContentIdentity

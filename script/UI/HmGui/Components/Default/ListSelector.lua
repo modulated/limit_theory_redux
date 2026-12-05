@@ -1,11 +1,13 @@
-local ListSelector = {}
-ListSelector.__index = ListSelector
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentListSelectorFactory
+---@overload fun(args: UIComponentListSelectorConstructor): UIComponentListSelector
+local ListSelector = setmetatable({}, meta)
+ListSelector.__index = ListSelector
 
 ---@class UIComponentListSelector: UIComponent
 ---@field visible boolean
@@ -16,10 +18,10 @@ local meta = {
 ---@field width number
 ---@field height number
 ---@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|{ paddingX: 0, paddingY: 0 }
----@field margin { marginX: number, marginY: number }|{ marginX: 0, marginY: 0 }
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default}
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center}
+---@field padding { [1]: number, [2]: number }
+---@field margin { [1]: number, [2]: number }
+---@field align UIAlign
+---@field textAlign UIAlign
 ---@field font UIComponentFont
 ---@field color UIComponentListSelectorColors
 ---@field sound SFXObject|nil
@@ -28,23 +30,23 @@ local meta = {
 ---@field render fun(self: UIComponentListSelector) renders the list selector
 
 ---@class UIComponentListSelectorConstructor
----@field visible boolean
----@field lastIndex number|nil
----@field selectedIndex number|nil
----@field selections table
----@field layoutType GuiLayoutType|nil
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|nil
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|nil
----@field font UIComponentFont
----@field color UIComponentListSelectorColors
----@field sound SFXObject|nil
----@field renderItem fun(self: UIComponentListSelector, selectedIndex: number)
----@field callback fun(selectedIndex: number)
+---@field visible? boolean|(fun(): boolean)
+---@field lastIndex? integer
+---@field selectedIndex? integer the item selected at the start
+---@field selections? table|(fun(): table)
+---@field layoutType? GuiLayoutType|(fun(): GuiLayoutType)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign)
+---@field textAlign? UIAlign|(fun(): UIAlign)
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field color? UIComponentListSelectorColors
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field renderItem? fun(self: UIComponentListSelector, selectedIndex: number)
+---@field callback? fun(selectedIndex: number)
 
 ---@class UIComponentListSelectorColors
 ---@field text Color|nil
@@ -55,18 +57,16 @@ local meta = {
 -- Component draws vertical or horizontal elements using `renderItem` function and
 -- allows to select one of them using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentListSelectorConstructor
----@return UIComponentListSelector|nil
+---@return UIComponentListSelector
 function ListSelector.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "ListSelector needs its arguments")
 
+    ---@class UIComponentListSelector
     local newListSelector = {
-        selectionChanged = false
+        selectionChanged = false,
+        lastIndex = args.lastIndex,
     }
     newListSelector.state = UICore.ComponentState {
-        lastIndex = args.lastIndex,
-        selectedIndex = args.selectedIndex,
         selections = args.selections or {},
         visible = args.visible,
         layoutType = args.layoutType or GuiLayoutType.Vertical,
@@ -128,21 +128,21 @@ function ListSelector.new(_, args)
             -- highlight elements depending on if it selected, hovered over or not
             if isMouseOver then
                 Gui:setBackgroundColor(self.state.color().highlight)
-            elseif self.state.selectedIndex == i and self.state.color().selected then
+            elseif self.selectedIndex == i and self.state.color().selected then
                 Gui:setBackgroundColor(self.state.color().selected)
             else
                 Gui:setBackgroundColor(self.state.color().background)
             end
 
-            if not self.state.lastIndex then
-                self.state.lastIndex = self.state.selectedIndex
+            if not self.lastIndex then
+                self.lastIndex = self.selectedIndex
             end
 
             -- save selection if it was clicked
             local elementClicked = isMouseOver and Input:mouse():isPressed(MouseControl.Left)
             if elementClicked then
-                self.selectionChanged = self.state.selectedIndex ~= i
-                self.state.selectedIndex = i
+                self.selectionChanged = self.selectedIndex ~= i
+                self.selectedIndex = i
             end
         end
 
@@ -154,7 +154,7 @@ function ListSelector.new(_, args)
             end
 
             if self.state.callback then
-                self.state.callback(self.state.selectedIndex)
+                self.state.callback(self.selectedIndex)
             end
         end
     end
@@ -162,10 +162,7 @@ function ListSelector.new(_, args)
     return newListSelector
 end
 
-setmetatable(ListSelector, meta)
-
 -- Add to global UIComponent table
----@type UIComponentListSelectorConstructor
 UIComponent.ListSelector = ListSelector
 
 return ListSelector

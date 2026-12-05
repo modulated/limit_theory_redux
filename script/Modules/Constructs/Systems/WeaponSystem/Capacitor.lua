@@ -25,6 +25,8 @@ local function ensureBankId(bank, declarationIndex)
     return bank.id
 end
 
+---@param capacitor table
+---@return table<string, table>
 local function getReservationLedger(capacitor)
     capacitor.weaponReservationScopes = capacitor.weaponReservationScopes or {}
     return capacitor.weaponReservationScopes
@@ -53,6 +55,9 @@ local function reservationStorageKey(requestId, ownerKey)
     }, ":")
 end
 
+---@param capacitor table
+---@param storageKey string
+---@param reservation table
 local function setReservation(capacitor, storageKey, reservation)
     getReservationLedger(capacitor)[storageKey] = reservation
     if capacitor.setReservation then
@@ -60,6 +65,9 @@ local function setReservation(capacitor, storageKey, reservation)
     end
 end
 
+---@param capacitor table
+---@param storageKey string
+---@return table|nil the reservation removed
 local function removeReservation(capacitor, storageKey)
     local ledger = getReservationLedger(capacitor)
     local reservation = ledger[storageKey]
@@ -318,7 +326,7 @@ function WeaponSystem:reserveFirePlan(mode, plan, weaponByMount, capacitor, requ
     end
     assert(normalizedOwnerKey,
         "capacitor reservations require a non-empty owner key")
-    local storageKey = reservationStorageKey(requestId, normalizedOwnerKey)
+    local storageKey = assert(reservationStorageKey(requestId, normalizedOwnerKey))
 
     local banks = getCapacitorBanks(capacitor) or {}
     local ledger = getReservationLedger(capacitor)

@@ -69,6 +69,7 @@ function FittingDefinition.new(args)
     assert(args.itemName, "fitting '" .. args.name .. "' needs the item it is")
     assert(args.slot == FittingDefinition.Slot.Weapon or args.slot == FittingDefinition.Slot.Module,
         "fitting '" .. args.name .. "' needs a slot of 'weapon' or 'module'")
+    ---@class FittingDefinition
     local self = setmetatable({}, FittingDefinition --[[@as table]])
     self.id = args.id
     self.displayName = args.displayName or args.name

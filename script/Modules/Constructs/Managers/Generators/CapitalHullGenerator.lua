@@ -245,7 +245,7 @@ end
 
 ---@param seed integer
 ---@param recipe table|nil
----@return table {mesh, meshes, generator, sockets, engines}
+---@return GeneratedShipGeometry
 function CapitalHullGenerator:generate(seed, recipe)
     assert(seed ~= nil, "capital hull generation requires a seed")
     recipe = recipe or {}

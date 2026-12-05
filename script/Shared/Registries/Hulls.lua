@@ -14,13 +14,13 @@ Hulls.byItem = {}
 ---@private
 Hulls.all = {}
 
----@class HullDefinition
+--- A hull as `HullDefs.lua` writes it.
+---@class HullSpec
 ---@field id integer
 ---@field name string the lookup key, the plain letters of the name
----@field displayName string
+---@field displayName? string the name shown (the spec's `name` if not given)
 ---@field description string
 ---@field item ItemDefinition the hull itself, as a good
----@field itemId integer
 ---@field moduleSlots integer
 ---@field class string size class: "S", "M", "L" or "C" (what modules it takes)
 ---@field scale number how big the generated hull is
@@ -28,8 +28,13 @@ Hulls.all = {}
 ---@field capacitor table { maxCharge, chargeRate }
 ---@field sockets table[] the mirrored weapon socket pairs the hull carries
 
+--- A registered hull.
+---@class HullDefinition: HullSpec
+---@field displayName string
+---@field itemId integer
+
 --- Register a hull.
----@param def table
+---@param def HullSpec
 ---@return HullDefinition
 function Hulls:add(def)
     assert(type(def.id) == "number" and def.id > 0,
@@ -40,6 +45,7 @@ function Hulls:add(def)
         "hull '" .. tostring(def.name) .. "' has no weapon sockets")
     assert(({ S = true, M = true, L = true, C = true })[def.class],
         "hull '" .. tostring(def.name) .. "' needs a class: S, M, L or C")
+    ---@cast def HullDefinition
     def.displayName = def.displayName or def.name
     def.name = (def.name:gsub("[^%w]", ""))
     def.itemId = def.item.id

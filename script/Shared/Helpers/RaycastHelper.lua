@@ -1,7 +1,7 @@
 ---Segment raycast wrapper over the physics world.
 ---Casts origin->target, skips ignored and NULL bodies by advancing past them
 ---(bounded by maxIgnoredHits), and returns a normalized hit record
----{position, normal, body, t, rayOrigin}. Used for line-of-sight and impact
+---(RaycastHit). Used for line-of-sight and impact
 ---checks.
 local ffi = require("ffi")
 
@@ -18,48 +18,24 @@ local function isNullBody(body)
     return body == nil or body == NULL_RIGID_BODY
 end
 
-local function readHitPosition(result)
-    if not result then
-        return nil
-    end
+---@class RaycastOptions
+---@field ignoreBody? RigidBody a body the ray goes through
+---@field ignoredBodies? RigidBody[] more of them
+---@field shouldIgnore? fun(body: RigidBody): boolean true: the ray goes through it
+---@field originEpsilon? number start this far along the ray
+---@field advanceEpsilon? number past an ignored hit, carry on from this far beyond it
+---@field maxIgnoredHits? integer give up after going through this many
 
-    local hasPosition, position = pcall(function()
-        return result.position
-    end)
-    if hasPosition and position then
-        return position
-    end
+---@class RaycastHit
+---@field body RigidBody
+---@field position Position where it hit
+---@field normal Vec3f the surface there
+---@field t number how far along the ray (0 to 1) from `rayOrigin`
+---@field rayOrigin Position where the ray that hit started
 
-    local hasCoordinates, px, py, pz = pcall(function()
-        return result.posx, result.posy, result.posz
-    end)
-    if hasCoordinates and px ~= nil and py ~= nil and pz ~= nil then
-        return Position(px, py, pz)
-    end
-    return nil
-end
-
-local function readHitNormal(result)
-    if not result then
-        return nil
-    end
-
-    local hasNormal, normal = pcall(function()
-        return result.normal
-    end)
-    if hasNormal and normal then
-        return normal
-    end
-
-    local hasCoordinates, nx, ny, nz = pcall(function()
-        return result.normx, result.normy, result.normz
-    end)
-    if hasCoordinates and nx ~= nil and ny ~= nil and nz ~= nil then
-        return Vec3f(nx, ny, nz)
-    end
-    return nil
-end
-
+---@param body RigidBody
+---@param options RaycastOptions
+---@return boolean
 local function isIgnoredBody(body, options)
     if options.ignoreBody and body == options.ignoreBody then
         return true
@@ -86,16 +62,19 @@ local function setRay(ray, origin, target)
     ray.dirz = target.z - origin.z
 end
 
+---@param result RayCastResult
+---@param rayOrigin Position
+---@return RaycastHit|nil
 local function makeHit(result, rayOrigin)
-    local body = result and result.body
-    if isNullBody(body) then
+    local body = result.body
+    if not body or isNullBody(body) then
         return nil
     end
 
     return {
         body = body,
-        position = readHitPosition(result),
-        normal = readHitNormal(result),
+        position = Position(result.posx, result.posy, result.posz),
+        normal = Vec3f(result.normx, result.normy, result.normz),
         t = result.t,
         rayOrigin = rayOrigin,
     }
@@ -104,8 +83,8 @@ end
 ---@param world Physics
 ---@param origin Position|Vec3f
 ---@param target Position|Vec3f
----@param options table|nil
----@return table|nil
+---@param options RaycastOptions|nil
+---@return RaycastHit|nil
 function RaycastHelper:castSegment(world, origin, target, options)
     assert(world and origin and target)
     options = options or {}
@@ -153,9 +132,6 @@ function RaycastHelper:castSegment(world, origin, target, options)
         end
 
         ignoredHits = ignoredHits + 1
-        if not hit.position then
-            return hit
-        end
 
         local nextOrigin = Position(
             hit.position.x + nx * advanceEpsilon,

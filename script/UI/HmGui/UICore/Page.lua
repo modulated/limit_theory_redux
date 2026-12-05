@@ -1,22 +1,26 @@
-local Page = {}
-Page.__index = Page
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIPageFactory
+---@overload fun(args: UIPageConstructor): UIPage
+local Page = setmetatable({}, meta)
+Page.__index = Page
+
 ---@class UIPage
 ---@field name string
----@field views string<UIView>
+---@field views table<string, UIView>
+---@field contents table<integer, UIComponent|UILayout|function> components, or functions that return one (built each frame)
 ---@field currentView UIView|nil
+---@field lastView UIView|nil
 ---@field addViewToPage fun(self: UIPage, view: UIView)
 ---@field setView fun(self: UIPage, viewName: string)
----@field getLastView fun(self: UIPage)
----@field getCurrentView fun(self: UIPage)
----@field getAvailableViews fun(self: UIPage)
----@field addContent fun(self, component: UIComponent)
+---@field getLastView fun(self: UIPage): UIView|nil
+---@field getCurrentView fun(self: UIPage): UIView|nil
+---@field getAvailableViews fun(self: UIPage): string[]
+---@field addContent fun(self: UIPage, component: UIComponent|UILayout|function)
 ---@field input fun(self: UIPage)
 ---@field update fun(self: UIPage, dt: integer)
 ---@field open fun(self: UIPage)
@@ -28,17 +32,16 @@ local meta = {
 
 ---@class UIPageConstructor
 ---@field name string
----@field views string<UIView>
----@field contents table<UIComponent|UILayout>
+---@field views? table<string, UIView>
+---@field contents? table<integer, UIComponent|UILayout|function>
 
 ---returns a page object
 ---@param args UIPageConstructor
----@return UIPage|nil
+---@return UIPage
 function Page.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Page needs its arguments")
 
+    ---@class UIPage
     local newPage = {}
     newPage.name = args.name
     newPage.views = args.views or {}
@@ -130,45 +133,7 @@ function Page.new(_, args)
             self:onUpdate(dt)
         end
 
-        if #self.contents > 1 then
-            for _, component in ipairs(self.contents) do
-                if type(component) == "function" then
-                    component = component() -- dynamic components
-                end
-
-                -- if component is set to not visible
-                if component.state.visible and not component.state.visible() then
-                    goto skip
-                end
-
-                -- if component is a window
-                if component.state.close and not component.state.close() then
-                    ---@cast component UIComponentWindow
-                    component.close = false
-                    component.visible = false
-                    goto skip
-                end
-                component:render()
-                ::skip::
-            end
-        else
-            local component = self.contents[1]
-            -- if component is set to not visible
-            if not component then
-                goto skip
-            end
-
-            if type(component) == "function" then
-                component = component() -- dynamic components
-            end
-
-            if component.state.visible and not component.state.visible() then
-                goto skip
-            end
-            self.contents[1]:render()
-        end
-
-        ::skip::
+        UICore.View.renderContents(self.contents)
 
         if self.currentView then
             self.currentView:update(dt)
@@ -178,10 +143,7 @@ function Page.new(_, args)
     return newPage
 end
 
-setmetatable(Page, meta)
-
 -- Add to global UICore table
----@type UIPageConstructor
 UICore.Page = Page
 
 return Page

@@ -31,7 +31,6 @@ GameState.render = {
     fullscreenExclusive = Config.render.general.fullscreenExclusive,
     gameWindow          = nil,
     gameView            = nil,
-    uiCanvas            = nil,
     resX                = Config.render.window.defaultResX,
     resY                = Config.render.window.defaultResY,
     presentMode         = Config.render.general.presentMode,
@@ -114,7 +113,6 @@ GameState.ui = {
 }
 
 GameState.player = {
-    humanPlayer          = nil,
     humanPlayerName      = "[Human Player Name]",
     humanPlayerShipName  = "[Human Player Ship Name]",
 

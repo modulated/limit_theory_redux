@@ -39,10 +39,15 @@ function Common.renderChildren(children, ctx)
     end
 end
 
----A widget table the views can hold: `render(self, ctx)`, and a `state` so a
----view can render it at its top level.
+---A main-menu widget, drawn inside its parent's `MenuContext`. Only a
+---`MenuScreen` goes at the top of a view (it makes the context for the rest).
+---@class MenuWidget
+---@field render fun(self: MenuWidget, ctx: MenuContext)
+
+---@param render fun(self: MenuWidget, ctx: MenuContext)
+---@return MenuWidget
 function Common.widget(render)
-    return { state = {}, render = render }
+    return { render = render }
 end
 
 return Common

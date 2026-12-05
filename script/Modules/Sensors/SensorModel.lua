@@ -103,10 +103,10 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field y number
 ---@field z number
 
----@class SensorObject
+--- What sensors can pick up of a thing, wherever it is.
+---@class SensorSignature
 ---@field kind string a key of `SensorModel.kinds`
 ---@field label string
----@field pos SensorVec|nil metres from the sensor
 ---@field radius number metres
 ---@field mw number|nil power draw, MW
 ---@field activity string|nil ships: idle, thrust, firing or cloak
@@ -124,6 +124,10 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field world table|nil a sensor's view: where it is in the world, game units
 ---@field seenAt table|nil a sensor's view: where it last had it as a contact, game units
 ---@field lastPos SensorVec|nil a sensor's view: that place relative to the sensor, metres
+
+--- A signature as one sensor sees it: placed relative to that sensor.
+---@class SensorObject: SensorSignature
+---@field pos SensorVec metres from the sensor
 
 ---@class SensorState
 ---@field dials SensorDials
@@ -177,21 +181,37 @@ end
 ---@param dials SensorDials
 ---@return SensorDials
 function SensorModel.copyDials(dials)
+    ---@class SensorDials
     local copy = {}
     for key, value in pairs(dials) do copy[key] = value end
     return copy
+end
+
+--- A view of an object with a position of its own: every other field reads
+--- through to `o` (which may itself be a view). Changing the view's `pos`
+--- leaves `o` as it is.
+---@param o SensorSignature
+---@param pos SensorVec
+---@return SensorObject
+function SensorModel.viewOf(o, pos)
+    local view = setmetatable({ pos = pos }, { __index = o })
+    ---@cast view SensorObject
+    return view
 end
 
 local function clamp(x, lo, hi)
     return math.min(hi, math.max(lo, x))
 end
 
+---@param v SensorVec
 local function length(v)
     return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 end
 
 --- The angle between two directions from the sensor, in radians. atan2 of
 --- the cross and dot products stays exact for small angles, where acos does not.
+---@param a SensorVec
+---@param b SensorVec
 local function angleBetween(a, b)
     local cx = a.y * b.z - a.z * b.y
     local cy = a.z * b.x - a.x * b.z
@@ -278,6 +298,7 @@ local OPEN = { em = 1, heat = 1, light = 1, by = "", blocked = false, background
 --- block light. Nebulae, debris fields, radiation belts, a rock next to the
 --- target and a planet behind it add background to its cell. Radiation belts
 --- cap everything at T1.
+---@param objects SensorObject[]
 local function buildEnvIndex(objects)
     local planets, asteroids, star = {}, {}, nil
     for i = 1, #objects do
@@ -543,13 +564,13 @@ end
 ---@return SensorResult
 function SensorModel.passiveTier(state, o, p)
     if p.surroundings.blocked then
-        return { tier = 0, why = "behind the planet", count = 1, passive = p }
+        return { tier = 0, why = "behind the planet", count = 1, passive = p, sensed = 0 }
     end
     local pulsed = (state.echoes[o] or 0) > 0
     if p.snr < 1 and not pulsed then
         local lost = p.backgroundFactor >= 1.5 and p.signal >= M.noise
         local why = lost and "lost in the background" or (p.surroundings.by ~= "" and p.surroundings.by or "too faint")
-        return { tier = 0, why = why, count = 1, passive = p }
+        return { tier = 0, why = why, count = 1, passive = p, sensed = 0 }
     end
     local how = p.snr >= 1 and p.via or "pulse echo"
     local tier, why = 1, how .. ", unresolved"
@@ -562,7 +583,7 @@ function SensorModel.passiveTier(state, o, p)
     if tier > p.surroundings.cap then
         tier, why = p.surroundings.cap, "radiation: only fuzzy"
     end
-    return { tier = tier, why = why, count = 1, passive = p }
+    return { tier = tier, why = why, count = 1, passive = p, sensed = tier }
 end
 
 --- Unresolved signals that fall in the same cell show as one blob, their
@@ -673,7 +694,7 @@ function SensorModel.ranges(state, o, dials)
     dials = dials or state.dials
     -- The object at distance d: its own pos, everything else read through from
     -- the object (which may itself read through from another table).
-    local probe = setmetatable({ pos = { x = 0, y = 0, z = 0 } }, { __index = o })
+    local probe = SensorModel.viewOf(o, { x = 0, y = 0, z = 0 })
     local function at(d)
         probe.pos.z = d
         return probe, SensorModel.passive(state, probe, dials, true)
@@ -708,7 +729,7 @@ end
 
 --- A ship heats up while thrusting, firing or cloaked, and cools down
 --- otherwise. Other kinds keep their heat.
----@param o SensorObject
+---@param o SensorSignature
 ---@param dt number seconds
 function SensorModel.stepObjectHeat(o, dt)
     if o.kind ~= "ship" then return end

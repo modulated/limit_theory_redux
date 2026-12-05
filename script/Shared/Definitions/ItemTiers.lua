@@ -94,9 +94,10 @@ ItemTiers.STYLES = {
 
 local Fittings = require("Shared.Registries.Fittings")
 
----@type table<string, table>|nil
+---@type table<string, ItemDefinition>|nil
 local nameIndex = nil
 
+---@return table<string, ItemDefinition>
 local function ensureNameIndex()
     if nameIndex then return nameIndex end
     nameIndex = {}
@@ -108,9 +109,13 @@ local function ensureNameIndex()
     return nameIndex
 end
 
+--- Anything that names an item: its definition, its id, its display name, or a
+--- table that carries one (`itemId`, or `item` as a definition or a name).
+---@alias ItemRef ItemDefinition|integer|string|{ itemId: integer }|{ item: ItemDefinition|string }
+
 --- Resolve an ItemDefinition, item id, fitting definition, or display name
 --- string to an ItemDefinition (or nil if unknown).
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@return ItemDefinition|nil
 function ItemTiers.resolveItem(itemOrId)
     if not itemOrId then return nil end
@@ -121,15 +126,17 @@ function ItemTiers.resolveItem(itemOrId)
         return Items:getByName(itemOrId) or ensureNameIndex()[string.lower(itemOrId)]
     elseif t == "table" then
         if itemOrId.id and itemOrId.displayName and itemOrId.group then
+            ---@cast itemOrId ItemDefinition
             return itemOrId
         end
         if itemOrId.itemId then
             return Items:getDefinition(itemOrId.itemId)
         end
-        if type(itemOrId.item) == "table" then
-            return ItemTiers.resolveItem(itemOrId.item)
-        elseif type(itemOrId.item) == "string" then
-            return Items:getByName(itemOrId.item) or ensureNameIndex()[string.lower(itemOrId.item)]
+        local item = itemOrId.item
+        if type(item) == "table" then
+            return ItemTiers.resolveItem(item)
+        elseif type(item) == "string" then
+            return Items:getByName(item) or ensureNameIndex()[string.lower(item)]
         end
     end
     return nil

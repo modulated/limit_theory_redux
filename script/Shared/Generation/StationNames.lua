@@ -128,7 +128,7 @@ end
 --- Guarantees uniqueness across indices `1..index` within the same system.
 ---@param system table|nil GalaxySystem { id, name, seed }
 ---@param index integer 1-based station index in the system
----@param opts table|nil { station = Entity, role = string, fallbackSeed = any }
+---@param opts table|nil { station = StationEntity, role = string, fallbackSeed = any }
 ---@return string
 function StationNames.forStation(system, index, opts)
     opts = opts or {}

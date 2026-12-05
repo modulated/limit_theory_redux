@@ -63,15 +63,15 @@ end
 -- Registry of all live materials for hot-reload (weak: never keeps one alive).
 local allMaterials = setmetatable({}, { __mode = "k" })
 
----@class Material
+---@class MaterialInstance
 ---@field type MaterialType
 ---@field handle Material       the Rust material (bind group, parameter slice, pipeline)
 ---@field blend BlendMode     the scene bucket it draws in
 ---@field perDraw fun(entity: Entity, user: ffi.cdata*)|nil   fills `drawUser` of each drawn mesh
 ---@field textures table<string, Tex1D|Tex2D|Tex3D|TexCube>   keeps the textures alive
 ---@field paramsPtr ffi.cdata*|nil  the typed `MaterialParams` struct
----@overload fun(self: Material, matType: MaterialType): Material class internal
----@overload fun(matType: MaterialType): Material class external
+---@overload fun(self: MaterialInstance, matType: MaterialType): MaterialInstance class internal
+---@overload fun(matType: MaterialType): MaterialInstance class external
 local Material = Class("Material", function(self, matType)
     local state = matType.state
     self.type = matType
@@ -117,7 +117,6 @@ end
 ---@param tex Tex1D|Tex2D|Tex3D|TexCube
 ---@param sampler integer|nil  default: the type's sampler for `name`, else by texture kind
 ---@param genMips boolean|nil
----@diagnostic disable-next-line: duplicate-set-field
 function Material:setTexture(name, tex, sampler, genMips)
     local spec = self.type.textures[name]
     sampler = sampler or (spec and spec.sampler) or defaultSampler(tex)
@@ -129,7 +128,6 @@ end
 --- Send the parameters to the GPU and recreate the bind group if a texture
 --- changed. One write; call it when something changed, never per draw, and not
 --- while a render pass is open.
----@diagnostic disable-next-line: duplicate-set-field
 function Material:commit()
     self.handle:commit()
 end

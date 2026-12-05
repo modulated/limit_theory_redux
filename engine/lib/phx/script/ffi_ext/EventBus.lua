@@ -41,11 +41,11 @@ end
 function onDef_EventBus_t(t, mt)
     -- TODO: should return a handler
     ---@class EventBus
-    ---@field register fun(self: EventBus, event: string, eventName: string, frameStage: FrameStage<integer>, rustPayload: boolean|nil)
-    ---@field subscribe fun(self: EventBus, event: string, ctxTable: table|nil, callback: function): integer
+    ---@field register fun(self: EventBus, event: Event|integer, eventName: string, frameStage: FrameStage<integer>, rustPayload: boolean|nil)
+    ---@field subscribe fun(self: EventBus, event: Event|integer, ctxTable: table|nil, callback: function): integer
     ---@field unsubscribe fun(self: EventBus, tunnelId: integer)
-    ---@field send fun(self: EventBus, event: string, ctxTable: table|nil, payload: Payload|number|boolean|string|nil)
-    ---@field dispatch fun(self: EventBus, event: string, payload: Payload|nil)
+    ---@field send fun(self: EventBus, event: Event|integer, ctxTable: table|nil, payload: Payload|number|boolean|string|nil)
+    ---@field dispatch fun(self: EventBus, event: Event|integer, payload: Payload|nil)
     ---@field nextEvent fun(self: EventBus): (EventData?, any?)
 
     mt.__index.register = function(self, event, eventName, frameStage, rustPayload)

@@ -1,11 +1,13 @@
-local RadioGroup = {}
-RadioGroup.__index = RadioGroup
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentRadioGroupFactory
+---@overload fun(args: UIComponentRadioGroupConstructor): UIComponentRadioGroup
+local RadioGroup = setmetatable({}, meta)
+RadioGroup.__index = RadioGroup
 
 ---@class UIComponentRadioGroup: UIComponent
 ---@field visible boolean
@@ -15,10 +17,10 @@ local meta = {
 ---@field width number
 ---@field height number
 ---@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|{ paddingX: 0, paddingY: 0 }
----@field margin { marginX: number, marginY: number }|{ marginX: 0, marginY: 0 }
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default}
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center}
+---@field padding { [1]: number, [2]: number }
+---@field margin { [1]: number, [2]: number }
+---@field align UIAlign
+---@field textAlign UIAlign
 ---@field font UIComponentFont
 ---@field color UIComponentRadioGroupColors
 ---@field sound SFXObject|nil
@@ -26,21 +28,21 @@ local meta = {
 ---@field render fun(self: UIComponentRadioGroup) renders the radio group
 
 ---@class UIComponentRadioGroupConstructor
----@field visible boolean
----@field lastIndex number|nil
----@field selectedIndex number|1
----@field selections table
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|nil
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|nil
----@field font UIComponentFont
----@field color UIComponentRadioGroupColors
----@field sound SFXObject|nil
----@field callback fun(selectedIndex: number)
+---@field visible? boolean|(fun(): boolean)
+---@field lastIndex? integer
+---@field selectedIndex? integer the item selected at the start
+---@field selections? table|(fun(): table)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign)
+---@field textAlign? UIAlign|(fun(): UIAlign)
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field color? UIComponentRadioGroupColors
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field callback? fun(selectedIndex: number)
 
 ---@class UIComponentRadioGroupColors
 ---@field text Color|nil
@@ -51,19 +53,17 @@ local meta = {
 -- Component draws vertically list of radio button elements and allows to select one of them
 -- using mouse. Index of the selected item is being sent into the `callback` function.
 ---@param args UIComponentRadioGroupConstructor
----@return UIComponentRadioGroup|nil
+---@return UIComponentRadioGroup
 function RadioGroup.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "RadioGroup needs its arguments")
 
+    ---@class UIComponentRadioGroup
     local newRadioGroup = {
-        selectionChanged = false
+        selectionChanged = false,
+        lastIndex = args.lastIndex,
     }
     newRadioGroup.state = UICore.ComponentState {
         visible = args.visible,
-        lastIndex = args.lastIndex,
-        selectedIndex = args.selectedIndex or 1,
         selections = args.selections or {},
         width = args.width,
         height = args.height,
@@ -118,15 +118,15 @@ function RadioGroup.new(_, args)
                 Gui:setBackgroundColor(self.state.color().background)
             end
 
-            if not self.state.lastIndex then
-                self.state.lastIndex = self.state.selectedIndex
+            if not self.lastIndex then
+                self.lastIndex = self.selectedIndex
             end
 
             -- save selection if it was clicked
             local triggered = isMouseOver and Input:mouse():isPressed(MouseControl.Left)
             if triggered then
-                self.selectionChanged = self.state.selectedIndex ~= i
-                self.state.selectedIndex = i
+                self.selectionChanged = self.selectedIndex ~= i
+                self.selectedIndex = i
             end
 
             -- radio button text
@@ -142,7 +142,7 @@ function RadioGroup.new(_, args)
             Gui:setVerticalAlignment(AlignVertical.Center)
             Gui:setBorderColor(self.state.color().clickArea.border)
 
-            if self.state.selectedIndex == i then
+            if self.selectedIndex == i then
                 Gui:setBackgroundColor(self.state.color().clickArea.checked)
             else
                 Gui:setBackgroundColor(self.state.color().clickArea.notChecked)
@@ -169,17 +169,14 @@ function RadioGroup.new(_, args)
                 self.state.sound():play(1.0)
             end
 
-            self.state.callback(self.state.selectedIndex)
+            self.state.callback(self.selectedIndex)
         end
     end
 
     return newRadioGroup
 end
 
-setmetatable(RadioGroup, meta)
-
 -- Add to global UIComponent table
----@type UIComponentRadioGroupConstructor
 UIComponent.RadioGroup = RadioGroup
 
 return RadioGroup

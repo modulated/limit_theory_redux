@@ -188,7 +188,8 @@ local function meshesOf(o)
 end
 
 local function attitudeOf(o, frame)
-    local rbCmp = frame and o.entity and o.entity:isValid() and o.entity:get(PhysicsComponents.RigidBody)
+    if not frame then return nil end
+    local rbCmp = o.entity and o.entity:isValid() and o.entity:get(PhysicsComponents.RigidBody)
     local rb = rbCmp and rbCmp:getRigidBody()
     if not rb then return nil end
     local q = rb:getRot()

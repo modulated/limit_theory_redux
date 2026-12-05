@@ -1,19 +1,14 @@
 local Component = require("Core.ECS.Component")
 
 ---@class SeedComponent: Component
+---@field package seed integer
 ---@overload fun(self: SeedComponent, seed: integer): SeedComponent subclass internal
 ---@overload fun(seed: integer): SeedComponent subclass external
 local SeedComponent = Subclass("SeedComponent", Component, function(self, seed)
     self:setComponentName("GenerationSeedComponent")
 
-    ---@diagnostic disable-next-line: invisible
-    self:init(seed)
-end)
-
----@private
-function SeedComponent:init(seed)
     self.seed = seed
-end
+end)
 
 ---@return integer
 function SeedComponent:getSeed()

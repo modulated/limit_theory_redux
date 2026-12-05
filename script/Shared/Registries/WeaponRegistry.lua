@@ -4,27 +4,9 @@
 ---presentation and DPS lookups used by the loadout and weapon systems.
 local ProceduralCatalog = require("Shared.Content.ProceduralCatalog")
 
----@class WeaponDefinition
----@field id integer
----@field name string
----@field category integer
----@field range number
----@field damage number
----@field damagePerSecond number|nil
----@field laserProfileId integer|nil
----@field laserProfile LaserProfileDefinition|nil
----@field cooldown number
----@field interShotGap number
----@field capacitorCost number
----@field turretScale number
----@field accuracy table
----@field tracking table
----@field firePolicy table
----@field capacityPolicy table
----@field ai table
----@field effect ProjectileDefinition|BeamDefinition
-
 ---@class WeaponRegistry
+---@field _definitions table<integer, WeaponDefinition>
+---@field _order integer[]
 local WeaponRegistry = {
     _definitions = {},
     _order = {},
@@ -51,13 +33,16 @@ function WeaponRegistry:new(id, definition)
 end
 
 ---@param weaponId integer|nil
----@param weaponRef table|nil
+---@param weaponRef ProceduralContentRef|nil
 ---@return WeaponDefinition|nil
 function WeaponRegistry:resolveIdentity(weaponId, weaponRef)
     if weaponRef and (weaponRef.kind == Enums.Weapon.IdentityKind.Procedural
             or weaponRef.canonicalKey)
     then
-        return ProceduralCatalog:resolve(weaponRef)
+        -- the catalog holds every kind of procedural content; a weapon ref names a weapon
+        local weapon = ProceduralCatalog:resolve(weaponRef)
+        ---@cast weapon WeaponDefinition|nil
+        return weapon
     end
     if weaponId ~= nil then
         return self:get(weaponId)

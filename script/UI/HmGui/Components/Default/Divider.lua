@@ -1,33 +1,34 @@
-local Divider = {}
-Divider.__index = Divider
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIComponentDividerFactory
+---@overload fun(args: UIComponentDividerConstructor): UIComponentDivider
+local Divider = setmetatable({}, meta)
+Divider.__index = Divider
+
 ---@class UIComponentDivider: UIComponent
 ---@field render fun(self: UIComponentDivider) renders the divider
 
 ---@class UIComponentDividerConstructor
----@field visible boolean|nil
----@field layoutType GuiLayoutType|nil Horizontal (a horizontal line, the default) or Vertical (a vertical line)
----@field thickness number|nil thickness of the line in pixels (default 1)
----@field length number|nil length of the line in pixels (default: the parent's full width, or height for a vertical line)
----@field color Color|nil colour of the line (default white at 25% opacity)
----@field margin table<number, number>|nil space around the line, `{ x, y }` or `{ left, top, right, bottom }`; a full-length line's margin is taken from its length
----@field align table<AlignHorizontal, AlignVertical>|nil
+---@field visible? boolean|(fun(): boolean)
+---@field layoutType? GuiLayoutType|(fun(): GuiLayoutType) Horizontal (a horizontal line, the default) or Vertical (a vertical line)
+---@field thickness? number|(fun(): number) thickness of the line in pixels (default 1)
+---@field length? number|(fun(): number) length of the line in pixels (default: the parent's full width, or height for a vertical line)
+---@field color? Color|(fun(): Color) colour of the line (default white at 25% opacity)
+---@field margin? table<number, number>|(fun(): table<number, number>) space around the line, `{ x, y }` or `{ left, top, right, bottom }`; a full-length line's margin is taken from its length
+---@field align? UIAlign|(fun(): UIAlign)
 
 ---returns a divider object: a straight line to separate parts of a UI, such as the groups
 ---of a table.
 ---@param args UIComponentDividerConstructor
----@return UIComponentDivider|nil
+---@return UIComponentDivider
 function Divider.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Divider needs its arguments")
 
+    ---@class UIComponentDivider
     local newDivider = {}
     newDivider.state = UICore.ComponentState {
         visible = args.visible,
@@ -71,10 +72,7 @@ function Divider.new(_, args)
     return newDivider
 end
 
-setmetatable(Divider, meta)
-
 -- Add to global UIComponent table
----@type UIComponentDividerConstructor
 UIComponent.Divider = Divider
 
 return Divider

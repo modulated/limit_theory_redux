@@ -6,7 +6,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 
 ---@class Meridian : Application
 ---@field public npcs any
----@field public galaxy table|nil
+---@field public galaxy Galaxy|nil the galaxy of the game being played
 ---@field public player any
 ---@field public playerShip Entity|nil
 ---@field public playerBattery table|nil
@@ -46,9 +46,8 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public overviewAvailable boolean|nil
 ---@field public confirmationShowing boolean|nil
 ---@field [string] any
----@type Meridian
----@diagnostic disable-next-line: assign-type-mismatch
-Meridian = require('States.Application')
+-- The game is the application object itself, with the methods below
+Meridian = require('States.Application') --[[@as Meridian]]
 
 -- Sound / persistence
 local SoundManager = require('Shared.Audio.SoundManager')
@@ -152,7 +151,6 @@ local function setMenuScale()
     GameState.render.zFar     = Config.gen.zFarBack
 end
 
----@diagnostic disable-next-line: duplicate-set-field
 function Meridian:onInit()
     -- Two actions on one key: said once, at start-up (Input/BindingConflicts)
     require("Input.BindingConflicts").report()

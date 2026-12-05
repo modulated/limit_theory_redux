@@ -871,7 +871,7 @@ these paths correctly. S11 replaced it (see the S11 notes).
   (`draw_block_matches_the_rust_struct` covers a vertex and a fragment user in the parity test).
 - `include/vertex.glsl` is split: `vertex_base.glsl` (attributes, varyings, `VS_BEGIN/VS_END`, `logDepth`),
   `vertex.glsl` (base plus the loose `mWorld`/`mWorldIT`, for the shaders that are not scene materials until S6) and
-  `vertex_scene.glsl` (base plus the draw block). `wvp.glsl` and `traveldrive.glsl` use `vertex_scene`.
+  `vertex_scene.glsl` (base plus the draw block). `wvp.glsl` uses `vertex_scene`.
   `fragment.glsl` no longer declares the loose `mWorldIT`, which no fragment shader read.
 - `scattering2.glsl` declared `rPlanet`/`rAtmo` (and the unused cloud samplers) as loose uniforms. They are now
   parameters of `atmosphereDefault(rd, ro, rPlanet, rAtmo)`, so the including shaders pass them from `drawScale.x`

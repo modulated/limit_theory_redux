@@ -7,6 +7,7 @@ local GeneralActions = require('Input.ActionBindings.GeneralActions')
 ---@class Application
 ---@field resX integer
 ---@field resY integer
+---@field lastUpdate TimeStamp when the frame's update started
 ---@field [string] any
 local Application = Class("Application", function(self) end)
 
@@ -169,7 +170,7 @@ function Application:onPreSim(_data) end
 function Application:onSim(_data) end
 function Application:onPostSim(_data) end
 
-function Application:onPreRender(data)
+function Application:onPreRender(_data)
     ShaderHotReload:update()
 
     -- Dashboard toggle requests are picked up here (same safe point as the
@@ -202,15 +203,6 @@ function Application:onPreRender(data)
 
     if self.timeScale ~= EventBus:getTimeScale() then
         EventBus:setTimeScale(self.timeScale)
-    end
-
-    local timeScaledDt = data:deltaTime()
-
-    local humanPlayer = GameState.player.humanPlayer --[[@as any]]
-    local uiCanvas = GameState.render.uiCanvas --[[@as any]]
-    if humanPlayer and humanPlayer:getRoot().update then
-        humanPlayer:getRoot():update(timeScaledDt)
-        uiCanvas:update(timeScaledDt)
     end
 
     do
@@ -496,10 +488,6 @@ function Application:handleAppInput()
         end
 
         if Input:isPressed(Bindings.ToggleHUD) then self:toggleHUD() end
-    end
-
-    if GameState.render.uiCanvas ~= nil then
-        (GameState.render.uiCanvas --[[@as any]]):input()
     end
 
     return false

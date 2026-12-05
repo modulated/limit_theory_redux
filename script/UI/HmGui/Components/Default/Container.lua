@@ -1,26 +1,29 @@
-local Container = {}
-Container.__index = Container
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIComponentContainerFactory
+---@overload fun(args: UIComponentContainerConstructor): UIComponentContainer
+local Container = setmetatable({}, meta)
+Container.__index = Container
+
 ---@class UIComponent
----@field render function|nil
+---@field state? UIComponentState the component's constructor arguments as getters (a few components, such as Spacer, have none)
+---@field render fun(self: UIComponent)
 
 ---@class UIComponentContainer: UIComponent
 ---@field visible boolean
----@field align table<AlignHorizontal, AlignVertical>
----@field childrenAlign table<AlignHorizontal, AlignVertical>
+---@field align UIAlign
+---@field childrenAlign UIAlign
 ---@field width number|string|nil `"fill"` (the default: the parent's width), `"fit"` (as wide as the contents), a number of pixels (fixed), or a percentage of the parent's width such as `"50%"`
 ---@field height number|string|nil the same for the height
 ---@field scale number|nil a UI scale for the container and everything in it (Gui:setScale): their sizes, paddings, margins and font sizes are design pixels, this many screen pixels each
 ---@field widthInLayout number
 ---@field heightInLayout number
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
+---@field padding { [1]: number, [2]: number }|nil
+---@field margin { [1]: number, [2]: number }|nil
 ---@field spacing number
 ---@field layoutType GuiLayoutType
 ---@field color UIComponentContainerColors
@@ -29,21 +32,21 @@ local meta = {
 ---@field showContainer boolean
 
 ---@class UIComponentContainerConstructor
----@field visible boolean|nil
----@field align table<AlignHorizontal, AlignVertical>
----@field childrenAlign table<AlignHorizontal, AlignVertical>
----@field width number|string|nil `"fill"` (the default: the parent's width), `"fit"` (as wide as the contents), a number of pixels (fixed), or a percentage of the parent's width such as `"50%"`
----@field height number|string|nil the same for the height
----@field scale number|nil a UI scale for the container and everything in it (Gui:setScale): their sizes, paddings, margins and font sizes are design pixels, this many screen pixels each
----@field widthInLayout number
----@field heightInLayout number
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field spacing number
----@field layoutType GuiLayoutType
----@field color UIComponentContainerColors
----@field contents table
----@field showContainer boolean
+---@field visible? boolean|(fun(): boolean)
+---@field align? UIAlign|(fun(): UIAlign)
+---@field childrenAlign? UIAlign|(fun(): UIAlign)
+---@field width? number|string|(fun(): number|string) `"fill"` (the default: the parent's width), `"fit"` (as wide as the contents), a number of pixels (fixed), or a percentage of the parent's width such as `"50%"`
+---@field height? number|string|(fun(): number|string) the same for the height
+---@field scale? number|(fun(): number) a UI scale for the container and everything in it (Gui:setScale): their sizes, paddings, margins and font sizes are design pixels, this many screen pixels each
+---@field widthInLayout? number|(fun(): number)
+---@field heightInLayout? number|(fun(): number)
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field spacing? number|(fun(): number)
+---@field layoutType? GuiLayoutType|(fun(): GuiLayoutType)
+---@field color? UIComponentContainerColors
+---@field contents table|(fun(): table)
+---@field showContainer? boolean|(fun(): boolean)
 
 ---@class UIComponentContainerColors
 ---@field background Color|nil
@@ -74,12 +77,11 @@ end
 
 ---returns a container object
 ---@param args UIComponentContainerConstructor
----@return UIComponentContainer|nil
+---@return UIComponentContainer
 function Container.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Container needs its arguments")
 
+    ---@class UIComponentContainer
     local newContainer = {}
     newContainer.state = UICore.ComponentState {
         visible = args.visible,
@@ -171,10 +173,7 @@ function Container.new(_, args)
     return newContainer
 end
 
-setmetatable(Container, meta)
-
 -- Add to global UIComponent table
----@type UIComponentContainerConstructor
 UIComponent.Container = Container
 
 return Container

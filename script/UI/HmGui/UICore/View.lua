@@ -1,23 +1,23 @@
-local View = {}
-View.__index = View
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIViewFactory
+---@overload fun(args: UIViewConstructor): UIView
+local View = setmetatable({}, meta)
+View.__index = View
+
 ---@class UIView
 ---@field name string
----@field contents table
----@field noDarken boolean|nil Opt out of the UIRouter scene-darken overlay
----@field windowCount integer
----@field addWindowToView fun(self: UIView, window: UIComponentWindow)
----@field addContent fun(self, component: UIComponent|UILayout|table)
+---@field contents table<integer, UIComponent|UILayout|function> components, or functions that return one (built each frame)
+---@field noDarken boolean Opt out of the UIRouter scene-darken overlay
+---@field addContent fun(self: UIView, component: UIComponent|UILayout|function)
 ---@field input fun(self: UIView)
 ---@field update fun(self: UIView, dt: integer)
----@field open? fun(self: UIView)
----@field close fun(self: UIView)
+---@field open fun(self: UIView, isPageOpen?: boolean)
+---@field close fun(self: UIView, isPageClose?: boolean)
 ---@field onInput fun(self: UIView)
 ---@field onUpdate fun(self: UIView, dt: integer)
 ---@field onViewClose fun(self: UIView, isPageClose: boolean)
@@ -25,33 +25,38 @@ local meta = {
 
 ---@class UIViewConstructor
 ---@field name string
----@field contents table
+---@field contents? table<integer, UIComponent|UILayout|function>
 ---@field noDarken? boolean
+
+--- Renders a view's or page's contents in order: a function entry is called
+--- for the component to draw this frame, and a component whose `visible`
+--- getter returns false is skipped.
+---@param contents table<integer, UIComponent|UILayout|function>
+function View.renderContents(contents)
+    for _, entry in ipairs(contents) do
+        local component = entry
+        if type(entry) == "function" then
+            component = entry() -- dynamic components
+        end
+        local state = component.state
+        if not (state and state.visible and not state.visible()) then
+            component:render()
+        end
+    end
+end
 
 ---returns a view object
 ---@param args UIViewConstructor
----@return UIView|nil
+---@return UIView
 function View.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "View needs its arguments")
 
+    ---@class UIView
     local newView = {}
     newView.name = args.name
     newView.contents = args.contents or {}
     newView.noDarken = args.noDarken == true
-    newView.windowCount = 0 -- 0 on init
 
-    newView.addWindowToView = function(self, window)
-        if not window then
-            Log.Error("window nil")
-        end
-
-        self.windowCount = self.windowCount + 1
-        -- assing window count as id
-        window.id = self.windowCount
-        self.contents[window.id] = window
-    end
 
     newView.addContent = function(self, component)
         if not component then
@@ -85,53 +90,13 @@ function View.new(_, args)
             self:onUpdate(dt)
         end
 
-        if #self.contents > 1 then
-            for _, component in ipairs(self.contents) do
-                if type(component) == "function" then
-                    component = component() -- dynamic components
-                end
-
-                -- if component is set to not visible
-                if component.state.visible and not component.state.visible() then
-                    goto skip
-                end
-
-                -- if component is a window
-                if component.state.close and not component.state.close() then
-                    ---@cast component UIComponentWindow
-                    component.close = false
-                    component.visible = false
-                    goto skip
-                end
-                component:render()
-                ::skip::
-            end
-        else
-            local component = self.contents[1]
-
-            if not component then
-                return
-            end
-
-            if type(component) == "function" then
-                component = component() -- dynamic components
-            end
-
-            -- if component is set to not visible
-            if component.state.visible and not component.state.visible() then
-                return
-            end
-            component:render()
-        end
+        View.renderContents(self.contents)
     end
 
     return newView
 end
 
-setmetatable(View, meta)
-
 -- Add to global UICore table
----@type UIViewConstructor
 UICore.View = View
 
 return View

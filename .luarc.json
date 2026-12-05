@@ -28,6 +28,8 @@
     ],
     "workspace.checkThirdParty": false,
     "type.castNumberToInteger": false,
+    "type.inferParamType": true,
+    "type.checkTableShape": true,
     "diagnostics.unusedLocalExclude": [
         "_*"
     ],

@@ -29,9 +29,9 @@ local MARKET_FILTERS = {
 --- column reads it out.
 ---@param W number
 ---@param H number
----@param samples table|nil oldest first; false where there was no price
+---@param samples (number|false)[]|nil oldest first; false where there was no price
 ---@param _at number|nil the time of the last sample
----@param color table
+---@param color Color
 local function priceChart(W, H, samples, _at, color)
     local cfgH = Config.game.priceHistory
     local axisW, footH = 76, 22

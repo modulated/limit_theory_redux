@@ -58,23 +58,29 @@ local function strokeTape()
     local radius = 0.5 * TAPE
     local px = function(degrees) return radius * math.rad(degrees) end
 
-    local function arc(args)
-        args.size = TAPE
-        args.fade = FADE
-        args.align = center
-        args.look = args.look or 'tapeHalo'
-        return UIComponent.Arc(args)
+    ---@alias TapeDash { [1]: number, [2]: number, [3]: number|nil }
+
+    ---@param a { thickness: number, start: number, sweep: number, color: Color, look?: string, dash?: TapeDash, roundCaps?: boolean, cornerRadius?: number }
+    local function arc(a)
+        return UIComponent.Arc {
+            size = TAPE, fade = FADE, align = center, look = a.look or 'tapeHalo',
+            thickness = a.thickness, start = a.start, sweep = a.sweep, color = a.color,
+            dash = a.dash, roundCaps = a.roundCaps, cornerRadius = a.cornerRadius,
+        }
     end
 
     --- Ticks `width` px wide across the tape every `every` degrees from
     --- `from` to `to`: the arc reaches a degree past both ends so the first
     --- and last ticks aren't cut, and the phase centres a tick on `from`.
-    local function ticks(from, to, every, width, args)
-        args.start = from - 1
-        args.sweep = to - from + 2
-        args.dash = { width, px(every) - width, 0.5 * width - px(1) }
-        args.cornerRadius = 2
-        return arc(args)
+    ---@param style { thickness: number, color: Color, look: string }
+    local function ticks(from, to, every, width, style)
+        return arc {
+            thickness = style.thickness, color = style.color, look = style.look,
+            start = from - 1,
+            sweep = to - from + 2,
+            dash = { width, px(every) - width, 0.5 * width - px(1) },
+            cornerRadius = 2,
+        }
     end
 
     return {

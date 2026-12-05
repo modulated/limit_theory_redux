@@ -14,6 +14,8 @@ local pointLightMarkerMesh
 local pointLightMarkerShader
 local DrawBlock
 
+---@param entity Entity|nil
+---@return Position|nil
 local function getEntityPosition(entity)
     if not entity or (entity.isValid and not entity:isValid()) then
         return nil
@@ -52,10 +54,9 @@ local function copyColor(color)
     return Vec3f(red, green, blue)
 end
 
+---@param position Position
+---@return Position
 local function copyPosition(position)
-    if not position then
-        return nil
-    end
     return Position(position.x, position.y, position.z)
 end
 
@@ -66,7 +67,7 @@ local PointLightSystem = Class("PointLightSystem", function() end)
 ---@param lights table[]
 ---@param entity Entity
 ---@param component PointLightComponent
----@param position Vec3f|nil
+---@param position Position|nil
 ---@param source table|nil
 ---@param sourceIndex integer
 ---@param sourceCount integer

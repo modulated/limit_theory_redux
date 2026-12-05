@@ -1,11 +1,13 @@
-local Checkbox = {}
-Checkbox.__index = Checkbox
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentCheckboxFactory
+---@overload fun(args: UIComponentCheckboxConstructor): UIComponentCheckbox
+local Checkbox = setmetatable({}, meta)
+Checkbox.__index = Checkbox
 
 ---@class UIComponentCheckbox: UIComponent
 ---@field visible boolean
@@ -20,20 +22,20 @@ local meta = {
 ---@field render fun(self: UIComponentCheckbox) renders the checkbox
 
 ---@class UIComponentCheckboxConstructor
----@field checked boolean
----@field visible boolean
----@field title string
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default}
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center}
----@field font UIComponentFont
----@field color UIComponentCheckboxColors
----@field sound SFXObject|nil
----@field callback function
+---@field checked? boolean whether it starts checked
+---@field visible? boolean|(fun(): boolean)
+---@field title string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign)
+---@field textAlign? UIAlign|(fun(): UIAlign)
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field color? UIComponentCheckboxColors
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field callback? function
 
 ---@class UIComponentCheckboxColors
 ---@field text Color|nil
@@ -43,15 +45,14 @@ local meta = {
 
 ---returns a checkbox object
 ---@param args UIComponentCheckboxConstructor
----@return UIComponentCheckbox|nil
+---@return UIComponentCheckbox
 function Checkbox.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Checkbox needs its arguments")
 
+    ---@class UIComponentCheckbox
     local newCheckbox = {}
+    newCheckbox.checked = args.checked == true
     newCheckbox.state = UICore.ComponentState {
-        checked = args.checked or false,
         visible = args.visible,
         title = args.title,
         width = args.width,
@@ -101,7 +102,7 @@ function Checkbox.new(_, args)
 
         local triggered = isMouseOver and Input:mouse():isPressed(MouseControl.Left)
         if triggered then
-            self.state.checked = not self.state.checked
+            self.checked = not self.checked
         end
 
         -- no need for an if check, since we always have a default defined
@@ -116,7 +117,7 @@ function Checkbox.new(_, args)
         Gui:setVerticalAlignment(AlignVertical.Center)
         Gui:setBorderColor(self.state.color().clickArea.border)
 
-        if self.state.checked then
+        if self.checked then
             Gui:setBackgroundColor(self.state.color().clickArea.checked)
         else
             Gui:setBackgroundColor(self.state.color().clickArea.notChecked)
@@ -140,17 +141,14 @@ function Checkbox.new(_, args)
                 self.state.sound():play(1.0)
             end
 
-            self.state.callback(self.state.checked)
+            self.state.callback(self.checked)
         end
     end
 
     return newCheckbox
 end
 
-setmetatable(Checkbox, meta)
-
 -- Add to global UIComponent table
----@type UIComponentCheckboxConstructor
 UIComponent.Checkbox = Checkbox
 
 return Checkbox

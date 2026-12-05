@@ -17,7 +17,6 @@ local Rulesets        = require("Config.Gen.Rulesets")
 
 local seed = 1
 
----@diagnostic disable-next-line: duplicate-set-field
 function SimpleTradingTest:onInit()
     local scenario = Rulesets.StandardBinarySolarSystem
     local universe = UniverseManager:createUniverse(scenario, seed)

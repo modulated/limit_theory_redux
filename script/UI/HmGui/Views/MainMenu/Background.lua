@@ -6,7 +6,6 @@ local BackgroundView = UICore.View {
 
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
----@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 
 local lastMousePos = Vec2f(0, 0)
@@ -155,7 +154,7 @@ local backgroundGrid = UILayout.Grid {
             contents = {
                 UIComponent.Text {
                     visible = function() return GameState.ui.backgroundClockEnabled end,
-                    text = function() return os.date("%H:%M") end,
+                    text = function() return tostring(os.date("%H:%M")) end,
                     size = 64,
                     font = "Unageo-Semibold",
                     align = { AlignHorizontal.Right, AlignVertical.Center },

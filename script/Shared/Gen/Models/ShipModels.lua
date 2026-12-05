@@ -757,7 +757,7 @@ end
 ---@param seed integer
 ---@param archetype string
 ---@param opts table|nil { faction?, dimensions?, material? }
----@return table { mesh: Mesh, meshes: MeshWithMaterial[], engines: table[], dimensions: table }
+---@return GeneratedShipGeometry
 function ShipModels.build(seed, archetype, opts)
     opts = opts or {}
     local rng = RNG.Create(seed or 1)
