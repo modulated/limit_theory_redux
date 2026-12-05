@@ -148,7 +148,7 @@ end
 ---@class FittingAttribute
 ---@field label string
 ---@field value string
----@field tone string "good" (better), "warn" (worse) or "normal"
+---@field tone "good"|"warn"|"normal" better, worse, or neither
 
 --- What this fitting does, one line per attribute, for tooltips and the
 --- refit screen: its stat changes (a scale as a percentage), the ability

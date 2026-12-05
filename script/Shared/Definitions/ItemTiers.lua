@@ -18,10 +18,8 @@ local Items = require("Shared.Registries.Items")
 ---@field border Color
 ---@field headerTint Color
 
----@class ItemTooltipStat
----@field label string
----@field value string
----@field tone "good"|"warn"|"normal"
+---A tooltip row: the same shape as a fitting's attribute
+---@alias ItemTooltipStat FittingAttribute
 
 ---@class ItemTooltipData
 ---@field item table
@@ -113,7 +111,7 @@ end
 --- Resolve an ItemDefinition, item id, fitting definition, or display name
 --- string to an ItemDefinition (or nil if unknown).
 ---@param itemOrId any
----@return table|nil
+---@return ItemDefinition|nil
 function ItemTiers.resolveItem(itemOrId)
     if not itemOrId then return nil end
     local t = type(itemOrId)
@@ -138,8 +136,8 @@ function ItemTiers.resolveItem(itemOrId)
 end
 
 --- Look up the FittingDefinition associated with an ItemDefinition, if any.
----@param item table|nil
----@return table|nil
+---@param item ItemDefinition|nil
+---@return FittingDefinition|nil
 function ItemTiers.fittingOf(item)
     if not item or not item.id then return nil end
     return Fittings:forItem(item.id)
@@ -278,10 +276,13 @@ function ItemTiers.describe(itemOrId)
         end
     else
         local g = tostring(item.group or "Goods")
-        if item.energyDensity and item.energyDensity > 0 then
+        -- Items keep their energy (mass x the data's energy_density), not
+        -- the density itself
+        local density = (item.mass or 0) > 0 and (item.energy or 0) / item.mass or 0
+        if density > 0 then
             stats[#stats + 1] = {
                 label = "Energy Density",
-                value = string.format("%.2f GJ/t", item.energyDensity),
+                value = string.format("%.2f GJ/t", density),
                 tone = "normal",
             }
         end
