@@ -5,7 +5,7 @@ local StolenGoods = S.StolenGoods
 local StationFrame = S.StationFrame
 local C, F = StationFrame.C, StationFrame.F
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
-local grouped, clip = StationFrame.grouped, StationFrame.clip
+local grouped = StationFrame.grouped
 local button = StationFrame.button
 local RIGHT = AlignHorizontal.Right
 local game, stationKey, notify = S.game, S.stationKey, S.notify
@@ -87,8 +87,7 @@ function StationTabs.fence(_station, W, H)
     for i = first, last do
         local r = rows[i]
         StationFrame.row(52, false)
-        StationFrame.twoLine(nameW, clip(r.item.displayName, 28), r.contraband and "contraband" or "hot: stolen",
-            r.contraband and C.CYAN or C.AMBER)
+        StationFrame.itemTwoLine(nameW, r.item, r.contraband and "contraband" or "hot: stolen", 24)
         cell(90, grouped(r.units), F.MONO, 14, C.TEXT, RIGHT)
         cell(110, grouped(r.price), F.MONO, 14, C.SUB, RIGHT)
         cell(130, grouped(r.units * r.price), F.MONO, 15, C.AMBER, RIGHT)
@@ -131,8 +130,8 @@ function StationTabs.fence(_station, W, H)
         Gui:beginHorizontalContainer()
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:setSpacing(px(10))
-        StationFrame.twoLine(rightW - 32 - 110 - 150 - 20, clip(def.displayName, 24),
-            string.format("%s t a unit  ·  you hold %d", grouped(def.mass or 1), hold:count(def.id)))
+        StationFrame.itemTwoLine(rightW - 32 - 110 - 150 - 20, def,
+            string.format("%s t a unit  ·  you hold %d", grouped(def.mass or 1), hold:count(def.id)), 22)
         cell(110, grouped(price) .. " CR", F.MONO, 14, C.AMBER, RIGHT)
         for _, n in ipairs({ 1, 5 }) do
             if button("BUY " .. n, { height = 30, size = 11, pad = 8 }) then
@@ -143,7 +142,7 @@ function StationTabs.fence(_station, W, H)
                 else
                     PlayerWallet:remove(price * n, "Contraband")
                     hold:add(def.id, n)
-                    notify(string.format("Bought %d %s: in your hold.", n, def.displayName))
+                    notify(string.format("Bought %d [%s]: in your hold.", n, def.displayName))
                 end
             end
         end
@@ -155,8 +154,8 @@ function StationTabs.fence(_station, W, H)
         Gui:beginHorizontalContainer()
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:setSpacing(px(10))
-        StationFrame.twoLine(rightW - 32 - 110 - 110 - 10, clip(def.displayName, 26),
-            string.format("a module  ·  in your hangar %d", hangar and hangar:count(def.id) or 0))
+        StationFrame.itemTwoLine(rightW - 32 - 110 - 110 - 10, def,
+            string.format("a module  ·  in your hangar %d", hangar and hangar:count(def.id) or 0), 24)
         cell(110, grouped(price) .. " CR", F.MONO, 14, C.AMBER, RIGHT)
         if button("BUY", { height = 30, size = 11, pad = 8, enabled = hangar ~= nil and PlayerWallet:has(price) }) then
             if hangar and PlayerWallet:remove(price, def.displayName) then

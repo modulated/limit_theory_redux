@@ -525,6 +525,10 @@ InGame:addContent({
 local DeathPanel = require("UI.HmGui.Views.Gameplay.DeathPanel")
 InGame:addContent({ state = {}, render = function() DeathPanel.render() end })
 
+-- Floating WoW/EVE-style [Item] tooltip overlay over in-game HUD panels
+local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+InGame:addContent({ state = {}, render = function() ItemTooltip.renderOverlay() end })
+
 InGame:addContent({ state = {}, render = function() UIMouse.endFrame() end })
 
 return InGame

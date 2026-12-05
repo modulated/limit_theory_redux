@@ -253,8 +253,8 @@ function StationTabs.market(station, W, H)
     for i = first, last do
         local row = shown[i]
         local _, click = StationFrame.row(58, st.itemId == row.item.id, 16, 10)
-        StationFrame.twoLine(browseW - 32 - 100 - 10, clip(row.item.displayName, 24),
-            row.scrap and "not traded here: scrap only" or row.item.group)
+        StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item,
+            row.scrap and "not traded here: scrap only" or row.item.group, 22)
         local label = row.ask and ("ask " .. grouped(row.ask)) or (row.bid and ("bid " .. grouped(row.bid)) or "-")
         cell(100, label, F.MONO, 13, row.scrap and C.DIM or C.CYAN, RIGHT)
         StationFrame.endRow()

@@ -119,12 +119,12 @@ function StationTabs.fitting(_station, W, H)
         local good = selected and fits(row.fitting, selected)
         local _, click = StationFrame.row(58, false, 16, 12)
         StationFrame.letter(KIND_LETTER[kind], KIND_COLOR[kind], 32)
-        StationFrame.twoLine(leftW - 32 - 32 - 60 - 24,
-            clip(row.fitting.displayName, 26),
+        StationFrame.itemTwoLine(leftW - 32 - 32 - 60 - 24,
+            row.fitting,
             kind == "module" and string.format("class %s  ·  %s", row.fitting.moduleClass or "S",
                 clip(row.fitting:describeEffects(), 26))
                 or string.format("%s mount", tostring(row.fitting.sizeClass or "any"):upper()),
-            good and C.TEXT or C.SUB)
+            24)
         cell(60, "x" .. grouped(row.units), F.MONO, 14, C.SUB, RIGHT)
         StationFrame.endRow()
         if click then

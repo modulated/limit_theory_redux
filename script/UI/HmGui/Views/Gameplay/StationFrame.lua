@@ -101,15 +101,14 @@ function StationFrame.clip(s, n)
     return s:sub(1, n - 1) .. "."
 end
 
---- An item's colour by its group, for its badge
----@param item table ItemDefinition
+local ItemTiers = require("Shared.Definitions.ItemTiers")
+local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+
+--- An item's colour by its tier (color-blind-safe 5-tier palette)
+---@param item table|integer|nil ItemDefinition or item id
 ---@return Color
 function StationFrame.itemColor(item)
-    local g = item and item.group or ""
-    if g == "Raw Materials" or g == "Refined Materials" or g == "Gases" then return C.ORE end
-    if g == "Equipment" or g == "Constructs" then return C.AMBER end
-    if g == "Consumables" or g == "Data" then return C.VIOLET end
-    return C.CYAN
+    return ItemTiers.colorOf(item)
 end
 
 --- Two letters for an item's badge: its words' initials, or its first two
@@ -385,6 +384,21 @@ function StationFrame.twoLine(width, top, bottom, topColor, topFont, align)
     if align then Gui:setChildrenAlignment(align, AlignVertical.Center) end
     Gui:setSpacing(px(1))
     txt(top, topFont or F.BODY_SEMI, 15, topColor or C.TEXT)
+    if bottom and bottom ~= "" then txt(bottom, F.BODY, 12, C.DIM) end
+    Gui:endContainer()
+end
+
+--- Two-line item cell with a tier-colored hoverable `[Item]` link on top
+--- and a muted subtitle underneath.
+---@param width number|nil design width
+---@param itemOrId any ItemDefinition, id, fitting, or name
+---@param bottom string|nil subtitle
+---@param maxChars integer|nil
+function StationFrame.itemTwoLine(width, itemOrId, bottom, maxChars)
+    Gui:beginVerticalContainer()
+    if width then Gui:setFixedWidth(px(width)) end
+    Gui:setSpacing(px(1))
+    ItemTooltip.link(itemOrId, { font = F.BODY_SEMI, size = px(14), maxChars = maxChars })
     if bottom and bottom ~= "" then txt(bottom, F.BODY, 12, C.DIM) end
     Gui:endContainer()
 end

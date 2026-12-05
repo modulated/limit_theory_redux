@@ -4,6 +4,8 @@ local UIMouse = require("Input.UIMouse")
 -- MenuBarPanel. Captures every Meridian:notify() message with a
 -- timestamp so the player can scroll back and review alerts at any time.
 
+local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+
 local MessageLogPanel = {
     shown = true,
     expanded = false,
@@ -218,7 +220,7 @@ function MessageLogPanel.render()
                 Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
             end
             Gui:endContainer()
-            Gui:text(row.text, Cache.Font("TitilliumWeb", 13), row.color)
+            ItemTooltip.renderTextWithLinks(row.text, "TitilliumWeb", 13, row.color)
             Gui:endContainer()
         end
     end
