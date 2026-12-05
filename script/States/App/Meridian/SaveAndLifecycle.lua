@@ -122,6 +122,7 @@ end
 function Meridian:stepBuild()
     local task = self.buildTask
     if not task then return end
+    LoadingScreen.resetSlice()
     LoadingScreen.inTask = true
     local ok, problem = coroutine.resume(task)
     LoadingScreen.inTask = false

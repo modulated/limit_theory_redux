@@ -53,7 +53,14 @@ local function starfield()
     end
     for i = 1, 260 do
         local a = rnd() * math.pi * 2
-        stars[i] = { a = a, r = rnd(), b = 0.25 + 0.75 * rnd() ^ 2, s = 0.4 + rnd() }
+        stars[i] = {
+            a = a,
+            dx = math.cos(a),
+            dy = math.sin(a),
+            r = rnd(),
+            b = 0.25 + 0.75 * rnd() ^ 2,
+            s = 0.4 + rnd(),
+        }
     end
     return stars
 end
@@ -61,6 +68,16 @@ end
 ---@return number seconds since a timestamp
 local function since(stamp)
     return stamp and stamp:getElapsed() or 0
+end
+
+-- Max synchronous build work per frame (seconds) before handing control back
+-- to the main loop so the loading screen keeps animating at ~60 FPS.
+local SLICE_BUDGET = 0.008
+local sliceStart = nil
+
+--- Reset the per-frame cooperative build time slice (called by Meridian:stepBuild).
+function LoadingScreen.resetSlice()
+    sliceStart = TimeStamp.Now()
 end
 
 --- Show a loading screen.
@@ -77,12 +94,13 @@ function LoadingScreen.show(args)
         tip = TIPS[tipIndex],
         shown = TimeStamp.Now(),
         finished = nil,
-        target = 0.08,      -- how far the work is (0..1), from `stage`
+        target = 0.08,      -- how far the work is (0..1), from `stage` / `tick`
         stageAt = 0,        -- when that stage began (seconds since shown)
         stageLabel = nil,
         share = 0,          -- the bar as drawn, easing toward the target
         drawnAt = 0,
     }
+    sliceStart = TimeStamp.Now()
 end
 
 --- True while a build is running a stage at a time (set by the runner).
@@ -101,7 +119,30 @@ function LoadingScreen.stage(label, progress)
         c.stageAt = since(c.shown)
     end
     if LoadingScreen.inTask and coroutine.running() then
+        sliceStart = TimeStamp.Now()
         coroutine.yield()
+    end
+end
+
+--- Cooperative time-sliced checkpoint inside heavy build loops (planets,
+--- stations, asteroid pool, NPCs). Updates progress and yields back to the
+--- renderer whenever the current frame's build slice exceeds `SLICE_BUDGET`.
+--- Safe no-op outside a loading coroutine.
+---@param progress number|nil optional updated progress (0..0.97)
+---@param label string|nil optional updated stage label
+function LoadingScreen.tick(progress, label)
+    local c = LoadingScreen.current
+    if c and not c.finished then
+        if label then c.stageLabel = label end
+        if progress then
+            c.target = math.max(c.target or 0, math.min(0.97, progress))
+        end
+    end
+    if LoadingScreen.inTask and coroutine.running() then
+        if not sliceStart or since(sliceStart) >= SLICE_BUDGET then
+            sliceStart = TimeStamp.Now()
+            coroutine.yield()
+        end
     end
 end
 
@@ -146,7 +187,7 @@ function LoadingScreen.draw()
     local reach = math.sqrt(cx * cx + cy * cy)
     local warp = c.kind == "jump"
     for _, star in ipairs(starfield()) do
-        local dx, dy = math.cos(star.a), math.sin(star.a)
+        local dx, dy = star.dx, star.dy
         if warp then
             -- Streaking out from the middle, faster and longer as the jump builds
             local speed = star.s * (0.35 + math.min(1.5, t * 0.8))
@@ -186,22 +227,21 @@ function LoadingScreen.draw()
             Color(col[1], col[2], col[3], lit * alpha))
     end
 
-    -- Progress: toward the stage reached (`stage`), creeping on within it
-    -- so the bar never stands still, and full once done; eased, not jumped
+    -- Progress: toward the stage reached (`stage`/`tick`), creeping smoothly
+    -- within long stages, with clamped visual dt so the bar never teleports.
     local barW = math.min(520, w * 0.5)
     local bx, by = cx - barW / 2, cy + 58
-    local dt = math.max(0, math.min(1.0, t - (c.drawnAt or 0)))
+    local dt = math.max(0, math.min(0.05, t - (c.drawnAt or 0)))
     c.drawnAt = t
     local goal
     if c.finished then
         goal = 1
     else
         local inStage = t - (c.stageAt or 0)
-        -- Within a stage: on toward a little past it, ever more slowly
-        goal = math.min(0.97, (c.target or 0) + 0.10 * (1 - math.exp(-inStage / 1.5)))
+        goal = math.min(0.97, (c.target or 0) + 0.06 * (1 - math.exp(-inStage / 1.8)))
     end
-    -- (never back: a stage may begin short of where the creep had got to)
-    local eased = (c.share or 0) + (goal - (c.share or 0)) * (1 - math.exp(-dt * (c.finished and 10 or 4)))
+    local rate = c.finished and 12 or 6
+    local eased = (c.share or 0) + (goal - (c.share or 0)) * (1 - math.exp(-dt * rate))
     c.share = math.max(c.share or 0, eased)
     local share = c.share
     DrawEx.SimpleRect(bx, by, barW, 4, Color(1, 1, 1, 0.12 * alpha))

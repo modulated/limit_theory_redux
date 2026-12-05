@@ -856,10 +856,18 @@ function NpcSystem:populate(level, seed)
     self.mining:build(self.places.belts or {}, seed + 4)
     self.level = level
     self.replenish = Config.game.npc.replenishInterval
+    local totalWanted = 0
+    for _, role in ipairs(ROLES) do totalWanted = totalWanted + (level.npcs[role] or 0) end
+    local spawned = 0
+    local ls = package.loaded["UI.LoadingScreen"]
     for _, role in ipairs(ROLES) do
         for _ = 1, level.npcs[role] or 0 do
             local spot = self:startingSpot(role)
             if spot then self:spawnWithEscorts(role, spot) end
+            spawned = spawned + 1
+            if ls and ls.tick and totalWanted > 0 then
+                ls.tick(0.82 + 0.12 * (spawned / totalWanted))
+            end
         end
     end
     local counts = {}

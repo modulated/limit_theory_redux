@@ -10,17 +10,40 @@ local StationGenerator = Class("StationGenerator", function()
     -- Station generator initialization
 end)
 
+-- Variant mesh cache keyed by (archetype, variant).
+-- Reusing the same Mesh object per variant also hits Rust's physics ShapeCache
+-- inside RigidBody.CreateConvexDecompositionFromMesh, speeding up system loads
+-- and jumps while preserving 3 distinct silhouettes per station archetype.
+local STATION_MESH_VARIANTS = 3
+local stationMeshCache = {}
+
 ---Generate station model bundle
 ---@param seed integer
 ---@param config StationGenConfig|nil
 ---@return table { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string }
 local function generateStationModel(seed, config)
-    Log.Debug("@@@ StationGenerator:(create) - seed = %s", seed)
+    config = config or {}
+    local cacheKey
+    local effectiveSeed = seed
+    if not config.material and not config.paintColor then
+        local variant = math.abs(math.floor(tonumber(seed) or 0)) % STATION_MESH_VARIANTS
+        cacheKey = string.format("%s|%d", tostring(config.archetype or "default"), variant)
+        local cached = stationMeshCache[cacheKey]
+        if cached then
+            return cached
+        end
+        effectiveSeed = variant * 104729 + 31
+    end
+
+    Log.Debug("@@@ StationGenerator:(create) - seed = %s", effectiveSeed)
 
     Profiler.Begin('Gen.Station')
-    local result = StationModels.generate(seed, config)
+    local result = StationModels.generate(effectiveSeed, config)
     Profiler.End()
 
+    if cacheKey and result then
+        stationMeshCache[cacheKey] = result
+    end
     return result
 end
 

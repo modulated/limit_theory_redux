@@ -880,6 +880,10 @@ function Meridian:spawnStations()
             used = usedNames,
         })
         table.insert(self.labeledEntities, { entity = station, label = stationLabel, category = "station" })
+        local ls = package.loaded["UI.LoadingScreen"]
+        if ls and ls.tick and numStations > 0 then
+            ls.tick(0.65 + 0.08 * (i / numStations))
+        end
     end
     self:spawnPlayerStations()
 end
@@ -889,8 +893,10 @@ end
 --- `self.stations`, whose keys are their places in the generated list.
 function Meridian:spawnPlayerStations()
     self.playerStationEntities = self.playerStationEntities or {}
+    local ls = package.loaded["UI.LoadingScreen"]
     for _, record in ipairs(PlayerStations:inSystem(self.currentSystemId or 1)) do
         self:buildPlayerStation(record)
+        if ls and ls.tick then ls.tick() end
     end
 end
 

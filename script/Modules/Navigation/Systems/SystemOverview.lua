@@ -42,6 +42,14 @@ local SystemOverview = {
     sortDescending = false,
     settingsLoaded = false,
     refreshTimer = 0,
+    ---@type OverviewEntry[]|nil
+    _visibleCache = nil,
+    ---@type OverviewEntry[]|nil
+    _visibleEntriesRef = nil,
+    ---@type string|nil
+    _visibleSig = nil,
+    ---@type number|nil
+    _visibleAt = nil,
     ---@private the celestials, walked once per system
     statics = nil,
     ---@private the system root the statics were walked from
@@ -485,17 +493,47 @@ end
 --- What the panel lists: the entries whose category is switched on, in the
 --- player's sort order. The panel scrolls through it.
 ---@return OverviewEntry[]
+local function filterSignature(filters, sortKey, sortDesc, reveal)
+    return string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
+        tostring(sortKey or "distance"),
+        sortDesc and "1" or "0",
+        reveal and "1" or "0",
+        filters.celestial and "1" or "0",
+        filters.station and "1" or "0",
+        filters.gate and "1" or "0",
+        filters.ship and "1" or "0",
+        filters.asteroid and "1" or "0",
+        filters.salvage and "1" or "0",
+        filters.resource and "1" or "0")
+end
+
 function SystemOverview:visible()
     self:ensureSettings()
-    local shown = {}
+    local now = Engine and Engine.getTime and Engine:getTime() or 0
+    local reveal = Config.game.debug and Config.game.debug.revealShips
+    local sig = filterSignature(self.filters, self.sortKey, self.sortDescending == true, reveal)
+    if self._visibleCache
+        and self._visibleEntriesRef == self.entries
+        and self._visibleSig == sig
+        and self._visibleAt
+        and (now - self._visibleAt) < 0.15
+    then
+        return self._visibleCache
+    end
+
+    local shown = self._visibleCache or {}
+    local n = 0
     for _, entry in ipairs(self.entries) do
         if self.filters[entry.category] and entry.entity:isValid() then
-            shown[#shown + 1] = entry
+            n = n + 1
+            shown[n] = entry
         end
     end
+    for i = n + 1, #shown do shown[i] = nil end
+
     local compare = comparator(self.sortKey or "distance", self.sortDescending == true)
     -- Testing (debug.revealShips): hostiles at the top, whatever the sort
-    if Config.game.debug and Config.game.debug.revealShips then
+    if reveal then
         local base = compare
         compare = function(a, b)
             if (a.hostile == true) ~= (b.hostile == true) then return a.hostile == true end
@@ -503,6 +541,10 @@ function SystemOverview:visible()
         end
     end
     table.sort(shown, compare)
+    self._visibleCache = shown
+    self._visibleEntriesRef = self.entries
+    self._visibleSig = sig
+    self._visibleAt = now
     return shown
 end
 

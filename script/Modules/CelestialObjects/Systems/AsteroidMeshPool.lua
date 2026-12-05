@@ -85,6 +85,8 @@ function AsteroidMeshPool:init(count, baseSeed)
             end
             Log.Info("  Variant %d: saved to cache", i)
         end
+        local ls = package.loaded["UI.LoadingScreen"]
+        if ls and ls.tick then ls.tick() end
     end
 
     poolSize = count

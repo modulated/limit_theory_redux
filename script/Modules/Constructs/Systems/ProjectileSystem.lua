@@ -7,6 +7,7 @@ local CoreComponents = require("Modules.Core.Components")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
+local WeaponClassData = require("Shared.Data.WeaponClassData")
 local ConstructComponents
 local function getConstructComponents()
     if not ConstructComponents then
@@ -14,6 +15,11 @@ local function getConstructComponents()
     end
     return ConstructComponents
 end
+
+-- Reusable flat scratch buffers for per-step Targetable contact snapshots
+-- (eliminates O(projectiles * targets) ECS/FFI lookups and per-frame table churn).
+local snapId, snapEntity, snapPos, snapRadius, snapHealth = {}, {}, {}, {}, {}
+
 ---@class ProjectileSystem
 ---@overload fun(): ProjectileSystem
 local ProjectileSystem = Class("ProjectileSystem", function() end)
@@ -219,8 +225,31 @@ end
 ---@param state table
 ---@param dt number
 function ProjectileSystem:update(state, dt)
+    local projectileCount = #state.projectiles
+    if projectileCount == 0 then return false end
+
+    local constructComps = getConstructComponents()
+    local snapCount = 0
+    for entity, targetable in Registry:view(constructComps.Targetable) do
+        if targetable:isEnabled() then
+            local health = entity:get(CoreComponents.Health)
+            if not health or not health:isDestroyed() then
+                local rbComponent = entity:get(PhysicsComponents.RigidBody)
+                local contactBody = rbComponent and rbComponent:getRigidBody()
+                if contactBody then
+                    snapCount = snapCount + 1
+                    snapId[snapCount] = entity.id
+                    snapEntity[snapCount] = entity
+                    snapPos[snapCount] = contactBody:getPos()
+                    snapRadius[snapCount] = rbComponent:getRadius() or 0
+                    snapHealth[snapCount] = health
+                end
+            end
+        end
+    end
+
     local targetDestroyed = false
-    for index = #state.projectiles, 1, -1 do
+    for index = projectileCount, 1, -1 do
         local projectile = state.projectiles[index]
         local component = projectile.component
 
@@ -251,7 +280,6 @@ function ProjectileSystem:update(state, dt)
         -- track cleanly onto the target hull with quality-scaled damage; rolled
         -- misses streak visibly past.
         if component.targetEntity and component._rpgResolved == nil then
-            local WeaponClassData = require("Shared.Data.WeaponClassData")
             local profile = WeaponClassData.forWeaponId(projectile.weaponId)
             local hit, mult = TurretHitModel.roll(component.sourceShip, component.targetEntity, component.range, 0.90, profile)
             component._rpgResolved = true
@@ -301,48 +329,50 @@ function ProjectileSystem:update(state, dt)
             effect.life = math.max(0, component.remainingLifetime)
         end
 
-        -- Hit detection sweeps ALL live Targetable entities in the ECS
-        -- registry (multi-contact): the closest segment-sphere intersection
-        -- along this step wins. Guided projectiles keep their proximity
-        -- bonus against their own target; unguided shots hit whatever they
-        -- actually touch. The turret that fired it and the ship carrying
-        -- that turret are excluded.
-        local constructComps = getConstructComponents()
+        -- Hit detection sweeps the per-step Targetable snapshot with AABB
+        -- early-reject before exact segment-sphere intersection.
+        local srcId = component.source and component.source.id
+        local srcShipId = component.sourceShip and component.sourceShip.id
+        local ownTargetId = component.targetEntity and component.targetEntity.id
+        local guidance = component.guidance
+        local proxRadius = guidance and guidance.proximityRadius
+        local minX = startPosition.x < endPosition.x and startPosition.x or endPosition.x
+        local maxX = startPosition.x > endPosition.x and startPosition.x or endPosition.x
+        local minY = startPosition.y < endPosition.y and startPosition.y or endPosition.y
+        local maxY = startPosition.y > endPosition.y and startPosition.y or endPosition.y
+        local minZ = startPosition.z < endPosition.z and startPosition.z or endPosition.z
+        local maxZ = startPosition.z > endPosition.z and startPosition.z or endPosition.z
+
         local bestHit, bestHitEntity, bestHitT = nil, nil, math.huge
-        for entity, targetable in Registry:view(constructComps.Targetable) do
-            -- By id: each Entity is a fresh handle, so `==` on the handles
-            -- would never match
-            if not (component.source and entity.id == component.source.id)
-                and not (component.sourceShip and entity.id == component.sourceShip.id)
-                and targetable:isEnabled()
-            then
-                local health = entity:get(CoreComponents.Health)
+        for ci = 1, snapCount do
+            local cid = snapId[ci]
+            if cid ~= srcId and cid ~= srcShipId then
+                local health = snapHealth[ci]
                 if not health or not health:isDestroyed() then
-                    local rbComponent = entity:get(PhysicsComponents.RigidBody)
-                    local contactRadius = rbComponent and rbComponent:getRadius() or 0
-                    local guidance = component.guidance
-                    local isOwnTarget = component.targetEntity and component.targetEntity.id == entity.id
+                    local contactRadius = snapRadius[ci]
+                    local isOwnTarget = ownTargetId ~= nil and cid == ownTargetId
                     if isOwnTarget and component._rpgResolved and not component._rpgHit then
                         contactRadius = 0
                     elseif isOwnTarget and component._rpgHit then
-                        contactRadius = math.max(contactRadius, 0.24)
+                        if contactRadius < 0.24 then contactRadius = 0.24 end
                     end
-                    if guidance and guidance.proximityRadius and isOwnTarget then
-                        contactRadius = math.max(
-                            contactRadius, guidance.proximityRadius)
+                    if proxRadius and isOwnTarget and contactRadius < proxRadius then
+                        contactRadius = proxRadius
                     end
                     if contactRadius > 0 then
-                        local contactBody = rbComponent
-                            and rbComponent:getRigidBody()
-                        if contactBody then
+                        local cp = snapPos[ci]
+                        if cp.x + contactRadius >= minX and cp.x - contactRadius <= maxX
+                            and cp.y + contactRadius >= minY and cp.y - contactRadius <= maxY
+                            and cp.z + contactRadius >= minZ and cp.z - contactRadius <= maxZ
+                        then
                             local hit = self:segmentSphereHit(
                                 startPosition,
                                 endPosition,
-                                contactBody:getPos(),
+                                cp,
                                 contactRadius)
                             if hit and (hit.t or 1) < bestHitT then
                                 bestHit = hit
-                                bestHitEntity = entity
+                                bestHitEntity = snapEntity[ci]
                                 bestHitT = hit.t or 1
                             end
                         end
@@ -369,7 +399,6 @@ function ProjectileSystem:update(state, dt)
                 and bestHitEntity:get(CoreComponents.Health)
             if bestHitEntity and impactHealth then
                 ---@cast impactHealth HealthComponent
-                local WeaponClassData = require("Shared.Data.WeaponClassData")
                 local profile = WeaponClassData.forWeaponId(projectile.weaponId)
                 local defense = bestHitEntity:get(constructComps.Defense)
                 local totalDamage = component:getDamage() * (component._rpgMult or 1.0)

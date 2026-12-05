@@ -140,6 +140,7 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field pulseAge number seconds since the last pulse
 ---@field pulseHeardBy number ships and stations within earshot of the last pulse
 ---@field memory table<SensorObject, SensorMemory> what the sensor has learned of each object
+---@field _envIndex table|nil per-evaluate pre-partitioned planet/asteroid/star index
 
 --- What a sensor remembers of an object it has had as a contact: the best
 --- tier it reached (passive or by scan), and how old that is. It keeps what it
@@ -196,11 +197,6 @@ local function angleBetween(a, b)
     local cy = a.z * b.x - a.x * b.z
     local cz = a.x * b.y - a.y * b.x
     return math.atan2(math.sqrt(cx * cx + cy * cy + cz * cz), a.x * b.x + a.y * b.y + a.z * b.z)
-end
-
-local function separation(a, b)
-    local dx, dy, dz = a.pos.x - b.pos.x, a.pos.y - b.pos.y, a.pos.z - b.pos.z
-    return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
 --- The distance from the sensor to an object, in metres.
@@ -282,34 +278,85 @@ local OPEN = { em = 1, heat = 1, light = 1, by = "", blocked = false, background
 --- block light. Nebulae, debris fields, radiation belts, a rock next to the
 --- target and a planet behind it add background to its cell. Radiation belts
 --- cap everything at T1.
+local function buildEnvIndex(objects)
+    local planets, asteroids, star = {}, {}, nil
+    for i = 1, #objects do
+        local b = objects[i]
+        local k = b.kind
+        if k == "planet" then
+            local p = b.pos
+            local d2 = p.x * p.x + p.y * p.y + p.z * p.z
+            local r = b.radius or 0
+            planets[#planets + 1] = {
+                obj = b, x = p.x, y = p.y, z = p.z,
+                d = math.sqrt(d2), d2 = d2, r = r, r2 = r * r,
+            }
+        elseif k == "asteroid" then
+            local p = b.pos
+            local d2 = p.x * p.x + p.y * p.y + p.z * p.z
+            local r = b.radius or 0
+            asteroids[#asteroids + 1] = {
+                obj = b, x = p.x, y = p.y, z = p.z,
+                d = math.sqrt(d2), d2 = d2, r = r, r2 = r * r,
+            }
+        elseif not star and k == "star" then
+            local p = b.pos
+            local d2 = p.x * p.x + p.y * p.y + p.z * p.z
+            star = { obj = b, x = p.x, y = p.y, z = p.z, d = math.sqrt(d2) }
+        end
+    end
+    return { planets = planets, asteroids = asteroids, star = star }
+end
+
+local COS_GLARE = math.cos(M.glare * DEG)
+local ROCK_DIST = M.rockDistance
+local ROCK_DIST2 = ROCK_DIST * ROCK_DIST
+
 ---@param state SensorState
 ---@param o SensorObject
 ---@return SensorSurroundings
 function SensorModel.surroundings(state, o)
     local e = { em = 1, heat = 1, light = 1, by = "", blocked = false, background = 0, backgroundWhy = {}, cap = 4 }
-    local d = length(o.pos)
-    local star
-    for _, b in ipairs(state.objects) do
-        if b ~= o and (b.kind == "planet" or b.kind == "asteroid") then
-            local bd = length(b.pos)
-            if bd < d then
-                -- the closest approach of the line of sight to b's centre
-                local a = angleBetween(o.pos, b.pos)
-                if a < math.pi / 2 and bd * math.sin(a) <= b.radius then
-                    if b.kind == "planet" then
-                        return { em = 0, heat = 0, light = 0, by = "behind the planet", blocked = true,
-                            background = 0, backgroundWhy = {}, cap = 0 }
-                    end
-                    e.em, e.heat = 0, 0
-                    e.by = "an asteroid blocks EM and heat"
-                end
+    local op = o.pos
+    local ox, oy, oz = op.x, op.y, op.z
+    local d2 = ox * ox + oy * oy + oz * oz
+    local d = math.sqrt(d2)
+    local idx = state._envIndex or buildEnvIndex(state.objects)
+    local planets = idx.planets
+    local asteroids = idx.asteroids
+    local star = idx.star
+
+    -- 1. Planet occlusion (closer than o, ray passes within planet radius)
+    for i = 1, #planets do
+        local b = planets[i]
+        if b.obj ~= o and b.d < d then
+            local dot = ox * b.x + oy * b.y + oz * b.z
+            if dot > 0 and (b.d2 * d2 - dot * dot) <= b.r2 * d2 then
+                return { em = 0, heat = 0, light = 0, by = "behind the planet", blocked = true,
+                    background = 0, backgroundWhy = {}, cap = 0 }
             end
         end
-        if not star and b.kind == "star" then star = b end
     end
-    if star and o ~= star and d > M.glareMinDistance and angleBetween(o.pos, star.pos) < M.glare * DEG then
-        e.heat, e.light = 0, 0
-        if e.by == "" then e.by = "the star's glare hides heat and light" end
+
+    -- 2. Asteroid occlusion (blocks EM and heat)
+    for i = 1, #asteroids do
+        local b = asteroids[i]
+        if b.obj ~= o and b.d < d then
+            local dot = ox * b.x + oy * b.y + oz * b.z
+            if dot > 0 and (b.d2 * d2 - dot * dot) <= b.r2 * d2 then
+                e.em, e.heat = 0, 0
+                e.by = "an asteroid blocks EM and heat"
+            end
+        end
+    end
+
+    -- 3. Star glare
+    if star and o ~= star.obj and d > M.glareMinDistance and star.d > 0 and d > 0 then
+        local dot = ox * star.x + oy * star.y + oz * star.z
+        if dot > COS_GLARE * d * star.d then
+            e.heat, e.light = 0, 0
+            if e.by == "" then e.by = "the star's glare hides heat and light" end
+        end
     end
 
     local bg = M.background
@@ -325,18 +372,35 @@ function SensorModel.surroundings(state, o)
         e.backgroundWhy[#e.backgroundWhy + 1] = "radiation " .. bg.radiation
         e.cap = 1
     end
-    for _, b in ipairs(state.objects) do
-        if b ~= o then
-            if b.kind == "asteroid" and o.kind ~= "asteroid" and separation(o, b) < M.rockDistance then
-                e.background = e.background + bg.rock
-                e.backgroundWhy[#e.backgroundWhy + 1] = "next to a rock " .. bg.rock
-            end
-            if b.kind == "planet" then
-                local bd = length(b.pos)
-                if bd > d and angleBetween(o.pos, b.pos) < math.asin(math.min(1, b.radius / bd)) then
-                    e.background = e.background + bg.planet
-                    e.backgroundWhy[#e.backgroundWhy + 1] = "planet behind " .. bg.planet
+
+    -- 4. Rock clutter background (AABB + squared-distance early reject, zero sqrt)
+    if o.kind ~= "asteroid" then
+        for i = 1, #asteroids do
+            local b = asteroids[i]
+            if b.obj ~= o then
+                local dx = ox - b.x
+                if dx > -ROCK_DIST and dx < ROCK_DIST then
+                    local dy = oy - b.y
+                    if dy > -ROCK_DIST and dy < ROCK_DIST then
+                        local dz = oz - b.z
+                        if dx * dx + dy * dy + dz * dz < ROCK_DIST2 then
+                            e.background = e.background + bg.rock
+                            e.backgroundWhy[#e.backgroundWhy + 1] = "next to a rock " .. bg.rock
+                        end
+                    end
                 end
+            end
+        end
+    end
+
+    -- 5. Planet behind target raises background noise
+    for i = 1, #planets do
+        local b = planets[i]
+        if b.obj ~= o and b.d > d then
+            local dot = ox * b.x + oy * b.y + oz * b.z
+            if dot > 0 and (b.d2 * d2 - dot * dot) < b.r2 * d2 then
+                e.background = e.background + bg.planet
+                e.backgroundWhy[#e.backgroundWhy + 1] = "planet behind " .. bg.planet
             end
         end
     end
@@ -557,9 +621,11 @@ end
 ---@return table<SensorObject, SensorResult>
 function SensorModel.evaluate(state)
     local results = {}
+    state._envIndex = buildEnvIndex(state.objects)
     for _, o in ipairs(state.objects) do
         results[o] = SensorModel.passiveTier(state, o, SensorModel.passive(state, o))
     end
+    state._envIndex = nil
     if state.merge then
         mergeUnresolved(state, results)
     end
