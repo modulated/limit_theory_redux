@@ -6,21 +6,35 @@ Supports two modes:
                    relative to --base-ref (ideal for PRs and incremental adoption).
   --mode all     : Fail on diagnostics across all script/**/*.lua files.
 
-Both tools run at Warning level and above. LuaLS always analyzes the full
-`script/` workspace so cross-file `require(...)` types resolve accurately, then
-filters reported diagnostics to the target file set.
+Both tools run at Warning level and above. LuaLS always analyzes the whole
+repository workspace (engine `ffi_ext` files contribute types the scripts use)
+so cross-file `require(...)` types resolve, then filters reported diagnostics to
+the target file set. luacheck and LuaLS run at the same time, and LuaLS splits
+its files across one worker per CPU (`--jobs`).
+
+The check fails closed: a LuaLS or luacheck run that crashed, was killed, or
+ended without its completion report counts as a failure, never as "no issues".
+
+lua-language-server is pinned to LUALS_VERSION. If it is not on PATH (and no
+--luals-bin is given), the pinned release is downloaded once into a cache
+directory, so local runs and CI see the same diagnostics.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import json
 import os
+import platform
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import urllib.request
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
@@ -29,11 +43,24 @@ from urllib.parse import unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_DIR = "script"
+LUALS_VERSION = "3.19.2"
+LUALS_RELEASE_URL = (
+    "https://github.com/LuaLS/lua-language-server/releases/download/{v}/lua-language-server-{v}-{plat}.{ext}"
+)
+# LuaLS silently skips files bigger than this (Lua.workspace.preloadFileSize, KB)
+# and stops loading after this many files (Lua.workspace.maxPreload).
+LUALS_PRELOAD_FILE_KB = 500
+LUALS_MAX_PRELOAD = 5000
 LUACHECK_LINE_RE = re.compile(
     r"^(?P<file>.+?):(?P<line>\d+):(?P<col>\d+):\s+\((?P<code>[EW]\d+)\)\s+(?P<msg>.+)$"
 )
 SEVERITY_NAMES = {1: "error", 2: "warning", 3: "info", 4: "hint"}
+CHECKLEVEL_MAX_SEVERITY = {"Error": 1, "Warning": 2, "Information": 3}
 MAX_GH_ANNOTATIONS = 50
+
+
+class CheckError(RuntimeError):
+    """A checker did not run to completion; its silence proves nothing."""
 
 
 @dataclass(frozen=True)
@@ -42,7 +69,7 @@ class Diagnostic:
     file: str
     line: int
     col: int
-    severity: str  # "error" or "warning"
+    severity: str  # "error", "warning" or "info"
     code: str
     message: str
 
@@ -68,65 +95,95 @@ def is_zero_sha(ref: str) -> bool:
     return bool(ref) and set(ref) == {"0"}
 
 
-def get_changed_lua_files(base_ref: str | None) -> list[str]:
-    diff_range: list[str]
-    if base_ref and not is_zero_sha(base_ref):
-        diff_range = [f"{base_ref}...HEAD"]
-    else:
-        # Fallback for initial branch pushes or local runs without --base-ref
-        has_parent = (
-            subprocess.run(
-                ["git", "rev-parse", "--verify", "HEAD~1"],
-                cwd=REPO_ROOT,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            ).returncode
-            == 0
-        )
-        diff_range = ["HEAD~1", "HEAD"] if has_parent else []
-
-    if not diff_range:
-        return []
-
-    proc = subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=ACMR", *diff_range, "--", SCRIPT_DIR],
+def git_diff_names(*diff_args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "diff", "--name-only", "--diff-filter=ACMR", *diff_args, "--", SCRIPT_DIR],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
         check=False,
     )
-    if proc.returncode != 0:
-        # Retry with two-dot diff in case merge-base isn't available in shallow clones
-        if base_ref and not is_zero_sha(base_ref):
-            proc = subprocess.run(
-                ["git", "diff", "--name-only", "--diff-filter=ACMR", base_ref, "HEAD", "--", SCRIPT_DIR],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-        if proc.returncode != 0:
-            print(f"Warning: git diff failed ({proc.stderr.strip()}); falling back to HEAD~1..HEAD", file=sys.stderr)
-            proc = subprocess.run(
-                ["git", "diff", "--name-only", "--diff-filter=ACMR", "HEAD~1", "HEAD", "--", SCRIPT_DIR],
-                cwd=REPO_ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
 
-    files: list[str] = []
-    for line in proc.stdout.splitlines():
-        rel = line.strip().replace("\\", "/")
-        if rel.endswith(".lua") and (REPO_ROOT / rel).is_file():
-            files.append(rel)
-    return sorted(set(files))
+
+def get_changed_lua_files(base_ref: str | None) -> list[str]:
+    attempts: list[list[str]] = []
+    if base_ref and not is_zero_sha(base_ref):
+        attempts.append([f"{base_ref}...HEAD"])
+        # Two-dot diff in case the merge base isn't available in a shallow clone
+        attempts.append([base_ref, "HEAD"])
+    attempts.append(["HEAD~1", "HEAD"])
+
+    proc = None
+    for diff_args in attempts:
+        proc = git_diff_names(*diff_args)
+        if proc.returncode == 0:
+            break
+        print(f"Warning: git diff {' '.join(diff_args)} failed: {proc.stderr.strip()}", file=sys.stderr)
+    if proc is None or proc.returncode != 0:
+        # Unknowable change set: check everything rather than nothing.
+        raise CheckError("could not work out which Lua files changed; use --mode all")
+
+    files = {
+        rel
+        for rel in (line.strip().replace("\\", "/") for line in proc.stdout.splitlines())
+        if rel.endswith(".lua") and (REPO_ROOT / rel).is_file()
+    }
+    return sorted(files)
+
+
+def list_script_lua_files() -> list[Path]:
+    vendored = REPO_ROOT / SCRIPT_DIR / "jit"  # in .luarc.json's workspace.ignoreDir
+    return [p for p in (REPO_ROOT / SCRIPT_DIR).rglob("*.lua") if vendored not in p.parents]
+
+
+def check_preload_limits() -> None:
+    """LuaLS skips oversized files and stops past maxPreload without saying so."""
+    files = list_script_lua_files()
+    too_big = [p for p in files if p.stat().st_size > LUALS_PRELOAD_FILE_KB * 1024]
+    if too_big:
+        names = ", ".join(normalize_rel_path(p) for p in too_big)
+        raise CheckError(
+            f"lua-language-server would silently skip files over {LUALS_PRELOAD_FILE_KB} KB: {names}. "
+            "Split them, or raise Lua.workspace.preloadFileSize in .luarc.json and LUALS_PRELOAD_FILE_KB here."
+        )
+    if len(files) > LUALS_MAX_PRELOAD * 0.9:
+        raise CheckError(
+            f"{len(files)} Lua files is close to lua-language-server's maxPreload ({LUALS_MAX_PRELOAD}); "
+            "raise Lua.workspace.maxPreload in .luarc.json and LUALS_MAX_PRELOAD here."
+        )
+
+
+# --------------------------------------------------------------------------- luacheck
+
+
+def parse_luacheck_output(stdout: str) -> list[Diagnostic]:
+    diagnostics: list[Diagnostic] = []
+    for line in stdout.splitlines():
+        m = LUACHECK_LINE_RE.match(line.strip())
+        if not m:
+            continue
+        code = m.group("code")
+        rel_file = m.group("file").replace("\\", "/")
+        if rel_file.startswith("./"):
+            rel_file = rel_file[2:]
+        diagnostics.append(
+            Diagnostic(
+                tool="luacheck",
+                file=rel_file,
+                line=int(m.group("line")),
+                col=int(m.group("col")),
+                severity="error" if code.startswith("E") else "warning",
+                code=code,
+                message=m.group("msg"),
+            )
+        )
+    return diagnostics
 
 
 def run_luacheck(target_files: list[str] | None) -> list[Diagnostic]:
     luacheck_bin = shutil.which("luacheck")
     if not luacheck_bin:
-        raise RuntimeError("luacheck executable not found on PATH")
+        raise CheckError("luacheck executable not found on PATH (or pass --skip-luacheck)")
 
     targets = target_files if target_files is not None else [SCRIPT_DIR]
     cmd = [
@@ -140,42 +197,113 @@ def run_luacheck(target_files: list[str] | None) -> list[Diagnostic]:
         *targets,
     ]
     proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
-    if proc.returncode not in (0, 1, 2):
-        raise RuntimeError(f"luacheck failed with exit code {proc.returncode}:\n{proc.stderr}\n{proc.stdout}")
+    return interpret_luacheck(proc.returncode, proc.stdout, proc.stderr)
 
-    diagnostics: list[Diagnostic] = []
-    for line in proc.stdout.splitlines():
-        m = LUACHECK_LINE_RE.match(line.strip())
-        if not m:
-            continue
-        code = m.group("code")
-        severity = "error" if code.startswith("E") else "warning"
-        rel_file = m.group("file").replace("\\", "/")
-        if rel_file.startswith("./"):
-            rel_file = rel_file[2:]
-        diagnostics.append(
-            Diagnostic(
-                tool="luacheck",
-                file=rel_file,
-                line=int(m.group("line")),
-                col=int(m.group("col")),
-                severity=severity,
-                code=code,
-                message=m.group("msg"),
-            )
+
+def interpret_luacheck(returncode: int, stdout: str, stderr: str) -> list[Diagnostic]:
+    # Exit codes: 0 clean, 1 warnings, 2 errors, 3 fatal (I/O, bad config), 4+ crash.
+    if returncode not in (0, 1, 2):
+        raise CheckError(f"luacheck failed with exit code {returncode}:\n{stderr}\n{stdout}")
+    diagnostics = parse_luacheck_output(stdout)
+    if returncode != 0 and not diagnostics:
+        raise CheckError(
+            f"luacheck exited with {returncode} but no diagnostic could be parsed from its output:\n{stdout}\n{stderr}"
         )
+    if returncode == 0 and diagnostics:
+        raise CheckError("luacheck reported issues but exited 0; its output format may have changed")
     return diagnostics
 
 
-def run_luals(luals_bin: str, target_set: set[str] | None, checklevel: str) -> list[Diagnostic]:
-    resolved_bin = shutil.which(luals_bin) or (luals_bin if Path(luals_bin).is_file() else None)
-    if not resolved_bin:
-        raise RuntimeError(f"lua-language-server executable not found: {luals_bin}")
+# --------------------------------------------------------------------------- lua-language-server
 
+
+def luals_platform() -> tuple[str, str, str]:
+    """(release platform tag, archive extension, binary name) for this machine."""
+    system = platform.system()
+    machine = platform.machine().lower()
+    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+    if system == "Windows":
+        return "win32-x64", "zip", "lua-language-server.exe"
+    if system == "Darwin":
+        return f"darwin-{arch}", "tar.gz", "lua-language-server"
+    return f"linux-{arch}", "tar.gz", "lua-language-server"
+
+
+def default_luals_dir() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or (
+        os.environ.get("LOCALAPPDATA") if platform.system() == "Windows" else None
+    )
+    return Path(base or Path.home() / ".cache") / "meridian" / f"lua-language-server-{LUALS_VERSION}"
+
+
+def install_luals(dest: Path) -> Path:
+    plat, ext, exe = luals_platform()
+    binary = dest / "bin" / exe
+    if binary.is_file():
+        return binary
+    url = LUALS_RELEASE_URL.format(v=LUALS_VERSION, plat=plat, ext=ext)
+    print(f"Downloading lua-language-server {LUALS_VERSION} ({plat}) into {dest} ...")
+    staging = Path(tempfile.mkdtemp(prefix="luals_dl_", dir=dest.parent if dest.parent.exists() else None))
+    try:
+        archive = staging / f"luals.{ext}"
+        with urllib.request.urlopen(url, timeout=120) as resp, open(archive, "wb") as fh:
+            shutil.copyfileobj(resp, fh)
+        unpacked = staging / "unpacked"
+        if ext == "zip":
+            with zipfile.ZipFile(archive) as zf:
+                zf.extractall(unpacked)
+        else:
+            with tarfile.open(archive) as tf:
+                if hasattr(tarfile, "data_filter"):
+                    tf.extractall(unpacked, filter="data")
+                else:
+                    tf.extractall(unpacked)
+        if not (unpacked / "bin" / exe).is_file():
+            raise CheckError(f"downloaded lua-language-server archive has no bin/{exe}: {url}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.move(str(unpacked), dest)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    return binary
+
+
+def resolve_luals(luals_bin: str | None, luals_dir: Path, allow_install: bool) -> str:
+    if luals_bin:
+        resolved = shutil.which(luals_bin) or (luals_bin if Path(luals_bin).is_file() else None)
+        if not resolved:
+            raise CheckError(f"lua-language-server executable not found: {luals_bin}")
+        return resolved
+    _, _, exe = luals_platform()
+    cached = luals_dir / "bin" / exe
+    if cached.is_file():
+        return str(cached)
+    on_path = shutil.which("lua-language-server")
+    if on_path and luals_version(on_path) == LUALS_VERSION:
+        return on_path
+    if allow_install:
+        return str(install_luals(luals_dir))
+    if on_path:
+        return on_path  # wrong version; main() warns
+    raise CheckError("lua-language-server not found on PATH or in the cache, and --no-install was given")
+
+
+def luals_version(binary: str) -> str:
+    proc = subprocess.run([binary, "--version"], capture_output=True, text=True, check=False)
+    return proc.stdout.strip() or proc.stderr.strip()
+
+
+def run_luals(
+    luals_bin: str,
+    target_set: set[str] | None,
+    checklevel: str,
+    jobs: int,
+) -> list[Diagnostic]:
     with tempfile.TemporaryDirectory(prefix="luals_check_") as tmpdir:
         out_path = Path(tmpdir) / "check.json"
         cmd = [
-            resolved_bin,
+            luals_bin,
             "--check",
             str(REPO_ROOT),
             "--configpath",
@@ -183,26 +311,57 @@ def run_luals(luals_bin: str, target_set: set[str] | None, checklevel: str) -> l
             f"--checklevel={checklevel}",
             f"--check_out_path={out_path}",
             f"--logpath={tmpdir}",
+            f"--num_threads={jobs}",
+            # Completion is recognised by LuaLS's English summary line.
+            "--locale=en-us",
+            # JSON only: no pretty-printed source snippets in the output, so a
+            # line of Lua can't be mistaken for LuaLS's own messages.
+            "--check_format=json",
         ]
         proc = subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, check=False)
+        partials_missing = [
+            i for i in range(1, jobs + 1) if jobs > 1 and not (Path(tmpdir) / f"check-partial-{i}.json").is_file()
+        ]
         report_file = out_path / "check.json" if out_path.is_dir() else out_path
-        if proc.returncode not in (0, 1) or (proc.returncode == 1 and not report_file.is_file()):
-            raise RuntimeError(
-                f"lua-language-server exited with code {proc.returncode}:\n{proc.stdout}\n{proc.stderr}"
-            )
-        if not report_file.is_file():
-            # LuaLS omits check.json when zero diagnostics are found
-            return []
+        report = report_file.read_text(encoding="utf-8") if report_file.is_file() else None
+        return interpret_luals(proc.returncode, proc.stdout + proc.stderr, report, partials_missing, target_set, checklevel)
 
-        raw = report_file.read_text(encoding="utf-8").strip()
-        if not raw:
-            return []
-        data = json.loads(raw)
 
-    diagnostics: list[Diagnostic] = []
+def interpret_luals(
+    returncode: int,
+    output: str,
+    report: str | None,
+    partials_missing: list[int],
+    target_set: set[str] | None,
+    checklevel: str,
+) -> list[Diagnostic]:
+    # LuaLS catches a crash inside its check loop, prints the traceback, and then
+    # reports whatever it had diagnosed so far as a complete, successful run.
+    if re.search(r"^stack traceback:", output, re.MULTILINE):
+        raise CheckError(f"lua-language-server crashed during the check:\n{output}")
+    if partials_missing:
+        raise CheckError(
+            f"lua-language-server worker(s) {partials_missing} wrote no results (killed or crashed):\n{output}"
+        )
+    if "Diagnosis complete" not in output:
+        raise CheckError(f"lua-language-server ended without its completion report (exit {returncode}):\n{output}")
+    if returncode not in (0, 1):
+        raise CheckError(f"lua-language-server exited with code {returncode}:\n{output}")
+    if report is None:
+        raise CheckError(f"lua-language-server wrote no report file:\n{output}")
+
+    data = json.loads(report.strip() or "{}")
+    if isinstance(data, list) and not data:
+        data = {}  # LuaLS serialises an empty result table as []
     if not isinstance(data, dict):
-        return diagnostics
+        raise CheckError(f"unexpected lua-language-server report format: {type(data).__name__}")
 
+    raw_count = sum(len(entries or []) for entries in data.values())
+    if returncode == 1 and raw_count == 0:
+        raise CheckError(f"lua-language-server exited 1 but reported no diagnostics (a worker failed?):\n{output}")
+
+    max_severity = CHECKLEVEL_MAX_SEVERITY[checklevel]
+    diagnostics: list[Diagnostic] = []
     for uri, entries in data.items():
         rel_file = uri_to_rel_path(uri)
         if not rel_file.startswith(f"{SCRIPT_DIR}/"):
@@ -211,29 +370,32 @@ def run_luals(luals_bin: str, target_set: set[str] | None, checklevel: str) -> l
             continue
         for item in entries or []:
             sev_num = int(item.get("severity", 2))
-            if sev_num > 2:
+            if sev_num > max_severity:
                 continue
             start = item.get("range", {}).get("start", {})
-            line = int(start.get("line", 0)) + 1
-            col = int(start.get("character", 0)) + 1
-            code = str(item.get("code", "luals"))
-            msg = str(item.get("message", "")).replace("\r\n", "\n").strip()
             diagnostics.append(
                 Diagnostic(
                     tool="lua-language-server",
                     file=rel_file,
-                    line=line,
-                    col=col,
+                    line=int(start.get("line", 0)) + 1,
+                    col=int(start.get("character", 0)) + 1,
                     severity=SEVERITY_NAMES.get(sev_num, "warning"),
-                    code=code,
-                    message=msg,
+                    code=str(item.get("code", "luals")),
+                    message=str(item.get("message", "")).replace("\r\n", "\n").strip(),
                 )
             )
     return diagnostics
 
 
+# --------------------------------------------------------------------------- reporting
+
+
 def escape_gh_message(msg: str) -> str:
     return msg.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def escape_gh_property(value: str) -> str:
+    return escape_gh_message(value).replace(":", "%3A").replace(",", "%2C")
 
 
 def emit_annotations(diagnostics: Iterable[Diagnostic]) -> None:
@@ -241,12 +403,14 @@ def emit_annotations(diagnostics: Iterable[Diagnostic]) -> None:
         return
     for idx, d in enumerate(diagnostics):
         if idx >= MAX_GH_ANNOTATIONS:
-            print(f"::notice::Additional diagnostics omitted from annotations (showing first {MAX_GH_ANNOTATIONS}). See job log for full output.")
+            print(
+                f"::notice::Additional diagnostics omitted from annotations (showing first {MAX_GH_ANNOTATIONS}). "
+                "See job log for full output."
+            )
             break
         level = "error" if d.severity == "error" else "warning"
-        title = f"{d.tool} ({d.code})"
-        msg = escape_gh_message(d.message)
-        print(f"::{level} file={d.file},line={d.line},col={d.col},title={title}::{msg}")
+        title = escape_gh_property(f"{d.tool} ({d.code})")
+        print(f"::{level} file={escape_gh_property(d.file)},line={d.line},col={d.col},title={title}::{escape_gh_message(d.message)}")
 
 
 def write_step_summary(
@@ -254,6 +418,7 @@ def write_step_summary(
     target_files: list[str] | None,
     luacheck_diags: list[Diagnostic],
     luals_diags: list[Diagnostic],
+    failures: list[str],
 ) -> None:
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
@@ -261,7 +426,7 @@ def write_step_summary(
 
     all_diags = luacheck_diags + luals_diags
     errors = sum(1 for d in all_diags if d.severity == "error")
-    warnings = sum(1 for d in all_diags if d.severity == "warning")
+    warnings = len(all_diags) - errors
     scope_desc = f"{len(target_files)} changed Lua file(s)" if target_files is not None else "all files in `script/`"
 
     lines = [
@@ -273,6 +438,8 @@ def write_step_summary(
         f"- **Total:** {errors} error(s), {warnings} warning(s)",
         "",
     ]
+    for failure in failures:
+        lines.append(f"> **Check did not complete:** {failure.splitlines()[0]}")
     if all_diags:
         lines.extend([
             "| Tool | Severity | Location | Code | Message |",
@@ -283,31 +450,56 @@ def write_step_summary(
             lines.append(f"| `{d.tool}` | {d.severity} | `{d.file}:{d.line}:{d.col}` | `{d.code}` | {safe_msg} |")
         if len(all_diags) > 100:
             lines.append(f"\n_...and {len(all_diags) - 100} more issue(s) in the workflow log._")
-    else:
+    elif not failures:
         lines.append("All checks passed with no errors or warnings.")
 
     with open(summary_path, "a", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
 
 
+# --------------------------------------------------------------------------- main
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run luacheck and lua-language-server checks.")
     parser.add_argument("--mode", choices=["changed", "all"], default="changed")
     parser.add_argument("--base-ref", default=None, help="Git base ref/SHA for --mode changed")
-    parser.add_argument("--checklevel", choices=["Error", "Warning", "Information"], default="Warning")
-    parser.add_argument("--luals-bin", default="lua-language-server", help="Path to lua-language-server binary")
+    parser.add_argument("--checklevel", choices=list(CHECKLEVEL_MAX_SEVERITY), default="Warning")
+    parser.add_argument(
+        "--luals-bin",
+        default=None,
+        help="lua-language-server binary (default: the pinned version from the cache, else PATH, else download)",
+    )
+    parser.add_argument("--luals-dir", type=Path, default=None, help="Where the pinned lua-language-server lives")
+    parser.add_argument("--no-install", action="store_true", help="Never download lua-language-server")
+    parser.add_argument("--install-only", action="store_true", help="Download the pinned lua-language-server and exit")
+    parser.add_argument("--print-luals-version", action="store_true", help="Print the pinned LuaLS version and exit")
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=os.cpu_count() or 1,
+        help="lua-language-server worker processes (default: CPU count)",
+    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     args = parser.parse_args()
 
+    if args.print_luals_version:
+        print(LUALS_VERSION)
+        return 0
+    luals_dir = args.luals_dir or default_luals_dir()
+    if args.install_only:
+        print(install_luals(luals_dir))
+        return 0
+    jobs = max(1, args.jobs)
+
     target_files: list[str] | None = None
     target_set: set[str] | None = None
-
     if args.mode == "changed":
         target_files = get_changed_lua_files(args.base_ref)
         if not target_files:
             print("No changed Lua files under script/; skipping static analysis.")
-            write_step_summary(args.mode, [], [], [])
+            write_step_summary(args.mode, [], [], [], [])
             return 0
         target_set = set(target_files)
         print(f"Checking {len(target_files)} changed Lua file(s):")
@@ -316,35 +508,72 @@ def main() -> int:
     else:
         print("Checking all Lua files under script/...")
 
-    luacheck_diags: list[Diagnostic] = []
-    luals_diags: list[Diagnostic] = []
-
-    if not args.skip_luacheck:
-        print("\n=== Running luacheck ===")
-        luacheck_diags = run_luacheck(target_files)
-        for d in luacheck_diags:
-            print(f"{d.file}:{d.line}:{d.col}: [{d.severity.upper()}] ({d.code}) {d.message}")
-        print(f"luacheck found {len(luacheck_diags)} issue(s).")
-
+    luals_bin = None
     if not args.skip_luals:
-        print("\n=== Running lua-language-server ===")
-        luals_diags = run_luals(args.luals_bin, target_set, args.checklevel)
-        for d in luals_diags:
-            first_line = d.message.splitlines()[0] if d.message else ""
-            print(f"{d.file}:{d.line}:{d.col}: [{d.severity.upper()}] ({d.code}) {first_line}")
-        print(f"lua-language-server found {len(luals_diags)} issue(s).")
+        check_preload_limits()
+        luals_bin = resolve_luals(args.luals_bin, luals_dir, not args.no_install)
+        version = luals_version(luals_bin)
+        print(f"lua-language-server {version} ({luals_bin}), {jobs} worker(s)")
+        if version != LUALS_VERSION:
+            print(
+                f"Warning: lua-language-server {version} is not the pinned {LUALS_VERSION} that CI uses; "
+                "diagnostics may differ. Drop --luals-bin to use the pinned build.",
+                file=sys.stderr,
+            )
+
+    # luacheck (single-threaded, seconds) runs alongside LuaLS (minutes).
+    failures: list[str] = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        luacheck_future = None if args.skip_luacheck else pool.submit(run_luacheck, target_files)
+        luals_future = (
+            None if args.skip_luals else pool.submit(run_luals, luals_bin, target_set, args.checklevel, jobs)
+        )
+
+        luacheck_diags: list[Diagnostic] = []
+        if luacheck_future is not None:
+            print("\n=== luacheck ===")
+            try:
+                luacheck_diags = luacheck_future.result()
+                for d in luacheck_diags:
+                    print(f"{d.file}:{d.line}:{d.col}: [{d.severity.upper()}] ({d.code}) {d.message}")
+                print(f"luacheck found {len(luacheck_diags)} issue(s).")
+            except CheckError as e:
+                failures.append(f"luacheck: {e}")
+                print(f"luacheck did not complete: {e}", file=sys.stderr)
+
+        luals_diags: list[Diagnostic] = []
+        if luals_future is not None:
+            print("\n=== lua-language-server ===", flush=True)
+            try:
+                luals_diags = luals_future.result()
+                for d in luals_diags:
+                    first_line = d.message.splitlines()[0] if d.message else ""
+                    print(f"{d.file}:{d.line}:{d.col}: [{d.severity.upper()}] ({d.code}) {first_line}")
+                print(f"lua-language-server found {len(luals_diags)} issue(s).")
+            except CheckError as e:
+                failures.append(f"lua-language-server: {e}")
+                print(f"lua-language-server did not complete: {e}", file=sys.stderr)
 
     all_diags = sorted(luacheck_diags + luals_diags, key=lambda d: (d.file, d.line, d.col, d.tool))
     emit_annotations(all_diags)
-    write_step_summary(args.mode, target_files, luacheck_diags, luals_diags)
+    for failure in failures:
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            print(f"::error title=Lua check did not complete::{escape_gh_message(failure)}")
+    write_step_summary(args.mode, target_files, luacheck_diags, luals_diags, failures)
 
+    if failures:
+        print(f"\nLua static analysis could NOT COMPLETE ({len(failures)} tool failure(s)).", file=sys.stderr)
+        return 2
     if all_diags:
         print(f"\nLua static analysis FAILED with {len(all_diags)} issue(s).", file=sys.stderr)
         return 1
-
     print("\nLua static analysis PASSED.")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except CheckError as e:
+        print(f"Lua static analysis could NOT RUN: {e}", file=sys.stderr)
+        sys.exit(2)

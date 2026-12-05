@@ -34,9 +34,6 @@ files["script/Core/LuaExtensions/**/*.lua"] = {
 files["script/Config/Aliases.lua"] = {
     ignore = { "111", "121" },
 }
-files["script/Core/Util/RequireAll.lua"] = {
-    ignore = { "111", "121" },
-}
 files["script/Core/Util/Clone.lua"] = {
     ignore = { "111", "121" },
 }

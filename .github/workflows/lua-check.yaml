@@ -4,22 +4,26 @@ on:
     pull_request:
         paths:
             - "script/**/*.lua"
-            - "engine/lib/phx/script/meta/**/*.lua"
-            - "engine/lib/phx/script/meta_manual/**/*.lua"
+            # meta/ and meta_manual/ are type stubs; ffi_ext/ etc. define
+            # methods the scripts call, so they change what LuaLS reports.
+            - "engine/lib/phx/script/**/*.lua"
             - ".luacheckrc"
             - ".luarc.json"
             - "tools/ci/lua_check.py"
+            - "tools/ci/test_lua_check.py"
             - ".github/workflows/lua-check.yaml"
     push:
         branches:
             - main
         paths:
             - "script/**/*.lua"
-            - "engine/lib/phx/script/meta/**/*.lua"
-            - "engine/lib/phx/script/meta_manual/**/*.lua"
+            # meta/ and meta_manual/ are type stubs; ffi_ext/ etc. define
+            # methods the scripts call, so they change what LuaLS reports.
+            - "engine/lib/phx/script/**/*.lua"
             - ".luacheckrc"
             - ".luarc.json"
             - "tools/ci/lua_check.py"
+            - "tools/ci/test_lua_check.py"
             - ".github/workflows/lua-check.yaml"
     workflow_dispatch:
         inputs:
@@ -38,9 +42,6 @@ concurrency:
 permissions:
     contents: read
 
-env:
-    LUALS_VERSION: "3.19.2"
-
 jobs:
     lua-check:
         name: luacheck & lua-language-server
@@ -49,49 +50,31 @@ jobs:
             - name: Checkout
               uses: actions/checkout@v4
               with:
-                  fetch-depth: 0
+                  # Full-tree checks need no history; --mode changed diffs HEAD~1.
+                  fetch-depth: 2
+
+            - name: Test the check script
+              run: python3 tools/ci/test_lua_check.py
 
             - name: Run full-repo luacheck
               uses: lunarmodules/luacheck@v1
               with:
                   args: script --config .luacheckrc --no-color --codes
 
+            # The pinned LuaLS version lives in lua_check.py alone; the script
+            # downloads it on a cache miss.
+            - name: Pinned lua-language-server version
+              id: luals
+              run: echo "version=$(python3 tools/ci/lua_check.py --print-luals-version)" >> "$GITHUB_OUTPUT"
+
             - name: Cache lua-language-server
-              id: cache-luals
               uses: actions/cache@v4
               with:
-                  path: ~/.local/luals
-                  key: luals-${{ runner.os }}-${{ env.LUALS_VERSION }}
-
-            - name: Install lua-language-server
-              if: steps.cache-luals.outputs.cache-hit != 'true'
-              run: |
-                  mkdir -p ~/.local/luals
-                  curl -fsSL "https://github.com/LuaLS/lua-language-server/releases/download/${LUALS_VERSION}/lua-language-server-${LUALS_VERSION}-linux-x64.tar.gz" \
-                    | tar -xz -C ~/.local/luals
-
-            - name: Verify lua-language-server
-              run: ~/.local/luals/bin/lua-language-server --version
+                  path: ~/.cache/meridian/lua-language-server-${{ steps.luals.outputs.version }}
+                  key: luals-${{ runner.os }}-${{ steps.luals.outputs.version }}
 
             - name: Run Lua type analysis (lua-language-server)
               shell: bash
               run: |
-                  MODE="all"
-                  BASE_REF=""
-
-                  if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-                    MODE="${{ inputs.scope }}"
-                  elif [ "${{ github.event_name }}" = "pull_request" ]; then
-                    MODE="all"
-                    BASE_REF="${{ github.event.pull_request.base.sha }}"
-                  elif [ "${{ github.event_name }}" = "push" ]; then
-                    MODE="all"
-                    BASE_REF="${{ github.event.before }}"
-                  fi
-
-                  ARGS=(--mode "$MODE" --checklevel Warning --skip-luacheck --luals-bin "$HOME/.local/luals/bin/lua-language-server")
-                  if [ -n "$BASE_REF" ]; then
-                    ARGS+=(--base-ref "$BASE_REF")
-                  fi
-
-                  python3 tools/ci/lua_check.py "${ARGS[@]}"
+                  MODE="${{ github.event_name == 'workflow_dispatch' && inputs.scope || 'all' }}"
+                  python3 tools/ci/lua_check.py --mode "$MODE" --checklevel Warning --skip-luacheck
