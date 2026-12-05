@@ -409,7 +409,7 @@ function TargetSensorPanel.render()
     if read >= 3 then
         drawTargetHologram(o, picture and picture.frame or nil, read, ghost, stale, s, accent)
         if o.shield ~= nil then
-            drawBar("SHD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
+            drawBar("SHIELD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
         end
         if o.hull ~= nil then
             local huCol = o.hull < 0.25 and HULL_BAD or (o.hull < 0.50 and HULL_MID or HULL_OK)

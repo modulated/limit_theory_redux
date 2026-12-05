@@ -31,6 +31,8 @@ local Factions = require("Modules.NPC.Factions")
 local SystemOverview = {
     ---@type table<string, boolean> which categories are listed
     filters = { celestial = true, station = true, gate = true, ship = true, asteroid = true, salvage = true, resource = true },
+    ---@type string[] the filter buttons' order, as the player dragged them (loadSettings)
+    filterOrder = {},
     ---@type OverviewEntry[] everything found at the last refresh, nearest first
     entries = {},
     ---@type table<string, integer> how many of each category the last refresh found
@@ -125,6 +127,18 @@ function SystemOverview:loadSettings()
     end
     self.sortKey = self.SORTS[ui.overviewSort] and ui.overviewSort or "distance"
     self.sortDescending = ui.overviewSortDescending == true
+    -- The filter buttons' order (dragged into place): the saved order's known
+    -- categories, then any it doesn't name, in their usual order
+    local order, seen = {}, {}
+    for name in string.gmatch(ui.overviewFilterOrder or "", "[%a]+") do
+        if self.CATEGORY_NAMES[name] and not seen[name] then
+            order[#order + 1], seen[name] = name, true
+        end
+    end
+    for _, category in ipairs(self.CATEGORIES) do
+        if not seen[category] then order[#order + 1] = category end
+    end
+    self.filterOrder = order
     self.settingsLoaded = true
 end
 
@@ -138,6 +152,34 @@ function SystemOverview:saveSettings()
     GameState.ui.overviewFilters = table.concat(shown, ",")
     GameState.ui.overviewSort = self.sortKey
     GameState.ui.overviewSortDescending = self.sortDescending
+    GameState.ui.overviewFilterOrder = table.concat(self.filterOrder or self.CATEGORIES, ",")
+end
+
+--- The filter buttons' categories, in the order the player arranged them.
+---@return string[]
+function SystemOverview:getFilterOrder()
+    self:ensureSettings()
+    return self.filterOrder
+end
+
+--- Move a filter button into `target`'s place (dropped on it): the others
+--- between them shift over one. nil `target` moves it to the end.
+---@param category string
+---@param target string|nil
+function SystemOverview:moveFilter(category, target)
+    self:ensureSettings()
+    if category == target then return end
+    local at
+    for i, c in ipairs(self.filterOrder) do
+        if c == target then at = i end
+    end
+    local order = {}
+    for _, c in ipairs(self.filterOrder) do
+        if c ~= category then order[#order + 1] = c end
+    end
+    table.insert(order, math.min(at or #order + 1, #order + 1), category)
+    self.filterOrder = order
+    self:saveSettings()
 end
 
 ---@private

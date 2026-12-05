@@ -576,6 +576,8 @@ function Meridian:enterDeath()
     if self.playerBattery then
         self.weaponCombat:removeBattery(self.playerBattery)
         self.playerBattery = nil
+        self.weaponCombat:removeRiders(self.playerTurretRiders)
+        self.playerTurretRiders = nil
     end
 
     -- The player only looks: the orbit camera round the wreck, no flying
@@ -620,6 +622,8 @@ function Meridian:respawnPlayerShip(position, facing)
     if self.playerBattery then
         self.weaponCombat:removeBattery(self.playerBattery)
         self.playerBattery = nil
+        self.weaponCombat:removeRiders(self.playerTurretRiders)
+        self.playerTurretRiders = nil
     end
     self.constructManager:destroy(self.playerShipHandle)
     self:createPlayerShip(position, spec.shipType, spec.hullIdx, spec.seed)
