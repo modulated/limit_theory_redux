@@ -21,6 +21,7 @@ end
 --- A Container sample: a blue box with its options as the label.
 ---@param text string
 ---@param size { width?: number|string, height?: number|string }
+---@return UIComponentContainer
 local function box(text, size)
     return UIComponent.Container {
         width = size.width,

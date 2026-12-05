@@ -350,7 +350,7 @@ function RadialFlightHud.render()
     drawText(speedTxt, cx, cy + (arcR + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
-    if showCloak then
+    if cloak and showCloak then
         local cStart = -cloakSpan * 0.5
         drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, 0.50, "trough", s)
         if dispCloak > 0.004 then

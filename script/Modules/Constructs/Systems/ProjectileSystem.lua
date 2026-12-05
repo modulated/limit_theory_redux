@@ -224,6 +224,7 @@ end
 
 ---@param state table
 ---@param dt number
+---@return boolean|nil false when there are no projectiles
 function ProjectileSystem:update(state, dt)
     local projectileCount = #state.projectiles
     if projectileCount == 0 then return false end
@@ -536,6 +537,7 @@ end
 ---@return boolean
 ---Apply damage to health. `amount` overrides the projectile's own damage
 ---(used when a shield absorbed part of the hit).
+---@param amount number
 function ProjectileSystem:applyDamage(projectile, health, amount)
     if not projectile or not health or health:isDestroyed() then
         return false

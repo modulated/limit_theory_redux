@@ -22,7 +22,7 @@ local function describe(opts)
     if opts.label then desc:label(opts.label) end
     local params = opts.params
     if params ~= nil then
-        desc:params(ffi.cast('const uint8_t*', params), ffi.sizeof(params))
+        desc:params(ffi.cast('const uint8_t*', params), assert(ffi.sizeof(params), "params has a fixed size"))
     end
     local inputs = opts.inputs
     if inputs then
@@ -33,11 +33,12 @@ local function describe(opts)
     return desc
 end
 
-function onDef_TexGen(t, mt)
+function onDef_TexGen(t, _mt)
     t.Cube = function(opts)
         local desc = describe(opts)
         local _instance = libphx.TexGen_Cube(Renderer, desc, opts.size, opts.format, opts.mips and 0 or 1)
-        local cube = Core.ManagedObject(_instance, libphx.TexCube_Free)
+        -- ffi knows only the C type: say which Lua class it is
+        local cube = assert(Core.ManagedObject(_instance, libphx.TexCube_Free)) --[[@as TexCube]]
         if opts.mips then cube:genMipmap() end
         return cube
     end

@@ -43,6 +43,11 @@ from urllib.parse import unquote, urlparse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_DIR = "script"
+# Hand-written engine Lua: it runs in the game (ffi_ext) or types what the
+# scripts call (meta_manual), so it is checked like the scripts. The generated
+# stubs (meta) and vendored libraries are not.
+ENGINE_LUA_DIRS = ("engine/lib/phx/script/ffi_ext", "engine/lib/phx/script/meta_manual")
+CHECKED_DIRS = (SCRIPT_DIR, *ENGINE_LUA_DIRS)
 LUALS_VERSION = "3.19.2"
 LUALS_RELEASE_URL = (
     "https://github.com/LuaLS/lua-language-server/releases/download/{v}/lua-language-server-{v}-{plat}.{ext}"
@@ -97,7 +102,7 @@ def is_zero_sha(ref: str) -> bool:
 
 def git_diff_names(*diff_args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", "diff", "--name-only", "--diff-filter=ACMR", *diff_args, "--", SCRIPT_DIR],
+        ["git", "diff", "--name-only", "--diff-filter=ACMR", *diff_args, "--", *CHECKED_DIRS],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -136,9 +141,20 @@ def list_script_lua_files() -> list[Path]:
     return [p for p in (REPO_ROOT / SCRIPT_DIR).rglob("*.lua") if vendored not in p.parents]
 
 
+def list_checked_lua_files() -> list[Path]:
+    files = list_script_lua_files()
+    for extra in ENGINE_LUA_DIRS:
+        files.extend((REPO_ROOT / extra).rglob("*.lua"))
+    return sorted(files)
+
+
+def is_checked_path(rel_file: str) -> bool:
+    return any(rel_file.startswith(f"{d}/") for d in CHECKED_DIRS)
+
+
 def check_preload_limits() -> None:
     """LuaLS skips oversized files and stops past maxPreload without saying so."""
-    files = list_script_lua_files()
+    files = list_checked_lua_files()
     too_big = [p for p in files if p.stat().st_size > LUALS_PRELOAD_FILE_KB * 1024]
     if too_big:
         names = ", ".join(normalize_rel_path(p) for p in too_big)
@@ -155,8 +171,6 @@ def check_preload_limits() -> None:
 
 # --------------------------------------------------------------------------- suppressions
 
-# Hand-written engine Lua the scripts are typed against: held to the same rule.
-SUPPRESSION_EXTRA_DIRS = ("engine/lib/phx/script/ffi_ext", "engine/lib/phx/script/meta_manual")
 # A finding is fixed, not hidden: no checker is told to look away, and no value is
 # typed `any` to get past one. A cast to a real type (`--[[@as Engine]]` on an
 # ffi.cast) states a fact the checker cannot see, and stays allowed.
@@ -170,10 +184,7 @@ SUPPRESSION_PATTERNS = (
 
 
 def suppression_files() -> list[Path]:
-    files = list_script_lua_files()
-    for extra in SUPPRESSION_EXTRA_DIRS:
-        files.extend((REPO_ROOT / extra).rglob("*.lua"))
-    return sorted(files)
+    return list_checked_lua_files()
 
 
 def find_suppressions(rel_path: str, text: str) -> list[Diagnostic]:
@@ -410,7 +421,7 @@ def interpret_luals(
     diagnostics: list[Diagnostic] = []
     for uri, entries in data.items():
         rel_file = uri_to_rel_path(uri)
-        if not rel_file.startswith(f"{SCRIPT_DIR}/"):
+        if not is_checked_path(rel_file):
             continue
         if target_set is not None and rel_file not in target_set:
             continue
@@ -546,7 +557,7 @@ def main() -> int:
     if args.mode == "changed":
         target_files = get_changed_lua_files(args.base_ref)
         if not target_files:
-            print("No changed Lua files under script/; skipping static analysis.")
+            print("No changed Lua files under " + ", ".join(CHECKED_DIRS) + "; skipping static analysis.")
             write_step_summary(args.mode, [], [], [], [])
             return 0
         target_set = set(target_files)

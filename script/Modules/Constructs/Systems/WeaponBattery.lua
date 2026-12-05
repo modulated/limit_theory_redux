@@ -200,6 +200,7 @@ end)
 ---@param damage number before shields
 ---@param hullDamage number after shields
 ---@param killed boolean this hit destroyed the target
+---@param mountId string|nil the mount that fired
 function WeaponBattery:reportDamage(target, damage, hullDamage, killed, mountId)
     CombatLog:report(self.ship, self.team, target, damage, hullDamage, killed,
         mountId, mountId and self:weaponName(mountId) or nil)
@@ -414,6 +415,7 @@ end
 
 ---The contact a mount engages, else the battery's focus.
 ---@return Entity|nil entity, RigidBody|nil body
+---@param mountId string
 function WeaponBattery:getMountTarget(mountId)
     local body = self.mountTargetByMount and self.mountTargetByMount[mountId]
     local record = body and self.mountTargetEntities and self.mountTargetEntities[body]

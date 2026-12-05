@@ -34,6 +34,8 @@ end
 --- frame so changing it applies straight away.
 ---@return number yaw
 ---@return number pitch
+---@param yaw number
+---@param pitch number
 local function applyInversion(yaw, pitch)
     local cfg = Config.game.shipFlight
     if cfg.invertYaw then yaw = -yaw end

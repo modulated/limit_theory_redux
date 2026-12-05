@@ -204,6 +204,7 @@ local function clamp(x, lo, hi)
 end
 
 ---@param v SensorVec
+---@return number
 local function length(v)
     return math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
 end
@@ -212,6 +213,7 @@ end
 --- the cross and dot products stays exact for small angles, where acos does not.
 ---@param a SensorVec
 ---@param b SensorVec
+---@return number radians
 local function angleBetween(a, b)
     local cx = a.y * b.z - a.z * b.y
     local cy = a.z * b.x - a.x * b.z
@@ -299,6 +301,7 @@ local OPEN = { em = 1, heat = 1, light = 1, by = "", blocked = false, background
 --- target and a planet behind it add background to its cell. Radiation belts
 --- cap everything at T1.
 ---@param objects SensorObject[]
+---@return { planets: table[], asteroids: table[], star: table|nil }
 local function buildEnvIndex(objects)
     local planets, asteroids, star = {}, {}, nil
     for i = 1, #objects do

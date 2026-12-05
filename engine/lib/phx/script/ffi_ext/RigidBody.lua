@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_RigidBody_t(t, mt)
+function onDef_RigidBody_t(_t, mt)
     ---@class RigidBody
     ---@field getPos fun(self: RigidBody, out: Position|nil): Position
     ---@field getPosLocal fun(self: RigidBody, out: Position|nil): Position

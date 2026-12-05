@@ -7,10 +7,11 @@ local makeToolTip, widget = Common.makeToolTip, Common.widget
 ---Click one to choose it. For a few short choices that all fit (a dropdown
 ---holds more).
 ---@param args { x: number, y: number, w: number, h: number|nil, choices: string[], getIndex: function, setIndex: function, size: number|nil, toolTip: string|function|nil }
+---@return MenuWidget
 local function Segmented(args)
     local toolTip = makeToolTip(args.toolTip)
     local h = args.h or 46
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         local n = #args.choices
         local cell = args.w / n
         local chosen = args.getIndex()

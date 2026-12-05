@@ -254,10 +254,8 @@ step(SETTLE_FRAMES, function(game)
 end)
 
 local current, waited = 1, 0
-local gameOnInit = Game.onInit
--- the game's own, wrapped
-Game.onInit = function(self)
-    gameOnInit(self)
+-- After the game's own onInit
+function Game:afterInit()
     -- The scenario sets the scan from the X key every frame; hold it here
     local scenarioInput = self.scenario.onInput
     self.scenario.onInput = function(game, dt)

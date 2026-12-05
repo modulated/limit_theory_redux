@@ -9,7 +9,7 @@ local GeneralActions = require('Input.ActionBindings.GeneralActions')
 ---@field resY integer
 ---@field lastUpdate TimeStamp when the frame's update started
 ---@field [string] any
-local Application = Class("Application", function(self) end)
+local Application = Class("Application")
 
 -- Opt-in deterministic screenshot capture (render validation):
 --   MERIDIAN_CAPTURE=<out.png>   save the final backbuffer after frame N and exit

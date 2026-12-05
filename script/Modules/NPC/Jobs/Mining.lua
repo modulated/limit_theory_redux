@@ -10,7 +10,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 --- on a market comes from: mine it out of the belt, and the shelves of the
 --- station fill and its prices fall.
 ---@class NpcSellCargo: NpcAction
-local SellCargo = Subclass("NpcSellCargo", Action, function(self) end)
+local SellCargo = Subclass("NpcSellCargo", Action)
 function SellCargo:getName() return "Selling" end
 function SellCargo:onUpdate(npc, _ctx, _dt)
     local units = npc.cargo.count or 0

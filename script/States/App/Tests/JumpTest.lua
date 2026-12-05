@@ -271,10 +271,8 @@ local function advance()
     waitFrames = result or 0
 end
 
-local gameOnInit = Game.onInit
--- the game's own, wrapped
-Game.onInit = function(self)
-    gameOnInit(self)
+-- After the game's own onInit
+function Game:afterInit()
     GameState.render.fullscreen = false
     Window:setFullscreen(false, false)
     self:soundOff()

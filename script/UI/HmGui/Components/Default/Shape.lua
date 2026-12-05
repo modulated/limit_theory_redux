@@ -191,6 +191,7 @@ local function newShape(args, draw)
 end
 
 ---@return any
+---@param draw function draws the shape
 local function component(draw)
     return setmetatable({}, {
         __call = function(_, args)

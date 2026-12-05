@@ -391,6 +391,11 @@ end
 ---@param o SensorObject
 ---@param frame table|nil your ship's axes (`picture.frame`)
 ---@param look { ghost: boolean, stale: boolean, read: integer, clock: number }
+---@param cx number
+---@param cy number
+---@param r number
+---@param s number the HUD's scale
+---@return boolean drawn
 function TargetHologram.draw(hud, o, frame, cx, cy, r, s, look)
     local view = o.kind == "station" and TargetHologram.views.station
         or (o.kind == "ship" or o.kind == "wreck") and TargetHologram.views.ship

@@ -1,6 +1,8 @@
 -- Meridian domain controller: OutpostsAndForces
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local CoreComponentsAll = D.CoreComponentsAll
@@ -40,7 +42,7 @@ local DEFENSE_SIZE_CLASS = {
 
 --- Build an outpost's defence platform, unless it was shot down (then it
 --- waits for a rebuild). Its hull and shields are the record's, as saved.
----@param entry table { entity, record }
+---@param entry OutpostEntry
 function Meridian:buildOutpostDefense(entry)
     local record = entry.record
     record.defense = record.defense or {}
@@ -51,9 +53,14 @@ function Meridian:buildOutpostDefense(entry)
     if not body then return end
     local p, radius = body:getPos(), body:getBoundingRadius()
     local position = Position(p.x + radius * cfg.offset, p.y, p.z)
-    local defenseStats = {}
-    for k, v in pairs(cfg) do defenseStats[k] = v end
-    defenseStats.archetype = "defensePlatform"
+    ---@type GunshipStats
+    local defenseStats = {
+        maxHealth = cfg.maxHealth,
+        maxShield = cfg.maxShield,
+        shieldRegen = cfg.shieldRegen,
+        sizeClass = cfg.sizeClass,
+        archetype = "defensePlatform",
+    }
     local ok, construction = pcall(function()
         return ArmedShipBuilder:build(GunshipRecipe.build(1000003 * record.id + 29, Factions.Player, defenseStats), {
             constructManager = self.constructManager,
@@ -117,7 +124,8 @@ function Meridian:updateOutpostDefenses(dt)
                 local health = d.entity:get(CoreComponentsAll.Health)
                 local defense = d.entity:get(ConstructComponents.Defense)
                 if defense then defense:update(dt) end
-                local state = entry.record.defense
+                local state = entry.record.defense or {}
+                entry.record.defense = state
                 state.hull = health and health:getCurrentHealth() or state.hull
                 state.shield = defense and defense:getCurrentShield() or state.shield
                 if health and health:isDestroyed() then
@@ -568,7 +576,7 @@ end
 ---@return ItemDefinition|nil, StockComponent|nil, string|nil key
 function Meridian:droneStock()
     local key = self.docked and self.docked.key
-    if not PlayerStations.isOwnedKey(key) then return nil, nil, nil end
+    if not key or not PlayerStations.isOwnedKey(key) then return nil, nil, nil end
     return Items:getByName(Config.game.forces.drone.item), PlayerFactories:hangar(key), key
 end
 
@@ -768,8 +776,8 @@ function Meridian:repairOutpostDefense(key)
 end
 
 --- The dock record of an outpost, as `npcs.places.docks` keeps them.
----@param entry table { entity, record }
----@return table|nil dock
+---@param entry OutpostEntry
+---@return StationDock|nil dock
 function Meridian:playerStationDock(entry)
     local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
@@ -787,9 +795,9 @@ end
 
 --- Open the doors of an outpost that has just been built: its dock, the
 --- owner's orders back in its book, what its lines made meanwhile.
----@param entry table { entity, record }
----@param docks table[] the list to add the dock to
----@return table|nil dock
+---@param entry OutpostEntry
+---@param docks StationDock[] the list to add the dock to
+---@return StationDock|nil dock
 function Meridian:openPlayerStation(entry, docks)
     local dock = self:playerStationDock(entry)
     if not dock then return nil end

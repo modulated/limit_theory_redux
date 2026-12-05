@@ -3,6 +3,7 @@
 
 local GameFlow = require('States.App.GameFlow')
 
+---@class MeridianDeps
 local Deps = {
     -- Sound / persistence
     SoundManager = require('Shared.Audio.SoundManager'),

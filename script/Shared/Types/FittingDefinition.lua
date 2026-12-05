@@ -64,6 +64,7 @@ FittingDefinition.Stat = {
 }
 
 ---@param args table
+---@return FittingDefinition
 function FittingDefinition.new(args)
     assert(args.name, "FittingDefinition needs a name")
     assert(args.itemName, "fitting '" .. args.name .. "' needs the item it is")

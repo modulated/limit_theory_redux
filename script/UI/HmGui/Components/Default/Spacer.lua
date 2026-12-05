@@ -26,7 +26,7 @@ function Spacer.new(_, args)
     local newSpacer = {}
     newSpacer.size = args.size
 
-    newSpacer.render = function(self)
+    newSpacer.render = function(_self)
         Gui:setSpacing(newSpacer.size)
     end
 

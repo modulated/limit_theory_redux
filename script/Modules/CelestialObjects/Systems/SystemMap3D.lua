@@ -72,6 +72,9 @@ function SystemMap3D:setSkybox(state, skyboxEntity)
 end
 
 ---@param npcEntries table[]|nil the NPC ships ({entity, label, color})
+---@param state table
+---@param rootEntity Entity the star system
+---@param shipEntity Entity|nil the player's ship
 function SystemMap3D:collectEntities(state, rootEntity, shipEntity, npcEntries)
     state.entities = {}
     state.shipEntity = shipEntity

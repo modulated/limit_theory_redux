@@ -41,12 +41,14 @@ function Fields:fail(message, ...)
 end
 
 ---@return any
+---@param key string
 function Fields:get(key)
     return self.entry[key]
 end
 
 --- A whole number above zero (the permanent ids).
 ---@return integer
+---@param key string|nil default "id"
 function Fields:id(key)
     local v = self.entry[key or "id"]
     if type(v) ~= "number" or v < 1 or v % 1 ~= 0 then
@@ -146,6 +148,7 @@ end
 --- Ids must not repeat across a file: `seen` collects them.
 ---@param seen table
 ---@param id integer
+---@param what string|nil what the id is, for the message (default "id")
 function Fields:unique(seen, id, what)
     if seen[id] then
         self:fail("uses the %s %s, already used by '%s'", what or "id", tostring(id), seen[id])

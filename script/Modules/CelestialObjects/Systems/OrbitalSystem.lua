@@ -39,6 +39,7 @@ end
 ---@param entity Entity
 ---@param parentEntity Entity|nil
 ---@param orbiters table[]
+---@param followers table[]
 function OrbitalSystem:_walkForOrbiters(entity, parentEntity, orbiters, followers)
     local orbitCmp = entity:get(SpatialComponents.Orbit)
     if orbitCmp then
@@ -101,6 +102,7 @@ end
 --- Update all orbiter positions for one frame
 ---@param orbiters table[] Array from collectOrbiters
 ---@param dt number Delta time
+---@param followers table[]|nil from collectOrbiters
 function OrbitalSystem:update(orbiters, dt, followers)
     for _, orb in ipairs(orbiters) do
         orb.phase = orb.phase + orb.speed * dt

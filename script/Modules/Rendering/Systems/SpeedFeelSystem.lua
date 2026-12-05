@@ -197,6 +197,11 @@ end
 -- `target`: no overshoot, and it starts and stops with zero speed, so a step
 -- in the target eases in and out instead of jumping. `omega` is 1/s.
 ---@return number x, number v
+---@param x number
+---@param v number
+---@param target number
+---@param omega number
+---@param dt number
 local function springStep(x, v, target, omega, dt)
     local d = x - target
     local e = math.exp(-omega * dt)
@@ -242,6 +247,7 @@ end
 ---@private
 ---Read the ship: speed, boost, travel drive (fills `self.drive`).
 ---@return boolean ok false when there is no ship to read
+---@param ship Entity|nil
 function SpeedFeelSystem:readShip(ship)
     if not ship or not ship:isValid() then return false end
     local d = self.drive
@@ -255,7 +261,7 @@ function SpeedFeelSystem:readShip(ship)
     local driveCmp = ship:get(ConstructComponents.TravelDrive)
     d.state = driveCmp and driveCmp:getState() or "idle"
     d.multiplier = driveCmp and driveCmp:getCurrentMult() or 1
-    d.charge = d.state == "charging" and clamp01(driveCmp:getChargeProgress()) or 0
+    d.charge = driveCmp and d.state == "charging" and clamp01(driveCmp:getChargeProgress()) or 0
 
     d.flight = clamp01(d.speed / d.maxSpeed)
     d.boost = clamp01((d.speed - d.maxSpeed) / (2 * d.maxSpeed))

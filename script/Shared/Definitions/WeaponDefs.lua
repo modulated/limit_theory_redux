@@ -230,6 +230,12 @@ WeaponDefinition {
 }
 
 ---@return WeaponDefinitionConstructor
+---@param id integer
+---@param name string
+---@param mountSizeClass string
+---@param capacitorCost number
+---@param damage number
+---@param cooldown number
 local function missileDefinition(id, name, mountSizeClass, capacitorCost, damage, cooldown)
     return {
         id = id,

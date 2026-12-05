@@ -108,6 +108,9 @@ end
 --- A mesh of an object's size at `position`: its entity, and its construct
 --- handle for ships.
 ---@return Entity, table|nil
+---@param game Meridian
+---@param spec table one of a setup's objects
+---@param position Position
 local function newModel(game, spec, position)
     local seed = game.rng:get31()
     if spec.mesh == "station" then
@@ -134,6 +137,10 @@ end
 --- An object's entity (and its construct handle, for ships): its mesh, or a
 --- bare place in space (a marker) while it is too small to see from `dist`.
 ---@return Entity, table|nil, boolean marker
+---@param game Meridian
+---@param spec table one of a setup's objects
+---@param position Position
+---@param dist number its distance from the ship, metres
 local function newObject(game, spec, position, dist)
     if spec.radius / math.max(1, dist) < MESH_MIN_SIZE then
         local entity = Entity.Create("SensorMarker", PhysicsComponents.Transform())
@@ -200,11 +207,17 @@ end
 --- `forward` with `right` to its right and `up` above; and its distance in
 --- metres.
 ---@return Position, number
+---@param game Meridian
+---@param spec table one of a setup's objects
+---@param pos Position the ship's
+---@param forward Vec3f
+---@param right Vec3f
+---@param up Vec3f
 local function placeObject(game, spec, pos, forward, right, up)
     local bodyName = spec.toward or spec.beyond
     local body = bodyName == "star" and game.starEntity or bodyName == "planet" and game.planets and game.planets[1]
     if body then
-        local transform = body:get(PhysicsComponents.Transform)
+        local transform = assert(body:get(PhysicsComponents.Transform), "a star or planet has a transform")
         local c = transform:getPos()
         local len = distanceBetween(pos, c)
         local dx, dy, dz = (c.x - pos.x) / len, (c.y - pos.y) / len, (c.z - pos.z) / len

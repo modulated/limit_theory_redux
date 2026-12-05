@@ -103,6 +103,10 @@ end
 ---@param cells UILayoutGridCell|table<UILayoutGridCell>|nil the grid's `cells`
 ---@return string kind "fraction", "fixed" or "fit"
 ---@return number|nil value percent of the grid for "fraction", pixels for "fixed"
+---@param horizontal boolean
+---@param index integer
+---@param count integer
+---@param child UIComponent|UILayout
 local function cellSize(cells, horizontal, index, count, child)
     local cell = cells and (cells.kind and cells or cells[index])
 

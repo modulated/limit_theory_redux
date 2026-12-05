@@ -13,7 +13,7 @@
 
 -- Basically, incorporate the features of the "new" Material.lua (in Shared/Rendering/Material.lua)
 
-local Material = Class("Material", function(self) end)
+local Material = Class("Material")
 
 local allMaterials = {}
 

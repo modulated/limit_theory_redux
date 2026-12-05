@@ -143,9 +143,12 @@ end
 
 --- The systems next to one.
 ---@return integer[]
+---@param galaxy Galaxy|nil
+---@param id integer the system
 function BountyBoard.neighbours(galaxy, id)
     local out = {}
-    local system = galaxy and galaxy.systems[id]
+    if not galaxy then return out end
+    local system = galaxy.systems[id]
     for _, linkId in ipairs(system and system.links or {}) do
         local link = galaxy.links[linkId]
         out[#out + 1] = link.a == id and link.b or link.a
@@ -155,6 +158,9 @@ end
 
 --- The systems within `range` jumps of one (itself included).
 ---@return integer[]
+---@param galaxy Galaxy|nil
+---@param id integer the system
+---@param range integer jumps
 function BountyBoard.within(galaxy, id, range)
     local out = {}
     if not galaxy then return { id } end
@@ -166,6 +172,9 @@ function BountyBoard.within(galaxy, id, range)
     return out
 end
 
+---@param game Meridian
+---@param id integer the system
+---@return string
 local function systemName(game, id)
     local system = game.galaxy and game.galaxy.systems[id]
     return system and system.name or "?"
@@ -230,8 +239,12 @@ end
 --- placed there when the player arrives), its tier, its worth.
 ---@param where integer|nil the system (default here)
 ---@return table|nil offer
+---@param game Meridian
+---@param tierIndex integer
+---@param callsign string
+---@param nemesis table|nil the NPC record of a nemesis
 function BountyBoard:post(game, tierIndex, callsign, nemesis, where)
-    local here = game.currentSystemId
+    local here = assert(game.currentSystemId, "bounties are posted in a system")
     where = where or here
     local spot, area
     if where == here then
@@ -419,6 +432,7 @@ end
 ---@param tierIndex integer
 ---@param callsign string
 ---@param nemesis table|nil
+---@return table contract
 function BountyBoard:track(record, tierIndex, callsign, nemesis)
     local t = BountyBoard.tier(tierIndex)
     local contract = {

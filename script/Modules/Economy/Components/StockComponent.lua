@@ -211,6 +211,9 @@ end
 --- Take out hot units first (confiscation, the fence): how many went, and
 --- how many of them were hot.
 ---@return integer removed, integer hotRemoved
+---@param itemId integer
+---@param units integer
+---@param now number the game clock
 function StockComponent:removeHotFirst(itemId, units, now)
     local hot = self:hotCount(itemId, now)
     local lots = self.hot and self.hot[itemId]
@@ -234,6 +237,9 @@ end
 --- there (to the same time). As many as fit.
 ---@param to StockComponent
 ---@return integer moved
+---@param itemId integer
+---@param units integer
+---@param now number the game clock
 function StockComponent:moveTo(to, itemId, units, now)
     units = math.min(math.floor(units or 0), self:count(itemId))
     if units <= 0 then return 0 end

@@ -1,5 +1,3 @@
-local libphx = require('libphx').lib
-
 local function defineVec3(t, mt)
     local Vec3 = mt.__call
 
@@ -302,7 +300,7 @@ local function defineVec3_t(t, mt)
     end
 end
 
-local function defineVec3i_t(t, mt)
+local function defineVec3i_t(_t, mt)
     function mt.__index.toVec3f(v)
         return Vec3f(v.x, v.y, v.z)
     end
@@ -324,7 +322,7 @@ local function defineVec3i_t(t, mt)
     end
 end
 
-local function defineVec3f_t(t, mt)
+local function defineVec3f_t(_t, mt)
     function mt.__index.toVec3i(v)
         return Vec3i(v.x, v.y, v.z)
     end
@@ -350,7 +348,7 @@ local function defineVec3f_t(t, mt)
     end
 end
 
-local function defineVec3d_t(t, mt)
+local function defineVec3d_t(_t, mt)
     function mt.__index.toVec3i(v)
         return Vec3i(v.x, v.y, v.z)
     end
@@ -372,7 +370,7 @@ local function defineVec3d_t(t, mt)
     end
 end
 
-local function definePosition_t(t, mt)
+local function definePosition_t(_t, mt)
     function mt.__index.toVec3i(v)
         return Vec3i(v.x, v.y, v.z)
     end

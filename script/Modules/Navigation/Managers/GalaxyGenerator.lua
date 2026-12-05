@@ -29,6 +29,7 @@ local GalaxyGenerator = {}
 ---@field position Position in universe coordinates (the same as StarSystem transforms before rebasing)
 ---@field links integer[] ids of the links that touch it
 ---@field hostility integer|nil its Config.game.hostility level, set when the game takes the galaxy on
+---@field ruleset Ruleset|nil what its star system is generated from, set when the game takes the galaxy on
 
 ---@class GalaxyLink
 ---@field id integer index in `Galaxy.links`

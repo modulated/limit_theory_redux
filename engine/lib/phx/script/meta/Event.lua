@@ -3,7 +3,7 @@
 
 -- List of the events used in the engine.
 -- In Lua scripts it should be used as an event id.
--- To extend it in Lua, call `Event.AddEvents({"MyEvent1", "MyEvent2"})` function.
+-- To extend it in Lua, call `EventBus:addEvents({"MyEvent1", "MyEvent2"})`.
 ---@enum Event
 Event = {
     -- Before physics update event

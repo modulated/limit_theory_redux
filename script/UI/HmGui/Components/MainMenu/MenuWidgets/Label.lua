@@ -9,10 +9,11 @@ local value, widget = Common.value, Common.widget
 ---(within `w` to the left of x, default: from the parent's left edge), and
 ---"center" centres it in `w` from x. A text longer than its box ends with "…".
 ---@param args { x: number, y: number, text: string|function, size: number|nil, font: string|nil, color: Color|function|nil, align: string|nil, w: number|nil, h: number|nil, visible: function|nil }
+---@return MenuWidget
 local function Label(args)
     local align = args.align or "left"
     local hAlign = ({ left = AlignHorizontal.Left, right = AlignHorizontal.Right, center = AlignHorizontal.Center })[align]
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         if args.visible and not args.visible() then
             return
         end

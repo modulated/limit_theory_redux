@@ -1,6 +1,8 @@
 -- Meridian domain controller: WorldAndScene
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local UIViewInGame = D.UIViewInGame
     local Registry = D.Registry
@@ -53,6 +55,8 @@ return function(Meridian, D)
     local releaseGpuMemory = D.releaseGpuMemory
 
 ---@return string
+---@param index integer the station's place in its system
+---@param systemId integer|nil default the current system
 function Meridian:stationKey(index, systemId)
     return string.format("%d:%d", systemId or self.currentSystemId or 1, index)
 end
@@ -146,7 +150,7 @@ function Meridian:populateSystem()
     local level, hostilityIdx = self:currentHostility()
     require("Shared.Helpers.AsteroidOre").setHostility(hostilityIdx)
     if level then
-        self.npcs:populate(level, system and system.seed or self.seed)
+        self.npcs:populate(level, system and system.seed or assert(self.seed, "a system is populated after the game's seed is set"))
     end
     -- The player's own ships in this system, back at their posts
     self:spawnPlayerForces()
@@ -315,7 +319,10 @@ function Meridian:addSceneConstruct(handle, label)
     end
 end
 
+---@param labels table[]|nil
+---@param entity Entity
 local function forgetLabel(labels, entity)
+    if not labels then return end
     for i = #labels, 1, -1 do
         if labels[i].entity == entity then
             table.remove(labels, i)
@@ -639,6 +646,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls (size and mass)
 ---@param seed integer
+---@param archetype string|nil a model archetype
 function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     local flightCfg = Config.game.shipFlight
     local hullCfg = Config.game.shipHulls
@@ -675,7 +683,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     local flightCtrl = ConstructComponents.ShipFlightControl()
     self.playerShip:add(flightCtrl)
 
-    local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
+    local rbCmp = assert(self.playerShip:get(PhysicsComponents.RigidBody), "a ship has a rigid body")
     local rb = rbCmp:getRigidBody()
     rb:setMass(hullCfg.mass[hullIdx])
     rb:setDrag(flightCfg.linearDrag, flightCfg.angularDrag)
@@ -689,11 +697,13 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     end
     if gunship then
         -- Turn like the fighter: torque scaled by the size difference
-        ---@type string|number
-        local turnScale = Config.game.playerGunship.turnScale
-        if turnScale == "auto" then
+        local turnScaleCfg = Config.game.playerGunship.turnScale
+        local turnScale
+        if turnScaleCfg == "auto" then
             local ratio = rb:getBoundingRadius() / hullCfg.radius[hullIdx]
             turnScale = math.max(1, math.min(400, ratio * ratio))
+        else
+            turnScale = assert(tonumber(turnScaleCfg), 'playerGunship.turnScale is a number or "auto"')
         end
         flightCtrl.torqueScale = turnScale
         -- This ship's own fit goes back on: its guns, its modules and the
@@ -787,7 +797,8 @@ function Meridian:buildPlayerGunship(position, seed)
     -- The hull being flown decides the mounts, the capacitor, the stats and
     -- the size; the fit decides everything else (PlayerFleet, HullDefs)
     local hull = PlayerFleet.hullOf(PlayerFleet:active())
-    local stats = hull and PlayerFleet:stats() or cfg
+    local stats = hull and PlayerFleet:stats()
+        or { maxHealth = cfg.maxHealth, maxShield = cfg.maxShield, shieldRegen = cfg.shieldRegen }
     local ok, result = pcall(function()
         return ArmedShipBuilder:build(GunshipRecipe.build(seed, Factions.Player, stats, hull), {
             constructManager = self.constructManager,
@@ -811,6 +822,7 @@ end
 ---@param shipType integer Enums.ShipType
 ---@param hullIdx integer index into Config.game.shipHulls
 ---@param seed integer
+---@param archetype string|nil a model archetype
 function Meridian:replacePlayerShip(shipType, hullIdx, seed, archetype)
     local oldBody = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local position = oldBody:getPos()
@@ -926,6 +938,7 @@ function Meridian:buildPlayerStation(record)
     end
     station:add(EconomyComponents.Stock())
     station:add(EconomyComponents.OrderBook())
+    ---@type OutpostEntry
     local entry = { entity = station, record = record }
     table.insert(self.playerStationEntities, entry)
     local r, g, b = Factions.color(Factions.Player)

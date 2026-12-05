@@ -533,6 +533,10 @@ function SystemOverview:refresh(game)
 end
 
 ---@return string
+---@param filters table<string, boolean> by category
+---@param sortKey string|nil
+---@param sortDesc boolean
+---@param reveal boolean|nil
 local function filterSignature(filters, sortKey, sortDesc, reveal)
     return string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
         tostring(sortKey or "distance"),

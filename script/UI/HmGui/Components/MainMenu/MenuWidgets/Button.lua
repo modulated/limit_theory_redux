@@ -5,9 +5,10 @@ local value, makeToolTip, widget = Common.value, Common.makeToolTip, Common.widg
 
 ---A boxed button. `style` "go" is the green one (Start).
 ---@param args { x: number, y: number, w: number, h: number, title: string|function, size: number|nil, style: string|nil, uppercase: boolean|nil, enabled: function|nil, toolTip: string|function|nil, callback: function }
+---@return MenuWidget
 local function Button(args)
     local toolTip = makeToolTip(args.toolTip)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         local enabled = not args.enabled or args.enabled()
         MenuStyle.beginAt(ctx, args.x, args.y, args.w, args.h)
         local hover = enabled and Gui:isMouseOver(FocusType.Mouse)

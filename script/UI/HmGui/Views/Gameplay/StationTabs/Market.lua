@@ -32,6 +32,8 @@ local MARKET_FILTERS = {
 ---@param samples (number|false)[]|nil oldest first; false where there was no price
 ---@param _at number|nil the time of the last sample
 ---@param color Color
+---@return number|nil price the hovered sample's
+---@return number|nil age seconds since it was taken
 local function priceChart(W, H, samples, _at, color)
     local cfgH = Config.game.priceHistory
     local axisW, footH = 76, 22
@@ -127,8 +129,9 @@ local function priceChart(W, H, samples, _at, color)
     Gui:endContainer()
     Gui:endContainer()
     Gui:endContainer()
-    if hovered and list[hovered] then
-        return list[hovered], (n - hovered) * cfgH.interval
+    local price = hovered and list[hovered]
+    if price then
+        return price, (n - hovered) * cfgH.interval
     end
     return nil
 end

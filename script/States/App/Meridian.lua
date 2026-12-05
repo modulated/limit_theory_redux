@@ -5,13 +5,13 @@
 rawset(_G, 'Gen', requireAll('Shared.Gen'))
 
 ---@class Meridian : Application
----@field public npcs any
+---@field public npcs NpcSystem|nil
 ---@field public galaxy Galaxy|nil the galaxy of the game being played
----@field public player any
+---@field public player PlayerController|nil
 ---@field public playerShip Entity|nil
----@field public playerBattery table|nil
+---@field public playerBattery WeaponBattery|nil
 ---@field public currentSystemId integer|nil
----@field public seed any
+---@field public seed GameSeed|nil
 ---@field public simTime number|nil
 ---@field public universe Entity|nil
 ---@field public starEntity Entity|nil
@@ -19,33 +19,85 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public beltEntities table|nil
 ---@field public stations table|nil
 ---@field public gates table|nil
----@field public docked table|nil
----@field public jump table|nil
----@field public target any
+---@field public docked StationDock|nil the station the player is docked at
+---@field public jump MeridianJump|nil a jump under way
+---@field public target Entity|nil
 ---@field public buildTask thread|nil
 ---@field public mapMode integer|nil
 ---@field public mapState table|nil
 ---@field public map3DState table|nil
 ---@field public galaxyMapState table|nil
 ---@field public hudHidden boolean|nil
----@field public playerDead table|nil
----@field public pendingLoad table|nil
+---@field public playerDead MeridianPlayerDeath|nil
+---@field public pendingLoad MeridianPendingLoad|nil
 ---@field public saveSlotsMode string|nil
 ---@field public systemBanner number|nil
 ---@field public bountyRng RNG|nil
 ---@field public lawRng RNG|nil
 ---@field public hunterTimer number|nil
 ---@field public windows table|nil
----@field public anomaly any
----@field public approach any
----@field public cloak any
----@field public attacking any
----@field public attackTarget any
----@field public lookingAt any
+---@field public cloak MeridianCloak|nil
+---@field public attacking boolean|nil
+---@field public lookingAt Entity|nil
+---@field public afterInit fun(self: Meridian)|nil a test state's own set-up, run at the end of onInit
+---@field public playerStationEntities OutpostEntry[]|nil the outposts in this system
 ---@field public lastProblem string|nil
----@field public overviewAvailable boolean|nil
----@field public confirmationShowing boolean|nil
----@field [string] any
+--- A game's seed: a uint64 from the engine's RNG, or a plain number (a
+--- fixed test seed). Like the engine's stubs, a uint64 is typed `integer`.
+--- SaveGame.packSeed keeps it exactly.
+---@alias GameSeed integer
+
+--- A jump to another system: the scene goes, then finishJump builds the
+--- destination a few frames later.
+---@class MeridianJump
+---@field from integer|nil the system left (nil: arriving from a save)
+---@field to integer the destination system
+---@field name string the destination's name
+---@field frames integer frames left before the build
+---@field drive boolean|nil the jump drive (no gate: arrives in open space)
+---@field arrival SavedPlayer|nil a loaded game's ship, placed where it was saved
+
+--- A load waiting for its loading screen (finishLoadGame builds it).
+---@class MeridianPendingLoad
+---@field state table the saved game (SaveGame)
+---@field seed GameSeed
+---@field scenario Scenario
+---@field slot string
+---@field fromBackup boolean|nil the slot's last save was damaged: this is the one before
+---@field frames integer
+
+--- The player's ship was destroyed: the death screen's state.
+---@class MeridianPlayerDeath
+---@field time number seconds since
+---@field killer string|nil
+---@field canLoad boolean
+---@field hudWasHidden boolean|nil
+---@field lostVouchers integer|nil
+---@field nemesis string|nil the bounty target that did it, and what it became
+
+--- One of the player's outposts in the scene: its station and its record.
+---@class OutpostEntry
+---@field entity Entity
+---@field record PlayerStation
+---@field defense OutpostDefense|nil its defence platform, while it is in the scene
+
+---@class OutpostDefense
+---@field handle table the construction's ship handle
+---@field entity Entity
+---@field battery WeaponBattery|nil
+---@field label table its entry in labeledEntities
+---@field wreck number|nil seconds the wreck has left, once shot down
+
+---@class MeridianCloak
+---@field charge number
+---@field active boolean
+
+--- The player's ship in a save: where it was, or the station it was docked at.
+---@class SavedPlayer
+---@field position { x: number, y: number, z: number }|nil
+---@field forward { x: number, y: number, z: number }|nil
+---@field docked string|nil the station's key
+
 -- The game is the application object itself, with the methods below
 Meridian = require('States.Application') --[[@as Meridian]]
 
@@ -184,6 +236,8 @@ function Meridian:onInit()
     end
 
     self:initMainMenu(true)
+    -- A test state's own set-up (States/App/Tests)
+    if self.afterInit then self:afterInit() end
 end
 
 function Meridian:initMainMenu(isAppInit)
@@ -567,7 +621,8 @@ function Meridian:onCombatKill(event)
     if self:isOutpostDefense(event.attacker) or self:isPlayerUnit(event.attacker) then
         local record = self.npcs:recordOf(event.target)
         local economy = Config.game.economy
-        local contract, voucher = BountyBoard:claim(record)
+        local contract, voucher
+        if record then contract, voucher = BountyBoard:claim(record) end
         if contract then self:announceVoucher(contract, voucher) end
         if record and Factions.isHostile(economy.bountyIssuer, record.faction) then
             local bounty = economy.bounties[record.role] or economy.defaultBounty

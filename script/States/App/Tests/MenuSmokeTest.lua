@@ -115,11 +115,8 @@ local function advance()
     nextScreen.open()
 end
 
-local gameOnInit = Game.onInit
--- the game's own, wrapped
-Game.onInit = function(self)
-    gameOnInit(self)
-
+-- After the game's own onInit
+function Game:afterInit()
     -- A window instead of the game's borderless fullscreen, and no music.
     GameState.render.fullscreen = false
     Window:setFullscreen(false, false)

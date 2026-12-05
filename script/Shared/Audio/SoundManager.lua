@@ -1,4 +1,4 @@
-local SoundManager = Class("SoundManager", function(self) end)
+local SoundManager = Class("SoundManager")
 
 local CLEAN_EVERY_S = 2
 local UPDATE_DIST = 100000.0

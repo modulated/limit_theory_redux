@@ -413,6 +413,9 @@ end
 -- Taking one on
 
 ---@return boolean, string|nil reason
+---@param game Meridian
+---@param dock StationDock
+---@param offer table one of the station board's offers
 function ContractBoard:accept(game, dock, offer)
     local c = cfg()
     if #self.contracts >= c.maxActive then return false, "you have as many contracts as you can work" end
@@ -465,6 +468,9 @@ end
 
 --- Whether a contract can be handed in at this station.
 ---@return boolean, string|nil why not
+---@param game Meridian
+---@param dock StationDock|nil the station docked at
+---@param contract table
 function ContractBoard:canDeliver(game, dock, contract)
     if contract.kind == "escort" then return false, "an escort ends when the trader arrives" end
     if ContractBoard.isMark(contract.kind) then return false, "it is done when the mark is destroyed" end
@@ -497,9 +503,12 @@ end
 --- Hand a contract in: the goods go, the reward (and a courier's deposit)
 --- comes, and standing with the station's owner.
 ---@return boolean, string|nil
+---@param game Meridian
+---@param dock StationDock|nil the station docked at
+---@param contract table
 function ContractBoard:deliver(game, dock, contract)
     local ok, why = self:canDeliver(game, dock, contract)
-    if not ok then return false, why end
+    if not ok or not dock then return false, why or "dock to deliver" end
     if contract.kind ~= "salvage" then
         -- From the hold, then the hangar here; for a lawful station only the
         -- clean units of each (a store gives its clean ones first)
@@ -627,6 +636,7 @@ end
 --- Leaving a system: an escort under way there fails (its trader goes
 --- with the scene).
 ---@return table[] messages
+---@param _game Meridian
 function ContractBoard:leaveSystem(_game)
     local out = {}
     for i = #self.contracts, 1, -1 do

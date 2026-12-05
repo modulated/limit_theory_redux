@@ -126,21 +126,27 @@ end
 --- anything past 2^53 and generate a different galaxy, so it is kept as its
 --- two 32-bit halves. (A seed that is a plain number -- a fixed test seed --
 --- is kept as one.)
----@param seed any
----@return table
+---@param seed GameSeed
+---@return PackedSeed
 function SaveGame.packSeed(seed)
     if type(seed) == "number" then return { n = seed } end
-    local hi = tonumber(seed / 4294967296ULL)
-    local lo = tonumber(seed % 4294967296ULL)
+    local hi = assert(tonumber(seed / 4294967296ULL))
+    local lo = assert(tonumber(seed % 4294967296ULL))
     return { hi = hi, lo = lo }
 end
 
----@param packed table
----@return any seed
+---@param packed PackedSeed
+---@return GameSeed seed
 function SaveGame.unpackSeed(packed)
     if packed.n then return packed.n end
     return ffi.cast("uint64_t", packed.hi) * 4294967296ULL + ffi.cast("uint64_t", packed.lo)
 end
+
+--- A seed as saved: its two 32-bit halves, or a plain number (`n`)
+---@class PackedSeed
+---@field hi number|nil the high 32 bits
+---@field lo number|nil the low 32 bits
+---@field n integer|nil
 
 ------------------------------------------------------------------------------
 -- Taking a save
@@ -149,7 +155,7 @@ end
 --- The player's orders: those waiting at stations out of the scene, and
 --- copies of those in the books of the stations in it (filed as if waiting,
 --- which is how a loaded game finds them).
----@param game table
+---@param game Meridian
 ---@return table<string, table[]>
 local function ordersOut(game)
     local orders = copy(MarketSystem.parked) or {}
@@ -174,22 +180,22 @@ local function ordersOut(game)
 end
 
 --- The stock of the stations in the scene, by key.
----@param game table
+---@param game Meridian
 ---@return table<string, table>
 local function stationsOut(game)
     local EconomyComponents = require("Modules.Economy.Components")
     local out = {}
     local places = game.npcs and game.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
-        local stock = dock.entity and dock.entity:isValid() and dock.entity:get(EconomyComponents.Stock)
-        if stock and dock.key then out[dock.key] = stockOut(stock) end
+        local stock = dock.entity:isValid() and dock.entity:get(EconomyComponents.Stock) or nil
+        if stock and dock.key then out[dock.key] = stockOut(stock --[[@as StockComponent]]) end
     end
     return out
 end
 
 --- Where the player's ship is, and which way it faces.
----@param game table
----@return table
+---@param game Meridian
+---@return SavedPlayer
 local function playerOut(game)
     local out = { docked = game.docked and game.docked.key or nil }
     local ship = game.playerShip
@@ -206,7 +212,7 @@ local function playerOut(game)
 end
 
 --- Everything a save keeps of a game.
----@param game table Meridian
+---@param game Meridian
 ---@return table state
 function SaveGame.capture(game)
     -- The ship's fit as it is now, not as it was last refitted
@@ -262,7 +268,7 @@ function SaveGame.capture(game)
 end
 
 --- What the list of saves shows of one.
----@param game table
+---@param game Meridian
 ---@param slot string
 ---@return table meta
 function SaveGame.summary(game, slot)
@@ -308,7 +314,7 @@ end
 --- Put back what the player owns and has done. Runs between a new game's
 --- reset (resetGalaxy) and its first build, so everything built after --
 --- the ship above all -- is built from it.
----@param game table
+---@param game Meridian
 ---@param state table
 function SaveGame.restoreManagers(game, state)
     local g = state.game or {}
@@ -383,7 +389,7 @@ function SaveGame.path(slot)
 end
 
 --- Save the game into a slot.
----@param game table
+---@param game Meridian
 ---@param slot string
 ---@return boolean ok
 ---@return string|nil problem

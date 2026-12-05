@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_HmGui_t(t, mt)
+function onDef_HmGui_t(_t, mt)
     -- Now takes the current Renderer as an explicit argument (see
     -- doc/engine/render-thread.md); inject the global `Renderer` set by
     -- SetEngine so call sites don't change.
@@ -15,33 +15,34 @@ function onDef_HmGui_t(t, mt)
         libphx.HmGui_Draw(self, Renderer)
     end
 
-    mt.__index.beginWindow = function(self, name)
+    -- The window's name is not drawn: it is a plain padded stack.
+    mt.__index.beginWindow = function(_self, _name)
         Gui:beginStackContainer()
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
         Gui:setPadding(8, 8)
     end
 
-    mt.__index.endWindow = function(self)
+    mt.__index.endWindow = function(_self)
         Gui:endContainer()
         Gui:endContainer()
     end
 
     --- Invisible element that stretches in all directions.
     --- Use for pushing neighbor elements to the sides. See [`Self::checkbox`] for example.
-    mt.__index.spacer = function(self)
+    mt.__index.spacer = function(_self)
         Gui:rect();
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch);
         Gui:setBackgroundColor(Color(0, 0, 0, 0))
     end
 
-    mt.__index.horizontalDivider = function(self, height)
+    mt.__index.horizontalDivider = function(_self, height)
         Gui:rect();
         Gui:setFixedHeight(height);
         Gui:setHorizontalAlignment(AlignHorizontal.Stretch);
     end
 
-    mt.__index.verticalDivider = function(self, width)
+    mt.__index.verticalDivider = function(_self, width)
         Gui:rect();
         Gui:setFixedWidth(width);
         Gui:setVerticalAlignment(AlignVertical.Stretch);

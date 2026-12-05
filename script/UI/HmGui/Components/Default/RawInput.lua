@@ -12,14 +12,14 @@ RawInput.__index = RawInput
 ---@class UIRawInput: UIComponent
 ---@field widthInLayout number
 ---@field heightInLayout number
----@field render function renders the spacer
+---@field render fun(self: UIRawInput) draws the raw content
 
 ---@class UIRawInputConstructor
 ---@field widthInLayout? number|(fun(): number)
 ---@field heightInLayout? number|(fun(): number)
----@field fn function
+---@field fn fun() draws the raw HmGui content
 
----returns a spacer object
+---returns a raw-input component: it runs `fn` to draw
 ---@param args UIRawInputConstructor
 ---@return UIRawInput
 function RawInput.new(_, args)
@@ -32,8 +32,8 @@ function RawInput.new(_, args)
         heightInLayout = args.heightInLayout
     }
 
-    newRawInput.render = function(self)
-        args:fn()
+    newRawInput.render = function(_self)
+        args.fn()
     end
 
     return newRawInput

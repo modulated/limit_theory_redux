@@ -61,6 +61,7 @@ local function strokeTape()
     ---@alias TapeDash { [1]: number, [2]: number, [3]: number|nil }
 
     ---@param a { thickness: number, start: number, sweep: number, color: Color, look?: string, dash?: TapeDash, roundCaps?: boolean, cornerRadius?: number }
+    ---@return UIComponentShape|nil
     local function arc(a)
         return UIComponent.Arc {
             size = TAPE, fade = FADE, align = center, look = a.look or 'tapeHalo',
@@ -73,6 +74,11 @@ local function strokeTape()
     --- `from` to `to`: the arc reaches a degree past both ends so the first
     --- and last ticks aren't cut, and the phase centres a tick on `from`.
     ---@param style { thickness: number, color: Color, look: string }
+    ---@param from number degrees
+    ---@param to number
+    ---@param every number
+    ---@param width number
+    ---@return UIComponentShape|nil
     local function ticks(from, to, every, width, style)
         return arc {
             thickness = style.thickness, color = style.color, look = style.look,

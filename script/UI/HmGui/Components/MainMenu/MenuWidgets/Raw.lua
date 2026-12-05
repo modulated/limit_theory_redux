@@ -5,8 +5,9 @@ local widget = Common.widget
 ---Any Gui code, placed at a design position: `fn(ctx)` runs inside a stack
 ---container of design size w x h.
 ---@param args { x: number, y: number, w: number, h: number, fn: function }
+---@return MenuWidget
 local function Raw(args)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         MenuStyle.beginAt(ctx, args.x, args.y, args.w, args.h)
         args.fn(MenuStyle.inside(ctx))
         Gui:endContainer()

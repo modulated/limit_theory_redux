@@ -1,7 +1,6 @@
-local libphx = require('libphx').lib
 local memory
 
-function onDef_Profiler(t, mt)
+function onDef_Profiler(t, _mt)
     t.BeginMemoryProfile = function()
         GC.Collect()
         --GC.Stop()

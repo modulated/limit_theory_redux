@@ -1,7 +1,7 @@
 local ffi = require('ffi')
 local libphx = require('libphx').lib
 
-function onDef_BSP(t, mt)
+function onDef_BSP(t, _mt)
     t.Create = function(...)
         local e = libphx.Mesh_Validate(...)
         if e ~= 0 then
@@ -16,7 +16,7 @@ end
 -- These now take the current Renderer as an explicit argument (see
 -- doc/engine/render-thread.md); inject the global `Renderer` set by
 -- SetEngine so call sites don't change.
-function onDef_BSP_t(t, mt)
+function onDef_BSP_t(_t, mt)
     mt.__index.drawNode = function(self, nodeRef, color)
         ffi.gc(nodeRef, nil)
         libphx.BSP_DrawNode(self, Renderer, nodeRef, color)

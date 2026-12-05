@@ -31,8 +31,8 @@ function EventTest:onInit()
         end
     end)
 
-    local testEvent = Event.AddEvents({ "TestEvent" }).TestEvent
-    assert(testEvent, "AddEvents gives back the new event's id")
+    local testEvent = EventBus:addEvents({ "TestEvent" }).TestEvent
+    assert(testEvent, "addEvents gives back the new event's id")
 
     EventBus:register(testEvent, "TestEvent", FrameStage.Render)
     EventBus:subscribe(testEvent, fakeEntity, function() Log.Debug("TestEvent") end)

@@ -48,6 +48,7 @@ local PlayerFleet = {
 ---@field weapons table<string, integer> mount id -> fitting id
 ---@field modules table<integer, integer> slot -> fitting id
 ---@field pendingWeapons table<string, integer>|nil
+---@field actionBar table<integer, string>|nil the ability bar: key -> ref (ActionBar)
 
 ------------------------------------------------------------------------------
 -- The fleet
@@ -372,7 +373,7 @@ end
 ------------------------------------------------------------------------------
 
 --- The stats the active ship's hull starts from, for the ship builder.
----@return table stats { maxHealth, maxShield, shieldRegen }
+---@return GunshipStats
 function PlayerFleet:stats()
     local hull = self.hullOf(self:active())
     if not hull then return { maxHealth = 700, maxShield = 160, shieldRegen = 6 } end

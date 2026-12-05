@@ -1,6 +1,8 @@
 -- Meridian domain controller: SensorsAndHud
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local Sfx = D.Sfx
     local ShipVoice = D.ShipVoice
@@ -731,8 +733,9 @@ function Meridian:drawNavigation()
         -- Mining: the laser's cycle, or what is in reach of it
         local job = self.miningJob
         local laser, laserMount = self:miningMount()
-        local barSlot = laserMount and PlayerFleet:active()
-            and ActionBar.slotOf(PlayerFleet:active(), ActionBar.mountRef(laserMount))
+        local activeShip = PlayerFleet:active()
+        local barSlot = laserMount and activeShip
+            and ActionBar.slotOf(activeShip, ActionBar.mountRef(laserMount))
         if job then
             local def = self:miningMount(job.mountId)
             local info = job.rock

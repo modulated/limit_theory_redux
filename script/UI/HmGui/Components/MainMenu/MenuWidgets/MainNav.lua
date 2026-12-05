@@ -5,6 +5,7 @@ local Nav = require("UI.HmGui.Components.MainMenu.MenuWidgets.Nav")
 ---New Game and Load Game screens. Continue loads the most recent save in any
 ---slot, and is dimmed when there is none.
 ---@param args { y: number|nil, selected: integer|nil }
+---@return MenuWidget
 local function MainNav(args)
     local function goTo(view)
         return function()

@@ -253,6 +253,7 @@ end
 
 --- Whether an order has every part.
 ---@param order AttritionOrder
+---@return boolean
 local function complete(order)
     return next(order.needs) == nil
 end

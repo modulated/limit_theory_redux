@@ -3,7 +3,7 @@ local libphx = require('libphx').lib
 -- ShaderWatcher's C functions all take the current Renderer as their first
 -- argument (the watcher state lives on RendererData, not a Rust global);
 -- inject the global `Renderer` set by SetEngine so call sites don't change.
-function onDef_ShaderWatcher(t, mt)
+function onDef_ShaderWatcher(t, _mt)
     t.Init = function()
         return libphx.ShaderWatcher_Init(Renderer)
     end

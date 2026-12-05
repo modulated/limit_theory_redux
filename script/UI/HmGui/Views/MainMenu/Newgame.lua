@@ -94,6 +94,7 @@ end
 ---The text in a TextView. `TextData:text()` gives a C string (`const char *`),
 ---not a Lua string, so it is copied into one.
 ---@return string
+---@param textView table a text input component
 local function textOf(textView)
     return ffi.string(textView.state.textData():text())
 end

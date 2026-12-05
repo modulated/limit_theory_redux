@@ -39,6 +39,8 @@ end
 --- How strongly an event is felt at `now`: 0 before and after, 1 in its
 --- middle, easing between.
 ---@return number 0..1
+---@param event table
+---@param now number the game clock
 function MarketEvents.weight(event, now)
     local span = event.endsAt - event.startsAt
     if span <= 0 or now < event.startsAt or now >= event.endsAt then return 0 end
@@ -123,6 +125,8 @@ end
 
 --- The events touching an item in a system (the market tab).
 ---@return table[]
+---@param systemId integer
+---@param itemId integer|nil nil: any item
 function MarketEvents:affecting(systemId, itemId)
     local out = {}
     for _, e in ipairs(self.events) do
@@ -257,6 +261,7 @@ end
 --- A new event, in a system within reach of `from`.
 ---@param game table
 ---@return table|nil event
+---@param now number the game clock
 function MarketEvents:start(game, now)
     local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
     local c = cfg()

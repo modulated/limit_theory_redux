@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_Directory(t, mt)
+function onDef_Directory(t, _mt)
     local function walkDirectory(path, root, fn, recurse)
         local dir = t.Open(path)
         if dir == nil then return end

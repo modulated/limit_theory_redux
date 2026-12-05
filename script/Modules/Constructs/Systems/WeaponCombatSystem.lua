@@ -132,6 +132,7 @@ end
 
 ---@private
 ---@return boolean alive false once the ship is gone
+---@param rider table from addRiders
 function WeaponCombatSystem:syncRider(rider)
     if not (rider.root and rider.root:isValid() and rider.shipBodyComponent and rider.shipBody) then
         return false

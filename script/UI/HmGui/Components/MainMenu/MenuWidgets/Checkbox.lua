@@ -5,9 +5,10 @@ local makeToolTip, widget = Common.makeToolTip, Common.widget
 
 ---A checkbox: a dark square with a blue square inside when on.
 ---@param args { x: number, y: number, get: function, set: function, toolTip: string|function|nil }
+---@return MenuWidget
 local function Checkbox(args)
     local toolTip = makeToolTip(args.toolTip)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         MenuStyle.beginAt(ctx, args.x, args.y, 40, 40)
         local hover = Gui:isMouseOver(FocusType.Mouse)
         Gui:setBackgroundColor(hover and C.boxHover or C.box)

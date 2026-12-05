@@ -34,6 +34,8 @@ local function copyPosition(value)
 end
 
 ---@return Position position moved by offset
+---@param position Position
+---@param offset Vec3f
 local function offsetPosition(position, offset)
     return Position(position.x + offset.x, position.y + offset.y, position.z + offset.z)
 end

@@ -120,6 +120,13 @@ end
 --- A color from hue, saturation and lightness ranges, as the shader wants it
 --- (before its tone curve: lightness 0.1 comes out dark, 0.3 bright).
 ---@param rng RNG
+---@param h1 number hue range
+---@param h2 number
+---@param s1 number saturation range
+---@param s2 number
+---@param l1 number lightness range
+---@param l2 number
+---@return Vec3f
 local function hsl(rng, h1, h2, s1, s2, l1, l2)
     local c = Color.FromHSL(rng:getUniformRange(h1, h2), rng:getUniformRange(s1, s2), rng:getUniformRange(l1, l2))
     return Vec3f(c.r, c.g, c.b)

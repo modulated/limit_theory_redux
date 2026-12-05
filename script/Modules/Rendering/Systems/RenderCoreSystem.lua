@@ -205,6 +205,8 @@ function RenderCoreSystem:registerPasses()
     -- scene draw brings its pipeline (see `Render.Pipelines` for the state of
     -- each pass), so a pass is only its attachments and load ops.
     ---@param clear { color: number[]|nil, depth: number|nil }|nil nil keeps the contents (LoadOp.Load)
+    ---@param name RenderingPassName
+    ---@param bufs BufferName[] the buffers it draws to, in order
     local function pass(name, bufs, clear)
         self.passes[name] = { name = tostring(name), bufferOrder = bufs, clear = clear or {}, descs = {} }
     end
@@ -1222,6 +1224,7 @@ function RenderCoreSystem:getFPS()
 end
 
 ---@param inMs boolean
+---@return number
 function RenderCoreSystem:getFrameTime(inMs)
     if inMs then
         return self.currentFrameTime * 1000
@@ -1231,6 +1234,7 @@ function RenderCoreSystem:getFrameTime(inMs)
 end
 
 ---@param inMs boolean
+---@return number
 function RenderCoreSystem:getSmoothFrameTime(inMs)
     if inMs then
         return self.smoothFrameTime * 1000

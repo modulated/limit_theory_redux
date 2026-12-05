@@ -48,6 +48,10 @@ end
 
 --- One left-aligned line of text.
 ---@return UIComponentText
+---@param value string
+---@param font string
+---@param size number
+---@param color Color
 local function text(value, font, size, color)
     return UIComponent.Text {
         text = value,

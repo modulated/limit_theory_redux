@@ -24,6 +24,7 @@ end
 ---@param self RenderingIndexedCull
 ---@param mode CullFace
 ---@param name string
+---@return Vec3f the centre pixel
 local function drawPair(self, mode, name)
     local pass = Renderer:beginPass(self.passDesc)
 

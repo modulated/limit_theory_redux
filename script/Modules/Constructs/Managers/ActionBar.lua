@@ -45,7 +45,7 @@ function ActionBar.parse(ref)
 end
 
 --- The ship's bar, made on first use.
----@param ship table PlayerFleet ship record
+---@param ship PlayerShip
 ---@return table<integer, string>
 function ActionBar.of(ship)
     ship.actionBar = ship.actionBar or {}
@@ -55,7 +55,7 @@ end
 --- Bring the bar in line with what the ship can do: refs no longer there
 --- leave their slots; new ones take the first free slot, in the order given.
 --- Everything else stays where the player put it.
----@param ship table
+---@param ship PlayerShip
 ---@param refs string[] what the ship can do now, in a sensible order
 ---@return boolean changed
 function ActionBar.sync(ship, refs)
@@ -87,7 +87,7 @@ function ActionBar.sync(ship, refs)
 end
 
 --- Drag slot `from` onto slot `to`: they swap (onto an empty slot, it moves).
----@param ship table
+---@param ship PlayerShip
 ---@param from integer
 ---@param to integer
 ---@return boolean moved
@@ -100,7 +100,7 @@ function ActionBar.move(ship, from, to)
 end
 
 --- The slot a ref is in, or nil.
----@param ship table
+---@param ship PlayerShip
 ---@param ref string
 ---@return integer|nil
 function ActionBar.slotOf(ship, ref)
