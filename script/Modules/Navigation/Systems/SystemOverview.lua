@@ -490,9 +490,7 @@ function SystemOverview:refresh(game)
     if self.selected and not self.selected:isValid() then self.selected = nil end
 end
 
---- What the panel lists: the entries whose category is switched on, in the
---- player's sort order. The panel scrolls through it.
----@return OverviewEntry[]
+---@return string
 local function filterSignature(filters, sortKey, sortDesc, reveal)
     return string.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
         tostring(sortKey or "distance"),
@@ -507,6 +505,9 @@ local function filterSignature(filters, sortKey, sortDesc, reveal)
         filters.resource and "1" or "0")
 end
 
+--- What the panel lists: the entries whose category is switched on, in the
+--- player's sort order. The panel scrolls through it.
+---@return OverviewEntry[]
 function SystemOverview:visible()
     self:ensureSettings()
     local now = Engine and Engine.getTime and Engine:getTime() or 0

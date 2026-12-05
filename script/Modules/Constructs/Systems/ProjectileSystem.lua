@@ -236,7 +236,7 @@ function ProjectileSystem:update(state, dt)
             if not health or not health:isDestroyed() then
                 local rbComponent = entity:get(PhysicsComponents.RigidBody)
                 local contactBody = rbComponent and rbComponent:getRigidBody()
-                if contactBody then
+                if rbComponent and contactBody then
                     snapCount = snapCount + 1
                     snapId[snapCount] = entity.id
                     snapEntity[snapCount] = entity

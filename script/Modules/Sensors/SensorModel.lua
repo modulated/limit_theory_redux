@@ -318,6 +318,7 @@ local ROCK_DIST2 = ROCK_DIST * ROCK_DIST
 function SensorModel.surroundings(state, o)
     local e = { em = 1, heat = 1, light = 1, by = "", blocked = false, background = 0, backgroundWhy = {}, cap = 4 }
     local op = o.pos
+    if not op then return e end
     local ox, oy, oz = op.x, op.y, op.z
     local d2 = ox * ox + oy * oy + oz * oz
     local d = math.sqrt(d2)
