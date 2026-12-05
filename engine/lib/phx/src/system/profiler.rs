@@ -18,6 +18,9 @@ pub struct Scope {
     pub parent: String,
     pub last: TimeStamp,
     pub frame: f64,
+    pub frame_calls: u64,
+    pub calls_mean: f64,
+    pub total_calls: u64,
     pub total: f64,
     pub count: f64,
     pub mean: f64,
@@ -63,9 +66,21 @@ pub struct Profiler {
 
     /// Timestamp when profiler was started
     pub start: TimeStamp,
+
+    /// Number of frames (`loop_marker` ticks) recorded in the current run
+    pub frame_count: u64,
+
+    /// Frozen snapshot from the most recent completed profiling run, so
+    /// dashboard refreshes and `/export.json` still have scope data after stop.
+    pub last_report: Option<ProfileReport>,
 }
 
 pub static PROFILER: LazyLock<Mutex<Profiler>> = LazyLock::new(Default::default);
+
+/// Latest scalar telemetry pushed via `Profiler::set_value` (e.g. Lua GC
+/// memory KB, GC step size, emergency GC trigger). Updated independently of
+/// `PROFILER_ENABLED` so memory/GC metrics stay live on the dashboard.
+static PROFILER_VALUES: LazyLock<Mutex<IndexMap<String, i32>>> = LazyLock::new(Default::default);
 
 /// Cheap gate mirroring `Profiler::is_enabled`, read without the global mutex.
 /// `begin`/`end`/`loop_marker` are called from hot render paths (per glyph,
@@ -117,6 +132,18 @@ pub struct ScopeSnapshot {
     pub min_ms: f64,
     pub max_ms: f64,
     pub mean_ms: f64,
+    pub calls_per_frame: f64,
+    pub total_calls: u64,
+}
+
+/// Complete producer-profiler report served by `/profile.json` and `/export.json`.
+#[derive(Debug, Clone, Default)]
+pub struct ProfileReport {
+    pub enabled: bool,
+    pub frozen: bool,
+    pub elapsed_ms: f64,
+    pub frame_count: u64,
+    pub scopes: Vec<ScopeSnapshot>,
 }
 
 #[luajit_ffi_gen::luajit_ffi]
@@ -147,6 +174,7 @@ impl Profiler {
             profiler.is_enabled = true;
             profiler.scopes.clear();
             profiler.stack.clear();
+            profiler.frame_count = 0;
             profiler.start = TimeStamp::now();
         }
         PROFILER_ENABLED.store(true, AtomicOrdering::Release);
@@ -180,6 +208,13 @@ impl Profiler {
 
         let total = profiler.start.get_elapsed();
         let total_ms = profiler.start.get_elapsed_ms();
+
+        // Freeze a full report before clearing scopes so the web dashboard and
+        // `/export.json` still have the complete scope tree after stop.
+        let mut frozen_report = Self::build_report_intern(&profiler);
+        frozen_report.enabled = false;
+        frozen_report.frozen = true;
+        profiler.last_report = Some(frozen_report);
 
         for (_, scope) in &mut profiler.scopes {
             if scope.count > 1.0 {
@@ -277,6 +312,8 @@ impl Profiler {
             .entry(name.into())
             .or_insert_with(|| Scope::new(name, &parent));
         curr.last = now;
+        curr.frame_calls += 1;
+        curr.total_calls += 1;
 
         profiler.stack.push(name.into());
     }
@@ -297,8 +334,14 @@ impl Profiler {
         Self::end_intern(&mut profiler, false);
     }
 
-    pub fn set_value(_name: &str, _value: i32) {
-        // empty
+    pub fn set_value(name: &str, value: i32) {
+        if let Ok(mut values) = PROFILER_VALUES.lock() {
+            if let Some(slot) = values.get_mut(name) {
+                *slot = value;
+            } else {
+                values.insert(name.to_string(), value);
+            }
+        }
     }
 
     /// Records frame timing for each active scope.
@@ -321,21 +364,30 @@ impl Profiler {
             return;
         }
 
+        profiler.frame_count += 1;
         for (_, scope) in &mut profiler.scopes {
-            if scope.frame > 0.0 {
+            if scope.frame > 0.0 || scope.frame_calls > 0 {
                 scope.total += scope.frame;
                 let frame = scope.frame;
                 scope.min = f64::min(scope.min, frame);
                 scope.max = f64::max(scope.max, frame);
                 scope.count += 1.0;
                 // EMA: latest frames dominate; a scope that stops firing
-                // decays below the 1% filter within ~90 frames.
+                // decays below visibility within ~90 frames.
                 scope.mean += Self::EMA_ALPHA * (frame - scope.mean);
+                let calls = scope.frame_calls as f64;
+                scope.calls_mean += Self::EMA_ALPHA * (calls - scope.calls_mean);
                 scope.frame = 0.0;
-            } else if scope.mean > 0.0 {
+                scope.frame_calls = 0;
+            } else {
                 // Idle this frame: decay toward zero so one-shot scopes
                 // don't pin their cumulative mean in the dashboard.
-                scope.mean *= 1.0 - Self::EMA_ALPHA;
+                if scope.mean > 0.0 {
+                    scope.mean *= 1.0 - Self::EMA_ALPHA;
+                }
+                if scope.calls_mean > 0.0 {
+                    scope.calls_mean *= 1.0 - Self::EMA_ALPHA;
+                }
             }
         }
     }
@@ -348,49 +400,82 @@ impl Profiler {
 }
 
 impl Profiler {
-    /// Live scope metrics for the dashboard. Same filtering and ordering as
-    /// the F10 print path (drop scopes under 1% with no >10ms spike), but
-    /// read-only: nothing is cleared, normalized, or printed.
-    pub fn snapshot() -> Vec<ScopeSnapshot> {
-        let profiler = PROFILER.lock().expect("Cannot lock profiler");
-        if !profiler.is_enabled {
-            return Vec::new();
-        }
+    fn build_report_intern(profiler: &Profiler) -> ProfileReport {
+        let total = profiler.start.get_elapsed().max(1e-9);
+        let elapsed_ms = total * 1000.0;
 
-        let total = profiler.start.get_elapsed();
-
-        // Sort by total descending, mirroring disable()'s print path.
+        // Sort by total descending so top CPU consumers appear first.
         let mut scopes: Vec<(&String, &Scope)> = profiler.scopes.iter().collect();
-        scopes.sort_by(|(_, a), (_, b)| {
-            if b.total < a.total {
-                Ordering::Less
-            } else {
-                Ordering::Greater
-            }
-        });
+        scopes.sort_by(|(_, a), (_, b)| b.total.partial_cmp(&a.total).unwrap_or(Ordering::Equal));
 
-        let mut rows = Vec::new();
+        let mut rows = Vec::with_capacity(scopes.len());
         let mut cumulative = 0.0;
 
         for (name, scope) in scopes {
             let scope_total = scope.total;
             cumulative += scope_total;
 
-            if scope_total / total > 0.01 || scope.max > 0.01 {
+            // Keep every scope that has recorded time or calls so the parent/child
+            // flamegraph hierarchy never loses intermediate parent nodes.
+            if scope.count > 0.0 || scope.total_calls > 0 {
+                let min_ms = if scope.min < 1e20 {
+                    1000.0 * scope.min
+                } else {
+                    0.0
+                };
+                let max_ms = if scope.max > -1e20 {
+                    1000.0 * scope.max
+                } else {
+                    0.0
+                };
                 rows.push(ScopeSnapshot {
                     name: name.clone(),
                     parent: scope.parent.clone(),
                     scope_pct: 100.0 * (scope_total / total),
                     cumul_pct: 100.0 * (cumulative / total),
                     total_ms: 1000.0 * scope_total,
-                    min_ms: 1000.0 * scope.min,
-                    max_ms: 1000.0 * scope.max,
+                    min_ms,
+                    max_ms,
                     mean_ms: 1000.0 * scope.mean,
+                    calls_per_frame: scope.calls_mean,
+                    total_calls: scope.total_calls,
                 });
             }
         }
 
-        rows
+        ProfileReport {
+            enabled: profiler.is_enabled,
+            frozen: false,
+            elapsed_ms,
+            frame_count: profiler.frame_count,
+            scopes: rows,
+        }
+    }
+
+    /// Full producer-profiler report (live when enabled, or the frozen last
+    /// completed run when disabled).
+    pub fn snapshot_report() -> ProfileReport {
+        let profiler = PROFILER.lock().expect("Cannot lock profiler");
+        if profiler.is_enabled {
+            Self::build_report_intern(&profiler)
+        } else if let Some(last) = &profiler.last_report {
+            last.clone()
+        } else {
+            ProfileReport::default()
+        }
+    }
+
+    /// Live scope metrics for the dashboard (read-only).
+    pub fn snapshot() -> Vec<ScopeSnapshot> {
+        Self::snapshot_report().scopes
+    }
+
+    /// Latest scalar telemetry values pushed via `Profiler::set_value`.
+    pub fn values_snapshot() -> Vec<(String, i32)> {
+        PROFILER_VALUES
+            .lock()
+            .map(|m| m.iter().map(|(k, v)| (k.clone(), *v)).collect())
+            .unwrap_or_default()
     }
 
     fn end_intern(profiler: &mut MutexGuard<Profiler>, is_root: bool) {
