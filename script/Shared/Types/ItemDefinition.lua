@@ -10,10 +10,9 @@
 ---@field name string
 ---@field displayName string
 ---@field mass number
----@field energy number
 ---@field startEquilibriumPrice number|nil
 ---@field prize boolean|nil
----@overload fun(args: {id: integer, name: string, mass: number, energyDensity: number, startEquilibriumPrice: number|nil, displayName: string|nil}): ItemDefinition
+---@overload fun(args: {id: integer, name: string, mass: number, startEquilibriumPrice: number|nil, displayName: string|nil}): ItemDefinition
 local ItemDefinition = Class("ItemDefinition")
 
 function ItemDefinition.new(args)
@@ -27,7 +26,6 @@ function ItemDefinition.new(args)
     self.name = args.name
     self.displayName = args.displayName or args.name
     self.mass = args.mass
-    self.energy = Math.Round(math.max(0, (args.energyDensity or 1) * args.mass))
     self.startEquilibriumPrice = args.startEquilibriumPrice or nil
     return self
 end

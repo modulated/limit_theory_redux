@@ -276,16 +276,6 @@ function ItemTiers.describe(itemOrId)
         end
     else
         local g = tostring(item.group or "Goods")
-        -- Items keep their energy (mass x the data's energy_density), not
-        -- the density itself
-        local density = (item.mass or 0) > 0 and (item.energy or 0) / item.mass or 0
-        if density > 0 then
-            stats[#stats + 1] = {
-                label = "Energy Density",
-                value = string.format("%.2f GJ/t", density),
-                tone = "normal",
-            }
-        end
         if string.lower(g):find("contraband") then
             stats[#stats + 1] = { label = "Legality", value = "Contraband (Scanned)", tone = "warn" }
             origin = "Pirate Fence · Illicit"
