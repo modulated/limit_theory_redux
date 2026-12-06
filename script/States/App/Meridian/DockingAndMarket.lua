@@ -1,6 +1,8 @@
 -- Meridian domain controller: DockingAndMarket
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local Sfx = D.Sfx
     local ShipVoice = D.ShipVoice
@@ -30,7 +32,7 @@ end
 --- The station the player can dock at now: the nearest one in range whose
 --- owner isn't hostile to the player. Second result: the nearest in range
 --- that refuses (to say why).
----@return table|nil dock, table|nil refused
+---@return StationDock|nil dock, StationDock|nil refused
 function Meridian:dockInRange()
     local places = self.npcs and self.npcs.places
     if not places or not places.docks or not self.playerShip then return nil end
@@ -55,7 +57,7 @@ end
 --- or the player is wanted here (Config.game.wanted: a fine they cannot pay,
 --- or too many stars). Nil: welcome. The pirates ask no questions, and an
 --- outpost is the player's own.
----@param dock table
+---@param dock StationDock
 ---@return string|nil reason
 function Meridian:dockRefusal(dock)
     if dock.outpost or dock.faction == Factions.Player then return nil end
@@ -86,7 +88,7 @@ end
 --- hidden, out of reach; hull and shields repaired; the camera orbits the
 --- station. Smoothly fades to black before opening the station screen unless
 --- `instant` is true (e.g. restoring a docked save).
----@param dock table
+---@param dock StationDock
 ---@param instant boolean|nil
 function Meridian:dockPlayer(dock, instant)
     if instant then
@@ -100,7 +102,7 @@ function Meridian:dockPlayer(dock, instant)
     end)
 end
 
----@param dock table
+---@param dock StationDock
 function Meridian:completeDockPlayer(dock)
     if not self.flow:to(Phase.Docked, dock.label) then return end
     -- The travel drive cannot stay engaged (nor the ship passing through
@@ -190,7 +192,7 @@ function Meridian:recordMarketIntel()
             local book = dock.entity:get(EconomyComponents.OrderBook)
             if book then
                 MarketIntel:record(dock.key, self.currentSystemId or 1, dock.label,
-                    book, self.simTime or 0)
+                    book --[[@as OrderBookComponent]], self.simTime or 0)
             end
         end
     end

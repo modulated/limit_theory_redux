@@ -12,7 +12,7 @@ local Fields = require("Shared.Data.Fields")
 -- never change or be reused. The registry refuses a missing or duplicate id,
 -- and so does this, with the line it is on.
 
-local FIELDS = { "id", "name", "group", "mass", "energy_density", "price" }
+local FIELDS = { "id", "name", "group", "mass", "price" }
 
 local file = Toml.load("items.toml")
 if type(file.item) ~= "table" or #file.item == 0 then
@@ -39,9 +39,8 @@ for _, entry in ipairs(file.item) do
     items[#items + 1] = ItemDefinition {
         id = math.floor(id),
         name = assert(name),
-        mass = assert(f:num("mass", 0)),
-        energyDensity = assert(f:num("energy_density", 0)),
-        startEquilibriumPrice = f:num("price", 0, true),
+        mass = f:num("mass", 0),
+        startEquilibriumPrice = f:optNum("price", 0),
     }
 end
 

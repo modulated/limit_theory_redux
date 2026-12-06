@@ -6,7 +6,7 @@ local Physics = require("Modules.Physics.Components")
 ---@field enabled boolean Whether this controller is currently active
 ---@overload fun(self: CameraController): CameraController class internal
 ---@overload fun(): CameraController class external
-local CameraController = Class("CameraController", function(self) end)
+local CameraController = Class("CameraController")
 
 function CameraController:initController(entity)
     if not entity then

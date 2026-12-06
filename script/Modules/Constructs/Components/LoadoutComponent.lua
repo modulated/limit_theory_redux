@@ -70,8 +70,13 @@ function LoadoutComponent:setWeapon(mountId, def)
     self.weapons[mountId] = def and def.id or nil
 end
 
+--- A fitted module and the slot it is in.
+---@class FittedModule
+---@field slot integer
+---@field fitting FittingDefinition
+
 --- Every module fitted, slot order.
----@return table[] rows { slot, fitting }
+---@return FittedModule[]
 function LoadoutComponent:listModules()
     local rows = {}
     for slot = 1, self.moduleSlots do
@@ -95,7 +100,7 @@ function LoadoutComponent:listAll()
 end
 
 --- The modules that do something on command, with their slot.
----@return table[] rows { slot, fitting }
+---@return FittedModule[]
 function LoadoutComponent:listAbilities()
     local rows = {}
     for _, row in ipairs(self:listModules()) do
@@ -107,7 +112,7 @@ end
 --- Whether a module of this kind is fitted (one mining laser is enough).
 ---@param abilityKey string
 ---@return FittingDefinition|nil
----@return string|nil slot
+---@return integer|nil slot
 function LoadoutComponent:findAbility(abilityKey)
     for _, row in ipairs(self:listAbilities()) do
         if row.fitting.ability.key == abilityKey then return row.fitting, row.slot end

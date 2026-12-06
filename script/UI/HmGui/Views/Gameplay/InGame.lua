@@ -2,7 +2,7 @@
 ---@field hudShown boolean
 ---@field overlayLines table|(fun(): string[]|nil)|nil
 ---@field player any
----@field scenarioHud any
+---@field scenarioHud table<integer, UIComponent|UILayout|function>|nil
 local InGame = UICore.View {
     name = "In_Game",
     noDarken = true -- in-game overlay: never dim the game view
@@ -435,21 +435,16 @@ local pausedText = UIComponent.Container {
 
 -- Scenario or tactical sensor HUD components, drawn under the interactive
 -- panels so Overview, menus and dialogs always sit on top.
+---@type UIComponent
 local scenarioHud = {
     state = UICore.ComponentState {
         visible = function() return hudVisible() and InGame.scenarioHud ~= nil end,
     },
+    render = function() UICore.View.renderContents(InGame.scenarioHud or {}) end,
 }
-function scenarioHud:render()
-    for _, component in ipairs(InGame.scenarioHud) do
-        if not (component.state.visible and not component.state.visible()) then
-            component:render()
-        end
-    end
-end
 
 local RadialFlightHud = require("UI.HmGui.Components.Hud.RadialFlightHud")
-InGame:addContent({ state = {}, render = function() RadialFlightHud.render() end })
+InGame:addContent({ render = function() RadialFlightHud.render() end })
 InGame:addContent(shipPanel)
 InGame:addContent(scenarioHud)
 InGame:addContent(travelBlock)
@@ -460,52 +455,51 @@ InGame:addContent(pausedText)
 -- The panels: each claims the mouse while the cursor is on it (Input/UIMouse),
 -- and the answer is published after the last one
 local UIMouse = require("Input.UIMouse")
-InGame:addContent({ state = {}, render = function() UIMouse.beginFrame() end })
+InGame:addContent({ render = function() UIMouse.beginFrame() end })
 
 -- The action bar, bottom centre (the number keys)
 local ActionBarPanel = require("UI.HmGui.Views.Gameplay.ActionBarPanel")
-InGame:addContent({ state = {}, render = function() ActionBarPanel.render() end })
+InGame:addContent({ render = function() ActionBarPanel.render() end })
 
 -- Quick-access menu buttons with hotkey hints, bottom left
 local MenuBarPanel = require("UI.HmGui.Views.Gameplay.MenuBarPanel")
-InGame:addContent({ state = {}, render = function() MenuBarPanel.render() end })
+InGame:addContent({ render = function() MenuBarPanel.render() end })
 
 -- Scrollable message log above the menu bar, bottom left
 local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
-InGame:addContent({ state = {}, render = function() MessageLogPanel.render() end })
+InGame:addContent({ render = function() MessageLogPanel.render() end })
 
 -- The weapon bar above it (each mount: what it is doing, at what) and the
 -- scrolling battle text right of the middle
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
-InGame:addContent({ state = {}, render = function() WeaponsPanel.render() end })
+InGame:addContent({ render = function() WeaponsPanel.render() end })
 local BattleTextPanel = require("UI.HmGui.Views.Gameplay.BattleTextPanel")
-InGame:addContent({ state = {}, render = function() BattleTextPanel.render() end })
+InGame:addContent({ render = function() BattleTextPanel.render() end })
 
 -- Top left: the system, its hostility, and active contracts
 local StatusPanel = require("UI.HmGui.Views.Gameplay.StatusPanel")
-InGame:addContent({ state = {}, render = function() StatusPanel.render() end })
+InGame:addContent({ render = function() StatusPanel.render() end })
 
 -- Bottom right: sleek dark-glass target sensor telemetry (auto-hidden without target)
 local TargetSensorPanel = require("UI.HmGui.Views.Gameplay.TargetSensorPanel")
-InGame:addContent({ state = {}, render = function() TargetSensorPanel.render() end })
+InGame:addContent({ render = function() TargetSensorPanel.render() end })
 
 -- The windows (I, U, Y), left of the screen
 local WindowsPanel = require("UI.HmGui.Views.Gameplay.WindowsPanel")
-InGame:addContent({ state = {}, render = function() WindowsPanel.render() end })
+InGame:addContent({ render = function() WindowsPanel.render() end })
 
 -- The debug menu (~), top right
 local DebugMenu = require("UI.HmGui.Views.Gameplay.DebugMenu")
-InGame:addContent({ state = {}, render = function() DebugMenu.render() end })
+InGame:addContent({ render = function() DebugMenu.render() end })
 
 -- The targets, top centre (X clears one; right click for its menu)
 local TargetsPanel = require("UI.HmGui.Views.Gameplay.TargetsPanel")
-InGame:addContent({ state = {}, render = function() TargetsPanel.render() end })
+InGame:addContent({ render = function() TargetsPanel.render() end })
 
 -- The overview (R): drawn after the bar and the windows, so its context menu
 -- sits over them
 local OverviewPanel = require("UI.HmGui.Views.Gameplay.OverviewPanel")
 InGame:addContent({
-    state = {},
     render = function()
         OverviewPanel.render()
     end
@@ -515,7 +509,6 @@ InGame:addContent({
 -- hostile): after the overview, so it sits over it
 local ConfirmDialog = require("UI.HmGui.Views.Gameplay.ConfirmDialog")
 InGame:addContent({
-    state = {},
     render = function()
         ConfirmDialog.render()
     end
@@ -523,12 +516,12 @@ InGame:addContent({
 
 -- Over everything once the ship is lost: the fade, and the way on
 local DeathPanel = require("UI.HmGui.Views.Gameplay.DeathPanel")
-InGame:addContent({ state = {}, render = function() DeathPanel.render() end })
+InGame:addContent({ render = function() DeathPanel.render() end })
 
 -- Floating WoW/EVE-style [Item] tooltip overlay over in-game HUD panels
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
-InGame:addContent({ state = {}, render = function() ItemTooltip.renderOverlay() end })
+InGame:addContent({ render = function() ItemTooltip.renderOverlay() end })
 
-InGame:addContent({ state = {}, render = function() UIMouse.endFrame() end })
+InGame:addContent({ render = function() UIMouse.endFrame() end })
 
 return InGame

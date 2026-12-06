@@ -13,7 +13,8 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 --   right click    the context menu
 --   wheel          scroll the list
 --   column heads   sort by that column; again to reverse it
---   filter buttons show or hide a category
+--   filter buttons show or hide a category; drag one onto another to
+--                  rearrange them (the order is remembered)
 --
 -- The filters and the sort are remembered (GameState.ui.overview*, saved in
 -- user.ini). While the panel is up the cursor is free and the mouse does not
@@ -67,6 +68,9 @@ local BAR_WIDTH = 10      -- wide enough to grab
 local ROW_HEIGHT = 21
 local DOUBLE_CLICK = 0.35 -- seconds
 local WHEEL_ROWS = 3      -- rows a notch of the wheel scrolls
+local CHIPS_PER_ROW = 4   -- filter buttons per row (they wrap: all seven never fit one)
+local CHIP_GAP = 3
+local DRAG_START = 6      -- screen pixels a held filter button moves before it is dragged
 
 --- The HUD's scale, as the rest of the in-game view has it.
 ---@return number
@@ -90,6 +94,10 @@ local scroll = 0
 --- The knob being dragged: where the cursor and the list were when it was
 --- grabbed, or nil.
 local drag = nil
+--- A filter button pressed: { category, x, y (screen pixels), moved }. It
+--- becomes a drag once the cursor has moved DRAG_START pixels; let go
+--- without moving and it was a click.
+local chipDrag = nil
 
 local same = SystemOverview.same
 local drawBrief -- below
@@ -300,26 +308,72 @@ end
 -- The panel
 ------------------------------------------------------------------------------
 
---- The filter buttons: one per category, with how many it holds.
-local function drawFilters()
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(3)
-    for _, category in ipairs(SystemOverview.CATEGORIES) do
-        local on = SystemOverview.filters[category]
-        Gui:beginStackContainer()
-        Gui:setPadding(6, 3)
-        local hover = Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor((hover and ROW_HOVER) or (on and CHIP_ON) or CHIP_OFF)
-        Gui:text(string.format("%s %d", SystemOverview.CATEGORY_NAMES[category],
-            SystemOverview.counts[category] or 0), font(12), on and WHITE or DIM)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:endContainer()
-        if hover and Input:mouse():isPressed(MouseControl.Left) then
-            SystemOverview:setFilter(category)
-            scroll = 0
+--- The filter buttons: one per category, with how many it holds, in rows
+--- of CHIPS_PER_ROW so they all stay inside the panel. Click one to show or
+--- hide its category; drag it onto another to take that one's place.
+---@param modal boolean a question on screen has the mouse
+local function drawFilters(modal)
+    local mouse = Input:mouse()
+    if modal then chipDrag = nil end
+    if chipDrag and not chipDrag.moved then
+        local p = mouse:position()
+        if math.abs(p.x - chipDrag.x) + math.abs(p.y - chipDrag.y) > DRAG_START then
+            chipDrag.moved = true
         end
     end
+    local dragging = chipDrag and chipDrag.moved and chipDrag.category or nil
+    local order = SystemOverview:getFilterOrder()
+    local chipWidth = math.floor((WIDTH - 20 - CHIP_GAP * (CHIPS_PER_ROW - 1)) / CHIPS_PER_ROW)
+    local over = nil
+
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(CHIP_GAP)
+    for rowStart = 1, #order, CHIPS_PER_ROW do
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(CHIP_GAP)
+        for i = rowStart, math.min(#order, rowStart + CHIPS_PER_ROW - 1) do
+            local category = order[i]
+            local on = SystemOverview.filters[category]
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(chipWidth)
+            Gui:setPadding(4, 3)
+            local hover = Gui:isMouseOver(FocusType.Mouse)
+            if hover then over = category end
+            local held = dragging == category
+            local dropTarget = dragging and hover and not held
+            Gui:setBackgroundColor((dropTarget and ROW_SELECTED)
+                or (hover and not dragging and ROW_HOVER)
+                or (on and CHIP_ON) or CHIP_OFF)
+            if held or dropTarget then
+                Gui:setBorderWidth(1)
+                Gui:setBorderColor(held and DIM or ACCENT)
+            end
+            Gui:text(clip(string.format("%s %d", SystemOverview.CATEGORY_NAMES[category],
+                SystemOverview.counts[category] or 0), 15), font(12),
+                (on and not held) and WHITE or DIM)
+            Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+            Gui:endContainer()
+            if hover and not modal and mouse:isPressed(MouseControl.Left) then
+                local p = mouse:position()
+                chipDrag = { category = category, x = p.x, y = p.y, moved = false }
+            end
+        end
+        Gui:endContainer()
+    end
     Gui:endContainer()
+
+    -- Let go: a drop moves the button, a click toggles it
+    if chipDrag and not mouse:isDown(MouseControl.Left) then
+        if chipDrag.moved then
+            if over and over ~= chipDrag.category then
+                SystemOverview:moveFilter(chipDrag.category, over)
+            end
+        elseif over == chipDrag.category then
+            SystemOverview:setFilter(chipDrag.category)
+            scroll = 0
+        end
+        chipDrag = nil
+    end
 end
 
 --- A column heading that sorts by its column when clicked.
@@ -510,7 +564,7 @@ function OverviewPanel.render()
     local rows = math.max(1, math.min(cfg.maxRows or 18, 16))
     local total = #list
     -- A question on screen has the mouse: the list waits for it
-    local modal = game.confirmationShowing and game:confirmationShowing()
+    local modal = (game.confirmationShowing and game:confirmationShowing()) == true
     if modal then drag = nil end
     -- The wheel scrolls the list while the cursor is over the panel (last
     -- frame's answer: the panel has not been laid out yet this frame)
@@ -551,7 +605,7 @@ function OverviewPanel.render()
     cell("R to shrink  ·  right click for actions", WIDTH - 16 - 150, DIM, 11, AlignHorizontal.Right)
     Gui:endContainer()
 
-    drawFilters()
+    drawFilters(modal)
 
     -- Column headings: click to sort
     Gui:beginHorizontalContainer()

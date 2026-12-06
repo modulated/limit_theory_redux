@@ -1,6 +1,5 @@
 return {
     AsteroidBelt = require('Modules.CelestialObjects.Entities.AsteroidBeltEntity'),
-    Asteroid = require('Modules.CelestialObjects.Entities.AsteroidEntity'),
     AsteroidRing = require('Modules.CelestialObjects.Entities.AsteroidRingEntity'),
     Moon = require('Modules.CelestialObjects.Entities.MoonEntity'),
     Planet = require('Modules.CelestialObjects.Entities.PlanetEntity'),

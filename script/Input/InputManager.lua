@@ -1,5 +1,5 @@
 ---@class InputManager
-local InputManager = Class("InputManager", function(self) end)
+local InputManager = Class("InputManager")
 
 InputManager.applicationContextGroups = {}
 InputManager.gameContextGroups = {}

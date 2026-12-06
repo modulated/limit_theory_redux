@@ -41,7 +41,7 @@ local function targetRecord(entity)
         return nil
     end
 
-    local targetable = entity:get(ConstructComponents.Targetable)
+    local targetable = assert(entity:get(ConstructComponents.Targetable), "a valid target is targetable")
     return {
         id = entity.id,
         entity = entity,

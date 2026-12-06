@@ -5,8 +5,9 @@ local widget = Common.widget
 
 ---The × in a modal's top right corner.
 ---@param args { x: number, y: number, callback: function }
+---@return MenuWidget
 local function Close(args)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         MenuStyle.beginAt(ctx, args.x, args.y, 36, 36)
         local hover = Gui:isMouseOver(FocusType.Mouse)
         Gui:text("×", MenuStyle.fontOf("regular", 30), hover and C.textHover or C.dim)

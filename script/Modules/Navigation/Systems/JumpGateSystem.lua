@@ -115,9 +115,9 @@ function JumpGateSystem:nearest(watch, pos)
     return best, bestDist
 end
 
---- The gate that leads to a system, or nil.
+--- The gate that leads to a system, or nil (also for no system).
 ---@param watch JumpGateWatch
----@param systemId integer
+---@param systemId integer|nil
 ---@return JumpGatePlacement|nil
 function JumpGateSystem:gateTo(watch, systemId)
     for _, gate in ipairs(watch.gates) do

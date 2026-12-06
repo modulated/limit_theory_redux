@@ -74,6 +74,10 @@ function Entity:add(component)
     return Registry.Instance:add(self, component)
 end
 
+--- The entity's component of a type, or nil.
+--- LuaLS limit: a component class with an `---@overload` (its constructor)
+--- doesn't bind `T` to the instance type, so a result passed on to a
+--- parameter typed with that component needs `--[[@as ThatComponent]]`.
 ---@generic T
 ---@param componentType T
 ---@return T|nil
@@ -442,7 +446,9 @@ function Registry:iterEntities(...)
         return function() end
     end
 
-    return coroutine.wrap(function()
+    -- Runs as a coroutine: yields each matching entity and its components
+    ---@async
+    local function iterate()
         local primaryComponentType = componentTypes[1]
         local primaryStorage = self.components[primaryComponentType]
         if not primaryStorage then return end
@@ -465,7 +471,9 @@ function Registry:iterEntities(...)
                 coroutine.yield(Entity(entityId), table.unpack(components))
             end
         end
-    end)
+    end
+
+    return coroutine.wrap(iterate)
 end
 
 ---@generic T

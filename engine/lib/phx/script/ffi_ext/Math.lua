@@ -1,5 +1,3 @@
-local libphx = require('libphx').lib
-
 ---@class Math
 ---@field Tau number
 ---@field Pi number
@@ -37,7 +35,7 @@ local libphx = require('libphx').lib
 ---@field Spherical fun(radius: number, pitch: number, yaw: number): Vec3f
 ---@field Wrap fun(x: number, min: number, max: number): number
 
-function onDef_Math(t, mt)
+function onDef_Math(t, _mt)
     t.Tau           = 6.283185307179586232
     t.Pi            = 3.141592653589793116
     t.Pi2           = 1.570796326794896558

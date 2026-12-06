@@ -61,6 +61,7 @@ end
 ---@param belts Entity[]
 ---@param star Entity|nil
 ---@param cfg table
+---@return { entity: Entity, label: string, position: Position, distance: number }[]
 local function collectPointsOfInterest(planets, belts, star, cfg)
     local pois = {}
     for _, list in ipairs({ planets, belts }) do

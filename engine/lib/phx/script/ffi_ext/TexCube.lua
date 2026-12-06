@@ -13,7 +13,7 @@ local function mipsOf(desc)
     return desc.mips or 1
 end
 
-function onDef_TexCube(t, mt)
+function onDef_TexCube(t, _mt)
     t.Create = function(size, format, desc)
         local _instance
         if desc then
@@ -30,7 +30,7 @@ function onDef_TexCube(t, mt)
     end
 end
 
-function onDef_TexCube_t(t, mt)
+function onDef_TexCube_t(_t, mt)
     -- `tex:view()` is the whole texture (level 0 as an attachment);
     -- `tex:view{ baseMip = 1, mipCount = 3 }` restricts the levels sampled
     -- (`mipCount` 0 = all remaining).

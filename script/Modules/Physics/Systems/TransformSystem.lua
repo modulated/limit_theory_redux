@@ -3,19 +3,13 @@ local Registry = require("Core.ECS.Registry")
 local PhysicsComponents = require("Modules.Physics.Components")
 
 ---@class TransformSystem
+---@field package profiler QuickProfiler
 ---@overload fun(self: TransformSystem): TransformSystem class internal
 ---@overload fun(): TransformSystem class external
 local TransformSystem = Class("TransformSystem", function(self)
-    ---@diagnostic disable-next-line: invisible
-    self:registerVars()
+    self.profiler = QuickProfiler("TransformSystem", false, false)
     self:registerEvents()
 end)
-
----@private
-function TransformSystem:registerVars()
-    ---@private
-    self.profiler = QuickProfiler("TransformSystem", false, false)
-end
 
 function TransformSystem:registerEvents()
     EventBus:subscribe(Event.PreSim, self, self.onPreSim)

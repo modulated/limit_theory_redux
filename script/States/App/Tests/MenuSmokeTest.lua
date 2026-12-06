@@ -115,10 +115,8 @@ local function advance()
     nextScreen.open()
 end
 
-local gameOnInit = Game.onInit
-function Game:onInit()
-    gameOnInit(self)
-
+-- After the game's own onInit
+function Game:afterInit()
     -- A window instead of the game's borderless fullscreen, and no music.
     GameState.render.fullscreen = false
     Window:setFullscreen(false, false)
@@ -127,7 +125,8 @@ end
 
 -- Wrapped before `appInit` subscribes `onPreRender` to the frame event.
 local gameOnPreRender = Game.onPreRender
-function Game:onPreRender(data)
+-- the game's own, wrapped
+Game.onPreRender = function(self, data)
     gameOnPreRender(self, data)
     advance()
 end

@@ -34,6 +34,7 @@ end
 
 ---@param size number
 ---@param name string|nil
+---@return Font
 local function font(size, name)
     return Cache.Font(name or "Unageo-Medium", size)
 end

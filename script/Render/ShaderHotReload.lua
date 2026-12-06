@@ -92,7 +92,7 @@ function ShaderHotReload:isActive()
 end
 
 --- Register a material for automatic reload when its shader changes.
----@param material Material The material to register
+---@param material MaterialInstance The material to register
 ---@param vs string Vertex shader name (without 'vertex/' prefix)
 ---@param fs string Fragment shader name (without 'fragment/' prefix)
 function ShaderHotReload:registerMaterial(material, vs, fs)
@@ -113,7 +113,7 @@ function ShaderHotReload:registerMaterial(material, vs, fs)
 end
 
 --- Unregister a material from hot reload tracking.
----@param material Material The material to unregister
+---@param material MaterialInstance The material to unregister
 function ShaderHotReload:unregisterMaterial(material)
     for _, materials in pairs(materialsByShader) do
         for i, m in ipairs(materials) do

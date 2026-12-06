@@ -31,8 +31,8 @@ local SensorTuning = require("Modules.Sensors.SensorTuning")
 ---@field render fun(self: UIComponentSensorTuningPanel)
 
 ---@class UIComponentSensorTuningPanelConstructor
----@field visible boolean|(fun(): boolean)|nil
----@field scale number|(fun(): number)|nil sizes relative to 1080p; default window height / 1080
+---@field visible? boolean|(fun(): boolean)
+---@field scale? number|(fun(): number) sizes relative to 1080p; default window height / 1080
 
 -- The panel's top left corner and size, and its columns: labels, bars (and
 -- their width), values (right aligned at this edge).
@@ -70,10 +70,11 @@ local function color(c, alpha) return Color(c[1], c[2], c[3], alpha or 1) end
 
 ---@param _ table
 ---@param args UIComponentSensorTuningPanelConstructor
----@return UIComponentSensorTuningPanel|nil
+---@return UIComponentSensorTuningPanel
 local function new(_, args)
-    if not args then return end
+    assert(args, "SensorTuningPanel needs its arguments")
 
+    ---@class UIComponentSensorTuningPanel
     local panel = {}
     panel.state = UICore.ComponentState {
         visible = args.visible,
@@ -290,6 +291,9 @@ local function new(_, args)
     return panel
 end
 
-UIComponent.SensorTuningPanel = setmetatable({ style = STYLE }, { __call = new })
+---@class UIComponentSensorTuningPanelFactory
+---@overload fun(args: UIComponentSensorTuningPanelConstructor): UIComponentSensorTuningPanel
+local Factory = setmetatable({ style = STYLE }, { __call = new })
+UIComponent.SensorTuningPanel = Factory
 
 return UIComponent.SensorTuningPanel

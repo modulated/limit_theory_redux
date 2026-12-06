@@ -11,7 +11,7 @@ local function mipsOf(desc)
     return desc.mips or 1
 end
 
-function onDef_Tex3D(t, mt)
+function onDef_Tex3D(t, _mt)
     t.Create = function(sx, sy, sz, format, desc)
         local _instance
         if desc then
@@ -23,7 +23,7 @@ function onDef_Tex3D(t, mt)
     end
 end
 
-function onDef_Tex3D_t(t, mt)
+function onDef_Tex3D_t(_t, mt)
     -- `tex:view()` is the whole texture (level 0 as an attachment);
     -- `tex:view{ baseMip = 1, mipCount = 3 }` restricts the levels sampled
     -- (`mipCount` 0 = all remaining).

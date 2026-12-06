@@ -14,7 +14,6 @@ local HookProbeComponent = Subclass("HookProbeComponent", Component, function(se
 end)
 
 ---Monotonic release sequence shared across all probes (order assertions).
----@diagnostic disable-next-line: inject-field
 HookProbeComponent.nextReleaseSeq = 0
 
 function HookProbeComponent:onDestroy(entityId)

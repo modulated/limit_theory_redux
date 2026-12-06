@@ -83,7 +83,7 @@ for _, entry in ipairs(file.module) do
     local def = {
         id = id,
         name = name,
-        description = f:str("description", true),
+        description = f:optStr("description"),
         slot = slot,
         itemName = item.name,
     }
@@ -120,15 +120,15 @@ for _, entry in ipairs(file.module) do
         end
     else
         if entry.weapon or entry.size or entry.tool then f:fail("only a mount fitting has `weapon`, `tool` and `size`") end
-        def.moduleClass = f:oneOf("class", CLASSES, true) or "S"
-        local effects = f:tbl("effects", true)
+        def.moduleClass = f:optOneOf("class", CLASSES) or "S"
+        local effects = f:optTbl("effects")
         if effects then
             for k in pairs(effects) do
                 if k ~= "add" and k ~= "scale" then f:fail("effects has '%s'; only `add` and `scale`", tostring(k)) end
             end
             def.effects = { add = statTable(f, effects, "add"), scale = statTable(f, effects, "scale") }
         end
-        local ability = f:tbl("ability", true)
+        local ability = f:optTbl("ability")
         if ability then
             for k in pairs(ability) do
                 if not ABILITY_FIELDS[k] then

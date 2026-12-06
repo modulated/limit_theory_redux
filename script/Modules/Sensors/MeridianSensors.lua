@@ -22,7 +22,7 @@ local Sfx                 = require("Shared.Audio.Sfx")
 
 local MeridianSensors = {
     managedByScenario = false,
-    ---@type any
+    ---@type UIComponentSensorHud|nil
     hud = nil,
     lastPicture = nil,
     syncTimer = 0,
@@ -35,7 +35,7 @@ local MeridianSensors = {
 --- Pick fighter / frigate / capital sensor preset from hull name or radius.
 ---@param game table
 ---@param ship Entity
----@return table dials
+---@return SensorDials dials
 local function presetForPlayerShip(game, ship)
     local hullName = game.playerHullName or ""
     local lower = hullName:lower()
@@ -116,7 +116,7 @@ end
 --- Ensure an entity has a SensorSignatureComponent and return its underlying object table.
 ---@param entity Entity
 ---@param args SensorSignatureArgs
----@return SensorObject|nil
+---@return SensorSignature|nil
 local function ensureSignature(entity, args)
     if not entity or not entity:isValid() then return nil end
     local sig = entity:get(SensorComponents.SensorSignature)

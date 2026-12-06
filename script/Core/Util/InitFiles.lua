@@ -122,10 +122,14 @@ function InitFiles:readUserInits()
     ---is GameState.ui.trackerBracketingRenderDistances).
     local function readSection(name)
         sectionName = name
-        ---@type any
+        ---@type table|nil
         local found = GameState
         for part in string.gmatch(name, "[^%.]+") do
-            found = isPlainTable(found) and found[part] or nil
+            if found == nil or not isPlainTable(found) then
+                found = nil
+                break
+            end
+            found = found[part]
         end
         if isPlainTable(found) then
             section = found
@@ -324,8 +328,7 @@ function InitFiles:writeUserInits()
                 or string.match(l_Variable, "lastCamera")
                 or string.match(l_Variable, "weaponGroup")
                 or string.match(l_Variable, "autonavActive")
-                or string.match(l_Variable, "mapSystemZoom")
-                or string.match(l_Variable, "uiCanvas") then
+                or string.match(l_Variable, "mapSystemZoom") then
                 do
                     pass = false
                 end
@@ -357,7 +360,7 @@ function InitFiles:writeUserInits()
                     --Log.Debug("writing %s: %s", l_Variable, l_Value)
                     io.write(format("%s=%s", tostring(l_Variable), tostring(l_Value)), "\n")
                 end
-            elseif pass and isPlainTable(l_Value) and not string.match(l_Variable, "humanPlayer") then
+            elseif pass and isPlainTable(l_Value) then
                 cacheSubCat = l_Category
                 cacheSubCatVar = l_Variable
                 cacheSubCatVal = l_Value

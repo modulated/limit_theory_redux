@@ -15,6 +15,7 @@ local DrawBlock
 -- World positions stay in double precision (a Vec3f is kilometres off this far
 -- from the origin); only the eye-relative values below are single precision.
 ---@return Position|nil
+---@param entity Entity|nil
 local function getPosition(entity)
     if not entity or not entity:isValid() then
         return nil

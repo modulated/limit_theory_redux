@@ -5,7 +5,7 @@ local Component = require("Core.ECS.Component")
 ---@field localPosition Position
 ---@field localRotation Quat
 ---@field weaponId integer|nil
----@field weaponRef table|nil
+---@field weaponRef ProceduralContentRef|nil
 ---@field pairId string|nil
 ---@field mountSizeClass any
 ---@field mountRole any

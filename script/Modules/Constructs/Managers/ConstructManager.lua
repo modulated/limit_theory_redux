@@ -68,7 +68,10 @@ function ConstructManager:createShip(args)
     return result
 end
 
----@param args table {seed, shipType, position, scale, ...}
+---@class ConstructTargetArgs: TargetGenConfig
+---@field seed integer
+
+---@param args ConstructTargetArgs
 ---@return table ConstructHandle
 function ConstructManager:createTarget(args)
     assert(type(args) == "table", "target construction requires an argument table")

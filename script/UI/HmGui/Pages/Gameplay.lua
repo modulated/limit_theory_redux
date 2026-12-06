@@ -3,8 +3,6 @@ local Gameplay = UICore.Page {
     name = "Gameplay"
 }
 
----@type UIRouter
----@type ResponsiveSize
 local ResponsiveSize = require("Types.ResponsiveSize")
 local CoreComponents = require("Modules.Core.Components")
 local CursorManager = require("Input.CursorManager")

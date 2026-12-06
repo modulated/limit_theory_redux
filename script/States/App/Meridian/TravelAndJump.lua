@@ -1,6 +1,8 @@
 -- Meridian domain controller: TravelAndJump
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local UIViewInGame = D.UIViewInGame
@@ -80,7 +82,7 @@ function Meridian:assignRulesets()
 
     for _, system in ipairs(self.galaxy.systems) do
         if system.id == 1 then
-            system.seed = self.seed
+            system.seed = assert(self.seed, "the galaxy is taken on after the game's seed is set")
             system.ruleset = self.scenario.ruleset or Scenarios.default.ruleset
         else
             local pick = RNG.Create(system.seed):getUniformRange(0, total)
@@ -163,10 +165,13 @@ end
 ---@return boolean
 function Meridian:slowEnoughForGate()
     local ship = self.playerShip
-    local drive = ship and ship:get(ConstructComponents.TravelDrive)
+    if not ship then return false end
+    local drive = ship:get(ConstructComponents.TravelDrive)
     local state = drive and drive:getState() or "idle"
     if state == "active" or state == "decelerating" then return false end
-    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    local rbCmp = ship:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    if not rb then return false end
     local cfg = Config.game.jumpGates
     return rb:getSpeed() <= Config.game.shipFlight.maxSpeedGame * (cfg.entrySpeed or 1.6)
 end
@@ -260,8 +265,9 @@ end
 ---@return number|nil
 function Meridian:galaxyDistance(targetId)
     local galaxy = self.galaxy
-    local here = galaxy and galaxy.systems[self.currentSystemId]
-    local there = galaxy and galaxy.systems[targetId]
+    if not galaxy then return nil end
+    local here = galaxy.systems[self.currentSystemId]
+    local there = galaxy.systems[targetId]
     if not here or not there or not galaxy.radius or galaxy.radius <= 0 then return nil end
     local a, b = here.position, there.position
     return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2) / galaxy.radius
@@ -371,7 +377,7 @@ function Meridian:startJump(gate, drive)
     self.gateSpool = nil
     if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
     ShipVoice.play("jump_initiating")
-    local from = self.currentSystemId
+    local from = assert(self.currentSystemId, "a jump starts from a system")
     local to = gate.destination.id
     Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
 
@@ -418,9 +424,11 @@ function Meridian:startJump(gate, drive)
 end
 
 --- The second half of a jump: build the destination system around the ship.
+---@async
 function Meridian:finishJump()
-    local jump = self.jump
-    local system = self.galaxy.systems[jump.to]
+    local jump = assert(self.jump, "no jump is under way")
+    local galaxy = assert(self.galaxy, "a jump needs a galaxy")
+    local system = galaxy.systems[jump.to]
     self.currentSystemId = jump.to
 
     self.scenario = {
@@ -455,7 +463,7 @@ function Meridian:finishJump()
     else
         self:placeShipAtArrival(jump.from)
     end
-    self.player:setShip(self.playerShip)
+    assert(self.player, "the player outlives a jump"):setShip(self.playerShip)
     UIViewInGame:setPlayer(self.player)
     LoadingScreen.stage("Ships under way", 0.86)
     self:populateSystem()
@@ -526,23 +534,26 @@ end
 --- The ship is lost: take it out of the world and the player out of it.
 function Meridian:enterDeath()
     ShipVoice.play("hull_failure", { force = true })
-    local ship = self.playerShip
+    local ship = assert(self.playerShip, "only a ship can be destroyed")
     local attacker = CombatLog:getLastAttacker(ship)
-    self.playerDead = {
+    local killer = attacker and self:contactName(attacker) or nil
+    ---@type MeridianPlayerDeath
+    local dead = {
         time = 0,
-        killer = attacker and self:contactName(attacker) or nil,
+        killer = killer,
         canLoad = SaveGame.latest() ~= nil,
         hudWasHidden = self.hudHidden,
     }
-    Log.Info("The player's ship was destroyed%s", attacker and (" by " .. self.playerDead.killer) or "")
+    self.playerDead = dead
+    Log.Info("The player's ship was destroyed%s", killer and (" by " .. killer) or "")
     -- The vouchers aboard go with it; a bounty target that did it remembers
-    self.playerDead.lostVouchers = BountyBoard:loseVouchers()
+    dead.lostVouchers = BountyBoard:loseVouchers()
     local killerRecord = attacker and self.npcs and self.npcs:recordOf(attacker)
     local killerContract = killerRecord and BountyBoard:contractOn(killerRecord)
     if killerContract then
         local n = BountyBoard:promote(killerContract, "won")
         BountyBoard:abandon(killerContract)
-        self.playerDead.nemesis = string.format("'%s' will remember this: a %s nemesis now.", n.callsign,
+        dead.nemesis = string.format("'%s' will remember this: a %s nemesis now.", n.callsign,
             BountyBoard.tier(n.tier).name)
     end
 
@@ -567,8 +578,8 @@ function Meridian:enterDeath()
     end
     local targetable = ship:get(ConstructComponents.Targetable)
     if targetable then targetable:setEnabled(false) end
-    local rb = ship:get(PhysicsComponents.RigidBody)
-    rb = rb and rb:getRigidBody()
+    local rbCmp = ship:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
     if rb then
         rb:setCollidable(false)
         rb:setKinematic(true) -- held where it died
@@ -576,6 +587,8 @@ function Meridian:enterDeath()
     if self.playerBattery then
         self.weaponCombat:removeBattery(self.playerBattery)
         self.playerBattery = nil
+        self.weaponCombat:removeRiders(self.playerTurretRiders)
+        self.playerTurretRiders = nil
     end
 
     -- The player only looks: the orbit camera round the wreck, no flying
@@ -620,6 +633,8 @@ function Meridian:respawnPlayerShip(position, facing)
     if self.playerBattery then
         self.weaponCombat:removeBattery(self.playerBattery)
         self.playerBattery = nil
+        self.weaponCombat:removeRiders(self.playerTurretRiders)
+        self.playerTurretRiders = nil
     end
     self.constructManager:destroy(self.playerShipHandle)
     self:createPlayerShip(position, spec.shipType, spec.hullIdx, spec.seed)

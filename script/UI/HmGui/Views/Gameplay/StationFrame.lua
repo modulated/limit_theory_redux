@@ -125,6 +125,10 @@ end
 -- Pieces
 
 --- Text in a font at a design size
+---@param value string|number
+---@param name string the font
+---@param size number
+---@param color Color|nil
 local function txt(value, name, size, color)
     Gui:text(tostring(value), Cache.Font(name, math.max(8, px(size))), color or C.TEXT)
 end
@@ -166,6 +170,8 @@ end
 --- "on" (selected: amber on slate), else plain; width, height, size,
 --- enabled. Returns whether it was clicked.
 ---@return boolean
+---@param label string
+---@param opts table|nil { kind, width, height, size, pad, enabled }
 function StationFrame.button(label, opts)
     opts = opts or {}
     local enabled = opts.enabled ~= false
@@ -199,6 +205,7 @@ local button = StationFrame.button
 ---@param list table[] { id, label }
 ---@param current string
 ---@return string|nil
+---@param width number|nil each button's
 function StationFrame.filters(list, current, width)
     local picked = nil
     Gui:beginHorizontalContainer()
@@ -214,6 +221,8 @@ function StationFrame.filters(list, current, width)
 end
 
 --- A small bordered chip of text
+---@param value string|number
+---@param color Color|nil
 local function chip(value, color)
     Gui:beginStackContainer()
     Gui:setPadding(px(10), px(3))
@@ -472,6 +481,8 @@ end
 ---@param value integer
 ---@param steps table[] { label, delta } on either side (negatives first)
 ---@param field table|nil a UIComponent to render in the middle (a text field)
+---@param valueWidth number|nil
+---@return number
 function StationFrame.stepper(value, steps, field, valueWidth)
     Gui:beginHorizontalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)

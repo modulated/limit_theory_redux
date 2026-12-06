@@ -28,9 +28,9 @@ local Vec4fPtr = ffi.typeof('Vec4f*')
 --   fns[k]           the material's callback
 local states = setmetatable({}, { __mode = 'k' })
 
-function onDef_SceneList(t, mt)
+function onDef_SceneList(t, _mt)
     t.Create = function()
-        local list = Core.ManagedObject(libphx.SceneList_Create(), libphx.SceneList_Free)
+        local list = assert(Core.ManagedObject(libphx.SceneList_Create(), libphx.SceneList_Free))
         states[list] = { count = 0, items = {}, blends = {}, entities = {}, fns = {} }
         return list
     end
@@ -41,7 +41,7 @@ end
 -- per mesh, then `submit(pass, blend)` once per scene pass. The Lua side only
 -- adds the per-draw callbacks (`MaterialType.perDraw`) between Rust's cull and
 -- emit steps, so they run for the surviving items and no C-to-Lua call exists.
-function onDef_SceneList_t(t, mt)
+function onDef_SceneList_t(_t, mt)
     local index = mt.__index
 
     --- Forget last frame's transforms and items.
@@ -81,8 +81,9 @@ function onDef_SceneList_t(t, mt)
     --- `cull == false`), sort by (pipeline, material, mesh) (the alpha bucket
     --- keeps insertion order), call `perDraw(entity, user)` of each surviving
     --- item that has one (`user` is a `Vec4f[7]`: the item's `drawUser`), then
-    --- emit the draws.
-    index.submit = function(self, pass, blend, cull)
+    --- emit the draws. `pass` names the pass for the reader: the draws go to the
+    --- Renderer's open pass.
+    index.submit = function(self, _pass, blend, cull)
         if cull == nil then cull = true end
         libphx.SceneList_Prepare(self, Renderer, blend, cull)
 

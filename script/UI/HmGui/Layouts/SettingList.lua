@@ -1,41 +1,39 @@
-local SettingList = {}
-SettingList.__index = SettingList
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UILayoutSettingListFactory
+---@overload fun(args: UILayoutSettingListConstructor): UILayoutSettingList
+local SettingList = setmetatable({}, meta)
+SettingList.__index = SettingList
+
 ---@class UILayoutSettingList: UILayoutGrid
 
 ---@class UILayoutSettingListConstructor
----@field rows table<UILayoutSettingRow> the settings, top to bottom
+---@field rows? UILayoutSettingRow[] the settings, top to bottom
 
 ---A vertical `UILayout.Grid` of `UILayout.SettingRow`s, as wide as its parent and centred
 ---vertically in it. Every row gets the same height (the list's height shared evenly), and
 ---the labels form one left-aligned block, centred in the label column.
 ---@param args UILayoutSettingListConstructor
----@return UILayoutSettingList|nil
+---@return UILayoutSettingList
 function SettingList.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "SettingList needs its arguments")
 
     local rows = args.rows or {}
 
-    ---@diagnostic disable-next-line: assign-type-mismatch
+    ---@class UILayoutSettingList
     local newList = UILayout.Grid {
         align = { AlignHorizontal.Stretch, AlignVertical.Center },
         layoutType = GuiLayoutType.Vertical,
-        contents = rows ---@diagnostic disable-line: assign-type-mismatch
+        contents = rows
     }
-    ---@cast newList UILayoutSettingList
 
     local renderGrid = newList.render
     local labelBlockWidth
 
-    ---@diagnostic disable-next-line: inject-field
     newList.render = function(self)
         if not labelBlockWidth then
             labelBlockWidth = 0
@@ -43,7 +41,7 @@ function SettingList.new(_, args)
                 labelBlockWidth = math.max(labelBlockWidth, row:measureLabel())
             end
             for _, row in ipairs(rows) do
-                row.labelBlockWidth = labelBlockWidth
+                row:setLabelBlockWidth(labelBlockWidth)
             end
         end
 
@@ -54,10 +52,7 @@ function SettingList.new(_, args)
     return newList
 end
 
-setmetatable(SettingList, meta)
-
 -- Add to global UILayout table
----@type UILayoutSettingListConstructor
 UILayout.SettingList = SettingList
 
 return SettingList

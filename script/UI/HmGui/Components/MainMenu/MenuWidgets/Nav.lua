@@ -8,11 +8,12 @@ local value, widget = Common.value, Common.widget
 ---An item with `enabled` (a function) that answers false is drawn dimmed and
 ---cannot be clicked.
 ---@param args { y: number, items: { title: string, callback: function, enabled: function|nil }[], selected: integer|function|nil, align: string|nil, itemHeight: number|nil, size: number|nil, indent: number|nil }
+---@return MenuWidget
 local function Nav(args)
     local itemHeight = args.itemHeight or 66
     local size = args.size or 30
     local indent = args.indent or 86
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         local width = MenuStyle.SIDEBAR_WIDTH
         local selected = value(args.selected)
         for index, item in ipairs(args.items) do

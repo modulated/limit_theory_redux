@@ -33,7 +33,7 @@ local shipMeshCache = {}
 ---@param hull any
 ---@param res any
 ---@param config table|nil
----@return table
+---@return GeneratedShipGeometry
 local function generateShipMesh(seed, shipType, hull, res, config)
     config = config or {}
 
@@ -115,17 +115,28 @@ local function generateShipMesh(seed, shipType, hull, res, config)
     return result
 end
 
+--- What a ship generator that builds more than a mesh returns.
+---@class GeneratedShipGeometry
+---@field mesh Mesh the hull's collision and render mesh
+---@field meshes MeshWithMaterial[]|nil its render parts, each with its material
+---@field sockets table|nil weapon mount sockets
+---@field engines table|nil engine placements
+---@field generator table|nil generation metadata
+---@field dimensions table|nil
+
+--- A generator's result as the mesh, its render parts (a single part in the
+--- fallback material if it gave none) and the whole record.
+---@param generated GeneratedShipGeometry
+---@param fallbackMaterial MaterialInstance|nil
+---@return Mesh mesh, MeshWithMaterial[] meshes, GeneratedShipGeometry record
 local function unpackGeneratedGeometry(generated, fallbackMaterial)
-    if type(generated) == "table" and generated.mesh then
-        local meshes = generated.meshes
-        if not meshes or #meshes == 0 then
-            local mat = fallbackMaterial or (Materials.Metal and Materials.Metal:instance())
-            meshes = { { mesh = generated.mesh, material = mat } }
-        end
-        return generated.mesh, meshes, generated
+    assert(generated and generated.mesh, "a ship generator must return its mesh")
+    local meshes = generated.meshes
+    if not meshes or #meshes == 0 then
+        local mat = fallbackMaterial or (Materials.Metal and Materials.Metal:instance())
+        meshes = { { mesh = generated.mesh, material = mat } }
     end
-    local mat = fallbackMaterial or (Materials.Metal and Materials.Metal:instance())
-    return generated, { { mesh = generated, material = mat } }, nil
+    return generated.mesh, meshes, generated
 end
 
 local function applyGeneratedShipData(entity, shipType, config, generated, mesh, meshes)
@@ -175,7 +186,7 @@ local function setupShipPhysics(entity, mesh, config)
 end
 
 ---@class FighterGenConfig
----@field material Material|nil
+---@field material MaterialInstance|nil
 ---@field hull any
 ---@field res any
 ---@field position Position|nil

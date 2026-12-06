@@ -188,7 +188,8 @@ local function meshesOf(o)
 end
 
 local function attitudeOf(o, frame)
-    local rbCmp = frame and o.entity and o.entity:isValid() and o.entity:get(PhysicsComponents.RigidBody)
+    if not frame then return nil end
+    local rbCmp = o.entity and o.entity:isValid() and o.entity:get(PhysicsComponents.RigidBody)
     local rb = rbCmp and rbCmp:getRigidBody()
     if not rb then return nil end
     local q = rb:getRot()
@@ -409,7 +410,7 @@ function TargetSensorPanel.render()
     if read >= 3 then
         drawTargetHologram(o, picture and picture.frame or nil, read, ghost, stale, s, accent)
         if o.shield ~= nil then
-            drawBar("SHD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
+            drawBar("SHIELD", o.shield, SHIELD_COL, string.format("%d%%", math.floor(o.shield * 100 + 0.5)), stale)
         end
         if o.hull ~= nil then
             local huCol = o.hull < 0.25 and HULL_BAD or (o.hull < 0.50 and HULL_MID or HULL_OK)

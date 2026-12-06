@@ -28,6 +28,8 @@ local StationTabs = {
 ---@param title string
 ---@param note string|nil
 ---@param body table|nil a UILayoutGrid
+---@param W number
+---@param H number
 function StationTabs.panelled(title, note, body, W, H)
     StationFrame.panel(W, H)
     StationFrame.titleBar(title, note)

@@ -30,6 +30,7 @@ end
 
 ---@param name string
 ---@param itemGroup ItemGroup
+---@return table<string, ItemDefinition> group the group's items, by name
 function Items:new(name, itemGroup)
     name = keyOf(name)
     self[name] = {}

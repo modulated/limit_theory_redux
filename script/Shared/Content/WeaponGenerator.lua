@@ -22,6 +22,9 @@ end
 ---@overload fun(): WeaponGenerator
 local WeaponGenerator = Class("WeaponGenerator", function() end)
 
+---@generic T
+---@param value T
+---@return T
 local function copyTable(value)
     if rawtype(value) ~= "table" then
         return value
@@ -33,6 +36,8 @@ local function copyTable(value)
     return result
 end
 
+---@param effect ProjectileDefinition|BeamDefinition
+---@return ProjectileDefinition|BeamDefinition
 local function cloneEffect(effect)
     assert(rawtype(effect) == "table", "weapon effect must be a table")
     local result = {
@@ -171,6 +176,7 @@ function WeaponGenerator:generate(args)
             kind = Enums.Weapon.IdentityKind.Procedural,
             canonicalKey = identity.canonicalKey,
         },
+        baseWeaponId = args.baseWeaponId,
         family = args.family,
         variant = args.variant,
         market = {

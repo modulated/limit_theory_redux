@@ -2,12 +2,23 @@
 ---Records are keyed by ProceduralContentIdentity.canonicalKey, so a generator
 ---run twice for the same identity returns the first record; snapshot() and
 ---restoreSnapshot() support replaying catalog state (tests, saves).
+--- A registered record: whatever the generator made, with its identity.
+---@class ProceduralCatalogRecord
+---@field ref ProceduralContentIdentity
+---@field canonicalKey string
+---@field [string] any
+
 ---@class ProceduralCatalog
+---@field _records table<string, table> by canonical key: each a generator's own record, with `ref` and `canonicalKey` set
+---@field _order string[] the keys, in the order they were registered
 local ProceduralCatalog = {
     _records = {},
     _order = {},
 }
 
+---@generic T
+---@param value T
+---@return T
 local function copyTable(value)
     if rawtype(value) ~= "table" then
         return value
@@ -19,9 +30,10 @@ local function copyTable(value)
     return result
 end
 
----@param identity table
----@param record table
----@return table
+---@generic T: table
+---@param identity ProceduralContentIdentity
+---@param record T
+---@return T
 function ProceduralCatalog:register(identity, record)
     assert(type(identity) == "table" and type(identity.canonicalKey) == "string")
     assert(type(record) == "table", "procedural catalog record must be a table")
@@ -35,7 +47,7 @@ function ProceduralCatalog:register(identity, record)
     return record
 end
 
----@param ref table|string
+---@param ref ProceduralContentRef|string
 ---@return table|nil
 function ProceduralCatalog:resolve(ref)
     local key = type(ref) == "table" and ref.canonicalKey or ref
@@ -45,7 +57,7 @@ function ProceduralCatalog:resolve(ref)
     return self._records[key]
 end
 
----@param ref table|string
+---@param ref ProceduralContentRef|string
 ---@return boolean
 function ProceduralCatalog:has(ref)
     return self:resolve(ref) ~= nil
@@ -60,14 +72,14 @@ function ProceduralCatalog:getKeys()
     return keys
 end
 
----@param record table
----@return table
+---@param record ProceduralCatalogRecord
+---@return ProceduralCatalogRecord
 function ProceduralCatalog:snapshot(record)
     assert(record and record.ref and record.canonicalKey)
     return copyTable(record)
 end
 
----@param snapshot table
+---@param snapshot ProceduralCatalogRecord
 ---@return table
 function ProceduralCatalog:restoreSnapshot(snapshot)
     assert(snapshot and snapshot.ref and snapshot.canonicalKey)

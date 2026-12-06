@@ -1,12 +1,14 @@
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 local Common = require("UI.HmGui.Components.MainMenu.MenuWidgets.Common")
-local renderChildren, widget = Common.renderChildren, Common.widget
+local renderChildren = Common.renderChildren
 
 ---The whole window as a stack container, scaled to the window (the design area
 ---fits it, `MenuStyle.context`); its contents are placed in it in design pixels.
 ---@param args { contents: table|function }
+---@return UIComponent
 local function Screen(args)
-    return widget(function(self, ctx)
+    ---@param ctx MenuContext|nil the parent's, when it is inside another widget
+    local function render(_, ctx)
         ctx = ctx or MenuStyle.context()
         Gui:beginStackContainer()
         Gui:setScale(ctx.s)
@@ -14,7 +16,8 @@ local function Screen(args)
         Gui:setPercentSize(100, 100) -- the window: percentages aren't scaled
         renderChildren(args.contents, ctx)
         Gui:endContainer()
-    end)
+    end
+    return { render = render }
 end
 
 -- Add to the global UIComponent table

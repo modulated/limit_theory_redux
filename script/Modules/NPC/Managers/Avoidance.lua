@@ -19,7 +19,7 @@ local function cfg() return Config.game.npc.avoidance end
 
 --- The obstacles of the system now: { key, x, y, z, r (clearance radius),
 --- surface (the body's own radius) } each. Built once a step.
----@param docks table[]|nil the stations' dock places
+---@param docks StationDock[]|nil the stations' docks
 ---@return table[]
 function Avoidance.gather(docks)
     local c = cfg()

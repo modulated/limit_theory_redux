@@ -135,13 +135,13 @@ function PositionCalculator.trinaryStarPositions(mass1, mass2, mass3, innerSepar
 end
 
 ---Generate random position in universe based on distribution type
----@param rng table RNG instance
+---@param rng RNG
 ---@param distributionType string "sphere", "cube", or "grid"
 ---@param radius number Radius for sphere distribution (game units)
 ---@param gridSpacing number|nil Grid spacing for grid distribution
 ---@param gridJitter number|nil Jitter factor for grid (0-1)
 ---@param index number|nil Index for grid distribution
----@return table position Position object
+---@return Position
 function PositionCalculator.universePosition(rng, distributionType, radius, gridSpacing, gridJitter, index)
     if distributionType == "sphere" then
         -- Random position in sphere (uniform distribution)

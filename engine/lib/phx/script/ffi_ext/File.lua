@@ -1,7 +1,7 @@
 -- TODO : Ensure mt exists in genffi
 local libphx = require('libphx').lib
 
-function onDef_File(t, mt)
+function onDef_File(t, _mt)
     t.Read = function(path)
         local s = libphx.File_ReadCstr(path)
         if s ~= nil then

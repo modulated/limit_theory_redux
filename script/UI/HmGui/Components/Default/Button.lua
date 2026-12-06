@@ -1,11 +1,13 @@
-local Button = {}
-Button.__index = Button
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentButtonFactory
+---@overload fun(args: UIComponentButtonConstructor): UIComponentButton
+local Button = setmetatable({}, meta)
+Button.__index = Button
 
 ---@class UIComponentButton: UIComponent
 ---@field visible boolean
@@ -20,20 +22,20 @@ local meta = {
 ---@field render fun(self: UIComponentButton) renders the button
 
 ---@class UIComponentButtonConstructor
----@field visible boolean
----@field title string
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default}
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Center, v: AlignVertical.Center}
----@field color UIComponentButtonColors
----@field font UIComponentFont
----@field toolTip string
----@field sound SFXObject|nil
----@field callback function
+---@field visible? boolean|(fun(): boolean)
+---@field title string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign)
+---@field textAlign? UIAlign|(fun(): UIAlign)
+---@field color? UIComponentButtonColors
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field toolTip? string|(fun(): string) shown while the mouse is over it
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field callback? function
 
 ---@class UIComponentButtonColors
 ---@field text Color|nil
@@ -46,12 +48,11 @@ local meta = {
 
 ---returns a button object
 ---@param args UIComponentButtonConstructor
----@return UIComponentButton|nil
+---@return UIComponentButton
 function Button.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Button needs its arguments")
 
+    ---@class UIComponentButton
     local newButton = {}
     newButton.state = UICore.ComponentState {
         visible = args.visible,
@@ -90,7 +91,6 @@ function Button.new(_, args)
             Gui:setBackgroundColor(self.state.color().background)
         end
 
-
         if self.state.size then
             local size = self.state.size()
             Gui:setFixedSize(size.x, size.y)
@@ -123,10 +123,7 @@ function Button.new(_, args)
     return newButton
 end
 
-setmetatable(Button, meta)
-
 -- Add to global UIComponent table
----@type UIComponentButtonConstructor
 UIComponent.Button = Button
 
 return Button

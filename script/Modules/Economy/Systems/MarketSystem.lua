@@ -308,6 +308,7 @@ function MarketSystem:submit(station, key, side, itemId, units, price, owner, re
         return result
     end
 
+    ---@type MarketOrder
     local incoming = {
         side = side, itemId = itemId, price = price, units = units, owner = owner,
         placedAt = self.now or 0, state = S.New,

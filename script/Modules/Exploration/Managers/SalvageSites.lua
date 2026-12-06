@@ -99,7 +99,7 @@ local function buildHulkMesh(archetype, seed)
 end
 
 local function createStaticEntity(name, seed, pos, scale, meshes, lightColor, lightRadius, lightIntensity, collidable)
-    ---@type any[]
+    ---@type Component[]
     local comps = {
         PhysicsComponents.RigidBody(),
     }

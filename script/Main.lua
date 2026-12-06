@@ -8,10 +8,8 @@ require('Init')
 local ErrorHandler = require('Core.Util.ErrorHandler')
 
 function SetEngine(engine)
-    local eng = ffi.cast('Engine*', engine)
-    ---@diagnostic disable-next-line: cast-type-mismatch
-    ---@cast eng Engine
-    Engine = eng
+    -- ffi.cast knows only the C type: say which Lua class it is
+    Engine = ffi.cast('Engine*', engine) --[[@as Engine]]
 
     EventBus = Engine:eventBus()
     TaskQueue = Engine:taskQueue()

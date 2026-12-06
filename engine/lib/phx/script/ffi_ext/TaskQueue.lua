@@ -2,11 +2,16 @@ local libphx = require('libphx').lib
 local PayloadConverter = require('Core.Util.PayloadConverter')
 
 -- Convert a TaskResult pointer into (taskId, value, errorMessage).
+---@param taskResult TaskResult|nil
+---@return integer|nil taskId
+---@return any value the task's result: any Lua value a worker returns
+---@return string|nil errorMessage
 local function unpackTaskResult(taskResult)
     if taskResult == nil then
         return nil, nil, nil
     end
-    local taskId = tonumber(taskResult:taskId())
+    -- a usize
+    local taskId = tonumber(taskResult:taskId()) --[[@as integer]]
     local payload = taskResult:payload()
     if payload ~= nil then
         return taskId, PayloadConverter:payloadToValue(payload), nil
@@ -19,20 +24,32 @@ local function unpackTaskResult(taskResult)
     return taskId, nil, nil
 end
 
-function onDef_TaskQueue_t(t, mt)
+-- The id the next script worker gets; set on first use, as the WorkerId
+-- table may load after this file.
+---@type integer|nil
+local nextFreeWorkerId
+
+-- A script worker's id: the one it has, else the next free one, which goes
+-- into the WorkerId table by name.
+---@param workerName string
+---@return integer
+local function workerIdFor(workerName)
+    local id = WorkerId[workerName]
+    if id == nil then
+        id = nextFreeWorkerId or WorkerId.EngineWorkersCount
+        WorkerId[workerName] = id
+        nextFreeWorkerId = id + 1
+    end
+    return id
+end
+
+function onDef_TaskQueue_t(_t, mt)
     ---@param workerName string
     ---@param scriptPath string
     ---@param instancesCount integer
     ---@return integer? workerId nil if the worker could not be started
     mt.__index.startWorker = function(self, workerName, scriptPath, instancesCount)
-        -- TODO: fix this if possible
-        -- -@class WorkerId
-        -- -@field workerName integer
-        if WorkerId[workerName] == nil then
-            WorkerId.Register(workerName)
-        end
-
-        local workerId = WorkerId[workerName]
+        local workerId = workerIdFor(workerName)
         if not libphx.TaskQueue_StartWorker(self, workerId, workerName, scriptPath, instancesCount) then
             Log.Warn("Cannot start worker '" .. tostring(workerName) .. "' (script: " .. tostring(scriptPath) ..
                 "). See the log above for the reason.")
@@ -41,6 +58,8 @@ function onDef_TaskQueue_t(t, mt)
         return workerId
     end
 
+    ---@param workerId integer|nil from startWorker
+    ---@param data any the task's input: any value PayloadConverter can carry
     ---@return integer? taskId nil if the task could not be sent
     mt.__index.sendTask = function(self, workerId, data)
         if workerId == nil then
@@ -54,15 +73,16 @@ function onDef_TaskQueue_t(t, mt)
         end
         -- Call ffi.gc here to avoid double free issue. See conversation here:
         -- https://discord.com/channels/695088786702336000/1265576869856542760/1280255882038607972
-        local taskIdPtr = libphx.TaskQueue_SendTask(self, workerId, ffi.gc(payload, nil))
+        local taskIdPtr = libphx.TaskQueue_SendTask(self, workerId, ffi.gc(payload --[[@as ffi.cdata*]], nil))
         if taskIdPtr == nil then
             Log.Warn("Cannot send task to worker " .. tostring(workerId))
             return nil
         end
-        return tonumber(taskIdPtr[0])
+        return tonumber(taskIdPtr[0]) --[[@as integer]] -- a usize
     end
 
     -- Non-blocking: returns nothing when no result is ready.
+    ---@param workerId integer
     ---@return integer? taskId
     ---@return any? value task result, or the error message string when the task failed (see errorMessage)
     ---@return string? errorMessage set when the worker function raised an error

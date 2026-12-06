@@ -157,7 +157,6 @@ function Station:onViewOpen(_isPageOpen) end
 -- have to be enabled or disabled with them. One station's worth of rows is
 -- about twenty, so this is cheap enough and always right.
 Station:addContent({
-    state = {},
     render = function()
         screen()
     end
@@ -165,10 +164,10 @@ Station:addContent({
 
 -- Floating WoW/EVE-style [Item] tooltip overlay over the station screen
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
-Station:addContent({ state = {}, render = function() ItemTooltip.renderOverlay() end })
+Station:addContent({ render = function() ItemTooltip.renderOverlay() end })
 
 -- The debug menu (~) over the station screen too
 local DebugMenu = require("UI.HmGui.Views.Gameplay.DebugMenu")
-Station:addContent({ state = {}, render = function() DebugMenu.render() end })
+Station:addContent({ render = function() DebugMenu.render() end })
 
 return Station

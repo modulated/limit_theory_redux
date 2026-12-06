@@ -51,12 +51,14 @@ local function hudScale()
 end
 
 ---@param size number
+---@return Font
 local function font(size)
     return Cache.Font("Unageo-Medium", size)
 end
 
 ---@param value string
 ---@param limit integer
+---@return string
 local function clip(value, limit)
     if #value <= limit then return value end
     return value:sub(1, limit - 2) .. ".."

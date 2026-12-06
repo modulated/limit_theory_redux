@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_RNG_t(t, mt)
+function onDef_RNG_t(_t, mt)
     mt.__index.choose    = function(self, table) return table[libphx.RNG_GetInt(self, 1, #table)] end
     mt.__index.getAxis2  = function(self)
         local out = Vec2f()

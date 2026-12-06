@@ -41,6 +41,7 @@ function LaserProfileDefinition.new(args)
         return LaserProfileRegistry[args.id]
     end
 
+    ---@class LaserProfileDefinition
     local definition = setmetatable({}, LaserProfileDefinition --[[@as table]])
     definition.kind = Enums.Weapon.Effect.Beam
     for field, value in pairs(args) do

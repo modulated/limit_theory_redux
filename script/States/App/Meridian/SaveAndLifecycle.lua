@@ -1,6 +1,8 @@
 -- Meridian domain controller: SaveAndLifecycle
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local MusicDirector = D.MusicDirector
     local UIRouter = D.UIRouter
@@ -71,7 +73,8 @@ function Meridian:loadGame(slot)
         return false, "not now (" .. self.flow.phase .. ")"
     end
     local meta, state, fromBackup = SaveGame.read(slot)
-    if not meta then
+    -- No meta: `state` is the problem
+    if not meta or type(state) ~= "table" then
         local problem = tostring(state)
         Log.Warn("Load of %s failed: %s", slot, problem)
         SaveGame.lastProblem = string.format("%s: %s", SaveGame.SLOT_NAMES[slot] or slot, problem)
@@ -111,7 +114,7 @@ end
 --- LoadingScreen.stage, so the screen keeps moving and its bar follows the
 --- work. Meanwhile the simulation and the scene's drawing wait
 --- (`buildTask`); onInput runs the next stage each frame.
----@param fn function
+---@param fn async fun()
 function Meridian:runBuild(fn)
     self.buildTask = coroutine.create(fn)
     self:stepBuild()
@@ -135,8 +138,8 @@ end
 
 --- A new game from the menu: the loading screen goes up, and the game is
 --- built behind it once it has been seen (`pendingStart`, onInput).
----@param seed any
----@param scenario table|nil
+---@param seed GameSeed|nil nil: a new one
+---@param scenario Scenario|nil
 function Meridian:requestNewGame(seed, scenario)
     Log.Info("New game asked for: scenario %s, seed %s (phase %s)", scenario and scenario.id or "default",
         tostring(seed), self.flow.phase)
@@ -156,7 +159,7 @@ end
 
 --- The second half of a load: build the saved game.
 function Meridian:finishLoadGame()
-    local pending = self.pendingLoad
+    local pending = assert(self.pendingLoad, "no load is waiting")
     self.pendingLoad = nil
     self:runBuild(function()
         self.loading = true
@@ -195,10 +198,11 @@ end
 --- Start a game: the scenario's star system (ruleset-driven generation, then
 --- materialization of planets/rings/belts), the player's ship, the stations
 --- and the scenario's own things; then the systems that run it.
----@param seed any the game's seed (nil: a new one)
+---@param seed GameSeed|nil the game's seed (nil: a new one)
 ---@param scenario Scenario|nil nil = the default scenario
 ---@param load table|nil a saved game's state (SaveGame): the game is the
 ---  saved one, made again from its seed and put back as it was
+---@async
 function Meridian:startGame(seed, scenario, load)
     -- A death is over with the old game (its controller and ship go with it)
     if self.playerDead then
@@ -227,8 +231,9 @@ function Meridian:startGame(seed, scenario, load)
     self.staticStarSystem = not self.scenario.orbits
     -- Random universe each game: a nil seed means "surprise me", never a
     -- fixed default (the same universe on every New Game would be stale).
-    self.seed = seed or rng:get64()
-    self.rng = RNG.Create(self.seed)
+    local gameSeed = seed or rng:get64()
+    self.seed = gameSeed
+    self.rng = RNG.Create(gameSeed)
     -- The Draw HUD setting; V still toggles the HUD during the game.
     self.hudHidden = not GameState.ui.drawHud
     self.world = Physics.Create()
@@ -361,10 +366,11 @@ end
 --- The skybox for a seed (default `self.seed`): nebula, stars, light direction.
 ---@param seed integer|nil
 function Meridian:createSkybox(seed)
-    self.skybox = Skybox.Create(seed or self.seed)
+    self.skybox = Skybox.Create(assert(seed or self.seed, "a skybox needs a seed"))
 end
 
 --- The star system, the player's ship and the stations, from the scenario.
+---@async
 function Meridian:buildScene()
     self.sceneEntities = {}
     self.sceneConstructs = {}

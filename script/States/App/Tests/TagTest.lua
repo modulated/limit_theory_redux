@@ -3,7 +3,6 @@ local Tags = require("Shared.Registries.Tags")
 local TagComponent = require("Modules.Core.Components").Tag
 local QuickProfiler = require("Shared.Tools.QuickProfiler")
 
----@diagnostic disable-next-line: duplicate-set-field
 function TagTest:onInit()
     self.profiler = QuickProfiler("TagTest", true, false)
     self.profiler:start()

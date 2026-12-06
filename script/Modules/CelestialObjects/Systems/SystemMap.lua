@@ -199,6 +199,10 @@ end
 --- A belt or ring on screen: its centre, and its inner, outer and middle
 --- radii.
 ---@return number ocx, number ocy, number inner, number outer, number mid
+---@param state table
+---@param cx number the map's centre on screen
+---@param cy number
+---@param entry table the belt's map entry
 function SystemMap:beltOnScreen(state, cx, cy, entry)
     local half = (entry.beltWidth or entry.orbitRadius * 0.1) * 0.5
     local ocx, ocy, mid = self:orbitOnScreen(state, cx, cy, entry)
@@ -213,6 +217,8 @@ end
 --- they cannot be drawn (a belt round the star in the schematic layout,
 --- whose compression the dot mesh cannot follow).
 ---@return number|nil
+---@param state table
+---@param entry table a map entry
 function SystemMap:dotScale(state, entry)
     if not state.schematic or not state.layout then return state.zoom end
     if entry._parentPlanet then return state.zoom * self:localScale(state, entry._parentPlanet) end

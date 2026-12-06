@@ -4,10 +4,11 @@ local widget = Common.widget
 
 ---An image at a design position and width (height from the image's aspect).
 ---@param args { x: number, y: number, w: number, image: Tex2D }
+---@return MenuWidget
 local function Image(args)
     local size = args.image:getSize()
     local h = args.w * size.y / size.x
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         MenuStyle.beginAt(ctx, args.x, args.y, args.w, h)
         Gui:image(args.image)
         Gui:setFixedSize(args.w, h)

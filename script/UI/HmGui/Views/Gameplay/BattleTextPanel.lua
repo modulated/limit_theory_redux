@@ -23,11 +23,13 @@ local function hudScale()
 end
 
 ---@param size number
+---@return Font
 local function font(size)
     return Cache.Font("Unageo-Medium", size)
 end
 
 ---@param n number
+---@return string
 local function amount(n)
     if n >= 10 then return string.format("%d", math.floor(n + 0.5)) end
     return string.format("%.1f", n)

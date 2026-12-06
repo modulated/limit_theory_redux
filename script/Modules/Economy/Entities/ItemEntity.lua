@@ -3,7 +3,7 @@ local Economy = require("Modules.Economy.Components")
 local Physics = require("Modules.Physics.Components")
 
 ---@param definition ItemDefinition
----@param quantity number
+---@param quantity integer
 ---@return Entity
 return function(definition, quantity)
     return Entity.Create(

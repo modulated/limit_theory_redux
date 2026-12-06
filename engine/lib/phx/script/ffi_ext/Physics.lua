@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_Physics_t(t, mt)
+function onDef_Physics_t(_t, mt)
     mt.__index.rayCast    = function(self, ray)
         local r = RayCastResult()
         libphx.Physics_RayCast(self, ray, r)

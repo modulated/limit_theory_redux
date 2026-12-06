@@ -146,7 +146,7 @@ Main:addContent(testContainerInner)
 ```
 
 ## Default components
-The default components are `Container`, `Text`, `Spacer`, `Button`, `RawInput` and `Window`. Check their code on how to use them. They are also fully documented by the language server.
+The default components are `Container`, `Text`, `Spacer`, `Button` and `RawInput`. Check their code on how to use them. They are also fully documented by the language server.
 
 ## Defining a new component
 I will use the text component as an example:

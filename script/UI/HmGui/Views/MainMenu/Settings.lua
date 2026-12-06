@@ -80,6 +80,11 @@ end
 ---A checkbox with its label right-aligned to the left of it.
 ---@param labelRight number the label's right edge
 ---@param y number
+---@param label string
+---@param toolTip string|nil
+---@param get fun(): boolean
+---@param set fun(value: boolean)
+---@return MenuWidget[]
 local function checkRow(labelRight, y, label, toolTip, get, set)
     return {
         UIComponent.MenuLabel { x = labelRight, y = y, h = 40, align = "right", text = label },
@@ -464,7 +469,7 @@ local keybindingScroll = UIComponent.ScrollArea {
     scrollbarBackgroundColor = MenuStyle.color.track,
     scrollbarKnobColor = MenuStyle.color.fill,
     contents = {
-        { state = {}, render = function() keybindingRows({ s = keyScale, ox = 0, oy = 0 }) end }
+        { render = function() keybindingRows({ s = keyScale, ox = 0, oy = 0 }) end }
     }
 }
 

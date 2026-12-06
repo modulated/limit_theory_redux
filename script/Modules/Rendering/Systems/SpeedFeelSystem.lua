@@ -42,8 +42,7 @@ end)
 
 ---@private
 function SpeedFeelSystem:resetState()
-    self.fovSmooth = 0
-    self.fovKick = 0
+    self:resetEasing()
     self.lastBoosting = 0
     self.lastDriveState = "idle"
     self.exitT = nil       -- seconds since the travel drive dropped out (its exit effect), nil when none
@@ -184,8 +183,35 @@ function SpeedFeelSystem:setDust(on)
     end
 end
 
+-- The eased state: the field of view offset and its rate (a critically
+-- damped spring), the kick it is pushed by, and the eased boost key.
+---@private
+function SpeedFeelSystem:resetEasing()
+    self.fovOffset, self.fovRate = 0, 0
+    self.fovKick = 0
+    self.boostEase, self.boostEaseRate = 0, 0
+    self.boostKickEnv = 0
+end
+
+-- One step of a critically damped spring from `x` (moving at `v`) toward
+-- `target`: no overshoot, and it starts and stops with zero speed, so a step
+-- in the target eases in and out instead of jumping. `omega` is 1/s.
+---@return number x, number v
+---@param x number
+---@param v number
+---@param target number
+---@param omega number
+---@param dt number
+local function springStep(x, v, target, omega, dt)
+    local d = x - target
+    local e = math.exp(-omega * dt)
+    local t = (v + omega * d) * dt
+    return target + (d + t) * e, (v - omega * t) * e
+end
+
 ---@private
 function SpeedFeelSystem:clearOutputs()
+    self:resetEasing()
     CameraManager:setFovOffset(0)
     CameraManager:getShake():reset()
     local fx = RenderCoreSystem.motionFx
@@ -221,6 +247,7 @@ end
 ---@private
 ---Read the ship: speed, boost, travel drive (fills `self.drive`).
 ---@return boolean ok false when there is no ship to read
+---@param ship Entity|nil
 function SpeedFeelSystem:readShip(ship)
     if not ship or not ship:isValid() then return false end
     local d = self.drive
@@ -234,7 +261,7 @@ function SpeedFeelSystem:readShip(ship)
     local driveCmp = ship:get(ConstructComponents.TravelDrive)
     d.state = driveCmp and driveCmp:getState() or "idle"
     d.multiplier = driveCmp and driveCmp:getCurrentMult() or 1
-    d.charge = d.state == "charging" and clamp01(driveCmp:getChargeProgress()) or 0
+    d.charge = driveCmp and d.state == "charging" and clamp01(driveCmp:getChargeProgress()) or 0
 
     d.flight = clamp01(d.speed / d.maxSpeed)
     d.boost = clamp01((d.speed - d.maxSpeed) / (2 * d.maxSpeed))
@@ -281,6 +308,17 @@ function SpeedFeelSystem:onPreRender(e)
     local dropped = d.state == "decelerating" and self.lastDriveState == "active"
     self.lastBoosting, self.lastDriveState = d.boosting, d.state
 
+    -- The boost key eased in and out (Shift is all or nothing), and a kick
+    -- that rises and dies away when boost starts: both drive the view below,
+    -- so pressing boost swells into the effect instead of cutting to it.
+    local ease = cfg.boostEase
+    local step = paused and 0 or dt
+    self.boostEase, self.boostEaseRate = springStep(self.boostEase, self.boostEaseRate, d.boosting, ease.omega, step)
+    self.boostEase = clamp01(self.boostEase)
+    if boostStarted then self.boostKickEnv = 1 end
+    self.boostKickEnv = self.boostKickEnv * math.exp(-cfg.fov.kickDecay * step)
+    local boosting = self.boostEase
+
     -- Leaving travel mode (Config.render.speedFeel.travelExit): the ring and
     -- the bubble expand and fade with a blink as the drive drops, or collapse
     -- to a point and then blink. exitScale sizes them, exitFade (1 -> 0)
@@ -314,17 +352,18 @@ function SpeedFeelSystem:onPreRender(e)
     -- What the dust and the bubble show of travel mode: fading out on exit
     local travelShown = math.max(d.travel, exitFade * (self.exitTravel or 0))
 
-    -- Field of view: follows the speed smoothly, plus short kicks
+    -- Field of view: a spring follows the speed plus the kicks, so it never
+    -- steps (a sudden change of FOV reads as the camera lurching)
     if cues.fov then
         local c = cfg.fov
-        local target = I * (c.flight * d.flight + c.boost * d.boost + c.travel * d.travel)
-        self.fovSmooth = self.fovSmooth + (target - self.fovSmooth) * (1 - math.exp(-c.smoothing * dt))
-        if boostStarted then self.fovKick = self.fovKick + I * c.boostKick end
         if engaged then self.fovKick = self.fovKick + I * c.travelKick end
-        self.fovKick = self.fovKick * math.exp(-c.kickDecay * dt)
-        CameraManager:setFovOffset(self.fovSmooth + self.fovKick)
+        self.fovKick = self.fovKick * math.exp(-c.kickDecay * step)
+        local target = I * (c.flight * d.flight + c.boost * d.boost + c.travel * d.travel)
+            + I * c.boostKick * self.boostKickEnv + self.fovKick
+        self.fovOffset, self.fovRate = springStep(self.fovOffset, self.fovRate, target, c.spring, dt)
+        CameraManager:setFovOffset(self.fovOffset)
     else
-        self.fovSmooth, self.fovKick = 0, 0
+        self.fovOffset, self.fovRate, self.fovKick = 0, 0, 0
         CameraManager:setFovOffset(0)
     end
 
@@ -332,8 +371,10 @@ function SpeedFeelSystem:onPreRender(e)
     if cues.shake and not paused then
         local c = cfg.shake
         local drivingRumble = d.state == "active" and c.travelRumble or 0
-        shake:setRumble(I * (c.boostRumble * d.boosting + c.chargeRumble * d.charge + drivingRumble))
-        if boostStarted then shake:addTrauma(I * c.boostKick) end
+        -- Boost's shake swells in with the eased key and kick (no trauma
+        -- spike); the travel drive's kicks stay sharp on purpose
+        shake:setRumble(I * (c.boostRumble * boosting + c.boostKick * self.boostKickEnv
+            + c.chargeRumble * d.charge + drivingRumble))
         if engaged then shake:addTrauma(I * c.travelKick) end
         if dropped then shake:addTrauma(I * c.dropKick) end
     else
@@ -400,7 +441,7 @@ function SpeedFeelSystem:onPreRender(e)
     fx.blurClearX, fx.blurClearY = ringU, ringV
     fx.blurClearRadius = travelShown > 0 and cfg.dust.travel.bubbleRadius * ringR * exitScale or 0
     fx.aberration = cues.aberration
-        and I * (cfg.aberration.boosting * d.boosting + cfg.aberration.travel * d.travel) or 0
+        and I * (cfg.aberration.boosting * boosting + cfg.aberration.travel * d.travel) or 0
     fx.vignette = cues.vignette
         and I * (cfg.vignette.boost * d.boost + cfg.vignette.travel * d.travel) or 0
 

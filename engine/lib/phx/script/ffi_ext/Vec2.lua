@@ -1,5 +1,3 @@
-local libphx = require('libphx').lib
-
 local function defineVec2_t(t, mt)
     local Vec2 = t
 
@@ -174,7 +172,7 @@ local function defineVec2_t(t, mt)
     end
 end
 
-local function defineVec2i_t(t, mt)
+local function defineVec2i_t(_t, mt)
     function mt.__index.toVec2f(v)
         return Vec2f(v.x, v.y)
     end
@@ -196,7 +194,7 @@ local function defineVec2i_t(t, mt)
     end
 end
 
-local function defineVec2f_t(t, mt)
+local function defineVec2f_t(_t, mt)
     function mt.__index.toVec2i(v)
         return Vec2i(v.x, v.y)
     end
@@ -218,7 +216,7 @@ local function defineVec2f_t(t, mt)
     end
 end
 
-local function defineVec2d_t(t, mt)
+local function defineVec2d_t(_t, mt)
     function mt.__index.toVec2i(v)
         return Vec2i(v.x, v.y)
     end

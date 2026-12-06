@@ -46,10 +46,10 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 ---@field render fun(self: UIComponentSpeedTape) renders the tape
 
 ---@class UIComponentSpeedTapeConstructor
----@field visible boolean|nil
----@field centre (fun(): number, number)|nil the reticle's screen position; default the window's centre
----@field scale number|(fun(): number)|nil sizes relative to 1080p; default window height / 1080
----@field style table|nil this tape's own colours and looks: only the values that differ from `UIComponent.SpeedTape.style`
+---@field visible? boolean|(fun(): boolean)
+---@field centre? (fun(): number, number) the reticle's screen position; default the window's centre
+---@field scale? number|(fun(): number) sizes relative to 1080p; default window height / 1080
+---@field style? table this tape's own colours and looks: only the values that differ from `UIComponent.SpeedTape.style`
 
 -- Geometry, in pixels at 1080p.
 local RADIUS = 408           -- the arc around the reticle (0.38 x the screen height)
@@ -129,8 +129,11 @@ local SCALED_LOOK_PARAMS = { coreWidth = true, glowWidth = true, haloWidth = tru
 
 --- `base` with `own`'s values on top, section by section (a Color is a value,
 --- a plain table a section).
+---@param base table
+---@param own table|nil
+---@return table
 local function merged(base, own)
-    if not isPlainTable(own) then return base end
+    if own == nil or not isPlainTable(own) then return base end
     local result = {}
     for key, value in pairs(base) do result[key] = value end
     for key, value in pairs(own) do
@@ -182,12 +185,11 @@ local function stateOf(input, tag)
 end
 
 ---@param args UIComponentSpeedTapeConstructor
----@return UIComponentSpeedTape|nil
+---@return UIComponentSpeedTape
 local function new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "SpeedTape needs its arguments")
 
+    ---@class UIComponentSpeedTape
     local tape = {}
     tape.state = UICore.ComponentState {
         visible = args.visible,
@@ -418,6 +420,10 @@ local function new(_, args)
     return tape
 end
 
-UIComponent.SpeedTape = setmetatable({ style = STYLE }, { __call = new })
+---@class UIComponentSpeedTapeFactory
+---@overload fun(args: UIComponentSpeedTapeConstructor): UIComponentSpeedTape
+---@field style table the shared colours and looks; a tape's own `style` goes on top
+local Factory = setmetatable({ style = STYLE }, { __call = new })
+UIComponent.SpeedTape = Factory
 
 return UIComponent.SpeedTape

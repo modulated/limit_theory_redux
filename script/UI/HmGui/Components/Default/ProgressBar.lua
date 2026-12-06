@@ -1,11 +1,13 @@
-local ProgressBar = {}
-ProgressBar.__index = ProgressBar
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentProgressBarFactory
+---@overload fun(args: UIComponentProgressBarConstructor): UIComponentProgressBar
+local ProgressBar = setmetatable({}, meta)
+ProgressBar.__index = ProgressBar
 
 ---@class UIComponentProgressBar: UIComponent
 ---@field visible boolean
@@ -18,25 +20,23 @@ local meta = {
 ---@field render fun(self: UIComponentProgressBar) renders the button
 
 ---@class UIComponentProgressBarConstructor
----@field visible boolean
----@field title string
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the progress bar sits in its parent
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Center, v: AlignVertical.Center} the title's alignment
----@field borderWidth number|nil
----@field borderColor Color|nil
----@field color UIComponentProgressBarColors
----@field font UIComponentFont
----@field toolTip UIComponentToolTip
----@field minValue number
----@field maxValue number
----@field currentValue number
----@field showValueAsPercentage boolean
----@field callback function
+---@field visible? boolean|(fun(): boolean)
+---@field title? string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign) where the progress bar sits in its parent
+---@field textAlign? UIAlign|(fun(): UIAlign) the title's alignment
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field color? UIComponentProgressBarColors
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field toolTip? string|(fun(): string) shown while the mouse is over it
+---@field minValue? number|(fun(): number)
+---@field maxValue? number|(fun(): number)
+---@field currentValue? number|(fun(): number)
 
 ---@class UIComponentProgressBarColors
 ---@field text Color|nil
@@ -48,12 +48,11 @@ local meta = {
 
 ---returns a progress bar object
 ---@param args UIComponentProgressBarConstructor
----@return UIComponentProgressBar|nil
+---@return UIComponentProgressBar
 function ProgressBar.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "ProgressBar needs its arguments")
 
+    ---@class UIComponentProgressBar
     local newProgressBar = {}
     newProgressBar.state = UICore.ComponentState {
         visible = args.visible,
@@ -164,10 +163,7 @@ function ProgressBar:setPercent(percentVal)
     end
 end
 
-setmetatable(ProgressBar, meta)
-
 -- Add to global UIComponent table
----@type UIComponentProgressBarConstructor
 UIComponent.ProgressBar = ProgressBar
 
 return ProgressBar

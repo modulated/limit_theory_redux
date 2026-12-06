@@ -13,6 +13,27 @@ local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
 local Avoidance = require("Modules.NPC.Managers.Avoidance")
 
+--- A station a ship can dock at. Meridian makes one for each of the
+--- system's stations, and one for each of the player's outposts.
+---@class StationDock
+---@field entity Entity the station
+---@field label string its name
+---@field key string what the hangar, leases and the economy file it under
+---@field position Position
+---@field radius number
+---@field faction string its owner (Factions)
+---@field outpost PlayerStation|nil the player's own outpost
+---@field hideout boolean|nil the system's pirate hideout
+---@field revealed boolean|nil the hideout has been found out
+
+--- The system's places, where jobs send the pilots.
+---@class SystemPlaces
+---@field stations Position[]
+---@field docks StationDock[]|nil
+---@field gates JumpGatePlacement[]
+---@field pointsOfInterest Position[]
+---@field belts Entity[]|nil
+
 --- The star system's NPC ships: it builds them, gives them jobs (Think),
 --- runs their action stacks, flies them, and removes the dead and the ones
 --- that left. One per game (`game.npcs`), like the weapon combat system;
@@ -27,9 +48,9 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 --- It is also the pilots' view of the world (`ctx` in the actions): the
 --- system's places, the ships around, an RNG.
 ---@class NpcSystem
----@field game table
+---@field game Meridian
 ---@field records table[]
----@field places table
+---@field places SystemPlaces
 ---@field rng RNG
 ---@field player table|nil
 ---@field playerHidden boolean
@@ -37,7 +58,7 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---@field spawnCount integer
 ---@field mining table
 ---@field byEntity table<Entity, table>
----@overload fun(game: table): NpcSystem
+---@overload fun(game: Meridian): NpcSystem
 local NpcSystem = Class("NpcSystem", function(self, game)
     self.game = game
     self.records = {}
@@ -61,7 +82,7 @@ local SIZE_CLASS = {
 -- The world the pilots see
 
 --- The system's places, where jobs send the pilots.
----@param places { stations: table[], docks: table[], gates: JumpGatePlacement[], pointsOfInterest: table[], belts: Entity[] }
+---@param places SystemPlaces
 function NpcSystem:setPlaces(places)
     self.places = places
 end
@@ -257,6 +278,7 @@ function NpcSystem:isFleeing(npc) return stackHas(npc, "isFlee") end
 
 --- Whether a guard's charge is still there to guard (alive, in the system).
 ---@param charge table|nil a record
+---@return boolean
 function NpcSystem:isGuarding(charge)
     return charge ~= nil and not charge.dead and not charge.removed and not charge.pilot.leaving
 end
@@ -264,7 +286,8 @@ end
 --- Whether a ship may dock at a station (Legacy Dockable: not banned): the
 --- station is there and its owner isn't hostile to the ship's faction.
 ---@param npc table record
----@param dock table place { entity, position, radius, faction }
+---@param dock StationDock
+---@return boolean
 function NpcSystem:canDock(npc, dock)
     return dock ~= nil and dock.entity:isValid() and not Factions.isHostile(dock.faction, npc.faction)
 end
@@ -324,6 +347,7 @@ end
 ---@param npc table
 ---@param itemId integer|nil
 ---@param units integer
+---@return StationDock|nil
 function NpcSystem:sellDock(npc, itemId, units)
     local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
@@ -350,8 +374,13 @@ function NpcSystem:sellDock(npc, itemId, units)
     return best
 end
 
+--- Put an NPC's label on the maps and the overview, or take it off.
+---@param self NpcSystem
+---@param record table the NPC's record
+---@param shown boolean
 local function showLabel(self, record, shown)
     local labels = self.game.labeledEntities
+    if not labels then return end -- no scene
     for i = #labels, 1, -1 do
         if labels[i] == record.labelEntry then table.remove(labels, i) end
     end
@@ -569,9 +598,15 @@ function NpcSystem:spawn(role, position, seed, overrides)
     local ok, result = pcall(function()
         local record = { faction = faction, role = role }
         if stats.gunship then
-            local recipeStats = {}
-            for k, v in pairs(stats) do recipeStats[k] = v end
-            recipeStats.role = role
+            ---@type GunshipStats
+            local recipeStats = {
+                maxHealth = stats.maxHealth,
+                maxShield = stats.maxShield,
+                shieldRegen = stats.shieldRegen,
+                sizeClass = stats.sizeClass,
+                archetype = stats.archetype,
+                role = role,
+            }
             local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, recipeStats), {
                 constructManager = game.constructManager,
                 shipConfig = {
@@ -911,6 +946,7 @@ local function length(x, y, z) return math.sqrt(x * x + y * y + z * z) end
 --- stop at the goal, turn toward the way it is going.
 ---@param record table
 ---@param dt number
+---@param obstacles table[] what to steer around
 local function steer(record, dt, obstacles)
     local pilot, body = record.pilot, record.body
     local stats = pilot.stats

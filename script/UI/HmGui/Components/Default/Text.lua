@@ -1,11 +1,13 @@
-local Text = {}
-Text.__index = Text
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentTextFactory
+---@overload fun(args: UIComponentTextConstructor): UIComponentText
+local Text = setmetatable({}, meta)
+Text.__index = Text
 
 --- From this size (the text's own size, before any UI scale) `outline = true`
 --- draws the 1 px outline as well as the halo; smaller text gets the halo alone.
@@ -53,33 +55,31 @@ end
 ---@field render fun(self: UIComponentText) renders the text
 
 ---@class UIComponentTextConstructor
----@field visible boolean
----@field font string
----@field size number
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field color Color
----@field text string
----@field width number|nil
----@field height number|nil
----@field widthInLayout number
----@field heightInLayout number
----@field align table<AlignHorizontal, AlignVertical>
----@field outline boolean|"halo"|"outline"|nil keeps the text readable on any background (Gui:textOutlined): `true` = a 3 px halo, plus a 1 px outline from `Text.OutlineMinSize`; `"halo"` = the halo alone; `"outline"` = outline and halo at any size; nil/false = plain text
----@field outlineColor Color|nil the outline's colour, black by default
----@field haloColor Color|nil the halo's colour, black by default (alpha 1 = full strength)
----@field wrap number|nil break the text into lines no wider than this (pixels), between words; a "\n" in the text always starts a new line
----@field textAlign AlignHorizontal|nil where each line sits: Left, Right or centred (the default)
----@field addOutlined fun(text: string, font: Font, size: number, color: Color, glow?: Color)
+---@field visible? boolean|(fun(): boolean)
+---@field font? string|(fun(): string)
+---@field size? number|(fun(): number)
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field color? Color|(fun(): Color)
+---@field text? string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field widthInLayout? number|(fun(): number)
+---@field heightInLayout? number|(fun(): number)
+---@field align? UIAlign|(fun(): UIAlign)
+---@field outline? boolean|"halo"|"outline"|(fun(): boolean|"halo"|"outline") keeps the text readable on any background (Gui:textOutlined): `true` = a 3 px halo, plus a 1 px outline from `Text.OutlineMinSize`; `"halo"` = the halo alone; `"outline"` = outline and halo at any size; nil/false = plain text
+---@field outlineColor? Color|(fun(): Color) the outline's colour, black by default
+---@field haloColor? Color|(fun(): Color) the halo's colour, black by default (alpha 1 = full strength)
+---@field wrap? number|(fun(): number) break the text into lines no wider than this (pixels), between words; a "\n" in the text always starts a new line
+---@field textAlign? AlignHorizontal|(fun(): AlignHorizontal) where each line sits: Left, Right or centred (the default)
 
 ---returns a text object
 ---@param args UIComponentTextConstructor
----@return UIComponentText|nil
+---@return UIComponentText
 function Text.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Text needs its arguments")
 
+    ---@class UIComponentText
     local newText = {}
     newText.state = UICore.ComponentState {
         visible = args.visible,
@@ -140,10 +140,7 @@ function Text.new(_, args)
     return newText
 end
 
-setmetatable(Text, meta)
-
 -- Add to global UIComponent table
----@type UIComponentTextConstructor
 UIComponent.Text = Text
 
 return Text
