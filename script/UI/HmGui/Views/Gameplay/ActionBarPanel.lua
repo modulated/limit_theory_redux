@@ -35,6 +35,7 @@ local function hudScale()
 end
 
 ---@param size number
+---@return Font
 local function font(size)
     return Cache.Font("Unageo-Medium", size)
 end

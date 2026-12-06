@@ -40,10 +40,10 @@ local HologramStyle = require("UI.HmGui.Styles.HologramStyle")
 ---@field isShown fun(self: UIComponentShipPanel): boolean whether it shows now (or is fading)
 
 ---@class UIComponentShipPanelConstructor
----@field visible boolean|(fun(): boolean)|nil
----@field scale number|(fun(): number)|nil sizes relative to 1080p; default window height / 1080
----@field mode (fun(): string)|nil "on" or "popup" (the default)
----@field popupTime (fun(): number)|nil seconds a popup stays after its news; default 5
+---@field visible? boolean|(fun(): boolean)
+---@field scale? number|(fun(): number) sizes relative to 1080p; default window height / 1080
+---@field mode? (fun(): string) "on" or "popup" (the default)
+---@field popupTime? (fun(): number) seconds a popup stays after its news; default 5
 
 local DEG = math.pi / 180
 
@@ -54,7 +54,8 @@ local HULL_EASE = 7                             -- the hologram's hull follows t
 local HIT = { flash = 0.3, burst = 0.7 }        -- a hit's flash: seconds, and how much of it disturbs the picture
 local FADE = { show = 0.25, hide = 0.6 }        -- seconds to fade in and out
 local FONT, FONT_MIN = "UbuntuBold", 9
-local VIEW = { view = "side", faceGain = 1, edgeGain = 1, edgeAngle = 24 }
+---@type HologramView
+local VIEW = { view = "side", faceGain = 1, edgeGain = 1, edgeAngle = 24, rim = { 1, 1, 1 }, fill = { 1, 1, 1 } } -- rim, fill: set each frame
 
 local function clamp(x, lo, hi) return math.min(hi, math.max(lo, x)) end
 
@@ -71,10 +72,11 @@ end
 
 ---@param _ table
 ---@param args UIComponentShipPanelConstructor
----@return UIComponentShipPanel|nil
+---@return UIComponentShipPanel
 local function new(_, args)
-    if not args then return end
+    assert(args, "ShipPanel needs its arguments")
 
+    ---@class UIComponentShipPanel
     local panel = {}
     panel.state = UICore.ComponentState {
         visible = args.visible,
@@ -194,6 +196,9 @@ local function new(_, args)
     return panel
 end
 
-UIComponent.ShipPanel = setmetatable({}, { __call = new })
+---@class UIComponentShipPanelFactory
+---@overload fun(args: UIComponentShipPanelConstructor): UIComponentShipPanel
+local Factory = setmetatable({}, { __call = new })
+UIComponent.ShipPanel = Factory
 
 return UIComponent.ShipPanel

@@ -3,11 +3,23 @@
 ---BeamRegistry; Shared/Definitions/BeamDefs.lua is the data source.
 local BeamRegistry = require("Shared.Registries.BeamRegistry")
 
----@class BeamDefinitionConstructor
+---Fields every weapon effect (beam or projectile) may carry; the weapon
+---generator sets the optional ones on its clones.
+---@class WeaponEffectDefinition
 ---@field id integer
+---@field kind integer|nil Enums.Weapon.Effect, set by the constructor
 ---@field name string
----@field tickInterval number
 ---@field visual table
+---@field impact table|nil
+---@field duration number|nil
+---@field burst { count: integer, gap: number }|nil
+---@field generatedRef ProceduralContentIdentity|nil
+---@field archetype string|integer|nil
+---@field shaderKey string|nil
+
+---@class BeamDefinitionConstructor: WeaponEffectDefinition
+---@field tickInterval number
+---@field sway table|nil
 
 ---@class BeamDefinition: BeamDefinitionConstructor
 ---@overload fun(args: BeamDefinitionConstructor): BeamDefinition
@@ -25,6 +37,7 @@ function BeamDefinition.new(args)
         return BeamRegistry[args.id]
     end
 
+    ---@class BeamDefinition
     local definition = setmetatable({}, BeamDefinition --[[@as table]])
     definition.kind = Enums.Weapon.Effect.Beam
     for field, value in pairs(args) do

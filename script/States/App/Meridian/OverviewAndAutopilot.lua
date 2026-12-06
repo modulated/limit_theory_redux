@@ -1,6 +1,8 @@
 -- Meridian domain controller: OverviewAndAutopilot
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
@@ -203,7 +205,7 @@ end
 
 --- Dock at a station: now, if it is in range; otherwise fly there and dock
 --- on arrival.
----@param dock table the station's dock record (npcs.places.docks)
+---@param dock StationDock the station's dock (npcs.places.docks)
 function Meridian:dockAt(dock)
     if not dock or not dock.entity:isValid() then return end
     local inRange, refused = self:dockInRange()
@@ -341,7 +343,7 @@ function Meridian:deployableKinds()
     for _, kind in ipairs(Config.game.outposts.order) do
         local cfg = PlayerStations.kindOf(kind)
         local source = cfg and self:kitSource(kind)
-        if source then list[#list + 1] = { kind = kind, name = cfg.name, source = source } end
+        if cfg and source then list[#list + 1] = { kind = kind, name = cfg.name, source = source } end
     end
     return list
 end
@@ -364,7 +366,8 @@ function Meridian:deployOutpost(kind, parent, parentName)
             PlayerStations.kitOf(kind).name), { 1.0, 0.7, 0.3 })
         return
     end
-    local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
+    local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
+    if not rbCmp then return end
     local from = rbCmp:getRigidBody():getPos()
     local anchor = PlayerStations:nearestFreeAnchor(self, parent, from)
     if not anchor then
@@ -387,6 +390,7 @@ end
 --- The ship is at the slot: spend the kit, record the outpost and build it.
 ---@param kind string
 ---@param anchor table
+---@return Entity|nil station
 function Meridian:finishDeploy(kind, anchor)
     local source = self:kitSource(kind)
     local def = PlayerStations.kitOf(kind)

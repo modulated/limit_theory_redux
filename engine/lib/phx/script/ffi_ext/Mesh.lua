@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_Mesh_t(t, mt)
+function onDef_Mesh_t(_t, mt)
     mt.__index.getBound  = function(self)
         local b = Box3f()
         libphx.Mesh_GetBound(self, b)

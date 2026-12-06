@@ -6,6 +6,11 @@ local PayloadConverter = require('Core.Util.PayloadConverter')
 -- in EventBus:register).
 local eventNames = {}
 
+-- The id the next script event gets (EventBus:addEvents); set on first use,
+-- as the Event table may load after this file.
+---@type integer|nil
+local nextFreeEventId
+
 local function eventScopeName(event)
     local name = eventNames[event]
     if name then return name end
@@ -38,15 +43,39 @@ local function subscriberName(ctxTable, callback)
     return "?"
 end
 
-function onDef_EventBus_t(t, mt)
+function onDef_EventBus_t(_t, mt)
     -- TODO: should return a handler
     ---@class EventBus
-    ---@field register fun(self: EventBus, event: string, eventName: string, frameStage: FrameStage<integer>, rustPayload: boolean|nil)
-    ---@field subscribe fun(self: EventBus, event: string, ctxTable: table|nil, callback: function): integer
+    ---@field register fun(self: EventBus, event: Event|integer, eventName: string, frameStage: FrameStage<integer>, rustPayload: boolean|nil)
+    ---@field subscribe fun(self: EventBus, event: Event|integer, ctxTable: table|nil, callback: function): integer
     ---@field unsubscribe fun(self: EventBus, tunnelId: integer)
-    ---@field send fun(self: EventBus, event: string, ctxTable: table|nil, payload: Payload|number|boolean|string|nil)
-    ---@field dispatch fun(self: EventBus, event: string, payload: Payload|nil)
+    ---@field send fun(self: EventBus, event: Event|integer, ctxTable: table|nil, payload: Payload|number|boolean|string|nil)
+    ---@field dispatch fun(self: EventBus, event: Event|integer, payload: Payload|nil)
     ---@field nextEvent fun(self: EventBus): (EventData?, any?)
+    ---@field addEvents fun(self: EventBus, newEvents: string[]): table<string, integer> new event ids, by name
+
+    -- Add the scripts' own events after the engine's: each name goes into
+    -- the Event table with the next free id. A name already there is an
+    -- error and is skipped. Register the events before using them.
+    mt.__index.addEvents = function(_self, newEvents)
+        local added = {}
+        if type(newEvents) ~= 'table' then
+            Log.Error("new events should be in a table")
+            return added
+        end
+        local nextId = nextFreeEventId or Event.EngineEventsCount
+        for _, newEvent in ipairs(newEvents) do
+            if Event[newEvent] == nil then
+                Event[newEvent] = nextId
+                added[newEvent] = nextId
+                nextId = nextId + 1
+            else
+                Log.Error("event '" .. newEvent .. "' already exists")
+            end
+        end
+        nextFreeEventId = nextId
+        return added
+    end
 
     mt.__index.register = function(self, event, eventName, frameStage, rustPayload)
         local rustPayload = rustPayload == nil or rustPayload

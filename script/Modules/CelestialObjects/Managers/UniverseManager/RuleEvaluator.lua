@@ -250,6 +250,7 @@ local conditionHandlers = {
 ---@param rule Rule
 ---@param context GenerationContext
 ---@return any
+---@param ruleLabel string|nil the rule's name, for the error message
 function RuleEvaluator.evaluate(rng, rule, context, ruleLabel)
     if not rule or not rule.type then
         Log.Error("Invalid rule%s: %s, context: %s",

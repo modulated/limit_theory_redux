@@ -1,3 +1,6 @@
+-- The string metatable's index is the string library: extend it so LuaLS
+-- knows these functions (on `string` and as methods of any string)
+---@class stringlib
 local string = getmetatable('').__index
 
 function string.__mod(fmt, args)

@@ -22,6 +22,7 @@ local MIN_DURATION_SCALE, MAX_DURATION_SCALE = 0.5, 3.0
 local SCRUB_SPEED = 0.35 -- seconds of explosion per second held
 
 ---@return table|nil the explosion's component while there is one
+---@param data table the scenario's data (`explosion`: the effect's entity)
 local function current(data)
     local entity = data.explosion
     return entity and entity:isValid() and entity:get(ExplosionEffectComponent) or nil

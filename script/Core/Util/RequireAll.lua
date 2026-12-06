@@ -61,7 +61,7 @@ function collectAllLuaFiles(path, processFile, processResults)
     local pathWithSlashes = path:gsub('%.', '/')
 
     local dir
-    local templates = package.path:split(';')
+    local templates = string.split(package.path, ';')
     for i = 1, #templates do
         local maybeDir = templates[i]
         if maybeDir ~= '' then

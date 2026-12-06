@@ -52,7 +52,7 @@ end
 ---@param key string
 ---@param systemId integer
 ---@param label string
----@param station Entity
+---@param station StationEntity
 ---@param now number the game clock
 function GalaxyEconomy:record(key, systemId, label, station, now)
     local Economy = require("Modules.Economy.Components")
@@ -92,12 +92,42 @@ end
 --- A station that is not in any scene: enough of an entity for the station
 --- rules (ProductionSystem:assign, StationTradeSystem:stock) to work on.
 ---@return table
+--- A stand-in for a station entity of a system never visited: only its
+--- components and the economy's fields, for the economy's systems to stock
+--- and run. It is in no registry, so it has no id.
+---@class VirtualStation
+---@field comps table<table, table> component type -> component
+---@field stationArchetype string|nil
+---@field isTradeHub boolean|nil
+---@field isHideout boolean|nil
+---@field systemHostility integer|nil
+---@field marketRefreshedAt number|nil
+local VirtualStation = {}
+VirtualStation.__index = VirtualStation
+
+---@generic T
+---@param component T
+---@return T
+function VirtualStation:add(component)
+    self.comps[getmetatable(component)] = component
+    return component
+end
+
+---@generic T
+---@param componentType T
+---@return T|nil
+function VirtualStation:get(componentType)
+    return self.comps[componentType]
+end
+
+---@return boolean
+function VirtualStation:isValid() return true end
+
+---@alias StationEntity Entity|VirtualStation
+
+---@return VirtualStation
 local function virtualStation()
-    local e = { comps = {} }
-    function e:add(c) self.comps[getmetatable(c)] = c; return c end
-    function e:get(t) return self.comps[t] end
-    function e:isValid() return true end
-    return e
+    return setmetatable({ comps = {} }, VirtualStation)
 end
 
 --- Provisional stations for every system that has none kept (never

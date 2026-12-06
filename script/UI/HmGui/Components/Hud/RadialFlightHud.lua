@@ -305,7 +305,7 @@ function RadialFlightHud.render()
     end
     local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
     local sideX = arcR + 18
-    drawText("SHD", cx - sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "right", s)
+    drawText("SHIELD", cx - sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "right", s)
     drawText(shPct, cx - sideX * s, cy + 7 * s, 14, "FiraMono", COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
 
     -- 3. Right Arc: HULL (fills bottom -> top)
@@ -350,7 +350,7 @@ function RadialFlightHud.render()
     drawText(speedTxt, cx, cy + (arcR + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
-    if showCloak then
+    if cloak and showCloak then
         local cStart = -cloakSpan * 0.5
         drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, 0.50, "trough", s)
         if dispCloak > 0.004 then

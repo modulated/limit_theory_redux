@@ -1,5 +1,5 @@
 ---@class UIRouter
-local UIRouter = Class("UIRouter", function(self) end)
+local UIRouter = Class("UIRouter")
 local Darken = require("UI.HmGui.UICore.Darken")
 
 function UIRouter:__init()

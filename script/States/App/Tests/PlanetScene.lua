@@ -8,7 +8,7 @@
 local Application         = require('States.Application')
 
 local PlanetMaterials = require("Shared.Rendering.PlanetMaterials")
-local Backdrop = require("Render.Backdrop")
+local Skybox = require("Shared.Generation.Skybox")
 ---@class PlanetScene: Application
 local PlanetScene          = Subclass("PlanetScene", Application)
 
@@ -18,10 +18,8 @@ local CameraEntity        = require("Modules.Cameras.Entities").Camera
 local PlanetEntity        = require('Modules.CelestialObjects.Entities.PlanetEntity')
 local MoonEntity          = require('Modules.CelestialObjects.Entities.MoonEntity')
 local AsteroidRingEntity  = require('Modules.CelestialObjects.Entities.AsteroidRingEntity')
-local SkyboxEntity        = require("Modules.CelestialObjects.Entities.SkyboxEntity")
 local PhysicsComponents   = require("Modules.Physics.Components")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
-local CoreComponents      = require('Modules.Core.Components')
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
 local DrawEx              = require("UI.DrawEx")
@@ -32,8 +30,6 @@ local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 ---! still using legacy
 local Primitive           = require("Shared.Gen.Primitive")
 local GenUtil             = require("Core.ECS.Mesh.Util.GenUtil")
-local Generator           = require("Shared.Generation.Generator")
-local Starfield           = require("Shared.Generation.Starfield")
 
 function PlanetScene:onInit()
     Window:setPresentMode(PresentMode.NoVsync)
@@ -53,32 +49,9 @@ function PlanetScene:onInit()
 
     self.world = Physics.Create()
 
-    -- Skybox
-    -- The skybox closure also builds the nebula maps, which renders to textures,
-    -- so run it once now (blendMode nil draws nothing): a render pass cannot be
-    -- open while another begins.
-    local skyboxFn = function(entity, blendMode)
-        local placeholder = entity:get(CoreComponents.Empty)
-        if not placeholder then
-            placeholder = entity:add(CoreComponents.Empty())
-        end
-
-        if not placeholder.envMap then
-            require("Shared.Generation.Nebula1")
-            local nebulaRNG     = RNG.Create(entity:get(CoreComponents.Seed):getSeed() + 0xC0104FULL)
-            local starAngle     = nebulaRNG:getDir2()
-            placeholder.starDir = Vec3f(starAngle.x, 0, starAngle.y)
-            placeholder.envMap  = Generator.Get('Nebula', nebulaRNG)(nebulaRNG, Config.gen.nebulaRes, placeholder.starDir)
-            placeholder.irMap   = placeholder.envMap:genIRMap(256)
-            placeholder.stars   = Starfield(nebulaRNG, Config.gen.nStars(nebulaRNG))
-            CameraManager:setStarDir(placeholder.starDir)
-            Renderer:setEnvironment(placeholder.envMap, placeholder.irMap)
-        end
-
-        Backdrop.draw(placeholder, blendMode)
-    end
-    self.skybox = SkyboxEntity(self.seed --[[@as integer]], skyboxFn)
-    skyboxFn(self.skybox, nil)
+    -- Skybox: the game's own, generated now (it renders to textures, and a
+    -- render pass cannot be open while another begins)
+    self.skybox = Skybox.Create(self.seed --[[@as integer]])
 
     self.planetPos = Vec3f(0, 0, 0)
 

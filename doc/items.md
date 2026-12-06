@@ -23,7 +23,7 @@ saving.
 
 | File | What it holds |
 |------|---------------|
-| `res/data/items.toml` | every item: id, name, group, mass, energy density, base price |
+| `res/data/items.toml` | every item: id, name, group, mass, base price |
 | `res/data/recipes.toml` | every recipe: id, class, duration, inputs and outputs by item name |
 | `res/data/modules.toml` | every weapon and module: the item it is, its slot and size, its effects and ability |
 | `res/data/ores.toml` | what the asteroids hold: the compositions the rulesets give their belts and rings, and the fallback |
@@ -48,12 +48,12 @@ are geometry, not balance.
 
 | What | File |
 |------|------|
-| Item type (`mass`, `energy`, `startEquilibriumPrice`) | `script/Shared/Types/ItemDefinition.lua` |
+| Item type (`mass`, `startEquilibriumPrice`) | `script/Shared/Types/ItemDefinition.lua` |
 | Item group type | `script/Shared/Types/ItemGroup.lua` |
 | Item registry (`Items.RawMaterials.Siderite`, `Items:getDefinition(id)`) | `script/Shared/Registries/Items.lua` |
 | **The item list** | `res/data/items.toml`, loaded by `script/Shared/Definitions/ItemDefs.lua` |
 | Asteroid/ring composition (which ore a rock holds) | `res/data/ores.toml`, named by `script/Config/Gen/Rulesets/*.lua` (`composition`) |
-| Asteroid entity carrying an item + quantity | `script/Modules/CelestialObjects/Entities/AsteroidEntity.lua` |
+| Asteroid entity carrying an item + quantity | `script/Modules/CelestialObjects/Systems/AsteroidFieldSystem.lua` |
 | Mineable rocks, yields and regrowth | `script/Modules/NPC/Managers/MiningField.lua`, `Config.game.mining` |
 | Miner job (mine, dock, sell) | `script/Modules/NPC/Jobs/Mining.lua`, `Actions/MineAt.lua` |
 | Player credits (bounties, repairs) | `script/Modules/Economy/Managers/PlayerWallet.lua`, `Config.game.economy` |
@@ -78,11 +78,9 @@ id = 6
 name = "Siderite"
 group = "Raw Materials"
 mass = 6
-energy_density = 1.68
 price = 30
 ```
 
-- `energy` is stored as `round(mass * energyDensity)`; `energyDensity` itself is not kept.
 - **`id` is written by hand and is permanent.** It is the only part of an item that may end up in
   saved data, so it is never changed and never reused: a new item takes the next free number (the
   last line of `items.toml` says which), and a removed item leaves its number unused. The registry
@@ -99,98 +97,98 @@ price = 30
 
 ## 2. The item list
 
-Energy is the derived `mass × energyDensity`. Price is `startEquilibriumPrice`.
+Price is `startEquilibriumPrice`.
 
 ### Virtual
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Credit | 0 | 0 | 0 | — |
+| Item | Mass | Price |
+|------|------|-------|
+| Credit | 0 | — |
 
 ### Data
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Data Cube | 1 | 2.1 | 2 | 50 |
-| Info Wafer | 1 | 3.82 | 4 | 75 |
-| Infolytic Chip | 3 | 1.35 | 4 | 430 |
+| Item | Mass | Price |
+|------|------|-------|
+| Data Cube | 1 | 50 |
+| Info Wafer | 1 | 75 |
+| Infolytic Chip | 3 | 430 |
 
 ### Raw Materials (mined)
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Olivine | 4 | 1.3 | 5 | 20 |
-| Siderite | 6 | 1.68 | 10 | 30 |
-| Chalcopyrite | 7 | 1.74 | 12 | 35 |
-| Bauxite | 4 | 1.6 | 6 | 25 |
-| Beryl | 4 | 1.45 | 6 | 40 |
-| Monazite | 7 | 7.5 | 52 | 100 |
-| Chondrite | 6 | 1.4 | 8 | 28 |
+| Item | Mass | Price |
+|------|------|-------|
+| Olivine | 4 | 20 |
+| Siderite | 6 | 30 |
+| Chalcopyrite | 7 | 35 |
+| Bauxite | 4 | 25 |
+| Beryl | 4 | 40 |
+| Monazite | 7 | 100 |
+| Chondrite | 6 | 28 |
 
 ### Refined Materials
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Iron | 5 | 1 | 5 | 50 |
-| Copper | 5 | 1 | 5 | 70 |
-| Aluminum | 3 | 1.8 | 5 | 55 |
-| Silver | 5 | 1.5 | 8 | 150 |
-| Gold | 6 | 2 | 12 | 200 |
-| Platinum | 8 | 3 | 24 | 250 |
-| Steel | 7 | 1 | 7 | 150 |
-| Transparent Aluminum | 5 | 1.7 | 8 | 165 |
-| Glassiron | 11 | 1 | 11 | 250 |
-| Plastic | 3 | 1.9 | 6 | 70 |
-| Thorium | 9 | 27 | 243 | 300 |
-| Silicon | 2 | 1.7 | 3 | 55 |
-| Carbon | 2 | 1.3 | 3 | 60 |
-| Beryllium | 2 | 1.3 | 3 | 65 |
-| Lithium | 1 | 1.2 | 1 | 70 |
-| Boron | 2 | 1.2 | 2 | 50 |
-| Hydrocarbons | 6 | 3.5 | 21 | 55 |
+| Item | Mass | Price |
+|------|------|-------|
+| Iron | 5 | 50 |
+| Copper | 5 | 70 |
+| Aluminum | 3 | 55 |
+| Silver | 5 | 150 |
+| Gold | 6 | 200 |
+| Platinum | 8 | 250 |
+| Steel | 7 | 150 |
+| Transparent Aluminum | 5 | 165 |
+| Glassiron | 11 | 250 |
+| Plastic | 3 | 70 |
+| Thorium | 9 | 300 |
+| Silicon | 2 | 55 |
+| Carbon | 2 | 60 |
+| Beryllium | 2 | 65 |
+| Lithium | 1 | 70 |
+| Boron | 2 | 50 |
+| Hydrocarbons | 6 | 55 |
 
 ### Gases
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Hydrogen | 1 | 2 | 2 | 25 |
-| Helium | 1 | 1.01 | 1 | 10 |
-| Nitrogen | 1 | 1.05 | 1 | 12 |
-| Oxygen | 1 | 1.5 | 2 | 30 |
+| Item | Mass | Price |
+|------|------|-------|
+| Hydrogen | 1 | 25 |
+| Helium | 1 | 10 |
+| Nitrogen | 1 | 12 |
+| Oxygen | 1 | 30 |
 
 ### Consumables
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Biomass | 4 | 4 | 16 | 60 |
-| Water Ice | 5 | 1 | 5 | 20 |
-| Liquid Water | 4 | 1 | 4 | 25 |
+| Item | Mass | Price |
+|------|------|-------|
+| Biomass | 4 | 60 |
+| Water Ice | 5 | 20 |
+| Liquid Water | 4 | 25 |
 
 ### Equipment (ship modules)
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Ship Computer | 110 | 22 | 2420 | 2600 |
-| Ship Sensor | 80 | 19 | 1520 | 2500 |
-| Ship Engine, Thruster | 600 | 20 | 12000 | 7200 |
-| Ship Engine, Impeller | 1500 | 18 | 27000 | 4000 |
-| Ship Weapon, Pulse Turret | 100 | 10 | 1000 | 2800 |
-| Ship Weapon, Beam Turret | 120 | 10 | 1200 | 3600 |
-| Ship Weapon, Launcher Turret | 90 | 8 | 720 | 3200 |
-| Ship Weapon, Pulse Bay | 1000 | 9 | 9000 | 3000 |
-| Ship Weapon, Beam Bay | 1200 | 9 | 10800 | 14000 |
-| Ship Weapon, Cannon Bay | 2500 | 10 | 25000 | 9000 |
-| Ship Weapon, Launcher Bay | 800 | 7 | 5600 | 2500 |
-| Shield Capacitor | 120 | 13 | 1560 | 1500 |
-| Armour Plating | 400 | 3 | 1200 | 900 |
-| Cargo Pod | 250 | 4 | 1000 | 1100 |
-| Manoeuvring Thrusters | 150 | 12 | 1800 | 1400 |
-| Shield Booster | 90 | 20 | 1800 | 1800 |
-| Afterburner | 180 | 16 | 2880 | 2200 |
-| Hull Repair Pulse | 200 | 15 | 3000 | 2600 |
-| Mining Laser | 160 | 14 | 2240 | 1700 |
-| Survey Scanner | 70 | 18 | 1260 | 2000 |
-| Market Datalink | 60 | 21 | 1260 | 3400 |
+| Item | Mass | Price |
+|------|------|-------|
+| Ship Computer | 110 | 2600 |
+| Ship Sensor | 80 | 2500 |
+| Ship Engine, Thruster | 600 | 7200 |
+| Ship Engine, Impeller | 1500 | 4000 |
+| Ship Weapon, Pulse Turret | 100 | 2800 |
+| Ship Weapon, Beam Turret | 120 | 3600 |
+| Ship Weapon, Launcher Turret | 90 | 3200 |
+| Ship Weapon, Pulse Bay | 1000 | 3000 |
+| Ship Weapon, Beam Bay | 1200 | 14000 |
+| Ship Weapon, Cannon Bay | 2500 | 9000 |
+| Ship Weapon, Launcher Bay | 800 | 2500 |
+| Shield Capacitor | 120 | 1500 |
+| Armour Plating | 400 | 900 |
+| Cargo Pod | 250 | 1100 |
+| Manoeuvring Thrusters | 150 | 1400 |
+| Shield Booster | 90 | 1800 |
+| Afterburner | 180 | 2200 |
+| Hull Repair Pulse | 200 | 2600 |
+| Mining Laser | 160 | 1700 |
+| Survey Scanner | 70 | 2000 |
+| Market Datalink | 60 | 3400 |
 
 Every one of these is a *fitting* as well as a good: see section 8. The weapon prices follow the
 mount size classes — a medium turret costs a few thousand, an L or XL bay weapon a multiple of
@@ -198,17 +196,17 @@ that — so a hull with heavy mounts is worth flying to.
 
 ### Constructs (hulls and stations)
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Ship Hull, Solo | 15000 | 50 | 750000 | 24000 |
-| Ship Hull, Small | 32000 | 49 | 1568000 | 30000 |
-| Ship Hull, Compact | 75000 | 47 | 3525000 | 70000 |
-| Ship Hull, Medium | 102500 | 46 | 4715000 | 100000 |
-| Ship Hull, Large | 237250 | 45 | 10676250 | 200000 |
-| Ship Hull, Very Large | 518000 | 42 | 21756000 | 500000 |
-| Space Station, Small | 1550000 | 40 | 62000000 | 1000000 |
-| Refinery Outpost Kit | 2000 | 30 | 60000 | 450000 |
-| Manufacturing Outpost Kit | 2000 | 30 | 60000 | 650000 |
+| Item | Mass | Price |
+|------|------|-------|
+| Ship Hull, Solo | 15000 | 24000 |
+| Ship Hull, Small | 32000 | 30000 |
+| Ship Hull, Compact | 75000 | 70000 |
+| Ship Hull, Medium | 102500 | 100000 |
+| Ship Hull, Large | 237250 | 200000 |
+| Ship Hull, Very Large | 518000 | 500000 |
+| Space Station, Small | 1550000 | 1000000 |
+| Refinery Outpost Kit | 2000 | 450000 |
+| Manufacturing Outpost Kit | 2000 | 650000 |
 
 The first four hulls are flyable (`Shared/Definitions/HullDefs.lua`): buy one, and a station's
 shipyard will put you in it. Large and Very Large are still goods only. The two kits (Drydock
@@ -216,18 +214,18 @@ recipes 48 and 49) and the Small Space Station deploy the player's own outposts 
 
 ### Waste
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Waste | 1 | 1 | 1 | 5 |
-| Radioactive Waste | 10 | 2.5 | 25 | 30 |
-| Anode Sludge | 9 | 1 | 9 | 15 |
+| Item | Mass | Price |
+|------|------|-------|
+| Waste | 1 | 5 |
+| Radioactive Waste | 10 | 30 |
+| Anode Sludge | 9 | 15 |
 
 ### Miscellaneous
 
-| Item | Mass | E/mass | Energy | Price |
-|------|------|--------|--------|-------|
-| Energy Cell | 1 | 1 | 1 | 20 |
-| Radioactive Isotopes | 13 | 50 | 650 | 600 |
+| Item | Mass | Price |
+|------|------|-------|
+| Energy Cell | 1 | 20 |
+| Radioactive Isotopes | 13 | 600 |
 
 ## 3. Mined ore
 

@@ -5,7 +5,7 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 
 ---@class WeaponDefinitionConstructor
 ---@field id integer
----@field weaponRef ProceduralContentIdentity|nil
+---@field weaponRef ProceduralContentRef|nil
 ---@field name string
 ---@field category integer
 ---@field range number
@@ -25,25 +25,29 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field accuracy table
 ---@field tracking table
 ---@field firePolicy table
+---@field capacityPolicy table<integer, { id: integer }>|nil
 ---@field ai table
 ---@field effect ProjectileDefinition|BeamDefinition
+---@field baseWeaponId integer|nil a generated weapon: the registry weapon it was made from
+---@field family string|nil a generated weapon's Enums.Weapon.Family
+---@field variant string|nil a generated weapon's Enums.Weapon.Variant
+---@field fingerprint string|nil a generated weapon's stats, as a key
 
 ---@class WeaponDefinition: WeaponDefinitionConstructor
 ---@overload fun(args: WeaponDefinitionConstructor): WeaponDefinition
 local WeaponDefinition = Class("WeaponDefinition")
 
+---@param args WeaponDefinitionConstructor
+---@return WeaponDefinition
 function WeaponDefinition.new(args)
-    if not args.id or args.id <= 0 then
-        Log.Warn("No valid ID set for WeaponDefinition")
-        return nil
-    elseif not args.name or #args.name == 0 then
-        Log.Warn("No name set for WeaponDefinition: " .. tostring(args.id))
-        return nil
-    elseif WeaponRegistry[args.id] then
+    assert(args.id and args.id > 0, "WeaponDefinition needs a positive id")
+    assert(args.name and #args.name > 0, "WeaponDefinition needs a name: " .. tostring(args.id))
+    if WeaponRegistry[args.id] then
         Log.Warn("Attempting to recreate WeaponDefinition: " .. tostring(args.id))
         return WeaponRegistry[args.id]
     end
 
+    ---@class WeaponDefinition
     local definition = setmetatable({}, WeaponDefinition --[[@as table]])
     for field, value in pairs(args) do
         definition[field] = value

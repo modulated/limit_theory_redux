@@ -40,12 +40,14 @@ local function hudScale()
 end
 
 ---@param size number
+---@return Font
 local function font(size)
     return Cache.Font("Unageo-Medium", size)
 end
 
 ---@param s string
 ---@param n integer
+---@return string
 local function clip(s, n)
     if #s <= n then return s end
     return s:sub(1, n - 1) .. "."
@@ -53,6 +55,7 @@ end
 
 ---@param c Color
 ---@param a number
+---@return Color
 local function withAlpha(c, a)
     return Color(c.r, c.g, c.b, a)
 end

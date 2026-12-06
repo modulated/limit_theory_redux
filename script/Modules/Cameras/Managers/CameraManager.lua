@@ -6,6 +6,7 @@ local CameraShake = require("Modules.Cameras.Managers.CameraShake")
 
 ---@class CameraManager
 ---@field profiler QuickProfiler
+---@field shake CameraShake
 ---@field cameras table<string, Entity> Registered cameras by name
 ---@field activeCamera string|nil Name of the currently active camera
 ---@field activeCameraData CameraDataComponent|nil
@@ -13,12 +14,6 @@ local CameraShake = require("Modules.Cameras.Managers.CameraShake")
 ---@overload fun(self: CameraManager): CameraManager class internal
 ---@overload fun(): CameraManager class external
 local CameraManager = Class("CameraManager", function(self)
-    ---@diagnostic disable-next-line: invisible
-    self:registerVars()
-end)
-
----@private
-function CameraManager:registerVars()
     self.profiler = QuickProfiler("CameraManager", false, false)
 
     ---@type table<string, Entity>
@@ -45,7 +40,7 @@ function CameraManager:registerVars()
     self.shake = CameraShake()
     ---@type Quat|nil the active camera's rotation with the shake, as last drawn
     self.viewRot = nil
-end
+end)
 
 ---The field of view the scene is drawn with: the setting plus the offset.
 ---Whatever projects onto the screen by hand (labels, lens flares) uses this.

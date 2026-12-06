@@ -253,7 +253,7 @@
 ---@class SceneList
 ---@field public reset fun(self: SceneList)
 ---@field public addTransform fun(self: SceneList): any
----@field public addItem fun(self: SceneList, transform: integer, mesh: Mesh, material: Material, entity?: Entity): integer
+---@field public addItem fun(self: SceneList, transform: integer, mesh: Mesh, material: MaterialInstance, entity?: Entity): integer
 ---@field public submit fun(self: SceneList, pass: RenderPass, blend: BlendMode, cull?: boolean)
 
 --------------------------------------------------------------------------------
@@ -279,9 +279,14 @@
 ---@field public Shown integer
 
 ---@class Time
----@field public year integer
----@field public month integer
+---@field public second integer
+---@field public minute integer
+---@field public hour integer
+---@field public dayOfWeek integer
 ---@field public dayOfMonth integer
+---@field public dayOfYear integer
+---@field public month integer
+---@field public year integer
 
 ---@class string
 ---@field public beginsWith fun(self: string, prefix: string): boolean
@@ -289,6 +294,13 @@
 
 ---@class RayCastResult
 ---@field public body RigidBody|nil
+---@field public normx number
+---@field public normy number
+---@field public normz number
+---@field public posx number
+---@field public posy number
+---@field public posz number
+---@field public t number
 
 ---@class HmGui
 ---@field public button fun(self: HmGui, label: string): boolean

@@ -1,32 +1,26 @@
 ---@class QuickProfiler
+---@field package name string
+---@field package enabled boolean
+---@field package times number[] the timings since the last print
+---@field package withMovingAverage boolean|nil
+---@field package disablePrints boolean|nil
+---@field package startTime TimeStamp|nil
+---@field package movingAverageStartTime TimeStamp|nil
 ---@overload fun(self: QuickProfiler, name: string, enable: boolean, withMovingAverage: boolean|nil, disablePrints: boolean|nil): QuickProfiler class internal
 ---@overload fun(name: string, isEnabled: boolean, withMovingAverage: boolean|nil, disablePrints: boolean|nil): QuickProfiler class external
 local QuickProfiler = Class("QuickProfiler", function(self, name, enable, withMovingAverage, disablePrints)
-    ---@diagnostic disable-next-line: invisible
-    self:init(name, enable, withMovingAverage, disablePrints)
-end)
-
----@private
-function QuickProfiler:init(name, enable, withMovingAverage, disablePrints)
-    ---@private
     self.name = name or "Undefined"
-    ---@private
     self.enabled = enable or false
-    ---@private
     self.times = {}
-    ---@private
     self.withMovingAverage = withMovingAverage
-    ---@private
     self.disablePrints = disablePrints
-end
+end)
 
 function QuickProfiler:start()
     if self.enabled then
-        ---@private
         self.startTime = TimeStamp.Now()
 
         if self.withMovingAverage and not self.movingAverageStartTime then
-            ---@private
             self.movingAverageStartTime = TimeStamp.Now()
         end
     end

@@ -62,6 +62,7 @@ local models = setmetatable({}, { __mode = "k" })
 --- more than `edgeAngle` degrees, or where it has only one face.
 ---@param meshes Mesh[]
 ---@param edgeAngle number
+---@return table|nil model its meshes, edges, centre, reach and lateral axis
 local function analyse(meshes, edgeAngle)
     local cosLimit = math.cos(edgeAngle * DEG)
     local weld, px, py, pz, points = {}, {}, {}, {}, 0

@@ -8,11 +8,17 @@ local Backdrop = {}
 
 local starParamsType
 
---- Draw the part of the backdrop that belongs to `blendMode`. `placeholder`
---- holds `stars` (a `Starfield`) next to the generated maps.
----@param placeholder table
+--- A generated backdrop (`Shared/Generation/Skybox.lua`).
+---@class BackdropState
+---@field starDir Vec3f the main light's direction
+---@field envMap TexCube the nebula, which materials reflect
+---@field irMap TexCube its irradiance
+---@field stars Mesh the starfield
+
+--- Draw the part of the backdrop that belongs to `blendMode`.
+---@param backdrop BackdropState
 ---@param blendMode BlendMode|nil
-function Backdrop.draw(placeholder, blendMode)
+function Backdrop.draw(backdrop, blendMode)
     if blendMode == BlendMode.Disabled then
         local shader = Cache.Shader('farplane', 'skybox')
         local pass = Renderer:currentPass()
@@ -24,7 +30,7 @@ function Backdrop.draw(placeholder, blendMode)
         pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
         starParamsType = starParamsType or shader:blockType('StarBackgroundParams')
         pass:alloc(starParamsType).brightnessScale = 3
-        pass:drawMesh(placeholder.stars)
+        pass:drawMesh(backdrop.stars)
     end
 end
 

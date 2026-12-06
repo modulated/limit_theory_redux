@@ -10,7 +10,7 @@ Button.focusable = true
 Button:setPadUniform(6)
 
 local defaultText = ' '
-local defaultOnClick = function(self, _state) end
+local defaultOnClick = function(_self, _state) end
 
 function Button:onDraw(focus, active)
     local textCol = focus == self

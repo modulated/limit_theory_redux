@@ -4,7 +4,7 @@ local libphx = require('libphx').lib
 -- Now takes the current Renderer as an explicit argument (see
 -- doc/engine/render-thread.md); inject the global `Renderer` set by
 -- SetEngine so call sites don't change.
-function onDef_Shader(t, mt)
+function onDef_Shader(t, _mt)
     t.Create = function(vs, fs)
         local _instance = libphx.Shader_Create(Renderer, vs, fs)
         return Core.ManagedObject(_instance, libphx.Shader_Free)
@@ -21,7 +21,7 @@ end
 -- never reused) and block name.
 local blockTypes = {}
 
-function onDef_Shader_t(t, mt)
+function onDef_Shader_t(_t, mt)
     --- `shader:blockType('Params')`: a LuaJIT ctype with the exact byte layout
     --- of the shader's uniform block (std140 holes as `_padN` fields).
     mt.__index.blockType = function(self, name)

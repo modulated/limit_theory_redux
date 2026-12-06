@@ -1,11 +1,13 @@
-local Dropdown = {}
-Dropdown.__index = Dropdown
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentDropdownFactory
+---@overload fun(args: UIComponentDropdownConstructor): UIComponentDropdown
+local Dropdown = setmetatable({}, meta)
+Dropdown.__index = Dropdown
 
 ---@class UIComponentDropdown: UIComponent
 ---@field selectedIndex number|nil
@@ -13,10 +15,10 @@ local meta = {
 ---@field visible boolean
 ---@field width number
 ---@field height number
----@field padding { paddingX: number, paddingY: number }|{ paddingX: 0, paddingY: 0 }
----@field margin { marginX: number, marginY: number }|{ marginX: 0, marginY: 0 }
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default}
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center}
+---@field padding { [1]: number, [2]: number }
+---@field margin { [1]: number, [2]: number }
+---@field align UIAlign
+---@field textAlign UIAlign
 ---@field font UIComponentFont
 ---@field color UIComponentDropdownColors
 ---@field sound SFXObject|nil
@@ -25,21 +27,21 @@ local meta = {
 ---@field render fun(self: UIComponentDropdown) renders the dropdown
 
 ---@class UIComponentDropdownConstructor
----@field lastIndex number|nil
----@field selectedIndex number|nil
----@field selections table
----@field visible boolean
----@field width number
----@field height number
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|nil
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|nil
----@field font UIComponentFont
----@field toolTip string
----@field color UIComponentDropdownColors
----@field sound SFXObject|nil
----@field callback function
+---@field lastIndex? integer
+---@field selectedIndex? integer the item selected at the start
+---@field selections? table|(fun(): table)
+---@field visible? boolean|(fun(): boolean)
+---@field width number|(fun(): number)
+---@field height number|(fun(): number)
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign)
+---@field textAlign? UIAlign|(fun(): UIAlign)
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field toolTip? string|(fun(): string) shown while the mouse is over it
+---@field color? UIComponentDropdownColors
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field callback? function
 
 ---@class UIComponentDropdownColors
 ---@field text Color|nil
@@ -49,20 +51,17 @@ local meta = {
 
 -- Dropdown component. Set selections list to choose from.
 ---@param args UIComponentDropdownConstructor
----@return UIComponentDropdown|nil
+---@return UIComponentDropdown
 function Dropdown.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Dropdown needs its arguments")
 
+    ---@class UIComponentDropdown
     local newDropdown = {
         isDroppedDown = false,
         dropdownIcon = Tex2D.Load("./res/ui/dropdown.png"),
     }
     newDropdown.state = UICore.ComponentState {
         visible = args.visible,
-        lastIndex = args.lastIndex,
-        selectedIndex = args.selectedIndex or 1,
         selections = args.selections or {},
         width = args.width,
         height = args.height,
@@ -83,6 +82,8 @@ function Dropdown.new(_, args)
         end,
         listSelector = UIComponent.ListSelector {
             selections = args.selections,
+            selectedIndex = args.selectedIndex or 1,
+            lastIndex = args.lastIndex,
             align = { AlignHorizontal.Stretch, AlignVertical.Default },
             color = { selected = Color(0.8, 0.8, 0.8, 1) },
             renderItem = function(self, selectedIndex)
@@ -98,6 +99,7 @@ function Dropdown.new(_, args)
         dropdownComponent = UIComponent.ScrollArea {
             borderWidth = 2,
             height = 90,
+            contents = {}, -- the list, set when it opens
         },
     }
 
@@ -108,8 +110,8 @@ function Dropdown.new(_, args)
 
         -- Set the dropdown text that is displayed when no selection has yet been made
         local selectedText = "--Select--"
-        if self.state.listSelector().state.selectedIndex then
-            selectedText = self.state.selections()[self.state.listSelector().state.selectedIndex]
+        if self.state.listSelector().selectedIndex then
+            selectedText = self.state.selections()[self.state.listSelector().selectedIndex]
         end
 
         -- main dropdown area
@@ -186,7 +188,7 @@ function Dropdown.new(_, args)
             Gui:endLayer()
 
             if self.state.listSelector().selectionChanged then
-                self.state.callback(self.state.listSelector().state.selectedIndex)
+                self.state.callback(self.state.listSelector().selectedIndex)
 
                 -- hide drop down list if user made selection
                 self.isDroppedDown = false
@@ -197,10 +199,7 @@ function Dropdown.new(_, args)
     return newDropdown
 end
 
-setmetatable(Dropdown, meta)
-
 -- Add to global UIComponent table
----@type UIComponentDropdownConstructor
 UIComponent.Dropdown = Dropdown
 
 return Dropdown

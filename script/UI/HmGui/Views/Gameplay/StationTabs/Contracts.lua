@@ -269,7 +269,9 @@ function StationTabs.contracts(_station, W, H)
     end
     if button("ACCEPT CONTRACT", { kind = "primary", width = detailW - 48, height = 52, size = 17,
             enabled = blockReason == nil }) then
-        local ok, why = ContractBoard:accept(g, dock, o)
+        ---@type boolean, string|nil
+        local ok, why = false, "dock first"
+        if dock then ok, why = ContractBoard:accept(g, dock, o) end
         g:notify(ok and ("Contract taken: " .. o.title) or ("Cannot take it: " .. (why or "no")),
             ok and { 0.45, 0.95, 0.6 } or { 1.0, 0.4, 0.3 })
     end

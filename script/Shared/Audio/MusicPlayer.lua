@@ -1,6 +1,6 @@
 ---@class MusicPlayer
 ---@overload fun(): MusicPlayer
-local MusicPlayer = Class("MusicPlayer", function(self) end)
+local MusicPlayer = Class("MusicPlayer")
 
 local MusicObject = require("Types.MusicObject")
 local rng = RNG.FromTime()

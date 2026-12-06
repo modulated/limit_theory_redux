@@ -84,8 +84,8 @@ function SensorSystem:updateSensor(entity, sensor, signatures, dt)
         if s.entity.id ~= entity.id then
             local view = sensor:getView(s.signature)
             if not view then
-                view = setmetatable({ pos = { x = 0, y = 0, z = 0 }, entity = s.entity },
-                    { __index = s.signature:getObject() })
+                view = SensorModel.viewOf(s.signature:getObject(), { x = 0, y = 0, z = 0 })
+                view.entity = s.entity
                 sensor:setView(s.signature, view)
             end
             view.pos.x = (s.pos.x - origin.x) * toMetres

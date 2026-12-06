@@ -210,6 +210,12 @@ function Core.Call(fn, ...)
     return ret
 end
 
+--- Hand an engine object to the garbage collector, which calls `free_func`
+--- on it once nothing refers to it. A nil (failed create) stays nil.
+---@generic T
+---@param instance T|nil
+---@param free_func function
+---@return T|nil
 function Core.ManagedObject(instance, free_func)
     if instance == nil then
         return nil

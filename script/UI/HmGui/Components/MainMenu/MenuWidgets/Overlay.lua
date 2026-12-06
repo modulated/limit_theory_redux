@@ -7,8 +7,9 @@ local renderChildren, widget = Common.renderChildren, Common.widget
 ---from it, for a modal on top of a screen. Its contents are placed like the
 ---screen's. Nothing is drawn while `visible()` is false.
 ---@param args { visible: function, contents: table|function }
+---@return MenuWidget
 local function Overlay(args)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         if not args.visible() then
             return
         end

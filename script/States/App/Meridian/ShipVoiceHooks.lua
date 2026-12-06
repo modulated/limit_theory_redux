@@ -5,6 +5,8 @@
 -- warp drive, autopilot, hostile contacts, weapon range) and dispatches the
 -- matching ship AI voice clips via `Shared.Audio.ShipVoice`.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local CoreComponentsAll = D.CoreComponentsAll

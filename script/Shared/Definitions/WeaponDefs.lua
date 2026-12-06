@@ -22,6 +22,10 @@ require("Shared.Definitions.LaserProfileDefs")
 require("Shared.Definitions.ProjectileDefs")
 require("Shared.Definitions.BeamDefs")
 
+---@param id integer
+---@param name string
+---@param profileId integer
+---@return WeaponDefinitionConstructor
 local function laserDefinition(id, name, profileId)
     local profile = LaserProfileRegistry:get(profileId)
     assert(profile, "missing laser profile: " .. tostring(profileId))
@@ -39,7 +43,7 @@ local function laserDefinition(id, name, profileId)
         turretScale = 0.0005,
         mountSizeClass = Enums.Weapon.MountSizeClass.M,
         combatRole = Enums.Weapon.CombatRole.Line,
-        effect = BeamRegistry:get(Enums.Weapon.Beam.Laser),
+        effect = assert(BeamRegistry:get(Enums.Weapon.Beam.Laser)),
         laserProfileId = profileId,
         laserProfile = profile,
         accuracy = {
@@ -225,6 +229,13 @@ WeaponDefinition {
     },
 }
 
+---@return WeaponDefinitionConstructor
+---@param id integer
+---@param name string
+---@param mountSizeClass string
+---@param capacitorCost number
+---@param damage number
+---@param cooldown number
 local function missileDefinition(id, name, mountSizeClass, capacitorCost, damage, cooldown)
     return {
         id = id,
@@ -240,7 +251,7 @@ local function missileDefinition(id, name, mountSizeClass, capacitorCost, damage
         turretScale = 0.0009,
         mountSizeClass = mountSizeClass,
         combatRole = Enums.Weapon.CombatRole.Missile,
-        effect = ProjectileRegistry:get(Enums.Weapon.Projectile.Plasma),
+        effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.Plasma)),
         accuracy = {
             spread = math.rad(0.45),
             trackingJitter = math.rad(0.12),
@@ -389,6 +400,7 @@ local MK2_DAMAGE, MK2_COOLDOWN, MK2_RANGE = 1.2, 0.9, 1.1
 for _, v in ipairs(MARK_II) do
     local base = WeaponRegistry:get(v.base)
     if base then
+        ---@class WeaponDefinitionConstructor
         local spec = {}
         for k, value in pairs(base) do spec[k] = value end
         spec.id = v.id

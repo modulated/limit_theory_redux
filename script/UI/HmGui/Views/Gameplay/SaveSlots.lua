@@ -86,7 +86,6 @@ local function button(label)
 end
 
 SaveSlots:addContent({
-    state = {},
     render = function()
         local game = Meridian
         local saving = game.saveSlotsMode == "save"

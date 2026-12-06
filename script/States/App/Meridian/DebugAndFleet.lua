@@ -1,6 +1,8 @@
 -- Meridian domain controller: DebugAndFleet
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local CoreComponentsAll = D.CoreComponentsAll
     local PhysicsComponents = D.PhysicsComponents
@@ -112,8 +114,8 @@ function Meridian:processShipChange()
     -- The debug menu's: a new ship of a hull, or the same one rebuilt, where
     -- it is, docked or not
     if pending.debugHull or pending.debugRebuild then
-        local rb = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
-        rb = rb and rb:getRigidBody()
+        local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
+        local rb = rbCmp and rbCmp:getRigidBody()
         if not rb then return end
         local p, facing = rb:getPos(), rb:getRot():getForward()
         if pending.debugHull then

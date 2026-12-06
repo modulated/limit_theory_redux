@@ -25,6 +25,9 @@ end
 
 --- Goods just stolen, now in `stock`: hot from now.
 ---@param stock StockComponent
+---@param itemId integer
+---@param units integer
+---@param now number the game clock
 function StolenGoods.mark(stock, itemId, units, now)
     stock:addHot(itemId, units, now + cfg().hotTime)
 end
@@ -42,6 +45,9 @@ end
 --- How many units of an item in `stock` a market will take now: the clean
 --- ones (none of contraband).
 ---@return integer
+---@param stock StockComponent|nil
+---@param itemId integer
+---@param now number the game clock
 function StolenGoods.sellable(stock, itemId, now)
     if not stock or StolenGoods.isContraband(itemId) then return 0 end
     return math.max(0, stock:count(itemId) - stock:hotCount(itemId, now))

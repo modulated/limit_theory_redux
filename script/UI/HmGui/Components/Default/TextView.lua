@@ -1,11 +1,13 @@
-local TextView = {}
-TextView.__index = TextView
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentTextViewFactory
+---@overload fun(args: UIComponentTextViewConstructor): UIComponentTextView
+local TextView = setmetatable({}, meta)
+TextView.__index = TextView
 
 ---@class UIComponentTextView: UIComponent
 ---@field visible boolean
@@ -14,56 +16,58 @@ local meta = {
 ---@field backgroundColor Color
 ---@field widthInLayout number
 ---@field heightInLayout number
----@field margin { marginX: number, marginY: number }
+---@field margin { [1]: number, [2]: number }
 ---@field borderWidth number
 ---@field borderColor Color
 ---@field width number
 ---@field height number
----@field align table<AlignHorizontal, AlignVertical>
+---@field align UIAlign
 ---@field render fun(self: UIComponentTextView) renders the text
 ---@field showContainer boolean
 
 ---@class UIComponentTextViewConstructor
----@field visible boolean
----@field text string|table<table<string, UIComponentTextViewStyle>|string>
----@field editable boolean
----@field alignment TextAlignment
+---@field visible? boolean|(fun(): boolean)
+---@field text? string|(string|UIComponentTextViewStyledText)[] a string, or sections: a string, or `{ text, style }`
+---@field editable? boolean|(fun(): boolean)
+---@field alignment? TextAlignment
 ---@field style UIComponentTextViewStyle Default text style
----@field multiline boolean|true
----@field backgroundColor Color|nil
----@field widthInLayout number
----@field heightInLayout number
----@field margin { marginX: number, marginY: number }|nil
----@field borderWidth number
----@field borderColor Color
----@field width number
----@field height number
----@field align table<AlignHorizontal, AlignVertical>
----@field showContainer boolean
----@field callback fun(self: UIComponentTextViewConstructor)
+---@field multiline? boolean
+---@field backgroundColor? Color|(fun(): Color)
+---@field widthInLayout? number|(fun(): number)
+---@field heightInLayout? number|(fun(): number)
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field align? UIAlign|(fun(): UIAlign)
+---@field showContainer? boolean|(fun(): boolean)
+---@field callback? fun(self: UIComponentTextViewConstructor)
 
 ---@class UIComponentTextViewSection
 ---@field text string
 ---@field style UIComponentTextViewStyle
 
+---@alias UIComponentTextViewStyledText { [1]: string, [2]: UIComponentTextViewStyle }
+
 ---@class UIComponentTextViewStyle
----@field font UIComponentTextViewFont
----@field locale string|nil
----@field brush Color
----@field selectionBrush Color the highlight behind selected text
----@field cursorBrush Color the text cursor
----@field lineHeight number
----@field wordSpacing number
----@field letterSpacing number
+---@field font? UIComponentTextViewFont
+---@field locale? string
+---@field brush? Color
+---@field selectionBrush? Color the highlight behind selected text
+---@field cursorBrush? Color the text cursor
+---@field lineHeight? number
+---@field wordSpacing? number
+---@field letterSpacing? number
 ---@field underline boolean|UIComponentTextViewDecoration|nil
 ---@field strikethrough boolean|UIComponentTextViewDecoration|nil
 
 ---@class UIComponentTextViewFont
 ---@field family string
 ---@field size number
----@field stretch number
----@field italic boolean
----@field weight number
+---@field stretch? number
+---@field italic? boolean
+---@field weight? number
 
 ---@class UIComponentTextViewDecoration
 ---@field offset number|nil
@@ -224,10 +228,7 @@ local function buildTextData(args)
         text = section_text
     end
 
-    local multiline = false
-    if args.multiline ~= nil then
-        multiline = args.multiline
-    end
+    local multiline = args.multiline == true
 
     local cursorColor = args.style.cursorBrush or Color(1, 1, 1, 1)
     local selectionColor = args.style.selectionBrush or Color(0.2, 0.2, 0.7, 0.8)
@@ -243,12 +244,11 @@ end
 
 -- returns a text object
 ---@param args UIComponentTextViewConstructor
----@return UIComponentTextView|nil
+---@return UIComponentTextView
 function TextView.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "TextView needs its arguments")
 
+    ---@class UIComponentTextView
     local newTextView = {}
     newTextView.state = UICore.ComponentState {
         visible = args.visible,
@@ -303,10 +303,7 @@ function TextView.new(_, args)
     return newTextView
 end
 
-setmetatable(TextView, meta)
-
 -- Add to global UIComponent table
----@type UIComponentTextViewConstructor
 UIComponent.TextView = TextView
 
 return TextView

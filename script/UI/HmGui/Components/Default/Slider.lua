@@ -1,11 +1,13 @@
-local Slider = {}
-Slider.__index = Slider
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentSliderFactory
+---@overload fun(args: UIComponentSliderConstructor): UIComponentSlider
+local Slider = setmetatable({}, meta)
+Slider.__index = Slider
 
 ---@class UIComponentSlider: UIComponent
 ---@field visible boolean
@@ -19,27 +21,27 @@ local meta = {
 ---@field render fun(self: UIComponentSlider) renders the button
 
 ---@class UIComponentSliderConstructor
----@field visible boolean
----@field title string
----@field width number
----@field height number
----@field size ResponsiveSize -- if size is defined it will overwrite width, height
----@field padding { paddingX: number, paddingY: number }|nil
----@field margin { marginX: number, marginY: number }|nil
----@field align { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Default, v: AlignVertical.Default} where the slider sits in its parent
----@field textAlign { h: AlignHorizontal, v: AlignVertical }|{ h: AlignHorizontal.Left, v: AlignVertical.Center} the title's alignment
----@field borderWidth number|nil
----@field borderColor Color|nil
----@field color UIComponentSliderColors
----@field font UIComponentFont
----@field toolTip UIComponentToolTip
----@field minValue number
----@field maxValue number
----@field currentValue number
----@field increment number
----@field showValueAsPercentage boolean
----@field sound SFXObject|nil
----@field callback function
+---@field visible? boolean|(fun(): boolean)
+---@field title? string|(fun(): string)
+---@field width? number|(fun(): number)
+---@field height? number|(fun(): number)
+---@field size? UISize|(fun(): UISize) -- if size is defined it will overwrite width, height
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field margin? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field align? UIAlign|(fun(): UIAlign) where the slider sits in its parent
+---@field textAlign? UIAlign|(fun(): UIAlign) the title's alignment
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field color? UIComponentSliderColors
+---@field font? UIComponentFont|(fun(): UIComponentFont)
+---@field toolTip? string|(fun(): string) shown while the mouse is over it
+---@field minValue? number|(fun(): number)
+---@field maxValue? number|(fun(): number)
+---@field currentValue? number|(fun(): number)
+---@field increment? number|(fun(): number)
+---@field showValueAsPercentage? boolean|(fun(): boolean)
+---@field sound? SFXObject|(fun(): SFXObject)
+---@field callback? function
 
 ---@class UIComponentSliderColors
 ---@field text Color|nil
@@ -51,12 +53,11 @@ local meta = {
 
 ---returns a button object
 ---@param args UIComponentSliderConstructor
----@return UIComponentSlider|nil
+---@return UIComponentSlider
 function Slider.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "Slider needs its arguments")
 
+    ---@class UIComponentSlider
     local newSlider = {}
     newSlider.state = UICore.ComponentState {
         visible = args.visible,
@@ -250,10 +251,7 @@ function Slider.new(_, args)
     return newSlider
 end
 
-setmetatable(Slider, meta)
-
 -- Add to global UIComponent table
----@type UIComponentSliderConstructor
 UIComponent.Slider = Slider
 
 return Slider

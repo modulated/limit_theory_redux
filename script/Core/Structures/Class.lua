@@ -26,6 +26,8 @@
 
 -- This function takes the class instance `self` and generates a string representation of it in
 -- the form: ClassName{field1: 0, field2: 0}.
+---@param self table an instance
+---@return string
 local function defaulttostring(self)
     local result = {}
     for key, value in pairs(self) do

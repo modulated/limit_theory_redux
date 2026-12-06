@@ -15,6 +15,7 @@ function ItemGroup.new(args)
         return Items[args.name]
     end
 
+    ---@class ItemGroup
     local self = setmetatable({
         name = args.name,
         items = args.items

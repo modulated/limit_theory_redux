@@ -137,6 +137,7 @@ end
 
 -- Convert payload table into Lua one.
 ---@param payloadTable PayloadTable
+---@return table<string, any> fields the payload's fields, by name
 function PayloadConverter:tablePayloadToValue(payloadTable)
     local result = {}
     local fieldsCount = tonumber(payloadTable:len())
@@ -151,6 +152,7 @@ end
 
 -- Convert payload into the lua value.
 ---@param payload Payload?
+---@return any value whatever the payload holds (a cached Lua payload: any Lua value)
 function PayloadConverter:payloadToValue(payload)
     if payload == nil then
         return nil

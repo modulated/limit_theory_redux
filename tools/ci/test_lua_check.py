@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Unit tests for lua_check.py's handling of checker output.
+
+They feed recorded (and deliberately broken) luacheck / lua-language-server
+results through the interpreters, so they run in well under a second and need
+neither tool installed: python3 tools/ci/test_lua_check.py
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import lua_check as lc  # noqa: E402
+
+ROOT_URI = lc.REPO_ROOT.resolve().as_uri()
+DONE_CLEAN = "Diagnosis completed, no problems found\n"
+DONE_FOUND = "Diagnosis complete, 3 problems found, see /tmp/check.json\n"
+
+
+def diag(line: int, severity: int, code: str = "need-check-nil") -> dict:
+    return {
+        "code": code,
+        "message": "Need check nil.",
+        "range": {"start": {"line": line - 1, "character": 4}, "end": {"line": line - 1, "character": 9}},
+        "severity": severity,
+    }
+
+
+REPORT = json.dumps({
+    f"{ROOT_URI}/script/UI/Window.lua": [diag(12, 1), diag(30, 2, "inject-field"), diag(40, 3, "unused-local")],
+    # Engine files are part of the workspace but outside the checked tree.
+    f"{ROOT_URI}/engine/lib/phx/script/meta/Quat.lua": [diag(18, 1, "redundant-parameter")],
+})
+
+
+class LuaLSInterpretation(unittest.TestCase):
+    def interpret(self, returncode=1, output=DONE_FOUND, report=REPORT, missing=(), targets=None, level="Warning"):
+        return lc.interpret_luals(returncode, output, report, list(missing), targets, level)
+
+    def test_reports_script_diagnostics_at_or_above_level(self):
+        diags = self.interpret()
+        self.assertEqual([(d.file, d.line, d.code) for d in diags], [
+            ("script/UI/Window.lua", 12, "need-check-nil"),
+            ("script/UI/Window.lua", 30, "inject-field"),
+        ])
+        self.assertEqual(diags[0].col, 5)
+        self.assertEqual(diags[0].severity, "error")
+
+    def test_checklevel_filters(self):
+        self.assertEqual(len(self.interpret(level="Error")), 1)
+        self.assertEqual(len(self.interpret(level="Information")), 3)
+
+    def test_changed_mode_filters_to_targets(self):
+        self.assertEqual(self.interpret(targets={"script/Main.lua"}), [])
+
+    def test_clean_run(self):
+        self.assertEqual(self.interpret(returncode=0, output=DONE_CLEAN, report="[]"), [])
+        self.assertEqual(self.interpret(returncode=0, output=DONE_CLEAN, report="{}"), [])
+
+    def test_crash_mid_run_is_a_failure_not_a_pass(self):
+        output = "simulated crash\nstack traceback:\n\t[C]: in function 'error'\n" + DONE_CLEAN
+        with self.assertRaises(lc.CheckError):
+            self.interpret(returncode=0, output=output, report="[]")
+
+    def test_lua_text_mentioning_tracebacks_is_not_a_crash(self):
+        output = "    print('stack traceback: ' .. msg)\n" + DONE_FOUND
+        self.assertEqual(len(self.interpret(output=output)), 2)
+
+    def test_missing_worker_results(self):
+        with self.assertRaises(lc.CheckError):
+            self.interpret(missing=[3])
+
+    def test_no_completion_report(self):
+        with self.assertRaises(lc.CheckError):
+            self.interpret(returncode=0, output="Initializing...\n", report="[]")
+
+    def test_no_report_file(self):
+        with self.assertRaises(lc.CheckError):
+            self.interpret(report=None)
+
+    def test_failure_exit_without_diagnostics(self):
+        with self.assertRaises(lc.CheckError):
+            self.interpret(returncode=1, output=DONE_CLEAN, report="[]")
+
+    def test_unexpected_exit_code(self):
+        with self.assertRaises(lc.CheckError):
+            self.interpret(returncode=-9)
+
+
+LUACHECK_OUT = """\
+script/Main.lua:5:7: (W211) unused variable 'x'
+./script/UI/Window.lua:9:1: (E011) expected expression near 'end'
+
+Total: 1 warning / 1 error in 2 files
+"""
+
+
+class LuacheckInterpretation(unittest.TestCase):
+    def test_parses_warnings_and_errors(self):
+        diags = lc.interpret_luacheck(2, LUACHECK_OUT, "")
+        self.assertEqual([(d.file, d.line, d.col, d.severity, d.code) for d in diags], [
+            ("script/Main.lua", 5, 7, "warning", "W211"),
+            ("script/UI/Window.lua", 9, 1, "error", "E011"),
+        ])
+
+    def test_clean(self):
+        self.assertEqual(lc.interpret_luacheck(0, "Total: 0 warnings / 0 errors in 740 files\n", ""), [])
+
+    def test_fatal_exit(self):
+        with self.assertRaises(lc.CheckError):
+            lc.interpret_luacheck(3, "", "Critical error: couldn't load config")
+
+    def test_failure_exit_with_unparseable_output(self):
+        with self.assertRaises(lc.CheckError):
+            lc.interpret_luacheck(1, "something in a new format\n", "")
+
+    def test_issues_with_success_exit(self):
+        with self.assertRaises(lc.CheckError):
+            lc.interpret_luacheck(0, LUACHECK_OUT, "")
+
+
+class Helpers(unittest.TestCase):
+    def test_uri_to_rel_path(self):
+        self.assertEqual(lc.uri_to_rel_path(f"{ROOT_URI}/script/a%20b.lua"), "script/a b.lua")
+
+    def test_annotation_properties_are_escaped(self):
+        self.assertEqual(lc.escape_gh_property("luacheck (W211): a,b"), "luacheck (W211)%3A a%2Cb")
+
+    def test_preload_limits_hold_for_this_tree(self):
+        lc.check_preload_limits()
+
+
+ENGINE_SCRIPT = lc.REPO_ROOT / "engine" / "lib" / "phx" / "script"
+# Structs whose LuaLS class must list exactly the cdef's fields
+FFI_STRUCTS = (
+    "Vertex", "Collision", "ShapeCastResult", "TriangleTest", "InstanceData",
+    "IntersectSphereProfiling", "Time", "RayCastResult", "Box3d", "Box3f", "Box3i",
+)
+
+
+def cdef_fields() -> dict[str, set[str]]:
+    text = (ENGINE_SCRIPT / "libphx.lua").read_text()
+    structs = {}
+    for name, body in re.findall(r"typedef struct (\w+) \{(.*?)\} \1;", text, re.S):
+        structs[name] = set(re.findall(r"(\w+)\s*(?:\[\d+\])?\s*;", body))
+    return structs
+
+
+def meta_fields() -> dict[str, set[str]]:
+    """Data fields (not methods) of each class in meta_manual, parents included."""
+    fields, parents, current = {}, {}, None
+    for path in sorted((ENGINE_SCRIPT / "meta_manual").glob("*.lua")):
+        for line in path.read_text().splitlines():
+            m = re.match(r"---@class ([\w.]+)(?:\s*:\s*(\w+))?", line)
+            if m:
+                current = m.group(1)
+                fields.setdefault(current, set())
+                if m.group(2):
+                    parents[current] = m.group(2)
+                continue
+            m = re.match(r"---@field (?:public )?(\w+) (\S+)", line)
+            if m and current and not m.group(2).startswith("fun("):
+                fields[current].add(m.group(1))
+            elif not line.startswith("---@field"):
+                current = None
+    resolved = {}
+    for name in fields:
+        own, cls = set(), name
+        while cls:
+            own |= fields.get(cls, set())
+            cls = parents.get(cls)
+        resolved[name] = own
+    return resolved
+
+
+class FfiStructAnnotations(unittest.TestCase):
+    def test_struct_fields_match_cdefs(self):
+        cdefs, meta = cdef_fields(), meta_fields()
+        for name in FFI_STRUCTS:
+            with self.subTest(struct=name):
+                self.assertIn(name, cdefs, "no cdef in libphx.lua")
+                self.assertIn(name, meta, "no ---@class in meta_manual")
+                self.assertEqual(meta[name], cdefs[name])
+
+
+
+class Suppressions(unittest.TestCase):
+    def found(self, text):
+        return [(d.line, d.col) for d in lc.find_suppressions("script/X.lua", text)]
+
+    def test_flags_each_way_of_looking_away(self):
+        text = "\n".join([
+            "---@diagnostic disable-next-line: need-check-nil",
+            "local a = b ---@diagnostic disable-line: undefined-field",
+            "local c = d --[[@as any]]",
+            "---@type any",
+            "---@type any[]",
+            "---@cast e any",
+            "local f = g -- luacheck: ignore",
+        ])
+        self.assertEqual([line for line, _ in self.found(text)], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(self.found("local c = d --[[@as any]]"), [(1, 17)])
+
+    def test_allows_real_types_and_prose(self):
+        text = "\n".join([
+            "Engine = ffi.cast('Engine*', engine) --[[@as Engine]]",
+            "---@type any_thing",
+            "---@type table<string, any>",
+            "---@param value any what to print",
+            "-- this mentions a diagnostic and luacheck in passing",
+        ])
+        self.assertEqual(self.found(text), [])
+
+    def test_tree_has_none(self):
+        self.assertEqual(lc.check_suppressions(None), [])
+
+
+class VectorStubs(unittest.TestCase):
+    """A `self` in a base class's field resolves to the base, so every vector
+    type repeats its base's `self`-typed methods with its own type."""
+
+    def test_each_vector_type_has_its_base_methods(self):
+        text = (lc.REPO_ROOT / "engine/lib/phx/script/meta_manual/MathTypes.lua").read_text()
+        blocks = re.split(r"\n(?=---@class )", text)
+        bases, subs = {}, {}
+        for block in blocks:
+            head = re.match(r"---@class (\w+)(?:\s*:\s*(\w+))?", block)
+            if not head:
+                continue
+            fields = set(re.findall(r"^---@field public (\w+) fun\([^\n]*\bself\b", block, re.M))
+            if head.group(1).endswith("Base"):
+                bases[head.group(1)] = fields
+            elif head.group(2):
+                subs[head.group(1)] = (head.group(2), set(re.findall(r"^---@field public (\w+)", block, re.M)))
+        self.assertTrue(bases)
+        for name, (base, fields) in subs.items():
+            with self.subTest(type=name):
+                self.assertEqual(bases.get(base, set()) - fields, set())
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

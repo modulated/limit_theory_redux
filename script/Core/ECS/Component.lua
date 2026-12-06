@@ -81,6 +81,7 @@ function Component:iterEvents()
 end
 
 ---@param eventName string
+---@param callbackFn function
 function Component:registerEventHandler(eventName, callbackFn)
     insert(self.events, { name = eventName, callback = callbackFn })
 end

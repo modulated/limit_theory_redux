@@ -67,6 +67,7 @@ function MaterialType.new(args)
         depthWrite = pick(args.state.depthWrite, scene.depthWrite),
     }
 
+    ---@class MaterialType
     local self = setmetatable({
         name = args.name,
         shader = Cache.Shader(args.shader[1], args.shader[2]),
@@ -105,7 +106,7 @@ end
 
 --- A material with its own parameters and bind group: `instance:params()` for
 --- the typed `MaterialParams`, `setTexture(name, tex)`, `commit()`.
----@return Material
+---@return MaterialInstance
 function MaterialType:instance()
     return Material(self)
 end

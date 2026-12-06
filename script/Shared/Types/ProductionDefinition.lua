@@ -27,9 +27,11 @@ ProductionDefinition.Class = {
 }
 
 ---@param args { id: integer, name: string, displayName?: string, class: string, duration: number, inputs: table[]|nil, outputs: table[]|nil }
+---@return ProductionDefinition
 function ProductionDefinition.new(args)
     assert(args.name, "ProductionDefinition needs a name")
     assert(args.class, "production '" .. args.name .. "' needs a class")
+    ---@class ProductionDefinition
     local self = setmetatable({}, ProductionDefinition --[[@as table]])
     self.id = args.id
     self.displayName = args.displayName or args.name

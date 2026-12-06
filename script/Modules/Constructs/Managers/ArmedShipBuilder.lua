@@ -51,7 +51,7 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field capacitor WeaponCapacitorComponent|nil
 ---@field weaponTrackingComponent WeaponTrackingComponent|nil
 ---@field targeting TargetingComponent|nil
----@field defaultWeapon table
+---@field defaultWeapon WeaponDefinition|nil
 ---@field defaultIdentity table|nil
 ---@field beamMountCount integer
 ---@field projectileMountCount integer
@@ -115,7 +115,7 @@ end
 ---recipe (`generatedKey`) or a registry weapon (`weaponId` / `weaponRef`).
 ---@param entry table
 ---@param generatedWeapons table<string, table>|nil
----@return table weapon, table identity
+---@return WeaponDefinition weapon, table identity
 function ArmedShipBuilder:resolveWeaponEntry(entry, generatedWeapons)
     assert(type(entry) == "table", "weapon identity must be a table")
     local weaponId = entry.weaponId

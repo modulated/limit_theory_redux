@@ -1,6 +1,8 @@
 -- Meridian domain controller: HarvestingAndTools
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
@@ -593,7 +595,7 @@ function Meridian:actionSlot(index)
         and self.playerShip:get(ConstructComponents.Loadout)
     if not loadout then return nil end
     local kind, where = ActionBar.parse(ref)
-    if kind == "mount" then
+    if kind == "mount" and type(where) == "string" then
         local def = loadout:getWeapon(where)
         if not def then return nil end
         if def.tool and def.tool.kind == "salvage" then
@@ -631,7 +633,7 @@ function Meridian:actionSlot(index)
             progress = running and math.min(1, job.progress / self:miningCycle(def)) or 0,
             remaining = running and math.max(0, self:miningCycle(def) - job.progress) or 0,
         }
-    elseif kind == "module" then
+    elseif kind == "module" and type(where) == "number" then
         local def = loadout:getModule(where)
         if not def then return nil end
         for _, row in ipairs(AbilitySystem:status(self.playerShip)) do
@@ -694,8 +696,8 @@ function Meridian:weaponMounts()
         local turret = mount and mount.component
         if turret then
             local def = loadout and loadout:getWeapon(mountId)
-            local ok, weapon = pcall(WeaponSystem.resolveWeapon, WeaponSystem, turret)
-            weapon = ok and weapon or nil
+            local ok, resolved = pcall(WeaponSystem.resolveWeapon, WeaponSystem, turret)
+            local weapon = ok and resolved or nil
             local cooldownMax = weapon and weapon.cooldown or 0
             local cooldown = turret.cooldown or 0
             local targetEntity = battery:getMountTarget(mountId)
@@ -811,7 +813,7 @@ function Meridian:useAction(index)
         return
     end
     local kind, where = ActionBar.parse(ref)
-    if kind == "mount" then
+    if kind == "mount" and type(where) == "string" then
         local loadout = self.playerShip and self.playerShip:isValid()
             and self.playerShip:get(ConstructComponents.Loadout)
         local def = loadout and loadout:getWeapon(where)

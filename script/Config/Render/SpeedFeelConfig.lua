@@ -24,18 +24,23 @@ Config.render.speedFeel = {
         flight     = 6,
         boost      = 16,
         travel     = 20,
-        boostKick  = 8,   -- a short push when boost starts
+        boostKick  = 8,   -- a push that swells in and dies away when boost starts
         travelKick = 14,  -- ... when the travel drive engages
         kickDecay  = 3.0, -- 1/s, how fast a kick dies away
-        smoothing  = 4.0, -- 1/s, how fast the offset follows the speed
+        spring     = 6.0, -- 1/s, the spring the offset follows the speed and
+                          -- kicks with: it eases in and out, never steps
+                          -- (lower is softer and slower)
     },
+    -- The boost key (all or nothing) eased in and out before it drives the
+    -- shake and aberration; 1/s, lower is softer
+    boostEase = { omega = 7.0 },
     -- Camera shake (CameraShake): steady rumble 0..1, kicks add trauma 0..1.
     -- The shake moves with the square of these.
     shake = {
         boostRumble  = 0.4,  -- while boosting
         chargeRumble = 0.45, -- at the end of the charge (grows with it)
         travelRumble = 0.25, -- while the travel drive is active
-        boostKick    = 0.35,
+        boostKick    = 0.35, -- rumble added by the boost kick (eased, not a trauma spike)
         travelKick   = 0.7,  -- when the drive engages
         dropKick     = 0.45, -- when it drops out
     },

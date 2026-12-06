@@ -66,6 +66,7 @@ local function starfield()
 end
 
 ---@return number seconds since a timestamp
+---@param stamp TimeStamp|nil
 local function since(stamp)
     return stamp and stamp:getElapsed() or 0
 end
@@ -111,6 +112,7 @@ LoadingScreen.inTask = false
 --- so the screen is drawn before the stage runs; elsewhere it only notes it.
 ---@param label string
 ---@param progress number
+---@async
 function LoadingScreen.stage(label, progress)
     local c = LoadingScreen.current
     if c and not c.finished then
@@ -130,6 +132,7 @@ end
 --- Safe no-op outside a loading coroutine.
 ---@param progress number|nil optional updated progress (0..0.97)
 ---@param label string|nil optional updated stage label
+---@async
 function LoadingScreen.tick(progress, label)
     local c = LoadingScreen.current
     if c and not c.finished then

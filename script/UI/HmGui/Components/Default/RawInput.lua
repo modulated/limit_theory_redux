@@ -1,47 +1,45 @@
-local RawInput = {}
-RawInput.__index = RawInput
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIRawInputFactory
+---@overload fun(args: UIRawInputConstructor): UIRawInput
+local RawInput = setmetatable({}, meta)
+RawInput.__index = RawInput
+
 ---@class UIRawInput: UIComponent
 ---@field widthInLayout number
 ---@field heightInLayout number
----@field render function renders the spacer
+---@field render fun(self: UIRawInput) draws the raw content
 
 ---@class UIRawInputConstructor
----@field widthInLayout number
----@field heightInLayout number
----@field fn function
+---@field widthInLayout? number|(fun(): number)
+---@field heightInLayout? number|(fun(): number)
+---@field fn fun() draws the raw HmGui content
 
----returns a spacer object
+---returns a raw-input component: it runs `fn` to draw
 ---@param args UIRawInputConstructor
----@return UIRawInput|nil
+---@return UIRawInput
 function RawInput.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "RawInput needs its arguments")
 
+    ---@class UIRawInput
     local newRawInput = {}
     newRawInput.state = UICore.ComponentState {
         widthInLayout = args.widthInLayout,
         heightInLayout = args.heightInLayout
     }
 
-    newRawInput.render = function(self)
-        args:fn()
+    newRawInput.render = function(_self)
+        args.fn()
     end
 
     return newRawInput
 end
 
-setmetatable(RawInput, meta)
-
 -- Add to global UIComponent table
----@type UIComponentSpacerConstructor
 UIComponent.RawInput = RawInput
 
 return RawInput

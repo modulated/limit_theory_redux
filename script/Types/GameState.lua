@@ -31,7 +31,6 @@ GameState.render = {
     fullscreenExclusive = Config.render.general.fullscreenExclusive,
     gameWindow          = nil,
     gameView            = nil,
-    uiCanvas            = nil,
     resX                = Config.render.window.defaultResX,
     resY                = Config.render.window.defaultResY,
     presentMode         = Config.render.general.presentMode,
@@ -87,6 +86,7 @@ GameState.ui = {
     overviewFilters                  = Config.ui.general.overviewFilters,
     overviewSort                     = Config.ui.general.overviewSort,
     overviewSortDescending           = Config.ui.general.overviewSortDescending,
+    overviewFilterOrder              = Config.ui.general.overviewFilterOrder,
     showIndicatorNames               = Config.ui.general.showIndicatorNames,
     hudShipPanel                     = Config.ui.general.hudShipPanel,
     hudPopupTime                     = Config.ui.general.hudPopupTime,
@@ -113,7 +113,6 @@ GameState.ui = {
 }
 
 GameState.player = {
-    humanPlayer          = nil,
     humanPlayerName      = "[Human Player Name]",
     humanPlayerShipName  = "[Human Player Ship Name]",
 

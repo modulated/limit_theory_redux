@@ -1,6 +1,8 @@
 -- Meridian domain controller: TargetingAndCombat
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
@@ -410,14 +412,14 @@ end
 ---@return string|nil text
 ---@return table|nil color
 function Meridian:targetReadout()
-    local target = self.target
-    if not target or not target:isValid() or not self.playerShip then return nil end
+    local target, ship = self.target, self.playerShip
+    if not target or not target:isValid() or not ship then return nil end
     local function place(entity)
         local rbCmp = entity:get(PhysicsComponents.RigidBody)
         local body = rbCmp and rbCmp:getRigidBody()
         return body and body:getPos(), body and body:getBoundingRadius() or 0
     end
-    local here = place(self.playerShip)
+    local here = place(ship)
     local there, radius = place(target)
     local parts = { (self.attacking and "ATTACKING  " or "TARGET  ") .. (self.targetName or "") }
     if here and there then

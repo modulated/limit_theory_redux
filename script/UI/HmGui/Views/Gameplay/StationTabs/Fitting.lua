@@ -27,6 +27,27 @@ end
 local KIND_COLOR = { weapon = C.AMBER, tool = C.ORE, module = C.CYAN }
 local KIND_LETTER = { weapon = "W", tool = "T", module = "M" }
 local SIZE_ORDER = { sm = 1, m = 2, l = 3, xl = 4 }
+local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+local TONE_COLOR = { good = C.GREEN, warn = C.RED, normal = C.TEXT }
+
+--- A fitting's attributes as label / value rows `width` wide (design px).
+local function attributeRows(fitting, width)
+    local attrs = fitting:attributes()
+    if #attrs == 0 then return end
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(px(width))
+    Gui:setSpacing(px(4))
+    for _, attr in ipairs(attrs) do
+        Gui:beginHorizontalContainer()
+        Gui:setFixedWidth(px(width))
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        cell(math.floor(width * 0.45), clip(attr.label, 24), F.BODY, 13, C.DIM)
+        cell(width - math.floor(width * 0.45), clip(attr.value, 30), F.MONO, 13,
+            TONE_COLOR[attr.tone] or C.TEXT, RIGHT)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+end
 
 function StationTabs.fitting(_station, W, H)
     local st = state.fitting
@@ -122,7 +143,7 @@ function StationTabs.fitting(_station, W, H)
         StationFrame.itemTwoLine(leftW - 32 - 32 - 60 - 24,
             row.fitting,
             kind == "module" and string.format("class %s  ·  %s", row.fitting.moduleClass or "S",
-                clip(row.fitting:describeEffects(), 26))
+                clip(row.fitting:describeEffects(), 34))
                 or string.format("%s mount", tostring(row.fitting.sizeClass or "any"):upper()),
             24)
         cell(60, "x" .. grouped(row.units), F.MONO, 14, C.SUB, RIGHT)
@@ -246,6 +267,7 @@ function StationTabs.fitting(_station, W, H)
                     F.MONO, 12, C.DIM)
                 Gui:endContainer()
                 Gui:endContainer()
+                if hover and s.fitted then ItemTooltip.hover(s.fitted) end
                 if hover and Input:mouse():isPressed(MouseControl.Left) then st.slot = s.id end
             end
             StationFrame.endPanel()
@@ -327,9 +349,10 @@ function StationTabs.fitting(_station, W, H)
             and (ShipFittingSystem.formatMountName(selected.mountId):upper()) or "MODULE"), F.BODY_SEMI, 12, C.AMBER)
         txt(f and clip(f.displayName, 28) or "Empty slot", F.HEAD, 22, C.TEXT)
         txt(f and (f.slot == "weapon" and string.format("%s mount%s", tostring(f.sizeClass or "any"):upper(),
-                f.tool and "  ·  tool" or "") or string.format("class %s  ·  %s", f.moduleClass or "S", f:describeEffects()))
+                f.tool and "  ·  tool" or "") or string.format("Class %s module", f.moduleClass or "S"))
             or (selected.kind == "mount" and string.format("Takes a %s gun or tool",
                 tostring(selected.size or "any"):upper()) or "Takes a module"), F.MONO, 13, C.SUB)
+        if f then attributeRows(f, rightW - 40) end
         StationFrame.para(rightW - 40, f and (f.description or "") or
             "Pick a part from the hangar on the left to fit it here.", 14, C.SUB)
         Gui:beginHorizontalContainer()

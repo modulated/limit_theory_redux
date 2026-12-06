@@ -49,7 +49,7 @@ end
 
 ---@class StationGenConfig
 ---@field archetype string|nil "tradeHub"|"refinery"|"shipyard"|"outpost"|"hideout"
----@field material Material|nil
+---@field material MaterialInstance|nil
 ---@field paintColor table|nil
 ---@field position Position|nil
 ---@field scale number|nil

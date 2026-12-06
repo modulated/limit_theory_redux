@@ -6,8 +6,9 @@ local renderChildren, widget = Common.renderChildren, Common.widget
 ---The sidebar: full window height at the left edge. Its contents are placed
 ---relative to its left edge and to the top of the design area.
 ---@param args { contents: table|function }
+---@return MenuWidget
 local function Sidebar(args)
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         Gui:beginStackContainer()
         Gui:setPosition(MenuStyle.SIDEBAR_X, 0)
         Gui:setFixedWidth(MenuStyle.SIDEBAR_WIDTH)

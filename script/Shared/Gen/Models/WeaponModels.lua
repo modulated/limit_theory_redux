@@ -388,7 +388,7 @@ local TOOL_PAINT = {
 }
 
 --- Classify a WeaponDefinition (or mounted tool kind) into a turret archetype key.
----@param weapon table|nil WeaponDefinition
+---@param weapon WeaponDefinition|nil
 ---@param toolKind string|nil "mining"|"salvage"|"scoop"|"collector"
 ---@return string archetype, boolean isMk2, table glowRGB, table|nil hullPaint
 function WeaponModels.classify(weapon, toolKind)

@@ -13,7 +13,7 @@
 --- (hostiles, positions, the system's places, an RNG).
 ---@class NpcAction
 ---@field [string] any
-local Action = Class("NpcAction", function(self) end)
+local Action = Class("NpcAction")
 
 function Action:getName() return "Busy" end
 function Action:onStart(_npc, _ctx) end

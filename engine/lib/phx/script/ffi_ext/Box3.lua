@@ -1,6 +1,4 @@
-local libphx = require('libphx').lib
-
-local function defineBox3(box3, mt)
+local function defineBox3(_box3, mt)
     function mt.__tostring(b)
         return format(
             '[(%.2f, %.2f, %.2f) -> (%.2f, %.2f, %.2f)]',

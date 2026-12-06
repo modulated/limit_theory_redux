@@ -552,6 +552,9 @@ local FIRE_MODE_NAMES = {
 --- planets and moons, stations, the player's ship. Only those that could be
 --- near a candidate spot.
 ---@return table[] { x, y, z, r }
+---@param game Meridian
+---@param center Position
+---@param reach number how far from `center` to look
 local function collectObstacles(game, center, reach)
     local obstacles = {}
     local function consider(x, y, z, r)
@@ -613,8 +616,10 @@ end
 --- Where the capital goes: a free spot a few kilometres from the player's
 --- ship, ahead of it if possible (the ship starts next to the belt rocks).
 ---@return Position
+---@param game Meridian
 local function findAnchor(game)
-    local shipBodyComponent = game.playerShip:get(PhysicsComponents.RigidBody)
+    local playerShip = assert(game.playerShip, "the testbed starts with the player's ship")
+    local shipBodyComponent = assert(playerShip:get(PhysicsComponents.RigidBody), "a ship has a rigid body")
     local ship = shipBodyComponent:getPos()
     local forward = shipBodyComponent:getForward()
     local farthest = ANCHOR_DISTANCES[#ANCHOR_DISTANCES]

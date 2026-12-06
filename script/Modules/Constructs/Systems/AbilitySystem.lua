@@ -28,9 +28,11 @@ function AbilitySystem:reset()
     self.state = {}
 end
 
+--- An ability's timers, made on first use.
+---@private
 ---@param key string
----@return table
-local function slot(self, key)
+---@return { timer: number, active: number }
+function AbilitySystem:slot(key)
     local entry = self.state[key]
     if not entry then
         entry = { timer = 0, active = 0 }
@@ -113,7 +115,7 @@ function AbilitySystem:trigger(ship, abilityKey, game)
     local fitting = loadout and loadout:findAbility(abilityKey)
     if not fitting then return false, "nothing fitted for that" end
 
-    local entry = slot(self, abilityKey)
+    local entry = self:slot(abilityKey)
     if entry.timer > 0 then
         return false, string.format("%s: %.0fs", fitting.displayName, entry.timer)
     end

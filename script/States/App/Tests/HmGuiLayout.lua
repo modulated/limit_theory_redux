@@ -19,12 +19,18 @@ local function label(text, size)
 end
 
 --- A Container sample: a blue box with its options as the label.
-local function box(text, args)
-    args.color = { background = boxColor }
-    args.childrenAlign = { AlignHorizontal.Center, AlignVertical.Center }
-    args.padding = { 10, 4 }
-    args.contents = { label(text) }
-    return UIComponent.Container(args)
+---@param text string
+---@param size { width?: number|string, height?: number|string }
+---@return UIComponentContainer
+local function box(text, size)
+    return UIComponent.Container {
+        width = size.width,
+        height = size.height,
+        color = { background = boxColor },
+        childrenAlign = { AlignHorizontal.Center, AlignVertical.Center },
+        padding = { 10, 4 },
+        contents = { label(text) },
+    }
 end
 
 function Test:onInit()

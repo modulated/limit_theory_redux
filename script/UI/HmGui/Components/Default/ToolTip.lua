@@ -1,11 +1,13 @@
-local ToolTip = {}
-ToolTip.__index = ToolTip
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
+
+---@class UIComponentToolTipFactory
+---@overload fun(args: UIComponentToolTipConstructor): UIComponentToolTip
+local ToolTip = setmetatable({}, meta)
+ToolTip.__index = ToolTip
 
 -- Where the tool tip opens: this far right of and below the cursor.
 local CURSOR_OFFSET_X, CURSOR_OFFSET_Y = 15, 20
@@ -18,23 +20,23 @@ local FLIPPED_GAP = 4
 ---@field font string
 ---@field size number
 ---@field color Color
----@field padding { paddingX: number, paddingY: number }
+---@field padding { [1]: number, [2]: number }
 ---@field backgroundColor Color
 ---@field borderWidth number
 ---@field borderColor Color
 ---@field render fun(self: UIComponentToolTip) renders the text
 
 ---@class UIComponentToolTipConstructor
----@field visible boolean
----@field text string
----@field font string
----@field size number
----@field color Color
----@field padding { paddingX: number, paddingY: number }|nil
----@field backgroundColor Color
----@field borderWidth number
----@field borderColor Color
----@field align table<AlignHorizontal, AlignVertical>
+---@field visible? boolean|(fun(): boolean)
+---@field text? string|(fun(): string)
+---@field font? string|(fun(): string)
+---@field size? number|(fun(): number)
+---@field color? Color|(fun(): Color)
+---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
+---@field backgroundColor? Color|(fun(): Color)
+---@field borderWidth? number|(fun(): number)
+---@field borderColor? Color|(fun(): Color)
+---@field align? UIAlign|(fun(): UIAlign)
 
 -- Shows a tool tip message in a separate layout if mouse is hovering over previous element.
 -- The text may have several lines separated by "\n". The tool tip stays inside the window.
@@ -43,12 +45,11 @@ local FLIPPED_GAP = 4
 -- and then call its render function after element for wich you want to show a tool tip,
 -- in case of Button that its outer container.
 ---@param args UIComponentToolTipConstructor
----@return UIComponentToolTip|nil
+---@return UIComponentToolTip
 function ToolTip.new(_, args)
-    if not args then
-        return
-    end
+    assert(args, "ToolTip needs its arguments")
 
+    ---@class UIComponentToolTip
     local newToolTip = {}
     newToolTip.state = UICore.ComponentState {
         visible = args.visible,
@@ -124,10 +125,7 @@ function ToolTip.new(_, args)
     return newToolTip
 end
 
-setmetatable(ToolTip, meta)
-
 -- Add to global UIComponent table
----@type UIComponentToolTipConstructor
 UIComponent.ToolTip = ToolTip
 
 return ToolTip

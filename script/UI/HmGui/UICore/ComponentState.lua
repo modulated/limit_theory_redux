@@ -1,30 +1,42 @@
-local ComponentState = {}
-ComponentState.__index = ComponentState
-
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
     end
 }
 
+---@class UIComponentStateFactory
+---@overload fun(args: UIComponentStateConstructor): UIComponentState
+local ComponentState = setmetatable({}, meta)
+ComponentState.__index = ComponentState
+
+--- Where a widget sits in its parent: `{ AlignHorizontal.X, AlignVertical.Y }`
+---@alias UIAlign { [1]: AlignHorizontal, [2]: AlignVertical }
+
+--- A widget size: anything with `x` and `y` in pixels
+---@alias UISize ResponsiveSize|Vec2f
+
+--- Every constructor argument, wrapped as a getter: a value is returned as is,
+--- a function is called (so a component can take live values).
 ---@class UIComponentState
----@field visible boolean
+---@field visible fun(): boolean
+---@field [string] fun(...): any
+
 ---@class UIComponentStateConstructor
----@field visible boolean|nil
+---@field visible? boolean|(fun(): boolean)
+---@field [string] any
 
 ---returns a text object
 ---@param args UIComponentStateConstructor
----@return UIComponentState|nil
+---@return UIComponentState
 function ComponentState:new(args)
-    if not args then
-        return
-    end
+    assert(args, "ComponentState needs its arguments")
 
     -- visible is available on everywhere
     if args.visible == nil then
         args.visible = true
     end
 
+    ---@class UIComponentState
     local newState = {}
     for index, arg in pairs(args) do
         newState[index] = function(...)
@@ -39,10 +51,7 @@ function ComponentState:new(args)
     return newState
 end
 
-setmetatable(ComponentState, meta)
-
 -- Add to global UIComponent table
----@type UIComponentStateConstructor
 UICore.ComponentState = ComponentState
 
 return ComponentState

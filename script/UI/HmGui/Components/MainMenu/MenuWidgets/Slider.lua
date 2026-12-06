@@ -7,6 +7,7 @@ local makeToolTip, widget = Common.makeToolTip, Common.widget
 ---A slider with its label above and its value to the right of the bar. Drag
 ---anywhere on the bar; the value snaps to `increment`.
 ---@param args { x: number, y: number, label: string, min: number, max: number, increment: number|nil, get: function, set: function, format: function|nil, toolTip: string|function|nil }
+---@return MenuWidget
 local function Slider(args)
     local toolTip = makeToolTip(args.toolTip)
     local BAR_W, BAR_H = 372, 36
@@ -16,7 +17,7 @@ local function Slider(args)
         text = function() return format(args.get()) end }
     local dragging = false
 
-    return widget(function(self, ctx)
+    return widget(function(_self, ctx)
         local s = ctx.s
         local range = args.max - args.min
         label:render(ctx)

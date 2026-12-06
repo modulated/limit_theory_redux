@@ -91,6 +91,7 @@ end
 ---A font at a design size (HmGui draws it at the UI scale).
 ---@param kind "light"|"regular"|"medium"
 ---@param size number design pixels
+---@return Font
 function MenuStyle.fontOf(kind, size)
     return Cache.Font(MenuStyle.font[kind] or MenuStyle.font.light, math.floor(size + 0.5))
 end

@@ -6,7 +6,7 @@ local Component = require("Core.ECS.Component")
 ---@field damage number
 ---@field remainingLifetime number
 ---@field guidance table|nil
----@field targetBody RigidBody|table|nil
+---@field targetBody RigidBody|nil
 ---@field targetEntity Entity|nil
 ---@field visual table
 ---@field dissipationDuration number
@@ -22,7 +22,7 @@ local ProjectileComponent = Subclass("ProjectileComponent", Component, function(
     ---@cast damage number
     ---@cast lifetime number
     ---@cast guidance table|nil
-    ---@cast targetBody RigidBody|table|nil
+    ---@cast targetBody RigidBody|nil
     ---@cast targetEntity Entity|nil
     ---@cast visual table|nil
     self:setComponentName("Projectile")

@@ -1,6 +1,6 @@
 local libphx = require('libphx').lib
 
-function onDef_Input(t, mt)
+function onDef_Input(t, _mt)
     t.GetMouseDelta    = function()
         local v = Vec2i()
         libphx.Input_GetMouseDelta(v)

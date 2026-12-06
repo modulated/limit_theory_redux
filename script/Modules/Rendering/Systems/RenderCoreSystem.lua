@@ -46,6 +46,10 @@ local MOTION_ABERRATION_SPLIT = 0.016 -- red/blue split, share of the distance f
 ---@field frameCounter integer|nil
 ---@field resX integer
 ---@field resY integer
+---@field ssResX integer
+---@field ssResY integer
+---@field dsResX integer
+---@field dsResY integer
 ---@overload fun(self): RenderCoreSystem
 ---@overload fun(): RenderCoreSystem
 local RenderCoreSystem = Class("RenderCoreSystem", function(self)
@@ -119,11 +123,8 @@ function RenderCoreSystem:registerVars()
 
     local win            = Window:size()
     self.resX, self.resY = math.floor(win.x), math.floor(win.y)
-    local ssRate         = self:fittingSuperSampleRate(self.resX, self.resY)
-    self.ssResX          = self.resX * ssRate
-    self.ssResY          = self.resY * ssRate
-    self.dsResX          = self.resX / self.settings.downSampleRate
-    self.dsResY          = self.resY / self.settings.downSampleRate
+    self.ssResX, self.ssResY, self.dsResX, self.dsResY =
+        self:bufferSizes(self.resX, self.resY, self:fittingSuperSampleRate(self.resX, self.resY))
 
     self.ds              = 4  -- downsample factor for bloom (matches old pipeline)
 
@@ -159,7 +160,26 @@ function RenderCoreSystem:getCullStats()
     return self.cullStats
 end
 
+--- The scene buffers' sizes in whole texels for a window of `rx` x `ry`: the
+--- supersampled ones, and the downsampled ones for bloom. A rate that does not
+--- divide the window evenly (a 1.5x supersample, a 1366 / 4 downsample) would
+--- otherwise hand the engine a fraction, which it truncates while the passes'
+--- viewports kept the fraction.
+---@param rx integer
+---@param ry integer
+---@param ssRate number
+---@return integer ssx, integer ssy, integer dsx, integer dsy
+function RenderCoreSystem:bufferSizes(rx, ry, ssRate)
+    local ds = self.settings.downSampleRate
+    return math.floor(rx * ssRate), math.floor(ry * ssRate),
+        math.max(1, math.floor(rx / ds)), math.max(1, math.floor(ry / ds))
+end
+
 function RenderCoreSystem:initializeBuffers()
+    ---@param x integer
+    ---@param y integer
+    ---@param fmt TexFormat
+    ---@return Tex2D
     local function create(x, y, fmt)
         local t = Tex2D.Create(x, y, fmt, { mips = true })
         -- A depth buffer has nothing to clear here (the opaque pass clears it).
@@ -185,6 +205,8 @@ function RenderCoreSystem:registerPasses()
     -- scene draw brings its pipeline (see `Render.Pipelines` for the state of
     -- each pass), so a pass is only its attachments and load ops.
     ---@param clear { color: number[]|nil, depth: number|nil }|nil nil keeps the contents (LoadOp.Load)
+    ---@param name RenderingPassName
+    ---@param bufs BufferName[] the buffers it draws to, in order
     local function pass(name, bufs, clear)
         self.passes[name] = { name = tostring(name), bufferOrder = bufs, clear = clear or {}, descs = {} }
     end
@@ -435,8 +457,7 @@ function RenderCoreSystem:handleResize()
     local win = Window:size()
     local rx, ry = math.floor(win.x), math.floor(win.y)
     local ssRate = self:fittingSuperSampleRate(rx, ry)
-    local ssx = rx * ssRate
-    local dsx = rx / self.settings.downSampleRate
+    local ssx, ssy, dsx, dsy = self:bufferSizes(rx, ry, ssRate)
 
     if self.resX ~= rx or self.resY ~= ry or self.ssResX ~= ssx then
         if ssRate ~= GameState.render.superSampleRate then
@@ -444,8 +465,8 @@ function RenderCoreSystem:handleResize()
                 GameState.render.superSampleRate, rx, ry, MAX_TEXTURE_DIMENSION, ssRate)
         end
         self.resX, self.resY = rx, ry
-        self.ssResX, self.ssResY = ssx, ry * ssRate
-        self.dsResX, self.dsResY = dsx, ry / self.settings.downSampleRate
+        self.ssResX, self.ssResY = ssx, ssy
+        self.dsResX, self.dsResY = dsx, dsy
         self:initializeBuffers()
     end
 
@@ -1203,6 +1224,7 @@ function RenderCoreSystem:getFPS()
 end
 
 ---@param inMs boolean
+---@return number
 function RenderCoreSystem:getFrameTime(inMs)
     if inMs then
         return self.currentFrameTime * 1000
@@ -1212,6 +1234,7 @@ function RenderCoreSystem:getFrameTime(inMs)
 end
 
 ---@param inMs boolean
+---@return number
 function RenderCoreSystem:getSmoothFrameTime(inMs)
     if inMs then
         return self.smoothFrameTime * 1000

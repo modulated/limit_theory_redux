@@ -1,5 +1,3 @@
-local libphx = require('libphx').lib
-
 function onDef_Color_t(t, mt)
     local Color = t
 
@@ -8,10 +6,11 @@ function onDef_Color_t(t, mt)
     end
 
     mt.__index.desaturate = function(self, amount)
+        -- Each channel `amount` of the way to the grey of the same brightness
         local x = (self.r + self.g + self.b) / 3.0
-        self.r = Lerp(self.r, x, amount)
-        self.g = Lerp(self.g, x, amount)
-        self.b = Lerp(self.b, x, amount)
+        self.r = self.r + (x - self.r) * amount
+        self.g = self.g + (x - self.g) * amount
+        self.b = self.b + (x - self.b) * amount
     end
 
     mt.__index.lerp = function(self, target, t)
@@ -42,7 +41,7 @@ local function hueComponent(p, q, t)
     return p;
 end
 
-function onDef_Color(t, mt)
+function onDef_Color(t, _mt)
     t.FromHSL = function(h, s, l)
         local q
         if l < 0.5 then

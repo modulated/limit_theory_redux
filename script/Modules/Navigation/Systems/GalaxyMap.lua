@@ -87,6 +87,8 @@ end
 ---@param state table
 ---@param system GalaxySystem
 ---@return number x, number y screen position
+---@param cx number the map's centre on screen
+---@param cy number
 local function toScreen(state, system, cx, cy)
     local p = system.position
     return cx + (p.x - state.centerX + state.panX) * state.zoom,

@@ -180,8 +180,8 @@ Control.Shift  = function()
         Control.Key(Button.KeyboardShiftRight))
 end
 
-Control.MouseX = Subclass("MouseX", ControlT, function(self) end)
-Control.MouseY = Subclass("MouseY", ControlT, function(self) end)
+Control.MouseX = Subclass("MouseX", ControlT)
+Control.MouseY = Subclass("MouseY", ControlT)
 
 function Control.MouseX:getRaw()
     local c = Camera.get()
@@ -199,8 +199,8 @@ end
 TODO:   Really a delta. Unify with MouseX/Y + think about out how 'mouse
         relative to center' best fits into this architecture.
 --]]
-Control.MouseDX = Subclass("MouseDX", ControlT, function(self) end)
-Control.MouseDY = Subclass("MouseDY", ControlT, function(self) end)
+Control.MouseDX = Subclass("MouseDX", ControlT)
+Control.MouseDY = Subclass("MouseDY", ControlT)
 
 function Control.MouseDX:getRaw()
     local md = Input:mouse():delta()
@@ -220,7 +220,7 @@ function Control.MouseButton:getRaw()
     return Input:getValue(self.button)
 end
 
-Control.MouseWheel = Subclass("MouseWheel", ControlT, function(self) end)
+Control.MouseWheel = Subclass("MouseWheel", ControlT)
 
 --[[
 TODO:   Unlike other signals, this won't be clamped to [-1, 1]. Problem?
@@ -231,7 +231,7 @@ function Control.MouseWheel:getRaw()
     return Input:getValue(Button.MouseScrollY)
 end
 
-Control.Null = Subclass("Null", ControlT, function(self) end)
+Control.Null = Subclass("Null", ControlT)
 
 function Control.Null:getRaw()
     return 0

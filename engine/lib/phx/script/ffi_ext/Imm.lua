@@ -3,7 +3,7 @@ local libphx = require('libphx').lib
 -- The immediate batcher draws into the open render pass of the current
 -- Renderer (see doc/engine/render-api-v2.md, section 3d); inject the global
 -- `Renderer` set by SetEngine so call sites don't pass it.
-function onDef_Imm(t, mt)
+function onDef_Imm(t, _mt)
     t.Rect = function(x, y, w, h, color)
         libphx.Imm_Rect(Renderer, x, y, w, h, color)
     end

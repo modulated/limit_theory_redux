@@ -1,6 +1,4 @@
-local libphx = require('libphx').lib
-
-function onDef_Ray_t(t, mt)
+function onDef_Ray_t(_t, mt)
     mt.__index.getPoint     = function(self, t)
         return Position(
             self.px + t * self.dirx,

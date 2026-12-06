@@ -49,6 +49,8 @@ end
 
 --- One series, oldest first, and the time of its last sample.
 ---@return table|nil samples, number|nil at
+---@param key string the station
+---@param itemId integer
 function PriceHistory:get(key, itemId)
     local s = self.series[key] and self.series[key][itemId]
     if not s or #s == 0 then return nil end

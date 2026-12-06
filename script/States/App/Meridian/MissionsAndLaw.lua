@@ -1,6 +1,8 @@
 -- Meridian domain controller: MissionsAndLaw
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@param Meridian Meridian
+---@param D MeridianDeps
 return function(Meridian, D)
     local ShipVoice = D.ShipVoice
     local CoreComponents = D.CoreComponents
@@ -133,7 +135,7 @@ end
 --- An escort contract's trader, launched from the station that posted it,
 --- bound for its destination (Actions.Convoy, paced by updateEscorts).
 ---@param offer table the contract
----@param dock table the station's dock place
+---@param dock StationDock the station's dock
 ---@return table|nil record
 function Meridian:spawnConvoy(offer, dock)
     if not self.npcs or not self.npcs.places then return nil end
@@ -457,7 +459,7 @@ end
 --- A dangerous system's pirate hideout (Config.game.hideouts): one of its
 --- stations, picked from the system's seed, so it is the same one every
 --- visit. It passes for an ordinary station until revealed.
----@param docks table[] this system's stations' docks
+---@param docks StationDock[] this system's stations' docks
 function Meridian:markHideout(docks)
     if not self:systemHasHideout(#docks) then return end
     local dock = docks[#docks]
@@ -470,7 +472,7 @@ function Meridian:markHideout(docks)
 end
 
 --- A hideout found out: named for what it is, from now on.
----@param dock table
+---@param dock StationDock
 ---@param quiet boolean|nil
 function Meridian:revealHideout(dock, quiet)
     self.revealedHideouts = self.revealedHideouts or {}
