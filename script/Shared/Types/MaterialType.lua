@@ -12,11 +12,14 @@ local Pipelines = require("Render.Pipelines")
 ---@field depthTest boolean|nil    default: that of the scene pass of the bucket
 ---@field depthWrite boolean|nil   default: that of the scene pass of the bucket
 
+--- A value for a `MaterialParams` field: a scalar, or a vector for a `vecN`.
+---@alias MaterialParamValue number|boolean|Vec2f|Vec3f|Vec4f
+
 ---@class MaterialTypeConstructor
 ---@field name string
 ---@field shader string[]                          { vertex, fragment } shader names for `Cache.Shader`
 ---@field state MaterialTypeState
----@field defaults table<string, any>|nil          `MaterialParams` fields every instance starts with
+---@field defaults table<string, MaterialParamValue>|nil `MaterialParams` fields every instance starts with
 ---@field textures table<string, MaterialTextureSpec>|nil
 ---@field perDraw fun(entity: Entity, user: ffi.cdata*)|nil
 ---                  fills `drawUser` (a `Vec4f[7]`) of each drawn mesh; called for the meshes that survive culling
@@ -25,7 +28,7 @@ local Pipelines = require("Render.Pipelines")
 ---@field name string
 ---@field shader Shader
 ---@field state MaterialTypeState  with the scene-pass defaults filled in
----@field defaults table<string, any>
+---@field defaults table<string, MaterialParamValue>
 ---@field textures table<string, MaterialTextureSpec>
 ---@field perDraw fun(entity: Entity, user: ffi.cdata*)|nil
 ---@field paramsType ffi.ctype*|nil  the LuaJIT type of the shader's `MaterialParams` block (see `regenerate`)

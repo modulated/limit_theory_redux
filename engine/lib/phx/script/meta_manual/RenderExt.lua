@@ -30,7 +30,7 @@
 ---@field public setScissor fun(self: RenderPass, x: number, y: number, width: number, height: number)
 ---@field public clearScissor fun(self: RenderPass)
 ---@field public setUiTransform fun(self: RenderPass, transform: Matrix)
----@field public alloc fun(self: RenderPass, T: ffi.ctype*): any
+---@field public alloc fun(self: RenderPass, T: ffi.ctype*): any a `T` for this draw's uniforms: its fields are the shader's (reflected at run time, so not typed here)
 
 --------------------------------------------------------------------------------
 -- Shader (ffi_ext/Shader.lua)

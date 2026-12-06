@@ -11,6 +11,9 @@ local SensorTuning = {}
 
 local LOG_STEPS = 10 -- steps per factor of ten on a log dial
 
+--- A dial's setting: a number, or on/off for a toggle.
+---@alias SensorDialValue number|boolean
+
 ---@class SensorDialSpec
 ---@field key string the dial's key in `SensorDials`
 ---@field name string
@@ -19,7 +22,7 @@ local LOG_STEPS = 10 -- steps per factor of ten on a log dial
 ---@field log boolean|nil steps multiply instead of add
 ---@field step number|nil the step of a dial that adds
 ---@field toggle boolean|nil on or off
----@field format fun(value: any): string
+---@field format fun(value: SensorDialValue): string
 
 --- The dials, in the panel's order.
 ---@type SensorDialSpec[]
@@ -52,9 +55,9 @@ end
 --- A dial's value one step up (`direction` 1) or down (-1), within its range;
 --- a toggle flips.
 ---@param spec SensorDialSpec
----@param value any
+---@param value SensorDialValue
 ---@param direction integer
----@return any
+---@return SensorDialValue
 function SensorTuning.step(spec, value, direction)
     if spec.toggle then return not value end
     local lo, hi = range(spec)
@@ -66,7 +69,7 @@ end
 
 --- Where a value sits along its dial's slider, 0 to 1 (a toggle: 0 or 1).
 ---@param spec SensorDialSpec
----@param value any
+---@param value SensorDialValue
 ---@return number
 function SensorTuning.position(spec, value)
     if spec.toggle then return value and 1 or 0 end

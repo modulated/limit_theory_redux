@@ -190,14 +190,10 @@ local function newShape(args, draw)
     return shape
 end
 
----@return any
 ---@param draw function draws the shape
+---@return fun(args: table): UIComponentShape|nil
 local function component(draw)
-    return setmetatable({}, {
-        __call = function(_, args)
-            return newShape(args, draw)
-        end
-    })
+    return function(args) return newShape(args, draw) end
 end
 
 ---@type fun(args: UIComponentBandConstructor): UIComponentShape|nil

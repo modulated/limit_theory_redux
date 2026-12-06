@@ -3,7 +3,6 @@
 ---@field threshold number
 ---@field paused boolean
 ---@field maxDeltaClamp number|nil
----@field data table<string, any>
 ---@field autoReset boolean
 
 ---@class DeltaTimer
@@ -23,7 +22,6 @@ function DeltaTimer:_get(key)
             threshold     = 0,
             paused        = false,
             maxDeltaClamp = nil,
-            data          = {},
             autoReset     = true,
         }
         self._timers[key] = e
@@ -111,16 +109,6 @@ function DeltaTimer:getFactor(key)
     local e = self._timers[key]; return e and math.min(1, e.totalDt / e.threshold) or 0
 end
 function DeltaTimer:has(key) return self._timers[key] ~= nil end
-
-function DeltaTimer:set(key, k, v)
-    local e = self:_get(key); e.data[k] = v
-end
-function DeltaTimer:get(key, k, d)
-    local e = self._timers[key]; return e and e.data[k] or d
-end
-function DeltaTimer:clearData(key)
-    local e = self._timers[key]; if e then e.data = {} end
-end
 
 function DeltaTimer:__tostring()
     local lines = { "DeltaTimer {" }

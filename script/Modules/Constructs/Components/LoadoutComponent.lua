@@ -8,8 +8,8 @@ local Fittings = require("Shared.Registries.Fittings")
 --- that a weapon fits the mount, and working the stats out of the fit are
 --- `Modules/Constructs/Systems/ShipFittingSystem.lua`.
 ---@class LoadoutComponent: Component
----@field weapons table<string, any>
----@field modules table<integer, any>
+---@field weapons table<string, integer> mount id -> fitting id
+---@field modules table<integer, integer> slot -> fitting id
 ---@field moduleSlots integer
 ---@field stats table
 ---@field base table|nil
