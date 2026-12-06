@@ -307,7 +307,7 @@ function TargetsPanel.render()
 
     if action == "x" and actionEntry then
         game:releaseTarget(actionEntry.entity)
-    elseif action == "card" then
+    elseif action == "card" and actionEntry then
         game:activateTarget(actionEntry)
     elseif action == "menu" and actionEntry then
         local pos = Input:mouse():position()

@@ -1,9 +1,12 @@
 -- Meridian domain controller: TargetingAndCombat
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -287,6 +290,7 @@ end
 --- attack and keeps the lock.
 function Meridian:askHostilityConfirmation()
     local faction, name = self.targetFaction, self.targetName or "the target"
+    if not faction then return end
     local factionName = Factions.name(faction)
     -- The stations belong to one faction (Config.game.docking.owner): only
     -- turning that one closes them

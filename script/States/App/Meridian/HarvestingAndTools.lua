@@ -1,9 +1,12 @@
 -- Meridian domain controller: HarvestingAndTools
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -210,7 +213,7 @@ end
 
 --- The mining laser, on or off (its action bar slot). It mines the targeted
 --- rock, or the nearest in reach (which it then targets).
----@param mountId string
+---@param mountId string|nil the laser's mount (nil: the first mining laser)
 function Meridian:toggleMining(mountId)
     if self.miningJob then
         self:stopMining("Mining stopped.")
@@ -723,7 +726,7 @@ function Meridian:weaponMounts()
             local WeaponClassData = require("Shared.Data.WeaponClassData")
             local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
             local profile = weapon and WeaponClassData.forWeapon(weapon) or nil
-            local evalTarget = targetEntity or (self.target and self.target.entity)
+            local evalTarget = targetEntity or self.target
             local rangeBand, hitPct
             if evalTarget and evalTarget:isValid() and self.playerShip and self.playerShip:isValid() then
                 local shipPos = self:shipPosition()
@@ -826,7 +829,7 @@ function Meridian:useAction(index)
         else
             self:toggleMining(where)
         end
-    elseif kind == "module" then
+    elseif kind == "module" and type(where) == "number" then
         self:fireModule(where)
     end
 end

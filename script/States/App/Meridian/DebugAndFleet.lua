@@ -1,9 +1,12 @@
 -- Meridian domain controller: DebugAndFleet
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local CoreComponentsAll = D.CoreComponentsAll
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -141,7 +144,7 @@ function Meridian:processShipChange()
     PlayerFleet:record(self.playerShip)
     local previous = PlayerFleet:active()
 
-    local ship = pending.ship
+    local ship = pending.ship ---@type PlayerShip|nil
     if pending.hull then
         -- A hull out of the hangar becomes a ship of the player's
         if not hangar or hangar:count(pending.hull.itemId) < 1 then
@@ -159,6 +162,7 @@ function Meridian:processShipChange()
             return false
         end
     end
+    if not ship then return false end
 
     local ok, reason = PlayerFleet:setActive(ship, dock.key)
     if not ok then

@@ -1,3 +1,4 @@
+---@class GenTex2DState : Application
 local GenTex2D = require('States.Application')
 
 -- Pure-Lua helper; `Gen` is the global of the Legacy generator namespace, which this state does not load.
@@ -52,11 +53,8 @@ local light = Color(0.8, 0.8, 0.8, 1)
 local dark = Color(0.5, 0.5, 0.5, 1)
 
 function GenTex2D:onGenerate()
-    do -- Free old texture
-        if self.texture ~= nil then
-            self.texture:free()
-            self.texture = nil
-        end
+    do -- Let the old texture go (the GC frees an engine object)
+        self.texture = nil
     end
 
     do -- Generate new texture

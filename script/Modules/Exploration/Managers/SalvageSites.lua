@@ -28,6 +28,23 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---   * Cargo Caches float among the debris and unlock automatically when the
 ---     player holds position within `cacheScanRange` for `cacheScanTime` seconds.
 ---   * Higher-tier sites may be guarded by pirate scavengers.
+--- One wreck at a salvage site: stripped a charge at a time with a
+--- Salvager Beam.
+---@class SalvageHulk
+---@field index integer its place in the site's list
+---@field seed integer
+---@field offset { x: number, y: number, z: number } from the site's centre
+---@field pos { x: number, y: number, z: number } in the system
+---@field scale number
+---@field maxCharges integer
+---@field charges integer what is left to strip
+---@field tumbleAxis { x: number, y: number, z: number }
+---@field tumbleSpeed number radians a second
+---@field tumbleAngle number
+---@field entity Entity|nil while streamed in
+---@field body RigidBody|nil while streamed in
+---@field inWorld boolean
+
 ---@class SalvageSites
 local SalvageSites = {
     ---@type table[] sites in the current star system
@@ -283,7 +300,7 @@ function SalvageSites:enterSystem(game)
 
         local hulkCount = rng:getInt(archCfg.hulks[1], archCfg.hulks[2])
         local cacheCount = rng:getInt(archCfg.caches[1], archCfg.caches[2])
-        local hulks = {}
+        local hulks = {} ---@type SalvageHulk[]
         for h = 1, hulkCount do
             local ang = (h / hulkCount) * math.pi * 2 + rng:getUniform() * 0.8
             local dist = (h == 1 and archetype == "abandoned_station") and 0

@@ -68,11 +68,11 @@ local SystemOverview = {
 ---@field color table|nil { r, g, b } for the name, where it has one (ships: faction)
 ---@field hostile boolean|nil a ship whose faction is hostile to the player
 ---@field faction string|nil a ship's faction
----@field dock table|nil for a station: its dock record
+---@field dock StationDock|nil for a station: its dock record
 ---@field gate JumpGatePlacement|nil for a gate
----@field signature any
----@field salvageHulk any
----@field anomaly any
+---@field signature boolean|nil an unresolved sensor signal, not a known object
+---@field salvageHulk SalvageHulk|nil for a wreck
+---@field anomaly UnstableAnomaly|nil for a wormhole
 
 --- The order the categories are offered in.
 SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid", "salvage", "resource" }

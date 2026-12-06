@@ -4,6 +4,7 @@
 --- curved speed tape of `HmGuiShapes` (25 wedges) next to the same tape built
 --- from 5 strokes.
 --- Run: `./bin/ltr.exe HmGuiStrokes` (capture with MERIDIAN_CAPTURE).
+---@class HmGuiStrokesState : Application
 local Test = require('States.Application')
 
 function Test:getTitle() return 'HmGui Strokes' end

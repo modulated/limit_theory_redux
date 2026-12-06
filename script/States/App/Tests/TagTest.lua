@@ -1,3 +1,4 @@
+---@class TagTestState : Application
 local TagTest = require('States.Application')
 local Tags = require("Shared.Registries.Tags")
 local TagComponent = require("Modules.Core.Components").Tag

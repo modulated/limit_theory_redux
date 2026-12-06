@@ -11,8 +11,13 @@
 --- `npc` is NpcSystem's record of the ship (entity, body, pilot, faction);
 --- `ctx` is NpcSystem itself: what the pilot can see and where it can go
 --- (hostiles, positions, the system's places, an RNG).
+--- A place in the system, as the pilots use it.
+---@alias NpcPoint { x: number, y: number, z: number }
+
+--- Where an action goes: a place, or a ship (an Entity) to follow.
+---@alias NpcTarget Entity|NpcPoint
+
 ---@class NpcAction
----@field [string] any
 local Action = Class("NpcAction")
 
 function Action:getName() return "Busy" end

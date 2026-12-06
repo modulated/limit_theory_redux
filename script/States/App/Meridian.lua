@@ -40,6 +40,10 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public attacking boolean|nil
 ---@field public lookingAt Entity|nil
 ---@field public afterInit fun(self: Meridian)|nil a test state's own set-up, run at the end of onInit
+---@field public autostartScenario Scenario|nil a test state's: start straight into this scenario
+---@field public autostartSeed GameSeed|nil a test state's: with this seed
+---@field public debugGod boolean|nil the debug menu's god mode: no damage, no pirates' ambushes
+---@field public savedStationStock table<string, table>|nil a loaded game's station stock by station key, until each station is built
 ---@field public playerStationEntities OutpostEntry[]|nil the outposts in this system
 ---@field public lastProblem string|nil
 --- A game's seed: a uint64 from the engine's RNG, or a plain number (a
@@ -99,7 +103,8 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field docked string|nil the station's key
 
 -- The game is the application object itself, with the methods below
-Meridian = require('States.Application') --[[@as Meridian]]
+---@class Meridian
+Meridian = require('States.Application')
 
 -- Sound / persistence
 local SoundManager = require('Shared.Audio.SoundManager')
@@ -194,6 +199,15 @@ local function releaseGpuMemory()
     collectgarbage('collect') -- the second pass runs the finalizers queued by the first
 end
 
+--- The seed MERIDIAN_CAPTURE_SEED fixes for a render capture, if this is
+--- one (MERIDIAN_CAPTURE) and it is set.
+---@return GameSeed|nil
+local function captureSeed()
+    if not os.getenv('MERIDIAN_CAPTURE') then return nil end
+    local n = tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
+    return n and math.floor(n)
+end
+
 local function setMenuScale()
     -- sizes for background star system
     Config.gen.scaleSystem    = Config.gen.scaleSystemBack
@@ -268,8 +282,10 @@ function Meridian:initMainMenu(isAppInit)
         end
     end
     if autostart then
-        local seed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
-        self:startGame(seed or self.autostartSeed or rng:get64(), autostart)
+        local seed = captureSeed() or self.autostartSeed or rng:get64()
+        ---@async
+        local function build() self:startGame(seed, autostart) end
+        self:buildNow(build)
     else
         -- Menu phase: spawn a star system behind the menu (the legacy
         -- GameView background path is gone; the modern pipeline renders it).
@@ -290,7 +306,7 @@ function Meridian:createMenuBackground()
     -- Skybox + universe at menu scale (Config.gen scaleSystemBack etc.)
     setMenuScale()
     -- Capture variant (render validation): MERIDIAN_CAPTURE_SEED fixes the menu scene, only under MERIDIAN_CAPTURE.
-    self.menuSeed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or rng:get64()
+    self.menuSeed = captureSeed() or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
     -- (Its seed: a ruleset need not carry one of its own; Frontier does not)
@@ -828,7 +844,7 @@ function Meridian:onRender(data)
                 WorldLabelRenderSystem:draw(asteroidLabels, 20000)
             end
 
-            self:drawNavigation()
+            self:drawNavigation(data:deltaTime())
             if self.mapMode == 2 then
                 GalaxyMap:draw(self.galaxyMapState, 0, 0, Window:width(), Window:height())
             end
@@ -883,10 +899,12 @@ function Meridian:onInput(data)
         if self.pendingStart.frames <= 0 and LoadingScreen.ready() then
             local pending = self.pendingStart
             self.pendingStart = nil
-            self:runBuild(function()
+            ---@async
+            local function build()
                 self:startGame(pending.seed, pending.scenario)
                 LoadingScreen.finish()
-            end)
+            end
+            self:runBuild(build)
         end
         return
     end
@@ -905,10 +923,12 @@ function Meridian:onInput(data)
     if self.jump then
         self.jump.frames = self.jump.frames - 1
         if self.jump.frames <= 0 and LoadingScreen.ready() and not self.buildTask then
-            self:runBuild(function()
+            ---@async
+            local function build()
                 self:finishJump()
                 LoadingScreen.finish()
-            end)
+            end
+            self:runBuild(build)
         end
         return
     end
@@ -1372,7 +1392,9 @@ end
 function Meridian:finishRegenerate()
     self.rng = RNG.Create(self.seed)
     self:resetGalaxy()
-    self:buildScene()
+    ---@async
+    local function build() self:buildScene() end
+    self:buildNow(build)
     self.flow:to(Phase.InSystem, "rebuilt")
     self.player:setShip(self.playerShip)
     UIViewInGame:setPlayer(self.player)

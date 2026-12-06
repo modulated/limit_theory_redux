@@ -29,7 +29,7 @@ local hoveredItem = nil
 
 --- Register an item (ItemDefinition, id, fitting, or name) as hovered for this
 --- frame so `ItemTooltip.renderOverlay()` draws its tooltip near the cursor.
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 function ItemTooltip.hover(itemOrId)
     if itemOrId then
         hoveredItem = itemOrId
@@ -43,7 +43,7 @@ end
 
 --- Render a tier-colored hoverable `[Item Name]` link inline in HmGui.
 --- Automatically detects mouse hover and registers the item for the overlay.
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@param opts { font?: string, size?: integer, maxChars?: integer, width?: number, brackets?: boolean }|nil
 function ItemTooltip.link(itemOrId, opts)
     opts = opts or {}

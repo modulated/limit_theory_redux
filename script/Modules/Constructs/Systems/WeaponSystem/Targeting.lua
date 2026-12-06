@@ -1,7 +1,12 @@
 -- WeaponSystem submodule: Targeting
 -- Attached onto WeaponSystem by Modules/Constructs/Systems/WeaponSystem.lua.
 
-return function(WeaponSystem, D)
+---@param WeaponSystemClass WeaponSystem
+---@param D WeaponSystemDeps
+return function(WeaponSystemClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class WeaponSystem
+    local WeaponSystem = WeaponSystemClass
     local ROOT_EPSILON = D.ROOT_EPSILON
     local clamp = D.clamp
     local wrapAngle = D.wrapAngle
@@ -60,7 +65,7 @@ function WeaponSystem:selectFireMode(sizeClass, aiConfig)
     return mode
 end
 
----@param origin Vec3f
+---@param origin Position|Vec3f
 ---@param candidates table[]
 ---@param range number
 ---@return table|nil
@@ -98,7 +103,7 @@ end
 ---Score = sizeClassPriority / distance; closer and role-appropriate
 ---contacts win. Hysteresis keeps the current target unless a candidate
 ---scores decisively better.
----@param origin Vec3f
+---@param origin Position|Vec3f
 ---@param candidates table[]
 ---@param range number
 ---@param combatRole string|nil
@@ -248,8 +253,8 @@ function WeaponSystem:chooseBestTarget(
 end
 
 ---@param turret TurretComponent
----@param origin Vec3f
----@param target Vec3f
+---@param origin Position|Vec3f
+---@param target Position|Vec3f
 ---@param dt number
 ---@param weapon table
 ---@param baseRotation Quat|nil

@@ -1,3 +1,4 @@
+---@class WorkerBenchState : Application
 local WorkerBench = require('States.Application')
 
 function WorkerBench:onInit()

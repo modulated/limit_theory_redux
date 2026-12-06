@@ -1,9 +1,12 @@
 -- Meridian domain controller: DockingAndMarket
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local Sfx = D.Sfx
     local ShipVoice = D.ShipVoice
     local Phase = D.Phase

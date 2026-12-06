@@ -1,24 +1,16 @@
 -- WeaponSystem submodule: Ballistics
 -- Attached onto WeaponSystem by Modules/Constructs/Systems/WeaponSystem.lua.
 
-return function(WeaponSystem, D)
+---@param WeaponSystemClass WeaponSystem
+---@param D WeaponSystemDeps
+return function(WeaponSystemClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class WeaponSystem
+    local WeaponSystem = WeaponSystemClass
     local ffi = D.ffi
     local RaycastHelper = D.RaycastHelper
     local NULL_RIGID_BODY = D.NULL_RIGID_BODY
     local ROOT_EPSILON = D.ROOT_EPSILON
-
-local function getRayHitPosition(hit, hitBody)
-    if hit and hit.position then
-        return hit.position
-    end
-    if hit and hit.posx ~= nil and hit.posy ~= nil and hit.posz ~= nil then
-        return Position(hit.posx, hit.posy, hit.posz)
-    end
-    if hitBody and hitBody.getPos then
-        return hitBody:getPos()
-    end
-    return nil
-end
 
 ---The sampleable triangles of a target's hull: aim points for the weapons
 ---(Rust `TargetSurface`, which holds the triangles and their cumulative
@@ -88,13 +80,25 @@ function WeaponSystem:targetPointToWorld(sample, targetBody)
         center.z + rotated.z)
 end
 
+--- Something a line of sight is tested against besides the target: a hull
+--- (`kind = "hull"`) is a sphere the shot may leave, at `position` (else the
+--- body's) with `radius` (else the body's bounding radius).
+---@class LineOfSightObstacle
+---@field body RigidBody
+---@field kind "hull"|nil
+---@field position Position|nil
+---@field radius number|nil
+---@field reason string|nil why it blocks, for the debug readout (default "other")
+
 ---@param world Physics
 ---@param sourceBody RigidBody
 ---@param targetBody RigidBody
 ---@param sourcePosition Position|Vec3f
 ---@param targetPosition Position|Vec3f
----@param obstacles table[]|nil
----@return boolean, string|nil, Position|Vec3f|nil
+---@param obstacles LineOfSightObstacle[]|nil
+---@return boolean hasSight
+---@return string reason what the ray met: "target", "none", "source", "hull" or an obstacle's reason
+---@return Position|Vec3f|nil hitPosition
 function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePosition, targetPosition, obstacles)
     assert(world and sourceBody and targetBody and sourcePosition and targetPosition)
 
@@ -103,7 +107,7 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
     local dz = targetPosition.z - sourcePosition.z
     local distanceSquared = dx * dx + dy * dy + dz * dz
     if distanceSquared < ROOT_EPSILON then
-        return true
+        return true, "target"
     end
 
     local distance = math.sqrt(distanceSquared)
@@ -119,10 +123,10 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
         {
             ignoreBody = sourceBody,
         })
-    local hitBody = hit and hit.body
-    if hitBody == nil or hitBody == NULL_RIGID_BODY then
+    if not hit or hit.body == nil or hit.body == NULL_RIGID_BODY then
         return false, "none"
     end
+    local hitBody = hit.body
 
     if hitBody == sourceBody then
         return false, "source", hit.position
@@ -134,15 +138,12 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
     end
 
     for _, obstacle in ipairs(obstacles or {}) do
-        local obstacleBody = obstacle.body or obstacle
+        local obstacleBody = obstacle.body
         if hitBody == obstacleBody then
-            hitPosition = getRayHitPosition(hit, hitBody)
             if obstacle.kind == "hull" then
-                local center = obstacle.position
-                    or (obstacleBody.getPos and obstacleBody:getPos())
-                local radius = obstacle.radius
-                    or (obstacleBody.getBoundingRadius and obstacleBody:getBoundingRadius())
-                if center and radius then
+                local center = obstacle.position or obstacleBody:getPos()
+                local radius = obstacle.radius or obstacleBody:getBoundingRadius()
+                do
                     local sourceOffsetX = sourcePosition.x - center.x
                     local sourceOffsetY = sourcePosition.y - center.y
                     local sourceOffsetZ = sourcePosition.z - center.z
@@ -190,15 +191,14 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
                                 end
                                 for _, continuationObstacle in ipairs(obstacles or {}) do
                                     local continuationObstacleBody = continuationObstacle.body
-                                        or continuationObstacle
                                     if continuationHit.body == continuationObstacleBody then
                                         return false,
                                             continuationObstacle.reason or continuationObstacle.kind or "other",
-                                            getRayHitPosition(continuationHit, continuationHit.body)
+                                            continuationHit.position
                                     end
                                 end
                                 return false, "other",
-                                    getRayHitPosition(continuationHit, continuationHit.body)
+                                    continuationHit.position
                             end
                         end
                     end
@@ -209,12 +209,12 @@ function WeaponSystem:hasLineOfSight(world, sourceBody, targetBody, sourcePositi
         end
     end
 
-    return false, "other", getRayHitPosition(hit, hitBody)
+    return false, "other", hit.position
 end
 
----@param origin Vec3f
+---@param origin Position|Vec3f
 ---@param originVelocity Vec3f
----@param targetPosition Vec3f
+---@param targetPosition Position|Vec3f
 ---@param targetVelocity Vec3f
 ---@param projectileSpeed number
 ---@param maxPredictionTime number|nil
@@ -400,8 +400,8 @@ function WeaponSystem:sampleTargetMotion(origin, time, motion)
     return { position = position, velocity = velocity, phase = phase }
 end
 
----@param sourcePosition Vec3f
----@param targetPosition Vec3f
+---@param sourcePosition Position|Vec3f
+---@param targetPosition Position|Vec3f
 ---@param weapon table
 ---@param seed number
 ---@return table

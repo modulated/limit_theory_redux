@@ -1,6 +1,7 @@
 -- DOES NOT WORK USES DEPRICATED WAY OF GETTING KEY
 local Bindings = require('States.ApplicationBindings')
 
+---@class AudioTestState : Application
 local AudioTest = require('States.Application')
 local SoundManager = require('Shared.Audio.SoundManager')
 

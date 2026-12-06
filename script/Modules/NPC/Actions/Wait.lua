@@ -2,6 +2,8 @@ local Action = require("Modules.NPC.Actions.Action")
 
 --- Hold still for a while (Legacy Actions/Wait).
 ---@class NpcWait: NpcAction
+---@field duration number seconds
+---@field name string
 local Wait = Subclass("NpcWait", Action, function(self, duration, name)
     self.duration = duration
     self.name = name or "Waiting"

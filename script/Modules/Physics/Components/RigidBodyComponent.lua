@@ -1,8 +1,6 @@
 local Component = require("Core.ECS.Component")
 
 ---@class RigidBodyComponent: Component
----@field addChild? fun(self: RigidBodyComponent, child: any)
----@field removeChild? fun(self: RigidBodyComponent, child: any)
 ---@overload fun(self:RigidBodyComponent, rigidBody: RigidBody): RigidBodyComponent subclass internal
 ---@overload fun(): RigidBodyComponent subclass external
 local RigidBodyComponent = Subclass("RigidBodyComponent", Component, function(self, rigidBody)
@@ -40,20 +38,6 @@ function RigidBodyComponent:applyTorqueLocal(torque)
     assert(self.rigidBody)
     torque = self:getRot():mulV(torque)
     self.rigidBody:applyTorque(torque)
-end
-
-function RigidBodyComponent:attach(child, pos, rot)
-    assert(self.rigidBody)
-    assert(child.body)
-    self.rigidBody:attach(child.body, Vec3f(pos.x, pos.y, pos.z), rot)
-    self:addChild(child)
-end
-
-function RigidBodyComponent:detach(child)
-    assert(self.rigidBody)
-    assert(child.body)
-    self:removeChild(child)
-    self.rigidBody:detach(child.body)
 end
 
 function RigidBodyComponent:getBoundingBoxLocal()

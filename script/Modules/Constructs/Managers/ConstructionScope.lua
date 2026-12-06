@@ -9,18 +9,18 @@ local CoreComponents = require("Modules.Core.Components")
 
 ---@class ConstructionScope
 ---@field registry Registry
----@field physicsWorld table|nil
+---@field physicsWorld Physics|nil
 ---@field entities Entity[]
 ---@field entityIds table<integer, boolean>
----@field rigidBodies table[]
----@field rigidBodyIds table<any, boolean>
+---@field rigidBodies { body: RigidBody, world: Physics|nil }[]
+---@field rigidBodyIds table<RigidBody, boolean>
 ---@field root Entity|nil
 ---@field closed boolean
 ---@overload fun(registry?: Registry, physicsWorld?: table): ConstructionScope
 local ConstructionScope = Class("ConstructionScope", function(self, registry, physicsWorld)
     ---@cast self ConstructionScope
     ---@cast registry Registry|nil
-    ---@cast physicsWorld table|nil
+    ---@cast physicsWorld Physics|nil
     self.registry = registry or Registry
     self.physicsWorld = physicsWorld
     self.entities = {}

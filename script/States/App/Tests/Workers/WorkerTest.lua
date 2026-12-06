@@ -1,3 +1,4 @@
+---@class WorkerTestState : Application
 local WorkerTest = require('States.Application')
 
 local function waitResult(workerId, what)

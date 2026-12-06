@@ -13,9 +13,9 @@ local TurretLoadoutGenerator = require("Modules.Constructs.Managers.Generators.T
 local WeaponResolver = require("Shared.Content.WeaponResolver")
 
 ---@class ShipArmamentManager
----@field mountDiscovery any
----@field loadoutGenerator any
----@field turretGenerator any
+---@field mountDiscovery HullMountDiscovery
+---@field loadoutGenerator LoadoutGenerator
+---@field turretGenerator TurretLoadoutGenerator
 ---@overload fun(): ShipArmamentManager
 local ShipArmamentManager = Class("ShipArmamentManager", function(self)
     self.mountDiscovery = HullMountDiscovery
@@ -200,7 +200,6 @@ function ShipArmamentManager:installLoadout(shipHandle, mounts, plan, args)
             mountSizeClass = generatedTurret.mountSizeClass,
             mountRole = generatedTurret.mountRole,
             surfaceBand = generatedTurret.surfaceBand,
-            arc = generatedTurret.arc,
             parentBody = parentBody,
             zoneMatch = generatedTurret.zoneMatch,
             sideMatch = generatedTurret.sideMatch,

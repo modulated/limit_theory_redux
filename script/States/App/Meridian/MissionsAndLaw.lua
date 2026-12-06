@@ -1,9 +1,12 @@
 -- Meridian domain controller: MissionsAndLaw
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
@@ -54,8 +57,8 @@ end
 
 --- A place in the system, in words: nearest which station or gate (and in
 --- an asteroid field, if `lurk`).
----@param p table {x, y, z}
----@param lurk any|nil
+---@param p { x: number, y: number, z: number }
+---@param lurk table|nil the lurk spot among the rocks (`Think.lurkSpot`), if any
 ---@return string
 function Meridian:areaOf(p, lurk)
     local best, bestD = nil, math.huge

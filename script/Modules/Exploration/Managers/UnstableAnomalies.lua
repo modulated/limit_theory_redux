@@ -14,9 +14,25 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 --- Discovered passively via ship sensors (or reverse-engineered data leads),
 --- rendered as a swirling violet-cyan vortex, and traversable by approaching
 --- within `transitRange` and pressing Jump (or "Enter Anomaly" in Overview).
+--- A wormhole to another system that collapses after a while.
+---@class UnstableAnomaly
+---@field id integer its index in the system
+---@field key string "sysId:id", the persisted state's key
+---@field seed integer
+---@field position { x: number, y: number, z: number }
+---@field destId integer the system it leads to
+---@field destName string
+---@field destHostilityName string
+---@field remaining number seconds until it collapses
+---@field discovered boolean
+---@field collapsed boolean
+---@field anchorEntity Entity
+---@field anchorBody RigidBody
+---@field visualEntity Entity|nil
+
 ---@class UnstableAnomalies
 local UnstableAnomalies = {
-    ---@type table[] anomalies in the current star system
+    ---@type UnstableAnomaly[] anomalies in the current star system
     anomalies = {},
     ---@type table<string, table> persisted discovery/stability state keyed by "sysId:id"
     persisted = {},
@@ -243,6 +259,7 @@ function UnstableAnomalies:enterSystem(game)
             tr:setScale(0.35)
         end
 
+        ---@type UnstableAnomaly
         local anom = {
             id = i,
             key = key,

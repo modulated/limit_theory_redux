@@ -21,6 +21,7 @@ Exit code 0 and "JumpTest: passed". A failed check stops the game with its
 error and exit code 1. It needs a GPU and a window, so CI does not run it.
 ]]
 
+---@class JumpTestGame : Meridian
 local Game = require('States.App.Meridian')
 local Scenarios = require('Config.Scenarios')
 local GalaxyGenerator = require('Modules.Navigation.Managers.GalaxyGenerator')
@@ -98,7 +99,9 @@ local function step(name, fn)
 end
 
 step("start", function()
-    Game:startGame(GAME_SEED, Scenarios.find("SinglePlanetWithBelt"))
+    ---@async
+    local function build() Game:startGame(GAME_SEED, Scenarios.find("SinglePlanetWithBelt")) end
+    Game:buildNow(build)
     return SETTLE_FRAMES
 end)
 
@@ -239,7 +242,9 @@ step("showcase", function()
 end)
 
 step("showcase start", function()
-    Game:startGame(GAME_SEED, Scenarios.find("JumpGateShowcase"))
+    ---@async
+    local function build() Game:startGame(GAME_SEED, Scenarios.find("JumpGateShowcase")) end
+    Game:buildNow(build)
     return SETTLE_FRAMES
 end)
 

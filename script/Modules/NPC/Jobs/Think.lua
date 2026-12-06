@@ -311,7 +311,7 @@ end
 --- rock's position), or nil.
 ---@param places table
 ---@param rng table
----@return table|nil {x, y, z}
+---@return { x: number, y: number, z: number }|nil
 function Think.lurkSpot(places, rng)
     local CelestialComponents = require("Modules.CelestialObjects.Components")
     local CoreComponents = require("Modules.Core.Components")

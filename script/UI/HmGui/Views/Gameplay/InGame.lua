@@ -1,7 +1,7 @@
 ---@class InGameView: UIView
 ---@field hudShown boolean
 ---@field overlayLines table|(fun(): string[]|nil)|nil
----@field player any
+---@field player PlayerController|nil
 ---@field scenarioHud table<integer, UIComponent|UILayout|function>|nil
 local InGame = UICore.View {
     name = "In_Game",
@@ -154,7 +154,7 @@ local blinkPhase, driveFadeLeft = 0, 0
 local function updateDrive(ship, dt)
     local drive = ship:get(ConstructComponents.TravelDrive)
     local state = drive and drive:getState() or "idle"
-    if state == "charging" then
+    if drive and state == "charging" then
         local progress = math.min(1, drive:getChargeProgress())
         blinkPhase = (blinkPhase + dt * (BLINK_HZ_START + (BLINK_HZ_FULL - BLINK_HZ_START) * progress)) % 1
         hud.driveText = "WARP CHARGING"
@@ -234,6 +234,8 @@ local SWITCH_MESSAGE_TIME, SWITCH_FADE_TIME = 2.0, 0.5 -- seconds
 
 local lastCameraMode, switchMessageLeft = nil, 0
 
+---@param player PlayerController
+---@param dt number
 local function updateCamera(player, dt)
     local mode = player:getMode()
     if lastCameraMode ~= nil and mode ~= lastCameraMode then
@@ -293,7 +295,8 @@ function InGame:onUpdate()
     lastTime = now
 
     local player = self.player
-    local ship = player and player:getShip()
+    if not player then return end
+    local ship = player:getShip()
     if not ship then return end
 
     updateSpeedTape(ship, dt)

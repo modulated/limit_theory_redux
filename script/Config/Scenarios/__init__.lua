@@ -58,25 +58,35 @@
 --   game:removeSceneEntity(entity), game:setOrbitFocus(entity, distances),
 --   game:regenerate().
 
+--- What a new game of a scenario starts with, in place of
+--- Config.game.fitting/economy's defaults.
+---@class ScenarioStart
+---@field credits number|nil
+---@field hull string|nil the hull's name
+---@field weapons string[]|nil fitting names
+---@field modules string[]|nil fitting names
+---@field homeLevel integer|nil the home system's Config.game.hostility level
+
 ---@class Scenario
 ---@field id string the file name, set by this list
 ---@field name string
 ---@field description string|nil
+---@field start ScenarioStart|nil
 ---@field ruleset Ruleset|nil
 ---@field orbits boolean|nil
 ---@field stations boolean|nil
 ---@field gates boolean|nil
 ---@field combat boolean|nil
----@field spawnShip fun(game: table): Position|nil
----@field setup fun(game: table)|nil
----@field update fun(game: table, dt: number)|nil
----@field postUpdate fun(game: table, dt: number)|nil
----@field onInput fun(game: table, dt: number)|nil
----@field regenerate fun(game: table)|nil
----@field overlayLines fun(game: table): string[]|nil
+---@field spawnShip (fun(game: Meridian): Position|nil)|nil where the player's ship starts (default: Meridian:defaultShipSpawn)
+---@field setup fun(game: Meridian)|nil
+---@field update fun(game: Meridian, dt: number)|nil
+---@field postUpdate fun(game: Meridian, dt: number)|nil
+---@field onInput fun(game: Meridian, dt: number)|nil
+---@field regenerate fun(game: Meridian)|nil
+---@field overlayLines (fun(game: Meridian): string[]|nil)|nil
 ---@field hud UIComponent[]|nil
 ---@field controls { keys: string, action: string }[]|nil
----@field teardown fun(game: table)|nil
+---@field teardown fun(game: Meridian)|nil
 
 local ids = {
     "Sandbox",

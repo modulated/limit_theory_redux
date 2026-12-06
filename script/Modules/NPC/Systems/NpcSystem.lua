@@ -60,6 +60,7 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---@field byEntity table<Entity, table>
 ---@overload fun(game: Meridian): NpcSystem
 local NpcSystem = Class("NpcSystem", function(self, game)
+    ---@cast self NpcSystem
     self.game = game
     self.records = {}
     self.places = { stations = {}, gates = {}, pointsOfInterest = {} }
@@ -108,18 +109,25 @@ local isEntity = require("Core.ECS.Entity").is
 
 --- Where a target is: a position {x, y, z} as it is, a ship's body
 --- position; nil for a ship that is gone.
+---@param target NpcTarget
+---@return NpcPoint|nil
 function NpcSystem:positionOf(target)
-    if not isEntity(target) then return target end
-    if not target:isValid() then return nil end
-    local bodyComponent = target:get(PhysicsComponents.RigidBody)
+    if not isEntity(target) then return target --[[@as NpcPoint]] end
+    local ship = target --[[@as Entity]]
+    if not ship:isValid() then return nil end
+    local bodyComponent = ship:get(PhysicsComponents.RigidBody)
     local body = bodyComponent and bodyComponent:getRigidBody()
     return body and body:getPos() or nil
 end
 
 --- A ship that exists and isn't destroyed.
+---@param entity NpcTarget|nil
+---@return boolean
 function NpcSystem:isAlive(entity)
-    if not isEntity(entity) or not entity:isValid() then return false end
-    local health = entity:get(CoreComponents.Health)
+    if not isEntity(entity) then return false end
+    local ship = entity --[[@as Entity]]
+    if not ship:isValid() then return false end
+    local health = ship:get(CoreComponents.Health)
     return not (health and health:isDestroyed())
 end
 

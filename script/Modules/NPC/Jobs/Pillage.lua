@@ -8,6 +8,7 @@ local Actions = require("Modules.NPC.Actions")
 --- rebuilds want (Attrition:fund). It hunts nothing on the way: shoot it
 --- down first and the plunder is in its wreck instead.
 ---@class NpcPillage: NpcAction
+---@field dock StationDock the hideout
 local Pillage = Subclass("NpcPillage", Action, function(self, dock)
     self.dock = dock -- the hideout's place
 end)
@@ -17,6 +18,7 @@ function Pillage:getName() return "Hauling plunder" end
 --- Docked at the hideout: the plunder goes to the fence, the money into the
 --- pirates' parts fund.
 ---@class NpcUnloadPlunder: NpcAction
+---@field dock StationDock the hideout
 local UnloadPlunder = Subclass("NpcUnloadPlunder", Action, function(self, dock) self.dock = dock end)
 function UnloadPlunder:getName() return "Unloading plunder" end
 function UnloadPlunder:onUpdate(npc, _ctx, _dt)

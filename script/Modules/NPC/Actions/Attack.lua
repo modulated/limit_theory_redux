@@ -8,6 +8,8 @@ local Action = require("Modules.NPC.Actions.Action")
 --- stayed out of reach for a while, or (a guard's attack) when the fight
 --- has drawn it further than its leash from the ship it guards.
 ---@class NpcAttack: NpcAction
+---@field target Entity
+---@field leash { entity: Entity, distance: number }|nil break off beyond `distance` of `entity`
 local Attack = Subclass("NpcAttack", Action, function(self, target, leash)
     self.target = target
     self.leash = leash -- { entity, distance } or nil

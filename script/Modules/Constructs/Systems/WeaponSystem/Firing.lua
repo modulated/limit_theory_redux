@@ -1,7 +1,12 @@
 -- WeaponSystem submodule: Firing
 -- Attached onto WeaponSystem by Modules/Constructs/Systems/WeaponSystem.lua.
 
-return function(WeaponSystem, D)
+---@param WeaponSystemClass WeaponSystem
+---@param D WeaponSystemDeps
+return function(WeaponSystemClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class WeaponSystem
+    local WeaponSystem = WeaponSystemClass
     local WeaponRegistry = D.WeaponRegistry
     local PointLightEffectEntity = D.PointLightEffectEntity
     local PhysicsComponents = D.PhysicsComponents
@@ -66,7 +71,7 @@ function WeaponSystem:updateFromTracking(state)
             + (sourcePosition.z - targetPoint.z) ^ 2)
         local inRange = distance <= weapon.range
         local hasSight = false
-        local sightReason = solution and "none" or "no_solution"
+        local sightReason = solution and "none" or "no_solution" ---@type string
         local sightHitPosition
         if solution then
             -- LOS validates against THIS mount's engaged contact; role
@@ -219,7 +224,7 @@ end
 function WeaponSystem:spawnFiringLight(state, mount, weapon, shotSerial)
     local presentation = WeaponRegistry:getPresentation(weapon)
     local firingLight = presentation and presentation.firingLight
-    if not firingLight or not mount or not mount.body then
+    if not presentation or not firingLight or not mount or not mount.body then
         return nil
     end
 
@@ -460,7 +465,7 @@ function WeaponSystem:update(state, dt)
             + (sourcePosition.z - aimPosition.z) ^ 2)
         local inRange = distance <= weapon.range
         local hasSight = false
-        local sightReason = solution and "none" or "no_solution"
+        local sightReason = solution and "none" or "no_solution" ---@type string
         local sightHitPosition = nil
         if solution ~= nil then
             hasSight, sightReason, sightHitPosition = self:hasLineOfSight(

@@ -5,6 +5,8 @@ local Action = require("Modules.NPC.Actions.Action")
 --- is spent. Legacy mined for a station's bids; with no economy yet, the
 --- miner fills its hold and sells it all when it docks.
 ---@class NpcMineAt: NpcAction
+---@field rock MiningRock
+---@field timePerUnit number seconds
 local MineAt = Subclass("NpcMineAt", Action, function(self, rock, timePerUnit)
     self.rock = rock -- a MiningField rock
     self.timePerUnit = timePerUnit

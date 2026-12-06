@@ -4,6 +4,11 @@ local Action = require("Modules.NPC.Actions.Action")
 --- once every `period` seconds, in one of two planes (Legacy's two axes);
 --- for `duration` seconds, or until popped.
 ---@class NpcOrbit: NpcAction
+---@field target NpcTarget
+---@field radius number
+---@field period number seconds a circle
+---@field duration number|nil seconds (nil: until popped)
+---@field name string
 local Orbit = Subclass("NpcOrbit", Action, function(self, target, radius, period, duration, name)
     self.target = target
     self.radius = radius

@@ -96,7 +96,7 @@ end
 ---@param index integer
 ---@param role string
 ---@param attempt integer
----@param fallbackSeed any
+---@param fallbackSeed GameSeed|nil
 ---@return string
 local function generateCandidate(system, index, role, attempt, fallbackSeed)
     local sysKey = system and (tostring(system.seed or system.id or system.name or 1))
@@ -128,7 +128,7 @@ end
 --- Guarantees uniqueness across indices `1..index` within the same system.
 ---@param system table|nil GalaxySystem { id, name, seed }
 ---@param index integer 1-based station index in the system
----@param opts table|nil { station = StationEntity, role = string, fallbackSeed = any }
+---@param opts table|nil { station = StationEntity, role = string, fallbackSeed = GameSeed }
 ---@return string
 function StationNames.forStation(system, index, opts)
     opts = opts or {}

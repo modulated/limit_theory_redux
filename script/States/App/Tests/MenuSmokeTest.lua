@@ -29,6 +29,7 @@ Not covered: the System_Map view of the Gameplay page, and the Station view
 (the docked station's market), which need a game with a station to dock at.
 ]]
 
+---@class MenuSmokeTestGame : Meridian
 local Game = require('States.App.Meridian')
 local UIPageMainMenu = require('UI.HmGui.Pages.MainMenu')
 local SettingsView = require('UI.HmGui.Views.MainMenu.Settings')
@@ -69,7 +70,15 @@ for _, view in ipairs({ 'Credits', 'Background' }) do
     screen('Main menu > ' .. view, function() UIPageMainMenu:setView(view) end)
 end
 
-screen('Game > HUD', function() Game:startGame(GAME_SEED) end)
+--- Start a game now, in this frame (the screens step a frame at a time).
+---@param scenario Scenario|nil
+local function startNow(scenario)
+    ---@async
+    local function build() Game:startGame(GAME_SEED, scenario) end
+    Game:buildNow(build)
+end
+
+screen('Game > HUD', function() startNow(nil) end)
 screen('Game > Pause menu', function() Game:openPauseMenu() end)
 screen('Game > Controls', function() Game:openControls() end)
 screen('Game > Game over', function()
@@ -83,7 +92,7 @@ end)
 -- tearing down.
 for _, scenario in ipairs(Scenarios) do
     screen('Scenario > ' .. scenario.name .. ' > Main menu', function() Game:returnToMainMenu() end)
-    screen('Scenario > ' .. scenario.name, function() Game:startGame(GAME_SEED, scenario) end)
+    screen('Scenario > ' .. scenario.name, function() startNow(scenario) end)
     screen('Scenario > ' .. scenario.name .. ' > Regenerate', function() Game:regenerateScenario() end, 12)
 end
 

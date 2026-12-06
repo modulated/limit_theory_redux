@@ -8,7 +8,6 @@ local GeneralActions = require('Input.ActionBindings.GeneralActions')
 ---@field resX integer
 ---@field resY integer
 ---@field lastUpdate TimeStamp when the frame's update started
----@field [string] any
 local Application = Class("Application")
 
 -- Opt-in deterministic screenshot capture (render validation):

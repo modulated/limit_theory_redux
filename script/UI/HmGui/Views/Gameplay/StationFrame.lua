@@ -400,7 +400,7 @@ end
 --- Two-line item cell with a tier-colored hoverable `[Item]` link on top
 --- and a muted subtitle underneath.
 ---@param width number|nil design width
----@param itemOrId any ItemDefinition, id, fitting, or name
+---@param itemOrId ItemRef|nil
 ---@param bottom string|nil subtitle
 ---@param maxChars integer|nil
 function StationFrame.itemTwoLine(width, itemOrId, bottom, maxChars)

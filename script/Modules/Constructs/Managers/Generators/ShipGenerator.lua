@@ -30,11 +30,10 @@ local shipMeshCache = {}
 ---Generate mesh/model bundle based on ship type
 ---@param seed integer
 ---@param shipType ShipType
----@param hull any
----@param res any
+---@param hull integer|nil hull variant: picks among the type's cached meshes
 ---@param config table|nil
 ---@return GeneratedShipGeometry
-local function generateShipMesh(seed, shipType, hull, res, config)
+local function generateShipMesh(seed, shipType, hull, config)
     config = config or {}
 
     local isLayeredCapital = shipType == Enums.ShipType.Capital
@@ -67,7 +66,7 @@ local function generateShipMesh(seed, shipType, hull, res, config)
 
     local result
     if shipType == Enums.ShipType.Fighter then
-        Log.Debug("@@@ ShipGenerator.Fighter:(create) - hull = %s, res = %s", hull, res)
+        Log.Debug("@@@ ShipGenerator.Fighter:(create) - hull = %s", hull)
         Profiler.Begin('Gen.ShipFighter.Placeholder')
         result = ShipModels.build(effectiveSeed, config.archetype or "fighter", {
             faction = config.faction,
@@ -75,7 +74,7 @@ local function generateShipMesh(seed, shipType, hull, res, config)
         })
         Profiler.End()
     elseif shipType == Enums.ShipType.Capital then
-        Log.Debug("@@@ ShipGenerator.Capital:(create) - hull = %s, res = %s", hull, res)
+        Log.Debug("@@@ ShipGenerator.Capital:(create) - hull = %s", hull)
         if isLayeredCapital then
             Profiler.Begin('Gen.ShipCapital.Layered')
             local genRecipe = config.generation
@@ -96,7 +95,7 @@ local function generateShipMesh(seed, shipType, hull, res, config)
         })
         Profiler.End()
     elseif shipType == Enums.ShipType.Basic then
-        Log.Debug("@@@ ShipGenerator.Basic:(create) - hull = %s, res = %s", hull, res)
+        Log.Debug("@@@ ShipGenerator.Basic:(create) - hull = %s", hull)
         Profiler.Begin('Gen.ShipBasic.Placeholder')
         local archetype = config.archetype or config.role or "trader"
         result = ShipModels.build(effectiveSeed, archetype, {
@@ -106,7 +105,7 @@ local function generateShipMesh(seed, shipType, hull, res, config)
         Profiler.End()
     else
         Log.Warn("Unknown ship type: %s, defaulting to Fighter", shipType)
-        return generateShipMesh(seed, Enums.ShipType.Fighter, hull, res, config)
+        return generateShipMesh(seed, Enums.ShipType.Fighter, hull, config)
     end
 
     if cacheKey and result then
@@ -148,7 +147,6 @@ local function applyGeneratedShipData(entity, shipType, config, generated, mesh,
     shipData:setGeneratedMesh(mesh)
     shipData:setShipType(shipType)
     shipData:setHull(config and config.hull)
-    shipData:setRes(config and config.res)
     if type(generated) == "table" then
         shipData:setGeneratedMountSockets(generated.sockets)
         shipData:setGeneratedEngines(generated.engines)
@@ -187,8 +185,7 @@ end
 
 ---@class FighterGenConfig
 ---@field material MaterialInstance|nil
----@field hull any
----@field res any
+---@field hull integer|nil hull variant
 ---@field position Position|nil
 ---@field scale number|nil
 ---@field rotation Quat|nil
@@ -196,14 +193,14 @@ end
 
 ---Create a Fighter ship with automatic mesh generation
 ---@param seed integer
----@param config FighterGenConfig|nil Configuration {material, hull, res, position, scale, rotation, isKinematic}
+---@param config FighterGenConfig|nil Configuration {material, hull, position, scale, rotation, isKinematic}
 ---@param stats ShipStats|nil
 ---@return Entity
 function ShipGenerator:createFighter(seed, config, stats)
     config = config or {}
     local shipType = Enums.ShipType.Fighter
 
-    local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
+    local generated = generateShipMesh(seed, shipType, config.hull, config)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)
@@ -215,14 +212,14 @@ end
 
 ---Create a Capital ship with automatic mesh generation
 ---@param seed integer
----@param config table|nil Configuration {material, hull, res, position, scale, rotation, isKinematic}
+---@param config table|nil Configuration {material, hull, position, scale, rotation, isKinematic}
 ---@param stats ShipStats|nil
 ---@return Entity
 function ShipGenerator:createCapital(seed, config, stats)
     config = config or {}
     local shipType = Enums.ShipType.Capital
 
-    local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
+    local generated = generateShipMesh(seed, shipType, config.hull, config)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)
@@ -234,14 +231,14 @@ end
 
 ---Create a Basic ship with automatic mesh generation
 ---@param seed integer
----@param config table|nil Configuration {material, hull, res, position, scale, rotation, isKinematic}
+---@param config table|nil Configuration {material, hull, position, scale, rotation, isKinematic}
 ---@param stats ShipStats|nil
 ---@return Entity
 function ShipGenerator:createBasic(seed, config, stats)
     config = config or {}
     local shipType = Enums.ShipType.Basic
 
-    local generated = generateShipMesh(seed, shipType, config.hull, config.res, config)
+    local generated = generateShipMesh(seed, shipType, config.hull, config)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)

@@ -1,9 +1,12 @@
 -- Meridian domain controller: SensorsAndHud
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local Sfx = D.Sfx
     local ShipVoice = D.ShipVoice
     local UIPageGameplay = D.UIPageGameplay
@@ -632,7 +635,8 @@ end
 --- The navigation overlay: the jump's fade, the banner of the system just
 --- entered (its name and how dangerous it is), and the lines under the HUD
 --- (the system and its hostility, a gate in range, the course).
-function Meridian:drawNavigation()
+---@param dt number seconds since the last frame
+function Meridian:drawNavigation(dt)
     local w, h = Window:width(), Window:height()
     local levels = Config.game.hostility.levels
     local font = 'Unageo-Medium'
@@ -674,8 +678,7 @@ function Meridian:drawNavigation()
 
     -- Dock / Undock visual transition polish (smooth bay fade + clearance banner)
     if self.dockTransition and self.dockTransition.timer > 0 then
-        local dtNow = self.lastDt or (1 / 60)
-        self.dockTransition.timer = math.max(0, self.dockTransition.timer - dtNow)
+        self.dockTransition.timer = math.max(0, self.dockTransition.timer - dt)
         local t = self.dockTransition.timer / math.max(0.01, self.dockTransition.duration)
         local alpha = math.min(1.0, t * 2.2)
         local fade = math.max(0, (t - 0.55) / 0.45)
@@ -703,7 +706,7 @@ function Meridian:drawNavigation()
         end
         self._prevDriveState = dState
         if self.warpFlash and self.warpFlash > 0 then
-            self.warpFlash = math.max(0, self.warpFlash - (self.lastDt or (1 / 60)))
+            self.warpFlash = math.max(0, self.warpFlash - dt)
             local a = (self.warpFlash / 0.55) ^ 2
             DrawEx.SimpleRect(0, 0, w, h, Color(0.35, 0.85, 1.0, 0.22 * a))
         end

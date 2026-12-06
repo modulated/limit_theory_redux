@@ -3,7 +3,7 @@
 ---against either the hull's structural sockets or sampled surface
 ---candidates, keeping port/starboard pairs mirrored, sufficiently spaced
 ---and inside their longitudinal zone. Returns mount records (local position,
----surface normal, rotation, arc, socket id) consumed by LoadoutGenerator and
+---surface normal, rotation, socket id) consumed by LoadoutGenerator and
 ---ShipArmamentManager.
 ---@class HullMountDiscovery
 ---@overload fun(): HullMountDiscovery
@@ -445,7 +445,6 @@ local function deriveMountSpecs(structuralSockets)
             mountSizeClass = socket.mountSizeClass,
             allowedSizeClasses = socket.allowedSizeClasses,
             mountRole = socket.mountRole,
-            arc = socket.arc,
             facing = socket.facing,
             localRotation = socket.localRotation,
         }
@@ -520,7 +519,6 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
             allowedSizeClasses = spec.allowedSizeClasses,
             mountRole = spec.mountRole,
             surfaceBand = spec.surfaceBand,
-            arc = spec.arc,
             footprintRadius = candidate.footprintRadius,
             forwardClearance = candidate.forwardClearance,
             zoneMatch = zoneMatch,

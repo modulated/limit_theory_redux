@@ -1,9 +1,12 @@
 -- Meridian domain controller: SaveAndLifecycle
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local MusicDirector = D.MusicDirector
     local UIRouter = D.UIRouter
     local UIPageGameplay = D.UIPageGameplay
@@ -120,6 +123,18 @@ function Meridian:runBuild(fn)
     self:stepBuild()
 end
 
+--- Run a build to the end now, in this frame, with no loading screen: its
+--- stages hand the frame back only inside `runBuild`'s task, so here they
+--- run straight through. An error is raised with the build's traceback.
+---@param fn async fun()
+function Meridian:buildNow(fn)
+    local task = coroutine.create(fn)
+    repeat
+        local ok, problem = coroutine.resume(task)
+        if not ok then error(debug.traceback(task, tostring(problem)), 0) end
+    until coroutine.status(task) == "dead"
+end
+
 --- The build's next stage. An error in it is raised here, with the
 --- build's own traceback.
 function Meridian:stepBuild()
@@ -161,7 +176,8 @@ end
 function Meridian:finishLoadGame()
     local pending = assert(self.pendingLoad, "no load is waiting")
     self.pendingLoad = nil
-    self:runBuild(function()
+    ---@async
+    local function build()
         self.loading = true
         self:startGame(pending.seed, pending.scenario, pending.state)
         self.loading = false
@@ -171,7 +187,8 @@ function Meridian:finishLoadGame()
         self:notify(string.format("Loaded: %s%s", name,
             pending.fromBackup and " (its last save was damaged: the one before it was loaded)" or ""),
             pending.fromBackup and { 1.0, 0.7, 0.3 } or { 0.6, 0.9, 1.0 })
-    end)
+    end
+    self:runBuild(build)
 end
 
 --- Save into the autosave slot (on docking), quietly. Not while a save is
@@ -375,7 +392,8 @@ function Meridian:buildScene()
     self.sceneEntities = {}
     self.sceneConstructs = {}
     LoadingScreen.stage("Forming the star system", 0.25)
-    self:generateUniverse(self.scenario.ruleset or Scenarios.default.ruleset, self.seed)
+    self:generateUniverse(assert(self.scenario.ruleset or Scenarios.default.ruleset, "the default scenario has a ruleset"),
+        self.seed)
     LoadingScreen.stage("Fuelling your ship", 0.55)
     self:spawnPlayerShip()
     LoadingScreen.stage("Building stations", 0.65)
