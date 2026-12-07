@@ -35,6 +35,8 @@ function Meridian:lockTarget(entity, name, faction)
     self.target = entity
     self.targetName = name or "target"
     self.targetFaction = faction
+    -- The scan follows the lock
+    require("Modules.Sensors.SignalTracker"):onLock()
     -- A new lock is not an attack on it, even if the last one was
     self.attacking = false
     self:notify(string.format("Target locked: %s", self.targetName), { 1.0, 0.85, 0.35 })

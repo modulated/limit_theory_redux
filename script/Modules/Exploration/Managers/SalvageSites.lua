@@ -1,4 +1,5 @@
 local Registry = require("Core.ECS.Registry")
+local SignalTracker = require("Modules.Sensors.SignalTracker")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
@@ -832,7 +833,8 @@ function SalvageSites:update(game, dt)
     if self.scanTimer > 0 then return end
     self.scanTimer = c.scanInterval
 
-    local identifyAt = c.identifyRange * scan
+    -- Listening alone charts only what is close; further out it takes a scan
+    local identifyAt = c.identifyRange * scan * Config.game.sensors.scan.passiveShare
     for _, site in ipairs(self.sites) do
         local d = distance3(shipPos, site.position)
         if not site.discovered and d <= identifyAt then
@@ -849,6 +851,13 @@ function SalvageSites:update(game, dt)
     end
 end
 
+--- The base range it is charted from by a scan's strength 1 (Config:
+--- the exploration data's identify_range), before the fit's scanRange.
+---@return number
+function SalvageSites:identifyRange()
+    return cfg().identifyRange
+end
+
 --- Sensor signatures & discovered site entries for SystemMap and HUD markers.
 ---@param game table
 ---@return table[]
@@ -862,7 +871,6 @@ function SalvageSites:mapEntries(game)
     local reach = game:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     local sCfg = Config.game.sensors
-    local bucket = math.floor((game.simTime or 0) / sCfg.refresh)
 
     for _, site in ipairs(self.sites) do
         local d = distance3(here, site.position)
@@ -881,12 +889,14 @@ function SalvageSites:mapEntries(game)
             end
         else
             local detectAt = c.detectRange * scan * reach * (0.4 + site.loudness)
-            if d <= detectAt then
+            if d <= detectAt and site.anchorEntity and site.anchorEntity:isValid() then
                 local noise = math.min(d * sCfg.noiseShare * 0.8, sCfg.maxNoise) / accuracy
-                local function jitter(ch)
-                    local v = math.sin(site.seed * 12.9898 + bucket * 78.233 + ch * 37.719) * 43758.5453
-                    return (v - math.floor(v)) * 2 - 1
-                end
+                local trackKey = "salvage:" .. site.key
+                local offset, track = SignalTracker:observe({
+                    key = trackKey, kind = "salvage", entity = site.anchorEntity, subject = site, pos = site.position,
+                    here = here, noise = noise, identifyAt = c.identifyRange * scan, seed = site.seed,
+                    label = "Salvage Signal", loudness = site.loudness, now = game.simTime or 0,
+                })
                 if site.anchorEntity and site.anchorEntity:isValid() then
                     out[#out + 1] = {
                         entity = site.anchorEntity,
@@ -896,7 +906,9 @@ function SalvageSites:mapEntries(game)
                         loudness = site.loudness,
                         label = "Salvage Signal",
                         color = { 0.25, 0.88, 0.84 },
-                        offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
+                        offset = offset,
+                        uncertainty = track.sigma,
+                        trackKey = trackKey,
                         site = site,
                     }
                 end

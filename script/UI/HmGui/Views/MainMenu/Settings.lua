@@ -139,7 +139,7 @@ end
 ---A speed effect's checkbox (GameState.render[key], read by SpeedFeelSystem).
 local function speedRow(y, label, key, toolTip)
     return checkRow(972, y, label, toolTip,
-        function() return GameState.render[key] end,
+        function() return GameState.render[key] == true end,
         function(v) GameState.render[key] = v end)
 end
 

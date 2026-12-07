@@ -1,4 +1,5 @@
 local ffi = require("ffi")
+local SignalTracker = require("Modules.Sensors.SignalTracker")
 local Registry = require("Core.ECS.Registry")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
@@ -546,7 +547,8 @@ function ResourceZones:update(game, dt)
     self.scanTimer = cfg().scanInterval
 
     local c = cfg()
-    local identifyAt = c.identifyRange * game:fitStat("scanRange", 1)
+    -- Listening alone charts only what is close; further out it takes a scan
+    local identifyAt = c.identifyRange * game:fitStat("scanRange", 1) * Config.game.sensors.scan.passiveShare
     for _, z in ipairs(self.zones) do
         local d = distance3(shipPos, z.position)
         if not z.discovered and d <= identifyAt then
@@ -560,6 +562,13 @@ function ResourceZones:update(game, dt)
     end
 end
 
+--- The base range it is charted from by a scan's strength 1 (Config:
+--- the exploration data's identify_range), before the fit's scanRange.
+---@return number
+function ResourceZones:identifyRange()
+    return cfg().identifyRange
+end
+
 --- Sensor signatures & discovered zone entries for SystemMap and HUD markers.
 function ResourceZones:mapEntries(game)
     local out = {}
@@ -571,7 +580,6 @@ function ResourceZones:mapEntries(game)
     local reach = game:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     local sCfg = Config.game.sensors
-    local bucket = math.floor((game.simTime or 0) / sCfg.refresh)
 
     for _, z in ipairs(self.zones) do
         if z.anchorEntity and z.anchorEntity:isValid() then
@@ -591,10 +599,13 @@ function ResourceZones:mapEntries(game)
                 local detectAt = c.detectRange * scan * reach * (0.4 + z.loudness)
                 if d <= detectAt then
                     local noise = math.min(d * sCfg.noiseShare * 0.8, sCfg.maxNoise) / accuracy
-                    local function jitter(ch)
-                        local v = math.sin(z.seed * 12.9898 + bucket * 78.233 + ch * 37.719) * 43758.5453
-                        return (v - math.floor(v)) * 2 - 1
-                    end
+                    local trackKey = "zone:" .. z.key
+                    local offset, track = SignalTracker:observe({
+                        key = trackKey, kind = "zone", entity = z.anchorEntity, subject = z, pos = z.position,
+                        here = here, noise = noise, identifyAt = c.identifyRange * scan, seed = z.seed,
+                        label = z.kind == "gas" and "Gas Pocket Signal" or "Radiation Signal",
+                        loudness = z.loudness, now = game.simTime or 0,
+                    })
                     out[#out + 1] = {
                         entity = z.anchorEntity,
                         position = z.position,
@@ -604,7 +615,9 @@ function ResourceZones:mapEntries(game)
                         loudness = z.loudness,
                         label = z.kind == "gas" and "Gas Pocket Signal" or "Radiation Signal",
                         color = z.color,
-                        offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
+                        offset = offset,
+                        uncertainty = track.sigma,
+                        trackKey = trackKey,
                         zone = z,
                     }
                 end

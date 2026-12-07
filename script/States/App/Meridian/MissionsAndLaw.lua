@@ -748,6 +748,10 @@ function Meridian:updateSensors(dt)
             end
         end
     end
+    -- Suspected pirate hideouts, where the leads put them
+    for _, c in ipairs(require("Modules.Sensors.PirateIntel"):contacts(self)) do
+        contacts[#contacts + 1] = c
+    end
     self.sensorContacts = contacts
     for _, npc in ipairs(self.npcs:mapEntries()) do
         local entry = npc.record and npc.record.labelEntry

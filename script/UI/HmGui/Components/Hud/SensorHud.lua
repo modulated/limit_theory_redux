@@ -106,7 +106,7 @@ local FOCUS = {
     rimLabelLowest = 1070,         -- the rim's distance label's lowest baseline, clear of the screen's bottom
 }
 -- Focused, a contact's map icon on the radar (longer side, 1080p pixels)
-local RADAR_ICON = { ship = { 16, 19, 23 }, station = 21, asteroid = 12, planet = 24, star = 20 }
+local RADAR_ICON = { ship = { 16, 19, 23 }, station = 21, asteroid = 12, planet = 24, star = 20, anomaly = 20 }
 local PANEL = { x = 1720, y = 858, r = 128 } -- the HUD vision's target panel
 local RADAR_MIN, RADAR_MAX = 50, 1e5 -- metres at the radar's centre and at its rim
 local SIGNAL_RING = 1.1              -- the signal ring's radius, in radar radii
@@ -149,6 +149,7 @@ local STYLE = {
         neutral = rgb(170, 178, 190),
         hostile = rgb(255, 69, 69),
         wreck = rgb(170, 178, 190),
+        anomaly = rgb(170, 125, 255),
     },
     halo = Color(0, 0.02, 0.04, 0.6),
     -- neon: the rims, rings and the hologram's outline, with a soft glow;
@@ -234,6 +235,7 @@ end
 local function contactColor(o, tier)
     if tier <= 1 then return STYLE.unknown end
     if o.kind == "wreck" then return STYLE.standing.wreck end
+    if o.kind == "anomaly" then return STYLE.standing.anomaly end
     return STYLE.standing[o.standing or "neutral"] or STYLE.standing.neutral
 end
 
@@ -241,6 +243,7 @@ end
 local function iconName(o)
     if o.kind == "station" or o.kind == "asteroid" or o.kind == "star" then return o.kind end
     if o.kind == "planet" then return "planet-rocky" end
+    if o.kind == "anomaly" then return "wormhole" end
     return SHIP_ICONS[SensorModel.shipClass(o)] or SHIP_ICONS[1] -- ships and wrecks by class
 end
 
@@ -261,6 +264,7 @@ local SILHOUETTES = {
     },
     planet = { round = 0.85, lines = { { -0.85, 0, 0.85, 0 }, { -0.7, -0.45, 0.7, -0.45 }, { -0.7, 0.45, 0.7, 0.45 } } },
     star = { round = 0.55, rays = true },
+    anomaly = { round = 0.8, lines = { { -0.55, -0.2, 0.2, -0.55 }, { 0.55, 0.2, -0.2, 0.55 }, { -0.3, 0.35, 0.35, -0.3 } } },
     wreck = {
         outline = { { -0.15, -0.95 }, { 0.25, -0.95 }, { 0.3, -0.1 }, { 0.05, 0.05 }, { 0.35, 0.2 }, { 0.3, 0.95 }, { -0.2, 0.95 }, { -0.25, 0.25 }, { 0, 0.1 }, { -0.2, -0.05 } },
         lines = { { -0.5, -0.4, -0.25, -0.35 }, { 0.4, 0.5, 0.6, 0.6 } },
@@ -756,6 +760,9 @@ local function new(_, args)
                 round("circle", c, a, x, y, 3, true)
             elseif o.kind == "asteroid" then
                 round("circle", c, a, x, y, 1.8)
+            elseif o.kind == "anomaly" then
+                round("ring", c, a, x, y, 3.6)
+                round("ring", c, 0.6 * a, x, y, 1.8)
             else
                 round("circle", c, (o.kind == "wreck" and 0.6 or 1) * a, x, y, SHIP_DOT[SensorModel.shipClass(o)] or SHIP_DOT[1])
             end

@@ -22,6 +22,16 @@ local Reputation = require("Modules.NPC.Reputation")
 ---
 --- Offers and contracts are the system's (a jump ends them); vouchers,
 --- commendations, notoriety and nemeses are the player's, and saved.
+--- Where a contract's target was last seen in the player's system
+--- (Meridian:bountyLead): its search area grows with its age.
+---@class BountyLead
+---@field x number
+---@field y number
+---@field z number
+---@field systemId integer
+---@field t number sim time of the sighting
+---@field source string who saw it ("a patrol's report"...)
+
 ---@class BountyBoard
 local BountyBoard = {
     offers = {},

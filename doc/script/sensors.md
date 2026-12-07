@@ -19,8 +19,74 @@ scan time, and the ship's own power draw. Hull presets: fighter, frigate,
 capital ship. Planets, asteroids, a star's glare, nebulae, debris fields and
 radiation belts block or smear signals.
 
-The code is in `script/Modules/Sensors/`. The sensor model only runs in the
-Sensor Testbed so far; ships in the normal game have no sensors yet.
+The code is in `script/Modules/Sensors/`. In the game, `MeridianSensors`
+gives the player's ship a sensor and the world's objects signatures, for the
+HUD; `SignalTracker` and `PirateIntel` are how the player finds things (see
+[Signals in the game](#signals-in-the-game) below).
+
+## Signals in the game
+
+What the sensors hear but cannot name -- ships beyond identification,
+salvage sites, gas and radiation zones, unstable anomalies -- is a signal:
+a marker where the sensors put it, with a ring as wide as their
+uncertainty, its distance and "±" how far off it may be. The marker does
+not jump about: the truth is somewhere inside the ring, and the estimate
+closes in on it as the ring shrinks (`SignalTracker`, numbers in
+`Config.game.sensors.scan`, `.pulse`, `.approach`).
+
+Listening alone charts only what is close (`scan.passiveShare` of each
+thing's identify range). Further out:
+
+| Key | What it does |
+|---|---|
+| Shift+Tab | Select the next signal heard (bounties first, then nearest) |
+| G | Scan the selected signal, or the locked target; again to stop. It stops by itself at each step |
+| Z | Pulse: every signal heard narrows; pulse again from somewhere else to triangulate |
+
+The scan reaches `scan.reach` times the thing's identify range, stronger
+the closer it is. It locates the signal first (the ring shrinks), then
+identifies it: a ship is named and locked, a site, zone or anomaly charted.
+Scanned again from close enough (`scan.analyseReach`), it is analysed: a
+ship's cargo and, for a pirate, its home vector; a station's traffic (a
+pirate hideout gives itself away); an anomaly's stability, transit risk,
+far side and how many jumps it saves; a site's hulks, caches and guards; a
+zone's yield. The target panel shows the selected signal's card: how sure
+the sensors are, the scan's reach and progress, what it read.
+
+A pulse narrows every signal heard to `pulse.single` of its uncertainty
+(less for a quiet one); a signal pulsed before from a place far enough
+round it (`pulse.goodAngle`) is triangulated, down to `pulse.best`. But
+hostile ships within `pulse.heardRange` hear it and go quiet for a while
+(harder to hear), and those close enough come for the player. A hostile ship
+held in a scan notices it too.
+
+The overview's menu on a signal: Scan, Select signal, and Approach
+estimate -- the autopilot flies to where the sensors put it, aimed afresh
+as the ring shrinks, and stops short by `approach.arrival` of the
+uncertainty. On anything named that a scan can read more of (a ship, a
+station, a charted anomaly, site or zone): Scan.
+
+Unstable anomalies swell and fade (`Config.game.anomalies`): heard further,
+scanned faster and pulsed better while loud. Their sensor kind is
+`anomaly` (the wormhole icon).
+
+### Bounty targets and pirate hideouts
+
+A bounty target in earshot is a signal like any other, in gold. Out of
+earshot, the contract has only its last sighting (`Config.game.sensors
+.leads`): the board's report at first, then whenever it passes near a
+lawful station or a security patrol, or opens fire. The search area round
+it grows with the sighting's age; the HUD's guide and the maps point at the
+sighting, not at the ship.
+
+A pirate hideout (`PirateIntel`) passes for an ordinary station. Pirates
+flying plunder home and pirate merchants leave an ion trail
+(`Config.game.sensors.trails`): orange dots that fade over minutes, which
+lead home. A lead marks a sphere the hideout is in: a pirate's home vector
+(analysing a pirate), a nav log from a pirate the player killed, a tip
+bought at a lawful station's bounty board (`Config.game.hideouts`).
+Analysing a station tells whether it is the hideout; a clean one is listed
+as such in the overview.
 
 ## Trying it: the Sensor Testbed
 
@@ -49,7 +115,7 @@ shows the setup's name, what to try, the settings and the keys.
 
 | Key | Action |
 |---|---|
-| X (hold) | Scan the target |
+| X (hold) | Scan the target (in the testbed; in the game, G toggles the scan) |
 | Z | Pulse |
 | Tab | Next target (nearest first) |
 | ` (above Tab) | Focus the radar (below), or put it back |

@@ -1134,7 +1134,11 @@ function Meridian:onInput(data)
     end
 
     if GeneralActions.TargetNearest:isPressed() and self:isTravelGame() and not self.docked then
-        self:targetNearestHostile()
+        if Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight) then
+            require("Modules.Sensors.SignalTracker"):cycle(self)
+        else
+            self:targetNearestHostile()
+        end
     end
 
     -- F4 quicksaves, Ctrl+F4 quickloads (checked first: F4 alone is down too)
@@ -1230,6 +1234,10 @@ function Meridian:onStateSim(data)
     self:syncActionBar()
     self:updateSensors(dt)
     MeridianSensors:update(self, dt)
+    -- Scans, pulses and the autopilot to a signal; pirate trails; bounty sightings
+    require("Modules.Sensors.SignalTracker"):update(self, dt)
+    require("Modules.Sensors.PirateIntel"):update(self, dt)
+    self:updateBountyLeads(dt)
     self:updateMining(dt)
     self:updateSalvage(dt)
     self:updateResourceHarvesting(dt)

@@ -431,6 +431,10 @@ function Meridian:onNpcDestroyed(record)
     if not (health and health:isDestroyed()) then return end
     self:onShipLost(record)
     self.lootRng = self.lootRng or RNG.Create((self.seed or 1) + 77)
+    -- A pirate the player killed may leave its nav log: a lead on the hideout
+    if record.killedByPlayer then
+        require("Modules.Sensors.PirateIntel"):onPirateKilled(self, record, self.lootRng)
+    end
     local ok, contents = pcall(LootData.roll, record.role, self.lootRng)
     if not ok then
         Log.Error("Loot: %s", tostring(contents))

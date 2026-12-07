@@ -6,14 +6,19 @@ local RenderingComponents = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
 local Sfx = require("Shared.Audio.Sfx")
+local SignalTracker = require("Modules.Sensors.SignalTracker")
 local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Unstable Anomalies (Wormholes): temporary deep-space shortcuts linking
 --- distant star systems (often bridging Secure/Guarded <-> Contested/Lawless).
 ---
---- Discovered passively via ship sensors (or reverse-engineered data leads),
---- rendered as a swirling violet-cyan vortex, and traversable by approaching
---- within `transitRange` and pressing Jump (or "Enter Anomaly" in Overview).
+--- Heard from far off as a signal that swells and fades (Config.game.
+--- anomalies); charted by scanning it (Modules/Sensors/SignalTracker), or by
+--- coming right up to it, or from reverse-engineered data leads. Analysed
+--- (scanned again from close), it reads its stability, the risk of going
+--- through, and what is on the far side. Rendered as a swirling violet-cyan
+--- vortex, and traversable by approaching within `transitRange` and pressing
+--- Jump (or "Enter Anomaly" in Overview).
 --- A wormhole to another system that collapses after a while.
 ---@class UnstableAnomaly
 ---@field id integer its index in the system
@@ -25,6 +30,7 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---@field destHostilityName string
 ---@field remaining number seconds until it collapses
 ---@field discovered boolean
+---@field analysed boolean|nil scanned for its stability and far side
 ---@field collapsed boolean
 ---@field anchorEntity Entity
 ---@field anchorBody RigidBody
@@ -49,6 +55,8 @@ local IDENTIFY_RANGE = 2.8e5   -- ~2.8M km auto-discovery range
 local STREAM_RANGE   = 2.0e5   -- visual vortex stream distance
 local TRANSIT_RANGE  = 1.2     -- 12 km approach range to enter wormhole
 local BASE_LIFETIME  = 1800    -- 30 min game time before collapse
+
+UnstableAnomalies.IDENTIFY_RANGE = IDENTIFY_RANGE
 
 local quadMesh, quadShader, QuadDrawBlock
 local beamMesh
@@ -167,9 +175,57 @@ end
 function UnstableAnomalies:syncPersisted(anom)
     self.persisted[anom.key] = {
         discovered = anom.discovered,
+        analysed = anom.analysed == true,
         remaining = anom.remaining,
         collapsed = anom.collapsed,
     }
+end
+
+--- How loud its signal is now, 0..1: it swells and fades on a cycle of its
+--- own (Config.game.anomalies), loud for a share of it.
+---@param anom UnstableAnomaly
+---@return number
+function UnstableAnomalies:loudnessOf(anom)
+    local c = Config.game.anomalies
+    local seed = anom.seed or 0
+    local period = c.period + (seed % 997) / 997 * c.periodSpread
+    local phase = (seed % 101) / 101
+    local x = math.sin(2 * math.pi * (self.clock / period + phase))
+    -- x is above this for `loudShare` of the cycle
+    local edge = math.cos(math.pi * c.loudShare)
+    local swell = math.max(0, math.min(1, (x - edge) / math.max(1e-3, 1 - edge) * 2))
+    return c.quietLoudness + (1 - c.quietLoudness) * swell
+end
+
+--- The risk, 0..1, of a rough transit through it now.
+---@param anom UnstableAnomaly
+---@return number
+function UnstableAnomalies.transitRisk(anom)
+    local c = Config.game.anomalies
+    return c.maxRisk * math.max(0, math.min(1, 1 - anom.remaining / c.riskBelow))
+end
+
+--- Analysed: its stability, the risk of going through, and the far side.
+---@param anom UnstableAnomaly
+---@param game table
+---@return string[]
+function UnstableAnomalies:analyse(anom, game)
+    anom.analysed = true
+    self:syncPersisted(anom)
+    local lines = {
+        "leads to: " .. anom.destName,
+        "far side: " .. anom.destHostilityName .. " space",
+        string.format("stable for: %d:%02d", math.floor(anom.remaining / 60), math.floor(anom.remaining % 60)),
+        string.format("transit risk: %d%%", math.floor(UnstableAnomalies.transitRisk(anom) * 100 + 0.5)),
+    }
+    local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+    local jumps = game and game.galaxy and BountyBoard.jumpsBetween(game.galaxy, game.currentSystemId, anom.destId)
+    if jumps and jumps > 1 then
+        lines[#lines + 1] = string.format("shortcut: saves %d jumps", jumps - 1)
+    elseif jumps then
+        lines[#lines + 1] = "shortcut: next door (1 jump by gate)"
+    end
+    return lines
 end
 
 function UnstableAnomalies:updateLabel(anom, game)
@@ -270,6 +326,7 @@ function UnstableAnomalies:enterSystem(game)
             destHostilityName = destLevel.name or "Unknown",
             remaining = saved and saved.remaining or BASE_LIFETIME,
             discovered = saved and saved.discovered == true or false,
+            analysed = saved and saved.analysed == true or false,
             collapsed = saved and saved.collapsed == true or false,
             anchorEntity = entity,
             anchorBody = rb,
@@ -300,6 +357,17 @@ function UnstableAnomalies:enter(game, anom)
     if not dest then return false end
     require("Modules.Progression.ProfessionTracks"):addXp("explorer", 30, game)
     if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.75) end
+    -- Late in its life the way through is rough
+    local risk = UnstableAnomalies.transitRisk(anom)
+    if risk > 0 and math.random() < risk and not game.debugGod then
+        local CoreComponents = require("Modules.Core.Components")
+        local health = game.playerShip and game.playerShip:get(CoreComponents.Health)
+        if health then
+            local hit = health:getMaxHealth() * Config.game.anomalies.damage
+            health:setCurrentHealth(math.max(1, health:getCurrentHealth() - hit))
+        end
+        game:notify("Rough transit: the anomaly's collapse tore at the hull.", { 1.0, 0.4, 0.35 })
+    end
     local syntheticGate = {
         destination = { id = anom.destId, name = dest.name },
         position = anom.position,
@@ -338,7 +406,8 @@ function UnstableAnomalies:update(game, dt)
     if self.scanTimer > 0 then return end
     self.scanTimer = 0.35
 
-    local identifyAt = IDENTIFY_RANGE * game:fitStat("scanRange", 1)
+    -- Listening alone charts only what is close; further out it takes a scan
+    local identifyAt = IDENTIFY_RANGE * game:fitStat("scanRange", 1) * Config.game.sensors.scan.passiveShare
     for _, a in ipairs(self.anomalies) do
         if not a.collapsed then
             local d = distance3(shipPos, a.position)
@@ -369,7 +438,6 @@ function UnstableAnomalies:mapEntries(game)
     local reach = game:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     local sCfg = Config.game.sensors
-    local bucket = math.floor((game.simTime or 0) / sCfg.refresh)
 
     for _, a in ipairs(self.anomalies) do
         if not a.collapsed and a.anchorEntity and a.anchorEntity:isValid() then
@@ -383,22 +451,34 @@ function UnstableAnomalies:mapEntries(game)
                     anomaly = true,
                     discovered = true,
                 }
-            elseif d <= DETECT_RANGE * scan * reach then
-                local noise = math.min(d * sCfg.noiseShare * 0.7, sCfg.maxNoise) / accuracy
-                local function jitter(ch)
-                    local v = math.sin(a.seed * 12.9898 + bucket * 78.233 + ch * 37.719) * 43758.5453
-                    return (v - math.floor(v)) * 2 - 1
+            else
+                -- Heard further while it swells; once heard, followed through
+                -- its quiet spells
+                local loud = self:loudnessOf(a)
+                local key = "anomaly:" .. a.key
+                local heard = SignalTracker:get(key) ~= nil
+                local detectAt = DETECT_RANGE * scan * reach * (heard and 1 or (0.35 + 0.65 * loud))
+                if d <= detectAt then
+                    local noise = math.min(d * sCfg.noiseShare * 0.7, sCfg.maxNoise) / accuracy
+                    local offset, track = SignalTracker:observe({
+                        key = key, kind = "anomaly", entity = a.anchorEntity, subject = a, pos = a.position,
+                        here = here, noise = noise, identifyAt = IDENTIFY_RANGE * scan, seed = a.seed,
+                        label = "Unstable Anomaly Signal", loudness = loud, now = game.simTime or 0,
+                    })
+                    out[#out + 1] = {
+                        entity = a.anchorEntity,
+                        position = a.position,
+                        signature = true,
+                        anomaly = true,
+                        resourceZone = true,
+                        loudness = loud,
+                        label = loud >= 0.5 and "Unstable Anomaly Signal (swelling)" or "Unstable Anomaly Signal (faint)",
+                        color = { 0.65, 0.48, 1.00 },
+                        offset = offset,
+                        uncertainty = track.sigma,
+                        trackKey = key,
+                    }
                 end
-                out[#out + 1] = {
-                    entity = a.anchorEntity,
-                    position = a.position,
-                    signature = true,
-                    anomaly = true,
-                    resourceZone = true,
-                    label = "Unstable Anomaly Signal",
-                    color = { 0.65, 0.48, 1.00 },
-                    offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
-                }
             end
         end
     end
@@ -429,7 +509,8 @@ end
 function UnstableAnomalies:save()
     local out = {}
     for k, v in pairs(self.persisted) do
-        out[k] = { discovered = v.discovered == true, remaining = v.remaining, collapsed = v.collapsed == true }
+        out[k] = { discovered = v.discovered == true, analysed = v.analysed == true, remaining = v.remaining,
+            collapsed = v.collapsed == true }
     end
     return out
 end
@@ -439,7 +520,8 @@ function UnstableAnomalies:restore(data)
     if type(data) ~= "table" then return end
     for k, v in pairs(data) do
         if type(v) == "table" then
-            self.persisted[k] = { discovered = v.discovered == true, remaining = v.remaining, collapsed = v.collapsed == true }
+            self.persisted[k] = { discovered = v.discovered == true, analysed = v.analysed == true,
+                remaining = v.remaining, collapsed = v.collapsed == true }
         end
     end
 end

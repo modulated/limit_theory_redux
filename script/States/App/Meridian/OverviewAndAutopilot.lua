@@ -206,6 +206,23 @@ function Meridian:approach(entity, name, arrivalRange)
     return true
 end
 
+--- Fly to a place in space (a signal's estimate, a last sighting).
+---@param pos Position
+---@param name string|nil
+---@param arrivalRange number|nil
+---@return boolean
+function Meridian:approachPoint(pos, name, arrivalRange)
+    if not pos or not self.playerShip then return false end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return false
+    end
+    self.arrivalAction = nil
+    AutoPilotSystem:engagePosition(self.playerShip, pos, arrivalRange)
+    if name then self:notify("Autopilot: to " .. name, AUTOPILOT_MESSAGE_COLOR) end
+    return true
+end
+
 --- Dock at a station: now, if it is in range; otherwise fly there and dock
 --- on arrival.
 ---@param dock StationDock the station's dock (npcs.places.docks)

@@ -179,6 +179,8 @@ function Meridian:resetGalaxy()
     SalvageSites:reset()
     ResourceZones:reset()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
+    require("Modules.Sensors.SignalTracker"):reset()
+    require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     self.revengeTimer = nil
@@ -435,6 +437,9 @@ function Meridian:destroyScene(keepShip)
     SalvageSites:clear(self)
     ResourceZones:clear(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):clear(self)
+    -- What the sensors made of this system's signals goes with it
+    require("Modules.Sensors.SignalTracker"):reset()
+    require("Modules.Sensors.PirateIntel"):reset()
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)

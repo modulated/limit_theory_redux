@@ -341,6 +341,7 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
             end
             entry.pos = body:getPos()
             -- A signature is drawn where the sensors put it, not where it is
+            entry.offset = npc.offset
             if npc.offset then
                 local p = entry.pos
                 entry.pos = Position(p.x + npc.offset.x, p.y + npc.offset.y, p.z + npc.offset.z)
@@ -362,6 +363,9 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
         local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
         if rbCmp and rbCmp:getRigidBody() then
             entry.pos = rbCmp:getRigidBody():getPos()
+            -- A signature stays where the sensors put it
+            local o = entry.offset
+            if o then entry.pos = Position(entry.pos.x + o.x, entry.pos.y + o.y, entry.pos.z + o.z) end
         elseif not entry.isBelt then
             local transform = entry.entity:get(PhysicsComponents.Transform)
             if transform then entry.pos = transform:getPos() end

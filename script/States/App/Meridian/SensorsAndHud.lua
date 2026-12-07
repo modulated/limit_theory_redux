@@ -34,6 +34,8 @@ return function(MeridianClass, D)
     local PlayerFleet = D.PlayerFleet
     local AbilitySystem = D.AbilitySystem
     local UniverseScaleConfig = D.UniverseScaleConfig
+    local SignalTracker = require("Modules.Sensors.SignalTracker")
+    local PirateIntel = require("Modules.Sensors.PirateIntel")
 
 ------------------------------------------------------------------------------
 -- The system map, from elsewhere
@@ -322,7 +324,107 @@ function Meridian:updateCloak(dt)
     end
 end
 
---- The NPC ships for the system maps ({entity, label, color} each).
+--- Where a bounty target was last seen (`Config.game.sensors.leads`): a
+--- contract's first sighting in a system is the board's report, a while
+--- old; sightings after it come from stations, patrols and gunfire
+--- (Meridian:updateBountyLeads).
+---@param contract table
+---@param pos Position|NpcPoint the target's place, for a first report
+---@return BountyLead
+function Meridian:bountyLead(contract, pos)
+    ---@type BountyLead|nil
+    local lead = contract.lead
+    if not lead or lead.systemId ~= self.currentSystemId then
+        lead = { x = pos.x, y = pos.y, z = pos.z, systemId = self.currentSystemId,
+            t = (self.simTime or 0) - Config.game.sensors.leads.initialAge, source = "the board's report" }
+        contract.lead = lead
+    end
+    return lead
+end
+
+--- How far off a sighting may be by now: its target moved on.
+---@param lead BountyLead
+---@return number
+function Meridian:bountyLeadSigma(lead)
+    local lc = Config.game.sensors.leads
+    return math.min(lc.max, lc.base + lc.drift * math.max(0, (self.simTime or 0) - lead.t))
+end
+
+--- Every few seconds: bounty targets seen near a lawful station or a
+--- security patrol, or loud (firing), are reported -- the contract's lead
+--- moves to where it is.
+---@param dt number
+function Meridian:updateBountyLeads(dt)
+    self.leadTimer = (self.leadTimer or 0) - dt
+    if self.leadTimer > 0 or not self.npcs then return end
+    local lc = Config.game.sensors.leads
+    self.leadTimer = lc.interval
+    local now = self.simTime or 0
+    for _, c in ipairs(BountyBoard.contracts) do
+        local r = c.record
+        if r and not r.dead and not r.removed and r.body then
+            local p = r.body:getPos()
+            local source
+            for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
+                if not dock.hideout and not dock.outpost and dock.position and p:distance(dock.position) <= lc.stationRange then
+                    source = "seen near " .. (dock.label or "a station")
+                    break
+                end
+            end
+            if not source then
+                for _, other in ipairs(self.npcs.records) do
+                    if other ~= r and not other.dead and other.body and other.faction == Factions.Security
+                        and p:distance(other.body:getPos()) <= lc.patrolRange then
+                        source = "a patrol's report"
+                        break
+                    end
+                end
+            end
+            if not source and self.npcs:loudness(r) >= lc.loudAbove then source = "weapons fire reported" end
+            if source then
+                c.lead = { x = p.x, y = p.y, z = p.z, systemId = self.currentSystemId, t = now, source = source }
+            end
+        end
+    end
+end
+
+--- Ion trails (Modules/Sensors/PirateIntel): faint dots where pirates
+--- passed on their way home, fading with age.
+---@param w number
+---@param h number
+function Meridian:drawIonTrails(w, h)
+    local here = self:shipPosition()
+    if not here then return end
+    local crumbs = PirateIntel:visibleCrumbs(self, here)
+    if #crumbs == 0 then return end
+    local camEntity = CameraManager:getActiveCameraEntity()
+    local camTransform = camEntity and camEntity:get(PhysicsComponents.Transform)
+    if not camTransform then return end
+    local cam = camTransform:getPos()
+    local rot = CameraManager:getViewRot()
+    local fwd, rt, up = rot:getForward(), rot:getRight(), rot:getUp()
+    local tanHalf = math.tan(math.rad(CameraManager:getFov()) / 2)
+    local cx, cy = w / 2, h / 2
+    local life = Config.game.sensors.trails.life
+    local now = self.simTime or 0
+    for _, c in ipairs(crumbs) do
+        local rx, ry, rz = c.x - cam.x, c.y - cam.y, c.z - cam.z
+        local depth = rx * fwd.x + ry * fwd.y + rz * fwd.z
+        if depth > 0 then
+            local px = cx + (rx * rt.x + ry * rt.y + rz * rt.z) / (depth * tanHalf * (w / h)) * cx
+            local py = cy - (rx * up.x + ry * up.y + rz * up.z) / (depth * tanHalf) * cy
+            if px > 0 and px < w and py > 0 and py < h then
+                local fresh = math.max(0, 1 - (now - c.t) / life)
+                DrawEx.Point(px, py, 2 + 2 * fresh, { r = 1.0, g = 0.5, b = 0.3, a = 0.25 + 0.6 * fresh })
+            end
+        end
+    end
+end
+
+--- The NPC ships for the system maps ({entity, label, color} each), and the
+--- exploration signals. What the sensors cannot name is a signature: a
+--- tracked signal (Modules/Sensors/SignalTracker) with its uncertainty, or
+--- for a bounty target out of earshot, its last sighting.
 ---@return table[]
 function Meridian:mapNpcs()
     local entries = self.npcs and self.npcs:mapEntries() or {}
@@ -332,7 +434,7 @@ function Meridian:mapNpcs()
     local scan = self:fitStat("scanRange", 1)
     local reach = self:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, self:fitStat("signatureAccuracy", 1))
-    local bucket = math.floor((self.simTime or 0) / cfg.refresh)
+    local now = self.simTime or 0
     local out = {}
     for _, npc in ipairs(entries) do
         local record = npc.record
@@ -341,12 +443,19 @@ function Meridian:mapNpcs()
         local p = body and body:getPos()
         local d = p and math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 + (p.z - here.z) ^ 2) or 0
         local loud = record and self.npcs:loudness(record) or 0.5
+        -- It heard a scan or a pulse: lying low for a while
+        if record and record.quietUntil and now < record.quietUntil then
+            loud = math.max(0.05, loud - cfg.pulse.quiet.loudness)
+        end
         local contract = BountyBoard:contractOn(record)
         local identifyAt = cfg.range * scan * (0.6 + 0.8 * loud)
         local detectAt = cfg.detectRange * scan * reach * (0.25 + loud)
+        local key = SignalTracker.shipKey(npc.entity)
         local reveal = Config.game.debug and Config.game.debug.revealShips
-        if reveal or npc.faction == Factions.Player or d <= identifyAt then
+        if reveal or npc.faction == Factions.Player or d <= identifyAt
+            or (d <= detectAt and SignalTracker:isIdentified(key)) then
             if contract then
+                contract.shownOffset = nil
                 -- Identified: named for the contract, in gold
                 npc = {
                     entity = npc.entity, faction = npc.faction, role = npc.role, record = record,
@@ -356,29 +465,44 @@ function Meridian:mapNpcs()
                 }
             end
             out[#out + 1] = npc
-        elseif contract or d <= detectAt then
-            -- A signature: a rough place (the same for `refresh` seconds, then
-            -- drawn afresh), a strength by how loud it is, nothing else. A
-            -- contracted ship is tracked wherever it is.
+        elseif p and d <= detectAt then
+            -- A signal: where the sensors put it, how sure they are, how
+            -- loud it is, nothing else
             local noise = math.min(d * cfg.noiseShare * (1.5 - loud), cfg.maxNoise) / accuracy
-            -- Entity ids are 64-bit integers (FFI cdata): reduced and made a
-            -- plain number before any maths
-            local idNum = tonumber(npc.entity.id % 1000003) or 0
-            local function jitter(channel)
-                local v = math.sin(idNum * 12.9898 + bucket * 78.233 + channel * 37.719) * 43758.5453
-                return (v - math.floor(v)) * 2 - 1
-            end
             local strength = "Moderate"
             for _, step in ipairs(cfg.strength) do
                 if loud < step[1] then strength = step[2] break end
             end
+            local label = contract and string.format("Bounty '%s' (%s signature)", contract.callsign, strength:lower())
+                or (strength .. " signature")
+            -- Entity ids are 64-bit integers (FFI cdata): reduced and made a
+            -- plain number before any maths
+            local offset, track = SignalTracker:observe({
+                key = key, kind = "ship", entity = npc.entity, subject = record, pos = p, here = here,
+                noise = noise, identifyAt = identifyAt, seed = tonumber(npc.entity.id % 1000003) or 0,
+                label = label, loudness = loud, now = now, bounty = contract ~= nil,
+            })
+            if contract then contract.shownOffset = offset end
             out[#out + 1] = {
                 entity = npc.entity, signature = true, sizeClass = npc.sizeClass, loudness = loud,
-                label = contract and string.format("Bounty '%s' (%s signature)", contract.callsign, strength:lower())
-                    or (strength .. " signature"),
+                label = label,
                 color = contract and { 1.0, 0.82, 0.3 } or { 0.85, 0.75, 0.45 },
-                offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
+                offset = offset, uncertainty = track.sigma, trackKey = key,
                 bounty = contract ~= nil,
+            }
+        elseif p and contract then
+            -- Out of earshot: only where it was last seen
+            local lead = self:bountyLead(contract, p)
+            local offset = { x = lead.x - p.x, y = lead.y - p.y, z = lead.z - p.z }
+            contract.shownOffset = offset
+            local age = math.max(0, now - lead.t)
+            out[#out + 1] = {
+                entity = npc.entity, signature = true, lead = true, sizeClass = npc.sizeClass,
+                label = string.format("Bounty '%s' last seen %d min ago (%s)", contract.callsign,
+                    math.floor(age / 60), lead.source),
+                color = { 1.0, 0.82, 0.3 },
+                offset = offset, uncertainty = self:bountyLeadSigma(lead),
+                bounty = true,
             }
         end
     end
@@ -424,8 +548,13 @@ function Meridian:drawSignatureMarkers(w, h, font)
             list[#list + 1] = { c = c, x = x, y = y, z = z, d = d }
         end
     end
+    -- Always marked: the selected signal, bounties, hostiles, hideout leads
+    local selected = SignalTracker.selected
+    local function pinned(c)
+        return c.bounty or c.hostile or c.hideoutLead or (selected ~= nil and c.trackKey == selected) or false
+    end
     table.sort(list, function(a, b)
-        local ap, bp = a.c.bounty or a.c.hostile, b.c.bounty or b.c.hostile
+        local ap, bp = pinned(a.c), pinned(b.c)
         if ap ~= bp then return ap == true end
         return a.d < b.d
     end)
@@ -433,8 +562,10 @@ function Meridian:drawSignatureMarkers(w, h, font)
     local margin = 46
     local cx, cy = w / 2, h / 2
     for i, m in ipairs(list) do
-        if i > Config.game.sensors.markers and not (m.c.bounty or m.c.hostile) then break end
+        if i > Config.game.sensors.markers and not pinned(m.c) then break end
+        local isSelected = selected ~= nil and m.c.trackKey == selected
         local color = (m.c.hostile and { r = 1.0, g = 0.25, b = 0.2, a = 1.0 })
+            or (m.c.hideoutLead and { r = 1.0, g = 0.45, b = 0.3, a = 0.95 })
             or (m.c.bounty and { r = 1.0, g = 0.82, b = 0.3, a = 0.95 })
             or (m.c.salvage and { r = 0.25, g = 0.92, b = 0.86, a = 0.92 })
             or (m.c.resourceZone and { r = (m.c.color and m.c.color[1]) or 0.72, g = (m.c.color and m.c.color[2]) or 0.50, b = (m.c.color and m.c.color[3]) or 1.0, a = 0.92 })
@@ -455,9 +586,23 @@ function Meridian:drawSignatureMarkers(w, h, font)
             -- Only draw on-screen marker/text for unidentified sensor signatures;
             -- identified ships already have a single clean WorldLabelRenderSystem label.
             if m.c.signature then
+                -- Where it may be: a ring as wide as the uncertainty there
+                local sigma = m.c.uncertainty
+                if sigma and sigma > 0 then
+                    local r = sigma / (depth * tanHalf) * cy
+                    if r > 14 then
+                        DrawEx.Ring(px, py, math.min(r, h * 0.6),
+                            { r = color.r, g = color.g, b = color.b, a = (m.c.lead and 0.18 or 0.3) }, false)
+                    end
+                end
                 DrawEx.Ring(px, py, 9, color, m.c.bounty)
                 DrawEx.Point(px, py, 3, color)
-                DrawEx.TextAlpha(font, m.c.label .. "  " .. dist, 11, px - 140, py + 10, 280, 14,
+                if isSelected then
+                    DrawEx.Ring(px, py, 15, { r = 0.95, g = 0.98, b = 1.0, a = 0.95 }, true)
+                end
+                local text = m.c.label .. "  " .. dist
+                if sigma and sigma > 0 then text = text .. "  ±" .. UniverseScaleConfig:formatDistance(sigma) end
+                DrawEx.TextAlpha(font, text, 11, px - 160, py + 10, 320, 14,
                     color.r, color.g, color.b, color.a, 0.5, 0.5)
             end
         else
@@ -492,24 +637,31 @@ end
 function Meridian:drawRadialGuides(w, h, font)
     local here = self:shipPosition()
     if not here then return end
-    -- What to point at: { entity, label, color, size }
+    -- What to point at: { entity, label, color, size, offset }. An offset
+    -- points at where the sensors put it rather than where it is
     local items, seen = {}, {}
-    local function add(entity, label, color, size)
+    local function add(entity, label, color, size, offset)
         if not entity or not entity:isValid() then return end
         local key = tostring(entity.id)
         if seen[key] then return end
         seen[key] = true
-        items[#items + 1] = { entity = entity, label = label, color = color, size = size }
+        items[#items + 1] = { entity = entity, label = label, color = color, size = size, offset = offset }
     end
     if self.target and self.target:isValid() then
         add(self.target, self.targetName or "Target", { r = 0.45, g = 0.95, b = 1.0, a = 1.0 }, 1.35)
+    end
+    -- The selected signal, at its estimate
+    local sel = SignalTracker.selected and SignalTracker:get(SignalTracker.selected)
+    if sel and sel.entity:isValid() then
+        add(sel.entity, sel.label, { r = 0.95, g = 0.98, b = 1.0, a = 1.0 }, 1.25, SignalTracker.offsetOf(sel))
     end
     for _, c in ipairs(BountyBoard.contracts) do
         local r = c.record
         if r and not r.dead and not r.removed then
             local tc = BountyBoard.tierColor(c.tier)
-            add(r.entity, string.format("%s '%s'", c.tierName or "Bounty", c.callsign),
-                { r = tc[1], g = tc[2], b = tc[3], a = 1.0 }, 1.15)
+            local label = string.format("%s '%s'", c.tierName or "Bounty", c.callsign)
+            if c.shownOffset then label = label .. " (estimate)" end
+            add(r.entity, label, { r = tc[1], g = tc[2], b = tc[3], a = 1.0 }, 1.15, c.shownOffset)
         end
     end
     -- Station contracts: the trader under escort, the station to deliver to
@@ -558,6 +710,7 @@ function Meridian:drawRadialGuides(w, h, font)
         local body = rbCmp and rbCmp:getRigidBody()
         if body then
             local p = body:getPos()
+            if it.offset then p = Position(p.x + it.offset.x, p.y + it.offset.y, p.z + it.offset.z) end
             local rx, ry, rz = p.x - cam.x, p.y - cam.y, p.z - cam.z
             local depth = rx * fwd.x + ry * fwd.y + rz * fwd.z
             local sx = rx * rt.x + ry * rt.y + rz * rt.z
@@ -937,6 +1090,7 @@ function Meridian:drawNavigation(dt)
 
     -- Legacy signature markers only when live SensorHud is not drawing crisp vector icons
     if self:isTravelGame() and not self.docked and not hasLiveRadar then
+        self:drawIonTrails(w, h)
         self:drawSignatureMarkers(w, h, font)
     end
     -- What is being hunted: guides round the reticle pointing the way

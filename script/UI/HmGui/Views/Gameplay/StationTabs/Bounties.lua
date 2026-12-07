@@ -174,6 +174,13 @@ function StationTabs.bounties(_station, W, H)
     -- The one picked
     local o = offers[st.index]
     StationFrame.panel(detailW, H, { pad = 24, padY = 22, spacing = 14 })
+    -- Word on the pirates' hideout, for a price (Modules/Sensors/PirateIntel)
+    local tipPrice = Config.game.hideouts.tipPrice
+    if button(string.format("BUY HIDEOUT TIP  (%s CR)", grouped(tipPrice)), { width = detailW - 48, height = 34,
+            size = 13, enabled = g.docked ~= nil and not g.docked.hideout }) then
+        local ok, msg = require("Modules.Sensors.PirateIntel"):buyTip(g, g.docked)
+        notify(msg, ok)
+    end
     if not o then
         txt("Nothing selected.", F.BODY, 15, C.DIM)
         StationFrame.endPanel()

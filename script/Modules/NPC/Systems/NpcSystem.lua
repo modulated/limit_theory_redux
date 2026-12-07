@@ -25,6 +25,7 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---@field outpost PlayerStation|nil the player's own outpost
 ---@field hideout boolean|nil the system's pirate hideout
 ---@field revealed boolean|nil the hideout has been found out
+---@field scannedClean boolean|nil analysed by the player: not the hideout
 
 --- The system's places, where jobs send the pilots.
 ---@class SystemPlaces
