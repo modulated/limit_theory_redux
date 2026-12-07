@@ -2,7 +2,9 @@
 //!
 //! - `GET /`            — the self-contained HTML dashboard page
 //! - `GET /stats.json`  — the latest [`StatsSnapshot`] as JSON
-//! - `GET /profile.json`, `POST /profile/toggle` — producer profiler
+//! - `GET /memory.json` — live Lua object census
+//! - `GET /profile.json`, `GET /profile/toggle` — producer profiler
+//! - `GET /export.json` — full diagnostic bundle (stats + profiler + memory)
 //!
 //! The sink holds the most recent [`StatsSnapshot`]; the renderer publishes
 //! one per frame when attached (see `stats_snapshot.rs`). The snapshot's
@@ -150,6 +152,70 @@ fn snapshot_to_json(s: &StatsSnapshot) -> String {
     json
 }
 
+fn json_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n")
+        .replace('\r', "\\r")
+        .replace('\t', "\\t")
+}
+
+fn memory_to_json() -> String {
+    let (frame, entries) = crate::system::memory_report::snapshot();
+    let mut body = String::from("{\"frame\":");
+    body.push_str(&frame.to_string());
+    body.push_str(",\"entries\":[");
+    for (i, e) in entries.iter().enumerate() {
+        if i > 0 {
+            body.push(',');
+        }
+        body.push_str(&format!(
+            "{{\"category\":\"{}\",\"count\":{},\"bytes\":{}}}",
+            json_escape(&e.category),
+            e.count,
+            e.bytes
+        ));
+    }
+    body.push_str("]}");
+    body
+}
+
+fn profile_to_json() -> String {
+    let report = crate::system::Profiler::snapshot_report();
+    let values = crate::system::Profiler::values_snapshot();
+    let mut body = format!(
+        "{{\"enabled\":{},\"frozen\":{},\"elapsed_ms\":{:.1},\"frame_count\":{},\"values\":{{",
+        report.enabled, report.frozen, report.elapsed_ms, report.frame_count
+    );
+    for (i, (k, v)) in values.iter().enumerate() {
+        if i > 0 {
+            body.push(',');
+        }
+        body.push_str(&format!("\"{}\":{}", json_escape(k), v));
+    }
+    body.push_str("},\"scopes\":[");
+    for (i, s) in report.scopes.iter().enumerate() {
+        if i > 0 {
+            body.push(',');
+        }
+        body.push_str(&format!(
+            "{{\"name\":\"{}\",\"parent\":\"{}\",\"scope_pct\":{:.2},\"cumul_pct\":{:.1},\"total_ms\":{:.2},\"min_ms\":{:.3},\"max_ms\":{:.3},\"mean_ms\":{:.3},\"calls_per_frame\":{:.2},\"total_calls\":{}}}",
+            json_escape(&s.name),
+            json_escape(&s.parent),
+            s.scope_pct,
+            s.cumul_pct,
+            s.total_ms,
+            s.min_ms,
+            s.max_ms,
+            s.mean_ms,
+            s.calls_per_frame,
+            s.total_calls,
+        ));
+    }
+    body.push_str("]}");
+    body
+}
+
 /// Run the dashboard server until the process exits.
 pub fn run_stats_server(port: u16, sink: StatsSink) {
     let addr = format!("127.0.0.1:{port}");
@@ -171,110 +237,100 @@ pub fn run_stats_server(port: u16, sink: StatsSink) {
             Ok(Some(request)) => {
                 let url = request.url().to_string();
                 let method = request.method().clone();
-                let response: tiny_http::Response<std::io::Cursor<Vec<u8>>> = match (
-                    method,
-                    url.as_str(),
-                ) {
-                    (tiny_http::Method::Get, "/") => {
-                        let body = include_str!("stats_dashboard.html");
-                        tiny_http::Response::from_data(body.as_bytes().to_vec()).with_header(
-                            tiny_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"text/html; charset=utf-8"[..],
+                let response: tiny_http::Response<std::io::Cursor<Vec<u8>>> =
+                    match (method, url.as_str()) {
+                        (tiny_http::Method::Get, "/") => {
+                            let body = include_str!("stats_dashboard.html");
+                            tiny_http::Response::from_data(body.as_bytes().to_vec()).with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"text/html; charset=utf-8"[..],
+                                )
+                                .unwrap(),
                             )
-                            .unwrap(),
-                        )
-                    }
-                    (tiny_http::Method::Get, "/stats.json") => {
-                        let snapshot = sink.lock().unwrap_or_else(|p| p.into_inner()).clone();
-                        let body = snapshot_to_json(&snapshot);
-                        tiny_http::Response::from_data(body.into_bytes()).with_header(
-                            tiny_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"application/json"[..],
-                            )
-                            .unwrap(),
-                        )
-                    }
-                    // Live memory report (Lua object census). Rows are
-                    // (category, count, bytes) pushed by the Lua
-                    // MemoryReporter module; a rising category is a leak.
-                    (tiny_http::Method::Get, "/memory.json") => {
-                        let (frame, entries) = crate::system::memory_report::snapshot();
-                        let mut body = String::from("{\"frame\":");
-                        body.push_str(&frame.to_string());
-                        body.push_str(",\"entries\":[");
-                        for (i, e) in entries.iter().enumerate() {
-                            if i > 0 {
-                                body.push(',');
-                            }
-                            body.push_str(&format!(
-                                "{{\"category\":\"{}\",\"count\":{},\"bytes\":{}}}",
-                                e.category.replace('\\', "\\\\").replace('"', "\\\""),
-                                e.count,
-                                e.bytes
-                            ));
                         }
-                        body.push_str("]}");
-                        tiny_http::Response::from_data(body.into_bytes()).with_header(
-                            tiny_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"application/json"[..],
+                        (tiny_http::Method::Get, "/stats.json") => {
+                            let snapshot = sink.lock().unwrap_or_else(|p| p.into_inner()).clone();
+                            let body = snapshot_to_json(&snapshot);
+                            tiny_http::Response::from_data(body.into_bytes()).with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap(),
                             )
-                            .unwrap(),
-                        )
-                    }
-                    // Live producer-scope table (Lua-side profiler). Same
-                    // filtering as the F10 console print, served read-only.
-                    (tiny_http::Method::Get, "/profile.json") => {
-                        let scopes = crate::system::Profiler::snapshot();
-                        let enabled = crate::system::Profiler::is_enabled();
-                        let mut body = String::from("{\"enabled\":");
-                        body.push_str(if enabled { "true" } else { "false" });
-                        body.push_str(",\"scopes\":[");
-                        for (i, s) in scopes.iter().enumerate() {
-                            if i > 0 {
-                                body.push(',');
-                            }
-                            body.push_str(&format!(
-                                "{{\"name\":\"{}\",\"parent\":\"{}\",\"scope_pct\":{:.1},\"cumul_pct\":{:.0},\"total_ms\":{:.0},\"min_ms\":{:.2},\"max_ms\":{:.2},\"mean_ms\":{:.2}}}",
-                                s.name.replace('\\', "\\\\").replace('"', "\\\""),
-                                s.parent.replace('\\', "\\\\").replace('"', "\\\""),
-                                s.scope_pct,
-                                s.cumul_pct,
-                                s.total_ms,
-                                s.min_ms,
-                                s.max_ms,
-                                s.mean_ms,
-                            ));
                         }
-                        body.push_str("]}");
-                        tiny_http::Response::from_data(body.into_bytes()).with_header(
-                            tiny_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"application/json"[..],
+                        // Live memory report (Lua object census). Rows are
+                        // (category, count, bytes) pushed by the Lua
+                        // MemoryReporter module; a rising category is a leak.
+                        (tiny_http::Method::Get, "/memory.json") => {
+                            let body = memory_to_json();
+                            tiny_http::Response::from_data(body.into_bytes()).with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap(),
                             )
-                            .unwrap(),
-                        )
-                    }
-                    // Dashboard toggle for the producer profiler. The request
-                    // is picked up on the main thread's next safe point
-                    // (Application:onPreRender, same as F10) - never toggled
-                    // here, where disable() could panic mid-scope.
-                    (tiny_http::Method::Get, "/profile/toggle") => {
-                        crate::system::Profiler::request_toggle();
-                        tiny_http::Response::from_data(b"{\"ok\":true}".to_vec()).with_header(
-                            tiny_http::Header::from_bytes(
-                                &b"Content-Type"[..],
-                                &b"application/json"[..],
+                        }
+                        // Live producer-scope table (Lua-side profiler). Preserves
+                        // the full parent/child tree + call counts + scalar values.
+                        (tiny_http::Method::Get, "/profile.json") => {
+                            let body = profile_to_json();
+                            tiny_http::Response::from_data(body.into_bytes()).with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap(),
                             )
-                            .unwrap(),
-                        )
-                    }
-                    _ => {
-                        tiny_http::Response::from_data(b"not found".to_vec()).with_status_code(404)
-                    }
-                };
+                        }
+                        // Full diagnostic export (stats + profiler + memory) for
+                        // offline / AI performance analysis.
+                        (tiny_http::Method::Get, "/export.json") => {
+                            let snapshot = sink.lock().unwrap_or_else(|p| p.into_inner()).clone();
+                            let stats_json = snapshot_to_json(&snapshot);
+                            let prof_json = profile_to_json();
+                            let mem_json = memory_to_json();
+                            let body = format!(
+                                "{{\"stats\":{},\"profile\":{},\"memory\":{}}}\n",
+                                stats_json.trim_end(),
+                                prof_json,
+                                mem_json
+                            );
+                            tiny_http::Response::from_data(body.into_bytes())
+                                .with_header(
+                                    tiny_http::Header::from_bytes(
+                                        &b"Content-Type"[..],
+                                        &b"application/json"[..],
+                                    )
+                                    .unwrap(),
+                                )
+                                .with_header(
+                                    tiny_http::Header::from_bytes(
+                                        &b"Content-Disposition"[..],
+                                        &b"attachment; filename=\"meridian_perf_report.json\""[..],
+                                    )
+                                    .unwrap(),
+                                )
+                        }
+                        // Dashboard toggle for the producer profiler. The request
+                        // is picked up on the main thread's next safe point
+                        // (Application:onPreRender, same as F10) - never toggled
+                        // here, where disable() could panic mid-scope.
+                        (tiny_http::Method::Get, "/profile/toggle") => {
+                            crate::system::Profiler::request_toggle();
+                            tiny_http::Response::from_data(b"{\"ok\":true}".to_vec()).with_header(
+                                tiny_http::Header::from_bytes(
+                                    &b"Content-Type"[..],
+                                    &b"application/json"[..],
+                                )
+                                .unwrap(),
+                            )
+                        }
+                        _ => tiny_http::Response::from_data(b"not found".to_vec())
+                            .with_status_code(404),
+                    };
                 if let Err(e) = request.respond(response) {
                     warn!("Stats dashboard: failed to respond: {e}");
                 }

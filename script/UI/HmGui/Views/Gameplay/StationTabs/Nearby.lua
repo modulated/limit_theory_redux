@@ -108,7 +108,7 @@ function StationTabs.nearby(_station, W, H)
             or "none")
     Gui:beginHorizontalContainer()
     Gui:setPadding(px(20), px(6))
-    local pickedMode = StationFrame.chips(SPREAD_MODES, spreadMode)
+    local pickedMode = StationFrame.filters(SPREAD_MODES, spreadMode)
     if pickedMode then spreadMode = pickedMode end
     Gui:endContainer()
     local marginW = 136

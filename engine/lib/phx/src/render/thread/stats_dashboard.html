@@ -2,264 +2,977 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Performance Stats</title>
+<title>Meridian Performance Profiler</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel2: #1c2128;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --bright: #e6edf3;
+    --muted: #8b949e;
+    --blue: #58a6ff;
+    --green: #3fb950;
+    --warn: #d29922;
+    --orange: #f0883e;
+    --bad: #f85149;
+    --purple: #bc8cff;
+  }
   * { box-sizing: border-box; }
   body {
-    font-family: ui-monospace, Consolas, monospace;
-    background: #0d1117; color: #c9d1d9; margin: 0; padding: 16px;
+    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    background: var(--bg); color: var(--text); margin: 0; padding: 14px 16px 32px;
+    font-size: 12px;
   }
-  h1 { font-size: 16px; margin: 0 0 12px; color: #58a6ff; }
-  h2 { font-size: 13px; margin: 18px 0 8px; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; }
-  .grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 8px; margin-bottom: 16px;
+  .topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
   }
-  .card {
-    background: #161b22; border: 1px solid #30363d; border-radius: 6px;
-    padding: 10px 12px;
+  .topbar h1 { font-size: 15px; margin: 0; color: var(--blue); display: flex; align-items: center; gap: 10px; }
+  .pill {
+    font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+    font-weight: 500;
   }
-  .card .label { font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .05em; }
-  .card .value { font-size: 18px; font-weight: 600; color: #e6edf3; margin-top: 2px; }
-  .card .sub { font-size: 11px; color: #8b949e; margin-top: 2px; }
-  .warn .value { color: #f0883e; }
-  .bad .value { color: #f85149; }
-  .good .value { color: #3fb950; }
-  .graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  canvas { width: 100%; height: 110px; background: #161b22; border: 1px solid #30363d; border-radius: 6px; }
-  .meta { font-size: 11px; color: #8b949e; margin-top: 12px; }
-  #status { color: #8b949e; font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 12px; }
-  th, td { text-align: right; padding: 3px 8px; border-bottom: 1px solid #21262d; }
-  th:first-child, td:first-child { text-align: left; }
-  th { color: #8b949e; font-weight: 500; }
-  .bar { height: 14px; background: #58a6ff; border-radius: 2px; min-width: 2px; }
-  .bar.warn { background: #d29922; }
-  .bar.bad { background: #f85149; }
+  .pill.live { color: var(--green); border-color: rgba(63,185,80,.4); }
+  .pill.off { color: var(--bad); border-color: rgba(248,81,73,.4); }
+  .pill.rec { color: var(--bad); border-color: rgba(248,81,73,.5); background: rgba(248,81,73,.12); }
+  .pill.frozen { color: var(--warn); border-color: rgba(210,153,34,.5); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   button {
-    background: #21262d; color: #c9d1d9; border: 1px solid #30363d;
-    border-radius: 4px; padding: 2px 10px; font: inherit; font-size: 11px;
-    cursor: pointer; text-transform: uppercase; letter-spacing: .05em;
+    background: #21262d; color: var(--bright); border: 1px solid var(--border);
+    border-radius: 5px; padding: 5px 11px; font: inherit; font-size: 11px;
+    cursor: pointer; letter-spacing: .03em; transition: background .12s;
   }
   button:hover { background: #30363d; }
   button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+  button.primary:hover { background: #388bfd; }
+  button.danger { background: #b62324; border-color: #f85149; color: #fff; }
+  button.danger:hover { background: #da3633; }
+  button.active { background: #1f6feb; border-color: #58a6ff; color: #fff; }
+
+  h2 {
+    font-size: 12px; margin: 16px 0 8px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .06em;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .section-sub { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11px; }
+
+  .banner {
+    background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--blue);
+    border-radius: 6px; padding: 10px 14px; margin-bottom: 12px;
+  }
+  .banner.good { border-left-color: var(--green); }
+  .banner.warn { border-left-color: var(--warn); }
+  .banner.bad { border-left-color: var(--bad); }
+  .banner-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .banner-verdict { font-size: 14px; font-weight: 700; color: var(--bright); }
+  .banner-detail { color: var(--text); margin-top: 4px; line-height: 1.45; }
+  .budget-bar {
+    display: flex; height: 14px; border-radius: 4px; overflow: hidden;
+    background: #0d1117; border: 1px solid var(--border); margin-top: 8px;
+  }
+  .budget-seg { height: 100%; transition: width .2s; }
+  .budget-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; font-size: 11px; color: var(--muted); }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 10px 12px;
+  }
+  .panel-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
+    color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  }
+
+  .grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 8px; margin-bottom: 12px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px;
+  }
+  .card .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .card .value { font-size: 16px; font-weight: 700; color: var(--bright); margin-top: 2px; }
+  .card .sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .warn .value { color: var(--orange); }
+  .bad .value { color: var(--bad); }
+  .good .value { color: var(--green); }
+
+  .graphs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  @media (max-width: 960px) { .graphs { grid-template-columns: 1fr; } }
+  canvas.spark { width: 100%; height: 115px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; display: block; }
+
+  /* Flame graph */
+  .flame-controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px;
+  }
+  input[type="text"] {
+    background: #0d1117; color: var(--bright); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font: inherit; font-size: 11px; min-width: 190px;
+  }
+  input[type="text"]:focus { outline: none; border-color: var(--blue); }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+  .crumb { cursor: pointer; color: var(--blue); }
+  .crumb:hover { text-decoration: underline; }
+  .flame-wrap {
+    position: relative; background: #0d1117; border: 1px solid var(--border);
+    border-radius: 5px; overflow-x: hidden; overflow-y: auto; max-height: 360px; min-height: 120px;
+  }
+  #flame-canvas { width: 100%; display: block; cursor: pointer; }
+  #flame-empty {
+    padding: 28px 16px; text-align: center; color: var(--muted); font-size: 12px;
+  }
+  #flame-tip {
+    position: fixed; pointer-events: none; z-index: 999; display: none;
+    background: #0d1117ee; border: 1px solid var(--blue); border-radius: 5px;
+    padding: 7px 10px; font-size: 11px; line-height: 1.45; color: var(--bright);
+    box-shadow: 0 6px 20px rgba(0,0,0,.55); max-width: 360px;
+  }
+  #flame-tip .t-name { font-weight: 700; color: var(--blue); margin-bottom: 3px; word-break: break-all; }
+  #flame-tip .t-row { display: flex; justify-content: space-between; gap: 14px; color: var(--text); }
+  #flame-tip .t-row span:last-child { color: var(--bright); font-weight: 600; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th, td { text-align: right; padding: 4px 7px; border-bottom: 1px solid #21262d; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; user-select: none; }
+  th.sortable { cursor: pointer; }
+  th.sortable:hover { color: var(--bright); }
+  tbody tr:hover { background: rgba(88,166,255,.07); }
+  tbody tr.clickable { cursor: pointer; }
+  td.bad-cell { color: var(--bad); font-weight: 700; }
+  td.warn-cell { color: var(--orange); font-weight: 600; }
+  .bar-wrap { display: flex; align-items: center; gap: 6px; }
+  .bar-bg { flex: 1; height: 10px; background: #0d1117; border-radius: 2px; overflow: hidden; }
+  .bar { height: 100%; background: var(--blue); border-radius: 2px; min-width: 1px; }
+  .bar.warn { background: var(--warn); }
+  .bar.bad { background: var(--bad); }
+  .bar.green { background: var(--green); }
+  .bar.purple { background: var(--purple); }
+  .tag {
+    display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px;
+    background: rgba(248,81,73,.16); color: var(--bad); margin-left: 5px;
+  }
+  .meta { font-size: 11px; color: var(--muted); margin-top: 14px; }
+  .toast {
+    position: fixed; bottom: 16px; right: 16px; background: #1f6feb; color: #fff;
+    padding: 8px 14px; border-radius: 6px; font-size: 12px; display: none; z-index: 1000;
+    box-shadow: 0 4px 16px rgba(0,0,0,.45);
+  }
 </style>
 </head>
 <body>
-<h1>Performance Stats <span id="status"></span></h1>
-<div class="grid">
-  <div class="card" id="c-fps"><div class="label">FPS</div><div class="value">-</div><div class="sub"></div></div>
-  <div class="card" id="c-frame"><div class="label">Frame time</div><div class="value">-</div><div class="sub">p50/p95/p99</div></div>
-  <div class="card" id="c-commands"><div class="label">Commands / frame</div><div class="value">-</div><div class="sub"></div></div>
-  <div class="card" id="c-draws"><div class="label">Draw calls / frame</div><div class="value">-</div><div class="sub">mesh / imm / inst</div></div>
-  <div class="card" id="c-state"><div class="label">State changes / frame</div><div class="value">-</div></div>
-  <div class="card" id="c-present"><div class="label">Present (vsync) wait</div><div class="value">-</div><div class="sub">µs</div></div>
-  <div class="card" id="c-sendblock"><div class="label">Send blocked</div><div class="value">-</div><div class="sub">µs / count per frame</div></div>
-  <div class="card" id="c-mainwait"><div class="label">Main thread wait (frame end)</div><div class="value">-</div><div class="sub">µs</div></div>
-  <div class="card" id="c-channel"><div class="label">Channel high-water</div><div class="value">-</div><div class="sub">capacity 8192</div></div>
-  <div class="card" id="c-fif"><div class="label">Frames in flight</div><div class="value">-</div><div class="sub">max 3</div></div>
-  <div class="card" id="c-texbind"><div class="label">Texture binds (call/skip)</div><div class="value">-</div></div>
-  <div class="card" id="c-texinv"><div class="label">Tex cache invalidations</div><div class="value">-</div><div class="sub">bind / unbind</div></div>
-  <div class="card" id="c-uniform"><div class="label">Uniform cache (hit/miss)</div><div class="value">-</div></div>
-  <div class="card" id="c-immvert"><div class="label">Immediate verts / frame</div><div class="value">-</div></div>
-  <div class="card" id="c-verts"><div class="label">Vertices drawn / frame</div><div class="value">-</div><div class="sub">all draw kinds incl. instanced</div></div>
-  <div class="card" id="c-starve"><div class="label">Render thread starved (recv wait)</div><div class="value">-</div><div class="sub">µs / waits — gap vs frame time</div></div>
-  <div class="card" id="c-shader"><div class="label">Shader binds (total / redundant / distinct)</div><div class="value">-</div><div class="sub">redundant = same program rebound</div></div>
+
+<div class="topbar">
+  <h1>
+    Meridian Profiler
+    <span id="status" class="pill">connecting…</span>
+    <span id="prof-pill" class="pill">profiler off</span>
+  </h1>
+  <div class="actions">
+    <button id="b-prof" class="primary" onclick="toggleProfile()">Start Profiler (F10)</button>
+    <button id="b-copy" onclick="copyAISummary()">Copy AI Report</button>
+    <button id="b-export" onclick="exportJSON()">Export JSON</button>
+  </div>
 </div>
+
+<!-- Automatic Bottleneck Diagnosis -->
+<div id="diag-banner" class="banner">
+  <div class="banner-head">
+    <div id="diag-verdict" class="banner-verdict">Waiting for telemetry…</div>
+    <div id="diag-quick" class="section-sub"></div>
+  </div>
+  <div id="diag-detail" class="banner-detail">Start the profiler for 5–10 seconds to attribute main-thread Lua &amp; engine CPU scopes.</div>
+  <div class="budget-bar" id="budget-bar"></div>
+  <div class="budget-legend" id="budget-legend"></div>
+</div>
+
+<!-- Hotspots & Spikes -->
+<div class="two-col">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Top CPU Hotspots (Self Time)</span>
+      <span id="hot-sub" style="text-transform:none;font-weight:400">what is chewing up CPU</span>
+    </div>
+    <table id="t-hotspots">
+      <thead><tr><th>scope</th><th>self ms/f</th><th>incl ms/f</th><th>calls/f</th><th>self %</th></tr></thead>
+      <tbody><tr><td colspan="5" style="color:var(--muted)">Start profiler to capture CPU hotspots</td></tr></tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-title">
+      <span>Top Frame-Spike / Hitch Offenders</span>
+      <span style="text-transform:none;font-weight:400">max single-frame spike</span>
+    </div>
+    <table id="t-spikes">
+      <thead><tr><th>scope</th><th>max ms</th><th>mean ms</th><th>ratio</th><th>calls/f</th></tr></thead>
+      <tbody><tr><td colspan="5" style="color:var(--muted)">Start profiler to detect frame spikes</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Interactive Flame Graph -->
+<div class="panel" style="margin-bottom:12px">
+  <div class="panel-title">
+    <span>CPU Flame Graph (Main Thread Hierarchy)</span>
+    <span id="flame-meta" style="text-transform:none;font-weight:400">click any bar to zoom · hover for self vs inclusive</span>
+  </div>
+  <div class="flame-controls">
+    <input id="flame-search" type="text" placeholder="Highlight scopes (e.g. GC, Font, Render)…" oninput="renderFlameGraph()">
+    <button id="m-mean" class="active" onclick="setFlameMetric('mean')">Mean ms/frame</button>
+    <button id="m-total" onclick="setFlameMetric('total')">Total session ms</button>
+    <button id="b-reset-zoom" onclick="resetZoom()" disabled>Reset Zoom</button>
+    <span id="flame-match" class="section-sub"></span>
+  </div>
+  <div id="flame-crumbs" class="crumbs"></div>
+  <div class="flame-wrap">
+    <div id="flame-empty">Profiler off — click <b>Start Profiler</b> above (or press <b>F10</b> in-game) for ~5–10 s to build the CPU flame graph.</div>
+    <canvas id="flame-canvas" style="display:none"></canvas>
+  </div>
+</div>
+
+<!-- Live Time-Series Graphs -->
 <div class="graphs">
-  <canvas id="g-frame"></canvas>
-  <canvas id="g-commands"></canvas>
-</div>
-<h2>Frame time explanation <span id="ft-status" style="font-weight:normal;letter-spacing:0;color:#8b949e"></span></h2>
-<div id="ft-box">
-  <div class="meta">Needs a profiler recording (start above, ~10 s) to attribute main-thread time; render-thread numbers are live.</div>
-  <table id="t-ft"><thead><tr><th>component</th><th>ms / frame</th><th style="width:50%">share of frame</th></tr></thead><tbody></tbody></table>
+  <canvas class="spark" id="g-frame"></canvas>
+  <canvas class="spark" id="g-commands"></canvas>
+  <canvas class="spark" id="g-gcmem"></canvas>
 </div>
 
-<h2>Render-thread time by category</h2>
-<table id="t-cats"><thead><tr><th>category</th><th>count</th><th>time</th><th style="width:40%">share</th></tr></thead><tbody></tbody></table>
+<!-- Key Metrics Cards -->
+<div class="grid">
+  <div class="card" id="c-fps"><div class="label">FPS (10s avg)</div><div class="value">-</div><div class="sub"></div></div>
+  <div class="card" id="c-frame"><div class="label">Frame Time</div><div class="value">-</div><div class="sub">p50/p95/p99</div></div>
+  <div class="card" id="c-starve"><div class="label">Render Starved (Main CPU)</div><div class="value">-</div><div class="sub">recv wait</div></div>
+  <div class="card" id="c-gpu"><div class="label">GPU Time</div><div class="value">-</div><div class="sub">passes</div></div>
+  <div class="card" id="c-present"><div class="label">Present / VSync Wait</div><div class="value">-</div><div class="sub">ms</div></div>
+  <div class="card" id="c-draws"><div class="label">Draw Calls / Frame</div><div class="value">-</div><div class="sub">mesh / imm / inst</div></div>
+  <div class="card" id="c-verts"><div class="label">Vertices / Frame</div><div class="value">-</div><div class="sub">GPU vertex load</div></div>
+  <div class="card" id="c-commands"><div class="label">Render Commands / f</div><div class="value">-</div><div class="sub"></div></div>
+  <div class="card" id="c-shader"><div class="label">Shader Binds</div><div class="value">-</div><div class="sub">total / redundant / distinct</div></div>
+  <div class="card" id="c-texbind"><div class="label">Texture Binds</div><div class="value">-</div><div class="sub">calls / skipped</div></div>
+  <div class="card" id="c-uniform"><div class="label">Uniform Cache</div><div class="value">-</div><div class="sub">hits / misses</div></div>
+  <div class="card" id="c-gcmem"><div class="label">Lua GC Memory</div><div class="value">-</div><div class="sub">step / emergency</div></div>
+  <div class="card" id="c-sendblock"><div class="label">Channel / Sync</div><div class="value">-</div><div class="sub">high-water / send block</div></div>
+  <div class="card" id="c-mainwait"><div class="label">Main Thread Wait</div><div class="value">-</div><div class="sub">frame-end sync</div></div>
+</div>
 
-<h2>Producer profiler (main-thread Lua scopes)
-  <button id="b-prof" onclick="toggleProfile()">start</button>
-  <span id="prof-status" style="font-weight:normal;letter-spacing:0"></span>
-</h2>
-<table id="t-scopes"><thead><tr><th>scope</th><th>scope %</th><th>cumul %</th><th>total ms</th><th>min</th><th>max</th><th>mean</th></tr></thead><tbody><tr><td colspan="7" style="color:#8b949e;text-align:left">Profiler off — click start to record main-thread scope timings (same data as the F10 console table, ~10 s window)</td></tr></tbody></table>
+<!-- GPU Passes & Render-Thread Categories -->
+<div class="two-col">
+  <div class="panel">
+    <div class="panel-title">
+      <span>Render-Thread Time by Category</span>
+      <span id="cat-sub" style="text-transform:none;font-weight:400"></span>
+    </div>
+    <table id="t-cats">
+      <thead><tr><th>category</th><th>count</th><th>ms</th><th style="width:38%">share</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="panel">
+    <div class="panel-title">
+      <span>GPU Pass Timings</span>
+      <span id="gpu-sub" style="text-transform:none;font-weight:400"></span>
+    </div>
+    <table id="t-gpu">
+      <thead><tr><th>pass</th><th>smooth ms</th><th>last ms</th><th style="width:36%">share</th></tr></thead>
+      <tbody><tr><td colspan="4" style="color:var(--muted)">Waiting for GPU timing data…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Lua Memory Census -->
+<div class="panel" style="margin-bottom:12px">
+  <div class="panel-title">
+    <span>Lua Memory Census (/memory.json)</span>
+    <span id="mem-sub" style="text-transform:none;font-weight:400">rising category = leak</span>
+  </div>
+  <table id="t-mem">
+    <thead><tr><th>category</th><th>count</th><th>size</th><th style="width:35%">share</th></tr></thead>
+    <tbody><tr><td colspan="4" style="color:var(--muted)">No memory census pushed yet</td></tr></tbody>
+  </table>
+</div>
+
+<!-- Full Producer Scope Table -->
+<div class="panel">
+  <div class="panel-title">
+    <span>All Main-Thread Profiler Scopes</span>
+    <div style="display:flex;align-items:center;gap:8px">
+      <input id="scope-filter" type="text" placeholder="Filter scopes…" oninput="renderScopeTable()">
+      <span id="scope-count" style="text-transform:none;font-weight:400"></span>
+    </div>
+  </div>
+  <table id="t-scopes">
+    <thead>
+      <tr>
+        <th class="sortable" onclick="sortScopes('name')">scope</th>
+        <th class="sortable" onclick="sortScopes('parent')">parent</th>
+        <th class="sortable" onclick="sortScopes('mean_ms')">self ms/f</th>
+        <th class="sortable" onclick="sortScopes('incl_ms')">incl ms/f</th>
+        <th class="sortable" onclick="sortScopes('scope_pct')">self %</th>
+        <th class="sortable" onclick="sortScopes('calls_per_frame')">calls/f</th>
+        <th class="sortable" onclick="sortScopes('min_ms')">min ms</th>
+        <th class="sortable" onclick="sortScopes('max_ms')">max ms</th>
+        <th class="sortable" onclick="sortScopes('total_ms')">total ms</th>
+      </tr>
+    </thead>
+    <tbody><tr><td colspan="9" style="color:var(--muted)">Profiler off — click Start Profiler above to record main-thread scopes</td></tr></tbody>
+  </table>
+</div>
+
 <div class="meta" id="meta">waiting for first snapshot…</div>
+<div id="flame-tip"></div>
+<div id="toast" class="toast"></div>
 
 <script>
 const POLL_MS = 500;
 const HISTORY = 240; // ~120 s at 2 Hz
-const frameTimes = [], commandCounts = [], samples = [];
+const frameTimes = [], commandCounts = [], gcMemHistory = [], samples = [];
 let last = null;
-let lastProfReport = null; // last recorded producer-profiler report (frozen after stop)
-const CAT_COLORS = {
-  draw:'#f85149', uniform:'#d29922', texture:'#58a6ff', state:'#3fb950',
-  shader:'#bc8cff', texture_data:'#79c0ff', framebuffer:'#ffa657', resource:'#f0883e',
-  mesh:'#7ee787', ubo:'#a5d6ff', sync:'#8b949e', readback:'#ff7b72'
-};
+let lastProfReport = null;
+let lastMemReport = null;
+let computedTree = null; // { roots, byName, flat }
+
+// Flame graph UI state
+let flameMetric = 'mean'; // 'mean' | 'total'
+let flameZoomName = null;
+let flameRects = []; // [{ x, y, w, h, node, depth }]
+
+// Scope table sort state
+let scopeSortKey = 'mean_ms';
+let scopeSortDir = -1;
 
 const $ = id => document.getElementById(id);
-
+function fmt(v) { return v === null || v === undefined ? '-' : Number(v).toLocaleString(); }
+function fmtBytes(b) {
+  if (b >= 1048576) return (b / 1048576).toFixed(2) + ' MB';
+  if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+  return b + ' B';
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
-  const idx = Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1);
-  return sorted[idx];
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))];
 }
 
-// Picks the smallest interval (in seconds) from a fixed candidate list such
-// that labels spaced that far apart won't crowd the available plot width.
-function niceInterval(totalSeconds, plotWidthPx, minLabelPx) {
-  const candidates = [1, 2, 5, 10, 15, 20, 30, 60, 90, 120, 180, 300, 600];
-  for (const c of candidates) {
-    if ((totalSeconds / c) * minLabelPx <= plotWidthPx) return c;
+// Subsystem color palette for flame graph
+function scopeColor(name) {
+  const n = name.toLowerCase();
+  if (n.includes('gc')) return '#f85149';
+  if (n.includes('font') || n.includes('text')) return '#ff7b72';
+  if (n.includes('ui') || n.includes('canvas') || n.includes('hmgui') || n.includes('hud')) return '#bc8cff';
+  if (n.includes('render') || n.includes('draw') || n.includes('shader') || n.includes('mesh')) return '#58a6ff';
+  if (n.includes('physics') || n.includes('collision') || n.includes('ai') || n.includes('sim')) return '#d29922';
+  if (n.includes('app.') || n.includes('engine')) return '#3fb950';
+  if (n.includes('audio') || n.includes('sound')) return '#79c0ff';
+  if (n.includes('gen') || n.includes('load')) return '#f0883e';
+  const pal = ['#39c5cf','#7ee787','#ffa657','#a5d6ff','#d2a8ff','#e3b341'];
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+  return pal[h % pal.length];
+}
+
+// Build scope tree & compute inclusive times bottom-up
+function buildScopeTree(report) {
+  const scopes = (report && report.scopes) ? report.scopes : [];
+  if (!scopes.length) return null;
+  const byName = {};
+  for (const s of scopes) {
+    byName[s.name] = {
+      name: s.name,
+      parent: s.parent || '',
+      mean_ms: s.mean_ms || 0,
+      total_ms: s.total_ms || 0,
+      min_ms: s.min_ms || 0,
+      max_ms: s.max_ms || 0,
+      scope_pct: s.scope_pct || 0,
+      cumul_pct: s.cumul_pct || 0,
+      calls_per_frame: s.calls_per_frame || 0,
+      total_calls: s.total_calls || 0,
+      incl_ms: 0,
+      incl_total_ms: 0,
+      children: [],
+    };
   }
-  return candidates[candidates.length - 1];
+  const roots = [];
+  for (const s of scopes) {
+    const node = byName[s.name];
+    if (s.parent && byName[s.parent] && s.parent !== s.name) {
+      byName[s.parent].children.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  // Break re-entrant cycles & compute inclusive ms bottom-up
+  const visiting = new Set();
+  function compute(node) {
+    if (visiting.has(node.name)) return { mean: 0, total: 0 };
+    visiting.add(node.name);
+    let inclMean = node.mean_ms;
+    let inclTotal = node.total_ms;
+    const cleanKids = [];
+    for (const c of node.children) {
+      if (visiting.has(c.name)) continue;
+      cleanKids.push(c);
+      const sub = compute(c);
+      inclMean += sub.mean;
+      inclTotal += sub.total;
+    }
+    node.children = cleanKids;
+    node.incl_ms = inclMean;
+    node.incl_total_ms = inclTotal;
+    visiting.delete(node.name);
+    return { mean: inclMean, total: inclTotal };
+  }
+  for (const r of roots) compute(r);
+  const flat = Object.values(byName);
+  return { roots, byName, flat };
 }
 
-function drawGraph(canvas, series, color, scaleFn, title, valueFmt) {
+// ---- Sparkline graphs ----
+function drawGraph(canvas, series, color, title, valueFmt, refLines) {
   const ctx = canvas.getContext('2d');
   const dpr = window.devicePixelRatio || 1;
-  const w = canvas.width = canvas.clientWidth * dpr;
-  const h = canvas.height = canvas.clientHeight * dpr;
+  const w = canvas.width = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+  const h = canvas.height = Math.max(1, Math.floor(canvas.clientHeight * dpr));
   ctx.clearRect(0, 0, w, h);
 
-  // Equal blank margin above the title and below the tick marks, so the
-  // graph reads as vertically centered instead of cramped at the top with
-  // leftover space at the bottom.
-  const marginV = 6 * dpr;
-  const titleH = 11 * dpr;  // space reserved for the title text
-  const titleGap = 6 * dpr; // breathing room between title and plot
-  const tickH = 6 * dpr;    // tick mark length (4dpr) plus a small gap
-  const padL = 38 * dpr, padR = 38 * dpr;
+  const marginV = 6 * dpr, titleH = 11 * dpr, titleGap = 6 * dpr, tickH = 6 * dpr;
+  const padL = 42 * dpr, padR = 44 * dpr;
   const padT = marginV + titleH + titleGap, padB = marginV + tickH;
   const plotW = Math.max(1, w - padL - padR);
   const plotH = Math.max(1, h - padT - padB);
   const n = series.length;
 
-  const values = series.map(scaleFn);
-  let max = values.length ? Math.max(...values) : 1;
-  let min = values.length ? Math.min(...values) : 0;
+  let max = n ? Math.max(...series) : 1;
+  let min = n ? Math.min(...series) : 0;
+  if (refLines) for (const rl of refLines) if (rl.v > max && rl.v < max * 2.5) max = rl.v;
   if (max === min) max = min + 1;
 
   ctx.font = (10 * dpr) + 'px ui-monospace, Consolas, monospace';
-
-  // Title.
-  ctx.fillStyle = '#c9d1d9';
-  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#c9d1d9'; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   ctx.fillText(title, padL, marginV);
 
-  // X axis: tick marks only (no labels - redundant given a fixed, known
-  // poll cadence). Spacing adapts to canvas width and uses the same fixed
-  // px-per-second as the line itself (derived from HISTORY/POLL_MS, not
-  // from how many samples have arrived yet), anchored to the line's actual
-  // rightmost point - so while the buffer is still warming up (fewer than
-  // HISTORY samples) the marks track the visible line instead of spreading
-  // across the full, still partly-empty canvas.
-  const totalSeconds = HISTORY * POLL_MS / 1000;
-  const interval = niceInterval(totalSeconds, plotW, 40 * dpr);
-  const pxPerSecond = plotW / totalSeconds;
-  const xNow = padL + plotW * Math.max(0, n - 1) / HISTORY;
-  const elapsedSeconds = Math.max(0, n - 1) * POLL_MS / 1000;
-  ctx.strokeStyle = '#30363d'; ctx.lineWidth = 1 * dpr;
-  for (let t = 0; t <= elapsedSeconds; t += interval) {
-    const x = xNow - t * pxPerSecond;
-    ctx.beginPath();
-    ctx.moveTo(x, padT + plotH);
-    ctx.lineTo(x, padT + plotH + 4 * dpr);
-    ctx.stroke();
+  // Reference lines (e.g. 16.7 ms = 60 FPS, 33.3 ms = 30 FPS)
+  if (refLines) {
+    ctx.save();
+    ctx.setLineDash([3 * dpr, 3 * dpr]);
+    for (const rl of refLines) {
+      if (rl.v < min || rl.v > max) continue;
+      const y = padT + plotH - (plotH * (rl.v - min) / (max - min));
+      ctx.strokeStyle = rl.color; ctx.lineWidth = 1 * dpr;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillStyle = rl.color; ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(rl.label, padL + plotW - 2 * dpr, y - 1 * dpr);
+    }
+    ctx.restore();
   }
 
-  // Y axis: top/bottom values and a vertically-oriented unit label, kept
-  // in the left margin (left of the plot) instead of over the line.
-  ctx.fillStyle = '#8b949e';
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  ctx.fillText(valueFmt(max), padL - 3 * dpr, padT);
-  ctx.textBaseline = 'bottom';
-  ctx.fillText(valueFmt(min), padL - 3 * dpr, padT + plotH);
+  ctx.fillStyle = '#8b949e'; ctx.textAlign = 'right';
+  ctx.textBaseline = 'top'; ctx.fillText(valueFmt(max), padL - 4 * dpr, padT);
+  ctx.textBaseline = 'bottom'; ctx.fillText(valueFmt(min), padL - 4 * dpr, padT + plotH);
 
-  // Series line.
-  ctx.strokeStyle = color; ctx.lineWidth = 1.5 * dpr;
-  ctx.beginPath();
-  let yNow = padT + plotH;
-  for (let i = 0; i < n; i++) {
-    const x = padL + plotW * (i / HISTORY);
-    const y = padT + plotH - (plotH * (values[i] - min) / (max - min));
-    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    if (i === n - 1) yNow = y;
-  }
-  ctx.stroke();
-
-  // Current value, in the right margin, tracking the line's last point.
   if (n > 0) {
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText(valueFmt(values[n - 1]), xNow + 5 * dpr, yNow);
+    ctx.strokeStyle = color; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath();
+    let xNow = padL, yNow = padT + plotH;
+    for (let i = 0; i < n; i++) {
+      const x = padL + plotW * (i / Math.max(1, HISTORY - 1));
+      const y = padT + plotH - (plotH * (series[i] - min) / (max - min));
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      if (i === n - 1) { xNow = x; yNow = y; }
+    }
+    ctx.stroke();
+    ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(valueFmt(series[n - 1]), Math.min(w - padR + 4 * dpr, xNow + 4 * dpr), yNow);
   }
 }
 
-function fmt(v) { return v === null || v === undefined ? '-' : v.toLocaleString(); }
+function drawGraphs() {
+  drawGraph($('g-frame'), frameTimes, '#58a6ff', 'Frame time (ms)', v => v.toFixed(1), [
+    { v: 16.67, label: '60fps', color: 'rgba(63,185,80,.45)' },
+    { v: 33.33, label: '30fps', color: 'rgba(248,81,73,.45)' }
+  ]);
+  drawGraph($('g-commands'), commandCounts, '#d29922', 'Render commands / frame', v => Math.round(v).toLocaleString());
+  drawGraph($('g-gcmem'), gcMemHistory, '#bc8cff', 'Lua GC memory (MB)', v => v.toFixed(1));
+}
 
+// ---- Bottleneck diagnosis ----
+function computeDiagnosis() {
+  if (!last) return null;
+  const presentMs = (last.present_wait_us || 0) / 1000;
+  const renderTotalMs = (last.last_frame_time_us || 0) / 1000;
+  const starveMs = (last.recv_wait_us || 0) / 1000;
+  const renderExecMs = Math.max(0, renderTotalMs - starveMs);
+  const frameMs = renderTotalMs + presentMs;
+  const gpuMs = (last.gpu && last.gpu.available) ? (last.gpu.total_smooth_us || last.gpu.total_us || 0) / 1000 : null;
+  const starvePct = frameMs > 0 ? (100 * starveMs / frameMs) : 0;
+  const execPct = frameMs > 0 ? (100 * renderExecMs / frameMs) : 0;
+  const presentPct = frameMs > 0 ? (100 * presentMs / frameMs) : 0;
+
+  let verdict = 'SMOOTH';
+  let severity = 'good';
+  const notes = [];
+
+  if (frameMs > 18.0) {
+    if (starvePct >= 35) {
+      verdict = 'MAIN-THREAD CPU BOUND (Lua / Simulation)';
+      severity = frameMs > 33 ? 'bad' : 'warn';
+      notes.push(`Render thread is starved ${starveMs.toFixed(1)} ms (${starvePct.toFixed(0)}% of frame) waiting for main-thread commands.`);
+    } else if (gpuMs !== null && gpuMs > frameMs * 0.7) {
+      verdict = 'GPU BOUND';
+      severity = frameMs > 33 ? 'bad' : 'warn';
+      notes.push(`GPU pass time is ${gpuMs.toFixed(1)} ms vs ${frameMs.toFixed(1)} ms frame.`);
+    } else if (execPct >= 45) {
+      verdict = 'RENDER-THREAD CPU BOUND (Command Execution)';
+      severity = frameMs > 33 ? 'bad' : 'warn';
+      notes.push(`Render thread spends ${renderExecMs.toFixed(1)} ms (${execPct.toFixed(0)}%) executing ${fmt(last.commands)} commands / ${fmt(last.draw_calls)} draws.`);
+    } else if (presentPct >= 50) {
+      verdict = 'PRESENT / GPU SYNC BOUND';
+      severity = 'warn';
+      notes.push(`SwapBuffers/present blocks for ${presentMs.toFixed(1)} ms (${presentPct.toFixed(0)}%).`);
+    } else {
+      verdict = 'MIXED CPU / RENDER LOAD';
+      severity = frameMs > 33 ? 'bad' : 'warn';
+      notes.push(`Frame time ${frameMs.toFixed(1)} ms split across main-thread starve (${starveMs.toFixed(1)} ms), render exec (${renderExecMs.toFixed(1)} ms), present (${presentMs.toFixed(1)} ms).`);
+    }
+  } else {
+    verdict = presentPct > 30 ? 'VSYNC CAPPED / SMOOTH' : 'SMOOTH (60+ FPS)';
+    notes.push(`Frame ${frameMs.toFixed(1)} ms — main starve ${starveMs.toFixed(1)} ms, render exec ${renderExecMs.toFixed(1)} ms, present ${presentMs.toFixed(1)} ms.`);
+  }
+
+  // Actionable warnings
+  if ((last.draw_calls || 0) > 1500) notes.push(`High draw calls (${fmt(last.draw_calls)}/f).`);
+  if ((last.shader_bind_commands || 0) > 50 && (last.shader_redundant_binds / last.shader_bind_commands) > 0.4) {
+    notes.push(`Redundant shader binds: ${fmt(last.shader_redundant_binds)}/${fmt(last.shader_bind_commands)}.`);
+  }
+  if ((last.uniform_cache_misses || 0) > 200) notes.push(`Uniform cache misses: ${fmt(last.uniform_cache_misses)}/f.`);
+  if ((last.channel_high_water || 0) > 6000) notes.push(`Render command channel near capacity (${last.channel_high_water}/8192).`);
+
+  if (computedTree && computedTree.flat.length) {
+    const top = computedTree.flat
+      .filter(s => s.name !== '[Root]')
+      .sort((a, b) => b.mean_ms - a.mean_ms)[0];
+    if (top && top.mean_ms > 0.2) {
+      notes.push(`Top main-thread CPU scope: ${top.name} (${top.mean_ms.toFixed(2)} ms self, ${top.incl_ms.toFixed(2)} ms incl, ${top.calls_per_frame.toFixed(0)} calls/f).`);
+    }
+  }
+
+  return { verdict, severity, notes, frameMs, starveMs, renderExecMs, presentMs, gpuMs, starvePct, execPct, presentPct };
+}
+
+function renderDiagnosis() {
+  const d = computeDiagnosis();
+  if (!d) return;
+  const b = $('diag-banner');
+  b.className = 'banner ' + d.severity;
+  $('diag-verdict').textContent = d.verdict;
+  $('diag-quick').textContent =
+    `frame ${d.frameMs.toFixed(1)} ms` +
+    (d.gpuMs !== null ? ` · gpu ${d.gpuMs.toFixed(1)} ms` : '') +
+    ` · draws ${fmt(last.draw_calls)}`;
+  $('diag-detail').textContent = d.notes.join(' ');
+
+  const segs = [
+    { label: 'Main-thread starve', ms: d.starveMs, color: '#f85149' },
+    { label: 'Render-thread exec', ms: d.renderExecMs, color: '#58a6ff' },
+    { label: 'Present / VSync', ms: d.presentMs, color: '#3fb950' },
+  ];
+  const sum = Math.max(0.01, segs.reduce((a, s) => a + s.ms, 0));
+  $('budget-bar').innerHTML = segs.map(s =>
+    `<div class="budget-seg" style="width:${(100 * s.ms / sum).toFixed(2)}%;background:${s.color}" title="${s.label}: ${s.ms.toFixed(2)} ms"></div>`
+  ).join('');
+  $('budget-legend').innerHTML = segs.map(s =>
+    `<span><i class="swatch" style="background:${s.color}"></i>${s.label}: <b>${s.ms.toFixed(2)} ms</b> (${(100 * s.ms / sum).toFixed(0)}%)</span>`
+  ).join('') + (d.gpuMs !== null ? `<span><i class="swatch" style="background:#bc8cff"></i>GPU passes: <b>${d.gpuMs.toFixed(2)} ms</b></span>` : '');
+}
+
+// ---- Hotspots & Spikes ----
+function renderHotspotsAndSpikes() {
+  const hotBody = $('t-hotspots').querySelector('tbody');
+  const spkBody = $('t-spikes').querySelector('tbody');
+  if (!computedTree || !computedTree.flat.length) return;
+
+  const nonRoot = computedTree.flat.filter(s => s.name !== '[Root]');
+  const topHot = nonRoot.slice().sort((a, b) => b.mean_ms - a.mean_ms).slice(0, 8);
+  hotBody.innerHTML = '';
+  for (const s of topHot) {
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.onclick = () => zoomToScope(s.name);
+    const cls = s.mean_ms > 4 ? 'bad-cell' : s.mean_ms > 1.5 ? 'warn-cell' : '';
+    tr.innerHTML =
+      `<td title="${esc(s.name)}">${esc(s.name)}</td>` +
+      `<td class="${cls}">${s.mean_ms.toFixed(2)}</td>` +
+      `<td>${s.incl_ms.toFixed(2)}</td>` +
+      `<td>${s.calls_per_frame.toFixed(1)}</td>` +
+      `<td>${s.scope_pct.toFixed(1)}%</td>`;
+    hotBody.appendChild(tr);
+  }
+
+  const topSpikes = nonRoot.slice().sort((a, b) => b.max_ms - a.max_ms).slice(0, 8);
+  spkBody.innerHTML = '';
+  for (const s of topSpikes) {
+    const ratio = s.mean_ms > 0.01 ? (s.max_ms / s.mean_ms) : 0;
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.onclick = () => zoomToScope(s.name);
+    const cls = s.max_ms > 16 ? 'bad-cell' : s.max_ms > 5 ? 'warn-cell' : '';
+    tr.innerHTML =
+      `<td title="${esc(s.name)}">${esc(s.name)}${s.max_ms > 16 ? '<span class="tag">HITCH</span>' : ''}</td>` +
+      `<td class="${cls}">${s.max_ms.toFixed(2)}</td>` +
+      `<td>${s.mean_ms.toFixed(2)}</td>` +
+      `<td>${ratio > 0 ? ratio.toFixed(1) + 'x' : '-'}</td>` +
+      `<td>${s.calls_per_frame.toFixed(1)}</td>`;
+    spkBody.appendChild(tr);
+  }
+}
+
+// ---- Interactive Flame Graph ----
+function setFlameMetric(m) {
+  flameMetric = m;
+  $('m-mean').className = m === 'mean' ? 'active' : '';
+  $('m-total').className = m === 'total' ? 'active' : '';
+  renderFlameGraph();
+}
+function resetZoom() {
+  flameZoomName = null;
+  $('b-reset-zoom').disabled = true;
+  renderFlameGraph();
+}
+function zoomToScope(name) {
+  if (!computedTree || !computedTree.byName[name]) return;
+  flameZoomName = name;
+  $('b-reset-zoom').disabled = false;
+  renderFlameGraph();
+}
+
+function nodeVal(node) {
+  return flameMetric === 'total' ? node.incl_total_ms : node.incl_ms;
+}
+function nodeSelf(node) {
+  return flameMetric === 'total' ? node.total_ms : node.mean_ms;
+}
+
+function renderFlameGraph() {
+  const empty = $('flame-empty');
+  const canvas = $('flame-canvas');
+  const crumbs = $('flame-crumbs');
+  const matchEl = $('flame-match');
+
+  if (!computedTree || !computedTree.roots.length) {
+    empty.style.display = 'block';
+    canvas.style.display = 'none';
+    crumbs.innerHTML = '';
+    matchEl.textContent = '';
+    return;
+  }
+  empty.style.display = 'none';
+  canvas.style.display = 'block';
+
+  // Determine zoom root(s)
+  let startNodes = computedTree.roots;
+  if (flameZoomName && computedTree.byName[flameZoomName]) {
+    startNodes = [computedTree.byName[flameZoomName]];
+  } else {
+    flameZoomName = null;
+    $('b-reset-zoom').disabled = true;
+  }
+
+  // Breadcrumb trail
+  if (flameZoomName && computedTree.byName[flameZoomName]) {
+    const chain = [];
+    let cur = computedTree.byName[flameZoomName];
+    const guard = new Set();
+    while (cur && !guard.has(cur.name)) {
+      guard.add(cur.name);
+      chain.unshift(cur.name);
+      cur = cur.parent ? computedTree.byName[cur.parent] : null;
+    }
+    crumbs.innerHTML = '<span class="crumb" onclick="resetZoom()">All</span>' +
+      chain.map(n => ` › <span class="crumb" onclick="zoomToScope('${esc(n).replace(/'/g,"\\'")}')">${esc(n)}</span>`).join('');
+  } else {
+    crumbs.innerHTML = '<span>All roots (click any bar to zoom into subtree)</span>';
+  }
+
+  // Compute max depth & layout rectangles (icicle: depth 0 at top)
+  const totalWidthVal = Math.max(1e-6, startNodes.reduce((a, n) => a + nodeVal(n), 0));
+  const query = ($('flame-search').value || '').trim().toLowerCase();
+  const ROW_H = 22, GAP = 2, PAD = 6;
+
+  flameRects = [];
+  let maxDepth = 0;
+  let matchedSelf = 0, matchedCount = 0;
+
+  function layout(nodes, xStart, availW, depth) {
+    const sorted = nodes.slice().sort((a, b) => nodeVal(b) - nodeVal(a));
+    let x = xStart;
+    for (const node of sorted) {
+      const v = nodeVal(node);
+      if (v <= 0) continue;
+      const w = (v / totalWidthVal) * availW;
+      if (w < 1.5) continue;
+      maxDepth = Math.max(maxDepth, depth);
+      const isMatch = query && node.name.toLowerCase().includes(query);
+      if (isMatch) { matchedSelf += nodeSelf(node); matchedCount++; }
+      flameRects.push({
+        x, y: PAD + depth * (ROW_H + GAP), w: Math.max(1.5, w - 1), h: ROW_H,
+        node, depth, isMatch
+      });
+      if (node.children.length) {
+        layout(node.children, x, availW, depth + 1);
+      }
+      x += w;
+    }
+  }
+
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = Math.max(300, canvas.parentElement.clientWidth - 2);
+  layout(startNodes, PAD, cssW - PAD * 2, 0);
+
+  const cssH = Math.max(120, PAD * 2 + (maxDepth + 1) * (ROW_H + GAP));
+  canvas.style.height = cssH + 'px';
+  canvas.width = Math.floor(cssW * dpr);
+  canvas.height = Math.floor(cssH * dpr);
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cssW, cssH);
+  ctx.font = '11px ui-monospace, Consolas, monospace';
+  ctx.textBaseline = 'middle';
+
+  for (const r of flameRects) {
+    const baseCol = scopeColor(r.node.name);
+    ctx.globalAlpha = query ? (r.isMatch ? 1.0 : 0.22) : 0.88;
+    ctx.fillStyle = baseCol;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+
+    // Highlight self-time portion subtly on the right edge if significant
+    const selfFrac = nodeVal(r.node) > 0 ? Math.min(1, nodeSelf(r.node) / nodeVal(r.node)) : 0;
+    if (selfFrac > 0.05 && r.w > 6) {
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(r.x, r.y + r.h - 3, r.w * selfFrac, 3);
+    }
+
+    if (r.isMatch) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    }
+
+    if (r.w > 34) {
+      ctx.globalAlpha = query ? (r.isMatch ? 1.0 : 0.45) : 1.0;
+      ctx.fillStyle = '#0d1117';
+      const valStr = flameMetric === 'total'
+        ? nodeVal(r.node).toFixed(0) + 'ms'
+        : nodeVal(r.node).toFixed(2) + 'ms';
+      let label = `${r.node.name} (${valStr})`;
+      const maxChars = Math.floor((r.w - 8) / 6.6);
+      if (label.length > maxChars) label = label.slice(0, Math.max(1, maxChars - 1)) + '…';
+      ctx.fillText(label, r.x + 4, r.y + r.h / 2 + 0.5);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  matchEl.textContent = query
+    ? `${matchedCount} match(es) · self sum ${matchedSelf.toFixed(2)} ms`
+    : `Root total: ${totalWidthVal.toFixed(2)} ms (${flameMetric === 'total' ? 'session' : 'per frame'})`;
+}
+
+// Flame graph hover & click
+(function initFlameEvents() {
+  const canvas = $('flame-canvas');
+  const tip = $('flame-tip');
+  function hitTest(e) {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    for (let i = flameRects.length - 1; i >= 0; i--) {
+      const r = flameRects[i];
+      if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+    }
+    return null;
+  }
+  canvas.addEventListener('mousemove', e => {
+    const hit = hitTest(e);
+    if (!hit) { tip.style.display = 'none'; return; }
+    const n = hit.node;
+    tip.innerHTML =
+      `<div class="t-name">${esc(n.name)}</div>` +
+      `<div class="t-row"><span>Parent</span><span>${esc(n.parent || '(root)')}</span></div>` +
+      `<div class="t-row"><span>Self (mean/f)</span><span>${n.mean_ms.toFixed(3)} ms</span></div>` +
+      `<div class="t-row"><span>Inclusive (mean/f)</span><span>${n.incl_ms.toFixed(3)} ms</span></div>` +
+      `<div class="t-row"><span>Self % of session</span><span>${n.scope_pct.toFixed(2)}%</span></div>` +
+      `<div class="t-row"><span>Calls / frame</span><span>${n.calls_per_frame.toFixed(1)} (${fmt(n.total_calls)} total)</span></div>` +
+      `<div class="t-row"><span>Min / Max spike</span><span>${n.min_ms.toFixed(2)} / ${n.max_ms.toFixed(2)} ms</span></div>` +
+      `<div class="t-row"><span>Total session</span><span>${n.total_ms.toFixed(1)} ms self · ${n.incl_total_ms.toFixed(1)} ms incl</span></div>`;
+    tip.style.display = 'block';
+    const tx = Math.min(window.innerWidth - 375, e.clientX + 14);
+    const ty = Math.min(window.innerHeight - 175, e.clientY + 14);
+    tip.style.left = Math.max(8, tx) + 'px';
+    tip.style.top = Math.max(8, ty) + 'px';
+  });
+  canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  canvas.addEventListener('click', e => {
+    const hit = hitTest(e);
+    if (hit) zoomToScope(hit.node.name);
+  });
+})();
+
+// ---- Render Categories & GPU Passes ----
 function renderCategories(s) {
   const body = $('t-cats').querySelector('tbody');
   body.innerHTML = '';
-  // `sync` excludes the blocking present (see command_category.rs), so the
-  // denominator here is the full frame period - recv+execute time plus the
-  // present/vsync wait - not just `last_frame_time_us`.
   const totalUs = (s.last_frame_time_us || 0) + (s.present_wait_us || 0) || 1;
   const cats = s.categories || {};
-  const order = ['draw','uniform','texture','state','shader','texture_data','framebuffer','mesh','resource','ubo','sync','readback'];
-  let timeSum = 0;
-  for (const name of order) {
-    const c = cats[name];
-    if (!c) continue;
-    timeSum += c.time_us;
+  const rows = [];
+  for (const [name, c] of Object.entries(cats)) {
+    if (c && c.count > 0) rows.push({ name, count: c.count, time_us: c.time_us });
   }
-  for (const name of order) {
-    const c = cats[name];
-    if (!c || c.count === 0) continue;
+  rows.sort((a, b) => b.time_us - a.time_us);
+  const execSum = rows.reduce((a, r) => a + r.time_us, 0);
+  $('cat-sub').textContent = `sum ${(execSum / 1000).toFixed(2)} ms`;
+
+  for (const r of rows) {
+    const pct = 100 * r.time_us / totalUs;
+    const cls = pct > 30 ? 'bad' : pct > 15 ? 'warn' : '';
     const tr = document.createElement('tr');
-    const pct = totalUs > 0 ? (100 * c.time_us / totalUs) : 0;
-    const barCls = pct > 30 ? 'bad' : pct > 15 ? 'warn' : '';
     tr.innerHTML =
-      '<td>' + name + '</td>' +
-      '<td>' + fmt(c.count) + '</td>' +
-      '<td>' + (c.time_us / 1000).toFixed(2) + ' ms</td>' +
-      '<td><div class="bar ' + barCls + '" style="width:' + Math.min(100, pct) + '%"></div>' + pct.toFixed(1) + '%</td>';
+      `<td>${esc(r.name)}</td><td>${fmt(r.count)}</td><td>${(r.time_us / 1000).toFixed(2)}</td>` +
+      `<td><div class="bar-wrap"><div class="bar-bg"><div class="bar ${cls}" style="width:${Math.min(100, pct)}%"></div></div><span style="width:40px">${pct.toFixed(1)}%</span></div></td>`;
     body.appendChild(tr);
   }
-  // Present isn't a command category (it's the blocking vsync wait inside
-  // SwapBuffers, deliberately excluded from `sync`'s timing) - render it as
-  // its own row, styled the same as the rest but not counted in `timeSum`.
-  const presentUs = s.present_wait_us || 0;
-  if (presentUs > 0) {
+  if ((s.present_wait_us || 0) > 0) {
+    const pct = 100 * s.present_wait_us / totalUs;
     const tr = document.createElement('tr');
-    const pct = totalUs > 0 ? (100 * presentUs / totalUs) : 0;
-    const barCls = pct > 30 ? 'bad' : pct > 15 ? 'warn' : '';
     tr.innerHTML =
-      '<td>present (vsync wait)</td>' +
-      '<td>—</td>' +
-      '<td>' + (presentUs / 1000).toFixed(2) + ' ms</td>' +
-      '<td><div class="bar ' + barCls + '" style="width:' + Math.min(100, pct) + '%"></div>' + pct.toFixed(1) + '%</td>';
+      `<td>present (vsync)</td><td>—</td><td>${(s.present_wait_us / 1000).toFixed(2)}</td>` +
+      `<td><div class="bar-wrap"><div class="bar-bg"><div class="bar green" style="width:${Math.min(100, pct)}%"></div></div><span style="width:40px">${pct.toFixed(1)}%</span></div></td>`;
     body.appendChild(tr);
   }
 }
 
+function renderGpu(s) {
+  const body = $('t-gpu').querySelector('tbody');
+  const g = s.gpu;
+  if (!g || !g.available) {
+    $('gpu-sub').textContent = 'timer queries unavailable';
+    body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">GPU timestamp queries not available on this backend/driver</td></tr>';
+    return;
+  }
+  const totalUs = g.total_smooth_us || g.total_us || 1;
+  $('gpu-sub').textContent = `total ${(totalUs / 1000).toFixed(2)} ms · busy ${((g.busy_us || 0) / 1000).toFixed(2)} ms`;
+  body.innerHTML = '';
+  const passes = (g.passes || []).slice().sort((a, b) => (b.smooth_us || b.us) - (a.smooth_us || a.us));
+  if (!passes.length) {
+    body.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No GPU passes recorded</td></tr>';
+    return;
+  }
+  for (const p of passes) {
+    const sm = (p.smooth_us || p.us || 0);
+    const pct = 100 * sm / totalUs;
+    const cls = pct > 35 ? 'bad' : pct > 18 ? 'warn' : 'purple';
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td>${esc(p.label)}</td><td>${(sm / 1000).toFixed(2)}</td><td>${((p.us || 0) / 1000).toFixed(2)}</td>` +
+      `<td><div class="bar-wrap"><div class="bar-bg"><div class="bar ${cls}" style="width:${Math.min(100, pct)}%"></div></div><span style="width:40px">${pct.toFixed(1)}%</span></div></td>`;
+    body.appendChild(tr);
+  }
+}
+
+// ---- Full Scope Table ----
+function sortScopes(key) {
+  if (scopeSortKey === key) scopeSortDir *= -1;
+  else { scopeSortKey = key; scopeSortDir = (key === 'name' || key === 'parent') ? 1 : -1; }
+  renderScopeTable();
+}
+
+function renderScopeTable() {
+  const body = $('t-scopes').querySelector('tbody');
+  if (!computedTree || !computedTree.flat.length) {
+    $('scope-count').textContent = '';
+    return;
+  }
+  const q = ($('scope-filter').value || '').trim().toLowerCase();
+  let list = computedTree.flat.filter(s => !q || s.name.toLowerCase().includes(q) || s.parent.toLowerCase().includes(q));
+  list.sort((a, b) => {
+    const va = a[scopeSortKey], vb = b[scopeSortKey];
+    if (typeof va === 'string') return scopeSortDir * va.localeCompare(vb);
+    return scopeSortDir * ((va || 0) - (vb || 0));
+  });
+  $('scope-count').textContent = `${list.length} / ${computedTree.flat.length} scopes`;
+  body.innerHTML = '';
+  for (const s of list) {
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.onclick = () => zoomToScope(s.name);
+    const selfCls = s.mean_ms > 4 ? 'bad-cell' : s.mean_ms > 1.5 ? 'warn-cell' : '';
+    const maxCls = s.max_ms > 16 ? 'bad-cell' : s.max_ms > 5 ? 'warn-cell' : '';
+    tr.innerHTML =
+      `<td>${esc(s.name)}</td>` +
+      `<td style="color:var(--muted)">${esc(s.parent || '—')}</td>` +
+      `<td class="${selfCls}">${s.mean_ms.toFixed(3)}</td>` +
+      `<td>${s.incl_ms.toFixed(3)}</td>` +
+      `<td>${s.scope_pct.toFixed(1)}%</td>` +
+      `<td>${s.calls_per_frame.toFixed(1)}</td>` +
+      `<td>${s.min_ms.toFixed(2)}</td>` +
+      `<td class="${maxCls}">${s.max_ms.toFixed(2)}</td>` +
+      `<td>${s.total_ms.toFixed(0)}</td>`;
+    body.appendChild(tr);
+  }
+}
+
+// ---- Memory Census ----
+async function pollMemory() {
+  try {
+    const r = await fetch('/memory.json');
+    const m = await r.json();
+    lastMemReport = m;
+    const entries = (m.entries || []).slice().sort((a, b) => b.bytes - a.bytes);
+    const totalBytes = entries.reduce((a, e) => a + (e.bytes || 0), 0) || 1;
+    $('mem-sub').textContent = entries.length
+      ? `frame ${fmt(m.frame)} · total ${fmtBytes(totalBytes)} across ${entries.length} categories`
+      : 'no Lua memory census entries yet';
+    const body = $('t-mem').querySelector('tbody');
+    if (!entries.length) return;
+    body.innerHTML = '';
+    for (const e of entries) {
+      const pct = 100 * (e.bytes || 0) / totalBytes;
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        `<td>${esc(e.category)}</td><td>${fmt(e.count)}</td><td>${fmtBytes(e.bytes || 0)}</td>` +
+        `<td><div class="bar-wrap"><div class="bar-bg"><div class="bar purple" style="width:${Math.min(100, pct)}%"></div></div><span style="width:40px">${pct.toFixed(1)}%</span></div></td>`;
+      body.appendChild(tr);
+    }
+  } catch (e) { /* ignore */ }
+}
+
+// ---- Main Stats Polling ----
 async function poll() {
   try {
     const r = await fetch('/stats.json');
     const raw = await r.json();
-    // Server nests render-thread stats under "render"; merge to a flat view
-    // so the field accesses below stay stable.
     const s = Object.assign({}, raw.render || {}, raw);
     delete s.render;
     last = s;
 
-    // `last_frame_time_us` is recv+execute only; the blocking present
-    // (vsync wait) is reported separately as `present_wait_us` - add it back
-    // in here so "frame time"/"last FPS" reflect the true frame period
-    // instead of reading as if the present were free.
     const totalFrameUs = s.last_frame_time_us + (s.present_wait_us || 0);
     const frameMs = totalFrameUs / 1000;
     frameTimes.push(frameMs); if (frameTimes.length > HISTORY) frameTimes.shift();
@@ -268,10 +981,6 @@ async function poll() {
     const fps = totalFrameUs > 0 ? (1e6 / totalFrameUs) : 0;
     const sorted = [...frameTimes].sort((a, b) => a - b);
 
-    // Moving average FPS from cumulative frame_count deltas over the last
-    // ~10 s of wall time — the honest frames/sec, immune to warm-up frames
-    // (loading/black-screen renders at wildly different rates) mixing into
-    // the average. avgFps = Δframes / Δtime.
     const now = s.server_time_us || Date.now() * 1000;
     samples.push({ t: now, frames: s.frame_count });
     while (samples.length > 1 && now - samples[0].t > 10e6) samples.shift();
@@ -281,97 +990,88 @@ async function poll() {
       const dTime = samples[samples.length - 1].t - samples[0].t;
       if (dTime > 0) avgFps = dFrames * 1e6 / dTime;
     }
-    const avgFrameMs = avgFps > 0 ? 1000 / avgFps : 0;
+    const avgFrameMs = avgFps > 0 ? 1000 / avgFps : frameMs;
     const avgCommands = commandCounts.length ? Math.round(commandCounts.reduce((a, b) => a + b, 0) / commandCounts.length) : 0;
 
     $('c-fps').querySelector('.value').textContent = avgFps.toFixed(1);
-    $('c-fps').querySelector('.sub').textContent =
-      'avg ~10 s · last ' + fps.toFixed(1);
+    $('c-fps').querySelector('.sub').textContent = 'last ' + fps.toFixed(1);
     $('c-fps').className = 'card ' + (avgFps >= 55 ? 'good' : avgFps >= 30 ? 'warn' : 'bad');
 
     $('c-frame').querySelector('.value').textContent = avgFrameMs.toFixed(2) + ' ms';
     $('c-frame').querySelector('.sub').textContent =
-      'p50 ' + percentile(sorted, .5).toFixed(2) + ' / p95 ' + percentile(sorted, .95).toFixed(2) +
-      ' / p99 ' + percentile(sorted, .99).toFixed(2) + ' ms · last ' + frameMs.toFixed(2);
+      `p50 ${percentile(sorted, .5).toFixed(1)} · p95 ${percentile(sorted, .95).toFixed(1)} · p99 ${percentile(sorted, .99).toFixed(1)}`;
+    $('c-frame').className = 'card ' + (avgFrameMs <= 17 ? 'good' : avgFrameMs <= 33 ? 'warn' : 'bad');
+
+    const starvePct = s.last_frame_time_us > 0 ? (100 * s.recv_wait_us / s.last_frame_time_us) : 0;
+    $('c-starve').querySelector('.value').textContent = ((s.recv_wait_us || 0) / 1000).toFixed(2) + ' ms';
+    $('c-starve').querySelector('.sub').textContent = `${starvePct.toFixed(0)}% idle (${fmt(s.recv_wait_count)} waits)`;
+    $('c-starve').className = 'card ' + (starvePct > 40 ? 'bad' : starvePct > 15 ? 'warn' : 'good');
+
+    if (s.gpu && s.gpu.available) {
+      const gMs = (s.gpu.total_smooth_us || s.gpu.total_us || 0) / 1000;
+      $('c-gpu').querySelector('.value').textContent = gMs.toFixed(2) + ' ms';
+      $('c-gpu').querySelector('.sub').textContent = `${(s.gpu.passes || []).length} passes · busy ${((s.gpu.busy_us || 0) / 1000).toFixed(1)} ms`;
+      $('c-gpu').className = 'card ' + (gMs > 16 ? 'bad' : gMs > 10 ? 'warn' : 'good');
+    } else {
+      $('c-gpu').querySelector('.value').textContent = 'n/a';
+      $('c-gpu').querySelector('.sub').textContent = 'no GPU timer queries';
+    }
+
+    $('c-present').querySelector('.value').textContent = ((s.present_wait_us || 0) / 1000).toFixed(2) + ' ms';
+    $('c-present').querySelector('.sub').textContent = fmt(s.present_wait_us) + ' µs';
+
+    $('c-draws').querySelector('.value').textContent = fmt(s.draw_calls);
+    $('c-draws').querySelector('.sub').textContent = `mesh ${fmt(s.draw_mesh_calls)} / imm ${fmt(s.draw_immediate_calls)} / inst ${fmt(s.draw_instanced_calls)}`;
+
+    const vertsM = (s.vertices_drawn || 0) / 1e6;
+    $('c-verts').querySelector('.value').textContent = vertsM >= 1 ? vertsM.toFixed(2) + ' M' : fmt(s.vertices_drawn);
+    $('c-verts').querySelector('.sub').textContent = `imm verts ${fmt(s.immediate_vertices)}`;
+    $('c-verts').className = 'card ' + (vertsM > 100 ? 'bad' : vertsM > 40 ? 'warn' : 'good');
 
     $('c-commands').querySelector('.value').textContent = fmt(avgCommands);
-    $('c-commands').querySelector('.sub').textContent = 'avg / frame · last ' + fmt(s.commands);
-    $('c-draws').querySelector('.value').textContent = fmt(s.draw_calls);
-    $('c-draws').querySelector('.sub').textContent =
-      'mesh ' + fmt(s.draw_mesh_calls) + ' / imm ' + fmt(s.draw_immediate_calls) +
-      ' / inst ' + fmt(s.draw_instanced_calls);
-    $('c-state').querySelector('.value').textContent = fmt(s.state_changes);
-    $('c-present').querySelector('.value').textContent = fmt(s.present_wait_us);
-    $('c-mainwait').querySelector('.value').textContent = fmt(s.main_thread_wait_us);
-    $('c-sendblock').querySelector('.value').textContent =
-      fmt(s.send_blocked_us) + ' / ' + fmt(s.send_block_count);
-    $('c-channel').querySelector('.value').textContent = fmt(s.channel_high_water);
-    $('c-channel').className = 'card ' + (s.channel_high_water >= 8000 ? 'bad' : s.channel_high_water >= 4000 ? 'warn' : 'good');
-    $('c-fif').querySelector('.value').textContent = fmt(s.frames_in_flight);
-    $('c-texbind').querySelector('.value').textContent =
-      fmt(s.texture_bind_calls) + ' / ' + fmt(s.texture_binds_skipped);
-    $('c-texinv').querySelector('.value').textContent = fmt(s.texture_cache_invalidations);
-    $('c-texinv').querySelector('.sub').textContent =
-      'bind ' + fmt(s.texture_invalidations_on_shader_bind) +
-      ' / unbind ' + fmt(s.texture_invalidations_on_shader_unbind);
-    $('c-uniform').querySelector('.value').textContent =
-      fmt(s.uniform_cache_hits) + ' / ' + fmt(s.uniform_cache_misses);
+    $('c-commands').querySelector('.sub').textContent = `last ${fmt(s.commands)} · state ${fmt(s.state_changes)}`;
+
+    const redPct = s.shader_bind_commands > 0 ? (100 * s.shader_redundant_binds / s.shader_bind_commands) : 0;
+    $('c-shader').querySelector('.value').textContent = `${fmt(s.shader_bind_commands)} / ${fmt(s.shader_distinct_programs)}`;
+    $('c-shader').querySelector('.sub').textContent = `${redPct.toFixed(0)}% redundant (${fmt(s.shader_redundant_binds)})`;
+    $('c-shader').className = 'card ' + (redPct > 60 ? 'bad' : redPct > 25 ? 'warn' : 'good');
+
+    $('c-texbind').querySelector('.value').textContent = `${fmt(s.texture_bind_calls)} / ${fmt(s.texture_binds_skipped)}`;
+    $('c-texbind').querySelector('.sub').textContent = `invalidations ${fmt(s.texture_cache_invalidations)}`;
+
+    $('c-uniform').querySelector('.value').textContent = `${fmt(s.uniform_cache_hits)} / ${fmt(s.uniform_cache_misses)}`;
     $('c-uniform').className = 'card ' + (s.uniform_cache_misses > 100 ? 'warn' : 'good');
-    $('c-immvert').querySelector('.value').textContent = fmt(s.immediate_vertices);
-    $('c-verts').querySelector('.value').textContent = fmt(s.vertices_drawn);
-    const vertsM = (s.vertices_drawn || 0) / 1e6;
-    $('c-verts').className = 'card ' + (vertsM > 100 ? 'bad' : vertsM > 40 ? 'warn' : 'good');
-    $('c-verts').querySelector('.sub').textContent =
-      vertsM.toFixed(1) + ' M — GPU vertex load (instanced = items × per-mesh verts)';
-    $('c-starve').querySelector('.value').textContent =
-      fmt(s.recv_wait_us) + ' / ' + fmt(s.recv_wait_count);
-    const starvePct = s.last_frame_time_us > 0 ? (100 * s.recv_wait_us / s.last_frame_time_us) : 0;
-    $('c-starve').className = 'card ' + (starvePct > 40 ? 'bad' : starvePct > 15 ? 'warn' : 'good');
-    $('c-starve').querySelector('.sub').textContent =
-      starvePct.toFixed(0) + '% of frame idle waiting for commands';
-    $('c-shader').querySelector('.value').textContent =
-      fmt(s.shader_bind_commands) + ' / ' +
-      fmt(s.shader_redundant_binds) + ' / ' +
-      fmt(s.shader_distinct_programs);
-    const redundantPct = s.shader_bind_commands > 0
-      ? (100 * s.shader_redundant_binds / s.shader_bind_commands) : 0;
-    $('c-shader').className = 'card ' + (redundantPct > 60 ? 'bad' : redundantPct > 25 ? 'warn' : 'good');
-    $('c-shader').querySelector('.sub').textContent =
-      redundantPct.toFixed(0) + '% redundant — pipeline already bound, no set_pipeline call';
+
+    $('c-sendblock').querySelector('.value').textContent = `${fmt(s.channel_high_water)} / 8192`;
+    $('c-sendblock').querySelector('.sub').textContent = `blocked ${fmt(s.send_blocked_us)} µs (${fmt(s.send_block_count)}x) · fif ${fmt(s.frames_in_flight)}`;
+    $('c-sendblock').className = 'card ' + (s.channel_high_water >= 8000 ? 'bad' : s.channel_high_water >= 4000 ? 'warn' : 'good');
+
+    $('c-mainwait').querySelector('.value').textContent = ((s.main_thread_wait_us || 0) / 1000).toFixed(2) + ' ms';
+    $('c-mainwait').querySelector('.sub').textContent = fmt(s.main_thread_wait_us) + ' µs';
 
     renderCategories(s);
+    renderGpu(s);
+    renderDiagnosis();
+    drawGraphs();
 
     $('meta').textContent =
-      'frames ' + fmt(s.frame_count) + ' · total commands ' + fmt(s.commands_processed) +
-      ' · total draws ' + fmt(s.draw_calls_cumulative) + ' · total state changes ' + fmt(s.state_changes_cumulative) +
-      ' · binds skipped (cum) ' + fmt(s.texture_binds_skipped_cumulative);
-
-    drawGraphs();
+      `frames ${fmt(s.frame_count)} · total commands ${fmt(s.commands_processed)} · total draws ${fmt(s.draw_calls_cumulative)} · total state changes ${fmt(s.state_changes_cumulative)}`;
     $('status').textContent = '● live';
+    $('status').className = 'pill live';
   } catch (e) {
     $('status').textContent = '● offline';
+    $('status').className = 'pill off';
   }
 }
 
-function drawGraphs() {
-  drawGraph($('g-frame'), frameTimes, '#58a6ff', v => v, 'Frame time (ms)', v => v.toFixed(1));
-  drawGraph($('g-commands'), commandCounts, '#d29922', v => v, 'Commands / frame', v => Math.round(v).toLocaleString());
-}
-
-window.addEventListener('resize', () => { if (frameTimes.length) drawGraphs(); });
-
-setInterval(poll, POLL_MS);
-poll();
-
-// ---- Producer profiler (main-thread Lua scopes) ----
-
+// ---- Producer Profiler Polling ----
 async function toggleProfile() {
   try {
+    const btn = $('b-prof');
+    btn.disabled = true;
     await fetch('/profile/toggle');
-    $('b-prof').disabled = true;
-    $('b-prof').textContent = '…';
-    setTimeout(() => { $('b-prof').disabled = false; $('b-prof').textContent = 'toggle'; }, 800);
-  } catch (e) { /* server down */ }
+    setTimeout(() => { btn.disabled = false; pollProfile(); }, 450);
+  } catch (e) { /* offline */ }
 }
 
 async function pollProfile() {
@@ -379,141 +1079,161 @@ async function pollProfile() {
     const r = await fetch('/profile.json');
     const p = await r.json();
     const btn = $('b-prof');
-    const st = $('prof-status');
+    const pill = $('prof-pill');
+
+    // Update live Lua GC telemetry card even while profiler is off
+    const vals = p.values || {};
+    if (vals.gcmem !== undefined) {
+      const mb = vals.gcmem / 1024;
+      gcMemHistory.push(mb); if (gcMemHistory.length > HISTORY) gcMemHistory.shift();
+      $('c-gcmem').querySelector('.value').textContent = mb.toFixed(1) + ' MB';
+      $('c-gcmem').querySelector('.sub').textContent =
+        `step ${vals.gc_debug_stepSize ?? '-'} · emerg ${vals.gc_debug_emergencyTriggered ? 'YES' : 'no'}`;
+      $('c-gcmem').className = 'card ' + (vals.gc_debug_emergencyTriggered ? 'bad' : mb > 256 ? 'warn' : 'good');
+    }
+
     if (p.enabled) {
-      btn.textContent = 'stop';
-      const n = (p.scopes || []).length;
-      st.textContent = n + ' scopes · ~' + Math.round(p.scopes.reduce((a, s) => a + s.total_ms, 0) / 1000) + ' s recorded — click stop to freeze (window keeps growing)';
-      st.style.color = '#3fb950';
+      btn.textContent = 'Stop Profiler (F10)';
+      btn.className = 'danger';
+      pill.textContent = `● recording · ${(p.elapsed_ms / 1000).toFixed(1)}s · ${fmt(p.frame_count)} frames`;
+      pill.className = 'pill rec';
     } else {
-      btn.textContent = 'start';
-      st.textContent = '';
-      st.style.color = '';
-    }
-    const body = $('t-scopes').querySelector('tbody');
-    if (!p.enabled) {
-      // Keep the last recorded report visible after stopping (frozen), so
-      // the numbers can be read/compared after the run ends. Only show the
-      // placeholder when there was never a recording.
-      if (!lastProfReport) {
-        body.innerHTML = '<tr><td colspan="7" style="color:#8b949e;text-align:left">Profiler off — click start to record main-thread scope timings (same data as the F10 console table)</td></tr>';
+      btn.textContent = 'Start Profiler (F10)';
+      btn.className = 'primary';
+      if (p.frozen && p.scopes && p.scopes.length) {
+        pill.textContent = `frozen · ${(p.elapsed_ms / 1000).toFixed(1)}s · ${p.scopes.length} scopes`;
+        pill.className = 'pill frozen';
+      } else if (lastProfReport && lastProfReport.scopes && lastProfReport.scopes.length) {
+        pill.textContent = `frozen · ${lastProfReport.scopes.length} scopes`;
+        pill.className = 'pill frozen';
       } else {
-        st.textContent = 'frozen (last report · ' + lastProfReport.scopes.length + ' scopes)';
-        st.style.color = '#d29922';
+        pill.textContent = 'profiler off';
+        pill.className = 'pill';
       }
-      return;
     }
-    if (!p.scopes.length) return;
-    lastProfReport = p;
-    body.innerHTML = '';
-    for (const s of p.scopes) {
-      const tr = document.createElement('tr');
-      const warn = s.scope_pct > 30 ? ' class="bad"' : s.scope_pct > 15 ? ' class="warn"' : '';
-      tr.innerHTML =
-        '<td>' + s.name + '</td>' +
-        '<td>' + s.scope_pct.toFixed(1) + '</td>' +
-        '<td>' + s.cumul_pct.toFixed(0) + '</td>' +
-        '<td>' + s.total_ms.toFixed(0) + '</td>' +
-        '<td>' + s.min_ms.toFixed(2) + '</td>' +
-        '<td' + warn + '>' + s.max_ms.toFixed(2) + '</td>' +
-        '<td>' + s.mean_ms.toFixed(2) + '</td>';
-      body.appendChild(tr);
+
+    if (p.scopes && p.scopes.length) {
+      lastProfReport = p;
+      computedTree = buildScopeTree(p);
+      renderHotspotsAndSpikes();
+      renderFlameGraph();
+      renderScopeTable();
+      renderDiagnosis();
     }
-  } catch (e) { /* server down */ }
+  } catch (e) { /* offline */ }
 }
 
-// ---- Frame time explanation: flame graph ----
-// Builds a flame graph from the profiler's scope tree (parent/child from
-// the active stack at begin() time). Each scope is a horizontal bar; width
-// is its mean ms per frame relative to the largest scope; children render
-// stacked under their parent, exactly like a CPU flame graph. Root scopes
-// (parent == "") form the top row; the full frame time is the widest bar.
-const FLAME_COLORS = ['#f85149', '#d29922', '#58a6ff', '#3fb950', '#bc8cff',
-  '#79c0ff', '#ffa657', '#7ee787', '#f0883e', '#a5d6ff', '#ff7b72', '#8b949e'];
-function flameColor(name) {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return FLAME_COLORS[h % FLAME_COLORS.length];
+// ---- Export JSON & Copy AI Summary ----
+function buildExportBundle() {
+  const sorted = [...frameTimes].sort((a, b) => a - b);
+  const diag = computeDiagnosis();
+  const nonRoot = computedTree ? computedTree.flat.filter(s => s.name !== '[Root]') : [];
+  const topSelf = nonRoot.slice().sort((a, b) => b.mean_ms - a.mean_ms).slice(0, 20).map(s => ({
+    name: s.name, parent: s.parent, self_ms: +s.mean_ms.toFixed(3), incl_ms: +s.incl_ms.toFixed(3),
+    self_pct: +s.scope_pct.toFixed(2), calls_per_frame: +s.calls_per_frame.toFixed(2),
+    max_ms: +s.max_ms.toFixed(3), total_ms: +s.total_ms.toFixed(1)
+  }));
+  const topSpikes = nonRoot.slice().sort((a, b) => b.max_ms - a.max_ms).slice(0, 15).map(s => ({
+    name: s.name, max_ms: +s.max_ms.toFixed(3), mean_ms: +s.mean_ms.toFixed(3),
+    calls_per_frame: +s.calls_per_frame.toFixed(2)
+  }));
+  return {
+    exported_at: new Date().toISOString(),
+    diagnosis: diag,
+    frame_history: {
+      samples: frameTimes.length,
+      min_ms: sorted.length ? +sorted[0].toFixed(2) : 0,
+      p50_ms: +percentile(sorted, 0.5).toFixed(2),
+      p95_ms: +percentile(sorted, 0.95).toFixed(2),
+      p99_ms: +percentile(sorted, 0.99).toFixed(2),
+      max_ms: sorted.length ? +sorted[sorted.length - 1].toFixed(2) : 0,
+      spikes_over_16_7ms: frameTimes.filter(v => v > 16.67).length,
+      spikes_over_33_3ms: frameTimes.filter(v => v > 33.33).length,
+    },
+    top_cpu_hotspots: topSelf,
+    top_spike_offenders: topSpikes,
+    stats: last,
+    profile: lastProfReport,
+    memory: lastMemReport,
+  };
 }
 
-function renderFrameExplanation() {
-  const body = $('t-ft').querySelector('tbody');
-  if (!last || !lastProfReport) {
-    body.innerHTML = '<tr><td colspan="3" style="color:#8b949e;text-align:left">' +
-      (last ? 'Start the producer profiler above to attribute main-thread time.' :
-        'Waiting for the first snapshot…') + '</td></tr>';
-    return;
-  }
-  // Present-inclusive, like `poll()`'s `totalFrameUs` - `last_frame_time_us`
-  // alone excludes the blocking vsync wait, which is reported separately as
-  // `present_wait_us`.
-  const presentMs = (last.present_wait_us || 0) / 1000;
-  const frameMs = last.last_frame_time_us / 1000 + presentMs;
-  const starveMs = (last.recv_wait_us || 0) / 1000;
-  const scopes = lastProfReport.scopes || [];
-  if (!scopes.length) {
-    body.innerHTML = '<tr><td colspan="3" style="color:#8b949e;text-align:left">No scopes recorded yet — keep the profiler running.</td></tr>';
-    return;
-  }
-  // Build the scope tree: {name, mean_ms, children[]}
-  const byName = {};
-  for (const s of scopes) byName[s.name] = { name: s.name, mean_ms: s.mean_ms, children: [] };
-  const roots = [];
-  for (const s of scopes) {
-    const node = byName[s.name];
-    if (s.parent && byName[s.parent]) byName[s.parent].children.push(node);
-    else roots.push(node);
-  }
-  // A scope can appear as its own ancestor through re-entrant Begin/End
-  // (e.g. Render.Opaque inside UI.Canvas.Draw inside itself). Break cycles.
-  const seen = new Set();
-  function breakCycles(node) {
-    if (seen.has(node.name)) { node.children = []; return; }
-    seen.add(node.name);
-    for (const c of node.children) breakCycles(c);
-    seen.delete(node.name);
-  }
-  for (const r of roots) breakCycles(r);
-
-  // Render rows: depth 0 = roots, each deeper row under its parent.
-  body.innerHTML = '';
-  const maxMs = Math.max(frameMs, ...scopes.map(s => s.mean_ms), 1);
-  const ROW = 24, PAD = 6;
-  function row(label, ms, depth, color, title) {
-    const tr = document.createElement('tr');
-    const share = ms / maxMs * 100;
-    tr.innerHTML =
-      '<td style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px">' +
-      '<span style="display:inline-block;width:' + (depth * 14) + 'px"></span>' + label + '</td>' +
-      '<td>' + ms.toFixed(2) + '</td>' +
-      '<td><div style="position:relative;background:#161b22;border-radius:3px;height:' + ROW + 'px;overflow:visible">' +
-      '<div title="' + (title || label) + '" style="position:absolute;left:' + (depth * 4) + 'px;top:1px;' +
-      'width:' + Math.max(2, share) + '%;height:' + (ROW - 2) + 'px;background:' + color + ';opacity:.85;' +
-      'border-radius:2px"></div></div></td>';
-    body.appendChild(tr);
-  }
-  row('Frame time (render thread)', frameMs, 0, '#f85149');
-  row('  render thread starved (recv wait)', starveMs, 1, '#8b949e');
-  row('  present wait (vsync)', presentMs, 1, '#8b949e');
-  // Depth-first walk: children under parents, sorted biggest-first.
-  let depth = 1;
-  const stack = roots.slice().sort((a, b) => b.mean_ms - a.mean_ms);
-  while (stack.length) {
-    const node = stack.shift();
-    if (node.mean_ms <= 0) continue;
-    row(node.name, node.mean_ms, depth, flameColor(node.name));
-    const kids = node.children.slice().sort((a, b) => b.mean_ms - a.mean_ms);
-    for (let i = kids.length - 1; i >= 0; i--) stack.unshift(kids[i]);
-  }
-  $('ft-status').textContent = 'frame ' + frameMs.toFixed(1) + ' ms · starve ' +
-    starveMs.toFixed(1) + ' ms · present ' + presentMs.toFixed(1) +
-    ' ms · ' + scopes.length + ' scopes (mean ms / frame)';
+function exportJSON() {
+  const bundle = buildExportBundle();
+  const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+  const ts = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `meridian_perf_${ts}.json`;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 100);
+  toast('Exported meridian_perf_' + ts + '.json');
 }
 
+async function copyAISummary() {
+  const b = buildExportBundle();
+  const d = b.diagnosis || {};
+  const fh = b.frame_history;
+  const lines = [
+    `## Meridian Performance Snapshot (${b.exported_at})`,
+    `- **Verdict:** ${d.verdict || 'n/a'}`,
+    `- **Frame Time:** p50=${fh.p50_ms}ms, p95=${fh.p95_ms}ms, p99=${fh.p99_ms}ms, max=${fh.max_ms}ms (${fh.spikes_over_16_7ms} >16.7ms, ${fh.spikes_over_33_3ms} >33.3ms in last ${fh.samples} samples)`,
+    `- **Breakdown:** main_starve=${(d.starveMs || 0).toFixed(2)}ms (${(d.starvePct || 0).toFixed(0)}%), render_exec=${(d.renderExecMs || 0).toFixed(2)}ms (${(d.execPct || 0).toFixed(0)}%), present=${(d.presentMs || 0).toFixed(2)}ms` + (d.gpuMs != null ? `, gpu=${d.gpuMs.toFixed(2)}ms` : ''),
+  ];
+  if (last) {
+    lines.push(`- **Render Load:** commands=${last.commands}/f, draws=${last.draw_calls}/f (mesh=${last.draw_mesh_calls}, imm=${last.draw_immediate_calls}, inst=${last.draw_instanced_calls}), verts=${fmt(last.vertices_drawn)}, state=${last.state_changes}, shader_binds=${last.shader_bind_commands} (${last.shader_redundant_binds} redundant, ${last.shader_distinct_programs} distinct), uniform_misses=${last.uniform_cache_misses}, channel_hw=${last.channel_high_water}/8192`);
+  }
+  if (lastProfReport && lastProfReport.values && lastProfReport.values.gcmem !== undefined) {
+    const v = lastProfReport.values;
+    lines.push(`- **Lua GC:** ${(v.gcmem / 1024).toFixed(1)} MB, stepSize=${v.gc_debug_stepSize ?? '-'}, emergency=${v.gc_debug_emergencyTriggered ? 'YES' : 'no'}`);
+  }
+  if (b.top_cpu_hotspots.length) {
+    lines.push('', '### Top CPU Hotspots (Self Time)', '| Scope | Parent | Self ms/f | Incl ms/f | Self % | Calls/f | Max ms |', '|---|---|---:|---:|---:|---:|---:|');
+    for (const s of b.top_cpu_hotspots.slice(0, 15)) {
+      lines.push(`| ${s.name} | ${s.parent || '-'} | ${s.self_ms} | ${s.incl_ms} | ${s.self_pct}% | ${s.calls_per_frame} | ${s.max_ms} |`);
+    }
+  } else {
+    lines.push('', '_Note: Producer profiler has no recorded scopes yet — click Start Profiler (F10) for ~5-10s before exporting for main-thread attribution._');
+  }
+  if (b.top_spike_offenders.length) {
+    lines.push('', '### Top Frame-Spike Offenders', '| Scope | Max ms | Mean ms | Calls/f |', '|---|---:|---:|---:|');
+    for (const s of b.top_spike_offenders.slice(0, 8)) {
+      lines.push(`| ${s.name} | ${s.max_ms} | ${s.mean_ms} | ${s.calls_per_frame} |`);
+    }
+  }
+  if (last && last.gpu && last.gpu.available && last.gpu.passes && last.gpu.passes.length) {
+    lines.push('', '### GPU Passes', '| Pass | Smooth ms | Last ms |', '|---|---:|---:|');
+    for (const p of last.gpu.passes.slice(0, 12)) {
+      lines.push(`| ${p.label} | ${((p.smooth_us || p.us) / 1000).toFixed(2)} | ${(p.us / 1000).toFixed(2)} |`);
+    }
+  }
+  const text = lines.join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied AI performance report to clipboard!');
+  } catch (e) {
+    // Fallback download as .md if clipboard blocked
+    const blob = new Blob([text], { type: 'text/markdown' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'meridian_perf_summary.md';
+    a.click();
+    toast('Downloaded meridian_perf_summary.md');
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (frameTimes.length) drawGraphs();
+  if (computedTree) renderFlameGraph();
+});
+
+setInterval(poll, POLL_MS);
 setInterval(pollProfile, 1000);
-setInterval(renderFrameExplanation, 1000);
+setInterval(pollMemory, 2000);
+poll();
 pollProfile();
-renderFrameExplanation();
+pollMemory();
 </script>
 </body>
 </html>

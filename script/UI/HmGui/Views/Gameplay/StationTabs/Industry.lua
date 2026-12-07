@@ -92,28 +92,38 @@ function StationTabs.industry(station, W, H)
             { actW, "ACTION", RIGHT },
         })
         local programs = DataResearch.list(key)
-        local listH = H - 180
-        StationFrame.beginList("ind_research", listH)
-        for _, row in ipairs(programs) do
-            local canRun = row.have >= row.program.cost
-            StationFrame.beginRow(48, false, nil)
-            Gui:beginVerticalContainer()
-            Gui:setFixedWidth(px(nameW))
-            txt(string.format("%s  (uses %d)", row.def.displayName, row.program.cost), F.BODY_SEMI, 14, canRun and C.TEXT or C.DIM)
-            txt(row.program.summary, F.BODY, 11, C.SUB)
-            Gui:endContainer()
-            cell(qtyW, tostring(row.have), F.MONO, 14, canRun and C.GREEN or C.DIM, RIGHT)
+        local rowH = 48
+        local vis = math.max(3, math.floor((H - 180) / (rowH + 1)))
+        local first, last = StationFrame.list("indResearch", #programs, vis, rowH + 1)
+        if #programs == 0 then
             Gui:beginHorizontalContainer()
-            Gui:setFixedWidth(px(actW))
-            Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
-            if button("DECODE", { height = 28, size = 12, pad = 12, kind = canRun and "primary" or nil, enabled = canRun }) then
-                local ok, msg = DataResearch.decode(g, key, row.program)
-                notify(msg, ok)
-            end
+            Gui:setPadding(px(20), px(18))
+            txt("No reverse-engineering programs available.", F.BODY, 14, C.DIM)
             Gui:endContainer()
-            StationFrame.endRow()
+        else
+            for i = first, last do
+                local row = programs[i]
+                local canRun = row.have >= row.program.cost
+                StationFrame.row(rowH, false)
+                Gui:beginVerticalContainer()
+                Gui:setFixedWidth(px(nameW))
+                txt(string.format("%s  (uses %d)", row.def.displayName, row.program.cost), F.BODY_SEMI, 14, canRun and C.TEXT or C.DIM)
+                txt(row.program.summary, F.BODY, 11, C.SUB)
+                Gui:endContainer()
+                cell(qtyW, tostring(row.have), F.MONO, 14, canRun and C.GREEN or C.DIM, RIGHT)
+                Gui:beginHorizontalContainer()
+                Gui:setFixedWidth(px(actW))
+                Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                if button("DECODE", { height = 28, size = 12, pad = 12, kind = canRun and "primary" or nil, enabled = canRun }) then
+                    local ok, msg = DataResearch.decode(g, key, row.program)
+                    notify(msg, ok)
+                end
+                Gui:endContainer()
+                StationFrame.endRow()
+            end
         end
         StationFrame.endList()
+        StationFrame.more(#programs, last, 20)
     elseif st.mode == "reprocess" then
         -- Direct Ore Reprocessing view
         Gui:beginHorizontalContainer()
