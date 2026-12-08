@@ -1,20 +1,12 @@
--- Enumerations for cursor styles
-Enums.CursorStyleCount = 3
+-- Enumerations for cursor styles (Input/CursorManager.lua)
+Enums.CursorStyleCount = 2
 
 Enums.CursorStyles = {
-    Simple = 1,
-    Smooth = 2,
-    White = 3,
+    Meridian = 1, -- the game's own cursors (res/tex2d/cursor/meridian_*)
+    System = 2,   -- the operating system's cursors
 }
 
 Enums.CursorStyleNames = {
-    "Simple",
-    "Smooth",
-    "White",
-}
-
-Enums.CursorFilenames = {
-    "cursor/simple_cursor",
-    "cursor/cursor1-small",
-    "cursor/whitecursor32x32",
+    "Meridian",
+    "System",
 }

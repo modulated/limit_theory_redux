@@ -169,3 +169,14 @@ function Window:physicalCursorPosition() end
 -- See [`WindowResolution`] for an explanation about logical/physical sizes.
 ---@param position Vec2d?
 function Window:setPhysicalCursorPosition(position) end
+
+-- Load custom cursor images from a texture: a strip of `frames` frames
+-- side by side, each as tall as the image, with the click point at
+-- `hot_x`, `hot_y` pixels in each frame. Returns the first frame's id
+-- (the others follow it) for `Cursor:setImage`.
+---@param name string
+---@param frames integer
+---@param hotX integer
+---@param hotY integer
+---@return integer
+function Window:addCursorImages(name, frames, hotX, hotY) end

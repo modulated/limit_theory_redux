@@ -364,6 +364,13 @@ function HmGui:getTextViewChanges(textData) end
 ---@return boolean
 function HmGui:isMouseOver(ty) end
 
+-- Returns true if the mouse is over any widget that asked
+-- `is_mouse_over(ty)` (as of the last `end_gui`): something under the
+-- mouse reacts to it.
+---@param ty FocusType
+---@return boolean
+function HmGui:isMouseOverAny(ty) end
+
 -- Sets or removes current widget focus.
 -- To be used in combination with some input check, i.e. mouse left click inside or outside the widget.
 ---@param focused boolean

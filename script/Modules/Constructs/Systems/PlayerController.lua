@@ -335,6 +335,8 @@ function PlayerController:update(dt)
         local isFPS = (self.mode == Enums.CameraMode.FirstPerson)
         local drive = self.ship:get(ConstructComponents.TravelDrive)
         local mouseAim = not self.mouseSteeringOff and not FreeLook.held and not self.freeCursorHeld
+        -- Steering at the cursor in chase: it is the aim, so a crosshair
+        if mouseAim and not isFPS then CursorManager:want("target") end
         if drive and drive:isActive() then
             ShipFlightSystem:updateSteeringOnly(dt, self.ship, mouseAim, isFPS)
         else
