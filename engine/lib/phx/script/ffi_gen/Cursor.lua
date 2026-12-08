@@ -26,6 +26,8 @@ function Loader.defineType()
             void           Cursor_SetGrabMode (Cursor*, CursorGrabMode grabMode);
             bool           Cursor_IsHitTest   (Cursor const*);
             void           Cursor_SetHitTest  (Cursor*, bool hitTest);
+            int            Cursor_Image       (Cursor const*);
+            void           Cursor_SetImage    (Cursor*, int image);
         ]]
     end
 
@@ -48,6 +50,8 @@ function Loader.defineType()
                 setGrabMode = libphx.Cursor_SetGrabMode,
                 isHitTest   = libphx.Cursor_IsHitTest,
                 setHitTest  = libphx.Cursor_SetHitTest,
+                image       = libphx.Cursor_Image,
+                setImage    = libphx.Cursor_SetImage,
             },
         }
 

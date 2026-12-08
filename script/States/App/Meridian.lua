@@ -774,6 +774,10 @@ function Meridian:repairHull()
 end
 
 function Meridian:onRender(data)
+    -- The cursor's look: busy while a build or a loading screen runs
+    local loading = LoadingScreen.current
+    CursorManager:update(data:deltaTime(), self.buildTask ~= nil or (loading ~= nil and not loading.finished))
+
     -- A build under way: the scene is half made (no player controller yet,
     -- say), so only the loading screen over it
     if self.buildTask then
