@@ -256,6 +256,7 @@ function SaveGame.capture(game)
         structures = PlayerStations:snapshot(),
         forces = PlayerForces:snapshot(),
         bounties = require("Modules.Economy.Managers.BountyBoard"):snapshot(),
+        factionRanks = require("Modules.NPC.FactionRanks"):snapshot(),
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
@@ -332,6 +333,8 @@ function SaveGame.restoreManagers(game, state)
     if state.wallet then PlayerWallet.balance = state.wallet.balance or PlayerWallet.balance end
     -- Vouchers, commendations, notoriety, nemeses (an older save: none)
     require("Modules.Economy.Managers.BountyBoard"):restore(state.bounties)
+    -- Merit and faction gear handed over (an older save: none)
+    require("Modules.NPC.FactionRanks"):restore(state.factionRanks)
     -- Station contracts under way (an older save: none)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     -- Market events and the price history (an older save: none)

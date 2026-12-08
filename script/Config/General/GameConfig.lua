@@ -1024,6 +1024,33 @@ Config.game = {
     bounties  = missionsData.bounties,
     contracts = missionsData.contracts,
 
+    -- Faction gear (Modules/NPC/FactionRanks.lua). Every realm and clan has
+    -- a gear line of its own (`lines`, by kind; res/data/modules.toml
+    -- `line`), four fittings awarded at ranks 1 to 4. Rank comes from merit
+    -- with that faction: `merit.contract` for each of its contracts done (by
+    -- kind), `merit.bounty` a tier for each bounty voucher cashed at its
+    -- stations. Merit `ranks` reaches each rank. A rank's fitting is handed
+    -- over at the faction's next dock, into the hangar there; from then on
+    -- its docks sell it, at `priceFactor` of its price, to a player whose
+    -- standing is not hostile.
+    factionGear = {
+        lines = {
+            security = { "bulwark", "lance", "vanguard" },
+            pirate   = { "reaver", "shade", "corsair" },
+        },
+        ranks = { 12, 36, 75, 130 },
+        titles = {
+            security = { "Recognised", "Trusted", "Honoured", "Sworn" },
+            pirate   = { "Known", "Blooded", "Made", "Captain" },
+        },
+        merit = {
+            contract = { courier = 5, procure = 5, mining = 5, salvage = 6, escort = 8,
+                         smuggle = 7, raid = 8, hit = 10 },
+            bounty = 3,
+        },
+        priceFactor = 1.0,
+    },
+
     -- The action bar (Modules/Constructs/Managers/ActionBar.lua): how many
     -- slots, on the number keys from 1
     actionBar = {

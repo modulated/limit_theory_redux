@@ -42,6 +42,7 @@ local TIPS = {
     "Bounty vouchers are lost with your ship. Cash them in at any lawful station.",
     "A wounded bounty target may flee through a gate. Follow it and you get more time.",
     "Cloaking hides contraband from security scans.",
+    "Contracts and bounties earn rank with a realm or clan. Each rank brings a piece of its own gear.",
 }
 
 --- A small fixed starfield: { x, y (-1..1 about the centre), b (brightness), s (speed) }.

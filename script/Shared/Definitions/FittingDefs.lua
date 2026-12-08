@@ -27,7 +27,7 @@ local Weapon = Enums.Weapon
 local Size = Weapon.MountSizeClass
 
 local FIELDS = { "id", "name", "item", "slot", "description", "weapon", "size", "class", "effects", "ability", "tool",
-    "prize", "blackMarket" }
+    "prize", "blackMarket", "line", "rank" }
 -- A module's size class (EVE's S/M/L/capital): it fits a hull of that class
 -- or bigger (Shared/Definitions/HullDefs.lua); a C module only a capital
 local CLASSES = { S = true, M = true, L = true, C = true }
@@ -97,6 +97,15 @@ for _, entry in ipairs(file.module) do
         if type(entry.blackMarket) ~= "boolean" then f:fail("`blackMarket` is true or false") end
         def.blackMarket = entry.blackMarket
     end
+    -- Faction gear: a realm's or clan's line, awarded for rank with it (no
+    -- recipe makes it; data-check knows)
+    if entry.line ~= nil or entry.rank ~= nil then
+        def.line = f:str("line")
+        def.rank = f:int("rank", 1)
+        if def.rank > 4 then f:fail("`rank` is 1 to 4") end
+    end
+    -- Won, sold by a fence or awarded: kept off the markets and the haulers
+    if def.prize or def.line then item.prize = true end
     if slot == Slot.Weapon then
         def.sizeClass = Size[f:oneOf("size", Size)]
         if entry.effects or entry.ability then f:fail("a weapon takes no `effects` or `ability`") end

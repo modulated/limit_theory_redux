@@ -183,8 +183,9 @@ if okZones and type(zones) == "table" then
 end
 
 for _, f in ipairs(Fittings:getAll()) do
-    -- (a bounty prize is won, a black-market fitting bought from a fence: not made)
-    if not made[f.itemId] and not f.prize and not f.blackMarket then
+    -- (a bounty prize is won, a black-market fitting bought from a fence,
+    -- faction gear awarded: not made)
+    if not made[f.itemId] and not f.prize and not f.blackMarket and not f.line then
         problem("module %d (%s): no recipe makes %s", f.id, f.displayName, Items:getDefinition(f.itemId).displayName)
     end
 end

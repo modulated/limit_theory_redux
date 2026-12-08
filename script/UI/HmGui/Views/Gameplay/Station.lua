@@ -80,6 +80,10 @@ local function tabList()
             list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
             list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
         end
+        -- A realm's or clan's own gear, for rank with it
+        if dock and not dock.outpost then
+            list[#list + 1] = { id = "armoury", label = "ARMOURY" }
+        end
     end
     return list
 end
@@ -104,6 +108,8 @@ local function drawTab(station, W, H)
         StationTabs.fence(station, W, H)
     elseif Station.tab == "bounties" and not owned and not (Meridian.docked and Meridian.docked.hideout) then
         StationTabs.bounties(station, W, H)
+    elseif Station.tab == "armoury" and not owned then
+        StationTabs.armoury(station, W, H)
     elseif Station.tab == "factory" then
         StationTabs.industry(station, W, H)
     elseif Station.tab == "nearby" then

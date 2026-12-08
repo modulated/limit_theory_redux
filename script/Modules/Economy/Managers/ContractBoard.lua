@@ -558,7 +558,8 @@ function ContractBoard:onSalvageProgress(game, site, amount)
     end
 end
 
---- A contract over: off the list; done well, standing with the issuer.
+--- A contract over: off the list; done well, standing and merit
+--- (FactionRanks) with the issuer.
 function ContractBoard:finish(contract, success, faction)
     for i, k in ipairs(self.contracts) do
         if k == contract then table.remove(self.contracts, i) break end
@@ -569,6 +570,7 @@ function ContractBoard:finish(contract, success, faction)
         faction = faction or contract.issuerFaction
         if faction then
             Reputation:modify(faction, Factions.isPirate(faction) and Config.game.hideouts.standing or cfg().standing)
+            require("Modules.NPC.FactionRanks"):contractDone(faction, contract.kind)
         end
     end
 end

@@ -262,6 +262,7 @@ function Meridian:startGame(seed, scenario, load)
     if not reputationListening then
         reputationListening = true
         Reputation:onChange(function(faction, old, new) self:onReputationChanged(faction, old, new) end)
+        require("Modules.NPC.FactionRanks"):onRankUp(function(faction, rank) self:onFactionRankUp(faction, rank) end)
         Wanted:onChange(function(systemId, old, new) self:onWantedChanged(systemId, old, new) end)
         CombatLog:onHit(function(event) self:onCombatHit(event); self:battleText(event) end)
         CombatLog:onKill(function(event) self:onCombatKill(event) end)
