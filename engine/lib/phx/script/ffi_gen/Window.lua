@@ -50,6 +50,7 @@ function Loader.defineType()
             void         Window_SetCursorPosition         (Window*, Vec2f const* position);
             Vec2f const* Window_PhysicalCursorPosition    (Window const*);
             void         Window_SetPhysicalCursorPosition (Window*, Vec2d const* position);
+            int          Window_AddCursorImages           (Window*, cstr name, uint32 frames, uint32 hotX, uint32 hotY);
         ]]
     end
 
@@ -96,6 +97,7 @@ function Loader.defineType()
                 setCursorPosition         = libphx.Window_SetCursorPosition,
                 physicalCursorPosition    = libphx.Window_PhysicalCursorPosition,
                 setPhysicalCursorPosition = libphx.Window_SetPhysicalCursorPosition,
+                addCursorImages           = libphx.Window_AddCursorImages,
             },
         }
 

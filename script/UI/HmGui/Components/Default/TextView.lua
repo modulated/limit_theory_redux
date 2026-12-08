@@ -1,3 +1,5 @@
+local CursorManager = require("Input.CursorManager")
+
 local meta = {
     __call = function(cls, ...)
         return cls:new(...)
@@ -291,6 +293,7 @@ function TextView.new(_, args)
         if self.state.height then Gui:setFixedHeight(self.state.height()) end
 
         local mouseOver = Gui:isMouseOver(FocusType.Mouse)
+        if mouseOver and self.state.editable() then CursorManager:want("text") end
         if Input:isPressed(Button.MouseLeft) then
             Gui:setFocus(mouseOver)
         end

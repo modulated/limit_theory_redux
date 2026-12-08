@@ -927,6 +927,13 @@ impl HmGui {
         self.mouse_over_widget_hash[ty as usize] == widget.hash
     }
 
+    /// Returns true if the mouse is over any widget that asked
+    /// `is_mouse_over(ty)` (as of the last `end_gui`): something under the
+    /// mouse reacts to it.
+    pub fn is_mouse_over_any(&self, ty: FocusType) -> bool {
+        self.mouse_over_widget_hash[ty as usize] != 0
+    }
+
     /// Sets or removes current widget focus.
     /// To be used in combination with some input check, i.e. mouse left click inside or outside the widget.
     pub fn set_focus(&mut self, focused: bool) {
