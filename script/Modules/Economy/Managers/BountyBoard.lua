@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Reputation = require("Modules.NPC.Reputation")
 
@@ -502,7 +503,7 @@ function BountyBoard:cash()
         paid.commendations = paid.commendations + v.commendations
         PlayerWallet:add(v.credits, string.format("Bounty voucher: '%s'", v.callsign))
     end
-    Reputation:modify(Config.game.economy.bountyIssuer or "security", paid.standing)
+    Reputation:modify(Factions.here(Config.game.economy.bountyIssuer or Factions.Security), paid.standing)
     self.commendations = self.commendations + paid.commendations
     self.vouchers = {}
     return paid

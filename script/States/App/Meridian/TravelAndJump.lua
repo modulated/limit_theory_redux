@@ -35,21 +35,25 @@ return function(MeridianClass, D)
     local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
     local SYSTEM_BANNER_TIME = D.SYSTEM_BANNER_TIME
 
+--- The galaxy, its realms and clans, made once per game: before the first
+--- system's stations, which belong to them.
+function Meridian:ensureGalaxy()
+    if self.galaxy or not self.starSystem then return end
+    -- A seed of its own, next to the game seed (RNG.Create mixes the
+    -- seed, so neighbouring seeds give unrelated streams)
+    self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
+        UniverseScaleConfig.universe, Config.game.galaxy)
+    self:assignRulesets()
+    for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
+        Log.Info("Galaxy: %s", line)
+    end
+    -- The first system has its name now
+    self:nameCelestials()
+end
+
 function Meridian:spawnJumpGates()
     if not self.starSystem then return end
-
-    if not self.galaxy then
-        -- A seed of its own, next to the game seed (RNG.Create mixes the
-        -- seed, so neighbouring seeds give unrelated streams)
-        self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
-            UniverseScaleConfig.universe, Config.game.galaxy)
-        self:assignRulesets()
-        for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
-            Log.Info("Galaxy: %s", line)
-        end
-        -- The first system has its name now
-        self:nameCelestials()
-    end
+    self:ensureGalaxy()
 
     local system = self.galaxy.systems[self.currentSystemId]
     self.jumpGates = JumpGateGenerator:createGates({

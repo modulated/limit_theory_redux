@@ -18,9 +18,10 @@ local FactionNames = require("Modules.NPC.FactionNames")
 --- and that system is only decided once they leave it (its NPCs were
 --- populated for its level on arrival).
 ---
---- The ship teams stay Factions.Security / Trader / Pirate; which realm or
---- clan a team is in a system is `forTeam`, and the player's standing is
---- kept per realm and clan (Reputation asks `Factions.standingKey`).
+--- Each realm and clan is a faction of its own (Factions.lua), its id the
+--- ships' team and the key of the player's standing with it. `present`
+--- says which realm or clan of a kind is in a system, so which one a ship
+--- spawned there belongs to.
 ---@class Polities
 local Polities = {
     ---@type Polity[]
@@ -38,7 +39,7 @@ local Polities = {
     currentId = 1,
     clock = 0,
     rounds = 0,
-    ---@type table<string, Polity|false> `forTeam`'s answers, until a system changes hands
+    ---@type table<string, Polity|false> `present`'s answers, until a system changes hands
     cache = {},
     ---@type table<string, table<integer, integer>> jumps from each realm's capital
     capitalDist = {},
@@ -312,19 +313,20 @@ function Polities:nearestOf(kind, systemId)
     return best and self.byId[self.hold[best].owner] or nil
 end
 
---- Which realm or clan a ship team is in a system (the current one if
---- none given): security is a realm's navy, pirates a clan. Nil for any
---- other team, or before there is a galaxy.
----@param team string
+--- The realm (kind Factions.Security) or clan (Factions.Pirate) in a
+--- system, the current one if none given: its owner if of that kind, else
+--- the nearest, the one that patrols or raids it. Nil for any other kind,
+--- or before there is a galaxy.
+---@param kind string
 ---@param systemId integer|nil
 ---@return Polity|nil
-function Polities:forTeam(team, systemId)
-    if team ~= SECURITY and team ~= PIRATE then return nil end
+function Polities:present(kind, systemId)
+    if kind ~= SECURITY and kind ~= PIRATE then return nil end
     if not next(self.hold) then return nil end
-    local key = team .. (systemId or self.currentId)
+    local key = kind .. (systemId or self.currentId)
     local hit = self.cache[key]
     if hit == nil then
-        hit = self:nearestOf(team, systemId or self.currentId) or false
+        hit = self:nearestOf(kind, systemId or self.currentId) or false
         self.cache[key] = hit
     end
     return hit or nil
@@ -557,13 +559,15 @@ function Polities:shift(systemId, lawward)
     h.control = clamp01(h.control + sign * lawward)
 end
 
---- The player destroyed a ship of `team` in the system being played.
----@param team string
-function Polities:onPlayerKill(team)
+--- The player destroyed a ship of `faction` in the system being played.
+---@param faction string
+function Polities:onPlayerKill(faction)
     local c = cfg()
-    if team == PIRATE then
+    local polity = self.byId[faction]
+    local kind = polity and polity.kind or faction
+    if kind == PIRATE then
         self:shift(self.currentId, c.killShift)
-    elseif team == SECURITY then
+    elseif kind == SECURITY then
         self:shift(self.currentId, -c.securityKillShift)
     end
 end

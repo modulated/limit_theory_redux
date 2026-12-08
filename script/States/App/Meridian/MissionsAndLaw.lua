@@ -400,7 +400,7 @@ function Meridian:updateScans(dt)
     -- The nearest security ship in range that may scan
     local scanner, best = nil, cfg.scanRange
     for _, record in ipairs(self.npcs.records) do
-        if record.faction == Factions.Security and not record.dead and not record.removed
+        if Factions.isLawful(record.faction) and not record.dead and not record.removed
             and not (record.pilot and record.pilot.docked)
             and (not record.scannedAt or now - record.scannedAt >= cfg.scanCooldown) then
             local q = record.body:getPos()
@@ -469,7 +469,7 @@ end
 function Meridian:markHideout(docks)
     if not self:systemHasHideout(#docks) then return end
     local dock = docks[#docks]
-    dock.faction = Factions.Pirate
+    dock.faction = Factions.here(Factions.Pirate)
     dock.hideout = true
     -- No lawful imports: its goods come with the pirate merchants
     if dock.entity then dock.entity.isHideout = true end
@@ -509,7 +509,7 @@ function Meridian:updateHideouts()
     for _, dock in ipairs(places and places.docks or {}) do
         if dock.hideout and not dock.revealed then
             local near = here and dock.position and here:distance(dock.position) <= Config.game.hideouts.revealRange
-            if near or not Reputation:isHostile(Factions.Pirate) then self:revealHideout(dock) end
+            if near or not Reputation:isHostile(dock.faction) then self:revealHideout(dock) end
         end
     end
 end

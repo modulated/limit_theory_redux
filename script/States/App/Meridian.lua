@@ -617,7 +617,7 @@ function Meridian:onCombatHit(event)
         Reputation:playerDamaged(record.faction)
         -- Shooting at lawful ships is a crime (not at security already
         -- after the player: that is self-defence)
-        if Wanted.isLawful(record.faction) and not (record.faction == Factions.Security and Wanted:stars() >= 1) then
+        if Wanted.isLawful(record.faction) and not (Factions.isLawful(record.faction) and Wanted:stars() >= 1) then
             Wanted:crime("hit")
         end
     end
@@ -641,7 +641,7 @@ function Meridian:onCombatKill(event)
         local contract, voucher
         if record then contract, voucher = BountyBoard:claim(record) end
         if contract then self:announceVoucher(contract, voucher) end
-        if record and Factions.isHostile(economy.bountyIssuer, record.faction) then
+        if record and Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
             local bounty = economy.bounties[record.role] or economy.defaultBounty
             PlayerWallet:add(bounty, "Bounty (outpost defences): " .. record.label)
             self:notify(string.format("Your forces destroyed %s: bounty +%s", record.label,
@@ -660,7 +660,7 @@ function Meridian:onCombatKill(event)
         ShipVoice.play("target_destroyed")
     end
     local economy = Config.game.economy
-    if Factions.isHostile(economy.bountyIssuer, record.faction) then
+    if Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
         local bounty = economy.bounties[record.role] or economy.defaultBounty
         local prof = require("Modules.Progression.ProfessionTracks")
         bounty = math.floor(bounty * prof:multiplier("hunter") + 0.5)
@@ -676,7 +676,7 @@ function Meridian:onCombatKill(event)
     Polities:onPlayerKill(record.faction)
     -- Killing a lawful ship is a crime; security's own the worst
     if Wanted.isLawful(record.faction) then
-        Wanted:crime(record.faction == Factions.Security and "killSecurity" or "kill")
+        Wanted:crime(Factions.isLawful(record.faction) and "killSecurity" or "kill")
     end
 end
 

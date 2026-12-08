@@ -467,8 +467,8 @@ end
 ---@return boolean taken
 function Meridian:pillage(victim, cargo)
     local pirate = victim.killer
-    if not pirate or pirate.dead or pirate.removed or pirate.faction ~= Factions.Pirate then return false end
-    if victim.faction == Factions.Pirate or not pirate.entity:isValid() then return false end
+    if not pirate or pirate.dead or pirate.removed or not Factions.isPirate(pirate.faction) then return false end
+    if Factions.isPirate(victim.faction) or not pirate.entity:isValid() then return false end
     local home
     for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
         if dock.hideout and self.npcs:canDock(pirate, dock) then home = dock break end
@@ -503,7 +503,7 @@ end
 --- if there is one -- and the news says so (not of a hideout still hidden).
 ---@param record table the NPC's record
 function Meridian:onShipLost(record)
-    local pirate = record.faction == Factions.Pirate
+    local pirate = Factions.isPirate(record.faction)
     local order = Attrition:lose(record.role, self:rebuildStations(pirate), record.label)
     if not order then return end
     local where

@@ -272,7 +272,7 @@ local WHAT_IT_MEANS = {
 }
 
 --- Who the standings are with: every realm and clan (with what they hold
---- and whether they are here), then the guild; before a galaxy, the teams.
+--- and whether they are here), then the guild; before a galaxy, the kinds.
 ---@return {key: string, note: string}[]
 local function standingRows()
     local Polities = Factions.polities()
@@ -283,11 +283,7 @@ local function standingRows()
         end
         return rows
     end
-    local here = {}
-    for _, team in ipairs({ Factions.Security, Factions.Pirate }) do
-        local p = Polities:forTeam(team)
-        if p then here[p.id] = true end
-    end
+    local here = { [Factions.here(Factions.Security)] = true, [Factions.here(Factions.Pirate)] = true }
     for _, kind in ipairs({ Factions.Security, Factions.Pirate }) do
         for _, p in ipairs(Polities.list) do
             if p.kind == kind then

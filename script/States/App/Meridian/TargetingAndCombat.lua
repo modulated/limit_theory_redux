@@ -297,7 +297,7 @@ function Meridian:askHostilityConfirmation()
     -- The stations belong to one faction (Config.game.docking.owner): only
     -- turning that one closes them
     local docking = Config.game.docking and Config.game.docking.owner
-    local consequence = faction == docking
+    local consequence = docking ~= nil and faction == Factions.here(docking)
         and "their ships will attack you on sight, and the stations will refuse you docking."
         or "their ships will attack you on sight."
     self.confirmation = {

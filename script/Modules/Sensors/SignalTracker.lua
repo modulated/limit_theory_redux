@@ -644,7 +644,7 @@ function SignalTracker:readShip(game, record)
     local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
     local contract = BountyBoard:contractOn(record)
     if contract then lines[#lines + 1] = string.format("bounty: %s '%s'", contract.tierName or "?", contract.callsign) end
-    if record.faction == Factions.Pirate then
+    if Factions.isPirate(record.faction) then
         local PirateIntel = require("Modules.Sensors.PirateIntel")
         local line = PirateIntel:homeVector(game, record)
         if line then lines[#lines + 1] = line end

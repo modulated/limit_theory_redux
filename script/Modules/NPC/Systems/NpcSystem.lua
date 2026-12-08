@@ -178,7 +178,7 @@ local function contactCargoValue(contact)
     return 0
 end
 
---- The nearest ship within `range` whose faction is in `factions` (in that
+--- The nearest ship within `range` whose faction, or its kind, is in `factions` (in that
 --- order of preference: a ship of an earlier faction wins over a nearer one
 --- of a later), or nil. When `opts.preferCargo` is true, loaded haulers and
 --- high-value cargo ships score as much closer/more attractive prey.
@@ -196,7 +196,7 @@ function NpcSystem:findShip(npc, range, factions, opts)
     -- further; a cloaked contact is seen only a fraction as far
     local sensor = npc.pilot and npc.pilot.stats.sensor or 1
     for _, contact in ipairs(self:contacts()) do
-        local r = rank[contact.faction]
+        local r = rank[contact.faction] or rank[Factions.kind(contact.faction)]
         if r and contact.entity ~= npc.entity then
             local pos = self:positionOf(contact.entity)
             local d = pos and self:distance(npc, pos) or math.huge
@@ -328,7 +328,7 @@ end
 function NpcSystem:oreDemand(npc)
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local Items = require("Shared.Registries.Items")
-    local isPirate = npc and npc.faction == Factions.Pirate
+    local isPirate = npc ~= nil and Factions.isPirate(npc.faction)
     local demand = {}
     for _, dock in ipairs(self.places.docks or {}) do
         local st = dock.entity
@@ -600,7 +600,11 @@ function NpcSystem:spawn(role, position, seed, overrides)
         for k, v in pairs(overrides) do own[k] = v end
         stats = own
     end
-    local faction = stats.faction
+    -- The role names a kind; the ship is that kind's faction here (the
+    -- realm or the clan of this system), unless the caller names a realm or clan
+    local kind = Factions.kind(stats.faction)
+    local named = overrides and overrides.faction
+    local faction = (named and Factions.polity(named)) and named or Factions.here(kind)
     local game = self.game
     local sizeClass = SIZE_CLASS[stats.sizeClass] or Enums.Target.SizeClass.Medium
 
@@ -616,7 +620,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
                 archetype = stats.archetype,
                 role = role,
             }
-            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, recipeStats), {
+            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, kind, recipeStats), {
                 constructManager = game.constructManager,
                 shipConfig = {
                     position = Position(position.x, position.y, position.z),
@@ -641,7 +645,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
                 shipType = Enums.ShipType.Basic,
                 hull = stats.hull,
                 role = role,
-                faction = faction,
+                faction = kind,
                 position = Position(position.x, position.y, position.z),
                 scale = stats.scale,
                 isKinematic = true,

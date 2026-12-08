@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 local PhysicsComponents   = require("Modules.Physics.Components")
 local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
@@ -47,7 +48,7 @@ local function entryPriority(entry)
     end
     if rec then
         local pilot = rec.pilot
-        if (pilot and pilot.hostile) or rec.faction == "pirate" or rec.bounty then
+        if (pilot and pilot.hostile) or Factions.isPirate(rec.faction) or rec.bounty then
             return PRIORITY.enemy
         end
         return PRIORITY.npc

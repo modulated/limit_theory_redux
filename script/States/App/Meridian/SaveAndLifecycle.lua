@@ -397,6 +397,10 @@ function Meridian:buildScene()
     LoadingScreen.stage("Fuelling your ship", 0.55)
     self:spawnPlayerShip()
     LoadingScreen.stage("Building stations", 0.65)
+    if self.scenario.gates ~= false and self.scenario.stations ~= false then
+        -- The realms and clans the stations belong to
+        self:ensureGalaxy()
+    end
     if self.scenario.stations ~= false then
         self:spawnStations()
     else

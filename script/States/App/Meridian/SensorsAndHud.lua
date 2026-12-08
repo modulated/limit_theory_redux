@@ -373,7 +373,7 @@ function Meridian:updateBountyLeads(dt)
             end
             if not source then
                 for _, other in ipairs(self.npcs.records) do
-                    if other ~= r and not other.dead and other.body and other.faction == Factions.Security
+                    if other ~= r and not other.dead and other.body and Factions.isLawful(other.faction)
                         and p:distance(other.body:getPos()) <= lc.patrolRange then
                         source = "a patrol's report"
                         break

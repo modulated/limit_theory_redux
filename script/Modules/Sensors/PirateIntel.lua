@@ -81,7 +81,7 @@ function PirateIntel:update(game, dt)
     if self.dropTimer <= 0 then
         self.dropTimer = tc.drop
         for _, record in ipairs(game.npcs and game.npcs.records or {}) do
-            if not record.dead and record.body and record.faction == Factions.Pirate and not record.pilot.docked then
+            if not record.dead and record.body and Factions.isPirate(record.faction) and not record.pilot.docked then
                 local activity = record.pilot:getActivity() or ""
                 if activity == "Hauling plunder" or record.role == "pirateMerchant" then
                     local p = record.body:getPos()
@@ -175,7 +175,7 @@ end
 ---@param record table
 ---@param rng table|nil RNG
 function PirateIntel:onPirateKilled(game, record, rng)
-    if record.faction ~= Factions.Pirate or not record.body then return end
+    if not Factions.isPirate(record.faction) or not record.body then return end
     local dock = PirateIntel.hiddenHideout(game)
     if not dock then return end
     local roll = rng and rng:getUniform() or math.random()

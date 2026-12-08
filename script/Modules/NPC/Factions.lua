@@ -2,14 +2,23 @@
 --- team, so the weapon batteries use the same names (a battery engages the
 --- teams its faction is hostile to; see WeaponBattery's `hostileTeams`).
 ---
---- The teams are roles: security is the navy of the realm that holds (or
---- patrols) the system, pirates the clan that holds (or raids) it, traders
---- the merchants' guild. Their names, colours and the player's standing are
---- the realm's, clan's or guild's (Modules/NPC/Polities.lua); a standing is
---- kept under the realm's or clan's id ("p1", ...), which `name`, `color`
---- and Reputation also take.
+--- Every realm and pirate clan of the galaxy is a faction of its own, its
+--- id "p1", "p2", ... (Modules/NPC/Polities.lua); so are the player and the
+--- merchants' guild ("trader"). Each faction is of a kind:
 ---
---- The relations and fallback colours are in Config.game.factions.
+--- - `Factions.Security`: lawful, a realm (its navy is a system's security)
+--- - `Factions.Pirate`: a pirate clan
+--- - `Factions.Trader`: the guild
+--- - `Factions.Player`: the player and their forces
+---
+--- Who is hostile to whom goes by kind (Config.game.factions), and two
+--- pirate clans are hostile to each other. With the player it is the
+--- player's standing with that one faction (Reputation).
+---
+--- The roles of res/data/npcs.toml name a kind; a ship spawned in a system
+--- is of that kind's faction there (`here`): the realm that holds or
+--- patrols it, the clan that holds or raids it. Before there is a galaxy
+--- (the test scenarios), the kinds stand in as factions of their own.
 ---@class Factions
 local Factions = {
     Player = "player",
@@ -18,15 +27,76 @@ local Factions = {
     Pirate = "pirate",
 }
 
----@param faction string
----@return table config Config.game.factions[faction] (empty when unknown)
-local function config(faction)
-    return Config.game.factions[faction] or {}
+---@param kind string
+---@return table config Config.game.factions[kind] (empty when unknown)
+local function config(kind)
+    return Config.game.factions[kind] or {}
+end
+
+--- Polities, required late (it is generated with the galaxy).
+---@return Polities
+function Factions.polities()
+    return require("Modules.NPC.Polities")
+end
+
+--- Reputation, required late (it requires Factions).
+function Factions.reputation()
+    return require("Modules.NPC.Reputation")
+end
+
+--- The realm or clan a faction id is, or nil.
+---@param faction string|nil
+---@return Polity|nil
+function Factions.polity(faction)
+    return faction and Factions.polities().byId[faction] or nil
+end
+
+--- A faction's kind: Security, Pirate, Trader or Player.
+---@param faction string|nil
+---@return string
+function Factions.kind(faction)
+    local polity = Factions.polity(faction)
+    return polity and polity.kind or faction or ""
+end
+
+---@param faction string|nil
+---@return boolean
+function Factions.isPirate(faction)
+    return Factions.kind(faction) == Factions.Pirate
+end
+
+---@param faction string|nil
+---@return boolean
+function Factions.isLawful(faction)
+    return Factions.kind(faction) == Factions.Security
+end
+
+--- The faction of a kind in a system (the one being played if none given):
+--- for Security the realm that holds or patrols it, for Pirate the clan
+--- that holds or raids it; the kind itself for the others, or before
+--- there is a galaxy.
+---@param kind string
+---@param systemId integer|nil
+---@return string
+function Factions.here(kind, systemId)
+    local polity = Factions.polities():present(kind, systemId)
+    return polity and polity.id or kind
+end
+
+--- Every faction there is: the kinds' stand-ins and the realms and clans.
+---@return string[]
+function Factions.all()
+    local out = {}
+    for kind in pairs(Config.game.factions) do out[#out + 1] = kind end
+    for _, polity in ipairs(Factions.polities().list) do out[#out + 1] = polity.id end
+    table.sort(out)
+    return out
 end
 
 --- Whether ships of faction `a` attack ships of faction `b`. Between the
 --- player and a faction it is the player's standing with that faction
---- (Reputation); between NPC factions, Config.game.factions.
+--- (Reputation); between NPC factions, their kinds (Config.game.factions),
+--- and rival pirate clans fight each other.
 ---@param a string
 ---@param b string
 ---@return boolean
@@ -40,8 +110,10 @@ function Factions.isHostile(a, b)
     if b == Factions.Player then
         return Factions.reputation():isHostile(a) or require("Modules.NPC.Wanted"):hostileToPlayer(a)
     end
-    local hostile = config(a).hostileTo
-    return hostile ~= nil and hostile[b] == true
+    local ka, kb = Factions.kind(a), Factions.kind(b)
+    if ka == Factions.Pirate and kb == Factions.Pirate then return true end
+    local hostile = config(ka).hostileTo
+    return hostile ~= nil and hostile[kb] == true
 end
 
 --- The teams a faction's weapons engage, as a list.
@@ -49,51 +121,13 @@ end
 ---@return string[]
 function Factions.hostileTeams(faction)
     local teams = {}
-    for team in pairs(Config.game.factions) do
+    for _, team in ipairs(Factions.all()) do
         if Factions.isHostile(faction, team) then teams[#teams + 1] = team end
     end
-    table.sort(teams)
     return teams
 end
 
---- Reputation, required late (it requires Factions).
-function Factions.reputation()
-    return require("Modules.NPC.Reputation")
-end
-
---- Polities, required late (it is generated with the galaxy).
----@return Polities
-function Factions.polities()
-    return require("Modules.NPC.Polities")
-end
-
---- The realm or clan a team or standing key stands for in the system
---- being played (nil for the player, the guild, or before a galaxy).
----@param faction string a team or a polity id
----@return Polity|nil
-function Factions.polity(faction)
-    local P = Factions.polities()
-    return P.byId[faction] or P:forTeam(faction)
-end
-
---- The key the player's standing with `faction` is kept under: the realm's
---- or clan's id for security and pirates, the faction itself otherwise.
 ---@param faction string
----@return string
-function Factions.standingKey(faction)
-    local polity = Factions.polity(faction)
-    return polity and polity.id or faction
-end
-
---- The team a standing key's realm or clan fields (the key itself if it is a team).
----@param key string
----@return string
-function Factions.teamOf(key)
-    local polity = Factions.polities().byId[key]
-    return polity and polity.kind or key
-end
-
----@param faction string a team or a polity id
 ---@return string
 function Factions.name(faction)
     local polity = Factions.polity(faction)
@@ -103,7 +137,7 @@ function Factions.name(faction)
     return config(faction).name or faction
 end
 
----@param faction string a team or a polity id
+---@param faction string
 ---@return number r, number g, number b
 function Factions.color(faction)
     local polity = Factions.polity(faction)

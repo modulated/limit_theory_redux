@@ -117,7 +117,7 @@ function Meridian:populateSystem()
                 key = key,
                 position = body:getPos(),
                 radius = body:getBoundingRadius(),
-                faction = Config.game.docking.owner,
+                faction = Factions.here(Config.game.docking.owner),
             })
             -- The orders the player left here, back in the book, and (loading)
             -- the stock the save had

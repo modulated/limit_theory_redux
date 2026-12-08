@@ -14,19 +14,24 @@ Each galaxy has its own powers, named from the galaxy seed
 
 ## Ships and standing
 
-Ship teams are still `security`, `trader` and `pirate` (`Factions.lua`).
-Which realm or clan a team stands for depends on the system being played
-(`Polities:forTeam`):
+Every realm and every clan is a faction of its own, with its own ship team
+(its polity id, `p1`, `p2`, ...). The guild (`trader`) and the player are
+factions too. Each faction has a kind: `security` (a realm), `pirate` (a
+clan), `trader` or `player` (`Factions.kind`).
 
-- `security` is the realm that holds the system. In a clan system it is the
-  nearest realm.
-- `pirate` is the clan that holds the system. In a realm system it is the
-  nearest clan, the one that raids it.
-
-The player's standing is kept per realm and per clan, under the polity id
-(`Factions.standingKey`). Shooting one realm's navy does not anger another
-realm. A realm or clan with no standing yet starts from its team's initial
-standing (`Config.game.reputation.initial`).
+- Roles in `res/data/npcs.toml` name a kind. A ship spawned in a system
+  belongs to that kind's faction there (`Factions.here`): the realm that
+  holds or patrols the system, or the clan that holds or raids it.
+- Who fights whom goes by kind (`Config.game.factions`). Two clans are
+  always hostile to each other; realms are not.
+- Docks belong to a faction the same way: stations to the realm, hideouts
+  to the clan.
+- The player's standing is kept per faction. Shooting one realm's navy does
+  not anger another realm. A faction with no standing yet starts from its
+  kind's (`Config.game.reputation.initial`, or an older save's standing with
+  the kind).
+- Before there is a galaxy (the test scenarios), the kind names stand in as
+  factions.
 
 ## Territory (`script/Modules/NPC/Polities.lua`, `Config.game.polities`)
 

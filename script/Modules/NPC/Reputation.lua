@@ -13,10 +13,9 @@ local Factions = require("Modules.NPC.Factions")
 --- factions that are its enemies. Docking needs a standing that isn't
 --- hostile.
 ---
---- Standings are kept per realm and clan (Factions.standingKey): security
---- and pirates mean the ones of the system being played. One with no
---- standing yet starts at its team's (an older save's team standing, else
---- Config.game.reputation.initial).
+--- Standings are kept per faction: each realm and clan has its own. One
+--- with no standing yet starts at its kind's (Config.game.reputation.initial,
+--- or an older save's standing with the kind).
 ---
 --- One standing table per game: `reset` on a new game.
 ---@class Reputation
@@ -33,11 +32,10 @@ function Reputation:reset()
     end
 end
 
----@param faction string a team or a polity id
+---@param faction string
 ---@return number standing -1..1
 function Reputation:get(faction)
-    local key = Factions.standingKey(faction)
-    return self.standing[key] or self.standing[Factions.teamOf(key)] or Config.game.dispoNeutral
+    return self.standing[faction] or self.standing[Factions.kind(faction)] or Config.game.dispoNeutral
 end
 
 ---@param faction string
@@ -68,28 +66,30 @@ function Reputation:onChange(fn)
     table.insert(self.listeners, fn)
 end
 
---- Change a standing by `amount` (the listeners get the standing key), clamped to Config.game.dispoMin..dispoMax.
+--- Change a standing by `amount`, clamped to Config.game.dispoMin..dispoMax.
 ---@param faction string
 ---@param amount number
 function Reputation:modify(faction, amount)
     if faction == Factions.Player then return end
-    local key = Factions.standingKey(faction)
-    local old = self:get(key)
+    local old = self:get(faction)
     local new = math.min(math.max(old + amount, Config.game.dispoMin), Config.game.dispoMax)
     if new == old then return end
-    self.standing[key] = new
-    for _, fn in ipairs(self.listeners) do fn(key, old, new) end
+    self.standing[faction] = new
+    for _, fn in ipairs(self.listeners) do fn(faction, old, new) end
 end
 
 --- The player destroyed a ship of `faction`: that faction likes the player
---- less, its enemies more.
+--- less; its enemies in this system (the realm and the clan here, the
+--- guild) like the player more.
 ---@param faction string
 function Reputation:playerDestroyed(faction)
     local cfg = Config.game.reputation
     self:modify(faction, -cfg.killPenalty)
-    for other, relation in pairs(Config.game.factions) do
-        if other ~= faction and other ~= Factions.Player and relation.hostileTo
-            and relation.hostileTo[faction] then
+    local seen = { [faction] = true, [Factions.Player] = true }
+    for _, kind in ipairs({ Factions.Security, Factions.Pirate, Factions.Trader }) do
+        local other = Factions.here(kind)
+        if not seen[other] and Factions.isHostile(other, faction) then
+            seen[other] = true
             self:modify(other, cfg.enemyKillBonus)
         end
     end
