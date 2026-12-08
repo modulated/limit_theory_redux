@@ -36,17 +36,20 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 --- built in the saved hull), and then, for a save in another system, the
 --- rebuild a jump does, into that system.
 ---
---- `schema` is the version of this layout; MIGRATIONS[n] brings a save at
---- schema n up to n + 1, so an old save is upgraded rather than refused.
+--- `schema` is the version of this layout. A save of any other schema is
+--- refused, and so is one missing a section: there are no upgrades from
+--- older layouts. Bump SCHEMA whenever the layout changes.
 ---@class SaveGame
 ---@field lastProblem string|nil
 local SaveGame = {}
 
-SaveGame.SCHEMA = 1
+SaveGame.SCHEMA = 2
 
---- schema n -> n + 1, applied in order to an older save's state.
----@type table<integer, fun(state: table)>
-SaveGame.MIGRATIONS = {}
+--- The sections every save has (each a table).
+SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
+    "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
+    "contracts", "marketEvents", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "unstableAnomalies", "professions" }
 
 --- The slots, in the order the screens list them.
 SaveGame.SLOTS = { "quicksave", "autosave", "slot1", "slot2", "slot3", "slot4", "slot5" }
@@ -102,17 +105,14 @@ local function stockOut(stock)
     return { units = units, capacity = stock.capacity, hot = hot }
 end
 
----@param saved table|nil
----@param capacity number|nil the capacity it should have if the save has none
+---@param saved table
 ---@return StockComponent
-local function stockIn(saved, capacity)
-    local stock = StockComponent(saved and saved.capacity or capacity)
-    for itemId, n in pairs(saved and saved.units or {}) do stock.units[itemId] = n end
-    for itemId, lots in pairs(saved and saved.hot or {}) do
+local function stockIn(saved)
+    local stock = StockComponent(saved.capacity)
+    for itemId, n in pairs(saved.units) do stock.units[itemId] = n end
+    for itemId, lots in pairs(saved.hot or {}) do
         for _, lot in ipairs(lots) do
-            local units, cools = tonumber(lot.units), tonumber(lot.cools)
-            local idNum = tonumber(itemId)
-            if idNum and units and cools then stock:addHot(math.floor(idNum), math.floor(units), cools) end
+            stock:addHot(math.floor(assert(tonumber(itemId))), math.floor(lot.units), lot.cools)
         end
     end
     return stock
@@ -293,22 +293,18 @@ end
 -- Putting one back
 ------------------------------------------------------------------------------
 
---- Bring an older save's state up to this version.
+--- Whether a save's state is this build's layout: its schema, and every
+--- section there.
 ---@param state table
 ---@return boolean ok
 ---@return string|nil problem
-function SaveGame.migrate(state)
-    local schema = state.schema or 0
-    if schema > SaveGame.SCHEMA then
-        return false, string.format("made by a newer version (schema %d; this reads up to %d)",
-            schema, SaveGame.SCHEMA)
+function SaveGame.check(state)
+    if state.schema ~= SaveGame.SCHEMA then
+        return false, string.format("made by another build (schema %s; this build reads schema %d only)",
+            tostring(state.schema), SaveGame.SCHEMA)
     end
-    while schema < SaveGame.SCHEMA do
-        local step = SaveGame.MIGRATIONS[schema]
-        if not step then return false, "no way to upgrade a save of schema " .. schema end
-        step(state)
-        schema = schema + 1
-        state.schema = schema
+    for _, key in ipairs(SaveGame.SECTIONS) do
+        if type(state[key]) ~= "table" then return false, "the save has no " .. key end
     end
     return true
 end
@@ -319,25 +315,23 @@ end
 ---@param game Meridian
 ---@param state table
 function SaveGame.restoreManagers(game, state)
-    local g = state.game or {}
-    game.simTime = g.time or 0
+    local g = state.game
+    game.simTime = g.time
     game.course = copy(g.course)
-    game.hostilityAccepted = copy(g.hostilityAccepted) or {}
-    game.revealedHideouts = copy(g.revealedHideouts) or {}
+    game.hostilityAccepted = copy(g.hostilityAccepted)
+    game.revealedHideouts = copy(g.revealedHideouts)
 
-    -- Who holds which system (an older save: as generated)
+    -- Who holds which system
     require("Modules.NPC.Polities"):restore(state.polities)
-    if state.reputation then
-        for faction, value in pairs(state.reputation) do Reputation.standing[faction] = value end
-    end
-    if state.wallet then PlayerWallet.balance = state.wallet.balance or PlayerWallet.balance end
-    -- Vouchers, commendations, notoriety, nemeses (an older save: none)
+    Reputation.standing = copy(state.reputation)
+    PlayerWallet.balance = state.wallet.balance
+    -- Vouchers, commendations, notoriety, nemeses
     require("Modules.Economy.Managers.BountyBoard"):restore(state.bounties)
-    -- Merit and faction gear handed over (an older save: none)
+    -- Merit and faction gear handed over
     require("Modules.NPC.FactionRanks"):restore(state.factionRanks)
-    -- Station contracts under way (an older save: none)
+    -- Station contracts under way
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
-    -- Market events and the price history (an older save: none)
+    -- Market events and the price history
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
     require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)
     require("Modules.Exploration.Managers.SalvageSites"):restore(state.salvageSites)
@@ -346,32 +340,26 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Progression.ProfessionTracks"):restore(state.professions)
     require("Modules.NPC.Wanted"):restore(state.wanted)
     require("Modules.Economy.Managers.PriceHistory"):restore(state.priceHistory)
-    if state.cargo then
-        PlayerCargo.stock = stockIn(state.cargo, Config.game.cargo.holdCapacity)
-    end
-    -- An older save's stolen goods, kept apart: into the hold's lots
-    require("Modules.Economy.Managers.StolenGoods"):restore(state.stolen)
-    if state.fleet and state.fleet.ships then
-        PlayerFleet.ships = {}
-        for id, ship in pairs(state.fleet.ships) do PlayerFleet.ships[tonumber(id) or id] = copy(ship) end
-        PlayerFleet.nextId = state.fleet.nextId or PlayerFleet.nextId
-        PlayerFleet.activeId = state.fleet.activeId
-    end
+    PlayerCargo.stock = stockIn(state.cargo)
+    PlayerFleet.ships = {}
+    for id, ship in pairs(state.fleet.ships) do PlayerFleet.ships[tonumber(id) or id] = copy(ship) end
+    PlayerFleet.nextId = state.fleet.nextId
+    PlayerFleet.activeId = state.fleet.activeId
     PlayerFactories.stations = {}
-    for key, record in pairs(state.factories or {}) do
+    for key, record in pairs(state.factories) do
         PlayerFactories.stations[key] = {
-            hangar = stockIn(record.hangar, Config.game.factory.hangarCapacity),
-            leases = copy(record.leases) or {},
+            hangar = stockIn(record.hangar),
+            leases = copy(record.leases),
             lastTick = record.lastTick,
         }
         PlayerFactories.stations[key].hangar:setBerths(true)
     end
-    MarketSystem.parked = copy(state.orders) or {}
-    MarketIntel.stations = copy(state.intel) or {}
+    MarketSystem.parked = copy(state.orders)
+    MarketIntel.stations = copy(state.intel)
     GalaxyEconomy:restoreState(copy(state.galaxyEconomy))
     -- The stations of the saved system get their stock back as they are
     -- built (Meridian:applySavedStationStock)
-    game.savedStationStock = copy(state.stations) or {}
+    game.savedStationStock = copy(state.stations)
 
     PlayerStations:restore(state.structures)
     PlayerForces:restore(state.forces)
@@ -414,7 +402,7 @@ end
 function SaveGame.read(slot)
     local meta, state, fromBackup = SaveFile.read(SaveGame.path(slot))
     if not meta or type(state) ~= "table" then return nil, state end
-    local ok, problem = SaveGame.migrate(state)
+    local ok, problem = SaveGame.check(state)
     if not ok then return nil, problem end
     return meta, state, fromBackup
 end

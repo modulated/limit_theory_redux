@@ -518,12 +518,9 @@ end
 
 function UnstableAnomalies:restore(data)
     self.persisted = {}
-    if type(data) ~= "table" then return end
     for k, v in pairs(data) do
-        if type(v) == "table" then
-            self.persisted[k] = { discovered = v.discovered == true, analysed = v.analysed == true,
-                remaining = v.remaining, collapsed = v.collapsed == true }
-        end
+        self.persisted[k] = { discovered = v.discovered, analysed = v.analysed,
+            remaining = v.remaining, collapsed = v.collapsed }
     end
 end
 

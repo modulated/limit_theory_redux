@@ -199,13 +199,11 @@ function FactionRanks:snapshot()
     return { merit = merit, awarded = awarded }
 end
 
---- An older save: no merit.
----@param state table|nil
+---@param state table
 function FactionRanks:restore(state)
     self:reset()
-    if type(state) ~= "table" then return end
-    for k, v in pairs(state.merit or {}) do self.merit[k] = tonumber(v) or 0 end
-    for k, v in pairs(state.awarded or {}) do self.awarded[k] = math.floor(tonumber(v) or 0) end
+    for k, v in pairs(state.merit) do self.merit[k] = v end
+    for k, v in pairs(state.awarded) do self.awarded[k] = v end
 end
 
 return FactionRanks

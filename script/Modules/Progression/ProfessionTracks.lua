@@ -113,10 +113,7 @@ end
 
 function ProfessionTracks:restore(data)
     self.xp = {}
-    if type(data) ~= "table" then return end
-    for k, v in pairs(data) do
-        if type(v) == "number" then self.xp[k] = v end
-    end
+    for k, v in pairs(data) do self.xp[k] = v end
 end
 
 return ProfessionTracks

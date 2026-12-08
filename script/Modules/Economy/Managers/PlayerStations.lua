@@ -318,19 +318,14 @@ function PlayerStations:snapshot()
     return { stations = stations, nextId = self.nextId }
 end
 
----@param saved table|nil
+---@param saved table
 function PlayerStations:restore(saved)
     self:reset()
-    if not saved then return end
-    for _, station in ipairs(saved.stations or {}) do
-        if PlayerStations.kindOf(station.kind) then
-            station.income = station.income or { taxes = 0, sales = 0, purchases = 0 }
-            self.stations[station.id] = station
-        else
-            Log.Warn("PlayerStations: a saved outpost of an unknown kind (%s) was left out", tostring(station.kind))
-        end
+    for _, station in ipairs(saved.stations) do
+        assert(PlayerStations.kindOf(station.kind), "a saved outpost of an unknown kind: " .. tostring(station.kind))
+        self.stations[station.id] = station
     end
-    self.nextId = math.max(saved.nextId or 1, 1)
+    self.nextId = saved.nextId
 end
 
 return PlayerStations

@@ -134,10 +134,7 @@ end
 
 function Wanted:restore(state)
     self:reset()
-    for _, h in ipairs(state and state.heat or {}) do
-        local id, heat = tonumber(h.system), tonumber(h.heat)
-        if id and heat and heat > 0 then self.heat[id] = heat end
-    end
+    for _, h in ipairs(state.heat) do self.heat[h.system] = h.heat end
 end
 
 return Wanted
