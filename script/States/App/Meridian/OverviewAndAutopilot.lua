@@ -168,7 +168,7 @@ function Meridian:lookAt(entity, name)
     self.lookingAt = entity
     self:setOrbitFocus(entity, self:orbitDistances(math.max(radiusOf(entity), 1e-3)))
     if name then
-        self:notify(string.format("Looking at %s  Â·  Stop looking from the overview", name),
+        self:notify(string.format("Looking at %s  ·  Stop looking from the overview", name),
             { 0.6, 0.9, 1.0 })
     end
 end

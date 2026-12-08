@@ -208,7 +208,7 @@ function Meridian:targetRock(entity, name)
         name = self:knowsRock(info) and info.rock.item or (name or "Rock") }) then return end
     self.rockTarget = info
     self:notify(string.format("Rock targeted: %s%s", self:knowsRock(info) and info.rock.item or (name or "an unsurveyed rock"),
-        self:rockInReach(info) and "" or "  Â·  out of the laser's reach"), { 0.8, 0.68, 0.52 })
+        self:rockInReach(info) and "" or "  ·  out of the laser's reach"), { 0.8, 0.68, 0.52 })
 end
 
 --- The mining laser, on or off (its action bar slot). It mines the targeted
@@ -322,7 +322,7 @@ function Meridian:targetSalvage(entity, name)
     self.salvageTarget = hulk
     local inReach = SalvageSites:hulkInReach(self:shipPosition(), hulk, self:fitStat("scanRange", 1))
     self:notify(string.format("Wreck targeted: %s (%d charges)%s",
-        name or "Salvage Hulk", hulk.charges, inReach and "" or "  Â·  out of salvager reach"),
+        name or "Salvage Hulk", hulk.charges, inReach and "" or "  ·  out of salvager reach"),
         { 0.30, 0.92, 0.85 })
 end
 
@@ -478,7 +478,7 @@ function Meridian:toggleCollector(mountId)
         return
     end
     self.collectorJob = { mountId = id, zone = zone, progress = 0, label = label }
-    self:notify(string.format("%s active in %s (%.1fx flux) - watch your shields!",
+    self:notify(string.format("%s active in %s (%.1fx flux): it wears down your shields.",
         label, zone.name, intensity), zone.color)
 end
 

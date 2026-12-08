@@ -247,7 +247,7 @@ local function character(game)
     line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
 
     rule()
-    cell("CAREER  ·  PROFESSION TRACKS", WIDTH - 20, DIM, 11)
+    cell("CAREER", WIDTH - 20, DIM, 11)
     for _, tr in ipairs(ProfessionTracks:all()) do
         local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
         local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)

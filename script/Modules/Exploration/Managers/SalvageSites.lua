@@ -519,7 +519,7 @@ function SalvageSites:spawnSiteContents(site, game)
             cache.entity = entity
             cache.body = body
             cache.site = site
-            addLabel(game, entity, "Cargo Cache (Approach to Scan)", { 0.35, 1.00, 0.92 }, "salvage_cache")
+            addLabel(game, entity, "Cargo Cache", { 0.35, 1.00, 0.92 }, "salvage_cache")
         end
     end
 end
@@ -560,7 +560,7 @@ function SalvageSites:spawnGuards(site, game)
         if rec then spawned = spawned + 1 end
     end
     if spawned > 0 then
-        game:notify(string.format("Warning: %d pirate scavenger%s detected at %s!",
+        game:notify(string.format("%d pirate scavenger%s at %s.",
             spawned, spawned == 1 and "" or "s", site.name), { 1.0, 0.42, 0.32 })
     end
 end
@@ -818,7 +818,7 @@ function SalvageSites:update(game, dt)
                         elseif cache.scanProgress > 0 then
                             cache.scanProgress = math.max(0, cache.scanProgress - dt * 0.5)
                             if cache.scanProgress <= 0 then
-                                addLabel(game, cache.entity, "Cargo Cache (Approach to Scan)",
+                                addLabel(game, cache.entity, "Cargo Cache",
                                     { 0.35, 1.00, 0.92 }, "salvage_cache")
                             end
                         end

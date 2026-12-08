@@ -527,7 +527,7 @@ function ResourceZones:update(game, dt)
             if self.radWarnTimer <= 0 then
                 self.radWarnTimer = 4.5
                 if shieldLeft <= 5 then
-                    game:notify(string.format("CRITICAL RADIATION (%.1fx): shields down - hull taking thermal damage!", intensity),
+                    game:notify(string.format("Radiation %.1fx: shields down, the hull is taking damage.", intensity),
                         { 1.0, 0.28, 0.25 })
                     ShipVoice.play("radiation_critical")
                 else

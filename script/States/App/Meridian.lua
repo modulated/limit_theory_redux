@@ -561,7 +561,7 @@ function Meridian:onWantedChanged(systemId, old, new)
     if systemId ~= self.currentSystemId then return end
     self:refreshHostilities()
     if new > old then
-        self:notify(string.format("WANTED %s  Â·  %s", string.rep("*", new),
+        self:notify(string.format("WANTED %s  ·  %s", string.rep("*", new),
             new >= Config.game.wanted.huntersAt and "security hunters are coming for you"
             or (new == 1 and "security will attack on sight; lawful stations fine you" or "the law is after you")),
             { 1.0, 0.35, 0.3 })
@@ -683,7 +683,7 @@ end
 --- A bounty target down: its voucher, to cash at a station.
 function Meridian:announceVoucher(contract, voucher)
     ShipVoice.play("bounty_eliminated")
-    self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  Â·  cash it at any station",
+    self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  ·  cash it at any station",
         contract.tierName or "Bounty", contract.callsign, PlayerWallet.format(voucher.credits),
         voucher.commendations), { 1.0, 0.85, 0.35 })
     if contract.nemesis then

@@ -116,7 +116,7 @@ function StationTabs.bounties(_station, W, H)
         if c.revenge then
             where = "Hunting you"
         elseif c.record and c.record.fleeing then
-            where = "Running for a gate!"
+            where = "Running for a gate"
         elseif c.systemId and c.systemId ~= g.currentSystemId then
             local j = BountyBoard.jumpsBetween(g.galaxy, g.currentSystemId, c.systemId)
             where = string.format("In %s, %s", c.systemName or "?", j and (j .. (j == 1 and " jump" or " jumps")) or "?")
@@ -213,7 +213,7 @@ function StationTabs.bounties(_station, W, H)
     pair("ESCORTS", (t.escorts or 0) == 0 and "none" or tostring(t.escorts))
     pair("WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
     rule()
-    txt("THE BUNDLE  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
+    txt("REWARD  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
     pair("Credits", grouped(t.credits) .. " CR", C.AMBER)

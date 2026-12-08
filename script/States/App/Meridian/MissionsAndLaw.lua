@@ -131,7 +131,7 @@ end
 function Meridian:onBountyFleeing(record, gate)
     local contract = BountyBoard:contractOn(record)
     if not contract then return end
-    self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
+    self:notify(string.format("'%s' is running for the gate to %s.", contract.callsign,
         gate.destination and gate.destination.name or "?"), { 1.0, 0.7, 0.3 })
 end
 
@@ -268,10 +268,10 @@ function Meridian:updateEscorts(_dt)
                     local waveLabel
                     if waveIdx == 1 then
                         waveSpecs = { { role = "pirateScout" }, { role = "pirateScout" } }
-                        waveLabel = string.format("Wave 1/%d: Pirate scouts intercepting '%s'!", totalW, k.convoy)
+                        waveLabel = string.format("Wave 1/%d: pirate scouts intercepting '%s'.", totalW, k.convoy)
                     elseif waveIdx < totalW then
                         waveSpecs = { { role = "pirate" }, { role = "pirate" }, { role = "pirateScout" } }
-                        waveLabel = string.format("Wave %d/%d: Pirate raiders ambushing '%s'!", waveIdx, totalW, k.convoy)
+                        waveLabel = string.format("Wave %d/%d: pirate raiders ambushing '%s'.", waveIdx, totalW, k.convoy)
                     else
                         local pBase = Config.game.npc.roles.pirate
                         waveSpecs = {
@@ -282,7 +282,7 @@ function Meridian:updateEscorts(_dt)
                             { role = "pirate" },
                             { role = "pirateScout" },
                         }
-                        waveLabel = string.format("Final Wave %d/%d: Heavy pirates closing on '%s'!", waveIdx, totalW, k.convoy)
+                        waveLabel = string.format("Wave %d/%d (last): heavy pirates closing on '%s'.", waveIdx, totalW, k.convoy)
                     end
                     for _, spec in ipairs(waveSpecs) do
                         local pirate = self.npcs:spawn(spec.role, self.npcs:near(q, 2.4), self.convoyRng:get64(), spec.opts)
@@ -339,8 +339,8 @@ function Meridian:updateRevenge(dt)
     record.pilot:pushAction(Actions.Attack(self.playerShip))
     local t = BountyBoard.tier(tier)
     self:notify(nemesis
-        and string.format("Your nemesis '%s' (%s) has come for revenge!", callsign, t.name)
-        or string.format("The pirates have sent '%s' (%s) after you!", callsign, t.name),
+        and string.format("Your nemesis '%s' (%s) is here for you.", callsign, t.name)
+        or string.format("The pirates have sent '%s' (%s) after you.", callsign, t.name),
         { 1.0, 0.4, 0.3 })
     ShipVoice.play("nemesis_inbound")
 end
@@ -378,7 +378,7 @@ function Meridian:updateWanted(dt)
             hunter.pilot:pushAction(Actions.Attack(self.playerShip))
         end
     end
-    self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
+    self:notify(string.format("Security hunters (%d) have found you.", count), { 1.0, 0.35, 0.3 })
     ShipVoice.play("nemesis_inbound")
 end
 
@@ -689,7 +689,7 @@ function Meridian:hailTarget()
             f.pilot:clearActions(f)
             f.pilot:pushAction(Actions.Attack(self.playerShip))
         end
-        self:notify(string.format("%s refuses -- its escorts open fire!", record.label), { 1.0, 0.4, 0.3 })
+        self:notify(string.format("%s refuses. Its escorts open fire.", record.label), { 1.0, 0.4, 0.3 })
     else
         local gates = self.npcs.places and self.npcs.places.gates or {}
         local best, bestD = nil, math.huge
@@ -702,7 +702,7 @@ function Meridian:hailTarget()
             record.pilot:clearActions(record)
             record.pilot:pushAction(Actions.LeaveSystem(best))
         end
-        self:notify(string.format("%s refuses and runs%s!", record.label,
+        self:notify(string.format("%s refuses and runs%s.", record.label,
             best and (" for the gate to " .. best.destination.name) or ""), { 1.0, 0.6, 0.35 })
     end
 end

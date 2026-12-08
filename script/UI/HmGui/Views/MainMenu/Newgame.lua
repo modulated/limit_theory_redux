@@ -14,26 +14,26 @@ local rng = RNG.FromTime()
 -- Known seeds for testing, picked in the Test Seed dropdown (which then
 -- overrides the Universe Seed field). TODO: replace with a proper list.
 local testSeeds = {
-    { "Test Seed 1",                                      11487961515238620437ULL },
-    { "Test Seed 2",                                      6934033808124312024ULL },
-    { "Test Seed 3",                                      8616071071418665380ULL },
-    { "Test Seed 4",                                      17682038400513250095ULL },
-    { "KEEP black",                                       5022463494542550306ULL },  -- good for testing dynamic lighting
-    { "KEEP red",                                         5012768293123392491ULL },
-    { "KEEP blue and milky white",                        4933876146649964811ULL },
-    { "MAYBE orange-ish",                                 2008422628673393673ULL },
-    { "KEEP gold-yellow",                                 5712598467986491931ULL },
-    { "KEEP milky-white and light blue",                  8272263000674654607ULL },  -- really pretty
-    { "KEEP bluish-green with a bright gold star",        14169804077813660835ULL },
-    { "KEEP violet",                                      9806676695553338612ULL },
-    { "KEEP blue",                                        14600758714913275339ULL },
-    { "KEEP bright green",                                11589761683708427350ULL },
-    { "KEEP blue-red-orange",                             3432712644463072838ULL },
-    { "MAYBE 'Hubble palette'",                           10630444862697458122ULL },
-    { "KEEP even bluish-white with a bright yellow star", 5199604093543988311ULL },
-    { "KEEP completely dark with one small blue star",    9471911754066691691ULL },
-    { "looks pretty cool",                                15887563511063255006ULL },
-    { "looks pretty cool too",                            976665863517979971ULL },
+    { "Preset 1",                                      11487961515238620437ULL },
+    { "Preset 2",                                      6934033808124312024ULL },
+    { "Preset 3",                                      8616071071418665380ULL },
+    { "Preset 4",                                      17682038400513250095ULL },
+    { "Black",                                       5022463494542550306ULL },  -- good for testing dynamic lighting
+    { "Red",                                         5012768293123392491ULL },
+    { "Blue and milky white",                        4933876146649964811ULL },
+    { "Orange",                                 2008422628673393673ULL },
+    { "Gold-yellow",                                 5712598467986491931ULL },
+    { "Milky white and light blue",                  8272263000674654607ULL },  -- really pretty
+    { "Bluish green, bright gold star",        14169804077813660835ULL },
+    { "Violet",                                      9806676695553338612ULL },
+    { "Blue",                                        14600758714913275339ULL },
+    { "Bright green",                                11589761683708427350ULL },
+    { "Blue, red and orange",                             3432712644463072838ULL },
+    { "Hubble palette",                           10630444862697458122ULL },
+    { "Bluish white, bright yellow star", 5199604093543988311ULL },
+    { "Dark, one small blue star",    9471911754066691691ULL },
+    { "Preset 5",                                15887563511063255006ULL },
+    { "Preset 6",                            976665863517979971ULL },
 }
 
 local scenarioNames = {}
@@ -213,7 +213,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                 UIComponent.MenuButton { x = 17, y = 996, w = 140, h = 44, title = "Back", callback = switchToMainScreen },
                 UIComponent.MenuButton {
                     x = 178, y = 996, w = 140, h = 44, title = "Start", style = "go",
-                    toolTip = "Starts the scenario with the universe seed (or the test seed).",
+                    toolTip = "Starts the scenario with the universe seed (or the preset).",
                     callback = startNewGame
                 },
             }
@@ -241,17 +241,17 @@ NewgameView:addContent(UIComponent.MenuScreen {
                     toolTip = "Picks a new random seed.\nYou can also type a number, or any text.",
                     callback = rollSeed
                 },
-                UIComponent.MenuLabel { x = 100, y = 298, h = 40, text = "Test Seed" },
+                UIComponent.MenuLabel { x = 100, y = 298, h = 40, text = "Preset" },
                 UIComponent.MenuDropdown {
                     x = 305, y = 298, w = FIELD_W,
-                    toolTip = "Known seeds for testing. A test seed replaces the Universe Seed.",
+                    toolTip = "Seeds with a known look. A preset replaces the Universe Seed.",
                     selections = testSeedNames,
                     getIndex = function() return testSeedIndex end,
                     setIndex = setTestSeed
                 },
                 UIComponent.MenuLabel {
                     x = 305, y = 342, h = 30, size = 19, font = "regular", color = MenuStyle.color.dim,
-                    text = "Starts with this test seed. Pick None to use your own.",
+                    text = "Starts with this preset. Pick None to use your own seed.",
                     visible = usingTestSeed
                 },
                 UIComponent.MenuSlider {

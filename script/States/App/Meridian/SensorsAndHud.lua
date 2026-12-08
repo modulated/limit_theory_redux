@@ -254,7 +254,7 @@ function Meridian:drawDockFade(dt)
     local font = 'Unageo-Medium'
     DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
     local accent = f.kind == "dock" and { 0.30, 0.85, 1.0 } or { 0.40, 0.96, 0.72 }
-    local heading = f.kind == "dock" and "DOCKING CLAMPS ENGAGED" or "UNDOCKING  |  LAUNCH CLEARANCE"
+    local heading = f.kind == "dock" and "Docking" or "Undocking"
     local textAlpha = math.min(1.0, alpha * 1.15)
     local by = h * 0.44
     DrawEx.TextAlpha(font, heading, 16, 0, by, w, 24, accent[1], accent[2], accent[3], textAlpha, 0.5, 0.5)
@@ -835,26 +835,6 @@ function Meridian:drawNavigation(dt)
             0.85, 0.85, 0.85, alpha, 0.5, 0.5)
     end
 
-    -- Dock / Undock visual transition polish (smooth bay fade + clearance banner)
-    if self.dockTransition and self.dockTransition.timer > 0 then
-        self.dockTransition.timer = math.max(0, self.dockTransition.timer - dt)
-        local t = self.dockTransition.timer / math.max(0.01, self.dockTransition.duration)
-        local alpha = math.min(1.0, t * 2.2)
-        local fade = math.max(0, (t - 0.55) / 0.45)
-        if fade > 0 then
-            DrawEx.SimpleRect(0, 0, w, h, Color(0.01, 0.03, 0.06, 0.55 * fade))
-        end
-        local by = h * 0.24
-        local accent = self.dockTransition.kind == "dock" and { 0.30, 0.85, 1.0 } or { 0.40, 0.96, 0.72 }
-        DrawEx.SimpleRect(0, by - 10, w, 70, Color(0.01, 0.03, 0.06, 0.55 * alpha))
-        DrawEx.SimpleRect(0, by - 10, w, 2, Color(accent[1], accent[2], accent[3], 0.85 * alpha))
-        DrawEx.SimpleRect(0, by + 58, w, 2, Color(accent[1], accent[2], accent[3], 0.85 * alpha))
-        local heading = self.dockTransition.kind == "dock" and "DOCKING CLAMPS ENGAGED" or "UNDOCKING  ·  LAUNCH CLEARANCE"
-        DrawEx.TextAlpha(font, heading, 16, 0, by, w, 24, accent[1], accent[2], accent[3], alpha, 0.5, 0.5)
-        DrawEx.TextAlpha(font, self.dockTransition.label or "", 24, 0, by + 24, w, 30, 1.0, 1.0, 1.0, alpha, 0.5, 0.5)
-        if self.dockTransition.timer <= 0 then self.dockTransition = nil end
-    end
-
     -- Warp entry crisp flash when TravelDrive transitions charging -> active
     if self.playerShip and self.playerShip:isValid() then
         local drive = self.playerShip:get(ConstructComponents.TravelDrive)
@@ -882,14 +862,14 @@ function Meridian:drawNavigation(dt)
         local missing, cost = self:hullRepairQuote()
         local repair = missing > 0 and string.format("hull repair %s on the station screen", PlayerWallet.format(cost))
             or "Hull intact"
-        table.insert(lines, { text = "Docked  Â·  " .. repair .. "  Â·  F: undock", color = { 0.6, 0.9, 1.0 } })
+        table.insert(lines, { text = "Docked  ·  " .. repair .. "  ·  F: undock", color = { 0.6, 0.9, 1.0 } })
     elseif self:isTravelGame() then
         local dock = self:dockInRange()
         if dock then
             table.insert(lines, { text = "F: dock", color = { 0.6, 0.9, 1.0 } })
         end
         if self.driveJump and self.galaxy then
-            table.insert(lines, { text = string.format("JUMP DRIVE  Â·  %s in %ds  Â·  J on the galaxy map cancels",
+            table.insert(lines, { text = string.format("JUMP DRIVE  ·  %s in %ds  ·  J on the galaxy map cancels",
                 self.galaxy.systems[self.driveJump.to].name, math.ceil(self.driveJump.time)), color = { 0.6, 0.9, 1.0 } })
         end
         -- Mining: the laser's cycle, or what is in reach of it
@@ -903,10 +883,10 @@ function Meridian:drawNavigation(dt)
             local info = job.rock
             local pct = def and math.floor(100 * job.progress / self:miningCycle(def)) or 0
             table.insert(lines, {
-                text = string.format("Mining %s  %d%%  Â·  %d left in the rock  Â·  hold %s%s",
+                text = string.format("Mining %s  %d%%  ·  %d left in the rock  ·  hold %s%s",
                     self:knowsRock(info) and info.rock.item or "an unsurveyed rock", pct,
                     math.floor(info.rock.yield), PlayerCargo:describeLoad(),
-                    barSlot and string.format("  Â·  %d: stop", barSlot) or ""),
+                    barSlot and string.format("  ·  %d: stop", barSlot) or ""),
                 color = { 0.5, 1.0, 0.7 },
             })
         else
@@ -921,9 +901,9 @@ function Meridian:drawNavigation(dt)
                     or "an unsurveyed rock"
                 local scanner, _ = self:fittedAbility("surveyScan")
                 local scan = (not self:knowsRock(rock) and scanner)
-                    and string.format("  Â·  survey it from the action bar") or ""
+                    and string.format("  ·  survey it from the action bar") or ""
                 table.insert(lines, {
-                    text = string.format("In reach: %s  Â·  %s%s", what,
+                    text = string.format("In reach: %s  ·  %s%s", what,
                         barSlot and string.format("%d: mine", barSlot) or "put the mining laser on the action bar",
                         scan),
                     color = { 0.6, 0.9, 1.0 },
@@ -934,7 +914,7 @@ function Meridian:drawNavigation(dt)
     if self.cloak and self:isTravelGame() then
         local cfg = Config.game.cloak
         if self.cloak.active then
-            table.insert(lines, { text = string.format("CLOAKED  %.0fs  Â·  X: decloak", self.cloak.charge),
+            table.insert(lines, { text = string.format("CLOAKED  %.0fs  ·  X: decloak", self.cloak.charge),
                 color = { 0.7, 0.7, 1.0 } })
         elseif self.cloak.charge < cfg.maxCharge then
             table.insert(lines, { text = string.format("Cloak charging %d%%", math.floor(100 * self.cloak.charge / cfg.maxCharge)),

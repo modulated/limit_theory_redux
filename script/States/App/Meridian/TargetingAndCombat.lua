@@ -443,7 +443,7 @@ function Meridian:targetReadout()
         parts[#parts + 1] = string.format("hull %d%%",
             math.floor(100 * health:getCurrentHealth() / health:getMaxHealth() + 0.5))
     end
-    return table.concat(parts, "  Â·  "),
+    return table.concat(parts, "  ·  "),
         self.attacking and { 1.0, 0.45, 0.35 } or { 1.0, 0.85, 0.35 }
 end
 

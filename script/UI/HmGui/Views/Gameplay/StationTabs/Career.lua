@@ -7,8 +7,7 @@ local px, txt = StationFrame.px, StationFrame.txt
 local function careerTab(_station, W, H)
     local tracks = ProfessionTracks:all()
     StationFrame.panel(W, H)
-    StationFrame.titleBar("CAREER  ·  PROFESSION TRACKS",
-        "Passive bonuses earned automatically through mining, salvaging, industry, combat, and exploration")
+    StationFrame.titleBar("CAREER", "Bonuses from mining, salvaging, industry, combat and exploration")
 
     Gui:beginVerticalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
@@ -22,9 +21,6 @@ local function careerTab(_station, W, H)
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
         Gui:setPadding(px(16), px(12))
         Gui:setSpacing(px(6))
-        Gui:setBackgroundColor(Color(0.03, 0.05, 0.09, 0.80))
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(Color(t.color[1] or 0.3, t.color[2] or 0.7, t.color[3] or 1.0, 0.35))
 
         -- Header row: Track name + Rank title | XP progress
         Gui:beginHorizontalContainer()
@@ -53,7 +49,7 @@ local function careerTab(_station, W, H)
         -- Perk & description
         Gui:beginHorizontalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
-        txt("Active perk: " .. t.perk, F.MONO, 13, C.TEXT)
+        txt("Perk: " .. t.perk, F.BODY, 13, C.TEXT)
         Gui:beginHorizontalContainer()
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         txt(t.description, F.BODY, 12, C.DIM)

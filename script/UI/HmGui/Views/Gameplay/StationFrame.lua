@@ -331,7 +331,7 @@ function StationFrame.titleBar(title, note, right, size)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(px(16))
     txt(title, F.HEAD, size or 19, C.TEXT)
-    if note then txt(note, F.MONO, 13, C.DIM) end
+    if note then txt(note, F.BODY, 13, C.DIM) end
     Gui:endContainer()
     if right then
         Gui:beginHorizontalContainer()

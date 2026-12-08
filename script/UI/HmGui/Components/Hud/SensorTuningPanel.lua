@@ -164,7 +164,7 @@ local function new(_, args)
 
         rect(STYLE.back, 0.82, 0, 0, PANEL.w, PANEL.h)
         frame(STYLE.hud, 0.45, 0, 0, PANEL.w, PANEL.h)
-        text("BEHIND THE SCENES", COL.label, ROWS.title, 13, STYLE.hud, 1, "left", true)
+        text("SENSOR TUNING", COL.label, ROWS.title, 13, STYLE.hud, 1, "left", true)
 
         if reading and target then
             local p = reading.passive

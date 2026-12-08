@@ -31,7 +31,7 @@ local function contractWhere(g, k)
     if k.kind == "escort" then
         local r = k.record
         local c = r and r.convoy
-        if c and c.ambushed then return "Under attack!", C.AMBER end
+        if c and c.ambushed then return "Under attack", C.AMBER end
         if c and c.hold then return "Waiting for you to escort it", C.SUB end
         return "Under way to " .. ((k.escortTo and k.escortTo.label) or "?"), C.SUB
     end
