@@ -481,6 +481,16 @@ function SignalTracker:update(game, dt)
         if self.scanning then self.status = "Signal lost" end
         self.scanning = false
         return
+    elseif self.scanning and t.refined and t.truth then
+        -- The beam follows it: what was narrowed grows as it moves, a frame
+        -- at a time. Left to the next look (`observe`, a few times a
+        -- second), the scan would pin it to "located" between looks and
+        -- each look would knock it back by all the ground covered since:
+        -- the fix bar flickering full and back.
+        t.refined = t.refined + distance(t.truth, truth)
+        t.sigma = math.min(t.passive, t.refined)
+        t.truth = { x = truth.x, y = truth.y, z = truth.z }
+        t.distance = distance(here, truth)
     end
     if not self.scanning then return end
     if game.docked or game.playerDead then

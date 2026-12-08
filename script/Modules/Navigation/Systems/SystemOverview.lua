@@ -466,7 +466,10 @@ function SystemOverview:refresh(game)
                     category = npc.anomaly and "gate" or "resource", radius = 0, color = npc.color, signature = true,
                     trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos }, pos)
             end
-        else
+        elseif not npc.anomaly then
+            -- (A charted wormhole is not a ship: it is listed below, under
+            -- Gates, by UnstableAnomalies:overviewEntries. Uncharted, its
+            -- signal is a resourceZone entry, above.)
             local pos, radius = placeOf(npc.entity)
             if npc.signature then
                 if pos and npc.offset then
