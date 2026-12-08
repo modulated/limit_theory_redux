@@ -524,6 +524,13 @@ void main() {
     // Gentle grazing relief outside so edge-on stays sleek and translucent too
     pathScale *= mix(1.0, 0.48, grazing * (1.0 - insideRing));
 
+    // Inside the ring the whole screen is ring, every pixel on the near,
+    // grazing (most expensive) budget -- 46 steps of noise at full
+    // resolution, ~27 ms of GPU in a fight among the ring's asteroid
+    // fields. The dust there is thinned to a few percent (pathScale), so
+    // a short march looks the same; the jitter hides the coarser steps.
+    totalSteps = int(mix(float(totalSteps), 12.0, insideRing) + 0.5);
+
     int steps0 = 0;
     int steps1 = 0;
     if (len0 > 0.0 && len1 > 0.0) {
