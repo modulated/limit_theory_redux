@@ -161,6 +161,8 @@ function Meridian:populateSystem()
     SalvageSites:enterSystem(self)
     ResourceZones:enterSystem(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
+    -- The belts' dense asteroid fields, as places to fly to
+    require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
@@ -182,6 +184,7 @@ function Meridian:resetGalaxy()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
     require("Modules.Sensors.SignalTracker"):reset()
     require("Modules.Sensors.PirateIntel"):reset()
+    require("Modules.Exploration.Managers.AsteroidFields"):clear()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     self.revengeTimer = nil
@@ -441,6 +444,7 @@ function Meridian:destroyScene(keepShip)
     -- What the sensors made of this system's signals goes with it
     require("Modules.Sensors.SignalTracker"):reset()
     require("Modules.Sensors.PirateIntel"):reset()
+    require("Modules.Exploration.Managers.AsteroidFields"):clear()
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)

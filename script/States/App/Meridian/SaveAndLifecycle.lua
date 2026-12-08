@@ -383,7 +383,7 @@ end
 --- The skybox for a seed (default `self.seed`): nebula, stars, light direction.
 ---@param seed integer|nil
 function Meridian:createSkybox(seed)
-    self.skybox = Skybox.Create(assert(seed or self.seed, "a skybox needs a seed"))
+    self.skybox = Skybox.Create((assert(seed or self.seed, "a skybox needs a seed")))
 end
 
 --- The star system, the player's ship and the stations, from the scenario.

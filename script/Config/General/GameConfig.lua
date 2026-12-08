@@ -1121,6 +1121,23 @@ Config.game = {
         },
     },
 
+    -- Dense asteroid fields gathered out of each star system's belt: a belt
+    -- spreads its rocks around a whole orbit, far too thin to mine, so
+    -- these clusters are where the rocks are. Each is listed in the
+    -- overview (Asteroids) to fly to. Distances in game units (10 km each);
+    -- the overview's asteroid radar (overview.asteroidRange) is 45.
+    -- (CelestialObjects/Systems/AsteroidBeltRenderer.generateBeltAsteroids,
+    -- Exploration/Managers/AsteroidFields.lua)
+    ---@type AsteroidFieldSpec
+    asteroidFields = {
+        count         = 8,    -- fields per belt, spread around it
+        rocksPerField = 260,
+        maxShare      = 0.6,  -- of the belt's rocks, at most
+        radiusMin     = 35,
+        radiusMax     = 70,
+        flatten       = 0.4,  -- vertical spread, as a fraction of the radius
+    },
+
     -- The overview (O): what is in the system, nearest first
     -- (Modules/Navigation/Systems/SystemOverview.lua,
     -- UI/HmGui/Views/Gameplay/OverviewPanel.lua).

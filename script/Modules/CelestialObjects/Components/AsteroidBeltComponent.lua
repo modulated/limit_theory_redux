@@ -9,7 +9,14 @@ local AsteroidBeltComponent = Subclass("AsteroidBeltComponent", Component, funct
     self._orbitRadius  = orbitRadius or 0
     self._width        = width or 0
     self._lodMesh      = lodMesh
+    ---@type AsteroidField[] the belt's dense clusters (AsteroidBeltRenderer.generateBeltAsteroids)
+    self._fields       = {}
 end)
+
+---@return AsteroidField[]
+function AsteroidBeltComponent:getFields()         return self._fields end
+---@param v AsteroidField[]
+function AsteroidBeltComponent:setFields(v)        self._fields = v or {} end
 
 function AsteroidBeltComponent:getAsteroidData()  return self._asteroidData end
 function AsteroidBeltComponent:getOrbitRadius()    return self._orbitRadius end

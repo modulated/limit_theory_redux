@@ -79,6 +79,8 @@ local SystemOverview = {
 ---@field anomaly UnstableAnomaly|nil for a wormhole
 ---@field salvageSite table|nil for a charted salvage site
 ---@field resourceZone table|nil for a charted gas field or radiation zone
+---@field asteroidField AsteroidField|nil for a dense field of a belt (AsteroidFields)
+---@field arrivalRange number|nil where Approach stops, when not the autopilot's default
 
 --- The order the categories are offered in.
 SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid", "salvage", "resource" }
@@ -502,6 +504,13 @@ function SystemOverview:refresh(game)
     for _, aEntry in ipairs(UnstableAnomalies:overviewEntries(here)) do
         entries[#entries + 1] = aEntry
         counts[aEntry.category] = (counts[aEntry.category] or 0) + 1
+    end
+
+    -- The belts' dense asteroid fields: where to go to mine, at any range
+    local AsteroidFields = require("Modules.Exploration.Managers.AsteroidFields")
+    for _, fEntry in ipairs(AsteroidFields:overviewEntries(here)) do
+        entries[#entries + 1] = fEntry
+        counts[fEntry.category] = (counts[fEntry.category] or 0) + 1
     end
 
     -- Asteroids: scaled by the ship's sensor `scanRange` and boosted further

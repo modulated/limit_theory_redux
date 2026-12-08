@@ -63,9 +63,27 @@ function AsteroidBeltRenderer.setRenderDistSq(distSq)
     benchRenderDistSq = distSq
 end
 
+---@class AsteroidFieldSpec
+---@field count integer how many dense fields the belt holds
+---@field rocksPerField integer rocks gathered into each field (at most)
+---@field maxShare number at most this fraction of the belt's rocks go into fields
+---@field radiusMin number a field's radius, in game units
+---@field radiusMax number
+---@field flatten number a field's vertical spread, as a fraction of its radius
+
+--- A dense cluster of a belt's rocks: somewhere to fly to and mine.
+---@class AsteroidField
+---@field index integer 1-based, in the belt's field list
+---@field px number centre, relative to the belt's render origin
+---@field py number
+---@field pz number
+---@field radius number
+---@field count integer rocks in it
+
 --- Generate asteroid transforms for a belt
----@param params table { orbitRadius, width, count, inclination, seed, minScale, maxScale }
----@return table asteroids Array of { px, py, pz, rotSeed, scale }
+---@param params table { orbitRadius, width, count, inclination, seed, minScale, maxScale, fields: AsteroidFieldSpec|nil }
+---@return table asteroids Array of { px, py, pz, rotSeed, scale, field? }
+---@return AsteroidField[] fields the dense clusters (empty without `params.fields`)
 function AsteroidBeltRenderer.generateBeltAsteroids(params)
     local rng = RNG.Create(params.seed or 12345)
     local asteroids = {}
@@ -76,6 +94,53 @@ function AsteroidBeltRenderer.generateBeltAsteroids(params)
     local inclination = params.inclination or 0
     local minScale = params.minScale or 10
     local maxScale = params.maxScale or 200
+
+    -- Dense fields take their rocks out of the belt's total, so the belt
+    -- draws as many rocks as before; the rest stay scattered along it.
+    ---@type AsteroidField[]
+    local fields = {}
+    local spec = params.fields
+    local perField = 0
+    if spec and spec.count > 0 then
+        perField = math.min(spec.rocksPerField,
+            math.floor(count * (spec.maxShare or 0.6) / spec.count))
+    end
+    if perField > 0 then
+        -- Their own stream: the scattered rocks keep the seeds they had
+        -- (mined-rock state is keyed by rotSeed)
+        local fRng = RNG.Create((params.seed or 12345) + 0x5F1E1D)
+        local n = spec.count
+        for f = 1, n do
+            -- Spread around the belt (one per arc, jittered) so there is
+            -- always a field within reach of any stretch of it
+            local angle = (f - 1 + 0.2 + fRng:getUniform() * 0.6) / n * math.pi * 2
+            local r = orbitRadius + (fRng:getUniform() * 2 - 1) * width * 0.3
+            fields[f] = {
+                index = f,
+                px = math.cos(angle) * r,
+                py = math.sin(angle) * math.sin(inclination) * r,
+                pz = math.sin(angle) * r,
+                radius = spec.radiusMin + (spec.radiusMax - spec.radiusMin) * fRng:getUniform(),
+                count = perField,
+            }
+        end
+        local flatten = spec.flatten or 0.4
+        for _, field in ipairs(fields) do
+            -- A gaussian core thinning to its edge, flattened to the belt's plane
+            local sigma = field.radius * 0.45
+            for _ = 1, perField do
+                table.insert(asteroids, {
+                    px = field.px + fRng:getGaussian() * sigma,
+                    py = field.py + fRng:getGaussian() * sigma * flatten,
+                    pz = field.pz + fRng:getGaussian() * sigma,
+                    rotSeed = fRng:get31(),
+                    scale = minScale + (maxScale - minScale) * fRng:getUniform() * fRng:getUniform(),
+                    field = field.index,
+                })
+            end
+        end
+        count = math.max(0, count - perField * n)
+    end
 
     -- Vertical profile: a uniform offset (flat slab) looks uncanny; real
     -- rings are a gaussian core with a long sparse tail. ~1.5% of rocks
@@ -106,7 +171,7 @@ function AsteroidBeltRenderer.generateBeltAsteroids(params)
         })
     end
 
-    return asteroids
+    return asteroids, fields
 end
 
 --- Create a render function for a belt entity.

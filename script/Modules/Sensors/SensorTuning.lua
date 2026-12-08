@@ -49,7 +49,7 @@ local function clamp(x, lo, hi) return math.min(hi, math.max(lo, x)) end
 ---@param spec SensorDialSpec
 ---@return number lo, number hi
 local function range(spec)
-    return assert(spec.min, spec.key .. " has no minimum"), assert(spec.max, spec.key .. " has no maximum")
+    return (assert(spec.min, spec.key .. " has no minimum")), (assert(spec.max, spec.key .. " has no maximum"))
 end
 
 --- A dial's value one step up (`direction` 1) or down (-1), within its range;

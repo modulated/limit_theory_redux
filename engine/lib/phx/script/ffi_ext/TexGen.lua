@@ -22,7 +22,7 @@ local function describe(opts)
     if opts.label then desc:label(opts.label) end
     local params = opts.params
     if params ~= nil then
-        desc:params(ffi.cast('const uint8_t*', params), assert(ffi.sizeof(params), "params has a fixed size"))
+        desc:params(ffi.cast('const uint8_t*', params), (assert(ffi.sizeof(params), "params has a fixed size")))
     end
     local inputs = opts.inputs
     if inputs then

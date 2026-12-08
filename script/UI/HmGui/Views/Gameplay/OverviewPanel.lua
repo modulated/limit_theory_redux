@@ -189,8 +189,8 @@ local function actionsFor(entry)
         end
     end
 
-    -- Rocks: the mining laser's target
-    if entry.category == "asteroid" then
+    -- Rocks: the mining laser's target (a field is a place, not a rock)
+    if entry.category == "asteroid" and not entry.asteroidField then
         if game:isTarget(entry.entity) then
             add("Clear target", function() game:releaseTarget(entry.entity) end)
         else
@@ -256,7 +256,7 @@ local function actionsFor(entry)
             game.arrivalAction = nil
         end)
     else
-        add("Approach", function() game:approach(entry.entity, entry.name) end)
+        add("Approach", function() game:approach(entry.entity, entry.name, entry.arrivalRange) end)
     end
 
     if entry.dock then
@@ -706,7 +706,7 @@ function OverviewPanel.render()
             local t = now()
             if same(lastClick.entity, clickedEntry.entity) and t - lastClick.time < DOUBLE_CLICK then
                 lastClick.entity, lastClick.time = nil, -1
-                game:approach(clickedEntry.entity, clickedEntry.name)
+                game:approach(clickedEntry.entity, clickedEntry.name, clickedEntry.arrivalRange)
             else
                 lastClick.entity, lastClick.time = clickedEntry.entity, t
             end

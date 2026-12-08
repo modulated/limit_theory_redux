@@ -416,8 +416,10 @@ function SolarSystemVisualizer:_materializeAsteroidBelt(entity, _physicsWorld)
     -- Get shared asteroid mesh from pool (no per-belt generation)
     local lodMesh = AsteroidMeshPool:getFromSeed(seed)
 
-    -- Generate asteroid positions
-    local asteroids = AsteroidBeltRenderer.generateBeltAsteroids({
+    -- Generate asteroid positions: most of a belt is sparse scatter (a
+    -- full orbit's worth of rocks), so some of them are gathered into
+    -- dense fields a ship can fly to and mine (Config.game.asteroidFields)
+    local asteroids, fields = AsteroidBeltRenderer.generateBeltAsteroids({
         orbitRadius = orbitRadius,
         width = width,
         count = count,
@@ -425,13 +427,16 @@ function SolarSystemVisualizer:_materializeAsteroidBelt(entity, _physicsWorld)
         seed = seed,
         minScale = 0.1,   -- ~1km asteroid
         maxScale = 5.0,   -- ~50km asteroid
+        fields = Config.game.asteroidFields,
     })
 
-    Log.Info("Materialized asteroid belt: %d asteroids, orbit=%.0f, width=%.0f",
-        count, orbitRadius, width)
+    Log.Info("Materialized asteroid belt: %d asteroids (%d fields), orbit=%.0f, width=%.0f",
+        count, #fields, orbitRadius, width)
 
     -- Store asteroid data + mesh as a component for other systems (spawning, map, labels)
-    entity:add(CelestialComponents.AsteroidBelt(asteroids, orbitRadius, width, lodMesh))
+    local beltCmp = CelestialComponents.AsteroidBelt(asteroids, orbitRadius, width, lodMesh)
+    beltCmp:setFields(fields)
+    entity:add(beltCmp)
 
     -- Create render component with custom batch render function
     local renderCmp = entity:get(RenderComp)
