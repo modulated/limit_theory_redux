@@ -67,7 +67,8 @@ local function tradedItems(station)
         if price and price > 0 then
             local g = def.group
             local name = def.displayName or ""
-            local isMk2 = name:find("Mk II", 1, true) ~= nil
+            -- Prizes and faction gear are won or awarded, not traded
+            local isMk2 = name:find("Mk II", 1, true) ~= nil or def.prize == true
             if g == "Refined Materials" or name == "Energy Cell" then
                 traded[def.id] = true
             elseif isHub then

@@ -16,8 +16,8 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 --- anomalies); charted by scanning it (Modules/Sensors/SignalTracker), or by
 --- coming right up to it, or from reverse-engineered data leads. Analysed
 --- (scanned again from close), it reads its stability, the risk of going
---- through, and what is on the far side. Rendered as a swirling violet-cyan
---- vortex, and traversable by approaching within `transitRange` and pressing
+--- through, and what is on the far side. Rendered as a black hole with a
+--- swirling accretion disk (shader/fragment/effect/blackhole_draw.glsl), and traversable by approaching within `transitRange` and pressing
 --- Jump (or "Enter Anomaly" in Overview).
 --- A wormhole to another system that collapses after a while.
 ---@class UnstableAnomaly
@@ -52,7 +52,7 @@ local UnstableAnomalies = {
 
 local DETECT_RANGE   = 1.2e7   -- ~0.8 AU passive signature range
 local IDENTIFY_RANGE = 2.8e5   -- ~2.8M km auto-discovery range
-local STREAM_RANGE   = 2.0e5   -- visual vortex stream distance
+local STREAM_RANGE   = 2.0e5   -- drawn (the black hole) within this distance
 local TRANSIT_RANGE  = 1.2     -- 12 km approach range to enter wormhole
 local BASE_LIFETIME  = 1800    -- 30 min game time before collapse
 
@@ -93,37 +93,61 @@ local function drawBillboard(pass, eye, wx, wy, wz, r, g, b, alpha, size)
     pass:drawMesh(quadMesh)
 end
 
-local function makeVortexRenderer(anom)
+--- The black hole: one ray-traced billboard in the alpha pass (its shadow
+--- hides what is behind it), and a soft glow in the additive pass that keeps
+--- it a point of light from far off.
+local holeShader, HoleDrawBlock
+local HOLE_SIZE = 1.6   -- the disk's outer radius (game units); the shadow is about a ninth of it
+
+local function ensureHoleShader()
+    if not holeShader then
+        holeShader = Cache.Shader("billboard/explosion_draw", "effect/blackhole_draw")
+        HoleDrawBlock = holeShader:blockType("DrawBlock")
+    end
+end
+
+--- The disk's tilt, from the seed: mostly edge-on to the system's plane, so
+--- the far side arches over the shadow as ships come in.
+---@param seed integer|ffi.cdata* (a uint64 cdata seed: tonumber before float maths)
+---@return number, number, number
+local function diskNormal(seed)
+    local a = tonumber(seed % 360) * math.pi / 180
+    local tilt = 0.15 + tonumber((seed / 7) % 30) / 100
+    local x, y, z = math.sin(tilt) * math.cos(a), math.cos(tilt), math.sin(tilt) * math.sin(a)
+    return x, y, z
+end
+
+local function makeHoleRenderer(anom)
     return function(_entity, blendMode)
-        if blendMode ~= BlendMode.Additive then return end
         if anom.collapsed then return end
+        if blendMode ~= BlendMode.Alpha and blendMode ~= BlendMode.Additive then return end
         ensureShaders()
         local eye = CameraManager:getEye()
         local pass = Renderer:currentPass()
         local t = UnstableAnomalies.clock
         local stab = math.max(0.25, anom.remaining / BASE_LIFETIME)
-        local pulse = 0.80 + 0.20 * math.sin(t * 3.4 + tonumber(anom.seed % 65536)) -- seed may be uint64 cdata
+        local x, y, z = anom.position.x, anom.position.y, anom.position.z
 
-        pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
-        -- Outer violet-cyan lensing halo
-        drawBillboard(pass, eye, anom.position.x, anom.position.y, anom.position.z,
-            0.42, 0.22, 0.98, 0.42 * stab * pulse, 1.35)
-        -- Bright cyan event horizon ring
-        drawBillboard(pass, eye, anom.position.x, anom.position.y, anom.position.z,
-            0.25, 0.90, 1.00, 0.72 * stab * pulse, 0.62)
-        -- White-violet singularity pinch
-        drawBillboard(pass, eye, anom.position.x, anom.position.y, anom.position.z,
-            0.92, 0.85, 1.00, 0.95 * pulse, 0.24)
-
-        -- Swirling accretion wisps
-        for i = 1, 10 do
-            local ang = t * (0.9 + (i % 3) * 0.25) + i * (math.pi * 2 / 10)
-            local rad = 0.35 + (i % 3) * 0.22
-            local wx = anom.position.x + math.cos(ang) * rad
-            local wy = anom.position.y + math.sin(ang * 0.7 + i) * 0.18
-            local wz = anom.position.z + math.sin(ang) * rad
-            drawBillboard(pass, eye, wx, wy, wz,
-                0.35 + (i % 2) * 0.35, 0.75, 1.00, 0.30 * stab, 0.32)
+        if blendMode == BlendMode.Alpha then
+            ensureHoleShader()
+            local camUp = Vec3f(0, 1, 0)
+            local cam = CameraManager:getActiveCameraEntity()
+            local ct = cam and cam:get(PhysicsComponents.Transform)
+            if ct then camUp = ct:getRot():getUp() end
+            pass:setPipeline(Pipelines.get(holeShader, Pipelines.Alpha))
+            local d = pass:alloc(HoleDrawBlock)
+            local m = d.mWorld
+            m[0], m[5], m[10], m[15] = 1, 1, 1, 1
+            local u = d.drawUser
+            u[0], u[1], u[2] = t, tonumber(anom.seed % 997), stab        -- time, seed, strength
+            u[4], u[5], u[6], u[7] = x - eye.x, y - eye.y, z - eye.z, HOLE_SIZE -- origin, size
+            u[8], u[9], u[10] = camUp.x, camUp.y, camUp.z                  -- camera up
+            u[12], u[13], u[14] = diskNormal(anom.seed)                    -- disk normal
+            pass:drawMesh(quadMesh)
+        elseif blendMode == BlendMode.Additive then
+            -- A faint warm glow round it, seen from far off
+            pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+            drawBillboard(pass, eye, x, y, z, 1.0, 0.86, 0.68, 0.22 * stab, HOLE_SIZE * 0.9)
         end
     end
 end
@@ -417,8 +441,8 @@ function UnstableAnomalies:update(game, dt)
             end
             if d <= STREAM_RANGE and not (a.visualEntity and a.visualEntity:isValid()) then
                 local ve = PhysicalEntity("UnstableAnomalyVisual", a.seed + 9000,
-                    RenderingComponents.PointLight(Color(0.55, 0.40, 1.0, 1.0), 3.0, 4.0),
-                    RenderingComponents.Render(makeVortexRenderer(a)))
+                    RenderingComponents.PointLight(Color(1.0, 0.85, 0.65, 1.0), 3.0, 4.0),
+                    RenderingComponents.Render(makeHoleRenderer(a)))
                 local tr = ve:get(PhysicsComponents.Transform)
                 if tr then tr:setPos(Position(a.position.x, a.position.y, a.position.z)) end
                 a.visualEntity = ve
@@ -518,12 +542,9 @@ end
 
 function UnstableAnomalies:restore(data)
     self.persisted = {}
-    if type(data) ~= "table" then return end
     for k, v in pairs(data) do
-        if type(v) == "table" then
-            self.persisted[k] = { discovered = v.discovered == true, analysed = v.analysed == true,
-                remaining = v.remaining, collapsed = v.collapsed == true }
-        end
+        self.persisted[k] = { discovered = v.discovered, analysed = v.analysed,
+            remaining = v.remaining, collapsed = v.collapsed }
     end
 end
 

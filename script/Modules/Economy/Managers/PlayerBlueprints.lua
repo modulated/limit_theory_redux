@@ -213,20 +213,13 @@ end
 
 function PlayerBlueprints:restore(data)
     self:reset()
-    if not data then return end
-    if data.owned then
-        self.owned = {}
-        for id, entry in pairs(data.owned) do
-            self.owned[tonumber(id) or id] = { runs = entry.runs or 0 }
-        end
+    self.owned = {}
+    for id, entry in pairs(data.owned) do
+        self.owned[tonumber(id) or id] = { runs = entry.runs }
     end
-    if data.copies then
-        self.copies = {}
-        for id, runs in pairs(data.copies) do
-            if (runs or 0) > 0 then
-                self.copies[tonumber(id) or id] = runs
-            end
-        end
+    self.copies = {}
+    for id, runs in pairs(data.copies) do
+        self.copies[tonumber(id) or id] = runs
     end
 end
 

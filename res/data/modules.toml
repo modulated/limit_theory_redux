@@ -39,6 +39,8 @@
 #                  security scan cannot see)
 #   blackMarket    true for a fitting only the pirate hideouts' fences sell,
 #                  made by no recipe (Config.game.hideouts.fittings)
+#   line, rank     faction gear: the gear line (Config.game.factionGear.lines)
+#                  and the rank with its realm or clan that awards it, 1..4
 #   prize          true for a bounty prize (the Mk II variants): won from
 #                  bounty targets' wrecks or bought with commendations, made
 #                  by no recipe (Config.game.bounties)
@@ -479,4 +481,266 @@ class = "L"
 description = "A false bulkhead the length of the hold: 250 t a scan does not see, and a little less room."
 effects.add = { hiddenCargo = 250, cargoMass = -150 }
 
-# The next free module id: 47
+# Faction gear: each realm and clan has one line of four (`line`), awarded
+# one at a time as the player's rank with it rises (`rank`, 1..4), and sold
+# at its docks once that rank is reached (Modules/NPC/FactionRanks.lua,
+# Config.game.factionGear). No recipe makes them.
+
+[[module]]
+id = 47
+name = "Bulwark Plating"
+item = "Bulwark Plating"
+line = "bulwark"
+rank = 1
+slot = "module"
+description = "Layered realm plate: more armour than the Mk II, and it hardly slows the ship."
+effects.add = { armor = 7, maxHealth = 240 }
+effects.scale = { thrust = 0.97, turn = 0.96 }
+
+[[module]]
+id = 48
+name = "Bulwark Shield Lattice"
+item = "Bulwark Shield Lattice"
+line = "bulwark"
+rank = 2
+slot = "module"
+class = "M"
+description = "A capacitor lattice: a deeper shield that refills quickly."
+effects.add = { maxShield = 110 }
+effects.scale = { shieldRegen = 1.25 }
+
+[[module]]
+id = 49
+name = "Bulwark Beam Turret"
+item = "Ship Weapon, Bulwark Beam Turret"
+line = "bulwark"
+rank = 3
+slot = "weapon"
+description = "A fleet bolt laser, tuned to strip shields: hits harder and cycles faster than the Mk II."
+weapon = "BulwarkBeam"
+size = "M"
+
+[[module]]
+id = 50
+name = "Bulwark Aegis Projector"
+item = "Bulwark Aegis Projector"
+line = "bulwark"
+rank = 4
+slot = "module"
+description = "Throws up most of the shield at once, and sooner than any booster."
+effects.add = { maxShield = 40 }
+ability = { key = "shieldBoost", cooldown = 18, magnitude = 0.85 }
+
+[[module]]
+id = 51
+name = "Lance Targeting Suite"
+item = "Lance Targeting Suite"
+line = "lance"
+rank = 1
+slot = "module"
+description = "Long-baseline optics: sees much further."
+effects.scale = { scanRange = 1.9 }
+
+[[module]]
+id = 52
+name = "Lance Hunter Array"
+item = "Lance Hunter Array"
+line = "lance"
+rank = 2
+slot = "module"
+class = "M"
+description = "Picks out ship signatures further off and places them more closely."
+effects.scale = { signatureRange = 1.6, signatureAccuracy = 1.6 }
+
+[[module]]
+id = 53
+name = "Lance Railgun"
+item = "Ship Weapon, Lance Railgun"
+line = "lance"
+rank = 3
+slot = "weapon"
+description = "A siege railgun: a heavy slug, a long wait, the longest reach of any gun."
+weapon = "LanceRail"
+size = "L"
+
+[[module]]
+id = 54
+name = "Lance Fire Computer"
+item = "Lance Fire Computer"
+line = "lance"
+rank = 4
+slot = "module"
+description = "Fire control and power routing: the shield refills much faster."
+effects.scale = { shieldRegen = 1.45, scanRange = 1.15 }
+
+[[module]]
+id = 55
+name = "Vanguard Vectoring Thrusters"
+item = "Vanguard Vectoring Thrusters"
+line = "vanguard"
+rank = 1
+slot = "module"
+description = "Vectored nozzles: turns faster than the Mk II."
+effects.scale = { turn = 1.5 }
+
+[[module]]
+id = 56
+name = "Vanguard Drive"
+item = "Vanguard Drive"
+line = "vanguard"
+rank = 2
+slot = "module"
+class = "M"
+description = "A courier navy's drive: much more thrust, little lost in the turn."
+effects.scale = { thrust = 1.55, turn = 0.95 }
+
+[[module]]
+id = 57
+name = "Vanguard Pulse Turret"
+item = "Ship Weapon, Vanguard Pulse Turret"
+line = "vanguard"
+rank = 3
+slot = "weapon"
+description = "A rapid plasma repeater for fast skirmishers: cycles much faster, reaches a little less."
+weapon = "VanguardPulse"
+size = "M"
+
+[[module]]
+id = 58
+name = "Vanguard Overburner"
+item = "Vanguard Overburner"
+line = "vanguard"
+rank = 4
+slot = "module"
+description = "An afterburner that pushes harder and longer, and is ready again sooner."
+ability = { key = "afterburner", cooldown = 13, duration = 8, magnitude = 2.7 }
+
+[[module]]
+id = 59
+name = "Reaver Ram Plating"
+item = "Reaver Ram Plating"
+line = "reaver"
+rank = 1
+slot = "module"
+description = "Welded scrap and spikes: heavy armour, a slower turn."
+effects.add = { armor = 8, maxHealth = 200 }
+effects.scale = { turn = 0.9 }
+
+[[module]]
+id = 60
+name = "Reaver Scattergun"
+item = "Ship Weapon, Reaver Scattergun"
+line = "reaver"
+rank = 2
+slot = "weapon"
+description = "A short-barrelled flak cannon: heavy bursts at close range."
+weapon = "ReaverFlak"
+size = "M"
+
+[[module]]
+id = 61
+name = "Reaver Hull Welder"
+item = "Reaver Hull Welder"
+line = "reaver"
+rank = 3
+slot = "module"
+class = "M"
+description = "Crude and fast: patches more of the hull, more often."
+ability = { key = "repairPulse", cooldown = 45, magnitude = 0.32 }
+
+[[module]]
+id = 62
+name = "Reaver Plunder Hold"
+item = "Reaver Plunder Hold"
+line = "reaver"
+rank = 4
+slot = "module"
+class = "M"
+description = "A raider's hold: more room, part of it hidden from scans."
+effects.add = { cargoMass = 1400, hiddenCargo = 80 }
+effects.scale = { thrust = 0.96 }
+
+[[module]]
+id = 63
+name = "Shade Baffled Hold"
+item = "Shade Baffled Hold"
+line = "shade"
+rank = 1
+slot = "module"
+description = "A baffled compartment: 70 t of the hold a security scan does not see."
+effects.add = { hiddenCargo = 70 }
+
+[[module]]
+id = 64
+name = "Shade Sniffer"
+item = "Shade Sniffer"
+line = "shade"
+rank = 2
+slot = "module"
+description = "Smells out drive wakes: signatures much further off, placed more closely."
+effects.scale = { signatureRange = 1.8, signatureAccuracy = 1.3 }
+
+[[module]]
+id = 65
+name = "Shade Needle Rail"
+item = "Ship Weapon, Shade Needle Rail"
+line = "shade"
+rank = 3
+slot = "weapon"
+description = "An ambusher's railgun: one very heavy slug, a long reload."
+weapon = "ShadeRail"
+size = "L"
+
+[[module]]
+id = 66
+name = "Shade Ghost Engine"
+item = "Shade Ghost Engine"
+line = "shade"
+rank = 4
+slot = "module"
+description = "A tuned stolen engine: quicker off the line and in the turn."
+effects.scale = { thrust = 1.4, turn = 1.2 }
+
+[[module]]
+id = 67
+name = "Corsair Gutter Pod"
+item = "Corsair Gutter Pod"
+line = "corsair"
+rank = 1
+slot = "module"
+description = "A stripped-out pod: more cargo than a Cargo Pod, a little slower."
+effects.add = { cargoMass = 1600 }
+effects.scale = { thrust = 0.94, turn = 0.93 }
+
+[[module]]
+id = 68
+name = "Corsair Prospector Rig"
+item = "Corsair Prospector Rig"
+line = "corsair"
+rank = 2
+slot = "module"
+description = "Overclocked mining optics: mines faster and sees further."
+effects.scale = { miningRate = 1.35, scanRange = 1.2 }
+
+[[module]]
+id = 69
+name = "Corsair Burst Laser"
+item = "Ship Weapon, Corsair Burst Laser"
+line = "corsair"
+rank = 3
+slot = "weapon"
+description = "A bolt laser that fires in quick bursts: less a bolt, far more of them."
+weapon = "CorsairBeam"
+size = "M"
+
+[[module]]
+id = 70
+name = "Corsair Fence Link"
+item = "Corsair Fence Link"
+line = "corsair"
+rank = 4
+slot = "module"
+description = "Fence contacts: market prices from further away, and a small hidden hold."
+effects.add = { marketReach = 3, hiddenCargo = 30 }
+
+# The next free module id: 71

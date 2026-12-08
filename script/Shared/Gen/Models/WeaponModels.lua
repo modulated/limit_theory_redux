@@ -407,9 +407,10 @@ function WeaponModels.classify(weapon, toolKind)
         or (weapon and weapon.combatRole == (Enums.Weapon and Enums.Weapon.CombatRole.CapitalHeavy))
     then
         archetype = "xlLaser"
-    elseif id == W.Railgun or id == W.RailgunMk2 or name:find("railgun", 1, true) then
+    elseif id == W.Railgun or id == W.RailgunMk2 or id == W.LanceRail or id == W.ShadeRail
+        or name:find("railgun", 1, true) then
         archetype = "railgun"
-    elseif id == W.FlakCannon or id == W.FlakCannonMk2 or name:find("flak", 1, true) then
+    elseif id == W.FlakCannon or id == W.FlakCannonMk2 or id == W.ReaverFlak or name:find("flak", 1, true) then
         archetype = "flak"
     elseif id == W.MissileTorpedo or name:find("torpedo", 1, true) then
         archetype = "torpedo"
@@ -417,9 +418,10 @@ function WeaponModels.classify(weapon, toolKind)
         or (weapon and weapon.launcherFamilyId == (Enums.Weapon and Enums.Weapon.LauncherFamily.Missile))
     then
         archetype = "missile"
-    elseif id == W.Plasma or id == W.PlasmaMk2 or name:find("plasma", 1, true) then
+    elseif id == W.Plasma or id == W.PlasmaMk2 or id == W.VanguardPulse or name:find("plasma", 1, true) then
         archetype = "plasma"
-    elseif id == W.LaserBolt or id == W.LaserBoltMk2 or name:find("bolt", 1, true) then
+    elseif id == W.LaserBolt or id == W.LaserBoltMk2 or id == W.BulwarkBeam or id == W.CorsairBeam
+        or name:find("bolt", 1, true) then
         archetype = "laserBolt"
     end
 

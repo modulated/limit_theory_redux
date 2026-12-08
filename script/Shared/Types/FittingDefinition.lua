@@ -35,6 +35,8 @@
 ---@field tool table|nil a mounted tool (not a gun): { kind = "mining", cycle = seconds, units = per cycle }
 ---@field prize boolean|nil
 ---@field blackMarket boolean|nil
+---@field line string|nil faction gear: its line (Config.game.factionGear.lines)
+---@field rank integer|nil faction gear: the rank that awards it, 1..4
 ---@overload fun(args: table): FittingDefinition
 local FittingDefinition = Class("FittingDefinition")
 
@@ -89,6 +91,9 @@ function FittingDefinition.new(args)
     self.prize = args.prize == true
     -- Sold only by pirate fences, made by no recipe (the smuggler's holds)
     self.blackMarket = args.blackMarket == true
+    -- Faction gear: awarded for rank with a realm or clan, made by no recipe
+    self.line = args.line
+    self.rank = args.rank
     return self
 end
 

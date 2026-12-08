@@ -121,12 +121,11 @@ end
 
 function PriceHistory:restore(state)
     self:reset()
-    if not state or not state.series then return end
     for key, items in pairs(state.series) do
         local byItem = {}
         for _, it in ipairs(items) do
             local s = { at = tonumber(it.at) }
-            for i, v in ipairs(it.values or {}) do
+            for i, v in ipairs(it.values) do
                 v = tonumber(v)
                 s[i] = (v and v >= 0) and v or false
             end

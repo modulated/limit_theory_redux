@@ -25,6 +25,33 @@ return function(MeridianClass, D)
     local MarketSystem = D.MarketSystem
     local MarketIntel = D.MarketIntel
     local Factions = D.Factions
+    local FactionRanks = require("Modules.NPC.FactionRanks")
+
+--- Docked at a realm's or clan's dock: the faction gear it owes the player,
+--- into the hangar here.
+function Meridian:handOverFactionGear()
+    local dock = self.docked
+    if not dock or dock.outpost or not dock.key then return end
+    local given = FactionRanks:handOver(dock.faction, PlayerFactories:hangar(dock.key))
+    for _, f in ipairs(given) do
+        self:notify(string.format("%s gives you a %s: in your hangar here.", Factions.name(dock.faction),
+            f.displayName), { 0.45, 0.95, 0.6 })
+    end
+    if #FactionRanks:owed(dock.faction) > 0 then
+        self:notify("No room in the hangar here for the rest of your faction gear.", { 1.0, 0.75, 0.35 })
+    end
+end
+
+--- A new rank with a faction: say so, and hand its gear over if docked there.
+---@param faction string
+---@param rank integer
+function Meridian:onFactionRankUp(faction, rank)
+    local f = FactionRanks.gear(faction)[rank]
+    self:notify(string.format("%s: you are now %s (rank %d).%s", Factions.name(faction),
+        FactionRanks:title(faction, rank) or "ranked", rank,
+        f and string.format(" A %s waits at their docks.", f.displayName) or ""), { 0.45, 0.95, 0.6 })
+    if self.docked and self.docked.faction == faction then self:handOverFactionGear() end
+end
 
 function Meridian:updatePlayerVisibility()
     if not self.npcs then return end
@@ -150,6 +177,8 @@ function Meridian:completeDockPlayer(dock)
                 paid.count, PlayerWallet.format(paid.credits), paid.commendations, paid.standing), { 1.0, 0.85, 0.35 })
         end
     end
+    -- Faction gear earned with the owner since the last visit
+    self:handOverFactionGear()
     -- Station contracts to hand in here
     local due = 0
     for _, k in ipairs(ContractBoard.contracts) do
