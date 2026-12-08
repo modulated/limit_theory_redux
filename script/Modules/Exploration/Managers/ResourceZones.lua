@@ -112,6 +112,9 @@ end
 
 --- Build the additive render callback for a streamed zone.
 local function makeZoneRenderer(zone)
+    -- The seed as a plain number for float maths: it may be uint64 cdata
+    -- (game seeds come from rng:get64), which math.sin and float arithmetic reject
+    local phase = tonumber(zone.seed % 65536)
     return function(_entity, blendMode)
         if blendMode ~= BlendMode.Additive then return end
         if zone.remaining <= 0 then return end
@@ -135,7 +138,7 @@ local function makeZoneRenderer(zone)
             end
         else
             -- Pulsar / Radiation Anomaly: bright pulsing core + twin precessing relativistic jets
-            local pulse = 0.72 + 0.28 * math.sin(t * 4.8 + zone.seed)
+            local pulse = 0.72 + 0.28 * math.sin(t * 4.8 + phase)
             pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
             -- Outer halo
             drawBillboard(pass, eye, zone.position.x, zone.position.y, zone.position.z,
@@ -145,7 +148,7 @@ local function makeZoneRenderer(zone)
                 0.92, 0.88, 1.00, 0.90 * pulse, zone.coreRadius * 0.65)
 
             -- Twin precessing relativistic jets
-            local precess = t * 0.85 + zone.seed
+            local precess = t * 0.85 + phase
             local tilt = 0.48
             local jx = math.sin(tilt) * math.cos(precess)
             local jy = math.cos(tilt)
@@ -154,9 +157,9 @@ local function makeZoneRenderer(zone)
             local jetWidth = zone.coreRadius * 0.32 * pulse
             pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
             drawJet(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                jx, jy, jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, zone.seed)
+                jx, jy, jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, phase)
             drawJet(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                -jx, -jy, -jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, zone.seed + 13)
+                -jx, -jy, -jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, phase + 13)
         end
     end
 end

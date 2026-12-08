@@ -102,7 +102,7 @@ local function makeVortexRenderer(anom)
         local pass = Renderer:currentPass()
         local t = UnstableAnomalies.clock
         local stab = math.max(0.25, anom.remaining / BASE_LIFETIME)
-        local pulse = 0.80 + 0.20 * math.sin(t * 3.4 + anom.seed)
+        local pulse = 0.80 + 0.20 * math.sin(t * 3.4 + tonumber(anom.seed % 65536)) -- seed may be uint64 cdata
 
         pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
         -- Outer violet-cyan lensing halo
@@ -187,9 +187,10 @@ end
 ---@return number
 function UnstableAnomalies:loudnessOf(anom)
     local c = Config.game.anomalies
+    -- tonumber: the seed may be uint64 cdata, whose % and / stay integer cdata
     local seed = anom.seed or 0
-    local period = c.period + (seed % 997) / 997 * c.periodSpread
-    local phase = (seed % 101) / 101
+    local period = c.period + tonumber(seed % 997) / 997 * c.periodSpread
+    local phase = tonumber(seed % 101) / 101
     local x = math.sin(2 * math.pi * (self.clock / period + phase))
     -- x is above this for `loudShare` of the cycle
     local edge = math.cos(math.pi * c.loudShare)

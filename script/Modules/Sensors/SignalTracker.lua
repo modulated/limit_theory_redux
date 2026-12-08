@@ -126,8 +126,10 @@ end
 ---@param seed number
 ---@return NpcPoint
 local function dirFromSeed(seed)
+    -- Seeds can be uint64 cdata (game seeds come from rng:get64), which math.sin rejects
+    local s = tonumber(seed % 65536)
     local function h(ch)
-        local v = math.sin(seed * 12.9898 + ch * 37.719) * 43758.5453
+        local v = math.sin(s * 12.9898 + ch * 37.719) * 43758.5453
         return (v - math.floor(v)) * 2 - 1
     end
     local x, y, z = h(1), h(2) * 0.3, h(3)
