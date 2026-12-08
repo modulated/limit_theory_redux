@@ -644,6 +644,13 @@ impl RigidBody {
         Vec3::from_na(self.rigid_body.as_ref().linvel())
     }
 
+    /// Set how fast the body moves (world axes, units a second). For a
+    /// correction after the physics step, such as softening the knock a
+    /// contact gave (the game's bump handling).
+    pub fn set_velocity(&mut self, velocity: &Vec3) {
+        self.rigid_body.as_mut().set_linvel(velocity.to_na(), true);
+    }
+
     #[bind(name = "GetVelocityA", out_param = true)]
     pub fn get_angular_velocity(&self) -> Vec3 {
         Vec3::from_na(self.rigid_body.as_ref().angvel())

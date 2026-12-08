@@ -126,6 +126,12 @@ function RigidBody:getToLocalMatrixInto(cameraPos, out) end
 ---@param result Vec3f [out]
 function RigidBody:getVelocity(result) end
 
+-- Set how fast the body moves (world axes, units a second). For a
+-- correction after the physics step, such as softening the knock a
+-- contact gave (the game's bump handling).
+---@param velocity Vec3f
+function RigidBody:setVelocity(velocity) end
+
 ---@param result Vec3f [out]
 function RigidBody:getVelocityA(result) end
 

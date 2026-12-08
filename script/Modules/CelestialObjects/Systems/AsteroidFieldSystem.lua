@@ -9,6 +9,7 @@ local CameraManager     = require("Modules.Cameras.Managers.CameraManager")
 local AsteroidMeshPool  = require("Modules.CelestialObjects.Systems.AsteroidMeshPool")
 local EconomyComponents = require("Modules.Economy.Components")
 local AsteroidOre       = require("Shared.Helpers.AsteroidOre")
+local AsteroidMotion    = require("Modules.CelestialObjects.Systems.AsteroidMotion")
 
 --- AsteroidFieldSystem — spawns/despawns asteroid entities based on player distance.
 --- Nearby asteroids become real entities (physics, selectable, mineable).
@@ -285,8 +286,12 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
                 EconomyComponents.Quantity(units)
             )
 
+            -- Where its drift has it now, turned as the far rock was drawn
+            local mx, my, mz, rot = AsteroidMotion.at(a)
+            worldX, worldY, worldZ = worldX + mx, worldY + my, worldZ + mz
             local transform = assert(entity:get(PhysicsComponents.Transform))
             transform:setPos(Position(worldX, worldY, worldZ))
+            transform:setRot(rot)
             transform:setScale(a.scale)
 
             -- Mesh from pool + asteroid material
@@ -300,7 +305,12 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
             local rb = RigidBody.CreateSphere()
             rb:setKinematic(true)
             rb:setPos(Position(worldX, worldY, worldZ))
+            rb:setRot(rot)
             rb:setScale(a.scale)
+            -- Something to bump against, not a trampoline: no friction to
+            -- twist a hull scraping past, little bounce
+            rb:setFriction(0)
+            rb:setRestitution(0.1)
             local rbCmp = assert(entity:add(PhysicsComponents.RigidBody()))
             rbCmp:setRigidBody(rb)
             if physicsWorld then
@@ -327,9 +337,12 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
     end
 end
 
---- Update all spawned asteroid positions every frame (follows parent movement)
---- Also handles trimesh collider upgrade/downgrade based on distance
-function AsteroidFieldSystem:updatePositions()
+--- Update all spawned asteroid positions every frame: they follow their
+--- parent's movement, and tumble and drift (AsteroidMotion) as the far
+--- rocks the renderer draws do.
+---@param dt number|nil seconds since the last update; the rocks' motion advances by it
+function AsteroidFieldSystem:updatePositions(dt)
+    AsteroidMotion.advance(dt or 0)
     for beltEntity, spawned in pairs(spawnedAsteroids) do
         local beltCmp = beltEntity:get(CelestialComponents.AsteroidBelt)
         if not beltCmp then goto next_pos end
@@ -338,13 +351,17 @@ function AsteroidFieldSystem:updatePositions()
         for idx, entity in pairs(spawned) do
             local a = asteroids[idx]
             if a then
-                local worldPos = Position(bx + a.px, by + a.py, bz + a.pz)
+                local mx, my, mz, rot = AsteroidMotion.at(a)
+                local worldPos = Position(bx + a.px + mx, by + a.py + my, bz + a.pz + mz)
                 local t = entity:get(PhysicsComponents.Transform)
-                if t then t:setPos(worldPos) end
+                if t then
+                    t:setPos(worldPos)
+                    t:setRot(rot)
+                end
                 local rbCmp = entity:get(PhysicsComponents.RigidBody)
                 if rbCmp and rbCmp:getRigidBody() then
                     rbCmp:getRigidBody():setPos(worldPos)
-
+                    rbCmp:getRigidBody():setRot(rot)
                 end
             end
         end
@@ -364,10 +381,11 @@ function AsteroidFieldSystem:getSpawnedEntities()
             for idx, entity in pairs(spawned) do
                 local a = asteroids[idx]
                 if a then
+                    local mx, my, mz = AsteroidMotion.offset(a)
                     table.insert(result, {
                         entity = entity,
                         label = "Asteroid " .. idx,
-                        pos = Position(bx + a.px, by + a.py, bz + a.pz),
+                        pos = Position(bx + a.px + mx, by + a.py + my, bz + a.pz + mz),
                         scale = a.scale,
                         -- Which rock of which field it is: what it holds and
                         -- what is left of it are asked of these (AsteroidOre,

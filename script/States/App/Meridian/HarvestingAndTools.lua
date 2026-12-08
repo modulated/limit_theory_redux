@@ -19,6 +19,75 @@ return function(MeridianClass, D)
     local PlayerCargo = D.PlayerCargo
     local PlayerFleet = D.PlayerFleet
     local AbilitySystem = D.AbilitySystem
+    local CameraManager = D.CameraManager
+
+--- How far off the crosshair a point is, as the angle (radians) between the
+--- camera's view and the way to it; nil without a camera.
+---@param p Position
+---@return number|nil
+local function offAim(p)
+    local camEntity = CameraManager:getActiveCameraEntity()
+    local camTransform = camEntity and camEntity:get(PhysicsComponents.Transform)
+    if not camTransform then return nil end
+    local cam = camTransform:getPos()
+    local fwd = CameraManager:getViewRot():getForward()
+    local rx, ry, rz = p.x - cam.x, p.y - cam.y, p.z - cam.z
+    local len = math.sqrt(rx * rx + ry * ry + rz * rz)
+    if len < 1e-6 then return 0 end
+    return math.acos(math.max(-1, math.min(1, (rx * fwd.x + ry * fwd.y + rz * fwd.z) / len)))
+end
+
+-- A rock this close to the crosshair is the one being pointed at
+local AIM_CONE = math.rad(20)
+
+--- The rocks within the laser's reach (spawned asteroid infos), nearest first.
+---@param reachScale number|nil
+---@return table[] { info, d }
+function Meridian:rocksInReach(reachScale)
+    local out = {}
+    local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if not body then return out end
+    local pos = body:getPos()
+    local range = Config.game.mining.playerRange * self:fitStat("scanRange", 1) * (reachScale or 1)
+    for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
+        if info.field and info.asteroid then
+            local d = pos:distance(info.pos)
+            if d <= self:rockRadius(info) + range then out[#out + 1] = { info = info, d = d } end
+        end
+    end
+    table.sort(out, function(a, b) return a.d < b.d end)
+    return out
+end
+
+--- Target the next rock in the laser's reach (Ctrl+Tab), nearest first,
+--- round again after the farthest.
+function Meridian:targetNextRock()
+    if self.docked or not self.npcs or not self.npcs.mining then return end
+    local rocks = {}
+    for _, r in ipairs(self:rocksInReach()) do
+        local rock = self.npcs.mining:trackAsteroid(r.info.field, r.info.asteroid,
+            { x = r.info.pos.x, y = r.info.pos.y, z = r.info.pos.z })
+        if rock.yield >= 1 then rocks[#rocks + 1] = r.info end
+    end
+    if #rocks == 0 then
+        self:notify("No rock with ore left within the laser's reach.", { 0.75, 0.8, 0.85 })
+        return
+    end
+    local current = self.rockTarget and self.rockTarget.entity
+    local nextIdx = 1
+    for i, info in ipairs(rocks) do
+        if current and current:isValid() and info.entity.id == current.id then
+            nextIdx = i % #rocks + 1
+            break
+        end
+    end
+    -- One rock at a time: the last one picked this way goes
+    if current and current:isValid() and current.id ~= rocks[nextIdx].entity.id then
+        self:releaseTarget(current, true)
+    end
+    self:targetRock(rocks[nextIdx].entity)
+end
 
 function Meridian:mineableRock(ignoreLaser, reachScale)
     if self.docked or not self.playerShip or not self.npcs or not self.npcs.mining then return nil end
@@ -27,20 +96,17 @@ function Meridian:mineableRock(ignoreLaser, reachScale)
     local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body then return nil end
-    local pos = body:getPos()
-    local cfg = Config.game.mining
-    local best, bestDist
-    for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
-        if info.field and info.asteroid then
-            -- A better sensor reaches further (Survey Scanner, Ship Sensor)
-            local reach = self:rockRadius(info)
-                + cfg.playerRange * self:fitStat("scanRange", 1) * (reachScale or 1)
-            local d = pos:distance(info.pos)
-            if d <= reach and (not bestDist or d < bestDist) then
-                best, bestDist = info, d
-            end
+    -- In reach (a better sensor reaches further: Survey Scanner, Ship
+    -- Sensor): the one under the crosshair, else the nearest
+    local rocks = self:rocksInReach(reachScale)
+    local best, bestAim
+    for _, r in ipairs(rocks) do
+        local aim = offAim(r.info.pos)
+        if aim and aim <= AIM_CONE and (not bestAim or aim < bestAim) then
+            best, bestAim = r.info, aim
         end
     end
+    best = best or (rocks[1] and rocks[1].info)
     if not best then return nil end
     local rock = self.npcs.mining:trackAsteroid(best.field, best.asteroid,
         { x = best.pos.x, y = best.pos.y, z = best.pos.z })

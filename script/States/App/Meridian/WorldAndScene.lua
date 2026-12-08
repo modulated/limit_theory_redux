@@ -701,6 +701,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
     rb:setMass(hullCfg.mass[hullIdx])
     rb:setDrag(flightCfg.linearDrag, flightCfg.angularDrag)
     rb:setFriction(0)
+    rb:setRestitution(flightCfg.restitution or 0.15)
     rb:setSleepThreshold(0, 0)
 
     if self:isTravelGame() then
@@ -958,6 +959,75 @@ function Meridian:buildPlayerStation(record)
     table.insert(self.labeledEntities, { entity = station, label = record.name, color = { r, g, b }, category = "station" })
     self:buildOutpostDefense(entry)
     return station
+end
+
+------------------------------------------------------------------------------
+-- Bumps: a knock, not a tumble
+------------------------------------------------------------------------------
+
+local ffi = require("ffi")
+
+--- The address of a rigid body, to compare two (cdata of either kind).
+---@param body any
+---@return any
+local function addressOf(body)
+    return body ~= nil and ffi.cast("uintptr_t", body) or nil
+end
+
+--- The player's hull's body, and its spin and velocity before the physics
+--- step (`softenCollisions` compares them after).
+function Meridian:beforeCollisions()
+    local rbCmp = self.playerShip and self.playerShip:isValid() and self.playerShip:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    local pre = self.preStep or {}
+    self.preStep = pre
+    pre.rb = rb
+    if not rb then return end
+    pre.spin = rb:getVelocityA(pre.spin)
+    pre.vel = rb:getVelocity(pre.vel)
+end
+
+--- After the physics step: if the player's hull touched anything, hold the
+--- change the contact made to its spin and speed to a knock
+--- (Config.game.shipFlight.bump*). The hull is light to turn, so an
+--- off-centre contact would otherwise spin it far faster than steering can
+--- bring it back.
+function Meridian:softenCollisions()
+    local pre = self.preStep
+    local rb = pre and pre.rb
+    if not rb or not pre.spin then return end
+    local me = addressOf(rb)
+    local touched = false
+    local collision = Collision()
+    while self.world:getNextCollision(collision) do
+        for _, body in ipairs({ collision.body0, collision.body1 }) do
+            if addressOf(body) == me then
+                touched = true
+            elseif body ~= nil then
+                local parent = body:getParentBody()
+                if parent ~= nil and addressOf(parent) == me then touched = true end
+            end
+        end
+        if touched then break end
+    end
+    if not touched then return end
+
+    local cfg = Config.game.shipFlight
+    --- `before` plus the change, the change no longer than `limit`.
+    local function held(before, after, limit)
+        local dx, dy, dz = after.x - before.x, after.y - before.y, after.z - before.z
+        local len = math.sqrt(dx * dx + dy * dy + dz * dz)
+        if len <= limit or len < 1e-9 then return nil end
+        local k = limit / len
+        return Vec3f(before.x + dx * k, before.y + dy * k, before.z + dz * k)
+    end
+    local spin = held(pre.spin, rb:getVelocityA(), cfg.bumpSpin or 0.35)
+    if spin then rb:setVelocityA(spin) end
+    local v0 = pre.vel
+    local speed0 = math.sqrt(v0.x * v0.x + v0.y * v0.y + v0.z * v0.z)
+    local vel = held(v0, rb:getVelocity(),
+        math.max(cfg.bumpSpeedMin or 0.05, speed0 * (cfg.bumpSpeedShare or 0.6)))
+    if vel then rb:setVelocity(vel) end
 end
 
 end

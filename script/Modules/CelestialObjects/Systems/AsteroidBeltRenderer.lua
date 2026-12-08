@@ -3,6 +3,7 @@ local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFi
 local AsteroidMeshPool  = require("Modules.CelestialObjects.Systems.AsteroidMeshPool")
 local CoreComponents = require("Modules.Core.Components")
 local Pipelines = require("Render.Pipelines")
+local AsteroidMotion = require("Modules.CelestialObjects.Systems.AsteroidMotion")
 
 --- AsteroidBeltRenderer — performant batch renderer for asteroid belts/rings.
 --- Chunked instancing (article-derived): asteroids are partitioned into
@@ -198,32 +199,27 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
     local staticTexData = ffi.new('float[?]', nAst * 16)
     for i = 1, nAst do
         local a = asteroidData[i]
-        local rng = RNG.Create(a.rotSeed)
-        local ax = rng:getUniform() - 0.5
-        local ay = rng:getUniform() - 0.5
-        local az = rng:getUniform() - 0.5
-        local len = math.sqrt(ax * ax + ay * ay + az * az)
-        if len > 0.001 then ax, ay, az = ax / len, ay / len, az / len end
-        local rot = Quat.FromAxisAngle(Vec3f(ax, ay, az), rng:getUniform() * math.pi * 2)
-        local m = Matrix.FromPosRotScale(Vec3f(0, 0, 0), rot, a.scale)
+        local motion = AsteroidMotion.of(a)
+        local m = Matrix.FromPosRotScale(Vec3f(0, 0, 0), motion.rot, a.scale)
         -- Pack 4 texels per asteroid (each RGBA32F texel = 4 floats):
         --   texel 0 = rotScale column 0 (m.m is column-major: m[0..2])
         --   texel 1 = rotScale column 1 (m[4..6])
         --   texel 2 = rotScale column 2 (m[8..10])
         --   texel 3 = world pos xyz + scale
+        -- and in the first three's w: its spin, phase and drift (AsteroidMotion)
         local tbase = (i - 1) * 4 * 4  -- float index of texel (i-1)*4
         staticTexData[tbase + 0] = m.m[0]
         staticTexData[tbase + 1] = m.m[1]
         staticTexData[tbase + 2] = m.m[2]
-        staticTexData[tbase + 3] = 0
+        staticTexData[tbase + 3] = motion.spin
         staticTexData[tbase + 4] = m.m[4]
         staticTexData[tbase + 5] = m.m[5]
         staticTexData[tbase + 6] = m.m[6]
-        staticTexData[tbase + 7] = 0
+        staticTexData[tbase + 7] = motion.phase
         staticTexData[tbase + 8] = m.m[8]
         staticTexData[tbase + 9] = m.m[9]
         staticTexData[tbase + 10] = m.m[10]
-        staticTexData[tbase + 11] = 0
+        staticTexData[tbase + 11] = motion.drift
         staticTexData[tbase + 12] = a.px
         staticTexData[tbase + 13] = a.py
         staticTexData[tbase + 14] = a.pz
@@ -472,6 +468,7 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
             params.originRelEye.x = entPosX - eyeX
             params.originRelEye.y = entPosY - eyeY
             params.originRelEye.z = entPosZ - eyeZ
+            params.time = AsteroidMotion.clock
             for i = 1, #groupOrder do
                 local lod = groupOrder[i]
                 if libphx.InstanceField_GetCount(field, lod) > 0 then

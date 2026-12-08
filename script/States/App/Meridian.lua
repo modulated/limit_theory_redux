@@ -1139,6 +1139,8 @@ function Meridian:onInput(data)
     if GeneralActions.TargetNearest:isPressed() and self:isTravelGame() and not self.docked then
         if Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight) then
             require("Modules.Sensors.SignalTracker"):cycle(self)
+        elseif Input:isDown(Button.KeyboardControlLeft) or Input:isDown(Button.KeyboardControlRight) then
+            self:targetNextRock()
         else
             self:targetNearestHostile()
         end
@@ -1216,7 +1218,7 @@ function Meridian:onStateSim(data)
         Profiler.End()
     end
     Profiler.Begin('Sim.AsteroidFields')
-    AsteroidFieldSystem:updatePositions()
+    AsteroidFieldSystem:updatePositions(dt)
     Profiler.End()
     Profiler.Begin('Sim.GravityWells')
     GravityWellSystem:update(dt, self.playerShip)
@@ -1325,7 +1327,9 @@ function Meridian:onStateSim(data)
     self.weaponCombat:preUpdate(dt)
     Profiler.End()
     Profiler.Begin('Sim.Physics')
+    self:beforeCollisions()
     self.world:update(dt)
+    self:softenCollisions()
     Profiler.End()
     self:updateJumps(dt)
     if self.jump then return end -- the scene (and the scenario) just went

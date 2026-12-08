@@ -95,10 +95,11 @@ local GeneralActions = {
         },
     }),
 
-    --- Lock the nearest hostile ship; again, the next nearest.
+    --- Lock the nearest hostile ship; again, the next nearest. (Shift: the
+    --- next signal; Ctrl: the next rock in the mining laser's reach.)
     ---@type ActionBinding
     TargetNearest = ActionBinding({
-        label = "Target nearest hostile (again: next); with Shift: select the next signal", group = "Flight",
+        label = "Target nearest hostile (again: next); Shift: next signal; Ctrl: next rock in mining reach", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardTab) },
     }),
 

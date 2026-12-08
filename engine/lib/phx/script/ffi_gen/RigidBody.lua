@@ -42,6 +42,7 @@ function Loader.defineType()
             Matrix*          RigidBody_GetToLocalMatrix                  (RigidBody const*, Position const* cameraPos);
             void             RigidBody_GetToLocalMatrixInto              (RigidBody const*, Position const* cameraPos, Matrix* out);
             void             RigidBody_GetVelocity                       (RigidBody const*, Vec3f* out);
+            void             RigidBody_SetVelocity                       (RigidBody*, Vec3f const* velocity);
             void             RigidBody_GetVelocityA                      (RigidBody const*, Vec3f* out);
             void             RigidBody_SetVelocityA                      (RigidBody*, Vec3f const* velocity);
             void             RigidBody_SetCollidable                     (RigidBody*, bool collidable);
@@ -132,6 +133,7 @@ function Loader.defineType()
                 end,
                 getToLocalMatrixInto        = libphx.RigidBody_GetToLocalMatrixInto,
                 getVelocity                 = libphx.RigidBody_GetVelocity,
+                setVelocity                 = libphx.RigidBody_SetVelocity,
                 getVelocityA                = libphx.RigidBody_GetVelocityA,
                 setVelocityA                = libphx.RigidBody_SetVelocityA,
                 setCollidable               = libphx.RigidBody_SetCollidable,

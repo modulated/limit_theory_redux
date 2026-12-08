@@ -112,6 +112,18 @@ Config.game = {
             maxTurnAccel   = 8.0,
             rollRateShare  = 0.6,
 
+            -- Bumps (Meridian:softenCollisions): the hull is light to turn,
+            -- so a contact off its centre would set it spinning far faster
+            -- than it can steer out of. A step in contact may change its
+            -- turn rate by at most `bumpSpin` rad/s, and its speed by at
+            -- most `bumpSpeedShare` of what it was (or `bumpSpeedMin`
+            -- game units/s, if more): a knock, not a tumble. Hulls bounce
+            -- off with `restitution` of their closing speed.
+            bumpSpin       = 0.35,
+            bumpSpeedShare = 0.6,
+            bumpSpeedMin   = 0.05,
+            restitution    = 0.15,
+
             -- How the mouse steers (chase and first person).
             --   "virtual": a virtual joystick. Moving the mouse moves a stick
             --     (shown on the HUD); how far it is from the centre is the
@@ -358,7 +370,7 @@ Config.game = {
         -- Fallback cut-time multipliers (authoritative values live in res/data/ores.toml [cut_time])
         rarity = { common = 1.0, uncommon = 1.3, rare = 2.2, exotic = 4.5 },
         sellTime        = 8.0,   -- seconds docked to sell the hold
-        playerRange     = 1.8,   -- how close the player's ship mines a rock from (beyond its surface)
+        playerRange     = 5.0,   -- how far off a rock's surface the mining laser reaches (x scanRange)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
         playerScanInterval = 0.3, -- seconds between looks for a rock in reach
