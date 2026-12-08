@@ -98,8 +98,7 @@ function StationTabs.bounties(_station, W, H)
     Gui:setPadding(px(16), px(12))
     Gui:setSpacing(px(8))
     if #contracts == 0 then
-        StationFrame.para(halfW - 32, "None. Take one from the board: its target is tracked in gold on the HUD and the maps. "
-            .. "A kill gives a voucher; cash it at any station that is not a pirate's.", 13, C.DIM)
+        StationFrame.para(halfW - 32, "None.", 13, C.DIM)
     end
     for _, c in ipairs(contracts) do
         local tc = tierColor(c.tier)
@@ -224,9 +223,6 @@ function StationTabs.bounties(_station, W, H)
         or string.format("%d%% chance of a Mk II fitting", math.floor(prize * 100)), C.TEXT)
     Gui:endContainer()
     rule()
-    StationFrame.para(detailW - 48, "Its voucher is lost if your ship is. Hurt, it may run through a gate: follow it, "
-        .. "you get more time. Out of range, or if it kills you, it comes back a tier harder. Let it go and the contract "
-        .. "just lapses. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
 
     local hasWeapons = g.playerBattery ~= nil
     local ship = g.playerShip

@@ -39,6 +39,9 @@ local TIPS = {
     "Outposts can be guarded by drones or hired mercenaries.",
     "Escape closes what is open first; pressed again, it opens the menu.",
     "A bigger ship holds more targets, and its guns spread over them.",
+    "Bounty vouchers are lost with your ship. Cash them in at any lawful station.",
+    "A wounded bounty target may flee through a gate. Follow it and you get more time.",
+    "Cloaking hides contraband from security scans.",
 }
 
 --- A small fixed starfield: { x, y (-1..1 about the centre), b (brightness), s (speed) }.
