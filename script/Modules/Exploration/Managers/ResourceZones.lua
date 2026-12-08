@@ -664,14 +664,8 @@ end
 
 function ResourceZones:restore(data)
     self.persisted = {}
-    if type(data) ~= "table" then return end
     for k, v in pairs(data) do
-        if type(v) == "table" then
-            self.persisted[k] = {
-                discovered = v.discovered == true,
-                remaining = v.remaining,
-            }
-        end
+        self.persisted[k] = { discovered = v.discovered, remaining = v.remaining }
     end
 end
 

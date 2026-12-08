@@ -501,9 +501,9 @@ function GalaxyEconomy:snapshot()
 end
 
 --- From a save.
----@param state table|nil
+---@param state table
 function GalaxyEconomy:restoreState(state)
-    self.stations = (state and state.stations) or {}
+    self.stations = state.stations
     self.timer = 0
 end
 

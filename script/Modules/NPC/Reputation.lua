@@ -14,8 +14,7 @@ local Factions = require("Modules.NPC.Factions")
 --- hostile.
 ---
 --- Standings are kept per faction: each realm and clan has its own. One
---- with no standing yet starts at its kind's (Config.game.reputation.initial,
---- or an older save's standing with the kind).
+--- with no standing yet starts at its kind's (Config.game.reputation.initial).
 ---
 --- One standing table per game: `reset` on a new game.
 ---@class Reputation

@@ -88,21 +88,4 @@ function StolenGoods.scan(hold, now, hidden)
     return found, concealed
 end
 
-------------------------------------------------------------------------------
--- Saving: hot lots go with their stores (SaveGame's stockOut). An older
--- save kept them in one list, for the hold: they are put back there.
-
-function StolenGoods:reset() end
-
-function StolenGoods:snapshot() return nil end
-
-function StolenGoods:restore(state)
-    if not state or not state.lots then return end
-    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
-    for _, lot in ipairs(state.lots) do
-        local id, units, cools = tonumber(lot.item), tonumber(lot.units), tonumber(lot.cools)
-        if id and units and cools then hold:addHot(math.floor(id), math.floor(units), cools) end
-    end
-end
-
 return StolenGoods

@@ -591,25 +591,17 @@ function PlayerForces:snapshot()
     return { units = units, nextId = self.nextId, paidUntil = self.paidUntil, owed = self.owed }
 end
 
----@param saved table|nil
+---@param saved table
 function PlayerForces:restore(saved)
     self:reset()
-    if not saved then return end
-    for _, unit in ipairs(saved.units or {}) do
-        if PlayerForces.isValidKind(unit.kind) then
-            if not PlayerForces.validOrder(unit.kind, unit.order) then
-                unit.order = PlayerForces.defaultOrder(unit.kind)
-            end
-            unit.earned = unit.earned or 0
-            unit.delivered = unit.delivered or 0
-            unit.cycles = unit.cycles or 0
-            unit.lastTick = unit.lastTick or 0
-            self.units[unit.id] = unit
-        end
+    for _, unit in ipairs(saved.units) do
+        assert(PlayerForces.isValidKind(unit.kind), "a saved unit of an unknown kind: " .. tostring(unit.kind))
+        assert(PlayerForces.validOrder(unit.kind, unit.order), "a saved unit with an unknown order: " .. tostring(unit.order))
+        self.units[unit.id] = unit
     end
-    self.nextId = math.max(saved.nextId or 1, 1)
-    self.paidUntil = saved.paidUntil or 0
-    self.owed = saved.owed or 0
+    self.nextId = saved.nextId
+    self.paidUntil = saved.paidUntil
+    self.owed = saved.owed
 end
 
 return PlayerForces

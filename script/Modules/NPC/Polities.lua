@@ -269,14 +269,12 @@ function Polities:generate(galaxy, seed, homeLevel, currentId)
 
     -- A save's holds over the generated ones
     if pending then
-        self.clock = pending.clock or 0
-        self.rounds = pending.rounds or 0
-        for _, s in ipairs(pending.systems or {}) do
-            local id = tonumber(s.id)
-            if id and self.hold[id] and self.byId[s.owner] then
-                self.hold[id] = { owner = s.owner, control = clamp01(tonumber(s.control) or 0.5),
-                    since = tonumber(s.since) }
-            end
+        self.clock = pending.clock
+        self.rounds = pending.rounds
+        for _, s in ipairs(pending.systems) do
+            assert(self.hold[s.id] and self.byId[s.owner],
+                string.format("the save's hold of system %s by %s does not fit this galaxy", tostring(s.id), tostring(s.owner)))
+            self.hold[s.id] = { owner = s.owner, control = s.control, since = s.since }
         end
     end
     self:applyHostility()
@@ -650,7 +648,7 @@ function Polities:snapshot()
 end
 
 --- Kept until the galaxy is generated (`generate` puts it back).
----@param state table|nil
+---@param state table
 function Polities:restore(state)
     self.pending = state
 end

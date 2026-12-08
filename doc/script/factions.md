@@ -28,8 +28,7 @@ clan), `trader` or `player` (`Factions.kind`).
   to the clan.
 - The player's standing is kept per faction. Shooting one realm's navy does
   not anger another realm. A faction with no standing yet starts from its
-  kind's (`Config.game.reputation.initial`, or an older save's standing with
-  the kind).
+  kind's (`Config.game.reputation.initial`).
 - Before there is a galaxy (the test scenarios), the kind names stand in as
   factions.
 
@@ -127,7 +126,6 @@ Each line has one gun, a base weapon reworked in
 ## Saves
 
 A save keeps each system's owner and control, the round count, and the
-player's merit and the gear handed over with each faction. The
-names and colours are generated again from the seed. An older save keeps
-its team standings, which become the starting standing with every realm
-or clan.
+player's merit and the gear handed over with each faction. The names,
+colours and gear lines are generated again from the seed. Saves from
+another schema are refused (`SaveGame.SCHEMA`); there are no upgrades.

@@ -994,17 +994,14 @@ end
 
 function SalvageSites:restore(data)
     self.persisted = {}
-    if type(data) ~= "table" then return end
     for k, v in pairs(data) do
-        if type(v) == "table" then
-            self.persisted[k] = {
-                discovered = v.discovered == true,
-                cleared = v.cleared == true,
-                guardsSpawned = v.guardsSpawned == true,
-                hulkCharges = v.hulkCharges or {},
-                openedCaches = v.openedCaches or {},
-            }
-        end
+        self.persisted[k] = {
+            discovered = v.discovered,
+            cleared = v.cleared,
+            guardsSpawned = v.guardsSpawned,
+            hulkCharges = v.hulkCharges,
+            openedCaches = v.openedCaches,
+        }
     end
 end
 

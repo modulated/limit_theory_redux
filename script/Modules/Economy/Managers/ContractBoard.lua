@@ -676,10 +676,9 @@ end
 
 function ContractBoard:restore(state)
     self:reset()
-    if not state then return end
-    self.nextId = tonumber(state.nextId) or 1
-    self.completed = tonumber(state.completed) or 0
-    for _, k in ipairs(state.contracts or {}) do
+    self.nextId = state.nextId
+    self.completed = state.completed
+    for _, k in ipairs(state.contracts) do
         self.contracts[#self.contracts + 1] = {
             id = tonumber(k.id), kind = k.kind, itemId = tonumber(k.itemId), units = tonumber(k.units),
             reward = tonumber(k.reward), collateral = tonumber(k.collateral), expiresAt = tonumber(k.expiresAt),
