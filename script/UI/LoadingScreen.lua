@@ -1,4 +1,5 @@
 local DrawEx = require("UI.DrawEx")
+local OrbitSpinner = require("UI.OrbitSpinner")
 
 --- The loading screens: starting a new game, loading a save, jumping between
 --- systems.
@@ -15,8 +16,9 @@ local DrawEx = require("UI.DrawEx")
 --- on within a long one, never standing still; done, it fills and fades.
 ---
 --- What it shows: a starfield (streaking outward, a jump's warp, when
---- jumping), the title and a subtitle in the destination's colour, a turning
---- spinner, a progress bar with what is being done, and a tip.
+--- jumping), the title and a subtitle in the destination's colour, the orbit
+--- spinner (UI/OrbitSpinner.lua, the busy cursor), a progress bar with what
+--- is being done, and a tip.
 local LoadingScreen = {
     current = nil, -- { kind, title, subtitle, color, minTime, shown, finished }
 }
@@ -224,15 +226,8 @@ function LoadingScreen.draw()
         DrawEx.TextAlpha(FONT, c.subtitle, 18, 0, cy - 28, w, 26, col[1], col[2], col[3], alpha, 0.5, 0.5)
     end
 
-    -- The spinner: dots round a circle, the lit one going round
-    local sx, sy, sr = cx, cy + 30, 13
-    for i = 0, 11 do
-        local a = i / 12 * math.pi * 2 - math.pi / 2
-        local phase = (t * 1.6 - i / 12) % 1
-        local lit = math.max(0.15, 1 - phase * 1.6)
-        DrawEx.SimpleRect(sx + math.cos(a) * sr - 2, sy + math.sin(a) * sr - 2, 4, 4,
-            Color(col[1], col[2], col[3], lit * alpha))
-    end
+    -- The spinner: the busy cursor's orbit (the moon rises, then circles)
+    OrbitSpinner.draw(cx, cy + 30, 52, t, alpha)
 
     -- Progress: toward the stage reached (`stage`/`tick`), creeping smoothly
     -- within long stages, with clamped visual dt so the bar never teleports.
