@@ -271,6 +271,53 @@ Config.game = {
                      hostileTo = { player = true, security = true, trader = true } },
     },
 
+    -- The galaxy's realms and pirate clans (Modules/NPC/Polities.lua), their
+    -- names procedural (Modules/NPC/FactionNames.lua). Realms hold
+    -- constellations round their capitals, clans the fringes; each system's
+    -- hostility follows from who holds it and how firmly (control 0..1).
+    polities = {
+        realms = { perSystems = 5, min = 2, max = 3 }, -- one per this many systems
+        clans  = { perSystems = 6, min = 2, max = 3 },
+        lawfulShare = 0.65,           -- of the systems, held by realms at the start
+        control = {
+            capital = 1.0,
+            jitter = 0.05,
+            borderPenalty = 0.08,     -- per clan system next door
+            clan = { 0.55, 0.85 },
+        },
+        -- Control to hostility: a realm's system is Secure from `secureFrom`,
+        -- Guarded from `guardedFrom`, else Contested; a clan's is Lawless
+        -- from `lawlessFrom`, else Contested
+        levels = { secureFrom = 0.8, guardedFrom = 0.45, lawlessFrom = 0.45 },
+        -- The border war, a round every `tick` seconds (the system being
+        -- played sits out; it is decided when the player leaves). Tuned with
+        -- a headless run over random galaxies: about one system changes
+        -- hands per hour, realms holding about two thirds.
+        tick = 720,
+        regen = 0.3,                  -- toward the owner's target, per round
+        realmTarget = { perJump = 0.12, min = 0.55 }, -- 1 at the capital, less per jump from it
+        clanTarget = 0.8,
+        raid = 0.08,                  -- a realm system loses, per clan system's control next door
+        patrol = 0.045,               -- a clan system loses, per realm system's control next door
+        support = 0.02,               -- a realm system gains, per realm system's control next door
+        noise = 0.06,
+        -- Each round, each clan may raid a realm system next to one of its
+        -- own, each realm purge a clan system next to one of its own: a
+        -- hit to its control (times 0.5..1 by the striker's own control),
+        -- `focus` of the time on the weakest there (a campaign follows through)
+        raids  = { chance = 0.55, hit = { 0.25, 0.45 }, focus = 0.5 },
+        purges = { chance = 0.3, hit = { 0.25, 0.4 }, focus = 0.5 },
+        flipBelow = 0.12,             -- control under which a system changes hands
+        flipTo = 0.5,                 -- the new owner's control
+        grace = 2,                    -- rounds a system just taken is left alone
+        capitalFloor = 0.5,
+        minClanSystems = 1,           -- below this, a clan rises in the weakest realm system
+        -- The player's doings, in the system being played
+        killShift = 0.012,            -- a pirate destroyed: toward the realm
+        securityKillShift = 0.02,     -- a security ship destroyed: toward the clans
+        hideoutShift = 0.1,           -- a hideout found out
+    },
+
     -- The player's standing with each faction (Modules/NPC/Reputation.lua),
     -- on Legacy's disposition scale (dispoMin..dispoMax, thresholds below).
     reputation = {
@@ -285,9 +332,8 @@ Config.game = {
 
     -- How dangerous each star system is (galaxy map colour, arrival banner,
     -- and which NPCs it has: ships per role of Config.game.npc.roles; escorts
-    -- come with the ships they guard). The first system is `homeLevel`; the
-    -- others are picked by weight, with the weights moving toward the
-    -- dangerous end with jumps from home (`distanceBias` per jump).
+    -- come with the ships they guard). Which level a system is follows from
+    -- who holds it (`polities` above).
     -- Security / hostility tiers and NPC ship roles (res/data/npcs.toml)
     hostility = npcsData.hostility,
     npc       = npcsData.npc,
@@ -456,6 +502,20 @@ Config.game = {
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
         fittings       = { "Smuggler's Hold", "Smuggler's Hold, Large" },
         bribeFactor    = 2.0,
+        -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
+        -- (analysed) within `analyseRange` gives itself away if it is the
+        -- hideout. A lead marks where it is, roughly: the uncertainty is a
+        -- share of the distance from where the lead came -- a pirate's home
+        -- vector read by analysing it (`vectorShare`), a nav log from a
+        -- pirate the player killed (`navLogShare`, `navLogChance` of the
+        -- time), a tip bought at a lawful station's bounty board
+        -- (`tipPrice` credits, `tipShare`).
+        analyseRange   = 2000,
+        vectorShare    = 0.25,
+        navLogChance   = 0.35,
+        navLogShare    = 0.1,
+        tipPrice       = 1500,
+        tipShare       = 0.3,
         -- `procure`: the parts of the pirate ships the hideout is rebuilding
         -- (gun-running), else what its lines are short of
         weights        = { raid = 3, hit = 2, smuggle = 3, procure = 2 },
@@ -816,9 +876,15 @@ Config.game = {
     -- mining, running hard; a pirate lying in wait among the rocks is quiet)
     -- scales all three: it is identified within range x (0.6 + 0.8 x loud),
     -- shows as a signature at all within detectRange x (0.25 + loud), and is
-    -- placed off by noiseShare x (1.5 - loud) of the distance. The fit's
+    -- uncertain by noiseShare x (1.5 - loud) of the distance. The fit's
     -- scanRange widens both ranges, signatureRange the second,
     -- signatureAccuracy divides the error.
+    --
+    -- A signal stays put where the sensors place it (Modules/Sensors/
+    -- SignalTracker.lua): the truth is somewhere in a sphere round the
+    -- estimate, and scans and pulses shrink it. Passive listening only
+    -- charts what is close (`scan.passiveShare` of the identify range);
+    -- further out, a signal is charted by scanning it.
     --
     -- To scale: 1 AU is about 15 million game units, so these are a planet's
     -- neighbourhood (identify, ~1M km) and a good part of the system (detect,
@@ -832,6 +898,95 @@ Config.game = {
         markers     = 6,   -- signatures marked at the screen's edge, nearest first
         -- Loudness under each threshold reads as this word
         strength    = { { 0.25, "Faint" }, { 0.5, "Moderate" }, { 0.8, "Strong" }, { 9, "Loud" } },
+        -- The scan (G): on the selected signal, or the locked target. Its
+        -- reach is `reach` x the thing's identify range; its strength there
+        -- is reach / distance (at most `maxStrength`, nothing below
+        -- `minStrength`). It first locates the signal (the uncertainty
+        -- shrinks by e^-(locateRate x strength) a second, down to
+        -- `locatedShare` of the distance, at least `locatedFloor`), then
+        -- identifies it (`identifyTime` seconds at strength 1, by kind).
+        -- Scanned again within `analyseReach` x the identify range, it is
+        -- analysed (`analyseTime`): extra readings. A hostile ship scanned
+        -- for `noticeAfter` seconds notices (Config.game.sensors.pulse.quiet).
+        scan = {
+            passiveShare = 0.25,
+            reach        = 4.0,
+            minStrength  = 0.15,
+            maxStrength  = 3.0,
+            locateRate   = 0.6,
+            locatedShare = 0.02,
+            locatedFloor = 500,
+            identifyTime = { ship = 3, anomaly = 6, salvage = 5, zone = 5, station = 4 },
+            analyseReach = 1.5,
+            analyseTime  = { ship = 4, anomaly = 8, salvage = 6, zone = 6, station = 6 },
+            noticeAfter  = 1.5,
+        },
+        -- The pulse (Z): every signal heard is narrowed to `single` of its
+        -- uncertainty; one pulsed again from somewhere else within
+        -- `fixWindow` seconds is triangulated, down to `best` of it once the
+        -- two bearings are `goodAngle` degrees apart. Every `cooldown`
+        -- seconds at most. Hostile ships within `heardRange` hear it and go
+        -- quiet (`quiet.loudness` less for `quiet.time` seconds); within
+        -- `attackRange` x their own detect range they come for the player.
+        pulse = {
+            cooldown    = 8,
+            single      = 0.6,
+            best        = 0.12,
+            goodAngle   = 20,
+            fixWindow   = 240,
+            heardRange  = 6.0e5,
+            attackRange = 2,
+            quiet       = { loudness = 0.3, time = 60 },
+        },
+        -- Approach (the overview's, on a signal) flies to the estimate, aimed
+        -- afresh every `reaim` seconds, and stops `arrival` x the
+        -- uncertainty short of it.
+        approach = { reaim = 1.5, arrival = 0.3 },
+        -- Bounty targets beyond sensor range are not tracked live: the
+        -- contract has a last sighting, reported when the target passes
+        -- within `stationRange` of a lawful station or `patrolRange` of a
+        -- security ship, or is loud (`loudAbove`, firing), checked every
+        -- `interval` seconds. The search area round it is `base` plus
+        -- `drift` a second of its age, at most `max`. A new contract's
+        -- first sighting is `initialAge` seconds old.
+        leads = {
+            interval     = 20,
+            stationRange = 3.0e4,
+            patrolRange  = 2.0e4,
+            loudAbove    = 0.75,
+            base         = 5.0e4,
+            drift        = 60,
+            max          = 6.0e5,
+            initialAge   = 120,
+        },
+        -- Ion trails: pirates hauling plunder home and pirate merchants leave
+        -- a trail, a crumb every `drop` seconds that lasts `life` seconds,
+        -- seen within `detectRange` (x scanRange). The first one the player
+        -- comes within `noticeRange` of is announced (again after `renotify`).
+        trails = {
+            drop        = 8,
+            life        = 900,
+            detectRange = 3.0e5,
+            noticeRange = 6.0e4,
+            renotify    = 180,
+        },
+    },
+
+    -- Unstable anomalies (Modules/Exploration/Managers/UnstableAnomalies.lua).
+    -- Each one's signal swells and fades: loud for about `loudShare` of a
+    -- cycle `period` seconds long (plus up to `periodSpread`), at
+    -- `quietLoudness` the rest of the time. It is heard further, scanned
+    -- faster and pulsed better while loud. Going through one with less
+    -- than `riskBelow` seconds left risks a rough transit, at most
+    -- `maxRisk` of the time, that takes `damage` of the hull.
+    anomalies = {
+        period        = 70,
+        periodSpread  = 50,
+        loudShare     = 0.4,
+        quietLoudness = 0.12,
+        riskBelow     = 900,
+        maxRisk       = 0.6,
+        damage        = 0.3,
     },
 
     -- Testing aids. revealShips: every NPC ship is identified whatever the

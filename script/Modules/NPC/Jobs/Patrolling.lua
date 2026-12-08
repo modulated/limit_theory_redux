@@ -5,6 +5,7 @@ local Actions = require("Modules.NPC.Actions")
 --- stations and gates; attack any hostile seen on the way. The job ends
 --- after its round, and Think gives the pilot its next one.
 ---@class NpcPatrolling: NpcAction
+---@field nodes NpcPoint[]
 local Patrolling = Subclass("NpcPatrolling", Action, function(self, nodes)
     self.nodes = nodes -- positions {x, y, z}
 end)

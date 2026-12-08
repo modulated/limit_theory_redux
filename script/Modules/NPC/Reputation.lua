@@ -13,6 +13,10 @@ local Factions = require("Modules.NPC.Factions")
 --- factions that are its enemies. Docking needs a standing that isn't
 --- hostile.
 ---
+--- Standings are kept per faction: each realm and clan has its own. One
+--- with no standing yet starts at its kind's (Config.game.reputation.initial,
+--- or an older save's standing with the kind).
+---
 --- One standing table per game: `reset` on a new game.
 ---@class Reputation
 local Reputation = {
@@ -31,7 +35,7 @@ end
 ---@param faction string
 ---@return number standing -1..1
 function Reputation:get(faction)
-    return self.standing[faction] or Config.game.dispoNeutral
+    return self.standing[faction] or self.standing[Factions.kind(faction)] or Config.game.dispoNeutral
 end
 
 ---@param faction string
@@ -75,14 +79,17 @@ function Reputation:modify(faction, amount)
 end
 
 --- The player destroyed a ship of `faction`: that faction likes the player
---- less, its enemies more.
+--- less; its enemies in this system (the realm and the clan here, the
+--- guild) like the player more.
 ---@param faction string
 function Reputation:playerDestroyed(faction)
     local cfg = Config.game.reputation
     self:modify(faction, -cfg.killPenalty)
-    for other, relation in pairs(Config.game.factions) do
-        if other ~= faction and other ~= Factions.Player and relation.hostileTo
-            and relation.hostileTo[faction] then
+    local seen = { [faction] = true, [Factions.Player] = true }
+    for _, kind in ipairs({ Factions.Security, Factions.Pirate, Factions.Trader }) do
+        local other = Factions.here(kind)
+        if not seen[other] and Factions.isHostile(other, faction) then
+            seen[other] = true
             self:modify(other, cfg.enemyKillBonus)
         end
     end

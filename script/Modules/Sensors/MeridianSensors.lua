@@ -18,6 +18,7 @@ local ShipFlightSystem    = require("Modules.Constructs.Systems.ShipFlightSystem
 local Factions            = require("Modules.NPC.Factions")
 local SalvageSites        = require("Modules.Exploration.Managers.SalvageSites")
 local UnstableAnomalies   = require("Modules.Exploration.Managers.UnstableAnomalies")
+local SignalTracker       = require("Modules.Sensors.SignalTracker")
 local Sfx                 = require("Shared.Audio.Sfx")
 
 local MeridianSensors = {
@@ -296,8 +297,8 @@ local function syncSignatures(game)
         local ent = entry.entity
         if ent and ent:isValid() then
             local name = entry.label or "Unstable Anomaly"
-            ensureSignature(ent, {
-                kind = "wreck",
+            local obj = ensureSignature(ent, {
+                kind = "anomaly",
                 label = name,
                 name = name,
                 mw = 0,
@@ -306,6 +307,13 @@ local function syncSignatures(game)
                 standing = "neutral",
                 contents = { "anomaly: Unstable Spatial Rift" },
             })
+            -- Its emissions swell and fade
+            if obj then
+                local loud = entry.loudness or 1
+                obj.fixedEm = 45 * loud
+                obj.fixedHeat = 12 * loud
+                obj.label, obj.name = name, name
+            end
         end
     end
 end
@@ -362,22 +370,29 @@ function MeridianSensors:handleInput(game, dt)
     end
 
     local sensor = game.playerShip:get(SensorComponents.Sensor)
-    if not sensor then return end
 
     if GeneralActions.SensorPulse:isPressed() then
-        sensor:requestPulse()
-        if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
-        -- Active pulse briefly breaks stealth emission discipline
-        if self.pulseToastCooldown <= 0 then
+        local fired, msg = SignalTracker:pulse(game)
+        if fired then
+            if sensor then sensor:requestPulse() end
+            if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+            -- Active pulse briefly breaks stealth emission discipline
+            if game.cloak and game.cloak.active then msg = msg .. " Cloak given away for a moment." end
+            game:notify(msg, { 1.0, 0.85, 0.40 })
+        elseif self.pulseToastCooldown <= 0 then
             self.pulseToastCooldown = 2.5
-            if game.cloak and game.cloak.active then
-                game:notify("Active sensor pulse emitted - signature briefly spiked.", { 1.0, 0.85, 0.40 })
-            end
+            game:notify(msg, { 0.75, 0.8, 0.85 })
         end
     end
 
-    local scanning = GeneralActions.SensorScan:isDown() and sensor:getTarget() ~= nil
-    sensor:setScanning(scanning)
+    -- G starts the scan and stops it; it also stops by itself at each step
+    if GeneralActions.SensorScan:isPressed() then
+        SignalTracker:toggleScan(game)
+        if Sfx and Sfx.play then Sfx.play("ui_click", 0.45) end
+    end
+    -- The sensor model's beam (heat, being heard, the echo meter) is on
+    -- while the locked target is scanned
+    if sensor then sensor:setScanning(SignalTracker.scanning and sensor:getTarget() ~= nil) end
 end
 
 --- Step the live sensor simulation and feed Meridian's tactical SensorHud.
@@ -430,6 +445,9 @@ function MeridianSensors:update(game, dt)
 
     if cloaked then
         dials.ownMw = base.ownMw * 0.08
+    elseif SignalTracker.scanning then
+        -- An active beam is loud
+        dials.ownMw = base.ownMw * 3.5
     elseif driveState == "active" or driveState == "charging" then
         dials.ownMw = base.ownMw * 4.5
     elseif firing then

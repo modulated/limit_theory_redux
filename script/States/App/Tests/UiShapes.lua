@@ -1,6 +1,7 @@
 --- Deterministic UI coverage: every `DrawEx` shape, both text blends, nested
 --- clipping and alpha, and an icon. Used to compare UI output across renderer
 --- changes (capture with MERIDIAN_CAPTURE).
+---@class UiShapesState : Application
 local Test = require('States.Application')
 local DrawEx = require('UI.DrawEx')
 

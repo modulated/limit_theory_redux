@@ -86,11 +86,11 @@ end
 ---@field mountIds string[]
 ---@field mountCount integer
 ---@field weapon WeaponDefinition|nil
----@field aiWeaponCombatRole any
+---@field aiWeaponCombatRole string|nil a Weapon.CombatRole
 ---@field aiConfig table|nil
 ---@field aiTargetRotationInterval number|nil
 ---@field targetPointOptions table
----@field losObstacles table[]
+---@field losObstacles LineOfSightObstacle[]
 ---@field world Physics|nil set by WeaponCombatSystem:addBattery
 ---@field capacitorOwnerKey string|nil unique per battery, set by WeaponCombatSystem:addBattery
 ---@field projectiles table[]
@@ -105,7 +105,7 @@ end
 ---@field longestRange number
 ---@field engagementRange number
 ---@field manualTrigger boolean
----@field weaponRoleByMount table<string, any>
+---@field weaponRoleByMount table<string, string> mount id -> its weapon's Weapon.CombatRole
 ---@overload fun(construction: ArmedShipConstruction, options: WeaponBatteryOptions|nil): WeaponBattery
 local WeaponBattery = Class("WeaponBattery", function(self, construction, options)
     ---@cast self WeaponBattery

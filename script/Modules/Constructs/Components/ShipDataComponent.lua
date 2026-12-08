@@ -2,27 +2,24 @@ local Component = require("Core.ECS.Component")
 
 ---@class ShipDataComponent: Component
 ---@field _shipType ShipType
----@field _hull any
----@field _res any
+---@field _hull integer|nil hull variant the mesh was made from
 ---@field _variant string|nil
 ---@field _class string|nil
 ---@field _generatedMesh Mesh|nil
 ---@field _generatedMountSockets table[]
 ---@field _generatedEngines table[]
 ---@field _generationMetadata table|nil
----@overload fun(self: ShipDataComponent, shipType: ShipType, hull: any, res: any): ShipDataComponent subclass internal
----@overload fun(shipType: ShipType, hull: any, res: any): ShipDataComponent subclass external
+---@overload fun(self: ShipDataComponent, shipType: ShipType, hull: integer|nil): ShipDataComponent subclass internal
+---@overload fun(shipType: ShipType, hull: integer|nil): ShipDataComponent subclass external
 local ShipDataComponent = Subclass("ShipDataComponent", Component, function(
     self,
     shipType,
-    hull,
-    res
+    hull
 )
     self:setComponentName("ShipDataComponent")
 
     self._shipType = shipType -- Fighter, Capital, Basic, etc.
     self._hull = hull         -- Hull data used for generation
-    self._res = res           -- Resolution data used for generation
     self._variant = nil       -- Optional subtype (Surreal, Standard)
     self._class = nil         -- Ship class (e.g., "Interceptor")
     self._generatedMesh = nil -- Generated hull geometry in local coordinates
@@ -36,7 +33,6 @@ end)
 -- GETTERS
 function ShipDataComponent:getShipType() return self._shipType end
 function ShipDataComponent:getHull() return self._hull end
-function ShipDataComponent:getRes() return self._res end
 function ShipDataComponent:getVariant() return self._variant end
 function ShipDataComponent:getClass() return self._class end
 function ShipDataComponent:getGeneratedMesh() return self._generatedMesh end
@@ -47,7 +43,6 @@ function ShipDataComponent:getGeneratedEngines() return self._generatedEngines e
 -- SETTERS
 function ShipDataComponent:setShipType(v) self._shipType = v end
 function ShipDataComponent:setHull(v) self._hull = v end
-function ShipDataComponent:setRes(v) self._res = v end
 function ShipDataComponent:setVariant(v) self._variant = v end
 function ShipDataComponent:setClass(v) self._class = v end
 function ShipDataComponent:setGeneratedMesh(v) self._generatedMesh = v end

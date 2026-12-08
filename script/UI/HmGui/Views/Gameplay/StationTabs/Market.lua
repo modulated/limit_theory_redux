@@ -175,7 +175,7 @@ local function historyPanel(_station, item, W, H)
         or "Point at the chart to read a price. Mid price between the best bid and ask, a sample a minute.",
         F.BODY, 12, value and C.TEXT or C.DIM)
     if #events > 0 then
-        txt("WHAT IS MOVING IT", F.BODY_SEMI, 12, C.DIM)
+        txt("MARKET EVENTS", F.BODY_SEMI, 12, C.DIM)
         for _, e in ipairs(events) do
             local now = g.simTime or 0
             local w = MarketEvents.weight(e, now)

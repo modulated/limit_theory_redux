@@ -31,7 +31,7 @@ local function contractWhere(g, k)
     if k.kind == "escort" then
         local r = k.record
         local c = r and r.convoy
-        if c and c.ambushed then return "Under attack!", C.AMBER end
+        if c and c.ambushed then return "Under attack", C.AMBER end
         if c and c.hold then return "Waiting for you to escort it", C.SUB end
         return "Under way to " .. ((k.escortTo and k.escortTo.label) or "?"), C.SUB
     end
@@ -123,8 +123,7 @@ function StationTabs.contracts(_station, W, H)
     if #contracts == 0 then
         Gui:beginStackContainer()
         Gui:setPadding(px(16), px(12))
-        StationFrame.para(leftW - 32, "None. Take one from the requests above. Where to hand it in shows on the HUD "
-            .. "and in this list; goods count from your hold and your hangar at that station.", 13, C.DIM)
+        StationFrame.para(leftW - 32, "None.", 13, C.DIM)
         Gui:endContainer()
     end
     for i = mf, ml do
@@ -201,12 +200,9 @@ function StationTabs.contracts(_station, W, H)
     local item = o.itemId and Items:getDefinition(o.itemId)
     pair("FROM", o.issuerLabel or "-")
     pair("TIME", clock(o.duration))
-    local note
     if ContractBoard.isMark(o.kind) then
         pair("MARK", o.markName or "?")
         pair("ESCORTS", tostring(o.escorts or 0), C.AMBER)
-        note = "The mark is out there in this system when you accept: on your HUD. Destroy it before the time runs "
-            .. "out; paid on the kill. It is a crime, and the law will know. Leave the system and the job is off."
     elseif ContractBoard.carries(o.kind) then
         local tonnes = o.units * (item and item.mass or 5)
         pair("TO", string.format("%s%s", o.destLabel or "?", o.jumps > 0 and string.format(", %d jump%s", o.jumps,
@@ -216,11 +212,6 @@ function StationTabs.contracts(_station, W, H)
         pair("DEPOSIT", grouped(o.collateral) .. " CR", C.AMBER)
         local free = PlayerCargo:get():getFreeMass()
         pair("ROOM IN YOUR HOLD", string.format("%d t", math.floor(free)), free >= tonnes and C.GREEN or C.RED)
-        note = o.kind == "smuggle"
-            and ("Contraband, in your hold now. A contact at the station named takes it. Keep clear of security: a "
-                .. "scan confiscates it, and the deposit with it. Cloaking stops a scan.")
-            or ("The cargo goes in your hold now. Hand it in at the station named, before the time is up, for the "
-                .. "reward and your deposit back. Late, or with the ship lost, the deposit is forfeit.")
     elseif o.kind == "procure" or o.kind == "mining" then
         local have = PlayerCargo:get():count(o.itemId)
         local hangar = dock and dock.key and PlayerFactories:hangar(dock.key)
@@ -230,22 +221,15 @@ function StationTabs.contracts(_station, W, H)
         if item and item.startEquilibriumPrice then
             pair("MARKET VALUE", grouped(o.units * item.startEquilibriumPrice) .. " CR")
         end
-        note = o.kind == "mining" and (o.rare and "No belt in this system holds it: look in the systems around, or buy it there."
-            or "Mined in this system's belts. Bring it here, in your hold or your hangar.")
-            or "Bought anywhere or made: bring it here, in your hold or your hangar, before the time is up."
     elseif o.kind == "escort" then
         pair("TO", o.escortTo and o.escortTo.label or "?")
         pair("TRADER", "'" .. o.convoy .. "'")
         pair("AMBUSHES", string.format("%d expected", o.ambushes), C.AMBER)
-        note = "The trader launches when you accept and keeps pace with you -- at warp speed too -- but waits while you "
-            .. "are away. Pirates hold it up until they are beaten off. Paid when it arrives; lost if it is, or if you "
-            .. "leave the system."
     end
     rule()
     pair("REWARD", grouped(o.reward) .. " CR", C.AMBER)
     pair("STANDING", string.format("+%.2f with the station's owners", Config.game.contracts.standing), C.GREEN)
     rule()
-    StationFrame.para(detailW - 48, note or "", 13, C.DIM)
     local blockReason = nil
     if #contracts >= maxC then
         blockReason = string.format("Contract limit reached (%d / %d active).", #contracts, maxC)

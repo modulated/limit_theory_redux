@@ -61,13 +61,13 @@ local GeneralActions = {
 
     ---@type ActionBinding
     SensorScan = ActionBinding({
-        label = "Hold to active-scan locked target", group = "Sensors",
+        label = "Scan the selected signal or locked target (again: stop)", group = "Sensors",
         keyboard = { Control.Single(Button.KeyboardG) },
     }),
 
     ---@type ActionBinding
     SensorPulse = ActionBinding({
-        label = "Active sensor pulse (reveals cold/stealthed contacts)", group = "Sensors",
+        label = "Sensor pulse: narrows every signal; pulse again from elsewhere to triangulate", group = "Sensors",
         keyboard = { Control.Single(Button.KeyboardZ) },
     }),
 
@@ -98,7 +98,7 @@ local GeneralActions = {
     --- Lock the nearest hostile ship; again, the next nearest.
     ---@type ActionBinding
     TargetNearest = ActionBinding({
-        label = "Target nearest hostile (again: next)", group = "Flight",
+        label = "Target nearest hostile (again: next); with Shift: select the next signal", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardTab) },
     }),
 

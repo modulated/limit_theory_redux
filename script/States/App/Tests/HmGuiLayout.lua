@@ -1,6 +1,7 @@
 --- HmGui layout: how the Lua components size and align themselves. In every
 --- sample the dark band is the parent and the blue box is the component.
 --- Run: `./bin/ltr.exe HmGuiLayout` (capture with MERIDIAN_CAPTURE).
+---@class HmGuiLayoutState : Application
 local Test = require('States.Application')
 
 function Test:getTitle() return 'HmGui Layout' end

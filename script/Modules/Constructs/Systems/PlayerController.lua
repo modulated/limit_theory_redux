@@ -20,7 +20,12 @@ local ShipFraming             = require("Modules.Cameras.ShipFraming")
 ---@class PlayerController
 ---@field public ship Entity
 ---@field public mode integer
----@field public controllers table<integer, any>
+---@field public controllers table<integer, CameraController> by Enums.CameraMode
+---@field public chaseCamera ChaseCameraController
+---@field public firstPersonCamera FirstPersonCameraController
+---@field public orbitCamera OrbitCameraController
+---@field public freeCamera FreeCameraController
+---@field public rtsCamera RTSCameraController
 ---@field public cameraEntities table<integer, Entity>
 ---@field public pilotingModes table<integer, boolean>
 ---@field public dead boolean|nil
@@ -68,7 +73,7 @@ function PlayerController:_createCameras(config)
     local chaseCfg = Config.game.chaseCamera or {}
     local camChase = CameraEntity()
     CameraManager:registerCamera("PlayerChase", camChase)
-    self.controllers[Enums.CameraMode.Chase] = ChaseCameraController(camChase, {
+    self.chaseCamera = ChaseCameraController(camChase, {
         posRel    = cc.posRel or Vec3f(0, 2.5, -10),
         lookAtRel = cc.lookAtRel or Vec3f(0, 0, 1000),
         radius    = chaseCfg.defaultRadius or 1.0,
@@ -76,27 +81,27 @@ function PlayerController:_createCameras(config)
         maxRadius = chaseCfg.maxRadius or 8.0,
         zoomSpeed = chaseCfg.zoomSpeed or 0.15,
     })
-    camChase:get(CameraDataComponent):setController(self.controllers[Enums.CameraMode.Chase])
-    self.controllers[Enums.CameraMode.Chase]:setTarget(self.ship)
+    camChase:get(CameraDataComponent):setController(self.chaseCamera)
+    self.chaseCamera:setTarget(self.ship)
     self.cameraEntities[Enums.CameraMode.Chase] = camChase
 
     -- First person camera (cockpit)
     local camFP = CameraEntity()
     CameraManager:registerCamera("PlayerFirstPerson", camFP)
-    self.controllers[Enums.CameraMode.FirstPerson] = FirstPersonCameraController(camFP, {
+    self.firstPersonCamera = FirstPersonCameraController(camFP, {
         eyeOffset        = fp.eyeOffset or Vec3f(0, 0.5, 1.5),
         mouseSensitivity = fp.mouseSensitivity or 0.003,
         followRotation   = true,
         smoothing        = fp.smoothing or 0.05,
     })
-    camFP:get(CameraDataComponent):setController(self.controllers[Enums.CameraMode.FirstPerson])
-    self.controllers[Enums.CameraMode.FirstPerson]:setTarget(self.ship)
+    camFP:get(CameraDataComponent):setController(self.firstPersonCamera)
+    self.firstPersonCamera:setTarget(self.ship)
     self.cameraEntities[Enums.CameraMode.FirstPerson] = camFP
 
     -- Orbit camera (free orbit, wider range)
     local camOrbit = CameraEntity()
     CameraManager:registerCamera("PlayerOrbit", camOrbit)
-    self.controllers[Enums.CameraMode.Orbit] = OrbitCameraController(camOrbit, {
+    self.orbitCamera = OrbitCameraController(camOrbit, {
         distance       = orb.distance or 50,
         minDistance     = orb.minDistance or 5,
         maxDistance     = orb.maxDistance or 500,
@@ -104,36 +109,44 @@ function PlayerController:_createCameras(config)
         smoothing      = orb.smoothing or 0.1,
         mouseSensitivity = orb.mouseSensitivity or 0.003,
     })
-    camOrbit:get(CameraDataComponent):setController(self.controllers[Enums.CameraMode.Orbit])
-    self.controllers[Enums.CameraMode.Orbit]:setTarget(self.ship)
+    camOrbit:get(CameraDataComponent):setController(self.orbitCamera)
+    self.orbitCamera:setTarget(self.ship)
     self.cameraEntities[Enums.CameraMode.Orbit] = camOrbit
     -- The ship's zoom range, restored when the orbit camera goes back to it
-    self.shipOrbitDistances = self.controllers[Enums.CameraMode.Orbit]:getDistances()
-    self.controllers[Enums.CameraMode.Orbit]:setDistances(self:shipOrbitRange())
+    self.shipOrbitDistances = self.orbitCamera:getDistances()
+    self.orbitCamera:setDistances(self:shipOrbitRange())
 
     -- Free camera (detached)
     local camFree = CameraEntity()
     CameraManager:registerCamera("PlayerFree", camFree)
-    self.controllers[Enums.CameraMode.Free] = FreeCameraController(camFree, {
+    self.freeCamera = FreeCameraController(camFree, {
         moveSpeed        = free.moveSpeed or 100.0,
         fastMultiplier   = free.fastMultiplier or 10.0,
         mouseSensitivity = free.mouseSensitivity or 0.003,
     })
-    camFree:get(CameraDataComponent):setController(self.controllers[Enums.CameraMode.Free])
+    camFree:get(CameraDataComponent):setController(self.freeCamera)
     self.cameraEntities[Enums.CameraMode.Free] = camFree
 
     -- RTS camera (strategy view)
     local camRTS = CameraEntity()
     CameraManager:registerCamera("PlayerRTS", camRTS)
-    self.controllers[Enums.CameraMode.RTS] = RTSCameraController(camRTS, {
+    self.rtsCamera = RTSCameraController(camRTS, {
         height     = rts.height or 500,
         minHeight  = rts.minHeight or 10,
         maxHeight  = rts.maxHeight or 100000,
         moveSpeed  = rts.moveSpeed or 50.0,
         smoothing  = rts.smoothing or 0.12,
     })
-    camRTS:get(CameraDataComponent):setController(self.controllers[Enums.CameraMode.RTS])
+    camRTS:get(CameraDataComponent):setController(self.rtsCamera)
     self.cameraEntities[Enums.CameraMode.RTS] = camRTS
+
+    self.controllers = {
+        [Enums.CameraMode.Chase] = self.chaseCamera,
+        [Enums.CameraMode.FirstPerson] = self.firstPersonCamera,
+        [Enums.CameraMode.Orbit] = self.orbitCamera,
+        [Enums.CameraMode.Free] = self.freeCamera,
+        [Enums.CameraMode.RTS] = self.rtsCamera,
+    }
 end
 
 local modeToCamera = {
@@ -167,7 +180,7 @@ function PlayerController:setMode(mode)
         local rbCmp = self.ship:get(PhysicsComponents.RigidBody)
         if rbCmp and rbCmp:getRigidBody() then
             local pos = rbCmp:getRigidBody():getPos()
-            newController:setFocusPoint(Vec3f(pos.x, pos.y, pos.z))
+            self.rtsCamera:setFocusPoint(Vec3f(pos.x, pos.y, pos.z))
         end
     end
 
@@ -341,14 +354,14 @@ end
 function PlayerController:setShip(shipEntity)
     self.ship = shipEntity
 
-    local chase = self.controllers[Enums.CameraMode.Chase]
+    local chase = self.chaseCamera
     if chase then chase:setTarget(shipEntity) end
 
-    local fp = self.controllers[Enums.CameraMode.FirstPerson]
+    local fp = self.firstPersonCamera
     if fp then fp:setTarget(shipEntity) end
 
     -- The orbit camera follows the ship unless it was given something else
-    local orbit = self.controllers[Enums.CameraMode.Orbit]
+    local orbit = self.orbitCamera
     if orbit and not self.orbitTarget then
         orbit:setDistances(self:shipOrbitRange())
         orbit:setTarget(shipEntity)
@@ -368,7 +381,7 @@ end
 ---@param distances table|nil { distance, minDistance, maxDistance, zoomSpeed?, zoomRatio? }; nil keeps the current ones
 function PlayerController:setOrbitTarget(entity, distances)
     self.orbitTarget = entity
-    local orbit = self.controllers[Enums.CameraMode.Orbit]
+    local orbit = self.orbitCamera
     if entity then
         if distances then orbit:setDistances(distances) end
         orbit:setTarget(entity)
@@ -397,7 +410,7 @@ end
 ---@param yaw number radians around the vertical axis (0 = on the target's +Z side)
 ---@param pitch number radians above the horizontal plane
 function PlayerController:setOrbitAngles(yaw, pitch)
-    self.controllers[Enums.CameraMode.Orbit]:setAngles(yaw, pitch)
+    self.orbitCamera:setAngles(yaw, pitch)
 end
 
 --- What the orbit camera follows: the ship, or what `setOrbitTarget` gave it.

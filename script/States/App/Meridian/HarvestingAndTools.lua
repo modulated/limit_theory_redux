@@ -1,9 +1,12 @@
 -- Meridian domain controller: HarvestingAndTools
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -205,12 +208,12 @@ function Meridian:targetRock(entity, name)
         name = self:knowsRock(info) and info.rock.item or (name or "Rock") }) then return end
     self.rockTarget = info
     self:notify(string.format("Rock targeted: %s%s", self:knowsRock(info) and info.rock.item or (name or "an unsurveyed rock"),
-        self:rockInReach(info) and "" or "  Â·  out of the laser's reach"), { 0.8, 0.68, 0.52 })
+        self:rockInReach(info) and "" or "  ·  out of the laser's reach"), { 0.8, 0.68, 0.52 })
 end
 
 --- The mining laser, on or off (its action bar slot). It mines the targeted
 --- rock, or the nearest in reach (which it then targets).
----@param mountId string
+---@param mountId string|nil the laser's mount (nil: the first mining laser)
 function Meridian:toggleMining(mountId)
     if self.miningJob then
         self:stopMining("Mining stopped.")
@@ -319,7 +322,7 @@ function Meridian:targetSalvage(entity, name)
     self.salvageTarget = hulk
     local inReach = SalvageSites:hulkInReach(self:shipPosition(), hulk, self:fitStat("scanRange", 1))
     self:notify(string.format("Wreck targeted: %s (%d charges)%s",
-        name or "Salvage Hulk", hulk.charges, inReach and "" or "  Â·  out of salvager reach"),
+        name or "Salvage Hulk", hulk.charges, inReach and "" or "  ·  out of salvager reach"),
         { 0.30, 0.92, 0.85 })
 end
 
@@ -475,7 +478,7 @@ function Meridian:toggleCollector(mountId)
         return
     end
     self.collectorJob = { mountId = id, zone = zone, progress = 0, label = label }
-    self:notify(string.format("%s active in %s (%.1fx flux) - watch your shields!",
+    self:notify(string.format("%s active in %s (%.1fx flux): it wears down your shields.",
         label, zone.name, intensity), zone.color)
 end
 
@@ -723,7 +726,7 @@ function Meridian:weaponMounts()
             local WeaponClassData = require("Shared.Data.WeaponClassData")
             local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
             local profile = weapon and WeaponClassData.forWeapon(weapon) or nil
-            local evalTarget = targetEntity or (self.target and self.target.entity)
+            local evalTarget = targetEntity or self.target
             local rangeBand, hitPct
             if evalTarget and evalTarget:isValid() and self.playerShip and self.playerShip:isValid() then
                 local shipPos = self:shipPosition()
@@ -826,7 +829,7 @@ function Meridian:useAction(index)
         else
             self:toggleMining(where)
         end
-    elseif kind == "module" then
+    elseif kind == "module" and type(where) == "number" then
         self:fireModule(where)
     end
 end

@@ -139,7 +139,7 @@ end
 ---A speed effect's checkbox (GameState.render[key], read by SpeedFeelSystem).
 local function speedRow(y, label, key, toolTip)
     return checkRow(972, y, label, toolTip,
-        function() return GameState.render[key] end,
+        function() return GameState.render[key] == true end,
         function(v) GameState.render[key] = v end)
 end
 
@@ -172,18 +172,6 @@ local interfaceTab = flatten {
         get = function() return GameState.ui.hudScale end,
         set = function(v) GameState.ui.hudScale = v end
     },
-    dropdownRow(886, 380, 260, "HUD Style", {
-        toolTip = "Switches between HUD display styles.\nNOTE: not used by the current HUD yet.",
-        selections = Enums.HudStyleNames,
-        getIndex = function() return GameState.ui.hudStyle end,
-        setIndex = function(i) GameState.ui.hudStyle = i end
-    }),
-    dropdownRow(886, 442, 260, "Cursor Style", {
-        toolTip = "Switch between game pointers.\nNOTE: This function is not yet fully implemented.",
-        selections = Enums.CursorStyleNames,
-        getIndex = function() return GameState.ui.cursorStyle end,
-        setIndex = function(i) GameState.ui.cursorStyle = i end
-    }),
     resetButton("interface"),
 }
 
@@ -234,10 +222,6 @@ local hudTab = flatten {
         get = function() return GameState.ui.hudPopupTime end,
         set = function(v) GameState.ui.hudPopupTime = v end
     }),
-    UIComponent.MenuLabel {
-        x = HUD_COLUMNS.element, y = 420, size = 22, font = "regular", color = MenuStyle.color.dim,
-        text = "More HUD elements, and a column per HUD mode, join this table as they're built."
-    },
     resetButton("hud"),
 }
 
@@ -483,10 +467,6 @@ local keybindingTab = {
             keyScale = ctx.s
             keybindingScroll:render()
         end
-    },
-    UIComponent.MenuLabel {
-        x = 101, y = 930, size = 22, font = "regular", color = MenuStyle.color.dim,
-        text = "Changing the bindings isn't possible yet."
     },
 }
 

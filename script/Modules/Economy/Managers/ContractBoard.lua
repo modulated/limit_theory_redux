@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
@@ -494,7 +495,7 @@ function ContractBoard:canDeliver(game, dock, contract)
     end
     -- Goods asked for by a lawful station must be clean; what a courier or a
     -- smuggler carries is what was handed over
-    local clean = not ContractBoard.carries(contract.kind) and dock.faction ~= "pirate"
+    local clean = not ContractBoard.carries(contract.kind) and not Factions.isPirate(dock.faction)
     local have = onHand(dock, contract.itemId, clean, game.simTime or 0)
     if have < contract.units then return false, string.format("%d of %d on hand", have, contract.units) end
     return true
@@ -512,7 +513,7 @@ function ContractBoard:deliver(game, dock, contract)
     if contract.kind ~= "salvage" then
         -- From the hold, then the hangar here; for a lawful station only the
         -- clean units of each (a store gives its clean ones first)
-        local clean = not ContractBoard.carries(contract.kind) and dock.faction ~= "pirate"
+        local clean = not ContractBoard.carries(contract.kind) and not Factions.isPirate(dock.faction)
         local now = game.simTime or 0
         local need = contract.units
         local _, hangar = onHand(dock, contract.itemId)
@@ -567,7 +568,7 @@ function ContractBoard:finish(contract, success, faction)
         ShipVoice.play("contract_complete")
         faction = faction or contract.issuerFaction
         if faction then
-            Reputation:modify(faction, faction == "pirate" and Config.game.hideouts.standing or cfg().standing)
+            Reputation:modify(faction, Factions.isPirate(faction) and Config.game.hideouts.standing or cfg().standing)
         end
     end
 end

@@ -247,7 +247,7 @@ local function character(game)
     line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
 
     rule()
-    cell("CAREER  ·  PROFESSION TRACKS", WIDTH - 20, DIM, 11)
+    cell("CAREER", WIDTH - 20, DIM, 11)
     for _, tr in ipairs(ProfessionTracks:all()) do
         local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
         local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)
@@ -271,17 +271,46 @@ local WHAT_IT_MEANS = {
     friendly = "Welcome at their stations; their ships will not turn on you lightly.",
 }
 
+--- Who the standings are with: every realm and clan (with what they hold
+--- and whether they are here), then the guild; before a galaxy, the kinds.
+---@return {key: string, note: string}[]
+local function standingRows()
+    local Polities = Factions.polities()
+    local rows = {}
+    if #Polities.list == 0 then
+        for _, faction in ipairs({ Factions.Security, Factions.Trader, Factions.Pirate }) do
+            rows[#rows + 1] = { key = faction, note = "" }
+        end
+        return rows
+    end
+    local here = { [Factions.here(Factions.Security)] = true, [Factions.here(Factions.Pirate)] = true }
+    for _, kind in ipairs({ Factions.Security, Factions.Pirate }) do
+        for _, p in ipairs(Polities.list) do
+            if p.kind == kind then
+                local held = Polities:heldBy(p.id)
+                local what = kind == Factions.Security and "realm" or "pirate clan"
+                rows[#rows + 1] = { key = p.id, note = string.format("%s, %d system%s%s", what, held,
+                    held == 1 and "" or "s", here[p.id] and "  ·  here" or "") }
+            end
+        end
+    end
+    rows[#rows + 1] = { key = Factions.Trader, note = "merchants' guild, everywhere" }
+    return rows
+end
+
 local function standings()
     local cfg = Config.game
-    for _, faction in ipairs({ Factions.Security, Factions.Trader, Factions.Pirate }) do
+    for _, row in ipairs(standingRows()) do
+        local faction = row.key
         local r, g, b = Factions.color(faction)
         local value = Reputation:get(faction)
         local state = Reputation:describe(faction)
         Gui:beginHorizontalContainer()
-        cell(Factions.name(faction), 160, Color(r, g, b, 1), 15)
-        cell(string.format("%+.2f  ·  %s", value, state), WIDTH - 20 - 160,
+        cell(Factions.name(faction), 220, Color(r, g, b, 1), 15)
+        cell(string.format("%+.2f  ·  %s", value, state), WIDTH - 20 - 220,
             state == "hostile" and BAD or (state == "friendly" and GOOD or GREY), 13, AlignHorizontal.Right)
         Gui:endContainer()
+        if row.note ~= "" then cell(row.note, WIDTH - 20, GREY, 11) end
         -- Where the standing sits between the worst and the best, with the
         -- thresholds as the bar's colour change
         local f = (value - cfg.dispoMin) / math.max(1e-6, cfg.dispoMax - cfg.dispoMin)

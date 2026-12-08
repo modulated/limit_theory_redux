@@ -2,7 +2,23 @@
 --- team, so the weapon batteries use the same names (a battery engages the
 --- teams its faction is hostile to; see WeaponBattery's `hostileTeams`).
 ---
---- The relations and colours are in Config.game.factions.
+--- Every realm and pirate clan of the galaxy is a faction of its own, its
+--- id "p1", "p2", ... (Modules/NPC/Polities.lua); so are the player and the
+--- merchants' guild ("trader"). Each faction is of a kind:
+---
+--- - `Factions.Security`: lawful, a realm (its navy is a system's security)
+--- - `Factions.Pirate`: a pirate clan
+--- - `Factions.Trader`: the guild
+--- - `Factions.Player`: the player and their forces
+---
+--- Who is hostile to whom goes by kind (Config.game.factions), and two
+--- pirate clans are hostile to each other. With the player it is the
+--- player's standing with that one faction (Reputation).
+---
+--- The roles of res/data/npcs.toml name a kind; a ship spawned in a system
+--- is of that kind's faction there (`here`): the realm that holds or
+--- patrols it, the clan that holds or raids it. Before there is a galaxy
+--- (the test scenarios), the kinds stand in as factions of their own.
 ---@class Factions
 local Factions = {
     Player = "player",
@@ -11,15 +27,76 @@ local Factions = {
     Pirate = "pirate",
 }
 
----@param faction string
----@return table config Config.game.factions[faction] (empty when unknown)
-local function config(faction)
-    return Config.game.factions[faction] or {}
+---@param kind string
+---@return table config Config.game.factions[kind] (empty when unknown)
+local function config(kind)
+    return Config.game.factions[kind] or {}
+end
+
+--- Polities, required late (it is generated with the galaxy).
+---@return Polities
+function Factions.polities()
+    return require("Modules.NPC.Polities")
+end
+
+--- Reputation, required late (it requires Factions).
+function Factions.reputation()
+    return require("Modules.NPC.Reputation")
+end
+
+--- The realm or clan a faction id is, or nil.
+---@param faction string|nil
+---@return Polity|nil
+function Factions.polity(faction)
+    return faction and Factions.polities().byId[faction] or nil
+end
+
+--- A faction's kind: Security, Pirate, Trader or Player.
+---@param faction string|nil
+---@return string
+function Factions.kind(faction)
+    local polity = Factions.polity(faction)
+    return polity and polity.kind or faction or ""
+end
+
+---@param faction string|nil
+---@return boolean
+function Factions.isPirate(faction)
+    return Factions.kind(faction) == Factions.Pirate
+end
+
+---@param faction string|nil
+---@return boolean
+function Factions.isLawful(faction)
+    return Factions.kind(faction) == Factions.Security
+end
+
+--- The faction of a kind in a system (the one being played if none given):
+--- for Security the realm that holds or patrols it, for Pirate the clan
+--- that holds or raids it; the kind itself for the others, or before
+--- there is a galaxy.
+---@param kind string
+---@param systemId integer|nil
+---@return string
+function Factions.here(kind, systemId)
+    local polity = Factions.polities():present(kind, systemId)
+    return polity and polity.id or kind
+end
+
+--- Every faction there is: the kinds' stand-ins and the realms and clans.
+---@return string[]
+function Factions.all()
+    local out = {}
+    for kind in pairs(Config.game.factions) do out[#out + 1] = kind end
+    for _, polity in ipairs(Factions.polities().list) do out[#out + 1] = polity.id end
+    table.sort(out)
+    return out
 end
 
 --- Whether ships of faction `a` attack ships of faction `b`. Between the
 --- player and a faction it is the player's standing with that faction
---- (Reputation); between NPC factions, Config.game.factions.
+--- (Reputation); between NPC factions, their kinds (Config.game.factions),
+--- and rival pirate clans fight each other.
 ---@param a string
 ---@param b string
 ---@return boolean
@@ -33,8 +110,10 @@ function Factions.isHostile(a, b)
     if b == Factions.Player then
         return Factions.reputation():isHostile(a) or require("Modules.NPC.Wanted"):hostileToPlayer(a)
     end
-    local hostile = config(a).hostileTo
-    return hostile ~= nil and hostile[b] == true
+    local ka, kb = Factions.kind(a), Factions.kind(b)
+    if ka == Factions.Pirate and kb == Factions.Pirate then return true end
+    local hostile = config(ka).hostileTo
+    return hostile ~= nil and hostile[kb] == true
 end
 
 --- The teams a faction's weapons engage, as a list.
@@ -42,29 +121,43 @@ end
 ---@return string[]
 function Factions.hostileTeams(faction)
     local teams = {}
-    for team in pairs(Config.game.factions) do
+    for _, team in ipairs(Factions.all()) do
         if Factions.isHostile(faction, team) then teams[#teams + 1] = team end
     end
-    table.sort(teams)
     return teams
-end
-
---- Reputation, required late (it requires Factions).
-function Factions.reputation()
-    return require("Modules.NPC.Reputation")
 end
 
 ---@param faction string
 ---@return string
 function Factions.name(faction)
+    local polity = Factions.polity(faction)
+    if polity then return polity.name end
+    local guild = Factions.polities().guild
+    if faction == Factions.Trader and guild then return guild.name end
     return config(faction).name or faction
 end
 
 ---@param faction string
 ---@return number r, number g, number b
 function Factions.color(faction)
-    local c = config(faction).color or { 0.8, 0.8, 0.8 }
+    local polity = Factions.polity(faction)
+    local c = polity and polity.color or config(faction).color or { 0.8, 0.8, 0.8 }
     return c[1], c[2], c[3]
+end
+
+--- A ship's label: its role's (`roleLabel`), under its realm or clan, e.g.
+--- "Thalvane Warden", "Sable Fang scout".
+---@param faction string
+---@param roleLabel string
+---@return string
+function Factions.shipLabel(faction, roleLabel)
+    local polity = Factions.polity(faction)
+    if not polity then return roleLabel end
+    if polity.kind == Factions.Security then
+        return polity.short .. " " .. (polity.trooper or roleLabel)
+    end
+    local rest = roleLabel:lower():gsub("^pirate%s*", "")
+    return polity.short .. " " .. (rest ~= "" and rest or "raider")
 end
 
 return Factions

@@ -1,9 +1,12 @@
 -- Meridian domain controller: MissionsAndLaw
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
@@ -54,8 +57,8 @@ end
 
 --- A place in the system, in words: nearest which station or gate (and in
 --- an asteroid field, if `lurk`).
----@param p table {x, y, z}
----@param lurk any|nil
+---@param p { x: number, y: number, z: number }
+---@param lurk table|nil the lurk spot among the rocks (`Think.lurkSpot`), if any
 ---@return string
 function Meridian:areaOf(p, lurk)
     local best, bestD = nil, math.huge
@@ -128,7 +131,7 @@ end
 function Meridian:onBountyFleeing(record, gate)
     local contract = BountyBoard:contractOn(record)
     if not contract then return end
-    self:notify(string.format("'%s' is running for the gate to %s!", contract.callsign,
+    self:notify(string.format("'%s' is running for the gate to %s.", contract.callsign,
         gate.destination and gate.destination.name or "?"), { 1.0, 0.7, 0.3 })
 end
 
@@ -265,10 +268,10 @@ function Meridian:updateEscorts(_dt)
                     local waveLabel
                     if waveIdx == 1 then
                         waveSpecs = { { role = "pirateScout" }, { role = "pirateScout" } }
-                        waveLabel = string.format("Wave 1/%d: Pirate scouts intercepting '%s'!", totalW, k.convoy)
+                        waveLabel = string.format("Wave 1/%d: pirate scouts intercepting '%s'.", totalW, k.convoy)
                     elseif waveIdx < totalW then
                         waveSpecs = { { role = "pirate" }, { role = "pirate" }, { role = "pirateScout" } }
-                        waveLabel = string.format("Wave %d/%d: Pirate raiders ambushing '%s'!", waveIdx, totalW, k.convoy)
+                        waveLabel = string.format("Wave %d/%d: pirate raiders ambushing '%s'.", waveIdx, totalW, k.convoy)
                     else
                         local pBase = Config.game.npc.roles.pirate
                         waveSpecs = {
@@ -279,7 +282,7 @@ function Meridian:updateEscorts(_dt)
                             { role = "pirate" },
                             { role = "pirateScout" },
                         }
-                        waveLabel = string.format("Final Wave %d/%d: Heavy pirates closing on '%s'!", waveIdx, totalW, k.convoy)
+                        waveLabel = string.format("Wave %d/%d (last): heavy pirates closing on '%s'.", waveIdx, totalW, k.convoy)
                     end
                     for _, spec in ipairs(waveSpecs) do
                         local pirate = self.npcs:spawn(spec.role, self.npcs:near(q, 2.4), self.convoyRng:get64(), spec.opts)
@@ -336,8 +339,8 @@ function Meridian:updateRevenge(dt)
     record.pilot:pushAction(Actions.Attack(self.playerShip))
     local t = BountyBoard.tier(tier)
     self:notify(nemesis
-        and string.format("Your nemesis '%s' (%s) has come for revenge!", callsign, t.name)
-        or string.format("The pirates have sent '%s' (%s) after you!", callsign, t.name),
+        and string.format("Your nemesis '%s' (%s) is here for you.", callsign, t.name)
+        or string.format("The pirates have sent '%s' (%s) after you.", callsign, t.name),
         { 1.0, 0.4, 0.3 })
     ShipVoice.play("nemesis_inbound")
 end
@@ -375,7 +378,7 @@ function Meridian:updateWanted(dt)
             hunter.pilot:pushAction(Actions.Attack(self.playerShip))
         end
     end
-    self:notify(string.format("Security hunters (%d) have found you!", count), { 1.0, 0.35, 0.3 })
+    self:notify(string.format("Security hunters (%d) have found you.", count), { 1.0, 0.35, 0.3 })
     ShipVoice.play("nemesis_inbound")
 end
 
@@ -397,7 +400,7 @@ function Meridian:updateScans(dt)
     -- The nearest security ship in range that may scan
     local scanner, best = nil, cfg.scanRange
     for _, record in ipairs(self.npcs.records) do
-        if record.faction == Factions.Security and not record.dead and not record.removed
+        if Factions.isLawful(record.faction) and not record.dead and not record.removed
             and not (record.pilot and record.pilot.docked)
             and (not record.scannedAt or now - record.scannedAt >= cfg.scanCooldown) then
             local q = record.body:getPos()
@@ -451,6 +454,9 @@ function Meridian:systemHasHideout(stationCount)
     if not system or (hostility or 0) < cfg.minHostility or (stationCount or 0) < 2 then
         return false
     end
+    -- A clan's own system: its base is here
+    local owner = require("Modules.NPC.Polities"):ownerOf(system.id)
+    if owner and owner.kind == Factions.Pirate then return true end
     local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
     local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
     return roll < cfg.chance
@@ -463,7 +469,7 @@ end
 function Meridian:markHideout(docks)
     if not self:systemHasHideout(#docks) then return end
     local dock = docks[#docks]
-    dock.faction = Factions.Pirate
+    dock.faction = Factions.here(Factions.Pirate)
     dock.hideout = true
     -- No lawful imports: its goods come with the pirate merchants
     if dock.entity then dock.entity.isHideout = true end
@@ -487,6 +493,8 @@ function Meridian:revealHideout(dock, quiet)
         end
     end
     if not quiet then
+        -- Found out, the clan's hold on the system weakens
+        require("Modules.NPC.Polities"):onHideoutRevealed()
         self:notify("That station is a pirate hideout. They fence stolen goods, sell contraband and hire.",
             { 1.0, 0.55, 0.35 })
         ShipVoice.play("hideout_identified")
@@ -501,7 +509,7 @@ function Meridian:updateHideouts()
     for _, dock in ipairs(places and places.docks or {}) do
         if dock.hideout and not dock.revealed then
             local near = here and dock.position and here:distance(dock.position) <= Config.game.hideouts.revealRange
-            if near or not Reputation:isHostile(Factions.Pirate) then self:revealHideout(dock) end
+            if near or not Reputation:isHostile(dock.faction) then self:revealHideout(dock) end
         end
     end
 end
@@ -681,7 +689,7 @@ function Meridian:hailTarget()
             f.pilot:clearActions(f)
             f.pilot:pushAction(Actions.Attack(self.playerShip))
         end
-        self:notify(string.format("%s refuses -- its escorts open fire!", record.label), { 1.0, 0.4, 0.3 })
+        self:notify(string.format("%s refuses. Its escorts open fire.", record.label), { 1.0, 0.4, 0.3 })
     else
         local gates = self.npcs.places and self.npcs.places.gates or {}
         local best, bestD = nil, math.huge
@@ -694,7 +702,7 @@ function Meridian:hailTarget()
             record.pilot:clearActions(record)
             record.pilot:pushAction(Actions.LeaveSystem(best))
         end
-        self:notify(string.format("%s refuses and runs%s!", record.label,
+        self:notify(string.format("%s refuses and runs%s.", record.label,
             best and (" for the gate to " .. best.destination.name) or ""), { 1.0, 0.6, 0.35 })
     end
 end
@@ -744,6 +752,10 @@ function Meridian:updateSensors(dt)
                 }
             end
         end
+    end
+    -- Suspected pirate hideouts, where the leads put them
+    for _, c in ipairs(require("Modules.Sensors.PirateIntel"):contacts(self)) do
+        contacts[#contacts + 1] = c
     end
     self.sensorContacts = contacts
     for _, npc in ipairs(self.npcs:mapEntries()) do

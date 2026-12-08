@@ -7,8 +7,8 @@
 ---@field domain string
 ---@field generatorId string
 ---@field generatorVersion integer
----@field universeSeed any
----@field contentSeed any
+---@field universeSeed GameSeed
+---@field contentSeed GameSeed
 ---@field ordinal integer
 ---@field canonicalKey string
 local ProceduralContentIdentity = {}
@@ -28,8 +28,8 @@ end
 ---@field domain string
 ---@field generatorId string
 ---@field generatorVersion integer
----@field universeSeed any
----@field contentSeed any
+---@field universeSeed GameSeed
+---@field contentSeed GameSeed
 ---@field ordinal? integer default 0
 ---@field canonicalKey? string default: built from the rest
 

@@ -22,8 +22,8 @@ end
 ---The value a user.ini line gives a setting, checked against what the setting holds.
 ---@param var string the setting's name
 ---@param text string the value as written in user.ini
----@param current any the setting's current value, which gives the kind of value it takes
----@return any|nil value nil if the text doesn't fit
+---@param current SettingValue the setting's current value, which gives the kind of value it takes
+---@return SettingValue|nil value nil if the text doesn't fit
 ---@return string|nil problem why it doesn't fit
 local function parseSettingValue(var, text, current)
     local optionList = optionLists[var]

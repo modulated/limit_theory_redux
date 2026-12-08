@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 --- The law (Config.game.wanted): how wanted the player is in each system.
 ---
 --- A crime against a lawful ship (security, traders) heats up the system it
@@ -89,14 +90,14 @@ function Wanted:crime(kind, scale, systemId)
     local Reputation = require("Modules.NPC.Reputation")
     -- Quietly: a line a hit would drown the HUD
     self.quiet = true
-    Reputation:modify("pirate", amount * cfg().pirateStanding)
+    Reputation:modify(Factions.here(Factions.Pirate), amount * cfg().pirateStanding)
     self.quiet = false
     return amount
 end
 
 --- Whether a faction counts as lawful (crimes against it heat things up).
 function Wanted.isLawful(faction)
-    return cfg().lawful[faction] == true
+    return cfg().lawful[Factions.kind(faction)] == true
 end
 
 --- Whether `faction` attacks the player for being wanted here: security,
@@ -104,7 +105,7 @@ end
 ---@param faction string
 ---@return boolean
 function Wanted:hostileToPlayer(faction)
-    return faction == "security" and self:stars() >= 1
+    return Factions.isLawful(faction) and self:stars() >= 1
 end
 
 --- Pay the fine in a system: the heat is gone.

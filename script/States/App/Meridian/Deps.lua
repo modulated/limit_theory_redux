@@ -88,6 +88,7 @@ local Deps = {
     GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap'),
     NpcSystem = require('Modules.NPC.Systems.NpcSystem'),
     Reputation = require('Modules.NPC.Reputation'),
+    Polities = require('Modules.NPC.Polities'),
     CombatLog = require('Modules.Constructs.Systems.CombatLog'),
     EnginePlumeSystem = require('Modules.Rendering.Systems.EnginePlumeSystem'),
     WeaponSystem = require('Modules.Constructs.Systems.WeaponSystem'),

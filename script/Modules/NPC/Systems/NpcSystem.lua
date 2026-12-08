@@ -25,6 +25,7 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---@field outpost PlayerStation|nil the player's own outpost
 ---@field hideout boolean|nil the system's pirate hideout
 ---@field revealed boolean|nil the hideout has been found out
+---@field scannedClean boolean|nil analysed by the player: not the hideout
 
 --- The system's places, where jobs send the pilots.
 ---@class SystemPlaces
@@ -60,6 +61,7 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---@field byEntity table<Entity, table>
 ---@overload fun(game: Meridian): NpcSystem
 local NpcSystem = Class("NpcSystem", function(self, game)
+    ---@cast self NpcSystem
     self.game = game
     self.records = {}
     self.places = { stations = {}, gates = {}, pointsOfInterest = {} }
@@ -108,18 +110,25 @@ local isEntity = require("Core.ECS.Entity").is
 
 --- Where a target is: a position {x, y, z} as it is, a ship's body
 --- position; nil for a ship that is gone.
+---@param target NpcTarget
+---@return NpcPoint|nil
 function NpcSystem:positionOf(target)
-    if not isEntity(target) then return target end
-    if not target:isValid() then return nil end
-    local bodyComponent = target:get(PhysicsComponents.RigidBody)
+    if not isEntity(target) then return target --[[@as NpcPoint]] end
+    local ship = target --[[@as Entity]]
+    if not ship:isValid() then return nil end
+    local bodyComponent = ship:get(PhysicsComponents.RigidBody)
     local body = bodyComponent and bodyComponent:getRigidBody()
     return body and body:getPos() or nil
 end
 
 --- A ship that exists and isn't destroyed.
+---@param entity NpcTarget|nil
+---@return boolean
 function NpcSystem:isAlive(entity)
-    if not isEntity(entity) or not entity:isValid() then return false end
-    local health = entity:get(CoreComponents.Health)
+    if not isEntity(entity) then return false end
+    local ship = entity --[[@as Entity]]
+    if not ship:isValid() then return false end
+    local health = ship:get(CoreComponents.Health)
     return not (health and health:isDestroyed())
 end
 
@@ -169,7 +178,7 @@ local function contactCargoValue(contact)
     return 0
 end
 
---- The nearest ship within `range` whose faction is in `factions` (in that
+--- The nearest ship within `range` whose faction, or its kind, is in `factions` (in that
 --- order of preference: a ship of an earlier faction wins over a nearer one
 --- of a later), or nil. When `opts.preferCargo` is true, loaded haulers and
 --- high-value cargo ships score as much closer/more attractive prey.
@@ -187,7 +196,7 @@ function NpcSystem:findShip(npc, range, factions, opts)
     -- further; a cloaked contact is seen only a fraction as far
     local sensor = npc.pilot and npc.pilot.stats.sensor or 1
     for _, contact in ipairs(self:contacts()) do
-        local r = rank[contact.faction]
+        local r = rank[contact.faction] or rank[Factions.kind(contact.faction)]
         if r and contact.entity ~= npc.entity then
             local pos = self:positionOf(contact.entity)
             local d = pos and self:distance(npc, pos) or math.huge
@@ -319,7 +328,7 @@ end
 function NpcSystem:oreDemand(npc)
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local Items = require("Shared.Registries.Items")
-    local isPirate = npc and npc.faction == Factions.Pirate
+    local isPirate = npc ~= nil and Factions.isPirate(npc.faction)
     local demand = {}
     for _, dock in ipairs(self.places.docks or {}) do
         local st = dock.entity
@@ -591,7 +600,11 @@ function NpcSystem:spawn(role, position, seed, overrides)
         for k, v in pairs(overrides) do own[k] = v end
         stats = own
     end
-    local faction = stats.faction
+    -- The role names a kind; the ship is that kind's faction here (the
+    -- realm or the clan of this system), unless the caller names a realm or clan
+    local kind = Factions.kind(stats.faction)
+    local named = overrides and overrides.faction
+    local faction = (named and Factions.polity(named)) and named or Factions.here(kind)
     local game = self.game
     local sizeClass = SIZE_CLASS[stats.sizeClass] or Enums.Target.SizeClass.Medium
 
@@ -607,7 +620,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
                 archetype = stats.archetype,
                 role = role,
             }
-            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, faction, recipeStats), {
+            local construction = ArmedShipBuilder:build(GunshipRecipe.build(seed, kind, recipeStats), {
                 constructManager = game.constructManager,
                 shipConfig = {
                     position = Position(position.x, position.y, position.z),
@@ -632,7 +645,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
                 shipType = Enums.ShipType.Basic,
                 hull = stats.hull,
                 role = role,
-                faction = faction,
+                faction = kind,
                 position = Position(position.x, position.y, position.z),
                 scale = stats.scale,
                 isKinematic = true,
@@ -661,7 +674,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
     local record = result
     self.spawnCount = self.spawnCount + 1
     local r, g, b = Factions.color(faction)
-    record.label = stats.label or Factions.name(faction)
+    record.label = stats.label and Factions.shipLabel(faction, stats.label) or Factions.name(faction)
     record.labelEntry = {
         entity = record.entity,
         label = record.label,

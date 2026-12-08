@@ -1,7 +1,7 @@
 ---Creates one TurretEntity per installed mount.
 ---Resolves the mount's weapon identity through WeaponRegistry, builds the
 ---turret mesh/presentation for it, attaches the entity to the parent ship
----and returns the mount/turret records (position, arc, tracking refs) that
+---and returns the mount/turret records (position, tracking refs) that
 ---the weapon systems tick each frame. Mounts are lifted off the hull surface
 ---by ShipArmamentManager before this runs.
 local Registry = require("Core.ECS.Registry")
@@ -46,7 +46,6 @@ function TurretLoadoutGenerator:create(parent, mounts)
                 mountSizeClass = mount.mountSizeClass,
                 mountRole = mount.mountRole,
                 surfaceBand = mount.surfaceBand,
-                arc = mount.arc,
                 yawMin = mount.yawMin,
                 yawMax = mount.yawMax,
                 pitchMin = mount.pitchMin,
@@ -68,7 +67,6 @@ function TurretLoadoutGenerator:create(parent, mounts)
             mountSizeClass = mount.mountSizeClass,
             mountRole = mount.mountRole,
             surfaceBand = mount.surfaceBand,
-            arc = mount.arc,
             zoneMatch = mount.zoneMatch,
             sideMatch = mount.sideMatch,
             weaponRef = mount.weaponRef,

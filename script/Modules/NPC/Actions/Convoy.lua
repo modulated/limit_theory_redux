@@ -11,6 +11,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 --- could never keep up with a ship at warp. On arrival it docks, or leaves
 --- through the gate; `npc.convoy.arrived` says so.
 ---@class NpcConvoy: NpcAction
+---@field to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
 local Convoy = Subclass("NpcConvoy", Action, function(self, to)
     self.to = to -- { position, dock = place|nil, gate = place|nil }
 end)

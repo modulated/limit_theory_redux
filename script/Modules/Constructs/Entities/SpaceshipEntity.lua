@@ -34,7 +34,7 @@ return function(seed, meshes, type, stats)
         Physics.RigidBody(),
         Rendering.Render(meshes),
         Core.Health(stats and stats.maxHealth),
-        Constructs.ShipData(type, nil, nil),
+        Constructs.ShipData(type, nil),
         Constructs.Engines(
             stats and stats.engine.exhaustScale,
             stats and stats.engine.thrustPower,

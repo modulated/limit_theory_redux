@@ -68,11 +68,17 @@ local SystemOverview = {
 ---@field color table|nil { r, g, b } for the name, where it has one (ships: faction)
 ---@field hostile boolean|nil a ship whose faction is hostile to the player
 ---@field faction string|nil a ship's faction
----@field dock table|nil for a station: its dock record
+---@field dock StationDock|nil for a station: its dock record
 ---@field gate JumpGatePlacement|nil for a gate
----@field signature any
----@field salvageHulk any
----@field anomaly any
+---@field signature boolean|nil an unresolved sensor signal, not a known object
+---@field trackKey string|nil a signal's track (Modules/Sensors/SignalTracker): it can be scanned
+---@field uncertainty number|nil how far off a signal's place may be, game units
+---@field estimate Position|nil where the sensors put a signal (not where it is)
+---@field lead boolean|nil a last sighting or a suspected place: no live signal
+---@field salvageHulk SalvageHulk|nil for a wreck
+---@field anomaly UnstableAnomaly|nil for a wormhole
+---@field salvageSite table|nil for a charted salvage site
+---@field resourceZone table|nil for a charted gas field or radiation zone
 
 --- The order the categories are offered in.
 SystemOverview.CATEGORIES = { "celestial", "station", "gate", "ship", "asteroid", "salvage", "resource" }
@@ -408,8 +414,19 @@ function SystemOverview:refresh(game)
     local places = game.npcs and game.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
         local pos, radius = placeOf(dock.entity)
-        add({ entity = dock.entity, name = dock.label, kind = dock.outpost and "Outpost" or "Station",
+        local kind = dock.outpost and "Outpost" or (dock.revealed and "Hideout")
+            or (dock.scannedClean and "Station (clean)") or "Station"
+        add({ entity = dock.entity, name = dock.label, kind = kind,
             category = "station", radius = radius, dock = dock }, pos)
+    end
+    -- A suspected pirate hideout: where a lead puts it
+    for _, c in ipairs(require("Modules.Sensors.PirateIntel"):contacts(game)) do
+        local pos = placeOf(c.entity)
+        if pos then
+            pos = Position(pos.x + c.offset.x, pos.y + c.offset.y, pos.z + c.offset.z)
+            add({ entity = c.entity, name = c.label, kind = "Lead", category = "station", radius = 0,
+                color = c.color, signature = true, lead = true, uncertainty = c.uncertainty, estimate = pos }, pos)
+        end
     end
 
     -- Gates, with where they go
@@ -433,7 +450,8 @@ function SystemOverview:refresh(game)
                     pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
                 end
                 add({ entity = npc.entity, name = npc.label or "Salvage Signal", kind = "Signal",
-                    category = "salvage", radius = 0, color = npc.color, signature = true }, pos)
+                    category = "salvage", radius = 0, color = npc.color, signature = true,
+                    trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos }, pos)
             end
         elseif npc.resourceZone then
             -- Undiscovered gas/radiation signals show under Zones; discovered zones added below
@@ -443,7 +461,8 @@ function SystemOverview:refresh(game)
                     pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
                 end
                 add({ entity = npc.entity, name = npc.label or "Resource Signal", kind = "Signal",
-                    category = "resource", radius = 0, color = npc.color, signature = true }, pos)
+                    category = npc.anomaly and "gate" or "resource", radius = 0, color = npc.color, signature = true,
+                    trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos }, pos)
             end
         else
             local pos, radius = placeOf(npc.entity)
@@ -451,9 +470,10 @@ function SystemOverview:refresh(game)
                 if pos and npc.offset then
                     pos = Position(pos.x + npc.offset.x, pos.y + npc.offset.y, pos.z + npc.offset.z)
                 end
-                add({ entity = npc.entity, name = npc.label, kind = "Signature",
+                add({ entity = npc.entity, name = npc.label, kind = npc.lead and "Last seen" or "Signature",
                     category = "ship", radius = 0, color = npc.color, hostile = false,
-                    signature = true }, pos)
+                    signature = true, trackKey = npc.trackKey, uncertainty = npc.uncertainty, estimate = pos,
+                    lead = npc.lead }, pos)
             else
                 local hostile = npc.faction and Factions.isHostile(npc.faction, Factions.Player) or false
                 add({ entity = npc.entity, name = npc.label or "Ship", kind = hostile and "HOSTILE" or "Ship",

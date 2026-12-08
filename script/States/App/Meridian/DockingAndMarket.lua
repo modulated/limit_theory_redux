@@ -1,9 +1,12 @@
 -- Meridian domain controller: DockingAndMarket
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local Sfx = D.Sfx
     local ShipVoice = D.ShipVoice
     local Phase = D.Phase
@@ -64,7 +67,7 @@ function Meridian:dockRefusal(dock)
     -- A hideout: open to the pirates' friends, and to anyone the law here
     -- is after
     if dock.hideout then
-        if Reputation:isHostile(Factions.Pirate) and Wanted:stars() < 1 then
+        if Reputation:isHostile(dock.faction) and Wanted:stars() < 1 then
             return "The pirates won't let you in: they don't trust you. Crimes earn their trust; being wanted here gets you in."
         end
         return nil
@@ -72,7 +75,7 @@ function Meridian:dockRefusal(dock)
     if Reputation:isHostile(dock.faction) then
         return Factions.name(dock.faction) .. " refuse you docking."
     end
-    if dock.faction == Factions.Pirate then return nil end
+    if Factions.isPirate(dock.faction) then return nil end
     local stars = Wanted:stars()
     if stars >= Config.game.wanted.refuseAt then
         return string.format("Wanted (%d stars): the stations here refuse you. Lie low, leave, or bribe a pirate.", stars)
@@ -131,7 +134,7 @@ function Meridian:completeDockPlayer(dock)
     self:notify("Docked. Shields recharged.", { 0.6, 0.9, 1.0 })
     -- Wanted here: a lawful station takes the fine first (dockRefusal
     -- made sure it can be paid)
-    if dock.faction ~= Factions.Pirate and not dock.outpost and Wanted:stars() >= 1 then
+    if not Factions.isPirate(dock.faction) and not dock.outpost and Wanted:stars() >= 1 then
         local fine = Wanted:fine()
         if PlayerWallet:remove(fine, "Fine") then
             Wanted:clear()
@@ -140,7 +143,7 @@ function Meridian:completeDockPlayer(dock)
         end
     end
     -- Bounty vouchers are cashed at any station that is not a pirate's
-    if dock.faction ~= Factions.Pirate then
+    if not Factions.isPirate(dock.faction) then
         local paid = BountyBoard:cash()
         if paid then
             self:notify(string.format("%d bounty voucher(s) cashed: +%s, +%d commendations, security standing +%.2f",

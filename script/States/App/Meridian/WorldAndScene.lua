@@ -1,9 +1,12 @@
 -- Meridian domain controller: WorldAndScene
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local UIViewInGame = D.UIViewInGame
     local Registry = D.Registry
     local CoreComponents = D.CoreComponents
@@ -114,7 +117,7 @@ function Meridian:populateSystem()
                 key = key,
                 position = body:getPos(),
                 radius = body:getBoundingRadius(),
-                faction = Config.game.docking.owner,
+                faction = Factions.here(Config.game.docking.owner),
             })
             -- The orders the player left here, back in the book, and (loading)
             -- the stock the save had
@@ -167,6 +170,7 @@ end
 --- system, with no course.
 function Meridian:resetGalaxy()
     self.galaxy = nil
+    require("Modules.NPC.Polities"):reset()
     self.currentSystemId = 1
     self.course = nil
     self.jump = nil
@@ -176,6 +180,8 @@ function Meridian:resetGalaxy()
     SalvageSites:reset()
     ResourceZones:reset()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
+    require("Modules.Sensors.SignalTracker"):reset()
+    require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     self.revengeTimer = nil
@@ -432,6 +438,9 @@ function Meridian:destroyScene(keepShip)
     SalvageSites:clear(self)
     ResourceZones:clear(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):clear(self)
+    -- What the sensors made of this system's signals goes with it
+    require("Modules.Sensors.SignalTracker"):reset()
+    require("Modules.Sensors.PirateIntel"):reset()
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)
@@ -757,8 +766,8 @@ end
 --- simply be left blank -- it is left out of the battery instead, and its
 --- turret neither tracks nor fires. Nothing fitted at all means no battery:
 --- the ship is unarmed until something goes in a mount.
----@param construction table the ArmedShipBuilder construction
----@return table|nil
+---@param construction ArmedShipConstruction|nil
+---@return ArmedShipConstruction|nil
 function Meridian:armedConstruction(construction)
     if not construction then return nil end
     local loadout = self.playerShip and self.playerShip:get(ConstructComponents.Loadout)
@@ -784,14 +793,14 @@ function Meridian:armedConstruction(construction)
     armed.turrets = turrets
     armed.turretsById = turretsById
     armed.mountIds = mountIds
-    return armed
+    return armed --[[@as ArmedShipConstruction]] -- a copy of one
 end
 
 --- The player's gunship (an ArmedShipBuilder construction), or nil if it
 --- could not be built (logged; the caller builds the plain ship instead).
 ---@param position Position
 ---@param seed integer
----@return table|nil construction
+---@return ArmedShipConstruction|nil construction
 function Meridian:buildPlayerGunship(position, seed)
     local cfg = Config.game.playerGunship
     -- The hull being flown decides the mounts, the capacitor, the stats and

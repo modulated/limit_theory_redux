@@ -1,9 +1,12 @@
 -- Meridian domain controller: TravelAndJump
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local UIViewInGame = D.UIViewInGame
     local LoadingScreen = D.LoadingScreen
@@ -21,6 +24,7 @@ return function(Meridian, D)
     local BountyBoard = D.BountyBoard
     local Items = D.Items
     local GalaxyGenerator = D.GalaxyGenerator
+    local Polities = D.Polities
     local JumpGateGenerator = D.JumpGateGenerator
     local JumpGateSystem = D.JumpGateSystem
     local CombatLog = D.CombatLog
@@ -31,21 +35,25 @@ return function(Meridian, D)
     local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
     local SYSTEM_BANNER_TIME = D.SYSTEM_BANNER_TIME
 
+--- The galaxy, its realms and clans, made once per game: before the first
+--- system's stations, which belong to them.
+function Meridian:ensureGalaxy()
+    if self.galaxy or not self.starSystem then return end
+    -- A seed of its own, next to the game seed (RNG.Create mixes the
+    -- seed, so neighbouring seeds give unrelated streams)
+    self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
+        UniverseScaleConfig.universe, Config.game.galaxy)
+    self:assignRulesets()
+    for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
+        Log.Info("Galaxy: %s", line)
+    end
+    -- The first system has its name now
+    self:nameCelestials()
+end
+
 function Meridian:spawnJumpGates()
     if not self.starSystem then return end
-
-    if not self.galaxy then
-        -- A seed of its own, next to the game seed (RNG.Create mixes the
-        -- seed, so neighbouring seeds give unrelated streams)
-        self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
-            UniverseScaleConfig.universe, Config.game.galaxy)
-        self:assignRulesets()
-        for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
-            Log.Info("Galaxy: %s", line)
-        end
-        -- The first system has its name now
-        self:nameCelestials()
-    end
+    self:ensureGalaxy()
 
     local system = self.galaxy.systems[self.currentSystemId]
     self.jumpGates = JumpGateGenerator:createGates({
@@ -63,9 +71,11 @@ function Meridian:spawnJumpGates()
     local levels = Config.game.hostility.levels
     for _, gate in ipairs(self.jumpGates) do
         local level = levels[gate.destination.hostility] or levels[1]
+        local owner = Polities:ownerOf(gate.destination.id)
         table.insert(self.labeledEntities, {
             entity = gate.entity,
-            label = string.format("Gate to %s Â· %s", gate.destination.name, level.name),
+            label = string.format("Gate to %s · %s%s", gate.destination.name, level.name,
+                owner and (" · " .. owner.short) or ""),
             color = level.color,
             category = "gate",
         })
@@ -98,35 +108,17 @@ function Meridian:assignRulesets()
     self:assignHostility()
 end
 
---- Each galaxy system's hostility level (an index into
---- Config.game.hostility.levels): the first system's is `homeLevel`; the
---- others pick by weight, the weights leaning toward the dangerous levels
---- the more jumps a system is from the first.
+--- The galaxy's realms and pirate clans, who holds which system, and so
+--- each system's hostility level (Modules/NPC/Polities.lua). The first
+--- system is the capital of the first realm; the start may ask for its own
+--- level there (the Sandbox's: Peaceful).
 function Meridian:assignHostility()
-    local cfg = Config.game.hostility
-    for _, system in ipairs(self.galaxy.systems) do
-        if system.id == 1 then
-            -- The start may ask for its own (the Sandbox's: Peaceful)
-            local start = self.scenario and self.scenario.start
-            system.hostility = start and start.homeLevel or cfg.homeLevel
-        else
-            local route = GalaxyGenerator:route(self.galaxy, 1, system.id)
-            local jumps = route and #route or 1
-            local weights, total = {}, 0
-            for i, level in ipairs(cfg.levels) do
-                weights[i] = level.weight * (1 + cfg.distanceBias * jumps) ^ (i - 1)
-                total = total + weights[i]
-            end
-            local pick = RNG.Create(system.seed + 5):getUniformRange(0, total)
-            system.hostility = #cfg.levels
-            for i, w in ipairs(weights) do
-                pick = pick - w
-                if pick <= 0 then
-                    system.hostility = i
-                    break
-                end
-            end
-        end
+    local start = self.scenario and self.scenario.start
+    Polities.announce = function(text, color) self:notify(text, color) end
+    Polities:generate(self.galaxy, assert(self.seed, "the galaxy is taken on after the game's seed is set") + 11,
+        start and start.homeLevel or nil, self.currentSystemId or 1)
+    for _, polity in ipairs(Polities.list) do
+        Log.Info("Galaxy: %s (%s), %d systems", polity.name, polity.kind, Polities:heldBy(polity.id))
     end
 end
 
@@ -410,7 +402,7 @@ function Meridian:startJump(gate, drive)
     LoadingScreen.show({
         kind = "jump",
         title = (drive and "Jump drive: " or "Jumping to ") .. gate.destination.name,
-        subtitle = level and (level.name:upper() .. " SPACE" .. (level.description and ("  Â·  " .. level.description) or "")) or nil,
+        subtitle = level and (level.name:upper() .. " SPACE" .. (level.description and ("  ·  " .. level.description) or "")) or nil,
         color = level and level.color or nil,
         minTime = 1.6,
         steps = { "Entering the gate's field", "Crossing", "Forming " .. gate.destination.name, "Arriving" },
@@ -430,8 +422,11 @@ function Meridian:finishJump()
     local galaxy = assert(self.galaxy, "a jump needs a galaxy")
     local system = galaxy.systems[jump.to]
     self.currentSystemId = jump.to
+    -- The system left is decided now (with what the player did there)
+    Polities:enter(jump.to)
 
     self.scenario = {
+        id = self.scenario.id,
         name = self.scenario.name,
         ruleset = self.scenario.ruleset,
         orbits = self.scenario.orbits,

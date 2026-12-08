@@ -40,8 +40,12 @@ function Fields:fail(message, ...)
     error(string.format("%s: %s: %s", Toml.where(entry), label, string.format(message, ...)), 0)
 end
 
----@return any
+--- A value a TOML file can hold.
+---@alias TomlValue number|string|boolean|table
+
+--- A field as the TOML has it, unchecked.
 ---@param key string
+---@return TomlValue|nil
 function Fields:get(key)
     return self.entry[key]
 end
@@ -106,7 +110,7 @@ end
 
 --- One of a set of strings.
 ---@param key string
----@param choices table<string, any> the allowed values as keys
+---@param choices table<string, unknown> the allowed values as keys
 ---@return string
 function Fields:oneOf(key, choices)
     local v = self.entry[key]
@@ -121,7 +125,7 @@ end
 
 --- One of a set of strings, or nil when there is none.
 ---@param key string
----@param choices table<string, any>
+---@param choices table<string, unknown>
 ---@return string|nil
 function Fields:optOneOf(key, choices)
     if self.entry[key] == nil then return nil end

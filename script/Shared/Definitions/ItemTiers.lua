@@ -151,7 +151,7 @@ function ItemTiers.fittingOf(item)
 end
 
 --- Compute the tier (1..5) for an item or fitting.
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@return integer
 function ItemTiers.tierOf(itemOrId)
     local item = ItemTiers.resolveItem(itemOrId)
@@ -196,13 +196,13 @@ function ItemTiers.tierOf(itemOrId)
     return 1
 end
 
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@return ItemTierStyle
 function ItemTiers.styleOf(itemOrId)
     return ItemTiers.STYLES[ItemTiers.tierOf(itemOrId)] or ItemTiers.STYLES[1]
 end
 
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@return Color
 function ItemTiers.colorOf(itemOrId)
     return ItemTiers.styleOf(itemOrId).color
@@ -229,7 +229,7 @@ local function formatCredits(n)
 end
 
 --- Build complete Meridian Hybrid tooltip data for an item, id, or fitting.
----@param itemOrId any
+---@param itemOrId ItemRef|nil
 ---@return ItemTooltipData|nil
 function ItemTiers.describe(itemOrId)
     local item = ItemTiers.resolveItem(itemOrId)

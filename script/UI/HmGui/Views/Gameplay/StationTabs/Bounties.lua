@@ -98,8 +98,7 @@ function StationTabs.bounties(_station, W, H)
     Gui:setPadding(px(16), px(12))
     Gui:setSpacing(px(8))
     if #contracts == 0 then
-        StationFrame.para(halfW - 32, "None. Take one from the board: its target is tracked in gold on the HUD and the maps. "
-            .. "A kill gives a voucher; cash it at any station that is not a pirate's.", 13, C.DIM)
+        StationFrame.para(halfW - 32, "None.", 13, C.DIM)
     end
     for _, c in ipairs(contracts) do
         local tc = tierColor(c.tier)
@@ -116,7 +115,7 @@ function StationTabs.bounties(_station, W, H)
         if c.revenge then
             where = "Hunting you"
         elseif c.record and c.record.fleeing then
-            where = "Running for a gate!"
+            where = "Running for a gate"
         elseif c.systemId and c.systemId ~= g.currentSystemId then
             local j = BountyBoard.jumpsBetween(g.galaxy, g.currentSystemId, c.systemId)
             where = string.format("In %s, %s", c.systemName or "?", j and (j .. (j == 1 and " jump" or " jumps")) or "?")
@@ -174,6 +173,13 @@ function StationTabs.bounties(_station, W, H)
     -- The one picked
     local o = offers[st.index]
     StationFrame.panel(detailW, H, { pad = 24, padY = 22, spacing = 14 })
+    -- Word on the pirates' hideout, for a price (Modules/Sensors/PirateIntel)
+    local tipPrice = Config.game.hideouts.tipPrice
+    if button(string.format("BUY HIDEOUT TIP  (%s CR)", grouped(tipPrice)), { width = detailW - 48, height = 34,
+            size = 13, enabled = g.docked ~= nil and not g.docked.hideout }) then
+        local ok, msg = require("Modules.Sensors.PirateIntel"):buyTip(g, g.docked)
+        notify(msg, ok)
+    end
     if not o then
         txt("Nothing selected.", F.BODY, 15, C.DIM)
         StationFrame.endPanel()
@@ -206,7 +212,7 @@ function StationTabs.bounties(_station, W, H)
     pair("ESCORTS", (t.escorts or 0) == 0 and "none" or tostring(t.escorts))
     pair("WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
     rule()
-    txt("THE BUNDLE  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
+    txt("REWARD  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
     pair("Credits", grouped(t.credits) .. " CR", C.AMBER)
@@ -217,9 +223,6 @@ function StationTabs.bounties(_station, W, H)
         or string.format("%d%% chance of a Mk II fitting", math.floor(prize * 100)), C.TEXT)
     Gui:endContainer()
     rule()
-    StationFrame.para(detailW - 48, "Its voucher is lost if your ship is. Hurt, it may run through a gate: follow it, "
-        .. "you get more time. Out of range, or if it kills you, it comes back a tier harder. Let it go and the contract "
-        .. "just lapses. Make enough of a name and the pirates send hunters after you.", 13, C.DIM)
 
     local hasWeapons = g.playerBattery ~= nil
     local ship = g.playerShip

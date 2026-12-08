@@ -1,4 +1,5 @@
 local Registry = require("Core.ECS.Registry")
+local SignalTracker = require("Modules.Sensors.SignalTracker")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
@@ -28,6 +29,23 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---   * Cargo Caches float among the debris and unlock automatically when the
 ---     player holds position within `cacheScanRange` for `cacheScanTime` seconds.
 ---   * Higher-tier sites may be guarded by pirate scavengers.
+--- One wreck at a salvage site: stripped a charge at a time with a
+--- Salvager Beam.
+---@class SalvageHulk
+---@field index integer its place in the site's list
+---@field seed integer
+---@field offset { x: number, y: number, z: number } from the site's centre
+---@field pos { x: number, y: number, z: number } in the system
+---@field scale number
+---@field maxCharges integer
+---@field charges integer what is left to strip
+---@field tumbleAxis { x: number, y: number, z: number }
+---@field tumbleSpeed number radians a second
+---@field tumbleAngle number
+---@field entity Entity|nil while streamed in
+---@field body RigidBody|nil while streamed in
+---@field inWorld boolean
+
 ---@class SalvageSites
 local SalvageSites = {
     ---@type table[] sites in the current star system
@@ -283,7 +301,7 @@ function SalvageSites:enterSystem(game)
 
         local hulkCount = rng:getInt(archCfg.hulks[1], archCfg.hulks[2])
         local cacheCount = rng:getInt(archCfg.caches[1], archCfg.caches[2])
-        local hulks = {}
+        local hulks = {} ---@type SalvageHulk[]
         for h = 1, hulkCount do
             local ang = (h / hulkCount) * math.pi * 2 + rng:getUniform() * 0.8
             local dist = (h == 1 and archetype == "abandoned_station") and 0
@@ -501,7 +519,7 @@ function SalvageSites:spawnSiteContents(site, game)
             cache.entity = entity
             cache.body = body
             cache.site = site
-            addLabel(game, entity, "Cargo Cache (Approach to Scan)", { 0.35, 1.00, 0.92 }, "salvage_cache")
+            addLabel(game, entity, "Cargo Cache", { 0.35, 1.00, 0.92 }, "salvage_cache")
         end
     end
 end
@@ -542,7 +560,7 @@ function SalvageSites:spawnGuards(site, game)
         if rec then spawned = spawned + 1 end
     end
     if spawned > 0 then
-        game:notify(string.format("Warning: %d pirate scavenger%s detected at %s!",
+        game:notify(string.format("%d pirate scavenger%s at %s.",
             spawned, spawned == 1 and "" or "s", site.name), { 1.0, 0.42, 0.32 })
     end
 end
@@ -800,7 +818,7 @@ function SalvageSites:update(game, dt)
                         elseif cache.scanProgress > 0 then
                             cache.scanProgress = math.max(0, cache.scanProgress - dt * 0.5)
                             if cache.scanProgress <= 0 then
-                                addLabel(game, cache.entity, "Cargo Cache (Approach to Scan)",
+                                addLabel(game, cache.entity, "Cargo Cache",
                                     { 0.35, 1.00, 0.92 }, "salvage_cache")
                             end
                         end
@@ -815,7 +833,8 @@ function SalvageSites:update(game, dt)
     if self.scanTimer > 0 then return end
     self.scanTimer = c.scanInterval
 
-    local identifyAt = c.identifyRange * scan
+    -- Listening alone charts only what is close; further out it takes a scan
+    local identifyAt = c.identifyRange * scan * Config.game.sensors.scan.passiveShare
     for _, site in ipairs(self.sites) do
         local d = distance3(shipPos, site.position)
         if not site.discovered and d <= identifyAt then
@@ -832,6 +851,13 @@ function SalvageSites:update(game, dt)
     end
 end
 
+--- The base range it is charted from by a scan's strength 1 (Config:
+--- the exploration data's identify_range), before the fit's scanRange.
+---@return number
+function SalvageSites:identifyRange()
+    return cfg().identifyRange
+end
+
 --- Sensor signatures & discovered site entries for SystemMap and HUD markers.
 ---@param game table
 ---@return table[]
@@ -845,7 +871,6 @@ function SalvageSites:mapEntries(game)
     local reach = game:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     local sCfg = Config.game.sensors
-    local bucket = math.floor((game.simTime or 0) / sCfg.refresh)
 
     for _, site in ipairs(self.sites) do
         local d = distance3(here, site.position)
@@ -864,12 +889,14 @@ function SalvageSites:mapEntries(game)
             end
         else
             local detectAt = c.detectRange * scan * reach * (0.4 + site.loudness)
-            if d <= detectAt then
+            if d <= detectAt and site.anchorEntity and site.anchorEntity:isValid() then
                 local noise = math.min(d * sCfg.noiseShare * 0.8, sCfg.maxNoise) / accuracy
-                local function jitter(ch)
-                    local v = math.sin(site.seed * 12.9898 + bucket * 78.233 + ch * 37.719) * 43758.5453
-                    return (v - math.floor(v)) * 2 - 1
-                end
+                local trackKey = "salvage:" .. site.key
+                local offset, track = SignalTracker:observe({
+                    key = trackKey, kind = "salvage", entity = site.anchorEntity, subject = site, pos = site.position,
+                    here = here, noise = noise, identifyAt = c.identifyRange * scan, seed = site.seed,
+                    label = "Salvage Signal", loudness = site.loudness, now = game.simTime or 0,
+                })
                 if site.anchorEntity and site.anchorEntity:isValid() then
                     out[#out + 1] = {
                         entity = site.anchorEntity,
@@ -879,7 +906,9 @@ function SalvageSites:mapEntries(game)
                         loudness = site.loudness,
                         label = "Salvage Signal",
                         color = { 0.25, 0.88, 0.84 },
-                        offset = { x = jitter(1) * noise, y = jitter(2) * noise * 0.3, z = jitter(3) * noise },
+                        offset = offset,
+                        uncertainty = track.sigma,
+                        trackKey = trackKey,
                         site = site,
                     }
                 end

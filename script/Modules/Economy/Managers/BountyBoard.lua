@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Reputation = require("Modules.NPC.Reputation")
 
@@ -22,6 +23,16 @@ local Reputation = require("Modules.NPC.Reputation")
 ---
 --- Offers and contracts are the system's (a jump ends them); vouchers,
 --- commendations, notoriety and nemeses are the player's, and saved.
+--- Where a contract's target was last seen in the player's system
+--- (Meridian:bountyLead): its search area grows with its age.
+---@class BountyLead
+---@field x number
+---@field y number
+---@field z number
+---@field systemId integer
+---@field t number sim time of the sighting
+---@field source string who saw it ("a patrol's report"...)
+
 ---@class BountyBoard
 local BountyBoard = {
     offers = {},
@@ -492,7 +503,7 @@ function BountyBoard:cash()
         paid.commendations = paid.commendations + v.commendations
         PlayerWallet:add(v.credits, string.format("Bounty voucher: '%s'", v.callsign))
     end
-    Reputation:modify(Config.game.economy.bountyIssuer or "security", paid.standing)
+    Reputation:modify(Factions.here(Config.game.economy.bountyIssuer or Factions.Security), paid.standing)
     self.commendations = self.commendations + paid.commendations
     self.vouchers = {}
     return paid

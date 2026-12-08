@@ -311,7 +311,7 @@ end
 --- rock's position), or nil.
 ---@param places table
 ---@param rng table
----@return table|nil {x, y, z}
+---@return { x: number, y: number, z: number }|nil
 function Think.lurkSpot(places, rng)
     local CelestialComponents = require("Modules.CelestialObjects.Components")
     local CoreComponents = require("Modules.Core.Components")
@@ -400,7 +400,7 @@ function Think.chooseJob(npc, ctx)
         -- rocks, where their signature is lost in the clutter (NpcSystem:
         -- loudness); the rest of the time at the gates and the planets
         npc.lurkSpot = nil
-        if npc.faction == Factions.Pirate and rng:getUniform() < 0.6 then
+        if Factions.isPirate(npc.faction) and rng:getUniform() < 0.6 then
             local spot = Think.lurkSpot(places, rng)
             if spot then
                 npc.lurkSpot = spot

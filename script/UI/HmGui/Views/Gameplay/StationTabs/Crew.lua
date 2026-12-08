@@ -227,13 +227,13 @@ local function drawCrew(_station, W, H)
             if status.here then
                 liveTag = status.activity or (status.docked and "Docked" or "Active")
             else
-                liveTag = "Offscreen (" .. homeLabel .. ")"
+                liveTag = "Away (" .. homeLabel .. ")"
             end
 
             local subLine = string.format("%s  ·  %s", orderSummary(unit, g), homeLabel)
             local statTop = status.here
                 and string.format("H %d%%  S %d%%  ·  %s", hullPct, shdPct, clip(liveTag, 18))
-                or "Offscreen catch-up"
+                or "In another system"
             local statBot
             if PlayerForces.isCombat(unit.kind) then
                 statBot = wage > 0 and (grouped(wage) .. " CR/hr") or "No upkeep"
@@ -311,8 +311,7 @@ local function drawCrew(_station, W, H)
     StationFrame.endList()
     StationFrame.more(#list, lastR, 20)
 
-    StationFrame.footer("OFFSCREEN CREW",
-        "Work accrues automatically while you are in other systems", C.SUB)
+    StationFrame.footer("ELSEWHERE", "Crew in other systems keep working while you are away", C.SUB)
     StationFrame.endPanel()
 end
 

@@ -20,6 +20,7 @@ does a script error (`Core.Call`).
 It needs a GPU and a window, so CI does not run it.
 ]]
 
+---@class SensorSetupsTestGame : Meridian
 local Game = require('States.App.Meridian')
 local Scenarios = require('Config.Scenarios')
 local Setups = require('Config.Scenarios.SensorTestbedSetups')
@@ -259,7 +260,7 @@ function Game:afterInit()
     -- The scenario sets the scan from the X key every frame; hold it here
     local scenarioInput = self.scenario.onInput
     self.scenario.onInput = function(game, dt)
-        scenarioInput(game, dt)
+        if scenarioInput then scenarioInput(game, dt) end
         local sensor = game.playerShip:get(SensorComponents.Sensor)
         if sensor and scanHeld then sensor:setScanning(true) end
     end

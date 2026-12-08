@@ -44,9 +44,9 @@ end
 
 --- Write `value` into the parameter field `p[name]`: numbers directly, vectors
 --- component by component (`Vec3f` into a `vec3`, ...).
----@param p ffi.cdata*
+---@param p any the shader's MaterialParams block (fields reflected from the shader)
 ---@param name string
----@param value any
+---@param value MaterialParamValue
 local function assignField(p, name, value)
     if type(value) == "number" or type(value) == "boolean" then
         p[name] = value
@@ -101,7 +101,7 @@ end)
 
 --- The typed `MaterialParams` struct (`shader:blockType('MaterialParams')`):
 --- write its fields, then `commit()`. Errors if the shader has no such block.
----@return any
+---@return any params the shader's MaterialParams block: its fields are the shader's (reflected at run time)
 function Material:params()
     local p = self.paramsPtr
     if not p then

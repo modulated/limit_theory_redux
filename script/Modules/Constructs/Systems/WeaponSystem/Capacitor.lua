@@ -1,7 +1,12 @@
 -- WeaponSystem submodule: Capacitor
 -- Attached onto WeaponSystem by Modules/Constructs/Systems/WeaponSystem.lua.
 
-return function(WeaponSystem, D)
+---@param WeaponSystemClass WeaponSystem
+---@param D WeaponSystemDeps
+return function(WeaponSystemClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class WeaponSystem
+    local WeaponSystem = WeaponSystemClass
     local WeaponMountSizing = D.WeaponMountSizing
     local ROOT_EPSILON = D.ROOT_EPSILON
     local clamp = D.clamp

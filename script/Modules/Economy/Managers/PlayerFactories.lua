@@ -1,3 +1,4 @@
+local Factions = require("Modules.NPC.Factions")
 local StockComponent = require("Modules.Economy.Components.StockComponent")
 local Economy = require("Modules.Economy.Components")
 local Items = require("Shared.Registries.Items")
@@ -324,7 +325,7 @@ function PlayerFactories:reprocessRates(station, key)
         end
     end
     -- Positive faction standing adds up to +8%
-    local standing = math.max(0, Reputation:get(Config.game.docking.owner or "security") or 0)
+    local standing = math.max(0, Reputation:get(Factions.here(Config.game.docking.owner or Factions.Security)) or 0)
     yield = math.min(0.92, yield + math.min(0.08, standing * 0.08))
     return yield, cfg.reprocessTax or 0.05
 end

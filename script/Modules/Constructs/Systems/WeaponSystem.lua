@@ -8,17 +8,6 @@
 ---callbacks, which must run ProjectileSystem/BeamSystem afterwards (tick
 ---order is owned by the host state; see AIWeaponSystem.lua).
 ---@class WeaponSystem
----@field buildTargetSurface fun(self: WeaponSystem, ...): any
----@field chooseBestTarget fun(self: WeaponSystem, ...): any
----@field selectNearestTarget fun(self: WeaponSystem, ...): any
----@field selectPriorityTarget fun(self: WeaponSystem, ...): any
----@field selectFireMode fun(self: WeaponSystem, ...): any
----@field releaseStateCapacitorReservation fun(self: WeaponSystem, ...): any
----@field sampleTargetPoint fun(self: WeaponSystem, ...): any
----@field targetPointToWorld fun(self: WeaponSystem, ...): any
----@field applyAccuracy fun(self: WeaponSystem, ...): any
----@field aimTurret fun(self: WeaponSystem, ...): any
----@field update fun(self: WeaponSystem, ...): any
 ---@overload fun(): WeaponSystem
 local WeaponSystem = Class("WeaponSystem", function() end)
 
@@ -33,6 +22,10 @@ local WeaponMountSizing = require("Shared.Helpers.WeaponMountSizing")
 local NULL_RIGID_BODY = ffi.cast("RigidBody*", nil)
 local ROOT_EPSILON = 0.000001
 
+---@param value number
+---@param minimum number
+---@param maximum number
+---@return number
 local function clamp(value, minimum, maximum)
     return math.max(minimum, math.min(maximum, value))
 end
@@ -53,6 +46,8 @@ function WeaponSystem:resolveWeapon(turret)
     return weapon
 end
 
+---@param angle number radians
+---@return number the same angle in [-pi, pi]
 local function wrapAngle(angle)
     while angle > math.pi do
         angle = angle - 2 * math.pi
@@ -63,6 +58,10 @@ local function wrapAngle(angle)
     return angle
 end
 
+---@param current number radians
+---@param target number radians
+---@param maximumDelta number radians
+---@return number
 local function stepAngle(current, target, maximumDelta)
     local delta = wrapAngle(target - current)
     if math.abs(delta) <= maximumDelta then
@@ -72,6 +71,8 @@ local function stepAngle(current, target, maximumDelta)
 end
 
 
+--- What the WeaponSystem/ sub-files share.
+---@class WeaponSystemDeps
 local Deps = {
     ffi = ffi,
     WeaponRegistry = WeaponRegistry,

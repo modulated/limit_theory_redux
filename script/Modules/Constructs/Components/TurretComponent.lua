@@ -7,11 +7,10 @@ local Component = require("Core.ECS.Component")
 ---@field weaponId integer|nil
 ---@field weaponRef ProceduralContentRef|nil
 ---@field pairId string|nil
----@field mountSizeClass any
----@field mountRole any
----@field surfaceBand any
----@field arc any
----@field trackingModuleRef any
+---@field mountSizeClass string|nil a Weapon.MountSizeClass
+---@field mountRole string|nil a Weapon.MountRole
+---@field surfaceBand string|nil a Weapon.MountSurfaceBand
+---@field trackingModuleRef ProceduralContentRef|nil
 ---@field trackingModuleStats table
 ---@field burstRemaining integer
 ---@field burstGap number
@@ -50,7 +49,6 @@ local TurretComponent = Subclass("TurretComponent", Component, function(self, mo
     self.mountSizeClass = config.mountSizeClass
     self.mountRole = config.mountRole
     self.surfaceBand = config.surfaceBand
-    self.arc = config.arc
     self.trackingModuleRef = config.trackingModuleRef
     self.trackingModuleStats = config.trackingModuleStats or {}
     self.burstRemaining = 0

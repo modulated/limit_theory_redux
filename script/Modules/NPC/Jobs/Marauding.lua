@@ -7,6 +7,8 @@ local Factions = require("Modules.NPC.Factions")
 --- close, traders first. Gives up after a number of searches, like Legacy's
 --- MaraudAt, and Think picks a new hunting ground.
 ---@class NpcMarauding: NpcAction
+---@field center NpcPoint
+---@field radius number
 local Marauding = Subclass("NpcMarauding", Action, function(self, center, radius)
     self.center = center -- {x, y, z}
     self.radius = radius

@@ -64,6 +64,7 @@ SensorModel.kinds = {
     ship = { name = "Ship", reflects = 0.5 },
     asteroid = { name = "Asteroid", reflects = 0.1 },
     wreck = { name = "Wreck", reflects = 0.5 },
+    anomaly = { name = "Anomaly", reflects = 0.2 },
 }
 
 ---@class SensorDials

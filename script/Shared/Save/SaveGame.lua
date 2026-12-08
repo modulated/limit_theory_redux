@@ -247,6 +247,7 @@ function SaveGame.capture(game)
             activeId = PlayerFleet.activeId,
         },
         reputation = copy(Reputation.standing),
+        polities = require("Modules.NPC.Polities"):snapshot(),
         factories = factories,
         orders = ordersOut(game),
         intel = copy(MarketIntel.stations, "intel"),
@@ -323,6 +324,8 @@ function SaveGame.restoreManagers(game, state)
     game.hostilityAccepted = copy(g.hostilityAccepted) or {}
     game.revealedHideouts = copy(g.revealedHideouts) or {}
 
+    -- Who holds which system (an older save: as generated)
+    require("Modules.NPC.Polities"):restore(state.polities)
     if state.reputation then
         for faction, value in pairs(state.reputation) do Reputation.standing[faction] = value end
     end

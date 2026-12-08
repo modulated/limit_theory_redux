@@ -40,6 +40,10 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public attacking boolean|nil
 ---@field public lookingAt Entity|nil
 ---@field public afterInit fun(self: Meridian)|nil a test state's own set-up, run at the end of onInit
+---@field public autostartScenario Scenario|nil a test state's: start straight into this scenario
+---@field public autostartSeed GameSeed|nil a test state's: with this seed
+---@field public debugGod boolean|nil the debug menu's god mode: no damage, no pirates' ambushes
+---@field public savedStationStock table<string, table>|nil a loaded game's station stock by station key, until each station is built
 ---@field public playerStationEntities OutpostEntry[]|nil the outposts in this system
 ---@field public lastProblem string|nil
 --- A game's seed: a uint64 from the engine's RNG, or a plain number (a
@@ -99,7 +103,8 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field docked string|nil the station's key
 
 -- The game is the application object itself, with the methods below
-Meridian = require('States.Application') --[[@as Meridian]]
+---@class Meridian
+Meridian = require('States.Application')
 
 -- Sound / persistence
 local SoundManager = require('Shared.Audio.SoundManager')
@@ -151,6 +156,7 @@ local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')
 local Reputation = require('Modules.NPC.Reputation')
+local Polities = require('Modules.NPC.Polities')
 local EnginePlumeSystem = require('Modules.Rendering.Systems.EnginePlumeSystem')
 local PlayerWallet = require('Modules.Economy.Managers.PlayerWallet')
 local MarketSystem = require('Modules.Economy.Systems.MarketSystem')
@@ -192,6 +198,15 @@ local REBUILD_DELAY_FRAMES = 4
 local function releaseGpuMemory()
     collectgarbage('collect')
     collectgarbage('collect') -- the second pass runs the finalizers queued by the first
+end
+
+--- The seed MERIDIAN_CAPTURE_SEED fixes for a render capture, if this is
+--- one (MERIDIAN_CAPTURE) and it is set.
+---@return GameSeed|nil
+local function captureSeed()
+    if not os.getenv('MERIDIAN_CAPTURE') then return nil end
+    local n = tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
+    return n and math.floor(n)
 end
 
 local function setMenuScale()
@@ -268,8 +283,10 @@ function Meridian:initMainMenu(isAppInit)
         end
     end
     if autostart then
-        local seed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
-        self:startGame(seed or self.autostartSeed or rng:get64(), autostart)
+        local seed = captureSeed() or self.autostartSeed or rng:get64()
+        ---@async
+        local function build() self:startGame(seed, autostart) end
+        self:buildNow(build)
     else
         -- Menu phase: spawn a star system behind the menu (the legacy
         -- GameView background path is gone; the modern pipeline renders it).
@@ -290,7 +307,7 @@ function Meridian:createMenuBackground()
     -- Skybox + universe at menu scale (Config.gen scaleSystemBack etc.)
     setMenuScale()
     -- Capture variant (render validation): MERIDIAN_CAPTURE_SEED fixes the menu scene, only under MERIDIAN_CAPTURE.
-    self.menuSeed = os.getenv('MERIDIAN_CAPTURE') and tonumber(os.getenv('MERIDIAN_CAPTURE_SEED')) or rng:get64()
+    self.menuSeed = captureSeed() or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
     -- (Its seed: a ruleset need not carry one of its own; Frontier does not)
@@ -544,7 +561,7 @@ function Meridian:onWantedChanged(systemId, old, new)
     if systemId ~= self.currentSystemId then return end
     self:refreshHostilities()
     if new > old then
-        self:notify(string.format("WANTED %s  Â·  %s", string.rep("*", new),
+        self:notify(string.format("WANTED %s  ·  %s", string.rep("*", new),
             new >= Config.game.wanted.huntersAt and "security hunters are coming for you"
             or (new == 1 and "security will attack on sight; lawful stations fine you" or "the law is after you")),
             { 1.0, 0.35, 0.3 })
@@ -600,7 +617,7 @@ function Meridian:onCombatHit(event)
         Reputation:playerDamaged(record.faction)
         -- Shooting at lawful ships is a crime (not at security already
         -- after the player: that is self-defence)
-        if Wanted.isLawful(record.faction) and not (record.faction == Factions.Security and Wanted:stars() >= 1) then
+        if Wanted.isLawful(record.faction) and not (Factions.isLawful(record.faction) and Wanted:stars() >= 1) then
             Wanted:crime("hit")
         end
     end
@@ -624,7 +641,7 @@ function Meridian:onCombatKill(event)
         local contract, voucher
         if record then contract, voucher = BountyBoard:claim(record) end
         if contract then self:announceVoucher(contract, voucher) end
-        if record and Factions.isHostile(economy.bountyIssuer, record.faction) then
+        if record and Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
             local bounty = economy.bounties[record.role] or economy.defaultBounty
             PlayerWallet:add(bounty, "Bounty (outpost defences): " .. record.label)
             self:notify(string.format("Your forces destroyed %s: bounty +%s", record.label,
@@ -643,7 +660,7 @@ function Meridian:onCombatKill(event)
         ShipVoice.play("target_destroyed")
     end
     local economy = Config.game.economy
-    if Factions.isHostile(economy.bountyIssuer, record.faction) then
+    if Factions.isHostile(Factions.here(economy.bountyIssuer), record.faction) then
         local bounty = economy.bounties[record.role] or economy.defaultBounty
         local prof = require("Modules.Progression.ProfessionTracks")
         bounty = math.floor(bounty * prof:multiplier("hunter") + 0.5)
@@ -655,16 +672,18 @@ function Meridian:onCombatKill(event)
         self:notify(record.label .. " destroyed", { 0.9, 0.9, 0.9 })
     end
     Reputation:playerDestroyed(record.faction)
+    -- Pirates down firm the realm's hold here; its navy down, the clan's
+    Polities:onPlayerKill(record.faction)
     -- Killing a lawful ship is a crime; security's own the worst
     if Wanted.isLawful(record.faction) then
-        Wanted:crime(record.faction == Factions.Security and "killSecurity" or "kill")
+        Wanted:crime(Factions.isLawful(record.faction) and "killSecurity" or "kill")
     end
 end
 
 --- A bounty target down: its voucher, to cash at a station.
 function Meridian:announceVoucher(contract, voucher)
     ShipVoice.play("bounty_eliminated")
-    self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  Â·  cash it at any station",
+    self:notify(string.format("%s '%s' destroyed: voucher for %s, +%d commendations, standing  ·  cash it at any station",
         contract.tierName or "Bounty", contract.callsign, PlayerWallet.format(voucher.credits),
         voucher.commendations), { 1.0, 0.85, 0.35 })
     if contract.nemesis then
@@ -828,7 +847,7 @@ function Meridian:onRender(data)
                 WorldLabelRenderSystem:draw(asteroidLabels, 20000)
             end
 
-            self:drawNavigation()
+            self:drawNavigation(data:deltaTime())
             if self.mapMode == 2 then
                 GalaxyMap:draw(self.galaxyMapState, 0, 0, Window:width(), Window:height())
             end
@@ -883,10 +902,12 @@ function Meridian:onInput(data)
         if self.pendingStart.frames <= 0 and LoadingScreen.ready() then
             local pending = self.pendingStart
             self.pendingStart = nil
-            self:runBuild(function()
+            ---@async
+            local function build()
                 self:startGame(pending.seed, pending.scenario)
                 LoadingScreen.finish()
-            end)
+            end
+            self:runBuild(build)
         end
         return
     end
@@ -905,10 +926,12 @@ function Meridian:onInput(data)
     if self.jump then
         self.jump.frames = self.jump.frames - 1
         if self.jump.frames <= 0 and LoadingScreen.ready() and not self.buildTask then
-            self:runBuild(function()
+            ---@async
+            local function build()
                 self:finishJump()
                 LoadingScreen.finish()
-            end)
+            end
+            self:runBuild(build)
         end
         return
     end
@@ -1114,7 +1137,11 @@ function Meridian:onInput(data)
     end
 
     if GeneralActions.TargetNearest:isPressed() and self:isTravelGame() and not self.docked then
-        self:targetNearestHostile()
+        if Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight) then
+            require("Modules.Sensors.SignalTracker"):cycle(self)
+        else
+            self:targetNearestHostile()
+        end
     end
 
     -- F4 quicksaves, Ctrl+F4 quickloads (checked first: F4 alone is down too)
@@ -1210,6 +1237,12 @@ function Meridian:onStateSim(data)
     self:syncActionBar()
     self:updateSensors(dt)
     MeridianSensors:update(self, dt)
+    -- Scans, pulses and the autopilot to a signal; pirate trails; bounty sightings
+    require("Modules.Sensors.SignalTracker"):update(self, dt)
+    require("Modules.Sensors.PirateIntel"):update(self, dt)
+    self:updateBountyLeads(dt)
+    -- The realms and clans fight over their borders
+    if self.galaxy then Polities:update(dt, self.seed or 1) end
     self:updateMining(dt)
     self:updateSalvage(dt)
     self:updateResourceHarvesting(dt)
@@ -1372,7 +1405,9 @@ end
 function Meridian:finishRegenerate()
     self.rng = RNG.Create(self.seed)
     self:resetGalaxy()
-    self:buildScene()
+    ---@async
+    local function build() self:buildScene() end
+    self:buildNow(build)
     self.flow:to(Phase.InSystem, "rebuilt")
     self.player:setShip(self.playerShip)
     UIViewInGame:setPlayer(self.player)

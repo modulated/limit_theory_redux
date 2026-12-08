@@ -1,9 +1,12 @@
 -- Meridian domain controller: OutpostsAndForces
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local CoreComponentsAll = D.CoreComponentsAll
     local PhysicsComponents = D.PhysicsComponents
@@ -428,6 +431,10 @@ function Meridian:onNpcDestroyed(record)
     if not (health and health:isDestroyed()) then return end
     self:onShipLost(record)
     self.lootRng = self.lootRng or RNG.Create((self.seed or 1) + 77)
+    -- A pirate the player killed may leave its nav log: a lead on the hideout
+    if record.killedByPlayer then
+        require("Modules.Sensors.PirateIntel"):onPirateKilled(self, record, self.lootRng)
+    end
     local ok, contents = pcall(LootData.roll, record.role, self.lootRng)
     if not ok then
         Log.Error("Loot: %s", tostring(contents))
@@ -460,8 +467,8 @@ end
 ---@return boolean taken
 function Meridian:pillage(victim, cargo)
     local pirate = victim.killer
-    if not pirate or pirate.dead or pirate.removed or pirate.faction ~= Factions.Pirate then return false end
-    if victim.faction == Factions.Pirate or not pirate.entity:isValid() then return false end
+    if not pirate or pirate.dead or pirate.removed or not Factions.isPirate(pirate.faction) then return false end
+    if Factions.isPirate(victim.faction) or not pirate.entity:isValid() then return false end
     local home
     for _, dock in ipairs(self.npcs.places and self.npcs.places.docks or {}) do
         if dock.hideout and self.npcs:canDock(pirate, dock) then home = dock break end
@@ -496,7 +503,7 @@ end
 --- if there is one -- and the news says so (not of a hideout still hidden).
 ---@param record table the NPC's record
 function Meridian:onShipLost(record)
-    local pirate = record.faction == Factions.Pirate
+    local pirate = Factions.isPirate(record.faction)
     local order = Attrition:lose(record.role, self:rebuildStations(pirate), record.label)
     if not order then return end
     local where
@@ -583,14 +590,14 @@ end
 --- Launch a drone from the docked outpost's hangar.
 function Meridian:launchDrone()
     local def, hangar, key = self:droneStock()
-    if not def or not hangar then return end
+    if not def or not hangar or not key then return end
     if hangar:count(def.id) < 1 then
         self:notify("No " .. def.displayName .. " in this hangar.", { 1.0, 0.7, 0.3 })
         return
     end
     local unit, reason = PlayerForces:launchDrone(self.currentSystemId or 1, key)
     if not unit then
-        self:notify("Cannot launch: " .. reason, { 1.0, 0.4, 0.3 })
+        self:notify("Cannot launch: " .. (reason or "unknown"), { 1.0, 0.4, 0.3 })
         return
     end
     hangar:remove(def.id, 1)
@@ -713,7 +720,7 @@ end
 
 --- The scene entry of the outpost at `key`, if it is in this system.
 ---@param key string
----@return table|nil
+---@return OutpostEntry|nil
 function Meridian:outpostEntry(key)
     for _, entry in ipairs(self.playerStationEntities or {}) do
         if PlayerStations.keyOf(entry.record.id) == key then return entry end
@@ -755,6 +762,10 @@ function Meridian:repairOutpostDefense(key)
         self:notify("The defences need no repair.", { 0.6, 0.9, 1.0 })
         return
     end
+    -- A repair needs the platform still there (checked before paying)
+    local health = not quote.destroyed and entry.defense
+        and entry.defense.entity:get(CoreComponentsAll.Health)
+    if not quote.destroyed and not health then return end
     if not PlayerWallet:remove(quote.cost, quote.destroyed and "Outpost defences rebuilt"
             or "Outpost defences repaired") then
         self:notify("Insufficient CR", { 1.0, 0.4, 0.3 })
@@ -766,8 +777,7 @@ function Meridian:repairOutpostDefense(key)
         self:buildOutpostDefense(entry)
         self:notify(string.format("%s: defences rebuilt for %s", entry.record.name,
             PlayerWallet.format(quote.cost)), { 0.3, 1.0, 0.45 })
-    else
-        local health = entry.defense.entity:get(CoreComponentsAll.Health)
+    elseif health then
         health:setCurrentHealth(health:getMaxHealth())
         entry.record.defense.hull = health:getMaxHealth()
         self:notify(string.format("%s: defences repaired for %s", entry.record.name,

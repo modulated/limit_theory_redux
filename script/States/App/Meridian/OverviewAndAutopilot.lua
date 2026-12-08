@@ -1,9 +1,12 @@
 -- Meridian domain controller: OverviewAndAutopilot
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
     local AutoPilotSystem = D.AutoPilotSystem
@@ -165,7 +168,7 @@ function Meridian:lookAt(entity, name)
     self.lookingAt = entity
     self:setOrbitFocus(entity, self:orbitDistances(math.max(radiusOf(entity), 1e-3)))
     if name then
-        self:notify(string.format("Looking at %s  Â·  Stop looking from the overview", name),
+        self:notify(string.format("Looking at %s  ·  Stop looking from the overview", name),
             { 0.6, 0.9, 1.0 })
     end
 end
@@ -200,6 +203,23 @@ function Meridian:approach(entity, name, arrivalRange)
     -- the jump keeps it, and any other gate drops it (startJump)
     AutoPilotSystem:engageEntity(self.playerShip, entity, arrivalRange)
     if name then self:notify("Autopilot: approaching " .. name, AUTOPILOT_MESSAGE_COLOR) end
+    return true
+end
+
+--- Fly to a place in space (a signal's estimate, a last sighting).
+---@param pos Position
+---@param name string|nil
+---@param arrivalRange number|nil
+---@return boolean
+function Meridian:approachPoint(pos, name, arrivalRange)
+    if not pos or not self.playerShip then return false end
+    if self.docked then
+        self:notify("Undock first.", { 1.0, 0.7, 0.3 })
+        return false
+    end
+    self.arrivalAction = nil
+    AutoPilotSystem:engagePosition(self.playerShip, pos, arrivalRange)
+    if name then self:notify("Autopilot: to " .. name, AUTOPILOT_MESSAGE_COLOR) end
     return true
 end
 

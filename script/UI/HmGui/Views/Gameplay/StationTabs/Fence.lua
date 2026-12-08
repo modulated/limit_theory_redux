@@ -121,7 +121,7 @@ function StationTabs.fence(_station, W, H)
     end
     local buyH = math.max(220, math.floor(H * 0.5))
     StationFrame.panel(rightW, buyH)
-    StationFrame.titleBar("UNDER THE COUNTER", "contraband into your hold  ·  fittings into your hangar", nil, 17)
+    StationFrame.titleBar("FOR SALE", "contraband into your hold  ·  fittings into your hangar", nil, 17)
     Gui:beginVerticalContainer()
     Gui:setPadding(px(16), px(10))
     Gui:setSpacing(px(8))
@@ -182,7 +182,7 @@ function StationTabs.fence(_station, W, H)
     table.sort(heatRows, function(a, b) return a.fine > b.fine end)
     local bribe = math.floor(total * cfgH.bribeFactor)
     StationFrame.panel(rightW, H - buyH - 16, { pad = 20, padY = 16, spacing = 10 })
-    txt("A WORD IN THE RIGHT EAR", F.HEAD, 16, C.TEXT)
+    txt("CLEAR YOUR RECORD", F.HEAD, 16, C.TEXT)
     if #heatRows == 0 then
         StationFrame.para(rightW - 40, "The law has nothing on you just now.", 13, C.DIM)
     else

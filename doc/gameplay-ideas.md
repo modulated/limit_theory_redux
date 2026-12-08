@@ -19,13 +19,17 @@ pirate's, lost with the ship. The wreck drops Mk II fittings; commendations
 buy them at the requisitions. A target that gets away or kills the player
 comes back a tier up (a nemesis); notoriety sends revenge hunters.
 
+Out of earshot a target is only its last sighting, which ages (stations,
+patrols and gunfire report it); in earshot it is a signal to scan down
+(doc/script/sensors.md). A pulse finds it faster, but it hears the pulse and
+goes quiet.
+
 **Missing:** the targets fight like any pirate (a tier adds hull and escorts,
-no tactics); finding one is easy once in its system.
+no tactics).
 
 **Ideas:**
 - Signature abilities by tier: a cloak, decoys, calling for help, a
   reinforcement wave at half hull (Monster Hunter: each hunt its own fight).
-- "Last seen" leads that age and need a scan to confirm.
 - A wanted poster: a line of story; a bonus for bringing one in disabled
   (Elite's and Cowboy Bebop's bounties).
 
@@ -138,7 +142,8 @@ happen in (`Wanted`): one star and security shoots on sight and stations
 fine you on docking, three and they refuse you and send hunters; heat cools
 with time, faster away. Security scans holds and confiscates hot goods and
 contraband. In contested and lawless systems a station may secretly be a
-pirate hideout, found by coming close or by earning the pirates' trust
+pirate hideout, found by coming close, by earning the pirates' trust, or by
+following its ion trails and leads and scanning the suspects
 (crimes raise it). It docks the wanted, and has a fence (hot goods at 60%,
 contraband bought and sold, a bribe that clears every record) and a job
 board: raids on traders, hits on security captains, smuggling contraband
@@ -155,9 +160,10 @@ system; the player's own bounty on the boards, with NPC hunters.
 ## Styles not there yet
 
 - **Pirate / outlaw:** now there (see above).
-- **Explorer:** signatures, survey scanner, gas clouds, radiation anomalies, and
-  salvage sites (`ResourceZones`, `SalvageSites`) are in; deeper charting &
-  jump-drive-only systems remain future work.
+- **Explorer:** signals found by scanning and pulsing (`SignalTracker`), survey
+  scanner, gas clouds, radiation anomalies, salvage sites (`ResourceZones`,
+  `SalvageSites`), unstable anomalies analysed for their stability and far
+  side are in; deeper charting & jump-drive-only systems remain future work.
 - **Salvager:** wrecks, derelicts, abandoned station ruins, encrypted caches,
   and the Salvager Beam tool are in; an autonomous NPC salvager role and
   blueprint-fragment reconstruction remain future work.
@@ -201,11 +207,15 @@ system; the player's own bounty on the boards, with NPC hunters.
   `Think.lua` (which already dispatches player patrol ships via `npc.assignment`)
   with `mine` and `trade` assignments so player-owned ships haul ore/goods
   between stations, player factories, and player outposts on their own.
-- **Dynamic system security & hostility drift:** Track sustained pirate losses
+- **Dynamic system security & hostility drift:** *(Started: realms and clans
+  hold systems with a control that drifts with raids, purges and the
+  player's kills, and sets the hostility; see doc/script/factions.md.)* Track sustained pirate losses
   vs. unchecked raids per system so heavy player/security patrols gradually
   stabilize a Contested system toward Guarded, while neglected lanes degrade
   toward Lawless — dynamically shifting traffic, prices, and hideout activity.
-- **Competing regional factions & corporations:** Expand `Factions.lua` beyond
+- **Competing regional factions & corporations:** *(Started: procedural
+  realms and pirate clans with territory and per-faction standing; still to
+  come: treasuries, realm rivalries, liveries.)* Expand `Factions.lua` beyond
   the 4 static teams (`player`, `security`, `trader`, `pirate`) into named
   regional corporations/factions with treasuries, station ownership, trade
   rivalries, border skirmishes, and faction-specific ship liveries/contracts.

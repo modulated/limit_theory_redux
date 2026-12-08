@@ -91,6 +91,7 @@ end
 
 --- Deposit or sell cargo aboard a hired miner/harvester at the docked station.
 ---@class PlayerDeliverCargo: NpcAction
+---@field label string
 local DeliverCargo = Subclass("PlayerDeliverCargo", Action, function(self, label)
     self.label = label or "Unloading cargo"
 end)
@@ -143,6 +144,9 @@ end
 
 --- Harvester collects salvage or gas at a target site/zone.
 ---@class PlayerCollectHarvest: NpcAction
+---@field itemId integer
+---@field itemName string
+---@field units integer
 local CollectHarvest = Subclass("PlayerCollectHarvest", Action, function(self, itemId, itemName, units)
     self.itemId = itemId
     self.itemName = itemName
@@ -162,6 +166,10 @@ end
 
 --- Hired trader buys missing factory inputs at an NPC station.
 ---@class PlayerBuySupply: NpcAction
+---@field dock StationDock
+---@field itemId integer
+---@field qty integer
+---@field itemName string
 local BuySupply = Subclass("PlayerBuySupply", Action, function(self, dock, itemId, qty, itemName)
     self.dock = dock
     self.itemId = itemId
@@ -236,6 +244,11 @@ end
 --- Hired trader loads arbitrage cargo from a source station (working capital
 --- settled on delivery so traders keep earning even if the player wallet is low).
 ---@class PlayerTradeLoad: NpcAction
+---@field dock StationDock
+---@field itemId integer
+---@field qty integer
+---@field srcPrice number what it cost a unit
+---@field itemName string
 local TradeLoad = Subclass("PlayerTradeLoad", Action, function(self, dock, itemId, qty, srcPrice, itemName)
     self.dock = dock
     self.itemId = itemId
@@ -269,6 +282,7 @@ end
 
 --- Hired trader delivers arbitrage cargo and credits net profit to PlayerWallet.
 ---@class PlayerTradeDeliver: NpcAction
+---@field dock StationDock
 local TradeDeliver = Subclass("PlayerTradeDeliver", Action, function(self, dock)
     self.dock = dock
 end)

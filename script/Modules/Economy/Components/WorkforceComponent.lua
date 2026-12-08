@@ -11,7 +11,7 @@ local Component = require("Core.ECS.Component")
 --- lines the player has rented (`PlayerFactories`).
 ---@class WorkforceComponent: Component
 ---@field crew integer
----@field docked table<any, boolean>
+---@field docked table<table, boolean> the NPC records of the workers docked
 ---@field dockedCount integer
 ---@field used integer
 ---@overload fun(self: WorkforceComponent, crew: integer|nil): WorkforceComponent subclass internal

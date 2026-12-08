@@ -207,6 +207,42 @@ local function actionsFor(entry)
         end
     end
 
+    -- A signal: scanned, or flown to where the sensors put it (not where it
+    -- is: that is what the scan is for)
+    if entry.signature then
+        local SignalTracker = require("Modules.Sensors.SignalTracker")
+        local key, estimate = entry.trackKey, entry.estimate
+        if key then
+            add("Scan", function()
+                SignalTracker:select(game, key)
+                if not SignalTracker.scanning then SignalTracker:toggleScan(game) end
+            end)
+            add("Select signal", function() SignalTracker:select(game, key) end)
+            add("Approach estimate", function() SignalTracker:approach(game, key) end)
+        elseif estimate then
+            local name = entry.name
+            local arrival = entry.uncertainty and entry.uncertainty * Config.game.sensors.approach.arrival or nil
+            add(entry.lead and "Approach last known place" or "Approach estimate", function()
+                game:approachPoint(estimate, name, arrival)
+            end)
+        end
+        add("Show on map", function() game:showOnMap(entry.entity, entry.name) end)
+        return items
+    end
+
+    -- Something named that a scan reads more of: a ship, a station (a
+    -- hideout gives itself away), a charted anomaly, site or zone
+    local scannable = (entry.category == "ship" and entry.faction ~= "player")
+        or (entry.dock and not entry.dock.outpost) or entry.anomaly or entry.salvageSite or entry.resourceZone
+    if scannable then
+        add("Scan", function()
+            local SignalTracker = require("Modules.Sensors.SignalTracker")
+            if SignalTracker:selectEntity(game, entry.entity) and not SignalTracker.scanning then
+                SignalTracker:toggleScan(game)
+            end
+        end)
+    end
+
     if same(game.lookingAt, entry.entity) then
         add("Stop looking", function() game:lookAtShip(true) end)
     else

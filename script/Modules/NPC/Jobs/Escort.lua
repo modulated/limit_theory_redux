@@ -8,6 +8,8 @@ local Actions = require("Modules.NPC.Actions")
 --- this does it. Ends when the charge is gone; a charge leaving the system
 --- takes its guards along (NpcSystem).
 ---@class NpcEscort: NpcAction
+---@field charge table NpcSystem record of the guarded ship
+---@field slot NpcPoint in the charge's frame
 local Escort = Subclass("NpcEscort", Action, function(self, charge, slot)
     self.charge = charge -- NpcSystem record of the guarded ship
     self.slot = slot     -- {x, y, z} in the charge's frame (ship radii don't matter: game units)

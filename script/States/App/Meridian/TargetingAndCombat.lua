@@ -1,9 +1,12 @@
 -- Meridian domain controller: TargetingAndCombat
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
----@param Meridian Meridian
+---@param MeridianClass Meridian
 ---@param D MeridianDeps
-return function(Meridian, D)
+return function(MeridianClass, D)
+    -- Declared here so the methods below extend the class
+    ---@class Meridian
+    local Meridian = MeridianClass
     local CoreComponents = D.CoreComponents
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
@@ -32,6 +35,8 @@ function Meridian:lockTarget(entity, name, faction)
     self.target = entity
     self.targetName = name or "target"
     self.targetFaction = faction
+    -- The scan follows the lock
+    require("Modules.Sensors.SignalTracker"):onLock()
     -- A new lock is not an attack on it, even if the last one was
     self.attacking = false
     self:notify(string.format("Target locked: %s", self.targetName), { 1.0, 0.85, 0.35 })
@@ -287,11 +292,12 @@ end
 --- attack and keeps the lock.
 function Meridian:askHostilityConfirmation()
     local faction, name = self.targetFaction, self.targetName or "the target"
+    if not faction then return end
     local factionName = Factions.name(faction)
     -- The stations belong to one faction (Config.game.docking.owner): only
     -- turning that one closes them
     local docking = Config.game.docking and Config.game.docking.owner
-    local consequence = faction == docking
+    local consequence = docking ~= nil and faction == Factions.here(docking)
         and "their ships will attack you on sight, and the stations will refuse you docking."
         or "their ships will attack you on sight."
     self.confirmation = {
@@ -437,7 +443,7 @@ function Meridian:targetReadout()
         parts[#parts + 1] = string.format("hull %d%%",
             math.floor(100 * health:getCurrentHealth() / health:getMaxHealth() + 0.5))
     end
-    return table.concat(parts, "  Â·  "),
+    return table.concat(parts, "  ·  "),
         self.attacking and { 1.0, 0.45, 0.35 } or { 1.0, 0.85, 0.35 }
 end
 

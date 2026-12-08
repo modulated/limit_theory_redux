@@ -163,7 +163,7 @@ function PointLightSystem:update(dt)
     return lights
 end
 
----@param blendMode any
+---@param blendMode BlendMode
 ---@param eye Position|nil
 function PointLightSystem:renderDiagnostics(blendMode, eye)
     if blendMode ~= BlendMode.Additive

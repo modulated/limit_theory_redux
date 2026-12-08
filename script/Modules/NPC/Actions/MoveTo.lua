@@ -2,6 +2,10 @@ local Action = require("Modules.NPC.Actions.Action")
 
 --- Fly to a place or a ship (Legacy Actions/MoveTo and MoveToPos).
 ---@class NpcMoveTo: NpcAction
+---@field target NpcTarget a place, or a ship to follow
+---@field range number|nil
+---@field name string
+---@field speedFactor number|nil
 local MoveTo = Subclass("NpcMoveTo", Action, function(self, target, range, name, speedFactor)
     self.target = target -- {x, y, z}, or an Entity to follow
     self.range = range

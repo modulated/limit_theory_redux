@@ -331,7 +331,7 @@ function StationFrame.titleBar(title, note, right, size)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(px(16))
     txt(title, F.HEAD, size or 19, C.TEXT)
-    if note then txt(note, F.MONO, 13, C.DIM) end
+    if note then txt(note, F.BODY, 13, C.DIM) end
     Gui:endContainer()
     if right then
         Gui:beginHorizontalContainer()
@@ -400,7 +400,7 @@ end
 --- Two-line item cell with a tier-colored hoverable `[Item]` link on top
 --- and a muted subtitle underneath.
 ---@param width number|nil design width
----@param itemOrId any ItemDefinition, id, fitting, or name
+---@param itemOrId ItemRef|nil
 ---@param bottom string|nil subtitle
 ---@param maxChars integer|nil
 function StationFrame.itemTwoLine(width, itemOrId, bottom, maxChars)

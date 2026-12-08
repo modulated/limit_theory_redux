@@ -71,8 +71,9 @@ function Grid.Fit()
     return { kind = "fit" }
 end
 
----@param value any|fun(): any
----@return any
+--- A cell's value: as it is, or what its function gives now.
+---@param value number|(fun(): number)|nil
+---@return number|nil
 local function resolve(value)
     if type(value) == "function" then
         return value()

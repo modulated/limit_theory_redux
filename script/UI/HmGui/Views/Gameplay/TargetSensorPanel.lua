@@ -6,6 +6,8 @@
 local SensorModel       = require("Modules.Sensors.SensorModel")
 local SensorText        = require("Modules.Sensors.SensorText")
 local MeridianSensors   = require("Modules.Sensors.MeridianSensors")
+local SignalTracker     = require("Modules.Sensors.SignalTracker")
+local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local Hologram          = require("Render.Hologram")
 local HologramStyle     = require("UI.HmGui.Styles.HologramStyle")
 local CoreComponents    = require("Modules.Core.Components")
@@ -52,6 +54,7 @@ local KIND_ICONS  = {
     planet   = "planet-rocky",
     star     = "star",
     wreck    = "beacon",
+    anomaly  = "wormhole",
 }
 local ACTIVITY_LABELS = {
     idle   = "IDLE",
@@ -301,6 +304,152 @@ local function drawTargetHologram(o, frame, read, ghost, stale, s, accent)
     Gui:endContainer()
 end
 
+--- "key: value" lines, as the full scan and the analysis read them.
+---@param lines string[]
+---@param stale boolean|nil
+local function drawReadout(lines, stale)
+    for _, line in ipairs(lines) do
+        local key, val = line:match("^([^:]+):%s*(.+)$")
+        if key and val then
+            Gui:beginStackContainer()
+            Gui:setFixedWidth(INNER)
+            Gui:text(key:upper(), font("RajdhaniBold", 11), DIM)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:text(clip(val, 26), font("TitilliumWebSemiBold", 12), stale and DIM or WHITE)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+        else
+            Gui:text(clip(line, 36), font("TitilliumWeb", 12), stale and DIM or GREY)
+        end
+    end
+end
+
+--- The scan's state for a track: its step's progress, its strength, what
+--- it is doing, and what G and Z do now.
+---@param game Meridian
+---@param t SignalTrack
+local function drawScanState(game, t)
+    local stage, progress = SignalTracker.stageOf(t)
+    local scanning = SignalTracker.scanning and SignalTracker:subject(game) == t
+    if stage ~= "ANALYSED" then
+        local strength = SignalTracker:strengthOf(game, t)
+        local maxS = Config.game.sensors.scan.maxStrength
+        drawBar("REACH", strength / maxS, strength > 0 and ACCENT or WARN_COL,
+            strength > 0 and string.format("x%.1f", strength) or "WEAK", false)
+        if stage == "SIGNAL" then
+            local located = SignalTracker.locatedSigma(t)
+            drawBar("FIX", located / math.max(located, t.sigma), scanning and SCAN_COL or GREY,
+                string.format("%d%%", math.floor(100 * located / math.max(located, t.sigma) + 0.5)), false)
+        else
+            drawBar(stage == "LOCATED" and "ID" or "ANALYSE", progress, scanning and SCAN_COL or HULL_OK,
+                string.format("%d%%", math.floor(progress * 100 + 0.5)), false)
+        end
+    end
+    local status = scanning and SignalTracker.status or nil
+    if status then
+        Gui:text(clip(status, 44), font("TitilliumWeb", 11), SCAN_COL)
+    end
+    local wait = SignalTracker:pulseWait(game.simTime or 0)
+    local hint
+    if stage == "ANALYSED" then
+        hint = "Fully analysed"
+    elseif scanning then
+        hint = "G: stop scan"
+    elseif stage == "IDENTIFIED" then
+        hint = "G: analyse"
+    else
+        hint = "G: scan"
+    end
+    if not t.identified then
+        hint = hint .. (wait > 0 and string.format("  ·  Z in %ds", math.ceil(wait)) or "  ·  Z: pulse")
+    end
+    if not scanning and SignalTracker.status and not t.identified then
+        Gui:text(clip(SignalTracker.status, 44), font("TitilliumWeb", 11), DIM)
+    end
+    Gui:text(hint, font("FiraMono", 10), DIM)
+end
+
+local KIND_SIGNAL_ICONS = { ship = "fighter", station = "station", anomaly = "wormhole", salvage = "beacon",
+    zone = "asteroid-field" }
+
+--- The selected signal's card: what it is so far, where it may be, and the
+--- scan.
+---@param game Meridian
+---@param t SignalTrack
+local function drawSignalCard(game, t)
+    local stage = SignalTracker.stageOf(t)
+    local accent = t.identified and ACCENT or UNKNOWN
+    local here = game:shipPosition()
+    local est = SignalTracker.estimateOf(t)
+    local d = (here and est) and math.sqrt((est.x - here.x) ^ 2 + (est.y - here.y) ^ 2 + (est.z - here.z) ^ 2)
+        or t.distance
+
+    local s = hudScale()
+    Gui:beginStackContainer()
+    Gui:setScale(s)
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
+    Gui:setPadding(24, 24)
+
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(WIDTH)
+    Gui:setBackgroundColor(BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(withAlpha(accent, 0.45))
+
+    Gui:beginStackContainer()
+    Gui:setFixedSize(WIDTH - 2, 30)
+    Gui:setPadding(10, 4)
+    Gui:setBackgroundColor(HEADER_BG)
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(7)
+    local tex = iconTexture(t.identified and KIND_SIGNAL_ICONS[t.kind] or "beacon")
+    if tex then
+        Gui:image(tex)
+        Gui:setImageColor(withAlpha(accent, 0.95))
+        Gui:setImageSmooth(true)
+        Gui:setFixedSize(16, 16)
+    end
+    Gui:text(clip(t.label, 26), font("RajdhaniBold", 15), WHITE)
+    Gui:endContainer()
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:setPadding(6, 2)
+    Gui:setBackgroundColor(PILL_BG)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(withAlpha(accent, 0.55))
+    Gui:text(stage, font("FiraMono", 10), accent)
+    Gui:endContainer()
+    Gui:endContainer()
+
+    Gui:beginVerticalContainer()
+    Gui:setFixedWidth(WIDTH - 2)
+    Gui:setPadding(12, 9)
+    Gui:setSpacing(6)
+
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(INNER)
+    Gui:text(t.identified and "CHARTED" or string.format("±%s", UniverseScaleConfig:formatDistance(t.sigma)),
+        font("RajdhaniBold", 12), accent)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:text(UniverseScaleConfig:formatDistance(d), font("FiraMono", 12), WHITE)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
+
+    drawRule()
+    drawScanState(game, t)
+    if t.analysed and #t.readout > 0 then
+        drawRule()
+        drawReadout(t.readout, false)
+    end
+
+    Gui:endContainer()
+    Gui:endContainer()
+    Gui:endContainer()
+end
+
 function TargetSensorPanel.render()
     local game = Meridian
     if not (game and game.playerShip and game.playerShip:isValid())
@@ -311,9 +460,21 @@ function TargetSensorPanel.render()
     -- Only render in Meridian flight (scenarios with their own HUD keep theirs)
     if MeridianSensors.managedByScenario then return end
 
+    -- A selected signal (Shift+Tab, the overview's Scan): its own card
+    local track = SignalTracker:subject(game)
+    if track and SignalTracker.selected == track.key then
+        drawSignalCard(game, track)
+        return
+    end
+
     local picture = MeridianSensors.lastPicture
     local target = picture and picture.target
-    if not target or not target.contact then return end
+    if not target or not target.contact then
+        -- Beyond the sensor model's reach (a ship named by a long scan): the
+        -- track's card
+        if track then drawSignalCard(game, track) end
+        return
+    end
 
     local contact = target.contact
     local o = contact.object
@@ -434,59 +595,34 @@ function TargetSensorPanel.render()
         Gui:text("Unclassified passive signature — close in or pulse (Z)", font("TitilliumWeb", 11), DIM)
     end
 
-    -- Active scan & echo bar
+    -- The scan (SignalTracker) and the echo the sensor model reads
     drawRule()
-    local scanLabel, scanCol, barFrac, barRight
-    if target.reading then
-        scanLabel = "SCANNING"
-        scanCol = SCAN_COL
-        barFrac = target.progress or 0
-        barRight = string.format("%d%%", math.floor(barFrac * 100 + 0.5))
-    elseif read >= 4 then
-        scanLabel = "SCAN"
-        scanCol = HULL_OK
-        barFrac = 1.0
-        barRight = "FULL"
-    else
-        local snr = target.echo and target.echo.snr or 0
-        barFrac = math.max(0, math.min(1, math.log10(math.max(1, snr)) / 6))
-        if target.echo and target.echo.level > read then
-            scanLabel = "G: SCAN"
-            scanCol = ACCENT
-            barRight = string.format("T%d RDY", target.echo.level)
-        elseif picture and picture.scanning then
-            scanLabel = "ECHO"
-            scanCol = WARN_COL
-            barRight = "CLOSER"
-        else
-            scanLabel = "ECHO"
-            scanCol = DIM
-            barRight = "WEAK"
-        end
+    if track then
+        drawScanState(game, track)
     end
-    drawBar(scanLabel, barFrac, scanCol, barRight, false)
+    if target.reading then
+        drawBar("ECHO", target.progress or 0, SCAN_COL,
+            string.format("%d%%", math.floor((target.progress or 0) * 100 + 0.5)), false)
+    elseif read < 4 then
+        local snr = target.echo and target.echo.snr or 0
+        local barFrac = math.max(0, math.min(1, math.log10(math.max(1, snr)) / 6))
+        local ready = target.echo and target.echo.level > read
+        drawBar("ECHO", barFrac, ready and ACCENT or DIM,
+            ready and string.format("T%d RDY", target.echo.level) or "WEAK", false)
+    end
 
     if picture and picture.scanning and tier >= 1 and (o.kind == "ship" or o.kind == "station") then
         Gui:text("Active beam detected by target", font("TitilliumWeb", 11), WARN_COL)
     end
 
-    -- T4 deep scan readout
-    if read >= 4 and o.contents and #o.contents > 0 then
+    -- What a full read and the analysis found
+    if read >= 4 and o.contents and #o.contents > 0 and not (track and track.analysed) then
         drawRule()
-        for _, line in ipairs(o.contents) do
-            local key, val = line:match("^([^:]+):%s*(.+)$")
-            if key and val then
-                Gui:beginStackContainer()
-                Gui:setFixedWidth(INNER)
-                Gui:text(key:upper(), font("RajdhaniBold", 11), DIM)
-                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-                Gui:text(clip(val, 24), font("TitilliumWebSemiBold", 12), stale and DIM or WHITE)
-                Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-                Gui:endContainer()
-            else
-                Gui:text(clip(line, 36), font("TitilliumWeb", 12), stale and DIM or GREY)
-            end
-        end
+        drawReadout(o.contents, stale)
+    end
+    if track and track.analysed and #track.readout > 0 then
+        drawRule()
+        drawReadout(track.readout, false)
     end
 
     Gui:endContainer()

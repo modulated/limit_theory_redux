@@ -68,7 +68,7 @@ local function contractStatus(game, k)
         if not c or (k.record and (k.record.dead or k.record.removed)) then
             return "Convoy lost", HULL_BAD
         elseif c.ambushed then
-            return "Under attack — defend convoy!", HULL_BAD
+            return "Convoy under attack", HULL_BAD
         elseif c.hold then
             local distStr = (c.escortDist and c.escortDist < math.huge)
                 and (" (" .. UniverseScaleConfig:formatDistance(c.escortDist) .. ")") or ""
