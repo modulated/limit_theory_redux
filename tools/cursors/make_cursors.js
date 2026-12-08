@@ -1,4 +1,5 @@
-// Renders the Meridian cursor set to PNG strips in res/tex2d/cursor/.
+// Renders the Meridian cursor set to PNG strips in res/tex2d/cursor/, and
+// the orbit spinner's layers beside them.
 //
 //   node tools/cursors/make_cursors.js
 //
@@ -65,9 +66,28 @@ const STRIPS = {
     ],
 };
 
+// The orbit spinner's layers (script/UI/OrbitSpinner.lua), large enough to
+// scale down anywhere: the pointer and the ring in the same 32-unit frame
+// as the cursors, and the moon on its own (6 units across, centred), which
+// the spinner moves round the ring itself.
+const LAYERS = {
+    meridian_spinner_arrow: [posed(arrow()), 256, "0 0 32 32"],
+    meridian_spinner_ring: [posed(ring(1)), 256, "0 0 32 32"],
+    meridian_spinner_moon: [moon(0, 0, MOON), 64, "-3 -3 6 6"],
+};
+
 (async () => {
     const browser = await chromium.launch();
     const page = await browser.newPage({ deviceScaleFactor: 1 });
+    for (const [name, [body, size, box]] of Object.entries(LAYERS)) {
+        await page.setContent(
+            `<html><body style="margin:0;background:transparent">` +
+            `<svg id="layer" width="${size}" height="${size}" viewBox="${box}" style="display:block">${body}</svg>` +
+            `</body></html>`);
+        const file = path.join(OUT, `${name}.png`);
+        await page.locator("#layer").screenshot({ path: file, omitBackground: true });
+        console.log(`${file}: ${size} px`);
+    }
     for (const [name, frames] of Object.entries(STRIPS)) {
         for (const size of [32, 64]) {
             const svgs = frames
