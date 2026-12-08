@@ -3,7 +3,8 @@ local SoundManager = require('Shared.Audio.SoundManager')
 ---@class MusicObject
 ---@field name string
 ---@field path string
----@field sound Sound
+---@field sound Sound|nil decoded on first play (`load`)
+---@field isLooping boolean
 ---@field volume number
 ---@field instance SoundInstance|nil
 local MusicObject = {}
@@ -19,11 +20,21 @@ function MusicObject:create(arg)
     local object = {}
     object.name = arg.name
     object.path = arg.path
-    object.sound = Sound.Load(arg.path, arg.isLooping)
+    -- Decoded when first played, not here: every track decoded at start-up
+    -- held the first frame back by seconds
+    object.sound = nil
+    object.isLooping = arg.isLooping == true
     object.volume = arg.volume
     object.instance = nil
     setmetatable(object, MusicObject)
     return object
+end
+
+--- The decoded track, decoding it the first time.
+---@return Sound
+function MusicObject:load()
+    if not self.sound then self.sound = Sound.Load(self.path, self.isLooping) end
+    return self.sound
 end
 
 function MusicObject:play(volume, fadeInMS)
@@ -39,7 +50,7 @@ function MusicObject:play(volume, fadeInMS)
 
     if SoundManager:canSoundPlay(soundGroup) then
         -- Log.Debug("[MusicObject:Play] " .. self.name)
-        self.instance = GameState.audio.manager:play(self.sound, vol, fadeInMS)
+        self.instance = GameState.audio.manager:play(self:load(), vol, fadeInMS)
         SoundManager:addInstance(self.instance, soundGroup)
     end
 end
