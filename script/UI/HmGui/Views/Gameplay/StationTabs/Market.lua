@@ -13,6 +13,7 @@ local game, stationKey, notify = S.game, S.stationKey, S.notify
 local numberField = S.numberField
 local buyNow, sellNow, placeOrder, move = S.buyNow, S.sellNow, S.placeOrder, S.move
 local marketFill, ownerName = S.marketFill, S.ownerName
+local ItemTiers = require("Shared.Definitions.ItemTiers")
 
 local StationTabs = {}
 ------------------------------------------------------------------------------
@@ -23,6 +24,36 @@ local MARKET_FILTERS = {
     { id = "hangar", label = "IN HANGAR" },
     { id = "cargo", label = "IN CARGO" },
 }
+
+--- The broad kinds of goods, in the order the list shows them; each can be
+--- switched off. Inside each, the goods are in sections (`sectionOf`).
+local MARKET_KINDS = {
+    { id = "ore", label = "ORE" },
+    { id = "refined", label = "REFINED" },
+    { id = "equipment", label = "EQUIPMENT" },
+    { id = "goods", label = "GOODS" },
+}
+local KIND_ORDER = {}
+for i, k in ipairs(MARKET_KINDS) do KIND_ORDER[k.id] = i end
+
+--- Where an item sits in the market's list: its broad kind and its section.
+---@param item ItemDefinition
+---@return string kind one of MARKET_KINDS' ids
+---@return string section
+local function sectionOf(item)
+    local fit = ItemTiers.fittingOf(item)
+    if fit then
+        if fit.slot == "weapon" then
+            return "equipment", (fit.tool and fit.tool.kind) and "Tools" or "Weapons"
+        end
+        return "equipment", "Modules"
+    end
+    local g = tostring(item.group or "Other")
+    if g == "Raw Materials" or g == "Gases" then return "ore", g end
+    if g == "Refined Materials" then return "refined", g end
+    if g == "Equipment" then return "equipment", "Other Equipment" end
+    return "goods", g
+end
 
 --- The price history of a good here: an area chart, a column a sample, with
 --- the price scale on the left and the time along the foot; hovering a
@@ -221,13 +252,34 @@ function StationTabs.market(station, W, H)
             end
         end
     end
+    st.kinds = st.kinds or {}       -- kind id -> true when switched off
+    st.collapsed = st.collapsed or {} -- section -> true when folded
     local shown = {}
     for _, row in ipairs(rows) do
         local inH = store and store:count(row.item.id) or 0
         local inC = hold:count(row.item.id)
-        if st.filter == "all" or (st.filter == "hangar" and inH > 0) or (st.filter == "cargo" and inC > 0) then
+        row.kind, row.section = sectionOf(row.item)
+        if not st.kinds[row.kind]
+            and (st.filter == "all" or (st.filter == "hangar" and inH > 0) or (st.filter == "cargo" and inC > 0)) then
             shown[#shown + 1] = row
         end
+    end
+    -- Kind, then section, then name
+    table.sort(shown, function(a, b)
+        if a.kind ~= b.kind then return KIND_ORDER[a.kind] < KIND_ORDER[b.kind] end
+        if a.section ~= b.section then return a.section < b.section end
+        return (a.item.displayName or "") < (b.item.displayName or "")
+    end)
+    -- The list's lines: a header for each section (click to fold it), then its goods
+    local lines, counts = {}, {}
+    for _, row in ipairs(shown) do counts[row.section] = (counts[row.section] or 0) + 1 end
+    local lastSection
+    for _, row in ipairs(shown) do
+        if row.section ~= lastSection then
+            lastSection = row.section
+            lines[#lines + 1] = { header = row.section, count = counts[row.section] }
+        end
+        if not st.collapsed[row.section] then lines[#lines + 1] = row end
     end
     if not st.itemId or not seen[st.itemId] then st.itemId = rows[1] and rows[1].item.id or nil end
 
@@ -243,28 +295,65 @@ function StationTabs.market(station, W, H)
     txt("BROWSE", F.HEAD, 19, C.TEXT)
     local pick = StationFrame.filters(MARKET_FILTERS, st.filter)
     if pick then st.filter = pick end
+    -- The kinds of goods, each switched on or off
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(px(6))
+    for _, k in ipairs(MARKET_KINDS) do
+        if button(k.label, { kind = not st.kinds[k.id] and "on" or nil, height = 30, size = 12, pad = 10 }) then
+            st.kinds[k.id] = not st.kinds[k.id] or nil
+        end
+    end
+    Gui:endContainer()
     Gui:endContainer()
     rule()
-    local visible = math.max(1, math.floor((H - 120 - 30) / 58))
-    local first, last = StationFrame.list("market", #shown, visible, 58)
-    if #shown == 0 then
+    local ROW_H, HEAD_H = 58, 30
+    local listH = H - 162 - 30
+    local first = StationFrame.list("market", #lines, math.max(1, math.floor(listH / ROW_H)), ROW_H)
+    if #lines == 0 then
         Gui:beginStackContainer()
         Gui:setPadding(px(16), px(14))
-        txt("Nothing here.", F.BODY, 14, C.DIM)
+        txt(next(st.kinds) and "Nothing here. Switch a kind of goods back on above." or "Nothing here.",
+            F.BODY, 14, C.DIM)
         Gui:endContainer()
     end
-    for i = first, last do
-        local row = shown[i]
-        local _, click = StationFrame.row(58, st.itemId == row.item.id, 16, 10)
-        StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item,
-            row.scrap and "not traded here: scrap only" or row.item.group, 22)
-        local label = row.ask and ("ask " .. grouped(row.ask)) or (row.bid and ("bid " .. grouped(row.bid)) or "-")
-        cell(100, label, F.MONO, 13, row.scrap and C.DIM or C.CYAN, RIGHT)
-        StationFrame.endRow()
-        if click and st.itemId ~= row.item.id then st.itemId, st.price = row.item.id, nil end
+    -- As many lines as fit: headers are shorter than goods
+    local used, last = 0, first - 1
+    for i = first, #lines do
+        local line = lines[i]
+        local h = line.header and HEAD_H or ROW_H
+        if used + h > listH then break end
+        used, last = used + h, i
+        if line.header then
+            local folded = st.collapsed[line.header]
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+            Gui:setFixedHeight(px(HEAD_H))
+            Gui:setPadding(px(16), 0)
+            local hover = Gui:isMouseOver(FocusType.Mouse)
+            Gui:setBackgroundColor(hover and C.HOVER or C.BG)
+            txt(string.format("%s %s", folded and "+" or "-", line.header:upper()), F.BODY_SEMI, 12,
+                hover and C.TEXT or C.SUB)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            txt(tostring(line.count), F.MONO, 12, C.DIM)
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+            rule(C.ROW_RULE)
+            if hover and Input:mouse():isPressed(MouseControl.Left) then
+                st.collapsed[line.header] = not folded or nil
+            end
+        else
+            local row = line
+            local _, click = StationFrame.row(ROW_H, st.itemId == row.item.id, 16, 10)
+            StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item,
+                row.scrap and "not traded here: scrap only" or row.section, 22)
+            local label = row.ask and ("ask " .. grouped(row.ask)) or (row.bid and ("bid " .. grouped(row.bid)) or "-")
+            cell(100, label, F.MONO, 13, row.scrap and C.DIM or C.CYAN, RIGHT)
+            StationFrame.endRow()
+            if click and st.itemId ~= row.item.id then st.itemId, st.price = row.item.id, nil end
+        end
     end
     StationFrame.endList()
-    StationFrame.more(#shown, last, 16)
+    StationFrame.more(#lines, last, 16)
     StationFrame.endPanel()
 
     local item = st.itemId and Items:getDefinition(st.itemId)
@@ -276,7 +365,9 @@ function StationTabs.market(station, W, H)
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(midW), px(H))
     Gui:setSpacing(px(16))
-    local cardH = 210
+    local about = item and ItemTiers.describe(item)
+    local description = about and about.description ~= "" and about.description or nil
+    local cardH = description and 240 or 210
     StationFrame.panel(midW, cardH)
     Gui:beginHorizontalContainer()
     Gui:setPadding(px(24), px(20))
@@ -285,10 +376,27 @@ function StationTabs.market(station, W, H)
     Gui:setFixedWidth(px(math.floor(midW * 0.46)))
     Gui:setSpacing(px(6))
     if item then
+        local style = ItemTiers.styleOf(item)
+        -- The group, and the tier pill the tooltip shows
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(px(10))
+        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         txt((item.group or ""):upper(), F.BODY_SEMI, 12, C.DIM)
-        txt(clip(item.displayName, 28), F.HEAD, 30, C.TEXT)
+        Gui:beginStackContainer()
+        Gui:setPadding(px(5), px(1))
+        Gui:setBackgroundColor(style.bg)
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(style.border)
+        txt(style.label, F.MONO, 10, style.color)
+        Gui:endContainer()
+        Gui:endContainer()
+        -- The name in its tier's colour, as in the tooltip and the list
+        txt(clip(item.displayName, 28), F.HEAD, 30, style.color)
         txt(string.format("%s t / unit    Hangar %s    Cargo %s", grouped(item.mass or 0), grouped(inH), grouped(inC)),
             F.MONO, 13, C.SUB)
+        if description then
+            StationFrame.para(math.floor(midW * 0.46), description, 13, C.SUB)
+        end
         StationFrame.gap(1, 8)
         Gui:beginHorizontalContainer()
         Gui:setSpacing(px(32))

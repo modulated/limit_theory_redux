@@ -355,9 +355,6 @@ function StationTabs.industry(station, W, H)
                 totalMissingCost = totalMissingCost + math.ceil(unitP * short)
             end
             local label = inp.item.displayName
-            if short > 0 and label == "Energy Cell" then
-                label = "Energy Cell  (sold at every station · or recycle Waste)"
-            end
             Gui:beginStackContainer()
             Gui:setFixedWidth(px(rightW - 44))
             txt(label, F.BODY, 14, short > 0 and C.TEXT or C.SUB)

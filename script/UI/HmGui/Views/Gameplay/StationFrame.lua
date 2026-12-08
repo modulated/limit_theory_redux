@@ -358,6 +358,13 @@ function StationFrame.columns(cols, padX)
     rule()
 end
 
+--- Whether the mouse is inside the current container (as laid out last frame).
+local function mouseInside()
+    local pos, size = Gui:containerPos(), Gui:containerSize()
+    local m = Input:mouse():position()
+    return m.x >= pos.x and m.y >= pos.y and m.x < pos.x + size.x and m.y < pos.y + size.y
+end
+
 --- Begin a table row: returns hovered, clicked. `selected` lights it (and
 --- an amber bar on its left). End it with `endRow`.
 function StationFrame.row(height, selected, padX, spacing)
@@ -365,6 +372,9 @@ function StationFrame.row(height, selected, padX, spacing)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(height))
     local hover = Gui:isMouseOver(FocusType.Mouse)
+    -- An [Item] link in the row takes the hover from it: pointing at the
+    -- name is still pointing at the row, and a click on it picks the row
+    if not hover and ItemTooltip.linkHeldMouse() then hover = mouseInside() end
     Gui:setBackgroundColor(selected and C.SELECT or (hover and C.HOVER or C.NONE))
     if selected then
         Gui:beginStackContainer()

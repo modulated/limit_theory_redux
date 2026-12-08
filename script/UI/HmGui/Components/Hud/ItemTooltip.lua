@@ -27,6 +27,18 @@ local INNER_W = CARD_W - 26
 ---@type ItemRef|nil
 local hoveredItem = nil
 
+-- Whether an `[Item]` link held the mouse this frame, and last frame. HmGui
+-- gives the hover to the innermost box only, so a link inside a clickable
+-- row takes it from the row; the row asks `linkHeldMouse` to know it was
+-- still pointed at (StationFrame.row).
+local linkOver, linkWasOver = false, false
+
+--- Whether an `[Item]` link had the mouse last frame.
+---@return boolean
+function ItemTooltip.linkHeldMouse()
+    return linkWasOver
+end
+
 --- Register an item (ItemDefinition, id, fitting, or name) as hovered for this
 --- frame so `ItemTooltip.renderOverlay()` draws its tooltip near the cursor.
 ---@param itemOrId ItemRef|nil
@@ -71,6 +83,7 @@ function ItemTooltip.link(itemOrId, opts)
     local isOver = Gui:isMouseOver(FocusType.Mouse)
     Gui:endContainer()
 
+    if isOver then linkOver = true end
     if isOver and item then
         hoveredItem = item
     end
@@ -274,6 +287,7 @@ end
 --- so positioning is in exact window pixels (never drifted by parent layout or scale)
 --- and clamps strictly inside all four window edges.
 function ItemTooltip.renderOverlay()
+    linkWasOver, linkOver = linkOver, false
     local target = hoveredItem
     hoveredItem = nil
     if not target then return end
