@@ -17,8 +17,8 @@ local OrbitSpinner = require("UI.OrbitSpinner")
 ---
 --- What it shows: a starfield (streaking outward, a jump's warp, when
 --- jumping), the title and a subtitle in the destination's colour, the orbit
---- spinner (UI/OrbitSpinner.lua, the busy cursor), a progress bar with what
---- is being done, and a tip.
+--- spinner (UI/OrbitSpinner.lua, the busy cursor's moon and orbit), a
+--- progress bar with what is being done, and a tip.
 local LoadingScreen = {
     current = nil, -- { kind, title, subtitle, color, minTime, shown, finished }
 }
@@ -226,8 +226,8 @@ function LoadingScreen.draw()
         DrawEx.TextAlpha(FONT, c.subtitle, 18, 0, cy - 28, w, 26, col[1], col[2], col[3], alpha, 0.5, 0.5)
     end
 
-    -- The spinner: the busy cursor's orbit (the moon rises, then circles)
-    OrbitSpinner.draw(cx, cy + 30, 52, t, alpha)
+    -- The spinner: the busy cursor's moon circling its orbit
+    OrbitSpinner.draw(cx, cy + 30, 44, t, alpha)
 
     -- Progress: toward the stage reached (`stage`/`tick`), creeping smoothly
     -- within long stages, with clamped visual dt so the bar never teleports.

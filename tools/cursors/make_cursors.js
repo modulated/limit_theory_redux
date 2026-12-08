@@ -66,13 +66,17 @@ const STRIPS = {
     ],
 };
 
-// The orbit spinner's layers (script/UI/OrbitSpinner.lua), large enough to
-// scale down anywhere: the pointer and the ring in the same 32-unit frame
-// as the cursors, and the moon on its own (6 units across, centred), which
-// the spinner moves round the ring itself.
+// The orbit spinner's layers (script/UI/OrbitSpinner.lua): the busy
+// cursor's orbit and moon without the pointer, large enough to scale down
+// anywhere. The ring is centred in a box 22 units across (the orbit plus
+// the moon), the moon on its own (6 units across, centred); the spinner
+// moves the moon round the ring itself.
+const SPAN = 22;
 const LAYERS = {
-    meridian_spinner_arrow: [posed(arrow()), 256, "0 0 32 32"],
-    meridian_spinner_ring: [posed(ring(1)), 256, "0 0 32 32"],
+    meridian_spinner_ring: [
+        `<circle cx="0" cy="0" r="${ORBIT}" fill="none" stroke="${KEY}" stroke-opacity="0.55" stroke-width="1.6"/>` +
+        `<circle cx="0" cy="0" r="${ORBIT}" fill="none" stroke="${FILL}" stroke-opacity="0.55" stroke-width="0.7"/>`,
+        256, `${-SPAN / 2} ${-SPAN / 2} ${SPAN} ${SPAN}`],
     meridian_spinner_moon: [moon(0, 0, MOON), 64, "-3 -3 6 6"],
 };
 
