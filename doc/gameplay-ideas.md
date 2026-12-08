@@ -207,11 +207,15 @@ system; the player's own bounty on the boards, with NPC hunters.
   `Think.lua` (which already dispatches player patrol ships via `npc.assignment`)
   with `mine` and `trade` assignments so player-owned ships haul ore/goods
   between stations, player factories, and player outposts on their own.
-- **Dynamic system security & hostility drift:** Track sustained pirate losses
+- **Dynamic system security & hostility drift:** *(Started: realms and clans
+  hold systems with a control that drifts with raids, purges and the
+  player's kills, and sets the hostility; see doc/script/factions.md.)* Track sustained pirate losses
   vs. unchecked raids per system so heavy player/security patrols gradually
   stabilize a Contested system toward Guarded, while neglected lanes degrade
   toward Lawless — dynamically shifting traffic, prices, and hideout activity.
-- **Competing regional factions & corporations:** Expand `Factions.lua` beyond
+- **Competing regional factions & corporations:** *(Started: procedural
+  realms and pirate clans with territory and per-faction standing; still to
+  come: treasuries, realm rivalries, liveries.)* Expand `Factions.lua` beyond
   the 4 static teams (`player`, `security`, `trader`, `pirate`) into named
   regional corporations/factions with treasuries, station ownership, trade
   rivalries, border skirmishes, and faction-specific ship liveries/contracts.

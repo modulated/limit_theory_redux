@@ -271,6 +271,50 @@ Config.game = {
                      hostileTo = { player = true, security = true, trader = true } },
     },
 
+    -- The galaxy's realms and pirate clans (Modules/NPC/Polities.lua), their
+    -- names procedural (Modules/NPC/FactionNames.lua). Realms hold
+    -- constellations round their capitals, clans the fringes; each system's
+    -- hostility follows from who holds it and how firmly (control 0..1).
+    polities = {
+        realms = { perSystems = 5, min = 2, max = 3 }, -- one per this many systems
+        clans  = { perSystems = 6, min = 2, max = 3 },
+        lawfulShare = 0.65,           -- of the systems, held by realms at the start
+        control = {
+            capital = 1.0,
+            jitter = 0.05,
+            borderPenalty = 0.08,     -- per clan system next door
+            clan = { 0.55, 0.85 },
+        },
+        -- Control to hostility: a realm's system is Secure from `secureFrom`,
+        -- Guarded from `guardedFrom`, else Contested; a clan's is Lawless
+        -- from `lawlessFrom`, else Contested
+        levels = { secureFrom = 0.8, guardedFrom = 0.45, lawlessFrom = 0.45 },
+        -- The border war, a round every `tick` seconds (the system being
+        -- played sits out; it is decided when the player leaves)
+        tick = 240,
+        regen = 0.12,                 -- toward the owner's target, per round
+        realmTarget = { perJump = 0.12, min = 0.55 }, -- 1 at the capital, less per jump from it
+        clanTarget = 0.8,
+        raid = 0.035,                 -- a realm system loses, per clan system's control next door
+        patrol = 0.025,               -- a clan system loses, per realm system's control next door
+        support = 0.01,               -- a realm system gains, per realm system's control next door
+        noise = 0.04,
+        -- Each round, each clan may raid a realm system next to one of its
+        -- own, each realm purge a clan system next to one of its own: a
+        -- hit to its control (times 0.5..1 by the striker's own control)
+        raids  = { chance = 0.3, hit = { 0.2, 0.4 } },
+        purges = { chance = 0.15, hit = { 0.2, 0.35 } },
+        flipBelow = 0.12,             -- control under which a system changes hands
+        flipTo = 0.4,                 -- the new owner's control
+        grace = 3,                    -- rounds a system just taken is left alone
+        capitalFloor = 0.5,
+        minClanSystems = 1,           -- below this, a clan rises in the weakest realm system
+        -- The player's doings, in the system being played
+        killShift = 0.012,            -- a pirate destroyed: toward the realm
+        securityKillShift = 0.02,     -- a security ship destroyed: toward the clans
+        hideoutShift = 0.1,           -- a hideout found out
+    },
+
     -- The player's standing with each faction (Modules/NPC/Reputation.lua),
     -- on Legacy's disposition scale (dispoMin..dispoMax, thresholds below).
     reputation = {
@@ -285,9 +329,8 @@ Config.game = {
 
     -- How dangerous each star system is (galaxy map colour, arrival banner,
     -- and which NPCs it has: ships per role of Config.game.npc.roles; escorts
-    -- come with the ships they guard). The first system is `homeLevel`; the
-    -- others are picked by weight, with the weights moving toward the
-    -- dangerous end with jumps from home (`distanceBias` per jump).
+    -- come with the ships they guard). Which level a system is follows from
+    -- who holds it (`polities` above).
     -- Security / hostility tiers and NPC ship roles (res/data/npcs.toml)
     hostility = npcsData.hostility,
     npc       = npcsData.npc,

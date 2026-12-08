@@ -156,6 +156,7 @@ local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Wanted = require('Modules.NPC.Wanted')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')
 local Reputation = require('Modules.NPC.Reputation')
+local Polities = require('Modules.NPC.Polities')
 local EnginePlumeSystem = require('Modules.Rendering.Systems.EnginePlumeSystem')
 local PlayerWallet = require('Modules.Economy.Managers.PlayerWallet')
 local MarketSystem = require('Modules.Economy.Systems.MarketSystem')
@@ -671,6 +672,8 @@ function Meridian:onCombatKill(event)
         self:notify(record.label .. " destroyed", { 0.9, 0.9, 0.9 })
     end
     Reputation:playerDestroyed(record.faction)
+    -- Pirates down firm the realm's hold here; its navy down, the clan's
+    Polities:onPlayerKill(record.faction)
     -- Killing a lawful ship is a crime; security's own the worst
     if Wanted.isLawful(record.faction) then
         Wanted:crime(record.faction == Factions.Security and "killSecurity" or "kill")
@@ -1238,6 +1241,8 @@ function Meridian:onStateSim(data)
     require("Modules.Sensors.SignalTracker"):update(self, dt)
     require("Modules.Sensors.PirateIntel"):update(self, dt)
     self:updateBountyLeads(dt)
+    -- The realms and clans fight over their borders
+    if self.galaxy then Polities:update(dt, self.seed or 1) end
     self:updateMining(dt)
     self:updateSalvage(dt)
     self:updateResourceHarvesting(dt)

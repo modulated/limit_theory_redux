@@ -454,6 +454,9 @@ function Meridian:systemHasHideout(stationCount)
     if not system or (hostility or 0) < cfg.minHostility or (stationCount or 0) < 2 then
         return false
     end
+    -- A clan's own system: its base is here
+    local owner = require("Modules.NPC.Polities"):ownerOf(system.id)
+    if owner and owner.kind == Factions.Pirate then return true end
     local seed = tonumber(tostring(system.seed or self.currentSystemId):match("%d+")) or 1
     local roll = (((seed % 2147483646) + 1) * 48271 % 2147483647) / 2147483647
     return roll < cfg.chance
@@ -490,6 +493,8 @@ function Meridian:revealHideout(dock, quiet)
         end
     end
     if not quiet then
+        -- Found out, the clan's hold on the system weakens
+        require("Modules.NPC.Polities"):onHideoutRevealed()
         self:notify("That station is a pirate hideout. They fence stolen goods, sell contraband and hire.",
             { 1.0, 0.55, 0.35 })
         ShipVoice.play("hideout_identified")

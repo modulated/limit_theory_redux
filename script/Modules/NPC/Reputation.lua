@@ -13,6 +13,11 @@ local Factions = require("Modules.NPC.Factions")
 --- factions that are its enemies. Docking needs a standing that isn't
 --- hostile.
 ---
+--- Standings are kept per realm and clan (Factions.standingKey): security
+--- and pirates mean the ones of the system being played. One with no
+--- standing yet starts at its team's (an older save's team standing, else
+--- Config.game.reputation.initial).
+---
 --- One standing table per game: `reset` on a new game.
 ---@class Reputation
 local Reputation = {
@@ -28,10 +33,11 @@ function Reputation:reset()
     end
 end
 
----@param faction string
+---@param faction string a team or a polity id
 ---@return number standing -1..1
 function Reputation:get(faction)
-    return self.standing[faction] or Config.game.dispoNeutral
+    local key = Factions.standingKey(faction)
+    return self.standing[key] or self.standing[Factions.teamOf(key)] or Config.game.dispoNeutral
 end
 
 ---@param faction string
@@ -62,16 +68,17 @@ function Reputation:onChange(fn)
     table.insert(self.listeners, fn)
 end
 
---- Change a standing by `amount`, clamped to Config.game.dispoMin..dispoMax.
+--- Change a standing by `amount` (the listeners get the standing key), clamped to Config.game.dispoMin..dispoMax.
 ---@param faction string
 ---@param amount number
 function Reputation:modify(faction, amount)
     if faction == Factions.Player then return end
-    local old = self:get(faction)
+    local key = Factions.standingKey(faction)
+    local old = self:get(key)
     local new = math.min(math.max(old + amount, Config.game.dispoMin), Config.game.dispoMax)
     if new == old then return end
-    self.standing[faction] = new
-    for _, fn in ipairs(self.listeners) do fn(faction, old, new) end
+    self.standing[key] = new
+    for _, fn in ipairs(self.listeners) do fn(key, old, new) end
 end
 
 --- The player destroyed a ship of `faction`: that faction likes the player

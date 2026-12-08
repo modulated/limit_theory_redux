@@ -170,6 +170,7 @@ end
 --- system, with no course.
 function Meridian:resetGalaxy()
     self.galaxy = nil
+    require("Modules.NPC.Polities"):reset()
     self.currentSystemId = 1
     self.course = nil
     self.jump = nil

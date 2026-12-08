@@ -1,0 +1,97 @@
+# Factions: realms, clans and territory
+
+Each galaxy has its own powers, named from the galaxy seed
+(`script/Modules/NPC/FactionNames.lua`):
+
+- **Realms** (2–3) are lawful, for example "The Thalvane Concord" or "Throne of Pyrcor".
+  Each holds a constellation of systems around its capital, and its navy is
+  the security of those systems. Their ships are labelled with the realm and
+  its word for its navy, for example "Thalvane Cohort".
+- **Pirate clans** (2–3) hold the fringes, for example "The Ashen Corsairs" or
+  "Seldris's Corsairs". Their ships are labelled "Ashen Corsairs raider" or
+  "Ashen Corsairs scout".
+- **The merchants' guild** trades everywhere and holds no systems.
+
+## Ships and standing
+
+Ship teams are still `security`, `trader` and `pirate` (`Factions.lua`).
+Which realm or clan a team stands for depends on the system being played
+(`Polities:forTeam`):
+
+- `security` is the realm that holds the system. In a clan system it is the
+  nearest realm.
+- `pirate` is the clan that holds the system. In a realm system it is the
+  nearest clan, the one that raids it.
+
+The player's standing is kept per realm and per clan, under the polity id
+(`Factions.standingKey`). Shooting one realm's navy does not anger another
+realm. A realm or clan with no standing yet starts from its team's initial
+standing (`Config.game.reputation.initial`).
+
+## Territory (`script/Modules/NPC/Polities.lua`, `Config.game.polities`)
+
+### Who holds what at the start
+
+The first system is the capital of the first realm. The other capitals are
+spread out across the galaxy. The realms then grow outward from their
+capitals until they hold `lawfulShare` of the systems. The clans take the
+rest, starting from the far ends.
+
+### Control and hostility
+
+Each system has an owner and a control value (0..1). A system's hostility
+level follows from them:
+
+| Owner | Control | Level |
+| --- | --- | --- |
+| Realm | ≥ `secureFrom` | Secure |
+| Realm | ≥ `guardedFrom` | Guarded |
+| Realm | below `guardedFrom` | Contested |
+| Clan | ≥ `lawlessFrom` | Lawless |
+| Clan | below `lawlessFrom` | Contested |
+
+A clan system always has a hideout. The galaxy map tints each system with
+its owner's colour, and the territory legend lists the powers.
+
+### The border war
+
+The border war runs one round every `tick` seconds:
+
+- Control drifts toward what the owner can keep. Realms keep less the
+  farther a system is from their capital.
+- Enemy systems next door push control down.
+- Each clan may raid a realm system on its border, and each realm may
+  purge a clan system on its border.
+- A system whose control falls below `flipBelow` goes to the strongest
+  neighbour on the other side, and its owner changes.
+- A system that has just changed hands is left alone for `grace` rounds.
+- Capitals never fall.
+- If the clans drop below `minClanSystems`, a clan rises again in the
+  weakest realm system.
+
+Every change of hands is announced to the player.
+
+### What the player does
+
+In the system being played:
+
+- Killing pirates moves control toward the realm.
+- Killing the realm's navy moves it toward the clans.
+- Revealing a hideout moves it toward the realm.
+
+The system being played sits out the border war, because its NPCs were
+spawned for its level. It is decided when the player leaves, so clearing
+out a weakened clan system can hand it to the realm next door.
+
+### Tuning
+
+These numbers were tuned with a headless simulation over random galaxies
+of 10–16 systems. They hold at about two thirds realm and one third clan,
+with roughly one system changing hands per hour of play.
+
+## Saves
+
+A save keeps each system's owner and control, and the round count. The
+names and colours are generated again from the seed. An older save keeps
+its team standings, which become the starting standing with every realm
+or clan.

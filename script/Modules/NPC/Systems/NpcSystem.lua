@@ -670,7 +670,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
     local record = result
     self.spawnCount = self.spawnCount + 1
     local r, g, b = Factions.color(faction)
-    record.label = stats.label or Factions.name(faction)
+    record.label = stats.label and Factions.shipLabel(faction, stats.label) or Factions.name(faction)
     record.labelEntry = {
         entity = record.entity,
         label = record.label,

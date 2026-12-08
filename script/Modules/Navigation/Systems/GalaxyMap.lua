@@ -5,9 +5,12 @@ local MapLabels = require("UI.MapLabels")
 local MapFrame = require("UI.MapFrame")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
+local Polities = require("Modules.NPC.Polities")
 
 --- Galaxy Map: the galaxy's star systems from above (universe X/Z) and the
---- jump-gate links between them. Click a system to plot the shortest route
+--- jump-gate links between them. Each system sits in a disc of its owner's
+--- colour (a realm's or a pirate clan's, Modules/NPC/Polities.lua), the
+--- links inside one territory in that colour too. Click a system to plot the shortest route
 --- to it; the game sets course along it (see Meridian).
 ---@class GalaxyMap
 local GalaxyMap = {}
@@ -180,11 +183,27 @@ function GalaxyMap:draw(state, x, y, sx, sy)
         end
     end
 
-    -- Links
+    -- Territories: a disc in the owner's colour round each system, as
+    -- strong as its hold
+    for _, system in ipairs(galaxy.systems) do
+        local owner = Polities:ownerOf(system.id)
+        if owner then
+            local px, py = toScreen(state, system, cx, cy)
+            local c = owner.color
+            DrawEx.Circle(px, py, 26, Color(c[1], c[2], c[3], 0.08 + 0.14 * Polities:controlOf(system.id)))
+        end
+    end
+
+    -- Links; inside one territory in its colour
     for _, link in ipairs(galaxy.links) do
         local ax, ay = toScreen(state, galaxy.systems[link.a], cx, cy)
         local bx, by = toScreen(state, galaxy.systems[link.b], cx, cy)
-        DrawEx.Line(ax, ay, bx, by, routeLinks[link.id] and COLORS.routeLink or COLORS.link)
+        local color = routeLinks[link.id] and COLORS.routeLink or COLORS.link
+        local ownerA, ownerB = Polities:ownerOf(link.a), Polities:ownerOf(link.b)
+        if not routeLinks[link.id] and ownerA and ownerA == ownerB then
+            color = Color(ownerA.color[1], ownerA.color[2], ownerA.color[3], 0.55)
+        end
+        DrawEx.Line(ax, ay, bx, by, color)
     end
 
     -- The jump drive's reach, round where you are (a capital with a drive)
@@ -282,6 +301,23 @@ function GalaxyMap:drawLegend(x, y, state)
         DrawEx.Rect(x + 2, ly + 4, 8, 8, Color(c[1], c[2], c[3], 1.0))
         DrawEx.TextAlpha(FONT, level.name, 11, x + 18, ly, 160, 16, c[1], c[2], c[3], 0.95, 0.0, 0.5)
     end
+
+    -- Who holds what, above the hostility key
+    local powers = {}
+    for _, p in ipairs(Polities.list) do
+        if Polities:heldBy(p.id) > 0 then powers[#powers + 1] = p end
+    end
+    if #powers == 0 then return end
+    local top = y - 8 - (22 + #powers * 18) - 6
+    DrawEx.Rect(x - 8, top, 196, 22 + #powers * 18, Color(0.1, 0.1, 0.12, 0.9))
+    DrawEx.TextAlpha(FONT, "Territory", 12, x, top + 8, 180, 16, 0.85, 0.85, 0.85, 0.9, 0.0, 0.5)
+    for i, p in ipairs(powers) do
+        local ly = top + 8 + i * 18
+        local c = p.color
+        DrawEx.Circle(x + 6, ly + 8, 5, Color(c[1], c[2], c[3], 0.9))
+        DrawEx.TextAlpha(FONT, string.format("%s (%d)", p.short, Polities:heldBy(p.id)), 11, x + 18, ly, 170, 16,
+            c[1], c[2], c[3], 0.95, 0.0, 0.5)
+    end
 end
 
 --- The selected system (or the course) in the bottom-left corner.
@@ -313,6 +349,8 @@ function GalaxyMap:drawInfo(state, x, y, w)
     if level then
         line(string.format("%s: %s", level.name, level.description or ""), level.color)
     end
+    local held, heldColor = Polities:describe(id)
+    if held then line(held, heldColor) end
 
     -- The jump drive, for a capital that has one
     local game = Meridian

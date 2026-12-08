@@ -819,9 +819,15 @@ function Meridian:drawNavigation(dt)
     if self.systemBanner and self.systemBanner > 0 and self.mapMode == 0 and not self.pauseMenuOpen then
         local alpha = math.min(1.0, self.systemBanner)
         local y = h * 0.16
-        DrawEx.SimpleRect(0, y - 12, w, 104, Color(0, 0, 0, 0.45 * alpha))
+        local held, heldColor = require("Modules.NPC.Polities"):describe(self.currentSystemId)
+        local tall = held and 22 or 0
+        DrawEx.SimpleRect(0, y - 12, w, 104 + tall, Color(0, 0, 0, 0.45 * alpha))
         DrawEx.SimpleRect(0, y - 12, w, 2, Color(c[1], c[2], c[3], 0.8 * alpha))
-        DrawEx.SimpleRect(0, y + 90, w, 2, Color(c[1], c[2], c[3], 0.8 * alpha))
+        DrawEx.SimpleRect(0, y + 90 + tall, w, 2, Color(c[1], c[2], c[3], 0.8 * alpha))
+        if held and heldColor then
+            DrawEx.TextAlpha(font, held, 14, 0, y + 88, w, 20,
+                heldColor[1], heldColor[2], heldColor[3], alpha, 0.5, 0.5)
+        end
         DrawEx.TextAlpha(font, name, 30, 0, y, w, 40, 1.0, 1.0, 1.0, alpha, 0.5, 0.5)
         DrawEx.TextAlpha(font, level.name:upper() .. " SPACE", 20, 0, y + 40, w, 26,
             c[1], c[2], c[3], alpha, 0.5, 0.5)

@@ -2,49 +2,48 @@
 # (loaded by script/Shared/Data/BalanceData.lua into Config.game.hostility and Config.game.npc).
 #
 # Hostility levels (0..4):
-#   0 = Peaceful   (Starter/Sandbox high-sec; excluded from random galaxy rolls)
+#   0 = Peaceful   (a start's own home level: the Sandbox's)
 #   1 = Secure     (High-sec)
 #   2 = Guarded    (Mid-sec)
 #   3 = Contested  (Low-sec)
 #   4 = Lawless    (Null-sec)
+#
+# A system's level follows from who holds it and how firmly
+# (Config.game.polities, script/Modules/NPC/Polities.lua): a realm's core is
+# Secure, its edge Guarded or Contested, a pirate clan's system Lawless or
+# Contested. `homeLevel` is the fallback before there is a galaxy.
 
 [hostility]
 homeLevel    = 1
-distanceBias = 0.6
 
 [hostility.levels."0"]
 name        = "Peaceful"
 description = "Quiet space. The odd pirate scout, easily seen off."
 color       = [0.55, 0.95, 0.85]
-weight      = 0
 npcs        = { security = 3, trader = 6, pirate = 0, pirateScout = 2, pirateMerchant = 0, miner = 6, worker = 6 }
 
 [hostility.levels."1"]
 name        = "Secure"
 description = "Security patrols. Pirates are rarely seen."
 color       = [0.35, 0.75, 1.0]
-weight      = 3
 npcs        = { security = 3, trader = 3, pirate = 0, pirateMerchant = 0, miner = 2, worker = 4 }
 
 [hostility.levels."2"]
 name        = "Guarded"
 description = "Patrolled. Expect the odd pirate."
 color       = [0.45, 0.9, 0.5]
-weight      = 3
 npcs        = { security = 2, trader = 2, pirate = 1, pirateMerchant = 0, miner = 2, worker = 3 }
 
 [hostility.levels."3"]
 name        = "Contested"
 description = "Pirates and security fight over this system."
 color       = [1.0, 0.75, 0.25]
-weight      = 2
 npcs        = { security = 1, trader = 1, blockadeRunner = 1, pirate = 3, pirateMerchant = 1, pirateMiner = 1, miner = 1, worker = 1 }
 
 [hostility.levels."4"]
 name        = "Lawless"
 description = "No security. Pirates attack on sight."
 color       = [1.0, 0.3, 0.25]
-weight      = 1
 npcs        = { security = 0, trader = 1, blockadeRunner = 2, pirate = 4, pirateMerchant = 2, pirateMiner = 2, miner = 0, worker = 0 }
 
 # --------------------------------------------------------------------------
