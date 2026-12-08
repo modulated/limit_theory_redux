@@ -32,6 +32,11 @@ pub struct Cursor {
     ///
     /// - iOS / Android / Web / X11: Unsupported.
     pub hit_test: bool,
+
+    /// The custom image shown instead of [`Cursor::icon`]: an id that
+    /// [`Window::add_cursor_images`](crate::window::Window::add_cursor_images)
+    /// gave, or -1 for the icon.
+    pub image: i32,
 }
 
 impl Default for Cursor {
@@ -41,6 +46,7 @@ impl Default for Cursor {
             visible: true,
             grab_mode: CursorGrabMode::None,
             hit_test: true,
+            image: -1,
         }
     }
 }
@@ -77,6 +83,17 @@ impl Cursor {
 
     pub fn set_hit_test(&mut self, hit_test: bool) {
         self.hit_test = hit_test;
+    }
+
+    /// The custom cursor image shown, or -1 when the icon is shown.
+    pub fn image(&self) -> i32 {
+        self.image
+    }
+
+    /// Show a custom cursor image (an id from `Window:addCursorImages`), or
+    /// the icon again with -1.
+    pub fn set_image(&mut self, image: i32) {
+        self.image = image;
     }
 }
 

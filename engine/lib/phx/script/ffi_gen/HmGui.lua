@@ -68,6 +68,7 @@ function Loader.defineType()
             void  HmGui_TextView                       (HmGui*, TextData* textData, bool editable);
             bool  HmGui_GetTextViewChanges             (HmGui*, TextData* textData);
             bool  HmGui_IsMouseOver                    (HmGui const*, FocusType ty);
+            bool  HmGui_IsMouseOverAny                 (HmGui const*, FocusType ty);
             void  HmGui_SetFocus                       (HmGui*, bool focused);
             bool  HmGui_HasFocus                       (HmGui const*);
             bool  HmGui_HasActiveInput                 (HmGui const*);
@@ -174,6 +175,7 @@ function Loader.defineType()
                 textView                       = libphx.HmGui_TextView,
                 getTextViewChanges             = libphx.HmGui_GetTextViewChanges,
                 isMouseOver                    = libphx.HmGui_IsMouseOver,
+                isMouseOverAny                 = libphx.HmGui_IsMouseOverAny,
                 setFocus                       = libphx.HmGui_SetFocus,
                 hasFocus                       = libphx.HmGui_HasFocus,
                 hasActiveInput                 = libphx.HmGui_HasActiveInput,

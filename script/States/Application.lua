@@ -3,6 +3,7 @@ local ShaderHotReload = require('Render.ShaderHotReload')
 local ShaderErrorOverlay = require('Shared.Tools.ShaderErrorOverlay')
 local RenderInfoOverlay = require('Shared.Tools.RenderInfoOverlay')
 local GeneralActions = require('Input.ActionBindings.GeneralActions')
+local CursorManager = require('Input.CursorManager')
 
 ---@class Application
 ---@field resX integer
@@ -114,6 +115,7 @@ function Application:appInit()
     GameState.audio.manager = self.audio
     GameState.render.gameWindow = Window
     Window:setPresentMode(GameState.render.presentMode)
+    CursorManager:init()
 
     if Config.jit.profile and Config.jit.profileInit then Jit.StartProfile() end
 

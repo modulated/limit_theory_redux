@@ -20,8 +20,13 @@ pub use window_resolution::*;
 pub use winit_converters::*;
 pub use winit_window::*;
 
+use std::sync::Arc;
+
+use image::ImageReader;
+
 use crate::math::*;
 use crate::render::*;
+use crate::system::{Resource, ResourceType};
 
 /// The cached state of the window so we can check which properties were changed from within the app.
 #[derive(Debug, Clone)]
@@ -129,6 +134,29 @@ pub struct Window {
     ///
     /// - iOS / Android / Web: Unsupported.
     pub window_theme: Option<WindowTheme>,
+    /// The custom cursor images `add_cursor_images` loaded, by id; the
+    /// engine turns each into a platform cursor once.
+    pub cursor_images: Vec<Arc<CursorImage>>,
+}
+
+/// One custom cursor image: RGBA8 pixels and the click point.
+#[derive(Clone)]
+pub struct CursorImage {
+    pub rgba: Vec<u8>,
+    pub width: u16,
+    pub height: u16,
+    pub hot_x: u16,
+    pub hot_y: u16,
+}
+
+impl std::fmt::Debug for CursorImage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "CursorImage({}x{}, hot {},{})",
+            self.width, self.height, self.hot_x, self.hot_y
+        )
+    }
 }
 
 impl Default for Window {
@@ -152,6 +180,7 @@ impl Default for Window {
             prevent_default_event_handling: true,
             canvas: None,
             window_theme: None,
+            cursor_images: Vec::new(),
         }
     }
 }
@@ -390,6 +419,47 @@ impl Window {
     /// See [`WindowResolution`] for an explanation about logical/physical sizes.
     pub fn set_physical_cursor_position(&mut self, position: Option<DVec2>) {
         self.internal.physical_cursor_position = position;
+    }
+
+    /// Load custom cursor images from a texture: a strip of `frames` frames
+    /// side by side, each as tall as the image, with the click point at
+    /// `hot_x`, `hot_y` pixels in each frame. Returns the first frame's id
+    /// (the others follow it) for `Cursor:setImage`.
+    pub fn add_cursor_images(&mut self, name: &str, frames: u32, hot_x: u32, hot_y: u32) -> i32 {
+        let path = Resource::get_path(ResourceType::Tex2D, name);
+        let img = ImageReader::open(&path)
+            .unwrap_or_else(|_| panic!("Failed to load cursor '{path}', unable to open file"))
+            .decode()
+            .unwrap_or_else(|_| panic!("Failed to load cursor '{path}', decode failed"))
+            .into_rgba8();
+        let (width, height) = img.dimensions();
+        assert!(
+            frames > 0 && width % frames == 0,
+            "Cursor '{path}' is {width} wide: not {frames} frames"
+        );
+        let frame_width = width / frames;
+        assert!(
+            hot_x < frame_width && hot_y < height && frame_width <= u16::MAX as u32,
+            "Cursor '{path}': click point {hot_x},{hot_y} outside a {frame_width}x{height} frame"
+        );
+
+        let first = self.cursor_images.len() as i32;
+        for frame in 0..frames {
+            let mut rgba = Vec::with_capacity((frame_width * height * 4) as usize);
+            for y in 0..height {
+                for x in 0..frame_width {
+                    rgba.extend_from_slice(&img.get_pixel(frame * frame_width + x, y).0);
+                }
+            }
+            self.cursor_images.push(Arc::new(CursorImage {
+                rgba,
+                width: frame_width as u16,
+                height: height as u16,
+                hot_x: hot_x as u16,
+                hot_y: hot_y as u16,
+            }));
+        }
+        first
     }
 }
 

@@ -35,6 +35,9 @@ pub struct Engine {
     /// mode request was overridden - logged once, not every frame.
     present_mode_override_logged: bool,
     pub winit_window: WinitWindow,
+    /// The platform cursors made from `window.cursor_images`, by id (None
+    /// where the platform refused the image).
+    custom_cursors: Vec<Option<winit::window::CustomCursor>>,
 }
 
 // This thread local variable contains a ref counted instance of the current Lua VM.
@@ -156,6 +159,7 @@ impl Engine {
             renderer,
             present_mode_override,
             present_mode_override_logged: false,
+            custom_cursors: Vec::new(),
         }
     }
 
@@ -211,7 +215,7 @@ impl Engine {
     }
 
     // Apply user changes, and then detect changes to the window and update the winit window accordingly.
-    pub fn changed_window(&mut self) {
+    pub fn changed_window(&mut self, event_loop: &ActiveEventLoop) {
         // Apply user input changes first
         for user_change in self.input.user_changes() {
             match user_change {
@@ -326,10 +330,41 @@ impl Engine {
         }
 
         // === Handle cursors, grab, visibility ===
-        if self.window.cursor.icon != self.cache.window.cursor.icon {
-            self.winit_window
-                .window()
-                .set_cursor(convert_cursor_icon(self.window.cursor.icon));
+        // Custom images loaded since the last frame become platform cursors.
+        while self.custom_cursors.len() < self.window.cursor_images.len() {
+            let image = &self.window.cursor_images[self.custom_cursors.len()];
+            let cursor = match winit::window::CustomCursor::from_rgba(
+                image.rgba.clone(),
+                image.width,
+                image.height,
+                image.hot_x,
+                image.hot_y,
+            ) {
+                Ok(source) => Some(event_loop.create_custom_cursor(source)),
+                Err(err) => {
+                    error!(
+                        "Could not make custom cursor {}: {err}",
+                        self.custom_cursors.len()
+                    );
+                    None
+                }
+            };
+            self.custom_cursors.push(cursor);
+        }
+
+        if self.window.cursor.icon != self.cache.window.cursor.icon
+            || self.window.cursor.image != self.cache.window.cursor.image
+        {
+            let custom = usize::try_from(self.window.cursor.image)
+                .ok()
+                .and_then(|id| self.custom_cursors.get(id).cloned().flatten());
+            match custom {
+                Some(cursor) => self.winit_window.window().set_cursor(cursor),
+                None => self
+                    .winit_window
+                    .window()
+                    .set_cursor(convert_cursor_icon(self.window.cursor.icon)),
+            }
         }
 
         if self.window.cursor.grab_mode != self.cache.window.cursor.grab_mode {

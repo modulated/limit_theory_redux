@@ -346,7 +346,7 @@ impl ApplicationHandler for MainLoop {
         }
 
         // Apply window changes made by a script
-        engine.changed_window();
+        engine.changed_window(event_loop);
         engine.input.reset();
 
         // Request the next redraw at the windowing-system level.

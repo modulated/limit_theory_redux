@@ -3,10 +3,7 @@ Config.ui.general = {
     controlBarHeight                 = 48,
     hudStyle                         = 1,
     sensorsDisplayed                 = false,
-    cursorSmooth                     = "cursor/cursor1-small",
-    cursorSimple                     = "cursor/simple_cursor",
-    cursor                           = "cursor/simple_cursor",
-    cursorStyle                      = 1,
+    cursorStyle                      = 1,    -- Enums.CursorStyles: the game's own cursors, or the system's
     cursorX                          = 1,
     cursorY                          = 1,
 
