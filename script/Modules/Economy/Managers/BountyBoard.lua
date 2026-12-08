@@ -497,13 +497,17 @@ end
 function BountyBoard:cash()
     if #self.vouchers == 0 then return nil end
     local paid = { count = #self.vouchers, credits = 0, standing = 0, commendations = 0 }
+    local tiers = 0
     for _, v in ipairs(self.vouchers) do
+        tiers = tiers + (v.tier or 1)
         paid.credits = paid.credits + v.credits
         paid.standing = paid.standing + v.standing
         paid.commendations = paid.commendations + v.commendations
         PlayerWallet:add(v.credits, string.format("Bounty voucher: '%s'", v.callsign))
     end
-    Reputation:modify(Factions.here(Config.game.economy.bountyIssuer or Factions.Security), paid.standing)
+    local issuer = Factions.here(Config.game.economy.bountyIssuer or Factions.Security)
+    Reputation:modify(issuer, paid.standing)
+    require("Modules.NPC.FactionRanks"):bountiesCashed(issuer, tiers)
     self.commendations = self.commendations + paid.commendations
     self.vouchers = {}
     return paid

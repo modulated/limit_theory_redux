@@ -22,6 +22,13 @@ Enums.Weapon = {
         FlakCannonMk2 = 14,
         RailgunMk2 = 15,
         XLLongChargeLaserMk2 = 16,
+        -- Faction gear (res/data/modules.toml `line`; Shared/Definitions/WeaponDefs.lua)
+        BulwarkBeam = 17,
+        LanceRail = 18,
+        VanguardPulse = 19,
+        ReaverFlak = 20,
+        ShadeRail = 21,
+        CorsairBeam = 22,
     },
     LaserFamily = {
         Red = 1,
