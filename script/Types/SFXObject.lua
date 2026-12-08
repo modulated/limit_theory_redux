@@ -3,7 +3,8 @@ local SoundManager = require('Shared.Audio.SoundManager')
 ---@class SFXObject
 ---@field name string
 ---@field path string
----@field sound Sound
+---@field sound Sound|nil decoded on first play (`load`)
+---@field isLooping boolean
 ---@field volume number
 ---@field last_created TimeStamp
 local SFXObject = {}
@@ -21,17 +22,25 @@ function SFXObject:create(arg)
     if not arg.name or not arg.path or not arg.volume then
         error("SFXObject:create needs a name, a path and a volume: " .. tostring(arg.name or arg.path))
     end
-    Log.Debug("SFXObject: create new sound: " .. arg.name)
 
     ---@class SFXObject
     local object = {}
     object.name = arg.name
     object.path = Config.paths.soundEffects .. arg.path
-    object.sound = Sound.Load(object.path, arg.isLooping)
+    -- Decoded when first played, not at start-up
+    object.sound = nil
+    object.isLooping = arg.isLooping == true
     object.volume = arg.volume
     object.last_created = TimeStamp.Now()
     setmetatable(object, SFXObject)
     return object
+end
+
+--- The decoded sound, decoding it the first time.
+---@return Sound
+function SFXObject:load()
+    if not self.sound then self.sound = Sound.Load(self.path, self.isLooping) end
+    return self.sound
 end
 
 ---Play the sound, scaled by the Effects Volume and Master Volume settings.
@@ -48,9 +57,9 @@ function SFXObject:play(volume, pos)
         if SoundManager:canSoundPlay(soundGroup) then
             local instance
             if pos then
-                instance = GameState.audio.manager:play3d(self.sound, vol, 0, pos)
+                instance = GameState.audio.manager:play3d(self:load(), vol, 0, pos)
             else
-                instance = GameState.audio.manager:play(self.sound, vol, 0)
+                instance = GameState.audio.manager:play(self:load(), vol, 0)
             end
             SoundManager:addInstance(instance, soundGroup)
             self.last_created = TimeStamp.Now()

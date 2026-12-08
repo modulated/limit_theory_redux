@@ -930,4 +930,177 @@ group = "Equipment"
 mass = 240
 price = 22000
 
-# The next free item id: 117
+# --------------------------------------------------------------------------
+# Faction gear: each realm and clan's own line, awarded and sold for rank
+# with it (Modules/NPC/FactionRanks.lua), made nowhere.
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 117
+name = "Bulwark Plating"
+group = "Equipment"
+mass = 90
+price = 2600
+
+[[item]]
+id = 118
+name = "Bulwark Shield Lattice"
+group = "Equipment"
+mass = 70
+price = 3900
+
+[[item]]
+id = 119
+name = "Ship Weapon, Bulwark Beam Turret"
+group = "Equipment"
+mass = 120
+price = 8600
+
+[[item]]
+id = 120
+name = "Bulwark Aegis Projector"
+group = "Equipment"
+mass = 80
+price = 6200
+
+[[item]]
+id = 121
+name = "Lance Targeting Suite"
+group = "Equipment"
+mass = 40
+price = 4200
+
+[[item]]
+id = 122
+name = "Lance Hunter Array"
+group = "Equipment"
+mass = 60
+price = 5600
+
+[[item]]
+id = 123
+name = "Ship Weapon, Lance Railgun"
+group = "Equipment"
+mass = 1500
+price = 21500
+
+[[item]]
+id = 124
+name = "Lance Fire Computer"
+group = "Equipment"
+mass = 30
+price = 6400
+
+[[item]]
+id = 125
+name = "Vanguard Vectoring Thrusters"
+group = "Equipment"
+mass = 50
+price = 3300
+
+[[item]]
+id = 126
+name = "Vanguard Drive"
+group = "Equipment"
+mass = 90
+price = 4600
+
+[[item]]
+id = 127
+name = "Ship Weapon, Vanguard Pulse Turret"
+group = "Equipment"
+mass = 100
+price = 6800
+
+[[item]]
+id = 128
+name = "Vanguard Overburner"
+group = "Equipment"
+mass = 70
+price = 6000
+
+[[item]]
+id = 129
+name = "Reaver Ram Plating"
+group = "Equipment"
+mass = 110
+price = 2400
+
+[[item]]
+id = 130
+name = "Ship Weapon, Reaver Scattergun"
+group = "Equipment"
+mass = 110
+price = 7600
+
+[[item]]
+id = 131
+name = "Reaver Hull Welder"
+group = "Equipment"
+mass = 120
+price = 6600
+
+[[item]]
+id = 132
+name = "Reaver Plunder Hold"
+group = "Equipment"
+mass = 160
+price = 7200
+
+[[item]]
+id = 133
+name = "Shade Baffled Hold"
+group = "Equipment"
+mass = 50
+price = 5200
+
+[[item]]
+id = 134
+name = "Shade Sniffer"
+group = "Equipment"
+mass = 40
+price = 5000
+
+[[item]]
+id = 135
+name = "Ship Weapon, Shade Needle Rail"
+group = "Equipment"
+mass = 1400
+price = 22500
+
+[[item]]
+id = 136
+name = "Shade Ghost Engine"
+group = "Equipment"
+mass = 80
+price = 7000
+
+[[item]]
+id = 137
+name = "Corsair Gutter Pod"
+group = "Equipment"
+mass = 120
+price = 2800
+
+[[item]]
+id = 138
+name = "Corsair Prospector Rig"
+group = "Equipment"
+mass = 50
+price = 4400
+
+[[item]]
+id = 139
+name = "Ship Weapon, Corsair Burst Laser"
+group = "Equipment"
+mass = 110
+price = 7800
+
+[[item]]
+id = 140
+name = "Corsair Fence Link"
+group = "Equipment"
+mass = 30
+price = 6800
+
+# The next free item id: 141

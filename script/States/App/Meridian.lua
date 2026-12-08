@@ -287,19 +287,38 @@ function Meridian:initMainMenu(isAppInit)
         ---@async
         local function build() self:startGame(seed, autostart) end
         self:buildNow(build)
+    elseif isAppInit and not os.getenv('MERIDIAN_CAPTURE') then
+        -- Start-up: the menu's star system is built behind a loading screen,
+        -- a stage a frame, so the window draws at once; the menu comes up
+        -- when it is done. (Captures build it at once: they shoot a fixed frame.)
+        LoadingScreen.show({ kind = "start", title = "Starting", minTime = 0,
+            steps = { "Lighting the stars", "Forming the star system" } })
+        ---@async
+        local function build()
+            self:createMenuBackground()
+            UIRouter:setCurrentPage("Main_Menu")
+            LoadingScreen.finish()
+        end
+        self:runBuild(build)
     else
-        -- Menu phase: spawn a star system behind the menu (the legacy
-        -- GameView background path is gone; the modern pipeline renders it).
-        self:createMenuBackground()
-        UIRouter:setCurrentPage("Main_Menu")
+        -- Back to the menu: a star system behind it, built now
+        ---@async
+        local function build()
+            self:createMenuBackground()
+            UIRouter:setCurrentPage("Main_Menu")
+        end
+        self:buildNow(build)
     end
 end
 
 --- Spawn the menu background star system through the modern scene pipeline
 --- (UniverseManager + Rulesets + SolarSystemVisualizer) with its own camera,
---- mirroring the camera pattern of the working testbed states.
+--- mirroring the camera pattern of the working testbed states. Its stages
+--- hand the frame back inside a build (Meridian:runBuild).
+---@async
 function Meridian:createMenuBackground()
     if self.menuWorld then return end
+    LoadingScreen.stage("Lighting the stars", 0.1)
 
     self.world = Physics.Create()
     self.menuWorld = self.world
@@ -310,6 +329,7 @@ function Meridian:createMenuBackground()
     self.menuSeed = captureSeed() or rng:get64()
     self.seed = self.menuSeed
     self:createSkybox()
+    LoadingScreen.stage("Forming the star system", 0.45)
     -- (Its seed: a ruleset need not carry one of its own; Frontier does not)
     self:generateUniverse(Scenarios.default.ruleset, self.menuSeed)
 

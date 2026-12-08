@@ -28,8 +28,7 @@ clan), `trader` or `player` (`Factions.kind`).
   to the clan.
 - The player's standing is kept per faction. Shooting one realm's navy does
   not anger another realm. A faction with no standing yet starts from its
-  kind's (`Config.game.reputation.initial`, or an older save's standing with
-  the kind).
+  kind's (`Config.game.reputation.initial`).
 - Before there is a galaxy (the test scenarios), the kind names stand in as
   factions.
 
@@ -97,9 +96,36 @@ about 69% realm and 31% clan, with about one system changing hands per
 hour. About 30% of the systems that change hands are taken back within the
 hour, because a border stays contested.
 
+## Rank and faction gear (`script/Modules/NPC/FactionRanks.lua`, `Config.game.factionGear`)
+
+Each realm and clan has a gear line of its own: four fittings in
+`res/data/modules.toml`, marked with `line` and `rank`. Realms draw from
+Bulwark (defence), Lance (range) and Vanguard (speed); clans from Reaver
+(close brawling), Shade (ambush and hiding) and Corsair (hauling and
+raiding). Lines are dealt out from the seed on a separate random stream,
+so no two realms or two clans share one, and the rest of the galaxy is
+unchanged.
+
+- **Merit:** each contract done for a faction earns merit with it, by the
+  contract's kind. Cashing bounty vouchers earns merit with the realm that
+  pays them: `merit.bounty` for each tier.
+- **Ranks:** merit reaches ranks 1 to 4 (`ranks`). Realms and clans use
+  different titles (`titles`).
+- **Award:** each new rank's fitting is handed over free at the faction's
+  next dock, into the hangar there. If the hangar has no room, the fitting
+  waits for a later visit.
+- **Sale:** after that, the faction's docks sell the fitting (the ARMOURY
+  tab) at `priceFactor` times its price, unless the faction is hostile to
+  the player.
+- **Markets:** no recipe makes faction gear, and markets and haulers don't
+  carry it.
+
+Each line has one gun, a base weapon reworked in
+`Shared/Definitions/WeaponDefs.lua` (`FACTION_GUNS`).
+
 ## Saves
 
-A save keeps each system's owner and control, and the round count. The
-names and colours are generated again from the seed. An older save keeps
-its team standings, which become the starting standing with every realm
-or clan.
+A save keeps each system's owner and control, the round count, and the
+player's merit and the gear handed over with each faction. The names,
+colours and gear lines are generated again from the seed. Saves from
+another schema are refused (`SaveGame.SCHEMA`); there are no upgrades.

@@ -417,3 +417,41 @@ for _, v in ipairs(MARK_II) do
         WeaponDefinition(spec)
     end
 end
+
+-- Faction gear (res/data/modules.toml `line`): each line's gun, its base
+-- weapon reworked to that line's way of fighting. Multipliers on the base's
+-- damage, cooldown and range.
+local FACTION_GUNS = {
+    { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.BulwarkBeam, name = "Bulwark Beam Turret",
+        damage = 1.25, cooldown = 0.85, range = 1.1 },
+    { base = Enums.Weapon.Type.Railgun, id = Enums.Weapon.Type.LanceRail, name = "Lance Railgun",
+        damage = 1.35, cooldown = 1.05, range = 1.35 },
+    { base = Enums.Weapon.Type.Plasma, id = Enums.Weapon.Type.VanguardPulse, name = "Vanguard Pulse Turret",
+        damage = 1.15, cooldown = 0.7, range = 0.95 },
+    { base = Enums.Weapon.Type.FlakCannon, id = Enums.Weapon.Type.ReaverFlak, name = "Reaver Scattergun",
+        damage = 1.5, cooldown = 0.9, range = 0.8 },
+    { base = Enums.Weapon.Type.Railgun, id = Enums.Weapon.Type.ShadeRail, name = "Shade Needle Rail",
+        damage = 1.8, cooldown = 1.35, range = 1.2 },
+    { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.CorsairBeam, name = "Corsair Burst Laser",
+        damage = 0.85, cooldown = 0.55, range = 0.95 },
+}
+for _, v in ipairs(FACTION_GUNS) do
+    local base = WeaponRegistry:get(v.base)
+    if base then
+        ---@class WeaponDefinitionConstructor
+        local spec = {}
+        for k, value in pairs(base) do spec[k] = value end
+        spec.id = v.id
+        spec.name = v.name
+        spec.damage = (base.damage or 0) * v.damage
+        if base.damagePerSecond then spec.damagePerSecond = base.damagePerSecond * v.damage end
+        spec.cooldown = (base.cooldown or 0) * v.cooldown
+        spec.range = (base.range or 0) * v.range
+        if base.ai then
+            spec.ai = {}
+            for k, value in pairs(base.ai) do spec.ai[k] = value end
+            if base.ai.targetRange then spec.ai.targetRange = base.ai.targetRange * v.range end
+        end
+        WeaponDefinition(spec)
+    end
+end

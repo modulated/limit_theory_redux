@@ -497,13 +497,17 @@ end
 function BountyBoard:cash()
     if #self.vouchers == 0 then return nil end
     local paid = { count = #self.vouchers, credits = 0, standing = 0, commendations = 0 }
+    local tiers = 0
     for _, v in ipairs(self.vouchers) do
+        tiers = tiers + (v.tier or 1)
         paid.credits = paid.credits + v.credits
         paid.standing = paid.standing + v.standing
         paid.commendations = paid.commendations + v.commendations
         PlayerWallet:add(v.credits, string.format("Bounty voucher: '%s'", v.callsign))
     end
-    Reputation:modify(Factions.here(Config.game.economy.bountyIssuer or Factions.Security), paid.standing)
+    local issuer = Factions.here(Config.game.economy.bountyIssuer or Factions.Security)
+    Reputation:modify(issuer, paid.standing)
+    require("Modules.NPC.FactionRanks"):bountiesCashed(issuer, tiers)
     self.commendations = self.commendations + paid.commendations
     self.vouchers = {}
     return paid
@@ -692,34 +696,30 @@ function BountyBoard:snapshot()
     }
 end
 
----@param state table|nil
+---@param state table
 function BountyBoard:restore(state)
     self:reset()
-    if not state then return end
-    self.commendations = tonumber(state.commendations) or 0
-    self.notoriety = tonumber(state.notoriety) or 0
-    self.kills = tonumber(state.kills) or 0
-    for _, v in ipairs(state.vouchers or {}) do
+    self.commendations = state.commendations
+    self.notoriety = state.notoriety
+    self.kills = state.kills
+    for _, v in ipairs(state.vouchers) do
         self.vouchers[#self.vouchers + 1] = {
-            callsign = v.callsign, tier = tonumber(v.tier) or 1, credits = tonumber(v.credits) or 0,
-            standing = tonumber(v.standing) or 0, commendations = tonumber(v.commendations) or 0,
+            callsign = v.callsign, tier = v.tier, credits = v.credits,
+            standing = v.standing, commendations = v.commendations,
         }
     end
-    for _, n in ipairs(state.nemeses or {}) do
-        if n.callsign then
-            self.nemeses[n.callsign] = { callsign = n.callsign, tier = tonumber(n.tier) or 1,
-                escapes = tonumber(n.escapes) or 0, wins = tonumber(n.wins) or 0 }
-        end
+    for _, n in ipairs(state.nemeses) do
+        self.nemeses[n.callsign] = { callsign = n.callsign, tier = n.tier, escapes = n.escapes, wins = n.wins }
     end
     -- The contracts under way (built when the player is in their system)
-    for _, k in ipairs(state.contracts or {}) do
-        local tier = math.floor(tonumber(k.tier) or 1)
+    for _, k in ipairs(state.contracts) do
+        local tier = k.tier
         self.contracts[#self.contracts + 1] = {
             callsign = k.callsign, tier = tier, tierName = BountyBoard.tier(tier).name, kind = k.kind,
-            reward = tonumber(k.reward) or BountyBoard.tier(tier).credits,
-            systemId = tonumber(k.systemId), systemName = k.systemName, homeId = tonumber(k.homeId),
-            arrivedFrom = tonumber(k.arrivedFrom), expiresAt = tonumber(k.expiresAt), hull = tonumber(k.hull) or 1,
-            spot = k.spot and { x = tonumber(k.spot.x), y = tonumber(k.spot.y), z = tonumber(k.spot.z) } or nil,
+            reward = k.reward,
+            systemId = k.systemId, systemName = k.systemName, homeId = k.homeId,
+            arrivedFrom = k.arrivedFrom, expiresAt = k.expiresAt, hull = k.hull,
+            spot = k.spot and { x = k.spot.x, y = k.spot.y, z = k.spot.z } or nil,
             nemesis = k.nemesis and self.nemeses[k.nemesis] or nil,
             wanderTimer = cfg().wander.interval,
         }

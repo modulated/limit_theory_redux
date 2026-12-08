@@ -5,13 +5,22 @@
 ---@class Log
 local Log = {}
 
+-- The engine logs info and up unless RUST_LOG asks for more (logging.rs).
+-- Below that, Log.Debug and Log.Trace return before formatting their message
+-- or crossing into the engine.
+local filter = (os.getenv("RUST_LOG") or ""):lower()
+Log.traceOn = filter:find("trace", 1, true) ~= nil
+Log.debugOn = Log.traceOn or filter:find("debug", 1, true) ~= nil
+
 -- Lowlevel tracing information
 function Log.Trace(...)
+    if not Log.traceOn then return end
     Logger.Trace(format("[lua] %s", format(...)))
 end
 
 -- General information
 function Log.Debug(...)
+    if not Log.debugOn then return end
     Logger.Debug(format("[lua] %s", format(...)))
 end
 

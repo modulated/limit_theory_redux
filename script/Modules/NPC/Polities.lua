@@ -59,6 +59,7 @@ local Polities = {
 ---@field trooper string|nil a realm's word for its navy's ships
 ---@field color number[]
 ---@field capital integer|nil a realm's capital system (never taken)
+---@field line string|nil its gear line (Config.game.factionGear.lines; Modules/NPC/FactionRanks.lua)
 
 ---@class SystemHold
 ---@field owner string polity id
@@ -264,19 +265,42 @@ function Polities:generate(galaxy, seed, homeLevel, currentId)
         end
     end
 
+    self:assignLines(seed)
+
     -- A save's holds over the generated ones
     if pending then
-        self.clock = pending.clock or 0
-        self.rounds = pending.rounds or 0
-        for _, s in ipairs(pending.systems or {}) do
-            local id = tonumber(s.id)
-            if id and self.hold[id] and self.byId[s.owner] then
-                self.hold[id] = { owner = s.owner, control = clamp01(tonumber(s.control) or 0.5),
-                    since = tonumber(s.since) }
-            end
+        self.clock = pending.clock
+        self.rounds = pending.rounds
+        for _, s in ipairs(pending.systems) do
+            assert(self.hold[s.id] and self.byId[s.owner],
+                string.format("the save's hold of system %s by %s does not fit this galaxy", tostring(s.id), tostring(s.owner)))
+            self.hold[s.id] = { owner = s.owner, control = s.control, since = s.since }
         end
     end
     self:applyHostility()
+end
+
+--- Each realm and clan its own gear line, from the seed (a stream of its
+--- own, so the rest of the galaxy comes out as it did before).
+---@param seed integer
+function Polities:assignLines(seed)
+    local lines = Config.game.factionGear.lines
+    local rng = RNG.Create(seed + 7919)
+    for _, kind in ipairs({ SECURITY, PIRATE }) do
+        local pool = {}
+        for i, line in ipairs(lines[kind] or {}) do pool[i] = line end
+        for i = #pool, 2, -1 do
+            local j = rng:getInt(1, i)
+            pool[i], pool[j] = pool[j], pool[i]
+        end
+        local n = 0
+        for _, polity in ipairs(self.list) do
+            if polity.kind == kind and #pool > 0 then
+                n = n + 1
+                polity.line = pool[(n - 1) % #pool + 1]
+            end
+        end
+    end
 end
 
 ---@param systemId integer
@@ -624,7 +648,7 @@ function Polities:snapshot()
 end
 
 --- Kept until the galaxy is generated (`generate` puts it back).
----@param state table|nil
+---@param state table
 function Polities:restore(state)
     self.pending = state
 end

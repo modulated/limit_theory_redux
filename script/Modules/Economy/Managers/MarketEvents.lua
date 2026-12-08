@@ -377,17 +377,16 @@ end
 
 function MarketEvents:restore(state)
     self:reset()
-    if not state then return end
-    self.nextId = tonumber(state.nextId) or 1
+    self.nextId = state.nextId
     self.timer = tonumber(state.timer)
     self.now = tonumber(state.now)
     self.liveSystem = tonumber(state.liveSystem)
-    for _, e in ipairs(state.events or {}) do
+    for _, e in ipairs(state.events) do
         local items = {}
-        for _, id in ipairs(e.items or {}) do items[tonumber(id)] = true end
-        self.events[#self.events + 1] = { id = tonumber(e.id), kind = e.kind, systemId = tonumber(e.systemId),
-            items = items, factor = tonumber(e.factor) or 1, startsAt = tonumber(e.startsAt) or 0,
-            endsAt = tonumber(e.endsAt) or 0, title = e.title, text = e.text }
+        for _, id in ipairs(e.items) do items[tonumber(id)] = true end
+        self.events[#self.events + 1] = { id = e.id, kind = e.kind, systemId = e.systemId,
+            items = items, factor = e.factor, startsAt = e.startsAt,
+            endsAt = e.endsAt, title = e.title, text = e.text }
     end
 end
 
