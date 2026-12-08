@@ -55,13 +55,14 @@ its owner's colour, and the territory legend lists the powers.
 
 ### The border war
 
-The border war runs one round every `tick` seconds:
+The border war runs one round every `tick` seconds (12 minutes):
 
 - Control drifts toward what the owner can keep. Realms keep less the
   farther a system is from their capital.
 - Enemy systems next door push control down.
 - Each clan may raid a realm system on its border, and each realm may
-  purge a clan system on its border.
+  purge a clan system on its border, usually the weakest one there, so a
+  campaign follows through.
 - A system whose control falls below `flipBelow` goes to the strongest
   neighbour on the other side, and its owner changes.
 - A system that has just changed hands is left alone for `grace` rounds.
@@ -85,9 +86,11 @@ out a weakened clan system can hand it to the realm next door.
 
 ### Tuning
 
-These numbers were tuned with a headless simulation over random galaxies
-of 10–16 systems. They hold at about two thirds realm and one third clan,
-with roughly one system changing hands per hour of play.
+These numbers were tuned with a headless simulation over 40 random
+galaxies of 10–16 systems, run for 12 hours of play. They hold steady at
+about 69% realm and 31% clan, with about one system changing hands per
+hour. About 30% of the systems that change hands are taken back within the
+hour, because a border stays contested.
 
 ## Saves
 

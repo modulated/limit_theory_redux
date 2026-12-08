@@ -436,10 +436,12 @@ end
 --- One round of the border war, every system but the one being played:
 --- each side's hold drifts toward what it can keep, less the pressure from
 --- the other side next door; then each clan may raid one realm system next
---- to its own, and each realm may purge one clan system next to its own.
+--- to its own, and each realm may purge one clan system next to its own
+--- (mostly the weakest there, so a campaign follows through).
 ---@param rng RNG
 function Polities:tick(rng)
     local c = cfg()
+    self.rounds = self.rounds + 1
     local delta = {}
     local ids = {}
     for id in pairs(self.hold) do ids[#ids + 1] = id end
@@ -479,7 +481,14 @@ function Polities:tick(rng)
                 end
             end
             if #targets > 0 then
+                -- Mostly the weakest across the border (a campaign follows
+                -- through), now and then anywhere along it
                 local t = targets[rng:getInt(1, #targets)]
+                if rng:getUniform() < strike.focus then
+                    for _, other in ipairs(targets) do
+                        if self.hold[other.id].control < self.hold[t.id].control then t = other end
+                    end
+                end
                 local hit = (strike.hit[1] + rng:getUniform() * (strike.hit[2] - strike.hit[1])) * (0.5 + 0.5 * t.from)
                 delta[t.id] = (delta[t.id] or 0) - hit
                 Log.Info("Polities: %s strikes %s (-%.2f)", polity.name,
@@ -533,8 +542,7 @@ function Polities:update(dt, seed)
     local every = cfg().tick
     if self.clock >= every then
         self.clock = self.clock - every
-        self.rounds = self.rounds + 1
-        self:tick(RNG.Create(seed + self.rounds * 7919))
+        self:tick(RNG.Create(seed + (self.rounds + 1) * 7919))
     end
 end
 

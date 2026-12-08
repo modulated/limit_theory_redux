@@ -290,23 +290,26 @@ Config.game = {
         -- from `lawlessFrom`, else Contested
         levels = { secureFrom = 0.8, guardedFrom = 0.45, lawlessFrom = 0.45 },
         -- The border war, a round every `tick` seconds (the system being
-        -- played sits out; it is decided when the player leaves)
-        tick = 240,
-        regen = 0.12,                 -- toward the owner's target, per round
+        -- played sits out; it is decided when the player leaves). Tuned with
+        -- a headless run over random galaxies: about one system changes
+        -- hands per hour, realms holding about two thirds.
+        tick = 720,
+        regen = 0.3,                  -- toward the owner's target, per round
         realmTarget = { perJump = 0.12, min = 0.55 }, -- 1 at the capital, less per jump from it
         clanTarget = 0.8,
-        raid = 0.035,                 -- a realm system loses, per clan system's control next door
-        patrol = 0.025,               -- a clan system loses, per realm system's control next door
-        support = 0.01,               -- a realm system gains, per realm system's control next door
-        noise = 0.04,
+        raid = 0.08,                  -- a realm system loses, per clan system's control next door
+        patrol = 0.045,               -- a clan system loses, per realm system's control next door
+        support = 0.02,               -- a realm system gains, per realm system's control next door
+        noise = 0.06,
         -- Each round, each clan may raid a realm system next to one of its
         -- own, each realm purge a clan system next to one of its own: a
-        -- hit to its control (times 0.5..1 by the striker's own control)
-        raids  = { chance = 0.3, hit = { 0.2, 0.4 } },
-        purges = { chance = 0.15, hit = { 0.2, 0.35 } },
+        -- hit to its control (times 0.5..1 by the striker's own control),
+        -- `focus` of the time on the weakest there (a campaign follows through)
+        raids  = { chance = 0.55, hit = { 0.25, 0.45 }, focus = 0.5 },
+        purges = { chance = 0.3, hit = { 0.25, 0.4 }, focus = 0.5 },
         flipBelow = 0.12,             -- control under which a system changes hands
-        flipTo = 0.4,                 -- the new owner's control
-        grace = 3,                    -- rounds a system just taken is left alone
+        flipTo = 0.5,                 -- the new owner's control
+        grace = 2,                    -- rounds a system just taken is left alone
         capitalFloor = 0.5,
         minClanSystems = 1,           -- below this, a clan rises in the weakest realm system
         -- The player's doings, in the system being played
