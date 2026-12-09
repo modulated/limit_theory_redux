@@ -112,7 +112,7 @@ function Shared.numberField(id, value, onTyped)
                     cursorBrush = C.TEXT,
                 },
                 width = px(90),
-                backgroundColor = C.BG,
+                backgroundColor = C.TILE,
                 align = { AlignHorizontal.Right, AlignVertical.Center },
                 callback = function() end,
             },

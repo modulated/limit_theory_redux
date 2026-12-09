@@ -55,7 +55,7 @@ In order: each step builds on the one before. The design for 1-4 is in `ai/ideas
          labour market would make a station's crew a real cost.
    - [x] Equipment and hulls that can be fitted and flown, not just bought (0.2.0: weapons go in
          mounts, modules in slots, actives on the number keys, every part has a recipe, and a
-         Market Datalink module widens how many jumps of order books can be read). A hull bought
+         Tradewind Datalink module widens how many jumps of order books can be read). A hull bought
          is a ship commissioned, and a fit belongs to its ship, so a fleet of ships rigged for
          different work is the point. Left over: ships the player can
          rename, and a fleet list away from the station screen (you can only see the ships parked
@@ -80,7 +80,7 @@ In order: each step builds on the one before. The design for 1-4 is in `ai/ideas
    - [x] Hunting: sensors identify ships within range and show the rest as signatures (maps,
          overview, HUD edge markers), by how loud they are (size, firing, mining, running hard;
          pirates hide quiet among the rocks of asteroid fields). Stations post bounty contracts on
-         named pirates, tracked in gold. Deep-Space Sensor Array and Signal Triangulator modules
+         named pirates, tracked in gold. Farseer Array and Huntsman Triangulator modules
          (signatureRange, signatureAccuracy) make the player a better hunter.
    - [x] Game data as TOML (`res/data/`): items, recipes, modules and ore compositions, checked
          at load with file:line errors; `tools/data-check.lua` cross-checks and exports CSV.
@@ -99,7 +99,7 @@ In order: each step builds on the one before. The design for 1-4 is in `ai/ideas
          can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
          still choose when to fire.
    - [ ] CriminalThink's black-market jobs (needs the economy).
-   - [x] Prospecting scanner (0.2.0): a rock is unnamed until the Survey Scanner reads it, which it
+   - [x] Prospecting scanner (0.2.0): a rock is unnamed until the Lodestar Scanner reads it, which it
          does at 2.5x the laser's reach; mining a unit out identifies it too. Left over: a belt's
          composition is still public on the system map, and a surveyed rock has no marker in the
          world. See [doc/items.md](doc/items.md).

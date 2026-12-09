@@ -83,12 +83,12 @@ local function describe(game, e)
         local job = game.salvageJob
         if job and job.hulk == e.salvageHulk then return "Salvaging...", TEAL end
         local def, mount = game:salvageMount()
-        if not def then return "Needs a Salvager Beam", TEAL end
+        if not def then return "Needs a Gleaner Beam", TEAL end
         local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
         if not SalvageSites:hulkInReach(game:shipPosition(), e.salvageHulk, game:fitStat("scanRange", 1)) then
             return "Fly closer to salvage", TEAL
         end
-        return keyHint(mount, "salvage", "Salvager Beam"), TEAL
+        return keyHint(mount, "salvage", "Gleaner Beam"), TEAL
     elseif cache then
         if d > NEAR then return nil end
         local c = ExplorationData.salvage()
@@ -111,7 +111,7 @@ local function describe(game, e)
         local gas = zone.kind == "gas"
         local color = zone.color or TEAL
         local kind = gas and "scoop" or "collector"
-        local tool = gas and "Gas Scoop" or "Radiation Collector"
+        local tool = gas and "Nebula Siphon" or "Sunwell Collector"
         local def, mount = game:toolMountOfKind(kind)
         if (gas and game.scoopJob and game.scoopJob.zone == zone)
             or (not gas and game.collectorJob and game.collectorJob.zone == zone) then
@@ -136,9 +136,9 @@ local function describeRock(game, e, reach)
     local job = game.miningJob
     if job and job.rock and SystemOverview.same(job.rock.entity, e.entity) then return "Mining...", ROCK end
     local def, mount = game:miningMount()
-    if not def then return "Needs a Mining Laser", ROCK end
+    if not def then return "Needs a Rockrender Beam", ROCK end
     if e.distance > reach then return "Fly closer to mine", ROCK end
-    return keyHint(mount, "mine", "Mining Laser"), ROCK
+    return keyHint(mount, "mine", "Rockrender Beam"), ROCK
 end
 
 --- Rough width of a line of text, pixels.

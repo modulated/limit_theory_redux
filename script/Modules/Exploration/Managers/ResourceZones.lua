@@ -15,11 +15,11 @@ local Sfx = require("Shared.Audio.Sfx")
 local ShipVoice = require("Shared.Audio.ShipVoice")
 
 --- Non-asteroid Resource Zones:
----   * Gas Fields: luminous nebulous clouds harvested with a Gas Scoop while
+---   * Gas Fields: luminous nebulous clouds harvested with a Nebula Siphon while
 ---     flying/orbiting inside the cloud. Moving through the dense core boosts
 ---     intake speed.
 ---   * Pulsar / Cosmic Radiation Anomalies: pulsing relativistic vents
----     harvested with a Radiation Collector. Yield and cycle speed climb
+---     harvested with a Sunwell Collector. Yield and cycle speed climb
 ---     sharply closer to the core, while ambient radiation drains shields (and
 ---     scorches hull if shields fail).
 ---@class ResourceZones
@@ -486,7 +486,7 @@ function ResourceZones:activeRadiationZone(shipPos)
     return nil, 1, 0
 end
 
---- Execute one Gas Scoop harvest cycle.
+--- Execute one Nebula Siphon harvest cycle.
 function ResourceZones:scoopCycle(game, zone, units)
     if not zone or zone.remaining < 1 then return false end
     local def = itemByName(zone.primaryItem)
@@ -494,7 +494,7 @@ function ResourceZones:scoopCycle(game, zone, units)
     local hold = PlayerCargo:get()
     local room = hold:getRoomFor(def.id)
     if room < 1 then
-        game:notify("Gas Scoop paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
+        game:notify("Nebula Siphon paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
         ShipVoice.play("cargo_full")
         return false
     end
@@ -522,7 +522,7 @@ function ResourceZones:scoopCycle(game, zone, units)
     return true
 end
 
---- Execute one Radiation Collector harvest cycle.
+--- Execute one Sunwell Collector harvest cycle.
 function ResourceZones:collectCycle(game, zone, units, intensity)
     if not zone or zone.remaining < 1 then return false end
     local def = itemByName(zone.primaryItem)
@@ -530,7 +530,7 @@ function ResourceZones:collectCycle(game, zone, units, intensity)
     local hold = PlayerCargo:get()
     local room = hold:getRoomFor(def.id)
     if room < 1 then
-        game:notify("Radiation Collector paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
+        game:notify("Sunwell Collector paused: cargo hold is full.", { 1.0, 0.4, 0.3 })
         ShipVoice.play("cargo_full")
         return false
     end

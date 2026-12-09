@@ -13,8 +13,8 @@ return {
     -- defaults (Meridian:resetGalaxy, assignHostility)
     start = {
         credits = 500,
-        hull = "Solo Hull",
-        weapons = { "Pulse Turret", "Mining Laser" },
+        hull = "Imp",
+        weapons = { "Ember Repeater", "Rockrender Beam" },
         modules = {},
         -- Config.game.hostility.levels[0]: Peaceful
         homeLevel = 0,

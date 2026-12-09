@@ -215,7 +215,7 @@ local function actionsFor(entry)
         end
     end
 
-    -- Salvage hulks: the Salvager Beam's target
+    -- Salvage hulks: the Gleaner Beam's target
     if entry.salvageHulk then
         if game:salvageMount() then
             if game.salvageJob then
@@ -255,7 +255,7 @@ local function actionsFor(entry)
         local tool = gas and "scoop" or "collector"
         local running = gas and game.scoopJob or (not gas and game.collectorJob)
         if game:toolMountOfKind(tool) then
-            local name = gas and "Gas Scoop" or "Radiation Collector"
+            local name = gas and "Nebula Siphon" or "Sunwell Collector"
             if running then
                 add("Stop " .. name, function()
                     if gas then game:toggleScoop() else game:toggleCollector() end

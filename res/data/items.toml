@@ -10,7 +10,7 @@
 #                   one (see the end of this file), a removed item leaves its
 #                   number unused.
 #   name            what the game shows. Code reaches an item by the plain
-#                   letters of its name ("Ship Engine, Thruster" ->
+#                   letters of its name ("Comet Drive" ->
 #                   ShipEngineThruster) and other data files name it as
 #                   written here, so renaming an item means renaming it there
 #                   too (the loader says where).
@@ -321,77 +321,77 @@ price = 25
 
 [[item]]
 id = 29
-name = "Ship Computer"
+name = "Cogitator Core"
 group = "Equipment"
 mass = 110
 price = 2850
 
 [[item]]
 id = 30
-name = "Ship Sensor"
+name = "Oracle Eye"
 group = "Equipment"
 mass = 80
 price = 3150
 
 [[item]]
 id = 31
-name = "Ship Engine, Thruster"
+name = "Comet Drive"
 group = "Equipment"
 mass = 600
 price = 7400
 
 [[item]]
 id = 32
-name = "Ship Engine, Impeller"
+name = "Riftwing Impeller"
 group = "Equipment"
 mass = 1500
 price = 4000
 
 [[item]]
 id = 33
-name = "Ship Weapon, Pulse Turret"
+name = "Ember Repeater"
 group = "Equipment"
 mass = 100
 price = 3200
 
 [[item]]
 id = 34
-name = "Ship Weapon, Beam Turret"
+name = "Starbolt Turret"
 group = "Equipment"
 mass = 120
 price = 3600
 
 [[item]]
 id = 35
-name = "Ship Weapon, Launcher Turret"
+name = "Hornet Launcher"
 group = "Equipment"
 mass = 90
 price = 3200
 
 [[item]]
 id = 36
-name = "Ship Weapon, Pulse Bay"
+name = "Ember Battery"
 group = "Equipment"
 mass = 1000
 price = 3000
 
 [[item]]
 id = 37
-name = "Ship Weapon, Beam Bay"
+name = "Sunspear Array"
 group = "Equipment"
 mass = 1200
 price = 14000
 
 [[item]]
 id = 38
-name = "Ship Weapon, Cannon Bay"
+name = "Thunderhead Cannon"
 group = "Equipment"
 mass = 2500
 price = 9000
 
 [[item]]
 id = 39
-name = "Ship Weapon, Launcher Bay"
+name = "Hornet Battery"
 group = "Equipment"
 mass = 800
 price = 2500
@@ -401,70 +401,70 @@ price = 2500
 # factory, carried in the hangar, bolted on at a station.
 [[item]]
 id = 59
-name = "Shield Booster"
+name = "Ward Surge"
 group = "Equipment"
 mass = 90
 price = 1800
 
 [[item]]
 id = 60
-name = "Armour Plating"
+name = "Drakescale Plating"
 group = "Equipment"
 mass = 400
 price = 900
 
 [[item]]
 id = 61
-name = "Shield Capacitor"
+name = "Aegis Cell"
 group = "Equipment"
 mass = 120
 price = 1500
 
 [[item]]
 id = 62
-name = "Cargo Pod"
+name = "Vault Pod"
 group = "Equipment"
 mass = 250
 price = 1100
 
 [[item]]
 id = 63
-name = "Afterburner"
+name = "Wyrmfire Burner"
 group = "Equipment"
 mass = 180
 price = 2200
 
 [[item]]
 id = 64
-name = "Manoeuvring Thrusters"
+name = "Wingbeat Thrusters"
 group = "Equipment"
 mass = 150
 price = 1400
 
 [[item]]
 id = 65
-name = "Hull Repair Pulse"
+name = "Mending Pulse"
 group = "Equipment"
 mass = 200
 price = 2600
 
 [[item]]
 id = 66
-name = "Mining Laser"
+name = "Rockrender Beam"
 group = "Equipment"
 mass = 160
 price = 1700
 
 [[item]]
 id = 67
-name = "Survey Scanner"
+name = "Lodestar Scanner"
 group = "Equipment"
 mass = 70
 price = 2000
 
 [[item]]
 id = 68
-name = "Market Datalink"
+name = "Tradewind Datalink"
 group = "Equipment"
 mass = 60
 price = 3400
@@ -473,7 +473,7 @@ price = 3400
 # isotope cell. The hard part of a combat drone.
 [[item]]
 id = 73
-name = "Drone Control Core"
+name = "Familiar Core"
 group = "Equipment"
 mass = 20
 price = 17000
@@ -482,14 +482,14 @@ price = 17000
 # how closely it is placed
 [[item]]
 id = 77
-name = "Deep-Space Sensor Array"
+name = "Farseer Array"
 group = "Equipment"
 mass = 140
 price = 7050
 
 [[item]]
 id = 78
-name = "Signal Triangulator"
+name = "Huntsman Triangulator"
 group = "Equipment"
 mass = 60
 price = 4550
@@ -501,48 +501,48 @@ price = 4550
 
 [[item]]
 id = 79
-name = "Jump Drive"
+name = "Starfold Drive"
 group = "Equipment"
 mass = 2400
 price = 420000
 [[item]]
 id = 40
-name = "Ship Hull, Solo"
+name = "Imp Hull"
 group = "Constructs"
 mass = 15000
 price = 26500
 
 [[item]]
 id = 41
-name = "Ship Hull, Small"
+name = "Harpy Hull"
 group = "Constructs"
 mass = 32000
 price = 30000
 
 [[item]]
 id = 42
-name = "Ship Hull, Compact"
+name = "Griffin Hull"
 group = "Constructs"
 mass = 75000
 price = 70000
 
 [[item]]
 id = 43
-name = "Ship Hull, Medium"
+name = "Manticore Hull"
 group = "Constructs"
 mass = 102500
 price = 100000
 
 [[item]]
 id = 44
-name = "Ship Hull, Large"
+name = "Hydra Hull"
 group = "Constructs"
 mass = 237250
 price = 200000
 
 [[item]]
 id = 45
-name = "Ship Hull, Very Large"
+name = "Leviathan Hull"
 group = "Constructs"
 mass = 518000
 price = 500000
@@ -647,98 +647,98 @@ price = 630
 
 [[item]]
 id = 80
-name = "Ship Weapon, Pulse Turret Mk II"
+name = "Ember Repeater Mk II"
 group = "Equipment"
 mass = 100
 price = 5050
 
 [[item]]
 id = 81
-name = "Ship Weapon, Beam Turret Mk II"
+name = "Starbolt Turret Mk II"
 group = "Equipment"
 mass = 120
 price = 6500
 
 [[item]]
 id = 82
-name = "Ship Weapon, Launcher Turret Mk II"
+name = "Hornet Launcher Mk II"
 group = "Equipment"
 mass = 90
 price = 5750
 
 [[item]]
 id = 83
-name = "Ship Weapon, Cannon Bay Mk II"
+name = "Thunderhead Cannon Mk II"
 group = "Equipment"
 mass = 2500
 price = 16200
 
 [[item]]
 id = 84
-name = "Ship Weapon, Beam Bay Mk II"
+name = "Sunspear Array Mk II"
 group = "Equipment"
 mass = 1200
 price = 25200
 
 [[item]]
 id = 85
-name = "Shield Capacitor Mk II"
+name = "Aegis Cell Mk II"
 group = "Equipment"
 mass = 120
 price = 2700
 
 [[item]]
 id = 86
-name = "Armour Plating Mk II"
+name = "Drakescale Plating Mk II"
 group = "Equipment"
 mass = 380
 price = 1600
 
 [[item]]
 id = 87
-name = "Manoeuvring Thrusters Mk II"
+name = "Wingbeat Thrusters Mk II"
 group = "Equipment"
 mass = 150
 price = 2500
 
 [[item]]
 id = 88
-name = "Ship Sensor Mk II"
+name = "Oracle Eye Mk II"
 group = "Equipment"
 mass = 80
 price = 4500
 
 [[item]]
 id = 89
-name = "Ship Computer Mk II"
+name = "Cogitator Core Mk II"
 group = "Equipment"
 mass = 110
 price = 4700
 
 [[item]]
 id = 90
-name = "Ship Engine, Thruster Mk II"
+name = "Comet Drive Mk II"
 group = "Equipment"
 mass = 600
 price = 12950
 
 [[item]]
 id = 91
-name = "Shield Booster Mk II"
+name = "Ward Surge Mk II"
 group = "Equipment"
 mass = 90
 price = 3250
 
 [[item]]
 id = 92
-name = "Afterburner Mk II"
+name = "Wyrmfire Burner Mk II"
 group = "Equipment"
 mass = 180
 price = 3950
 
 [[item]]
 id = 93
-name = "Mining Laser Mk II"
+name = "Rockrender Beam Mk II"
 group = "Equipment"
 mass = 160
 price = 3050
@@ -787,14 +787,14 @@ price = 1600
 
 [[item]]
 id = 98
-name = "Salvager Beam"
+name = "Gleaner Beam"
 group = "Equipment"
 mass = 140
 price = 1950
 
 [[item]]
 id = 99
-name = "Salvager Beam Mk II"
+name = "Gleaner Beam Mk II"
 group = "Equipment"
 mass = 140
 price = 3600
@@ -819,28 +819,28 @@ price = 650
 
 [[item]]
 id = 102
-name = "Gas Scoop"
+name = "Nebula Siphon"
 group = "Equipment"
 mass = 130
 price = 2100
 
 [[item]]
 id = 103
-name = "Gas Scoop Mk II"
+name = "Nebula Siphon Mk II"
 group = "Equipment"
 mass = 130
 price = 3850
 
 [[item]]
 id = 104
-name = "Radiation Collector"
+name = "Sunwell Collector"
 group = "Equipment"
 mass = 150
 price = 2600
 
 [[item]]
 id = 105
-name = "Radiation Collector Mk II"
+name = "Sunwell Collector Mk II"
 group = "Equipment"
 mass = 150
 price = 4600
@@ -900,14 +900,14 @@ price = 2100
 
 [[item]]
 id = 113
-name = "Ship Weapon, Missile Pod"
+name = "Wasp Swarm Pod"
 group = "Equipment"
 mass = 100
 price = 4400
 
 [[item]]
 id = 114
-name = "Ship Weapon, Torpedo Bay"
+name = "Kraken Torpedo Bay"
 group = "Equipment"
 mass = 1800
 price = 14800
@@ -918,14 +918,14 @@ price = 14800
 
 [[item]]
 id = 115
-name = "Smuggler's Hold"
+name = "Shadow Hold"
 group = "Equipment"
 mass = 60
 price = 6500
 
 [[item]]
 id = 116
-name = "Smuggler's Hold, Large"
+name = "Shadow Hold, Deep"
 group = "Equipment"
 mass = 240
 price = 22000
@@ -951,7 +951,7 @@ price = 3900
 
 [[item]]
 id = 119
-name = "Ship Weapon, Bulwark Beam Turret"
+name = "Bulwark Starbolt Turret"
 group = "Equipment"
 mass = 120
 price = 8600
@@ -979,7 +979,7 @@ price = 5600
 
 [[item]]
 id = 123
-name = "Ship Weapon, Lance Railgun"
+name = "Lance Railgun"
 group = "Equipment"
 mass = 1500
 price = 21500
@@ -1007,7 +1007,7 @@ price = 4600
 
 [[item]]
 id = 127
-name = "Ship Weapon, Vanguard Pulse Turret"
+name = "Vanguard Ember Repeater"
 group = "Equipment"
 mass = 100
 price = 6800
@@ -1028,7 +1028,7 @@ price = 2400
 
 [[item]]
 id = 130
-name = "Ship Weapon, Reaver Scattergun"
+name = "Reaver Scattergun"
 group = "Equipment"
 mass = 110
 price = 7600
@@ -1063,7 +1063,7 @@ price = 5000
 
 [[item]]
 id = 135
-name = "Ship Weapon, Shade Needle Rail"
+name = "Shade Needle Rail"
 group = "Equipment"
 mass = 1400
 price = 22500
@@ -1091,7 +1091,7 @@ price = 4400
 
 [[item]]
 id = 139
-name = "Ship Weapon, Corsair Burst Laser"
+name = "Corsair Burst Laser"
 group = "Equipment"
 mass = 110
 price = 7800

@@ -62,13 +62,13 @@ HANDLERS.shieldBoost = function(ship, fitting, game)
     return true
 end
 
---- Afterburner: a hard burn for a few seconds. The thrust multiplier is
+--- Wyrmfire Burner: a hard burn for a few seconds. The thrust multiplier is
 --- written onto the flight control and taken off again when it runs out.
 HANDLERS.afterburner = function(ship, fitting, game)
     local flight = ship:get(ConstructComponents.ShipFlightControl)
     if not flight then return false, "nothing to burn with" end
     flight.abilityThrustScale = fitting.ability.magnitude or 2.0
-    game:notify(string.format("Afterburner: %gx thrust for %gs",
+    game:notify(string.format("Wyrmfire Burner: %gx thrust for %gs",
         flight.abilityThrustScale, fitting.ability.duration or 5), { 0.6, 0.9, 1.0 })
     return true
 end

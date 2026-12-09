@@ -3,7 +3,7 @@
 ---
 --- Supported:
 ---   * comments (`#` to the end of the line)
----   * `key = value`, with bare (`max_shield`), quoted (`"Ship Hull, Small"`)
+---   * `key = value`, with bare (`max_shield`), quoted (`"Harpy Hull"`)
 ---     and dotted (`effects.add.maxShield`) keys
 ---   * `[table]` and `[[array.of.tables]]` headers, dotted, nested
 ---   * strings: basic ("...", with \" \\ \n \t \r \b \f \uXXXX \UXXXXXXXX),

@@ -33,10 +33,10 @@ local Role = Weapon.MountRole
 
 Hulls:add({
     id = 1,
-    name = "Solo Hull",
+    name = "Imp",
     class = "S",
     description = "A single-seat frame: quick, cheap, and thin everywhere.",
-    item = Items.Constructs.ShipHullSolo,
+    item = Items.Constructs.ImpHull,
     moduleSlots = 3,
     scale = 0.011,
     stats = { maxHealth = 420, maxShield = 80, shieldRegen = 4 },
@@ -55,10 +55,10 @@ Hulls:add({
 
 Hulls:add({
     id = 2,
-    name = "Small Hull",
+    name = "Harpy",
     class = "S",
     description = "The gunship: three pairs of mounts and room to carry something.",
-    item = Items.Constructs.ShipHullSmall,
+    item = Items.Constructs.HarpyHull,
     moduleSlots = 4,
     scale = 0.014,
     stats = { maxHealth = 700, maxShield = 160, shieldRegen = 6 },
@@ -81,10 +81,10 @@ Hulls:add({
 
 Hulls:add({
     id = 3,
-    name = "Compact Hull",
+    name = "Griffin",
     class = "M",
     description = "Heavier, slower, and the first hull that takes a bay weapon.",
-    item = Items.Constructs.ShipHullCompact,
+    item = Items.Constructs.GriffinHull,
     moduleSlots = 5,
     scale = 0.019,
     stats = { maxHealth = 1200, maxShield = 300, shieldRegen = 9 },
@@ -111,10 +111,10 @@ Hulls:add({
 
 Hulls:add({
     id = 4,
-    name = "Medium Hull",
+    name = "Manticore",
     class = "M",
     description = "A warship's frame: two bays, four guns, and the turning of a barge.",
-    item = Items.Constructs.ShipHullMedium,
+    item = Items.Constructs.ManticoreHull,
     moduleSlots = 6,
     scale = 0.026,
     stats = { maxHealth = 2200, maxShield = 600, shieldRegen = 14 },
@@ -145,10 +145,10 @@ Hulls:add({
 
 Hulls:add({
     id = 5,
-    name = "Large Hull",
+    name = "Hydra",
     class = "L",
     description = "A battleship: heavy bays fore and aft, and armour to stand in a fight.",
-    item = Items.Constructs.ShipHullLarge,
+    item = Items.Constructs.HydraHull,
     moduleSlots = 7,
     scale = 0.034,
     stats = { maxHealth = 4200, maxShield = 1100, shieldRegen = 22 },
@@ -178,10 +178,10 @@ Hulls:add({
 })
 Hulls:add({
     id = 6,
-    name = "Capital Hull",
+    name = "Leviathan",
     class = "C",
     description = "A capital ship: a spinal-mount bay, a station's worth of shields, room for a jump drive.",
-    item = Items.Constructs.ShipHullVeryLarge,
+    item = Items.Constructs.LeviathanHull,
     moduleSlots = 8,
     scale = 0.05,
     stats = { maxHealth = 9500, maxShield = 2600, shieldRegen = 40 },

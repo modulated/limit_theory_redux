@@ -254,7 +254,7 @@ function StationTabs.fitting(_station, W, H)
                 Gui:beginStackContainer()
                 Gui:setFixedSize(px(colW - 32), px(52))
                 local hover = Gui:isMouseOver(FocusType.Mouse)
-                Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.BG))
+                Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.TILE))
                 Gui:setBorderWidth(1)
                 Gui:setBorderColor(on and grp.color or (s.fitted and C.EDGE or C.DASH))
                 if s.fitted then

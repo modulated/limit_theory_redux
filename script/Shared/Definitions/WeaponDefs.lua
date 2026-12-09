@@ -422,11 +422,11 @@ end
 -- weapon reworked to that line's way of fighting. Multipliers on the base's
 -- damage, cooldown and range.
 local FACTION_GUNS = {
-    { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.BulwarkBeam, name = "Bulwark Beam Turret",
+    { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.BulwarkBeam, name = "Bulwark Starbolt Turret",
         damage = 1.25, cooldown = 0.85, range = 1.1 },
     { base = Enums.Weapon.Type.Railgun, id = Enums.Weapon.Type.LanceRail, name = "Lance Railgun",
         damage = 1.35, cooldown = 1.05, range = 1.35 },
-    { base = Enums.Weapon.Type.Plasma, id = Enums.Weapon.Type.VanguardPulse, name = "Vanguard Pulse Turret",
+    { base = Enums.Weapon.Type.Plasma, id = Enums.Weapon.Type.VanguardPulse, name = "Vanguard Ember Repeater",
         damage = 1.15, cooldown = 0.7, range = 0.95 },
     { base = Enums.Weapon.Type.FlakCannon, id = Enums.Weapon.Type.ReaverFlak, name = "Reaver Scattergun",
         damage = 1.5, cooldown = 0.9, range = 0.8 },

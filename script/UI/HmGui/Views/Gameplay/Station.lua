@@ -62,29 +62,31 @@ end
 --- The tabs, in the strip's order
 local function tabList()
     local list = {
-        { id = "hangar", label = "HANGAR" },
-        { id = "market", label = "MARKET" },
-        { id = "factory", label = "FACTORY" },
-        { id = "refit", label = "SHIP FITTING" },
-        { id = "crew", label = "CREW" },
-        { id = "nearby", label = "NEARBY" },
+        { id = "market", label = "Market" },
+        { id = "refit", label = "Fitting" },
+        { id = "hangar", label = "Hangar" },
     }
     -- The bounty/contract boards at NPC stations; hideouts offer jobs + fence
     local dock = Meridian.docked
-    if not PlayerStations.isOwnedKey(stationKey()) then
+    local npc = not PlayerStations.isOwnedKey(stationKey())
+    if npc then
         if dock and dock.hideout then
-            -- A pirate hideout: its jobs and its fence, no bounties
-            list[#list + 1] = { id = "contracts", label = "JOBS" }
-            list[#list + 1] = { id = "fence", label = "FENCE" }
+            list[#list + 1] = { id = "contracts", label = "Jobs" }
         else
-            list[#list + 1] = { id = "contracts", label = "CONTRACTS" }
-            list[#list + 1] = { id = "bounties", label = "BOUNTY BOARD" }
-        end
-        -- A realm's or clan's own gear, for rank with it
-        if dock and not dock.outpost then
-            list[#list + 1] = { id = "armoury", label = "ARMOURY" }
+            list[#list + 1] = { id = "contracts", label = "Contracts" }
+            list[#list + 1] = { id = "bounties", label = "Bounties" }
         end
     end
+    list[#list + 1] = { id = "factory", label = "Industry" }
+    list[#list + 1] = { id = "crew", label = "Crew" }
+    -- A realm's or clan's own gear, for rank with it; a hideout's fence
+    if npc and dock and not dock.outpost then
+        list[#list + 1] = { id = "armoury", label = "Armoury" }
+    end
+    if npc and dock and dock.hideout then
+        list[#list + 1] = { id = "fence", label = "Fence" }
+    end
+    list[#list + 1] = { id = "nearby", label = "Nearby" }
     return list
 end
 
@@ -126,27 +128,28 @@ local function screen()
     local dock = game.docked
     local missing, repairCost = game:hullRepairQuote()
 
-    -- Where: the system, the owner, what kind of place
-    local chips = {}
+    -- Where: the system, whose it is
+    local facts = {}
     local system = game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
-    if system and system.name then chips[#chips + 1] = { text = system.name:upper() } end
-    if dock and dock.faction then
+    if system and system.name then facts[#facts + 1] = { label = "System", value = system.name } end
+    if dock and dock.outpost then
+        facts[#facts + 1] = { label = "Owner", value = "Your outpost", color = C.AMBER }
+    elseif dock and dock.faction then
         local Factions = require("Modules.NPC.Factions")
         local r, g, b = Factions.color(dock.faction)
-        chips[#chips + 1] = { text = Factions.name(dock.faction):upper(), color = Color(r, g, b, 1) }
+        facts[#facts + 1] = { label = "Owner", value = Factions.name(dock.faction), color = Color(r, g, b, 1) }
     end
-    chips[#chips + 1] = { text = dock and dock.outpost and "YOUR OUTPOST" or "STATION", color = C.CYAN }
 
     StationFrame.draw({
         title = stationName(),
-        chips = chips,
+        facts = facts,
         tabs = tabList(),
         active = Station.tab,
         onTab = function(id) Station.tab = id end,
         actions = {
             {
-                label = missing > 0 and string.format("REPAIR HULL  %s", PlayerWallet.format(repairCost))
-                    or "HULL INTACT",
+                label = missing > 0 and string.format("Repair hull  %s", PlayerWallet.format(repairCost))
+                    or "Hull intact",
                 enabled = missing > 0,
                 callback = function() game:repairHull() end,
             },

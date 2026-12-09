@@ -330,7 +330,7 @@ function Attrition:update(dt)
     return finished
 end
 
---- A word on an order's parts: "2 Armour Plating, 40 Steel".
+--- A word on an order's parts: "2 Drakescale Plating, 40 Steel".
 ---@param order table
 ---@return string
 function Attrition.describe(order)

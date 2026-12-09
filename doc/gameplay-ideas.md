@@ -165,7 +165,7 @@ system; the player's own bounty on the boards, with NPC hunters.
   `SalvageSites`), unstable anomalies analysed for their stability and far
   side are in; deeper charting & jump-drive-only systems remain future work.
 - **Salvager:** wrecks, derelicts, abandoned station ruins, encrypted caches,
-  and the Salvager Beam tool are in; an autonomous NPC salvager role and
+  and the Gleaner Beam tool are in; an autonomous NPC salvager role and
   blueprint-fragment reconstruction remain future work.
 - **Smuggler:** contraband, scans at security stations, fat margins in
   lawless space (Escape Velocity, Freelancer).

@@ -209,7 +209,7 @@ Config.gen = {
         maneuverMax = 100,
     },
     compTurretPulseStats             = {
-        name               = "Pulse Turret",
+        name               = "Ember Repeater",
         healthCurr         = 100,
         healthMax          = 100,
         autoTarget         = false,
@@ -230,7 +230,7 @@ Config.gen = {
         colorLightB        = 3.0,
     },
     compTurretBeamStats              = {
-        name               = "Beam Turret",
+        name               = "Starbolt Turret",
         healthCurr         = 100,
         healthMax          = 100,
         autoTarget         = false,
@@ -265,7 +265,7 @@ Config.gen = {
         colorB             = 2.0,
     },
     compTurretProjStats              = {
-        name               = "Launcher Turret",
+        name               = "Hornet Launcher",
         healthCurr         = 100,
         healthMax          = 100,
         weaponRPM          = 200,
@@ -278,7 +278,7 @@ Config.gen = {
         range              = 20000,
     },
     compBayPulseStats                = {
-        name               = "Pulse Bay",
+        name               = "Ember Battery",
         healthCurr         = 100,
         healthMax          = 100,
         autoTarget         = false,
@@ -301,7 +301,7 @@ Config.gen = {
         colorLightB        = 0.6,
     },
     compBayBeamStats                 = {
-        name               = "Beam Bay",
+        name               = "Sunspear Array",
         healthCurr         = 100,
         healthMax          = 100,
         autoTarget         = false,
@@ -336,7 +336,7 @@ Config.gen = {
         colorB             = 2.0,
     },
     compBayCannonStats               = {
-        name               = "Cannon Bay",
+        name               = "Thunderhead Cannon",
         healthCurr         = 100,
         healthMax          = 100,
         autoTarget         = false,
@@ -354,7 +354,7 @@ Config.gen = {
         colorB             = 2.0,
     },
     compBayProjStats                 = {
-        name               = "Launcher Bay",
+        name               = "Hornet Battery",
         healthCurr         = 100,
         healthMax          = 100,
         weaponRPM          = 200,

@@ -137,7 +137,7 @@ function Meridian:fitStat(stat, fallback)
 end
 
 --- Whether the player knows what a rock holds. A rock is just a rock until
---- a Survey Scanner reads it, or until the laser has cut a unit out of it
+--- a Lodestar Scanner reads it, or until the laser has cut a unit out of it
 --- and the hold says what came up.
 ---@param info table|nil the rock, from `mineableRock`
 ---@return boolean
@@ -902,7 +902,7 @@ function Meridian:drawNavigation(dt)
         else
             local rock = self.miningTarget
             if not rock and not laser and self.miningNoLaserHint then
-                table.insert(lines, { text = "A rock, and nothing fitted to cut it: a Mining Laser goes on a weapon mount",
+                table.insert(lines, { text = "A rock, and nothing fitted to cut it: a Rockrender Beam goes on a weapon mount",
                     color = { 1.0, 0.7, 0.3 } })
             end
             if rock and laser then

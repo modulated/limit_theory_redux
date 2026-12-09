@@ -73,7 +73,7 @@ function LootSystem.destroyEntity(canister)
     end
 end
 
---- What a list of goods says: "Hull Scrap x12, Pulse Turret".
+--- What a list of goods says: "Hull Scrap x12, Ember Repeater".
 ---@param contents table[] { {id, units} }
 ---@return string
 function LootSystem.describe(contents)

@@ -168,27 +168,27 @@ Price is `startEquilibriumPrice`.
 
 | Item | Mass | Price |
 |------|------|-------|
-| Ship Computer | 110 | 2600 |
-| Ship Sensor | 80 | 2500 |
-| Ship Engine, Thruster | 600 | 7200 |
-| Ship Engine, Impeller | 1500 | 4000 |
-| Ship Weapon, Pulse Turret | 100 | 2800 |
-| Ship Weapon, Beam Turret | 120 | 3600 |
-| Ship Weapon, Launcher Turret | 90 | 3200 |
-| Ship Weapon, Pulse Bay | 1000 | 3000 |
-| Ship Weapon, Beam Bay | 1200 | 14000 |
-| Ship Weapon, Cannon Bay | 2500 | 9000 |
-| Ship Weapon, Launcher Bay | 800 | 2500 |
-| Shield Capacitor | 120 | 1500 |
-| Armour Plating | 400 | 900 |
-| Cargo Pod | 250 | 1100 |
-| Manoeuvring Thrusters | 150 | 1400 |
-| Shield Booster | 90 | 1800 |
-| Afterburner | 180 | 2200 |
-| Hull Repair Pulse | 200 | 2600 |
-| Mining Laser | 160 | 1700 |
-| Survey Scanner | 70 | 2000 |
-| Market Datalink | 60 | 3400 |
+| Cogitator Core | 110 | 2600 |
+| Oracle Eye | 80 | 2500 |
+| Comet Drive | 600 | 7200 |
+| Riftwing Impeller | 1500 | 4000 |
+| Ember Repeater | 100 | 2800 |
+| Starbolt Turret | 120 | 3600 |
+| Hornet Launcher | 90 | 3200 |
+| Ember Battery | 1000 | 3000 |
+| Sunspear Array | 1200 | 14000 |
+| Thunderhead Cannon | 2500 | 9000 |
+| Hornet Battery | 800 | 2500 |
+| Aegis Cell | 120 | 1500 |
+| Drakescale Plating | 400 | 900 |
+| Vault Pod | 250 | 1100 |
+| Wingbeat Thrusters | 150 | 1400 |
+| Ward Surge | 90 | 1800 |
+| Wyrmfire Burner | 180 | 2200 |
+| Mending Pulse | 200 | 2600 |
+| Rockrender Beam | 160 | 1700 |
+| Lodestar Scanner | 70 | 2000 |
+| Tradewind Datalink | 60 | 3400 |
 
 Every one of these is a *fitting* as well as a good: see section 8. The weapon prices follow the
 mount size classes — a medium turret costs a few thousand, an L or XL bay weapon a multiple of
@@ -198,12 +198,12 @@ that — so a hull with heavy mounts is worth flying to.
 
 | Item | Mass | Price |
 |------|------|-------|
-| Ship Hull, Solo | 15000 | 24000 |
-| Ship Hull, Small | 32000 | 30000 |
-| Ship Hull, Compact | 75000 | 70000 |
-| Ship Hull, Medium | 102500 | 100000 |
-| Ship Hull, Large | 237250 | 200000 |
-| Ship Hull, Very Large | 518000 | 500000 |
+| Imp Hull | 15000 | 24000 |
+| Harpy Hull | 32000 | 30000 |
+| Griffin Hull | 75000 | 70000 |
+| Manticore Hull | 102500 | 100000 |
+| Hydra Hull | 237250 | 200000 |
+| Leviathan Hull | 518000 | 500000 |
 | Space Station, Small | 1550000 | 1000000 |
 | Refinery Outpost Kit | 2000 | 450000 |
 | Manufacturing Outpost Kit | 2000 | 650000 |
@@ -356,7 +356,7 @@ Refinery ate 5 energy cells and 7 iron ore (310 credits at equilibrium) to make 
 the reactors made energy out of almost nothing. `luajit tools/economy-sim.lua --recipes` showed it
 and `--rebalance` fixed it: input counts are scaled so a run is worth about 1.4 times what it eats,
 with a handful of built goods repriced where a single unit of an ingredient already cost more than
-the product (Steel 70 → 150, Glassiron 90 → 250, Infolytic Chip 100 → 430, Ship Sensor 400 → 2,500,
+the product (Steel 70 → 150, Glassiron 90 → 250, Infolytic Chip 100 → 430, Oracle Eye 400 → 2,500,
 and so on). Every recipe now pays for its inputs and the station's cut.
 
 Classes: **Powerplant** (Legacy's P0), **Refinery** (P1), **Factory** (P2), **Drydock** (P3),
@@ -387,14 +387,14 @@ Classes: **Powerplant** (Legacy's P0), **Refinery** (P1), **Factory** (P2), **Dr
 | Factory | Infolytic Chip Factory | Energy Cell x1, Plastic x1, Gold x1, Silicon x1 | Infolytic Chip x1, Waste x2 | 11 |
 | Factory | Transparent Aluminum Factory | Energy Cell x1, Silicon x1, Aluminum x1 | Transparent Aluminum x1, Waste x3 | 13 |
 | Factory | Glassiron Factory | Energy Cell x2, Silicon x1, Iron x1, Beryllium x1 | Glassiron x1, Waste x3 | 17 |
-| Factory | Ship Sensor Factory | Energy Cell x2, Glassiron x3, Transparent Aluminum x2, Steel x2, Infolytic Chip x2 | Ship Sensor x1, Waste x55 | 450 |
-| Factory | Ship Computer Factory | Energy Cell x2, Glassiron x2, Transparent Aluminum x2, Steel x2, Silicon x2, Infolytic Chip x2 | Ship Computer x1, Waste x70 | 360 |
-| Factory | Thruster Engine Factory | Energy Cell x2, Glassiron x12, Transparent Aluminum x2, Steel x2, Infolytic Chip x2, Thorium x2 | Ship Engine, Thruster x1, Waste x55 | 900 |
-| Factory | Pulse Turret Weapon Factory | Energy Cell x2, Glassiron x3, Transparent Aluminum x2, Steel x2, Infolytic Chip x2 | Ship Weapon, Pulse Turret x1, Waste x40 | 790 |
-| Drydock | Solo Ship Hull Drydock | Energy Cell x4, Glassiron x21, Transparent Aluminum x3, Steel x5, Gold x1, Platinum x1, Infolytic Chip x1, Thorium x1, Ship Sensor x1, Ship Computer x1, Ship Engine, Thruster x1 | Ship Hull, Solo x1, Waste x725 | 1800 |
-| Drydock | Space Station Fabricator | Energy Cell x716, Glassiron x2046, Transparent Aluminum x369, Steel x809, Gold x116, Platinum x19, Infolytic Chip x18, Ship Sensor x1, Ship Computer x1, Thorium x1 | Space Station, Small x1, Waste x9750 | 14400 |
+| Factory | Oracle Eye Factory | Energy Cell x2, Glassiron x3, Transparent Aluminum x2, Steel x2, Infolytic Chip x2 | Oracle Eye x1, Waste x55 | 450 |
+| Factory | Cogitator Core Factory | Energy Cell x2, Glassiron x2, Transparent Aluminum x2, Steel x2, Silicon x2, Infolytic Chip x2 | Cogitator Core x1, Waste x70 | 360 |
+| Factory | Comet Drive Factory | Energy Cell x2, Glassiron x12, Transparent Aluminum x2, Steel x2, Infolytic Chip x2, Thorium x2 | Comet Drive x1, Waste x55 | 900 |
+| Factory | Ember Repeater Weapon Factory | Energy Cell x2, Glassiron x3, Transparent Aluminum x2, Steel x2, Infolytic Chip x2 | Ember Repeater x1, Waste x40 | 790 |
+| Drydock | Imp Hull Drydock | Energy Cell x4, Glassiron x21, Transparent Aluminum x3, Steel x5, Gold x1, Platinum x1, Infolytic Chip x1, Thorium x1, Oracle Eye x1, Cogitator Core x1, Comet Drive x1 | Imp Hull x1, Waste x725 | 1800 |
+| Drydock | Space Station Fabricator | Energy Cell x716, Glassiron x2046, Transparent Aluminum x369, Steel x809, Gold x116, Platinum x19, Infolytic Chip x18, Oracle Eye x1, Cogitator Core x1, Thorium x1 | Space Station, Small x1, Waste x9750 | 14400 |
 
-Only one weapon (Pulse Turret), one engine (Thruster) and one hull (Solo) have a recipe; the rest of
+Only one weapon (Ember Repeater), one engine (Thruster) and one hull (Solo) have a recipe; the rest of
 the Equipment and Constructs items are sold but not buildable. Legacy's "Piracy" recipe (energy in,
 credits out) was not ported: pirates earn by raiding.
 
@@ -502,7 +502,7 @@ with the game, hull and shields as last seen.
   into the hangar. No upkeep; destroyed is gone. The chain is deliberately hard: **Iridosmine**
   (a trace in the standard systems' rocky belts and rings, none in the small ones) is refined
   into **Iridium**, which with infolytic chips, radioactive isotopes and a ship computer makes a
-  **Drone Control Core**; a drydock puts the core, more iridium, steel, a pulse turret and a
+  **Familiar Core**; a drydock puts the core, more iridium, steel, a pulse turret and a
   sensor together into a **Combat Drone** (recipes 50–52, about 52,000 credits of goods).
 - **Mercenaries** are hired for `mercenary.hireCost` and paid `mercenary.wagePerHour` for every
   hour of game time, wherever you are. When the wages cannot be paid, they leave.
@@ -583,21 +583,21 @@ many module slots it has, and the hull and shield it starts from.
 
 | Hull | Mounts | Slots | Hull | Shield | Price |
 |------|--------|-------|------|--------|-------|
-| Solo Hull | 2xM 2xSM | 3 | 420 | 80 | 24000 |
-| Small Hull | 4xM 2xSM | 4 | 700 | 160 | 30000 |
-| Compact Hull | 2xL 4xM 2xSM | 5 | 1200 | 300 | 70000 |
-| Medium Hull | 4xL 4xM 2xSM | 6 | 2200 | 600 | 100000 |
+| Imp | 2xM 2xSM | 3 | 420 | 80 | 24000 |
+| Harpy | 4xM 2xSM | 4 | 700 | 160 | 30000 |
+| Griffin | 2xL 4xM 2xSM | 5 | 1200 | 300 | 70000 |
+| Manticore | 4xL 4xM 2xSM | 6 | 2200 | 600 | 100000 |
 
 **A fitting** is either a weapon, which goes in a mount of its own size class or larger, or a
 module, which goes in a slot. A module either changes a stat or does something on command:
 
-- *Passive*: Shield Capacitor, Armour Plating, Cargo Pod, Manoeuvring Thrusters, Ship Sensor, Ship
-  Computer, Thruster Engine, Impeller, Market Datalink. They add to a stat and then scale it, in
+- *Passive*: Aegis Cell, Drakescale Plating, Vault Pod, Wingbeat Thrusters, Oracle Eye, Ship
+  Computer, Comet Drive, Impeller, Tradewind Datalink. They add to a stat and then scale it, in
   that order, so two of a thing stack sensibly.
-- *Active*: Shield Booster, Afterburner, Hull Repair Pulse, Survey Scanner — on the action bar,
+- *Active*: Ward Surge, Wyrmfire Burner, Mending Pulse, Lodestar Scanner — on the action bar,
   each with its own cooldown. A module that cannot do anything (a full shield, an undamaged hull)
   refuses and costs no cooldown.
-- *Tool*: the Mining Laser goes on a weapon **mount** (SM or larger), because it is aimed, but it
+- *Tool*: the Rockrender Beam goes on a weapon **mount** (SM or larger), because it is aimed, but it
   is never a gun: its mount is left out of the ship's weapon battery. On the action bar it toggles:
   it mines the rock targeted for mining (the overview's *Target for mining* on an asteroid), or the
   nearest in reach, in cycles (`tool.cycle` seconds, shortened by the `miningRate` stat), putting
@@ -613,11 +613,11 @@ filling for the mining cycle or the cooldown, and the seconds left.
 
 Two of them change what the player can *know* rather than what the ship can do:
 
-- The **Market Datalink** adds 2 to `marketReach`, the jumps out whose order books can still be
+- The **Tradewind Datalink** adds 2 to `marketReach`, the jumps out whose order books can still be
   read. The base is `Config.game.market.remoteJumps` (3), so one datalink sees 5 jumps and two see
   7; the Intel tab's heading follows it. This is the module-upgradeable market reach the order book
   was built for.
-- The **Survey Scanner** is prospecting. A rock is "an unsurveyed rock" until the scanner reads it
+- The **Lodestar Scanner** is prospecting. A rock is "an unsurveyed rock" until the scanner reads it
   — the HUD will not name the ore, though you can still mine it blind — and the scanner reads at
   2.5x the laser's reach, so it finds rocks before you are in cutting range. A unit in the hold
   identifies the rock too: cut it and you have seen what comes out. What is read stays read for
@@ -665,7 +665,7 @@ whole catalogue can be bought or built.
       `Jobs/Transport.lua` and `StationTradeSystem` already have the pieces.
 - [ ] **Workers are only hands.** A worker shuttle's cargo is irrelevant, it is never paid, and a
       station does not hire. Pay, wages and a labour market would make the crew a real cost.
-- [ ] **Prospecting stops at the rock.** A rock's ore is hidden until a Survey Scanner reads it,
+- [ ] **Prospecting stops at the rock.** A rock's ore is hidden until a Lodestar Scanner reads it,
       but a belt's *composition* is still public on the system map, so a prospector can tell which
       belt is worth sweeping without owning a scanner. Whether that is a feature or a hole is a
       design call; a surveyed-rock marker in the world would also help more than a HUD line.

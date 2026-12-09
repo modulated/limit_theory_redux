@@ -93,7 +93,7 @@
       --hunt S           seconds to find, fight and loot a pirate (default 240)
       --damage P         hull points a fight costs (default 120)
       --repairs P        P hull points an hour repaired at the first station
-                         (Repairs: its Armour Plating, else dear): what a point
+                         (Repairs: its Drakescale Plating, else dear): what a point
                          costs, and the plating it uses
       --seed N           the seed everything is drawn from (default 1)
       --seeds N          run N seeds (seed..seed+N-1) and report the spread of
@@ -659,8 +659,8 @@ if args.selftest then
     local stock = station:get(StockComponent)
     local Items = require("Shared.Registries.Items")
     local steel = Items:getByName("Steel")
-    local plating = Items:getByName("Armour Plating")
-    local turret = Items:getByName("Ship Weapon, Pulse Turret")
+    local plating = Items:getByName("Drakescale Plating")
+    local turret = Items:getByName("Ember Repeater")
 
     -- Empty the shelves of the security bill so the order has to wait
     for _, e in ipairs(Attrition.bill("security")) do stock:remove(e.item.id, 1e9) end
@@ -784,7 +784,7 @@ if args.selftest then
     -- Hulls wait in berths: a hangar holds them whatever their mass
     local hangar = StockComponent(Config.game.factory.hangarCapacity)
     hangar:setBerths(true)
-    local compact = Items:getByName("Ship Hull, Compact")
+    local compact = Items:getByName("Griffin Hull")
     check(StockComponent(Config.game.factory.hangarCapacity):getRoomFor(compact.id) == 0,
         "a hold without berths has no room for a Compact hull")
     check(hangar:add(compact.id, 2) == 2, "a hangar berths two Compact hulls")
@@ -795,12 +795,12 @@ if args.selftest then
     local Productions = require("Shared.Registries.Productions")
     local turretLine
     for _, r in ipairs(Productions:getAll()) do
-        if r.displayName == "Pulse Turret Weapon Factory" then turretLine = r end
+        if r.displayName == "Ember Repeater Weapon Factory" then turretLine = r end
     end
     local cost = PlayerBlueprints.licenseCost(turretLine)
     local net = PlayerBlueprints.runMargin(turretLine)
     check(math.abs(cost / net - Config.game.factory.licence.paybackRuns.Factory) < 0.6,
-        string.format("the Pulse Turret licence (%d) pays back in %.1f runs", cost, cost / net))
+        string.format("the Ember Repeater licence (%d) pays back in %.1f runs", cost, cost / net))
 
     q = Repairs:quote(nil, 100)
     check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
@@ -1137,11 +1137,11 @@ local bestQuote
 local laser = (function()
     local data = require("Shared.Data.Toml").load("modules.toml")
     for _, module in ipairs(data.module or {}) do
-        if module.item == "Mining Laser" and module.tool then
+        if module.item == "Rockrender Beam" and module.tool then
             return { cycle = module.tool.cycle, units = module.tool.units }
         end
     end
-    fail("no Mining Laser with a tool in res/data/modules.toml")
+    fail("no Rockrender Beam with a tool in res/data/modules.toml")
 end)()
 
 --- Seconds the player's laser takes to cut `units` of an ore: the laser's
@@ -1152,7 +1152,7 @@ end
 
 --- The other way a player makes money: fill the hold out of a belt and sell
 --- it into the best bid standing anywhere in the system. Mining takes the
---- Mining Laser's real cycle (slower for rarer ore) and the hold is the real
+--- Rockrender Beam's real cycle (slower for rarer ore) and the hold is the real
 --- capacity.
 local prospector = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
@@ -1251,7 +1251,7 @@ local function sellHoldAtBest(actor)
 end
 
 -- 1. Salvager: tracks down salvage sites eligible for args.level (salvage.toml),
--- strips hulks with Salvager Beam (5s/cycle) and cracks caches, then sells loot.
+-- strips hulks with Gleaner Beam (5s/cycle) and cracks caches, then sells loot.
 local salvager = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     timer = args.trip * 1.5,
@@ -1341,7 +1341,7 @@ end
 local function updateSalvager(dt) withWallet(salvager, function() updateSalvagerInner(dt) end) end
 
 -- 2. Gas Miner: harvests the highest-value gas cloud eligible at args.level (zones.toml)
--- with a Gas Scoop (4.5s / 1.35 moving bonus, 3 units/cycle), flies back and sells.
+-- with a Nebula Siphon (4.5s / 1.35 moving bonus, 3 units/cycle), flies back and sells.
 local gasMiner = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     timer = args.trip,
@@ -1385,7 +1385,7 @@ end
 local function updateGasMiner(dt) withWallet(gasMiner, function() updateGasMinerInner(dt) end) end
 
 -- 3. Flux Harvester: harvests the highest-value pulsar/radiation anomaly eligible
--- at args.level (zones.toml) with a Radiation Collector (5.0s, ~1.6x proximity flux).
+-- at args.level (zones.toml) with a Sunwell Collector (5.0s, ~1.6x proximity flux).
 local fluxHarvester = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     timer = args.trip,
@@ -2313,7 +2313,7 @@ if args.repairs > 0 then
     out("Repairs: %d hull points for %d credits (%.2f a point; the old flat rate was %.2f);",
         repairs.points, repairs.cost, repairs.points > 0 and repairs.cost / repairs.points or 0,
         Config.game.economy.hullRepairCost)
-    out("        %d points from %d Armour Plating, %d patched dear for want of plating",
+    out("        %d points from %d Drakescale Plating, %d patched dear for want of plating",
         repairs.plated, repairs.plates, repairs.dear)
 end
 

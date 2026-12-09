@@ -15,12 +15,11 @@ local Polities = require("Modules.NPC.Polities")
 ---@class GalaxyMap
 local GalaxyMap = {}
 
-local FONT = 'Roboto'
 local PICK_RADIUS = 18 -- pixels
 
 local COLORS = {
-    background = Color(0.02, 0.02, 0.04, 0.97),
-    link       = Color(0.35, 0.55, 0.8, 0.35),
+    background = Color(0.016, 0.024, 0.04, 0.97),
+    link       = Color(1.0, 1.0, 1.0, 0.14),
     routeLink  = Color(0.25, 0.82, 0.75, 0.9),
     system     = { 0.85, 0.88, 0.95 },
     visited    = { 0.45, 0.75, 1.0 },
@@ -277,12 +276,39 @@ function GalaxyMap:draw(state, x, y, sx, sy)
     end
     MapLabels.draw(labels, x, y + MapFrame.barHeight, sx, sy - MapFrame.barHeight)
 
-    self:drawInfo(state, x + 10, y + sy - 188, 360)
-    self:drawLegend(x + sx - 200, y + sy - 130, state)
+    self:drawLegend(x + 44, y + MapFrame.barHeight + 40, state)
+    self:drawInfo(state, x + sx, y + MapFrame.barHeight + 40)
 end
 
---- What the colours mean, in the bottom-right corner.
+local TEXT = { 0.89, 0.91, 0.93 }
+local SUB = { 0.76, 0.79, 0.82 }
+local DIM = { 0.55, 0.58, 0.62 }
+local TEAL = { 0.25, 0.82, 0.75 }
+
+local function text(font, s, size, x, y, w, h, rgb, alignX)
+    DrawEx.TextAlpha(font, s, size, x, y, w, h, rgb[1], rgb[2], rgb[3], 1, alignX or 0, 0.5)
+end
+
+--- What the colours mean, top left: who holds what, then the hostility key.
 function GalaxyMap:drawLegend(x, y, state)
+    local ty = y
+    local powers = {}
+    for _, p in ipairs(Polities.list) do
+        if Polities:heldBy(p.id) > 0 then powers[#powers + 1] = p end
+    end
+    if #powers > 0 then
+        text('RobotoMedium', "TERRITORY", 10, x, ty, 200, 14, DIM)
+        ty = ty + 24
+        for _, p in ipairs(powers) do
+            local c = p.color
+            DrawEx.Circle(x + 4, ty + 10, 4, Color(c[1], c[2], c[3], 1))
+            text('Roboto', p.short, 13, x + 16, ty, 150, 20, SUB)
+            text('FiraMono', tostring(Polities:heldBy(p.id)), 13, x + 16, ty, 160, 20, TEXT, 1)
+            ty = ty + 24
+        end
+        ty = ty + 16
+    end
+
     local levels = Config.game.hostility.levels
     -- Level 0 (Peaceful) only where a start put it: list it then
     local first = 1
@@ -291,100 +317,96 @@ function GalaxyMap:drawLegend(x, y, state)
             if system.hostility == 0 then first = 0 break end
         end
     end
-    local rows = #levels - first + 1
-    DrawEx.Rect(x - 8, y - 8, 196, 26 + rows * 18, Color(0.03, 0.04, 0.055, 0.9))
-    DrawEx.TextAlpha(FONT, "Hostility", 12, x, y, 180, 16, 0.85, 0.85, 0.85, 0.9, 0.0, 0.5)
+    text('RobotoMedium', "HOSTILITY", 10, x, ty, 200, 14, DIM)
+    ty = ty + 24
     for i = first, #levels do
         local level = levels[i]
-        local ly = y + 4 + (i - first + 1) * 18
         local c = level.color
-        DrawEx.Rect(x + 2, ly + 4, 8, 8, Color(c[1], c[2], c[3], 1.0))
-        DrawEx.TextAlpha(FONT, level.name, 11, x + 18, ly, 160, 16, c[1], c[2], c[3], 0.95, 0.0, 0.5)
-    end
-
-    -- Who holds what, above the hostility key
-    local powers = {}
-    for _, p in ipairs(Polities.list) do
-        if Polities:heldBy(p.id) > 0 then powers[#powers + 1] = p end
-    end
-    if #powers == 0 then return end
-    local top = y - 8 - (22 + #powers * 18) - 6
-    DrawEx.Rect(x - 8, top, 196, 22 + #powers * 18, Color(0.03, 0.04, 0.055, 0.9))
-    DrawEx.TextAlpha(FONT, "Territory", 12, x, top + 8, 180, 16, 0.85, 0.85, 0.85, 0.9, 0.0, 0.5)
-    for i, p in ipairs(powers) do
-        local ly = top + 8 + i * 18
-        local c = p.color
-        DrawEx.Circle(x + 6, ly + 8, 5, Color(c[1], c[2], c[3], 0.9))
-        DrawEx.TextAlpha(FONT, string.format("%s (%d)", p.short, Polities:heldBy(p.id)), 11, x + 18, ly, 170, 16,
-            c[1], c[2], c[3], 0.95, 0.0, 0.5)
+        DrawEx.SimpleRect(x, ty + 6, 8, 8, Color(c[1], c[2], c[3], 1))
+        text('Roboto', level.name, 13, x + 16, ty, 160, 20, SUB)
+        ty = ty + 24
     end
 end
 
---- The selected system (or the course) in the bottom-left corner.
-function GalaxyMap:drawInfo(state, x, y, w)
+--- The selected system (or the course), against the right edge.
+---@param state table
+---@param right number the map's right edge
+---@param y number
+function GalaxyMap:drawInfo(state, right, y)
     local galaxy = state.galaxy
     local id = state.selectedId or (state.course and state.course[#state.course])
-    if not id then
-        DrawEx.TextAlpha(FONT, string.format("%s: %d systems, %d gate links",
-            galaxy.systems[state.currentId].name, #galaxy.systems, #galaxy.links),
-            11, x, y + 120, w, 16, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
-        return
-    end
+    if not id then return end
 
     local system = galaxy.systems[id]
     local route = state.selectedId and state.route or state.course
-    DrawEx.Rect(x - 5, y - 5, w + 10, 176, Color(0.03, 0.04, 0.055, 0.9))
-    local lineH, ty = 18, y
-    DrawEx.TextAlpha(FONT, system.name, 14, x, ty, w, lineH, 1.0, 0.8, 0.3, 1.0, 0.0, 0.5)
-    ty = ty + lineH + 4
-
-    local here = galaxy.systems[state.currentId]
-    local function line(text, color)
-        local c = color or { 0.85, 0.85, 0.85 }
-        DrawEx.TextAlpha(FONT, text, 10, x, ty, w, lineH, c[1], c[2], c[3], 0.9, 0.0, 0.5)
-        ty = ty + lineH
-    end
+    local x, w = MapFrame.sidePanel(right, y - 24, 420)
+    local ty = y
+    text('RobotoMedium', state.selectedId and "SELECTED" or "COURSE", 10, x, ty, w, 14, TEAL)
+    ty = ty + 20
+    text('RobotoMedium', system.name, 24, x, ty, w, 32, TEXT)
+    ty = ty + 34
 
     local level = hostilityOf(system)
     if level then
-        line(string.format("%s: %s", level.name, level.description or ""), level.color)
+        DrawEx.Circle(x + 4, ty + 9, 4, Color(level.color[1], level.color[2], level.color[3], 1))
+        text('Roboto', level.name, 13, x + 16, ty, w, 18, SUB)
+        ty = ty + 22
     end
     local held, heldColor = Polities:describe(id)
-    if held then line(held, heldColor) end
+    if held then
+        text('Roboto', held, 12, x, ty, w, 18, heldColor or DIM)
+        ty = ty + 22
+    end
+    ty = ty + 6
+    DrawEx.SimpleRect(x, ty, w, 1, Color(1, 1, 1, 0.08))
+    ty = ty + 12
+
+    local function row(label, value, color)
+        text('Roboto', label, 13, x, ty, w, 22, SUB)
+        text('FiraMono', value, 13, x, ty, w, 22, color or TEXT, 1)
+        ty = ty + 26
+    end
+    local function note(s, color)
+        text('Roboto', s, 12, x, ty, w, 18, color or DIM)
+        ty = ty + 20
+    end
+
+    local here = galaxy.systems[state.currentId]
+    if id == state.currentId then
+        note("You are here")
+    elseif not route then
+        note("No route")
+    else
+        local dx, dy, dz = system.position.x - here.position.x, system.position.y - here.position.y,
+            system.position.z - here.position.z
+        row("Distance", UniverseScaleConfig:formatDistance(math.sqrt(dx * dx + dy * dy + dz * dz)))
+        row("Jumps", tostring(#route))
+        local worst = nil
+        for _, rid in ipairs(route) do
+            local h = galaxy.systems[rid].hostility
+            if h and (not worst or h > worst) then worst = h end
+        end
+        local worstLevel = worst and Config.game.hostility.levels[worst]
+        if worstLevel and #route > 1 then row("Worst stop", worstLevel.name, worstLevel.color) end
+    end
+    row("Gate links", tostring(#system.links))
 
     -- The jump drive, for a capital that has one
     local game = Meridian
     local driveText, driveColor = nil, nil
     if game and game.jumpDriveLine then driveText, driveColor = game:jumpDriveLine(id) end
-    if driveText then line(driveText, driveColor) end
+    if driveText then note(driveText, driveColor) end
 
-    if id == state.currentId then
-        line("You are here")
-    elseif not route then
-        line("No route")
-    else
-        local dx, dy, dz = system.position.x - here.position.x, system.position.y - here.position.y,
-            system.position.z - here.position.z
-        line("Distance: " .. UniverseScaleConfig:formatDistance(math.sqrt(dx * dx + dy * dy + dz * dz)))
-        line(string.format("Jumps: %d", #route))
-        local names, worst = {}, nil
-        for _, rid in ipairs(route) do
-            table.insert(names, galaxy.systems[rid].name)
-            local h = galaxy.systems[rid].hostility
-            if h and (not worst or h > worst) then worst = h end
-        end
-        line("Route: " .. table.concat(names, " > "))
-        local worstLevel = worst and Config.game.hostility.levels[worst]
-        if worstLevel and #route > 1 then
-            line("Most dangerous stop: " .. worstLevel.name, worstLevel.color)
-        end
+    if route and id ~= state.currentId then
+        ty = ty + 8
         if state.selectedId then
-            line("N: set course")
+            DrawEx.SimpleBorder(1, x, ty, 20, 18, Color(1, 1, 1, 0.16))
+            text('FiraMono', "N", 11, x, ty, 20, 18, DIM, 0.5)
+            text('Roboto', "set course", 12, x + 28, ty, 120, 18, DIM)
         else
-            line("Course set")
+            text('Roboto', "Course set", 12, x, ty, w, 18, TEAL)
         end
     end
-    line(string.format("Gate links: %d", #system.links))
 end
 
 return GalaxyMap

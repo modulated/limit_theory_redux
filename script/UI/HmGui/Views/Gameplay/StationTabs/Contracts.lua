@@ -134,7 +134,7 @@ function StationTabs.contracts(_station, W, H)
             if k.kind ~= "escort" then can, why = ContractBoard:canDeliver(g, dock, k) end
             Gui:beginHorizontalContainer()
             Gui:setFixedSize(px(leftW - 32), px(rowH))
-            Gui:setBackgroundColor(C.BG)
+            Gui:setBackgroundColor(C.TILE)
             Gui:setBorderWidth(1)
             Gui:setBorderColor(C.RULE)
             Gui:setPadding(px(12), 0)

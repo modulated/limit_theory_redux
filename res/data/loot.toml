@@ -27,10 +27,10 @@ drops = [
     { item = "Hull Scrap", chance = 0.9, min = 8, max = 20 },
     { item = "Salvaged Electronics", chance = 0.6, min = 2, max = 6 },
     { item = "Energy Cell", chance = 0.5, min = 2, max = 8 },
-    { item = "Ship Weapon, Pulse Turret", chance = 0.06 },
-    { item = "Ship Weapon, Launcher Turret", chance = 0.03 },
-    { item = "Shield Capacitor", chance = 0.04 },
-    { item = "Afterburner", chance = 0.02 },
+    { item = "Ember Repeater", chance = 0.06 },
+    { item = "Hornet Launcher", chance = 0.03 },
+    { item = "Aegis Cell", chance = 0.04 },
+    { item = "Wyrmfire Burner", chance = 0.02 },
     { item = "Radioactive Isotopes", chance = 0.05, min = 1, max = 2 },
 ]
 
@@ -39,8 +39,8 @@ drops = [
     { item = "Hull Scrap", chance = 0.9, min = 4, max = 10 },
     { item = "Salvaged Electronics", chance = 0.4, min = 1, max = 3 },
     { item = "Energy Cell", chance = 0.4, min = 2, max = 6 },
-    { item = "Ship Weapon, Pulse Turret", chance = 0.04 },
-    { item = "Manoeuvring Thrusters", chance = 0.02 },
+    { item = "Ember Repeater", chance = 0.04 },
+    { item = "Wingbeat Thrusters", chance = 0.02 },
 ]
 
 # Pirate merchants: their cargo of parts is their manifest
@@ -48,7 +48,7 @@ drops = [
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 8, max = 18 },
     { item = "Salvaged Electronics", chance = 0.5, min = 2, max = 5 },
-    { item = "Cargo Pod", chance = 0.05 },
+    { item = "Vault Pod", chance = 0.05 },
 ]
 
 [role.security]
@@ -56,30 +56,30 @@ drops = [
     { item = "Hull Scrap", chance = 0.9, min = 10, max = 24 },
     { item = "Salvaged Electronics", chance = 0.7, min = 3, max = 7 },
     { item = "Energy Cell", chance = 0.5, min = 20, max = 50 },
-    { item = "Ship Weapon, Beam Turret", chance = 0.1 },
-    { item = "Shield Booster", chance = 0.06 },
-    { item = "Ship Sensor", chance = 0.06 },
+    { item = "Starbolt Turret", chance = 0.1 },
+    { item = "Ward Surge", chance = 0.06 },
+    { item = "Oracle Eye", chance = 0.06 },
 ]
 
 [role.mercenary]
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 6, max = 16 },
     { item = "Salvaged Electronics", chance = 0.5, min = 2, max = 4 },
-    { item = "Ship Weapon, Pulse Turret", chance = 0.1 },
-    { item = "Armour Plating", chance = 0.05 },
+    { item = "Ember Repeater", chance = 0.1 },
+    { item = "Drakescale Plating", chance = 0.05 },
 ]
 
 [role.trader]
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 6, max = 16 },
     { item = "Salvaged Electronics", chance = 0.3, min = 1, max = 3 },
-    { item = "Cargo Pod", chance = 0.05 },
+    { item = "Vault Pod", chance = 0.05 },
 ]
 
 [role.miner]
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 6, max = 14 },
-    { item = "Mining Laser", chance = 0.08 },
+    { item = "Rockrender Beam", chance = 0.08 },
 ]
 
 [role.worker]

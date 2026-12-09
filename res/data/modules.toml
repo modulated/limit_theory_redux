@@ -14,7 +14,7 @@
 #   description  one line for the refit screen
 #   class        modules only: the size class, "S" (default), "M", "L" or "C".
 #                A module fits a hull of its class or bigger (HullDefs.lua:
-#                Solo and Small are S, Compact and Medium M, Large L, Capital
+#                Imp and Harpy are S, Griffin and Manticore M, Hydra L, Leviathan
 #                C); a C module only a capital.
 #
 # Weapons (and tools, which go on a mount but are not guns):
@@ -53,8 +53,8 @@
 
 [[module]]
 id = 1
-name = "Pulse Turret"
-item = "Ship Weapon, Pulse Turret"
+name = "Ember Repeater"
+item = "Ember Repeater"
 slot = "weapon"
 description = "A plasma repeater. Good against hulls, poor at long range."
 weapon = "Plasma"
@@ -62,8 +62,8 @@ size = "M"
 
 [[module]]
 id = 2
-name = "Beam Turret"
-item = "Ship Weapon, Beam Turret"
+name = "Starbolt Turret"
+item = "Starbolt Turret"
 slot = "weapon"
 description = "A bolt laser: accurate, steady damage, hungry for power."
 weapon = "LaserBolt"
@@ -71,8 +71,8 @@ size = "M"
 
 [[module]]
 id = 3
-name = "Launcher Turret"
-item = "Ship Weapon, Launcher Turret"
+name = "Hornet Launcher"
+item = "Hornet Launcher"
 slot = "weapon"
 description = "A flak cannon. Spreads fire; made for small, fast things."
 weapon = "FlakCannon"
@@ -80,8 +80,8 @@ size = "M"
 
 [[module]]
 id = 4
-name = "Cannon Bay"
-item = "Ship Weapon, Cannon Bay"
+name = "Thunderhead Cannon"
+item = "Thunderhead Cannon"
 slot = "weapon"
 description = "An assault railgun. One heavy slug at a time, a long way."
 weapon = "Railgun"
@@ -89,8 +89,8 @@ size = "L"
 
 [[module]]
 id = 5
-name = "Beam Bay"
-item = "Ship Weapon, Beam Bay"
+name = "Sunspear Array"
+item = "Sunspear Array"
 slot = "weapon"
 description = "The XL long-charge laser: slow to charge, ruinous when it lands."
 weapon = "XLLongChargeLaser"
@@ -98,8 +98,8 @@ size = "XL"
 
 [[module]]
 id = 6
-name = "Shield Capacitor"
-item = "Shield Capacitor"
+name = "Aegis Cell"
+item = "Aegis Cell"
 slot = "module"
 description = "More shield to lose before the hull starts taking it."
 effects.add = { maxShield = 60 }
@@ -107,8 +107,8 @@ effects.scale = { shieldRegen = 1.1 }
 
 [[module]]
 id = 7
-name = "Armour Plating"
-item = "Armour Plating"
+name = "Drakescale Plating"
+item = "Drakescale Plating"
 slot = "module"
 description = "Plate over the hull: tougher, heavier, slower."
 effects.add = { armor = 4, maxHealth = 150 }
@@ -116,8 +116,8 @@ effects.scale = { thrust = 0.92, turn = 0.9 }
 
 [[module]]
 id = 8
-name = "Cargo Pod"
-item = "Cargo Pod"
+name = "Vault Pod"
+item = "Vault Pod"
 slot = "module"
 description = "Hold space, bolted on outside. Nothing else fits where it goes."
 effects.add = { cargoMass = 1200 }
@@ -125,49 +125,49 @@ effects.scale = { thrust = 0.95, turn = 0.93 }
 
 [[module]]
 id = 9
-name = "Manoeuvring Thrusters"
-item = "Manoeuvring Thrusters"
+name = "Wingbeat Thrusters"
+item = "Wingbeat Thrusters"
 slot = "module"
 description = "Turns the ship harder. Costs nothing but the slot."
 effects.scale = { turn = 1.3 }
 
 [[module]]
 id = 10
-name = "Ship Sensor"
-item = "Ship Sensor"
+name = "Oracle Eye"
+item = "Oracle Eye"
 slot = "module"
 description = "Sees further: labels, scans and the prospecting range."
 effects.scale = { scanRange = 1.5 }
 
 [[module]]
 id = 11
-name = "Ship Computer"
-item = "Ship Computer"
+name = "Cogitator Core"
+item = "Cogitator Core"
 slot = "module"
 description = "Runs the guns: steadier tracking and a shade more shield."
 effects.scale = { shieldRegen = 1.2 }
 
 [[module]]
 id = 12
-name = "Thruster Engine"
-item = "Ship Engine, Thruster"
+name = "Comet Drive"
+item = "Comet Drive"
 slot = "module"
 description = "More push, everywhere."
 effects.scale = { thrust = 1.25 }
 
 [[module]]
 id = 13
-name = "Impeller Engine"
+name = "Riftwing Impeller"
 class = "M"
-item = "Ship Engine, Impeller"
+item = "Riftwing Impeller"
 slot = "module"
 description = "A heavy drive: a lot more push, at the cost of turning."
 effects.scale = { thrust = 1.6, turn = 0.85 }
 
 [[module]]
 id = 14
-name = "Shield Booster"
-item = "Shield Booster"
+name = "Ward Surge"
+item = "Ward Surge"
 slot = "module"
 description = "Slams the shield back up. Nothing for a while after."
 effects.add = { maxShield = 20 }
@@ -175,17 +175,17 @@ ability = { key = "shieldBoost", cooldown = 25, magnitude = 0.6 }
 
 [[module]]
 id = 15
-name = "Afterburner"
-item = "Afterburner"
+name = "Wyrmfire Burner"
+item = "Wyrmfire Burner"
 slot = "module"
 description = "A hard burn for a few seconds. Turns worse while it runs."
 ability = { key = "afterburner", cooldown = 18, duration = 6, magnitude = 2.2 }
 
 [[module]]
 id = 16
-name = "Hull Repair Pulse"
+name = "Mending Pulse"
 class = "M"
-item = "Hull Repair Pulse"
+item = "Mending Pulse"
 slot = "module"
 description = "Welds the hull back together, once in a while, for free."
 ability = { key = "repairPulse", cooldown = 60, magnitude = 0.25 }
@@ -194,8 +194,8 @@ ability = { key = "repairPulse", cooldown = 60, magnitude = 0.25 }
 # rock) but never fires at ships. On the action bar it runs in cycles.
 [[module]]
 id = 17
-name = "Mining Laser"
-item = "Mining Laser"
+name = "Rockrender Beam"
+item = "Rockrender Beam"
 slot = "weapon"
 size = "SM"
 description = "Cuts ore out of the targeted rock, a cycle at a time, until stopped."
@@ -203,8 +203,8 @@ tool = { kind = "mining", cycle = 6, units = 2 }
 
 [[module]]
 id = 18
-name = "Survey Scanner"
-item = "Survey Scanner"
+name = "Lodestar Scanner"
+item = "Lodestar Scanner"
 slot = "module"
 description = "Reads what a rock holds, and how much is left of it."
 effects.scale = { scanRange = 1.25 }
@@ -212,38 +212,38 @@ ability = { key = "surveyScan", cooldown = 8, magnitude = 2.5 }
 
 [[module]]
 id = 19
-name = "Market Datalink"
-item = "Market Datalink"
+name = "Tradewind Datalink"
+item = "Tradewind Datalink"
 slot = "module"
 description = "Reads the order books of systems further out than a ship's own feed reaches."
 effects.add = { marketReach = 2 }
 
 
-# Hunting sensors: passive, and they stack with the Ship Sensor (scanRange,
+# Hunting sensors: passive, and they stack with the Oracle Eye (scanRange,
 # which also widens the range ships are identified at)
 [[module]]
 id = 20
-name = "Deep-Space Sensor Array"
+name = "Farseer Array"
 class = "M"
-item = "Deep-Space Sensor Array"
+item = "Farseer Array"
 slot = "module"
 description = "Hears ships further off: signatures show at half as far again."
 effects.scale = { signatureRange = 1.5, scanRange = 1.1 }
 
 [[module]]
 id = 21
-name = "Signal Triangulator"
+name = "Huntsman Triangulator"
 class = "M"
-item = "Signal Triangulator"
+item = "Huntsman Triangulator"
 slot = "module"
 description = "Pins a signature down: it is placed twice as closely."
 effects.scale = { signatureAccuracy = 2 }
 
 [[module]]
 id = 22
-name = "Jump Drive"
+name = "Starfold Drive"
 class = "C"
-item = "Jump Drive"
+item = "Starfold Drive"
 slot = "module"
 description = "Folds space to another star system within reach, no gate needed. Burns Radioactive Isotopes."
 effects.add = { jumpRange = 0.55 }
@@ -254,8 +254,8 @@ effects.add = { jumpRange = 0.55 }
 
 [[module]]
 id = 23
-name = "Pulse Turret Mk II"
-item = "Ship Weapon, Pulse Turret Mk II"
+name = "Ember Repeater Mk II"
+item = "Ember Repeater Mk II"
 prize = true
 slot = "weapon"
 description = "A tuned plasma repeater: harder hitting, quicker to cycle, a little longer reaching."
@@ -264,8 +264,8 @@ size = "M"
 
 [[module]]
 id = 24
-name = "Beam Turret Mk II"
-item = "Ship Weapon, Beam Turret Mk II"
+name = "Starbolt Turret Mk II"
+item = "Starbolt Turret Mk II"
 prize = true
 slot = "weapon"
 description = "A tuned bolt laser: more damage a bolt, faster cycling, longer reach."
@@ -274,8 +274,8 @@ size = "M"
 
 [[module]]
 id = 25
-name = "Launcher Turret Mk II"
-item = "Ship Weapon, Launcher Turret Mk II"
+name = "Hornet Launcher Mk II"
+item = "Hornet Launcher Mk II"
 prize = true
 slot = "weapon"
 description = "A tuned flak cannon: heavier bursts, sooner, further out."
@@ -284,8 +284,8 @@ size = "M"
 
 [[module]]
 id = 26
-name = "Cannon Bay Mk II"
-item = "Ship Weapon, Cannon Bay Mk II"
+name = "Thunderhead Cannon Mk II"
+item = "Thunderhead Cannon Mk II"
 prize = true
 slot = "weapon"
 description = "A tuned assault railgun: a heavier slug, a shorter wait, a longer reach."
@@ -294,8 +294,8 @@ size = "L"
 
 [[module]]
 id = 27
-name = "Beam Bay Mk II"
-item = "Ship Weapon, Beam Bay Mk II"
+name = "Sunspear Array Mk II"
+item = "Sunspear Array Mk II"
 prize = true
 slot = "weapon"
 description = "A tuned long-charge laser: charges sooner and lands harder."
@@ -304,8 +304,8 @@ size = "XL"
 
 [[module]]
 id = 28
-name = "Shield Capacitor Mk II"
-item = "Shield Capacitor Mk II"
+name = "Aegis Cell Mk II"
+item = "Aegis Cell Mk II"
 prize = true
 slot = "module"
 description = "More shield still, and it comes back faster."
@@ -314,8 +314,8 @@ effects.scale = { shieldRegen = 1.18 }
 
 [[module]]
 id = 29
-name = "Armour Plating Mk II"
-item = "Armour Plating Mk II"
+name = "Drakescale Plating Mk II"
+item = "Drakescale Plating Mk II"
 prize = true
 slot = "module"
 description = "Better plate: tougher, and less of a drag on the ship."
@@ -324,8 +324,8 @@ effects.scale = { thrust = 0.95, turn = 0.93 }
 
 [[module]]
 id = 30
-name = "Manoeuvring Thrusters Mk II"
-item = "Manoeuvring Thrusters Mk II"
+name = "Wingbeat Thrusters Mk II"
+item = "Wingbeat Thrusters Mk II"
 prize = true
 slot = "module"
 description = "Turns the ship harder still."
@@ -333,8 +333,8 @@ effects.scale = { turn = 1.42 }
 
 [[module]]
 id = 31
-name = "Ship Sensor Mk II"
-item = "Ship Sensor Mk II"
+name = "Oracle Eye Mk II"
+item = "Oracle Eye Mk II"
 prize = true
 slot = "module"
 description = "Sees further yet: labels, scans and prospecting."
@@ -342,8 +342,8 @@ effects.scale = { scanRange = 1.75 }
 
 [[module]]
 id = 32
-name = "Ship Computer Mk II"
-item = "Ship Computer Mk II"
+name = "Cogitator Core Mk II"
+item = "Cogitator Core Mk II"
 prize = true
 slot = "module"
 description = "A faster gun computer: steadier still, and more shield."
@@ -351,8 +351,8 @@ effects.scale = { shieldRegen = 1.32 }
 
 [[module]]
 id = 33
-name = "Thruster Engine Mk II"
-item = "Ship Engine, Thruster Mk II"
+name = "Comet Drive Mk II"
+item = "Comet Drive Mk II"
 prize = true
 slot = "module"
 description = "More push again, everywhere."
@@ -360,8 +360,8 @@ effects.scale = { thrust = 1.34 }
 
 [[module]]
 id = 34
-name = "Shield Booster Mk II"
-item = "Shield Booster Mk II"
+name = "Ward Surge Mk II"
+item = "Ward Surge Mk II"
 prize = true
 slot = "module"
 description = "Slams the shield back up harder, and is ready again sooner."
@@ -370,8 +370,8 @@ ability = { key = "shieldBoost", cooldown = 21, magnitude = 0.72 }
 
 [[module]]
 id = 35
-name = "Afterburner Mk II"
-item = "Afterburner Mk II"
+name = "Wyrmfire Burner Mk II"
+item = "Wyrmfire Burner Mk II"
 prize = true
 slot = "module"
 description = "A longer, harder burn, sooner."
@@ -379,8 +379,8 @@ ability = { key = "afterburner", cooldown = 15, duration = 7, magnitude = 2.45 }
 
 [[module]]
 id = 36
-name = "Mining Laser Mk II"
-item = "Mining Laser Mk II"
+name = "Rockrender Beam Mk II"
+item = "Rockrender Beam Mk II"
 prize = true
 slot = "weapon"
 size = "SM"
@@ -389,8 +389,8 @@ tool = { kind = "mining", cycle = 5, units = 3 }
 
 [[module]]
 id = 37
-name = "Salvager Beam"
-item = "Salvager Beam"
+name = "Gleaner Beam"
+item = "Gleaner Beam"
 slot = "weapon"
 size = "SM"
 description = "Strips components, scrap, and intact modules from ship wrecks and derelict stations."
@@ -398,8 +398,8 @@ tool = { kind = "salvage", cycle = 5, units = 1 }
 
 [[module]]
 id = 38
-name = "Salvager Beam Mk II"
-item = "Salvager Beam Mk II"
+name = "Gleaner Beam Mk II"
+item = "Gleaner Beam Mk II"
 prize = true
 slot = "weapon"
 size = "SM"
@@ -408,8 +408,8 @@ tool = { kind = "salvage", cycle = 3.5, units = 2 }
 
 [[module]]
 id = 39
-name = "Gas Scoop"
-item = "Gas Scoop"
+name = "Nebula Siphon"
+item = "Nebula Siphon"
 slot = "weapon"
 size = "SM"
 description = "Ram-scoop intake for harvesting Hydrogen, Helium, and exotic gases while flying through gas clouds."
@@ -417,8 +417,8 @@ tool = { kind = "scoop", cycle = 4.5, units = 3 }
 
 [[module]]
 id = 40
-name = "Gas Scoop Mk II"
-item = "Gas Scoop Mk II"
+name = "Nebula Siphon Mk II"
+item = "Nebula Siphon Mk II"
 prize = true
 slot = "weapon"
 size = "SM"
@@ -427,8 +427,8 @@ tool = { kind = "scoop", cycle = 3.5, units = 5 }
 
 [[module]]
 id = 41
-name = "Radiation Collector"
-item = "Radiation Collector"
+name = "Sunwell Collector"
+item = "Sunwell Collector"
 slot = "weapon"
 size = "SM"
 description = "Captures Pulsar Flux and Radioactive Isotopes near cosmic radiation jets. Yield climbs closer to the core."
@@ -436,8 +436,8 @@ tool = { kind = "collector", cycle = 5.0, units = 2 }
 
 [[module]]
 id = 42
-name = "Radiation Collector Mk II"
-item = "Radiation Collector Mk II"
+name = "Sunwell Collector Mk II"
+item = "Sunwell Collector Mk II"
 prize = true
 slot = "weapon"
 size = "SM"
@@ -446,8 +446,8 @@ tool = { kind = "collector", cycle = 3.8, units = 3 }
 
 [[module]]
 id = 43
-name = "Missile Pod"
-item = "Ship Weapon, Missile Pod"
+name = "Wasp Swarm Pod"
+item = "Wasp Swarm Pod"
 slot = "weapon"
 size = "M"
 description = "Guided rocket pod: ignores turret angular tracking, strong explosive damage vs medium/large hulls."
@@ -455,8 +455,8 @@ weapon = "MissileRocket"
 
 [[module]]
 id = 44
-name = "Torpedo Bay"
-item = "Ship Weapon, Torpedo Bay"
+name = "Kraken Torpedo Bay"
+item = "Kraken Torpedo Bay"
 slot = "weapon"
 size = "L"
 description = "Heavy guided torpedo launcher: standoff armor-cracking alpha strike against large and capital hulls."
@@ -464,8 +464,8 @@ weapon = "MissileTorpedo"
 
 [[module]]
 id = 45
-name = "Smuggler's Hold"
-item = "Smuggler's Hold"
+name = "Shadow Hold"
+item = "Shadow Hold"
 blackMarket = true
 slot = "module"
 description = "A shielded compartment: 40 t of the hold a security scan does not see."
@@ -473,8 +473,8 @@ effects.add = { hiddenCargo = 40 }
 
 [[module]]
 id = 46
-name = "Smuggler's Hold, Large"
-item = "Smuggler's Hold, Large"
+name = "Shadow Hold, Deep"
+item = "Shadow Hold, Deep"
 blackMarket = true
 slot = "module"
 class = "L"
@@ -511,8 +511,8 @@ effects.scale = { shieldRegen = 1.25 }
 
 [[module]]
 id = 49
-name = "Bulwark Beam Turret"
-item = "Ship Weapon, Bulwark Beam Turret"
+name = "Bulwark Starbolt Turret"
+item = "Bulwark Starbolt Turret"
 line = "bulwark"
 rank = 3
 slot = "weapon"
@@ -555,7 +555,7 @@ effects.scale = { signatureRange = 1.6, signatureAccuracy = 1.6 }
 [[module]]
 id = 53
 name = "Lance Railgun"
-item = "Ship Weapon, Lance Railgun"
+item = "Lance Railgun"
 line = "lance"
 rank = 3
 slot = "weapon"
@@ -596,8 +596,8 @@ effects.scale = { thrust = 1.55, turn = 0.95 }
 
 [[module]]
 id = 57
-name = "Vanguard Pulse Turret"
-item = "Ship Weapon, Vanguard Pulse Turret"
+name = "Vanguard Ember Repeater"
+item = "Vanguard Ember Repeater"
 line = "vanguard"
 rank = 3
 slot = "weapon"
@@ -629,7 +629,7 @@ effects.scale = { turn = 0.9 }
 [[module]]
 id = 60
 name = "Reaver Scattergun"
-item = "Ship Weapon, Reaver Scattergun"
+item = "Reaver Scattergun"
 line = "reaver"
 rank = 2
 slot = "weapon"
@@ -683,7 +683,7 @@ effects.scale = { signatureRange = 1.8, signatureAccuracy = 1.3 }
 [[module]]
 id = 65
 name = "Shade Needle Rail"
-item = "Ship Weapon, Shade Needle Rail"
+item = "Shade Needle Rail"
 line = "shade"
 rank = 3
 slot = "weapon"
@@ -708,7 +708,7 @@ item = "Corsair Gutter Pod"
 line = "corsair"
 rank = 1
 slot = "module"
-description = "A stripped-out pod: more cargo than a Cargo Pod, a little slower."
+description = "A stripped-out pod: more cargo than a Vault Pod, a little slower."
 effects.add = { cargoMass = 1600 }
 effects.scale = { thrust = 0.94, turn = 0.93 }
 
@@ -725,7 +725,7 @@ effects.scale = { miningRate = 1.35, scanRange = 1.2 }
 [[module]]
 id = 69
 name = "Corsair Burst Laser"
-item = "Ship Weapon, Corsair Burst Laser"
+item = "Corsair Burst Laser"
 line = "corsair"
 rank = 3
 slot = "weapon"

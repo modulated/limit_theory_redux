@@ -20,18 +20,18 @@ local StationTabs = {}
 -- MARKET
 
 local MARKET_FILTERS = {
-    { id = "all", label = "ALL" },
-    { id = "hangar", label = "IN HANGAR" },
-    { id = "cargo", label = "IN CARGO" },
+    { id = "all", label = "All" },
+    { id = "hangar", label = "In hangar" },
+    { id = "cargo", label = "In cargo" },
 }
 
 --- The broad kinds of goods, in the order the list shows them; each can be
 --- switched off. Inside each, the goods are in sections (`sectionOf`).
 local MARKET_KINDS = {
-    { id = "ore", label = "ORE" },
-    { id = "refined", label = "REFINED" },
-    { id = "equipment", label = "EQUIPMENT" },
-    { id = "goods", label = "GOODS" },
+    { id = "ore", label = "Ore" },
+    { id = "refined", label = "Refined" },
+    { id = "equipment", label = "Equipment" },
+    { id = "goods", label = "Goods" },
 }
 local KIND_ORDER = {}
 for i, k in ipairs(MARKET_KINDS) do KIND_ORDER[k.id] = i end
@@ -112,7 +112,7 @@ local function priceChart(W, H, samples, _at, color)
     -- The columns, the newest at the right
     Gui:beginHorizontalContainer()
     Gui:setFixedSize(px(chartW), px(chartH))
-    Gui:setBackgroundColor(C.BG)
+    Gui:setBackgroundColor(C.TILE)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(C.RULE)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
@@ -275,35 +275,39 @@ function StationTabs.market(station, W, H)
     end
     if not st.itemId or not seen[st.itemId] then st.itemId = rows[1] and rows[1].item.id or nil end
 
-    local browseW, tradeW = 340, 400
-    local midW = W - browseW - tradeW - 48
+    local tradeW = math.min(560, math.floor(W * 0.34))
+    local listW = W - tradeW - 64
 
-    -- Browse
-    StationFrame.panel(browseW, H)
+    -- The goods
     Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(listW), px(H))
+    Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:setPadding(px(16), px(16))
-    Gui:setSpacing(px(12))
-    txt("BROWSE", F.HEAD, 19, C.TEXT)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setPaddingEx(0, 0, 0, px(12))
     local pick = StationFrame.filters(MARKET_FILTERS, st.filter)
     if pick then st.filter = pick end
     -- The kinds of goods, each switched on or off
     Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setSpacing(px(6))
     for _, k in ipairs(MARKET_KINDS) do
-        if button(k.label, { kind = not st.kinds[k.id] and "on" or nil, height = 30, size = 12, pad = 10 }) then
+        if button(k.label, { kind = not st.kinds[k.id] and "on" or nil, height = 28, size = 12, pad = 10 }) then
             st.kinds[k.id] = not st.kinds[k.id] or nil
         end
     end
     Gui:endContainer()
     Gui:endContainer()
-    rule()
-    local ROW_H, HEAD_H = 58, 30
-    local listH = H - 162 - 30
+    local COL = 110
+    local nameW = listW - 28 - 4 * COL - 4 * 16
+    StationFrame.columns({ { nameW, "Commodity" }, { COL, "Buy at", RIGHT }, { COL, "Sell at", RIGHT },
+        { COL, "You have", RIGHT }, { COL, "Mass", RIGHT } })
+    local ROW_H, HEAD_H = 44, 32
+    local listH = H - 40 - 30 - 30
     local first = StationFrame.list("market", #lines, math.max(1, math.floor(listH / ROW_H)), ROW_H)
     if #lines == 0 then
         Gui:beginStackContainer()
-        Gui:setPadding(px(16), px(14))
+        Gui:setPadding(px(14), px(14))
         txt(next(st.kinds) and "Nothing here. Switch a kind of goods back on above." or "Nothing here.",
             F.BODY, 14, C.DIM)
         Gui:endContainer()
@@ -320,13 +324,12 @@ function StationTabs.market(station, W, H)
             Gui:beginStackContainer()
             Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
             Gui:setFixedHeight(px(HEAD_H))
-            Gui:setPadding(px(16), 0)
+            Gui:setPaddingEx(px(14), px(10), px(14), 0)
             local hover = Gui:isMouseOver(FocusType.Mouse)
-            Gui:setBackgroundColor(hover and C.HOVER or C.BG)
-            txt(string.format("%s %s", folded and "+" or "-", line.header:upper()), F.BODY_SEMI, 12,
-                hover and C.TEXT or C.SUB)
+            txt(string.format("%s  %s", folded and "+" or "-", line.header:upper()), F.BODY_SEMI, 10,
+                hover and C.TEXT or C.DIM)
             Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-            txt(tostring(line.count), F.MONO, 12, C.DIM)
+            txt(tostring(line.count), F.MONO, 11, C.DIM)
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
             Gui:endContainer()
             rule(C.ROW_RULE)
@@ -335,129 +338,119 @@ function StationTabs.market(station, W, H)
             end
         else
             local row = line
-            local _, click = StationFrame.row(ROW_H, st.itemId == row.item.id, 16, 10)
-            StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item, row.section, 22)
-            local label = row.ask and ("ask " .. grouped(row.ask)) or (row.bid and ("bid " .. grouped(row.bid)) or "-")
-            cell(100, label, F.MONO, 13, C.CYAN, RIGHT)
+            local _, click = StationFrame.row(ROW_H, st.itemId == row.item.id)
+            StationFrame.itemTwoLine(nameW, row.item, nil, 40)
+            local have = (store and store:count(row.item.id) or 0) + hold:count(row.item.id)
+            cell(COL, row.ask and grouped(row.ask) or "-", F.MONO, 13, C.TEXT, RIGHT)
+            cell(COL, row.bid and grouped(row.bid) or "-", F.MONO, 13, C.SUB, RIGHT)
+            cell(COL, have > 0 and grouped(have) or "-", F.MONO, 13, have > 0 and C.AMBER or C.DIM, RIGHT)
+            cell(COL, grouped(row.item.mass or 0) .. " t", F.MONO, 13, C.DIM, RIGHT)
             StationFrame.endRow()
             if click and st.itemId ~= row.item.id then st.itemId, st.price = row.item.id, nil end
         end
     end
     StationFrame.endList()
-    StationFrame.more(#lines, last, 16)
-    StationFrame.endPanel()
+    StationFrame.more(#lines, last, 14)
+    Gui:endContainer()
+
+    -- A hairline between the list and the trade panel
+    Gui:beginStackContainer()
+    Gui:setFixedSize(1, px(H))
+    Gui:setBackgroundColor(C.RULE)
+    Gui:endContainer()
 
     local item = st.itemId and Items:getDefinition(st.itemId)
     local quote = item and MarketSystem:quote(station, item.id) or {}
     local inH = item and store and store:count(item.id) or 0
     local inC = item and hold:count(item.id) or 0
 
-    -- The item, its orders, your orders
+    -- Trade
     Gui:beginVerticalContainer()
-    Gui:setFixedSize(px(midW), px(H))
-    Gui:setSpacing(px(16))
-    local about = item and ItemTiers.describe(item)
-    local description = about and about.description ~= "" and about.description or nil
-    -- What it is: its attributes (a fitting's stats, as the refit screen
-    -- lists them), its ability, and where it comes from
-    local stats = about and about.stats or {}
-    local STAT_COLS, STAT_H = 3, 22
-    local statRows = math.min(6, math.ceil(#stats / STAT_COLS))
-    local attrH = about and (40 + statRows * STAT_H + (about.ability and STAT_H or 0)) or 0
-    local cardH = (description and 240 or 210) + attrH
-    StationFrame.panel(midW, cardH)
+    Gui:setFixedSize(px(tradeW), px(H))
+    Gui:setSpacing(px(12))
+    if not item then
+        StationFrame.label("Selected")
+        txt("Pick something to trade.", F.BODY, 14, C.DIM)
+        Gui:endContainer()
+        return
+    end
+    local buying = st.side == "buy"
+    local style = ItemTiers.styleOf(item)
+
+    -- What: the name, the kind, what you hold; buy or sell on the right
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:beginVerticalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
+    Gui:setSpacing(px(6))
+    StationFrame.label("Selected", C.AMBER)
+    txt(clip(item.displayName, 26), F.BODY_SEMI, 26, style.color)
+    txt(string.format("%s  ·  %s t per unit  ·  hangar %s  ·  cargo %s", item.group or style.label,
+        grouped(item.mass or 0), grouped(inH), grouped(inC)), F.BODY, 12, C.DIM)
+    Gui:endContainer()
     Gui:beginHorizontalContainer()
-    Gui:setPadding(px(24), px(20))
-    Gui:setSpacing(px(24))
-    Gui:beginVerticalContainer()
-    Gui:setFixedWidth(px(math.floor(midW * 0.46)))
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
     Gui:setSpacing(px(6))
-    if item then
-        local style = ItemTiers.styleOf(item)
-        -- The group, and the tier pill the tooltip shows
-        Gui:beginHorizontalContainer()
-        Gui:setSpacing(px(10))
-        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt((item.group or ""):upper(), F.BODY_SEMI, 12, C.DIM)
-        Gui:beginStackContainer()
-        Gui:setPadding(px(5), px(1))
-        Gui:setBackgroundColor(style.bg)
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(style.border)
-        txt(style.label, F.MONO, 10, style.color)
-        Gui:endContainer()
-        Gui:endContainer()
-        -- The name in its tier's colour, as in the tooltip and the list
-        txt(clip(item.displayName, 28), F.HEAD, 30, style.color)
-        txt(string.format("%s t / unit    Hangar %s    Cargo %s", grouped(item.mass or 0), grouped(inH), grouped(inC)),
-            F.MONO, 13, C.SUB)
-        if description then
-            StationFrame.para(math.floor(midW * 0.46), description, 13, C.SUB)
+    for _, side in ipairs({ "buy", "sell" }) do
+        if button(side == "buy" and "Buy" or "Sell", { kind = st.side == side and "on" or nil, width = 72, height = 32,
+                size = 13 }) and st.side ~= side then
+            st.side, st.price = side, nil
         end
-        StationFrame.gap(1, 8)
-        Gui:beginHorizontalContainer()
-        Gui:setSpacing(px(32))
-        StationFrame.stat("BEST SELL", quote.ask and grouped(quote.ask) or "-", C.AMBER)
-        StationFrame.stat("BEST BUY", quote.bid and grouped(quote.bid) or "-", C.CYAN)
-        StationFrame.stat("LAST TRADE", quote.last and grouped(quote.last) or "-", C.TEXT)
-        Gui:endContainer()
-    else
-        txt("Pick something to trade.", F.BODY, 15, C.DIM)
     end
     Gui:endContainer()
-    -- Your orders here
+    Gui:endContainer()
+
+    -- The prices: three cells on a hairline grid
+    local cellW = math.floor((tradeW - 2) / 3)
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(0)
+    StationFrame.tile(cellW, "Buy at", quote.ask and grouped(quote.ask) or "-", C.TEXT)
+    StationFrame.tile(cellW, "Sell at", quote.bid and grouped(quote.bid) or "-", C.TEXT)
+    StationFrame.tile(cellW, "Last", quote.last and grouped(quote.last) or "-", C.DIM)
+    Gui:endContainer()
+
+    -- The view: the order book, the price history, the item, your orders
     local mine = MarketSystem:playerOrders(station)
+    st.view = st.view or "book"
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    local view = StationFrame.filters({ { id = "book", label = "Order book" }, { id = "history", label = "History" },
+        { id = "details", label = "Details" }, { id = "mine", label = string.format("Your orders  %d", #mine) } }, st.view)
+    if view then st.view = view end
+    local news = MarketEvents:affecting(game().currentSystemId)
+    if #news > 0 then
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        txt(string.format("%d market event%s", #news, #news == 1 and "" or "s"), F.BODY_SEMI, 12, C.AMBER)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+
+    local viewH = math.max(140, H - 530)
     Gui:beginVerticalContainer()
+    Gui:setFixedSize(px(tradeW), px(viewH))
     Gui:setSpacing(px(6))
-    txt(string.format("YOUR ORDERS HERE  ·  %d", #mine), F.BODY_SEMI, 12, C.DIM)
-    if #mine == 0 then
-        txt("None standing. Place one from the trade panel.", F.BODY, 13, C.DIM)
-    end
-    for i, order in ipairs(mine) do
-        if i > 4 then
-            txt(string.format("... and %d more", #mine - 4), F.BODY, 12, C.DIM)
-            break
+    if st.view == "history" then
+        historyPanel(station, item, tradeW, viewH)
+    elseif st.view == "details" then
+        local about = ItemTiers.describe(item) or { stats = {} }
+        if about.description and about.description ~= "" then
+            StationFrame.para(tradeW, about.description, 13, C.SUB)
         end
-        local def = Items:getDefinition(order.itemId)
-        Gui:beginHorizontalContainer()
-        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        Gui:setSpacing(px(10))
-        cell(44, order.side == "buy" and "BUY" or "SELL", F.HEAD, 14, order.side == "buy" and C.CYAN or C.AMBER)
-        cell(150, clip(def and def.displayName or "?", 18), F.BODY, 13, C.TEXT)
-        cell(120, string.format("%s @ %s", grouped(order.units), grouped(order.price)), F.MONO, 13, C.SUB, RIGHT)
-        if button("CANCEL", { height = 26, size = 11, pad = 8 }) and key then
-            MarketSystem:cancel(station, key, order)
-            notify("Order cancelled; the broker keeps the fee.")
-        end
-        Gui:endContainer()
-    end
-    Gui:endContainer()
-    Gui:endContainer()
-    if about then
-        rule()
-        local colW = math.floor((midW - 48 - (STAT_COLS - 1) * 24) / STAT_COLS)
-        Gui:beginVerticalContainer()
-        Gui:setPadding(px(24), px(10))
-        Gui:setSpacing(px(2))
-        Gui:beginHorizontalContainer()
-        Gui:setSpacing(px(16))
-        txt(about.badge, F.BODY_SEMI, 12, C.DIM)
-        txt(about.origin, F.BODY, 12, C.DIM)
-        Gui:endContainer()
-        if #stats == 0 then
-            txt("A trade good: no attributes of its own.", F.BODY, 13, C.SUB)
-        end
-        for r = 0, statRows - 1 do
+        if about.badge then txt(string.format("%s  ·  %s", about.badge, about.origin or ""), F.BODY, 12, C.DIM) end
+        local stats = about.stats or {}
+        if #stats == 0 then txt("A trade good: no attributes of its own.", F.BODY, 13, C.DIM) end
+        local colW = math.floor((tradeW - 24) / 2)
+        for r = 0, math.min(5, math.ceil(#stats / 2) - 1) do
             Gui:beginHorizontalContainer()
-            Gui:setFixedHeight(px(STAT_H))
             Gui:setSpacing(px(24))
-            for k = 1, STAT_COLS do
-                local stat = stats[r * STAT_COLS + k]
+            for k = 1, 2 do
+                local stat = stats[r * 2 + k]
                 Gui:beginStackContainer()
-                Gui:setFixedWidth(px(colW))
+                Gui:setFixedSize(px(colW), px(22))
                 if stat then
-                    txt(clip(stat.label, 22), F.BODY, 13, C.DIM)
+                    txt(clip(stat.label, 22), F.BODY, 13, C.SUB)
                     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
                     local tone = stat.tone == "good" and C.GREEN or (stat.tone == "warn" and C.RED or C.TEXT)
                     txt(clip(tostring(stat.value), 16), F.MONO, 13, tone)
@@ -467,126 +460,73 @@ function StationTabs.market(station, W, H)
             end
             Gui:endContainer()
         end
-        if about.ability then
-            txt(about.ability, F.BODY_SEMI, 13, C.VIOLET)
-        end
-        Gui:endContainer()
-    end
-    Gui:endContainer()
-    StationFrame.endPanel()
-
-    -- The sell and buy orders, or the price history
-    local viewH = 40
-    Gui:beginHorizontalContainer()
-    Gui:setFixedHeight(px(viewH - 8))
-    Gui:setSpacing(px(8))
-    for _, v in ipairs({ { "book", "ORDER BOOK" }, { "history", "PRICE HISTORY" } }) do
-        if button(v[2], { height = viewH - 8, size = 12, pad = 12, kind = st.view == v[1] and "on" or nil }) then
-            st.view = v[1]
-        end
-    end
-    local news = MarketEvents:affecting(game().currentSystemId)
-    if #news > 0 then
-        txt(string.format("  %d market event%s in this system", #news, #news == 1 and "" or "s"), F.BODY_SEMI, 12, C.AMBER)
-    end
-    Gui:endContainer()
-    local bookW = math.floor((midW - 16) / 2)
-    local bookH = H - cardH - 16 - viewH
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(16))
-    local book = MarketSystem:book(station)
-    if st.view == "history" then historyPanel(station, item, midW, bookH) end
-    for _, side in ipairs(st.view == "history" and {} or { "sell", "buy" }) do
-        local orders = {}
-        for _, o in ipairs(item and book:orders(side, item.id) or {}) do orders[#orders + 1] = o end
-        table.sort(orders, function(a, b)
-            if side == "sell" then return a.price < b.price end
-            return a.price > b.price
-        end)
-        local color = side == "sell" and C.AMBER or C.CYAN
-        StationFrame.panel(bookW, bookH)
-        Gui:beginHorizontalContainer()
-        Gui:setPadding(px(20), px(14))
-        Gui:setSpacing(px(10))
-        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        Gui:beginStackContainer()
-        Gui:setFixedSize(px(10), px(10))
-        Gui:setBackgroundColor(color)
-        Gui:endContainer()
-        txt(side == "sell" and "SELL ORDERS" or "BUY ORDERS", F.HEAD, 16, C.TEXT)
-        txt(side == "sell" and "you buy from these" or "you sell to these", F.BODY, 13, C.DIM)
-        Gui:endContainer()
-        rule()
-        local fromW = bookW - 40 - 110 - 100 - 32
-        StationFrame.columns({ { 110, "PRICE", RIGHT }, { 100, "QTY", RIGHT }, { fromW, "FROM" } })
-        local vis = math.max(1, math.floor((bookH - 52 - 36 - 10) / 34))
-        local f1, l1 = StationFrame.list("book" .. side, #orders, vis, 34)
-        if #orders == 0 then
-            Gui:beginStackContainer()
-            Gui:setPadding(px(20), px(12))
-            txt("None.", F.BODY, 13, C.DIM)
+        if about.ability then txt(about.ability, F.BODY_SEMI, 13, C.VIOLET) end
+    elseif st.view == "mine" then
+        if #mine == 0 then txt("None standing. Place one below.", F.BODY, 13, C.DIM) end
+        local fit = math.max(1, math.floor(viewH / 34) - 1)
+        for i, order in ipairs(mine) do
+            if i > fit then
+                txt(string.format("... and %d more", #mine - fit), F.BODY, 12, C.DIM)
+                break
+            end
+            local def = Items:getDefinition(order.itemId)
+            Gui:beginHorizontalContainer()
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:setSpacing(px(12))
+            cell(44, order.side == "buy" and "Buy" or "Sell", F.BODY_SEMI, 13, order.side == "buy" and C.AMBER or C.SUB)
+            cell(tradeW - 44 - 150 - 80 - 36, clip(def and def.displayName or "?", 26), F.BODY, 13, C.TEXT)
+            cell(150, string.format("%s @ %s", grouped(order.units), grouped(order.price)), F.MONO, 13, C.SUB, RIGHT)
+            if button("Cancel", { width = 80, height = 28, size = 12, pad = 8 }) and key then
+                MarketSystem:cancel(station, key, order)
+                notify("Order cancelled; the broker keeps the fee.")
+            end
             Gui:endContainer()
         end
-        for i = f1, l1 do
-            local o = orders[i]
-            local mineRow = o.owner == "player"
-            local _, click = StationFrame.row(34, false)
-            cell(110, grouped(o.price), F.MONO, 14, color, RIGHT)
-            cell(100, grouped(o.units), F.MONO, 14, C.TEXT, RIGHT)
-            cell(fromW, ownerName(o), F.BODY, 13, mineRow and C.AMBER or C.SUB)
-            StationFrame.endRow()
-            -- Clicking an order trades against it at its price
-            if click then
-                st.side = side == "sell" and "buy" or "sell"
-                st.price = o.price
+    else
+        -- Sellers and buyers side by side; clicking one trades against it at its price
+        local book = MarketSystem:book(station)
+        local colW = math.floor((tradeW - 24) / 2)
+        local fit = math.max(1, math.floor((viewH - 24) / 26))
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(px(24))
+        for _, side in ipairs({ "sell", "buy" }) do
+            local orders = {}
+            for _, o in ipairs(book:orders(side, item.id) or {}) do orders[#orders + 1] = o end
+            table.sort(orders, function(a, b)
+                if side == "sell" then return a.price < b.price end
+                return a.price > b.price
+            end)
+            Gui:beginVerticalContainer()
+            Gui:setFixedWidth(px(colW))
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+            Gui:setFixedHeight(px(22))
+            StationFrame.label(side == "sell" and "Sellers" or "Buyers")
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            StationFrame.label("Units @ cr")
+            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+            Gui:endContainer()
+            if #orders == 0 then txt("None.", F.BODY, 13, C.DIM) end
+            for i, o in ipairs(orders) do
+                if i > fit then break end
+                Gui:beginStackContainer()
+                Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+                Gui:setFixedHeight(px(26))
+                local hover = Gui:isMouseOver(FocusType.Mouse)
+                if hover then Gui:setBackgroundColor(C.HOVER) end
+                txt(clip(ownerName(o), 20), F.BODY, 13, o.owner == "player" and C.AMBER or C.SUB)
+                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+                txt(string.format("%s @ %s", grouped(o.units), grouped(o.price)), F.MONO, 13, C.TEXT)
+                Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                Gui:endContainer()
+                if hover and Input:mouse():isPressed(MouseControl.Left) then
+                    st.side = side == "sell" and "buy" or "sell"
+                    st.price = o.price
+                end
             end
+            Gui:endContainer()
         end
-        StationFrame.endList()
-        StationFrame.more(#orders, l1)
-        StationFrame.endPanel()
-    end
-    Gui:endContainer()
-    Gui:endContainer()
-
-    -- Trade
-    StationFrame.panel(tradeW, H, { pad = 20, spacing = 18 })
-    Gui:beginHorizontalContainer()
-    for _, side in ipairs({ "buy", "sell" }) do
-        local on = st.side == side
-        Gui:beginStackContainer()
-        Gui:setFixedSize(px((tradeW - 40) / 2), px(44))
-        local hover = Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor(on and (side == "buy" and C.CYAN or C.AMBER) or (hover and C.SELECT or C.NONE))
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(C.EDGE)
-        txt(side:upper(), F.HEAD, 17, on and C.BG or C.SUB)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:endContainer()
-        if hover and Input:mouse():isPressed(MouseControl.Left) and not on then st.side, st.price = side, nil end
-    end
-    Gui:endContainer()
-
-    if not item then
-        txt("Pick something to trade.", F.BODY, 14, C.DIM)
-        StationFrame.endPanel()
-        return
-    end
-    local buying = st.side == "buy"
-
-    -- Where the goods are
-    Gui:beginVerticalContainer()
-    Gui:setSpacing(px(8))
-    txt(buying and "DELIVERED TO" or "SOLD FROM", F.BODY_SEMI, 12, C.DIM)
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(8))
-    local boxW = math.floor((tradeW - 40 - 8) / 2)
-    StationFrame.tile(boxW, "STATION HANGAR", grouped(inH), buying and C.CYAN or C.TEXT)
-    StationFrame.tile(boxW, "SHIP CARGO", grouped(inC), C.TEXT)
-    Gui:endContainer()
-    if not buying and inC > 0 then
-        if button(string.format("MOVE %s FROM CARGO TO HANGAR", grouped(inC)), { height = 32, size = 12 }) then
-            move(item, hold, store, inC, "to the hangar")
-        end
     end
     Gui:endContainer()
 
@@ -594,14 +534,20 @@ function StationTabs.market(station, W, H)
     st.qty = math.max(1, math.min(st.qty or 1, buying and 1000000000 or math.max(1, inH)))
     local best = buying and (quote.ask or quote.bid or quote.last) or (quote.bid or quote.ask or quote.last)
     st.price = math.max(1, st.price or math.floor(best or item.startEquilibriumPrice or 10))
-    Gui:beginVerticalContainer()
-    Gui:setSpacing(px(8))
-    txt("QUANTITY", F.BODY_SEMI, 12, C.DIM)
+    local function labelled(name)
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(px(110))
+        StationFrame.label(name)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:endContainer()
+    end
     Gui:beginHorizontalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(px(6))
+    labelled("Quantity")
     st.qty = math.max(1, StationFrame.stepper(st.qty, { { "-10", -10 }, { "-", -1 }, { "+", 1 }, { "+10", 10 } },
         numberField("marketQty", st.qty, function(n) st.qty = n end), 110))
-    if button("MAX", { height = 40, size = 12, pad = 8 }) then
+    if button("Max", { height = 40, size = 12, pad = 10 }) then
         if buying then
             local unitPrice = quote.ask or st.price
             st.qty = math.max(1, math.floor(PlayerWallet:get() / math.max(1, unitPrice)))
@@ -610,12 +556,20 @@ function StationTabs.market(station, W, H)
         end
     end
     Gui:endContainer()
-    txt("PRICE PER UNIT  (for an order)", F.BODY_SEMI, 12, C.DIM)
+    Gui:beginHorizontalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(px(6))
+    labelled("Order price")
     local stepPrice = math.max(1, math.floor(st.price * 0.1))
     st.price = math.max(1, StationFrame.stepper(st.price,
         { { "-10%", -stepPrice, width = 56 }, { "-1", -1 }, { "+1", 1 }, { "+10%", stepPrice, width = 56 } }, nil, 110))
     Gui:endContainer()
     st.qty = math.min(st.qty, buying and 1000000000 or math.max(1, inH))
+    if not buying and inC > 0 then
+        if button(string.format("Move %s from cargo to hangar", grouped(inC)), { height = 30, size = 12 }) then
+            move(item, hold, store, inC, "to the hangar")
+        end
+    end
 
     -- What it comes to
     local now, nowUnits = marketFill(station, st.side, item.id, st.qty)
@@ -623,65 +577,55 @@ function StationTabs.market(station, W, H)
     local fee = owned and 0 or math.ceil(orderValue * cfg.brokerFee)
     local tax = (buying or owned) and 0 or math.ceil(orderValue * cfg.salesTax)
     local total = buying and (orderValue + fee) or (orderValue - fee - tax)
-    StationFrame.panel(tradeW - 40, nil, { pad = 16, spacing = 10, fill = C.BG })
-    local function line(label, value, color, size)
+    rule()
+    local function line(name, value, color, size)
         Gui:beginStackContainer()
-        Gui:setFixedWidth(px(tradeW - 72))
-        txt(label, F.MONO, size or 14, C.DIM)
+        Gui:setFixedSize(px(tradeW), px(20))
+        txt(name, F.BODY, size or 13, C.SUB)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt(value, F.MONO, size or 14, color or C.TEXT)
+        txt(value, F.MONO, size or 13, color or C.TEXT)
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         Gui:endContainer()
     end
-    line(buying and "Market now" or "Market now",
-        nowUnits > 0 and string.format("%s for %s", grouped(nowUnits), grouped(now)) or "no one", nowUnits > 0 and C.TEXT or C.DIM)
-    line("Order subtotal", grouped(orderValue))
-    line(string.format("Broker fee %.1f%%", owned and 0 or cfg.brokerFee * 100), grouped(fee))
-    if not buying then line(string.format("Sales tax %.1f%%", owned and 0 or cfg.salesTax * 100), grouped(tax)) end
-    line("Mass", grouped((item.mass or 0) * st.qty) .. " t")
-    rule()
-    line(buying and "ORDER TOTAL" or "ORDER NETS", grouped(total) .. " CR", buying and C.CYAN or C.AMBER, 17)
-    StationFrame.endPanel()
+    line("Market now", nowUnits > 0 and string.format("%s for %s", grouped(nowUnits), grouped(now)) or "no one",
+        nowUnits > 0 and C.TEXT or C.DIM)
+    line(string.format("Order %s  ·  fee %.1f%%%s", grouped(orderValue), owned and 0 or cfg.brokerFee * 100,
+        buying and "" or string.format("  ·  tax %.1f%%", owned and 0 or cfg.salesTax * 100)), grouped(fee + tax), C.DIM)
+    line(buying and "Order total" or "Order nets", grouped(total) .. " cr", C.TEXT, 16)
 
     -- Do it
     local canNow = buying and (quote.ask ~= nil) or (inH > 0)
     if button(buying and string.format("BUY %s NOW", grouped(st.qty)) or string.format("SELL %s NOW", grouped(st.qty)),
-            { kind = "primary", width = tradeW - 40, height = 52, size = 18, enabled = canNow }) then
+            { kind = "primary", width = tradeW, height = 46, size = 14, enabled = canNow }) then
         if buying then buyNow(station, item.id, st.qty) else sellNow(station, item.id, math.min(st.qty, inH)) end
     end
     local canOrder = buying and PlayerWallet:has(orderValue + fee) or (not buying and inH >= st.qty and PlayerWallet:has(fee))
-    if button(string.format("PLACE %s ORDER AT %s", buying and "BUY" or "SELL", grouped(st.price)),
-            { kind = "outline", width = tradeW - 40, height = 46, size = 15, enabled = canOrder }) then
+    if button(string.format("Place %s order at %s", buying and "buy" or "sell", grouped(st.price)),
+            { width = tradeW, height = 38, size = 13, enabled = canOrder }) then
         placeOrder(station, st.side, item.id, st.qty, st.price)
     end
-    StationFrame.para(tradeW - 40, buying
-        and "Bought goods go to your hangar here. Credits for an order are held until it fills, is cancelled or lapses."
-        or "You sell from your hangar here: move goods out of the hold first. Goods for an order are held until it fills.",
-        12, C.DIM)
     -- Stolen or contraband: what a lawful market here makes of it
     local hot = StolenGoods.hot(store, item.id, now) + StolenGoods.hot(hold, item.id, now)
     if StolenGoods.isContraband(item.id) or hot > 0 then
         local text
         if StolenGoods.isContraband(item.id) then
-            text = "CONTRABAND. No lawful market buys it, and a security scan confiscates it from your hold."
+            text = "Contraband. No lawful market buys it, and a security scan confiscates it from your hold."
         else
             local cools = math.max(StolenGoods.coolsAt(store, item.id, now) or now, StolenGoods.coolsAt(hold, item.id, now) or now)
             local left = math.max(0, cools - now)
-            text = string.format("%d HOT (stolen): %d in the hangar, %d in the hold. %s Cools in %d:%02d; a scan "
+            text = string.format("%d hot (stolen): %d in the hangar, %d in the hold. %s Cools in %d:%02d; a scan "
                 .. "confiscates it from your hold.", hot, StolenGoods.hot(store, item.id, now), StolenGoods.hot(hold, item.id, now),
-                (game().docked and game().docked.hideout) and "Sell it on the FENCE tab." or "No market buys it; a pirate fence will.",
+                (game().docked and game().docked.hideout) and "Sell it on the Fence tab." or "No market buys it; a pirate fence will.",
                 math.floor(left / 60), math.floor(left % 60))
         end
-        Gui:beginHorizontalContainer()
-        Gui:setPadding(px(12), px(10))
-        Gui:setBackgroundColor(Color(C.RED.r, C.RED.g, C.RED.b, 0.10))
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(C.RED)
-        StationFrame.para(tradeW - 64, text, 12, C.RED)
-        Gui:endContainer()
+        StationFrame.para(tradeW, text, 12, C.RED)
+    else
+        StationFrame.para(tradeW, buying
+            and "Bought goods go to your hangar here. Credits for an order are held until it fills, is cancelled or lapses."
+            or "You sell from your hangar here: move goods out of the hold first. Goods for an order are held until it fills.",
+            11, C.DIM)
     end
-    StationFrame.endPanel()
+    Gui:endContainer()
 end
-
 
 return StationTabs.market

@@ -23,14 +23,14 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---     immediately reveals the target site's coordinates.
 ---
 --- Gameplay:
----   * Salvageable hulks are stripped with a Salvager Beam (`tool.kind == "salvage"`)
+---   * Salvageable hulks are stripped with a Gleaner Beam (`tool.kind == "salvage"`)
 ---     in cycles, yielding Hull Scrap, Salvaged Electronics, Data Cubes, intact
 ---     ship modules/weapons, and rare Blueprint Copies (BPCs).
 ---   * Cargo Caches float among the debris and unlock automatically when the
 ---     player holds position within `cacheScanRange` for `cacheScanTime` seconds.
 ---   * Higher-tier sites may be guarded by pirate scavengers.
 --- One wreck at a salvage site: stripped a charge at a time with a
---- Salvager Beam.
+--- Gleaner Beam.
 ---@class SalvageHulk
 ---@field index integer its place in the site's list
 ---@field seed integer
@@ -724,7 +724,7 @@ function SalvageSites:checkCleared(site, game)
     return true
 end
 
---- Execute one Salvager Beam cycle on a hulk.
+--- Execute one Gleaner Beam cycle on a hulk.
 ---@param game table
 ---@param hulk table
 ---@param units integer
@@ -797,7 +797,7 @@ function SalvageSites:hulkInfoFor(entity)
     return nil
 end
 
---- Whether a hulk is within the Salvager Beam's reach of shipPos.
+--- Whether a hulk is within the Gleaner Beam's reach of shipPos.
 function SalvageSites:hulkInReach(shipPos, hulk, extraScale)
     if not shipPos or not hulk or not hulk.pos then return false end
     local reach = (hulk.scale or 0.04) * 2.0 + cfg().salvageRange * (extraScale or 1)

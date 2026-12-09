@@ -725,7 +725,7 @@ function SystemMap:draw(state, x, y, sx, sy)
     local cx, cy = x + hx, y + hy
 
     -- Background (use SimpleRect — DrawEx.Rect uses additive blend which can't darken)
-    DrawEx.SimpleRect(x, y, sx, sy, Color(0.02, 0.02, 0.03, 0.97))
+    DrawEx.SimpleRect(x, y, sx, sy, Color(0.016, 0.024, 0.04, 0.97))
 
     -- (Title, controls: MapFrame, drawn over the map by the game state)
     local labels = MapLabels.begin()
@@ -738,8 +738,8 @@ function SystemMap:draw(state, x, y, sx, sy)
             if ringScreenRadius > 2 then
 
                 local c = entry.isMoon
-                    and { r = 0.6, g = 0.6, b = 0.7, a = 0.2 }
-                    or  { r = 0.8, g = 0.8, b = 0.9, a = 0.35 }
+                    and { r = 1.0, g = 1.0, b = 1.0, a = 0.06 }
+                    or  { r = 1.0, g = 1.0, b = 1.0, a = 0.13 }
 
                 local r = ringScreenRadius
                 -- Skip if ring quad is off screen or too large
@@ -959,8 +959,8 @@ function SystemMap:draw(state, x, y, sx, sy)
         local ms = 6
         DrawEx.SimpleRect(cpx - ms, cpy - 0.5, ms * 2, 1, Color(0.25, 0.82, 0.75, 0.9))
         DrawEx.SimpleRect(cpx - 0.5, cpy - ms, 1, ms * 2, Color(0.25, 0.82, 0.75, 0.9))
-        DrawEx.TextAlpha('Roboto', "SELECTED", 9,
-            cpx + ms + 2, cpy - 5, 80, 12, 1.0, 0.8, 0.3, 0.9, 0.0, 0.5)
+        DrawEx.TextAlpha('RobotoMedium', "SELECTED", 9,
+            cpx + ms + 2, cpy - 5, 80, 12, 0.25, 0.82, 0.75, 0.9, 0.0, 0.5)
     end
 
     if state.autopilotPos and state.shipEntity then
@@ -1016,67 +1016,86 @@ function SystemMap:draw(state, x, y, sx, sy)
         end
     end
 
-    -- Draw selected entity info panel
+    -- What the system holds, on the left; the selection, on the right
+    self:drawLegend(state, x + 44, y + MapFrame.barHeight + 40)
     if state.selected then
-        self:drawSelectedInfo(state, x + sx - 250, y + MapFrame.barHeight + 12, 240)
+        self:drawSelectedInfo(state, x + sx, y + MapFrame.barHeight + 40)
     end
-
-    -- Schematic layout badge
-    local tx, ty, tw, th = x + 10, y + sy - 30, 260, 20
-    DrawEx.SimpleRect(tx - 4, ty, tw, th, Color(0.03, 0.04, 0.055, 0.6))
-    DrawEx.TextAlpha('Roboto', "SCHEMATIC SYSTEM MAP  ·  NOT TO SCALE", 11,
-        tx, ty + 3, tw, 14, 0.72, 0.85, 0.95, 0.85, 0.0, 0.5)
 end
 
---- Draw info panel for selected entity
+local TEXT = { 0.89, 0.91, 0.93 }
+local SUB = { 0.76, 0.79, 0.82 }
+local DIM = { 0.55, 0.58, 0.62 }
+local TEAL = { 0.25, 0.82, 0.75 }
+
+local function text(font, s, size, x, y, w, h, rgb, alignX)
+    DrawEx.TextAlpha(font, s, size, x, y, w, h, rgb[1], rgb[2], rgb[3], 1, alignX or 0, 0.5)
+end
+
+--- The counts of what is in the system, under a small label.
 ---@param state table
 ---@param x number
 ---@param y number
----@param w number
-function SystemMap:drawSelectedInfo(state, x, y, w)
+function SystemMap:drawLegend(state, x, y)
+    local planets, belts, stations, gates = 0, 0, 0, 0
+    for _, e in ipairs(state.entities) do
+        if e.isPlanet then planets = planets + 1
+        elseif e.isBelt and not e.isRing then belts = belts + 1
+        elseif e.isStation then stations = stations + 1
+        elseif e.isGate then gates = gates + 1 end
+    end
+    text('RobotoMedium', "IN THIS SYSTEM", 10, x, y, 200, 14, DIM)
+    local ty = y + 24
+    for _, row in ipairs({ { "Planets", planets }, { "Belts", belts }, { "Stations", stations }, { "Gates", gates } }) do
+        text('Roboto', row[1], 13, x, ty, 120, 20, SUB)
+        text('FiraMono', tostring(row[2]), 13, x + 96, ty, 40, 20, TEXT, 1)
+        ty = ty + 24
+    end
+    text('Roboto', "Schematic, not to scale", 11, x, ty + 8, 200, 16, DIM)
+end
+
+--- What the selection is, against the right edge: a dark band fading out to
+--- the left, the name large, then its numbers.
+---@param state table
+---@param right number the map's right edge
+---@param y number
+function SystemMap:drawSelectedInfo(state, right, y)
     local entry = state.selected
     if not entry then return end
 
-    local lineH = 18
+    local x, cw = MapFrame.sidePanel(right, y - 24, 260)
     local ty = y
+    text('RobotoMedium', "SELECTED", 10, x, ty, cw, 14, TEAL)
+    ty = ty + 20
+    text('RobotoMedium', entry.label, 24, x, ty, cw, 32, TEXT)
+    ty = ty + 34
+    local kind = entry.isStar and "Star" or entry.isMoon and "Moon" or entry.isPlanet and "Planet"
+        or entry.isRing and "Ring" or entry.isBelt and "Asteroid belt" or entry.isStation and "Station"
+        or entry.isGate and "Jump gate" or "Object"
+    text('Roboto', kind, 13, x, ty, cw, 18, DIM)
+    ty = ty + 28
+    DrawEx.SimpleRect(x, ty, cw, 1, Color(1, 1, 1, 0.08))
+    ty = ty + 12
 
-    DrawEx.Rect(x - 5, y - 5, w + 10, 140, Color(0.03, 0.04, 0.055, 0.9))
-
-    local c = entry.color
-    DrawEx.TextAlpha('Roboto', entry.label, 14, x, ty, w, lineH,
-        c[1], c[2], c[3], 1.0, 0.0, 0.5)
-    ty = ty + lineH + 4
-
-    -- Position
-    local pos = entry.pos
-    DrawEx.TextAlpha('Roboto',
-        string.format("Pos: (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z),
-        10, x, ty, w, lineH, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
-    ty = ty + lineH
-
-    -- Radius (real-world equivalent)
-    local scale = entry.scale or 0
-    DrawEx.TextAlpha('Roboto', "Radius: " .. formatDistance(scale), 10, x, ty, w, lineH,
-        0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
-    ty = ty + lineH
-
-    -- Distance from ship (real-world equivalent)
+    local rows = {}
     if state.shipEntity then
         local shipRb = state.shipEntity:get(PhysicsComponents.RigidBody)
         if shipRb and shipRb:getRigidBody() then
-            local shipPos = shipRb:getRigidBody():getPos()
-            local dist = shipPos:distance(pos)
-            DrawEx.TextAlpha('Roboto', "Distance: " .. formatDistance(dist), 10, x, ty, w, lineH,
-                0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
-            ty = ty + lineH
+            rows[#rows + 1] = { "Distance", formatDistance(shipRb:getRigidBody():getPos():distance(entry.pos)) }
         end
     end
-
-    -- Orbit radius (real-world equivalent)
-    if entry.orbitRadius and entry.orbitRadius > 0 then
-        DrawEx.TextAlpha('Roboto', "Orbit: " .. formatDistance(entry.orbitRadius), 10, x, ty, w, lineH,
-            0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
+    if entry.scale and entry.scale > 0 then rows[#rows + 1] = { "Radius", formatDistance(entry.scale) } end
+    if entry.orbitRadius and entry.orbitRadius > 0 then rows[#rows + 1] = { "Orbit", formatDistance(entry.orbitRadius) } end
+    for _, row in ipairs(rows) do
+        text('Roboto', row[1], 13, x, ty, cw, 22, SUB)
+        text('FiraMono', row[2], 13, x, ty, cw, 22, TEXT, 1)
+        ty = ty + 26
     end
+
+    ty = ty + 10
+    DrawEx.SimpleBorder(1, x, ty, 20, 18, Color(1, 1, 1, 0.16))
+    text('FiraMono', "N", 11, x, ty, 20, 18, DIM, 0.5)
+    text('Roboto', "autopilot", 12, x + 28, ty, 120, 18, DIM)
 end
 
 return SystemMap

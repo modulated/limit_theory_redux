@@ -20,8 +20,8 @@ Items.byName = {}
 ---@class ItemId
 
 --- The key an item or a group is filed under: its name with the spaces and
---- the punctuation taken out, so "Ship Engine, Thruster" is reached as
---- `Items.Equipment.ShipEngineThruster`.
+--- the punctuation taken out, so "Comet Drive" is reached as
+--- `Items.Equipment.CometDrive`.
 ---@param name string
 ---@return string
 local function keyOf(name)
@@ -70,7 +70,7 @@ function Items:getDefinition(id)
     return nil
 end
 
---- An item by name, as written or as a key ("Ship Engine, Thruster" and
+--- An item by name, as written or as a key ("Comet Drive" and
 --- "ShipEngineThruster" both find it). The way config and save data should
 --- name an item.
 ---@param name string

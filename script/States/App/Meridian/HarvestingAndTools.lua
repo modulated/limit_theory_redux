@@ -96,7 +96,7 @@ function Meridian:mineableRock(ignoreLaser, reachScale)
     local rbCmp = self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body then return nil end
-    -- In reach (a better sensor reaches further: Survey Scanner, Ship
+    -- In reach (a better sensor reaches further: Lodestar Scanner, Ship
     -- Sensor): the one under the crosshair, else the nearest
     local rocks = self:rocksInReach(reachScale)
     local best, bestAim
@@ -351,7 +351,7 @@ end
 -- Salvaging (Modules/Exploration/Managers/SalvageSites.lua)
 ------------------------------------------------------------------------------
 
---- The Salvager Beam on a mount (the given one, or the first), or nil.
+--- The Gleaner Beam on a mount (the given one, or the first), or nil.
 ---@param mountId string|nil
 ---@return FittingDefinition|nil def, string|nil mountId
 function Meridian:salvageMount(mountId)
@@ -370,7 +370,7 @@ function Meridian:salvageMount(mountId)
     return nil
 end
 
---- How long one salvage cycle takes with this Salvager Beam and fit.
+--- How long one salvage cycle takes with this Gleaner Beam and fit.
 ---@param def FittingDefinition
 ---@return number seconds
 function Meridian:salvageCycle(def)
@@ -392,7 +392,7 @@ function Meridian:targetSalvage(entity, name)
         { 0.30, 0.92, 0.85 })
 end
 
---- Start or stop the Salvager Beam on the given mount (action bar slot).
+--- Start or stop the Gleaner Beam on the given mount (action bar slot).
 ---@param mountId string|nil
 function Meridian:toggleSalvage(mountId)
     if self.salvageJob then
@@ -434,7 +434,7 @@ function Meridian:toggleSalvage(mountId)
         { 0.30, 0.94, 0.86 })
 end
 
---- Stop the Salvager Beam.
+--- Stop the Gleaner Beam.
 ---@param why string|nil
 ---@param color table|nil
 function Meridian:stopSalvage(why, color)
@@ -443,7 +443,7 @@ function Meridian:stopSalvage(why, color)
     if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
 end
 
---- Each frame: advance active Salvager Beam cycle and update SalvageSites.
+--- Each frame: advance active Gleaner Beam cycle and update SalvageSites.
 ---@param dt number
 function Meridian:updateSalvage(dt)
     if not self:isTravelGame() then return end
@@ -501,7 +501,7 @@ end
 
 function Meridian:toggleScoop(mountId)
     local def, id = self:toolMountOfKind("scoop", mountId)
-    local label = (def and def.displayName) or "Gas Scoop"
+    local label = (def and def.displayName) or "Nebula Siphon"
     if self.scoopJob then
         self:stopScoop(label .. " disengaged.")
         return
@@ -528,7 +528,7 @@ end
 
 function Meridian:toggleCollector(mountId)
     local def, id = self:toolMountOfKind("collector", mountId)
-    local label = (def and def.displayName) or "Radiation Collector"
+    local label = (def and def.displayName) or "Sunwell Collector"
     if self.collectorJob then
         self:stopCollector(label .. " disengaged.")
         return
@@ -567,11 +567,11 @@ function Meridian:updateResourceHarvesting(dt)
     local shipPos = self:shipPosition()
     local rate = math.max(0.1, self:fitStat("miningRate", 1))
 
-    -- Gas Scoop job
+    -- Nebula Siphon job
     if self.scoopJob then
         local job = self.scoopJob
         local def = self:toolMountOfKind("scoop", job.mountId)
-        local label = (def and def.displayName) or job.label or "Gas Scoop"
+        local label = (def and def.displayName) or job.label or "Nebula Siphon"
         local zone = ResourceZones:activeGasZone(shipPos)
         if not def then
             self:stopScoop(label .. " removed.")
@@ -597,11 +597,11 @@ function Meridian:updateResourceHarvesting(dt)
         end
     end
 
-    -- Radiation Collector job
+    -- Sunwell Collector job
     if self.collectorJob then
         local job = self.collectorJob
         local def = self:toolMountOfKind("collector", job.mountId)
-        local label = (def and def.displayName) or job.label or "Radiation Collector"
+        local label = (def and def.displayName) or job.label or "Sunwell Collector"
         local zone, intensity = ResourceZones:activeRadiationZone(shipPos)
         if not def then
             self:stopCollector(label .. " removed.")

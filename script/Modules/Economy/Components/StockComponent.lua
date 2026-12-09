@@ -48,8 +48,8 @@ local function isHull(def)
     local Hulls = package.loaded["Shared.Registries.Hulls"]
     if Hulls and Hulls.forItem and Hulls:forItem(def.id) then return true end
     -- The registry is not loaded everywhere (the headless tools): the hulls
-    -- are the "Ship Hull, ..." constructs
-    return def.group == "Constructs" and (def.displayName or ""):find("^Ship Hull") ~= nil
+    -- are the "... Hull" constructs
+    return def.group == "Constructs" and (def.displayName or ""):find(" Hull$") ~= nil
 end
 StockComponent.isHull = isHull
 

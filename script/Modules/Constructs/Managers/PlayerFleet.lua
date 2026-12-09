@@ -55,13 +55,13 @@ local PlayerFleet = {
 ------------------------------------------------------------------------------
 
 --- A new game: one ship, in the starting hull, with nothing in it.
----@param hullName string|nil the hull to start in (default the Small Hull)
+---@param hullName string|nil the hull to start in (default the Harpy)
 ---@return PlayerShip|nil
 function PlayerFleet:reset(hullName)
     self.ships = {}
     self.nextId = 1
     self.activeId = nil
-    local hull = (hullName and Hulls:getByName(hullName)) or Hulls:getByName("Small Hull")
+    local hull = (hullName and Hulls:getByName(hullName)) or Hulls:getByName("Harpy")
     if not hull then return nil end
     local ship = self:commission(hull, nil)
     self.activeId = ship and ship.id or nil

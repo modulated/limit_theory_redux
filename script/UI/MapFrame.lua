@@ -1,23 +1,25 @@
 local DrawEx = require("UI.DrawEx")
 
---- The frame every map draws over itself, so it is plain that a map is open
---- (the 3D map shows the scene, which looks like flying otherwise) and why
---- the ship's keys don't fly the ship: a bar across the top with the maps as
---- tabs, the open map's controls and how to close it, and a border around
---- the screen.
+--- The frame every map draws over itself, in the Edge look, so it is plain
+--- that a map is open and why the ship's keys don't fly the ship: a dark
+--- fade down from the top with the system on the left, the maps as tabs in
+--- the middle (the open one underlined in teal) and how to close it on the
+--- right; along the bottom, the open map's controls.
 ---@class MapFrame
 local MapFrame = {}
 
 local FONT = 'Roboto'
-local BAR_HEIGHT = 52
-local BORDER = 2
-local ACCENT = Color(0.25, 0.82, 0.75, 1.0)
-local BAR = Color(0.03, 0.04, 0.055, 0.92)
+local FONT_MED = 'RobotoMedium'
+local MONO = 'FiraMono'
+local BAR_HEIGHT = 64
+local TEAL = { 0.25, 0.82, 0.75 }
+local TEXT = { 0.89, 0.91, 0.93 }
+local DIM = { 0.55, 0.58, 0.62 }
 
 --- The maps in M's order: tab name and each map's own controls.
 local MAPS = {
-    { tab = "SYSTEM", controls = "Left click: select  ·  N: autopilot to it  ·  Wheel: zoom  ·  Right drag: pan  ·  Amber: unidentified signatures" },
-    { tab = "GALAXY", controls = "Left click: plot a route  ·  N: set course  ·  Wheel: zoom  ·  Right drag: pan" },
+    { tab = "System", controls = "Click: select  ·  N: autopilot to it  ·  Wheel: zoom  ·  Right drag: pan  ·  Amber: unidentified signatures" },
+    { tab = "Galaxy", controls = "Click: plot a route  ·  N: set course  ·  Wheel: zoom  ·  Right drag: pan" },
 }
 
 --- Height of the top bar: what a map keeps clear at the top of its area.
@@ -37,7 +39,51 @@ function MapFrame.tabAt(px, py)
     return nil
 end
 
----@param mode integer 1 = 2D, 2 = 3D, 3 = galaxy
+local function text(font, s, size, x, y, w, h, rgb, a, alignX)
+    DrawEx.TextAlpha(font, s, size, x, y, w, h, rgb[1], rgb[2], rgb[3], a or 1, alignX or 0, 0.5)
+end
+
+local function width(font, size, s)
+    return Cache.Font(font, size):getSize(s).z
+end
+
+--- A dark band fading out from an edge: `steps` strips, each fainter.
+---@param x number
+---@param y number
+---@param w number
+---@param h number
+---@param fromBottom boolean
+local function fadeBand(x, y, w, h, fromBottom)
+    local steps = 16
+    local step = h / steps
+    for i = 0, steps - 1 do
+        local a = 0.88 * (1 - i / steps)
+        local sy = fromBottom and (y + h - (i + 1) * step) or (y + i * step)
+        DrawEx.SimpleRect(x, sy, w, math.ceil(step), Color(0.016, 0.024, 0.04, a))
+    end
+end
+
+--- The dark band a map's selection sits on, against the right edge: solid
+--- under the text, fading out to the left. Returns where the text starts and
+--- how wide it may be.
+---@param right number the map's right edge
+---@param y number
+---@param h number
+---@return number x
+---@return number w
+function MapFrame.sidePanel(right, y, h)
+    local w, solid = 400, 300
+    local x0 = right - w
+    local steps = 16
+    local fadeW = (w - solid) / steps
+    for i = 0, steps - 1 do
+        DrawEx.SimpleRect(x0 + i * fadeW, y, math.ceil(fadeW), h, Color(0.016, 0.024, 0.04, 0.85 * (i + 1) / steps))
+    end
+    DrawEx.SimpleRect(x0 + w - solid, y, solid, h, Color(0.016, 0.024, 0.04, 0.85))
+    return right - 44 - 250, 250
+end
+
+---@param mode integer 1 = system, 2 = galaxy
 ---@param mapCount integer how many maps M cycles through (no galaxy map without a galaxy)
 ---@param x number
 ---@param y number
@@ -47,46 +93,59 @@ function MapFrame.draw(mode, mapCount, x, y, w, h)
     local map = MAPS[mode]
     if not map then return end
 
-    -- Border
-    DrawEx.SimpleRect(x, y, w, BORDER, ACCENT)
-    DrawEx.SimpleRect(x, y + h - BORDER, w, BORDER, ACCENT)
-    DrawEx.SimpleRect(x, y, BORDER, h, ACCENT)
-    DrawEx.SimpleRect(x + w - BORDER, y, BORDER, h, ACCENT)
+    fadeBand(x, y, w, BAR_HEIGHT + 24, false)
+    fadeBand(x, y + h - 56, w, 56, true)
 
-    -- Bar
-    DrawEx.SimpleRect(x, y, w, BAR_HEIGHT, BAR)
-    DrawEx.SimpleRect(x, y + BAR_HEIGHT - 1, w, 1, ACCENT)
+    -- Left: where you are, as the HUD's system chip
+    local game = Meridian
+    local system = game and game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
+    local level = game and game.currentHostility and game:currentHostility()
+    local cy = y + 30
+    local c = level and level.color or TEAL
+    DrawEx.Circle(x + 44, cy, 4, Color(c[1], c[2], c[3], 1))
+    local lx = x + 60
+    if system then
+        local name = system.name:upper()
+        text(FONT_MED, name, 14, lx, cy - 10, 400, 20, TEXT)
+        lx = lx + width(FONT_MED, 14, name) + 14
+    end
+    if level then
+        text(FONT_MED, level.name:upper(), 10, lx, cy - 8, 600, 16, DIM)
+    end
 
-    -- Tabs: MAP  2D  3D  GALAXY, the open one lit
-    local tx = x + 14
-    DrawEx.TextAlpha(FONT, "MAP", 16, tx, y + 6, 60, 22, 0.6, 0.7, 0.8, 0.9, 0.0, 0.5)
-    tx = tx + 60
+    -- Middle: the maps as tabs, the open one underlined
+    local size = 13
+    local pad = 18
+    local total = 0
+    for i = 1, mapCount do total = total + width(FONT_MED, size, MAPS[i].tab) + 2 * pad end
+    local tx = x + (w - total) / 2
     tabRects = {}
     local mouse = Input:mouse():position()
     for i = 1, mapCount do
-        local lit = i == mode
         local label = MAPS[i].tab
-        local tw = Cache.Font(FONT, 16):getSize(label).z
-        local rect = { mode = i, x = tx - 8, y = y + 4, w = tw + 16, h = 28 }
+        local tw = width(FONT_MED, size, label) + 2 * pad
+        local rect = { mode = i, x = tx, y = y + 14, w = tw, h = 34 }
         tabRects[#tabRects + 1] = rect
+        local lit = i == mode
         local hover = mouse.x >= rect.x and mouse.x <= rect.x + rect.w and mouse.y >= rect.y and mouse.y <= rect.y + rect.h
+        text(FONT_MED, label, size, tx, rect.y, tw, rect.h, (lit or hover) and TEXT or DIM, 1, 0.5)
         if lit then
-            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(0.25, 0.82, 0.75, 0.22))
-        elseif hover then
-            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(1.0, 1.0, 1.0, 0.05))
+            DrawEx.SimpleRect(tx, rect.y + rect.h - 2, tw, 2, Color(TEAL[1], TEAL[2], TEAL[3], 1))
         end
-        local c = lit and 1.0 or 0.5
-        DrawEx.TextAlpha(FONT, label, 16, tx, y + 6, tw, 24, c, c, c, 1.0, 0.0, 0.5)
-        tx = tx + tw + 28
+        tx = tx + tw
     end
 
-    -- How to leave, on the right
-    DrawEx.TextAlpha(FONT, "Click a tab or M: switch map  ·  Esc: close", 13, x + w - 414, y + 8, 400, 20,
-        0.85, 0.85, 0.85, 0.9, 1.0, 0.5)
+    -- Right: how to leave
+    local hint = "switch map   Esc  close"
+    local hw = width(FONT, 12, hint)
+    local rx = x + w - 44 - hw
+    DrawEx.SimpleBorder(1, rx - 30, cy - 9, 20, 18, Color(1, 1, 1, 0.16))
+    text(MONO, "M", 11, rx - 30, cy - 9, 20, 18, DIM, 1, 0.5)
+    text(FONT, hint, 12, rx, cy - 9, hw + 4, 18, DIM)
 
-    -- The map's controls, and why the ship doesn't respond
-    DrawEx.TextAlpha(FONT, map.controls .. "   |   Ship controls paused: the autopilot keeps flying", 11,
-        x + 14, y + 32, w - 28, 16, 0.65, 0.75, 0.85, 0.85, 0.0, 0.5)
+    -- Bottom: the map's controls, and why the ship doesn't respond
+    text(FONT, map.controls .. "   ·   Ship controls paused: the autopilot keeps flying", 12,
+        x, y + h - 34, w, 18, DIM, 1, 0.5)
 end
 
 return MapFrame

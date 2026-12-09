@@ -512,7 +512,7 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
-        fittings       = { "Smuggler's Hold", "Smuggler's Hold, Large" },
+        fittings       = { "Shadow Hold", "Shadow Hold, Deep" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
         -- (analysed) within `analyseRange` gives itself away if it is the
@@ -589,39 +589,39 @@ Config.game = {
         -- About 20k of parts for a patrol ship, 7-16k for the civilians
         losses = {
             security = {
-                { "Steel", 40 }, { "Armour Plating", 2 }, { "Ship Weapon, Pulse Turret", 2 },
-                { "Shield Capacitor", 1 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+                { "Steel", 40 }, { "Drakescale Plating", 2 }, { "Ember Repeater", 2 },
+                { "Aegis Cell", 1 }, { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
             },
             mercenary = {
-                { "Steel", 20 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
-                { "Shield Capacitor", 1 },
+                { "Steel", 20 }, { "Drakescale Plating", 1 }, { "Ember Repeater", 1 },
+                { "Aegis Cell", 1 },
             },
             trader = {
-                { "Steel", 60 }, { "Armour Plating", 1 }, { "Cargo Pod", 2 },
-                { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+                { "Steel", 60 }, { "Drakescale Plating", 1 }, { "Vault Pod", 2 },
+                { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
             },
             blockadeRunner = {
-                { "Steel", 55 }, { "Armour Plating", 2 }, { "Shield Capacitor", 2 },
-                { "Afterburner", 1 }, { "Cargo Pod", 2 }, { "Manoeuvring Thrusters", 2 },
+                { "Steel", 55 }, { "Drakescale Plating", 2 }, { "Aegis Cell", 2 },
+                { "Wyrmfire Burner", 1 }, { "Vault Pod", 2 }, { "Wingbeat Thrusters", 2 },
             },
             miner = {
-                { "Steel", 40 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+                { "Steel", 40 }, { "Rockrender Beam", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
             },
             worker = {
-                { "Steel", 20 }, { "Manoeuvring Thrusters", 1 }, { "Ship Computer", 1 },
+                { "Steel", 20 }, { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
             },
             -- The pirates' (at a hideout): lighter, cheaper ships
             pirate = {
-                { "Steel", 15 }, { "Armour Plating", 1 }, { "Ship Weapon, Pulse Turret", 1 },
+                { "Steel", 15 }, { "Drakescale Plating", 1 }, { "Ember Repeater", 1 },
             },
             pirateScout = {
-                { "Steel", 8 }, { "Ship Weapon, Pulse Turret", 1 },
+                { "Steel", 8 }, { "Ember Repeater", 1 },
             },
             pirateMerchant = {
-                { "Steel", 30 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+                { "Steel", 30 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
             },
             pirateMiner = {
-                { "Steel", 35 }, { "Mining Laser", 1 }, { "Cargo Pod", 1 }, { "Manoeuvring Thrusters", 1 },
+                { "Steel", 35 }, { "Rockrender Beam", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
             },
         },
     },
@@ -629,7 +629,7 @@ Config.game = {
     economy = {
         startingCredits = 1000,
         hullRepairCost  = 2.0,   -- credits per point of hull where the station has no plating
-        -- Repairs are made of Armour Plating out of the docked station's
+        -- Repairs are made of Drakescale Plating out of the docked station's
         -- stock (Modules/Economy/Managers/Repairs.lua): this many hull points
         -- a plate, at the station's own valuation of plating (dearer when it
         -- is short). With none on its shelves it repairs at `hullRepairCost`
@@ -766,13 +766,13 @@ Config.game = {
     -- them is an item bought or made (res/data/modules.toml).
     -- Refitting is free, but only at a station, out of its hangar.
     fitting = {
-        startingHull  = "Small Hull", -- the hull a new game flies (Shared/Definitions/HullDefs.lua)
+        startingHull  = "Harpy", -- the hull a new game flies (Shared/Definitions/HullDefs.lua)
         -- What a new game's first ship comes fitted with, by fitting name.
         -- Every ship after it starts empty: a fit belongs to the ship it is
         -- on (Modules/Constructs/Managers/PlayerFleet.lua).
-        startingModules = { "Shield Capacitor" },
+        startingModules = { "Aegis Cell" },
         -- ...and on its mounts (the mining laser is a tool on a mount)
-        startingWeapons = { "Mining Laser" },
+        startingWeapons = { "Rockrender Beam" },
     },
 
     -- The player's own industry (Modules/Economy/Managers/PlayerFactories.lua):
@@ -1196,7 +1196,7 @@ Config.game = {
     overview = {
         refreshInterval  = 0.25, -- seconds between rebuilds of the list
         -- Base asteroid radar range (game units, 10 km each) and cap, scaled
-        -- by the ship's `scanRange` stat and boosted further by a Survey Scanner.
+        -- by the ship's `scanRange` stat and boosted further by a Lodestar Scanner.
         asteroidRange    = 45.0,
         maxAsteroids     = 60,
         surveyRangeBonus = 2.2,

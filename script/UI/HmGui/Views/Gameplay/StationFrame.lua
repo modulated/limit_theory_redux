@@ -36,9 +36,10 @@ end
 --- The palette: the Edge look (UI/HmGui/Styles/EdgeStyle) -- near-black
 --- panels, hairlines, neutral greys and one teal accent for what you act on
 StationFrame.C = {
-    BG = hex("#080A0E"),        -- the screen, a field, a tile
-    HEAD = hex("#05070A"),      -- the header bar
-    PANEL = hex("#0C1015"),     -- a panel
+    BG = hex("#06080C"),        -- the screen
+    HEAD = hex("#090C11"),      -- the header bar
+    PANEL = Color(0, 0, 0, 0),  -- a panel: open, on the screen
+    TILE = hex("#080B10"),      -- a stat tile, a field
     SELECT = Color(0.25, 0.82, 0.75, 0.14), -- a selected row, a pressed button
     HOVER = Color(1, 1, 1, 0.04), -- a row under the cursor
     RULE = Color(1, 1, 1, 0.08),  -- a panel's border, a rule
@@ -61,8 +62,8 @@ local C = StationFrame.C
 
 --- The fonts: headings, a clean body, numbers in mono
 local F = {
-    HEAD = "RobotoCondensedBold",
-    HEAD_SEMI = "RobotoCondensed",
+    HEAD = "RobotoMedium",
+    HEAD_SEMI = "Roboto",
     BODY = "Roboto",
     BODY_SEMI = "RobotoMedium",
     MONO = "FiraMono",
@@ -135,6 +136,14 @@ local function txt(value, name, size, color)
 end
 StationFrame.txt = txt
 
+--- A small upper-case label: what a value or a section is
+---@param value string
+---@param color Color|nil
+local function kicker(value, color)
+    txt(tostring(value):upper(), F.BODY_SEMI, 10, color or C.DIM)
+end
+StationFrame.label = kicker
+
 --- Text in a box of a fixed design width, aligned in it
 function StationFrame.cell(width, value, name, size, color, align)
     Gui:beginStackContainer()
@@ -189,11 +198,10 @@ function StationFrame.button(label, opts)
         local on = opts.kind == "on"
         Gui:setBackgroundColor((on or hover) and C.SELECT or C.NONE)
         Gui:setBorderWidth(1)
-        Gui:setBorderColor(enabled and (opts.kind == "outline" or on) and C.AMBER or C.EDGE)
-        color = not enabled and C.DIM or ((opts.kind == "outline" or on) and C.AMBER or C.SUB)
+        Gui:setBorderColor((on and enabled) and C.AMBER or C.DASH)
+        color = not enabled and C.DIM or (on and C.AMBER or C.TEXT)
     end
-    txt(label, opts.font or ((opts.kind == "primary" or opts.kind == "outline") and F.HEAD or F.BODY_SEMI),
-        opts.size or 14, color)
+    txt(label, opts.font or F.BODY_SEMI, opts.size or 13, color)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:endContainer()
     local wasClicked = clicked(hover)
@@ -210,10 +218,25 @@ local button = StationFrame.button
 function StationFrame.filters(list, current, width)
     local picked = nil
     Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(6))
+    Gui:setSpacing(px(20))
     for _, f in ipairs(list) do
-        if button(f.label, { kind = f.id == current and "on" or nil, height = 30, size = 12,
-                width = width, pad = 10 }) then
+        local on = f.id == current
+        Gui:beginStackContainer()
+        if width then Gui:setFixedWidth(px(width)) end
+        Gui:setFixedHeight(px(28))
+        local hover = Gui:isMouseOver(FocusType.Mouse)
+        txt(f.label, F.BODY_SEMI, 13, (on or hover) and C.TEXT or C.DIM)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        if on then
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
+            Gui:setFixedHeight(1)
+            Gui:setBackgroundColor(C.AMBER)
+            Gui:endContainer()
+        end
+        Gui:endContainer()
+        if clicked(hover) and not on then
+            Sfx.play("ui_click", 0.7)
             picked = f.id
         end
     end
@@ -264,9 +287,9 @@ end
 function StationFrame.stat(label, value, valueColor, align, size)
     Gui:beginVerticalContainer()
     Gui:setChildrenAlignment(align or AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(2))
-    txt(label, F.BODY_SEMI, 12, C.DIM)
-    txt(value, F.MONO_MED, size or 20, valueColor or C.TEXT)
+    Gui:setSpacing(px(4))
+    kicker(label, C.DIM)
+    txt(value, F.MONO, size or 18, valueColor or C.TEXT)
     Gui:endContainer()
 end
 local stat = StationFrame.stat
@@ -275,13 +298,13 @@ local stat = StationFrame.stat
 function StationFrame.tile(width, label, value, color)
     Gui:beginVerticalContainer()
     if width then Gui:setFixedWidth(px(width)) end
-    Gui:setPadding(px(12), px(10))
+    Gui:setPadding(px(14), px(12))
     Gui:setSpacing(px(4))
-    Gui:setBackgroundColor(C.BG)
+    Gui:setBackgroundColor(C.TILE)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(C.RULE)
-    txt(label, F.BODY_SEMI, 12, C.DIM)
-    txt(value, F.MONO_MED, 16, color or C.TEXT)
+    kicker(label, C.DIM)
+    txt(value, F.MONO, 18, color or C.TEXT)
     Gui:endContainer()
 end
 
@@ -290,10 +313,8 @@ function StationFrame.bar(width, height, frac, color)
     frac = math.max(0, math.min(1, frac or 0))
     Gui:beginStackContainer()
     if width then Gui:setFixedWidth(px(width)) else Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top) end
-    Gui:setFixedHeight(px(height or 10))
-    Gui:setBackgroundColor(C.BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(C.EDGE)
+    Gui:setFixedHeight(px(height or 4))
+    Gui:setBackgroundColor(Color(1, 1, 1, 0.10))
     if frac > 0 then
         Gui:beginStackContainer()
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
@@ -312,8 +333,10 @@ function StationFrame.panel(width, height, opts)
     if width then Gui:setFixedWidth(px(width)) end
     if height then Gui:setFixedHeight(px(height)) end
     Gui:setBackgroundColor(opts.fill or C.PANEL)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(opts.accent and C.AMBER or C.RULE)
+    if opts.accent then
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(C.AMBER)
+    end
     if opts.pad then Gui:setPadding(px(opts.pad), px(opts.padY or opts.pad)) end
     if opts.spacing then Gui:setSpacing(px(opts.spacing)) end
 end
@@ -326,12 +349,12 @@ end
 function StationFrame.titleBar(title, note, right, size)
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:setPadding(px(20), px(14))
+    Gui:setPadding(px(14), px(12))
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(px(16))
-    txt(title, F.HEAD, size or 19, C.TEXT)
+    txt(title:sub(1, 1):upper() .. title:sub(2):lower(), F.BODY_SEMI, size and size - 1 or 18, C.TEXT)
     if note then txt(note, F.BODY, 13, C.DIM) end
     Gui:endContainer()
     if right then
@@ -350,10 +373,10 @@ end
 function StationFrame.columns(cols, padX)
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:setPadding(px(padX or 20), px(9))
+    Gui:setPadding(px(padX or 14), px(8))
     Gui:setSpacing(px(16))
     for _, c in ipairs(cols) do
-        cell(c[1], c[2], F.BODY_SEMI, 12, C.DIM, c[3])
+        cell(c[1], tostring(c[2]):upper(), F.BODY_SEMI, 10, C.DIM, c[3])
     end
     Gui:endContainer()
     rule()
@@ -387,7 +410,7 @@ function StationFrame.row(height, selected, padX, spacing)
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setPadding(px(padX or 20), 0)
+    Gui:setPadding(px(padX or 14), 0)
     Gui:setSpacing(px(spacing or 16))
     return hover, clicked(hover)
 end
@@ -403,7 +426,7 @@ function StationFrame.twoLine(width, top, bottom, topColor, topFont, align)
     if width then Gui:setFixedWidth(px(width)) end
     if align then Gui:setChildrenAlignment(align, AlignVertical.Center) end
     Gui:setSpacing(px(1))
-    txt(top, topFont or F.BODY_SEMI, 15, topColor or C.TEXT)
+    txt(top, topFont or F.BODY, 14, topColor or C.TEXT)
     if bottom and bottom ~= "" then txt(bottom, F.BODY, 12, C.DIM) end
     Gui:endContainer()
 end
@@ -506,7 +529,7 @@ function StationFrame.stepper(value, steps, field, valueWidth)
     end
     Gui:beginStackContainer()
     Gui:setFixedSize(px(valueWidth or 110), px(40))
-    Gui:setBackgroundColor(C.BG)
+    Gui:setBackgroundColor(C.TILE)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(C.EDGE)
     if field then
@@ -642,44 +665,68 @@ end
 ------------------------------------------------------------------------------
 -- The header and the tab strip
 
-local HEADER_H, TABS_H = 72, 56
+local HEADER_H, TABS_H = 96, 44
+local PAD = 64
+
+--- A thin vertical rule, `h` design pixels tall
+local function vrule(h)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(1, px(h))
+    Gui:setBackgroundColor(C.RULE)
+    Gui:endContainer()
+end
 
 local function header(args)
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(HEADER_H))
-    Gui:setPadding(px(32), 0)
+    Gui:setPadding(px(PAD), 0)
     Gui:setBackgroundColor(C.HEAD)
 
-    -- Left: the station and where it is
+    -- Left: docked where, and whose it is
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(32))
-    txt(args.title or "Station", F.HEAD, 26, C.TEXT)
-    Gui:beginHorizontalContainer()
-    Gui:setSpacing(px(8))
-    for _, c in ipairs(args.chips or {}) do chip(c.text, c.color) end
+    Gui:setSpacing(px(28))
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(px(4))
+    kicker("Docked", C.AMBER)
+    txt(args.title or "Station", F.BODY_SEMI, 24, C.TEXT)
     Gui:endContainer()
+    for _, f in ipairs(args.facts or {}) do
+        vrule(40)
+        Gui:beginVerticalContainer()
+        Gui:setSpacing(px(4))
+        kicker(f.label)
+        txt(f.value, F.BODY, 14, f.color or C.SUB)
+        Gui:endContainer()
+    end
     Gui:endContainer()
 
-    -- Right: the wallet, the ship, the way out
+    -- Right: the wallet, the hold, the way out
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
-    Gui:setSpacing(px(28))
-    stat("WALLET", grouped(PlayerWallet:get()) .. " CR", C.TEXT, AlignHorizontal.Right)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(1, px(40))
-    Gui:setBackgroundColor(C.RULE)
+    Gui:setSpacing(px(36))
+    stat("Credits", grouped(PlayerWallet:get()) .. " cr", C.TEXT, AlignHorizontal.Right)
+    local used, capacity = PlayerCargo:getLoad()
+    Gui:beginVerticalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:setSpacing(px(4))
+    kicker("Cargo")
+    Gui:beginHorizontalContainer()
+    txt(grouped(used), F.MONO, 18, C.TEXT)
+    txt(" / " .. grouped(capacity) .. " t", F.MONO, 18, C.DIM)
+    Gui:endContainer()
     Gui:endContainer()
     local ship = PlayerFleet:active()
     Gui:beginVerticalContainer()
-    Gui:setSpacing(px(2))
-    txt("SHIP", F.BODY_SEMI, 12, C.DIM)
-    txt(ship and ship.name or "-", F.HEAD, 19, C.TEXT)
+    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:setSpacing(px(4))
+    kicker("Ship")
+    txt(ship and ship.name or "-", F.BODY, 14, C.SUB)
     Gui:endContainer()
-    if button("UNDOCK", { kind = "primary", height = 48, size = 19, pad = 32 }) and args.onUndock then
+    if button("UNDOCK", { height = 44, size = 13, pad = 26 }) and args.onUndock then
         args.onUndock()
     end
     Gui:endContainer()
@@ -691,8 +738,7 @@ local function tabStrip(args)
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(TABS_H))
-    Gui:setPadding(px(32), 0)
-    Gui:setBackgroundColor(C.BG)
+    Gui:setPadding(px(PAD - 14), 0)
 
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
@@ -700,18 +746,22 @@ local function tabStrip(args)
         local active = tab.id == args.active
         Gui:beginStackContainer()
         Gui:setFixedHeight(px(TABS_H))
-        Gui:setPadding(px(28), 0)
+        Gui:setPadding(px(14), 0)
         local hover = Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor(active and C.PANEL or (hover and C.HOVER or C.NONE))
-        txt(tab.label, F.HEAD, 17, active and C.AMBER or (hover and C.SUB or C.DIM))
+        txt(tab.label, F.BODY_SEMI, 13, active and C.TEXT or (hover and C.SUB or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
-        Gui:setFixedHeight(px(2))
-        Gui:setBackgroundColor(active and C.AMBER or C.NONE)
+        if active then
+            Gui:beginStackContainer()
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
+            Gui:setFixedHeight(px(2))
+            Gui:setBackgroundColor(C.AMBER)
+            Gui:endContainer()
+        end
         Gui:endContainer()
-        Gui:endContainer()
-        if clicked(hover) and not active and args.onTab then args.onTab(tab.id) end
+        if clicked(hover) and not active and args.onTab then
+            Sfx.play("ui_click", 0.7)
+            args.onTab(tab.id)
+        end
     end
     Gui:endContainer()
 
@@ -719,7 +769,7 @@ local function tabStrip(args)
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setSpacing(px(8))
     for _, action in ipairs(args.actions or {}) do
-        if button(action.label, { enabled = action.enabled, height = 36, size = 13 }) and action.callback then
+        if button(action.label, { enabled = action.enabled, height = 32, size = 12 }) and action.callback then
             action.callback()
         end
     end
@@ -734,11 +784,11 @@ end
 ---@return number width, number height
 function StationFrame.area()
     local sw, sh = Window:width() / u, Window:height() / u
-    return math.floor(sw - 64), math.floor(sh - HEADER_H - TABS_H - 2 - 24 - 32)
+    return math.floor(sw - 2 * PAD), math.floor(sh - HEADER_H - TABS_H - 2 - 36 - 32)
 end
 
 --- Draw the docked screen.
----@param args table { title, chips = {{text, color}}, tabs = {{id, label}},
+---@param args table { title, facts = {{label, value, color}}, tabs = {{id, label}},
 ---   active, onTab(id), actions = {{label, enabled, callback}}, onUndock(),
 ---   body = function(width, height) drawing the tab in the main area }
 function StationFrame.draw(args)
@@ -752,11 +802,15 @@ function StationFrame.draw(args)
     header(args)
     rule()
     tabStrip(args)
+    Gui:beginStackContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
+    Gui:setPaddingEx(px(PAD), 0, px(PAD), 0)
     rule()
+    Gui:endContainer()
 
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setPadding(px(32), px(24))
+    Gui:setPaddingEx(px(PAD), px(36), px(PAD), px(32))
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setSpacing(px(24))
     if args.body then

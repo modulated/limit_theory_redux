@@ -137,7 +137,7 @@ FittingDefinition.STATS = {
 FittingDefinition.ABILITIES = {
     shieldBoost = { name = "Shield Boost", effect = function(a)
         return string.format("restores %d%% of shield", math.floor((a.magnitude or 0.5) * 100 + 0.5)) end },
-    afterburner = { name = "Afterburner", effect = function(a)
+    afterburner = { name = "Wyrmfire Burner", effect = function(a)
         return string.format("x%.1f thrust for %gs", a.magnitude or 2.0, a.duration or 0) end },
     repairPulse = { name = "Repair Pulse", effect = function(a)
         return string.format("repairs %d%% of hull", math.floor((a.magnitude or 0.2) * 100 + 0.5)) end },

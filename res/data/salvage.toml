@@ -17,7 +17,7 @@ sites_per_system = [3, 5]
 detect_range     = 8000000    # ~0.53 AU base sensor signature range
 identify_range   = 200000     # ~2M km base discovery range
 stream_range     = 150000     # spawn physical hulks/caches within this distance
-salvage_range    = 2.5        # Salvager Beam reach beyond target surface (25 km)
+salvage_range    = 2.5        # Gleaner Beam reach beyond target surface (25 km)
 cache_scan_range = 0.8        # close-range cargo cache scan distance (8 km)
 cache_scan_time  = 3.0        # seconds in range to unlock a cache
 scan_interval    = 0.35
@@ -93,35 +93,35 @@ bpc_chance    = 0.14
 # Intact modules/weapons dropped from wrecks and cargo caches (names from items.toml).
 [pools]
 modules = [
-    "Shield Capacitor",
-    "Armour Plating",
-    "Manoeuvring Thrusters",
-    "Ship Sensor",
-    "Ship Computer",
-    "Shield Booster",
-    "Afterburner",
-    "Cargo Pod",
-    "Mining Laser",
-    "Salvager Beam",
-    "Gas Scoop",
-    "Radiation Collector",
-    "Survey Scanner",
-    "Ship Weapon, Pulse Turret",
-    "Ship Weapon, Beam Turret",
-    "Ship Weapon, Launcher Turret",
+    "Aegis Cell",
+    "Drakescale Plating",
+    "Wingbeat Thrusters",
+    "Oracle Eye",
+    "Cogitator Core",
+    "Ward Surge",
+    "Wyrmfire Burner",
+    "Vault Pod",
+    "Rockrender Beam",
+    "Gleaner Beam",
+    "Nebula Siphon",
+    "Sunwell Collector",
+    "Lodestar Scanner",
+    "Ember Repeater",
+    "Starbolt Turret",
+    "Hornet Launcher",
 ]
 
 rare_modules = [
-    "Salvager Beam Mk II",
-    "Mining Laser Mk II",
-    "Gas Scoop Mk II",
-    "Radiation Collector Mk II",
-    "Shield Capacitor Mk II",
-    "Armour Plating Mk II",
-    "Afterburner Mk II",
-    "Ship Sensor Mk II",
-    "Ship Weapon, Pulse Turret Mk II",
-    "Ship Weapon, Beam Turret Mk II",
-    "Deep-Space Sensor Array",
-    "Signal Triangulator",
+    "Gleaner Beam Mk II",
+    "Rockrender Beam Mk II",
+    "Nebula Siphon Mk II",
+    "Sunwell Collector Mk II",
+    "Aegis Cell Mk II",
+    "Drakescale Plating Mk II",
+    "Wyrmfire Burner Mk II",
+    "Oracle Eye Mk II",
+    "Ember Repeater Mk II",
+    "Starbolt Turret Mk II",
+    "Farseer Array",
+    "Huntsman Triangulator",
 ]

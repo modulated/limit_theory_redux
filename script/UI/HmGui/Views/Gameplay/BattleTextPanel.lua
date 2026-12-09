@@ -1,6 +1,6 @@
 -- Scrolling battle text, right of the middle of the screen: what the ship's
 -- weapons do and what is done to it (Meridian:battleText).
---   "Pulse Turret hit Pirate Raider: 56 damage (2 hits, 20 to shields)"
+--   "Ember Repeater hit Pirate Raider: 56 damage (2 hits, 20 to shields)"
 --   "Pirate Raider hit you: 12 damage"
 --   "Pirate Raider destroyed"
 -- New lines come in at the bottom and push the older ones up; each fades

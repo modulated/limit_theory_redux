@@ -344,7 +344,7 @@ outputs = [
 
 [[recipe]]
 id = 24
-name = "Ship Sensor Factory"
+name = "Oracle Eye Factory"
 class = "Factory"
 duration = 450
 inputs = [
@@ -355,13 +355,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Sensor", count = 1 },
+    { item = "Oracle Eye", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
 [[recipe]]
 id = 25
-name = "Ship Computer Factory"
+name = "Cogitator Core Factory"
 class = "Factory"
 duration = 360
 inputs = [
@@ -373,13 +373,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Computer", count = 1 },
+    { item = "Cogitator Core", count = 1 },
     { item = "Waste", count = 70 },
 ]
 
 [[recipe]]
 id = 26
-name = "Thruster Engine Factory"
+name = "Comet Drive Factory"
 class = "Factory"
 duration = 900
 inputs = [
@@ -391,13 +391,13 @@ inputs = [
     { item = "Thorium", count = 2 },
 ]
 outputs = [
-    { item = "Ship Engine, Thruster", count = 1 },
+    { item = "Comet Drive", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
 [[recipe]]
 id = 27
-name = "Pulse Turret Weapon Factory"
+name = "Ember Repeater Weapon Factory"
 class = "Factory"
 duration = 790
 inputs = [
@@ -408,13 +408,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Weapon, Pulse Turret", count = 1 },
+    { item = "Ember Repeater", count = 1 },
     { item = "Waste", count = 40 },
 ]
 
 [[recipe]]
 id = 28
-name = "Solo Ship Hull Drydock"
+name = "Imp Hull Drydock"
 class = "Drydock"
 duration = 1800
 inputs = [
@@ -426,12 +426,12 @@ inputs = [
     { item = "Platinum", count = 1 },
     { item = "Infolytic Chip", count = 1 },
     { item = "Thorium", count = 1 },
-    { item = "Ship Sensor", count = 1 },
-    { item = "Ship Computer", count = 1 },
-    { item = "Ship Engine, Thruster", count = 1 },
+    { item = "Oracle Eye", count = 1 },
+    { item = "Cogitator Core", count = 1 },
+    { item = "Comet Drive", count = 1 },
 ]
 outputs = [
-    { item = "Ship Hull, Solo", count = 1 },
+    { item = "Imp Hull", count = 1 },
     { item = "Waste", count = 725 },
 ]
 
@@ -448,8 +448,8 @@ inputs = [
     { item = "Gold", count = 116 },
     { item = "Platinum", count = 19 },
     { item = "Infolytic Chip", count = 18 },
-    { item = "Ship Sensor", count = 1 },
-    { item = "Ship Computer", count = 1 },
+    { item = "Oracle Eye", count = 1 },
+    { item = "Cogitator Core", count = 1 },
     { item = "Thorium", count = 1 },
 ]
 outputs = [
@@ -459,7 +459,7 @@ outputs = [
 
 [[recipe]]
 id = 30
-name = "Shield Capacitor Factory"
+name = "Aegis Cell Factory"
 class = "Factory"
 duration = 420
 inputs = [
@@ -469,13 +469,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Shield Capacitor", count = 1 },
+    { item = "Aegis Cell", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 31
-name = "Armour Plating Mill"
+name = "Drakescale Plating Mill"
 class = "Factory"
 duration = 300
 inputs = [
@@ -484,13 +484,13 @@ inputs = [
     { item = "Steel", count = 2 },
 ]
 outputs = [
-    { item = "Armour Plating", count = 1 },
+    { item = "Drakescale Plating", count = 1 },
     { item = "Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 32
-name = "Cargo Pod Factory"
+name = "Vault Pod Factory"
 class = "Factory"
 duration = 360
 inputs = [
@@ -499,7 +499,7 @@ inputs = [
     { item = "Steel", count = 2 },
 ]
 outputs = [
-    { item = "Cargo Pod", count = 1 },
+    { item = "Vault Pod", count = 1 },
     { item = "Waste", count = 50 },
 ]
 
@@ -517,13 +517,13 @@ inputs = [
     { item = "Plastic", count = 1 },
 ]
 outputs = [
-    { item = "Manoeuvring Thrusters", count = 1 },
+    { item = "Wingbeat Thrusters", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 34
-name = "Shield Booster Factory"
+name = "Ward Surge Factory"
 class = "Factory"
 duration = 540
 inputs = [
@@ -534,13 +534,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Shield Booster", count = 1 },
+    { item = "Ward Surge", count = 1 },
     { item = "Waste", count = 50 },
 ]
 
 [[recipe]]
 id = 35
-name = "Afterburner Factory"
+name = "Wyrmfire Burner Factory"
 class = "Factory"
 duration = 600
 inputs = [
@@ -551,13 +551,13 @@ inputs = [
     { item = "Thorium", count = 1 },
 ]
 outputs = [
-    { item = "Afterburner", count = 1 },
+    { item = "Wyrmfire Burner", count = 1 },
     { item = "Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 36
-name = "Hull Repair Pulse Factory"
+name = "Mending Pulse Factory"
 class = "Factory"
 duration = 720
 inputs = [
@@ -568,13 +568,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Hull Repair Pulse", count = 1 },
+    { item = "Mending Pulse", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
 [[recipe]]
 id = 37
-name = "Mining Laser Factory"
+name = "Rockrender Beam Factory"
 class = "Factory"
 duration = 540
 inputs = [
@@ -585,13 +585,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Mining Laser", count = 1 },
+    { item = "Rockrender Beam", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 38
-name = "Survey Scanner Factory"
+name = "Lodestar Scanner Factory"
 class = "Factory"
 duration = 600
 inputs = [
@@ -601,13 +601,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Survey Scanner", count = 1 },
+    { item = "Lodestar Scanner", count = 1 },
     { item = "Waste", count = 40 },
 ]
 
 [[recipe]]
 id = 39
-name = "Beam Turret Weapon Factory"
+name = "Starbolt Turret Weapon Factory"
 class = "Factory"
 duration = 850
 inputs = [
@@ -619,13 +619,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Weapon, Beam Turret", count = 1 },
+    { item = "Starbolt Turret", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 40
-name = "Launcher Turret Weapon Factory"
+name = "Hornet Launcher Weapon Factory"
 class = "Factory"
 duration = 800
 inputs = [
@@ -638,13 +638,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Ship Weapon, Launcher Turret", count = 1 },
+    { item = "Hornet Launcher", count = 1 },
     { item = "Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 41
-name = "Cannon Bay Weapon Works"
+name = "Thunderhead Cannon Weapon Works"
 class = "Factory"
 duration = 1800
 inputs = [
@@ -656,13 +656,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Weapon, Cannon Bay", count = 1 },
+    { item = "Thunderhead Cannon", count = 1 },
     { item = "Waste", count = 220 },
 ]
 
 [[recipe]]
 id = 42
-name = "Beam Bay Weapon Works"
+name = "Sunspear Array Weapon Works"
 class = "Factory"
 duration = 2700
 inputs = [
@@ -675,13 +675,13 @@ inputs = [
     { item = "Infolytic Chip", count = 6 },
 ]
 outputs = [
-    { item = "Ship Weapon, Beam Bay", count = 1 },
+    { item = "Sunspear Array", count = 1 },
     { item = "Waste", count = 260 },
 ]
 
 [[recipe]]
 id = 43
-name = "Small Ship Hull Drydock"
+name = "Harpy Hull Drydock"
 class = "Drydock"
 duration = 4200
 inputs = [
@@ -693,18 +693,18 @@ inputs = [
     { item = "Platinum", count = 1 },
     { item = "Infolytic Chip", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Ship Sensor", count = 1 },
-    { item = "Ship Computer", count = 1 },
-    { item = "Ship Engine, Thruster", count = 1 },
+    { item = "Oracle Eye", count = 1 },
+    { item = "Cogitator Core", count = 1 },
+    { item = "Comet Drive", count = 1 },
 ]
 outputs = [
-    { item = "Ship Hull, Small", count = 1 },
+    { item = "Harpy Hull", count = 1 },
     { item = "Waste", count = 980 },
 ]
 
 [[recipe]]
 id = 44
-name = "Compact Ship Hull Drydock"
+name = "Griffin Hull Drydock"
 class = "Drydock"
 duration = 9000
 inputs = [
@@ -716,18 +716,18 @@ inputs = [
     { item = "Platinum", count = 2 },
     { item = "Infolytic Chip", count = 4 },
     { item = "Thorium", count = 3 },
-    { item = "Ship Sensor", count = 1 },
-    { item = "Ship Computer", count = 2 },
-    { item = "Ship Engine, Thruster", count = 3 },
+    { item = "Oracle Eye", count = 1 },
+    { item = "Cogitator Core", count = 2 },
+    { item = "Comet Drive", count = 3 },
 ]
 outputs = [
-    { item = "Ship Hull, Compact", count = 1 },
+    { item = "Griffin Hull", count = 1 },
     { item = "Waste", count = 2200 },
 ]
 
 [[recipe]]
 id = 45
-name = "Medium Ship Hull Drydock"
+name = "Manticore Hull Drydock"
 class = "Drydock"
 duration = 14400
 inputs = [
@@ -739,18 +739,18 @@ inputs = [
     { item = "Platinum", count = 3 },
     { item = "Infolytic Chip", count = 6 },
     { item = "Thorium", count = 5 },
-    { item = "Ship Sensor", count = 2 },
-    { item = "Ship Computer", count = 2 },
-    { item = "Ship Engine, Thruster", count = 4 },
+    { item = "Oracle Eye", count = 2 },
+    { item = "Cogitator Core", count = 2 },
+    { item = "Comet Drive", count = 4 },
 ]
 outputs = [
-    { item = "Ship Hull, Medium", count = 1 },
+    { item = "Manticore Hull", count = 1 },
     { item = "Waste", count = 3200 },
 ]
 
 [[recipe]]
 id = 47
-name = "Market Datalink Factory"
+name = "Tradewind Datalink Factory"
 class = "Factory"
 duration = 660
 inputs = [
@@ -761,13 +761,13 @@ inputs = [
     { item = "Infolytic Chip", count = 3 },
 ]
 outputs = [
-    { item = "Market Datalink", count = 1 },
+    { item = "Tradewind Datalink", count = 1 },
     { item = "Waste", count = 40 },
 ]
 
 [[recipe]]
 id = 46
-name = "Impeller Engine Factory"
+name = "Riftwing Impeller Factory"
 class = "Factory"
 duration = 1100
 inputs = [
@@ -778,7 +778,7 @@ inputs = [
     { item = "Thorium", count = 1 },
 ]
 outputs = [
-    { item = "Ship Engine, Impeller", count = 1 },
+    { item = "Riftwing Impeller", count = 1 },
     { item = "Waste", count = 120 },
 ]
 
@@ -793,8 +793,8 @@ inputs = [
     { item = "Transparent Aluminum", count = 300 },
     { item = "Steel", count = 600 },
     { item = "Thorium", count = 80 },
-    { item = "Ship Sensor", count = 5 },
-    { item = "Ship Computer", count = 10 },
+    { item = "Oracle Eye", count = 5 },
+    { item = "Cogitator Core", count = 10 },
 ]
 outputs = [
     { item = "Refinery Outpost Kit", count = 1 },
@@ -813,8 +813,8 @@ inputs = [
     { item = "Steel", count = 900 },
     { item = "Thorium", count = 100 },
     { item = "Infolytic Chip", count = 20 },
-    { item = "Ship Sensor", count = 8 },
-    { item = "Ship Computer", count = 15 },
+    { item = "Oracle Eye", count = 8 },
+    { item = "Cogitator Core", count = 15 },
 ]
 outputs = [
     { item = "Manufacturing Outpost Kit", count = 1 },
@@ -838,18 +838,18 @@ outputs = [
 
 [[recipe]]
 id = 51
-name = "Drone Control Core Factory"
+name = "Familiar Core Factory"
 class = "Factory"
 duration = 900
 inputs = [
     { item = "Infolytic Chip", count = 4 },
     { item = "Iridium", count = 4 },
     { item = "Radioactive Isotopes", count = 2 },
-    { item = "Ship Computer", count = 1 },
+    { item = "Cogitator Core", count = 1 },
     { item = "Energy Cell", count = 50 },
 ]
 outputs = [
-    { item = "Drone Control Core", count = 1 },
+    { item = "Familiar Core", count = 1 },
     { item = "Waste", count = 6 },
 ]
 
@@ -859,11 +859,11 @@ name = "Combat Drone Drydock"
 class = "Drydock"
 duration = 3600
 inputs = [
-    { item = "Drone Control Core", count = 1 },
+    { item = "Familiar Core", count = 1 },
     { item = "Iridium", count = 10 },
     { item = "Steel", count = 60 },
-    { item = "Ship Weapon, Pulse Turret", count = 1 },
-    { item = "Ship Sensor", count = 1 },
+    { item = "Ember Repeater", count = 1 },
+    { item = "Oracle Eye", count = 1 },
     { item = "Energy Cell", count = 200 },
 ]
 outputs = [
@@ -908,23 +908,23 @@ outputs = [
 
 [[recipe]]
 id = 55
-name = "Deep-Space Sensor Array Factory"
+name = "Farseer Array Factory"
 class = "Factory"
 duration = 420
 inputs = [
-    { item = "Ship Sensor", count = 1 },
+    { item = "Oracle Eye", count = 1 },
     { item = "Infolytic Chip", count = 2 },
     { item = "Copper", count = 6 },
     { item = "Energy Cell", count = 30 },
 ]
 outputs = [
-    { item = "Deep-Space Sensor Array", count = 1 },
+    { item = "Farseer Array", count = 1 },
     { item = "Waste", count = 3 },
 ]
 
 [[recipe]]
 id = 56
-name = "Signal Triangulator Factory"
+name = "Huntsman Triangulator Factory"
 class = "Factory"
 duration = 360
 inputs = [
@@ -934,13 +934,13 @@ inputs = [
     { item = "Energy Cell", count = 30 },
 ]
 outputs = [
-    { item = "Signal Triangulator", count = 1 },
+    { item = "Huntsman Triangulator", count = 1 },
     { item = "Waste", count = 2 },
 ]
 
 [[recipe]]
 id = 57
-name = "Large Ship Hull Drydock"
+name = "Hydra Hull Drydock"
 class = "Drydock"
 duration = 21600
 inputs = [
@@ -952,18 +952,18 @@ inputs = [
     { item = "Platinum", count = 6 },
     { item = "Infolytic Chip", count = 12 },
     { item = "Thorium", count = 10 },
-    { item = "Ship Sensor", count = 3 },
-    { item = "Ship Computer", count = 3 },
-    { item = "Ship Engine, Thruster", count = 6 },
+    { item = "Oracle Eye", count = 3 },
+    { item = "Cogitator Core", count = 3 },
+    { item = "Comet Drive", count = 6 },
 ]
 outputs = [
-    { item = "Ship Hull, Large", count = 1 },
+    { item = "Hydra Hull", count = 1 },
     { item = "Waste", count = 6400 },
 ]
 
 [[recipe]]
 id = 58
-name = "Capital Ship Hull Drydock"
+name = "Leviathan Hull Drydock"
 class = "Drydock"
 duration = 43200
 inputs = [
@@ -976,18 +976,18 @@ inputs = [
     { item = "Iridium", count = 20 },
     { item = "Infolytic Chip", count = 30 },
     { item = "Thorium", count = 24 },
-    { item = "Ship Sensor", count = 6 },
-    { item = "Ship Computer", count = 6 },
-    { item = "Ship Engine, Impeller", count = 6 },
+    { item = "Oracle Eye", count = 6 },
+    { item = "Cogitator Core", count = 6 },
+    { item = "Riftwing Impeller", count = 6 },
 ]
 outputs = [
-    { item = "Ship Hull, Very Large", count = 1 },
+    { item = "Leviathan Hull", count = 1 },
     { item = "Waste", count = 14000 },
 ]
 
 [[recipe]]
 id = 59
-name = "Jump Drive Factory"
+name = "Starfold Drive Factory"
 class = "Factory"
 duration = 28800
 inputs = [
@@ -997,17 +997,17 @@ inputs = [
     { item = "Radioactive Isotopes", count = 60 },
     { item = "Infolytic Chip", count = 40 },
     { item = "Transparent Aluminum", count = 30 },
-    { item = "Drone Control Core", count = 2 },
-    { item = "Ship Computer", count = 4 },
+    { item = "Familiar Core", count = 2 },
+    { item = "Cogitator Core", count = 4 },
 ]
 outputs = [
-    { item = "Jump Drive", count = 1 },
+    { item = "Starfold Drive", count = 1 },
     { item = "Radioactive Waste", count = 20 },
 ]
 
 [[recipe]]
 id = 60
-name = "Salvager Beam Factory"
+name = "Gleaner Beam Factory"
 class = "Factory"
 duration = 540
 inputs = [
@@ -1018,13 +1018,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Salvager Beam", count = 1 },
+    { item = "Gleaner Beam", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 61
-name = "Gas Scoop Factory"
+name = "Nebula Siphon Factory"
 class = "Factory"
 duration = 560
 inputs = [
@@ -1035,13 +1035,13 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Gas Scoop", count = 1 },
+    { item = "Nebula Siphon", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
 [[recipe]]
 id = 62
-name = "Radiation Collector Factory"
+name = "Sunwell Collector Factory"
 class = "Factory"
 duration = 640
 inputs = [
@@ -1052,7 +1052,7 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Radiation Collector", count = 1 },
+    { item = "Sunwell Collector", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
@@ -1137,7 +1137,7 @@ inputs = [
     { item = "Infolytic Chip", count = 1 },
 ]
 outputs = [
-    { item = "Shield Capacitor", count = 1 },
+    { item = "Aegis Cell", count = 1 },
     { item = "Waste", count = 30 },
 ]
 
@@ -1157,7 +1157,7 @@ outputs = [
 
 [[recipe]]
 id = 70
-name = "Missile Pod Factory"
+name = "Wasp Swarm Pod Factory"
 class = "Factory"
 duration = 720
 inputs = [
@@ -1167,13 +1167,13 @@ inputs = [
     { item = "Infolytic Chip", count = 2 },
 ]
 outputs = [
-    { item = "Ship Weapon, Missile Pod", count = 1 },
+    { item = "Wasp Swarm Pod", count = 1 },
     { item = "Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 71
-name = "Torpedo Bay Factory"
+name = "Kraken Torpedo Bay Factory"
 class = "Factory"
 duration = 1440
 inputs = [
@@ -1184,7 +1184,7 @@ inputs = [
     { item = "Infolytic Chip", count = 4 },
 ]
 outputs = [
-    { item = "Ship Weapon, Torpedo Bay", count = 1 },
+    { item = "Kraken Torpedo Bay", count = 1 },
     { item = "Waste", count = 140 },
 ]
 

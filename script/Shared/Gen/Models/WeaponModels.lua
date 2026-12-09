@@ -228,7 +228,7 @@ local function buildXLLaser(hull, glow, trim, isMk2)
     glow:addBox({ 1.12, 0.68, 0.22 }, { 0.10, 0.06, 0.54 }, { mirror = true })
 end
 
---- 7. Missile Pod (sloped armored 6-cell rocket launcher box)
+--- 7. Wasp Swarm Pod (sloped armored 6-cell rocket launcher box)
 local function buildMissilePod(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.88, 0.68, isMk2)
     -- Sloped armored launcher box + structural reinforcement ribs
@@ -253,7 +253,7 @@ local function buildMissilePod(hull, glow, trim, isMk2)
     end
 end
 
---- 8. Torpedo Bay (heavy 4-tube armored torpedo launcher)
+--- 8. Kraken Torpedo Bay (heavy 4-tube armored torpedo launcher)
 local function buildTorpedoBay(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 1.04, 0.78, isMk2)
     -- Heavy armored torpedo pod casing
@@ -272,7 +272,7 @@ local function buildTorpedoBay(hull, glow, trim, isMk2)
     end
 end
 
---- 9. Mining Laser Tool (industrial cutter yoke with dual emitter prongs)
+--- 9. Rockrender Beam Tool (industrial cutter yoke with dual emitter prongs)
 local function buildMiningTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     hull:addBeveledBox({ 0, 0.24, 0.14 }, { 0.66, 0.40, 0.72 }, 0.12, { ao = 0.90 })
@@ -286,7 +286,7 @@ local function buildMiningTool(hull, glow, trim, isMk2)
     glow:addBox({ 0.66, 0.24, 0.14 }, { 0.05, 0.14, 0.42 }, { mirror = true })
 end
 
---- 10. Salvager Beam Tool (twin articulated extractor claws + cyan tractor core)
+--- 10. Gleaner Beam Tool (twin articulated extractor claws + cyan tractor core)
 local function buildSalvageTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     hull:addBeveledBox({ 0, 0.24, 0.16 }, { 0.64, 0.40, 0.68 }, 0.12, { ao = 0.88 })
@@ -298,7 +298,7 @@ local function buildSalvageTool(hull, glow, trim, isMk2)
     glow:addPrism({ 0, 0.24, -0.86 }, 0.55, { radiusA = 0.18, radiusB = 0.22, sides = 8, axis = "z" })
 end
 
---- 11. Gas Scoop Tool (flared hexagonal magnetic ram-scoop intake)
+--- 11. Nebula Siphon Tool (flared hexagonal magnetic ram-scoop intake)
 local function buildGasScoopTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     -- Compression canister housing + reinforcement collar
@@ -319,7 +319,7 @@ local function buildGasScoopTool(hull, glow, trim, isMk2)
     glow:addTorus({ 0, 0.28, -1.14 }, 0.80, 0.06, { ringSegs = 12, tubeSegs = 6, axis = "z" })
 end
 
---- 12. Radiation Collector Tool (parabolic slatted flux-capture dish + central spire)
+--- 12. Sunwell Collector Tool (parabolic slatted flux-capture dish + central spire)
 local function buildCollectorTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     hull:addBox({ 0, 0.24, 0.25 }, { 0.48, 0.36, 0.54 }, { ao = 0.85 })

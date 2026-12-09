@@ -545,7 +545,7 @@ function SystemOverview:refresh(game)
     end
 
     -- Asteroids: scaled by the ship's sensor `scanRange` and boosted further
-    -- when a Survey Scanner module is fitted.
+    -- when a Lodestar Scanner module is fitted.
     local scan = game.fitStat and game:fitStat("scanRange", 1) or 1
     local hasSurvey = false
     local ConstructComponents = require("Modules.Constructs.Components")

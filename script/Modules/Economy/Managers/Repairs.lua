@@ -1,6 +1,6 @@
 local Items = require("Shared.Registries.Items")
 
---- Hull repairs made of something (Config.game.economy): Armour Plating out
+--- Hull repairs made of something (Config.game.economy): Drakescale Plating out
 --- of the docked station's own stock, `hullPerPlating` hull points a plate,
 --- at what the station reckons plating is worth there and then
 --- (StationTradeSystem:basePrice -- dearer when it is short, cheaper when it
@@ -20,7 +20,7 @@ local function cfg() return Config.game.economy end
 
 ---@return ItemDefinition|nil
 function Repairs.platingItem()
-    return Items:getByName("Armour Plating")
+    return Items:getByName("Drakescale Plating")
 end
 
 --- The station's stock, if it is a station that keeps one (not an outpost
@@ -100,7 +100,7 @@ function Repairs.describe(quote)
     if quote.platedPoints > 0 and quote.dearPoints > 0 then
         return string.format("%d plating, the rest patched dear (no more on the shelves)", quote.plates)
     elseif quote.platedPoints > 0 then
-        return string.format("%d Armour Plating from the station's stock", quote.plates)
+        return string.format("%d Drakescale Plating from the station's stock", quote.plates)
     end
     return "no plating on the shelves: patched up dear"
 end
