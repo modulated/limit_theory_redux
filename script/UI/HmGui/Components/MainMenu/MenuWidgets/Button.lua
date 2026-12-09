@@ -3,7 +3,7 @@ local Common = require("UI.HmGui.Components.MainMenu.MenuWidgets.Common")
 local C = MenuStyle.color
 local value, makeToolTip, widget = Common.value, Common.makeToolTip, Common.widget
 
----A boxed button. `style` "go" is the green one (Start).
+---A hairline button, teal on hover. `style` "go" is the filled teal one (Start).
 ---@param args { x: number, y: number, w: number, h: number, title: string|function, size: number|nil, style: string|nil, uppercase: boolean|nil, enabled: function|nil, toolTip: string|function|nil, callback: function }
 ---@return MenuWidget
 local function Button(args)
@@ -18,14 +18,15 @@ local function Button(args)
             Gui:setBorderColor(C.goBorder)
         else
             Gui:setBackgroundColor(hover and C.buttonHover or C.button)
-            Gui:setBorderColor(C.buttonBorder)
+            Gui:setBorderColor(hover and C.goBorder or C.buttonBorder)
         end
         Gui:setBorderWidth(1)
         local title = value(args.title)
         if args.uppercase ~= false then
             title = string.upper(title)
         end
-        Gui:text(title, MenuStyle.fontOf("light", args.size or 23), enabled and C.text or C.disabled)
+        Gui:text(title, MenuStyle.fontOf("medium", (args.size or 23) * 0.8),
+            not enabled and C.disabled or (go and C.ink or C.text))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:endContainer()
         if toolTip then toolTip:render() end

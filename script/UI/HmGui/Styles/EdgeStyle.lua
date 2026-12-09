@@ -1,0 +1,292 @@
+--- The "Edge" look shared by the HUD and the game's screens: neutral greys,
+--- one teal accent (orange for hostile), hairline rules, thin bars and
+--- panels that fade into the edge of the screen rather than boxes.
+---
+--- Text is Roboto; numbers and keys are FiraMono. Small caps labels are
+--- `EdgeStyle.label` (upper case, dim). Sizes are design pixels at 1080p:
+--- callers scale their root container with `EdgeStyle.hudScale()`.
+local EdgeStyle = {}
+
+EdgeStyle.color = {
+    text     = Color(0.89, 0.91, 0.93, 1.00),
+    sub      = Color(0.76, 0.79, 0.82, 1.00),
+    dim      = Color(0.55, 0.58, 0.62, 1.00),
+    faint    = Color(0.55, 0.58, 0.62, 0.55),
+    teal     = Color(0.25, 0.82, 0.75, 1.00),
+    tealSoft = Color(0.25, 0.82, 0.75, 0.40),
+    tealWash = Color(0.25, 0.82, 0.75, 0.10),
+    hostile  = Color(0.94, 0.54, 0.29, 1.00),
+    hostileSoft = Color(0.94, 0.54, 0.29, 0.40),
+    friendly = Color(0.48, 0.85, 0.55, 1.00),
+    gold     = Color(0.92, 0.80, 0.48, 1.00),
+    rock     = Color(0.85, 0.75, 0.48, 1.00),
+    hair     = Color(1.00, 1.00, 1.00, 0.08),
+    hairSoft = Color(1.00, 1.00, 1.00, 0.05),
+    edge     = Color(1.00, 1.00, 1.00, 0.12),
+    track    = Color(1.00, 1.00, 1.00, 0.10),
+    hover    = Color(1.00, 1.00, 1.00, 0.05),
+    bg       = Color(0.03, 0.04, 0.055, 0.90),
+    bgSolid  = Color(0.03, 0.04, 0.055, 0.97),
+    scrim    = Color(0.01, 0.015, 0.025, 0.70),
+    none     = Color(0, 0, 0, 0),
+}
+
+local FACE = {
+    regular = "Roboto",
+    light = "RobotoLight",
+    medium = "RobotoMedium",
+    bold = "RobotoBold",
+    thin = "RobotoThin",
+}
+
+--- Roboto at `size` (weight "regular", "light", "medium", "bold" or "thin").
+---@param size number
+---@param weight string|nil
+---@return Font
+function EdgeStyle.font(size, weight)
+    return Cache.Font(FACE[weight or "regular"] or FACE.regular, size)
+end
+
+--- FiraMono at `size`, for numbers, keys and the log.
+---@param size number
+---@param medium boolean|nil
+---@return Font
+function EdgeStyle.mono(size, medium)
+    return Cache.Font(medium and "FiraMonoMedium" or "FiraMono", size)
+end
+
+--- The HUD's scale: the window's height against 1080p, times the player's
+--- HUD size setting.
+---@return number
+function EdgeStyle.hudScale()
+    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
+end
+
+--- A small upper-case label, dim unless `color` is given.
+---@param s string
+---@param color Color|nil
+---@param size number|nil
+function EdgeStyle.label(s, color, size)
+    Gui:text(string.upper(s), EdgeStyle.font(size or 10, "medium"), color or EdgeStyle.color.dim)
+end
+
+--- Text in a box `width` wide, aligned left, centre or right.
+---@param s string
+---@param width number
+---@param font Font
+---@param color Color
+---@param align integer|nil AlignHorizontal
+function EdgeStyle.cell(s, width, font, color, align)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(width)
+    Gui:setChildrenAlignment(align or AlignHorizontal.Left, AlignVertical.Center)
+    Gui:text(s, font, color)
+    Gui:setAlignment(align or AlignHorizontal.Left, AlignVertical.Center)
+    Gui:endContainer()
+end
+
+--- A one pixel rule `width` wide (or as wide as its container).
+---@param width number|nil
+---@param color Color|nil
+function EdgeStyle.hairline(width, color)
+    Gui:beginStackContainer()
+    if width then
+        Gui:setFixedSize(width, 1)
+    else
+        Gui:setFixedHeight(1)
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Default)
+    end
+    Gui:setBackgroundColor(color or EdgeStyle.color.hair)
+    Gui:endContainer()
+end
+
+--- A thin bar `width` wide, `fraction` full of `color` on a faint track.
+---@param fraction number
+---@param width number
+---@param color Color
+---@param height number|nil
+function EdgeStyle.bar(fraction, width, color, height)
+    height = height or 2
+    Gui:beginStackContainer()
+    Gui:setFixedSize(width, height)
+    Gui:setBackgroundColor(EdgeStyle.color.track)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    local w = math.floor(width * math.max(0, math.min(1, fraction)) + 0.5)
+    if w > 0 then
+        Gui:beginStackContainer()
+        Gui:setFixedSize(w, height)
+        Gui:setBackgroundColor(color)
+        Gui:endContainer()
+    end
+    Gui:endContainer()
+end
+
+--- An empty box `w` x `h`, for space.
+---@param w number
+---@param h number
+function EdgeStyle.gap(w, h)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(w, h)
+    Gui:endContainer()
+end
+
+-- Edge fades: HmGui has no gradients, so a fade is a few strips, each a
+-- little more see-through than the last: FADE_STEPS strips over the fade.
+local FADE_STEPS = 18
+local fadeColors = {}
+
+local function fadeColor(i, alpha)
+    local key = i * 1000 + math.floor(alpha * 100)
+    local c = fadeColors[key]
+    if not c then
+        local a = alpha * (1 - i / (FADE_STEPS + 1))
+        c = Color(0.03, 0.04, 0.055, a)
+        fadeColors[key] = c
+    end
+    return c
+end
+
+--- Behind the content of the current stack container: a panel of `alpha`
+--- that is solid for `solid` pixels from the screen edge `side` ("left",
+--- "right" or "bottom") and fades out over `fade` pixels after that; it
+--- stretches along the edge. The container must be a stack; call this
+--- first, before the content, so the strips sit behind it.
+---@param side string
+---@param solid number
+---@param fade number
+---@param alpha number|nil
+function EdgeStyle.fade(side, solid, fade, alpha)
+    alpha = alpha or 0.90
+    local step = math.ceil(fade / FADE_STEPS)
+    local horizontal = side == "left" or side == "right"
+    local function strip(size, color)
+        Gui:beginStackContainer()
+        if horizontal then
+            Gui:setFixedWidth(size)
+            Gui:setAlignment(AlignHorizontal.Default, AlignVertical.Stretch)
+        else
+            Gui:setFixedHeight(size)
+            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Default)
+        end
+        Gui:setBackgroundColor(color)
+        Gui:endContainer()
+    end
+    if horizontal then
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(side == "left" and AlignHorizontal.Left or AlignHorizontal.Right, AlignVertical.Stretch)
+    else
+        Gui:beginVerticalContainer()
+        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
+    end
+    if side == "left" then
+        strip(solid, fadeColor(0, alpha))
+        for i = 1, FADE_STEPS do strip(step, fadeColor(i, alpha)) end
+    else
+        for i = FADE_STEPS, 1, -1 do strip(step, fadeColor(i, alpha)) end
+        strip(solid, fadeColor(0, alpha))
+    end
+    Gui:endContainer()
+end
+
+--- A tab: its label and key, teal underline when active. Returns whether
+--- it was hovered and clicked.
+---@param label string
+---@param key string|nil
+---@param active boolean
+---@return boolean hover, boolean clicked
+function EdgeStyle.tab(label, key, active)
+    local C = EdgeStyle.color
+    Gui:beginVerticalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Default)
+    local hover = Gui:isMouseOver(FocusType.Mouse)
+    Gui:beginHorizontalContainer()
+    Gui:setPadding(9, 9)
+    Gui:setSpacing(6)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:text(label, EdgeStyle.font(12, "medium"), (active or hover) and C.text or C.dim)
+    if key then Gui:text(key, EdgeStyle.mono(10), C.dim) end
+    Gui:endContainer()
+    Gui:beginStackContainer()
+    Gui:setFixedHeight(2)
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Default)
+    Gui:setBackgroundColor(active and C.teal or C.none)
+    Gui:endContainer()
+    Gui:endContainer()
+    return hover, hover and Input:mouse():isPressed(MouseControl.Left)
+end
+
+--- A text button: a hairline box that lights teal on hover, or filled
+--- teal when `primary`. Returns whether it was clicked.
+---@param label string
+---@param width number|nil
+---@param primary boolean|nil
+---@param enabled boolean|nil
+---@return boolean clicked
+function EdgeStyle.button(label, width, primary, enabled)
+    local C = EdgeStyle.color
+    if enabled == nil then enabled = true end
+    Gui:beginStackContainer()
+    if width then Gui:setFixedWidth(width) end
+    Gui:setPadding(16, 9)
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    local hover = enabled and Gui:isMouseOver(FocusType.Mouse)
+    Gui:setBorderWidth(1)
+    if primary then
+        Gui:setBackgroundColor(hover and C.teal or C.tealSoft)
+        Gui:setBorderColor(C.teal)
+    else
+        Gui:setBackgroundColor(hover and C.hover or C.none)
+        Gui:setBorderColor(hover and C.teal or C.edge)
+    end
+    Gui:text(label, EdgeStyle.font(13, "medium"),
+        not enabled and C.faint or (primary and hover and C.bgSolid or (hover and C.text or C.sub)))
+    Gui:endContainer()
+    return hover and Input:mouse():isPressed(MouseControl.Left) or false
+end
+
+--- A menu entry, `width` wide: its label, lit with a teal bar on its left
+--- edge and a wash when focused or hovered. Returns whether it is hovered
+--- and whether it was clicked.
+---@param label string
+---@param width number
+---@param focused boolean
+---@param muted boolean|nil dim when idle (Exit)
+---@return boolean hover, boolean clicked
+function EdgeStyle.menuItem(label, width, focused, muted)
+    local C = EdgeStyle.color
+    Gui:beginHorizontalContainer()
+    Gui:setFixedSize(width, 44)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    local hover = Gui:isMouseOver(FocusType.Mouse)
+    local lit = focused or hover
+    Gui:setBackgroundColor(lit and C.tealWash or C.none)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(2, 44)
+    Gui:setBackgroundColor(lit and C.teal or C.none)
+    Gui:endContainer()
+    EdgeStyle.gap(18, 1)
+    Gui:text(label, EdgeStyle.font(16, lit and "medium" or "regular"),
+        lit and C.text or (muted and C.dim or C.sub))
+    Gui:endContainer()
+    return hover, hover and Input:mouse():isPressed(MouseControl.Left)
+end
+
+--- A key cap: `key` in mono in a hairline box.
+---@param key string
+function EdgeStyle.keycap(key)
+    Gui:beginStackContainer()
+    Gui:setPadding(6, 1)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(EdgeStyle.color.edge)
+    Gui:text(key, EdgeStyle.mono(11), EdgeStyle.color.dim)
+    Gui:endContainer()
+end
+
+--- The scale for a full screen (menus, pause, death): the window's height
+--- against 1080p.
+---@return number
+function EdgeStyle.screenScale()
+    return math.max(0.6, Window:height() / 1080)
+end
+
+return EdgeStyle

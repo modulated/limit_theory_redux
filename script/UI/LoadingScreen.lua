@@ -23,7 +23,10 @@ local LoadingScreen = {
     current = nil, -- { kind, title, subtitle, color, minTime, shown, finished }
 }
 
-local FONT = "Unageo-Medium"
+local FONT = "Roboto"
+local FONT_LIGHT = "RobotoLight"
+local FONT_LABEL = "RobotoMedium"
+local TEAL = { 0.25, 0.82, 0.75 }
 local FADE = 0.7
 
 local TIPS = {
@@ -88,17 +91,21 @@ function LoadingScreen.resetSlice()
 end
 
 --- Show a loading screen.
----@param args { kind: string, title: string, subtitle: string|nil, color: number[]|nil, minTime: number|nil, steps: string[]|nil }
+--- `kicker` is the small line over the title ("Jumping to"); `from` the
+--- system left behind (a jump); `note` a line at the foot in place of a tip.
+---@param args { kind: string, title: string, kicker: string|nil, subtitle: string|nil, note: string|nil, from: string|nil, color: number[]|nil, minTime: number|nil, steps: string[]|nil }
 function LoadingScreen.show(args)
     local tipIndex = math.floor((os.time() + #(args.title or "")) % #TIPS) + 1
     LoadingScreen.current = {
         kind = args.kind or "load",
         title = args.title or "Loading",
+        kicker = args.kicker,
         subtitle = args.subtitle,
+        from = args.from,
         color = args.color or { 0.6, 0.9, 1.0 },
         minTime = args.minTime or 1.2,
         steps = args.steps or { "Preparing" },
-        tip = TIPS[tipIndex],
+        tip = args.note or TIPS[tipIndex],
         shown = TimeStamp.Now(),
         finished = nil,
         target = 0.08,      -- how far the work is (0..1), from `stage` / `tick`
@@ -215,24 +222,25 @@ function LoadingScreen.draw()
         end
     end
 
-    -- A band behind the text
-    DrawEx.SimpleRect(0, cy - 90, w, 180, Color(0, 0, 0, 0.45 * alpha))
-    DrawEx.SimpleRect(0, cy - 90, w, 2, Color(col[1], col[2], col[3], 0.6 * alpha))
-    DrawEx.SimpleRect(0, cy + 88, w, 2, Color(col[1], col[2], col[3], 0.6 * alpha))
-
-    -- Title and subtitle
-    DrawEx.TextAlpha(FONT, c.title, 34, 0, cy - 74, w, 44, 1, 1, 1, alpha, 0.5, 0.5)
-    if c.subtitle then
-        DrawEx.TextAlpha(FONT, c.subtitle, 18, 0, cy - 28, w, 26, col[1], col[2], col[3], alpha, 0.5, 0.5)
+    -- The spinner, then the kicker, the title and the subtitle (Edge look:
+    -- no band, light type, the accent only on the kicker and the bar)
+    local sc = h / 1080
+    OrbitSpinner.draw(cx, cy - 150 * sc, 56 * sc, t, alpha)
+    if c.kicker then
+        DrawEx.TextAlpha(FONT_LABEL, c.kicker:upper(), math.floor(11 * sc + 0.5), 0, cy - 62 * sc, w, 16 * sc,
+            TEAL[1], TEAL[2], TEAL[3], alpha, 0.5, 0.5)
     end
-
-    -- The spinner: the busy cursor's moon circling its orbit
-    OrbitSpinner.draw(cx, cy + 30, 44, t, alpha)
+    DrawEx.TextAlpha(FONT_LIGHT, c.title:upper(), math.floor(52 * sc + 0.5), 0, cy - 40 * sc, w, 64 * sc,
+        0.89, 0.91, 0.93, alpha, 0.5, 0.5)
+    if c.subtitle then
+        DrawEx.TextAlpha(FONT_LABEL, c.subtitle:upper(), math.floor(11 * sc + 0.5), 0, cy + 30 * sc, w, 16 * sc,
+            col[1] * 0.6 + 0.35, col[2] * 0.6 + 0.35, col[3] * 0.6 + 0.35, alpha, 0.5, 0.5)
+    end
 
     -- Progress: toward the stage reached (`stage`/`tick`), creeping smoothly
     -- within long stages, with clamped visual dt so the bar never teleports.
-    local barW = math.min(520, w * 0.5)
-    local bx, by = cx - barW / 2, cy + 58
+    local barW = math.min(640 * sc, w * 0.6)
+    local bx, by = cx - barW / 2, cy + 196 * sc
     local dt = math.max(0, math.min(0.05, t - (c.drawnAt or 0)))
     c.drawnAt = t
     local goal
@@ -246,19 +254,24 @@ function LoadingScreen.draw()
     local eased = (c.share or 0) + (goal - (c.share or 0)) * (1 - math.exp(-dt * rate))
     c.share = math.max(c.share or 0, eased)
     local share = c.share
-    DrawEx.SimpleRect(bx, by, barW, 4, Color(1, 1, 1, 0.12 * alpha))
-    DrawEx.SimpleRect(bx, by, barW * share, 4, Color(col[1], col[2], col[3], 0.9 * alpha))
-    -- A glint running along it
-    local gx = bx + ((t * 0.7) % 1) * barW * share
-    DrawEx.SimpleRect(gx - 12, by - 1, 24, 6, Color(1, 1, 1, 0.25 * alpha))
+    DrawEx.SimpleRect(bx, by, barW, 2, Color(1, 1, 1, 0.10 * alpha))
+    DrawEx.SimpleRect(bx, by, barW * share, 2, Color(TEAL[1], TEAL[2], TEAL[3], 0.95 * alpha))
+    DrawEx.SimpleRect(bx + barW * share - 3, by - 2, 6, 6, Color(0.89, 0.91, 0.93, alpha))
+    -- Where from and where to, over the bar (a jump)
+    local small = math.floor(13 * sc + 0.5)
+    if c.from then
+        DrawEx.TextAlpha(FONT, c.from, small, bx, by - 26 * sc, barW, 18 * sc, 0.76, 0.79, 0.82, alpha, 0, 0.5)
+        DrawEx.TextAlpha(FONT, c.title, small, bx, by - 26 * sc, barW, 18 * sc, 0.89, 0.91, 0.93, alpha, 1, 0.5)
+    end
     local step = c.finished and "Done" or c.stageLabel
         or c.steps[math.min(#c.steps, math.floor(share / 0.92 * #c.steps) + 1)]
-    DrawEx.TextAlpha(FONT, step, 12, 0, by + 10, w, 18, 0.75, 0.8, 0.88, alpha, 0.5, 0.5)
+    DrawEx.TextAlpha(FONT_LABEL, string.format("%s · %d%%", step, math.floor(share * 100 + 0.5)):upper(),
+        math.floor(10 * sc + 0.5), 0, by + 12 * sc, w, 16 * sc, 0.55, 0.58, 0.62, alpha, 0.5, 0.5)
 
-    -- A tip, at the bottom: sized to the window (20 px at 1080p), to read
-    local tipSize = math.max(16, math.floor(20 * h / 1080 + 0.5))
-    DrawEx.TextAlpha(FONT, c.tip or "", tipSize, w * 0.06, h - 4.5 * tipSize, w * 0.88, 2 * tipSize,
-        0.78, 0.82, 0.88, 0.9 * alpha, 0.5, 0.5)
+    -- A tip (or the destination's note), at the bottom
+    local tipSize = math.max(13, math.floor(15 * sc + 0.5))
+    DrawEx.TextAlpha(FONT, c.tip or "", tipSize, w * 0.12, h - 64 * sc - 2 * tipSize, w * 0.76, 2 * tipSize,
+        0.55, 0.58, 0.62, alpha, 0.5, 0.5)
 end
 
 return LoadingScreen

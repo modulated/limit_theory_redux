@@ -96,8 +96,8 @@ function Meridian:loadGame(slot)
     self.flow:to(Phase.Loading, SaveGame.SLOT_NAMES[slot] or slot)
     LoadingScreen.show({
         kind = "load",
-        title = "Loading",
-        subtitle = SaveGame.SLOT_NAMES[slot] or slot,
+        kicker = "Loading",
+        title = SaveGame.SLOT_NAMES[slot] or slot,
         minTime = 1.2,
         steps = { "Reading the save", "Rebuilding the star system", "Restoring your ship and holdings" },
     })
@@ -164,8 +164,8 @@ function Meridian:requestNewGame(seed, scenario)
     end
     LoadingScreen.show({
         kind = "new",
-        title = "New game",
-        subtitle = scenario and scenario.name and ("Scenario: " .. scenario.name) or nil,
+        kicker = "New game",
+        title = scenario and scenario.name or "Meridian",
         minTime = 1.4,
         steps = { "Charting the galaxy", "Forming the star system", "Building stations", "Fuelling your ship" },
     })

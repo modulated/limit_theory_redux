@@ -21,8 +21,8 @@ local function Dropdown(args)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
         Gui:setMinWidth(w)
         Gui:setPadding(0, 4)
-        Gui:setBackgroundColor(C.field)
-        Gui:setBorderWidth(2)
+        Gui:setBackgroundColor(C.panel)
+        Gui:setBorderWidth(1)
         Gui:setBorderColor(C.fieldBorder)
         local picked
         for i, name in ipairs(selections) do

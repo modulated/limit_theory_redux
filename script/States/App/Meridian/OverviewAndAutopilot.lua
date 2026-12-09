@@ -40,21 +40,18 @@ function Meridian:overviewShowing()
     return self.overviewShown == true and self:overviewAvailable()
 end
 
---- The in-flight windows (WindowsPanel): which are open.
----@param id string "inventory", "ship" or "standings"
+--- The drawer (WindowsPanel): `id` is the tab to show ("inventory",
+--- "ship", "standings", "career" or "holdings"). Opening a tab shows it in
+--- place of the one open; the open tab's key closes the drawer.
+---@param id string
 function Meridian:toggleWindow(id)
-    self.windows = self.windows or {}
-    self.windows[id] = not self.windows[id]
+    self.drawerTab = self.drawerTab ~= id and id or nil
 end
 
---- Whether any window is on the screen now (in flight, no map or menu).
+--- Whether the drawer is on the screen now (in flight, no map or menu).
 ---@return boolean
 function Meridian:windowsShowing()
-    if not (self.windows and self:overviewAvailable()) then return false end
-    for _, open in pairs(self.windows) do
-        if open then return true end
-    end
-    return false
+    return self.drawerTab ~= nil and self:overviewAvailable()
 end
 
 --- Escape in flight: put away what is open on the screen, one layer a
@@ -79,9 +76,7 @@ function Meridian:dismissOpenUI()
     end
     local closed = false
     if self:windowsShowing() then
-        for id, open in pairs(self.windows) do
-            if open then self.windows[id] = false end
-        end
+        self.drawerTab = nil
         closed = true
     end
     if self:overviewShowing() then

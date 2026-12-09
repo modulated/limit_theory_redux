@@ -9,41 +9,25 @@
 
 local WeaponsPanel = {}
 
-local WHITE = Color(1.00, 1.00, 1.00, 1.00)
-local GREY = Color(0.78, 0.80, 0.84, 1.00)
-local DIM = Color(0.45, 0.48, 0.53, 1.00)
-local SLOT_BG = Color(0.02, 0.04, 0.07, 0.80)
-local BORDER = Color(0.10, 0.60, 1.00, 0.35)
-local BAR_BG = Color(0.10, 0.12, 0.16, 0.90)
-local NO_COLOR = Color(0, 0, 0, 0)
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
 
--- Each state's colour: its label, the border, the reload bar
+-- Each state's label and colour (the label, the reload line)
 local STATE = {
-    ["firing"]       = { label = "FIRING",       color = Color(1.00, 0.55, 0.20, 1.00) },
-    ["reloading"]    = { label = "RELOADING",    color = Color(0.60, 0.75, 1.00, 1.00) },
-    ["ready"]        = { label = "READY",        color = Color(0.30, 1.00, 0.55, 1.00) },
-    ["aiming"]       = { label = "AIMING",       color = Color(0.95, 0.90, 0.40, 1.00) },
-    ["no sight"]     = { label = "NO SIGHT",     color = Color(0.95, 0.65, 0.35, 1.00) },
-    ["out of range"] = { label = "OUT OF RANGE", color = Color(0.95, 0.65, 0.35, 1.00) },
-    ["no target"]    = { label = "NO TARGET",    color = Color(0.50, 0.53, 0.58, 1.00) },
-    ["holding"]      = { label = "HOLDING",      color = Color(0.50, 0.53, 0.58, 1.00) },
+    ["firing"]       = { label = "Firing",       color = C.hostile },
+    ["reloading"]    = { label = "Reloading",    color = C.sub },
+    ["ready"]        = { label = "Ready",        color = C.teal },
+    ["aiming"]       = { label = "Aiming",       color = C.gold },
+    ["no sight"]     = { label = "No sight",     color = C.hostile },
+    ["out of range"] = { label = "Out of range", color = C.hostile },
+    ["no target"]    = { label = "No target",    color = C.dim },
+    ["holding"]      = { label = "Holding",      color = C.dim },
 }
 
-local WIDTH = 96 -- a slot, HUD pixels at 1080p
-local HEIGHT = 54
-local GAP = 5
-local ABOVE = 24 + 54 + 8 -- clear of the action bar (its padding and slots)
-
----@return number
-local function hudScale()
-    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-end
-
----@param size number
----@return Font
-local function font(size)
-    return Cache.Font("Unageo-Medium", size)
-end
+local WIDTH = 104 -- a slot, HUD pixels at 1080p
+local HEIGHT = 52
+local GAP = 2
+local ABOVE = 22 + 44 + 10 -- clear of the action bar (its padding and slots)
 
 ---@param s string
 ---@param n integer
@@ -53,66 +37,53 @@ local function clip(s, n)
     return s:sub(1, n - 1) .. "."
 end
 
----@param c Color
----@param a number
----@return Color
-local function withAlpha(c, a)
-    return Color(c.r, c.g, c.b, a)
-end
-
 local function drawSlot(info)
     local st = STATE[info.state] or STATE["no target"]
     Gui:beginStackContainer()
     Gui:setFixedSize(WIDTH, HEIGHT)
     -- A shot lights the slot, fading out after it
     local glow = info.glow or 0
-    Gui:setBackgroundColor(glow > 0 and Color(0.02 + 0.25 * glow, 0.04 + 0.12 * glow, 0.07, 0.85) or SLOT_BG)
-    Gui:setBorderWidth(info.firing and 2 or 1)
-    local idle = info.state == "no target" or info.state == "holding"
-    Gui:setBorderColor(idle and BORDER or withAlpha(st.color, info.firing and 0.95 or 0.55))
+    Gui:setBackgroundColor(glow > 0 and Color(0.94, 0.54, 0.29, 0.14 * glow) or C.none)
 
     Gui:beginVerticalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setPadding(5, 3)
-    Gui:setSpacing(1)
+    Gui:setPadding(6, 4)
+    Gui:setSpacing(2)
     -- The weapon, with its size
     Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
-    Gui:text(clip(info.name or "weapon", 14), font(11), WHITE)
-    if info.size then
-        Gui:text(" " .. tostring(info.size):upper(), font(10), DIM)
-    end
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(4)
+    Gui:text(clip(info.name or "weapon", 14), E.font(12, "medium"), C.text)
+    if info.size then Gui:text(tostring(info.size):upper(), E.mono(9), C.dim) end
     Gui:endContainer()
     -- What it is doing
-    Gui:text(st.label, font(11), st.color)
-    -- Range band & hit chance (when a target is locked), else weapon class tag
+    E.label(st.label, st.color, 9)
+    -- Range band and hit chance (with a target), else the weapon's class
     if info.rangeBand and info.hitPct then
-        local bandCol = info.rangeBand == "OPTIMAL" and Color(0.30, 0.96, 0.58, 1.0)
-            or (info.rangeBand == "FALLOFF" and Color(1.00, 0.78, 0.30, 1.0)
-            or Color(1.00, 0.38, 0.32, 1.0))
+        local bandCol = info.rangeBand == "OPTIMAL" and C.teal
+            or (info.rangeBand == "FALLOFF" and C.gold or C.hostile)
         local tag = info.rangeBand == "OPTIMAL" and "OPT" or (info.rangeBand == "FALLOFF" and "FALL" or "OUT")
-        Gui:text(string.format("%s · %d%%", tag, info.hitPct), font(10), bandCol)
+        Gui:text(string.format("%s %d%%", tag, info.hitPct), E.mono(10), bandCol)
     else
-        Gui:text(info.classLabel or (info.target and clip(info.target, 16)) or "-", font(10), info.classLabel and GREY or DIM)
+        Gui:text(info.classLabel or (info.target and clip(info.target, 16)) or "-", E.font(10), C.dim)
     end
     Gui:endContainer()
 
-    -- The reload, along the bottom, and the seconds left
+    -- The reload, a line along the foot, and the seconds left
     Gui:beginStackContainer()
-    Gui:setFixedSize(WIDTH - 4, 3)
+    Gui:setFixedSize(WIDTH - 8, 2)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
-    Gui:setMargin(0, 2)
-    Gui:setBackgroundColor(BAR_BG)
+    Gui:setBackgroundColor(C.track)
     Gui:beginStackContainer()
-    Gui:setFixedSize(math.max(1, math.floor((WIDTH - 4) * (info.progress or 1))), 3)
+    Gui:setFixedSize(math.max(1, math.floor((WIDTH - 8) * (info.progress or 1))), 2)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setBackgroundColor(info.state == "reloading" and STATE.reloading.color or withAlpha(st.color, 0.8))
+    Gui:setBackgroundColor(st.color)
     Gui:endContainer()
     Gui:endContainer()
     if info.state == "reloading" and (info.remaining or 0) > 0.1 then
-        Gui:text(string.format("%.1fs", info.remaining), font(10), STATE.reloading.color)
+        Gui:text(string.format("%.1fs", info.remaining), E.mono(10), C.sub)
         Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
-        Gui:setMargin(5, 3)
+        Gui:setMargin(6, 4)
     end
     Gui:endContainer()
 end
@@ -127,13 +98,12 @@ function WeaponsPanel.render()
     if #mounts == 0 then return end
 
     Gui:beginStackContainer()
-    Gui:setScale(hudScale())
+    Gui:setScale(E.hudScale())
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
     Gui:setPadding(0, ABOVE)
     Gui:beginHorizontalContainer()
     Gui:setSpacing(GAP)
-    Gui:setBackgroundColor(NO_COLOR)
     for _, info in ipairs(mounts) do drawSlot(info) end
     Gui:endContainer()
     Gui:endContainer()

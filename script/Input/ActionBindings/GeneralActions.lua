@@ -157,11 +157,12 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardKey8) },
     }),
 
-    --- The windows: each opens and closes on its key; while one is open the
-    --- cursor is free (UI/HmGui/Views/Gameplay/WindowsPanel.lua)
+    --- The drawer's tabs: each opens the drawer on its tab and closes it
+    --- again; while it is open the cursor is free
+    --- (UI/HmGui/Views/Gameplay/WindowsPanel.lua)
     ---@type ActionBinding
     Inventory = ActionBinding({
-        label = "Inventory (credits, hold, holdings)", group = "General",
+        label = "Inventory (credits, hold)", group = "General",
         keyboard = { Control.Single(Button.KeyboardI) },
     }),
 
@@ -173,8 +174,20 @@ local GeneralActions = {
 
     ---@type ActionBinding
     Standings = ActionBinding({
-        label = "Standings (factions, career)", group = "General",
+        label = "Standings (factions)", group = "General",
         keyboard = { Control.Single(Button.KeyboardY) },
+    }),
+
+    ---@type ActionBinding
+    Career = ActionBinding({
+        label = "Career (professions)", group = "General",
+        keyboard = { Control.Single(Button.KeyboardK) },
+    }),
+
+    ---@type ActionBinding
+    Holdings = ActionBinding({
+        label = "Holdings (fleet, outposts, forces)", group = "General",
+        keyboard = { Control.Single(Button.KeyboardP) },
     }),
 
     ---@type ActionBinding

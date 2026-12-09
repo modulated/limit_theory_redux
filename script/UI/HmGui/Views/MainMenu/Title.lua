@@ -149,7 +149,18 @@ local textContainer = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     contents = {
         UIComponent.RawInput { fn = function()
-            Gui:text("PRESS ANY KEY TO CONTINUE", Cache.Font("Unageo-Medium", 20), Color(1, 1, 1, textOpacity))
+            -- A teal dot and the line, in the Edge look
+            local sc = math.max(0.7, Window:height() / 1080)
+            Gui:beginHorizontalContainer()
+            Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:setSpacing(math.floor(14 * sc))
+            Gui:beginStackContainer()
+            Gui:setFixedSize(8 * sc, 8 * sc)
+            Gui:circle(Color(0.25, 0.82, 0.75, textOpacity), false)
+            Gui:endContainer()
+            Gui:text("P R E S S   A N Y   K E Y   T O   C O N T I N U E", Cache.Font("RobotoMedium", math.floor(13 * sc + 0.5)),
+                Color(0.89, 0.91, 0.93, textOpacity))
+            Gui:endContainer()
         end }
     }
 }
@@ -162,7 +173,7 @@ local versionContainer = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     contents = {
         UIComponent.RawInput { fn = function()
-            Gui:text("v" .. tostring(Config.gameVersion), Cache.Font("FiraMono", 13), Color(0.70, 0.78, 0.86, 0.75))
+            Gui:text("v" .. tostring(Config.gameVersion), Cache.Font("FiraMono", 13), Color(0.55, 0.58, 0.62, 1.0))
         end }
     }
 }

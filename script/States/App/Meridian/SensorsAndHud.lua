@@ -251,7 +251,7 @@ function Meridian:drawDockFade(dt)
     end
 
     local w, h = Window:width(), Window:height()
-    local font = 'Unageo-Medium'
+    local font = 'Roboto'
     DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
     local accent = f.kind == "dock" and { 0.30, 0.85, 1.0 } or { 0.40, 0.96, 0.72 }
     local heading = f.kind == "dock" and "Docking" or "Undocking"
@@ -799,7 +799,7 @@ function Meridian:drawJumpFade()
     if not (self.jump or (self.jumpFade and self.jumpFade > 0)) then return end
     local w, h = Window:width(), Window:height()
     local levels = Config.game.hostility.levels
-    local font = 'Unageo-Medium'
+    local font = 'Roboto'
     local alpha = self.jump and 1.0 or math.min(1.0, self.jumpFade / Config.game.jumpGates.fadeTime)
     DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
     if self.jump then
@@ -819,7 +819,7 @@ end
 function Meridian:drawNavigation(dt)
     local w, h = Window:width(), Window:height()
     local levels = Config.game.hostility.levels
-    local font = 'Unageo-Medium'
+    local font = 'Roboto'
 
     -- Nothing under a jump's fade
     if self.jump then return end
@@ -833,19 +833,16 @@ function Meridian:drawNavigation(dt)
         local alpha = math.min(1.0, self.systemBanner)
         local y = h * 0.16
         local held, heldColor = require("Modules.NPC.Polities"):describe(self.currentSystemId)
-        local tall = held and 22 or 0
-        DrawEx.SimpleRect(0, y - 12, w, 104 + tall, Color(0, 0, 0, 0.45 * alpha))
-        DrawEx.SimpleRect(0, y - 12, w, 2, Color(c[1], c[2], c[3], 0.8 * alpha))
-        DrawEx.SimpleRect(0, y + 90 + tall, w, 2, Color(c[1], c[2], c[3], 0.8 * alpha))
+        -- Edge look: no band, light type, the level as a small label
+        DrawEx.TextAlpha('RobotoLight', name:upper(), 34, 0, y, w, 44, 0.89, 0.91, 0.93, alpha, 0.5, 0.5)
+        DrawEx.TextAlpha('RobotoMedium', level.name:upper(), 12, 0, y + 48, w, 18,
+            0.35 + 0.6 * c[1], 0.35 + 0.6 * c[2], 0.35 + 0.6 * c[3], alpha, 0.5, 0.5)
+        DrawEx.TextAlpha(font, level.description or "", 13, 0, y + 70, w, 20,
+            0.55, 0.58, 0.62, alpha, 0.5, 0.5)
         if held and heldColor then
-            DrawEx.TextAlpha(font, held, 14, 0, y + 88, w, 20,
+            DrawEx.TextAlpha(font, held, 13, 0, y + 92, w, 20,
                 heldColor[1], heldColor[2], heldColor[3], alpha, 0.5, 0.5)
         end
-        DrawEx.TextAlpha(font, name, 30, 0, y, w, 40, 1.0, 1.0, 1.0, alpha, 0.5, 0.5)
-        DrawEx.TextAlpha(font, level.name:upper() .. " SPACE", 20, 0, y + 40, w, 26,
-            c[1], c[2], c[3], alpha, 0.5, 0.5)
-        DrawEx.TextAlpha(font, level.description or "", 13, 0, y + 66, w, 20,
-            0.85, 0.85, 0.85, alpha, 0.5, 0.5)
     end
 
     -- Warp entry crisp flash when TravelDrive transitions charging -> active
@@ -1079,8 +1076,7 @@ function Meridian:drawNavigation(dt)
         local boxW = math.max(minBoxW, math.min(maxBoxW, widest + padX * 2))
         local boxX = (w - boxW) * 0.5
         local boxY = notifMinTop
-        DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.02, 0.04, 0.08, 0.62))
-        DrawEx.SimpleBorder(1, boxX, boxY, boxW, boxH, Color(0.10, 0.60, 1.00, 0.30))
+        DrawEx.SimpleRect(boxX, boxY, boxW, boxH, Color(0.03, 0.04, 0.055, 0.55))
         for i = 1, maxNotifs do
             local line = wrapped[notifStart + i - 1]
             DrawEx.TextAlpha(font, line.text, 14, boxX + padX, boxY + 5 * hudScale + (i - 1) * notifStep,
@@ -1103,7 +1099,7 @@ function Meridian:drawNavigation(dt)
         require("Input.UIMouse").overMarker = false
     end
 
-    -- Credits, the hold and the standings are in their windows (I, U, Y);
+    -- Credits, the hold and the standings are in the drawer (I, U, Y, K, P);
     -- the modules are on the action bar; Shield/Hull/Speed/Reticle are in RadialFlightHud.
 end
 

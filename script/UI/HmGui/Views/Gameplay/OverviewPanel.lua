@@ -30,42 +30,47 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 local OverviewPanel = {}
 
-local WHITE = Color(1.00, 1.00, 1.00, 1.00)
-local GREY = Color(0.75, 0.77, 0.80, 1.00)
-local DIM = Color(0.51, 0.54, 0.59, 1.00)
-local ACCENT = Color(0.10, 0.60, 1.00, 1.00)
-local GOLD = Color(1.00, 0.85, 0.35, 1.00)
-local PANEL_BG = Color(0.02, 0.04, 0.07, 0.78)
-local PANEL_BORDER = Color(0.10, 0.60, 1.00, 0.35)
-local ROW_HOVER = Color(0.10, 0.30, 0.50, 0.55)
-local ROW_SELECTED = Color(0.10, 0.45, 0.75, 0.45)
-local ROW_TARGET = Color(0.55, 0.40, 0.05, 0.40)
-local CHIP_ON = Color(0.10, 0.30, 0.50, 1.00)
-local CHIP_OFF = Color(0.06, 0.09, 0.13, 1.00)
-local MENU_BG = Color(0.03, 0.05, 0.09, 0.96)
-local BAR_BG = Color(0.10, 0.60, 1.00, 0.12)
-local BAR_KNOB = Color(0.10, 0.60, 1.00, 0.70)
-local BAR_KNOB_HELD = Color(0.35, 0.75, 1.00, 0.95)
-local BAR_HOVER = Color(0.10, 0.60, 1.00, 0.25)
-local NO_COLOR = Color(0, 0, 0, 0)
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
+local WHITE = C.text
+local GREY = C.sub
+local DIM = C.dim
+local ACCENT = C.teal
+local GOLD = C.gold
+local ROW_HOVER = C.hover
+local ROW_SELECTED = Color(0.25, 0.82, 0.75, 0.16)
+local ROW_TARGET = Color(0.92, 0.80, 0.48, 0.12)
+local CHIP_ON = C.tealWash
+local CHIP_OFF = C.none
+local MENU_BG = C.bgSolid
+local MENU_BORDER = C.hair
+local BAR_BG = C.hair
+local BAR_KNOB = Color(1.00, 1.00, 1.00, 0.30)
+local BAR_KNOB_HELD = C.teal
+local BAR_HOVER = Color(1.00, 1.00, 1.00, 0.14)
+local NO_COLOR = C.none
 
 --- Each category's colour for the name column (ships use their faction's).
 local CATEGORY_COLORS = {
-    celestial = Color(0.78, 0.86, 1.00, 1.00),
-    station = Color(1.00, 0.65, 0.30, 1.00),
-    gate = Color(0.35, 0.85, 1.00, 1.00),
-    ship = Color(0.85, 0.90, 0.95, 1.00),
-    asteroid = Color(0.80, 0.68, 0.52, 1.00),
-    salvage = Color(0.25, 0.90, 0.84, 1.00),
-    resource = Color(0.68, 0.52, 1.00, 1.00),
+    celestial = Color(0.80, 0.84, 0.90, 1.00),
+    station = Color(0.92, 0.80, 0.48, 1.00),
+    gate = C.teal,
+    ship = C.text,
+    asteroid = C.rock,
+    salvage = Color(0.55, 0.85, 0.80, 1.00),
+    resource = Color(0.70, 0.62, 0.95, 1.00),
 }
-local HOSTILE = Color(1.00, 0.38, 0.32, 1.00)
+local HOSTILE = C.hostile
+
+-- The fade on the panel's left: it reads as part of the screen's edge
+local FADE = 56
+local EDGE_PAD = 32
 
 --- Sizes in HUD pixels (1080p): the panel, its columns, its rows.
 local WIDTH = 440
 local COL_NAME, COL_KIND, COL_DIST = 224, 84, 96
 local BAR_WIDTH = 10      -- wide enough to grab
-local ROW_HEIGHT = 21
+local ROW_HEIGHT = 24
 local DOUBLE_CLICK = 0.35 -- seconds
 local WHEEL_ROWS = 3      -- rows a notch of the wheel scrolls
 local CHIPS_PER_ROW = 4   -- filter buttons per row (they wrap: all seven never fit one)
@@ -139,7 +144,7 @@ end
 ---@param name string|nil
 ---@return Font
 local function font(size, name)
-    return Cache.Font(name or "Unageo-Medium", size)
+    return Cache.Font(name or "Roboto", size)
 end
 
 --- A text in a column of fixed width, aligned in it. The width is on a
@@ -370,8 +375,8 @@ local function drawMenu(s)
     local over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setBackgroundColor(MENU_BG)
     Gui:setBorderWidth(1)
-    Gui:setBorderColor(PANEL_BORDER)
-    Gui:setPadding(4, 4)
+    Gui:setBorderColor(MENU_BORDER)
+    Gui:setPadding(4, 6)
     Gui:setSpacing(1)
 
     cell(clip(entry.name, 28), 190, ACCENT, 13, AlignHorizontal.Left)
@@ -441,9 +446,9 @@ local function drawFilters(modal)
             Gui:setBackgroundColor((dropTarget and ROW_SELECTED)
                 or (hover and not dragging and ROW_HOVER)
                 or (on and CHIP_ON) or CHIP_OFF)
-            if held or dropTarget then
+            if held or dropTarget or on then
                 Gui:setBorderWidth(1)
-                Gui:setBorderColor(held and DIM or ACCENT)
+                Gui:setBorderColor(held and DIM or (dropTarget and ACCENT or C.tealSoft))
             end
             Gui:text(clip(string.format("%s %d", SystemOverview.CATEGORY_NAMES[category],
                 SystemOverview.counts[category] or 0), 15), font(12),
@@ -486,7 +491,7 @@ local function heading(label, key, width, align)
     Gui:setChildrenAlignment(align or AlignHorizontal.Left, AlignVertical.Center)
     local hover = Gui:isMouseOver(FocusType.Mouse)
     Gui:setBackgroundColor(hover and ROW_HOVER or NO_COLOR)
-    Gui:text(label .. arrow, font(12), active and WHITE or DIM)
+    Gui:text(string.upper(label) .. arrow, E.font(10, "medium"), active and WHITE or DIM)
     Gui:setAlignment(align or AlignHorizontal.Left, AlignVertical.Center)
     Gui:endContainer()
     if hover and Input:mouse():isPressed(MouseControl.Left) then
@@ -519,9 +524,13 @@ local function drawRow(entry, apTarget)
     elseif same(game.lookingAt, entry.entity) then
         marker = "o "
     end
-    cell(marker .. clip(entry.name, 30), COL_NAME, targeted and GOLD or colorOf(entry), 14)
-    cell(entry.kind, COL_KIND, GREY, 13)
-    cell(UniverseScaleConfig:formatDistance(entry.distance), COL_DIST, WHITE, 14, AlignHorizontal.Right)
+    cell(marker .. clip(entry.name, 30), COL_NAME, targeted and GOLD or colorOf(entry), 13)
+    cell(string.upper(entry.kind), COL_KIND, DIM, 10)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(COL_DIST)
+    Gui:text(UniverseScaleConfig:formatDistance(entry.distance), E.mono(12), GREY)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
     Gui:endContainer()
 
     if hover then
@@ -608,18 +617,21 @@ drawBrief = function()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setPadding(24, 22)
+    Gui:setPaddingTop(16)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(306 + 20 + FADE + EDGE_PAD)
+    E.fade("right", 306 + 20 + EDGE_PAD, FADE, 0.80)
     Gui:beginVerticalContainer()
-    Gui:setFixedWidth(306)
-    Gui:setBackgroundColor(Color(0.02, 0.04, 0.08, 0.66))
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(PANEL_BORDER)
-    Gui:setPadding(10, 8)
-    Gui:setSpacing(2)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
+    Gui:setPaddingEx(10, 12, EDGE_PAD + 10, 14)
+    Gui:setSpacing(3)
     Gui:beginHorizontalContainer()
-    cell("OVERVIEW", 120, ACCENT, 13, AlignHorizontal.Left)
-    cell("R to expand", 306 - 20 - 120, DIM, 11, AlignHorizontal.Right)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(10)
+    Gui:text("OVERVIEW", E.font(13, "medium"), WHITE)
+    Gui:text("R", E.mono(10), DIM)
     Gui:endContainer()
+    E.gap(1, 4)
     for i = 1, math.min(#list, BRIEF_ROWS) do
         local entry = list[i]
         Gui:beginHorizontalContainer()
@@ -629,6 +641,7 @@ drawBrief = function()
         Gui:endContainer()
     end
     if #list == 0 then cell("Nothing in range", 286, DIM, 12) end
+    Gui:endContainer()
     Gui:endContainer()
     Gui:endContainer()
 end
@@ -715,21 +728,31 @@ function OverviewPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setPadding(24, 22)
+    Gui:setPaddingTop(16)
 
-    Gui:beginVerticalContainer()
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(WIDTH + FADE + EDGE_PAD)
     local overPanel = Gui:isMouseOver(FocusType.Scroll)
+    E.fade("right", WIDTH + EDGE_PAD, FADE, 0.90)
+    Gui:beginVerticalContainer()
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
     Gui:setFixedWidth(WIDTH)
-    Gui:setBackgroundColor(PANEL_BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(PANEL_BORDER)
-    Gui:setPadding(10, 8)
-    Gui:setSpacing(3)
+    Gui:setMarginEx(0, 0, EDGE_PAD, 0)
+    Gui:setPadding(10, 12)
+    Gui:setSpacing(4)
 
     -- Heading
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(WIDTH - 20)
     Gui:beginHorizontalContainer()
-    cell("OVERVIEW", 150, ACCENT, 15, AlignHorizontal.Left)
-    cell("R to shrink  ·  right click for actions", WIDTH - 16 - 150, DIM, 11, AlignHorizontal.Right)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(10)
+    Gui:text("OVERVIEW", E.font(13, "medium"), WHITE)
+    Gui:text("R", E.mono(10), DIM)
+    Gui:endContainer()
+    Gui:text("right click for actions", E.font(11), DIM)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:endContainer()
 
     drawFilters(modal)
@@ -773,6 +796,7 @@ function OverviewPanel.render()
     end
     cell(footer, WIDTH - 16, DIM, 11)
 
+    Gui:endContainer()
     Gui:endContainer()
     Gui:endContainer()
 

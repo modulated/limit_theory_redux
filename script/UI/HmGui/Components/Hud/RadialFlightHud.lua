@@ -1,7 +1,7 @@
--- GPU-antialiased SDF radial flight HUD (HmGui):
---   * Left arc:   SHIELD (fills bottom -> top, luminous cyan)
---   * Right arc:  HULL   (fills bottom -> top, emerald -> amber -> crimson pulse)
---   * Bottom arc: SPEED  (fills left -> right, HUD blue -> cyan boost -> white warp)
+-- GPU-antialiased SDF radial flight HUD (HmGui), in the Edge palette:
+--   * Left arc:   SHIELD (fills bottom -> top, teal)
+--   * Right arc:  HULL   (fills bottom -> top, grey -> gold -> orange pulse)
+--   * Bottom arc: SPEED  (fills left -> right, grey -> teal boost -> white warp)
 --   * Top arc:    CLOAK  (subtle micro-arc, shown only while cloaked or recharging)
 --   * Reticle:    Crisp SDF virtual steering deadzone, guide ticks & stick pip
 --
@@ -23,42 +23,46 @@ local DEG = math.pi / 180
 local NO_OUTLINE = Color(0, 0, 0, 0)
 local HALO_COL   = Color(0.0, 0.02, 0.05, 0.70)
 
--- Colours (unified with Meridian's dark glass + cyan-slate cockpit palette)
-local COL_TROUGH   = { 0.07, 0.13, 0.21 }
-local COL_TICK     = { 0.55, 0.76, 0.94 }
-local COL_SHIELD   = { 0.28, 0.85, 0.98 }
-local COL_SHD_LOW  = { 0.42, 0.68, 0.95 }
-local COL_HULL_OK  = { 0.32, 0.88, 0.56 }
-local COL_HULL_MID = { 0.98, 0.70, 0.22 }
-local COL_HULL_BAD = { 1.00, 0.32, 0.28 }
-local COL_SP_NORM  = { 0.34, 0.72, 1.00 }
-local COL_SP_BOOST = { 0.22, 0.94, 1.00 }
-local COL_SP_WARP  = { 0.94, 0.98, 1.00 }
-local COL_CLOAK    = { 0.66, 0.52, 1.00 }
-local COL_RETICLE  = { 0.58, 0.84, 1.00 }
-local COL_STICK_ON = { 0.40, 0.98, 0.74 }
-local COL_LABEL    = { 0.62, 0.72, 0.84 }
+-- Colours: the Edge palette (UI/HmGui/Styles/EdgeStyle) -- teal shield,
+-- grey hull that turns orange when low, neutral speed
+local COL_TROUGH   = { 1.00, 1.00, 1.00 }  -- drawn at a low alpha
+local COL_TICK     = { 1.00, 1.00, 1.00 }
+local COL_SHIELD   = { 0.25, 0.82, 0.75 }
+local COL_SHD_LOW  = { 0.25, 0.82, 0.75 }
+local COL_HULL_OK  = { 0.76, 0.79, 0.82 }
+local COL_HULL_MID = { 0.92, 0.80, 0.48 }
+local COL_HULL_BAD = { 0.94, 0.54, 0.29 }
+local COL_SP_NORM  = { 0.76, 0.79, 0.82 }
+local COL_SP_BOOST = { 0.25, 0.82, 0.75 }
+local COL_SP_WARP  = { 0.89, 0.91, 0.93 }
+local COL_CLOAK    = { 0.66, 0.60, 0.92 }
+local COL_RETICLE  = { 0.89, 0.91, 0.93 }
+local COL_STICK_ON = { 0.25, 0.82, 0.75 }
+local COL_LABEL    = { 0.55, 0.58, 0.62 }
+local TROUGH_ALPHA = 0.12
+local LABEL_FONT   = "RobotoMedium"
+local VALUE_FONT   = "FiraMono"
 
 -- Geometry in 1080p HUD pixels (balanced around the centre reticle, leaving
 -- generous room above the compact 3D radar and weapon/action console).
 local ARC_RADIUS    = 148 -- radius of Shield / Hull / Speed arcs
-local ARC_WIDTH     = 5.0 -- active SDF arc thickness
-local TROUGH_WIDTH  = 6.4 -- subtle recessed track behind active arc
+local ARC_WIDTH     = 3.0 -- active SDF arc thickness
+local TROUGH_WIDTH  = 2.0 -- the faint track behind it
 local SIDE_SPAN     = 62  -- Shield & Hull arc span (degrees)
 local SPEED_SPAN    = 54  -- Speed arc span (degrees)
 local CLOAK_RADIUS  = 162 -- outer micro-arc for Cloak charge
 local CLOAK_SPAN    = 34  -- Cloak arc span (degrees)
 local WARP_SPAN     = 54  -- Warp charge arc span (degrees), across the top
-local COL_WARP      = { 0.40, 0.88, 1.00 }
+local COL_WARP      = { 0.25, 0.82, 0.75 }
 local SPEED_TEXT_GAP = 18 -- the speed readout's offset below the speed arc
 
 -- SDF stroke look presets (scaled with HUD scale)
 local LOOKS = {
-    trough  = { core = 0.85, coreWidth = 0.85, glow = 0.00, halo = 0.55, haloWidth = 3.5, shade = 1 },
-    arc     = { core = 0.95, coreWidth = 0.78, glow = 0.40, glowWidth = 5.0, halo = 0.32, haloWidth = 2.6, boost = 1.25, shade = 1 },
-    arcWarn = { core = 0.98, coreWidth = 0.82, glow = 0.65, glowWidth = 8.0, halo = 0.35, haloWidth = 3.0, boost = 1.45, shade = 1 },
-    tick    = { core = 0.90, coreWidth = 0.70, glow = 0.00, halo = 0.40, haloWidth = 1.8, shade = 1 },
-    reticle = { core = 0.88, coreWidth = 0.65, glow = 0.18, glowWidth = 2.4, halo = 0.35, haloWidth = 1.8, shade = 1 },
+    trough  = { core = 1.00, coreWidth = 0.90, glow = 0.00, halo = 0.00, shade = 1 },
+    arc     = { core = 1.00, coreWidth = 0.85, glow = 0.10, glowWidth = 3.0, halo = 0.25, haloWidth = 1.6, shade = 1 },
+    arcWarn = { core = 1.00, coreWidth = 0.85, glow = 0.35, glowWidth = 5.0, halo = 0.30, haloWidth = 2.0, boost = 1.2, shade = 1 },
+    tick    = { core = 0.90, coreWidth = 0.70, glow = 0.00, halo = 0.25, haloWidth = 1.4, shade = 1 },
+    reticle = { core = 0.90, coreWidth = 0.70, glow = 0.00, halo = 0.30, haloWidth = 1.4, shade = 1 },
 }
 local SCALED_LOOK_PARAMS = { coreWidth = true, glowWidth = true, haloWidth = true }
 
@@ -286,10 +290,10 @@ function RadialFlightHud.render()
 
     -- 2. Left Arc: SHIELD (fills bottom -> top)
     local shStart = 270 - sideSpan * 0.5
-    drawArc(cx, cy, arcR, shStart, sideSpan, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    drawArc(cx, cy, arcR, shStart, sideSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
     -- Subtle quarter graduation ticks on the outer rim
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, shStart + sideSpan * f, 1.0, COL_TICK, 0.28, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, shStart + sideSpan * f, 1.0, COL_TICK, 0.25, s)
     end
     if maxSh > 0 and dispShield > 0.004 then
         local low = shFrac < 0.22
@@ -299,8 +303,8 @@ function RadialFlightHud.render()
     end
     local shPct = maxSh > 0 and string.format("%d%%", math.floor(shFrac * 100 + 0.5)) or "—"
     local sideX = arcR + 18
-    drawText("SHIELD", cx - sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "right", s)
-    drawText(shPct, cx - sideX * s, cy + 7 * s, 14, "FiraMono", COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
+    drawText("SHIELD", cx - sideX * s, cy - 8 * s, 10, LABEL_FONT, COL_LABEL, 0.72, "right", s)
+    drawText(shPct, cx - sideX * s, cy + 7 * s, 14, VALUE_FONT, COL_SHIELD, maxSh > 0 and 0.95 or 0.45, "right", s)
 
     -- 3. Right Arc: HULL (fills bottom -> top)
     local huTop = 90 - sideSpan * 0.5
@@ -308,9 +312,9 @@ function RadialFlightHud.render()
     local huCrit = huFrac < 0.25
     local huLow  = huFrac < 0.50
     local huCol  = huCrit and COL_HULL_BAD or (huLow and COL_HULL_MID or COL_HULL_OK)
-    drawArc(cx, cy, arcR, huTop, sideSpan, TROUGH_WIDTH, COL_TROUGH, 0.55, "trough", s)
+    drawArc(cx, cy, arcR, huTop, sideSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
     for _, f in ipairs({ 0.25, 0.50, 0.75 }) do
-        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, huBot - sideSpan * f, 1.0, COL_TICK, 0.28, s)
+        drawTick(cx, cy, arcR + 4.5, arcR + 8.0, huBot - sideSpan * f, 1.0, COL_TICK, 0.25, s)
     end
     if dispHull > 0.004 then
         local sweep = sideSpan * dispHull
@@ -318,20 +322,20 @@ function RadialFlightHud.render()
             huCol, huCrit and (0.95 * pulse) or 0.94, huCrit and "arcWarn" or "arc", s)
     end
     local huPct = string.format("%d%%", math.floor(huFrac * 100 + 0.5))
-    drawText("HULL", cx + sideX * s, cy - 8 * s, 10, "RajdhaniBold", COL_LABEL, 0.72, "left", s)
-    drawText(huPct, cx + sideX * s, cy + 7 * s, 14, "FiraMono", huCol, 0.95, "left", s)
+    drawText("HULL", cx + sideX * s, cy - 8 * s, 10, LABEL_FONT, COL_LABEL, 0.72, "left", s)
+    drawText(huPct, cx + sideX * s, cy + 7 * s, 14, VALUE_FONT, huCol, 0.95, "left", s)
 
     -- 4. Bottom Arc: SPEED (fills left -> right)
     local spRight = 180 - speedSpan * 0.5
     local spLeft  = 180 + speedSpan * 0.5
     local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
-    drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.52, "trough", s)
+    drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
     -- Threshold ticks at max speed (60%) and boost cap (80%)
-    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.1, COL_TICK, 0.42, s)
-    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.1, COL_SP_BOOST, 0.48, s)
+    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.0, COL_TICK, 0.30, s)
+    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.0, COL_SP_BOOST, 0.45, s)
     if dispSpeed > 0.004 then
         local sweep = speedSpan * dispSpeed
-        drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH - 0.8,
+        drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH,
             spCol, 0.94, (travel or boosting) and "arcWarn" or "arc", s)
     end
 
@@ -341,34 +345,34 @@ function RadialFlightHud.render()
     elseif boosting then
         speedTxt = speedTxt .. "  Boost"
     end
-    drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, "FiraMono", spCol, 0.95, "center", s)
+    drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, spCol, 0.95, "center", s)
 
     -- 4b. Top Arc: WARP charge (while the drive winds up), on the same
     -- circle as shield, hull and speed, filling from the middle outwards
     if dState == "charging" and drive then
         local progress = clamp(drive:getChargeProgress(), 0, 1)
         local warpSpan = WARP_SPAN * spanScale
-        drawArc(cx, cy, arcR, -warpSpan * 0.5, warpSpan, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.55, "trough", s)
+        drawArc(cx, cy, arcR, -warpSpan * 0.5, warpSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
         if progress > 0.004 then
             local sweep = warpSpan * progress
             local blink = 0.75 + 0.25 * math.sin(clock * (6 + 10 * progress))
-            drawArc(cx, cy, arcR, -sweep * 0.5, sweep, ARC_WIDTH - 0.8, COL_WARP, 0.95 * blink, "arcWarn", s)
+            drawArc(cx, cy, arcR, -sweep * 0.5, sweep, ARC_WIDTH, COL_WARP, 0.95 * blink, "arcWarn", s)
         end
         drawText(string.format("Warp charging  %d%%", math.floor(progress * 100)),
-            cx, cy - (arcR - 18) * s, 11, "RajdhaniBold", COL_WARP, 0.9, "center", s)
+            cx, cy - (arcR - 18) * s, 11, LABEL_FONT, COL_WARP, 0.9, "center", s)
     end
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
     if cloak and showCloak then
         local cStart = -cloakSpan * 0.5
-        drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, 0.50, "trough", s)
+        drawArc(cx, cy, cloakR, cStart, cloakSpan, 4.2, COL_TROUGH, TROUGH_ALPHA, "trough", s)
         if dispCloak > 0.004 then
             local sweep = cloakSpan * dispCloak
             drawArc(cx, cy, cloakR, -sweep * 0.5, sweep, 3.0,
                 COL_CLOAK, cloak.active and 0.95 or 0.65, cloak.active and "arc" or "tick", s)
         end
         drawText(cloak.active and "CLOAKED" or "CLOAK", cx, cy - (cloakR + 14) * s,
-            10, "RajdhaniBold", COL_CLOAK, cloak.active and 0.95 or 0.65, "center", s)
+            10, LABEL_FONT, COL_CLOAK, cloak.active and 0.95 or 0.65, "center", s)
     end
 
     Gui:endContainer()

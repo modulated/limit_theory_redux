@@ -401,8 +401,12 @@ function Meridian:startJump(gate, drive)
     local level = destination and levels[destination.hostility] or levels[1]
     LoadingScreen.show({
         kind = "jump",
-        title = (drive and "Jump drive: " or "Jumping to ") .. gate.destination.name,
-        subtitle = level and (level.name:upper() .. " SPACE" .. (level.description and ("  ·  " .. level.description) or "")) or nil,
+        kicker = drive and "Jump drive to" or "Jumping to",
+        title = gate.destination.name,
+        subtitle = level and level.name or nil,
+        note = level and level.description or nil,
+        from = self.galaxy and self.galaxy.systems[self.currentSystemId]
+            and self.galaxy.systems[self.currentSystemId].name or nil,
         color = level and level.color or nil,
         minTime = 1.6,
         steps = { "Entering the gate's field", "Crossing", "Forming " .. gate.destination.name, "Arriving" },

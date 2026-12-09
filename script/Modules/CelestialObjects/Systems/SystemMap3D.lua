@@ -548,24 +548,24 @@ function SystemMap3D:drawSelectedInfo(state, x, y, w)
     if not entry then return end
     local lineH = 18; local ty = y
 
-    DrawEx.SimpleRect(x - 5, y - 5, w + 10, 120, Color(0.03, 0.03, 0.05, 0.9))
-    DrawEx.TextAlpha('Unageo-Medium', entry.label, 14, x, ty, w, lineH,
+    DrawEx.SimpleRect(x - 5, y - 5, w + 10, 120, Color(0.03, 0.04, 0.055, 0.9))
+    DrawEx.TextAlpha('Roboto', entry.label, 14, x, ty, w, lineH,
         entry.color.r, entry.color.g, entry.color.b, 1.0, 0.0, 0.5)
     ty = ty + lineH + 4
-    DrawEx.TextAlpha('Unageo-Medium', "Radius: " .. UniverseScaleConfig:formatDistance(entry.scale or 0),
+    DrawEx.TextAlpha('Roboto', "Radius: " .. UniverseScaleConfig:formatDistance(entry.scale or 0),
         10, x, ty, w, lineH, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
     ty = ty + lineH
     if state.shipEntity then
         local shipRb = state.shipEntity:get(PhysicsComponents.RigidBody)
         if shipRb and shipRb:getRigidBody() then
             local dist = shipRb:getRigidBody():getPos():distance(entry.pos)
-            DrawEx.TextAlpha('Unageo-Medium', "Distance: " .. UniverseScaleConfig:formatDistance(dist),
+            DrawEx.TextAlpha('Roboto', "Distance: " .. UniverseScaleConfig:formatDistance(dist),
                 10, x, ty, w, lineH, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
             ty = ty + lineH
         end
     end
     if entry.orbitRadius and entry.orbitRadius > 0 then
-        DrawEx.TextAlpha('Unageo-Medium',
+        DrawEx.TextAlpha('Roboto',
             string.format("Orbit: %s | Inc: %.1f", UniverseScaleConfig:formatDistance(entry.orbitRadius), math.deg(entry.inclination or 0)),
             10, x, ty, w, lineH, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
     end

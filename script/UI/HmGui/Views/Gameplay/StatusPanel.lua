@@ -1,38 +1,29 @@
--- Top left of the flight HUD: where you are and how the ship is.
+-- Top left of the flight HUD: where you are, and the contracts in hand.
 --
---   WATAHUSATTE
---   SECURE SPACE
---   Patrolled; pirates keep to the belts.
---   SHIELD  [==========]  100 / 100
---   HULL    [=======   ]  280 / 400
+--   o WATAHUSATTE  PEACEFUL
+--   WANTED  * * - - -   (with stars)
+--   CONTRACTS 2
+--   Deliver ore        4:12
+--   12 / 20 in hold · Oriacor
 --
--- The hull bar goes amber under half and red under a quarter. Hidden with
--- the HUD, on the maps, docked and in the pause menu.
+-- No boxes: text over the scene. Hidden with the HUD, on the maps, docked,
+-- in the pause menu, and the contracts while the drawer is open.
 
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
+local E = require("UI.HmGui.Styles.EdgeStyle")
 
 local StatusPanel = {}
 
-local WHITE = Color(0.92, 0.96, 1.00, 1.0)
-local DIM = Color(0.62, 0.70, 0.78, 1.0)
-local BG = Color(0.02, 0.04, 0.08, 0.68)
-local BORDER = Color(0.10, 0.60, 1.00, 0.30)
-local SHIELD = Color(0.31, 0.82, 0.91, 1.0)
-local HULL_OK = Color(0.36, 0.84, 0.54, 1.0)
-local HULL_LOW = Color(0.95, 0.66, 0.23, 1.0)
-local HULL_BAD = Color(1.00, 0.36, 0.30, 1.0)
+local DIM = E.color.dim
+local TEXT = E.color.text
+local SHIELD = E.color.teal
+local HULL_OK = E.color.friendly
+local HULL_LOW = E.color.gold
+local HULL_BAD = E.color.hostile
 
-local WIDTH = 306
-
-local function hudScale()
-    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-end
-
-local function font(name, size)
-    return Cache.Font(name, size)
-end
+local WIDTH = 300
 
 local function clip(str, max)
     str = tostring(str or "")
@@ -99,42 +90,37 @@ local function renderContracts(game)
     local now = game.simTime or 0
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)
-    Gui:setPadding(12, 9)
-    Gui:setSpacing(5)
-    Gui:setBackgroundColor(BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(BORDER)
+    Gui:setSpacing(8)
 
-    Gui:beginStackContainer()
-    Gui:setFixedWidth(WIDTH - 24)
-    Gui:text("ACTIVE CONTRACTS", font("RajdhaniBold", 14), WHITE)
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:text(tostring(#contracts), font("FiraMono", 12), DIM)
-    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(8)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    E.label("Contracts")
+    Gui:text(tostring(#contracts), E.mono(10), DIM)
     Gui:endContainer()
 
     for _, k in ipairs(contracts) do
         local kc = ContractBoard.KIND_COLORS and ContractBoard.KIND_COLORS[k.kind]
-        local titleColor = kc and Color(kc[1], kc[2], kc[3], 1) or WHITE
+        local titleColor = kc and Color(kc[1], kc[2], kc[3], 1) or TEXT
         local statusText, statusColor = contractStatus(game, k)
         local left = k.expiresAt and (k.expiresAt - now) or nil
 
         Gui:beginVerticalContainer()
-        Gui:setFixedWidth(WIDTH - 24)
-        Gui:setSpacing(1)
+        Gui:setFixedWidth(WIDTH)
+        Gui:setSpacing(2)
 
         Gui:beginStackContainer()
-        Gui:setFixedWidth(WIDTH - 24)
-        Gui:text(clip(k.title or "Contract", 30), font("TitilliumWebSemiBold", 13), titleColor)
+        Gui:setFixedWidth(WIDTH)
+        Gui:text(clip(k.title or "Contract", 34), E.font(13, "medium"), titleColor)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         if left then
             local tc = left < 120 and HULL_BAD or (left < 300 and HULL_LOW or DIM)
-            Gui:text(formatClock(left), font("FiraMono", 11), tc)
+            Gui:text(formatClock(left), E.mono(11), tc)
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
         end
         Gui:endContainer()
 
-        Gui:text(statusText, font("TitilliumWeb", 12), statusColor)
+        Gui:text(statusText, E.font(12), statusColor)
         Gui:endContainer()
     end
 
@@ -149,49 +135,43 @@ function StatusPanel.render()
     end
 
     Gui:beginStackContainer()
-    Gui:setScale(hudScale())
+    Gui:setScale(E.hudScale())
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setPadding(24, 22)
+    Gui:setPadding(32, 26)
 
     Gui:beginVerticalContainer()
-    Gui:setSpacing(8)
+    Gui:setSpacing(16)
 
-    -- The system card: as wide as the system's name
-    Gui:beginVerticalContainer()
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setPadding(10, 6)
-    Gui:setSpacing(0)
-    Gui:setBackgroundColor(BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(BORDER)
-
-    -- Where
+    -- The system chip: a dot in the hostility's colour, the name, the level
     local system = game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
     local level = game.currentHostility and game:currentHostility()
-    if system then
-        Gui:text(system.name:upper(), font("RajdhaniBold", 17), WHITE)
-    end
-    if level then
-        local c = level.color or { 1, 1, 1 }
-        Gui:text(level.name:upper() .. " SPACE", font("RajdhaniBold", 11), Color(c[1], c[2], c[3], 1))
-    end
+    Gui:beginVerticalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
+    Gui:setSpacing(4)
+    Gui:beginHorizontalContainer()
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(12)
+    local c = level and level.color or { 0.25, 0.82, 0.75 }
+    Gui:beginStackContainer()
+    Gui:setFixedSize(8, 8)
+    Gui:circle(Color(c[1], c[2], c[3], 1), false)
+    Gui:endContainer()
+    if system then Gui:text(system.name:upper(), E.font(14, "medium"), E.color.text) end
+    if level then E.label(level.name) end
+    Gui:endContainer()
 
     -- The law: stars here, and the fine that clears them
     local Wanted = require("Modules.NPC.Wanted")
     local stars = Wanted:stars()
     if stars > 0 then
-        Gui:beginStackContainer()
-        Gui:setFixedHeight(6)
-        Gui:endContainer()
         Gui:text(string.format("WANTED  %s%s", string.rep("* ", stars), string.rep("- ", 5 - stars)),
-            font("RajdhaniBold", 17), Color(1.0, 0.35, 0.3, 1))
+            E.font(13, "medium"), E.color.hostile)
         Gui:text(string.format("Fine %s  ·  %s", require("Modules.Economy.Managers.PlayerWallet").format(Wanted:fine()),
             stars >= Config.game.wanted.refuseAt and "lawful stations closed" or "paid on docking"),
-            font("TitilliumWeb", 13), DIM)
+            E.font(12), E.color.dim)
     end
 
-    -- Shield and Hull bars are now displayed on the central radial flight HUD
     Gui:endContainer()
     renderContracts(game)
     Gui:endContainer()

@@ -837,7 +837,7 @@ function SystemMap:draw(state, x, y, sx, sy)
             if state.selected and state.selected.clickPos and state.selected.entity == entry.entity then
                 local cp = state.selected.clickPos
                 local ax, ay = self:toScreen(state, cx, cy, cp)
-                DrawEx.SimpleRect(ax - 3, ay - 3, 6, 6, Color(1.0, 0.8, 0.3, 1.0))
+                DrawEx.SimpleRect(ax - 3, ay - 3, 6, 6, Color(0.25, 0.82, 0.75, 1.0))
             end
         end
     end
@@ -932,9 +932,9 @@ function SystemMap:draw(state, x, y, sx, sy)
         local tp = state.autopilotTargetPos
         local tpx, tpy = self:toScreen(state, cx, cy, tp)
         local ms = 6
-        DrawEx.SimpleRect(tpx - ms, tpy - 0.5, ms * 2, 1, Color(1.0, 0.8, 0.3, 0.9))
-        DrawEx.SimpleRect(tpx - 0.5, tpy - ms, 1, ms * 2, Color(1.0, 0.8, 0.3, 0.9))
-        DrawEx.TextAlpha('Unageo-Medium', "TARGET", 9,
+        DrawEx.SimpleRect(tpx - ms, tpy - 0.5, ms * 2, 1, Color(0.25, 0.82, 0.75, 0.9))
+        DrawEx.SimpleRect(tpx - 0.5, tpy - ms, 1, ms * 2, Color(0.25, 0.82, 0.75, 0.9))
+        DrawEx.TextAlpha('Roboto', "TARGET", 9,
             tpx + ms + 2, tpy - 5, 80, 12, 1.0, 0.8, 0.3, 0.9, 0.0, 0.5)
     end
     -- Intercept marker (cyan, only if different from target)
@@ -948,7 +948,7 @@ function SystemMap:draw(state, x, y, sx, sy)
             local ms = 4
             DrawEx.SimpleRect(ipx - ms, ipy - 0.5, ms * 2, 1, Color(0.3, 0.8, 1.0, 0.7))
             DrawEx.SimpleRect(ipx - 0.5, ipy - ms, 1, ms * 2, Color(0.3, 0.8, 1.0, 0.7))
-            DrawEx.TextAlpha('Unageo-Medium', "INTERCEPT", 8,
+            DrawEx.TextAlpha('Roboto', "INTERCEPT", 8,
                 ipx + ms + 2, ipy - 5, 80, 10, 0.3, 0.8, 1.0, 0.7, 0.0, 0.5)
         end
     end
@@ -957,9 +957,9 @@ function SystemMap:draw(state, x, y, sx, sy)
         local cp = state.selected.clickPos
         local cpx, cpy = self:toScreen(state, cx, cy, cp)
         local ms = 6
-        DrawEx.SimpleRect(cpx - ms, cpy - 0.5, ms * 2, 1, Color(1.0, 0.8, 0.3, 0.9))
-        DrawEx.SimpleRect(cpx - 0.5, cpy - ms, 1, ms * 2, Color(1.0, 0.8, 0.3, 0.9))
-        DrawEx.TextAlpha('Unageo-Medium', "SELECTED", 9,
+        DrawEx.SimpleRect(cpx - ms, cpy - 0.5, ms * 2, 1, Color(0.25, 0.82, 0.75, 0.9))
+        DrawEx.SimpleRect(cpx - 0.5, cpy - ms, 1, ms * 2, Color(0.25, 0.82, 0.75, 0.9))
+        DrawEx.TextAlpha('Roboto', "SELECTED", 9,
             cpx + ms + 2, cpy - 5, 80, 12, 1.0, 0.8, 0.3, 0.9, 0.0, 0.5)
     end
 
@@ -975,7 +975,7 @@ function SystemMap:draw(state, x, y, sx, sy)
                 local tSX, tSY = self:toScreen(state, cx, cy, tp)
                 local tLen = math.sqrt((tSX-shipSX)^2 + (tSY-shipSY)^2)
                 if tLen > 5 then
-                    DrawEx.Line(shipSX, shipSY, tSX, tSY, Color(1.0, 0.8, 0.3, 0.2))
+                    DrawEx.Line(shipSX, shipSY, tSX, tSY, Color(0.25, 0.82, 0.75, 0.2))
                 end
             end
 
@@ -1009,7 +1009,7 @@ function SystemMap:draw(state, x, y, sx, sy)
                         etaStr = string.format(" | ETA %.0fs", eta)
                     end
                 end
-                DrawEx.TextAlpha('Unageo-Medium', distStr .. etaStr, 10,
+                DrawEx.TextAlpha('Roboto', distStr .. etaStr, 10,
                     midX - 60, midY - 14, 200, 12,
                     1.0, 1.0, 1.0, 0.8, 0.5, 0.5)
             end
@@ -1023,8 +1023,8 @@ function SystemMap:draw(state, x, y, sx, sy)
 
     -- Schematic layout badge
     local tx, ty, tw, th = x + 10, y + sy - 30, 260, 20
-    DrawEx.SimpleRect(tx - 4, ty, tw, th, Color(0.08, 0.16, 0.26, 0.55))
-    DrawEx.TextAlpha('Unageo-Medium', "SCHEMATIC SYSTEM MAP  ·  NOT TO SCALE", 11,
+    DrawEx.SimpleRect(tx - 4, ty, tw, th, Color(0.03, 0.04, 0.055, 0.6))
+    DrawEx.TextAlpha('Roboto', "SCHEMATIC SYSTEM MAP  ·  NOT TO SCALE", 11,
         tx, ty + 3, tw, 14, 0.72, 0.85, 0.95, 0.85, 0.0, 0.5)
 end
 
@@ -1040,23 +1040,23 @@ function SystemMap:drawSelectedInfo(state, x, y, w)
     local lineH = 18
     local ty = y
 
-    DrawEx.Rect(x - 5, y - 5, w + 10, 140, Color(0.1, 0.1, 0.12, 0.9))
+    DrawEx.Rect(x - 5, y - 5, w + 10, 140, Color(0.03, 0.04, 0.055, 0.9))
 
     local c = entry.color
-    DrawEx.TextAlpha('Unageo-Medium', entry.label, 14, x, ty, w, lineH,
+    DrawEx.TextAlpha('Roboto', entry.label, 14, x, ty, w, lineH,
         c[1], c[2], c[3], 1.0, 0.0, 0.5)
     ty = ty + lineH + 4
 
     -- Position
     local pos = entry.pos
-    DrawEx.TextAlpha('Unageo-Medium',
+    DrawEx.TextAlpha('Roboto',
         string.format("Pos: (%.0f, %.0f, %.0f)", pos.x, pos.y, pos.z),
         10, x, ty, w, lineH, 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
     ty = ty + lineH
 
     -- Radius (real-world equivalent)
     local scale = entry.scale or 0
-    DrawEx.TextAlpha('Unageo-Medium', "Radius: " .. formatDistance(scale), 10, x, ty, w, lineH,
+    DrawEx.TextAlpha('Roboto', "Radius: " .. formatDistance(scale), 10, x, ty, w, lineH,
         0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
     ty = ty + lineH
 
@@ -1066,7 +1066,7 @@ function SystemMap:drawSelectedInfo(state, x, y, w)
         if shipRb and shipRb:getRigidBody() then
             local shipPos = shipRb:getRigidBody():getPos()
             local dist = shipPos:distance(pos)
-            DrawEx.TextAlpha('Unageo-Medium', "Distance: " .. formatDistance(dist), 10, x, ty, w, lineH,
+            DrawEx.TextAlpha('Roboto', "Distance: " .. formatDistance(dist), 10, x, ty, w, lineH,
                 0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
             ty = ty + lineH
         end
@@ -1074,7 +1074,7 @@ function SystemMap:drawSelectedInfo(state, x, y, w)
 
     -- Orbit radius (real-world equivalent)
     if entry.orbitRadius and entry.orbitRadius > 0 then
-        DrawEx.TextAlpha('Unageo-Medium', "Orbit: " .. formatDistance(entry.orbitRadius), 10, x, ty, w, lineH,
+        DrawEx.TextAlpha('Roboto', "Orbit: " .. formatDistance(entry.orbitRadius), 10, x, ty, w, lineH,
             0.8, 0.8, 0.8, 0.8, 0.0, 0.5)
     end
 end

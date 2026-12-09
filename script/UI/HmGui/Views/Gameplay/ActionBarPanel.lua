@@ -11,93 +11,69 @@ local UIMouse = require("Input.UIMouse")
 
 local ActionBarPanel = {}
 
-local WHITE = Color(1.00, 1.00, 1.00, 1.00)
-local GREY = Color(0.78, 0.80, 0.84, 1.00)
-local DIM = Color(0.45, 0.48, 0.53, 1.00)
-local KEY = Color(0.55, 0.75, 1.00, 1.00)
-local SLOT_BG = Color(0.02, 0.04, 0.07, 0.80)
-local SLOT_EMPTY = Color(0.02, 0.04, 0.07, 0.45)
-local SLOT_BORDER = Color(0.10, 0.60, 1.00, 0.35)
-local SLOT_ACTIVE = Color(0.30, 1.00, 0.55, 0.85)
-local SLOT_HOVER = Color(0.10, 0.60, 1.00, 0.80)
-local FILL_CYCLE = Color(0.30, 1.00, 0.55, 0.28)
-local FILL_COOL = Color(0.60, 0.62, 0.66, 0.25)
-local GHOST_BG = Color(0.10, 0.30, 0.50, 0.85)
-local NO_COLOR = Color(0, 0, 0, 0)
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
+local GHOST_BG = Color(0.03, 0.04, 0.055, 0.92)
 
-local SIZE = 54      -- a slot, HUD pixels at 1080p
-local GAP = 5
+local W = 84         -- a slot, HUD pixels at 1080p
+local H = 44
+local GAP = 2
 local DRAG_START = 6 -- pixels the cursor moves before a press is a drag
-
----@return number
-local function hudScale()
-    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-end
-
----@param size number
----@return Font
-local function font(size)
-    return Cache.Font("Unageo-Medium", size)
-end
 
 --- The press being followed: { slot, x, y, dragging }.
 local press = nil
 
 ---@param name string
----@return string, string the name over two lines, each short enough to fit
-local function twoLines(name)
-    if #name <= 10 then return name, "" end
-    local cut = name:sub(1, 11):match("^.*() ") or 11
-    local first = name:sub(1, cut - 1)
-    local second = name:sub(cut):gsub("^%s+", "")
-    if #second > 10 then second = second:sub(1, 9) .. "." end
-    return first, second
+---@return string the name, short enough to fit a slot
+local function clip(name)
+    if #name <= 13 then return name end
+    return name:sub(1, 12) .. "."
 end
 
---- One slot. Returns whether the cursor is over it.
+--- One slot: its key, what is in it, and a line along its foot -- teal
+--- while it runs, filling as it cycles or cools. Returns whether the
+--- cursor is over it.
 ---@param index integer
 ---@param info table|nil
 ---@param highlight boolean being dragged over
 ---@return boolean
 local function drawSlot(index, info, highlight)
     Gui:beginStackContainer()
-    Gui:setFixedSize(SIZE, SIZE)
+    Gui:setFixedSize(W, H)
     local hover = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(info and SLOT_BG or SLOT_EMPTY)
-    Gui:setBorderWidth(info and info.active and 2 or 1)
-    Gui:setBorderColor((highlight or (hover and press)) and SLOT_HOVER
-        or (info and info.active and SLOT_ACTIVE or SLOT_BORDER))
+    Gui:setBackgroundColor((highlight or (hover and (press or info))) and C.hover or C.none)
 
-    -- What it is doing, as a bar filling from the bottom
+    Gui:beginVerticalContainer()
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Top)
+    Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
+    Gui:setPaddingTop(6)
+    Gui:setSpacing(4)
+    Gui:text(tostring(index), E.mono(10, true), info and info.active and C.teal or C.dim)
+    if info then
+        local label = clip(info.name)
+        if info.remaining and info.remaining > 0.05 then
+            label = string.format("%s %.0fs", clip(info.name):sub(1, 9), math.ceil(info.remaining))
+        end
+        Gui:text(label, E.font(12, "medium"), info.active and C.teal or (info.ready and C.text or C.dim))
+    else
+        Gui:text("-", E.font(12), C.faint)
+    end
+    Gui:endContainer()
+
+    -- The foot: a hairline under a filled slot, teal while it runs, and
+    -- what it is doing as a line filling from the left
+    Gui:beginStackContainer()
+    Gui:setFixedSize(W - 8, 2)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
+    Gui:setBackgroundColor(highlight and C.teal or (info and (info.active and C.tealSoft or C.hair) or C.none))
     if info and info.progress and info.progress > 0 then
         Gui:beginStackContainer()
-        Gui:setFixedSize(SIZE - 2, math.max(1, math.floor((SIZE - 2) * info.progress)))
-        Gui:setBackgroundColor(info.kind == "tool" and FILL_CYCLE or FILL_COOL)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
+        Gui:setFixedSize(math.max(1, math.floor((W - 8) * info.progress)), 2)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        Gui:setBackgroundColor(info.kind == "tool" and C.teal or C.sub)
         Gui:endContainer()
     end
-
-    -- The key, top left
-    Gui:text(tostring(index), font(12), KEY)
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setMargin(4, 2)
-
-    if info then
-        local a, b = twoLines(info.name)
-        Gui:beginVerticalContainer()
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:text(a, font(11), info.ready and WHITE or GREY)
-        if b ~= "" then Gui:text(b, font(11), info.ready and WHITE or GREY) end
-        Gui:endContainer()
-        -- Seconds left (a cycle, a burn or a cooldown), bottom right
-        if info.remaining and info.remaining > 0.05 then
-            Gui:text(string.format("%.0fs", math.ceil(info.remaining)), font(11),
-                info.active and SLOT_ACTIVE or DIM)
-            Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
-            Gui:setMargin(4, 2)
-        end
-    end
+    Gui:endContainer()
     Gui:endContainer()
     return hover
 end
@@ -113,7 +89,7 @@ function ActionBarPanel.render()
     local slots = {}
     for i = 1, n do slots[i] = game:actionSlot(i) end
 
-    local s = hudScale()
+    local s = E.hudScale()
     local mouse = Input:mouse()
     local hovered = nil
     local over
@@ -122,12 +98,11 @@ function ActionBarPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
-    Gui:setPadding(0, 24)
+    Gui:setPadding(0, 22)
 
     Gui:beginHorizontalContainer()
     over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setSpacing(GAP)
-    Gui:setBackgroundColor(NO_COLOR)
     for i = 1, n do
         -- The slot a drag would land on is lit (last frame's hover)
         local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
@@ -144,7 +119,9 @@ function ActionBarPanel.render()
         Gui:setScale(s)
         Gui:setPadding(6, 4)
         Gui:setBackgroundColor(GHOST_BG)
-        Gui:text(slots[press.slot].name, font(12), WHITE)
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(C.tealSoft)
+        Gui:text(slots[press.slot].name, E.font(12, "medium"), C.text)
         Gui:endContainer()
         Gui:endLayer()
     end

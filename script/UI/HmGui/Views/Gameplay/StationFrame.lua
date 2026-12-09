@@ -11,9 +11,9 @@
 --   |                                                                    |
 --   +--------------------------------------------------------------------+
 --
--- Dark slate panels with hairline borders, amber for what you act on (the
--- current tab, the main button, a selected row), cyan for values and the
--- ship, squared headings in capitals, numbers in mono. Laid out at 1920 x
+-- Near-black panels with hairline borders, teal for what you act on (the
+-- current tab, the main button, a selected row), soft teal for values and
+-- the ship, headings in capitals, numbers in mono. Laid out at 1920 x
 -- 1080 and scaled to the window (`StationFrame.scale`). Drawn straight with
 -- Gui, so borders and colours are exact.
 
@@ -33,37 +33,38 @@ local function hex(h, a)
     return Color(r, g, b, a or 1)
 end
 
---- The palette
+--- The palette: the Edge look (UI/HmGui/Styles/EdgeStyle) -- near-black
+--- panels, hairlines, neutral greys and one teal accent for what you act on
 StationFrame.C = {
-    BG = hex("#0B0F14"),        -- the screen, a field, a tile
-    HEAD = hex("#070A0E"),      -- the header bar
-    PANEL = hex("#111821"),     -- a panel
-    SELECT = hex("#1C2836"),    -- a selected row, a pressed button
-    HOVER = hex("#151E29"),     -- a row under the cursor
-    RULE = hex("#1E2A36"),      -- a panel's border, a rule
-    ROW_RULE = hex("#16202B"),  -- between rows
-    EDGE = hex("#2A3A4A"),      -- a button's or a field's border
-    DASH = hex("#3A4A5A"),      -- an empty slot's border
-    TEXT = hex("#E6EDF3"),
-    SUB = hex("#B7C4D1"),
-    DIM = hex("#8796A6"),
-    AMBER = hex("#F2A93B"),     -- what you act on
-    AMBER_HI = hex("#FFD08A"),
-    CYAN = hex("#4FD1E8"),      -- values, the ship
+    BG = hex("#080A0E"),        -- the screen, a field, a tile
+    HEAD = hex("#05070A"),      -- the header bar
+    PANEL = hex("#0C1015"),     -- a panel
+    SELECT = Color(0.25, 0.82, 0.75, 0.14), -- a selected row, a pressed button
+    HOVER = Color(1, 1, 1, 0.04), -- a row under the cursor
+    RULE = Color(1, 1, 1, 0.08),  -- a panel's border, a rule
+    ROW_RULE = Color(1, 1, 1, 0.05), -- between rows
+    EDGE = Color(1, 1, 1, 0.14),  -- a button's or a field's border
+    DASH = Color(1, 1, 1, 0.16),  -- an empty slot's border
+    TEXT = hex("#E3E7EC"),
+    SUB = hex("#C3C9D0"),
+    DIM = hex("#8B939D"),
+    AMBER = hex("#3FD0C0"),     -- what you act on (the accent)
+    AMBER_HI = hex("#86E6DB"),
+    CYAN = hex("#A9DCD6"),      -- values, the ship
     VIOLET = hex("#A99BF5"),
-    ORE = hex("#C98B4A"),
-    RED = hex("#FF6B5B"),
-    GREEN = hex("#5BD68A"),
+    ORE = hex("#D9C07A"),
+    RED = hex("#F08A4B"),
+    GREEN = hex("#7AD98C"),
     NONE = Color(0, 0, 0, 0),
 }
 local C = StationFrame.C
 
---- The fonts: squared headings, a clean body, numbers in mono
+--- The fonts: headings, a clean body, numbers in mono
 local F = {
-    HEAD = "RajdhaniBold",
-    HEAD_SEMI = "RajdhaniSemiBold",
-    BODY = "TitilliumWeb",
-    BODY_SEMI = "TitilliumWebSemiBold",
+    HEAD = "RobotoCondensedBold",
+    HEAD_SEMI = "RobotoCondensed",
+    BODY = "Roboto",
+    BODY_SEMI = "RobotoMedium",
     MONO = "FiraMono",
     MONO_MED = "FiraMonoMedium",
 }
@@ -576,7 +577,7 @@ function StationFrame.activeShip(width, height, opts)
     Gui:beginHorizontalContainer()
     Gui:setSpacing(px(12))
     StationFrame.tile(tileW, "HULL", health and pct(health:getCurrentHealth(), health:getMaxHealth()) or "-",
-        health and health:getCurrentHealth() < health:getMaxHealth() and C.AMBER or C.TEXT)
+        health and health:getCurrentHealth() < health:getMaxHealth() and C.RED or C.TEXT)
     StationFrame.tile(tileW, "SHIELDS", defense and pct(defense:getCurrentShield(), defense:getMaxShield()) or "-")
     StationFrame.tile(tileW, "FITTED", tostring(fitted))
     Gui:endContainer()
@@ -600,7 +601,7 @@ function StationFrame.activeShip(width, height, opts)
     Gui:endContainer()
     Gui:endContainer()
     local frac = capacity > 0 and used / capacity or 0
-    StationFrame.bar(nil, 10, frac, frac > 0.9 and C.AMBER or C.CYAN)
+    StationFrame.bar(nil, 2, frac, frac > 0.9 and C.RED or C.AMBER)
     Gui:endContainer()
     rule()
     local nameW = width - 40 - 44 - 90 - 80 - 48

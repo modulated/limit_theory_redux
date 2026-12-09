@@ -7,9 +7,9 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 -- The targets, top centre: a card for each thing the player has targeted
 -- (Meridian:targetList), ships and rocks. A card shows what it is,
--- how far, and how much is left of it (shield and hull, or ore); the active
--- target (the guns' focus, or the mining laser's rock) is outlined, in red
--- while it is being attacked.
+-- how far, and how much is left of it (shield and hull, or ore) as text
+-- and thin bars; the active target (the guns' focus, or the mining laser's
+-- rock) is bright, the others dim, and one being attacked is orange.
 --
 --   left click    make it the active target
 --   X             clear it
@@ -20,41 +20,15 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
 local TargetsPanel = {}
 
-local WHITE = Color(1.00, 1.00, 1.00, 1.00)
-local GREY = Color(0.75, 0.77, 0.80, 1.00)
-local DIM = Color(0.51, 0.54, 0.59, 1.00)
-local ACCENT = Color(0.10, 0.60, 1.00, 1.00)
-local CARD_BG = Color(0.02, 0.04, 0.07, 0.80)
-local CARD_HOVER = Color(0.06, 0.14, 0.22, 0.88)
-local BORDER = Color(0.10, 0.60, 1.00, 0.35)
-local ACTIVE = Color(1.00, 0.85, 0.35, 0.95)
-local ATTACKING = Color(1.00, 0.38, 0.32, 0.95)
-local HOSTILE = Color(1.00, 0.45, 0.40, 1.00)
-local ROCK = Color(0.80, 0.68, 0.52, 1.00)
-local SHIELD = Color(0.35, 0.70, 1.00, 0.95)
-local HULL = Color(0.40, 0.95, 0.55, 0.95)
-local BAR_BG = Color(1.00, 1.00, 1.00, 0.10)
-local X_HOVER = Color(0.70, 0.15, 0.12, 0.90)
-local MENU_BG = Color(0.03, 0.05, 0.09, 0.96)
-local ROW_HOVER = Color(0.10, 0.30, 0.50, 0.55)
-local NO_COLOR = Color(0, 0, 0, 0)
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
+local MENU_BG = C.bgSolid
 
-local CARD_W, CARD_H = 176, 64
-local BAR_W = CARD_W - 16
+local CARD_W, CARD_H = 220, 50
+local BAR_W = (CARD_W - 4) / 2
 
 --- The open menu: { entity, x, y }, or nil.
 local menu = nil
-
----@return number
-local function hudScale()
-    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-end
-
----@param size number
----@return Font
-local function font(size)
-    return Cache.Font("Unageo-Medium", size)
-end
 
 ---@param value string
 ---@param limit integer
@@ -87,73 +61,81 @@ local function distanceText(game, entry)
     return UniverseScaleConfig:formatDistance(math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - radius))
 end
 
---- A thin bar, `share` of it filled.
-local function bar(share, color)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(BAR_W, 4)
-    Gui:setBackgroundColor(BAR_BG)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(math.max(0, math.floor(BAR_W * math.max(0, math.min(1, share)))), 4)
-    Gui:setBackgroundColor(color)
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:endContainer()
-    Gui:endContainer()
-end
-
---- What the card says under the name, and its bars.
-local function drawStatus(game, entry)
+--- Its shield and hull, two thin bars side by side; ore for a rock.
+local function drawStatus(game, entry, dim)
     if entry.kind == "rock" then
         local rock = entry.rock and entry.rock.rock
         local mining = game.miningJob and game.miningJob.rock
             and SystemOverview.same(game.miningJob.rock.entity, entry.entity)
-        Gui:text(string.format("%s%s  ·  %s", mining and "MINING  ·  " or "",
-            rock and string.format("%d units", math.floor(rock.yield)) or "rock",
-            distanceText(game, entry)), font(11), mining and HULL or GREY)
+        E.bar(1, CARD_W, mining and C.teal or (dim and C.faint or C.rock))
+        Gui:beginStackContainer()
+        Gui:setFixedWidth(CARD_W)
+        E.label(mining and "Mining" or "Rock", mining and C.teal or C.dim)
+        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+        E.label(rock and string.format("%d units", math.floor(rock.yield)) or "-")
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:endContainer()
         return
     end
-    Gui:text(distanceText(game, entry), font(11), GREY)
     local defense = entry.entity:get(ConstructComponents.Defense)
-    if defense and defense:getMaxShield() > 0 then
-        bar(defense:getCurrentShield() / defense:getMaxShield(), SHIELD)
-    end
     local health = entry.entity:get(CoreComponents.Health)
-    if health and health:getMaxHealth() > 0 then
-        bar(health:getCurrentHealth() / health:getMaxHealth(), HULL)
-    end
+    local sh = defense and defense:getMaxShield() > 0 and defense:getCurrentShield() / defense:getMaxShield() or 0
+    local hu = health and health:getMaxHealth() > 0 and health:getCurrentHealth() / health:getMaxHealth() or 0
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(4)
+    E.bar(sh, BAR_W, dim and C.faint or C.teal)
+    E.bar(hu, BAR_W, dim and C.faint or (hu < 0.35 and C.hostile or C.sub))
+    Gui:endContainer()
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(CARD_W)
+    E.label(string.format("Shield %d", math.floor(sh * 100 + 0.5)))
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    E.label(string.format("Hull %d", math.floor(hu * 100 + 0.5)))
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    Gui:endContainer()
 end
 
---- One card. Returns what was clicked: "card", "x", "menu" or nil.
+--- One target: its name and distance, its bars. The active one is bright;
+--- one being attacked has an orange name. Returns what was clicked:
+--- "card", "x", "menu" or nil.
 local function drawCard(game, entry)
     local active = game:isActiveTarget(entry)
     local attacking = entry.kind == "ship" and (entry.attack or (active and game.attacking))
     local clicked = nil
 
     Gui:beginStackContainer()
-    Gui:setFixedSize(CARD_W, CARD_H)
+    Gui:setFixedSize(CARD_W + 16, CARD_H)
+    Gui:setPadding(8, 4)
     local hover = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(hover and CARD_HOVER or CARD_BG)
-    Gui:setBorderWidth(active and 2 or 1)
-    Gui:setBorderColor((attacking and ATTACKING) or (active and ACTIVE) or BORDER)
+    Gui:setBackgroundColor(hover and C.hover or C.none)
 
     Gui:beginVerticalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setPadding(8, 5)
-    Gui:setSpacing(3)
-    local nameColor = entry.kind == "rock" and ROCK
-        or (game:isHostileFaction(entry.faction) and HOSTILE) or WHITE
-    Gui:text(clip(entry.name or "target", 20), font(13), nameColor)
-    drawStatus(game, entry)
+    Gui:setSpacing(5)
+    local nameColor = (attacking or (entry.kind == "ship" and game:isHostileFaction(entry.faction))) and C.hostile
+        or (entry.kind == "rock" and C.rock or C.text)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(CARD_W)
+    Gui:text(clip(entry.name or "target", 22), E.font(14, active and "medium" or "regular"),
+        active and nameColor or C.dim)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    if not hover then
+        Gui:text(distanceText(game, entry), E.mono(11), C.dim)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    end
+    Gui:endContainer()
+    drawStatus(game, entry, not active)
     Gui:endContainer()
 
-    -- The X, top right
+    -- The x, top right in place of the distance, while the cursor is on it
     Gui:beginStackContainer()
     Gui:setFixedSize(18, 18)
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setMargin(2, 2)
     local overX = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(overX and X_HOVER or NO_COLOR)
-    Gui:text("x", font(13), overX and WHITE or DIM)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    if hover or overX then
+        Gui:text("x", E.mono(11), overX and C.hostile or C.dim)
+        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    end
     Gui:endContainer()
 
     Gui:endContainer()
@@ -224,18 +206,21 @@ local function drawMenu(game, s)
     local over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setBackgroundColor(MENU_BG)
     Gui:setBorderWidth(1)
-    Gui:setBorderColor(BORDER)
-    Gui:setPadding(4, 4)
+    Gui:setBorderColor(C.hair)
+    Gui:setPadding(4, 6)
     Gui:setSpacing(1)
-    Gui:text(clip(entry.name or "target", 26), font(13), ACCENT)
+    Gui:beginStackContainer()
+    Gui:setPadding(8, 4)
+    E.label(clip(entry.name or "target", 26), C.teal)
+    Gui:endContainer()
     local clicked = nil
     for _, item in ipairs(items) do
         Gui:beginStackContainer()
         Gui:setFixedSize(180, 24)
         Gui:setPadding(8, 0)
         local hover = Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor(hover and ROW_HOVER or NO_COLOR)
-        Gui:text(item.label, font(14), WHITE)
+        Gui:setBackgroundColor(hover and C.tealWash or C.none)
+        Gui:text(item.label, E.font(13), hover and C.text or C.sub)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:endContainer()
         if hover and Input:mouse():isPressed(MouseControl.Left) then clicked = item end
@@ -276,7 +261,7 @@ function TargetsPanel.render()
         return
     end
 
-    local s = hudScale()
+    local s = E.hudScale()
     local over = false
     local action, actionEntry = nil, nil
 
@@ -288,10 +273,9 @@ function TargetsPanel.render()
 
     Gui:beginVerticalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
-    Gui:setSpacing(3)
-    Gui:text(string.format("TARGETS  %d / %d", #list, game:maxTargets()), font(11), DIM)
+    Gui:setSpacing(2)
     Gui:beginHorizontalContainer()
-    Gui:setSpacing(6)
+    Gui:setSpacing(16)
     for _, entry in ipairs(list) do
         if entry.entity:isValid() then
             local clicked, hover = drawCard(game, entry)
@@ -300,6 +284,7 @@ function TargetsPanel.render()
         end
     end
     Gui:endContainer()
+    E.label(string.format("%d / %d locked", #list, game:maxTargets()), C.faint, 9)
     Gui:endContainer()
     Gui:endContainer()
 

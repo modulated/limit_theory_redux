@@ -323,7 +323,7 @@ local function hudScale()
     return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
 end
 
-local AUTOPILOT_COLOR = Color(0.51, 0.92, 1.00, 1.0)
+local AUTOPILOT_COLOR = Color(0.25, 0.82, 0.75, 1.0)
 
 -- Centre, slightly above: autopilot status over the travel drive text. The
 -- autopilot line keeps a fixed height, so the drive text never moves.
@@ -343,7 +343,7 @@ local travelBlock = UIComponent.Container {
     contents = {
         UIComponent.Text {
             text = function() return hud.autopilotText end,
-            font = "Unageo-Medium",
+            font = "RobotoMedium",
             size = 15,
             height = 22,
             color = AUTOPILOT_COLOR,
@@ -352,24 +352,24 @@ local travelBlock = UIComponent.Container {
         UIComponent.Text {
             visible = function() return hud.driveText ~= "" end,
             text = function() return hud.driveText end,
-            font = "Unageo-Semibold",
+            font = "RobotoMedium",
             size = 16,
-            color = function() return Color(0.65, 0.92, 1.0, hud.driveAlpha) end,
+            color = function() return Color(0.89, 0.91, 0.93, hud.driveAlpha) end,
             outline = true,
         },
         UIComponent.RawInput { fn = function()
             if not hud.driveCharging then return end
-            local barW, barH = 180, 5
+            local barW, barH = 180, 2
             local fillW = math.max(2, math.floor(barW * hud.driveProgress + 0.5))
             Gui:beginStackContainer()
             Gui:setFixedSize(barW, barH)
-            Gui:setBackgroundColor(Color(0.03, 0.06, 0.11, 0.85))
+            Gui:setBackgroundColor(Color(1.0, 1.0, 1.0, 0.10))
             Gui:setBorderWidth(1)
-            Gui:setBorderColor(Color(0.25, 0.78, 1.0, 0.65))
+            Gui:setBorderColor(Color(0, 0, 0, 0))
             Gui:beginStackContainer()
             Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
-            Gui:setFixedSize(fillW, barH - 2)
-            Gui:setBackgroundColor(Color(0.22, 0.85, 1.0, 0.92))
+            Gui:setFixedSize(fillW, barH)
+            Gui:setBackgroundColor(Color(0.25, 0.82, 0.75, 1.0))
             Gui:endContainer()
             Gui:endContainer()
         end },
@@ -386,7 +386,7 @@ for i = 1, MAX_OVERLAY_LINES do
     overlayTexts[i] = UIComponent.Text {
         visible = function() return hud.overlayLines[i] ~= nil end,
         text = function() return hud.overlayLines[i] or "" end,
-        font = "Unageo-Medium",
+        font = "RobotoMedium",
         size = 15,
         height = 24,
         color = OVERLAY_COLOR,
@@ -413,7 +413,7 @@ local cameraLabel = UIComponent.Container {
     contents = {
         UIComponent.Text {
             text = function() return hud.cameraText end,
-            font = "Unageo-Medium",
+            font = "RobotoMedium",
             size = 20,
             color = function() return Color(0.80, 0.88, 0.97, hud.cameraAlpha) end,
             outline = true,
@@ -421,7 +421,7 @@ local cameraLabel = UIComponent.Container {
     },
 }
 
--- Centre of the screen while the game is paused with P. (The pause menu
+-- Centre of the screen while the game is paused (the Pause key). (The pause menu
 -- replaces this view, so it never shows there.)
 local pausedText = UIComponent.Container {
     visible = function() return hudVisible() and GameState.paused end,
@@ -431,7 +431,7 @@ local pausedText = UIComponent.Container {
     contents = {
         UIComponent.Text {
             text = "PAUSED",
-            font = "Unageo-Semibold",
+            font = "RobotoMedium",
             size = 46,
             color = Color(1.0, 1.0, 1.0, 1.0),
             outline = true,
@@ -448,6 +448,10 @@ local scenarioHud = {
     },
     render = function() UICore.View.renderContents(InGame.scenarioHud or {}) end,
 }
+
+-- The dark strip along the bottom edge, under every panel
+local MenuBarPanel = require("UI.HmGui.Views.Gameplay.MenuBarPanel")
+InGame:addContent({ render = function() MenuBarPanel.strip() end })
 
 local RadialFlightHud = require("UI.HmGui.Components.Hud.RadialFlightHud")
 InGame:addContent({ render = function() RadialFlightHud.render() end })
@@ -467,8 +471,7 @@ InGame:addContent({ render = function() UIMouse.beginFrame() end })
 local ActionBarPanel = require("UI.HmGui.Views.Gameplay.ActionBarPanel")
 InGame:addContent({ render = function() ActionBarPanel.render() end })
 
--- Quick-access menu buttons with hotkey hints, bottom left
-local MenuBarPanel = require("UI.HmGui.Views.Gameplay.MenuBarPanel")
+-- The drawer's tabs and the other screens with their keys, bottom left
 InGame:addContent({ render = function() MenuBarPanel.render() end })
 
 -- Scrollable message log above the menu bar, bottom left
@@ -490,7 +493,7 @@ InGame:addContent({ render = function() StatusPanel.render() end })
 local TargetSensorPanel = require("UI.HmGui.Views.Gameplay.TargetSensorPanel")
 InGame:addContent({ render = function() TargetSensorPanel.render() end })
 
--- The windows (I, U, Y), left of the screen
+-- The drawer (I, U, Y, K, P), on the left edge
 local WindowsPanel = require("UI.HmGui.Views.Gameplay.WindowsPanel")
 InGame:addContent({ render = function() WindowsPanel.render() end })
 

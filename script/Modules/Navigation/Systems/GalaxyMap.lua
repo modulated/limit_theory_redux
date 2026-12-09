@@ -15,13 +15,13 @@ local Polities = require("Modules.NPC.Polities")
 ---@class GalaxyMap
 local GalaxyMap = {}
 
-local FONT = 'Unageo-Medium'
+local FONT = 'Roboto'
 local PICK_RADIUS = 18 -- pixels
 
 local COLORS = {
     background = Color(0.02, 0.02, 0.04, 0.97),
     link       = Color(0.35, 0.55, 0.8, 0.35),
-    routeLink  = Color(1.0, 0.8, 0.3, 0.9),
+    routeLink  = Color(0.25, 0.82, 0.75, 0.9),
     system     = { 0.85, 0.88, 0.95 },
     visited    = { 0.45, 0.75, 1.0 },
     current    = { 0.3, 1.0, 0.4 },
@@ -292,7 +292,7 @@ function GalaxyMap:drawLegend(x, y, state)
         end
     end
     local rows = #levels - first + 1
-    DrawEx.Rect(x - 8, y - 8, 196, 26 + rows * 18, Color(0.1, 0.1, 0.12, 0.9))
+    DrawEx.Rect(x - 8, y - 8, 196, 26 + rows * 18, Color(0.03, 0.04, 0.055, 0.9))
     DrawEx.TextAlpha(FONT, "Hostility", 12, x, y, 180, 16, 0.85, 0.85, 0.85, 0.9, 0.0, 0.5)
     for i = first, #levels do
         local level = levels[i]
@@ -309,7 +309,7 @@ function GalaxyMap:drawLegend(x, y, state)
     end
     if #powers == 0 then return end
     local top = y - 8 - (22 + #powers * 18) - 6
-    DrawEx.Rect(x - 8, top, 196, 22 + #powers * 18, Color(0.1, 0.1, 0.12, 0.9))
+    DrawEx.Rect(x - 8, top, 196, 22 + #powers * 18, Color(0.03, 0.04, 0.055, 0.9))
     DrawEx.TextAlpha(FONT, "Territory", 12, x, top + 8, 180, 16, 0.85, 0.85, 0.85, 0.9, 0.0, 0.5)
     for i, p in ipairs(powers) do
         local ly = top + 8 + i * 18
@@ -333,7 +333,7 @@ function GalaxyMap:drawInfo(state, x, y, w)
 
     local system = galaxy.systems[id]
     local route = state.selectedId and state.route or state.course
-    DrawEx.Rect(x - 5, y - 5, w + 10, 176, Color(0.1, 0.1, 0.12, 0.9))
+    DrawEx.Rect(x - 5, y - 5, w + 10, 176, Color(0.03, 0.04, 0.055, 0.9))
     local lineH, ty = 18, y
     DrawEx.TextAlpha(FONT, system.name, 14, x, ty, w, lineH, 1.0, 0.8, 0.3, 1.0, 0.0, 0.5)
     ty = ty + lineH + 4

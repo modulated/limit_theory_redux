@@ -35,7 +35,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public bountyRng RNG|nil
 ---@field public lawRng RNG|nil
 ---@field public hunterTimer number|nil
----@field public windows table|nil
+---@field public drawerTab string|nil the drawer tab open (WindowsPanel), nil when shut
 ---@field public cloak MeridianCloak|nil
 ---@field public attacking boolean|nil
 ---@field public lookingAt Entity|nil
@@ -1151,7 +1151,8 @@ function Meridian:onInput(data)
     end
 
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
-                         { GeneralActions.Standings, "standings" } }) do
+                         { GeneralActions.Standings, "standings" }, { GeneralActions.Career, "career" },
+                         { GeneralActions.Holdings, "holdings" } }) do
         if w[1]:isPressed() and self:overviewAvailable() and self:isTravelGame() then self:toggleWindow(w[2]) end
     end
 

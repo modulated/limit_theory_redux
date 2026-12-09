@@ -8,11 +8,11 @@ local DrawEx = require("UI.DrawEx")
 ---@class MapFrame
 local MapFrame = {}
 
-local FONT = 'Unageo-Medium'
+local FONT = 'Roboto'
 local BAR_HEIGHT = 52
 local BORDER = 2
-local ACCENT = Color(0.35, 0.75, 1.0, 0.9)
-local BAR = Color(0.03, 0.05, 0.08, 0.92)
+local ACCENT = Color(0.25, 0.82, 0.75, 1.0)
+local BAR = Color(0.03, 0.04, 0.055, 0.92)
 
 --- The maps in M's order: tab name and each map's own controls.
 local MAPS = {
@@ -71,9 +71,9 @@ function MapFrame.draw(mode, mapCount, x, y, w, h)
         tabRects[#tabRects + 1] = rect
         local hover = mouse.x >= rect.x and mouse.x <= rect.x + rect.w and mouse.y >= rect.y and mouse.y <= rect.y + rect.h
         if lit then
-            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(0.35, 0.75, 1.0, 0.25))
+            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(0.25, 0.82, 0.75, 0.22))
         elseif hover then
-            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(0.35, 0.75, 1.0, 0.12))
+            DrawEx.SimpleRect(tx - 8, y + 6, tw + 16, 24, Color(1.0, 1.0, 1.0, 0.05))
         end
         local c = lit and 1.0 or 0.5
         DrawEx.TextAlpha(FONT, label, 16, tx, y + 6, tw, 24, c, c, c, 1.0, 0.0, 0.5)

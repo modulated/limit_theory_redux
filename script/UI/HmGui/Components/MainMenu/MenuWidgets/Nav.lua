@@ -3,16 +3,16 @@ local Common = require("UI.HmGui.Components.MainMenu.MenuWidgets.Common")
 local C = MenuStyle.color
 local value, widget = Common.value, Common.widget
 
----The sidebar's nav list: uppercase items, the selected (or hovered) one
----between two thin rules.
+---The sidebar's nav list: items in sentence case on the left, the selected
+---(or hovered) one lit by a teal bar at its left edge and a faint wash.
 ---An item with `enabled` (a function) that answers false is drawn dimmed and
 ---cannot be clicked.
 ---@param args { y: number, items: { title: string, callback: function, enabled: function|nil }[], selected: integer|function|nil, align: string|nil, itemHeight: number|nil, size: number|nil, indent: number|nil }
 ---@return MenuWidget
 local function Nav(args)
-    local itemHeight = args.itemHeight or 66
-    local size = args.size or 30
-    local indent = args.indent or 86
+    local itemHeight = args.itemHeight or 56
+    local size = (args.size or 30) * 0.72
+    local indent = args.indent or 28
     return widget(function(_self, ctx)
         local width = MenuStyle.SIDEBAR_WIDTH
         local selected = value(args.selected)
@@ -20,22 +20,18 @@ local function Nav(args)
             MenuStyle.beginAt(ctx, 0, args.y + (index - 1) * itemHeight, width, itemHeight)
             local enabled = not item.enabled or item.enabled()
             local hover = enabled and Gui:isMouseOver(FocusType.Mouse)
-            if hover or index == selected then
-                for _, edge in ipairs({ AlignVertical.Top, AlignVertical.Bottom }) do
-                    Gui:rect()
-                    Gui:setAlignment(AlignHorizontal.Right, edge)
-                    Gui:setFixedSize(width - 14, MenuStyle.line(1, ctx.s))
-                    Gui:setBackgroundColor(C.rule)
-                end
+            local lit = hover or index == selected
+            if lit then
+                Gui:setBackgroundColor(C.listSelected)
+                Gui:rect()
+                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
+                Gui:setFixedWidth(MenuStyle.line(2, ctx.s))
+                Gui:setBackgroundColor(C.heading)
             end
-            Gui:text(string.upper(item.title), MenuStyle.fontOf("light", size),
-                (not enabled and C.disabled) or (hover and C.textHover) or C.text)
-            if args.align == "left" then
-                Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-                Gui:setMarginEx(indent, 0, 0, 0)
-            else
-                Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-            end
+            Gui:text(item.title, MenuStyle.fontOf(lit and "medium" or "regular", size),
+                (not enabled and C.disabled) or (lit and C.textHover) or C.label)
+            Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+            Gui:setMarginEx(indent, 0, 0, 0)
             Gui:endContainer()
             if hover and MenuStyle.clicked() then
                 MenuStyle.playClick()

@@ -1,7 +1,7 @@
 local UIMouse = require("Input.UIMouse")
 
--- Bottom-left scrollable message log (chat-box style), sitting right above
--- MenuBarPanel. Captures every Meridian:notify() message with a
+-- Bottom-left scrollable message log: boxless lines over the bottom strip,
+-- right above MenuBarPanel's row. Captures every Meridian:notify() message with a
 -- timestamp so the player can scroll back and review alerts at any time.
 
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
@@ -11,30 +11,22 @@ local MessageLogPanel = {
     expanded = false,
 }
 
-local WHITE = Color(0.92, 0.95, 0.98, 1.00)
-local DIM = Color(0.55, 0.60, 0.68, 1.00)
-local ACCENT = Color(0.35, 0.78, 1.00, 1.00)
-local BG = Color(0.02, 0.04, 0.07, 0.56)
-local BG_HOVER = Color(0.02, 0.04, 0.07, 0.82)
-local HEADER_BG = Color(0.04, 0.08, 0.13, 0.72)
-local BORDER = Color(0.10, 0.60, 1.00, 0.30)
-local BORDER_HOVER = Color(0.25, 0.72, 1.00, 0.65)
-local RULE = Color(0.10, 0.60, 1.00, 0.22)
-local TRACK_BG = Color(1.00, 1.00, 1.00, 0.08)
-local THUMB_BG = Color(0.35, 0.78, 1.00, 0.55)
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
 
-local WIDTH = 376
-local LINE_H = 18
+local WIDTH = 380
+local LINE_H = 17
 local COMPACT_LINES = 4
 local EXPANDED_LINES = 13
-local WRAP_CHARS = 44
+local WRAP_CHARS = 52
+local HEADER_H = 18
+-- Above the menu row (MenuBarPanel: 22 from the bottom, 18 high) and a gap
+local BOTTOM = 22 + 18 + 12
 
 local scrollBack = 0 -- lines scrolled up from the newest line (0 = pinned to bottom)
 local lastCount = 0
 
-local function hudScale()
-    return math.max(0.7, math.min(1.3, Window:height() / 1080)) * GameState.ui.hudScale
-end
+local hudScale = E.hudScale
 
 local function formatTime(seconds)
     seconds = math.max(0, math.floor(seconds or 0))
@@ -85,10 +77,10 @@ end
 --- log is hidden: the ship panel sits above it.
 function MessageLogPanel.top()
     local s = hudScale()
-    if not MessageLogPanel.shown then return Window:height() - 54 * s end
+    if not MessageLogPanel.shown then return Window:height() - (BOTTOM - 6) * s end
     local visible = MessageLogPanel.expanded and EXPANDED_LINES or COMPACT_LINES
-    -- bottom padding, header, rule, body and the two border lines
-    return Window:height() - (62 + 24 + 1 + visible * LINE_H + 10 + 2) * s
+    -- bottom padding, header, gap and the lines
+    return Window:height() - (BOTTOM + HEADER_H + 4 + visible * LINE_H) * s
 end
 
 function MessageLogPanel.toggle()
@@ -123,14 +115,12 @@ function MessageLogPanel.render()
     Gui:setScale(s)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
-    Gui:setPadding(24, 62) -- sits cleanly above MenuBarPanel (24 + 30 + 8)
+    Gui:setPaddingEx(32, 0, 0, BOTTOM)
 
     Gui:beginVerticalContainer()
     Gui:setFixedWidth(WIDTH)
+    Gui:setSpacing(4)
     local over = Gui:isMouseOver(FocusType.Scroll)
-    Gui:setBackgroundColor(over and BG_HOVER or BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(over and BORDER_HOVER or BORDER)
 
     -- Mouse wheel scrolling while cursor is over the log
     if over and maxScroll > 0 then
@@ -141,79 +131,51 @@ function MessageLogPanel.render()
         end
     end
 
-    -- Header bar
+    -- Header: the label and count, and while the cursor is on the log its
+    -- controls (jump to latest, expand/shrink, hide)
     Gui:beginStackContainer()
-    Gui:setFixedSize(WIDTH - 2, 24)
-    Gui:setPadding(8, 2)
-    Gui:setBackgroundColor(HEADER_BG)
-
+    Gui:setFixedSize(WIDTH, HEADER_H)
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(8)
-    Gui:text("MESSAGE LOG", Cache.Font("RajdhaniBold", 13), ACCENT)
-    Gui:text(tostring(#log), Cache.Font("FiraMono", 11), DIM)
-    if scrollBack > 0 then
-        Gui:text("· scrolled", Cache.Font("TitilliumWeb", 11), DIM)
-    end
+    E.label("Log", over and C.sub or C.faint)
+    Gui:text(tostring(#log), E.mono(10), C.faint)
+    if scrollBack > 0 then E.label("scrolled", C.dim) end
     Gui:endContainer()
 
-    -- Header controls (right): jump to latest, expand/shrink, hide
-    Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-    Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
-    Gui:setSpacing(6)
-    local mousePressed = Input:mouse():isPressed(MouseControl.Left)
-
-    if scrollBack > 0 then
-        Gui:beginStackContainer()
-        Gui:setFixedSize(44, 18)
-        local h = Gui:isMouseOver(FocusType.Mouse)
-        Gui:setBackgroundColor(h and BORDER or HEADER_BG)
-        Gui:text("LATEST", Cache.Font("FiraMono", 10), h and WHITE or ACCENT)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    if over or scrollBack > 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
+        Gui:setSpacing(12)
+        local mousePressed = Input:mouse():isPressed(MouseControl.Left)
+        local function control(label)
+            Gui:beginStackContainer()
+            Gui:setPadding(2, 1)
+            local h = Gui:isMouseOver(FocusType.Mouse)
+            E.label(label, h and C.teal or C.dim)
+            Gui:endContainer()
+            return h and mousePressed
+        end
+        if scrollBack > 0 and control("Latest") then clickedBottom = true end
+        if control(MessageLogPanel.expanded and "Less" or "More") then clickedExpand = true end
+        if control("Hide") then clickedHide = true end
         Gui:endContainer()
-        if h and mousePressed then clickedBottom = true end
     end
-
-    Gui:beginStackContainer()
-    Gui:setFixedSize(20, 18)
-    local hExp = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(hExp and BORDER or HEADER_BG)
-    Gui:text(MessageLogPanel.expanded and "-" or "+", Cache.Font("FiraMono", 12), hExp and WHITE or DIM)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:endContainer()
-    if hExp and mousePressed then clickedExpand = true end
-
-    Gui:beginStackContainer()
-    Gui:setFixedSize(20, 18)
-    local hHide = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(hHide and BORDER or HEADER_BG)
-    Gui:text("x", Cache.Font("FiraMono", 11), hHide and WHITE or DIM)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:endContainer()
-    if hHide and mousePressed then clickedHide = true end
-
-    Gui:endContainer()
     Gui:endContainer()
 
-    -- Rule
-    Gui:beginStackContainer()
-    Gui:setFixedSize(WIDTH - 2, 1)
-    Gui:setBackgroundColor(RULE)
-    Gui:endContainer()
-
-    -- Scrollable body + slim scrollbar
-    local bodyH = visible * LINE_H + 10
+    -- The lines, newest at the bottom, and a slim scrollbar
     Gui:beginHorizontalContainer()
-    Gui:setFixedSize(WIDTH - 2, bodyH)
-    Gui:setPadding(8, 5)
+    Gui:setFixedSize(WIDTH, visible * LINE_H)
     Gui:setSpacing(6)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
 
     Gui:beginVerticalContainer()
-    Gui:setFixedSize(WIDTH - 28, visible * LINE_H)
+    Gui:setFixedWidth(WIDTH - 10)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Bottom)
     if total == 0 then
-        Gui:text("No messages yet.", Cache.Font("TitilliumWeb", 12), DIM)
+        Gui:text("No messages yet.", E.font(12), C.dim)
     else
         local lastIdx = total - scrollBack
         local firstIdx = math.max(1, lastIdx - visible + 1)
@@ -221,35 +183,34 @@ function MessageLogPanel.render()
             local row = lines[i]
             Gui:beginHorizontalContainer()
             Gui:setFixedHeight(LINE_H)
-            Gui:setSpacing(6)
+            Gui:setSpacing(8)
             Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
             Gui:beginStackContainer()
-            Gui:setFixedWidth(42)
+            Gui:setFixedWidth(36)
             if row.stamp ~= "" then
-                Gui:text(row.stamp, Cache.Font("FiraMono", 10), DIM)
+                Gui:text(row.stamp, E.mono(10), C.dim)
                 Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
             end
             Gui:endContainer()
-            ItemTooltip.renderTextWithLinks(row.text, "TitilliumWeb", 13, row.color)
+            ItemTooltip.renderTextWithLinks(row.text, "Roboto", 12, row.color)
             Gui:endContainer()
         end
     end
     Gui:endContainer()
 
-    -- Slim scrollbar indicator on the right
     if maxScroll > 0 then
         local trackH = visible * LINE_H
         local thumbH = math.max(14, math.floor(trackH * (visible / total)))
         local frac = 1.0 - (scrollBack / maxScroll) -- 0 = top (oldest), 1 = bottom (newest)
         local thumbY = math.floor((trackH - thumbH) * frac)
         Gui:beginStackContainer()
-        Gui:setFixedSize(4, trackH)
-        Gui:setBackgroundColor(TRACK_BG)
+        Gui:setFixedSize(2, trackH)
+        Gui:setBackgroundColor(C.hair)
         Gui:beginStackContainer()
-        Gui:setFixedSize(4, thumbH)
+        Gui:setFixedSize(2, thumbH)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
         Gui:setMarginEx(0, thumbY, 0, 0)
-        Gui:setBackgroundColor(THUMB_BG)
+        Gui:setBackgroundColor(C.tealSoft)
         Gui:endContainer()
         Gui:endContainer()
     end
