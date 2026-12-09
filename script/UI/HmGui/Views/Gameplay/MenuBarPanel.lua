@@ -78,7 +78,7 @@ function MenuBarPanel.render()
 
     local items = {
         { key = "I", label = "Cargo",    active = windows.inventory == true, fn = function() game:toggleWindow("inventory") end },
-        { key = "U", label = "Ship",     active = windows.character == true, fn = function() game:toggleWindow("character") end },
+        { key = "U", label = "Ship",     active = windows.ship == true, fn = function() game:toggleWindow("ship") end },
         { key = "Y", label = "Factions", active = windows.standings == true, fn = function() game:toggleWindow("standings") end },
         { key = "R", label = "Overview", active = game.overviewShown == true, fn = function() game:setOverview(not game.overviewShown) end },
         { key = "M", label = "Map",      active = false,                     fn = function() game:setMapMode(1) end },

@@ -36,6 +36,7 @@ local CLIP_SPEC = {
     jump_aborted          = { prio = 2, cd = 2.0  },
     autopilot_engaged     = { prio = 2, cd = 2.0  },
     autopilot_disengaged  = { prio = 2, cd = 2.0  },
+    destination_reached   = { prio = 2, cd = 2.0  },
     cloak_active          = { prio = 2, cd = 1.5  },
     cloak_disengaged      = { prio = 2, cd = 1.5  },
     enter_secure          = { prio = 1, cd = 4.0  },
@@ -163,7 +164,7 @@ local function isCurrentPlaying()
 end
 
 --- Enqueue or immediately play a ship AI voice line by key.
----@param key string one of the 47 clip keys in `res/sound/system/audio/voice/`
+---@param key string one of the clip keys in `res/sound/system/audio/voice/`
 ---@param opts table|nil optional `{ force = boolean, cooldown = number, priority = integer }`
 ---@return boolean accepted
 function ShipVoice.play(key, opts)

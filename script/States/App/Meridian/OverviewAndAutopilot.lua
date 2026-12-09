@@ -41,7 +41,7 @@ function Meridian:overviewShowing()
 end
 
 --- The in-flight windows (WindowsPanel): which are open.
----@param id string "inventory", "character" or "standings"
+---@param id string "inventory", "ship" or "standings"
 function Meridian:toggleWindow(id)
     self.windows = self.windows or {}
     self.windows[id] = not self.windows[id]

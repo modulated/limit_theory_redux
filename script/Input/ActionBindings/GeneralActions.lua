@@ -166,8 +166,8 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
-    Character = ActionBinding({
-        label = "Character (ship, fit, holdings)", group = "General",
+    Ship = ActionBinding({
+        label = "Ship (status, fit, holdings)", group = "General",
         keyboard = { Control.Single(Button.KeyboardU) },
     }),
 

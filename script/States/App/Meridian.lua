@@ -1005,7 +1005,7 @@ function Meridian:onInput(data)
     GeneralActions.Cloak:update(dt)
     GeneralActions.Overview:update(dt)
     GeneralActions.Inventory:update(dt)
-    GeneralActions.Character:update(dt)
+    GeneralActions.Ship:update(dt)
     GeneralActions.Standings:update(dt)
     GeneralActions.MessageLog:update(dt)
     GeneralActions.TargetNearest:update(dt)
@@ -1150,7 +1150,7 @@ function Meridian:onInput(data)
         end
     end
 
-    for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Character, "character" },
+    for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
                          { GeneralActions.Standings, "standings" } }) do
         if w[1]:isPressed() and self:overviewAvailable() and self:isTravelGame() then self:toggleWindow(w[2]) end
     end

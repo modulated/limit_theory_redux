@@ -28,6 +28,7 @@ end
 --- AutoPilot System — steers a ship toward a target entity or position.
 --- Operates on the AutoPilotComponent attached to ship entities.
 ---@class AutoPilotSystem
+---@field arrived Entity|nil the ship whose autopilot just got where it was going
 local AutoPilotSystem = {}
 
 --- Engage autopilot to fly toward an entity
@@ -96,6 +97,16 @@ function AutoPilotSystem:engagePosition(shipEntity, pos, arrivalRange, parentEnt
     ap.targetVelY = 0
     ap.targetVelZ = 0
     Log.Info("AutoPilot: engaged to position")
+end
+
+--- Whether the ship's autopilot last stopped because it got there (and not
+--- because it was cancelled or gave up); asking clears it.
+---@param shipEntity Entity
+---@return boolean
+function AutoPilotSystem:takeArrival(shipEntity)
+    local arrived = self.arrived == shipEntity
+    self.arrived = nil
+    return arrived
 end
 
 --- Disengage autopilot
@@ -612,6 +623,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         if (not driving and speed <= maxArrivalSpeed) or dist < safeRange * 0.45 then
             Log.Info("AutoPilot: arrived at destination (dist=%.0f, safe=%.0f)", dist, safeRange)
             self:disengage(shipEntity)
+            self.arrived = shipEntity
             return
         end
     end

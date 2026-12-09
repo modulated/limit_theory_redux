@@ -13,7 +13,7 @@ local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 -- The in-flight windows, opened and closed by key (Meridian:toggleWindow):
 --
 --   Inventory (I)  what is in the hold, its mass and worth, and the credits
---   Character (U)  the pilot's ship, its fit and state, and what they own
+--   Ship (U)       your ship: its state and fit, and what you own besides
 --   Standings (Y)  each faction's view of the player, and what it means
 --
 -- They stand side by side on the left of the screen. While one is open the
@@ -162,10 +162,10 @@ local function inventory()
 end
 
 ------------------------------------------------------------------------------
--- Character
+-- Ship: your ship, what it carries fitted, and what you hold besides
 ------------------------------------------------------------------------------
 
-local function character(game)
+local function shipWindow(game)
     local ship = PlayerFleet:active()
     local hull = ship and PlayerFleet.hullOf(ship)
     local entity = game.playerShip
@@ -173,7 +173,7 @@ local function character(game)
     local defense = entity and entity:isValid() and entity:get(ConstructComponents.Defense)
     local loadout = entity and entity:isValid() and entity:get(ConstructComponents.Loadout)
 
-    cell("SHIP", WIDTH - 20, DIM, 11)
+    cell("STATUS", WIDTH - 20, DIM, 11)
     cell(ship and ship.name or "No ship", WIDTH - 20, WHITE, 15)
     if hull then cell(hull.displayName, WIDTH - 20, GREY, 12) end
     if health then
@@ -327,7 +327,7 @@ end
 
 local ORDER = {
     { id = "inventory", title = "INVENTORY", key = "I", body = function(_game) inventory() end },
-    { id = "character", title = "CHARACTER", key = "U", body = function(game) character(game) end },
+    { id = "ship", title = "SHIP", key = "U", body = function(game) shipWindow(game) end },
     { id = "standings", title = "STANDINGS", key = "Y", body = function(_game) standings() end },
 }
 

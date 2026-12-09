@@ -151,25 +151,31 @@ return function(MeridianClass, D)
         end
         st.capFrac = capFrac
 
-        -- 4. Warp / Travel Drive transitions
+        -- 4. Warp / Travel Drive transitions; under autopilot the drive is its
+        -- business, so only the sound effects play (no voice)
+        local quietDrive = apActive or st.apActive
         if driveState ~= st.driveState then
             local Sfx = require("Shared.Audio.Sfx")
             if driveState == "charging" then
                 Sfx.play("warp_charge", 0.72, 0.5)
-                ShipVoice.play("warp_drive_charging")
+                if not quietDrive then ShipVoice.play("warp_drive_charging") end
             elseif driveState == "active" then
                 Sfx.play("warp_engage", 0.88, 0.5)
-                ShipVoice.play("warp_drive_active")
-            elseif st.driveState == "active" and (driveState == "decelerating" or driveState == "idle") then
+                if not quietDrive then ShipVoice.play("warp_drive_active") end
+            elseif st.driveState == "active" and (driveState == "decelerating" or driveState == "idle")
+                and not quietDrive then
                 ShipVoice.play("warp_drive_disengaged")
             end
             st.driveState = driveState
         end
 
-        -- 5. Autopilot engaged / disengaged
+        -- 5. Autopilot engaged / disengaged. Getting there says so, once,
+        -- unless a dock or a jump follows (which have their own lines).
         if apActive ~= st.apActive then
             if apActive then
                 ShipVoice.play("autopilot_engaged")
+            elseif AutoPilotSystem:takeArrival(ship) then
+                if not self.arrivalAction then ShipVoice.play("destination_reached") end
             else
                 ShipVoice.play("autopilot_disengaged")
             end
