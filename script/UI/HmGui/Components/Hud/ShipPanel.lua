@@ -38,12 +38,14 @@ local HologramStyle = require("UI.HmGui.Styles.HologramStyle")
 ---@field update fun(self: UIComponentShipPanel, input: ShipPanelInput|nil, dt: number|nil) takes this frame's values; nil hides it
 ---@field render fun(self: UIComponentShipPanel)
 ---@field isShown fun(self: UIComponentShipPanel): boolean whether it shows now (or is fading)
+---@field above (fun(): number)|nil a screen y (pixels) it stays above
 
 ---@class UIComponentShipPanelConstructor
 ---@field visible? boolean|(fun(): boolean)
 ---@field scale? number|(fun(): number) sizes relative to 1080p; default window height / 1080
 ---@field mode? (fun(): string) "on" or "popup" (the default)
 ---@field popupTime? (fun(): number) seconds a popup stays after its news; default 5
+---@field above? (fun(): number) a screen y (pixels) to keep the panel and its readouts above
 
 local DEG = math.pi / 180
 
@@ -84,6 +86,7 @@ local function new(_, args)
     }
     local mode = args.mode or function() return "popup" end
     local popupTime = args.popupTime or function() return 5 end
+    panel.above = args.above
 
     local holo = Hologram.Create()
     ---@type ShipPanelInput|nil
@@ -131,7 +134,14 @@ local function new(_, args)
         local s = self.state.scale()
         local H = Window:height()
         local function X(x) return x * s end
-        local function Y(y) return H - 1080 * s + y * s end
+        local function Y0(y) return H - 1080 * s + y * s end
+        -- kept above `above` (the message log), with a little gap
+        local shift = 0
+        if self.above then
+            local bottom = Y0(PANEL.y + PANEL.r + 2 * READOUT.gap) + READOUT.value * 0.6 * s
+            shift = math.min(0, self.above() - 10 * s - bottom)
+        end
+        local function Y(y) return Y0(y) + shift end
         local cx, cy, R = X(PANEL.x), Y(PANEL.y), PANEL.r * s
         local c = HologramStyle.color
 
