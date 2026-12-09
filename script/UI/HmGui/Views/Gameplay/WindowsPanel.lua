@@ -12,9 +12,11 @@ local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 
 -- The in-flight windows, opened and closed by key (Meridian:toggleWindow):
 --
---   Inventory (I)  what is in the hold, its mass and worth, and the credits
---   Ship (U)       your ship: its state and fit, and what you own besides
---   Standings (Y)  each faction's view of the player, and what it means
+--   Inventory (I)  the credits, what is in the hold (its mass and worth), and
+--                  what you own besides: ships, outposts, crew
+--   Ship (U)       your ship: its state and its fit
+--   Standings (Y)  each faction's view of the player, what it means, and
+--                  your career in each profession
 --
 -- They stand side by side on the left of the screen. While one is open the
 -- cursor is free and the mouse does not steer; each has a close button.
@@ -114,10 +116,63 @@ local function window(title, key, body)
 end
 
 ------------------------------------------------------------------------------
+-- What you own besides the hold: ships, outposts, forces (in Inventory)
+------------------------------------------------------------------------------
+
+---@param game Meridian
+local function holdings(game)
+    rule()
+    cell("HOLDINGS", WIDTH - 20, DIM, 11)
+    local function line(label, value, color)
+        Gui:beginHorizontalContainer()
+        cell(label, 200, GREY, 12)
+        cell(value, WIDTH - 20 - 200, color or WHITE, 12, AlignHorizontal.Right)
+        Gui:endContainer()
+    end
+    line("Ships", tostring(#PlayerFleet:all()))
+    line("Outposts", tostring(#PlayerStations:all()))
+    local drones, mercs, crew = 0, 0, 0
+    for _, unit in pairs(PlayerForces.units) do
+        if unit.kind == PlayerForces.Kind.Drone then
+            drones = drones + 1
+        elseif unit.kind == PlayerForces.Kind.Mercenary then
+            mercs = mercs + 1
+        else
+            crew = crew + 1
+        end
+    end
+    line("Crew / mercs / drones", string.format("%d / %d / %d", crew, mercs, drones))
+    local wages = PlayerForces:wageBill()
+    if wages > 0 then line("Wages", PlayerWallet.format(wages) .. " an hour", BAD) end
+    local t = game.simTime or 0
+    line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
+end
+
+------------------------------------------------------------------------------
+-- Career: each profession's rank and what it gives (in Standings)
+------------------------------------------------------------------------------
+
+local function career()
+    cell("CAREER", WIDTH - 20, DIM, 11)
+    for _, tr in ipairs(ProfessionTracks:all()) do
+        local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
+        local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)
+        local frac = tr.nextXp and math.min(1, tr.xp / math.max(1, tr.nextXp)) or 1
+        Gui:beginHorizontalContainer()
+        cell(string.format("%s  ·  %s (%d/%d)", tr.name, tr.title, tr.rank, tr.maxRank), WIDTH - 20 - 104, col, 12)
+        cell(xpText, 104, DIM, 11, AlignHorizontal.Right)
+        Gui:endContainer()
+        bar(frac, col)
+        cell(tr.perk, WIDTH - 20, GREY, 11)
+    end
+end
+
+------------------------------------------------------------------------------
 -- Inventory
 ------------------------------------------------------------------------------
 
-local function inventory()
+---@param game Meridian
+local function inventory(game)
     local used, capacity = PlayerCargo:getLoad()
     local rows = PlayerCargo:list()
     local worth = 0
@@ -159,10 +214,11 @@ local function inventory()
     rule()
     cell(string.format("Worth about %s at base prices. Sold and moved at a station.",
         PlayerWallet.format(worth)), WIDTH - 20, DIM, 11)
+    holdings(game)
 end
 
 ------------------------------------------------------------------------------
--- Ship: your ship, what it carries fitted, and what you hold besides
+-- Ship: your ship's state and what it has fitted
 ------------------------------------------------------------------------------
 
 local function shipWindow(game)
@@ -218,47 +274,6 @@ local function shipWindow(game)
         end
     end
     if not any then cell("Nothing fitted.", WIDTH - 20, DIM, 12) end
-
-    rule()
-    cell("HOLDINGS", WIDTH - 20, DIM, 11)
-    local function line(label, value, color)
-        Gui:beginHorizontalContainer()
-        cell(label, 200, GREY, 12)
-        cell(value, WIDTH - 20 - 200, color or WHITE, 12, AlignHorizontal.Right)
-        Gui:endContainer()
-    end
-    line("Credits", PlayerWallet.format(PlayerWallet:get()), GOLD)
-    line("Ships", tostring(#PlayerFleet:all()))
-    line("Outposts", tostring(#PlayerStations:all()))
-    local drones, mercs, crew = 0, 0, 0
-    for _, unit in pairs(PlayerForces.units) do
-        if unit.kind == PlayerForces.Kind.Drone then
-            drones = drones + 1
-        elseif unit.kind == PlayerForces.Kind.Mercenary then
-            mercs = mercs + 1
-        else
-            crew = crew + 1
-        end
-    end
-    line("Crew / mercs / drones", string.format("%d / %d / %d", crew, mercs, drones))
-    local wages = PlayerForces:wageBill()
-    if wages > 0 then line("Wages", PlayerWallet.format(wages) .. " an hour", BAD) end
-    local t = game.simTime or 0
-    line("Time in this game", string.format("%dh %02dm", math.floor(t / 3600), math.floor(t % 3600 / 60)), GREY)
-
-    rule()
-    cell("CAREER", WIDTH - 20, DIM, 11)
-    for _, tr in ipairs(ProfessionTracks:all()) do
-        local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
-        local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)
-        local frac = tr.nextXp and math.min(1, tr.xp / math.max(1, tr.nextXp)) or 1
-        Gui:beginHorizontalContainer()
-        cell(string.format("%s  ·  %s (%d/%d)", tr.name, tr.title, tr.rank, tr.maxRank), WIDTH - 20 - 104, col, 12)
-        cell(xpText, 104, DIM, 11, AlignHorizontal.Right)
-        Gui:endContainer()
-        bar(frac, col)
-        cell(tr.perk, WIDTH - 20, GREY, 11)
-    end
 end
 
 ------------------------------------------------------------------------------
@@ -321,12 +336,14 @@ local function standings()
     cell(string.format("Hostile below %+.2f, friendly from %+.2f. Shooting a faction's ships costs",
         cfg.dispoHostileThreshold, cfg.dispoFriendlyThreshold), WIDTH - 20, DIM, 11)
     cell("standing with it; killing its enemies earns standing with it.", WIDTH - 20, DIM, 11)
+    rule()
+    career()
 end
 
 ------------------------------------------------------------------------------
 
 local ORDER = {
-    { id = "inventory", title = "INVENTORY", key = "I", body = function(_game) inventory() end },
+    { id = "inventory", title = "INVENTORY", key = "I", body = function(game) inventory(game) end },
     { id = "ship", title = "SHIP", key = "U", body = function(game) shipWindow(game) end },
     { id = "standings", title = "STANDINGS", key = "Y", body = function(_game) standings() end },
 }

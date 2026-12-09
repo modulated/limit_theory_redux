@@ -161,19 +161,19 @@ local GeneralActions = {
     --- cursor is free (UI/HmGui/Views/Gameplay/WindowsPanel.lua)
     ---@type ActionBinding
     Inventory = ActionBinding({
-        label = "Inventory (hold and credits)", group = "General",
+        label = "Inventory (credits, hold, holdings)", group = "General",
         keyboard = { Control.Single(Button.KeyboardI) },
     }),
 
     ---@type ActionBinding
     Ship = ActionBinding({
-        label = "Ship (status, fit, holdings)", group = "General",
+        label = "Ship (status, fit)", group = "General",
         keyboard = { Control.Single(Button.KeyboardU) },
     }),
 
     ---@type ActionBinding
     Standings = ActionBinding({
-        label = "Faction standings", group = "General",
+        label = "Standings (factions, career)", group = "General",
         keyboard = { Control.Single(Button.KeyboardY) },
     }),
 
