@@ -483,6 +483,11 @@ function TargetSensorPanel.render()
     local ghost = known >= 2 and tier < 1
     local stale = ghost or contact.stale
     local shown = math.max(tier, known)
+    -- Every lock is made by name (the overview, the signal tracker, the
+    -- hostile cycle): the pilot knows who it is, however faint its signal,
+    -- so the card never calls it an unknown signal
+    local lockedName = game.targetName
+    if lockedName and not ghost then shown = math.max(shown, 2) end
     local read = math.max(target.read or 0, shown >= 3 and 3 or 0)
 
     local accent = shown <= 1 and UNKNOWN or (STANDING_COLORS[o.standing] or GREY)
@@ -491,6 +496,8 @@ function TargetSensorPanel.render()
     local title
     if read >= 3 and o.name then
         title = o.name
+    elseif lockedName then
+        title = lockedName
     elseif shown >= 2 then
         if o.kind == "ship" then
             title = CLASS_NAMES[SensorModel.shipClass(o)] or "SHIP"

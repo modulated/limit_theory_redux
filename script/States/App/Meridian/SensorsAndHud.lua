@@ -785,31 +785,37 @@ function Meridian:closeMap()
     self.mapClosedFrame = true
 end
 
---- The navigation overlay: the jump's fade, the banner of the system just
---- entered (its name and how dangerous it is), and the lines under the HUD
---- (the system and its hostility, a gate in range, the course).
+--- The jump's fade: black during a jump (when no loading screen covers
+--- it) and fading out after one. Drawn over the UI.
+function Meridian:drawJumpFade()
+    if self.jump and LoadingScreen.active() then return end
+    if not (self.jump or (self.jumpFade and self.jumpFade > 0)) then return end
+    local w, h = Window:width(), Window:height()
+    local levels = Config.game.hostility.levels
+    local font = 'Unageo-Medium'
+    local alpha = self.jump and 1.0 or math.min(1.0, self.jumpFade / Config.game.jumpGates.fadeTime)
+    DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
+    if self.jump then
+        local destination = self.galaxy.systems[self.jump.to]
+        local level = levels[destination.hostility] or levels[1]
+        DrawEx.TextAlpha(font, "Jumping to " .. self.jump.name, 24,
+            0, h * 0.42, w, 40, 0.6, 0.9, 1.0, alpha, 0.5, 0.5)
+        DrawEx.TextAlpha(font, level.name:upper() .. " SPACE", 18,
+            0, h * 0.42 + 44, w, 30, level.color[1], level.color[2], level.color[3], alpha, 0.5, 0.5)
+    end
+end
+
+--- The navigation overlay, drawn under the UI: the banner of the system
+--- just entered (its name and how dangerous it is), and the lines under the
+--- HUD (a dock or a gate in range, mining, the course).
 ---@param dt number seconds since the last frame
 function Meridian:drawNavigation(dt)
     local w, h = Window:width(), Window:height()
     local levels = Config.game.hostility.levels
     local font = 'Unageo-Medium'
 
-    -- The loading screen covers the jump itself
-    if self.jump and LoadingScreen.active() then return end
-    if self.jump or (self.jumpFade and self.jumpFade > 0) then
-        local alpha = self.jump and 1.0 or math.min(1.0, self.jumpFade / Config.game.jumpGates.fadeTime)
-        DrawEx.SimpleRect(0, 0, w, h, Color(0, 0, 0, alpha))
-        if self.jump then
-            local destination = self.galaxy.systems[self.jump.to]
-            local level = levels[destination.hostility] or levels[1]
-            DrawEx.TextAlpha(font, "Jumping to " .. self.jump.name, 24,
-                0, h * 0.42, w, 40, 0.6, 0.9, 1.0, alpha, 0.5, 0.5)
-            DrawEx.TextAlpha(font, level.name:upper() .. " SPACE", 18,
-                0, h * 0.42 + 44, w, 30, level.color[1], level.color[2], level.color[3], alpha, 0.5, 0.5)
-            return
-        end
-    end
-
+    -- Nothing under a jump's fade
+    if self.jump then return end
     if not self.galaxy then return end
     local level = self:currentHostility() or levels[1]
     local c = level.color

@@ -76,6 +76,7 @@ local shipPanel = UIComponent.ShipPanel {
     scale = function() return Window:height() / 1080 * GameState.ui.hudScale end,
     mode = function() return GameState.ui.hudShipPanel end,
     popupTime = function() return GameState.ui.hudPopupTime end,
+    above = function() return require("UI.HmGui.Views.Gameplay.MessageLogPanel").top() end,
 }
 
 -- A RenderComp's mesh list ({ mesh, material } pairs) as the meshes alone.

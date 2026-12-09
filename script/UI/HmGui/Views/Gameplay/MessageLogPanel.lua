@@ -81,6 +81,16 @@ local function buildLines(log)
     return out
 end
 
+--- The screen y (pixels) of the log's top edge, or of the menu bar's when the
+--- log is hidden: the ship panel sits above it.
+function MessageLogPanel.top()
+    local s = hudScale()
+    if not MessageLogPanel.shown then return Window:height() - 54 * s end
+    local visible = MessageLogPanel.expanded and EXPANDED_LINES or COMPACT_LINES
+    -- bottom padding, header, rule, body and the two border lines
+    return Window:height() - (62 + 24 + 1 + visible * LINE_H + 10 + 2) * s
+end
+
 function MessageLogPanel.toggle()
     MessageLogPanel.shown = not MessageLogPanel.shown
 end

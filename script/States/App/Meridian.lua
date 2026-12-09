@@ -839,9 +839,9 @@ function Meridian:onRender(data)
             -- The flares go under the HUD and the pause menu
             LensFlareSystem:draw(self.starEntity, self.labeledEntities)
             ExplosionEffectSystem:drawFlares()
-            Gui:draw()
-            -- These draw after Gui:draw, so they'd sit on top of the pause menu
-            -- and the Controls screen: hide them while those are open.
+            -- The world's labels and the navigation lines go under the UI:
+            -- every panel, window and menu covers them. (Hidden while the
+            -- pause menu or the Controls screen is open all the same.)
             local showHud = not self.hudHidden and not self.pauseMenuOpen
             -- Name labels next to planets, stations and the nearest asteroids:
             -- the Show HUD Indicator Names setting.
@@ -872,6 +872,9 @@ function Meridian:onRender(data)
             end
 
             self:drawNavigation(data:deltaTime())
+            Gui:draw()
+            -- The jump's fade, over everything
+            self:drawJumpFade()
             if self.mapMode == 2 then
                 GalaxyMap:draw(self.galaxyMapState, 0, 0, Window:width(), Window:height())
             end

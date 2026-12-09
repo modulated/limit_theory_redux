@@ -34,21 +34,6 @@ local function font(name, size)
     return Cache.Font(name, size)
 end
 
---- Wrap a line of text by hand at about `chars` characters
-local function wrap(text, chars)
-    local lines, line = {}, ""
-    for word in tostring(text or ""):gmatch("%S+") do
-        if #line + #word + 1 > chars and #line > 0 then
-            lines[#lines + 1] = line
-            line = word
-        else
-            line = #line > 0 and (line .. " " .. word) or word
-        end
-    end
-    if #line > 0 then lines[#lines + 1] = line end
-    return lines
-end
-
 local function clip(str, max)
     str = tostring(str or "")
     if #str <= max then return str end
@@ -172,10 +157,11 @@ function StatusPanel.render()
     Gui:beginVerticalContainer()
     Gui:setSpacing(8)
 
+    -- The system card: as wide as the system's name
     Gui:beginVerticalContainer()
-    Gui:setFixedWidth(WIDTH)
-    Gui:setPadding(12, 10)
-    Gui:setSpacing(2)
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
+    Gui:setPadding(10, 6)
+    Gui:setSpacing(0)
     Gui:setBackgroundColor(BG)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(BORDER)
@@ -184,14 +170,11 @@ function StatusPanel.render()
     local system = game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
     local level = game.currentHostility and game:currentHostility()
     if system then
-        Gui:text(system.name:upper(), font("RajdhaniBold", 22), WHITE)
+        Gui:text(system.name:upper(), font("RajdhaniBold", 17), WHITE)
     end
     if level then
         local c = level.color or { 1, 1, 1 }
-        Gui:text(level.name:upper() .. " SPACE", font("RajdhaniBold", 14), Color(c[1], c[2], c[3], 1))
-        for _, l in ipairs(wrap(level.description, 40)) do
-            Gui:text(l, font("TitilliumWeb", 12), DIM)
-        end
+        Gui:text(level.name:upper() .. " SPACE", font("RajdhaniBold", 11), Color(c[1], c[2], c[3], 1))
     end
 
     -- The law: stars here, and the fine that clears them
