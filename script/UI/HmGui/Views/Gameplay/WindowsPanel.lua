@@ -157,12 +157,10 @@ local function career()
     for _, tr in ipairs(ProfessionTracks:all()) do
         local col = Color(tr.color[1] or 0.7, tr.color[2] or 0.85, tr.color[3] or 1.0, 1.0)
         local xpText = tr.nextXp and string.format("%d/%d XP", tr.xp, tr.nextXp) or string.format("%d XP (MAX)", tr.xp)
-        local frac = tr.nextXp and math.min(1, tr.xp / math.max(1, tr.nextXp)) or 1
         Gui:beginHorizontalContainer()
         cell(string.format("%s  ·  %s (%d/%d)", tr.name, tr.title, tr.rank, tr.maxRank), WIDTH - 20 - 104, col, 12)
         cell(xpText, 104, DIM, 11, AlignHorizontal.Right)
         Gui:endContainer()
-        bar(frac, col)
         cell(tr.perk, WIDTH - 20, GREY, 11)
     end
 end
@@ -281,9 +279,9 @@ end
 ------------------------------------------------------------------------------
 
 local WHAT_IT_MEANS = {
-    hostile = "Their ships attack you on sight; their stations refuse you.",
-    neutral = "They leave you be. Bounties on their enemies raise your standing.",
-    friendly = "Welcome at their stations; their ships will not turn on you lightly.",
+    hostile = "Their ships attack on sight; their stations refuse you.",
+    neutral = "They leave you be.",
+    friendly = "Welcome at their stations; slow to turn on you.",
 }
 
 --- Who the standings are with: every realm and clan (with what they hold
@@ -330,8 +328,14 @@ local function standings()
         -- thresholds as the bar's colour change
         local f = (value - cfg.dispoMin) / math.max(1e-6, cfg.dispoMax - cfg.dispoMin)
         bar(f, state == "hostile" and BAD or (state == "friendly" and GOOD or ACCENT))
-        cell(WHAT_IT_MEANS[state] or "", WIDTH - 20, DIM, 11)
-        rule()
+    end
+    rule()
+    -- What each standing means, once (the same for every faction)
+    for _, state in ipairs({ "hostile", "neutral", "friendly" }) do
+        Gui:beginHorizontalContainer()
+        cell(state, 64, state == "hostile" and BAD or (state == "friendly" and GOOD or GREY), 11)
+        cell(WHAT_IT_MEANS[state], WIDTH - 20 - 64, DIM, 11)
+        Gui:endContainer()
     end
     cell(string.format("Hostile below %+.2f, friendly from %+.2f. Shooting a faction's ships costs",
         cfg.dispoHostileThreshold, cfg.dispoFriendlyThreshold), WIDTH - 20, DIM, 11)
