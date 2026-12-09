@@ -39,6 +39,16 @@ local ResourceZones = {
 }
 
 local quadMesh, quadShader, QuadDrawBlock
+--- Seconds a zone takes to fade away once it's harvested dry.
+local FADE_TIME = 2.5
+
+--- Harvested dry: nothing left a cycle can take. Gone from the HUD, the
+--- overview and the map; its cloud or jets fade out (`zone.fade`, 1 to 0).
+---@param zone table
+---@return boolean
+local function spent(zone)
+    return zone.remaining < 1
+end
 local beamMesh, beamShader, BeamDrawBlock
 
 local function cfg()
@@ -117,7 +127,10 @@ local function makeZoneRenderer(zone)
     local phase = tonumber(zone.seed % 65536)
     return function(_entity, blendMode)
         if blendMode ~= BlendMode.Additive then return end
-        if zone.remaining <= 0 then return end
+        -- Harvested dry: it fades out (and a gas cloud spreads as it thins)
+        local fade = spent(zone) and (zone.fade or 0) or 1
+        if fade <= 0 then return end
+        local spread = 1 + (1 - fade) * 0.6
         ensureShaders()
         local eye = CameraManager:getEye()
         local pass = Renderer:currentPass()
@@ -134,7 +147,7 @@ local function makeZoneRenderer(zone)
                 local wz = zone.position.z + math.sin(ang) * w.r
                 local pulse = 0.85 + 0.15 * math.sin(t * 0.6 + w.phase)
                 drawBillboard(pass, eye, wx, wy, wz,
-                    c[1], c[2], c[3], w.alpha * fill * pulse, w.size)
+                    c[1], c[2], c[3], w.alpha * fill * pulse * fade, w.size * spread)
             end
         else
             -- Pulsar / Radiation Anomaly: bright pulsing core + twin precessing relativistic jets
@@ -142,10 +155,10 @@ local function makeZoneRenderer(zone)
             pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
             -- Outer halo
             drawBillboard(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                c[1], c[2], c[3], 0.35 * fill * pulse, zone.radius * 0.75)
+                c[1], c[2], c[3], 0.35 * fill * pulse * fade, zone.radius * 0.75)
             -- Hot inner core
             drawBillboard(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                0.92, 0.88, 1.00, 0.90 * pulse, zone.coreRadius * 0.65)
+                0.92, 0.88, 1.00, 0.90 * pulse * fade * fade, zone.coreRadius * 0.65 * fade)
 
             -- Twin precessing relativistic jets
             local precess = t * 0.85 + phase
@@ -153,13 +166,13 @@ local function makeZoneRenderer(zone)
             local jx = math.sin(tilt) * math.cos(precess)
             local jy = math.cos(tilt)
             local jz = math.sin(tilt) * math.sin(precess)
-            local jetLen = zone.radius * 1.45
-            local jetWidth = zone.coreRadius * 0.32 * pulse
+            local jetLen = zone.radius * 1.45 * (0.4 + 0.6 * fade)
+            local jetWidth = zone.coreRadius * 0.32 * pulse * fade
             pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
             drawJet(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                jx, jy, jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, phase)
+                jx, jy, jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse * fade, phase)
             drawJet(pass, eye, zone.position.x, zone.position.y, zone.position.z,
-                -jx, -jy, -jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse, phase + 13)
+                -jx, -jy, -jz, jetLen, jetWidth, c[1], c[2], c[3], 0.75 * fill * pulse * fade, phase + 13)
         end
     end
 end
@@ -239,6 +252,10 @@ end
 
 function ResourceZones:updateZoneLabel(zone, game)
     if not zone.discovered or not zone.anchorEntity then return end
+    if spent(zone) then
+        removeLabel(game, zone.anchorEntity)
+        return
+    end
     local text
     if zone.remaining <= 0 then
         text = zone.name .. " (Depleted)"
@@ -275,6 +292,8 @@ end
 
 function ResourceZones:spawnVisuals(zone)
     if zone.visualEntity and zone.visualEntity:isValid() then return end
+    -- Harvested dry (and done fading): nothing to see
+    if spent(zone) and not zone.fade then return end
     local c = zone.color
     local lightColor = Color(c[1], c[2], c[3], 1.0)
     local lightRadius = zone.radius * 1.4
@@ -290,6 +309,40 @@ function ResourceZones:spawnVisuals(zone)
         tr:setPos(Position(zone.position.x, zone.position.y, zone.position.z))
     end
     zone.visualEntity = entity
+    zone.lightIntensity = lightIntensity
+end
+
+--- A zone just harvested dry: it starts to fade (`update`), and its label
+--- goes now.
+---@param zone table
+---@param game table|nil
+function ResourceZones:beginFade(zone, game)
+    if zone.fade then return end
+    zone.fade = 1
+    removeLabel(game, zone.anchorEntity)
+    if game then
+        game:notify(string.format("%s is spent: the %s disperses.", zone.name,
+            zone.kind == "gas" and "cloud" or "anomaly"), { 0.70, 0.78, 0.85 })
+    end
+end
+
+--- Each frame: the spent zones fade, their lights with them; faded out,
+--- their visuals go.
+---@param dt number
+function ResourceZones:updateFades(dt)
+    for _, z in ipairs(self.zones) do
+        if z.fade then
+            z.fade = z.fade - dt / FADE_TIME
+            local visual = z.visualEntity and z.visualEntity:isValid() and z.visualEntity
+            if z.fade <= 0 then
+                z.fade = nil
+                self:despawnVisuals(z)
+            elseif visual then
+                local light = visual:get(RenderingComponents.PointLight)
+                if light then light:setIntensity((z.lightIntensity or 1) * z.fade * z.fade) end
+            end
+        end
+    end
 end
 
 function ResourceZones:despawnVisuals(zone)
@@ -449,6 +502,7 @@ function ResourceZones:scoopCycle(game, zone, units)
     if take < 1 then return false end
     PlayerCargo:add(def.id, take)
     zone.remaining = math.max(0, zone.remaining - take)
+    if spent(zone) then self:beginFade(zone, game) end
 
     -- Occasional secondary gas trace
     local extraMsg = ""
@@ -485,6 +539,7 @@ function ResourceZones:collectCycle(game, zone, units, intensity)
     if take < 1 then return false end
     PlayerCargo:add(def.id, take)
     zone.remaining = math.max(0, zone.remaining - take)
+    if spent(zone) then self:beginFade(zone, game) end
 
     local extraMsg = ""
     if zone.secondaryItem and math.random() < (0.25 + 0.25 * math.min(1, (intensity or 1) - 1)) then
@@ -507,6 +562,7 @@ end
 function ResourceZones:update(game, dt)
     if not game or not game:isTravelGame() or #self.zones == 0 then return end
     self.clock = self.clock + (dt or 0)
+    self:updateFades(dt or 0)
     local shipPos = game:shipPosition()
     if not shipPos then return end
 
@@ -585,7 +641,7 @@ function ResourceZones:mapEntries(game)
     local sCfg = Config.game.sensors
 
     for _, z in ipairs(self.zones) do
-        if z.anchorEntity and z.anchorEntity:isValid() then
+        if z.anchorEntity and z.anchorEntity:isValid() and not spent(z) then
             local d = distance3(here, z.position)
             if z.discovered then
                 out[#out + 1] = {
@@ -635,7 +691,7 @@ function ResourceZones:overviewEntries(shipPos)
     local out = {}
     if not shipPos then return out end
     for _, z in ipairs(self.zones) do
-        if z.discovered and z.anchorEntity and z.anchorEntity:isValid() then
+        if z.discovered and z.anchorEntity and z.anchorEntity:isValid() and not spent(z) then
             local d = distance3(shipPos, z.position)
             out[#out + 1] = {
                 entity = z.anchorEntity,

@@ -82,6 +82,7 @@ mod pass;
 mod readback;
 mod shader;
 mod tex;
+mod vram;
 
 use bind::{CachedBg, Defaults, GroupLayout, GroupLayoutKey};
 use formats::*;
@@ -229,6 +230,9 @@ impl WgpuCommandExecutor {
                 panic!("wgpu error (MERIDIAN_WGPU_FATAL): {error}");
             }
             error!("wgpu error: {error}");
+            if matches!(error, wgpu::Error::OutOfMemory { .. }) {
+                vram::report_out_of_memory();
+            }
         }));
         device.set_device_lost_callback(|reason, message| {
             error!("wgpu device lost ({reason:?}): {message}");
@@ -503,6 +507,7 @@ impl WgpuCommandExecutor {
         for id in ids {
             self.resources.remove(id);
             self.generations.remove(id);
+            vram::destroyed(id.0);
         }
         self.views
             .retain(|key, _| !ids.iter().any(|id| id.0 == key.tex));

@@ -79,6 +79,9 @@ local SystemOverview = {
 ---@field anomaly UnstableAnomaly|nil for a wormhole
 ---@field salvageSite table|nil for a charted salvage site
 ---@field resourceZone table|nil for a charted gas field or radiation zone
+---@field salvageCache table|nil for a cargo cache at a salvage site
+---@field lootCanister table|nil for a canister of loot floating free (LootSystem)
+---@field spent boolean|nil a rock with no ore left in it
 ---@field asteroidField AsteroidField|nil for a dense field of a belt (AsteroidFields)
 ---@field arrivalRange number|nil where Approach stops, when not the autopilot's default
 
@@ -412,23 +415,39 @@ function SystemOverview:refresh(game)
             category = "celestial", radius = radius }, pos)
     end
 
+    -- Pirate hideout leads: a rough area, not a place. Until the ship is
+    -- in it, a row of its own to fly to; once inside, the stations in it
+    -- are the suspects (marked so in their Type) and the row goes
+    local areas = {}
+    for _, c in ipairs(require("Modules.Sensors.PirateIntel"):contacts(game)) do
+        local pos = placeOf(c.entity)
+        if pos then
+            pos = Position(pos.x + c.offset.x, pos.y + c.offset.y, pos.z + c.offset.z)
+            areas[#areas + 1] = { pos = pos, radius = c.uncertainty }
+            if distanceBetween(here, pos) > c.uncertainty then
+                add({ entity = c.entity, name = c.label, kind = "Lead", category = "station", radius = 0,
+                    color = c.color, signature = true, lead = true, uncertainty = c.uncertainty, estimate = pos }, pos)
+            end
+        end
+    end
+    ---@param pos Position
+    ---@return boolean
+    local function inLeadArea(pos)
+        for _, a in ipairs(areas) do
+            if distanceBetween(pos, a.pos) <= a.radius then return true end
+        end
+        return false
+    end
+
     -- Stations, as the docks they are
     local places = game.npcs and game.npcs.places
     for _, dock in ipairs(places and places.docks or {}) do
         local pos, radius = placeOf(dock.entity)
         local kind = dock.outpost and "Outpost" or (dock.revealed and "Hideout")
-            or (dock.scannedClean and "Station (clean)") or "Station"
+            or (dock.scannedClean and "Station (clean)")
+            or (pos and #areas > 0 and inLeadArea(pos) and "Suspect") or "Station"
         add({ entity = dock.entity, name = dock.label, kind = kind,
             category = "station", radius = radius, dock = dock }, pos)
-    end
-    -- A suspected pirate hideout: where a lead puts it
-    for _, c in ipairs(require("Modules.Sensors.PirateIntel"):contacts(game)) do
-        local pos = placeOf(c.entity)
-        if pos then
-            pos = Position(pos.x + c.offset.x, pos.y + c.offset.y, pos.z + c.offset.z)
-            add({ entity = c.entity, name = c.label, kind = "Lead", category = "station", radius = 0,
-                color = c.color, signature = true, lead = true, uncertainty = c.uncertainty, estimate = pos }, pos)
-        end
     end
 
     -- Gates, with where they go
@@ -495,6 +514,15 @@ function SystemOverview:refresh(game)
         counts[sEntry.category] = (counts[sEntry.category] or 0) + 1
     end
 
+    -- Canisters of loot floating where ships died: the tractor draws them in
+    local LootSystem = require("Modules.Economy.Systems.LootSystem")
+    for _, can in ipairs(LootSystem.canisters) do
+        if not can.empty and can.body and can.entity and can.entity:isValid() then
+            add({ entity = can.entity, name = can.label and can.label.label or "Cargo", kind = "Cargo",
+                category = "salvage", radius = 0, lootCanister = can }, can.body:getPos())
+        end
+    end
+
     -- Discovered gas fields and pulsar / cosmic radiation anomalies
     local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
     for _, rEntry in ipairs(ResourceZones:overviewEntries(here)) do
@@ -550,10 +578,11 @@ function SystemOverview:refresh(game)
         local name = "Asteroid"
         local rock = mining and info.field and info.asteroid and mining:rockFor(info.field, info.asteroid)
         if rock and game.knowsRock and game:knowsRock({ rock = rock }) then
-            name = rock.yield < 1 and "Asteroid (spent)" or string.format("Asteroid: %s", rock.item)
+            name = rock.yield < 1 and "Asteroid (Spent)" or string.format("Asteroid: %s", rock.item)
         end
+        local spentRock = rock ~= nil and rock.yield < 1
         add({ entity = info.entity, name = name, kind = "Asteroid",
-            category = "asteroid", radius = info.scale or 0 }, info.pos)
+            category = "asteroid", radius = info.scale or 0, spent = spentRock }, info.pos)
     end
 
     -- Nearest first here; the panel's own sort is applied in `visible`

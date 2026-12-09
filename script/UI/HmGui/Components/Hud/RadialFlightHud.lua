@@ -48,6 +48,9 @@ local SIDE_SPAN     = 62  -- Shield & Hull arc span (degrees)
 local SPEED_SPAN    = 54  -- Speed arc span (degrees)
 local CLOAK_RADIUS  = 162 -- outer micro-arc for Cloak charge
 local CLOAK_SPAN    = 34  -- Cloak arc span (degrees)
+local WARP_SPAN     = 54  -- Warp charge arc span (degrees), across the top
+local COL_WARP      = { 0.40, 0.88, 1.00 }
+local SPEED_TEXT_GAP = 18 -- the speed readout's offset below the speed arc
 
 -- SDF stroke look presets (scaled with HUD scale)
 local LOOKS = {
@@ -165,15 +168,6 @@ local function drawText(str, x, y, size, fontName, rgb, alpha, align, s)
         AlignVertical.Center
     )
     Gui:endContainer()
-end
-
---- Bottom screen Y (pixels) occupied by the radial flight HUD & speed readout,
---- so transient notifications below stay cleanly separated.
----@return number
-function RadialFlightHud.bottomY()
-    local s = hudScale()
-    local stickR = Window:height() * (Config.game.shipFlight.stickRadius or 0.22)
-    return Window:height() * 0.5 + stickR + 34 * s
 end
 
 function RadialFlightHud.render()
@@ -343,11 +337,26 @@ function RadialFlightHud.render()
 
     local speedTxt = UniverseScaleConfig:formatSpeed(speed)
     if travel then
-        speedTxt = speedTxt .. "  WARP"
+        speedTxt = speedTxt .. "  Warp"
     elseif boosting then
-        speedTxt = speedTxt .. "  BOOST"
+        speedTxt = speedTxt .. "  Boost"
     end
-    drawText(speedTxt, cx, cy + (arcR + 18) * s, 13, "FiraMono", spCol, 0.95, "center", s)
+    drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, "FiraMono", spCol, 0.95, "center", s)
+
+    -- 4b. Top Arc: WARP charge (while the drive winds up), on the same
+    -- circle as shield, hull and speed, filling from the middle outwards
+    if dState == "charging" and drive then
+        local progress = clamp(drive:getChargeProgress(), 0, 1)
+        local warpSpan = WARP_SPAN * spanScale
+        drawArc(cx, cy, arcR, -warpSpan * 0.5, warpSpan, TROUGH_WIDTH - 0.8, COL_TROUGH, 0.55, "trough", s)
+        if progress > 0.004 then
+            local sweep = warpSpan * progress
+            local blink = 0.75 + 0.25 * math.sin(clock * (6 + 10 * progress))
+            drawArc(cx, cy, arcR, -sweep * 0.5, sweep, ARC_WIDTH - 0.8, COL_WARP, 0.95 * blink, "arcWarn", s)
+        end
+        drawText(string.format("Warp charging  %d%%", math.floor(progress * 100)),
+            cx, cy - (arcR - 18) * s, 11, "RajdhaniBold", COL_WARP, 0.9, "center", s)
+    end
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
     if cloak and showCloak then
@@ -365,6 +374,28 @@ function RadialFlightHud.render()
     Gui:endContainer()
     Gui:setPosition(0, 0)
     Gui:setPercentSize(100, 100)
+end
+
+--- How far down the screen (window pixels) the radial HUD's lowest text
+--- reaches, for the status lines and notifications to start below it.
+---@param H number window height
+---@param s number the HUD scale (as `hudScale` gives it)
+---@return number
+function RadialFlightHud.bottomY(H, s)
+    local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
+    local arcR = math.max(ARC_RADIUS, stickR / math.max(0.01, s))
+    return H * 0.5 + (arcR + SPEED_TEXT_GAP + 12) * s
+end
+
+--- How far up the screen (window pixels) the radial HUD reaches: the top
+--- of the cloak's label over its arc.
+---@param H number window height
+---@param s number the HUD scale
+---@return number
+function RadialFlightHud.topY(H, s)
+    local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
+    local arcR = math.max(ARC_RADIUS, stickR / math.max(0.01, s))
+    return H * 0.5 - (arcR + 14 + 14 + 10) * s
 end
 
 return RadialFlightHud

@@ -250,6 +250,7 @@ impl WgpuCommandExecutor {
                 desc: *desc,
             },
         );
+        super::vram::created(id.0, desc);
         // A texture created again under an id must not show up through the
         // views and bind groups made for the old one.
         self.bump_generation(id);

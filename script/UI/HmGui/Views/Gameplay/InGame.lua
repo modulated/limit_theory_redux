@@ -143,34 +143,32 @@ end
 -- The speed readout, centred a little under the reticle: the speed in small
 -- type over a slim bar, faint so it does not take the eye. The bar runs from
 -- stopped through top speed (its first three fifths) and boost to the top
--- Travel drive text: blinks while charging (faster as it nears 100%), steady
--- while active, fades out when the drive stops.
+-- Travel drive text: steady while in warp, fading out when the drive stops
+-- (the charge is an arc on the radial HUD).
 
-local BLINK_HZ_START, BLINK_HZ_FULL = 1.0, 4.0
 local DRIVE_FADE_TIME = 0.5 -- seconds
 
-local blinkPhase, driveFadeLeft = 0, 0
+local driveFadeLeft = 0
 
 local function updateDrive(ship, dt)
     local drive = ship:get(ConstructComponents.TravelDrive)
     local state = drive and drive:getState() or "idle"
     if drive and state == "charging" then
-        local progress = math.min(1, drive:getChargeProgress())
-        blinkPhase = (blinkPhase + dt * (BLINK_HZ_START + (BLINK_HZ_FULL - BLINK_HZ_START) * progress)) % 1
-        hud.driveText = "WARP CHARGING"
-        hud.driveProgress = progress
-        hud.driveCharging = true
-        hud.driveAlpha = 0.72 + 0.28 * (0.5 + 0.5 * math.cos(blinkPhase * 2 * math.pi))
+        -- The charge shows on the radial HUD (an arc across its top)
+        hud.driveText = ""
+        hud.driveProgress = math.min(1, drive:getChargeProgress())
+        hud.driveCharging = false
+        hud.driveAlpha = 0
         driveFadeLeft = 0
     elseif state == "active" then
-        hud.driveText = AutoPilotSystem:isActive(ship) and "WARP" or "WARP  [T]"
+        hud.driveText = AutoPilotSystem:isActive(ship) and "Warp" or "Warp  [T]"
         hud.driveProgress = 1
         hud.driveCharging = false
         hud.driveAlpha = 0.88
         driveFadeLeft = DRIVE_FADE_TIME
     elseif driveFadeLeft > 0 then -- fade out cleanly after leaving warp
         driveFadeLeft = math.max(0, driveFadeLeft - dt)
-        hud.driveText = "WARP"
+        hud.driveText = "Warp"
         hud.driveProgress = 0
         hud.driveCharging = false
         hud.driveAlpha = 0.88 * (driveFadeLeft / DRIVE_FADE_TIME)
@@ -185,13 +183,12 @@ end
 ------------------------------------------------------------------------------
 -- Autopilot status, above the travel drive text.
 
---- "PlanetEntity(41)" -> "Planet", "SpaceStationEntity(3)" -> "Space station".
+--- "PlanetEntity(41)" -> "Planet", "SpaceStationEntity(3)" -> "Space Station".
 local function targetName(name)
-    if name == "Position" then return "Selected point" end
+    if name == "Position" then return "Selected Point" end
     local base = name:match("^(%a-)Entity")
     if not base then return name end
-    local words = base:gsub("(%l)(%u)", "%1 %2")
-    return (words:sub(1, 1) .. words:sub(2):lower())
+    return (base:gsub("(%l)(%u)", "%1 %2"))
 end
 
 local function etaText(seconds)
@@ -212,11 +209,11 @@ local function updateAutopilot(ship)
     end
     local cmp = ship:get(ConstructComponents.AutoPilot)
     if cmp and cmp._mode == "orbit" then
-        hud.autopilotText = string.format("ORBIT: %s  |  %s",
+        hud.autopilotText = string.format("Orbit: %s  |  %s",
             targetName(AutoPilotSystem:getTargetName(ship)),
             UniverseScaleConfig:formatDistance(cmp.distance or 0))
     else
-        hud.autopilotText = string.format("AUTOPILOT: %s  |  %s%s  [T]",
+        hud.autopilotText = string.format("Autopilot: %s  |  %s%s  [T]",
             targetName(AutoPilotSystem:getTargetName(ship)),
             UniverseScaleConfig:formatDistance(cmp and cmp.distance or 0),
             etaText(cmp and cmp.eta or 0))
@@ -335,8 +332,13 @@ local travelBlock = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     childrenAlign = { AlignHorizontal.Center, AlignVertical.Top },
     scale = hudScale,
-    -- 30 % of the window height down to the drive text (padding is in HUD pixels)
-    padding = function() return { 0, Window:height() * 0.30 / hudScale() - 22 - 18 } end,
+    -- Just above the radial HUD round the reticle (its cloak label), so
+    -- the two never overlap (padding is in HUD pixels)
+    padding = function()
+        local s = hudScale()
+        local top = require("UI.HmGui.Components.Hud.RadialFlightHud").topY(Window:height(), s)
+        return { 0, math.max(0, top / s - 22 - 22 - 6) }
+    end,
     contents = {
         UIComponent.Text {
             text = function() return hud.autopilotText end,

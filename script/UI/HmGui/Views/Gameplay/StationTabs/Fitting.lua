@@ -15,6 +15,7 @@ local StationTabs = {}
 -- SHIP FITTING
 
 local FIT_FILTERS = {
+    { id = "slot", label = "FITS" }, -- what the selected slot takes
     { id = "all", label = "ALL" },
     { id = "weapon", label = "GUNS" },
     { id = "tool", label = "TOOLS" },
@@ -114,7 +115,13 @@ function StationTabs.fitting(_station, W, H)
     -- Modules in the hangar
     local avail = {}
     for _, row in ipairs(ShipFittingSystem:fittableFrom(ship, hangar)) do
-        if st.filter == "all" or fitKind(row.fitting) == st.filter then avail[#avail + 1] = row end
+        local keep
+        if st.filter == "slot" then
+            keep = selected ~= nil and fits(row.fitting, selected)
+        else
+            keep = st.filter == "all" or fitKind(row.fitting) == st.filter
+        end
+        if keep then avail[#avail + 1] = row end
     end
     StationFrame.panel(leftW, H)
     Gui:beginVerticalContainer()
@@ -122,7 +129,7 @@ function StationTabs.fitting(_station, W, H)
     Gui:setPadding(px(16), px(16))
     Gui:setSpacing(px(12))
     txt("IN THE HANGAR", F.HEAD, 19, C.TEXT)
-    local pick = StationFrame.filters(FIT_FILTERS, st.filter, 80)
+    local pick = StationFrame.filters(FIT_FILTERS, st.filter, 62)
     if pick then st.filter = pick end
     Gui:endContainer()
     rule()
@@ -131,7 +138,8 @@ function StationTabs.fitting(_station, W, H)
     if #avail == 0 then
         Gui:beginStackContainer()
         Gui:setPadding(px(16), px(14))
-        txt("Nothing here to fit. Buy parts on the market.", F.BODY, 14, C.DIM)
+        txt(st.filter == "slot" and "Nothing in the hangar fits this slot. Buy parts on the market."
+            or "Nothing here to fit. Buy parts on the market.", F.BODY, 14, C.DIM)
         Gui:endContainer()
     end
     for i = first, last do
@@ -140,12 +148,11 @@ function StationTabs.fitting(_station, W, H)
         local good = selected and fits(row.fitting, selected)
         local _, click = StationFrame.row(58, false, 16, 12)
         StationFrame.letter(KIND_LETTER[kind], KIND_COLOR[kind], 32)
-        StationFrame.itemTwoLine(leftW - 32 - 32 - 60 - 24,
-            row.fitting,
-            kind == "module" and string.format("class %s  ·  %s", row.fitting.moduleClass or "S",
+        local sub = kind == "module" and string.format("class %s  ·  %s", row.fitting.moduleClass or "S",
                 clip(row.fitting:describeEffects(), 34))
-                or string.format("%s mount", tostring(row.fitting.sizeClass or "any"):upper()),
-            24)
+            or string.format("%s mount", tostring(row.fitting.sizeClass or "any"):upper())
+        if selected and not good then sub = "won't fit the selected slot  ·  " .. sub end
+        StationFrame.itemTwoLine(leftW - 32 - 32 - 60 - 24, row.fitting, sub, 24)
         cell(60, "x" .. grouped(row.units), F.MONO, 14, C.SUB, RIGHT)
         StationFrame.endRow()
         if click then
@@ -167,7 +174,8 @@ function StationTabs.fitting(_station, W, H)
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
     Gui:setPadding(px(16), px(12))
-    StationFrame.para(leftW - 32, "Click a part to fit it into the selected slot, or the first free slot that takes it.",
+    StationFrame.para(leftW - 32, "FITS lists what the selected slot takes. Click a part to fit it there "
+        .. "(or into the first free slot that takes it).",
         13, C.DIM)
     Gui:endContainer()
     StationFrame.endPanel()
@@ -268,7 +276,8 @@ function StationTabs.fitting(_station, W, H)
                 Gui:endContainer()
                 Gui:endContainer()
                 if hover and s.fitted then ItemTooltip.hover(s.fitted) end
-                if hover and Input:mouse():isPressed(MouseControl.Left) then st.slot = s.id end
+                -- Picking a slot lists what goes in it
+                if hover and Input:mouse():isPressed(MouseControl.Left) then st.slot, st.filter = s.id, "slot" end
             end
             StationFrame.endPanel()
         end

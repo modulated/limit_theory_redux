@@ -9,7 +9,10 @@ mod window_resolution;
 mod winit_converters;
 mod winit_window;
 
+use std::sync::Arc;
+
 pub use cursor::*;
+use image::ImageReader;
 pub use monitor_selection::*;
 pub use present_mode::*;
 pub use wgpu_render::*;
@@ -19,10 +22,6 @@ pub use window_resize_constraints::*;
 pub use window_resolution::*;
 pub use winit_converters::*;
 pub use winit_window::*;
-
-use std::sync::Arc;
-
-use image::ImageReader;
 
 use crate::math::*;
 use crate::render::*;
@@ -439,7 +438,7 @@ impl Window {
         );
         let frame_width = width / frames;
         assert!(
-            hot_x < frame_width && hot_y < height && frame_width <= u16::MAX as u32,
+            hot_x < frame_width && hot_y < height && u16::try_from(frame_width).is_ok(),
             "Cursor '{path}': click point {hot_x},{hot_y} outside a {frame_width}x{height} frame"
         );
 

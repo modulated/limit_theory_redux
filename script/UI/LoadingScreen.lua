@@ -255,8 +255,10 @@ function LoadingScreen.draw()
         or c.steps[math.min(#c.steps, math.floor(share / 0.92 * #c.steps) + 1)]
     DrawEx.TextAlpha(FONT, step, 12, 0, by + 10, w, 18, 0.75, 0.8, 0.88, alpha, 0.5, 0.5)
 
-    -- A tip, at the bottom
-    DrawEx.TextAlpha(FONT, c.tip or "", 13, w * 0.1, h - 70, w * 0.8, 20, 0.7, 0.74, 0.8, 0.85 * alpha, 0.5, 0.5)
+    -- A tip, at the bottom: sized to the window (20 px at 1080p), to read
+    local tipSize = math.max(16, math.floor(20 * h / 1080 + 0.5))
+    DrawEx.TextAlpha(FONT, c.tip or "", tipSize, w * 0.06, h - 4.5 * tipSize, w * 0.88, 2 * tipSize,
+        0.78, 0.82, 0.88, 0.9 * alpha, 0.5, 0.5)
 end
 
 return LoadingScreen

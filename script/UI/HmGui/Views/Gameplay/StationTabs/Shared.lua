@@ -53,7 +53,7 @@ local Shared = {
 Shared.state = {
     hangar = { where = nil, itemId = nil, qty = nil, filter = "all" },
     market = { itemId = nil, side = "buy", qty = 1, price = nil, filter = "all", view = "book" },
-    fitting = { slot = nil, filter = "all" },
+    fitting = { slot = nil, filter = "slot" },
     bounty = { index = 1 },
     contracts = { index = 1 },
     industry = { mode = "manufacture", filter = "all", recipeId = nil, runs = 1 },

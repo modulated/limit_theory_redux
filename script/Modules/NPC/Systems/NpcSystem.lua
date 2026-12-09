@@ -1043,6 +1043,16 @@ function NpcSystem:update(dt)
                 end
                 -- Destroyed: the weapon system explodes it; the wreck goes later
                 record.dead = Config.game.npc.wreckTime
+                -- Blown apart: the hull and its guns go with the blast (the
+                -- record stays the wreck time, for what it drops and the log)
+                local wreck = record.entity
+                local render = wreck and wreck:isValid() and wreck:get(RenderComp)
+                if render then render:setVisible(false) end
+                for _, turret in ipairs(record.battery and record.battery.turrets or {}) do
+                    local te = turret.entity
+                    local tr = te and te:isValid() and te:get(RenderComp)
+                    if tr then tr:setVisible(false) end
+                end
                 -- What it leaves behind (Meridian: a cargo canister)
                 if self.game and self.game.onNpcDestroyed then self.game:onNpcDestroyed(record) end
                 record.pilot:clearActions(record)

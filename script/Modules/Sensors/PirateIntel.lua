@@ -220,7 +220,8 @@ function PirateIntel:contacts(game)
             local s = lead.sigma * 0.6
             out[#out + 1] = {
                 entity = dock.entity,
-                label = "Suspected hideout (" .. lead.source .. ")",
+                label = "Hideout lead",
+                source = lead.source,
                 color = { 1.0, 0.45, 0.3 },
                 offset = { x = lead.dir.x * s, y = lead.dir.y * s, z = lead.dir.z * s },
                 uncertainty = lead.sigma,

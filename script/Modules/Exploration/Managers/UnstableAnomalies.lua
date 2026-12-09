@@ -497,7 +497,7 @@ function UnstableAnomalies:mapEntries(game)
                         anomaly = true,
                         resourceZone = true,
                         loudness = loud,
-                        label = loud >= 0.5 and "Unstable Anomaly Signal (swelling)" or "Unstable Anomaly Signal (faint)",
+                        label = loud >= 0.5 and "Unstable Anomaly Signal (Swelling)" or "Unstable Anomaly Signal (Faint)",
                         color = { 0.65, 0.48, 1.00 },
                         offset = offset,
                         uncertainty = track.sigma,

@@ -467,7 +467,17 @@ function RenderCoreSystem:handleResize()
         self.resX, self.resY = rx, ry
         self.ssResX, self.ssResY = ssx, ssy
         self.dsResX, self.dsResY = dsx, dsy
+        local hadBuffers = self.buffers ~= nil
         self:initializeBuffers()
+        -- The buffers just replaced hold hundreds of megabytes of GPU memory
+        -- (several screen-sized float targets with mips, supersampled) and
+        -- only go when the Lua collector finalizes them, which a heap that
+        -- barely grew may not run for a long while: a window dragged through
+        -- many sizes would fill the GPU. Collect now (resizes are rare).
+        if hadBuffers then
+            collectgarbage('collect')
+            collectgarbage('collect') -- the second pass runs the finalizers
+        end
     end
 
     -- Post-processing samples explicit mip views (`downsampleForPost` picks the level)

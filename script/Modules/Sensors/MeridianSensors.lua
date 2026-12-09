@@ -339,7 +339,9 @@ function MeridianSensors:setup(game)
         scale = function()
             return Window:height() / 1080 * GameState.ui.hudScale
         end,
-        focusKey = "M3",
+        -- No radar: contacts show where they are in the view, with a wedge
+        -- at the screen's edge toward each one off it
+        showRadar = false,
         radarOffsetY = -132,
         focusedRadarOffsetY = -104,
         showTargetPanel = false,
@@ -360,14 +362,9 @@ function MeridianSensors:handleInput(game, dt)
         return
     end
 
-    GeneralActions.SensorFocus:update(dt)
     GeneralActions.SensorPulse:update(dt)
     GeneralActions.SensorScan:update(dt)
 
-    if GeneralActions.SensorFocus:isPressed() then
-        self.hud:toggleFocus()
-        if Sfx and Sfx.play then Sfx.play("ui_click", 0.45) end
-    end
 
     local sensor = game.playerShip:get(SensorComponents.Sensor)
 
@@ -375,7 +372,7 @@ function MeridianSensors:handleInput(game, dt)
         local fired, msg = SignalTracker:pulse(game)
         if fired then
             if sensor then sensor:requestPulse() end
-            if Sfx and Sfx.play then Sfx.play("ui_confirm", 0.55) end
+            if Sfx and Sfx.play then Sfx.play("sonar_ping", 0.8) end
             -- Active pulse briefly breaks stealth emission discipline
             if game.cloak and game.cloak.active then msg = msg .. " Cloak given away for a moment." end
             game:notify(msg, { 1.0, 0.85, 0.40 })

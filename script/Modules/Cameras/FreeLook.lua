@@ -25,7 +25,7 @@ local MAX_PITCH = 1.45
 function FreeLook.update(dt, enabled)
     local mouse = Input:mouse()
     local held = enabled and Window:isFocused() and mouse:isDown(MouseControl.Right)
-        and (FreeLook.held or not UIMouse.overPanel)
+        and (FreeLook.held or not (UIMouse.overPanel or UIMouse.overMarker))
     FreeLook.held = held
     if held then
         local d = mouse:delta()

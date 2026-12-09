@@ -3,7 +3,6 @@ local Gameplay = UICore.Page {
     name = "Gameplay"
 }
 
-local ResponsiveSize = require("Types.ResponsiveSize")
 local CoreComponents = require("Modules.Core.Components")
 local CursorManager = require("Input.CursorManager")
 
@@ -41,7 +40,8 @@ function Gameplay:onInput() end
 function Gameplay:onUpdate(_dt)
     local destroyed = isPlayerShipDestroyed()
     if destroyed and not deathTextVisible then
-        -- Visible and not grabbed: a locked cursor can't reach the button
+        -- Visible and not grabbed: a locked cursor can't reach the death
+        -- panel's buttons (Views/Gameplay/DeathPanel)
         CursorManager:free()
     end
     deathTextVisible = destroyed
@@ -68,30 +68,6 @@ local buildNumber = UIComponent.Container {
     }
 }
 
-local deathText = UIComponent.Container {
-    visible = function() return deathTextVisible end,
-    align = { AlignHorizontal.Stretch, AlignVertical.Stretch },
-    childrenAlign = { AlignHorizontal.Center, AlignVertical.Center },
-    layoutType = GuiLayoutType.Vertical,
-    contents = {
-        UIComponent.Text {
-            text = "[GAME OVER]",
-            font = "Unageo-Semibold",
-            size = 32,
-            color = Color(1, 1, 1, 1)
-        },
-        UIComponent.Button_MainMenu {
-            title = "Back to Main Menu",
-            size = ResponsiveSize(300, 60),
-            margin = { 0, 40 },
-            font = { name = "Unageo-Medium", size = 24 },
-            align = { AlignHorizontal.Center, AlignVertical.Center },
-            callback = function() Meridian:returnToMainMenu() end
-        },
-    }
-}
-
 Gameplay:addContent(buildNumber)
-Gameplay:addContent(deathText)
 
 return Gameplay

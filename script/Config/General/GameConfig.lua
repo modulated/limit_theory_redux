@@ -1160,6 +1160,19 @@ Config.game = {
         },
     },
 
+    -- The star burns what flies too close (Exploration/Managers/StarHazard):
+    -- within `outer` of its radius (from its centre) the radiation drains
+    -- the shields, then the hull, harder the closer (the square of the way
+    -- in, full at `inner`). At full heat the shields go at `shieldDrain` of
+    -- their maximum a second and the hull at `hullBurn` of its own: a few
+    -- seconds of shield and ten of hull. It can destroy the ship.
+    starHazard = {
+        outer       = 12.0,
+        inner       = 2.0,
+        shieldDrain = 0.35,
+        hullBurn    = 0.10,
+    },
+
     -- Dense asteroid fields gathered out of each star system's belt: a belt
     -- spreads its rocks around a whole orbit, far too thin to mine, so
     -- these clusters are where the rocks are. Each is listed in the

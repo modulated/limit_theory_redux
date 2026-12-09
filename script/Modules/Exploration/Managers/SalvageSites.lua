@@ -152,6 +152,9 @@ local function destroyEntity(self, entity, body, inWorld)
     end
 end
 
+--- Seconds a stripped wreck or an opened cache takes to shrink away.
+local VANISH_TIME = 1.4
+
 local function addLabel(game, entity, text, color, kind)
     if not game or not game.labeledEntities or not entity then return end
     game.labeledEntities[entity.id] = {
@@ -261,8 +264,54 @@ function SalvageSites:reset()
     self.currentSystemId = nil
 end
 
+--- A stripped wreck or an opened cache: no longer the site's (its label is
+--- gone, nothing can bump into it) and shrinking away over VANISH_TIME,
+--- its light dimming with it, then destroyed (`updateVanishing`).
+---@param entity Entity|nil
+---@param body RigidBody|nil
+---@param inWorld boolean whether the body is in the physics world
+---@param scale number its size now
+function SalvageSites:vanish(entity, body, inWorld, scale)
+    if not (entity and entity:isValid()) then return end
+    if self.world and inWorld and body then
+        pcall(function() self.world:removeRigidBody(body) end)
+    end
+    local light = entity:get(RenderingComponents.PointLight)
+    self.vanishing = self.vanishing or {}
+    self.vanishing[#self.vanishing + 1] = {
+        entity = entity, body = body, scale = scale, t = 0,
+        light = light, intensity = light and light.intensity or 0,
+    }
+end
+
+--- Each frame: the vanishing shrink (easing in and out), and go once gone.
+---@param dt number
+function SalvageSites:updateVanishing(dt)
+    local list = self.vanishing
+    if not list then return end
+    for i = #list, 1, -1 do
+        local v = list[i]
+        v.t = v.t + dt
+        local u = math.min(1, v.t / VANISH_TIME)
+        if u >= 1 or not v.entity:isValid() then
+            destroyEntity(self, v.entity, v.body, false)
+            table.remove(list, i)
+        else
+            local k = 1 - u * u * (3 - 2 * u)
+            local scale = v.scale * math.max(0.01, k)
+            if v.body then v.body:setScale(scale) end
+            local tr = v.entity:get(PhysicsComponents.Transform)
+            if tr then tr:setScale(scale) end
+            if v.light then v.light:setIntensity(v.intensity * k * k) end
+        end
+    end
+end
+
 --- Remove all live entities for the current system.
 function SalvageSites:clear(game)
+    -- Whatever was still vanishing goes at once
+    for _, v in ipairs(self.vanishing or {}) do destroyEntity(self, v.entity, v.body, false) end
+    self.vanishing = {}
     for _, site in ipairs(self.sites) do
         self:despawnSiteContents(site, game)
         if site.anchorEntity then
@@ -423,9 +472,9 @@ function SalvageSites:ensureAnchor(site, game)
         site.anchorEntity = entity
         site.anchorBody = body
     end
-    if site.discovered then
-        local label = site.cleared and (site.name .. " (Cleared)") or site.name
-        addLabel(game, site.anchorEntity, label, site.cleared and { 0.45, 0.55, 0.58 } or { 0.25, 0.90, 0.84 }, "salvage")
+    -- A cleared site has nothing left to show
+    if site.discovered and not site.cleared then
+        addLabel(game, site.anchorEntity, site.name, { 0.25, 0.90, 0.84 }, "salvage")
     end
 end
 
@@ -479,28 +528,28 @@ function SalvageSites:spawnSiteContents(site, game)
     if site.streamed then return end
     site.streamed = true
     for _, h in ipairs(site.hulks) do
-        local meshes = buildHulkMesh(site.archetype, h.seed)
-        local entity, body = createStaticEntity(
-            "SalvageHulk",
-            h.seed,
-            h.pos,
-            h.scale,
-            meshes,
-            nil, nil, nil,
-            true
-        )
-        if self.world and body then
-            pcall(function() self.world:addRigidBody(body) end)
-            h.inWorld = true
+        -- (A stripped hulk shrank away when its last charge was taken)
+        if h.charges > 0 then
+            local meshes = buildHulkMesh(site.archetype, h.seed)
+            local entity, body = createStaticEntity(
+                "SalvageHulk",
+                h.seed,
+                h.pos,
+                h.scale,
+                meshes,
+                nil, nil, nil,
+                true
+            )
+            if self.world and body then
+                pcall(function() self.world:addRigidBody(body) end)
+                h.inWorld = true
+            end
+            h.entity = entity
+            h.body = body
+            h.site = site
+            addLabel(game, entity, string.format("%s Wreck (%d)", site.archetypeLabel, h.charges),
+                { 0.30, 0.92, 0.85 }, "salvage_hulk")
         end
-        h.entity = entity
-        h.body = body
-        h.site = site
-        local hLabel = h.charges > 0
-            and string.format("%s Wreck (%d)", site.archetypeLabel, h.charges)
-            or "Stripped Hulk"
-        addLabel(game, entity, hLabel,
-            h.charges > 0 and { 0.30, 0.92, 0.85 } or { 0.45, 0.50, 0.54 }, "salvage_hulk")
     end
 
     for _, cache in ipairs(site.caches) do
@@ -666,9 +715,8 @@ function SalvageSites:checkCleared(site, game)
     end
     site.cleared = true
     self:syncPersisted(site)
-    if site.anchorEntity then
-        addLabel(game, site.anchorEntity, site.name .. " (Cleared)", { 0.45, 0.55, 0.58 }, "salvage")
-    end
+    -- Gone from the HUD, the overview and the map
+    if site.anchorEntity then removeLabel(game, site.anchorEntity) end
     if game then
         game:notify(string.format("Salvage site cleared: %s", site.name), { 0.45, 0.95, 0.65 })
         ShipVoice.play("salvage_cleared")
@@ -691,12 +739,15 @@ function SalvageSites:salvageCycle(game, hulk, units)
     self:grantDrops(game, hulk.pos, drops, bpc, "Salvaged")
     require("Modules.Progression.ProfessionTracks"):addXp("salvager", take * 8, game)
 
-    if hulk.entity then
-        local hLabel = hulk.charges > 0
-            and string.format("%s Wreck (%d)", site.archetypeLabel, hulk.charges)
-            or "Stripped Hulk"
-        addLabel(game, hulk.entity, hLabel,
-            hulk.charges > 0 and { 0.30, 0.92, 0.85 } or { 0.45, 0.50, 0.54 }, "salvage_hulk")
+    if hulk.entity and hulk.charges > 0 then
+        addLabel(game, hulk.entity, string.format("%s Wreck (%d)", site.archetypeLabel, hulk.charges),
+            { 0.30, 0.92, 0.85 }, "salvage_hulk")
+    elseif hulk.entity then
+        -- Stripped: it's no longer a target, and it shrinks away
+        removeLabel(game, hulk.entity)
+        if game and game.releaseTarget then game:releaseTarget(hulk.entity, true) end
+        self:vanish(hulk.entity, hulk.body, hulk.inWorld, hulk.scale or 0.04)
+        hulk.entity, hulk.body, hulk.inWorld = nil, nil, false
     end
     self:syncPersisted(site)
     self:checkCleared(site, game)
@@ -720,7 +771,7 @@ function SalvageSites:openCache(cache, game)
     self:grantDrops(game, cache.pos, drops, bpc, "Cargo Cache unlocked")
     require("Modules.Progression.ProfessionTracks"):addXp("salvager", 18, game)
     removeLabel(game, cache.entity)
-    destroyEntity(self, cache.entity, cache.body, false)
+    self:vanish(cache.entity, cache.body, false, 0.015)
     cache.entity, cache.body = nil, nil
     self:syncPersisted(site)
     self:checkCleared(site, game)
@@ -775,6 +826,7 @@ end
 --- Per-frame update: passive sensor discovery, entity streaming, guard spawns,
 --- cargo cache scanning, and slow derelict tumble.
 function SalvageSites:update(game, dt)
+    self:updateVanishing(dt or 0)
     if not game or not game:isTravelGame() or #self.sites == 0 then return end
     local shipPos = game:shipPosition()
     if not shipPos then return end
@@ -875,7 +927,7 @@ function SalvageSites:mapEntries(game)
     for _, site in ipairs(self.sites) do
         local d = distance3(here, site.position)
         if site.discovered then
-            if site.anchorEntity and site.anchorEntity:isValid() then
+            if site.anchorEntity and site.anchorEntity:isValid() and not site.cleared then
                 out[#out + 1] = {
                     entity = site.anchorEntity,
                     position = site.position,
@@ -925,7 +977,7 @@ function SalvageSites:overviewEntries(shipPos)
     local out = {}
     if not shipPos then return out end
     for _, site in ipairs(self.sites) do
-        if site.discovered and site.anchorEntity and site.anchorEntity:isValid() then
+        if site.discovered and site.anchorEntity and site.anchorEntity:isValid() and not site.cleared then
             local d = distance3(shipPos, site.position)
             out[#out + 1] = {
                 entity = site.anchorEntity,

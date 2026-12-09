@@ -80,6 +80,7 @@ local HologramStyle = require("UI.HmGui.Styles.HologramStyle")
 ---@field radarOffsetY? number
 ---@field focusedRadarOffsetY? number
 ---@field showTargetPanel? boolean
+---@field showRadar? boolean false: no radar (nor its focus button); the view's markers and edge wedges only
 
 local DEG = math.pi / 180
 
@@ -125,6 +126,9 @@ local RADAR_BLOB, MERGED_RADAR_BLOB = 8, 11
 -- In the view: icons; none once the object itself is this big on screen
 -- (1080p pixels, radius); on screen means this far inside the window's edge
 local MARKER_ICON, MARKER_BLOB, MARKER_MAX_SIZE, ON_SCREEN_MARGIN = 18, 12, 24, 20
+--- Hostile ships within this (metres) always show in the view, classed,
+--- however faint their signal: a threat is never a surprise at this range
+local HOSTILE_SHOW = 1.0e6
 local BRACKET = { half = 30, arm = 10 }
 -- Off screen: the edge glow's length along the edge (each way), and how far
 -- inside the edge the edge markers and the target arrow sit
@@ -489,6 +493,7 @@ local function new(_, args)
         offsetY = args.radarOffsetY or 0,
         focusedOffsetY = args.focusedRadarOffsetY or args.radarOffsetY or 0,
         hidePanel = args.showTargetPanel == false,
+        hideRadar = args.showRadar == false,
     }
 
     function hud:update(newPicture, dt)
@@ -853,8 +858,10 @@ local function new(_, args)
                 for _, c in ipairs(picture.objects) do
                     local o, r = c.object, c.reading
                     local isTarget = o == targetObject
+                    local threat = o.kind == "ship" and o.standing == "hostile" and not c.ghost
+                        and c.distance <= HOSTILE_SHOW
                     -- sensed (a lost one only as the target's ghost); planets and stars only as the target
-                    local sensed = c.world and (r.tier >= 1 or c.ghost) and (isTarget or not c.ghost)
+                    local sensed = c.world and (r.tier >= 1 or c.ghost or threat) and (isTarget or not c.ghost)
                     if sensed and (isTarget or (o.kind ~= "planet" and o.kind ~= "star")) then
                         local dx, dy, dz = c.world.x - camPos.x, c.world.y - camPos.y, c.world.z - camPos.z
                         local depth = dx * fwd.x + dy * fwd.y + dz * fwd.z
@@ -869,7 +876,7 @@ local function new(_, args)
                         local onScreen = px and px > ON_SCREEN_MARGIN and px < 2 * cx - ON_SCREEN_MARGIN
                             and py > ON_SCREEN_MARGIN and py < 2 * cy - ON_SCREEN_MARGIN
                         local alpha = c.ghost and ghostAlpha(c) or 1
-                        local shown = math.max(r.tier, c.known)
+                        local shown = math.max(r.tier, c.known, threat and 2 or 0)
                         local col = contactColor(o, shown)
                         local small = onScreen and size < MARKER_MAX_SIZE and o.kind ~= "planet" and o.kind ~= "star"
                         if onScreen and isTarget then
@@ -929,14 +936,17 @@ local function new(_, args)
                             { x - ux * 6 + uy * 10, y - uy * 6 - ux * 10 }, { x + ux * 14, y + uy * 14 },
                         }, "neon")
                         text(SensorText.distance(e.c.distance), x - ux * 32, y - uy * 32 + 4, 11, style.pale, 0.85 * e.alpha, "center")
-                    elseif e.shown >= 2 and not e.c.ghost then
-                        -- a classed contact: a chevron pointing out, its icon behind it
+                    elseif not e.c.ghost then
+                        -- any other contact: a wedge pointing out in its colour (yellow
+                        -- while only heard), and once classed its icon behind it
                         local x, y, ux, uy = edgePoint(e.px, e.py, e.depth, e.side, e.lift, EDGE.marker)
                         local tx, ty, k = x + ux * 10, y + uy * 10, 7
                         polyline(e.col, 0.9, 1.4, {
                             { tx - ux * k - uy * k, ty - uy * k + ux * k }, { tx, ty }, { tx - ux * k + uy * k, ty - uy * k - ux * k },
                         }, "neon")
-                        mapIcon(iconName(e.o), x - ux * 12, y - uy * 12, EDGE.icon, e.col, e.c.stale and 0.55 or 0.9, 0.4)
+                        if e.shown >= 2 then
+                            mapIcon(iconName(e.o), x - ux * 12, y - uy * 12, EDGE.icon, e.col, e.c.stale and 0.55 or 0.9, 0.4)
+                        end
                     end
                 end
             end
@@ -944,178 +954,183 @@ local function new(_, args)
 
         ------------------------------------------------------------------
         -- The radar
-        anchorBottomCentre()
-        radarFan(style.hud, 0.04, 1, 0, 2 * math.pi, SEGMENTS.disc)
-        radarCurve(style.hud, 0.9, 1.4, function() return 1 end, SEGMENTS.rim, "neon")
-        radarCurve(style.hud, 0.26, 1, function() return 0.5 end, SEGMENTS.tier)
+        -- (not drawn with `showRadar = false`: the game's HUD shows contacts in
+        -- the view and wedges at the edge toward the ones off it)
+        if not focus.hideRadar then
+            anchorBottomCentre()
+            radarFan(style.hud, 0.04, 1, 0, 2 * math.pi, SEGMENTS.disc)
+            radarCurve(style.hud, 0.9, 1.4, function() return 1 end, SEGMENTS.rim, "neon")
+            radarCurve(style.hud, 0.26, 1, function() return 0.5 end, SEGMENTS.tier)
 
-        do -- the cross through the disc
-            local x0, y0 = onRadar(-1, 0)
-            local x1, y1 = onRadar(1, 0)
-            line(style.hud, 0.16, 1, x0, y0, x1, y1)
-            x0, y0 = onRadar(0, -1)
-            x1, y1 = onRadar(0, 1)
-            line(style.hud, 0.16, 1, x0, y0, x1, y1)
-        end
+            do -- the cross through the disc
+                local x0, y0 = onRadar(-1, 0)
+                local x1, y1 = onRadar(1, 0)
+                line(style.hud, 0.16, 1, x0, y0, x1, y1)
+                x0, y0 = onRadar(0, -1)
+                x1, y1 = onRadar(0, 1)
+                line(style.hud, 0.16, 1, x0, y0, x1, y1)
+            end
 
-        do -- about what's in view: a wedge as wide as the camera's view, ahead
-            local half = math.atan(math.tan(math.rad(CameraManager:getFov()) / 2) * W / H)
-            radarFan(style.cyan, 0.06, 1, -half, half, 6)
-        end
+            do -- about what's in view: a wedge as wide as the camera's view, ahead
+                local half = math.atan(math.tan(math.rad(CameraManager:getFov()) / 2) * W / H)
+                radarFan(style.cyan, 0.06, 1, -half, half, 6)
+            end
 
-        do -- the ship, nose up
-            local nx, ny = onRadar(0, 0.1 * shrink)
-            local lx, ly = onRadar(-0.065 * shrink, -0.06 * shrink)
-            local rx, ry = onRadar(0.065 * shrink, -0.06 * shrink)
-            triangle(style.pale, 0.95, nx, ny, rx, ry, lx, ly)
-        end
+            do -- the ship, nose up
+                local nx, ny = onRadar(0, 0.1 * shrink)
+                local lx, ly = onRadar(-0.065 * shrink, -0.06 * shrink)
+                local rx, ry = onRadar(0.065 * shrink, -0.06 * shrink)
+                triangle(style.pale, 0.95, nx, ny, rx, ry, lx, ly)
+            end
 
-        if target then -- where the target would turn T2, T3 and T4 in open space (T1: the signal ring)
-            local g = target.ranges
-            for tier, d in pairs({ [2] = g.classify, [3] = g.identify, [4] = g.scan4 }) do
-                if d > RADAR_MIN and d <= RADAR_MAX then
-                    local r = radarRadius(d)
-                    radarCurve(style.hud, TIER_RING_ALPHA[tier], 1, function() return r end, SEGMENTS.tier, "line", nil, nil, { 2, 5 })
+            if target then -- where the target would turn T2, T3 and T4 in open space (T1: the signal ring)
+                local g = target.ranges
+                for tier, d in pairs({ [2] = g.classify, [3] = g.identify, [4] = g.scan4 }) do
+                    if d > RADAR_MIN and d <= RADAR_MAX then
+                        local r = radarRadius(d)
+                        radarCurve(style.hud, TIER_RING_ALPHA[tier], 1, function() return r end, SEGMENTS.tier, "line", nil, nil, { 2, 5 })
+                    end
                 end
             end
-        end
 
-        do -- how far you're heard: your power draw, and further (white) while a scan or a pulse shouts
-            local phase = -clock * 10
-            local r = radarRadius(picture.heardWithin)
-            radarCurve(style.pale, 0.4, 1.1, function() return r end, SEGMENTS.rim, "line", nil, nil, { 5, 5, phase })
-            local shout = picture.scanning and 1 or math.max(0, math.min(1, PULSE_SHOUT_TIME - picture.pulseAge))
-            if shout > 0 then
-                local rs = radarRadius(picture.pulseHeardWithin)
-                radarCurve(style.white, 0.75 * shout, 1.5, function() return rs end, SEGMENTS.rim, "line", nil, nil, { 5, 5, phase })
+            do -- how far you're heard: your power draw, and further (white) while a scan or a pulse shouts
+                local phase = -clock * 10
+                local r = radarRadius(picture.heardWithin)
+                radarCurve(style.pale, 0.4, 1.1, function() return r end, SEGMENTS.rim, "line", nil, nil, { 5, 5, phase })
+                local shout = picture.scanning and 1 or math.max(0, math.min(1, PULSE_SHOUT_TIME - picture.pulseAge))
+                if shout > 0 then
+                    local rs = radarRadius(picture.pulseHeardWithin)
+                    radarCurve(style.white, 0.75 * shout, 1.5, function() return rs end, SEGMENTS.rim, "line", nil, nil, { 5, 5, phase })
+                end
             end
-        end
 
-        if picture.heat > 0.005 then -- your heat, round your ship
-            local col = picture.bloom and style.white or style.pale
-            local glow = picture.bloom and (0.7 + 0.3 * math.sin(clock * 6)) or 0.8
-            local hr = HEAT_RING * shrink
-            radarCurve(col, 0.18, 2.4, function() return hr end, SEGMENTS.heat)
-            radarCurve(col, glow, 2, function() return hr end, SEGMENTS.heat, "neon", -math.pi,
-                -math.pi + picture.heat * 2 * math.pi)
-        end
+            if picture.heat > 0.005 then -- your heat, round your ship
+                local col = picture.bloom and style.white or style.pale
+                local glow = picture.bloom and (0.7 + 0.3 * math.sin(clock * 6)) or 0.8
+                local hr = HEAT_RING * shrink
+                radarCurve(col, 0.18, 2.4, function() return hr end, SEGMENTS.heat)
+                radarCurve(col, glow, 2, function() return hr end, SEGMENTS.heat, "neon", -math.pi,
+                    -math.pi + picture.heat * 2 * math.pi)
+            end
 
-        if picture.pulseAge < PULSE_RING_TIME then
-            local r = math.min(1, picture.pulseAge)
-            radarCurve(style.white, 0.9 * (1 - picture.pulseAge / PULSE_RING_TIME), 1.4, function() return r end,
-                SEGMENTS.rim, "neon")
-        end
+            if picture.pulseAge < PULSE_RING_TIME then
+                local r = math.min(1, picture.pulseAge)
+                radarCurve(style.white, 0.9 * (1 - picture.pulseAge / PULSE_RING_TIME), 1.4, function() return r end,
+                    SEGMENTS.rim, "neon")
+            end
 
-        do -- where signals come from: a bulge per heard object, as wide as the sensor is coarse
-            local width = 2 + 12 * math.sqrt(picture.dials.resolution)
-            local bumps = {}
+            do -- where signals come from: a bulge per heard object, as wide as the sensor is coarse
+                local width = 2 + 12 * math.sqrt(picture.dials.resolution)
+                local bumps = {}
+                for _, c in ipairs(picture.objects) do
+                    local p = c.reading.passive
+                    if not p.surroundings.blocked and p.snr > 0.05 then
+                        bumps[#bumps + 1] = { c.bearing, clamp(math.log10(1 + p.snr) / 4, 0, 1) }
+                    end
+                end
+                local ring, bulge = 1 + (SIGNAL_RING - 1) * shrink, SIGNAL_BULGE * shrink
+                local function radiusAt(a)
+                    local deg, m = a / DEG, 0
+                    for _, b in ipairs(bumps) do
+                        local x = wrapDegrees(deg - b[1]) / width
+                        m = math.max(m, b[2] * math.exp(-x * x))
+                    end
+                    return ring + bulge * m
+                end
+                radarCurve(style.hud, 0.2, 1, function() return ring end, SEGMENTS.tier)
+                radarCurve(style.cyan, 0.75, 1, radiusAt, SEGMENTS.signal, "neon")
+            end
+
+            -- Contacts on their sticks, who heard your pulse, the ring on the target and your scan.
+            -- A contact sits where its direction, scaled to its distance on the log
+            -- scale, puts it: its foot on the disc at its bearing, a stick up to it
+            -- when it's above your plane, a dashed one down when it's below.
             for _, c in ipairs(picture.objects) do
-                local p = c.reading.passive
-                if not p.surroundings.blocked and p.snr > 0.05 then
-                    bumps[#bumps + 1] = { c.bearing, clamp(math.log10(1 + p.snr) / 4, 0, 1) }
-                end
-            end
-            local ring, bulge = 1 + (SIGNAL_RING - 1) * shrink, SIGNAL_BULGE * shrink
-            local function radiusAt(a)
-                local deg, m = a / DEG, 0
-                for _, b in ipairs(bumps) do
-                    local x = wrapDegrees(deg - b[1]) / width
-                    m = math.max(m, b[2] * math.exp(-x * x))
-                end
-                return ring + bulge * m
-            end
-            radarCurve(style.hud, 0.2, 1, function() return ring end, SEGMENTS.tier)
-            radarCurve(style.cyan, 0.75, 1, radiusAt, SEGMENTS.signal, "neon")
-        end
-
-        -- Contacts on their sticks, who heard your pulse, the ring on the target and your scan.
-        -- A contact sits where its direction, scaled to its distance on the log
-        -- scale, puts it: its foot on the disc at its bearing, a stick up to it
-        -- when it's above your plane, a dashed one down when it's below.
-        for _, c in ipairs(picture.objects) do
-            local r = c.reading
-            if r.tier >= 1 or c.ghost then
-                local shown = math.max(r.tier, c.known)
-                local col = contactColor(c.object, shown)
-                local alpha = c.ghost and ghostAlpha(c) or 1
-                local rr, el, b = radarRadius(c.distance), c.elevation * DEG, c.bearing * DEG
-                local flat, h = rr * math.cos(el), rr * math.sin(el)
-                local fx, fy = onRadar(flat * math.sin(b), flat * math.cos(b))
-                local x, y = onRadar(flat * math.sin(b), flat * math.cos(b), h)
-                if math.abs(y - fy) > 2 then
-                    line(col, (h < 0 and 0.4 or 0.55) * alpha, 1, fx, fy, x, y, "line", 0, h < 0 and { 2, 2 } or nil)
-                end
-                round("circle", col, 0.45 * alpha, fx, fy, 1.4)
-
-                if c.ghost then
-                    radarDot(c.object, x, y, shown, "ghost", alpha)
-                elseif shown <= 1 then
-                    -- heard: full; only a pulse echo: fading out over its last seconds
-                    local fade = r.passive.snr >= 1 and 1 or clamp(c.echo / ECHO_FADE_TIME, 0.25, 1)
-                    blob(style.unknown, fade, x + 1.5 * math.sin(clock * 1.7 + c.index * 2.1),
-                        y + 1 * math.cos(clock * 1.3 + c.index),
-                        (r.count > 1 and MERGED_RADAR_BLOB or RADAR_BLOB) * grow)
-                else
-                    -- a dot, or focused its map icon: one fades into the other on the way
-                    local mode = c.stale and "stale" or nil
-                    local dot, iconAlpha = 1 - fe, fe
-                    if dot > 0 then radarDot(c.object, x, y, shown, mode, dot) end
-                    if iconAlpha > 0 then
-                        mapIcon(iconName(c.object), x, y, radarIconSize(c.object), col,
-                            (mode and 0.55 or 0.95) * (c.object.kind == "wreck" and 0.6 or 1) * iconAlpha,
-                            (mode and 0.2 or 0.5) * iconAlpha)
+                local r = c.reading
+                if r.tier >= 1 or c.ghost then
+                    local shown = math.max(r.tier, c.known)
+                    local col = contactColor(c.object, shown)
+                    local alpha = c.ghost and ghostAlpha(c) or 1
+                    local rr, el, b = radarRadius(c.distance), c.elevation * DEG, c.bearing * DEG
+                    local flat, h = rr * math.cos(el), rr * math.sin(el)
+                    local fx, fy = onRadar(flat * math.sin(b), flat * math.cos(b))
+                    local x, y = onRadar(flat * math.sin(b), flat * math.cos(b), h)
+                    if math.abs(y - fy) > 2 then
+                        line(col, (h < 0 and 0.4 or 0.55) * alpha, 1, fx, fy, x, y, "line", 0, h < 0 and { 2, 2 } or nil)
                     end
-                end
-                if c.stale or c.ghost then -- how old what it knows is: the arc closes as it ages
-                    arc(style.pale, 0.6 * alpha, 1, x, y, 6 * grow, 0, 360 * math.min(1, c.age / STALE_FULL))
-                end
-                if c.heardPulse then
-                    icon("ping", x, y - 12 * grow, 7 * math.sqrt(grow), style.white,
-                        0.95 * math.min(1, PULSE_SHOUT_TIME - picture.pulseAge))
-                end
-                if c.object == targetObject then
-                    arc(style.white, 0.9 * alpha, 1, x, y, 7.5 * grow, 0, 360, "neon")
-                    if picture.scanning and r.tier >= 1 then
-                        local cx, cy = onRadar(0, 0)
-                        line(style.white, 0.8, 1.3, cx, cy, x, y, "line", 0, { 3, 5, -clock * 30 })
+                    round("circle", col, 0.45 * alpha, fx, fy, 1.4)
+
+                    if c.ghost then
+                        radarDot(c.object, x, y, shown, "ghost", alpha)
+                    elseif shown <= 1 then
+                        -- heard: full; only a pulse echo: fading out over its last seconds
+                        local fade = r.passive.snr >= 1 and 1 or clamp(c.echo / ECHO_FADE_TIME, 0.25, 1)
+                        blob(style.unknown, fade, x + 1.5 * math.sin(clock * 1.7 + c.index * 2.1),
+                            y + 1 * math.cos(clock * 1.3 + c.index),
+                            (r.count > 1 and MERGED_RADAR_BLOB or RADAR_BLOB) * grow)
+                    else
+                        -- a dot, or focused its map icon: one fades into the other on the way
+                        local mode = c.stale and "stale" or nil
+                        local dot, iconAlpha = 1 - fe, fe
+                        if dot > 0 then radarDot(c.object, x, y, shown, mode, dot) end
+                        if iconAlpha > 0 then
+                            mapIcon(iconName(c.object), x, y, radarIconSize(c.object), col,
+                                (mode and 0.55 or 0.95) * (c.object.kind == "wreck" and 0.6 or 1) * iconAlpha,
+                                (mode and 0.2 or 0.5) * iconAlpha)
+                        end
+                    end
+                    if c.stale or c.ghost then -- how old what it knows is: the arc closes as it ages
+                        arc(style.pale, 0.6 * alpha, 1, x, y, 6 * grow, 0, 360 * math.min(1, c.age / STALE_FULL))
+                    end
+                    if c.heardPulse then
+                        icon("ping", x, y - 12 * grow, 7 * math.sqrt(grow), style.white,
+                            0.95 * math.min(1, PULSE_SHOUT_TIME - picture.pulseAge))
+                    end
+                    if c.object == targetObject then
+                        arc(style.white, 0.9 * alpha, 1, x, y, 7.5 * grow, 0, 360, "neon")
+                        if picture.scanning and r.tier >= 1 then
+                            local cx, cy = onRadar(0, 0)
+                            line(style.white, 0.8, 1.3, cx, cy, x, y, "line", 0, { 3, 5, -clock * 30 })
+                        end
                     end
                 end
             end
-        end
 
-        do -- the rim's distance under the disc (on the screen), and focused the middle ring's
-            local lx, ly = onRadar(0, -1.18)
-            text(SensorText.distance(RADAR_MAX), lx, math.min(ly + 13, FOCUS.rimLabelLowest), 10, style.hud, 0.85, "center")
-            if fe > 0 then
-                local mx, my = onRadar(0.5, 0)
-                local middle = 10 ^ ((math.log10(RADAR_MIN) + math.log10(RADAR_MAX)) / 2)
-                text(SensorText.distance(middle), mx + 4, my - 4, 10, style.hud, 0.75 * fe, "left")
+            do -- the rim's distance under the disc (on the screen), and focused the middle ring's
+                local lx, ly = onRadar(0, -1.18)
+                text(SensorText.distance(RADAR_MAX), lx, math.min(ly + 13, FOCUS.rimLabelLowest), 10, style.hud, 0.85, "center")
+                if fe > 0 then
+                    local mx, my = onRadar(0.5, 0)
+                    local middle = 10 ^ ((math.log10(RADAR_MIN) + math.log10(RADAR_MAX)) / 2)
+                    text(SensorText.distance(middle), mx + 4, my - 4, 10, style.hud, 0.75 * fe, "left")
+                end
             end
-        end
 
-        if focus.key then
-            -- the focus button right of the rim, lit while focused: a small
-            -- radar disc that flips up with the radar, a contact on its stick,
-            -- and the key under it
-            local rx = onRadar(1, 0)
-            local _, nearY = onRadar(0, -1)
-            local bx, by, br = rx + FOCUS.button.gap, nearY - 6, FOCUS.button.r
-            local c = focus.on and style.white or style.hud
-            round("circle", style.hud, focus.on and 0.25 or 0.08, bx, by, br)
-            arc(c, focus.on and 0.95 or 0.6, 1.3, bx, by, br, 0, 360, "neon")
-            local flat, disc = 2.6 + 2 * fe, {}
-            for i = 0, 16 do
-                local a = i / 16 * 2 * math.pi
-                disc[#disc + 1] = { bx + 6 * math.cos(a), by + 2 + flat * math.sin(a) }
+            if focus.key then
+                -- the focus button right of the rim, lit while focused: a small
+                -- radar disc that flips up with the radar, a contact on its stick,
+                -- and the key under it
+                local rx = onRadar(1, 0)
+                local _, nearY = onRadar(0, -1)
+                local bx, by, br = rx + FOCUS.button.gap, nearY - 6, FOCUS.button.r
+                local c = focus.on and style.white or style.hud
+                round("circle", style.hud, focus.on and 0.25 or 0.08, bx, by, br)
+                arc(c, focus.on and 0.95 or 0.6, 1.3, bx, by, br, 0, 360, "neon")
+                local flat, disc = 2.6 + 2 * fe, {}
+                for i = 0, 16 do
+                    local a = i / 16 * 2 * math.pi
+                    disc[#disc + 1] = { bx + 6 * math.cos(a), by + 2 + flat * math.sin(a) }
+                end
+                polyline(c, 0.9, 1.2, disc)
+                line(c, 0.9, 1.2, bx + 2, by + 1, bx + 2, by - 5)
+                round("circle", c, 0.95, bx + 2, by - 5.5, 1.5)
+                local kw, kh = FOCUS.keycap.w, FOCUS.keycap.h -- the key, on a keycap under the button
+                local ky = by + br + 6
+                polyline(style.hud, 0.6, 1, { { bx - kw / 2, ky }, { bx + kw / 2, ky }, { bx + kw / 2, ky + kh },
+                    { bx - kw / 2, ky + kh }, { bx - kw / 2, ky } })
+                text(focus.key, bx, ky + kh + 4, 18, style.pale, 0.9, "center") -- low: a backtick sits high on its line
             end
-            polyline(c, 0.9, 1.2, disc)
-            line(c, 0.9, 1.2, bx + 2, by + 1, bx + 2, by - 5)
-            round("circle", c, 0.95, bx + 2, by - 5.5, 1.5)
-            local kw, kh = FOCUS.keycap.w, FOCUS.keycap.h -- the key, on a keycap under the button
-            local ky = by + br + 6
-            polyline(style.hud, 0.6, 1, { { bx - kw / 2, ky }, { bx + kw / 2, ky }, { bx + kw / 2, ky + kh },
-                { bx - kw / 2, ky + kh }, { bx - kw / 2, ky } })
-            text(focus.key, bx, ky + kh + 4, 18, style.pale, 0.9, "center") -- low: a backtick sits high on its line
+
         end
 
         ------------------------------------------------------------------

@@ -557,6 +557,8 @@ function Meridian:updateResourceHarvesting(dt)
     if not self:isTravelGame() then return end
     ResourceZones:update(self, dt)
     require("Modules.Exploration.Managers.UnstableAnomalies"):update(self, dt)
+    -- Too close to the star burns
+    require("Modules.Exploration.Managers.StarHazard"):update(self, dt)
     if self.docked or self.mapMode ~= 0 or self.jump then
         if self.scoopJob then self:stopScoop() end
         if self.collectorJob then self:stopCollector() end

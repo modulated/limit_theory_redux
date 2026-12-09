@@ -1,0 +1,89 @@
+local PhysicsComponents = require("Modules.Physics.Components")
+local CoreComponents = require("Modules.Core.Components")
+local ConstructComponents = require("Modules.Constructs.Components")
+local ShipVoice = require("Shared.Audio.ShipVoice")
+
+--- A star burns what flies too close (Config.game.starHazard): within
+--- `outer` of its radius its radiation drains the shields, then the hull,
+--- harder the closer, and near `inner` nothing lasts long. It is what stops
+--- a course straight at the star from being a short cut.
+---@class StarHazard
+local StarHazard = {
+    warnTimer = 0,
+    ---@type number how hard it is burning now, 0..1 (the HUD may read it)
+    heat = 0,
+}
+
+--- Where the star is and how big. Its size is its transform's scale
+--- (UniverseManager sets the radius there); a body, if it has one, may
+--- not carry it.
+---@param star Entity
+---@return Position|nil, number
+local function placeOf(star)
+    local t = star:get(PhysicsComponents.Transform)
+    if t and t:getScale() > 0 then return t:getPos(), t:getScale() end
+    local rbCmp = star:get(PhysicsComponents.RigidBody)
+    local body = rbCmp and rbCmp:getRigidBody()
+    if body then return body:getPos(), body:getBoundingRadius() end
+    return nil, 0
+end
+
+--- How hard the star burns at `pos`: 0 outside the hazard, 1 at `inner`.
+---@param game Meridian
+---@param pos Position|nil
+---@return number heat
+---@return number radii how far from the star's centre, in its radii
+function StarHazard.heatAt(game, pos)
+    local star = game.starEntity
+    if not (star and star:isValid() and pos) then return 0, math.huge end
+    local c, radius = placeOf(star)
+    if not c or radius <= 0 then return 0, math.huge end
+    local cfg = Config.game.starHazard
+    local dx, dy, dz = pos.x - c.x, pos.y - c.y, pos.z - c.z
+    local radii = math.sqrt(dx * dx + dy * dy + dz * dz) / radius
+    if radii >= cfg.outer then return 0, radii end
+    local t = (cfg.outer - radii) / math.max(1e-6, cfg.outer - cfg.inner)
+    return math.min(1, t) ^ 2, radii
+end
+
+--- Each frame in flight: burn the player's ship while it is too close.
+---@param game Meridian
+---@param dt number
+function StarHazard:update(game, dt)
+    self.heat = 0
+    if game.docked or game.jump or game.playerDead or game.debugGod then return end
+    local ship = game.playerShip
+    if not (ship and ship:isValid()) then return end
+    local heat, radii = StarHazard.heatAt(game, game:shipPosition())
+    self.heat = heat
+    if heat <= 0 then
+        self.warnTimer = 0
+        return
+    end
+    local cfg = Config.game.starHazard
+
+    -- The shields take it first; what gets through burns the hull
+    local defense = ship:get(ConstructComponents.Defense)
+    local health = ship:get(CoreComponents.Health)
+    local shield = defense and defense:getCurrentShield() or 0
+    if defense and shield > 0 then
+        local drain = cfg.shieldDrain * defense:getMaxShield() * heat * dt
+        defense:setCurrentShield(math.max(0, shield - drain))
+    elseif health then
+        local burn = cfg.hullBurn * health:getMaxHealth() * heat * dt
+        health:setCurrentHealth(math.max(0, health:getCurrentHealth() - burn))
+    end
+
+    self.warnTimer = self.warnTimer - dt
+    if self.warnTimer <= 0 then
+        self.warnTimer = 4.0
+        local critical = shield <= 0
+        game:notify(string.format("%s: %s. Turn away from the star (%.1f radii).",
+            critical and "Stellar radiation: the hull is burning" or "Stellar radiation",
+            critical and "it will not last long this close" or "the shields are soaking it up",
+            radii), critical and { 1.0, 0.28, 0.25 } or { 1.0, 0.7, 0.3 })
+        ShipVoice.play(critical and "radiation_critical" or "radiation_high")
+    end
+end
+
+return StarHazard

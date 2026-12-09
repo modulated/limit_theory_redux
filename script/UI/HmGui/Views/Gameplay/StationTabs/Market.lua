@@ -238,19 +238,11 @@ function StationTabs.market(station, W, H)
     local cfg = Config.game.market
     local owned = PlayerStations.isOwnedKey(key)
 
-    -- Everything traded here, and what the player holds that is not
+    -- Everything traded here (what the market here doesn't trade isn't listed)
     local rows, seen = {}, {}
     for _, row in ipairs(MarketSystem:listing(station)) do
         seen[row.item.id] = true
         rows[#rows + 1] = { item = row.item, bid = row.bid, ask = row.ask, last = row.last }
-    end
-    for _, src in ipairs({ store, hold }) do
-        for _, r in ipairs(src and src:list() or {}) do
-            if not seen[r.item.id] then
-                seen[r.item.id] = true
-                rows[#rows + 1] = { item = r.item, scrap = true }
-            end
-        end
     end
     st.kinds = st.kinds or {}       -- kind id -> true when switched off
     st.collapsed = st.collapsed or {} -- section -> true when folded
@@ -344,10 +336,9 @@ function StationTabs.market(station, W, H)
         else
             local row = line
             local _, click = StationFrame.row(ROW_H, st.itemId == row.item.id, 16, 10)
-            StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item,
-                row.scrap and "not traded here: scrap only" or row.section, 22)
+            StationFrame.itemTwoLine(browseW - 32 - 100 - 10, row.item, row.section, 22)
             local label = row.ask and ("ask " .. grouped(row.ask)) or (row.bid and ("bid " .. grouped(row.bid)) or "-")
-            cell(100, label, F.MONO, 13, row.scrap and C.DIM or C.CYAN, RIGHT)
+            cell(100, label, F.MONO, 13, C.CYAN, RIGHT)
             StationFrame.endRow()
             if click and st.itemId ~= row.item.id then st.itemId, st.price = row.item.id, nil end
         end
@@ -367,8 +358,15 @@ function StationTabs.market(station, W, H)
     Gui:setSpacing(px(16))
     local about = item and ItemTiers.describe(item)
     local description = about and about.description ~= "" and about.description or nil
-    local cardH = description and 240 or 210
+    -- What it is: its attributes (a fitting's stats, as the refit screen
+    -- lists them), its ability, and where it comes from
+    local stats = about and about.stats or {}
+    local STAT_COLS, STAT_H = 3, 22
+    local statRows = math.min(6, math.ceil(#stats / STAT_COLS))
+    local attrH = about and (40 + statRows * STAT_H + (about.ability and STAT_H or 0)) or 0
+    local cardH = (description and 240 or 210) + attrH
     StationFrame.panel(midW, cardH)
+    Gui:beginVerticalContainer()
     Gui:beginHorizontalContainer()
     Gui:setPadding(px(24), px(20))
     Gui:setSpacing(px(24))
@@ -435,6 +433,45 @@ function StationTabs.market(station, W, H)
         Gui:endContainer()
     end
     Gui:endContainer()
+    Gui:endContainer()
+    if about then
+        rule()
+        local colW = math.floor((midW - 48 - (STAT_COLS - 1) * 24) / STAT_COLS)
+        Gui:beginVerticalContainer()
+        Gui:setPadding(px(24), px(10))
+        Gui:setSpacing(px(2))
+        Gui:beginHorizontalContainer()
+        Gui:setSpacing(px(16))
+        txt(about.badge, F.BODY_SEMI, 12, C.DIM)
+        txt(about.origin, F.BODY, 12, C.DIM)
+        Gui:endContainer()
+        if #stats == 0 then
+            txt("A trade good: no attributes of its own.", F.BODY, 13, C.SUB)
+        end
+        for r = 0, statRows - 1 do
+            Gui:beginHorizontalContainer()
+            Gui:setFixedHeight(px(STAT_H))
+            Gui:setSpacing(px(24))
+            for k = 1, STAT_COLS do
+                local stat = stats[r * STAT_COLS + k]
+                Gui:beginStackContainer()
+                Gui:setFixedWidth(px(colW))
+                if stat then
+                    txt(clip(stat.label, 22), F.BODY, 13, C.DIM)
+                    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+                    local tone = stat.tone == "good" and C.GREEN or (stat.tone == "warn" and C.RED or C.TEXT)
+                    txt(clip(tostring(stat.value), 16), F.MONO, 13, tone)
+                    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+                end
+                Gui:endContainer()
+            end
+            Gui:endContainer()
+        end
+        if about.ability then
+            txt(about.ability, F.BODY_SEMI, 13, C.VIOLET)
+        end
+        Gui:endContainer()
+    end
     Gui:endContainer()
     StationFrame.endPanel()
 

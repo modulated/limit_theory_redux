@@ -23,6 +23,37 @@ pub enum SfxKind {
     WeaponMissile,
     WarpCharge,
     WarpEngage,
+    SonarPing,
+}
+
+/// The sonar ping's tone (Hz) `t` seconds in: it starts a little high and
+/// settles, as a struck transducer does.
+const PING_HZ: f32 = 1215.0;
+const PING_GLIDE: f32 = 70.0;
+const PING_GLIDE_RATE: f32 = 9.0;
+
+/// The ping's phase (cycles) `t` seconds in: the integral of its glide,
+/// worked out directly so the echoes can be the same voice later.
+#[inline]
+fn ping_phase(t: f32, ratio: f32) -> f32 {
+    let glide = PING_GLIDE * (1.0 - (-PING_GLIDE_RATE * t).exp()) / PING_GLIDE_RATE;
+    ratio * ((PING_HZ + PING_GLIDE) * t - glide)
+}
+
+/// One ping `t` seconds after it sounded (nothing before), `dull` 0 (bright)
+/// to 1 (only the fundamental): the tone, a faint detuned twin beating
+/// against it, and an inharmonic overtone that gives it its metal.
+#[inline]
+fn ping_voice(t: f32, dull: f32) -> f32 {
+    if t < 0.0 {
+        return 0.0;
+    }
+    let attack = (t / 0.0025).min(1.0);
+    let body = (ping_phase(t, 1.0) * TAU).sin() * (-t * 2.1).exp();
+    let twin = (ping_phase(t, 1.0035) * TAU).sin() * (-t * 2.4).exp() * 0.35;
+    let metal = (ping_phase(t, 2.76) * TAU).sin() * (-t * 7.5).exp() * 0.22 * (1.0 - dull);
+    let edge = (ping_phase(t, 5.40) * TAU).sin() * (-t * 22.0).exp() * 0.10 * (1.0 - dull);
+    (body + twin + metal + edge) * attack
 }
 
 impl SfxKind {
@@ -43,6 +74,7 @@ impl SfxKind {
             "weapon_missile" => Some(Self::WeaponMissile),
             "warp_charge" => Some(Self::WarpCharge),
             "warp_engage" => Some(Self::WarpEngage),
+            "sonar_ping" => Some(Self::SonarPing),
             _ => None,
         }
     }
@@ -64,6 +96,7 @@ impl SfxKind {
             Self::WeaponMissile => 0.64,
             Self::WarpCharge => 0.50,
             Self::WarpEngage => 1.30,
+            Self::SonarPing => 3.20,
         }
     }
 
@@ -80,6 +113,7 @@ impl SfxKind {
             Self::ShieldHit | Self::HullHit | Self::PlayerHitRumble => (1.75, 0.24, 4.2, 1.30),
             Self::Explosion | Self::ExplosionLarge => (1.85, 0.24, 4.5, 1.35),
             Self::WarpCharge | Self::WarpEngage => (1.38, 0.32, 3.2, 1.18),
+            Self::SonarPing => (1.05, 0.55, 2.0, 1.0),
         }
     }
 }
@@ -431,6 +465,42 @@ impl ProceduralSfxSound {
                 let chord = (self.phase_a * TAU).sin() * 0.55 + (self.phase_b * TAU).sin() * 0.52;
                 (chord + self.lp_state * 0.78) * env * 0.24
             }
+            SfxKind::SonarPing => {
+                // Sonar ping: the struck tone ringing out, a soft low thump
+                // under its start, a breath of watery hiss round it, and two
+                // returns (duller and quieter each time, off to either side)
+                let tail = (1.0 - ((norm - 0.85) / 0.15).clamp(0.0, 1.0)).powi(2);
+                let ping = ping_voice(t, 0.0);
+                let echo1 = ping_voice(t - 0.42, 0.55) * 0.34;
+                let echo2 = ping_voice(t - 0.97, 0.85) * 0.15;
+
+                // The thump: a short 95 Hz body as the transducer fires
+                self.phase_a = (self.phase_a + 95.0 * dt_f) % 1.0;
+                let thump =
+                    (self.phase_a * TAU).sin() * (-t * 38.0).exp() * (t / 0.002).min(1.0) * 0.30;
+
+                // The hiss: noise through two low-passes (a band round the
+                // tone), swelling with the ping and the first return
+                let nl = self.white();
+                let nr = self.white_r();
+                let a_hi = (dt_f * 2600.0 * TAU).min(0.85);
+                let a_lo = (dt_f * 700.0 * TAU).min(0.85);
+                self.lp_state += (nl - self.lp_state) * a_hi;
+                self.lp_state2 += (nl - self.lp_state2) * a_lo;
+                self.lp_state_r += (nr - self.lp_state_r) * a_hi;
+                self.lp_state2_r += (nr - self.lp_state2_r) * a_lo;
+                let hiss_env = (-t * 3.0).exp() * 0.06
+                    + (-(t - 0.42).max(0.0) * 4.0).exp()
+                        * 0.025
+                        * if t >= 0.42 { 1.0 } else { 0.0 };
+                let hiss_l = (self.lp_state - self.lp_state2) * hiss_env;
+                let hiss_r = (self.lp_state_r - self.lp_state2_r) * hiss_env;
+
+                let centre = ping * 0.42 + thump;
+                let left = (centre + echo1 * 0.42 * 1.25 + echo2 * 0.42 * 0.75 + hiss_l) * tail;
+                let right = (centre + echo1 * 0.42 * 0.75 + echo2 * 0.42 * 1.25 + hiss_r) * tail;
+                return self.apply_bus(left, right, dt_f);
+            }
             SfxKind::WarpEngage => {
                 // Cinematic warp engagement: deep resonant sub-drop + subtle stereo air
                 let tail_fade = (1.0 - ((norm - 0.72) / 0.28).clamp(0.0, 1.0)).powi(2);
@@ -491,6 +561,7 @@ mod tests {
             "weapon_missile",
             "warp_charge",
             "warp_engage",
+            "sonar_ping",
         ] {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);

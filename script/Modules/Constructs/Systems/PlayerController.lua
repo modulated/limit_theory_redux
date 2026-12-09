@@ -189,18 +189,18 @@ function PlayerController:setMode(mode)
     newController:enable()
     CameraManager:setActiveCamera(modeToCamera[mode])
 
-    -- Manage cursor and ship visibility based on mode
+    -- Manage cursor and ship visibility based on mode. A destroyed ship
+    -- stays hidden whatever the camera does (the death view orbits where
+    -- it was).
     local renderCmp = self.ship:get(RenderComp)
     if mode == Enums.CameraMode.FirstPerson then
         CursorManager:locked()
-        if renderCmp then renderCmp:setVisible(false) end
     elseif mode == Enums.CameraMode.Chase then
-        CursorManager:confined()
-        if renderCmp then renderCmp:setVisible(true) end
+        CursorManager:flying()
     else
         CursorManager:free()
-        if renderCmp then renderCmp:setVisible(true) end
     end
+    if renderCmp then renderCmp:setVisible(mode ~= Enums.CameraMode.FirstPerson and not self.dead) end
 
     if mode ~= prevMode then
         Log.Info("Camera mode: %s", Enums.CameraModeNames[mode])
@@ -324,7 +324,7 @@ function PlayerController:update(dt)
         if self.mode == Enums.CameraMode.FirstPerson then
             CursorManager:locked()
         elseif self.mode == Enums.CameraMode.Chase then
-            CursorManager:confined()
+            CursorManager:flying()
         end
     end
 
@@ -373,7 +373,7 @@ function PlayerController:setShip(shipEntity)
     -- a ship rebuilt while the player looked out of it (a swap, a dock)
     -- was drawn round the camera
     local renderCmp = shipEntity and shipEntity:get(RenderComp)
-    if renderCmp then renderCmp:setVisible(self.mode ~= Enums.CameraMode.FirstPerson) end
+    if renderCmp then renderCmp:setVisible(self.mode ~= Enums.CameraMode.FirstPerson and not self.dead) end
 end
 
 --- Point the orbit camera at something other than the ship (a scenario's

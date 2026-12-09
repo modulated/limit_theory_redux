@@ -19,6 +19,9 @@ local UIMouse = {
     overPanel = false,
     ---@type boolean a panel has claimed the mouse in the frame being drawn
     pending = false,
+    ---@type boolean the cursor is over a marker in the view (UI/InteractMarkers):
+    ---its right click opens the marker's menu, not free look
+    overMarker = false,
 }
 
 --- Before the in-game panels draw.

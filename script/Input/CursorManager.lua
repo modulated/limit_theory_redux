@@ -13,6 +13,14 @@
 ---             passing behind the pointer, and settles back when done
 ---   target    steering in flight: a crosshair
 ---   text      over an editable text field: an I-beam
+---   blank     hidden (flying, first person): a clear image
+---
+--- Hidden is a look, not the window's cursor switched off: switching the
+--- system cursor off and on again with a custom cursor set left it hidden
+--- on Windows (Space in flight and the pause menu showed nothing). So
+--- while the game's cursors are in use the window's cursor stays on, and
+--- `update` re-asserts that every frame (code that sets Input visibility
+--- directly can't leave it off).
 ---
 --- Code asks for a look with `want` (each frame it applies); busy comes
 --- from `update`'s caller. GameState.ui.cursorStyle System uses the
@@ -38,6 +46,7 @@ local STRIPS = {
     busy = { "meridian_busy", 32, 4, 3 },
     target = { "meridian_target", 1, 16, 16 },
     text = { "meridian_text", 1, 16, 16 },
+    blank = { "meridian_blank", 1, 0, 0 },
 }
 
 -- The system cursor for each look
@@ -62,10 +71,10 @@ local turn = 0      -- how far round the orbit the moon is, 0 (at rest) to 1
 ---@param visible boolean
 ---@param grabMode integer CursorGrabMode value
 function CursorManager:set(visible, grabMode)
-    if visible ~= currentVisible then
-        Input:setCursorVisible(visible)
-        currentVisible = visible
-    end
+    -- With the game's cursors, hidden is the clear image (`update`); with
+    -- the system's, the window's cursor goes off
+    currentVisible = visible
+    Input:setCursorVisible(visible or self:usesOwnCursors())
     if grabMode ~= currentGrabMode then
         GameState.render.gameWindow:cursor():setGrabMode(grabMode)
         currentGrabMode = grabMode
@@ -82,6 +91,13 @@ function CursorManager:confined()
     self:set(true, CursorGrabMode.Confined)
 end
 
+--- Convenience: flying cursor (hidden, confined to window). The chase
+--- camera steers by the mouse's movement and needs no pointer on screen;
+--- confined rather than locked, so the movement reads as it always has.
+function CursorManager:flying()
+    self:set(false, CursorGrabMode.Confined)
+end
+
 --- Convenience: locked cursor (hidden, locked for FPS-style input)
 function CursorManager:locked()
     self:set(false, CursorGrabMode.Locked)
@@ -95,6 +111,12 @@ end
 ---@return integer
 function CursorManager:getGrabMode()
     return currentGrabMode
+end
+
+--- Whether the game's own cursor images are in use (not the system's).
+---@return boolean
+function CursorManager:usesOwnCursors()
+    return images ~= nil and GameState.ui.cursorStyle ~= Enums.CursorStyles.System
 end
 
 --- Load the game's cursors (once the window is up).
@@ -176,7 +198,11 @@ function CursorManager:update(dt, busy)
     end
 
     local cursor = Window:cursor()
-    if GameState.ui.cursorStyle == Enums.CursorStyles.System or not images then
+    -- This manager owns visibility: whatever set it straight on Input
+    -- since (a pause, a camera) is put back to what it last asked for
+    local own = self:usesOwnCursors()
+    Input:setCursorVisible(currentVisible or own)
+    if not own or not images then
         cursor:setImage(-1)
         cursor:setIcon(SYSTEM_ICON[look])
         return
@@ -184,7 +210,9 @@ function CursorManager:update(dt, busy)
 
     local ids = images[Window:scaleFactor() >= 1.5 and 64 or 32]
     local image
-    if turn > 0 or (busy and orbitIn >= 1) then
+    if not currentVisible and not busy then
+        image = ids.blank
+    elseif turn > 0 or (busy and orbitIn >= 1) then
         image = ids.busy + math.min(31, math.floor(turn * 32))
     elseif orbitIn > 0 then
         image = ids.orbitIn + math.min(3, math.floor(orbitIn * 4))

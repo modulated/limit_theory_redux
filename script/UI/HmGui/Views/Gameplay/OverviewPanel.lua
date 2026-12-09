@@ -85,7 +85,9 @@ local function now()
     return clock:getElapsed()
 end
 
---- The open context menu: { entry, x, y } (screen pixels), or nil.
+--- The open context menu: { entry, x, y (screen pixels), fresh }, or nil.
+--- `fresh` the frame it was opened from the world's markers (InteractMarkers),
+--- whose right click must not also count as a click outside it.
 local menu = nil
 --- The last left click, for spotting a double click.
 local lastClick = { entity = nil, time = -1 }
@@ -191,6 +193,16 @@ local function actionsFor(entry)
 
     -- Rocks: the mining laser's target (a field is a place, not a rock)
     if entry.category == "asteroid" and not entry.asteroidField then
+        if game:miningMount() then
+            if game.miningJob then
+                add("Stop mining", function() game:stopMining("Mining stopped.") end)
+            else
+                add("Mine", function()
+                    game:targetRock(entry.entity, entry.name)
+                    game:toggleMining()
+                end, game:rockInfoFor(entry.entity) ~= nil)
+            end
+        end
         if game:isTarget(entry.entity) then
             add("Clear target", function() game:releaseTarget(entry.entity) end)
         else
@@ -200,10 +212,59 @@ local function actionsFor(entry)
 
     -- Salvage hulks: the Salvager Beam's target
     if entry.salvageHulk then
+        if game:salvageMount() then
+            if game.salvageJob then
+                add("Stop salvaging", function() game:stopSalvage("Salvaging stopped.") end)
+            else
+                add("Salvage", function()
+                    game:targetSalvage(entry.entity, entry.name)
+                    game:toggleSalvage()
+                end)
+            end
+        end
         if game:isTarget(entry.entity) then
             add("Clear target", function() game:releaseTarget(entry.entity) end)
         else
             add("Target for salvaging", function() game:targetSalvage(entry.entity, entry.name) end)
+        end
+    end
+
+    -- A cargo cache opens as the ship holds close to it; a loot canister is
+    -- drawn in by the tractor once the ship is near
+    if entry.salvageCache then
+        local reach = require("Shared.Data.ExplorationData").salvage().cacheScanRange
+        add("Open (fly in close)", function() game:approach(entry.entity, entry.name, reach * 0.5) end)
+    elseif entry.lootCanister then
+        add("Collect (fly in close)", function()
+            game:approach(entry.entity, entry.name, Config.game.loot.tractorRange * 0.5)
+        end)
+    end
+
+    -- A gas cloud is scooped, a radiation zone collected, from inside it
+    local zone = entry.resourceZone
+    if zone then
+        local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
+        local gas = zone.kind == "gas"
+        local inside = (gas and ResourceZones:activeGasZone(game:shipPosition())
+            or (not gas and ResourceZones:activeRadiationZone(game:shipPosition()))) == zone
+        local tool = gas and "scoop" or "collector"
+        local running = gas and game.scoopJob or (not gas and game.collectorJob)
+        if game:toolMountOfKind(tool) then
+            local name = gas and "Gas Scoop" or "Radiation Collector"
+            if running then
+                add("Stop " .. name, function()
+                    if gas then game:toggleScoop() else game:toggleCollector() end
+                end)
+            elseif inside then
+                add("Start " .. name, function()
+                    if gas then game:toggleScoop() else game:toggleCollector() end
+                end)
+            end
+        end
+        if not inside then
+            add(gas and "Fly into the cloud" or "Fly into the zone", function()
+                game:approach(entry.entity, entry.name, zone.radius * 0.5)
+            end)
         end
     end
 
@@ -572,6 +633,35 @@ drawBrief = function()
     Gui:endContainer()
 end
 
+--- Open the context menu for an entry at a place on the screen (the
+--- world's markers' right click: InteractMarkers).
+---@param entry OverviewEntry
+---@param x number screen pixels
+---@param y number
+function OverviewPanel.openMenu(entry, x, y)
+    menu = { entry = entry, x = x + 4, y = y + 4, fresh = true }
+end
+
+--- Whether the context menu is open.
+---@return boolean
+function OverviewPanel.menuOpen()
+    return menu ~= nil
+end
+
+--- The menu alone, with the panel shrunk: drawn over everything, closed by
+--- a click outside it.
+local function drawLooseMenu()
+    if not menu then return end
+    local overMenu = drawMenu(hudScale())
+    if overMenu then UIMouse.claim() end
+    local mouse = Input:mouse()
+    if menu and menu.fresh then
+        menu.fresh = nil
+    elseif menu and not overMenu and (mouse:isPressed(MouseControl.Left) or mouse:isPressed(MouseControl.Right)) then
+        menu = nil
+    end
+end
+
 --- Close the context menu (Escape). Returns whether one was open.
 ---@return boolean
 function OverviewPanel.closeMenu()
@@ -588,9 +678,10 @@ function OverviewPanel.render()
         return
     end
     if not game:overviewShowing() then
-        -- In brief: the nearest few, nothing to click
-        menu = nil
+        -- In brief: the nearest few, nothing to click (a menu opened from
+        -- the world's markers still shows)
         drawBrief()
+        drawLooseMenu()
         return
     end
 
@@ -694,7 +785,9 @@ function OverviewPanel.render()
     -- Clicks: a press outside an open menu closes it; on a row it selects,
     -- doubles to approach, or opens the menu there
     local mouse = Input:mouse()
-    if menu and not overMenu and (mouse:isPressed(MouseControl.Left) or mouse:isPressed(MouseControl.Right)) then
+    if menu and menu.fresh then
+        menu.fresh = nil
+    elseif menu and not overMenu and (mouse:isPressed(MouseControl.Left) or mouse:isPressed(MouseControl.Right)) then
         menu = nil
     end
     if clickedEntry and not overMenu then

@@ -703,6 +703,9 @@ function Meridian:drawRadialGuides(w, h, font)
     local aspect = w / h
     local cx, cy = w / 2, h / 2
     local R = h * 0.15
+    -- How far inside the window's edge the sensor HUD still brackets the
+    -- target (its ON_SCREEN_MARGIN, 1080p pixels)
+    local BRACKET_MARGIN = 20 * h / 1080
 
     DrawEx.Ring(cx, cy, R, { r = 0.7, g = 0.85, b = 1.0, a = 0.10 }, false)
     for _, it in ipairs(items) do
@@ -716,11 +719,16 @@ function Meridian:drawRadialGuides(w, h, font)
             local sx = rx * rt.x + ry * rt.y + rz * rt.z
             local sy = rx * up.x + ry * up.y + rz * up.z
             local dx, dy, onAxis
+            local bracketed = false
             if depth > 0 then
                 -- Where it is on screen, from the centre
                 dx = sx / (depth * tanHalf * aspect) * cx
                 dy = -sy / (depth * tanHalf) * cy
                 onAxis = math.sqrt(dx * dx + dy * dy)
+                -- The active target on screen is in the sensor HUD's
+                -- brackets already: no guide to it as well
+                bracketed = it.entity == self.target
+                    and math.abs(dx) < cx - BRACKET_MARGIN and math.abs(dy) < cy - BRACKET_MARGIN
             else
                 -- Behind: the way round
                 dx, dy = sx, -sy
@@ -731,15 +739,14 @@ function Meridian:drawRadialGuides(w, h, font)
             dx, dy = dx / len, dy / len
             -- On it (near the crosshair): the guide fades away
             local fade = math.min(1, math.max(0, (onAxis - R * 0.5) / (R * 0.6)))
-            if fade > 0.02 then
+            if fade > 0.02 and not bracketed then
                 local c = it.color
                 local col = { r = c.r, g = c.g, b = c.b, a = c.a * fade }
                 local s = 9 * it.size
                 local ex, ey = cx + dx * R, cy + dy * R
                 local nx, ny = -dy, dx
-                -- A chevron pointing out, a short tick inside it
+                -- A triangle pointing out
                 DrawEx.Tri(ex + dx * s * 1.6, ey + dy * s * 1.6, ex + nx * s, ey + ny * s, ex - nx * s, ey - ny * s, col)
-                DrawEx.Line(cx + dx * (R - 10), cy + dy * (R - 10), ex, ey, { r = c.r, g = c.g, b = c.b, a = 0.5 * fade }, false)
                 local d = math.sqrt((p.x - here.x) ^ 2 + (p.y - here.y) ^ 2 + (p.z - here.z) ^ 2)
                 local text = string.format("%s  %s", it.label, UniverseScaleConfig:formatDistance(d))
                 -- Beside the chevron, on its outer side
@@ -869,7 +876,7 @@ function Meridian:drawNavigation(dt)
             table.insert(lines, { text = "F: dock", color = { 0.6, 0.9, 1.0 } })
         end
         if self.driveJump and self.galaxy then
-            table.insert(lines, { text = string.format("JUMP DRIVE  ·  %s in %ds  ·  J on the galaxy map cancels",
+            table.insert(lines, { text = string.format("Jump drive  ·  %s in %ds  ·  J on the galaxy map cancels",
                 self.galaxy.systems[self.driveJump.to].name, math.ceil(self.driveJump.time)), color = { 0.6, 0.9, 1.0 } })
         end
         -- Mining: the laser's cycle, or what is in reach of it
@@ -914,7 +921,7 @@ function Meridian:drawNavigation(dt)
     if self.cloak and self:isTravelGame() then
         local cfg = Config.game.cloak
         if self.cloak.active then
-            table.insert(lines, { text = string.format("CLOAKED  %.0fs  ·  X: decloak", self.cloak.charge),
+            table.insert(lines, { text = string.format("Cloaked  %.0fs  ·  X: decloak", self.cloak.charge),
                 color = { 0.7, 0.7, 1.0 } })
         elseif self.cloak.charge < cfg.maxCharge then
             table.insert(lines, { text = string.format("Cloak charging %d%%", math.floor(100 * self.cloak.charge / cfg.maxCharge)),
@@ -955,7 +962,7 @@ function Meridian:drawNavigation(dt)
     if self.gateSpool then
         local sp = self.gateSpool
         table.insert(lines, {
-            text = string.format("ENTERING GATE  |  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
+            text = string.format("Entering gate  |  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
             color = { 0.75, 0.92, 1.0 },
         })
     end
@@ -990,14 +997,16 @@ function Meridian:drawNavigation(dt)
     --   3. Bottom status lines: anchored cleanly above the compact radar / weapon console
     local hudScale = math.max(0.7, math.min(1.3, h / 1080)) * GameState.ui.hudScale
     local weaponBar = self.playerBattery and self.playerBattery.mountIds and #self.playerBattery.mountIds > 0
-    local lineStep = math.floor(19 * hudScale)
+    local lineSize = math.floor(16 * hudScale + 0.5) -- big enough to read at a glance
+    local lineStep = math.floor(23 * hudScale)
     local notifStep = math.floor(20 * hudScale)
-    local hasLiveRadar = not (self.scenario and self.scenario.hud)
-    local radarClearTop = hasLiveRadar and (h - 285 * hudScale)
-        or (h - (24 + 54 + 12 + (weaponBar and 64 or 0)) * hudScale)
+    -- The game's sensor HUD is up unless the scenario brings its own
+    local liveSensorHud = not (self.scenario and self.scenario.hud)
+    -- (No radar any more: the lines sit over the action bar and the weapons)
+    local radarClearTop = h - (24 + 54 + 12 + (weaponBar and 64 or 0)) * hudScale
 
-    -- RadialFlightHud occupies the centre up to h*0.5 + (148 + 34)*hudScale
-    local radialBottom = h * 0.5 + 182 * hudScale
+    -- RadialFlightHud occupies the centre down to its speed readout
+    local radialBottom = require("UI.HmGui.Components.Hud.RadialFlightHud").bottomY(h, hudScale)
     local notifMinTop = radialBottom + 8 * hudScale
     local bottom = radarClearTop
 
@@ -1007,7 +1016,7 @@ function Meridian:drawNavigation(dt)
     local top = bottom - maxStatusLines * lineStep
     for i = 1, maxStatusLines do
         local line = lines[statusStart + i - 1]
-        DrawEx.TextAlpha(font, line.text, 13, 0, top + (i - 1) * lineStep, w, lineStep - 2,
+        DrawEx.TextAlpha(font, line.text, lineSize, 0, top + (i - 1) * lineStep, w, lineStep - 2,
             line.color[1], line.color[2], line.color[3], 0.88 * (line.alpha or 1), 0.5, 0.5)
     end
 
@@ -1075,13 +1084,17 @@ function Meridian:drawNavigation(dt)
     end
 
     -- Legacy signature markers only when live SensorHud is not drawing crisp vector icons
-    if self:isTravelGame() and not self.docked and not hasLiveRadar then
+    if self:isTravelGame() and not self.docked and not liveSensorHud then
         self:drawIonTrails(w, h)
         self:drawSignatureMarkers(w, h, font)
     end
     -- What is being hunted: guides round the reticle pointing the way
     if self:isTravelGame() and not self.docked and not self.playerDead then
         self:drawRadialGuides(w, h, font)
+        -- What can be worked, opened or collected: square markers in the view
+        require("UI.InteractMarkers").draw(self, w, h, font)
+    else
+        require("Input.UIMouse").overMarker = false
     end
 
     -- Credits, the hold and the standings are in their windows (I, U, Y);

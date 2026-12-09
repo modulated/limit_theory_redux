@@ -286,6 +286,7 @@ function ProjectileSystem:update(state, dt)
             component._rpgResolved = true
             component._rpgHit = hit
             component._rpgMult = mult
+            require("HitProbe").roll(component, hit, TurretHitModel.hitChance(component.sourceShip, component.targetEntity, component.range, 0.90, profile))
         end
         if component._rpgHit and not component.guidance and component.targetBody and component.targetBody.getPos then
             local tPos = component.targetBody:getPos()
@@ -412,6 +413,9 @@ function ProjectileSystem:update(state, dt)
                 if hullDamage > 0 then
                     self:applyDamage(component, impactHealth, hullDamage)
                 end
+                require("HitProbe").damage(component, totalDamage, hullDamage, absorbed,
+                    defense and defense:getCurrentShield(), defense and defense:getShieldRegen(),
+                    impactHealth:getCurrentHealth())
                 -- Who hit what, and whether this was the killing blow (CombatLog)
                 if wasAlive and state.reportDamage then
                     state:reportDamage(bestHitEntity, totalDamage, hullDamage, impactHealth:isDestroyed(),
@@ -432,6 +436,7 @@ function ProjectileSystem:update(state, dt)
                 end
                 targetDestroyed = impactHealth:isDestroyed() or targetDestroyed
             end
+            require("HitProbe").done(component, "HIT", bestHitEntity)
             if not self:beginDissipation(projectile) then
                 state:removeProjectile(index)
             end
@@ -440,6 +445,7 @@ function ProjectileSystem:update(state, dt)
 
         component.remainingLifetime = component.remainingLifetime - dt
         if component.remainingLifetime <= 0 then
+            require("HitProbe").done(component, "EXPIRED", nil)
             if not self:beginDissipation(projectile) then
                 state:removeProjectile(index)
             end

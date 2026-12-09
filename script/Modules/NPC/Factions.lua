@@ -152,12 +152,27 @@ end
 ---@return string
 function Factions.shipLabel(faction, roleLabel)
     local polity = Factions.polity(faction)
-    if not polity then return roleLabel end
+    if not polity then
+        -- The merchants' guild's ships (traders, miners, workers, their
+        -- mercenaries) carry its name; anything else just its role
+        local guild = Factions.polities().guild
+        if faction == Factions.Trader and guild and guild.short then
+            return guild.short .. " " .. Factions.titleCase(roleLabel)
+        end
+        return Factions.titleCase(roleLabel)
+    end
     if polity.kind == Factions.Security then
-        return polity.short .. " " .. (polity.trooper or roleLabel)
+        return polity.short .. " " .. Factions.titleCase(polity.trooper or roleLabel)
     end
     local rest = roleLabel:lower():gsub("^pirate%s*", "")
-    return polity.short .. " " .. (rest ~= "" and rest or "raider")
+    return polity.short .. " " .. Factions.titleCase(rest ~= "" and rest or "raider")
+end
+
+--- Every word capitalised: "pirate scout" -> "Pirate Scout".
+---@param text string
+---@return string
+function Factions.titleCase(text)
+    return (text:gsub("(%a)([%w']*)", function(first, rest) return first:upper() .. rest end))
 end
 
 return Factions
