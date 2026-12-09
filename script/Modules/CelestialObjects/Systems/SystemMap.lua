@@ -725,7 +725,7 @@ function SystemMap:draw(state, x, y, sx, sy)
     local cx, cy = x + hx, y + hy
 
     -- Background (use SimpleRect — DrawEx.Rect uses additive blend which can't darken)
-    DrawEx.SimpleRect(x, y, sx, sy, Color(0.016, 0.024, 0.04, 0.97))
+    DrawEx.SimpleRect(x, y, sx, sy, Color(0.016, 0.024, 0.04, 1.0))
 
     -- (Title, controls: MapFrame, drawn over the map by the game state)
     local labels = MapLabels.begin()

@@ -287,9 +287,9 @@ function StationTabs.market(station, W, H)
     Gui:setPaddingEx(0, 0, 0, px(12))
     local pick = StationFrame.filters(MARKET_FILTERS, st.filter)
     if pick then st.filter = pick end
+    StationFrame.gap(32, 1)
     -- The kinds of goods, each switched on or off
     Gui:beginHorizontalContainer()
-    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
     Gui:setSpacing(px(6))
     for _, k in ipairs(MARKET_KINDS) do
         if button(k.label, { kind = not st.kinds[k.id] and "on" or nil, height = 28, size = 12, pad = 10 }) then
@@ -427,7 +427,7 @@ function StationTabs.market(station, W, H)
     end
     Gui:endContainer()
 
-    local viewH = math.max(140, H - 530)
+    local viewH = math.max(140, math.min(300, H - 530))
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(tradeW), px(viewH))
     Gui:setSpacing(px(6))

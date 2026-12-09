@@ -15,6 +15,7 @@ local BAR_HEIGHT = 64
 local TEAL = { 0.25, 0.82, 0.75 }
 local TEXT = { 0.89, 0.91, 0.93 }
 local DIM = { 0.55, 0.58, 0.62 }
+local SUB_KEY = { 0.76, 0.79, 0.82 }
 
 --- The maps in M's order: tab name and each map's own controls.
 local MAPS = {
@@ -136,12 +137,18 @@ function MapFrame.draw(mode, mapCount, x, y, w, h)
     end
 
     -- Right: how to leave
-    local hint = "switch map   Esc  close"
-    local hw = width(FONT, 12, hint)
-    local rx = x + w - 44 - hw
-    DrawEx.SimpleBorder(1, rx - 30, cy - 9, 20, 18, Color(1, 1, 1, 0.16))
-    text(MONO, "M", 11, rx - 30, cy - 9, 20, 18, DIM, 1, 0.5)
-    text(FONT, hint, 12, rx, cy - 9, hw + 4, 18, DIM)
+    local rx = x + w - 44
+    for i = 2, 1, -1 do
+        local key, what = ({ "M", "Esc" })[i], ({ "switch map", "close" })[i]
+        local ww = width(FONT, 12, what)
+        rx = rx - ww
+        text(FONT, what, 12, rx, cy - 9, ww + 4, 18, DIM)
+        local kw = width(MONO, 11, key) + 12
+        rx = rx - 8 - kw
+        DrawEx.SimpleBorder(1, rx, cy - 10, kw, 20, Color(1, 1, 1, 0.16))
+        text(MONO, key, 11, rx, cy - 10, kw, 20, SUB_KEY, 1, 0.5)
+        rx = rx - 20
+    end
 
     -- Bottom: the map's controls, and why the ship doesn't respond
     text(FONT, map.controls .. "   ·   Ship controls paused: the autopilot keeps flying", 12,

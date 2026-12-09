@@ -18,7 +18,7 @@ local GalaxyMap = {}
 local PICK_RADIUS = 18 -- pixels
 
 local COLORS = {
-    background = Color(0.016, 0.024, 0.04, 0.97),
+    background = Color(0.016, 0.024, 0.04, 1.0),
     link       = Color(1.0, 1.0, 1.0, 0.14),
     routeLink  = Color(0.25, 0.82, 0.75, 0.9),
     system     = { 0.85, 0.88, 0.95 },

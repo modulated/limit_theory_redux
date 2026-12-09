@@ -738,7 +738,7 @@ local function tabStrip(args)
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(TABS_H))
-    Gui:setPadding(px(PAD - 14), 0)
+    Gui:setPaddingEx(px(PAD - 14), 0, px(PAD), 0)
 
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
