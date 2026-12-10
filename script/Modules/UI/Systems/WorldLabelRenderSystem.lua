@@ -3,6 +3,7 @@ local PhysicsComponents   = require("Modules.Physics.Components")
 local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local DrawEx              = require("UI.DrawEx")
+local PoiIcons            = require("UI.PoiIcons")
 
 --- WorldLabelRenderSystem — projects 3D entity labels onto the screen with
 --- icon clearance, priority-based ordering (enemies > NPCs > stations/gates
@@ -10,7 +11,7 @@ local DrawEx              = require("UI.DrawEx")
 ---@class WorldLabelRenderSystem
 local WorldLabelRenderSystem = {}
 
-local FONT_NAME      = "Unageo-Medium"
+local FONT_NAME      = "RobotoMedium"
 local FONT_SIZE      = 12
 local LABEL_HEIGHT   = 16
 local ICON_CLEARANCE = 18  -- horizontal gap from projected entity center (clears ship/marker icons)
@@ -18,6 +19,11 @@ local ICON_KEEP_OUT  = 13  -- half-size of anchor keep-out box so nudged labels 
 local PAD_X          = 5
 local PAD_Y          = 3
 local NUDGE_OFFSETS  = { 0, -18, 18, -36, 36 }
+local ICON_R         = 9   -- a place's icon (UI/PoiIcons), centre to edge, 1080p pixels
+local ICON_UNTIL     = 22  -- no icon once the thing itself is this many pixels across (radius)
+
+--- The places that get an icon over the world (ships have the sensor brackets)
+local ICON_KINDS = { star = true, planet = true, moon = true, station = true, gate = true }
 
 local PRIORITY = {
     enemy     = 50,
@@ -152,6 +158,15 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
                 entry.shownWidth = font:getSize(entry.shownText).z
             end
 
+            -- Its icon, while the thing is too small on screen to read by itself
+            local kind = not entry.npcRecord and (entry.poi or PoiIcons.kindOf(entity)) or nil
+            if kind and not ICON_KINDS[kind] then kind = nil end
+            if kind then
+                local scale = transform:getScale()
+                local size = (scale or 0) / (dot * tanHalfFov) * resY * 0.5
+                if size > ICON_UNTIL * resY / 1080 then kind = nil end
+            end
+
             candidates[#candidates + 1] = {
                 entry = entry,
                 px = px,
@@ -159,6 +174,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
                 dist = dist,
                 priority = entryPriority(entry),
                 width = entry.shownWidth,
+                icon = kind,
             }
         end
 
@@ -186,11 +202,23 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
         end
     end
 
+    -- The icons first, under the text; each keeps text off itself
+    local iconR = ICON_R * resY / 1080
+    for i = 1, #candidates do
+        local c = candidates[i]
+        if c.icon then
+            local col = c.entry.color
+            PoiIcons.draw(c.icon, c.px, c.py, iconR, col and { col[1] or col.r, col[2] or col.g, col[3] or col.b } or nil,
+                0.9)
+            occupied[#occupied + 1] = { c.px - iconR, c.py - iconR, c.px + iconR, c.py + iconR }
+        end
+    end
+
     for i = 1, #candidates do
         local item = candidates[i]
         local entry = item.entry
         local textW = item.width
-        local clearance = item.priority >= PRIORITY.npc and ICON_CLEARANCE or 10
+        local clearance = item.priority >= PRIORITY.npc and ICON_CLEARANCE or (item.icon and iconR + 6 or 10)
 
         -- Place text cleanly to the right of the icon/anchor; flip left near right screen edge
         local baseX = item.px + clearance
@@ -286,7 +314,8 @@ function WorldLabelRenderSystem:drawAsteroidMarkers(beltEntities, maxDist)
             if px >= -100 and px <= resX + 100 and py >= -50 and py <= resY + 50 then
                 local distStr = " [" .. UniverseScaleConfig:formatDistance(dist) .. "]"
                 local text = "Asteroid " .. idx .. distStr
-                DrawEx.TextAdditive('Unageo-Medium', text, 10, px + 10, py - 6, 200, 14,
+                PoiIcons.draw("asteroid", px, py, 6 * resY / 1080, nil, 0.75)
+                DrawEx.TextAdditive(FONT_NAME, text, 10, px + 12, py - 6, 200, 14,
                     0.7, 0.5, 0.3, 0.7, 0.0, 0.5)
             end
 

@@ -15,6 +15,7 @@
 ---
 --- Drawn by Meridian's HUD (SensorsAndHud) with DrawEx, in window pixels.
 local DrawEx = require("UI.DrawEx")
+local PoiIcons = require("UI.PoiIcons")
 local UIMouse = require("Input.UIMouse")
 local CursorManager = require("Input.CursorManager")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
@@ -300,6 +301,12 @@ function InteractMarkers.draw(game, w, h, font)
         local underFree = clear(placed, underBox[1], underBox[2], underBox[3], underBox[4])
         if hot or (nameFree and underFree) then
             if not sensed then
+                -- Its icon (UI/PoiIcons) before the name, as on the system map
+                local kind = e.category == "asteroid" and "asteroid" or PoiIcons.kindOfEntry(e)
+                if kind then
+                    local ir = 7 * s
+                    PoiIcons.draw(kind, nameBox[1] - ir - 5 * s, (nameBox[2] + nameBox[4]) / 2, ir, c, 0.95 * alpha)
+                end
                 placed[#placed + 1] = nameBox
                 DrawEx.TextAlpha(font, e.name, nameSize, nameBox[1], nameBox[2], nameW, nameSize * 1.3,
                     c[1], c[2], c[3], 0.95 * alpha, 0.5, 0.5)

@@ -6,6 +6,13 @@ local UniverseScaleConfig   = require("Config.Gen.UniverseScaleConfig")
 local DrawEx                = require("UI.DrawEx")
 local MapLabels             = require("UI.MapLabels")
 local MapFrame              = require("UI.MapFrame")
+local PoiIcons              = require("UI.PoiIcons")
+
+--- Each icon's size on the map: centre to edge, pixels
+local ICON_R = {
+    star = 15, planet = 10, moon = 6, station = 10, gate = 10, ship = 6,
+    anomaly = 10, gas = 10, radiation = 10, salvage = 9, cache = 7, signal = 8,
+}
 local Pipelines             = require("Render.Pipelines")
 
 -- Scratch color for the shapes below (the batcher copies it at the call).
@@ -326,6 +333,7 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
         if body then
             entry.label = npc.label
             entry.color = npc.color
+            entry.poi = PoiIcons.kindOfEntry(npc)
             -- Testing (debug.revealShips): hostiles big, red, always named
             local game = Meridian
             local hostile = not npc.signature and game and game.isHostileFaction and game:isHostileFaction(npc.faction)
@@ -880,34 +888,19 @@ function SystemMap:draw(state, x, y, sx, sy)
            screenY >= y - 50 and screenY <= y + sy + 50 then
 
             local c = entry.color
-            local ps = math.max(7, entry.size or 7)
-            local r = ps * 0.5
 
-            -- Distinct, sized-up schematic icons for easy visual parsing
-            if entry.isStar then
-                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 1.0))
-                DrawEx.Ring(screenX, screenY, r + 5, { r = c[1], g = c[2], b = c[3], a = 0.45 }, true)
-                DrawEx.Ring(screenX, screenY, r + 10, { r = c[1], g = c[2], b = c[3], a = 0.18 }, false)
-            elseif entry.isPlanet then
-                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 0.95))
-                DrawEx.Ring(screenX, screenY, r + 2, { r = math.min(1, c[1] + 0.2), g = math.min(1, c[2] + 0.2), b = 1.0, a = 0.55 }, false)
-            elseif entry.isMoon then
-                DrawEx.Circle(screenX, screenY, r, Color(c[1], c[2], c[3], 0.95))
-            elseif entry.isStation then
-                DrawEx.SimpleRect(screenX - r, screenY - r, ps, ps, Color(c[1], c[2], c[3], 0.92))
-                DrawEx.SimpleBorder(1.5, screenX - r - 2, screenY - r - 2, ps + 4, ps + 4, Color(1.0, 0.85, 0.45, 0.85))
-            elseif entry.isGate then
-                DrawEx.Ring(screenX, screenY, r + 1, { r = c[1], g = c[2], b = c[3], a = 0.95 }, true)
-                DrawEx.Circle(screenX, screenY, math.max(2.5, r * 0.45), Color(0.85, 0.98, 1.0, 1.0))
-            else
-                DrawEx.Rect(screenX - r, screenY - r, ps, ps,
-                    Color(c[1], c[2], c[3], 1.0))
-            end
+            -- Its icon (UI/PoiIcons), the same as over the game world
+            local kind = entry.poi or PoiIcons.kindOf(entry.entity)
+            local r = ICON_R[kind] or math.max(6, (entry.size or 7) * 0.6)
+            local ps = r * 2
+            -- A planet, a moon or a ship in its own colour; the rest in their kind's
+            local tint = (entry.isPlanet or entry.isMoon or entry.isNpc) and c or nil
+            PoiIcons.draw(kind, screenX, screenY, r, tint, 1)
 
             -- Draw selection ring
             if state.selected and state.selected.entity == entry.entity then
-                DrawEx.Ring(screenX, screenY, r + 8,
-                    { r = 1.0, g = 0.35, b = 0.30, a = 1.0 }, true)
+                DrawEx.Ring(screenX, screenY, r + 6,
+                    { r = 0.25, g = 0.82, b = 0.75, a = 1.0 }, true)
             end
 
             -- Label: placed with the others after the loop, clear of them
