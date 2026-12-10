@@ -13,7 +13,7 @@ local DrawEx = require("UI.DrawEx")
 ---@class MapLabels
 local MapLabels = {}
 
-local FONT = 'Unageo-Medium'
+local FONT = 'RobotoMedium'
 local GAP = 4      -- pixels between a marker and its label
 local PADDING = 2  -- pixels kept clear around each placed label
 
@@ -48,12 +48,19 @@ function MapLabels.begin()
     return { items = {}, reserved = {} }
 end
 
-local PLAYER_COLOR = Color(0.3, 1.0, 0.45, 1.0)
-local PLAYER_RADIUS = 7
+local PLAYER_RADIUS = 13 -- the halo round the cross, and what labels keep clear of
+local PLAYER_ARM = 8     -- half the cross's span
+local PULSE_TIME = 1.1   -- seconds the opening pulse takes
+local PULSE_REACH = 64   -- pixels it spreads to
 
---- The player's ship: a green ring with a dot, no text. Always drawn: off
---- the screen area it sits at the area's edge, toward the ship. Labels keep
---- clear of it. Call before `draw`.
+--- The opening pulse: it starts again whenever the marker comes back after
+--- not being drawn for a moment (the map was closed).
+local lastDrawn, pulseStart = nil, nil
+
+--- The player's ship: a white cross in a faint teal halo, no text, that sends
+--- one ring out when the map opens. Always drawn: off the screen area it sits
+--- at the area's edge, toward the ship, with a second ring. Labels keep clear
+--- of it. Call before `draw`.
 ---@param layout table
 ---@param px number the ship's screen position
 ---@param py number
@@ -66,11 +73,28 @@ function MapLabels.playerMarker(layout, px, py, x, y, w, h)
     local cx = math.max(x + m, math.min(x + w - m, px))
     local cy = math.max(y + m, math.min(y + h - m, py))
     local offScreen = cx ~= px or cy ~= py
-    DrawEx.Ring(cx, cy, PLAYER_RADIUS, PLAYER_COLOR, true)
-    DrawEx.SimpleRect(cx - 1.5, cy - 1.5, 3, 3, PLAYER_COLOR)
+
+    if not lastDrawn or lastDrawn:getElapsed() > 0.25 then pulseStart = TimeStamp.Now() end
+    lastDrawn = TimeStamp.Now()
+    local t = pulseStart and pulseStart:getElapsed() / PULSE_TIME or 1
+    if t < 1 then
+        local ease = 1 - (1 - t) * (1 - t)
+        DrawEx.Ring(cx, cy, PLAYER_RADIUS + ease * (PULSE_REACH - PLAYER_RADIUS),
+            Color(0.25, 0.82, 0.75, 0.9 * (1 - t)), true)
+    end
+
+    DrawEx.Circle(cx, cy, PLAYER_RADIUS, Color(0.25, 0.82, 0.75, 0.12))
+    DrawEx.Ring(cx, cy, PLAYER_RADIUS, Color(0.25, 0.82, 0.75, 0.55), false)
+    -- The cross: dark under white, so it reads on a planet or a belt
+    local a = PLAYER_ARM
+    local shade, white = Color(0.0, 0.0, 0.0, 0.85), Color(1.0, 1.0, 1.0, 1.0)
+    DrawEx.SimpleLine(cx - a, cy - a, cx + a, cy + a, shade, 4.5)
+    DrawEx.SimpleLine(cx - a, cy + a, cx + a, cy - a, shade, 4.5)
+    DrawEx.SimpleLine(cx - a, cy - a, cx + a, cy + a, white, 2.5)
+    DrawEx.SimpleLine(cx - a, cy + a, cx + a, cy - a, white, 2.5)
     if offScreen then
         -- A second ring: the ship is beyond the edge in this direction
-        DrawEx.Ring(cx, cy, PLAYER_RADIUS + 4, Color(0.3, 1.0, 0.45, 0.5), false)
+        DrawEx.Ring(cx, cy, PLAYER_RADIUS + 4, Color(1.0, 1.0, 1.0, 0.5), false)
     end
     table.insert(layout.reserved, { x = cx - m, y = cy - m, w = 2 * m, h = 2 * m })
 end

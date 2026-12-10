@@ -534,20 +534,25 @@ function StationTabs.market(station, W, H)
     st.qty = math.max(1, math.min(st.qty or 1, buying and 1000000000 or math.max(1, inH)))
     local best = buying and (quote.ask or quote.bid or quote.last) or (quote.bid or quote.ask or quote.last)
     st.price = math.max(1, st.price or math.floor(best or item.startEquilibriumPrice or 10))
+    -- Two steppers, one over the other, the same shape: four steps round
+    -- the value, then a shortcut of the stepper's width on the right
     local function labelled(name)
         Gui:beginStackContainer()
-        Gui:setFixedWidth(px(110))
+        Gui:setFixedSize(px(110), px(StationFrame.STEP_H))
         StationFrame.label(name)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         Gui:endContainer()
     end
+    local function shortcut(label)
+        return button(label, { width = 72, height = StationFrame.STEP_H, size = 12, pad = 0 })
+    end
     Gui:beginHorizontalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(6))
+    Gui:setSpacing(px(10))
     labelled("Quantity")
-    st.qty = math.max(1, StationFrame.stepper(st.qty, { { "-10", -10 }, { "-", -1 }, { "+", 1 }, { "+10", 10 } },
-        numberField("marketQty", st.qty, function(n) st.qty = n end), 110))
-    if button("Max", { height = 40, size = 12, pad = 10 }) then
+    st.qty = math.max(1, StationFrame.stepper(st.qty, { { "-10", -10 }, { "-1", -1 }, { "+1", 1 }, { "+10", 10 } },
+        numberField("marketQty", st.qty, function(n) st.qty = n end)))
+    if shortcut("Max") then
         if buying then
             local unitPrice = quote.ask or st.price
             st.qty = math.max(1, math.floor(PlayerWallet:get() / math.max(1, unitPrice)))
@@ -558,11 +563,12 @@ function StationTabs.market(station, W, H)
     Gui:endContainer()
     Gui:beginHorizontalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(6))
+    Gui:setSpacing(px(10))
     labelled("Order price")
     local stepPrice = math.max(1, math.floor(st.price * 0.1))
     st.price = math.max(1, StationFrame.stepper(st.price,
-        { { "-10%", -stepPrice, width = 56 }, { "-1", -1 }, { "+1", 1 }, { "+10%", stepPrice, width = 56 } }, nil, 110))
+        { { "-10%", -stepPrice }, { "-1", -1 }, { "+1", 1 }, { "+10%", stepPrice } }))
+    if shortcut("Best") and best then st.price = math.max(1, math.floor(best)) end
     Gui:endContainer()
     st.qty = math.min(st.qty, buying and 1000000000 or math.max(1, inH))
     if not buying and inC > 0 then

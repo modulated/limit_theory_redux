@@ -233,6 +233,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
 
     -- Systems; their names are placed after the loop, clear of each other
     local labels = MapLabels.begin()
+    local hereX, hereY
     for _, system in ipairs(galaxy.systems) do
         local px, py = toScreen(state, system, cx, cy)
         if px > x - 50 and px < x + sx + 50 and py > y - 50 and py < y + sy + 50 then
@@ -244,7 +245,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
             if system.id == state.currentId then size = 10 end
             DrawEx.Rect(px - size / 2, py - size / 2, size, size, Color(c[1], c[2], c[3], 1.0))
             if system.id == state.currentId then
-                DrawEx.Ring(px, py, size + 4, { r = 0.3, g = 1.0, b = 0.45, a = 1.0 }, true)
+                hereX, hereY = px, py
             elseif onRoute[system.id] then
                 DrawEx.Ring(px, py, size + 4, { r = 1.0, g = 0.8, b = 0.3, a = 0.9 }, false)
             end
@@ -264,8 +265,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
                 DrawEx.Ring(px, py, size + 19, { r = kc[1], g = kc[2], b = kc[3], a = 0.8 }, false)
             end
             local label = system.name
-            if system.id == state.currentId then label = label .. "  (you are here)" end
-            MapLabels.add(labels, {
+                        MapLabels.add(labels, {
                 text = label, x = px, y = py, anchor = size / 2 + 2, size = 11,
                 -- The selection and where you are always; then the route
                 always = system.id == state.selectedId or system.id == state.currentId,
@@ -273,6 +273,10 @@ function GalaxyMap:draw(state, x, y, sx, sy)
                 color = { c[1], c[2], c[3], 0.95 },
             })
         end
+    end
+    -- Where you are: the same cross as the system map, over everything
+    if hereX then
+        MapLabels.playerMarker(labels, hereX, hereY, x, y + MapFrame.barHeight, sx, sy - MapFrame.barHeight)
     end
     MapLabels.draw(labels, x, y + MapFrame.barHeight, sx, sy - MapFrame.barHeight)
 

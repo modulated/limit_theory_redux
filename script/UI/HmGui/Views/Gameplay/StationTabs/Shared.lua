@@ -111,7 +111,7 @@ function Shared.numberField(id, value, onTyped)
                     selectionBrush = C.SELECT,
                     cursorBrush = C.TEXT,
                 },
-                width = px(90),
+                width = px(StationFrame.STEP_VALUE_W - 24),
                 backgroundColor = C.TILE,
                 align = { AlignHorizontal.Right, AlignVertical.Center },
                 callback = function() end,

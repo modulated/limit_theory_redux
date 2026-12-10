@@ -511,38 +511,70 @@ function StationFrame.para(width, value, size, color)
     Gui:endContainer()
 end
 
---- A number stepper: [-] value [+] ... ; returns the new value.
+--- The stepper's geometry, the same for every stepper so they line up
+--- when stacked: segment width, value width, height (design pixels)
+StationFrame.STEP_W, StationFrame.STEP_VALUE_W, StationFrame.STEP_H = 52, 132, 40
+
+--- One segment of a stepper: a label, lit under the cursor; returns clicked
+---@param label string
+---@param width number
+---@return boolean
+local function segment(label, width)
+    Gui:beginStackContainer()
+    Gui:setFixedSize(px(width), px(StationFrame.STEP_H))
+    local hover = Gui:isMouseOver(FocusType.Mouse)
+    Gui:setBackgroundColor(hover and C.SELECT or C.NONE)
+    txt(label, F.MONO, 13, hover and C.AMBER or C.SUB)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:endContainer()
+    local wasClicked = clicked(hover)
+    if wasClicked then Sfx.play("ui_click", 0.7) end
+    return wasClicked
+end
+
+--- A thin vertical rule a stepper's height
+local function divider()
+    Gui:beginStackContainer()
+    Gui:setFixedSize(1, px(StationFrame.STEP_H))
+    Gui:setBackgroundColor(C.RULE)
+    Gui:endContainer()
+end
+
+--- A number stepper: one hairline box of equal segments, [-10|-1| value |+1|+10],
+--- the value right-aligned in the middle; returns the new value. Every
+--- stepper has the same geometry (STEP_W, STEP_VALUE_W), so two stacked
+--- line up segment for segment.
 ---@param value integer
 ---@param steps table[] { label, delta } on either side (negatives first)
 ---@param field table|nil a UIComponent to render in the middle (a text field)
----@param valueWidth number|nil
 ---@return number
-function StationFrame.stepper(value, steps, field, valueWidth)
+function StationFrame.stepper(value, steps, field)
+    local result = value
     Gui:beginHorizontalContainer()
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-    Gui:setSpacing(px(6))
-    local result = value
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(C.DASH)
     for _, st in ipairs(steps) do
-        if st[2] < 0 and button(st[1], { height = 40, width = st.width or 44, size = 14, pad = 4 }) then
-            result = result + st[2]
+        if st[2] < 0 then
+            if segment(st[1], StationFrame.STEP_W) then result = result + st[2] end
+            divider()
         end
     end
     Gui:beginStackContainer()
-    Gui:setFixedSize(px(valueWidth or 110), px(40))
+    Gui:setFixedSize(px(StationFrame.STEP_VALUE_W), px(StationFrame.STEP_H))
     Gui:setBackgroundColor(C.TILE)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(C.EDGE)
+    Gui:setPadding(px(12), 0)
     if field then
         field:render()
     else
         txt(grouped(value), F.MONO, 16, C.TEXT)
     end
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-    Gui:setPadding(px(10), 0)
     Gui:endContainer()
     for _, st in ipairs(steps) do
-        if st[2] > 0 and button(st[1], { height = 40, width = st.width or 44, size = 14, pad = 4 }) then
-            result = result + st[2]
+        if st[2] > 0 then
+            divider()
+            if segment(st[1], StationFrame.STEP_W) then result = result + st[2] end
         end
     end
     Gui:endContainer()
