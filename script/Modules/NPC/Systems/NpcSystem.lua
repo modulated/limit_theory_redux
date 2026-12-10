@@ -9,6 +9,7 @@ local GunshipRecipe = require("Modules.NPC.Managers.GunshipRecipe")
 local ArmedShipBuilder = require("Modules.Constructs.Managers.ArmedShipBuilder")
 local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
 local MiningField = require("Modules.NPC.Managers.MiningField")
+local Moons = require("Modules.CelestialObjects.Managers.Moons")
 local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
 local Avoidance = require("Modules.NPC.Managers.Avoidance")
@@ -1018,6 +1019,7 @@ end
 function NpcSystem:update(dt)
     if dt <= 0 then return end
     self.mining:update(dt)
+    Moons.update(dt)
     -- What the pilots path round this step (Avoidance)
     self.obstacles = Avoidance.gather(self.places and self.places.docks)
 

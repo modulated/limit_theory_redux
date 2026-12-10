@@ -59,9 +59,11 @@ local function newSpot(s)
     -- Toward the ship, tightly clustered (~18 deg) so irregular asteroid meshes
     -- are always hit cleanly rather than grazed in empty space.
     local x, y, z = rel.x / len, rel.y / len, rel.z / len
-    x = x + (rng:getUniform() * 2 - 1) * 0.28
-    y = y + (rng:getUniform() * 2 - 1) * 0.28
-    z = z + (rng:getUniform() * 2 - 1) * 0.28
+    -- (a moon's face is huge next to the ship: the spots stay close together)
+    local spread = s.surface and 0.004 or 0.28
+    x = x + (rng:getUniform() * 2 - 1) * spread
+    y = y + (rng:getUniform() * 2 - 1) * spread
+    z = z + (rng:getUniform() * 2 - 1) * spread
     local l = math.sqrt(x * x + y * y + z * z)
     if l < 1e-6 then x, y, z, l = rel.x / len, rel.y / len, rel.z / len, 1 end
     s.spot = { x / l, y / l, z / l }
@@ -83,8 +85,9 @@ local function endpoints(s)
         local k = shipRadius * 0.6
         from = Position(shipPos.x + f.x * k, shipPos.y + f.y * k, shipPos.z + f.z * k)
     end
-    -- Anchor well inside the bounding sphere so bumpy asteroid faces are always hit
-    local r = rockRadius * 0.55
+    -- Anchor well inside the bounding sphere so bumpy asteroid faces are always
+    -- hit; a moon is round, and hit at its surface
+    local r = rockRadius * (s.surface and 0.99 or 0.55)
     local to = Position(rockPos.x + s.spot[1] * r, rockPos.y + s.spot[2] * r, rockPos.z + s.spot[3] * r)
     return from, to
 end
@@ -139,11 +142,12 @@ end
 ---@param rock Entity
 ---@param source (fun(): Position|nil)|nil where the laser's mount is now (else the ship's nose)
 ---@param style string|nil "mining" (default) or "salvage"
-function MiningBeam:start(ship, rock, source, style)
+---@param surface boolean|nil a round body (a moon): the beam strikes its surface, close round the point nearest the ship
+function MiningBeam:start(ship, rock, source, style, surface)
     style = style or "mining"
     if self.state and self.state.rock == rock and self.state.ship == ship and self.state.style == style then return end
     self:stop()
-    self.state = { ship = ship, rock = rock, t = 0, source = source, style = style }
+    self.state = { ship = ship, rock = rock, t = 0, source = source, style = style, surface = surface == true }
     newSpot(self.state)
     local lightColor = (STYLES[style] or STYLES.mining).light
     self.entity = Entity.Create("MiningBeamEntity",

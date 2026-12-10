@@ -125,3 +125,25 @@ ores = [
     { item = "Chondrite", weight = 0.05 },
     { item = "Olivine", weight = 0.05 },
 ]
+
+# Moons: one deposit each (Modules/CelestialObjects/Managers/Moons.lua), its
+# ore picked by weight from the moon's seed. An icy moon is mostly ice and
+# frozen gases; a rocky one the common ores.
+[composition.moon_icy]
+ores = [
+    { item = "Water Ice", weight = 0.6 },
+    { item = "Nitrogen", weight = 0.15 },
+    { item = "Hydrogen", weight = 0.12 },
+    { item = "Oxygen", weight = 0.08 },
+    { item = "Helium", weight = 0.05 },
+]
+
+[composition.moon_rocky]
+ores = [
+    { item = "Olivine", weight = 0.35 },
+    { item = "Siderite", weight = 0.25 },
+    { item = "Bauxite", weight = 0.15 },
+    { item = "Chondrite", weight = 0.12 },
+    { item = "Chalcopyrite", weight = 0.08 },
+    { item = "Beryl", weight = 0.05 },
+]

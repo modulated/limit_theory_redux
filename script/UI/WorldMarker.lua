@@ -1,0 +1,130 @@
+local DrawEx = require("UI.DrawEx")
+local PoiIcons = require("UI.PoiIcons")
+
+--- One look for everything marked in the view -- ships, stations, gates, the
+--- star, planets and moons, rocks, wrecks, caches and clouds: its place icon
+--- (UI/PoiIcons) on it, and beside the icon one line, its name and then its
+--- distance, dimmer. What to do with it, when there is anything, goes on a
+--- second line under the name, and only for the one being looked at.
+---
+--- Sizes are 1080p pixels, scaled by `s` (window height / 1080).
+---
+---     local w = WorldMarker.width(name, dist, s)
+---     WorldMarker.icon("ship", px, py, s, rgb, 1)
+---     WorldMarker.text(px + WorldMarker.clearance(s), py, name, dist, s, nil, 1)
+---@class WorldMarker
+local WorldMarker = {}
+
+WorldMarker.FONT = "RobotoMedium"
+WorldMarker.ICON_R = 8     -- the icon, centre to edge
+local NAME_SIZE = 12
+local DIST_SIZE = 11
+local HINT_SIZE = 11
+local GAP = 6              -- between the name and the distance
+local LINE = 16            -- a line's height
+local NAME = { 0.89, 0.91, 0.93 }
+local DIM = { 0.58, 0.62, 0.67 }
+local HINT = { 0.76, 0.80, 0.85 }
+
+---@param size number
+---@param s number
+---@return integer
+local function px(size, s)
+    local v = math.floor(size * s + 0.5)
+    if v < 9 then v = 9 end
+    return v
+end
+
+---@param text string
+---@param size integer
+---@return number
+local function measure(text, size) return Cache.Font(WorldMarker.FONT, size):getSize(text).z end
+
+--- A colour made light and soft, as the place icons are: part way to white.
+---@param rgb table|nil { r, g, b } or { [1], [2], [3] }
+---@return table|nil
+function WorldMarker.soften(rgb)
+    if not rgb then return nil end
+    local r, g, b = rgb[1] or rgb.r or 1, rgb[2] or rgb.g or 1, rgb[3] or rgb.b or 1
+    return { r + (1 - r) * 0.35, g + (1 - g) * 0.35, b + (1 - b) * 0.35 }
+end
+
+--- How far right of the icon's centre the text starts.
+---@param s number
+---@return number
+function WorldMarker.clearance(s) return (WorldMarker.ICON_R + 6) * s end
+
+--- The icon's radius at this scale.
+---@param s number
+---@return number
+function WorldMarker.iconR(s) return WorldMarker.ICON_R * s end
+
+--- A line's height at this scale.
+---@param s number
+---@return number
+function WorldMarker.lineH(s) return LINE * s end
+
+--- The width of the name-and-distance line.
+---@param name string
+---@param dist string|nil
+---@param s number
+---@return number
+function WorldMarker.width(name, dist, s)
+    local w = measure(name, px(NAME_SIZE, s))
+    if dist and dist ~= "" then w = w + GAP * s + measure(dist, px(DIST_SIZE, s)) end
+    return w
+end
+
+--- The width of a hint line.
+---@param hint string
+---@param s number
+---@return number
+function WorldMarker.hintWidth(hint, s) return measure(hint, px(HINT_SIZE, s)) end
+
+--- The icon, centred on (x, y).
+---@param kind string|nil a PoiIcons kind
+---@param x number
+---@param y number
+---@param s number
+---@param rgb table|nil its tint (nil: the kind's colour)
+---@param alpha number
+function WorldMarker.icon(kind, x, y, s, rgb, alpha)
+    PoiIcons.draw(kind, x, y, WorldMarker.ICON_R * s, rgb, alpha)
+end
+
+--- The name and distance, from `x`, centred on `y`.
+---@param x number
+---@param y number
+---@param name string
+---@param dist string|nil
+---@param s number
+---@param color table|nil the name's colour (nil: the usual pale)
+---@param alpha number
+function WorldMarker.text(x, y, name, dist, s, color, alpha)
+    local c = color or NAME
+    local nameSize, distSize = px(NAME_SIZE, s), px(DIST_SIZE, s)
+    local h = LINE * s
+    local nameW = measure(name, nameSize)
+    DrawEx.TextAlpha(WorldMarker.FONT, name, nameSize, x, y - h / 2, nameW + 4, h,
+        c[1], c[2], c[3], 0.92 * alpha, 0.0, 0.5)
+    if dist and dist ~= "" then
+        local dx = x + nameW + GAP * s
+        DrawEx.TextAlpha(WorldMarker.FONT, dist, distSize, dx, y - h / 2, measure(dist, distSize) + 4, h,
+            DIM[1], DIM[2], DIM[3], 0.9 * alpha, 0.0, 0.5)
+    end
+end
+
+--- What to do with it, on a second line from `x` under a line centred on `y`.
+---@param x number
+---@param y number
+---@param hint string
+---@param s number
+---@param alpha number
+function WorldMarker.hint(x, y, hint, s, alpha)
+    local size = px(HINT_SIZE, s)
+    local h = LINE * s
+    DrawEx.TextAlpha(WorldMarker.FONT, hint, size, x, y + h / 2, measure(hint, size) + 4, h,
+        HINT[1], HINT[2], HINT[3], 0.85 * alpha, 0.0, 0.5)
+end
+
+return WorldMarker

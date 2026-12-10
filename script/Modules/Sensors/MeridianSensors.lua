@@ -242,6 +242,9 @@ local function syncSignatures(game)
                 obj.label = label
                 obj.name = label
                 obj.standing = st
+                -- Named in the view by the world's labels (UI/WorldMarker):
+                -- the sensor HUD leaves its icon to them
+                obj.labelled = rec ~= nil and rec.labelEntry ~= nil and not rec.labelEntry.hidden
                 obj.shield = shieldFractionOf(ent)
                 obj.hull = hullFractionOf(ent)
 

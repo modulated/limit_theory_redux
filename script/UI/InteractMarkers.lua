@@ -1,21 +1,24 @@
---- Square markers in the view on what the player can do something with:
---- salvage wrecks and sites, cargo caches, loot canisters, gas clouds and
---- radiation zones, wormholes, and the nearest few rocks while in a field.
+--- Markers in the view on what the player can do something with: salvage
+--- wrecks and sites, cargo caches, loot canisters, gas clouds and radiation
+--- zones, wormholes, and the nearest few rocks while in a field.
 ---
---- Each gets corner brackets round it, its name over them and, under them,
---- what to do with it now ("3: salvage", "Fly within 8 km to open"...).
---- With the cursor showing (Space held), right-click a marker for the same
---- menu the overview's rows have (OverviewPanel.openMenu).
+--- Each is marked the one way everything in the view is (UI/WorldMarker):
+--- its icon on it, its name and distance beside. What to do with it ("3:
+--- salvage", "Fly within 8 km to open"...) shows on a line under the name
+--- only for the one under the cursor or nearest the crosshair, or one being
+--- worked ("Mining...", "Opening 40%"). With the cursor showing (Space held),
+--- right-click a marker for the same menu the overview's rows have
+--- (OverviewPanel.openMenu).
 ---
 --- What is near comes from the overview's list (SystemOverview.entries,
 --- refreshed a few times a second), so the markers and the list agree.
---- Names and hints never overlap: a marker whose text would land on text
---- already placed (nearer things place theirs first) shows its brackets
---- alone.
+--- Text never overlaps: a marker whose line would land on text already
+--- placed (the world's labels, then nearer markers) shows its icon alone.
 ---
---- Drawn by Meridian's HUD (SensorsAndHud) with DrawEx, in window pixels.
-local DrawEx = require("UI.DrawEx")
+--- Drawn by Meridian's HUD (SensorsAndHud), in window pixels.
 local PoiIcons = require("UI.PoiIcons")
+local WorldMarker = require("UI.WorldMarker")
+local WorldLabelRenderSystem = require("Modules.UI.Systems.WorldLabelRenderSystem")
 local UIMouse = require("Input.UIMouse")
 local CursorManager = require("Input.CursorManager")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
@@ -37,9 +40,9 @@ local MAX_THINGS = 12
 local MAX_ROCKS = 6
 local ROCK_REACH = 2 -- rocks within this many times the laser's reach
 
--- 1080p pixels (scaled with the window)
-local MIN_HALF, MAX_HALF, ARM = 14, 90, 7
-local NAME_SIZE, HINT_SIZE = 14, 13
+-- How far from its centre the cursor is over a marker at most, 1080p pixels
+-- (a big wreck close up: up to this)
+local HOVER_MAX = 90
 
 local TEAL = { 0.30, 0.94, 0.86 }
 local ROCK = { 0.85, 0.72, 0.55 }
@@ -142,14 +145,6 @@ local function describeRock(game, e, reach)
     return keyHint(mount, "mine", "Rockrender Beam"), ROCK
 end
 
---- Rough width of a line of text, pixels.
----@param text string
----@param size number
----@return number
-local function textWidth(text, size)
-    return #text * size * 0.56
-end
-
 ---@param placed table[] rectangles already holding text { x0, y0, x1, y1 }
 ---@param x0 number
 ---@param y0 number
@@ -167,8 +162,7 @@ end
 ---@param game Meridian
 ---@param w number window width, pixels
 ---@param h number window height
----@param font string the HUD's font
-function InteractMarkers.draw(game, w, h, font)
+function InteractMarkers.draw(game, w, h)
     UIMouse.overMarker = false
     local here = game:shipPosition()
     if not here or game.docked or game.playerDead or game.jump then return end
@@ -216,6 +210,7 @@ function InteractMarkers.draw(game, w, h, font)
     end
 
     -- Project each, and find the one under the cursor
+    local iconR = WorldMarker.iconR(s)
     local shown, hovered = {}, nil
     for _, item in ipairs(list) do
         local e = item.e
@@ -230,13 +225,13 @@ function InteractMarkers.draw(game, w, h, font)
                 local px = cx + (rx * rt.x + ry * rt.y + rz * rt.z) * k
                 local py = cy - (rx * up.x + ry * up.y + rz * up.z) * k
                 if px > 0 and px < w and py > 0 and py < h then
-                    -- A cloud is no thing to frame: a fixed bracket at its heart
+                    -- What the cursor can be over: the icon, or the thing
+                    -- itself when it is bigger on the screen (a cloud: its heart)
                     local size = e.resourceZone and 0 or (e.radius or 0) * k
                     item.px, item.py = px, py
-                    item.half = math.max(MIN_HALF * s, math.min(MAX_HALF * s, size + 6 * s))
+                    item.reach = math.max(iconR + 6 * s, math.min(HOVER_MAX * s, size))
                     shown[#shown + 1] = item
-                    if mx and not hovered and math.abs(mx - px) <= item.half + 6 * s
-                        and math.abs(my - py) <= item.half + 6 * s then
+                    if mx and not hovered and math.abs(mx - px) <= item.reach and math.abs(my - py) <= item.reach then
                         hovered = item
                     end
                 end
@@ -255,7 +250,8 @@ function InteractMarkers.draw(game, w, h, font)
         end
     end
 
-    -- Text goes on in order: the hovered marker's first, then nearest first
+    -- Text goes on in order: the hovered marker's first, then nearest first.
+    -- It keeps off the world's other labels (WorldLabelRenderSystem).
     local order = {}
     if hovered then order[1] = hovered end
     for _, item in ipairs(shown) do
@@ -263,57 +259,49 @@ function InteractMarkers.draw(game, w, h, font)
     end
 
     local placed = {}
-    local nameSize = math.floor(NAME_SIZE * s + 0.5)
-    local hintSize = math.floor(HINT_SIZE * s + 0.5)
+    for _, r in ipairs(WorldLabelRenderSystem:occupied() or {}) do placed[#placed + 1] = r end
+    local lineH, clearance = WorldMarker.lineH(s), WorldMarker.clearance(s)
     for _, item in ipairs(order) do
-        local e, px, py, half = item.e, item.px, item.py, item.half
-        local c = item.color
+        local e, px, py = item.e, item.px, item.py
         local hot = item == hovered
-        local alpha = hot and 1 or 0.8
-        -- The sensor HUD already brackets a target it carries (a site):
-        -- only the text here, below its distance
+        local alpha = hot and 1 or 0.85
+        -- The sensor HUD already brackets and names a target it carries (a
+        -- site): only what to do, under its brackets
         local sensed = SystemOverview.same(game.target, e.entity) and e.entity:get(SensorComponents.SensorSignature)
-        local color = { r = c[1], g = c[2], b = c[3], a = alpha }
-        if not sensed then
-            local arm = math.min(ARM * s, half * 0.6)
-            for _, sx in ipairs({ -1, 1 }) do
-                for _, sy in ipairs({ -1, 1 }) do
-                    local x, y = px + sx * half, py + sy * half
-                    DrawEx.Line(x, y, x - sx * arm, y, color, false)
-                    DrawEx.Line(x, y, x, y - sy * arm, color, false)
-                end
-            end
-        end
 
-        -- Name over it; the distance and what to do under it
+        -- What to do with it: only for the one looked at, or one being worked
         local hint = item.hint
+        local working = hint:find("%.%.%.$") ~= nil or hint:find("%%$") ~= nil
         if hot then
             hint = hint .. "  ·  right-click: options"
         elseif item == teach then
             hint = hint .. "  ·  Space, right-click: options"
+        elseif not working then
+            hint = nil
         end
-        local under = string.format("%s  ·  %s", far(e.distance), hint)
-        local top = sensed and (py + math.max(30 * s, half) + 28 * s) or (py + half + 4 * s)
-        local nameW, underW = textWidth(e.name, nameSize), textWidth(under, hintSize)
-        local nameBox = { px - nameW / 2, py - half - 4 * s - nameSize * 1.3, px + nameW / 2, py - half - 4 * s }
-        local underBox = { px - underW / 2, top, px + underW / 2, top + hintSize * 1.3 }
-        local nameFree = not sensed and clear(placed, nameBox[1], nameBox[2], nameBox[3], nameBox[4])
-        local underFree = clear(placed, underBox[1], underBox[2], underBox[3], underBox[4])
-        if hot or (nameFree and underFree) then
-            if not sensed then
-                -- Its icon (UI/PoiIcons) before the name, as on the system map
-                local kind = e.category == "asteroid" and "asteroid" or PoiIcons.kindOfEntry(e)
-                if kind then
-                    local ir = 7 * s
-                    PoiIcons.draw(kind, nameBox[1] - ir - 5 * s, (nameBox[2] + nameBox[4]) / 2, ir, c, 0.95 * alpha)
-                end
-                placed[#placed + 1] = nameBox
-                DrawEx.TextAlpha(font, e.name, nameSize, nameBox[1], nameBox[2], nameW, nameSize * 1.3,
-                    c[1], c[2], c[3], 0.95 * alpha, 0.5, 0.5)
+
+        if sensed then
+            if hint then
+                local hw = WorldMarker.hintWidth(hint, s)
+                WorldMarker.hint(px - hw / 2, py + 44 * s, hint, s, alpha)
             end
-            placed[#placed + 1] = underBox
-            DrawEx.TextAlpha(font, under, hintSize, underBox[1], underBox[2], underW, hintSize * 1.3,
-                0.88, 0.92, 0.96, 0.9 * alpha, 0.5, 0.5)
+        else
+            local kind = e.category == "asteroid" and "asteroid" or PoiIcons.kindOfEntry(e)
+            local tint = WorldMarker.soften(item.color)
+            WorldMarker.icon(kind, px, py, s, tint, 0.95 * alpha)
+            local name = e.category == "asteroid" and (e.name:match("^Asteroid: (.+)$") or e.name) or e.name
+            local dist = far(e.distance)
+            local textW = WorldMarker.width(name, dist, s)
+            local x = px + clearance
+            if x + textW > w - 8 then x = px - clearance - textW end
+            local rows = hint and 2 or 1
+            local box = { x - 4, py - lineH / 2 - 2, x + math.max(textW, hint and WorldMarker.hintWidth(hint, s) or 0) + 4,
+                py - lineH / 2 + rows * lineH + 2 }
+            if hot or clear(placed, box[1], box[2], box[3], box[4]) then
+                placed[#placed + 1] = box
+                WorldMarker.text(x, py, name, dist, s, nil, alpha)
+                if hint then WorldMarker.hint(x, py, hint, s, alpha) end
+            end
         end
     end
 

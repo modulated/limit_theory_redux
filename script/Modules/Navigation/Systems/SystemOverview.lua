@@ -2,6 +2,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local CoreComponents = require("Modules.Core.Components")
 local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
 local Factions = require("Modules.NPC.Factions")
+local Moons = require("Modules.CelestialObjects.Managers.Moons")
 
 --- What is in the star system, nearest first: the list the overview panel
 --- shows (UI/HmGui/Views/Gameplay/OverviewPanel.lua).
@@ -411,6 +412,8 @@ function SystemOverview:refresh(game)
     end
     for _, body in ipairs(self.statics or {}) do
         local pos, radius = placeOf(body.entity)
+        -- A moon only near its planet: from farther out they are noise
+        if body.kind == "Moon" and not Moons.shown(body.entity, here) then pos = nil end
         add({ entity = body.entity, name = body.name, kind = body.kind,
             category = "celestial", radius = radius }, pos)
     end

@@ -377,6 +377,19 @@ Config.game = {
         -- What the rocks hold is data: res/data/ores.toml
     },
 
+    -- Moons (Modules/CelestialObjects/Managers/Moons.lua): one deposit each,
+    -- mined with the same laser as the rocks from as far off the surface.
+    -- An icy moon holds ice and frozen gases, a rocky one ore
+    -- (res/data/ores.toml [composition.moon_icy], [composition.moon_rocky]).
+    -- A moon is listed and labelled only near its planet: within `showWithin`
+    -- times its orbit of the planet's centre.
+    moons = {
+        icyChance  = 0.4,
+        units      = 600,  -- units a moon's deposit holds untouched
+        regrowPerSecond = 0.1,
+        showWithin = 2.5,
+    },
+
     -- Credits (Modules/Economy/Managers/PlayerWallet.lua): bounties and repairs.
     -- A bounty is paid for the killing blow on a ship whose faction the
     -- `bountyIssuer` is hostile to (an outlaw), by the ship's role.

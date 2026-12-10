@@ -48,6 +48,9 @@ local SystemMap = {}
 ------------------------------------------------------------------------------
 
 local LAYOUT_RADIUS = 1000
+-- A planet's moons show (and their orbits) once the moon's orbit has this
+-- radius in pixels: zoomed well in on the planet
+local MOON_ORBIT_PX = 40
 
 ---@param e number
 ---@return number
@@ -638,7 +641,7 @@ function SystemMap:updateInput(state, dt)
             -- Skip hidden moons
             if entry.isMoon and entry.orbitRadius then
                 local _, _, moonScreenRadius = self:orbitOnScreen(state, hx, hy, entry)
-                if moonScreenRadius < 8 then goto next_click end
+                if moonScreenRadius < MOON_ORBIT_PX then goto next_click end
             end
 
             if entry.isBelt and entry.orbitRadius and entry.orbitRadius > 0 then
@@ -743,7 +746,7 @@ function SystemMap:draw(state, x, y, sx, sy)
         if entry.orbitRadius and entry.orbitRadius > 0 and not entry.isBelt then
             -- Orbit center: parent position or star
             local ocx, ocy, ringScreenRadius = self:orbitOnScreen(state, cx, cy, entry)
-            if ringScreenRadius > 2 then
+            if ringScreenRadius > (entry.isMoon and MOON_ORBIT_PX or 2) then
 
                 local c = entry.isMoon
                     and { r = 1.0, g = 1.0, b = 1.0, a = 0.06 }
@@ -859,10 +862,11 @@ function SystemMap:draw(state, x, y, sx, sy)
             goto next_map_entity
         end
 
-        -- Hide moons unless zoomed in close to their parent planet
+        -- Moons only zoomed well in on their planet: their orbit
+        -- MOON_ORBIT_PX pixels in radius on the screen
         if entry.isMoon and entry.parentPos then
             local _, _, parentScreenDist = self:orbitOnScreen(state, cx, cy, entry)
-            if parentScreenDist < 8 then goto next_map_entity end
+            if parentScreenDist < MOON_ORBIT_PX then goto next_map_entity end
         end
 
         -- Belt entities: draw label at top of ring, not as a point

@@ -20,6 +20,7 @@ return function(MeridianClass, D)
     local PlayerFleet = D.PlayerFleet
     local AbilitySystem = D.AbilitySystem
     local CameraManager = D.CameraManager
+    local Moons = require("Modules.CelestialObjects.Managers.Moons")
 
 --- How far off the crosshair a point is, as the angle (radians) between the
 --- camera's view and the way to it; nil without a camera.
@@ -89,6 +90,42 @@ function Meridian:targetNextRock()
     self:targetRock(rocks[nextIdx].entity)
 end
 
+--- A moon as mineableRock describes a rock: its deposit (Moons.deposit),
+--- known from the start (a moon's make-up is plain to see), mined from its
+--- surface.
+---@param moon Entity
+---@return table|nil
+function Meridian:moonInfo(moon)
+    local rb = moon and moon:isValid() and moon:get(PhysicsComponents.RigidBody)
+    local body = rb and rb:getRigidBody()
+    if not body then return nil end
+    local info = { entity = moon, pos = body:getPos(), radius = body:getBoundingRadius(), moon = true,
+        rock = Moons.deposit(moon) }
+    self:markSurveyed(info)
+    return info
+end
+
+--- The moon whose surface is within the laser's reach, nearest first; nil
+--- when there is none.
+---@param reachScale number|nil
+---@return table|nil
+function Meridian:moonInReach(reachScale)
+    local here = self:shipPosition()
+    if not here then return nil end
+    local range = Config.game.mining.playerRange * self:fitStat("scanRange", 1) * (reachScale or 1)
+    local best, bestD
+    for _, b in ipairs(self.travelBodies or {}) do
+        if b.kind == "moon" then
+            local info = self:moonInfo(b.entity)
+            if info then
+                local d = here:distance(info.pos) - info.radius
+                if d <= range and (not bestD or d < bestD) then best, bestD = info, d end
+            end
+        end
+    end
+    return best
+end
+
 function Meridian:mineableRock(ignoreLaser, reachScale)
     if self.docked or not self.playerShip or not self.npcs or not self.npcs.mining then return nil end
     -- A rock is just a rock without something to cut it with
@@ -107,7 +144,12 @@ function Meridian:mineableRock(ignoreLaser, reachScale)
         end
     end
     best = best or (rocks[1] and rocks[1].info)
-    if not best then return nil end
+    -- No rock near: a moon's surface, when the ship is down by one
+    if not best then
+        local moon = self:moonInReach(reachScale)
+        if moon and moon.rock.yield >= 1 then return moon end
+        return nil
+    end
     local rock = self.npcs.mining:trackAsteroid(best.field, best.asteroid,
         { x = best.pos.x, y = best.pos.y, z = best.pos.z })
     if rock.yield < 1 then return nil end
@@ -235,8 +277,14 @@ function Meridian:rockInReach(info)
     local rbCmp = self.playerShip and self.playerShip:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     if not body or not info.pos then return false end
-    local reach = self:rockRadius(info) + Config.game.mining.playerRange * self:fitStat("scanRange", 1)
-    return body:getPos():distance(info.pos) <= reach * 1.05
+    -- A moon moves on its orbit: where it is now
+    if info.moon and info.entity:isValid() then
+        local mrb = info.entity:get(PhysicsComponents.RigidBody)
+        local mbody = mrb and mrb:getRigidBody()
+        if mbody then info.pos = mbody:getPos() end
+    end
+    local range = Config.game.mining.playerRange * self:fitStat("scanRange", 1)
+    return body:getPos():distance(info.pos) <= self:rockRadius(info) + range * 1.05
 end
 
 --- How far a rock's surface reaches from its centre: the reach is measured
@@ -244,6 +292,7 @@ end
 ---@param info table
 ---@return number
 function Meridian:rockRadius(info)
+    if info.moon then return info.radius or 0 end
     return (info.scale or 0) * (Config.game.mining.rockRadiusScale or 1.4)
 end
 
@@ -252,6 +301,7 @@ end
 ---@param entity Entity
 ---@return table|nil
 function Meridian:rockInfoFor(entity)
+    if Moons.isMoon(entity) then return self:moonInfo(entity) end
     if not entity or not self.npcs or not self.npcs.mining then return nil end
     for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
         if info.entity and info.entity.id == entity.id and info.field and info.asteroid then
@@ -319,7 +369,7 @@ function Meridian:toggleMining(mountId)
     self.miningJob = { mountId = mountId, rock = info, progress = 0 }
     MiningBeam:start(self.playerShip, info.entity, function()
         return self:mountPosition(mountId)
-    end)
+    end, "mining", info.moon)
     self:notify(string.format("Mining %s: a cycle every %.1fs",
         self:knowsRock(info) and info.rock.item or "an unsurveyed rock", self:miningCycle(def)),
         { 0.5, 1.0, 0.7 })

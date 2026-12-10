@@ -551,7 +551,8 @@ function Meridian:collectEntities(entity)
         table.insert(self.labeledEntities, { entity = entity, label = label })
         table.insert(bodies, { entity = entity, kind = "planet" })
     elseif name:find("MoonEntity") then
-        table.insert(self.labeledEntities, { entity = entity, label = label })
+        -- (labelled only near its planet: Moons.shown)
+        table.insert(self.labeledEntities, { entity = entity, label = label, isMoon = true })
         table.insert(bodies, { entity = entity, kind = "moon" })
     elseif name:find("StarEntity") then
         self.starEntity = entity

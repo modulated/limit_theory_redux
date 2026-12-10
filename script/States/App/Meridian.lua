@@ -843,35 +843,18 @@ function Meridian:onRender(data)
             -- every panel, window and menu covers them. (Hidden while the
             -- pause menu or the Controls screen is open all the same.)
             local showHud = not self.hudHidden and not self.pauseMenuOpen
-            -- Name labels next to planets, stations and the nearest asteroids:
-            -- the Show HUD Indicator Names setting.
+            -- Names next to ships, stations, gates and celestials: the Show
+            -- HUD Indicator Names setting.
             local showLabels = showHud and GameState.ui.showIndicatorNames
+            -- (cleared even with no labels: the markers drawn later keep off them)
+            WorldLabelRenderSystem:beginFrame()
             if showLabels then
-                WorldLabelRenderSystem:beginFrame()
                 -- (none for the locked target: its brackets carry its name and distance)
                 local target = self.target and self.target:isValid() and self.target or nil
-                WorldLabelRenderSystem:draw(self.labeledEntities, nil, target)
+                WorldLabelRenderSystem:draw(self.labeledEntities, target)
             end
-
-            local spawned = AsteroidFieldSystem:getSpawnedEntities()
-            if #spawned > 0 and showLabels then
-                local eye = CameraManager:getEye()
-                if eye then
-                    for _, aInfo in ipairs(spawned) do
-                        aInfo._dist = (aInfo.pos.x - eye.x)^2 + (aInfo.pos.z - eye.z)^2
-                    end
-                    table.sort(spawned, function(a, b) return a._dist < b._dist end)
-                end
-                local asteroidLabels = {}
-                for i = 1, math.min(10, #spawned) do
-                    table.insert(asteroidLabels, {
-                        entity = spawned[i].entity,
-                        label = spawned[i].label,
-                        category = "asteroid",
-                    })
-                end
-                WorldLabelRenderSystem:draw(asteroidLabels, 20000)
-            end
+            -- (the nearest rocks are marked with the other things to work:
+            -- UI/InteractMarkers)
 
             self:drawNavigation(data:deltaTime())
             Gui:draw()

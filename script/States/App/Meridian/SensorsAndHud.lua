@@ -1093,8 +1093,8 @@ function Meridian:drawNavigation(dt)
     -- What is being hunted: guides round the reticle pointing the way
     if self:isTravelGame() and not self.docked and not self.playerDead then
         self:drawRadialGuides(w, h, font)
-        -- What can be worked, opened or collected: square markers in the view
-        require("UI.InteractMarkers").draw(self, w, h, font)
+        -- What can be worked, opened or collected: marked in the view
+        require("UI.InteractMarkers").draw(self, w, h)
     else
         require("Input.UIMouse").overMarker = false
     end

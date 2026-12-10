@@ -603,7 +603,10 @@ module, which goes in a slot. A module either changes a stat or does something o
   nearest in reach, in cycles (`tool.cycle` seconds, shortened by the `miningRate` stat), putting
   `tool.units` of ore in the hold at the end of each and starting the next on its own, until it is
   stopped, the rock is empty or out of reach, or the hold is full. Without one, a rock is just a
-  rock.
+  rock. With no rock in reach, it cuts the surface of a moon the ship is down by: each moon holds
+  one deposit (`Config.game.moons`), an icy moon water ice or a frozen gas, a rocky one an ore
+  (`res/data/ores.toml` `[composition.moon_icy]`, `[composition.moon_rocky]`), which grows back
+  slowly. The overview's *Mine* and *Target for mining* work on a moon too.
 
 **The action bar** (bottom centre, keys 1-8, `Config.game.actionBar.slots`) holds what the ship
 can do on command: tools on mounts and active modules. Each ship keeps its own arrangement; what is
