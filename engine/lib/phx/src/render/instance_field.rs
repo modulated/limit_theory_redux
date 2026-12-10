@@ -8,6 +8,13 @@
 //! asteroids are dropped) and its index appended to a per-LOD list. The
 //! lists are drawn with `DrawInstancedIndices` (texture-fetch instancing).
 //!
+//! Precision: positions are kept in `f64`, and each instance goes to the GPU
+//! with its position relative to the eye, subtracted here in `f64`
+//! (`InstanceItem`). A belt round a star sits ~1e7 game units out, where an
+//! `f32` steps by a whole unit: composed on the GPU (belt origin minus eye,
+//! plus the rock's place in the belt, both ~1e7), the rocks near the camera
+//! jumped by those steps as it moved.
+//!
 //! All distance and LOD comparisons are done in `f64`, over the same
 //! expressions in the same order as the Lua loop, so the LOD choices are
 //! bit-identical to it.
@@ -36,6 +43,15 @@ const LOD_PX_MIN_SQ: [f64; LOD_COUNT] = [1024.0, 256.0, 64.0, 16.0, 4.0, 1.0, 0.
 /// behind the camera are skipped.
 const CONE_COS_MIN: f64 = -0.3;
 
+/// One instance of a draw: its index into the static data texture and its
+/// position relative to the eye (attribute locations 10 and 11).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct InstanceItem {
+    pub index: u32,
+    pub rel: [f32; 3],
+}
+
 /// Default minimum field size to split over workers.
 const DEFAULT_PARALLEL_MIN: usize = 20_000;
 
@@ -51,22 +67,24 @@ struct CullParams {
     lod_count: usize,
 }
 
-/// One chunk's survivors, in iteration order: asteroid index and LOD.
+/// One chunk's survivors, in iteration order: asteroid index, its position
+/// relative to the eye and its LOD.
 #[derive(Default)]
 struct ChunkOut {
     index: Vec<u32>,
+    rel: Vec<[f32; 3]>,
     lod: Vec<u8>,
 }
 
 /// The immutable, shared part of the field.
 struct FieldData {
-    pos: Vec<[f32; 3]>,
+    pos: Vec<[f64; 3]>,
     scales: Vec<f32>,
     /// `chunks + 1` prefix offsets into `chunk_indices`.
     chunk_offsets: Vec<u32>,
     /// Asteroid indices (0-based), grouped by chunk.
     chunk_indices: Vec<u32>,
-    chunk_centroids: Vec<[f32; 3]>,
+    chunk_centroids: Vec<[f64; 3]>,
 }
 
 impl FieldData {
@@ -84,6 +102,7 @@ impl FieldData {
         out: &mut ChunkOut,
     ) {
         out.index.clear();
+        out.rel.clear();
         out.lod.clear();
         let begin = self.chunk_offsets[c] as usize;
         let end = self.chunk_offsets[c + 1] as usize;
@@ -93,9 +112,9 @@ impl FieldData {
 
         // Centroid eye-distance (world coords = origin + centroid).
         let cen = self.chunk_centroids[c];
-        let rcx = p.origin[0] + cen[0] as f64 - p.eye[0];
-        let rcy = p.origin[1] + cen[1] as f64 - p.eye[1];
-        let rcz = p.origin[2] + cen[2] as f64 - p.eye[2];
+        let rcx = p.origin[0] + cen[0] - p.eye[0];
+        let rcy = p.origin[1] + cen[1] - p.eye[1];
+        let rcz = p.origin[2] + cen[2] - p.eye[2];
         let c_dist_sq = rcx * rcx + rcy * rcy + rcz * rcz;
         if c_dist_sq > p.render_dist_sq {
             return;
@@ -118,9 +137,9 @@ impl FieldData {
                 continue;
             }
             let q = self.pos[iu];
-            let rx = p.origin[0] + q[0] as f64 - p.eye[0];
-            let ry = p.origin[1] + q[1] as f64 - p.eye[1];
-            let rz = p.origin[2] + q[2] as f64 - p.eye[2];
+            let rx = p.origin[0] + q[0] - p.eye[0];
+            let ry = p.origin[1] + q[1] - p.eye[1];
+            let rz = p.origin[2] + q[2] - p.eye[2];
             let dist_sq = rx * rx + ry * ry + rz * rz;
 
             // Projected pixel height ~ scale / dist * pxPerUnit, compared
@@ -133,6 +152,7 @@ impl FieldData {
             }
             if dist_sq * LOD_PX_MIN_SQ[li] <= s2ppu && li < p.lod_count {
                 out.index.push(i);
+                out.rel.push([rx as f32, ry as f32, rz as f32]);
                 out.lod.push(li as u8);
             }
         }
@@ -165,8 +185,8 @@ pub struct InstanceField {
     spawned: Vec<u8>,
     /// Spawned indices for the next FFI `Cull`, set by `SetSpawned`.
     pending_spawned: Vec<u32>,
-    /// Merged, capped result: asteroid indices per LOD.
-    lists: [Vec<u32>; LOD_COUNT],
+    /// Merged, capped result: the instances per LOD.
+    lists: [Vec<InstanceItem>; LOD_COUNT],
     /// LODs in order of first appearance in the merged stream.
     lod_order: Vec<u8>,
     lod_count: usize,
@@ -176,11 +196,11 @@ pub struct InstanceField {
 
 impl InstanceField {
     pub fn new(
-        pos: &[f32],
+        pos: &[f64],
         scales: &[f32],
         chunk_offsets: &[u32],
         chunk_indices: &[u32],
-        chunk_centroids: &[f32],
+        chunk_centroids: &[f64],
     ) -> Self {
         let n = scales.len();
         assert!(pos.len() >= n * 3, "InstanceField: pos too short");
@@ -303,7 +323,10 @@ impl InstanceField {
                 if self.lists[lod].is_empty() {
                     self.lod_order.push(lod as u8);
                 }
-                self.lists[lod].push(out.index[k]);
+                self.lists[lod].push(InstanceItem {
+                    index: out.index[k],
+                    rel: out.rel[k],
+                });
             }
             remaining -= take;
             if remaining == 0 {
@@ -313,9 +336,15 @@ impl InstanceField {
         max_drawn - remaining
     }
 
-    /// The indices of LOD `lod` after the last cull.
-    pub fn indices(&self, lod: usize) -> &[u32] {
+    /// The instances of LOD `lod` after the last cull.
+    pub fn items(&self, lod: usize) -> &[InstanceItem] {
         self.lists.get(lod).map_or(&[], |l| l.as_slice())
+    }
+
+    /// The asteroid indices of LOD `lod` after the last cull.
+    #[cfg(test)]
+    fn indices(&self, lod: usize) -> Vec<u32> {
+        self.items(lod).iter().map(|it| it.index).collect()
     }
 }
 
@@ -326,11 +355,11 @@ impl InstanceField {
     /// `chunk_centroids` is `x, y, z` per chunk. Copied.
     #[bind(name = "Create")]
     pub fn create(
-        pos: &[f32],
+        pos: &[f64],
         scales: &[f32],
         chunk_offsets: &[u32],
         chunk_indices: &[u32],
-        chunk_centroids: &[f32],
+        chunk_centroids: &[f64],
     ) -> InstanceField {
         InstanceField::new(pos, scales, chunk_offsets, chunk_indices, chunk_centroids)
     }
@@ -389,7 +418,7 @@ impl InstanceField {
 
     /// Instances of LOD `lod` (0-based) after the last cull.
     pub fn get_count(&self, lod: u32) -> u32 {
-        self.indices(lod as usize).len() as u32
+        self.items(lod as usize).len() as u32
     }
 
     /// Number of LODs that had instances in the last cull.
@@ -402,12 +431,12 @@ impl InstanceField {
         self.lod_order.get(k as usize).copied().unwrap_or(0) as u32
     }
 
-    /// Record the instanced draw of LOD `lod` with `mesh`. The indices are
-    /// copied into the vertex ring on the calling thread.
+    /// Record the instanced draw of LOD `lod` with `mesh`. The instances
+    /// are copied into the vertex ring on the calling thread.
     pub fn draw(&self, pass: &RenderPass, r: &mut Renderer, lod: u32, mesh: &mut Mesh) {
-        let list = self.indices(lod as usize);
+        let list = self.items(lod as usize);
         if !list.is_empty() {
-            pass.draw_instanced_indices(r, mesh, list);
+            pass.draw_instanced_items(r, mesh, list);
         }
     }
 }
@@ -430,7 +459,7 @@ mod tests {
     const CHUNKS: usize = 32;
 
     /// A belt like the generator makes: ring around the origin, chunked by
-    /// angle, centroids rounded to f32.
+    /// angle (positions as the generator makes them, in f64).
     fn make_belt(n: usize, seed: u64) -> (InstanceField, Vec<[f32; 3]>, Vec<f32>) {
         let mut rng = Lcg(seed);
         let mut pos = Vec::new();
@@ -473,7 +502,8 @@ mod tests {
                 }
             }
         }
-        let flat: Vec<f32> = pos.iter().flat_map(|p| *p).collect();
+        let flat: Vec<f64> = pos.iter().flat_map(|p| p.map(f64::from)).collect();
+        let cent: Vec<f64> = cent.iter().map(|&c| f64::from(c)).collect();
         let f = InstanceField::new(&flat, &scales, &offsets, &indices, &cent);
         (f, pos, scales)
     }
@@ -499,9 +529,9 @@ mod tests {
             }
             let ce = d.chunk_centroids[c];
             let r = [
-                origin[0] + ce[0] as f64 - eye[0],
-                origin[1] + ce[1] as f64 - eye[1],
-                origin[2] + ce[2] as f64 - eye[2],
+                origin[0] + ce[0] - eye[0],
+                origin[1] + ce[1] - eye[1],
+                origin[2] + ce[2] - eye[2],
             ];
             let cd = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
             if cd > dist_sq {
@@ -522,9 +552,9 @@ mod tests {
                     continue;
                 }
                 let q = d.pos[i as usize];
-                let rx = origin[0] + q[0] as f64 - eye[0];
-                let ry = origin[1] + q[1] as f64 - eye[1];
-                let rz = origin[2] + q[2] as f64 - eye[2];
+                let rx = origin[0] + q[0] - eye[0];
+                let ry = origin[1] + q[1] - eye[1];
+                let rz = origin[2] + q[2] - eye[2];
                 let ds = rx * rx + ry * ry + rz * rz;
                 let s = d.scales[i as usize] as f64;
                 let s2 = s * s * ppu;
@@ -606,6 +636,38 @@ mod tests {
                 for r in &results[1..] {
                     assert_eq!(r, &results[0], "max {max}");
                 }
+            }
+        }
+    }
+
+    /// Far out (a belt ~1e7 units from the system's centre, as round a
+    /// star), each instance's place relative to the eye is exact to well
+    /// under a metre (1e-4 units), and moves smoothly as the eye does.
+    #[test]
+    fn relative_positions_are_exact_far_out() {
+        let origin = [1.5e7, -2.0e5, 3.0e6];
+        let pos = [2.0e5f64, 1234.5678, -9.0e4];
+        let mut f = InstanceField::new(&pos, &[50.0], &[0, 1], &[0], &pos);
+        for step in 0..50 {
+            let t = step as f64 * 0.0137;
+            let eye = [
+                origin[0] + pos[0] - 300.0 + t,
+                origin[1] + pos[1] + 40.0,
+                origin[2] + pos[2] - 5.0 - t,
+            ];
+            let n = f.cull_field(eye, [0.0; 3], origin, ppu(), 1.0e14, 10, &[]);
+            assert_eq!(n, 1);
+            let it = (0..LOD_COUNT)
+                .flat_map(|l| f.items(l).to_vec())
+                .next()
+                .unwrap();
+            let want = [300.0 - t, -40.0, 5.0 + t];
+            for k in 0..3 {
+                assert!(
+                    (f64::from(it.rel[k]) - want[k]).abs() < 1e-4,
+                    "{k}: {:?}",
+                    it.rel
+                );
             }
         }
     }

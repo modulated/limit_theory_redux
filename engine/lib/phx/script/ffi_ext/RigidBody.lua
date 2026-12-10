@@ -9,6 +9,32 @@ function onDef_RigidBody_t(_t, mt)
     ---@field getVelocity fun(self: RigidBody, out: Vec3f|nil): Vec3f
     ---@field getVelocityA fun(self: RigidBody, out: Vec3f|nil): Vec3f
 
+    -- Not a number (or an infinity) is never let into the physics: one bad
+    -- force or velocity spreads to the body's position and rotation the next
+    -- step, and from there to everything that follows or draws it. Each
+    -- refusal is logged once from where it was asked, the lead to the bug.
+    local reported = {}
+    local function num(x) return x == x and math.abs(x) < math.huge end
+    local function finite(v, quat)
+        return v ~= nil and num(v.x) and num(v.y) and num(v.z) and (not quat or num(v.w))
+    end
+    local function guarded(name, raw)
+        local quat = name == "setRot" or name == "setRotLocal"
+        return function(self, v)
+            if finite(v, quat) then return raw(self, v) end
+            local where = debug.traceback("", 2)
+            if not reported[where] then
+                reported[where] = true
+                Log.Warn("RigidBody:%s refused a value that is not finite (%s)%s", name, tostring(v), where)
+            end
+        end
+    end
+    for _, name in ipairs({ "applyForce", "applyTorque", "setVelocity", "setVelocityA",
+        "setPos", "setPosLocal", "setRot", "setRotLocal" }) do
+        local raw = mt.__index[name]
+        if raw then mt.__index[name] = guarded(name, raw) end
+    end
+
     function mt.__index.getPos(self, out)
         local out = out or Position()
         libphx.RigidBody_GetPos(self, out)

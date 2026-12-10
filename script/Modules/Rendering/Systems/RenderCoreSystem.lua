@@ -18,6 +18,10 @@ local FullscreenState = { vertex = VertexLayout.Fullscreen }
 -- `updateAutoExposureTarget`); the latency is the frames in flight.
 local CAPTURE_DETERMINISTIC = os.getenv('MERIDIAN_CAPTURE') ~= nil
 local CAPTURE_READBACK_FRAMES = 3
+-- Auto-exposure: the sample grid over the read mip, and how fast each read's
+-- target is eased into the last (per second of the frame's time)
+local GRID_COLS, GRID_ROWS = 64, 36
+local TARGET_EASE = 4.0
 ---@type PipelineState
 local FullscreenAdditive = { vertex = VertexLayout.Fullscreen, blend = BlendMode.Additive }
 
@@ -994,36 +998,35 @@ end
 ---@param dt number
 ---@return number
 function RenderCoreSystem:autoExposureTarget(settings, bytes, w, h, dt)
-    -- Continuous random sampling: 128 samples
-    local numSamples = 128
-    local lumSamples = {}
+    -- An even grid of samples, the same points every time: random points,
+    -- new each read, landed on the planet more or less often from one read
+    -- to the next, and the exposure shimmered (the menu's planet, say)
     local maxLumCap = 0.05
-
-    local seed = (self.frameCounter or 0) + dt * 1000
-    math.randomseed(math.floor(seed * 1000))
-
-    for _ = 1, numSamples do
-        local u = math.random()
-        local v = math.random()
-
-        local x = math.floor(u * (w - 1) + 0.5)
-        local y = math.floor(v * (h - 1) + 0.5)
-
-        bytes:setCursor((y * w + x) * 4)
-        local r = bytes:readU8() / 255
-        local g = bytes:readU8() / 255
-        local b = bytes:readU8() / 255
-
-        local lum = r * 0.2126 + g * 0.7152 + b * 0.0722
-        lum = math.min(lum, maxLumCap)
-        table.insert(lumSamples, math.max(lum, 0.000001))
+    local cols = math.min(w, GRID_COLS)
+    local rows = math.min(h, GRID_ROWS)
+    local lumSamples = self.lumSamples or {}
+    self.lumSamples = lumSamples
+    local n = 0
+    for j = 0, rows - 1 do
+        local y = math.floor((j + 0.5) * h / rows)
+        for i = 0, cols - 1 do
+            local x = math.floor((i + 0.5) * w / cols)
+            bytes:setCursor((y * w + x) * 4)
+            local r = bytes:readU8() / 255
+            local g = bytes:readU8() / 255
+            local b = bytes:readU8() / 255
+            local lum = math.min(r * 0.2126 + g * 0.7152 + b * 0.0722, maxLumCap)
+            n = n + 1
+            lumSamples[n] = math.max(lum, 0.000001)
+        end
     end
+    for k = #lumSamples, n + 1, -1 do lumSamples[k] = nil end
 
     table.sort(lumSamples)
 
     -- Keep lowest 65%
     local validFraction = 0.65
-    local validCount = math.max(1, math.floor(#lumSamples * validFraction))
+    local validCount = math.max(1, math.floor(n * validFraction))
     local logSum = 0.0
     for i = 1, validCount do
         logSum = logSum + math.log(lumSamples[i])
@@ -1040,7 +1043,16 @@ function RenderCoreSystem:autoExposureTarget(settings, bytes, w, h, dt)
 
     local minTarget      = settings.autoExpose.minTarget
     local maxTarget      = settings.autoExpose.maxTarget
-    return Math.Clamp(targetExposure, minTarget, maxTarget)
+    targetExposure       = Math.Clamp(targetExposure, minTarget, maxTarget)
+
+    -- Each read eased into the last (in log terms, a doubling as far as a
+    -- halving), so what is left of its noise never shows as a flicker
+    local last = self.autoExposure.target
+    if last and last > 0 then
+        local k = math.min(1, (dt or 0) * TARGET_EASE)
+        targetExposure = math.exp(math.log(last) + (math.log(targetExposure) - math.log(last)) * k)
+    end
+    return targetExposure
 end
 
 ---@param dt number

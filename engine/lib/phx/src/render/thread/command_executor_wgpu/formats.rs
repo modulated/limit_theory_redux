@@ -264,6 +264,22 @@ pub(super) const INSTANCE_INDEX_ATTRIBUTES: [wgpu::VertexAttribute; 1] = [wgpu::
     shader_location: 10,
 }];
 
+/// The instance list of `DrawInstancedIndices` with `rel` (`InstanceItem`):
+/// the index (`uint`, location 10) and the position relative to the eye
+/// (`vec3`, location 11).
+pub(super) const INSTANCE_ITEM_ATTRIBUTES: [wgpu::VertexAttribute; 2] = [
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Uint32,
+        offset: 0,
+        shader_location: 10,
+    },
+    wgpu::VertexAttribute {
+        format: wgpu::VertexFormat::Float32x3,
+        offset: 4,
+        shader_location: 11,
+    },
+];
+
 /// Formats whose texels are floating point (not clamped, not normalized).
 pub(super) fn is_float_format(format: wgpu::TextureFormat) -> bool {
     use wgpu::TextureFormat as F;

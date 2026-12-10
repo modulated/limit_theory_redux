@@ -66,8 +66,8 @@ function InstanceField:getLodOrderLen() end
 ---@return integer
 function InstanceField:getLodOrder(k) end
 
--- Record the instanced draw of LOD `lod` with `mesh`. The indices are
--- copied into the vertex ring on the calling thread.
+-- Record the instanced draw of LOD `lod` with `mesh`. The instances
+-- are copied into the vertex ring on the calling thread.
 ---@param pass RenderPass
 ---@param r Renderer
 ---@param lod integer

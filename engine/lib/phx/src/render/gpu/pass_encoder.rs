@@ -67,11 +67,14 @@ pub enum PassCmd {
     },
     /// Texture-fetch instancing: `count` u32 indices (attribute location 10)
     /// into a static data texture, written into the vertex ring at `indices`.
+    /// With `rel`, each index is followed by the instance's position relative
+    /// to the eye (`InstanceItem`, location 11: 16 bytes an instance).
     DrawInstancedIndices {
         mesh: ResourceId,
         index_count: u32,
         indices: RingOffset,
         count: u32,
+        rel: bool,
     },
     /// `count` vertices of `layout` from the vertex ring at `vertices`, drawn
     /// with the current pipeline's topology (see `ImmBatcher`).

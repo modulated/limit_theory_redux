@@ -11,9 +11,10 @@
    drift amplitude (game units), for a slow tumble and a back-and-forth
    drift. AsteroidBeltRenderer.motionAt does the same sums for the rocks
    made real near the ship, so a rock does not jump when it changes over.
-   The eye-relative translation (beltOrigin + pos - eye) is composed here,
-   so the producer uploads 4 bytes/instance instead of an 84-byte
-   InstanceData - the key to 100k+ asteroids on the main thread.
+   Each instance arrives as its index (location 10) and its position
+   relative to the eye (location 11), which the producer subtracts in f64
+   (engine/lib/phx/src/render/instance_field.rs): 16 bytes an instance
+   instead of an 84-byte InstanceData - the key to 100k+ asteroids.
    Maps 1:1 to a storage buffer under wgpu.
 ----------------------------------------------------------------------------- */
 
@@ -29,6 +30,7 @@ layout(std140) uniform InstanceParams {
 uniform sampler2D instanceDataTex;
 
 layout(location = 10) in uint instanceIndex;
+layout(location = 11) in vec3 instanceRelEye;
 
 out vec3 objPos;
 out float vertScale;
@@ -59,12 +61,13 @@ void main() {
   vec3 offset = axis * drift * sin(time * driftRate + phase);
 
   normal = normalize(rs * rotateAbout(vertex_normal, axis, angle));
-  /* The producer subtracts (beltOrigin - cameraEye) on the CPU in double
-     precision and passes the small-magnitude result as originRelEye; the
-     baked posScale.xyz is belt-relative. Composing in float32 here avoids
-     the catastrophic cancellation (ULP ~1 GU at AU-scale coords) that
-     jittered asteroids when origin and eye were both ~1e7. */
-  vec3 wp = rs * vp + (posScale.xyz + offset + originRelEye);
+  /* Its place relative to the eye comes worked out in double precision:
+     a belt round a star is ~1e7 units out, where a float steps by a whole
+     unit, so adding the belt's offset from the eye to the rock's place in
+     the belt (both that large) here made near rocks jump in those steps as
+     the camera moved. (originRelEye and posScale.xyz are no longer used for
+     the position.) */
+  vec3 wp = rs * vp + (instanceRelEye + offset);
   pos = wp;
   objPos = vertex_position;
   vertScale = posScale.w;

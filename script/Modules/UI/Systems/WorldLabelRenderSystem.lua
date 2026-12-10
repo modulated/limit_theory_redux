@@ -81,7 +81,8 @@ end
 --- Draw labels for a list of labeled entities
 ---@param labeledEntities table Array of { entity, label, isMoon, parentPos, category, priority, npcRecord }
 ---@param moonDistThreshold number|nil Max camera distance to parent for moon labels (default 100000)
-function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
+---@param skip Entity|nil no label for this one (the locked target: the sensor HUD names it in its brackets)
+function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold, skip)
     if not labeledEntities then return end
     moonDistThreshold = moonDistThreshold or 100000
 
@@ -114,6 +115,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
     for _, entry in ipairs(labeledEntities) do
         -- A ship beyond sensor range carries no label (Meridian:updateSensors)
         if entry.hidden then goto next_label end
+        if skip and entry.entity and entry.entity.id == skip.id then goto next_label end
         -- Hide moon labels unless camera is near the parent planet
         if entry.isMoon and entry.parentPos then
             local dx = cx - entry.parentPos.x
@@ -202,11 +204,19 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
         end
     end
 
-    -- The icons first, under the text; each keeps text off itself
+    -- The icons first, under the text; each keeps text off itself. Far off,
+    -- places crowd onto one spot (a planet and its moons): the one first in
+    -- the order above (station, then planet or star, then moon; nearer first)
+    -- keeps its icon and name, and the ones it covers show neither.
     local iconR = ICON_R * resY / 1080
+    local icons = {}
+    local gap = iconR * 0.6
     for i = 1, #candidates do
         local c = candidates[i]
-        if c.icon then
+        if c.icon and overlapsAny(icons, c.px - iconR - gap, c.py - iconR - gap, c.px + iconR + gap, c.py + iconR + gap) then
+            c.covered = true
+        elseif c.icon then
+            icons[#icons + 1] = { c.px - iconR, c.py - iconR, c.px + iconR, c.py + iconR }
             local col = c.entry.color
             PoiIcons.draw(c.icon, c.px, c.py, iconR, col and { col[1] or col.r, col[2] or col.g, col[3] or col.b } or nil,
                 0.9)
@@ -216,6 +226,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
 
     for i = 1, #candidates do
         local item = candidates[i]
+        if item.covered then goto next_text end
         local entry = item.entry
         local textW = item.width
         local clearance = item.priority >= PRIORITY.npc and ICON_CLEARANCE or (item.icon and iconR + 6 or 10)
@@ -260,6 +271,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, moonDistThreshold)
             DrawEx.TextAdditive(FONT_NAME, entry.shownText, FONT_SIZE, placedX, placedY, textW + 8, LABEL_HEIGHT,
                 col and col[1] or 1.0, col and col[2] or 1.0, col and col[3] or 0.5, 0.9, 0.0, 0.5)
         end
+        ::next_text::
     end
 end
 

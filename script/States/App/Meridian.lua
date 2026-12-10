@@ -848,7 +848,9 @@ function Meridian:onRender(data)
             local showLabels = showHud and GameState.ui.showIndicatorNames
             if showLabels then
                 WorldLabelRenderSystem:beginFrame()
-                WorldLabelRenderSystem:draw(self.labeledEntities)
+                -- (none for the locked target: its brackets carry its name and distance)
+                local target = self.target and self.target:isValid() and self.target or nil
+                WorldLabelRenderSystem:draw(self.labeledEntities, nil, target)
             end
 
             local spawned = AsteroidFieldSystem:getSpawnedEntities()

@@ -7,7 +7,7 @@ use super::{
     BindGroup, PASS_FLUSH_LIMIT, PassCmd, PassCommands, PipelineId, SamplerId, TexView, ViewBlock,
 };
 use crate::math::Matrix;
-use crate::render::{InstanceData, Mesh, Renderer, ScissorUpdate};
+use crate::render::{InstanceData, InstanceItem, Mesh, Renderer, ScissorUpdate};
 use crate::system::{Metric, Profiler};
 
 pub const MAX_COLOR_ATTACHMENTS: usize = 4;
@@ -209,6 +209,32 @@ impl RenderPass {
         r.pass_alloc(size)
     }
 
+    /// Texture-fetch instancing with each instance's position relative to
+    /// the eye (`InstanceItem`: the index at location 10, the position at
+    /// location 11, 16 bytes), subtracted on the CPU in `f64` so the shader
+    /// never adds two large floats (see `instance_field.rs`).
+    pub fn draw_instanced_items(&self, r: &mut Renderer, mesh: &mut Mesh, items: &[InstanceItem]) {
+        self.check(r, "drawInstancedItems");
+        r.pass_require_open("drawInstancedItems");
+        if items.is_empty() {
+            return;
+        }
+        let (mesh, index_count) = mesh.resource_and_index_count(r);
+        #[allow(unsafe_code)]
+        // SAFETY: `InstanceItem` is repr(C), a u32 and three f32s, no padding.
+        let bytes = unsafe {
+            std::slice::from_raw_parts(items.as_ptr().cast::<u8>(), std::mem::size_of_val(items))
+        };
+        let at = r.data.vertex_ring.alloc_copy(bytes);
+        r.pass_draw(PassCmd::DrawInstancedIndices {
+            mesh,
+            index_count,
+            indices: at,
+            count: items.len() as u32,
+            rel: true,
+        });
+    }
+
     fn check(&self, r: &Renderer, what: &str) {
         let pass = &r.data.pass;
         if pass.serial != self.serial || pass.open.is_none() {
@@ -345,6 +371,7 @@ impl RenderPass {
             index_count,
             indices: at,
             count: indices.len() as u32,
+            rel: false,
         });
     }
 

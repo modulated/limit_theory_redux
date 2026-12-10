@@ -216,6 +216,12 @@ local function draw(pass, shader, mesh, plumes, eye, fill)
     pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
     for i = 1, #plumes do
         local p = plumes[i]
+        -- A ship whose body went bad (not finite) has no plume to draw
+        local f2 = p.fx * p.fx + p.fy * p.fy + p.fz * p.fz
+        if not (f2 > 1e-12 and f2 < math.huge and p.x == p.x and p.y == p.y and p.z == p.z
+                and math.abs(p.x + p.y + p.z) < math.huge) then
+            goto next_plume
+        end
         local pos = Position(p.x, p.y, p.z)
         local dir = Vec3f(p.fx, p.fy, p.fz)
         local m = Matrix.LookUp(pos:relativeTo(eye), Vec3f(-p.fx, -p.fy, -p.fz), Math.OrthoVector(dir))
@@ -225,6 +231,7 @@ local function draw(pass, shader, mesh, plumes, eye, fill)
         user[0], user[1], user[2], user[3] = p.r, p.g, p.b, p.alpha
         fill(user, p)
         pass:drawMesh(mesh)
+        ::next_plume::
     end
 end
 

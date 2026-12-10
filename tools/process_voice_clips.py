@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Slice and DSP-process the ElevenLabs ship-AI voice recording into 47 OGG clips.
+"""Slice and DSP-process the ElevenLabs ship-AI voice recording into 47 OGG clips, plus the later one-line recordings (PICKUPS).
 
 Requires `ffmpeg` (built with librubberband and libvorbis) and `ffprobe` on PATH.
 
@@ -95,6 +95,13 @@ CLIPS = [
     (85.83, 88.19, "outpost_defense_down", "Warning. Outpost defenses destroyed."),
     (88.60, 91.56, "crew_unpaid",          "Crew contract terminated. Insufficient funds."),
     (92.02, 93.53, "job_complete",         "Manufacturing job complete."),
+]
+
+# Lines recorded later, one take a file in res/sound/system/audio/source/:
+# (file, start_s, end_s, key, transcript). Same processing as the master's lines.
+PICKUP_DIR = os.path.join(REPO_ROOT, "res/sound/system/audio/source")
+PICKUPS = [
+    ("destination_reached.mp3", 0.00, 1.76, "destination_reached", "Destination reached."),
 ]
 
 
@@ -235,6 +242,53 @@ def probe_duration(path):
     return float(out)
 
 
+def to_wav(args, source, wav):
+    """Decode a recording to lossless mono WAV at the output rate."""
+    subprocess.run(
+        ["ffmpeg", "-y", "-v", "error", "-i", source, "-ac", "1", "-ar", str(args.sample_rate), wav],
+        check=True,
+    )
+
+
+def export_clip(args, fx_chain, raw_wav, tmp_fx_wav, s0, s1, key):
+    """Slice [s0, s1] of raw_wav, run the chain, normalise, write <key>.ogg."""
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-ss", f"{s0:.3f}", "-to", f"{s1:.3f}",
+            "-i", raw_wav,
+            "-af", fx_chain,
+            "-ac", "1", "-ar", str(args.sample_rate),
+            tmp_fx_wav,
+        ],
+        check=True,
+    )
+
+    peak_db = measure_max_db(tmp_fx_wav)
+    gain_db = min(12.0, args.peak_db - peak_db)
+    dur = probe_duration(tmp_fx_wav)
+    fade_out_start = max(args.fade_in + 0.01, dur - args.fade_out)
+
+    out_ogg = os.path.join(args.out_dir, f"{key}.ogg")
+    fin_af = (
+        f"volume={gain_db:.2f}dB,"
+        f"afade=t=in:st=0:d={args.fade_in:.4f},"
+        f"afade=t=out:st={fade_out_start:.4f}:d={args.fade_out:.4f}"
+    )
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-v", "error",
+            "-i", tmp_fx_wav,
+            "-af", fin_af,
+            "-ac", "1", "-ar", str(args.sample_rate),
+            "-c:a", "libvorbis", "-q:a", f"{args.vorbis_quality:.1f}",
+            out_ogg,
+        ],
+        check=True,
+    )
+    return dur, os.path.getsize(out_ogg)
+
+
 def main():
     args = parse_args()
 
@@ -245,7 +299,7 @@ def main():
     if not os.path.isfile(args.source):
         sys.exit(f"Error: source audio file not found: {args.source}")
 
-    all_keys = {k for _, _, k, _ in CLIPS}
+    all_keys = {k for _, _, k, _ in CLIPS} | {k for _, _, _, k, _ in PICKUPS}
     if args.only:
         unknown = [k for k in args.only if k not in all_keys]
         if unknown:
@@ -259,7 +313,8 @@ def main():
         print("Source: ", args.source)
         print("Out dir:", args.out_dir)
         print("Filter: ", fx_chain)
-        print(f"Clips ({len(selected)}/{len(CLIPS)}):", ", ".join(k for _, _, k, _ in CLIPS if k in selected))
+        keys = [k for _, _, k, _ in CLIPS] + [k for _, _, _, k, _ in PICKUPS]
+        print(f"Clips ({len(selected)}/{len(keys)}):", ", ".join(k for k in keys if k in selected))
         return
 
     os.makedirs(args.out_dir, exist_ok=True)
@@ -269,15 +324,7 @@ def main():
         raw_wav = os.path.join(tmpdir, "source_raw.wav")
         tmp_fx_wav = os.path.join(tmpdir, "clip_fx.wav")
 
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-v", "error",
-                "-i", args.source,
-                "-ac", "1", "-ar", str(args.sample_rate),
-                raw_wav,
-            ],
-            check=True,
-        )
+        to_wav(args, args.source, raw_wav)
 
         exported = 0
         total_bytes = 0
@@ -289,42 +336,19 @@ def main():
             s0 = max(prev_end + 0.04 if idx > 1 else 0.0, t0 - 0.020)
             s1 = min(next_start - 0.04 if idx < len(CLIPS) else src_duration, t1 + 0.045)
 
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-v", "error",
-                    "-ss", f"{s0:.3f}", "-to", f"{s1:.3f}",
-                    "-i", raw_wav,
-                    "-af", fx_chain,
-                    "-ac", "1", "-ar", str(args.sample_rate),
-                    tmp_fx_wav,
-                ],
-                check=True,
-            )
+            dur, sz = export_clip(args, fx_chain, raw_wav, tmp_fx_wav, s0, s1, key)
+            total_bytes += sz
+            exported += 1
+            print(f"{idx:2d}. {key:22s} {dur:4.2f}s  {sz/1024:5.1f} KB  | {txt}")
 
-            peak_db = measure_max_db(tmp_fx_wav)
-            gain_db = min(12.0, args.peak_db - peak_db)
-            dur = probe_duration(tmp_fx_wav)
-            fade_out_start = max(args.fade_in + 0.01, dur - args.fade_out)
-
-            out_ogg = os.path.join(args.out_dir, f"{key}.ogg")
-            fin_af = (
-                f"volume={gain_db:.2f}dB,"
-                f"afade=t=in:st=0:d={args.fade_in:.4f},"
-                f"afade=t=out:st={fade_out_start:.4f}:d={args.fade_out:.4f}"
-            )
-            subprocess.run(
-                [
-                    "ffmpeg", "-y", "-v", "error",
-                    "-i", tmp_fx_wav,
-                    "-af", fin_af,
-                    "-ac", "1", "-ar", str(args.sample_rate),
-                    "-c:a", "libvorbis", "-q:a", f"{args.vorbis_quality:.1f}",
-                    out_ogg,
-                ],
-                check=True,
-            )
-
-            sz = os.path.getsize(out_ogg)
+        for idx, (name, t0, t1, key, txt) in enumerate(PICKUPS, len(CLIPS) + 1):
+            if key not in selected:
+                continue
+            pickup_wav = os.path.join(tmpdir, "pickup_raw.wav")
+            to_wav(args, os.path.join(PICKUP_DIR, name), pickup_wav)
+            s0 = max(0.0, t0 - 0.020)
+            s1 = min(probe_duration(pickup_wav), t1 + 0.045)
+            dur, sz = export_clip(args, fx_chain, pickup_wav, tmp_fx_wav, s0, s1, key)
             total_bytes += sz
             exported += 1
             print(f"{idx:2d}. {key:22s} {dur:4.2f}s  {sz/1024:5.1f} KB  | {txt}")

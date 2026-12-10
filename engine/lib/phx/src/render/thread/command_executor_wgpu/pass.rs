@@ -13,6 +13,9 @@ use crate::render::{MAX_COLOR_ATTACHMENTS, Samplers, face_layer};
 
 /// Bytes of one entry of an instance index list (`uint`).
 const INSTANCE_INDEX_SIZE: u64 = 4;
+/// Bytes of one entry of an instance list with eye-relative positions
+/// (`InstanceItem`: `uint` and `vec3`).
+const INSTANCE_ITEM_SIZE: u64 = 16;
 
 /// Cache key of a texture view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -33,8 +36,9 @@ pub(super) enum Flavor {
     Mesh(u32, u8),
     /// The mesh plus `InstanceData` per instance.
     MeshInstanced(u32, u8),
-    /// The mesh plus an instance index list.
-    MeshIndices(u32, u8),
+    /// The mesh plus an instance index list; `true`: each index followed by
+    /// the instance's position relative to the eye (`InstanceItem`).
+    MeshIndices(u32, u8, bool),
     Fullscreen,
     Imm2D,
     Imm3D,
@@ -710,14 +714,18 @@ impl WgpuCommandExecutor {
                 index_count,
                 indices,
                 count,
+                rel,
             } => {
                 let Some(WgpuResource::Mesh(m)) = self.resources.get(mesh) else {
                     warn!("wgpu: DrawInstancedIndices: mesh {mesh:?} not found");
                     return;
                 };
                 let (vb, ib) = (m.vertex_buffer.clone(), m.index_buffer.clone());
-                let flavor =
-                    Flavor::MeshIndices(m.vertex_format.stride, format_flags(&m.vertex_format));
+                let flavor = Flavor::MeshIndices(
+                    m.vertex_format.stride,
+                    format_flags(&m.vertex_format),
+                    *rel,
+                );
                 let Some(buffer) = self.ring_vertex[pass.slot]
                     .get(indices.buffer as usize)
                     .cloned()
@@ -739,7 +747,12 @@ impl WgpuCommandExecutor {
                     .clone();
                 let rp = pass.rpass.as_mut().expect("prepared");
                 let start = indices.offset as u64;
-                let end = start + *count as u64 * INSTANCE_INDEX_SIZE;
+                let size = if *rel {
+                    INSTANCE_ITEM_SIZE
+                } else {
+                    INSTANCE_INDEX_SIZE
+                };
+                let end = start + *count as u64 * size;
                 rp.set_vertex_buffer(0, vb.slice(..));
                 rp.set_vertex_buffer(1, buffer.slice(start..end));
                 rp.set_vertex_buffer(flavor.defaults_slot(), defaults.slice(..32));
@@ -1003,12 +1016,20 @@ impl WgpuCommandExecutor {
                     attrs: INSTANCE_ATTRIBUTES.to_vec(),
                 },
             ],
-            Flavor::MeshIndices(stride, flags) => vec![
+            Flavor::MeshIndices(stride, flags, rel) => vec![
                 mesh_attrs(stride, flags),
-                Vb {
-                    stride: INSTANCE_INDEX_SIZE,
-                    step: wgpu::VertexStepMode::Instance,
-                    attrs: INSTANCE_INDEX_ATTRIBUTES.to_vec(),
+                if rel {
+                    Vb {
+                        stride: INSTANCE_ITEM_SIZE,
+                        step: wgpu::VertexStepMode::Instance,
+                        attrs: INSTANCE_ITEM_ATTRIBUTES.to_vec(),
+                    }
+                } else {
+                    Vb {
+                        stride: INSTANCE_INDEX_SIZE,
+                        step: wgpu::VertexStepMode::Instance,
+                        attrs: INSTANCE_INDEX_ATTRIBUTES.to_vec(),
+                    }
                 },
             ],
             Flavor::Fullscreen => vec![Vb {

@@ -7,6 +7,7 @@ local BackgroundView = UICore.View {
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
 local ResponsiveSize = require("Types.ResponsiveSize")
+local CursorManager = require("Input.CursorManager")
 
 local lastMousePos = Vec2f(0, 0)
 local lastMoved = TimeStamp.Now()
@@ -24,13 +25,15 @@ function BackgroundView:onInput()
     if distance(mousePos.x, mousePos.y, lastMousePos.x, lastMousePos.y) > minDistance then
         lastMoved = TimeStamp.Now()
         lastMousePos = mousePos
+        if not menuVisible then CursorManager:free() end
         menuVisible = true
-        Input:setCursorVisible(true)
     end
 
-    if lastMoved:getElapsed() >= 5 then
+    -- (through the cursor manager, which owns the cursor's visibility: set
+    -- straight on Input, it put it back each frame and the cursor flickered)
+    if menuVisible and lastMoved:getElapsed() >= 5 then
         menuVisible = false
-        Input:setCursorVisible(false)
+        CursorManager:set(false, CursorGrabMode.None)
     end
 end
 
@@ -42,7 +45,7 @@ end
 
 function BackgroundView:onViewClose(_isPageClose)
     menuVisible = true
-    Input:setCursorVisible(true) -- reset
+    CursorManager:free() -- reset
 end
 
 local function getLayoutContainerWidthPercentage() --todo: needs replacement with a more sophisticated layout system

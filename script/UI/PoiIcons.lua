@@ -50,6 +50,11 @@ local BY_TYPE = {
 ---@param entity Entity|nil
 ---@return string|nil
 function PoiIcons.kindOf(entity)
+    -- A gate carries a Name ("Gate to ..."), which is what it prints as:
+    -- known by its gate instead
+    if entity and entity.get and entity:get(require("Modules.Navigation.Components").JumpGate) then
+        return "gate"
+    end
     local name = entity and tostring(entity) or ""
     for _, t in ipairs(BY_TYPE) do
         if name:find(t[1], 1, true) then return t[2] end

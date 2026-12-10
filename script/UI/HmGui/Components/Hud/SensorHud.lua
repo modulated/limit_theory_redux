@@ -855,6 +855,8 @@ local function new(_, args)
                 end
 
                 local offScreen = {} -- drawn after the glows, over them
+                -- A station already carries its place icon from the world's labels
+                local placeLabels = GameState.ui and GameState.ui.showIndicatorNames
                 for _, c in ipairs(picture.objects) do
                     local o, r = c.object, c.reading
                     local isTarget = o == targetObject
@@ -904,7 +906,8 @@ local function new(_, args)
                                 text(o.name, px - half + 15, py - half - 10, 12, style.pale, 0.95 * alpha, "left")
                             end
                             text(SensorText.distance(c.distance), px, py + half + 17, 11, style.pale, 0.8 * alpha, "center")
-                        elseif small then
+                        elseif small and not (o.kind == "station" and placeLabels) then
+                            -- (a station's place icon comes from the world's labels)
                             if shown <= 1 then
                                 blob(style.unknown, 0.9, px, py, MARKER_BLOB * 0.8)
                             else

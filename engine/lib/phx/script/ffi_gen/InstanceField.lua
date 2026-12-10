@@ -18,7 +18,7 @@ function Loader.defineType()
     do -- C Definitions
         ffi.cdef [[
             void           InstanceField_Free           (InstanceField*);
-            InstanceField* InstanceField_Create         (float const* pos, uint64 pos_size, float const* scales, uint64 scales_size, uint32 const* chunkOffsets, uint64 chunkOffsets_size, uint32 const* chunkIndices, uint64 chunkIndices_size, float const* chunkCentroids, uint64 chunkCentroids_size);
+            InstanceField* InstanceField_Create         (double const* pos, uint64 pos_size, float const* scales, uint64 scales_size, uint32 const* chunkOffsets, uint64 chunkOffsets_size, uint32 const* chunkIndices, uint64 chunkIndices_size, double const* chunkCentroids, uint64 chunkCentroids_size);
             void           InstanceField_SetWorkers     (InstanceField*, uint32 workers);
             void           InstanceField_SetLodCount    (InstanceField*, uint32 count);
             void           InstanceField_SetSpawned     (InstanceField*, uint32 const* spawned, uint64 spawned_size);

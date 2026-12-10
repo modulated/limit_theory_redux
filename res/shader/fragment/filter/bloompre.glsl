@@ -19,12 +19,25 @@ vec3 safeSample(vec2 p) {
   return clamp(s, vec3(0.0), vec3(64.0));
 }
 
+/* A tap weighted down by its own brightness (Karis average): a pixel far
+   brighter than its neighbours (a star's sprite, a glint on a planet's
+   limb) counts little more than a merely bright one. With a plain average,
+   such a point lighting a pixel one frame and missing it the next, as the
+   camera moved, swung the whole glow it spreads: the bright areas
+   flickered. Broad bright areas bloom as before. */
+vec4 karis(vec2 p) {
+  vec3 s = safeSample(p);
+  float w = 1.0 / (1.0 + lum(s));
+  return vec4(s * w, w);
+}
+
 void main() {
   vec2 d = 1.0 / size;
-  vec3 c = 0.25 * (safeSample(uv + vec2(-d.x, -d.y)) +
-                   safeSample(uv + vec2( d.x, -d.y)) +
-                   safeSample(uv + vec2(-d.x,  d.y)) +
-                   safeSample(uv + vec2( d.x,  d.y)));
+  vec4 k = karis(uv + vec2(-d.x, -d.y)) +
+           karis(uv + vec2( d.x, -d.y)) +
+           karis(uv + vec2(-d.x,  d.y)) +
+           karis(uv + vec2( d.x,  d.y));
+  vec3 c = k.xyz / max(k.w, 1e-6);
   float a = lum(c);
   // c *= (1.0 - exp(-lum(c))) / lum(c);
   outColor = vec4(c, a);

@@ -291,9 +291,9 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
 
     -- Prefix-sum offsets into a flat index array, plus centroids
     local chunkOffsets = ffi.new('int32_t[?]', CHUNK_COUNT + 2)
-    local chunkCx = ffi.new('float[?]', CHUNK_COUNT + 1)
-    local chunkCy = ffi.new('float[?]', CHUNK_COUNT + 1)
-    local chunkCz = ffi.new('float[?]', CHUNK_COUNT + 1)
+    local chunkCx = ffi.new('double[?]', CHUNK_COUNT + 1)
+    local chunkCy = ffi.new('double[?]', CHUNK_COUNT + 1)
+    local chunkCz = ffi.new('double[?]', CHUNK_COUNT + 1)
     local total = 0
     for c = 1, CHUNK_COUNT do
         chunkOffsets[c] = total
@@ -329,7 +329,10 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
     -- once; the per-frame chunk cull, screen-size LOD selection, sub-pixel
     -- culling and draw cap all run there (optionally on worker threads).
     -- Asteroid and chunk indices are 0-based on the Rust side.
-    local fPos = ffi.new('float[?]', nAst * 3 + 1)
+    -- (Positions and centroids in double: a belt round a star is ~1e7 units
+    -- out, where a float steps by a whole unit; Rust hands each drawn rock
+    -- to the GPU relative to the eye, worked out in double.)
+    local fPos = ffi.new('double[?]', nAst * 3 + 1)
     local fScales = ffi.new('float[?]', nAst + 1)
     for i = 1, nAst do
         local a = asteroidData[i]
@@ -342,7 +345,7 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
     for k = 0, CHUNK_COUNT do fOffsets[k] = chunkOffsets[k + 1] end
     local fIndices = ffi.new('uint32_t[?]', total + 1)
     for p = 0, total - 1 do fIndices[p] = chunkIndices[p] - 1 end
-    local fCentroids = ffi.new('float[?]', CHUNK_COUNT * 3)
+    local fCentroids = ffi.new('double[?]', CHUNK_COUNT * 3)
     for c = 1, CHUNK_COUNT do
         fCentroids[(c - 1) * 3 + 0] = chunkCx[c]
         fCentroids[(c - 1) * 3 + 1] = chunkCy[c]
