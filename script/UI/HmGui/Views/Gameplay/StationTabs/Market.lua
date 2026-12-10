@@ -567,7 +567,8 @@ function StationTabs.market(station, W, H)
     labelled("Order price")
     local stepPrice = math.max(1, math.floor(st.price * 0.1))
     st.price = math.max(1, StationFrame.stepper(st.price,
-        { { "-10%", -stepPrice }, { "-1", -1 }, { "+1", 1 }, { "+10%", stepPrice } }))
+        { { "-10%", -stepPrice }, { "-1", -1 }, { "+1", 1 }, { "+10%", stepPrice } },
+        numberField("marketPrice", st.price, function(n) st.price = n end)))
     if shortcut("Best") and best then st.price = math.max(1, math.floor(best)) end
     Gui:endContainer()
     st.qty = math.min(st.qty, buying and 1000000000 or math.max(1, inH))
