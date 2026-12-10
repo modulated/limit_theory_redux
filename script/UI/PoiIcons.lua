@@ -13,22 +13,23 @@ local DrawEx = require("UI.DrawEx")
 local PoiIcons = {}
 
 --- The colour of each kind, { r, g, b }: what an icon is drawn in unless
---- the caller has a better one (a planet's own colour, a faction's)
+--- the caller has a better one (a planet's own colour, a faction's): light,
+--- soft pastels that sit quietly on the dark map
 PoiIcons.COLORS = {
-    star = { 1.00, 0.86, 0.36 },
-    planet = { 0.45, 0.72, 1.00 },
-    moon = { 0.76, 0.79, 0.84 },
-    station = { 1.00, 0.66, 0.30 },
-    gate = { 0.35, 0.90, 1.00 },
-    belt = { 0.85, 0.72, 0.48 },
-    asteroid = { 0.85, 0.72, 0.55 },
-    ship = { 0.89, 0.91, 0.93 },
-    anomaly = { 0.68, 0.50, 1.00 },
-    gas = { 0.45, 0.95, 0.75 },
-    radiation = { 1.00, 0.85, 0.30 },
-    salvage = { 0.25, 0.90, 0.84 },
-    cache = { 0.35, 1.00, 0.92 },
-    signal = { 0.85, 0.75, 0.45 },
+    star = { 1.00, 0.91, 0.66 },
+    planet = { 0.66, 0.80, 0.96 },
+    moon = { 0.84, 0.86, 0.89 },
+    station = { 0.96, 0.79, 0.63 },
+    gate = { 0.66, 0.89, 0.93 },
+    belt = { 0.89, 0.82, 0.69 },
+    asteroid = { 0.86, 0.79, 0.71 },
+    ship = { 0.93, 0.94, 0.95 },
+    anomaly = { 0.80, 0.72, 0.95 },
+    gas = { 0.68, 0.91, 0.81 },
+    radiation = { 0.95, 0.89, 0.62 },
+    salvage = { 0.66, 0.89, 0.85 },
+    cache = { 0.95, 0.75, 0.82 },
+    signal = { 0.91, 0.85, 0.66 },
 }
 
 --- The kinds by an entity's type (its name, e.g. "PlanetEntity(12)"); first
