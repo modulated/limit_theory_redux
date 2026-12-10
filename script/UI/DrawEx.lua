@@ -64,6 +64,12 @@ function DrawEx.Icon(icon, x, y, sx, sy, color)
     Imm.Icon(icon, Samplers.Point, x, y, sx, sy, tint(color))
 end
 
+--- An icon drawn smooth: sampled through its mip chain, for a texture drawn
+--- smaller than its size
+function DrawEx.IconSmooth(icon, x, y, sx, sy, color)
+    Imm.Icon(icon, Samplers.LinearMipClamp, x - 0.5 * sx, y - 0.5 * sy, sx, sy, tint(color))
+end
+
 function DrawEx.Line(x1, y1, x2, y2, color, fade)
     Imm.LineGlow(x1, y1, x2, y2, tint(color), fade and true or false, padLine)
 end

@@ -41,3 +41,17 @@ The script reads paths, rectangles, circles, ellipses, polygons, lines and
 follow their fill rule, and a radial gradient fills a circle from its centre.
 Text, filters, masks and clip paths are left out. `svgshapes.py` is the SVG
 reader.
+
+## Place icons
+
+The icons for places on the system map and over the game world (star,
+planet, moon, station, gate, belt, asteroid, ship, anomaly, gas, radiation,
+salvage, cache, signal) are in `poi-icons.svg`: one group per icon, each on a
+24-unit grid with 1.75 strokes, one every 32 units along the row.
+`make_poi_icons.py` renders them to `res/tex2d/poi-icon/<name>.png`, 128 x 128
+with the grid over 120 pixels, not cropped, so every icon keeps its size and
+centre. `script/UI/PoiIcons.lua` draws them, tinted.
+
+```sh
+python -I tools/ui-icons/make_poi_icons.py
+```
