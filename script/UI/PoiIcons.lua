@@ -81,6 +81,18 @@ function PoiIcons.kindOfEntry(e)
     return PoiIcons.kindOf(e.entity)
 end
 
+--- A crisp filled disc (DrawEx.Circle is a soft glow): a fan of triangles
+local function disc(x, y, r, c)
+    local n = math.max(10, math.min(28, math.floor(r * 2.5)))
+    local px, py = x + r, y
+    for i = 1, n do
+        local ang = i / n * math.pi * 2
+        local nx, ny = x + math.cos(ang) * r, y + math.sin(ang) * r
+        DrawEx.SimpleTri(x, y, px, py, nx, ny, c)
+        px, py = nx, ny
+    end
+end
+
 local function col(rgb, a)
     return Color(rgb[1], rgb[2], rgb[3], a)
 end
@@ -102,7 +114,7 @@ local DRAW = {}
 
 function DRAW.star(x, y, r, rgb, a, w)
     local c = col(rgb, a)
-    DrawEx.Circle(x, y, r * 0.38, c)
+    disc(x, y, r * 0.38, c)
     for i = 0, 7 do
         local ang = i * math.pi / 4
         local long = i % 2 == 0
@@ -113,7 +125,7 @@ function DRAW.star(x, y, r, rgb, a, w)
 end
 
 function DRAW.planet(x, y, r, rgb, a, w)
-    DrawEx.Circle(x, y, r * 0.5, col(rgb, a))
+    disc(x, y, r * 0.5, col(rgb, a))
     -- The ring: dark under the line where it crosses the disc, so it reads
     DrawEx.SimpleLine(x - r, y + r * 0.42, x + r, y - r * 0.42, Color(0, 0, 0, 0.7 * a), w + 2)
     DrawEx.SimpleLine(x - r, y + r * 0.42, x + r, y - r * 0.42, col(rgb, a), w)
@@ -121,15 +133,15 @@ end
 
 function DRAW.moon(x, y, r, rgb, a, w)
     DrawEx.Ring(x, y, r * 0.9, ringColor(rgb, 0.45 * a), false)
-    DrawEx.Circle(x, y, r * 0.42, col(rgb, a))
-    DrawEx.Circle(x + r * 0.64, y - r * 0.64, math.max(1, w * 0.9), col(rgb, a))
+    disc(x, y, r * 0.42, col(rgb, a))
+    disc(x + r * 0.64, y - r * 0.64, math.max(1, w * 0.9), col(rgb, a))
 end
 
 function DRAW.station(x, y, r, rgb, a, w)
     local c = col(rgb, a)
     local h = r * 0.48
     poly(x, y, { 0, -h, h, 0, 0, h, -h, 0 }, c, w)
-    DrawEx.Circle(x, y, math.max(1, w * 0.8), c)
+    disc(x, y, math.max(1, w * 0.8), c)
     -- A boom out to a panel on either side
     for _, s in ipairs({ -1, 1 }) do
         DrawEx.SimpleLine(x + s * h, y, x + s * r * 0.66, y, c, w)
@@ -148,7 +160,7 @@ function DRAW.gate(x, y, r, rgb, a, w)
         DrawEx.SimpleLine(x + math.cos(ang) * r * 0.82, y + math.sin(ang) * r * 0.82,
             x + math.cos(ang) * r * 0.45, y + math.sin(ang) * r * 0.45, c, w)
     end
-    DrawEx.Circle(x, y, math.max(1, w * 0.8), c)
+    disc(x, y, math.max(1, w * 0.8), c)
 end
 
 local ROCK = { 1.0, 0.72, 0.95, 0.66, 0.9, 0.78, 0.98 }
@@ -201,13 +213,13 @@ function DRAW.gas(x, y, r, rgb, a, _w)
     DrawEx.Ring(x - r * 0.38, y + r * 0.14, r * 0.42, rc, false)
     DrawEx.Ring(x + r * 0.12, y - r * 0.2, r * 0.52, rc, false)
     DrawEx.Ring(x + r * 0.5, y + r * 0.22, r * 0.38, rc, false)
-    DrawEx.Circle(x + r * 0.12, y - r * 0.2, r * 0.18, col(rgb, 0.5 * a))
+    disc(x + r * 0.12, y - r * 0.2, r * 0.18, col(rgb, 0.5 * a))
 end
 
 function DRAW.radiation(x, y, r, rgb, a, w)
     local c = col(rgb, a)
     DrawEx.Ring(x, y, r * 0.95, ringColor(rgb, 0.55 * a), false)
-    DrawEx.Circle(x, y, r * 0.16, c)
+    disc(x, y, r * 0.16, c)
     for i = 0, 2 do
         local ang = -math.pi / 2 + i * math.pi * 2 / 3
         DrawEx.SimpleLine(x + math.cos(ang) * r * 0.32, y + math.sin(ang) * r * 0.32,
@@ -224,8 +236,8 @@ function DRAW.salvage(x, y, r, rgb, a, w)
     DrawEx.SimpleLine(x - h, y + h, x + h, y + h, c, w)
     DrawEx.SimpleLine(x + h, y + h, x + h, y - h * 0.2, c, w)
     DrawEx.SimpleLine(x - h * 0.2, y + h * 0.3, x + h * 0.35, y - h * 0.35, col(rgb, 0.7 * a), w)
-    DrawEx.Circle(x + r * 0.82, y - r * 0.78, math.max(1, w), c)
-    DrawEx.Circle(x + r * 0.45, y - r * 0.98, math.max(1, w * 0.7), c)
+    disc(x + r * 0.82, y - r * 0.78, math.max(1, w), c)
+    disc(x + r * 0.45, y - r * 0.98, math.max(1, w * 0.7), c)
 end
 
 function DRAW.cache(x, y, r, rgb, a, w)
@@ -245,7 +257,7 @@ function DRAW.signal(x, y, r, rgb, a, w)
         DrawEx.SimpleLine(x + math.cos(a0) * r * 0.85, y + math.sin(a0) * r * 0.85,
             x + math.cos(a1) * r * 0.85, y + math.sin(a1) * r * 0.85, c, w)
     end
-    DrawEx.Circle(x, y, math.max(1.2, r * 0.18), c)
+    disc(x, y, math.max(1.2, r * 0.18), c)
 end
 
 --- Draw an icon centred on (x, y), `r` pixels from the centre to its edge.
@@ -263,7 +275,7 @@ function PoiIcons.draw(kind, x, y, r, rgb, alpha)
     if f then
         f(x, y, r, c, a, w)
     else
-        DrawEx.Circle(x, y, math.max(2, r * 0.35), col(c, a))
+        disc(x, y, math.max(2, r * 0.35), col(c, a))
     end
 end
 
