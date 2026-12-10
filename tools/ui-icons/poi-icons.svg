@@ -21,9 +21,9 @@
       <rect fill="#ffffff" stroke="none" x="9.5" y="8.5" width="5" height="7" rx="1"/>
     </g>
     <g id="gate" transform="translate(128 0)">
-      <ellipse cx="12" cy="12" rx="7.5" ry="10"/>
-      <ellipse cx="13.2" cy="12" rx="4.4" ry="6.4"/>
-      <ellipse fill="#ffffff" stroke="none" cx="14" cy="12" rx="1.7" ry="2.8"/>
+      <circle cx="4.7" cy="12" r="3.6"/>
+      <circle cx="19.3" cy="12" r="3.6"/>
+      <path stroke-width="1.4" d="M9.4 8.4H10.6M13.4 8.4H14.6M9.4 15.6H10.6M13.4 15.6H14.6M11.3 12H12.7"/>
     </g>
     <g id="belt" transform="translate(160 0)" fill="#ffffff" stroke="none">
       <circle cx="21.27" cy="8.25" r="2.1"/>
