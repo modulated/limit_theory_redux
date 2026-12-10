@@ -371,6 +371,14 @@ impl HmGui {
         Profiler::end();
     }
 
+    /// The blurred scene behind the UI, for the frosted backgrounds of the
+    /// next `draw` (`set_backdrop_blur`): set each frame a scene is drawn,
+    /// as it is forgotten after drawing. `image` is the scene's size or a
+    /// fraction of it (it is stretched over the screen).
+    pub fn set_backdrop(&mut self, image: &Tex2D) {
+        self.renderer.set_backdrop(Some(image.clone()));
+    }
+
     /// Begin a whole screen new layer on top of the current one.
     /// Position of the layer (top/left corner) will be [0, 0] and size will be a size of the screen set in [`HmGui::begin_gui`].
     /// All new elements will be added to this new layer.
@@ -1207,6 +1215,41 @@ impl HmGui {
         let mut widget = last.as_mut();
 
         widget.opacity = opacity;
+    }
+
+    /// Put the blurred scene behind the last widget's background (frosted
+    /// glass): `frost` of it (0..1; 0, the default, none). The background
+    /// colour then tints the blur as much as its alpha. Where no scene is
+    /// drawn behind the UI (`set_backdrop` not called this frame) the
+    /// background is its plain colour. A frosted background has no shadow.
+    pub fn set_backdrop_blur(&self, frost: f32) {
+        let last = self.last();
+        let mut widget = last.as_mut();
+
+        widget.frost = frost.clamp(0.0, 1.0);
+    }
+
+    /// Fade the last widget's background out from one edge, `side` "left",
+    /// "right", "top" or "bottom" ("none" to stop): whole for `solid` design
+    /// pixels from that edge, then fading smoothly to nothing over `fade`
+    /// more. A fading background has no shadow.
+    pub fn set_background_fade(&self, side: &str, solid: f32, fade: f32) {
+        let last = self.last();
+        let mut widget = last.as_mut();
+
+        widget.fade_side = match side {
+            "left" => UIFadeSide::Left,
+            "right" => UIFadeSide::Right,
+            "top" => UIFadeSide::Top,
+            "bottom" => UIFadeSide::Bottom,
+            "none" => UIFadeSide::None,
+            _ => {
+                warn!("setBackgroundFade: no side '{side}' (left, right, top, bottom or none)");
+                UIFadeSide::None
+            }
+        };
+        widget.fade_solid = solid.max(0.0);
+        widget.fade_len = fade.max(0.0);
     }
 
     // Container --------------------------------------------------------------

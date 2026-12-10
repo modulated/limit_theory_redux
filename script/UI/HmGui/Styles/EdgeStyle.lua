@@ -27,6 +27,7 @@ EdgeStyle.color = {
     hover    = Color(1.00, 1.00, 1.00, 0.05),
     bg       = Color(0.03, 0.04, 0.055, 0.90),
     bgSolid  = Color(0.03, 0.04, 0.055, 0.97),
+    glass    = Color(0.03, 0.04, 0.055, 0.62), -- a frosted panel's tint (EdgeStyle.frost)
     scrim    = Color(0.01, 0.015, 0.025, 0.70),
     none     = Color(0, 0, 0, 0),
 }
@@ -130,62 +131,40 @@ function EdgeStyle.gap(w, h)
     Gui:endContainer()
 end
 
--- Edge fades: HmGui has no gradients, so a fade is a few strips, each a
--- little more see-through than the last: FADE_STEPS strips over the fade.
-local FADE_STEPS = 18
-local fadeColors = {}
+--- How much darker than its `alpha` a fade over the blurred scene is
+--- tinted: frosted, the scene behind needs less covering to read over.
+local FROST_TINT = 0.72
 
-local function fadeColor(i, alpha)
-    local key = i * 1000 + math.floor(alpha * 100)
-    local c = fadeColors[key]
-    if not c then
-        local a = alpha * (1 - i / (FADE_STEPS + 1))
-        c = Color(0.03, 0.04, 0.055, a)
-        fadeColors[key] = c
-    end
-    return c
-end
-
---- Behind the content of the current stack container: a panel of `alpha`
---- that is solid for `solid` pixels from the screen edge `side` ("left",
---- "right" or "bottom") and fades out over `fade` pixels after that; it
---- stretches along the edge. The container must be a stack; call this
---- first, before the content, so the strips sit behind it.
+--- Behind the content of the current stack container: a frosted panel (the
+--- scene behind it blurred, tinted dark by `alpha`) that is whole for `solid`
+--- pixels from the screen edge `side` ("left", "right" or "bottom") and
+--- fades out smoothly over `fade` pixels after that; it stretches along the
+--- edge. The container must be a stack; call this first, before the
+--- content, so the panel sits behind it.
 ---@param side string
 ---@param solid number
 ---@param fade number
 ---@param alpha number|nil
 function EdgeStyle.fade(side, solid, fade, alpha)
     alpha = alpha or 0.90
-    local step = math.ceil(fade / FADE_STEPS)
-    local horizontal = side == "left" or side == "right"
-    local function strip(size, color)
-        Gui:beginStackContainer()
-        if horizontal then
-            Gui:setFixedWidth(size)
-            Gui:setAlignment(AlignHorizontal.Default, AlignVertical.Stretch)
-        else
-            Gui:setFixedHeight(size)
-            Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Default)
-        end
-        Gui:setBackgroundColor(color)
-        Gui:endContainer()
-    end
-    if horizontal then
-        Gui:beginHorizontalContainer()
+    Gui:beginStackContainer()
+    if side == "left" or side == "right" then
+        Gui:setFixedWidth(solid + fade)
         Gui:setAlignment(side == "left" and AlignHorizontal.Left or AlignHorizontal.Right, AlignVertical.Stretch)
     else
-        Gui:beginVerticalContainer()
+        Gui:setFixedHeight(solid + fade)
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Bottom)
     end
-    if side == "left" then
-        strip(solid, fadeColor(0, alpha))
-        for i = 1, FADE_STEPS do strip(step, fadeColor(i, alpha)) end
-    else
-        for i = FADE_STEPS, 1, -1 do strip(step, fadeColor(i, alpha)) end
-        strip(solid, fadeColor(0, alpha))
-    end
+    Gui:setBackgroundColor(Color(0.03, 0.04, 0.055, alpha * FROST_TINT))
+    Gui:setBackdropBlur(1)
+    Gui:setBackgroundFade(side, solid, fade)
     Gui:endContainer()
+end
+
+--- Make the last widget's background frosted glass: the scene behind it
+--- blurred, tinted by its background colour (`EdgeStyle.color.glass`).
+function EdgeStyle.frost()
+    Gui:setBackdropBlur(1)
 end
 
 --- A tab: its label and key, teal underline when active. Returns whether

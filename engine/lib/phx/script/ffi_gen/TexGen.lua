@@ -13,20 +13,25 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            TexCube* TexGen_Cube     (Renderer* r, GenDesc const* desc, int size, TexFormat format, int mips);
-            void     TexGen_CubeInto (Renderer* r, GenDesc const* desc, TexCube const* cube);
-            Tex3D*   TexGen_Volume   (Renderer* r, GenDesc const* desc, int size, TexFormat format);
+            TexCube* TexGen_Cube      (Renderer* r, GenDesc const* desc, int size, TexFormat format, int mips);
+            CubeGen* TexGen_CubeBegin (Renderer* r, GenDesc const* desc, int size, TexFormat format, int mips);
+            void     TexGen_CubeInto  (Renderer* r, GenDesc const* desc, TexCube const* cube);
+            Tex3D*   TexGen_Volume    (Renderer* r, GenDesc const* desc, int size, TexFormat format);
         ]]
     end
 
     do -- Global Symbol Table
         TexGen = {
-            Cube     = function(r, desc, size, format, mips)
+            Cube      = function(r, desc, size, format, mips)
                 local _instance = libphx.TexGen_Cube(r, desc, size, format, mips)
                 return Core.ManagedObject(_instance, libphx.TexCube_Free)
             end,
-            CubeInto = libphx.TexGen_CubeInto,
-            Volume   = function(r, desc, size, format)
+            CubeBegin = function(r, desc, size, format, mips)
+                local _instance = libphx.TexGen_CubeBegin(r, desc, size, format, mips)
+                return Core.ManagedObject(_instance, libphx.CubeGen_Free)
+            end,
+            CubeInto  = libphx.TexGen_CubeInto,
+            Volume    = function(r, desc, size, format)
                 local _instance = libphx.TexGen_Volume(r, desc, size, format)
                 return Core.ManagedObject(_instance, libphx.Tex3D_Free)
             end,

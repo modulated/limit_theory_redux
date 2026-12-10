@@ -22,7 +22,7 @@ local TargetsPanel = {}
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local C = E.color
-local MENU_BG = C.bgSolid
+local MENU_BG = C.glass
 
 local CARD_W, CARD_H = 220, 50
 local BAR_W = (CARD_W - 4) / 2
@@ -205,6 +205,7 @@ local function drawMenu(game, s)
     Gui:setScale(s)
     local over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setBackgroundColor(MENU_BG)
+    E.frost()
     Gui:setBorderWidth(1)
     Gui:setBorderColor(C.hair)
     Gui:setPadding(4, 6)

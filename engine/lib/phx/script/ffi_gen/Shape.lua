@@ -46,6 +46,8 @@ function Loader.defineType()
             TriangleAlpha = 20,
             Stroke        = 21,
             TextOutlined  = 22,
+            Backdrop      = 23,
+            Fade          = 24,
 
             ToString      = libphx.Shape_ToString,
         }

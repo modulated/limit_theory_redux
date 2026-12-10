@@ -197,7 +197,9 @@ read_globals = {
     "SamplerDesc", "SamplerFilter", "Samplers", "SceneList", "SDF", "Shader",
     "ShaderError", "ShaderWatcher", "Shape", "Sound", "SoundInstance", "Sphere",
     "SystemEvent", "SystemEventState", "TargetSurface", "TaskQueue", "TaskResult",
-    "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFilter", "TexFormat", "TexGen",
+    "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFilter", "TexFormat",
+    -- (a loading screen sets `TexGen.pause` while it builds)
+    TexGen = { other_fields = true, fields = { pause = { read_only = false } } },
     "TextAlignment", "TextData", "TextStyle", "TexUsage", "TexView",
     "TexWrapMode", "Time", "Timer", "TimeStamp", "Topology", "TouchpadAxis",
     "TouchpadState", "Triangle", "Trigger", "VertexLayout", "WindowMode",

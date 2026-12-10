@@ -98,7 +98,8 @@ local function render()
     local game = Meridian
     Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
-    Gui:setBackgroundColor(Color(0.016, 0.024, 0.04, 0.72))
+    Gui:setBackgroundColor(Color(0.016, 0.024, 0.04, 0.45))
+    E.frost()
 
     Gui:beginStackContainer()
     Gui:setScale(E.screenScale())

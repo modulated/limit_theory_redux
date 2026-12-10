@@ -147,56 +147,11 @@ impl Renderer {
         self.get_pipeline(&pipeline)
     }
 
-    /// Fill all six faces of `cube` with `desc`'s shader. Each face is one pass,
-    /// drawn as scissored row slices, each submitted and waited for on its
-    /// own: the slice height adapts to the GPU time of the last slice (aiming
-    /// at a quarter of a second), which bounds the work of one submission
-    /// (a driver resets the GPU after a few seconds of work, TDR).
+    /// Fill all six faces of `cube` with `desc`'s shader, now (a `CubeGen`
+    /// stepped to the end: the main thread waits for the GPU throughout).
     pub fn generate_cube(&mut self, desc: &GenDesc, cube: &TexCube) {
-        let size = cube.get_size();
-        let size_f = size as f32;
-        let block_size = desc.block_size(["genLook", "genUp", "genSize"]) as usize;
-        let pipeline = self.gen_pipeline(desc);
-
-        let mut block = vec![0u8; block_size];
-        block[..desc.params.len()].copy_from_slice(&desc.params);
-
-        for face in K_FACES {
-            let pass_desc = RenderPassDesc::with_color(
-                &desc.label,
-                cube.face_view(face.face),
-                LoadOp::Clear,
-                [0.0, 0.0, 0.0, 1.0],
-            );
-            self.gen_begin(desc, &pass_desc, pipeline);
-            write_vec4(&mut block, 0, vec4(face.look, 0.0));
-            write_vec4(&mut block, 1, vec4(face.up, 0.0));
-            write_vec4(&mut block, 2, [size_f, 0.0, 0.0, 0.0]);
-            self.gen_block(&block);
-
-            let mut j: i32 = 1;
-            let mut job_size: i32 = 1;
-            while j <= size {
-                let time = TimeStamp::now();
-
-                ClipRect::push(self, 0.0f32, (j - 1) as f32, size_f, job_size as f32);
-                self.pass_draw(PassCmd::DrawFullscreen);
-                ClipRect::pop(self);
-                // Recording takes microseconds; the slice's cost is the GPU's.
-                self.wait_for_gpu();
-
-                j += job_size;
-                let elapsed = time.get_elapsed();
-
-                job_size = f64::max(
-                    1.0,
-                    f64::floor(0.25f64 * job_size as f64 / elapsed + 0.5f64) as i32 as f64,
-                ) as i32;
-                job_size = i32::min(job_size, size - j + 1);
-            }
-
-            self.end_pass_intern();
-        }
+        let mut job = CubeGen::new(self, desc, cube.clone());
+        while !job.step(self, f64::INFINITY) {}
     }
 
     /// Fill every z-slice of `volume` (a cube spanning [-1,1]^3) with `desc`'s
@@ -228,6 +183,117 @@ impl Renderer {
     }
 }
 
+/// GPU time one slice of a cube face aims at when generating straight
+/// through: it bounds the work of one submission (a driver resets the GPU
+/// after a few seconds of work, TDR).
+const SLICE_TIME: f64 = 0.25;
+
+/// A cube map being generated a few rows at a time (`TexGen.CubeBegin`), so
+/// the frames go on between steps: a loading screen keeps moving while
+/// planets are made. Each face is filled in scissored row slices, each
+/// submitted and waited for on its own; the slice height adapts to the GPU
+/// time of the last one.
+pub struct CubeGen {
+    desc: GenDesc,
+    cube: TexCube,
+    pipeline: PipelineId,
+    block: Vec<u8>,
+    /// The face being filled (index into `K_FACES`; 6 when done).
+    face: usize,
+    /// The next row of that face (1-based) and the rows a slice draws.
+    row: i32,
+    job_size: i32,
+}
+
+impl CubeGen {
+    fn new(r: &mut Renderer, desc: &GenDesc, cube: TexCube) -> CubeGen {
+        let block_size = desc.block_size(["genLook", "genUp", "genSize"]) as usize;
+        let pipeline = r.gen_pipeline(desc);
+        let mut block = vec![0u8; block_size];
+        block[..desc.params.len()].copy_from_slice(&desc.params);
+        CubeGen {
+            desc: desc.clone(),
+            cube,
+            pipeline,
+            block,
+            face: 0,
+            row: 1,
+            job_size: 1,
+        }
+    }
+}
+
+#[luajit_ffi_gen::luajit_ffi]
+impl CubeGen {
+    /// Generate for up to about `budget` seconds of GPU time (at least one
+    /// slice). Returns true once every face is filled.
+    pub fn step(&mut self, r: &mut Renderer, budget: f64) -> bool {
+        let size = self.cube.get_size();
+        let size_f = size as f32;
+        let started = TimeStamp::now();
+        // A slice of a step aims at a fraction of the budget, so a step ends
+        // near it rather than a whole slice past it.
+        let slice_time = SLICE_TIME.min(budget * 0.5).max(0.001);
+
+        while self.face < K_FACES.len() {
+            let face = &K_FACES[self.face];
+            // The face's first slice clears it; later steps keep its rows.
+            let load = if self.row == 1 {
+                LoadOp::Clear
+            } else {
+                LoadOp::Load
+            };
+            let pass_desc = RenderPassDesc::with_color(
+                &self.desc.label,
+                self.cube.face_view(face.face),
+                load,
+                [0.0, 0.0, 0.0, 1.0],
+            );
+            r.gen_begin(&self.desc, &pass_desc, self.pipeline);
+            write_vec4(&mut self.block, 0, vec4(face.look, 0.0));
+            write_vec4(&mut self.block, 1, vec4(face.up, 0.0));
+            write_vec4(&mut self.block, 2, [size_f, 0.0, 0.0, 0.0]);
+            r.gen_block(&self.block);
+
+            let mut out_of_time = false;
+            while self.row <= size {
+                let time = TimeStamp::now();
+
+                ClipRect::push(r, 0.0f32, (self.row - 1) as f32, size_f, self.job_size as f32);
+                r.pass_draw(PassCmd::DrawFullscreen);
+                ClipRect::pop(r);
+                // Recording takes microseconds; the slice's cost is the GPU's.
+                r.wait_for_gpu();
+
+                self.row += self.job_size;
+                let elapsed = time.get_elapsed().max(1e-5);
+                let next = f64::floor(slice_time * self.job_size as f64 / elapsed + 0.5);
+                self.job_size = (next.max(1.0) as i32).min((size - self.row + 1).max(1));
+
+                if started.get_elapsed() >= budget {
+                    out_of_time = true;
+                    break;
+                }
+            }
+            r.end_pass_intern();
+
+            if self.row > size {
+                self.face += 1;
+                self.row = 1;
+            }
+            if out_of_time {
+                break;
+            }
+        }
+        self.face >= K_FACES.len()
+    }
+
+    /// The cube being filled (whole once `step` has returned true).
+    pub fn cube(&self) -> TexCube {
+        self.cube.clone()
+    }
+}
+
 /// Namespace for `TexGen.Cube` and `TexGen.Volume`. (Not named `Gen`: that is
 /// the global of the Legacy generator namespace.)
 pub struct TexGen;
@@ -246,6 +312,19 @@ impl TexGen {
         let cube = TexCube::new_desc(r, size, format, mips, 0);
         r.generate_cube(desc, &cube);
         cube
+    }
+
+    /// A new cube map like `cube`, to be generated a step at a time
+    /// (`CubeGen:step`): nothing is drawn yet.
+    pub fn cube_begin(
+        r: &mut Renderer,
+        desc: &GenDesc,
+        size: i32,
+        format: TexFormat,
+        mips: i32,
+    ) -> CubeGen {
+        let cube = TexCube::new_desc(r, size, format, mips, 0);
+        CubeGen::new(r, desc, cube)
     }
 
     /// Regenerate an existing cube map (ping-pong generation).

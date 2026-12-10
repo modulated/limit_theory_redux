@@ -120,6 +120,17 @@ end
 --- True while a build is running a stage at a time (set by the runner).
 LoadingScreen.inTask = false
 
+--- Hand the frame back now, inside a running build (a no-op elsewhere): a
+--- cube map being made calls this between its slices (`TexGen.pause`, set
+--- by the runner), so the screen keeps moving while planets are made.
+---@async
+function LoadingScreen.yieldFrame()
+    if LoadingScreen.inTask and coroutine.running() then
+        sliceStart = TimeStamp.Now()
+        coroutine.yield()
+    end
+end
+
 --- A stage of the work behind the screen: what it is, and how far along the
 --- whole it starts (0..1). Inside a running build it hands the frame back,
 --- so the screen is drawn before the stage runs; elsewhere it only notes it.

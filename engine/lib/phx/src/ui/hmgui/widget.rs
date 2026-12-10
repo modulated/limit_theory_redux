@@ -6,7 +6,7 @@ use super::{
     Alignment, FocusType, HmGui, HmGuiContainer, HmGuiImage, HmGuiShape, HmGuiText, IDENT, TEXT_CTX,
 };
 use crate::input::Input;
-use crate::render::{Color, Renderer, UIRenderer};
+use crate::render::{Color, Renderer, UIFadeSide, UIRenderer};
 use crate::rf::Rf;
 use crate::ui::hmgui::HmGuiImageLayout;
 
@@ -104,6 +104,14 @@ pub struct HmGuiWidget {
     pub border_color: Color,
     pub background_color: Color,
     pub opacity: f32,
+    /// How much of the blurred scene shows through the background (frosted
+    /// glass, `set_backdrop_blur`); 0 for none.
+    pub frost: f32,
+    /// The edge the background fades away from (`set_background_fade`), the
+    /// design pixels drawn whole from it, then those it fades over.
+    pub fade_side: UIFadeSide,
+    pub fade_solid: f32,
+    pub fade_len: f32,
 
     /// Widget min size after compute_size() including margin and border
     pub min_size: Vec2,
@@ -140,6 +148,10 @@ impl HmGuiWidget {
             border_color: Color::TRANSPARENT,
             background_color: Color::TRANSPARENT,
             opacity: 1.0,
+            frost: 0.0,
+            fade_side: UIFadeSide::None,
+            fade_solid: 0.0,
+            fade_len: 0.0,
 
             min_size: Default::default(),
             inner_min_size: Vec2::new(20.0, 20.0),
@@ -482,8 +494,25 @@ impl HmGuiWidget {
     /// cost a draw call per widget, since a panel between two shapes ends
     /// their batch, and overdraw, since a panel covers its widget grown by
     /// 64 px on every side.
+    ///
+    /// Frosted (`frost`) or fading (`fade_side`), it is a flat backdrop with
+    /// no shadow instead: over the blurred scene, or the colour alone.
     fn draw_background(&self, renderer: &mut UIRenderer, pos: Vec2, size: Vec2) {
-        if self.background_color.is_opaque() {
+        if self.frost > 0.0 || self.fade_side != UIFadeSide::None {
+            let mut color = self.background_color;
+            color.a *= self.opacity;
+            if color.a > 0.0 || self.frost > 0.0 {
+                renderer.backdrop(
+                    pos,
+                    size,
+                    color,
+                    self.frost * self.opacity,
+                    self.fade_side,
+                    self.fade_solid * self.scale,
+                    self.fade_len * self.scale,
+                );
+            }
+        } else if self.background_color.is_opaque() {
             renderer.panel(pos, size, self.background_color, 0.0, self.opacity);
         }
     }

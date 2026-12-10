@@ -1,20 +1,22 @@
 use glam::Vec2;
 
+use super::backdrop::UIRendererBackdrop;
 use super::image::UIRendererImage;
 use super::panel::UIRendererPanel;
 use super::rect::UIRendererRect;
 use super::shape::{UIRendererShape, UIShapeGeometry};
 use super::text::UIRendererText;
 use super::{
-    UIRendererImageId, UIRendererLayerId, UIRendererPanelId, UIRendererRectId, UIRendererShapeId,
+    UIRendererBackdropId, UIRendererImageId, UIRendererLayerId, UIRendererPanelId, UIRendererRectId, UIRendererShapeId,
     UIRendererTextId,
 };
-use crate::render::{ClipRect, Renderer, Samplers, Shape};
+use crate::render::{ClipRect, Renderer, Samplers, Shape, Tex2D};
 
 /// One thing a layer draws, in the order it was added: what is added later is
 /// drawn over what came before (painter's order, as in the widget tree).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UIRendererItem {
+    Backdrop(UIRendererBackdropId),
     Image(UIRendererImageId),
     Panel(UIRendererPanelId),
     Rect(UIRendererRectId),
@@ -26,6 +28,9 @@ pub enum UIRendererItem {
 
 /// The items of all layers, which the layers refer to by id.
 pub struct UIRendererItems<'a> {
+    /// The blurred scene behind the UI this frame, if there is one.
+    pub backdrop: Option<&'a Tex2D>,
+    pub backdrops: &'a [UIRendererBackdrop],
     pub layers: &'a [UIRendererLayer],
     pub images: &'a [UIRendererImage],
     pub panels: &'a [UIRendererPanel],
@@ -60,6 +65,9 @@ impl UIRendererLayer {
 
         for item in &self.items {
             match *item {
+                UIRendererItem::Backdrop(id) => {
+                    Self::draw_backdrop(r, &all.backdrops[*id], all.backdrop)
+                }
                 UIRendererItem::Image(id) => Self::draw_image(r, &all.images[*id]),
                 UIRendererItem::Panel(id) => Self::draw_panel(r, &all.panels[*id]),
                 UIRendererItem::Rect(id) => Self::draw_rect(r, &all.rects[*id]),
@@ -89,6 +97,22 @@ impl UIRendererLayer {
             sy,
             &panel.color,
             [panel.inner_alpha, panel.bevel, 0.0, 0.0],
+        );
+    }
+
+    fn draw_backdrop(r: &mut Renderer, item: &UIRendererBackdrop, backdrop: Option<&Tex2D>) {
+        let vp = r.target_size();
+        // No blurred scene (no scene drawn this frame): the flat colour.
+        let backdrop = backdrop
+            .filter(|_| item.frost > 0.0)
+            .map(|tex| (tex.view(), Samplers::LinearClamp.id()));
+        r.imm_backdrop(
+            backdrop,
+            [item.pos.x, item.pos.y, item.size.x, item.size.y],
+            [vp.x as f32, vp.y as f32],
+            &item.color,
+            item.frost,
+            [item.fade_side.code(), item.fade_solid, item.fade_len],
         );
     }
 

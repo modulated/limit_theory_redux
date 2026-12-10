@@ -124,11 +124,17 @@ pub enum Shape {
     TriangleAlpha,
     Stroke,
     TextOutlined,
+    /// A UI background over the blurred scene (frosted glass): see
+    /// `Renderer::imm_backdrop`.
+    Backdrop,
+    /// A flat UI background fading out from one edge: `Backdrop` with no
+    /// blurred scene behind it.
+    Fade,
 }
 
 impl Shape {
     /// The number of shapes: the last one plus one.
-    const COUNT: usize = Shape::TextOutlined as usize + 1;
+    const COUNT: usize = Shape::Fade as usize + 1;
 
     /// Fragment shader, blend mode and whether it samples a texture.
     fn info(self) -> (&'static str, BlendMode, bool) {
@@ -159,6 +165,8 @@ impl Shape {
             // how much (additive at 0, normal alpha at full coverage).
             Shape::Stroke => ("fragment/ui/stroke", PreMultAlpha, false),
             Shape::TextOutlined => ("fragment/ui/text_outlined", Alpha, true),
+            Shape::Backdrop => ("fragment/ui/backdrop", Alpha, true),
+            Shape::Fade => ("fragment/ui/fade", Alpha, false),
         }
     }
 
@@ -631,6 +639,48 @@ impl Renderer {
             [0.0; 4],
         );
         self.imm_push2d(pipeline, Some((view, sampler)), &quad);
+    }
+
+    /// A UI background at `rect` (x, y, w, h, in pixels of a `screen`-sized
+    /// target): `color` over the blurred scene `backdrop` (sampled where the
+    /// rect is on the screen), as much of it as `frost` (0..1), and fading
+    /// out from one edge (`fade` = [side, solid, fade] with side 0 none,
+    /// 1 left, 2 right, 3 top, 4 bottom; solid and fade in pixels). With no
+    /// backdrop it is the flat, fading colour (`Shape::Fade`).
+    pub fn imm_backdrop(
+        &mut self,
+        backdrop: Option<(TexView, SamplerId)>,
+        rect: [f32; 4],
+        screen: [f32; 2],
+        color: &Color,
+        frost: f32,
+        fade: [f32; 3],
+    ) {
+        let [x, y, w, h] = rect;
+        if w <= 0.0 || h <= 0.0 {
+            return;
+        }
+        let along = if fade[0] < 2.5 { w } else { h };
+        let r = [fade[0], fade[1] / along, fade[2] / along, frost];
+        let (shape, uv) = match backdrop {
+            // The scene's buffers are bottom-up: v = 0 is the bottom row.
+            Some(_) => (
+                Shape::Backdrop,
+                [
+                    x / screen[0],
+                    1.0 - y / screen[1],
+                    (x + w) / screen[0],
+                    1.0 - (y + h) / screen[1],
+                ],
+            ),
+            None => (Shape::Fade, [0.0, 0.0, 1.0, 1.0]),
+        };
+        let pipeline = self.imm_shape_pipeline(shape);
+        let mut quad = quad2d(x, y, x + w, y + h, uv, rgba(color), uv, [0.0; 4]);
+        for v in &mut quad {
+            v.r = r;
+        }
+        self.imm_push2d(pipeline, backdrop, &quad);
     }
 
     /// Append already built vertices of a textured shape (glyph runs).

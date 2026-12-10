@@ -51,4 +51,10 @@ Shape = {
     TriangleAlpha = 20,
     Stroke = 21,
     TextOutlined = 22,
+    -- A UI background over the blurred scene (frosted glass): see
+    -- `Renderer::imm_backdrop`.
+    Backdrop = 23,
+    -- A flat UI background fading out from one edge: `Backdrop` with no
+    -- blurred scene behind it.
+    Fade = 24,
 }

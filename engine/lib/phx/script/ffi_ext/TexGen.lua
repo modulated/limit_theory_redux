@@ -16,6 +16,12 @@ local libphx = require('libphx').lib
 -- `inputs` (a list of `{ view, sampler }`, group-3 slots 0..3), `label`,
 -- `mips` (cubes: generate the mip chain). `TexGen.CubeInto` fills an existing
 -- cube: `TexGen.CubeInto(cube, { shader = ..., params = ..., inputs = ... })`.
+--
+-- A cube is filled a few rows at a time, each waited for on the GPU. Set
+-- `TexGen.pause` to a function and `TexGen.Cube` hands it control after each
+-- `TexGen.sliceBudget` seconds of that (a loading screen yields a frame
+-- there, so it keeps moving while planets are made); with none it fills the
+-- cube straight through.
 
 local function describe(opts)
     local desc = GenDesc.Create(opts.shader)
@@ -34,11 +40,22 @@ local function describe(opts)
 end
 
 function onDef_TexGen(t, _mt)
+    t.pause = nil
+    t.sliceBudget = 0.012
+
     t.Cube = function(opts)
         local desc = describe(opts)
-        local _instance = libphx.TexGen_Cube(Renderer, desc, opts.size, opts.format, opts.mips and 0 or 1)
-        -- ffi knows only the C type: say which Lua class it is
-        local cube = assert(Core.ManagedObject(_instance, libphx.TexCube_Free)) --[[@as TexCube]]
+        local cube
+        local pause = t.pause
+        if pause then
+            local job = TexGen.CubeBegin(Renderer, desc, opts.size, opts.format, opts.mips and 0 or 1)
+            while not job:step(Renderer, t.sliceBudget) do pause() end
+            cube = job:cube()
+        else
+            local _instance = libphx.TexGen_Cube(Renderer, desc, opts.size, opts.format, opts.mips and 0 or 1)
+            -- ffi knows only the C type: say which Lua class it is
+            cube = assert(Core.ManagedObject(_instance, libphx.TexCube_Free)) --[[@as TexCube]]
+        end
         if opts.mips then cube:genMipmap() end
         return cube
     end

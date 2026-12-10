@@ -42,7 +42,7 @@ local ROW_SELECTED = Color(0.25, 0.82, 0.75, 0.16)
 local ROW_TARGET = Color(0.92, 0.80, 0.48, 0.12)
 local CHIP_ON = C.tealWash
 local CHIP_OFF = C.none
-local MENU_BG = C.bgSolid
+local MENU_BG = C.glass
 local MENU_BORDER = C.hair
 local BAR_BG = C.hair
 local BAR_KNOB = Color(1.00, 1.00, 1.00, 0.30)
@@ -375,6 +375,7 @@ local function drawMenu(s)
     Gui:setScale(s)
     local over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setBackgroundColor(MENU_BG)
+    E.frost()
     Gui:setBorderWidth(1)
     Gui:setBorderColor(MENU_BORDER)
     Gui:setPadding(4, 6)

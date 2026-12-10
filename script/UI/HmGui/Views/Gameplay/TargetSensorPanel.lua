@@ -156,7 +156,7 @@ end
 
 local HOLO_BOX_H = 124
 local HOLO_SIZE  = 112
-local HOLO_BG    = Color(0.03, 0.04, 0.055, 0.70)
+local HOLO_BG    = E.color.glass
 
 local Holo = {
     views = {
@@ -283,6 +283,7 @@ local function drawTargetHologram(o, frame, read, ghost, stale, s)
     Gui:beginStackContainer()
     Gui:setFixedSize(INNER, HOLO_BOX_H)
     Gui:setBackgroundColor(HOLO_BG)
+    E.frost()
     Gui:setBorderWidth(1)
     Gui:setBorderColor(E.color.hair)
     Gui:setClipping(true)

@@ -1,3 +1,4 @@
+mod backdrop;
 mod image;
 mod layer;
 mod panel;
@@ -6,6 +7,7 @@ mod renderer;
 mod shape;
 mod text;
 
+pub use backdrop::UIFadeSide;
 pub use renderer::*;
 pub use shape::UIShapeGeometry;
 
@@ -45,6 +47,7 @@ macro_rules! def_id {
 }
 
 def_id!(UIRendererLayerId);
+def_id!(UIRendererBackdropId);
 def_id!(UIRendererImageId);
 def_id!(UIRendererPanelId);
 def_id!(UIRendererRectId);

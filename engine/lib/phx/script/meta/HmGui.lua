@@ -18,6 +18,13 @@ function HmGui:endGui(r, input) end
 ---@param r Renderer
 function HmGui:draw(r) end
 
+-- The blurred scene behind the UI, for the frosted backgrounds of the
+-- next `draw` (`set_backdrop_blur`): set each frame a scene is drawn,
+-- as it is forgotten after drawing. `image` is the scene's size or a
+-- fraction of it (it is stretched over the screen).
+---@param image Tex2D
+function HmGui:setBackdrop(image) end
+
 -- Begin a whole screen new layer on top of the current one.
 -- Position of the layer (top/left corner) will be [0, 0] and size will be a size of the screen set in [`HmGui::begin_gui`].
 -- All new elements will be added to this new layer.
@@ -508,6 +515,23 @@ function HmGui:setBackgroundColor(color) end
 -- colour there is nothing to draw either way.
 ---@param opacity number
 function HmGui:setOpacity(opacity) end
+
+-- Put the blurred scene behind the last widget's background (frosted
+-- glass): `frost` of it (0..1; 0, the default, none). The background
+-- colour then tints the blur as much as its alpha. Where no scene is
+-- drawn behind the UI (`set_backdrop` not called this frame) the
+-- background is its plain colour. A frosted background has no shadow.
+---@param frost number
+function HmGui:setBackdropBlur(frost) end
+
+-- Fade the last widget's background out from one edge, `side` "left",
+-- "right", "top" or "bottom" ("none" to stop): whole for `solid` design
+-- pixels from that edge, then fading smoothly to nothing over `fade`
+-- more. A fading background has no shadow.
+---@param side string
+---@param solid number
+---@param fade number
+function HmGui:setBackgroundFade(side, solid, fade) end
 
 ---@param clip boolean
 function HmGui:setClipping(clip) end

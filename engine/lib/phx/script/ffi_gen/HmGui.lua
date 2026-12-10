@@ -21,6 +21,7 @@ function Loader.defineType()
             void  HmGui_BeginGui                       (HmGui*, float sx, float sy);
             void  HmGui_EndGui                         (HmGui*, Renderer* r, Input const* input);
             void  HmGui_Draw                           (HmGui*, Renderer* r);
+            void  HmGui_SetBackdrop                    (HmGui*, Tex2D const* image);
             void  HmGui_BeginLayer                     (HmGui*);
             void  HmGui_BeginLayerAtPos                (HmGui*, Vec2f pos);
             void  HmGui_BeginLayerBelow                (HmGui*);
@@ -99,6 +100,8 @@ function Loader.defineType()
             void  HmGui_SetBorderColor                 (HmGui const*, Color const* color);
             void  HmGui_SetBackgroundColor             (HmGui const*, Color const* color);
             void  HmGui_SetOpacity                     (HmGui const*, float opacity);
+            void  HmGui_SetBackdropBlur                (HmGui const*, float frost);
+            void  HmGui_SetBackgroundFade              (HmGui const*, cstr side, float solid, float fade);
             void  HmGui_SetClipping                    (HmGui const*, bool clip);
             void  HmGui_SetPadding                     (HmGui const*, float px, float py);
             void  HmGui_SetPaddingEx                   (HmGui const*, float left, float top, float right, float bottom);
@@ -128,6 +131,7 @@ function Loader.defineType()
                 beginGui                       = libphx.HmGui_BeginGui,
                 endGui                         = libphx.HmGui_EndGui,
                 draw                           = libphx.HmGui_Draw,
+                setBackdrop                    = libphx.HmGui_SetBackdrop,
                 beginLayer                     = libphx.HmGui_BeginLayer,
                 beginLayerAtPos                = libphx.HmGui_BeginLayerAtPos,
                 beginLayerBelow                = libphx.HmGui_BeginLayerBelow,
@@ -206,6 +210,8 @@ function Loader.defineType()
                 setBorderColor                 = libphx.HmGui_SetBorderColor,
                 setBackgroundColor             = libphx.HmGui_SetBackgroundColor,
                 setOpacity                     = libphx.HmGui_SetOpacity,
+                setBackdropBlur                = libphx.HmGui_SetBackdropBlur,
+                setBackgroundFade              = libphx.HmGui_SetBackgroundFade,
                 setClipping                    = libphx.HmGui_SetClipping,
                 setPadding                     = libphx.HmGui_SetPadding,
                 setPaddingEx                   = libphx.HmGui_SetPaddingEx,

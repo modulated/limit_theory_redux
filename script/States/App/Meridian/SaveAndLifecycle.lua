@@ -142,7 +142,10 @@ function Meridian:stepBuild()
     if not task then return end
     LoadingScreen.resetSlice()
     LoadingScreen.inTask = true
+    -- Cube maps (the nebula, planets, moons) are made a few rows a frame
+    TexGen.pause = LoadingScreen.yieldFrame
     local ok, problem = coroutine.resume(task)
+    TexGen.pause = nil
     LoadingScreen.inTask = false
     if coroutine.status(task) == "dead" then self.buildTask = nil end
     if not ok then

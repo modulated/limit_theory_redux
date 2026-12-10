@@ -1,6 +1,7 @@
 use glam::Vec2;
 
 use super::UIRendererLayerId;
+use super::backdrop::{UIFadeSide, UIRendererBackdrop};
 use super::image::UIRendererImage;
 use super::layer::{UIRendererItem, UIRendererItems, UIRendererLayer};
 use super::panel::UIRendererPanel;
@@ -15,7 +16,11 @@ use crate::render::{Color, Font, Renderer, Shape, Tex2D, TextOutline};
 pub struct UIRenderer {
     current_layer_id: Option<UIRendererLayerId>,
 
+    /// The blurred scene the backdrops show (`set_backdrop`), for one frame.
+    backdrop: Option<Tex2D>,
+
     layers: Vec<UIRendererLayer>,
+    backdrops: Vec<UIRendererBackdrop>,
     images: Vec<UIRendererImage>,
     panels: Vec<UIRendererPanel>,
     rects: Vec<UIRendererRect>,
@@ -27,7 +32,9 @@ impl UIRenderer {
     pub fn new(_r: &mut Renderer) -> UIRenderer {
         UIRenderer {
             current_layer_id: None,
+            backdrop: None,
             layers: Vec::new(),
+            backdrops: Vec::new(),
             images: Vec::new(),
             panels: Vec::new(),
             rects: Vec::new(),
@@ -40,6 +47,7 @@ impl UIRenderer {
         self.current_layer_id = None;
 
         self.layers.clear();
+        self.backdrops.clear();
         self.images.clear();
         self.panels.clear();
         self.rects.clear();
@@ -61,6 +69,8 @@ impl UIRenderer {
         };
 
         let all = UIRendererItems {
+            backdrop: self.backdrop.as_ref(),
+            backdrops: &self.backdrops,
             layers: &self.layers,
             images: &self.images,
             panels: &self.panels,
@@ -70,6 +80,40 @@ impl UIRenderer {
         };
 
         root.draw(r, &all);
+
+        // Good for one frame: a frame that draws no scene has none.
+        self.backdrop = None;
+    }
+
+    /// The blurred scene behind the UI for the next `draw`.
+    pub fn set_backdrop(&mut self, backdrop: Option<Tex2D>) {
+        self.backdrop = backdrop;
+    }
+
+    /// A background over the blurred scene (`frost` of it, 0..1), fading out
+    /// from `fade_side` after `fade_solid` pixels over `fade_len` pixels.
+    #[allow(clippy::too_many_arguments)]
+    pub fn backdrop(
+        &mut self,
+        pos: Vec2,
+        size: Vec2,
+        color: Color,
+        frost: f32,
+        fade_side: UIFadeSide,
+        fade_solid: f32,
+        fade_len: f32,
+    ) {
+        let id = self.backdrops.len().into();
+        self.backdrops.push(UIRendererBackdrop {
+            pos,
+            size,
+            color,
+            frost,
+            fade_side,
+            fade_solid,
+            fade_len,
+        });
+        self.push(UIRendererItem::Backdrop(id));
     }
 
     /// Begin a nested layer (clipped to `pos`, `size` if `clip`). It is drawn
@@ -183,7 +227,9 @@ impl UIRenderer {
     pub(crate) fn empty() -> UIRenderer {
         UIRenderer {
             current_layer_id: None,
+            backdrop: None,
             layers: Vec::new(),
+            backdrops: Vec::new(),
             images: Vec::new(),
             panels: Vec::new(),
             rects: Vec::new(),

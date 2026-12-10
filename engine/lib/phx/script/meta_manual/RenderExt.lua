@@ -215,6 +215,8 @@
 ---@field public Cube fun(opts: TexGenOpts): TexCube
 ---@field public CubeInto fun(cube: TexCube, opts: TexGenOpts)
 ---@field public Volume fun(opts: TexGenOpts): Tex3D
+---@field public pause (fun())|nil called between the slices of a cube being made (a loading screen hands the frame back there)
+---@field public sliceBudget number seconds of GPU work between two `pause` calls
 
 --------------------------------------------------------------------------------
 -- Window (ffi_ext/Window.lua)

@@ -45,6 +45,10 @@ local scratchPos = Position()
 -- shows.
 local MOTION_BLUR_REACH = 4           -- radial blur streak length, x the setting's
 local MOTION_ABERRATION_SPLIT = 0.016 -- red/blue split, share of the distance from the centre
+-- The UI backdrop blur, in quarter-size texels: taps each side and the
+-- Gaussian's width (two rounds of it, horizontal then vertical)
+local BACKDROP_BLUR_RADIUS = 10
+local BACKDROP_BLUR_WIDTH = 6
 
 ---@class RenderCoreSystem
 ---@field frameCounter integer|nil
@@ -202,6 +206,12 @@ function RenderCoreSystem:initializeBuffers()
         [Enums.BufferName.dsBuffer1] = create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
     }
     require("Shared.Rendering.PlanetMaterials").setSceneDepth(self.buffers[Enums.BufferName.zBufferL])
+    -- The blurred scene behind frosted UI panels (`uiBackdrop`): a quarter of the window
+    local bx, by = math.max(1, math.floor(self.resX / 4)), math.max(1, math.floor(self.resY / 4))
+    self.backdropBuffers = {
+        Tex2D.Create(bx, by, TexFormat.RGBA16F),
+        Tex2D.Create(bx, by, TexFormat.RGBA16F),
+    }
 end
 
 function RenderCoreSystem:registerPasses()
@@ -423,6 +433,10 @@ function RenderCoreSystem:render(data)
 
     Profiler.Begin('Render.Post.RadialBlur')
     self:radialBlur()
+    Profiler.End()
+
+    Profiler.Begin('Render.UI.Backdrop')
+    self:uiBackdrop()
     Profiler.End()
 
     Profiler.Begin('Render.Present')
@@ -844,6 +858,24 @@ function RenderCoreSystem:bloom(radius)
 
         self:applyFilter('bloomcomposite', nil, A:mipView(0))
     end
+end
+
+--- The frosted glass behind UI panels (`Gui:setBackdropBlur`): the final
+--- image a quarter of its size, blurred wide, handed to the GUI for this
+--- frame's panels.
+function RenderCoreSystem:uiBackdrop()
+    local A, B = self.backdropBuffers[1], self.backdropBuffers[2]
+    local shader = Cache.Shader('fullscreen_ndc', 'filter/downsample4')
+    local pass = Renderer:beginPass(self:colorPassDesc('UI.Backdrop.downsample', A, 0, false))
+    pass:setPipeline(Pipelines.get(shader, FullscreenState))
+    pass:setInputs(self.buffers[Enums.BufferName.buffer0]:mipView(self.level or 0), Samplers.LinearClamp)
+    pass:drawFullscreen()
+    pass:finish()
+    for _ = 1, 2 do
+        self:blur(B, A, 1, 0, BACKDROP_BLUR_RADIUS, BACKDROP_BLUR_WIDTH)
+        self:blur(A, B, 0, 1, BACKDROP_BLUR_RADIUS, BACKDROP_BLUR_WIDTH)
+    end
+    Gui:setBackdrop(A)
 end
 
 function RenderCoreSystem:blur(dst, src, dx, dy, radius, variance)

@@ -561,6 +561,15 @@ become per-layer draw-block values. `gen_ir_map` replaces its six synchronous
 followed by mip passes over `CubeFace` views at mip *n*. Nebula's 1D LUTs are
 material-style textures in group 1 of the gen shader.
 
+Each slice waits for the GPU, so a cube made in one go holds the main thread
+for its whole GPU time (a 2048 nebula or a 1024 planet: seconds on a slow
+GPU). `TexGen.CubeBegin` returns a `CubeGen` instead: `job:step(Renderer,
+budget)` draws slices for about `budget` seconds and returns true when the
+last face is full, and `job:cube()` is the cube. `TexGen.Cube` steps one when
+`TexGen.pause` is set, calling it after each `TexGen.sliceBudget` (12 ms):
+a build behind a loading screen sets it to yield a frame, so the screen keeps
+drawing while the system's planets and moons are made.
+
 ### 3f. Readbacks
 
 ```lua
