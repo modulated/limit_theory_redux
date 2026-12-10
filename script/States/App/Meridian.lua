@@ -6,6 +6,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 
 ---@class Meridian : Application
 ---@field public npcs NpcSystem|nil
+---@field public statusLines (fun())|nil this frame's status lines, drawn over the UI (drawStatusLines)
 ---@field public galaxy Galaxy|nil the galaxy of the game being played
 ---@field public player PlayerController|nil
 ---@field public playerShip Entity|nil
@@ -858,6 +859,7 @@ function Meridian:onRender(data)
 
             self:drawNavigation(data:deltaTime())
             Gui:draw()
+            self:drawStatusLines()
             -- The jump's fade, over everything
             self:drawJumpFade()
             if self.mapMode == 2 then

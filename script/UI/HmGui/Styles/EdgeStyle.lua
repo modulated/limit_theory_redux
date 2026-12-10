@@ -133,7 +133,7 @@ end
 
 --- How much darker than its `alpha` a fade over the blurred scene is
 --- tinted: frosted, the scene behind needs less covering to read over.
-local FROST_TINT = 0.72
+local FROST_TINT = 0.85
 
 --- Behind the content of the current stack container: a frosted panel (the
 --- scene behind it blurred, tinted dark by `alpha`) that is whole for `solid`

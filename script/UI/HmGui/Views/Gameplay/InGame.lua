@@ -467,7 +467,7 @@ InGame:addContent(pausedText)
 local UIMouse = require("Input.UIMouse")
 InGame:addContent({ render = function() UIMouse.beginFrame() end })
 
--- The action bar, bottom centre (the number keys)
+-- The action bar, bottom centre (the number keys), the guns after it
 local ActionBarPanel = require("UI.HmGui.Views.Gameplay.ActionBarPanel")
 InGame:addContent({ render = function() ActionBarPanel.render() end })
 
@@ -478,10 +478,7 @@ InGame:addContent({ render = function() MenuBarPanel.render() end })
 local MessageLogPanel = require("UI.HmGui.Views.Gameplay.MessageLogPanel")
 InGame:addContent({ render = function() MessageLogPanel.render() end })
 
--- The weapon bar above it (each mount: what it is doing, at what) and the
--- scrolling battle text right of the middle
-local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
-InGame:addContent({ render = function() WeaponsPanel.render() end })
+-- The scrolling battle text right of the middle
 local BattleTextPanel = require("UI.HmGui.Views.Gameplay.BattleTextPanel")
 InGame:addContent({ render = function() BattleTextPanel.render() end })
 

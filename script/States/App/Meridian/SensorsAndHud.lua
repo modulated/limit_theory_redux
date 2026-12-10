@@ -812,9 +812,19 @@ function Meridian:drawJumpFade()
     end
 end
 
+--- The status lines over the action bar (what is in reach, the course,
+--- contracts' time...): set by `drawNavigation`, drawn over the UI, as they
+--- sit on the bottom strip. Drawn once.
+function Meridian:drawStatusLines()
+    local draw = self.statusLines
+    self.statusLines = nil
+    -- (Not over the game menu or a map: those cover the HUD)
+    if draw and not self.pauseMenuOpen and (self.mapMode or 0) == 0 then draw() end
+end
+
 --- The navigation overlay, drawn under the UI: the banner of the system
---- just entered (its name and how dangerous it is), and the lines under the
---- HUD (a dock or a gate in range, mining, the course).
+--- just entered (its name and how dangerous it is), and the status lines
+--- over the action bar, kept for `drawStatusLines` (a dock or a gate in range, mining, the course).
 ---@param dt number seconds since the last frame
 function Meridian:drawNavigation(dt)
     local w, h = Window:width(), Window:height()
@@ -999,14 +1009,14 @@ function Meridian:drawNavigation(dt)
     --      and above the compact 3D SensorHud radar
     --   3. Bottom status lines: anchored cleanly above the compact radar / weapon console
     local hudScale = math.max(0.7, math.min(1.3, h / 1080)) * GameState.ui.hudScale
-    local weaponBar = self.playerBattery and self.playerBattery.mountIds and #self.playerBattery.mountIds > 0
     local lineSize = math.floor(16 * hudScale + 0.5) -- big enough to read at a glance
     local lineStep = math.floor(23 * hudScale)
     local notifStep = math.floor(20 * hudScale)
     -- The game's sensor HUD is up unless the scenario brings its own
     local liveSensorHud = not (self.scenario and self.scenario.hud)
-    -- (No radar any more: the lines sit over the action bar and the weapons)
-    local radarClearTop = h - (24 + 54 + 12 + (weaponBar and 64 or 0)) * hudScale
+    -- (No radar any more: the lines sit just over the action bar's row, which
+    -- has the guns in it too: its padding, slots and a gap)
+    local radarClearTop = h - (22 + 44 + 14) * hudScale
 
     -- RadialFlightHud occupies the centre down to its speed readout
     local radialBottom = require("UI.HmGui.Components.Hud.RadialFlightHud").bottomY(h, hudScale)
@@ -1017,10 +1027,14 @@ function Meridian:drawNavigation(dt)
     local maxStatusLines = math.min(#lines, math.max(0, math.floor((bottom - notifMinTop - 32 * hudScale) / math.max(1, lineStep))))
     local statusStart = #lines - maxStatusLines + 1
     local top = bottom - maxStatusLines * lineStep
-    for i = 1, maxStatusLines do
-        local line = lines[statusStart + i - 1]
-        DrawEx.TextAlpha(font, line.text, lineSize, 0, top + (i - 1) * lineStep, w, lineStep - 2,
-            line.color[1], line.color[2], line.color[3], 0.88 * (line.alpha or 1), 0.5, 0.5)
+    -- (They sit on the bottom strip, so they are drawn after the UI:
+    -- `drawStatusLines`)
+    self.statusLines = function()
+        for i = 1, maxStatusLines do
+            local line = lines[statusStart + i - 1]
+            DrawEx.TextAlpha(font, line.text, lineSize, 0, top + (i - 1) * lineStep, w, lineStep - 2,
+                line.color[1], line.color[2], line.color[3], 0.95 * (line.alpha or 1), 0.5, 0.5)
+        end
     end
 
     -- Transient notifications: strictly inside [notifMinTop, top - 8*s],

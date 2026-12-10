@@ -5,6 +5,9 @@ local UIMouse = require("Input.UIMouse")
 -- what it is doing: a module's cooldown and burn, the mining laser's cycle,
 -- as a bar filling from the bottom and the seconds left.
 --
+-- The guns follow the slots in the same row, after a gap and a rule, in
+-- the same look (WeaponsPanel.drawSlot): what each is doing over its name.
+--
 -- With the cursor free (the overview open, a window up), a slot can be
 -- clicked to use it, or dragged onto another slot to swap the two (onto an
 -- empty slot, it moves there). The arrangement is the ship's own.
@@ -18,6 +21,8 @@ local GHOST_BG = Color(0.03, 0.04, 0.055, 0.92)
 local W = 84         -- a slot, HUD pixels at 1080p
 local H = 44
 local GAP = 2
+local GUNS_GAP = 14  -- between the slots and the guns, a rule in the middle
+local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local DRAG_START = 6 -- pixels the cursor moves before a press is a drag
 
 --- The press being followed: { slot, x, y, dragging }.
@@ -48,7 +53,7 @@ local function drawSlot(index, info, highlight)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
     Gui:setPaddingTop(6)
     Gui:setSpacing(4)
-    Gui:text(tostring(index), E.mono(10, true), info and info.active and C.teal or C.dim)
+    Gui:text(tostring(index), E.mono(10, true), info and info.active and C.teal or C.sub)
     if info then
         local label = clip(info.name)
         if info.remaining and info.remaining > 0.05 then
@@ -56,16 +61,16 @@ local function drawSlot(index, info, highlight)
         end
         Gui:text(label, E.font(12, "medium"), info.active and C.teal or (info.ready and C.text or C.dim))
     else
-        Gui:text("-", E.font(12), C.faint)
+        Gui:text("—", E.font(12, "medium"), C.dim)
     end
     Gui:endContainer()
 
-    -- The foot: a hairline under a filled slot, teal while it runs, and
-    -- what it is doing as a line filling from the left
+    -- The foot: a rule under every slot, teal while it runs, and what it
+    -- is doing as a line filling from the left
     Gui:beginStackContainer()
-    Gui:setFixedSize(W - 8, 2)
+    Gui:setFixedSize(W - 8, info and info.active and 2 or 1)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
-    Gui:setBackgroundColor(highlight and C.teal or (info and (info.active and C.tealSoft or C.hair) or C.none))
+    Gui:setBackgroundColor((highlight or (info and info.active)) and C.teal or C.edge)
     if info and info.progress and info.progress > 0 then
         Gui:beginStackContainer()
         Gui:setFixedSize(math.max(1, math.floor((W - 8) * info.progress)), 2)
@@ -107,6 +112,18 @@ function ActionBarPanel.render()
         -- The slot a drag would land on is lit (last frame's hover)
         local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
         if drawSlot(i, slots[i], target) then hovered = i end
+    end
+    local guns = WeaponsPanel.mounts()
+    if guns then
+        Gui:beginStackContainer()
+        Gui:setFixedSize(GUNS_GAP, H)
+        Gui:beginStackContainer()
+        Gui:setFixedSize(1, H - 16)
+        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+        Gui:setBackgroundColor(C.edge)
+        Gui:endContainer()
+        Gui:endContainer()
+        for _, info in ipairs(guns) do WeaponsPanel.drawSlot(info, W, H) end
     end
     Gui:endContainer()
     Gui:endContainer()
