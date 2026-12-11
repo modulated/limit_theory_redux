@@ -3,7 +3,8 @@
 --   * Right arc:  HULL   (fills bottom -> top, grey -> gold -> orange pulse)
 --   * Bottom arc: SPEED  (fills left -> right, grey -> teal boost -> white warp);
 --                 while the travel drive charges, its charge instead
---   * Top arc:    WELL   (in a gravity well: how deep, the interdiction line)
+--   * Top arc:    WELL   (in a gravity well: how deep; teal, amber past the
+--                 depth you can be interdicted at; no text)
 --   * Outer top:  CLOAK  (subtle micro-arc, shown only while cloaked or recharging)
 --   * Reticle:    Crisp SDF virtual steering deadzone, guide ticks & stick pip
 --
@@ -58,9 +59,8 @@ local WELL_SPAN     = 54  -- Gravity well depth arc span (degrees), across the t
 local COL_WARP      = { 0.25, 0.82, 0.75 }
 local COL_WELL      = { 0.25, 0.82, 0.75 }  -- free of interdiction
 local COL_WELL_DEEP = { 0.94, 0.65, 0.29 }  -- deep enough to be interdicted
-local COL_INTERDICT = { 1.00, 0.36, 0.32 }
+local WELL_TINT     = 0.20                  -- the track's tint (alpha), so the line shows before you reach it
 local SPEED_TEXT_GAP = 18 -- the speed readout's offset below the speed arc
-local SUB_TEXT_GAP   = 15 -- a second line under it (the well while charging)
 
 -- SDF stroke look presets (scaled with HUD scale)
 local LOOKS = {
@@ -97,14 +97,6 @@ local function damp(cur, target, rate, dt)
     if dt <= 0 then return target end
     local k = 1 - math.exp(-rate * dt)
     return cur + (target - cur) * k
-end
-
----@param m number a drive multiplier
----@return string
-local function shortMult(m)
-    if m >= 1e6 then return string.format("%.3gMx", m / 1e6) end
-    if m >= 1e3 then return string.format("%.3gkx", m / 1e3) end
-    return string.format("%.0fx", m)
 end
 
 local function col(rgb, a)
@@ -343,7 +335,6 @@ function RadialFlightHud.render()
     drawText("HULL", cx + sideX * s, cy - 8 * s, 10, LABEL_FONT, COL_LABEL, 0.72, "left", s)
     drawText(huPct, cx + sideX * s, cy + 7 * s, 14, VALUE_FONT, huCol, 0.95, "left", s)
 
-    local well = GravityWellSystem:readout(ship)
     local spRight = 180 - speedSpan * 0.5
     local spLeft  = 180 + speedSpan * 0.5
     if dState ~= "charging" then warpPhase = 0 end
@@ -360,11 +351,6 @@ function RadialFlightHud.render()
         end
         drawText(string.format("Warp charging  %d%%", math.floor(progress * 100)),
             cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, COL_WARP, 0.95, "center", s)
-        -- In a well it charges slower and runs slower
-        if well and well.charge > 1.05 then
-            drawText(string.format("x%.1f slower in the well  ·  cap %s", well.charge, shortMult(well.cap)),
-                cx, cy + (arcR + SPEED_TEXT_GAP + SUB_TEXT_GAP) * s, 11, LABEL_FONT, COL_WELL_DEEP, 0.85, "center", s)
-        end
     else
         -- 4. Bottom Arc: SPEED (fills left -> right)
         local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
@@ -387,29 +373,22 @@ function RadialFlightHud.render()
         drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, spCol, 0.95, "center", s)
     end
 
-    -- 4b. Top Arc: the gravity WELL the ship is in (fills left -> right as
-    -- it sinks): teal while free, amber once deep enough to be interdicted,
-    -- a red tick at that depth
-    if well then
+    -- 4b. Top Arc: the gravity WELL the ship is in, filling left -> right
+    -- as it sinks. Colour carries the threshold: teal while it is free,
+    -- amber from the depth it can be interdicted at (the track is tinted
+    -- the same way, so the line shows before it is reached)
+    local depth = GravityWellSystem:playerDepth()
+    if depth >= 0.01 then
         local wellSpan = WELL_SPAN * spanScale
         local wLeft = -wellSpan * 0.5
-        local wCol = well.deep and COL_WELL_DEEP or COL_WELL
-        drawArc(cx, cy, arcR, wLeft, wellSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
-        drawArc(cx, cy, arcR, wLeft, wellSpan * clamp(well.depth, 0, 1), ARC_WIDTH, wCol, 0.92, "arc", s)
-        drawTick(cx, cy, arcR - 5.0, arcR + 6.0, wLeft + wellSpan * well.interdictDepth, 1.6, COL_INTERDICT, 0.85, s)
-        local caption = string.format("%s well  %d%%", well.name, math.floor(well.depth * 100 + 0.5))
-        if well.hold then caption = caption .. "  ·  holding" end
-        drawText(caption, cx, cy - (arcR - 26) * s, 11, LABEL_FONT, wCol, 0.9, "center", s)
-        -- At the arc's right end: interdiction, and the way out
-        local endA = (wellSpan * 0.5) * DEG
-        local ex = cx + math.sin(endA) * (arcR + 10) * s
-        local ey = cy - math.cos(endA) * (arcR + 10) * s
-        if well.deep then
-            drawText("interdictable", ex, ey - 7 * s, 10, LABEL_FONT, COL_INTERDICT, 0.9, "left", s)
-        end
-        if well.ahead then
-            drawText(UniverseScaleConfig:formatDistance(well.ahead) .. " to open space",
-                ex, ey + 7 * s, 10, LABEL_FONT, COL_LABEL, 0.8, "left", s)
+        local line = clamp(Config.game.gravityWells.interdiction.minDepth, 0, 1)
+        local lineAt = wLeft + wellSpan * line
+        drawArc(cx, cy, arcR, wLeft, wellSpan * line, TROUGH_WIDTH, COL_WELL, WELL_TINT, "trough", s)
+        drawArc(cx, cy, arcR, lineAt, wellSpan * (1 - line), TROUGH_WIDTH, COL_WELL_DEEP, WELL_TINT, "trough", s)
+        local fill = clamp(depth, 0, 1)
+        drawArc(cx, cy, arcR, wLeft, wellSpan * math.min(fill, line), ARC_WIDTH, COL_WELL, 0.92, "arc", s)
+        if fill > line then
+            drawArc(cx, cy, arcR, lineAt, wellSpan * (fill - line), ARC_WIDTH, COL_WELL_DEEP, 0.92, "arc", s)
         end
     end
 
@@ -439,7 +418,7 @@ end
 function RadialFlightHud.bottomY(H, s)
     local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
     local arcR = math.max(ARC_RADIUS, stickR / math.max(0.01, s))
-    return H * 0.5 + (arcR + SPEED_TEXT_GAP + SUB_TEXT_GAP + 10) * s
+    return H * 0.5 + (arcR + SPEED_TEXT_GAP + 12) * s
 end
 
 --- How far up the screen (window pixels) the radial HUD reaches: the top

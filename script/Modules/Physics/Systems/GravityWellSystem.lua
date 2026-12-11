@@ -375,53 +375,12 @@ function GravityWellSystem:applyPull(shipEntity, rb, pos)
     rb:applyForce(Vec3f(x * force, y * force, z * force))
 end
 
---- How far ahead along `dir` (a unit vector) the drive cap lifts back to
---- open space's, within `reach`; nil if not within it.
----@param pos Position
----@param dir Vec3f
----@param reach number game units
----@return number|nil
-function GravityWellSystem:openSpaceAhead(pos, dir, reach)
-    local steps = 32
-    for i = 1, steps do
-        local t = reach * i / steps
-        local _, open = self:driveLimitAt(Position(pos.x + dir.x * t, pos.y + dir.y * t, pos.z + dir.z * t))
-        if open then return t end
-    end
-    return nil
-end
-
---- A drive multiplier, short: 850x, 15k x, 2.5M x.
----@class GravityWellReadout
----@field name string the body whose well it is
----@field depth number 0..1, how deep the ship is
----@field deep boolean deep enough to be interdicted
----@field interdictDepth number the depth interdiction starts at (0..1)
----@field cap number the travel drive's top multiplier here
----@field charge number how many times longer the drive takes to charge here
----@field hold boolean holding position against the pull
----@field ahead number|nil distance to open space straight ahead (game units)
-
---- The well the player's ship is in, for the flight HUD's depth arc. Nil
---- out of every well.
----@param shipEntity Entity
----@return GravityWellReadout|nil
-function GravityWellSystem:readout(shipEntity)
-    local zone = self.deepZone
-    if not zone or self.depth < 0.01 or not shipEntity or not shipEntity:isValid() then return nil end
-    local rb = shipEntity:get(PhysicsComponents.RigidBody):getRigidBody()
-    local pos = rb:getPos()
-    local minDepth = Config.game.gravityWells.interdiction.minDepth
-    return {
-        name = zone.parentName or "A body",
-        depth = self.depth,
-        deep = self.depth >= minDepth,
-        interdictDepth = minDepth,
-        cap = (self:driveLimitAt(pos)),
-        charge = self:chargeTimeAt(pos) / Config.game.travelDrive.chargeRequired,
-        hold = self.hold == true,
-        ahead = self:openSpaceAhead(pos, rb:getRot():getForward(), zone.radius * 3),
-    }
+--- How deep the player's ship is in a well, for the flight HUD's depth
+--- arc (0 out of every well).
+---@return number depth 0..1
+function GravityWellSystem:playerDepth()
+    if not self.deepZone then return 0 end
+    return self.depth
 end
 
 --- Get current zone type ("openSpace", "star", "planet", "moon")
