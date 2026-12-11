@@ -261,31 +261,14 @@ function Application:onPostRender(data)
     if self.cleaning then
         Profiler.Begin('GC.Step')
 
-        -- Adaptive step size (KB of GC work per frame).
-        --
-        -- Old policy: stepSize = max(1000, ceil(growth/10)) capped at
-        -- 10000 - only ~10% of the allocation rate, so the heap climbed
-        -- past the threshold until the 5x-emergency fired a synchronous
-        -- full collect (measured 303 ms pause in-game). That emergency
-        -- full GC is the frame-killing spike.
-        --
-        -- v2 (overshoot/4) drained too hard: with a large overshoot it
-        -- stepped ~32 MB/frame, a constant ~35 ms tax every frame.
-        --
-        -- v3: drain a FRACTION of the overshoot per frame (1/16, capped
-        -- at 10 MB/frame). The heap pins near the threshold, the drain is
-        -- spread over many frames at a bounded per-frame cost, and the
-        -- synchronous full collect is gone entirely.
+        -- GC work per frame is bounded by time, not memory: a step sized
+        -- in KB (the old policy, a share of the overshoot) ran 10-25 ms on a
+        -- busy heap and showed as hitches. 2 ms a frame keeps the heap level
+        -- in play; a heap far past its threshold (after a load) gets 4 ms.
         local overshoot = currentMem - self.gcThresholdKB
-        local stepSize
-        if overshoot > 0 then
-            stepSize = math.ceil(overshoot / 16)
-        else
-            stepSize = 1000
-        end
-        stepSize = math.min(stepSize, 10000)
+        local budget = overshoot > 32768 and 0.004 or 0.002
 
-        local done = GC.Step(stepSize)
+        local done = GC.Step(budget)
         if done then
             self.cleaning = false
             -- Re-baseline the adaptive threshold after a completed

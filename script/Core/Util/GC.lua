@@ -59,11 +59,21 @@ function GC.Stop()
     collectgarbage('stop')
 end
 
--- Incremental GC step with debug tracking
-function GC.Step(size)
-    GC.debug.stepSize = size or 0
+-- Incremental GC work for up to `budget` seconds (wall clock): the smallest
+-- collector steps, one after another, until the cycle ends or time is up.
+-- Stepping by an amount of memory instead (`collectgarbage('step', kb)`) has
+-- no bound on time: a few thousand KB of work cost 10-25 ms on a busy heap.
+-- Returns true when a cycle finished.
+function GC.Step(budget)
     GC.debug.emergencyTriggered = false
-    local done = collectgarbage('step', size)
+    local t0 = Engine:getTime()
+    local done, steps
+    steps = 0
+    repeat
+        done = collectgarbage('step', 0)
+        steps = steps + 1
+    until done or Engine:getTime() - t0 >= budget
+    GC.debug.stepSize = steps
     GC.debug.lastMem = GC.GetMemory()
     GC.debug.spreadFrames = GC.debug.spreadFrames + 1
     return done
