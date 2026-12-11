@@ -156,7 +156,7 @@ WeaponDefinition {
     capacitorCost = 0.22,
     capacitorGroup = Enums.Weapon.CapacitorGroup.Laser,
     turretScale = 0.00045,
-    mountSizeClass = Enums.Weapon.MountSizeClass.SM,
+    mountSizeClass = Enums.Weapon.MountSizeClass.S,
     combatRole = Enums.Weapon.CombatRole.PointDefense,
     effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.LaserBolt)),
     accuracy = {
@@ -304,7 +304,7 @@ WeaponDefinition {
     capacitorCost = 0.30,
     capacitorGroup = Enums.Weapon.CapacitorGroup.Plasma,
     turretScale = 0.0005,
-    mountSizeClass = Enums.Weapon.MountSizeClass.SM,
+    mountSizeClass = Enums.Weapon.MountSizeClass.S,
     combatRole = Enums.Weapon.CombatRole.PointDefense,
     effect = assert(ProjectileRegistry:get(Enums.Weapon.Projectile.Flak)),
     accuracy = {

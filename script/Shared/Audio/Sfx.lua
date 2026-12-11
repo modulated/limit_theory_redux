@@ -113,7 +113,7 @@ local WEAPON_MIN_GAP = {
 }
 
 local CALIBRE = {
-    [Enums.Weapon.MountSizeClass.SM] = 0.15,
+    [Enums.Weapon.MountSizeClass.S] = 0.15,
     [Enums.Weapon.MountSizeClass.M] = 0.4,
     [Enums.Weapon.MountSizeClass.L] = 0.7,
     [Enums.Weapon.MountSizeClass.XL] = 0.95,

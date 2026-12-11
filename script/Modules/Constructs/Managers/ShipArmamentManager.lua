@@ -117,10 +117,12 @@ function ShipArmamentManager:installLoadout(shipHandle, mounts, plan, args)
             else
                 error("loadout mount has an unsupported effect kind: " .. mount.mountId)
             end
+            -- The mount is found on the mesh, where forward is -Z; the body's
+            -- frame (RigidBodyComponent:toWorldScaled) has it +Z
             mount.bodyLocalPosition = Position(
                 mount.localPosition.x + mount.surfaceNormal.x * localClearance,
                 mount.localPosition.y + mount.surfaceNormal.y * localClearance,
-                mount.localPosition.z + mount.surfaceNormal.z * localClearance)
+                -(mount.localPosition.z + mount.surfaceNormal.z * localClearance))
             mount.position = bodyComponent:toWorldScaled(mount.bodyLocalPosition)
             table.insert(installedMounts, mount)
         end

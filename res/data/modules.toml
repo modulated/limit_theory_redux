@@ -22,7 +22,7 @@
 #                Laser, Plasma, LaserGreen, LaserBlue, LaserViolet, LaserBolt,
 #                XLLongChargeLaser, MissileRocket, MissileTorpedo, FlakCannon,
 #                Railgun
-#   size         the smallest mount it fits: "SM", "M", "L" or "XL"
+#   size         the smallest mount it fits: "S", "M", "L" or "XL"
 #   tool         instead of `weapon`, for a mounted tool the action bar runs:
 #                { kind = "mining", cycle = <s>, units = <per cycle> } (the
 #                miningRate stat shortens the cycle)
@@ -197,7 +197,7 @@ id = 17
 name = "Mining Laser Mk I"
 item = "Mining Laser Mk I"
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Cuts ore out of the targeted rock, a cycle at a time, until stopped."
 tool = { kind = "mining", cycle = 6, units = 2 }
 
@@ -383,7 +383,7 @@ name = "Mining Laser Mk II"
 item = "Mining Laser Mk II"
 prize = true
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Cuts ore faster: shorter cycles, more a cycle."
 tool = { kind = "mining", cycle = 5, units = 3 }
 
@@ -392,7 +392,7 @@ id = 37
 name = "Tractor Beam Mk I"
 item = "Tractor Beam Mk I"
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Strips components, scrap, and intact modules from ship wrecks and derelict stations."
 tool = { kind = "salvage", cycle = 5, units = 1 }
 
@@ -402,7 +402,7 @@ name = "Tractor Beam Mk II"
 item = "Tractor Beam Mk II"
 prize = true
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Precision salvage extractor: faster cycles and higher yield from wrecks and caches."
 tool = { kind = "salvage", cycle = 3.5, units = 2 }
 
@@ -411,7 +411,7 @@ id = 39
 name = "Nebula Siphon"
 item = "Nebula Siphon"
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Ram-scoop intake for harvesting Hydrogen, Helium, and exotic gases while flying through gas clouds."
 tool = { kind = "scoop", cycle = 4.5, units = 3 }
 
@@ -421,7 +421,7 @@ name = "Nebula Siphon Mk II"
 item = "Nebula Siphon Mk II"
 prize = true
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "High-throughput magnetic ram-scoop: rapid compression and richer yield in gas clouds."
 tool = { kind = "scoop", cycle = 3.5, units = 5 }
 
@@ -430,7 +430,7 @@ id = 41
 name = "Sunwell Collector"
 item = "Sunwell Collector"
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Captures Neutron Flux and Radioactive Isotopes near cosmic radiation jets. Yield climbs closer to the core."
 tool = { kind = "collector", cycle = 5.0, units = 2 }
 
@@ -440,7 +440,7 @@ name = "Sunwell Collector Mk II"
 item = "Sunwell Collector Mk II"
 prize = true
 slot = "weapon"
-size = "SM"
+size = "S"
 description = "Hardened flux siphon: faster cycles and higher capture yield inside pulsar radiation zones."
 tool = { kind = "collector", cycle = 3.8, units = 3 }
 

@@ -10,9 +10,10 @@ local CapitalHullGenerator = {}
 
 local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 local ShipModels = require("Shared.Gen.Models.ShipModels")
+local MeshIndexData = require("Shared.Helpers.MeshIndexData")
 
 local GENERATOR_ID = Enums.ShipGeneration.LayeredCapital
-local GENERATOR_VERSION = 2
+local GENERATOR_VERSION = 3
 local MountZone = Enums.Weapon.MountZone
 local MountSide = Enums.Weapon.MountSide
 local MountSurfaceBand = Enums.Weapon.MountSurfaceBand
@@ -140,84 +141,179 @@ local function normalForSurface(surfaceBand, sideSign)
     return Vec3f(0, 1, 0)
 end
 
---- Add bilateral weapon mount pads into `hull` and return structural socket
---- records whose `localPosition` lies strictly on a matching pad triangle.
+-- A mount's pad radius by its size class, as a share of the hull's beam
+local PAD_RADIUS = {
+    [Enums.Weapon.MountSizeClass.S] = 0.06,
+    [Enums.Weapon.MountSizeClass.M] = 0.075,
+    [Enums.Weapon.MountSizeClass.L] = 0.095,
+    [Enums.Weapon.MountSizeClass.XL] = 0.115,
+}
+
+--- The hull's triangles, flattened: nine numbers each.
+---@param mesh Mesh
+---@return number[]
+local function hullTriangles(mesh)
+    local xs, ys, zs = {}, {}, {}
+    for i = 0, mesh:getVertexCount() - 1 do
+        local v = mesh:getVertex(i)
+        xs[i], ys[i], zs[i] = v.px, v.py, v.pz
+    end
+    local tris = {}
+    MeshIndexData.read(mesh, function(idx, count)
+        local n = 0
+        for i = 0, tonumber(count) - 1 do
+            local k = idx[i]
+            tris[n + 1], tris[n + 2], tris[n + 3] = xs[k], ys[k], zs[k]
+            n = n + 3
+        end
+    end)
+    return tris
+end
+
+--- Where a vertical line at (x, z) meets the hull: its highest point
+--- (`fromAbove`) or its lowest, or nil if it misses.
+---@param tris number[]
+---@param x number
+---@param z number
+---@param fromAbove boolean
+---@return number|nil
+local function surfaceAt(tris, x, z, fromAbove)
+    local best
+    for i = 1, #tris, 9 do
+        local ax, ay, az = tris[i], tris[i + 1], tris[i + 2]
+        local bx, by, bz = tris[i + 3], tris[i + 4], tris[i + 5]
+        local cx, cy, cz = tris[i + 6], tris[i + 7], tris[i + 8]
+        local den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz)
+        if math.abs(den) > 1e-12 then
+            local w0 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den
+            local w1 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den
+            local w2 = 1 - w0 - w1
+            if w0 >= 0 and w1 >= 0 and w2 >= 0 then
+                local y = w0 * ay + w1 * by + w2 * cy
+                if best == nil or (fromAbove and y > best) or (not fromAbove and y < best) then
+                    best = y
+                end
+            end
+        end
+    end
+    return best
+end
+
+--- Where a pad of radius `r` sits on the hull near (x, z): the hull under
+--- all of it (its highest and lowest point there, as seen from the pad's
+--- side), moving inboard until the hull is under the whole pad and not too
+--- steep. Nil if it finds nowhere.
+---@param tris number[]
+---@param x number
+---@param z number
+---@param r number
+---@param fromAbove boolean
+---@return number|nil x, number|nil near, number|nil far
+local function seat(tris, x, z, r, fromAbove)
+    local sign = x < 0 and -1 or 1
+    local ax = math.abs(x)
+    for _ = 1, 14 do
+        local px = sign * ax
+        local near, far
+        local ok = true
+        for _, o in ipairs({ { 0, 0 }, { r, 0 }, { -r, 0 }, { 0, r }, { 0, -r } }) do
+            local y = surfaceAt(tris, px + o[1], z + o[2], fromAbove)
+            if not y then
+                ok = false
+                break
+            end
+            if near == nil then
+                near, far = y, y
+            elseif fromAbove then
+                near, far = math.max(near, y), math.min(far, y)
+            else
+                near, far = math.min(near, y), math.max(far, y)
+            end
+        end
+        if ok and math.abs(near - far) <= r * 1.2 then
+            return px, near, far
+        end
+        ax = ax * 0.88
+    end
+    return nil
+end
+
+--- Add a weapon mount pad for each socket into `hull`, seated on the hull's
+--- surface, and return the structural socket records (each on its pad's
+--- face, so HullMountDiscovery finds it).
+---
+--- Socket descriptors give `z` forward of the hull's middle in hull units,
+--- and `xFactor` how far out to the side (of half the beam); the pad moves
+--- inboard from there until the hull is under it. The sockets are in the
+--- mesh's own frame, where forward is -Z.
 local function addStructuralSockets(hull, dimensions, mountDecks)
     local sockets = {}
     local layout = mountDecks.sockets or DEFAULT_SOCKETS
     local halfBeam = dimensions.beam * 0.5
+    local tris = hullTriangles(hull:getMesh())
 
     for index, descriptor in ipairs(layout) do
         local surfaceBand = descriptor.surfaceBand or MountSurfaceBand.Top
-        local z = descriptor.z
-        if z == nil then
+        local forward = descriptor.z
+        if forward == nil then
             local zone = descriptor.zone
-            z = zone == MountZone.Fore and dimensions.length * 0.30
+            forward = zone == MountZone.Fore and dimensions.length * 0.30
                 or zone == MountZone.Aft and -dimensions.length * 0.30
                 or 0
         end
+        local z = -forward
         local xFactor = descriptor.xFactor
             or (surfaceBand == MountSurfaceBand.Side and 0.74 or 0.78)
-        local centerX = halfBeam * xFactor
-        local halfZ = descriptor.padHalfDepth or dimensions.length * 0.035
-        local halfX = descriptor.padHalfWidth or dimensions.beam * 0.07
-        local halfY = descriptor.padHalfHeight or dimensions.height * 0.10
-        local centerY
-        if surfaceBand == MountSurfaceBand.Bottom
+        local below = surfaceBand == MountSurfaceBand.Bottom
             or surfaceBand == MountSurfaceBand.Ventral
             or surfaceBand == MountSurfaceBand.Underside
-        then
-            centerY = -dimensions.height * (descriptor.yFactor or 0.30)
-        elseif surfaceBand == MountSurfaceBand.Side then
-            centerY = dimensions.height * (descriptor.yFactor or 0)
-            halfX = descriptor.padHalfWidth or dimensions.beam * 0.10
-            halfY = descriptor.padHalfHeight or dimensions.height * 0.16
-        else
-            centerY = dimensions.height * (descriptor.yFactor or 0.30)
-        end
+        local isSide = surfaceBand == MountSurfaceBand.Side
+        local r = descriptor.padRadius
+            or dimensions.beam * (PAD_RADIUS[descriptor.mountSizeClass] or 0.075)
 
-        -- Use a uniform pad scale (sF == sA) so the mounting face is strictly
-        -- planar and perpendicular to `normalForSurface`, satisfying
-        -- HullMountDiscovery's `pointOnTriangle` check with zero error.
-        local padScale = descriptor.foreScale or descriptor.aftScale or 0.96
+        -- Where the pad goes, the same both sides
+        local centerX, near, far
+        if not isSide then
+            centerX, near, far = seat(tris, halfBeam * xFactor, z, r, not below)
+        end
+        if not centerX then
+            -- Off the hull (or on its side): a pad where it was asked for
+            centerX = halfBeam * xFactor
+            local y = below and -dimensions.height * (descriptor.yFactor or 0.30)
+                or dimensions.height * (descriptor.yFactor or (isSide and 0 or 0.30))
+            near, far = y, y
+        end
+        centerX = math.abs(centerX)
+        local sign = below and -1 or 1
+        -- The pad's face stands a little proud of the highest hull under it;
+        -- its foot sinks below the lowest, so it meets the hull all round
+        local lift = r * 0.32
+        local face = near + sign * lift
+        local foot = far - sign * r * 0.45
+        local halfH = math.abs(face - foot) * 0.5
+        local midY = (face + foot) * 0.5
 
         for _, side in ipairs({ MountSide.Port, MountSide.Starboard }) do
             local sideSign = side == MountSide.Port and -1 or 1
             local x = sideSign * centerX
-
-            -- Structural socket pad at z (validated by HullMountDiscovery)
-            hull:addBox({ x, centerY, z }, { halfX, halfY, halfZ }, {
-                foreScale = padScale,
-                aftScale = padScale,
-                ao = 0.84,
-            })
-
-            -- Visual hardpoint collar at -z (where WeaponBattery:syncTurretTransforms
-            -- places the rendered turret via RigidBodyComponent:toWorldScaled)
-            if math.abs(z) > 0.05 then
-                hull:addBox({ x, centerY, -z }, { halfX * 0.95, halfY * 0.95, halfZ * 0.95 }, {
-                    foreScale = padScale,
-                    aftScale = padScale,
-                    ao = 0.82,
-                })
-            end
-
             local normal = normalForSurface(surfaceBand, sideSign)
-            local surfaceX = x
-            local surfaceY = centerY
-            if surfaceBand == MountSurfaceBand.Side then
-                surfaceX = x + sideSign * halfX * padScale
-            elseif surfaceBand == MountSurfaceBand.Bottom
-                or surfaceBand == MountSurfaceBand.Ventral
-                or surfaceBand == MountSurfaceBand.Underside
-            then
-                surfaceY = centerY - halfY * padScale
+            local position
+            if isSide then
+                local halfX, halfY, halfZ = r, r * 1.2, r
+                hull:addBox({ x, midY, z }, { halfX, halfY, halfZ }, { ao = 0.84 })
+                position = Position(x + sideSign * halfX, midY, z)
             else
-                surfaceY = centerY + halfY * padScale
+                -- A low octagonal barbette, flat on top, with a trim ring
+                hull:addPrism({ x, midY, z }, halfH * 2, {
+                    axis = "y", sides = 8, radius = r, ao = 0.84,
+                })
+                hull:addPrism({ x, face - sign * r * 0.06, z }, r * 0.12, {
+                    axis = "y", sides = 8, radius = r * 1.12, ao = 0.7,
+                    capA = false, capB = false,
+                })
+                position = Position(x, face, z)
             end
 
-            local footprint = descriptor.footprintRadius
-                or math.min(surfaceBand == MountSurfaceBand.Side and halfY or halfX, halfZ) * 0.72
             table.insert(sockets, {
                 socketId = socketIdFor(descriptor, side, index),
                 pairId = descriptor.pairId or descriptor.socketId or ("socket_" .. index),
@@ -229,9 +325,9 @@ local function addStructuralSockets(hull, dimensions, mountDecks)
                 allowedSizeClasses = descriptor.allowedSizeClasses
                     and copyTable(descriptor.allowedSizeClasses)
                     or nil,
-                localPosition = Position(surfaceX, surfaceY, z),
+                localPosition = position,
                 surfaceNormal = normal,
-                footprintRadius = footprint,
+                footprintRadius = descriptor.footprintRadius or r * 0.72,
                 forwardClearance = descriptor.forwardClearance
                     or dimensions.length * 0.08,
                 clearanceHeight = descriptor.clearanceHeight

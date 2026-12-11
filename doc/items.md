@@ -595,10 +595,12 @@ many module slots it has, and the hull and shield it starts from.
 
 | Hull | Mounts | Slots | Hull | Shield | Price |
 |------|--------|-------|------|--------|-------|
-| Imp | 2xM 2xSM | 3 | 420 | 80 | 24000 |
-| Harpy | 4xM 2xSM | 4 | 700 | 160 | 30000 |
-| Griffin | 2xL 4xM 2xSM | 5 | 1200 | 300 | 70000 |
-| Manticore | 4xL 4xM 2xSM | 6 | 2200 | 600 | 100000 |
+| Imp | 2xM | 3 | 420 | 80 | 24000 |
+| Harpy | 2xM 2xS | 4 | 700 | 160 | 30000 |
+| Griffin | 2xL 2xS | 5 | 1200 | 300 | 70000 |
+| Manticore | 2xL 2xM | 6 | 2200 | 600 | 100000 |
+| Hydra | 4xL | 7 | 4200 | 1100 | 200000 |
+| Leviathan | 2xXL 2xL | 8 | 9500 | 2600 | 500000 |
 
 **A fitting** is either a weapon, which goes in a mount of its own size class or larger, or a
 module, which goes in a slot. A module either changes a stat or does something on command:
@@ -609,7 +611,7 @@ module, which goes in a slot. A module either changes a stat or does something o
 - *Active*: Ward Surge, Wyrmfire Burner, Shield Projector, Lodestar Scanner — on the action bar,
   each with its own cooldown. A module that cannot do anything (a full shield, an undamaged hull)
   refuses and costs no cooldown.
-- *Tool*: the Mining Laser Mk I goes on a weapon **mount** (SM or larger), because it is aimed, but it
+- *Tool*: the Mining Laser Mk I goes on a weapon **mount** (S or larger), because it is aimed, but it
   is never a gun: its mount is left out of the ship's weapon battery. On the action bar it toggles:
   it mines the rock targeted for mining (the overview's *Target for mining* on an asteroid), or the
   nearest in reach, in cycles (`tool.cycle` seconds, shortened by the `miningRate` stat), putting

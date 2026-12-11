@@ -27,7 +27,7 @@ local function fitKind(def)
 end
 local KIND_COLOR = { weapon = C.AMBER, tool = C.ORE, module = C.CYAN }
 local KIND_LETTER = { weapon = "W", tool = "T", module = "M" }
-local SIZE_ORDER = { sm = 1, m = 2, l = 3, xl = 4 }
+local SIZE_ORDER = { s = 1, m = 2, l = 3, xl = 4 }
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local TONE_COLOR = { good = C.GREEN, warn = C.RED, normal = C.TEXT }
 

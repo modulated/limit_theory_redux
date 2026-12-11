@@ -68,7 +68,7 @@ Enums.Weapon = {
         Sustain = 2,
     },
     MountSizeClass = {
-        SM = "sm",
+        S = "s",
         M = "m",
         L = "l",
         XL = "xl",

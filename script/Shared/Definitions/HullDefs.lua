@@ -14,8 +14,12 @@ local Hulls = require("Shared.Registries.Hulls")
 --
 -- `sockets` is the socket list the armed-ship builder generates mounts from
 -- (Modules/NPC/Managers/GunshipRecipe.lua passes it through). Each entry is a
--- mirrored pair, so two mounts: `z` is how far forward along the hull and
--- `xFactor` how far out to the side.
+-- mirrored pair, so two mounts, and a hull has one or two pairs: weapons are
+-- 2-4 of a ship's slots, the rest are modules. `z` is how far forward of the
+-- hull's middle, in hull units (a hull is 4.4-5.8 long), and `xFactor` how
+-- far out to the side, of half the beam; the mount's pad is seated on the
+-- hull there, moving inboard until the hull is under it
+-- (CapitalHullGenerator).
 --
 -- `class` is the hull's size class, as EVE has them: S (frigates), M
 -- (cruisers), L (battleships), C (capitals). A module fits a hull of its own
@@ -44,11 +48,7 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.95, xFactor = 0.72,
-        },
-        {
-            pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.7,
+            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.55, xFactor = 0.42,
         },
     },
 })
@@ -57,7 +57,7 @@ Hulls:add({
     id = 2,
     name = "Harpy",
     class = "S",
-    description = "The gunship: three pairs of mounts and room to carry something.",
+    description = "The gunship: a pair of guns, a pair of point defence, and room to carry something.",
     item = Items.Constructs.HarpyHull,
     moduleSlots = 4,
     scale = 0.014,
@@ -66,15 +66,11 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.95, xFactor = 0.78,
-        },
-        {
-            pairId = Pair.MidOuter, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.10, xFactor = 0.88,
+            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.75, xFactor = 0.5,
         },
         {
             pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.78,
+            mountSizeClass = Size.S, mountRole = Role.PointDefense, z = -0.45, xFactor = 0.55,
         },
     },
 })
@@ -92,19 +88,11 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeHeavy, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.88, xFactor = 0.55,
-        },
-        {
-            pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.95, xFactor = 0.84,
-        },
-        {
-            pairId = Pair.MidOuter, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.10, xFactor = 0.9,
+            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.8, xFactor = 0.45,
         },
         {
             pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.8,
+            mountSizeClass = Size.S, mountRole = Role.PointDefense, z = -0.55, xFactor = 0.6,
         },
     },
 })
@@ -113,7 +101,7 @@ Hulls:add({
     id = 4,
     name = "Manticore",
     class = "M",
-    description = "A warship's frame: two bays, four guns, and the turning of a barge.",
+    description = "A warship's frame: a pair of bays, a pair of guns, and the turning of a barge.",
     item = Items.Constructs.ManticoreHull,
     moduleSlots = 6,
     scale = 0.026,
@@ -122,23 +110,11 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeHeavy, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.9, xFactor = 0.5,
-        },
-        {
-            pairId = Pair.MidHeavy, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.2, xFactor = 0.62,
-        },
-        {
-            pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.96, xFactor = 0.86,
+            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.9, xFactor = 0.45,
         },
         {
             pairId = Pair.MidOuter, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.12, xFactor = 0.92,
-        },
-        {
-            pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.82,
+            mountSizeClass = Size.M, mountRole = Role.Line, z = -0.45, xFactor = 0.6,
         },
     },
 })
@@ -156,23 +132,11 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeHeavy, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.9, xFactor = 0.5,
+            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.95, xFactor = 0.45,
         },
         {
             pairId = Pair.MidHeavy, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.2, xFactor = 0.62,
-        },
-        {
-            pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.96, xFactor = 0.86,
-        },
-        {
-            pairId = Pair.MidOuter, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.12, xFactor = 0.92,
-        },
-        {
-            pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.82,
+            mountSizeClass = Size.L, mountRole = Role.Heavy, z = -0.5, xFactor = 0.55,
         },
     },
 })
@@ -189,23 +153,11 @@ Hulls:add({
     sockets = {
         {
             pairId = Pair.ForeHeavy, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.XL, mountRole = Role.Heavy, z = 0.9, xFactor = 0.45,
+            mountSizeClass = Size.XL, mountRole = Role.Heavy, z = 0.95, xFactor = 0.42,
         },
         {
             pairId = Pair.MidHeavy, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.2, xFactor = 0.62,
-        },
-        {
-            pairId = Pair.ForeOuter, zone = Zone.Fore, surfaceBand = Band.Top,
-            mountSizeClass = Size.L, mountRole = Role.Heavy, z = 0.96, xFactor = 0.86,
-        },
-        {
-            pairId = Pair.MidOuter, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.M, mountRole = Role.Line, z = 0.12, xFactor = 0.92,
-        },
-        {
-            pairId = Pair.MidPd, zone = Zone.Mid, surfaceBand = Band.Top,
-            mountSizeClass = Size.SM, mountRole = Role.PointDefense, z = 0.0, xFactor = 0.82,
+            mountSizeClass = Size.L, mountRole = Role.Heavy, z = -0.6, xFactor = 0.55,
         },
     },
 })

@@ -1,4 +1,4 @@
---- The armed ships of the travel game: a small layered hull with three
+--- The armed ships of the travel game: a small layered hull with one or two
 --- weapon socket pairs, for ArmedShipBuilder. It is the Weapon Testbed's
 --- capital recipe cut down (the only armed hull the game builds so far):
 --- the same hull generator, socket fields, mount discovery options,
@@ -67,7 +67,7 @@ local function addHeavyArmament(recipe)
     banks[#banks + 1] = {
         id = "plasma_heavy",
         groupId = Weapon.CapacitorGroup.Plasma,
-        supportedSizeClasses = { MountSizeClass.SM, MountSizeClass.M,
+        supportedSizeClasses = { MountSizeClass.S, MountSizeClass.M,
                                  MountSizeClass.L, MountSizeClass.XL },
         maxCharge = 24.0,
         chargeRate = 6.0,
@@ -133,57 +133,34 @@ function GunshipRecipe.build(seed, faction, stats, hull)
     local isNpcPirate = faction == "pirate" and not hull
     local isSmallPirate = isNpcPirate and stats and stats.sizeClass == "small"
     local archetype = resolveArchetype(faction, stats, hull)
-    local defaultSockets = isSmallPirate and {
-        -- Light pirate scout: one forward pair + one point-defense pair
-        {
-            pairId = Weapon.MountPairId.ForeOuter,
-            zone = MountZone.Fore,
-            surfaceBand = MountSurfaceBand.Top,
-            mountSizeClass = MountSizeClass.M,
-            mountRole = MountRole.Line,
-            z = 0.95,
-            xFactor = 0.78,
-        },
-        {
-            pairId = Weapon.MountPairId.MidPd,
-            zone = MountZone.Mid,
-            surfaceBand = MountSurfaceBand.Top,
-            mountSizeClass = MountSizeClass.SM,
-            mountRole = MountRole.PointDefense,
-            z = 0.00,
-            xFactor = 0.78,
-        },
-    } or {
-        -- Main guns: forward, either side
-        {
-            pairId = Weapon.MountPairId.ForeOuter,
-            zone = MountZone.Fore,
-            surfaceBand = MountSurfaceBand.Top,
-            mountSizeClass = MountSizeClass.M,
-            mountRole = MountRole.Line,
-            z = 0.95,
-            xFactor = 0.78,
-        },
-        {
-            pairId = Weapon.MountPairId.MidOuter,
-            zone = MountZone.Mid,
-            surfaceBand = MountSurfaceBand.Top,
-            mountSizeClass = MountSizeClass.M,
-            mountRole = MountRole.Line,
-            z = 0.10,
-            xFactor = 0.88,
-        },
-        -- Point defence amidships
-        {
-            pairId = Weapon.MountPairId.MidPd,
-            zone = MountZone.Mid,
-            surfaceBand = MountSurfaceBand.Top,
-            mountSizeClass = MountSizeClass.SM,
-            mountRole = MountRole.PointDefense,
-            z = 0.00,
-            xFactor = 0.78,
-        },
+    -- Mounts: a pair of guns forward, and on all but the light pirate a pair
+    -- of point defence amidships (`z` forward of the middle, in hull units;
+    -- HullDefs explains the fields)
+    local guns = {
+        pairId = Weapon.MountPairId.ForeOuter,
+        zone = MountZone.Fore,
+        surfaceBand = MountSurfaceBand.Top,
+        mountSizeClass = MountSizeClass.M,
+        mountRole = MountRole.Line,
+        -- Well forward: the pirate hulls' bows reach far ahead of their middle
+        z = 1.1,
+        xFactor = 0.5,
     }
+    local pointDefence = {
+        pairId = Weapon.MountPairId.MidPd,
+        zone = MountZone.Mid,
+        surfaceBand = MountSurfaceBand.Top,
+        mountSizeClass = MountSizeClass.S,
+        mountRole = MountRole.PointDefense,
+        z = -0.45,
+        xFactor = 0.55,
+    }
+    local defaultSockets = isSmallPirate and { guns } or { guns, pointDefence }
+    local sockets = hull and hull.sockets or defaultSockets
+    local hasPointDefence = false
+    for _, socket in ipairs(sockets) do
+        if socket.mountRole == MountRole.PointDefense then hasPointDefence = true end
+    end
     local capMax = hull and hull.capacitor.maxCharge or (isSmallPirate and 8.0 or (isNpcPirate and 12.0 or 30.0))
     local capRate = hull and hull.capacitor.chargeRate or (isSmallPirate and 2.5 or (isNpcPirate and 3.5 or 20.0))
     local burstCount = isNpcPirate and 2 or 3
@@ -211,7 +188,7 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                     archetype = archetype,
                     faction = faction,
                     mountDecks = {
-                        sockets = hull and hull.sockets or defaultSockets,
+                        sockets = sockets,
                     },
                 },
             },
@@ -261,7 +238,7 @@ function GunshipRecipe.build(seed, faction, stats, hull)
                     id = "laser_small_medium",
                     groupId = Weapon.CapacitorGroup.Laser,
                     -- A bay weapon draws from the same bank on these hulls
-                    supportedSizeClasses = { MountSizeClass.SM, MountSizeClass.M,
+                    supportedSizeClasses = { MountSizeClass.S, MountSizeClass.M,
                                              MountSizeClass.L, MountSizeClass.XL },
                     maxCharge = capMax,
                     chargeRate = capRate,
@@ -276,12 +253,13 @@ function GunshipRecipe.build(seed, faction, stats, hull)
         loadoutPolicy = {
             mirrorPairs = true,
             allowAsymmetricOverrides = true,
-            quotas = {
+            -- Point defence where the hull has a pair for it
+            quotas = hasPointDefence and {
                 [MountRole.PointDefense] = {
                     minimumPairs = 1,
                     generatedKey = ProceduralKey.FastBolt,
                 },
-            },
+            } or {},
             rules = {
                 {
                     when = { mountRole = MountRole.PointDefense },

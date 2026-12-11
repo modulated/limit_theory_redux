@@ -12,7 +12,8 @@ local HullMountDiscovery = Class("HullMountDiscovery", function() end)
 local MeshIndexData = require("Shared.Helpers.MeshIndexData")
 
 local DEFAULT_NORMAL = Vec3f(0, 1, 0)
-local DEFAULT_FACING = Vec3f(0, 0, 1)
+-- A turret at rest looks forward (-Z on the mesh)
+local DEFAULT_FACING = Vec3f(0, 0, -1)
 local MountSide = Enums.Weapon.MountSide
 local MountZone = Enums.Weapon.MountZone
 local MountSurfaceBand = Enums.Weapon.MountSurfaceBand
@@ -120,7 +121,8 @@ local function findMirroredSurfaceCandidate(portCandidate, starboardCandidates, 
 end
 
 local function inZone(position, center, longitudinalRadius, zone)
-    local normalizedZ = (position.z - center.z) / longitudinalRadius
+    -- How far forward: the mesh's forward is -Z
+    local normalizedZ = (center.z - position.z) / longitudinalRadius
 
     if zone == MountZone.Fore then
         return normalizedZ >= 0.15

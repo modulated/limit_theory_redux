@@ -334,7 +334,7 @@ function PlayerFleet:restore(entity, turrets, spare)
     -- A starting gun: in the smallest free mount that takes it
     if ship.pendingWeapons then
         local ordered = ShipFittingSystem:mounts(entity)
-        local order = { sm = 1, m = 2, l = 3, xl = 4 }
+        local order = { s = 1, m = 2, l = 3, xl = 4 }
         table.sort(ordered, function(a, b)
             local sa, sb = order[a.sizeClass] or 9, order[b.sizeClass] or 9
             if sa ~= sb then return sa < sb end
