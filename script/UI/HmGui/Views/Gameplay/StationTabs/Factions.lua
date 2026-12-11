@@ -76,8 +76,9 @@ local function factions(_station, W, H)
     local line = FactionRanks.lineOf(faction)
     StationFrame.titleBar(Factions.name(faction),
         line and (line:sub(1, 1):upper() .. line:sub(2) .. " gear") or nil)
+    -- (top: the gear table follows right under it)
     Gui:beginVerticalContainer()
-    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setPadding(px(20), px(14))
     Gui:setSpacing(px(12))
     if #gear == 0 then
@@ -100,7 +101,8 @@ local function factions(_station, W, H)
             StationFrame.itemTwoLine(mainW - 40 - 70 - 140 - 130 - 48, f.itemId, f.description or "", 40)
             local can, why = FactionRanks:canBuy(faction, f)
             if rank < need then
-                cell(140, "", F.MONO, 14, C.DIM, RIGHT)
+                -- Locked: what it will cost, and the rank it needs
+                cell(140, grouped(FactionRanks.price(f)) .. " CR", F.MONO, 14, C.DIM, RIGHT)
                 cell(130, FactionRanks:title(faction, need) or "", F.BODY_SEMI, 13, C.DIM, RIGHT)
             else
                 local price = FactionRanks.price(f)
