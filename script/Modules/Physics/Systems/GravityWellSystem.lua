@@ -200,10 +200,19 @@ end
 --- Far away = full speed, close to body = zone minimum speed
 ---@return number maxSpeed
 function GravityWellSystem:getMaxDriveSpeed()
-    local cfg = Config.game.travelDrive.maxSpeedByZone
-    local maxSpeed = cfg.openSpace
+    if not self.shipPos then return Config.game.travelDrive.maxSpeedByZone.openSpace end
+    return (self:driveLimitAt(self.shipPos))
+end
 
-    if not self.shipPos then return maxSpeed end
+--- The drive speed allowed at a place, and whether it is out of every
+--- zone: what getMaxDriveSpeed and the zone type say at the ship, anywhere
+--- (the autopilot's time estimate looks along the way with it).
+---@param pos Position
+---@return number maxSpeed
+---@return boolean openSpace
+function GravityWellSystem:driveLimitAt(pos)
+    local cfg = Config.game.travelDrive.maxSpeedByZone
+    local maxSpeed, openSpace = cfg.openSpace, true
 
     -- Find the strongest influence (closest body relative to its zone radius)
     for _, zone in ipairs(self.zones) do
@@ -211,8 +220,9 @@ function GravityWellSystem:getMaxDriveSpeed()
         if parentRbCmp then
             local parentRb = parentRbCmp:getRigidBody()
             if parentRb then
-                local dist = self.shipPos:distance(parentRb:getPos())
+                local dist = pos:distance(parentRb:getPos())
                 local radius = zone.radius
+                if dist < radius then openSpace = false end
 
                 -- Influence extends to 2x zone radius (smooth approach)
                 local influenceRadius = radius * 2.0
@@ -233,7 +243,7 @@ function GravityWellSystem:getMaxDriveSpeed()
         end
     end
 
-    return maxSpeed
+    return maxSpeed, openSpace
 end
 
 return GravityWellSystem()

@@ -141,9 +141,13 @@ local function applySteering(shipEntity, rb, pitch, yaw, roll, dt, rateScale)
         return current + Math.Clamp(change, -accelLimit, accelLimit)
     end
 
-    local x = axisRate(pitch, spin.x, maxRate)
-    local y = axisRate(-yaw, spin.y, maxRate)
-    local z = axisRate(-roll, spin.z, rollRate)
+    -- A knock (a rock, a hull) can leave the ship spinning faster than it
+    -- ever turns itself; the gyros take that out at once, or each knock
+    -- while still in contact adds to the last and it tumbles away
+    local spinCap = (cfg.maxTurnRate or 1.8) * 2
+    local x = axisRate(pitch, Math.Clamp(spin.x, -spinCap, spinCap), maxRate)
+    local y = axisRate(-yaw, Math.Clamp(spin.y, -spinCap, spinCap), maxRate)
+    local z = axisRate(-roll, Math.Clamp(spin.z, -spinCap, spinCap), rollRate)
 
     -- The physics damps angular velocity by angularDrag during the step that
     -- follows (rapier: by 1 / (1 + dt * damping)); set it that much higher so
@@ -364,17 +368,56 @@ function ShipFlightSystem:updateSteeringOnly(dt, shipEntity, mouseAim, useDelta)
     applySteering(shipEntity, rb, pitch, yaw, roll, dt, 0.1)
 end
 
---- Turn a ship at a rate (shares of maxTurnRate), the way manual flight
---- does: for the autopilot, which must not steer by torque either.
+--- The autopilot's turn: the most it turns at (rad/s), and the gain on the
+--- angle left (1/s). The gain is a third of turnRateGain, as the rate follows
+--- a request with a lag of 1 / turnRateGain s (damping ~0.87: it settles
+--- with no swing back), and low enough that the hull's turn acceleration
+--- can always stop the turn in time.
 ---@param shipEntity Entity
----@param pitch number -1..1
----@param yaw number -1..1
+---@return number maxRate
+---@return number gain
+function ShipFlightSystem:turnLimits(shipEntity)
+    local cfg = Config.game.shipFlight
+    local maxRate = cfg.maxTurnRate or 1.8
+    local accel = (cfg.maxTurnAccel or 8.0) * fitTurnScale(shipEntity)
+    return maxRate, math.min((cfg.turnRateGain or 6.0) / 3, 0.8 * accel / maxRate)
+end
+
+--- Turn the ship to face `course` (a unit vector) without overshooting:
+--- the autopilot's steering. The turn asked for is proportional to the
+--- angle left (turnLimits), about the axis that turns the nose onto it.
+---@param shipEntity Entity
+---@param course Vec3f the way to face, unit length
 ---@param dt number
-function ShipFlightSystem:steer(shipEntity, pitch, yaw, dt)
+function ShipFlightSystem:steerToward(shipEntity, course, dt)
     local rbCmp = shipEntity and shipEntity:get(PhysicsComponents.RigidBody)
     local rb = rbCmp and rbCmp:getRigidBody()
     if not rb then return end
-    applySteering(shipEntity, rb, pitch, yaw, 0, dt)
+    local rot = rb:getRot()
+    local fwd, rt, up = rot:getForward(), rot:getRight(), rot:getUp()
+    -- The rotation axis (fwd x course) in the ship's pitch / yaw terms
+    local cx = fwd.y * course.z - fwd.z * course.y
+    local cy = fwd.z * course.x - fwd.x * course.z
+    local cz = fwd.x * course.y - fwd.y * course.x
+    local yawPart = -(up.x * cx + up.y * cy + up.z * cz)
+    local pitchPart = rt.x * cx + rt.y * cy + rt.z * cz
+    local sinA = math.sqrt(yawPart * yawPart + pitchPart * pitchPart)
+    local cosA = fwd.x * course.x + fwd.y * course.y + fwd.z * course.z
+    local angle = math.atan2(sinA, cosA)
+    local yaw, pitch
+    if sinA > 1e-6 then
+        yaw, pitch = angle * yawPart / sinA, angle * pitchPart / sinA
+    elseif cosA < 0 then
+        yaw, pitch = math.pi, 0 -- straight behind: either way round
+    else
+        yaw, pitch = 0, 0
+    end
+
+    local maxRate, k = self:turnLimits(shipEntity)
+    -- A long frame: no more than turns most of the way there in one step
+    k = math.min(k, 0.8 / math.max(dt or 0, 1e-4))
+    applySteering(shipEntity, rb, Math.Clamp(k * pitch / maxRate, -1, 1),
+        Math.Clamp(k * yaw / maxRate, -1, 1), 0, dt)
 end
 
 --- How much the ship's thrust is scaled by what is fitted (and an

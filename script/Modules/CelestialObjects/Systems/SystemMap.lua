@@ -2,6 +2,7 @@ local CoreComponents        = require("Modules.Core.Components")
 local PhysicsComponents     = require("Modules.Physics.Components")
 local SpatialComponents     = require("Modules.Spatial.Components")
 local CelestialComponents   = require("Modules.CelestialObjects.Components")
+local ConstructComponents   = require("Modules.Constructs.Components")
 local UniverseScaleConfig   = require("Config.Gen.UniverseScaleConfig")
 local DrawEx                = require("UI.DrawEx")
 local MapLabels             = require("UI.MapLabels")
@@ -994,10 +995,11 @@ function SystemMap:draw(state, x, y, sx, sy)
                 local worldDist = math.sqrt(
                     (ap.x - shipPos.x)^2 + (ap.z - shipPos.z)^2)
                 local distStr = formatDistance(worldDist)
-                local speed = shipRb:getRigidBody():getSpeed()
+                -- The autopilot's estimate, from its flight profile
+                local apCmp = state.shipEntity:get(ConstructComponents.AutoPilot)
+                local eta = apCmp and apCmp:isActive() and apCmp.eta or 0
                 local etaStr = ""
-                if speed > 1 then
-                    local eta = worldDist / speed
+                if eta > 0 then
                     if eta > 3600 then
                         etaStr = string.format(" | ETA %.0fh%02.0fm", math.floor(eta/3600), (eta%3600)/60)
                     elseif eta > 60 then

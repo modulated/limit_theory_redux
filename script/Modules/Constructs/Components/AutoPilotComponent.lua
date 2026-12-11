@@ -21,6 +21,12 @@ local Component = require("Core.ECS.Component")
 ---@field interceptPos Position|nil
 ---@field distance number
 ---@field eta number
+---@field _etaAge number|nil
+---@field _avoidTime number|nil
+---@field _avoidX number|nil
+---@field _avoidY number|nil
+---@field _avoidZ number|nil
+---@field _avoidAmount number|nil
 ---@field targetVelX number
 ---@field targetVelY number
 ---@field targetVelZ number
@@ -43,6 +49,7 @@ local AutoPilotComponent = Subclass("AutoPilotComponent", Component, function(se
     self.interceptPos  = nil     -- predicted intercept position
     self.distance      = 0       -- distance to target
     self.eta           = 0       -- estimated time of arrival (seconds)
+    self._etaAge       = nil     -- seconds since the eta was worked out
     self.targetVelX    = 0       -- computed target velocity
     self.targetVelY    = 0
     self.targetVelZ    = 0

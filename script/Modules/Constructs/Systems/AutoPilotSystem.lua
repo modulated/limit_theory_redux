@@ -1,5 +1,6 @@
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
+local RaycastHelper       = require("Shared.Helpers.RaycastHelper")
 
 local cachedTravelDrive
 local function getTravelDrive()
@@ -129,6 +130,10 @@ function AutoPilotSystem:disengage(shipEntity)
     ap._localOffsetX = nil
     ap._localOffsetZ = nil
     ap._prevTargetPos = nil
+    ap._etaAge = nil
+    ap.eta = 0
+    ap._avoidTime = nil
+    ap._avoidX, ap._avoidY, ap._avoidZ = nil, nil, nil
     ap._detourBody = nil
     ap._detourAxis = nil
     ap._detourStall = 0
@@ -436,6 +441,184 @@ function AutoPilotSystem:marginEntry(shipPos, target, targetEntity)
     return nearest
 end
 
+--- Rocks and hulls in the way on the ship's own engines (the big bodies are
+--- the detour's): a ray along the wanted velocity, a few seconds of it, and
+--- when it meets something, the velocity turned off to the side of it that
+--- the ship is already on, more the nearer it is, and held a moment past it
+--- so the course does not flick back into it.
+---@param ap AutoPilotComponent
+---@param rb RigidBody the ship
+---@param targetEntity Entity|nil not an obstacle
+---@param vx number the wanted velocity
+---@param vy number
+---@param vz number
+---@param dt number
+---@return number vx
+---@return number vy
+---@return number vz
+function AutoPilotSystem:clearAhead(ap, rb, targetEntity, vx, vy, vz, dt)
+    ap._avoidTime = math.max(0, (ap._avoidTime or 0) - dt)
+    local world = Meridian and Meridian.world
+    local v = math.sqrt(vx * vx + vy * vy + vz * vz)
+    if not world or v < 1e-6 then return vx, vy, vz end
+    local cx, cy, cz = vx / v, vy / v, vz / v
+
+    local pos = rb:getPos()
+    local shipR = math.max(rb:getBoundingRadius(), 0.01)
+    local look = math.max(v, rb:getSpeed()) * 3.0 + shipR * 6
+    local targetRbCmp = targetEntity and targetEntity:get(PhysicsComponents.RigidBody)
+    local targetRb = targetRbCmp and targetRbCmp:getRigidBody()
+    local hit = RaycastHelper:castSegment(world, pos,
+        Position(pos.x + cx * look, pos.y + cy * look, pos.z + cz * look), {
+            ignoreBody = rb,
+            shouldIgnore = function(body)
+                return body == targetRb or body:getParentBody() == rb
+            end,
+            originEpsilon = shipR,
+        })
+    if hit then
+        -- Off to the side the ship is on, square to the course
+        local c = hit.body:getPos()
+        local ox, oy, oz = pos.x - c.x, pos.y - c.y, pos.z - c.z
+        local along = ox * cx + oy * cy + oz * cz
+        ox, oy, oz = ox - cx * along, oy - cy * along, oz - cz * along
+        local oLen = math.sqrt(ox * ox + oy * oy + oz * oz)
+        if oLen < 1e-6 then
+            -- Dead ahead: any side (square to the course and world up)
+            ox, oy, oz = -cz, 0, cx
+            oLen = math.sqrt(ox * ox + oz * oz)
+            if oLen < 1e-6 then ox, oy, oz, oLen = 1, 0, 0, 1 end
+        end
+        ap._avoidX, ap._avoidY, ap._avoidZ = ox / oLen, oy / oLen, oz / oLen
+        -- 1 when touching, ~0.3 at the end of the look
+        ap._avoidAmount = Math.Clamp(1.3 - hit.t, 0.3, 1.0)
+        ap._avoidTime = 1.0
+    end
+    if ap._avoidTime <= 0 or not ap._avoidX then return vx, vy, vz end
+
+    -- Sideways at up to the speed wanted ahead, which slows to a third when
+    -- the thing is close: the ship goes round, not into it
+    local side = v * 1.2 * ap._avoidAmount
+    local ahead = 1 - 0.65 * ap._avoidAmount
+    return vx * ahead + ap._avoidX * side,
+        vy * ahead + ap._avoidY * side,
+        vz * ahead + ap._avoidZ * side
+end
+
+---@class AutoPilotTrip
+---@field dist number to the target
+---@field closing number speed toward the target now
+---@field stopRef number the arrival (or orbit) range
+---@field angle number radians between the nose and the course
+---@field baseSpeed number top speed on the ship's own engines
+---@field drag number linear drag
+---@field accel number the engines' acceleration limit
+---@field brake number the deceleration the approach curve is planned for
+---@field turnRate number the most the ship turns, rad/s
+---@field turnGain number how fast the steering closes the angle left, 1/s
+---@field drive boolean the drive can be used on this trip
+---@field driveState string|nil the drive's state now
+---@field driveMult number the drive's multiplier now
+---@field driveTime number how long the drive has been engaged (or charging)
+---@field waitLeft number the autopilot's delay before the drive, left
+---@field marginCut number how far short of the target the drive must end
+---@field zoneMax number the drive multiplier the zone allows
+---@field openSpace boolean out of every gravity well
+---@field zoneAt (fun(left: number): number, boolean)|nil the drive multiplier allowed, and whether in open space, with `left` still to go (or the zone here throughout)
+---@field waypoint boolean going round something
+
+local DRIVE_CHARGE = 3.0   -- TravelDrive chargeRequired
+local DRIVE_EASE = 4.5     -- seconds of the drive's ease-in
+local HEADING_OK = 0.245   -- radians: the drive waits for a heading this close
+
+--- Where the drive ends and how far off it is worth engaging, both from
+--- the target: ~3.5 s of flight on the engines past the arrival (or orbit)
+--- range, so the ship comes out of warp cleanly ahead of it. (A multiple of
+--- the range kept the drive off near anything big: 2.5 x 1.5 radii from a
+--- planet was a half-hour crawl on the engines.)
+---@param stopRef number the arrival (or orbit) range
+---@param baseSpeed number top speed on the ship's own engines
+---@return number dropOutDist
+---@return number engageDist
+function AutoPilotSystem.driveRanges(stopRef, baseSpeed)
+    local glide = math.max(baseSpeed * 3.5, 2.0)
+    return stopRef + glide, stopRef + math.max(glide * 2.5, 10.0)
+end
+
+--- How long the trip will take: the autopilot's own flight profile played
+--- forward in coarse steps -- the turn, the wait and charge before the
+--- drive, its ease-in, cruise and ease-out, the drop-out, and the braking
+--- approach under the ship's engines. An estimate (straight line, the zone
+--- as it is now), not the ship's speed divided into the distance.
+---@param t AutoPilotTrip
+---@return number seconds
+function AutoPilotSystem.estimateTime(t)
+    local stepDt = 0.1
+    local s, v, angle = t.dist, math.max(0, t.closing), t.angle
+    local base, drag = t.baseSpeed, t.drag
+    local dropOut, engageDist = AutoPilotSystem.driveRanges(t.stopRef, base)
+    local state = t.drive and (t.driveState or "idle") or "none"
+    local mult, driveTime, wait = t.driveMult, t.driveTime, t.waitLeft
+    local maxArrival = base * 2.5
+    local time = 0
+    for _ = 1, 4000 do
+        if s < t.stopRef and state ~= "active" and v <= maxArrival or s < t.stopRef * 0.45 then
+            return time
+        end
+        local driveDist = s - t.marginCut
+        local remWarp = math.max(0, driveDist - dropOut)
+        -- The turn: as fast as the ship turns, slowing onto the course
+        angle = math.max(0, angle - math.min(t.turnRate, t.turnGain * angle) * stepDt)
+        wait = wait - stepDt
+
+        if state == "idle" and wait <= 0 and driveDist > engageDist and angle < HEADING_OK then
+            state, driveTime = "charging", 0
+        elseif state == "charging" then
+            driveTime = driveTime + stepDt
+            if driveTime >= DRIVE_CHARGE then state, driveTime = "active", 0 end
+        elseif state == "active" then
+            driveTime = driveTime + stepDt
+            if driveDist <= dropOut then
+                state = "decelerating"
+            else
+                local zoneMax, openSpace = t.zoneMax, t.openSpace
+                if t.zoneAt then zoneMax, openSpace = t.zoneAt(s) end
+                local cruise = zoneMax
+                if openSpace then cruise = math.max(cruise, math.min(5e8, remWarp / (base * 10.0))) end
+                if t.waypoint then cruise = math.min(cruise, math.max(3.0, zoneMax * 0.35)) end
+                local r = math.min(1, driveTime / DRIVE_EASE)
+                local ease = cruise > 1 and cruise ^ (r * r * (3 - 2 * r)) or 1
+                local decel = (base + remWarp * drag * 0.28) / base
+                mult = math.max(1, math.min(cruise, ease, decel))
+            end
+        elseif state == "decelerating" then
+            mult = math.max(1, mult * math.exp(-4.5 * stepDt) - 10 * stepDt)
+            if mult <= 1.1 then state, mult = "idle", 1 end
+        end
+
+        if state == "active" then
+            -- Up to speed under the drive's thrust (against the drag); down
+            -- by its retro-brake, which holds the ship on the curve
+            local want = base * mult
+            if v < want then
+                v = v + (want - v) * math.min(1, drag * stepDt)
+            else
+                v = want
+            end
+        else
+            -- The engines: the braking curve, within their acceleration
+            local want = math.min(math.sqrt(t.brake * math.max(0, s - t.stopRef)), s * 0.5)
+            local a = Math.Clamp(6 * (want - v) + drag * want, -t.accel, t.accel) - drag * v
+            v = math.max(0, v + a * stepDt)
+        end
+        s = s - v * stepDt
+        time = time + stepDt
+        -- Coarser through a long cruise (the engines' curve needs fine steps)
+        stepDt = (time > 60 and state == "active") and 0.5 or 0.1
+    end
+    return time + s / math.max(v, base)
+end
+
 function AutoPilotSystem:update(dt, shipEntity)
     if not shipEntity then return end
 
@@ -576,7 +759,6 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- Store nav data on component for map/HUD
     ap.interceptPos = interceptPos
     ap.distance = actualDist
-    ap.eta = speed > 1 and actualDist / speed or 0
 
     -- Use actual distance for arrival/drive logic, intercept for steering
     local dist = actualDist
@@ -627,11 +809,6 @@ function AutoPilotSystem:update(dt, shipEntity)
             return
         end
     end
-
-    local rot = rb:getRot()
-    local fwd = rot:getForward()
-    local rt  = rot:getRight()
-    local up  = rot:getUp()
 
     -- Get target body's velocity — skip inside gravity wells (GravityWellSystem handles matching)
     local targetVelX, targetVelY, targetVelZ = 0, 0, 0
@@ -725,6 +902,12 @@ function AutoPilotSystem:update(dt, shipEntity)
         desVelZ = dirZ * desiredApproachSpeed + targetVelZ
     end
 
+    -- Rocks and hulls too small for the detour: look along the way and
+    -- slip past them (under the drive the ship goes through small things)
+    if not driving then
+        desVelX, desVelY, desVelZ = self:clearAhead(ap, rb, targetEntity, desVelX, desVelY, desVelZ, dt)
+    end
+
     -- Velocity error
     local errX = desVelX - vel.x
     local errY = desVelY - vel.y
@@ -770,20 +953,10 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- Steering: point ship toward desired velocity direction
     local desVelLen = math.sqrt(desVelX * desVelX + desVelY * desVelY + desVelZ * desVelZ)
     if desVelLen > 1 then
-        local courseX = desVelX / desVelLen
-        local courseY = desVelY / desVelLen
-        local courseZ = desVelZ / desVelLen
-
-        local crossX = fwd.y * courseZ - fwd.z * courseY
-        local crossY = fwd.z * courseX - fwd.x * courseZ
-        local crossZ = fwd.x * courseY - fwd.y * courseX
-
-        local yawError   = Math.Clamp(-(up.x * crossX + up.y * crossY + up.z * crossZ) * 3, -1, 1)
-        local pitchError = Math.Clamp((rt.x * crossX + rt.y * crossY + rt.z * crossZ) * 3, -1, 1)
-
-        -- Turned at a rate, like manual flight (ShipFlightSystem: torque
-        -- through a guessed inertia ran away on a long hull)
-        require("Modules.Constructs.Systems.ShipFlightSystem"):steer(shipEntity, pitchError, yawError, dt)
+        -- Turned at a rate, like manual flight, damped so it settles on the
+        -- course without swinging past it (ShipFlightSystem:steerToward)
+        require("Modules.Constructs.Systems.ShipFlightSystem"):steerToward(shipEntity,
+            Vec3f(desVelX / desVelLen, desVelY / desVelLen, desVelZ / desVelLen), dt)
     end
 
     -- Smart travel drive: unified ease-in / cruise / ease-out speed profile
@@ -799,9 +972,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         local stopRef = isOrbit and orbitRange or safeRange
         local drag = math.max(cfg.linearDrag or 2.0, 0.2)
         local baseSpeed = math.max(0.1, cfg.maxSpeedGame or 0.5)
-        local sublightGlideTime = 3.5
-        local dropOutDist = math.max(stopRef + baseSpeed * sublightGlideTime, stopRef * 2.5, 2.0)
-        local driveEngageDist = math.max(dropOutDist * 2.5, 10.0)
+        local dropOutDist, driveEngageDist = AutoPilotSystem.driveRanges(stopRef, baseSpeed)
 
         -- The warp leg ends where the way to the target enters a planet's
         -- drop-out margin (a gate orbiting close in): the drive winds down
@@ -886,6 +1057,62 @@ function AutoPilotSystem:update(dt, shipEntity)
     else
         ap:setElapsed(ap:getElapsed() + dt)
     end
+
+    -- The time to arrival: worked out from the flight profile twice a
+    -- second, and counted down in between
+    ap._etaAge = (ap._etaAge or math.huge) + dt
+    if ap._etaAge < 0.5 then
+        ap.eta = math.max(0, ap.eta - dt)
+        return
+    end
+    ap._etaAge = 0
+    local course, closing = 0, 0
+    if dist > 1e-6 then
+        closing = (vel.x * adx + vel.y * ady + vel.z * adz) / dist
+    end
+    if desVelLen > 1e-9 then
+        local f = rb:getRot():getForward()
+        local c = (f.x * desVelX + f.y * desVelY + f.z * desVelZ) / desVelLen
+        course = math.acos(Math.Clamp(c, -1, 1))
+    end
+    local autoPilotCfg = Config.game.autoPilot or {}
+    local mass = rb:getMass()
+    local ShipFlightSystem = require("Modules.Constructs.Systems.ShipFlightSystem")
+    local turnRate, turnGain = ShipFlightSystem:turnLimits(shipEntity)
+    local hasDrive = drive ~= nil and autoPilotCfg.enableTravelDrive ~= false
+    local marginCut = 0
+    if hasDrive and not waypoint then
+        local entry = self:marginEntry(shipPos, actualTargetPos, targetEntity)
+        if entry then marginCut = math.max(0, dist - entry) end
+    end
+    ap.eta = AutoPilotSystem.estimateTime({
+        dist = dist,
+        closing = closing,
+        stopRef = isOrbit and orbitRange or safeRange,
+        angle = course,
+        baseSpeed = math.max(0.1, cfg.maxSpeedGame or 0.5),
+        drag = math.max(cfg.linearDrag or 2.0, 0.2),
+        accel = cfg.thrustForward * ShipFlightSystem:thrustScale(shipEntity) / mass,
+        brake = cfg.thrustForward / mass,
+        turnRate = turnRate,
+        turnGain = turnGain,
+        drive = hasDrive,
+        driveState = drive and drive:getState() or nil,
+        driveMult = drive and drive:getCurrentMult() or 1,
+        driveTime = drive and (drive:getState() == "charging" and drive:getChargeTime()
+            or drive:getActiveTime()) or 0,
+        waitLeft = (autoPilotCfg.travelDriveDelay or 5.0) - ap:getElapsed(),
+        marginCut = marginCut,
+        zoneMax = GravityWellSystem:getMaxDriveSpeed(),
+        openSpace = GravityWellSystem:getZoneType() == "openSpace",
+        -- The wells along the way, on the straight line to the target
+        zoneAt = function(left)
+            local f = 1 - left / dist
+            return GravityWellSystem:driveLimitAt(Position(shipPos.x + adx * f,
+                shipPos.y + ady * f, shipPos.z + adz * f))
+        end,
+        waypoint = waypoint ~= nil,
+    })
 end
 
 return AutoPilotSystem
