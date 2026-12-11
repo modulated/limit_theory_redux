@@ -1,5 +1,6 @@
 local SpaceStationEntity = require('Modules.Constructs.Entities.SpaceStationEntity')
 local Physics = require("Modules.Physics.Components")
+local Repro = require("Shared.Tools.Repro")
 
 -- Model Generator
 local StationModels = require('Shared.Gen.Models.StationModels')
@@ -77,7 +78,9 @@ function StationGenerator:createStation(seed, config, stats)
     if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
         local rbCmp = entity:get(Physics.RigidBody)
         if rbCmp then
-            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
+            local rb = Repro.during(
+                string.format("station physics: %s, seed %s", tostring(model.archetype), tostring(seed)),
+                function() return RigidBody.CreateConvexDecompositionFromMesh(mesh) end)
 
             if config.isKinematic ~= nil then
                 rb:setKinematic(config.isKinematic)

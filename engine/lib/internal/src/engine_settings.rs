@@ -22,11 +22,17 @@ pub struct EngineSettings {
     pub app_name: String,
     /// Empty means "no file logging".
     pub log_dir: String,
+    /// The build, for crash reports (version, git, build time).
+    pub build: String,
     pub console_log: bool,
     pub no_color: bool,
     /// `None` disables the live stats dashboard.
     #[cfg(feature = "stats-server")]
     pub stats_port: u16,
+    /// No window and no GPU: the game runs its logic alone (`--headless`).
+    pub headless: bool,
+    /// Headless: stop after this many frames (0: when the game quits).
+    pub frames: u64,
     /// `None` leaves present mode under script control.
     pub present_mode: Option<PresentMode>,
 }

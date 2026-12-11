@@ -138,6 +138,8 @@ end
 ---@param progress number
 ---@async
 function LoadingScreen.stage(label, progress)
+    -- A crash mid-build says how far it got
+    Core.FFI.Engine.SetCrashFact("building", label)
     local c = LoadingScreen.current
     if c and not c.finished then
         c.stageLabel = label
@@ -182,6 +184,7 @@ end
 
 --- The work is done: fade out.
 function LoadingScreen.finish()
+    Core.FFI.Engine.SetCrashFact("building", "")
     local c = LoadingScreen.current
     if c and not c.finished then c.finished = TimeStamp.Now() end
 end

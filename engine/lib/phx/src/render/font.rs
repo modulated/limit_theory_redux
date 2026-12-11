@@ -1106,7 +1106,7 @@ mod tests {
     #[test]
     fn wrap_breaks_at_line_breaks_and_between_words() {
         let font = font("Exo2", 14);
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
 
         assert_eq!(*font.wrap("one\ntwo", None), vec!["one", "two"]);
         assert_eq!(*font.wrap("no break", None), vec!["no break"]);
@@ -1123,7 +1123,7 @@ mod tests {
     #[test]
     fn line_box_holds_descenders() {
         let font = font("Exo2", 14);
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
 
         let caps = font.get_size2(&mut r, "AAA");
         let tails = font.get_size2(&mut r, "gjpqy");
@@ -1313,7 +1313,7 @@ mod tests {
     #[test]
     fn outlined_glyphs_grow_by_their_margin_and_keep_their_fill() {
         let font = font("Exo2", 32);
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let mut font_data = font.0.as_mut();
         let placed = font_data.shape("A").glyphs[0];
 

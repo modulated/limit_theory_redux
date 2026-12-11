@@ -2,6 +2,7 @@
 /build/
 /obj/
 /log/
+/crash/
 /screenshot/
 /out/
 /target/

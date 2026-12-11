@@ -31,6 +31,35 @@ function Engine.GetBits() end
 ---@return number
 function Engine:getTime() end
 
+-- Whether this run has no window and no GPU (`--headless`): drawing
+-- is dropped, and the game may skip it.
+---@return boolean
+function Engine:isHeadless() end
+
+-- Whether the console log is in colour (ANSI codes in a message show).
+---@return boolean
+function Engine.ConsoleColor() end
+
+-- Something in progress, for a crash report ("generating station X"),
+-- until `pop_context`.
+---@param text string
+function Engine.PushContext(text) end
+
+-- The last `push_context` is done.
+function Engine.PopContext() end
+
+-- A fact for a crash report (`scenario`, `seed` ...); "" removes it.
+---@param key string
+---@param value string
+function Engine.SetCrashFact(key, value) end
+
+-- Write the crash report (once a run) for `message`, with the Lua
+-- traceback `lua_trace`; its path, or "" if it could not be written.
+---@param message string
+---@param luaTrace string
+---@return string
+function Engine.WriteCrashReport(message, luaTrace) end
+
 -- Whether the GPU device was lost: nothing drawn reaches the screen
 -- any more, and only a restart brings it back.
 ---@return boolean

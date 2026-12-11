@@ -67,7 +67,7 @@ mod tests {
             }
         }
 
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let hmgui = HmGui::new(&mut r, 1.0);
         (hmgui, Default::default(), r)
     }

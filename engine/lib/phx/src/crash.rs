@@ -1,0 +1,321 @@
+//! Crash reports: when the game dies, one file in `crash/` that says what
+//! it was doing and how to make it happen again.
+//!
+//! What goes in:
+//!  * the error, and the Lua traceback and/or the engine's backtrace
+//!    (trimmed to the engine's and the game's own frames);
+//!  * the build (version, git, build time);
+//!  * facts the game set (`Engine.SetCrashFact`: scenario, seed, system ...)
+//!    and the repro command made from them;
+//!  * the breadcrumbs: what was in progress (`Engine.PushContext` /
+//!    `PopContext`, e.g. "generating station Vega II Outpost");
+//!  * the last lines of the log.
+//!
+//! A panic in engine code is recorded by the panic hook (`record_panic`);
+//! the report is written once, at the FFI boundary or by the Lua error
+//! handler, with everything known by then (`write_report`).
+
+use std::collections::{BTreeMap, VecDeque};
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// Lines of log kept for the report.
+const TAIL_LINES: usize = 300;
+/// Breadcrumbs kept (a runaway push without pops never grows past this).
+const MAX_BREADCRUMBS: usize = 64;
+
+static TAIL: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+/// The breadcrumbs, and the pushes past MAX_BREADCRUMBS (not kept, but
+/// their pops still come).
+static BREADCRUMBS: Mutex<(Vec<String>, usize)> = Mutex::new((Vec::new(), 0));
+static FACTS: Mutex<BTreeMap<String, String>> = Mutex::new(BTreeMap::new());
+static BUILD: Mutex<String> = Mutex::new(String::new());
+static PANIC: Mutex<Option<String>> = Mutex::new(None);
+static WRITTEN: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// The build, for the report's header (the launcher's version line).
+pub fn set_build(build: &str) {
+    if let Ok(mut b) = BUILD.lock() {
+        *b = build.to_string();
+    }
+}
+
+/// Something in progress: on the report until `pop_context`.
+pub fn push_context(text: &str) {
+    if let Ok(mut b) = BREADCRUMBS.lock() {
+        let (crumbs, overflow) = &mut *b;
+        if crumbs.len() < MAX_BREADCRUMBS {
+            crumbs.push(text.to_string());
+        } else {
+            *overflow += 1;
+        }
+    }
+}
+
+/// The last `push_context` is done.
+pub fn pop_context() {
+    if let Ok(mut b) = BREADCRUMBS.lock() {
+        let (crumbs, overflow) = &mut *b;
+        if *overflow > 0 {
+            *overflow -= 1;
+        } else {
+            crumbs.pop();
+        }
+    }
+}
+
+/// A fact about the run for the report (`scenario`, `seed`, `system` ...);
+/// an empty value removes it.
+pub fn set_fact(key: &str, value: &str) {
+    if let Ok(mut f) = FACTS.lock() {
+        if value.is_empty() {
+            f.remove(key);
+        } else {
+            f.insert(key.to_string(), value.to_string());
+        }
+    }
+}
+
+/// A panic in engine code (the panic hook): kept for the report.
+pub fn record_panic(message: &str, backtrace: &str) {
+    if let Ok(mut p) = PANIC.lock()
+        && p.is_none()
+    {
+        *p = Some(format!(
+            "{message}\n\nEngine backtrace:\n{}",
+            trim_backtrace(backtrace)
+        ));
+    }
+}
+
+/// The frames of a Rust backtrace that are the engine's or the game's own,
+/// and the libraries it calls into (std, core and the panic machinery go).
+pub fn trim_backtrace(backtrace: &str) -> String {
+    const SKIP: [&str; 9] = [
+        "std::",
+        "core::",
+        "alloc::",
+        "__rust",
+        "rust_begin_unwind",
+        "<alloc::",
+        "<core::",
+        "<std::",
+        "__libc_start",
+    ];
+    let mut out = String::new();
+    let mut keep_location = false;
+    for line in backtrace.lines() {
+        let t = line.trim_start();
+        if t.starts_with("at ") {
+            if keep_location {
+                out.push_str(line);
+                out.push('\n');
+            }
+            continue;
+        }
+        // "  12: name" -> name
+        let name = t.split_once(": ").map_or(t, |(_, n)| n);
+        keep_location = !SKIP.iter().any(|s| name.starts_with(s)) && !name.is_empty();
+        if keep_location {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// A line of log for the report's tail (ANSI colour already removed).
+fn push_tail(line: &str) {
+    if let Ok(mut t) = TAIL.lock() {
+        if t.len() >= TAIL_LINES {
+            t.pop_front();
+        }
+        t.push_back(line.to_string());
+    }
+}
+
+/// The command that starts the same game again, from the facts.
+fn repro_command(facts: &BTreeMap<String, String>) -> Option<String> {
+    let seed = facts.get("seed")?;
+    let mut cmd = format!("LTR_AUTOSTART=1 LTR_SEED={seed}");
+    if let Some(scenario) = facts.get("scenario") {
+        cmd.push_str(&format!(" LTR_SCENARIO={scenario}"));
+    }
+    // The binary this run is, as started from the working directory
+    let exe = std::env::current_exe().ok();
+    let cwd = std::env::current_dir().ok();
+    let program = match (&exe, &cwd) {
+        (Some(exe), Some(cwd)) => match exe.strip_prefix(cwd) {
+            Ok(relative) => format!("./{}", relative.display()),
+            Err(_) => exe.display().to_string(),
+        },
+        _ => "./meridian".to_string(),
+    };
+    cmd.push_str(&format!(" {program}"));
+    Some(cmd)
+}
+
+/// Write the crash report (once a run: later calls return the same path).
+/// `lua_trace` is the Lua traceback, "" when there is none.
+pub fn write_report(message: &str, lua_trace: &str) -> Option<PathBuf> {
+    if let Ok(w) = WRITTEN.lock()
+        && let Some(path) = w.as_ref()
+    {
+        return Some(path.clone());
+    }
+    let now = chrono::Local::now();
+    let mut text = String::new();
+    text.push_str(&format!(
+        "Crash report, {}\n",
+        now.format("%Y-%m-%d %H:%M:%S")
+    ));
+    if let Ok(b) = BUILD.lock() {
+        text.push_str(&format!("Build: {}\n", if b.is_empty() { "?" } else { &b }));
+    }
+    text.push_str(&format!(
+        "OS: {} {}\n\n",
+        std::env::consts::OS,
+        std::env::consts::ARCH
+    ));
+    text.push_str(&format!("Error: {message}\n"));
+
+    let facts = FACTS.lock().map(|f| f.clone()).unwrap_or_default();
+    if let Some(cmd) = repro_command(&facts) {
+        text.push_str(&format!("\nRepro: {cmd}\n"));
+    }
+    if !facts.is_empty() {
+        text.push_str("\nFacts:\n");
+        for (k, v) in &facts {
+            text.push_str(&format!("  {k}: {v}\n"));
+        }
+    }
+    if let Ok(b) = BREADCRUMBS.lock()
+        && !b.0.is_empty()
+    {
+        text.push_str("\nIn progress (outermost first):\n");
+        for crumb in b.0.iter() {
+            text.push_str(&format!("  > {crumb}\n"));
+        }
+    }
+    let lua_trace = lua_trace.trim();
+    if !lua_trace.is_empty() {
+        text.push_str(&format!("\nLua traceback:\n{lua_trace}\n"));
+    }
+    if let Ok(p) = PANIC.lock()
+        && let Some(panic) = p.as_ref()
+    {
+        text.push_str(&format!("\nEngine panic: {panic}\n"));
+    }
+    if let Ok(t) = TAIL.lock() {
+        text.push_str(&format!("\nLast {} log lines:\n", t.len()));
+        for line in t.iter() {
+            text.push_str(line);
+            if !line.ends_with('\n') {
+                text.push('\n');
+            }
+        }
+    }
+
+    let dir = PathBuf::from("crash");
+    let path = dir.join(format!("crash-{}.txt", now.format("%Y%m%d-%H%M%S")));
+    let written = std::fs::create_dir_all(&dir)
+        .and_then(|_| std::fs::File::create(&path))
+        .and_then(|mut f| f.write_all(text.as_bytes()));
+    match written {
+        Ok(()) => {
+            eprintln!("Crash report written to {}", path.display());
+            if let Ok(mut w) = WRITTEN.lock() {
+                *w = Some(path.clone());
+            }
+            Some(path)
+        }
+        Err(e) => {
+            eprintln!(
+                "Could not write the crash report {}: {e}\n{text}",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
+/// The log writer that keeps the report's tail.
+#[derive(Clone, Copy, Default)]
+pub struct TailWriter;
+
+/// The text without ANSI colour codes (ESC [ ... m).
+fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' && chars.peek() == Some(&'[') {
+            for d in chars.by_ref() {
+                if d.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+impl Write for TailWriter {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let text = strip_ansi(&String::from_utf8_lossy(buf));
+        for line in text.lines() {
+            push_tail(line.trim_end());
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for TailWriter {
+    type Writer = TailWriter;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        TailWriter
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trims_std_frames_and_keeps_engine_ones() {
+        let bt = "   0: std::panicking::begin_panic\n             at /rustc/x/std.rs:1:1\n   \
+                  1: phx::physics::shape_cache::ShapeCache::get\n             at src/physics/shape_cache.rs:99:5\n   \
+                  2: core::result::unwrap_failed\n";
+        let t = trim_backtrace(bt);
+        assert!(t.contains("phx::physics::shape_cache"));
+        assert!(t.contains("shape_cache.rs:99"));
+        assert!(!t.contains("std::panicking"));
+        assert!(!t.contains("unwrap_failed"));
+    }
+
+    #[test]
+    fn strips_colour_codes() {
+        assert_eq!(
+            strip_ansi("\u{1b}[41m \u{1b}[0m \u{1b}[31;1;40mERROR\u{1b}[0m"),
+            "  ERROR"
+        );
+    }
+
+    #[test]
+    fn repro_needs_a_seed() {
+        let mut f = BTreeMap::new();
+        assert!(repro_command(&f).is_none());
+        f.insert("seed".to_string(), "9115519868236009547".to_string());
+        f.insert("scenario".to_string(), "sandbox".to_string());
+        let cmd = repro_command(&f).expect("a command");
+        assert!(cmd.contains("LTR_SEED=9115519868236009547"));
+        assert!(cmd.contains("LTR_SCENARIO=sandbox"));
+    }
+}

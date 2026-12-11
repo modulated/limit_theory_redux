@@ -116,6 +116,7 @@ local Sfx = require('Shared.Audio.Sfx')
 local ShipVoice = require('Shared.Audio.ShipVoice')
 local InitFiles = require('Core.Util.InitFiles')
 local UserSettings = require('Shared.UserSettings')
+local Repro = require('Shared.Tools.Repro')
 
 -- UI pages (HmGui): the Main_Menu page before a game, the Gameplay page in
 -- game (In_Game view with the HUD text, Paused and Controls views for the pause
@@ -207,8 +208,7 @@ end
 ---@return GameSeed|nil
 local function captureSeed()
     if not os.getenv('MERIDIAN_CAPTURE') then return nil end
-    local n = tonumber(os.getenv('MERIDIAN_CAPTURE_SEED'))
-    return n and math.floor(n)
+    return Repro.parseSeed(os.getenv('MERIDIAN_CAPTURE_SEED'))
 end
 
 local function setMenuScale()
@@ -274,7 +274,8 @@ function Meridian:initMainMenu(isAppInit)
     -- Straight into a game, skipping the main menu: LTR_AUTOSTART=1 (with
     -- LTR_SCENARIO=<scenario id>, else the default scenario), or a test state
     -- that set `autostartScenario` (Testbeds/WeaponSystem, PlanetTest...).
-    -- Under MERIDIAN_CAPTURE, MERIDIAN_CAPTURE_SEED fixes the seed.
+    -- LTR_SEED fixes the seed (a crash report's repro line sets it); under
+    -- MERIDIAN_CAPTURE, MERIDIAN_CAPTURE_SEED does.
     local autostart = isAppInit and self.autostartScenario
     if isAppInit and not autostart and os.getenv("LTR_AUTOSTART") == "1" then
         local id = os.getenv("LTR_SCENARIO")
@@ -285,7 +286,7 @@ function Meridian:initMainMenu(isAppInit)
         end
     end
     if autostart then
-        local seed = captureSeed() or self.autostartSeed or rng:get64()
+        local seed = captureSeed() or Repro.envSeed() or self.autostartSeed or rng:get64()
         ---@async
         local function build() self:startGame(seed, autostart) end
         self:buildNow(build)
@@ -1300,6 +1301,8 @@ function Meridian:onStateSim(data)
     self:updateOverview(dt)
     self.simTime = (self.simTime or 0) + dt
     self:checkGpuLost()
+    -- LTR_PROBE: a test or diagnosis script's look at the game, each frame
+    Repro.probe(self, dt)
     -- News: market events start and end; one here re-prices the stations
     for _, m in ipairs(MarketEvents:update(self, self.simTime)) do self:notify(m.text, m.color) end
     if MarketEvents.liveChanged then

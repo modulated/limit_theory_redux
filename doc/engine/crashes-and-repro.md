@@ -1,0 +1,66 @@
+# Crashes, logs and reproducing a run
+
+## Crash reports
+
+A crash writes one report a run to `crash/crash-YYYYmmdd-HHMMSS.txt` (next to
+`log/`), and the console says where. It holds:
+
+- the build (version, git, build time) and the OS;
+- the error;
+- **Repro**: a command that starts the same game again, e.g.
+  `LTR_AUTOSTART=1 LTR_SEED=9115519868236009547 LTR_SCENARIO=Sandbox ./target/debug/meridian`;
+- facts the game set about the run (`seed`, `scenario`, `game` new or loaded,
+  the `system` after a jump, the loading stage being `building`);
+- **In progress**: breadcrumbs, outermost first (what was being made when it
+  failed, e.g. `ship physics: type 2, hull 3, seed 123...`);
+- the Lua traceback;
+- for an engine panic, its message and the engine's own backtrace frames (std,
+  core and the panic machinery left out);
+- the last 300 log lines, without colour codes.
+
+From Lua: `Core.FFI.Engine.SetCrashFact(key, value)` ("" removes it), and
+`Repro.during(what, fn)` (`Shared/Tools/Repro.lua`) for a breadcrumb around a
+call. A breadcrumb is popped when the call returns; one whose call raised an
+error that something caught stays until the next pop.
+
+## Engine errors
+
+A panic in engine code no longer calls into Lua from the panic hook (the VM
+may be part-way through the FFI call that panicked). The hook logs it and
+records it for the report; the panic unwinds to that FFI function's wrapper
+(`luajit-ffi-gen`, `internal::ffi_panicked`), which then calls the game's
+`HandleEngineError` — the Lua traceback, the crash report — and ends the run.
+The game does not carry on after one: an FFI function that panicked has no
+value to return (a `Box`, a reference), so carrying on is not sound in
+general. Places that can recover do so where the panic happens
+(`catch_panic_quietly`, e.g. a failed convex decomposition becomes a convex
+hull). A panic on another thread (render, audio, workers) is reported from the
+hook itself.
+
+## Reproducing a run
+
+| Variable | |
+|---|---|
+| `LTR_AUTOSTART=1` | straight into a game, past the menu |
+| `LTR_SCENARIO=<id>` | its scenario (default: the default scenario) |
+| `LTR_SEED=<decimal>` | its seed, the full 64 bits (`tonumber` would round past 2^53) |
+| `LTR_PROBE=<file.lua>` | the file returns `function(game, dt)`, run each sim frame: a test or diagnosis script's look at the game (`Engine:exit()` ends the run) |
+
+## Headless
+
+`meridian --headless [--frames N]` runs the game with no window and no GPU:
+the renderer drops every draw (shaders are still reflected on the CPU, so
+scripts' uniform blocks work), there is no audio device needed, and frames
+run back to back. With `LTR_AUTOSTART`/`LTR_SEED`/`LTR_PROBE` it reaches a
+game in seconds, where a software-rendered window (Xvfb + lavapipe) takes
+minutes. `--frames N` stops after N frames; `Engine:isHeadless()` tells a
+script.
+
+## Logs
+
+- The log is written to `log/` by default (`--log-dir ""` for none), as well
+  as the console.
+- Colour codes only go to a terminal (not with `--no-color`, `NO_COLOR` set,
+  or output piped to a file).
+- A message repeated more than 5 times in 10 s is held back, and a line says
+  how many times it came (numbers in it don't make it a new message).

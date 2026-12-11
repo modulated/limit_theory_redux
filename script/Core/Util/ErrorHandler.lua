@@ -1,11 +1,22 @@
 local function fg(x) return 30 + x end
 local function bg(x) return 40 + x end
 
+--- The engine, once it is there (this file is loaded before it).
+local function engine()
+    return rawget(_G, "Core") and Core.FFI and Core.FFI.Engine or nil
+end
+
 local function style(...)
     local args = { ... }
     for i = 1, #args do args[i] = tostring(args[i]) end
     local code = table.concat(args, ';')
     return function(s)
+        -- Colour codes only where they show as colour (a terminal)
+        local eng = engine()
+        if eng and not eng.ConsoleColor() then
+            Log.Info('| %s', s)
+            return
+        end
         Log.Info(
             '\x1B[41m \x1B[0m \x1B[%sm%s\x1B[0m',
             code,
@@ -85,6 +96,15 @@ local function ErrorHandler(e)
         ::continue::
     end
     print()
+
+    -- The crash report: the error, this traceback, and what the engine knows
+    local eng = engine()
+    if eng then
+        local path = require('ffi').string(eng.WriteCrashReport(tostring(e), debug.traceback("", 2)))
+        if path ~= "" then
+            Log.Error("Crash report: %s", path)
+        end
+    end
 end
 
 return ErrorHandler

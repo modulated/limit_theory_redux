@@ -39,9 +39,24 @@ impl ShaderWatcherInner {
         // registered shader key.
         let (tx, rx) = mpsc::sync_channel(256);
 
-        let watcher = notify::recommended_watcher(move |res| {
-            if let Err(e) = tx.try_send(res) {
-                warn!("Dropping shader file-change event: {}", e);
+        // Only edits matter (`poll_changes` looks at nothing else): the
+        // reads of every shader load (inotify's open / access events) would
+        // otherwise fill the channel while it is not being drained. Should
+        // edits overflow it anyway, the next one still gets through, so
+        // that is said once, quietly.
+        let mut said_full = false;
+        let watcher = notify::recommended_watcher(move |res: notify::Result<Event>| {
+            if let Ok(event) = &res
+                && !matches!(
+                    event.kind,
+                    notify::EventKind::Modify(_) | notify::EventKind::Create(_)
+                )
+            {
+                return;
+            }
+            if tx.try_send(res).is_err() && !said_full {
+                said_full = true;
+                debug!("Shader change queue full: edits beyond it wait for the next one");
             }
         })?;
 

@@ -7,6 +7,7 @@
 local ShipEntity = require('Modules.Constructs.Entities.SpaceshipEntity')
 local ShipComponents = require("Modules.Constructs.Components")
 local Physics = require("Modules.Physics.Components")
+local Repro = require("Shared.Tools.Repro")
 
 -- Generator Imports
 local CapitalHullGenerator = require("Modules.Constructs.Managers.Generators.CapitalHullGenerator")
@@ -156,11 +157,14 @@ local function applyGeneratedShipData(entity, shipType, config, generated, mesh,
     end
 end
 
-local function setupShipPhysics(entity, mesh, config)
+local function setupShipPhysics(entity, mesh, config, seed, shipType)
     if config.position or config.scale or config.rotation or config.isKinematic ~= nil then
         local rbCmp = entity:get(Physics.RigidBody)
         if rbCmp then
-            local rb = RigidBody.CreateConvexDecompositionFromMesh(mesh)
+            local rb = Repro.during(
+                string.format("ship physics: type %s, hull %s, seed %s", tostring(shipType),
+                    tostring(config.hull), tostring(seed)),
+                function() return RigidBody.CreateConvexDecompositionFromMesh(mesh) end)
 
             if config.isKinematic then
                 rb:setKinematic(true)
@@ -204,7 +208,7 @@ function ShipGenerator:createFighter(seed, config, stats)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)
-    setupShipPhysics(entity, mesh, config)
+    setupShipPhysics(entity, mesh, config, seed, shipType)
     applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity
@@ -223,7 +227,7 @@ function ShipGenerator:createCapital(seed, config, stats)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)
-    setupShipPhysics(entity, mesh, config)
+    setupShipPhysics(entity, mesh, config, seed, shipType)
     applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity
@@ -242,7 +246,7 @@ function ShipGenerator:createBasic(seed, config, stats)
     local mesh, meshes, record = unpackGeneratedGeometry(generated, config.material)
 
     local entity = ShipEntity(seed, meshes, shipType, stats)
-    setupShipPhysics(entity, mesh, config)
+    setupShipPhysics(entity, mesh, config, seed, shipType)
     applyGeneratedShipData(entity, shipType, config, record, mesh, meshes)
 
     return entity

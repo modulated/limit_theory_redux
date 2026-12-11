@@ -84,6 +84,16 @@ mod shader;
 mod tex;
 mod vram;
 
+/// A shader's uniform blocks, without a GPU: the CPU half of shader
+/// creation (GLSL to naga, reflected), for the GPU-less renderer.
+pub(super) fn shader_blocks(
+    vertex_src: &str,
+    fragment_src: &str,
+    layout: &ShaderLayout,
+) -> Result<Vec<BlockLayout>, String> {
+    shader::compile_pair(vertex_src, fragment_src, layout).map(|pair| pair.blocks)
+}
+
 use bind::{CachedBg, Defaults, GroupLayout, GroupLayoutKey};
 use formats::*;
 use pass::{PassRt, Quad, VariantKey, ViewKey};

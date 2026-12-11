@@ -184,8 +184,20 @@ fn headless_execute(cmd: RenderCommand) -> (CommandReply, Vec<ReturnedChunk>) {
     let reply = match cmd {
         RenderCommand::Fence { fence_id } => CommandReply::Fence(fence_id),
         RenderCommand::PacingFence { fence_id } => CommandReply::PacingFence(fence_id),
-        RenderCommand::CreateShader { reply_tx, .. } => {
-            let _ = reply_tx.send(Ok(Vec::new()));
+        RenderCommand::CreateShader {
+            vertex_src,
+            fragment_src,
+            layout,
+            reply_tx,
+            ..
+        } => {
+            // The blocks' layouts are reflected on the CPU: scripts build
+            // their uniform structs from them (`shader:blockType`)
+            let _ = reply_tx.send(super::command_executor_wgpu::shader_blocks(
+                &vertex_src,
+                &fragment_src,
+                &layout,
+            ));
             CommandReply::None
         }
         RenderCommand::ReadTextureSync { reply_tx, .. } => {

@@ -292,7 +292,7 @@ mod tests {
     /// release drain the texture is held back, after it nothing pins it.
     #[test]
     fn dropping_a_bind_group_releases_its_texture() {
-        let mut r = crate::render::Renderer::new_headless();
+        let mut r = crate::render::Renderer::without_gpu();
         let group = BindGroup {
             id: r.create_bind_group_entries(ResourceId(1), 1, vec![tex_entry(0, 10)]),
             release: r.data.release_tx.clone(),

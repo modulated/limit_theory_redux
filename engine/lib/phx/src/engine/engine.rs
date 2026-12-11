@@ -32,6 +32,28 @@ pub fn catch_panic_quietly<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
     result
 }
 
+/// A panic reached the FFI boundary of `function` (it has unwound; nothing
+/// is half-done in Rust any more): the game's Lua error handler prints it
+/// with the Lua traceback and writes the crash report, then the run ends.
+#[allow(clippy::exit)] // ending the run is the point: the panic left no way on
+fn on_ffi_panic(function: &str, message: &str) {
+    let error = format!("engine error in {function}: {message}");
+    let handled = CURRENT_LUA_CTX.with_borrow(|v| {
+        let Some(ctx) = v else { return false };
+        let lua = ctx.as_ref();
+        match lua.globals().get::<Function>("HandleEngineError") {
+            Ok(handler) => handler.call::<()>(error.clone()).is_ok(),
+            Err(_) => false,
+        }
+    });
+    if !handled {
+        error!("{error}");
+    }
+    // Written by the Lua handler already, or now without its traceback
+    crate::crash::write_report(&error, "");
+    std::process::exit(1);
+}
+
 pub struct Engine {
     pub init_time: TimeStamp,
     pub window: Window,
@@ -50,7 +72,8 @@ pub struct Engine {
     /// Whether `changed_window` has already logged that a script's present
     /// mode request was overridden - logged once, not every frame.
     present_mode_override_logged: bool,
-    pub winit_window: WinitWindow,
+    /// None when headless (`--headless`): no window and no GPU.
+    pub winit_window: Option<WinitWindow>,
     /// The platform cursors made from `window.cursor_images`, by id (None
     /// where the platform refused the image).
     custom_cursors: Vec<Option<winit::window::CustomCursor>>,
@@ -79,54 +102,42 @@ fn build_event_loop() -> EventLoop<()> {
 }
 
 impl Engine {
-    pub fn new(event_loop: &ActiveEventLoop, settings: &'static EngineSettings) -> Self {
+    /// `event_loop` None: headless, with no window and a renderer without a
+    /// GPU (every draw is dropped); the game's own logic runs as usual.
+    pub fn new(event_loop: Option<&ActiveEventLoop>, settings: &'static EngineSettings) -> Self {
         Metric::reset();
 
         // Unsafe is required for FFI and JIT libs
         #[allow(unsafe_code)] // TODO: remove
         let lua = Rf::new(unsafe { Lua::unsafe_new() });
 
+        // A panic in engine code: logged and recorded for the crash report.
+        // Lua is never called from in here (the VM may be in the middle of
+        // the FFI call that panicked). On the Lua thread the panic unwinds to
+        // that call's wrapper, where `on_ffi_panic` reports it with the Lua
+        // traceback; on any other thread nothing will, so it is reported here.
         std::panic::set_hook(Box::new(|panic_info| {
             if PANIC_EXPECTED.with(|c| c.get()) {
                 warn!("Handled panic in engine code: {panic_info}");
                 return;
             }
+            let backtrace = std::backtrace::Backtrace::force_capture().to_string();
+            let message = format!("{panic_info}");
             error!(
-                "Panic occurred in engine code!\nMessage: {panic_info}\nBacktrace:\n{}",
-                std::backtrace::Backtrace::force_capture()
+                "Panic in engine code: {message}\n{}",
+                crate::crash::trim_backtrace(&backtrace)
             );
-
-            let location = if let Some(location) = panic_info.location() {
-                format!("{}:{}", location.file(), location.line(),)
-            } else {
-                "<unknown>".to_string()
-            };
-
-            let panic_message = if let Some(s) = panic_info.payload().downcast_ref::<&str>() {
-                format!("panic occurred at {location} - {s}")
-            } else if let Some(s) = panic_info.payload().downcast_ref::<String>() {
-                format!("panic occurred at {location} - {}", s.as_str())
-            } else {
-                format!("panic occurred at {location}")
-            };
-
-            CURRENT_LUA_CTX.with_borrow(|v| {
-                if let Some(ctx) = v {
-                    let lua = ctx.as_ref();
-                    let handle_error_func: Function = lua
-                        .globals()
-                        .get("HandleEngineError")
-                        .expect("Unknown function HandleEngineError");
-                    if let Err(e) = handle_error_func.call::<()>(panic_message) {
-                        trace!("{}", e);
-                    }
-                } else {
-                    error!("No Lua VM context, cannot get Lua backtrace.\n{panic_message}");
-                }
-            });
-
-            std::process::exit(1);
+            crate::crash::record_panic(&message, &backtrace);
+            let on_lua_thread = CURRENT_LUA_CTX.with_borrow(|v| v.is_some());
+            if !on_lua_thread {
+                let thread = std::thread::current();
+                let name = thread.name().unwrap_or("unnamed");
+                crate::crash::write_report(&format!("panic on thread '{name}': {message}"), "");
+                std::process::exit(1);
+            }
         }));
+        internal::set_ffi_panic_handler(on_ffi_panic);
+        crate::crash::set_build(&settings.build);
 
         // Create window.
         let present_mode_override = settings.present_mode.map(PresentMode::from);
@@ -138,22 +149,30 @@ impl Engine {
         let cache = CachedWindow {
             window: window.clone(),
         };
-        let winit_window = WinitWindow::new(event_loop, &window);
         let scale_factor = window.scale_factor();
-
-        // Every GPU-touching type submits through this renderer - see
-        // doc/engine/render-thread.md. The surface bundle moves to the render
-        // thread for good; frame end goes through
-        // `renderer.end_frame_triple_buffered()`, driven from
-        // `MainLoop::about_to_wait`.
-        let bundle = winit_window
-            .create_wgpu_surface(
-                window.present_mode,
-                window.width() as u32,
-                window.height() as u32,
-            )
-            .expect("Failed to create wgpu surface bundle for renderer");
-        let mut renderer = Renderer::start(bundle).expect("Failed to start renderer");
+        let (winit_window, mut renderer) = match event_loop {
+            Some(event_loop) => {
+                let winit_window = WinitWindow::new(event_loop, &window);
+                // Every GPU-touching type submits through this renderer - see
+                // doc/engine/render-thread.md. The surface bundle moves to the
+                // render thread for good; frame end goes through
+                // `renderer.end_frame_triple_buffered()`, driven from
+                // `MainLoop::about_to_wait`.
+                let bundle = winit_window
+                    .create_wgpu_surface(
+                        window.present_mode,
+                        window.width() as u32,
+                        window.height() as u32,
+                    )
+                    .expect("Failed to create wgpu surface bundle for renderer");
+                let renderer = Renderer::start(bundle).expect("Failed to start renderer");
+                (Some(winit_window), renderer)
+            }
+            None => {
+                info!("Headless: no window, no GPU");
+                (None, Renderer::without_gpu())
+            }
+        };
 
         // Optional live stats dashboard (feature `stats-server`, activated by
         // the ltr `--stats-server <port>` flag).
@@ -208,6 +227,11 @@ impl Engine {
             settings,
         };
 
+        if settings.headless {
+            app_state.run_headless();
+            return;
+        }
+
         if let Err(err) = build_event_loop().run_app(&mut app_state) {
             error!("Event loop error: {err}");
         }
@@ -234,9 +258,8 @@ impl Engine {
         result
     }
 
-    // Apply user changes, and then detect changes to the window and update the winit window accordingly.
-    pub fn changed_window(&mut self, event_loop: &ActiveEventLoop) {
-        // Apply user input changes first
+    /// The cursor changes a script made through Input, into the window.
+    pub fn apply_user_changes(&mut self) {
         for user_change in self.input.user_changes() {
             match user_change {
                 UserChange::CursorVisible(visible) => self.window.cursor.visible = *visible,
@@ -245,16 +268,25 @@ impl Engine {
                 }
             }
         }
+    }
+
+    // Apply user changes, and then detect changes to the window and update the winit window accordingly.
+    pub fn changed_window(&mut self, event_loop: &ActiveEventLoop) {
+        self.apply_user_changes();
 
         // Suspend/resume needs no action: the surface lives on the render
         // thread for the whole run.
         self.window.state = None;
 
+        // Headless: nothing to change
+        let Some(winit_window) = self.winit_window.take() else {
+            self.cache.window = self.window.clone();
+            return;
+        };
+
         // Update title
         if self.window.title != self.cache.window.title {
-            self.winit_window
-                .window()
-                .set_title(self.window.title.as_str());
+            winit_window.window().set_title(self.window.title.as_str());
         }
 
         // === Handle window mode changes ===
@@ -262,37 +294,35 @@ impl Engine {
             match self.window.mode {
                 WindowMode::BorderlessFullscreen => {
                     // Choose the monitor explicitly (primary monitor recommended)
-                    let monitor = self.winit_window.window().primary_monitor();
+                    let monitor = winit_window.window().primary_monitor();
                     if let Some(monitor) = monitor {
                         // Apply borderless fullscreen
                         let fullscreen =
                             winit::window::Fullscreen::Borderless(Some(monitor.clone()));
-                        self.winit_window.window().set_fullscreen(Some(fullscreen));
+                        winit_window.window().set_fullscreen(Some(fullscreen));
 
                         // Force correct position at monitor origin
                         let pos = monitor.position();
-                        self.winit_window.window().set_outer_position(pos);
+                        winit_window.window().set_outer_position(pos);
                     }
                 }
                 WindowMode::Fullscreen => {
-                    let monitor = self
-                        .winit_window
+                    let monitor = winit_window
                         .window()
                         .current_monitor()
-                        .or_else(|| self.winit_window.window().primary_monitor());
+                        .or_else(|| winit_window.window().primary_monitor());
                     let fullscreen = monitor
                         .as_ref()
                         .and_then(get_best_videomode)
                         .map(winit::window::Fullscreen::Exclusive)
                         .unwrap_or_else(|| winit::window::Fullscreen::Borderless(monitor));
-                    self.winit_window.window().set_fullscreen(Some(fullscreen));
+                    winit_window.window().set_fullscreen(Some(fullscreen));
                 }
                 WindowMode::SizedFullscreen => {
-                    let monitor = self
-                        .winit_window
+                    let monitor = winit_window
                         .window()
                         .current_monitor()
-                        .or_else(|| self.winit_window.window().primary_monitor());
+                        .or_else(|| winit_window.window().primary_monitor());
                     let fullscreen = monitor
                         .as_ref()
                         .and_then(|m| {
@@ -304,20 +334,20 @@ impl Engine {
                         })
                         .map(winit::window::Fullscreen::Exclusive)
                         .unwrap_or_else(|| winit::window::Fullscreen::Borderless(monitor));
-                    self.winit_window.window().set_fullscreen(Some(fullscreen));
+                    winit_window.window().set_fullscreen(Some(fullscreen));
                 }
                 WindowMode::Windowed => {
-                    self.winit_window.window().set_fullscreen(None);
+                    winit_window.window().set_fullscreen(None);
 
                     // Restore cached position for windowed mode
                     if let Some(position) = winit_window_position(
                         &self.window.position,
                         &self.window.resolution,
-                        self.winit_window.window().available_monitors(),
-                        self.winit_window.window().primary_monitor(),
-                        self.winit_window.window().current_monitor(),
+                        winit_window.window().available_monitors(),
+                        winit_window.window().primary_monitor(),
+                        winit_window.window().current_monitor(),
                     ) {
-                        self.winit_window.window().set_outer_position(position);
+                        winit_window.window().set_outer_position(position);
                     }
                 }
             }
@@ -330,20 +360,20 @@ impl Engine {
             let physical_size = PhysicalSize::new(width, height);
 
             // The renderer follows the `Resized` event the request produces.
-            let _ = self.winit_window.window().request_inner_size(physical_size);
+            let _ = winit_window.window().request_inner_size(physical_size);
         }
 
         // === Handle cursor position ===
         if self.window.physical_cursor_position() != self.cache.window.physical_cursor_position() {
             if let Some(physical_position) = self.window.physical_cursor_position() {
-                let inner_size = self.winit_window.window().inner_size();
+                let inner_size = winit_window.window().inner_size();
 
                 let position = PhysicalPosition::new(
                     physical_position.x,
                     inner_size.height as f32 - physical_position.y,
                 );
 
-                if let Err(err) = self.winit_window.window().set_cursor_position(position) {
+                if let Err(err) = winit_window.window().set_cursor_position(position) {
                     error!("Could not set cursor position: {:?}", err);
                 }
             }
@@ -379,30 +409,28 @@ impl Engine {
                 .ok()
                 .and_then(|id| self.custom_cursors.get(id).cloned().flatten());
             match custom {
-                Some(cursor) => self.winit_window.window().set_cursor(cursor),
-                None => self
-                    .winit_window
+                Some(cursor) => winit_window.window().set_cursor(cursor),
+                None => winit_window
                     .window()
                     .set_cursor(convert_cursor_icon(self.window.cursor.icon)),
             }
         }
 
         if self.window.cursor.grab_mode != self.cache.window.cursor.grab_mode {
-            if !self.winit_window.window().has_focus() {
-                self.winit_window.window().focus_window();
+            if !winit_window.window().has_focus() {
+                winit_window.window().focus_window();
             }
-            attempt_grab(self.winit_window.window(), self.window.cursor.grab_mode);
+            attempt_grab(winit_window.window(), self.window.cursor.grab_mode);
         }
 
         if self.window.cursor.visible != self.cache.window.cursor.visible {
-            self.winit_window
+            winit_window
                 .window()
                 .set_cursor_visible(self.window.cursor.visible);
         }
 
         if self.window.cursor.hit_test != self.cache.window.cursor.hit_test {
-            if let Err(err) = self
-                .winit_window
+            if let Err(err) = winit_window
                 .window()
                 .set_cursor_hittest(self.window.cursor.hit_test)
             {
@@ -416,19 +444,17 @@ impl Engine {
 
         // === Handle decorations & resizable ===
         if self.window.decorations != self.cache.window.decorations
-            && self.window.decorations != self.winit_window.window().is_decorated()
+            && self.window.decorations != winit_window.window().is_decorated()
         {
-            self.winit_window
+            winit_window
                 .window()
                 .set_decorations(self.window.decorations);
         }
 
         if self.window.resizable != self.cache.window.resizable
-            && self.window.resizable != self.winit_window.window().is_resizable()
+            && self.window.resizable != winit_window.window().is_resizable()
         {
-            self.winit_window
-                .window()
-                .set_resizable(self.window.resizable);
+            winit_window.window().set_resizable(self.window.resizable);
         }
 
         // === Handle resize constraints ===
@@ -443,11 +469,11 @@ impl Engine {
                 height: constraints.max_height,
             };
 
-            self.winit_window
+            winit_window
                 .window()
                 .set_min_inner_size(Some(min_inner_size));
             if constraints.max_width.is_finite() && constraints.max_height.is_finite() {
-                self.winit_window
+                winit_window
                     .window()
                     .set_max_inner_size(Some(max_inner_size));
             }
@@ -460,33 +486,33 @@ impl Engine {
             if let Some(position) = winit_window_position(
                 &self.window.position,
                 &self.window.resolution,
-                self.winit_window.window().available_monitors(),
-                self.winit_window.window().primary_monitor(),
-                self.winit_window.window().current_monitor(),
+                winit_window.window().available_monitors(),
+                winit_window.window().primary_monitor(),
+                winit_window.window().current_monitor(),
             ) {
-                let should_set = match self.winit_window.window().outer_position() {
+                let should_set = match winit_window.window().outer_position() {
                     Ok(current_position) => current_position != position,
                     _ => true,
                 };
 
                 if should_set {
-                    self.winit_window.window().set_outer_position(position);
+                    winit_window.window().set_outer_position(position);
                 }
             }
         }
 
         // === Handle maximize / minimize requests ===
         if let Some(maximized) = self.window.internal.take_maximize_request() {
-            self.winit_window.window().set_maximized(maximized);
+            winit_window.window().set_maximized(maximized);
         }
 
         if let Some(minimized) = self.window.internal.take_minimize_request() {
-            self.winit_window.window().set_minimized(minimized);
+            winit_window.window().set_minimized(minimized);
         }
 
         // === Handle internal cursor position requests ===
         if let Some(position) = self.window.internal.take_cursor_position_request() {
-            self.winit_window
+            winit_window
                 .window()
                 .set_cursor_position(PhysicalPosition::new(position.x, position.y))
                 .unwrap_or_else(|err| {
@@ -496,7 +522,7 @@ impl Engine {
 
         // === Focus ===
         if self.window.focused != self.cache.window.focused && self.window.focused {
-            self.winit_window.window().focus_window();
+            winit_window.window().focus_window();
         }
 
         // === Present mode / IME / themes ===
@@ -520,7 +546,7 @@ impl Engine {
         }
 
         if self.window.ime_enabled != self.cache.window.ime_enabled {
-            self.winit_window
+            winit_window
                 .window()
                 .set_ime_allowed(self.window.ime_enabled);
         }
@@ -531,19 +557,20 @@ impl Engine {
             let width = self.window.resolution.physical_width();
             let height = self.window.resolution.physical_height();
             let physical_size = PhysicalSize::new(width, height);
-            self.winit_window
+            winit_window
                 .window()
                 .set_ime_cursor_area(position, physical_size);
         }
 
         if self.window.window_theme != self.cache.window.window_theme {
-            self.winit_window
+            winit_window
                 .window()
                 .set_theme(self.window.window_theme.map(convert_window_theme));
         }
 
         // === Update cache at the end ===
         self.cache.window = self.window.clone();
+        self.winit_window = Some(winit_window);
     }
 }
 
@@ -595,6 +622,41 @@ impl Engine {
     /// Return time passed since engine start.
     pub fn get_time(&self) -> f64 {
         self.init_time.get_elapsed()
+    }
+
+    /// Whether this run has no window and no GPU (`--headless`): drawing
+    /// is dropped, and the game may skip it.
+    pub fn is_headless(&self) -> bool {
+        self.winit_window.is_none()
+    }
+
+    /// Whether the console log is in colour (ANSI codes in a message show).
+    pub fn console_color() -> bool {
+        crate::logging::console_color()
+    }
+
+    /// Something in progress, for a crash report ("generating station X"),
+    /// until `pop_context`.
+    pub fn push_context(text: &str) {
+        crate::crash::push_context(text);
+    }
+
+    /// The last `push_context` is done.
+    pub fn pop_context() {
+        crate::crash::pop_context();
+    }
+
+    /// A fact for a crash report (`scenario`, `seed` ...); "" removes it.
+    pub fn set_crash_fact(key: &str, value: &str) {
+        crate::crash::set_fact(key, value);
+    }
+
+    /// Write the crash report (once a run) for `message`, with the Lua
+    /// traceback `lua_trace`; its path, or "" if it could not be written.
+    pub fn write_crash_report(message: &str, lua_trace: &str) -> String {
+        crate::crash::write_report(message, lua_trace)
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
     }
 
     /// Whether the GPU device was lost: nothing drawn reaches the screen

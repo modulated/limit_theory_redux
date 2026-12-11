@@ -120,15 +120,7 @@ impl ImplInfo {
                         #func_body
                     }) {
                         Ok(val) => val,
-                        Err(err) => {
-                            let msg = err
-                                .downcast_ref::<&str>()
-                                .copied()
-                                .or_else(|| err.downcast_ref::<String>().map(|s| s.as_str()))
-                                .unwrap_or("non-string panic payload");
-                            eprintln!("FATAL: panic across LuaJIT FFI boundary in {}: {}", #func_name, msg);
-                            ::std::process::abort();
-                        }
+                        Err(err) => ::internal::ffi_panicked(#func_name, &*err),
                     }
                 }
                 #[cfg(test)]

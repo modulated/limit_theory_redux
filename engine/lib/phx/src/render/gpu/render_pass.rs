@@ -749,7 +749,7 @@ mod tests {
     /// filled up comes back whole and is reused.
     #[test]
     fn ring_chunks_come_back_from_the_executor() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         r.data.ring.alloc(CHUNK_SIZE as u32 - 256);
         r.data.ring.alloc(1024); // fills chunk 0, opens chunk 1
         r.data.vertex_ring.alloc_copy(&[1u8; 64]);
@@ -788,7 +788,7 @@ mod tests {
     /// and a `ClipRect` inside it clips to the overlap of both.
     #[test]
     fn pass_scissor_applies_from_the_first_draw_and_meets_the_clip_stack() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let mut desc = RenderPassDesc::new("scissor");
         desc.backbuffer(64, 64, LoadOp::Load, 0.0, 0.0, 0.0, 0.0);
         let mut pass = r.begin_pass_intern(&desc);
@@ -822,7 +822,7 @@ mod tests {
         expected = "RenderPass 'first':drawFullscreen: this pass has ended (the open pass is 'second')"
     )]
     fn a_finished_pass_handle_cannot_draw_into_the_next_pass() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let mut first = window_pass(&mut r, "first");
         first.finish(&mut r);
         let _second = window_pass(&mut r, "second");
@@ -832,7 +832,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "RenderPass 'first':alloc: this pass has ended (no pass is open)")]
     fn a_finished_pass_handle_cannot_alloc() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let mut first = window_pass(&mut r, "first");
         first.finish(&mut r);
         first.alloc(&mut r, 16);
@@ -841,7 +841,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "only borrows the pass")]
     fn a_borrowed_handle_cannot_finish() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         let _owner = window_pass(&mut r, "owned");
         let mut borrowed = r.current_pass_intern();
         borrowed.draw_fullscreen(&mut r); // recording through it is fine

@@ -1,9 +1,11 @@
 mod convert;
 mod engine_settings;
+mod ffi_panic;
 mod memory;
 
 pub use convert::*;
 pub use engine_settings::*;
+pub use ffi_panic::*;
 pub use memory::*;
 
 /// Store C string in the static thread local storage.

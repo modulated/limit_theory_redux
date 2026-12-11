@@ -7,6 +7,7 @@ return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
     ---@class Meridian
     local Meridian = MeridianClass
+    local Repro = require('Shared.Tools.Repro')
     local MusicDirector = D.MusicDirector
     local UIRouter = D.UIRouter
     local UIPageGameplay = D.UIPageGameplay
@@ -133,6 +134,7 @@ function Meridian:buildNow(fn)
         local ok, problem = coroutine.resume(task)
         if not ok then error(debug.traceback(task, tostring(problem)), 0) end
     until coroutine.status(task) == "dead"
+    Repro.fact("building", "")
 end
 
 --- The build's next stage. An error in it is raised here, with the
@@ -147,7 +149,10 @@ function Meridian:stepBuild()
     local ok, problem = coroutine.resume(task)
     TexGen.pause = nil
     LoadingScreen.inTask = false
-    if coroutine.status(task) == "dead" then self.buildTask = nil end
+    if coroutine.status(task) == "dead" then
+        self.buildTask = nil
+        if ok then Repro.fact("building", "") end
+    end
     if not ok then
         self.buildTask = nil
         error(debug.traceback(task, tostring(problem)), 0)
@@ -268,6 +273,11 @@ function Meridian:startGame(seed, scenario, load)
     local gameSeed = seed or rng:get64()
     self.seed = gameSeed
     self.rng = RNG.Create(gameSeed)
+    -- What a crash report needs to start this game again (its repro line)
+    Repro.fact("seed", Repro.seedText(gameSeed))
+    Repro.fact("scenario", self.scenario.id or "")
+    Repro.fact("game", load and "loaded from a save" or "new")
+    Repro.fact("system", "")
     -- The Draw HUD setting; V still toggles the HUD during the game.
     self.hudHidden = not GameState.ui.drawHud
     self.world = Physics.Create()

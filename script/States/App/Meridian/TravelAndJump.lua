@@ -7,6 +7,7 @@ return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
     ---@class Meridian
     local Meridian = MeridianClass
+    local Repro = require('Shared.Tools.Repro')
     local ShipVoice = D.ShipVoice
     local UIViewInGame = D.UIViewInGame
     local LoadingScreen = D.LoadingScreen
@@ -372,6 +373,7 @@ function Meridian:startJump(gate, drive)
     local from = assert(self.currentSystemId, "a jump starts from a system")
     local to = gate.destination.id
     Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
+    Repro.fact("system", string.format("jumped to %s (%s)", gate.destination.name, tostring(to)))
 
     if self.course and self.course[1] == to then
         table.remove(self.course, 1)

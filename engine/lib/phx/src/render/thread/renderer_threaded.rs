@@ -604,10 +604,9 @@ impl Renderer {
     }
 
     /// A `Renderer` without a GPU device - every command becomes a no-op.
-    /// Only for unit tests that exercise CPU-side logic (e.g. HmGui layout)
-    /// and have no window to create a surface from.
-    #[cfg(test)]
-    pub fn new_headless() -> Self {
+    /// For headless runs (`--headless`) and unit tests that exercise
+    /// CPU-side logic (e.g. HmGui layout): no window to make a surface from.
+    pub fn without_gpu() -> Self {
         Renderer::create_intern(None).expect("Cannot create renderer")
     }
 }
@@ -618,7 +617,7 @@ mod tests {
 
     #[test]
     fn a_stopped_render_thread_ends_sends_and_waits() {
-        let mut r = Renderer::new_headless();
+        let mut r = Renderer::without_gpu();
         assert!(r.sync_intern());
 
         r.submit(RenderCommand::Shutdown);

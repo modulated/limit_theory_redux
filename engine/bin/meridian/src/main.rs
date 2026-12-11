@@ -52,9 +52,10 @@ struct Cli {
     /// Specify if console should disable colors
     #[arg(short, long, default_value_t = false)]
     no_color: bool,
-    /// Log will be written into the log file if log_dir is specified
-    #[arg(short, long)]
-    log_dir: Option<String>,
+    /// The log is also written to a daily file in this directory ("" for
+    /// none)
+    #[arg(short, long, default_value = "log")]
+    log_dir: String,
     /// Serve the live render-stats dashboard on this port (requires the
     /// `stats-server` cargo feature; open http://127.0.0.1:<port> in a browser)
     #[arg(long, default_value_t = 8777)]
@@ -65,6 +66,13 @@ struct Cli {
     /// without editing scripts.
     #[arg(long, value_enum)]
     present_mode: Option<PresentModeArg>,
+    /// No window and no GPU: the game's logic runs alone, as fast as it
+    /// can (with LTR_AUTOSTART=1 for a game, LTR_PROBE for a script)
+    #[arg(long, default_value_t = false)]
+    headless: bool,
+    /// Headless: stop after this many frames (0: when the game quits)
+    #[arg(long, default_value_t = 0)]
+    frames: u64,
     /// Optional application name
     app_name: Option<String>,
 }
@@ -92,11 +100,20 @@ pub fn main() {
     let settings: &'static EngineSettings = Box::leak(Box::new(EngineSettings {
         entry_point: cli.entry_point.into(),
         app_name: cli.app_name.unwrap_or_default(),
-        log_dir: cli.log_dir.unwrap_or_default(),
+        log_dir: cli.log_dir,
+        build: format!(
+            "{} {} (git {}, built {})",
+            env!("CARGO_PKG_NAME"),
+            env!("CARGO_PKG_VERSION"),
+            GIT_VERSION,
+            BUILD_TIME
+        ),
         console_log: cli.console_log,
         no_color: cli.no_color,
         #[cfg(feature = "stats-server")]
         stats_port: cli.stats_server,
+        headless: cli.headless,
+        frames: cli.frames,
         present_mode: cli.present_mode.map(PresentMode::from),
     }));
 

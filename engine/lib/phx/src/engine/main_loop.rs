@@ -27,47 +27,7 @@ impl ApplicationHandler for MainLoop {
             // Poll + NoVsync = truly unbounded FPS; Vsync apps still cap via
             // the swap interval blocking on the render thread.
             event_loop.set_control_flow(ControlFlow::Poll);
-            // We need the Engine type to have a stable pointer, so we construct it within `MainLoop` right away.
-            self.engine = Some(Engine::new(event_loop, self.settings));
-            let lua_ref = {
-                let engine = self.engine.as_mut().unwrap();
-                let engine_ptr = engine as *const Engine as usize;
-                let lua_ref = engine.lua.clone();
-                {
-                    let lua = lua_ref.as_ref();
-                    let globals = lua.globals();
-
-                    globals.set("__debug__", cfg!(debug_assertions)).unwrap();
-                    globals.set("__embedded__", true).unwrap();
-                    globals.set("__checklevel__", 0 as u64).unwrap();
-
-                    if !self.settings.app_name.is_empty() {
-                        globals
-                            .set("__app__", self.settings.app_name.clone())
-                            .unwrap();
-                    }
-
-                    lua.load(&*self.settings.entry_point)
-                        .exec()
-                        .unwrap_or_else(|e| {
-                            panic!("Error executing the entry point script: {e}");
-                        });
-
-                    let set_engine_func: Function = globals.get("SetEngine").unwrap();
-                    set_engine_func.call::<()>(engine_ptr).unwrap_or_else(|e| {
-                        panic!("Error calling SetEngine: {e}");
-                    });
-                }
-                lua_ref
-            };
-
-            Engine::call_lua_with(&lua_ref, "InitSystem").unwrap_or_else(|e| {
-                panic!("Error calling InitSystem: {e}");
-            });
-
-            Engine::call_lua_with(&lua_ref, "AppInit").unwrap_or_else(|e| {
-                panic!("Error calling AppInit: {e}");
-            });
+            self.start(Some(event_loop));
         }
     }
 
@@ -199,7 +159,10 @@ impl ApplicationHandler for MainLoop {
             } => {
                 engine.hmgui.set_scale_factor(scale_factor);
 
-                let size = engine.winit_window.window().inner_size();
+                let Some(winit_window) = &engine.winit_window else {
+                    return;
+                };
+                let size = winit_window.window().inner_size();
 
                 engine.window.resolution.set_scale_factor(scale_factor);
                 engine
@@ -219,7 +182,9 @@ impl ApplicationHandler for MainLoop {
                 // focus (on Windows the clip goes): take it again, or the
                 // cursor wanders onto other windows and monitors in flight
                 if focused && engine.window.cursor.grab_mode != CursorGrabMode::None {
-                    attempt_grab(engine.winit_window.window(), engine.window.cursor.grab_mode);
+                    if let Some(winit_window) = &engine.winit_window {
+                        attempt_grab(winit_window.window(), engine.window.cursor.grab_mode);
+                    }
                 }
             }
             WindowEvent::DroppedFile(file) => {
@@ -301,24 +266,81 @@ impl ApplicationHandler for MainLoop {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.frame(Some(event_loop)) {
+            event_loop.exit();
+        }
+    }
+
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.close();
+    }
+
+    fn memory_warning(&mut self, _: &ActiveEventLoop) {}
+}
+
+impl MainLoop {
+    /// The engine and the game: the entry script, InitSystem and AppInit.
+    fn start(&mut self, event_loop: Option<&ActiveEventLoop>) {
+        // We need the Engine type to have a stable pointer, so we construct it within `MainLoop` right away.
+        self.engine = Some(Engine::new(event_loop, self.settings));
+        let lua_ref = {
+            let engine = self.engine.as_mut().unwrap();
+            let engine_ptr = engine as *const Engine as usize;
+            let lua_ref = engine.lua.clone();
+            {
+                let lua = lua_ref.as_ref();
+                let globals = lua.globals();
+
+                globals.set("__debug__", cfg!(debug_assertions)).unwrap();
+                globals.set("__embedded__", true).unwrap();
+                globals.set("__checklevel__", 0 as u64).unwrap();
+
+                if !self.settings.app_name.is_empty() {
+                    globals
+                        .set("__app__", self.settings.app_name.clone())
+                        .unwrap();
+                }
+
+                lua.load(&*self.settings.entry_point)
+                    .exec()
+                    .unwrap_or_else(|e| {
+                        panic!("Error executing the entry point script: {e}");
+                    });
+
+                let set_engine_func: Function = globals.get("SetEngine").unwrap();
+                set_engine_func.call::<()>(engine_ptr).unwrap_or_else(|e| {
+                    panic!("Error calling SetEngine: {e}");
+                });
+            }
+            lua_ref
+        };
+
+        Engine::call_lua_with(&lua_ref, "InitSystem").unwrap_or_else(|e| {
+            panic!("Error calling InitSystem: {e}");
+        });
+
+        Engine::call_lua_with(&lua_ref, "AppInit").unwrap_or_else(|e| {
+            panic!("Error calling AppInit: {e}");
+        });
+    }
+
+    /// One frame: the game's AppEventLoop, then the window and the frame's
+    /// end. false: the game is over.
+    fn frame(&mut self, event_loop: Option<&ActiveEventLoop>) -> bool {
         let lua_ref = {
             let Some(engine) = self.engine.as_mut() else {
-                return;
+                return true;
             };
 
             if engine.exit_app {
-                event_loop.exit();
-                return;
+                return false;
             }
 
             // If the window is hidden, we can now show it.
-            if !engine
-                .winit_window
-                .window()
-                .is_visible()
-                .unwrap_or_default()
+            if let Some(winit_window) = &engine.winit_window
+                && !winit_window.window().is_visible().unwrap_or_default()
             {
-                engine.winit_window.window().set_visible(true);
+                winit_window.window().set_visible(true);
             }
 
             // Load all gamepad events
@@ -337,26 +359,35 @@ impl ApplicationHandler for MainLoop {
         });
 
         let Some(engine) = self.engine.as_mut() else {
-            return;
+            return true;
         };
 
         if engine.exit_app {
-            event_loop.exit();
-            return;
+            return false;
         }
 
         // Apply window changes made by a script
-        engine.changed_window(event_loop);
+        match event_loop {
+            Some(event_loop) => engine.changed_window(event_loop),
+            None => {
+                engine.apply_user_changes();
+                engine.cache.window = engine.window.clone();
+            }
+        }
         engine.input.reset();
 
         // Request the next redraw at the windowing-system level.
-        engine.winit_window.redraw();
+        if let Some(winit_window) = &engine.winit_window {
+            winit_window.redraw();
+        }
 
         // Present the frame (on the render thread) and pace frames in flight.
         engine.renderer.end_frame_triple_buffered();
+        true
     }
 
-    fn exiting(&mut self, _: &ActiveEventLoop) {
+    /// The game's AppClose.
+    fn close(&self) {
         let Some(lua_ref) = self.engine.as_ref().map(|e| e.lua.clone()) else {
             return;
         };
@@ -367,5 +398,19 @@ impl ApplicationHandler for MainLoop {
         });
     }
 
-    fn memory_warning(&mut self, _: &ActiveEventLoop) {}
+    /// The game without a window or GPU (`--headless`): frames back to back
+    /// until it quits, or for `--frames`.
+    pub fn run_headless(&mut self) {
+        self.start(None);
+        let limit = self.settings.frames;
+        let mut frames = 0u64;
+        while self.frame(None) {
+            frames += 1;
+            if limit > 0 && frames >= limit {
+                info!("Headless: {frames} frames run, stopping");
+                break;
+            }
+        }
+        self.close();
+    }
 }
