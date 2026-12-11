@@ -20,6 +20,7 @@ local SalvageSites        = require("Modules.Exploration.Managers.SalvageSites")
 local UnstableAnomalies   = require("Modules.Exploration.Managers.UnstableAnomalies")
 local SignalTracker       = require("Modules.Sensors.SignalTracker")
 local Sfx                 = require("Shared.Audio.Sfx")
+local GravityWellSystem   = require("Modules.Physics.Systems.GravityWellSystem")
 
 local MeridianSensors = {
     managedByScenario = false,
@@ -247,6 +248,9 @@ local function syncSignatures(game)
                 obj.labelled = rec ~= nil and rec.labelEntry ~= nil and not rec.labelEntry.hidden
                 obj.shield = shieldFractionOf(ent)
                 obj.hull = hullFractionOf(ent)
+                -- Deep in a gravity well it is harder to hear
+                local where = SensorSystem:positionOf(ent)
+                obj.wellDepth = where and GravityWellSystem:depthAt(where) or 0
 
                 -- Determine live ship activity for thermal/EM signature & T3 icon
                 local firing = rec and rec.battery and rec.battery.firing

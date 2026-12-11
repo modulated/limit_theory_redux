@@ -169,6 +169,39 @@ Config.game = {
         manuM  = { 0.3, 0.5, 0.2, 0.1, 0.06, 1.5 },
     },
 
+    -- Gravity wells (Modules/Physics/Systems/GravityWellSystem.lua): every
+    -- star, planet and moon with a zone. A well's depth runs 0 at its zone's
+    -- edge to 1 at the body's surface (on a log scale: the zones are far
+    -- bigger than the bodies), and it is what the drive, interdiction and
+    -- the sensors go by.
+    gravityWells = {
+        -- The pull, as a share of the ship's own forward thrust at the
+        -- surface, falling with the square of the distance. Never more than
+        -- the thrust can climb out of; it fades out just above the surface
+        -- (`floor`: none within `floor[1]` radii of it, all of it from
+        -- `floor[2]`), so a ship left alone settles into a low hover
+        -- instead of falling in.
+        pull         = { moon = 0.10, planet = 0.22, star = 0.35 },
+        maxPull      = 0.4,
+        floor        = { 0.12, 0.45 },
+        -- The travel drive takes longer to charge deep in a well: up to
+        -- this many times longer again at the surface.
+        charge       = { moon = 0.8, planet = 1.6, star = 2.5 },
+        -- A hostile armed ship this close (metres), that can see you, stops
+        -- the drive charging, and pulls you out of warp, while you are at
+        -- least `minDepth` into a well.
+        interdiction = { range = 30000, minDepth = 0.25 },
+        -- Deep in a well the body's mass and glare hide a ship: other ships
+        -- see it only (1 - masking x depth) as far (the player's sensors
+        -- hear ships deep in one over more noise: SensorModel.wellBackground).
+        masking      = 0.55,
+        -- How a well feels: a low tone crossing its edge (`edgeGain`), a
+        -- slow thrum every `thrumEvery` seconds from `thrumDepth` in (louder
+        -- deeper), and darker edges of the view (Config.render.speedFeel
+        -- vignette.well).
+        cue          = { edgeGain = 0.55, thrumDepth = 0.35, thrumGain = 0.45, thrumEvery = 6.0 },
+    },
+
     travelDrive = {
         chargeRequired  = 3.0,      -- seconds holding T to activate
         speedMultiplier = 30000000, -- open-space cruise multiplier (~0.2 AU/s at 1000 m/s base)

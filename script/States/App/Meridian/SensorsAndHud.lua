@@ -941,6 +941,11 @@ function Meridian:drawNavigation(dt)
                 color = { 0.55, 0.55, 0.8 } })
         end
     end
+    -- The gravity well the ship is in: depth, the drive here, open space ahead
+    if not self.docked and self.playerShip then
+        local wellText, wellColor = require("Modules.Physics.Systems.GravityWellSystem"):statusLine(self.playerShip)
+        if wellText and wellColor then table.insert(lines, { text = wellText, color = wellColor }) end
+    end
     -- Bounty targets in other systems: where, how far, how long is left
     for _, k in ipairs(BountyBoard.contracts) do
         if not k.revenge and k.systemId and k.systemId ~= self.currentSystemId and k.expiresAt then

@@ -6,6 +6,7 @@ W, S          -- moves your ship forward and backward
 A, D          -- moves your ship left and right
 Ctrl          -- moves your ship down
 Space         -- moves your ship up
+Backspace     -- in a gravity well, hold position (cancel the pull and hover over the body)
 
 *** HUD, MAP, AND PANEL CONTROLS ***
 \             -- [backslash] enable flight mode overlay panels

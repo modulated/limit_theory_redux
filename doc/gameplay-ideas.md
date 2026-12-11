@@ -157,6 +157,38 @@ that much from a scan, the goods worth most a tonne first.
 **Missing:** boarding a disabled ship; contraband prices that vary by
 system; the player's own bounty on the boards, with NPC hunters.
 
+## Flying in gravity wells
+
+Every star, planet and moon has a well (`GravityWellSystem`, tuned in
+`Config.game.gravityWells`). Gravity and interdiction act on the player's
+ship only, and NPCs never warp. What the player gets in a well:
+
+- **A gentle pull** toward the body: a share of the ship's own forward thrust
+  (moon 10%, planet 22%, star 35% at the surface, never over 40%). It falls
+  with the square of the distance and fades out just above the surface, so a
+  ship left alone settles into a low hover instead of falling in. The HUD
+  shows how hard it pulls.
+- **Hold position** (Backspace): cancels the pull, so the ship hangs where it
+  is and moves with the body. This is for mining, scanning or waiting over a
+  planet.
+- **A slower drive:** the speed caps were already there. The charge time also
+  grows with depth (up to 1.8x at a moon, 2.6x at a planet, 3.5x at a star).
+- **Interdiction:** a hostile armed ship that can see you within 30 km stops
+  the drive from charging or pulls you out of warp. This only works while you
+  are at least a quarter of the way down a well, so climb out first or fight.
+- **Sensor masking:** deep in a well, NPCs detect you at up to 55% shorter
+  range. Ships deep in a well are also harder to pick out on the player's
+  sensors, because the well adds to their background noise.
+- **Reading a well:** a HUD status line gives the well, its depth, the drive
+  cap and charge time here, the pull, and how far ahead open space begins.
+  The system map rings each well's edge in blue and its interdiction depth
+  in red. Crossing an edge plays a low tone, deep in a well a slow thrum
+  sounds, and the edges of the view darken with depth.
+- **Hazards:** a star still burns ships near it (`StarHazard`). Radiation
+  anomalies are harmless in their outer band, and only their core drains
+  shields, so every rare resource can be harvested without damage. The core
+  is only for a better yield.
+
 ## Styles not there yet
 
 - **Pirate / outlaw:** now there (see above).

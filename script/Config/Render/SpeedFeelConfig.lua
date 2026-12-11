@@ -12,6 +12,7 @@
 --   charge  0..1  the travel drive charging
 --   travel  0..1  the travel drive's multiplier on a log scale, 1 at the
 --                 open-space cap (Config.game.travelDrive.maxSpeedByZone)
+--   well    0..1  how deep the ship is in a gravity well (GravityWellSystem)
 Config.render.speedFeel = {
     -- The Settings' defaults: every cue on, strength 100%
     settings = {
@@ -61,6 +62,7 @@ Config.render.speedFeel = {
     vignette = {
         boost  = 0.25,
         travel = 0.32,
+        well   = 0.22, -- at the bottom of a gravity well (its depth, eased)
     },
     -- The travel drive overlay (filter/traveldrive.glsl): ring + star streaks
     travelDrive = {

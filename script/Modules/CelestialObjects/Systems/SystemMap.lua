@@ -724,6 +724,60 @@ function SystemMap:updateInput(state, dt)
     end
 end
 
+--- How big a world radius about an entry is on screen: the star's on the
+--- compressed radial scale, a planet's or moon's on its neighbourhood's.
+---@param state table
+---@param entry table
+---@param radius number world units
+---@return number pixels
+function SystemMap:radiusOnScreen(state, entry, radius)
+    if not state.schematic or not state.layout then return radius * state.zoom end
+    if entry.isStar then return self:_radial(state.layout, radius) * state.zoom end
+    local planet = entry.isPlanet and entry or entry._parentPlanet
+    return radius * (planet and self:localScale(state, planet) or 1) * state.zoom
+end
+
+-- The gravity wells: the edge (where the drive cap starts) faint blue, and
+-- the depth past which hostile ships can interdict the drive faint red.
+local WELL_EDGE = { 0.45, 0.70, 1.00, 0.10 }
+local WELL_INTERDICT = { 1.00, 0.40, 0.30, 0.12 }
+
+--- Draw the wells of the star, planets and moons on the map.
+---@param state table
+---@param cx number the map's centre on screen
+---@param cy number
+---@param x number the map's rectangle
+---@param y number
+---@param sx number
+---@param sy number
+function SystemMap:drawWells(state, cx, cy, x, y, sx, sy)
+    local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
+    local byEntity = {}
+    for _, zone in ipairs(GravityWellSystem.zones) do byEntity[zone.parentEntity] = zone end
+    local minDepth = Config.game.gravityWells.interdiction.minDepth
+    local maxQuad = math.max(sx, sy) * 4
+    local function ring(ocx, ocy, r, c)
+        if r < 6 or r * 2 > maxQuad then return end
+        if ocx + r < x or ocx - r > x + sx or ocy + r < y or ocy - r > y + sy then return end
+        local pad = 8
+        shapeColor.r, shapeColor.g, shapeColor.b, shapeColor.a = c[1], c[2], c[3], c[4]
+        Imm.Shape(Shape.Ring, ocx - r - pad, ocy - r - pad, 2 * r + 2 * pad, 2 * r + 2 * pad, shapeColor, r)
+    end
+    for _, entry in ipairs(state.entities) do
+        local zone = (entry.isStar or entry.isPlanet or entry.isMoon) and byEntity[entry.entity]
+        if zone and entry.pos then
+            local ocx, ocy = self:toScreen(state, cx, cy, entry.pos)
+            ring(ocx, ocy, self:radiusOnScreen(state, entry, zone.radius), WELL_EDGE)
+            -- Depth (log scale, 0 at the edge, 1 at the surface): where it passes minDepth
+            local body = entry.scale or 0
+            if body > 0 and zone.radius > body then
+                local d = zone.radius * (body / zone.radius) ^ minDepth
+                ring(ocx, ocy, self:radiusOnScreen(state, entry, d), WELL_INTERDICT)
+            end
+        end
+    end
+end
+
 --- Draw the system map overlay
 ---@param state table
 ---@param x number
@@ -767,6 +821,8 @@ function SystemMap:draw(state, x, y, sx, sy)
             end
         end
     end
+
+    self:drawWells(state, cx, cy, x, y, sx, sy)
 
     -- Draw asteroid belt/ring as solid filled annulus
     for _, entry in ipairs(state.entities) do

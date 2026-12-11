@@ -53,6 +53,8 @@ local M = {
     rockDistance = 1000,    -- closer than this to an asteroid, a target shares its background
     -- Background per resolution cell, per 20 m of cell (the suggested resolution rule)
     background = { nebula = 3, debris = 3, radiation = 10, rock = 3, planet = 5 },
+    -- Deep in a gravity well (`o.wellDepth`): this much more, at full depth
+    wellBackground = 12,
 }
 SensorModel.constants = M
 
@@ -126,6 +128,7 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field world table|nil a sensor's view: where it is in the world, game units
 ---@field seenAt table|nil a sensor's view: where it last had it as a contact, game units
 ---@field lastPos SensorVec|nil a sensor's view: that place relative to the sensor, metres
+---@field wellDepth number|nil how deep in a gravity well it sits, 0..1 (the body masks it)
 
 --- A signature as one sensor sees it: placed relative to that sensor.
 ---@class SensorObject: SensorSignature
@@ -398,6 +401,14 @@ function SensorModel.surroundings(state, o)
         e.background = e.background + bg.radiation
         e.backgroundWhy[#e.backgroundWhy + 1] = "radiation " .. bg.radiation
         e.cap = 1
+    end
+
+    -- A ship deep in a gravity well: the body's mass and glare drown it
+    local well = o.wellDepth
+    if well and well > 0.01 then
+        local add = M.wellBackground * well
+        e.background = e.background + add
+        e.backgroundWhy[#e.backgroundWhy + 1] = string.format("deep in a gravity well %.0f", add)
     end
 
     -- 4. Rock clutter background (AABB + squared-distance early reject, zero sqrt)

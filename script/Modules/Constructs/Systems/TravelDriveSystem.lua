@@ -74,6 +74,23 @@ function TravelDriveSystem:bodyAhead(rb, reach, margin)
     return nil
 end
 
+local interdictSaid = -math.huge
+
+--- Tell the player the drive was interdicted (at most every few seconds).
+---@param who string the interdicting ship
+---@param pulledOut boolean pulled out of warp, not stopped charging
+function TravelDriveSystem.sayInterdicted(who, pulledOut)
+    if not (Meridian and Meridian.notify) then return end
+    local now = Meridian.simTime or 0
+    if now - interdictSaid < 3 and not pulledOut then return end
+    interdictSaid = now
+    local zone = GravityWellSystem.deepZone
+    local where = zone and zone.parentName and (zone.parentName .. "'s well") or "this gravity well"
+    Meridian:notify(string.format(pulledOut and "Pulled out of warp: %s interdicted you in %s."
+        or "Drive interdicted: %s holds you in %s. Climb out of the well, or deal with it.",
+        who, where), { 1.0, 0.5, 0.3 })
+end
+
 --- Engaged, the ship passes through everything (the big bodies it is kept
 --- off by dropping out); back at normal speed, it collides again.
 ---@param drive TravelDriveComponent
@@ -138,9 +155,21 @@ function TravelDriveSystem:update(dt, shipEntity)
             return
         end
         if state == "idle" then
+            local blocker = GravityWellSystem:interdictorLabel(Meridian)
+            if blocker then
+                TravelDriveSystem.sayInterdicted(blocker, false)
+                return
+            end
             drive:setState("charging")
             drive:setChargeTime(0)
             state = "charging"
+            -- Deep in a well, the drive takes longer: say so
+            local need = GravityWellSystem:chargeTimeAt(rb:getPos())
+            local zone = GravityWellSystem.deepZone
+            if zone and need > cfg.chargeRequired * 1.15 and Meridian and Meridian.notify then
+                Meridian:notify(string.format("Deep in %s's well: the drive needs %.0f s to charge.",
+                    zone.parentName or "the", need), { 0.75, 0.85, 1.0 })
+            end
         elseif state == "active" or state == "charging" then
             drive:setState("decelerating")
             state = "decelerating"
@@ -153,9 +182,20 @@ function TravelDriveSystem:update(dt, shipEntity)
         currentMult = math.max(1.0, currentMult - cfg.rampDownSpeed * dt)
 
     elseif state == "charging" then
+        -- Interdicted: the charge collapses
+        local blocker = GravityWellSystem:interdictorLabel(Meridian)
+        if blocker then
+            ---@cast drive TravelDriveComponent
+            drive:setState("idle")
+            drive:setChargeTime(0)
+            TravelDriveSystem.sayInterdicted(blocker, false)
+            return
+        end
         local chargeTime = drive:getChargeTime() + dt
         drive:setChargeTime(chargeTime)
-        if chargeTime >= cfg.chargeRequired then
+        local need = GravityWellSystem:chargeTimeAt(rb:getPos())
+        drive:setChargeNeeded(need)
+        if chargeTime >= need then
             drive:setState("active")
             drive:setActiveTime(0)
         end
@@ -168,6 +208,17 @@ function TravelDriveSystem:update(dt, shipEntity)
         -- the drive's thrust, drag brings the ship down to normal speed in
         -- about 1 / linearDrag seconds of travel, so look that far ahead
         -- (and a little more), and keep a margin above the surface.
+        -- Interdicted: pulled out of warp
+        local blocker = GravityWellSystem:interdictorLabel(Meridian)
+        if blocker then
+            ---@cast drive TravelDriveComponent
+            drive:setState("idle")
+            drive:setCurrentMult(1.0)
+            setPhased(drive, rb, false)
+            TravelDriveSystem.sayInterdicted(blocker, true)
+            return
+        end
+
         local drop = cfg.dropOut or {}
         local drag = math.max(Config.game.shipFlight.linearDrag or 2, 0.1)
         local kind = self:bodyAhead(rb, 1.5 / drag + (drop.reaction or 0.4), drop.margin or 0.25)

@@ -77,7 +77,8 @@ radius         = [2.4, 3.8]     # outer harvest & hazard zone (24-38 km)
 core_radius    = 0.55           # intense inner sweet-spot radius
 capacity       = [35, 80]       # total flux charges before anomaly quiets
 max_yield_mult = 2.6            # yield & speed multiplier near core
-shield_drain   = 14.0           # shield HP/s drained at peak core proximity
+safe_heat      = 0.45           # the outer band (heat below this) is harmless: only the core burns
+shield_drain   = 14.0           # shield HP/s drained at the heart of the core
 hull_burn      = 5.0            # hull HP/s drained if shields collapse
 
 [[radiation.types]]

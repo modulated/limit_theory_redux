@@ -16,6 +16,9 @@ pub enum SfxKind {
     PlayerHitRumble,
     WarpCharge,
     WarpEngage,
+    WellEnter,
+    WellExit,
+    WellThrum,
 }
 
 impl SfxKind {
@@ -29,6 +32,9 @@ impl SfxKind {
             "player_hit" => Some(Self::PlayerHitRumble),
             "warp_charge" => Some(Self::WarpCharge),
             "warp_engage" => Some(Self::WarpEngage),
+            "well_enter" => Some(Self::WellEnter),
+            "well_exit" => Some(Self::WellExit),
+            "well_thrum" => Some(Self::WellThrum),
             _ => None,
         }
     }
@@ -43,6 +49,9 @@ impl SfxKind {
             Self::PlayerHitRumble => 0.34,
             Self::WarpCharge => 0.50,
             Self::WarpEngage => 1.30,
+            Self::WellEnter => 1.80,
+            Self::WellExit => 1.40,
+            Self::WellThrum => 2.60,
         }
     }
 
@@ -54,6 +63,8 @@ impl SfxKind {
             Self::UiClick | Self::UiConfirm | Self::UiError => (1.12, 0.55, 2.0, 1.05),
             Self::ShieldHit | Self::HullHit | Self::PlayerHitRumble => (1.75, 0.24, 4.2, 1.30),
             Self::WarpCharge | Self::WarpEngage => (1.38, 0.32, 3.2, 1.18),
+            // Soft and clean: felt more than heard
+            Self::WellEnter | Self::WellExit | Self::WellThrum => (1.05, 0.50, 2.0, 1.0),
         }
     }
 }
@@ -288,6 +299,40 @@ impl ProceduralSfxSound {
                 let right = (sub + self.lp_state_r * 0.10 * whoosh_env) * tail_fade * 0.68;
                 return self.apply_bus(left, right, dt_f);
             }
+            SfxKind::WellEnter | SfxKind::WellExit => {
+                // Crossing a gravity well's edge: a low tone sliding down
+                // (into it) or up (out), a fifth over it, and a breath of air
+                let into = self.kind == SfxKind::WellEnter;
+                let env = (t / 0.35).min(1.0) * (1.0 - norm).powi(2);
+                let slide = if into {
+                    1.0 - 0.35 * norm
+                } else {
+                    0.70 + 0.35 * norm
+                };
+                let hz = 58.0 * slide;
+                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
+                self.phase_b = (self.phase_b + hz * 1.5 * dt_f) % 1.0;
+                let nl = self.white();
+                let nr = self.white_r();
+                let alpha = (dt_f * 420.0 * TAU).min(0.85);
+                self.lp_state += (nl - self.lp_state) * alpha;
+                self.lp_state_r += (nr - self.lp_state_r) * alpha;
+                let tone = (self.phase_a * TAU).sin() * 0.62 + (self.phase_b * TAU).sin() * 0.22;
+                let left = (tone + self.lp_state * 0.16) * env * 0.42;
+                let right = (tone + self.lp_state_r * 0.16) * env * 0.42;
+                return self.apply_bus(left, right, dt_f);
+            }
+            SfxKind::WellThrum => {
+                // Deep in a well: one slow, deep swell (the game repeats it)
+                let env = (norm * std::f32::consts::PI).sin().powi(2);
+                self.phase_a = (self.phase_a + 41.0 * dt_f) % 1.0;
+                self.phase_b = (self.phase_b + 82.3 * dt_f) % 1.0;
+                let beat = 0.75 + 0.25 * (t * 1.6 * TAU).sin();
+                ((self.phase_a * TAU).sin() * 0.70 + (self.phase_b * TAU).sin() * 0.18)
+                    * env
+                    * beat
+                    * 0.40
+            }
         };
 
         self.apply_bus(sig, sig, dt_f)
@@ -322,6 +367,9 @@ mod tests {
             "player_hit",
             "warp_charge",
             "warp_engage",
+            "well_enter",
+            "well_exit",
+            "well_thrum",
         ] {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);

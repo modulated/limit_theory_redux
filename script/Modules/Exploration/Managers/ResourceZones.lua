@@ -20,8 +20,9 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---     intake speed.
 ---   * Pulsar / Cosmic Radiation Anomalies: pulsing relativistic vents
 ---     harvested with a Sunwell Collector. Yield and cycle speed climb
----     sharply closer to the core, while ambient radiation drains shields (and
----     scorches hull if shields fail).
+---     sharply closer to the core. The outer band is harmless (anyone can
+---     harvest there); only the hot core drains shields (and scorches hull if
+---     shields fail), for the better yield.
 ---@class ResourceZones
 local ResourceZones = {
     ---@type table[] zones in the current star system
@@ -36,6 +37,8 @@ local ResourceZones = {
     clock = 0,
     ---@type number
     radWarnTimer = 0,
+    ---@type boolean whether the "outer band is safe" note was given since entering
+    radSafeSaid = false,
 }
 
 local quadMesh, quadShader, QuadDrawBlock
@@ -573,30 +576,43 @@ function ResourceZones:update(game, dt)
             local rc = cfg().radiation
             local defense = game.playerShip and game.playerShip:get(ConstructComponents.Defense)
             local health = game.playerShip and game.playerShip:get(CoreComponents.Health)
-            local drain = rc.shieldDrain * (heat ^ 1.4) * dt
+            -- How far into the burning core: 0 anywhere in the safe outer band
+            local burning = math.max(0, (heat - rc.safeHeat) / (1 - rc.safeHeat))
             local shieldLeft = defense and defense:getCurrentShield() or 0
-            if defense and shieldLeft > 0 then
-                defense:setCurrentShield(math.max(0, shieldLeft - drain))
-            elseif health then
-                local burn = rc.hullBurn * heat * dt
-                local hp = health:getCurrentHealth()
-                health:setCurrentHealth(math.max(1, hp - burn))
+            if burning > 0 then
+                local drain = rc.shieldDrain * (burning ^ 1.4) * dt
+                if defense and shieldLeft > 0 then
+                    defense:setCurrentShield(math.max(0, shieldLeft - drain))
+                elseif health then
+                    local burn = rc.hullBurn * burning * dt
+                    local hp = health:getCurrentHealth()
+                    health:setCurrentHealth(math.max(1, hp - burn))
+                end
             end
             self.radWarnTimer = self.radWarnTimer - dt
-            if self.radWarnTimer <= 0 then
+            if burning <= 0 then
+                -- Say once on the way in that out here is safe
+                if not self.radSafeSaid then
+                    self.radSafeSaid = true
+                    game:notify(string.format("Radiation zone (%.1fx flux): the outer band is safe; the core burns shields.",
+                        intensity), { 0.85, 0.55, 1.00 })
+                end
+                self.radWarnTimer = 0
+            elseif self.radWarnTimer <= 0 then
                 self.radWarnTimer = 4.5
                 if shieldLeft <= 5 then
                     game:notify(string.format("Radiation %.1fx: shields down, the hull is taking damage.", intensity),
                         { 1.0, 0.28, 0.25 })
                     ShipVoice.play("radiation_critical")
                 else
-                    game:notify(string.format("Radiation zone (%.1fx flux): shields absorbing cosmic discharge.", intensity),
+                    game:notify(string.format("Radiation core (%.1fx flux): shields absorbing cosmic discharge.", intensity),
                         { 0.85, 0.55, 1.00 })
                     ShipVoice.play("radiation_high")
                 end
             end
         else
             self.radWarnTimer = 0
+            self.radSafeSaid = false
         end
     end
 

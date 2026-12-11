@@ -56,7 +56,10 @@ end
 function Meridian:updatePlayerVisibility()
     if not self.npcs then return end
     local cloaked = self.cloak and self.cloak.active
-    self.npcs:setPlayerVisibility(self.docked ~= nil, cloaked and Config.game.cloak.detection or 1)
+    -- Deep in a gravity well the body's mass and glare hide the ship too
+    local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
+    local well = 1 - Config.game.gravityWells.masking * GravityWellSystem.depth
+    self.npcs:setPlayerVisibility(self.docked ~= nil, (cloaked and Config.game.cloak.detection or 1) * well)
 end
 
 --- The station the player can dock at now: the nearest one in range whose

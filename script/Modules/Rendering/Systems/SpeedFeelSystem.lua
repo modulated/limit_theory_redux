@@ -44,12 +44,13 @@ end)
 function SpeedFeelSystem:resetState()
     self:resetEasing()
     self.lastBoosting = 0
+    self.wellEase = 0      -- the gravity well's depth, eased (the vignette)
     self.lastDriveState = "idle"
     self.exitT = nil       -- seconds since the travel drive dropped out (its exit effect), nil when none
     self.exitOverlay = 0   -- the overlay's strength when it dropped out
     -- What drives the cues, for the scenario's text
     self.drive = { speed = 0, maxSpeed = 1, flight = 0, boost = 0, boosting = 0, charge = 0,
-        travel = 0, state = "idle", multiplier = 1 }
+        travel = 0, well = 0, state = "idle", multiplier = 1 }
 end
 
 ---Start driving the view from `game`'s player ship (the game state: its
@@ -275,6 +276,7 @@ function SpeedFeelSystem:readShip(ship)
     local travelling = d.state == "active" or d.state == "decelerating"
     local cap = Config.game.travelDrive.maxSpeedByZone.openSpace
     d.travel = travelling and clamp01(math.log(math.max(1, d.multiplier)) / math.log(cap)) or 0
+    d.well = require("Modules.Physics.Systems.GravityWellSystem").depth or 0
     return true
 end
 
@@ -442,8 +444,11 @@ function SpeedFeelSystem:onPreRender(e)
     fx.blurClearRadius = travelShown > 0 and cfg.dust.travel.bubbleRadius * ringR * exitScale or 0
     fx.aberration = cues.aberration
         and I * (cfg.aberration.boosting * boosting + cfg.aberration.travel * d.travel) or 0
+    -- Deep in a well the edges darken, slowly (no step at a well's edge)
+    self.wellEase = self.wellEase + (d.well - self.wellEase) * math.min(1, dt * 0.8)
     fx.vignette = cues.vignette
-        and I * (cfg.vignette.boost * d.boost + cfg.vignette.travel * d.travel) or 0
+        and I * (cfg.vignette.boost * d.boost + cfg.vignette.travel * d.travel
+            + cfg.vignette.well * self.wellEase) or 0
 
     -- Travel drive overlay: the strength its material was written with
     -- (Shared/Definitions/MaterialDefs.lua, TravelDrive)

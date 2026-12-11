@@ -5,6 +5,7 @@ local Component = require("Core.ECS.Component")
 ---@field _chargeTime number
 ---@field _currentMult number
 ---@field _activeTime number
+---@field _chargeNeeded number|nil seconds this charge needs
 ---@field phased boolean|nil
 ---@overload fun(): TravelDriveComponent
 local TravelDriveComponent = Subclass("TravelDriveComponent", Component, function(self)
@@ -27,13 +28,15 @@ function TravelDriveComponent:setState(v)       self._state = v end
 function TravelDriveComponent:setChargeTime(v)  self._chargeTime = v end
 function TravelDriveComponent:setCurrentMult(v) self._currentMult = v end
 function TravelDriveComponent:setActiveTime(v)  self._activeTime = v end
+--- Seconds this charge needs (longer deep in a gravity well).
+function TravelDriveComponent:setChargeNeeded(v) self._chargeNeeded = v end
 
 --- Get charge progress (0-1)
 ---@return number
 function TravelDriveComponent:getChargeProgress()
     local cfg = Config.game.travelDrive
     if self._state == "charging" then
-        return self._chargeTime / cfg.chargeRequired
+        return self._chargeTime / (self._chargeNeeded or cfg.chargeRequired)
     elseif self._state == "active" then
         return 1.0
     end

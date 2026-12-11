@@ -985,6 +985,7 @@ function Meridian:onInput(data)
     GeneralActions.AutoPilotToggle:update(dt)
     GeneralActions.OrbitTarget:update(dt)
     GeneralActions.OrbitHold:update(dt)
+    GeneralActions.HoldPosition:update(dt)
     GeneralActions.Regenerate:update(dt)
     GeneralActions.ReloadShaders:update(dt)
     GeneralActions.Jump:update(dt)
@@ -1092,6 +1093,20 @@ function Meridian:onInput(data)
                 UniverseScaleConfig:formatDistance(opt)), { 0.51, 0.92, 1.0 })
         else
             self:notify("Lock a target first to orbit it.", { 1.0, 0.75, 0.35 })
+        end
+    end
+
+    -- Hold position in a gravity well: the pull cancelled, hanging over the body
+    if GeneralActions.HoldPosition:isPressed() and not self.docked and self.mapMode == 0 and self.playerShip then
+        if GravityWellSystem.hold then
+            GravityWellSystem:setHold(false)
+            self:notify("Holding position: off. The well pulls again.", { 0.75, 0.85, 1.0 })
+        elseif GravityWellSystem.currentZone then
+            GravityWellSystem:setHold(true)
+            self:notify(string.format("Holding position over %s (Backspace to release).",
+                GravityWellSystem.currentZone.parentName or "the body"), { 0.51, 0.92, 1.0 })
+        else
+            self:notify("Nothing to hold against: no gravity well here.", { 0.75, 0.8, 0.85 })
         end
     end
 
@@ -1237,6 +1252,8 @@ function Meridian:onStateSim(data)
     Profiler.End()
     Profiler.Begin('Sim.GravityWells')
     GravityWellSystem:update(dt, self.playerShip)
+    -- Deep in a well, the ship is harder to see
+    self:updatePlayerVisibility()
     Profiler.End()
     Profiler.Begin('Sim.AsteroidSpawns')
     AsteroidFieldSystem:update(dt, self.beltEntities, self.world, self.playerShip)

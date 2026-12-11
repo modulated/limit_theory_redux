@@ -520,6 +520,7 @@ end
 ---@field driveState string|nil the drive's state now
 ---@field driveMult number the drive's multiplier now
 ---@field driveTime number how long the drive has been engaged (or charging)
+---@field chargeNeed number|nil seconds the drive takes to charge here (default the config's)
 ---@field waitLeft number the autopilot's delay before the drive, left
 ---@field marginCut number how far short of the target the drive must end
 ---@field zoneMax number the drive multiplier the zone allows
@@ -527,7 +528,6 @@ end
 ---@field zoneAt (fun(left: number): number, boolean)|nil the drive multiplier allowed, and whether in open space, with `left` still to go (or the zone here throughout)
 ---@field waypoint boolean going round something
 
-local DRIVE_CHARGE = 3.0   -- TravelDrive chargeRequired
 local DRIVE_EASE = 4.5     -- seconds of the drive's ease-in
 local HEADING_OK = 0.245   -- radians: the drive waits for a heading this close
 
@@ -575,7 +575,9 @@ function AutoPilotSystem.estimateTime(t)
             state, driveTime = "charging", 0
         elseif state == "charging" then
             driveTime = driveTime + stepDt
-            if driveTime >= DRIVE_CHARGE then state, driveTime = "active", 0 end
+            if driveTime >= (t.chargeNeed or Config.game.travelDrive.chargeRequired) then
+                state, driveTime = "active", 0
+            end
         elseif state == "active" then
             driveTime = driveTime + stepDt
             if driveDist <= dropOut then
@@ -1101,6 +1103,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         driveMult = drive and drive:getCurrentMult() or 1,
         driveTime = drive and (drive:getState() == "charging" and drive:getChargeTime()
             or drive:getActiveTime()) or 0,
+        chargeNeed = GravityWellSystem:chargeTimeAt(shipPos),
         waitLeft = (autoPilotCfg.travelDriveDelay or 5.0) - ap:getElapsed(),
         marginCut = marginCut,
         zoneMax = GravityWellSystem:getMaxDriveSpeed(),

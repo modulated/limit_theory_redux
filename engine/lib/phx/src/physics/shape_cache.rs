@@ -31,6 +31,38 @@ pub struct ShapeCache {
 }
 
 impl ShapeCache {
+    /// The mesh as convex pieces. Parry's decomposition panics on some
+    /// degenerate generated geometry (its convex hull's "unfinished work"):
+    /// then one convex hull of all the points, and failing that a ball
+    /// round them, so a bad mesh never takes the game down.
+    fn convex_decomposition_or_fallback(
+        vertices: &[rp::Point<rp::Real>],
+        indices: &[[u32; 3]],
+    ) -> rp::SharedShape {
+        let decomposed = crate::engine::catch_panic_quietly(|| {
+            rp::SharedShape::convex_decomposition(vertices, indices)
+        });
+        if let Ok(shape) = decomposed {
+            return shape;
+        }
+        tracing::warn!(
+            "Convex decomposition failed ({} vertices, {} triangles): using its convex hull",
+            vertices.len(),
+            indices.len()
+        );
+        let hull = crate::engine::catch_panic_quietly(|| rp::SharedShape::convex_hull(vertices));
+        if let Ok(Some(shape)) = hull {
+            return shape;
+        }
+        let radius = vertices
+            .iter()
+            .map(|p| p.coords.norm())
+            .fold(0.0 as rp::Real, rp::Real::max)
+            .max(1e-3);
+        tracing::warn!("Convex hull failed too: using a ball of radius {radius}");
+        rp::SharedShape::ball(radius)
+    }
+
     pub fn new() -> ShapeCache {
         ShapeCache {
             convex_hull_unscaled_cache: HashMap::new(),
@@ -96,7 +128,7 @@ impl ShapeCache {
                     .or_insert_with(|| {
                         let vertices = Self::convert_vertices(scale, mesh);
                         let indices = Self::convert_indices(mesh);
-                        rp::SharedShape::convex_decomposition(&vertices, &indices)
+                        Self::convex_decomposition_or_fallback(&vertices, &indices)
                     })
                     .clone()
             }

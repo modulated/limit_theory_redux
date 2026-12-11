@@ -133,6 +133,7 @@ function ExplorationData.zones()
             coreRadius   = r.core_radius or 0.55,
             capacity     = r.capacity or { 35, 80 },
             maxYieldMult = r.max_yield_mult or 2.6,
+            safeHeat     = r.safe_heat or 0.45,
             shieldDrain  = r.shield_drain or 14.0,
             hullBurn     = r.hull_burn or 5.0,
             types        = parseTypes("radiation", r.types),

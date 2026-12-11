@@ -205,7 +205,10 @@ end
 
 local function updateAutopilot(ship)
     if not AutoPilotSystem:isActive(ship) then
-        hud.autopilotText = ""
+        -- Holding position over a body (the well's own line is a status line)
+        local zone = GravityWellSystem.currentZone
+        hud.autopilotText = GravityWellSystem.hold and zone
+            and string.format("Holding over %s  [Backspace]", zone.parentName or "the body") or ""
         return
     end
     local cmp = ship:get(ConstructComponents.AutoPilot)

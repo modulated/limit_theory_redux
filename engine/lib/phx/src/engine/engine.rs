@@ -16,6 +16,22 @@ use crate::system::*;
 use crate::ui::hmgui::HmGui;
 use crate::window::*;
 
+thread_local! {
+    /// Set while `catch_panic_quietly` runs: a panic in there is handled by
+    /// its caller, so the panic hook neither reports it nor raises it in Lua.
+    static PANIC_EXPECTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Run `f`, catching a panic in it as an `Err` that the caller handles
+/// (a fallback): the engine's panic hook stays quiet about it, instead of
+/// turning it into a Lua error that ends the script that called in.
+pub fn catch_panic_quietly<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
+    let was = PANIC_EXPECTED.with(|c| c.replace(true));
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
+    PANIC_EXPECTED.with(|c| c.set(was));
+    result
+}
+
 pub struct Engine {
     pub init_time: TimeStamp,
     pub window: Window,
@@ -71,6 +87,10 @@ impl Engine {
         let lua = Rf::new(unsafe { Lua::unsafe_new() });
 
         std::panic::set_hook(Box::new(|panic_info| {
+            if PANIC_EXPECTED.with(|c| c.get()) {
+                warn!("Handled panic in engine code: {panic_info}");
+                return;
+            }
             error!(
                 "Panic occurred in engine code!\nMessage: {panic_info}\nBacktrace:\n{}",
                 std::backtrace::Backtrace::force_capture()
