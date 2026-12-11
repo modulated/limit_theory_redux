@@ -7,8 +7,8 @@ use super::rect::UIRendererRect;
 use super::shape::{UIRendererShape, UIShapeGeometry};
 use super::text::UIRendererText;
 use super::{
-    UIRendererBackdropId, UIRendererImageId, UIRendererLayerId, UIRendererPanelId, UIRendererRectId, UIRendererShapeId,
-    UIRendererTextId,
+    UIRendererBackdropId, UIRendererImageId, UIRendererLayerId, UIRendererPanelId,
+    UIRendererRectId, UIRendererShapeId, UIRendererTextId,
 };
 use crate::render::{ClipRect, Renderer, Samplers, Shape, Tex2D};
 

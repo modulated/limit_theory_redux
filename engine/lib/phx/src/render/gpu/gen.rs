@@ -259,7 +259,13 @@ impl CubeGen {
             while self.row <= size {
                 let time = TimeStamp::now();
 
-                ClipRect::push(r, 0.0f32, (self.row - 1) as f32, size_f, self.job_size as f32);
+                ClipRect::push(
+                    r,
+                    0.0f32,
+                    (self.row - 1) as f32,
+                    size_f,
+                    self.job_size as f32,
+                );
                 r.pass_draw(PassCmd::DrawFullscreen);
                 ClipRect::pop(r);
                 // Recording takes microseconds; the slice's cost is the GPU's.

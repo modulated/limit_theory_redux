@@ -48,7 +48,7 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - name: Checkout
-              uses: actions/checkout@v4
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   # Full-tree checks need no history; --mode changed diffs HEAD~1.
                   fetch-depth: 2
@@ -68,7 +68,7 @@ jobs:
               run: echo "version=$(python3 tools/ci/lua_check.py --print-luals-version)" >> "$GITHUB_OUTPUT"
 
             - name: Cache lua-language-server
-              uses: actions/cache@v4
+              uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
               with:
                   path: ~/.cache/meridian/lua-language-server-${{ steps.luals.outputs.version }}
                   key: luals-${{ runner.os }}-${{ steps.luals.outputs.version }}
