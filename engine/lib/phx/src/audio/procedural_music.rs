@@ -526,12 +526,67 @@ const PLUCK_SCALE_SECURE: [f32; 6] = [24.0, 26.0, 28.0, 31.0, 33.0, 36.0];
 const PLUCK_SCALE_DARK: [f32; 6] = [24.0, 26.0, 27.0, 31.0, 34.0, 36.0];
 const PLUCK_SCALE_OMINOUS: [f32; 6] = [24.0, 25.0, 27.0, 30.0, 31.0, 34.0];
 
-// 16-step combat bass pulse accents & in-key intervals
-const PULSE_PATTERN: [f32; 16] = [
-    1.0, 0.35, 0.55, 0.85, 0.40, 0.30, 0.80, 0.45, 0.95, 0.35, 0.60, 0.85, 0.50, 0.35, 0.90, 0.50,
+// Multi-bar dark cinematic chord progressions (root offsets in semitones) so
+// combat evolves across 4-bar phrases instead of repeating on one root note.
+const COMBAT_PROGRESSIONS: [[f32; 4]; 4] = [
+    [0.0, 8.0, 10.0, 5.0], // Cyberpunk Dorian/Aeolian: i -> bVI -> bVII -> iv
+    [0.0, 1.0, 10.0, 7.0], // Dark Phrygian tension:    i -> bII -> bVII -> v
+    [0.0, 3.0, 8.0, 7.0],  // Vangelis noir drama:      i -> bIII -> bVI -> V
+    [0.0, 8.0, 5.0, 1.0],  // Industrial descent:       i -> bVI -> iv -> bII
 ];
-const PULSE_INTERVAL: [f32; 16] = [
-    0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 12.0, 7.0, 0.0, 0.0, 10.0, 7.0,
+
+// Four 16-step cyberpunk bass groove patterns (accents 0..1; 0 = rest for breathing room)
+const COMBAT_BASS_ACCENTS: [[f32; 16]; 4] = [
+    // 0: Driving syncopated cyberpunk 16ths
+    [
+        1.0, 0.0, 0.55, 0.85, 0.0, 0.45, 0.80, 0.35, 0.95, 0.0, 0.60, 0.85, 0.40, 0.0, 0.90, 0.50,
+    ],
+    // 1: Heavy cyber-gallop (Blade Runner 2049 / Cyberpunk 2077 mid-bass)
+    [
+        1.0, 0.40, 0.75, 0.0, 0.90, 0.0, 0.65, 0.45, 1.0, 0.35, 0.80, 0.0, 0.85, 0.55, 0.70, 0.0,
+    ],
+    // 2: Half-time brooding tension (leaves space for Vangelis CS-80 brass swells)
+    [
+        1.0, 0.0, 0.0, 0.65, 0.0, 0.0, 0.80, 0.0, 0.90, 0.0, 0.0, 0.55, 0.0, 0.60, 0.0, 0.45,
+    ],
+    // 3: Relentless climax octave-drive
+    [
+        1.0, 0.50, 0.80, 0.55, 0.90, 0.45, 0.85, 0.50, 1.0, 0.50, 0.80, 0.60, 0.95, 0.55, 0.90,
+        0.70,
+    ],
+];
+
+// Four 16-step bass interval shapes (semitones above current chord root)
+const COMBAT_BASS_INTERVALS: [[f32; 16]; 4] = [
+    [
+        0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 12.0, 7.0, 0.0, 0.0, 10.0, 7.0,
+    ],
+    [
+        0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 12.0, 0.0, 7.0, 0.0, 10.0, 0.0,
+    ],
+    [
+        0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 7.0, 0.0, 3.0,
+    ],
+    [
+        0.0, 12.0, 0.0, 7.0, 0.0, 12.0, 10.0, 7.0, 0.0, 12.0, 0.0, 15.0, 12.0, 10.0, 7.0, 12.0,
+    ],
+];
+
+// Mournful, heroic Vangelis / Blade Runner CS-80 brass melody intervals (above system root)
+const BRASS_MELODY_POOL: [f32; 8] = [12.0, 14.0, 15.0, 19.0, 20.0, 22.0, 24.0, 26.0];
+
+// Rotating high-register combat arpeggio figures (used sparingly in Drive/Climax)
+const COMBAT_ARP_PATTERNS: [[f32; 8]; 4] = [
+    [12.0, 15.0, 19.0, 24.0, 22.0, 19.0, 15.0, 14.0],
+    [19.0, 24.0, 22.0, 19.0, 15.0, 19.0, 20.0, 19.0],
+    [12.0, 19.0, 24.0, 26.0, 24.0, 19.0, 15.0, 19.0],
+    [15.0, 19.0, 22.0, 24.0, 19.0, 20.0, 19.0, 14.0],
+];
+
+// Industrial / gritty docked station 8-step ostinato (low, brooding, cyberpunk hangar)
+const DOCK_BASS_NOTES: [[f32; 8]; 2] = [
+    [0.0, 0.0, 1.0, 0.0, 7.0, 0.0, 3.0, 1.0], // Phrygian industrial grind
+    [0.0, 0.0, 7.0, 0.0, 8.0, 7.0, 0.0, 10.0], // Heavy steel bulkhead groove
 ];
 
 /// Real-time procedural space soundtrack synthesizer.
@@ -605,20 +660,61 @@ struct ProceduralMusicSound {
     pluck_mod_phase: f32,
     pluck_pan: f32,
 
-    // Combat synth pulse + kick + hi-hat texture + tension arp
+    // Evolving Cyberpunk / Vangelis Combat Sequencer (multi-bar structure)
     step_timer: f32,
     step_index: usize,
+    combat_bar: usize,
+    combat_prog_idx: usize,
+    combat_filter_lfo: f32,
     pulse_env: f32,
     pulse_hz: f32,
     pulse_phase_a: f32,
     pulse_phase_b: f32,
+    pulse_sub_phase: f32,
     kick_env: f32,
     kick_phase: f32,
+    snare_env: f32,
+    snare_phase: f32,
+    snare_filter: SvFilter,
     hat_env: f32,
     hat_filter: SvFilter,
     arp_env: f32,
     arp_hz: f32,
     arp_phase: f32,
+    arp_pan: f32,
+
+    // Vangelis / Blade Runner CS-80 Brass Lead Swells
+    brass_timer: f32,
+    brass_env: f32,
+    brass_attack: f32,
+    brass_hz: f32,
+    brass_target_hz: f32,
+    brass_phase_a: f32,
+    brass_phase_b: f32,
+    brass_phase_c: f32,
+    brass_vib_phase: f32,
+    brass_filter_l: SvFilter,
+    brass_filter_r: SvFilter,
+
+    // Industrial & Gritty Docked Station Music
+    dock_step_timer: f32,
+    dock_step: usize,
+    dock_bar: usize,
+    dock_thud_env: f32,
+    dock_thud_phase: f32,
+    dock_clank_env: f32,
+    dock_clank_phase_a: f32,
+    dock_clank_phase_b: f32,
+    dock_clank_pan: f32,
+    dock_bass_env: f32,
+    dock_bass_hz: f32,
+    dock_bass_phase_a: f32,
+    dock_bass_phase_b: f32,
+    dock_drone_phase: f32,
+    dock_lfo: f32,
+    dock_bass_filter: SvFilter,
+    dock_clank_filter: SvFilter,
+    dock_grit_filter: SvFilter,
 
     // Warp shimmer oscillators
     warp_phase_a: f32,
@@ -692,17 +788,54 @@ impl ProceduralMusicSound {
             pluck_pan: 0.0,
             step_timer: 0.0,
             step_index: 0,
+            combat_bar: 0,
+            combat_prog_idx: 0,
+            combat_filter_lfo: 0.0,
             pulse_env: 0.0,
             pulse_hz: 65.41,
             pulse_phase_a: 0.0,
             pulse_phase_b: 0.0,
+            pulse_sub_phase: 0.0,
             kick_env: 0.0,
             kick_phase: 0.0,
+            snare_env: 0.0,
+            snare_phase: 0.0,
+            snare_filter: SvFilter::new(),
             hat_env: 0.0,
             hat_filter: SvFilter::new(),
             arp_env: 0.0,
             arp_hz: 293.66,
             arp_phase: 0.0,
+            arp_pan: 0.0,
+            brass_timer: 1.5,
+            brass_env: 0.0,
+            brass_attack: 0.0,
+            brass_hz: 220.0,
+            brass_target_hz: 220.0,
+            brass_phase_a: 0.0,
+            brass_phase_b: 0.31,
+            brass_phase_c: 0.67,
+            brass_vib_phase: 0.0,
+            brass_filter_l: SvFilter::new(),
+            brass_filter_r: SvFilter::new(),
+            dock_step_timer: 0.0,
+            dock_step: 0,
+            dock_bar: 0,
+            dock_thud_env: 0.0,
+            dock_thud_phase: 0.0,
+            dock_clank_env: 0.0,
+            dock_clank_phase_a: 0.0,
+            dock_clank_phase_b: 0.0,
+            dock_clank_pan: 0.0,
+            dock_bass_env: 0.0,
+            dock_bass_hz: 55.0,
+            dock_bass_phase_a: 0.0,
+            dock_bass_phase_b: 0.21,
+            dock_drone_phase: 0.0,
+            dock_lfo: 0.0,
+            dock_bass_filter: SvFilter::new(),
+            dock_clank_filter: SvFilter::new(),
+            dock_grit_filter: SvFilter::new(),
             warp_phase_a: 0.0,
             warp_phase_b: 0.0,
             pad_filter_l: SvFilter::new(),
@@ -1049,92 +1182,337 @@ impl ProceduralMusicSound {
             self.pluck_env *= (-dt_f * 0.55).exp(); // long dreamy decay
         }
 
-        // 5. Dramatic In-Key Combat Synth Pulse + Sub-Kick + Hi-Hat Texture + Tension Arp
+        // 5. Evolving Vangelis / Blade Runner + Cyberpunk Combat Score
+        //    16-bar macro structure (4 sections x 4 bars):
+        //      Section 0 (Build):     syncopated bass + light kick + distant brass
+        //      Section 1 (Drive):     cyber-gallop + industrial snare + sparse arp
+        //      Section 2 (Half-time): brooding half-time bass + soaring CS-80 brass swell
+        //      Section 3 (Climax):    full octave drive + heavy drums + bar-4 fills
         let mut combat_l = 0.0_f32;
         let mut combat_r = 0.0_f32;
         let mut arp_send_l = 0.0_f32;
         let mut arp_send_r = 0.0_f32;
+        let mut brass_l = 0.0_f32;
+        let mut brass_r = 0.0_f32;
+        let mut snare_rev = 0.0_f32;
 
-        if self.cur_intensity > 0.01 {
-            let bpm = 120.0 + 8.0 * self.cur_intensity;
+        let combat_active = self.cur_intensity * (1.0 - self.cur_docked);
+        if combat_active > 0.01 {
+            // Cyberpunk tempo (~106..118 BPM: heavier, groovier than frantic 128)
+            let bpm = 106.0 + 12.0 * combat_active;
             let step_dur = 60.0 / (bpm * 4.0);
+            self.combat_filter_lfo = (self.combat_filter_lfo + dt_f * 0.095) % 1.0;
+            let filter_sweep = 0.5 + 0.5 * (self.combat_filter_lfo * TAU).sin();
+
             self.step_timer += dt_f;
             if self.step_timer >= step_dur {
                 self.step_timer -= step_dur;
                 let step = self.step_index % 16;
                 self.step_index = (self.step_index + 1) % 16;
+                if step == 0 {
+                    self.combat_bar = self.combat_bar.wrapping_add(1);
+                    // Rotate chord progression every 8 bars so long fights keep evolving
+                    if self.combat_bar % 8 == 0 {
+                        self.combat_prog_idx =
+                            (self.combat_prog_idx + 1 + ((self.next_rand() * 2.0) as usize))
+                                % COMBAT_PROGRESSIONS.len();
+                    }
+                }
 
-                let accent = PULSE_PATTERN[step];
-                let bass_root = self.root_midi();
-                self.pulse_hz = midi_to_hz(bass_root + PULSE_INTERVAL[step]);
-                self.pulse_env = accent;
+                let bar_in_phrase = self.combat_bar % 4;
+                let section = (self.combat_bar / 4) % 4;
+                let is_fill_bar = bar_in_phrase == 3;
+                let prog = COMBAT_PROGRESSIONS[(self.combat_prog_idx
+                    + (self.active_seed as usize))
+                    % COMBAT_PROGRESSIONS.len()];
+                let chord_offset = prog[bar_in_phrase];
+                let bass_root = self.root_midi() + chord_offset;
 
-                if step == 0
-                    || step == 8
-                    || (self.cur_intensity > 0.55 && (step == 4 || step == 12))
-                {
-                    self.kick_env = 1.0;
+                // Pick bass groove & interval contour by macro section (never static)
+                let pat_idx = match section {
+                    0 => 0, // Build: syncopated cyberpunk 16ths
+                    1 => 1, // Drive: cyber-gallop
+                    2 => 2, // Half-time tension: breathing room for CS-80 brass
+                    _ => 3, // Climax: octave-drive
+                };
+                let accent = COMBAT_BASS_ACCENTS[pat_idx][step];
+                if accent > 0.01 {
+                    let interval = COMBAT_BASS_INTERVALS[pat_idx][step];
+                    self.pulse_hz = midi_to_hz(bass_root + interval);
+                    self.pulse_env = accent * (0.85 + 0.15 * self.next_rand());
+                }
+
+                // Dynamic kick pattern per section (half-time in section 2, fills on bar 4)
+                let trigger_kick = match section {
+                    2 => step == 0 || step == 10, // half-time cinematic thump
+                    0 => step == 0 || step == 8 || (combat_active > 0.65 && step == 14),
+                    _ => {
+                        step == 0
+                            || step == 6 && combat_active > 0.55
+                            || step == 8
+                            || (combat_active > 0.45 && step == 10)
+                            || (is_fill_bar && step == 14)
+                    }
+                };
+                if trigger_kick {
+                    self.kick_env = if step == 0 { 1.0 } else { 0.85 };
                     self.kick_phase = 0.0;
                 }
 
-                // Crisp noise hi-hat texture on offbeats
-                if step % 2 == 1 {
-                    self.hat_env = if step % 4 == 2 { 0.8 } else { 0.45 };
+                // Industrial gated-reverb snare on beats 2 & 4 (or beat 3 in half-time) + bar-4 fills
+                let trigger_snare = if section == 2 {
+                    step == 8 || (is_fill_bar && step == 14)
+                } else {
+                    step == 4
+                        || step == 12
+                        || (is_fill_bar && (step == 14 || step == 15) && self.next_rand() < 0.7)
+                };
+                if trigger_snare && combat_active > 0.28 {
+                    self.snare_env = if step == 4 || step == 12 || step == 8 {
+                        1.0
+                    } else {
+                        0.65
+                    };
+                    self.snare_phase = 0.0;
                 }
 
-                // In-key tension arpeggio when combat heats up
-                if self.cur_intensity > 0.35 && step % 2 == 0 {
-                    let arp_notes = if self.cur_hostility < 0.35 {
-                        [12.0_f32, 16.0, 19.0, 24.0, 19.0, 16.0, 21.0, 19.0]
-                    } else {
-                        [12.0_f32, 15.0, 19.0, 24.0, 19.0, 15.0, 22.0, 19.0]
-                    };
-                    let note = arp_notes[(step / 2) % arp_notes.len()];
-                    self.arp_hz = midi_to_hz(self.root_midi() + note);
-                    self.arp_env = 1.0;
+                // Syncopated hi-hat / industrial shaker (drops out on half-time section)
+                if section != 2 && step % 2 == 1 && self.next_rand() < 0.82 {
+                    self.hat_env = if step % 4 == 3 { 0.72 } else { 0.36 };
+                }
+
+                // Sparse rotating tension arpeggio (only in Drive & Climax, with rests)
+                if (section == 1 || section == 3)
+                    && combat_active > 0.40
+                    && step % 2 == 0
+                    && self.next_rand() < 0.72
+                {
+                    let arp_pat = COMBAT_ARP_PATTERNS[(self.combat_bar
+                        + (self.active_seed as usize))
+                        % COMBAT_ARP_PATTERNS.len()];
+                    let note = arp_pat[(step / 2) % arp_pat.len()];
+                    self.arp_hz = midi_to_hz(bass_root + note);
+                    self.arp_env = 0.85 + 0.15 * self.next_rand();
+                    self.arp_pan = ((step as f32 * 0.37).sin() * 0.65).clamp(-0.75, 0.75);
                 }
             }
 
-            self.pulse_phase_a = (self.pulse_phase_a + self.pulse_hz * dt_f) % 1.0;
-            self.pulse_phase_b = (self.pulse_phase_b + self.pulse_hz * 1.002 * dt_f) % 1.0;
-            let raw_pulse = (soft_saw(self.pulse_phase_a) + soft_saw(self.pulse_phase_b)) * 0.5
-                + (self.pulse_phase_a * TAU).sin() * 0.45;
-            let pulse_cut =
-                140.0 + (750.0 + 1300.0 * self.cur_intensity) * self.pulse_env * self.pulse_env;
-            let filt_pulse = self.pulse_filter.lowpass(raw_pulse, pulse_cut, 1.3, sr)
+            // Gritty Cyberpunk Reese / Mid-Bass (detuned saw stack + sub + asymmetric drive)
+            self.pulse_phase_a = (self.pulse_phase_a + self.pulse_hz * 0.997 * dt_f) % 1.0;
+            self.pulse_phase_b = (self.pulse_phase_b + self.pulse_hz * 1.003 * dt_f) % 1.0;
+            self.pulse_sub_phase = (self.pulse_sub_phase + (self.pulse_hz * 0.5) * dt_f) % 1.0;
+            let raw_pulse = (soft_saw(self.pulse_phase_a) + soft_saw(self.pulse_phase_b)) * 0.55
+                + (self.pulse_sub_phase * TAU).sin() * 0.50;
+            let gritty_pulse = (raw_pulse * (1.35 + 0.95 * combat_active)).tanh();
+            let pulse_cut = 130.0
+                + (520.0 + 1150.0 * combat_active + 480.0 * filter_sweep)
+                    * self.pulse_env
+                    * self.pulse_env;
+            let filt_pulse = self.pulse_filter.lowpass(gritty_pulse, pulse_cut, 1.55, sr)
                 * self.pulse_env
-                * 0.36
-                * self.cur_intensity;
-            self.pulse_env *= (-dt_f * 11.5).exp();
+                * 0.34
+                * combat_active;
+            self.pulse_env *= (-dt_f * 9.5).exp();
 
+            // Punchy sub-kick
             let mut kick = 0.0_f32;
             if self.kick_env > 1e-4 {
-                let kick_hz = 42.0 + 78.0 * self.kick_env * self.kick_env;
+                let kick_hz = 38.0 + 92.0 * self.kick_env * self.kick_env;
                 self.kick_phase = (self.kick_phase + kick_hz * dt_f) % 1.0;
-                kick = (self.kick_phase * TAU).sin() * self.kick_env * 0.30 * self.cur_intensity;
-                self.kick_env *= (-dt_f * 15.0).exp();
+                kick = ((self.kick_phase * TAU).sin() * 1.35).tanh()
+                    * self.kick_env
+                    * 0.32
+                    * combat_active;
+                self.kick_env *= (-dt_f * 13.5).exp();
+            }
+
+            // Industrial metallic snare (snappy noise burst + low-mid body -> cavern reverb)
+            let mut snare = 0.0_f32;
+            if self.snare_env > 1e-4 {
+                let sn_hz = 165.0 + 70.0 * self.snare_env;
+                self.snare_phase = (self.snare_phase + sn_hz * dt_f) % 1.0;
+                let sn_noise = self.snare_filter.bandpass(white, 1350.0, 1.1, sr);
+                let sn_body = (self.snare_phase * TAU).sin() * 0.45;
+                snare = (sn_noise * 0.85 + sn_body) * self.snare_env * 0.24 * combat_active;
+                snare_rev = snare * 1.15;
+                self.snare_env *= (-dt_f * 17.5).exp();
             }
 
             let mut hat = 0.0_f32;
             if self.hat_env > 1e-4 {
-                hat = self.hat_filter.lowpass(pink, 2400.0, 0.9, sr)
+                hat = self.hat_filter.bandpass(pink, 3400.0, 1.4, sr)
                     * self.hat_env
-                    * 0.045
-                    * self.cur_intensity;
-                self.hat_env *= (-dt_f * 38.0).exp();
+                    * 0.055
+                    * combat_active;
+                self.hat_env *= (-dt_f * 42.0).exp();
             }
 
             if self.arp_env > 1e-4 {
                 self.arp_phase = (self.arp_phase + self.arp_hz * dt_f) % 1.0;
-                let arp_level = ((self.cur_intensity - 0.35) / 0.65).clamp(0.0, 1.0);
-                let arp_sig = triangle(self.arp_phase) * self.arp_env * 0.13 * arp_level;
-                arp_send_l = arp_sig * 0.65;
-                arp_send_r = arp_sig * 0.35;
-                self.arp_env *= (-dt_f * 9.0).exp();
+                let arp_level = ((combat_active - 0.35) / 0.65).clamp(0.0, 1.0);
+                let arp_sig = soft_saw(self.arp_phase) * self.arp_env * 0.10 * arp_level;
+                let pan_r = 0.5 * (1.0 + self.arp_pan);
+                arp_send_l = arp_sig * (1.0 - pan_r);
+                arp_send_r = arp_sig * pan_r;
+                self.arp_env *= (-dt_f * 8.5).exp();
             }
 
-            combat_l = filt_pulse + kick + hat + arp_send_l * 0.5;
-            combat_r = filt_pulse + kick + hat + arp_send_r * 0.5;
+            // Vangelis / Blade Runner CS-80 Brass Lead Swells (long expressive cinematic notes)
+            self.brass_timer -= dt_f;
+            if self.brass_timer <= 0.0 {
+                self.brass_timer = 4.2 + self.next_rand() * 4.8;
+                let prog = COMBAT_PROGRESSIONS[(self.combat_prog_idx
+                    + (self.active_seed as usize))
+                    % COMBAT_PROGRESSIONS.len()];
+                let chord_offset = prog[self.combat_bar % 4];
+                let idx = (self.next_rand() * BRASS_MELODY_POOL.len() as f32) as usize
+                    % BRASS_MELODY_POOL.len();
+                let next_hz = midi_to_hz(self.root_midi() + chord_offset + BRASS_MELODY_POOL[idx]);
+                if self.brass_env < 0.05 {
+                    self.brass_hz = next_hz;
+                }
+                self.brass_target_hz = next_hz;
+                self.brass_env = 1.0;
+                self.brass_attack = 0.0;
+            }
+
+            if self.brass_env > 1e-4 {
+                // Smooth analog portamento glide + expressive CS-80 vibrato
+                self.brass_hz += (self.brass_target_hz - self.brass_hz) * (dt_f * 3.5).min(1.0);
+                self.brass_attack = (self.brass_attack + dt_f * 0.78).min(1.0); // ~1.3s lush swell
+                self.brass_vib_phase = (self.brass_vib_phase + dt_f * 4.6) % 1.0;
+                let vib = 1.0 + 0.0045 * (self.brass_vib_phase * TAU).sin() * self.brass_attack;
+                let hz = self.brass_hz * vib;
+
+                self.brass_phase_a = (self.brass_phase_a + hz * 0.9945 * dt_f) % 1.0;
+                self.brass_phase_b = (self.brass_phase_b + hz * dt_f) % 1.0;
+                self.brass_phase_c = (self.brass_phase_c + hz * 1.0055 * dt_f) % 1.0;
+
+                let raw_l =
+                    soft_saw(self.brass_phase_a) * 0.55 + soft_saw(self.brass_phase_b) * 0.45;
+                let raw_r =
+                    soft_saw(self.brass_phase_c) * 0.55 + soft_saw(self.brass_phase_b) * 0.45;
+                let swell = self.brass_attack * self.brass_attack * self.brass_env;
+                let br_cut = 240.0 + (1750.0 + 650.0 * combat_active) * swell;
+                let gain = swell * (0.14 + 0.08 * combat_active) * combat_active;
+                brass_l = self.brass_filter_l.lowpass(raw_l, br_cut, 2.1, sr) * gain;
+                brass_r = self.brass_filter_r.lowpass(raw_r, br_cut * 1.03, 2.1, sr) * gain;
+                self.brass_env *= (-dt_f * 0.24).exp(); // long majestic decay into reverb
+            }
+
+            combat_l = filt_pulse + kick + snare + hat + arp_send_l * 0.55 + brass_l * 0.65;
+            combat_r = filt_pulse + kick + snare + hat + arp_send_r * 0.55 + brass_r * 0.65;
+        }
+
+        // 5b. Industrial & Gritty Docked Station Soundtrack (fades in smoothly when docked)
+        let mut dock_l = 0.0_f32;
+        let mut dock_r = 0.0_f32;
+        let mut dock_rev_l = 0.0_f32;
+        let mut dock_rev_r = 0.0_f32;
+        if self.cur_docked > 0.01 {
+            let d_lvl = self.cur_docked;
+            self.dock_lfo = (self.dock_lfo + dt_f * 0.06) % 1.0;
+            let d_sweep = 0.5 + 0.5 * (self.dock_lfo * TAU).sin();
+
+            // Heavy slow industrial groove (~80..86 BPM, 8th-note steps)
+            let dock_bpm = 80.0 + ((self.active_seed % 4) as f32) * 2.0;
+            let dock_step_dur = 60.0 / (dock_bpm * 2.0);
+            self.dock_step_timer += dt_f;
+            if self.dock_step_timer >= dock_step_dur {
+                self.dock_step_timer -= dock_step_dur;
+                let step = self.dock_step % 8;
+                self.dock_step = (self.dock_step + 1) % 8;
+                if step == 0 {
+                    self.dock_bar = self.dock_bar.wrapping_add(1);
+                }
+
+                // Distant hydraulic bulkhead thud (beat 1 & syncopated offbeat)
+                if step == 0 || (step == 5 && self.next_rand() < 0.65) {
+                    self.dock_thud_env = if step == 0 { 1.0 } else { 0.68 };
+                    self.dock_thud_phase = 0.0;
+                }
+
+                // Sparse metallic hangar clank / industrial machinery ping
+                if (step == 3 || step == 6) && self.next_rand() < 0.55 {
+                    self.dock_clank_env = 0.55 + 0.45 * self.next_rand();
+                    self.dock_clank_phase_a = 0.0;
+                    self.dock_clank_phase_b = 0.0;
+                    self.dock_clank_pan = self.next_rand() * 1.4 - 0.7;
+                }
+
+                // Gritty low-register cyberpunk bass ostinato
+                if step % 2 == 0 || self.next_rand() < 0.45 {
+                    let pat = DOCK_BASS_NOTES[((self.dock_bar / 4) + (self.active_seed as usize))
+                        % DOCK_BASS_NOTES.len()];
+                    self.dock_bass_hz = midi_to_hz(self.root_midi() + pat[step]);
+                    self.dock_bass_env = if step == 0 { 1.0 } else { 0.72 };
+                }
+            }
+
+            // Gritty saturated industrial hull/reactor drone
+            self.dock_drone_phase = (self.dock_drone_phase + (self.root_hz * 0.998) * dt_f) % 1.0;
+            let raw_ind = soft_saw(self.dock_drone_phase) * 0.65
+                + soft_saw((self.dock_drone_phase * 1.498) % 1.0) * 0.25
+                + pink * 0.35;
+            let gritty_ind = (raw_ind * 2.15).tanh();
+            let ind_drone =
+                self.dock_grit_filter
+                    .lowpass(gritty_ind, 150.0 + 210.0 * d_sweep, 1.45, sr)
+                    * 0.22
+                    * d_lvl;
+
+            // Gritty bass ostinato
+            let mut d_bass = 0.0_f32;
+            if self.dock_bass_env > 1e-4 {
+                self.dock_bass_phase_a =
+                    (self.dock_bass_phase_a + self.dock_bass_hz * 0.996 * dt_f) % 1.0;
+                self.dock_bass_phase_b =
+                    (self.dock_bass_phase_b + self.dock_bass_hz * 1.004 * dt_f) % 1.0;
+                let raw_b =
+                    (soft_saw(self.dock_bass_phase_a) + soft_saw(self.dock_bass_phase_b)) * 0.55;
+                let dist_b = (raw_b * 2.25).tanh();
+                let b_cut = 160.0 + (420.0 + 240.0 * d_sweep) * self.dock_bass_env;
+                d_bass = self.dock_bass_filter.lowpass(dist_b, b_cut, 1.65, sr)
+                    * self.dock_bass_env
+                    * 0.26
+                    * d_lvl;
+                self.dock_bass_env *= (-dt_f * 3.8).exp();
+            }
+
+            // Distant hydraulic piston thud
+            let mut d_thud = 0.0_f32;
+            if self.dock_thud_env > 1e-4 {
+                let th_hz = 34.0 + 46.0 * self.dock_thud_env * self.dock_thud_env;
+                self.dock_thud_phase = (self.dock_thud_phase + th_hz * dt_f) % 1.0;
+                d_thud = ((self.dock_thud_phase * TAU).sin() * 1.5).tanh()
+                    * self.dock_thud_env
+                    * 0.24
+                    * d_lvl;
+                self.dock_thud_env *= (-dt_f * 8.5).exp();
+            }
+
+            // Metallic hangar clank (inharmonic FM ring + grit noise -> cavern reverb)
+            let mut clank_l = 0.0_f32;
+            let mut clank_r = 0.0_f32;
+            if self.dock_clank_env > 1e-4 {
+                let c_hz = self.root_hz * 4.0;
+                self.dock_clank_phase_a = (self.dock_clank_phase_a + c_hz * dt_f) % 1.0;
+                self.dock_clank_phase_b = (self.dock_clank_phase_b + c_hz * 2.76 * dt_f) % 1.0;
+                let metal = ((self.dock_clank_phase_a * TAU)
+                    + (self.dock_clank_phase_b * TAU).sin() * 1.8)
+                    .sin();
+                let grit = self.dock_clank_filter.bandpass(white, 980.0, 2.2, sr);
+                let cl = (metal * 0.45 + grit * 0.55) * self.dock_clank_env * 0.14 * d_lvl;
+                let pan_r = 0.5 * (1.0 + self.dock_clank_pan);
+                clank_l = cl * (1.0 - pan_r);
+                clank_r = cl * pan_r;
+                self.dock_clank_env *= (-dt_f * 11.0).exp();
+            }
+
+            dock_l = ind_drone + d_bass + d_thud + clank_l;
+            dock_r = ind_drone + d_bass + d_thud + clank_r;
+            dock_rev_l = clank_l * 1.2 + d_thud * 0.35 + ind_drone * 0.30;
+            dock_rev_r = clank_r * 1.2 + d_thud * 0.35 + ind_drone * 0.30;
         }
 
         // 6. Warp Shimmer (pure octave + fifth harmonic swell)
@@ -1157,17 +1535,20 @@ impl ProceduralMusicSound {
         let r2 = self.next_rand();
         let r3 = self.next_rand();
         let r4 = self.next_rand();
-        let gran_in_l = amb_arp_l * 0.90 + pluck_l * 0.85 + dust_l * 0.95 + haze_l * 0.45;
-        let gran_in_r = amb_arp_r * 0.90 + pluck_r * 0.85 + dust_r * 0.95 + haze_r * 0.45;
+        let space_wet = 1.0 - 0.65 * self.cur_docked;
+        let gran_in_l =
+            (amb_arp_l * 0.90 + pluck_l * 0.85 + dust_l * 0.95 + haze_l * 0.45) * space_wet;
+        let gran_in_r =
+            (amb_arp_r * 0.90 + pluck_r * 0.85 + dust_r * 0.95 + haze_r * 0.45) * space_wet;
         let (gran_l, gran_r) = self
             .granular
             .process(gran_in_l, gran_in_r, dt_f, sr, r1, r2, r3, r4);
 
         let delay_fb = 0.58 + 0.10 * evolve_b;
-        let delay_damp = 0.42 + 0.18 * self.cur_docked;
+        let delay_damp = 0.42 + 0.22 * self.cur_docked;
         let (del_l, del_r) = self.delay.process(
-            amb_arp_l * 0.85 + pluck_l * 0.90 + gran_l * 0.25 + arp_send_l,
-            amb_arp_r * 0.85 + pluck_r * 0.90 + gran_r * 0.25 + arp_send_r,
+            amb_arp_l * 0.85 + pluck_l * 0.90 + gran_l * 0.25 + arp_send_l + brass_l * 0.45,
+            amb_arp_r * 0.85 + pluck_r * 0.90 + gran_r * 0.25 + arp_send_r + brass_r * 0.45,
             delay_fb,
             delay_damp,
         );
@@ -1178,36 +1559,45 @@ impl ProceduralMusicSound {
             + dust_l * 0.65
             + (amb_arp_l + pluck_l + del_l) * 0.72
             + warp_l * 0.90
-            + arp_send_l * 0.40;
+            + arp_send_l * 0.40
+            + brass_l * 1.10
+            + snare_rev
+            + dock_rev_l;
         let rev_in_r = drone_r * 0.15
             + haze_r * 0.85
             + gran_r * 0.85
             + dust_r * 0.65
             + (amb_arp_r + pluck_r + del_r) * 0.72
             + warp_r * 0.90
-            + arp_send_r * 0.40;
+            + arp_send_r * 0.40
+            + brass_r * 1.10
+            + snare_rev
+            + dock_rev_r;
         let (rev_l, rev_r) = self.reverb.process(rev_in_l, rev_in_r);
 
-        // 8. Drone-anchored, textural space mix + warm soft limiter
-        let rev_mix = 0.64 + 0.14 * evolve_a;
-        let mix_l = drone_l * 0.82
-            + haze_l * 0.22
+        // 8. Drone-anchored, textural space mix + industrial docked + warm soft limiter
+        let rev_mix = (0.64 + 0.14 * evolve_a) * (1.0 - 0.15 * self.cur_docked);
+        let space_drone_gain = 0.82 * (1.0 - 0.55 * self.cur_docked);
+        let mix_l = drone_l * space_drone_gain
+            + haze_l * 0.22 * space_wet
             + tex_l
             + amb_arp_l * 0.24
             + pluck_l * 0.45
             + gran_l * 0.55
             + del_l * 0.65
             + combat_l
+            + dock_l
             + warp_l
             + rev_l * rev_mix;
-        let mix_r = drone_r * 0.82
-            + haze_r * 0.22
+        let mix_r = drone_r * space_drone_gain
+            + haze_r * 0.22 * space_wet
             + tex_r
             + amb_arp_r * 0.24
             + pluck_r * 0.45
             + gran_r * 0.55
             + del_r * 0.65
             + combat_r
+            + dock_r
             + warp_r
             + rev_r * rev_mix;
 
@@ -1253,17 +1643,33 @@ mod tests {
         );
         assert!(peak_ambient <= 1.0, "output must stay bounded");
 
+        // Multi-bar Cyberpunk / Vangelis combat mode
         handle.params.set_state(1.0, 0.0, 0.0, 0.8, 42);
         let mut peak_combat = 0.0_f32;
-        for _ in 0..8820 {
+        for _ in 0..44_100 * 3 {
             let f = sound.process_sample(dt);
             assert!(f.left.is_finite() && f.right.is_finite());
             peak_combat = peak_combat.max(f.left.abs()).max(f.right.abs());
         }
         assert!(
             peak_combat > 0.05,
-            "expected audible combat pulse, got {peak_combat}"
+            "expected audible combat signal, got {peak_combat}"
         );
+        assert!(peak_combat <= 1.0, "combat output must stay bounded");
+
+        // Industrial & gritty docked station mode
+        handle.params.set_state(0.0, 0.0, 1.0, 0.3, 42);
+        let mut peak_docked = 0.0_f32;
+        for _ in 0..44_100 * 2 {
+            let f = sound.process_sample(dt);
+            assert!(f.left.is_finite() && f.right.is_finite());
+            peak_docked = peak_docked.max(f.left.abs()).max(f.right.abs());
+        }
+        assert!(
+            peak_docked > 0.05,
+            "expected audible docked industrial signal, got {peak_docked}"
+        );
+        assert!(peak_docked <= 1.0, "docked output must stay bounded");
 
         handle.params.stop();
         for _ in 0..44_100 * 3 {
