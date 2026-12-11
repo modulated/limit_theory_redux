@@ -293,13 +293,14 @@ impl WgpuCommandExecutor {
     pub(super) fn cmd_begin_frame(&mut self, slot: u8) {
         let slot = slot as usize % MAX_FRAMES_IN_FLIGHT;
         self.frame_slot = slot;
-        if let Some(index) = self.slot_done[slot].take() {
-            if let Err(error) = self.device.poll(wgpu::PollType::Wait {
+        if let Some(index) = self.slot_done[slot].take()
+            && !crate::render::gpu_status::is_lost()
+            && let Err(error) = self.device.poll(wgpu::PollType::Wait {
                 submission_index: Some(index),
                 timeout: Some(Duration::from_secs(5)),
-            }) {
-                error!("wgpu: BeginFrame: slot {slot} was not finished by the GPU: {error}");
-            }
+            })
+        {
+            self.gpu_failures.failed(&error);
         }
         self.poll_readbacks();
         self.timer_begin_frame(slot);
@@ -484,5 +485,52 @@ impl WgpuCommandExecutor {
             let _ = tx.send(fence_id);
         });
         CommandReply::None
+    }
+}
+
+/// How often a failing GPU is summed up in the log after the first message.
+const FAILURE_REPORT_EVERY: Duration = Duration::from_secs(10);
+
+/// Frames whose GPU work did not finish: the first is logged in full with
+/// the cause (`gpu_status`), then a count every `FAILURE_REPORT_EVERY`, so
+/// the log keeps the first error in reach instead of burying it.
+#[derive(Default)]
+pub(super) struct FailureLog {
+    count: u64,
+    unreported: u64,
+    last_report: Option<Instant>,
+}
+
+impl FailureLog {
+    pub(super) fn failed(&mut self, error: &dyn std::fmt::Display) {
+        self.count += 1;
+        self.unreported += 1;
+        let now = Instant::now();
+        if self
+            .last_report
+            .is_some_and(|t| now - t < FAILURE_REPORT_EVERY)
+        {
+            return;
+        }
+        let cause = crate::render::gpu_status::describe();
+        let cause = if cause.is_empty() {
+            "no device error was reported".to_string()
+        } else {
+            cause
+        };
+        if self.last_report.is_none() {
+            error!(
+                "GPU work is not finishing: {error}. Cause: {cause}. \
+                 Further failures are summed up every {}s.",
+                FAILURE_REPORT_EVERY.as_secs()
+            );
+        } else {
+            error!(
+                "GPU work still not finishing: {} more frames ({} in all). Cause: {cause}",
+                self.unreported, self.count
+            );
+        }
+        self.unreported = 0;
+        self.last_report = Some(now);
     }
 }

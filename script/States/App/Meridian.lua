@@ -30,6 +30,7 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public galaxyMapState table|nil
 ---@field public hudHidden boolean|nil
 ---@field public playerDead MeridianPlayerDeath|nil
+---@field public gpuLostHandled boolean|nil the lost GPU device was dealt with (saved, said)
 ---@field public pendingLoad MeridianPendingLoad|nil
 ---@field public saveSlotsMode string|nil
 ---@field public systemBanner number|nil
@@ -1298,6 +1299,7 @@ function Meridian:onStateSim(data)
     -- The overview: its list, the cursor it holds, and what it set going
     self:updateOverview(dt)
     self.simTime = (self.simTime or 0) + dt
+    self:checkGpuLost()
     -- News: market events start and end; one here re-prices the stations
     for _, m in ipairs(MarketEvents:update(self, self.simTime)) do self:notify(m.text, m.color) end
     if MarketEvents.liveChanged then

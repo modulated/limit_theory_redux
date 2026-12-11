@@ -9,6 +9,7 @@ mod cube_face;
 mod data_format;
 mod font;
 mod gpu;
+pub mod gpu_status;
 mod instance_field;
 mod lod_mesh;
 mod mesh;

@@ -31,6 +31,16 @@ function Engine.GetBits() end
 ---@return number
 function Engine:getTime() end
 
+-- Whether the GPU device was lost: nothing drawn reaches the screen
+-- any more, and only a restart brings it back.
+---@return boolean
+function Engine.GpuLost() end
+
+-- What went wrong with the GPU this run (the device lost, the first
+-- error it reported), or "" when nothing did.
+---@return string
+function Engine.GpuProblem() end
+
 ---@return string
 function Engine.GetVersion() end
 

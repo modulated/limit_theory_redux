@@ -597,6 +597,18 @@ impl Engine {
         self.init_time.get_elapsed()
     }
 
+    /// Whether the GPU device was lost: nothing drawn reaches the screen
+    /// any more, and only a restart brings it back.
+    pub fn gpu_lost() -> bool {
+        crate::render::gpu_status::is_lost()
+    }
+
+    /// What went wrong with the GPU this run (the device lost, the first
+    /// error it reported), or "" when nothing did.
+    pub fn gpu_problem() -> String {
+        crate::render::gpu_status::describe()
+    }
+
     pub fn get_version() -> &'static str {
         env!("PHX_VERSION")
     }

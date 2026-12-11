@@ -181,6 +181,9 @@ pub struct WgpuCommandExecutor {
     present: Option<frame::PresentBlit>,
     /// The last submission of the frame that used each ring slot.
     slot_done: [Option<wgpu::SubmissionIndex>; crate::render::MAX_FRAMES_IN_FLIGHT],
+    /// Frames whose GPU work failed: logged once, then summed up now and
+    /// then (a failing device fails every frame).
+    gpu_failures: frame::FailureLog,
     pacing_tx: Option<Sender<u64>>,
     pending_reads: Vec<readback::WgpuPendingRead>,
     mip_blit: tex::MipBlit,
@@ -230,12 +233,14 @@ impl WgpuCommandExecutor {
                 panic!("wgpu error (MERIDIAN_WGPU_FATAL): {error}");
             }
             error!("wgpu error: {error}");
+            crate::render::gpu_status::record_error(error.to_string());
             if matches!(error, wgpu::Error::OutOfMemory { .. }) {
                 vram::report_out_of_memory();
             }
         }));
         device.set_device_lost_callback(|reason, message| {
             error!("wgpu device lost ({reason:?}): {message}");
+            crate::render::gpu_status::record_lost(format!("{reason:?}: {message}"));
         });
         let features = device.features();
         let timer = gpu_timing::WgpuTimer::new(&device, &queue);
@@ -274,6 +279,7 @@ impl WgpuCommandExecutor {
             backbuffer: None,
             present: None,
             slot_done: Default::default(),
+            gpu_failures: frame::FailureLog::default(),
             pacing_tx: None,
             pending_reads: Vec::new(),
             mip_blit: tex::MipBlit::default(),

@@ -27,6 +27,8 @@ function Loader.defineType()
             void       Engine_Abort      ();
             int        Engine_GetBits    ();
             double     Engine_GetTime    (Engine const*);
+            bool       Engine_GpuLost    ();
+            cstr       Engine_GpuProblem ();
             cstr       Engine_GetVersion ();
             void       Engine_Exit       (Engine*);
             void       Engine_Terminate  ();
@@ -38,6 +40,8 @@ function Loader.defineType()
         Engine = {
             Abort      = libphx.Engine_Abort,
             GetBits    = libphx.Engine_GetBits,
+            GpuLost    = libphx.Engine_GpuLost,
+            GpuProblem = libphx.Engine_GpuProblem,
             GetVersion = libphx.Engine_GetVersion,
             Terminate  = libphx.Engine_Terminate,
             Update     = libphx.Engine_Update,

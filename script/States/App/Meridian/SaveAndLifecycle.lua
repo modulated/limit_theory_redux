@@ -201,6 +201,20 @@ function Meridian:autosave()
     self:saveGame("autosave", true)
 end
 
+--- The GPU device lost (a driver reset, a hang, out of memory): nothing
+--- reaches the screen again until a restart. Once, as it happens: say why,
+--- save into the autosave slot, and ask for a restart.
+function Meridian:checkGpuLost()
+    if self.gpuLostHandled or not Core.FFI.Engine.GpuLost() then return end
+    self.gpuLostHandled = true
+    local why = Core.FFI.Engine.GpuProblem()
+    Log.Error("The graphics device was lost (%s). Saving into the autosave slot; restart the game.", why)
+    if self.playerShip and not self.playerDead and not self.loading then
+        self:saveGame("autosave", true)
+    end
+    self:notify("Graphics device lost: the game was saved to the autosave slot. Please restart.", { 1.0, 0.45, 0.35 })
+end
+
 --- The pause menu's Save and Load screens.
 ---@param mode string "save" or "load"
 function Meridian:openSaveSlots(mode)
