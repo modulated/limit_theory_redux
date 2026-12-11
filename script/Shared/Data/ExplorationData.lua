@@ -74,8 +74,8 @@ function ExplorationData.salvage()
         materials = {
             scrap         = checkItem(file, "[materials].scrap", m.scrap or "Hull Scrap"),
             electronics   = checkItem(file, "[materials].electronics", m.electronics or "Salvaged Electronics"),
-            data          = checkItem(file, "[materials].data", m.data or "Data Cube"),
-            wafer         = checkItem(file, "[materials].wafer", m.wafer or "Info Wafer"),
+            data          = checkItem(file, "[materials].data", m.data or "Volatile Circuit"),
+            wafer         = checkItem(file, "[materials].wafer", m.wafer or "Encrypted Field Array"),
             relic         = checkItem(file, "[materials].relic", m.relic or "Xeno Relics"),
             black_box     = m.black_box and checkItem(file, "[materials].black_box", m.black_box) or nil,
             core_fragment = m.core_fragment and checkItem(file, "[materials].core_fragment", m.core_fragment) or nil,

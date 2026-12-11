@@ -7,7 +7,7 @@ local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 local Sfx = require("Shared.Audio.Sfx")
 
 --- Reverse Engineering & Data Decoding: converts salvaged data items
---- (Data Cube, Info Wafer, Encrypted Black Box, Xeno Relics, Ancient Core Fragment)
+--- (Volatile Circuit, Encrypted Field Array, Encrypted Flight Record, Xeno Relics, Overcharged Core Fragment)
 --- into Blueprint Copies (BPCs), rare Mk II modules, hidden site/anomaly leads,
 --- and Explorer profession XP.
 ---@class DataResearch
@@ -15,7 +15,7 @@ local DataResearch = {}
 
 DataResearch.PROGRAMS = {
     {
-        item = "Data Cube",
+        item = "Volatile Circuit",
         cost = 2,
         bpcRuns = { 1, 2 },
         rareModChance = 0.08,
@@ -24,7 +24,7 @@ DataResearch.PROGRAMS = {
         summary = "1-2 run BPC, chance of Salvage Site coordinates (+15 Explorer XP)",
     },
     {
-        item = "Info Wafer",
+        item = "Encrypted Field Array",
         cost = 2,
         bpcRuns = { 2, 3 },
         rareModChance = 0.18,
@@ -33,7 +33,7 @@ DataResearch.PROGRAMS = {
         summary = "2-3 run Factory/Drydock BPC, 18% Mk II module (+25 Explorer XP)",
     },
     {
-        item = "Encrypted Black Box",
+        item = "Encrypted Flight Record",
         cost = 1,
         bpcRuns = { 3, 4 },
         rareModChance = 0.35,
@@ -51,7 +51,7 @@ DataResearch.PROGRAMS = {
         summary = "65% rare Mk II module + high-tier BPC (+55 Explorer XP)",
     },
     {
-        item = "Ancient Core Fragment",
+        item = "Overcharged Core Fragment",
         cost = 1,
         bpcRuns = { 4, 5 },
         rareModChance = 1.00,

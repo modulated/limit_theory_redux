@@ -66,32 +66,32 @@ end
 ---@field Credit ItemDefinition
 
 ---@class ItemsData
----@field DataCube ItemDefinition
----@field InfoWafer ItemDefinition
----@field InfolyticChip ItemDefinition
+---@field VolatileCircuit ItemDefinition
+---@field EncryptedFieldArray ItemDefinition
+---@field QuantumEntangler ItemDefinition
 
 ---@class ItemsRawMaterials
----@field Iridosmine ItemDefinition
----@field Olivine ItemDefinition
+---@field Iridite ItemDefinition
+---@field Desoxene ItemDefinition
 ---@field Siderite ItemDefinition
----@field Chalcopyrite ItemDefinition
+---@field Pyrite ItemDefinition
 ---@field Bauxite ItemDefinition
----@field Beryl ItemDefinition
----@field Monazite ItemDefinition
+---@field Beronite ItemDefinition
+---@field Moralite ItemDefinition
 ---@field Chondrite ItemDefinition
 
 ---@class ItemsRefinedMaterials
 ---@field Iridium ItemDefinition
 ---@field Iron ItemDefinition
 ---@field Copper ItemDefinition
----@field Aluminum ItemDefinition
+---@field Aluminium ItemDefinition
 ---@field Silver ItemDefinition
 ---@field Gold ItemDefinition
 ---@field Platinum ItemDefinition
 ---@field Steel ItemDefinition
----@field TransparentAluminum ItemDefinition
+---@field Micronite ItemDefinition
 ---@field Glassiron ItemDefinition
----@field Plastic ItemDefinition
+---@field PolymerComposite ItemDefinition
 ---@field Thorium ItemDefinition
 ---@field Silicon ItemDefinition
 ---@field Carbon ItemDefinition
@@ -108,14 +108,14 @@ end
 
 ---@class ItemsConsumables
 ---@field Biomass ItemDefinition
----@field WaterIce ItemDefinition
----@field LiquidWater ItemDefinition
+---@field Ice ItemDefinition
+---@field Water ItemDefinition
 
 ---@class ItemsEquipment
 ---@field FamiliarCore ItemDefinition
 ---@field CogitatorCore ItemDefinition
----@field OracleEye ItemDefinition
----@field CometDrive ItemDefinition
+---@field OraclesEye ItemDefinition
+---@field CMT20Drive ItemDefinition
 ---@field RiftwingImpeller ItemDefinition
 ---@field EmberRepeater ItemDefinition
 ---@field StarboltTurret ItemDefinition
@@ -129,28 +129,28 @@ end
 ---@field AegisCell ItemDefinition
 ---@field VaultPod ItemDefinition
 ---@field WyrmfireBurner ItemDefinition
----@field WingbeatThrusters ItemDefinition
----@field MendingPulse ItemDefinition
----@field RockrenderBeam ItemDefinition
+---@field WingbeatThruster ItemDefinition
+---@field ShieldProjector ItemDefinition
+---@field MiningLaserMkI ItemDefinition
 ---@field LodestarScanner ItemDefinition
 ---@field TradewindDatalink ItemDefinition
 
 ---@class ItemsConstructs
----@field CombatDrone ItemDefinition
+---@field AssaultDrone ItemDefinition
 ---@field ImpHull ItemDefinition
 ---@field HarpyHull ItemDefinition
 ---@field GriffinHull ItemDefinition
 ---@field ManticoreHull ItemDefinition
 ---@field HydraHull ItemDefinition
 ---@field LeviathanHull ItemDefinition
----@field SpaceStationSmall ItemDefinition
+---@field StarbaseFabricator ItemDefinition
 ---@field RefineryOutpostKit ItemDefinition
 ---@field ManufacturingOutpostKit ItemDefinition
 
 ---@class ItemsWaste
 ---@field Waste ItemDefinition
 ---@field RadioactiveWaste ItemDefinition
----@field AnodeSludge ItemDefinition
+---@field AnodisedSludge ItemDefinition
 
 ---@class ItemsMiscellaneous
 ---@field EnergyCell ItemDefinition

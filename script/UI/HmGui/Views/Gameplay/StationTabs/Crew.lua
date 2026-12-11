@@ -108,14 +108,14 @@ local function drawCrew(_station, W, H)
         { actW, "ACTION", RIGHT },
     })
 
-    -- Build recruitable rows (Combat Drone at player outposts + all hireable crew)
+    -- Build recruitable rows (Assault Drone at player outposts + all hireable crew)
     local entries = {}
     if owned then
         local droneDef, hangarStock = g:droneStock()
         local drones = droneDef and hangarStock and hangarStock:count(droneDef.id) or 0
         entries[#entries + 1] = {
             isDrone = true,
-            label = "Combat Drone",
+            label = "Assault Drone",
             desc = string.format("Built, not hired (%d in this hangar). No hourly wage.", drones),
             costTop = "FROM HANGAR",
             costSub = "0 CR/hr",

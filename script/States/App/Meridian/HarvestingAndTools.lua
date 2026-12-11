@@ -401,7 +401,7 @@ end
 -- Salvaging (Modules/Exploration/Managers/SalvageSites.lua)
 ------------------------------------------------------------------------------
 
---- The Gleaner Beam on a mount (the given one, or the first), or nil.
+--- The Tractor Beam Mk I on a mount (the given one, or the first), or nil.
 ---@param mountId string|nil
 ---@return FittingDefinition|nil def, string|nil mountId
 function Meridian:salvageMount(mountId)
@@ -420,7 +420,7 @@ function Meridian:salvageMount(mountId)
     return nil
 end
 
---- How long one salvage cycle takes with this Gleaner Beam and fit.
+--- How long one salvage cycle takes with this Tractor Beam Mk I and fit.
 ---@param def FittingDefinition
 ---@return number seconds
 function Meridian:salvageCycle(def)
@@ -442,7 +442,7 @@ function Meridian:targetSalvage(entity, name)
         { 0.30, 0.92, 0.85 })
 end
 
---- Start or stop the Gleaner Beam on the given mount (action bar slot).
+--- Start or stop the Tractor Beam Mk I on the given mount (action bar slot).
 ---@param mountId string|nil
 function Meridian:toggleSalvage(mountId)
     if self.salvageJob then
@@ -484,7 +484,7 @@ function Meridian:toggleSalvage(mountId)
         { 0.30, 0.94, 0.86 })
 end
 
---- Stop the Gleaner Beam.
+--- Stop the Tractor Beam Mk I.
 ---@param why string|nil
 ---@param color table|nil
 function Meridian:stopSalvage(why, color)
@@ -493,7 +493,7 @@ function Meridian:stopSalvage(why, color)
     if why then self:notify(why, color or { 0.75, 0.8, 0.85 }) end
 end
 
---- Each frame: advance active Gleaner Beam cycle and update SalvageSites.
+--- Each frame: advance active Tractor Beam Mk I cycle and update SalvageSites.
 ---@param dt number
 function Meridian:updateSalvage(dt)
     if not self:isTravelGame() then return end

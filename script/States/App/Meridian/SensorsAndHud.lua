@@ -912,7 +912,7 @@ function Meridian:drawNavigation(dt)
         else
             local rock = self.miningTarget
             if not rock and not laser and self.miningNoLaserHint then
-                table.insert(lines, { text = "A rock, and nothing fitted to cut it: a Rockrender Beam goes on a weapon mount",
+                table.insert(lines, { text = "A rock, and nothing fitted to cut it: a Mining Laser Mk I goes on a weapon mount",
                     color = { 1.0, 0.7, 0.3 } })
             end
             if rock and laser then

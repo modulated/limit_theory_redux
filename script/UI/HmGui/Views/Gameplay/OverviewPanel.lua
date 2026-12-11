@@ -216,7 +216,7 @@ local function actionsFor(entry)
         end
     end
 
-    -- Salvage hulks: the Gleaner Beam's target
+    -- Salvage hulks: the Tractor Beam Mk I's target
     if entry.salvageHulk then
         if game:salvageMount() then
             if game.salvageJob then

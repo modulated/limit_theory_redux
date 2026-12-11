@@ -120,7 +120,7 @@ Small, constant draws that give made goods a steady buyer.
 
 | Consumer | Eats | Notes |
 |---|---|---|
-| Hull repairs (player and NPC) | Drakescale Plating, Mending Pulse | `economy.hullRepairCost` is credits only today. Draw the parts from the station's stock and price the repair off them: a station out of plating repairs dear or not at all. |
+| Hull repairs (player and NPC) | Drakescale Plating, Shield Projector | `economy.hullRepairCost` is credits only today. Draw the parts from the station's stock and price the repair off them: a station out of plating repairs dear or not at all. |
 | Docked workers (`WorkforceComponent`) | Consumables (a food or water item is still to add) | Hands cost upkeep; the `famine` event becomes a real shortage. |
 | Station power | Energy Cells, Radioactive Isotopes | A floor load per line, so a solar array's free output has a buyer at home. |
 | NPC traffic (traders, patrols) | Energy Cells as fuel | Scales with the hostility level's NPC count. |

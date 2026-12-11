@@ -1137,11 +1137,11 @@ local bestQuote
 local laser = (function()
     local data = require("Shared.Data.Toml").load("modules.toml")
     for _, module in ipairs(data.module or {}) do
-        if module.item == "Rockrender Beam" and module.tool then
+        if module.item == "Mining Laser Mk I" and module.tool then
             return { cycle = module.tool.cycle, units = module.tool.units }
         end
     end
-    fail("no Rockrender Beam with a tool in res/data/modules.toml")
+    fail("no Mining Laser Mk I with a tool in res/data/modules.toml")
 end)()
 
 --- Seconds the player's laser takes to cut `units` of an ore: the laser's
@@ -1152,7 +1152,7 @@ end
 
 --- The other way a player makes money: fill the hold out of a belt and sell
 --- it into the best bid standing anywhere in the system. Mining takes the
---- Rockrender Beam's real cycle (slower for rarer ore) and the hold is the real
+--- Mining Laser Mk I's real cycle (slower for rarer ore) and the hold is the real
 --- capacity.
 local prospector = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
@@ -1251,7 +1251,7 @@ local function sellHoldAtBest(actor)
 end
 
 -- 1. Salvager: tracks down salvage sites eligible for args.level (salvage.toml),
--- strips hulks with Gleaner Beam (5s/cycle) and cracks caches, then sells loot.
+-- strips hulks with Tractor Beam Mk I (5s/cycle) and cracks caches, then sells loot.
 local salvager = {
     hold = StockComponent(Config.game.cargo.holdCapacity),
     timer = args.trip * 1.5,

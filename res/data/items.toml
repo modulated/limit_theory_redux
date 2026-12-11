@@ -10,7 +10,7 @@
 #                   one (see the end of this file), a removed item leaves its
 #                   number unused.
 #   name            what the game shows. Code reaches an item by the plain
-#                   letters of its name ("Comet Drive" ->
+#                   letters of its name ("CMT-20 Drive" ->
 #                   ShipEngineThruster) and other data files name it as
 #                   written here, so renaming an item means renaming it there
 #                   too (the loader says where).
@@ -556,7 +556,7 @@ mass = 1550000
 price = 1075000
 
 # Outpost kits: a station's core, prefabricated, that grows the rest
-# on site. Light enough to carry in a hold (the Space Station, Small
+# on site. Light enough to carry in a hold (the Starbase Fabricator
 # is deployed from a hangar in the system instead).
 [[item]]
 id = 69
@@ -697,14 +697,14 @@ price = 1600
 
 [[item]]
 id = 87
-name = "Wingbeat Thrusters Mk II"
+name = "Wingbeat Thruster Mk II"
 group = "Equipment"
 mass = 150
 price = 2500
 
 [[item]]
 id = 88
-name = "Oracle Eye Mk II"
+name = "Oracle's Eye Mk II"
 group = "Equipment"
 mass = 80
 price = 4500
@@ -718,7 +718,7 @@ price = 4700
 
 [[item]]
 id = 90
-name = "Comet Drive Mk II"
+name = "CMT-20 Drive Mk II"
 group = "Equipment"
 mass = 600
 price = 12950
@@ -926,7 +926,7 @@ price = 6500
 
 [[item]]
 id = 116
-name = "Ehanced Shadow Hold"
+name = "Enhanced Shadow Hold"
 group = "Equipment"
 mass = 240
 price = 22000

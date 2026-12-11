@@ -18,14 +18,14 @@
 # [rarity] puts each ore in a tier, which sets how long it takes to cut
 # (Config.game.mining.rarity: a tier's time per unit, as a multiple of the
 # usual). Rarer ore pays a little more per hour of cutting, not five times
-# more: a unit of Monazite is worth five of Olivine, and takes three times as
+# more: a unit of Moralite is worth five of Desoxene, and takes three times as
 # long. An ore not listed is common.
 
 [rarity]
-common   = ["Olivine", "Bauxite", "Chondrite", "Siderite", "Water Ice", "Hydrogen", "Helium", "Nitrogen"]
-uncommon = ["Chalcopyrite", "Beryl", "Oxygen"]
-rare     = ["Monazite", "Cobaltite"]
-exotic   = ["Iridosmine", "Neutronium Ore"]
+common   = ["Desoxene", "Bauxite", "Chondrite", "Siderite", "Ice", "Hydrogen", "Helium", "Nitrogen"]
+uncommon = ["Pyrite", "Beronite", "Oxygen"]
+rare     = ["Moralite", "Cobaltite"]
+exotic   = ["Iridite", "Degenerate Matter"]
 
 # Mining laser cut-time multiplier per rarity tier (1.0 = base cycle time).
 [cut_time]
@@ -36,35 +36,35 @@ exotic   = 4.5
 
 # Security / hostility gating (0 = Peaceful, 1 = Secure, 2 = Guarded,
 # 3 = Contested, 4 = Lawless).
-#   Tier 1 (0..2): Olivine, Siderite, Bauxite, Chondrite, Chalcopyrite, Beryl, Water Ice
-#   Tier 2 (3+):   Monazite, Iridosmine, Cobaltite
-#   Tier 3 (4):    Neutronium Ore
+#   Tier 1 (0..2): Desoxene, Siderite, Bauxite, Chondrite, Pyrite, Beronite, Ice
+#   Tier 2 (3+):   Moralite, Iridite, Cobaltite
+#   Tier 3 (4):    Degenerate Matter
 [security]
-Monazite         = { min_hostility = 3 }
-Iridosmine       = { min_hostility = 3 }
+Moralite         = { min_hostility = 3 }
+Iridite       = { min_hostility = 3 }
 Cobaltite        = { min_hostility = 3 }
-"Neutronium Ore" = { min_hostility = 4 }
+"Degenerate Matter" = { min_hostility = 4 }
 
 [fallback]
 ores = [
-    { item = "Olivine", weight = 5 },
+    { item = "Desoxene", weight = 5 },
     { item = "Siderite", weight = 4 },
     { item = "Bauxite", weight = 3 },
-    { item = "Chalcopyrite", weight = 2 },
+    { item = "Pyrite", weight = 2 },
     # Carbonaceous chondrite: the commonest rock out there, and the carbon
     # feedstock the refineries want
     { item = "Chondrite", weight = 2.5 },
-    { item = "Beryl", weight = 1 },
-    { item = "Monazite", weight = 0.5 },
+    { item = "Beronite", weight = 1 },
+    { item = "Moralite", weight = 0.5 },
     { item = "Cobaltite", weight = 0.5 },
-    { item = "Iridosmine", weight = 0.3 },
-    { item = "Neutronium Ore", weight = 0.25 },
+    { item = "Iridite", weight = 0.3 },
+    { item = "Degenerate Matter", weight = 0.25 },
 ]
 
 # The small systems (one planet and its ring): the basic ores only
 [composition.basic_rocky]
 ores = [
-    { item = "Olivine", weight = 0.45 },
+    { item = "Desoxene", weight = 0.45 },
     { item = "Siderite", weight = 0.35 },
     { item = "Chondrite", weight = 0.1 },
     { item = "Bauxite", weight = 0.1 },
@@ -73,19 +73,19 @@ ores = [
 # Standard systems: a planet's rocky ring
 [composition.standard_ring_rocky]
 ores = [
-    { item = "Olivine", weight = 0.45 },
+    { item = "Desoxene", weight = 0.45 },
     { item = "Siderite", weight = 0.28 },
     { item = "Chondrite", weight = 0.12 },
     { item = "Bauxite", weight = 0.1 },
-    { item = "Beryl", weight = 0.05 },
-    { item = "Iridosmine", weight = 0.02 },
+    { item = "Beronite", weight = 0.05 },
+    { item = "Iridite", weight = 0.02 },
 ]
 
 # Standard systems: a planet's icy ring
 [composition.standard_ring_icy]
 ores = [
-    { item = "Water Ice", weight = 0.55 },
-    { item = "Olivine", weight = 0.2 },
+    { item = "Ice", weight = 0.55 },
+    { item = "Desoxene", weight = 0.2 },
     { item = "Hydrogen", weight = 0.1 },
     { item = "Chondrite", weight = 0.05 },
     { item = "Helium", weight = 0.05 },
@@ -96,10 +96,10 @@ ores = [
 # Standard systems: a rocky asteroid belt around the star
 [composition.standard_belt_rocky]
 ores = [
-    { item = "Olivine", weight = 0.5 },
+    { item = "Desoxene", weight = 0.5 },
     { item = "Siderite", weight = 0.4 },
     { item = "Chondrite", weight = 0.1 },
-    { item = "Iridosmine", weight = 0.03 },
+    { item = "Iridite", weight = 0.03 },
 ]
 
 # Standard systems: a metallic belt, close in -- the rubble of a broken
@@ -107,23 +107,23 @@ ores = [
 [composition.standard_belt_metallic]
 ores = [
     { item = "Siderite", weight = 0.36 },
-    { item = "Chalcopyrite", weight = 0.22 },
+    { item = "Pyrite", weight = 0.22 },
     { item = "Bauxite", weight = 0.14 },
-    { item = "Beryl", weight = 0.06 },
+    { item = "Beronite", weight = 0.06 },
     { item = "Cobaltite", weight = 0.08 },
-    { item = "Iridosmine", weight = 0.06 },
-    { item = "Monazite", weight = 0.05 },
-    { item = "Neutronium Ore", weight = 0.03 },
+    { item = "Iridite", weight = 0.06 },
+    { item = "Moralite", weight = 0.05 },
+    { item = "Degenerate Matter", weight = 0.03 },
 ]
 
 # Standard systems: an icy belt, out past the frost line
 [composition.standard_belt_icy]
 ores = [
-    { item = "Water Ice", weight = 0.65 },
+    { item = "Ice", weight = 0.65 },
     { item = "Hydrogen", weight = 0.15 },
     { item = "Helium", weight = 0.1 },
     { item = "Chondrite", weight = 0.05 },
-    { item = "Olivine", weight = 0.05 },
+    { item = "Desoxene", weight = 0.05 },
 ]
 
 # Moons: one deposit each (Modules/CelestialObjects/Managers/Moons.lua), its
@@ -131,7 +131,7 @@ ores = [
 # frozen gases; a rocky one the common ores.
 [composition.moon_icy]
 ores = [
-    { item = "Water Ice", weight = 0.6 },
+    { item = "Ice", weight = 0.6 },
     { item = "Nitrogen", weight = 0.15 },
     { item = "Hydrogen", weight = 0.12 },
     { item = "Oxygen", weight = 0.08 },
@@ -140,10 +140,10 @@ ores = [
 
 [composition.moon_rocky]
 ores = [
-    { item = "Olivine", weight = 0.35 },
+    { item = "Desoxene", weight = 0.35 },
     { item = "Siderite", weight = 0.25 },
     { item = "Bauxite", weight = 0.15 },
     { item = "Chondrite", weight = 0.12 },
-    { item = "Chalcopyrite", weight = 0.08 },
-    { item = "Beryl", weight = 0.05 },
+    { item = "Pyrite", weight = 0.08 },
+    { item = "Beronite", weight = 0.05 },
 ]

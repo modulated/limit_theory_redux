@@ -10,7 +10,7 @@ local HULLS = {
     { name = "Small Gunship",        shipType = Enums.ShipType.Capital, hull = 2, archetype = "small" },
     { name = "Pirate Raider",        shipType = Enums.ShipType.Capital, hull = 2, archetype = "pirate" },
     { name = "Security Corvette",    shipType = Enums.ShipType.Capital, hull = 3, archetype = "security" },
-    { name = "Combat Drone",         shipType = Enums.ShipType.Capital, hull = 1, archetype = "drone" },
+    { name = "Assault Drone",         shipType = Enums.ShipType.Capital, hull = 1, archetype = "drone" },
     { name = "Industrial Miner",     shipType = Enums.ShipType.Basic,   hull = 3, archetype = "miner" },
     { name = "Cargo Freighter",      shipType = Enums.ShipType.Basic,   hull = 4, archetype = "trader" },
     { name = "Orbital Worker Tug",   shipType = Enums.ShipType.Basic,   hull = 2, archetype = "worker" },

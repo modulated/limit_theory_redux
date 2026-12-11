@@ -272,7 +272,7 @@ local function buildTorpedoBay(hull, glow, trim, isMk2)
     end
 end
 
---- 9. Rockrender Beam Tool (industrial cutter yoke with dual emitter prongs)
+--- 9. Mining Laser Mk I Tool (industrial cutter yoke with dual emitter prongs)
 local function buildMiningTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     hull:addBeveledBox({ 0, 0.24, 0.14 }, { 0.66, 0.40, 0.72 }, 0.12, { ao = 0.90 })
@@ -286,7 +286,7 @@ local function buildMiningTool(hull, glow, trim, isMk2)
     glow:addBox({ 0.66, 0.24, 0.14 }, { 0.05, 0.14, 0.42 }, { mirror = true })
 end
 
---- 10. Gleaner Beam Tool (twin articulated extractor claws + cyan tractor core)
+--- 10. Tractor Beam Mk I Tool (twin articulated extractor claws + cyan tractor core)
 local function buildSalvageTool(hull, glow, trim, isMk2)
     addTurretBase(hull, glow, trim, 0.86, 0.68, isMk2)
     hull:addBeveledBox({ 0, 0.24, 0.16 }, { 0.64, 0.40, 0.68 }, 0.12, { ao = 0.88 })

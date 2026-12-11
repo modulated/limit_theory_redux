@@ -165,7 +165,7 @@ system; the player's own bounty on the boards, with NPC hunters.
   `SalvageSites`), unstable anomalies analysed for their stability and far
   side are in; deeper charting & jump-drive-only systems remain future work.
 - **Salvager:** wrecks, derelicts, abandoned station ruins, encrypted caches,
-  and the Gleaner Beam tool are in; an autonomous NPC salvager role and
+  and the Tractor Beam Mk I tool are in; an autonomous NPC salvager role and
   blueprint-fragment reconstruction remain future work.
 - **Smuggler:** contraband, scans at security stations, fat margins in
   lawless space (Escape Velocity, Freelancer).
@@ -193,7 +193,7 @@ system; the player's own bounty on the boards, with NPC hunters.
   include a **Flex Assembly Bay** that dynamically re-tools toward high-margin
   or `Attrition`-demanded recipes.
 - Closed crafting loops: `Bio-Synthesis Vat` (Nitrogen -> Biomass) and
-  `Helium-3 Isotope Enrichment` (Helium -> Helium-3), plus `zones.toml`
+  `Proton Condensate Isotope Enrichment` (Helium -> Proton Condensate), plus `zones.toml`
   harvested gases/exotics verified in `tools/data-check.lua`.
 - Reactive NPC behavior: lawful haulers & miners broadcast distress calls that
   pull nearby Security/Mercenary interceptors; miners prioritize high-demand ores

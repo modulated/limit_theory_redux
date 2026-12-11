@@ -367,9 +367,9 @@ end
 local HARVEST_POOL_BY_TIER = {
     [0] = { "Hull Scrap", "Nitrogen", "Helium" },
     [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
-    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Info Wafer" },
-    [3] = { "Salvaged Electronics", "Info Wafer", "Helium-3", "Xenon Gas", "Radioactive Isotopes" },
-    [4] = { "Salvaged Electronics", "Helium-3", "Xenon Gas", "Fullerene Vapor", "Zero-Point Condensate" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Encrypted Field Array" },
+    [3] = { "Salvaged Electronics", "Encrypted Field Array", "Proton Condensate", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Proton Condensate", "Xenon Gas", "Fullerene Vapor", "Higgs Condensate" },
 }
 
 --- Pick a deterministic tier-appropriate ore for offscreen miner catch-up.

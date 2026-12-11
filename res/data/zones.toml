@@ -9,7 +9,7 @@
 #   4 = Lawless    (null-sec)
 #
 # Use `min_hostility` / `max_hostility` on each gas or radiation type to gate
-# exotic resources (like Helium-3 and Pulsar Flux) to more dangerous space.
+# exotic resources (like Proton Condensate and Neutron Flux) to more dangerous space.
 
 [settings]
 detect_range   = 10000000   # ~0.67 AU base sensor signature range
@@ -42,14 +42,14 @@ min_hostility = 0
 [[gas.types]]
 name          = "Volatiles Cloud"
 item          = "Oxygen"
-secondary     = "Helium-3"
+secondary     = "Proton Condensate"
 color         = [0.95, 0.72, 0.40]
 weight        = 0.18
 min_hostility = 1
 
 [[gas.types]]
-name          = "Helium-3 Pocket"
-item          = "Helium-3"
+name          = "Proton Condensate Pocket"
+item          = "Proton Condensate"
 secondary     = "Helium"
 color         = [0.40, 0.96, 0.75]
 weight        = 0.26
@@ -58,7 +58,7 @@ min_hostility = 3
 [[gas.types]]
 name          = "Xenon Cloud"
 item          = "Xenon Gas"
-secondary     = "Helium-3"
+secondary     = "Proton Condensate"
 color         = [0.30, 0.85, 0.98]
 weight        = 0.22
 min_hostility = 3
@@ -90,7 +90,7 @@ min_hostility = 1
 
 [[radiation.types]]
 name          = "Pulsar Micro-Jet"
-item          = "Pulsar Flux"
+item          = "Neutron Flux"
 secondary     = "Radioactive Isotopes"
 color         = [0.72, 0.42, 1.00]
 weight        = 0.40
@@ -98,8 +98,8 @@ min_hostility = 3
 
 [[radiation.types]]
 name          = "Magnetar Conduit"
-item          = "Zero-Point Condensate"
-secondary     = "Pulsar Flux"
+item          = "Higgs Condensate"
+secondary     = "Neutron Flux"
 color         = [0.55, 0.85, 1.00]
 weight        = 0.30
 min_hostility = 4

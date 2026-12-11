@@ -525,7 +525,7 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandStock = { 10, 40 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
-        fittings       = { "Shadow Hold", "Shadow Hold, Deep" },
+        fittings       = { "Shadow Hold", "Enhanced Shadow Hold" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
         -- (analysed) within `analyseRange` gives itself away if it is the
@@ -603,7 +603,7 @@ Config.game = {
         losses = {
             security = {
                 { "Steel", 40 }, { "Drakescale Plating", 2 }, { "Ember Repeater", 2 },
-                { "Aegis Cell", 1 }, { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
+                { "Aegis Cell", 1 }, { "Wingbeat Thruster", 1 }, { "Cogitator Core", 1 },
             },
             mercenary = {
                 { "Steel", 20 }, { "Drakescale Plating", 1 }, { "Ember Repeater", 1 },
@@ -611,17 +611,17 @@ Config.game = {
             },
             trader = {
                 { "Steel", 60 }, { "Drakescale Plating", 1 }, { "Vault Pod", 2 },
-                { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
+                { "Wingbeat Thruster", 1 }, { "Cogitator Core", 1 },
             },
             blockadeRunner = {
                 { "Steel", 55 }, { "Drakescale Plating", 2 }, { "Aegis Cell", 2 },
-                { "Wyrmfire Burner", 1 }, { "Vault Pod", 2 }, { "Wingbeat Thrusters", 2 },
+                { "Wyrmfire Burner", 1 }, { "Vault Pod", 2 }, { "Wingbeat Thruster", 2 },
             },
             miner = {
-                { "Steel", 40 }, { "Rockrender Beam", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
+                { "Steel", 40 }, { "Mining Laser Mk I", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
             worker = {
-                { "Steel", 20 }, { "Wingbeat Thrusters", 1 }, { "Cogitator Core", 1 },
+                { "Steel", 20 }, { "Wingbeat Thruster", 1 }, { "Cogitator Core", 1 },
             },
             -- The pirates' (at a hideout): lighter, cheaper ships
             pirate = {
@@ -631,10 +631,10 @@ Config.game = {
                 { "Steel", 8 }, { "Ember Repeater", 1 },
             },
             pirateMerchant = {
-                { "Steel", 30 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
+                { "Steel", 30 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
             pirateMiner = {
-                { "Steel", 35 }, { "Rockrender Beam", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thrusters", 1 },
+                { "Steel", 35 }, { "Mining Laser Mk I", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
         },
     },
@@ -785,7 +785,7 @@ Config.game = {
         -- on (Modules/Constructs/Managers/PlayerFleet.lua).
         startingModules = { "Aegis Cell" },
         -- ...and on its mounts (the mining laser is a tool on a mount)
-        startingWeapons = { "Rockrender Beam" },
+        startingWeapons = { "Mining Laser Mk I" },
     },
 
     -- The player's own industry (Modules/Economy/Managers/PlayerFactories.lua):
@@ -853,7 +853,7 @@ Config.game = {
                 description = "Builds parts, modules, weapons, hulls and power: four lines of its own.",
             },
             trading = {
-                name = "Trading Post", kit = "SpaceStationSmall",
+                name = "Trading Post", kit = "StarbaseFabricator",
                 classes = {}, lines = 0,
                 description = "A market and storage, and nothing else to run.",
             },
@@ -1118,7 +1118,7 @@ Config.game = {
 
     -- The ships that work for the player (Modules/Economy/Managers/
     -- PlayerForces.lua): combat drones, built (res/data/recipes.toml: the
-    -- Combat Drone Drydock) and launched from an outpost's hangar, and
+    -- Assault Drone Drydock) and launched from an outpost's hangar, and
     -- mercenaries hired at an outpost. Each guards its home outpost or
     -- patrols all of the player's outposts in the system (the Forces tab).
     -- They fly as npc.roles.drone and npc.roles.hiredMercenary.
@@ -1128,7 +1128,7 @@ Config.game = {
         guardRadius       = 3.0,   -- how far around its base a guard flies
         wageInterval      = 60,    -- seconds of game time between paydays
         offlineCatchUpMax = 3600,  -- max offscreen seconds credited per catch-up pass
-        drone = { item = "Combat Drone", role = "drone", label = "Combat Drone" },
+        drone = { item = "Assault Drone", role = "drone", label = "Assault Drone" },
         mercenary = {
             role = "hiredMercenary",
             label = "Mercenary Escort",

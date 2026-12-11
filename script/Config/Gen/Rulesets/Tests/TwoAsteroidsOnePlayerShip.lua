@@ -66,7 +66,7 @@ local Ruleset = {
                 type = "Asteroid",
                 position = Position(10000, -5000, 0),
                 components = {
-                    ItemComponent = Items.RawMaterials.Olivine,
+                    ItemComponent = Items.RawMaterials.Desoxene,
                     QuantityComponent = 50000
                 }
             },

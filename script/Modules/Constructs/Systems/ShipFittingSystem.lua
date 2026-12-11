@@ -132,8 +132,8 @@ function ShipFittingSystem:apply(ship)
     end
 
     -- The guns & mounted tools: each mount's turret resolves whatever is fitted
-    -- and swaps its 3D turret model to match (including tools like Rockrender Beam,
-    -- Gleaner Beam, Nebula Siphon, Sunwell Collector).
+    -- and swaps its 3D turret model to match (including tools like Mining Laser Mk I,
+    -- Tractor Beam Mk I, Nebula Siphon, Sunwell Collector).
     local canRender = rawget(_G, "Mesh") ~= nil
     local RenderComp = canRender and require("Modules.Rendering.Components").Render or nil
     local WeaponRegistry = canRender and require("Shared.Registries.WeaponRegistry") or nil

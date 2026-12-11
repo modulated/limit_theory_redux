@@ -49,7 +49,7 @@ name = "Fusion Reactor"
 class = "Powerplant"
 duration = 40
 inputs = [
-    { item = "Liquid Water", count = 572 },
+    { item = "Water", count = 572 },
 ]
 outputs = [
     { item = "Energy Cell", count = 1000 },
@@ -75,10 +75,10 @@ class = "Refinery"
 duration = 6
 inputs = [
     { item = "Energy Cell", count = 3 },
-    { item = "Water Ice", count = 15 },
+    { item = "Ice", count = 15 },
 ]
 outputs = [
-    { item = "Liquid Water", count = 20 },
+    { item = "Water", count = 20 },
 ]
 
 [[recipe]]
@@ -88,7 +88,7 @@ class = "Refinery"
 duration = 12
 inputs = [
     { item = "Energy Cell", count = 1 },
-    { item = "Olivine", count = 2 },
+    { item = "Desoxene", count = 2 },
 ]
 outputs = [
     { item = "Silicon", count = 1 },
@@ -116,7 +116,7 @@ class = "Refinery"
 duration = 22
 inputs = [
     { item = "Energy Cell", count = 1 },
-    { item = "Beryl", count = 1 },
+    { item = "Beronite", count = 1 },
 ]
 outputs = [
     { item = "Beryllium", count = 1 },
@@ -125,7 +125,7 @@ outputs = [
 
 [[recipe]]
 id = 9
-name = "Aluminum Refinery"
+name = "Aluminium Refinery"
 class = "Refinery"
 duration = 15
 inputs = [
@@ -133,7 +133,7 @@ inputs = [
     { item = "Bauxite", count = 1 },
 ]
 outputs = [
-    { item = "Aluminum", count = 1 },
+    { item = "Aluminium", count = 1 },
     { item = "Waste", count = 5 },
 ]
 
@@ -158,11 +158,11 @@ class = "Refinery"
 duration = 16
 inputs = [
     { item = "Energy Cell", count = 2 },
-    { item = "Chalcopyrite", count = 3 },
+    { item = "Pyrite", count = 3 },
 ]
 outputs = [
     { item = "Copper", count = 2 },
-    { item = "Anode Sludge", count = 1 },
+    { item = "Anodised Sludge", count = 1 },
     { item = "Waste", count = 7 },
 ]
 
@@ -173,7 +173,7 @@ class = "Refinery"
 duration = 20
 inputs = [
     { item = "Energy Cell", count = 2 },
-    { item = "Monazite", count = 2 },
+    { item = "Moralite", count = 2 },
 ]
 outputs = [
     { item = "Thorium", count = 1 },
@@ -202,7 +202,7 @@ class = "Factory"
 duration = 5
 inputs = [
     { item = "Energy Cell", count = 1 },
-    { item = "Liquid Water", count = 1 },
+    { item = "Water", count = 1 },
 ]
 outputs = [
     { item = "Hydrogen", count = 2 },
@@ -231,7 +231,7 @@ class = "Factory"
 duration = 18
 inputs = [
     { item = "Energy Cell", count = 4 },
-    { item = "Anode Sludge", count = 3 },
+    { item = "Anodised Sludge", count = 3 },
 ]
 outputs = [
     { item = "Silver", count = 1 },
@@ -245,7 +245,7 @@ class = "Factory"
 duration = 21
 inputs = [
     { item = "Energy Cell", count = 5 },
-    { item = "Anode Sludge", count = 4 },
+    { item = "Anodised Sludge", count = 4 },
 ]
 outputs = [
     { item = "Gold", count = 1 },
@@ -259,7 +259,7 @@ class = "Factory"
 duration = 25
 inputs = [
     { item = "Energy Cell", count = 7 },
-    { item = "Anode Sludge", count = 5 },
+    { item = "Anodised Sludge", count = 5 },
 ]
 outputs = [
     { item = "Platinum", count = 1 },
@@ -291,38 +291,38 @@ inputs = [
     { item = "Hydrocarbons", count = 1 },
 ]
 outputs = [
-    { item = "Plastic", count = 1 },
+    { item = "Polymer Composite", count = 1 },
     { item = "Waste", count = 8 },
 ]
 
 [[recipe]]
 id = 21
-name = "Infolytic Chip Factory"
+name = "Quantum Entangler Factory"
 class = "Factory"
 duration = 11
 inputs = [
     { item = "Energy Cell", count = 1 },
-    { item = "Plastic", count = 1 },
+    { item = "Polymer Composite", count = 1 },
     { item = "Gold", count = 1 },
     { item = "Silicon", count = 1 },
 ]
 outputs = [
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
     { item = "Waste", count = 2 },
 ]
 
 [[recipe]]
 id = 22
-name = "Transparent Aluminum Factory"
+name = "Micronite Factory"
 class = "Factory"
 duration = 13
 inputs = [
     { item = "Energy Cell", count = 1 },
     { item = "Silicon", count = 1 },
-    { item = "Aluminum", count = 1 },
+    { item = "Aluminium", count = 1 },
 ]
 outputs = [
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Waste", count = 3 },
 ]
 
@@ -344,18 +344,18 @@ outputs = [
 
 [[recipe]]
 id = 24
-name = "Oracle Eye Factory"
+name = "Oracle's Eye Factory"
 class = "Factory"
 duration = 450
 inputs = [
     { item = "Energy Cell", count = 2 },
     { item = "Glassiron", count = 3 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
-    { item = "Oracle Eye", count = 1 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
@@ -367,10 +367,10 @@ duration = 360
 inputs = [
     { item = "Energy Cell", count = 2 },
     { item = "Glassiron", count = 2 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
     { item = "Silicon", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Cogitator Core", count = 1 },
@@ -379,19 +379,19 @@ outputs = [
 
 [[recipe]]
 id = 26
-name = "Comet Drive Factory"
+name = "CMT-20 Drive Factory"
 class = "Factory"
 duration = 900
 inputs = [
     { item = "Energy Cell", count = 2 },
     { item = "Glassiron", count = 12 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
     { item = "Thorium", count = 2 },
 ]
 outputs = [
-    { item = "Comet Drive", count = 1 },
+    { item = "CMT-20 Drive", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
@@ -403,9 +403,9 @@ duration = 790
 inputs = [
     { item = "Energy Cell", count = 2 },
     { item = "Glassiron", count = 3 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Ember Repeater", count = 1 },
@@ -420,15 +420,15 @@ duration = 1800
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 21 },
-    { item = "Transparent Aluminum", count = 3 },
+    { item = "Micronite", count = 3 },
     { item = "Steel", count = 5 },
     { item = "Gold", count = 1 },
     { item = "Platinum", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
     { item = "Thorium", count = 1 },
-    { item = "Oracle Eye", count = 1 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Cogitator Core", count = 1 },
-    { item = "Comet Drive", count = 1 },
+    { item = "CMT-20 Drive", count = 1 },
 ]
 outputs = [
     { item = "Imp Hull", count = 1 },
@@ -443,17 +443,17 @@ duration = 14400
 inputs = [
     { item = "Energy Cell", count = 716 },
     { item = "Glassiron", count = 2046 },
-    { item = "Transparent Aluminum", count = 369 },
+    { item = "Micronite", count = 369 },
     { item = "Steel", count = 809 },
     { item = "Gold", count = 116 },
     { item = "Platinum", count = 19 },
-    { item = "Infolytic Chip", count = 18 },
-    { item = "Oracle Eye", count = 1 },
+    { item = "Quantum Entangler", count = 18 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Cogitator Core", count = 1 },
     { item = "Thorium", count = 1 },
 ]
 outputs = [
-    { item = "Space Station, Small", count = 1 },
+    { item = "Starbase Fabricator", count = 1 },
     { item = "Waste", count = 9750 },
 ]
 
@@ -466,7 +466,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
     { item = "Glassiron", count = 1 },
     { item = "Steel", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
     { item = "Aegis Cell", count = 1 },
@@ -495,7 +495,7 @@ class = "Factory"
 duration = 360
 inputs = [
     { item = "Energy Cell", count = 2 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
 ]
 outputs = [
@@ -511,13 +511,13 @@ duration = 480
 inputs = [
     { item = "Energy Cell", count = 2 },
     { item = "Glassiron", count = 1 },
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Steel", count = 2 },
     { item = "Silicon", count = 1 },
-    { item = "Plastic", count = 1 },
+    { item = "Polymer Composite", count = 1 },
 ]
 outputs = [
-    { item = "Wingbeat Thrusters", count = 1 },
+    { item = "Wingbeat Thruster", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
@@ -531,7 +531,7 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Gold", count = 1 },
     { item = "Silicon", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
     { item = "Ward Surge", count = 1 },
@@ -547,7 +547,7 @@ inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Plastic", count = 2 },
+    { item = "Polymer Composite", count = 2 },
     { item = "Thorium", count = 1 },
 ]
 outputs = [
@@ -557,7 +557,7 @@ outputs = [
 
 [[recipe]]
 id = 36
-name = "Mending Pulse Factory"
+name = "Shield Projector Factory"
 class = "Factory"
 duration = 720
 inputs = [
@@ -565,27 +565,27 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Steel", count = 1 },
     { item = "Gold", count = 1 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
-    { item = "Mending Pulse", count = 1 },
+    { item = "Shield Projector", count = 1 },
     { item = "Waste", count = 55 },
 ]
 
 [[recipe]]
 id = 37
-name = "Rockrender Beam Factory"
+name = "Mining Laser Mk I Factory"
 class = "Factory"
 duration = 540
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 1 },
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Silicon", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
-    { item = "Rockrender Beam", count = 1 },
+    { item = "Mining Laser Mk I", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
@@ -596,9 +596,9 @@ class = "Factory"
 duration = 600
 inputs = [
     { item = "Energy Cell", count = 3 },
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Silicon", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Lodestar Scanner", count = 1 },
@@ -613,10 +613,10 @@ duration = 850
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 2 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
     { item = "Silicon", count = 1 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Starbolt Turret", count = 1 },
@@ -633,9 +633,9 @@ inputs = [
     { item = "Glassiron", count = 2 },
     { item = "Steel", count = 4 },
     { item = "Silicon", count = 2 },
-    { item = "Plastic", count = 2 },
+    { item = "Polymer Composite", count = 2 },
     { item = "Copper", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
     { item = "Hornet Launcher", count = 1 },
@@ -653,7 +653,7 @@ inputs = [
     { item = "Steel", count = 10 },
     { item = "Platinum", count = 1 },
     { item = "Thorium", count = 2 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Thunderhead Cannon", count = 1 },
@@ -668,11 +668,11 @@ duration = 2700
 inputs = [
     { item = "Energy Cell", count = 20 },
     { item = "Glassiron", count = 10 },
-    { item = "Transparent Aluminum", count = 8 },
+    { item = "Micronite", count = 8 },
     { item = "Gold", count = 4 },
     { item = "Platinum", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Infolytic Chip", count = 6 },
+    { item = "Quantum Entangler", count = 6 },
 ]
 outputs = [
     { item = "Sunspear Array", count = 1 },
@@ -687,15 +687,15 @@ duration = 4200
 inputs = [
     { item = "Energy Cell", count = 6 },
     { item = "Glassiron", count = 27 },
-    { item = "Transparent Aluminum", count = 4 },
+    { item = "Micronite", count = 4 },
     { item = "Steel", count = 7 },
     { item = "Gold", count = 1 },
     { item = "Platinum", count = 1 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Oracle Eye", count = 1 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Cogitator Core", count = 1 },
-    { item = "Comet Drive", count = 1 },
+    { item = "CMT-20 Drive", count = 1 },
 ]
 outputs = [
     { item = "Harpy Hull", count = 1 },
@@ -710,15 +710,15 @@ duration = 9000
 inputs = [
     { item = "Energy Cell", count = 14 },
     { item = "Glassiron", count = 60 },
-    { item = "Transparent Aluminum", count = 10 },
+    { item = "Micronite", count = 10 },
     { item = "Steel", count = 18 },
     { item = "Gold", count = 2 },
     { item = "Platinum", count = 2 },
-    { item = "Infolytic Chip", count = 4 },
+    { item = "Quantum Entangler", count = 4 },
     { item = "Thorium", count = 3 },
-    { item = "Oracle Eye", count = 1 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Cogitator Core", count = 2 },
-    { item = "Comet Drive", count = 3 },
+    { item = "CMT-20 Drive", count = 3 },
 ]
 outputs = [
     { item = "Griffin Hull", count = 1 },
@@ -733,15 +733,15 @@ duration = 14400
 inputs = [
     { item = "Energy Cell", count = 22 },
     { item = "Glassiron", count = 90 },
-    { item = "Transparent Aluminum", count = 16 },
+    { item = "Micronite", count = 16 },
     { item = "Steel", count = 28 },
     { item = "Gold", count = 3 },
     { item = "Platinum", count = 3 },
-    { item = "Infolytic Chip", count = 6 },
+    { item = "Quantum Entangler", count = 6 },
     { item = "Thorium", count = 5 },
-    { item = "Oracle Eye", count = 2 },
+    { item = "Oracle's Eye", count = 2 },
     { item = "Cogitator Core", count = 2 },
-    { item = "Comet Drive", count = 4 },
+    { item = "CMT-20 Drive", count = 4 },
 ]
 outputs = [
     { item = "Manticore Hull", count = 1 },
@@ -755,10 +755,10 @@ class = "Factory"
 duration = 660
 inputs = [
     { item = "Energy Cell", count = 4 },
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Gold", count = 2 },
     { item = "Silicon", count = 2 },
-    { item = "Infolytic Chip", count = 3 },
+    { item = "Quantum Entangler", count = 3 },
 ]
 outputs = [
     { item = "Tradewind Datalink", count = 1 },
@@ -773,7 +773,7 @@ duration = 1100
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 4 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Steel", count = 6 },
     { item = "Thorium", count = 1 },
 ]
@@ -790,10 +790,10 @@ duration = 7200
 inputs = [
     { item = "Energy Cell", count = 500 },
     { item = "Glassiron", count = 400 },
-    { item = "Transparent Aluminum", count = 300 },
+    { item = "Micronite", count = 300 },
     { item = "Steel", count = 600 },
     { item = "Thorium", count = 80 },
-    { item = "Oracle Eye", count = 5 },
+    { item = "Oracle's Eye", count = 5 },
     { item = "Cogitator Core", count = 10 },
 ]
 outputs = [
@@ -809,11 +809,11 @@ duration = 9000
 inputs = [
     { item = "Energy Cell", count = 300 },
     { item = "Glassiron", count = 600 },
-    { item = "Transparent Aluminum", count = 400 },
+    { item = "Micronite", count = 400 },
     { item = "Steel", count = 900 },
     { item = "Thorium", count = 100 },
-    { item = "Infolytic Chip", count = 20 },
-    { item = "Oracle Eye", count = 8 },
+    { item = "Quantum Entangler", count = 20 },
+    { item = "Oracle's Eye", count = 8 },
     { item = "Cogitator Core", count = 15 },
 ]
 outputs = [
@@ -828,12 +828,12 @@ name = "Iridium Refinery"
 class = "Refinery"
 duration = 60
 inputs = [
-    { item = "Iridosmine", count = 10 },
+    { item = "Iridite", count = 10 },
     { item = "Energy Cell", count = 20 },
 ]
 outputs = [
     { item = "Iridium", count = 3 },
-    { item = "Anode Sludge", count = 4 },
+    { item = "Anodised Sludge", count = 4 },
 ]
 
 [[recipe]]
@@ -842,7 +842,7 @@ name = "Familiar Core Factory"
 class = "Factory"
 duration = 900
 inputs = [
-    { item = "Infolytic Chip", count = 4 },
+    { item = "Quantum Entangler", count = 4 },
     { item = "Iridium", count = 4 },
     { item = "Radioactive Isotopes", count = 2 },
     { item = "Cogitator Core", count = 1 },
@@ -855,7 +855,7 @@ outputs = [
 
 [[recipe]]
 id = 52
-name = "Combat Drone Drydock"
+name = "Assault Drone Drydock"
 class = "Drydock"
 duration = 3600
 inputs = [
@@ -863,11 +863,11 @@ inputs = [
     { item = "Iridium", count = 10 },
     { item = "Steel", count = 60 },
     { item = "Ember Repeater", count = 1 },
-    { item = "Oracle Eye", count = 1 },
+    { item = "Oracle's Eye", count = 1 },
     { item = "Energy Cell", count = 200 },
 ]
 outputs = [
-    { item = "Combat Drone", count = 1 },
+    { item = "Assault Drone", count = 1 },
     { item = "Waste", count = 30 },
 ]
 
@@ -884,7 +884,7 @@ inputs = [
 ]
 outputs = [
     { item = "Iron", count = 5 },
-    { item = "Aluminum", count = 3 },
+    { item = "Aluminium", count = 3 },
     { item = "Copper", count = 1 },
     { item = "Waste", count = 4 },
 ]
@@ -912,8 +912,8 @@ name = "Farseer Array Factory"
 class = "Factory"
 duration = 420
 inputs = [
-    { item = "Oracle Eye", count = 1 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Oracle's Eye", count = 1 },
+    { item = "Quantum Entangler", count = 2 },
     { item = "Copper", count = 6 },
     { item = "Energy Cell", count = 30 },
 ]
@@ -928,7 +928,7 @@ name = "Huntsman Triangulator Factory"
 class = "Factory"
 duration = 360
 inputs = [
-    { item = "Infolytic Chip", count = 4 },
+    { item = "Quantum Entangler", count = 4 },
     { item = "Silicon", count = 8 },
     { item = "Gold", count = 2 },
     { item = "Energy Cell", count = 30 },
@@ -946,15 +946,15 @@ duration = 21600
 inputs = [
     { item = "Energy Cell", count = 40 },
     { item = "Glassiron", count = 180 },
-    { item = "Transparent Aluminum", count = 32 },
+    { item = "Micronite", count = 32 },
     { item = "Steel", count = 70 },
     { item = "Gold", count = 6 },
     { item = "Platinum", count = 6 },
-    { item = "Infolytic Chip", count = 12 },
+    { item = "Quantum Entangler", count = 12 },
     { item = "Thorium", count = 10 },
-    { item = "Oracle Eye", count = 3 },
+    { item = "Oracle's Eye", count = 3 },
     { item = "Cogitator Core", count = 3 },
-    { item = "Comet Drive", count = 6 },
+    { item = "CMT-20 Drive", count = 6 },
 ]
 outputs = [
     { item = "Hydra Hull", count = 1 },
@@ -969,14 +969,14 @@ duration = 43200
 inputs = [
     { item = "Energy Cell", count = 90 },
     { item = "Glassiron", count = 420 },
-    { item = "Transparent Aluminum", count = 80 },
+    { item = "Micronite", count = 80 },
     { item = "Steel", count = 180 },
     { item = "Gold", count = 14 },
     { item = "Platinum", count = 14 },
     { item = "Iridium", count = 20 },
-    { item = "Infolytic Chip", count = 30 },
+    { item = "Quantum Entangler", count = 30 },
     { item = "Thorium", count = 24 },
-    { item = "Oracle Eye", count = 6 },
+    { item = "Oracle's Eye", count = 6 },
     { item = "Cogitator Core", count = 6 },
     { item = "Riftwing Impeller", count = 6 },
 ]
@@ -995,8 +995,8 @@ inputs = [
     { item = "Platinum", count = 20 },
     { item = "Thorium", count = 30 },
     { item = "Radioactive Isotopes", count = 60 },
-    { item = "Infolytic Chip", count = 40 },
-    { item = "Transparent Aluminum", count = 30 },
+    { item = "Quantum Entangler", count = 40 },
+    { item = "Micronite", count = 30 },
     { item = "Familiar Core", count = 2 },
     { item = "Cogitator Core", count = 4 },
 ]
@@ -1007,18 +1007,18 @@ outputs = [
 
 [[recipe]]
 id = 60
-name = "Gleaner Beam Factory"
+name = "Tractor Beam Mk I Factory"
 class = "Factory"
 duration = 540
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 1 },
-    { item = "Transparent Aluminum", count = 1 },
+    { item = "Micronite", count = 1 },
     { item = "Silicon", count = 2 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
-    { item = "Gleaner Beam", count = 1 },
+    { item = "Tractor Beam Mk I", count = 1 },
     { item = "Waste", count = 45 },
 ]
 
@@ -1030,9 +1030,9 @@ duration = 560
 inputs = [
     { item = "Energy Cell", count = 4 },
     { item = "Glassiron", count = 2 },
-    { item = "Aluminum", count = 4 },
+    { item = "Aluminium", count = 4 },
     { item = "Silicon", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
     { item = "Nebula Siphon", count = 1 },
@@ -1046,10 +1046,10 @@ class = "Factory"
 duration = 640
 inputs = [
     { item = "Energy Cell", count = 5 },
-    { item = "Transparent Aluminum", count = 2 },
+    { item = "Micronite", count = 2 },
     { item = "Gold", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Sunwell Collector", count = 1 },
@@ -1058,11 +1058,11 @@ outputs = [
 
 [[recipe]]
 id = 63
-name = "Helium-3 Fusion Cell"
+name = "Proton Condensate Fusion Cell"
 class = "Refinery"
 duration = 300
 inputs = [
-    { item = "Helium-3", count = 2 },
+    { item = "Proton Condensate", count = 2 },
     { item = "Carbon", count = 2 },
 ]
 outputs = [
@@ -1076,7 +1076,7 @@ name = "Pulsar Isotope Synthesis"
 class = "Refinery"
 duration = 420
 inputs = [
-    { item = "Pulsar Flux", count = 2 },
+    { item = "Neutron Flux", count = 2 },
     { item = "Thorium", count = 1 },
 ]
 outputs = [
@@ -1104,7 +1104,7 @@ name = "Neutronium Hull Forging"
 class = "Refinery"
 duration = 540
 inputs = [
-    { item = "Neutronium Ore", count = 2 },
+    { item = "Degenerate Matter", count = 2 },
     { item = "Iridium", count = 1 },
 ]
 outputs = [
@@ -1134,7 +1134,7 @@ duration = 600
 inputs = [
     { item = "Fullerene Vapor", count = 2 },
     { item = "Platinum", count = 1 },
-    { item = "Infolytic Chip", count = 1 },
+    { item = "Quantum Entangler", count = 1 },
 ]
 outputs = [
     { item = "Aegis Cell", count = 1 },
@@ -1147,7 +1147,7 @@ name = "Zero-Point Core Refining"
 class = "Refinery"
 duration = 480
 inputs = [
-    { item = "Zero-Point Condensate", count = 1 },
+    { item = "Higgs Condensate", count = 1 },
     { item = "Thorium", count = 2 },
 ]
 outputs = [
@@ -1163,8 +1163,8 @@ duration = 720
 inputs = [
     { item = "Energy Cell", count = 5 },
     { item = "Steel", count = 4 },
-    { item = "Aluminum", count = 3 },
-    { item = "Infolytic Chip", count = 2 },
+    { item = "Aluminium", count = 3 },
+    { item = "Quantum Entangler", count = 2 },
 ]
 outputs = [
     { item = "Wasp Swarm Pod", count = 1 },
@@ -1181,7 +1181,7 @@ inputs = [
     { item = "Glassiron", count = 8 },
     { item = "Steel", count = 10 },
     { item = "Thorium", count = 2 },
-    { item = "Infolytic Chip", count = 4 },
+    { item = "Quantum Entangler", count = 4 },
 ]
 outputs = [
     { item = "Kraken Torpedo Bay", count = 1 },
@@ -1205,7 +1205,7 @@ outputs = [
 
 [[recipe]]
 id = 73
-name = "Helium-3 Isotope Enrichment"
+name = "Proton Condensate Isotope Enrichment"
 class = "Refinery"
 duration = 240
 inputs = [
@@ -1213,7 +1213,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
 ]
 outputs = [
-    { item = "Helium-3", count = 1 },
+    { item = "Proton Condensate", count = 1 },
     { item = "Waste", count = 10 },
 ]
 
