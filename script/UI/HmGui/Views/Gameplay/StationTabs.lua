@@ -20,7 +20,7 @@ local StationTabs = {
     crew      = require("UI.HmGui.Views.Gameplay.StationTabs.Crew"),
     nearby    = require("UI.HmGui.Views.Gameplay.StationTabs.Nearby"),
     career    = require("UI.HmGui.Views.Gameplay.StationTabs.Career"),
-    armoury   = require("UI.HmGui.Views.Gameplay.StationTabs.Armoury"),
+    factions  = require("UI.HmGui.Views.Gameplay.StationTabs.Factions"),
 }
 
 ------------------------------------------------------------------------------

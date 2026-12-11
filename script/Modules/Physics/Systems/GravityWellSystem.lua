@@ -392,43 +392,36 @@ function GravityWellSystem:openSpaceAhead(pos, dir, reach)
 end
 
 --- A drive multiplier, short: 850x, 15k x, 2.5M x.
----@param m number
----@return string
-local function shortMult(m)
-    if m >= 1e6 then return string.format("%.3gMx", m / 1e6) end
-    if m >= 1e3 then return string.format("%.3gkx", m / 1e3) end
-    return string.format("%.0fx", m)
-end
+---@class GravityWellReadout
+---@field name string the body whose well it is
+---@field depth number 0..1, how deep the ship is
+---@field deep boolean deep enough to be interdicted
+---@field interdictDepth number the depth interdiction starts at (0..1)
+---@field cap number the travel drive's top multiplier here
+---@field charge number how many times longer the drive takes to charge here
+---@field hold boolean holding position against the pull
+---@field ahead number|nil distance to open space straight ahead (game units)
 
---- The well line on the HUD for the player's ship: where it is, how deep,
---- what the drive can do here, and how far ahead open space is. Nil out
---- of every well.
+--- The well the player's ship is in, for the flight HUD's depth arc. Nil
+--- out of every well.
 ---@param shipEntity Entity
----@return string|nil text
----@return number[]|nil color
-function GravityWellSystem:statusLine(shipEntity)
+---@return GravityWellReadout|nil
+function GravityWellSystem:readout(shipEntity)
     local zone = self.deepZone
     if not zone or self.depth < 0.01 or not shipEntity or not shipEntity:isValid() then return nil end
     local rb = shipEntity:get(PhysicsComponents.RigidBody):getRigidBody()
     local pos = rb:getPos()
-    local cfg = Config.game.gravityWells
-    local parts = {
-        string.format("%s's well  %d%%", zone.parentName or "A", math.floor(self.depth * 100 + 0.5)),
-        string.format("drive %s, charge %.1fx", shortMult(self:driveLimitAt(pos)),
-            self:chargeTimeAt(pos) / Config.game.travelDrive.chargeRequired),
+    local minDepth = Config.game.gravityWells.interdiction.minDepth
+    return {
+        name = zone.parentName or "A body",
+        depth = self.depth,
+        deep = self.depth >= minDepth,
+        interdictDepth = minDepth,
+        cap = (self:driveLimitAt(pos)),
+        charge = self:chargeTimeAt(pos) / Config.game.travelDrive.chargeRequired,
+        hold = self.hold == true,
+        ahead = self:openSpaceAhead(pos, rb:getRot():getForward(), zone.radius * 3),
     }
-    if self.hold then
-        parts[#parts + 1] = "holding"
-    elseif self.pull >= 0.01 then
-        parts[#parts + 1] = string.format("pull %d%%", math.floor(self.pull * 100 + 0.5))
-    end
-    local ahead = self:openSpaceAhead(pos, rb:getRot():getForward(), zone.radius * 3)
-    if ahead then
-        parts[#parts + 1] = "open space " .. ScaleConfig:formatDistance(ahead) .. " ahead"
-    end
-    local deep = self.depth >= cfg.interdiction.minDepth
-    if deep then parts[#parts + 1] = "can be interdicted" end
-    return table.concat(parts, "  |  "), deep and { 1.0, 0.62, 0.45 } or { 0.55, 0.75, 1.0 }
 end
 
 --- Get current zone type ("openSpace", "star", "planet", "moon")

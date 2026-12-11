@@ -93,7 +93,8 @@ end
 --- Show a loading screen.
 --- `kicker` is the small line over the title ("Jumping to"); `from` the
 --- system left behind (a jump); `note` a line at the foot in place of a tip.
----@param args { kind: string, title: string, kicker: string|nil, subtitle: string|nil, note: string|nil, from: string|nil, color: number[]|nil, minTime: number|nil, steps: string[]|nil }
+--- `fadeIn`: seconds it takes to come up over the view (0: at once).
+---@param args { kind: string, title: string, kicker: string|nil, subtitle: string|nil, note: string|nil, from: string|nil, color: number[]|nil, minTime: number|nil, steps: string[]|nil, fadeIn: number|nil }
 function LoadingScreen.show(args)
     local tipIndex = math.floor((os.time() + #(args.title or "")) % #TIPS) + 1
     LoadingScreen.current = {
@@ -104,6 +105,7 @@ function LoadingScreen.show(args)
         from = args.from,
         color = args.color or { 0.6, 0.9, 1.0 },
         minTime = args.minTime or 1.2,
+        fadeIn = args.fadeIn or 0,
         steps = args.steps or { "Preparing" },
         tip = args.note or TIPS[tipIndex],
         shown = TimeStamp.Now(),
@@ -179,7 +181,7 @@ end
 ---@return boolean
 function LoadingScreen.ready()
     local c = LoadingScreen.current
-    return c == nil or since(c.shown) >= c.minTime
+    return c == nil or since(c.shown) >= math.max(c.minTime, c.fadeIn)
 end
 
 --- The work is done: fade out.
@@ -200,6 +202,7 @@ function LoadingScreen.draw()
     local c = LoadingScreen.current
     if not c then return end
     local alpha = 1
+    if c.fadeIn > 0 then alpha = math.min(1, since(c.shown) / c.fadeIn) ^ 1.5 end
     if c.finished then
         alpha = 1 - since(c.finished) / FADE
         if alpha <= 0 then

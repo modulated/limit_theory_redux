@@ -354,7 +354,10 @@ function StationFrame.titleBar(title, note, right, size)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setSpacing(px(16))
-    txt(title:sub(1, 1):upper() .. title:sub(2):lower(), F.BODY_SEMI, size and size - 1 or 18, C.TEXT)
+    -- Capitals in: sentence case ("HANGAR" -> "Hangar"); a name keeps its
+    -- own ("The Solaevane Concord")
+    if not title:find("%l") then title = title:sub(1, 1):upper() .. title:sub(2):lower() end
+    txt(title, F.BODY_SEMI, size and size - 1 or 18, C.TEXT)
     if note then txt(note, F.BODY, 13, C.DIM) end
     Gui:endContainer()
     if right then

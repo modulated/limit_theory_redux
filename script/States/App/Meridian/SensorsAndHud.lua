@@ -882,12 +882,8 @@ function Meridian:drawNavigation(dt)
         local missing, cost = self:hullRepairQuote()
         local repair = missing > 0 and string.format("hull repair %s on the station screen", PlayerWallet.format(cost))
             or "Hull intact"
-        table.insert(lines, { text = "Docked  ·  " .. repair .. "  ·  F: undock", color = { 0.6, 0.9, 1.0 } })
+        table.insert(lines, { text = "Docked  ·  " .. repair, color = { 0.6, 0.9, 1.0 } })
     elseif self:isTravelGame() then
-        local dock = self:dockInRange()
-        if dock then
-            table.insert(lines, { text = "F: dock", color = { 0.6, 0.9, 1.0 } })
-        end
         if self.driveJump and self.galaxy then
             table.insert(lines, { text = string.format("Jump drive  ·  %s in %ds  ·  J on the galaxy map cancels",
                 self.galaxy.systems[self.driveJump.to].name, math.ceil(self.driveJump.time)), color = { 0.6, 0.9, 1.0 } })
@@ -931,6 +927,10 @@ function Meridian:drawNavigation(dt)
             end
         end
     end
+    if self.arrivalGrace and not self.docked then
+        table.insert(lines, { text = string.format("Arrival cover  %ds  ·  unseen while you hold still",
+            math.ceil(self.arrivalGrace.left)), color = { 0.7, 0.7, 1.0 } })
+    end
     if self.cloak and self:isTravelGame() then
         local cfg = Config.game.cloak
         if self.cloak.active then
@@ -941,11 +941,7 @@ function Meridian:drawNavigation(dt)
                 color = { 0.55, 0.55, 0.8 } })
         end
     end
-    -- The gravity well the ship is in: depth, the drive here, open space ahead
-    if not self.docked and self.playerShip then
-        local wellText, wellColor = require("Modules.Physics.Systems.GravityWellSystem"):statusLine(self.playerShip)
-        if wellText and wellColor then table.insert(lines, { text = wellText, color = wellColor }) end
-    end
+    -- (the gravity well is on the flight ring: RadialFlightHud)
     -- Bounty targets in other systems: where, how far, how long is left
     for _, k in ipairs(BountyBoard.contracts) do
         if not k.revenge and k.systemId and k.systemId ~= self.currentSystemId and k.expiresAt then
@@ -983,22 +979,6 @@ function Meridian:drawNavigation(dt)
             text = string.format("Entering gate  |  %s in %.1fs", sp.gate.destination.name, math.max(0, sp.left)),
             color = { 0.75, 0.92, 1.0 },
         })
-    end
-    local gate = not self.gateSpool and self:gateInRange()
-    if gate and not self.docked then
-        local gl = levels[gate.destination.hostility] or levels[1]
-        table.insert(lines, {
-            text = string.format("J: jump to %s (%s)", gate.destination.name, gl.name),
-            color = { 0.6, 0.9, 1.0 },
-        })
-    elseif not self.docked and not self.gateSpool then
-        local anom = require("Modules.Exploration.Managers.UnstableAnomalies"):inRange(self:shipPosition())
-        if anom then
-            table.insert(lines, {
-                text = string.format("J: enter Unstable Anomaly -> %s (%s space)", anom.destName, anom.destHostilityName),
-                color = { 0.68, 0.50, 1.00 },
-            })
-        end
     end
     if self.course and #self.course > 0 then
         local names = {}
@@ -1114,6 +1094,8 @@ function Meridian:drawNavigation(dt)
         self:drawRadialGuides(w, h, font)
         -- What can be worked, opened or collected: marked in the view
         require("UI.InteractMarkers").draw(self, w, h)
+        -- What F does, pinned on the thing it is done to
+        require("UI.InteractPrompt").draw(self, w, h)
     else
         require("Input.UIMouse").overMarker = false
     end

@@ -42,15 +42,18 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardBackspace) },
     }),
 
+    --- The jump drive, on the galaxy map: to the selected system, or cancel.
     ---@type ActionBinding
     Jump = ActionBinding({
-        label = "Jump through a nearby gate", group = "Flight",
+        label = "Jump drive to the selected system (galaxy map)", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardJ) },
     }),
 
+    --- What is in reach: dock or undock, jump through a gate, enter an
+    --- unstable anomaly (Meridian:interaction; its prompt is on the thing).
     ---@type ActionBinding
-    Dock = ActionBinding({
-        label = "Dock at a nearby station / undock", group = "Flight",
+    Interact = ActionBinding({
+        label = "Interact: dock / undock, jump through a gate, enter an anomaly", group = "Flight",
         keyboard = { Control.Single(Button.KeyboardF) },
     }),
 

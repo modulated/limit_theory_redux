@@ -96,7 +96,7 @@ function GameFlow.fromFlags(game)
     if game.pendingStart then return P.Starting end
     if game.pendingLoad then return P.Loading end
     if game.rebuildInFrames then return P.Rebuilding end
-    if game.jump then return P.Jumping end
+    if game.jump or game.jumpDepart then return P.Jumping end
     if not game.playerShip then return P.Menu end
     if game.docked then return P.Docked end
     return P.InSystem

@@ -50,7 +50,7 @@ Config.render.speedFeel = {
     -- (RenderCoreSystem, MOTION_BLUR_REACH)
     radialBlur = {
         boost  = 0.5,
-        travel = 0.9,
+        travel = 0.6,
     },
     -- Chromatic aberration: disabled during travel drive (warp uses pure
     -- metric lensing & vignette distortion without RGB splitting)
@@ -61,12 +61,12 @@ Config.render.speedFeel = {
     -- A round vignette on top of the post setting's (0..1, 1 = black edges)
     vignette = {
         boost  = 0.25,
-        travel = 0.32,
+        travel = 0.24,
         well   = 0.22, -- at the bottom of a gravity well (its depth, eased)
     },
     -- The travel drive overlay (filter/traveldrive.glsl): ring + star streaks
     travelDrive = {
-        gain  = 0.7,
+        gain  = 0.5,
         ahead = 4,   -- the ring sits this many ship radii in front of the nose
         size  = 1.2, -- and is this many ship radii wide (its radius)
         minRadius = 0.07, -- never smaller on screen (share of its height): a

@@ -10,7 +10,7 @@ local RIGHT = AlignHorizontal.Right
 local game, stationKey, notify = S.game, S.stationKey, S.notify
 
 ------------------------------------------------------------------------------
--- ARMOURY
+-- FACTIONS
 --
 -- Left: the dock owner's gear line, your rank and merit with it, and its
 -- four fittings: handed over, for sale, or the rank each needs. Right: your
@@ -40,10 +40,28 @@ local function rankText(faction, rank)
     return string.format("Rank %d  ·  %s", rank, FactionRanks:title(faction, rank) or "")
 end
 
+--- One line: the rank on the left, the merit on the right, in one font,
+--- each in a cell of its own so they never run into each other.
+---@param width number
+---@param faction string
+---@param rank integer
+---@param size number
+---@param color Color the rank's
+local function rankLine(width, faction, rank, size, color)
+    local said = progress(faction)
+    local meritW = math.floor(size * 10)
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
+    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    cell(width - meritW, rankText(faction, rank), F.BODY_SEMI, size, color)
+    cell(meritW, said, F.BODY_SEMI, size, C.DIM, RIGHT)
+    Gui:endContainer()
+end
+
 ---@param _station Entity
 ---@param W number
 ---@param H number
-local function armoury(_station, W, H)
+local function factions(_station, W, H)
     local dock = game().docked
     local faction = dock and dock.faction or ""
     local gear = FactionRanks.gear(faction)
@@ -56,7 +74,7 @@ local function armoury(_station, W, H)
 
     StationFrame.panel(mainW, H)
     local line = FactionRanks.lineOf(faction)
-    StationFrame.titleBar(Factions.name(faction):upper(),
+    StationFrame.titleBar(Factions.name(faction),
         line and (line:sub(1, 1):upper() .. line:sub(2) .. " gear") or nil)
     Gui:beginVerticalContainer()
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
@@ -67,15 +85,8 @@ local function armoury(_station, W, H)
         Gui:endContainer()
         StationFrame.endPanel()
     else
-        local said, share = progress(faction)
-        Gui:beginHorizontalContainer()
-        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
-        txt(rankText(faction, rank), F.HEAD, 18, factionColor(faction))
-        Gui:beginHorizontalContainer()
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        txt(said, F.MONO, 14, C.DIM)
-        Gui:endContainer()
-        Gui:endContainer()
+        local _, share = progress(faction)
+        rankLine(mainW - 40, faction, rank, 17, factionColor(faction))
         StationFrame.bar(mainW - 40, 8, share, factionColor(faction))
         txt("Earn merit with their contracts, and by cashing bounty vouchers at their stations.", F.BODY, 13, C.DIM)
         Gui:endContainer()
@@ -119,19 +130,12 @@ local function armoury(_station, W, H)
     Gui:setSpacing(px(14))
     for _, polity in ipairs(Factions.polities().list) do
         local r = FactionRanks:rankOf(polity.id)
-        local said, share = progress(polity.id)
+        local _, share = progress(polity.id)
         Gui:beginVerticalContainer()
         Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
         Gui:setSpacing(px(4))
         txt(polity.name, F.BODY_SEMI, 15, factionColor(polity.id))
-        Gui:beginHorizontalContainer()
-        Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
-        txt(rankText(polity.id, r), F.BODY, 13, C.SUB)
-        Gui:beginHorizontalContainer()
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        txt(said, F.MONO, 12, C.DIM)
-        Gui:endContainer()
-        Gui:endContainer()
+        rankLine(sideW - 40, polity.id, r, 13, C.SUB)
         StationFrame.bar(sideW - 40, 6, share, factionColor(polity.id))
         Gui:endContainer()
     end
@@ -139,4 +143,4 @@ local function armoury(_station, W, H)
     StationFrame.endPanel()
 end
 
-return armoury
+return factions

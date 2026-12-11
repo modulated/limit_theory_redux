@@ -59,7 +59,81 @@ function Meridian:updatePlayerVisibility()
     -- Deep in a gravity well the body's mass and glare hide the ship too
     local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
     local well = 1 - Config.game.gravityWells.masking * GravityWellSystem.depth
-    self.npcs:setPlayerVisibility(self.docked ~= nil, (cloaked and Config.game.cloak.detection or 1) * well)
+    -- Just arrived and holding still: nothing sees the ship yet (arrival grace)
+    local unseen = self.docked ~= nil or self.arrivalGrace ~= nil
+    self.npcs:setPlayerVisibility(unseen, (cloaked and Config.game.cloak.detection or 1) * well)
+end
+
+---@class MeridianInteraction
+---@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast) or "anomaly"
+---@field key string the key that does it
+---@field label string what it does
+---@field sub string|nil a second line
+---@field subColor number[]|nil its colour
+---@field position Position|NpcPoint|nil where to pin the prompt (nil: undocking)
+---@field enabled boolean|nil false: shown, but F does not do it (says why)
+---@field dock StationDock|nil
+---@field gate JumpGatePlacement|nil
+---@field anomaly table|nil an unstable anomaly (UnstableAnomalies)
+
+--- What the interact key (F) does now, nearest purpose first: undock; jump
+--- through a gate in range; enter an unstable anomaly; dock. nil: nothing.
+---@return MeridianInteraction|nil
+function Meridian:interaction()
+    if self.docked then
+        return { kind = "undock", key = "F", label = "Undock", dock = self.docked }
+    end
+    if not self.playerShip or self.jump or self.jumpDepart or self.playerDead or self.gateSpool then return nil end
+    local gate = self:gateInRange()
+    if gate then
+        local levels = Config.game.hostility.levels
+        local level = levels[gate.destination.hostility] or levels[1]
+        local slow = self:slowEnoughForGate()
+        return {
+            kind = slow and "gate" or "slow", key = "F", gate = gate, position = gate.position,
+            label = "Jump to " .. gate.destination.name,
+            sub = slow and (level.name .. " space") or "Drop out of warp and slow down first",
+            subColor = slow and level.color or { 1.0, 0.75, 0.35 },
+            enabled = slow,
+        }
+    end
+    local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
+    local anom = UnstableAnomalies:inRange(self:shipPosition())
+    if anom then
+        return { kind = "anomaly", key = "F", anomaly = anom, position = anom.position,
+            label = "Enter the anomaly", sub = string.format("To %s  ·  %s space", anom.destName, anom.destHostilityName),
+            subColor = { 0.68, 0.50, 1.00 } }
+    end
+    local dock, refused = self:dockInRange()
+    if dock then
+        return { kind = "dock", key = "F", dock = dock, position = dock.position, label = "Dock at " .. dock.label }
+    elseif refused then
+        return { kind = "refused", key = "F", dock = refused, position = refused.position,
+            label = "Dock at " .. refused.label, sub = self:dockRefusal(refused) or "Docking refused",
+            subColor = { 1.0, 0.45, 0.35 }, enabled = false }
+    end
+    return nil
+end
+
+--- The interact key (F): do what `interaction` says.
+function Meridian:interact()
+    local it = self:interaction()
+    if not it then return end
+    if it.kind == "undock" then
+        self:undockPlayer()
+    elseif it.kind == "gate" and it.gate then
+        self:spoolGate(it.gate)
+    elseif it.kind == "slow" then
+        self:notify("Too fast for the gate: drop out of warp speed and slow down.", { 1.0, 0.75, 0.35 })
+    elseif it.kind == "anomaly" and it.anomaly then
+        require("Modules.Exploration.Managers.UnstableAnomalies"):enter(self, it.anomaly)
+    elseif it.kind == "dock" and it.dock then
+        self:dockPlayer(it.dock)
+        self:autosave()
+    elseif it.kind == "refused" and it.dock then
+        self:notify(self:dockRefusal(it.dock) or "Docking refused.", { 1.0, 0.4, 0.3 })
+        ShipVoice.play("docking_denied")
+    end
 end
 
 --- The station the player can dock at now: the nearest one in range whose

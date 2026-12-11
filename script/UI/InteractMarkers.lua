@@ -126,7 +126,7 @@ local function describe(game, e)
         return keyHint(mount, gas and "scoop" or "collect", tool), color
     elseif e.anomaly then
         if d > FAR then return nil end
-        return "Fly in, then J to enter", VIOLET
+        return "Fly in, then F to enter", VIOLET
     end
     return nil
 end

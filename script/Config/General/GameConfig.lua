@@ -290,7 +290,7 @@ Config.game = {
         -- Up or down from the point of interest's plane, as a fraction of
         -- the distance above.
         heightJitter     = 0.15,
-        -- J jumps through the nearest gate within this distance of its
+        -- F (interact) jumps through the nearest gate within this distance of its
         -- centre; a course's autopilot jumps on its own once this close.
         activationRange  = 8.0,
         -- A gate takes a ship only out of warp speed and below this many
@@ -303,6 +303,14 @@ Config.game = {
         arrivalDistance  = 4.0,
         -- Seconds the screen fades back in after a jump.
         fadeTime         = 1.0,
+        -- Seconds the view fades into the loading screen before the system
+        -- is left (the world keeps moving under it: no cut to black).
+        departFade       = 0.9,
+        -- Arriving: this many seconds nothing sees the ship while it holds
+        -- still (below `graceSpeed`, a share of its top speed) and its guns
+        -- are quiet; moving or firing ends it.
+        arrivalGrace     = 10.0,
+        graceSpeed       = 0.05,
     },
 
     -- Factions (Modules/NPC/Factions.lua): a faction is also the ship's

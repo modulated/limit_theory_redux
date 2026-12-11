@@ -8,6 +8,7 @@ return function(MeridianClass, D)
     ---@class Meridian
     local Meridian = MeridianClass
     local Repro = require('Shared.Tools.Repro')
+    local ShipFlightSystem = require('Modules.Constructs.Systems.ShipFlightSystem')
     local ShipVoice = D.ShipVoice
     local UIViewInGame = D.UIViewInGame
     local LoadingScreen = D.LoadingScreen
@@ -177,7 +178,7 @@ end
 --- before the jump, rather than cutting from warp to the loading screen.
 ---@param dt number|nil
 function Meridian:updateJumps(dt)
-    if self.jump or not self.gateWatch or #self.gateWatch.gates == 0 then return end
+    if self.jump or self.jumpDepart or not self.gateWatch or #self.gateWatch.gates == 0 then return end
     local rb = self.playerShip:get(PhysicsComponents.RigidBody):getRigidBody()
     local pos = rb:getPos()
     local cfg = Config.game.jumpGates
@@ -231,7 +232,7 @@ function Meridian:spoolGate(gate)
     ShipVoice.play("jump_initiating")
 end
 
---- The nearest gate, if it is close enough to jump through with J.
+--- The nearest gate, if it is close enough to jump through with F (interact).
 ---@return JumpGatePlacement|nil
 function Meridian:gateInRange()
     if not self.gateWatch or not self.playerShip then return nil end
@@ -367,6 +368,7 @@ end
 ---@param gate JumpGatePlacement|{ destination: table } (the jump drive: no gate)
 ---@param drive boolean|nil by the jump drive: the ship arrives in open space
 function Meridian:startJump(gate, drive)
+    if self.jumpDepart or self.jump then return end
     self.gateSpool = nil
     if not self.flow:to(Phase.Jumping, gate.destination and gate.destination.name) then return end
     ShipVoice.play("jump_initiating")
@@ -383,25 +385,18 @@ function Meridian:startJump(gate, drive)
     end
     AutoPilotSystem:disengage(self.playerShip)
 
-    -- The stations left behind go on in the background (GalaxyEconomy)
-    local places = self.npcs and self.npcs.places
-    for _, dock in ipairs(places and places.docks or {}) do
-        if dock.key and dock.entity:isValid() and not PlayerStations.isOwnedKey(dock.key) then
-            GalaxyEconomy:record(dock.key, from, dock.label, dock.entity, self.simTime or 0)
-        end
-    end
-
     -- Close any map (a course can jump while one is open)
     self:closeMap()
 
-    -- Leaving the scenario's own system ends the scenario: its things go
-    -- with the scene (destroyScene runs its teardown), and from the next
-    -- system on it is plain travel (finishJump).
-    self.jump = { from = from, to = to, name = gate.destination.name, frames = REBUILD_DELAY_FRAMES, drive = drive }
+    -- The loading screen comes up over the view while the world goes on
+    -- under it; the system is left once it covers the view
+    -- (`updateJumpDepart`), so there is no cut to black.
     local destination = self.galaxy.systems[to]
     local levels = Config.game.hostility.levels
     local level = destination and levels[destination.hostility] or levels[1]
+    local fade = Config.game.jumpGates.departFade
     LoadingScreen.show({
+        fadeIn = fade,
         kind = "jump",
         kicker = drive and "Jump drive to" or "Jumping to",
         title = gate.destination.name,
@@ -413,6 +408,41 @@ function Meridian:startJump(gate, drive)
         minTime = 1.6,
         steps = { "Entering the gate's field", "Crossing", "Forming " .. gate.destination.name, "Arriving" },
     })
+    self.jumpDepart = { gate = gate, drive = drive, from = from, to = to, left = fade }
+end
+
+--- The view fading into the loading screen: the system is left when the
+--- fade is done.
+---@param dt number
+function Meridian:updateJumpDepart(dt)
+    local depart = self.jumpDepart
+    if not depart then return end
+    -- (a long frame, a hitch, takes no more than a 30th of the fade: it is
+    -- never skipped)
+    depart.left = depart.left - math.min(dt, 1 / 30)
+    if depart.left > 0 then return end
+    self.jumpDepart = nil
+    self:leaveSystem(depart)
+end
+
+--- The first half of a jump, under the loading screen: the system left
+--- behind is recorded and taken down.
+---@param depart { gate: table, drive: boolean|nil, from: integer, to: integer }
+function Meridian:leaveSystem(depart)
+    local gate, from, to = depart.gate, depart.from, depart.to
+    -- The stations left behind go on in the background (GalaxyEconomy)
+    local places = self.npcs and self.npcs.places
+    for _, dock in ipairs(places and places.docks or {}) do
+        if dock.key and dock.entity:isValid() and not PlayerStations.isOwnedKey(dock.key) then
+            GalaxyEconomy:record(dock.key, from, dock.label, dock.entity, self.simTime or 0)
+        end
+    end
+    self:closeMap()
+
+    -- Leaving the scenario's own system ends the scenario: its things go
+    -- with the scene (destroyScene runs its teardown), and from the next
+    -- system on it is plain travel (finishJump).
+    self.jump = { from = from, to = to, name = gate.destination.name, frames = REBUILD_DELAY_FRAMES, drive = depart.drive }
     self:destroyScene(true)
     if self.skybox then
         Registry:destroyEntity(self.skybox, Enums.Registry.EntityDestroyMode.DestroyChildren)
@@ -474,6 +504,8 @@ function Meridian:finishJump()
 
     self.jump = nil
     self.flow:to(Phase.InSystem, "arrived")
+    -- A moment unseen on arrival, while the ship holds still (updateArrivalGrace)
+    if not jump.arrival then self:startArrivalGrace() end
     self.jumpFade = nil -- the loading screen fades out over the arrival
     self.systemBanner = SYSTEM_BANNER_TIME
     self:resetShipVoiceState(false)
@@ -483,6 +515,55 @@ function Meridian:finishJump()
         ShipVoice.play("jump_complete")
         self:announceSystemSecurity()
         self:continueCourse()
+    end
+end
+
+--- Arriving through a gate or by the jump drive: for a while nothing sees
+--- the ship (as if docked) while it holds still and its guns are quiet, so
+--- a system's ships don't jump it as it loads in. Moving or firing ends it.
+function Meridian:startArrivalGrace()
+    local cfg = Config.game.jumpGates
+    if (cfg.arrivalGrace or 0) <= 0 then return end
+    self.arrivalGrace = { left = cfg.arrivalGrace }
+    self:setPlayerTargetable(false)
+    self:updatePlayerVisibility()
+end
+
+--- Whether other ships' guns can pick the player's ship: not while cloaked
+--- or under arrival cover.
+---@param targetable boolean
+function Meridian:setPlayerTargetable(targetable)
+    local t = self.playerShip and self.playerShip:get(ConstructComponents.Targetable)
+    if t then t:setEnabled(targetable) end
+end
+
+--- The arrival grace runs down; it ends early once the ship moves or fires.
+---@param dt number
+function Meridian:updateArrivalGrace(dt)
+    local grace = self.arrivalGrace
+    if not grace then return end
+    local cfg = Config.game.jumpGates
+    local ship = self.playerShip
+    local moved = false
+    if ship and ship:isValid() then
+        -- Top speed as the HUD's speed tape has it (SpeedFeelSystem:readShip)
+        local profile = ConstructComponents.FlightProfile
+        local top = profile and profile.ProfileOf(ship).maxSpeed or Config.game.shipFlight.maxSpeedGame
+        moved = ShipFlightSystem:getSpeed(ship) > cfg.graceSpeed * top
+    end
+    local fired = false
+    for _, mount in ipairs(self.playerBattery and self.playerBattery.turrets or {}) do
+        if mount.component and mount.component.isFiring and mount.component:isFiring() then fired = true end
+    end
+    grace.left = grace.left - dt
+    if grace.left <= 0 or moved or fired or self.docked or self.playerDead then
+        self.arrivalGrace = nil
+        self:setPlayerTargetable(not (self.cloak and self.cloak.active))
+        if not self.docked and not self.playerDead then
+            self:notify(grace.left <= 0 and "Arrival cover gone: you can be seen."
+                or "On the move: arrival cover gone.", { 0.7, 0.7, 1.0 })
+        end
+        self:updatePlayerVisibility()
     end
 end
 

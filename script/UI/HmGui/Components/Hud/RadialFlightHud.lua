@@ -1,8 +1,10 @@
 -- GPU-antialiased SDF radial flight HUD (HmGui), in the Edge palette:
 --   * Left arc:   SHIELD (fills bottom -> top, teal)
 --   * Right arc:  HULL   (fills bottom -> top, grey -> gold -> orange pulse)
---   * Bottom arc: SPEED  (fills left -> right, grey -> teal boost -> white warp)
---   * Top arc:    CLOAK  (subtle micro-arc, shown only while cloaked or recharging)
+--   * Bottom arc: SPEED  (fills left -> right, grey -> teal boost -> white warp);
+--                 while the travel drive charges, its charge instead
+--   * Top arc:    WELL   (in a gravity well: how deep, the interdiction line)
+--   * Outer top:  CLOAK  (subtle micro-arc, shown only while cloaked or recharging)
 --   * Reticle:    Crisp SDF virtual steering deadzone, guide ticks & stick pip
 --
 -- Rendered via `Gui:arc` / `Gui:ring` / `Gui:strokeBetween` signed-distance-field
@@ -52,9 +54,13 @@ local SIDE_SPAN     = 62  -- Shield & Hull arc span (degrees)
 local SPEED_SPAN    = 54  -- Speed arc span (degrees)
 local CLOAK_RADIUS  = 162 -- outer micro-arc for Cloak charge
 local CLOAK_SPAN    = 34  -- Cloak arc span (degrees)
-local WARP_SPAN     = 54  -- Warp charge arc span (degrees), across the top
+local WELL_SPAN     = 54  -- Gravity well depth arc span (degrees), across the top
 local COL_WARP      = { 0.25, 0.82, 0.75 }
+local COL_WELL      = { 0.25, 0.82, 0.75 }  -- free of interdiction
+local COL_WELL_DEEP = { 0.94, 0.65, 0.29 }  -- deep enough to be interdicted
+local COL_INTERDICT = { 1.00, 0.36, 0.32 }
 local SPEED_TEXT_GAP = 18 -- the speed readout's offset below the speed arc
+local SUB_TEXT_GAP   = 15 -- a second line under it (the well while charging)
 
 -- SDF stroke look presets (scaled with HUD scale)
 local LOOKS = {
@@ -75,6 +81,10 @@ local dispHull   = 1.0
 local dispSpeed  = 0.0
 local dispCloak  = 1.0
 local clock      = 0.0
+-- The warp charge's pulse: its phase is summed frame by frame, so it can
+-- quicken as the charge fills without jumping (sin(clock * rate) with a
+-- changing rate strobes: the phase races)
+local warpPhase  = 0.0
 local lastTime   = nil
 
 local function clamp(x, lo, hi)
@@ -87,6 +97,14 @@ local function damp(cur, target, rate, dt)
     if dt <= 0 then return target end
     local k = 1 - math.exp(-rate * dt)
     return cur + (target - cur) * k
+end
+
+---@param m number a drive multiplier
+---@return string
+local function shortMult(m)
+    if m >= 1e6 then return string.format("%.3gMx", m / 1e6) end
+    if m >= 1e3 then return string.format("%.3gkx", m / 1e3) end
+    return string.format("%.0fx", m)
 end
 
 local function col(rgb, a)
@@ -325,41 +343,74 @@ function RadialFlightHud.render()
     drawText("HULL", cx + sideX * s, cy - 8 * s, 10, LABEL_FONT, COL_LABEL, 0.72, "left", s)
     drawText(huPct, cx + sideX * s, cy + 7 * s, 14, VALUE_FONT, huCol, 0.95, "left", s)
 
-    -- 4. Bottom Arc: SPEED (fills left -> right)
+    local well = GravityWellSystem:readout(ship)
     local spRight = 180 - speedSpan * 0.5
     local spLeft  = 180 + speedSpan * 0.5
-    local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
-    drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
-    -- Threshold ticks at max speed (60%) and boost cap (80%)
-    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.0, COL_TICK, 0.30, s)
-    drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.0, COL_SP_BOOST, 0.45, s)
-    if dispSpeed > 0.004 then
-        local sweep = speedSpan * dispSpeed
-        drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH,
-            spCol, 0.94, (travel or boosting) and "arcWarn" or "arc", s)
-    end
-
-    local speedTxt = UniverseScaleConfig:formatSpeed(speed)
-    if travel then
-        speedTxt = speedTxt .. "  Warp"
-    elseif boosting then
-        speedTxt = speedTxt .. "  Boost"
-    end
-    drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, spCol, 0.95, "center", s)
-
-    -- 4b. Top Arc: WARP charge (while the drive winds up), on the same
-    -- circle as shield, hull and speed, filling from the middle outwards
+    if dState ~= "charging" then warpPhase = 0 end
     if dState == "charging" and drive then
+        -- 4. Bottom Arc, while the drive charges: the CHARGE (from the middle
+        -- outwards), in place of the speed
         local progress = clamp(drive:getChargeProgress(), 0, 1)
-        local warpSpan = WARP_SPAN * spanScale
-        drawArc(cx, cy, arcR, -warpSpan * 0.5, warpSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
         if progress > 0.004 then
-            local sweep = warpSpan * progress
-            local blink = 0.75 + 0.25 * math.sin(clock * (6 + 10 * progress))
-            drawArc(cx, cy, arcR, -sweep * 0.5, sweep, ARC_WIDTH, COL_WARP, 0.95 * blink, "arcWarn", s)
+            local sweep = speedSpan * progress
+            warpPhase = warpPhase + dt * (2.5 + 3.5 * progress)
+            local blink = 0.86 + 0.14 * math.sin(warpPhase)
+            drawArc(cx, cy, arcR, 180 - sweep * 0.5, sweep, ARC_WIDTH, COL_WARP, 0.95 * blink, "arcWarn", s)
         end
         drawText(string.format("Warp charging  %d%%", math.floor(progress * 100)),
-            cx, cy - (arcR - 18) * s, 11, LABEL_FONT, COL_WARP, 0.9, "center", s)
+            cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, COL_WARP, 0.95, "center", s)
+        -- In a well it charges slower and runs slower
+        if well and well.charge > 1.05 then
+            drawText(string.format("x%.1f slower in the well  ·  cap %s", well.charge, shortMult(well.cap)),
+                cx, cy + (arcR + SPEED_TEXT_GAP + SUB_TEXT_GAP) * s, 11, LABEL_FONT, COL_WELL_DEEP, 0.85, "center", s)
+        end
+    else
+        -- 4. Bottom Arc: SPEED (fills left -> right)
+        local spCol = travel and COL_SP_WARP or (boosting and COL_SP_BOOST or COL_SP_NORM)
+        drawArc(cx, cy, arcR, spRight, speedSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        -- Threshold ticks at max speed (60%) and boost cap (80%)
+        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.60, 1.0, COL_TICK, 0.30, s)
+        drawTick(cx, cy, arcR + 4.0, arcR + 8.0, spLeft - speedSpan * 0.80, 1.0, COL_SP_BOOST, 0.45, s)
+        if dispSpeed > 0.004 then
+            local sweep = speedSpan * dispSpeed
+            drawArc(cx, cy, arcR, spLeft - sweep, sweep, ARC_WIDTH,
+                spCol, 0.94, (travel or boosting) and "arcWarn" or "arc", s)
+        end
+
+        local speedTxt = UniverseScaleConfig:formatSpeed(speed)
+        if travel then
+            speedTxt = speedTxt .. "  Warp"
+        elseif boosting then
+            speedTxt = speedTxt .. "  Boost"
+        end
+        drawText(speedTxt, cx, cy + (arcR + SPEED_TEXT_GAP) * s, 13, VALUE_FONT, spCol, 0.95, "center", s)
+    end
+
+    -- 4b. Top Arc: the gravity WELL the ship is in (fills left -> right as
+    -- it sinks): teal while free, amber once deep enough to be interdicted,
+    -- a red tick at that depth
+    if well then
+        local wellSpan = WELL_SPAN * spanScale
+        local wLeft = -wellSpan * 0.5
+        local wCol = well.deep and COL_WELL_DEEP or COL_WELL
+        drawArc(cx, cy, arcR, wLeft, wellSpan, TROUGH_WIDTH, COL_TROUGH, TROUGH_ALPHA, "trough", s)
+        drawArc(cx, cy, arcR, wLeft, wellSpan * clamp(well.depth, 0, 1), ARC_WIDTH, wCol, 0.92, "arc", s)
+        drawTick(cx, cy, arcR - 5.0, arcR + 6.0, wLeft + wellSpan * well.interdictDepth, 1.6, COL_INTERDICT, 0.85, s)
+        local caption = string.format("%s well  %d%%", well.name, math.floor(well.depth * 100 + 0.5))
+        if well.hold then caption = caption .. "  ·  holding" end
+        drawText(caption, cx, cy - (arcR - 26) * s, 11, LABEL_FONT, wCol, 0.9, "center", s)
+        -- At the arc's right end: interdiction, and the way out
+        local endA = (wellSpan * 0.5) * DEG
+        local ex = cx + math.sin(endA) * (arcR + 10) * s
+        local ey = cy - math.cos(endA) * (arcR + 10) * s
+        if well.deep then
+            drawText("interdictable", ex, ey - 7 * s, 10, LABEL_FONT, COL_INTERDICT, 0.9, "left", s)
+        end
+        if well.ahead then
+            drawText(UniverseScaleConfig:formatDistance(well.ahead) .. " to open space",
+                ex, ey + 7 * s, 10, LABEL_FONT, COL_LABEL, 0.8, "left", s)
+        end
     end
 
     -- 5. Top Micro-Arc: CLOAK charge (only shown when cloaked or recharging)
@@ -388,7 +439,7 @@ end
 function RadialFlightHud.bottomY(H, s)
     local stickR = H * (Config.game.shipFlight.stickRadius or 0.22)
     local arcR = math.max(ARC_RADIUS, stickR / math.max(0.01, s))
-    return H * 0.5 + (arcR + SPEED_TEXT_GAP + 12) * s
+    return H * 0.5 + (arcR + SPEED_TEXT_GAP + SUB_TEXT_GAP + 10) * s
 end
 
 --- How far up the screen (window pixels) the radial HUD reaches: the top

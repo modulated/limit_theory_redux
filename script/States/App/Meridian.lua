@@ -22,6 +22,8 @@ rawset(_G, 'Gen', requireAll('Shared.Gen'))
 ---@field public gates table|nil
 ---@field public docked StationDock|nil the station the player is docked at
 ---@field public jump MeridianJump|nil a jump under way
+---@field public jumpDepart { gate: table, drive: boolean|nil, from: integer, to: integer, left: number }|nil the view fading into a jump's loading screen
+---@field public arrivalGrace { left: number }|nil just arrived and unseen while holding still
 ---@field public target Entity|nil
 ---@field public buildTask thread|nil
 ---@field public mapMode integer|nil
@@ -896,6 +898,9 @@ end
 ---@param data EventData
 function Meridian:onInput(data)
     ShipVoice.update(data and data:deltaTime() or 0)
+    -- LTR_PROBE: a test or diagnosis script's look at the game, every frame,
+    -- builds, jumps and fades included (the ship can be missing then)
+    Repro.probe(self, data and data:deltaTime() or 0)
     -- The flow and the flags it stands for agree (logged once if not; not
     -- mid-build, when the flags are half set)
     if self.flow and not self.buildTask then self.flow:check(self) end
@@ -939,6 +944,12 @@ function Meridian:onInput(data)
         end
     end
 
+    -- A jump's fade into the loading screen: the world goes on under it, but
+    -- the player's keys do nothing more here
+    if self.jumpDepart then
+        self:updateJumpDepart(data and data:deltaTime() or 0)
+        return
+    end
     if self.jump then
         self.jump.frames = self.jump.frames - 1
         if self.jump.frames <= 0 and LoadingScreen.ready() and not self.buildTask then
@@ -991,7 +1002,7 @@ function Meridian:onInput(data)
     GeneralActions.Regenerate:update(dt)
     GeneralActions.ReloadShaders:update(dt)
     GeneralActions.Jump:update(dt)
-    GeneralActions.Dock:update(dt)
+    GeneralActions.Interact:update(dt)
     GeneralActions.Cloak:update(dt)
     GeneralActions.Overview:update(dt)
     GeneralActions.Inventory:update(dt)
@@ -1138,22 +1149,6 @@ function Meridian:onInput(data)
         self.holdOrbitActive = false
     end
 
-    if GeneralActions.Jump:isPressed() and not self.docked and self.mapMode == 0 and not self.gateSpool then
-        local gate = self:gateInRange()
-        if not gate then
-            local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
-            local anom = UnstableAnomalies:inRange(self:shipPosition())
-            if anom then UnstableAnomalies:enter(self, anom) end
-        end
-        if gate then
-            if self:slowEnoughForGate() then
-                self:spoolGate(gate)
-            else
-                self:notify("Too fast for the gate: drop out of warp speed and slow down.", { 1.0, 0.75, 0.35 })
-            end
-        end
-    end
-
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
                          { GeneralActions.Standings, "standings" }, { GeneralActions.Career, "career" },
                          { GeneralActions.Holdings, "holdings" } }) do
@@ -1187,19 +1182,9 @@ function Meridian:onInput(data)
         self:saveGame("quicksave")
     end
 
-    if GeneralActions.Dock:isPressed() and self:isTravelGame() then
-        if self.docked then
-            self:undockPlayer()
-        else
-            local dock, refused = self:dockInRange()
-            if dock then
-                self:dockPlayer(dock)
-                self:autosave()
-            elseif refused then
-                self:notify(self:dockRefusal(refused) or "Docking refused.", { 1.0, 0.4, 0.3 })
-                ShipVoice.play("docking_denied")
-            end
-        end
+    -- F: whatever is in reach (Meridian:interaction; its prompt is pinned on it)
+    if GeneralActions.Interact:isPressed() and self:isTravelGame() and self.mapMode == 0 then
+        self:interact()
     end
 
     if GeneralActions.Hail:isPressed() and self:isTravelGame() and not self.docked then
@@ -1270,6 +1255,7 @@ function Meridian:onStateSim(data)
     self:checkPlayerDeath(dt)
     self.player:update(dt)
     self:updateCloak(dt)
+    self:updateArrivalGrace(dt)
     self:syncActionBar()
     self:updateSensors(dt)
     MeridianSensors:update(self, dt)
@@ -1301,8 +1287,6 @@ function Meridian:onStateSim(data)
     self:updateOverview(dt)
     self.simTime = (self.simTime or 0) + dt
     self:checkGpuLost()
-    -- LTR_PROBE: a test or diagnosis script's look at the game, each frame
-    Repro.probe(self, dt)
     -- News: market events start and end; one here re-prices the stations
     for _, m in ipairs(MarketEvents:update(self, self.simTime)) do self:notify(m.text, m.color) end
     if MarketEvents.liveChanged then

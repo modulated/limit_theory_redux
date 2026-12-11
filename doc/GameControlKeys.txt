@@ -7,6 +7,8 @@ A, D          -- moves your ship left and right
 Ctrl          -- moves your ship down
 Space         -- moves your ship up
 Backspace     -- in a gravity well, hold position (cancel the pull and hover over the body)
+F             -- interact: dock / undock, jump through a gate in range, enter an anomaly
+J             -- jump drive: jump to the system picked on the galaxy map
 
 *** HUD, MAP, AND PANEL CONTROLS ***
 \             -- [backslash] enable flight mode overlay panels

@@ -102,7 +102,8 @@ local function ErrorHandler(e)
     if eng then
         local path = require('ffi').string(eng.WriteCrashReport(tostring(e), debug.traceback("", 2)))
         if path ~= "" then
-            Log.Error("Crash report: %s", path)
+            -- (Log.Warn: Log.Error raises, and this is the error handler)
+            Log.Warn("Crash report: %s", path)
         end
     end
 end
