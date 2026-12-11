@@ -42,21 +42,21 @@ mass = 0
 
 [[item]]
 id = 2
-name = "Data Cube"
+name = "Volatile Circuit"
 group = "Data"
 mass = 1
 price = 50
 
 [[item]]
 id = 3
-name = "Info Wafer"
+name = "Encrypted Field Array"
 group = "Data"
 mass = 1
 price = 75
 
 [[item]]
 id = 4
-name = "Infolytic Chip"
+name = "Quantum Entangler"
 group = "Data"
 mass = 3
 price = 470
@@ -67,7 +67,7 @@ price = 470
 
 [[item]]
 id = 5
-name = "Olivine"
+name = "Desoxene"
 group = "Raw Materials"
 mass = 4
 price = 20
@@ -81,7 +81,7 @@ price = 30
 
 [[item]]
 id = 7
-name = "Chalcopyrite"
+name = "Pyrite"
 group = "Raw Materials"
 mass = 7
 price = 35
@@ -95,14 +95,14 @@ price = 25
 
 [[item]]
 id = 9
-name = "Beryl"
+name = "Beronite"
 group = "Raw Materials"
 mass = 4
 price = 40
 
 [[item]]
 id = 10
-name = "Monazite"
+name = "Moralite"
 group = "Raw Materials"
 mass = 7
 price = 100
@@ -119,7 +119,7 @@ price = 28
 # in the small ones. What the drones are made of.
 [[item]]
 id = 71
-name = "Iridosmine"
+name = "Iridite"
 group = "Raw Materials"
 mass = 8
 price = 260
@@ -144,7 +144,7 @@ price = 75
 
 [[item]]
 id = 13
-name = "Aluminum"
+name = "Aluminium"
 group = "Refined Materials"
 mass = 3
 price = 55
@@ -179,7 +179,7 @@ price = 160
 
 [[item]]
 id = 18
-name = "Transparent Aluminum"
+name = "Micronite"
 group = "Refined Materials"
 mass = 5
 price = 165
@@ -193,7 +193,7 @@ price = 280
 
 [[item]]
 id = 20
-name = "Plastic"
+name = "Polymer Composite"
 group = "Refined Materials"
 mass = 3
 price = 70
@@ -303,14 +303,14 @@ price = 60
 
 [[item]]
 id = 27
-name = "Water Ice"
+name = "Ice"
 group = "Consumables"
 mass = 5
 price = 20
 
 [[item]]
 id = 28
-name = "Liquid Water"
+name = "Water"
 group = "Consumables"
 mass = 4
 price = 25
@@ -328,14 +328,14 @@ price = 2850
 
 [[item]]
 id = 30
-name = "Oracle Eye"
+name = "Oracle's Eye"
 group = "Equipment"
 mass = 80
 price = 3150
 
 [[item]]
 id = 31
-name = "Comet Drive"
+name = "CMT-20 Drive"
 group = "Equipment"
 mass = 600
 price = 7400
@@ -436,21 +436,21 @@ price = 2200
 
 [[item]]
 id = 64
-name = "Wingbeat Thrusters"
+name = "Wingbeat Thruster"
 group = "Equipment"
 mass = 150
 price = 1400
 
 [[item]]
 id = 65
-name = "Mending Pulse"
+name = "Shield Projector"
 group = "Equipment"
 mass = 200
 price = 2600
 
 [[item]]
 id = 66
-name = "Rockrender Beam"
+name = "Mining Laser Mk I"
 group = "Equipment"
 mass = 160
 price = 1700
@@ -505,6 +505,7 @@ name = "Starfold Drive"
 group = "Equipment"
 mass = 2400
 price = 420000
+
 [[item]]
 id = 40
 name = "Imp Hull"
@@ -549,7 +550,7 @@ price = 500000
 
 [[item]]
 id = 46
-name = "Space Station, Small"
+name = "Starbase Fabricator"
 group = "Constructs"
 mass = 1550000
 price = 1075000
@@ -575,7 +576,7 @@ price = 665000
 # or patrol the player's stations (Forces tab).
 [[item]]
 id = 74
-name = "Combat Drone"
+name = "Assault Drone"
 group = "Constructs"
 mass = 900
 price = 69000
@@ -600,7 +601,7 @@ price = 30
 
 [[item]]
 id = 49
-name = "Anode Sludge"
+name = "Anodised Sludge"
 group = "Waste"
 mass = 9
 price = 15
@@ -738,7 +739,7 @@ price = 3950
 
 [[item]]
 id = 93
-name = "Rockrender Beam Mk II"
+name = "Mining Laser Mk II"
 group = "Equipment"
 mass = 160
 price = 3050
@@ -787,14 +788,14 @@ price = 1600
 
 [[item]]
 id = 98
-name = "Gleaner Beam"
+name = "Tractor Beam Mk I"
 group = "Equipment"
 mass = 140
 price = 1950
 
 [[item]]
 id = 99
-name = "Gleaner Beam Mk II"
+name = "Tractor Beam Mk II"
 group = "Equipment"
 mass = 140
 price = 3600
@@ -805,14 +806,14 @@ price = 3600
 
 [[item]]
 id = 100
-name = "Helium-3"
+name = "Proton Condensate"
 group = "Raw Materials"
 mass = 2
 price = 185
 
 [[item]]
 id = 101
-name = "Pulsar Flux"
+name = "Neutron Flux"
 group = "Raw Materials"
 mass = 3
 price = 650
@@ -858,7 +859,7 @@ price = 165
 
 [[item]]
 id = 107
-name = "Neutronium Ore"
+name = "Degenerate Matter"
 group = "Raw Materials"
 mass = 10
 price = 420
@@ -879,21 +880,21 @@ price = 440
 
 [[item]]
 id = 110
-name = "Zero-Point Condensate"
+name = "Higgs Condensate"
 group = "Raw Materials"
 mass = 3
 price = 980
 
 [[item]]
 id = 111
-name = "Encrypted Black Box"
+name = "Encrypted Flight Record"
 group = "Data"
 mass = 2
 price = 850
 
 [[item]]
 id = 112
-name = "Ancient Core Fragment"
+name = "Overcharged Core Fragment"
 group = "Data"
 mass = 4
 price = 2100
@@ -925,7 +926,7 @@ price = 6500
 
 [[item]]
 id = 116
-name = "Shadow Hold, Deep"
+name = "Ehanced Shadow Hold"
 group = "Equipment"
 mass = 240
 price = 22000
