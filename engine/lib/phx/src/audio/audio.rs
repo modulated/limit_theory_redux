@@ -5,7 +5,8 @@ use kira::{AudioManager, AudioManagerSettings, Tween};
 
 use super::convert::{amplitude_to_decibels, linear_tween};
 use super::{
-    ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound, SoundInstance,
+    Heard, ProceduralMusicData, ProceduralMusicHandle, ProceduralSfxData, SfxKind, Sound,
+    SoundInstance, VoiceData, WeaponFamily,
 };
 use crate::math::*;
 
@@ -257,19 +258,78 @@ impl Audio {
     }
 
     /// Play a procedural one-shot UI or combat SFX (`ui_click`, `ui_confirm`,
-    /// `ui_error`, `shield_hit`, `hull_hit`, `explosion`).
+    /// `ui_error`, `shield_hit`, `hull_hit`, `player_hit`, `warp_charge`,
+    /// `warp_engage`, `sonar_ping`).
     pub fn play_sfx(&mut self, kind: &str, volume: f32) {
         let Some(backend) = &mut self.backend else {
-            return;
-        };
-        let Some(sfx_kind) = SfxKind::from_name(kind) else {
             return;
         };
         if volume <= 0.001 {
             return;
         }
+        if kind == "sonar_ping" {
+            let _ = backend.audio_manager.play(VoiceData::Sonar(volume));
+            return;
+        }
+        let Some(sfx_kind) = SfxKind::from_name(kind) else {
+            return;
+        };
         let _ = backend
             .audio_manager
             .play(ProceduralSfxData::new(sfx_kind, volume));
+    }
+
+    /// A weapon firing, made fresh for this shot: `family` (`cannon`,
+    /// `flak`, `rail`, `laser`, `beam`, `plasma`, `missile`), `calibre` 0
+    /// (small) to 1 (the biggest), `pitch` (1 as made; each weapon type its
+    /// own), `seed` (a different one each shot), `distance` 0 (here) to 1
+    /// (as far as it carries) and `pan` -1 (left) to 1 (right).
+    #[allow(clippy::too_many_arguments)]
+    pub fn play_weapon(
+        &mut self,
+        family: &str,
+        calibre: f32,
+        pitch: f32,
+        seed: u32,
+        volume: f32,
+        distance: f32,
+        pan: f32,
+    ) {
+        let Some(backend) = &mut self.backend else {
+            return;
+        };
+        let Some(family) = WeaponFamily::from_name(family) else {
+            return;
+        };
+        if volume <= 0.001 {
+            return;
+        }
+        let heard = Heard {
+            volume,
+            distance,
+            pan,
+        };
+        let _ = backend
+            .audio_manager
+            .play(VoiceData::Weapon(family, calibre, pitch, seed, heard));
+    }
+
+    /// An explosion: `size` 0 (a fighter) to 1 (a capital ship), `seed` (a
+    /// different one each time), `distance` and `pan` as for `play_weapon`.
+    pub fn play_explosion(&mut self, size: f32, seed: u32, volume: f32, distance: f32, pan: f32) {
+        let Some(backend) = &mut self.backend else {
+            return;
+        };
+        if volume <= 0.001 {
+            return;
+        }
+        let heard = Heard {
+            volume,
+            distance,
+            pan,
+        };
+        let _ = backend
+            .audio_manager
+            .play(VoiceData::Explosion(size, seed, heard));
     }
 }

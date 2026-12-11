@@ -1,6 +1,7 @@
---- Lightweight Lua facade over the Rust Kira procedural SFX synthesizer
---- (`Audio:playSfx`). Respects master/SFX volume and mute, and rate-limits
---- rapid combat impacts so multi-turret salvos stay punchy without clipping.
+--- Lua facade over the Rust procedural sound voices (`Audio:playSfx`,
+--- `Audio:playWeapon`, `Audio:playExplosion`). Respects master/SFX volume and
+--- mute, places combat sounds by distance and side, and rate-limits rapid
+--- fire so multi-turret salvos stay punchy without piling up.
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 
 ---@class Sfx
@@ -18,119 +19,175 @@ local function effectiveVolume(gain)
 end
 
 --- Play a named procedural SFX (`ui_click`, `ui_confirm`, `ui_error`,
---- `shield_hit`, `hull_hit`, `player_hit`, `explosion`, `explosion_large`,
---- `sonar_ping`).
+--- `shield_hit`, `hull_hit`, `player_hit`, `sonar_ping`, ...).
 ---@param kind string
 ---@param gain number|nil default 1.0
 ---@param minGap number|nil minimum seconds between plays of this kind
 function Sfx.play(kind, gain, minGap)
     local game = Meridian
     local audio = game and game.audio
-    if not audio or not audio.playSfx then return end
+    if not audio then return end
     local vol = effectiveVolume(gain)
     if vol <= 0.001 then return end
-    if minGap and minGap > 0 then
-        local now = Engine and Engine.getTime and Engine:getTime() or 0
-        if lastPlayed[kind] and now - lastPlayed[kind] < minGap then
-            return
-        end
-        lastPlayed[kind] = now
-    end
+    if not Sfx.gapOpen(kind, minGap) then return end
     audio:playSfx(kind, vol)
 end
 
-local SIZE_GAIN = {
-    small = 0.90,
-    medium = 1.05,
-    large = 1.20,
-    capital = 1.35,
+--- Whether `key` may sound again, `minGap` seconds after it last did (and
+--- if so, marks it as sounding now).
+---@param key string
+---@param minGap number|nil
+---@return boolean
+function Sfx.gapOpen(key, minGap)
+    if not minGap or minGap <= 0 then return true end
+    local now = Engine and Engine.getTime and Engine:getTime() or 0
+    local last = lastPlayed[key]
+    if last and now - last < minGap then
+        return false
+    end
+    lastPlayed[key] = now
+    return true
+end
+
+--- Where a sound is heard from: its distance from the camera and how far to
+--- the right (+1) or left (-1) it is. Nil without a camera.
+---@param pos table world position with x, y, z fields
+---@return number|nil dist
+---@return number pan
+local function hearFrom(pos)
+    local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
+    if not eye then return nil, 0 end
+    local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z
+    local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if dist < 1e-4 then return dist, 0 end
+    local right = CameraManager:getRight()
+    if not right then return dist, 0 end
+    local pan = (dx * right.x + dy * right.y + dz * right.z) / dist
+    return dist, math.max(-1, math.min(1, pan))
+end
+
+local function newSeed()
+    return math.random(1, 2147483646)
+end
+
+local EXPLOSION_SIZE = {
+    small = 0.05,
+    medium = 0.35,
+    large = 0.65,
+    capital = 1.0,
 }
 
---- Play a distance-attenuated ship death explosion rumble based on world
---- position and size class (`small`, `medium`, `large`, `capital`).
+--- Play a ship's death explosion, placed by world position, its weight from
+--- the size class (`small`, `medium`, `large`, `capital`).
 ---@param pos table|nil world position with x, y, z fields
 ---@param sizeClass string|nil
 function Sfx.playExplosion(pos, sizeClass)
-    local large = sizeClass == "large" or sizeClass == "capital"
-    local kind = large and "explosion_large" or "explosion"
-    local baseGain = SIZE_GAIN[sizeClass] or 1.0
-    local atten = 1.0
+    local audio = Meridian and Meridian.audio
+    if not audio then return end
+    local size = EXPLOSION_SIZE[sizeClass] or 0.35
+    -- Bigger blasts carry further
+    local refDist = 14.0 + 14.0 * size
+    local maxDist = 80.0 + 50.0 * size
+    local dist, pan = 0, 0
     if pos then
-        local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
-        if eye then
-            local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z
-            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-            local refDist = large and 24.0 or 14.0
-            local maxDist = large and 120.0 or 80.0
-            if dist > maxDist then return end
-            atten = 1.0 / (1.0 + (dist / refDist) ^ 1.35)
-        end
+        local d, p = hearFrom(pos)
+        if d then dist, pan = d, p end
     end
-    local gain = baseGain * atten
-    if gain < 0.06 then return end
-    Sfx.play(kind, math.min(1.4, gain), 0.10)
+    if dist > maxDist then return end
+    local atten = 1.0 / (1.0 + (dist / refDist) ^ 1.35)
+    local vol = effectiveVolume((0.95 + 0.4 * size) * atten)
+    if vol < 0.04 then return end
+    if not Sfx.gapOpen("explosion", 0.08) then return end
+    audio:playExplosion(size, newSeed(), vol, dist / maxDist, pan)
 end
 
+--- Each sound family's shortest gap between shots, seconds.
 local WEAPON_MIN_GAP = {
-    weapon_laser   = 0.065,
-    weapon_cannon  = 0.055,
-    weapon_plasma  = 0.075,
-    weapon_railgun = 0.095,
-    weapon_missile = 0.120,
+    cannon = 0.055,
+    flak = 0.045,
+    rail = 0.09,
+    laser = 0.06,
+    beam = 0.2,
+    plasma = 0.075,
+    missile = 0.12,
 }
 
---- Classify a weapon definition into one of the procedural weapon-fire SFX kinds.
----@param weapon table|nil
+local CALIBRE = {
+    [Enums.Weapon.MountSizeClass.SM] = 0.15,
+    [Enums.Weapon.MountSizeClass.M] = 0.4,
+    [Enums.Weapon.MountSizeClass.L] = 0.7,
+    [Enums.Weapon.MountSizeClass.XL] = 0.95,
+}
+
+--- The sound family a weapon fires with: what its shot is, not its name.
+---@param weapon WeaponDefinition
 ---@return string
-local function classifyWeapon(weapon)
-    if not weapon then return "weapon_cannon" end
+local function weaponFamily(weapon)
     local eff = weapon.effect
-    if eff and eff.kind == Enums.Weapon.Effect.Beam then
-        return "weapon_laser"
+    if weapon.launcherFamilyId == Enums.Weapon.LauncherFamily.Missile
+        or weapon.combatRole == Enums.Weapon.CombatRole.Missile
+        or (eff and eff.archetype == "missile") then
+        return "missile"
     end
-    if eff and eff.archetype == "missile" then
-        return "weapon_missile"
+    if not eff then return "cannon" end
+    if eff.kind == Enums.Weapon.Effect.Beam then
+        return "beam"
     end
-    local role = weapon.combatRole
-    if role and role == Enums.Weapon.CombatRole.Missile then
-        return "weapon_missile"
+    local p = Enums.Weapon.Projectile
+    if eff.id == p.LaserBolt then
+        return "laser"
+    elseif eff.id == p.Flak then
+        return "flak"
+    elseif eff.id == p.RailSlug then
+        return "rail"
+    elseif eff.id == p.Plasma then
+        return "plasma"
     end
-    local tag = string.lower(tostring(weapon.id or weapon.name or weapon.displayName or ""))
-    if tag:find("missile") or tag:find("torpedo") or tag:find("rocket") then
-        return "weapon_missile"
-    elseif tag:find("rail") or tag:find("gauss") or tag:find("lance") or tag:find("artillery") then
-        return "weapon_railgun"
-    elseif tag:find("plasma") or tag:find("ion") or tag:find("blaster") or tag:find("pulse") then
-        return "weapon_plasma"
-    elseif tag:find("laser") or tag:find("beam") then
-        return "weapon_laser"
-    end
-    if role and (role == Enums.Weapon.CombatRole.Heavy or role == Enums.Weapon.CombatRole.CapitalHeavy) then
-        return "weapon_railgun"
-    end
-    return "weapon_cannon"
+    return "cannon"
 end
 
---- Play a distance-attenuated weapon fire sound effect.
+--- A steady pitch per weapon model, so each gun keeps its own voice:
+--- about +-8% around 1.
+---@param weapon WeaponDefinition
+---@return number
+local function weaponPitch(weapon)
+    local key = tostring(weapon.baseWeaponId or weapon.id or 0) .. (weapon.name or "")
+    local h = 0
+    for i = 1, #key do
+        h = (h * 31 + key:byte(i)) % 1000003
+    end
+    return 0.92 + 0.16 * ((h % 1000) / 999)
+end
+
+--- Play a weapon firing, placed by its muzzle position.
 ---@param pos table|nil world muzzle position with x, y, z fields
----@param weapon table|nil weapon definition
+---@param weapon WeaponDefinition|nil
 ---@param isPlayer boolean|nil true when fired by the player's own ship
 function Sfx.playWeaponFire(pos, weapon, isPlayer)
-    local kind = classifyWeapon(weapon)
-    local baseGain = isPlayer and 0.62 or 0.42
-    local atten = 1.0
-    if not isPlayer and pos then
-        local eye = CameraManager and CameraManager.getEye and CameraManager:getEye()
-        if eye then
-            local dx, dy, dz = pos.x - eye.x, pos.y - eye.y, pos.z - eye.z
-            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-            if dist > 45.0 then return end
-            atten = 1.0 / (1.0 + (dist / 10.0) ^ 1.5)
-        end
+    local audio = Meridian and Meridian.audio
+    if not audio or not weapon then return end
+    local family = weaponFamily(weapon)
+    local calibre = CALIBRE[weapon.mountSizeClass] or 0.4
+    local maxDist = 45.0 + 25.0 * calibre
+    local dist, pan = 0, 0
+    if pos then
+        local d, p = hearFrom(pos)
+        if d then dist, pan = d, p end
     end
-    local gain = baseGain * atten
-    if gain < 0.05 then return end
-    Sfx.play(kind, gain, WEAPON_MIN_GAP[kind] or 0.06)
+    local atten = 1.0
+    if isPlayer then
+        -- Our own guns: up close, the mounts left and right only a little
+        dist = math.min(dist, 2.0)
+        pan = pan * 0.3
+    else
+        if dist > maxDist then return end
+        atten = 1.0 / (1.0 + (dist / (10.0 + 8.0 * calibre)) ^ 1.5)
+    end
+    local vol = effectiveVolume((isPlayer and 0.62 or 0.42) * atten)
+    if vol < 0.03 then return end
+    local key = (isPlayer and "p_" or "o_") .. family
+    if not Sfx.gapOpen(key, WEAPON_MIN_GAP[family]) then return end
+    audio:playWeapon(family, calibre, weaponPitch(weapon), newSeed(), vol, dist / maxDist, pan)
 end
 
 return Sfx

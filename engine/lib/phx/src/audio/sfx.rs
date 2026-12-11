@@ -14,46 +14,8 @@ pub enum SfxKind {
     ShieldHit,
     HullHit,
     PlayerHitRumble,
-    Explosion,
-    ExplosionLarge,
-    WeaponLaser,
-    WeaponCannon,
-    WeaponPlasma,
-    WeaponRailgun,
-    WeaponMissile,
     WarpCharge,
     WarpEngage,
-    SonarPing,
-}
-
-/// The sonar ping's tone (Hz) `t` seconds in: it starts a little high and
-/// settles, as a struck transducer does.
-const PING_HZ: f32 = 1215.0;
-const PING_GLIDE: f32 = 70.0;
-const PING_GLIDE_RATE: f32 = 9.0;
-
-/// The ping's phase (cycles) `t` seconds in: the integral of its glide,
-/// worked out directly so the echoes can be the same voice later.
-#[inline]
-fn ping_phase(t: f32, ratio: f32) -> f32 {
-    let glide = PING_GLIDE * (1.0 - (-PING_GLIDE_RATE * t).exp()) / PING_GLIDE_RATE;
-    ratio * ((PING_HZ + PING_GLIDE) * t - glide)
-}
-
-/// One ping `t` seconds after it sounded (nothing before), `dull` 0 (bright)
-/// to 1 (only the fundamental): the tone, a faint detuned twin beating
-/// against it, and an inharmonic overtone that gives it its metal.
-#[inline]
-fn ping_voice(t: f32, dull: f32) -> f32 {
-    if t < 0.0 {
-        return 0.0;
-    }
-    let attack = (t / 0.0025).min(1.0);
-    let body = (ping_phase(t, 1.0) * TAU).sin() * (-t * 2.1).exp();
-    let twin = (ping_phase(t, 1.0035) * TAU).sin() * (-t * 2.4).exp() * 0.35;
-    let metal = (ping_phase(t, 2.76) * TAU).sin() * (-t * 7.5).exp() * 0.22 * (1.0 - dull);
-    let edge = (ping_phase(t, 5.40) * TAU).sin() * (-t * 22.0).exp() * 0.10 * (1.0 - dull);
-    (body + twin + metal + edge) * attack
 }
 
 impl SfxKind {
@@ -65,16 +27,8 @@ impl SfxKind {
             "shield_hit" => Some(Self::ShieldHit),
             "hull_hit" => Some(Self::HullHit),
             "player_hit" => Some(Self::PlayerHitRumble),
-            "explosion" => Some(Self::Explosion),
-            "explosion_large" => Some(Self::ExplosionLarge),
-            "weapon_laser" => Some(Self::WeaponLaser),
-            "weapon_cannon" => Some(Self::WeaponCannon),
-            "weapon_plasma" => Some(Self::WeaponPlasma),
-            "weapon_railgun" => Some(Self::WeaponRailgun),
-            "weapon_missile" => Some(Self::WeaponMissile),
             "warp_charge" => Some(Self::WarpCharge),
             "warp_engage" => Some(Self::WarpEngage),
-            "sonar_ping" => Some(Self::SonarPing),
             _ => None,
         }
     }
@@ -87,16 +41,8 @@ impl SfxKind {
             Self::ShieldHit => 0.08,
             Self::HullHit => 0.13,
             Self::PlayerHitRumble => 0.34,
-            Self::Explosion => 2.40,
-            Self::ExplosionLarge => 3.85,
-            Self::WeaponLaser => 0.11,
-            Self::WeaponCannon => 0.30,
-            Self::WeaponPlasma => 0.26,
-            Self::WeaponRailgun => 0.22,
-            Self::WeaponMissile => 0.64,
             Self::WarpCharge => 0.50,
             Self::WarpEngage => 1.30,
-            Self::SonarPing => 3.20,
         }
     }
 
@@ -106,14 +52,8 @@ impl SfxKind {
     fn bus_profile(self) -> (f32, f32, f32, f32) {
         match self {
             Self::UiClick | Self::UiConfirm | Self::UiError => (1.12, 0.55, 2.0, 1.05),
-            Self::WeaponLaser | Self::WeaponMissile => (1.50, 0.28, 3.8, 1.25),
-            Self::WeaponCannon | Self::WeaponPlasma | Self::WeaponRailgun => {
-                (1.75, 0.25, 4.2, 1.32)
-            }
             Self::ShieldHit | Self::HullHit | Self::PlayerHitRumble => (1.75, 0.24, 4.2, 1.30),
-            Self::Explosion | Self::ExplosionLarge => (1.85, 0.24, 4.5, 1.35),
             Self::WarpCharge | Self::WarpEngage => (1.38, 0.32, 3.2, 1.18),
-            Self::SonarPing => (1.05, 0.55, 2.0, 1.0),
         }
     }
 }
@@ -152,9 +92,7 @@ struct ProceduralSfxSound {
     phase_a: f32,
     phase_b: f32,
     lp_state: f32,
-    lp_state2: f32,
     lp_state_r: f32,
-    lp_state2_r: f32,
     env_state: f32,
     rng: u32,
     rng_r: u32,
@@ -170,9 +108,7 @@ impl ProceduralSfxSound {
             phase_a: 0.0,
             phase_b: 0.0,
             lp_state: 0.0,
-            lp_state2: 0.0,
             lp_state_r: 0.0,
-            lp_state2_r: 0.0,
             env_state: 0.0,
             rng: 0x51A7_1235,
             rng_r: 0x9E37_79B9,
@@ -320,138 +256,6 @@ impl ProceduralSfxSound {
                 let sub = (self.phase_a * TAU).sin() * 0.55;
                 (sub + self.lp_state * 1.15) * env * 0.65
             }
-            SfxKind::Explosion | SfxKind::ExplosionLarge => {
-                let large = matches!(self.kind, SfxKind::ExplosionLarge);
-                let tail_fade = (1.0 - ((norm - 0.78) / 0.22).clamp(0.0, 1.0)).powi(2);
-
-                // 1. Sharp reactor-breach crack & mid-punch transient
-                let crack_env = (-t * if large { 24.0 } else { 32.0 }).exp() * (t / 0.002).min(1.0);
-                let punch_hz = (if large { 155.0 } else { 195.0 }) * (-t * 22.0).exp() + 38.0;
-                self.phase_b = (self.phase_b + punch_hz * dt_f) % 1.0;
-                let punch = (self.phase_b * TAU).sin() * (-t * 14.0).exp() * 0.55;
-
-                // 2. Deep sub-bass drop & chest-rattling boom (with 2nd harmonic warmth)
-                let sub_hz = if large {
-                    52.0 * (-t * 2.2).exp() + 22.0
-                } else {
-                    70.0 * (-t * 3.1).exp() + 26.0
-                };
-                self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
-                let sub_env = (-t * if large { 1.45 } else { 2.15 }).exp() * (t / 0.008).min(1.0);
-                let sub_raw = (self.phase_a * TAU).sin()
-                    + 0.28 * (self.phase_a * TAU * 2.0).sin() * (-t * 4.0).exp();
-                let sub = (sub_raw * 1.35).tanh() * sub_env * if large { 0.95 } else { 0.70 };
-
-                // 3. Stereo 2-pole lowpass rolling rumble roar (billowing plasma & shockwave)
-                let nl = self.white();
-                let nr = self.white_r();
-                let cut = if large {
-                    580.0 * (-t * 1.55).exp() + 62.0
-                } else {
-                    920.0 * (-t * 2.25).exp() + 75.0
-                };
-                let alpha = (dt_f * cut * TAU).min(0.85);
-                self.lp_state += (nl - self.lp_state) * alpha;
-                self.lp_state2 += (self.lp_state - self.lp_state2) * alpha;
-                self.lp_state_r += (nr - self.lp_state_r) * (alpha * 0.96);
-                self.lp_state2_r += (self.lp_state_r - self.lp_state2_r) * (alpha * 0.96);
-
-                let rumble_env =
-                    (-t * if large { 0.85 } else { 1.50 }).exp() * (t / 0.014).min(1.0);
-                let billow_l = 0.80 + 0.20 * (t * (if large { 4.2 } else { 5.8 }) * TAU).sin();
-                let billow_r =
-                    0.80 + 0.20 * (t * (if large { 3.7 } else { 5.1 }) * TAU + 1.1).sin();
-                let rumble_mix = if large { 0.20 } else { 0.85 };
-
-                // 4. Secondary hull-rending crackle / debris pops in stereo
-                let crackle_env = (-t * if large { 2.4 } else { 3.5 }).exp()
-                    * ((t - 0.04).max(0.0) / 0.04).min(1.0);
-                let crackle_l = (nl - self.lp_state) * crackle_env * 0.22;
-                let crackle_r = (nr - self.lp_state_r) * crackle_env * 0.22;
-
-                let crack_mix = if large { 0.15 } else { 0.35 };
-                let crack_l = nl * crack_env * crack_mix;
-                let crack_r = nr * crack_env * crack_mix;
-
-                let exp_gain = if large { 1.00 } else { 0.85 };
-                let left = (sub
-                    + punch
-                    + crack_l
-                    + self.lp_state2 * rumble_mix * rumble_env * billow_l
-                    + crackle_l)
-                    * tail_fade
-                    * exp_gain;
-                let right = (sub
-                    + punch
-                    + crack_r
-                    + self.lp_state2_r * rumble_mix * rumble_env * billow_r
-                    + crackle_r)
-                    * tail_fade
-                    * exp_gain;
-
-                return self.apply_bus(left, right, dt_f);
-            }
-            SfxKind::WeaponLaser => {
-                // Snappy energy beam / pulse laser: bright FM chirp + crisp air crackle
-                let env = (-t * 7.0).exp() * (t / 0.002).min(1.0);
-                let hz = 1920.0 * (-t * 23.0).exp() + 450.0;
-                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
-                self.phase_b = (self.phase_b + hz * 1.995 * dt_f) % 1.0;
-                let core = (self.phase_a * TAU).sin() * 0.65 + (self.phase_b * TAU).sin() * 0.30;
-                let air = self.white() * (-t * 28.0).exp() * 0.46;
-                (core + air) * env * 0.36
-            }
-            SfxKind::WeaponCannon => {
-                // Deep autocannon / kinetic boom: heavy low-mid thump + dark filtered blast
-                let env = (-t * 10.0).exp() * (t / 0.0015).min(1.0);
-                let hz = 85.0 * (-t * 32.0).exp() + 67.0;
-                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
-                let n = self.white();
-                let cut = 450.0 * (-t * 18.0).exp() + 220.0;
-                self.lp_state += (n - self.lp_state) * (dt_f * cut * TAU).min(0.85);
-                let thump = (self.phase_a * TAU).sin() * 0.70;
-                let snap = n * (-t * 75.0).exp() * 0.10;
-                (thump + self.lp_state * 0.75 + snap) * env * 0.55
-            }
-            SfxKind::WeaponPlasma => {
-                // Weighty plasma bolt: deep resonant sweep + dark overdriven sizzle
-                let env = (-t * 7.5).exp() * (t / 0.004).min(1.0);
-                let hz = 410.0 * (-t * 14.0).exp() + 65.0;
-                self.phase_a = (self.phase_a + hz * dt_f) % 1.0;
-                self.phase_b = (self.phase_b + (hz * 0.5) * dt_f) % 1.0;
-                let n = self.white();
-                self.lp_state += (n - self.lp_state) * (dt_f * 400.0 * TAU).min(0.85);
-                let tone =
-                    ((self.phase_a * TAU).sin() * 0.75 + (self.phase_b * TAU).sin() * 0.60).tanh();
-                (tone + self.lp_state * 0.70) * env * 0.38
-            }
-            SfxKind::WeaponRailgun => {
-                // Heavy EM railgun punch: dominant sub-kick + controlled crack & ring
-                let env = (-t * 10.5).exp() * (t / 0.001).min(1.0);
-                let sub_hz = 90.0 * (-t * 16.0).exp() + 34.0;
-                let ring_hz = 820.0 * (-t * 11.0).exp() + 410.0;
-                self.phase_a = (self.phase_a + sub_hz * dt_f) % 1.0;
-                self.phase_b = (self.phase_b + ring_hz * dt_f) % 1.0;
-                let n = self.white();
-                let crack = n * (-t * 48.0).exp() * 0.15;
-                let kick = (self.phase_a * TAU).sin() * (-t * 10.0).exp() * 1.20;
-                let ring = (self.phase_b * TAU).sin() * (-t * 14.0).exp() * 0.15;
-                (crack + kick + ring) * env * 0.64
-            }
-            SfxKind::WeaponMissile => {
-                // Missile/torpedo launch: solid tube thump + longer dark rocket exhaust whoosh
-                let atk = (t / 0.035).min(1.0);
-                let tail = (-t * 3.8).exp();
-                let thump_hz = 140.0 * (-t * 24.0).exp() + 42.0;
-                self.phase_a = (self.phase_a + thump_hz * dt_f) % 1.0;
-                let n = self.white();
-                let cut = 480.0 + 850.0 * (t / 0.14).min(1.0) * (-t * 3.5).exp();
-                let alpha = (dt_f * cut * TAU).min(0.85);
-                self.lp_state += (n - self.lp_state) * alpha;
-                self.lp_state2 += (self.lp_state - self.lp_state2) * alpha;
-                let thump = (self.phase_a * TAU).sin() * (-t * 22.0).exp() * 0.60;
-                (thump + self.lp_state2 * 1.55 * atk * tail) * 0.52
-            }
             SfxKind::WarpCharge => {
                 // Deep sci-fi warp spool-up: low harmonic fifth + airy swell
                 let fade_out = (1.0 - ((norm - 0.82) / 0.18).clamp(0.0, 1.0)).powi(2);
@@ -464,42 +268,6 @@ impl ProceduralSfxSound {
                     (n - self.lp_state) * (dt_f * (320.0 + 950.0 * norm) * TAU).min(0.85);
                 let chord = (self.phase_a * TAU).sin() * 0.55 + (self.phase_b * TAU).sin() * 0.52;
                 (chord + self.lp_state * 0.78) * env * 0.24
-            }
-            SfxKind::SonarPing => {
-                // Sonar ping: the struck tone ringing out, a soft low thump
-                // under its start, a breath of watery hiss round it, and two
-                // returns (duller and quieter each time, off to either side)
-                let tail = (1.0 - ((norm - 0.85) / 0.15).clamp(0.0, 1.0)).powi(2);
-                let ping = ping_voice(t, 0.0);
-                let echo1 = ping_voice(t - 0.42, 0.55) * 0.34;
-                let echo2 = ping_voice(t - 0.97, 0.85) * 0.15;
-
-                // The thump: a short 95 Hz body as the transducer fires
-                self.phase_a = (self.phase_a + 95.0 * dt_f) % 1.0;
-                let thump =
-                    (self.phase_a * TAU).sin() * (-t * 38.0).exp() * (t / 0.002).min(1.0) * 0.30;
-
-                // The hiss: noise through two low-passes (a band round the
-                // tone), swelling with the ping and the first return
-                let nl = self.white();
-                let nr = self.white_r();
-                let a_hi = (dt_f * 2600.0 * TAU).min(0.85);
-                let a_lo = (dt_f * 700.0 * TAU).min(0.85);
-                self.lp_state += (nl - self.lp_state) * a_hi;
-                self.lp_state2 += (nl - self.lp_state2) * a_lo;
-                self.lp_state_r += (nr - self.lp_state_r) * a_hi;
-                self.lp_state2_r += (nr - self.lp_state2_r) * a_lo;
-                let hiss_env = (-t * 3.0).exp() * 0.06
-                    + (-(t - 0.42).max(0.0) * 4.0).exp()
-                        * 0.025
-                        * if t >= 0.42 { 1.0 } else { 0.0 };
-                let hiss_l = (self.lp_state - self.lp_state2) * hiss_env;
-                let hiss_r = (self.lp_state_r - self.lp_state2_r) * hiss_env;
-
-                let centre = ping * 0.42 + thump;
-                let left = (centre + echo1 * 0.42 * 1.25 + echo2 * 0.42 * 0.75 + hiss_l) * tail;
-                let right = (centre + echo1 * 0.42 * 0.75 + echo2 * 0.42 * 1.25 + hiss_r) * tail;
-                return self.apply_bus(left, right, dt_f);
             }
             SfxKind::WarpEngage => {
                 // Cinematic warp engagement: deep resonant sub-drop + subtle stereo air
@@ -552,16 +320,8 @@ mod tests {
             "shield_hit",
             "hull_hit",
             "player_hit",
-            "explosion",
-            "explosion_large",
-            "weapon_laser",
-            "weapon_cannon",
-            "weapon_plasma",
-            "weapon_railgun",
-            "weapon_missile",
             "warp_charge",
             "warp_engage",
-            "sonar_ping",
         ] {
             let kind = SfxKind::from_name(name).expect("known sfx kind");
             let mut sfx = ProceduralSfxSound::new(kind, 0.8);

@@ -83,7 +83,31 @@ function Audio:setProceduralMusicVolume(volume) end
 function Audio:setProceduralMusicState(intensity, warp, docked, hostility, seed) end
 
 -- Play a procedural one-shot UI or combat SFX (`ui_click`, `ui_confirm`,
--- `ui_error`, `shield_hit`, `hull_hit`, `explosion`).
+-- `ui_error`, `shield_hit`, `hull_hit`, `player_hit`, `warp_charge`,
+-- `warp_engage`, `sonar_ping`).
 ---@param kind string
 ---@param volume number
 function Audio:playSfx(kind, volume) end
+
+-- A weapon firing, made fresh for this shot: `family` (`cannon`,
+-- `flak`, `rail`, `laser`, `beam`, `plasma`, `missile`), `calibre` 0
+-- (small) to 1 (the biggest), `pitch` (1 as made; each weapon type its
+-- own), `seed` (a different one each shot), `distance` 0 (here) to 1
+-- (as far as it carries) and `pan` -1 (left) to 1 (right).
+---@param family string
+---@param calibre number
+---@param pitch number
+---@param seed integer
+---@param volume number
+---@param distance number
+---@param pan number
+function Audio:playWeapon(family, calibre, pitch, seed, volume, distance, pan) end
+
+-- An explosion: `size` 0 (a fighter) to 1 (a capital ship), `seed` (a
+-- different one each time), `distance` and `pan` as for `play_weapon`.
+---@param size number
+---@param seed integer
+---@param volume number
+---@param distance number
+---@param pan number
+function Audio:playExplosion(size, seed, volume, distance, pan) end

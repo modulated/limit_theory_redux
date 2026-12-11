@@ -34,6 +34,8 @@ function Loader.defineType()
             void           Audio_SetProceduralMusicVolume (Audio*, float volume);
             void           Audio_SetProceduralMusicState  (Audio*, float intensity, float warp, float docked, float hostility, uint32 seed);
             void           Audio_PlaySfx                  (Audio*, cstr kind, float volume);
+            void           Audio_PlayWeapon               (Audio*, cstr family, float calibre, float pitch, uint32 seed, float volume, float distance, float pan);
+            void           Audio_PlayExplosion            (Audio*, float size, uint32 seed, float volume, float distance, float pan);
         ]]
     end
 
@@ -77,6 +79,8 @@ function Loader.defineType()
                 setProceduralMusicVolume = libphx.Audio_SetProceduralMusicVolume,
                 setProceduralMusicState  = libphx.Audio_SetProceduralMusicState,
                 playSfx                  = libphx.Audio_PlaySfx,
+                playWeapon               = libphx.Audio_PlayWeapon,
+                playExplosion            = libphx.Audio_PlayExplosion,
             },
         }
 
