@@ -1,0 +1,64 @@
+name: Data Check
+
+# The game's data (res/data/*.toml) checked the way the game loads it, and
+# renamed items and modules checked for places that still use the old name.
+# Edits made on github.com are checked too: the errors show on the file and
+# line in the commit or pull request.
+
+on:
+    pull_request:
+        paths:
+            - "res/data/**"
+            - "script/**/*.lua"
+            - "tools/data-check.lua"
+            - "tools/data-rename.lua"
+            - ".github/workflows/data-check.yaml"
+    push:
+        branches:
+            - main
+        paths:
+            - "res/data/**"
+            - "script/**/*.lua"
+            - "tools/data-check.lua"
+            - "tools/data-rename.lua"
+            - ".github/workflows/data-check.yaml"
+    workflow_dispatch:
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    data-check:
+        name: items, modules, recipes and the rest
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+            - name: Install LuaJIT
+              run: sudo apt-get update -q && sudo apt-get install -y -q luajit
+            - name: Load and cross-check the data
+              shell: bash
+              run: |
+                  set -o pipefail
+                  # "path:line: message" -> an error on that line of the file
+                  luajit tools/data-check.lua 2>&1 | sed -E \
+                      's#^(\./)?(res/data/[^:]+):([0-9]+): (.*)#::error file=\2,line=\3::\4#'
+            - name: Renamed items and modules carried through
+              if: ${{ !cancelled() }}
+              shell: bash
+              env:
+                  BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+              run: |
+                  set -o pipefail
+                  # The first push of a branch has no "before"
+                  if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+                      BASE=HEAD^
+                  fi
+                  luajit tools/data-rename.lua --since "$BASE" --check | sed -E \
+                      "s#^([^: ]+):([0-9]+): (.*)#::error file=\1,line=\2::\3 (run: luajit tools/data-rename.lua --since $BASE --apply)#"

@@ -41,6 +41,18 @@ Unknown fields are refused too, so a misspelt key is not silently ignored. For b
     luajit tools/data-check.lua --csv recipes   # a spreadsheet: costs, values, margins
     luajit tools/economy-sim.lua --recipes      # every recipe's margin at base prices
 
+To rename an item or module, change its `name` in `items.toml` or `modules.toml` (keep the
+id), then carry the new name through everything that still says the old one -- recipes, ores,
+loot, salvage, zones, the module's `item`, the Lua and its `Items.<Key>` keys, the docs:
+
+    luajit tools/data-rename.lua                # the renames since the last commit, and where
+    luajit tools/data-rename.lua --apply        # rewrite them all to the new names
+    luajit tools/data-rename.lua --since main   # ...or since another commit
+
+The **Data Check** workflow runs `data-check` and `data-rename --check` on every push and pull
+request that touches `res/data` or the scripts, edits on github.com included; a mistake shows as
+an error on its file and line.
+
 To add an item, recipe or module: add a block to the file with the next free id (each file ends
 by saying which, and `data-check` prints them), name things as `items.toml` does, and run
 `data-check`. The hulls are still Lua (`Shared/Definitions/HullDefs.lua`): their weapon sockets
