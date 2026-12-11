@@ -101,8 +101,11 @@ end
 function Meridian:updateOverview(dt)
     -- The cursor is the UI's while the overview or a question is on screen
     local overview = self:overviewShowing()
-    local showing = overview or self:confirmationShowing() or self:windowsShowing()
-        or (self.debugMenuOpen and not self.docked)
+    -- (A boolean: a nil here would read as a change every frame, and the
+    -- camera's cursor would be put back each frame -- no free cursor on
+    -- Space, no free look on the right button)
+    local showing = (overview or self:confirmationShowing() or self:windowsShowing()
+        or (self.debugMenuOpen and not self.docked)) and true or false
     if showing ~= (self.overviewHoldsCursor == true) then
         self.overviewHoldsCursor = showing
         if self.player then self.player:setMouseSteering(not showing) end
