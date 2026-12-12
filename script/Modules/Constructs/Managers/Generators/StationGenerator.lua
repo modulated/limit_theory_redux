@@ -105,6 +105,19 @@ function StationGenerator:createStation(seed, config, stats)
         end
     end
 
+    -- Spawn any animated station parts (spinning habitat rings, rotating radar dishes)
+    -- and ensure the motion + ambient logistics drone systems are active.
+    if model.parts and #model.parts > 0 then
+        local StationPartEntity = require("Modules.Constructs.Entities.StationPartEntity")
+        local spawnedParts = {}
+        for _, part in ipairs(model.parts) do
+            spawnedParts[#spawnedParts + 1] = StationPartEntity(entity, part.meshes, part)
+        end
+        entity.stationParts = spawnedParts
+    end
+    require("Modules.Constructs.Systems.StationMotionSystem"):init()
+    require("Modules.Constructs.Systems.StationDroneSystem"):init()
+
     return entity
 end
 

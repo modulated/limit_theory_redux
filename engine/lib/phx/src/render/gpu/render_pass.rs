@@ -687,6 +687,12 @@ impl Renderer {
         }
     }
 
+    /// Set the simulated shader time (seconds, wrapped periodically) exposed as
+    /// `shaderTime` (`ubo_time.x`) in `ViewBlock`.
+    pub fn set_shader_time_intern(&mut self, seconds: f32) {
+        self.data.camera.shader_time = seconds;
+    }
+
     /// Set the environment cube maps (`envMap`, `irMap`; group 0) for the
     /// passes that begin from now on and the open pass.
     pub fn set_environment_intern(

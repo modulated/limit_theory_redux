@@ -30,7 +30,7 @@ layout(std140) uniform ViewBlock {
     mat4 ubo_mProjUI;
     mat4 ubo_mWorldViewUI;
     vec4 ubo_viewport;     // x, y, w, h in pixels
-    vec4 ubo_time;         // reserved
+    vec4 ubo_time;         // x = shaderTime (simulated seconds, wrapped every hour)
 };
 
 // Convenience accessors (maintain compatibility with existing code)
@@ -40,5 +40,6 @@ layout(std140) uniform ViewBlock {
 #define mProjInv ubo_mProjInv
 #define eye ubo_eye.xyz
 #define starDir ubo_starDir.xyz
+#define shaderTime ubo_time.x
 #define mProjUI ubo_mProjUI
 #define mWorldViewUI ubo_mWorldViewUI

@@ -11,6 +11,7 @@ pub struct CameraState {
     pub view: Mat4,
     pub proj: Mat4,
     pub star_dir: Vec3,
+    pub shader_time: f32,
 }
 
 impl Default for CameraState {
@@ -19,6 +20,7 @@ impl Default for CameraState {
             view: Mat4::IDENTITY,
             proj: Mat4::IDENTITY,
             star_dir: Vec3::Y,
+            shader_time: 0.0,
         }
     }
 }
@@ -103,7 +105,7 @@ impl ViewBlock {
             m_proj_ui: [0.0; 16],
             m_world_view_ui: Mat4::IDENTITY.to_cols_array(),
             viewport: [0.0; 4],
-            time: [0.0; 4],
+            time: [camera.shader_time, 0.0, 0.0, 0.0],
         };
         block.set_viewport(viewport, is_window);
         block

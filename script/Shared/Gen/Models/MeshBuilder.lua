@@ -861,6 +861,24 @@ function MeshBuilder.emissiveMaterial(r, g, b)
     return mat
 end
 
+--- Create a blinking navigation beacon material (`Materials.Beacon`).
+---@param r number
+---@param g number
+---@param b number
+---@return MaterialInstance
+function MeshBuilder.beaconMaterial(r, g, b)
+    local Materials = require("Shared.Registries.Materials")
+    local mat = Materials.Beacon:instance()
+    if mat and mat.params then
+        local c = mat:params().color
+        if c then
+            c.x, c.y, c.z = r or 1.0, g or 0.85, b or 0.4
+            mat:commit()
+        end
+    end
+    return mat
+end
+
 --- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes.
 ---@param entries table[] list of `{ mesh = Mesh|MeshBuilder, material = MaterialInstance }`
 ---@return MeshWithMaterial[]

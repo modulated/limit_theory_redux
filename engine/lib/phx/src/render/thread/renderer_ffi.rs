@@ -291,6 +291,11 @@ impl Renderer {
         self.set_camera_intern(view, proj, *star_dir);
     }
 
+    /// Set the simulated shader time (seconds) read by shaders as `shaderTime`.
+    pub fn set_shader_time(&mut self, seconds: f32) {
+        self.set_shader_time_intern(seconds);
+    }
+
     /// Set the environment cube maps (`envMap` and `irMap` of group 0) of the
     /// passes that begin from now on (and of the open pass). Replaces
     /// the old per-shader `envMap`/`irMap` variables.

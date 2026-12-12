@@ -198,6 +198,10 @@ function Renderer:swapBuffers() end
 ---@param starDir Vec3f
 function Renderer:setCamera(view, proj, starDir) end
 
+-- Set the simulated shader time (seconds) read by shaders as `shaderTime`.
+---@param seconds number
+function Renderer:setShaderTime(seconds) end
+
 -- Set the environment cube maps (`envMap` and `irMap` of group 0) of the
 -- passes that begin from now on (and of the open pass). Replaces
 -- the old per-shader `envMap`/`irMap` variables.

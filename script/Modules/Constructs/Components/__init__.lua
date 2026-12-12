@@ -14,5 +14,6 @@ return {
     Projectile        = require("Modules.Constructs.Components.ProjectileComponent"),
     Beam              = require("Modules.Constructs.Components.BeamComponent"),
     Loadout           = require("Modules.Constructs.Components.LoadoutComponent"),
-
+    StationPart       = require("Modules.Constructs.Components.StationPartComponent"),
+    StationDrone      = require("Modules.Constructs.Components.StationDroneComponent"),
 }

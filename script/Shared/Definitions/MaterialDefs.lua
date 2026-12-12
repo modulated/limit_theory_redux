@@ -54,6 +54,15 @@ MaterialType {
 }
 
 ---@class Materials
+---@field Beacon MaterialType
+MaterialType {
+    name     = "Beacon",
+    shader   = { "wvp", "material/beacon" },
+    state    = { blend = BlendMode.Disabled },
+    defaults = { color = Vec3f(1.0, 0.85, 0.4) },
+}
+
+---@class Materials
 ---@field PlanetSurface MaterialType
 -- Per instance: color1..4, atmoScale and the look of its type (from the planet's gen
 -- options, PlanetMaterials.planet; the shaders derive rPlanet/rAtmo from the draw's

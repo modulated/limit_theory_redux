@@ -20,7 +20,7 @@ local PALETTES = {
 -------------------------------------------------------------------------------
 -- 1. TRADE HUB (dual habitat wheel rings + central octagonal docking spire)
 -------------------------------------------------------------------------------
-local function buildTradeHub(hull, glow, beacon, trim, rng)
+local function buildTradeHub(hull, _glow, beacon, trim, rng, parts)
     -- Central armored docking spire (Y axis vertical)
     hull:addPrism({ 0, 0, 0 }, 11.5, { radiusA = 1.9, radiusB = 2.1, sides = 8, axis = "y", ao = 0.88 })
     -- Wide midship docking collar & hangar bay deck + structural collar bands
@@ -35,43 +35,48 @@ local function buildTradeHub(hull, glow, beacon, trim, rng)
     trim:addSensorMast({ 0, 8.0, 0 }, 3.4, 0.20, { ao = 0.84 })
     trim:addPrism({ 0, -9.2, 0 }, 2.6, { radiusA = 0.08, radiusB = 0.18, sides = 6, axis = "y", ao = 0.74 })
 
-    -- Primary grand habitat ring (R = 8.0)
+    -- Primary grand habitat ring (R = 8.0) — spins around Y axis
     local mainR = 7.6 + (rng and rng:getUniformRange(-0.4, 0.8) or 0.4)
-    hull:addTorus({ 0, 0.2, 0 }, mainR, 0.92, { minorRy = 0.72, ringSegs = 24, tubeSegs = 6, axis = "y", ao = 0.90 })
-    -- Glowing habitat window strips along outer and inner rim of the main ring
-    glow:addTorus({ 0, 0.2, 0 }, mainR + 0.86, 0.10, { minorRy = 0.16, ringSegs = 24, tubeSegs = 4, axis = "y" })
-    glow:addTorus({ 0, 0.2, 0 }, mainR - 0.86, 0.08, { minorRy = 0.14, ringSegs = 24, tubeSegs = 4, axis = "y" })
-
-    -- 8 ring segment clamp ribs around main ring + 4 heavy radial spokes & docking pods
+    local r1Hull, r1Trim, r1Glow, r1Beacon = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()
+    r1Hull:addTorus({ 0, 0, 0 }, mainR, 0.92, { minorRy = 0.72, ringSegs = 24, tubeSegs = 6, axis = "y", ao = 0.90 })
+    r1Glow:addTorus({ 0, 0, 0 }, mainR + 0.86, 0.10, { minorRy = 0.16, ringSegs = 24, tubeSegs = 4, axis = "y" })
+    r1Glow:addTorus({ 0, 0, 0 }, mainR - 0.86, 0.08, { minorRy = 0.14, ringSegs = 24, tubeSegs = 4, axis = "y" })
     for i = 0, 7 do
         local ang = (i / 8) * math.pi * 2
         local ca, sa = math.cos(ang), math.sin(ang)
         if i % 2 == 0 then
-            trim:addStrut({ ca * 2.2, 0.2, sa * 2.2 }, { ca * (mainR - 0.6), 0.2, sa * (mainR - 0.6) },
+            r1Trim:addStrut({ ca * 2.2, 0, sa * 2.2 }, { ca * (mainR - 0.6), 0, sa * (mainR - 0.6) },
                 0.46, { sides = 6, ao = 0.76 })
-            -- Diagonal underside bracing truss
-            trim:addStrut({ ca * 2.1, -2.0, sa * 2.1 }, { ca * (mainR - 1.2), 0.1, sa * (mainR - 1.2) },
+            r1Trim:addStrut({ ca * 2.1, -2.2, sa * 2.1 }, { ca * (mainR - 1.2), -0.1, sa * (mainR - 1.2) },
                 0.22, { sides = 4, ao = 0.68 })
-            -- Armored ring node block at spoke junction
-            hull:addBox({ ca * mainR, 0.2, sa * mainR }, { 1.15, 0.95, 1.15 }, { ao = 0.94, yaw = -ang })
-            -- Docking approach guide beacons
-            beacon:addBox({ ca * (mainR + 1.2), 0.2, sa * (mainR + 1.2) }, { 0.16, 0.55, 0.16 }, { yaw = -ang })
+            r1Hull:addBox({ ca * mainR, 0, sa * mainR }, { 1.15, 0.95, 1.15 }, { ao = 0.94, yaw = -ang })
+            r1Beacon:addBox({ ca * (mainR + 1.2), 0, sa * (mainR + 1.2) }, { 0.16, 0.55, 0.16 }, { yaw = -ang })
         else
-            -- Intermediate ring bulkhead clamp collar
-            trim:addBox({ ca * mainR, 0.2, sa * mainR }, { 1.04, 0.84, 0.36 }, { ao = 0.74, yaw = -ang })
+            r1Trim:addBox({ ca * mainR, 0, sa * mainR }, { 1.04, 0.84, 0.36 }, { ao = 0.74, yaw = -ang })
         end
     end
+    parts[#parts + 1] = {
+        hull = r1Hull, trim = r1Trim, glow = r1Glow, beacon = r1Beacon,
+        pivot = Vec3f(0, 0.2, 0), axis = Vec3f(0, 1, 0), sign = 1, rate = 0.085,
+        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0,
+    }
 
-    -- Secondary upper commercial ring (R = 4.8) rotated 45 degrees
+    -- Secondary upper commercial ring (R = 4.8) — counter-rotating around Y axis
     local subR = 4.8
-    hull:addTorus({ 0, 3.6, 0 }, subR, 0.52, { minorRy = 0.46, ringSegs = 16, tubeSegs = 6, axis = "y", ao = 0.92 })
-    glow:addTorus({ 0, 3.6, 0 }, subR + 0.48, 0.07, { minorRy = 0.10, ringSegs = 16, tubeSegs = 4, axis = "y" })
+    local r2Hull, r2Trim, r2Glow = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()
+    r2Hull:addTorus({ 0, 0, 0 }, subR, 0.52, { minorRy = 0.46, ringSegs = 16, tubeSegs = 6, axis = "y", ao = 0.92 })
+    r2Glow:addTorus({ 0, 0, 0 }, subR + 0.48, 0.07, { minorRy = 0.10, ringSegs = 16, tubeSegs = 4, axis = "y" })
     for i = 0, 3 do
         local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
         local ca, sa = math.cos(ang), math.sin(ang)
-        trim:addStrut({ ca * 1.6, 3.6, sa * 1.6 }, { ca * (subR - 0.3), 3.6, sa * (subR - 0.3) },
+        r2Trim:addStrut({ ca * 1.6, 0, sa * 1.6 }, { ca * (subR - 0.3), 0, sa * (subR - 0.3) },
             0.28, { sides = 4, ao = 0.76 })
     end
+    parts[#parts + 1] = {
+        hull = r2Hull, trim = r2Trim, glow = r2Glow,
+        pivot = Vec3f(0, 3.6, 0), axis = Vec3f(0, 1, 0), sign = -1, rate = 0.13,
+        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0.5,
+    }
 
     -- Illuminated docking bay ports around central collar + spire tip beacons
     for i = 0, 3 do
@@ -178,7 +183,7 @@ end
 -------------------------------------------------------------------------------
 -- 4. MODULAR FRONTIER / PLAYER OUTPOST (octagonal hub + 4 solar wings + dish)
 -------------------------------------------------------------------------------
-local function buildOutpost(hull, glow, beacon, trim, _rng)
+local function buildOutpost(hull, glow, beacon, trim, rng, parts)
     -- Central octagonal operations hub
     hull:addPrism({ 0, 0, 0 }, 3.8, { radiusA = 3.2, radiusB = 3.2, sides = 8, axis = "y", ao = 0.92 })
     -- Recessed midship docking collar
@@ -186,11 +191,17 @@ local function buildOutpost(hull, glow, beacon, trim, _rng)
     glow:addTorus({ 0, 0.65, 0 }, 3.55, 0.08, { ringSegs = 16, tubeSegs = 4, axis = "y" })
     glow:addTorus({ 0, -0.65, 0 }, 3.55, 0.08, { ringSegs = 16, tubeSegs = 4, axis = "y" })
 
-    -- Upper command dome & deep-space comms/sensor dish tower
+    -- Upper command dome & rotating deep-space comms/sensor dish tower
     hull:addPrism({ 0, 2.8, 0 }, 2.2, { radiusA = 2.2, radiusB = 1.4, sides = 8, axis = "y", ao = 0.94 })
     trim:addPrism({ 0, 5.2, 0 }, 3.0, { radiusA = 0.35, radiusB = 0.22, sides = 6, axis = "y", ao = 0.80 })
-    hull:addDish({ 0, 6.4, 0 }, 2.2, 1.1, { sides = 10, axis = "y", ao = 0.92 })
-    beacon:addPrism({ 0, 7.6, 0 }, 0.35, { radiusA = 0.22, radiusB = 0.22, sides = 6, axis = "y" })
+    local dishHull, dishBeacon = MeshBuilder.new(), MeshBuilder.new()
+    dishHull:addDish({ 0, 0, 0 }, 2.2, 1.1, { sides = 10, axis = "y", ao = 0.92 })
+    dishBeacon:addPrism({ 0, 1.2, 0 }, 0.35, { radiusA = 0.22, radiusB = 0.22, sides = 6, axis = "y" })
+    parts[#parts + 1] = {
+        hull = dishHull, beacon = dishBeacon,
+        pivot = Vec3f(0, 6.4, 0), axis = Vec3f(0, 1, 0), sign = 1, rate = 0.42,
+        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0,
+    }
 
     -- Ventral storage vault & reactor core
     trim:addPrism({ 0, -3.4, 0 }, 3.2, { radiusA = 1.6, radiusB = 2.4, sides = 8, axis = "y", ao = 0.74 })
@@ -372,7 +383,8 @@ function StationModels.generate(seed, config)
     local trim = MeshBuilder.new()
     local glow = MeshBuilder.new()
     local beacon = MeshBuilder.new()
-    BUILDERS[archetype](hull, glow, beacon, trim, rng)
+    local rawParts = {}
+    BUILDERS[archetype](hull, glow, beacon, trim, rng, rawParts)
 
     local pal = PALETTES[archetype] or PALETTES.tradeHub
     local hullMesh = hull:getMesh()
@@ -380,7 +392,7 @@ function StationModels.generate(seed, config)
         config.paintColor or pal.paint, { 0.22, 3.2, 0.4, 0.0 }, pal.hullTex)
     local trimMat = MeshBuilder.trimMaterial(pal.trimTex)
     local glowMat = MeshBuilder.emissiveMaterial(pal.glow[1], pal.glow[2], pal.glow[3])
-    local beaconMat = MeshBuilder.emissiveMaterial(pal.beacon[1], pal.beacon[2], pal.beacon[3])
+    local beaconMat = MeshBuilder.beaconMaterial(pal.beacon[1], pal.beacon[2], pal.beacon[3])
 
     local meshes = MeshBuilder.assemble({
         { mesh = hullMesh, material = hullMat },
@@ -389,9 +401,30 @@ function StationModels.generate(seed, config)
         { mesh = beacon,   material = beaconMat },
     })
 
+    local parts = {}
+    for _, rp in ipairs(rawParts) do
+        local partEntries = {}
+        if rp.hull then partEntries[#partEntries + 1] = { mesh = rp.hull, material = hullMat } end
+        if rp.trim then partEntries[#partEntries + 1] = { mesh = rp.trim, material = trimMat } end
+        if rp.glow then partEntries[#partEntries + 1] = { mesh = rp.glow, material = glowMat } end
+        if rp.beacon then partEntries[#partEntries + 1] = { mesh = rp.beacon, material = beaconMat } end
+        local pMeshes = MeshBuilder.assemble(partEntries)
+        if #pMeshes > 0 then
+            parts[#parts + 1] = {
+                meshes = pMeshes,
+                pivot = rp.pivot,
+                axis = rp.axis,
+                sign = rp.sign,
+                phase = rp.phase,
+                rate = rp.rate,
+            }
+        end
+    end
+
     return {
         mesh = hullMesh,
         meshes = meshes,
+        parts = parts,
         archetype = archetype,
     }
 end

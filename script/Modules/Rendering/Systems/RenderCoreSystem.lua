@@ -293,6 +293,9 @@ end
 ---@param name RenderingPassName
 ---@return RenderPass
 function RenderCoreSystem:beginScenePass(name)
+    if Renderer.setShaderTime then
+        Renderer:setShaderTime((Engine:getTime() or 0) % 3600)
+    end
     return Renderer:beginPass(self:scenePassDesc(self.passes[name]))
 end
 
