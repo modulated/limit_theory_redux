@@ -57,6 +57,7 @@
 
 local SensorModel = require("Modules.Sensors.SensorModel")
 local SensorText = require("Modules.Sensors.SensorText")
+local PoiIcons = require("UI.PoiIcons")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local PhysicsComponents = require("Modules.Physics.Components")
 local CoreComponents = require("Modules.Core.Components")
@@ -173,8 +174,11 @@ local NO_OUTLINE = Color(0, 0, 0, 0)
 -- The map icons: white textures with the shape in the alpha channel, made
 -- from the game map icons' SVG by tools/ui-icons. An icon's longer side fills
 -- ICON_FILL of its texture; `<name>-glow` is it blurred, filling GLOW_FILL.
+-- Ships use the place icons' ship markers (`PoiIcons.shipKind`), as the
+-- world's labels and the system map draw them; a name with a folder is
+-- loaded from there, any other from map-icon/.
 local ICON_FILL, GLOW_FILL = 120 / 128, 32 / 64
-local SHIP_ICONS = { "fighter", "corvette", "capital-ship" } -- by class: I, II, III
+local SHIP_BY_CLASS = { "ship-small", "ship-medium", "ship-large" } -- a wreck by its class: I, II, III
 local iconTextures = {}
 
 --- An icon's texture, loaded once. `Tex2D.Load` gives a single level, so the
@@ -183,7 +187,7 @@ local iconTextures = {}
 local function iconTexture(name)
     local tex = iconTextures[name]
     if not tex then
-        local src = Tex2D.Load("map-icon/" .. name)
+        local src = Tex2D.Load(name:find("/", 1, true) and name or ("map-icon/" .. name))
         local size = src:getSize()
         tex = Tex2D.Create(math.floor(size.x), math.floor(size.y), TexFormat.RGBA8, { mips = true })
         tex:setDataBytes(src:getDataBytes(PixelFormat.RGBA, DataFormat.U8), PixelFormat.RGBA, DataFormat.U8)
@@ -248,7 +252,8 @@ local function iconName(o)
     if o.kind == "station" or o.kind == "asteroid" or o.kind == "star" then return o.kind end
     if o.kind == "planet" then return "planet-rocky" end
     if o.kind == "anomaly" then return "wormhole" end
-    return SHIP_ICONS[SensorModel.shipClass(o)] or SHIP_ICONS[1] -- ships and wrecks by class
+    if o.kind == "ship" and o.entity then return "poi-icon/" .. PoiIcons.shipKind(o.entity) end
+    return "poi-icon/" .. (SHIP_BY_CLASS[SensorModel.shipClass(o)] or SHIP_BY_CLASS[1]) -- a wreck by its class
 end
 
 --- A contact's icon size on the focused radar.

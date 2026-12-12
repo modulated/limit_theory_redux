@@ -152,7 +152,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
             -- on screen to read by itself
             local ship = entry.npcRecord ~= nil
             ---@type string|nil
-            local kind = ship and "ship" or entry.poi or PoiIcons.kindOf(entity)
+            local kind = ship and PoiIcons.shipKind(entity) or entry.poi or PoiIcons.kindOf(entity)
             if kind and not ship and (kind == "star" or kind == "planet" or kind == "moon") then
                 local scale = transform:getScale()
                 local size = (scale or 0) / (dot * tanHalfFov) * resY * 0.5
