@@ -148,6 +148,16 @@ function MiningField:trackAsteroid(field, asteroid, position)
     return rock
 end
 
+--- The ores the field's rocks hold.
+---@return table<integer, boolean>
+function MiningField:ores()
+    local out = {}
+    for _, rock in ipairs(self.rocks) do
+        if rock.itemId then out[rock.itemId] = true end
+    end
+    return out
+end
+
 --- Take one unit from a rock (Legacy decreaseYield); false when it is spent.
 ---@param rock MiningRock
 ---@return boolean
@@ -171,13 +181,16 @@ end
 --- The best unclaimed rock with at least one unit from `pos`. When
 --- `preferredOres` (`itemId -> weight >= 1`) is provided, rocks holding
 --- higher-demand ores win over slightly closer low-demand rocks.
+--- With `only`, just rocks of those ores.
 ---@param pos table {x, y, z}
 ---@param preferredOres table<integer, number>|nil
+---@param only table<integer, boolean>|nil
 ---@return MiningRock|nil
-function MiningField:findRock(pos, preferredOres)
+function MiningField:findRock(pos, preferredOres, only)
     local best, bestScore = nil, math.huge
     for _, rock in ipairs(self.rocks) do
-        if rock.yield >= 1 and not (rock.claimed and not rock.claimed.removed and not rock.claimed.dead) then
+        if rock.yield >= 1 and not (rock.claimed and not rock.claimed.removed and not rock.claimed.dead)
+            and (not only or only[rock.itemId]) then
             local dx, dy, dz = rock.position.x - pos.x, rock.position.y - pos.y, rock.position.z - pos.z
             local d2 = dx * dx + dy * dy + dz * dz
             local w = (preferredOres and rock.itemId and preferredOres[rock.itemId]) or 1.0

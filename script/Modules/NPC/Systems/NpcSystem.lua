@@ -13,6 +13,7 @@ local Moons = require("Modules.CelestialObjects.Managers.Moons")
 local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
 local Avoidance = require("Modules.NPC.Managers.Avoidance")
+local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
 
 --- A station a ship can dock at. Meridian makes one for each of the
 --- system's stations, and one for each of the player's outposts.
@@ -43,7 +44,8 @@ local Avoidance = require("Modules.NPC.Managers.Avoidance")
 ---
 --- NPC ships are kinematic: NpcSystem moves them itself (accelerate toward
 --- the pilot's goal, slow down on arrival, turn toward the way it flies), so
---- they fly the same on every machine and frame rate. Their weapons are a
+--- they fly the same on every machine and frame rate. A long leg is warped
+--- (Managers/NpcWarp), as the player's travel drive does it. Their weapons are a
 --- WeaponBattery like any armed ship's: it aims and fires at the hostile
 --- teams in range by itself.
 ---
@@ -321,6 +323,45 @@ function NpcSystem:nearestDock(npc)
     return best
 end
 
+--- The ores of the system's belts some station the miner sells to still
+--- wants: one whose lines use it and that holds less than
+--- `Config.game.mining.surplusAt` targets of it, or a player's outpost
+--- bidding for it. Empty when every station is full: the miners haul
+--- instead (Think).
+---@param npc table
+---@return table<integer, boolean>
+function NpcSystem:oreWanted(npc)
+    local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    local isPirate = Factions.isPirate(npc.faction)
+    local surplusAt = Config.game.mining.surplusAt
+    local ores = self.mining:ores()
+    local wanted = {}
+    for _, dock in ipairs(self.places.docks or {}) do
+        local st = dock.entity
+        if st and st:isValid() and self:canDock(npc, dock) then
+            if dock.outpost then
+                for id in pairs(ores) do
+                    if MarketSystem:playerDemand(st, id, MarketSystem:minerFloor(id)) >= 1 then wanted[id] = true end
+                end
+            elseif (dock.hideout == true) == isPirate then
+                local stock = st:get(EconomyComponents.Stock)
+                local prodCmp = st:get(EconomyComponents.Production)
+                for _, recipe in ipairs(prodCmp and prodCmp:getRecipes() or {}) do
+                    for _, entry in ipairs(recipe.inputs) do
+                        local id = entry.item.id
+                        if ores[id] and not wanted[id] then
+                            local held = stock and stock:count(id) or 0
+                            if held < StationTradeSystem:targetStock(st, id) * surplusAt then wanted[id] = true end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return wanted
+end
+
 --- Compute local ore demand weights (`itemId -> weight` in `1.0..2.8`) across
 --- dockable stations so NPC miners prioritize ores local refineries are short on.
 --- Pirate miners query hideout demand; lawful miners query lawful stations.
@@ -401,6 +442,7 @@ end
 --- out of reach of weapons, its own weapons quiet.
 function NpcSystem:dock(npc, dock)
     npc.pilot.docked = dock
+    NpcWarp.stop(npc)
     -- A worker (or hired station crew) that docks is one of the station's hands until it leaves
     if (npc.role == "worker" or npc.role == "hiredWorker") and dock.entity and dock.entity:isValid() then
         local workforce = dock.entity:get(EconomyComponents.Workforce)
@@ -664,6 +706,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
         record.entity:add(record.pilot)
         record.cargo = { count = 0, capacity = stats.cargo or 10 }
         -- What a hauler carries (Config.game.manifests): what its wreck drops
+        -- (a trader's is the freight it is given: Freight, bringImports)
         record.manifest = require("Modules.Economy.Managers.Manifests").roll(role, self.rng)
         return record
     end)
@@ -945,10 +988,35 @@ function NpcSystem:replenishOne()
         local desired = (level.npcs[role] or 0) + eventBonus
         if self:count(role) + building < desired then
             local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
-            self:spawnWithEscorts(role, self:near(gate.position, gate.radius * 3))
+            local record = self:spawnWithEscorts(role, self:near(gate.position, gate.radius * 3))
+            if record then self:bringImports(record, gate) end
             return
         end
     end
+end
+
+--- A trader jumping in through a gate brings what the system's stations
+--- are short of and cannot make (Freight): its hold, and its first run.
+---@param record table
+---@param gate JumpGatePlacement
+function NpcSystem:bringImports(record, gate)
+    if record.pilot.stats.stops ~= "stations" then return end
+    local Freight = require("Modules.Economy.Managers.Freight")
+    local stations, dockOf = {}, {}
+    for _, dock in ipairs(self.places.docks or {}) do
+        if not dock.outpost and not dock.hideout and dock.entity:isValid() and self:canDock(record, dock) then
+            stations[#stations + 1] = dock.entity
+            dockOf[dock.entity] = dock
+        end
+    end
+    local station, orders = Freight.importRun(stations, self.rng)
+    if not station or not orders then return end
+    Freight.departFrom(gate.destination and gate.destination.id, orders)
+    record.manifest = {}
+    for _, order in ipairs(orders) do
+        record.manifest[#record.manifest + 1] = { id = order.id, units = order.units }
+    end
+    record.importRun = { dock = dockOf[station], orders = orders }
 end
 
 -------------------------------------------------------------------------------
@@ -1085,7 +1153,9 @@ function NpcSystem:update(dt)
                     end
                     top:onUpdate(record, self, dt)
                 end
-                if not pilot.docked then steer(record, dt, self.obstacles) end
+                if not pilot.docked and not NpcWarp.step(self, record, dt, self.obstacles) then
+                    steer(record, dt, self.obstacles)
+                end
                 -- Keep world labels clean (name / contract only; activity lives on the target/overview pane)
                 record.labelEntry.label = record.label
             end
@@ -1104,6 +1174,12 @@ function NpcSystem:update(dt)
             -- Its guards jump out with it
             for _, guard in ipairs(record.guards or {}) do
                 if not guard.dead and not guard.removed then guard.pilot.leaving = true end
+            end
+            -- What it carries arrives at the far end (Freight)
+            local gate = record.leftVia
+            if gate and record.manifest and #record.manifest > 0 then
+                require("Modules.Economy.Managers.Freight").arriveAt(
+                    gate.destination and gate.destination.id, record.manifest)
             end
             self:remove(record, "left through a gate")
         end

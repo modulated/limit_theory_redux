@@ -12,7 +12,7 @@ local Productions = require("Shared.Registries.Productions")
 ---  * its production lines run, off its own stock (inputs there, outputs
 ---    below the store's ceiling), as a station's lines do;
 ---  * what it cannot make trickles in as imports, up to a share of its target
----    (the freighters nobody sees), as StationTradeSystem has it;
+---    (it has no ships: the live system's come through the gates, Freight);
 ---  * NPC trade evens its shelves out: every good drifts toward its target
 ---    (`settleTime`), which itself wanders by up to `noise` of it (demand
 ---    comes and goes), so a glut is sold off and a shortage restocked over
@@ -102,6 +102,7 @@ end
 ---@field isHideout boolean|nil
 ---@field systemHostility integer|nil
 ---@field marketRefreshedAt number|nil
+---@field exportAllowance number|nil credits' worth of surplus the markets beyond still take (Freight)
 local VirtualStation = {}
 VirtualStation.__index = VirtualStation
 
@@ -306,7 +307,6 @@ function GalaxyEconomy:advance(ledger, now)
     local dt = math.min(now - (ledger.at or now), cfg().maxCatchUp)
     ledger.at = now
     if dt <= 0 then return end
-    local trade = Config.game.trade
     local production = Config.game.production
     local stock = ledger.stock
 
@@ -367,8 +367,8 @@ function GalaxyEconomy:advance(ledger, now)
     for itemId, target in pairs(ledger.target) do
         local held = stock[itemId] or 0
         if not made[itemId] and impScale > 0 then
-            local ceiling = target * trade.importFloor * impScale
-            if held < ceiling then held = math.min(ceiling, held + target * trade.importShare * impScale * dt) end
+            local ceiling = target * cfg().importFloor * impScale
+            if held < ceiling then held = math.min(ceiling, held + target * cfg().importShare * impScale * dt) end
         end
         -- Toward the target, off it by a slow random walk of the good's own
         -- (demand comes and goes), so prices wander over hours

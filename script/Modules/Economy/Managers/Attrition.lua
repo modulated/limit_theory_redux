@@ -25,8 +25,8 @@ local Items = require("Shared.Registries.Items")
 --- pirates bring home (Manifests): hunt them and the pirates are slow to
 --- come back.
 ---
---- Imports do not fill an order (StationTradeSystem imports only up to the
---- usual target) and exports leave the wanted parts alone. The ledger is
+--- The gate haulers bring no part an order is waiting for, and take none
+--- of what it wants out (Freight). The ledger is
 --- the live system's only: it goes with the system when the player leaves.
 --- A station's order for the parts of a ship it lost.
 ---@class AttritionOrder
