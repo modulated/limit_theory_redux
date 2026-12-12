@@ -49,6 +49,9 @@
                          stock where it has them. The player's ship works
                          from the first system; --trader trades across all
                          of them, each jump --jump seconds
+      --offscreen        with --systems, run every system but the first in
+                         the background, as the game runs the systems the
+                         player is not in (GalaxyEconomy), and report them
       --miners N         miners bringing ore in (default: the Secure
                          hostility level's miner count, Config.game.hostility)
       --workers N        workers docked at each station, on top of its standing
@@ -414,6 +417,7 @@ do
         elseif a == "--step" then args.step = tonumber(nextArg())
         elseif a == "--stations" then args.stations = tonumber(nextArg())
         elseif a == "--systems" then args.systems = tonumber(nextArg())
+        elseif a == "--offscreen" then args.offscreen = true
         elseif a == "--miners" then args.miners = tonumber(nextArg()); args.minersSet = true
         elseif a == "--workers" then args.workers = tonumber(nextArg()); args.workersSet = true
         elseif a == "--level" then args.level = tonumber(nextArg())
@@ -805,7 +809,10 @@ if args.selftest then
     local trade = Config.game.trade
     local takes = glutted and math.max(trade.minTargetUnits, math.floor(trade.targetValue
         / Items:getDefinition(glutted.id).startEquilibriumPrice)) * Config.game.freight.galaxyDepth or 0
-    for _ = 1, 40 do Freight.exportRun({ station }, rng) end
+    for _ = 1, 40 do
+        local _, run = Freight.exportRun({ station }, rng)
+        if run then Freight.arriveAt(nil, run) end
+    end
     local shipped = glutted and (Freight.glut[glutted.id] or 0) or 0
     check(glutted ~= nil and shipped <= takes + 1,
         string.format("the markets beyond take no more than %d units of a good (%d)", takes, shipped))
@@ -1062,7 +1069,8 @@ end
 ---@field stations table[]
 ---@field links SimSystem[]
 ---@field exported number worth landed at a neighbour's stations
----@field lost number worth shipped out that no neighbour trades
+---@field lost number worth shipped out to the markets beyond
+---@field offscreen boolean|nil run in the background (GalaxyEconomy, --offscreen)
 ---@field fromNeighbours number worth of imports taken out of a neighbour's stock
 ---@field conjured number worth of imports from beyond the simulated systems
 
@@ -1233,16 +1241,33 @@ local function unitWorth(id)
     return def and def.startEquilibriumPrice or Config.game.trade.defaultPrice
 end
 
---- An export run out through a gate (Freight.departFrom): with more than one
---- system it lands at a neighbour, at the stations there that trade the
---- good, as much as each has room for below `freight.exportAbove` targets
---- (so the neighbour does not just ship it on); the rest goes on to the
---- wider galaxy. A lone system's exports just leave.
+--- An export run out through a gate: with more than one system it lands at
+--- a neighbour, at the stations there that trade the good, as much as each
+--- has room for below `freight.exportAbove` targets (so the neighbour does
+--- not just ship it on); the rest goes on to the markets beyond (Freight.
+--- shipBeyond). A neighbour run in the background (--offscreen) takes it as
+--- the game's does (Freight.arriveAt); a lone system's exports all go beyond.
 ---@param sys SimSystem
 ---@param orders CargoOrder[]
 local function shipOut(sys, orders)
-    if #sys.links == 0 then return end
+    if #sys.links == 0 then
+        for _, o in ipairs(orders) do
+            Freight.shipBeyond(o.id, o.units)
+            sys.lost = sys.lost + o.units * unitWorth(o.id)
+        end
+        return
+    end
     local there = sys.links[rng:getInt(1, #sys.links)]
+    if there.offscreen then
+        for _, o in ipairs(orders) do
+            local before = Freight.glut[o.id] or 0
+            Freight.arriveAt(there.index, { o })
+            local beyond = (Freight.glut[o.id] or 0) - before
+            sys.lost = sys.lost + beyond * unitWorth(o.id)
+            sys.exported = sys.exported + (o.units - beyond) * unitWorth(o.id)
+        end
+        return
+    end
     local above = Config.game.freight.exportAbove
     for _, o in ipairs(orders) do
         local left = o.units
@@ -1258,14 +1283,15 @@ local function shipOut(sys, orders)
                 end
             end
         end
+        if left > 0 then Freight.shipBeyond(o.id, left) end
         sys.lost = sys.lost + left * unitWorth(o.id)
     end
 end
 
---- An import run in through a gate (Freight.arriveAt): with more than one
---- system, each good comes first out of a neighbour's spare (what a station
---- there holds above `freight.exportAbove` targets); the rest, and all of a
---- lone system's, comes from beyond.
+--- An import run in through a gate: with more than one system, each good
+--- comes first out of a neighbour's spare (what a station there holds above
+--- `freight.exportAbove` targets; Freight.departFrom for one run in the
+--- background); the rest, and all of a lone system's, comes from beyond.
 ---@param sys SimSystem
 ---@param orders CargoOrder[]
 local function shipIn(sys, orders)
@@ -1273,20 +1299,61 @@ local function shipIn(sys, orders)
     for _, o in ipairs(orders) do
         local need = o.units
         for _, there in ipairs(sys.links) do
-            for _, station in ipairs(there.stations) do
-                if need > 0 and not station.isHideout then
-                    local stock = station:get(StockComponent)
-                    local spare = math.floor(stock:count(o.id) - StationTradeSystem:targetStock(station, o.id) * above)
-                    if spare > 0 then
-                        local taken = stock:remove(o.id, math.min(spare, need))
-                        need = need - taken
-                        sys.fromNeighbours = sys.fromNeighbours + taken * unitWorth(o.id)
+            if there.offscreen then
+                if need > 0 then
+                    local taken = Freight.departFrom(there.index, { { id = o.id, units = need } })
+                    need = need - taken
+                    sys.fromNeighbours = sys.fromNeighbours + taken * unitWorth(o.id)
+                end
+            else
+                for _, station in ipairs(there.stations) do
+                    if need > 0 and not station.isHideout then
+                        local stock = station:get(StockComponent)
+                        local spare = math.floor(stock:count(o.id) - StationTradeSystem:targetStock(station, o.id) * above)
+                        if spare > 0 then
+                            local taken = stock:remove(o.id, math.min(spare, need))
+                            need = need - taken
+                            sys.fromNeighbours = sys.fromNeighbours + taken * unitWorth(o.id)
+                        end
                     end
                 end
             end
         end
         sys.conjured = sys.conjured + need * unitWorth(o.id)
     end
+end
+
+--- --offscreen: the systems but the first run in the background, as the
+--- game runs the systems the player is not in (GalaxyEconomy): their
+--- stations are written down as the player's jump would leave them, and
+--- only the first system's stay live.
+local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
+local galaxy = { systems = {}, links = {} }
+if args.offscreen and #systems > 1 then
+    for k, sys in ipairs(systems) do
+        galaxy.systems[k] = { id = k, hostility = args.level }
+        for _, there in ipairs(sys.links) do
+            if sys.index < there.index then
+                galaxy.links[#galaxy.links + 1] = { id = #galaxy.links + 1, a = sys.index, b = there.index }
+            end
+        end
+    end
+    for k = 2, #systems do
+        local sys = systems[k]
+        sys.offscreen = true
+        for i, station in ipairs(sys.stations) do
+            GalaxyEconomy:record("S" .. k .. ":" .. i, k, station.name, station, 0)
+        end
+        GalaxyEconomy:recordSystem(k, sys.oreIds)
+    end
+    local function keep(list)
+        for i = #list, 1, -1 do
+            if list[i].sys ~= systems[1] and list[i].system ~= systems[1] then table.remove(list, i) end
+        end
+    end
+    keep(stations)
+    keep(miners)
+    keep(haulers)
 end
 
 --- A run between the system's stations, as the game's traders pick one
@@ -1298,6 +1365,7 @@ end
 ---@param sys SimSystem
 ---@return boolean moved
 local function inSystemRun(sys)
+    if sys.offscreen then return false end
     local best
     for _, src in ipairs(sys.stations) do
         if not src.isHideout then
@@ -2425,6 +2493,7 @@ while elapsed < totalSeconds do
     record(flows.production, before)
     Freight.update(step)
     Demand:update(stations, step, rng)
+    if args.offscreen then GalaxyEconomy:update(step, elapsed, 1, galaxy) end
     updateRepairs(step)
     if args.contractor then updateContractor(step) end
     if args.hunter then updateHunter(step) end
@@ -2711,6 +2780,51 @@ do
         if site then
             out("    %-24s %5.0f people (started %d, room %d), %.0f%% of needs short last", station.name,
                 site.population, site.base, site.room, 100 * site.unmet)
+        end
+    end
+    if args.offscreen and #systems > 1 then
+        local g = GalaxyEconomy.stats
+        out("In the background (GalaxyEconomy), credits' worth an hour at base prices: mined %.0f,",
+            g.mined / args.hours)
+        out("        imported %.0f (%.0f of it from a neighbour), exported %.0f (%.0f of it to a",
+            g.imported / args.hours, g.fromNeighbours / args.hours, g.exported / args.hours,
+            g.toNeighbours / args.hours)
+        out("        neighbour), moved between stations %.0f, people %.0f (%.0f short), upkeep %.0f;",
+            g.moved / args.hours, g.people / args.hours, g.unmet / args.hours, g.upkeep / args.hours)
+        out("        %d hauler runs, %d expansions finished", g.runs, g.built)
+        local keys = {}
+        for key in pairs(GalaxyEconomy.stations) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            local ledger = GalaxyEconomy.stations[key]
+            local short, glut, n, fills = 0, 0, 0, {}
+            for id, target in pairs(ledger.target) do
+                local f = (ledger.stock[id] or 0) / math.max(1, target)
+                n = n + 1
+                fills[#fills + 1] = f
+                if f < 0.35 then short = short + 1 elseif f > 2 then glut = glut + 1 end
+            end
+            table.sort(fills)
+            local people = ledger.people
+            out("    %-16s %5.0f people (room %5.0f)%s; goods: median %.2f of target, %d short, %d glutted of %d",
+                ledger.label, people and people.population or 0, people and people.room or 0,
+                ledger.project and (", building a " .. ledger.project.name) or "",
+                fills[math.max(1, math.floor(#fills / 2))] or 0, short, glut, n)
+            if ledger.project then
+                local left = {}
+                for id, units in pairs(ledger.project.needs) do
+                    if units >= 1 then
+                        left[#left + 1] = string.format("%s %d (has %d)", Items:getDefinition(id).displayName,
+                            units, ledger.stock[id] or 0)
+                    end
+                end
+                table.sort(left)
+                out("        still to come: %s", table.concat(left, ", "))
+            end
+        end
+        for k = 2, #systems do
+            local sys = GalaxyEconomy.systems[k]
+            out("    S%d: miners mining %.0f%% of the time (last step)", k, 100 * (sys and sys.miningShare or 0))
         end
     end
     if #systems > 1 then

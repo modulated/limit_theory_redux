@@ -441,10 +441,12 @@ Config.game = {
     -- `bountyIssuer` is hostile to (an outlaw), by the ship's role.
     -- The economies of the systems the player is not in, kept going cheaply
     -- (Modules/Economy/Managers/GalaxyEconomy.lua): every `interval` seconds
-    -- each station of a visited system runs its lines off its own stock,
-    -- takes in imports, and has its shelves drift toward their targets over
-    -- `settleTime` seconds (+-`noise` of the target, so prices wander). At
-    -- most `maxCatchUp` seconds are made up at a time.
+    -- each system's stations run their lines (at most `maxRunsPerStep` runs
+    -- a line), feed their people and build, and its ships run as flows: its
+    -- hostility level's miners (each leg of a run `legSeconds`) and traders,
+    -- a gate hauler's run every `haulerCycle` seconds (at most
+    -- `maxRunsPerSystem` a step). At most `maxCatchUp` seconds are made up
+    -- at a time.
     -- Freight (Modules/Economy/Managers/Freight.lua): all that comes into a
     -- system or leaves it, on haulers through the gates. A trader jumping in
     -- brings what a station is short of (below `importBelow` of its target)
@@ -483,7 +485,8 @@ Config.game = {
     -- expanding its most crowded station (at most `maxOpen` at once, up to
     -- `maxRoom` times its people): a bill of materials the station wants on
     -- top of its stock and builds with as it comes in, leaving `keep` of what
-    -- its lines keep; built, it has room for `room` more of the start.
+    -- its lines keep (what has not come in `maxWait` hours is shipped in);
+    -- built, it has room for `room` more of the start.
     -- A station keeps `stockHours` of what it uses (smoothed over
     -- `rateHours`) on top of its targets, so it bids for it and the haulers
     -- bring it in.
@@ -516,6 +519,7 @@ Config.game = {
             maxOpen = 2,
             maxRoom = 2.5,
             keep    = 0.5,
+            maxWait = 24,
             projects = {
                 { name = "Habitat ring", room = 0.25, bill = {
                     { "Steel", 150 }, { "Aluminium", 200 }, { "Glassiron", 40 }, { "Polymer Composite", 150 },
@@ -530,16 +534,12 @@ Config.game = {
     },
 
     galaxyEconomy = {
-        -- The systems the player is not in have no ships: what they cannot
-        -- make comes in at `importShare` of the target a second, up to
-        -- `importFloor` of it (times trade.hostility.importScale)
-        importShare    = 0.00005,
-        importFloor    = 0.35,
         interval       = 60,
-        settleTime     = 3600,
-        noise          = 0.15,
         maxCatchUp     = 6 * 3600,
         maxRunsPerStep = 200,
+        legSeconds     = 60,
+        haulerCycle    = 255,
+        maxRunsPerSystem = 40,
         -- A system never visited has 1..this many provisional stations
         provisionalStations = 3,
     },

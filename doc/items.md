@@ -335,7 +335,9 @@ a ship module can raise it later (`MarketIntel:setRange`).
 | The station's own production | makes its outputs, eats its inputs (section 5) |
 | NPC miners | `Jobs/Mining.lua` unloads a full hold into the station it docks at, which becomes an offer |
 | The player | every fill on the book, and scrap sales |
-| Imports | a trickle (`importShare` of its target a second, the same worth of anything) of what the station cannot make itself, capped at `importFloor` of its target, standing in for the freighters nobody sees |
+| Gate haulers | `Managers/Freight.lua`: a trader jumping in brings what the system cannot make and a station is short of, out of the neighbouring system's spare first; one leaving takes a station's surplus to a neighbour with room for it, or on to the markets beyond (which take a limited amount of each good and work through it over hours) |
+| People, ships, builders | `Managers/Demand.lua`: each station's people use water, air, food, power and plastics and grow or leave with supply; NPC ships draw fuel and spares when they dock and wear out fittings; the system now and then expands a station out of a bill of materials |
+| Other systems | `Managers/GalaxyEconomy.lua` runs the same economy on plain-data ledgers for every system the player is not in: lines, people, building, and miners and haulers as flows |
 
 **The player's side:** `PlayerCargo` is the ship's hold, kept beside the wallet rather than on the
 ship (which is destroyed and rebuilt on undocking, on a jump and on a respawn); its capacity is a

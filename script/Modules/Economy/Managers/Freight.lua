@@ -141,10 +141,18 @@ end
 --- Units of a good the markets beyond take now.
 ---@param id integer
 ---@return number
-local function galaxyTakes(id)
+function Freight.galaxyTakes(id)
     local trade = Config.game.trade
     local base = math.max(trade.minTargetUnits, math.floor(trade.targetValue / math.max(1, priceOf(id))))
     return math.max(0, base * cfg().galaxyDepth - (Freight.glut[id] or 0))
+end
+
+--- Goods shipped to the markets beyond: they have that much more to work
+--- through.
+---@param id integer
+---@param units number
+function Freight.shipBeyond(id, units)
+    Freight.glut[id] = (Freight.glut[id] or 0) + units
 end
 
 --- The markets beyond work through what was shipped to them.
@@ -159,7 +167,8 @@ end
 
 --- An export run: the station with the most worth over its targets that
 --- the markets beyond will take, and that surplus, as much as the hauler's
---- budget takes; nil when no station has any to ship.
+--- budget takes; nil when no station has any to ship. Where it goes is
+--- `arriveAt`'s, when the hauler is through the gate.
 ---@param stations StationEntity[]
 ---@param rng RNG
 ---@return StationEntity|nil, CargoOrder[]|nil
@@ -172,7 +181,7 @@ function Freight.exportRun(stations, rng)
             local lines, worth = {}, 0
             for _, row in ipairs(StationTradeSystem:listing(station)) do
                 local id = row.item.id
-                local spare = math.floor(math.min(galaxyTakes(id),
+                local spare = math.floor(math.min(Freight.galaxyTakes(id),
                     stock:count(id) - StationTradeSystem:targetStock(station, id) * cfg().exportAbove))
                 if spare >= 1 and row.item.group ~= "Waste" then
                     local w = spare * priceOf(id)
@@ -186,9 +195,6 @@ function Freight.exportRun(stations, rng)
     if not best or not bestLines or bestWorth < cfg().minExportWorth then return nil, nil end
     local orders = fill(bestLines, Freight.budget(rng))
     if #orders == 0 then return nil, nil end
-    for _, order in ipairs(orders) do
-        Freight.glut[order.id] = (Freight.glut[order.id] or 0) + order.units
-    end
     return best, orders
 end
 
@@ -202,46 +208,64 @@ local function ledgersOf(systemId)
     for _, ledger in pairs(GalaxyEconomy.stations) do
         if ledger.systemId == systemId then out[#out + 1] = ledger end
     end
+    table.sort(out, function(a, b) return a.label < b.label end)
     return out
 end
 
---- Goods carried out of the system arrive at the far end of the gate: in
---- the stock of the station of that system that has least of each.
+--- Goods carried out of the system arrive at the far end of the gate: at
+--- the stations there that deal in them, as much as each has room for below
+--- `exportAbove` of its target, the emptiest first; the rest goes on to the
+--- markets beyond (`shipBeyond`). With nothing kept for that system, all of
+--- it does.
 ---@param systemId integer|nil the gate's destination
 ---@param manifest CargoOrder[]|nil
 function Freight.arriveAt(systemId, manifest)
+    if not manifest then return end
     local ledgers = ledgersOf(systemId)
-    if #ledgers == 0 or not manifest then return end
     for _, stack in ipairs(manifest) do
-        local dest, least = nil, math.huge
+        local left = stack.units
+        table.sort(ledgers, function(a, b) return (a.stock[stack.id] or 0) < (b.stock[stack.id] or 0) end)
         for _, ledger in ipairs(ledgers) do
-            local held = ledger.stock[stack.id] or 0
-            if ledger.target[stack.id] and held < least then dest, least = ledger, held end
+            local target = ledger.target[stack.id]
+            if left > 0 and target and not ledger.isHideout then
+                local room = math.floor(target * cfg().exportAbove - (ledger.stock[stack.id] or 0))
+                if room > 0 then
+                    local units = math.min(room, left)
+                    ledger.stock[stack.id] = (ledger.stock[stack.id] or 0) + units
+                    left = left - units
+                end
+            end
         end
-        dest = dest or ledgers[1]
-        dest.stock[stack.id] = (dest.stock[stack.id] or 0) + stack.units
+        if left > 0 then Freight.shipBeyond(stack.id, left) end
     end
 end
 
 --- Goods carried into the system come out of the system behind the gate:
---- taken from its stations' stock where they have it (an open galaxy has
---- more beyond, so a run is never cut short for want of them).
+--- out of its stations' spare (beyond `exportAbove` of the target) where
+--- they have it; the rest comes from further off (an open galaxy has more
+--- beyond, so a run is never cut short for want of them).
 ---@param systemId integer|nil the gate's destination
 ---@param orders CargoOrder[]
+---@return number units taken from the system behind the gate
 function Freight.departFrom(systemId, orders)
     local ledgers = ledgersOf(systemId)
+    local taken = 0
     for _, order in ipairs(orders) do
         local need = order.units
         for _, ledger in ipairs(ledgers) do
+            local target = ledger.target[order.id]
             local held = ledger.stock[order.id] or 0
-            local take = math.min(held, need)
+            local spare = target and not ledger.isHideout and math.floor(held - target * cfg().exportAbove) or 0
+            local take = math.min(spare, need)
             if take > 0 then
                 ledger.stock[order.id] = held - take
                 need = need - take
+                taken = taken + take
             end
             if need <= 0 then break end
         end
     end
+    return taken
 end
 
 return Freight

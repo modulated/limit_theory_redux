@@ -52,6 +52,7 @@ local Demand = {
 ---@field needs table<integer, integer> itemId -> units still to come
 ---@field total number units of the bill
 ---@field room number people it makes room for
+---@field age number|nil hours it has been open
 
 local function cfg() return Config.game.demand end
 
@@ -61,7 +62,7 @@ function Demand:reset()
     self.projects = {}
     self.nextProject = nil
     self.clock = 0
-    self.stats = { population = 0, upkeep = 0, wear = 0, construction = 0, unmet = 0, built = 0 }
+    self.stats = { population = 0, upkeep = 0, wear = 0, construction = 0, unmet = 0, built = 0, shippedIn = 0 }
 end
 Demand:reset()
 
@@ -158,6 +159,59 @@ function Demand:usedItems(station)
         end
     end
     return out
+end
+
+---@class DemandPeople
+---@field base number
+---@field population number
+---@field room number
+
+---@class DemandLedgerProject
+---@field name string
+---@field needs table<integer, number> itemId -> units still to come
+---@field room number
+---@field age number|nil hours it has been open
+
+--- A station leaving the scene (GalaxyEconomy:record): its people, and the
+--- expansion it is building, as plain data; it is forgotten here.
+---@param station StationEntity
+---@return DemandPeople|nil people, DemandLedgerProject|nil project
+function Demand:handOver(station)
+    local site = self.sites[station]
+    local people = site and { base = site.base, population = site.population, room = site.room } or nil
+    local project
+    for i = #self.projects, 1, -1 do
+        local p = self.projects[i]
+        if p.station == station then
+            local needs = {}
+            for id, units in pairs(p.needs) do if units > 0 then needs[id] = units end end
+            project = { name = p.name, needs = needs, room = p.room, age = p.age }
+            table.remove(self.projects, i)
+        end
+    end
+    self.sites[station] = nil
+    return people, project
+end
+
+--- A station back in the scene (GalaxyEconomy:restore) takes up its people
+--- and its expansion where the background economy left them.
+---@param station StationEntity
+---@param people DemandPeople|nil
+---@param project DemandLedgerProject|nil
+function Demand:takeOver(station, people, project)
+    if people then
+        local site = self:site(station)
+        site.base, site.population, site.room = people.base, people.population, people.room
+    end
+    if project and next(project.needs) then
+        local needs, total = {}, 0
+        for id, units in pairs(project.needs) do
+            needs[id] = math.ceil(units)
+            total = total + needs[id]
+        end
+        self.projects[#self.projects + 1] = { name = project.name, station = station, needs = needs, total = total,
+                                              room = project.room, age = project.age }
+    end
 end
 
 --- An NPC ship docks: it draws its fuel and spares for `hours` flown, and
@@ -288,6 +342,12 @@ function Demand:update(stations, dt, rng)
                 self.stats.construction = self.stats.construction + taken * priceOf(id)
             end
             left = left + project.needs[id]
+        end
+        -- What nobody brings in `maxWait` hours is shipped in from outside
+        project.age = (project.age or 0) + hours
+        if left > 0 and project.age >= con.maxWait then
+            self.stats.shippedIn = self.stats.shippedIn + left
+            left = 0
         end
         if left <= 0 or not stock then
             if stock then
