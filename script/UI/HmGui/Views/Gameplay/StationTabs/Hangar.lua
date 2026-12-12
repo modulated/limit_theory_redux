@@ -11,7 +11,7 @@ local button, rule = StationFrame.button, StationFrame.rule
 local RIGHT = AlignHorizontal.Right
 local game, stationKey = S.game, S.stationKey
 local numberField = S.numberField
-local sellNow, move = S.sellNow, S.move
+local sellNow, move, moveAll = S.sellNow, S.move, S.moveAll
 
 local StationTabs = {}
 ------------------------------------------------------------------------------
@@ -207,6 +207,11 @@ function StationTabs.hangar(station, W, H)
     if button("<  HANGAR", { kind = "outline", width = 120, height = 52, size = 15,
             enabled = item ~= nil and st.where == "hold" }) then
         move(item, hold, store, st.qty, "to the hangar")
+    end
+    if button("DEPOSIT ALL", { kind = "outline", width = 120, height = 36, size = 12,
+            enabled = #hold:list() > 0 }) then
+        moveAll(hold, store, "to the hangar")
+        if st.where == "hold" then st.itemId = nil end
     end
     if item and st.where == "hangar" and station then
         if button("SELL ALL", { width = 120, height = 36, size = 12 }) then sellNow(station, item.id, have) end

@@ -75,6 +75,10 @@ function StationTabs.contracts(_station, W, H)
     StationFrame.titleBar("STATION REQUESTS", string.format("%d posted  ·  new ones in %s", #offers,
         clock(Config.game.contracts.refresh - ((g.simTime or 0) - drawnAt))), function()
         txt(string.format("DONE %d", ContractBoard.completed), F.MONO, 13, C.SUB)
+        if dock and button("REFRESH", { kind = "outline", height = 30, size = 11, pad = 10 }) then
+            ContractBoard:redraw(g, dock)
+            st.index = 1
+        end
     end)
     local titleW = leftW - 40 - 150 - 110 - 140 - 48
     StationFrame.columns({ { 150, "KIND" }, { titleW, "REQUEST" }, { 110, "TIME", RIGHT }, { 140, "REWARD", RIGHT } })

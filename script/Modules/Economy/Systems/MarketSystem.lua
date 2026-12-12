@@ -761,6 +761,19 @@ end
 -- What the station itself posts
 ------------------------------------------------------------------------------
 
+--- `units` split into up to `depth` steps (the first ones the bigger).
+---@param units integer
+---@param depth integer
+---@return integer[]
+local function steps(units, depth)
+    local n = math.max(1, math.min(depth, units))
+    local out = {}
+    for i = 1, n do
+        out[i] = math.floor(units / n) + ((i <= units % n) and 1 or 0)
+    end
+    return out
+end
+
 --- Re-post a station's own orders: a bid for everything it deals in until it
 --- holds all it wants of it, and an offer of whatever it has beyond the
 --- reserve it keeps back. Both sit either side of its own valuation
@@ -789,12 +802,23 @@ function MarketSystem:refreshStation(station, now)
         -- wants. The price is its own valuation less a margin, and that
         -- valuation falls as the shelves fill, so a station awash with ore
         -- still bids -- just insultingly.
+        -- Both sides in `depth` steps, each priced at what the station
+        -- would value it at once the steps before it had filled: a big sale
+        -- to it fetches less a unit as it goes, a big buy costs more, as its
+        -- valuation would move. One price for the whole lot let a hauler
+        -- buy a station's offer at the price before the buying and sell it
+        -- on at the price before the selling, both ways round.
         if held < ceiling then
             local wanted = math.max(1, math.floor((ceiling - held) * cfg.orderShare))
-            book:insert({
-                side = "buy", itemId = itemId, price = math.max(1, math.floor(base * (1 - cfg.stationMargin))),
-                units = wanted, owner = "station", placedAt = now,
-            })
+            local at = held
+            for _, units in ipairs(steps(wanted, cfg.depth)) do
+                local value = at == held and base or StationTradeSystem:basePrice(station, itemId, at)
+                book:insert({
+                    side = "buy", itemId = itemId, price = math.max(1, math.floor(value * (1 - cfg.stationMargin))),
+                    units = units, owner = "station", placedAt = now,
+                })
+                at = at + units
+            end
         end
 
         -- And offers whatever it holds beyond the reserve it keeps back, at
@@ -802,10 +826,15 @@ function MarketSystem:refreshStation(station, now)
         local keeping = math.floor(target * reserve)
         if held > keeping then
             local offered = math.max(1, math.floor((held - keeping) * cfg.orderShare))
-            book:insert({
-                side = "sell", itemId = itemId, price = math.max(1, math.ceil(base * (1 + cfg.stationMargin))),
-                units = offered, owner = "station", placedAt = now,
-            })
+            local at = held
+            for _, units in ipairs(steps(offered, cfg.depth)) do
+                local value = at == held and base or StationTradeSystem:basePrice(station, itemId, at)
+                book:insert({
+                    side = "sell", itemId = itemId, price = math.max(1, math.ceil(value * (1 + cfg.stationMargin))),
+                    units = units, owner = "station", placedAt = now,
+                })
+                at = at - units
+            end
         end
     end
     station.marketRefreshedAt = now

@@ -105,7 +105,7 @@ end
 
 --- What a station actually wants, most pressing first: the parts of the
 --- ships it is rebuilding (Attrition), then the inputs of its lines it is
---- short of (under the import floor of its target). `{ item, units, rebuild }`.
+--- short of (under `freight.importBelow` of its target). `{ item, units, rebuild }`.
 ---@param station Entity|nil
 ---@return table[]
 local function stationWants(station)
@@ -124,7 +124,7 @@ local function stationWants(station)
         end
     end
     local stock = station:get(Economy.Stock)
-    local floor = Config.game.trade.importFloor
+    local floor = Config.game.freight.importBelow
     for _, item in ipairs(stationNeeds(station)) do
         if not seen[item.id] and stock then
             local target = StationTradeSystem:targetStock(station, item.id)
@@ -408,6 +408,15 @@ function ContractBoard:board(game, dock)
         end
     end
     return b.offers
+end
+
+--- Clear a station's board and draw fresh offers now (its REFRESH).
+---@param game Meridian
+---@param dock StationDock
+---@return table[] offers
+function ContractBoard:redraw(game, dock)
+    if dock and dock.key then self.boards[dock.key] = nil end
+    return self:board(game, dock)
 end
 
 ------------------------------------------------------------------------------

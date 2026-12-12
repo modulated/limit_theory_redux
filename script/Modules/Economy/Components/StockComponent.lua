@@ -18,9 +18,6 @@ local Items = require("Shared.Registries.Items")
 ---@field units table<integer, integer>
 ---@field capacity number|nil
 ---@field tradeBook table|nil
----@field exportAcc table|nil
----@field importAcc table|nil
----@field producedItems table|nil
 ---@field platingCredit number|nil
 ---@overload fun(self: StockComponent, capacity: number|nil): StockComponent subclass internal
 ---@overload fun(capacity: number|nil): StockComponent subclass external

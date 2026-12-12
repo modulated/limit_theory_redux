@@ -1,6 +1,7 @@
 local Action = require("Modules.NPC.Actions.Action")
 local Actions = require("Modules.NPC.Actions")
 local Factions = require("Modules.NPC.Factions")
+local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
 
 --- Hauler job (Legacy Jobs/Transport, without the economy yet): a run
 --- between stops, a while at each to trade, then out through a gate (or the
@@ -49,8 +50,8 @@ end
 --- A stop on a haul: a station, and what changes hands there.
 ---@class TransportStop
 ---@field dock StationDock
----@field load CargoOrder|nil
----@field deliver CargoOrder|nil
+---@field load CargoOrder[]|nil
+---@field deliver CargoOrder[]|nil
 
 ---@class NpcLoadCargo: NpcAction
 ---@field dock StationDock
@@ -167,7 +168,8 @@ end
 --- Watching for threats the whole time, also on the way and while trading
 function Transport:onUpdatePassive(npc, ctx, dt)
     self.scan = (self.scan or 0) - dt
-    if self.scan > 0 or ctx:isFleeing(npc) or npc.pilot.docked then return end
+    if self.scan > 0 or ctx:isFleeing(npc) or npc.pilot.docked
+        or NpcWarp.isActive(npc) then return end
     self.scan = SCAN_INTERVAL
     local stats = npc.pilot.stats
     local range = stats.fleeRange or 3
@@ -187,11 +189,11 @@ function Transport:onUpdate(npc, ctx, _dt)
         if stop.dock then
             -- A station: dock, trade a while, undock (pushed in reverse: Deliver runs before Load)
             npc.pilot:pushAction(Actions.Undock())
-            if stop.load then
-                npc.pilot:pushAction(LoadCargo(stop.dock, stop.load))
+            for _, order in ipairs(stop.load or {}) do
+                npc.pilot:pushAction(LoadCargo(stop.dock, order))
             end
-            if stop.deliver then
-                npc.pilot:pushAction(DeliverCargo(stop.dock, stop.deliver))
+            for _, order in ipairs(stop.deliver or {}) do
+                npc.pilot:pushAction(DeliverCargo(stop.dock, order))
             end
             if stop.dock.outpost and not stop.deliver then
                 npc.pilot:pushAction(BuyListings(stop.dock))

@@ -3,7 +3,8 @@ local Items = require("Shared.Registries.Items")
 --- What the haulers carry (Config.game.manifests): real cargo, not a loot
 --- table's guess.
 ---
----  * A trader comes into the system with a manifest of goods (`roll`).
+---  * A trader carries freight: an import run in through a gate, an export
+---    run out, a run between stations (Freight, Transport).
 ---  * A pirate merchant carries parts for the pirates' ships -- the mix their
 ---    rebuild bills call for (Config.game.attrition.losses) -- and unloads it
 ---    at the hideout (`unload`), where the rebuild orders take what they want.

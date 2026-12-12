@@ -11,6 +11,7 @@ import os
 import sys
 
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -22,8 +23,13 @@ OUT = os.path.join(HERE, '..', '..', 'res', 'tex2d', 'poi-icon')
 
 SIZE, GRID, STEP, FILL = 128, 24, 32, 120
 
-ICONS = ['star', 'planet', 'moon', 'station', 'gate', 'belt', 'asteroid', 'ship', 'anomaly', 'gas',
-         'radiation', 'salvage', 'cache', 'signal']
+ICONS = ['star', 'planet', 'moon', 'station', 'gate', 'belt', 'asteroid', 'ship-small', 'anomaly', 'gas',
+         'radiation', 'salvage', 'cache', 'signal', 'ship-medium', 'ship-large', 'ship-capital']
+
+# Icons that also get a soft glow (<name>-glow.png, as the map icons have): the
+# ship markers, drawn over the world and at the screen's edge by the HUD
+GLOWS = {'ship-small', 'ship-medium', 'ship-large', 'ship-capital'}
+GLOW_SIZE, GLOW_FILL, GLOW_BLUR = 64, 32, 5
 
 
 def render(shapes, index):
@@ -42,11 +48,23 @@ def render(shapes, index):
     return alpha.reshape(SIZE, SS, SIZE, SS).mean(axis=(1, 3))
 
 
+def glow(alpha):
+    """The icon shrunk to GLOW_FILL pixels in a GLOW_SIZE square (the grid as the icon's texture has it)"""
+    small = Image.fromarray(np.clip(alpha * 255 + 0.5, 0, 255).astype(np.uint8), 'L').resize(
+        (GLOW_FILL, GLOW_FILL), Image.LANCZOS)
+    canvas = Image.new('L', (GLOW_SIZE, GLOW_SIZE), 0)
+    canvas.paste(small, ((GLOW_SIZE - GLOW_FILL) // 2, (GLOW_SIZE - GLOW_FILL) // 2))
+    return np.asarray(canvas, dtype=np.float32) / 255
+
+
 def main():
     _, shapes = svgshapes.read(SVG)
     os.makedirs(OUT, exist_ok=True)
     for i, name in enumerate(ICONS):
-        save(render(shapes_for(shapes, [name]), i), os.path.join(OUT, f'{name}.png'))
+        alpha = render(shapes_for(shapes, [name]), i)
+        save(alpha, os.path.join(OUT, f'{name}.png'))
+        if name in GLOWS:
+            save(glow(alpha), os.path.join(OUT, f'{name}-glow.png'), GLOW_BLUR)
         print(name)
 
 

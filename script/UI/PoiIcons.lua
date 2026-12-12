@@ -5,8 +5,12 @@ local DrawEx = require("UI.DrawEx")
 --- tools/ui-icons/poi-icons.svg on a 24-unit grid and rendered to white
 --- textures (res/tex2d/poi-icon/), which are tinted here.
 ---
----     star  planet  moon  station  gate  belt  asteroid  ship
+---     star  planet  moon  station  gate  belt  asteroid
+---     ship-small  ship-medium  ship-large  ship-capital
 ---     anomaly  gas  radiation  salvage  cache  signal
+---
+--- A ship is a four-point star by its hull class: small plain, medium with a
+--- centre cut, large in a diamond, capital in two (`PoiIcons.shipKind`).
 ---
 ---     PoiIcons.draw(PoiIcons.kindOf(entity), x, y, 9)
 ---@class PoiIcons
@@ -23,7 +27,10 @@ PoiIcons.COLORS = {
     gate = { 0.66, 0.89, 0.93 },
     belt = { 0.89, 0.82, 0.69 },
     asteroid = { 0.86, 0.79, 0.71 },
-    ship = { 0.93, 0.94, 0.95 },
+    ["ship-small"] = { 0.93, 0.94, 0.95 },
+    ["ship-medium"] = { 0.93, 0.94, 0.95 },
+    ["ship-large"] = { 0.93, 0.94, 0.95 },
+    ["ship-capital"] = { 0.93, 0.94, 0.95 },
     anomaly = { 0.80, 0.72, 0.95 },
     gas = { 0.68, 0.91, 0.81 },
     radiation = { 0.95, 0.89, 0.62 },
@@ -43,8 +50,19 @@ local BY_TYPE = {
     { "MoonEntity", "moon" },
     { "SpaceStationEntity", "station" },
     { "JumpGateEntity", "gate" },
-    { "SpaceshipEntity", "ship" },
 }
+
+--- A ship's icon by its hull class (Targetable's size class); a ship without
+--- one is drawn as medium.
+---@param entity Entity|nil
+---@return string
+function PoiIcons.shipKind(entity)
+    local targetable = entity and entity.get
+        and entity:get(require("Modules.Constructs.Components").Targetable)
+    local size = targetable and targetable:getSizeClass()
+    if size == "small" or size == "large" or size == "capital" then return "ship-" .. size end
+    return "ship-medium"
+end
 
 --- The icon for an entity, by its type; nil when it has none.
 ---@param entity Entity|nil
@@ -56,6 +74,7 @@ function PoiIcons.kindOf(entity)
         return "gate"
     end
     local name = entity and tostring(entity) or ""
+    if name:find("SpaceshipEntity", 1, true) then return PoiIcons.shipKind(entity) end
     for _, t in ipairs(BY_TYPE) do
         if name:find(t[1], 1, true) then return t[2] end
     end
@@ -120,7 +139,7 @@ local SIDE_PER_R = 2 * (128 / 120) * (24 / 22)
 ---@param alpha number|nil
 function PoiIcons.draw(kind, x, y, r, rgb, alpha)
     local a = alpha or 1
-    local c = rgb or (kind and PoiIcons.COLORS[kind]) or PoiIcons.COLORS.ship
+    local c = rgb or (kind and PoiIcons.COLORS[kind]) or PoiIcons.COLORS["ship-medium"]
     if kind and PoiIcons.COLORS[kind] then
         local side = r * SIDE_PER_R
         DrawEx.IconSmooth(texture(kind), x, y, side, side, Color(c[1], c[2], c[3], a))

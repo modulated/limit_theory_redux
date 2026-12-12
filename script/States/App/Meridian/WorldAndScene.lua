@@ -33,6 +33,8 @@ return function(MeridianClass, D)
     local ResourceZones = D.ResourceZones
     local MarketEvents = D.MarketEvents
     local Attrition = D.Attrition
+    local Demand = D.Demand
+    local Freight = D.Freight
     local PriceHistory = D.PriceHistory
     local Wanted = D.Wanted
     local PlayerForces = D.PlayerForces
@@ -205,6 +207,8 @@ function Meridian:resetGalaxy()
     GalaxyEconomy:reset()
     MarketEvents:reset()
     Attrition:reset()
+    Demand:reset()
+    Freight.reset()
     PriceHistory:reset()
     self:connectMarket()
     -- A new galaxy's rocks are all unread
@@ -470,8 +474,9 @@ function Meridian:destroyScene(keepShip)
     end
     self.stations = {}
     -- The rebuild orders were these stations'; what they still wanted is
-    -- shipped in off screen
+    -- shipped in off screen; their people and builders stay with them
     Attrition:reset()
+    Demand:reset()
     for _, entry in ipairs(self.playerStationEntities or {}) do
         self:removeOutpostDefense(entry)
         MarketSystem:park(entry.entity, PlayerStations.keyOf(entry.record.id))

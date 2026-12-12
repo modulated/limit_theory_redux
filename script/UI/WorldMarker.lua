@@ -10,7 +10,7 @@ local PoiIcons = require("UI.PoiIcons")
 --- Sizes are 1080p pixels, scaled by `s` (window height / 1080).
 ---
 ---     local w = WorldMarker.width(name, dist, s)
----     WorldMarker.icon("ship", px, py, s, rgb, 1)
+---     WorldMarker.icon("ship-medium", px, py, s, rgb, 1)
 ---     WorldMarker.text(px + WorldMarker.clearance(s), py, name, dist, s, nil, 1)
 ---@class WorldMarker
 local WorldMarker = {}

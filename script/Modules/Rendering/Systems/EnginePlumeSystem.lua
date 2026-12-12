@@ -20,7 +20,6 @@
 ---
 --- One render entity draws every ship's plumes (`ensureRenderEntity`), like
 --- WeaponCombatSystem's projectiles; `clear` removes it with the scene.
-local ffi = require("ffi")
 local Pipelines = require("Render.Pipelines")
 local Primitive = require("Shared.Gen.Primitive")
 local Entity = require("Core.ECS.Entity")
@@ -31,7 +30,7 @@ local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 
 local EnginePlumeSystem = {
     ships = {},       -- the ships drawn this frame: { entity, team }
-    state = {},       -- entity id (string) -> { throttle, lastPos, lastSpeed }
+    state = {},       -- entity id (string) -> { throttle, lx, ly, lz, lastSpeed }
     plumes = {},      -- this frame's nozzles to draw
     renderEntity = nil,
     time = 0,
@@ -115,7 +114,7 @@ function EnginePlumeSystem:update(dt, ships)
                 local rot = rb:getRot()
                 local fwd = rot:getForward()
                 if not st then
-                    st = { throttle = 0, lastPos = Position(pos.x, pos.y, pos.z), lastSpeed = 0 }
+                    st = { throttle = 0, lx = pos.x, ly = pos.y, lz = pos.z, lastSpeed = 0 }
                     self.state[key] = st
                 end
 
@@ -123,11 +122,11 @@ function EnginePlumeSystem:update(dt, ships)
                 -- (kinematic NPCs report no velocity of their own)
                 local speed = 0
                 if dt > 0 then
-                    local dx, dy, dz = pos.x - st.lastPos.x, pos.y - st.lastPos.y, pos.z - st.lastPos.z
+                    local dx, dy, dz = pos.x - st.lx, pos.y - st.ly, pos.z - st.lz
                     speed = (dx * fwd.x + dy * fwd.y + dz * fwd.z) / dt
                 end
                 local accel = dt > 0 and (speed - st.lastSpeed) / dt or 0
-                st.lastPos = Position(pos.x, pos.y, pos.z)
+                st.lx, st.ly, st.lz = pos.x, pos.y, pos.z
                 st.lastSpeed = speed
                 local target = clamp(accel / CFG.refAccel, 0, 1)
 
@@ -223,6 +222,32 @@ function EnginePlumeSystem:update(dt, ships)
     if count > 0 then self:ensureRenderEntity() end
 end
 
+--- Writes the plume's world matrix (camera-relative) straight into the draw
+--- block: `Matrix.LookUp(p - eye, -f, OrthoVector(f))` without allocating a
+--- native matrix (and its finalizer) per plume per pass every frame.
+---@param m ffi.cdata* float[16], column-major
+---@param p table plume
+---@param eye Position
+local function writeWorld(m, p, eye)
+    local ilen = 1 / math.sqrt(p.fx * p.fx + p.fy * p.fy + p.fz * p.fz)
+    local fx, fy, fz = -p.fx * ilen, -p.fy * ilen, -p.fz * ilen
+    -- Math.OrthoVector of the plume direction (-f)
+    local ux, uy, uz
+    if math.abs(fy) < 0.5 then
+        ux, uy, uz = -fz, 0, fx
+    else
+        ux, uy, uz = -fy, fx, 0
+    end
+    -- s = normalize(f x up), u = s x f
+    local sx, sy, sz = fy * uz - fz * uy, fz * ux - fx * uz, fx * uy - fy * ux
+    local slen = 1 / math.sqrt(sx * sx + sy * sy + sz * sz)
+    sx, sy, sz = sx * slen, sy * slen, sz * slen
+    m[0], m[1], m[2], m[3] = sx, sy, sz, 0
+    m[4], m[5], m[6], m[7] = sy * fz - sz * fy, sz * fx - sx * fz, sx * fy - sy * fx, 0
+    m[8], m[9], m[10], m[11] = -fx, -fy, -fz, 0
+    m[12], m[13], m[14], m[15] = p.x - eye.x, p.y - eye.y, p.z - eye.z, 1
+end
+
 --- Draw ray-marched volumetric plume boxes (`Primitive.Cube` + `wvp/thrusterplume_draw`).
 local function drawVolumetricPlumes(pass, shader, mesh, plumes, eye, time)
     pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
@@ -276,11 +301,8 @@ local function drawHeads(pass, shader, mesh, plumes, eye)
                 and math.abs(p.x + p.y + p.z) < math.huge) then
             goto next_head
         end
-        local pos = Position(p.x, p.y, p.z)
-        local dir = Vec3f(p.fx, p.fy, p.fz)
-        local m = Matrix.LookUp(pos:relativeTo(eye), Vec3f(-p.fx, -p.fy, -p.fz), Math.OrthoVector(dir))
         local d = pass:alloc(DrawBlock)
-        ffi.copy(d.mWorld, m.m, 64)
+        writeWorld(d.mWorld, p, eye)
         local user = d.drawUser
         user[0], user[1], user[2], user[3] = p.r, p.g, p.b, p.alpha
         user[4] = p.head

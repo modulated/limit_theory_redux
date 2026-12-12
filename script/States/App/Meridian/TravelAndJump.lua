@@ -32,6 +32,7 @@ return function(MeridianClass, D)
     local CombatLog = D.CombatLog
     local PlayerCargo = D.PlayerCargo
     local GalaxyEconomy = D.GalaxyEconomy
+    local Demand = D.Demand
     local UniverseScaleConfig = D.UniverseScaleConfig
     local Scenarios = D.Scenarios
     local REBUILD_DELAY_FRAMES = D.REBUILD_DELAY_FRAMES
@@ -437,6 +438,11 @@ function Meridian:leaveSystem(depart)
             GalaxyEconomy:record(dock.key, from, dock.label, dock.entity, self.simTime or 0)
         end
     end
+    -- Its belts' ores, for its miners, and when it next expands
+    local oreIds = {}
+    for id in pairs(self.npcs and self.npcs.mining and self.npcs.mining:ores() or {}) do oreIds[#oreIds + 1] = id end
+    table.sort(oreIds)
+    GalaxyEconomy:recordSystem(from, oreIds, Demand.nextProject)
     self:closeMap()
 
     -- Leaving the scenario's own system ends the scenario: its things go

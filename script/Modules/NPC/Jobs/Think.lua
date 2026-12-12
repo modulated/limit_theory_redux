@@ -8,6 +8,7 @@ local Work = require("Modules.NPC.Jobs.Work")
 local Pillage = require("Modules.NPC.Jobs.Pillage")
 local PlayerWorker = require("Modules.NPC.Jobs.PlayerWorker")
 local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
+local Actions = require("Modules.NPC.Actions")
 
 --- Give an idle pilot its next job (Legacy Actions/Think and CriminalThink,
 --- without the economy: they weighed job payouts; here each role has its
@@ -143,14 +144,14 @@ local function pickTradeRoute(_npc, ctx, docks)
     return {
         {
             dock = pick.srcDock,
-            load = {
+            load = { {
                 id = pick.id,
                 units = qty,
                 fromOrderBook = pick.fromOrderBook,
                 maxPrice = pick.fromOrderBook and math.ceil(pick.srcPrice * 1.05) or nil,
-            },
+            } },
         },
-        { dock = pick.dstDock, deliver = { id = pick.id, units = qty } },
+        { dock = pick.dstDock, deliver = { { id = pick.id, units = qty } } },
     }, "Hauling " .. pick.name
 end
 
@@ -220,7 +221,7 @@ local function blockadeRunJob(npc, ctx, docks)
     local stop = { dock = bestDst }
     if bestInId and bestInQty > 0 then
         npc.manifest = { { id = bestInId, units = bestInQty } }
-        stop.deliver = { id = bestInId, units = bestInQty }
+        stop.deliver = { { id = bestInId, units = bestInQty } }
     end
 
     -- Return leg: load cheap frontier raw materials or surplus goods to carry back through the gate
@@ -244,12 +245,78 @@ local function blockadeRunJob(npc, ctx, docks)
         end
     end
     if bestOutId and bestOutQty > 0 then
-        stop.load = { id = bestOutId, units = bestOutQty }
+        stop.load = { { id = bestOutId, units = bestOutQty } }
     end
 
     local exitGate = #places.gates > 0 and places.gates[rng:getInt(1, #places.gates)] or nil
     local label = bestInName and ("Blockade run: " .. bestInName) or "Blockade running"
     return Transport({ stop }, exitGate, label)
+end
+
+--- An export run (Freight): load a station's surplus, out through a gate
+--- with it. Nil when no station has one, or the system has no gate.
+---@param ctx table NpcSystem
+---@param docks StationDock[] the stations it may dock at
+---@return NpcAction|nil
+local function exportJob(ctx, docks)
+    local places, rng = ctx.places, ctx.rng
+    if #places.gates == 0 then return nil end
+    local Freight = require("Modules.Economy.Managers.Freight")
+    local stations, dockOf = {}, {}
+    for _, dock in ipairs(docks) do
+        if not dock.outpost and not dock.hideout and dock.entity:isValid() then
+            stations[#stations + 1] = dock.entity
+            dockOf[dock.entity] = dock
+        end
+    end
+    local station, orders = Freight.exportRun(stations, rng)
+    if not station or not orders then return nil end
+    local gate = places.gates[rng:getInt(1, #places.gates)]
+    return Transport({ { dock = dockOf[station], load = orders } }, gate, "Exporting goods")
+end
+
+--- A run with real goods: a station's surplus out through a gate
+--- (Freight), or a profitable run between the system's stations
+--- (`pickTradeRoute`, now and then on out through a gate) -- the export
+--- first when `exportFirst`, else when there is no run inside. Nil when
+--- there is neither.
+---@param npc table
+---@param ctx table NpcSystem
+---@param docks StationDock[] the stations it may dock at
+---@param exportFirst boolean
+---@return NpcAction|nil
+local function freightJob(npc, ctx, docks, exportFirst)
+    local places, rng = ctx.places, ctx.rng
+    local exportRun = exportJob(ctx, docks)
+    if exportRun and exportFirst then return exportRun end
+    local route, label = pickTradeRoute(npc, ctx, docks)
+    if route then
+        local exitGate = #places.gates > 0 and rng:getUniform() < 0.35
+            and places.gates[rng:getInt(1, #places.gates)] or nil
+        return Transport(route, exitGate, label)
+    end
+    return exportRun
+end
+
+--- A miner whose stations want no more ore hauls (an export out through a
+--- gate first: it may well go on to mine elsewhere), or leaves for a system
+--- that wants its ore (its place is filled by whoever the system needs,
+--- NpcSystem:replenishOne). Pirate miners wait: the hideout is their market.
+---@param npc table
+---@param ctx table NpcSystem
+---@return NpcAction
+local function minerHaulJob(npc, ctx)
+    if not Factions.isPirate(npc.faction) then
+        local dockable = {}
+        for _, dock in ipairs(ctx.places.docks or {}) do
+            if ctx:canDock(npc, dock) and not dock.outpost then dockable[#dockable + 1] = dock end
+        end
+        local run = freightJob(npc, ctx, dockable, true)
+        if run then return run end
+        local gates = ctx.places.gates
+        if #gates > 0 then return Actions.LeaveSystem(gates[ctx.rng:getInt(1, #gates)]) end
+    end
+    return Actions.Wait(ctx.rng:getUniformRange(20, 40), "Standing by")
 end
 
 --- A hauler's run: two stops of its kind, and maybe out through a gate.
@@ -285,12 +352,14 @@ local function transportJob(npc, ctx)
                 pool[#pool + 1] = { dock = dock }
             end
         end
-        local route, label = pickTradeRoute(npc, ctx, dockable)
-        if route then
-            local exitGate = #places.gates > 0 and rng:getUniform() < 0.35
-                and places.gates[rng:getInt(1, #places.gates)] or nil
-            return Transport(route, exitGate, label)
+        -- Just in through a gate with an import run: deliver it first
+        local import = npc.importRun
+        npc.importRun = nil
+        if import and ctx:canDock(npc, import.dock) then
+            return Transport({ { dock = import.dock, deliver = import.orders } }, nil, "Importing goods")
         end
+        local run = freightJob(npc, ctx, dockable, rng:getUniform() < Config.game.freight.exportChance)
+        if run then return run end
         if #pool == 0 then
             for _, p in ipairs(places.stations) do pool[#pool + 1] = p end
         end
@@ -387,6 +456,8 @@ function Think.chooseJob(npc, ctx)
 
     local stats = npc.pilot.stats
     if stats.job == "mine" then
+        -- Mining while a station wants the ore; hauling when none does
+        if next(ctx:oreWanted(npc)) == nil then return minerHaulJob(npc, ctx) end
         return Mining(npc, ctx)
     elseif stats.job == "work" then
         return Work(npc, ctx)

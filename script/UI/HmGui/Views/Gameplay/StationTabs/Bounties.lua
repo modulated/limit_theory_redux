@@ -51,6 +51,10 @@ function StationTabs.bounties(_station, W, H)
             count > 0 and C.AMBER or C.DIM)
         txt(string.format("COMMENDATIONS %d", BountyBoard.commendations), F.MONO, 13, C.CYAN)
         txt(string.format("NOTORIETY %d", BountyBoard.notoriety), F.MONO, 13, C.SUB)
+        if button("REFRESH", { kind = "outline", height = 30, size = 11, pad = 10 }) then
+            BountyBoard:redraw(g)
+            st.index = 1
+        end
     end)
     local nameW = leftW - 40 - 150 - 300 - 140 - 48
     StationFrame.columns({ { 150, "DIFFICULTY" }, { nameW, "TARGET" }, { 300, "LAST SEEN" },

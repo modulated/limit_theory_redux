@@ -268,7 +268,7 @@ function StationTabs.fitting(_station, W, H)
                 Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
                 Gui:setPadding(px(12), 0)
                 txt(s.fitted and clip(s.fitted.displayName, 34) or (s.kind == "mount" and "Empty mount" or "Empty module slot"),
-                    F.BODY_SEMI, 14, s.fitted and C.TEXT or C.DIM)
+                    F.BODY_SEMI, 14, s.fitted and StationFrame.itemColor(s.fitted) or C.DIM)
                 txt(s.kind == "mount" and string.format("%s  ·  %s", ShipFittingSystem.formatMountName(s.mountId),
                         tostring(s.size or "any"):upper())
                     or (s.fitted and clip(s.fitted:describeEffects(), 44) or string.format("Slot %d", s.slot)),
@@ -356,7 +356,7 @@ function StationTabs.fitting(_station, W, H)
         local f = selected.fitted
         txt(string.format("SELECTED SLOT  ·  %s", selected.kind == "mount"
             and (ShipFittingSystem.formatMountName(selected.mountId):upper()) or "MODULE"), F.BODY_SEMI, 12, C.AMBER)
-        txt(f and clip(f.displayName, 28) or "Empty slot", F.HEAD, 22, C.TEXT)
+        txt(f and clip(f.displayName, 28) or "Empty slot", F.HEAD, 22, f and StationFrame.itemColor(f) or C.TEXT)
         txt(f and (f.slot == "weapon" and string.format("%s mount%s", tostring(f.sizeClass or "any"):upper(),
                 f.tool and "  ·  tool" or "") or string.format("Class %s module", f.moduleClass or "S"))
             or (selected.kind == "mount" and string.format("Takes a %s gun or tool",

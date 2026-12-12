@@ -1,6 +1,7 @@
 local Action = require("Modules.NPC.Actions.Action")
 local Actions = require("Modules.NPC.Actions")
 local Factions = require("Modules.NPC.Factions")
+local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 
@@ -36,10 +37,11 @@ function SellCargo:onUpdate(npc, _ctx, _dt)
     self:finish(npc)
 end
 
---- Miner job (Legacy Jobs/Mine): over and over, find a rock with ore, fly
---- to it, mine until the hold is full (MineAt), dock at the nearest station
---- that takes the ship, sell, undock. Runs from pirates on the way, like
---- the other haulers. Ends when there is nothing left to mine.
+--- Miner job (Legacy Jobs/Mine): over and over, find a rock with an ore a
+--- station still wants (NpcSystem:oreWanted), fly to it, mine until the hold
+--- is full (MineAt), dock at the best station that takes the ship, sell,
+--- undock. Runs from pirates on the way, like the other haulers. Ends when
+--- there is nothing left to mine, or no station wants more.
 local SCAN_INTERVAL = 0.5
 
 ---@param _npc table
@@ -65,8 +67,11 @@ return function(_npc, _ctx)
                 }
             end
         end
-        local preferred = system.oreDemand and system:oreDemand(miner) or nil
-        local rock = system.mining:findRock(miner.body:getPos(), preferred)
+        -- Only ores a station still wants: none, and the job ends (Think
+        -- finds it hauling work instead)
+        local wanted = system:oreWanted(miner)
+        local preferred = system:oreDemand(miner)
+        local rock = system.mining:findRock(miner.body:getPos(), preferred, wanted)
         if not rock then return nil end
         rock.claimed = miner
         miner.rock = rock
@@ -89,7 +94,8 @@ return function(_npc, _ctx)
     -- Watching for threats while it works, like Transport
     function job:onUpdatePassive(miner, system, dt)
         self.scan = (self.scan or 0) - dt
-        if self.scan > 0 or system:isFleeing(miner) or miner.pilot.docked then return end
+        if self.scan > 0 or system:isFleeing(miner) or miner.pilot.docked
+            or NpcWarp.isActive(miner) then return end
         self.scan = SCAN_INTERVAL
         local stats = miner.pilot.stats
         local range = stats.fleeRange or 3

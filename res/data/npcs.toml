@@ -60,6 +60,18 @@ bodyMargin    = 0.15
 stationMargin = 0.4
 minClearance  = 0.3
 
+# The travel drive, as the NPCs fly it (Modules/NPC/Managers/NpcWarp.lua): a
+# leg longer than `minDistance` (game units) is warped. It charges like the
+# player's (Config.game.travelDrive.chargeRequired, longer deep in a well,
+# stopped by an armed hostile close by in one), then runs up to the zone's
+# cap (travelDrive.maxSpeedByZone) times the ship's own top speed, and
+# brakes to come out of warp `dropOut` units short of where it is going.
+[npc.warp]
+minDistance = 40
+rampRate    = 2.25
+brakeRate   = 1.5
+dropOut     = 0.6
+
 [npc.roles.security]
 faction     = "security"
 label       = "Security"

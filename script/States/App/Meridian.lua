@@ -158,6 +158,8 @@ local MarketEvents = require('Modules.Economy.Managers.MarketEvents')
 local Attrition = require('Modules.Economy.Managers.Attrition')
 local Repairs = require('Modules.Economy.Managers.Repairs')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
+local Freight = require('Modules.Economy.Managers.Freight')
+local Demand = require('Modules.Economy.Managers.Demand')
 local Wanted = require('Modules.NPC.Wanted')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')
 local Reputation = require('Modules.NPC.Reputation')
@@ -166,7 +168,6 @@ local EnginePlumeSystem = require('Modules.Rendering.Systems.EnginePlumeSystem')
 local PlayerWallet = require('Modules.Economy.Managers.PlayerWallet')
 local MarketSystem = require('Modules.Economy.Systems.MarketSystem')
 local GalaxyEconomy = require('Modules.Economy.Managers.GalaxyEconomy')
-local StationTradeSystem = require('Modules.Economy.Systems.StationTradeSystem')
 local ProductionSystem = require('Modules.Economy.Systems.ProductionSystem')
 local CoreComponentsAll = require('Modules.Core.Components')
 local Factions = require('Modules.NPC.Factions')
@@ -1318,7 +1319,10 @@ function Meridian:onStateSim(data)
     Profiler.Begin('Sim.Economy')
     ProductionSystem:update(self.stations or {}, dt)
     self:updatePlayerFactories(dt)
-    StationTradeSystem:update(self.stations or {}, dt)
+    -- The markets beyond work through what the gate haulers took out
+    Freight.update(dt)
+    -- The stations' people, and their builders, use up the goods
+    Demand:update(self.stations or {}, dt, self.npcs.rng)
     -- Ships lost here being built again out of the stations' stock
     for _, order in ipairs(Attrition:update(dt)) do
         if order.role == "security" and not order.shippedIn then

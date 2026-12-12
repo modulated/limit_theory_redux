@@ -58,6 +58,7 @@ local BACKDROP_BLUR_WIDTH = 6
 ---@field ssResY integer
 ---@field dsResX integer
 ---@field dsResY integer
+---@field postShadersWarm boolean|nil
 ---@overload fun(self): RenderCoreSystem
 ---@overload fun(): RenderCoreSystem
 local RenderCoreSystem = Class("RenderCoreSystem", function(self)
@@ -183,7 +184,29 @@ function RenderCoreSystem:bufferSizes(rx, ry, ssRate)
         math.max(1, math.floor(rx / ds)), math.max(1, math.floor(ry / ds))
 end
 
+-- The full-screen filters the post chain can run. Effects that only switch on
+-- in play (the travel drive overlay, the radial blur) would otherwise compile
+-- their shader on the frame they first show: a 40-170 ms hitch.
+local POST_FILTERS = {
+    'aberration', 'bloomcomposite', 'bloompre', 'blur', 'colorgrade', 'dither',
+    'downsample', 'downsample4', 'fxaa', 'identity', 'radialblur', 'sharpen_cas',
+    'tonemap', 'tonemap_limittheory', 'traveldrive', 'vignette',
+}
+
+--- Compiles every post filter shader and its pipeline up front (once).
+function RenderCoreSystem:warmPostShaders()
+    if self.postShadersWarm then return end
+    self.postShadersWarm = true
+    Profiler.Begin('Render.WarmPostShaders')
+    for i = 1, #POST_FILTERS do
+        Pipelines.get(Cache.Shader('fullscreen_ndc', 'filter/' .. POST_FILTERS[i]), FullscreenState)
+    end
+    Pipelines.get(Cache.Shader('fullscreen_ndc', 'ui/composite'), FullscreenState)
+    Profiler.End()
+end
+
 function RenderCoreSystem:initializeBuffers()
+    self:warmPostShaders()
     ---@param x integer
     ---@param y integer
     ---@param fmt TexFormat

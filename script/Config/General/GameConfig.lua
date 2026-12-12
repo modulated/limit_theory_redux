@@ -411,6 +411,11 @@ Config.game = {
         -- Fallback cut-time multipliers (authoritative values live in res/data/ores.toml [cut_time])
         rarity = { common = 1.0, uncommon = 1.3, rare = 2.2, exotic = 4.5 },
         sellTime        = 8.0,   -- seconds docked to sell the hold
+        -- A station holding this many targets of an ore wants no more of it;
+        -- when no station of the system wants any ore of its belts, the NPC
+        -- miners haul instead (an export out through a gate, or goods between
+        -- the stations), coming back to the rocks when one runs short
+        surplusAt       = 1.25,
         playerRange     = 5.0,   -- how far off a rock's surface the mining laser reaches (x scanRange)
         rockRadiusScale = 1.4,   -- a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
@@ -436,16 +441,105 @@ Config.game = {
     -- `bountyIssuer` is hostile to (an outlaw), by the ship's role.
     -- The economies of the systems the player is not in, kept going cheaply
     -- (Modules/Economy/Managers/GalaxyEconomy.lua): every `interval` seconds
-    -- each station of a visited system runs its lines off its own stock,
-    -- takes in imports, and has its shelves drift toward their targets over
-    -- `settleTime` seconds (+-`noise` of the target, so prices wander). At
-    -- most `maxCatchUp` seconds are made up at a time.
+    -- each system's stations run their lines (at most `maxRunsPerStep` runs
+    -- a line), feed their people and build, and its ships run as flows: its
+    -- hostility level's miners (each leg of a run `legSeconds`) and traders,
+    -- a gate hauler's run every `haulerCycle` seconds (at most
+    -- `maxRunsPerSystem` a step). At most `maxCatchUp` seconds are made up
+    -- at a time.
+    -- Freight (Modules/Economy/Managers/Freight.lua): all that comes into a
+    -- system or leaves it, on haulers through the gates. A trader jumping in
+    -- brings what a station is short of (below `importBelow` of its target)
+    -- and no station of the system makes, up to `importTo` of the target:
+    -- an import stays dear, so a local one stays the better buy. A trader
+    -- takes a station's surplus (beyond `exportAbove` of its target, at least
+    -- `minExportWorth` of it) out through a gate, `exportChance` of the time
+    -- it could also run goods between the system's stations. Each run is up
+    -- to `budget` credits' worth at base prices, at most `maxLines` goods.
+    -- The markets beyond are wide but not bottomless: they take
+    -- `galaxyDepth` targets of a good (trade.targetValue's worth) and work
+    -- through what was shipped with a half-life of `galaxyHours`. Without a
+    -- limit a miner flooding every ore of the system in turn sold into all
+    -- of it (~31k an hour, economy-sim --prospector --smart).
+    freight = {
+        importBelow    = 0.35,
+        importTo       = 0.6,
+        exportAbove    = 1.0,
+        galaxyDepth    = 1.0,
+        galaxyHours    = 12,
+        minExportWorth = 1500,
+        exportChance   = 0.5,
+        budget         = { 6000, 14000 },
+        maxLines       = 6,
+    },
+
+    -- What the goods are for (Modules/Economy/Managers/Demand.lua). Every
+    -- `tick` seconds each station's people use `population.basket` (units a
+    -- thousand of them use an hour); the people number
+    -- `population.byArchetype` to start, have room for `room` times that,
+    -- grow `grow` an hour while supplied toward the room and leave at
+    -- `shrink` an hour times the share of their needs unmet, never below
+    -- `min` of the start. An NPC ship docking draws `upkeep.basket` (units an
+    -- hour flown) and replaces a worn fitting (at most `wearMaxPrice`) at
+    -- `wear` an hour. Every `construction.every` hours a system starts
+    -- expanding its most crowded station (at most `maxOpen` at once, up to
+    -- `maxRoom` times its people): a bill of materials the station wants on
+    -- top of its stock and builds with as it comes in, leaving `keep` of what
+    -- its lines keep (what has not come in `maxWait` hours is shipped in);
+    -- built, it has room for `room` more of the start.
+    -- A station keeps `stockHours` of what it uses (smoothed over
+    -- `rateHours`) on top of its targets, so it bids for it and the haulers
+    -- bring it in.
+    demand = {
+        enabled    = true,
+        tick       = 10,
+        stockHours = 12,
+        rateHours  = 6,
+        population = {
+            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, outpost = 800, hideout = 600 },
+            basket = {
+                { "Water", 6 }, { "Oxygen", 3 }, { "Biomass", 2 }, { "Energy Cell", 10 },
+                { "Polymer Composite", 0.5 },
+            },
+            room   = 1.1,
+            grow   = 0.005,
+            shrink = 0.05,
+            min    = 0.5,
+        },
+        upkeep = {
+            basket = {
+                { "Energy Cell", 3 }, { "Hydrogen", 1.5 }, { "Steel", 0.3 }, { "Micronite", 0.1 },
+                { "Polymer Composite", 0.2 },
+            },
+            wear         = 0.04,
+            wearMaxPrice = 8000,
+        },
+        construction = {
+            every   = { 6, 12 },
+            maxOpen = 2,
+            maxRoom = 2.5,
+            keep    = 0.5,
+            maxWait = 24,
+            projects = {
+                { name = "Habitat ring", room = 0.25, bill = {
+                    { "Steel", 150 }, { "Aluminium", 200 }, { "Glassiron", 40 }, { "Polymer Composite", 150 },
+                    { "Silicon", 100 } } },
+                { name = "Docking arm", room = 0.15, bill = {
+                    { "Steel", 200 }, { "Iron", 150 }, { "Copper", 100 }, { "Micronite", 40 }, { "Aluminium", 100 } } },
+                { name = "Fabrication bay", room = 0.2, bill = {
+                    { "Steel", 120 }, { "Micronite", 60 }, { "Silicon", 120 }, { "Copper", 120 }, { "Platinum", 20 },
+                    { "Cogitator Core", 2 } } },
+            },
+        },
+    },
+
     galaxyEconomy = {
         interval       = 60,
-        settleTime     = 3600,
-        noise          = 0.15,
         maxCatchUp     = 6 * 3600,
         maxRunsPerStep = 200,
+        legSeconds     = 60,
+        haulerCycle    = 255,
+        maxRunsPerSystem = 40,
         -- A system never visited has 1..this many provisional stations
         provisionalStations = 3,
     },
@@ -705,17 +799,13 @@ Config.game = {
     -- Measured with `luajit tools/economy-sim.lua --config
     -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
     -- economy headless. At these values, credits an hour (median):
-    --   mining one ore for the whole run ~1,800
-    --   hauling ~2,700
-    --   bounty hunting in a Contested system (--level 3 --hunter) ~6,800
-    --   mining the ore with the best bid each load (--smart) ~6,900
-    --   working the contract boards (--contractor) ~10,000 (courier and
-    --     escort ~8,500 each; mining and procure pay more an hour but only
-    --     when a station is short)
-    -- A station's surplus export has a budget by station kind
-    -- (exportBudget): without it every surplus good had its own freighters
-    -- and the market-reading miner made ~31,000. Retune with the tool, not
-    -- by eye.
+    --   mining one ore for the whole run ~2,000
+    --   hauling between the system's two stations ~650 (the NPC traders
+    --     close the gaps; the stations' orders are stepped, market.depth;
+    --     ~1,500-3,000 across three systems, --systems 3)
+    --   bounty hunting in a Contested system (--level 3 --hunter) ~9,100
+    --   mining the ore with the best bid each load (--smart) ~5,400
+    -- Retune with the tool, not by eye.
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         minTargetUnits  = 4,     -- ...but at least this many units of it
@@ -728,23 +818,9 @@ Config.game = {
         defaultPrice    = 100,   -- for an item with no equilibrium price
         startStockMin   = 0.4,   -- a new station opens with this fraction of target...
         startStockMax   = 1.4,   -- ...to this much
-        importShare     = 0.00005, -- the share of its target a station imports a second of what it
-                                   -- cannot make: the same worth of anything (about two hours to
-                                   -- the floor). It was 0.02 units a second of anything, so 72
-                                   -- ship computers an hour arrived as readily as 72 ore
-        importFloor     = 0.35,  -- ...up to this fraction of its target, and no further
-        exportAbove     = 1.0,   -- a station ships out what it holds beyond this many targets...
-        exportPerSecond = 0.00015, -- ...this share of the target a second (0 for never): about
-                                   -- 6k credits' worth an hour of each good at most...
-        -- ...and all its goods together no more than this many credits' worth an
-        -- hour (at base prices), by the kind of station: the freighters a trade
-        -- hub draws carry more than an ordinary station's, and a pirate hideout
-        -- ships out little. Without a station-wide budget every surplus good had
-        -- its own freighters, and a miner rotating through the system's ores sold
-        -- into all of them (~31k an hour, economy-sim --prospector --smart)
-        exportBudget = { tradeHub = 5000, standard = 2500, hideout = 1000 },
-        -- Frontier risk pricing & offscreen import throttle by system hostility (0..4):
-        -- Dangerous systems receive fewer ghost freighter imports, pay more for
+        -- Frontier risk pricing by system hostility (0..4), and how much of what
+        -- they cannot make reaches the stations of the systems the player is not
+        -- in (GalaxyEconomy, importScale). Dangerous systems pay more for
         -- finished goods/consumables/refined materials, and offer cheaper raw
         -- frontier resources (creating a lucrative two-way blockade-runner loop).
         hostility = {
@@ -772,6 +848,7 @@ Config.game = {
                                  -- (with the export budget, 0.12 left hauling under 1k an hour
                                  -- and 0.08 let it pay 6.5k)
         orderShare     = 0.5,    -- the share of its shortfall or surplus it puts on the book at once
+        depth          = 4,      -- ...in this many steps, each at its valuation after the ones before
         reserveShare   = 0.5,    -- the share of its target it keeps back rather than offering
         scrapFactor    = 0.1,    -- what a station pays for something nobody bid for (a last
                                  -- resort: at 0.25 dumping one ore paid ~10k an hour)
@@ -1137,8 +1214,6 @@ Config.game = {
     manifests = {
         survival = { 0.2, 0.3 },
         roles = {
-            trader = { value = { 3000, 9000 }, kinds = { 2, 4 },
-                       groups = { "Refined Materials", "Consumables", "Equipment" } },
             blockadeRunner = { value = { 9000, 18000 }, kinds = { 2, 3 },
                                groups = { "Equipment", "Refined Materials", "Consumables" } },
             pirateMerchant = { value = { 6000, 10000 }, pirateParts = true },

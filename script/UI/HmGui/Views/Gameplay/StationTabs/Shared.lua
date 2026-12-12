@@ -206,6 +206,25 @@ function Shared.move(item, from, to, units, what)
     end
 end
 
+--- Move everything in one store to another (the hold into the hangar); says
+--- what happened
+function Shared.moveAll(from, to, what)
+    local now = Shared.game().simTime or 0
+    local moved, left = 0, 0
+    for _, row in ipairs(from:list()) do
+        local put = from:moveTo(to, row.item.id, row.units, now)
+        moved = moved + put
+        left = left + row.units - put
+    end
+    if moved == 0 then
+        Shared.notify(left > 0 and "No room for that." or "Nothing to move.", false)
+    elseif left > 0 then
+        Shared.notify(string.format("Moved %d units %s; %d had no room", moved, what, left), false)
+    else
+        Shared.notify(string.format("Moved %d units %s", moved, what))
+    end
+end
+
 --- What filling `units` at the market would cost (buying) or bring
 --- (selling): walks the book's best orders. Returns credits, units filled.
 function Shared.marketFill(station, side, itemId, units)
