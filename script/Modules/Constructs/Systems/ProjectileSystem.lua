@@ -148,7 +148,6 @@ function ProjectileSystem:launch(battery, record)
     end
     record.slot = slot
     record.battery = battery
-    c.slot = slot
     self.shotOf[slot] = record
 end
 
@@ -161,14 +160,13 @@ function ProjectileSystem:release(record)
         self.shotOf[slot] = nil
     end
     record.slot = nil
-    if record.component then record.component.slot = nil end
 end
 
 ---How far a shot in flight has flown (nil once it has stopped).
----@param component ProjectileComponent
+---@param record table
 ---@return number|nil
-function ProjectileSystem:flown(component)
-    return component.slot and self.shotField and self.shotField:getFlown(component.slot)
+function ProjectileSystem:flown(record)
+    return record.slot and self.shotField and self.shotField:getFlown(record.slot)
 end
 
 ---Gathers the live Targetable contacts shots can hit this frame: each one's position,
@@ -184,7 +182,7 @@ function ProjectileSystem:refreshContacts()
         if targetable:isEnabled() then
             local rbComponent = entity:get(PhysicsComponents.RigidBody)
             local body = rbComponent and rbComponent:getRigidBody()
-            if body then
+            if rbComponent and body then
                 local position = body:getPos()
                 local v = body.getVelocity and body:getVelocity() or Vec3f()
                 local health = entity:get(CoreComponents.Health)

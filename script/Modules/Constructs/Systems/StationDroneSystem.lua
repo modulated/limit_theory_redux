@@ -1,5 +1,6 @@
 local Entity = require("Core.ECS.Entity")
 local Registry = require("Core.ECS.Registry")
+local Core = require("Modules.Core.Components")
 local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 local Constructs = require("Modules.Constructs.Components")
@@ -64,10 +65,12 @@ function StationDroneSystem:getDrone(idx)
     local rb = RigidBody.CreateBox()
     rb:setKinematic(true)
     rb:setCollidable(false)
+    local rbCmp = Physics.RigidBody()
+    rbCmp:setRigidBody(rb)
     drone = Entity.Create(
         "StationDrone",
         Physics.Transform(),
-        Physics.RigidBody(rb),
+        rbCmp,
         Rendering.Render(getDroneMeshes()),
         Constructs.StationDrone()
     )
@@ -76,10 +79,12 @@ function StationDroneSystem:getDrone(idx)
 end
 
 ---@param eye Position
+---@return integer
 function StationDroneSystem:pickStations(eye)
     local found = {}
     for entity in Registry:iterEntities(Physics.RigidBody) do
-        if entity:getName() == "SpaceStationEntity" then
+        local nameCmp = entity:get(Core.Name)
+        if nameCmp and nameCmp:getName() == "SpaceStationEntity" then
             local rbCmp = entity:get(Physics.RigidBody)
             local rb = rbCmp and rbCmp:getRigidBody()
             if rb then

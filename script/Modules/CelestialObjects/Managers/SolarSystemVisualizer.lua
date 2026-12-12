@@ -135,16 +135,18 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
 
     local coronaMesh = Primitive.IcoSphere(3, halo)
     local coronaMat = Materials.StarCorona:instance()
-    coronaMat:set("color", coronaColor)
-    coronaMat:set("activity", activity)
-    coronaMat:set("halo", halo)
-    coronaMat:set("seed", rng:getUniform())
-    coronaMat:set("beams", beams)
-    coronaMat:set("spin", spin)
-    coronaMat:set("tilt", tilt)
-    coronaMat:set("flares", flares)
-    coronaMat:set("wind", wind)
-    coronaMat:set("disc", disc)
+    local cp = coronaMat:params()
+    cp.color = coronaColor
+    cp.activity = activity
+    cp.halo = halo
+    cp.seed = rng:getUniform()
+    cp.beams = beams
+    cp.spin = spin
+    cp.tilt = tilt
+    cp.flares = flares
+    cp.wind = wind
+    cp.disc = disc
+    coronaMat:commit()
 
     local meshes = {
         { mesh = mesh, material = material },
