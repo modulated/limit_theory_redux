@@ -23,6 +23,7 @@ impl ShapeCacheKey {
 
 pub struct ShapeCache {
     convex_hull_unscaled_cache: HashMap<MeshCacheKey, rp::SharedShape>,
+    convex_decomposition_unscaled_cache: HashMap<MeshCacheKey, rp::SharedShape>,
     trimesh_unscaled_cache: HashMap<MeshCacheKey, rp::SharedShape>,
 
     convex_hull_cache: HashMap<ShapeCacheKey, rp::SharedShape>,
@@ -31,6 +32,33 @@ pub struct ShapeCache {
 }
 
 impl ShapeCache {
+    /// Scales a shape uniformly (convex polyhedron, trimesh, compound, or ball).
+    fn scaled(shape: &rp::SharedShape, scale: f32) -> Option<rp::SharedShape> {
+        let real = scale as rp::Real;
+        let factor = rp::Vector::repeat(real);
+        if let Some(hull) = shape.as_convex_polyhedron() {
+            return Some(rp::SharedShape::new(hull.clone().scaled(&factor)?));
+        }
+        if let Some(trimesh) = shape.as_trimesh() {
+            return Some(rp::SharedShape::new(trimesh.clone().scaled(&factor)));
+        }
+        if let Some(compound) = shape.as_compound() {
+            let parts = compound
+                .shapes()
+                .iter()
+                .map(|(iso, part)| {
+                    let mut iso = *iso;
+                    iso.translation.vector *= real;
+                    Some((iso, Self::scaled(part, scale)?))
+                })
+                .collect::<Option<Vec<_>>>()?;
+            return Some(rp::SharedShape::compound(parts));
+        }
+        shape
+            .as_ball()
+            .map(|ball| rp::SharedShape::ball(ball.radius * real))
+    }
+
     /// The mesh as convex pieces. Parry's decomposition panics on some
     /// degenerate generated geometry (its convex hull's "unfinished work"):
     /// then one convex hull of all the points, and failing that a ball
@@ -66,6 +94,7 @@ impl ShapeCache {
     pub fn new() -> ShapeCache {
         ShapeCache {
             convex_hull_unscaled_cache: HashMap::new(),
+            convex_decomposition_unscaled_cache: HashMap::new(),
             trimesh_unscaled_cache: HashMap::new(),
             convex_hull_cache: HashMap::new(),
             convex_decomposition_cache: HashMap::new(),
@@ -126,9 +155,24 @@ impl ShapeCache {
                 self.convex_decomposition_cache
                     .entry(ShapeCacheKey::new(mesh_key, scale))
                     .or_insert_with(|| {
-                        let vertices = Self::convert_vertices(scale, mesh);
-                        let indices = Self::convert_indices(mesh);
-                        Self::convex_decomposition_or_fallback(&vertices, &indices)
+                        let unscaled_shape = self
+                            .convex_decomposition_unscaled_cache
+                            .entry(mesh_key)
+                            .or_insert_with(|| {
+                                let vertices = Self::convert_vertices(1.0, mesh);
+                                let indices = Self::convert_indices(mesh);
+                                Self::convex_decomposition_or_fallback(&vertices, &indices)
+                            });
+
+                        if scale != 1.0 {
+                            Self::scaled(unscaled_shape, scale).unwrap_or_else(|| {
+                                let vertices = Self::convert_vertices(scale, mesh);
+                                let indices = Self::convert_indices(mesh);
+                                Self::convex_decomposition_or_fallback(&vertices, &indices)
+                            })
+                        } else {
+                            unscaled_shape.clone()
+                        }
                     })
                     .clone()
             }

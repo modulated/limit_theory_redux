@@ -12,6 +12,9 @@ return function(WeaponSystemClass, D)
     local NULL_RIGID_BODY = D.NULL_RIGID_BODY
     local ROOT_EPSILON = D.ROOT_EPSILON
 
+-- Cached per hull mesh (ships of a design share their hull mesh).
+local surfaceOfMesh = setmetatable({}, { __mode = "k" })
+
 ---The sampleable triangles of a target's hull: aim points for the weapons
 ---(Rust `TargetSurface`, which holds the triangles and their cumulative
 ---areas so a sample costs a facing pass and a binary search; it used to be
@@ -21,9 +24,14 @@ return function(WeaponSystemClass, D)
 function WeaponSystem:buildTargetSurface(mesh)
     assert(mesh and mesh.getVertexCount and mesh.getIndexCount,
         "target surface sampling requires a generated mesh")
+    local cached = surfaceOfMesh[mesh]
+    if cached then
+        return cached
+    end
     local surface = TargetSurface.Create(mesh)
     assert(surface:getTriangleCount() > 0,
         "target surface sampling requires non-degenerate mesh triangles")
+    surfaceOfMesh[mesh] = surface
     return surface
 end
 
