@@ -365,6 +365,8 @@ function WeaponCombatSystem:postUpdate(dt)
     if dt <= 0 then
         return
     end
+    ProjectileSystem:refreshContacts()
+    ProjectileSystem:step(dt)
     for _, battery in ipairs(self.batteries) do
         ProjectileSystem:update(battery, dt)
         BeamSystem:update(battery, dt)

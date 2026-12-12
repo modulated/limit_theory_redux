@@ -19,6 +19,7 @@ local CoreComponents = require("Modules.Core.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local ConstructEntities = require("Modules.Constructs.Entities")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local Pulse = require("Modules.Constructs.Effects.Pulse")
 local CombatLog = require("Modules.Constructs.Systems.CombatLog")
@@ -541,11 +542,12 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
     -- ship's contact sphere, and would strike it the moment it was fired
     local projCmp = entity:get(ConstructComponents.Projectile)
     if projCmp then projCmp.sourceShip = self.ship end
-    table.insert(self.projectiles, {
+    local record = {
         entity = entity,
         body = entity:get(PhysicsComponents.RigidBody):getRigidBody(),
-        component = entity:get(ConstructComponents.Projectile),
+        component = projCmp,
         mountId = mount.mountId,
+        weaponId = weapon.id,
         shotSerial = shotSerial,
         effect = pulse,
         pulseDistance = 0,
@@ -559,7 +561,9 @@ function WeaponBattery:spawnProjectile(mount, solution, weapon, shotSerial)
         pulseTailWidth = visual.tailWidth,
         pulseTailLength = visual.tailLength,
         shaderKey = projectile.shaderKey or (projectile.archetype == "missile" and "missile"),
-    })
+    }
+    table.insert(self.projectiles, record)
+    ProjectileSystem:launch(self, record)
     local isPlayer = Meridian and self.ship == Meridian.playerShip
     Sfx.playWeaponFire(sourcePosition, weapon, isPlayer)
 end
@@ -580,9 +584,22 @@ function WeaponBattery:removeProjectile(index)
     if not projectile then
         return
     end
+    ProjectileSystem:release(projectile)
     releasePulse(projectile.effect)
     if projectile.entity:isValid() then
         Registry:destroyEntity(projectile.entity, Registry.DESTROY_MODE.DESTROY_CHILDREN)
+    end
+end
+
+---ProjectileSystem callback: the shot `record` hit something or ran out.
+---@param record table
+function WeaponBattery:removeProjectileRecord(record)
+    local projectiles = self.projectiles
+    for index = #projectiles, 1, -1 do
+        if projectiles[index] == record then
+            self:removeProjectile(index)
+            return
+        end
     end
 end
 

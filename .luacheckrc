@@ -195,7 +195,7 @@ read_globals = {
     "PresentMode", "Profiler", "Quat", "Ray", "ReadbackTicket", "RenderPass",
     "RenderPassDesc", "Resource", "ResourceType", "RigidBody", "RNG", "Sampler",
     "SamplerDesc", "SamplerFilter", "Samplers", "SceneList", "SDF", "Shader",
-    "ShaderError", "ShaderWatcher", "Shape", "Sound", "SoundInstance", "Sphere",
+    "ShaderError", "ShaderWatcher", "Shape", "ShotField", "Sound", "SoundInstance", "Sphere",
     "SystemEvent", "SystemEventState", "TargetSurface", "TaskQueue", "TaskResult",
     "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFilter", "TexFormat",
     -- (a loading screen sets `TexGen.pause` while it builds)
