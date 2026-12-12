@@ -67,9 +67,13 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
     if dist < 1e-4 then return 0.92, 1.0 end
 
-    local range = math.max(1.5, weaponRange or 3.5)
-    local optimal = profile and profile.optimal or (range * 0.75)
-    local falloff = profile and profile.falloff or math.max(0.5, range * 0.40)
+    local srcLoadout = sourceShip and sourceShip:get(ConstructComponents.Loadout)
+    local rangeScale = srcLoadout and srcLoadout:getStat("weaponRange", 1.0) or 1.0
+    local trackScale = srcLoadout and srcLoadout:getStat("weaponTracking", 1.0) or 1.0
+
+    local range = math.max(1.5, (weaponRange or 3.5) * rangeScale)
+    local optimal = ((profile and profile.optimal) or (range * 0.75)) * rangeScale
+    local falloff = ((profile and profile.falloff) or math.max(0.5, range * 0.40)) * rangeScale
     local rangeExp = 0
     if dist > optimal then
         local over = (dist - optimal) / math.max(0.25, falloff)
@@ -80,9 +84,14 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local sizeClass = targetable and targetable:getSizeClass() or "medium"
     local sig = SIZE_SIG[sizeClass] or 1.0
 
+    -- Active ECM Chaff on target cuts incoming hit chance
+    local tgtFlight = targetEntity and targetEntity:get(ConstructComponents.ShipFlightControl)
+    local chaffMult = (tgtFlight and tgtFlight.chaffStrength)
+        and math.max(0.25, 1.0 - tgtFlight.chaffStrength) or 1.0
+
     -- Guided missiles ignore turret angular tracking; instead scale application by target size
     if profile and profile.guided then
-        local chance = math.max(0.15, math.min(0.96, 0.5 ^ rangeExp))
+        local chance = math.max(0.10, math.min(0.96, (0.5 ^ rangeExp) * chaffMult))
         local sigScale = math.min(1.15, math.max(0.68, sig))
         return chance, sigScale
     end
@@ -104,12 +113,12 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
         or ((srcSize == "large" or srcSize == Enums.Target.SizeClass.Large) and 0.80
         or ((srcSize == "capital" or srcSize == Enums.Target.SizeClass.Capital) and 0.60 or 1.10))
 
-    local baseTrack = ((profile and profile.tracking) or trackingSpeed or 1.10) * srcTrackBonus
+    local baseTrack = ((profile and profile.tracking) or trackingSpeed or 1.10) * srcTrackBonus * trackScale
     local track = baseTrack * sig
     local trackRatio = omega / math.max(0.05, track)
     local trackExp = trackRatio * trackRatio * 0.65
 
-    local chance = 0.5 ^ (rangeExp + trackExp)
+    local chance = (0.5 ^ (rangeExp + trackExp)) * chaffMult
     local bonusScale = 1.0
     if profile and profile.antiSwarm and (sizeClass == "small" or sizeClass == Enums.Target.SizeClass.Small) then
         bonusScale = 1.45

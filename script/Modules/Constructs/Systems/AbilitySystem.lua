@@ -100,6 +100,18 @@ HANDLERS.surveyScan = function(_ship, fitting, game)
     return true
 end
 
+--- ECM Chaff Pod: floods enemy targeting sensors for a short window, cutting
+--- incoming turret and missile accuracy via `TurretHitModel`.
+HANDLERS.chaff = function(ship, fitting, game)
+    local flight = ship:get(ConstructComponents.ShipFlightControl)
+    if not flight then return false, "no ship flight control" end
+    local mag = fitting.ability.magnitude or 0.45
+    flight.chaffStrength = mag
+    game:notify(string.format("ECM Chaff deployed: -%d%% enemy accuracy for %gs",
+        math.floor(mag * 100 + 0.5), fitting.ability.duration or 8), { 0.55, 0.92, 1.0 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -146,9 +158,15 @@ end
 ---@param ship Entity
 ---@param abilityKey string
 function AbilitySystem:expire(ship, abilityKey)
-    if abilityKey == "afterburner" and ship and ship:isValid() then
+    if ship and ship:isValid() then
         local flight = ship:get(ConstructComponents.ShipFlightControl)
-        if flight then flight.abilityThrustScale = nil end
+        if flight then
+            if abilityKey == "afterburner" then
+                flight.abilityThrustScale = nil
+            elseif abilityKey == "chaff" then
+                flight.chaffStrength = nil
+            end
+        end
     end
 end
 

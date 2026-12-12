@@ -743,4 +743,185 @@ slot = "module"
 description = "Fence contacts: market prices from further away, and a small hidden hold."
 effects.add = { marketReach = 3, hiddenCargo = 30 }
 
-# The next free module id: 71
+# --------------------------------------------------------------------------
+# Gathering & Industrial Upgrades
+# --------------------------------------------------------------------------
+
+[[module]]
+id = 71
+name = "Ore Stripper Co-Processor"
+item = "Ore Stripper Co-Processor"
+slot = "module"
+description = "Tuned beam modulation that cuts ore, gas, and salvage cycles shorter."
+effects.scale = { miningRate = 1.20 }
+
+[[module]]
+id = 72
+name = "Ore Stripper Co-Processor Mk II"
+item = "Ore Stripper Co-Processor Mk II"
+prize = true
+slot = "module"
+description = "Overclocked industrial co-processor: faster harvesting and extended sensor sweep."
+effects.scale = { miningRate = 1.35, scanRange = 1.10 }
+
+[[module]]
+id = 73
+name = "Harvester Flow Regulator"
+item = "Harvester Flow Regulator"
+slot = "module"
+description = "Compressor manifold for prospectors: quicker extraction and extra hold space."
+effects.scale = { miningRate = 1.15 }
+effects.add = { cargoMass = 120 }
+
+# --------------------------------------------------------------------------
+# Craftable Mk II Utility Modules
+# --------------------------------------------------------------------------
+
+[[module]]
+id = 74
+name = "Vault Pod Mk II"
+item = "Vault Pod Mk II"
+slot = "module"
+description = "Reinforced high-volume cargo pod built for dedicated freighters."
+effects.add = { cargoMass = 500 }
+
+[[module]]
+id = 75
+name = "Lodestar Scanner Mk II"
+item = "Lodestar Scanner Mk II"
+slot = "module"
+description = "Deep-band optical array: wider passive sweep and faster long-range survey scans."
+effects.scale = { scanRange = 1.60 }
+ability = { key = "surveyScan", cooldown = 5, magnitude = 4.0 }
+
+[[module]]
+id = 76
+name = "Shield Projector Mk II"
+item = "Shield Projector Mk II"
+class = "M"
+slot = "module"
+description = "Heavy nanite-field emitter: adds shield capacity and fires a stronger hull repair pulse."
+effects.add = { maxShield = 60 }
+ability = { key = "repairPulse", cooldown = 42, magnitude = 0.35 }
+
+[[module]]
+id = 77
+name = "Starfold Drive Mk II"
+item = "Starfold Drive Mk II"
+class = "C"
+slot = "module"
+description = "Stabilized capital jump drive: longer reach across the galaxy and faster spool-up."
+effects.add = { jumpRange = 0.42 }
+effects.scale = { warpSpool = 1.25 }
+
+[[module]]
+id = 78
+name = "Tradewind Datalink Mk II"
+item = "Tradewind Datalink Mk II"
+slot = "module"
+description = "Encrypted relay transceiver: reads distant station order books and widens sensors."
+effects.add = { marketReach = 4 }
+effects.scale = { scanRange = 1.15 }
+
+# --------------------------------------------------------------------------
+# Trade-Off / Dual-Stat Fitting Modules
+# --------------------------------------------------------------------------
+
+[[module]]
+id = 79
+name = "Overclocked Thruster Manifold"
+item = "Overclocked Thruster Manifold"
+slot = "module"
+description = "Straight-line interceptor burn: big thrust gain at the cost of slower turning."
+effects.scale = { thrust = 1.25, turn = 0.90 }
+
+[[module]]
+id = 80
+name = "Bulkhead Cargo Racks"
+item = "Bulkhead Cargo Racks"
+class = "M"
+slot = "module"
+description = "Heavy structural cargo racks: massive hold expansion that weighs the hull down."
+effects.add = { cargoMass = 420 }
+effects.scale = { thrust = 0.88, turn = 0.88 }
+
+[[module]]
+id = 81
+name = "Reactive Armor Membrane"
+item = "Reactive Armor Membrane"
+class = "M"
+slot = "module"
+description = "Layered reactive hull plating: heavy armor and integrity for a slight turn penalty."
+effects.add = { armor = 8, maxHealth = 240 }
+effects.scale = { turn = 0.92 }
+
+[[module]]
+id = 82
+name = "Capacitor Shield Relay"
+item = "Capacitor Shield Relay"
+slot = "module"
+description = "Reroutes buffer capacitance into continuous regen: faster recovery, lower peak shield."
+effects.scale = { shieldRegen = 1.45, maxShield = 0.90 }
+
+# --------------------------------------------------------------------------
+# Combat Computers, Shield Hardeners, ECM Chaff, Warp Spool & Drone Control
+# --------------------------------------------------------------------------
+
+[[module]]
+id = 83
+name = "Tracking Computer"
+item = "Tracking Computer"
+slot = "module"
+description = "Fire-control co-processor: improves turret tracking and extends weapon range."
+effects.scale = { weaponTracking = 1.25, weaponRange = 1.15 }
+
+[[module]]
+id = 84
+name = "Tracking Computer Mk II"
+item = "Tracking Computer Mk II"
+slot = "module"
+description = "Precision optical fire-control suite: superior turret tracking and long-range lock."
+effects.scale = { weaponTracking = 1.40, weaponRange = 1.25 }
+
+[[module]]
+id = 85
+name = "Adaptive Shield Hardener"
+item = "Adaptive Shield Hardener"
+slot = "module"
+description = "Frequency-tuned shield lattice: cuts incoming shield damage by 20% and adds capacity."
+effects.add = { shieldResist = 0.20, maxShield = 40 }
+
+[[module]]
+id = 86
+name = "Adaptive Shield Hardener Mk II"
+item = "Adaptive Shield Hardener Mk II"
+slot = "module"
+description = "Exotic-stabilized shield hardener: cuts incoming shield damage by 32% with extra buffer."
+effects.add = { shieldResist = 0.32, maxShield = 90 }
+
+[[module]]
+id = 87
+name = "ECM Chaff Pod"
+item = "ECM Chaff Pod"
+slot = "module"
+description = "Active electronic countermeasures: floods enemy sensors, cutting incoming accuracy."
+ability = { key = "chaff", cooldown = 24, duration = 8, magnitude = 0.45 }
+
+[[module]]
+id = 88
+name = "Warp Core Stabilizer"
+item = "Warp Core Stabilizer"
+slot = "module"
+description = "Accelerates jump-gate and jump-drive spooling with a modest sublight thrust boost."
+effects.scale = { warpSpool = 1.45, thrust = 1.08 }
+
+[[module]]
+id = 89
+name = "Drone Control Unit"
+item = "Drone Control Unit"
+class = "M"
+slot = "module"
+description = "Dedicated telemetry link: widens scan and signature reach while sharpening fire control."
+effects.scale = { scanRange = 1.25, signatureRange = 1.20, weaponTracking = 1.15 }
+
+# The next free module id: 90

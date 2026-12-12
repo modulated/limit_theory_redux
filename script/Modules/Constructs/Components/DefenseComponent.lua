@@ -7,6 +7,7 @@ local Component = require("Core.ECS.Component")
 ---@field _currentShield number
 ---@field _armor number
 ---@field _shieldRegen number
+---@field _shieldResist number
 ---@overload fun(self: DefenseComponent, maxHealth: number|nil, maxShield: number|nil, armor: number|nil, shieldRegen: number|nil): DefenseComponent subclass internal
 ---@overload fun(maxHealth: number|nil, maxShield: number|nil, armor: number|nil, shieldRegen: number|nil): DefenseComponent subclass external
 local DefenseComponent = Subclass("DefenseComponent", Component, function(
@@ -26,6 +27,7 @@ local DefenseComponent = Subclass("DefenseComponent", Component, function(
 
     self._armor = armor or 0
     self._shieldRegen = shieldRegen or 0
+    self._shieldResist = 0
 end)
 
 -- GETTERS
@@ -35,6 +37,7 @@ function DefenseComponent:getMaxShield() return self._maxShield end
 function DefenseComponent:getCurrentShield() return self._currentShield end
 function DefenseComponent:getArmor() return self._armor end
 function DefenseComponent:getShieldRegen() return self._shieldRegen end
+function DefenseComponent:getShieldResist() return self._shieldResist end
 
 -- SETTERS
 function DefenseComponent:setCurrentHealth(value)
@@ -69,6 +72,11 @@ function DefenseComponent:setShieldRegen(value)
     self._shieldRegen = value
 end
 
+---@param value number
+function DefenseComponent:setShieldResist(value)
+    self._shieldResist = math.max(0, math.min(0.65, value or 0))
+end
+
 -- DAMAGE MITIGATION
 --- Absorb incoming damage with shields first, then mitigate remaining hull
 --- damage using armor. Optional `profile` (`{ shieldMult, armorMult }` from
@@ -82,10 +90,11 @@ function DefenseComponent:applyDamage(damage, profile)
     end
     local sMult = profile and profile.shieldMult or 1.0
     local aMult = profile and profile.armorMult or 1.0
+    local resist = 1.0 - math.max(0, math.min(0.65, self._shieldResist or 0))
     local absorbed = 0
     local remaining = damage
     if self._currentShield > 0 then
-        local shieldDmg = damage * sMult
+        local shieldDmg = damage * sMult * resist
         absorbed = math.min(self._currentShield, shieldDmg)
         self:setCurrentShield(self._currentShield - absorbed)
         -- Fraction of incoming hit left over after breaking shields

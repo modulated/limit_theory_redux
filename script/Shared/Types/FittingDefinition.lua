@@ -63,6 +63,10 @@ FittingDefinition.Stat = {
     SignatureAccuracy = "signatureAccuracy", -- scale: how closely a signature is placed (sensors)
     JumpRange = "jumpRange", -- add: how far the jump drive reaches, in shares of the galaxy's radius
     HiddenCargo = "hiddenCargo", -- add: tonnes of illegal cargo a security scan cannot see (smuggler's hold)
+    WeaponTracking = "weaponTracking", -- scale: turret tracking speed multiplier
+    WeaponRange = "weaponRange",       -- scale: weapon optimal & falloff range multiplier
+    ShieldResist = "shieldResist",     -- add: flat shield damage resistance (0..0.65)
+    WarpSpool = "warpSpool",           -- scale: jump gate / jump drive spool speed multiplier
 }
 
 ---@param args table
@@ -118,10 +122,14 @@ end
 FittingDefinition.STATS = {
     { key = "maxShield",         label = "Max Shield" },
     { key = "shieldRegen",       label = "Shield Regen",   unit = "/s" },
+    { key = "shieldResist",      label = "Shield Resist",  percent = true },
     { key = "maxHealth",         label = "Hull Integrity" },
     { key = "armor",             label = "Armor" },
+    { key = "weaponTracking",    label = "Turret Tracking" },
+    { key = "weaponRange",       label = "Weapon Range" },
     { key = "thrust",            label = "Thrust" },
     { key = "turn",              label = "Turn Rate" },
+    { key = "warpSpool",         label = "Warp Spool" },
     { key = "cargoMass",         label = "Cargo Hold",     unit = " t", thousands = true },
     { key = "hiddenCargo",       label = "Hidden Hold",    unit = " t", thousands = true },
     { key = "miningRate",        label = "Mining Speed" },
@@ -145,6 +153,9 @@ FittingDefinition.ABILITIES = {
         return string.format("x%.1f scan reach", a.magnitude or 2.5) end },
     cloak       = { name = "Phase Cloak", effect = function(a)
         return a.duration and string.format("hidden for %gs", a.duration) or "hides the ship" end },
+    chaff       = { name = "ECM Chaff", effect = function(a)
+        return string.format("-%d%% enemy accuracy for %gs",
+            math.floor((a.magnitude or 0.45) * 100 + 0.5), a.duration or 8) end },
 }
 
 local function grouped(n)

@@ -83,6 +83,10 @@ function ShipFittingSystem:computeStats(ship)
         [Stat.JumpRange] = 0,
         -- Smuggler's hold: tonnes a security scan cannot see
         [Stat.HiddenCargo] = 0,
+        [Stat.WeaponTracking] = 1,
+        [Stat.WeaponRange] = 1,
+        [Stat.ShieldResist] = 0,
+        [Stat.WarpSpool] = 1,
     }
 
     -- Every fitting's adds first, then every scale, so the order modules were
@@ -118,6 +122,7 @@ function ShipFittingSystem:apply(ship)
         defense:setMaxShield(maxShield)
         defense:setShieldRegen(stats[Stat.ShieldRegen])
         defense:setArmor(stats[Stat.Armor])
+        defense:setShieldResist(stats[Stat.ShieldResist] or 0)
     end
     local health = ship:get(CoreComponents.Health)
     if health then

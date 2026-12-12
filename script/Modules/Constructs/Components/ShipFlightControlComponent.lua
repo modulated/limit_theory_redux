@@ -4,6 +4,7 @@ local Component = require("Core.ECS.Component")
 ---@field _targetYaw number
 ---@field _targetPitch number
 ---@field abilityThrustScale number|nil
+---@field chaffStrength number|nil
 ---@field fitThrustScale number|nil
 ---@field fitTurnScale number|nil
 ---@field thrustInput number|nil

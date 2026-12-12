@@ -224,7 +224,8 @@ end
 --- The gate takes the ship: a moment's spool-up, then the jump.
 ---@param gate JumpGatePlacement
 function Meridian:spoolGate(gate)
-    local time = Config.game.jumpGates.spoolTime or 1.5
+    local spoolScale = math.max(0.25, self:fitStat("warpSpool", 1))
+    local time = (Config.game.jumpGates.spoolTime or 1.5) / spoolScale
     if time <= 0 then
         self:startJump(gate)
         return
@@ -332,9 +333,11 @@ function Meridian:engageJumpDrive(targetId)
         self:notify("Jump drive: " .. reason, { 1.0, 0.6, 0.4 })
         return
     end
-    self.driveJump = { to = targetId, time = Config.game.jumpDrive.spoolTime }
-    self:notify(string.format("Jump drive charging for %s: %ds", self.galaxy.systems[targetId].name,
-        Config.game.jumpDrive.spoolTime), { 0.6, 0.9, 1.0 })
+    local spoolScale = math.max(0.25, self:fitStat("warpSpool", 1))
+    local spoolTime = Config.game.jumpDrive.spoolTime / spoolScale
+    self.driveJump = { to = targetId, time = spoolTime }
+    self:notify(string.format("Jump drive charging for %s: %.1fs", self.galaxy.systems[targetId].name,
+        spoolTime), { 0.6, 0.9, 1.0 })
     ShipVoice.play("jump_initiating")
 end
 

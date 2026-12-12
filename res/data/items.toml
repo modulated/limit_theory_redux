@@ -1104,4 +1104,233 @@ group = "Equipment"
 mass = 30
 price = 6800
 
-# The next free item id: 141
+# --------------------------------------------------------------------------
+# Mid-Tier Manufactured Components (T2 Sub-Components)
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 141
+name = "Capacitor Cell"
+group = "Components"
+mass = 2
+price = 190
+
+[[item]]
+id = 142
+name = "Cryo-Propellant"
+group = "Components"
+mass = 2
+price = 140
+
+[[item]]
+id = 143
+name = "Superconductor Coil"
+group = "Components"
+mass = 3
+price = 360
+
+[[item]]
+id = 144
+name = "Optics Matrix"
+group = "Components"
+mass = 2
+price = 290
+
+[[item]]
+id = 145
+name = "Plasma Injector"
+group = "Components"
+mass = 3
+price = 420
+
+[[item]]
+id = 146
+name = "Guidance Chip"
+group = "Components"
+mass = 1
+price = 340
+
+[[item]]
+id = 147
+name = "Reinforced Bulkhead"
+group = "Components"
+mass = 8
+price = 380
+
+[[item]]
+id = 148
+name = "Exotic Stabilizer"
+group = "Components"
+mass = 3
+price = 920
+
+# --------------------------------------------------------------------------
+# Compressed Ore Concentrates (High-Density Hauling & Yield Smelting)
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 149
+name = "Compressed Siderite"
+group = "Refined Materials"
+mass = 4
+price = 165
+
+[[item]]
+id = 150
+name = "Compressed Pyrite"
+group = "Refined Materials"
+mass = 5
+price = 190
+
+[[item]]
+id = 151
+name = "Compressed Moralite"
+group = "Refined Materials"
+mass = 5
+price = 460
+
+[[item]]
+id = 152
+name = "Compressed Iridite"
+group = "Refined Materials"
+mass = 6
+price = 690
+
+# --------------------------------------------------------------------------
+# Expanded Ship Modules (Gathering, Mk II Utility, Trade-Off, Combat/ECM)
+# --------------------------------------------------------------------------
+
+[[item]]
+id = 153
+name = "Ore Stripper Co-Processor"
+group = "Equipment"
+mass = 35
+price = 2400
+
+[[item]]
+id = 154
+name = "Ore Stripper Co-Processor Mk II"
+group = "Equipment"
+mass = 40
+price = 6200
+
+[[item]]
+id = 155
+name = "Harvester Flow Regulator"
+group = "Equipment"
+mass = 40
+price = 3200
+
+[[item]]
+id = 156
+name = "Vault Pod Mk II"
+group = "Equipment"
+mass = 60
+price = 4800
+
+[[item]]
+id = 157
+name = "Lodestar Scanner Mk II"
+group = "Equipment"
+mass = 30
+price = 5200
+
+[[item]]
+id = 158
+name = "Shield Projector Mk II"
+group = "Equipment"
+mass = 90
+price = 6800
+
+[[item]]
+id = 159
+name = "Starfold Drive Mk II"
+group = "Equipment"
+mass = 180
+price = 12500
+
+[[item]]
+id = 160
+name = "Tradewind Datalink Mk II"
+group = "Equipment"
+mass = 25
+price = 4900
+
+[[item]]
+id = 161
+name = "Overclocked Thruster Manifold"
+group = "Equipment"
+mass = 45
+price = 3400
+
+[[item]]
+id = 162
+name = "Bulkhead Cargo Racks"
+group = "Equipment"
+mass = 90
+price = 3100
+
+[[item]]
+id = 163
+name = "Reactive Armor Membrane"
+group = "Equipment"
+mass = 85
+price = 4100
+
+[[item]]
+id = 164
+name = "Capacitor Shield Relay"
+group = "Equipment"
+mass = 40
+price = 3600
+
+[[item]]
+id = 165
+name = "Tracking Computer"
+group = "Equipment"
+mass = 35
+price = 3800
+
+[[item]]
+id = 166
+name = "Tracking Computer Mk II"
+group = "Equipment"
+mass = 40
+price = 7400
+
+[[item]]
+id = 167
+name = "Adaptive Shield Hardener"
+group = "Equipment"
+mass = 50
+price = 4200
+
+[[item]]
+id = 168
+name = "Adaptive Shield Hardener Mk II"
+group = "Equipment"
+mass = 55
+price = 8200
+
+[[item]]
+id = 169
+name = "ECM Chaff Pod"
+group = "Equipment"
+mass = 35
+price = 3900
+
+[[item]]
+id = 170
+name = "Warp Core Stabilizer"
+group = "Equipment"
+mass = 55
+price = 4600
+
+[[item]]
+id = 171
+name = "Drone Control Unit"
+group = "Equipment"
+mass = 60
+price = 5400
+
+# The next free item id: 172

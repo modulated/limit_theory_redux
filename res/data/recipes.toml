@@ -1217,4 +1217,565 @@ outputs = [
     { item = "Waste", count = 10 },
 ]
 
-# The next free recipe id: 74
+# --------------------------------------------------------------------------
+# Expanded Refining & Waste Reprocessing
+# --------------------------------------------------------------------------
+
+[[recipe]]
+id = 74
+name = "Lithium Extraction"
+class = "Refinery"
+duration = 16
+inputs = [
+    { item = "Energy Cell", count = 2 },
+    { item = "Beronite", count = 2 },
+]
+outputs = [
+    { item = "Lithium", count = 3 },
+    { item = "Waste", count = 4 },
+]
+
+[[recipe]]
+id = 75
+name = "Boron Refinement"
+class = "Refinery"
+duration = 16
+inputs = [
+    { item = "Energy Cell", count = 2 },
+    { item = "Desoxene", count = 2 },
+    { item = "Bauxite", count = 1 },
+]
+outputs = [
+    { item = "Boron", count = 3 },
+    { item = "Waste", count = 4 },
+]
+
+[[recipe]]
+id = 76
+name = "Radioactive Waste Reprocessing"
+class = "Refinery"
+duration = 35
+inputs = [
+    { item = "Radioactive Waste", count = 10 },
+    { item = "Anodised Sludge", count = 4 },
+    { item = "Energy Cell", count = 4 },
+]
+outputs = [
+    { item = "Thorium", count = 1 },
+    { item = "Iron", count = 2 },
+    { item = "Waste", count = 6 },
+]
+
+# --------------------------------------------------------------------------
+# Ore Compression & High-Yield Concentrate Smelting
+# --------------------------------------------------------------------------
+
+[[recipe]]
+id = 77
+name = "Siderite Compression"
+class = "Refinery"
+duration = 10
+inputs = [
+    { item = "Siderite", count = 5 },
+    { item = "Energy Cell", count = 1 },
+]
+outputs = [
+    { item = "Compressed Siderite", count = 1 },
+]
+
+[[recipe]]
+id = 78
+name = "Pyrite Compression"
+class = "Refinery"
+duration = 10
+inputs = [
+    { item = "Pyrite", count = 5 },
+    { item = "Energy Cell", count = 1 },
+]
+outputs = [
+    { item = "Compressed Pyrite", count = 1 },
+]
+
+[[recipe]]
+id = 79
+name = "Moralite Compression"
+class = "Refinery"
+duration = 14
+inputs = [
+    { item = "Moralite", count = 5 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Compressed Moralite", count = 1 },
+]
+
+[[recipe]]
+id = 80
+name = "Iridite Compression"
+class = "Refinery"
+duration = 16
+inputs = [
+    { item = "Iridite", count = 5 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Compressed Iridite", count = 1 },
+]
+
+[[recipe]]
+id = 81
+name = "Concentrated Siderite Smelting"
+class = "Refinery"
+duration = 28
+inputs = [
+    { item = "Compressed Siderite", count = 1 },
+    { item = "Energy Cell", count = 3 },
+]
+outputs = [
+    { item = "Iron", count = 6 },
+    { item = "Waste", count = 4 },
+]
+
+[[recipe]]
+id = 82
+name = "Concentrated Pyrite Smelting"
+class = "Refinery"
+duration = 28
+inputs = [
+    { item = "Compressed Pyrite", count = 1 },
+    { item = "Energy Cell", count = 3 },
+]
+outputs = [
+    { item = "Copper", count = 6 },
+    { item = "Waste", count = 4 },
+]
+
+[[recipe]]
+id = 83
+name = "Concentrated Moralite Smelting"
+class = "Refinery"
+duration = 36
+inputs = [
+    { item = "Compressed Moralite", count = 1 },
+    { item = "Energy Cell", count = 4 },
+]
+outputs = [
+    { item = "Gold", count = 3 },
+    { item = "Silver", count = 2 },
+    { item = "Waste", count = 4 },
+]
+
+[[recipe]]
+id = 84
+name = "Concentrated Iridite Smelting"
+class = "Refinery"
+duration = 40
+inputs = [
+    { item = "Compressed Iridite", count = 1 },
+    { item = "Energy Cell", count = 5 },
+]
+outputs = [
+    { item = "Iridium", count = 3 },
+    { item = "Platinum", count = 2 },
+    { item = "Waste", count = 4 },
+]
+
+# --------------------------------------------------------------------------
+# Mid-Tier Manufactured Components (T2 Sub-Components)
+# --------------------------------------------------------------------------
+
+[[recipe]]
+id = 85
+name = "Capacitor Cell Assembly"
+class = "Factory"
+duration = 22
+inputs = [
+    { item = "Lithium", count = 2 },
+    { item = "Copper", count = 2 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Capacitor Cell", count = 2 },
+]
+
+[[recipe]]
+id = 86
+name = "Cryo-Propellant Synthesis"
+class = "Refinery"
+duration = 18
+inputs = [
+    { item = "Hydrogen", count = 3 },
+    { item = "Oxygen", count = 2 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Cryo-Propellant", count = 2 },
+]
+
+[[recipe]]
+id = 87
+name = "Superconductor Coil Winding"
+class = "Factory"
+duration = 30
+inputs = [
+    { item = "Copper", count = 2 },
+    { item = "Silver", count = 2 },
+    { item = "Helium", count = 2 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Superconductor Coil", count = 1 },
+]
+
+[[recipe]]
+id = 88
+name = "Optics Matrix Fabrication"
+class = "Factory"
+duration = 28
+inputs = [
+    { item = "Silicon", count = 2 },
+    { item = "Glassiron", count = 1 },
+    { item = "Boron", count = 2 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Optics Matrix", count = 1 },
+]
+
+[[recipe]]
+id = 89
+name = "Plasma Injector Assembly"
+class = "Factory"
+duration = 34
+inputs = [
+    { item = "Thorium", count = 1 },
+    { item = "Hydrogen", count = 3 },
+    { item = "Polymer Composite", count = 2 },
+    { item = "Energy Cell", count = 3 },
+]
+outputs = [
+    { item = "Plasma Injector", count = 1 },
+]
+
+[[recipe]]
+id = 90
+name = "Guidance Chip Fabrication"
+class = "Factory"
+duration = 26
+inputs = [
+    { item = "Gold", count = 1 },
+    { item = "Silicon", count = 2 },
+    { item = "Salvaged Electronics", count = 2 },
+    { item = "Energy Cell", count = 2 },
+]
+outputs = [
+    { item = "Guidance Chip", count = 1 },
+]
+
+[[recipe]]
+id = 91
+name = "Reinforced Bulkhead Forging"
+class = "Factory"
+duration = 32
+inputs = [
+    { item = "Steel", count = 3 },
+    { item = "Carbon", count = 2 },
+    { item = "Micronite", count = 1 },
+    { item = "Energy Cell", count = 3 },
+]
+outputs = [
+    { item = "Reinforced Bulkhead", count = 1 },
+]
+
+[[recipe]]
+id = 92
+name = "Exotic Stabilizer Calibration"
+class = "Factory"
+duration = 48
+inputs = [
+    { item = "Iridium", count = 2 },
+    { item = "Xenon Gas", count = 2 },
+    { item = "Volatile Circuit", count = 2 },
+    { item = "Energy Cell", count = 4 },
+]
+outputs = [
+    { item = "Exotic Stabilizer", count = 1 },
+]
+
+# --------------------------------------------------------------------------
+# New Ship Module Manufacturing
+# --------------------------------------------------------------------------
+
+[[recipe]]
+id = 93
+name = "Ore Stripper Co-Processor Assembly"
+class = "Factory"
+duration = 70
+inputs = [
+    { item = "Optics Matrix", count = 2 },
+    { item = "Capacitor Cell", count = 2 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 6 },
+]
+outputs = [
+    { item = "Ore Stripper Co-Processor", count = 1 },
+]
+
+[[recipe]]
+id = 94
+name = "Harvester Flow Regulator Assembly"
+class = "Factory"
+duration = 80
+inputs = [
+    { item = "Optics Matrix", count = 2 },
+    { item = "Reinforced Bulkhead", count = 2 },
+    { item = "Cryo-Propellant", count = 2 },
+    { item = "Energy Cell", count = 6 },
+]
+outputs = [
+    { item = "Harvester Flow Regulator", count = 1 },
+]
+
+[[recipe]]
+id = 95
+name = "Vault Pod Mk II Assembly"
+class = "Factory"
+duration = 95
+inputs = [
+    { item = "Vault Pod", count = 1 },
+    { item = "Reinforced Bulkhead", count = 4 },
+    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Vault Pod Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 96
+name = "Lodestar Scanner Mk II Assembly"
+class = "Factory"
+duration = 100
+inputs = [
+    { item = "Lodestar Scanner", count = 1 },
+    { item = "Optics Matrix", count = 3 },
+    { item = "Encrypted Field Array", count = 2 },
+    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Lodestar Scanner Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 97
+name = "Shield Projector Mk II Assembly"
+class = "Factory"
+duration = 115
+inputs = [
+    { item = "Shield Projector", count = 1 },
+    { item = "Superconductor Coil", count = 3 },
+    { item = "Capacitor Cell", count = 3 },
+    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Shield Projector Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 98
+name = "Starfold Drive Mk II Assembly"
+class = "Drydock"
+duration = 180
+inputs = [
+    { item = "Starfold Drive", count = 1 },
+    { item = "Superconductor Coil", count = 4 },
+    { item = "Plasma Injector", count = 3 },
+    { item = "Exotic Stabilizer", count = 3 },
+    { item = "Proton Condensate", count = 2 },
+    { item = "Energy Cell", count = 16 },
+]
+outputs = [
+    { item = "Starfold Drive Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 99
+name = "Tradewind Datalink Mk II Assembly"
+class = "Factory"
+duration = 95
+inputs = [
+    { item = "Tradewind Datalink", count = 1 },
+    { item = "Guidance Chip", count = 3 },
+    { item = "Encrypted Field Array", count = 2 },
+    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Tradewind Datalink Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 100
+name = "Overclocked Thruster Manifold Assembly"
+class = "Factory"
+duration = 80
+inputs = [
+    { item = "Plasma Injector", count = 3 },
+    { item = "Cryo-Propellant", count = 4 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Overclocked Thruster Manifold", count = 1 },
+]
+
+[[recipe]]
+id = 101
+name = "Bulkhead Cargo Racks Assembly"
+class = "Factory"
+duration = 80
+inputs = [
+    { item = "Reinforced Bulkhead", count = 4 },
+    { item = "Aluminium", count = 6 },
+    { item = "Energy Cell", count = 6 },
+]
+outputs = [
+    { item = "Bulkhead Cargo Racks", count = 1 },
+]
+
+[[recipe]]
+id = 102
+name = "Reactive Armor Membrane Assembly"
+class = "Factory"
+duration = 90
+inputs = [
+    { item = "Reinforced Bulkhead", count = 4 },
+    { item = "Polymer Composite", count = 4 },
+    { item = "Capacitor Cell", count = 2 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Reactive Armor Membrane", count = 1 },
+]
+
+[[recipe]]
+id = 103
+name = "Capacitor Shield Relay Assembly"
+class = "Factory"
+duration = 85
+inputs = [
+    { item = "Capacitor Cell", count = 4 },
+    { item = "Superconductor Coil", count = 2 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Capacitor Shield Relay", count = 1 },
+]
+
+[[recipe]]
+id = 104
+name = "Tracking Computer Assembly"
+class = "Factory"
+duration = 85
+inputs = [
+    { item = "Optics Matrix", count = 2 },
+    { item = "Guidance Chip", count = 3 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Tracking Computer", count = 1 },
+]
+
+[[recipe]]
+id = 105
+name = "Tracking Computer Mk II Assembly"
+class = "Factory"
+duration = 120
+inputs = [
+    { item = "Tracking Computer", count = 1 },
+    { item = "Optics Matrix", count = 3 },
+    { item = "Guidance Chip", count = 2 },
+    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Tracking Computer Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 106
+name = "Adaptive Shield Hardener Assembly"
+class = "Factory"
+duration = 90
+inputs = [
+    { item = "Superconductor Coil", count = 3 },
+    { item = "Capacitor Cell", count = 3 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "Adaptive Shield Hardener", count = 1 },
+]
+
+[[recipe]]
+id = 107
+name = "Adaptive Shield Hardener Mk II Assembly"
+class = "Factory"
+duration = 125
+inputs = [
+    { item = "Adaptive Shield Hardener", count = 1 },
+    { item = "Superconductor Coil", count = 3 },
+    { item = "Exotic Stabilizer", count = 2 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Adaptive Shield Hardener Mk II", count = 1 },
+]
+
+[[recipe]]
+id = 108
+name = "ECM Chaff Pod Assembly"
+class = "Factory"
+duration = 85
+inputs = [
+    { item = "Encrypted Field Array", count = 2 },
+    { item = "Guidance Chip", count = 2 },
+    { item = "Aluminium", count = 4 },
+    { item = "Energy Cell", count = 8 },
+]
+outputs = [
+    { item = "ECM Chaff Pod", count = 1 },
+]
+
+[[recipe]]
+id = 109
+name = "Warp Core Stabilizer Assembly"
+class = "Factory"
+duration = 95
+inputs = [
+    { item = "Superconductor Coil", count = 2 },
+    { item = "Plasma Injector", count = 2 },
+    { item = "Cryo-Propellant", count = 3 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Warp Core Stabilizer", count = 1 },
+]
+
+[[recipe]]
+id = 110
+name = "Drone Control Unit Assembly"
+class = "Factory"
+duration = 105
+inputs = [
+    { item = "Guidance Chip", count = 4 },
+    { item = "Optics Matrix", count = 2 },
+    { item = "Encrypted Field Array", count = 2 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Drone Control Unit", count = 1 },
+]
+
+# The next free recipe id: 111
