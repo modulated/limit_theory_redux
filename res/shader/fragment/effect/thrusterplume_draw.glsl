@@ -1,127 +1,152 @@
-// An engine's supersonic plasma jet (EnginePlumeSystem), drawn on an axis
-// billboard behind the nozzle: uv.y runs 0 at the nozzle to -1 at the tip,
-// uv.x runs -1..1 across.
-//
-// Features:
-//   * Supersonic nozzle expansion + standing Mach barrel pinch cells
-//   * 2D diamond-shaped Mach shock nodes & faint oblique shock X-chevrons
-//   * Advected multi-octave turbulent plasma filaments & shear-layer streaks
-//   * Multi-zone thermal palette (white-hot throat & Mach nodes -> engine hue ->
-//     cooler ionized outer sheath)
-//   * High-energy racing ionization pulses under boost / travel drive
-//   * Organic wispy tip dissolution and clean billboard-edge feathering
-//
-//   drawUser[0]  colour (xyz), alpha (w)
-//   drawUser[1]  half-width (x), length (y) -- the vertex stage's size
-//   drawUser[2]  throttle (x: 0 idle, 1 full, 1.5 travel drive), seed (y), time (z)
 #include fragment
 #include math
 #include noise
-
+#include dither
 #include draw_block
 
-#define color (drawUser[0].xyz)
-#define alpha (drawUser[0].w)
-#define throttle (drawUser[2].x)
+// An engine's exhaust plume as a glowing volume (upstream #720): drawn on a box round it
+// (vertex/wvp, the box -1..1 in its own axes: x, y across the plume in half widths, z along it
+// from the nozzle at -1 to the tip at 1), each pixel marches the eye's ray through the box and
+// adds up the light of the gas it passes, so the plume looks round from every side and deep when
+// looked down from behind. Both faces of the box draw (`CullFace.None`): the near face marches
+// through the box, and the far face draws only when the eye is inside the box.
+//   drawUser[0]: rgb the engine's colour, w throttle (0 .. 1.5)
+//   drawUser[1]: xy size (half width, half length), z seconds (wrapped)
+//   drawUser[2]: x plume type, y the ship's seed (its own flicker and pulse phase), z steps
+
+in vec3 objPos;
+
+#define engineColor (drawUser[0].xyz)
+#define throttle (drawUser[0].w)
+#define size (drawUser[1].xy)
+#define time (drawUser[1].z)
+#define plumeType (drawUser[2].x)
 #define seed (drawUser[2].y)
-#define time (drawUser[2].z)
+#define steps (drawUser[2].z)
+
+#define TYPE_CHEMICAL 0.0
+#define TYPE_ION 1.0
+#define TYPE_FUSION 2.0
+#define TYPE_BIO 3.0
+#define TYPE_AFTERBURNER 4.0
+#define TYPE_PULSE 5.0
+#define MAX_STEPS 16
+// The ceiling a plume's brightest channel eases towards.
+#define PEAK 1.6
+// The gas's light per half width of path, against the strengths below.
+#define GAIN 2.0
+
+bool isType(float k) { return abs(plumeType - k) < 0.5; }
+
+vec3 hot(vec3 c, float whiteness) {
+  vec3 h = mix(c, vec3(1.0), whiteness);
+  return h * (h / max(avg(h), 1e-3));
+}
+
+// A gaussian round the axis of width w, scaled so that a ray across the axis gathers about 1 from
+// it (a plume seen side on is as bright as its strengths say, whatever its widths).
+float tube(float r2, float w) { return exp(-r2 / (w * w)) / (1.7725 * w); }
+
+// The light the gas gives at a point (per half width of path): `p` in the box's axes, `t` 0 at
+// the nozzle to 1 at the tip, `along` the distance from the nozzle in half widths.
+vec3 glow(vec3 p, float t, float along, float flicker) {
+  float r2 = dot(p.xy, p.xy);
+  float rest = max(1.0 - t, 0.0);
+  vec3 c;
+  if (isType(TYPE_ION)) {
+    // A long, thin, steady blue beam in a faint sheath, motes streaming out along it.
+    float core = tube(r2, mix(0.16, 0.07, t)) * pow(rest, 0.9);
+    float sheath = tube(r2, 0.38) * pow(rest, 1.6);
+    float cell = along * 0.6 - time * 40.0 - seed;
+    float id = floor(cell);
+    vec2 at = 0.45 * vec2(noise(id * 3.1) - 0.5, noise(id * 7.3) - 0.5);
+    float mote = step(0.75, noise(id)) * exp(-pow2((fract(cell) - 0.5) * 5.0))
+               * exp(-dot(p.xy - at, p.xy - at) * 120.0) * rest;
+    c = hot(engineColor, 0.55) * core * 1.3 + engineColor * sheath * 0.8 + hot(engineColor, 0.7) * mote * 3.0;
+  } else if (isType(TYPE_FUSION)) {
+    // A blinding narrow jet held in a magnetic nozzle (a bright ring round its root), in a broad
+    // faint halo of the drive's colour.
+    float core = tube(r2, mix(0.11, 0.05, t)) * pow(rest, 0.7);
+    float halo = tube(r2, 0.6) * pow(rest, 3.0);
+    float ring = exp(-pow2((t - 0.03) * 60.0)) * exp(-pow2((sqrt(r2) - 0.55) * 10.0)) * 4.0;
+    float shimmer = 0.92 + 0.08 * sin(along * 2.0 - time * 60.0 + seed);
+    c = vec3(1.0, 0.95, 0.85) * core * 1.1 * shimmer + engineColor * halo * 1.5 + hot(engineColor, 0.5) * ring;
+  } else if (isType(TYPE_BIO)) {
+    // Plasma pushed out in pulses: bulbs that swell and fade as they drift back.
+    float bulb = 0.5 + 0.5 * sin(along * 0.35 - time * 9.0 + seed);
+    float width = mix(0.3, 0.6, t) * (0.7 + 0.5 * bulb);
+    float veins = 0.75 + 0.25 * valueNoise(vec2(along * 0.8 - time * 6.0, (p.x + p.y) * 4.0 + seed));
+    c = engineColor * tube(r2, width) * pow(rest, 1.8) * (0.6 + 1.2 * bulb) * veins
+      + hot(engineColor, 0.6) * tube(r2, 0.12) * pow(rest, 3.0) * 0.5;
+  } else if (isType(TYPE_AFTERBURNER)) {
+    // A short, wide, ragged flame, orange where it leaves the hot core, with shock diamonds.
+    float turbulence = valueNoise(vec2(along * 0.9 - time * 35.0, (p.x - p.y) * 3.0 + seed));
+    float width = mix(0.4, 0.7, t) * (0.85 + 0.3 * turbulence);
+    vec3 fire = mix(hot(engineColor, 0.7), vec3(1.6, 0.55, 0.12), smoothstep(0.1, 0.6, t));
+    float diamonds = 1.0 + 2.0 * pow(max(0.0, cos(along * 1.4)), 8.0) * step(t, 0.5);
+    c = fire * tube(r2, width) * pow(rest, 1.4) * (1.2 + 0.9 * turbulence)
+      + vec3(1.0, 0.9, 0.8) * tube(r2, 0.12) * pow(rest, 3.0) * diamonds * 0.8;
+  } else if (isType(TYPE_PULSE)) {
+    // Bright rings fired back down a faint column, a few a second.
+    float rings = pow(max(0.0, sin(along * 0.5 - time * 18.0 + seed)), 12.0)
+                * exp(-pow2((sqrt(r2) - mix(0.2, 0.55, t)) * 9.0)) * pow(rest, 1.2) * 4.0;
+    c = engineColor * tube(r2, 0.3) * pow(rest, 2.0) * 0.6 + hot(engineColor, 0.6) * rings;
+  } else {
+    // Chemical (the default): a white-hot core narrowing away from the nozzle, bright shock
+    // diamonds along it, inside a softer envelope that cools towards the tip.
+    float core = tube(r2, mix(0.2, 0.05, t)) * pow(rest, 1.8);
+    float envelope = tube(r2, mix(0.55, 0.32, t)) * pow(rest, 2.4);
+    float diamonds = 1.0 + 1.6 * pow(max(0.0, cos(along * 1.1 - time * 2.0)), 10.0) * step(t, 0.55);
+    vec3 cool = mix(engineColor, engineColor * vec3(1.15, 0.8, 0.7), smoothstep(0.2, 0.9, t));
+    c = cool * envelope * 1.6 + mix(engineColor, vec3(1.0), 0.65) * core * diamonds * 1.4;
+    c *= flicker;
+  }
+  // The gas fades out before the box's sides and its tip, so its edges never show.
+  return c * (1.0 - smoothstep(0.75, 1.0, sqrt(r2))) * (1.0 - smoothstep(0.9, 1.0, t));
+}
 
 void main() {
-  float v = saturate(1.0 + uv.y);     // 1 at the nozzle, 0 at the tip
-  float along = 1.0 - v;              // 0 at the nozzle, 1 at the tip
-  float tClamped = saturate(throttle);
-  float overdrive = saturate((throttle - 1.0) * 2.0);
+  // The eye in the box's axes: mWorld's columns are its axes, scaled by the box's half sizes.
+  vec3 centre = mWorld[3].xyz;
+  vec3 ax = mWorld[0].xyz, ay = mWorld[1].xyz, az = mWorld[2].xyz;
+  vec3 e = eye - centre;
+  vec3 ro = vec3(dot(e, ax) / dot(ax, ax), dot(e, ay) / dot(ay, ay), dot(e, az) / dot(az, az));
+  // The ray from the eye to this pixel's point of the box: s 0 at the eye, 1 at the point.
+  vec3 rd = objPos - ro;
+  vec3 inv = 1.0 / (rd + vec3(1e-9));
+  vec3 a = (-1.0 - ro) * inv, b = (1.0 - ro) * inv;
+  vec3 lo = min(a, b), hi = max(a, b);
+  float s0 = max(max(lo.x, lo.y), lo.z);
+  float s1 = min(min(hi.x, hi.y), hi.z);
+  // On the far face with the eye outside the box, the near face has drawn this ray.
+  bool near = abs(s0 - 1.0) < abs(s1 - 1.0);
+  if (!near && s0 > 0.0) discard;
+  s0 = max(s0, 0.0);
+  if (s1 <= s0) discard;
 
-  // Soft billboard edge & nozzle lip feathering so quad seams never show
-  float edgeMask = 1.0 - smoothstep(0.72, 1.0, abs(uv.x));
-  float nozzleRamp = smoothstep(0.0, 0.025, along);
-
-  // Flow speed accelerates with throttle and jumps into overdrive under warp
-  float flowSpeed = mix(10.0, 24.0, tClamped) + 14.0 * overdrive;
-
-  // Standing supersonic Mach shock cell frequency (stretches at high thrust)
-  float machFreq = mix(34.0, 24.0, overdrive);
-  float machPhase = along * machFreq;
-  float machActive = smoothstep(0.38, 1.0, throttle);
-
-  // Supersonic plume envelope: brief expansion out of the bell, subtle Mach
-  // barrel pinches near the nozzle, then tapering to a wispy tail
-  float expansion = 0.14 * exp(-pow2((along - 0.07) * 14.0));
-  float pinch = 1.0 - 0.14 * machActive * exp(-along * 2.4)
-      * pow2(0.5 + 0.5 * cos(machPhase));
-  float width = max((mix(0.84, 0.15, pow(max(along, 1e-4), 0.85)) + expansion) * pinch, 0.06);
-
-  // Gentle downstream tail flutter, anchored solidly at the nozzle (along = 0)
-  float swayNoise = fSmoothNoise(
-      vec2(along * 4.2 - time * (flowSpeed * 0.22), seed * 3.7 + 1.3), 2, 2.0) - 0.5;
-  float sway = swayNoise * 0.24 * along * along;
-  float u = abs(uv.x - sway) / width;
-
-  // Multi-octave advected plasma turbulence racing downstream
-  float nBroad = fSmoothNoise(
-      vec2(uv.x * 2.4 + seed * 5.3, along * 5.5 - time * (flowSpeed * 0.34) + seed * 11.1),
-      3, 2.0);
-  float nFine = fSmoothNoise(
-      vec2(uv.x * 5.4 - seed * 2.9, along * 14.5 - time * (flowSpeed * 0.62) + seed * 17.3),
-      2, 2.0);
-  float turbulence = mix(0.68, 1.34, nBroad) * mix(0.84, 1.18, nFine);
-
-  // High-frequency combustion shimmer & traveling pressure ripples
-  float flick = 0.90
-      + 0.06 * sin(time * 41.0 + seed * 13.0) * sin(time * 27.0 + seed * 7.0)
-      + 0.05 * sin(along * 22.0 - time * 34.0 + seed);
-
-  // 2D Mach shock diamonds & faint oblique shock X-chevrons along the core
-  float cellCoord = fract(machPhase / TAU) - 0.5;
-  float machFade = smoothstep(0.45, 1.0, throttle)
-      * exp(-along * (2.9 - 0.8 * overdrive))
-      * smoothstep(0.015, 0.085, along);
-  float dDiamond = u * 1.45 + abs(cellCoord) * 2.55;
-  float diamondNodes = exp(-pow2(dDiamond * 3.4)) * machFade;
-  float shockChevrons = exp(-pow2((u * 1.15 - abs(cellCoord) * 1.55) * 9.0))
-      * exp(-u * u * 5.2) * machFade;
-
-  // Multi-layer exhaust structure:
-  //   throat   : incandescent pocket right at the nozzle lip
-  //   core     : tight white-hot supersonic spine
-  //   midJet   : turbulent colored plasma column
-  //   shear    : bright plasma filaments along the core/sheath boundary
-  //   sheath   : wide cooler ionized outer halo
-  float vSafe = max(v, 1e-4);
-  float throat = exp(-u * u * 12.0) * exp(-along * 18.0);
-  float core = exp(-u * u * 26.0) * exp(-along * (5.0 - 1.7 * tClamped - 1.1 * overdrive));
-  float midJet = exp(-u * u * 6.8) * pow(vSafe, 1.12) * mix(0.76, 1.28, nBroad);
-  float shear = exp(-pow2((u - 0.36) * 4.8)) * pow(vSafe, 0.88)
-      * smoothstep(0.40, 0.88, nFine);
-  float sheath = exp(-u * u * 2.3) * pow(vSafe, 1.55) * mix(0.58, 1.38, turbulence);
-
-  // Boost / Travel-drive harmonic ionization rings racing down the jet
-  float warpWaveBase = 0.5 + 0.5 * sin(along * 38.0 - time * 44.0 + seed * 4.0);
-  float warpWave = pow2(pow3(warpWaveBase));
-  float warpRings = overdrive * warpWave * exp(-pow2((u - 0.20) * 5.2)) * pow(vSafe, 0.65);
-
-  // Multi-zone thermal color ramp:
-  //   white-hot throat & Mach diamonds -> vibrant engine hue -> cool outer sheath
-  vec3 c = color;
-  c *= c / max(avg(c), 1e-3);
-  vec3 hotCore = mix(c, vec3(1.0, 0.98, 0.95), 0.84);
-  vec3 coolSheath = vec3(
-      c.r * 0.80 + c.b * 0.24,
-      c.g * 0.56,
-      c.b * 1.20 + c.r * 0.08);
-  vec3 warpTint = mix(c, vec3(0.60, 0.94, 1.0), 0.55);
-
-  vec3 col = sheath * coolSheath * 0.85
-      + (midJet * 1.25 + shear * 0.95) * c
-      + (core * 2.45 + throat * 2.20 + diamondNodes * 2.60 + shockChevrons * 0.48) * hotCore
-      + warpRings * warpTint * 1.85;
-
-  col *= flick * edgeMask * nozzleRamp;
-
-  // Wispy turbulent dissolution toward the tip
-  float tipFade = smoothstep(0.0, 0.26 + 0.16 * (1.0 - nBroad), v);
-  col *= tipFade;
-
-  outColor = vec4(col * alpha, 1.0);
+  // The march: path length in half widths (the gas's light is per half width), a dithered start
+  // so the few steps blend into a smooth gradient.
+  float n = clamp(steps, 1.0, float(MAX_STEPS));
+  float ds = (s1 - s0) / n;
+  vec3 rdw = rd * vec3(1.0, 1.0, size.y / max(size.x, 1e-6));
+  float dl = ds * length(rdw);
+  float j = ditherAt(gl_FragCoord.xy);
+  float flicker = 0.9 + 0.1 * noise(vec2(floor(time * 30.0) + seed, 0.0));
+  float lengthInWidths = size.y / max(size.x, 1e-6);
+  vec3 c = vec3(0.0);
+  for (int i = 0; i < MAX_STEPS; i++) {
+    if (float(i) >= n) break;
+    vec3 p = ro + rd * (s0 + (float(i) + j) * ds);
+    float t = p.z * 0.5 + 0.5;
+    c += glow(p, t, t * 2.0 * lengthInWidths, flicker);
+  }
+  c *= dl * GAIN;
+  // Looking down the plume gathers its whole length: its brightest channel eases towards a ceiling,
+  // the others with it, so a plume seen end on is a hot centre fading out through its colour
+  // rather than a disc burnt white.
+  float peak = max(max(c.r, c.g), c.b);
+  c *= 1.0 / (1.0 + peak / PEAK);
+  c *= 0.25 + 0.75 * clamp(throttle, 0.0, 1.5);
+  outColor = vec4(c, 1.0);
   FRAGMENT_CORRECT_DEPTH;
 }

@@ -1,6 +1,5 @@
 #include fragment
 #include deferred
-#include view_block
 
 #group 1
 layout(std140) uniform MaterialParams {

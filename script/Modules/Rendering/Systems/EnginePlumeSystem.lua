@@ -68,13 +68,23 @@ local COLORS = {
 }
 local DEFAULT_COLOR = { 0.55, 0.78, 1.00 }
 
-local meshHead, meshTail, shaderHead, shaderPlume, DrawBlock
+-- Plume type ids matching thrusterplume_draw.glsl
+local PLUME_TYPES = {
+    player   = 2, -- Fusion
+    pirate   = 4, -- Afterburner
+    security = 1, -- Ion
+    trader   = 0, -- Chemical
+    miner    = 0, -- Chemical
+}
+local MIN_STEPS, MAX_STEPS = 4, 16
+
+local meshHead, meshCube, shaderHead, shaderPlume, DrawBlock
 local function ensureResources()
     if meshHead then return end
     meshHead = Primitive.Billboard(-1, -1, 1, 1)
-    meshTail = Primitive.Billboard(-1, -1, 1, 0)
+    meshCube = Primitive.Cube()
     shaderHead = Cache.Shader("billboard/quad_draw", "effect/pulsehead_draw")
-    shaderPlume = Cache.Shader("billboard/axis_draw", "effect/thrusterplume_draw")
+    shaderPlume = Cache.Shader("wvp", "effect/thrusterplume_draw")
     DrawBlock = shaderHead:blockType("DrawBlock")
 end
 
@@ -145,6 +155,7 @@ function EnginePlumeSystem:update(dt, ships)
                     -- (ShipData), else estimated from the ship's size, at its stern
                     local radius = math.max(rb:getBoundingRadius(), 1e-4)
                     local color = COLORS[s.team or ""] or DEFAULT_COLOR
+                    local plumeType = travel and 1 or (PLUME_TYPES[s.team or ""] or 0)
                     local thClamped = math.min(1, th)
                     local lengthShare = travel and CFG.travelLength
                         or (CFG.idleLength + (CFG.fullLength - CFG.idleLength) * th)
@@ -165,6 +176,7 @@ function EnginePlumeSystem:update(dt, ships)
                         p.alpha = alpha
                         p.throttle = travel and 1.5 or th
                         p.head, p.width, p.length = head, width, length
+                        p.plumeType = plumeType
                         p.seed = (i * 7.31 + (tonumber(entity.id) or 0) % 97) % 31
                     end
 
@@ -181,7 +193,7 @@ function EnginePlumeSystem:update(dt, ships)
                             -- same proportion to the hull as the estimate's
                             add(i, w.x, w.y, w.z,
                                 nozzle * CFG.nozzleHead * headShare,
-                                nozzle * widthShare,
+                                nozzle * widthShare * 1.8,
                                 nozzle * CFG.nozzleLength * lengthShare)
                         end
                     else
@@ -195,7 +207,7 @@ function EnginePlumeSystem:update(dt, ships)
                                 pos.y - fwd.y * CFG.stern * radius + right.y * side,
                                 pos.z - fwd.z * CFG.stern * radius + right.z * side,
                                 CFG.headSize * radius * headShare,
-                                CFG.width * radius * widthShare,
+                                CFG.width * radius * widthShare * 1.8,
                                 lengthShare * radius)
                         end
                     end
@@ -211,16 +223,58 @@ function EnginePlumeSystem:update(dt, ships)
     if count > 0 then self:ensureRenderEntity() end
 end
 
---- Draw one sprite per plume
-local function draw(pass, shader, mesh, plumes, eye, fill)
+--- Draw ray-marched volumetric plume boxes (`Primitive.Cube` + `wvp/thrusterplume_draw`).
+local function drawVolumetricPlumes(pass, shader, mesh, plumes, eye, time)
     pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
     for i = 1, #plumes do
         local p = plumes[i]
-        -- A ship whose body went bad (not finite) has no plume to draw
         local f2 = p.fx * p.fx + p.fy * p.fy + p.fz * p.fz
         if not (f2 > 1e-12 and f2 < math.huge and p.x == p.x and p.y == p.y and p.z == p.z
                 and math.abs(p.x + p.y + p.z) < math.huge) then
-            goto next_plume
+            goto next_vol
+        end
+        local invLen = 1.0 / math.sqrt(f2)
+        -- Tail direction (backwards from ship forward)
+        local bx, by, bz = -p.fx * invLen, -p.fy * invLen, -p.fz * invLen
+        local ax, ay, az = 0, 1, 0
+        if math.abs(by) > 0.9 then ax, ay, az = 1, 0, 0 end
+        local rx, ry, rz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+        local rl = math.sqrt(rx * rx + ry * ry + rz * rz)
+        rx, ry, rz = rx / rl, ry / rl, rz / rl
+        local ux, uy, uz = by * rz - bz * ry, bz * rx - bx * rz, bx * ry - by * rx
+
+        local half = p.length * 0.5
+        local width = p.width
+        local dx, dy, dz = p.x - eye.x, p.y - eye.y, p.z - eye.z
+        local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+
+        local d = pass:alloc(DrawBlock)
+        local m = d.mWorld
+        m[0], m[1], m[2], m[3] = rx * width, ry * width, rz * width, 0
+        m[4], m[5], m[6], m[7] = ux * width, uy * width, uz * width, 0
+        m[8], m[9], m[10], m[11] = bx * half, by * half, bz * half, 0
+        m[12], m[13], m[14], m[15] = dx + bx * half, dy + by * half, dz + bz * half, 1
+
+        local user = d.drawUser
+        user[0], user[1], user[2], user[3] = p.r, p.g, p.b, p.throttle
+        user[4], user[5], user[6], user[7] = width, half, time, 0
+        local span = math.max(p.length, width * 2) / math.max(dist, 1e-9)
+        user[8], user[9], user[10], user[11] =
+            p.plumeType or 0, p.seed, math.min(MAX_STEPS, math.ceil(MIN_STEPS + span * 30)), 0
+        pass:drawMesh(mesh)
+        ::next_vol::
+    end
+end
+
+--- Draw one billboard sprite per nozzle glow
+local function drawHeads(pass, shader, mesh, plumes, eye)
+    pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
+    for i = 1, #plumes do
+        local p = plumes[i]
+        local f2 = p.fx * p.fx + p.fy * p.fy + p.fz * p.fz
+        if not (f2 > 1e-12 and f2 < math.huge and p.x == p.x and p.y == p.y and p.z == p.z
+                and math.abs(p.x + p.y + p.z) < math.huge) then
+            goto next_head
         end
         local pos = Position(p.x, p.y, p.z)
         local dir = Vec3f(p.fx, p.fy, p.fz)
@@ -229,32 +283,28 @@ local function draw(pass, shader, mesh, plumes, eye, fill)
         ffi.copy(d.mWorld, m.m, 64)
         local user = d.drawUser
         user[0], user[1], user[2], user[3] = p.r, p.g, p.b, p.alpha
-        fill(user, p)
+        user[4] = p.head
         pass:drawMesh(mesh)
-        ::next_plume::
+        ::next_head::
     end
 end
 
+-- Drawn in the Alpha pass (after translucent rings and atmospheres, which do not write depth),
+-- using the Additive pipeline so plumes always paint cleanly over rings and atmospheres (#719).
 function EnginePlumeSystem:ensureRenderEntity()
     if self.renderEntity and self.renderEntity:isValid() then return end
     self.renderEntity = Entity.Create(
         "EnginePlumes",
         RenderingComponents.Render(function(_, blendMode)
-            if blendMode ~= BlendMode.Additive or #self.plumes == 0 then return end
+            if blendMode ~= BlendMode.Alpha or #self.plumes == 0 then return end
             local eye = CameraManager:getEye()
             if not eye then return end
             ensureResources()
             local pass = Renderer:currentPass()
             local time = self.time
             Profiler.Begin("EnginePlumes")
-            -- The jets first, the nozzle glows over them
-            draw(pass, shaderPlume, meshTail, self.plumes, eye, function(user, p)
-                user[4], user[5] = p.width, p.length
-                user[8], user[9], user[10] = p.throttle, p.seed, time
-            end)
-            draw(pass, shaderHead, meshHead, self.plumes, eye, function(user, p)
-                user[4] = p.head
-            end)
+            drawVolumetricPlumes(pass, shaderPlume, meshCube, self.plumes, eye, time)
+            drawHeads(pass, shaderHead, meshHead, self.plumes, eye)
             Profiler.End()
         end))
 end
