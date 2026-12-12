@@ -21,6 +21,12 @@ Config.render.window = {
     defaultResY = 1080,
 }
 
+-- Dithered fade-in for newly appearing opaque scene bodies (`fade.glsl`).
+Config.render.fade = {
+    enabled = true,
+    seconds = 0.25,
+}
+
 --[[
 Both showBuffers and cullFace potentially Depricated
 ]]                               --

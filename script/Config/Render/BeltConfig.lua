@@ -4,4 +4,7 @@ Config.render.belt = {
     -- the main thread. Output is identical for any value. Fields smaller
     -- than ~20k asteroids always run inline. Env MERIDIAN_BELT_WORKERS overrides.
     workers = 0,
+    -- A rock switching level of detail cross-fades its two meshes while it is within
+    -- this factor of the switch's size in pixels (1: switches at once).
+    lodBlend = 1.2,
 }

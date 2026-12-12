@@ -373,6 +373,13 @@ function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh)
         lodMeshes[i] = lodMesh:get(midRaw * midRaw)
     end
     libphx.InstanceField_SetLodCount(field, #lodMeshes)
+    local blendMask = 0
+    for li = 1, #lodMeshes - 1 do
+        if lodMeshes[li] ~= lodMeshes[li + 1] then
+            blendMask = blendMask + 2 ^ (li - 1)
+        end
+    end
+    libphx.InstanceField_SetLodBlend(field, Config.render.belt.lodBlend or 1, blendMask)
     local seenLod = {}
 
     local PhysicsComponents = require("Modules.Physics.Components")

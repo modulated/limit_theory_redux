@@ -7,6 +7,7 @@
 #include noise
 #include fog
 #include draw_block
+#include fade
 
 #define scale (drawScale.x)
 
@@ -26,6 +27,7 @@ uniform sampler2D texSpec;
 #define ENABLE_BUMPMAP 1
 
 void main() {
+  fadeOut();
   vec3 vn = normalize(vertNormal);
   vec3 N = normalize(normal);
 

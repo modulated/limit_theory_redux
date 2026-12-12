@@ -20,6 +20,6 @@
 layout(std140) uniform DrawBlock {
     mat4 mWorld;
     mat4 mWorldIT;
-    vec4 drawScale;        // x = uniform scale
+    vec4 drawScale;        // x = uniform scale, y = fade
     vec4 drawUser[7];      // material-defined per-draw values
 };

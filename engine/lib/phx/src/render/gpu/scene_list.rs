@@ -37,7 +37,9 @@ pub struct SceneTransform {
     pub scale: f32,
     /// Index of this transform in the list (set by `add_transform`).
     pub index: u32,
-    pub _pad: [u32; 3],
+    /// Dither fade amount (0 = opaque, 1 = gone).
+    pub fade: f32,
+    pub _pad: [u32; 2],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -268,6 +270,7 @@ impl SceneList {
                 &self.transforms[t].world,
                 &self.world_it[t],
                 if scale < 0.0 { 1.0 } else { scale },
+                self.transforms[t].fade,
                 &self.users[i],
             );
             let at = r.data.ring.alloc_copy(block.as_bytes());

@@ -5,14 +5,20 @@
 #include color
 #include math
 #include fog
+#include dither
 
 
 #group 1
 uniform sampler2D texDiffuse;
 
 in float vertScale;
+flat in float vertFade;
 
 void main() {
+  if (vertFade != 0.0) {
+    float n = ditherAt(gl_FragCoord.xy);
+    if (vertFade > 0.0 ? n >= vertFade : n < -vertFade) discard;
+  }
   vec3 N = normalize(normal);
   vec3 V = normalize(pos - eye);
   float fdmLo, fdmHi, fdmT;

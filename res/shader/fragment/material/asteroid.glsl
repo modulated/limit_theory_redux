@@ -6,6 +6,7 @@
 #include math
 #include fog
 #include draw_block
+#include fade
 
 #define scale (drawScale.x)
 
@@ -13,6 +14,7 @@
 uniform sampler2D texDiffuse;
 
 void main() {
+  fadeOut();
   vec3 N = normalize(normal);
   vec3 V = normalize(pos - eye);
   float fdmLo, fdmHi, fdmT;

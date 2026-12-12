@@ -34,6 +34,7 @@ layout(location = 11) in vec3 instanceRelEye;
 
 out vec3 objPos;
 out float vertScale;
+flat out float vertFade;
 
 /* `v` turned by `angle` about the unit `axis` (Rodrigues). */
 vec3 rotateAbout(vec3 v, vec3 axis, float angle) {
@@ -43,7 +44,9 @@ vec3 rotateAbout(vec3 v, vec3 axis, float angle) {
 
 void main() {
   VS_BEGIN
-  int t = int(instanceIndex) * 4;
+  uint code = instanceIndex >> 24u;
+  vertFade = code == 0u ? 0.0 : (code < 128u ? float(code) / 128.0 : -float(code - 128u) / 128.0);
+  int t = int(instanceIndex & 0xFFFFFFu) * 4;
   int W = textureSize(instanceDataTex, 0).x;
   ivec2 base = ivec2(t % W, t / W);
   vec4 c0 = texelFetch(instanceDataTex, base, 0);

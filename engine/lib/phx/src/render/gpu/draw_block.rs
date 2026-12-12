@@ -53,7 +53,13 @@ impl DrawBlock {
         ),
     ];
 
-    pub fn new(m_world: &[f32; 16], m_world_it: &[f32; 16], scale: f32, user: &[f32; 28]) -> Self {
+    pub fn new(
+        m_world: &[f32; 16],
+        m_world_it: &[f32; 16],
+        scale: f32,
+        fade: f32,
+        user: &[f32; 28],
+    ) -> Self {
         let mut draw_user = [[0.0; 4]; DRAW_USER_VECS];
         for (i, v) in draw_user.iter_mut().enumerate() {
             v.copy_from_slice(&user[i * 4..i * 4 + 4]);
@@ -61,7 +67,7 @@ impl DrawBlock {
         Self {
             m_world: *m_world,
             m_world_it: *m_world_it,
-            draw_scale: [scale, 0.0, 0.0, 0.0],
+            draw_scale: [scale, fade, 0.0, 0.0],
             draw_user,
         }
     }
@@ -151,7 +157,7 @@ mod tests {
         user[0] = 1.0;
         user[5] = 2.0;
         user[27] = 3.0;
-        let block = DrawBlock::new(&[0.0; 16], &[0.0; 16], 4.0, &user);
+        let block = DrawBlock::new(&[0.0; 16], &[0.0; 16], 4.0, 0.0, &user);
         assert_eq!(block.draw_scale[0], 4.0);
         assert_eq!(block.draw_user[0][0], 1.0);
         assert_eq!(block.draw_user[1][1], 2.0);

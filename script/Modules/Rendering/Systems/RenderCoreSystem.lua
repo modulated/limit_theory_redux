@@ -324,7 +324,7 @@ function RenderCoreSystem:render(data)
     PointLightSystem:update(dt)
 
     -- Collect what the scene passes draw once (each pass submits its bucket).
-    self:buildPassLists()
+    self:buildPassLists(dt)
 
     -- Opaque Pass
     Profiler.Begin('Render.Opaque')
@@ -563,7 +563,8 @@ end
 --- each submits its own bucket). One transform per mesh entity, written in
 --- place by the rigid body, and one item per mesh. Culling, sorting and the
 --- per-draw values happen in `SceneList:submit`.
-function RenderCoreSystem:buildPassLists()
+---@param dt number|nil Frame delta time for dithered body fade-in
+function RenderCoreSystem:buildPassLists(dt)
     local scene = self.scene
     local passRenderFns = self.passRenderFns
 
@@ -571,6 +572,11 @@ function RenderCoreSystem:buildPassLists()
     passRenderFns.n = 0
 
     local eye = CameraManager:getEye()
+    local fadeCfg = Config.render.fade
+    local fadeSeconds = (fadeCfg and fadeCfg.enabled and dt and dt > 0) and (fadeCfg.seconds or 0) or 0
+    local fadeStep = fadeSeconds > 0 and (dt / fadeSeconds) or 0
+    local prevFade = self.bodyFade
+    local nextFade = fadeSeconds > 0 and {} or nil
 
     for entity in Registry:view(RenderComp) do
         local rend = entity:get(RenderComp)
@@ -616,6 +622,22 @@ function RenderCoreSystem:buildPassLists()
                 m[0], m[5], m[10], m[15] = 1, 1, 1, 1
             end
 
+            local fadeVal = 0.0
+            if nextFade then
+                if rend.atOnce and rend:takeAppearAtOnce() then
+                    fadeVal = 0.0
+                elseif prevFade then
+                    local prev = prevFade[entity.id]
+                    if prev == nil then
+                        fadeVal = 1.0
+                    elseif prev > 0.0 then
+                        fadeVal = math.max(0.0, prev - fadeStep)
+                    end
+                end
+                nextFade[entity.id] = fadeVal
+            end
+            t.fade = fadeVal
+
             local index = t.index
             local meshes = rend:getMeshes()
             for mi = 1, #meshes do
@@ -625,6 +647,7 @@ function RenderCoreSystem:buildPassLists()
         end
         ::next_entity::
     end
+    self.bodyFade = nextFade
 end
 
 -- Post-processing helpers

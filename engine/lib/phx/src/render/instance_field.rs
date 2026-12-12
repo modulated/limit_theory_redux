@@ -52,6 +52,13 @@ pub struct InstanceItem {
     pub rel: [f32; 3],
 }
 
+/// Bit position of the fade code in a listed index (`setLodBlend`): codes 1..127
+/// keep the pixels whose dither is under code / 128 (the finer level coming
+/// in), 129..255 those at or over (code - 128) / 128 (the coarser going out).
+pub const FADE_SHIFT: u32 = 24;
+/// The asteroid index bits of a listed index.
+pub const INDEX_MASK: u32 = (1 << FADE_SHIFT) - 1;
+
 /// Default minimum field size to split over workers.
 const DEFAULT_PARALLEL_MIN: usize = 20_000;
 
@@ -65,6 +72,10 @@ struct CullParams {
     px_per_unit_sq: f64,
     render_dist_sq: f64,
     lod_count: usize,
+    /// Squared-size factor of the LOD cross-fade band (1: none).
+    lod_blend: f64,
+    /// Bit `l`: levels `l` and `l + 1` have different meshes.
+    blend_mask: u32,
 }
 
 /// One chunk's survivors, in iteration order: asteroid index, its position
@@ -151,9 +162,27 @@ impl FieldData {
                 li += 1;
             }
             if dist_sq * LOD_PX_MIN_SQ[li] <= s2ppu && li < p.lod_count {
-                out.index.push(i);
-                out.rel.push([rx as f32, ry as f32, rz as f32]);
-                out.lod.push(li as u8);
+                let rel = [rx as f32, ry as f32, rz as f32];
+                let edge = dist_sq * LOD_PX_MIN_SQ[li];
+                if p.lod_blend > 1.0
+                    && li + 1 < p.lod_count
+                    && p.blend_mask >> li & 1 != 0
+                    && s2ppu < edge * p.lod_blend
+                    && out.index.len() + 1 < limit
+                {
+                    let share = (s2ppu / edge - 1.0) / (p.lod_blend - 1.0);
+                    let code = ((share * 128.0) as u32).clamp(1, 127);
+                    out.index.push(i | code << FADE_SHIFT);
+                    out.rel.push(rel);
+                    out.lod.push(li as u8);
+                    out.index.push(i | (128 + code) << FADE_SHIFT);
+                    out.rel.push(rel);
+                    out.lod.push((li + 1) as u8);
+                } else {
+                    out.index.push(i);
+                    out.rel.push(rel);
+                    out.lod.push(li as u8);
+                }
             }
         }
     }
@@ -190,6 +219,8 @@ pub struct InstanceField {
     /// LODs in order of first appearance in the merged stream.
     lod_order: Vec<u8>,
     lod_count: usize,
+    lod_blend: f64,
+    blend_mask: u32,
     workers: usize,
     parallel_min: usize,
 }
@@ -204,6 +235,10 @@ impl InstanceField {
     ) -> Self {
         let n = scales.len();
         assert!(pos.len() >= n * 3, "InstanceField: pos too short");
+        assert!(
+            n <= INDEX_MASK as usize + 1,
+            "InstanceField: too many instances for the fade code"
+        );
         assert!(!chunk_offsets.is_empty(), "InstanceField: no chunk offsets");
         let chunks = chunk_offsets.len() - 1;
         assert!(
@@ -241,6 +276,8 @@ impl InstanceField {
             lists: Default::default(),
             lod_order: Vec::new(),
             lod_count: LOD_COUNT,
+            lod_blend: 1.0,
+            blend_mask: 0,
             workers: 0,
             parallel_min: DEFAULT_PARALLEL_MIN,
         }
@@ -271,6 +308,8 @@ impl InstanceField {
             px_per_unit_sq,
             render_dist_sq,
             lod_count: self.lod_count,
+            lod_blend: self.lod_blend,
+            blend_mask: self.blend_mask,
         };
         for &s in spawned {
             if let Some(f) = self.spawned.get_mut(s as usize) {
@@ -373,6 +412,14 @@ impl InstanceField {
     /// higher level are skipped.
     pub fn set_lod_count(&mut self, count: u32) {
         self.lod_count = (count as usize).min(LOD_COUNT);
+    }
+
+    /// LOD switches cross-fade over a band of `px_factor` times the level's
+    /// threshold in pixels (1 or less: none), for levels whose bit is set in `mask`.
+    pub fn set_lod_blend(&mut self, px_factor: f32, mask: u32) {
+        let f = px_factor.max(1.0) as f64;
+        self.lod_blend = f * f;
+        self.blend_mask = mask;
     }
 
     /// 0-based indices of asteroids that are real entities and are not drawn
