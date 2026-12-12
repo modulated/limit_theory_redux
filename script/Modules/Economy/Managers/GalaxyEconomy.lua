@@ -102,7 +102,6 @@ end
 ---@field isHideout boolean|nil
 ---@field systemHostility integer|nil
 ---@field marketRefreshedAt number|nil
----@field exportAllowance number|nil credits' worth of surplus the markets beyond still take (Freight)
 local VirtualStation = {}
 VirtualStation.__index = VirtualStation
 

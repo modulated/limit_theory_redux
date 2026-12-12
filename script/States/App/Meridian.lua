@@ -159,6 +159,7 @@ local Attrition = require('Modules.Economy.Managers.Attrition')
 local Repairs = require('Modules.Economy.Managers.Repairs')
 local PriceHistory = require('Modules.Economy.Managers.PriceHistory')
 local Freight = require('Modules.Economy.Managers.Freight')
+local Demand = require('Modules.Economy.Managers.Demand')
 local Wanted = require('Modules.NPC.Wanted')
 local GalaxyMap = require('Modules.Navigation.Systems.GalaxyMap')
 local Reputation = require('Modules.NPC.Reputation')
@@ -1318,8 +1319,10 @@ function Meridian:onStateSim(data)
     Profiler.Begin('Sim.Economy')
     ProductionSystem:update(self.stations or {}, dt)
     self:updatePlayerFactories(dt)
-    -- What the markets beyond take of the stations' surplus (the gate haulers carry it)
-    Freight.update(self.stations or {}, dt)
+    -- The markets beyond work through what the gate haulers took out
+    Freight.update(dt)
+    -- The stations' people, and their builders, use up the goods
+    Demand:update(self.stations or {}, dt, self.npcs.rng)
     -- Ships lost here being built again out of the stations' stock
     for _, order in ipairs(Attrition:update(dt)) do
         if order.role == "security" and not order.shippedIn then

@@ -23,16 +23,27 @@ local function attrition()
     return package.loaded["Modules.Economy.Managers.Attrition"]
 end
 
---- Extra units of an item a station wants for its rebuild orders.
+--- The end use of goods (Managers/Demand), if the game has loaded it.
+---@return Demand|nil
+local function demand()
+    return package.loaded["Modules.Economy.Managers.Demand"]
+end
+
+--- Extra units of an item a station wants: for its rebuild orders, and
+--- for what its people, its visiting ships and its builders use (Demand).
 ---@param station StationEntity
 ---@param itemId integer
 ---@return number
 local function wantedExtra(station, itemId)
+    local extra = 0
     local a = attrition()
-    if not a then return 0 end
-    local units = a:wanted(station, itemId)
-    if units <= 0 then return 0 end
-    return units * Config.game.attrition.targetBoost
+    if a then
+        local units = a:wanted(station, itemId)
+        if units > 0 then extra = units * Config.game.attrition.targetBoost end
+    end
+    local d = demand()
+    if d then extra = extra + d:targetExtra(station, itemId) end
+    return extra
 end
 
 --- What a station trades in: everything it can make, everything those
@@ -59,6 +70,11 @@ local function tradedItems(station)
     -- The parts its rebuild orders want
     local a = attrition()
     for itemId in pairs(a and a:wantedItems(station) or {}) do
+        traded[itemId] = true
+    end
+    -- What its people, ships and builders use
+    local d = demand()
+    for itemId in pairs(d and d:usedItems(station) or {}) do
         traded[itemId] = true
     end
 

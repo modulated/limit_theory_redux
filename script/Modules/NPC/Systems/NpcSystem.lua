@@ -14,6 +14,7 @@ local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
 local Avoidance = require("Modules.NPC.Managers.Avoidance")
 local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
+local Demand = require("Modules.Economy.Managers.Demand")
 
 --- A station a ship can dock at. Meridian makes one for each of the
 --- system's stations, and one for each of the player's outposts.
@@ -362,6 +363,15 @@ function NpcSystem:oreWanted(npc)
     return wanted
 end
 
+--- Whether a lawful miner jumping in now would find an ore a station of
+--- the system wants (`oreWanted`).
+---@return boolean
+function NpcSystem:oreWantedHere()
+    local stats = Config.game.npc.roles.miner
+    local probe = { faction = Factions.here(Factions.kind(stats and stats.faction or "trader")) }
+    return next(self:oreWanted(probe)) ~= nil
+end
+
 --- Compute local ore demand weights (`itemId -> weight` in `1.0..2.8`) across
 --- dockable stations so NPC miners prioritize ores local refineries are short on.
 --- Pirate miners query hideout demand; lawful miners query lawful stations.
@@ -443,6 +453,11 @@ end
 function NpcSystem:dock(npc, dock)
     npc.pilot.docked = dock
     NpcWarp.stop(npc)
+    -- Its fuel and spares for the time it has flown come out of the station's stock
+    if dock.entity and dock.entity:isValid() and not dock.outpost then
+        Demand:resupply(dock.entity, (npc.pilot.flown or 0) / 3600, self.rng)
+    end
+    npc.pilot.flown = 0
     -- A worker (or hired station crew) that docks is one of the station's hands until it leaves
     if (npc.role == "worker" or npc.role == "hiredWorker") and dock.entity and dock.entity:isValid() then
         local workforce = dock.entity:get(EconomyComponents.Workforce)
@@ -982,13 +997,23 @@ function NpcSystem:replenishOne()
     local Attrition = require("Modules.Economy.Managers.Attrition")
     local MarketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
     local needsParts = Config.game.attrition and Config.game.attrition.respawnNeedsParts
+    local desiredOf = {}
     for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "pirateMiner", "blockadeRunner", "trader", "miner", "security" }) do
         local building = needsParts and Attrition:open(role) or 0
         local eventBonus = (MarketEvents and MarketEvents.liveRoleBonus) and MarketEvents:liveRoleBonus(role) or 0
         local desired = (level.npcs[role] or 0) + eventBonus
-        if self:count(role) + building < desired then
+        desiredOf[role] = desired
+        local have = self:count(role) + building
+        local spawnAs = role
+        if role == "miner" then
+            -- A miner's place is a trader's while no station wants ore: the
+            -- traders over the level's count hold the miners' places
+            have = have + math.max(0, self:count("trader") - (desiredOf.trader or 0))
+            if have < desired and not self:oreWantedHere() then spawnAs = "trader" end
+        end
+        if have < desired then
             local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
-            local record = self:spawnWithEscorts(role, self:near(gate.position, gate.radius * 3))
+            local record = self:spawnWithEscorts(spawnAs, self:near(gate.position, gate.radius * 3))
             if record then self:bringImports(record, gate) end
             return
         end
@@ -1153,8 +1178,9 @@ function NpcSystem:update(dt)
                     end
                     top:onUpdate(record, self, dt)
                 end
-                if not pilot.docked and not NpcWarp.step(self, record, dt, self.obstacles) then
-                    steer(record, dt, self.obstacles)
+                if not pilot.docked then
+                    pilot.flown = (pilot.flown or 0) + dt
+                    if not NpcWarp.step(self, record, dt, self.obstacles) then steer(record, dt, self.obstacles) end
                 end
                 -- Keep world labels clean (name / contract only; activity lives on the target/overview pane)
                 record.labelEntry.label = record.label

@@ -454,21 +454,79 @@ Config.game = {
     -- `minExportWorth` of it) out through a gate, `exportChance` of the time
     -- it could also run goods between the system's stations. Each run is up
     -- to `budget` credits' worth at base prices, at most `maxLines` goods.
-    -- What the markets beyond take of a station's surplus has a limit: its
-    -- `exportBudget` an hour (credits' worth at base prices, by the kind of
-    -- station), saved up to `exportBank` hours; a hauler takes no more than
-    -- that. Without it a miner flooding every ore of the system in turn sold
-    -- into all of it (~31k an hour, economy-sim --prospector --smart).
+    -- The markets beyond are wide but not bottomless: they take
+    -- `galaxyDepth` targets of a good (trade.targetValue's worth) and work
+    -- through what was shipped with a half-life of `galaxyHours`. Without a
+    -- limit a miner flooding every ore of the system in turn sold into all
+    -- of it (~31k an hour, economy-sim --prospector --smart).
     freight = {
         importBelow    = 0.35,
         importTo       = 0.6,
         exportAbove    = 1.0,
-        exportBudget   = { tradeHub = 5000, standard = 2500 },
-        exportBank     = 4,
+        galaxyDepth    = 1.0,
+        galaxyHours    = 12,
         minExportWorth = 1500,
         exportChance   = 0.5,
         budget         = { 6000, 14000 },
         maxLines       = 6,
+    },
+
+    -- What the goods are for (Modules/Economy/Managers/Demand.lua). Every
+    -- `tick` seconds each station's people use `population.basket` (units a
+    -- thousand of them use an hour); the people number
+    -- `population.byArchetype` to start, have room for `room` times that,
+    -- grow `grow` an hour while supplied toward the room and leave at
+    -- `shrink` an hour times the share of their needs unmet, never below
+    -- `min` of the start. An NPC ship docking draws `upkeep.basket` (units an
+    -- hour flown) and replaces a worn fitting (at most `wearMaxPrice`) at
+    -- `wear` an hour. Every `construction.every` hours a system starts
+    -- expanding its most crowded station (at most `maxOpen` at once, up to
+    -- `maxRoom` times its people): a bill of materials the station wants on
+    -- top of its stock and builds with as it comes in, leaving `keep` of what
+    -- its lines keep; built, it has room for `room` more of the start.
+    -- A station keeps `stockHours` of what it uses (smoothed over
+    -- `rateHours`) on top of its targets, so it bids for it and the haulers
+    -- bring it in.
+    demand = {
+        enabled    = true,
+        tick       = 10,
+        stockHours = 12,
+        rateHours  = 6,
+        population = {
+            byArchetype = { tradeHub = 4000, shipyard = 2500, refinery = 1500, outpost = 800, hideout = 600 },
+            basket = {
+                { "Water", 6 }, { "Oxygen", 3 }, { "Biomass", 2 }, { "Energy Cell", 10 },
+                { "Polymer Composite", 0.5 },
+            },
+            room   = 1.1,
+            grow   = 0.005,
+            shrink = 0.05,
+            min    = 0.5,
+        },
+        upkeep = {
+            basket = {
+                { "Energy Cell", 3 }, { "Hydrogen", 1.5 }, { "Steel", 0.3 }, { "Micronite", 0.1 },
+                { "Polymer Composite", 0.2 },
+            },
+            wear         = 0.04,
+            wearMaxPrice = 8000,
+        },
+        construction = {
+            every   = { 6, 12 },
+            maxOpen = 2,
+            maxRoom = 2.5,
+            keep    = 0.5,
+            projects = {
+                { name = "Habitat ring", room = 0.25, bill = {
+                    { "Steel", 150 }, { "Aluminium", 200 }, { "Glassiron", 40 }, { "Polymer Composite", 150 },
+                    { "Silicon", 100 } } },
+                { name = "Docking arm", room = 0.15, bill = {
+                    { "Steel", 200 }, { "Iron", 150 }, { "Copper", 100 }, { "Micronite", 40 }, { "Aluminium", 100 } } },
+                { name = "Fabrication bay", room = 0.2, bill = {
+                    { "Steel", 120 }, { "Micronite", 60 }, { "Silicon", 120 }, { "Copper", 120 }, { "Platinum", 20 },
+                    { "Cogitator Core", 2 } } },
+            },
+        },
     },
 
     galaxyEconomy = {
@@ -741,9 +799,10 @@ Config.game = {
     -- Measured with `luajit tools/economy-sim.lua --config
     -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
     -- economy headless. At these values, credits an hour (median):
-    --   mining one ore for the whole run ~1,800
-    --   hauling between the system's two stations ~200 (the NPC traders
-    --     close the gaps; the stations' orders are stepped, market.depth)
+    --   mining one ore for the whole run ~2,000
+    --   hauling between the system's two stations ~650 (the NPC traders
+    --     close the gaps; the stations' orders are stepped, market.depth;
+    --     ~1,500-3,000 across three systems, --systems 3)
     --   bounty hunting in a Contested system (--level 3 --hunter) ~9,100
     --   mining the ore with the best bid each load (--smart) ~5,400
     -- Retune with the tool, not by eye.

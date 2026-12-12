@@ -261,6 +261,7 @@ local Repairs = require("Modules.Economy.Managers.Repairs")
 local Manifests = require("Modules.Economy.Managers.Manifests")
 local OreData = require("Shared.Data.OreData")
 local Freight = require("Modules.Economy.Managers.Freight")
+local Demand = require("Modules.Economy.Managers.Demand")
 
 ------------------------------------------------------------------------------
 -- Arguments
@@ -799,6 +800,50 @@ if args.selftest then
     local _, exports = Freight.exportRun({ station }, rng)
     check(exports ~= nil and Manifests.worth(exports) >= Config.game.freight.minExportWorth,
         "a hauler takes a surplus out: " .. Manifests.worth(exports or {}) .. " credits' worth")
+    -- The markets beyond fill up with a good, and work through it
+    local glutted = exports and exports[1]
+    local trade = Config.game.trade
+    local takes = glutted and math.max(trade.minTargetUnits, math.floor(trade.targetValue
+        / Items:getDefinition(glutted.id).startEquilibriumPrice)) * Config.game.freight.galaxyDepth or 0
+    for _ = 1, 40 do Freight.exportRun({ station }, rng) end
+    local shipped = glutted and (Freight.glut[glutted.id] or 0) or 0
+    check(glutted ~= nil and shipped <= takes + 1,
+        string.format("the markets beyond take no more than %d units of a good (%d)", takes, shipped))
+    Freight.update(Config.game.freight.galaxyHours * 3600)
+    local after = glutted and (Freight.glut[glutted.id] or 0) or 0
+    check(math.abs(after - shipped / 2) < shipped * 0.01 + 1, "and work through half of it in galaxyHours")
+    Freight.reset()
+
+    -- Demand: people use the basket, ships their upkeep, builders their bill
+    Demand:reset()
+    local water = Items:getByName("Water")
+    stock:set(water.id, 1000)
+    local site = Demand:site(station)
+    Demand:update({ station }, 3600, rng)
+    local per = 0
+    for _, e in ipairs(Config.game.demand.population.basket) do if e[1] == "Water" then per = e[2] end end
+    local used = 1000 - stock:count(water.id)
+    check(math.abs(used - per * site.base / 1000) <= 1,
+        string.format("%d people use %d water an hour (%d)", site.base, per * site.base / 1000, used))
+    check(Demand:targetExtra(station, water.id) > 0 and StationTradeSystem:trades(station, water.id),
+        "a station keeps a stock of what its people use")
+    stock:set(water.id, 0)
+    local before = site.population
+    for _ = 1, 10 do Demand:update({ station }, 3600, rng) end
+    check(site.population < before, "short of water, people leave")
+    local cells = Items:getByName("Energy Cell")
+    stock:set(cells.id, 1000)
+    Demand:resupply(station, 2, rng)
+    check(stock:count(cells.id) < 1000, "a ship docking draws its fuel")
+    Demand.nextProject = 0
+    Demand:update({ station }, Config.game.demand.tick, rng)
+    local project = Demand.projects[1]
+    check(project ~= nil and project.station == station, "a station starts an expansion")
+    local roomBefore = site.room
+    for id in pairs(project and project.needs or {}) do stock:add(id, 1e5) end
+    Demand:update({ station }, Config.game.demand.tick, rng)
+    check(#Demand.projects == 0 and site.room > roomBefore, "built, it has room for more people")
+    Demand:reset()
     local into = { { id = steel.id, units = 5 } }
     Manifests.merge(into, { { id = steel.id, units = 3 }, { id = turret.id, units = 1 } })
     check(#into == 2 and into[1].units == 8, "plunder piles up by item")
@@ -1119,7 +1164,11 @@ for _, sys in ipairs(systems) do
             timer = rng:getUniformRange(0, 60),
             delivered = 0,
             hauls = 0,
-            idle = 0,
+            mode = "mine",
+            mining = 0,
+            placesHeld = 0,
+            left = 0,
+            phase = "in", imports = 0, exports = 0, importWorth = 0, exportWorth = 0, runs = 0,
         }
     end
 end
@@ -1290,6 +1339,45 @@ local function worthOf(orders)
         w = w + o.units * (def and def.startEquilibriumPrice or Config.game.trade.defaultPrice)
     end
     return w
+end
+
+--- One step of a gate hauler (or a trader in a miner's place): in through
+--- a gate with an import run (its ship's upkeep drawn where it docks); then
+--- a run between the stations, or out with an export run. True when it has
+--- left the system.
+---@param h table
+---@param sys SimSystem
+---@return boolean left
+local function haulerStep(h, sys)
+    if h.phase == "in" then
+        local station, orders = Freight.importRun(sys.stations, rng)
+        if station and orders then
+            shipIn(sys, orders)
+            for _, o in ipairs(orders) do StationTradeSystem:deliver(station, o.id, o.units) end
+            Demand:resupply(station, args.npcTrip * 2 / 3600, rng)
+            h.imports = h.imports + 1
+            h.importWorth = h.importWorth + worthOf(orders)
+        end
+        h.phase = "out"
+        h.timer = h.timer + args.npcTrip * 2 + 10
+        return false
+    elseif rng:getUniform() >= Config.game.freight.exportChance and inSystemRun(sys) then
+        -- A run between the stations; then it chooses again
+        h.runs = h.runs + 1
+        Demand:resupply(sys.stations[1], args.npcTrip * 2 / 3600, rng)
+        h.timer = h.timer + args.npcTrip * 2 + 20
+        return false
+    end
+    local station, orders = Freight.exportRun(sys.stations, rng)
+    if station and orders then
+        for _, o in ipairs(orders) do station:get(StockComponent):remove(o.id, o.units) end
+        shipOut(sys, orders)
+        h.exports = h.exports + 1
+        h.exportWorth = h.exportWorth + worthOf(orders)
+    end
+    h.phase = "in"
+    h.timer = h.timer + args.npcTrip + Config.game.npc.replenishInterval + 10
+    return true
 end
 
 PlayerWallet:reset()
@@ -2335,7 +2423,8 @@ while elapsed < totalSeconds do
     local before = snapshot()
     ProductionSystem:update(stations, step)
     record(flows.production, before)
-    Freight.update(stations, step)
+    Freight.update(step)
+    Demand:update(stations, step, rng)
     updateRepairs(step)
     if args.contractor then updateContractor(step) end
     if args.hunter then updateHunter(step) end
@@ -2376,85 +2465,71 @@ while elapsed < totalSeconds do
     end
 
     -- Miners: unload the run just flown, then choose the next -- an ore a
-    -- station still wants, or a haul out through a gate
+    -- station still wants, else out through a gate (with a station's
+    -- surplus if there is one). Its place is filled after the game's
+    -- replenish interval: by a miner if a station wants ore by then, else
+    -- by a trader (NpcSystem:replenishOne), which holds it until it leaves
+    before = snapshot()
     for _, miner in ipairs(miners) do
         miner.timer = miner.timer - step
         if miner.timer <= 0 then
-            if miner.carrying then
-                StationTradeSystem:deliver(miner.station, miner.ore.id, miner.units)
-                addFlow(flows.mined, miner.ore.id, miner.units)
-                miner.delivered = miner.delivered + miner.units
-                deliveries = deliveries + 1
-                miner.carrying = false
-            end
-            local wanted = oresWanted(miner.sys)
-            if #wanted > 0 then
-                local pick
-                for _, w in ipairs(wanted) do
-                    if w.def.id == miner.ore.id then pick = w end
-                end
-                pick = pick or wanted[rng:getInt(1, #wanted)]
-                miner.ore = pick.def
-                -- Sold where it pays best (NpcSystem:sellDock weighs the price)
-                local bestValue = -1
-                for _, station in ipairs(miner.sys.stations) do
-                    if not station.isHideout then
-                        local value = StationTradeSystem:basePrice(station, pick.def.id)
-                        if value > bestValue then miner.station, bestValue = station, value end
-                    end
-                end
-                miner.carrying = true
-                miner.timer = miner.timer + minerRunSeconds(miner.ore, miner.cargo)
+            if miner.mode == "haul" then
+                if haulerStep(miner, miner.sys) then miner.mode = "away" end
             else
-                before = snapshot()
-                local station, orders = Freight.exportRun(miner.sys.stations, rng)
-                if station and orders then
-                    for _, o in ipairs(orders) do station:get(StockComponent):remove(o.id, o.units) end
-                    shipOut(miner.sys, orders)
-                    miner.hauls = miner.hauls + 1
-                    -- Out through the gate; a miner comes back in its place
-                    miner.timer = miner.timer + args.npcTrip * 2 + Config.game.npc.replenishInterval
-                else
-                    miner.idle = miner.idle + 30
-                    miner.timer = miner.timer + 30
+                if miner.carrying then
+                    StationTradeSystem:deliver(miner.station, miner.ore.id, miner.units)
+                    Demand:resupply(miner.station, minerRunSeconds(miner.ore, miner.cargo) / 3600, rng)
+                    addFlow(flows.mined, miner.ore.id, miner.units)
+                    miner.delivered = miner.delivered + miner.units
+                    deliveries = deliveries + 1
+                    miner.carrying = false
                 end
-                record(flows.imports, before)
+                local wanted = oresWanted(miner.sys)
+                if #wanted > 0 then
+                    local pick
+                    for _, w in ipairs(wanted) do
+                        if w.def.id == miner.ore.id then pick = w end
+                    end
+                    pick = pick or wanted[rng:getInt(1, #wanted)]
+                    miner.ore = pick.def
+                    -- Sold where it pays best (NpcSystem:sellDock weighs the price)
+                    local bestValue = -1
+                    for _, station in ipairs(miner.sys.stations) do
+                        if not station.isHideout then
+                            local value = StationTradeSystem:basePrice(station, pick.def.id)
+                            if value > bestValue then miner.station, bestValue = station, value end
+                        end
+                    end
+                    miner.mode = "mine"
+                    miner.carrying = true
+                    local seconds = minerRunSeconds(miner.ore, miner.cargo)
+                    miner.mining = miner.mining + seconds
+                    miner.timer = miner.timer + seconds
+                elseif miner.mode == "away" then
+                    -- No ore wanted when its place comes up: a trader takes it
+                    miner.mode, miner.phase = "haul", "in"
+                    miner.placesHeld = miner.placesHeld + 1
+                    if haulerStep(miner, miner.sys) then miner.mode = "away" end
+                else
+                    local station, orders = Freight.exportRun(miner.sys.stations, rng)
+                    if station and orders then
+                        for _, o in ipairs(orders) do station:get(StockComponent):remove(o.id, o.units) end
+                        shipOut(miner.sys, orders)
+                        miner.hauls = miner.hauls + 1
+                    else
+                        miner.left = miner.left + 1
+                    end
+                    miner.mode = "away"
+                    miner.timer = miner.timer + args.npcTrip + Config.game.npc.replenishInterval
+                end
             end
         end
     end
 
     -- Gate haulers: in with an import run, out with an export run
-    before = snapshot()
     for _, hauler in ipairs(haulers) do
         hauler.timer = hauler.timer - step
-        if hauler.timer <= 0 then
-            if hauler.phase == "in" then
-                local station, orders = Freight.importRun(hauler.sys.stations, rng)
-                if station and orders then
-                    shipIn(hauler.sys, orders)
-                    for _, o in ipairs(orders) do StationTradeSystem:deliver(station, o.id, o.units) end
-                    hauler.imports = hauler.imports + 1
-                    hauler.importWorth = hauler.importWorth + worthOf(orders)
-                end
-                hauler.phase = "out"
-                hauler.timer = hauler.timer + args.npcTrip * 2 + 10
-            elseif hauler.phase == "out" and rng:getUniform() >= Config.game.freight.exportChance
-                and inSystemRun(hauler.sys) then
-                -- A run between the stations; then it chooses again
-                hauler.runs = hauler.runs + 1
-                hauler.timer = hauler.timer + args.npcTrip * 2 + 20
-            else
-                local station, orders = Freight.exportRun(hauler.sys.stations, rng)
-                if station and orders then
-                    for _, o in ipairs(orders) do station:get(StockComponent):remove(o.id, o.units) end
-                    shipOut(hauler.sys, orders)
-                    hauler.exports = hauler.exports + 1
-                    hauler.exportWorth = hauler.exportWorth + worthOf(orders)
-                end
-                hauler.phase = "in"
-                hauler.timer = hauler.timer + args.npcTrip + Config.game.npc.replenishInterval + 10
-            end
-        end
+        if hauler.timer <= 0 then haulerStep(hauler, hauler.sys) end
     end
     record(flows.imports, before)
 
@@ -2605,21 +2680,39 @@ end
 
 out("")
 do
-    local units, hauls, idle = 0, 0, 0
+    local units, hauls, mining, held, left = 0, 0, 0, 0, 0
     for _, miner in ipairs(miners) do
-        units, hauls, idle = units + miner.delivered, hauls + miner.hauls, idle + miner.idle
+        units, hauls, mining = units + miner.delivered, hauls + miner.hauls, mining + miner.mining
+        held, left = held + miner.placesHeld, left + miner.left
     end
-    out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour); %d export hauls when no",
-        deliveries, units, units / args.hours, hauls)
-    out("        station wanted ore, %.1f hours standing by", idle / 3600)
+    out("Miners: %d deliveries, %d units of ore in total (%.1f units/hour), mining %.0f%% of the",
+        deliveries, units, units / args.hours, #miners > 0 and 100 * mining / (#miners * totalSeconds) or 0)
+    out("        time; with no ore wanted, %d left with an export and %d empty; %d times a trader",
+        hauls, left, held)
+    out("        took a miner's place")
     local ins, outs, inWorth, outWorth, runs = 0, 0, 0, 0, 0
-    for _, h in ipairs(haulers) do
+    local all = {}
+    for _, h in ipairs(haulers) do all[#all + 1] = h end
+    for _, m in ipairs(miners) do all[#all + 1] = m end
+    for _, h in ipairs(all) do
         ins, outs, runs = ins + h.imports, outs + h.exports, runs + h.runs
         inWorth, outWorth = inWorth + h.importWorth, outWorth + h.exportWorth
     end
     out("Gate haulers (%d): %d import runs (%d credits' worth), %d export runs (%d), %d runs between",
         #haulers, ins, inWorth, outs, outWorth, runs)
     out("        the stations")
+    local d = Demand.stats
+    out("Demand (credits' worth an hour at base prices): people %.0f (%.0f short), ship upkeep %.0f,",
+        d.population / args.hours, d.unmet / args.hours, d.upkeep / args.hours)
+    out("        worn fittings %.0f, building %.0f (%d expansions finished, %d under way)",
+        d.wear / args.hours, d.construction / args.hours, d.built, #Demand.projects)
+    for _, station in ipairs(stations) do
+        local site = Demand.sites[station]
+        if site then
+            out("    %-24s %5.0f people (started %d, room %d), %.0f%% of needs short last", station.name,
+                site.population, site.base, site.room, 100 * site.unmet)
+        end
+    end
     if #systems > 1 then
         out("Between the systems (credits' worth at the base price):")
         for _, sys in ipairs(systems) do
@@ -2766,8 +2859,8 @@ do
     local f = Config.game.freight
     out("               freight: importBelow=%.2f importTo=%.2f exportAbove=%.2f budget=%d..%d a run",
         f.importBelow, f.importTo, f.exportAbove, f.budget[1], f.budget[2])
-    out("               exportBudget: tradeHub=%d standard=%d an hour; npcTrip=%ds haulers=%d",
-        f.exportBudget.tradeHub, f.exportBudget.standard, args.npcTrip, args.haulers)
+    out("               galaxy: depth=%.1f targets, half-life %gh; npcTrip=%ds haulers=%d",
+        f.galaxyDepth, f.galaxyHours, args.npcTrip, args.haulers)
 end
 out("               production: timeScale=%.1f stationCrew=%d stockCeiling=%.1f",
     Config.game.production.timeScale, Config.game.production.stationCrew,

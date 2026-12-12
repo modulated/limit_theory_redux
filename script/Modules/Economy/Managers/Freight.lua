@@ -12,14 +12,25 @@ local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 ---           the target, the neediest first, up to the hauler's budget
 ---   export  what a station holds beyond `exportAbove` of its target, the
 ---           biggest pile first, up to the budget and what the markets
----           beyond take of the station (its allowance, `update`)
+---           beyond still take of the good: they take `galaxyDepth`
+---           targets of it, and work through a glut with a half-life of
+---           `galaxyHours` (`update`), so a good shipped out in bulk stops
+---           selling for a while
 ---
 --- Either way the goods come from or go to the system at the other end of
 --- the gate: the ledger of one of its stations (GalaxyEconomy), when it has
 --- one. Shoot the hauler down and the goods are lost (or looted); a system
 --- whose traders are kept away goes short.
 ---@class Freight
-local Freight = {}
+local Freight = {
+    ---@type table<integer, number> itemId -> units the markets beyond are still working through
+    glut = {},
+}
+
+--- A new game.
+function Freight.reset()
+    Freight.glut = {}
+end
 
 ---@return table
 local function cfg() return Config.game.freight end
@@ -127,53 +138,42 @@ function Freight.importRun(stations, rng)
     return best, orders
 end
 
---- What the markets beyond take of a station's surplus, in credits' worth
---- an hour (`exportBudget`, by kind of station).
----@param station StationEntity
+--- Units of a good the markets beyond take now.
+---@param id integer
 ---@return number
-local function exportRate(station)
-    local budgets = cfg().exportBudget
-    return station.isTradeHub and budgets.tradeHub or budgets.standard
+local function galaxyTakes(id)
+    local trade = Config.game.trade
+    local base = math.max(trade.minTargetUnits, math.floor(trade.targetValue / math.max(1, priceOf(id))))
+    return math.max(0, base * cfg().galaxyDepth - (Freight.glut[id] or 0))
 end
 
---- What a station may ship out now (an hour's worth at first).
----@param station StationEntity
----@return number
-local function allowance(station)
-    return station.exportAllowance or exportRate(station)
-end
-
---- The markets beyond take a station's surplus at its export rate: an
---- allowance that builds up (to `exportBank` hours of it) and that the
---- haulers' export runs spend.
----@param stations StationEntity[]
+--- The markets beyond work through what was shipped to them.
 ---@param dt number
-function Freight.update(stations, dt)
-    for _, station in ipairs(stations) do
-        if station:isValid() and not station.isHideout then
-            local rate = exportRate(station)
-            station.exportAllowance = math.min(rate * cfg().exportBank,
-                allowance(station) + rate * dt / 3600)
-        end
+function Freight.update(dt)
+    local keep = 0.5 ^ (dt / (cfg().galaxyHours * 3600))
+    for id, units in pairs(Freight.glut) do
+        units = units * keep
+        Freight.glut[id] = units >= 0.5 and units or nil
     end
 end
 
---- An export run: the station with the most worth over its targets, and
---- that surplus, as much as its export allowance and the hauler's budget
---- take; nil when no station has any to ship.
+--- An export run: the station with the most worth over its targets that
+--- the markets beyond will take, and that surplus, as much as the hauler's
+--- budget takes; nil when no station has any to ship.
 ---@param stations StationEntity[]
 ---@param rng RNG
 ---@return StationEntity|nil, CargoOrder[]|nil
 function Freight.exportRun(stations, rng)
     local best, bestLines, bestWorth = nil, nil, 0
     for _, station in ipairs(stations) do
-        if lawful(station) and allowance(station) >= cfg().minExportWorth then
+        if lawful(station) then
             local stock = station:get(Economy.Stock)
             ---@cast stock StockComponent
             local lines, worth = {}, 0
             for _, row in ipairs(StationTradeSystem:listing(station)) do
                 local id = row.item.id
-                local spare = math.floor(stock:count(id) - StationTradeSystem:targetStock(station, id) * cfg().exportAbove)
+                local spare = math.floor(math.min(galaxyTakes(id),
+                    stock:count(id) - StationTradeSystem:targetStock(station, id) * cfg().exportAbove))
                 if spare >= 1 and row.item.group ~= "Waste" then
                     local w = spare * priceOf(id)
                     lines[#lines + 1] = { id = id, units = spare, worth = w }
@@ -184,11 +184,11 @@ function Freight.exportRun(stations, rng)
         end
     end
     if not best or not bestLines or bestWorth < cfg().minExportWorth then return nil, nil end
-    local orders = fill(bestLines, math.min(Freight.budget(rng), allowance(best)))
+    local orders = fill(bestLines, Freight.budget(rng))
     if #orders == 0 then return nil, nil end
-    local spent = 0
-    for _, order in ipairs(orders) do spent = spent + order.units * priceOf(order.id) end
-    best.exportAllowance = allowance(best) - spent
+    for _, order in ipairs(orders) do
+        Freight.glut[order.id] = (Freight.glut[order.id] or 0) + order.units
+    end
     return best, orders
 end
 

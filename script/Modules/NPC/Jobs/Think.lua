@@ -299,8 +299,9 @@ local function freightJob(npc, ctx, docks, exportFirst)
 end
 
 --- A miner whose stations want no more ore hauls (an export out through a
---- gate first: it may well go on to mine elsewhere), or waits a while for
---- a station to run short. Pirate miners wait: the hideout is their market.
+--- gate first: it may well go on to mine elsewhere), or leaves for a system
+--- that wants its ore (its place is filled by whoever the system needs,
+--- NpcSystem:replenishOne). Pirate miners wait: the hideout is their market.
 ---@param npc table
 ---@param ctx table NpcSystem
 ---@return NpcAction
@@ -312,6 +313,8 @@ local function minerHaulJob(npc, ctx)
         end
         local run = freightJob(npc, ctx, dockable, true)
         if run then return run end
+        local gates = ctx.places.gates
+        if #gates > 0 then return Actions.LeaveSystem(gates[ctx.rng:getInt(1, #gates)]) end
     end
     return Actions.Wait(ctx.rng:getUniformRange(20, 40), "Standing by")
 end

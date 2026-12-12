@@ -18,6 +18,7 @@ local Component = require("Core.ECS.Component")
 ---@field velocity table
 ---@field goal table|nil
 ---@field warp NpcWarpState|nil the travel drive, charging or at warp (NpcWarp)
+---@field flown number seconds flown since it last docked (its upkeep, Demand)
 ---@field job table|nil
 ---@field leaving boolean
 ---@overload fun(faction: string, stats: table): PilotComponent
