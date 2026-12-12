@@ -410,6 +410,15 @@ function ContractBoard:board(game, dock)
     return b.offers
 end
 
+--- Clear a station's board and draw fresh offers now (its REFRESH).
+---@param game Meridian
+---@param dock StationDock
+---@return table[] offers
+function ContractBoard:redraw(game, dock)
+    if dock and dock.key then self.boards[dock.key] = nil end
+    return self:board(game, dock)
+end
+
 ------------------------------------------------------------------------------
 -- Taking one on
 

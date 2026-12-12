@@ -1,6 +1,6 @@
 --- WoW/EVE-style hoverable `[Item]` links and floating Meridian Hybrid tooltip
 --- card (Design 3: dark glass + 3 px color-blind-safe tier left accent stripe,
---- tinted header wash, tier pill with shape glyph, scannable stat rows, active
+--- tinted header wash, tier pill, scannable stat rows, active
 --- ability callout, and origin + mass/value footer).
 
 local ItemTiers = require("Shared.Definitions.ItemTiers")
@@ -65,7 +65,6 @@ function ItemTooltip.link(itemOrId, opts)
     local display = clipText(rawName, opts.maxChars)
     local fontName = opts.font or "TitilliumWebSemiBold"
     local fontSize = math.max(9, math.floor((opts.size or 13) + 0.5))
-    local showGlyph = style.tier >= 3 and style.glyph ~= ""
 
     Gui:beginHorizontalContainer()
     if opts.width then Gui:setFixedWidth(opts.width) end
@@ -75,9 +74,6 @@ function ItemTooltip.link(itemOrId, opts)
     Gui:setBackgroundColor(style.bg)
     if opts.brackets ~= false then
         Gui:text("[", Cache.Font(fontName, fontSize), style.color)
-    end
-    if showGlyph then
-        Gui:text(style.glyph .. " ", Cache.Font("DejaVuSansMonoBold", math.max(9, fontSize - 2)), style.color)
     end
     Gui:text(display .. (opts.brackets ~= false and "]" or ""), Cache.Font(fontName, fontSize), style.color)
     local isOver = Gui:isMouseOver(FocusType.Mouse)
@@ -350,7 +346,7 @@ function ItemTooltip.renderOverlay()
     Gui:setSpacing(3)
     Gui:setBackgroundColor(style.headerTint)
 
-    -- Row 1: Item Name + Tier Pill (with color-blind-safe glyph)
+    -- Row 1: Item Name + Tier Pill
     Gui:beginStackContainer()
     Gui:setFixedWidth(INNER_W)
     Gui:text(L.name, Cache.Font(NAME_FONT, NAME_SIZE), style.color)

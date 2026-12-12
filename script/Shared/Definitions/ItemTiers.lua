@@ -4,7 +4,7 @@
 --- Palette uses high luminance + hue separation (Okabe-Ito inspired) so T3
 --- Advanced (bright sky cyan) and T4 Mk II / Capital (vivid magenta-rose)
 --- remain unmistakably distinct for deuteranopia/protanopia, reinforced by
---- non-color shape glyphs (`◆`, `★`, `▲`) and tier pills (`T1`..`T5`).
+--- tier pills (`T1`..`T5`).
 
 local Items = require("Shared.Registries.Items")
 
@@ -12,7 +12,6 @@ local Items = require("Shared.Registries.Items")
 ---@field tier integer
 ---@field label string
 ---@field short string
----@field glyph string
 ---@field color Color
 ---@field bg Color
 ---@field border Color
@@ -44,7 +43,6 @@ ItemTiers.STYLES = {
         tier = 1,
         label = "T1 STANDARD",
         short = "T1",
-        glyph = "",
         color = Color(0.86, 0.90, 0.94, 1.00),      -- Crisp cool white/silver
         bg = Color(0.58, 0.64, 0.72, 0.14),
         border = Color(0.58, 0.64, 0.72, 0.45),
@@ -54,7 +52,6 @@ ItemTiers.STYLES = {
         tier = 2,
         label = "T2 REFINED",
         short = "T2",
-        glyph = "·",
         color = Color(0.18, 0.91, 0.62, 1.00),      -- Bright mint-green
         bg = Color(0.18, 0.91, 0.62, 0.14),
         border = Color(0.18, 0.91, 0.62, 0.50),
@@ -64,7 +61,6 @@ ItemTiers.STYLES = {
         tier = 3,
         label = "T3 ADVANCED ◆",
         short = "T3 ◆",
-        glyph = "◆",
         color = Color(0.22, 0.84, 1.00, 1.00),      -- Bright sky cyan (high lum, distinct from T4)
         bg = Color(0.22, 0.84, 1.00, 0.14),
         border = Color(0.22, 0.84, 1.00, 0.55),
@@ -74,7 +70,6 @@ ItemTiers.STYLES = {
         tier = 4,
         label = "T4 MK II ★",
         short = "T4 ★",
-        glyph = "★",
         color = Color(1.00, 0.31, 0.64, 1.00),      -- Vivid magenta-rose (color-blind-safe vs cyan)
         bg = Color(1.00, 0.31, 0.64, 0.15),
         border = Color(1.00, 0.31, 0.64, 0.60),
@@ -84,7 +79,6 @@ ItemTiers.STYLES = {
         tier = 5,
         label = "T5 BLACK MARKET ▲",
         short = "T5 ▲",
-        glyph = "▲",
         color = Color(1.00, 0.72, 0.19, 1.00),      -- Warm bright amber-gold
         bg = Color(1.00, 0.72, 0.19, 0.15),
         border = Color(1.00, 0.72, 0.19, 0.65),

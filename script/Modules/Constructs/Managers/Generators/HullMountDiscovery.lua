@@ -760,7 +760,11 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
                         mirrorTolerance,
                         #portCandidates,
                         #starboardCandidates))
-                if enforceZoneSide then
+                -- The zone is checked on mounts found by sampling the hull; a
+                -- pair on authored sockets sits where its hull put it (a
+                -- point-defence pair aft of the middle on a long hull is no
+                -- longer "midships" by the sampled zone's measure)
+                if enforceZoneSide and not (portSocket and starboardSocket) then
                     assert(foundPortZoneMatch and foundStarboardZoneMatch,
                         string.format(
                             "mirrored hull mount pair %s does not satisfy its requested zone "
@@ -772,6 +776,8 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
                             foundStarboard.position.z,
                             center.z,
                             transverseRadius))
+                end
+                if enforceZoneSide then
                     assert(foundPortSideMatch and foundStarboardSideMatch,
                         "mirrored hull mount pair " .. tostring(spec.pairId)
                             .. " does not satisfy its requested side")
@@ -843,7 +849,8 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
                         tostring(spec.side),
                         seed))
                 if enforceZoneSide then
-                    assert(foundZoneMatch and foundSideMatch,
+                    -- An authored socket's zone is its hull's (see the pairs)
+                    assert((foundZoneMatch or structuralSocket ~= nil) and foundSideMatch,
                         "unable to discover hull mount " .. spec.mountId
                             .. " with a matching zone/side candidate")
                 end
