@@ -196,7 +196,7 @@ read_globals = {
     "RenderPassDesc", "Resource", "ResourceType", "RigidBody", "RNG", "Sampler",
     "SamplerDesc", "SamplerFilter", "Samplers", "SceneList", "SDF", "Shader",
     "ShaderError", "ShaderWatcher", "Shape", "ShotField", "Sound", "SoundInstance", "Sphere",
-    "SystemEvent", "SystemEventState", "TargetSurface", "TaskQueue", "TaskResult",
+    "SystemEvent", "SystemEventState", "TargetSurface", "TaskResult",
     "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFilter", "TexFormat",
     -- (a loading screen sets `TexGen.pause` while it builds)
     TexGen = { other_fields = true, fields = { pause = { read_only = false } } },
