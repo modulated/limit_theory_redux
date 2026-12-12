@@ -34,6 +34,8 @@ local Demand = {
     nextProject = nil,
     ---@type number seconds since needs were last taken
     clock = 0,
+    ---@type DemandTick|nil the tick being worked through, a station a frame
+    tick = nil,
     ---@type table
     stats = {},
 }
@@ -45,6 +47,11 @@ local Demand = {
 ---@field acc table<integer, number> itemId -> fraction of a unit owed
 ---@field rate table<integer, number> itemId -> units an hour it uses (smoothed)
 ---@field unmet number share of the last tick's population needs not met (0..1)
+
+---@class DemandTick
+---@field hours number
+---@field stations StationEntity[]
+---@field next integer the next step (a station's people, then the builders)
 
 ---@class DemandProject
 ---@field name string
@@ -62,6 +69,7 @@ function Demand:reset()
     self.projects = {}
     self.nextProject = nil
     self.clock = 0
+    self.tick = nil
     self.stats = { population = 0, upkeep = 0, wear = 0, construction = 0, unmet = 0, built = 0, shippedIn = 0 }
 end
 Demand:reset()
@@ -177,6 +185,8 @@ end
 ---@param station StationEntity
 ---@return DemandPeople|nil people, DemandLedgerProject|nil project
 function Demand:handOver(station)
+    -- The stations are leaving: a tick part-done goes with them
+    self.tick = nil
     local site = self.sites[station]
     local people = site and { base = site.base, population = site.population, room = site.room } or nil
     local project
@@ -284,47 +294,43 @@ local function startProject(self, stations, rng)
     StationTradeSystem:invalidate(best)
 end
 
---- The people eat, the builders build, the people come and go.
----@param stations StationEntity[] the system's stations
----@param dt number
----@param rng RNG
-function Demand:update(stations, dt, rng)
-    local c = cfg()
-    if not c or not c.enabled then return end
-    self.clock = self.clock + dt
-    self.nextProject = (self.nextProject or c.construction.every[1] * 3600) - dt
-    if self.clock < c.tick then return end
-    local hours = self.clock / 3600
-    self.clock = 0
-
-    local pop = c.population
-    for _, station in ipairs(stations) do
-        if usable(station) then
-            local site = self:site(station)
-            local thousands = site.population / 1000
-            local asked, had = 0, 0
-            for _, entry in ipairs(pop.basket) do
-                local id = idOf(entry[1])
-                if id then
-                    local units = entry[2] * thousands * hours
-                    local a, t = draw(station, site, id, units)
-                    note(site, id, units, hours)
-                    asked, had = asked + a * priceOf(id), had + t * priceOf(id)
-                    self.stats.population = self.stats.population + t * priceOf(id)
-                    self.stats.unmet = self.stats.unmet + (a - t) * priceOf(id)
-                end
-            end
-            if asked > 0 then site.unmet = 1 - had / asked end
-            -- Supplied, they come (toward the room there is); short, they go
-            local change = site.unmet < 0.05 and pop.grow * hours or -pop.shrink * site.unmet * hours
-            site.population = math.max(site.base * pop.min,
-                math.min(site.room, site.population * (1 + change)))
+--- A station's people for `hours`: they use their basket, then come or go.
+---@param self Demand
+---@param station StationEntity
+---@param hours number
+local function feed(self, station, hours)
+    local pop = cfg().population
+    if not usable(station) then return end
+    local site = self:site(station)
+    local thousands = site.population / 1000
+    local asked, had = 0, 0
+    for _, entry in ipairs(pop.basket) do
+        local id = idOf(entry[1])
+        if id then
+            local units = entry[2] * thousands * hours
+            local a, t = draw(station, site, id, units)
+            note(site, id, units, hours)
+            asked, had = asked + a * priceOf(id), had + t * priceOf(id)
+            self.stats.population = self.stats.population + t * priceOf(id)
+            self.stats.unmet = self.stats.unmet + (a - t) * priceOf(id)
         end
     end
+    if asked > 0 then site.unmet = 1 - had / asked end
+    -- Supplied, they come (toward the room there is); short, they go
+    local change = site.unmet < 0.05 and pop.grow * hours or -pop.shrink * site.unmet * hours
+    site.population = math.max(site.base * pop.min,
+        math.min(site.room, site.population * (1 + change)))
+end
 
-    -- Building: what has come in of the bill goes into the work, but for
-    -- `keep` of what the station keeps for its own lines
-    local con = c.construction
+--- The builders for `hours`: what has come in of each bill goes into the
+--- work, but for `keep` of what the station keeps for its own lines; and,
+--- when it is time, the next project starts.
+---@param self Demand
+---@param stations StationEntity[]
+---@param hours number
+---@param rng RNG
+local function construct(self, stations, hours, rng)
+    local con = cfg().construction
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     for i = #self.projects, 1, -1 do
         local project = self.projects[i]
@@ -363,6 +369,42 @@ function Demand:update(stations, dt, rng)
         startProject(self, stations, rng)
         self.nextProject = rng:getUniformRange(con.every[1], con.every[2]) * 3600
     end
+end
+
+--- The people eat, the builders build, the people come and go: every
+--- `tick` seconds, a station at a time, `perFrame` steps a frame (each
+--- station's people one step, the builders one), so a tick never costs a
+--- frame much. Without `perFrame` (the economy sim) a tick is done at once.
+---@param stations StationEntity[] the system's stations
+---@param dt number
+---@param rng RNG
+---@param perFrame integer|nil
+function Demand:update(stations, dt, rng, perFrame)
+    local c = cfg()
+    if not c or not c.enabled then return end
+    self.clock = self.clock + dt
+    self.nextProject = (self.nextProject or c.construction.every[1] * 3600) - dt
+    local tick = self.tick
+    if not tick then
+        if self.clock < c.tick then return end
+        local list = {}
+        for i, station in ipairs(stations) do list[i] = station end
+        tick = { hours = self.clock / 3600, stations = list, next = 1 }
+        self.clock = 0
+        self.tick = tick
+    end
+    local steps = perFrame or math.huge
+    local last = #tick.stations + 1
+    while steps > 0 and tick.next <= last do
+        if tick.next < last then
+            feed(self, tick.stations[tick.next], tick.hours)
+        else
+            construct(self, stations, tick.hours, rng)
+        end
+        tick.next = tick.next + 1
+        steps = steps - 1
+    end
+    if tick.next > last then self.tick = nil end
 end
 
 return Demand

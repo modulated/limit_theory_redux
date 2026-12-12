@@ -1296,8 +1296,9 @@ function Meridian:onStateSim(data)
             if d.entity and d.entity:isValid() then d.entity.marketRefreshedAt = nil end
         end
     end
-    -- The other systems' markets, in the background (with cross-gate trade flow)
-    GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1, self.galaxy)
+    -- The other systems' economies, in the background, a little each frame
+    GalaxyEconomy:update(dt, self.simTime, self.currentSystemId or 1, self.galaxy,
+        Config.game.galaxyEconomy.frameBudget)
     -- Dynamic procedural soundtrack reacts to combat, warp, docking and system mood
     MusicDirector:update(self, dt)
     -- Ship AI voice observer for shields, hull, capacitor, warp, autopilot, hostiles
@@ -1322,7 +1323,7 @@ function Meridian:onStateSim(data)
     -- The markets beyond work through what the gate haulers took out
     Freight.update(dt)
     -- The stations' people, and their builders, use up the goods
-    Demand:update(self.stations or {}, dt, self.npcs.rng)
+    Demand:update(self.stations or {}, dt, self.npcs.rng, 1)
     -- Ships lost here being built again out of the stations' stock
     for _, order in ipairs(Attrition:update(dt)) do
         if order.role == "security" and not order.shippedIn then

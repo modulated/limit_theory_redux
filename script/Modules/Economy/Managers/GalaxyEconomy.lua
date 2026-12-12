@@ -47,6 +47,12 @@ local GalaxyEconomy = {
     ---@type table<integer, GalaxySystemState> system id -> its state
     systems = {},
     timer = 0,
+    --- Bumped whenever ledgers come or go, so a pass part-done is dropped
+    epoch = 0,
+    ---@type GalaxyPass|nil the pass being worked through, a little a frame
+    pass = nil,
+    --- The game clock this frame (a pass reads it as it goes)
+    now = 0,
     ---@type table credits' worth (base prices) moved, since the game began
     stats = {},
 }
@@ -66,6 +72,11 @@ local GalaxyEconomy = {
 ---@field people DemandPeople|nil
 ---@field project DemandLedgerProject|nil
 ---@field seed number
+
+---@class GalaxyPass
+---@field thread thread
+---@field epoch integer
+---@field currentSystemId integer
 
 ---@class GalaxySystemState
 ---@field at number|nil the game clock it was last moved on to
@@ -94,6 +105,8 @@ function GalaxyEconomy:reset()
     self.stations = {}
     self.systems = {}
     self.timer = 0
+    self.epoch = self.epoch + 1
+    self.pass = nil
     self.stats = newStats()
 end
 GalaxyEconomy:reset()
@@ -133,6 +146,7 @@ end
 ---@param station StationEntity
 ---@param now number the game clock
 function GalaxyEconomy:record(key, systemId, label, station, now)
+    self.epoch = self.epoch + 1
     local Economy = require("Modules.Economy.Components")
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local Demand = package.loaded["Modules.Economy.Managers.Demand"]
@@ -231,6 +245,7 @@ end
 ---@param currentSystemId integer
 ---@param now number
 function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
+    self.epoch = self.epoch + 1
     if not galaxy or not galaxy.systems then return end
     local kept = {}
     for _, ledger in pairs(self.stations) do kept[ledger.systemId] = true end
@@ -285,6 +300,7 @@ end
 --- and NpcSystem's while the player is there.
 ---@param systemId integer
 function GalaxyEconomy:dropSystem(systemId)
+    self.epoch = self.epoch + 1
     local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
     for key, ledger in pairs(self.stations) do
         if ledger.systemId == systemId then
@@ -309,6 +325,7 @@ end
 ---@param now number
 ---@return boolean
 function GalaxyEconomy:restore(key, station, now)
+    self.epoch = self.epoch + 1
     local ledger = key and self.stations[key]
     if not ledger then return false end
     local Economy = require("Modules.Economy.Components")
@@ -450,61 +467,82 @@ local function peopleOf(ledger)
     return ledger.people
 end
 
---- A station's lines run, its people eat, for `dt` seconds.
+--- A line scored for lineOrder (nil for one that makes nothing).
 ---@param ledger GalaxyLedger
----@param dt number
-local function runStation(ledger, dt)
-    local production = Config.game.production
-    local stock = ledger.stock
+---@param line table
+---@return table|nil { line, recipe, score }
+local function scoreLine(ledger, line)
+    local recipe = Productions:getDefinition(line.id)
+    if not recipe or recipe.duration <= 0 then return nil end
+    local _, score = evaluateLedgerRecipe(ledger, recipe)
+    return { line = line, recipe = recipe, score = score }
+end
 
-    -- Production: prioritize lines by live profit + scarcity before claiming shared inputs
-    local order = {}
-    for _, line in ipairs(ledger.recipes) do
-        local recipe = Productions:getDefinition(line.id)
-        if recipe and recipe.duration > 0 then
-            local _, score = evaluateLedgerRecipe(ledger, recipe)
-            order[#order + 1] = { line = line, recipe = recipe, score = score }
-        end
-    end
+--- Scored lines, most worth running first.
+---@param order table[]
+---@return table[]
+local function sortLines(order)
     if #order > 1 then
         table.sort(order, function(a, b)
             if a.score ~= b.score then return a.score > b.score end
             return a.recipe.id < b.recipe.id
         end)
     end
-    for _, item in ipairs(order) do
-        local line, recipe = item.line, item.recipe
-        line.acc = (line.acc or 0) + dt * production.timeScale / recipe.duration
-        local runs = math.floor(line.acc)
-        line.acc = line.acc - runs
-        for _ = 1, math.min(runs, cfg().maxRunsPerStep) do
-            local shouldRun = evaluateLedgerRecipe(ledger, recipe)
-            if not shouldRun then break end
-            local ok = true
-            for _, entry in ipairs(recipe.inputs) do
-                if (stock[entry.item.id] or 0) < entry.count then ok = false break end
-            end
-            for _, entry in ipairs(recipe.outputs) do
-                if entry.item.group ~= "Waste" then
-                    local target = targetOf(ledger, entry.item.id)
-                    if target and (stock[entry.item.id] or 0) >= target * production.stockCeiling then
-                        ok = false
-                    end
-                end
-            end
-            if not ok then break end
-            for _, entry in ipairs(recipe.inputs) do
-                stock[entry.item.id] = stock[entry.item.id] - entry.count
-            end
-            for _, entry in ipairs(recipe.outputs) do
-                if ledger.target[entry.item.id] then
-                    stock[entry.item.id] = (stock[entry.item.id] or 0) + entry.count
+    return order
+end
+
+--- A ledger's lines, most worth running first (live profit and scarcity),
+--- before they claim shared inputs.
+---@param ledger GalaxyLedger
+---@return table[] { line, recipe, score }
+local function lineOrder(ledger)
+    local order = {}
+    for _, line in ipairs(ledger.recipes) do order[#order + 1] = scoreLine(ledger, line) end
+    return sortLines(order)
+end
+
+--- One line of a ledger's runs for `dt`, as far as its inputs and room go.
+---@param ledger GalaxyLedger
+---@param item table one of lineOrder's
+---@param dt number
+local function runLine(ledger, item, dt)
+    local production = Config.game.production
+    local stock = ledger.stock
+    local line, recipe = item.line, item.recipe
+    line.acc = (line.acc or 0) + dt * production.timeScale / recipe.duration
+    local runs = math.floor(line.acc)
+    line.acc = line.acc - runs
+    for _ = 1, math.min(runs, cfg().maxRunsPerStep) do
+        local shouldRun = evaluateLedgerRecipe(ledger, recipe)
+        if not shouldRun then break end
+        local ok = true
+        for _, entry in ipairs(recipe.inputs) do
+            if (stock[entry.item.id] or 0) < entry.count then ok = false break end
+        end
+        for _, entry in ipairs(recipe.outputs) do
+            if entry.item.group ~= "Waste" then
+                local target = targetOf(ledger, entry.item.id)
+                if target and (stock[entry.item.id] or 0) >= target * production.stockCeiling then
+                    ok = false
                 end
             end
         end
+        if not ok then break end
+        for _, entry in ipairs(recipe.inputs) do
+            stock[entry.item.id] = stock[entry.item.id] - entry.count
+        end
+        for _, entry in ipairs(recipe.outputs) do
+            if ledger.target[entry.item.id] then
+                stock[entry.item.id] = (stock[entry.item.id] or 0) + entry.count
+            end
+        end
     end
+end
 
-    -- Its people: their basket, then they come or go (Demand)
+--- A ledger's people for `dt`: their basket, then they come or go (Demand).
+---@param ledger GalaxyLedger
+---@param dt number
+local function runPeople(ledger, dt)
     local pop = demandCfg().population
     local people = peopleOf(ledger)
     local hours = dt / 3600
@@ -527,15 +565,32 @@ local function runStation(ledger, dt)
     people.population = math.max(people.base * pop.min, math.min(people.room, people.population * (1 + change)))
 end
 
+--- A station's lines run, its people eat, for `dt` seconds.
+---@param ledger GalaxyLedger
+---@param dt number
+local function runStation(ledger, dt)
+    for _, item in ipairs(lineOrder(ledger)) do runLine(ledger, item, dt) end
+    runPeople(ledger, dt)
+end
+
+--- The time a ledger moves on by to reach `now` (at most `maxCatchUp`);
+--- it is at `now` after.
+---@param ledger GalaxyLedger
+---@param now number
+---@return number
+local function catchUp(ledger, now)
+    local dt = math.min(now - (ledger.at or now), cfg().maxCatchUp)
+    ledger.at = now
+    return dt
+end
+
 --- Move a ledger's own station on from its time to `now` (its lines and
 --- its people; the system's ships move with the system, `update`).
 ---@param ledger GalaxyLedger
 ---@param now number
 function GalaxyEconomy:advance(ledger, now)
-    local dt = math.min(now - (ledger.at or now), cfg().maxCatchUp)
-    ledger.at = now
-    if dt <= 0 then return end
-    runStation(ledger, dt)
+    local dt = catchUp(ledger, now)
+    if dt > 0 then runStation(ledger, dt) end
 end
 
 ---@param ledger GalaxyLedger
@@ -871,12 +926,19 @@ local function build(sys, ledgers, dt)
     best.project = { name = plan.name, needs = needs, room = peopleOf(best).base * plan.room }
 end
 
---- A system's ships for `dt`: miners, haulers, upkeep and building.
+---@class GalaxyHaulPlan
+---@field own GalaxyLedger[] its lawful stations
+---@field npcs table<string, integer> its level's ships by role
+---@field runs integer hauler runs due
+---@field made table<integer, boolean> the goods its lines make
+
+--- A system's miners for `dt`, and the hauler runs that leaves due; nil
+--- for a system with no lawful station.
 ---@param sys GalaxySystemState
 ---@param ledgers GalaxyLedger[]
----@param neighbours GalaxyLedger[] the stations of the systems one jump away
 ---@param dt number
-function GalaxyEconomy:runSystem(sys, ledgers, neighbours, dt)
+---@return GalaxyHaulPlan|nil
+local function haulPlan(sys, ledgers, dt)
     local levels = Config.game.hostility.levels
     local home = Config.game.hostility.homeLevel or 1
     local level = levels[ledgers[1] and ledgers[1].hostility or home] or levels[home]
@@ -885,7 +947,7 @@ function GalaxyEconomy:runSystem(sys, ledgers, neighbours, dt)
     for _, ledger in ipairs(ledgers) do
         if lawful(ledger) then own[#own + 1] = ledger end
     end
-    if #own == 0 then return end
+    if #own == 0 then return nil end
     local miners = npcs.miner or 0
     sys.miningShare = mine(sys, own, miners, dt)
     -- Miners with no ore wanted give their places to traders
@@ -893,19 +955,46 @@ function GalaxyEconomy:runSystem(sys, ledgers, neighbours, dt)
     sys.haulAcc = (sys.haulAcc or 0) + haulers * dt / cfg().haulerCycle
     local runs = math.min(math.floor(sys.haulAcc), cfg().maxRunsPerSystem)
     sys.haulAcc = math.min(sys.haulAcc - runs, cfg().maxRunsPerSystem)
-    local made = madeIn(own)
-    local exportChance = Config.game.freight.exportChance
-    for _ = 1, runs do
-        importRun(own, neighbours, made)
-        if roll(own[1]) < exportChance or not inSystemRun(own) then exportRun(own, neighbours) end
-        self.stats.runs = self.stats.runs + 1
+    return { own = own, npcs = npcs, runs = runs, made = madeIn(own) }
+end
+
+--- One gate hauler's run: an import, then an export or a run between the
+--- system's own stations.
+---@param self GalaxyEconomy
+---@param plan GalaxyHaulPlan
+---@param neighbours GalaxyLedger[]
+local function haulRun(self, plan, neighbours)
+    local own = plan.own
+    importRun(own, neighbours, plan.made)
+    if roll(own[1]) < Config.game.freight.exportChance or not inSystemRun(own) then
+        exportRun(own, neighbours)
     end
+    self.stats.runs = self.stats.runs + 1
+end
+
+--- After the runs: every ship's upkeep, and the system's building.
+---@param sys GalaxySystemState
+---@param plan GalaxyHaulPlan
+---@param dt number
+local function shipsAfter(sys, plan, dt)
     local ships = 0
-    for role, n in pairs(npcs) do
+    for role, n in pairs(plan.npcs) do
         if not role:find("^pirate") then ships = ships + n end
     end
-    upkeep(own, ships, dt / 3600)
-    build(sys, own, dt)
+    upkeep(plan.own, ships, dt / 3600)
+    build(sys, plan.own, dt)
+end
+
+--- A system's ships for `dt`: miners, haulers, upkeep and building.
+---@param sys GalaxySystemState
+---@param ledgers GalaxyLedger[]
+---@param neighbours GalaxyLedger[] the stations of the systems one jump away
+---@param dt number
+function GalaxyEconomy:runSystem(sys, ledgers, neighbours, dt)
+    local plan = haulPlan(sys, ledgers, dt)
+    if not plan then return end
+    for _ = 1, plan.runs do haulRun(self, plan, neighbours) end
+    shipsAfter(sys, plan, dt)
 end
 
 --- The stations of each system but the live one, in key order (so a run
@@ -965,52 +1054,134 @@ local function neighboursOf(galaxy)
     return out
 end
 
---- Each frame: every so often, move every system on, and refresh what the
---- market notes say of it.
+-- When this frame's share of a pass (GalaxyEconomy:update) began, and how
+-- long that share is
+local slice = { started = nil, frameMs = nil }
+
+--- A point a pass stops at till the next frame, when this frame's share
+--- of time is spent (none in the sim: it runs a pass at once).
+---@async
+local function pause()
+    if not slice.started then return end
+    if slice.started:getElapsed() * 1000 >= slice.frameMs then coroutine.yield() end
+end
+
+--- One system's step: each station moves on, then the system's ships run,
+--- then its market notes are refreshed.
+---@param self GalaxyEconomy
+---@param id integer
+---@param systems table<integer, GalaxyLedger[]>
+---@param links table<integer, integer[]>
+---@param keys table<GalaxyLedger, string>
+---@async
+local function stepSystem(self, id, systems, links, keys)
+    local own = systems[id]
+    for _, ledger in ipairs(own) do
+        local dt = catchUp(ledger, self.now)
+        if dt > 0 then
+            local order = {}
+            for _, line in ipairs(ledger.recipes) do
+                pause()
+                order[#order + 1] = scoreLine(ledger, line)
+            end
+            for _, item in ipairs(sortLines(order)) do
+                pause()
+                runLine(ledger, item, dt)
+            end
+            runPeople(ledger, dt)
+        end
+    end
+    pause()
+    local now = self.now
+    local sys = self:system(id, now)
+    local span = math.min(now - (sys.at or now), cfg().maxCatchUp)
+    sys.at = now
+    if span > 0 then
+        local neighbours = {}
+        for _, other in ipairs(links[id] or {}) do
+            for _, ledger in ipairs(systems[other] or {}) do
+                if lawful(ledger) then neighbours[#neighbours + 1] = ledger end
+            end
+        end
+        local plan = haulPlan(sys, own, span)
+        if plan then
+            for _ = 1, plan.runs do
+                pause()
+                haulRun(self, plan, neighbours)
+            end
+            pause()
+            shipsAfter(sys, plan, span)
+        end
+    end
+    local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
+    for _, ledger in ipairs(own) do
+        local quotes = {}
+        local n = 0
+        for itemId in pairs(ledger.target) do
+            n = n + 1
+            if n % 16 == 1 then pause() end
+            local bid, ask = self:quote(ledger, itemId)
+            if bid or ask then quotes[itemId] = { bid = bid, ask = ask } end
+        end
+        MarketIntel.stations[keys[ledger]] = {
+            systemId = ledger.systemId,
+            label = ledger.label,
+            at = self.now,
+            quotes = quotes,
+        }
+    end
+end
+
+--- Each frame: every `interval` seconds a pass starts that moves every
+--- system on and refreshes what the market notes say of it. The pass runs
+--- as a coroutine that stops (`pause`) between production lines
+--- and hauler runs once the frame has spent `frameMs` milliseconds on it,
+--- and carries on next frame, so it never costs a frame much. Without
+--- `frameMs` (the economy sim) a pass is done at once. A pass is dropped
+--- when the ledgers change under it (a jump, a load); the next starts at
+--- once, and the systems it had done have nothing to catch up.
 ---@param dt number
 ---@param now number the game clock
 ---@param currentSystemId integer the system that is live (its stations have no ledger)
 ---@param galaxy table|nil the galaxy, for the gates between systems
-function GalaxyEconomy:update(dt, now, currentSystemId, galaxy)
+---@param frameMs number|nil milliseconds a frame may spend
+function GalaxyEconomy:update(dt, now, currentSystemId, galaxy, frameMs)
     self.timer = self.timer - dt
-    if self.timer > 0 then return end
-    self.timer = cfg().interval
-    local MarketIntel = require("Modules.Economy.Managers.MarketIntel")
-    local systems = self:bySystem(currentSystemId)
-    local links = neighboursOf(galaxy)
-    local ids = {}
-    for id in pairs(systems) do ids[#ids + 1] = id end
-    table.sort(ids)
-    for _, id in ipairs(ids) do
-        local sys = self:system(id, now)
-        local span = math.min(now - (sys.at or now), cfg().maxCatchUp)
-        sys.at = now
-        for _, ledger in ipairs(systems[id]) do self:advance(ledger, now) end
-        if span > 0 then
-            local neighbours = {}
-            for _, other in ipairs(links[id] or {}) do
-                for _, ledger in ipairs(systems[other] or {}) do
-                    if lawful(ledger) then neighbours[#neighbours + 1] = ledger end
-                end
-            end
-            self:runSystem(sys, systems[id], neighbours, span)
-        end
+    self.now = now
+    local pass = self.pass
+    if pass and (pass.epoch ~= self.epoch or pass.currentSystemId ~= currentSystemId) then
+        pass = nil
+        self.timer = 0
     end
-    for key, ledger in pairs(self.stations) do
-        if ledger.systemId ~= currentSystemId then
-            local quotes = {}
-            for itemId in pairs(ledger.target) do
-                local bid, ask = self:quote(ledger, itemId)
-                if bid or ask then quotes[itemId] = { bid = bid, ask = ask } end
-            end
-            MarketIntel.stations[key] = {
-                systemId = ledger.systemId,
-                label = ledger.label,
-                at = now,
-                quotes = quotes,
-            }
-        end
+    if not pass then
+        if self.timer > 0 then return end
+        self.timer = cfg().interval
+        local systems = self:bySystem(currentSystemId)
+        local links = neighboursOf(galaxy)
+        local keys = {}
+        for key, ledger in pairs(self.stations) do keys[ledger] = key end
+        local ids = {}
+        for id in pairs(systems) do ids[#ids + 1] = id end
+        table.sort(ids)
+        if #ids == 0 then return end
+        pass = {
+            ---@async
+            thread = coroutine.create(function()
+                for _, id in ipairs(ids) do stepSystem(self, id, systems, links, keys) end
+            end),
+            epoch = self.epoch,
+            currentSystemId = currentSystemId,
+        }
     end
+    local clock = frameMs and rawget(_G, "TimeStamp")
+    slice.started, slice.frameMs = clock and clock.Now() or nil, frameMs
+    local ok, err = coroutine.resume(pass.thread)
+    slice.started = nil
+    if not ok then
+        self.pass = nil
+        error(debug.traceback(pass.thread, tostring(err)), 0)
+    end
+    self.pass = coroutine.status(pass.thread) ~= "dead" and pass or nil
 end
 
 --- For a save.
@@ -1025,6 +1196,8 @@ function GalaxyEconomy:restoreState(state)
     self.stations = state.stations or {}
     self.systems = state.systems or {}
     self.timer = 0
+    self.epoch = self.epoch + 1
+    self.pass = nil
 end
 
 return GalaxyEconomy

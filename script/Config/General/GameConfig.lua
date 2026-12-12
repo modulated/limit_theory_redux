@@ -542,6 +542,8 @@ Config.game = {
         maxRunsPerSystem = 40,
         -- A system never visited has 1..this many provisional stations
         provisionalStations = 3,
+        -- Milliseconds a frame may spend on a pass (it is spread over frames)
+        frameBudget    = 0.5,
     },
 
     -- Market events (Modules/Economy/Managers/MarketEvents.lua): every so
