@@ -10,6 +10,7 @@ local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
 local LootSystem = require("Modules.Economy.Systems.LootSystem")
 local Sfx = require("Shared.Audio.Sfx")
 local ShipVoice = require("Shared.Audio.ShipVoice")
+local DebrisImpact = require("Shared.Helpers.DebrisImpact")
 
 --- Salvage Sites: hidden points of interest (ship wrecks, derelict vessels,
 --- abandoned stations) scattered across each star system.
@@ -834,12 +835,87 @@ function SalvageSites:update(game, dt)
     local c = cfg()
     local scan = game:fitStat("scanRange", 1)
 
-    -- Slow tumble for streamed hulks (cheap visual life)
+    -- Pushable wreck debris physics (upstream #694): ships physically bump and
+    -- spin salvage hulks, with kinetic impact sparks and shield/hull damage at speed.
+    local DEBRIS_IMPACT_CFG = { density = 4200, damagePerMJ = 0.015, maxDamage = 45 }
+    local DEBRIS_SPARK = { color = { 1.0, 0.72, 0.35 }, intensity = 4.0, radius = 0.14, duration = 0.22 }
+    local shipEntity = game.playerShip
+    local shipRbCmp = shipEntity and shipEntity:isValid() and shipEntity:get(PhysicsComponents.RigidBody)
+    local shipRb = shipRbCmp and shipRbCmp:getRigidBody()
+    local shipRadius = shipRb and math.max(shipRb:getBoundingRadius() or 0.02, 0.015) or 0.02
+    local shipVel = shipRb and shipRb.getVelocity and shipRb:getVelocity() or Vec3f()
+    local drag = math.exp(-0.55 * math.max(dt, 0))
+    local spinDrag = math.exp(-0.40 * math.max(dt, 0))
+
     for _, site in ipairs(self.sites) do
         if site.streamed then
             for _, h in ipairs(site.hulks) do
-                if h.body then
-                    h.tumbleAngle = h.tumbleAngle + h.tumbleSpeed * dt
+                if h.body and h.charges > 0 then
+                    -- Integrate pushed drift & spin decay
+                    local vx, vy, vz = h.vx or 0, h.vy or 0, h.vz or 0
+                    if vx * vx + vy * vy + vz * vz > 1e-10 then
+                        h.pos.x = h.pos.x + vx * dt
+                        h.pos.y = h.pos.y + vy * dt
+                        h.pos.z = h.pos.z + vz * dt
+                        h.vx, h.vy, h.vz = vx * drag, vy * drag, vz * drag
+                        h.body:setPos(Position(h.pos.x, h.pos.y, h.pos.z))
+                    end
+                    if h.hitCooldown and h.hitCooldown > 0 then
+                        h.hitCooldown = math.max(0, h.hitCooldown - dt)
+                    end
+                    local spinBoost = h.spinBoost or 0
+                    if spinBoost > 1e-4 then
+                        h.spinBoost = spinBoost * spinDrag
+                    else
+                        h.spinBoost = 0
+                    end
+
+                    -- Check ship-hulk contact (player ship)
+                    if shipRb and not game.docked and not game.jump then
+                        local hulkRadius = (h.scale or 0.04) * 1.15
+                        local dx = h.pos.x - shipPos.x
+                        local dy = h.pos.y - shipPos.y
+                        local dz = h.pos.z - shipPos.z
+                        local distSq = dx * dx + dy * dy + dz * dz
+                        local minDist = shipRadius + hulkRadius
+                        if distSq < minDist * minDist and distSq > 1e-10 then
+                            local dist = math.sqrt(distSq)
+                            local nx, ny, nz = dx / dist, dy / dist, dz / dist
+                            local overlap = minDist - dist
+                            -- Push hulk clear of ship hull
+                            h.pos.x = h.pos.x + nx * overlap
+                            h.pos.y = h.pos.y + ny * overlap
+                            h.pos.z = h.pos.z + nz * overlap
+                            h.body:setPos(Position(h.pos.x, h.pos.y, h.pos.z))
+
+                            -- Relative closing speed along impact normal
+                            local relVx = shipVel.x - (h.vx or 0)
+                            local relVy = shipVel.y - (h.vy or 0)
+                            local relVz = shipVel.z - (h.vz or 0)
+                            local closing = relVx * nx + relVy * ny + relVz * nz
+                            if closing > 0 then
+                                local push = math.max(closing * 1.25, 0.025)
+                                h.vx = (h.vx or 0) + nx * push
+                                h.vy = (h.vy or 0) + ny * push
+                                h.vz = (h.vz or 0) + nz * push
+                                h.spinBoost = math.min(2.8, (h.spinBoost or 0) + closing * 4.0 + 0.35)
+                                if (h.hitCooldown or 0) <= 0 and closing > 0.04 then
+                                    h.hitCooldown = 0.45
+                                    local speedMps = closing * 1000.0
+                                    local radiusM = hulkRadius * 1000.0
+                                    local dmg = DebrisImpact.damage(DEBRIS_IMPACT_CFG, radiusM, speedMps)
+                                    local contactPos = Position(
+                                        shipPos.x + nx * shipRadius,
+                                        shipPos.y + ny * shipRadius,
+                                        shipPos.z + nz * shipRadius)
+                                    DebrisImpact.strike(shipEntity, dmg, contactPos, DEBRIS_SPARK)
+                                end
+                            end
+                        end
+                    end
+
+                    -- Tumble rotation
+                    h.tumbleAngle = h.tumbleAngle + (h.tumbleSpeed + (h.spinBoost or 0)) * dt
                     local ax, ay, az = h.tumbleAxis.x, h.tumbleAxis.y, h.tumbleAxis.z
                     local l = math.sqrt(ax * ax + ay * ay + az * az)
                     if l > 1e-5 then

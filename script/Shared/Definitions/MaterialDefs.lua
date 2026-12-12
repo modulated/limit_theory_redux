@@ -172,3 +172,28 @@ MaterialType {
         end
     end,
 }
+
+---@class Materials
+---@field StarCorona MaterialType
+-- Analytical star corona, pulsar beams, flares, wind nebula, and protostar disc
+-- drawn additively on an inward-facing shell (`starcorona.glsl`).
+MaterialType {
+    name     = "StarCorona",
+    shader   = { "wvp", "material/starcorona" },
+    state    = { blend = BlendMode.Additive, cull = CullFace.Front, depthWrite = false },
+    defaults = {
+        color    = Vec3f(1.0, 0.85, 0.6),
+        activity = 0.7,
+        halo     = 4.0,
+        seed     = 0.0,
+        beams    = 0.0,
+        spin     = 0.0,
+        tilt     = 0.0,
+        flares   = 0.0,
+        wind     = 0.0,
+        disc     = 0.0,
+    },
+    perDraw  = function(_entity, user)
+        user[0].x = Engine:getTime()
+    end,
+}

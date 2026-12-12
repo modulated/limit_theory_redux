@@ -92,11 +92,70 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     -- Animated star material with sun texture
     local material = Materials.Star:instance()
 
+    -- Analytical corona shell (plus rare pulsar beams / magnetar flares / wind nebula / dust disc)
+    local seedCmp = entity:get(CoreComponents.Seed)
+    local starSeed = seedCmp and seedCmp:getSeed() or 1
+    local rng = RNG.Create(starSeed + 709)
+    local typeCmp = entity:get(CoreComponents.Type)
+    local starType = typeCmp and typeCmp:getSubtype() or "MainSequence"
+
+    local coronaColor = Vec3f(1.0, 0.85, 0.6)
+    local activity, halo = 0.72, 4.0
+    local beams, spin, tilt, flares, wind, disc = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    if starType == "RedGiant" then
+        coronaColor = Vec3f(1.0, 0.35, 0.12)
+        activity, halo = 0.85, 4.5
+        flares = 0.25
+    elseif starType == "WhiteDwarf" then
+        coronaColor = Vec3f(0.8, 0.88, 1.0)
+        activity, halo = 0.55, 6.0
+        -- Rare white-dwarf pulsar / magnetar visual variation
+        local roll = rng:getUniform()
+        if roll < 0.35 then
+            beams = 0.85
+            spin = 0.18 + rng:getUniform() * 0.25
+            tilt = 0.45 + rng:getUniform() * 0.35
+            flares = 0.45
+        elseif roll < 0.60 then
+            wind = 0.65
+            halo = 5.5
+        end
+    else
+        local roll = rng:getUniform()
+        if roll < 0.10 then
+            -- Protostar dust disc
+            disc = 0.75
+            halo = 5.5
+        elseif roll < 0.18 then
+            -- Active flare star
+            flares = 0.55
+            activity = 0.90
+        end
+    end
+
+    local coronaMesh = Primitive.IcoSphere(3, halo)
+    local coronaMat = Materials.StarCorona:instance()
+    coronaMat:set("color", coronaColor)
+    coronaMat:set("activity", activity)
+    coronaMat:set("halo", halo)
+    coronaMat:set("seed", rng:getUniform())
+    coronaMat:set("beams", beams)
+    coronaMat:set("spin", spin)
+    coronaMat:set("tilt", tilt)
+    coronaMat:set("flares", flares)
+    coronaMat:set("wind", wind)
+    coronaMat:set("disc", disc)
+
+    local meshes = {
+        { mesh = mesh, material = material },
+        { mesh = coronaMesh, material = coronaMat },
+    }
+
     local renderCmp = entity:get(RenderComp)
     if renderCmp then
-        renderCmp:setMeshes({ { mesh = mesh, material = material } })
+        renderCmp:setMeshes(meshes)
     else
-        entity:add(RenderComp({ { mesh = mesh, material = material } }))
+        entity:add(RenderComp(meshes))
     end
 
     -- Create kinematic rigid body for raycasting/interaction
