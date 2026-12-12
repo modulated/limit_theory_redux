@@ -102,12 +102,15 @@ function Freight.budget(rng)
 end
 
 --- An import run: the station that most needs what the system cannot make,
---- and the goods for it; nil when no station is short.
+--- and the goods for it; nil when no station is short. The ores of the
+--- system's own belts are the miners' to bring, never imported.
 ---@param stations StationEntity[]
 ---@param rng RNG
+---@param localOres table<integer, boolean>|nil the ores of the system's belts
 ---@return StationEntity|nil, CargoOrder[]|nil
-function Freight.importRun(stations, rng)
+function Freight.importRun(stations, rng, localOres)
     local made = Freight.madeIn(stations)
+    for id in pairs(localOres or {}) do made[id] = true end
     local best, bestLines, bestWorth = nil, nil, 0
     for _, station in ipairs(stations) do
         if lawful(station) then

@@ -930,7 +930,7 @@ end
 ---@field own GalaxyLedger[] its lawful stations
 ---@field npcs table<string, integer> its level's ships by role
 ---@field runs integer hauler runs due
----@field made table<integer, boolean> the goods its lines make
+---@field made table<integer, boolean> the goods its lines make, and its belt ores
 
 --- A system's miners for `dt`, and the hauler runs that leaves due; nil
 --- for a system with no lawful station.
@@ -955,7 +955,11 @@ local function haulPlan(sys, ledgers, dt)
     sys.haulAcc = (sys.haulAcc or 0) + haulers * dt / cfg().haulerCycle
     local runs = math.min(math.floor(sys.haulAcc), cfg().maxRunsPerSystem)
     sys.haulAcc = math.min(sys.haulAcc - runs, cfg().maxRunsPerSystem)
-    return { own = own, npcs = npcs, runs = runs, made = madeIn(own) }
+    -- What its lines make, and the ores of its belts (the miners'), are
+    -- never imported
+    local made = madeIn(own)
+    for _, id in ipairs(oresOf(sys, own)) do made[id] = true end
+    return { own = own, npcs = npcs, runs = runs, made = made }
 end
 
 --- One gate hauler's run: an import, then an export or a run between the

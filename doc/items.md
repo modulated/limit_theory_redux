@@ -336,7 +336,7 @@ a ship module can raise it later (`MarketIntel:setRange`).
 | NPC miners | `Jobs/Mining.lua` unloads a full hold into the station it docks at, which becomes an offer |
 | The player | every fill on the book, and scrap sales |
 | Gate haulers | `Managers/Freight.lua`: a trader jumping in brings what the system cannot make and a station is short of, out of the neighbouring system's spare first; one leaving takes a station's surplus to a neighbour with room for it, or on to the markets beyond (which take a limited amount of each good and work through it over hours) |
-| People, ships, builders | `Managers/Demand.lua`: each station's people use water, air, food, power and plastics and grow or leave with supply; NPC ships draw fuel and spares when they dock and wear out fittings; the system now and then expands a station out of a bill of materials |
+| People, ships, builders | `Managers/Demand.lua`: each station's people use water, air, food, power, plastics and metal goods (aluminium, iron, copper, steel) and grow or leave with supply; NPC ships draw fuel and spares when they dock and wear out fittings; the system now and then expands a station out of a bill of materials |
 | Other systems | `Managers/GalaxyEconomy.lua` runs the same economy on plain-data ledgers for every system the player is not in: lines, people, building, and miners and haulers as flows |
 
 **The player's side:** `PlayerCargo` is the ship's hold, kept beside the wallet rather than on the

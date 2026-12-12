@@ -5,9 +5,9 @@ local Economy = require("Modules.Economy.Components")
 --- for. Without it a system makes things nobody takes, its lines stop with
 --- their outputs full, and its miners have nothing to mine for.
 ---
----   population    each station's people use water, air, food, power and
----                 plastics every hour (`population.basket`, a thousand
----                 people's). Supplied, they grow toward the station's
+---   population    each station's people use water, air, food, power,
+---                 plastics and metal goods every hour (`population.basket`,
+---                 a thousand people's). Supplied, they grow toward the station's
 ---                 room for them; short, they leave.
 ---   upkeep        an NPC ship that docks draws its fuel and spares for the
 ---                 hours it has flown since it last did (`upkeep.basket`),

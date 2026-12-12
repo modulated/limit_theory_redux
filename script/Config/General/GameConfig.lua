@@ -500,6 +500,9 @@ Config.game = {
             basket = {
                 { "Water", 6 }, { "Oxygen", 3 }, { "Biomass", 2 }, { "Energy Cell", 10 },
                 { "Polymer Composite", 0.5 },
+                -- Metal goods (tools, fittings, appliances) wear out and
+                -- are replaced: a steady draw on the ores behind them
+                { "Aluminium", 2 }, { "Iron", 1.5 }, { "Copper", 1.5 }, { "Steel", 1.5 },
             },
             room   = 1.1,
             grow   = 0.005,

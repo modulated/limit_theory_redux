@@ -1034,7 +1034,7 @@ function NpcSystem:bringImports(record, gate)
             dockOf[dock.entity] = dock
         end
     end
-    local station, orders = Freight.importRun(stations, self.rng)
+    local station, orders = Freight.importRun(stations, self.rng, self.mining:ores())
     if not station or not orders then return end
     Freight.departFrom(gate.destination and gate.destination.id, orders)
     record.manifest = {}

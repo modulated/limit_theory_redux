@@ -1065,7 +1065,7 @@ end
 ---@class SimSystem
 ---@field index integer
 ---@field ores table[]
----@field oreIds string[]
+---@field oreIds integer[]
 ---@field stations table[]
 ---@field links SimSystem[]
 ---@field exported number worth landed at a neighbour's stations
@@ -1418,7 +1418,9 @@ end
 ---@return boolean left
 local function haulerStep(h, sys)
     if h.phase == "in" then
-        local station, orders = Freight.importRun(sys.stations, rng)
+        local belts = {}
+        for _, id in ipairs(sys.oreIds) do belts[id] = true end
+        local station, orders = Freight.importRun(sys.stations, rng, belts)
         if station and orders then
             shipIn(sys, orders)
             for _, o in ipairs(orders) do StationTradeSystem:deliver(station, o.id, o.units) end
