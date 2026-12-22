@@ -174,7 +174,7 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
 - [ ] The 16F fallback for adapters without `FLOAT32_FILTERABLE`/`FLOAT32_BLENDABLE` has never
       been run.
 - [ ] Effect shaders that write only `outColor` leave other MRT attachments undefined.
-- [ ] Procedural shaders built on `fract(sin(x) * 4137)` (planet ring, moon craters, nebulae)
+- [ ] Procedural shaders built on `fract(sin(x) * 4137)` (planet ring, nebulae)
       change with the compiler's `sin`; replace with an integer hash.
 - [ ] The window renders to an offscreen backbuffer and blits at present: one extra full-screen
       copy per frame.
@@ -228,7 +228,7 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   the giants (GasGiant, IceGiant, HotJupiter, SuperPuff); an
   eyeball's climate is drawn from where its star stands, not baked.
   No compatibility with the old looks.
-- **Runtime shader** (`material/planetbaked.glsl`, to be shared with moons):
+- **Runtime shader** (`material/planetbaked.glsl`, shared with moons):
   - Lighting: albedo plus baked normal, ocean GGX glint from the mask, Lommel–Seeliger blend when
     airless (done), and limb darkening for giants (done).
   - Clouds (done): a two-phase flow-map drift (no smearing; each phase reads a new longitude, so
@@ -251,13 +251,11 @@ Replace the planet and moon looks with one modular, realistic generator. The con
 - **Budgets:** under 1 ms GPU on a mid-range GPU (GTX 1660 class) at 1080p with a planet filling
   the screen at High. Low holds 60 fps on an iGPU. No frame over 4 ms of bake work. Both are
   checked from `CAPTURE gpu_ms`.
-- **Moon colour follows deposits**: the recipe maps a moon's resources to mineral palettes, for
+- **Moon colour follows deposits** (done, `PlanetRecipes.moon`): the recipe maps a moon's resources to mineral palettes, for
   example iron to ochre, copper to teal and ice to pale blue-grey. Lightness differs too, and the
   scanner still labels it.
 
 **Steps**
-- [ ] PG6 Moons: the moon recipe (minerals by deposit, craters, regolith), replacing `gen/moon`
-      and `material/moon.glsl`.
 - [ ] PG7 Performance and quality pass: Low/Med/High, cheap distant path, budgets checked,
       the old shaders and `LOOKS` removed.
 - [ ] PG8 Exotic concepts for review (Carbon, Crystal, Shattered, Living, Hycean, Ecumenopolis),

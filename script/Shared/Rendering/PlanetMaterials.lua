@@ -1,5 +1,5 @@
 --- Parameters of the celestial body materials (`PlanetSurface`, `PlanetAtmosphere`,
---- `PlanetRing`, `MoonSurface`), written once into their `MaterialParams`.
+--- `PlanetRing`), written once into their `MaterialParams`.
 --- The values used to come from the entity's gen component and rigid body
 --- through per-instance shader variables every frame.
 local PlanetMaterials = {}
@@ -71,16 +71,6 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
         pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
         matAtmo:commit()
     end
-end
-
---- A moon.
----@param matMoon MaterialInstance a `MoonSurface` instance
----@param gen { highlandColor: Vec3f|Color, mariaColor: Vec3f|Color } `highlandColor`, `mariaColor` (the moon's gen options)
-function PlanetMaterials.moon(matMoon, gen)
-    local p = matMoon:params()
-    p.highlandColor = gen.highlandColor
-    p.mariaColor = gen.mariaColor
-    matMoon:commit()
 end
 
 ---@type table<MaterialInstance, boolean>

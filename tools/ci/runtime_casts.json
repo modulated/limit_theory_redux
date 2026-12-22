@@ -177,7 +177,7 @@
     "script/Shared/Definitions/HullDefs.lua": 1,
     "script/Shared/Definitions/ItemDefs.lua": 1,
     "script/Shared/Definitions/ItemTiers.lua": 1,
-    "script/Shared/Definitions/MaterialDefs.lua": 6,
+    "script/Shared/Definitions/MaterialDefs.lua": 5,
     "script/Shared/Definitions/ProductionDefs.lua": 4,
     "script/Shared/Definitions/WeaponDefs.lua": 4,
     "script/Shared/GameRules.lua": 2,

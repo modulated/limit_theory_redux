@@ -46,6 +46,7 @@ layout(std140) uniform Params {
   vec3 storm2;
   float turbulence; // how far eddies push the bands' edges about
   vec3 storm3;
+  float stain;     // how strongly minerals colour a cratered world
 };
 
 #include texcube
@@ -116,8 +117,9 @@ vec3 aridAlbedo(vec3 p, float lat, float cont) {
 }
 
 // -- Cratered (archetype 2) ------------------------------------------------------
-// colSand the highlands, colRock the dark basins (maria), colForest a
-// mineral mottle, colTundra fresh ejecta, colSnow polar ice
+// colSand the highlands, colGrass patches of them, colRock the dark basins
+// (maria), colForest a mineral mottle, colShallow the cracks of an icy one
+// (`frozen`), colTundra fresh ejecta, colSnow polar ice
 
 float crateredBasins(vec3 p) {
   return smoothstep(-0.05, 0.25, pgFbm(p * 1.2 * landScale + 3.0, 5) - seaLevel);
@@ -131,8 +133,19 @@ float crateredHeight(vec3 p, out float fresh) {
 }
 
 vec3 crateredAlbedo(vec3 p, float lat, float fresh) {
-  vec3 alb = mix(colSand, colRock, crateredBasins(p));
-  alb = mix(alb, colForest, smoothstep(-0.1, 0.35, pgFbm(p * 4.0 + 17.0, 5)) * 0.6);
+  float basins = crateredBasins(p);
+  vec3 alb = mix(colSand, colGrass, smoothstep(-0.15, 0.3, pgFbm(p * 1.7 + 29.0, 5)) * stain);
+  alb = mix(alb, colRock, basins);
+  // The mineral lies thickest in the basins, and is flung about by impacts
+  alb = mix(alb, colForest, smoothstep(-0.1, 0.35, pgFbm(p * 4.0 + 17.0, 5) + basins * 0.15) * stain);
+  if (frozen > 0.0) {
+    // Long cracks through the ice, stained by what wells up in them
+    vec3 q = p + pgWarp(p * 1.3, 3) * 0.35;
+    float wide = smoothstep(0.018, 0.005, abs(pgNoise(q * 2.3))) * smoothstep(-0.25, 0.1, pgNoise(q * 1.9 + 8.0));
+    float fine = smoothstep(0.022, 0.007, abs(pgNoise(q * 6.1 + 3.0))) * smoothstep(-0.05, 0.25, pgNoise(q * 2.7 + 5.0));
+    float crack = max(wide, fine * 0.7);
+    alb = mix(alb, colShallow, crack * 0.75 * frozen);
+  }
   alb *= 0.8 + 0.4 * (pgFbm(p * 50.0, 4) * 0.5 + 0.5);
   alb = mix(alb, colTundra, clamp(fresh, 0.0, 1.0) * 0.6);
   return mix(alb, colSnow, pgIceCap(p, lat, iceCap));

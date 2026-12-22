@@ -126,6 +126,31 @@ for _, planetType in ipairs(types) do
     end
 end
 
+-- Moons: every mineral a moon can hold (ores.toml) has colours of its own
+do
+    local f = assert(io.open(repoRoot .. "/res/data/ores.toml", "r"))
+    local src = f:read("*a")
+    f:close()
+    local minerals = 0
+    for _, kind in ipairs({ "moon_icy", "moon_rocky" }) do
+        local block = assert(src:match("%[composition%." .. kind .. "%]%s*ores = %[(.-)\n%]"), kind)
+        for mineral in block:gmatch('item = "([^"]+)"') do
+            minerals = minerals + 1
+            check(PlanetRecipes.hasMoon(mineral), mineral .. " colours the moons that hold it")
+            for seed = 1, 20 do
+                local recipe = PlanetRecipes.moon(mineral, RNG.Create(seed))
+                local bake = recipe.bake --[[@as table<string, number|Vec3f>]]
+                for _, name in ipairs(params) do
+                    check(finite(bake[name]), ("%s moon seed %d sets bake.%s"):format(mineral, seed, name))
+                end
+                check(recipe.bake.frozen == (kind == "moon_icy" and 1 or 0), mineral .. ": only an icy moon is ice")
+            end
+        end
+    end
+    check(minerals >= 4, "the moons' minerals were read from ores.toml")
+    check(PlanetRecipes.moon("Unheard-of", RNG.Create(1)) ~= nil, "an unknown mineral is still a moon")
+end
+
 check(PlanetRecipes.make(nil, RNG.Create(1)) == nil, "no type, no recipe")
 check(not PlanetRecipes.has("NotAType"), "an unknown type has no recipe")
 

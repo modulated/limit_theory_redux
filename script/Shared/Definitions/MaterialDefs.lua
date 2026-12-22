@@ -206,7 +206,8 @@ MaterialType {
     ---@param entity Entity
     ---@param user DrawUserBuffer
     perDraw  = function(entity, user)
-        user[0].x = entity:get(CelestialComponents.Simulation.CloudMotion):getTime()
+        local motion = entity:get(CelestialComponents.Simulation.CloudMotion) -- a moon has none
+        user[0].x = motion and motion:getTime() or 0
         local Eclipses = eclipses()
         Eclipses.fill(entity, user, 1)
         Eclipses.fillRing(entity, user, 4)
@@ -299,24 +300,6 @@ MaterialType {
         local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
         local t, fill, fade, pulse = ResourceZones.gasVisualParams(entity)
         user[0].x, user[0].y, user[0].z, user[0].w = t, fill, fade, pulse
-    end,
-}
-
----@class Materials
----@field MoonSurface MaterialType
--- Per instance: highlandColor and mariaColor.
-MaterialType {
-    name     = "MoonSurface",
-    shader   = { "wvp", "material/moon" },
-    state    = { blend = BlendMode.Disabled },
-    defaults = { heightMult = 0.03, enableAtmosphere = 0.0 },
-    textures = {
-        surface = { sampler = Samplers.LinearMipClamp }, -- set per moon
-    },
-    -- drawUser[1..3]: its planet and sibling moons that can shadow it (Eclipses)
-    perDraw  = function(entity, user)
-        ---@cast entity Entity
-        eclipses().fill(entity, user, 1)
     end,
 }
 

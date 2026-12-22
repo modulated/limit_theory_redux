@@ -35,6 +35,7 @@ PlanetRecipes.Archetype = {
 ---@field storm1 Vec3f a giant's storm: the direction of its centre times its radius (0 none)
 ---@field storm2 Vec3f
 ---@field storm3 Vec3f
+---@field stain number how strongly minerals colour a cratered world (0 .. 1)
 ---@field colDeep Vec3f
 ---@field colShallow Vec3f
 ---@field colSand Vec3f
@@ -104,7 +105,7 @@ local function base()
             archetype  = PlanetRecipes.Archetype.Terrestrial,
             seaLevel   = 0, landScale = 1, mountains = 1, moisture = 0,
             iceCap     = 1, cities = 0, cloudCover = 0, relief = 0.035,
-            frozen     = 0, craters = 0, melt = 0, bands = 0, turbulence = 0,
+            frozen     = 0, craters = 0, melt = 0, bands = 0, turbulence = 0, stain = 0,
             storm1     = Vec3f(0, 0, 0), storm2 = Vec3f(0, 0, 0), storm3 = Vec3f(0, 0, 0),
             colDeep    = Vec3f(0.006, 0.018, 0.040),
             colShallow = Vec3f(0.018, 0.055, 0.075),
@@ -242,6 +243,8 @@ byType[PT.Barren] = function(rng)
     b.colSand   = vary(rng, Vec3f(0.105 * g, 0.098 * g, 0.09 * g), 0.06)
     b.colRock   = vary(rng, Vec3f(0.045 * g, 0.044 * g, 0.042 * g), 0.06)
     b.colForest = vary(rng, Vec3f(0.085, 0.072, 0.06), 0.10)
+    b.colGrass  = b.colSand
+    b.stain     = 0.6
     b.colTundra = Vec3f(0.22, 0.22, 0.21)
     l.airDensity, l.haze = 0, 0
     l.roughness = 0.95
@@ -264,6 +267,8 @@ byType[PT.Iron] = function(rng)
     b.colSand   = vary(rng, Vec3f(0.095, 0.092, 0.088), 0.05)
     b.colRock   = vary(rng, Vec3f(0.040, 0.038, 0.037), 0.05)
     b.colForest = vary(rng, Vec3f(0.10, 0.040, 0.016), 0.10)
+    b.colGrass  = b.colSand
+    b.stain     = 0.6
     b.colTundra = Vec3f(0.22, 0.22, 0.23)
     l.airDensity, l.haze = 0, 0
     l.roughness = 0.5
@@ -545,6 +550,83 @@ end
 function PlanetRecipes.make(planetType, rng)
     local fn = planetType and byType[planetType]
     return fn and fn(rng) or nil
+end
+
+--- How a mineral colours the moon that holds it.
+---@class (exact) MoonPalette
+---@field high Vec3f the highlands
+---@field patch Vec3f patches of them
+---@field basin Vec3f the dark basins
+---@field stain Vec3f the mineral itself
+---@field crack Vec3f|nil an icy moon's cracks (nil: rock)
+
+--- By the name of the ore (ores.toml, [composition.moon_icy] and
+--- [composition.moon_rocky]). They differ in brightness and pattern as well
+--- as hue, so they can be told apart without telling the hues.
+---@type table<string, MoonPalette>
+local moonPalettes = {
+    -- Titanium: the Moon's own colours, stronger: steel-blue seas, warm highlands
+    ["Titanite"] = {
+        high = Vec3f(0.118, 0.103, 0.088), patch = Vec3f(0.140, 0.098, 0.066),
+        basin = Vec3f(0.033, 0.043, 0.062), stain = Vec3f(0.050, 0.070, 0.102),
+    },
+    -- Rare earths: rose and violet over grey
+    ["Neodymite"] = {
+        high = Vec3f(0.112, 0.098, 0.106), patch = Vec3f(0.140, 0.096, 0.086),
+        basin = Vec3f(0.050, 0.036, 0.058), stain = Vec3f(0.124, 0.068, 0.118),
+    },
+    -- Deep-frozen ices: bright, teal in the hollows, dark cracks
+    ["Cryonite"] = {
+        high = Vec3f(0.165, 0.190, 0.198), patch = Vec3f(0.205, 0.215, 0.215),
+        basin = Vec3f(0.070, 0.120, 0.135), stain = Vec3f(0.085, 0.155, 0.160), crack = Vec3f(0.035, 0.070, 0.085),
+    },
+    -- Dust that has soaked up the star's wind for ages: gold over pale ice
+    ["Helium-3"] = {
+        high = Vec3f(0.180, 0.172, 0.150), patch = Vec3f(0.165, 0.168, 0.170),
+        basin = Vec3f(0.110, 0.084, 0.050), stain = Vec3f(0.190, 0.142, 0.068), crack = Vec3f(0.085, 0.058, 0.036),
+    },
+}
+
+--- The recipe of a moon, coloured by the mineral it holds: airless, cratered,
+--- dark basins stained with the mineral; an icy one smoother and cracked.
+---@param mineral string|nil the ore's name; one without colours of its own: plain grey rock
+---@param rng RNG
+---@return PlanetRecipe
+function PlanetRecipes.moon(mineral, rng)
+    local palette = mineral and moonPalettes[mineral]
+    if not palette then return byType[PT.Barren](rng) end
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Cratered
+    b.seaLevel  = range(rng, -0.05, 0.12)
+    b.landScale = range(rng, 0.8, 1.5)
+    b.mountains = range(rng, 0.6, 1.2)
+    b.craters   = range(rng, 0.55, 0.9)
+    b.relief    = 0.12
+    b.stain     = range(rng, 0.6, 0.85)
+    b.colSand   = vary(rng, palette.high, 0.06)
+    b.colGrass  = vary(rng, palette.patch, 0.06)
+    b.colRock   = vary(rng, palette.basin, 0.08)
+    b.colForest = vary(rng, palette.stain, 0.08)
+    b.colTundra = Vec3f(0.22, 0.22, 0.215)
+    if palette.crack then
+        -- Ice flows: fewer craters last, and it cracks
+        b.frozen     = 1
+        b.craters    = range(rng, 0.2, 0.45)
+        b.mountains  = range(rng, 0.3, 0.7)
+        b.colShallow = palette.crack
+        b.colTundra  = Vec3f(0.29, 0.30, 0.31)
+    end
+    l.airDensity, l.haze = 0, 0
+    l.roughness = palette.crack and 0.7 or 0.95
+    return r
+end
+
+--- Whether a mineral has colours of its own for the moons that hold it.
+---@param mineral string
+---@return boolean
+function PlanetRecipes.hasMoon(mineral)
+    return moonPalettes[mineral] ~= nil
 end
 
 --- Whether a planet type has a recipe.

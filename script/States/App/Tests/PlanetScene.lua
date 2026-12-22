@@ -8,6 +8,8 @@
 local Application         = require('States.Application')
 
 local PlanetMaterials = require("Shared.Rendering.PlanetMaterials")
+local PlanetRecipes = require("Shared.Rendering.PlanetRecipes")
+local PlanetBake = require("Shared.Rendering.PlanetBake")
 local Skybox = require("Shared.Generation.Skybox")
 ---@class PlanetSceneMoon
 ---@field entity Entity
@@ -335,70 +337,13 @@ function PlanetScene:createMoons(seed, numMoons)
 
         -- Moon
         local mesh = Primitive.IcoSphere(5)
-        local meshAtmo = Primitive.IcoSphere(5, 1.5)
-        meshAtmo:computeNormals()
-        meshAtmo:invert()
-
-        local bodies = {
-            { highland = Vec3f(0.72, 0.72, 0.72), maria = Vec3f(0.25, 0.25, 0.25) }, -- Moon
-            { highland = Vec3f(0.74, 0.72, 0.68), maria = Vec3f(0.28, 0.27, 0.24) }, -- Mercury
-            { highland = Vec3f(0.76, 0.74, 0.70), maria = Vec3f(0.30, 0.28, 0.25) }  -- Ceres
-        }
-
-        local body = moonRNG:choose(bodies)
-
-        -- Slight randomization
-        ---@param color Vec3f
-        ---@param rng RNG
-        ---@param amount number
-        ---@return Vec3f
-        local function perturbColor(color, rng, amount)
-            return Vec3f(
-                Math.Clamp(color.x + rng:getUniformRange(-amount, amount), 0, 1),
-                Math.Clamp(color.y + rng:getUniformRange(-amount, amount), 0, 1),
-                Math.Clamp(color.z + rng:getUniformRange(-amount, amount), 0, 1)
-            )
-        end
-
-        local moonOptions = {
-            craterDensity     = 0.1,
-            craterSharpness   = 0.47,
-            mariaAmount       = 0.45,
-            mountainHeight    = 1.0,
-            mountainScale     = 1.0,
-            proceduralBlend   = 0.85,
-            brightRayStrength = 0.40,
-
-            highlandColor     = perturbColor(body.highland, moonRNG, moonRNG:getUniformRange(0.002, 0.04)),
-            mariaColor        = perturbColor(body.maria, moonRNG, moonRNG:getUniformRange(0.002, 0.06)),
-            heightMult        = 0.045,
-            enableAtmosphere  = false
-        }
-
-        local texSurface = GenUtil.ShaderToTexCube(2048, TexFormat.RGBA16F, 'gen/moon', {
-            seed              = moonRNG:getUniform(),
-            craterDensity     = moonOptions.craterDensity,
-            craterSharpness   = moonOptions.craterSharpness,
-            mariaAmount       = moonOptions.mariaAmount,
-            mountainHeight    = moonOptions.mountainHeight,
-            mountainScale     = moonOptions.mountainScale,
-            proceduralBlend   = moonOptions.proceduralBlend,
-            rayCraterStrength = moonOptions.rayCraterStrength,
-            brightRayStrength = moonOptions.brightRayStrength,
-        })
-
-        texSurface:genMipmap()
-
-        local matPlanet = Materials.MoonSurface:instance()
-        matPlanet:setTexture("surface", texSurface)
-        PlanetMaterials.moon(matPlanet, moonOptions)
+        local recipe = PlanetRecipes.moon(moonRNG:choose({ "Titanite", "Neodymite", "Cryonite", "Helium-3" }), moonRNG)
+        local matPlanet = Materials.PlanetBaked:instance()
+        PlanetMaterials.baked(matPlanet, nil, PlanetBake.bake(recipe, moonRNG, 1024), recipe.look, 1.03, true)
 
         local moon = MoonEntity(moonSeed, {
             { mesh = mesh, material = matPlanet },
         })
-
-        local moonCmp = CelestialComponents.Gen.Moon(moonOptions)
-        moon:add(moonCmp)
 
         local rbCmp = PhysicsComponents.RigidBody()
         local rb = RigidBody.CreateSphereFromMesh(mesh)

@@ -2,6 +2,7 @@ local Registry            = require("Core.ECS.Registry")
 local PlanetMaterials     = require("Shared.Rendering.PlanetMaterials")
 local PlanetRecipes       = require("Shared.Rendering.PlanetRecipes")
 local PlanetBake          = require("Shared.Rendering.PlanetBake")
+local Items               = require("Shared.Registries.Items")
 local Entity              = require("Core.ECS.Entity")
 local CoreComponents      = require("Modules.Core.Components")
 local PhysicsComponents   = require("Modules.Physics.Components")
@@ -474,59 +475,13 @@ function SolarSystemVisualizer:_materializeMoon(entity, physicsWorld)
 
     local mesh = Primitive.IcoSphere(4)
 
-    -- Moon color palette
-    local bodies = {
-        { highland = Vec3f(0.72, 0.72, 0.72), maria = Vec3f(0.25, 0.25, 0.25) },
-        { highland = Vec3f(0.74, 0.72, 0.68), maria = Vec3f(0.28, 0.27, 0.24) },
-        { highland = Vec3f(0.76, 0.74, 0.70), maria = Vec3f(0.30, 0.28, 0.25) },
-    }
-    local body = moonRNG:choose(bodies)
-
-    ---@param color Vec3f
-    ---@param rng RNG
-    ---@param amount number
-    ---@return Vec3f
-    local function perturbColor(color, rng, amount)
-        return Vec3f(
-            Math.Clamp(color.x + rng:getUniformRange(-amount, amount), 0, 1),
-            Math.Clamp(color.y + rng:getUniformRange(-amount, amount), 0, 1),
-            Math.Clamp(color.z + rng:getUniformRange(-amount, amount), 0, 1)
-        )
-    end
-
-    local moonOptions = {
-        craterDensity     = 0.1,
-        craterSharpness   = 0.47,
-        mariaAmount       = 0.45,
-        mountainHeight    = 1.0,
-        mountainScale     = 1.0,
-        proceduralBlend   = 0.85,
-        brightRayStrength = 0.40,
-        highlandColor     = perturbColor(body.highland, moonRNG, moonRNG:getUniformRange(0.002, 0.04)),
-        mariaColor        = perturbColor(body.maria, moonRNG, moonRNG:getUniformRange(0.002, 0.06)),
-        heightMult        = 0.045,
-        enableAtmosphere  = false,
-    }
-
-    local texRes = Config.game.moonTexRes or 1024
-    local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/moon', {
-        seed              = moonRNG:getUniform(),
-        craterDensity     = moonOptions.craterDensity,
-        craterSharpness   = moonOptions.craterSharpness,
-        mariaAmount       = moonOptions.mariaAmount,
-        mountainHeight    = moonOptions.mountainHeight,
-        mountainScale     = moonOptions.mountainScale,
-        proceduralBlend   = moonOptions.proceduralBlend,
-        brightRayStrength = moonOptions.brightRayStrength,
-    })
-    texSurface:genMipmap()
-
-    -- Add gen component for shader var lookups
-    entity:add(CelestialComponents.Gen.Moon(moonOptions))
-
-    local matMoon = Materials.MoonSurface:instance()
-    matMoon:setTexture("surface", texSurface)
-    PlanetMaterials.moon(matMoon, moonOptions)
+    -- Coloured by the mineral it holds
+    local Moons = require("Modules.CelestialObjects.Managers.Moons")
+    local def = Items:getDefinition((Moons.mineral(entity)))
+    local recipe = PlanetRecipes.moon(def and def.displayName, RNG.Create(seed + 7919))
+    local maps = PlanetBake.bake(recipe, moonRNG, Config.game.moonTexRes or 1024)
+    local matMoon = Materials.PlanetBaked:instance()
+    PlanetMaterials.baked(matMoon, nil, maps, recipe.look, 1.03, true)
 
     local renderCmp = entity:get(RenderComp)
     if renderCmp then
