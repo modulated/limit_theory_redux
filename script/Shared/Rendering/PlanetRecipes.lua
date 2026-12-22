@@ -12,6 +12,7 @@ PlanetRecipes.Archetype = {
     Arid = 1,        -- dust plains, basalt, canyons
     Cratered = 2,    -- airless rock and metal
     Lava = 3,        -- a dark crust split by molten channels
+    Giant = 4,       -- bands and storms, no ground
 }
 
 --- The `Params` of gen/planetbake a recipe sets (the seed's offset and the
@@ -28,7 +29,12 @@ PlanetRecipes.Archetype = {
 ---@field relief number bump strength of the terrain in the normal
 ---@field frozen number 1: the sea is ice (no glint, cracked)
 ---@field craters number crater density (0 none .. 1 saturated)
----@field melt number how much of a lava world's crust is molten
+---@field melt number how much of a lava world's crust is molten (a giant: its heat's glow)
+---@field bands number a giant's bands from equator to pole
+---@field turbulence number how far eddies push the bands' edges about (1 Jupiter-like)
+---@field storm1 Vec3f a giant's storm: the direction of its centre times its radius (0 none)
+---@field storm2 Vec3f
+---@field storm3 Vec3f
 ---@field colDeep Vec3f
 ---@field colShallow Vec3f
 ---@field colSand Vec3f
@@ -53,6 +59,12 @@ PlanetRecipes.Archetype = {
 ---@field haze number Mie haze (dust, smog) in the air (1 Earth-like)
 ---@field eyeball number 1: tidally locked, its climate set by where its star stands
 ---@field eyeHot Vec3f an eyeball world's scorched face (albedo)
+---@field jets number a giant's jet streams from equator to pole (0: not a giant)
+---@field jetSpeed number how fast they run, radians a second
+---@field stormSpeed number how fast its storms turn, radians a second
+---@field storm1 Vec3f its storms, as the bake has them
+---@field storm2 Vec3f
+---@field storm3 Vec3f
 
 ---@class (exact) PlanetRecipe
 ---@field bake PlanetBakeParams
@@ -92,7 +104,8 @@ local function base()
             archetype  = PlanetRecipes.Archetype.Terrestrial,
             seaLevel   = 0, landScale = 1, mountains = 1, moisture = 0,
             iceCap     = 1, cities = 0, cloudCover = 0, relief = 0.035,
-            frozen     = 0, craters = 0, melt = 0,
+            frozen     = 0, craters = 0, melt = 0, bands = 0, turbulence = 0,
+            storm1     = Vec3f(0, 0, 0), storm2 = Vec3f(0, 0, 0), storm3 = Vec3f(0, 0, 0),
             colDeep    = Vec3f(0.006, 0.018, 0.040),
             colShallow = Vec3f(0.018, 0.055, 0.075),
             colSand    = Vec3f(0.27, 0.21, 0.13),
@@ -116,6 +129,8 @@ local function base()
             haze         = 1,
             eyeball      = 0,
             eyeHot       = Vec3f(0.30, 0.17, 0.08),
+            jets         = 0, jetSpeed = 0, stormSpeed = 0,
+            storm1       = Vec3f(0, 0, 0), storm2 = Vec3f(0, 0, 0), storm3 = Vec3f(0, 0, 0),
         },
         clouds = false,
     }
@@ -382,6 +397,143 @@ byType[PT.Eyeball] = function(rng)
     l.eyeHot     = vary(rng, Vec3f(0.19, 0.105, 0.048), 0.10)
     l.atmoTint   = Vec3f(1.1, 1.0, 0.9)
     l.airDensity = range(rng, 0.9, 1.3)
+    return r
+end
+
+--- A storm at a random longitude between two latitudes, in either hemisphere.
+---@param rng RNG
+---@param latMin number sine of the latitude
+---@param latMax number
+---@param radius number across the bands (a fraction of the planet's radius)
+---@return Vec3f
+local function storm(rng, latMin, latMax, radius)
+    local y = range(rng, latMin, latMax) * (rng:getUniform() < 0.5 and -1 or 1)
+    local a = range(rng, 0, 2 * math.pi)
+    local c = math.sqrt(1 - y * y)
+    return Vec3f(c * math.cos(a) * radius, y * radius, c * math.sin(a) * radius)
+end
+
+--- What the giants share: bands on jet streams, storms, no ground, no sea.
+---@param rng RNG
+---@param bands number
+---@param turbulence number
+---@param storms Vec3f[] up to three
+---@return PlanetRecipe
+local function giant(rng, bands, turbulence, storms)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Giant
+    b.relief = 0
+    b.bands, b.turbulence = bands, turbulence
+    b.storm1, b.storm2, b.storm3 = storms[1] or b.storm1, storms[2] or b.storm2, storms[3] or b.storm3
+    l.storm1, l.storm2, l.storm3 = b.storm1, b.storm2, b.storm3
+    l.jets       = bands * 0.5
+    l.jetSpeed   = range(rng, 3e-4, 5e-4)
+    l.stormSpeed = range(rng, 0.004, 0.007)
+    l.cloudSpeed = range(rng, 2e-4, 4e-4)
+    l.airDensity, l.haze = 0.25, 0.4
+    return r
+end
+
+--- The band colours of a gas giant: Jupiter's creams and browns, Saturn's
+--- pale golds, or a rust-dark one. Cream, tan, brown, white, storm, pole.
+---@type Vec3f[][]
+local gasPalettes = {
+    { Vec3f(0.29, 0.23, 0.16), Vec3f(0.21, 0.13, 0.075), Vec3f(0.12, 0.062, 0.034), Vec3f(0.33, 0.30, 0.25),
+      Vec3f(0.24, 0.080, 0.036), Vec3f(0.14, 0.12, 0.105) },
+    { Vec3f(0.31, 0.25, 0.15), Vec3f(0.26, 0.195, 0.11), Vec3f(0.20, 0.14, 0.075), Vec3f(0.34, 0.30, 0.21),
+      Vec3f(0.30, 0.24, 0.16), Vec3f(0.17, 0.15, 0.11) },
+    { Vec3f(0.23, 0.125, 0.065), Vec3f(0.16, 0.070, 0.035), Vec3f(0.075, 0.035, 0.024), Vec3f(0.29, 0.20, 0.13),
+      Vec3f(0.28, 0.18, 0.11), Vec3f(0.10, 0.07, 0.055) },
+}
+
+---@param rng RNG
+---@param b PlanetBakeParams
+---@param p Vec3f[] cream, tan, brown, white, storm, pole
+---@param amount number
+local function bandColors(rng, b, p, amount)
+    b.colSand    = vary(rng, p[1], amount)
+    b.colRock    = vary(rng, p[2], amount)
+    b.colForest  = vary(rng, p[3], amount)
+    b.colGrass   = vary(rng, p[4], amount)
+    b.colShallow = vary(rng, p[5], amount)
+    b.colTundra  = vary(rng, p[6], amount)
+end
+
+--- A gas giant: many bands, their edges rolled into eddies, one great storm
+--- and up to two small ones.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.GasGiant] = function(rng)
+    local storms = { storm(rng, 0.25, 0.42, range(rng, 0.11, 0.17)) }
+    if rng:getUniform() < 0.7 then storms[2] = storm(rng, 0.45, 0.65, range(rng, 0.04, 0.07)) end
+    if rng:getUniform() < 0.5 then storms[3] = storm(rng, 0.10, 0.65, range(rng, 0.03, 0.05)) end
+    local r = giant(rng, range(rng, 6, 9), range(rng, 0.8, 1.4), storms)
+    bandColors(rng, r.bake, gasPalettes[rng:getInt(1, #gasPalettes)], 0.08)
+    r.look.atmoTint = Vec3f(1.6, 1.2, 0.8)
+    return r
+end
+
+--- An ice giant: a few faint bands of blue, smooth, sometimes a dark spot.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.IceGiant] = function(rng)
+    local storms = {}
+    if rng:getUniform() < 0.6 then storms[1] = storm(rng, 0.25, 0.5, range(rng, 0.08, 0.13)) end
+    local r = giant(rng, range(rng, 3, 5), range(rng, 0.3, 0.6), storms)
+    -- From Neptune's deep blue to the pale cyan of Uranus
+    local pale = rng:getUniform()
+    ---@param deep Vec3f
+    ---@param light Vec3f
+    ---@return Vec3f
+    local function between(deep, light)
+        return Vec3f(deep.x + (light.x - deep.x) * pale, deep.y + (light.y - deep.y) * pale,
+                     deep.z + (light.z - deep.z) * pale)
+    end
+    bandColors(rng, r.bake, {
+        between(Vec3f(0.060, 0.135, 0.260), Vec3f(0.155, 0.265, 0.290)),
+        between(Vec3f(0.045, 0.110, 0.235), Vec3f(0.140, 0.250, 0.280)),
+        between(Vec3f(0.032, 0.080, 0.190), Vec3f(0.120, 0.225, 0.260)),
+        between(Vec3f(0.130, 0.210, 0.300), Vec3f(0.190, 0.290, 0.305)),
+        between(Vec3f(0.018, 0.045, 0.110), Vec3f(0.085, 0.170, 0.210)),
+        between(Vec3f(0.050, 0.110, 0.200), Vec3f(0.180, 0.270, 0.280)),
+    }, 0.05)
+    return r
+end
+
+--- A giant hugging its star: bands of dark soot by day, its night side
+--- aglow with its own heat.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.HotJupiter] = function(rng)
+    local r = giant(rng, range(rng, 4, 6), range(rng, 1.2, 1.8), { storm(rng, 0.2, 0.4, range(rng, 0.08, 0.14)) })
+    local b, l = r.bake, r.look
+    bandColors(rng, b, {
+        Vec3f(0.075, 0.038, 0.026), Vec3f(0.045, 0.024, 0.020), Vec3f(0.022, 0.014, 0.014),
+        Vec3f(0.120, 0.060, 0.034), Vec3f(0.110, 0.045, 0.024), Vec3f(0.030, 0.018, 0.017),
+    }, 0.10)
+    b.melt       = 0.8
+    l.glowColor  = Vec3f(1.0, 0.22, 0.05)
+    l.glow       = range(rng, 0.8, 1.2)
+    l.atmoTint   = Vec3f(2.0, 0.9, 0.5)
+    l.jetSpeed   = l.jetSpeed * 1.8
+    return r
+end
+
+--- A super-puff: swollen and light, pale soft bands under a deep haze.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.SuperPuff] = function(rng)
+    local r = giant(rng, range(rng, 2.5, 4), range(rng, 0.3, 0.6), {})
+    -- One pale tint, the bands only a little off it
+    local tints = { Vec3f(0.27, 0.20, 0.20), Vec3f(0.22, 0.205, 0.27), Vec3f(0.26, 0.235, 0.18), Vec3f(0.19, 0.245, 0.23) }
+    local t = tints[rng:getInt(1, #tints)]
+    ---@param k number
+    ---@return Vec3f
+    local function shade(k) return Vec3f(t.x * k, t.y * k, t.z * k) end
+    bandColors(rng, r.bake, { shade(1.05), shade(0.92), shade(0.80), shade(1.15), shade(0.9), shade(0.85) }, 0.04)
+    r.look.airDensity = range(rng, 0.5, 0.8)
+    r.look.haze       = range(rng, 0.8, 1.2)
     return r
 end
 

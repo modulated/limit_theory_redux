@@ -11,7 +11,7 @@
      2 clouds   R the cloud cover
    `archetype` picks the generator: 0 land and sea (terrestrial), 1 arid
    (dust plains, basalt, canyons), 2 cratered (airless rock and metal),
-   3 lava (a dark crust split by molten channels).
+   3 lava (a dark crust split by molten channels), 4 giant (bands and storms).
 ----------------------------------------------------------------------------- */
 
 #group 2
@@ -40,13 +40,19 @@ layout(std140) uniform Params {
   float relief;    // bump strength of the terrain in the normal
   float frozen;    // 1: the sea is ice (no glint, cracked)
   float craters;   // crater density (0 none .. 1 saturated)
-  float melt;      // how much of a lava world's crust is molten
+  float melt;      // how much of a lava world's crust is molten (a giant: its heat's glow)
+  vec3 storm1;     // a giant's storms (planetgen/giant; 0 none)
+  float bands;     // a giant's bands from equator to pole
+  vec3 storm2;
+  float turbulence; // how far eddies push the bands' edges about
+  vec3 storm3;
 };
 
 #include texcube
 #include planetgen/noise
 #include planetgen/terrestrial
 #include planetgen/craters
+#include planetgen/giant
 
 // -- Land and sea (archetype 0) -------------------------------------------------
 
@@ -144,6 +150,45 @@ float lavaMelt(vec3 p, float r) {
   return smoothstep(1.0 - 0.45 * melt, 1.0 - 0.15 * melt, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
 }
 
+// -- Giant (archetype 4) ---------------------------------------------------------
+// colSand, colRock, colForest, colGrass the bands, colShallow the storms,
+// colTundra the poles
+
+// A level for each band, with seeded steps between them
+float giantLevel(float x, float salt) {
+  float i = floor(x);
+  float s = floor(seedOffset.x * 97.0);
+  return mix(pgHash(vec3(i, salt, s)), pgHash(vec3(i + 1.0, salt, s)), smoothstep(0.25, 0.75, x - i));
+}
+
+// The bands at `n`: x the broad ones, y the narrow ones, [0, 1] both
+vec2 giantBands(vec3 n) {
+  // the storms wind the bands about them
+  n = pgStormTurn(n, storm1, 2.5);
+  n = pgStormTurn(n, storm2, 2.5);
+  n = pgStormTurn(n, storm3, 2.5);
+  vec3 p = n + seedOffset;
+  vec3 w = pgWarp(vec3(p.x * 2.0, p.y * 6.0, p.z * 2.0), 4);
+  float eddy = pgFbm(vec3(p.x * 4.0, p.y * 16.0, p.z * 4.0) + w * 2.5, 7);
+  // the narrow curls along the bands' edges
+  float curl = pgFbm(vec3(p.x * 11.0, p.y * 30.0, p.z * 11.0) + w * 5.0, 5);
+  float b = n.y + (w.x * 0.05 + eddy * 0.06 + curl * 0.025) * turbulence;
+  return vec2(giantLevel(b * bands, 1.0), giantLevel(b * bands * 3.1 + 40.0, 2.0) + (eddy + curl) * 0.35);
+}
+
+vec3 giantAlbedo(vec3 n) {
+  vec2 v = giantBands(n);
+  float x = v.x * 0.75 + v.y * 0.25;
+  vec3 alb = mix(colSand, colRock, smoothstep(0.2, 0.5, x));
+  alb = mix(alb, colForest, smoothstep(0.5, 0.75, x));
+  alb = mix(alb, colGrass, smoothstep(0.65, 0.95, v.y) * 0.7);
+  alb = mix(alb, colTundra, smoothstep(0.72, 0.97, abs(n.y) + (v.y - 0.5) * 0.08));
+  float d = min(pgStormDist(n, storm1), min(pgStormDist(n, storm2), pgStormDist(n, storm3)));
+  // a pale collar round each storm, then its own colour, banded as it winds
+  alb = mix(alb, colGrass, smoothstep(1.5, 1.0, d) * 0.35);
+  return mix(alb, colShallow * (0.75 + 0.5 * v.y), smoothstep(1.15, 0.55, d));
+}
+
 // -- All archetypes --------------------------------------------------------------
 
 // Height (about [-0.6, 1]) at the unit direction `n`; `isSea` is 1 where it
@@ -166,6 +211,7 @@ float heightAt(vec3 n, out float isSea) {
     float fr;
     return crateredHeight(p, fr);
   }
+  if (archetype > 3.5) return 0.0;
   float r = lavaRidge(p);
   return r * 0.3 - lavaMelt(p, r) * 0.2 + pgFbm(p * 6.0, 4) * 0.1;
 }
@@ -180,6 +226,7 @@ float glowAt(vec3 n) {
     return terrestrialLights(p, n, abs(n.y), h, cont);
   }
   if (archetype < 2.5) return 0.0;
+  if (archetype > 3.5) return melt > 0.0 ? melt * (0.35 + 0.65 * clamp(giantBands(n).x, 0.0, 1.0)) : 0.0;
   float r = lavaRidge(p);
   return clamp(lavaMelt(p, r) + smoothstep(0.75, 0.92, r) * 0.15, 0.0, 1.0);
 }
@@ -205,6 +252,7 @@ vec3 albedoAt(vec3 n, out float sea) {
     crateredHeight(p, fresh);
     return crateredAlbedo(p, lat, fresh);
   }
+  if (archetype > 3.5) return giantAlbedo(n);
   float r = lavaRidge(p);
   float m = lavaMelt(p, r);
   vec3 alb = mix(colForest, colRock, pgFbm(p * 20.0, 5) * 0.5 + 0.5);

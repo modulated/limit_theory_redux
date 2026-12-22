@@ -61,6 +61,8 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
     p.haze = airless and 0 or look.haze
     p.airSteps = PlanetMaterials.airSteps
     p.eyeball, p.eyeHot = look.eyeball, look.eyeHot
+    p.jets, p.jetSpeed, p.stormSpeed = look.jets, look.jetSpeed, look.stormSpeed
+    p.storm1, p.storm2, p.storm3 = look.storm1, look.storm2, look.storm3
     matPlanet:commit()
 
     if matAtmo then

@@ -4,6 +4,7 @@
 #include draw_block
 #include eclipse
 #include planetgen/air
+#include planetgen/giant
 
 /* -- A baked planet ---------------------------------------------------------------
    Draws a planet from its baked maps (gen/planetbake, PlanetBake.lua):
@@ -35,6 +36,12 @@ layout(std140) uniform MaterialParams {
   float airSteps;    // view samples of the air
   vec3 eyeHot;       // an eyeball world's scorched face (albedo)
   float eyeball;     // 1: tidally locked, its climate set by where its star stands
+  vec3 storm1;       // a giant's storms (planetgen/giant), where the bake painted them
+  float jets;        // a giant's jet streams from equator to pole (0: not a giant)
+  vec3 storm2;
+  float jetSpeed;    // how fast they run, radians a second
+  vec3 storm3;
+  float stormSpeed;  // how fast the storms turn, radians a second
 };
 uniform samplerCube surface;
 uniform samplerCube detail;
@@ -84,6 +91,19 @@ float cloudCover(vec3 p) {
   return saturate(kCloudMean + (cMix - kCloudMean) * k);
 }
 
+// How long one phase of a giant's drift lasts (seconds)
+const float kJetPhase = 240.0;
+
+// Where on the maps the cloud tops now at `p` were `t` seconds ago: each
+// jet carries them its own way, round the storms, which turn
+vec3 giantFlow(vec3 p, float t) {
+  float d = min(pgStormDist(p, storm1), min(pgStormDist(p, storm2), pgStormDist(p, storm3)));
+  p = turnY(p, sin(p.y * jets * PI) * jetSpeed * t * smoothstep(1.2, 2.4, d));
+  p = pgStormTurn(p, storm1, stormSpeed * t);
+  p = pgStormTurn(p, storm2, stormSpeed * t);
+  return pgStormTurn(p, storm3, stormSpeed * t);
+}
+
 void main() {
   vec3 L = starDir;
   vec3 V = normalize(eye - pos);       // toward the eye
@@ -92,8 +112,22 @@ void main() {
   // The star in object space (mWorld is a rotation and a uniform scale)
   vec3 Lo = normalize(transpose(mat3(mWorld)) * L);
 
-  vec4 s = texture(surface, p);
-  vec4 d = texture(detail, p);
+  // A giant's cloud tops drift: like the clouds, in two phases half a period
+  // apart, each jumping back while its weight is nil, so the bands never
+  // wind up
+  bool giant = jets > 0.0;
+  vec4 s, d;
+  if (giant) {
+    vec3 q = turnY(p, time * cloudSpeed);
+    float ta = mod(time, kJetPhase), tb = mod(time + 0.5 * kJetPhase, kJetPhase);
+    float wa = 1.0 - abs(2.0 * ta / kJetPhase - 1.0);
+    vec3 pa = giantFlow(q, ta - 0.5 * kJetPhase), pb = giantFlow(q, tb - 0.5 * kJetPhase);
+    s = mix(texture(surface, pb), texture(surface, pa), wa);
+    d = mix(texture(detail, pb), texture(detail, pa), wa);
+  } else {
+    s = texture(surface, p);
+    d = texture(detail, p);
+  }
   vec3 albedo = s.rgb * s.rgb;
   float sea = s.a;
   // An eyeball world: scorched desert face-on to its star, ice on the far
@@ -108,7 +142,7 @@ void main() {
     albedo = mix(albedo, vec3(0.40, 0.43, 0.46) * (0.8 + 0.5 * lum), ice);
     sea *= (1.0 - hot) * (1.0 - ice);
   }
-  vec3 N = normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
+  vec3 N = giant ? Ng : normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
 
   float NgL = dot(Ng, L);
   // The bumps light only the day side: no lit hills past the terminator
@@ -126,8 +160,11 @@ void main() {
     diffuse = mix(NL, 2.0 * NL / (NL + NV), 0.7);
   }
   vec3 ground = albedo * diffuse * day;
+  // A giant has no surface: toward the limb the light comes from higher,
+  // dimmer cloud
+  if (giant) ground *= mix(0.4, 1.0, sqrt(max(dot(Ng, V), 0.0)));
   float rough = mix(roughness, 0.12, sea);
-  ground += vec3(glint(N, V, L, rough) * NL * day * mix(0.15, 1.0, sea));
+  if (!giant) ground += vec3(glint(N, V, L, rough) * NL * day * mix(0.15, 1.0, sea));
 
   // Clouds: the field drifts east, its shadow where the star's ray meets
   // it a little toward the star
