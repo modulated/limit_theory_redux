@@ -190,6 +190,9 @@ MaterialType {
         cloudTint = Vec3f(0.85, 0.86, 0.88),
         sunLight  = 5.0,
         roughness = 0.85,
+        airDensity = 1.0,
+        haze      = 1.0,
+        airSteps  = 12,
     },
     textures = {
         surface = { sampler = Samplers.LinearMipClamp }, -- set per planet
@@ -210,6 +213,7 @@ MaterialType {
 
 ---@class Materials
 ---@field PlanetAtmosphere MaterialType
+---@field PlanetAir MaterialType
 -- Per instance: atmoScale, atmoTint.
 MaterialType {
     name   = "PlanetAtmosphere",
@@ -217,6 +221,16 @@ MaterialType {
     shader = { "wvp", "material/atmosphere" },
     state  = { blend = BlendMode.Alpha },
     defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0) },
+}
+
+-- The air of a baked planet, against space (PlanetMaterials.baked): the
+-- same scattering as `PlanetBaked` draws over its ground.
+MaterialType {
+    name   = "PlanetAir",
+    timedPass = "Atmosphere",
+    shader = { "wvp", "material/planetair" },
+    state  = { blend = BlendMode.Alpha },
+    defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0), sunLight = 5.0, airDensity = 1.0, haze = 1.0, airSteps = 12 },
 }
 
 ---@class Materials

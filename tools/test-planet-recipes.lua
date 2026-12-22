@@ -75,7 +75,7 @@ for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
 
 local params = bakeParams()
 check(#params >= 10, "the bake's Params were read from the shader")
-local lookFields = { "glowColor", "glow", "nightOnly", "cloudTint", "cloudOpacity", "cloudSpeed",
+local lookFields = { "glowColor", "glow", "nightOnly", "cloudTint", "cloudOpacity", "cloudSpeed", "airDensity", "haze",
                      "atmoTint", "sunLight", "roughness" }
 
 local types = PlanetRecipes.types()

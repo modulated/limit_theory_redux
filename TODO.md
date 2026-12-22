@@ -229,8 +229,10 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   - Clouds: a two-phase flow-map drift (no smearing), with the shadow from one offset sample.
   - Giants: bands drift on two phases by latitude, with up to 3 live storm swirls passed as
     uniforms.
-  - Atmosphere: single scattering with the planet's shadow, Rayleigh/Mie per type, N view samples
-    by quality. The light path uses a shared transmittance LUT (64×16), not a nested loop.
+  - Atmosphere (`include/planetgen/air`, done for baked planets): single scattering with the
+    planet's shadow, Rayleigh/Mie density and haze per type, lit by the same star as the ground;
+    the light path is the analytic Chapman optical depth, not a nested loop. Still to do: the view
+    samples by quality (`PlanetMaterials.airSteps`, 12 now).
 - **Quality (Low / Med / High)** in `UserSettings`. All three settings scale together, and there
   is a cheap path for bodies under ~64 px on screen:
 
@@ -248,8 +250,6 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG2 Atmosphere: scattering with the planet's shadow, transmittance LUT, per-type
-      tint/density, quality sample counts.
 - [ ] PG3 Clouds: cloud cube, flow-map drift, cumulus + cirrus, cyclones, shadows; cover per
       type (Ocean, Toxic deck, Methane haze, Hycean).
 - [ ] PG4 Rocky family: Desert, Barren, Ocean, Icy, Lava, Toxic, Methane, Iron, Eyeball.

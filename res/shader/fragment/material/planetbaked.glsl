@@ -1,9 +1,9 @@
 #include fragment
 #include deferred
 #include math
-#include scattering2
 #include draw_block
 #include eclipse
+#include planetgen/air
 
 /* -- A baked planet ---------------------------------------------------------------
    Draws a planet from its baked maps (gen/planetbake, PlanetBake.lua):
@@ -16,7 +16,6 @@
 // Per-draw values of the group-2 draw block (see MaterialDefs.lua).
 #define origin (mWorld[3].xyz)      // camera-relative position of the planet
 #define rPlanet (drawScale.x)       // the body's scale
-#define rAtmo (rPlanet * atmoScale) // follows the body's scale when it changes
 #define time (drawUser[0].x)        // cloud motion time (seconds)
 
 #group 1
@@ -31,6 +30,9 @@ layout(std140) uniform MaterialParams {
   float sunLight;    // the star's light on the surface
   float roughness;   // of the land (the sea is smooth)
   float glow;        // how bright what glows is
+  float airDensity;  // the air's thickness (1 Earth-like)
+  float haze;        // Mie haze (dust, smog) in the air
+  float airSteps;    // view samples of the air
 };
 uniform samplerCube surface;
 uniform samplerCube detail;
@@ -94,10 +96,11 @@ void main() {
   float dark = mix(1.0, 1.0 - smoothstep(-0.12, 0.08, NgL * light), nightOnly);
   color += glowColor * glow * d.a * d.a * dark * (1.0 - 0.75 * c);
 
-  // The air in front of it, lit by the same star as the ground (the
-  // scattering is worked out for a star of 22)
-  vec4 atmo = atmosphereDefault(-V, eye - origin, rPlanet, rAtmo, atmoTint);
-  color = atmo.xyz * (sunLight / 22.0) + color * (1.0 - atmo.w);
+  // The air in front of it: what it lets through, and what it scatters
+  vec3 transmit;
+  vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
+                         int(airSteps), transmit);
+  color = color * transmit + air * sunLight;
 
   FRAGMENT_CORRECT_DEPTH;
   setAlbedo(color);

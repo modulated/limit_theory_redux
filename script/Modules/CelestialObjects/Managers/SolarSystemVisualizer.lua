@@ -404,14 +404,16 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
         self.planetsMade = self.planetsMade + 1
         if self.planetsMade > 2 then texRes = math.max(256, math.floor(texRes / 2)) end
     end
-    local matAtmo = Materials.PlanetAtmosphere:instance()
     ---@type MaterialInstance
     local matPlanet
+    ---@type MaterialInstance
+    local matAtmo
     -- A type with a recipe is baked (PlanetBake); the rest keep the older look
     local recipe = PlanetRecipes.make(planetType, RNG.Create(seed + 7919))
     if recipe then
         local maps = PlanetBake.bake(recipe, planetRNG, texRes)
         matPlanet = Materials.PlanetBaked:instance()
+        matAtmo = Materials.PlanetAir:instance()
         PlanetMaterials.baked(matPlanet, matAtmo, maps, recipe.look, genOptions.atmoScale)
     else
         local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/planet', {
@@ -421,6 +423,7 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
             coef  = genOptions.surfaceCoef
         })
         matPlanet = Materials.PlanetSurface:instance()
+        matAtmo = Materials.PlanetAtmosphere:instance()
         matPlanet:setTexture("surface", texSurface)
         PlanetMaterials.planet(matPlanet, matAtmo, genOptions)
     end

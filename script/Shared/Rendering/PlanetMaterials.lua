@@ -35,9 +35,12 @@ function PlanetMaterials.planet(matPlanet, matAtmo, gen)
     end
 end
 
+--- View samples of a baked planet's air.
+PlanetMaterials.airSteps = 12
+
 --- A baked planet (PlanetBake.lua) and its atmosphere.
 ---@param matPlanet MaterialInstance a `PlanetBaked` instance
----@param matAtmo MaterialInstance|nil a `PlanetAtmosphere` instance
+---@param matAtmo MaterialInstance|nil a `PlanetAir` instance (nil: airless)
 ---@param maps PlanetMaps
 ---@param look PlanetBakedLook its recipe's
 ---@param atmoScale number atmosphere radius / planet radius
@@ -52,12 +55,13 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale)
     p.cloudOpacity = maps.clouds and look.cloudOpacity or 0
     p.atmoTint, p.atmoScale = look.atmoTint, atmoScale
     p.sunLight, p.roughness = look.sunLight, look.roughness
+    p.airDensity, p.haze, p.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
     matPlanet:commit()
 
     if matAtmo then
         local pa = matAtmo:params()
-        pa.atmoScale = atmoScale
-        pa.atmoTint = look.atmoTint
+        pa.atmoScale, pa.atmoTint, pa.sunLight = atmoScale, look.atmoTint, look.sunLight
+        pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
         matAtmo:commit()
     end
 end

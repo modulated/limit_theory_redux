@@ -43,6 +43,8 @@ PlanetRecipes.Archetype = {
 ---@field atmoTint Vec3f the air's colour ((1, 1, 1) a blue sky)
 ---@field sunLight number the star's light on the surface
 ---@field roughness number of the land (the sea is smooth)
+---@field airDensity number the air's thickness (1 Earth-like)
+---@field haze number Mie haze (dust, smog) in the air (1 Earth-like)
 
 ---@class (exact) PlanetRecipe
 ---@field bake PlanetBakeParams
@@ -102,6 +104,8 @@ byType[Enums.Gen.PlanetTypes.Rocky] = function(rng)
             atmoTint     = Vec3f(1, 1, 1),
             sunLight     = PlanetRecipes.sunLight,
             roughness    = 0.85,
+            airDensity   = rng:getUniformRange(0.8, 1.2),
+            haze         = rng:getUniformRange(0.6, 1.2),
         },
         clouds = true,
     }
