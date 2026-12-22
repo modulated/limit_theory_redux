@@ -18,8 +18,8 @@ local Loaded = {}
 ---@overload fun(name: "Modules.NPC.FactionRanks"): FactionRanks|nil
 ---@overload fun(name: "Modules.Exploration.Managers.ResourceZones"): ResourceZones|nil
 ---@overload fun(name: "Modules.Exploration.Managers.SalvageSites"): SalvageSites|nil
----@param name string
----@return TableVal|nil
+---@param name string one of the modules above: a new one needs its overload
+---@return nil
 function Loaded.get(name)
     return package.loaded[name]
 end
