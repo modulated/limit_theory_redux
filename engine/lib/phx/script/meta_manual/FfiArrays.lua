@@ -12,7 +12,7 @@
 ---@class FfiUint64Array: ffi.cdata*
 ---@field [integer] uint64
 
----@alias FfiInitScalar number|integer|boolean|string|ffi.cdata*
+---@alias FfiInitScalar integer|number|boolean|string|ffi.cdata*
 ---@alias FfiInitArg FfiInitScalar|table<string|integer, FfiInitScalar|table<string|integer, FfiInitScalar>>
 
 ---@class (exact) ffilib
