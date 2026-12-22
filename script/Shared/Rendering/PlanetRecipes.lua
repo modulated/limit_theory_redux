@@ -60,7 +60,9 @@ PlanetRecipes.Archetype = {
 ---@field clouds boolean whether it has a cloud map
 
 --- The star's light on a surface: the albedos are real ones (dark), so the
---- light is brighter than the older look's.
+--- light is brighter than the older look's. At this light an albedo much
+--- over 0.2 clips to white on screen: keep a palette's bright end (snow,
+--- ice, metal) under about 0.5 and its broad areas under 0.2.
 PlanetRecipes.sunLight = 5.0
 
 ---@param rng RNG
@@ -222,10 +224,10 @@ byType[PT.Barren] = function(rng)
     b.craters   = range(rng, 0.6, 0.9)
     b.relief    = 0.05
     local g = range(rng, 0.85, 1.15)
-    b.colSand   = vary(rng, Vec3f(0.14 * g, 0.13 * g, 0.12 * g), 0.06)
-    b.colRock   = vary(rng, Vec3f(0.06 * g, 0.058 * g, 0.055 * g), 0.06)
-    b.colForest = vary(rng, Vec3f(0.11, 0.095, 0.08), 0.10)
-    b.colTundra = Vec3f(0.30, 0.30, 0.29)
+    b.colSand   = vary(rng, Vec3f(0.105 * g, 0.098 * g, 0.09 * g), 0.06)
+    b.colRock   = vary(rng, Vec3f(0.045 * g, 0.044 * g, 0.042 * g), 0.06)
+    b.colForest = vary(rng, Vec3f(0.085, 0.072, 0.06), 0.10)
+    b.colTundra = Vec3f(0.22, 0.22, 0.21)
     l.airDensity, l.haze = 0, 0
     l.roughness = 0.95
     return r
@@ -244,12 +246,12 @@ byType[PT.Iron] = function(rng)
     b.mountains = range(rng, 0.8, 1.4)
     b.craters   = range(rng, 0.3, 0.6)
     b.relief    = 0.05
-    b.colSand   = vary(rng, Vec3f(0.30, 0.29, 0.28), 0.05)
-    b.colRock   = vary(rng, Vec3f(0.16, 0.15, 0.15), 0.05)
-    b.colForest = vary(rng, Vec3f(0.22, 0.12, 0.07), 0.10)
-    b.colTundra = Vec3f(0.45, 0.45, 0.46)
+    b.colSand   = vary(rng, Vec3f(0.14, 0.138, 0.135), 0.05)
+    b.colRock   = vary(rng, Vec3f(0.07, 0.068, 0.068), 0.05)
+    b.colForest = vary(rng, Vec3f(0.11, 0.06, 0.032), 0.10)
+    b.colTundra = Vec3f(0.22, 0.22, 0.23)
     l.airDensity, l.haze = 0, 0
-    l.roughness = 0.35
+    l.roughness = 0.5
     return r
 end
 
