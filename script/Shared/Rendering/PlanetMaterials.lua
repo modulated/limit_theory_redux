@@ -1,42 +1,8 @@
---- Parameters of the celestial body materials (`PlanetSurface`, `PlanetAtmosphere`,
+--- Parameters of the celestial body materials (`PlanetBaked`, `PlanetAir`,
 --- `PlanetRing`), written once into their `MaterialParams`.
 --- The values used to come from the entity's gen component and rigid body
 --- through per-instance shader variables every frame.
 local PlanetMaterials = {}
-
---- A planet and its atmosphere.
----@param matPlanet MaterialInstance a `PlanetSurface` instance
----@param matAtmo MaterialInstance|nil a `PlanetAtmosphere` instance
----@param gen table<string, MaterialParamValue|Color> `color1..4`, `oceanLevel`, `atmoScale` (the planet's gen options)
---- The radii come from the draw's scale (`drawScale`), so they follow the body
---- when it is rescaled after creation (Benchmark scales its planet to Earth size).
----   and, from its type (SolarSystemVisualizer), any of `cloudCover`,
----   `oceanColor`, `seaLevel`, `glowColor`, `style`, `cloudTint`, `highlands`,
----   `glow`, `iceCaps`, `glowMode`, `sparkle`, `sparkleColor`, `prism`, `atmoTint` -- left out, the material's default (the look from
----   before planet types)
-function PlanetMaterials.planet(matPlanet, matAtmo, gen)
-    local p = matPlanet:params()
-    p.color1, p.color2, p.color3, p.color4 = gen.color1, gen.color2, gen.color3, gen.color4
-    p.oceanLevel = gen.oceanLevel
-    p.atmoScale = gen.atmoScale
-    local pt = p --[[@as table<string, MaterialParamValue|Color>]]
-    for _, key in ipairs({ "cloudCover", "oceanColor", "seaLevel", "glowColor", "style",
-                           "cloudTint", "highlands", "glow", "iceCaps", "glowMode", "sparkle",
-                           "sparkleColor", "prism", "atmoTint" }) do
-        if gen[key] ~= nil then pt[key] = gen[key] end
-    end
-    matPlanet:commit()
-
-    if matAtmo then
-        local pa = matAtmo:params()
-        pa.atmoScale = gen.atmoScale
-        if gen.atmoTint then pa.atmoTint = gen.atmoTint end
-        matAtmo:commit()
-    end
-end
-
---- View samples of a baked planet's air.
-PlanetMaterials.airSteps = 12
 
 --- A baked planet (PlanetBake.lua) and its atmosphere.
 ---@param matPlanet MaterialInstance a `PlanetBaked` instance
@@ -55,11 +21,12 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
     p.cloudTint, p.cloudSpeed = look.cloudTint, look.cloudSpeed
     p.cloudOpacity = maps.clouds and look.cloudOpacity or 0
     p.atmoTint, p.atmoScale = look.atmoTint, atmoScale
-    p.sunLight, p.roughness = look.sunLight, look.roughness
+    p.sunLight = look.sunLight
     -- An airless world (no air shell) has no air on its face either
     p.airDensity = airless and 0 or look.airDensity
     p.haze = airless and 0 or look.haze
-    p.airSteps = PlanetMaterials.airSteps
+    p.airSteps = Config.game.planetAirSteps
+    p.motion = Config.game.planetMotion and 1 or 0
     p.eyeball, p.eyeHot = look.eyeball, look.eyeHot
     p.jets, p.jetSpeed, p.stormSpeed = look.jets, look.jetSpeed, look.stormSpeed
     p.storm1, p.storm2, p.storm3 = look.storm1, look.storm2, look.storm3
@@ -68,7 +35,7 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
     if matAtmo then
         local pa = matAtmo:params()
         pa.atmoScale, pa.atmoTint, pa.sunLight = atmoScale, look.atmoTint, look.sunLight
-        pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
+        pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, Config.game.planetAirSteps
         matAtmo:commit()
     end
 end

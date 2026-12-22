@@ -76,7 +76,7 @@ for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
 local params = bakeParams()
 check(#params >= 10, "the bake's Params were read from the shader")
 local lookFields = { "glowColor", "glow", "nightOnly", "cloudTint", "cloudOpacity", "cloudSpeed", "airDensity", "haze",
-                     "atmoTint", "sunLight", "roughness", "eyeball", "eyeHot",
+                     "atmoTint", "atmoScale", "sunLight", "eyeball", "eyeHot",
                      "jets", "jetSpeed", "stormSpeed", "storm1", "storm2", "storm3" }
 
 -- PlanetBake lists the fields it hands the bake one by one: one left out
@@ -91,7 +91,9 @@ do
 end
 
 local types = PlanetRecipes.types()
-check(#types >= 1, "there are recipes")
+for planetType in pairs(validTypes) do
+    check(PlanetRecipes.has(planetType), planetType .. " has a recipe")
+end
 for _, planetType in ipairs(types) do
     check(validTypes[planetType] == true, planetType .. " is a planet type")
     check(PlanetRecipes.has(planetType), planetType .. " has a recipe")

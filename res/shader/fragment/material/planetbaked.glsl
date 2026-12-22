@@ -29,7 +29,6 @@ layout(std140) uniform MaterialParams {
   float nightOnly;   // 1: what glows shows only in the dark (lights), 0 always (lava)
   float cloudSpeed;  // drift of the clouds, radians a second
   float sunLight;    // the star's light on the surface
-  float roughness;   // of the land (the sea is smooth)
   float glow;        // how bright what glows is
   float airDensity;  // the air's thickness (1 Earth-like)
   float haze;        // Mie haze (dust, smog) in the air
@@ -42,6 +41,7 @@ layout(std140) uniform MaterialParams {
   float jetSpeed;    // how fast they run, radians a second
   vec3 storm3;
   float stormSpeed;  // how fast the storms turn, radians a second
+  float motion;      // 1: the weather drifts and casts shadows; 0 (low quality): it only turns
 };
 uniform samplerCube surface;
 uniform samplerCube detail;
@@ -64,6 +64,15 @@ float glint(vec3 N, vec3 V, vec3 L, float rough) {
   return D * F / (4.0 * max(dot(N, V), 0.05));
 }
 
+// The look's grade: richer and brighter colour than the physical albedo
+// alone, as the older looks had (saturation about the luminance, then a gain)
+const float kSaturation = 1.45;
+const float kGain = 1.3;
+vec3 grade(vec3 a) {
+  float y = dot(a, vec3(0.2126, 0.7152, 0.0722));
+  return max(mix(vec3(y), a, kSaturation), 0.0) * kGain;
+}
+
 // How long one drift phase lasts (seconds): the field shears with latitude
 // for this long at most before the other phase has taken over
 const float kCloudPhase = 1800.0;
@@ -79,6 +88,7 @@ float cloudCover(vec3 p) {
   float lat = p.y;
   float shear = cloudSpeed * 0.4 * (1.0 - abs(lat)) - cloudSpeed * 0.2;
   float base = time * cloudSpeed;
+  if (motion < 0.5) return texture(clouds, turnY(p, base)).r;
   float ta = mod(time, kCloudPhase), tb = mod(time + 0.5 * kCloudPhase, kCloudPhase);
   float wa = 1.0 - abs(2.0 * ta / kCloudPhase - 1.0);
   // Each phase's own longitude: a new one every period
@@ -116,8 +126,13 @@ void main() {
   // apart, each jumping back while its weight is nil, so the bands never
   // wind up
   bool giant = jets > 0.0;
+  bool far = pgFar(rPlanet, length(eye - origin));
   vec4 s, d;
-  if (giant) {
+  if (giant && motion < 0.5) {
+    vec3 q = turnY(p, time * cloudSpeed);
+    s = texture(surface, q);
+    d = texture(detail, q);
+  } else if (giant) {
     vec3 q = turnY(p, time * cloudSpeed);
     float ta = mod(time, kJetPhase), tb = mod(time + 0.5 * kJetPhase, kJetPhase);
     float wa = 1.0 - abs(2.0 * ta / kJetPhase - 1.0);
@@ -128,7 +143,7 @@ void main() {
     s = texture(surface, p);
     d = texture(detail, p);
   }
-  vec3 albedo = s.rgb * s.rgb;
+  vec3 albedo = grade(s.rgb * s.rgb);
   float sea = s.a;
   // An eyeball world: scorched desert face-on to its star, ice on the far
   // side, the baked temperate land and sea in the ring between; the edges
@@ -163,16 +178,18 @@ void main() {
   // A giant has no surface: toward the limb the light comes from higher,
   // dimmer cloud
   if (giant) ground *= mix(0.4, 1.0, sqrt(max(dot(Ng, V), 0.0)));
-  float rough = mix(roughness, 0.12, sea);
-  if (!giant) ground += vec3(glint(N, V, L, rough) * NL * day * mix(0.15, 1.0, sea));
+  // Only water shines, and broadly and faintly: a sharp hot spot reads as plastic
+  if (!giant && sea > 0.0) ground += vec3(glint(N, V, L, 0.42) * NL * day * sea * 0.25);
 
   // Clouds: the field drifts east, its shadow where the star's ray meets
   // it a little toward the star
   float c = 0.0;
   if (cloudOpacity > 0.0) {
     c = cloudCover(p) * cloudOpacity;
-    float shade = cloudCover(normalize(p + Lo * 0.012)) * cloudOpacity;
-    ground *= 1.0 - 0.65 * shade * day;
+    if (motion > 0.5 && !far) {
+      float shade = cloudCover(normalize(p + Lo * 0.012)) * cloudOpacity;
+      ground *= 1.0 - 0.65 * shade * day;
+    }
   }
   // Lit clouds wrap a little past the terminator (they stand above the ground)
   vec3 cloudLit = cloudTint * saturate((NgL + 0.08) / 1.08);
@@ -186,7 +203,7 @@ void main() {
   if (airDensity + haze > 0.0) {
     vec3 transmit;
     vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
-                           int(airSteps), transmit);
+                           pgAirSteps(airSteps, far), transmit);
     color = color * transmit + air * sunLight;
   }
 

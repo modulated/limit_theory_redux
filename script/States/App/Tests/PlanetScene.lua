@@ -1,8 +1,8 @@
 -- PlanetScene: the planet scene the Benchmark state builds on (a planet of
 -- 100-200 units, a ring for a fifth of the seeds, 1-3 moons, an orbit camera).
 -- It was the PlanetTest state, which is now a shortcut into the game's Planet
--- Showcase scenario; kept as it was so the benchmark's scene, its numbers and
--- its render validation baselines stay the same. Run on its own:
+-- Showcase scenario. Its planet is baked from a recipe, of a type drawn from
+-- the seed. Run on its own:
 -- ./bin/ltr.exe PlanetScene
 
 local Application         = require('States.Application')
@@ -27,6 +27,7 @@ local Skybox = require("Shared.Generation.Skybox")
 ---@field moons PlanetSceneMoon[]|nil
 ---@field planetPos Vec3f
 ---@field seed number
+---@field planetType string
 local PlanetScene          = Subclass("PlanetScene", Application)
 
 local Registry            = require("Core.ECS.Registry")
@@ -36,7 +37,6 @@ local PlanetEntity        = require('Modules.CelestialObjects.Entities.PlanetEnt
 local MoonEntity          = require('Modules.CelestialObjects.Entities.MoonEntity')
 local AsteroidRingEntity  = require('Modules.CelestialObjects.Entities.AsteroidRingEntity')
 local PhysicsComponents   = require("Modules.Physics.Components")
-local CelestialComponents = require("Modules.CelestialObjects.Components")
 local RenderCoreSystem    = require("Modules.Rendering.Systems.RenderCoreSystem")
 local DeltaTimer          = require("Shared.Tools.DeltaTimer")
 local DrawEx              = require("UI.DrawEx")
@@ -46,7 +46,6 @@ local CameraManager       = require("Modules.Cameras.Managers.CameraManager")
 
 ---! still using legacy
 local Primitive           = require("Shared.Gen.Primitive")
-local GenUtil             = require("Core.ECS.Mesh.Util.GenUtil")
 
 function PlanetScene:onInit()
     Window:setPresentMode(PresentMode.NoVsync)
@@ -183,47 +182,23 @@ function PlanetScene:createPlanet(seed)
     meshAtmo:computeNormals()
     meshAtmo:invert()
 
-    ---@param rng RNG
-    ---@return Vec3f
-    local genColor = function(rng)
-        local h = rng:getUniformRange(0, 0.5)
-        local l = Math.Saturate(rng:getUniformRange(0.2, 0.3) + 0.05 * rng:getExp())
-        local s = rng:getUniformRange(0.1, 0.3)
-        local c = Color.FromHSL(h, s, l)
-        return Vec3f(c.r, c.g, c.b)
-    end
+    -- A planet type drawn from the seed (sorted: the same seed, the same type)
+    ---@type string[]
+    local types = {}
+    for _, t in pairs(Enums.Gen.PlanetTypes) do types[#types + 1] = t end
+    table.sort(types)
+    self.planetType = planetRNG:choose(types)
+    local recipe = assert(PlanetRecipes.make(self.planetType, RNG.Create(seed + 7919)))
+    local maps = PlanetBake.bake(recipe, planetRNG, 1024)
 
-    self.genOptions = {
-        surfaceFreq  = 4 + planetRNG:getExp(),
-        surfacePower = 1 + 0.5 * planetRNG:getExp(),
-        surfaceCoef  = (planetRNG:getVec4(0.05, 1.00) ^ Vec4f(2, 2, 2, 2)):normalize(),
-        color1       = genColor(planetRNG),
-        color2       = genColor(planetRNG),
-        color3       = genColor(planetRNG),
-        color4       = genColor(planetRNG),
-        oceanLevel   = planetRNG:getUniform() ^ 1.5,
-        cloudLevel   = planetRNG:getUniformRange(-0.2, 0.15),
-        atmoScale    = 1.1,
-    }
-
-    local texSurface = GenUtil.ShaderToTexCube(2048, TexFormat.RGBA16F, 'gen/planet', {
-        seed = planetRNG:getUniform(),
-        freq = self.genOptions.surfaceFreq,
-        power = self.genOptions.surfacePower,
-        coef = self.genOptions.surfaceCoef
-    })
-
-    self.matPlanet = Materials.PlanetSurface:instance()
-    self.matAtmo = Materials.PlanetAtmosphere:instance()
+    self.matPlanet = Materials.PlanetBaked:instance()
+    self.matAtmo = Materials.PlanetAir:instance()
+    PlanetMaterials.baked(self.matPlanet, self.matAtmo, maps, recipe.look, recipe.look.atmoScale, false)
 
     self.planet = PlanetEntity(seed, {
         { mesh = mesh,     material = self.matPlanet },
         { mesh = meshAtmo, material = self.matAtmo },
     })
-
-    local planetCmp = CelestialComponents.Gen.Planet(self.genOptions)
-    self.planet:add(planetCmp)
-    self.matPlanet:setTexture("surface", texSurface)
 
     local rbCmp = assert(self.planet:get(PhysicsComponents.RigidBody))
     local rb = RigidBody.CreateSphereFromMesh(mesh)
@@ -231,7 +206,6 @@ function PlanetScene:createPlanet(seed)
     rb:setKinematic(true)
     rb:setPos(Position(self.planetPos.x, self.planetPos.y, self.planetPos.z))
     rb:setScale(planetRNG:getInt(100, 200))
-    PlanetMaterials.planet(self.matPlanet, self.matAtmo, self.genOptions)
 
     -- add rb to physics world
     self.world:addRigidBody(rb)
@@ -552,12 +526,7 @@ function PlanetScene:onRender(data)
             string.format("Camera: (%.1f, %.1f, %.1f)", camPos.x, camPos.y, camPos.z),
             string.format("Orbit: Angle=%.1f° Pitch=%.1f° Radius=%.1f",
                 math.deg(self.orbitAngle), math.deg(self.orbitPitch), self.orbitRadius),
-            string.format("Freq: %.2f | Power: %.2f",
-                self.genOptions.surfaceFreq, self.genOptions.surfacePower
-            ),
-            string.format("Ocean: %.2f | Clouds: %.2f",
-                self.genOptions.oceanLevel, self.genOptions.cloudLevel
-            ),
+            string.format("Type: %s", self.planetType),
             string.format("Lua Memory: %.2f KB", mem),
             -- GC debug info
             string.format("GC Step Size: %d", GC.debug.stepSize),

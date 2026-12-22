@@ -1,9 +1,7 @@
 --- What each planet type looks like, as a recipe for the planet bake
 --- (`gen/planetbake.glsl`, PlanetBake.lua) and the planet's material
 --- (`material/planetbaked.glsl`). A recipe draws its values from the
---- planet's own RNG, so a seed always makes the same planet. A type with no
---- recipe yet keeps the older look (SolarSystemVisualizer's `LOOKS`) until
---- it moves over (TODO.md, "Planet generator overhaul").
+--- planet's own RNG, so a seed always makes the same planet. Every type has one.
 local PlanetRecipes = {}
 
 --- The bake's archetypes (`archetype` in gen/planetbake).
@@ -13,6 +11,11 @@ PlanetRecipes.Archetype = {
     Cratered = 2,    -- airless rock and metal
     Lava = 3,        -- a dark crust split by molten channels
     Giant = 4,       -- bands and storms, no ground
+    Carbon = 5,      -- graphite plains, tar seas, diamond seams
+    Crystal = 6,     -- faceted crystal fields in dark rock
+    Shattered = 7,   -- plates of crust round a wound open to the mantle
+    Living = 8,      -- one veined organism over land and shallows
+    City = 9,        -- a city from pole to pole
 }
 
 --- The `Params` of gen/planetbake a recipe sets (the seed's offset and the
@@ -32,10 +35,11 @@ PlanetRecipes.Archetype = {
 ---@field melt number how much of a lava world's crust is molten (a giant: its heat's glow)
 ---@field bands number a giant's bands from equator to pole
 ---@field turbulence number how far eddies push the bands' edges about (1 Jupiter-like)
----@field storm1 Vec3f a giant's storm: the direction of its centre times its radius (0 none)
+---@field storm1 Vec3f a giant's storm (a shattered world's wound): the direction of its centre times its radius (0 none)
 ---@field storm2 Vec3f
 ---@field storm3 Vec3f
----@field stain number how strongly minerals colour a cratered world (0 .. 1)
+---@field stain number how strongly minerals colour a cratered world (0 .. 1; a sea: plankton; crystal: its extent)
+---@field cloudSoft number 0 clouds with edges .. 1 a soft veil
 ---@field colDeep Vec3f
 ---@field colShallow Vec3f
 ---@field colSand Vec3f
@@ -55,9 +59,9 @@ PlanetRecipes.Archetype = {
 ---@field cloudSpeed number drift of the clouds, radians a second
 ---@field atmoTint Vec3f the air's colour ((1, 1, 1) a blue sky)
 ---@field sunLight number the star's light on the surface
----@field roughness number of the land (the sea is smooth)
 ---@field airDensity number the air's thickness (1 Earth-like)
 ---@field haze number Mie haze (dust, smog) in the air (1 Earth-like)
+---@field atmoScale number atmosphere radius / planet radius
 ---@field eyeball number 1: tidally locked, its climate set by where its star stands
 ---@field eyeHot Vec3f an eyeball world's scorched face (albedo)
 ---@field jets number a giant's jet streams from equator to pole (0: not a giant)
@@ -106,9 +110,10 @@ local function base()
             seaLevel   = 0, landScale = 1, mountains = 1, moisture = 0,
             iceCap     = 1, cities = 0, cloudCover = 0, relief = 0.035,
             frozen     = 0, craters = 0, melt = 0, bands = 0, turbulence = 0, stain = 0,
+            cloudSoft  = 0,
             storm1     = Vec3f(0, 0, 0), storm2 = Vec3f(0, 0, 0), storm3 = Vec3f(0, 0, 0),
-            colDeep    = Vec3f(0.006, 0.018, 0.040),
-            colShallow = Vec3f(0.018, 0.055, 0.075),
+            colDeep    = Vec3f(0.012, 0.045, 0.110),
+            colShallow = Vec3f(0.030, 0.120, 0.160),
             colSand    = Vec3f(0.27, 0.21, 0.13),
             colGrass   = Vec3f(0.075, 0.085, 0.040),
             colForest  = Vec3f(0.028, 0.050, 0.020),
@@ -125,9 +130,9 @@ local function base()
             cloudSpeed   = 1.8e-4,
             atmoTint     = Vec3f(1, 1, 1),
             sunLight     = PlanetRecipes.sunLight,
-            roughness    = 0.85,
             airDensity   = 1,
             haze         = 1,
+            atmoScale    = 1.1,
             eyeball      = 0,
             eyeHot       = Vec3f(0.30, 0.17, 0.08),
             jets         = 0, jetSpeed = 0, stormSpeed = 0,
@@ -189,8 +194,8 @@ byType[PT.Ocean] = function(rng)
     b.moisture  = range(rng, 0.2, 0.4)
     b.iceCap    = range(rng, 0.86, 0.95)
     b.cities    = rng:getUniform() < 0.3 and range(rng, 0.4, 0.8) or 0
-    b.colDeep    = vary(rng, Vec3f(0.004, 0.016, 0.045), 0.15)
-    b.colShallow = vary(rng, Vec3f(0.012, 0.060, 0.090), 0.15)
+    b.colDeep    = vary(rng, Vec3f(0.012, 0.045, 0.110), 0.15)
+    b.colShallow = vary(rng, Vec3f(0.030, 0.120, 0.160), 0.15)
     b.colGrass   = vary(rng, b.colGrass, 0.15)
     b.colForest  = vary(rng, b.colForest, 0.15)
     withClouds(r, rng, range(rng, 0.6, 0.85))
@@ -247,7 +252,6 @@ byType[PT.Barren] = function(rng)
     b.stain     = 0.6
     b.colTundra = Vec3f(0.22, 0.22, 0.21)
     l.airDensity, l.haze = 0, 0
-    l.roughness = 0.95
     return r
 end
 
@@ -271,7 +275,6 @@ byType[PT.Iron] = function(rng)
     b.stain     = 0.6
     b.colTundra = Vec3f(0.22, 0.22, 0.23)
     l.airDensity, l.haze = 0, 0
-    l.roughness = 0.5
     return r
 end
 
@@ -301,7 +304,6 @@ byType[PT.Icy] = function(rng)
     l.atmoTint   = Vec3f(0.9, 1.0, 1.1)
     l.airDensity = range(rng, 0.4, 0.7)
     l.haze       = range(rng, 0.4, 0.8)
-    l.roughness  = 0.6
     return r
 end
 
@@ -552,6 +554,159 @@ function PlanetRecipes.make(planetType, rng)
     return fn and fn(rng) or nil
 end
 
+--- Carbon-rich: graphite plains tarnished brown, seas of tar, and seams of
+--- diamond that glint as the star moves, under a sooty sky.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Carbon] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Carbon
+    b.seaLevel  = range(rng, -0.14, -0.02)
+    b.landScale = range(rng, 0.8, 1.3)
+    b.mountains = range(rng, 0.7, 1.2)
+    b.relief    = 0.045
+    b.colSand   = vary(rng, Vec3f(0.050, 0.046, 0.043), 0.08)
+    b.colRock   = vary(rng, Vec3f(0.016, 0.016, 0.019), 0.08)
+    b.colForest = vary(rng, Vec3f(0.080, 0.054, 0.034), 0.12)
+    b.colDeep   = Vec3f(0.005, 0.0045, 0.004)
+    b.colTundra = Vec3f(0.34, 0.36, 0.39)
+    l.atmoTint   = Vec3f(1.5, 1.1, 0.75)
+    l.airDensity = range(rng, 0.04, 0.08)
+    l.haze       = range(rng, 0.08, 0.16)
+    return r
+end
+
+--- One ocean and no shore, blooms of plankton in it, under a deep pale sky
+--- of hydrogen and soft veils of cloud.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Hycean] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.seaLevel  = 2 -- above any land there could be
+    b.mountains = 0
+    b.stain     = range(rng, 0.7, 1.0)
+    b.colDeep    = vary(rng, Vec3f(0.020, 0.085, 0.150), 0.12)
+    b.colShallow = vary(rng, Vec3f(0.045, 0.170, 0.210), 0.12)
+    b.colGrass   = vary(rng, Vec3f(0.035, 0.140, 0.105), 0.15)
+    withClouds(r, rng, range(rng, 0.7, 0.95))
+    b.cloudSoft    = 1
+    l.cloudTint    = Vec3f(0.66, 0.80, 0.90)
+    l.cloudOpacity = range(rng, 0.7, 0.85)
+    l.atmoTint     = Vec3f(0.70, 0.95, 1.25)
+    l.airDensity   = range(rng, 1.0, 1.3)
+    l.atmoScale    = 1.16
+    l.haze         = range(rng, 0.9, 1.3)
+    return r
+end
+
+--- Struck, and still open: a crust broken into plates round a wound where
+--- the mantle glows, its cracks running out from there.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Shattered] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Shattered
+    b.landScale = range(rng, 0.9, 1.3)
+    b.mountains = range(rng, 0.8, 1.2)
+    b.relief    = 0.035
+    b.storm1    = storm(rng, 0.0, 0.5, range(rng, 0.22, 0.42))
+    b.colSand   = vary(rng, Vec3f(0.100, 0.085, 0.074), 0.10)
+    b.colRock   = vary(rng, Vec3f(0.036, 0.032, 0.031), 0.10)
+    b.colForest = Vec3f(0.014, 0.011, 0.010)
+    l.glowColor  = Vec3f(1.0, 0.30, 0.05)
+    l.glow       = 2.5
+    l.nightOnly  = 0
+    l.atmoTint   = Vec3f(1.5, 0.9, 0.6)
+    l.airDensity = range(rng, 0.08, 0.16)
+    l.haze       = range(rng, 0.2, 0.4)
+    return r
+end
+
+--- The two hues of a crystal world's fields.
+---@type Vec3f[][]
+local crystalPalettes = {
+    { Vec3f(0.050, 0.140, 0.210), Vec3f(0.165, 0.080, 0.250) }, -- blue and violet
+    { Vec3f(0.045, 0.170, 0.150), Vec3f(0.060, 0.090, 0.230) }, -- green and blue
+    { Vec3f(0.220, 0.110, 0.060), Vec3f(0.210, 0.075, 0.150) }, -- amber and rose
+}
+
+--- Dark rock broken through by fields of crystal, every facet its own
+--- mirror: they flash one after another as it turns.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Crystal] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Crystal
+    b.stain     = range(rng, 0.4, 0.8)
+    b.mountains = range(rng, 0.7, 1.2)
+    b.relief    = 0.035
+    local palette = crystalPalettes[rng:getInt(1, #crystalPalettes)]
+    b.colGrass  = vary(rng, palette[1], 0.12)
+    b.colForest = vary(rng, palette[2], 0.12)
+    b.colSnow   = Vec3f(0.32, 0.35, 0.37)
+    b.colSand   = vary(rng, Vec3f(0.056, 0.050, 0.060), 0.08)
+    b.colRock   = vary(rng, Vec3f(0.020, 0.018, 0.025), 0.08)
+    l.atmoTint   = Vec3f(0.9, 0.8, 1.1)
+    l.airDensity = range(rng, 0.15, 0.3)
+    l.haze       = range(rng, 0.1, 0.3)
+    return r
+end
+
+--- One organism over all the land and into the shallows: green and red
+--- growth, pale veins that light up after dark.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Living] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.Living
+    b.seaLevel  = range(rng, -0.08, 0.06)
+    b.landScale = range(rng, 0.9, 1.5)
+    b.mountains = range(rng, 0.4, 0.8)
+    b.colGrass   = vary(rng, Vec3f(0.050, 0.072, 0.022), 0.20)
+    b.colForest  = vary(rng, Vec3f(0.014, 0.036, 0.020), 0.20)
+    b.colSand    = vary(rng, Vec3f(0.115, 0.034, 0.042), 0.20)
+    b.colRock    = vary(rng, Vec3f(0.150, 0.135, 0.070), 0.12)
+    b.colShallow = vary(rng, Vec3f(0.012, 0.085, 0.076), 0.15)
+    b.colDeep    = vary(rng, Vec3f(0.005, 0.020, 0.036), 0.15)
+    withClouds(r, rng, range(rng, 0.35, 0.6))
+    l.glowColor  = vary(rng, Vec3f(0.10, 0.62, 0.40), 0.35)
+    l.glow       = 0.9
+    l.airDensity = range(rng, 0.9, 1.3)
+    l.haze       = range(rng, 0.8, 1.3)
+    return r
+end
+
+--- An ecumenopolis: city from pole to pole round dead seas, in smog; by
+--- night some districts are lit and the others long dark.
+---@param rng RNG
+---@return PlanetRecipe
+byType[PT.Ecumenopolis] = function(rng)
+    local r = base()
+    local b, l = r.bake, r.look
+    b.archetype = PlanetRecipes.Archetype.City
+    b.seaLevel  = range(rng, -0.22, -0.12)
+    b.cities    = range(rng, 0.45, 0.75)
+    b.relief    = 0.03
+    b.colSand   = vary(rng, Vec3f(0.115, 0.107, 0.096), 0.08)
+    b.colRock   = vary(rng, Vec3f(0.036, 0.037, 0.041), 0.08)
+    b.colForest = vary(rng, Vec3f(0.095, 0.066, 0.046), 0.10)
+    b.colTundra = Vec3f(0.030, 0.030, 0.032)
+    b.colDeep   = Vec3f(0.012, 0.018, 0.020)
+    withClouds(r, rng, range(rng, 0.2, 0.45))
+    l.cloudTint  = Vec3f(0.42, 0.38, 0.34)
+    l.glowColor  = Vec3f(1.0, 0.66, 0.34)
+    l.glow       = 1.4
+    l.atmoTint   = Vec3f(1.3, 1.1, 0.8)
+    l.airDensity = range(rng, 0.5, 0.8)
+    l.haze       = range(rng, 1.0, 1.6)
+    return r
+end
+
 --- How a mineral colours the moon that holds it.
 ---@class (exact) MoonPalette
 ---@field high Vec3f the highlands
@@ -618,7 +773,6 @@ function PlanetRecipes.moon(mineral, rng)
         b.colTundra  = Vec3f(0.29, 0.30, 0.31)
     end
     l.airDensity, l.haze = 0, 0
-    l.roughness = palette.crack and 0.7 or 0.95
     return r
 end
 

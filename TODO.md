@@ -219,13 +219,10 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   (`craters`: done, 4 scales with rims, peaks and fresh ejecta), sea and shelf, biome ramps
   (height × latitude × moisture), ice caps, mineral mottling, emissive layers (lava, fissures,
   cities, biolight), giant bands with vortices. A recipe turns modules on and weights them.
-  `gen/planetbake` archetypes so far: terrestrial (land and sea, a frozen sea for Icy), arid,
-  cratered, lava and giant.
-- **Recipes**: one per planet type and one for moons, drawn from the body's RNG. A type with a
-  recipe is drawn with `PlanetBaked` (`material/planetbaked.glsl`); the rest keep `LOOKS` in
-  `SolarSystemVisualizer.lua` and `material/planet.glsl` until they move over. The rocky family
-  is done (Rocky, Ocean, Desert, Icy, Barren, Iron, Lava, Toxic, Methane, Eyeball), and so are
-  the giants (GasGiant, IceGiant, HotJupiter, SuperPuff); an
+  `gen/planetbake` archetypes: terrestrial (land and sea, a frozen sea for Icy), arid, cratered,
+  lava, giant, and for the exotics carbon, crystal, shattered, living and city (`cells`, `exotic`).
+- **Recipes** (done): one per planet type and one for moons, drawn from the body's RNG, all drawn
+  with `PlanetBaked` (`material/planetbaked.glsl`); `PlanetScene` draws a type from its seed. An
   eyeball's climate is drawn from where its star stands, not baked.
   No compatibility with the old looks.
 - **Runtime shader** (`material/planetbaked.glsl`, shared with moons):
@@ -237,14 +234,13 @@ Replace the planet and moon looks with one modular, realistic generator. The con
     as uniforms (`planetgen/giant`).
   - Atmosphere (`include/planetgen/air`, done for baked planets): single scattering with the
     planet's shadow, Rayleigh/Mie density and haze per type, lit by the same star as the ground;
-    the light path is the analytic Chapman optical depth, not a nested loop. Still to do: the view
-    samples by quality (`PlanetMaterials.airSteps`, 12 now).
-- **Quality (Low / Med / High)** in `UserSettings`. All three settings scale together, and there
-  is a cheap path for bodies under ~64 px on screen:
+    the light path is the analytic Chapman optical depth, not a nested loop.
+- **Quality (Low / Med / High)** (done), the Texture Quality setting in `UserSettings`. All three settings scale together, and there
+  is a cheap path for bodies under ~75 px on screen (4 air samples, no cloud shadow):
 
   | Setting | Bake res | Clouds | Atmosphere samples |
   | --- | --- | --- | --- |
-  | Low | 256 | 1 phase, no shadow | 4 |
+  | Low | 256 | still (they only turn with it), no shadow | 4 |
   | Med | 512 | full | 8 |
   | High | 1024 | full | 16 |
 
@@ -256,11 +252,9 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG7 Performance and quality pass: Low/Med/High, cheap distant path, budgets checked,
-      the old shaders and `LOOKS` removed.
-- [ ] PG8 Exotic concepts for review (Carbon, Crystal, Shattered, Living, Hycean, Ecumenopolis),
-      then build them once approved. Until then they keep a provisional recipe close to their
-      current look.
+- [ ] PG7 Performance: High is over budget (1.0-1.4 ms of planet on an RTX 2080 Ti at 1080p, so
+      about 2.8 ms on a GTX 1660), mostly the air at 16 samples; Low and Medium are 0.5 and
+      0.65-0.9 ms. Make High cheaper, then check the budgets on a mid-range GPU and an iGPU.
 
 ## 5. Build, CI and tooling
 

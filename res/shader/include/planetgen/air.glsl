@@ -84,6 +84,17 @@ vec3 pgAir(vec3 rd, vec3 ro, vec3 L, float rAtmo, vec3 kR, float kM, float hR, f
   return sumR * kR * pgPhaseRayleigh(mu) + sumM * kM * pgPhaseMie(mu, g);
 }
 
+// Whether a planet of radius `r` seen from `dist` away is small on screen
+// (about 75 pixels at 1080p): fine detail is lost there, so it is not drawn
+bool pgFar(float r, float dist) {
+  return r < 0.04 * dist;
+}
+
+// The air's view samples: few when it is small on screen
+int pgAirSteps(float steps, bool far) {
+  return int(far ? min(steps, 4.0) : steps);
+}
+
 // A planet's air as a recipe sets it: `atmoScale` the atmosphere's radius
 // over the planet's, `tint` the Rayleigh colour ((1, 1, 1) a blue sky),
 // `density` the air's thickness, `haze` the Mie (dust, smog) on top.

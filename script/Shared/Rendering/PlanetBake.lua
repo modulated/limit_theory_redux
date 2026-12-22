@@ -35,6 +35,7 @@ local function passArgs(recipe, offset, pass)
         frozen = b.frozen, craters = b.craters, melt = b.melt,
         storm1 = b.storm1, storm2 = b.storm2, storm3 = b.storm3,
         bands = b.bands, turbulence = b.turbulence, stain = b.stain,
+        cloudSoft = b.cloudSoft,
         colDeep = b.colDeep, colShallow = b.colShallow, colSand = b.colSand,
         colGrass = b.colGrass, colForest = b.colForest, colRock = b.colRock,
         colTundra = b.colTundra, colSnow = b.colSnow,

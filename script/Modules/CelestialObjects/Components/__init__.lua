@@ -16,7 +16,6 @@ return {
     AsteroidBelt = require("Modules.CelestialObjects.Components.AsteroidBeltComponent"),
 
     Gen = {
-        Planet = require("Modules.CelestialObjects.Components.Gen.PlanetGenComponent"),
         PlanetRing = require("Modules.CelestialObjects.Components.Gen.PlanetRingGenComponent")
     },
 

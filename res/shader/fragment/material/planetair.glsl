@@ -26,7 +26,7 @@ void main() {
   vec3 rd = normalize(pos - eye);
   vec3 transmit;
   vec3 air = pgPlanetAir(rd, (eye - origin) / rPlanet, starDir, atmoScale, atmoTint, airDensity, haze,
-                         int(airSteps), transmit) * sunLight;
+                         pgAirSteps(airSteps, pgFar(rPlanet, length(eye - origin))), transmit) * sunLight;
   float a = clamp(1.0 - dot(transmit, vec3(1.0 / 3.0)), 1.0e-3, 1.0);
   outColor = vec4(air / a, a);
   FRAGMENT_CORRECT_DEPTH;
