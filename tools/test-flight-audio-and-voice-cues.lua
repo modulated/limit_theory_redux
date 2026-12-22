@@ -246,6 +246,9 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 local passed = 0
 local failed = 0
 
+---@param name string
+---@param cond boolean
+---@param detail? string
 local function check(name, cond, detail)
     if cond then
         passed = passed + 1
@@ -255,6 +258,7 @@ local function check(name, cond, detail)
     end
 end
 
+---@param t? number
 local function resetSinks(t)
     simClock = t or (simClock + 30.0)
     playedSfx = {}
@@ -302,6 +306,7 @@ local function makePos(x, y, z)
     }
 end
 
+---@param pos MockPos
 local function makeMockShip(pos)
     local shield, maxShield = 40, 100
     local hull, maxHull = 50, 100
@@ -563,6 +568,17 @@ MusicDirector:update(mockMusicGame --[[@as Meridian]], 0.016)
 check("MusicDirector keeps warp=0 while boosting in sublight",
     musicState ~= nil and musicState.warp == 0.0,
     "warp=" .. tostring(musicState and musicState.warp))
+
+--------------------------------------------------------------------------------
+-- 5. Newly wired ShipVoice clips (bounty_on_vessel, scanner_activity, garrison_broken)
+--------------------------------------------------------------------------------
+for _, clipKey in ipairs({ "bounty_on_vessel", "scanner_activity", "garrison_broken" }) do
+    resetSinks()
+    local spec = ShipVoice.CLIPS[clipKey]
+    check("ShipVoice.CLIPS defines " .. clipKey, spec ~= nil and spec.cue ~= nil)
+    ShipVoice.play(clipKey)
+    check("ShipVoice.play('" .. clipKey .. "') emits paired FeedbackCue", #playedSfx == 1, "count=" .. #playedSfx)
+end
 
 --------------------------------------------------------------------------------
 -- Summary

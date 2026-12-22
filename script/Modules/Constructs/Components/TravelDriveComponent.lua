@@ -23,7 +23,7 @@ local DRIVE_TRANSITIONS = {
     [TravelDriveState.Decelerating] = { [TravelDriveState.Idle] = true, [TravelDriveState.Active] = true, [TravelDriveState.Charging] = true },
 }
 
----@class TravelDriveComponent: Component
+---@class (exact) TravelDriveComponent: Component
 ---@field _fsm StateMachine
 ---@field _state string
 ---@field _chargeTime number
@@ -31,7 +31,7 @@ local DRIVE_TRANSITIONS = {
 ---@field _activeTime number
 ---@field _chargeNeeded number|nil seconds this charge needs
 ---@field phased boolean|nil
----@overload fun(): TravelDriveComponent
+---@field State table<string, TravelDriveState>
 local TravelDriveComponent = Subclass("TravelDriveComponent", Component, function(self)
     self:setComponentName("TravelDrive")
 
@@ -41,6 +41,9 @@ local TravelDriveComponent = Subclass("TravelDriveComponent", Component, functio
     self._currentMult = 1.0
     self._activeTime  = 0
 end)
+
+---@class (exact) TravelDriveComponent
+---@overload fun(): TravelDriveComponent
 
 TravelDriveComponent.State = TravelDriveState
 
@@ -71,10 +74,14 @@ function TravelDriveComponent:resetState()
     self._state = TravelDriveState.Idle
 end
 
+---@param v number
 function TravelDriveComponent:setChargeTime(v)  self._chargeTime = v end
+---@param v number
 function TravelDriveComponent:setCurrentMult(v) self._currentMult = v end
+---@param v number
 function TravelDriveComponent:setActiveTime(v)  self._activeTime = v end
 --- Seconds this charge needs (longer deep in a gravity well).
+---@param v number|nil
 function TravelDriveComponent:setChargeNeeded(v) self._chargeNeeded = v end
 
 --- Get charge progress (0-1)

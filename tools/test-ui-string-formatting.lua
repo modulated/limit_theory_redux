@@ -106,13 +106,30 @@ do
             clashingActions = function() return {} end,
         }
     end)
-    HeadlessEnv.setPreload("States.ApplicationBindings", function()
+    HeadlessEnv.setPreload("Input.ActionBindings.AppActions", function()
+        local ActionBindingMod = require("Input.ActionBinding")
+        local ControlMod = require("Input.Control")
         return {
-            Escape = buttonTable.KeyboardEscape,
-            Pause = buttonTable.KeyboardP,
-            ToggleHUD = buttonTable.KeyboardF11,
-            Screenshot = buttonTable.KeyboardF12,
-            ToggleWireframe = buttonTable.KeyboardF4,
+            Escape = ActionBindingMod({
+                label = "Pause menu", group = "General",
+                keyboard = { ControlMod.Single(buttonTable.KeyboardEscape) },
+            }),
+            Pause = ActionBindingMod({
+                label = "Pause", group = "General",
+                keyboard = { ControlMod.Single(buttonTable.KeyboardPause) },
+            }),
+            ToggleHUD = ActionBindingMod({
+                label = "Toggle HUD", group = "General",
+                keyboard = { ControlMod.Single(buttonTable.KeyboardF9) },
+            }),
+            Screenshot = ActionBindingMod({
+                label = "Screenshot", group = "General",
+                keyboard = { ControlMod.Single(buttonTable.KeyboardF12) },
+            }),
+            ToggleWireframe = ActionBindingMod({
+                label = "Physics wireframes", group = "Debug",
+                keyboard = { ControlMod.Single(buttonTable.KeyboardF11) },
+            }),
         }
     end)
 
@@ -732,8 +749,8 @@ do
         )
     end
     check("Config.game.npc.roles has all 23 roles", roleCount == 23, "got=" .. tostring(roleCount))
-    check("ShowInfo.roleLabel('pirateScout') == 'Pirate scout'", ShowInfo.roleLabel("pirateScout") == "Pirate scout")
-    check("ShowInfo.roleLabel('blockadeRunner') == 'Blockade runner'", ShowInfo.roleLabel("blockadeRunner") == "Blockade runner")
+    check("ShowInfo.roleLabel('pirateScout') == 'Pirate Scout'", ShowInfo.roleLabel("pirateScout") == "Pirate Scout")
+    check("ShowInfo.roleLabel('blockadeRunner') == 'Blockade Runner'", ShowInfo.roleLabel("blockadeRunner") == "Blockade Runner")
     check("ShowInfo.roleLabel('hiredWorker') == 'Station Crew'", ShowInfo.roleLabel("hiredWorker") == "Station Crew")
     check("ShowInfo.roleLabel('lunarOperation') == 'Lunar Extraction'", ShowInfo.roleLabel("lunarOperation") == "Lunar Extraction")
     check("ShowInfo.roleLabel falls back by splitting camelCase", ShowInfo.roleLabel("customScoutShip") == "Custom Scout Ship")

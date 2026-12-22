@@ -85,9 +85,6 @@ function Entity:add(component)
 end
 
 --- The entity's component of a type, or nil.
---- LuaLS limit: a component class with an `---@overload` (its constructor)
---- doesn't bind `T` to the instance type, so a result passed on to a
---- parameter typed with that component needs `--[[@as ThatComponent]]`.
 ---@generic T
 ---@param componentType T
 ---@return T|nil
@@ -161,9 +158,9 @@ function Registry:destroyEntity(entity, mode)
     end
 
     -- Collect lifecycle callbacks up front: components owning unique native
-    -- resources (Mesh/Tex2D cdata - which the Lua GC can NEVER finalize,
-    -- see CReference docs) declare `onDestroy(self, entityId)` for
-    -- deterministic release. Fired after full teardown below.
+    -- resources (Mesh/Tex2D engine cdata - which the Lua GC does not finalize)
+    -- declare `onDestroy(self, entityId)` for deterministic release. Fired
+    -- after full teardown below.
     ---@type Component[]
     local destroyHooks = {}
     for componentArchetype in pairs(entityComponentIndex --[[@as table<TableVal, true>]]) do

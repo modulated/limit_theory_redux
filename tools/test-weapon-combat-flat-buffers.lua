@@ -124,6 +124,7 @@ local function createContactIndexMirror()
     local foundDistArr = {}
     ---@type TestContactIndexMirror
     local index = {
+        Create = createContactIndexMirror,
         cell = 1.0,
         count = 0,
         px = pxArr,
@@ -469,6 +470,8 @@ local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
 local passed = 0
 local failed = 0
 
+---@param cond boolean
+---@param label string
 local function assertTrue(cond, label)
     if cond then
         passed = passed + 1
@@ -479,6 +482,10 @@ local function assertTrue(cond, label)
     end
 end
 
+---@param a number|nil
+---@param b number
+---@param eps number
+---@param label string
 local function assertNear(a, b, eps, label)
     local ok = type(a) == "number" and type(b) == "number" and math.abs(a - b) <= eps
     if ok then

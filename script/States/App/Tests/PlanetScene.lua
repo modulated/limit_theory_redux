@@ -529,6 +529,7 @@ function PlanetScene:onStatePreRender(data)
     CameraManager:updateProjectionMatrix(resX, resY)
 end
 
+---@param data EventData
 function PlanetScene:onRender(data)
     RenderCoreSystem:render(data)
 
