@@ -1,0 +1,131 @@
+#include fragment
+#include math
+
+/* -- Planet bake ----------------------------------------------------------------
+   Fills a planet's cube maps from its recipe (PlanetRecipes.lua), one pass
+   per map (`pass`):
+     0 surface  RGB the albedo (square root: RGBA8 keeps the dark tones),
+                A the sea (1 water, the glint)
+     1 detail   RGB the object-space normal (* 0.5 + 0.5),
+                A what glows of itself (square root)
+     2 clouds   R the cloud cover
+   `archetype` picks the generator: 0 land and sea (terrestrial).
+----------------------------------------------------------------------------- */
+
+#group 2
+layout(std140) uniform Params {
+  vec4 genLook;   // face data written by TexGen.Cube (must stay the first three members)
+  vec4 genUp;
+  vec4 genSize;   // x = face size in pixels
+  vec3 seedOffset; // where in the noise this planet is
+  float pass;      // 0 surface, 1 detail, 2 clouds
+  vec3 colDeep;    // deep sea
+  float archetype;
+  vec3 colShallow; // shelf sea
+  float seaLevel;  // raises the sea (0 about half land)
+  vec3 colSand;    // dry land
+  float landScale; // continent size (1 Earth-like, more: smaller, more of them)
+  vec3 colGrass;   // wet land
+  float mountains; // range height (1 Earth-like)
+  vec3 colForest;  // wettest land
+  float moisture;  // wetter (+) or drier (-)
+  vec3 colRock;    // slopes and peaks
+  float iceCap;    // sine of the latitude the polar ice starts at (1 none)
+  vec3 colTundra;  // cold land
+  float cities;    // how much of the habitable land is lit at night (0 none)
+  vec3 colSnow;    // snow and ice
+  float cloudCover; // cloud cover (0 none, 1 Earth-like)
+  float relief;    // bump strength of the terrain in the normal
+};
+
+#include texcube
+#include planetgen/noise
+#include planetgen/terrestrial
+
+vec3 terrestrialAlbedo(vec3 p, float lat, float h, float cont, out float sea) {
+  sea = 0.0;
+  vec3 alb;
+  if (cont < 0.0) {
+    alb = mix(colShallow, colDeep, smoothstep(0.0, 0.10, -cont));
+    sea = 1.0;
+  } else {
+    float wet = pgMoisture(p, lat, moisture);
+    alb = mix(colSand, colGrass, smoothstep(0.25, 0.5, wet));
+    alb = mix(alb, colForest, smoothstep(0.5, 0.75, wet));
+    alb = mix(alb, colTundra, smoothstep(0.55, 0.70, lat));
+    float rock = pgMountains(p, landScale, cont) * mountains;
+    alb = mix(alb, colRock, clamp(smoothstep(0.25, 0.6, rock) + smoothstep(0.35, 0.55, h), 0.0, 1.0));
+    alb = mix(alb, colSnow, smoothstep(0.50, 0.60, h + lat * 0.35));
+    alb *= 0.85 + 0.3 * (pgFbm(p * 60.0, 4) * 0.5 + 0.5);
+  }
+  float ice = pgIceCap(p, lat, iceCap);
+  sea *= 1.0 - ice;
+  return mix(alb, colSnow, ice);
+}
+
+// The lights of the night side: clustered points near coasts, in the low
+// habitable land
+float terrestrialLights(vec3 p, vec3 n, float lat, float h, float cont) {
+  if (cities <= 0.0 || cont < 0.0) return 0.0;
+  vec3 cp = n * genSize.x * 0.35 + seedOffset;
+  float pt = smoothstep(0.5, 0.0, length(fract(cp) - 0.5)) * step(0.8, pgHash(floor(cp)));
+  float settle = smoothstep(0.62, 0.85, pgFbm(p * 5.0 + 2.0, 5) * 0.5 + 0.5
+                 + 0.22 * smoothstep(0.08, 0.0, cont));
+  settle *= smoothstep(0.30, 0.15, h) * step(lat, 0.72) * (1.0 - pgIceCap(p, lat, iceCap));
+  return clamp((pt + 0.08) * settle * cities, 0.0, 1.0);
+}
+
+float clouds(vec3 n) {
+  vec3 a = n;
+  // a few storms curl the field
+  for (int i = 0; i < 3; i++) {
+    vec3 c = normalize(vec3(pgHash(seedOffset + vec3(i, 1, 0)), pgHash(seedOffset + vec3(i, 2, 0)),
+                            pgHash(seedOffset + vec3(i, 3, 0))) * 2.0 - 1.0);
+    float k = (pgHash(seedOffset + vec3(i, 4, 0)) > 0.5 ? 1.0 : -1.0) * (2.2 + float(i) * 0.5);
+    a = pgSwirl(a, c, k * sign(c.y + 1e-3), 0.12 + 0.05 * float(i));
+  }
+  vec3 q = a + seedOffset;
+  vec3 w = pgWarp(q * 2.1, 4);
+  float lat = abs(a.y);
+  float belt = 0.55 + 0.35 * exp(-pow(lat / 0.12, 2.0)) + 0.35 * exp(-pow((lat - 0.62) / 0.15, 2.0))
+             - 0.25 * exp(-pow((lat - 0.33) / 0.10, 2.0));
+  float base = pgFbm(vec3(q.x, q.y * 1.6, q.z) * 3.0 + w * 1.4, 8);
+  float detail = pgFbm(q * 28.0 + w * 3.0, 5) * 0.18;
+  float cu = smoothstep(-0.02, 0.26, base + detail - (0.22 - belt * cloudCover * 0.45));
+  // high streaky cirrus
+  float ci = pgFbm(vec3(q.x * 2.5, q.y * 11.0, q.z * 2.5) + w * 2.5, 7);
+  ci = smoothstep(0.18, 0.55, ci) * 0.45 * smoothstep(0.2, 0.6, lat + 0.2);
+  return clamp((cu + ci * (1.0 - cu)) * min(cloudCover * 1.5, 1.0), 0.0, 1.0);
+}
+
+void main() {
+  vec3 n = cubeMapDir(uv);
+  vec3 p = n + seedOffset;
+  float lat = abs(n.y);
+
+  if (pass > 1.5) {
+    outColor = vec4(clouds(n), 0.0, 0.0, 1.0);
+    return;
+  }
+
+  float cont;
+  float h = pgTerrain(p, landScale, seaLevel, mountains, cont);
+  if (pass < 0.5) {
+    float sea;
+    vec3 alb = terrestrialAlbedo(p, lat, h, cont, sea);
+    outColor = vec4(sqrt(max(alb, vec3(0.0))), sea);
+    return;
+  }
+
+  // The normal from the height a texel or so either way (the sea is flat)
+  vec3 tx = normalize(cross(n, abs(n.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
+  vec3 ty = cross(n, tx);
+  float e = 1.5 / genSize.x;
+  float c1;
+  float hx = pgTerrain(normalize(n + tx * e) + seedOffset, landScale, seaLevel, mountains, c1);
+  float hy = pgTerrain(normalize(n + ty * e) + seedOffset, landScale, seaLevel, mountains, c1);
+  float land = cont < 0.0 ? 0.0 : 1.0;
+  vec3 N = normalize(n - (tx * (hx - h) + ty * (hy - h)) / e * relief * land);
+  float glow = terrestrialLights(p, n, lat, h, cont);
+  outColor = vec4(N * 0.5 + 0.5, sqrt(glow));
+}

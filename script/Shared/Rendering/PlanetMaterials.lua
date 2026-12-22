@@ -35,6 +35,33 @@ function PlanetMaterials.planet(matPlanet, matAtmo, gen)
     end
 end
 
+--- A baked planet (PlanetBake.lua) and its atmosphere.
+---@param matPlanet MaterialInstance a `PlanetBaked` instance
+---@param matAtmo MaterialInstance|nil a `PlanetAtmosphere` instance
+---@param maps PlanetMaps
+---@param look PlanetBakedLook its recipe's
+---@param atmoScale number atmosphere radius / planet radius
+function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale)
+    matPlanet:setTexture("surface", maps.surface)
+    matPlanet:setTexture("detail", maps.detail)
+    -- No cloud map: the slot needs a cube, and the shader does not read it
+    matPlanet:setTexture("clouds", maps.clouds or maps.detail)
+    local p = matPlanet:params()
+    p.glowColor, p.glow, p.nightOnly = look.glowColor, look.glow, look.nightOnly
+    p.cloudTint, p.cloudSpeed = look.cloudTint, look.cloudSpeed
+    p.cloudOpacity = maps.clouds and look.cloudOpacity or 0
+    p.atmoTint, p.atmoScale = look.atmoTint, atmoScale
+    p.sunLight, p.roughness = look.sunLight, look.roughness
+    matPlanet:commit()
+
+    if matAtmo then
+        local pa = matAtmo:params()
+        pa.atmoScale = atmoScale
+        pa.atmoTint = look.atmoTint
+        matAtmo:commit()
+    end
+end
+
 --- A moon.
 ---@param matMoon MaterialInstance a `MoonSurface` instance
 ---@param gen { highlandColor: Vec3f|Color, mariaColor: Vec3f|Color } `highlandColor`, `mariaColor` (the moon's gen options)

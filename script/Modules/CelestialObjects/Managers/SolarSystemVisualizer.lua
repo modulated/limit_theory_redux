@@ -1,5 +1,7 @@
 local Registry            = require("Core.ECS.Registry")
 local PlanetMaterials     = require("Shared.Rendering.PlanetMaterials")
+local PlanetRecipes       = require("Shared.Rendering.PlanetRecipes")
+local PlanetBake          = require("Shared.Rendering.PlanetBake")
 local Entity              = require("Core.ECS.Entity")
 local CoreComponents      = require("Modules.Core.Components")
 local PhysicsComponents   = require("Modules.Physics.Components")
@@ -402,17 +404,26 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
         self.planetsMade = self.planetsMade + 1
         if self.planetsMade > 2 then texRes = math.max(256, math.floor(texRes / 2)) end
     end
-    local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/planet', {
-        seed  = planetRNG:getUniform(),
-        freq  = genOptions.surfaceFreq,
-        power = genOptions.surfacePower,
-        coef  = genOptions.surfaceCoef
-    })
-
-    local matPlanet = Materials.PlanetSurface:instance()
     local matAtmo = Materials.PlanetAtmosphere:instance()
-    matPlanet:setTexture("surface", texSurface)
-    PlanetMaterials.planet(matPlanet, matAtmo, genOptions)
+    ---@type MaterialInstance
+    local matPlanet
+    -- A type with a recipe is baked (PlanetBake); the rest keep the older look
+    local recipe = PlanetRecipes.make(planetType, RNG.Create(seed + 7919))
+    if recipe then
+        local maps = PlanetBake.bake(recipe, planetRNG, texRes)
+        matPlanet = Materials.PlanetBaked:instance()
+        PlanetMaterials.baked(matPlanet, matAtmo, maps, recipe.look, genOptions.atmoScale)
+    else
+        local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/planet', {
+            seed  = planetRNG:getUniform(),
+            freq  = genOptions.surfaceFreq,
+            power = genOptions.surfacePower,
+            coef  = genOptions.surfaceCoef
+        })
+        matPlanet = Materials.PlanetSurface:instance()
+        matPlanet:setTexture("surface", texSurface)
+        PlanetMaterials.planet(matPlanet, matAtmo, genOptions)
+    end
 
     -- Add gen component for shader var lookups
     local planetGenCmp = CelestialComponents.Gen.Planet(genOptions)

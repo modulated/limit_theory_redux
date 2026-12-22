@@ -1,0 +1,109 @@
+#include fragment
+#include deferred
+#include math
+#include scattering2
+#include draw_block
+#include eclipse
+
+/* -- A baked planet ---------------------------------------------------------------
+   Draws a planet from its baked maps (gen/planetbake, PlanetBake.lua):
+   `surface` (albedo, sea), `detail` (normal, glow) and `clouds`. Everything
+   that does not move was worked out in the bake; here it is only lit: the
+   ground by its normal, the sea's glint, the clouds drifting over it with
+   their shadows, the night lights, eclipses, the ring's shadow and the air.
+----------------------------------------------------------------------------- */
+
+// Per-draw values of the group-2 draw block (see MaterialDefs.lua).
+#define origin (mWorld[3].xyz)      // camera-relative position of the planet
+#define rPlanet (drawScale.x)       // the body's scale
+#define rAtmo (rPlanet * atmoScale) // follows the body's scale when it changes
+#define time (drawUser[0].x)        // cloud motion time (seconds)
+
+#group 1
+layout(std140) uniform MaterialParams {
+  vec3 glowColor;    // the colour of what glows (cities, lava)
+  float atmoScale;   // atmosphere radius / planet radius
+  vec3 cloudTint;    // the clouds' albedo
+  float cloudOpacity; // 0 no clouds
+  vec3 atmoTint;     // the air's colour: x the Rayleigh coefficients ((1, 1, 1) a blue sky)
+  float nightOnly;   // 1: what glows shows only in the dark (lights), 0 always (lava)
+  float cloudSpeed;  // drift of the clouds, radians a second
+  float sunLight;    // the star's light on the surface
+  float roughness;   // of the land (the sea is smooth)
+  float glow;        // how bright what glows is
+};
+uniform samplerCube surface;
+uniform samplerCube detail;
+uniform samplerCube clouds;
+
+vec3 turnY(vec3 p, float a) {
+  float c = cos(a), s = sin(a);
+  return vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
+}
+
+// GGX highlight times Fresnel (water, F0 0.02), over the cosine
+float glint(vec3 N, vec3 V, vec3 L, float rough) {
+  vec3 H = normalize(L + V);
+  float NH = max(dot(N, H), 0.0);
+  float a2 = pow4(rough);
+  float d = NH * NH * (a2 - 1.0) + 1.0;
+  float D = a2 / (PI * d * d);
+  float f = 1.0 - max(dot(V, H), 0.0);
+  float F = 0.02 + 0.98 * f * pow4(f);
+  return D * F / (4.0 * max(dot(N, V), 0.05));
+}
+
+void main() {
+  vec3 L = starDir;
+  vec3 V = normalize(eye - pos);       // toward the eye
+  vec3 Ng = normalize(normal);         // the sphere's
+  vec3 p = normalize(vertPos);         // object space: where on the maps
+  // The star in object space (mWorld is a rotation and a uniform scale)
+  vec3 Lo = normalize(transpose(mat3(mWorld)) * L);
+
+  vec4 s = texture(surface, p);
+  vec4 d = texture(detail, p);
+  vec3 albedo = s.rgb * s.rgb;
+  float sea = s.a;
+  vec3 N = normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
+
+  float NgL = dot(Ng, L);
+  // The bumps light only the day side: no lit hills past the terminator
+  float day = smoothstep(-0.04, 0.12, NgL);
+  float light = eclipse(pos, L, drawUser[1], drawUser[2], drawUser[3])
+              * ringShadow(pos, L, origin, drawUser[4], drawUser[5].x);
+
+  vec3 ground = albedo * max(dot(N, L), 0.0) * day;
+  float rough = mix(roughness, 0.12, sea);
+  ground += vec3(glint(N, V, L, rough) * max(dot(N, L), 0.0) * day * mix(0.15, 1.0, sea));
+
+  // Clouds: the field drifts east; their shadow is where the star's ray
+  // meets them, a little toward the star
+  float c = 0.0;
+  if (cloudOpacity > 0.0) {
+    float turn = time * cloudSpeed;
+    c = texture(clouds, turnY(p, turn)).r * cloudOpacity;
+    float shade = texture(clouds, turnY(normalize(p + Lo * 0.012), turn)).r * cloudOpacity;
+    ground *= 1.0 - 0.65 * shade * day;
+  }
+  // Lit clouds wrap a little past the terminator (they stand above the ground)
+  vec3 cloudLit = cloudTint * saturate((NgL + 0.08) / 1.08);
+  vec3 color = mix(ground, cloudLit, c) * light * sunLight;
+
+  // What glows of itself: the lights only in the dark, under the clouds dimmed
+  float dark = mix(1.0, 1.0 - smoothstep(-0.12, 0.08, NgL * light), nightOnly);
+  color += glowColor * glow * d.a * d.a * dark * (1.0 - 0.75 * c);
+
+  // The air in front of it, lit by the same star as the ground (the
+  // scattering is worked out for a star of 22)
+  vec4 atmo = atmosphereDefault(-V, eye - origin, rPlanet, rAtmo, atmoTint);
+  color = atmo.xyz * (sunLight / 22.0) + color * (1.0 - atmo.w);
+
+  FRAGMENT_CORRECT_DEPTH;
+  setAlbedo(color);
+  setAlpha(1.0);
+  setDepth();
+  setNormal(Ng);
+  setRoughness(1.0);
+  setMaterial(Material_NoShade);
+}

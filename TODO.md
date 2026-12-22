@@ -206,24 +206,24 @@ Replace the planet and moon looks with one modular, realistic generator. The con
 
 **Design**
 - **Bake once, shade cheaply.** Everything that does not move is baked when a body materializes,
-  in `gen/planet` (one uber generator) driven by a per-type *recipe*. The bake is spread over
-  frames with `TexGen.CubeBegin`, so it causes no hitch. A low-resolution cube is baked first and
-  then swapped for the full one. Per body:
-  - `surface`: RGBA8, albedo RGB plus A = sea/specular mask.
-  - `detail`: RGBA8, normal XY plus B = roughness and A = emissive mask, with flags for
-    night-only and always-on emission.
-  - `clouds`: R8 or RG8 at half resolution; giants have none.
-  - Memory at 1024 is about the same as today's single RGBA16F cube (8 bytes per texel).
-- **Modules** (`res/shader/include/planetgen/*.glsl`): integer-hash gradient noise (fixes the
-  `fract(sin)` item above), fbm/ridged/domain warp, continents, eroded mountains, craters
+  in `gen/planetbake` (one generator, an `archetype` per family) driven by a per-type *recipe*
+  (`script/Shared/Rendering/PlanetRecipes.lua`, PlanetBake.lua). Behind a loading screen the
+  cube generation already hands frames back between slices (`TexGen.pause`). Still to do: a
+  low-resolution cube first, swapped for the full one. Per body:
+  - `surface`: RGBA8, albedo RGB (square root) plus A = sea (the glint).
+  - `detail`: RGBA8, object-space normal RGB plus A = what glows.
+  - `clouds`: R8 at half resolution; giants have none.
+  - Memory at 1024 is about the same as the older single RGBA16F cube (8 bytes per texel).
+- **Modules** (`res/shader/include/planetgen/*.glsl`): integer-hash gradient noise, fbm/ridged/
+  domain warp, continents, eroded mountains and biomes (`noise`, `terrestrial`: done); craters
   (3 scales), sea and shelf, biome ramps (height × latitude × moisture), ice caps, mineral
   mottling, emissive layers (lava, fissures, cities, biolight), giant bands with vortices.
   A recipe turns modules on and weights them.
-- **Recipes** (`script/Shared/Rendering/PlanetRecipes.lua`): one per planet type and one for moons.
-  Each draws its values from the body's RNG, with palettes as ramps. Recipes replace `LOOKS` in
-  `SolarSystemVisualizer.lua` and the `style`/`glowMode` branches in `material/planet.glsl`.
+- **Recipes**: one per planet type and one for moons, drawn from the body's RNG. A type with a
+  recipe is drawn with `PlanetBaked` (`material/planetbaked.glsl`); the rest keep `LOOKS` in
+  `SolarSystemVisualizer.lua` and `material/planet.glsl` until they move over. Rocky is done.
   No compatibility with the old looks.
-- **Runtime shader** (`material/planet.glsl`, rewritten and shared with moons):
+- **Runtime shader** (`material/planetbaked.glsl`, to be shared with moons):
   - Lighting: albedo plus baked normal, ocean GGX glint from the mask, Lommel–Seeliger blend when
     airless, and limb darkening for giants.
   - Clouds: a two-phase flow-map drift (no smearing), with the shadow from one offset sample.
@@ -248,10 +248,6 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG1 Foundation: modules, recipe plumbing, new texture layout, time-sliced bake, rewritten
-      runtime shader; the Rocky (terrestrial) type on it; a `tools/` contact-sheet capture of
-      all types; tests for recipe coverage (every type has one) and determinism (same seed, same
-      values).
 - [ ] PG2 Atmosphere: scattering with the planet's shadow, transmittance LUT, per-type
       tint/density, quality sample counts.
 - [ ] PG3 Clouds: cloud cube, flow-map drift, cumulus + cirrus, cyclones, shadows; cover per

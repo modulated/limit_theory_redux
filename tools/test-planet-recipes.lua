@@ -1,0 +1,121 @@
+--[[----------------------------------------------------------------------------
+  test-planet-recipes: headless tests of the planet recipes
+  (script/Shared/Rendering/PlanetRecipes.lua): every recipe sets every
+  bake parameter and look field with a sane value, only real planet types
+  have one, and a seed always makes the same recipe.
+
+  Usage:
+      luajit tools/test-planet-recipes.lua
+
+  Exit status 1 on any assertion failure.
+------------------------------------------------------------------------------]]
+
+---@type string
+local repoRoot = (function()
+    local thisFile = debug.getinfo(1, "S").source:gsub("^@", "")
+    local dir = thisFile:match("^(.*)[/\\]tools[/\\]test%-planet%-recipes%.lua$")
+    return dir or "."
+end)()
+
+package.path = table.concat({
+    repoRoot .. "/script/?.lua",
+    repoRoot .. "/script/?/__init__.lua",
+    repoRoot .. "/tools/?.lua",
+    package.path,
+}, ";")
+
+local HeadlessEnv = require("lib.headless_env")
+HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
+dofile(repoRoot .. "/script/Enums/Gen.lua")
+
+local PlanetRecipes = require("Shared.Rendering.PlanetRecipes")
+
+local passed = 0
+local failed = 0
+
+---@param cond boolean
+---@param label string
+local function check(cond, label)
+    if cond then
+        passed = passed + 1
+    else
+        failed = failed + 1
+        io.stderr:write("FAIL: " .. label .. "\n")
+    end
+end
+
+--- The fields of `gen/planetbake`'s `Params` past the cube face's and the
+--- two PlanetBake fills in (seedOffset, pass), read from the shader: a
+--- recipe must set every one.
+---@return string[]
+local function bakeParams()
+    local f = assert(io.open(repoRoot .. "/res/shader/fragment/gen/planetbake.glsl", "r"))
+    local src = f:read("*a")
+    f:close()
+    local block = assert(src:match("uniform Params%s*{(.-)};"), "Params block")
+    local names = {}
+    for name in block:gmatch("[%w]+%s+([%w_]+)%s*;") do
+        if not name:match("^gen") and name ~= "seedOffset" and name ~= "pass" then
+            names[#names + 1] = name
+        end
+    end
+    return names
+end
+
+---@param v number|Vec3f|boolean|nil
+---@return boolean
+local function finite(v)
+    if type(v) == "number" then return v == v and v > -1e6 and v < 1e6 end
+    if type(v) == "table" then return finite(v.x) and finite(v.y) and finite(v.z) end
+    return false
+end
+
+local validTypes = {}
+for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
+
+local params = bakeParams()
+check(#params >= 10, "the bake's Params were read from the shader")
+local lookFields = { "glowColor", "glow", "nightOnly", "cloudTint", "cloudOpacity", "cloudSpeed",
+                     "atmoTint", "sunLight", "roughness" }
+
+local types = PlanetRecipes.types()
+check(#types >= 1, "there are recipes")
+for _, planetType in ipairs(types) do
+    check(validTypes[planetType] == true, planetType .. " is a planet type")
+    check(PlanetRecipes.has(planetType), planetType .. " has a recipe")
+    for seed = 1, 20 do
+        local recipe = assert(PlanetRecipes.make(planetType, RNG.Create(seed)))
+        local bake = recipe.bake --[[@as table<string, number|Vec3f>]]
+        for _, name in ipairs(params) do
+            check(finite(bake[name]), ("%s seed %d sets bake.%s"):format(planetType, seed, name))
+        end
+        for name in pairs(bake) do
+            local known = false
+            for _, p in ipairs(params) do known = known or p == name end
+            check(known, ("%s bake.%s is a Params field of gen/planetbake"):format(planetType, name))
+        end
+        local look = recipe.look --[[@as table<string, number|Vec3f>]]
+        for _, name in ipairs(lookFields) do
+            check(finite(look[name]), ("%s seed %d sets look.%s"):format(planetType, seed, name))
+        end
+        check(look.sunLight > 0, planetType .. " is lit")
+        check(type(recipe.clouds) == "boolean", planetType .. " says whether it has clouds")
+    end
+
+    -- Determinism: the same seed, the same recipe
+    local a = assert(PlanetRecipes.make(planetType, RNG.Create(77)))
+    local b = assert(PlanetRecipes.make(planetType, RNG.Create(77)))
+    for _, name in ipairs(params) do
+        local va = (a.bake --[[@as table<string, number|Vec3f>]])[name]
+        local vb = (b.bake --[[@as table<string, number|Vec3f>]])[name]
+        local same = type(va) == "number" and va == vb
+            or type(va) == "table" and va.x == vb.x and va.y == vb.y and va.z == vb.z
+        check(same, ("%s bake.%s is the same for the same seed"):format(planetType, name))
+    end
+end
+
+check(PlanetRecipes.make(nil, RNG.Create(1)) == nil, "no type, no recipe")
+check(not PlanetRecipes.has("NotAType"), "an unknown type has no recipe")
+
+print(("test-planet-recipes: %d passed, %d failed"):format(passed, failed))
+if failed > 0 then os.exit(1) end

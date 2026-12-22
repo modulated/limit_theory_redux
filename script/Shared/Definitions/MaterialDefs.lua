@@ -142,6 +142,7 @@ MaterialType {
 
 ---@class Materials
 ---@field PlanetSurface MaterialType
+---@field PlanetBaked MaterialType
 -- Per instance: color1..4, atmoScale and the look of its type (from the planet's gen
 -- options, PlanetMaterials.planet; the shaders derive rPlanet/rAtmo from the draw's
 -- scale, so a rescaled body stays right). The defaults are the look before there were
@@ -169,6 +170,37 @@ MaterialType {
     ---@param user DrawUserBuffer
     perDraw  = function(entity, user)
         ---@cast entity Entity
+        user[0].x = entity:get(CelestialComponents.Simulation.CloudMotion):getTime()
+        local Eclipses = eclipses()
+        Eclipses.fill(entity, user, 1)
+        Eclipses.fillRing(entity, user, 4)
+    end,
+}
+
+-- A planet drawn from its baked maps (PlanetBake.lua; PlanetMaterials.baked
+-- writes its recipe's look). The planet types with a recipe use it; the rest
+-- PlanetSurface, until they move over.
+MaterialType {
+    name     = "PlanetBaked",
+    timedPass = "Planet",
+    shader   = { "wvp", "material/planetbaked" },
+    state    = { blend = BlendMode.Disabled },
+    defaults = {
+        atmoTint  = Vec3f(1.0, 1.0, 1.0),
+        cloudTint = Vec3f(0.85, 0.86, 0.88),
+        sunLight  = 5.0,
+        roughness = 0.85,
+    },
+    textures = {
+        surface = { sampler = Samplers.LinearMipClamp }, -- set per planet
+        detail  = { sampler = Samplers.LinearMipClamp },
+        clouds  = { sampler = Samplers.LinearMipClamp },
+    },
+    -- As PlanetSurface: drawUser[0].x the cloud time, [1..3] the moons that
+    -- can shadow it, [4], [5].x its ring's plane and band
+    ---@param entity Entity
+    ---@param user DrawUserBuffer
+    perDraw  = function(entity, user)
         user[0].x = entity:get(CelestialComponents.Simulation.CloudMotion):getTime()
         local Eclipses = eclipses()
         Eclipses.fill(entity, user, 1)
