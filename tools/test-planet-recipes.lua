@@ -76,7 +76,18 @@ for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
 local params = bakeParams()
 check(#params >= 10, "the bake's Params were read from the shader")
 local lookFields = { "glowColor", "glow", "nightOnly", "cloudTint", "cloudOpacity", "cloudSpeed", "airDensity", "haze",
-                     "atmoTint", "sunLight", "roughness" }
+                     "atmoTint", "sunLight", "roughness", "eyeball", "eyeHot" }
+
+-- PlanetBake lists the fields it hands the bake one by one: one left out
+-- would reach the shader as 0
+do
+    local f = assert(io.open(repoRoot .. "/script/Shared/Rendering/PlanetBake.lua", "r"))
+    local src = f:read("*a")
+    f:close()
+    for _, name in ipairs(params) do
+        check(src:find(name .. " = b." .. name, 1, true) ~= nil, "PlanetBake passes bake." .. name)
+    end
+end
 
 local types = PlanetRecipes.types()
 check(#types >= 1, "there are recipes")

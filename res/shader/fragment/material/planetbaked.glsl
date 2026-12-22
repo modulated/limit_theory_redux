@@ -33,6 +33,8 @@ layout(std140) uniform MaterialParams {
   float airDensity;  // the air's thickness (1 Earth-like)
   float haze;        // Mie haze (dust, smog) in the air
   float airSteps;    // view samples of the air
+  vec3 eyeHot;       // an eyeball world's scorched face (albedo)
+  float eyeball;     // 1: tidally locked, its climate set by where its star stands
 };
 uniform samplerCube surface;
 uniform samplerCube detail;
@@ -94,6 +96,18 @@ void main() {
   vec4 d = texture(detail, p);
   vec3 albedo = s.rgb * s.rgb;
   float sea = s.a;
+  // An eyeball world: scorched desert face-on to its star, ice on the far
+  // side, the baked temperate land and sea in the ring between; the edges
+  // ragged with the terrain's own shading
+  if (eyeball > 0.5) {
+    float lum = dot(s.rgb, vec3(0.3, 0.5, 0.2));
+    float sub = dot(p, Lo) + (lum - 0.3) * 0.5;
+    float hot = smoothstep(0.45, 0.65, sub);
+    float ice = 1.0 - smoothstep(-0.25, -0.08, sub);
+    albedo = mix(albedo, eyeHot * (0.75 + 0.6 * lum), hot);
+    albedo = mix(albedo, vec3(0.72, 0.76, 0.80) * (0.9 + 0.2 * lum), ice);
+    sea *= (1.0 - hot) * (1.0 - ice);
+  }
   vec3 N = normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
 
   float NgL = dot(Ng, L);
@@ -102,9 +116,18 @@ void main() {
   float light = eclipse(pos, L, drawUser[1], drawUser[2], drawUser[3])
               * ringShadow(pos, L, origin, drawUser[4], drawUser[5].x);
 
-  vec3 ground = albedo * max(dot(N, L), 0.0) * day;
+  // Airless dust and rock scatter light back (Lommel-Seeliger), so the face
+  // stays bright toward the limb, unlike Lambert's fall-off; matched at the
+  // centre of the disc
+  float NL = max(dot(N, L), 0.0);
+  float diffuse = NL;
+  if (airDensity + haze <= 0.0) {
+    float NV = max(dot(Ng, V), 0.05);
+    diffuse = mix(NL, 2.0 * NL / (NL + NV), 0.7);
+  }
+  vec3 ground = albedo * diffuse * day;
   float rough = mix(roughness, 0.12, sea);
-  ground += vec3(glint(N, V, L, rough) * max(dot(N, L), 0.0) * day * mix(0.15, 1.0, sea));
+  ground += vec3(glint(N, V, L, rough) * NL * day * mix(0.15, 1.0, sea));
 
   // Clouds: the field drifts east, its shadow where the star's ray meets
   // it a little toward the star
@@ -123,10 +146,12 @@ void main() {
   color += glowColor * glow * d.a * d.a * dark * (1.0 - 0.75 * c);
 
   // The air in front of it: what it lets through, and what it scatters
-  vec3 transmit;
-  vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
-                         int(airSteps), transmit);
-  color = color * transmit + air * sunLight;
+  if (airDensity + haze > 0.0) {
+    vec3 transmit;
+    vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
+                           int(airSteps), transmit);
+    color = color * transmit + air * sunLight;
+  }
 
   FRAGMENT_CORRECT_DEPTH;
   setAlbedo(color);

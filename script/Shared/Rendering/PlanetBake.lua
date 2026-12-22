@@ -32,6 +32,7 @@ local function passArgs(recipe, offset, pass)
         archetype = b.archetype, seaLevel = b.seaLevel, landScale = b.landScale,
         mountains = b.mountains, moisture = b.moisture, iceCap = b.iceCap,
         cities = b.cities, cloudCover = b.cloudCover, relief = b.relief,
+        frozen = b.frozen, craters = b.craters, melt = b.melt,
         colDeep = b.colDeep, colShallow = b.colShallow, colSand = b.colSand,
         colGrass = b.colGrass, colForest = b.colForest, colRock = b.colRock,
         colTundra = b.colTundra, colSnow = b.colSnow,

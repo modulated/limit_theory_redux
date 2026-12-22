@@ -414,7 +414,7 @@ function SolarSystemVisualizer:_materializePlanet(entity, physicsWorld)
         local maps = PlanetBake.bake(recipe, planetRNG, texRes)
         matPlanet = Materials.PlanetBaked:instance()
         matAtmo = Materials.PlanetAir:instance()
-        PlanetMaterials.baked(matPlanet, matAtmo, maps, recipe.look, genOptions.atmoScale)
+        PlanetMaterials.baked(matPlanet, matAtmo, maps, recipe.look, genOptions.atmoScale, airless)
     else
         local texSurface = GenUtil.ShaderToTexCube(texRes, TexFormat.RGBA16F, 'gen/planet', {
             seed  = planetRNG:getUniform(),

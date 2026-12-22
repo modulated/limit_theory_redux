@@ -44,7 +44,8 @@ PlanetMaterials.airSteps = 12
 ---@param maps PlanetMaps
 ---@param look PlanetBakedLook its recipe's
 ---@param atmoScale number atmosphere radius / planet radius
-function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale)
+---@param airless boolean|nil true: no air at all (it draws no air shell)
+function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airless)
     matPlanet:setTexture("surface", maps.surface)
     matPlanet:setTexture("detail", maps.detail)
     -- No cloud map: the slot needs a cube, and the shader does not read it
@@ -55,7 +56,11 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale)
     p.cloudOpacity = maps.clouds and look.cloudOpacity or 0
     p.atmoTint, p.atmoScale = look.atmoTint, atmoScale
     p.sunLight, p.roughness = look.sunLight, look.roughness
-    p.airDensity, p.haze, p.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
+    -- An airless world (no air shell) has no air on its face either
+    p.airDensity = airless and 0 or look.airDensity
+    p.haze = airless and 0 or look.haze
+    p.airSteps = PlanetMaterials.airSteps
+    p.eyeball, p.eyeHot = look.eyeball, look.eyeHot
     matPlanet:commit()
 
     if matAtmo then

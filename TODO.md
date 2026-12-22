@@ -216,16 +216,20 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   - Memory at 1024 is about the same as the older single RGBA16F cube (8 bytes per texel).
 - **Modules** (`res/shader/include/planetgen/*.glsl`): integer-hash gradient noise, fbm/ridged/
   domain warp, continents, eroded mountains and biomes (`noise`, `terrestrial`: done); craters
-  (3 scales), sea and shelf, biome ramps (height × latitude × moisture), ice caps, mineral
-  mottling, emissive layers (lava, fissures, cities, biolight), giant bands with vortices.
-  A recipe turns modules on and weights them.
+  (`craters`: done, 4 scales with rims, peaks and fresh ejecta), sea and shelf, biome ramps
+  (height × latitude × moisture), ice caps, mineral mottling, emissive layers (lava, fissures,
+  cities, biolight), giant bands with vortices. A recipe turns modules on and weights them.
+  `gen/planetbake` archetypes so far: terrestrial (land and sea, a frozen sea for Icy), arid,
+  cratered and lava.
 - **Recipes**: one per planet type and one for moons, drawn from the body's RNG. A type with a
   recipe is drawn with `PlanetBaked` (`material/planetbaked.glsl`); the rest keep `LOOKS` in
-  `SolarSystemVisualizer.lua` and `material/planet.glsl` until they move over. Rocky is done.
+  `SolarSystemVisualizer.lua` and `material/planet.glsl` until they move over. The rocky family
+  is done (Rocky, Ocean, Desert, Icy, Barren, Iron, Lava, Toxic, Methane, Eyeball); an
+  eyeball's climate is drawn from where its star stands, not baked.
   No compatibility with the old looks.
 - **Runtime shader** (`material/planetbaked.glsl`, to be shared with moons):
   - Lighting: albedo plus baked normal, ocean GGX glint from the mask, Lommel–Seeliger blend when
-    airless, and limb darkening for giants.
+    airless (done), and limb darkening for giants.
   - Clouds (done): a two-phase flow-map drift (no smearing; each phase reads a new longitude, so
     the weather changes slowly), with the shadow from one offset sample.
   - Giants: bands drift on two phases by latitude, with up to 3 live storm swirls passed as
@@ -251,8 +255,6 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG4 Rocky family: Desert, Barren, Ocean, Icy, Lava, Toxic, Methane, Iron, Eyeball, with their
-      cloud cover (Ocean heavy, Toxic deck, Methane haze).
 - [ ] PG5 Giants: band bake and two-phase drift with live storms: GasGiant, IceGiant (banded
       and pale), HotJupiter (night glow), SuperPuff (hazy).
 - [ ] PG6 Moons: the moon recipe (minerals by deposit, craters, regolith), replacing `gen/moon`

@@ -193,6 +193,8 @@ MaterialType {
         airDensity = 1.0,
         haze      = 1.0,
         airSteps  = 12,
+        eyeHot    = Vec3f(0.30, 0.17, 0.08),
+        eyeball   = 0,
     },
     textures = {
         surface = { sampler = Samplers.LinearMipClamp }, -- set per planet

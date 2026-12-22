@@ -9,7 +9,9 @@
      1 detail   RGB the object-space normal (* 0.5 + 0.5),
                 A what glows of itself (square root)
      2 clouds   R the cloud cover
-   `archetype` picks the generator: 0 land and sea (terrestrial).
+   `archetype` picks the generator: 0 land and sea (terrestrial), 1 arid
+   (dust plains, basalt, canyons), 2 cratered (airless rock and metal),
+   3 lava (a dark crust split by molten channels).
 ----------------------------------------------------------------------------- */
 
 #group 2
@@ -36,6 +38,9 @@ layout(std140) uniform Params {
   vec3 colSnow;    // snow and ice
   float cloudCover; // cloud cover (0 none, 1 Earth-like)
   float relief;    // bump strength of the terrain in the normal
+  float frozen;    // 1: the sea is ice (no glint, cracked)
+  float craters;   // crater density (0 none .. 1 saturated)
+  float melt;      // how much of a lava world's crust is molten
 };
 
 #include texcube
@@ -43,12 +48,17 @@ layout(std140) uniform Params {
 #include planetgen/terrestrial
 #include planetgen/craters
 
+// -- Land and sea (archetype 0) -------------------------------------------------
+
 vec3 terrestrialAlbedo(vec3 p, float lat, float h, float cont, out float sea) {
   sea = 0.0;
   vec3 alb;
   if (cont < 0.0) {
     alb = mix(colShallow, colDeep, smoothstep(0.0, 0.10, -cont));
-    sea = 1.0;
+    sea = 1.0 - frozen;
+    // Frozen seas: pack ice, mottled and cracked
+    float cracks = smoothstep(0.035, 0.0, abs(pgNoise(p * 7.0))) + smoothstep(0.02, 0.0, abs(pgNoise(p * 19.0)));
+    alb *= mix(1.0, (0.85 + 0.3 * (pgFbm(p * 9.0, 4) * 0.5 + 0.5)) * (1.0 - 0.35 * min(cracks, 1.0)), frozen);
   } else {
     float wet = pgMoisture(p, lat, moisture);
     alb = mix(colSand, colGrass, smoothstep(0.25, 0.5, wet));
@@ -76,6 +86,132 @@ float terrestrialLights(vec3 p, vec3 n, float lat, float h, float cont) {
   return clamp((pt + 0.08) * settle * cities, 0.0, 1.0);
 }
 
+// -- Arid (archetype 1) ----------------------------------------------------------
+// colSand the low plains, colRock the high ground, colForest dark basalt,
+// colShallow the canyon floors, colSnow the polar frost
+
+float aridCanyon(vec3 p) {
+  return smoothstep(0.92, 0.99, pgRidge(p * 1.8 + 7.0, 6));
+}
+
+float aridHeight(vec3 p, out float cont) {
+  cont = pgFbm(p * 1.4 * landScale, 6);
+  return cont * 0.5 + pgRidge(p * 4.0, 9) * 0.4 * mountains - aridCanyon(p) * 0.25;
+}
+
+vec3 aridAlbedo(vec3 p, float lat, float cont) {
+  vec3 alb = mix(colSand, colRock, smoothstep(-0.3, 0.4, cont));
+  alb = mix(alb, colForest, smoothstep(0.1, 0.35, pgFbm(p * 2.2 + 4.0, 6)) * 0.75);
+  alb = mix(alb, colShallow, aridCanyon(p) * 0.8);
+  // wind streaks: dust dragged east-west
+  alb *= 0.9 + 0.2 * (pgFbm(vec3(p.x * 3.0, p.y * 24.0, p.z * 3.0), 4) * 0.5 + 0.5);
+  alb *= 0.85 + 0.3 * (pgFbm(p * 70.0, 4) * 0.5 + 0.5);
+  return mix(alb, colSnow, pgIceCap(p, lat, iceCap));
+}
+
+// -- Cratered (archetype 2) ------------------------------------------------------
+// colSand the highlands, colRock the dark basins (maria), colForest a
+// mineral mottle, colTundra fresh ejecta, colSnow polar ice
+
+float crateredBasins(vec3 p) {
+  return smoothstep(-0.05, 0.25, pgFbm(p * 1.2 * landScale + 3.0, 5) - seaLevel);
+}
+
+float crateredHeight(vec3 p, out float fresh) {
+  float basins = crateredBasins(p);
+  float h = pgFbm(p * 2.0, 6) * 0.15 * mountains + pgRidge(p * 5.0, 6) * 0.05 * mountains;
+  h = h * mix(1.0, 0.4, basins) - basins * 0.05;
+  return h + pgCraters(p, craters, fresh);
+}
+
+vec3 crateredAlbedo(vec3 p, float lat, float fresh) {
+  vec3 alb = mix(colSand, colRock, crateredBasins(p));
+  alb = mix(alb, colForest, smoothstep(0.0, 0.5, pgFbm(p * 4.0 + 17.0, 5)) * 0.5);
+  alb *= 0.8 + 0.4 * (pgFbm(p * 50.0, 4) * 0.5 + 0.5);
+  alb = mix(alb, colTundra, clamp(fresh, 0.0, 1.0) * 0.6);
+  return mix(alb, colSnow, pgIceCap(p, lat, iceCap));
+}
+
+// -- Lava (archetype 3) ----------------------------------------------------------
+// colForest the dark crust, colRock the lighter crust, colShallow the cooling
+// rims of the channels
+
+float lavaRidge(vec3 p) {
+  return pgRidge(p * 3.2 * landScale + pgWarp(p * 2.0, 4) * 0.8, 8);
+}
+
+float lavaMelt(vec3 p, float r) {
+  return smoothstep(1.0 - 0.14 * melt, 1.0, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
+}
+
+// -- All archetypes --------------------------------------------------------------
+
+// Height (about [-0.6, 1]) at the unit direction `n`; `isSea` is 1 where it
+// is a sea surface (no bumps)
+float heightAt(vec3 n, out float isSea) {
+  vec3 p = n + seedOffset;
+  isSea = 0.0;
+  if (archetype < 0.5) {
+    float cont;
+    float h = pgTerrain(p, landScale, seaLevel, mountains, cont);
+    isSea = cont < 0.0 ? 1.0 : 0.0;
+    float fr;
+    return h + pgCraters(p, craters, fr);
+  }
+  if (archetype < 1.5) {
+    float cont, fr;
+    return aridHeight(p, cont) + pgCraters(p, craters, fr);
+  }
+  if (archetype < 2.5) {
+    float fr;
+    return crateredHeight(p, fr);
+  }
+  float r = lavaRidge(p);
+  return r * 0.3 - lavaMelt(p, r) * 0.2 + pgFbm(p * 6.0, 4) * 0.1;
+}
+
+// What glows of itself at `n` (city lights, molten rock), [0, 1]
+float glowAt(vec3 n) {
+  vec3 p = n + seedOffset;
+  if (archetype < 0.5) {
+    if (cities <= 0.0) return 0.0;
+    float cont;
+    float h = pgTerrain(p, landScale, seaLevel, mountains, cont);
+    return terrestrialLights(p, n, abs(n.y), h, cont);
+  }
+  if (archetype < 2.5) return 0.0;
+  float r = lavaRidge(p);
+  return clamp(lavaMelt(p, r) + smoothstep(0.75, 0.92, r) * 0.15, 0.0, 1.0);
+}
+
+// Albedo at `n`, `sea` 1 where water glints
+vec3 albedoAt(vec3 n, out float sea) {
+  vec3 p = n + seedOffset;
+  float lat = abs(n.y);
+  sea = 0.0;
+  if (archetype < 0.5) {
+    float cont;
+    float h = pgTerrain(p, landScale, seaLevel, mountains, cont);
+    return terrestrialAlbedo(p, lat, h, cont, sea);
+  }
+  if (archetype < 1.5) {
+    float cont, fresh;
+    aridHeight(p, cont);
+    pgCraters(p, craters, fresh);
+    return mix(aridAlbedo(p, lat, cont), colTundra, clamp(fresh, 0.0, 1.0) * 0.4);
+  }
+  if (archetype < 2.5) {
+    float fresh;
+    crateredHeight(p, fresh);
+    return crateredAlbedo(p, lat, fresh);
+  }
+  float r = lavaRidge(p);
+  float m = lavaMelt(p, r);
+  vec3 alb = mix(colForest, colRock, pgFbm(p * 20.0, 5) * 0.5 + 0.5);
+  alb = mix(alb, colShallow, smoothstep(0.7, 0.9, r) * 0.5);
+  return mix(alb, colForest * 0.5, m);
+}
+
 float clouds(vec3 n) {
   vec3 a = n;
   // a few storms curl the field
@@ -101,32 +237,27 @@ float clouds(vec3 n) {
 
 void main() {
   vec3 n = cubeMapDir(uv);
-  vec3 p = n + seedOffset;
-  float lat = abs(n.y);
 
   if (pass > 1.5) {
     outColor = vec4(clouds(n), 0.0, 0.0, 1.0);
     return;
   }
 
-  float cont;
-  float h = pgTerrain(p, landScale, seaLevel, mountains, cont);
   if (pass < 0.5) {
     float sea;
-    vec3 alb = terrestrialAlbedo(p, lat, h, cont, sea);
+    vec3 alb = albedoAt(n, sea);
     outColor = vec4(sqrt(max(alb, vec3(0.0))), sea);
     return;
   }
 
-  // The normal from the height a texel or so either way (the sea is flat)
+  // The normal from the height a texel or so either way (a sea is flat)
   vec3 tx = normalize(cross(n, abs(n.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
   vec3 ty = cross(n, tx);
   float e = 1.5 / genSize.x;
-  float c1;
-  float hx = pgTerrain(normalize(n + tx * e) + seedOffset, landScale, seaLevel, mountains, c1);
-  float hy = pgTerrain(normalize(n + ty * e) + seedOffset, landScale, seaLevel, mountains, c1);
-  float land = cont < 0.0 ? 0.0 : 1.0;
-  vec3 N = normalize(n - (tx * (hx - h) + ty * (hy - h)) / e * relief * land);
-  float glow = terrestrialLights(p, n, lat, h, cont);
-  outColor = vec4(N * 0.5 + 0.5, sqrt(glow));
+  float isSea, f1;
+  float h = heightAt(n, isSea);
+  float hx = heightAt(normalize(n + tx * e), f1);
+  float hy = heightAt(normalize(n + ty * e), f1);
+  vec3 N = normalize(n - (tx * (hx - h) + ty * (hy - h)) / e * relief * (1.0 - isSea));
+  outColor = vec4(N * 0.5 + 0.5, sqrt(glowAt(n)));
 }
