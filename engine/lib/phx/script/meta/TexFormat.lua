@@ -1,7 +1,27 @@
 -- AUTO GENERATED. DO NOT MODIFY!
 ---@meta
 
----@class TexFormat: integer
+---@class (exact) TexFormat: integer
+---@field R8 TexFormat
+---@field R16 TexFormat
+---@field R16F TexFormat
+---@field R32F TexFormat
+---@field RG8 TexFormat
+---@field RG16 TexFormat
+---@field RG16F TexFormat
+---@field RG32F TexFormat
+---@field RGBA8 TexFormat
+---@field RGBA16 TexFormat
+---@field RGBA16F TexFormat
+---@field RGBA32F TexFormat
+---@field Depth16 TexFormat
+---@field Depth24 TexFormat
+---@field Depth32F TexFormat
+---@field RGBA8Srgb TexFormat
+---@field Components fun(this: TexFormat): integer
+---@field GetSize fun(this: TexFormat): integer
+---@field IsColor fun(this: TexFormat): boolean
+---@field IsDepth fun(this: TexFormat): boolean
 TexFormat = {
     R8 = 0,
     R16 = 1,
@@ -18,6 +38,7 @@ TexFormat = {
     Depth16 = 12,
     Depth24 = 13,
     Depth32F = 14,
+    RGBA8Srgb = 15,
 }
 
 ---@param this TexFormat

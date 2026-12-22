@@ -67,14 +67,16 @@ local function copyTable(source)
     if rawtype(source) ~= "table" then
         return source
     end
-    ---@type table<string|integer|LuaTableValue, TableValue>
+    ---@type table<TableKey, TableVal>
     local result = {}
-    for key, value in pairs(source --[[@as table<string|integer|LuaTableValue, TableValue>]]) do
+    for key, value in pairs(source --[[@as table<TableKey, TableVal>]]) do
         result[key] = copyTable(value)
     end
     return result
 end
 
+---@param seed GameSeed
+---@return ArmedShipSeedStreams
 local function createSeedStreams(seed)
     local master = RNG.Create(seed)
     assert(master, "armed ship construction could not create its master RNG")
@@ -247,8 +249,8 @@ function ArmedShipBuilder:build(recipe, options)
         local shipSpec = copyTable(recipe.ship or {})
         shipSpec.config = shipSpec.config or {}
         if options.shipConfig then
-            local dst = shipSpec.config --[[@as table<string, TableValue>]]
-            for key, value in pairs(options.shipConfig --[[@as table<string, TableValue>]]) do
+            local dst = shipSpec.config --[[@as table<string, TableVal>]]
+            for key, value in pairs(options.shipConfig --[[@as table<string, TableVal>]]) do
                 dst[key] = value
             end
         end

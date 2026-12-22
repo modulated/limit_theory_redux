@@ -14,7 +14,7 @@ local MODE_TRANSITIONS = {
     [AutoPilotMode.Orbit]    = { [AutoPilotMode.Idle] = true, [AutoPilotMode.Approach] = true },
 }
 
----@class AutoPilotComponent: Component
+---@class (exact) AutoPilotComponent: Component
 ---@field _fsm StateMachine
 ---@field _active boolean
 ---@field _targetEntity Entity|nil
@@ -51,7 +51,7 @@ local MODE_TRANSITIONS = {
 ---@field targetVelZ number
 ---@field warpTargetMult number|nil
 ---@field warpBaseSpeed number|nil
----@overload fun(): AutoPilotComponent
+---@field Mode table<string, AutoPilotMode>
 local AutoPilotComponent = Subclass("AutoPilotComponent", Component, function(self)
     ---@cast self AutoPilotComponent
     self:setComponentName("AutoPilot")
@@ -76,6 +76,9 @@ local AutoPilotComponent = Subclass("AutoPilotComponent", Component, function(se
     self.targetVelZ    = 0
     self._prevTargetPos = nil    -- for velocity computation
 end)
+
+---@class (exact) AutoPilotComponent
+---@overload fun(): AutoPilotComponent
 
 AutoPilotComponent.Mode = AutoPilotMode
 
@@ -132,10 +135,15 @@ function AutoPilotComponent:getArrivalRange()  return self._arrivalRange end
 function AutoPilotComponent:getElapsed()       return self._elapsed end
 
 -- SETTERS
+---@param v boolean
 function AutoPilotComponent:setActive(v)        self._active = v end
+---@param v Entity|nil
 function AutoPilotComponent:setTargetEntity(v)  self._targetEntity = v end
+---@param v Position|nil
 function AutoPilotComponent:setTargetPos(v)     self._targetPos = v end
+---@param v number
 function AutoPilotComponent:setArrivalRange(v)  self._arrivalRange = v end
+---@param v number
 function AutoPilotComponent:setElapsed(v)       self._elapsed = v end
 
 --- Get target name for HUD display

@@ -41,12 +41,10 @@ MENU_WEIGHT_KEYS: frozenset[str] = frozenset({"regular", "medium", "bold", "ligh
 # copy-constructors, or full-screen alpha darken).
 COLOR_ALLOWLIST: frozenset[str] = frozenset({
     "Components/Default/Container.lua",
-    "Components/Default/ScrollArea.lua",
     "Components/Default/TextView.lua",
     "Components/Hud/RichText.lua",
     "Components/Hud/UIJuice.lua",
     "Components/Motion.lua",
-    "Layouts/Grid.lua",
     "UICore/Darken.lua",
 })
 
