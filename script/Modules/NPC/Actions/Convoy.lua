@@ -23,6 +23,10 @@ function Convoy:getName()
     return "Under escort"
 end
 
+---@param x number
+---@param y number
+---@param z number
+---@return number
 local function length(x, y, z) return math.sqrt(x * x + y * y + z * z) end
 
 ---@param npc NpcRecord
@@ -49,8 +53,12 @@ function Convoy:onUpdate(npc, ctx, dt)
         if self.to.dock then
             if ctx:canDock(npc, self.to.dock) then ctx:dock(npc, self.to.dock) end
         elseif self.to.gate then
-            npc.pilot.leaving = true
-            npc.leftVia = self.to.gate
+            if ctx.markLeaving then
+                ctx:markLeaving(npc, self.to.gate)
+            else
+                npc.pilot.leaving = true
+                npc.leftVia = self.to.gate
+            end
         end
         self:finish(npc)
         return

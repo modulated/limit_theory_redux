@@ -586,6 +586,7 @@ function RenderCoreSystem:render(data)
     Profiler.End() -- Render.UI.Composite
 
     -- Post-processing chain
+    -- HDR passes (linear scene-referred light)
     Profiler.Begin('Render.Post.Downsample')
     self:downsampleForPost()
     Profiler.End()
@@ -598,6 +599,15 @@ function RenderCoreSystem:render(data)
     self:bloom(self.postSettings.bloom.radius)
     Profiler.End()
 
+    Profiler.Begin('Render.Post.Tonemap')
+    self:tonemap(dt)
+    Profiler.End()
+
+    -- LDR passes (display-referred [0, 1])
+    Profiler.Begin('Render.Post.ColorGrade')
+    self:colorgrade()
+    Profiler.End()
+
     Profiler.Begin('Render.Post.FXAA')
     self:fxaa()
     Profiler.End()
@@ -606,20 +616,8 @@ function RenderCoreSystem:render(data)
     self:sharpen()
     Profiler.End()
 
-    Profiler.Begin('Render.Post.ColorGrade')
-    self:colorgrade()
-    Profiler.End()
-
-    Profiler.Begin('Render.Post.Tonemap')
-    self:tonemap(dt)
-    Profiler.End()
-
     Profiler.Begin('Render.Post.TravelDrive')
     self:travelDrive()
-    Profiler.End()
-
-    Profiler.Begin('Render.Post.Dither')
-    self:dither()
     Profiler.End()
 
     Profiler.Begin('Render.Post.Vignette')
@@ -632,6 +630,10 @@ function RenderCoreSystem:render(data)
 
     Profiler.Begin('Render.Post.Film')
     self:film()
+    Profiler.End()
+
+    Profiler.Begin('Render.Post.Dither')
+    self:dither()
     Profiler.End()
 
     Profiler.Begin('Render.UI.Backdrop')
@@ -982,7 +984,7 @@ function RenderCoreSystem:colorPassDesc(label, tex, level, clear)
 end
 
 -- `Params` struct types of the filters, by shader name.
----@type table<string, ShaderBlockType>
+---@type table<string, ShaderBlockType<ShaderParams>>
 local paramsTypes = {}
 
 --- One post-processing filter pass: the current level of `buffer0` through
@@ -1643,7 +1645,7 @@ function RenderCoreSystem:colorLut(file)
     if not entry then
         entry = self.luts[""]
         if not entry then
-            local data = ffi.new("uint8_t[32]") --[[@as table<integer, integer>]]
+            local data = ffi.new("uint8_t[32]")
             for i = 0, 7 do
                 data[4 * i] = (i % 2) * 255
                 data[4 * i + 1] = (math.floor(i / 2) % 2) * 255
@@ -1768,6 +1770,10 @@ function RenderCoreSystem:presentAll(pass, sx, sy)
     pass:setPipeline(Pipelines.get(sh, FullscreenState))
     local hx, hy = math.floor(sx / 2), math.floor(sy / 2)
     local level = self.level or 0
+    ---@param bufKey BufferName
+    ---@param bufLevel integer
+    ---@param x integer
+    ---@param y integer
     local function draw(bufKey, bufLevel, x, y)
         pass:setViewport(x, y, hx, hy)
         pass:setInputs(self.buffers[bufKey]:mipView(bufLevel), Samplers.LinearClamp)

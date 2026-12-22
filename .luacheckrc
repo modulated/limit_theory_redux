@@ -67,7 +67,7 @@ files["script/Shared/Save/SaveWorker.lua"] = {
 files["script/Globals.lua"] = {
     globals = {
         "Core", "Render", "Config", "Enums", "GameState",
-        "UICore", "UILayout", "UIComponent",
+        "UICore", "UIComponent",
         "AppInit", "AppEventLoop", "EventTunnels", "EventTunnelNames", "AppClose", "Meridian",
     },
 }
@@ -121,7 +121,6 @@ files["script/States/App/Meridian.lua"] = {
 
 -- Namespace population directories
 files["script/UI/HmGui/UICore/*.lua"] = { globals = { "UICore" } }
-files["script/UI/HmGui/Layouts/*.lua"] = { globals = { "UILayout" } }
 files["script/UI/HmGui/Components/**/*.lua"] = { globals = { "UIComponent" } }
 files["script/Enums/**/*.lua"] = { globals = { "Enums" } }
 files["script/Config/**/*.lua"] = { globals = { "Config" } }
@@ -408,7 +407,6 @@ read_globals = {
     "Enums",
     "GameState",
     "UICore",
-    "UILayout",
     "UIComponent",
     "AppInit",
     "AppEventLoop",
@@ -482,8 +480,7 @@ read_globals = {
     "Class", "Subclass", "List", "Map", "Settings",
 
     -- Core.CFFI (inlined into _G)
-    "CArray", "CMultiArray", "CMultiPointer", "CPointer", "CReference",
-    "CStruct", "Ref", "Type",
+    "CPointer", "CStruct", "Ref", "Type",
 
     -- Render (inlined into _G)
     "Backdrop", "Cache", "Pipelines", "PolyMesh",
@@ -518,7 +515,7 @@ read_globals = {
     "File", "FocusType", "Font", "FrameStage", "GamepadAxis", "GamepadButton",
     "GamepadState", "GenDesc", "Guid", "GuiLayoutType", "Hash", "HmGui", "Imm",
     "InputDevice", "InputDeviceId", "InputDeviceType", "InstanceField",
-    "ContactIndex", "KeyboardButton", "KeyboardState",
+    "AimField", "ContactIndex", "KeyboardButton", "KeyboardState",
     "LoadOp", "LodMesh", "Logger", "Material", "Math", "Matrix", "MemoryReport",
     "Mesh", "MipFilter", "MouseControl", "MouseState",
     "NpcFlight", "Payload", "PayloadTable", "PayloadType", "Physics", "Pipeline",

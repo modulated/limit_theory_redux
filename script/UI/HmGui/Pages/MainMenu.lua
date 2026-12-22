@@ -5,8 +5,9 @@ local MainMenu = UICore.Page {
 
 ---@type UIRouter
 
-local ApplicationBindings = require("States.ApplicationBindings")
+local AppActions = require("Input.ActionBindings.AppActions")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
+local MenuDropdown = require("UI.HmGui.Components.MainMenu.MenuWidgets.Dropdown")
 
 local TitleView = require("UI.HmGui.Views.MainMenu.Title")
 MainMenu:addViewToPage(TitleView)
@@ -24,12 +25,17 @@ local CreditsView = require("UI.HmGui.Views.MainMenu.Credits")
 MainMenu:addViewToPage(CreditsView)
 
 function MainMenu:onInput()
-    local isEscape = Input:isPressed(ApplicationBindings.Escape)
+    local isEscape = AppActions.Escape:isPressed()
     local isRightClick = Input:isPressed(Button.MouseRight)
     if not (isEscape or isRightClick) then return end
 
     if TextEntry.typing() then
         TextEntry.blur()
+        return
+    end
+
+    if MenuDropdown.hasOpen() then
+        MenuDropdown.closeAll()
         return
     end
 

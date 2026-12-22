@@ -13,6 +13,7 @@ local Materials           = require("Shared.Registries.Materials")
 local Primitive           = require("Shared.Gen.Primitive")
 local GenUtil             = require("Core.ECS.Mesh.Util.GenUtil")
 local AsteroidBeltRenderer = require("Modules.CelestialObjects.Systems.AsteroidBeltRenderer")
+local Loaded = require("Shared.Helpers.Loaded")
 local AsteroidMeshPool    = require("Modules.CelestialObjects.Systems.AsteroidMeshPool")
 local SpatialComponents   = require("Modules.Spatial.Components")
 local Eclipses = require("Modules.CelestialObjects.Managers.Eclipses")
@@ -31,8 +32,10 @@ function SolarSystemVisualizer:materialize(universe, physicsWorld)
     -- Counted only while a whole system is made: a body made on its own
     -- (materializeEntity) gets the full texture
     self.planetsMade = 0
+    self.moonsMade = 0
     self:_walkEntity(universe, physicsWorld)
     self.planetsMade = nil
+    self.moonsMade = nil
 end
 
 --- Materialize one celestial body made outside a universe (a scenario's moon,
@@ -82,7 +85,7 @@ function SolarSystemVisualizer:_walkEntity(entity, physicsWorld)
     -- Recurse into children
     local childrenCmp = entity:get(CoreComponents.Children)
     if childrenCmp then
-        local ls = package.loaded["UI.LoadingScreen"] --[[@as { tick?: fun() }|nil]]
+        local ls = Loaded.get("UI.LoadingScreen")
         for child in childrenCmp:iterChildren() do
             self:_walkEntity(child, physicsWorld)
             if ls and ls.tick then ls.tick() end
@@ -108,13 +111,16 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     local coronaColor = Vec3f(1.0, 0.85, 0.6)
     local activity, halo = 0.72, 4.0
     local beams, spin, tilt, flares, wind, disc = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    local prominences = 0.55
     if starType == "RedGiant" then
         coronaColor = Vec3f(1.0, 0.35, 0.12)
         activity, halo = 0.85, 4.5
         flares = 0.25
+        prominences = 0.90
     elseif starType == "WhiteDwarf" then
         coronaColor = Vec3f(0.8, 0.88, 1.0)
         activity, halo = 0.55, 6.0
+        prominences = 0.0
         -- Rare white-dwarf pulsar / magnetar visual variation
         local roll = rng:getUniform()
         if roll < 0.35 then
@@ -136,6 +142,7 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
             -- Active flare star
             flares = 0.55
             activity = 0.90
+            prominences = 0.75
         end
     end
 
@@ -152,6 +159,7 @@ function SolarSystemVisualizer:_materializeStar(entity, physicsWorld)
     cp.flares = flares
     cp.wind = wind
     cp.disc = disc
+    cp.prominences = prominences
     coronaMat:commit()
 
     local meshes = {
@@ -475,11 +483,19 @@ function SolarSystemVisualizer:_materializeMoon(entity, physicsWorld)
 
     local mesh = Primitive.IcoSphere(4)
 
+    -- Full resolution (capped at 512: ~16 MiB with mips) for the first two moons,
+    -- half for the rest (~4 MiB at 256), matching _materializePlanet.
+    local texRes = math.min(Config.game.moonTexRes or 512, 512)
+    if self.moonsMade then
+        self.moonsMade = self.moonsMade + 1
+        if self.moonsMade > 2 then texRes = math.max(256, math.floor(texRes / 2)) end
+    end
+
     -- Coloured by the mineral it holds
     local Moons = require("Modules.CelestialObjects.Managers.Moons")
     local def = Items:getDefinition((Moons.mineral(entity)))
     local recipe = PlanetRecipes.moon(def and def.displayName, RNG.Create(seed + 7919))
-    local maps = PlanetBake.bake(recipe, moonRNG, Config.game.moonTexRes or 1024)
+    local maps = PlanetBake.bake(recipe, moonRNG, texRes)
     local matMoon = Materials.PlanetBaked:instance()
     PlanetMaterials.baked(matMoon, nil, maps, recipe.look, 1.03, true)
 

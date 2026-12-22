@@ -74,7 +74,7 @@ function Benchmark:createPlanet(seed)
     PlanetScene.createPlanet(self, seed)
 
     local planetRb = self.planet:get(PhysicsComponents.RigidBody)
-    ---@cast planetRb RigidBodyComponent
+    ---@cast planetRb -nil
     local earthRadius = UniverseScaleConfig:earthRadiiToGameUnits(1)
     planetRb:setScale(earthRadius)
 
@@ -558,6 +558,7 @@ function Benchmark:onStateSim(data)
     AsteroidFieldSystem:updatePositions()
 end
 
+---@param data EventData
 function Benchmark:onRender(data)
     RenderCoreSystem:render(data)
 

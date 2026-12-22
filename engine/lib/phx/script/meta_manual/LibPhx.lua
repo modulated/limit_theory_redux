@@ -5,6 +5,13 @@
 ---@meta
 
 ---@class (exact) LibPhx
+---@field public AimField_Aim fun(p1: AimField|ffi.cdata*, slot: number, mountBody: RigidBody|ffi.cdata*, parentBody: RigidBody|ffi.cdata*, targetBody: RigidBody|ffi.cdata*, surface: TargetSurface|ffi.cdata*, localRot: Quat|ffi.cdata*, pointSeed: number|uint64, accuracySeed: number|uint64, inputs: ffi.cdata*, inputs_size: number|uint64, out: ffi.cdata*, out_size: number|uint64): integer
+---@field public AimField_BeginFrame fun(p1: AimField|ffi.cdata*, seed: number|uint64)
+---@field public AimField_Clear fun(p1: AimField|ffi.cdata*)
+---@field public AimField_Create fun(): ffi.cdata*
+---@field public AimField_Free fun(p1: AimField|ffi.cdata*)
+---@field public AimField_Point fun(p1: AimField|ffi.cdata*, slot: number, mountBody: RigidBody|ffi.cdata*, targetBody: RigidBody|ffi.cdata*, surface: TargetSurface|ffi.cdata*, pointSeed: number|uint64, time: number, minFacingDot: number, motionAmplitude: number, motionFrequency: number, out: ffi.cdata*, out_size: number|uint64)
+---@field public AimField_ResetSlot fun(p1: AimField|ffi.cdata*, slot: number)
 ---@field public AlignHorizontal_ToString fun(p1: number): ffi.cdata*
 ---@field public AlignVertical_ToString fun(p1: number): ffi.cdata*
 ---@field public Audio_Create fun(): ffi.cdata*
@@ -272,7 +279,6 @@
 ---@field public HmGui_ContainerSize fun(p1: HmGui|ffi.cdata*): Vec2f
 ---@field public HmGui_DefineLook fun(p1: HmGui|ffi.cdata*, look: string|ffi.cdata*)
 ---@field public HmGui_Draw fun(p1: HmGui|ffi.cdata*, r: Renderer|ffi.cdata*)
----@field public HmGui_DumpWidgets fun(p1: HmGui|ffi.cdata*)
 ---@field public HmGui_ElementSize fun(p1: HmGui|ffi.cdata*): Vec2f
 ---@field public HmGui_EndContainer fun(p1: HmGui|ffi.cdata*)
 ---@field public HmGui_EndGui fun(p1: HmGui|ffi.cdata*, r: Renderer|ffi.cdata*, input: Input|ffi.cdata*)
@@ -1105,6 +1111,7 @@
 ---@field public Tex2D_GetSize fun(p1: Tex2D|ffi.cdata*): Vec2i
 ---@field public Tex2D_GetSizeLevel fun(p1: Tex2D|ffi.cdata*, level: number): Vec2i
 ---@field public Tex2D_Load fun(r: Renderer|ffi.cdata*, name: string|ffi.cdata*): Tex2D
+---@field public Tex2D_LoadSrgb fun(r: Renderer|ffi.cdata*, name: string|ffi.cdata*): Tex2D
 ---@field public Tex2D_MipView fun(p1: Tex2D|ffi.cdata*, level: number): ffi.cdata*
 ---@field public Tex2D_Save fun(p1: Tex2D|ffi.cdata*, r: Renderer|ffi.cdata*, path: string|ffi.cdata*)
 ---@field public Tex2D_ScreenCapture fun(r: Renderer|ffi.cdata*): Tex2D

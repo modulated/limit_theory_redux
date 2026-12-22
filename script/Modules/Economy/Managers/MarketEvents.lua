@@ -1,5 +1,6 @@
 local Items = require("Shared.Registries.Items")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
+local Loaded = require("Shared.Helpers.Loaded")
 
 --- Market events (Config.game.marketEvents): something happens in a system
 --- -- a refinery fire, a mining boom, pirate raids -- and for a while every
@@ -182,6 +183,8 @@ function MarketEvents:liveRoleBonus(role)
 end
 
 --- The live markets' factor: the system being played.
+---@param itemId integer
+---@return number
 function MarketEvents:liveFactor(itemId)
     return self:factor(self.liveSystem, itemId)
 end
@@ -335,7 +338,7 @@ local function evaluateLiveWorldSignals(game, c)
     local steps = c.worldBoostStep or {}
 
     -- 1. Active Attrition ship losses -> enable & boost live Pirate Raids
-    local Attrition = package.loaded["Modules.Economy.Managers.Attrition"] --[[@as Attrition|nil]]
+    local Attrition = Loaded.get("Modules.Economy.Managers.Attrition")
     local orders = Attrition and Attrition.orders or nil
     local orderCount = orders and #orders or 0
     local minRaidOrders = (hostility >= 4) and 1 or 2
@@ -365,7 +368,7 @@ local function evaluateLiveWorldSignals(game, c)
     -- 2. Live station stock scan (single pass):
     --    - Raw materials / ore strictly above production stockCeiling -> boost boom
     --    - Consumables below famineStockRatio * target -> boost famine
-    local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"] --[[@as StationTradeSystem|nil]]
+    local StationTradeSystem = Loaded.get("Modules.Economy.Systems.StationTradeSystem")
     if StationTradeSystem and game.stations then
         local stockCeiling = (Config.game.production and Config.game.production.stockCeiling) or 1.5
         local famineRatio = c.famineStockRatio or 0.40
@@ -559,6 +562,8 @@ function MarketEvents:update(game, now)
     local c = cfg()
     if not c or not game.galaxy then return out end
     local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+    ---@param systemId integer
+    ---@return boolean|nil, integer|nil
     local function near(systemId)
         local j = BountyBoard.jumpsBetween(game.galaxy, game.currentSystemId, systemId)
         return j and j <= c.newsRange, j
