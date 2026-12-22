@@ -101,8 +101,8 @@ float aridHeight(vec3 p, out float cont) {
 
 vec3 aridAlbedo(vec3 p, float lat, float cont) {
   vec3 alb = mix(colSand, colRock, smoothstep(-0.3, 0.4, cont));
-  alb = mix(alb, colForest, smoothstep(0.1, 0.35, pgFbm(p * 2.2 + 4.0, 6)) * 0.75);
-  alb = mix(alb, colShallow, aridCanyon(p) * 0.8);
+  alb = mix(alb, colForest, smoothstep(0.0, 0.3, pgFbm(p * 2.2 + 4.0, 6)) * 0.85);
+  alb = mix(alb, colShallow, aridCanyon(p));
   // wind streaks: dust dragged east-west
   alb *= 0.9 + 0.2 * (pgFbm(vec3(p.x * 3.0, p.y * 24.0, p.z * 3.0), 4) * 0.5 + 0.5);
   alb *= 0.85 + 0.3 * (pgFbm(p * 70.0, 4) * 0.5 + 0.5);

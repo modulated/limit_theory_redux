@@ -196,15 +196,15 @@ byType[PT.Desert] = function(rng)
     b.relief    = 0.045
     b.colSand    = vary(rng, Vec3f(0.36, 0.20, 0.10), 0.12)
     b.colRock    = vary(rng, Vec3f(0.24, 0.15, 0.09), 0.12)
-    b.colForest  = vary(rng, Vec3f(0.08, 0.065, 0.055), 0.10)
-    b.colShallow = vary(rng, Vec3f(0.17, 0.09, 0.05), 0.12)
+    b.colForest  = vary(rng, Vec3f(0.05, 0.042, 0.036), 0.10)
+    b.colShallow = vary(rng, Vec3f(0.11, 0.06, 0.035), 0.12)
     b.colTundra  = vary(rng, Vec3f(0.42, 0.30, 0.20), 0.10)
     b.colSnow    = Vec3f(0.70, 0.68, 0.66)
     withClouds(r, rng, range(rng, 0.05, 0.2))
     l.cloudTint  = Vec3f(0.80, 0.74, 0.68)
     l.atmoTint   = Vec3f(1.6, 1.0, 0.6)
-    l.airDensity = range(rng, 0.3, 0.5)
-    l.haze       = range(rng, 1.5, 2.5)
+    l.airDensity = range(rng, 0.25, 0.4)
+    l.haze       = range(rng, 0.5, 0.9)
     return r
 end
 
