@@ -226,7 +226,8 @@ Replace the planet and moon looks with one modular, realistic generator. The con
 - **Runtime shader** (`material/planetbaked.glsl`, to be shared with moons):
   - Lighting: albedo plus baked normal, ocean GGX glint from the mask, Lommel–Seeliger blend when
     airless, and limb darkening for giants.
-  - Clouds: a two-phase flow-map drift (no smearing), with the shadow from one offset sample.
+  - Clouds (done): a two-phase flow-map drift (no smearing; each phase reads a new longitude, so
+    the weather changes slowly), with the shadow from one offset sample.
   - Giants: bands drift on two phases by latitude, with up to 3 live storm swirls passed as
     uniforms.
   - Atmosphere (`include/planetgen/air`, done for baked planets): single scattering with the
@@ -250,9 +251,8 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG3 Clouds: cloud cube, flow-map drift, cumulus + cirrus, cyclones, shadows; cover per
-      type (Ocean, Toxic deck, Methane haze, Hycean).
-- [ ] PG4 Rocky family: Desert, Barren, Ocean, Icy, Lava, Toxic, Methane, Iron, Eyeball.
+- [ ] PG4 Rocky family: Desert, Barren, Ocean, Icy, Lava, Toxic, Methane, Iron, Eyeball, with their
+      cloud cover (Ocean heavy, Toxic deck, Methane haze).
 - [ ] PG5 Giants: band bake and two-phase drift with live storms: GasGiant, IceGiant (banded
       and pale), HotJupiter (night glow), SuperPuff (hazy).
 - [ ] PG6 Moons: the moon recipe (minerals by deposit, craters, regolith), replacing `gen/moon`

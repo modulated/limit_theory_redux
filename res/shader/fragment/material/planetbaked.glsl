@@ -55,6 +55,33 @@ float glint(vec3 N, vec3 V, vec3 L, float rough) {
   return D * F / (4.0 * max(dot(N, V), 0.05));
 }
 
+// How long one drift phase lasts (seconds): the field shears with latitude
+// for this long at most before the other phase has taken over
+const float kCloudPhase = 1800.0;
+// The field's mean cover, about which the crossfade's contrast is restored
+const float kCloudMean = 0.3;
+
+// The cloud cover at `p`, drifting: the whole field turns east, faster at
+// the equator. Turning by latitude would shear the field without end, so
+// two phases run half a period apart, each restarting its shear when its
+// weight is nil (a flow map); each phase reads a different longitude of the
+// map, so as one fades out and the other in the weather changes, slowly.
+float cloudCover(vec3 p) {
+  float lat = p.y;
+  float shear = cloudSpeed * 0.4 * (1.0 - abs(lat)) - cloudSpeed * 0.2;
+  float base = time * cloudSpeed;
+  float ta = mod(time, kCloudPhase), tb = mod(time + 0.5 * kCloudPhase, kCloudPhase);
+  float wa = 1.0 - abs(2.0 * ta / kCloudPhase - 1.0);
+  // Each phase's own longitude: a new one every period
+  float ka = floor(time / kCloudPhase), kb = floor((time + 0.5 * kCloudPhase) / kCloudPhase);
+  float ca = texture(clouds, turnY(p, base + ta * shear + ka * 2.39996)).r;
+  float cb = texture(clouds, turnY(p, base + tb * shear + kb * 2.39996 + 1.2)).r;
+  float cMix = mix(cb, ca, wa);
+  // Two fields blended are flatter than either: restore the contrast
+  float k = inversesqrt(wa * wa + (1.0 - wa) * (1.0 - wa));
+  return saturate(kCloudMean + (cMix - kCloudMean) * k);
+}
+
 void main() {
   vec3 L = starDir;
   vec3 V = normalize(eye - pos);       // toward the eye
@@ -79,13 +106,12 @@ void main() {
   float rough = mix(roughness, 0.12, sea);
   ground += vec3(glint(N, V, L, rough) * max(dot(N, L), 0.0) * day * mix(0.15, 1.0, sea));
 
-  // Clouds: the field drifts east; their shadow is where the star's ray
-  // meets them, a little toward the star
+  // Clouds: the field drifts east, its shadow where the star's ray meets
+  // it a little toward the star
   float c = 0.0;
   if (cloudOpacity > 0.0) {
-    float turn = time * cloudSpeed;
-    c = texture(clouds, turnY(p, turn)).r * cloudOpacity;
-    float shade = texture(clouds, turnY(normalize(p + Lo * 0.012), turn)).r * cloudOpacity;
+    c = cloudCover(p) * cloudOpacity;
+    float shade = cloudCover(normalize(p + Lo * 0.012)) * cloudOpacity;
     ground *= 1.0 - 0.65 * shade * day;
   }
   // Lit clouds wrap a little past the terminator (they stand above the ground)
