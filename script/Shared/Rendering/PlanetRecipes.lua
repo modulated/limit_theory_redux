@@ -60,10 +60,10 @@ PlanetRecipes.Archetype = {
 ---@field clouds boolean whether it has a cloud map
 
 --- The star's light on a surface: the albedos are real ones (dark), so the
---- light is brighter than the older look's. At this light an albedo much
---- over 0.2 clips to white on screen: keep a palette's bright end (snow,
---- ice, metal) under about 0.5 and its broad areas under 0.2.
-PlanetRecipes.sunLight = 5.0
+--- light is brighter than the older look's. A broad area with an
+--- albedo much over 0.3 washes out to white on screen: keep a palette's
+--- main colours under that.
+PlanetRecipes.sunLight = 3.2
 
 ---@param rng RNG
 ---@param c Vec3f
@@ -246,9 +246,9 @@ byType[PT.Iron] = function(rng)
     b.mountains = range(rng, 0.8, 1.4)
     b.craters   = range(rng, 0.3, 0.6)
     b.relief    = 0.05
-    b.colSand   = vary(rng, Vec3f(0.14, 0.138, 0.135), 0.05)
-    b.colRock   = vary(rng, Vec3f(0.07, 0.068, 0.068), 0.05)
-    b.colForest = vary(rng, Vec3f(0.11, 0.06, 0.032), 0.10)
+    b.colSand   = vary(rng, Vec3f(0.095, 0.092, 0.088), 0.05)
+    b.colRock   = vary(rng, Vec3f(0.040, 0.038, 0.037), 0.05)
+    b.colForest = vary(rng, Vec3f(0.10, 0.040, 0.016), 0.10)
     b.colTundra = Vec3f(0.22, 0.22, 0.23)
     l.airDensity, l.haze = 0, 0
     l.roughness = 0.5
@@ -296,12 +296,12 @@ byType[PT.Lava] = function(rng)
     b.landScale = range(rng, 0.8, 1.4)
     b.melt      = range(rng, 0.4, 0.9)
     b.relief    = 0.04
-    b.colForest  = vary(rng, Vec3f(0.035, 0.030, 0.028), 0.10)
-    b.colRock    = vary(rng, Vec3f(0.08, 0.07, 0.065), 0.10)
+    b.colForest  = vary(rng, Vec3f(0.018, 0.015, 0.014), 0.10)
+    b.colRock    = vary(rng, Vec3f(0.045, 0.038, 0.034), 0.10)
     b.colShallow = vary(rng, Vec3f(0.12, 0.06, 0.04), 0.10)
     withClouds(r, rng, range(rng, 0.15, 0.35))
     l.glowColor    = Vec3f(1.0, 0.32, 0.06)
-    l.glow         = 3.5
+    l.glow         = 6
     l.nightOnly    = 0
     l.cloudTint    = Vec3f(0.07, 0.065, 0.06)
     l.cloudOpacity = 0.5
@@ -318,14 +318,20 @@ byType[PT.Toxic] = function(rng)
     local r = base()
     local b, l = r.bake, r.look
     b.archetype = PlanetRecipes.Archetype.Arid
-    b.colSand   = Vec3f(0.30, 0.22, 0.12)
-    b.colRock   = Vec3f(0.20, 0.15, 0.10)
-    withClouds(r, rng, range(rng, 2.6, 3.2))
-    l.cloudTint  = vary(rng, Vec3f(0.75, 0.62, 0.32), 0.08)
-    l.cloudSpeed = range(rng, 3.0e-4, 5.0e-4)
-    l.atmoTint   = Vec3f(1.3, 1.0, 0.5)
-    l.airDensity = range(rng, 1.6, 2.2)
-    l.haze       = range(rng, 2.0, 3.0)
+    -- What shows through the thin parts of the deck is a lower, darker
+    -- layer of cloud, not ground: smooth, and of the deck's own colour
+    b.relief     = 0
+    b.colSand    = Vec3f(0.13, 0.090, 0.034)
+    b.colRock    = Vec3f(0.10, 0.068, 0.026)
+    b.colForest  = Vec3f(0.08, 0.052, 0.020)
+    b.colShallow = Vec3f(0.09, 0.060, 0.022)
+    withClouds(r, rng, range(rng, 1.5, 1.9))
+    l.cloudTint    = vary(rng, Vec3f(0.24, 0.180, 0.075), 0.08)
+    l.cloudOpacity = 0.85
+    l.cloudSpeed   = range(rng, 3.0e-4, 5.0e-4)
+    l.atmoTint     = Vec3f(1.3, 1.0, 0.5)
+    l.airDensity   = range(rng, 0.7, 1.0)
+    l.haze         = range(rng, 0.7, 1.1)
     return r
 end
 
@@ -349,11 +355,11 @@ byType[PT.Methane] = function(rng)
     b.colTundra  = vary(rng, Vec3f(0.22, 0.16, 0.10), 0.10)
     b.colSnow    = Vec3f(0.45, 0.40, 0.34)
     withClouds(r, rng, range(rng, 0.9, 1.3))
-    l.cloudTint    = Vec3f(0.62, 0.36, 0.14)
+    l.cloudTint    = Vec3f(0.21, 0.110, 0.036)
     l.cloudOpacity = range(rng, 0.55, 0.75)
     l.atmoTint     = Vec3f(2.0, 1.0, 0.35)
-    l.airDensity   = range(rng, 1.3, 1.6)
-    l.haze         = range(rng, 2.0, 3.0)
+    l.airDensity   = range(rng, 0.8, 1.1)
+    l.haze         = range(rng, 0.8, 1.2)
     return r
 end
 
@@ -373,7 +379,7 @@ byType[PT.Eyeball] = function(rng)
     b.colForest = vary(rng, b.colForest, 0.15)
     withClouds(r, rng, range(rng, 0.35, 0.6))
     l.eyeball    = 1
-    l.eyeHot     = vary(rng, Vec3f(0.32, 0.18, 0.08), 0.10)
+    l.eyeHot     = vary(rng, Vec3f(0.19, 0.105, 0.048), 0.10)
     l.atmoTint   = Vec3f(1.1, 1.0, 0.9)
     l.airDensity = range(rng, 0.9, 1.3)
     return r

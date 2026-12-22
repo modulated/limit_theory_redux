@@ -188,7 +188,7 @@ MaterialType {
     defaults = {
         atmoTint  = Vec3f(1.0, 1.0, 1.0),
         cloudTint = Vec3f(0.85, 0.86, 0.88),
-        sunLight  = 5.0,
+        sunLight  = 3.2,
         roughness = 0.85,
         airDensity = 1.0,
         haze      = 1.0,
@@ -232,7 +232,7 @@ MaterialType {
     timedPass = "Atmosphere",
     shader = { "wvp", "material/planetair" },
     state  = { blend = BlendMode.Alpha },
-    defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0), sunLight = 5.0, airDensity = 1.0, haze = 1.0, airSteps = 12 },
+    defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0), sunLight = 3.2, airDensity = 1.0, haze = 1.0, airSteps = 12 },
 }
 
 ---@class Materials

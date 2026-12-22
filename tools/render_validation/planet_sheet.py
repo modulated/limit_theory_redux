@@ -1,10 +1,11 @@
 """A contact sheet of the planet types: one Planet Showcase capture per type
 (`LTR_PLANET_TYPE`), tiled with the type's name under each.
 
-    python tools/render_validation/planet_sheet.py [--out sheet.png] [--seed 3] [type...]
+    python tools/render_validation/planet_sheet.py [--out sheet.png] [--seed 3] [--res 256] [type...]
 
 With no types, every type in script/Enums/Gen.lua. Each capture is the
-PlanetTest state at `--frame` (40), `--size` (640x360); its GPU time (the
+PlanetTest state at `--frame` (40), `--size` (640x360), with maps `--res`
+across (the game's own size if not given; 256 is quick on a software renderer); its GPU time (the
 CAPTURE log line's gpu_ms) is printed and written under the tile. Captures
 and logs go to target/render_validation/planets/. Set MERIDIAN_EXE to run a
 build other than target/debug/meridian (bin/meridian, say); under Linux
@@ -44,6 +45,8 @@ def capture(exe, planet_type, args, out_dir):
         "MERIDIAN_CAPTURE_FRAME": str(args.frame),
         "MERIDIAN_CAPTURE_SIZE": args.size,
     })
+    if args.res:
+        env["LTR_PLANET_RES"] = str(args.res)
     launch.prepare_env(env, "wgpu")
     cmd = [str(exe), "-e", "./script/Main.lua", "PlanetTest"]
     if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and shutil.which("xvfb-run"):
@@ -90,6 +93,7 @@ def main():
     parser.add_argument("--seed", type=int, default=3)
     parser.add_argument("--frame", type=int, default=40)
     parser.add_argument("--size", default="640x360")
+    parser.add_argument("--res", type=int, default=0, help="face size of the planet's maps")
     parser.add_argument("--columns", type=int, default=4)
     parser.add_argument("--timeout", type=float, default=900.0)
     args = parser.parse_args()

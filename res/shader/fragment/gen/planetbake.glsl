@@ -126,7 +126,7 @@ float crateredHeight(vec3 p, out float fresh) {
 
 vec3 crateredAlbedo(vec3 p, float lat, float fresh) {
   vec3 alb = mix(colSand, colRock, crateredBasins(p));
-  alb = mix(alb, colForest, smoothstep(0.0, 0.5, pgFbm(p * 4.0 + 17.0, 5)) * 0.5);
+  alb = mix(alb, colForest, smoothstep(-0.1, 0.35, pgFbm(p * 4.0 + 17.0, 5)) * 0.6);
   alb *= 0.8 + 0.4 * (pgFbm(p * 50.0, 4) * 0.5 + 0.5);
   alb = mix(alb, colTundra, clamp(fresh, 0.0, 1.0) * 0.6);
   return mix(alb, colSnow, pgIceCap(p, lat, iceCap));
@@ -141,7 +141,7 @@ float lavaRidge(vec3 p) {
 }
 
 float lavaMelt(vec3 p, float r) {
-  return smoothstep(1.0 - 0.3 * melt, 1.0 - 0.05 * melt, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
+  return smoothstep(1.0 - 0.45 * melt, 1.0 - 0.15 * melt, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
 }
 
 // -- All archetypes --------------------------------------------------------------

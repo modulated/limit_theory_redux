@@ -105,7 +105,7 @@ void main() {
     float hot = smoothstep(0.45, 0.65, sub);
     float ice = 1.0 - smoothstep(-0.25, -0.08, sub);
     albedo = mix(albedo, eyeHot * (0.75 + 0.6 * lum), hot);
-    albedo = mix(albedo, vec3(0.72, 0.76, 0.80) * (0.9 + 0.2 * lum), ice);
+    albedo = mix(albedo, vec3(0.40, 0.43, 0.46) * (0.8 + 0.5 * lum), ice);
     sea *= (1.0 - hot) * (1.0 - ice);
   }
   vec3 N = normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
