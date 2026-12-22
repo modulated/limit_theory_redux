@@ -12,12 +12,11 @@
 ---@class FfiUint64Array: ffi.cdata*
 ---@field [integer] uint64
 
---- A table that initialises a C array (by position) or a struct (by field).
----@alias FfiInitValue number|integer|boolean|string|ffi.cdata*
----@alias FfiInitTable FfiInitValue[]|table<string, FfiInitValue>
+---@alias FfiInitScalar integer|number|boolean|string|ffi.cdata*
+---@alias FfiInitArg FfiInitScalar|table<string|integer, FfiInitScalar|table<string|integer, FfiInitScalar>>
 
 ---@class (exact) ffilib
----@field new fun(ct: ffi.ct*, nelem?: integer|number|boolean|string|FfiInitTable|ffi.cdata*, init?: number|integer|boolean|string|FfiInitTable|ffi.cdata*, ...: number|integer|boolean|string|FfiInitTable|ffi.cdata*): ffi.cdata*
+---@field new fun(ct: ffi.ct*, nelem?: FfiInitArg, init?: FfiInitArg, ...: FfiInitArg): ffi.cdata*
 local ffi = {}
 
 ---@overload fun(ct: "double[?]"|"float[?]", nelem: integer, init?: number, ...): FfiNumberArray
@@ -27,8 +26,8 @@ local ffi = {}
 ---@overload fun(ct: "uint64_t", init: integer|uint64): uint64
 ---@overload fun(ct: "uint64_t"): uint64
 ---@param ct ffi.ct*
----@param nelem? integer|number|boolean|string|FfiInitTable|ffi.cdata*
----@param init? number|integer|boolean|string|FfiInitTable|ffi.cdata*
----@param ... number|integer|boolean|string|FfiInitTable|ffi.cdata*
+---@param nelem? FfiInitArg
+---@param init? FfiInitArg
+---@param ... FfiInitArg
 ---@return ffi.cdata*
 function ffi.new(ct, nelem, init, ...) end
