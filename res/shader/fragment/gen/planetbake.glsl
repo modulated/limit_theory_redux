@@ -141,7 +141,7 @@ float lavaRidge(vec3 p) {
 }
 
 float lavaMelt(vec3 p, float r) {
-  return smoothstep(1.0 - 0.14 * melt, 1.0, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
+  return smoothstep(1.0 - 0.3 * melt, 1.0 - 0.05 * melt, r) * smoothstep(-0.1, 0.3, pgFbm(p * 1.5 + 9.0, 4) + melt * 0.3);
 }
 
 // -- All archetypes --------------------------------------------------------------

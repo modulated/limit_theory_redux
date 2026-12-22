@@ -301,13 +301,13 @@ byType[PT.Lava] = function(rng)
     b.colShallow = vary(rng, Vec3f(0.12, 0.06, 0.04), 0.10)
     withClouds(r, rng, range(rng, 0.15, 0.35))
     l.glowColor    = Vec3f(1.0, 0.32, 0.06)
-    l.glow         = 2.0
+    l.glow         = 3.5
     l.nightOnly    = 0
-    l.cloudTint    = Vec3f(0.30, 0.28, 0.27)
-    l.cloudOpacity = 0.6
+    l.cloudTint    = Vec3f(0.07, 0.065, 0.06)
+    l.cloudOpacity = 0.5
     l.atmoTint     = Vec3f(1.5, 0.8, 0.5)
-    l.airDensity   = range(rng, 0.4, 0.7)
-    l.haze         = range(rng, 1.5, 2.5)
+    l.airDensity   = range(rng, 0.25, 0.45)
+    l.haze         = range(rng, 0.4, 0.8)
     return r
 end
 
