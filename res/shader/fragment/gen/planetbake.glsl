@@ -41,6 +41,7 @@ layout(std140) uniform Params {
 #include texcube
 #include planetgen/noise
 #include planetgen/terrestrial
+#include planetgen/craters
 
 vec3 terrestrialAlbedo(vec3 p, float lat, float h, float cont, out float sea) {
   sea = 0.0;
