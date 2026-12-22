@@ -237,14 +237,13 @@ Replace the planet and moon looks with one modular, realistic generator. The con
     as uniforms (`planetgen/giant`).
   - Atmosphere (`include/planetgen/air`, done for baked planets): single scattering with the
     planet's shadow, Rayleigh/Mie density and haze per type, lit by the same star as the ground;
-    the light path is the analytic Chapman optical depth, not a nested loop. Still to do: the view
-    samples by quality (`PlanetMaterials.airSteps`, 12 now).
-- **Quality (Low / Med / High)** in `UserSettings`. All three settings scale together, and there
-  is a cheap path for bodies under ~64 px on screen:
+    the light path is the analytic Chapman optical depth, not a nested loop.
+- **Quality (Low / Med / High)** (done), the Texture Quality setting in `UserSettings`. All three settings scale together, and there
+  is a cheap path for bodies under ~75 px on screen (4 air samples, no cloud shadow):
 
   | Setting | Bake res | Clouds | Atmosphere samples |
   | --- | --- | --- | --- |
-  | Low | 256 | 1 phase, no shadow | 4 |
+  | Low | 256 | still (they only turn with it), no shadow | 4 |
   | Med | 512 | full | 8 |
   | High | 1024 | full | 16 |
 
@@ -256,8 +255,9 @@ Replace the planet and moon looks with one modular, realistic generator. The con
   scanner still labels it.
 
 **Steps**
-- [ ] PG7 Performance and quality pass: Low/Med/High, cheap distant path, budgets checked,
-      the old shaders and `LOOKS` removed.
+- [ ] PG7 Performance: check the budgets on a real GPU. After PG8 (the exotics still use them):
+      remove the old shaders (`gen/planet`, `material/planet`, `material/atmosphere`,
+      `scattering2`), their materials and `LOOKS`, and move `PlanetScene` over.
 - [ ] PG8 Exotic concepts for review (Carbon, Crystal, Shattered, Living, Hycean, Ecumenopolis),
       then build them once approved. Until then they keep a provisional recipe close to their
       current look.

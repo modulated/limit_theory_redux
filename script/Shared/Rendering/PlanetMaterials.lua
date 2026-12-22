@@ -35,9 +35,6 @@ function PlanetMaterials.planet(matPlanet, matAtmo, gen)
     end
 end
 
---- View samples of a baked planet's air.
-PlanetMaterials.airSteps = 12
-
 --- A baked planet (PlanetBake.lua) and its atmosphere.
 ---@param matPlanet MaterialInstance a `PlanetBaked` instance
 ---@param matAtmo MaterialInstance|nil a `PlanetAir` instance (nil: airless)
@@ -59,7 +56,8 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
     -- An airless world (no air shell) has no air on its face either
     p.airDensity = airless and 0 or look.airDensity
     p.haze = airless and 0 or look.haze
-    p.airSteps = PlanetMaterials.airSteps
+    p.airSteps = Config.game.planetAirSteps
+    p.motion = Config.game.planetMotion and 1 or 0
     p.eyeball, p.eyeHot = look.eyeball, look.eyeHot
     p.jets, p.jetSpeed, p.stormSpeed = look.jets, look.jetSpeed, look.stormSpeed
     p.storm1, p.storm2, p.storm3 = look.storm1, look.storm2, look.storm3
@@ -68,7 +66,7 @@ function PlanetMaterials.baked(matPlanet, matAtmo, maps, look, atmoScale, airles
     if matAtmo then
         local pa = matAtmo:params()
         pa.atmoScale, pa.atmoTint, pa.sunLight = atmoScale, look.atmoTint, look.sunLight
-        pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, PlanetMaterials.airSteps
+        pa.airDensity, pa.haze, pa.airSteps = look.airDensity, look.haze, Config.game.planetAirSteps
         matAtmo:commit()
     end
 end

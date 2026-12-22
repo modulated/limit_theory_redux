@@ -193,6 +193,7 @@ MaterialType {
         airDensity = 1.0,
         haze      = 1.0,
         airSteps  = 12,
+        motion    = 1,
         eyeHot    = Vec3f(0.30, 0.17, 0.08),
         eyeball   = 0,
     },
