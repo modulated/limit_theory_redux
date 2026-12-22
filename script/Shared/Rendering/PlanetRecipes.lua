@@ -175,7 +175,7 @@ byType[PT.Ocean] = function(rng)
     b.colShallow = vary(rng, Vec3f(0.012, 0.060, 0.090), 0.15)
     b.colGrass   = vary(rng, b.colGrass, 0.15)
     b.colForest  = vary(rng, b.colForest, 0.15)
-    withClouds(r, rng, range(rng, 0.85, 1.1))
+    withClouds(r, rng, range(rng, 0.6, 0.85))
     l.airDensity = range(rng, 1.0, 1.3)
     l.haze       = range(rng, 0.8, 1.3)
     return r
