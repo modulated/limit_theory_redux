@@ -69,6 +69,8 @@ EdgeStyle.color = {
     glass       = Color(0.03, 0.04, 0.055, 0.62), -- a frosted panel's tint (EdgeStyle.frost)
     scrim       = Color(0.01, 0.015, 0.025, 0.70),
     ink         = Color(0.016, 0.024, 0.04, 1.00), -- dark text on teal fills
+    hullEdge    = Color(0.40, 0.55, 0.55, 1.00), -- a ship drawn as an outline
+    leader      = Color(0.27, 0.30, 0.33, 1.00), -- the line from a mount to its slot
     pressFill   = PRESS_FILL,
     pressEdge   = PRESS_EDGE,
     none        = Color(0, 0, 0, 0),
@@ -122,23 +124,38 @@ local function resolveDesignPx(size)
     return math.max(EdgeStyle.MIN_DESIGN_PX, base)
 end
 
+---@param scale number|nil
+---@return number|nil
+local function resolveScale(scale)
+    if scale ~= nil then
+        return scale
+    end
+    if activeScale ~= nil then
+        return activeScale
+    end
+    if Gui and Gui.containerScale then
+        local cs = Gui:containerScale()
+        if cs and cs > 0 then
+            return cs
+        end
+    end
+    if Window and GameState and GameState.ui then
+        return EdgeStyle.hudScale()
+    end
+    return nil
+end
+
 --- Resolve a design pixel size (or semantic role name from `EdgeStyle.type`)
 --- while enforcing the 12px design floor and the 11px effective on-screen
 --- pixel floor for `scale` (defaults to the active scale set by
---- `EdgeStyle.withScale`, or `EdgeStyle.hudScale()`).
+--- `EdgeStyle.withScale`, the active `Gui:containerScale()`, or
+--- `EdgeStyle.hudScale()`).
 ---@param size number|string
 ---@param scale number|nil
 ---@return number
 function EdgeStyle.effectiveSize(size, scale)
     local base = resolveDesignPx(size)
-    local s = scale
-    if s == nil then
-        if activeScale ~= nil then
-            s = activeScale
-        elseif Window and GameState and GameState.ui then
-            s = EdgeStyle.hudScale()
-        end
-    end
+    local s = resolveScale(scale)
     if s and s > 0 and base * s < EdgeStyle.MIN_EFFECTIVE_PX then
         return math.ceil(EdgeStyle.MIN_EFFECTIVE_PX / s)
     end
@@ -172,17 +189,12 @@ end
 
 --- Ratio by which minimum-size text is boosted above its design size at
 --- `scale` (1.0 whenever `MIN_DESIGN_PX * scale >= MIN_EFFECTIVE_PX`).
+--- Defaults to the active scale set by `EdgeStyle.withScale`, the active
+--- `Gui:containerScale()`, or `EdgeStyle.hudScale()`.
 ---@param scale number|nil
 ---@return number
 function EdgeStyle.textBoost(scale)
-    local s = scale
-    if s == nil then
-        if activeScale ~= nil then
-            s = activeScale
-        elseif Window and GameState and GameState.ui then
-            s = EdgeStyle.hudScale()
-        end
-    end
+    local s = resolveScale(scale)
     if not s or s <= 0 then return 1 end
     local floorDesign = EdgeStyle.MIN_EFFECTIVE_PX / s
     if floorDesign <= EdgeStyle.MIN_DESIGN_PX then return 1 end

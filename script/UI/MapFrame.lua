@@ -1,6 +1,7 @@
 local DrawEx = require("UI.DrawEx")
 local ControlsHelp = require("Input.ControlsHelp")
 local GeneralActions = require("Input.ActionBindings.GeneralActions")
+local AppActions = require("Input.ActionBindings.AppActions")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 
 --- The frame every map draws over itself, in the Edge look, so it is plain
@@ -8,7 +9,14 @@ local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 --- fade down from the top with the system on the left, the maps as tabs in
 --- the middle (the open one underlined in teal) and how to close it on the
 --- right; along the bottom, the open map's controls.
----@class MapFrame
+---@class (exact) MapFrame
+---@field barHeight number
+---@field bottomHeight number
+---@field topBarHeight fun(scale?: number): number
+---@field bottomBarHeight fun(scale?: number): number
+---@field tabAt fun(px: number, py: number): integer|nil
+---@field sidePanel fun(right: number, y: number, h: number): number, number
+---@field draw fun(mode: integer, mapCount: integer, x: number, y: number, w: number, h: number)
 local MapFrame = {}
 
 local FONT = 'Roboto'
@@ -101,26 +109,6 @@ local function fadeBand(x, y, w, h, fromBottom)
     end
 end
 
---- The dark band a map's selection sits on, against the right edge: solid
---- under the text, fading out to the left. Returns where the text starts and
---- how wide it may be.
----@param right number the map's right edge
----@param y number
----@param h number
----@return number x
----@return number w
-function MapFrame.sidePanel(right, y, h)
-    local w, solid = 400, 300
-    local x0 = right - w
-    local steps = 16
-    local fadeW = (w - solid) / steps
-    for i = 0, steps - 1 do
-        DrawEx.SimpleRect(x0 + i * fadeW, y, math.ceil(fadeW), h, Color(0.016, 0.024, 0.04, 0.85 * (i + 1) / steps))
-    end
-    DrawEx.SimpleRect(x0 + w - solid, y, solid, h, Color(0.016, 0.024, 0.04, 0.85))
-    return right - 44 - 250, 250
-end
-
 ---@param mode integer 1 = system, 2 = galaxy
 ---@param mapCount integer how many maps M cycles through (no galaxy map without a galaxy)
 ---@param x number
@@ -186,7 +174,8 @@ function MapFrame.draw(mode, mapCount, x, y, w, h)
 
     -- Right: how to leave
     local mapKey = ControlsHelp.keyOf(GeneralActions.CycleMapMode) or "M"
-    local topKeys = { mapKey, "Esc" }
+    local escKey = ControlsHelp.keyOf(AppActions.Escape) or "Esc"
+    local topKeys = { mapKey, escKey }
     local topLabels = { "switch map", "close" }
     local labelSize = EdgeStyle.screenFontSize(EdgeStyle.type.caption, s)
     local labelH = math.max(labelSize + 4, 18 * s)
