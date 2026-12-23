@@ -5,7 +5,6 @@ local HullOutline = require("Shared.Gen.Models.HullOutline")
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local ScrollBar = require("UI.HmGui.Components.ScrollBar")
-local Cache = require("Render.Cache")
 local C, F, E = StationFrame.C, StationFrame.F, EdgeStyle.color
 local px, txt = StationFrame.px, StationFrame.txt
 local LEFT, CENTER = AlignHorizontal.Left, AlignHorizontal.Center
@@ -26,7 +25,7 @@ local MOUNT_W, MOUNT_H, TAB_H = 300, 58, 18
 local TILE_GAP, TILES_PER_ROW = 8, 6
 local SLICES = 72 -- how finely the hull is outlined
 -- (solid: the pieces of a line overlap where they meet, which shows through a clear color)
-local HULL_EDGE, LEADER = Color(0.40, 0.55, 0.55, 1), Color(0.27, 0.30, 0.33, 1)
+local HULL_EDGE, LEADER = E.hullEdge, E.leader
 ShipPlan.TILE_H = 54 -- a module slot's tile
 ShipPlan.TILE_GAP = TILE_GAP
 
@@ -53,7 +52,7 @@ end
 ---@param width number
 ---@param color Color
 function ShipPlan.cutText(text, font, size, width, color)
-    local f = Cache.Font(font, math.max(StationFrame.MIN_EFFECTIVE_PX, px(math.max(StationFrame.type.caption, size))))
+    local f = StationFrame.font(font, size)
     Gui:text(EdgeStyle.truncate(text, f, px(width)), f, color)
 end
 

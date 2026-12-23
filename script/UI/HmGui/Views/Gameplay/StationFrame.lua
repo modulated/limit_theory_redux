@@ -186,6 +186,7 @@ local function resolveFont(name, size)
     local design = math.max(StationFrame.type.caption, base)
     return Cache.Font(name, math.max(StationFrame.MIN_EFFECTIVE_PX, px(design)))
 end
+StationFrame.font = resolveFont
 
 --- Truncate `s` to fit within `width` design pixels in `fontName` at `size`
 --- (or semantic role from `StationFrame.type`), appending "…" when truncated.
