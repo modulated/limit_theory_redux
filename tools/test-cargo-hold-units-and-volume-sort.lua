@@ -355,7 +355,9 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Hud.ItemTooltip", function()
         end,
     }
 end)
-HeadlessEnv.setPreload("Shared.Definitions.ItemTiers", function() return { colorOf = function() return stubColor end } end)
+HeadlessEnv.setPreload("Shared.Definitions.ItemTiers", function()
+    return { colorOf = function() return stubColor end, classLabel = function(size) return tostring(size) end }
+end)
 HeadlessEnv.setPreload("UI.HmGui.Components.ScrollBar", function()
     return {
         anyHovered = function() return false end,
@@ -636,7 +638,7 @@ local fittingRender = require("UI.HmGui.Views.Gameplay.StationTabs.Fitting")
 local dummyStation = {}
 resetTexts()
 fittingRender(dummyStation --[[@as Entity]], 1400, 800)
-check("StationTabs/Fitting Cargo hold readout uses m³", hasExactText("1,200 m³"))
+check("StationTabs/Fitting Cargo hold readout uses m³", hasAdjacentTexts("1,200", "m³"))
 local hasTonnesInFitting, badFittingText = hasTextMatching("1,200 t")
 check("StationTabs/Fitting Cargo hold readout does not use t", not hasTonnesInFitting, badFittingText)
 

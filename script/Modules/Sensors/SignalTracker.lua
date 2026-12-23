@@ -32,36 +32,44 @@ local SHOWN_HALF_LIFE = 1.2
 --- target panel). It stops by itself at each step. The pulse (Z,
 --- Config.game.sensors.pulse) narrows every signal at once, and two from
 --- places far enough apart triangulate -- but the pirates hear it.
----@class SignalTracker
+---@class (exact) SignalTracker
+---@field tracks table<string, SignalTrack>
+---@field selected string|nil the selected track: what G scans when no ship is locked
+---@field scanning boolean
+---@field scanTime number seconds into the scan running now
+---@field status string|nil what the scan is doing, for the target panel
+---@field pulseReady number sim time the next pulse can go
+---@field approaching string|nil the signal the autopilot is flying to
+---@field approachPos Position|nil where the autopilot was last sent
+---@field reaimTimer number
+---@field shipKey fun(entity: Entity): string
+---@field offsetOf fun(t: SignalTrack): NpcPoint
+---@field estimateOf fun(t: SignalTrack): NpcPoint|nil
+---@field locatedSigma fun(t: SignalTrack): number
+---@field Stage { Signal: string, Located: string, Identified: string, Analysed: string }
+---@field stageOf fun(t: SignalTrack): string, number
 local SignalTracker = {
-    ---@type table<string, SignalTrack>
     tracks = {},
-    ---@type string|nil the selected track: what G scans when no ship is locked
     selected = nil,
     scanning = false,
-    ---@type number seconds into the scan running now
     scanTime = 0,
-    ---@type string|nil what the scan is doing, for the target panel
     status = nil,
-    ---@type number sim time the next pulse can go
     pulseReady = 0,
-    ---@type string|nil the signal the autopilot is flying to
     approaching = nil,
-    ---@type Position|nil where the autopilot was last sent
     approachPos = nil,
     reaimTimer = 0,
 }
 
 ---@alias SignalKind "ship"|"station"|"anomaly"|"salvage"|"zone"
 
----@class SignalFix
+---@class (exact) SignalFix
 ---@field x number
 ---@field y number
 ---@field z number
 ---@field t number sim time
 
 --- What the sensors make of one thing.
----@class SignalTrack
+---@class (exact) SignalTrack
 ---@field stageFsm StateMachine|nil
 ---@field key string
 ---@field kind SignalKind
@@ -89,7 +97,7 @@ local SignalTracker = {
 
 --- One look at a signal, from the code that lists it (Meridian:mapNpcs,
 --- the exploration managers' mapEntries).
----@class SignalObservation
+---@class (exact) SignalObservation
 ---@field key string
 ---@field kind SignalKind
 ---@field entity Entity
@@ -105,6 +113,12 @@ local SignalTracker = {
 ---@field bounty boolean|nil
 
 local function cfg() return Config.game.sensors end
+
+---@param t SignalTrack|nil
+---@return boolean
+local function isCollapsedAnomaly(t)
+    return t ~= nil and t.kind == "anomaly" and (t.subject == nil or t.subject.collapsed == true)
+end
 
 ---@param a NpcPoint|Position
 ---@param b NpcPoint|Position
@@ -303,7 +317,7 @@ function SignalTracker:trackOf(game, entity)
     end
     local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
     for _, a in ipairs(UnstableAnomalies.anomalies) do
-        if same(a.anchorEntity, entity) then
+        if not a.collapsed and same(a.anchorEntity, entity) then
             local t = self:ensure("anomaly:" .. a.key, "anomaly", entity, a.seed)
             t.subject = a
             t.label = "Unstable wormhole to " .. a.destName
@@ -346,8 +360,15 @@ function SignalTracker:subject(game)
     if self.selected then
         ---@type SignalTrack|nil
         local t = self.tracks[self.selected]
-        if t and t.entity and t.entity:isValid() then return t end
-        self.selected = nil
+        if isCollapsedAnomaly(t) then
+            self.tracks[self.selected] = nil
+            self.selected = nil
+            self.scanning = false
+        elseif t and t.entity and t.entity:isValid() then
+            return t
+        else
+            self.selected = nil
+        end
     end
     if game.target and game.target:isValid() then
         return self:trackOf(game, game.target)
@@ -402,7 +423,8 @@ function SignalTracker:heard(now)
     ---@type SignalTrack[]
     local list = {}
     for _, t in pairs(self.tracks) do
-        if not t.identified and t.truth and now - t.seenAt <= 1.0 and t.entity:isValid() then
+        if not t.identified and t.truth and now - t.seenAt <= 1.0 and t.entity:isValid()
+            and not isCollapsedAnomaly(t) then
             list[#list + 1] = t
         end
     end
@@ -544,6 +566,13 @@ function SignalTracker:update(game, dt)
     self:updateApproach(game, dt)
     local t = self:subject(game)
     if not t then
+        self.scanning = false
+        return
+    end
+    if isCollapsedAnomaly(t) then
+        self.tracks[t.key] = nil
+        if self.selected == t.key then self.selected = nil end
+        if self.scanning then self.status = "Signal lost" end
         self.scanning = false
         return
     end

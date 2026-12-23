@@ -120,7 +120,7 @@ local function makeBook(quoteMap)
     return raw --[[@as OrderBookComponent]]
 end
 
----@class TestSpreadEntry
+---@class (exact) TestSpreadEntry
 ---@field item ItemDefinition
 ---@field buyAt { key: string }
 ---@field sellAt { key: string }
@@ -133,7 +133,7 @@ end
 ---@field jumps integer
 ---@field age number
 
----@class TestSpreadOpts
+---@class (exact) TestSpreadOpts
 ---@field maxBudget? number
 ---@field cargoCapacity? number
 ---@field affordableOnly? boolean
@@ -449,7 +449,8 @@ local function testNearbyCachingAndInvalidation()
         CARD = 48,
         px = function(x) return x end,
         txt = function() end,
-        clip = function(s) return s end,
+        truncate = function(s) return tostring(s or "") end,
+        truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
         cell = function(w, text)
             if w == 68 then renderedGoods[#renderedGoods + 1] = text end
             if w == 116 then renderedAges[#renderedAges + 1] = text end

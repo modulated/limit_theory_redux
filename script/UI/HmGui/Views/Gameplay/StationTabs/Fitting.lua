@@ -10,7 +10,7 @@ local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local C, F = StationFrame.C, StationFrame.F
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
-local clip, button, rule = StationFrame.clip, StationFrame.button, StationFrame.rule
+local truncate, button, rule = StationFrame.truncate, StationFrame.button, StationFrame.rule
 local cutText = ShipPlan.cutText
 local LEFT, RIGHT = AlignHorizontal.Left, AlignHorizontal.Right
 local MIDDLE = AlignVertical.Center
@@ -143,7 +143,8 @@ local function savedFits(ship, flying, hangar, W, refresh)
         return
     end
     local rowH = 46
-    local first, last = StationFrame.list("fitPresets", #presets, math.floor((PARTS_H - 48) / rowH), rowH)
+    local first, last = StationFrame.list("fitPresets", #presets, math.floor((PARTS_H - 48) / rowH), rowH,
+        tostring(flying.hullId))
     for i = first, last do
         local preset = presets[i]
         StationFrame.row(rowH - 1, false)
@@ -151,9 +152,9 @@ local function savedFits(ship, flying, hangar, W, refresh)
         for _, held in ipairs({ preset.weapons, preset.modules, preset.auxiliaries, preset.keystones }) do
             for _ in pairs(held) do parts = parts + 1 end
         end
-        cell(360, clip(preset.name, 40), F.BODY_SEMI, 15, C.TEXT)
+        cell(360, truncate(preset.name, 350, F.BODY_SEMI, 15), F.BODY_SEMI, 15, C.TEXT)
         cell(120, StationFrame.plural(parts, "part"), F.BODY, 13, C.SUB)
-        if button("Load " .. clip(preset.name, 16), { height = 32, plain = true }) then
+        if button("Load " .. truncate(preset.name, 130, F.BODY_SEMI, 13), { height = 32, plain = true }) then
             local ok, fitted, missing = PlayerFleet:loadPreset(ship, hangar, preset)
             if ok then
                 refresh()
@@ -162,7 +163,7 @@ local function savedFits(ship, flying, hangar, W, refresh)
                     or string.format("Loaded '%s' (%d parts fitted)", preset.name, fitted), #missing == 0)
             end
         end
-        if button("Delete " .. clip(preset.name, 16), { height = 32, kind = "danger", hold = true, plain = true }) then
+        if button("Delete " .. truncate(preset.name, 130, F.BODY_SEMI, 13), { height = 32, kind = "danger", hold = true, plain = true }) then
             PlayerFleet:deletePreset(flying.hullId, preset.name)
             notify("Deleted '" .. preset.name .. "'", true)
         end

@@ -208,7 +208,8 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
         creditsExact = function(n) return tostring(n) .. " cr" end,
         volume = function(n) return tostring(n) .. " m³" end,
         figureTxt = noop,
-        clip = function(s) return tostring(s or "") end,
+        truncate = function(s) return tostring(s or "") end,
+        truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
         button = function() return false end,
         rule = noop,
         gap = noop,
@@ -237,7 +238,11 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
                 subNote = subNote,
             }
         end,
-        list = function() return 1 end,
+        ---@param _id string
+        ---@param total integer|nil
+        ---@param visible integer|nil
+        ---@return integer first, integer last
+        list = function(_id, total, visible) return 1, math.min(total or 0, visible or 0) end,
         endList = noop,
         more = noop,
         navSlot = function() return false, false end,

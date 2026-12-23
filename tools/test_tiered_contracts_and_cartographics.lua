@@ -479,7 +479,8 @@ local mockStationFrame = {
     px = function(n) return n end,
     txt = noop,
     cell = noop,
-    clip = function(s) return s or "" end,
+    truncate = function(s) return tostring(s or "") end,
+    truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
     button = function() return false end,
     rule = noop,
     panel = noop,
@@ -872,7 +873,7 @@ check(survT3.ready == true, "Logging required discoveries in all Tier 3 survey t
 rawGame.currentSystemId = 1
 
 -- 10d. Meridian:spawnMark scales hull role, stats, and escort composition from Tier 1 to Tier 5
----@class TestMissionsAndLawMethods
+---@class (exact) TestMissionsAndLawMethods
 ---@field spawnMark fun(self: unknown, offer: Contract): MockSpawnCall|nil
 ---@field updateScans fun(self: unknown, dt: number)
 ---@field spawnCourierInterceptors fun(self: unknown, contract: Contract): integer
@@ -908,7 +909,7 @@ local function loadMissionsAndLaw()
 end
 local MeridianMethods = loadMissionsAndLaw()
 
----@class MockSpawnCall
+---@class (exact) MockSpawnCall
 ---@field role string
 ---@field overrides { maxHealth?: number, maxShield?: number, armor?: number }|nil
 ---@field labelEntry { label?: string }
