@@ -25,11 +25,20 @@ local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
 local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierHelper")
 local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
 local Deception = require("Modules.Constructs.Systems.Deception")
+local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 local NpcLifecycleState = NpcLifecycle.State
 
 ---@type table<string, number>
 local SIZE_CLASS_LOUDNESS = { small = 0.3, medium = 0.5, large = 0.7, capital = 0.9 }
+
+--- The class of a ship's hull, "M" where it has none.
+---@param record NpcRecord
+---@return string
+local function hullClassOf(record)
+    local loadout = record.entity:isValid() and record.entity:get(ConstructComponents.Loadout)
+    return loadout and loadout.hullClass or "M"
+end
 
 --- A station a ship can dock at. Meridian makes one for each of the
 --- system's stations, and one for each of the player's outposts.
@@ -1581,8 +1590,18 @@ function NpcSystem:replenishOne()
         end
         if have < desired then
             local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
+            -- (a gate down to its embers lets a share of them through)
+            if gate.destination and Gatefire.state(gate.destination.id, self.systemId or 1) == "ember"
+                and self.rng:getUniform() >= Config.game.gatefire.emberTraffic then
+                return
+            end
             local record = self:spawnWithEscorts(spawnAs, self:near(gate.position, gate.radius * 3))
-            if record then self:bringImports(record, gate) end
+            if record then
+                if gate.destination then
+                    Gatefire.passage(gate.destination.id, self.systemId or 1, hullClassOf(record))
+                end
+                self:bringImports(record, gate)
+            end
             return
         end
     end
@@ -1755,6 +1774,9 @@ function NpcSystem:update(dt)
             end
             -- What it carries arrives at the far end (Freight)
             local gate = record.leftVia
+            if gate and gate.destination then
+                Gatefire.passage(self.systemId or 1, gate.destination.id, hullClassOf(record))
+            end
             if gate and record.manifest and #record.manifest > 0 then
                 require("Modules.Economy.Managers.Freight").arriveAt(
                     gate.destination and gate.destination.id, record.manifest)

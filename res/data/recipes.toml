@@ -3877,4 +3877,18 @@ outputs = [
     { item = "Overdue Clock", count = 1 },
 ]
 
-# The next free recipe id: 252
+[[recipe]]
+id = 252
+name = "Gatefire"
+class = "Factory"
+duration = 360
+inputs = [
+    { item = "Refined Remnant", count = 1 },
+    { item = "Energy Cell", count = 10 },
+    { item = "Hydrogen", count = 20 },
+]
+outputs = [
+    { item = "Gatefire", count = 20 },
+]
+
+# The next free recipe id: 253

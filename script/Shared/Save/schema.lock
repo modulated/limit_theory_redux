@@ -1,5 +1,5 @@
 {
-  "schema": 34,
+  "schema": 35,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "bacf81dd754f3b32",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",

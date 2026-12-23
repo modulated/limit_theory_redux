@@ -84,7 +84,7 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Goods that wait for their system.** Gatefire, Void Embers, Hallowed Remnant, Quieting
+   - [ ] **Goods that wait for their system.** Void Embers, Hallowed Remnant, Quieting
          Draught, Heliophos and what entities leave behind come with gates' fuel, navigators and
          the entities.
    - [ ] **Riftmaw Projector and Anathema Torpedo**, with the first entities. The Worldscar Lance
@@ -92,11 +92,10 @@ In order: each step builds on the one before.
    - [ ] **Modules that wait for their system.** Navigator's Cradle with navigators,
          Unbound Familiar and Carrion Drones with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **Gatefire.** Gates hold and burn fuel: Bright, Guttering, Ember, Dark, with the
-         Vesperate's reserve keeping about a quarter of freight moving.
    - [ ] **Tolls and the capital limit.** Tolls by hull size; a guttering gate refuses capitals;
          gate state on the map, the HUD and in routes.
-   - [ ] **Fighting over fuel.** Fuel contracts, raids on remnant convoys, sabotage.
+   - [ ] **Fighting over fuel.** Fuel contracts, raids on remnant convoys, sabotage
+         that puts a gate out (Dark: nobody passes) for a short while.
    - [ ] **The Vesperate.** Licensed navigators to lease; a capital jump needs the drive, a
          navigator and a Void Ember, which replaces the Helium-3 Singularity Core. A licensed
          navigator lost with the ship is replaced by insurance after a wait.

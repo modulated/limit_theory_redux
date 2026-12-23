@@ -1777,6 +1777,8 @@ function Meridian:onStateSim(data)
     Freight.update(dt)
     -- The stations' people, and their builders, use up the goods
     Demand:update(self.stations or {}, dt, self.npcs.rng, 1)
+    -- The gates burn, and the Vesperate feeds them from the stations' shelves
+    require("Modules.Navigation.Managers.Gatefire").update(self, dt)
     -- Ships lost here being built again out of the stations' stock
     for _, order in ipairs(Attrition:update(dt)) do
         if order.role == "security" and not order.shippedIn then

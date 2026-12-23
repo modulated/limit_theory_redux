@@ -93,6 +93,7 @@ NAMED = {
     'Voidpearl': ('gem', dict(tint=(0.10, 0.08, 0.16))),
     'Stilled Hour': ('shard', dict(col=(0.45, 0.5, 0.6), glyph=(1.6, 1.9, 2.6), tall=0.8)),
     'Runed Lattice': ('lattice', dict(col=(0.62, 0.48, 0.2), node=(1.5, 0.7, 2.6))),
+    'Gatefire': ('containment', dict(core=(0.7, 1.0, 1.9), swirl=9.0)),
     'Cut Remnant': ('barrel', dict(col=(0.12, 0.1, 0.12), band=(0.45, 0.1, 0.2), drip=(2.2, 0.35, 0.9))),
     'Silicon': ('wafer', {}),
     'Glassiron': ('ingots', dict(col=(0.25, 0.4, 0.42), rough=0.05, metal_=0.6, shape='block')),

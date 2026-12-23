@@ -3114,4 +3114,13 @@ volume = 50
 price = 7800
 description = "Three things can go wrong. Two are fire."
 
-# The next free item id: 355
+[[item]]
+id = 355
+name = "Gatefire"
+group = "Consumable"
+mass = 1
+volume = 1.0
+price = 320
+description = "Slow white flame, fed day and night to keep a gate open. Never look for the shape in it."
+
+# The next free item id: 356

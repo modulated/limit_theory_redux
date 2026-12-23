@@ -576,6 +576,21 @@ Config.game = {
         },
     },
 
+    -- What gates burn (Modules/Navigation/Managers/Gatefire.lua). A gate's
+    -- tank holds `tank` units; it burns `burnPerHour` all the time and
+    -- `perPassage` for each ship, by hull class. Under `guttering` of a tank
+    -- it gutters; empty, it is down to its embers: `emberTraffic` of the
+    -- freight still moves, and large ships queue for `queue` seconds.
+    gatefire = {
+        tank         = 120,
+        burnPerHour  = 5,
+        perPassage   = { S = 0.05, M = 0.1, L = 0.25, C = 2.5 },
+        guttering    = 0.3,
+        emberTraffic = 0.25,
+        queue        = 40,
+        tick         = 10,
+    },
+
     -- Remnant in the economy (Modules/Economy/Managers/RemnantOps.lua). A
     -- system whose rifts hold at least `minUnits` between them refines Raw
     -- Remnant at its trade hub, and its miners rake the rifts for it. The
@@ -657,7 +672,7 @@ Config.game = {
         homeOnly           = { "Raw Remnant" },
         -- Only from a neighbouring system with some to spare: the markets
         -- beyond the galaxy have none
-        neighboursOnly     = { "Refined Remnant" },
+        neighboursOnly     = { "Refined Remnant", "Gatefire" },
     },
 
     -- What the goods are for (Modules/Economy/Managers/Demand.lua). Every

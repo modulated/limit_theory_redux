@@ -29,6 +29,7 @@ return function(MeridianClass, D)
     local Polities = D.Polities
     local JumpGateGenerator = D.JumpGateGenerator
     local JumpGateSystem = D.JumpGateSystem
+    local Gatefire = require("Modules.Navigation.Managers.Gatefire")
     local CombatLog = D.CombatLog
     local PlayerCargo = D.PlayerCargo
     local GalaxyEconomy = D.GalaxyEconomy
@@ -331,6 +332,13 @@ function Meridian:updateJumps(dt)
     end
 end
 
+--- The class of the hull the player flies: "S", "M", "L" or "C".
+---@return string
+function Meridian:playerHullClass()
+    local loadout = self.playerShip and self.playerShip:get(ConstructComponents.Loadout)
+    return loadout and loadout.hullClass or "S"
+end
+
 --- The gate takes the ship: a moment's spool-up, then the jump.
 ---@param gate JumpGatePlacement
 function Meridian:spoolGate(gate)
@@ -338,6 +346,13 @@ function Meridian:spoolGate(gate)
     if not fsm:can(JumpPhase.GateSpool) then return end
     local spoolScale = math.max(0.25, self:fitStat("warpSpool", 1))
     local time = (Config.game.jumpGates.spoolTime or 1.5) / spoolScale + math.max(0, self.warpSettle or 0)
+    -- Down to its embers, a gate takes large ships one at a time
+    local queue = Gatefire.queueFor(self.currentSystemId or 1, gate.destination.id, self:playerHullClass())
+    if queue > 0 then
+        self:notify(string.format("The gate is down to its embers. Large ships wait their turn: %ds.", queue),
+            { 1.0, 0.75, 0.35 })
+        time = time + queue
+    end
     if time <= 0 then
         self:startJump(gate)
         return
@@ -506,6 +521,7 @@ function Meridian:startJump(gate, drive)
     ShipVoice.play("jump_initiating", { skipCue = true })
     local from = assert(self.currentSystemId, "a jump starts from a system")
     local to = gate.destination.id
+    if not drive then Gatefire.passage(from, to, self:playerHullClass()) end
     Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
     Repro.fact("system", string.format("jumped to %s (%s)", gate.destination.name, tostring(to)))
 

@@ -1166,6 +1166,15 @@ function _ConfigCredits:formatted() end
 ---@field perPoint integer
 ---@field perTier integer
 
+---@class (exact) ConfigGameGatefire
+---@field burnPerHour number
+---@field emberTraffic number
+---@field guttering number
+---@field perPassage table<string, number>
+---@field queue number
+---@field tank number
+---@field tick number
+
 ---@class (exact) ConfigGameRemnant
 ---@field keepShare number
 ---@field leaveAt number
@@ -1461,6 +1470,7 @@ function _ConfigCredits:formatted() end
 ---@field progression ConfigGameProgression
 ---@field relief ConfigGameRelief
 ---@field renown ConfigGameRenown
+---@field gatefire ConfigGameGatefire
 ---@field remnant ConfigGameRemnant
 ---@field reputation ConfigGameReputation
 ---@field sensors ConfigGameSensors

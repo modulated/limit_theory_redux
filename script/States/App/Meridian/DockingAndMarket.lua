@@ -29,6 +29,11 @@ return function(MeridianClass, D)
     local FactionRanks = require("Modules.NPC.FactionRanks")
     local CameraImpulse = require("Modules.Cameras.Managers.CameraImpulse")
     local Copy = require("Shared.Copy")
+    local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+
+    --- What a gate's prompt says of its fire: nothing while it is bright.
+    ---@type table<string, string>
+    local GATE_STATE = { guttering = "  ·  Gate guttering", ember = "  ·  Gate down to embers" }
 
 --- Docked at a realm's or clan's dock: the faction gear it owes the player,
 --- into the hangar here. One notice for all of it, unless `quiet` (the
@@ -126,7 +131,7 @@ function Meridian:interaction()
             label = spool and string.format("Entering %s in %.1fs", dest.name, math.max(0, spool.left))
                 or ((slow and "Hold to jump to " or "Jump to ") .. dest.name),
             hold = slow and not spool,
-            sub = level.name .. " space",
+            sub = level.name .. " space" .. (GATE_STATE[Gatefire.state(self.currentSystemId or 1, dest.id)] or ""),
             subColor = level.color,
             sub2 = held,
             sub2Color = heldColor,

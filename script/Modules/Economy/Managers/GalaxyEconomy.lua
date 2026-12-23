@@ -3,6 +3,7 @@ local Productions = require("Shared.Registries.Productions")
 local OreData = require("Shared.Data.OreData")
 local LunarOps = require("Modules.Economy.Managers.LunarOps")
 local RemnantOps = require("Modules.Economy.Managers.RemnantOps")
+local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 local Loaded = require("Shared.Helpers.Loaded")
 
 ---@alias GalaxyEconomySave { stations: table<string, GalaxyLedger>, systems: table<integer, GalaxySystemState> }
@@ -67,7 +68,7 @@ local GalaxyEconomy = {
     pass = nil,
     --- The game clock this frame (a pass reads it as it goes)
     now = 0,
-    ---@type table<string, number> credits' worth (base prices) moved, since the game began (`raked`: units of Raw Remnant)
+    ---@type table<string, number> credits' worth (base prices) moved, since the game began (`raked`, `gatefire`: units)
     stats = {},
 }
 
@@ -103,6 +104,7 @@ local GalaxyEconomy = {
 ---@field moonIds integer[]|nil the minerals of its moons, once visited (LunarOps.record)
 ---@field nextProject number|nil seconds to its next expansion
 ---@field haulAcc number fraction of a hauler run owed
+---@field gates table<integer, number>|nil gatefire in the tank of its gate to each neighbour (Gatefire)
 ---@field miningShare number share of the miners' places mining, last step
 
 local function cfg()
@@ -115,7 +117,7 @@ end
 
 local function newStats()
     return { mined = 0, imported = 0, fromNeighbours = 0, exported = 0, toNeighbours = 0, moved = 0,
-             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0 }
+             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0, gatefire = 0 }
 end
 
 --- A new game: nothing kept.
@@ -1043,8 +1045,9 @@ end
 ---@param sys GalaxySystemState
 ---@param ledgers GalaxyLedger[]
 ---@param dt number
+---@param traffic number the share of the usual runs its gates let through (Gatefire)
 ---@return GalaxyHaulPlan|nil
-local function haulPlan(sys, ledgers, dt)
+local function haulPlan(sys, ledgers, dt, traffic)
     local levels = Config.game.hostility.levels
     local home = Config.game.hostility.homeLevel or 1
     local level = levels[ledgers[1] and ledgers[1].hostility or home] or levels[home]
@@ -1059,7 +1062,7 @@ local function haulPlan(sys, ledgers, dt)
     sys.miningShare = mine(sys, own, miners, dt)
     -- Miners with no ore wanted give their places to traders
     local haulers = (npcs.trader or 0) + miners * (1 - sys.miningShare)
-    sys.haulAcc = (sys.haulAcc or 0) + haulers * dt / cfg().haulerCycle
+    sys.haulAcc = (sys.haulAcc or 0) + haulers * traffic * dt / cfg().haulerCycle
     local runs = math.min(math.floor(sys.haulAcc), cfg().maxRunsPerSystem)
     sys.haulAcc = math.min(sys.haulAcc - runs, cfg().maxRunsPerSystem)
     -- What its lines make, and the ores of its belts (the miners'), are
@@ -1102,7 +1105,7 @@ end
 ---@param neighbours GalaxyLedger[] the stations of the systems one jump away
 ---@param dt number
 function GalaxyEconomy:runSystem(sys, ledgers, neighbours, dt)
-    local plan = haulPlan(sys, ledgers, dt)
+    local plan = haulPlan(sys, ledgers, dt, 1)
     if not plan then return end
     for _ = 1, plan.runs do haulRun(self, plan, neighbours) end
     shipsAfter(sys, plan, dt)
@@ -1180,6 +1183,29 @@ local function pause()
     if slice.started:getElapsed() * 1000 >= slice.frameMs then coroutine.yield() end
 end
 
+--- A system's gates burn for `dt` and are fed from its lawful stations'
+--- shelves (Gatefire); the first of them keeps what they need.
+---@param self GalaxyEconomy
+---@param id integer
+---@param plan GalaxyHaulPlan
+---@param dt number
+---@param galaxy Galaxy|nil
+local function feedGates(self, id, plan, dt, galaxy)
+    local fuel = Gatefire.itemId()
+    local hub = plan.own[1]
+    if hub.target[fuel] then
+        hub.need = hub.need or {}
+        hub.need[fuel] = (hub.need[fuel] or 0) + Gatefire.burnRate(galaxy, id, plan.runs * 3600 / dt)
+    end
+    local bought = Gatefire.step(galaxy, id, dt / 3600, plan.runs, function(units)
+        ---@type number
+        local got = 0
+        for _, ledger in ipairs(plan.own) do got = got + take(ledger, fuel, units - got) end
+        return got
+    end)
+    self.stats.gatefire = self.stats.gatefire + bought
+end
+
 --- One system's step: each station moves on, then the system's ships run,
 --- then its market notes are refreshed.
 ---@param self GalaxyEconomy
@@ -1235,13 +1261,14 @@ local function stepSystem(self, id, systems, links, keys, galaxy)
                 if lawful(ledger) then neighbours[#neighbours + 1] = ledger end
             end
         end
-        local plan = haulPlan(sys, own, span)
+        local plan = haulPlan(sys, own, span, Gatefire.traffic(galaxy, id))
         if plan then
             for _ = 1, plan.runs do
                 pause()
                 haulRun(self, plan, neighbours)
             end
             pause()
+            feedGates(self, id, plan, span, galaxy)
             shipsAfter(sys, plan, span)
         end
     end
