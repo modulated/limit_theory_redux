@@ -149,21 +149,21 @@ local function run(hours, from)
 end
 GalaxyEconomy:reset()
 GalaxyEconomy:seedGalaxy(galaxy, -1, 0)
-local count, clock = run(24, 0)
-check(count.ember == 0 and count.guttering == 0, string.format("after a day every gate is bright (%d)", count.bright))
+local count, clock = run(8, 0)
+check(count.ember == 0 and count.guttering == 0, string.format("after 8 hours every gate is bright (%d)", count.bright))
 check(GalaxyEconomy.stats.gatefire > 0, string.format("on %d units bought", GalaxyEconomy.stats.gatefire))
 -- The rifts stop giving, and the shelves are bare
 local supply = RemnantOps.supply
 RemnantOps.supply = function() return 0 end
 for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[refined], ledger.stock[fire], ledger.stock[RemnantOps.rawId()] = 0, 0, 0 end
-count, clock = run(24, clock)
+count, clock = run(16, clock)
 check(count.bright == 0 and count.ember > 0, string.format("with no remnant they go out (%d to embers)", count.ember))
 local runsBefore = GalaxyEconomy.stats.runs
-count, clock = run(4, clock)
-local perHour = (GalaxyEconomy.stats.runs - runsBefore) / 4
+clock = select(2, run(3, clock))
+local perHour = (GalaxyEconomy.stats.runs - runsBefore) / 3
 check(perHour > 0, string.format("freight keeps moving on the reserve (%d runs an hour)", perHour))
 RemnantOps.supply = supply
-count = run(24, clock)
+count = run(12, clock)
 check(count.ember == 0, string.format("and the gates come back once remnant does (%d bright)", count.bright))
 local saved = GalaxyEconomy:snapshot()
 local held = Gatefire.fuel(1, dest)

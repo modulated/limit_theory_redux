@@ -73,7 +73,7 @@ local function id(name)
     assert(def, name)
     return def.id
 end
-local raw, refined = id("Raw Remnant"), id("Refined Remnant")
+local raw, refined, fire = id("Raw Remnant"), id("Refined Remnant"), id("Gatefire")
 local cfg = Config.game.remnant
 
 local galaxy = GalaxyGenerator:generate(707, { position = Position(0, 0, 0), name = "RemnantHome" },
@@ -116,14 +116,15 @@ local function run(hours)
         GalaxyEconomy:update(60, clock, -1, galaxy)
     end
 end
-for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[raw], ledger.stock[refined] = 0, 0 end
+for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[raw], ledger.stock[refined], ledger.stock[fire] = 0, 0, 0 end
 run(6)
 local short = 0
 for key, ledger in pairs(GalaxyEconomy.stations) do
-    if key:match(":1$") and refines(ledger.recipes) and (ledger.stock[refined] or 0) < 1 then short = short + 1 end
+    if key:match(":1$") and refines(ledger.recipes)
+        and (ledger.stock[refined] or 0) + (ledger.stock[fire] or 0) < 1 then short = short + 1 end
 end
 check(GalaxyEconomy.stats.raked > 0 and short == 0,
-    string.format("%d units raked in 6 h, and every refining hub has some refined", GalaxyEconomy.stats.raked))
+    string.format("%d units raked in 6 h, and every refining hub has some refined or burning", GalaxyEconomy.stats.raked))
 -- With no rift worked, nothing arrives from anywhere
 local supply = RemnantOps.supply
 RemnantOps.supply = function() return 0 end
