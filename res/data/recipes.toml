@@ -3491,4 +3491,183 @@ outputs = [
     { item = "Industrial Waste", count = 220 },
 ]
 
-# The next free recipe id: 228
+[[recipe]]
+id = 228
+name = "Nightmare Spur"
+class = "Factory"
+duration = 820
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Plasma Injector", count = 2 },
+    { item = "Gravewrought Steel", count = 4 },
+    { item = "Duskiron", count = 12 },
+]
+outputs = [
+    { item = "Nightmare Spur", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 229
+name = "Gravewalk Drive"
+class = "Factory"
+duration = 760
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Superconductor Coil", count = 2 },
+    { item = "Rhenite", count = 1 },
+    { item = "Gravewrought Steel", count = 2 },
+]
+outputs = [
+    { item = "Gravewalk Drive", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 230
+name = "Barrow Anchor"
+class = "Factory"
+duration = 1500
+inputs = [
+    { item = "Energy Cell", count = 14 },
+    { item = "Gravewrought Steel", count = 12 },
+    { item = "Superconductor Coil", count = 3 },
+    { item = "Gallowstone", count = 20 },
+]
+outputs = [
+    { item = "Barrow Anchor", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 231
+name = "Thornward"
+class = "Factory"
+duration = 1000
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Sapstone", count = 10 },
+    { item = "Capacitor Cell", count = 6 },
+    { item = "Gravewrought Steel", count = 3 },
+]
+outputs = [
+    { item = "Thornward", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 232
+name = "Bloodprice Covenant"
+class = "Factory"
+duration = 1100
+inputs = [
+    { item = "Energy Cell", count = 12 },
+    { item = "Capacitor Cell", count = 6 },
+    { item = "Ichorite", count = 3 },
+    { item = "Marrowgold", count = 2 },
+]
+outputs = [
+    { item = "Bloodprice Covenant", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 233
+name = "Penitent Plating"
+class = "Factory"
+duration = 1350
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Gravewrought Steel", count = 10 },
+    { item = "Marrowgold", count = 3 },
+    { item = "Titanite", count = 6 },
+]
+outputs = [
+    { item = "Penitent Plating", count = 1 },
+    { item = "Industrial Waste", count = 70 },
+]
+
+[[recipe]]
+id = 234
+name = "Ossuary Bulkheads"
+class = "Factory"
+duration = 1450
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Ossuine", count = 22 },
+    { item = "Gravewrought Steel", count = 7 },
+    { item = "Fullerene Nanoweave", count = 2 },
+]
+outputs = [
+    { item = "Ossuary Bulkheads", count = 1 },
+    { item = "Industrial Waste", count = 70 },
+]
+
+[[recipe]]
+id = 235
+name = "Baleful Eye"
+class = "Factory"
+duration = 2800
+inputs = [
+    { item = "Energy Cell", count = 40 },
+    { item = "Nightglass", count = 14 },
+    { item = "Optics Matrix", count = 8 },
+    { item = "Avionics & Sensor Suite", count = 3 },
+    { item = "Carbon-Titanium Alloy", count = 10 },
+]
+outputs = [
+    { item = "Baleful Eye", count = 1 },
+]
+
+[[recipe]]
+id = 236
+name = "Vow Engine"
+class = "Factory"
+duration = 11500
+inputs = [
+    { item = "Energy Cell", count = 100 },
+    { item = "Carbon-Titanium Alloy", count = 46 },
+    { item = "Optics Matrix", count = 20 },
+    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Marrowgold", count = 30 },
+    { item = "Xeno Relics", count = 11 },
+]
+outputs = [
+    { item = "Vow Engine", count = 1 },
+]
+
+[[recipe]]
+id = 237
+name = "Hollow Crown"
+class = "Factory"
+duration = 12000
+inputs = [
+    { item = "Energy Cell", count = 100 },
+    { item = "Carbon-Titanium Alloy", count = 48 },
+    { item = "Shield Emitter Matrix", count = 7 },
+    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Tenebrite", count = 12 },
+    { item = "Xeno Relics", count = 11 },
+]
+outputs = [
+    { item = "Hollow Crown", count = 1 },
+]
+
+[[recipe]]
+id = 238
+name = "Foundry Heart"
+class = "Factory"
+duration = 12600
+inputs = [
+    { item = "Energy Cell", count = 105 },
+    { item = "Carbon-Titanium Alloy", count = 50 },
+    { item = "Fusion Reactor Core", count = 11 },
+    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Cinderspar", count = 60 },
+    { item = "Xeno Relics", count = 11 },
+]
+outputs = [
+    { item = "Foundry Heart", count = 1 },
+]
+
+# The next free recipe id: 239

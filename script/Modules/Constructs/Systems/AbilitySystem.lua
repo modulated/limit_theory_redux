@@ -1,6 +1,7 @@
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
 local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
+local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local Units = require("Shared.Units")
 
@@ -192,6 +193,28 @@ end
 ------------------------------------------------------------------------------
 
 ---@alias AbilityFittingLike FittingDefinition|{ displayName?: string, ability: { key: string, cooldown?: number, duration?: number, magnitude?: number } }
+
+--- Whether any bank of a capacitor has room for charge.
+---@param capacitor WeaponCapacitorComponent
+---@return boolean
+local function hasRoom(capacitor)
+    for _, bank in ipairs(capacitor:getBanks()) do
+        if bank.charge < bank.maxCharge then return true end
+    end
+    return false
+end
+
+--- Put a share of every bank's capacity straight into it.
+---@param capacitor WeaponCapacitorComponent
+---@param share number
+---@return boolean filled false when there was no room
+local function fillCapacitor(capacitor, share)
+    if not hasRoom(capacitor) then return false end
+    for _, bank in ipairs(capacitor:getBanks()) do
+        bank.charge = math.min(bank.maxCharge, bank.charge + bank.maxCharge * share)
+    end
+    return true
+end
 
 --- Each handler: fire the thing, and say whether it fired.
 ---@type table<string, fun(ship: Entity, fitting: AbilityFittingLike, game: Meridian|nil): boolean, string|nil>
@@ -636,6 +659,122 @@ HANDLERS.onboardRefine = function(ship, fitting, game)
     return true
 end
 
+--- Barrow Anchor: roots the ship where it is and cuts what gets through.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.barrowAnchor = function(ship, fitting, game)
+    local flight = ship:get(ConstructComponents.ShipFlightControl)
+    if not flight then return false, "Flight systems are offline." end
+    local cut = fitting.ability.magnitude or 0.65
+    flight.rooted = 1 - cut
+    emitAbilityFeedback(ship, game, string.format("Barrow Anchor down: -%d%% damage taken for %gs, engines cut",
+        math.floor(cut * 100 + 0.5), fitting.ability.duration or 0), { 0.45, 0.90, 1.0 })
+    return true
+end
+
+--- Bloodprice Covenant: part of the shield for twice that share of the capacitor.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.bloodprice = function(ship, fitting, game)
+    local defense = ship:get(ConstructComponents.Defense)
+    local capacitor = game and game.playerBattery and game.playerBattery.weaponCapacitor
+    if not defense or not capacitor then return false, "no capacitor to fill" end
+    local share = fitting.ability.magnitude or 0.3
+    local price = defense:getMaxShield() * share
+    if defense:getCurrentShield() < price then return false, "not enough shield to pay with" end
+    if not fillCapacitor(capacitor, share * 2) then return false, "the capacitor is already full" end
+    defense:setCurrentShield(defense:getCurrentShield() - price)
+    emitAbilityFeedback(ship, game, string.format("Bloodprice paid: -%d shield, +%d%% capacitor",
+        math.floor(price + 0.5), math.floor(share * 200 + 0.5)), { 1.0, 0.45, 0.45 })
+    return true
+end
+
+--- Baleful Eye: the locked target's guns do less.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.balefulEye = function(ship, fitting, game)
+    local target = game and game.target
+    if not target or not target:isValid() then return false, "lock a target first" end
+    local flight = target:get(ConstructComponents.ShipFlightControl)
+    if not flight then return false, "the target has no guns to turn" end
+    local cut = fitting.ability.magnitude or 0.3
+    flight.curseMult = 1 - cut
+    flight.curseUntil = Engine:getTime() + (fitting.ability.duration or 10)
+    emitAbilityFeedback(ship, game, string.format("Baleful Eye turned: -%d%% target gun damage for %gs",
+        math.floor(cut * 100 + 0.5), fitting.ability.duration or 10), { 0.75, 0.55, 1.0 })
+    return true
+end
+
+--- Overdue Clock (K · C): shield and hull go back to what they were.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.overdueClock = function(ship, fitting, game)
+    local past = ModuleTraits.past(ship, fitting.ability.magnitude or 8)
+    local defense = ship:get(ConstructComponents.Defense)
+    local health = ship:get(CoreComponents.Health)
+    if not past or not defense or not health then return false, "the clock hasn't started" end
+    local shield, hull = past.shield - defense:getCurrentShield(), past.hull - health:getCurrentHealth()
+    if shield <= 0 and hull <= 0 then return false, "nothing lost to turn back" end
+    -- (it never takes: what has been repaired since stays repaired)
+    defense:setCurrentShield(math.max(defense:getCurrentShield(), past.shield))
+    health:setCurrentHealth(math.max(health:getCurrentHealth(), past.hull))
+    emitAbilityFeedback(ship, game, string.format("Overdue Clock: +%d shield, +%d hull",
+        math.floor(math.max(0, shield) + 0.5), math.floor(math.max(0, hull) + 0.5)), { 0.95, 0.80, 0.40 })
+    return true
+end
+
+--- How much ore one firing of a Foundry Heart takes, m3.
+local FOUNDRY_ORE = 40
+
+--- Foundry Heart (K · C): ore from the hold into hull plate and a full capacitor.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.foundryHeart = function(ship, fitting, game)
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    local health = ship:get(CoreComponents.Health)
+    local capacitor = game and game.playerBattery and game.playerBattery.weaponCapacitor
+    if not hold or not health then return false, "no cargo hold" end
+    local hurt = health:getMaxHealth() - health:getCurrentHealth()
+    if hurt <= 0 and not (capacitor and hasRoom(capacitor)) then return false, "nothing to repair" end
+    -- The cheapest ore aboard burns first
+    ---@type { id: integer, units: integer, volume: number, price: number }[]
+    local ores = {}
+    local volume = 0
+    for _, row in ipairs(hold:list()) do
+        if row.item.group == "Ore" then
+            ores[#ores + 1] = { id = row.item.id, units = row.units, volume = row.item.volume or 1,
+                price = row.item.startEquilibriumPrice or 0 }
+            volume = volume + row.units * (row.item.volume or 1)
+        end
+    end
+    if volume < FOUNDRY_ORE then return false, string.format("needs %d m³ of ore in the hold", FOUNDRY_ORE) end
+    table.sort(ores, function(a, b) return a.price < b.price or (a.price == b.price and a.id < b.id) end)
+    ---@type number
+    local left = FOUNDRY_ORE
+    for _, ore in ipairs(ores) do
+        if left <= 0 then break end
+        local take = math.min(ore.units, math.ceil(left / ore.volume))
+        hold:remove(ore.id, take)
+        left = left - take * ore.volume
+    end
+    local mended = math.min(hurt, health:getMaxHealth() * (fitting.ability.magnitude or 0.2))
+    health:setCurrentHealth(health:getCurrentHealth() + mended)
+    if capacitor then fillCapacitor(capacitor, 1) end
+    emitAbilityFeedback(ship, game, string.format("Foundry Heart: +%d hull, capacitor full, %d m³ of ore burned",
+        math.floor(mended + 0.5), FOUNDRY_ORE), { 0.95, 0.80, 0.40 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -657,6 +796,11 @@ local ABILITY_CUES = {
     interdictPulse  = "ability_interdict_pulse",
     cloakField      = "ability_cloak_field",
     onboardRefine   = "ability_onboard_refine",
+    barrowAnchor    = "ability_damage_barrier",
+    bloodprice      = "ability_weapon_overclock",
+    balefulEye      = "ability_grav_tether",
+    overdueClock    = "ability_shield_boost",
+    foundryHeart    = "ability_onboard_refine",
 }
 
 AbilitySystem.CUES = ABILITY_CUES
@@ -692,6 +836,16 @@ function AbilitySystem:trigger(ship, abilityKey, game, fittingOverride)
         FeedbackCue.emit(cue)
     end
     return true
+end
+
+--- Keep an effect another ship put on this one running for `seconds`, after
+--- which it ends as the ship's own would.
+---@param ship Entity
+---@param abilityKey string
+---@param seconds number
+function AbilitySystem:hold(ship, abilityKey, seconds)
+    local entry = self:slot(ship, abilityKey)
+    entry.active = math.max(entry.active, seconds)
 end
 
 --- Cooldowns tick down, and effects that run for a while end.
@@ -734,6 +888,8 @@ function AbilitySystem:expire(ship, abilityKey)
                 flight.weaponOverclockDmg = nil
             elseif abilityKey == "damageBarrier" then
                 flight.damageBarrierMult = nil
+            elseif abilityKey == "barrowAnchor" then
+                flight.rooted = nil
             end
         end
     end

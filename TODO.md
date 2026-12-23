@@ -89,9 +89,10 @@ In order: each step builds on the one before.
          rifts leave behind) come with those too.
    - [ ] **Riftmaw Projector and Anathema Torpedo**, with rifts. The Worldscar Lance is meant to
          crack stations too: nothing can shoot a station yet.
-   - [ ] **Modules that change numbers** or reuse an ability the game has.
-   - [ ] **Modules with new behaviour.** Those that need rifts, gates or navigators come with
-         those systems instead.
+   - [ ] **Sensor and deception modules** (Deathless Bulkhead, Crowsight Array, Warpscent Tracker,
+         Falseface Beacon, Silence Engine, Conjoined Fate, Dread Standard, Censer Array, Vesper
+         Bell, Black Ledger, Hushbox, Dead Man's Covenant). Those that need rifts, gates or
+         navigators come with those systems instead, and Unbound Familiar with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
    - [ ] **Rifts.** Deep-space sites that never open near a star, planet or moon: small and poor
          in secure systems, rich in contested and lawless ones. Built on `UnstableAnomalies`.

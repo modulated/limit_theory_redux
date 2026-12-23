@@ -973,6 +973,9 @@ function BountyBoard.prizePool()
     return pool
 end
 
+--- The lowest tier of target whose wreck can hold a keystone.
+local KEYSTONE_TIER = 5
+
 --- What a target of a tier leaves in its wreck: prize fittings.
 ---@param tierIndex integer
 ---@param roll RNG|nil
@@ -985,7 +988,11 @@ function BountyBoard.rollPrizes(tierIndex, roll)
     ---@type FittingDefinition[]
     local modules = {}
     for _, f in ipairs(BountyBoard.prizePool()) do
-        if f.slot == "weapon" and not f.tool then weapons[#weapons + 1] = f else modules[#modules + 1] = f end
+        if f.slot == "weapon" and not f.tool then
+            weapons[#weapons + 1] = f
+        elseif tierIndex >= KEYSTONE_TIER or not f:isKeystone() then
+            modules[#modules + 1] = f
+        end
     end
     local out = {} ---@type ItemStack[]
     local chance = t.prize or 0
@@ -1009,7 +1016,8 @@ end
 function BountyBoard.requisitionPrice(f)
     local p = cfg().requisitionPrice
     if f.tool then return p.tool end
-    if f.slot ~= "weapon" then return p.module end
+    if f:isKeystone() then return p.keystone end
+    if f.slot ~= "weapon" then return f.moduleClass == "L" and p.moduleL or p.module end
     local size = tostring(f.sizeClass or "m"):lower()
     -- (one with a name of its own is worth more than a Mk II)
     local gun = f.weaponId and require("Shared.Registries.WeaponRegistry"):get(f.weaponId)

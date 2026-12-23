@@ -33,7 +33,11 @@
 #                  Stats: maxShield, shieldRegen, shieldResist, armor, maxHealth,
 #                  cargoMass, hiddenCargo, weaponDamage, weaponTracking,
 #                  weaponRange, thrust, turn, warpSpool, scanRange, miningRate,
-#                  marketReach, signatureRange, signatureAccuracy, jumpRange
+#                  marketReach, signatureRange, signatureAccuracy, jumpRange,
+#                  fleetAura, and those that do more than raise a figure
+#                  (Modules/Constructs/Systems/ModuleTraits.lua): hullThrust,
+#                  wellThrust, exposedArmor, learnedResist, thorns, mournveil,
+#                  salvageHull, killShield, warhorn, shieldLoan, vow
 #   blackMarket    true for a fitting only the pirate hideouts' fences sell,
 #                  made by no recipe (Config.game.hideouts.fittings)
 #   line, rank     faction gear: the gear line (Config.game.factionGear.lines)
@@ -44,8 +48,8 @@
 #
 #   ability        an active module, on the number keys:
 #                  { key = "<ability>", cooldown = <s>, duration = <s>,
-#                    magnitude = <how much> }; key is one of shieldBoost,
-#                  afterburner, repairPulse, surveyScan, chaff (code in
+#                    magnitude = <how much> }; the keys are in
+#                  FittingDefinition.ABILITIES (code in
 #                  Modules/Constructs/Systems/AbilitySystem.lua)
 
 [[module]]
@@ -1732,4 +1736,163 @@ description = "A beam that starts weak and grows to over twice the damage in 25 
 weapon = "WidowsLance"
 size = "C"
 
-# The next free module id: 171
+[[module]]
+id = 171
+name = "Nightmare Spur"
+item = "Nightmare Spur"
+slot = "module"
+class = "S"
+description = "The engines push harder as the hull fails."
+effects = { add = { hullThrust = 0.7 }, scale = { maxHealth = 0.94 } }
+
+[[module]]
+id = 172
+name = "Gravewalk Drive"
+item = "Gravewalk Drive"
+slot = "module"
+class = "S"
+description = "Faster near stars and planets, slower in deep space."
+effects = { add = { wellThrust = 0.9 }, scale = { thrust = 0.88 } }
+
+[[module]]
+id = 173
+name = "Barrow Anchor"
+item = "Barrow Anchor"
+slot = "module"
+class = "M"
+description = "Roots the ship where it is and turns aside most of what hits it. The engines cut out until it lifts."
+effects = { scale = { turn = 0.95 } }
+ability = { key = "barrowAnchor", cooldown = 45, duration = 10, magnitude = 0.65 }
+
+[[module]]
+id = 174
+name = "Mournveil"
+item = "Mournveil"
+slot = "module"
+class = "M"
+description = "Swallows one huge hit whole, then stays dark for two minutes. Smaller hits pass through it."
+prize = true
+effects = { add = { mournveil = 1 }, scale = { shieldRegen = 0.9 } }
+
+[[module]]
+id = 175
+name = "Thornward"
+item = "Thornward"
+slot = "module"
+class = "S"
+description = "Returns part of every hit to an attacker within 25 km."
+effects = { add = { thorns = 0.18 }, scale = { maxShield = 0.94 } }
+
+[[module]]
+id = 176
+name = "Ashen Mantle"
+item = "Ashen Mantle"
+slot = "module"
+class = "M"
+description = "Slowly hardens against whatever weapon hits you most."
+prize = true
+effects = { add = { learnedResist = 0.32 }, scale = { thrust = 0.95 } }
+
+[[module]]
+id = 177
+name = "Bloodprice Covenant"
+item = "Bloodprice Covenant"
+slot = "module"
+class = "S"
+description = "Spends shield to refill the weapon capacitor."
+effects = { scale = { shieldRegen = 0.96 } }
+ability = { key = "bloodprice", cooldown = 20, magnitude = 0.25 }
+
+[[module]]
+id = 178
+name = "Penitent Plating"
+item = "Penitent Plating"
+slot = "module"
+class = "M"
+description = "Hardens sharply once the shield is down."
+effects = { add = { armor = 2, exposedArmor = 14 }, scale = { maxShield = 0.88 } }
+
+[[module]]
+id = 179
+name = "Ossuary Bulkheads"
+item = "Ossuary Bulkheads"
+slot = "module"
+class = "M"
+description = "Rebuilds the hull while you salvage wrecks."
+effects = { add = { maxHealth = 160, salvageHull = 0.04 }, scale = { turn = 0.94 } }
+
+[[module]]
+id = 180
+name = "Reliquary Hold"
+item = "Reliquary Hold"
+slot = "module"
+class = "M"
+description = "A lined hold that customs scans can't see into."
+blackMarket = true
+effects = { add = { hiddenCargo = 120, cargoMass = -120 } }
+
+[[module]]
+id = 181
+name = "Baleful Eye"
+item = "Baleful Eye"
+slot = "auxiliary"
+class = "M"
+description = "The ship it watches does less damage with its guns."
+effects = { scale = { scanRange = 1.1, thrust = 0.95 } }
+ability = { key = "balefulEye", cooldown = 26, duration = 10, magnitude = 0.3 }
+
+[[module]]
+id = 182
+name = "Warhorn Array"
+item = "Warhorn Array"
+slot = "auxiliary"
+class = "L"
+description = "After you destroy a ship, allies within 30 km aim better for 12 seconds."
+prize = true
+effects = { add = { warhorn = 0.35 }, scale = { scanRange = 1.15 } }
+
+[[module]]
+id = 183
+name = "Vow Engine"
+item = "Vow Engine"
+slot = "keystone"
+description = "The ship's largest gun does double damage. No other gun fires."
+effects = { add = { vow = 1 }, scale = { weaponDamage = 2.0, weaponRange = 1.15 } }
+
+[[module]]
+id = 184
+name = "Famine Heart"
+item = "Famine Heart"
+slot = "keystone"
+description = "Every kill restores shields. They never recharge on their own."
+prize = true
+effects = { add = { killShield = 0.45 }, scale = { maxShield = 1.5, shieldRegen = 0.0 } }
+
+[[module]]
+id = 185
+name = "Hollow Crown"
+item = "Hollow Crown"
+slot = "keystone"
+description = "Escorts within 60 km draw on this ship's shield once theirs is down. It recharges at half speed."
+effects = { add = { shieldLoan = 1 }, scale = { maxShield = 1.25, shieldRegen = 0.5 } }
+
+[[module]]
+id = 186
+name = "Overdue Clock"
+item = "Overdue Clock"
+slot = "keystone"
+description = "Returns the shield and hull to where they were 8 seconds ago."
+prize = true
+effects = { scale = { turn = 0.95 } }
+ability = { key = "overdueClock", cooldown = 60, magnitude = 8 }
+
+[[module]]
+id = 187
+name = "Foundry Heart"
+item = "Foundry Heart"
+slot = "keystone"
+description = "Burns ore from the hold to repair the hull and fill the capacitor."
+effects = { scale = { cargoMass = 1.2, thrust = 0.92 } }
+ability = { key = "foundryHeart", cooldown = 30, magnitude = 0.18 }
+
+# The next free module id: 188

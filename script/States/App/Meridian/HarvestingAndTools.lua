@@ -1349,7 +1349,10 @@ function Meridian:updateSalvage(dt)
     SalvageSites:salvageCycle(self, hulk, def.tool.units or 1)
     local extracted = math.max(0, before - hulk.charges)
     job.gained = (job.gained or 0) + extracted
-    if extracted > 0 then FeedbackCue.emit("salvage_cycle") end
+    if extracted > 0 then
+        FeedbackCue.emit("salvage_cycle")
+        require("Modules.Constructs.Systems.ModuleTraits").onSalvage(self.playerShip, extracted)
+    end
     if hulk.charges < 1 then
         self:stopSalvage("Wreck stripped clean.", { 0.45, 0.95, 0.65 })
     end
@@ -1990,7 +1993,7 @@ function Meridian:weaponMounts()
             local groupOn = self.weaponGroupEnabled[gIdx] ~= false
             ---@type string
             local state
-            if not groupOn then
+            if not groupOn or turret.silenced then
                 state = "disabled"
             elseif firing then
                 state = "firing"

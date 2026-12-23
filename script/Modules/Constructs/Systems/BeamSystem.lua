@@ -8,6 +8,8 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
+local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierHelper")
+local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local WeaponClassData = require("Shared.Data.WeaponClassData")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
@@ -387,9 +389,12 @@ function BeamSystem:update(state, dt)
                 * playerVanguardDamageMult(sourceShip)
                 * (srcFlight and srcFlight.weaponOverclockDmg or 1.0)
                 * (tgtFlight and tgtFlight.damageBarrierMult or 1.0)
+                * (tgtFlight and tgtFlight.rooted or 1.0)
+                * FlightModifierHelper.curse(sourceShip)
             local weapon = beam.weaponId and WeaponRegistry:get(beam.weaponId)
             if weapon then dmgScale = dmgScale * rampScale(state, beam, target, weapon) end
-            local rawDamage = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0) * dmgScale
+            local thrown = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0) * dmgScale
+            local rawDamage = ModuleTraits.incoming(target, thrown, profile and profile.key)
             local hullDamage = rawDamage
             local absorbed = 0
             if defense then
@@ -400,6 +405,7 @@ function BeamSystem:update(state, dt)
             if hullDamage > 0 then
                 targetHealth:setCurrentHealth(targetHealth:getCurrentHealth() - hullDamage)
             end
+            ModuleTraits.struck(target, sourceShip, thrown)
             -- Who hit what, and whether this tick was the killing blow (CombatLog)
             if state.reportDamage then
                 state:reportDamage(target, rawDamage, hullDamage, targetHealth:isDestroyed(),

@@ -218,7 +218,31 @@ GUN_LOOKS = {
 }
 
 
+# Modules whose look is their own, not their stats'
+MODULE_LOOKS = {
+    'Nightmare Spur': ('thruster', dict(flame=(2.8, 0.25, 0.1), nozzles=1, big=True)),
+    'Gravewalk Drive': ('drive', dict(core=(0.5, 0.25, 1.6), accent=(0.35, 0.3, 0.4), spokes=4)),
+    'Barrow Anchor': ('keel', dict(col=(0.24, 0.25, 0.27), accent=(0.3, 0.75, 0.9))),
+    'Mournveil': ('shard', dict(col=(0.02, 0.015, 0.03), glyph=(0.7, 0.35, 1.8), tall=1.1)),
+    'Thornward': ('cluster', dict(tint=(1.0, 0.45, 0.35), base=(0.2, 0.2, 0.22), n=9)),
+    'Ashen Mantle': ('sheets', dict(col=(0.32, 0.31, 0.3), edge=(0.9, 0.35, 0.1), n=6)),
+    'Bloodprice Covenant': ('vials', dict(liquid=(1.9, 0.05, 0.08))),
+    'Penitent Plating': ('plates', dict(col=(0.62, 0.5, 0.24), accent=(0.2, 0.2, 0.22), hexes=False)),
+    'Ossuary Bulkheads': ('lattice', dict(col=(0.78, 0.74, 0.64), node=(0.5, 0.45, 0.35))),
+    'Reliquary Hold': ('crate', dict(col=(0.1, 0.1, 0.13), stripe=(0.72, 0.56, 0.2), size=(0.6, 0.42, 0.45))),
+    'Baleful Eye': ('computer', dict(lens=True, lamp=(1.9, 0.2, 2.4))),
+    'Warhorn Array': ('antenna', dict(mk2=True, lamp=(2.6, 1.5, 0.3))),
+    'Vow Engine': ('reactor', dict(core=(2.6, 0.25, 0.2), ring=False)),
+    'Famine Heart': ('reactor', dict(core=(1.4, 0.05, 0.35), ring=True)),
+    'Hollow Crown': ('coil', dict(wire=(0.9, 0.7, 0.25), flange=(0.25, 0.26, 0.3))),
+    'Overdue Clock': ('entangler', dict(a=(2.4, 1.6, 0.4), b=(0.5, 0.9, 1.8))),
+    'Foundry Heart': ('reactor', dict(core=(2.8, 1.2, 0.15), cage=(0.3, 0.22, 0.18), ring=True)),
+}
+
+
 def equipment(name, mod):
+    if name in MODULE_LOOKS:
+        return MODULE_LOOKS[name]
     model, args = equipment_model(name, mod)
     return model, dict(args, **GUN_LOOKS.get(name, {}))
 

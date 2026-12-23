@@ -2781,4 +2781,157 @@ volume = 268.8
 price = 41000
 description = "Ashkavar's best seller, and the only one sold in black."
 
-# The next free item id: 318
+[[item]]
+id = 318
+name = "Nightmare Spur"
+group = "Module"
+mass = 40
+volume = 50
+price = 5200
+description = "It was built for retreats. It is used for the opposite."
+
+[[item]]
+id = 319
+name = "Gravewalk Drive"
+group = "Module"
+mass = 40
+volume = 50
+price = 4600
+description = "It pulls toward the nearest large thing, and always has."
+
+[[item]]
+id = 320
+name = "Barrow Anchor"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 9800
+description = "Drop it only where you are willing to stay."
+
+[[item]]
+id = 321
+name = "Mournveil"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 21500
+description = "Worn once per battle, like its namesake."
+
+[[item]]
+id = 322
+name = "Thornward"
+group = "Module"
+mass = 40
+volume = 50
+price = 6400
+description = "Bruises the hand that strikes it."
+
+[[item]]
+id = 323
+name = "Ashen Mantle"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 18800
+description = "It learns. It has never been known to forget."
+
+[[item]]
+id = 324
+name = "Bloodprice Covenant"
+group = "Module"
+mass = 40
+volume = 50
+price = 7200
+description = "The exchange rate is fair, which should worry you."
+
+[[item]]
+id = 325
+name = "Penitent Plating"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 8600
+description = "The Assay blesses it unshielded, under fire, with the crew aboard."
+
+[[item]]
+id = 326
+name = "Ossuary Bulkheads"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 9400
+description = "Grown from Ossuine. It prefers its own kind."
+
+[[item]]
+id = 327
+name = "Reliquary Hold"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 14800
+description = "Lined with Tenebrite, with a small bench and a blanket."
+
+[[item]]
+id = 328
+name = "Baleful Eye"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 44000
+description = "Crews swear they can feel it turn toward them."
+
+[[item]]
+id = 329
+name = "Warhorn Array"
+group = "Module"
+mass = 260
+volume = 325
+price = 92000
+description = "It was silent for a century. Then the realms remembered how to use it."
+
+[[item]]
+id = 330
+name = "Vow Engine"
+group = "Module"
+mass = 240
+volume = 300
+price = 190000
+description = "Swear to one blade and it will answer."
+
+[[item]]
+id = 331
+name = "Famine Heart"
+group = "Module"
+mass = 240
+volume = 300
+price = 225000
+description = "It is only quiet when fed."
+
+[[item]]
+id = 332
+name = "Hollow Crown"
+group = "Module"
+mass = 240
+volume = 300
+price = 200000
+description = "Heavy, cold, and always one size too small."
+
+[[item]]
+id = 333
+name = "Overdue Clock"
+group = "Module"
+mass = 240
+volume = 300
+price = 240000
+description = "Salvaged from a ship lost in the Answering. It still keeps that hour."
+
+[[item]]
+id = 334
+name = "Foundry Heart"
+group = "Module"
+mass = 240
+volume = 300
+price = 215000
+description = "A furnace that is never allowed to go out, by contract."
+
+# The next free item id: 335

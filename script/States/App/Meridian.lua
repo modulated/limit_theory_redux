@@ -1114,6 +1114,7 @@ function Meridian:onCombatKill(event)
     local record = self.npcs:recordOf(event.target)
     if not record then return end
     record.killedByPlayer = true
+    require("Modules.Constructs.Systems.ModuleTraits").onKill(self.playerShip, self)
     local contract = BountyBoard:claim(record)
     if contract then
         self:announceVoucher(contract)
@@ -1663,6 +1664,7 @@ function Meridian:onStateSim(data)
     self:updateResourceHarvesting(dt)
     if not self.playerDead then
         AbilitySystem:update(self.playerShip, dt)
+        require("Modules.Constructs.Systems.ModuleTraits").update(self.playerShip, dt)
     elseif self.playerShip then
         AbilitySystem:clearShip(self.playerShip)
     end
@@ -1724,21 +1726,24 @@ function Meridian:onStateSim(data)
     self:updateOutpostDefenses(dt)
     self:updatePlayerForces(dt)
     -- Sovereign Command Core (K · C): project fleetAura (+damage, +tracking, +shield regen)
-    -- onto all player-owned escorts/mercenaries/drones within 60 km (6.0 GU).
+    -- onto all player-owned escorts/mercenaries/drones within 60 km (6.0 GU). A
+    -- Hollow Crown lends them the flagship's shield over the same distance.
     if self.playerShip and self.playerShip:isValid() and not self.docked and self.npcs then
         local loadout = self.playerShip:get(ConstructComponents.Loadout)
         local aura = loadout and loadout:getStat("fleetAura", 0) or 0
+        local crown = loadout ~= nil and loadout:getStat("shieldLoan", 0) > 0
         local pPos = self:shipPosition()
         for _, npc in ipairs(self.npcs.records or {}) do
             if npc.unit and npc.entity and npc.entity:isValid() then
                 local flight = npc.entity:get(ConstructComponents.ShipFlightControl)
                 local inRange = false
-                if aura > 0 and pPos then
+                if (aura > 0 or crown) and pPos then
                     local tr = npc.entity:get(PhysicsComponents.Transform)
                     local nPos = tr and tr:getPos()
                     inRange = nPos ~= nil and pPos:distance(nPos) <= 6.0
                 end
-                if inRange then
+                if flight then flight.shieldPatron = crown and inRange and self.playerShip or nil end
+                if inRange and aura > 0 then
                     if flight then
                         flight.weaponOverclockDmg = 1.0 + aura
                         flight.fireControlTrack = 1.0 + aura
