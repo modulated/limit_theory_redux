@@ -1,7 +1,6 @@
 local Polities = require("Modules.NPC.Polities")
 local PlayerFaction = require("Modules.NPC.PlayerFaction")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
-local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local Items = require("Shared.Registries.Items")
 local Copy = require("Shared.Copy")
 

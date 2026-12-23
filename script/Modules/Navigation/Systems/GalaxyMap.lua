@@ -735,6 +735,8 @@ function GalaxyMap:draw(state, x, y, sx, sy)
         end
     end
 
+    local labels = MapLabels.begin()
+
     -- Links; inside one territory in its colour
     for _, link in ipairs(galaxy.links) do
         local ax, ay = toScreen(state, galaxy.systems[link.a], cx, cy)
@@ -806,7 +808,6 @@ function GalaxyMap:draw(state, x, y, sx, sy)
     state.filterTotalSystems = #galaxy.systems
 
     -- Systems; geometric markers: diamond for capitals, square for visited, hollow ring for uncharted
-    local labels = MapLabels.begin()
     ---@type number|nil, number|nil
     local hereX, hereY
     for _, system in ipairs(galaxy.systems) do

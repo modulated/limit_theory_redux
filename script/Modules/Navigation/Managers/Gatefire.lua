@@ -163,8 +163,14 @@ end
 ---@return integer[]|nil route the systems after `from`
 function Gatefire.route(galaxy, from, to, size)
     local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
-    return GalaxyGenerator:route(galaxy, from, to, function(a, b) return Gatefire.toll(a, b, size) ~= nil end)
-        or GalaxyGenerator:route(galaxy, from, to)
+    local refused = false
+    local route = GalaxyGenerator:route(galaxy, from, to, function(a, b)
+        if Gatefire.toll(a, b, size) then return true end
+        refused = true
+        return false
+    end)
+    if route or not refused then return route end
+    return GalaxyGenerator:route(galaxy, from, to)
 end
 
 --- What a route costs in tolls as its gates stand, and the first system on

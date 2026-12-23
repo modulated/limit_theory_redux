@@ -102,7 +102,9 @@ do
     ---@param distance number
     ---@return GalaxyLink
     local function link(id, a, b, distance)
-        return { id = id, a = a, b = b, distance = distance }
+        ---@type GalaxyLink
+        local made = { id = id, a = a, b = b, distance = distance }
+        return made
     end
     local ring = GalaxyGenerator:generate(11, { position = Position(0, 0, 0), name = "Ring" },
         ScaleConfig.universe, Config.game.galaxy)
@@ -113,10 +115,10 @@ do
     Gatefire.set(1, 2, 1)
     Gatefire.set(1, 3, 100)
     Gatefire.set(3, 2, 100)
-    local small, big = Gatefire.route(ring, 1, 2, "S"), Gatefire.route(ring, 1, 2, "C")
-    assert(small)
+    local nimble, big = Gatefire.route(ring, 1, 2, "S"), Gatefire.route(ring, 1, 2, "C")
+    assert(nimble)
     assert(big)
-    check(#small == 1 and #big == 2 and big[1] == 3, "a capital is routed round a low gate, a small ship through it")
+    check(#nimble == 1 and #big == 2 and big[1] == 3, "a capital is routed round a low gate, a small ship through it")
     local tolls, refusedAt = Gatefire.routeTolls(1, big, "C")
     check(tolls == cfg.toll.C * 2 and refusedAt == nil, "the route's tolls add up")
     Gatefire.set(1, 3, 1)
@@ -137,9 +139,9 @@ do
     end
     ---@type boolean[]
     local held = {}
-    ---@type Meridian
-    local game = {} --[[@as Meridian]]
-    game.galaxy = ring
+    ---@type { galaxy: Galaxy }
+    local stub = { galaxy = ring }
+    local game = stub --[[@as Meridian]]
     for i, size in ipairs({ "capital", "small" }) do
         fleet.ships, fleet.route, fleet.legProgress, fleet.systemId, fleet.order = { ship(size) }, { 2 }, 0, 1, "patrol"
         PlayerArmy:update(game, PlayerArmy.JUMP_TIME * 0.5)
