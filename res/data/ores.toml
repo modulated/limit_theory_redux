@@ -22,10 +22,10 @@
 # long. An ore not listed is common.
 
 [rarity]
-common = ["Desoxene", "Bauxite", "Chondrite", "Siderite", "Water", "Hydrogen", "Helium", "Nitrogen"]
-uncommon = ["Pyrite", "Phenokite", "Oxygen"]
-rare = ["Moralite", "Cobaltite", "Cryonite", "Helium-3", "Titanite"]
-exotic = ["Iridite", "Degenerate Matter", "Neodymite", "Diamond", "Resonant Quartz", "Lumen Spore", "Xeno Relics"]
+common = ["Desoxene", "Bauxite", "Chondrite", "Siderite", "Wolframite", "Gallowstone", "Duskiron", "Miasmite", "Water", "Hydrogen", "Helium", "Nitrogen"]
+uncommon = ["Pyrite", "Phenokite", "Oxygen", "Stillwater", "Umbrite", "Saintglass", "Ossuine", "Abyssal Wax", "Censer Resin", "Sapstone", "Cinderspar", "Mournsilver", "Blackwater", "Weepvine"]
+rare = ["Moralite", "Cobaltite", "Cryonite", "Helium-3", "Titanite", "Marrowgold", "Ichorite", "Nightglass", "Metallic Hydrogen"]
+exotic = ["Iridite", "Degenerate Matter", "Neodymite", "Diamond", "Resonant Quartz", "Lumen Spore", "Xeno Relics", "Rhenite", "Tenebrite", "Palefire", "Hollow Amber"]
 
 [cut_time]
 common = 1
@@ -38,6 +38,8 @@ Moralite = { min_hostility = 3 }
 Iridite = { min_hostility = 3 }
 Cobaltite = { min_hostility = 3 }
 "Degenerate Matter" = { min_hostility = 4 }
+Rhenite = { min_hostility = 3 }
+Tenebrite = { min_hostility = 4 }
 
 [fallback]
 ores = [
@@ -51,6 +53,9 @@ ores = [
     { item = "Cobaltite", weight = 0.5 },
     { item = "Iridite", weight = 0.3 },
     { item = "Degenerate Matter", weight = 0.25 },
+    { item = "Wolframite", weight = 2 },
+    { item = "Gallowstone", weight = 2.0 },
+    { item = "Duskiron", weight = 1.5 },
 ]
 
 [composition.basic_rocky]
@@ -59,6 +64,8 @@ ores = [
     { item = "Siderite", weight = 0.35 },
     { item = "Chondrite", weight = 0.1 },
     { item = "Bauxite", weight = 0.1 },
+    { item = "Wolframite", weight = 0.08 },
+    { item = "Gallowstone", weight = 0.08 },
 ]
 
 [composition.standard_ring_rocky]
@@ -69,6 +76,8 @@ ores = [
     { item = "Bauxite", weight = 0.1 },
     { item = "Phenokite", weight = 0.05 },
     { item = "Iridite", weight = 0.02 },
+    { item = "Wolframite", weight = 0.1 },
+    { item = "Gallowstone", weight = 0.1 },
 ]
 
 [composition.standard_ring_icy]
@@ -80,6 +89,8 @@ ores = [
     { item = "Helium", weight = 0.05 },
     { item = "Nitrogen", weight = 0.03 },
     { item = "Oxygen", weight = 0.02 },
+    { item = "Stillwater", weight = 0.05 },
+    { item = "Duskiron", weight = 0.08 },
 ]
 
 [composition.standard_belt_rocky]
@@ -88,6 +99,8 @@ ores = [
     { item = "Siderite", weight = 0.4 },
     { item = "Chondrite", weight = 0.1 },
     { item = "Iridite", weight = 0.03 },
+    { item = "Wolframite", weight = 0.12 },
+    { item = "Gallowstone", weight = 0.12 },
 ]
 
 [composition.standard_belt_metallic]
@@ -100,6 +113,11 @@ ores = [
     { item = "Iridite", weight = 0.06 },
     { item = "Moralite", weight = 0.05 },
     { item = "Degenerate Matter", weight = 0.03 },
+    { item = "Wolframite", weight = 0.14 },
+    { item = "Duskiron", weight = 0.12 },
+    { item = "Ossuine", weight = 0.06 },
+    { item = "Rhenite", weight = 0.03 },
+    { item = "Tenebrite", weight = 0.04 },
 ]
 
 [composition.standard_belt_icy]
@@ -109,12 +127,15 @@ ores = [
     { item = "Helium", weight = 0.1 },
     { item = "Chondrite", weight = 0.05 },
     { item = "Desoxene", weight = 0.05 },
+    { item = "Stillwater", weight = 0.06 },
+    { item = "Duskiron", weight = 0.1 },
 ]
 
 [composition.moon_icy]
 ores = [
     { item = "Cryonite", weight = 0.65 },
     { item = "Helium-3", weight = 0.35 },
+    { item = "Mournsilver", weight = 0.35 },
 ]
 
 [composition.moon_rocky]
@@ -128,6 +149,7 @@ ores = [
     { item = "Bauxite", weight = 0.5 },
     { item = "Pyrite", weight = 0.3 },
     { item = "Titanite", weight = 0.2 },
+    { item = "Umbrite", weight = 0.2 },
 ]
 
 [composition.planet_GasGiant]
@@ -135,12 +157,14 @@ ores = [
     { item = "Hydrogen", weight = 0.45 },
     { item = "Helium", weight = 0.3 },
     { item = "Helium-3", weight = 0.25 },
+    { item = "Metallic Hydrogen", weight = 0.15 },
 ]
 
 [composition.planet_Icy]
 ores = [
     { item = "Water", weight = 0.6 },
     { item = "Cryonite", weight = 0.4 },
+    { item = "Stillwater", weight = 0.3 },
 ]
 
 [composition.planet_Desert]
@@ -148,6 +172,7 @@ ores = [
     { item = "Siderite", weight = 0.5 },
     { item = "Pyrite", weight = 0.3 },
     { item = "Titanite", weight = 0.2 },
+    { item = "Saintglass", weight = 0.3 },
 ]
 
 [composition.planet_Lava]
@@ -155,12 +180,17 @@ ores = [
     { item = "Pyrite", weight = 0.4 },
     { item = "Moralite", weight = 0.35 },
     { item = "Cobaltite", weight = 0.25 },
+    { item = "Saintglass", weight = 0.25 },
+    { item = "Cinderspar", weight = 0.3 },
+    { item = "Miasmite", weight = 0.2 },
 ]
 
 [composition.planet_Ocean]
 ores = [
     { item = "Water", weight = 0.6 },
     { item = "Oxygen", weight = 0.4 },
+    { item = "Abyssal Wax", weight = 0.3 },
+    { item = "Blackwater", weight = 0.3 },
 ]
 
 [composition.planet_Barren]
@@ -168,6 +198,7 @@ ores = [
     { item = "Siderite", weight = 0.5 },
     { item = "Titanite", weight = 0.3 },
     { item = "Neodymite", weight = 0.2 },
+    { item = "Umbrite", weight = 0.3 },
 ]
 
 [composition.planet_Toxic]
@@ -175,6 +206,9 @@ ores = [
     { item = "Pyrite", weight = 0.5 },
     { item = "Nitrogen", weight = 0.3 },
     { item = "Phenokite", weight = 0.2 },
+    { item = "Censer Resin", weight = 0.25 },
+    { item = "Sapstone", weight = 0.3 },
+    { item = "Miasmite", weight = 0.3 },
 ]
 
 [composition.planet_IceGiant]
@@ -189,6 +223,8 @@ ores = [
     { item = "Helium-3", weight = 0.5 },
     { item = "Hydrogen", weight = 0.3 },
     { item = "Degenerate Matter", weight = 0.2 },
+    { item = "Metallic Hydrogen", weight = 0.25 },
+    { item = "Palefire", weight = 0.25 },
 ]
 
 [composition.planet_SuperPuff]
@@ -203,6 +239,7 @@ ores = [
     { item = "Water", weight = 0.4 },
     { item = "Bauxite", weight = 0.3 },
     { item = "Titanite", weight = 0.3 },
+    { item = "Stillwater", weight = 0.25 },
 ]
 
 [composition.planet_Iron]
@@ -211,6 +248,8 @@ ores = [
     { item = "Cobaltite", weight = 0.25 },
     { item = "Iridite", weight = 0.2 },
     { item = "Neodymite", weight = 0.15 },
+    { item = "Umbrite", weight = 0.15 },
+    { item = "Rhenite", weight = 0.15 },
 ]
 
 [composition.planet_Methane]
@@ -231,6 +270,7 @@ ores = [
     { item = "Helium-3", weight = 0.35 },
     { item = "Oxygen", weight = 0.35 },
     { item = "Water", weight = 0.3 },
+    { item = "Abyssal Wax", weight = 0.3 },
 ]
 
 [composition.planet_Shattered]
@@ -238,6 +278,9 @@ ores = [
     { item = "Degenerate Matter", weight = 0.4 },
     { item = "Iridite", weight = 0.35 },
     { item = "Neodymite", weight = 0.25 },
+    { item = "Ossuine", weight = 0.3 },
+    { item = "Nightglass", weight = 0.25 },
+    { item = "Hollow Amber", weight = 0.15 },
 ]
 
 [composition.planet_Crystal]
@@ -250,6 +293,10 @@ ores = [
 ores = [
     { item = "Lumen Spore", weight = 0.85 },
     { item = "Oxygen", weight = 0.15 },
+    { item = "Marrowgold", weight = 0.3 },
+    { item = "Ichorite", weight = 0.2 },
+    { item = "Weepvine", weight = 0.3 },
+    { item = "Censer Resin", weight = 0.2 },
 ]
 
 [composition.planet_Ecumenopolis]

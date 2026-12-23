@@ -138,6 +138,7 @@ end
 ---@field findHostile? fun(): Entity|nil
 ---@field findShip? fun(): Entity|nil
 ---@field oreWanted? fun(): table<integer, boolean>
+---@field riftWork? fun(): MiningRock|nil, StationDock|nil
 ---@field oreDemand? fun(): table<integer, number>
 ---@field sellDock? fun(): { entity: Entity, position: { x: number, y: number, z: number }, radius: number, name: string }|nil
 ---@field mining? { findRock: fun(): { entity: Entity, position: { x: number, y: number, z: number }, itemId: integer, claimed: NpcRecord|nil }|nil }
@@ -194,6 +195,7 @@ local function makeCtx(overrides)
         findHostile = (overrides and overrides.findHostile) or function() return nil end,
         findShip = (overrides and overrides.findShip) or function() return nil end,
         oreWanted = (overrides and overrides.oreWanted) or function() return {} end,
+        riftWork = (overrides and overrides.riftWork) or function() return nil end,
         oreDemand = (overrides and overrides.oreDemand) or function() return {} end,
         sellDock = (overrides and overrides.sellDock) or function() return nil end,
         mining = (overrides and overrides.mining) or { findRock = function() return nil end },
@@ -307,6 +309,7 @@ do
     local miner, minerPilot = makeNpc("Miner-1", { x = 0, y = 0, z = 0 })
     local miningCtx = makeCtx({
         oreWanted = function() return { [ore.id] = true } end,
+        riftWork = function() return nil end,
         oreDemand = function() return { [ore.id] = 100 } end,
         sellDock = function() return dock end,
         mining = { findRock = function() return rock end },
