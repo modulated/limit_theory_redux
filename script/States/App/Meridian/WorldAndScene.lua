@@ -1,11 +1,28 @@
 -- Meridian domain controller: WorldAndScene
 -- Attached onto the Meridian state table by script/States/App/Meridian.lua.
 
+---@class (exact) WorldAndSceneMockDeps
+---@field Registry Registry
+---@field CoreComponents table<string, Component>
+---@field PhysicsComponents table<string, Component>
+---@field ConstructComponents table<string, Component>
+---@field EconomyComponents table<string, Component>
+---@field Polities Polities
+---@field Factions Factions
+---@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction, opts?: WeaponBatteryOptions): WeaponBattery
+---@field StationGenerator { createStation: fun(self: table<string, fun(...)>, seed: integer, cfg: { archetype?: string, position?: Position, scale?: number }): Entity }
+---@field StationNames { forStation: fun(self: table<string, fun(...)>, idx: integer): string }
+---@field LunarOps { at: fun(): LunarOp|nil }
+---@field ProductionSystem { standingCrew: fun(): integer, assign: fun() }
+---@field StationTradeSystem { stock: fun() }
+---@field PlayerStations { inSystem: fun(): PlayerStation[] }
+
+---@overload fun(MeridianClass: Meridian, D: WorldAndSceneMockDeps)
 ---@param MeridianClass Meridian
 ---@param D MeridianDeps
 return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
-    ---@class Meridian
+    ---@class (exact) Meridian
     local Meridian = MeridianClass
     local UIViewInGame = D.UIViewInGame
     local Registry = D.Registry
@@ -931,32 +948,53 @@ local STATION_BASE_TURRETS = {
     outpost = 2,
 }
 
+--- Resolve a spawned station's combat team from hideout seizure state,
+--- current system polity ownership, or the default security fallback.
+---@param station Entity
+---@param stationIndex integer|nil
+---@return string
+function Meridian:resolveStationTeam(station, stationIndex)
+    if station.stationArchetype == "hideout" or station.isHideout == true then
+        local index = stationIndex
+        if not index then
+            for i, candidate in ipairs(self.stations or {}) do
+                if candidate == station then
+                    index = i
+                    break
+                end
+            end
+        end
+        local key = index and self:stationKey(index) or nil
+        if key and require("Modules.NPC.PirateLord").seized[key] then
+            return Factions.Player
+        end
+        return Factions.here(Factions.Pirate, self.currentSystemId)
+    end
+    local owner = self.currentSystemId and Polities:ownerOf(self.currentSystemId) or nil
+    if owner and owner.isPlayer then
+        return Factions.Player
+    elseif owner and owner.id then
+        return owner.id
+    end
+    return Factions.Security
+end
+
 --- Attach a lightweight kinematic WeaponBattery to a spawned station.
---- Scales turret count by stationArchetype and systemHostility, and sets
---- team/hostileTeams from Polities:ownerOf(self.currentSystemId).
+--- Scales turret count by stationArchetype and systemHostility, and resolves
+--- team/hostileTeams through Meridian:resolveStationTeam.
 ---@param station Entity
 ---@param stationLabel string
 ---@param hostilityIdx integer|nil
+---@param stationIndex integer|nil
 ---@return WeaponBattery|nil
-function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx)
+function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx, stationIndex)
     if not self.weaponCombat then return nil end
     local rbCmp = station:get(PhysicsComponents.RigidBody)
     local body = rbCmp and rbCmp:getRigidBody()
     local hardpoints = station.turretHardpoints
     if not rbCmp or not body or not hardpoints or #hardpoints == 0 then return nil end
 
-    local owner = Polities:ownerOf(self.currentSystemId)
-    ---@type string
-    local team
-    if station.stationArchetype == "hideout" then
-        team = Factions.here(Factions.Pirate, self.currentSystemId)
-    elseif owner and owner.isPlayer then
-        team = Factions.Player
-    elseif owner and owner.id then
-        team = owner.id
-    else
-        team = Factions.Security
-    end
+    local team = self:resolveStationTeam(station, stationIndex)
 
     local targetable = station:get(ConstructComponents.Targetable)
     if targetable then
@@ -1171,7 +1209,7 @@ function Meridian:spawnStations()
             fallbackSeed = self.seed,
             used = usedNames,
         })
-        self:attachStationWeaponBattery(station, stationLabel, hostilityIdx)
+        self:attachStationWeaponBattery(station, stationLabel, hostilityIdx, i)
         table.insert(self.labeledEntities, { entity = station, label = stationLabel, category = "station" })
         ---@type { tick?: fun(p?: number) }|nil
         local ls = package.loaded["UI.LoadingScreen"]
