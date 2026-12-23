@@ -54,7 +54,15 @@ GalaxyEconomy:reset()
 
 ---@type string[]
 local said = {}
----@type { galaxy: Galaxy, currentSystemId: integer, simTime: number, stations: StationEntity[]|nil, notify: fun(self: table, text: string), logMessage: fun(self: table, text: string) }
+---@class (exact) GateRaidTestGame
+---@field galaxy Galaxy
+---@field currentSystemId integer
+---@field simTime number
+---@field stations StationEntity[]|nil
+---@field notify fun(self: GateRaidTestGame, text: string)
+---@field logMessage fun(self: GateRaidTestGame, text: string)
+
+---@type GateRaidTestGame
 local stub = {
     galaxy = galaxy, currentSystemId = 1, simTime = 100,
     notify = function(_, text) said[#said + 1] = tostring(text) end,
@@ -164,7 +172,12 @@ check(offer.gateTo == b and offer.itemId == fire and (offer.units or 0) > 0, "an
 check(offer.reward >= (offer.units or 0) * 320 * cfg.contract.premium[1] - 50, "paid over the price")
 
 local shelf = 200
----@type { isValid: (fun(): boolean), get: (fun(): table) }
+---@class (exact) GateRaidTestStock
+---@field count fun(): integer
+---@field getRecipes fun(): ProductionDefinition[]
+---@field list fun(): ItemStack[]
+
+---@type { isValid: (fun(): boolean), get: (fun(): GateRaidTestStock) }
 local hub = { isValid = function() return true end, get = function() return {
     count = function() return shelf end, getRecipes = function() return {} end, list = function() return {} end,
 } end }
