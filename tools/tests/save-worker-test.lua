@@ -420,8 +420,9 @@ end
 -- Test 2: Exact unchanged error messages for cycles, objects, and invalid types
 ------------------------------------------------------------------------------
 do
+    ---@generic T
     ---@param label string
-    ---@param value table<string, unknown>
+    ---@param value T
     local function assertSameError(label, value)
         local okRef, errRef = pcall(refEncode, value)
         local okNew, errNew = pcall(SaveCodec.encode, value)

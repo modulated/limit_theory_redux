@@ -467,7 +467,6 @@ runTest("regression: zero LuaJIT trace aborts in Registry:iterEntities under jit
     local aborts = {}
     local compiled = 0
     for line in logContent:gmatch("[^\r\n]+") do
-        ---@cast line string
         if line:find("^%[TRACE%s+%d+") then
             compiled = compiled + 1
         elseif line:find("^%[TRACE%s+%-%-%-") and line:find("Registry%.lua") then

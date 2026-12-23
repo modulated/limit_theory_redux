@@ -85,7 +85,7 @@ end)
 ---@type { kind: string, vol: number|nil, pitch: number|nil, dist: number|nil, pan: number|nil }[]
 local playedSfx = {}
 local mockMeridian = {
-    docked = nil --[[@as table<string, unknown>|nil]],
+    docked = nil --[[@as { label: string }|nil]],
     audio = {
         playSfx = function(_, kind, vol)
             playedSfx[#playedSfx + 1] = { kind = kind, vol = vol, pitch = 1.0, dist = 0.0, pan = 0.0 }

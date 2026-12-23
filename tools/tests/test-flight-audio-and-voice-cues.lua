@@ -30,7 +30,7 @@ package.path = table.concat({
     package.path,
 }, ";")
 
----@type { setup: fun(opts?: { repoRoot?: string }), setGlobal: fun(name: string, val: unknown), setPreload: fun(name: string, loader: fun(): unknown) }
+---@type HeadlessEnv
 local HeadlessEnv = dofile(repoRoot .. "/tools/lib/headless_env.lua")
 HeadlessEnv.setup({ repoRoot = repoRoot })
 
@@ -38,10 +38,10 @@ HeadlessEnv.setup({ repoRoot = repoRoot })
 local warnMessages = {}
 HeadlessEnv.setGlobal("Log", {
     ---@param fmt string
-    ---@param ... unknown
+    ---@param ... string|number|boolean|nil
     Warn = function(fmt, ...) warnMessages[#warnMessages + 1] = string.format(fmt, ...) end,
     ---@param fmt string
-    ---@param ... unknown
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...) io.stderr:write("ERROR " .. string.format(fmt, ...) .. "\n") end,
     Info = function() end,
     Debug = function() end,

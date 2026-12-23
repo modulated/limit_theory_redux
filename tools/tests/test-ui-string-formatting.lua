@@ -236,11 +236,11 @@ do
     local StationNames = require("Shared.Generation.StationNames")
     local WindowsPanel = require("UI.HmGui.Views.Gameplay.WindowsPanel")
 
-    local remoteSystem = { id = 3, name = "Aurelia", seed = 424242 }
-    ---@cast remoteSystem GalaxySystem
+    local rawRemoteSystem = { id = 3, name = "Aurelia", seed = 424242 }
+    local remoteSystem = rawRemoteSystem --[[@as GalaxySystem]]
     local expectedRemote = StationNames.forStation(remoteSystem, 2, { fallbackSeed = 99 })
 
-    local fakeGame = {
+    local rawFakeGame = {
         seed = 99,
         npcs = {
             places = {
@@ -256,7 +256,7 @@ do
             },
         },
     }
-    ---@cast fakeGame Meridian
+    local fakeGame = rawFakeGame --[[@as Meridian]]
 
     local liveName = WindowsPanel.resolveStationName(fakeGame, "1:2")
     check("resolveStationName prefers live dock label", liveName == "Meridian Free Port", "got=" .. tostring(liveName))
@@ -284,8 +284,8 @@ do
         "resolveStationName falls back on zero station index",
         WindowsPanel.resolveStationName(fakeGame, "3:0") == "Unknown station"
     )
-    local noGalaxyGame = { seed = 99 }
-    ---@cast noGalaxyGame Meridian
+    local rawNoGalaxyGame = { seed = 99 }
+    local noGalaxyGame = rawNoGalaxyGame --[[@as Meridian]]
     check(
         "resolveStationName falls back safely when game.galaxy is nil",
         WindowsPanel.resolveStationName(noGalaxyGame, "3:2") == "Unknown station"
@@ -318,16 +318,16 @@ do
 
     -- Exercise MissionsAndLaw:hailTarget (station & ship) and demandCargo
     local attachMissionsAndLaw = require("States.App.Meridian.MissionsAndLaw")
-    local FakeMeridian = {}
-    ---@cast FakeMeridian Meridian
-    local missionDeps = {
+    local rawFakeMeridian = {}
+    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
+    local rawMissionDeps = {
         Comms = {},
         Factions = {},
         Reputation = {},
         Wanted = {},
         BountyBoard = {},
     }
-    ---@cast missionDeps MeridianDeps
+    local missionDeps = rawMissionDeps --[[@as MeridianDeps]]
     attachMissionsAndLaw(FakeMeridian, missionDeps)
 
     ---@type string[]
@@ -354,13 +354,12 @@ do
         dockOf = function(self)
             return self._mockDock
         end,
-        ---@param _ table<string, unknown>
+        ---@param _ Meridian
         ---@param msg string
         notify = function(_, msg)
             notices[#notices + 1] = msg
         end,
-    }, { __index = FakeMeridian })
-    ---@cast state Meridian
+    }, { __index = FakeMeridian }) --[[@as Meridian]]
 
     -- Station hail out of range
     rawset(state, "_mockDock", { label = "Vanguard Dock", position = { x = 100, y = 0, z = 0 }, radius = 1 })
@@ -395,13 +394,13 @@ end
 do
     local GameFlow = require("States.App.GameFlow")
     local attachSaveAndLifecycle = require("States.App.Meridian.SaveAndLifecycle")
-    local FakeMeridian = {}
-    ---@cast FakeMeridian Meridian
-    local saveDeps = {
+    local rawFakeMeridian = {}
+    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
+    local rawSaveDeps = {
         Phase = GameFlow.Phase,
         SaveGame = { flushAsync = function() end },
     }
-    ---@cast saveDeps MeridianDeps
+    local saveDeps = rawSaveDeps --[[@as MeridianDeps]]
     attachSaveAndLifecycle(FakeMeridian, saveDeps)
 
     for _, phaseName in pairs(GameFlow.Phase) do
@@ -411,8 +410,7 @@ do
             playerShip = { isValid = function() return true end },
             playerDead = false,
             flow = flow,
-        }, { __index = FakeMeridian })
-        ---@cast state Meridian
+        }, { __index = FakeMeridian }) --[[@as Meridian]]
 
         if phaseName ~= GameFlow.Phase.InSystem and phaseName ~= GameFlow.Phase.Docked then
             ---@type boolean, string|nil
@@ -442,8 +440,7 @@ do
         playerShip = { isValid = function() return true end },
         playerDead = false,
         flow = unknownFlow,
-    }, { __index = FakeMeridian })
-    ---@cast unknownState Meridian
+    }, { __index = FakeMeridian }) --[[@as Meridian]]
     ---@type boolean, string|nil
     local okUnk, msgUnk = unknownState:saveGame("slot1")
     check(
@@ -463,7 +460,7 @@ do
     check("Config/Credits.lua does not contain 'Your Name Here'", creditsRaw:find("Your Name Here", 1, true) == nil)
     check("Config/Credits.lua does not contain 'Pull list from GitHub'", creditsRaw:find("Pull list from GitHub", 1, true) == nil)
 
-    ---@type { [1]: string, [2]: table<string, unknown> }[]
+    ---@type { [1]: string, [2]: { font: { size: number, weight?: number, family: string }, brush: Color } }[]
     local formatted = Config.credits:formatted()
     local sawContributorsHeader = false
     local sawMaintainersHeader = false
@@ -476,9 +473,23 @@ do
     check("Config.credits:formatted() keeps populated MAINTAINERS heading", sawMaintainersHeader)
 
     -- Exercise MainMenu/Credits.lua view rendering with mocked UI globals
+    ---@class (exact) CreditsMockCtx
+
+    ---@class (exact) CreditsMockGui
+    ---@field beginVerticalContainer fun()
+    ---@field beginStackContainer fun()
+    ---@field endContainer fun()
+    ---@field setAlignment fun()
+    ---@field setChildrenAlignment fun()
+    ---@field setMarginEx fun()
+    ---@field setSpacing fun()
+    ---@field setFixedSize fun()
+    ---@field setBackgroundColor fun()
+    ---@field text fun(self: CreditsMockGui, s: string)
+
     ---@type string[]
     local renderedTexts = {}
-    ---@type (fun(ctx: table<string, unknown>))|nil
+    ---@type (fun(ctx: CreditsMockCtx))|nil
     local creditsRawFn = nil
     HeadlessEnv.setGlobal("UICore", {
         ---@param tbl { addContent?: fun() }
@@ -488,25 +499,21 @@ do
             return tbl
         end,
     })
+    ---@generic T
+    ---@param tbl T
+    ---@return T
+    local function passThrough(tbl) return tbl end
     HeadlessEnv.setGlobal("UIComponent", {
-        ---@param tbl { y?: number, fn?: fun(ctx: table<string, unknown>) }
-        ---@return { y: number?, fn: fun(ctx: table<string, unknown>)? }
+        ---@param tbl { y?: number, fn?: fun(ctx: CreditsMockCtx) }
+        ---@return { y: number?, fn: fun(ctx: CreditsMockCtx)? }
         MenuRaw = function(tbl)
             if tbl.y == 180 and tbl.fn then creditsRawFn = tbl.fn end
             return tbl
         end,
-        ---@param tbl table<string, unknown>
-        ---@return table<string, unknown>
-        MenuScreen = function(tbl) return tbl end,
-        ---@param tbl table<string, unknown>
-        ---@return table<string, unknown>
-        MenuPanel = function(tbl) return tbl end,
-        ---@param tbl table<string, unknown>
-        ---@return table<string, unknown>
-        MenuClose = function(tbl) return tbl end,
-        ---@param tbl table<string, unknown>
-        ---@return table<string, unknown>
-        MenuButton = function(tbl) return tbl end,
+        MenuScreen = passThrough,
+        MenuPanel = passThrough,
+        MenuClose = passThrough,
+        MenuButton = passThrough,
     })
     HeadlessEnv.setGlobal("AlignHorizontal", { Stretch = 1, Center = 2 })
     HeadlessEnv.setGlobal("AlignVertical", { Top = 1, Center = 2 })
@@ -520,7 +527,7 @@ do
         setSpacing = function() end,
         setFixedSize = function() end,
         setBackgroundColor = function() end,
-        ---@param _ table<string, unknown>
+        ---@param _ CreditsMockGui
         ---@param s string
         text = function(_, s) renderedTexts[#renderedTexts + 1] = s end,
     })
@@ -557,9 +564,9 @@ end
 do
     -- 6a. DebugAndFleet: processShipChange, stripShip, decommissionShip with nil reason
     local attachDebugAndFleet = require("States.App.Meridian.DebugAndFleet")
-    local FakeMeridian = {}
-    ---@cast FakeMeridian Meridian
-    local fleetDeps = {
+    local rawFakeMeridian = {}
+    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
+    local rawFleetDeps = {
         PlayerFleet = {
             active = function() return nil end,
             setActive = function() return false, nil end,
@@ -573,7 +580,7 @@ do
         },
         PhysicsComponents = {},
     }
-    ---@cast fleetDeps MeridianDeps
+    local fleetDeps = rawFleetDeps --[[@as MeridianDeps]]
     attachDebugAndFleet(FakeMeridian, fleetDeps)
 
     ---@type string[]
@@ -581,14 +588,13 @@ do
     local fleetState = setmetatable({
         docked = { key = "1:1", position = { x = 0, y = 0, z = 0 } },
         pendingShipChange = nil --[[@as { ship: { id: integer, name: string } }|nil]],
-        ---@param _ table<string, unknown>
+        ---@param _ Meridian
         ---@param msg string
         notify = function(_, msg) fleetNotices[#fleetNotices + 1] = msg end,
-    }, { __index = FakeMeridian })
-    ---@cast fleetState Meridian
+    }, { __index = FakeMeridian }) --[[@as Meridian]]
 
-    local dummyShip = { id = 1, name = "Viper" }
-    ---@cast dummyShip PlayerShip
+    local rawDummyShip = { id = 1, name = "Viper" }
+    local dummyShip = rawDummyShip --[[@as PlayerShip]]
     fleetState.pendingShipChange = { ship = dummyShip }
     fleetState:processShipChange()
     fleetState:stripShip(dummyShip)
@@ -633,8 +639,8 @@ do
     ---@param msg string
     rawset(Shared, "notify", function(msg) sharedNotices[#sharedNotices + 1] = msg end)
     rawset(Shared, "stationKey", function() return "1:1" end)
-    local fakeStation = {}
-    ---@cast fakeStation Entity
+    local rawFakeStation = {}
+    local fakeStation = rawFakeStation --[[@as Entity]]
     Shared.placeOrder(fakeStation, "buy", 1, 10, 100)
     check(
         "StationTabs/Shared.placeOrder does not fall back to 'no'",

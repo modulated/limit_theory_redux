@@ -875,14 +875,13 @@ rawGame.currentSystemId = 1
 
 -- 10d. Meridian:spawnMark scales hull role, stats, and escort composition from Tier 1 to Tier 5
 ---@class (exact) TestMissionsAndLawMethods
----@field spawnMark fun(self: unknown, offer: Contract): MockSpawnCall|nil
----@field updateScans fun(self: unknown, dt: number)
----@field spawnCourierInterceptors fun(self: unknown, contract: Contract): integer
+---@field spawnMark fun(self: Meridian, offer: Contract): MockSpawnCall|nil
+---@field updateScans fun(self: Meridian, dt: number)
+---@field spawnCourierInterceptors fun(self: Meridian, contract: Contract): integer
 
 ---@return TestMissionsAndLawMethods
 local function loadMissionsAndLaw()
     local attach = require("States.App.Meridian.MissionsAndLaw")
-    ---@type table<string, unknown>
     local rawStubMeridian = {}
     local rawDeps = {
         ShipVoice = { play = noop },
@@ -945,7 +944,7 @@ local function runSpawnMark(offer)
             assignGuard = noop,
         },
     }
-    local mark = MeridianMethods.spawnMark(mockSelf, offer) --[[@as MockSpawnCall|nil]]
+    local mark = MeridianMethods.spawnMark(mockSelf --[[@as Meridian]], offer) --[[@as MockSpawnCall|nil]]
     return mark, calls
 end
 
@@ -991,7 +990,7 @@ local mockScanSelf = {
     fitStat = function() return 0 end,
     notify = function(_, msg) if tostring(msg):find("Scan") then scanFinished = true end end,
 }
-MeridianMethods.updateScans(mockScanSelf, 2.1)
+MeridianMethods.updateScans(mockScanSelf --[[@as Meridian]], 2.1)
 check(scanFinished == true, "Meridian:updateScans completes in 2.1s under Tier 5 smuggle (vs 4.0s baseline)")
 
 -- Verify courier jump-in interceptor spawn at Tier 5

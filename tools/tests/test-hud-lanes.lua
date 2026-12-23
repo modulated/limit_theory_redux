@@ -512,7 +512,7 @@ for _, vp in ipairs(VIEWPORTS) do
             local targetsTopPx = HudLanes.toWindowPx(guiLog.padEx[1].t, s)
             local targetsBottomPx = HudLanes.topCenterBottom()
             check(targetsBottomPx ~= nil, "TargetsPanel must reserve top-center")
-            ---@cast targetsBottomPx number
+            ---@cast targetsBottomPx -nil
             check(targetsTopPx > cameraBottom, string.format("TargetsPanel top (%.1f) must be below cameraLabel bottom (%.1f)", targetsTopPx, cameraBottom))
             check(targetsBottomPx > targetsTopPx, "TargetsPanel bottom must be below its top")
 
@@ -532,7 +532,7 @@ for _, vp in ipairs(VIEWPORTS) do
             local alertsTopPx = HudLanes.toWindowPx(guiLog.padEx[padBeforeAlerts + 1].t, s)
             local alertsBottomPx = HudLanes.topCenterBottom()
             check(alertsBottomPx ~= nil, "AckAlertsPanel must reserve top-center")
-            ---@cast alertsBottomPx number
+            ---@cast alertsBottomPx -nil
             check(alertsTopPx > targetsBottomPx, string.format("AckAlertsPanel top (%.1f) must be below TargetsPanel bottom (%.1f)", alertsTopPx, targetsBottomPx))
             check(alertsBottomPx > alertsTopPx, "AckAlertsPanel bottom must be below its top")
 
@@ -589,7 +589,7 @@ for _, vp in ipairs(VIEWPORTS) do
 
         local overviewBottomPx = HudLanes.topRightBottom()
         check(overviewBottomPx ~= nil, "OverviewPanel must reserve topRightBottom")
-        ---@cast overviewBottomPx number
+        ---@cast overviewBottomPx -nil
         check(guiLog.rowCount >= 4, string.format("OverviewPanel must keep at least 4 visible rows (got %d)", guiLog.rowCount))
         check(overviewBottomPx < sensorTopPx, string.format("OverviewPanel bottom (%.1f) must be above TargetSensorPanel top (%.1f)", overviewBottomPx, sensorTopPx))
 
@@ -641,8 +641,8 @@ for _, vp in ipairs(VIEWPORTS) do
             ActionBarPanel.render()
             local actionLeft, actionRight = HudLanes.bottomCenterBounds()
             check(actionLeft ~= nil and actionRight ~= nil, "ActionBarPanel must publish bottomCenterBounds")
-            ---@cast actionLeft number
-            ---@cast actionRight number
+            ---@cast actionLeft -nil
+            ---@cast actionRight -nil
             checkNear(actionRight - actionLeft, HudLanes.toWindowPx(500, s), 1.0, "ActionBarPanel span")
 
             -- 2) MenuBarPanel
@@ -676,7 +676,7 @@ for _, vp in ipairs(VIEWPORTS) do
             MenuBarPanel.render()
             local menuTopPx = HudLanes.bottomLeftTop()
             check(menuTopPx ~= nil, "MenuBarPanel must reserve bottomLeftTop")
-            ---@cast menuTopPx number
+            ---@cast menuTopPx -nil
 
             -- 3) MessageLogPanel
             local padBeforeLog = #guiLog.padEx

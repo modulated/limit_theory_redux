@@ -61,9 +61,13 @@ HeadlessEnv.setPreload("Core.ECS.Registry", function()
         end,
     }
 end)
+---@class (exact) PdMockWeaponSystem
+---@field resolveWeapon fun(self: PdMockWeaponSystem, comp: { weapon?: WeaponDefinition }|nil): WeaponDefinition|nil
+
 HeadlessEnv.setPreload("Modules.Constructs.Systems.WeaponSystem", function()
+    ---@type PdMockWeaponSystem
     return {
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockWeaponSystem
         ---@param comp { weapon?: WeaponDefinition }|nil
         ---@return WeaponDefinition|nil
         resolveWeapon = function(_self, comp)
@@ -87,7 +91,21 @@ end)
 ---@field life number
 ---@field flown number
 
+---@class (exact) PdMockShotField
+---@field slots table<integer, MockShotSlot>
+---@field clearContacts fun()
+---@field addContact fun()
+---@field add fun(self: PdMockShotField, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number): integer
+---@field setGuidance fun()
+---@field remove fun(self: PdMockShotField, s: integer)
+---@field getPos fun(self: PdMockShotField, s: integer, out: Position|Vec3f)
+---@field setPos fun(self: PdMockShotField, s: integer, x: number, y: number, z: number)
+---@field getVelocity fun(self: PdMockShotField, s: integer, out: Position|Vec3f)
+---@field getFlown fun(self: PdMockShotField, s: integer): number
+---@field step fun(self: PdMockShotField, dt: number): integer
+
 -- Minimal ShotField stub for deterministic headless ProjectileSystem testing
+---@return PdMockShotField
 local function makeMockShotField()
     local nextSlot = 1
     ---@type table<integer, MockShotSlot>
@@ -96,7 +114,7 @@ local function makeMockShotField()
         slots = slots,
         clearContacts = function() end,
         addContact = function() end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param x number
         ---@param y number
         ---@param z number
@@ -112,12 +130,12 @@ local function makeMockShotField()
             return s
         end,
         setGuidance = function() end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param s integer
         remove = function(_self, s)
             slots[s] = nil
         end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param s integer
         ---@param out Position|Vec3f
         getPos = function(_self, s, out)
@@ -126,7 +144,7 @@ local function makeMockShotField()
                 out.x, out.y, out.z = st.x, st.y, st.z
             end
         end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param s integer
         ---@param x number
         ---@param y number
@@ -135,21 +153,21 @@ local function makeMockShotField()
             local st = slots[s]
             if st then st.x, st.y, st.z = x, y, z end
         end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param s integer
         ---@param out Position|Vec3f
         getVelocity = function(_self, s, out)
             local st = slots[s]
             if st then out.x, out.y, out.z = st.vx, st.vy, st.vz end
         end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param s integer
         ---@return number
         getFlown = function(_self, s)
             local st = slots[s]
             return st and st.flown or 0
         end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockShotField
         ---@param _dt number
         ---@return integer
         step = function(_self, _dt)
@@ -195,9 +213,13 @@ end
 ---@field damageBarrierMult? number
 ---@field weaponOverclockDmg? number
 
+---@class (exact) PdMockAbilityFitting
+---@field displayName string
+---@field ability { key: string, cooldown: number, duration: number, magnitude: number }
+
 ---@class (exact) MockLoadout
----@field findAbility fun(self: MockLoadout, k: string): table<string, unknown>|nil
----@field listAbilities fun(): { slot: integer, fitting: table<string, unknown> }[]
+---@field findAbility fun(self: MockLoadout, k: string): PdMockAbilityFitting|nil
+---@field listAbilities fun(): { slot: integer, fitting: PdMockAbilityFitting }[]
 
 ---@class (exact) PdMockShipOpts
 ---@field pos? Position
@@ -216,7 +238,7 @@ end
 ---@field _pos Position
 ---@field isValid fun(): boolean
 ---@field setValid fun(self: PdMockShip, v: boolean)
----@field get fun(self: PdMockShip, key: string): unknown
+---@field get fun(self: PdMockShip, key: string): MockHealth|DefenseComponent|MockFlight|{ getSizeClass: fun(): string }|{ getPos: fun(): Position }|MockLoadout|nil
 
 ---@param id integer
 ---@param opts? PdMockShipOpts
@@ -454,6 +476,15 @@ do
     local playerLogs = {}
     ---@type string[]
     local hudNotifies = {}
+    ---@class (exact) PdMockAbilityGame
+    ---@field playerShip PdMockShip
+    ---@field target? PdMockShip
+    ---@field simTime number
+    ---@field npcs { byEntity: table<PdMockShip, { label: string }> }
+    ---@field logMessage fun(self: PdMockAbilityGame, msg: string)
+    ---@field notify fun(self: PdMockAbilityGame, msg: string)
+
+    ---@type PdMockAbilityGame
     local mockGame = {
         playerShip = playerShip,
         target = nearNpc,
@@ -464,10 +495,10 @@ do
                 [farNpc] = { label = "Distant Raider" },
             },
         },
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockAbilityGame
         ---@param msg string
         logMessage = function(_self, msg) playerLogs[#playerLogs + 1] = msg end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockAbilityGame
         ---@param msg string
         notify = function(_self, msg) hudNotifies[#hudNotifies + 1] = msg end,
     }
@@ -519,29 +550,42 @@ do
     local enemyShip = makeMockShip(202, { pos = Position(3.0, 0, 0), sizeClass = "large" })
     ---@type string[]
     local playerLogs = {}
+    ---@class (exact) PdMockAttackRng
+    ---@field getUniform fun(): number
+    ---@field getUniformRange fun(self: PdMockAttackRng, a: number): number
+
+    ---@class (exact) PdMockAttackCtx
+    ---@field game PdMockAbilityGame
+    ---@field rng PdMockAttackRng
+    ---@field positionOf fun(self: PdMockAttackCtx, ent: PdMockShip): Position
+    ---@field isAlive fun(self: PdMockAttackCtx, ent: PdMockShip): boolean
+    ---@field canSee fun(): boolean
+
+    ---@type PdMockAbilityGame
     local mockGame = {
         playerShip = makeMockShip(999, { pos = Position(100, 0, 0) }),
         simTime = 50.0,
         npcs = { byEntity = { [npcShip] = { label = "Clan Hydra" } } },
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockAbilityGame
         ---@param msg string
         logMessage = function(_self, msg) playerLogs[#playerLogs + 1] = msg end,
         notify = function() end,
     }
+    ---@type PdMockAttackCtx
     local mockCtx = {
         game = mockGame,
         rng = {
             getUniform = function() return 0.5 end,
-            ---@param _self table<string, unknown>
+            ---@param _self PdMockAttackRng
             ---@param a number
             ---@return number
             getUniformRange = function(_self, a) return a end,
         },
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockAttackCtx
         ---@param ent PdMockShip
         ---@return Position
         positionOf = function(_self, ent) return ent._pos end,
-        ---@param _self table<string, unknown>
+        ---@param _self PdMockAttackCtx
         ---@param ent PdMockShip
         ---@return boolean
         isAlive = function(_self, ent) return not ent._health:isDestroyed() end,
@@ -553,10 +597,9 @@ do
         pilot = { setGoal = function() end },
     }
 
-    ---@type { onStart: fun(self: unknown, npc: unknown, ctx: unknown), onUpdate: fun(self: unknown, npc: unknown, ctx: unknown, dt: number) }
     local action = Attack(enemyShip --[[@as Entity]])
-    action:onStart(npcRecord, mockCtx)
-    action:onUpdate(npcRecord, mockCtx, 0.1)
+    action:onStart(npcRecord --[[@as NpcRecord]], mockCtx --[[@as NpcSystem]])
+    action:onUpdate(npcRecord --[[@as NpcRecord]], mockCtx --[[@as NpcSystem]], 0.1)
 
     check(npcShip._flight.chaffStrength ~= nil, "heavy NPC triggers chaff when shields are under pressure")
     check(npcShip._defense:getCurrentShield() > 3000, "heavy NPC triggers shieldBoost when shields < 45%")

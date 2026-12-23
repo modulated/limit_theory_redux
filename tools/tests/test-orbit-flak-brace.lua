@@ -139,7 +139,7 @@ local function makeShipEntity(opts)
         isValid = function() return true end,
         ---@param _ OrbitTestShipOpts
         ---@param key string
-        ---@return unknown
+        ---@return { getRigidBody: fun(): { getPos: fun(): OrbitTestVec3, getVelocity: fun(): OrbitTestVec3 } }|{ getSizeClass: fun(): string }|OrbitTestFlightMock|OrbitTestDefenseMock|OrbitTestLoadoutMock|nil
         get = function(_, key)
             if key == COMP.RigidBody then return rbComp
             elseif key == COMP.Targetable then return tgtComp
