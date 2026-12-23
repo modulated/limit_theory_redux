@@ -63,13 +63,13 @@ end
 --- Whether haulers carry a good between systems (`freight.homeOnly`).
 ---@param id integer
 ---@return boolean
-function Freight.travels(id) return not among(id, cfg().homeOnly) end
+function Freight.travels(id) return not among(id, Config.game.freight.homeOnly) end
 
 --- Whether a good only comes from a neighbouring system with some to spare,
 --- never from the markets beyond (`freight.neighboursOnly`).
 ---@param id integer
 ---@return boolean
-function Freight.neighboursOnly(id) return among(id, cfg().neighboursOnly) end
+function Freight.neighboursOnly(id) return among(id, Config.game.freight.neighboursOnly) end
 
 --- Every item a station of the system makes.
 ---@param stations StationEntity[]

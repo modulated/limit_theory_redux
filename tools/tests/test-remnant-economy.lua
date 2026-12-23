@@ -34,6 +34,7 @@ local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
 local Economy = require("Modules.Economy.Components")
+local Factions = require("Modules.NPC.Factions")
 local Fittings = require("Shared.Registries.Fittings")
 local Freight = require("Modules.Economy.Managers.Freight")
 local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
@@ -41,6 +42,7 @@ local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local Items = require("Shared.Registries.Items")
 local MiningField = require("Modules.NPC.Managers.MiningField")
 local MiningJob = require("Modules.NPC.Jobs.Mining")
+local NpcComponents = require("Modules.NPC.Components")
 local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local ProductionSystem = require("Modules.Economy.Systems.ProductionSystem")
@@ -123,15 +125,15 @@ end
 check(GalaxyEconomy.stats.raked > 0 and short == 0,
     string.format("%d units raked in 6 h, and every refining hub has some refined", GalaxyEconomy.stats.raked))
 -- With no rift worked, nothing arrives from anywhere
-local regrow = cfg.regrowPerHour
-cfg.regrowPerHour = 0
+local supply = RemnantOps.supply
+RemnantOps.supply = function() return 0 end
 for _, ledger in pairs(GalaxyEconomy.stations) do ledger.stock[raw], ledger.stock[refined] = 0, 0 end
 run(6)
 local appeared = 0
 for _, ledger in pairs(GalaxyEconomy.stations) do
     appeared = appeared + (ledger.stock[raw] or 0) + (ledger.stock[refined] or 0)
 end
-cfg.regrowPerHour = regrow
+RemnantOps.supply = supply
 check(appeared == 0, "with the rifts left alone no remnant appears, raw or refined")
 check(RemnantOps.supply(20, 0, 12, 3600) == 20 * cfg.regrowPerHour
     and RemnantOps.supply(20, 1000, 12, 3600) == 0, "a hub takes the crust as it grows back, until its shelf is full")
@@ -190,7 +192,8 @@ local stirred = Rifts.rockOf(rift)
 check(stirred ~= nil and stirred.yield == 0, "nobody rakes a rift that is stirring")
 rift.restless, rift.remaining = 0, rift.capacity
 
-local hub = env.makeMockShip({ name = "Hub", pos = { x = 50, y = 0, z = 0 } }) --[[@as StationEntity]]
+local hubShip = env.makeMockShip({ name = "Hub", pos = { x = 50, y = 0, z = 0 } })
+local hub = hubShip --[[@as StationEntity]]
 hub:add(Economy.Stock())
 hub.isTradeHub, hub.stationArchetype, hub.remnantSupply = true, "tradeHub", raw
 ProductionSystem:assign(hub, RNG.Create(5), false, {}, "tradeHub")
@@ -204,16 +207,37 @@ end
 check(line, "a live hub its rifts supply runs the line")
 
 local npcs = NpcSystem(meridian)
-npcs.places.docks = { { entity = hub, position = { x = 50, y = 0, z = 0 }, radius = 1 } --[[@as StationDock]] }
+---@type StationDock
+local hubDock = { entity = hubShip, label = "Hub", key = "1:1", position = Position(50, 0, 0), radius = 1,
+    faction = Factions.Trader }
+npcs.places.docks = { hubDock }
 rawset(npcs, "canDock", function() return true end)
 rawset(npcs, "distance", function() return 10 end)
 ---@return NpcRecord
 local function makeMiner()
-    return { cargo = { count = 0, capacity = 6 }, label = "Miner" } --[[@as NpcRecord]]
+    local entity = env.makeMockShip({ name = "Miner", pos = { x = 0, y = 0, z = 0 } })
+    ---@type table<string, Entity>
+    local handle = { entity = entity }
+    ---@type table<string, Entity|string>
+    local label = { entity = entity, label = "Miner" }
+    ---@type NpcRecord
+    local record = {
+        faction = Factions.Trader,
+        role = "miner",
+        toughness = 200,
+        handle = handle --[[@as ConstructHandle]],
+        entity = entity,
+        body = assert(entity:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
+        pilot = NpcComponents.Pilot("miner", Config.game.npc.roles.miner),
+        cargo = { count = 0, capacity = 6 },
+        label = "Miner",
+        labelEntry = label --[[@as WorldLabel]],
+    }
+    return record
 end
 local miner, other = makeMiner(), makeMiner()
 local found, dock = npcs:riftWork(miner)
-check(found ~= nil and found.rift ~= nil and dock ~= nil and dock.entity == hub, "a miner finds a rift, and who refines it")
+check(found ~= nil and found.rift ~= nil and dock ~= nil and dock.entity == hubShip, "a miner finds a rift, and who refines it")
 local job = MiningJob(miner, npcs) --[[@as NpcRepeat]]
 local actions = job.make(miner, npcs)
 assert(actions)

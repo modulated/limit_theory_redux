@@ -465,11 +465,13 @@ function _ConfigCredits:formatted() end
 ---@field galaxyDepth number
 ---@field galaxyDepthByItem table<string, integer>
 ---@field galaxyHours integer
+---@field homeOnly string[]
 ---@field importBelow number
 ---@field importTo number
 ---@field maxLineBudgetShare number
 ---@field maxLines integer
 ---@field minExportWorth integer
+---@field neighboursOnly string[]
 
 ---@class (exact) ConfigGameGalaxyRulesetsEntry
 ---@field name string
@@ -1164,6 +1166,14 @@ function _ConfigCredits:formatted() end
 ---@field perPoint integer
 ---@field perTier integer
 
+---@class (exact) ConfigGameRemnant
+---@field keepShare number
+---@field leaveAt number
+---@field minLoad integer
+---@field minUnits integer
+---@field regrowPerHour number
+---@field timePerUnit number
+
 ---@class (exact) ConfigGameReputationDrift
 ---@field calm integer
 ---@field perMinute number
@@ -1451,6 +1461,7 @@ function _ConfigCredits:formatted() end
 ---@field progression ConfigGameProgression
 ---@field relief ConfigGameRelief
 ---@field renown ConfigGameRenown
+---@field remnant ConfigGameRemnant
 ---@field reputation ConfigGameReputation
 ---@field sensors ConfigGameSensors
 ---@field shipFlight ConfigGameShipFlight
