@@ -1,16 +1,16 @@
 local Generator = require('Shared.Generation.Generator')
 local NebulaStats = require('Shared.Generation.NebulaStats')
 
----@class NebulaEmitParams : ffi.cdata*
+---@class (exact) NebulaEmitParams : ffi.cdata*
 ---@field color Vec3f
 ---@field rot Vec4f
 
----@class NebulaAbsorbParams : ffi.cdata*
+---@class (exact) NebulaAbsorbParams : ffi.cdata*
 ---@field density number
 ---@field seed number
 ---@field rot Vec4f
 
----@class NebulaLevelParams : ffi.cdata*
+---@class (exact) NebulaLevelParams : ffi.cdata*
 ---@field meanBrightness number
 ---@field maxBrightness number
 
