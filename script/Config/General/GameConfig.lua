@@ -636,7 +636,7 @@ Config.game = {
         -- them, the share of a tank left in a drained one, and how often one
         -- is put out instead, and for how long
         raids = {
-            every      = { 2400, 5400 },
+            every      = { 7200, 10800 },
             drainTo    = 0.1,
             darkChance = 0.3,
             darkFor    = { 1800, 5400 },
