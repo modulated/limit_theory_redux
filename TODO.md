@@ -92,8 +92,6 @@ In order: each step builds on the one before.
    - [ ] **Modules that wait for their system.** Navigator's Cradle with navigators,
          Unbound Familiar and Carrion Drones with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **Tolls and the capital limit.** Tolls by hull size; a guttering gate refuses capitals;
-         gate state on the map, the HUD and in routes.
    - [ ] **Fighting over fuel.** Fuel contracts, raids on remnant convoys, sabotage
          that puts a gate out (Dark: nobody passes) for a short while.
    - [ ] **The Vesperate.** Licensed navigators to lease; a capital jump needs the drive, a

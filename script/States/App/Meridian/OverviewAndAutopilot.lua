@@ -300,8 +300,8 @@ function Meridian:navigateHome()
         self:notify("Home station not found in this system.", { 1.0, 0.45, 0.35 })
         return
     end
-    local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
-    local route = self.galaxy and GalaxyGenerator:route(self.galaxy, self.currentSystemId, home.systemId)
+    local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+    local route = self.galaxy and Gatefire.route(self.galaxy, self.currentSystemId, home.systemId, self:playerHullClass())
     if not route or #route == 0 then
         self:notify("No jump route to home station.", { 1.0, 0.45, 0.35 })
         return

@@ -588,6 +588,10 @@ Config.game = {
         guttering    = 0.3,
         emberTraffic = 0.25,
         queue        = 40,
+        -- Credits a passage, by hull class; `gutteringToll` times that when
+        -- the gate is not bright, and capital ships are refused then
+        toll          = { S = 0, M = 100, L = 400, C = 2500 },
+        gutteringToll = 2,
         tick         = 10,
     },
 

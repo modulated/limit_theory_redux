@@ -80,6 +80,7 @@
 ---@field public messageLog { text: string, color?: Color, at: number, count?: integer }[]|nil
 ---@field public messageLogVersion integer|nil
 ---@field public lunarOp { op: LunarOp, record: NpcRecord|nil, acc: number }|nil
+---@field public gateRefusedUntil number|nil sim time until which a refused gate stays quiet
 ---@field public gateSpool { gate: JumpGatePlacement, left: number }|nil
 ---@field public driveJump MeridianDriveJump|nil
 ---@field public voiceState MeridianVoiceState|nil

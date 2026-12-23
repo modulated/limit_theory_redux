@@ -542,7 +542,9 @@ function PlayerArmy:dispatch(fleetId, targetSystemId, order, galaxy)
         return true, nil
     end
 
-    local route = GalaxyGenerator:route(galaxy, fleet.systemId, targetSystemId)
+    local size = nil ---@type string|nil
+    for _, ship in ipairs(fleet.ships) do if ship.sizeClass == "capital" then size = "C" end end
+    local route = require("Modules.Navigation.Managers.Gatefire").route(galaxy, fleet.systemId, targetSystemId, size)
     if not route or #route == 0 then
         return false, "no gate route to target system"
     end
@@ -910,6 +912,25 @@ function PlayerArmy:settleFleetUpkeep(game, mins)
     end
 end
 
+--- Whether a fleet has a capital ship in it.
+---@param fleet ArmyFleet
+---@return boolean
+local function hasCapital(fleet)
+    for _, ship in ipairs(fleet.ships) do
+        if ship.sizeClass == "capital" then return true end
+    end
+    return false
+end
+
+--- Whether the next gate on a fleet's way refuses it.
+---@param fleet ArmyFleet
+---@return boolean
+local function gateRefuses(fleet)
+    local next = fleet.route and fleet.route[1]
+    return next ~= nil and hasCapital(fleet)
+        and require("Modules.Navigation.Managers.Gatefire").toll(fleet.systemId, next, "C") == nil
+end
+
 --- Per-frame tick: jump transit, offscreen fleet combat/conquest, and per-fleet upkeep.
 ---@param game Meridian
 ---@param dt number
@@ -951,13 +972,21 @@ function PlayerArmy:update(game, dt)
 
     for _, fleet in ipairs(self.fleets) do
         if #fleet.ships > 0 then
-            if fleet.route and #fleet.route > 0 then
+            if fleet.route and #fleet.route > 0 and (fleet.legProgress or 0) <= 0 and gateRefuses(fleet) then
+                -- A capital ship waits for the gate to be fed
+                fleet.lastReport = "Holding: the gate is too low on gatefire for capital ships"
+            elseif fleet.route and #fleet.route > 0 then
                 -- Jump-by-jump transit across the galaxy
                 fleet.legProgress = (fleet.legProgress or 0) + dt / self.JUMP_TIME
                 if fleet.legProgress >= 1.0 then
-                    fleet.legProgress = fleet.legProgress - 1.0
+                    -- (each leg starts at a gate, which may hold the fleet)
+                    fleet.legProgress = 0
                     local nextSys = table.remove(fleet.route, 1)
-                    if nextSys then fleet.systemId = nextSys end
+                    if nextSys then
+                        require("Modules.Navigation.Managers.Gatefire").passage(fleet.systemId, nextSys,
+                            hasCapital(fleet) and "C" or "L")
+                        fleet.systemId = nextSys
+                    end
                     if #fleet.route == 0 then
                         fleet.route = nil
                         fleet.legProgress = 0

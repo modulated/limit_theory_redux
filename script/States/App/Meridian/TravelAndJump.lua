@@ -30,6 +30,7 @@ return function(MeridianClass, D)
     local JumpGateGenerator = D.JumpGateGenerator
     local JumpGateSystem = D.JumpGateSystem
     local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+    local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
     local CombatLog = D.CombatLog
     local PlayerCargo = D.PlayerCargo
     local GalaxyEconomy = D.GalaxyEconomy
@@ -155,7 +156,7 @@ function Meridian:assignHostility()
             self:alert("CLAIM READY", string.format(PlayerFaction:isPirate()
                 and "%s will bend the knee to %s for %s. Claim it from the galaxy map or the Factions tab."
                 or "The council of %s will accept the charter of %s for %s. Claim it from the galaxy map or the Factions tab.",
-                name, PlayerFaction.name, require("Modules.Economy.Managers.PlayerWallet").format(PlayerFaction:claimCost(systemId))),
+                name, PlayerFaction.name, PlayerWallet.format(PlayerFaction:claimCost(systemId))),
                 PlayerFaction:color())
         else
             self:alert("CLAIM READY", string.format("Your goodwill now leads in %s. Found a faction to claim it.", name), { 1.0, 0.82, 0.3 })
@@ -190,6 +191,12 @@ function Meridian:continueCourse()
     if not self.course or #self.course == 0 or not self.gateWatch then
         self.course = nil
         return
+    end
+    local here = self.currentSystemId or 1
+    local size = self:playerHullClass()
+    if self.galaxy and not Gatefire.toll(here, self.course[1], size) then
+        -- That gate has run low since the course was set: another way round
+        self.course = Gatefire.route(self.galaxy, here, self.course[#self.course], size) or self.course
     end
     local gate = JumpGateSystem:gateTo(self.gateWatch, self.course[1])
     if not gate then
@@ -344,6 +351,15 @@ end
 function Meridian:spoolGate(gate)
     local fsm = jumpFsm(self)
     if not fsm:can(JumpPhase.GateSpool) then return end
+    if not Gatefire.toll(self.currentSystemId or 1, gate.destination.id, self:playerHullClass()) then
+        -- (a course would ask again every step)
+        if (self.simTime or 0) >= (self.gateRefusedUntil or 0) then
+            self.gateRefusedUntil = (self.simTime or 0) + 12
+            self:notify("The gate is too low on gatefire for a capital ship. Bring it fuel, or take another way.",
+                { 1.0, 0.45, 0.35 })
+        end
+        return
+    end
     local spoolScale = math.max(0.25, self:fitStat("warpSpool", 1))
     local time = (Config.game.jumpGates.spoolTime or 1.5) / spoolScale + math.max(0, self.warpSettle or 0)
     -- Down to its embers, a gate takes large ships one at a time
@@ -521,7 +537,16 @@ function Meridian:startJump(gate, drive)
     ShipVoice.play("jump_initiating", { skipCue = true })
     local from = assert(self.currentSystemId, "a jump starts from a system")
     local to = gate.destination.id
-    if not drive then Gatefire.passage(from, to, self:playerHullClass()) end
+    if not drive then
+        -- The toll: whoever can't pay it all pays what they have, so nobody
+        -- is stranded
+        local toll = math.min(Gatefire.toll(from, to, self:playerHullClass()) or 0, PlayerWallet:get())
+        if toll > 0 then
+            PlayerWallet:remove(toll, "gate toll")
+            self:notify(string.format("Gate toll paid: %s", PlayerWallet.format(toll)), { 0.75, 0.8, 0.85 })
+        end
+        Gatefire.passage(from, to, self:playerHullClass())
+    end
     Log.Info("Jump: %s -> %s", self.galaxy.systems[from].name, gate.destination.name)
     Repro.fact("system", string.format("jumped to %s (%s)", gate.destination.name, tostring(to)))
 

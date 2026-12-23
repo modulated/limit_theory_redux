@@ -87,6 +87,68 @@ check(Gatefire.queueFor(1, dest, "L") == cfg.queue and Gatefire.queueFor(1, dest
 Gatefire.set(1, dest, cfg.tank)
 check(Gatefire.queueFor(1, dest, "L") == 0, "and nobody queues at a bright one")
 
+print("2b. Tolls, refusals and routes")
+check(Gatefire.toll(1, dest, "S") == 0 and Gatefire.toll(1, dest, "M") == cfg.toll.M
+    and Gatefire.toll(1, dest, "C") == cfg.toll.C, "a bright gate asks by hull size, small ships nothing")
+Gatefire.set(1, dest, 1)
+check(Gatefire.toll(1, dest, "L") == cfg.toll.L * 2 and Gatefire.toll(1, dest, "S") == 0, "tolls double as it gutters")
+check(Gatefire.toll(1, dest, "C") == nil, "and it refuses capital ships")
+check(Gatefire.linkState(galaxy.links[1]) ~= nil, "a link has a state for the map")
+do
+    -- A small ring: 1-2 direct, 1-3-2 the long way round
+    ---@param a integer
+    ---@param b integer
+    ---@param id integer
+    ---@param distance number
+    ---@return GalaxyLink
+    local function link(id, a, b, distance)
+        return { id = id, a = a, b = b, distance = distance }
+    end
+    local ring = GalaxyGenerator:generate(11, { position = Position(0, 0, 0), name = "Ring" },
+        ScaleConfig.universe, Config.game.galaxy)
+    ring.links = { link(1, 1, 2, 1), link(2, 1, 3, 1), link(3, 3, 2, 1) }
+    for i, system in ipairs(ring.systems) do
+        system.links = ({ { 1, 2 }, { 1, 3 }, { 2, 3 } })[i] or {}
+    end
+    Gatefire.set(1, 2, 1)
+    Gatefire.set(1, 3, 100)
+    Gatefire.set(3, 2, 100)
+    local small, big = Gatefire.route(ring, 1, 2, "S"), Gatefire.route(ring, 1, 2, "C")
+    assert(small)
+    assert(big)
+    check(#small == 1 and #big == 2 and big[1] == 3, "a capital is routed round a low gate, a small ship through it")
+    local tolls, refusedAt = Gatefire.routeTolls(1, big, "C")
+    check(tolls == cfg.toll.C * 2 and refusedAt == nil, "the route's tolls add up")
+    Gatefire.set(1, 3, 1)
+    local stuck = Gatefire.route(ring, 1, 2, "C")
+    assert(stuck)
+    local _, at = Gatefire.routeTolls(1, stuck, "C")
+    check(#stuck == 1 and at == 1, "with every way low it gets the shortest, and is told where it stops")
+
+    local PlayerArmy = require("Modules.NPC.PlayerArmy")
+    PlayerArmy:reset()
+    local fleet = PlayerArmy:createFleet("Test", 1)
+    assert(fleet)
+    ---@param size string
+    ---@return ArmyShip
+    local function ship(size)
+        return { id = 1, name = "Test", classKey = "S", sizeClass = size, power = 1, hp = 1, maxHp = 1, upkeep = 0,
+            archetype = size }
+    end
+    ---@type boolean[]
+    local held = {}
+    ---@type Meridian
+    local game = {} --[[@as Meridian]]
+    game.galaxy = ring
+    for i, size in ipairs({ "capital", "small" }) do
+        fleet.ships, fleet.route, fleet.legProgress, fleet.systemId, fleet.order = { ship(size) }, { 2 }, 0, 1, "patrol"
+        PlayerArmy:update(game, PlayerArmy.JUMP_TIME * 0.5)
+        held[i] = fleet.legProgress == 0
+    end
+    check(held[1] and not held[2], "a fleet with a capital waits at a low gate, one without goes on")
+    PlayerArmy:reset()
+end
+
 print("3. The Vesperate buys")
 for i, id in ipairs(gates) do Gatefire.set(1, id, i == 1 and 10 or 60) end
 local shelf = 40

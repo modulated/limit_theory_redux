@@ -7,8 +7,9 @@ local Items = require("Shared.Registries.Items")
 --- on their shelves; the trade hub makes it from Refined Remnant.
 ---
 ---   bright     everyone passes
----   guttering  under `guttering` of a tank
----   ember      nothing left: the Vesperate's own reserve keeps `emberTraffic`
+---   guttering  under `guttering` of a tank: tolls double, and capital ships
+---              are refused
+---   ember      nothing left: as guttering, and the Vesperate's own reserve keeps `emberTraffic`
 ---              of the freight moving, and large ships queue (`queue` seconds)
 ---
 --- The tanks are kept in the system's GalaxyEconomy state, and saved with it.
@@ -23,6 +24,10 @@ local Items = require("Shared.Registries.Items")
 ---@field passage fun(systemId: integer, destId: integer, size: string|nil)
 ---@field queueFor fun(systemId: integer, destId: integer, size: string|nil): number
 ---@field burnRate fun(galaxy: Galaxy|nil, systemId: integer, runsPerHour: number|nil): number
+---@field toll fun(systemId: integer, destId: integer, size: string|nil): number|nil
+---@field route fun(galaxy: Galaxy, from: integer, to: integer, size: string|nil): integer[]|nil
+---@field routeTolls fun(from: integer, route: integer[], size: string|nil): number, integer|nil
+---@field linkState fun(link: GalaxyLink): GatefireState
 ---@field step fun(galaxy: Galaxy|nil, systemId: integer, hours: number, passages: number, draw: GatefireDraw): number
 ---@field update fun(game: Meridian, dt: number)
 local Gatefire = {
@@ -133,6 +138,60 @@ end
 function Gatefire.queueFor(systemId, destId, size)
     local large = size == "L" or size == "C"
     return large and Gatefire.state(systemId, destId) == "ember" and cfg().queue or 0
+end
+
+--- What the Vesperate asks for a passage, in credits; nil when the gate
+--- won't take a ship of that size.
+---@param systemId integer
+---@param destId integer
+---@param size string|nil the hull's class
+---@return number|nil
+function Gatefire.toll(systemId, destId, size)
+    local tolls = cfg().toll
+    local bright = Gatefire.state(systemId, destId) == "bright"
+    if size == "C" and not bright then return nil end
+    return (tolls[size or "M"] or tolls.M) * (bright and 1 or cfg().gutteringToll)
+end
+
+--- The shortest route by gates that will take a ship of this size; where
+--- there is none, the shortest there is (a gate may be fed by the time the
+--- ship gets there).
+---@param galaxy Galaxy
+---@param from integer
+---@param to integer
+---@param size string|nil
+---@return integer[]|nil route the systems after `from`
+function Gatefire.route(galaxy, from, to, size)
+    local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
+    return GalaxyGenerator:route(galaxy, from, to, function(a, b) return Gatefire.toll(a, b, size) ~= nil end)
+        or GalaxyGenerator:route(galaxy, from, to)
+end
+
+--- What a route costs in tolls as its gates stand, and the first system on
+--- it whose gate onward refuses the ship.
+---@param from integer
+---@param route integer[]
+---@param size string|nil
+---@return number tolls, integer|nil refusedAt
+function Gatefire.routeTolls(from, route, size)
+    local total = 0
+    ---@type integer|nil
+    local refusedAt
+    for _, id in ipairs(route) do
+        local toll = Gatefire.toll(from, id, size)
+        if toll then total = total + toll else refusedAt = refusedAt or from end
+        from = id
+    end
+    return total, refusedAt
+end
+
+--- A link's state for the map: the worse of its two gates.
+---@param link GalaxyLink
+---@return GatefireState
+function Gatefire.linkState(link)
+    local a, b = Gatefire.state(link.a, link.b), Gatefire.state(link.b, link.a)
+    if a == "ember" or b == "ember" then return "ember" end
+    return (a == "guttering" or b == "guttering") and "guttering" or "bright"
 end
 
 --- Units an hour a system's gates burn, with so many hauler runs an hour.

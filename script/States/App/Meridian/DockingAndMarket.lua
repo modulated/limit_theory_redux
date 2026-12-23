@@ -125,6 +125,7 @@ function Meridian:interaction()
         local level = levels[dest.hostility] or levels[1]
         local held, heldColor = require("Modules.NPC.Polities"):describe(dest.id)
         local slow = self:slowEnoughForGate()
+        local toll = Gatefire.toll(self.currentSystemId or 1, dest.id, self:playerHullClass())
         local it = {
             kind = spool and "spooling" or (slow and "gate" or "slow"), key = "F", gate = gate,
             position = gate.position,
@@ -137,7 +138,12 @@ function Meridian:interaction()
             sub2Color = heldColor,
             enabled = slow and not spool,
         }
-        if not slow and not spool then
+        if toll and toll > 0 then it.sub = it.sub .. "  ·  Toll " .. PlayerWallet.format(toll) end
+        if not toll and not spool then
+            it.kind, it.hold, it.enabled = "refused", nil, false
+            it.label = "Jump to " .. dest.name
+            it.sub2, it.sub2Color = "Too low on gatefire for a capital ship", { 1.0, 0.45, 0.35 }
+        elseif not slow and not spool then
             it.sub2, it.sub2Color = "Drop out of warp and slow down first", { 1.0, 0.75, 0.35 }
         end
         return it
@@ -156,7 +162,7 @@ function Meridian:interaction()
         return { kind = "closeRift", key = "F", position = rift.position, hold = true,
             drop = 44, -- (clear of what its label says of the harrow)
             label = "Hold to close the rift", sub = "The Vesperate pays "
-                .. require("Modules.Economy.Managers.PlayerWallet").format(Rifts.payFor(rift)),
+                .. PlayerWallet.format(Rifts.payFor(rift)),
             subColor = { 0.80, 0.66, 1.00 } }
     end
     local dock, refused, viaBerth = self:dockInRange()
@@ -199,6 +205,8 @@ function Meridian:interact()
     elseif it.kind == "dock" and it.dock then
         self:dockPlayer(it.dock)
         self:autosave()
+    elseif it.kind == "refused" and it.gate then
+        self:spoolGate(it.gate) -- (says why not)
     elseif it.kind == "refused" and it.dock then
         self:notify(self:dockRefusal(it.dock) or "Docking refused.", { 1.0, 0.4, 0.3 })
         ShipVoice.play("docking_denied")

@@ -1170,9 +1170,11 @@ function _ConfigCredits:formatted() end
 ---@field burnPerHour number
 ---@field emberTraffic number
 ---@field guttering number
+---@field gutteringToll number
 ---@field perPassage table<string, number>
 ---@field queue number
 ---@field tank number
+---@field toll table<string, number>
 ---@field tick number
 
 ---@class (exact) ConfigGameRemnant
