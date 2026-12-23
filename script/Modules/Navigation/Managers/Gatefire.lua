@@ -30,9 +30,9 @@ local Items = require("Shared.Registries.Items")
 ---@field passage fun(systemId: integer, destId: integer, size: string|nil)
 ---@field queueFor fun(systemId: integer, destId: integer, size: string|nil): number
 ---@field burnRate fun(galaxy: Galaxy|nil, systemId: integer, runsPerHour: number|nil): number
----@field toll fun(systemId: integer, destId: integer, size: string|nil): number|nil
----@field route fun(galaxy: Galaxy, from: integer, to: integer, size: string|nil): integer[]|nil
----@field routeTolls fun(from: integer, route: integer[], size: string|nil): number, integer|nil
+---@field toll fun(systemId: integer, destId: integer, size: string|nil, licensed?: boolean): number|nil
+---@field route fun(galaxy: Galaxy, from: integer, to: integer, size: string|nil, licensed?: boolean): integer[]|nil
+---@field routeTolls fun(from: integer, route: integer[], size: string|nil, licensed?: boolean): number, integer|nil
 ---@field linkState fun(link: GalaxyLink): GatefireState
 ---@field step fun(galaxy: Galaxy|nil, systemId: integer, hours: number, passages: number, draw: GatefireDraw): number
 ---@field update fun(game: Meridian, dt: number)

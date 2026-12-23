@@ -93,7 +93,7 @@ local function addNavigators(entries, g, key, owned)
         entries[#entries + 1] = {
             label = wait and "Navigator lost" or held.name,
             desc = wait and string.format("Imre-Dask sends another in %d min", math.ceil(wait / 60))
-                or "Your navigator. " .. grade.text,
+                or ("Your navigator. " .. grade.text),
             costTop = "LEASED", costSub = StationFrame.creditsPerHour(Navigators.perHour()),
             canAct = true, icon = "gate", actionLabel = "DISMISS",
             onAct = function() Navigators.dismiss(g) end,
@@ -106,7 +106,7 @@ local function addNavigators(entries, g, key, owned)
         local grade = Config.game.navigators.grades[offer.grade]
         entries[#entries + 1] = {
             label = offer.name,
-            desc = refused or "Navigator. " .. grade.text,
+            desc = refused or ("Jumps without gates, lower tolls. " .. grade.text),
             costTop = StationFrame.credits(grade.fee), costSub = StationFrame.creditsPerHour(grade.perHour),
             canAct = not refused and PlayerWallet:has(grade.fee), icon = "gate", actionLabel = "LEASE",
             onAct = function()
@@ -172,7 +172,7 @@ local function drawCrew(_station, W, H)
     -- Build recruitable rows (Assault Drone at player outposts + all hireable crew)
     ---@type CrewRecruitRow[]
     local entries = {}
-    addNavigators(entries, g, key, owned)
+    if Navigators.held then addNavigators(entries, g, key, owned) end
     if owned then
         local droneDef, hangarStock = g:droneStock()
         local drones = droneDef and hangarStock and hangarStock:count(droneDef.id) or 0
@@ -216,6 +216,8 @@ local function drawCrew(_station, W, H)
             onAct = function() g:hireCrew(kind, key) end,
         }
     end
+
+    if not Navigators.held then addNavigators(entries, g, key, owned) end
 
     local rowH = StationFrame.CARD
     local visL = math.max(4, math.floor((H - 180) / (rowH + 1)))
