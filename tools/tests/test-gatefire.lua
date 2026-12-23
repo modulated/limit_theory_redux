@@ -103,7 +103,7 @@ do
     ---@return GalaxyLink
     local function link(id, a, b, distance)
         ---@type GalaxyLink
-        local made = { id = id, a = a, b = b, distance = distance }
+        local made = { id = id, a = a, b = b, distance = distance, inTree = true }
         return made
     end
     local ring = GalaxyGenerator:generate(11, { position = Position(0, 0, 0), name = "Ring" },
