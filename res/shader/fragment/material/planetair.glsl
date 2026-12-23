@@ -23,12 +23,23 @@ layout(std140) uniform MaterialParams {
 };
 
 void main() {
+  if (airDensity + haze <= 0.0) discard;
+
   vec3 rd = normalize(pos - eye);
   vec3 ro = (eye - origin) / rPlanet;
   float b = dot(ro, rd);
-  float c = dot(ro, ro) - atmoScale * atmoScale;
-  float d = b * b - c;
-  if (d <= 0.0) discard;
+  float ro2 = dot(ro, ro);
+
+  // Skip rays that miss the outer atmosphere sphere or only hit behind the eye.
+  float cAtmo = ro2 - atmoScale * atmoScale;
+  if (b * b - cAtmo <= 0.0 || (b >= 0.0 && cAtmo >= 0.0)) discard;
+
+  // Skip rays occluded by the opaque planet disc (PlanetBaked already shades
+  // atmosphere over the surface). Use a conservative inner radius inside the
+  // unit IcoSphere(5) chords so limb transitions stay seamless.
+  const float rInner = 0.995;
+  float rInner2 = rInner * rInner;
+  if (ro2 > rInner2 && b < 0.0 && b * b > ro2 - rInner2) discard;
 
   vec3 transmit;
   vec3 air = pgPlanetAir(rd, ro, starDir, atmoScale, atmoTint, airDensity, haze,
