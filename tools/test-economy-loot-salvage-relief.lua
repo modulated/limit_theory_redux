@@ -678,7 +678,7 @@ do
     end
     ---@class (exact) LineMockStation
     ---@field production ProductionComponent|nil
-    ---@field get fun(self: LineMockStation, cls: table<string, unknown>): ProductionComponent|nil
+    ---@field get fun(self: LineMockStation, cls: ProductionComponent|StockComponent): ProductionComponent|nil
     ---@field add fun(self: LineMockStation, component: ProductionComponent): ProductionComponent
 
     ---@return StationEntity
