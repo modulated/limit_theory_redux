@@ -559,7 +559,7 @@ Config.game = {
         -- Seconds the anchor takes to let go once the lance stops: until
         -- then the ship stays held, nose on the body
         releaseSeconds = 4.0,
-        minerals = { "Helium-3", "Cryonite", "Titanite", "Neodymite" },
+        minerals = { "Helium-3", "Cryonite", "Titanite", "Neodymite", "Mournsilver" },
         -- A realm holding at least `minRealmSystems` systems runs one moon
         -- mining operation in its capital (Modules/Economy/Managers/LunarOps.lua):
         -- a Bakunawa anchored off a moon there, and the capital's trade hub
@@ -588,7 +588,11 @@ Config.game = {
         units      = 2400,  -- units a planet's deposit holds untouched
         regrowPerSecond = 0.25,
         lanceRange = Units.km(4000),
-        minerals   = { "Diamond", "Resonant Quartz", "Lumen Spore" },
+        minerals   = {
+            "Diamond", "Resonant Quartz", "Lumen Spore", "Umbrite", "Metallic Hydrogen",
+            "Saintglass", "Marrowgold", "Abyssal Wax", "Censer Resin", "Sapstone", "Cinderspar",
+            "Ichorite", "Nightglass", "Blackwater", "Palefire", "Weepvine", "Hollow Amber",
+        },
     },
 
     -- Credits (Modules/Economy/Managers/PlayerWallet.lua): bounties and repairs.

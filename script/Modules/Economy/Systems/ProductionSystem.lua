@@ -68,22 +68,28 @@ local function inputValue(recipe)
     return value
 end
 
---- Whether a recipe takes a moon mineral (Config.game.moons.minerals): only
---- a Bakunawa's lance brings those in, so a station runs such a line only
---- when a lunar operation supplies it (`station.lunarMineral`). No station
---- line runs on a planet's minerals or on Config.game.production.noStationLines.
+--- Whether a recipe takes something nobody can keep a station supplied with:
+--- a moon mineral (Config.game.moons.minerals: only a Bakunawa's lance brings
+--- those in), a planet's, or one of Config.game.production.noStationLines.
 ---@param recipe ProductionDefinition
+---@param supplied integer|nil a moon mineral a lunar operation brings in (`station.lunarMineral`)
 ---@return boolean
-local function needsScarceInput(recipe)
+local function needsScarceInput(recipe, supplied)
+    ---@param item ItemDefinition
+    ---@param names string[]
+    ---@return boolean
+    local function among(item, names)
+        for _, name in ipairs(names) do
+            if item.displayName == name then return true end
+        end
+        return false
+    end
     for _, entry in ipairs(recipe.inputs) do
-        for _, name in ipairs(Config.game.moons.minerals) do
-            if entry.item.displayName == name then return true end
-        end
-        for _, name in ipairs(Config.game.planets.minerals) do
-            if entry.item.displayName == name then return true end
-        end
-        for _, name in ipairs(Config.game.production.noStationLines) do
-            if entry.item.displayName == name then return true end
+        local item = entry.item
+        if item.id ~= supplied and (among(item, Config.game.moons.minerals)
+            or among(item, Config.game.planets.minerals)
+            or among(item, Config.game.production.noStationLines)) then
+            return true
         end
     end
     return false
@@ -281,11 +287,13 @@ function ProductionSystem:assign(station, rng, allowHullworks, oreIds, archetype
     end
 
     -- The trade hub of a capital with a moon mining operation
-    -- (LunarOps.at) runs every line that takes its mineral
+    -- (LunarOps.at) runs every line that takes its mineral, and nothing else
+    -- as hard to come by
     if station.lunarMineral then
         for _, recipe in ipairs(Productions:getAll()) do
             for _, entry in ipairs(recipe.inputs) do
-                if entry.item.id == station.lunarMineral then
+                if entry.item.id == station.lunarMineral
+                    and not needsScarceInput(recipe, station.lunarMineral) then
                     addUnique(recipe)
                     break
                 end

@@ -84,10 +84,9 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Resources.** The other new ores, gases and refined goods, each with a source and at
-         least one use, and Stillwater on icy moons. Goods with no use before gates, navigators
-         or rifts exist (Gatefire, Void Embers, Hallowed Remnant, Quieting Draught, Heliophos, what
-         rifts leave behind) come with those.
+   - [ ] **Voidpearl and Runed Lattice**, with rifts. Goods with no use before gates, navigators or
+         rifts exist (Gatefire, Void Embers, Hallowed Remnant, Quieting Draught, Heliophos, what
+         rifts leave behind) come with those too.
    - [ ] **Guns.** 16 new guns, each a variant of one of the eight weapon classes, with no
          special effects except on a few large and capital ones.
    - [ ] **Modules that change numbers** or reuse an ability the game has.

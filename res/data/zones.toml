@@ -78,6 +78,24 @@ accent = [1, 0.7, 0.96]
 weight = 0.24
 min_hostility = 4
 
+[[gas.types]]
+name = "Miasma Drift"
+item = "Miasmite"
+secondary = "Nitrogen"
+color = [0.62, 0.74, 0.2]
+accent = [0.9, 0.96, 0.55]
+weight = 0.2
+min_hostility = 1
+
+[[gas.types]]
+name = "Wraithmist Bank"
+item = "Wraithmist"
+secondary = "Helium"
+color = [0.5, 0.56, 0.66]
+accent = [0.88, 0.92, 1]
+weight = 0.16
+min_hostility = 3
+
 [radiation]
 per_system = [1, 2]
 radius = [2.4, 3.8]
@@ -119,4 +137,20 @@ item = "Higgs Condensate"
 secondary = "Neutron Flux"
 color = [0.55, 0.85, 1]
 weight = 0.3
+min_hostility = 4
+
+[[radiation.types]]
+name = "Aether Jet"
+item = "Glowing Aether"
+secondary = "Energy Cell"
+color = [0.45, 1, 0.8]
+weight = 0.3
+min_hostility = 2
+
+[[radiation.types]]
+name = "Dead Star Ember"
+item = "Starmarrow"
+secondary = "Neutron Flux"
+color = [1, 0.36, 0.22]
+weight = 0.18
 min_hostility = 4

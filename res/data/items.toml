@@ -2412,4 +2412,247 @@ volume = 1.1
 price = 70
 description = "Ice so pure it won't ring when struck, cut from icy worlds and belts. The only thing known to wash raw remnant quiet."
 
-# The next free item id: 277
+[[item]]
+id = 277
+name = "Umbrite"
+group = "Ore"
+mass = 8
+volume = 4.4
+price = 110
+description = "A black fission ore from rocky, iron and barren worlds. Burned in reactor piles. Glows in stories. Kills in silence."
+
+[[item]]
+id = 278
+name = "Rhenite"
+group = "Ore"
+mass = 12
+volume = 4.0
+price = 620
+description = "Superdense metal ore from metallic belts and iron worlds, alloyed into capital armor. So dense that thieves are caught by their fuel bills."
+
+[[item]]
+id = 279
+name = "Metallic Hydrogen"
+group = "Raw Materials"
+mass = 3
+volume = 1.2
+price = 540
+description = "Hydrogen crushed to metal in the depths of gas giants. Drives plasma injectors. Stable until it isn't, and priced to match."
+
+[[item]]
+id = 280
+name = "Tenebrite"
+group = "Ore"
+mass = 6
+volume = 3.3
+price = 760
+description = "A light-drinking ore from the dark belts of lawless space, woven into stealth plating. Miners count the crew before and after."
+
+[[item]]
+id = 281
+name = "Saintglass"
+group = "Ore"
+mass = 3
+volume = 1.7
+price = 190
+description = "Natural glass from lava and desert worlds, ground into lenses. Every pane has a face in it, if you are tired enough."
+
+[[item]]
+id = 282
+name = "Marrowgold"
+group = "Ore"
+mass = 5
+volume = 2.8
+price = 430
+description = "Gold that grew. It branches like a lung through the bedrock of living worlds, and carries current without loss."
+
+[[item]]
+id = 283
+name = "Ossuine"
+group = "Ore"
+mass = 4
+volume = 2.2
+price = 130
+description = "Pale ceramic ore from shattered worlds and old belts, fired into armor. Chemically it is bone. The Conclave says the volume rules out bodies."
+
+[[item]]
+id = 284
+name = "Abyssal Wax"
+group = "Raw Materials"
+mass = 2
+volume = 1.2
+price = 150
+description = "Raised from the floors of ocean and hycean worlds. Makes seals, polymers and candles. It burns lower when someone in the room is lying."
+
+[[item]]
+id = 285
+name = "Censer Resin"
+group = "Raw Materials"
+mass = 2
+volume = 1.2
+price = 160
+description = "Amber sap from living and toxic worlds, used in life-support filters. Smells of a home you haven't been to."
+
+[[item]]
+id = 286
+name = "Gallowstone"
+group = "Ore"
+mass = 7
+volume = 3.9
+price = 25
+description = "Common gray rock from rocky belts, used for foundations and cheap armor. The first thing cut on any new claim, and the last thing owed on it."
+
+[[item]]
+id = 287
+name = "Duskiron"
+group = "Ore"
+mass = 6
+volume = 3.3
+price = 35
+description = "Dark iron from the cold outer belts. Iron that never saw a sunrise. It takes an edge and keeps it."
+
+[[item]]
+id = 288
+name = "Sapstone"
+group = "Ore"
+mass = 3
+volume = 1.7
+price = 170
+description = "A porous mineral from toxic worlds that holds charge like a battery. It grows back in the seam if you leave a little."
+
+[[item]]
+id = 289
+name = "Cinderspar"
+group = "Ore"
+mass = 4
+volume = 2.2
+price = 180
+description = "Heat-soaked crystal from lava worlds, used in heat sinks and plasma weapons. Still warm after a century in the hold."
+
+[[item]]
+id = 290
+name = "Mournsilver"
+group = "Ore"
+mass = 5
+volume = 2.8
+price = 240
+description = "Dark silver from icy moons, prized for sensors and shield wards. It tarnishes the day before a death. Nobody sells it in hospitals."
+
+[[item]]
+id = 291
+name = "Ichorite"
+group = "Ore"
+mass = 4
+volume = 2.2
+price = 520
+description = "A living mineral from living worlds, rendered into self-sealing gel. Cut it and it seeps. Leave it and it closes."
+
+[[item]]
+id = 292
+name = "Nightglass"
+group = "Ore"
+mass = 3
+volume = 1.7
+price = 480
+description = "Black glass from shattered worlds, ground into beam optics and stealth lenses. Light goes in and is not seen again."
+
+[[item]]
+id = 293
+name = "Starmarrow"
+group = "Raw Materials"
+mass = 20
+volume = 1.0
+price = 1500
+description = "Matter from the heart of a dead star, held in a magnetic flask. Feeds capital reactors. A thimble outweighs a freighter."
+
+[[item]]
+id = 294
+name = "Miasmite"
+group = "Gases"
+mass = 1
+volume = 2
+price = 22
+description = "Corrosive gas from toxic clouds and from lava and toxic worlds. Makes propellant and munitions. Every shell fired in anger began as someone's bad air."
+
+[[item]]
+id = 295
+name = "Blackwater"
+group = "Raw Materials"
+mass = 3
+volume = 2.0
+price = 140
+description = "Coolant drawn from the deep trenches of ocean worlds, below where the light stops. It does not freeze."
+
+[[item]]
+id = 296
+name = "Glowing Aether"
+group = "Raw Materials"
+mass = 1
+volume = 1.1
+price = 380
+description = "Luminous gas from pulsar jets, sealed in signal lamps and lasers. It glows brighter as the tank empties."
+
+[[item]]
+id = 297
+name = "Wraithmist"
+group = "Raw Materials"
+mass = 1
+volume = 1.1
+price = 540
+description = "Sensor-blind vapor from deep nebulae, spun into cloaks and decoys. Collectors work in pairs, tied together."
+
+[[item]]
+id = 298
+name = "Palefire"
+group = "Raw Materials"
+mass = 2
+volume = 1.1
+price = 650
+description = "Plasma skimmed from hot Jupiters for burners and plasma weapons. Burns white and gives no warmth."
+
+[[item]]
+id = 299
+name = "Gravemoss"
+group = "Raw Materials"
+mass = 1
+volume = 1.2
+price = 45
+description = "Gray moss scraped from old wrecks. Cleans air and heals burns. It only takes root where a crew has died."
+
+[[item]]
+id = 300
+name = "Weepvine"
+group = "Raw Materials"
+mass = 1
+volume = 1.1
+price = 260
+description = "Vine from living worlds, boiled down for painkillers. The sap brings sleep without dreams, which is the point."
+
+[[item]]
+id = 301
+name = "Hollow Amber"
+group = "Raw Materials"
+mass = 2
+volume = 1.1
+price = 880
+description = "Fossil resin from shattered worlds that once held life, cut into memory cores. There is always something inside, and it is always curled up."
+
+[[item]]
+id = 302
+name = "Gravewrought Steel"
+group = "Refined Materials"
+mass = 8
+volume = 3.0
+price = 300
+description = "Duskiron and Gallowstone quenched in the dark, by smiths who won't say why. The heart of heavy armor."
+
+[[item]]
+id = 303
+name = "Sintered Weave"
+group = "Refined Materials"
+mass = 3
+volume = 1.4
+price = 1200
+description = "Saintglass fibers fused with Mournsilver, used in shield emitters. Frays before the shield does, and that is the warning."
+
+# The next free item id: 304
