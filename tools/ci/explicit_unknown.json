@@ -8,7 +8,7 @@
     "script/Core/Structures/Class.lua": 1,
     "script/Core/Structures/List.lua": 1,
     "script/Core/Structures/Map.lua": 4,
-    "script/Init.lua": 2,
+    "script/Init.lua": 1,
     "script/Shared/Content/WeaponGenerator.lua": 2,
     "script/States/App/Meridian.lua": 1,
     "script/States/App/Meridian/HarvestingAndTools.lua": 1,
