@@ -14,9 +14,11 @@
 
 ---@class (exact) ProceduralCatalog
 ---@field _records table<string, ProceduralCatalogRecord> by canonical key: each a generator's own record, with `ref` and `canonicalKey` set
+---@field _weapons table<string, WeaponDefinition> by canonical key: weapon records registered via registerWeapon
 ---@field _order string[] the keys, in the order they were registered
 local ProceduralCatalog = {
     _records = {},
+    _weapons = {},
     _order = {},
 }
 
@@ -51,6 +53,15 @@ function ProceduralCatalog:register(identity, record)
     return record
 end
 
+---@param identity ProceduralContentIdentity
+---@param weapon WeaponDefinition
+---@return WeaponDefinition
+function ProceduralCatalog:registerWeapon(identity, weapon)
+    local registered = self:register(identity, weapon)
+    self._weapons[identity.canonicalKey] = registered
+    return registered
+end
+
 ---@param ref ProceduralContentRef|string
 ---@return WeaponDefinition|ProceduralCatalogRecord|nil
 function ProceduralCatalog:resolve(ref)
@@ -59,6 +70,16 @@ function ProceduralCatalog:resolve(ref)
         return nil
     end
     return self._records[key]
+end
+
+---@param ref ProceduralContentRef|string
+---@return WeaponDefinition|nil
+function ProceduralCatalog:resolveWeapon(ref)
+    local key = type(ref) == "table" and ref.canonicalKey or ref
+    if type(key) ~= "string" then
+        return nil
+    end
+    return self._weapons[key]
 end
 
 ---@param ref ProceduralContentRef|string
