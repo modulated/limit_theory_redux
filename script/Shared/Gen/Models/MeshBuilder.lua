@@ -161,7 +161,7 @@
 ---@field shipTrim fun(texSet?: string|nil, materialType?: MaterialType|nil, dims?: { length: number, beam: number, height?: number }|nil): MaterialInstance
 ---@field emissiveMaterial fun(r: number, g: number, b: number, intensity?: number|nil, materialType?: MaterialType|nil): MaterialInstance
 ---@field beaconMaterial fun(r: number, g: number, b: number): MaterialInstance
----@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance }[], opts: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
+---@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance }[], opts?: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
 local MeshBuilder = {}
 MeshBuilder.__index = MeshBuilder
 
