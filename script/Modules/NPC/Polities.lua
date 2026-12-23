@@ -114,6 +114,10 @@ local Polities = {
     sharesCache = {},
     ---@type table<integer, table<integer, string>> cached sharesLine(systemId, n) strings
     sharesLineCache = {},
+    ---@type integer shareVersion that heldCountCache was built for
+    heldCountVersion = -1,
+    ---@type table<string, integer> cached per-polity held system counts
+    heldCountCache = {},
 }
 
 --- Valid bilateral diplomacy stances between polities.
@@ -210,6 +214,8 @@ function Polities:reset()
     self.sharesCacheVersion = self.shareVersion
     self.sharesCache = {}
     self.sharesLineCache = {}
+    self.heldCountVersion = self.shareVersion
+    self.heldCountCache = {}
 end
 
 --- Jumps from `from` to every system.
@@ -258,6 +264,7 @@ function Polities:add(kind, fields)
     }
     self.list[#self.list + 1] = polity
     self.byId[polity.id] = polity
+    self.shareVersion = self.shareVersion + 1
     return polity
 end
 
@@ -2251,11 +2258,19 @@ end
 ---@param polityId string
 ---@return integer systems held
 function Polities:heldBy(polityId)
-    local n = 0
-    for _, h in pairs(self.hold) do
-        if h.owner == polityId then n = n + 1 end
+    if self.heldCountVersion ~= self.shareVersion then
+        ---@type table<string, integer>
+        local counts = {}
+        for _, h in pairs(self.hold) do
+            local owner = h.owner
+            if owner then
+                counts[owner] = (counts[owner] or 0) + 1
+            end
+        end
+        self.heldCountCache = counts
+        self.heldCountVersion = self.shareVersion
     end
-    return n
+    return self.heldCountCache[polityId] or 0
 end
 
 --- A line about who holds a system, e.g. "Held: the Thalarion Concord (72%)".
