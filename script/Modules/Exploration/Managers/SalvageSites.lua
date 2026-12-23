@@ -15,6 +15,7 @@ local Comms = require("Modules.NPC.Comms")
 local DebrisImpact = require("Shared.Helpers.DebrisImpact")
 local Copy = require("Shared.Copy")
 local Units = require("Shared.Units")
+local ShipNames = require("Shared.Generation.ShipNames")
 
 --- Salvage Sites: hidden points of interest (ship wrecks, derelict vessels,
 --- abandoned stations) scattered across each star system.
@@ -192,19 +193,6 @@ local NAME_POOLS = {
     station  = { prefixes = STATION_PREFIXES,  nouns = STATION_NOUNS,  numbered = true },
     capital  = { prefixes = CAPITAL_PREFIXES,  nouns = CAPITAL_NOUNS,  numbered = false },
 }
-local CALLSIGNS = {
-    "Harrow", "Vesper", "Aethel", "Sable", "Kestrel", "Orpheus",
-    "Cinder", "Talon", "Merrow", "Vigil", "Halcyon", "Bramble",
-    "Solstice", "Warden", "Nadir", "Caldera", "Dusk", "Osprey",
-    "Albatross", "Anvil", "Arbiter", "Ardent", "Aurora", "Bastion",
-    "Beacon", "Borealis", "Calyx", "Cassia", "Corsair", "Covenant",
-    "Daybreak", "Dirge", "Ember", "Equinox", "Fathom", "Fidelity",
-    "Galleon", "Gossamer", "Hearth", "Heron", "Ibis", "Jubilee",
-    "Lantern", "Larkspur", "Lodestar", "Magnolia", "Marrow", "Marigold",
-    "Nocturne", "Oriole", "Paragon", "Pilgrim", "Quarry", "Requiem",
-    "Reverie", "Salvo", "Sentinel", "Sparrow", "Tempest", "Thistle",
-    "Tidewater", "Umbra", "Valiant", "Wayfarer", "Whitecap", "Zenith",
-}
 
 local cacheModelCache = nil
 
@@ -272,7 +260,7 @@ local function getCacheModel()
     return cacheModelCache
 end
 
----@param wreckStyle string
+---@param wreckStyle SalvageWreckStyle
 ---@param seed GameSeed
 ---@return MeshWithMaterial[] meshes { mesh, material } each
 local function buildHulkMesh(wreckStyle, seed)
@@ -286,6 +274,20 @@ local function buildHulkMesh(wreckStyle, seed)
     mesh:scale(2.2, 0.8, 1.2)
     local mat = Materials.Metal and Materials.Metal:instance() or Materials.DebugColor:instance()
     return { { mesh = mesh, material = mat } }
+end
+
+--- What a lost ship leaves: its own hull broken up, at the size it was.
+---@param ship Entity|nil
+---@param seed GameSeed
+---@param scale number the wreck's scale if the ship has no body to take it from
+---@return MeshWithMaterial[] meshes
+---@return number scale
+local function wreckOf(ship, seed, scale)
+    local parts = ship and ship._baseRenderMeshes
+    if not (ship and parts) then return buildHulkMesh("ship_wreck", seed), scale end
+    local cmp = ship:get(PhysicsComponents.RigidBody)
+    local body = cmp and cmp:getRigidBody()
+    return require("Shared.Gen.Models.HullWreck").of(parts, seed), body and body:getScale() or scale
 end
 
 ---@param name string
@@ -372,12 +374,26 @@ local function pickArchetype(rng, hostility)
     return eligible[1].key, eligible[1].cfg
 end
 
+--- The hull names already on a system's sites.
+---@param sites SalvageSite[]
+---@return table<string, boolean>
+local function hullNamesIn(sites)
+    ---@type table<string, boolean>
+    local used = {}
+    for _, site in ipairs(sites) do
+        local quoted = site.name:match("'(.+)'$")
+        if quoted then used[quoted:gsub("%-%d+$", "")] = true end
+    end
+    return used
+end
+
 ---@param archCfg SalvageArchetype
 ---@param rng RNG
 ---@param index integer
+---@param used table<string, boolean> hull names taken in this system
 ---@return string
-local function generateSiteName(archCfg, rng, index)
-    local callsign = CALLSIGNS[rng:getInt(1, #CALLSIGNS)]
+local function generateSiteName(archCfg, rng, index, used)
+    local callsign = ShipNames.hull(rng, used)
     local pool = NAME_POOLS[archCfg.namePool] or NAME_POOLS.wreck
     local pre = pool.prefixes[rng:getInt(1, #pool.prefixes)]
     local noun = pool.nouns[rng:getInt(1, #pool.nouns)]
@@ -640,7 +656,7 @@ function SalvageSites:buildSite(game, rng, baseSeed, i, key, saved, gen, hostili
         archetype = archetype,
         archetypeLabel = battle and "Battle wreckage" or archCfg.label,
         tier = archCfg.tier,
-        name = generateSiteName(archCfg, rng, i),
+        name = generateSiteName(archCfg, rng, i, hullNamesIn(self.sites)),
         gen = gen,
         clearedAt = saved and saved.clearedAt or nil,
         battle = battle ~= nil or nil,
@@ -1153,7 +1169,9 @@ function SalvageSites:spawnShipWreck(game, pos, record, rng)
 
     local shipLabel = (record and (record.label or record.role)) or "Ship"
     local seed = (self.currentSystemId or 1) * 10007 + self.wreckSeq * 313 + math.floor((game.simTime or 0) * 10)
-    local meshes = buildHulkMesh("ship_wreck", seed)
+    ---@type MeshWithMaterial[]
+    local meshes
+    meshes, scale = wreckOf(record and record.entity, seed, scale)
     local wreckPos = { x = pos.x, y = pos.y, z = pos.z }
     local entity, body = createStaticEntity(
         "SalvageHulk",
@@ -1231,9 +1249,8 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops)
     self.wreckSeq = (self.wreckSeq or 0) + 1
 
     local seed = (self.currentSystemId or 1) * 13337 + self.wreckSeq * 419 + math.floor((game.simTime or 0) * 10)
-    local meshes = buildHulkMesh("ship_wreck", seed)
+    local meshes, scale = wreckOf(game.playerShip, seed, 0.042)
     local wreckPos = { x = pos.x, y = pos.y, z = pos.z }
-    local scale = 0.042
     local entity, body = createStaticEntity(
         "SalvageHulk", seed, wreckPos, scale, meshes, nil, nil, nil, true)
     local inWorld = false
@@ -1242,14 +1259,15 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops)
         inWorld = true
     end
 
-    local labelName = string.format("Your Wreck (%s)", shipName or "Ship")
+    -- (what lists it adds " Wreck" to the label: "Your Imp Wreck")
+    local labelName = "Your " .. (shipName or "Ship")
     ---@type SalvageSite
     local site = {
         transient = true,
         archetype = "wreck",
         archetypeLabel = labelName,
         tier = 2,
-        name = labelName,
+        name = labelName .. " Wreck",
         hulks = {},
         caches = {},
     }

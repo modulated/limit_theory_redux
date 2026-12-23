@@ -69,6 +69,8 @@ EdgeStyle.color = {
     glass       = Color(0.03, 0.04, 0.055, 0.62), -- a frosted panel's tint (EdgeStyle.frost)
     scrim       = Color(0.01, 0.015, 0.025, 0.70),
     ink         = Color(0.016, 0.024, 0.04, 1.00), -- dark text on teal fills
+    hullEdge    = Color(0.40, 0.55, 0.55, 1.00), -- a ship drawn as an outline
+    leader      = Color(0.27, 0.30, 0.33, 1.00), -- the line from a mount to its slot
     pressFill   = PRESS_FILL,
     pressEdge   = PRESS_EDGE,
     none        = Color(0, 0, 0, 0),
@@ -122,23 +124,38 @@ local function resolveDesignPx(size)
     return math.max(EdgeStyle.MIN_DESIGN_PX, base)
 end
 
+---@param scale number|nil
+---@return number|nil
+local function resolveScale(scale)
+    if scale ~= nil then
+        return scale
+    end
+    if activeScale ~= nil then
+        return activeScale
+    end
+    if Gui and Gui.containerScale then
+        local cs = Gui:containerScale()
+        if cs and cs > 0 then
+            return cs
+        end
+    end
+    if Window and GameState and GameState.ui then
+        return EdgeStyle.hudScale()
+    end
+    return nil
+end
+
 --- Resolve a design pixel size (or semantic role name from `EdgeStyle.type`)
 --- while enforcing the 12px design floor and the 11px effective on-screen
 --- pixel floor for `scale` (defaults to the active scale set by
---- `EdgeStyle.withScale`, or `EdgeStyle.hudScale()`).
+--- `EdgeStyle.withScale`, the active `Gui:containerScale()`, or
+--- `EdgeStyle.hudScale()`).
 ---@param size number|string
 ---@param scale number|nil
 ---@return number
 function EdgeStyle.effectiveSize(size, scale)
     local base = resolveDesignPx(size)
-    local s = scale
-    if s == nil then
-        if activeScale ~= nil then
-            s = activeScale
-        elseif Window and GameState and GameState.ui then
-            s = EdgeStyle.hudScale()
-        end
-    end
+    local s = resolveScale(scale)
     if s and s > 0 and base * s < EdgeStyle.MIN_EFFECTIVE_PX then
         return math.ceil(EdgeStyle.MIN_EFFECTIVE_PX / s)
     end
@@ -172,17 +189,12 @@ end
 
 --- Ratio by which minimum-size text is boosted above its design size at
 --- `scale` (1.0 whenever `MIN_DESIGN_PX * scale >= MIN_EFFECTIVE_PX`).
+--- Defaults to the active scale set by `EdgeStyle.withScale`, the active
+--- `Gui:containerScale()`, or `EdgeStyle.hudScale()`.
 ---@param scale number|nil
 ---@return number
 function EdgeStyle.textBoost(scale)
-    local s = scale
-    if s == nil then
-        if activeScale ~= nil then
-            s = activeScale
-        elseif Window and GameState and GameState.ui then
-            s = EdgeStyle.hudScale()
-        end
-    end
+    local s = resolveScale(scale)
     if not s or s <= 0 then return 1 end
     local floorDesign = EdgeStyle.MIN_EFFECTIVE_PX / s
     if floorDesign <= EdgeStyle.MIN_DESIGN_PX then return 1 end
@@ -656,6 +668,8 @@ function EdgeStyle.keycap(key)
     Gui:endContainer()
 end
 
+EdgeStyle.SCROLLBAR_GUTTER = 16
+
 ---@class (exact) EdgeScrollPaneOpts
 ---@field width number|nil fixed width (default: stretch horizontally)
 ---@field paddingX number|nil inner horizontal padding (default 0)
@@ -663,18 +677,25 @@ end
 ---@field spacing number|nil vertical spacing between children (default 0)
 ---@field wheelStep number|nil pixels per mouse wheel notch (default 40)
 ---@field barWidth number|nil scrollbar visual width in design pixels (default 4)
+---@field scrollbarGutter number|nil right-side gutter reserved when overflowing in design pixels (default 16)
 ---@field over boolean|nil whether wheel scrolling is active (default: FocusType.Scroll on the pane)
 ---@field reset boolean|nil when true, reset scroll position to top
 ---@field resetKey string|nil when changed since last frame for `id`, reset scroll position to top
 
 ---@type table<string, string>
 local scrollResetKeys = {}
+---@type table<string, boolean>
+local scrollOverflow = {}
 
 --- A fixed-height scrollable vertical pane with mouse-wheel scrolling and a
 --- draggable right-edge scrollbar (matching WindowsPanel's ScrollBar pattern).
+--- When content overflows, reserves a right-side gutter (`scrollbarGutter`,
+--- default 16 design px) so content stays clear of the scrollbar track and drag
+--- strip, and passes the available inner width to `content(contentWidth)` when
+--- `opts.width` is set.
 ---@param id string unique scrollbar id
 ---@param height number fixed height in design pixels
----@param content fun() renders the pane's children
+---@param content fun(contentWidth: number|nil) renders the pane's children
 ---@param opts EdgeScrollPaneOpts|nil
 ---@return number needY measured content height in screen pixels
 ---@return number paneScale container scale factor
@@ -685,6 +706,22 @@ function EdgeStyle.scrollPane(id, height, content, opts)
     local spacing = opts and opts.spacing or 0
     local wheelStep = opts and opts.wheelStep or 40
     local barWidth = opts and opts.barWidth or 4
+    local scrollbarGutter = opts and opts.scrollbarGutter or EdgeStyle.SCROLLBAR_GUTTER
+
+    local shouldReset = (opts and opts.reset) and true or false
+    if opts and opts.resetKey ~= nil then
+        if scrollResetKeys[id] ~= opts.resetKey then
+            scrollResetKeys[id] = opts.resetKey
+            shouldReset = true
+        end
+    end
+    if shouldReset then
+        scrollOverflow[id] = false
+    end
+
+    local overflowing = scrollOverflow[id] == true
+    local rightPad = overflowing and math.max(paddingX, scrollbarGutter) or paddingX
+    local contentWidth = width and math.max(0, width - paddingX - rightPad) or nil
 
     Gui:beginStackContainer()
     if width then
@@ -708,21 +745,17 @@ function EdgeStyle.scrollPane(id, height, content, opts)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Stretch)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setClipping(true)
-    if paddingX ~= 0 or paddingY ~= 0 then Gui:setPadding(paddingX, paddingY) end
+    if paddingX ~= 0 or rightPad ~= 0 or paddingY ~= 0 then
+        Gui:setPaddingEx(paddingX, paddingY, rightPad, paddingY)
+    end
     if spacing ~= 0 then Gui:setSpacing(spacing) end
-    content()
+    content(contentWidth)
     local size, need = Gui:containerSize(), Gui:containerMinSize()
     local maxOffset = math.max(0, need.y - size.y)
+    scrollOverflow[id] = maxOffset > 0
     local offset = Gui:updateContainerOffset(Vec2f(0, maxOffset)).y
     Gui:endContainer()
 
-    local shouldReset = (opts and opts.reset) and true or false
-    if opts and opts.resetKey ~= nil then
-        if scrollResetKeys[id] ~= opts.resetKey then
-            scrollResetKeys[id] = opts.resetKey
-            shouldReset = true
-        end
-    end
     if shouldReset then
         Gui:updateElementOffset(Vec2f(0, 1e6))
         offset = 0

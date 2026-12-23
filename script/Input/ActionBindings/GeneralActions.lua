@@ -12,7 +12,7 @@ local GeneralActions = {
 
     ---@type ActionBinding
     CycleMapMode = ActionBinding({
-        label = "Open / switch map (2D, 3D, galaxy)", group = "Map",
+        label = "Open / switch map (system, galaxy)", group = "Map",
         keyboard = { Control.Single(Button.KeyboardM) },
     }),
 
@@ -25,7 +25,7 @@ local GeneralActions = {
     ---@type ActionBinding
     OrbitTarget = ActionBinding({
         label = "Orbit target at optimal range (again to stop)", group = "Flight",
-        keyboard = { Control.Single(Button.KeyboardO) },
+        keyboard = { Control.Single(Button.KeyboardV) },
     }),
 
     ---@type ActionBinding

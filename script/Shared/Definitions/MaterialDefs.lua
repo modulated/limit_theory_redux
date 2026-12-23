@@ -54,7 +54,7 @@ MaterialType {
     shader   = { "wvp_asteroid", "material/asteroid" },
     state    = { blend = BlendMode.Disabled },
     textures = {
-        texDiffuse = { tex = Cache.Texture('rock') },
+        texDiffuse = { tex = Cache.Texture('rock', false, true) },
     },
     -- drawUser[0]: xyz = mineral albedo tint, w = roughness
     -- drawUser[1]: xyz = non-uniform local shape scale, w = fracture crevice glow
@@ -191,7 +191,12 @@ MaterialType {
     name   = "PlanetAir",
     timedPass = "Atmosphere",
     shader = { "wvp", "material/planetair" },
-    state  = { blend = BlendMode.Alpha },
+    state  = {
+        blend      = BlendMode.Alpha,
+        cull       = CullFace.Front,
+        depthTest  = true,
+        depthWrite = false,
+    },
     defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0), sunLight = 3.2, airDensity = 1.0, haze = 1.0, airSteps = 12 },
 }
 
@@ -262,9 +267,6 @@ MaterialType {
     name     = "Star",
     shader   = { "wvp", "material/star" },
     state    = { blend = BlendMode.Disabled },
-    textures = {
-        sunTex = { tex = Cache.Texture('surface/2k_sun') },
-    },
     -- drawUser[0].x: time, [0].y: starTemp, [1].xyz: starTint
     ---@param entity Entity
     ---@param user DrawUserBuffer

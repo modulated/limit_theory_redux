@@ -5,7 +5,7 @@
 --- into the world as the turrets are, and sized by each nozzle. A hull
 --- without them gets an estimate: nozzles at its stern, more for bigger
 --- hulls (by its Targetable size class), one for a small ship up to four
---- for a capital, side by side across it. Each nozzle draws, additively:
+--- for a capital, side by side across it. Each nozzle draws:
 ---   * a glow at the nozzle (the projectile's pulse head shader), and
 ---   * the jet (effect/thrusterplume_draw): a white-hot core going over to
 ---     the engine's colour, narrowing to its tip, flickering, with shock
@@ -498,8 +498,9 @@ local function writeWorld(m, p, eye)
     m[12], m[13], m[14], m[15] = p.x - eye.x, p.y - eye.y, p.z - eye.z, 1
 end
 
+-- (premultiplied: the jet adds its light and hides what is behind it, by how dense it is)
 ---@type PipelineState
-local PLUME_PIPELINE = { blend = BlendMode.Additive, cull = CullFace.Front, depthTest = false, depthWrite = false }
+local PLUME_PIPELINE = { blend = BlendMode.PreMultAlpha, cull = CullFace.Front, depthTest = false, depthWrite = false }
 
 ---@class (exact) EnginePlume
 ---@field x number
@@ -595,7 +596,7 @@ local function drawHeads(pass, shader, mesh, plumes, eye)
 end
 
 -- Drawn in the Alpha pass after its meshes (`drawLast`: after translucent rings and atmospheres,
--- which neither test nor write depth), using the Additive pipeline so plumes always paint cleanly
+-- which neither test nor write depth), so plumes always paint cleanly
 -- over rings and atmospheres (#719). Drawn before them, a ring behind the ship covered its plume.
 function EnginePlumeSystem:ensureRenderEntity()
     if self.renderEntity and self.renderEntity:isValid() then return end

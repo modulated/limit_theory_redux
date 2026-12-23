@@ -1,9 +1,10 @@
 local Generator = require('Shared.Generation.Generator')
 local ColorLUT = require('Shared.Generation.ColorLUT')
+local NebulaStats = require('Shared.Generation.NebulaStats')
 
 local PROBE_RES = 32
 
----@class NebulaIFSParams : ffi.cdata*
+---@class (exact) NebulaIFSParams : ffi.cdata*
 ---@field color Vec3f
 ---@field graded number
 ---@field meanBrightness number
@@ -44,33 +45,34 @@ local function generateNebulaIFS(rng, res, starDir)
 
     ---@param label string
     ---@param size integer
-    ---@param probe TexCube
+    ---@param statsTex Tex2D
+    ---@param mips boolean
     ---@return TexCube
-    local function generate(label, size, probe)
+    local function generate(label, size, statsTex, mips)
         return TexGen.Cube {
             label  = label,
             shader = shader,
             size   = size,
             format = TexFormat.RGBA16F,
             params = p,
-            -- Nearest, like the LUTs always were: uploading a Tex1D's data resets its
-            -- filters (the Linear ones ColorLUT sets before the upload never applied).
             inputs = {
-                { lutR:view(), Samplers.Point },
-                { lutG:view(), Samplers.Point },
-                { lutB:view(), Samplers.Point },
-                { probe:view(), Samplers.LinearClamp },
+                { lutR:view(), Samplers.LinearClamp },
+                { lutG:view(), Samplers.LinearClamp },
+                { lutB:view(), Samplers.LinearClamp },
+                { statsTex:view(), Samplers.Point },
             },
-            mips   = true,
+            mips   = mips,
         }
     end
 
-    -- The raw gas, small, for the grade to measure (nebula_grade.glsl); it
-    -- reads no probe itself
+    -- The raw gas, small, for the grade to measure (gen/nebula_stats); it
+    -- reads no stats itself
+    local statsTex = Tex2D.Create(1, 1, TexFormat.RG32F)
     p.graded = 0
-    local probe = generate('Nebula.IFS.Probe', PROBE_RES, TexCube.Create(1, TexFormat.RGBA16F))
+    local probe = generate('Nebula.IFS.Probe', PROBE_RES, statsTex, false)
+    NebulaStats(probe, Samplers.LinearClamp, 0.0, statsTex)
     p.graded = 1
-    local self = generate('Nebula.IFS', res, probe)
+    local self = generate('Nebula.IFS', res, statsTex, true)
 
     Profiler.End()
     return self
