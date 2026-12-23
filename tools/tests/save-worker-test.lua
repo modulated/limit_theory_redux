@@ -312,6 +312,7 @@ local function buildCampaignSave(iter)
         factionRanks = { federation = 3, guild = 2 },
         contracts = {},
         marketEvents = {},
+        gateRaids = { dark = {} },
         wanted = {},
         priceHistory = priceHistory,
         blueprints = { unlocked = { "steel_plate", "hull_alloy", "pulse_laser" } },

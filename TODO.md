@@ -92,8 +92,6 @@ In order: each step builds on the one before.
    - [ ] **Modules that wait for their system.** Navigator's Cradle with navigators,
          Unbound Familiar and Carrion Drones with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **Fighting over fuel.** Fuel contracts, raids on remnant convoys, sabotage
-         that puts a gate out (Dark: nobody passes) for a short while.
    - [ ] **The Vesperate.** Licensed navigators to lease; a capital jump needs the drive, a
          navigator and a Void Ember, which replaces the Helium-3 Singularity Core. A licensed
          navigator lost with the ship is replaced by insurance after a wait.

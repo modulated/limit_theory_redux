@@ -8,7 +8,7 @@ local Planets = require("Modules.CelestialObjects.Managers.Planets")
 local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 
 -- What the overview calls a gate by how its fuel stands (see Gatefire)
-local GATE_KIND = { guttering = "Gate, guttering", ember = "Gate, embers" }
+local GATE_KIND = { guttering = "Gate, guttering", ember = "Gate, embers", dark = "Gate, out" }
 
 --- What is in the star system, nearest first: the list the overview panel
 --- shows (UI/HmGui/Views/Gameplay/OverviewPanel.lua).

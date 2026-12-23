@@ -592,7 +592,30 @@ Config.game = {
         -- the gate is not bright, and capital ships are refused then
         toll          = { S = 0, M = 100, L = 400, C = 2500 },
         gutteringToll = 2,
-        tick         = 10,
+        -- The most the Vesperate gets into one tank in an hour, and how
+        -- often the live system's gates are seen to, seconds (long enough
+        -- for a whole unit)
+        fillPerHour  = 40,
+        tick         = 100,
+        -- The share of an attacker's border pressure that comes through a
+        -- gate in each state
+        war = { bright = 1, guttering = 0.6, ember = 0.4, dark = 0 },
+        -- A station's fuel contract: what it pays over the price, and the
+        -- most units it asks for
+        contract = { premium = { 1.6, 2.2 }, units = 60 },
+        -- The chance that a hauler with remnant or gatefire is robbed on the
+        -- way, by the hostility of the system it runs for (off-screen)
+        convoyLoss = { 0, 0, 0.04, 0.08, 0.15, 0.25 },
+        -- Raids on gates between systems at war (GateRaids): seconds between
+        -- them, the share of a tank left in a drained one, and how often one
+        -- is put out instead, and for how long
+        raids = {
+            every      = { 2400, 5400 },
+            drainTo    = 0.1,
+            darkChance = 0.3,
+            darkFor    = { 1800, 5400 },
+            relight    = { units = 20, pay = 12000 },
+        },
     },
 
     -- Remnant in the economy (Modules/Economy/Managers/RemnantOps.lua). A

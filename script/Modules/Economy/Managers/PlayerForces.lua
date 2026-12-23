@@ -2,6 +2,7 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Items = require("Shared.Registries.Items")
 local OreData = require("Shared.Data.OreData")
 local LunarOps = require("Modules.Economy.Managers.LunarOps")
+local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 local Copy = require("Shared.Copy")
 
 --- The ships and crew that work for the player:
@@ -676,8 +677,10 @@ function PlayerForces.around(systemId, jumps)
     for _, link in pairs(PlayerForces.galaxy and PlayerForces.galaxy.links or {}) do
         links[link.a] = links[link.a] or {}
         links[link.b] = links[link.b] or {}
-        table.insert(links[link.a], link.b)
-        table.insert(links[link.b], link.a)
+        if Gatefire.linkState(link) ~= "dark" then
+            table.insert(links[link.a], link.b)
+            table.insert(links[link.b], link.a)
+        end
     end
     local out, seen, head = { { id = systemId, jumps = 0 } }, { [systemId] = true }, 1
     while head <= #out do

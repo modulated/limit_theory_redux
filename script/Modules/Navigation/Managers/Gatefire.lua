@@ -11,10 +11,16 @@ local Items = require("Shared.Registries.Items")
 ---              are refused
 ---   ember      nothing left: as guttering, and the Vesperate's own reserve keeps `emberTraffic`
 ---              of the freight moving, and large ships queue (`queue` seconds)
+---   dark       put out by saboteurs (GateRaids): nobody passes, either way
 ---
 --- The tanks are kept in the system's GalaxyEconomy state, and saved with it.
 ---@class (exact) Gatefire
----@field State { Bright: "bright", Guttering: "guttering", Ember: "ember" }
+---@field State { Bright: "bright", Guttering: "guttering", Ember: "ember", Dark: "dark" }
+---@field dark GateDark[] the gates that are out
+---@field putOut fun(a: integer, b: integer, untilTime: number, keepFuel: boolean|nil)
+---@field light fun(a: integer, b: integer)
+---@field needy fun(galaxy: Galaxy|nil, systemId: integer): integer|nil, number
+---@field warWeight fun(from: integer, to: integer): number
 ---@field itemId fun(): integer
 ---@field gatesOf fun(galaxy: Galaxy|nil, systemId: integer): integer[]
 ---@field fuel fun(systemId: integer, destId: integer): number
@@ -31,10 +37,17 @@ local Items = require("Shared.Registries.Items")
 ---@field step fun(galaxy: Galaxy|nil, systemId: integer, hours: number, passages: number, draw: GatefireDraw): number
 ---@field update fun(game: Meridian, dt: number)
 local Gatefire = {
-    State = { Bright = "bright", Guttering = "guttering", Ember = "ember" },
+    State = { Bright = "bright", Guttering = "guttering", Ember = "ember", Dark = "dark" },
+    dark = {},
 }
 
----@alias GatefireState "bright"|"guttering"|"ember"
+---@alias GatefireState "bright"|"guttering"|"ember"|"dark"
+
+--- A gate that is out, both sides of it, and the game time it is lit again.
+---@class (exact) GateDark
+---@field a integer
+---@field b integer
+---@field untilTime number
 
 --- Take up to `units` of gatefire off the system's shelves; returns what
 --- there was.
@@ -102,9 +115,62 @@ end
 ---@param destId integer
 ---@return GatefireState
 function Gatefire.state(systemId, destId)
+    for _, d in ipairs(Gatefire.dark) do
+        if (d.a == systemId and d.b == destId) or (d.a == destId and d.b == systemId) then return "dark" end
+    end
     local held = Gatefire.fuel(systemId, destId)
     if held <= 0 then return "ember" end
     return held < cfg().tank * cfg().guttering and "guttering" or "bright"
+end
+
+--- Put a gate out, both sides of it, and with nothing left in its tanks.
+---@param a integer
+---@param b integer
+---@param untilTime number
+---@param keepFuel boolean|nil leave the tanks as they are (a loaded game)
+function Gatefire.putOut(a, b, untilTime, keepFuel)
+    Gatefire.light(a, b)
+    Gatefire.dark[#Gatefire.dark + 1] = { a = a, b = b, untilTime = untilTime }
+    if keepFuel then return end
+    Gatefire.set(a, b, 0)
+    Gatefire.set(b, a, 0)
+end
+
+--- A gate that was out burns again.
+---@param a integer
+---@param b integer
+function Gatefire.light(a, b)
+    for i = #Gatefire.dark, 1, -1 do
+        local d = Gatefire.dark[i]
+        if (d.a == a and d.b == b) or (d.a == b and d.b == a) then table.remove(Gatefire.dark, i) end
+    end
+end
+
+--- The system's gate shortest of gatefire, if one is low (and not out), and
+--- the units it would take.
+---@param galaxy Galaxy|nil
+---@param systemId integer
+---@return integer|nil destId, number units
+function Gatefire.needy(galaxy, systemId)
+    ---@type integer|nil
+    local best
+    local units = 0
+    for _, destId in ipairs(Gatefire.gatesOf(galaxy, systemId)) do
+        local state = Gatefire.state(systemId, destId)
+        local short = cfg().tank - Gatefire.fuel(systemId, destId)
+        if state ~= "bright" and state ~= "dark" and short > units then best, units = destId, short end
+    end
+    return best, units
+end
+
+--- How much of a polity's weight reaches across a border through its gate:
+--- its capital ships can't follow through a low one, and nobody through one
+--- that is out.
+---@param from integer the attacker's system
+---@param to integer
+---@return number 0..1
+function Gatefire.warWeight(from, to)
+    return cfg().war[Gatefire.state(from, to)] or 1
 end
 
 --- The share of its usual freight a system's gates let through.
@@ -116,7 +182,12 @@ function Gatefire.traffic(galaxy, systemId)
     if #gates == 0 then return 1 end
     local open = 0
     for _, destId in ipairs(gates) do
-        open = open + (Gatefire.state(systemId, destId) == "ember" and cfg().emberTraffic or 1)
+        local state = Gatefire.state(systemId, destId)
+        if state == "ember" then
+            open = open + cfg().emberTraffic
+        elseif state ~= "dark" then
+            open = open + 1
+        end
     end
     return open / #gates
 end
@@ -148,7 +219,9 @@ end
 ---@return number|nil
 function Gatefire.toll(systemId, destId, size)
     local tolls = cfg().toll
-    local bright = Gatefire.state(systemId, destId) == "bright"
+    local state = Gatefire.state(systemId, destId)
+    if state == "dark" then return nil end
+    local bright = state == "bright"
     if size == "C" and not bright then return nil end
     return (tolls[size or "M"] or tolls.M) * (bright and 1 or cfg().gutteringToll)
 end
@@ -196,6 +269,7 @@ end
 ---@return GatefireState
 function Gatefire.linkState(link)
     local a, b = Gatefire.state(link.a, link.b), Gatefire.state(link.b, link.a)
+    if a == "dark" then return "dark" end
     if a == "ember" or b == "ember" then return "ember" end
     return (a == "guttering" or b == "guttering") and "guttering" or "bright"
 end
@@ -231,8 +305,12 @@ function Gatefire.step(galaxy, systemId, hours, passages, draw)
     end
     table.sort(want, function(a, b) return a.short > b.short or (a.short == b.short and a.dest < b.dest) end)
     local bought = 0
+    -- (it takes time to fill a tank, however much is on the shelves; one
+    -- that is out takes none)
+    local most = c.fillPerHour * hours
     for _, gate in ipairs(want) do
-        local got = draw(gate.short)
+        local out = Gatefire.state(systemId, gate.dest) == "dark"
+        local got = out and 0 or draw(math.min(gate.short, most))
         bought = bought + got
         Gatefire.set(systemId, gate.dest, c.tank - gate.short + got)
     end

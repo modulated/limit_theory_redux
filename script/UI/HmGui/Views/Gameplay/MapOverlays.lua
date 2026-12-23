@@ -755,7 +755,7 @@ local function drawGalaxyInfoPanel(state, availH, interactive, rects)
                 pilot and pilot.playerHullClass and pilot:playerHullClass() or nil)
             kvRow("Tolls", tolls > 0 and PlayerWallet.format(tolls) or "None", w)
             if refusedAt and systems[refusedAt] then
-                E.cell("The gate at " .. systems[refusedAt].name .. " refuses capital ships", w, E.font(12), C.gold,
+                E.cell("The gate at " .. systems[refusedAt].name .. " won't take you now", w, E.font(12), C.gold,
                     AlignHorizontal.Left)
             end
         end

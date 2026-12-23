@@ -360,7 +360,20 @@ function NpcSystem:isRemoved(record)
     return NpcLifecycle:isRemoved(record)
 end
 
---- Whether a gate out is too low on gatefire for this ship.
+--- The system's gates that are lit (Gatefire).
+---@return JumpGatePlacement[]
+function NpcSystem:openGates()
+    ---@type JumpGatePlacement[]
+    local out = {}
+    for _, gate in ipairs(self.places.gates) do
+        if not gate.destination or Gatefire.state(self.systemId or 1, gate.destination.id) ~= "dark" then
+            out[#out + 1] = gate
+        end
+    end
+    return out
+end
+
+--- Whether a gate is out, or too low on gatefire for this ship.
 ---@param record NpcRecord
 ---@param gate JumpGatePlacement
 ---@return boolean
@@ -471,6 +484,17 @@ local function contactCargoValue(contact)
     return 0
 end
 
+--- Whether a hauler has remnant or gatefire aboard.
+---@param contact NpcRecord|{ faction: string, entity: Entity, detection?: number, dead?: boolean, manifest?: ItemStack[], cargo?: NpcCargo, plunder?: ItemStack[] }
+---@return boolean
+local function carriesFuel(contact)
+    local Freight = require("Modules.Economy.Managers.Freight")
+    for _, stack in ipairs(contact.manifest or {}) do
+        if Freight.neighboursOnly(stack.id) then return true end
+    end
+    return false
+end
+
 --- The nearest ship within `range` whose faction, or its kind, is in `factions` (in that
 --- order of preference: a ship of an earlier faction wins over a nearer one
 --- of a later), or nil. When `opts.preferCargo` is true, loaded haulers and
@@ -504,6 +528,8 @@ function NpcSystem:findShip(npc, range, factions, opts)
                 local score = d
                 if preferCargo then
                     local worth = contactCargoValue(contact)
+                    -- (the gates' fuel, and what it is made of, before anything)
+                    if worth > 0 and carriesFuel(contact) then d = d * 0.5 end
                     if worth > 0 then
                         -- Loaded ships pull pirate attention strongly (up to 3.5x effective priority)
                         score = d / (1.0 + math.min(2.5, worth / 2500.0))
@@ -1598,7 +1624,9 @@ function NpcSystem:replenishOne()
             if have < desired and not self:oreWantedHere() then spawnAs = "trader" end
         end
         if have < desired then
-            local gate = self.places.gates[self.rng:getInt(1, #self.places.gates)]
+            local gates = self:openGates()
+            if #gates == 0 then return end
+            local gate = gates[self.rng:getInt(1, #gates)]
             -- (a gate down to its embers lets a share of them through)
             if gate.destination and Gatefire.state(gate.destination.id, self.systemId or 1) == "ember"
                 and self.rng:getUniform() >= Config.game.gatefire.emberTraffic then

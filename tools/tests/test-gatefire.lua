@@ -154,12 +154,15 @@ end
 print("3. The Vesperate buys")
 for i, id in ipairs(gates) do Gatefire.set(1, id, i == 1 and 10 or 60) end
 local shelf = 40
-local bought = Gatefire.step(galaxy, 1, 0, 0, function(units)
+local bought = Gatefire.step(galaxy, 1, 1, 0, function(units)
     local got = math.min(shelf, units)
     shelf = shelf - got
     return got
 end)
-check(bought == 40 and Gatefire.fuel(1, gates[1]) == 50, "the emptiest gate is filled first")
+check(bought == 40 and near(Gatefire.fuel(1, gates[1])) == near(50 - cfg.burnPerHour), "the emptiest gate is filled first")
+for _, id in ipairs(gates) do Gatefire.set(1, id, 10) end
+local most = Gatefire.step(galaxy, 1, 0.5, 0, function(units) return units end)
+check(near(most) == near(cfg.fillPerHour * 0.5 * #gates), "and filling a tank takes time, whatever is on the shelves")
 Gatefire.set(1, gates[1], 60)
 Gatefire.step(galaxy, 1, 2, 0, function() return 0 end)
 check(near(Gatefire.fuel(1, gates[1])) == near(60 - 2 * cfg.burnPerHour), "a gate burns whether or not anyone passes")

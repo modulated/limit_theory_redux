@@ -1169,6 +1169,11 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameGatefire
 ---@field burnPerHour number
 ---@field emberTraffic number
+---@field contract { premium: number[], units: integer }
+---@field convoyLoss number[]
+---@field fillPerHour number
+---@field raids { every: number[], drainTo: number, darkChance: number, darkFor: number[], relight: { units: integer, pay: number } }
+---@field war table<string, number>
 ---@field guttering number
 ---@field gutteringToll number
 ---@field perPassage table<string, number>

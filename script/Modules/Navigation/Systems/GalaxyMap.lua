@@ -77,6 +77,9 @@ local GalaxyMap = {}
 
 local PICK_RADIUS = 18 -- pixels
 
+-- What the map writes beside a link whose gate is not bright (Gatefire)
+local LOW_GATE = { guttering = "Guttering", ember = "Embers", dark = "Out" }
+
 local COLORS = {
     background = Color(0.016, 0.024, 0.04, 1.0),
     grid       = Color(0.25, 0.72, 0.82, 0.055),
@@ -750,10 +753,17 @@ function GalaxyMap:draw(state, x, y, sx, sy)
         if fire == "bright" then
             DrawEx.Line(ax, ay, bx, by, color)
         else
-            -- A gate low on fuel: the line breaks up, and says so
-            brokenLine(ax, ay, bx, by, color, fire == "ember" and 3 or 9)
+            -- A gate low on fuel: the line breaks up, and says so. One that
+            -- is out has no line but at its two ends
+            if fire == "dark" then
+                local dx, dy = (bx - ax) * 0.2, (by - ay) * 0.2
+                DrawEx.Line(ax, ay, ax + dx, ay + dy, color)
+                DrawEx.Line(bx, by, bx - dx, by - dy, color)
+            else
+                brokenLine(ax, ay, bx, by, color, fire == "ember" and 3 or 9)
+            end
             MapLabels.add(labels, {
-                text = fire == "ember" and "Embers" or "Guttering", x = (ax + bx) / 2, y = (ay + by) / 2,
+                text = LOW_GATE[fire] or "Guttering", x = (ax + bx) / 2, y = (ay + by) / 2,
                 anchor = 4, size = EdgeStyle.MIN_DESIGN_PX, priority = 30,
                 color = { 1.0, 0.78, 0.40, 0.9 },
             })

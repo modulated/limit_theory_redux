@@ -77,12 +77,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 35
+SaveGame.SCHEMA = 36
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "gateRaids", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -332,6 +332,7 @@ end
 ---@field factionRanks FactionRanksSave
 ---@field contracts ContractBoardSave
 ---@field marketEvents { events: { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[], nextId: integer, timer: number|nil, now: number|nil, liveSystem: integer|nil, lastSystemAt: table<integer, number>|nil, lastKindAt: table<string, number>|nil }
+---@field gateRaids GateRaidsSave
 ---@field wanted { heat: { system: integer, heat: number }[] }
 ---@field priceHistory { series: table<string, { id: integer, at: number, values: number[] }[]> }
 ---@field blueprints { owned: table<string, { runs: integer }>, copies: table<string, integer> }
@@ -418,6 +419,7 @@ function SaveGame.capture(game)
         factionRanks = require("Modules.NPC.FactionRanks"):snapshot(),
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
+        gateRaids = require("Modules.Navigation.Managers.GateRaids").snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
         blueprints = require("Modules.Economy.Managers.PlayerBlueprints"):save(),
@@ -517,6 +519,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     -- Market events and the price history
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
+    require("Modules.Navigation.Managers.GateRaids").restore(state.gateRaids)
     require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)
     require("Modules.Exploration.Managers.SalvageSites"):restore(state.salvageSites)
     require("Modules.Exploration.Managers.SalvageSites"):restoreBattles(state.salvageBattles)

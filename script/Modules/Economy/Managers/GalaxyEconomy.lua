@@ -117,7 +117,7 @@ end
 
 local function newStats()
     return { mined = 0, imported = 0, fromNeighbours = 0, exported = 0, toNeighbours = 0, moved = 0,
-             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0, gatefire = 0 }
+             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0, gatefire = 0, robbed = 0 }
 end
 
 --- A new game: nothing kept.
@@ -793,6 +793,20 @@ local function roomFor(ledger, id)
     return target * Config.game.freight.exportAbove - (ledger.stock[id] or 0)
 end
 
+--- Whether raiders got a load of remnant or gatefire on its way to a
+--- station: the only freight worth it to them everywhere.
+---@param ledger GalaxyLedger the station it was for
+---@param id integer
+---@param units number
+---@return boolean
+local function robbed(ledger, id, units)
+    if not require("Modules.Economy.Managers.Freight").neighboursOnly(id) then return false end
+    local chance = Config.game.gatefire.convoyLoss[ledger.hostility or 1] or 0
+    if chance <= 0 or roll(ledger) >= chance then return false end
+    GalaxyEconomy.stats.robbed = GalaxyEconomy.stats.robbed + units * priceOf(id)
+    return true
+end
+
 --- An import run (Freight.importRun, on ledgers): what the system does not
 --- make, for the station shortest of it, out of the neighbours' spare
 --- first, then from beyond.
@@ -840,7 +854,7 @@ local function importRun(ledgers, neighbours, made)
             end
         end
         GalaxyEconomy.stats.imported = GalaxyEconomy.stats.imported + order.units * priceOf(order.id)
-        put(best, order.id, order.units)
+        if not robbed(best, order.id, order.units) then put(best, order.id, order.units) end
     end
 end
 
@@ -888,7 +902,7 @@ local function exportRun(ledgers, neighbours)
             if room >= 1 then
                 ---@type number
                 local units = room < left and room or left
-                put(there, order.id, units)
+                if not robbed(there, order.id, units) then put(there, order.id, units) end
                 left = left - units
                 GalaxyEconomy.stats.toNeighbours = GalaxyEconomy.stats.toNeighbours + units * priceOf(order.id)
             end
@@ -1165,8 +1179,11 @@ local function neighboursOf(galaxy)
     for _, link in pairs(galaxy and galaxy.links or {}) do
         out[link.a] = out[link.a] or {}
         out[link.b] = out[link.b] or {}
-        table.insert(out[link.a], link.b)
-        table.insert(out[link.b], link.a)
+        -- (nothing goes through a gate that is out)
+        if Gatefire.linkState(link) ~= "dark" then
+            table.insert(out[link.a], link.b)
+            table.insert(out[link.b], link.a)
+        end
     end
     return out
 end

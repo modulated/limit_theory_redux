@@ -355,7 +355,9 @@ function Meridian:spoolGate(gate)
         -- (a course would ask again every step)
         if (self.simTime or 0) >= (self.gateRefusedUntil or 0) then
             self.gateRefusedUntil = (self.simTime or 0) + 12
-            self:notify("The gate is too low on gatefire for a capital ship. Bring it fuel, or take another way.",
+            self:notify(Gatefire.state(self.currentSystemId or 1, gate.destination.id) == "dark"
+                and "The gate is out. Light it with gatefire, wait for the Vesperate, or take another way."
+                or "The gate is too low on gatefire for a capital ship. Bring it fuel, or take another way.",
                 { 1.0, 0.45, 0.35 })
         end
         return

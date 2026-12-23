@@ -33,7 +33,8 @@ return function(MeridianClass, D)
 
     --- What a gate's prompt says of its fire: nothing while it is bright.
     ---@type table<string, string>
-    local GATE_STATE = { guttering = "  ·  Gate guttering", ember = "  ·  Gate down to embers" }
+    local GATE_STATE = { guttering = "  ·  Gate guttering", ember = "  ·  Gate down to embers",
+        dark = "  ·  Gate out" }
 
 --- Docked at a realm's or clan's dock: the faction gear it owes the player,
 --- into the hangar here. One notice for all of it, unless `quiet` (the
@@ -90,7 +91,7 @@ function Meridian:updatePlayerVisibility()
 end
 
 ---@class (exact) MeridianInteraction
----@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast), "anomaly" or "closeRift"
+---@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast), "anomaly", "relight" (a gate that is out) or "closeRift"
 ---@field hold boolean|nil F is held to do it (`Config.ui.general.holdToConfirm`), not tapped
 ---@field key string the key that does it
 ---@field label string what it does
@@ -139,7 +140,17 @@ function Meridian:interaction()
             enabled = slow and not spool,
         }
         if toll and toll > 0 then it.sub = it.sub .. "  ·  Toll " .. PlayerWallet.format(toll) end
-        if not toll and not spool then
+        local GateRaids = require("Modules.Navigation.Managers.GateRaids")
+        local relit = GateRaids.relitIn(self, gate)
+        if relit and not spool then
+            local relight = Config.game.gatefire.raids.relight
+            local ready = PlayerCargo:get():count(Gatefire.itemId()) >= relight.units
+            it.kind, it.hold, it.enabled = ready and "relight" or "refused", ready or nil, ready
+            it.label = ready and ("Hold to light the gate to " .. dest.name) or ("The gate to " .. dest.name .. " is out")
+            it.sub = string.format("The Vesperate lights it in about %d min", math.max(1, math.ceil(relit / 60)))
+            it.sub2 = string.format("%d Gatefire lights it now: pays %s", relight.units, PlayerWallet.format(relight.pay))
+            it.sub2Color = { 1.0, 0.75, 0.35 }
+        elseif not toll and not spool then
             it.kind, it.hold, it.enabled = "refused", nil, false
             it.label = "Jump to " .. dest.name
             it.sub2, it.sub2Color = "Too low on gatefire for a capital ship", { 1.0, 0.45, 0.35 }
@@ -200,6 +211,8 @@ function Meridian:interact()
         self:notify("Too fast for the gate: drop out of warp speed and slow down.", { 1.0, 0.75, 0.35 })
     elseif it.kind == "anomaly" and it.anomaly then
         require("Modules.Exploration.Managers.UnstableAnomalies"):enter(self, it.anomaly)
+    elseif it.kind == "relight" and it.gate then
+        require("Modules.Navigation.Managers.GateRaids").relightWith(self, it.gate)
     elseif it.kind == "closeRift" then
         self:toggleHarrow(nil, true)
     elseif it.kind == "dock" and it.dock then
