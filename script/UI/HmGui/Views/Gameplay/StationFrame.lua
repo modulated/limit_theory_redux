@@ -291,7 +291,7 @@ StationFrame.label = kicker
 local UNITS = {
     cr = true, u = true, t = true, kg = true, ["m³"] = true, km = true, m = true,
     s = true, min = true, h = true, d = true, days = true, ["/h"] = true, ["/min"] = true,
-    ["u/h"] = true, ["cr/u"] = true, ["cr/h"] = true, x = true, jumps = true,
+    ["u/h"] = true, ["cr/u"] = true, ["cr/h"] = true, x = true, jump = true, jumps = true,
 }
 
 --- A figure and its unit ("9,500 cr", "+12.5k cr", "40 u", "1.2M m³"):
@@ -665,7 +665,19 @@ function StationFrame.button(label, opts)
     Gui:beginStackContainer()
     if opts.width then Gui:setFixedWidth(px(opts.width)) end
     Gui:setFixedHeight(px(opts.height or 34))
-    Gui:setPadding(px(opts.pad or 14), 0)
+    ---@type number
+    local pad
+    if opts.pad ~= nil then
+        pad = math.max(0, opts.pad)
+        if opts.width then
+            pad = math.min(pad, math.max(0, math.floor((opts.width - 1) / 2)))
+        end
+    elseif opts.width then
+        pad = math.min(14, math.max(0, math.floor(opts.width / 8)))
+    else
+        pad = 14
+    end
+    Gui:setPadding(px(pad), 0)
     local hover = enabled and Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered()
     -- Pressed: it lights up, and pulses brighter as it is clicked
     local glow = enabled and Motion.press("sf.button|" .. label, hover and not opts.hold) or 0
@@ -1946,7 +1958,7 @@ function StationFrame.activeShip(width, height, opts)
     ---@param max number|nil
     ---@return string
     local function pct(cur, max)
-        if not max or max <= 0 then return "-" end
+        if not max or max <= 0 then return "—" end
         return string.format("%d%%", math.floor(100 * cur / max + 0.5))
     end
     local fitted = 0
@@ -1957,9 +1969,9 @@ function StationFrame.activeShip(width, height, opts)
     local tileW = math.floor((width - 40 - 24) / 3)
     Gui:beginHorizontalContainer()
     Gui:setSpacing(px(12))
-    StationFrame.tile(tileW, "HULL", health and pct(health:getCurrentHealth(), health:getMaxHealth()) or "-",
+    StationFrame.tile(tileW, "HULL", health and pct(health:getCurrentHealth(), health:getMaxHealth()) or "—",
         health and health:getCurrentHealth() < health:getMaxHealth() and C.WARN or C.TEXT)
-    StationFrame.tile(tileW, "SHIELDS", defense and pct(defense:getCurrentShield(), defense:getMaxShield()) or "-")
+    StationFrame.tile(tileW, "SHIELDS", defense and pct(defense:getCurrentShield(), defense:getMaxShield()) or "—")
     StationFrame.tile(tileW, "FITTED", tostring(fitted))
     Gui:endContainer()
     Gui:endContainer()
@@ -2118,7 +2130,7 @@ local function header(args)
         txt(" / " .. grouped(capacity) .. " m³", F.BODY_SEMI, 18, C.DIM)
     end)
     figure("Ship", function()
-        txt(ship and ship.name or "-", F.BODY_SEMI, 18, C.TEXT)
+        txt(ship and ship.name or "—", F.BODY_SEMI, 18, C.TEXT)
     end)
     if args.onSetHome then
         local homeLabel = args.isHome and "HOME STATION" or "SET HOME"
