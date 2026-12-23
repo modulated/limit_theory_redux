@@ -122,8 +122,8 @@ end
 --- One slot, a dial like the guns' (WeaponsPanel.drawSlot): what is in it as
 --- a picture, and round it the cycle or the cooldown filling clockwise. While
 --- it runs the ring is thick and an arc goes round it; recharging, the
---- picture dims behind the seconds left. Its key is on its top left (a gun's
---- group is on its bottom right). Returns whether the cursor is over it.
+--- picture dims behind the seconds left. Its key is on its top left, as a
+--- gun's is. Returns whether the cursor is over it.
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
