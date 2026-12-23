@@ -2934,4 +2934,112 @@ volume = 300
 price = 215000
 description = "A furnace that is never allowed to go out, by contract."
 
-# The next free item id: 335
+[[item]]
+id = 335
+name = "Deathless Bulkhead"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 24500
+description = "The ship lives. Read the fitting notes about the crew."
+
+[[item]]
+id = 336
+name = "Crowsight Array"
+group = "Module"
+mass = 40
+volume = 50
+price = 6800
+description = "Follow the crows and you'll never starve."
+
+[[item]]
+id = 337
+name = "Warpscent Tracker"
+group = "Module"
+mass = 40
+volume = 50
+price = 6200
+description = "Fear leaves a stronger trail."
+
+[[item]]
+id = 338
+name = "Falseface Beacon"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 16500
+description = "The names come from the lost list. No one has complained."
+
+[[item]]
+id = 339
+name = "Silence Engine"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 47000
+description = "Both sides go in. The patient one comes out."
+
+[[item]]
+id = 340
+name = "Conjoined Fate"
+group = "Module"
+mass = 90
+volume = 112.5
+price = 10400
+description = "A promise between two ships."
+
+[[item]]
+id = 341
+name = "Dread Standard"
+group = "Module"
+mass = 260
+volume = 325
+price = 96000
+description = "Fly it only if you've earned it. They will check."
+
+[[item]]
+id = 342
+name = "Censer Array"
+group = "Module"
+mass = 40
+volume = 50
+price = 5600
+description = "Licensed as a religious fitting, so customs can't remove it."
+
+[[item]]
+id = 343
+name = "Vesper Bell"
+group = "Module"
+mass = 40
+volume = 50
+price = 5900
+description = "If something rings back, leave."
+
+[[item]]
+id = 344
+name = "Black Ledger"
+group = "Module"
+mass = 40
+volume = 50
+price = 7800
+description = "Imre-Dask denies selling it. The denial includes a price."
+
+[[item]]
+id = 345
+name = "Hushbox"
+group = "Module"
+mass = 40
+volume = 50
+price = 8200
+description = "Pirates use it so no patrol comes. Miners use it so they can sleep."
+
+[[item]]
+id = 346
+name = "Dead Man's Covenant"
+group = "Module"
+mass = 40
+volume = 50
+price = 6400
+description = "Signed in triplicate. The third copy is for the wreck."
+
+# The next free item id: 347

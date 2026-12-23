@@ -940,7 +940,8 @@ Config.game = {
         -- Finite per-hideout, per-item contraband stock cap and restock interval (seconds per unit)
         contrabandStock = { cap = 20, restockEvery = 600 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
-        fittings       = { "Shadow Hold", "Enhanced Shadow Hold", "Reliquary Hold" },
+        fittings       = { "Shadow Hold", "Enhanced Shadow Hold", "Reliquary Hold", "Falseface Beacon",
+            "Black Ledger", "Hushbox" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
         -- (analysed) within `analyseRange` gives itself away if it is the

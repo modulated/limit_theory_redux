@@ -24,6 +24,7 @@ local HullSizeClass = require("Shared.Helpers.HullSizeClass")
 local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
 local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierHelper")
 local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
+local Deception = require("Modules.Constructs.Systems.Deception")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 local NpcLifecycleState = NpcLifecycle.State
 
@@ -124,6 +125,11 @@ local SIZE_CLASS_LOUDNESS = { small = 0.3, medium = 0.5, large = 0.7, capital = 
 ---@field isGuard boolean|nil
 ---@field lurkSpot { x: number, y: number, z: number }|nil
 ---@field _interdictedUntil? number
+---@field silencedUntil? number sim time a Silence Engine stops halving its sensors
+---@field namedUntil? number sim time until which the player's map names it however far off (Deception)
+---@field tethered? boolean tied to the player by a Conjoined Fate
+---@field wake? boolean a Warpscent Tracker is on its wake
+---@field dreaded? boolean it has faced a Dread Standard already
 ---@field playerUnit? { kind?: string, [string]: unknown }
 ---@field holdPosition boolean|nil a player's wingman told to hold
 ---@field killedByPlayer boolean|nil
@@ -199,6 +205,7 @@ local SIZE_CLASS_LOUDNESS = { small = 0.3, medium = 0.5, large = 0.7, capital = 
 ---@field rng RNG
 ---@field player NpcPlayerContact|nil
 ---@field playerHidden boolean
+---@field playerMasked boolean a Falseface Beacon runs: no pilot picks the player out
 ---@field playerDetection number
 ---@field spawnCount integer
 ---@field mining MiningField
@@ -226,6 +233,7 @@ local NpcSystem = Class("NpcSystem", function(self, game)
     self.player = nil
     self.playerHidden = false   -- docked: not a contact at all
     self.playerDetection = 1    -- cloaked: seen only this fraction as far
+    self.playerMasked = false
     self.spawnCount = 0
     self.mining = MiningField()
     self.byEntity = {} -- entity -> record
@@ -249,7 +257,9 @@ end
 --- only `detection` times as far (cloaked).
 ---@param hidden boolean
 ---@param detection number
-function NpcSystem:setPlayerVisibility(hidden, detection)
+---@param masked boolean seen, but taken for someone else
+function NpcSystem:setPlayerVisibility(hidden, detection, masked)
+    self.playerMasked = masked
     self.playerHidden = hidden
     self.playerDetection = detection
 end
@@ -367,7 +377,7 @@ function NpcSystem:contacts()
     for _, record in ipairs(self.records) do
         if self:isActive(record) then list[#list + 1] = record end
     end
-    if self.player and not self.playerHidden and self:isAlive(self.player.entity) then
+    if self.player and not self.playerHidden and not self.playerMasked and self:isAlive(self.player.entity) then
         self.player.detection = self.playerDetection
         list[#list + 1] = self.player
     end
@@ -462,7 +472,7 @@ function NpcSystem:findShip(npc, range, factions, opts)
     -- Sensors (Legacy Elements/Components/Sensor): a better rating sees
     -- further; a cloaked contact is seen only a fraction as far
     local rec = npc --[[@as NpcRecord]]
-    local sensor = rec.pilot and rec.pilot.stats.sensor or 1
+    local sensor = (rec.pilot and rec.pilot.stats.sensor or 1) * Deception.silencedScale(rec)
     local origin = (rec.body and rec.body:getPos()) or self:positionOf(npc.entity)
     if not origin then return nil end
     if not self.contactList then self:indexContacts() end
@@ -526,7 +536,7 @@ function NpcSystem:broadcastDistress(victim, attacker)
     victim._lastDistress = now
 
     local pos = self:positionOf(attacker) or (victim.body and victim.body:getPos())
-    if not pos then return end
+    if not pos or Deception.hushed(self.game, pos) then return end
     local isPirateVictim = Factions.isPirate(victim.faction)
     ---@type { rec: NpcRecord, dist: number }[]
     local responders = {}
@@ -584,6 +594,18 @@ end
 ---@param npc NpcRecord
 ---@return boolean
 function NpcSystem:isFighting(npc) return stackHas(npc, "isAttack") end
+
+--- Whether a pilot is out to shoot this very ship.
+---@param npc NpcRecord
+---@param entity Entity
+---@return boolean
+function NpcSystem:isAttacking(npc, entity)
+    for _, action in ipairs(npc.pilot.actions) do
+        if action.isAttack and action.target == entity then return true end
+    end
+    return false
+end
+
 ---@param npc NpcRecord
 ---@return boolean
 function NpcSystem:isFleeing(npc) return stackHas(npc, "isFlee") end
@@ -840,11 +862,12 @@ function NpcSystem:canSee(npc, entity)
     if record then return not self:isDocked(record) end -- inside a station
     if not self.player or entity ~= self.player.entity then return true end
     if self.playerHidden then return false end
-    if self.playerDetection >= 1 then return true end
+    local silenced = Deception.silencedScale(npc)
+    if self.playerDetection >= 1 and silenced >= 1 then return true end
     local pos = self:positionOf(entity)
     if not pos then return false end
     local stats = npc.pilot.stats
-    local reach = (stats.detectRange or 6) * (stats.sensor or 1) * self.playerDetection * 1.5
+    local reach = (stats.detectRange or 6) * (stats.sensor or 1) * silenced * self.playerDetection * 1.5
     return self:distance(npc, pos) <= reach
 end
 

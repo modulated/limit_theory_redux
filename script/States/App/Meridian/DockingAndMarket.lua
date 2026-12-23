@@ -79,7 +79,9 @@ function Meridian:updatePlayerVisibility()
     local well = 1 - Config.game.gravityWells.masking * GravityWellSystem.depth
     -- Just arrived and holding still: nothing sees the ship yet (arrival grace)
     local unseen = self.docked ~= nil or self.arrivalGrace ~= nil
-    self.npcs:setPlayerVisibility(unseen, (cloaked and Config.game.cloak.detection or 1) * well)
+    local Deception = require("Modules.Constructs.Systems.Deception")
+    self.npcs:setPlayerVisibility(unseen, (cloaked and Config.game.cloak.detection or 1) * well
+        * Deception.signature(self), Deception.masked(self))
 end
 
 ---@class (exact) MeridianInteraction
@@ -291,6 +293,7 @@ function Meridian:completeDockPlayer(dock)
     if defense then defense:setCurrentShield(defense:getMaxShield()) end
 
     self.docked = dock
+    require("Modules.Constructs.Systems.Deception").rearm(self)
     require("Modules.NPC.Renown"):resetStreak()
     -- What was picked up out there stays out there: the loot cards close
     require("UI.HmGui.Views.Gameplay.AckAlertsPanel").clear()

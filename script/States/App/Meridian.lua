@@ -271,6 +271,7 @@
 ---@field dock StationDock|nil where the pilot comes back (`settleDeath`)
 ---@field hullReplaced boolean|nil the lost hull was insured: a new one of it waits there
 ---@field newHull string|nil the hull that waits there
+---@field sentHome integer|nil units a Dead Man's Covenant sent to storage there (nil: none signed)
 ---@field wreckItems integer|nil number of recoverable item stacks left in player wreck
 ---@field system string|nil the star system it was lost in
 ---@field hull string|nil the hull that was lost
@@ -1665,6 +1666,7 @@ function Meridian:onStateSim(data)
     if not self.playerDead then
         AbilitySystem:update(self.playerShip, dt)
         require("Modules.Constructs.Systems.ModuleTraits").update(self.playerShip, dt)
+        require("Modules.Constructs.Systems.Deception").update(self, dt)
     elseif self.playerShip then
         AbilitySystem:clearShip(self.playerShip)
     end

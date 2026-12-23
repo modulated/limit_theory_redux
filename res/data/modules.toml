@@ -37,7 +37,9 @@
 #                  fleetAura, and those that do more than raise a figure
 #                  (Modules/Constructs/Systems/ModuleTraits.lua): hullThrust,
 #                  wellThrust, exposedArmor, learnedResist, thorns, mournveil,
-#                  salvageHull, killShield, warhorn, shieldLoan, vow
+#                  salvageHull, killShield, warhorn, shieldLoan, vow;
+#                  (Modules/Constructs/Systems/Deception.lua): lastStand,
+#                  crowsight, warpscent, dread, ledger, hush, covenant
 #   blackMarket    true for a fitting only the pirate hideouts' fences sell,
 #                  made by no recipe (Config.game.hideouts.fittings)
 #   line, rank     faction gear: the gear line (Config.game.factionGear.lines)
@@ -1895,4 +1897,122 @@ description = "Burns ore from the hold to repair the hull and fill the capacitor
 effects = { scale = { cargoMass = 1.2, thrust = 0.92 } }
 ability = { key = "foundryHeart", cooldown = 30, magnitude = 0.18 }
 
-# The next free module id: 188
+[[module]]
+id = 188
+name = "Deathless Bulkhead"
+item = "Deathless Bulkhead"
+slot = "module"
+class = "M"
+description = "Survives one killing blow and warps the ship clear. Then it needs a station to set it again."
+prize = true
+effects = { add = { lastStand = 1 }, scale = { maxShield = 0.92, turn = 0.94 } }
+
+[[module]]
+id = 189
+name = "Crowsight Array"
+item = "Crowsight Array"
+slot = "module"
+class = "S"
+description = "Shows every wreck in the system, and every ship that is fighting."
+effects = { add = { crowsight = 1 }, scale = { maxShield = 0.95 } }
+
+[[module]]
+id = 190
+name = "Warpscent Tracker"
+item = "Warpscent Tracker"
+slot = "module"
+class = "S"
+description = "Follows the locked ship's wake through warp and marks where it comes out."
+effects = { add = { warpscent = 1 }, scale = { turn = 0.96 } }
+
+[[module]]
+id = 191
+name = "Falseface Beacon"
+item = "Falseface Beacon"
+slot = "module"
+class = "M"
+description = "Broadcasts another ship's name. No one attacks you or scans your hold until you fire."
+blackMarket = true
+effects = { scale = { shieldRegen = 0.93 } }
+ability = { key = "falseFace", cooldown = 150, duration = 60 }
+
+[[module]]
+id = 192
+name = "Silence Engine"
+item = "Silence Engine"
+slot = "auxiliary"
+class = "M"
+description = "Halves sensor range for every ship within 60 km, this one too."
+effects = { scale = { signatureAccuracy = 1.15, thrust = 0.95 } }
+ability = { key = "silence", cooldown = 90, duration = 10 }
+
+[[module]]
+id = 193
+name = "Conjoined Fate"
+item = "Conjoined Fate"
+slot = "module"
+class = "M"
+description = "Ties the locked ship to this one. Neither can warp away."
+effects = { scale = { thrust = 0.95 } }
+ability = { key = "conjoinedFate", cooldown = 60, duration = 20 }
+
+[[module]]
+id = 194
+name = "Dread Standard"
+item = "Dread Standard"
+slot = "auxiliary"
+class = "L"
+description = "Weaker enemies may break and run once they are hurt."
+prize = true
+effects = { add = { dread = 1 }, scale = { weaponDamage = 1.05, turn = 0.94 } }
+
+[[module]]
+id = 195
+name = "Censer Array"
+item = "Censer Array"
+slot = "module"
+class = "S"
+description = "Burns Censer Resin to blur the ship's signature."
+effects = { scale = { shieldRegen = 0.96 } }
+ability = { key = "censer", cooldown = 60, duration = 45, magnitude = 0.55 }
+
+[[module]]
+id = 196
+name = "Vesper Bell"
+item = "Vesper Bell"
+slot = "module"
+class = "S"
+description = "One loud pulse that reveals every ship within 300 km, and you."
+effects = { scale = { signatureRange = 1.08 } }
+ability = { key = "vesperBell", cooldown = 60, magnitude = 60 }
+
+[[module]]
+id = 197
+name = "Black Ledger"
+item = "Black Ledger"
+slot = "module"
+class = "S"
+description = "Shows what the locked ship's cargo and bounty are worth, without a scan."
+blackMarket = true
+effects = { add = { ledger = 1 }, scale = { maxShield = 0.96 } }
+
+[[module]]
+id = 198
+name = "Hushbox"
+item = "Hushbox"
+slot = "module"
+class = "S"
+description = "Stops distress calls within 60 km, true or false."
+blackMarket = true
+effects = { add = { hush = 1 }, scale = { scanRange = 0.94 } }
+
+[[module]]
+id = 199
+name = "Dead Man's Covenant"
+item = "Dead Man's Covenant"
+slot = "module"
+class = "S"
+description = "If the ship is lost, half its cargo reaches your storage. The rest is scuttled."
+effects = { add = { covenant = 0.5 }, scale = { cargoMass = 0.97 } }
+
+# The next free module id: 200

@@ -262,6 +262,7 @@ function Meridian:resetGalaxy()
     self.surveyedRocks = {}
     -- The ship a new game starts in: empty slots but for what it comes with
     AbilitySystem:reset()
+    require("Modules.Constructs.Systems.Deception").reset()
     PlayerFleet:reset(start.hull or Config.game.fitting.startingHull)
     for _, name in ipairs(start.modules or Config.game.fitting.startingModules) do
         local def = Fittings:getByName(name)

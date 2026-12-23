@@ -108,6 +108,14 @@ FittingDefinition.Stat = {
     Warhorn = "warhorn",               -- add: tracking allies nearby gain for a while after a kill
     ShieldLoan = "shieldLoan",         -- add: above 0, escorts nearby draw on this ship's shield
     Vow = "vow",                       -- add: above 0, only the largest gun fires
+    -- What it does to who sees whom, and to a ship's last moments (Modules/Constructs/Systems/Deception.lua)
+    LastStand = "lastStand",           -- add: above 0, survives one killing blow between stations
+    Crowsight = "crowsight",           -- add: above 0, wrecks and ships that are fighting show system-wide
+    Warpscent = "warpscent",           -- add: above 0, follows a locked ship through warp
+    Dread = "dread",                   -- add: above 0, weaker enemies may run once hurt
+    Ledger = "ledger",                 -- add: above 0, reads the locked ship's cargo worth and bounty
+    Hush = "hush",                     -- add: above 0, no distress call nearby gets out
+    Covenant = "covenant",             -- add: share of the cargo sent home when the ship is lost
     FleetAura = "fleetAura",           -- add: passive combat bonus aura for nearby player fleet (0..0.5)
 }
 
@@ -226,6 +234,7 @@ FittingDefinition.STATS = {
     { key = "salvageHull",       label = "Hull per Salvage",        percent = true },
     { key = "killShield",        label = "Shield per Kill",         percent = true },
     { key = "warhorn",           label = "Allied Tracking on Kill", percent = true },
+    { key = "covenant",          label = "Cargo Saved on Loss",     percent = true },
 }
 
 --- Active abilities: their name, and what one use does from its magnitude
@@ -390,6 +399,46 @@ FittingDefinition.ABILITIES = {
             return string.format("burns ore for %d%% of hull and a full capacitor", math.floor((a.magnitude or 0) * 100 + 0.5))
         end,
     },
+    falseFace = {
+        name = "Falseface Beacon",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("passes for another ship for %gs, or until you fire", a.duration or 0)
+        end,
+    },
+    silence = {
+        name = "Silence Engine",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("halves every sensor within 60 km for %gs, yours too", a.duration or 0)
+        end,
+    },
+    conjoinedFate = {
+        name = "Conjoined Fate",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("neither you nor the target can warp for %gs", a.duration or 0)
+        end,
+    },
+    censer = {
+        name = "Censer Array",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("burns 1 Censer Resin: seen from %d%% less far for %gs", math.floor((a.magnitude or 0) * 100 + 0.5), a.duration or 0)
+        end,
+    },
+    vesperBell = {
+        name = "Vesper Bell",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("names every ship within 300 km for %gs, and is heard by them", a.magnitude or 0)
+        end,
+    },
     onboardRefine = {
         name = "Onboard Refinery",
         ---@param a { magnitude?: number, duration?: number }
@@ -422,7 +471,8 @@ end
 
 --- Stats that are on or off (`FittingDefinition.Stat`)
 ---@type table<string, boolean>
-local SWITCHES = { mournveil = true, shieldLoan = true, vow = true }
+local SWITCHES = { mournveil = true, shieldLoan = true, vow = true, lastStand = true, crowsight = true,
+    warpscent = true, dread = true, ledger = true, hush = true }
 
 --- What this fitting does, one line per attribute, for tooltips and the
 --- refit screen: its stat changes (a scale as a percentage), the ability

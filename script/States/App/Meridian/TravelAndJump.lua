@@ -720,6 +720,14 @@ function Meridian:setPlayerTargetable(targetable)
     if t then t:setEnabled(targetable) end
 end
 
+--- Whether something already hides the player's ship from other ships' guns.
+---@return boolean
+function Meridian:unseen()
+    return self.docked ~= nil or self.playerDead ~= nil or self.arrivalGrace ~= nil
+        or (self.cloak ~= nil and self.cloak.active == true)
+        or require("Modules.Constructs.Systems.Deception").masked(self)
+end
+
 --- The arrival grace runs down; it ends early once the ship moves or fires.
 ---@param dt number
 function Meridian:updateArrivalGrace(dt)
@@ -742,7 +750,7 @@ function Meridian:updateArrivalGrace(dt)
         if jumpFsm(self):is(JumpPhase.Arriving) then
             jumpFsm(self):to(JumpPhase.Idle, "arrival grace ended")
         end
-        self:setPlayerTargetable(not (self.cloak and self.cloak.active))
+        self:setPlayerTargetable(not self:unseen())
         if not self.docked and not self.playerDead then
             self:notify(grace.left <= 0 and "Arrival cover gone: you can be seen."
                 or "On the move: arrival cover gone.", { 0.7, 0.7, 1.0 })
@@ -852,7 +860,9 @@ function Meridian:enterDeath()
     if deathPos then
         ---@type { id: integer, units: integer, name: string }[]
         local drops = {}
-        for _, entry in ipairs(PlayerCargo:list()) do
+        -- (a Dead Man's Covenant has sent its share home and scuttled the rest)
+        dead.sentHome = require("Modules.Constructs.Systems.Deception").sendHome(self, self:respawnDock())
+        for _, entry in ipairs(dead.sentHome and {} or PlayerCargo:list()) do
             local units = math.floor(entry.units or 0)
             if entry.item and units > 0 then
                 drops[#drops + 1] = { id = entry.item.id, units = units, name = entry.item.displayName }

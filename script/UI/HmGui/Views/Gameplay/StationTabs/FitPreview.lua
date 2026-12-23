@@ -87,6 +87,7 @@ FitPreview.FIGURES = {
     { key = "hullThrust",    section = "avionics", label = "Thrust as Hull Fails",    show = percent, points = true, rare = 0 },
     { key = "wellThrust",    section = "avionics", label = "Thrust Near Planets",     show = percent, points = true, rare = 0 },
     { key = "salvageHull",   section = "defense",  label = "Hull per Salvage",        show = percent, points = true, rare = 0 },
+    { key = "covenant",      section = "defense",  label = "Cargo Saved on Loss",     show = percent, points = true, rare = 0 },
     { key = "exposedArmor",  section = "defense",  label = "Armor, Shield Down",      show = decimal, rare = 0 },
     { key = "learnedResist", section = "defense",  label = "Learned Resistance",      show = percent, points = true, rare = 0 },
     { key = "thorns",        section = "defense",  label = "Damage Returned",         show = percent, points = true, rare = 0 },

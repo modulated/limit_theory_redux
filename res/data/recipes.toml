@@ -3670,4 +3670,116 @@ outputs = [
     { item = "Foundry Heart", count = 1 },
 ]
 
-# The next free recipe id: 239
+[[recipe]]
+id = 239
+name = "Crowsight Array"
+class = "Factory"
+duration = 1000
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Optics Matrix", count = 2 },
+    { item = "Nightglass", count = 4 },
+    { item = "Duskiron", count = 10 },
+]
+outputs = [
+    { item = "Crowsight Array", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 240
+name = "Warpscent Tracker"
+class = "Factory"
+duration = 950
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Superconductor Coil", count = 2 },
+    { item = "Wraithmist", count = 4 },
+    { item = "Gravewrought Steel", count = 1 },
+]
+outputs = [
+    { item = "Warpscent Tracker", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 241
+name = "Silence Engine"
+class = "Factory"
+duration = 2900
+inputs = [
+    { item = "Energy Cell", count = 40 },
+    { item = "Nightglass", count = 16 },
+    { item = "Superconductor Coil", count = 10 },
+    { item = "Avionics & Sensor Suite", count = 3 },
+    { item = "Carbon-Titanium Alloy", count = 9 },
+]
+outputs = [
+    { item = "Silence Engine", count = 1 },
+]
+
+[[recipe]]
+id = 242
+name = "Conjoined Fate"
+class = "Factory"
+duration = 1550
+inputs = [
+    { item = "Energy Cell", count = 14 },
+    { item = "Superconductor Coil", count = 4 },
+    { item = "Gravewrought Steel", count = 6 },
+    { item = "Mournsilver", count = 6 },
+]
+outputs = [
+    { item = "Conjoined Fate", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 243
+name = "Censer Array"
+class = "Factory"
+duration = 850
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Censer Resin", count = 10 },
+    { item = "Capacitor Cell", count = 4 },
+    { item = "Marrowgold", count = 2 },
+]
+outputs = [
+    { item = "Censer Array", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 244
+name = "Vesper Bell"
+class = "Factory"
+duration = 900
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Mournsilver", count = 8 },
+    { item = "Optics Matrix", count = 2 },
+    { item = "Gravewrought Steel", count = 2 },
+]
+outputs = [
+    { item = "Vesper Bell", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 245
+name = "Dead Man's Covenant"
+class = "Factory"
+duration = 950
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Capacitor Cell", count = 7 },
+    { item = "Gravewrought Steel", count = 4 },
+    { item = "Gallowstone", count = 24 },
+]
+outputs = [
+    { item = "Dead Man's Covenant", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+# The next free recipe id: 246

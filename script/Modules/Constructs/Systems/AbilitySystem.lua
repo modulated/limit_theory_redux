@@ -775,6 +775,112 @@ HANDLERS.foundryHeart = function(ship, fitting, game)
     return true
 end
 
+--- Every living ship within `reach` of this one.
+---@param game Meridian
+---@param reach number game units
+---@return NpcRecord[]
+local function shipsWithin(game, reach)
+    ---@type NpcRecord[]
+    local near = {}
+    local here = game:shipPosition()
+    if not here or not game.npcs then return near end
+    for _, record in ipairs(game.npcs.records) do
+        if game.npcs:isAlive(record) and record.body and game.npcs:distance(record, here) <= reach then
+            near[#near + 1] = record
+        end
+    end
+    return near
+end
+
+--- Falseface Beacon: the ship passes for another. No use once someone has
+--- already picked it out, and gone the moment its guns fire (Deception).
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.falseFace = function(ship, fitting, game)
+    if not game.npcs then return false, "no one here to fool" end
+    for _, record in ipairs(game.npcs.records) do
+        if game.npcs:isAlive(record) and game.npcs:isAttacking(record, ship) then
+            return false, string.format("%s already knows who you are", record.label)
+        end
+    end
+    game:setPlayerTargetable(false)
+    emitAbilityFeedback(ship, game, string.format("Falseface Beacon: you pass for another ship for %gs, or until you fire",
+        fitting.ability.duration or 0), { 0.75, 0.55, 1.0 })
+    return true
+end
+
+--- Silence Engine: every ship near, this one too, sees half as far.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.silence = function(ship, fitting, game)
+    local Deception = require("Modules.Constructs.Systems.Deception")
+    local lasts = fitting.ability.duration or 8
+    local near = shipsWithin(game, Deception.REACH.silence)
+    for _, record in ipairs(near) do record.silencedUntil = (game.simTime or 0) + lasts end
+    emitAbilityFeedback(ship, game, string.format("Silence Engine: sensors halved for %gs, yours and %d ship%s nearby",
+        lasts, #near, #near == 1 and "" or "s"), { 0.75, 0.55, 1.0 })
+    return true
+end
+
+--- Conjoined Fate: ties the locked target to this ship. Neither can warp.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.conjoinedFate = function(ship, fitting, game)
+    local target = game.target
+    local record = target and game.npcs and game.npcs:recordOf(target)
+    if not record or not game.npcs:isAlive(record) then return false, "lock a ship first" end
+    local here = game:shipPosition()
+    if not here or game.npcs:distance(record, here) > Units.km(60) then return false, "the target is beyond 60 km" end
+    local lasts = fitting.ability.duration or 20
+    record.tethered = true
+    record._interdictedUntil = Engine:getTime() + lasts
+    emitAbilityFeedback(ship, game, string.format("Conjoined Fate: you and %s are tied together for %gs. Neither can warp",
+        record.label, lasts), { 1.0, 0.68, 0.35 })
+    return true
+end
+
+--- Censer Array: burns one Censer Resin to blur the ship's signature.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.censer = function(ship, fitting, game)
+    local resin = require("Shared.Registries.Items"):getByName("Censer Resin")
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    if not resin or not hold or hold:remove(resin.id, 1) < 1 then return false, "needs 1 Censer Resin in the hold" end
+    emitAbilityFeedback(ship, game, string.format("Censer lit: seen from %d%% less far for %gs",
+        math.floor((fitting.ability.magnitude or 0) * 100 + 0.5), fitting.ability.duration or 0), { 0.95, 0.80, 0.40 })
+    return true
+end
+
+--- Vesper Bell: names every ship in reach, hiding or not, and is heard by all
+--- of them. The bell can't be rung from under a cloak.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.vesperBell = function(ship, fitting, game)
+    local here = game:shipPosition()
+    if not here then return false, "Cannot determine ship position." end
+    if game.cloak and game.cloak.active then game:setCloak(false) end
+    local SignalTracker = require("Modules.Sensors.SignalTracker")
+    local near = shipsWithin(game, require("Modules.Constructs.Systems.Deception").REACH.bell)
+    local heard = 0
+    for _, record in ipairs(near) do
+        record.namedUntil = (game.simTime or 0) + (fitting.ability.magnitude or 60)
+        if SignalTracker:alert(game, record, here) then heard = heard + 1 end
+    end
+    emitAbilityFeedback(ship, game, string.format("Vesper Bell: %d ship%s revealed. %d hostile ship%s heard it",
+        #near, #near == 1 and "" or "s", heard, heard == 1 and "" or "s"), { 0.95, 0.80, 0.40 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -801,6 +907,11 @@ local ABILITY_CUES = {
     balefulEye      = "ability_grav_tether",
     overdueClock    = "ability_shield_boost",
     foundryHeart    = "ability_onboard_refine",
+    falseFace       = "ability_cloak_field",
+    silence         = "ability_interdict_pulse",
+    conjoinedFate   = "ability_grav_tether",
+    censer          = "ability_chaff",
+    vesperBell      = "ability_survey_scan",
 }
 
 AbilitySystem.CUES = ABILITY_CUES
@@ -848,6 +959,16 @@ function AbilitySystem:hold(ship, abilityKey, seconds)
     entry.active = math.max(entry.active, seconds)
 end
 
+--- End a running effect early. Its cooldown goes on.
+---@param ship Entity
+---@param abilityKey string
+function AbilitySystem:stop(ship, abilityKey)
+    local entry = self:slot(ship, abilityKey)
+    if entry.active <= 0 then return end
+    entry.active = 0
+    self:expire(ship, abilityKey)
+end
+
 --- Cooldowns tick down, and effects that run for a while end.
 ---@param ship Entity|nil
 ---@param dt number
@@ -875,6 +996,11 @@ end
 ---@param abilityKey string
 function AbilitySystem:expire(ship, abilityKey)
     if ship and ship:isValid() then
+        if abilityKey == "conjoinedFate" and Meridian and Meridian.npcs then
+            for _, record in ipairs(Meridian.npcs.records) do record.tethered = nil end
+        elseif abilityKey == "falseFace" and Meridian then
+            Meridian:setPlayerTargetable(not Meridian:unseen())
+        end
         local flight = ship:get(ConstructComponents.ShipFlightControl)
         if flight then
             if abilityKey == "afterburner" then

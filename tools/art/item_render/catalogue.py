@@ -236,6 +236,18 @@ MODULE_LOOKS = {
     'Famine Heart': ('reactor', dict(core=(1.4, 0.05, 0.35), ring=True)),
     'Hollow Crown': ('coil', dict(wire=(0.9, 0.7, 0.25), flange=(0.25, 0.26, 0.3))),
     'Overdue Clock': ('entangler', dict(a=(2.4, 1.6, 0.4), b=(0.5, 0.9, 1.8))),
+    'Deathless Bulkhead': ('plates', dict(col=(0.16, 0.16, 0.18), accent=(1.9, 0.75, 0.2), hexes=True, n=2)),
+    'Crowsight Array': ('dish', dict(array=True, lamp=(0.9, 0.9, 1.1))),
+    'Warpscent Tracker': ('scoop', dict(glow_col=(1.6, 0.4, 2.6))),
+    'Falseface Beacon': ('computer', dict(lens=False, lamp=(0.3, 2.2, 1.0))),
+    'Silence Engine': ('containment', dict(core=(0.12, 0.16, 0.3), dark=True, swirl=2.0)),
+    'Conjoined Fate': ('entangler', dict(a=(2.4, 0.35, 0.3), b=(2.4, 0.9, 0.3))),
+    'Dread Standard': ('antenna', dict(mk2=True, lamp=(2.6, 0.15, 0.1))),
+    'Censer Array': ('tank', dict(band=(0.72, 0.5, 0.15), body=(0.3, 0.24, 0.16))),
+    'Vesper Bell': ('coil', dict(wire=(0.72, 0.52, 0.2), flange=(0.5, 0.36, 0.14))),
+    'Black Ledger': ('board', dict(pcb=(0.03, 0.03, 0.035), die=(2.2, 1.5, 0.3))),
+    'Hushbox': ('blackbox', dict(col=(0.12, 0.14, 0.2))),
+    'Dead Man\'s Covenant': ('fragment', dict(core=(0.5, 1.8, 1.4))),
     'Foundry Heart': ('reactor', dict(core=(2.8, 1.2, 0.15), cage=(0.3, 0.22, 0.18), ring=True)),
 }
 
