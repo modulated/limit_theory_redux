@@ -137,22 +137,22 @@ end
 ---@return NpcRecord
 local function npcAt(npcs, x, role, faction)
     local ship = env.makeMockShip({ name = role, pos = { x = x, y = 0, z = 0 }, health = 100, shield = 100, team = faction })
+    ---@type table<string, Entity>
     local handle = { entity = ship }
-    ---@cast handle ConstructHandle
+    ---@type table<string, Entity|string>
     local label = { entity = ship, label = role }
-    ---@cast label WorldLabel
     ---@type NpcRecord
     local record = {
         faction = faction,
         role = role,
         toughness = 200,
-        handle = handle,
+        handle = handle --[[@as ConstructHandle]],
         entity = ship,
         body = assert(ship:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
         pilot = NpcComponents.Pilot(role, Config.game.npc.roles[role]),
         cargo = { count = 0, capacity = 20 },
         label = role,
-        labelEntry = label,
+        labelEntry = label --[[@as WorldLabel]],
     }
     npcs.records[#npcs.records + 1] = record
     npcs.byEntity[ship] = record
@@ -298,8 +298,9 @@ do
     local resin = assert(Items:getByName("Censer Resin"))
     PlayerCargo:get():add(resin.id, 9)
     PlayerCargo:get():addHot(resin.id, 3, 500)
-    local dock = { key = "home", label = "Home" }
-    ---@cast dock StationDock
+    ---@type table<string, string>
+    local at = { key = "home", label = "Home" }
+    local dock = at --[[@as StationDock]]
     check(Deception.sendHome(meridian, dock) == 5 and PlayerFactories:hangar("home"):count(resin.id) == 5,
         "half of each stack reaches storage")
     check(PlayerFactories:hangar("home"):hotCount(resin.id, 100) == 3, "stolen goods arrive just as hot")
