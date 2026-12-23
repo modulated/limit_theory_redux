@@ -482,6 +482,7 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameGalaxy : GalaxyGenConfig
 ---@field maxLinkStretch number
 ---@field maxLinksPerSystem integer
+---@field maxLinksSecondRoute integer
 ---@field minSeparation number
 ---@field nearestLinks integer
 ---@field placementTries integer
@@ -1085,6 +1086,7 @@ function _ConfigCredits:formatted() end
 ---@field localRefineryChance number
 ---@field maxLineInputValue integer
 ---@field minProfitRatio number
+---@field noStationLines string[]
 ---@field refineryChance number
 ---@field shiftSeconds integer
 ---@field solarChance number
