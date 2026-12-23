@@ -54,7 +54,7 @@ GalaxyEconomy:reset()
 
 ---@type string[]
 local said = {}
----@type { galaxy: Galaxy, currentSystemId: integer, simTime: number, stations: StationEntity[]|nil, notify: function, logMessage: function }
+---@type { galaxy: Galaxy, currentSystemId: integer, simTime: number, stations: StationEntity[]|nil, notify: fun(self: table, text: string), logMessage: fun(self: table, text: string) }
 local stub = {
     galaxy = galaxy, currentSystemId = 1, simTime = 100,
     notify = function(_, text) said[#said + 1] = tostring(text) end,
@@ -158,14 +158,13 @@ check(needy == b and short == cfg.tank - 5, "a low one does")
 ---@type { key: string, label: string, faction: string, position: Position, radius: number }
 local place = { key = "1:1", label = "Test", faction = "none", position = Position(0, 0, 0), radius = 1 }
 local dock = place --[[@as StationDock]]
-stub.npcs = nil
 local offer = ContractBoard:draw(game, dock, "procure", 1)
 assert(offer)
 check(offer.gateTo == b and offer.itemId == fire and (offer.units or 0) > 0, "and a station's contract is for it: " .. offer.title)
 check(offer.reward >= (offer.units or 0) * 320 * cfg.contract.premium[1] - 50, "paid over the price")
 
 local shelf = 200
----@type { isValid: function, get: function }
+---@type { isValid: (fun(): boolean), get: (fun(): table) }
 local hub = { isValid = function() return true end, get = function() return {
     count = function() return shelf end, getRecipes = function() return {} end, list = function() return {} end,
 } end }

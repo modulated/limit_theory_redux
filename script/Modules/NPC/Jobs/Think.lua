@@ -222,7 +222,7 @@ end
 ---@param docks StationDock[]
 ---@return NpcAction|nil
 local function blockadeRunJob(npc, ctx, docks)
-    local places, rng = ctx.places, ctx.rng
+    local rng = ctx.rng
     local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
     local Attrition = Loaded.get("Modules.Economy.Managers.Attrition")
     local Economy = require("Modules.Economy.Components")
@@ -352,7 +352,7 @@ end
 ---@param exportFirst boolean
 ---@return NpcAction|nil
 local function freightJob(npc, ctx, docks, exportFirst)
-    local places, rng = ctx.places, ctx.rng
+    local rng = ctx.rng
     local exportRun = exportJob(ctx, docks)
     if exportRun and exportFirst then return exportRun end
     local route, label = pickTradeRoute(npc, ctx, docks)
