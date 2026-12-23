@@ -20,7 +20,7 @@ return {
 
 ---@alias RuleKey string|integer
 ---@alias RuleCompositionEntry { id: integer, weight: number }
----@alias RuleValue number|string|boolean|RuleCompositionEntry[]|{ type?: RuleKey, [string]: number|string|boolean|nil }
+---@alias RuleValue number|string|boolean|OreEntry[]|RuleCompositionEntry[]|{ type?: RuleKey, [string]: number|string|boolean|nil }
 
 ---@class (exact) Rule
 ---@field type GenRule
@@ -29,7 +29,7 @@ return {
 ---@field max? number
 ---@field value? RuleValue
 ---@field values? { value: RuleValue, weight: number }[]
----@field types? table<RuleKey, RuleValue|OreEntry[]|{ min?: number, max?: number, value?: RuleValue, weights?: table<RuleKey, number> }>
+---@field types? table<RuleKey, OreEntry[]|RuleCompositionEntry[]>
 ---@field fn? fun(rng: RNG, rule: Rule, context: GenerationContext): RuleValue|nil
 ---@field parentKey? string for a ByType rule: the context key holding the type to look up (e.g. "beltType")
 ---@field condition? Condition
