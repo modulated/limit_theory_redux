@@ -261,19 +261,46 @@ mod tests {
 
     #[test]
     fn test_worker_new_native() {
-        let mut worker: Worker<String, String> = Worker::new_native("TestWorker", 1, |in_data| {
-            std::thread::sleep(Duration::from_millis(300));
-            in_data
-        });
+        let (started_tx, started_rx) = crossbeam::channel::unbounded();
+        let (release_tx, release_rx) = crossbeam::channel::unbounded();
+
+        let mut worker: Worker<String, String> =
+            Worker::new_native("TestWorker", 1, move |in_data| {
+                let _ = started_tx.send(());
+                let _ = release_rx.recv_timeout(Duration::from_secs(5));
+                in_data
+            });
 
         assert_eq!("TestWorker", worker.name());
 
         let task_id = worker.send("TestData".into()).expect("Cannot send task");
+        started_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("Worker did not start first task");
 
         assert_eq!(1, worker.tasks_in_work(), "Tasks in work");
-        assert_eq!(1, worker.tasks_waiting(), "Tasks waiting");
-        assert_eq!(0, worker.tasks_in_progress(), "Tasks in progress");
+        assert_eq!(0, worker.tasks_waiting(), "Tasks waiting");
+        assert_eq!(1, worker.tasks_in_progress(), "Tasks in progress");
         assert_eq!(0, worker.tasks_ready(), "Tasks ready");
+
+        let queued_task_id = worker
+            .send("QueuedData".into())
+            .expect("Cannot send queued task");
+
+        assert_eq!(2, worker.tasks_in_work(), "Tasks in work");
+        assert_eq!(1, worker.tasks_waiting(), "Tasks waiting");
+        assert_eq!(1, worker.tasks_in_progress(), "Tasks in progress");
+        assert_eq!(0, worker.tasks_ready(), "Tasks ready");
+
+        release_tx.send(()).expect("Cannot release first task");
+        started_rx
+            .recv_timeout(Duration::from_secs(5))
+            .expect("Worker did not start queued task");
+
+        assert_eq!(2, worker.tasks_in_work(), "Tasks in work");
+        assert_eq!(0, worker.tasks_waiting(), "Tasks waiting");
+        assert_eq!(1, worker.tasks_in_progress(), "Tasks in progress");
+        assert_eq!(1, worker.tasks_ready(), "Tasks ready");
 
         let (result_task_id, result_data) = worker
             .recv_timeout(Duration::from_secs(5))
@@ -282,6 +309,19 @@ mod tests {
 
         assert_eq!(task_id, result_task_id, "Task id is different");
         assert_eq!("TestData", result_data, "Task result data");
+
+        release_tx.send(()).expect("Cannot release queued task");
+
+        let (queued_result_id, queued_result_data) = worker
+            .recv_timeout(Duration::from_secs(5))
+            .expect("Cannot receive queued task result")
+            .expect("Queued task result is not ready");
+
+        assert_eq!(
+            queued_task_id, queued_result_id,
+            "Queued task id is different"
+        );
+        assert_eq!("QueuedData", queued_result_data, "Queued task result data");
 
         assert_eq!(0, worker.tasks_in_work(), "Tasks in work");
         assert_eq!(0, worker.tasks_waiting(), "Tasks waiting");
