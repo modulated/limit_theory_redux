@@ -5,7 +5,7 @@
 ---@param D MeridianDeps
 return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
-    ---@class Meridian
+    ---@class (exact) Meridian
     local Meridian = MeridianClass
     local Repro = require('Shared.Tools.Repro')
     local GameRules = require('Shared.GameRules')
@@ -160,6 +160,9 @@ function Meridian:assignHostility()
             self:alert("CLAIM READY", string.format("Your goodwill now leads in %s. Found a faction to claim it.", name), { 1.0, 0.82, 0.3 })
         end
         FeedbackCue.emit("alert_chime")
+    end
+    Polities.onHostilityChange = function()
+        self:refreshHostilities()
     end
     Polities:generate(self.galaxy, assert(self.seed, "the galaxy is taken on after the game's seed is set") + 11,
         start and start.homeLevel or nil, self.currentSystemId or 1)

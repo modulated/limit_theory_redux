@@ -5,7 +5,7 @@
 ---@param D MeridianDeps
 return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
-    ---@class Meridian
+    ---@class (exact) Meridian
     local Meridian = MeridianClass
     local Sfx = D.Sfx
     local FeedbackCue = D.FeedbackCue
@@ -572,7 +572,7 @@ function Meridian:drawIonTrails(w, h)
     end
 end
 
----@class MeridianMapEntry
+---@class (exact) MeridianMapEntry
 ---@field entity Entity
 ---@field label? string
 ---@field color? number[]
@@ -703,6 +703,23 @@ function Meridian:mapNpcs()
         out[#out + 1] = a --[[@as MeridianMapEntry]]
     end
     return out
+end
+
+--- Refresh and cache the sensor snapshot used by the system map.
+---@return MeridianMapEntry[]
+function Meridian:refreshMapNpcs()
+    local entries = self:mapNpcs()
+    self._cachedMapNpcs = entries
+    return entries
+end
+
+--- The latest cached sensor snapshot for the system map, populated on demand.
+---@return MeridianMapEntry[]
+function Meridian:cachedMapNpcs()
+    if not self._cachedMapNpcs then
+        return self:refreshMapNpcs()
+    end
+    return self._cachedMapNpcs
 end
 
 --- Where the system's undiscovered salvage, zones and anomalies roughly
