@@ -58,6 +58,9 @@ local PALETTES = {
     roc             = { paint = { 0.58, 0.44, 0.26, 0.58 }, glow = { 1.00, 0.82, 0.45 }, trim = { 0.95, 0.75, 0.40 }, hullTex = "01",       trimTex = "03" },
     cyclops         = { paint = { 0.62, 0.26, 0.18, 0.66 }, glow = { 1.00, 0.42, 0.18 }, trim = { 1.00, 0.45, 0.22 }, hullTex = "01",       trimTex = "03" },
     nidhogg         = { paint = { 0.34, 0.30, 0.24, 0.66 }, glow = { 0.85, 0.45, 1.00 }, trim = { 0.80, 0.50, 0.95 }, hullTex = "02_tan",   trimTex = "03" },
+    motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
+    -- (a Husk: whatever it was, long cold)
+    rift            = { paint = { 0.16, 0.17, 0.18, 0.80 }, glow = { 0.30, 0.42, 0.50 }, trim = { 0.22, 0.24, 0.26 }, hullTex = "01",       trimTex = "01" },
     default         = { paint = { 0.48, 0.64, 0.82, 0.45 }, glow = { 0.40, 0.85, 1.00 }, trim = { 0.45, 0.88, 1.00 }, hullTex = "01",       trimTex = "03" },
 }
 
@@ -1389,7 +1392,33 @@ local function refinery(f)
     f:drive(0.46, 0, 1.04, 0.26, "bell")
 end
 
+--- Motes: a drift of cold sparks round nothing at all, each a splinter with
+--- a light in it.
+---@param f ShipModelFrame
+local function motes(f)
+    local golden = math.pi * (3 - math.sqrt(5))
+    local count = 34
+    for i = 0, count - 1 do
+        local y = 1 - 2 * (i + 0.5) / count
+        local ring, a = math.sqrt(1 - y * y), i * golden + f.variant * 6.28
+        local out = 0.30 + 0.70 * ((i * 0.61803 + f.variant) % 1)
+        local at = { math.cos(a) * ring * out * f.b, y * out * f.h, math.sin(a) * ring * out * f.l }
+        local size = f.b * (0.010 + 0.014 * ((i * 0.7548) % 1))
+        -- (each points its own way)
+        ---@param mesh MeshBuilder
+        ---@param r number
+        ---@param long number
+        local function splinter(mesh, r, long)
+            mesh:addPrism(at, long, { radiusA = r, radiusB = r * 0.04, sides = 5, ao = 1,
+                yaw = i * golden * 1.7, pitch = i * 1.13 })
+        end
+        splinter(f.glow, size, size * 13)
+        if i % 4 == 0 then splinter(f.hull, size * 1.7, size * 8) end
+    end
+end
+
 local builders = {
+    motes = motes,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
     compact = naval, medium = naval, large = naval, capital = naval,
@@ -1617,6 +1646,7 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "nidhogg" then
         return { length = 6.8, beam = 3.4, height = 2.10 }
     end
+    if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     return { length = 5.0, beam = 2.2, height = 1.3 }
 end
 

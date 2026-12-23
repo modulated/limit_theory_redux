@@ -525,3 +525,36 @@ turnRate = 0.25
 fleeFrom = ["pirate"]
 fleeRange = 3.5
 cargo = 40
+
+# What comes out of rifts (Modules/NPC/RiftEntities.lua)
+[npc.roles.motes]
+faction = "rift"
+label = "Motes"
+archetype = "motes"
+scale = 0.03
+sizeClass = "small"
+maxHealth = 320
+maxShield = 0
+shieldRegen = 0
+maxSpeed = 1.1
+accel = 0.6
+turnRate = 3
+detectRange = 60
+sensor = 1
+
+[npc.roles.husk]
+faction = "rift"
+label = "Husk"
+gunship = true
+archetype = "medium"
+scale = 0.03
+sizeClass = "medium"
+maxHealth = 1500
+maxShield = 0
+shieldRegen = 0
+armor = 10
+maxSpeed = 0.55
+accel = 0.16
+turnRate = 0.8
+detectRange = 60
+sensor = 1

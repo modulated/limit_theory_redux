@@ -682,6 +682,18 @@ function _ConfigCredits:formatted() end
 ---@field spool number
 ---@field stay number
 
+---@class (exact) ConfigGameRiftEntities
+---@field chance number[]
+---@field husks number
+---@field surprise { every: number[], reach: number, retry: number, from: integer }
+---@field delay number
+---@field reach number
+---@field stay number
+---@field idle number
+---@field well { weaken: number, burn: number }
+---@field motes { count: integer[], perLevel: number, range: number, drain: number, bite: number, scatter: number, flee: number }
+---@field husk { clumsy: number, learns: number, perLevel: number }
+
 ---@class (exact) ConfigGameNavigators
 ---@field grades NavigatorGrade[]
 ---@field insuredWait number
@@ -1502,6 +1514,7 @@ function _ConfigCredits:formatted() end
 ---@field navigators ConfigGameNavigators
 ---@field proctors ConfigGameProctors
 ---@field strayRaids ConfigGameStrayRaids
+---@field riftEntities ConfigGameRiftEntities
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

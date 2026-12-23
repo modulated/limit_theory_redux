@@ -318,6 +318,34 @@ Config.game = {
         fleeAt   = 0.35,
     },
 
+    -- What comes out of rifts (Modules/NPC/RiftEntities.lua). `chance` that
+    -- something does when one opens, by the system's hostility level (from 0).
+    -- `surprise`: every so many seconds of play one comes out of a rift
+    -- nobody touched, if a ship is within `reach` of it (looked for again
+    -- after `retry`), never below hostility level `from`. It comes `delay`
+    -- seconds after the rift opens, hunts what it finds within `reach`, and
+    -- goes back after `stay` seconds, or `idle` without prey. A gravity well
+    -- takes up to `weaken` of its strength, and `burn` of its hull a second.
+    riftEntities = {
+        chance   = { 0.15, 0.22, 0.35, 0.50, 0.55, 0.60 },
+        husks    = 0.4, -- of what comes out: a Husk, not Motes
+        surprise = { every = { 4500, 10800 }, reach = Units.km(800), retry = 240, from = 1 },
+        delay    = 5,
+        reach    = Units.km(900),
+        stay     = 600,
+        idle     = 75,
+        well     = { weaken = 0.75, burn = 0.03 },
+        -- `count` drifts and `perLevel` more a hostility level. Within `range`
+        -- each takes `drain` a second out of a ship's weapon capacitor, and
+        -- once that is dry `bite` a second out of its shield, then its hull.
+        -- Flak scatters them for `scatter` seconds, to `flee` away.
+        motes    = { count = { 3, 5 }, perLevel = 0.5, range = Units.km(8), drain = 7, bite = 5, scatter = 7,
+                     flee = Units.km(60) },
+        -- Its aim starts at `clumsy` of a living crew's and is whole after
+        -- `learns` seconds. `perLevel` tougher a hostility level.
+        husk     = { clumsy = 0.25, learns = 75, perLevel = 0.3 },
+    },
+
     -- Jump gates in the played system, one per link of its node.
     jumpGates = {
         -- How many of the system's points of interest (planets, asteroid
@@ -371,6 +399,8 @@ Config.game = {
                      hostileTo = { player = true, security = true, trader = true } },
         -- (its Proctors fight the player over a stray: Modules/NPC/Proctors.lua)
         vesperate = { name = "The Vesperate", color = { 0.80, 0.66, 1.0 }, hostileTo = { pirate = true } },
+        -- What comes out of rifts: against everyone, and everyone against it
+        rift = { name = "Out of the rift", color = { 0.66, 0.86, 1.0 }, hostileTo = {} },
     },
 
     -- The galaxy's realms and pirate clans (Modules/NPC/Polities.lua), their
@@ -1334,6 +1364,7 @@ Config.game = {
             pirate = 525, pirateMerchant = 350, pirateMiner = 350, pirateScout = 250,
             pirateRaider = 950, pirateDestroyer = 1400, pirateCruiser = 2200,
             pirateBattleship = 7000, pirateDreadnought = 14000,
+            motes = 300, husk = 2600,
         },
         defaultBounty   = 450,   -- an outlaw of a role not listed
         -- Bounded combat kill-streak & hostility bounty scaling
@@ -1446,7 +1477,8 @@ Config.game = {
         -- wrecks and closed rifts. Recipes that take them are the player's
         -- to run. (Raw Remnant: but for a hub its system's miners supply,
         -- RemnantOps.)
-        noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice" },
+        noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
+            "Mote Ash", "Husk Chitin" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

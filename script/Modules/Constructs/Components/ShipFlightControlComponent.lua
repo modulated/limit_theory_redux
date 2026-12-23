@@ -17,6 +17,8 @@ local Component = require("Core.ECS.Component")
 ---@field gazeUntil number|nil
 ---@field jamMult number|nil what a Banshee's wail leaves of its accuracy
 ---@field jamUntil number|nil
+---@field unsteady number|nil what a Husk has learned so far of the ship's aim, 0..1 (RiftEntities)
+---@field waning number|nil what a gravity well leaves of the damage of something out of a rift, 0..1
 ---@field rooted number|nil a Barrow Anchor is down: what it lets through of a hit
 ---@field shieldPatron Entity|nil the flagship whose Hollow Crown lends this ship its shield
 ---@field anchored boolean|nil a gun firing has cut the engines (BeamSystem)

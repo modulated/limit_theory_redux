@@ -166,7 +166,7 @@ function PlayerStations:recipes(key)
     ---@type ProductionDefinition[]
     local list = {}
     for _, recipe in ipairs(Productions:getAll()) do
-        if classes[recipe.class] and #recipe.inputs > 0 then list[#list + 1] = recipe end
+        if classes[recipe.class] and #recipe.inputs > 0 and not recipe.found then list[#list + 1] = recipe end
     end
     table.sort(list, function(a, b) return a.id < b.id end)
     recipesByKindCache[station.kind] = list

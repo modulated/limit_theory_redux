@@ -11,6 +11,8 @@
 #   class     where it runs: "Powerplant", "Refinery", "Factory", "Hullworks" or
 #             "Misc". A station's trade and an outpost's specialisation are
 #             classes.
+#   found     true for a recipe nobody licenses: only copies found in wrecks
+#             run it (res/data/salvage.toml [pools] forbidden)
 #   duration  seconds for one run at Legacy's pace; the game divides it by
 #             production.timeScale in GameConfig.lua
 #   inputs    what one run takes:  { item = "<item name>", count = <units> }
@@ -4122,4 +4124,71 @@ outputs = [
     { item = "Industrial Waste", count = 6000 },
 ]
 
-# The next free recipe id: 266
+[[recipe]]
+id = 266
+name = "Riftmaw Projector"
+class = "Factory"
+found = true
+duration = 5400
+inputs = [
+    { item = "Raw Remnant", count = 14 },
+    { item = "Voidpearl", count = 3 },
+    { item = "Husk Chitin", count = 6 },
+    { item = "Mote Ash", count = 14 },
+    { item = "Quantum Entangler", count = 6 },
+]
+outputs = [
+    { item = "Riftmaw Projector", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+[[recipe]]
+id = 267
+name = "Anathema Torpedo"
+class = "Factory"
+found = true
+duration = 3600
+inputs = [
+    { item = "Raw Remnant", count = 14 },
+    { item = "Husk Chitin", count = 2 },
+    { item = "Mote Ash", count = 8 },
+    { item = "Quantum Entangler", count = 4 },
+    { item = "Gravewrought Steel", count = 8 },
+    { item = "Thorium", count = 4 },
+]
+outputs = [
+    { item = "Anathema Torpedo", count = 1 },
+    { item = "Industrial Waste", count = 100 },
+]
+
+[[recipe]]
+id = 268
+name = "Mote-Fed Bloodprice Covenant"
+class = "Factory"
+duration = 900
+inputs = [
+    { item = "Mote Ash", count = 9 },
+    { item = "Capacitor Cell", count = 3 },
+    { item = "Energy Cell", count = 12 },
+]
+outputs = [
+    { item = "Bloodprice Covenant", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 269
+name = "Chitin-Grown Ossuary Bulkheads"
+class = "Factory"
+duration = 1200
+inputs = [
+    { item = "Husk Chitin", count = 3 },
+    { item = "Gravewrought Steel", count = 4 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Ossuary Bulkheads", count = 1 },
+    { item = "Industrial Waste", count = 50 },
+]
+
+# The next free recipe id: 270

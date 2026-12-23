@@ -1697,10 +1697,11 @@ end
 --- A hostile pirate was destroyed by the player: advance active military
 --- suppression contracts issued in this system.
 ---@param game Meridian|nil
----@param _record NpcRecord|nil
-function ContractBoard:onPirateKilled(game, _record)
+---@param record NpcRecord|nil
+function ContractBoard:onPirateKilled(game, record)
     local sysId = game and game.currentSystemId
-    if not sysId then return end
+    -- (what comes out of rifts is nobody's pirate)
+    if not sysId or (record and record.faction == Factions.Rift) then return end
     for _, k in ipairs(self.contracts) do
         if k.kind == "suppress" and not k.ready and k.issuerSystem == sysId then
             local goal = math.max(1, k.goal or 1)

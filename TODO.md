@@ -84,13 +84,14 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Goods that wait for their system.** Heliophos comes with the Apophis, and what
-         entities leave behind with the entities.
-   - [ ] **Riftmaw Projector and Anathema Torpedo**, with the first entities. The Worldscar Lance
-         is meant to crack stations too: nothing can shoot a station yet.
+   - [ ] **Goods that wait for their system.** Heliophos comes with the Apophis, an Attendant's
+         Shard with the Attendant.
+   - [ ] **Destroyable stations.** The Worldscar Lance is meant to crack them: nothing can shoot
+         a station yet. One destroyed is lost for good.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **First entities**, then **the ones that hunt**. Rare, destroyable, weak in gravity wells.
+   - [ ] **The entities that hunt**: the Caller and the Follower. Rare, destroyable, weak in
+         gravity wells, as the Motes and Husks are (`Modules/NPC/RiftEntities.lua`).
    - [ ] **Capital hulls**, **human enemies**, **endgame entities**, then **names and lore**.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones

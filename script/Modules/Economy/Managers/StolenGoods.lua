@@ -33,7 +33,7 @@ end
 local Fittings = nil
 
 --- Whether an item is illicit: contraband, or smugglers' gear (a fitting
---- sold on the black market, or one that hides cargo from a scan). No
+--- sold on the black market, outlawed, or one that hides cargo from a scan). No
 --- lawful station deals in it; pirate hideouts do.
 ---@param itemId integer
 ---@return boolean
@@ -43,7 +43,7 @@ function StolenGoods.isIllicit(itemId)
     local fit = Fittings:forItem(itemId)
     if not fit then return false end
     local add = fit.effects and fit.effects.add
-    return fit.blackMarket == true or (add ~= nil and (add.hiddenCargo or 0) > 0)
+    return fit.blackMarket == true or fit.forbidden == true or (add ~= nil and (add.hiddenCargo or 0) > 0)
 end
 
 --- Goods just stolen, now in `stock`: hot from now.

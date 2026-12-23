@@ -53,6 +53,8 @@ Enums.Weapon = {
         Kingsbane = 41,
         Worldscar = 42,
         WidowsLance = 43,
+        Riftmaw = 44,
+        Anathema = 45,
     },
     LaserFamily = {
         Red = 1,

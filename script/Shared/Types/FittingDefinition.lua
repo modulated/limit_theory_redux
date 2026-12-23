@@ -53,6 +53,7 @@ local fittingClass = Class("FittingDefinition")
 ---@field tool ToolSpec|nil a mounted tool (not a gun)
 ---@field prize boolean|nil
 ---@field blackMarket boolean|nil
+---@field forbidden boolean|nil outlawed everywhere: contraband, and sold nowhere
 ---@field line string|nil faction gear: its line (Config.game.factionGear.lines)
 ---@field rank integer|nil faction gear: the rank that awards it, 1..4
 ---@field pattern string|nil a Mk II pattern: the fitting it is reverse-engineered from
@@ -148,6 +149,7 @@ FittingDefinition.Stat = {
 ---@field tool? ToolSpec
 ---@field prize? boolean
 ---@field blackMarket? boolean
+---@field forbidden? boolean
 ---@field line? string
 ---@field rank? integer
 ---@field pattern? string
@@ -182,6 +184,7 @@ function FittingDefinition.new(args)
     self.prize = args.prize == true
     -- Sold only by pirate fences, made by no recipe (the smuggler's holds)
     self.blackMarket = args.blackMarket == true
+    self.forbidden = args.forbidden == true
     -- Faction gear: awarded for rank with a realm or clan, made by no recipe
     self.line = args.line
     self.rank = args.rank

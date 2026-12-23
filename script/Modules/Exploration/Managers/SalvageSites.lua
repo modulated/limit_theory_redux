@@ -8,6 +8,7 @@ local Items = require("Shared.Registries.Items")
 local ExplorationData = require("Shared.Data.ExplorationData")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local PlayerBlueprints = require("Modules.Economy.Managers.PlayerBlueprints")
+local Productions = require("Shared.Registries.Productions")
 local LootSystem = require("Modules.Economy.Systems.LootSystem")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local ShipVoice = require("Shared.Audio.ShipVoice")
@@ -1007,8 +1008,20 @@ function SalvageSites:rollLoot(site, rng, mult, isCache)
         end
     end
 
-    -- Blueprint Copy (BPC) drop
+    -- Outlawed gear: half the time whole, else a recipe to build it from
     local bpc = nil
+    if rng:getUniform() < archCfg.forbiddenChance * (isCache and 1.8 or 1.0) and #c.forbiddenPool > 0 then
+        local name = c.forbiddenPool[rng:getInt(1, #c.forbiddenPool)]
+        local recipe = Productions:getByName((name:gsub("[^%w]", "")))
+        if recipe and rng:getUniform() < 0.5 then
+            local runs = rng:getInt(1, 2)
+            PlayerBlueprints:grantCopy(recipe.id, runs)
+            return drops, { name = recipe.displayName, runs = runs }
+        end
+        addDrop(name, 1)
+    end
+
+    -- Blueprint Copy (BPC) drop
     local bpcChance = archCfg.bpcChance * (isCache and 1.7 or 0.75)
     if rng:getUniform() < bpcChance then
         local recipe = PlayerBlueprints:randomDrop(rng)

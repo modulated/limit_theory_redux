@@ -113,6 +113,7 @@ guard_roles            = ["pirateRaider", "pirate", "pirateScout"]
 module_chance          = 0.034
 rare_module_chance     = 0.40
 bpc_chance             = 0.038
+forbidden_chance       = 0.010
 
 [archetypes.capital_graveyard]
 label                  = "Capital Graveyard"
@@ -135,6 +136,7 @@ guard_roles            = ["pirateCruiser", "pirateDestroyer", "pirateRaider"]
 module_chance          = 0.036
 rare_module_chance     = 0.60
 bpc_chance             = 0.055
+forbidden_chance       = 0.030
 
 # Intact modules/weapons dropped from wrecks and cargo caches (names from items.toml).
 [pools]
@@ -170,4 +172,10 @@ rare_modules = [
     "Starbolt Turret Mk II",
     "Farseer Array",
     "Huntsman Triangulator",
+]
+
+# Outlawed gear: whole, or as a recipe good for one or two runs.
+forbidden = [
+    "Riftmaw Projector",
+    "Anathema Torpedo",
 ]

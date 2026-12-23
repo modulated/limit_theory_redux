@@ -803,7 +803,7 @@ function Meridian:onNpcDestroyed(record)
     LootSystem:drop({ x = p.x, y = p.y, z = p.z }, contents, record.killedByPlayer and Wanted.isLawful(record.faction))
 
     -- Chance to leave a physical salvageable hulk requiring a Tractor Beam (salvage tool)
-    if SalvageSites and SalvageSites.spawnShipWreck and self:isTravelGame() then
+    if SalvageSites and SalvageSites.spawnShipWreck and self:isTravelGame() and record.role ~= "motes" then
         local shipPos = self:shipPosition()
         local distSq = math.huge
         if shipPos then

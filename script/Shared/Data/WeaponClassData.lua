@@ -46,6 +46,8 @@ local WeaponClassData = {}
 ---@field ramp number|nil how many times the damage it grows to on one target
 ---@field rampTime number|nil the seconds that takes
 ---@field anchors boolean the engines cut out while it fires
+---@field tears number|nil a hit in deep space may tear a rift open, for so many seconds
+---@field tearChance number how often it does
 
 ---@class (exact) WeaponClassTable
 ---@field variants WeaponVariant[] in order of id
@@ -54,7 +56,7 @@ local WeaponClassData = {}
 ---@field map table<string, string> weapon type name -> class key
 
 local VARIANT_FIELDS = { "name", "base", "class", "damage", "cooldown", "capacitor", "range", "tracking", "shield",
-    "armor", "sig_min", "sig_max", "beam", "wait", "ramp", "ramp_time", "anchors" }
+    "armor", "sig_min", "sig_max", "beam", "wait", "ramp", "ramp_time", "anchors", "tears", "tear_chance" }
 
 ---@type WeaponClassTable|nil
 local cache = nil
@@ -153,6 +155,8 @@ local function load()
                 ramp      = v:optNum("ramp", 1),
                 rampTime  = v:optNum("ramp_time", 0),
                 anchors   = v:optBool("anchors") == true,
+                tears     = v:optNum("tears", 0),
+                tearChance = v:optNum("tear_chance", 0) or 0,
             }
         end
         table.sort(variants, function(a, b) return a.id < b.id end)

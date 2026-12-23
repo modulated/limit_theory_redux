@@ -267,6 +267,28 @@ capacitor = 1.35
 sig_max = 1.35
 sig_min = 0.6
 
+[variants.Riftmaw]
+name = "Riftmaw Projector"
+base = "MissileTorpedo"
+class = "torpedo"
+damage = 0.35
+wait = 40
+capacitor = 1.6
+tears = 420
+tear_chance = 1
+
+[variants.Anathema]
+name = "Anathema Torpedo"
+base = "MissileTorpedo"
+class = "torpedo"
+damage = 1.15
+cooldown = 1.5
+capacitor = 1.4
+shield = 3
+armor = 0.8
+tears = 150
+tear_chance = 0.12
+
 [variants.Worldscar]
 name = "Worldscar Lance"
 base = "CapitalBeam"

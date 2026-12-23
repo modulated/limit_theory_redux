@@ -297,6 +297,8 @@
 ---@field Kingsbane 41
 ---@field Worldscar 42
 ---@field WidowsLance 43
+---@field Riftmaw 44
+---@field Anathema 45
 
 ---@class (exact) EnumsWeaponLaserFamily
 ---@field Red 1
