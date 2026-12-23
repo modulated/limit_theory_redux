@@ -29,7 +29,7 @@ local NpcLifecycleState = NpcLifecycle.State
 
 --- A station a ship can dock at. Meridian makes one for each of the
 --- system's stations, and one for each of the player's outposts.
----@class StationDock
+---@class (exact) StationDock
 ---@field entity Entity the station
 ---@field label string its name
 ---@field key string what the hangar, leases and the economy file it under
@@ -43,7 +43,7 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field scannedClean boolean|nil analysed by the player: not the hideout
 
 --- The system's places, where jobs send the pilots.
----@class SystemPlaces
+---@class (exact) SystemPlaces
 ---@field stations Position[]
 ---@field docks StationDock[]|nil
 ---@field gates JumpGatePlacement[]
@@ -51,7 +51,7 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field belts Entity[]|nil
 
 --- An escorted convoy's run (MissionsAndLaw starts it, Actions/Convoy flies it).
----@class NpcConvoyRun
+---@class (exact) NpcConvoyRun
 ---@field contract Contract|nil the escort contract, while it stands
 ---@field total number the route's length
 ---@field marks number[] where along it (0..1) the ambush waves come
@@ -69,12 +69,12 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field waitingSaid boolean|nil
 
 --- A gate hauler's errand: where it takes the imports it carries.
----@class NpcImportRun
+---@class (exact) NpcImportRun
 ---@field dock StationDock|nil
 ---@field orders table<integer, integer>
 
 --- What a ship's hold carries: one kind of item at a time.
----@class NpcCargo
+---@class (exact) NpcCargo
 ---@field count integer units aboard
 ---@field capacity integer
 ---@field itemId integer|nil
@@ -87,7 +87,7 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field slot? NpcPoint
 
 --- NpcSystem's record of one of its ships (`npc` in the actions and jobs).
----@class NpcRecord
+---@class (exact) NpcRecord
 ---@field faction string its realm or clan (Factions)
 ---@field role string its role in Config.game.npc.roles
 ---@field toughness number hull plus shield as spawned
@@ -161,7 +161,7 @@ local NpcLifecycleState = NpcLifecycle.State
 ---
 --- It is also the pilots' view of the world (`ctx` in the actions): the
 --- system's places, the ships around, an RNG.
----@class NpcPlayerContact
+---@class (exact) NpcPlayerContact
 ---@field entity Entity
 ---@field faction string
 ---@field detection? number
@@ -174,7 +174,7 @@ local NpcLifecycleState = NpcLifecycle.State
 
 ---@alias NpcContact NpcRecord|NpcPlayerContact
 
----@class NpcMapEntry
+---@class (exact) NpcMapEntry
 ---@field entity Entity
 ---@field label string
 ---@field color number[]
@@ -188,7 +188,7 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field npcs? table<string, integer>
 ---@field [string] unknown
 
----@class NpcSystem
+---@class (exact) NpcSystem
 ---@field game Meridian
 ---@field records NpcRecord[]
 ---@field places SystemPlaces
@@ -206,7 +206,9 @@ local NpcLifecycleState = NpcLifecycle.State
 ---@field contactList NpcContact[]|nil the contacts indexed this step
 ---@field mostDetection number the widest any contact is seen (its detection), this step
 ---@field level NpcHostilityLevel|nil
+---@field systemId integer|nil
 ---@field replenish number|nil
+---@field Lifecycle { Active: NpcLifecycleState, Docked: NpcLifecycleState, Fleeing: NpcLifecycleState, Leaving: NpcLifecycleState, Wreck: NpcLifecycleState, Removing: NpcLifecycleState, Removed: NpcLifecycleState }
 ---@overload fun(game: Meridian): NpcSystem
 local NpcSystem = Class("NpcSystem", function(self, game)
     ---@cast self NpcSystem

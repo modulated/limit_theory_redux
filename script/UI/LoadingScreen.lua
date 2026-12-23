@@ -25,7 +25,7 @@ local PoiIcons = require("UI.PoiIcons")
 --- and a subtitle in the destination's colour under the orbit spinner
 --- (UI/OrbitSpinner.lua, the busy cursor's moon and orbit), over a progress
 --- bar with what is being done.
----@class LoadingScreenCurrent
+---@class (exact) LoadingScreenCurrent
 ---@field kind string "new", "load", "start" or "jump"
 ---@field title string
 ---@field kicker string|nil
@@ -45,7 +45,18 @@ local PoiIcons = require("UI.PoiIcons")
 ---@field share number the bar as drawn, easing toward the target
 ---@field drawnAt number
 
----@class LoadingScreen
+---@class (exact) LoadingScreen
+---@field current LoadingScreenCurrent|nil
+---@field inTask boolean
+---@field resetSlice fun()
+---@field show fun(args: { kind: string, title: string, kicker?: string, subtitle?: string, note?: string, from?: string, color?: number[], minTime?: number, steps?: string[], fadeIn?: number, facts?: string[] })
+---@field yieldFrame fun()
+---@field stage fun(label: string, progress: number)
+---@field tick fun(progress?: number, label?: string)
+---@field ready fun(): boolean
+---@field finish fun()
+---@field active fun(): boolean
+---@field draw fun()
 local LoadingScreen = {
     ---@type LoadingScreenCurrent|nil
     current = nil,
