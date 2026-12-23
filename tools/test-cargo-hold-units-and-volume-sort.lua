@@ -608,6 +608,7 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationTabs.Shared", function()
             compatible = function() return {} end,
             mounts = function() return {} end,
             fittableFrom = function() return {} end,
+            computeStats = function() return {} end,
         },
         PlayerFleet = {
             active = function() return mockShip end,
@@ -622,7 +623,7 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationTabs.Shared", function()
             shipsAt = function() return { mockShip } end,
         },
         StationFrame = StationFrame,
-        state = { fitting = { filter = "all", slot = nil, shipId = mockShip.id } },
+        state = { fitting = { saved = false, presetName = "", history = {} } },
         game = function() return mockMeridian end,
         stationKey = function() return "st_1" end,
         notify = noop,
@@ -635,8 +636,8 @@ local fittingRender = require("UI.HmGui.Views.Gameplay.StationTabs.Fitting")
 local dummyStation = {}
 resetTexts()
 fittingRender(dummyStation --[[@as Entity]], 1400, 800)
-check("StationTabs/Fitting Cargo hold readout uses m³", hasExactText("350 / 1,200 m³"))
-local hasTonnesInFitting, badFittingText = hasTextMatching("350 / 1,200 t")
+check("StationTabs/Fitting Cargo hold readout uses m³", hasExactText("1,200 m³"))
+local hasTonnesInFitting, badFittingText = hasTextMatching("1,200 t")
 check("StationTabs/Fitting Cargo hold readout does not use t", not hasTonnesInFitting, badFittingText)
 
 ------------------------------------------------------------------------------
