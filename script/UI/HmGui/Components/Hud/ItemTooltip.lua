@@ -458,7 +458,8 @@ local function header(target, L, style, cardW, headW, s, count)
     Gui:endContainer() -- picture and text
 
     -- Tier tag: a solid block in the tier colour, its lower-left edge cut
-    -- on a slant (strips stepping down to it)
+    -- on a slant (strips stepping down to it). The fade, past its edge, is for
+    -- having no shadow: the strips' would add up to a black box.
     Gui:beginHorizontalContainer()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
@@ -466,11 +467,13 @@ local function header(target, L, style, cardW, headW, s, count)
         Gui:beginStackContainer()
         Gui:setFixedSize(1, L.tagH * i / (TAG_SLANT + 1))
         Gui:setBackgroundColor(style.color)
+        Gui:setBackgroundFade("left", L.tagW, 0)
         Gui:endContainer()
     end
     Gui:beginStackContainer()
     Gui:setPadding(TAG_PAD_X, TAG_PAD_Y)
     Gui:setBackgroundColor(style.color)
+    Gui:setBackgroundFade("left", L.tagW, 0)
     Gui:text(L.tag, tagFont, CARD_BG)
     Gui:endContainer()
     Gui:endContainer()

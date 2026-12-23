@@ -146,6 +146,7 @@ HeadlessEnv.setGlobal("Gui", {
     setAlignment = function() end,
     setChildrenAlignment = function() end,
     setBackgroundColor = function() end,
+    setBackgroundFade = function() end,
     setBorderWidth = function() end,
     setBorderColor = function() end,
     setFixedWidth = function() end,
