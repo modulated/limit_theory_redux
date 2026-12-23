@@ -360,6 +360,15 @@ function NpcSystem:isRemoved(record)
     return NpcLifecycle:isRemoved(record)
 end
 
+--- Whether a gate out is too low on gatefire for this ship.
+---@param record NpcRecord
+---@param gate JumpGatePlacement
+---@return boolean
+function NpcSystem:gateRefuses(record, gate)
+    return gate.destination ~= nil
+        and Gatefire.toll(self.systemId or 1, gate.destination.id, hullClassOf(record)) == nil
+end
+
 --- Transition a live NPC record into the `leaving` state (departing through a jump gate).
 ---@param record NpcRecord
 ---@param gate JumpGatePlacement|nil
