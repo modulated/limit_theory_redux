@@ -56,7 +56,7 @@ end
 --- The press being followed: { slot, x, y, dragging }.
 local press = nil
 
-local SLOT_INNER_W = W - 8 -- 76px inside an 84px slot
+local SLOT_INNER_W = W - 2
 
 --- One slot: its key, what is in it, and a line along its foot -- teal
 --- while it runs, filling as it cycles or cools. Returns whether the
@@ -86,10 +86,10 @@ local function drawSlot(index, info, highlight)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Top)
     Gui:setPaddingTop(6)
     Gui:setSpacing(4)
-    Gui:text(tostring(index), E.mono(E.type.mono, true), info and info.active and C.teal or C.sub)
+    E.over(tostring(index), E.mono(E.type.mono, true), info and info.active and C.teal or C.sub)
     if info then
         local labelFont = E.font(12, "medium")
-        local labelColor = info.active and C.teal or (info.ready and C.text or C.dim)
+        local labelColor = info.active and C.white or (info.ready and C.text or C.dim)
         if info.remaining and info.remaining > 0.05 then
             local cdText = string.format("%.0fs", math.ceil(info.remaining))
             local cdSuffix = " " .. cdText
@@ -98,12 +98,12 @@ local function drawSlot(index, info, highlight)
             local label = nameW >= math.ceil(labelFont:getSize("…").z)
                 and (E.truncate(info.name, labelFont, nameW) .. cdSuffix)
                 or cdText
-            E.cell(label, SLOT_INNER_W, labelFont, labelColor, AlignHorizontal.Center)
+            E.cell(label, SLOT_INNER_W, labelFont, labelColor, AlignHorizontal.Center, true)
         else
-            E.cell(info.name, SLOT_INNER_W, labelFont, labelColor, AlignHorizontal.Center)
+            E.cell(info.name, SLOT_INNER_W, labelFont, labelColor, AlignHorizontal.Center, true)
         end
     else
-        Gui:text("—", E.font(12, "medium"), C.dim)
+        E.over("—", E.font(12, "medium"), C.dim)
     end
     Gui:endContainer()
 
@@ -111,9 +111,9 @@ local function drawSlot(index, info, highlight)
     -- is doing as a line filling from the left (not for a harvesting tool:
     -- its cycle is the ring on the harvest readout just above)
     Gui:beginStackContainer()
-    Gui:setFixedSize(W - 8, info and info.active and 2 or 1)
+    Gui:setFixedSize(W - 8, info and info.active and 3 or 1)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Bottom)
-    Gui:setBackgroundColor((highlight or (info and info.active)) and C.teal or C.edge)
+    Gui:setBackgroundColor((highlight or (info and info.active)) and C.teal or C.footLine)
     if info and info.kind ~= "tool" and info.progress and info.progress > 0 then
         Gui:beginStackContainer()
         Gui:setFixedSize(math.max(1, math.floor((W - 8) * info.progress)), 2)
@@ -195,7 +195,7 @@ function ActionBarPanel.render()
         Gui:beginStackContainer()
         Gui:setFixedSize(1, H - 12)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:setBackgroundColor(C.edge)
+        Gui:setBackgroundColor(C.footLine)
         Gui:endContainer()
         Gui:endContainer()
     end

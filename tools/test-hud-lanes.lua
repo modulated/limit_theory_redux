@@ -203,8 +203,26 @@ package.loaded["UI.HmGui.Components.Hud.ItemTooltip"] = {
     link = function() end,
     linkHeldMouse = function() return false end,
 }
+---@type table<string, integer>
+local ITEM_IDS = {
+    ["Deuterium Slip-Cell"] = 1, ["Aegis Flux Cartridge"] = 2,
+    ["Aether Survey Probe"] = 3, ["Helium-3 Singularity Core"] = 4,
+}
+---@type table<integer, integer>
+local aboard = {}
+local holdUsed = 0
+package.loaded["Modules.Economy.Managers.PlayerWallet"] = { get = function() return 12450 end }
+package.loaded["Modules.Economy.Managers.PlayerCargo"] = {
+    ---@param id integer
+    ---@return integer
+    count = function(_, id) return aboard[id] or 0 end,
+    getLoad = function() return holdUsed, 1200 end,
+}
 package.loaded["Shared.Registries.Items"] = {
     getDefinition = function() return { displayName = "Titanium" } end,
+    ---@param name string
+    ---@return { id: integer }|nil
+    getByName = function(_, name) return ITEM_IDS[name] and { id = ITEM_IDS[name] } or nil end,
 }
 package.loaded["UI.HmGui.Views.Gameplay.ContextMenu"] = {
     over = false,
@@ -337,6 +355,8 @@ HeadlessEnv.setGlobal("Gui", {
     setBorderWidth = function() end,
     setBorderColor = function() end,
     rect = function() end,
+    ---@param txt string
+    textOutlined = function(_, txt) guiLog.texts[#guiLog.texts + 1] = txt end,
     ---@param txt string
     text = function(_, txt)
         guiLog.texts[#guiLog.texts + 1] = txt
@@ -714,6 +734,37 @@ test("UIMouse.claim preserved on hovered flight panels", function()
         check(UIMouse.overPanel == true, p.name .. " must claim mouse when hovered")
     end
     mouseState.hover = false
+end)
+
+-- 8. The credits and supplies, bottom right
+test("ResourcesPanel shows what is aboard and gives way beside a wide action bar", function()
+    setViewport(1920, 1080, 1.0)
+    local ResourcesPanel = require("UI.HmGui.Views.Gameplay.ResourcesPanel")
+    ---@param readouts ResourceReadout[]
+    ---@return string
+    local function said(readouts)
+        ---@type string[]
+        local out = {}
+        for i, r in ipairs(readouts) do out[i] = (r.label or "") .. "=" .. r.value end
+        return table.concat(out, ";")
+    end
+    aboard, holdUsed = {}, 0
+    check(said(ResourcesPanel.collect()) == "=12,450;Cargo=0 / 1,200;Warp cells=none", "an empty ship: " .. said(ResourcesPanel.collect()))
+    aboard, holdUsed = { [1] = 6, [2] = 2 }, 1200
+    local all = ResourcesPanel.collect()
+    check(said(all) == "=12,450;Cargo full=1,200 / 1,200;Warp cells=6;Shield cartridges=2", "a full ship: " .. said(all))
+    check(#ResourcesPanel.fit(all, 2000, 1) == 4, "with room it shows them all")
+    local few = ResourcesPanel.fit(all, 240, 1)
+    check(#few >= 1 and #few < 4 and few[1] == all[1], "without room the credits stay")
+    check(#ResourcesPanel.fit(all, 0, 1) == 0, "with no room at all it shows none")
+end)
+
+test("Panels in the bottom right sit above the line along the foot", function()
+    setViewport(1920, 1080, 1.25)
+    HudLanes.beginFrame()
+    checkNear(HudLanes.bottomRightNextBottom(28, 14, 1.25), 28, 1e-6, "nothing reserved")
+    HudLanes.reserveBottomRight(HudLanes.fromBottomWindowY(49, 1.25, 1080))
+    checkNear(HudLanes.bottomRightNextBottom(28, 14, 1.25), 63, 1e-6, "above the line")
 end)
 
 print(string.format("test-hud-lanes: %d passed, %d failed", passed, failed))
