@@ -11,6 +11,7 @@ local Component = require("Core.ECS.Component")
 ---@field fireControlRange number|nil
 ---@field weaponOverclockDmg number|nil
 ---@field damageBarrierMult number|nil
+---@field anchored boolean|nil a gun firing has cut the engines (BeamSystem)
 ---@field fitThrustScale number|nil
 ---@field fitTurnScale number|nil
 ---@field thrustInput number|nil

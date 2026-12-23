@@ -1600,4 +1600,136 @@ description = "Industrial Flagship Keystone: boosts extraction (+40%) and cargo 
 effects.scale = { miningRate = 1.40, cargoMass = 1.50, weaponDamage = 0.75, turn = 0.85 }
 ability = { key = "onboardRefine", cooldown = 12, magnitude = 0.75 }
 
-# The next free module id: 157
+[[module]]
+id = 157
+name = "Rimefrost Projector"
+item = "Rimefrost Projector"
+slot = "weapon"
+description = "The hardest-hitting bolt laser, one slow bolt at a time. Shorter reach than the rest."
+weapon = "Rimefrost"
+size = "S"
+
+[[module]]
+id = 158
+name = "Stormbreaker"
+item = "Stormbreaker"
+slot = "weapon"
+description = "A flak gun that hits far harder and fires more slowly. Still poor against armor."
+weapon = "Stormbreaker"
+size = "S"
+
+[[module]]
+id = 159
+name = "Duskdrinker"
+item = "Duskdrinker"
+slot = "weapon"
+description = "The hardest-hitting medium laser, and the slowest to fire."
+weapon = "Duskdrinker"
+size = "M"
+
+[[module]]
+id = 160
+name = "Cinderlash"
+item = "Cinderlash"
+slot = "weapon"
+description = "Heavy damage up close, a short reach, and twice the draw on the capacitor."
+weapon = "Cinderlash"
+size = "M"
+
+[[module]]
+id = 161
+name = "Dirge Cannon"
+item = "Dirge Cannon"
+prize = true
+slot = "weapon"
+description = "The slowest and hardest-hitting plasma gun. Its turret turns slowly too."
+weapon = "DirgeCannon"
+size = "M"
+
+[[module]]
+id = 162
+name = "Emberswarm Pod"
+item = "Emberswarm Pod"
+slot = "weapon"
+description = "Fast volleys of small guided rockets, with a little less reach."
+weapon = "Emberswarm"
+size = "M"
+
+[[module]]
+id = 163
+name = "Ravenflight Launcher"
+item = "Ravenflight Launcher"
+slot = "weapon"
+description = "One heavy guided rocket at a time: a long reach and a long reload."
+weapon = "Ravenflight"
+size = "M"
+
+[[module]]
+id = 164
+name = "Ribsplitter"
+item = "Ribsplitter"
+slot = "weapon"
+description = "An all-round railgun: a fair reload and a turret that keeps up, for a lighter slug."
+weapon = "Ribsplitter"
+size = "L"
+
+[[module]]
+id = 165
+name = "Wraithneedle"
+item = "Wraithneedle"
+prize = true
+slot = "weapon"
+description = "The longest reach of any railgun, and the slowest to reload."
+weapon = "Wraithneedle"
+size = "L"
+
+[[module]]
+id = 166
+name = "Nail Driver"
+item = "Nail Driver"
+slot = "weapon"
+description = "The fastest-firing railgun, with the lightest slugs and the shortest reach."
+weapon = "NailDriver"
+size = "L"
+
+[[module]]
+id = 167
+name = "Oathbreaker"
+item = "Oathbreaker"
+prize = true
+slot = "weapon"
+description = "Splits armor like nothing else its size. Shields blunt it badly."
+weapon = "Oathbreaker"
+size = "L"
+
+[[module]]
+id = 168
+name = "Kingsbane Torpedo"
+item = "Kingsbane Torpedo"
+prize = true
+slot = "weapon"
+description = "A guided torpedo that does more the larger its target, and very little to anything small."
+weapon = "Kingsbane"
+size = "L"
+
+[[module]]
+id = 169
+name = "Worldscar Lance"
+item = "Worldscar Lance"
+prize = true
+slot = "weapon"
+description = "The heaviest beam there is. The ship's engines cut out while it fires."
+weapon = "Worldscar"
+size = "C"
+
+[[module]]
+id = 170
+name = "Widow's Lance"
+item = "Widow's Lance"
+prize = true
+slot = "weapon"
+description = "A beam that starts weak and grows to over twice the damage in 25 seconds on one target."
+weapon = "WidowsLance"
+size = "C"
+
+# The next free module id: 171

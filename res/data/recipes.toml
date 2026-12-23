@@ -3356,4 +3356,139 @@ outputs = [
     { item = "Quantum Entangler", count = 9 },
 ]
 
-# The next free recipe id: 220
+[[recipe]]
+id = 220
+name = "Rimefrost Projector"
+class = "Factory"
+duration = 900
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Blackwater", count = 4 },
+    { item = "Glassiron", count = 2 },
+    { item = "Steel", count = 5 },
+    { item = "Optics Matrix", count = 1 },
+]
+outputs = [
+    { item = "Rimefrost Projector", count = 1 },
+    { item = "Industrial Waste", count = 45 },
+]
+
+[[recipe]]
+id = 221
+name = "Stormbreaker"
+class = "Factory"
+duration = 860
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Sapstone", count = 4 },
+    { item = "Capacitor Cell", count = 3 },
+    { item = "Steel", count = 5 },
+    { item = "Quantum Entangler", count = 1 },
+]
+outputs = [
+    { item = "Stormbreaker", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 222
+name = "Duskdrinker"
+class = "Factory"
+duration = 1500
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Nightglass", count = 3 },
+    { item = "Optics Matrix", count = 3 },
+    { item = "Steel", count = 5 },
+    { item = "Capacitor Cell", count = 3 },
+]
+outputs = [
+    { item = "Duskdrinker", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 223
+name = "Cinderlash"
+class = "Factory"
+duration = 1000
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Cinderspar", count = 6 },
+    { item = "Plasma Injector", count = 2 },
+    { item = "Steel", count = 4 },
+]
+outputs = [
+    { item = "Cinderlash", count = 1 },
+    { item = "Industrial Waste", count = 50 },
+]
+
+[[recipe]]
+id = 224
+name = "Emberswarm Pod"
+class = "Factory"
+duration = 860
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Miasmite", count = 12 },
+    { item = "Guidance Chip", count = 2 },
+    { item = "Aluminum", count = 6 },
+    { item = "Steel", count = 5 },
+]
+outputs = [
+    { item = "Emberswarm Pod", count = 1 },
+    { item = "Industrial Waste", count = 50 },
+]
+
+[[recipe]]
+id = 225
+name = "Ravenflight Launcher"
+class = "Factory"
+duration = 1150
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Miasmite", count = 16 },
+    { item = "Guidance Chip", count = 3 },
+    { item = "Gravewrought Steel", count = 3 },
+    { item = "Steel", count = 6 },
+]
+outputs = [
+    { item = "Ravenflight Launcher", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 226
+name = "Ribsplitter"
+class = "Factory"
+duration = 1900
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Rhenite", count = 3 },
+    { item = "Superconductor Coil", count = 3 },
+    { item = "Gravewrought Steel", count = 5 },
+    { item = "Steel", count = 8 },
+]
+outputs = [
+    { item = "Ribsplitter", count = 1 },
+    { item = "Industrial Waste", count = 220 },
+]
+
+[[recipe]]
+id = 227
+name = "Nail Driver"
+class = "Factory"
+duration = 2000
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Wolframite", count = 10 },
+    { item = "Superconductor Coil", count = 6 },
+    { item = "Capacitor Cell", count = 6 },
+    { item = "Gravewrought Steel", count = 6 },
+]
+outputs = [
+    { item = "Nail Driver", count = 1 },
+    { item = "Industrial Waste", count = 220 },
+]
+
+# The next free recipe id: 228

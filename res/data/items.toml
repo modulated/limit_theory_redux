@@ -2655,4 +2655,130 @@ volume = 1.4
 price = 1200
 description = "Saintglass fibers fused with Mournsilver, used in shield emitters. Frays before the shield does, and that is the warning."
 
-# The next free item id: 304
+[[item]]
+id = 304
+name = "Rimefrost Projector"
+group = "Weapon"
+mass = 38
+volume = 47.5
+price = 4800
+description = "A bolt laser cooled by Blackwater until the housing frosts over. Keep your gloves on."
+
+[[item]]
+id = 305
+name = "Stormbreaker"
+group = "Weapon"
+mass = 31
+volume = 38.8
+price = 4600
+description = "Throws an arc instead of a shell. It finds the nearest thing that is warmer than space."
+
+[[item]]
+id = 306
+name = "Duskdrinker"
+group = "Weapon"
+mass = 44
+volume = 55
+price = 8200
+description = "A Nightglass laser. The target's lights go first, then its air. Gunners are taught not to watch the windows."
+
+[[item]]
+id = 307
+name = "Cinderlash"
+group = "Weapon"
+mass = 34
+volume = 42.5
+price = 5600
+description = "A Cinderspar plasma gun. Lava miners built the first to clear a tunnel. The tunnel was occupied."
+
+[[item]]
+id = 308
+name = "Dirge Cannon"
+group = "Weapon"
+mass = 48
+volume = 60
+price = 9400
+description = "You can hear it through the hull, long and low, before it lands."
+
+[[item]]
+id = 309
+name = "Emberswarm Pod"
+group = "Weapon"
+mass = 30
+volume = 37.5
+price = 5200
+description = "A rack of small guided rockets. They grow restless if you wait too long."
+
+[[item]]
+id = 310
+name = "Ravenflight Launcher"
+group = "Weapon"
+mass = 42
+volume = 52.5
+price = 6900
+description = "One heavy guided rocket at a time. They remember faces."
+
+[[item]]
+id = 311
+name = "Ribsplitter"
+group = "Weapon"
+mass = 330
+volume = 412.5
+price = 11200
+description = "Aim for the third frame from the bow. Every yard builds it thin."
+
+[[item]]
+id = 312
+name = "Wraithneedle"
+group = "Weapon"
+mass = 380
+volume = 475
+price = 20500
+description = "The hole is no wider than a finger. It goes all the way through."
+
+[[item]]
+id = 313
+name = "Nail Driver"
+group = "Weapon"
+mass = 300
+volume = 375
+price = 12400
+description = "Rift miners swear by it. Drive in all you have."
+
+[[item]]
+id = 314
+name = "Oathbreaker"
+group = "Weapon"
+mass = 410
+volume = 512.5
+price = 22500
+description = "Made for a siege that both sides had sworn not to begin."
+
+[[item]]
+id = 315
+name = "Kingsbane Torpedo"
+group = "Weapon"
+mass = 290
+volume = 362.5
+price = 24000
+description = "Six are known to have been fired. There are six fewer kings."
+
+[[item]]
+id = 316
+name = "Worldscar Lance"
+group = "Weapon"
+mass = 260
+volume = 325
+price = 46000
+description = "It was tested once on a moon, and the maps were redrawn."
+
+[[item]]
+id = 317
+name = "Widow's Lance"
+group = "Weapon"
+mass = 215
+volume = 268.8
+price = 41000
+description = "Ashkavar's best seller, and the only one sold in black."
+
+# The next free item id: 318

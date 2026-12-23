@@ -87,8 +87,8 @@ In order: each step builds on the one before.
    - [ ] **Voidpearl and Runed Lattice**, with rifts. Goods with no use before gates, navigators or
          rifts exist (Gatefire, Void Embers, Hallowed Remnant, Quieting Draught, Heliophos, what
          rifts leave behind) come with those too.
-   - [ ] **Guns.** 16 new guns, each a variant of one of the eight weapon classes, with no
-         special effects except on a few large and capital ones.
+   - [ ] **Riftmaw Projector and Anathema Torpedo**, with rifts. The Worldscar Lance is meant to
+         crack stations too: nothing can shoot a station yet.
    - [ ] **Modules that change numbers** or reuse an ability the game has.
    - [ ] **Modules with new behaviour.** Those that need rifts, gates or navigators come with
          those systems instead.

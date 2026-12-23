@@ -2,6 +2,7 @@
 modules.toml. Named items first; equipment by what it does (its weapon or tool,
 its main stat, its ability), coloured by its gear line; the rest by group."""
 import re
+import tomllib
 import zlib
 import models as M
 
@@ -191,7 +192,38 @@ def line_of(name, mod):
     return first if first in LINES else None
 
 
+def gun_bases():
+    """Guns made from another gun (weapons.toml [variants]): what each starts as."""
+    with open('res/data/weapons.toml', 'rb') as f:
+        return {k: v['base'] for k, v in tomllib.load(f).get('variants', {}).items()}
+
+
+GUN_BASES = gun_bases()
+# (what these change on the gun they start as)
+GUN_LOOKS = {
+    'Rimefrost Projector': dict(beam=(0.7, 1.9, 2.6), length=0.6, bore=0.09),
+    'Stormbreaker': dict(beam=(1.2, 1.4, 2.8), barrels=3, length=0.4),
+    'Duskdrinker': dict(beam=(0.9, 0.15, 1.8), length=0.85, bore=0.09, heavy=True),
+    'Cinderlash': dict(beam=(2.8, 0.9, 0.15), barrels=3, length=0.4, bore=0.07),
+    'Dirge Cannon': dict(beam=(0.5, 2.0, 1.2), barrels=1, length=0.6, bore=0.13, heavy=True),
+    'Emberswarm Pod': dict(rows=3, cols=4, tip=(1.0, 0.4, 0.05)),
+    'Ravenflight Launcher': dict(rows=1, cols=1, big=True, tip=(0.05, 0.05, 0.06)),
+    'Ribsplitter': dict(beam=(2.4, 1.0, 0.3), length=0.95),
+    'Wraithneedle': dict(beam=(0.8, 2.4, 1.6), length=1.2),
+    'Nail Driver': dict(beam=(2.6, 0.4, 0.2), length=0.7),
+    'Oathbreaker': dict(beam=(2.4, 1.9, 0.8), length=1.1),
+    'Kingsbane Torpedo': dict(rows=1, cols=1, tip=(0.9, 0.65, 0.15)),
+    'Worldscar Lance': dict(beam=(2.8, 0.5, 0.2), length=1.05, bore=0.14),
+    "Widow's Lance": dict(beam=(1.6, 0.1, 0.4), length=1.1, bore=0.07),
+}
+
+
 def equipment(name, mod):
+    model, args = equipment_model(name, mod)
+    return model, dict(args, **GUN_LOOKS.get(name, {}))
+
+
+def equipment_model(name, mod):
     line = line_of(name, mod)
     mk2 = bool(re.search(r'Mk II\b', name)) or bool(mod.get('prize'))
     base = dict(line=line, mk2=mk2)
@@ -206,7 +238,8 @@ def equipment(name, mod):
             return 'scoop', base
         if kind == 'collector':
             return 'collector', base
-        w = (mod.get('weapon') or '').lower()
+        w = mod.get('weapon') or ''
+        w = GUN_BASES.get(w, w).lower()
         size = mod.get('size', 'M')
         if 'missile' in w or 'torpedo' in w:
             big = 'torpedo' in w
