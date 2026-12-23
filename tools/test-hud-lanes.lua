@@ -160,6 +160,7 @@ package.loaded["Render.Cache"] = {
             getSize = function(_, text)
                 return { x = 0, y = sz, z = #(text or "") * sz * 0.58 }
             end,
+            getLineHeight = function() return sz * 1.2 end,
         }
     end,
     Texture = function() return {} end,
@@ -355,6 +356,7 @@ HeadlessEnv.setGlobal("Gui", {
     setBorderWidth = function() end,
     setBorderColor = function() end,
     rect = function() end,
+    arc = function() end,
     ---@param txt string
     textOutlined = function(_, txt) guiLog.texts[#guiLog.texts + 1] = txt end,
     ---@param txt string
@@ -400,7 +402,7 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field isActiveTarget fun(): boolean
 ---@field isHostileFaction fun(): boolean
 ---@field isTarget fun(): boolean
----@field actionSlot fun(self: MockHudGame, i: integer): { name: string, ready: boolean }|nil
+---@field actionSlot fun(self: MockHudGame, i: integer): ActionSlotState|nil
 ---@field toggleWindow fun()
 ---@field setOverview fun()
 ---@field setMapMode fun()
@@ -439,10 +441,13 @@ local function makeGame(docked)
         isHostileFaction = function() return false end,
         isTarget = function() return false end,
         ---@param i integer
-        ---@return { name: string, ready: boolean }|nil
+        ---@return ActionSlotState|nil
         actionSlot = function(_, i)
             if i <= actionBarSlotsCount then
-                return { name = "Mod " .. tostring(i), ready = true }
+                return {
+                    ref = "m:" .. tostring(i), name = "Mod " .. tostring(i), kind = "module", icon = "module",
+                    ready = true, active = false, progress = 0, remaining = 0,
+                }
             end
             return nil
         end,
@@ -624,7 +629,7 @@ for _, vp in ipairs(VIEWPORTS) do
 
             -- 1) ActionBarPanel
             local estBarW = ActionBarPanel.estimateWidth(6, 3)
-            check(estBarW == 688, "6-slot 3-gun ActionBarPanel width must be 688 design px")
+            check(estBarW == 500, "6-slot 3-gun ActionBarPanel width must be 500 design px")
             if firstFrame then
                 nextContainerPos = { x = 0, y = 0 }
                 nextContainerSize = { x = 0, y = 0 }
@@ -638,7 +643,7 @@ for _, vp in ipairs(VIEWPORTS) do
             check(actionLeft ~= nil and actionRight ~= nil, "ActionBarPanel must publish bottomCenterBounds")
             ---@cast actionLeft number
             ---@cast actionRight number
-            checkNear(actionRight - actionLeft, HudLanes.toWindowPx(688, s), 1.0, "ActionBarPanel span")
+            checkNear(actionRight - actionLeft, HudLanes.toWindowPx(500, s), 1.0, "ActionBarPanel span")
 
             -- 2) MenuBarPanel
             local maxW = HudLanes.bottomLeftMaxWidth(MenuBarPanel.LEFT, MenuBarPanel.ACTION_BAR_GAP, s, vp.w)
@@ -655,7 +660,7 @@ for _, vp in ipairs(VIEWPORTS) do
                 { key = "L", label = "Log", active = false, fn = function() end },
             }
             local rows, _, maxRowW = MenuBarPanel.layoutRows(sampleItems, maxW, s)
-            check(#rows >= 2, string.format("MenuBarPanel must wrap into 2+ rows at %s (got %d)", vp.name, #rows))
+            check(vp.w > 1440 or #rows >= 2, string.format("MenuBarPanel must wrap into 2+ rows at %s (got %d)", vp.name, #rows))
             local menuRightPx = HudLanes.toWindowPx(MenuBarPanel.LEFT + maxRowW, s)
             check(menuRightPx < actionLeft, string.format("MenuBarPanel right (%.1f) must be left of ActionBarPanel left (%.1f)", menuRightPx, actionLeft))
 

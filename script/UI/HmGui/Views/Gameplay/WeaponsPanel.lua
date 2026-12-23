@@ -166,14 +166,15 @@ function WeaponsPanel.drawSlot(info, size)
     local over = Gui:isMouseOver(FocusType.Mouse)
 
     -- Subtle dark circular backing disc inset cleanly inside the arc
-    Gui:arc(DISC_BG, arcD * 0.42, 0, 360)
-    Gui:setFixedSize(arcD - 4, arcD - 4)
+    -- (a stroke is centred on its line: as wide as the disc is across, it leaves no hole)
+    Gui:arc(DISC_BG, arcD * 0.58, 0, 360)
+    Gui:setFixedSize(arcD * 0.58, arcD * 0.58)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
 
     -- Hover highlight wash and outer ring
     if over then
-        Gui:arc(HOVER_WASH, arcD * 0.42, 0, 360)
-        Gui:setFixedSize(arcD - 4, arcD - 4)
+        Gui:arc(HOVER_WASH, arcD * 0.58, 0, 360)
+        Gui:setFixedSize(arcD * 0.58, arcD * 0.58)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:arc(HOVER_RING, 1.6, 0, 360)
         Gui:setFixedSize(arcD + 5, arcD + 5)
