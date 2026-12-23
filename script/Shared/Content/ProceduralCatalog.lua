@@ -14,7 +14,7 @@
 
 ---@class (exact) ProceduralCatalog
 ---@field _records table<string, ProceduralCatalogRecord> by canonical key: each a generator's own record, with `ref` and `canonicalKey` set
----@field _weapons table<string, WeaponDefinition> by canonical key: weapon records registered via registerWeapon
+---@field _weapons table<string, WeaponDefinition> by canonical key: weapon records registered via registerWeapon or restored from weapon snapshots
 ---@field _order string[] the keys, in the order they were registered
 local ProceduralCatalog = {
     _records = {},
@@ -49,6 +49,9 @@ function ProceduralCatalog:register(identity, record)
     record.ref = identity
     record.canonicalKey = key
     rawset(self._records, key, record)
+    if identity.domain == "weapon" or rawget(record, "kind") == "procedural-weapon" then
+        rawset(self._weapons, key, record)
+    end
     table.insert(self._order, key)
     return record
 end
@@ -98,22 +101,25 @@ function ProceduralCatalog:getKeys()
     return keys
 end
 
----@param record ProceduralCatalogRecord
----@return ProceduralCatalogRecord
+---@param record WeaponDefinition|ProceduralCatalogRecord
+---@return WeaponDefinition|ProceduralCatalogRecord
 function ProceduralCatalog:snapshot(record)
     assert(record and record.ref and record.canonicalKey)
     return copyTable(record)
 end
 
----@param snapshot ProceduralCatalogRecord
+---@param snapshot WeaponDefinition|ProceduralCatalogRecord
 ---@return WeaponDefinition|ProceduralCatalogRecord
 function ProceduralCatalog:restoreSnapshot(snapshot)
-    assert(snapshot and snapshot.ref and snapshot.canonicalKey)
-    local existing = self:resolve(snapshot.canonicalKey)
+    assert(snapshot)
+    local ref = snapshot.ref
+    local key = snapshot.canonicalKey
+    assert(ref and key)
+    local existing = self:resolve(key)
     if existing then
         return existing
     end
-    return self:register(copyTable(snapshot.ref), copyTable(snapshot))
+    return self:register(copyTable(ref), copyTable(snapshot))
 end
 
 return ProceduralCatalog
