@@ -194,7 +194,7 @@ void main() {
   }
   // Lit clouds wrap a little past the terminator (they stand above the ground)
   vec3 cloudLit = cloudTint * saturate((NgL + 0.08) / 1.08);
-  vec3 color = mix(ground, cloudLit, c) * light * sunLight;
+  vec3 color = mix(ground, cloudLit, c) * light * sunLight * starColor;
 
   // What glows of itself: the lights only in the dark, under the clouds dimmed
   if (glow > 0.0) {
@@ -207,7 +207,7 @@ void main() {
     vec3 transmit;
     vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
                            pgAirSteps(airSteps, far), transmit);
-    color = color * transmit + air * sunLight;
+    color = color * transmit + air * sunLight * starColor;
   }
 
   FRAGMENT_CORRECT_DEPTH;

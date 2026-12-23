@@ -12,7 +12,7 @@
 ---   +Z = aft (stern / engines)
 ---   +Y = up (dorsal)
 ---   +X = right (starboard)
----@class MeshBuilderBoxOpts
+---@class (exact) MeshBuilderBoxOpts
 ---@field foreScaleX? number
 ---@field foreScaleY? number
 ---@field foreScale? number
@@ -25,7 +25,7 @@
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderBevelOpts
+---@class (exact) MeshBuilderBevelOpts
 ---@field foreScale? number
 ---@field aftScale? number
 ---@field yaw? number
@@ -34,7 +34,7 @@
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderWedgeOpts
+---@class (exact) MeshBuilderWedgeOpts
 ---@field tipScale? number
 ---@field yaw? number
 ---@field pitch? number
@@ -42,7 +42,7 @@
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderPrismOpts
+---@class (exact) MeshBuilderPrismOpts
 ---@field radius? number
 ---@field radiusA? number
 ---@field radiusB? number
@@ -60,8 +60,9 @@
 ---@field pitch? number
 ---@field roll? number
 ---@field mirror? boolean
+---@field smooth? boolean
 
----@class MeshBuilderLoftStation
+---@class (exact) MeshBuilderLoftStation
 ---@field z number
 ---@field x? number
 ---@field y? number
@@ -75,7 +76,7 @@
 ---@field chineBotY? number
 ---@field ao? number
 
----@class MeshBuilderLoftOpts
+---@class (exact) MeshBuilderLoftOpts
 ---@field ao? number
 ---@field closeFore? boolean
 ---@field closeAft? boolean
@@ -83,7 +84,7 @@
 ---@field panelUV? boolean
 ---@field mirror? boolean
 
----@class MeshBuilderWingSpec
+---@class (exact) MeshBuilderWingSpec
 ---@field rootX? number
 ---@field rootY? number
 ---@field rootZ? number
@@ -98,14 +99,14 @@
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderStrutOpts
+---@class (exact) MeshBuilderStrutOpts
 ---@field sides? number
 ---@field ao? number
 ---@field mirror? boolean
 ---@field phase? number
 ---@field caps? boolean
 
----@class MeshBuilderTorusOpts
+---@class (exact) MeshBuilderTorusOpts
 ---@field minorRy? number
 ---@field ringSegs? number
 ---@field tubeSegs? number
@@ -115,38 +116,52 @@
 ---@field ao? number
 ---@field tubePhase? number
 ---@field mirror? boolean
+---@field smooth? boolean
 
----@class MeshBuilderEngineBellOpts
+---@class (exact) MeshBuilderEngineBellOpts
 ---@field sides? number
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderDishOpts
+---@class (exact) MeshBuilderDishOpts
 ---@field sides? number
 ---@field axis? "x"|"y"|"z"
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderHullRibsOpts
+---@class (exact) MeshBuilderHullRibsOpts
 ---@field axis? "x"|"y"|"z"
 ---@field ribThick? number
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderVentGrilleOpts
+---@class (exact) MeshBuilderVentGrilleOpts
 ---@field ao? number
 ---@field mirror? boolean
 
----@class MeshBuilderSensorMastOpts
+---@class (exact) MeshBuilderSensorMastOpts
 ---@field ao? number
 ---@field mirror? boolean
 ---@field crossbar? boolean
 
----@class MeshBuilder
+---@class (exact) MeshBuilder
+---@field __index MeshBuilder
 ---@field mesh Mesh
 ---@field mirrorX boolean
+---@field autoBeaconPhase boolean
+---@field _beaconIdx integer
+---@field _curUvY number|nil
+---@field _curUvYMirror number|nil
 ---@field track MeshPartTrack|nil the part being added (`trackParts`)
 ---@field parts MeshPart[]|nil the parts added since `trackParts`
+---@field new fun(mesh?: Mesh|nil): MeshBuilder
+---@field newBeacon fun(mesh?: Mesh|nil): MeshBuilder
+---@field metalMaterial fun(paintColor?: number[]|nil, paintAttrib?: number[]|nil, texSet?: string|nil, shipReflectance?: number|nil, materialType?: MaterialType|nil): MaterialInstance
+---@field trimMaterial fun(texSet?: string|nil, tintColor?: number[]|nil): MaterialInstance
+---@field shipTrim fun(texSet?: string|nil, materialType?: MaterialType|nil, dims?: { length: number, beam: number, height?: number }|nil): MaterialInstance
+---@field emissiveMaterial fun(r: number, g: number, b: number, intensity?: number|nil, materialType?: MaterialType|nil): MaterialInstance
+---@field beaconMaterial fun(r: number, g: number, b: number): MaterialInstance
+---@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance }[], opts?: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
 local MeshBuilder = {}
 MeshBuilder.__index = MeshBuilder
 
@@ -237,7 +252,47 @@ function MeshBuilder.new(mesh)
     return setmetatable({
         mesh = mesh or Mesh.Create(),
         mirrorX = false,
+        autoBeaconPhase = false,
+        _beaconIdx = 0,
+        _curUvY = nil,
+        _curUvYMirror = nil,
     }, MeshBuilder)
+end
+
+--- Create a builder for navigation beacons (`Materials.Beacon`) that stamps a
+--- deterministic per-fixture strobe phase into `uv.y` so each fixture blinks
+--- cleanly as one unit without cell-boundary splits.
+---@param mesh Mesh|nil
+---@return MeshBuilder
+function MeshBuilder.newBeacon(mesh)
+    local b = MeshBuilder.new(mesh)
+    b.autoBeaconPhase = true
+    return b
+end
+
+--- Begin a beacon fixture scope if `autoBeaconPhase` is enabled and no outer
+--- scope is active. Returns true if this call owns the scope.
+---@param self MeshBuilder
+---@return boolean
+local function beginBeaconFixture(self)
+    if not self.autoBeaconPhase or self._curUvY ~= nil then
+        return false
+    end
+    local idx = self._beaconIdx + 1
+    self._beaconIdx = idx
+    -- Golden-ratio sequence distributes strobe phases evenly across [0, 1).
+    self._curUvY = (idx * 0.61803398875) % 1.0
+    self._curUvYMirror = ((idx + 0.5) * 0.61803398875) % 1.0
+    return true
+end
+
+---@param self MeshBuilder
+---@param owned boolean
+local function endBeaconFixture(self, owned)
+    if owned then
+        self._curUvY = nil
+        self._curUvYMirror = nil
+    end
 end
 
 --- Return the underlying engine Mesh.
@@ -251,18 +306,20 @@ end
 ---@param p1 number[]
 ---@param p2 number[]
 ---@param ao number|nil
-function MeshBuilder:addTri(p0, p1, p2, ao)
+---@param uvY number|nil
+function MeshBuilder:addTri(p0, p1, p2, ao, uvY)
     local mesh = self.mesh
     local ex1, ey1, ez1 = p1[1] - p0[1], p1[2] - p0[2], p1[3] - p0[3]
     local ex2, ey2, ez2 = p2[1] - p0[1], p2[2] - p0[2], p2[3] - p0[3]
     local nx, ny, nz = normalize3(cross3(ex1, ey1, ez1, ex2, ey2, ez2))
     local u = faceAO(ao, ny)
+    local vCoord = uvY or self._curUvY or 0.5
     local track = self.track
     if track then track:extend(p0); track:extend(p1); track:extend(p2) end
     local i0 = mesh:getVertexCount()
-    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, 0.5)
-    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, 0.5)
-    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, 0.5)
+    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, vCoord)
+    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, vCoord)
+    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, vCoord)
     mesh:addTri(i0, i0 + 1, i0 + 2)
 end
 
@@ -279,13 +336,14 @@ function MeshBuilder:addQuad(p0, p1, p2, p3, ao, v)
     local ex2, ey2, ez2 = p2[1] - p0[1], p2[2] - p0[2], p2[3] - p0[3]
     local nx, ny, nz = normalize3(cross3(ex1, ey1, ez1, ex2, ey2, ez2))
     local u = faceAO(ao, ny)
+    local curV = self._curUvY
     local track = self.track
     if track then track:extend(p0); track:extend(p1); track:extend(p2); track:extend(p3) end
     local i0 = mesh:getVertexCount()
-    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, v and v[1] or 0.0)
-    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, v and v[2] or 0.25)
-    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, v and v[3] or 0.75)
-    mesh:addVertex(p3[1], p3[2], p3[3], nx, ny, nz, u, v and v[4] or 1.0)
+    mesh:addVertex(p0[1], p0[2], p0[3], nx, ny, nz, u, v and v[1] or curV or 0.0)
+    mesh:addVertex(p1[1], p1[2], p1[3], nx, ny, nz, u, v and v[2] or curV or 0.25)
+    mesh:addVertex(p2[1], p2[2], p2[3], nx, ny, nz, u, v and v[3] or curV or 0.75)
+    mesh:addVertex(p3[1], p3[2], p3[3], nx, ny, nz, u, v and v[4] or curV or 1.0)
     mesh:addTri(i0, i0 + 1, i0 + 2)
     mesh:addTri(i0, i0 + 2, i0 + 3)
 end
@@ -302,12 +360,18 @@ end
 function MeshBuilder:addQuadSym(p0, p1, p2, p3, ao, mirror, v)
     self:addQuad(p0, p1, p2, p3, ao, v)
     if mirror then
+        local mv = v and { v[1], v[4], v[3], v[2] } or nil
+        local savedV = self._curUvY
+        if not mv and self._curUvYMirror ~= nil then
+            self._curUvY = self._curUvYMirror
+        end
         self:addQuad(
             { -p0[1], p0[2], p0[3] },
             { -p3[1], p3[2], p3[3] },
             { -p2[1], p2[2], p2[3] },
             { -p1[1], p1[2], p1[3] },
-            ao, v and { v[1], v[4], v[3], v[2] })
+            ao, mv)
+        self._curUvY = savedV
     end
 end
 
@@ -323,7 +387,7 @@ function MeshBuilder:addTriSym(p0, p1, p2, ao, mirror)
             { -p0[1], p0[2], p0[3] },
             { -p2[1], p2[2], p2[3] },
             { -p1[1], p1[2], p1[3] },
-            ao)
+            ao, self._curUvYMirror)
     end
 end
 
@@ -367,6 +431,7 @@ function MeshBuilder:addBox(center, half, opts)
     local aBR = pt( hx * axS, -hy * ayS,  hz)
 
     local mirror = opts.mirror == true
+    local beaconOwned = beginBeaconFixture(self)
     -- Top (+Y)
     self:addQuadSym(fTL, aTL, aTR, fTR, ao, mirror)
     -- Bottom (-Y)
@@ -379,6 +444,7 @@ function MeshBuilder:addBox(center, half, opts)
     self:addQuadSym(aTL, fTL, fBL, aBL, ao * 0.92, mirror)
     -- Starboard (+X)
     self:addQuadSym(fTR, aTR, aBR, fBR, ao * 0.92, mirror)
+    endBeaconFixture(self, beaconOwned)
 end
 
 --- Add a chamfered / beveled hull block along Z (3-station octagonal-section box).
@@ -565,6 +631,8 @@ function MeshBuilder:addPrism(center, length, opts)
 
     -- Ring A at -halfL, Ring B at +halfL.
     -- Angle runs clockwise around +w so (ringA[i], ringB[i], ringB[j], ringA[j]) faces outward.
+    local smooth = opts.smooth ~= nil and opts.smooth or (sides >= 6)
+    local beaconOwned = beginBeaconFixture(self)
     ---@type number[][], number[][]
     local ringA, ringB = {}, {}
     for i = 0, sides - 1 do
@@ -574,9 +642,68 @@ function MeshBuilder:addPrism(center, length, opts)
         ringB[i + 1] = pt(ca * rxB, sa * ryB,  halfL)
     end
 
-    for i = 1, sides do
-        local j = (i % sides) + 1
-        self:addQuadSym(ringA[i], ringB[i], ringB[j], ringA[j], ao, mirror)
+    if smooth then
+        local mesh = self.mesh
+        local track = self.track
+        local drx = rxB - rxA
+        local dry = ryB - ryA
+        local lenW = halfL * 2
+        local rxRef = (rxA + rxB) * 0.5
+        local ryRef = (ryA + ryB) * 0.5
+        if rxRef < 1e-5 then rxRef = 1.0 end
+        if ryRef < 1e-5 then ryRef = 1.0 end
+
+        ---@param flipX boolean
+        local function emitSmoothSide(flipX)
+            local vCoord = (flipX and self._curUvYMirror) or self._curUvY
+            ---@type integer[], integer[]
+            local idxA, idxB = {}, {}
+            for i = 0, sides - 1 do
+                local ang = phase - (i / sides) * 2 * pi
+                local ca, sa = cos(ang), sin(ang)
+                local pA = ringA[i + 1]
+                local pB = ringB[i + 1]
+                local ax, ay, az = flipX and -pA[1] or pA[1], pA[2], pA[3]
+                local bx, by, bz = flipX and -pB[1] or pB[1], pB[2], pB[3]
+                if track then
+                    track:extend({ ax, ay, az })
+                    track:extend({ bx, by, bz })
+                end
+                -- Analytic outward normal: cross(t_axis, t_circ) in (u, v, w).
+                local nu = lenW * ca * ryRef
+                local nv = lenW * sa * rxRef
+                local nw = -(ca * ca * drx * ryRef + sa * sa * dry * rxRef)
+                local lnx, lny, lnz = toLocal(nu, nv, nw)
+                local nx, ny, nz = normalize3(applyRot(m, lnx, lny, lnz))
+                if flipX then nx = -nx end
+                local uAO = faceAO(ao, ny)
+                local base = mesh:getVertexCount()
+                mesh:addVertex(ax, ay, az, nx, ny, nz, uAO, vCoord or 0.0)
+                mesh:addVertex(bx, by, bz, nx, ny, nz, uAO, vCoord or 1.0)
+                idxA[i + 1] = base
+                idxB[i + 1] = base + 1
+            end
+            for i = 1, sides do
+                local j = (i % sides) + 1
+                if flipX then
+                    mesh:addTri(idxA[i], idxA[j], idxB[j])
+                    mesh:addTri(idxA[i], idxB[j], idxB[i])
+                else
+                    mesh:addTri(idxA[i], idxB[i], idxB[j])
+                    mesh:addTri(idxA[i], idxB[j], idxA[j])
+                end
+            end
+        end
+
+        emitSmoothSide(false)
+        if mirror then
+            emitSmoothSide(true)
+        end
+    else
+        for i = 1, sides do
+            local j = (i % sides) + 1
+            self:addQuadSym(ringA[i], ringB[i], ringB[j], ringA[j], ao, mirror)
+        end
     end
 
     if capA then
@@ -593,6 +720,7 @@ function MeshBuilder:addPrism(center, length, opts)
             self:addTriSym(cB, ringB[j], ringB[i], ao * 0.86, mirror)
         end
     end
+    endBeaconFixture(self, beaconOwned)
 end
 
 --- Add a lofted hull along Z from ordered cross-section stations.
@@ -823,9 +951,17 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
     local fullLoop = math.abs((arcEnd - arcStart) - 2 * pi) < 1e-4
     local ao = opts.ao or 0.88
     local tubePhase = opts.tubePhase or (pi / tubeSegs)
+    local smooth = opts.smooth ~= false
+    local beaconOwned = beginBeaconFixture(self)
 
     ---@type number[][][]
     local rings = {}
+    ---@type integer[][]
+    local ringIdx = {}
+    local mesh = self.mesh
+    local track = self.track
+    local curV = self._curUvY
+
     for i = 0, ringSegs do
         if fullLoop and i == ringSegs then break end
         local t = i / ringSegs
@@ -833,38 +969,70 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
         local cu, su = cos(u), sin(u)
         ---@type number[][]
         local ring = {}
+        ---@type integer[]
+        local idxRow = {}
         for j = 0, tubeSegs - 1 do
             local v = tubePhase + (j / tubeSegs) * 2 * pi
             local cv, sv = cos(v), sin(v)
             ---@type number, number, number
             local px, py, pz
+            ---@type number, number, number
+            local nx, ny, nz
             if axis == "z" then
                 -- Ring in XY plane around Z axis
                 px = cx + (majorR + minorRx * cv) * cu
                 py = cy + (majorR + minorRx * cv) * su
                 pz = cz + minorRy * sv
+                nx, ny, nz = normalize3(minorRy * cv * cu, minorRy * cv * su, minorRx * sv)
             else
                 -- Ring in XZ plane around Y axis
                 px = cx + (majorR + minorRx * cv) * cu
                 py = cy + minorRy * sv
                 pz = cz + (majorR + minorRx * cv) * su
+                nx, ny, nz = normalize3(minorRy * cv * cu, minorRx * sv, minorRy * cv * su)
             end
-            ring[j + 1] = { px, py, pz }
+            local p = { px, py, pz }
+            ring[j + 1] = p
+            if smooth then
+                if track then track:extend(p) end
+                local uAO = faceAO(ao, ny)
+                local vi = mesh:getVertexCount()
+                mesh:addVertex(px, py, pz, nx, ny, nz, uAO, curV or (j / tubeSegs))
+                idxRow[j + 1] = vi
+            end
         end
         rings[i + 1] = ring
+        ringIdx[i + 1] = idxRow
     end
 
     local numRings = #rings
     local segCount = fullLoop and numRings or (numRings - 1)
-    for i = 1, segCount do
-        local a = rings[i]
-        local b = rings[(i % numRings) + 1]
-        for j = 1, tubeSegs do
-            local jn = (j % tubeSegs) + 1
-            if axis == "z" then
-                self:addQuad(a[j], b[j], b[jn], a[jn], ao)
-            else
-                self:addQuad(a[j], a[jn], b[jn], b[j], ao)
+    if smooth then
+        for i = 1, segCount do
+            local a = ringIdx[i]
+            local b = ringIdx[(i % numRings) + 1]
+            for j = 1, tubeSegs do
+                local jn = (j % tubeSegs) + 1
+                if axis == "z" then
+                    mesh:addTri(a[j], b[j], b[jn])
+                    mesh:addTri(a[j], b[jn], a[jn])
+                else
+                    mesh:addTri(a[j], a[jn], b[jn])
+                    mesh:addTri(a[j], b[jn], b[j])
+                end
+            end
+        end
+    else
+        for i = 1, segCount do
+            local a = rings[i]
+            local b = rings[(i % numRings) + 1]
+            for j = 1, tubeSegs do
+                local jn = (j % tubeSegs) + 1
+                if axis == "z" then
+                    self:addQuad(a[j], b[j], b[jn], a[jn], ao)
+                else
+                    self:addQuad(a[j], a[jn], b[jn], b[j], ao)
+                end
             end
         end
     end
@@ -895,6 +1063,7 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
         capRing(rings[1], arcStart, axis == "z")
         capRing(rings[numRings], arcEnd, axis ~= "z")
     end
+    endBeaconFixture(self, beaconOwned)
 end
 
 --- Add a flared thruster engine bell pointing aft (+Z) with darkened interior nozzle recess.
@@ -1210,7 +1379,8 @@ end
 
 --- The bounds of the part being built, each side of x = 0 apart (a part
 --- added with `mirror` is two pieces). See `MeshBuilder:trackParts`.
----@class MeshPartTrack
+---@class (exact) MeshPartTrack
+---@field __index MeshPartTrack
 ---@field pos number[] min x, y, z then max x, y, z of the points at x >= 0
 ---@field neg number[] the same at x <= 0
 ---@field mirror boolean the part was added with `mirror`
@@ -1235,7 +1405,7 @@ function PartTrack:extend(p)
 end
 
 --- A tracked part: its centre and half size.
----@class MeshPart
+---@class (exact) MeshPart
 ---@field x number
 ---@field y number
 ---@field z number
@@ -1308,10 +1478,18 @@ function MeshBuilder:takeParts()
     return parts
 end
 
---- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes.
+---@class (exact) MeshBuilderAssembleOpts
+---@field lod? boolean
+
+--- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes and
+--- automatically attaching multi-tier `LodMesh` chains built by Rust QEM
+--- decimation (keeping full-detail `mesh` intact for bounds and physics).
 ---@param entries { mesh: Mesh|MeshBuilder, material: MaterialInstance }[] list of `{ mesh = Mesh|MeshBuilder, material = MaterialInstance }`
+---@param opts MeshBuilderAssembleOpts|nil
 ---@return MeshWithMaterial[]
-function MeshBuilder.assemble(entries)
+function MeshBuilder.assemble(entries, opts)
+    local buildLod = not (opts and opts.lod == false)
+        and LodMesh ~= nil and LodMesh.FromMesh ~= nil
     ---@type MeshWithMaterial[]
     local out = {}
     for _, e in ipairs(entries) do
@@ -1322,7 +1500,17 @@ function MeshBuilder.assemble(entries)
         end
         ---@cast m Mesh
         if m and m:getVertexCount() > 0 and e.material then
-            out[#out + 1] = { mesh = m, material = e.material }
+            ---@type LodMesh|nil
+            local lodMesh = nil
+            if buildLod then
+                local triCount = math.floor(m:getIndexCount() / 3)
+                if triCount >= 120 then
+                    lodMesh = LodMesh.FromMesh(m, 15.0, 0.45, 50.0, 0.18)
+                elseif triCount >= 24 then
+                    lodMesh = LodMesh.FromMesh(m, 20.0, 0.45, 0.0, 0.0)
+                end
+            end
+            out[#out + 1] = { mesh = m, material = e.material, lodMesh = lodMesh }
         end
     end
     return out

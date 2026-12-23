@@ -288,9 +288,14 @@ local mockStationFrame = {
     ---@param n number
     ---@return string
     grouped = function(n) return tostring(math.floor(n + 0.5)) end,
-    ---@param s string
+    ---@param s string|nil
     ---@return string
-    clip = function(s) return s end,
+    truncate = function(s) return tostring(s or "") end,
+    ---@param prefix string
+    ---@param s string|nil
+    ---@param suffix string
+    ---@return string
+    truncateAffix = function(prefix, s, suffix) return prefix .. tostring(s or "") .. suffix end,
     ---@param n number
     ---@return string
     credits = function(n) return tostring(math.floor(n + 0.5)) .. " cr" end,
@@ -1139,12 +1144,11 @@ check(anyContains(capture.texts, "charter +5.0%"),
     "claiming Altair immediately refreshes cached ledger text at same simTime")
 
 -- Immediate invalidation on diplomacy actions (signTruce, signPact, declareWar)
+PolitiesMock.list = {
+    { id = "p1", kind = "security", name = "Concord", short = "Concord", color = { 0.5, 0.7, 1.0 }, isPlayer = false },
+}
 FactionsMock.polities = function()
-    return {
-        list = {
-            { id = "p1", name = "Concord", isPlayer = false },
-        },
-    }
+    return PolitiesMock
 end
 PlayerFaction.diplomacyStatus = function()
     return {

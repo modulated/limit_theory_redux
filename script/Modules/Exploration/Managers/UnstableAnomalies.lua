@@ -1,11 +1,13 @@
 local ffi = require("ffi")
 local StarHazard = require("Modules.Exploration.Managers.StarHazard")
+local CombatLog = require("Modules.Constructs.Systems.CombatLog")
 local Registry = require("Core.ECS.Registry")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
 local RenderingComponents = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local SignalTracker = require("Modules.Sensors.SignalTracker")
 local ShipVoice = require("Shared.Audio.ShipVoice")
@@ -223,12 +225,15 @@ end
 local holeShader
 ---@type ShaderBlockType<DrawBlockData>
 local HoleDrawBlock
+---@type PipelineState
+local HOLE_PIPELINE
 local HOLE_SIZE = 1.6   -- the disk's outer radius (game units); the shadow is about a ninth of it
 
 local function ensureHoleShader()
     if not holeShader then
         holeShader = Cache.Shader("billboard/explosion_draw", "effect/blackhole_draw")
         HoleDrawBlock = holeShader:blockType("DrawBlock")
+        HOLE_PIPELINE = { blend = BlendMode.Alpha, cull = CullFace.None, depthTest = false, depthWrite = false }
     end
 end
 
@@ -262,7 +267,8 @@ local function makeHoleRenderer(anom)
             local cam = CameraManager:getActiveCameraEntity()
             local ct = cam and cam:get(PhysicsComponents.Transform)
             if ct then camUp = ct:getRot():getUp() end
-            pass:setPipeline(Pipelines.get(holeShader, Pipelines.Alpha))
+            pass:setPipeline(Pipelines.get(holeShader, HOLE_PIPELINE))
+            SceneDepth.bind(pass, 0)
             local d = pass:alloc(HoleDrawBlock)
             local m = d.mWorld
             m[0], m[5], m[10], m[15] = 1, 1, 1, 1
@@ -713,7 +719,7 @@ function UnstableAnomalies:advancePairs(game, dt, materializeNew)
                         SignalTracker.scanning = false
                     end
                     if mat.discovered then
-                        game:alert("ANOMALY", "Unstable Anomaly to " .. mat.destName .. " has collapsed.",
+                        game:alert("ANOMALY", Copy.anomalyDestinationLabel(mat.destName) .. " has collapsed.",
                             { 0.75, 0.55, 0.95 })
                         ShipVoice.play("anomaly_collapsed")
                     end
@@ -814,11 +820,18 @@ function UnstableAnomalies:enter(game, anom)
     local risk = UnstableAnomalies.transitRisk(anom)
     if risk > 0 and math.random() < risk and not game.debugGod then
         local CoreComponents = require("Modules.Core.Components")
-        local health = game.playerShip and game.playerShip:get(CoreComponents.Health)
+        local ship = game.playerShip
+        local health = ship and ship:get(CoreComponents.Health)
         local hit = 0
         if health then
+            local hp = health:getCurrentHealth()
             hit = health:getMaxHealth() * Config.game.anomalies.damage
-            health:setCurrentHealth(math.max(1, health:getCurrentHealth() - hit))
+            local nextHp = math.max(1, hp - hit)
+            health:setCurrentHealth(nextHp)
+            local applied = hp - nextHp
+            if applied > 0 and ship then
+                CombatLog:reportHazard(ship, "Rough transit", applied, applied, false, game.simTime)
+            end
         end
         FeedbackCue.emit("anomaly_rough_transit", hit > 0 and hit or nil)
         game:notify("Rough transit: the anomaly's collapse tore at the hull.", { 1.0, 0.4, 0.35 })
@@ -904,7 +917,7 @@ function UnstableAnomalies:mapEntries(game)
                 out[#out + 1] = {
                     entity = a.anchorEntity,
                     position = a.position,
-                    label = "Unstable wormhole to " .. a.destName,
+                    label = Copy.anomalyDestinationLabel(a.destName),
                     color = { 0.65, 0.48, 1.00 },
                     anomaly = true,
                     discovered = true,
@@ -921,7 +934,7 @@ function UnstableAnomalies:mapEntries(game)
                     local offset, track = SignalTracker:observe({
                         key = key, kind = "anomaly", entity = a.anchorEntity, subject = a, pos = a.position,
                         here = here, noise = noise, identifyAt = IDENTIFY_RANGE * scan, seed = a.seed,
-                        label = "Unstable Anomaly Signal", loudness = loud, now = game.simTime or 0,
+                        label = Copy.anomalySignalLabel(), loudness = loud, now = game.simTime or 0,
                     })
                     out[#out + 1] = {
                         entity = a.anchorEntity,
@@ -930,7 +943,7 @@ function UnstableAnomalies:mapEntries(game)
                         anomaly = true,
                         resourceZone = true,
                         loudness = loud,
-                        label = loud >= 0.5 and "Unstable Anomaly Signal (Swelling)" or "Unstable Anomaly Signal (Faint)",
+                        label = Copy.anomalySignalLabel(loud),
                         color = { 0.65, 0.48, 1.00 },
                         offset = offset,
                         uncertainty = track.shownSigma or track.sigma,
@@ -954,8 +967,8 @@ function UnstableAnomalies:overviewEntries(shipPos)
             local d = distance3(shipPos, a.position)
             out[#out + 1] = {
                 entity = a.anchorEntity,
-                name = string.format("Unstable wormhole to %s", a.destName),
-                kind = "Wormhole",
+                name = Copy.anomalyDestinationLabel(a.destName),
+                kind = Copy.ANOMALY_KIND,
                 category = "gate",
                 distance = math.max(0, d - 0.35),
                 radius = 0.35,

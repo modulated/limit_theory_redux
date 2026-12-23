@@ -33,7 +33,39 @@ local Loaded = require("Shared.Helpers.Loaded")
 --- ships' team and the key of the player's standing with it. `present`
 --- says which realm or clan of a kind is in a system, so which one a ship
 --- spawned there belongs to.
----@class Polities
+---@class (exact) Polities
+---@field list Polity[]
+---@field byId table<string, Polity>
+---@field hold table<integer, SystemHold>
+---@field guild { name: string, short: string, color: number[], lore?: PolityLore }|nil
+---@field galaxy Galaxy|nil
+---@field adjacent table<integer, integer[]>
+---@field currentId integer
+---@field clock number
+---@field rounds integer
+---@field cache table<string, Polity|false>
+---@field capitalDist table<string, table<integer, integer>>
+---@field pending PolitiesSave|nil
+---@field homeLevel integer|nil
+---@field announce fun(text: string, color: number[], systemId: integer|nil, urgent: boolean|string|nil)|nil
+---@field seeds table<integer, { owner: string, control: number }>|nil
+---@field activeRound table<integer, integer>
+---@field ledger table<integer, table<string, number>>
+---@field onPlayerLead fun(systemId: integer)|nil
+---@field onHostilityChange (fun())|nil
+---@field taken table<string, number>
+---@field diplomacy table<string, DiplomacyRelation>
+---@field warExhaustion table<string, number>
+---@field shareVersion integer
+---@field sharesCacheVersion integer
+---@field sharesCache table<integer, { id: string, share: number }[]>
+---@field sharesLineCache table<integer, table<integer, string>>
+---@field heldCountVersion integer
+---@field heldCountCache table<string, integer>
+---@field STANCES { WAR: DiplomacyStance, RIVALRY: DiplomacyStance, TRUCE: DiplomacyStance, PACT: DiplomacyStance, ALLIANCE: DiplomacyStance }
+---@field GUILD string
+---@field PLAYER string
+---@field pairKey fun(a: string, b: string): string
 local Polities = {
     ---@type Polity[]
     list = {},
@@ -84,6 +116,10 @@ local Polities = {
     sharesCache = {},
     ---@type table<integer, table<integer, string>> cached sharesLine(systemId, n) strings
     sharesLineCache = {},
+    ---@type integer shareVersion that heldCountCache was built for
+    heldCountVersion = -1,
+    ---@type table<string, integer> cached per-polity held system counts
+    heldCountCache = {},
 }
 
 --- Valid bilateral diplomacy stances between polities.
@@ -102,7 +138,7 @@ Polities.PLAYER = "player_polity"
 local GUILD, PLAYER_POLITY_ID = Polities.GUILD, Polities.PLAYER
 local SHELTER_PLAYER_GUILD = { [PLAYER_POLITY_ID] = true, [GUILD] = true }
 
----@class Polity
+---@class (exact) Polity
 ---@field id string "p1", "p2", ...: the key the player's standing is kept under
 ---@field kind string Factions.Security (a realm) or Factions.Pirate (a clan)
 ---@field name string
@@ -117,14 +153,14 @@ local SHELTER_PLAYER_GUILD = { [PLAYER_POLITY_ID] = true, [GUILD] = true }
 
 ---@alias DiplomacyStance "war"|"rivalry"|"truce"|"pact"|"alliance"
 
----@class DiplomacyRelation
+---@class (exact) DiplomacyRelation
 ---@field stance DiplomacyStance
 ---@field truceUntil integer|nil round when an active truce expires
 ---@field since integer|nil round when the current stance began
 
 --- What a game saves of the polities: who holds what (the names come back
 --- from the seed), diplomacy state, and the player's own polity if founded.
----@class PolitiesSave
+---@class (exact) PolitiesSave
 ---@field clock number
 ---@field rounds integer
 ---@field systems PolitiesHoldSave[]
@@ -132,10 +168,10 @@ local SHELTER_PLAYER_GUILD = { [PLAYER_POLITY_ID] = true, [GUILD] = true }
 ---@field diplomacy table<string, DiplomacyRelation>|nil
 ---@field warExhaustion table<string, number>|nil
 
----@class PolitiesHoldSave: SystemHold
+---@class (exact) PolitiesHoldSave: SystemHold
 ---@field id integer the system
 
----@class SystemHold
+---@class (exact) SystemHold
 ---@field owner string polity id
 ---@field shares table<string, number> polity id (or "guild", "player_polity") -> share, summing to 1
 ---@field since integer|nil the round it changed hands (no strikes on it for `grace` rounds)
@@ -180,6 +216,8 @@ function Polities:reset()
     self.sharesCacheVersion = self.shareVersion
     self.sharesCache = {}
     self.sharesLineCache = {}
+    self.heldCountVersion = self.shareVersion
+    self.heldCountCache = {}
 end
 
 --- Jumps from `from` to every system.
@@ -228,6 +266,7 @@ function Polities:add(kind, fields)
     }
     self.list[#self.list + 1] = polity
     self.byId[polity.id] = polity
+    self.shareVersion = self.shareVersion + 1
     return polity
 end
 
@@ -2221,11 +2260,19 @@ end
 ---@param polityId string
 ---@return integer systems held
 function Polities:heldBy(polityId)
-    local n = 0
-    for _, h in pairs(self.hold) do
-        if h.owner == polityId then n = n + 1 end
+    if self.heldCountVersion ~= self.shareVersion then
+        ---@type table<string, integer>
+        local counts = {}
+        for _, h in pairs(self.hold) do
+            local owner = h.owner
+            if owner then
+                counts[owner] = (counts[owner] or 0) + 1
+            end
+        end
+        self.heldCountCache = counts
+        self.heldCountVersion = self.shareVersion
     end
-    return n
+    return self.heldCountCache[polityId] or 0
 end
 
 --- A line about who holds a system, e.g. "Held: the Thalarion Concord (72%)".

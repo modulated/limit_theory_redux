@@ -177,6 +177,9 @@ files["script/UI/HmGui/Views/Gameplay/OverviewPanel.lua"] = {
 files["script/UI/HmGui/Views/Gameplay/WindowsPanel.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { drawerTab = { read_only = false } } } },
 }
+files["script/UI/HmGui/Views/MainMenu/Newgame.lua"] = {
+    read_globals = { Meridian = { other_fields = true, fields = { newGameProblem = { read_only = false } } } },
+}
 files["script/Shared/Audio/MusicPlayer.lua"] = {
     read_globals = {
         Enums = {
@@ -227,6 +230,7 @@ files["script/Shared/UserSettings.lua"] = {
                         fullscreen = { read_only = false },
                         fullscreenExclusive = { read_only = false },
                         presentMode = { read_only = false },
+                        renderScale = { read_only = false },
                         resX = { read_only = false },
                         resY = { read_only = false },
                         vsync = { read_only = false },
@@ -309,7 +313,7 @@ files["script/UI/HmGui/Views/MainMenu/Background.lua"] = {
     read_globals = {
         GameState = {
             other_fields = true,
-            fields = { ui = { other_fields = true, fields = { backgroundClockEnabled = { read_only = false } } } },
+            fields = { ui = { other_fields = true, fields = { backgroundClockEnabled = { read_only = false }, backgroundMuted = { read_only = false } } } },
         },
     },
 }
@@ -346,6 +350,7 @@ files["script/UI/HmGui/Views/MainMenu/Settings.lua"] = {
                         filmGrain = { read_only = false },
                         fov = { read_only = false },
                         look = { read_only = false },
+                        renderScale = { read_only = false },
                         shakeIntensity = { read_only = false },
                         smoothing = { read_only = false },
                         speedIntensity = { read_only = false },

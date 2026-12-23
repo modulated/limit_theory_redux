@@ -705,6 +705,23 @@ function Meridian:mapNpcs()
     return out
 end
 
+--- Refresh and cache the sensor snapshot used by the system map.
+---@return MeridianMapEntry[]
+function Meridian:refreshMapNpcs()
+    local entries = self:mapNpcs()
+    self._cachedMapNpcs = entries
+    return entries
+end
+
+--- The latest cached sensor snapshot for the system map, populated on demand.
+---@return MeridianMapEntry[]
+function Meridian:cachedMapNpcs()
+    if not self._cachedMapNpcs then
+        return self:refreshMapNpcs()
+    end
+    return self._cachedMapNpcs
+end
+
 --- Where the system's undiscovered salvage, zones and anomalies roughly
 --- are: wide circles on the system map (MapAreas).
 ---@return MapArea[]
@@ -762,7 +779,7 @@ end
 
 --- The status lines over the action bar (what is in reach, the course,
 --- contracts' time...): set by `drawNavigation`, drawn over the UI, as they
---- sit on the bottom strip. Drawn once.
+--- sit just over the action bar. Drawn once.
 function Meridian:drawStatusLines()
     local draw = self.statusLines
     self.statusLines = nil
@@ -872,7 +889,7 @@ function Meridian:drawNavigation(dt)
     -- The game's sensor HUD is up unless the scenario brings its own
     local liveSensorHud = not (self.scenario and self.scenario.hud)
 
-    -- (They sit on the bottom strip, so they are drawn after the UI:
+    -- (They sit just over the action bar, so they are drawn after the UI:
     -- `drawStatusLines`, after `Gui:draw` has published live HudLanes bounds)
     self.statusLines = function()
         -- (No radar any more: the lines sit just over the action bar's row, which

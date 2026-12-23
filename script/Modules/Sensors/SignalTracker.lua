@@ -9,6 +9,17 @@ local Copy                = require("Shared.Copy")
 --- sensors' (SignalTracker:observe)
 local SHOWN_HALF_LIFE = 1.2
 
+---@return string, string
+local function sensorKeys()
+    if not rawget(_G, "Button") and not package.loaded["Input.ControlsHelp"] then
+        return "G", "Z"
+    end
+    local ControlsHelp = require("Input.ControlsHelp")
+    local GeneralActions = require("Input.ActionBindings.GeneralActions")
+    return ControlsHelp.keyOf(GeneralActions.SensorScan) or "G",
+        ControlsHelp.keyOf(GeneralActions.SensorPulse) or "Z"
+end
+
 --- Signal tracking: where the sensors put what they hear but cannot name
 --- (ships beyond identification, salvage, resource zones, unstable
 --- anomalies), how sure they are, and what the player's scans and pulses
@@ -247,7 +258,13 @@ function SignalTracker:observe(o)
     if t.refined and t.truth then
         t.refined = t.refined + distance(t.truth, o.pos)
     end
-    t.truth = { x = o.pos.x, y = o.pos.y, z = o.pos.z }
+    local truth = t.truth
+    if truth then
+        truth.x, truth.y, truth.z = o.pos.x, o.pos.y, o.pos.z
+    else
+        truth = { x = o.pos.x, y = o.pos.y, z = o.pos.z }
+        t.truth = truth
+    end
     t.distance = distance(o.here, o.pos)
     t.passive = o.noise
     t.sigma = math.min(t.passive, t.refined or math.huge)
@@ -255,9 +272,12 @@ function SignalTracker:observe(o)
     -- there (not yet identified), rule out that empty spot and pull the estimate
     -- closer to the real position instead of letting the marker jitter on the nose.
     if not t.identified and t.sigma > 0.04 then
-        local off = SignalTracker.offsetOf(t)
-        local est = { x = t.truth.x + off.x, y = t.truth.y + off.y, z = t.truth.z + off.z }
-        if distance(o.here, est) < math.max(0.25, t.sigma * 0.45) then
+        local s = (t.shownSigma or t.sigma) * 0.6
+        local dx = o.here.x - (truth.x + t.dir.x * s)
+        local dy = o.here.y - (truth.y + t.dir.y * s)
+        local dz = o.here.z - (truth.z + t.dir.z * s)
+        local thresh = math.max(0.25, t.sigma * 0.45)
+        if dx * dx + dy * dy + dz * dz < thresh * thresh then
             t.refined = math.min(t.refined or t.passive, math.max(0.03, t.sigma * 0.30))
             t.sigma = math.min(t.passive, t.refined)
         end
@@ -320,7 +340,7 @@ function SignalTracker:trackOf(game, entity)
         if not a.collapsed and same(a.anchorEntity, entity) then
             local t = self:ensure("anomaly:" .. a.key, "anomaly", entity, a.seed)
             t.subject = a
-            t.label = "Unstable wormhole to " .. a.destName
+            t.label = Copy.anomalyDestinationLabel(a.destName)
             t.identifyAt = UnstableAnomalies.IDENTIFY_RANGE
             t.identified = a.discovered
             t.analysed = t.analysed or a.analysed == true
@@ -452,8 +472,9 @@ function SignalTracker:cycle(game)
     end
     local t = list[pick]
     self:select(game, t.key)
-    game:notify(string.format("Signal: %s  ±%s  (G scan, Z pulse)", t.label,
-        UniverseScaleConfig:formatDistance(t.sigma)), { 1.0, 0.86, 0.45 })
+    local scanKey, pulseKey = sensorKeys()
+    game:notify(string.format("Signal: %s  ±%s  (%s scan, %s pulse)", t.label,
+        UniverseScaleConfig:formatDistance(t.sigma), scanKey, pulseKey), { 1.0, 0.86, 0.45 })
 end
 
 ------------------------------------------------------------------------------
@@ -692,7 +713,7 @@ function SignalTracker:identify(game, t)
         game:lockTarget(t.entity, subject.label, subject.faction)
     elseif t.kind == "anomaly" then
         require("Modules.Exploration.Managers.UnstableAnomalies"):discover(subject --[[@as UnstableAnomaly]], game, false)
-        t.label = "Unstable wormhole to " .. subject.destName
+        t.label = Copy.anomalyDestinationLabel(subject.destName)
     elseif t.kind == "salvage" then
         require("Modules.Exploration.Managers.SalvageSites"):discoverSite(subject --[[@as SalvageSite]], game, false)
         t.label = subject.name
@@ -936,8 +957,9 @@ function SignalTracker:updateApproach(game, dt)
         self.approaching = nil
         if not t.identified then
             self:select(game, key)
-            game:notify("At the signal's estimated position: pulse (Z) or scan (G) to pin it down.",
-                { 0.55, 0.85, 1.0 })
+            local scanKey, pulseKey = sensorKeys()
+            game:notify(string.format("At the signal's estimated position: pulse (%s) or scan (%s) to pin it down.",
+                pulseKey, scanKey), { 0.55, 0.85, 1.0 })
         end
         return
     end
