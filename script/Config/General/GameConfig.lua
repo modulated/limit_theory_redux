@@ -576,6 +576,22 @@ Config.game = {
         },
     },
 
+    -- Remnant in the economy (Modules/Economy/Managers/RemnantOps.lua). A
+    -- system whose rifts hold at least `minUnits` between them refines Raw
+    -- Remnant at its trade hub, and its miners rake the rifts for it. The
+    -- crust of a rift grows back by `regrowPerHour` of all it can hold. A
+    -- miner takes `timePerUnit` seconds a unit, leaves `keepShare` of the
+    -- crust where it is, only sets out for `minLoad` units or more, and
+    -- keeps away from a rift stirred past `leaveAt` (0..1).
+    remnant = {
+        minUnits      = 10,
+        regrowPerHour = 0.5,
+        timePerUnit   = 12.0,
+        keepShare     = 0.35,
+        minLoad       = 2,
+        leaveAt       = 0.6,
+    },
+
     -- Planets (Modules/CelestialObjects/Managers/Planets.lua): one deposit
     -- each, by the planet's type (res/data/ores.toml [composition.planet_*]).
     -- Only a Planetary Lance (tool kind "planet") on a hull with a planet
@@ -637,6 +653,11 @@ Config.game = {
         budget             = { 12000, 28000 },
         maxLines           = 8,
         maxLineBudgetShare = 0.5,
+        -- Never carried between systems (it crumbles on the way)
+        homeOnly           = { "Raw Remnant" },
+        -- Only from a neighbouring system with some to spare: the markets
+        -- beyond the galaxy have none
+        neighboursOnly     = { "Refined Remnant" },
     },
 
     -- What the goods are for (Modules/Economy/Managers/Demand.lua). Every
@@ -941,7 +962,7 @@ Config.game = {
         contrabandStock = { cap = 20, restockEvery = 600 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
         fittings       = { "Shadow Hold", "Enhanced Shadow Hold", "Reliquary Hold", "Falseface Beacon",
-            "Black Ledger", "Hushbox" },
+            "Black Ledger", "Hushbox", "Cutting Still" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
         -- (analysed) within `analyseRange` gives itself away if it is the
@@ -1295,9 +1316,10 @@ Config.game = {
                                -- (at 3 what a station makes sat at the glut price for good)
         maxLineInputValue = 18000, -- credits' worth of input per run a station can keep up with
         -- Goods too scarce to keep a station's line fed: they come out of
-        -- wrecks and rifts, and only players work those yet. Recipes that
-        -- take them are the player's to run.
-        noStationLines = { "Raw Remnant", "Refined Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice" },
+        -- wrecks and closed rifts. Recipes that take them are the player's
+        -- to run. (Raw Remnant: but for a hub its system's miners supply,
+        -- RemnantOps.)
+        noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

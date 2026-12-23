@@ -89,14 +89,11 @@ In order: each step builds on the one before.
          the entities.
    - [ ] **Riftmaw Projector and Anathema Torpedo**, with the first entities. The Worldscar Lance
          is meant to crack stations too: nothing can shoot a station yet.
-   - [ ] **Modules that wait for their system.** Cutting Still with the remnant economy, Navigator's
-         Cradle with navigators, Unbound Familiar and Carrion Drones with drones that fly.
+   - [ ] **Modules that wait for their system.** Navigator's Cradle with navigators,
+         Unbound Familiar and Carrion Drones with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **Remnant economy.** NPC rift miners and remnant haulers, on screen and off. Then drop
-         remnant from `Config.game.production.noStationLines`.
    - [ ] **Gatefire.** Gates hold and burn fuel: Bright, Guttering, Ember, Dark, with the
-         Vesperate's reserve keeping about a quarter of freight moving. Only once
-         `economy-sim` shows a steady remnant supply.
+         Vesperate's reserve keeping about a quarter of freight moving.
    - [ ] **Tolls and the capital limit.** Tolls by hull size; a guttering gate refuses capitals;
          gate state on the map, the HUD and in routes.
    - [ ] **Fighting over fuel.** Fuel contracts, raids on remnant convoys, sabotage.

@@ -881,6 +881,51 @@ HANDLERS.vesperBell = function(ship, fitting, game)
     return true
 end
 
+--- One batch in a Cutting Still: what goes in, and what comes out.
+local STILL = { remnant = 3, slag = 3, cut = 4 }
+
+--- Cutting Still: Raw Remnant and slag from the hold into Cut Remnant. A
+--- batch goes wrong `magnitude` of the time, in one of three ways as likely
+--- as each other: it curdles, it burns the hull, or it burns more remnant.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.cuttingStill = function(ship, fitting, game)
+    local Items = require("Shared.Registries.Items")
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    local raw, slag, cut = Items:getByName("Raw Remnant"), Items:getByName("Anodized Slag"), Items:getByName("Cut Remnant")
+    if not hold or not raw or not slag or not cut then return false, "no cargo hold" end
+    if hold:count(raw.id) < STILL.remnant or hold:count(slag.id) < STILL.slag then
+        return false, string.format("needs %d Raw Remnant and %d Anodized Slag in the hold", STILL.remnant, STILL.slag)
+    end
+    hold:remove(raw.id, STILL.remnant)
+    hold:remove(slag.id, STILL.slag)
+    local roll, wrong = math.random(), fitting.ability.magnitude or 0
+    if roll >= wrong then
+        hold:add(cut.id, STILL.cut)
+        emitAbilityFeedback(ship, game, string.format("Cutting Still: %d Cut Remnant", STILL.cut), { 0.95, 0.80, 0.40 })
+        return true
+    end
+    local health = ship:get(CoreComponents.Health)
+    ---@type string
+    local message
+    if roll < wrong / 3 then
+        message = "Cutting Still: the batch curdled. Nothing to show for it"
+    elseif roll < wrong * 2 / 3 and health then
+        -- (it scorches, but never finishes a ship off)
+        local current = health:getCurrentHealth()
+        local burned = math.max(0, math.min(current - 1, health:getMaxHealth() * 0.12))
+        health:setCurrentHealth(current - burned)
+        message = string.format("Cutting Still: fire on board. -%d hull, batch lost", math.floor(burned + 0.5))
+    else
+        local more = hold:remove(raw.id, math.min(STILL.remnant, hold:count(raw.id)))
+        message = string.format("Cutting Still: fire in the hold. %d Raw Remnant lost", STILL.remnant + more)
+    end
+    emitAbilityFeedback(ship, game, message, { 1.0, 0.45, 0.45 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -912,6 +957,7 @@ local ABILITY_CUES = {
     conjoinedFate   = "ability_grav_tether",
     censer          = "ability_chaff",
     vesperBell      = "ability_survey_scan",
+    cuttingStill    = "ability_onboard_refine",
 }
 
 AbilitySystem.CUES = ABILITY_CUES

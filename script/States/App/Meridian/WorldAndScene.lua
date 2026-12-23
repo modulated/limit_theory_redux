@@ -1204,6 +1204,8 @@ function Meridian:spawnStations()
         local oreIds = self:systemOreIds()
         local op = i == 1 and LunarOps.at(self.currentSystemId or 1)
         station.lunarMineral = op and op.itemId or nil
+        station.remnantSupply = i == 1 and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
+            self.currentSystemId or 1, hostilityIdx) or nil
         ProductionSystem:assign(station, self.rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, self.rng, oreIds)
 

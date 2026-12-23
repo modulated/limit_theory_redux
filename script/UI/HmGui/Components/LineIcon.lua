@@ -242,6 +242,10 @@ ICONS.ability_censer = shape(with(loop({ 0.20, 0.56, 0.80, 0.56, 0.66, 0.90, 0.3
 ICONS.ability_vesperBell = shape(with(loop({ 0.36, 0.16, 0.64, 0.16, 0.72, 0.60, 0.90, 0.76, 0.10, 0.76, 0.28, 0.60 }), {
     { 0.42, 0.92, 0.58, 0.92, 0 },
 }))
+-- a flask and its flame
+ICONS.ability_cuttingStill = shape(with(loop({ 0.42, 0.10, 0.58, 0.10, 0.58, 0.32, 0.80, 0.68, 0.20, 0.68, 0.42, 0.32 }), {
+    { 0.40, 0.92, 0.50, 0.78, 0 }, { 0.60, 0.92, 0.50, 0.78, 0 },
+}))
 ICONS.ability_onboardRefine = shape(with(loop(HEX), {
     { 0.5, 0.30, 0.5, 0.68, 0 }, { 0.36, 0.54, 0.5, 0.68, 0 }, { 0.64, 0.54, 0.5, 0.68, 0 },
 }))

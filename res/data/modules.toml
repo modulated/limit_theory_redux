@@ -2051,4 +2051,15 @@ class = "S"
 description = "Shows how close a rift is to opening, and charts rifts from five times as far."
 effects = { add = { riftSight = 1 }, scale = { maxShield = 0.96 } }
 
-# The next free module id: 204
+[[module]]
+id = 204
+name = "Cutting Still"
+item = "Cutting Still"
+slot = "module"
+class = "S"
+description = "Stretches Raw Remnant with Anodized Slag into Cut Remnant, aboard ship. A batch can go wrong."
+blackMarket = true
+effects = { scale = { maxShield = 0.95 } }
+ability = { key = "cuttingStill", cooldown = 25, magnitude = 0.18 }
+
+# The next free module id: 205

@@ -253,6 +253,7 @@ MODULE_LOOKS = {
     'Dead Man\'s Covenant': ('fragment', dict(core=(0.5, 1.8, 1.4))),
     'Shrouded Hold': ('crate', dict(col=(0.16, 0.12, 0.24), stripe=(0.5, 0.42, 0.62), size=(0.62, 0.45, 0.45))),
     'Rift Flux Spectrometer': ('dish', dict(array=False, lamp=(1.6, 0.8, 2.8))),
+    'Cutting Still': ('vials', dict(liquid=(1.1, 0.35, 1.7))),
     'Foundry Heart': ('reactor', dict(core=(2.8, 1.2, 0.15), cage=(0.3, 0.22, 0.18), ring=True)),
 }
 

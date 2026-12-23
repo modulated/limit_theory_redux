@@ -2,6 +2,7 @@ local Items = require("Shared.Registries.Items")
 local Productions = require("Shared.Registries.Productions")
 local OreData = require("Shared.Data.OreData")
 local LunarOps = require("Modules.Economy.Managers.LunarOps")
+local RemnantOps = require("Modules.Economy.Managers.RemnantOps")
 local Loaded = require("Shared.Helpers.Loaded")
 
 ---@alias GalaxyEconomySave { stations: table<string, GalaxyLedger>, systems: table<integer, GalaxySystemState> }
@@ -66,7 +67,7 @@ local GalaxyEconomy = {
     pass = nil,
     --- The game clock this frame (a pass reads it as it goes)
     now = 0,
-    ---@type table<string, number> credits' worth (base prices) moved, since the game began
+    ---@type table<string, number> credits' worth (base prices) moved, since the game began (`raked`: units of Raw Remnant)
     stats = {},
 }
 
@@ -114,7 +115,7 @@ end
 
 local function newStats()
     return { mined = 0, imported = 0, fromNeighbours = 0, exported = 0, toNeighbours = 0, moved = 0,
-             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0 }
+             people = 0, unmet = 0, upkeep = 0, built = 0, runs = 0, raked = 0 }
 end
 
 --- A new game: nothing kept.
@@ -226,6 +227,7 @@ end
 ---@field stationArchetype string|nil
 ---@field isTradeHub boolean|nil
 ---@field lunarMineral integer|nil the moon mineral a lunar operation supplies it with (a capital's trade hub: LunarOps)
+---@field remnantSupply integer|nil Raw Remnant, at a trade hub its system's rifts keep supplied (RemnantOps)
 ---@field isHideout boolean|nil
 ---@field systemHostility integer|nil
 ---@field systemRuleset string|nil
@@ -310,6 +312,7 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                 station.systemRuleset = system.ruleset and system.ruleset.name or nil
                 local op = i == 1 and require("Modules.Economy.Managers.LunarOps").at(system.id)
                 station.lunarMineral = op and op.itemId or nil
+                station.remnantSupply = i == 1 and RemnantOps.supplies(galaxy, system.id, system.hostility) or nil
                 ProductionSystem:assign(station, rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
                 StationTradeSystem:stock(station, rng, oreIds)
                 local key = string.format("%d:%d", system.id, i)
@@ -770,6 +773,24 @@ local function budget(ledger)
     return b[1] + (b[2] - b[1]) * roll(ledger)
 end
 
+--- What a ledger holds of an item over what it exports down to.
+---@param ledger GalaxyLedger
+---@param id integer
+---@return number
+local function spareOf(ledger, id)
+    return (ledger.stock[id] or 0) - (targetOf(ledger, id) or math.huge) * Config.game.freight.exportAbove
+end
+
+--- What a ledger still has room for of an item before it would export it.
+---@param ledger GalaxyLedger
+---@param id integer
+---@return number
+local function roomFor(ledger, id)
+    local target = targetOf(ledger, id)
+    if not target or ledger.isHideout then return 0 end
+    return target * Config.game.freight.exportAbove - (ledger.stock[id] or 0)
+end
+
 --- An import run (Freight.importRun, on ledgers): what the system does not
 --- make, for the station shortest of it, out of the neighbours' spare
 --- first, then from beyond.
@@ -777,6 +798,7 @@ end
 ---@param neighbours GalaxyLedger[]
 ---@param made table<integer, boolean>
 local function importRun(ledgers, neighbours, made)
+    local Freight = require("Modules.Economy.Managers.Freight")
     local f = Config.game.freight
     local best, bestLines, bestEmpty = nil, nil, 0
     for _, ledger in ipairs(ledgers) do
@@ -784,11 +806,16 @@ local function importRun(ledgers, neighbours, made)
         local lines = {}
         local empty = 0
         for id in pairs(ledger.target) do
-            if not made[id] then
+            if not made[id] and Freight.travels(id) then
                 local target = targetOf(ledger, id) or 0
                 local held = ledger.stock[id] or 0
                 if held < target * f.importBelow then
                     local units = math.floor(target * f.importTo - held)
+                    if Freight.neighboursOnly(id) then
+                        local spare = 0
+                        for _, there in ipairs(neighbours) do spare = spare + math.max(0, spareOf(there, id)) end
+                        units = math.min(units, math.floor(spare))
+                    end
                     local short = units / (target * f.importTo)
                     lines[#lines + 1] = { id = id, units = units, worth = units * priceOf(id), need = short }
                     empty = empty + short
@@ -803,7 +830,7 @@ local function importRun(ledgers, neighbours, made)
         local need = order.units
         for _, there in ipairs(neighbours) do
             if need <= 0 then break end
-            local spare = (there.stock[order.id] or 0) - (targetOf(there, order.id) or math.huge) * f.exportAbove
+            local spare = spareOf(there, order.id)
             if spare >= 1 then
                 local got = take(there, order.id, math.min(spare, need))
                 need = need - got
@@ -831,8 +858,14 @@ local function exportRun(ledgers, neighbours)
         local worth = 0
         for id in pairs(ledger.target) do
             local def = Items:getDefinition(id)
-            if def and def.group ~= "Waste" then
-                local spare = math.floor(math.min(Freight.galaxyTakes(id),
+            if def and def.group ~= "Waste" and Freight.travels(id) then
+                ---@type number
+                local takes = Freight.galaxyTakes(id)
+                if Freight.neighboursOnly(id) then
+                    takes = 0
+                    for _, there in ipairs(neighbours) do takes = takes + math.max(0, math.floor(roomFor(there, id))) end
+                end
+                local spare = math.floor(math.min(takes,
                     (ledger.stock[id] or 0) - (targetOf(ledger, id) or 0) * f.exportAbove))
                 if spare >= 1 then
                     local w = spare * priceOf(id)
@@ -849,16 +882,13 @@ local function exportRun(ledgers, neighbours)
         local left = take(best, order.id, order.units)
         for _, there in ipairs(neighbours) do
             if left <= 0 then break end
-            local target = targetOf(there, order.id)
-            if target and not there.isHideout then
-                local room = target * f.exportAbove - (there.stock[order.id] or 0)
-                if room >= 1 then
-                    ---@type number
-                    local units = room < left and room or left
-                    put(there, order.id, units)
-                    left = left - units
-                    GalaxyEconomy.stats.toNeighbours = GalaxyEconomy.stats.toNeighbours + units * priceOf(order.id)
-                end
+            local room = roomFor(there, order.id)
+            if room >= 1 then
+                ---@type number
+                local units = room < left and room or left
+                put(there, order.id, units)
+                left = left - units
+                GalaxyEconomy.stats.toNeighbours = GalaxyEconomy.stats.toNeighbours + units * priceOf(order.id)
             end
         end
         if left > 0 then Freight.shipBeyond(order.id, left) end
@@ -1157,8 +1187,9 @@ end
 ---@param systems table<integer, GalaxyLedger[]>
 ---@param links table<integer, integer[]>
 ---@param keys table<GalaxyLedger, string>
+---@param galaxy Galaxy|nil
 ---@async
-local function stepSystem(self, id, systems, links, keys)
+local function stepSystem(self, id, systems, links, keys, galaxy)
     local own = systems[id]
     -- A capital's moon mining operation stocks its trade hub
     local lunar = LunarOps.at(id)
@@ -1180,6 +1211,14 @@ local function stepSystem(self, id, systems, links, keys)
             if lunar and keys[ledger] == hubKey then
                 put(ledger, lunar.itemId,
                     LunarOps.supply(ledger.stock[lunar.itemId] or 0, targetOf(ledger, lunar.itemId), dt))
+            end
+            -- ...and its miners rake its rifts, for the hub that refines it
+            if keys[ledger] == hubKey and lawful(ledger) and uses(ledger, RemnantOps.rawId()) then
+                local raw = RemnantOps.rawId()
+                local units = RemnantOps.supply(RemnantOps.held(galaxy, id, ledger.hostility),
+                    ledger.stock[raw] or 0, targetOf(ledger, raw), dt)
+                put(ledger, raw, units)
+                self.stats.raked = self.stats.raked + units
             end
         end
     end
@@ -1264,7 +1303,7 @@ function GalaxyEconomy:update(dt, now, currentSystemId, galaxy, frameMs)
         pass = {
             ---@async
             thread = coroutine.create(function()
-                for _, id in ipairs(ids) do stepSystem(self, id, systems, links, keys) end
+                for _, id in ipairs(ids) do stepSystem(self, id, systems, links, keys, galaxy) end
             end),
             epoch = self.epoch,
             currentSystemId = currentSystemId,

@@ -695,13 +695,63 @@ function NpcSystem:oreWanted(npc)
     return wanted
 end
 
+--- A station whose lines need more Raw Remnant, for a system that supplies
+--- its own (RemnantOps), or nil.
+---@param npc { faction: string } a ship's record, or only its faction
+---@return StationDock|nil
+function NpcSystem:remnantHub(npc)
+    local raw = require("Modules.Economy.Managers.RemnantOps").rawId()
+    local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+    for _, dock in ipairs(self.places.docks or {}) do
+        local st = dock.entity
+        if st and st:isValid() and not dock.outpost and st.remnantSupply == raw and self:canDock(npc, dock) then
+            local stock = st:get(EconomyComponents.Stock)
+            local held = stock and stock:count(raw) or 0
+            if held < StationTradeSystem:targetStock(st, raw) * Config.game.mining.surplusAt then return dock end
+        end
+    end
+    return nil
+end
+
+--- The rifts with a load worth the trip (Config.game.remnant) and no other
+--- miner at them.
+---@param npc NpcRecord|nil
+---@return MiningRock[]
+local function freeRifts(npc)
+    ---@type MiningRock[]
+    local free = {}
+    for _, rock in ipairs(require("Modules.Exploration.Managers.Rifts").rocks()) do
+        local by = rock.claimed
+        if rock.yield >= Config.game.remnant.minLoad and not (by and by ~= npc and not by.removed and not by.dead) then
+            free[#free + 1] = rock
+        end
+    end
+    return free
+end
+
+--- The nearest free rift for a miner to rake, and the station that refines
+--- what comes out; nil when either is missing.
+---@param npc NpcRecord
+---@return MiningRock|nil, StationDock|nil
+function NpcSystem:riftWork(npc)
+    local hub = self:remnantHub(npc)
+    if not hub then return nil, nil end
+    ---@type MiningRock|nil, number
+    local best, bestDist = nil, math.huge
+    for _, rock in ipairs(freeRifts(npc)) do
+        local d = self:distance(npc, rock.position)
+        if d < bestDist then best, bestDist = rock, d end
+    end
+    return best, best and hub or nil
+end
+
 --- Whether a lawful miner jumping in now would find an ore a station of
---- the system wants (`oreWanted`).
+--- the system wants (`oreWanted`), or a rift to rake for one.
 ---@return boolean
 function NpcSystem:oreWantedHere()
     local stats = Config.game.npc.roles.miner
     local probe = { faction = Factions.here(Factions.kind(stats and stats.faction or "trader")) }
-    return next(self:oreWanted(probe)) ~= nil
+    return next(self:oreWanted(probe)) ~= nil or (#freeRifts(nil) > 0 and self:remnantHub(probe) ~= nil)
 end
 
 --- Compute local ore demand weights (`itemId -> weight` in `1.0..2.8`) across
@@ -1555,9 +1605,10 @@ function NpcSystem:bringImports(record, gate)
             dockOf[dock.entity] = dock
         end
     end
-    local station, orders = Freight.importRun(stations, self.rng, self.mining:ores())
+    local from = gate.destination and gate.destination.id
+    local station, orders = Freight.importRun(stations, self.rng, self.mining:ores(), from)
     if not station or not orders then return end
-    Freight.departFrom(gate.destination and gate.destination.id, orders)
+    Freight.departFrom(from, orders)
     record.manifest = {}
     for _, order in ipairs(orders) do
         record.manifest[#record.manifest + 1] = { id = order.id, units = order.units }

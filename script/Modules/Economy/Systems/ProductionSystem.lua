@@ -72,7 +72,7 @@ end
 --- a moon mineral (Config.game.moons.minerals: only a Bakunawa's lance brings
 --- those in), a planet's, or one of Config.game.production.noStationLines.
 ---@param recipe ProductionDefinition
----@param supplied integer|nil a moon mineral a lunar operation brings in (`station.lunarMineral`)
+---@param supplied integer|nil one its system does bring in (`station.lunarMineral`, `station.remnantSupply`)
 ---@return boolean
 local function needsScarceInput(recipe, supplied)
     ---@param item ItemDefinition
@@ -288,18 +288,22 @@ function ProductionSystem:assign(station, rng, allowHullworks, oreIds, archetype
 
     -- The trade hub of a capital with a moon mining operation
     -- (LunarOps.at) runs every line that takes its mineral, and nothing else
-    -- as hard to come by
-    if station.lunarMineral then
+    -- as hard to come by; the hub of a system with rifts worth raking
+    -- (RemnantOps) refines the remnant the same way
+    ---@param supplied integer|nil
+    local function addSupplied(supplied)
+        if not supplied then return end
         for _, recipe in ipairs(Productions:getAll()) do
             for _, entry in ipairs(recipe.inputs) do
-                if entry.item.id == station.lunarMineral
-                    and not needsScarceInput(recipe, station.lunarMineral) then
+                if entry.item.id == supplied and not needsScarceInput(recipe, supplied) then
                     addUnique(recipe)
                     break
                 end
             end
         end
     end
+    addSupplied(station.lunarMineral)
+    addSupplied(station.remnantSupply)
 
     -- Dynamic Flex Assembly Bay(s) for major structures: re-tool automatically
     -- toward profitable or Attrition-demanded recipes when idle.

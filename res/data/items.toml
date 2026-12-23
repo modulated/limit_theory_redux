@@ -3105,4 +3105,13 @@ volume = 50
 price = 10500
 description = "One peak on the trace means Motes. The manual stops at seven."
 
-# The next free item id: 354
+[[item]]
+id = 354
+name = "Cutting Still"
+group = "Module"
+mass = 40
+volume = 50
+price = 7800
+description = "Three things can go wrong. Two are fire."
+
+# The next free item id: 355

@@ -553,8 +553,9 @@ function Think.chooseJob(npc, ctx)
         -- A Bakunawa anchored off its moon holds its post
         return Actions.Wait(60, "Lance on the surface")
     elseif stats.job == "mine" then
-        -- Mining while a station wants the ore; hauling when none does
-        if next(ctx:oreWanted(npc)) == nil then return minerHaulJob(npc, ctx) end
+        -- Mining while a station wants the ore, or there is a rift to rake
+        -- for one; hauling when neither
+        if next(ctx:oreWanted(npc)) == nil and not ctx:riftWork(npc) then return minerHaulJob(npc, ctx) end
         return Mining(npc, ctx)
     elseif stats.job == "work" then
         return Work(npc, ctx)

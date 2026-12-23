@@ -448,6 +448,15 @@ FittingDefinition.ABILITIES = {
             return string.format("names every ship within 300 km for %gs, and is heard by them", a.magnitude or 0)
         end,
     },
+    cuttingStill = {
+        name = "Cutting Still",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("cuts 3 Raw Remnant and 3 Anodized Slag into 4 Cut Remnant, %d%% chance to go wrong",
+                math.floor((a.magnitude or 0) * 100 + 0.5))
+        end,
+    },
     onboardRefine = {
         name = "Onboard Refinery",
         ---@param a { magnitude?: number, duration?: number }

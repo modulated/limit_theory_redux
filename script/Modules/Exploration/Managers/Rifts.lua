@@ -37,6 +37,9 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 ---@field payFor fun(zone: ResourceZone): integer
 ---@field closeTime fun(zone: ResourceZone): number
 ---@field rake fun(game: Meridian, zone: ResourceZone, tool: ToolSpec, depth: number): boolean, integer
+---@field rockOf fun(zone: ResourceZone): MiningRock|nil
+---@field rocks fun(): MiningRock[]
+---@field takeFrom fun(rock: MiningRock): boolean
 ---@field close fun(game: Meridian, zone: ResourceZone)
 ---@field distance fun(game: Meridian, zone: ResourceZone): number
 ---@field open fun(game: Meridian, zone: ResourceZone)
@@ -203,6 +206,48 @@ function Rifts.rake(game, zone, tool, depth)
     return zone.remaining >= 1, take
 end
 
+--- A rift as a system's miners see it: a rock whose yield is what they may
+--- take, all but `remnant.keepShare` of the crust, and none once it is
+--- stirred past `leaveAt`.
+---@param zone ResourceZone
+---@return MiningRock|nil
+function Rifts.rockOf(zone)
+    if zone.kind ~= "rift" or not (zone.anchorEntity and zone.anchorEntity:isValid()) then return nil end
+    local def = zone.primaryItem and Items:getByName(zone.primaryItem)
+    if not def then return nil end
+    local c = Config.game.remnant
+    local rock = zone.rock
+    if not rock or rock.field ~= zone.anchorEntity then
+        rock = { position = zone.position, radius = zone.coreRadius + 1, item = def.displayName, itemId = def.id,
+            field = zone.anchorEntity, yield = 0, yieldMax = zone.capacity, rift = zone }
+        zone.rock = rock
+    end
+    rock.position = zone.position
+    rock.yield = zone.restless < c.leaveAt and math.max(0, math.floor(zone.remaining - zone.capacity * c.keepShare)) or 0
+    return rock
+end
+
+--- Every rift of the system, as its miners see it.
+---@return MiningRock[]
+function Rifts.rocks()
+    ---@type MiningRock[]
+    local out = {}
+    for _, z in ipairs(ResourceZones.zones) do out[#out + 1] = Rifts.rockOf(z) end
+    return out
+end
+
+--- A miner takes a unit out of a rift: slowly enough not to stir it.
+---@param rock MiningRock
+---@return boolean
+function Rifts.takeFrom(rock)
+    local zone = rock.rift
+    if not zone or not Rifts.rockOf(zone) or rock.yield < 1 then return false end
+    zone.remaining = zone.remaining - 1
+    rock.yield = rock.yield - 1
+    ResourceZones:syncPersisted(zone)
+    return true
+end
+
 --- One thing a closed rift may leave: into the hold, if there is room.
 ---@param name string
 ---@return string|nil what was found, for the log
@@ -308,6 +353,13 @@ function Rifts.update(game, dt)
                 if z.flash <= 0 then z.flash = nil end
             end
             if z.remaining >= 1 then
+                -- The crust grows back, for as long as the rift stands
+                -- (kept a unit at a time)
+                local before = z.remaining
+                if before < z.capacity then
+                    z.remaining = math.min(z.capacity, before + z.capacity * Config.game.remnant.regrowPerHour * dt / 3600)
+                    if math.floor(z.remaining) > math.floor(before) then ResourceZones:syncPersisted(z) end
+                end
                 if z.restless > 0 and now - (z.rakedAt or -math.huge) > c.settleAfter then
                     z.restless = math.max(0, z.restless - dt / c.settleTime)
                 end

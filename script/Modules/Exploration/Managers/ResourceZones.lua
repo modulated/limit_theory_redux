@@ -90,6 +90,7 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field fade number|nil
 ---@field restless number a rift: 0 (calm) to 1 (it opens)
 ---@field rakedAt number|nil a rift: when it was last raked
+---@field rock MiningRock|nil a rift: as its system's miners see it (Rifts.rockOf)
 ---@field flash number|nil a rift: the flash as it opens, 1 to 0
 ---@field fadesAt number|nil a rift: when it closes by itself
 ---@field bounty number a rift: what is paid for closing it, before what is left in it
