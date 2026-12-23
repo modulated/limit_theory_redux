@@ -14,7 +14,7 @@ local FlightRecorder = require("Modules.Constructs.Systems.FlightRecorder")
 ---     hullDamage = number (what got through), killed = boolean,
 ---     mountId = string|nil (the mount that fired), weapon = string|nil
 ---     (its weapon's name), hazard = string|nil (environmental hazard name) }
----@class CombatLogEvent
+---@class (exact) CombatLogEvent
 ---@field attacker Entity|nil
 ---@field attackerTeam string|nil
 ---@field target Entity
@@ -30,7 +30,7 @@ local FlightRecorder = require("Modules.Constructs.Systems.FlightRecorder")
 ---@field hazard string|nil
 ---@field at number
 
----@class CombatLog
+---@class (exact) CombatLog
 ---@field hitListeners (fun(event: CombatLogEvent))[]
 ---@field killListeners (fun(event: CombatLogEvent))[]
 ---@field lastAttacker table<Entity, Entity|nil>
