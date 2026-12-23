@@ -756,7 +756,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
             -- A gate low on fuel: the line breaks up, and says so. One that
             -- is out has no line but at its two ends
             if fire == "dark" then
-                local dx, dy = (bx - ax) * 0.2, (by - ay) * 0.2
+                local dx, dy = (bx - ax) * 0.36, (by - ay) * 0.36
                 DrawEx.Line(ax, ay, ax + dx, ay + dy, color)
                 DrawEx.Line(bx, by, bx - dx, by - dy, color)
             else
