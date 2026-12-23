@@ -198,6 +198,11 @@ Config.game = {
         -- A neighbour farther than this many times the system's nearest one
         -- gets no extra link (keeps the graph local; the tree still links it).
         maxLinkStretch    = 2.5,
+        -- A link that is still the only way between two parts of the galaxy
+        -- gets a second route beside it, so one closed gate never cuts a
+        -- system off. Systems with this many links are passed over for it
+        -- unless every choice is that full.
+        maxLinksSecondRoute = 5,
         -- The star-system ruleset of each system other than the one the game
         -- started in (which is the scenario's), picked by weight from the
         -- system's seed. Frontier: three to six planets and one or two
@@ -617,10 +622,10 @@ Config.game = {
         exportAbove    = 1.0,
         galaxyDepth        = 2.5,
         galaxyDepthByItem  = {
-            ["Xenon Gas"]        = 20.0,
-            ["Fullerene Vapor"]  = 20.0,
-            ["Neutron Flux"]     = 20.0,
-            ["Higgs Condensate"] = 20.0,
+            ["Xenon Gas"]        = 3.0,
+            ["Fullerene Vapor"]  = 3.0,
+            ["Neutron Flux"]     = 3.0,
+            ["Higgs Condensate"] = 3.0,
         },
         galaxyHours        = 3.0,
         minExportWorth     = 1500,
@@ -697,14 +702,14 @@ Config.game = {
         -- regular trade are never starved and population `unmet` is unaffected.
         exoticOps = {
             keep = 0.5,
-            surplusBoost = 4.5,
-            overflowBoost = 6.0,
+            surplusBoost = 0.5,
+            overflowBoost = 70.0,
             byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10 },
             basket = {
-                { "Xenon Gas", 650 },
-                { "Fullerene Vapor", 600 },
-                { "Neutron Flux", 380 },
-                { "Higgs Condensate", 420 },
+                { "Xenon Gas", 65 },
+                { "Fullerene Vapor", 65 },
+                { "Neutron Flux", 42 },
+                { "Higgs Condensate", 50 },
             },
         },
     },
@@ -1272,6 +1277,8 @@ Config.game = {
         scrapMaxPrice           = 12,   -- cap on per-unit scrap buyout for untraded junk / waste
         bulkLiquidationFactor   = 0.22, -- initial overflow buyout share of live station valuation for traded commodities
         bulkLiquidationMaxPrice = 24,   -- cap on per-unit bulk liquidation before glut decay
+        exoticBidFloorMult      = 0.16, -- minimum share of live valuation on exotic buy bids at buyCeiling
+        exoticBidDecayPower     = 2.0,  -- diminishing-returns exponent on exotic buy bids from target to buyCeiling
         overflowCeilingMult     = 3.0,  -- generous overflow storage cap as a multiple of buyCeiling (Waste is uncapped)
         remoteJumps             = 3,    -- jumps away whose books can still be read (a module may raise it)
     },
