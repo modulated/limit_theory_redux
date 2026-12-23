@@ -23,7 +23,7 @@ local Copy = require("Shared.Copy")
 --- swirling accretion disk (shader/fragment/effect/blackhole_draw.glsl), and traversable by approaching within `transitRange` and pressing
 --- Jump (or "Enter Anomaly" in Overview).
 --- A wormhole to another system that collapses after a while.
----@class UnstableAnomaly
+---@class (exact) UnstableAnomaly
 ---@field id integer its index in the system
 ---@field key string "sysId:id", the persisted state's key
 ---@field seed GameSeed
@@ -39,13 +39,13 @@ local Copy = require("Shared.Copy")
 ---@field anchorBody RigidBody
 ---@field visualEntity Entity|nil
 
----@class UnstableAnomalyPersisted
+---@class (exact) UnstableAnomalyPersisted
 ---@field discovered boolean
 ---@field analysed boolean
 ---@field remaining number
 ---@field collapsed boolean
 
----@class UnstableAnomalyMapEntry
+---@class (exact) UnstableAnomalyMapEntry
 ---@field entity Entity
 ---@field position { x: number, y: number, z: number }
 ---@field label string
@@ -59,17 +59,19 @@ local Copy = require("Shared.Copy")
 ---@field uncertainty number|nil
 ---@field trackKey string|nil
 
----@class UnstableAnomalies
+---@class (exact) UnstableAnomalies
+---@field anomalies UnstableAnomaly[] anomalies in the current star system
+---@field persisted table<string, UnstableAnomalyPersisted> persisted discovery/stability state keyed by "sysId:id"
+---@field currentSystemId integer|nil
+---@field clock number
+---@field scanTimer number
+---@field IDENTIFY_RANGE number
+---@field transitRisk fun(anom: UnstableAnomaly): number
 local UnstableAnomalies = {
-    ---@type UnstableAnomaly[] anomalies in the current star system
     anomalies = {},
-    ---@type table<string, UnstableAnomalyPersisted> persisted discovery/stability state keyed by "sysId:id"
     persisted = {},
-    ---@type integer|nil
     currentSystemId = nil,
-    ---@type number
     clock = 0,
-    ---@type number
     scanTimer = 0,
 }
 
