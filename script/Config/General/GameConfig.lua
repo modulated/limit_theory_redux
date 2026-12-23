@@ -1294,9 +1294,10 @@ Config.game = {
         stockCeiling   = 1.5,  -- a line stops once its outputs pile past this many targets
                                -- (at 3 what a station makes sat at the glut price for good)
         maxLineInputValue = 18000, -- credits' worth of input per run a station can keep up with
-        -- Goods too scarce to keep a station's line fed: wrecks are the only
-        -- source of remnant. Recipes that take them are the player's to run.
-        noStationLines = { "Raw Remnant", "Refined Remnant" },
+        -- Goods too scarce to keep a station's line fed: they come out of
+        -- wrecks and rifts, and only players work those yet. Recipes that
+        -- take them are the player's to run.
+        noStationLines = { "Raw Remnant", "Refined Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

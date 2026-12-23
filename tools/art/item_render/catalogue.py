@@ -90,6 +90,9 @@ NAMED = {
     'Sintered Weave': ('roll', dict(col=(0.6, 0.6, 0.66), sheen=(0.95, 0.9, 0.75))),
     'Raw Remnant': ('shard', dict(col=(0.05, 0.02, 0.06), glyph=(2.2, 0.35, 0.9), tall=0.9)),
     'Refined Remnant': ('shard', dict(col=(0.35, 0.33, 0.38), glyph=(1.6, 1.1, 2.4), tall=0.7)),
+    'Voidpearl': ('gem', dict(tint=(0.10, 0.08, 0.16))),
+    'Stilled Hour': ('shard', dict(col=(0.45, 0.5, 0.6), glyph=(1.6, 1.9, 2.6), tall=0.8)),
+    'Runed Lattice': ('lattice', dict(col=(0.62, 0.48, 0.2), node=(1.5, 0.7, 2.6))),
     'Cut Remnant': ('barrel', dict(col=(0.12, 0.1, 0.12), band=(0.45, 0.1, 0.2), drip=(2.2, 0.35, 0.9))),
     'Silicon': ('wafer', {}),
     'Glassiron': ('ingots', dict(col=(0.25, 0.4, 0.42), rough=0.05, metal_=0.6, shape='block')),
@@ -248,6 +251,8 @@ MODULE_LOOKS = {
     'Black Ledger': ('board', dict(pcb=(0.03, 0.03, 0.035), die=(2.2, 1.5, 0.3))),
     'Hushbox': ('blackbox', dict(col=(0.12, 0.14, 0.2))),
     'Dead Man\'s Covenant': ('fragment', dict(core=(0.5, 1.8, 1.4))),
+    'Shrouded Hold': ('crate', dict(col=(0.16, 0.12, 0.24), stripe=(0.5, 0.42, 0.62), size=(0.62, 0.45, 0.45))),
+    'Rift Flux Spectrometer': ('dish', dict(array=False, lamp=(1.6, 0.8, 2.8))),
     'Foundry Heart': ('reactor', dict(core=(2.8, 1.2, 0.15), cage=(0.3, 0.22, 0.18), ring=True)),
 }
 
@@ -274,6 +279,8 @@ def equipment_model(name, mod):
             return 'scoop', base
         if kind == 'collector':
             return 'collector', base
+        if kind == 'harrow':
+            return 'harrow', dict(base, rows=2 if mod.get('size') == 'L' else 1)
         w = mod.get('weapon') or ''
         w = GUN_BASES.get(w, w).lower()
         size = mod.get('size', 'M')

@@ -1,5 +1,5 @@
 {
-  "schema": 33,
+  "schema": 34,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "bacf81dd754f3b32",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -32,8 +32,8 @@
     "Modules/Economy/Managers/ShoppingList.lua:ShoppingList:snapshot": "1ffe4841a690f59c",
     "Modules/Economy/Managers/StationEquity.lua:StationEquity:restore": "66d7ce5b618b8c86",
     "Modules/Economy/Managers/StationEquity.lua:StationEquity:snapshot": "b7dadbe82da04216",
-    "Modules/Exploration/Managers/ResourceZones.lua:ResourceZones:restore": "9519e0c8a2739f0d",
-    "Modules/Exploration/Managers/ResourceZones.lua:ResourceZones:save": "0a5af1b4e037e47c",
+    "Modules/Exploration/Managers/ResourceZones.lua:ResourceZones:restore": "c25c0f173f1c0a04",
+    "Modules/Exploration/Managers/ResourceZones.lua:ResourceZones:save": "f81d12266a69e710",
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:restore": "85093607c1c8a1f9",
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:restoreBattles": "8198c3ffe6dea2b6",
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:save": "c8259ea0fb3a7b78",

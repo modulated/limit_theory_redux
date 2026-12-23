@@ -85,7 +85,7 @@ function Meridian:updatePlayerVisibility()
 end
 
 ---@class (exact) MeridianInteraction
----@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast) or "anomaly"
+---@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast), "anomaly" or "closeRift"
 ---@field hold boolean|nil F is held to do it (`Config.ui.general.holdToConfirm`), not tapped
 ---@field key string the key that does it
 ---@field label string what it does
@@ -94,13 +94,15 @@ end
 ---@field sub2 string|nil a third line
 ---@field sub2Color number[]|nil its colour
 ---@field position Position|NpcPoint|nil where to pin the prompt (nil: undocking)
+---@field drop number|nil how much further under the thing to pin it (px at 1080p)
 ---@field enabled boolean|nil false: shown, but F does not do it (says why)
 ---@field dock StationDock|nil
 ---@field gate JumpGatePlacement|nil
 ---@field anomaly UnstableAnomaly|nil an unstable anomaly (UnstableAnomalies)
 
 --- What the interact key (F) does now, nearest purpose first: undock; jump
---- through a gate in range; enter an unstable anomaly; dock. nil: nothing.
+--- through a gate in range; enter an unstable anomaly; close a rift; dock.
+--- nil: nothing.
 ---@return MeridianInteraction|nil
 function Meridian:interaction()
     if self.docked then
@@ -142,6 +144,16 @@ function Meridian:interaction()
             label = "Hold to enter the anomaly", sub = string.format("To %s  ·  %s space", anom.destName, anom.destHostilityName),
             subColor = { 0.68, 0.50, 1.00 } }
     end
+    local Rifts = require("Modules.Exploration.Managers.Rifts")
+    local rift = Rifts.at(self:shipPosition())
+    local harrow = self:harrowJobInfo()
+    if rift and self:toolMountOfKind("harrow") and not (harrow and harrow.reverse) then
+        return { kind = "closeRift", key = "F", position = rift.position, hold = true,
+            drop = 44, -- (clear of what its label says of the harrow)
+            label = "Hold to close the rift", sub = "The Vesperate pays "
+                .. require("Modules.Economy.Managers.PlayerWallet").format(Rifts.payFor(rift)),
+            subColor = { 0.80, 0.66, 1.00 } }
+    end
     local dock, refused, viaBerth = self:dockInRange()
     if dock then
         local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
@@ -177,6 +189,8 @@ function Meridian:interact()
         self:notify("Too fast for the gate: drop out of warp speed and slow down.", { 1.0, 0.75, 0.35 })
     elseif it.kind == "anomaly" and it.anomaly then
         require("Modules.Exploration.Managers.UnstableAnomalies"):enter(self, it.anomaly)
+    elseif it.kind == "closeRift" then
+        self:toggleHarrow(nil, true)
     elseif it.kind == "dock" and it.dock then
         self:dockPlayer(it.dock)
         self:autosave()

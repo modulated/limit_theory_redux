@@ -654,8 +654,11 @@ function PlayerForces.harvestableIn(systemId)
     -- (a zone type names its yields: ExplorationData.zones)
     for _, zone in ipairs(require("Shared.Data.ExplorationData").survey(seed, systemId, h)) do
         if zone.kind == "gas" then gas = true end
-        if zone.type.item then add(Items:getByName(zone.type.item)) end
-        if zone.type.secondary then add(Items:getByName(zone.type.secondary)) end
+        -- (a harvester has no harrow)
+        if zone.kind ~= "rift" then
+            if zone.type.item then add(Items:getByName(zone.type.item)) end
+            if zone.type.secondary then add(Items:getByName(zone.type.secondary)) end
+        end
     end
     for _, name in ipairs(HARVEST_POOL_BY_TIER[math.max(0, math.min(4, h))] or HARVEST_POOL_BY_TIER[1]) do
         if SALVAGE[name] then add(Items:getByName(name)) end

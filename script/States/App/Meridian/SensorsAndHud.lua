@@ -706,6 +706,9 @@ function Meridian:mapNpcs()
     for _, a in ipairs(require("Modules.Exploration.Managers.UnstableAnomalies"):mapEntries(self)) do
         out[#out + 1] = a --[[@as MeridianMapEntry]]
     end
+    for _, ghost in ipairs(require("Modules.Exploration.Managers.Rifts").falseContacts(self)) do
+        out[#out + 1] = ghost
+    end
     return out
 end
 

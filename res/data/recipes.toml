@@ -3782,4 +3782,99 @@ outputs = [
     { item = "Industrial Waste", count = 30 },
 ]
 
-# The next free recipe id: 246
+[[recipe]]
+id = 246
+name = "Runed Lattice"
+class = "Factory"
+duration = 420
+inputs = [
+    { item = "Voidpearl", count = 1 },
+    { item = "Marrowgold", count = 2 },
+    { item = "Silicon", count = 6 },
+]
+outputs = [
+    { item = "Runed Lattice", count = 2 },
+]
+
+[[recipe]]
+id = 247
+name = "Rift Harrow"
+class = "Factory"
+duration = 760
+inputs = [
+    { item = "Energy Cell", count = 8 },
+    { item = "Wolframite", count = 24 },
+    { item = "Gravewrought Steel", count = 4 },
+    { item = "Quantum Entangler", count = 1 },
+    { item = "Gold", count = 2 },
+]
+outputs = [
+    { item = "Rift Harrow", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 248
+name = "Twinned Harrow"
+class = "Factory"
+duration = 2200
+inputs = [
+    { item = "Energy Cell", count = 30 },
+    { item = "Wolframite", count = 60 },
+    { item = "Gravewrought Steel", count = 24 },
+    { item = "Runed Lattice", count = 4 },
+    { item = "Avionics & Sensor Suite", count = 1 },
+]
+outputs = [
+    { item = "Twinned Harrow", count = 1 },
+]
+
+[[recipe]]
+id = 249
+name = "Shrouded Hold"
+class = "Factory"
+duration = 950
+inputs = [
+    { item = "Energy Cell", count = 10 },
+    { item = "Gravewrought Steel", count = 6 },
+    { item = "Nightglass", count = 3 },
+    { item = "Sintered Weave", count = 1 },
+]
+outputs = [
+    { item = "Shrouded Hold", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 250
+name = "Rift Flux Spectrometer"
+class = "Factory"
+duration = 1300
+inputs = [
+    { item = "Energy Cell", count = 14 },
+    { item = "Optics Matrix", count = 2 },
+    { item = "Mournsilver", count = 8 },
+    { item = "Runed Lattice", count = 1 },
+]
+outputs = [
+    { item = "Rift Flux Spectrometer", count = 1 },
+    { item = "Industrial Waste", count = 30 },
+]
+
+[[recipe]]
+id = 251
+name = "Overdue Clock"
+class = "Factory"
+duration = 8400
+inputs = [
+    { item = "Energy Cell", count = 60 },
+    { item = "Stilled Hour", count = 24 },
+    { item = "Runed Lattice", count = 14 },
+    { item = "Quantum Core Lattice", count = 2 },
+    { item = "Higgs Condensate", count = 10 },
+]
+outputs = [
+    { item = "Overdue Clock", count = 1 },
+]
+
+# The next free recipe id: 252

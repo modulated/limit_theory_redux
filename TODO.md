@@ -84,19 +84,14 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Voidpearl and Runed Lattice**, with rifts. Goods with no use before gates, navigators or
-         rifts exist (Gatefire, Void Embers, Hallowed Remnant, Quieting Draught, Heliophos, what
-         rifts leave behind) come with those too.
-   - [ ] **Riftmaw Projector and Anathema Torpedo**, with rifts. The Worldscar Lance is meant to
-         crack stations too: nothing can shoot a station yet.
-   - [ ] **Modules that wait for their system.** Shrouded Hold, Rift Flux Spectrometer, Twinned
-         Harrow and Rift Harrow with rifts, Cutting Still with the remnant economy, Navigator's
+   - [ ] **Goods that wait for their system.** Gatefire, Void Embers, Hallowed Remnant, Quieting
+         Draught, Heliophos and what entities leave behind come with gates' fuel, navigators and
+         the entities.
+   - [ ] **Riftmaw Projector and Anathema Torpedo**, with the first entities. The Worldscar Lance
+         is meant to crack stations too: nothing can shoot a station yet.
+   - [ ] **Modules that wait for their system.** Cutting Still with the remnant economy, Navigator's
          Cradle with navigators, Unbound Familiar and Carrion Drones with drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **Rifts.** Deep-space sites that never open near a star, planet or moon: small and poor
-         in secure systems, rich in contested and lawless ones. Built on `UnstableAnomalies`.
-   - [ ] **Rift Harrow.** Raking remnant, the rift waking, and closing it with the harrow in
-         reverse. Raw remnant crumbles in gravity wells.
    - [ ] **Remnant economy.** NPC rift miners and remnant haulers, on screen and off. Then drop
          remnant from `Config.game.production.noStationLines`.
    - [ ] **Gatefire.** Gates hold and burn fuel: Bright, Guttering, Ember, Dark, with the

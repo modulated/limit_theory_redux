@@ -50,7 +50,7 @@ local fittingClass = Class("FittingDefinition")
 ---@field weaponId integer|nil the weapon it mounts (Enums.Weapon.Type)
 ---@field effects { add?: table<string, number>, scale?: table<string, number> }|nil
 ---@field ability FittingAbility|nil
----@field tool { kind: string, cycle: number, units: integer }|nil a mounted tool (not a gun)
+---@field tool ToolSpec|nil a mounted tool (not a gun)
 ---@field prize boolean|nil
 ---@field blackMarket boolean|nil
 ---@field line string|nil faction gear: its line (Config.game.factionGear.lines)
@@ -116,8 +116,17 @@ FittingDefinition.Stat = {
     Ledger = "ledger",                 -- add: above 0, reads the locked ship's cargo worth and bounty
     Hush = "hush",                     -- add: above 0, no distress call nearby gets out
     Covenant = "covenant",             -- add: share of the cargo sent home when the ship is lost
+    RiftSight = "riftSight",           -- add: above 0, reads rifts closely and charts them from further off
+    ShroudedHold = "shroudedHold",     -- add: above 0, Raw Remnant aboard doesn't crumble in gravity
     FleetAura = "fleetAura",           -- add: passive combat bonus aura for nearby player fleet (0..0.5)
 }
+
+--- What a mounted tool does (modules.toml `tool`).
+---@class (exact) ToolSpec
+---@field kind string
+---@field cycle number seconds a pass takes
+---@field units integer taken each pass
+---@field wake number|nil a harrow: how much it stirs a rift, next to the Rift Harrow
 
 ---@class (exact) FittingDefinitionArgs
 ---@field id integer
@@ -131,7 +140,7 @@ FittingDefinition.Stat = {
 ---@field weaponId? integer
 ---@field effects? { add?: table<string, number>, scale?: table<string, number> }
 ---@field ability? FittingAbility
----@field tool? { kind: string, cycle: number, units: integer }
+---@field tool? ToolSpec
 ---@field prize? boolean
 ---@field blackMarket? boolean
 ---@field line? string
@@ -472,7 +481,7 @@ end
 --- Stats that are on or off (`FittingDefinition.Stat`)
 ---@type table<string, boolean>
 local SWITCHES = { mournveil = true, shieldLoan = true, vow = true, lastStand = true, crowsight = true,
-    warpscent = true, dread = true, ledger = true, hush = true }
+    warpscent = true, dread = true, ledger = true, hush = true, riftSight = true, shroudedHold = true }
 
 --- What this fitting does, one line per attribute, for tooltips and the
 --- refit screen: its stat changes (a scale as a percentage), the ability

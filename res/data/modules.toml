@@ -2015,4 +2015,40 @@ class = "S"
 description = "If the ship is lost, half its cargo reaches your storage. The rest is scuttled."
 effects = { add = { covenant = 0.5 }, scale = { cargoMass = 0.97 } }
 
-# The next free module id: 200
+[[module]]
+id = 200
+name = "Rift Harrow"
+item = "Rift Harrow"
+slot = "weapon"
+size = "S"
+description = "Rakes Raw Remnant from the edge of a rift. The closer to the tear, the more it takes and the more the rift stirs. In reverse, it closes one."
+tool = { kind = "harrow", cycle = 9.0, units = 1 }
+
+[[module]]
+id = 201
+name = "Twinned Harrow"
+item = "Twinned Harrow"
+slot = "weapon"
+size = "L"
+description = "Rakes two edges of a rift at once, and wakes it faster."
+tool = { kind = "harrow", cycle = 8.0, units = 2, wake = 1.35 }
+
+[[module]]
+id = 202
+name = "Shrouded Hold"
+item = "Shrouded Hold"
+slot = "module"
+class = "S"
+description = "Raw Remnant aboard no longer crumbles in gravity."
+effects = { add = { shroudedHold = 1 }, scale = { cargoMass = 0.94 } }
+
+[[module]]
+id = 203
+name = "Rift Flux Spectrometer"
+item = "Rift Flux Spectrometer"
+slot = "module"
+class = "S"
+description = "Shows how close a rift is to opening, and charts rifts from five times as far."
+effects = { add = { riftSight = 1 }, scale = { maxShield = 0.96 } }
+
+# The next free module id: 204

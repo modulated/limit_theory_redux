@@ -3042,4 +3042,67 @@ volume = 50
 price = 6400
 description = "Signed in triplicate. The third copy is for the wreck."
 
-# The next free item id: 347
+[[item]]
+id = 347
+name = "Voidpearl"
+group = "Raw Materials"
+mass = 3
+volume = 1.0
+price = 2600
+description = "Found where a rift has closed. A scar left in the dark, hard enough to hold."
+
+[[item]]
+id = 348
+name = "Stilled Hour"
+group = "Raw Materials"
+mass = 1
+volume = 1.0
+price = 3400
+description = "Left by a rift closed with the harrow. A sliver of a moment that never finished."
+
+[[item]]
+id = 349
+name = "Runed Lattice"
+group = "Components"
+mass = 3
+volume = 2.0
+price = 3000
+description = "The runes are circuit traces. The smiths still say the words."
+
+[[item]]
+id = 350
+name = "Rift Harrow"
+group = "Weapon"
+mass = 52
+volume = 65
+price = 5200
+description = "Long tines that drag remnant loose from the edge of a rift. Mining lasers only seal the crust."
+
+[[item]]
+id = 351
+name = "Twinned Harrow"
+group = "Weapon"
+mass = 240
+volume = 300
+price = 38500
+description = "For crews in a hurry, and there is only one reason to hurry."
+
+[[item]]
+id = 352
+name = "Shrouded Hold"
+group = "Module"
+mass = 40
+volume = 50
+price = 6900
+description = "Weigh it before and after. Don't discuss the difference."
+
+[[item]]
+id = 353
+name = "Rift Flux Spectrometer"
+group = "Module"
+mass = 40
+volume = 50
+price = 10500
+description = "One peak on the trace means Motes. The manual stops at seven."
+
+# The next free item id: 354
