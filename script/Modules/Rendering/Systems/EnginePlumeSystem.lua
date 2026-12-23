@@ -21,6 +21,7 @@
 --- One render entity draws every ship's plumes (`ensureRenderEntity`), like
 --- WeaponCombatSystem's projectiles; `clear` removes it with the scene.
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 local Entity = require("Core.ECS.Entity")
 local PhysicsComponents = require("Modules.Physics.Components")
@@ -497,7 +498,8 @@ local function writeWorld(m, p, eye)
     m[12], m[13], m[14], m[15] = p.x - eye.x, p.y - eye.y, p.z - eye.z, 1
 end
 
-local PLUME_PIPELINE = { blend = BlendMode.Additive, cull = CullFace.Front, depthTest = true, depthWrite = false }
+---@type PipelineState
+local PLUME_PIPELINE = { blend = BlendMode.Additive, cull = CullFace.Front, depthTest = false, depthWrite = false }
 
 ---@class (exact) EnginePlume
 ---@field x number
@@ -526,6 +528,7 @@ local PLUME_PIPELINE = { blend = BlendMode.Additive, cull = CullFace.Front, dept
 ---@param time number
 local function drawVolumetricPlumes(pass, shader, mesh, plumes, eye, time)
     pass:setPipeline(Pipelines.get(shader, PLUME_PIPELINE))
+    SceneDepth.bind(pass, 0)
     for i = 1, #plumes do
         local p = plumes[i]
         local f2 = p.fx * p.fx + p.fy * p.fy + p.fz * p.fz
