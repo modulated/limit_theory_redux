@@ -60,6 +60,8 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field sharesCacheVersion integer
 ---@field sharesCache table<integer, { id: string, share: number }[]>
 ---@field sharesLineCache table<integer, table<integer, string>>
+---@field heldCountVersion integer
+---@field heldCountCache table<string, integer>
 ---@field STANCES { WAR: DiplomacyStance, RIVALRY: DiplomacyStance, TRUCE: DiplomacyStance, PACT: DiplomacyStance, ALLIANCE: DiplomacyStance }
 ---@field GUILD string
 ---@field PLAYER string
