@@ -36,6 +36,23 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field gen integer
 ---@field fadesAt number|nil
 
+--- A rift a jump tore open (ResourceZones:tear), beside those the system
+--- has of its own. It doesn't form again once it is gone.
+---@class (exact) TornRift
+---@field id integer
+---@field systemId integer
+---@field x number
+---@field y number
+---@field z number
+---@field radius number
+---@field capacity integer
+---@field typeName string
+---@field fadesAt number
+
+---@class (exact) TornRiftsSave
+---@field seq integer
+---@field list TornRift[]
+
 ---@alias ZoneKind "gas"|"radiation"|"rift"
 
 --- What a kind of zone is called, and what works it.
@@ -93,6 +110,7 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field rock MiningRock|nil a rift: as its system's miners see it (Rifts.rockOf)
 ---@field flash number|nil a rift: the flash as it opens, 1 to 0
 ---@field fadesAt number|nil a rift: when it closes by itself
+---@field torn boolean|nil a rift a jump tore open
 ---@field bounty number a rift: what is paid for closing it, before what is left in it
 ---@field relics number a rift: the chance of what closing one leaves behind
 
@@ -114,6 +132,7 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@class (exact) ResourceZones
 ---@field zones ResourceZone[] zones in the current star system
 ---@field persisted table<string, ResourceZonePersisted> persisted state keyed by "sysId:zoneId"
+---@field torn TornRiftsSave
 ---@field currentSystemId integer|nil
 ---@field scanTimer number
 ---@field clock number
@@ -128,6 +147,7 @@ local Primitive = require("Shared.Gen.Primitive")
 local ResourceZones = {
     zones = {},
     persisted = {},
+    torn = { seq = 0, list = {} },
     currentSystemId = nil,
     scanTimer = 0,
     clock = 0,
@@ -173,6 +193,8 @@ local BeamDrawBlock
 local gasSphereMesh
 local gasZonesByEntity = setmetatable({}, { __mode = "k" }) --[[@as table<Entity, ResourceZone>]]
 
+--- Torn rifts are numbered from here, clear of a system's own zones.
+local TORN_ID = 1000
 --- Seconds a zone takes to fade away once it's harvested dry.
 local FADE_TIME = 2.8
 
@@ -688,7 +710,49 @@ end
 function ResourceZones:reset()
     self:clear()
     self.persisted = {}
+    self.torn = { seq = 0, list = {} }
     self.currentSystemId = nil
+end
+
+--- A jump tears a rift open where the ship was. It is there when the system
+--- is next entered, for `lasts` seconds.
+---@param systemId integer
+---@param pos Position
+---@param lasts number
+function ResourceZones:tear(systemId, pos, lasts)
+    local c = cfg().rift
+    local types = ExplorationData.filterByHostility(c.types, 1)
+    local td = types[1]
+    if not td then return end
+    local cap = td.capacity or { 8, 16 }
+    self.torn.seq = self.torn.seq + 1
+    table.insert(self.torn.list, {
+        id = self.torn.seq, systemId = systemId, x = pos.x, y = pos.y, z = pos.z,
+        radius = c.radius[1] + math.random() * (c.radius[2] - c.radius[1]),
+        capacity = math.random(cap[1], cap[2]), typeName = td.name, fadesAt = now() + lasts,
+    })
+end
+
+--- The torn rifts of a system that are still open; those that aren't are
+--- forgotten.
+---@param systemId integer
+---@return TornRift[]
+function ResourceZones:tornIn(systemId)
+    ---@type TornRift[]
+    local out = {}
+    local list = self.torn.list
+    for i = #list, 1, -1 do
+        local t = list[i]
+        local key = zoneKey(t.systemId, TORN_ID + t.id)
+        local saved = self.persisted[key]
+        if now() >= t.fadesAt or (saved and saved.spentAt) then
+            table.remove(list, i)
+            self.persisted[key] = nil
+        elseif t.systemId == systemId then
+            out[#out + 1] = t
+        end
+    end
+    return out
 end
 
 function ResourceZones:clear()
@@ -1018,10 +1082,11 @@ function ResourceZones:enterSystem(game)
     ---@param radius number
     ---@param coreRadius number
     ---@param capacity number
-    local function addZone(kind, typeDef, radius, coreRadius, capacity)
-        local id = nextId
-        nextId = nextId + 1
-        local pos = pickZonePosition(game, rng, self.zones, kind)
+    ---@param torn TornRift|nil
+    local function addZone(kind, typeDef, radius, coreRadius, capacity, torn)
+        local id = torn and TORN_ID + torn.id or nextId
+        if not torn then nextId = nextId + 1 end
+        local pos = torn and { x = torn.x, y = torn.y, z = torn.z } or pickZonePosition(game, rng, self.zones, kind)
         local key = zoneKey(self.currentSystemId, id)
         local saved = self.persisted[key]
         local gen = saved and saved.gen or 0
@@ -1075,7 +1140,9 @@ function ResourceZones:enterSystem(game)
             discovered = saved and saved.discovered == true or false,
             loudness = ResourceZones.KINDS[kind].loudness,
             restless = 0,
-            fadesAt = kind == "rift" and (saved and saved.fadesAt or riftFadesAt(seed, now())) or nil,
+            fadesAt = kind == "rift" and (torn and torn.fadesAt or saved and saved.fadesAt or riftFadesAt(seed, now()))
+                or nil,
+            torn = torn and true or nil,
             bounty = typeDef.bounty,
             relics = typeDef.relics,
             anchorEntity = nil,
@@ -1097,6 +1164,12 @@ function ResourceZones:enterSystem(game)
     -- where each lies, from this system's own draw
     for _, z in ipairs(ExplorationData.survey(sys and sys.seed or game.seed or 42, self.currentSystemId, hostility)) do
         addZone(z.kind, z.type, z.radius, z.coreRadius, z.capacity)
+    end
+    -- And what jumps have torn open since
+    for _, t in ipairs(self:tornIn(self.currentSystemId)) do
+        for _, td in ipairs(ExplorationData.zones().rift.types) do
+            if td.name == t.typeName then addZone("rift", td, t.radius, 0.3, t.capacity, t) end
+        end
     end
 end
 
@@ -1343,7 +1416,7 @@ function ResourceZones:update(game, dt)
     local identifyAt = c.identifyRange * game:fitStat("scanRange", 1) * Config.game.sensors.scan.passiveShare
     for _, z in ipairs(self.zones) do
         -- A cloud that ran dry long enough ago forms again elsewhere
-        if z.remaining < 1 and not z.fade and respawnDue(z.key, z.gen or 0, z.spentAt) then
+        if z.remaining < 1 and not z.fade and not z.torn and respawnDue(z.key, z.gen or 0, z.spentAt) then
             self:reform(z, game)
         end
         local d = distance3(shipPos, z.position)
@@ -1492,6 +1565,25 @@ function ResourceZones:restore(data)
             discovered = v.discovered, remaining = v.remaining, spentAt = v.spentAt, gen = v.gen, fadesAt = v.fadesAt,
         }
     end
+end
+
+---@return TornRiftsSave
+function ResourceZones:saveTorn()
+    ---@type TornRift[]
+    local list = {}
+    for i, t in ipairs(self.torn.list) do
+        list[i] = {
+            id = t.id, systemId = t.systemId, x = t.x, y = t.y, z = t.z, radius = t.radius,
+            capacity = t.capacity, typeName = t.typeName, fadesAt = t.fadesAt,
+        }
+    end
+    return { seq = self.torn.seq, list = list }
+end
+
+---@param data TornRiftsSave
+function ResourceZones:restoreTorn(data)
+    self.torn = { seq = data.seq, list = {} }
+    for i, t in ipairs(data.list) do self.torn.list[i] = t end
 end
 
 return ResourceZones

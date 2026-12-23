@@ -39,6 +39,8 @@ local function makeMinimalState(iter, zeroText)
         contracts = {},
         marketEvents = {},
         gateRaids = { dark = {} },
+        navigators = { paidUntil = 0 },
+        tornRifts = { seq = 0, list = {} },
         wanted = {},
         priceHistory = {},
         blueprints = {},

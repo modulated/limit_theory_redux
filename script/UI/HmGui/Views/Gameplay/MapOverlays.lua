@@ -25,6 +25,7 @@ local SystemSurveyLog     = require("Modules.Exploration.Managers.SystemSurveyLo
 local PhysicsComponents   = require("Modules.Physics.Components")
 local GalaxyMap           = require("Modules.Navigation.Systems.GalaxyMap")
 local Gatefire            = require("Modules.Navigation.Managers.Gatefire")
+local Navigators          = require("Modules.Navigation.Managers.Navigators")
 local PlayerWallet        = require("Modules.Economy.Managers.PlayerWallet")
 local E                   = require("UI.HmGui.Styles.EdgeStyle")
 local C                   = E.color
@@ -752,7 +753,7 @@ local function drawGalaxyInfoPanel(state, availH, interactive, rects)
             -- What the gates on the way ask of the ship you fly
             local pilot = Meridian
             local tolls, refusedAt = Gatefire.routeTolls(state.currentId, route,
-                pilot and pilot.playerHullClass and pilot:playerHullClass() or nil)
+                pilot and pilot.playerHullClass and pilot:playerHullClass() or nil, Navigators.licensed())
             kvRow("Tolls", tolls > 0 and PlayerWallet.format(tolls) or "None", w)
             if refusedAt and systems[refusedAt] then
                 E.cell("The gate at " .. systems[refusedAt].name .. " won't take you now", w, E.font(12), C.gold,

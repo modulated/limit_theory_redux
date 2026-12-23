@@ -34,7 +34,7 @@
 #                  cargoMass, hiddenCargo, weaponDamage, weaponTracking,
 #                  weaponRange, thrust, turn, warpSpool, scanRange, miningRate,
 #                  marketReach, signatureRange, signatureAccuracy, jumpRange,
-#                  fleetAura, and those that do more than raise a figure
+#                  cradle, fleetAura, and those that do more than raise a figure
 #                  (Modules/Constructs/Systems/ModuleTraits.lua): hullThrust,
 #                  wellThrust, exposedArmor, learnedResist, thorns, mournveil,
 #                  salvageHull, killShield, warhorn, shieldLoan, vow;
@@ -251,7 +251,7 @@ name = "Starfold Drive"
 class = "C"
 item = "Starfold Drive"
 slot = "module"
-description = "Capital jump drive: folds space without a gate (burns Isotopes); bulky coils slow turning."
+description = "Capital jump drive: crosses without a gate, with a navigator and a Void Ember; bulky coils slow turning."
 effects.add = { jumpRange = 0.55 }
 effects.scale = { turn = 0.90 }
 
@@ -2062,4 +2062,13 @@ blackMarket = true
 effects = { scale = { maxShield = 0.95 } }
 ability = { key = "cuttingStill", cooldown = 25, magnitude = 0.18 }
 
-# The next free module id: 205
+[[module]]
+id = 205
+name = "Navigator's Cradle"
+item = "Navigator's Cradle"
+slot = "module"
+class = "M"
+description = "A berth for your navigator. Jumps spool 40% faster with one aboard; does nothing without."
+effects = { add = { cradle = 0.4 }, scale = { cargoMass = 0.97 } }
+
+# The next free module id: 206

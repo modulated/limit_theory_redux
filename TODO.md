@@ -84,17 +84,13 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Goods that wait for their system.** Void Embers, Hallowed Remnant, Quieting
-         Draught, Heliophos and what entities leave behind come with gates' fuel, navigators and
-         the entities.
+   - [ ] **Goods that wait for their system.** Heliophos comes with the Apophis, and what
+         entities leave behind with the entities.
    - [ ] **Riftmaw Projector and Anathema Torpedo**, with the first entities. The Worldscar Lance
          is meant to crack stations too: nothing can shoot a station yet.
-   - [ ] **Modules that wait for their system.** Navigator's Cradle with navigators,
-         Unbound Familiar and Carrion Drones with drones that fly.
+   - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
+         drones that fly.
    - [ ] **Small and medium hulls**, then **large hulls**. Pictures approved before each batch.
-   - [ ] **The Vesperate.** Licensed navigators to lease; a capital jump needs the drive, a
-         navigator and a Void Ember, which replaces the Helium-3 Singularity Core. A licensed
-         navigator lost with the ship is replaced by insurance after a wait.
    - [ ] **Strays and Proctors.** Unlicensed navigators anyone but a lawful NPC faction can
          hire, lost for good with the ship, and the hunters who come for them.
    - [ ] **First entities**, then **the ones that hunt**. Rare, destroyable, weak in gravity wells.

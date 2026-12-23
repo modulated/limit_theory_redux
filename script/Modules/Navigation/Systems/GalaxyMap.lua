@@ -5,6 +5,7 @@ local MapLabels = require("UI.MapLabels")
 local MapFrame = require("UI.MapFrame")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+local Navigators = require("Modules.Navigation.Managers.Navigators")
 local Polities = require("Modules.NPC.Polities")
 local Relief = require("Modules.Economy.Managers.Relief")
 local SystemSurveyLog = require("Modules.Exploration.Managers.SystemSurveyLog")
@@ -214,7 +215,7 @@ local function previewRoute(state, galaxy, from, to)
     then
         return state.previewRoute
     end
-    local route = Gatefire.route(galaxy, from, to, hullClass())
+    local route = Gatefire.route(galaxy, from, to, hullClass(), Navigators.licensed())
     state.previewRouteGalaxy = galaxy
     state.previewRouteFrom = from
     state.previewRouteTo = to
@@ -584,7 +585,7 @@ function GalaxyMap:updateInput(state, dt)
             if best then
                 Sfx.play("ui_click", 0.65)
                 state.selectedId = best.id
-                state.route = Gatefire.route(state.galaxy, state.currentId, best.id, hullClass())
+                state.route = Gatefire.route(state.galaxy, state.currentId, best.id, hullClass(), Navigators.licensed())
                 state.contextMenu = { systemId = best.id, x = mp.x, y = mp.y }
             else
                 state.contextMenu = nil
@@ -606,7 +607,7 @@ function GalaxyMap:updateInput(state, dt)
         if state.contextMenu or overOverlay then return end
         local best = pickSystem(state, mp.x, mp.y)
         state.selectedId = best and best.id or nil
-        state.route = best and Gatefire.route(state.galaxy, state.currentId, best.id, hullClass()) or nil
+        state.route = best and Gatefire.route(state.galaxy, state.currentId, best.id, hullClass(), Navigators.licensed()) or nil
         if best then Sfx.play("ui_click", 0.6) end
     end
 end

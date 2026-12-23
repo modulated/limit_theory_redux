@@ -30,6 +30,7 @@ return function(MeridianClass, D)
     local CameraImpulse = require("Modules.Cameras.Managers.CameraImpulse")
     local Copy = require("Shared.Copy")
     local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+    local Navigators = require("Modules.Navigation.Managers.Navigators")
 
     --- What a gate's prompt says of its fire: nothing while it is bright.
     ---@type table<string, string>
@@ -126,7 +127,7 @@ function Meridian:interaction()
         local level = levels[dest.hostility] or levels[1]
         local held, heldColor = require("Modules.NPC.Polities"):describe(dest.id)
         local slow = self:slowEnoughForGate()
-        local toll = Gatefire.toll(self.currentSystemId or 1, dest.id, self:playerHullClass())
+        local toll = Gatefire.toll(self.currentSystemId or 1, dest.id, self:playerHullClass(), Navigators.licensed())
         local it = {
             kind = spool and "spooling" or (slow and "gate" or "slow"), key = "F", gate = gate,
             position = gate.position,
@@ -139,7 +140,10 @@ function Meridian:interaction()
             sub2Color = heldColor,
             enabled = slow and not spool,
         }
-        if toll and toll > 0 then it.sub = it.sub .. "  ·  Toll " .. PlayerWallet.format(toll) end
+        if toll and toll > 0 then
+            local booked = self:playerHullClass() == "C" and Gatefire.state(self.currentSystemId or 1, dest.id) ~= "bright"
+            it.sub = it.sub .. (booked and "  ·  Passage " or "  ·  Toll ") .. PlayerWallet.format(toll)
+        end
         local GateRaids = require("Modules.Navigation.Managers.GateRaids")
         local relit = GateRaids.relitIn(self, gate)
         if relit and not spool then
@@ -153,7 +157,10 @@ function Meridian:interaction()
         elseif not toll and not spool then
             it.kind, it.hold, it.enabled = "refused", nil, false
             it.label = "Jump to " .. dest.name
-            it.sub2, it.sub2Color = "Too low on gatefire for a capital ship", { 1.0, 0.45, 0.35 }
+            it.sub2 = Gatefire.toll(self.currentSystemId or 1, dest.id, self:playerHullClass(), true)
+                and "Too low on gatefire for a capital ship without a licensed navigator"
+                or "Too low on gatefire for a capital ship"
+            it.sub2Color = { 1.0, 0.45, 0.35 }
         elseif not slow and not spool then
             it.sub2, it.sub2Color = "Drop out of warp and slow down first", { 1.0, 0.75, 0.35 }
         end

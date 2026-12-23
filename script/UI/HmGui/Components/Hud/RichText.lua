@@ -342,7 +342,8 @@ function RichText.actions(ref)
     local function course(systemId)
         if not here then return end
         local Gatefire = require("Modules.Navigation.Managers.Gatefire")
-        local route = Gatefire.route(g.galaxy, here, systemId, g:playerHullClass())
+        local Navigators = require("Modules.Navigation.Managers.Navigators")
+        local route = Gatefire.route(g.galaxy, here, systemId, g:playerHullClass(), Navigators.licensed())
         if route and #route > 0 then
             g:setCourse(route)
             local s = g.galaxy.systems[systemId]

@@ -650,10 +650,17 @@ function _ConfigCredits:formatted() end
 
 ---@class (exact) ConfigGameJumpDrive
 ---@field cooldown integer
----@field fuelItem string
----@field fuelPerRadius number
----@field minFuel integer
+---@field draught string
+---@field embers { item: string, rest: number, tear: number }[]
+---@field restless number
 ---@field spoolTime integer
+---@field tearLasts number
+
+---@class (exact) ConfigGameNavigators
+---@field grades NavigatorGrade[]
+---@field insuredWait number
+---@field passage number
+---@field tollCut number
 
 ---@class (exact) ConfigGameJumpGatesPointsOfInterest
 ---@field max integer
@@ -1458,6 +1465,7 @@ function _ConfigCredits:formatted() end
 ---@field marketEvents MarketEventsConfig
 ---@field mining ConfigGameMining
 ---@field moonTexRes integer
+---@field navigators ConfigGameNavigators
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

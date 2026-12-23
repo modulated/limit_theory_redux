@@ -2884,17 +2884,15 @@ outputs = [
 
 [[recipe]]
 id = 187
-name = "Helium-3 Singularity Core"
+name = "Void Ember"
 class = "Factory"
-duration = 260
+duration = 360
 inputs = [
-    { item = "Energy Cell", count = 10 },
-    { item = "Helium", count = 10 },
-    { item = "Radioactive Isotopes", count = 3 },
+    { item = "Gatefire", count = 10 },
+    { item = "Refined Remnant", count = 1 },
 ]
 outputs = [
-    { item = "Helium-3 Singularity Core", count = 4 },
-    { item = "Radioactive Residue", count = 2 },
+    { item = "Void Ember", count = 2 },
 ]
 
 [[recipe]]
@@ -3891,4 +3889,57 @@ outputs = [
     { item = "Gatefire", count = 20 },
 ]
 
-# The next free recipe id: 253
+[[recipe]]
+id = 253
+name = "Hallowed Remnant"
+class = "Factory"
+duration = 200
+inputs = [
+    { item = "Refined Remnant", count = 1 },
+    { item = "Censer Resin", count = 1 },
+]
+outputs = [
+    { item = "Hallowed Remnant", count = 1 },
+]
+
+[[recipe]]
+id = 254
+name = "Hallowed Ember"
+class = "Factory"
+duration = 450
+inputs = [
+    { item = "Gatefire", count = 10 },
+    { item = "Hallowed Remnant", count = 1 },
+]
+outputs = [
+    { item = "Hallowed Ember", count = 2 },
+]
+
+[[recipe]]
+id = 255
+name = "Quieting Draught"
+class = "Factory"
+duration = 120
+inputs = [
+    { item = "Weepvine", count = 3 },
+    { item = "Stillwater", count = 4 },
+]
+outputs = [
+    { item = "Quieting Draught", count = 3 },
+]
+
+[[recipe]]
+id = 256
+name = "Navigator's Cradle"
+class = "Factory"
+duration = 1500
+inputs = [
+    { item = "Sintered Weave", count = 7 },
+    { item = "Runed Lattice", count = 2 },
+    { item = "Mournsilver", count = 8 },
+]
+outputs = [
+    { item = "Navigator's Cradle", count = 1 },
+]
+
+# The next free recipe id: 257

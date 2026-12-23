@@ -2351,12 +2351,12 @@ description = "Pressurized deuterium fuel cell for in-system warp drives. Consum
 
 [[item]]
 id = 270
-name = "Helium-3 Singularity Core"
+name = "Void Ember"
 group = "Consumable"
 mass = 4
 volume = 5.0
-price = 950
-description = "Stabilized helium-3 and isotope containment core consumed by capital Starfold Jump Drives to fold space between star systems."
+price = 5000
+description = "A coal of gatefire sealed in remnant. A navigator watches it burn down once per capital jump. Watch it until it dies. That is the whole of the training."
 
 [[item]]
 id = 271
@@ -3123,4 +3123,49 @@ volume = 1.0
 price = 320
 description = "Slow white flame, fed day and night to keep a gate open. Never look for the shape in it."
 
-# The next free item id: 356
+[[item]]
+id = 356
+name = "Hallowed Remnant"
+group = "Refined Materials"
+mass = 4
+volume = 1.6
+price = 5000
+description = "Refined Remnant, blessed by the Rite and cooled as slowly as the Rite is long. It hums a little near the frightened."
+
+[[item]]
+id = 357
+name = "Hallowed Ember"
+group = "Consumable"
+mass = 4
+volume = 5.0
+price = 6700
+description = "A Void Ember in hallowed remnant. It burns evenly, tears nothing behind it, and leaves the navigator rested."
+
+[[item]]
+id = 358
+name = "Cut Ember"
+group = "Contraband"
+mass = 4
+volume = 5.0
+price = 2900
+description = "A Void Ember sealed in cut remnant. Cheap. It spits, and sometimes what it burns through does not close."
+
+[[item]]
+id = 359
+name = "Quieting Draught"
+group = "Consumable"
+mass = 0.2
+volume = 0.2
+price = 520
+description = "Weepvine and Stillwater. One cup before the crossing. Two, and they don't wake."
+
+[[item]]
+id = 360
+name = "Navigator's Cradle"
+group = "Module"
+mass = 90
+volume = 120
+price = 26000
+description = "Straps on the inside, lock on the outside."
+
+# The next free item id: 361

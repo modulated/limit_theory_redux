@@ -313,6 +313,8 @@ local function buildCampaignSave(iter)
         contracts = {},
         marketEvents = {},
         gateRaids = { dark = {} },
+        navigators = { paidUntil = 0 },
+        tornRifts = { seq = 0, list = {} },
         wanted = {},
         priceHistory = priceHistory,
         blueprints = { unlocked = { "steel_plate", "hull_alloy", "pulse_laser" } },

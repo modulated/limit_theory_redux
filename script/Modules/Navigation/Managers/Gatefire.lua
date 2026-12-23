@@ -216,14 +216,18 @@ end
 ---@param systemId integer
 ---@param destId integer
 ---@param size string|nil the hull's class
+---@param licensed boolean|nil a licensed navigator is aboard (Navigators)
 ---@return number|nil
-function Gatefire.toll(systemId, destId, size)
+function Gatefire.toll(systemId, destId, size, licensed)
     local tolls = cfg().toll
     local state = Gatefire.state(systemId, destId)
     if state == "dark" then return nil end
     local bright = state == "bright"
-    if size == "C" and not bright then return nil end
-    return (tolls[size or "M"] or tolls.M) * (bright and 1 or cfg().gutteringToll)
+    local nav = Config.game.navigators
+    if size == "C" and not bright then
+        return licensed and state == "guttering" and nav.passage or nil
+    end
+    return (tolls[size or "M"] or tolls.M) * (bright and 1 or cfg().gutteringToll) * (licensed and 1 - nav.tollCut or 1)
 end
 
 --- The shortest route by gates that will take a ship of this size; where
@@ -233,12 +237,13 @@ end
 ---@param from integer
 ---@param to integer
 ---@param size string|nil
+---@param licensed boolean|nil a licensed navigator is aboard
 ---@return integer[]|nil route the systems after `from`
-function Gatefire.route(galaxy, from, to, size)
+function Gatefire.route(galaxy, from, to, size, licensed)
     local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
     local refused = false
     local route = GalaxyGenerator:route(galaxy, from, to, function(a, b)
-        if Gatefire.toll(a, b, size) then return true end
+        if Gatefire.toll(a, b, size, licensed) then return true end
         refused = true
         return false
     end)
@@ -251,13 +256,14 @@ end
 ---@param from integer
 ---@param route integer[]
 ---@param size string|nil
+---@param licensed boolean|nil a licensed navigator is aboard
 ---@return number tolls, integer|nil refusedAt
-function Gatefire.routeTolls(from, route, size)
+function Gatefire.routeTolls(from, route, size, licensed)
     local total = 0
     ---@type integer|nil
     local refusedAt
     for _, id in ipairs(route) do
-        local toll = Gatefire.toll(from, id, size)
+        local toll = Gatefire.toll(from, id, size, licensed)
         if toll then total = total + toll else refusedAt = refusedAt or from end
         from = id
     end

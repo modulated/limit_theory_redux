@@ -224,17 +224,43 @@ Config.game = {
 
     -- The jump drive (a capital's C module, res/data/modules.toml): from the
     -- galaxy map, to any system within its reach (the fit's jumpRange, in
-    -- shares of the galaxy's radius), gate or no gate. It charges for
-    -- `spoolTime` seconds (docking calls it off), burns `fuelPerRadius` of
-    -- the fuel item per galaxy radius jumped (at least `minFuel`) from the
-    -- hold, and needs `cooldown` seconds before it can jump again. The ship
-    -- arrives in the system's open space, not at a gate.
+    -- shares of the galaxy's radius), gate or no gate, with a navigator
+    -- aboard (`navigators` below). It charges for `spoolTime` seconds
+    -- (docking calls it off) and burns one of the `embers` in the hold, the
+    -- first of them there is; the navigator then rests for `cooldown`
+    -- seconds, times the ember's `rest`, and times `restless` more unless
+    -- they drink a `draught` before the crossing. `tear`: the chance that
+    -- the ember leaves a rift where the ship was, which stays open for
+    -- `tearLasts` seconds. The ship arrives in the system's open space, not
+    -- at a gate.
     jumpDrive = {
         spoolTime     = 10,
         cooldown      = 120,
-        fuelItem      = "Helium-3 Singularity Core",
-        fuelPerRadius = 18,   -- [ratio]
-        minFuel       = 2,
+        embers = {
+            { item = "Hallowed Ember", rest = 0.5, tear = 0 },
+            { item = "Void Ember",     rest = 1,   tear = 0 },
+            { item = "Cut Ember",      rest = 1,   tear = 0.3 },
+        },
+        draught       = "Quieting Draught",
+        restless      = 2.5,
+        tearLasts     = 5400,
+    },
+
+    -- Licensed navigators (Modules/Navigation/Managers/Navigators.lua), leased
+    -- from the Vesperate at lawful stations: `fee` once and `perHour` after,
+    -- how fast they take a ship into a jump (`spool`) and how long they rest
+    -- after one (`rest`). With one aboard, gate tolls are cut by `tollCut`,
+    -- and a guttering gate takes a capital ship for `passage` credits. One
+    -- lost with the ship is replaced after `insuredWait` seconds.
+    navigators = {
+        grades = {
+            { rank = "Second Hand", text = "Steady, and slow to wake", fee = 12000, perHour = 1500, spool = 1, rest = 1 },
+            { rank = "Helm", text = "Quick into a jump, soon ready for the next", fee = 40000, perHour = 4000,
+                spool = 1.25, rest = 0.6 },
+        },
+        tollCut     = 0.25,
+        passage     = 5000,
+        insuredWait = 1200,
     },
 
     -- Jump gates in the played system, one per link of its node.
@@ -997,7 +1023,7 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandMinSpread = 0.10,
         -- Contraband items fences stock for sale (Xeno Relics remain contraband for scans/buybacks only)
-        contrabandForSale = { "Combat Stims", "Unlicensed Arms", "Cut Remnant" },
+        contrabandForSale = { "Combat Stims", "Unlicensed Arms", "Cut Remnant", "Cut Ember" },
         -- Deterministic per-system, per-item contraband demand multiplier bounds and hostility shift
         contrabandDemand = { min = 0.75, max = 1.35, hostilityBias = 0.04 },
         -- Finite per-hideout, per-item contraband stock cap and restock interval (seconds per unit)

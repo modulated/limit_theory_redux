@@ -96,6 +96,7 @@ FittingDefinition.Stat = {
     WeaponRange = "weaponRange",       -- scale: weapon optimal & falloff range multiplier
     ShieldResist = "shieldResist",     -- add: flat shield damage resistance (0..0.65)
     WarpSpool = "warpSpool",           -- scale: jump gate / jump drive spool speed multiplier
+    Cradle = "cradle",                 -- add: how much faster jumps spool with a navigator aboard
     -- What a module does beyond a plain stat (Modules/Constructs/Systems/ModuleTraits.lua)
     HullThrust = "hullThrust",         -- add: thrust gained as the hull fails, all of it at no hull
     WellThrust = "wellThrust",         -- add: thrust gained in a gravity well, all of it at the bottom
@@ -226,6 +227,7 @@ FittingDefinition.STATS = {
     { key = "thrust",            label = "Thrust" },
     { key = "turn",              label = "Turn Rate" },
     { key = "warpSpool",         label = "Warp Spool" },
+    { key = "cradle",            label = "Jump Spool, Navigator Aboard", percent = true },
     { key = "cargoMass",         label = "Cargo Hold",     unit = " m³", thousands = true },
     { key = "hiddenCargo",       label = "Hidden Hold",    unit = " m³", thousands = true },
     { key = "miningRate",        label = "Mining Speed" },
