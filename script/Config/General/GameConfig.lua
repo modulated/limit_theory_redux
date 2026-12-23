@@ -622,10 +622,10 @@ Config.game = {
         exportAbove    = 1.0,
         galaxyDepth        = 2.5,
         galaxyDepthByItem  = {
-            ["Xenon Gas"]        = 20.0,
-            ["Fullerene Vapor"]  = 20.0,
-            ["Neutron Flux"]     = 20.0,
-            ["Higgs Condensate"] = 20.0,
+            ["Xenon Gas"]        = 3.0,
+            ["Fullerene Vapor"]  = 3.0,
+            ["Neutron Flux"]     = 3.0,
+            ["Higgs Condensate"] = 3.0,
         },
         galaxyHours        = 3.0,
         minExportWorth     = 1500,
@@ -702,14 +702,14 @@ Config.game = {
         -- regular trade are never starved and population `unmet` is unaffected.
         exoticOps = {
             keep = 0.5,
-            surplusBoost = 4.5,
-            overflowBoost = 6.0,
+            surplusBoost = 0.5,
+            overflowBoost = 70.0,
             byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10 },
             basket = {
-                { "Xenon Gas", 650 },
-                { "Fullerene Vapor", 600 },
-                { "Neutron Flux", 380 },
-                { "Higgs Condensate", 420 },
+                { "Xenon Gas", 65 },
+                { "Fullerene Vapor", 65 },
+                { "Neutron Flux", 42 },
+                { "Higgs Condensate", 50 },
             },
         },
     },
@@ -930,7 +930,7 @@ Config.game = {
         contrabandBuy  = 1.0,
         contrabandMinSpread = 0.10,
         -- Contraband items fences stock for sale (Xeno Relics remain contraband for scans/buybacks only)
-        contrabandForSale = { "Combat Stims", "Unlicensed Arms" },
+        contrabandForSale = { "Combat Stims", "Unlicensed Arms", "Cut Remnant" },
         -- Deterministic per-system, per-item contraband demand multiplier bounds and hostility shift
         contrabandDemand = { min = 0.75, max = 1.35, hostilityBias = 0.04 },
         -- Finite per-hideout, per-item contraband stock cap and restock interval (seconds per unit)
@@ -1277,6 +1277,8 @@ Config.game = {
         scrapMaxPrice           = 12,   -- cap on per-unit scrap buyout for untraded junk / waste
         bulkLiquidationFactor   = 0.22, -- initial overflow buyout share of live station valuation for traded commodities
         bulkLiquidationMaxPrice = 24,   -- cap on per-unit bulk liquidation before glut decay
+        exoticBidFloorMult      = 0.16, -- minimum share of live valuation on exotic buy bids at buyCeiling
+        exoticBidDecayPower     = 2.0,  -- diminishing-returns exponent on exotic buy bids from target to buyCeiling
         overflowCeilingMult     = 3.0,  -- generous overflow storage cap as a multiple of buyCeiling (Waste is uncapped)
         remoteJumps             = 3,    -- jumps away whose books can still be read (a module may raise it)
     },
@@ -1289,6 +1291,9 @@ Config.game = {
         stockCeiling   = 1.5,  -- a line stops once its outputs pile past this many targets
                                -- (at 3 what a station makes sat at the glut price for good)
         maxLineInputValue = 18000, -- credits' worth of input per run a station can keep up with
+        -- Goods too scarce to keep a station's line fed: wrecks are the only
+        -- source of remnant. Recipes that take them are the player's to run.
+        noStationLines = { "Raw Remnant", "Refined Remnant" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand
