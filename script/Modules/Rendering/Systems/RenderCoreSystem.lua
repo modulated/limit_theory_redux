@@ -82,12 +82,13 @@ local MAX_TEXTURE_DIMENSION = 8192
 local RENDER_SCALE_MIN = 0.5
 local RENDER_SCALE_MAX = 1.0
 
----@return integer physX, integer physY, integer logicalY
+---@return integer physX, integer physY, integer logicalX, integer logicalY
 local function windowDimensions()
     local logical = Window:size()
     local physical = Window.physicalSize and Window:physicalSize() or logical
     return math.max(1, math.floor(physical.x)),
         math.max(1, math.floor(physical.y)),
+        math.max(1, math.floor(logical.x)),
         math.max(1, math.floor(logical.y))
 end
 
@@ -245,6 +246,7 @@ local BACKDROP_BLUR_WIDTH = 6
 ---@field autoExposure { current: number, target: number, ticket: ReadbackTicket|nil, ticketAge: integer|nil }
 ---@field ds integer
 ---@field buffers table<BufferName, Tex2D>
+---@field bloomAccum Tex2D
 ---@field backdropBuffers Tex2D[]
 ---@field presentDesc RenderPassDesc
 ---@field level integer
@@ -260,6 +262,7 @@ local BACKDROP_BLUR_WIDTH = 6
 ---@field frameCounter integer|nil
 ---@field backbufferX integer
 ---@field backbufferY integer
+---@field logicalX integer
 ---@field logicalY integer
 ---@field resX integer
 ---@field resY integer
@@ -354,14 +357,15 @@ function RenderCoreSystem:registerVars()
         ticket  = nil, -- the luminance readback in flight (S8: `readAsync` of a small mip of buffer0)
     }
 
-    local physX, physY, logicalY = windowDimensions()
+    local physX, physY, logicalX, logicalY = windowDimensions()
     self.backbufferX, self.backbufferY = physX, physY
-    self.logicalY = logicalY
+    self.logicalX, self.logicalY = logicalX, logicalY
     local renderScale = self:effectiveRenderScale()
     self.resX = math.max(1, math.min(MAX_TEXTURE_DIMENSION, math.floor(physX * renderScale + 0.5)))
     self.resY = math.max(1, math.min(MAX_TEXTURE_DIMENSION, math.floor(physY * renderScale + 0.5)))
     self.ssResX, self.ssResY, self.dsResX, self.dsResY =
-        self:bufferSizes(self.resX, self.resY, self:fittingSuperSampleRate(self.resX, self.resY))
+        self:bufferSizes(self.resX, self.resY, self:fittingSuperSampleRate(self.resX, self.resY),
+            self.logicalX, self.logicalY)
 
     self.ds              = 4  -- downsample factor for bloom (matches old pipeline)
 
@@ -400,18 +404,22 @@ function RenderCoreSystem:getCullStats()
 end
 
 --- The scene buffers' sizes in whole texels for a window of `rx` x `ry`: the
---- supersampled ones, and the downsampled ones for bloom. A rate that does not
---- divide the window evenly (a 1.5x supersample, a 1366 / 4 downsample) would
---- otherwise hand the engine a fraction, which it truncates while the passes'
---- viewports kept the fraction.
+--- supersampled ones, and the downsampled ones for bloom and UI backdrop.
+--- Downsampled buffers size from logical dimensions (`lx` x `ly`) divided by
+--- `downSampleRate`, capped at `rx` x `ry` when `renderScale` drops below
+--- logical resolution, so HiDPI displays keep constant 1x blur cost.
 ---@param rx integer
 ---@param ry integer
 ---@param ssRate number
+---@param lx integer|nil
+---@param ly integer|nil
 ---@return integer ssx, integer ssy, integer dsx, integer dsy
-function RenderCoreSystem:bufferSizes(rx, ry, ssRate)
+function RenderCoreSystem:bufferSizes(rx, ry, ssRate, lx, ly)
     local ds = self.settings.downSampleRate
+    local baseX = (lx and lx < rx) and lx or rx
+    local baseY = (ly and ly < ry) and ly or ry
     return math.floor(rx * ssRate), math.floor(ry * ssRate),
-        math.max(1, math.floor(rx / ds)), math.max(1, math.floor(ry / ds))
+        math.max(1, math.floor(baseX / ds)), math.max(1, math.floor(baseY / ds))
 end
 
 -- The full-screen filters the post chain can run. Effects that only switch on
@@ -431,6 +439,7 @@ function RenderCoreSystem:warmPostShaders()
     for i = 1, #POST_FILTERS do
         Pipelines.get(Cache.Shader('fullscreen_ndc', 'filter/' .. POST_FILTERS[i]), FullscreenState)
     end
+    Pipelines.get(Cache.Shader('fullscreen_ndc', 'filter/identity'), FullscreenAdditive)
     Profiler.End()
 end
 
@@ -457,12 +466,12 @@ function RenderCoreSystem:initializeBuffers()
         [Enums.BufferName.dsBuffer0] = create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
         [Enums.BufferName.dsBuffer1] = create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
     }
+    self.bloomAccum = Tex2D.Create(self.dsResX, self.dsResY, TexFormat.RGBA16F)
     require("Shared.Rendering.PlanetMaterials").setSceneDepth(self.buffers[Enums.BufferName.zBufferL])
-    -- The blurred scene behind frosted UI panels (`uiBackdrop`): a quarter of the window
-    local bx, by = math.max(1, math.floor(self.resX / 4)), math.max(1, math.floor(self.resY / 4))
+    -- The blurred scene behind frosted UI panels (`uiBackdrop`): logical quarter-size (capped at rendered size)
     self.backdropBuffers = {
-        Tex2D.Create(bx, by, TexFormat.RGBA16F),
-        Tex2D.Create(bx, by, TexFormat.RGBA16F),
+        Tex2D.Create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
+        Tex2D.Create(self.dsResX, self.dsResY, TexFormat.RGBA16F),
     }
     -- Dedicated auto-exposure downsample targets (no mip chains): two-stage
     -- `filter/downsample4` from buffer0 -> 256x144 RGBA16F -> 64x36 RGBA8.
@@ -717,20 +726,22 @@ function RenderCoreSystem:render(data)
 end
 
 function RenderCoreSystem:handleResize()
-    local physX, physY, logicalY = windowDimensions()
+    local physX, physY, logicalX, logicalY = windowDimensions()
     self.backbufferX, self.backbufferY = physX, physY
-    self.logicalY = logicalY
     local renderScale = self:effectiveRenderScale()
     local rx = math.max(1, math.min(MAX_TEXTURE_DIMENSION, math.floor(physX * renderScale + 0.5)))
     local ry = math.max(1, math.min(MAX_TEXTURE_DIMENSION, math.floor(physY * renderScale + 0.5)))
     local ssRate = self:fittingSuperSampleRate(rx, ry)
-    local ssx, ssy, dsx, dsy = self:bufferSizes(rx, ry, ssRate)
+    local ssx, ssy, dsx, dsy = self:bufferSizes(rx, ry, ssRate, logicalX, logicalY)
 
-    if self.resX ~= rx or self.resY ~= ry or self.ssResX ~= ssx or self.ssResY ~= ssy then
+    if self.resX ~= rx or self.resY ~= ry or self.ssResX ~= ssx or self.ssResY ~= ssy
+        or self.dsResX ~= dsx or self.dsResY ~= dsy
+        or self.logicalX ~= logicalX or self.logicalY ~= logicalY then
         if ssRate ~= GameState.render.superSampleRate then
             Log.Warn("Supersampling %sx does not fit a %dx%d render target (texture limit %d), using %sx",
                 GameState.render.superSampleRate, rx, ry, MAX_TEXTURE_DIMENSION, ssRate)
         end
+        self.logicalX, self.logicalY = logicalX, logicalY
         self.resX, self.resY = rx, ry
         self.ssResX, self.ssResY = ssx, ssy
         self.dsResX, self.dsResY = dsx, dsy
@@ -1072,7 +1083,7 @@ function RenderCoreSystem:applyFilter(fragName, fill, extra)
     local shader = Cache.Shader('fullscreen_ndc', 'filter/' .. fragName)
     local level = self.level or 0
     local target = self.buffers[Enums.BufferName.buffer1]
-    local pass = Renderer:beginPass(self:colorPassDesc('Post.' .. fragName, target, level, false))
+    local pass = Renderer:beginPass(self:colorPassDesc('Post.' .. fragName, target, level, true))
 
     pass:setPipeline(Pipelines.get(shader, FullscreenState))
     local src = self.buffers[Enums.BufferName.buffer0]:mipView(level)
@@ -1117,7 +1128,7 @@ function RenderCoreSystem:downsampleForPost()
         -- Downsample level N-1 of buffer0 into level N of buffer1 (a bilinear
         -- resolve over the whole level)
         local target = self.buffers[Enums.BufferName.buffer1]
-        local pass = Renderer:beginPass(self:colorPassDesc('Post.downsample', target, currentLevel, false))
+        local pass = Renderer:beginPass(self:colorPassDesc('Post.downsample', target, currentLevel, true))
 
         local shader = Cache.Shader('fullscreen_ndc', 'filter/downsample')
         pass:setPipeline(Pipelines.get(shader, FullscreenState))
@@ -1334,7 +1345,7 @@ function RenderCoreSystem:deferredLighting()
     pass:finish()
 
     -- 4. Composite: albedo * lighting -> buffer1 (reuse as temp)
-    pass = Renderer:beginPass(self:colorPassDesc('Lighting.composite', buffer1, 0, false))
+    pass = Renderer:beginPass(self:colorPassDesc('Lighting.composite', buffer1, 0, true))
     local compShader = Cache.Shader('fullscreen_ray', 'light/composite')
     pass:setPipeline(Pipelines.get(compShader, FullscreenState))
     pass:setInputs(
@@ -1353,16 +1364,16 @@ end
 function RenderCoreSystem:bloom(radius)
     if not self.postSettings.bloom.enable then return end
 
-    local blurScale = self.resY / math.max(1, self.logicalY)
-    local scaledRadius = math.max(1, math.floor(radius * blurScale + 0.5))
-    local width = radius * blurScale * 0.2
+    local blurRadius = math.max(1, math.floor(radius + 0.5))
+    local width = radius * 0.2
     local A = self.buffers[Enums.BufferName.dsBuffer0]
     local B = self.buffers[Enums.BufferName.dsBuffer1]
+    local accum = self.bloomAccum
 
     -- Bright extract
     do
         local shader = Cache.Shader('fullscreen_ndc', 'filter/bloompre')
-        local pass = Renderer:beginPass(self:colorPassDesc('Post.bloompre', A, 0, false))
+        local pass = Renderer:beginPass(self:colorPassDesc('Post.bloompre', A, 0, true))
         pass:setPipeline(Pipelines.get(shader, FullscreenState))
         pass:setInputs(self.buffers[Enums.BufferName.buffer0]:mipView(self.level or 0), Samplers.LinearClamp)
         local T = paramsTypes['bloompre']
@@ -1378,39 +1389,48 @@ function RenderCoreSystem:bloom(radius)
         pass:finish()
     end
 
+    -- Accumulate three progressive blur rounds in downsampled RGBA16F, then
+    -- composite once at full resolution.
+    local idShader = Cache.Shader('fullscreen_ndc', 'filter/identity')
+    for round = 1, 3 do
+        self:blur(B, A, 1, 0, blurRadius, width)
+        self:blur(A, B, 0, 1, blurRadius, width)
+
+        local first = round == 1
+        local pass = Renderer:beginPass(self:colorPassDesc('Post.bloomAccum', accum, 0, first))
+        pass:setPipeline(Pipelines.get(idShader, first and FullscreenState or FullscreenAdditive))
+        pass:setInputs(A:mipView(0), Samplers.LinearClamp)
+        pass:drawFullscreen()
+        pass:finish()
+    end
+
     local settings = self.postSettings.bloom
     local tint = settings.glowTint or { 0.1, 0.3, 1.0, 0.15 }
+    local spread = settings.spread or 0.15
+    local haze = settings.haze or 0.10
     local glow = settings.glow or 0.0
-    for _ = 1, 3 do
-        self:blur(B, A, 1, 0, scaledRadius, width)
-        self:blur(A, B, 0, 1, scaledRadius, width)
-
-        self:applyFilter('bloomcomposite', function(p)
-            p.spread = settings.spread or 0.15
-            p.haze = settings.haze or 0.10
-            p.glow = glow / 3
-            p.glowTint.x, p.glowTint.y, p.glowTint.z, p.glowTint.w = tint[1], tint[2], tint[3], tint[4]
-        end, A:mipView(0))
-    end
+    self:applyFilter('bloomcomposite', function(p)
+        p.spread = 1 - (1 - spread) * (1 - spread) * (1 - spread)
+        p.haze = 1 - (1 - haze) * (1 - haze) * (1 - haze)
+        p.glow = glow
+        p.glowTint.x, p.glowTint.y, p.glowTint.z, p.glowTint.w = tint[1], tint[2], tint[3], tint[4]
+    end, accum:mipView(0))
 end
 
 --- The frosted glass behind UI panels (`Gui:setBackdropBlur`): the final
---- image a quarter of its size, blurred wide, handed to the GUI for this
---- frame's panels.
+--- image a quarter of its logical size, blurred wide, handed to the GUI for
+--- this frame's panels.
 function RenderCoreSystem:uiBackdrop()
     local A, B = self.backdropBuffers[1], self.backdropBuffers[2]
     local shader = Cache.Shader('fullscreen_ndc', 'filter/downsample4')
-    local pass = Renderer:beginPass(self:colorPassDesc('UI.Backdrop.downsample', A, 0, false))
+    local pass = Renderer:beginPass(self:colorPassDesc('UI.Backdrop.downsample', A, 0, true))
     pass:setPipeline(Pipelines.get(shader, FullscreenState))
     pass:setInputs(self.buffers[Enums.BufferName.buffer0]:mipView(self.level or 0), Samplers.LinearClamp)
     pass:drawFullscreen()
     pass:finish()
-    local blurScale = self.resY / math.max(1, self.logicalY)
-    local blurRadius = math.max(1, math.floor(BACKDROP_BLUR_RADIUS * blurScale + 0.5))
-    local blurWidth = BACKDROP_BLUR_WIDTH * blurScale
     for _ = 1, 2 do
-        self:blur(B, A, 1, 0, blurRadius, blurWidth)
-        self:blur(A, B, 0, 1, blurRadius, blurWidth)
+        self:blur(B, A, 1, 0, BACKDROP_BLUR_RADIUS, BACKDROP_BLUR_WIDTH)
+        self:blur(A, B, 0, 1, BACKDROP_BLUR_RADIUS, BACKDROP_BLUR_WIDTH)
     end
     Gui:setBackdrop(A)
 end
@@ -1424,7 +1444,7 @@ end
 function RenderCoreSystem:blur(dst, src, dx, dy, radius, variance)
     local shader = Cache.Shader('fullscreen_ndc', 'filter/blur')
     local size = src:getSize()
-    local pass = Renderer:beginPass(self:colorPassDesc('Post.blur', dst, 0, false))
+    local pass = Renderer:beginPass(self:colorPassDesc('Post.blur', dst, 0, true))
     pass:setPipeline(Pipelines.get(shader, FullscreenState))
     pass:setInputs(src:mipView(0), Samplers.LinearClamp)
     local T = paramsTypes['blur']
@@ -1553,13 +1573,13 @@ function RenderCoreSystem:updateAutoExposureTarget(settings, dt)
         local shader = Cache.Shader('fullscreen_ndc', 'filter/downsample4')
         local pipeline = Pipelines.get(shader, FullscreenState)
 
-        local pass1 = Renderer:beginPass(self:colorPassDesc('Post.AutoExposure.downsample1', mid, 0, false))
+        local pass1 = Renderer:beginPass(self:colorPassDesc('Post.AutoExposure.downsample1', mid, 0, true))
         pass1:setPipeline(pipeline)
         pass1:setInputs(src:mipView(self.level or 0), Samplers.LinearClamp)
         pass1:drawFullscreen()
         pass1:finish()
 
-        local pass2 = Renderer:beginPass(self:colorPassDesc('Post.AutoExposure.downsample2', dst, 0, false))
+        local pass2 = Renderer:beginPass(self:colorPassDesc('Post.AutoExposure.downsample2', dst, 0, true))
         pass2:setPipeline(pipeline)
         pass2:setInputs(mid:mipView(0), Samplers.LinearClamp)
         pass2:drawFullscreen()

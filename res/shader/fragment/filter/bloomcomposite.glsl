@@ -3,7 +3,8 @@
 #include gamma
 #include color
 
-// One round of the bloom (RenderCoreSystem:bloom runs three, each on a wider blur):
+// Single-pass bloom composite over the sum of three progressive blur rounds
+// (RenderCoreSystem:bloom accumulates the three rounds into srcBlur):
 //   spread  the blur's colour spread into the dark parts of the scene, in the blur's own hue
 //   haze    the geometric average with the blur where the scene is dark (only lifts, never darkens)
 //   glow    the HDR glow round bright light, added: the blur by its luminance to the power 1.5,
@@ -25,7 +26,7 @@ vec3 normalum(vec3 x) {
 
 void main() {
   vec3 c1 = max(texture(src, uv).xyz, vec3(0.0));
-  vec3 c2 = max(texture(srcBlur, uv).xyz, vec3(0.0));
+  vec3 c2 = max(texture(srcBlur, uv).xyz, vec3(0.0)) / 3.0;
   float l1 = avg(c1);
 
   vec3 c = c1;
