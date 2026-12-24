@@ -15,10 +15,6 @@ return {
     Thickness = require("Modules.CelestialObjects.Components.ThicknessComponent"),
     AsteroidBelt = require("Modules.CelestialObjects.Components.AsteroidBeltComponent"),
 
-    Gen = {
-        PlanetRing = require("Modules.CelestialObjects.Components.Gen.PlanetRingGenComponent")
-    },
-
     Simulation = {
         CloudMotion = require("Modules.CelestialObjects.Components.Simulation.CloudMotionComponent"),
         PlanetaryRingMotion = require("Modules.CelestialObjects.Components.Simulation.PlanetaryRingMotionComponent")

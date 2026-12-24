@@ -9,7 +9,7 @@ ComponentState.__index = ComponentState
 ---@alias UIAlign { [1]: AlignHorizontal, [2]: AlignVertical }
 
 --- A widget size: anything with `x` and `y` in pixels
----@alias UISize ResponsiveSize|Vec2f
+---@alias UISize Vec2f
 
 ---@class UIComponentColor
 ---@field background Color
@@ -21,7 +21,7 @@ ComponentState.__index = ComponentState
 ---@field [string] Color
 
 ---@alias UIComponentCallbackArg UIComponentState|UIComponent|number|boolean|string|nil
----@alias UIComponentStateValue boolean|number|string|Color|Vec2f|ResponsiveSize|TextData|UIComponent|UIComponentColor|UIComponentFont|SFXObject|GuiLayoutType|table<string|integer, UIComponentStateValue>|fun(...: UIComponentCallbackArg): UIComponentStateValue|nil
+---@alias UIComponentStateValue boolean|number|string|Color|Vec2f|TextData|UIComponent|UIComponentColor|UIComponentFont|SFXObject|GuiLayoutType|table<string|integer, UIComponentStateValue>|fun(...: UIComponentCallbackArg): UIComponentStateValue|nil
 
 --- Every constructor argument, wrapped as a getter: a value is returned as is,
 --- a function is called (so a component can take live values).

@@ -388,10 +388,6 @@ function HeadlessWorld.setup(opts)
     -- No-op renderer, camera, audio, naming, and universe position shims
     HeadlessEnv.setPreload("Modules.Rendering.Components", function()
         local Component = require("Core.ECS.Component")
-        local Effect = Subclass("StubEffectComponent", Component, function(self, fn)
-            self:setComponentName("Effect")
-            self.fn = fn
-        end)
         local LightEffect = Subclass("StubLightEffectComponent", Component, function(self)
             self:setComponentName("LightEffect")
         end)
@@ -420,7 +416,6 @@ function HeadlessWorld.setup(opts)
         function Render:setVisible(visible) self.visible = visible end
 
         return {
-            Effect = Effect,
             LightEffect = LightEffect,
             PointLight = PointLight,
             Render = Render,
