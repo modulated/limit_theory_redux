@@ -133,7 +133,8 @@ function Shader:blockType(name) end
 ---@field public finish fun(self: MeshBakeJob)
 
 ---@class (exact) Font: ffi.cdata*
----@field public Load fun(name: string, size: integer): Font
+---@field public Load fun(name: string, size: integer, density?: number): Font
+---@field public LoadWithDensity fun(name: string, size: integer, density: number): Font
 ---@field public getSize fun(self: Font, text: string): Vec4i
 ---@field public getSize2 fun(self: Font, text: string): Vec2i
 ---@field public draw fun(self: Font, text: string, x: number, y: number, color: Color)

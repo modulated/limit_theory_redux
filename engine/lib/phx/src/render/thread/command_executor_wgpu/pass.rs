@@ -101,6 +101,10 @@ pub(super) struct PassRt {
     pub colors: Vec<AttachRt>,
     pub depth: Option<AttachRt>,
     pub extent: [u32; 2],
+    /// Logical extent of the pass from `RenderPassDesc`. Matches `extent` for
+    /// offscreen passes; for backbuffer passes on HiDPI displays `extent` is
+    /// physical backbuffer pixels while `logical_extent` is logical pixels.
+    pub logical_extent: [u32; 2],
     pub rpass: Option<wgpu::RenderPass<'static>>,
     /// The pass has been opened once: reopening loads what it drew.
     pub opened: bool,
@@ -134,6 +138,41 @@ impl PassRt {
         }
         (colors, self.depth.as_ref().map(|d| d.format))
     }
+}
+
+/// Convert a logical scissor rectangle into physical target coordinates and
+/// clamp it within `physical_extent`.
+///
+/// Offscreen passes (and 1x backbuffer passes) have `logical_extent ==
+/// physical_extent`, so their coordinates pass through without scaling.
+/// Backbuffer passes on HiDPI displays scale logical coordinates by the
+/// physical-to-logical ratio before clamping.
+pub(super) fn scale_scissor_rect(
+    scissor: Option<[i32; 4]>,
+    logical_extent: [u32; 2],
+    physical_extent: [u32; 2],
+) -> [u32; 4] {
+    let [ew, eh] = [physical_extent[0] as i32, physical_extent[1] as i32];
+    let Some([x, y, w, h]) = scissor else {
+        return [0, 0, ew.max(0) as u32, eh.max(0) as u32];
+    };
+    let (x0, y0, x1, y1) =
+        if logical_extent != physical_extent && logical_extent[0] > 0 && logical_extent[1] > 0 {
+            let sx = physical_extent[0] as f64 / logical_extent[0] as f64;
+            let sy = physical_extent[1] as f64 / logical_extent[1] as f64;
+            let rx0 = ((x as f64) * sx).round() as i32;
+            let ry0 = ((y as f64) * sy).round() as i32;
+            let rx1 = (((x as i64 + w as i64) as f64) * sx).round() as i32;
+            let ry1 = (((y as i64 + h as i64) as f64) * sy).round() as i32;
+            (rx0, ry0, rx1, ry1)
+        } else {
+            (x, y, x.saturating_add(w), y.saturating_add(h))
+        };
+    let x0 = x0.clamp(0, ew);
+    let y0 = y0.clamp(0, eh);
+    let x1 = x1.clamp(x0, ew);
+    let y1 = y1.clamp(y0, eh);
+    [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32]
 }
 
 fn to_color(c: [f32; 4]) -> wgpu::Color {
@@ -393,6 +432,7 @@ impl WgpuCommandExecutor {
             colors,
             depth,
             extent,
+            logical_extent: desc.extent,
             rpass: None,
             opened: false,
             groups: std::array::from_fn(|_| GroupState::new()),
@@ -542,13 +582,8 @@ impl WgpuCommandExecutor {
         let Some(rpass) = pass.rpass.as_mut() else {
             return;
         };
-        let [ew, eh] = [pass.extent[0] as i32, pass.extent[1] as i32];
-        let (x0, y0, x1, y1) = match pass.scissor {
-            Some([x, y, w, h]) => (x.max(0), y.max(0), (x + w).min(ew), (y + h).min(eh)),
-            None => (0, 0, ew, eh),
-        };
-        let (w, h) = ((x1 - x0).max(0), (y1 - y0).max(0));
-        rpass.set_scissor_rect(x0.min(ew) as u32, y0.min(eh) as u32, w as u32, h as u32);
+        let [x, y, w, h] = scale_scissor_rect(pass.scissor, pass.logical_extent, pass.extent);
+        rpass.set_scissor_rect(x, y, w, h);
     }
 
     // =====================================================================

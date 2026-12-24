@@ -7,9 +7,21 @@ local libphx = require('libphx').lib
 function onDef_Font(t, _mt)
     ---@param name string
     ---@param size integer
+    ---@param density? number
     ---@return Font
-    t.Load = function(name, size)
-        local _instance = libphx.Font_Load(Renderer, name, size)
+    t.Load = function(name, size, density)
+        local _instance = density
+            and libphx.Font_LoadWithDensity(Renderer, name, size, density)
+            or libphx.Font_Load(Renderer, name, size)
+        return assert(Core.ManagedObject(_instance, libphx.Font_Free))
+    end
+
+    ---@param name string
+    ---@param size integer
+    ---@param density number
+    ---@return Font
+    t.LoadWithDensity = function(name, size, density)
+        local _instance = libphx.Font_LoadWithDensity(Renderer, name, size, density)
         return assert(Core.ManagedObject(_instance, libphx.Font_Free))
     end
 end
