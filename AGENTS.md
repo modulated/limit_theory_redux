@@ -32,8 +32,8 @@ This repository is a fork. **Never open a pull request, issue, or comment on the
   python3 tools/ci/save_schema.py --update
   ```
 
-### Lua Type Ratchets and Preload Limits
-- `tools/ci/lua_check.py` enforces strict zero-tolerance checks for `untyped_params`, `loose_tables`, `any_annotations`, `catchall_aliases`, `bare_functions`, `exact_classes`, and `no_unknown`, plus per-file ratchets for `explicit_unknown` and `runtime_casts` (baselines live in `tools/ci/*.json`). For ratcheted checks, you may lower or keep existing counts, never raise them; refresh baselines after reducing findings with `--update-explicit-unknown-baseline` or `--update-cast-baseline`.
+### Lua Type Checks and Preload Limits
+- `tools/ci/lua_check.py` enforces strict zero-tolerance checks for all 9 Lua static analysis rules (`untyped_params`, `loose_tables`, `any_annotations`, `catchall_aliases`, `explicit_unknown`, `bare_functions`, `exact_classes`, `runtime_casts`, and `no_unknown`) with no remaining per-file ratchet JSON baselines.
 - Keep `.luarc.json` (`Lua.workspace.preloadFileSize` and `Lua.workspace.maxPreload`) in sync with `LUALS_PRELOAD_FILE_KB` and `LUALS_MAX_PRELOAD` in `tools/ci/lua_check.py`, which fails closed if files approach or exceed those limits.
 
 ### Rust Formatting and Lints

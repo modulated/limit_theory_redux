@@ -960,7 +960,6 @@ def _discover_lua_ratchet_modules(repo_root: Path) -> tuple[list[str], str | Non
         mod
         for mod in imported
         if (tools_ci_dir / f"{mod}.py").is_file()
-        and (tools_ci_dir / f"{mod}.json").is_file()
     )
     return (ratchets, None)
 
@@ -1049,7 +1048,8 @@ def _check_lua_check_ratchet_paths(
             continue
         paths_line, listed = event_paths[event]
         for mod in ratchets:
-            for ext in (".py", ".json"):
+            exts = (".py", ".json") if (repo_root / "tools" / "ci" / f"{mod}.json").is_file() else (".py",)
+            for ext in exts:
                 expected = f"tools/ci/{mod}{ext}"
                 if expected not in listed:
                     out.append(

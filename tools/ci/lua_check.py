@@ -484,52 +484,20 @@ def scan_explicit_unknown() -> dict[str, list[explicit_unknown.ExplicitUnknown]]
 def check_explicit_unknown(
     target_set: set[str] | None,
     found: dict[str, list[explicit_unknown.ExplicitUnknown]] | None = None,
-    baseline: dict[str, int] | None = None,
 ) -> list[Diagnostic]:
-    """The ratchet (explicit_unknown.py): a file over its allowance fails with
-    its findings; a file under it fails until the allowance is lowered."""
+    """Strict zero-tolerance check (explicit_unknown.py): every explicit `unknown` fails."""
     hits_by_file = scan_explicit_unknown() if found is None else found
-    counts = explicit_unknown.count_by_file(hits_by_file)
-    base = explicit_unknown.load_baseline() if baseline is None else baseline
-    result = explicit_unknown.ratchet(counts, base, target_set)
     diags: list[Diagnostic] = []
-    for rel, (n, allowed) in result.over.items():
-        for hit in hits_by_file.get(rel, []):
+    for rel in sorted(hits_by_file):
+        if target_set is not None and rel not in target_set:
+            continue
+        for hit in hits_by_file[rel]:
             tag_label = "--[[@as ...]]" if hit.tag == "as" else f"---@{hit.tag}"
             diags.append(Diagnostic(
                 "explicit-unknown", rel, hit.line, hit.col, "error", "explicit-unknown",
                 f"explicit `unknown` in `{tag_label}` erases LuaLS field, nil, and argument checks: "
-                f"use a concrete `---@class`, union, or `---@generic`; "
-                f"this file may have {allowed} such, it has {n}"))
-    for rel, (n, allowed) in result.stale.items():
-        diags.append(Diagnostic(
-            "explicit-unknown", rel, 1, 1, "error", "explicit-unknown-baseline",
-            f"{n} explicit `unknown` annotation(s), down from {allowed}: lower the allowance with "
-            "`python3 tools/ci/lua_check.py --update-explicit-unknown-baseline`"))
+                "use a concrete `---@class`, union, or `---@generic`"))
     return diags
-
-
-def update_explicit_unknown_baseline(
-    found: dict[str, list[explicit_unknown.ExplicitUnknown]],
-    baseline_path: Path = explicit_unknown.BASELINE_PATH,
-) -> int:
-    """Rewrite explicit_unknown.json from current findings, never raising an existing file's count."""
-    counts = explicit_unknown.count_by_file(found)
-    if baseline_path.exists():
-        old = explicit_unknown.load_baseline(baseline_path)
-        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
-        if raised:
-            for f, (n, allowed) in sorted(raised.items()):
-                print(f"{f}: {n} explicit `unknown` annotation(s), allowed {allowed}", file=sys.stderr)
-            print(
-                "The allowance only goes down: replace explicit `unknown` with "
-                "concrete `---@class` records, unions, or `---@generic` parameters.",
-                file=sys.stderr,
-            )
-            return 1
-    explicit_unknown.write_baseline(counts, baseline_path)
-    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
-    return 0
 
 
 # --------------------------------------------------------------------------- bare functions
@@ -601,7 +569,7 @@ def check_exact_classes(
 
 
 def scan_runtime_casts() -> dict[str, list[runtime_casts.RuntimeCast]]:
-    """Every checked file's ratcheted runtime casts (excluding auto-generated meta/)."""
+    """Every checked file's unchecked runtime casts (excluding auto-generated meta/)."""
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
@@ -616,54 +584,22 @@ def scan_runtime_casts() -> dict[str, list[runtime_casts.RuntimeCast]]:
 def check_runtime_casts(
     target_set: set[str] | None,
     found: dict[str, list[runtime_casts.RuntimeCast]] | None = None,
-    baseline: dict[str, int] | None = None,
 ) -> list[Diagnostic]:
-    """The ratchet (runtime_casts.py): a file over its allowance fails with
-    its findings; a file under it fails until the allowance is lowered."""
+    """Strict zero-tolerance check (runtime_casts.py): every unchecked runtime cast fails."""
     hits_by_file = scan_runtime_casts() if found is None else found
-    counts = runtime_casts.count_by_file(hits_by_file)
-    base = runtime_casts.load_baseline() if baseline is None else baseline
-    result = runtime_casts.ratchet(counts, base, target_set)
     diags: list[Diagnostic] = []
-    for rel, (n, allowed) in result.over.items():
-        for hit in hits_by_file.get(rel, []):
+    for rel in sorted(hits_by_file):
+        if target_set is not None and rel not in target_set:
+            continue
+        for hit in hits_by_file[rel]:
             if hit.kind == "cast":
                 desc = "full-override `---@cast` bypasses LuaLS inference (use narrowing like `---@cast x -nil` or fix upstream types)"
             elif hit.kind == "broad-as":
                 desc = "broad lossy `--[[@as ...]]` cast (`TableVal`/`TableValue`/`unknown`) bypasses LuaLS type checks"
             else:
                 desc = "unchecked `--[[@as ...]]` cast bypasses LuaLS type checks (fix upstream types instead)"
-            diags.append(Diagnostic(
-                "runtime-casts", rel, hit.line, hit.col, "error", "runtime-cast",
-                f"{desc}; this file may have {allowed} such, it has {n}"))
-    for rel, (n, allowed) in result.stale.items():
-        diags.append(Diagnostic(
-            "runtime-casts", rel, 1, 1, "error", "runtime-cast-baseline",
-            f"{n} ratcheted cast(s), down from {allowed}: lower the allowance with "
-            "`python3 tools/ci/lua_check.py --update-cast-baseline`"))
+            diags.append(Diagnostic("runtime-casts", rel, hit.line, hit.col, "error", "runtime-cast", desc))
     return diags
-
-
-def update_cast_baseline(
-    found: dict[str, list[runtime_casts.RuntimeCast]],
-    baseline_path: Path = runtime_casts.BASELINE_PATH,
-) -> int:
-    """Rewrite runtime_casts.json from current findings, never raising an existing file's count."""
-    counts = runtime_casts.count_by_file(found)
-    if baseline_path.exists():
-        old = runtime_casts.load_baseline(baseline_path)
-        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
-        if raised:
-            for f, (n, allowed) in sorted(raised.items()):
-                print(f"{f}: {n} ratcheted cast(s), allowed {allowed}", file=sys.stderr)
-            print(
-                "The allowance only goes down: fix upstream types or use narrowing (`---@cast x -nil`).",
-                file=sys.stderr,
-            )
-            return 1
-    runtime_casts.write_baseline(counts, baseline_path)
-    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
-    return 0
 
 
 # --------------------------------------------------------------------------- no-unknown
@@ -1395,16 +1331,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=os.cpu_count() or 1,
         help="lua-language-server worker processes (default: CPU count)",
     )
-    parser.add_argument(
-        "--update-explicit-unknown-baseline",
-        action="store_true",
-        help="Rewrite tools/ci/explicit_unknown.json from today's findings, never raising a file's count, and exit",
-    )
-    parser.add_argument(
-        "--update-cast-baseline",
-        action="store_true",
-        help="Rewrite tools/ci/runtime_casts.json from today's findings, never raising a file's count, and exit",
-    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     parser.add_argument(
@@ -1417,10 +1343,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.print_luals_version:
         print(LUALS_VERSION)
         return 0
-    if args.update_explicit_unknown_baseline:
-        return update_explicit_unknown_baseline(scan_explicit_unknown())
-    if args.update_cast_baseline:
-        return update_cast_baseline(scan_runtime_casts())
     luals_dir = args.luals_dir or default_luals_dir()
     if args.install_only:
         print(install_luals(luals_dir))
@@ -1565,7 +1487,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         explicit_unknown_diags = check_explicit_unknown(target_set)
         for d in explicit_unknown_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
-        print(f"found {len(explicit_unknown_diags)} issue(s) over the allowance (tools/ci/explicit_unknown.json).")
+        print(f"found {len(explicit_unknown_diags)} explicit `unknown` annotation(s).")
 
         print("\n=== bare functions ===")
         bare_function_diags = check_bare_functions(target_set)
@@ -1583,7 +1505,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         runtime_cast_diags = check_runtime_casts(target_set)
         for d in runtime_cast_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
-        print(f"found {len(runtime_cast_diags)} issue(s) over the allowance (tools/ci/runtime_casts.json).")
+        print(f"found {len(runtime_cast_diags)} unchecked runtime cast(s).")
 
     no_unknown_diags: list[Diagnostic] = []
     if no_unknown_by_file is not None:

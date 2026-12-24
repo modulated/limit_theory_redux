@@ -776,30 +776,22 @@ class ExplicitUnknown(unittest.TestCase):
         ])
         self.assertEqual(self.scan(src), [])
 
-    def test_check_and_update_explicit_unknown_baseline(self):
+    def test_check_explicit_unknown_reports_all_findings_in_scope(self):
         hit = lc.explicit_unknown.ExplicitUnknown(1, 15, "param", "---@param x unknown")
-        diags = lc.check_explicit_unknown(
-            None,
-            found={"script/Over.lua": [hit, hit], "script/New.lua": [hit], "script/Under.lua": [hit]},
-            baseline={"script/Over.lua": 1, "script/Under.lua": 2, "script/Cleared.lua": 1},
-        )
+        findings = {
+            "script/A.lua": [hit, hit],
+            "script/B.lua": [hit],
+        }
+        diags = lc.check_explicit_unknown(None, found=findings)
         self.assertEqual([(d.file, d.line, d.code) for d in diags], [
-            ("script/New.lua", 1, "explicit-unknown"),
-            ("script/Over.lua", 1, "explicit-unknown"),
-            ("script/Over.lua", 1, "explicit-unknown"),
-            ("script/Cleared.lua", 1, "explicit-unknown-baseline"),
-            ("script/Under.lua", 1, "explicit-unknown-baseline"),
+            ("script/A.lua", 1, "explicit-unknown"),
+            ("script/A.lua", 1, "explicit-unknown"),
+            ("script/B.lua", 1, "explicit-unknown"),
         ])
-        with tempfile.TemporaryDirectory() as tmpdir:
-            path = Path(tmpdir) / "explicit_unknown.json"
-            self.assertEqual(lc.update_explicit_unknown_baseline({"script/A.lua": [hit, hit]}, baseline_path=path), 0)
-            self.assertEqual(lc.explicit_unknown.load_baseline(path), {"script/A.lua": 2})
-            self.assertEqual(
-                lc.update_explicit_unknown_baseline({"script/A.lua": [hit, hit], "script/New.lua": [hit]}, baseline_path=path),
-                1,
-            )
-            self.assertEqual(lc.update_explicit_unknown_baseline({"script/A.lua": [hit]}, baseline_path=path), 0)
-            self.assertEqual(lc.explicit_unknown.load_baseline(path), {"script/A.lua": 1})
+        scoped = lc.check_explicit_unknown({"script/B.lua"}, found=findings)
+        self.assertEqual([(d.file, d.line, d.code) for d in scoped], [
+            ("script/B.lua", 1, "explicit-unknown"),
+        ])
 
 
 class BareFunctions(unittest.TestCase):
@@ -1496,18 +1488,22 @@ class RuntimeCasts(unittest.TestCase):
             [("broad-as", 2), ("broad-as", 3), ("cast", 4)],
         )
 
-    def test_update_cast_baseline_allows_decrease_and_blocks_increase(self):
+    def test_check_runtime_casts_reports_all_findings_in_scope(self):
         hit = lc.runtime_casts.RuntimeCast(1, 15, "as", "local a = x --[[@as Foo]]")
-        with tempfile.TemporaryDirectory() as tmpdir:
-            path = Path(tmpdir) / "runtime_casts.json"
-            self.assertEqual(lc.update_cast_baseline({"script/A.lua": [hit, hit]}, baseline_path=path), 0)
-            self.assertEqual(lc.runtime_casts.load_baseline(path), {"script/A.lua": 2})
-            self.assertEqual(
-                lc.update_cast_baseline({"script/A.lua": [hit, hit], "script/B.lua": [hit]}, baseline_path=path),
-                1,
-            )
-            self.assertEqual(lc.update_cast_baseline({"script/A.lua": [hit]}, baseline_path=path), 0)
-            self.assertEqual(lc.runtime_casts.load_baseline(path), {"script/A.lua": 1})
+        findings = {
+            "script/A.lua": [hit, hit],
+            "script/B.lua": [hit],
+        }
+        diags = lc.check_runtime_casts(None, found=findings)
+        self.assertEqual([(d.file, d.line, d.code) for d in diags], [
+            ("script/A.lua", 1, "runtime-cast"),
+            ("script/A.lua", 1, "runtime-cast"),
+            ("script/B.lua", 1, "runtime-cast"),
+        ])
+        scoped = lc.check_runtime_casts({"script/B.lua"}, found=findings)
+        self.assertEqual([(d.file, d.line, d.code) for d in scoped], [
+            ("script/B.lua", 1, "runtime-cast"),
+        ])
 
 
 if __name__ == "__main__":
