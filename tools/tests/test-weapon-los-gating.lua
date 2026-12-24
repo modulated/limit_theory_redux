@@ -46,6 +46,7 @@ end)
 local Units = require("Shared.Units")
 local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTrackingBuffers")
 
 -- Instrument RaycastHelper:castSegment so we count real calls while still
 -- executing the real RaycastHelper:castSegment implementation (allocations & all).
@@ -243,54 +244,9 @@ local function makeBatteryState(mounts, mountSpecs, opts)
     local mountIds = {}
     ---@type table<string, integer>
     local mountIndexById = {}
-    local cap = math.max(1, #mounts)
-    local size = cap + 1
-    ---@type WeaponTrackingBuffers
-    local buf = {
-        capacity = cap,
-        active = next(mountSpecs) ~= nil,
-        generation = 1,
-        weapon = {},
-        targetBody = {},
-        swayBasis = {},
-        hasSolution = ffi.new("uint8_t[?]", size),
-        aimReady = ffi.new("uint8_t[?]", size),
-        modelCode = ffi.new("uint8_t[?]", size),
-        hasTargetPointLocal = ffi.new("uint8_t[?]", size),
-        hasSwayBasis = ffi.new("uint8_t[?]", size),
-        ready = ffi.new("uint8_t[?]", size),
-        fireable = ffi.new("uint8_t[?]", size),
-        warmTime = ffi.new("double[?]", size),
-        srcX = ffi.new("double[?]", size),
-        srcY = ffi.new("double[?]", size),
-        srcZ = ffi.new("double[?]", size),
-        tgtX = ffi.new("double[?]", size),
-        tgtY = ffi.new("double[?]", size),
-        tgtZ = ffi.new("double[?]", size),
-        locX = ffi.new("double[?]", size),
-        locY = ffi.new("double[?]", size),
-        locZ = ffi.new("double[?]", size),
-        aimX = ffi.new("double[?]", size),
-        aimY = ffi.new("double[?]", size),
-        aimZ = ffi.new("double[?]", size),
-        offX = ffi.new("double[?]", size),
-        offY = ffi.new("double[?]", size),
-        offZ = ffi.new("double[?]", size),
-        angX = ffi.new("double[?]", size),
-        angY = ffi.new("double[?]", size),
-        solTime = ffi.new("double[?]", size),
-        solConf = ffi.new("double[?]", size),
-        swayPhase = ffi.new("double[?]", size),
-        swayTime = ffi.new("double[?]", size),
-        pdShotIndices = {},
-        planShotIndices = {},
-        planShots = {},
-        pdPlan = { shots = {}, nextIndex = 1, startIndex = 1 },
-        firePlan = { shots = {}, nextIndex = 1, startIndex = 1 },
-        weaponByMount = {},
-        losSrc = Position(0, 0, 0),
-        losTgt = Position(0, 0, 0),
-    }
+    local buf = WeaponTrackingBuffers.allocate(#mounts)
+    buf.active = next(mountSpecs) ~= nil
+    buf.generation = 1
     for i, m in ipairs(mounts) do
         turretsById[m.mountId] = m
         mountIds[i] = m.mountId
