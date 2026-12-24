@@ -68,7 +68,9 @@ local FONT = "Roboto"
 local FONT_LIGHT = "RobotoLight"
 local FONT_LABEL = "RobotoMedium"
 local TEAL = { 0.25, 0.82, 0.75 }
+local TEXT = EdgeStyle.color.text
 local DIM = EdgeStyle.color.dim
+local DISABLED = EdgeStyle.color.disabled
 local MIN_PX = EdgeStyle.MIN_EFFECTIVE_PX
 local FADE = 0.7
 
@@ -327,6 +329,47 @@ local function bracket(x, y, r, c)
     end
 end
 
+---@class (exact) LaunchLayout
+---@field sc number
+---@field cardX number
+---@field cardW number
+---@field boxX number
+---@field boxY number
+---@field boxW number
+---@field boxH number
+---@field boxCx number
+---@field boxCy number
+
+--- Shared launch layout: pilot card on the left and the remaining right-hand
+--- safe box (with inner gutter and viewport edge padding) for the forming
+--- star system.
+---@param w number
+---@param h number
+---@return LaunchLayout
+local function launchLayout(w, h)
+    -- Design pixels: the card is drawn for a 1920 by 1080 screen
+    local sc = math.min(w / 1920, h / 1080)
+    local cardX = math.floor(w * 0.08 + 0.5)
+    local cardW = 768 * sc
+    local gutter = 48 * sc
+    local edgePad = 48 * sc
+    local boxX = cardX + cardW + gutter
+    local boxY = edgePad
+    local boxW = math.max(1, w - boxX - edgePad)
+    local boxH = math.max(1, h - 2 * edgePad)
+    return {
+        sc = sc,
+        cardX = cardX,
+        cardW = cardW,
+        boxX = boxX,
+        boxY = boxY,
+        boxW = boxW,
+        boxH = boxH,
+        boxCx = boxX + boxW * 0.5,
+        boxCy = boxY + boxH * 0.5,
+    }
+end
+
 --- The star system forming: the star lights on the first step, each later
 --- step draws an orbit and sets its planet going, and the pilot's ship
 --- marker flies in on the last; done, a bracket closes on it.
@@ -334,17 +377,34 @@ end
 ---@param p number how far along, 0..1
 ---@param t number seconds since shown
 ---@param alpha number
-local function drawForming(c, p, t, alpha)
-    local w, h = Window:width(), Window:height()
-    local cx, cy = w * 0.72, h * 0.52
+---@param layout LaunchLayout
+local function drawForming(c, p, t, alpha, layout)
+    local h = Window:height()
+    local cx, cy = layout.boxCx, layout.boxCy
     local n = #c.steps
     local at = p * n
+
+    -- Proportionally clamp the star system so the outermost orbit + planet
+    -- sprite radius (and ship approach) stay inside the right-hand safe box.
+    local starMaxR = h * 0.085 * 1.085
+    local shipOrbitR = h * (0.08 + math.min(2, math.max(0, n - 1)) * 0.075) * 1.12
+    local shipPad = h * 0.045 * 1.6
+    local needX = math.max(starMaxR, shipOrbitR + shipPad)
+    local needY = math.max(starMaxR, shipOrbitR * ORBIT_SQUASH + h * 0.035 + shipPad)
+    if n > 1 then
+        local outerOrbit = h * (0.08 + (n - 1) * 0.075)
+        local maxPr = h * 0.023
+        needX = math.max(needX, outerOrbit + maxPr)
+        needY = math.max(needY, outerOrbit * ORBIT_SQUASH + maxPr)
+    end
+    local sysScale = math.min(1, (layout.boxW * 0.5) / math.max(1, needX), (layout.boxH * 0.5) / math.max(1, needY))
+    local unit = h * sysScale
 
     -- The star, breathing
     local lit = easeOut(clamp01(at * 1.3))
     if lit > 0 then
         local pulse = 1 + 0.07 * math.sin(t * 1.6) + 0.015 * math.sin(t * 7.3)
-        local r = h * 0.085 * lit * pulse
+        local r = unit * 0.085 * lit * pulse
         soft("star-corona", cx, cy, r, Color(1.0, 0.62, 0.35, lit * alpha))
         soft("star-core", cx, cy, r, Color(1.0, 0.96, 0.87, lit * alpha))
     end
@@ -352,7 +412,7 @@ local function drawForming(c, p, t, alpha)
     -- An orbit and its planet for each later step
     ---@param i number
     ---@return number
-    local function radius(i) return h * (0.08 + i * 0.075) end
+    local function radius(i) return unit * (0.08 + i * 0.075) end
     for i = 1, n - 1 do
         local born = clamp01((at - i) * 1.2)
         if born > 0 then
@@ -361,7 +421,7 @@ local function drawForming(c, p, t, alpha)
             if born >= 1 then
                 local a = t * (0.5 / i) + i * 1.9
                 local col = PLANET_COLORS[(i - 1) % #PLANET_COLORS + 1]
-                local pr = h * (0.011 + 0.006 * ((i * 7) % 3))
+                local pr = unit * (0.011 + 0.006 * ((i * 7) % 3))
                 local px, py = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH
                 soft("disc", px, py, pr, Color(col[4], col[5], col[6], alpha))
                 soft("planet-lit", px, py, pr, Color(col[1], col[2], col[3], alpha))
@@ -372,18 +432,20 @@ local function drawForming(c, p, t, alpha)
     -- The pilot's ship flies in on the last step
     local into = clamp01(at - (n - 1))
     if into > 0 then
-        local r = radius(math.min(2, n - 1)) * 1.12
+        local r = radius(math.min(2, math.max(0, n - 1))) * 1.12
         local a = t * 0.22 + 3.9
-        local tx, ty = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH - h * 0.035
+        local tx, ty = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH - unit * 0.035
         local k = easeOut(into)
-        local sx, sy = tx + (w * 0.98 - tx) * (1 - k), ty + (h * 0.12 - ty) * (1 - k)
+        local startX = layout.boxX + layout.boxW
+        local startY = layout.boxY + layout.boxH * 0.12
+        local sx, sy = tx + (startX - tx) * (1 - k), ty + (startY - ty) * (1 - k)
         local a2 = math.min(1, into * 3) * alpha
-        local size = h * 0.045
+        local size = unit * 0.045
         soft("glow", sx, sy, size * 1.6, Color(TEAL[1], TEAL[2], TEAL[3], 0.45 * a2))
         PoiIcons.draw("ship-small", sx, sy, size * 0.5, { 0.59, 0.94, 0.91 }, a2)
         if c.finished then
             local closing = easeOut(clamp01(since(c.finished) / 0.5))
-            bracket(sx, sy, h * (0.05 - 0.018 * closing), Color(TEAL[1], TEAL[2], TEAL[3], 0.85 * closing * alpha))
+            bracket(sx, sy, unit * (0.05 - 0.018 * closing), Color(TEAL[1], TEAL[2], TEAL[3], 0.85 * closing * alpha))
         end
     end
 end
@@ -455,10 +517,10 @@ end
 ---@param p number how far along, 0..1
 ---@param share number the bar
 ---@param alpha number
-local function drawCard(c, p, share, alpha)
-    local w, h = Window:width(), Window:height()
-    -- Design pixels: the card is drawn for a 1920 by 1080 screen
-    local sc = math.min(w / 1920, h / 1080)
+---@param layout LaunchLayout
+local function drawCard(c, p, share, alpha, layout)
+    local h = Window:height()
+    local sc = layout.sc
     ---@param px number
     ---@return integer
     local function sized(px) return scaledPx(px, sc) end
@@ -468,14 +530,25 @@ local function drawCard(c, p, share, alpha)
     ---@return number
     local function centred(mid, size) return math.floor(mid + 0.342 * size + 0.5) end
 
-    local x = math.floor(w * 0.08 + 0.5)
-    local cw = 768 * sc
+    local x = layout.cardX
+    local cw = layout.cardW
     local n = #c.steps
-    local dim = Color(DIM.r, DIM.g, DIM.b, alpha)
+    local dim = EdgeStyle.alpha(DIM, DIM.a * alpha)
     local factSize, factH, factGap = sized(27), 42 * sc, 23 * sc
     local rows = factRows(c.facts or {}, factSize, factGap, cw)
     local rowH = 53 * sc
-    local cardH = 157 * sc + #rows * factH + 50 * sc + n * rowH + 86 * sc
+    local stepSize = sized(28)
+    local stepMaxW = math.max(1, cw - 35 * sc)
+    local stepLineH = math.max(36 * sc, stepSize * 1.25)
+    ---@type string[][]
+    local wrappedSteps = {}
+    local stepsH = 0
+    for i, step in ipairs(c.steps) do
+        local lines = DrawEx.WrapText(FONT, step, stepSize, stepMaxW, 2)
+        wrappedSteps[i] = lines
+        stepsH = stepsH + rowH + (math.max(1, #lines) - 1) * stepLineH
+    end
+    local cardH = 157 * sc + #rows * factH + 50 * sc + stepsH + 86 * sc
     local y = h * 0.5 - cardH / 2
 
     if c.kicker then
@@ -503,27 +576,32 @@ local function drawCard(c, p, share, alpha)
 
     local cur = c.finished and n + 1 or math.min(n, math.floor(p * n) + 1)
     local sy = fy + #rows * factH + 50 * sc
-    local stepSize = sized(28)
-    for i, step in ipairs(c.steps) do
-        local mid = math.floor(sy + (i - 0.5) * rowH + 0.5)
+    local stepY = sy
+    for i = 1, n do
+        local lines = wrappedSteps[i]
+        local mid = math.floor(stepY + 0.5 * rowH + 0.5)
         local dx, dr = x + 7 * sc, 7 * sc
         ---@type Color
         local ink
         if i < cur then
-            ink = Color(0.50, 0.54, 0.58, alpha)
+            ink = EdgeStyle.alpha(DIM, DIM.a * alpha)
             soft("disc", dx, mid, dr, ink)
         elseif i == cur then
             soft("glow", dx, mid, dr * 3, Color(TEAL[1], TEAL[2], TEAL[3], 0.8 * alpha))
             soft("disc", dx, mid, dr, Color(TEAL[1], TEAL[2], TEAL[3], alpha))
-            ink = Color(0.89, 0.91, 0.93, alpha)
+            ink = EdgeStyle.alpha(TEXT, TEXT.a * alpha)
         else
-            ink = Color(1, 1, 1, 0.24 * alpha)
+            ink = EdgeStyle.alpha(DISABLED, DISABLED.a * alpha)
             soft("ring", dx, mid, dr, ink)
         end
-        textAt(FONT, stepSize, step, x + 35 * sc, centred(mid, stepSize), ink)
+        for k, line in ipairs(lines) do
+            local lineMid = math.floor(mid + (k - 1) * stepLineH + 0.5)
+            textAt(FONT, stepSize, line, x + 35 * sc, centred(lineMid, stepSize), ink)
+        end
+        stepY = stepY + rowH + (math.max(1, #lines) - 1) * stepLineH
     end
 
-    local by = math.floor(sy + n * rowH + 35 * sc + 0.5)
+    local by = math.floor(sy + stepsH + 35 * sc + 0.5)
     local barW = 576 * sc
     DrawEx.SimpleRect(x, by, barW, 2, Color(1, 1, 1, 0.10 * alpha))
     DrawEx.SimpleRect(x, by, barW * share, 2, Color(TEAL[1], TEAL[2], TEAL[3], 0.95 * alpha))
@@ -557,12 +635,14 @@ function LoadingScreen.draw()
     local cx, cy = w * 0.5, h * 0.5
     local t = since(c.shown)
     local col = c.color
+    local isLaunch = c.kind == "new" or c.kind == "load"
+    local layout = isLaunch and launchLayout(w, h) or nil
 
     -- The dark, and the stars
     DrawEx.SimpleRect(0, 0, w, h, Color(0.01, 0.015, 0.03, alpha))
-    if c.kind == "new" or c.kind == "load" then
+    if layout then
         -- A launch: a faint blue light behind the system forming
-        soft("glow", w * 0.70, h * 0.45, w * 1.2, Color(0.043, 0.082, 0.141, alpha), h)
+        soft("glow", layout.boxCx, layout.boxCy, w * 1.2, Color(0.043, 0.082, 0.141, alpha), h)
     end
     local reach = math.sqrt(cx * cx + cy * cy)
     local warp = c.kind == "jump"
@@ -604,10 +684,10 @@ function LoadingScreen.draw()
     local share = c.share
 
     -- A launch: the pilot card beside the system forming
-    if c.kind == "new" or c.kind == "load" then
+    if layout then
         local p = c.finished and 1 or math.min(1, share / 0.92)
-        drawForming(c, p, t, alpha)
-        drawCard(c, p, share, alpha)
+        drawForming(c, p, t, alpha, layout)
+        drawCard(c, p, share, alpha, layout)
         return
     end
 
