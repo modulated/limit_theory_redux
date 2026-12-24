@@ -9,3 +9,6 @@ python_version = "3.12"
 ignore_missing_imports = true
 files = ["tools"]
 exclude = ["^tools/crash-relay/"]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py"]
