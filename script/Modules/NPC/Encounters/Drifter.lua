@@ -1,5 +1,6 @@
 local Common = require("Modules.NPC.Encounters.Common")
 local ConstructComponents = require("Modules.Constructs.Components")
+local Copy = require("Shared.Copy")
 local CoreComponents = require("Modules.Core.Components")
 local Factions = require("Modules.NPC.Factions")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
@@ -121,8 +122,11 @@ function Drifter.harpoon(game, lasts)
         end
     end
     local n, need = Drifter.holders(game), cfg().holds
-    if n >= need then return string.format("%d harpoons hold the Drifter for %gs", n, lasts) end
-    return string.format("%d of %d harpoons in the Drifter. %s", n, need,
+    if n >= need then
+        return string.format("%s %s the Drifter for %s",
+            Copy.plural(n, "harpoon"), n == 1 and "holds" or "hold", Copy.durationSeconds(lasts))
+    end
+    return string.format("%d of %s in the Drifter. %s", n, Copy.plural(need, "harpoon"),
         wanting > 0 and "More of your warships could fire, but there are no spare harpoons in the hold for them"
             or "It takes more of your warships beside it")
 end

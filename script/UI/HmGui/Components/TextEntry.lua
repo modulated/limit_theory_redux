@@ -38,6 +38,10 @@ local TextEntry = {}
 
 ---@class (exact) TextEntryField
 ---@field value string|number the value the box last showed or was typed
+---@field width number
+---@field height number|nil
+---@field size number
+---@field family string
 ---@field view UIComponentTextView
 ---@field render fun(self: TextEntryField)
 
@@ -49,6 +53,26 @@ local blurWanted = false
 
 local DEFAULT_TEXT = C.text
 local DEFAULT_SELECT = E.alpha(C.teal, 0.30)
+
+--- Resolve a requested font size against `EdgeStyle.MIN_EFFECTIVE_PX` using
+--- the active `Gui:containerScale()` (or 1.0 when pre-scaled), so no field
+--- renders below 11 on-screen pixels.
+---@param size number|nil
+---@return number
+local function resolveFontSize(size)
+    local resolved = size or 13
+    local scale = 1
+    if Gui and Gui.containerScale then
+        local cs = Gui:containerScale()
+        if cs and cs > 0 then
+            scale = cs
+        end
+    end
+    if resolved * scale < E.MIN_EFFECTIVE_PX then
+        resolved = math.ceil(E.MIN_EFFECTIVE_PX / scale)
+    end
+    return resolved
+end
 
 --- Whether a box has the keyboard: the game's keys are the box's.
 ---@return boolean
@@ -74,18 +98,24 @@ end
 
 ---@param text string
 ---@param opts TextEntryOptions
+---@param size number
+---@param family string
 ---@param number boolean
 ---@return TextEntryField
-local function newField(text, opts, number)
+local function newField(text, opts, size, family, number)
     ---@type TextEntryField
     local field = {
         value = text,
+        width = opts.width,
+        height = opts.height,
+        size = size,
+        family = family,
         view = UIComponent.TextView {
             text = text,
             editable = true,
             multiline = false,
             style = {
-                font = { size = opts.size or 13, family = opts.family or (number and "FiraMono" or "Roboto") },
+                font = { size = size, family = family },
                 brush = opts.color or DEFAULT_TEXT,
                 selectionBrush = opts.selection or DEFAULT_SELECT,
                 cursorBrush = opts.color or DEFAULT_TEXT,
@@ -115,16 +145,25 @@ end
 ---@return TextEntryField
 function TextEntry.text(id, value, opts, onTyped)
     local str = value or ""
+    local size = resolveFontSize(opts.size)
+    local family = opts.family or "Roboto"
     local f = fields[id] ---@type TextEntryField|nil
     if f and f.value ~= str then f = nil end
-    if not f then
-        f = newField(str, opts, false)
+    if f then
+        local current = str
+        local ok, typed = pcall(function() return require("ffi").string(f.view.state.textData():text()) end)
+        if ok and typed and typed ~= f.value then
+            current = typed
+            f.value = typed
+            onTyped(typed)
+        end
+        if f.width ~= opts.width or f.height ~= opts.height or f.size ~= size or f.family ~= family then
+            f = newField(current, opts, size, family, false)
+            fields[id] = f
+        end
+    else
+        f = newField(str, opts, size, family, false)
         fields[id] = f
-    end
-    local ok, typed = pcall(function() return require("ffi").string(f.view.state.textData():text()) end)
-    if ok and typed and typed ~= f.value then
-        f.value = typed
-        onTyped(typed)
     end
     return f
 end
@@ -140,18 +179,28 @@ end
 ---@param max integer|nil
 ---@return TextEntryField
 function TextEntry.number(id, value, opts, onTyped, min, max)
+    local size = resolveFontSize(opts.size)
+    local family = opts.family or "FiraMono"
     local f = fields[id] ---@type TextEntryField|nil
     if f and f.value ~= value then f = nil end
-    if not f then
-        f = newField(TextView.grouped(value), opts, true)
+    if f then
+        local current = value
+        local n = TextView.number(f.view)
+        if n and n >= (min or 1) and n ~= f.value then
+            n = math.min(n, max or 1000000000)
+            current = n
+            f.value = n
+            onTyped(n)
+        end
+        if f.width ~= opts.width or f.height ~= opts.height or f.size ~= size or f.family ~= family then
+            f = newField(TextView.grouped(current), opts, size, family, true)
+            f.value = current
+            fields[id] = f
+        end
+    else
+        f = newField(TextView.grouped(value), opts, size, family, true)
         f.value = value
         fields[id] = f
-    end
-    local n = TextView.number(f.view)
-    if n and n >= (min or 1) and n ~= f.value then
-        n = math.min(n, max or 1000000000)
-        f.value = n
-        onTyped(n)
     end
     return f
 end

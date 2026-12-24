@@ -311,7 +311,8 @@ function Meridian:dockRefusal(dock)
     if Factions.isPirate(dock.faction) then return nil end
     local stars = Wanted:stars()
     if stars >= Config.game.wanted.refuseAt then
-        return string.format("Wanted (%d stars): the stations here refuse you. Lie low, leave, or bribe a pirate.", stars)
+        return string.format("Wanted (%s): the stations here refuse you. Lie low, leave, or bribe a pirate.",
+            Copy.plural(stars, "star"))
     end
     if stars >= 1 and not PlayerWallet:has(Wanted:fine()) then
         return string.format("Wanted: docking means paying your fine of %s, and you cannot.",

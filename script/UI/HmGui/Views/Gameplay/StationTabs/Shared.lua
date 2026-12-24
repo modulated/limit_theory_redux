@@ -223,7 +223,7 @@ end
 function Shared.numberField(id, value, onTyped)
     return TextEntry.number(id, value, {
         width = px(StationFrame.STEP_VALUE_W - 24),
-        size = px(16),
+        size = math.max(StationFrame.MIN_EFFECTIVE_PX or 11, px(16)),
         color = C.TEXT,
         selection = C.SELECT,
         background = C.TILE,

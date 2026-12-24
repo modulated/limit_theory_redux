@@ -32,7 +32,26 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field contractBriefing fun(game: Meridian|nil, contract: Contract): string
 ---@field emitContractEvent fun(game: Meridian|nil, contract: Contract|nil, event: "accept"|"complete"|"fail", opts?: CommsEmitOpts|nil): boolean
 ---@field emitEscortComms fun(game: Meridian|nil, contract: Contract|nil, event: "departure"|"waiting"|"wave_start"|"wave_boss_taunt"|"wave_clear"|"arrived"|"lost", opts?: { wave?: integer, totalWaves?: integer, boss?: NpcRecord|nil, position?: Position|NpcPoint|nil }|nil): boolean
+---@field formatProctorEvent fun(game: Meridian|nil, event: "arrive"|"hunting"|"handover", opts?: CommsProctorOpts|nil): string
+---@field formatStrayRaidEvent fun(game: Meridian|nil, event: "arrive"|"spool"|"depart"|"lifeboat", opts?: CommsStrayRaidOpts|nil): string
 local Comms = {}
+
+---@class (exact) CommsProctorOpts
+---@field callsign? string|nil
+---@field target? string|nil
+---@field count? integer|nil
+---@field reward? string|nil
+---@field position? Position|NpcPoint|nil
+---@field seed? CommsSeed
+
+---@class (exact) CommsStrayRaidOpts
+---@field callsign? string|nil
+---@field faction? string|nil
+---@field victim? string|nil
+---@field target? string|nil
+---@field count? integer|nil
+---@field position? Position|NpcPoint|nil
+---@field seed? CommsSeed
 
 ---@class (exact) CommsEmitOpts
 ---@field faction string|nil faction id for color resolution
@@ -885,6 +904,63 @@ function Comms.emitEscortComms(game, contract, event, opts)
         sfxGain = isDistress and 0.5 or 0.35,
         sfxGap = 2.0,
     })
+end
+
+--- Format a deterministic Proctor encounter line from `comms.toml` (`[proctors]`).
+---@param game Meridian|nil
+---@param event "arrive"|"hunting"|"handover"
+---@param opts CommsProctorOpts|nil
+---@return string
+function Comms.formatProctorEvent(game, event, opts)
+    opts = opts or {}
+    local fallbacks = {
+        arrive = "{callsign}: \"{target} is ours. Hand them over, and go in peace.\" You have {count} seconds.",
+        hunting = "{callsign}: \"Then we'll take {target} from the wreck.\"",
+        handover = "{target} goes with {callsign}, and doesn't look back. {faction} pays {reward}.",
+    }
+    local callsign = opts.callsign or "Proctor"
+    local tokens = Comms.context(game, {
+        faction = Factions.Vesperate,
+        callsign = callsign,
+        target = opts.target or "the stray",
+        count = opts.count or 1,
+        reward = opts.reward or "0 cr",
+        position = opts.position,
+    })
+    local seed = opts.seed or (tostring(callsign) .. ":" .. tostring(event) .. ":" .. tostring(math.floor((game and game.simTime or 0) / 5)))
+    local bucket = CommsData.voicedBucket(Comms.voiceTag(Factions.Vesperate), "proctors", event, nil, nil)
+    local tpl = Comms.pick(bucket, seed, fallbacks[event] or fallbacks.arrive)
+    return Comms.format(tpl, tokens)
+end
+
+--- Format a deterministic Stray raid encounter line from `comms.toml` (`[stray_raids]`).
+---@param game Meridian|nil
+---@param event "arrive"|"spool"|"depart"|"lifeboat"
+---@param opts CommsStrayRaidOpts|nil
+---@return string
+function Comms.formatStrayRaidEvent(game, event, opts)
+    opts = opts or {}
+    local fallbacks = {
+        arrive = "{callsign} has crossed in beside {victim}, nowhere near a gate. They have a stray.",
+        spool = "{callsign} is spooling up to cross out: {count}s.",
+        depart = "{callsign} has crossed out, and left no wake to follow.",
+        lifeboat = "A lifeboat leaves the wreck. {target} drifts off without a word: you already have a navigator.",
+    }
+    local faction = opts.faction or (event == "lifeboat" and Factions.Vesperate or Factions.here(Factions.Pirate, game and game.currentSystemId or 1))
+    local callsign = opts.callsign or "Raider"
+    local tokens = Comms.context(game, {
+        faction = faction,
+        clanFaction = Factions.isPirate(faction) and faction or nil,
+        callsign = callsign,
+        victim = opts.victim or "civilian vessel",
+        target = opts.target or "the stray",
+        count = opts.count or 1,
+        position = opts.position,
+    })
+    local seed = opts.seed or (tostring(callsign) .. ":" .. tostring(event) .. ":" .. tostring(math.floor((game and game.simTime or 0) / 5)))
+    local bucket = CommsData.voicedBucket(Comms.voiceTag(faction), "stray_raids", event, nil, nil)
+    local tpl = Comms.pick(bucket, seed, fallbacks[event] or fallbacks.arrive)
+    return Comms.format(tpl, tokens)
 end
 
 return Comms
