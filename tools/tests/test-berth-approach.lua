@@ -185,12 +185,13 @@ do
     dock.label = "Testhaven"
     rawset(dock, "entity", { isValid = function() return true end })
     local b = berth.position
-    local pos, kinematic = Position(b.x + 5, b.y + 1, b.z - 5), false
+    local pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
     local rot = Quat.Identity()
     local body = {
         getPos = function() return pos end, setPos = function(_, p) pos = p end,
         getRot = function() return rot end, setRot = function(_, q) rot = q end,
         getSpeed = function() return 0 end, setKinematic = function(_, k) kinematic = k end,
+        setCollidable = function(_, c) solid = c end, getBoundingRadius = function() return 0.3 end,
         setVelocity = function() end, setVelocityA = function() end,
     }
     local component = {
@@ -204,7 +205,14 @@ do
         get = function(_, kind) return kind == PhysicsComponents.RigidBody and component or nil end,
     }
     local held, docks, saves, refusal = false, 0, 0, nil ---@type boolean, integer, integer, string|nil
+    -- Another ship, moved about below
+    local otherPos = Position(b.x + 500, b.y, b.z)
+    local other = {
+        entity = { isValid = function() return true end },
+        body = { getPos = function() return otherPos end, getBoundingRadius = function() return 0.2 end },
+    }
     local rawGame = {
+        npcs = { records = { other }, isDocked = function() return false end },
         playerShip = ship,
         player = { setFacing = function(_, f) held = f ~= nil end },
         notify = function() end, clearArrivalAction = function() end, stopAllHarvesting = function() end,
@@ -220,6 +228,7 @@ do
     capital = true
     thrust = 1 -- (still on the throttle as it hands over)
     check(BerthApproach.begin(game, dock) and held and kinematic, "a capital hands over the helm")
+    check(not solid, "and passes through other ships while the station has it")
     for _ = 1, 30 do BerthApproach.update(game, STEP) end
     check(BerthApproach.active ~= nil, "the throttle held as it began does not break it off")
     thrust = 0
@@ -232,8 +241,14 @@ do
     BerthApproach.begin(game, dock)
     BerthApproach.update(game, STEP)
     thrust = 1
+    otherPos = Position(pos.x + 0.4, pos.y, pos.z)
     BerthApproach.update(game, STEP)
     check(BerthApproach.active == nil and not kinematic and not held and docks == 1, "thrust takes the helm back")
+    BerthApproach.update(game, STEP)
+    check(not solid, "broken off inside another ship, it is not solid yet")
+    otherPos = Position(pos.x + 0.6, pos.y, pos.z)
+    BerthApproach.update(game, STEP)
+    check(solid, "it is once the two are apart")
     thrust = 0
 
     BerthApproach.begin(game, dock)

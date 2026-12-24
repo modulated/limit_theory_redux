@@ -1,6 +1,8 @@
 local Cache = require("Render.Cache")
 local ComponentFactory = require("UI.HmGui.UICore.ComponentFactory")
-local C = require("UI.HmGui.Styles.EdgeStyle").color
+local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
+local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local C = EdgeStyle.color
 
 ---@class (exact) UIComponentToolTipFactory: metatable
 ---@field new fun(self: UIComponentToolTipFactory, args: UIComponentToolTipConstructor): UIComponentToolTip
@@ -8,16 +10,43 @@ local C = require("UI.HmGui.Styles.EdgeStyle").color
 local ToolTip = setmetatable({}, ComponentFactory.meta)
 ToolTip.__index = ToolTip
 
--- Where the tool tip opens: this far right of and below the cursor.
-local CURSOR_OFFSET_X, CURSOR_OFFSET_Y = 15, 20
--- Gap between the cursor and a tool tip moved to its left or above it.
-local FLIPPED_GAP = 4
+local LINE_SPACING = 2
+
+---@type table<string, string>
+local ROBOTO_WEIGHT = {
+    Roboto = "regular",
+    RobotoLight = "light",
+    RobotoMedium = "medium",
+    RobotoBold = "bold",
+    RobotoThin = "thin",
+    regular = "regular",
+    light = "light",
+    medium = "medium",
+    bold = "bold",
+    thin = "thin",
+}
+
+---@param fontName string
+---@param size number
+---@param scale number
+---@return Font
+local function resolveFont(fontName, size, scale)
+    local weight = ROBOTO_WEIGHT[fontName]
+    if weight then
+        return TooltipFrame.font(size, weight, scale)
+    end
+    if fontName == "FiraMono" or fontName == "FiraMonoMedium" then
+        return TooltipFrame.mono(size, fontName == "FiraMonoMedium", scale)
+    end
+    return Cache.Font(fontName, EdgeStyle.effectiveSize(size, scale))
+end
 
 ---@class (exact) UIComponentToolTipState
 ---@field visible fun(): boolean
 ---@field text? fun(): string
 ---@field font fun(): string
 ---@field size fun(): number
+---@field scale? fun(): number
 ---@field color fun(): Color
 ---@field padding fun(): { [1]: number, [2]: number }
 ---@field backgroundColor fun(): Color
@@ -34,6 +63,7 @@ local FLIPPED_GAP = 4
 ---@field text? string|(fun(): string)
 ---@field font? string|(fun(): string)
 ---@field size? number|(fun(): number)
+---@field scale? number|(fun(): number)
 ---@field color? Color|(fun(): Color)
 ---@field padding? { [1]: number, [2]: number }|(fun(): { [1]: number, [2]: number })
 ---@field backgroundColor? Color|(fun(): Color)
@@ -74,23 +104,39 @@ function ToolTip.new(_, args)
     local state = {
         visible = get(args.visible == nil and true or args.visible),
         text = opt(args.text),
-        font = get(args.font or "RobotoBold"),
+        font = get(args.font or "Roboto"),
         size = get(args.size or 14),
+        scale = opt(args.scale),
         color = get(args.color or C.text),
         padding = get(args.padding or { 10, 10 }),
         backgroundColor = get(args.backgroundColor or C.bgSolid),
         borderWidth = get(args.borderWidth or 1),
         borderColor = get(args.borderColor or C.edgeBright),
-        align = get(args.align or { AlignHorizontal.Center, AlignVertical.Center }),
+        align = get(args.align or { AlignHorizontal.Left, AlignVertical.Center }),
     }
 
     ---@param self UIComponentToolTip
     local function render(self)
-        if not self.state.visible() or not self.state.text or not Gui:isMouseOver(FocusType.Mouse) then
+        local textFn = self.state.text
+        if not self.state.visible() or not textFn or not Gui:isMouseOver(FocusType.Mouse) then
             return
         end
 
-        local font = Cache.Font(self.state.font(), self.state.size())
+        local scaleFn = self.state.scale
+        local requestedScale = scaleFn and scaleFn() or nil
+        ---@type number
+        local scale = 1
+        if requestedScale and requestedScale > 0 then
+            scale = requestedScale
+        elseif Gui and Gui.containerScale then
+            local cs = Gui:containerScale()
+            if cs and cs > 0 then
+                scale = cs
+            end
+        end
+
+        local requestedSize = self.state.size()
+        local font = resolveFont(self.state.font(), requestedSize, scale)
         local padding = self.state.padding()
         local borderWidth = self.state.borderWidth()
         local align = self.state.align()
@@ -100,48 +146,45 @@ function ToolTip.new(_, args)
         ---@type string[]
         local lines = {}
         local textWidth, textHeight = 0, 0
-        for line in (tostring(self.state.text()) .. "\n"):gmatch("(.-)\n") do
+        for line in (tostring(textFn()) .. "\n"):gmatch("(.-)\n") do
             local size = font:getSize2(line)
             lines[#lines + 1] = line
             textWidth = math.max(textWidth, size.x)
             textHeight = textHeight + size.y
         end
 
-        local boxWidth = textWidth + 2 * (padding[1] + borderWidth)
-        local boxHeight = textHeight + 2 * (padding[2] + borderWidth)
+        -- HmGui::scaled_font rounds font.size() * scale to the nearest integer px;
+        -- account for upward rounding so clipped tooltip cards never trim the last glyph.
+        local designPx = EdgeStyle.effectiveSize(requestedSize, scale)
+        local renderedPx = math.max(1, math.floor(designPx * scale + 0.5))
+        local roundSlack = math.max(1, renderedPx / (designPx * scale))
+        local measuredW = math.ceil(textWidth * roundSlack) + 2
+        local measuredH = math.ceil(textHeight * roundSlack) + math.max(0, #lines - 1) * LINE_SPACING
 
-        -- Below and right of the cursor so it is not covered (TODO: use the
-        -- actual cursor size); on the other side of the cursor where the box
-        -- would leave the window, and never past its left/top edge.
-        local mouse = Input:mouse():position()
-        local window = Window:size()
-        local x = mouse.x + CURSOR_OFFSET_X
-        local y = mouse.y + CURSOR_OFFSET_Y
-        if x + boxWidth > window.x then
-            x = mouse.x - FLIPPED_GAP - boxWidth
-        end
-        if y + boxHeight > window.y then
-            y = mouse.y - FLIPPED_GAP - boxHeight
-        end
-        Gui:beginLayerAtPos(Vec2f(math.max(0, x), math.max(0, y)))
+        local boxWidth = measuredW + 2 * (padding[1] + borderWidth)
+        local boxHeight = measuredH + 2 * (padding[2] + borderWidth)
 
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
-        Gui:setPadding(padding[1], padding[2])
-        Gui:setBackgroundColor(self.state.backgroundColor())
-        Gui:setBorderWidth(borderWidth)
-        Gui:setBorderColor(self.state.borderColor())
+        local opened = TooltipFrame.begin({
+            width = boxWidth,
+            height = boxHeight,
+            boosted = true,
+            scale = scale,
+            paddingX = padding[1],
+            paddingY = padding[2],
+            spacing = LINE_SPACING,
+            bg = self.state.backgroundColor(),
+            borderWidth = borderWidth,
+            borderColor = self.state.borderColor(),
+        })
+        if not opened then return end
 
-        Gui:beginVerticalContainer()
+        local color = self.state.color()
         for _, line in ipairs(lines) do
-            Gui:text(line, font, self.state.color())
+            Gui:text(line, font, color)
             Gui:setAlignment(align[1], align[2])
         end
-        Gui:endContainer()
 
-        Gui:endContainer()
-
-        Gui:endLayer()
+        TooltipFrame.finish()
     end
 
     ---@type UIComponentToolTip

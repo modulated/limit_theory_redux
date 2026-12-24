@@ -152,6 +152,11 @@ function TooltipFrame.begin(opts)
     local scaledH = opts.height * s
     local x, y = TooltipFrame.clampPosition(cx, cy, scaledW, scaledH, opts)
 
+    local parentScale = (Gui and Gui.containerScale) and Gui:containerScale() or 1
+    if not parentScale or parentScale <= 0 then
+        parentScale = 1
+    end
+
     Gui:beginLayerAtPos(Vec2f(x, y))
     if opts.layout == "horizontal" then
         Gui:beginHorizontalContainer()
@@ -161,7 +166,7 @@ function TooltipFrame.begin(opts)
     if opts.alpha ~= nil then
         Gui:setAlpha(opts.alpha)
     end
-    Gui:setScale(s)
+    Gui:setScale(s / parentScale)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setFixedWidth(w)
     Gui:setClipping(true)

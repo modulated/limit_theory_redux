@@ -58,29 +58,33 @@ local function check(cond, msg)
     end
 end
 
----@param a number
+---@param a number|boolean|nil
 ---@param b number
 ---@param eps number
 ---@param msg string
 local function checkNear(a, b, eps, msg)
-    if math.abs(a - b) <= eps then
+    if type(a) == "number" and math.abs(a - b) <= eps then
         passed = passed + 1
     else
         failed = failed + 1
-        io.stderr:write(string.format("FAIL: %s (got %.6f, expected %.6f +- %.6f)\n", msg, a, b, eps))
+        io.stderr:write(string.format("FAIL: %s (got %s, expected %.6f +- %.6f)\n", msg, tostring(a), b, eps))
     end
 end
+
+---@class (exact) EconMockGame : Meridian
+---@field __index? EconMockGame
+local EconMockGameMT = {}
+EconMockGameMT.__index = EconMockGameMT
 
 --------------------------------------------------------------------------------
 -- 1. LootSystem
 --------------------------------------------------------------------------------
 do
-    ---@class (exact) LootMockBody
+    ---@class (exact) LootMockBody : RigidBody
+    ---@field __index? LootMockBody
     ---@field _pos Position
-    ---@field getPos fun(self: LootMockBody): Position
-    ---@field setPos fun(self: LootMockBody, p: Position)
     local LootMockBodyMethods = {}
-    local LootMockBodyMt = { __index = LootMockBodyMethods }
+    LootMockBodyMethods.__index = LootMockBodyMethods
 
     ---@param self LootMockBody
     ---@return Position
@@ -89,13 +93,12 @@ do
     ---@param p Position
     function LootMockBodyMethods:setPos(p) self._pos = Position(p.x, p.y, p.z) end
 
-    ---@class (exact) LootMockEntity
+    ---@class (exact) LootMockEntity : Entity
+    ---@field __index? LootMockEntity
     ---@field _valid boolean
     ---@field _transform TransformComponent
-    ---@field isValid fun(self: LootMockEntity): boolean
-    ---@field get fun(self: LootMockEntity, cls: ComponentType): TransformComponent|nil
     local LootMockEntityMethods = {}
-    local LootMockEntityMt = { __index = LootMockEntityMethods }
+    LootMockEntityMethods.__index = LootMockEntityMethods
 
     ---@param self LootMockEntity
     ---@return boolean
@@ -118,18 +121,17 @@ do
     LootSystem.createEntity = function(pos, _seed)
         local t = PhysicsComponents.Transform()
         t:setPos(Position(pos.x, pos.y, pos.z))
-        local e = setmetatable({ _valid = true, _transform = t }, LootMockEntityMt)
-        local b = setmetatable({ _pos = Position(pos.x, pos.y, pos.z) }, LootMockBodyMt)
-        return e --[[@as Entity]], b --[[@as RigidBody]]
+        local e = setmetatable({ _valid = true, _transform = t }, LootMockEntityMethods)
+        local b = setmetatable({ _pos = Position(pos.x, pos.y, pos.z) }, LootMockBodyMethods)
+        return e, b
     end
     ---@param canister LootCanister
     LootSystem.destroyEntity = function(canister)
-        (canister.entity --[[@as LootMockEntity]])._valid = false
+        rawset(canister.entity, "_valid", false)
         destroyedCount = destroyedCount + 1
     end
 
-    local rawMockGame = { labeledEntities = {} }
-    local mockGame = rawMockGame --[[@as Meridian]]
+    local mockGame = setmetatable({ labeledEntities = {} }, EconMockGameMT)
     LootSystem:attach(nil, mockGame)
     LootSystem:clear()
 
@@ -271,15 +273,14 @@ do
     check(targetSysId ~= nil, "Found a non-player-owned system for Relief test")
 
     local notifications = {}
-    local rawGame = {
+    local game = setmetatable({
         galaxy = galaxy,
         currentSystemId = 1,
         simTime = 100,
         notify = function(_self, msg)
             notifications[#notifications + 1] = msg
         end,
-    }
-    local game = rawGame --[[@as Meridian]]
+    }, EconMockGameMT)
 
     local food = assert(Items:getByName("Siderite"))
     local appeal = assert(Relief:post(game, {
@@ -346,13 +347,12 @@ do
     local hold = assert(PlayerCargo:get())
     check(DataResearch.available(nil, itemDef.id) == 0, "DataResearch.available is 0 before adding items")
 
-    local rawGame = {
+    local game = setmetatable({
         galaxy = nil,
         currentSystemId = 1,
         simTime = 0,
         notify = function() end,
-    }
-    local game = rawGame --[[@as Meridian]]
+    }, EconMockGameMT)
 
     -- Insufficient items fails cleanly
     local okFail, msgFail = DataResearch.decode(game, nil, prog)
@@ -389,9 +389,9 @@ do
     local s, at = PriceHistory:get("st_alpha", siderite.id)
     local sList = assert(s)
     check(#sList == 3, "PriceHistory:sample records entries in order")
-    checkNear(sList[1] --[[@as number]], 12.3, 1e-6, "PriceHistory:sample rounds prices to 0.1")
+    checkNear(sList[1], 12.3, 1e-6, "PriceHistory:sample rounds prices to 0.1")
     check(sList[2] == false, "PriceHistory:sample records missing quotes as false")
-    checkNear(sList[3] --[[@as number]], 15.7, 1e-6, "PriceHistory:sample rounds up to 0.1")
+    checkNear(sList[3], 15.7, 1e-6, "PriceHistory:sample rounds up to 0.1")
     check(at == 30, "PriceHistory:get returns timestamp of last sample")
 
     -- Rolling cap enforcement and multi-wrap ring buffer ordering with gaps
@@ -425,7 +425,7 @@ do
     local sAfter, atAfter = PriceHistory:get("st_beta", siderite.id)
     local sAfterList = assert(sAfter)
     check(#sAfterList == cap and atAfter == 5000, "PriceHistory:get reflects new sample after wrap")
-    checkNear(sAfterList[cap] --[[@as number]], 999.9, 1e-6, "PriceHistory:get places newest sample at end of view")
+    checkNear(sAfterList[cap], 999.9, 1e-6, "PriceHistory:get places newest sample at end of view")
     local expectedOldestAfter = ((firstIdx + 1) % 7 == 0) and false or (100 + firstIdx + 1)
     check(sAfterList[1] == expectedOldestAfter, "PriceHistory:get shifts oldest entry by one after new write")
 
@@ -437,7 +437,7 @@ do
     local rs, rat = PriceHistory:get("st_alpha", siderite.id)
     local rsList = assert(rs)
     check(#rsList == 3 and rsList[2] == false and rat == 30, "PriceHistory:restore round-trips series and gaps")
-    checkNear(rsList[1] --[[@as number]], 12.3, 1e-6, "PriceHistory:restore preserves rounded values")
+    checkNear(rsList[1], 12.3, 1e-6, "PriceHistory:restore preserves rounded values")
 
     local rsBeta, ratBeta = PriceHistory:get("st_beta", siderite.id)
     local rsBetaList = assert(rsBeta)
@@ -493,22 +493,27 @@ do
     local origMarketListing = MarketSystem.listing
     local origTradeListing = StationTradeSystem.listing
 
-    ---@class (exact) MockPriceStation
+    ---@class (exact) MockPriceStation : Entity
+    ---@field __index? MockPriceStation
     ---@field key string
     ---@field valid boolean
     ---@field price number
-    ---@field isValid fun(self: MockPriceStation): boolean
+    local MockPriceStationMT = {}
+    MockPriceStationMT.__index = MockPriceStationMT
+
+    ---@param self MockPriceStation
+    ---@return boolean
+    function MockPriceStationMT:isValid() return self.valid end
 
     ---@param key string
     ---@param price number
     ---@return MockPriceStation
     local function makeStation(key, price)
-        return {
+        return setmetatable({
             key = key,
             valid = true,
             price = price,
-            isValid = function(self) return self.valid end,
-        }
+        }, MockPriceStationMT)
     end
 
     local live1 = makeStation("live_1", 110)
@@ -550,17 +555,22 @@ do
         return { { item = siderite } }
     end)
     rawset(MarketSystem, "quote", function(_self, station, _itemId)
-        local st = station --[[@as MockPriceStation]]
-        return { bid = st.price - 2, ask = st.price + 2, last = st.price }
+        local price = rawget(station, "price")
+        assert(type(price) == "number")
+        return { bid = price - 2, ask = price + 2, last = price }
     end)
     rawset(MarketSystem, "listing", function(_self, _station)
         return {}
     end)
 
-    ---@class (exact) MockPriceGame
+    ---@class (exact) MockPriceGame : Meridian
+    ---@field __index? MockPriceGame
     ---@field currentSystemId integer
     ---@field marketStations fun(self: MockPriceGame): Entity[], table<Entity, string>
-    local mockGame = {
+    local MockPriceGameMT = {}
+    MockPriceGameMT.__index = MockPriceGameMT
+
+    local mockGame = setmetatable({
         currentSystemId = 1,
         marketStations = function(_self)
             ---@type Entity[]
@@ -569,14 +579,13 @@ do
             local keys = {}
             for _, st in ipairs(activeLive) do
                 if st:isValid() then
-                    local ent = st --[[@as Entity]]
-                    list[#list + 1] = ent
-                    keys[ent] = st.key
+                    list[#list + 1] = st
+                    keys[st] = st.key
                 end
             end
             return list, keys
         end,
-    }
+    }, MockPriceGameMT)
 
     local allKeys = { "live_1", "live_2", "live_3", "off_1", "off_2", "off_3" }
     ---@return integer
@@ -592,17 +601,17 @@ do
     PriceHistory:reset()
     PriceHistory:sample("stale_gone", siderite.id, 50, 1)
 
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 100)
+    PriceHistory:update(mockGame, 0.016, 100)
     check(PriceHistory.sweepActive == true, "PriceHistory:update keeps sweep active when more stations remain")
     check(countSampled() == 2, "PriceHistory:update samples bounded budget (2 stations) on first tick")
     check(PriceHistory:get("stale_gone", siderite.id) ~= nil,
         "PriceHistory:update defers pruning until sweep completes")
 
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 101)
+    PriceHistory:update(mockGame, 0.016, 101)
     check(PriceHistory.sweepActive == true, "PriceHistory:update stays active on second tick")
     check(countSampled() == 4, "PriceHistory:update samples 2 more stations on second tick")
 
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 102)
+    PriceHistory:update(mockGame, 0.016, 102)
     check(PriceHistory.sweepActive == false, "PriceHistory:update finishes sweep on third tick")
     check(countSampled() == 6, "PriceHistory:update completes all 6 live and offscreen stations across frames")
     check(PriceHistory:get("stale_gone", siderite.id) == nil,
@@ -611,13 +620,13 @@ do
     -- No extra samples taken while interval timer is still counting down
     local beforeQuiet = assert(PriceHistory:get("live_1", siderite.id))
     local countBeforeQuiet = #beforeQuiet
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 103)
+    PriceHistory:update(mockGame, 0.016, 103)
     check(#assert(PriceHistory:get("live_1", siderite.id)) == countBeforeQuiet,
         "PriceHistory:update does not re-sample before interval elapses")
 
     -- Edge case: PriceHistory:reset() clears an in-flight sweep
     PriceHistory:reset()
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 200)
+    PriceHistory:update(mockGame, 0.016, 200)
     check(PriceHistory.sweepActive == true, "in-flight sweep active before reset")
     PriceHistory:reset()
     check(PriceHistory.sweepActive == false and PriceHistory.queueCount == 0,
@@ -626,10 +635,10 @@ do
     -- Edge case: station removed mid-sweep is skipped and pruned at sweep end
     PriceHistory:reset()
     PriceHistory:sample("live_3", siderite.id, 99, 10)
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 300)
+    PriceHistory:update(mockGame, 0.016, 300)
     live3.valid = false
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 301)
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 302)
+    PriceHistory:update(mockGame, 0.016, 301)
+    PriceHistory:update(mockGame, 0.016, 302)
     check(PriceHistory.sweepActive == false, "sweep completes cleanly after mid-sweep station removal")
     check(PriceHistory:get("live_3", siderite.id) == nil,
         "station invalidated mid-sweep is pruned at sweep end")
@@ -638,7 +647,7 @@ do
     -- Edge case: player jumps systems mid-sweep
     PriceHistory:reset()
     PriceHistory:sample("sys2_new", siderite.id, 77, 10)
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 400)
+    PriceHistory:update(mockGame, 0.016, 400)
     -- Jump from system 1 to system 2 mid-sweep: live_3 moves to GalaxyEconomy, sys2_new becomes live
     mockGame.currentSystemId = 2
     live3.valid = false
@@ -648,8 +657,8 @@ do
     }
     local sys2New = makeStation("sys2_new", 310)
     activeLive = { sys2New }
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 401)
-    PriceHistory:update(mockGame --[[@as Meridian]], 0.016, 402)
+    PriceHistory:update(mockGame, 0.016, 401)
+    PriceHistory:update(mockGame, 0.016, 402)
     check(PriceHistory.sweepActive == false, "sweep completes cleanly after mid-sweep system jump")
     local jumpedLive3 = PriceHistory:get("live_3", siderite.id)
     check(jumpedLive3 ~= nil and jumpedLive3[1] == 135,
@@ -676,22 +685,30 @@ do
     for _, name in ipairs(Config.game.production.noStationLines) do
         scarce[assert(Items:getByName(name), name).id] = true
     end
-    ---@class (exact) LineMockStation
+    ---@class (exact) LineMockStation : VirtualStation, Entity
+    ---@field __index? LineMockStation
     ---@field production ProductionComponent|nil
-    ---@field get fun(self: LineMockStation, cls: ProductionComponent|StockComponent): ProductionComponent|nil
-    ---@field add fun(self: LineMockStation, component: ProductionComponent): ProductionComponent
+    local LineMockStationMT = {}
+    LineMockStationMT.__index = LineMockStationMT
 
-    ---@return StationEntity
+    ---@param self LineMockStation
+    ---@param cls ProductionComponent|StockComponent
+    ---@return ProductionComponent|nil
+    function LineMockStationMT:get(cls)
+        return cls == EconomyComponents.Production and self.production or nil
+    end
+
+    ---@param self LineMockStation
+    ---@param component ProductionComponent
+    ---@return ProductionComponent
+    function LineMockStationMT:add(component)
+        self.production = component
+        return component
+    end
+
+    ---@return LineMockStation
     local function lineStation()
-        ---@type LineMockStation
-        local station = {
-            get = function(self, cls) return cls == EconomyComponents.Production and self.production or nil end,
-            add = function(self, component)
-                self.production = component
-                return component
-            end,
-        }
-        return station --[[@as StationEntity]]
+        return setmetatable({}, LineMockStationMT)
     end
 
     local lines, starved = 0, 0

@@ -443,7 +443,9 @@ function Meridian:completeUndockPlayer()
     if berth then
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
-        require("Modules.Exploration.Managers.BerthApproach").fitTo(berth, self.playerShip)
+        local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
+        BerthApproach.fitTo(berth, self.playerShip)
+        BerthApproach.passThrough(self.playerShip)
         berth.fit = 1
     else
         self:respawnPlayerShip(position, Vec3f(0, 0, -1))

@@ -100,7 +100,12 @@ function Common.makeToolTip(text)
     if not text then
         return nil
     end
-    return UIComponent.ToolTip { text = function() return Common.string(text) end }
+    return UIComponent.ToolTip {
+        text = function() return Common.string(text) end,
+        font = MenuStyle.font.regular,
+        align = { AlignHorizontal.Left, AlignVertical.Center },
+        scale = function() return MenuStyle.context().s end,
+    }
 end
 
 ---@alias MenuChild MenuWidget|(fun(): MenuWidget|nil)

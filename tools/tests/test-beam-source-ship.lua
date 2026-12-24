@@ -173,23 +173,41 @@ local function approx(a, b, eps)
     return math.abs(a - b) <= (eps or 1e-6)
 end
 
----@class (exact) TestBeamBody
+---@class (exact) TestBeamBody : RigidBody
+---@field __index? TestBeamBody
 ---@field _pos Position
 ---@field _vel Vec3f
 ---@field getPos fun(self: TestBeamBody): Position
 ---@field getVelocity fun(self: TestBeamBody): Vec3f
+local TestBeamBodyMT = {}
+TestBeamBodyMT.__index = TestBeamBodyMT
+
+---@class (exact) BeamTestMockBattery : WeaponBattery
+---@field __index? BeamTestMockBattery
+local BeamTestMockBatteryMT = {}
+BeamTestMockBatteryMT.__index = BeamTestMockBatteryMT
+
+---@class (exact) BeamTestMockMount : WeaponMount
+---@field __index? BeamTestMockMount
+local BeamTestMockMountMT = {}
+BeamTestMockMountMT.__index = BeamTestMockMountMT
+
+---@class (exact) BeamTestMockSolution : WeaponFireSolution
+---@field __index? BeamTestMockSolution
+local BeamTestMockSolutionMT = {}
+BeamTestMockSolutionMT.__index = BeamTestMockSolutionMT
 
 -- Mock entity/body builders
 ---@param pos? Position
 ---@param vel? Vec3f
 ---@return TestBeamBody
 local function makeBody(pos, vel)
-    return {
+    return setmetatable({
         _pos = pos or Position(0, 0, 0),
         _vel = vel or Vec3f(0, 0, 0),
         getPos = function(self) return self._pos end,
         getVelocity = function(self) return self._vel end,
-    }
+    }, TestBeamBodyMT)
 end
 
 ---@class (exact) TestBeamTargetable
@@ -306,18 +324,18 @@ do
     -- WeaponBattery:spawnBeam sets sourceShip = self.ship and computes duration
     ---@type { entity: Entity, component: BeamComponent, sourceBody: RigidBody, weaponId: integer, mountId: string, shotSerial: integer }[]
     local batteryBeams = {}
-    local battery = {
+    local battery = setmetatable({
         ship = shipEntity,
         beams = batteryBeams,
         weaponTargetEntity = targetEntity,
         weaponTargetBody = makeBody(Position(3, 0, 0)),
         getMountTarget = WeaponBattery.getMountTarget,
-    }
-    local mount = { mountId = "ForeHeavy_L", entity = mountEntity, body = mountBody }
-    local solution = { targetPoint = Position(3, 0, 0), position = Position(3, 0, 0) }
+    }, BeamTestMockBatteryMT)
+    local mount = setmetatable({ mountId = "ForeHeavy_L", entity = mountEntity, body = mountBody }, BeamTestMockMountMT)
+    local solution = setmetatable({ targetPoint = Position(3, 0, 0), position = Position(3, 0, 0) }, BeamTestMockSolutionMT)
 
     local cap = assert(WeaponRegistry:get(Enums.Weapon.Type.CapitalBeam))
-    WeaponBattery.spawnBeam(battery --[[@as WeaponBattery]], mount --[[@as WeaponMount]], solution --[[@as WeaponFireSolution]], cap, 1)
+    WeaponBattery.spawnBeam(battery, mount, solution, cap, 1)
     local capBeam = battery.beams[1]
     check(capBeam ~= nil, "spawnBeam inserts CapitalBeam beam record")
     check(capBeam.component:getSource() == mountEntity,
@@ -332,7 +350,7 @@ do
     check(capBeam.sourceBody == mountBody, "CapitalBeam beam keeps sourceBody = mount.body")
 
     local laser = assert(WeaponRegistry:get(Enums.Weapon.Type.Laser))
-    WeaponBattery.spawnBeam(battery --[[@as WeaponBattery]], mount --[[@as WeaponMount]], solution --[[@as WeaponFireSolution]], laser, 2)
+    WeaponBattery.spawnBeam(battery, mount, solution, laser, 2)
     local laserBeam = battery.beams[2]
     check(laserBeam ~= nil, "spawnBeam inserts continuous Laser beam record")
     check(laserBeam.component:getSource() == mountEntity,
@@ -377,7 +395,7 @@ do
     })
     local cmp = BeamComponent(mountEntity, targetEntity, effect, 480, 1.1, Position(3, 0, 0))
     cmp.sourceShip = shipEntity
-    local state = {
+    local state = setmetatable({
         ship = shipEntity,
         beams = { {
             entity = makeEntity(),
@@ -388,8 +406,8 @@ do
             shotSerial = 1,
         } },
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
-    }
-    BeamSystem:update(state --[[@as WeaponBattery]], 0.08)
+    }, BeamTestMockBatteryMT)
+    BeamSystem:update(state, 0.08)
     local expectedDmg = 480 * 0.08 * 1.5 * 1.2
     local actualDmg = 10000 - targetHealth:getCurrentHealth()
     check(approx(actualDmg, expectedDmg, 1e-4),
@@ -404,7 +422,7 @@ do
         [COMP.Targetable] = makeTargetable("capital"),
     })
     local cmp2 = BeamComponent(mountEntity, targetEntity2, effect, 480, 1.1, Position(3, 0, 0))
-    local state2 = {
+    local state2 = setmetatable({
         ship = shipEntity,
         beams = { {
             entity = makeEntity(),
@@ -415,8 +433,8 @@ do
             shotSerial = 2,
         } },
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
-    }
-    BeamSystem:update(state2 --[[@as WeaponBattery]], 0.08)
+    }, BeamTestMockBatteryMT)
+    BeamSystem:update(state2, 0.08)
     local actualDmg2 = 10000 - targetHealth2:getCurrentHealth()
     check(approx(actualDmg2, expectedDmg, 1e-4),
         string.format("BeamSystem falls back to state.ship before mount: expected %.3f, got %.3f",
@@ -430,7 +448,7 @@ do
         [COMP.Targetable] = makeTargetable("capital"),
     })
     local cmp3 = BeamComponent(mountEntity, targetEntity3, effect, 480, 1.1, Position(3, 0, 0))
-    local state3 = {
+    local state3 = setmetatable({
         beams = { {
             entity = makeEntity(),
             component = cmp3,
@@ -440,8 +458,8 @@ do
             shotSerial = 3,
         } },
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
-    }
-    BeamSystem:update(state3 --[[@as WeaponBattery]], 0.08)
+    }, BeamTestMockBatteryMT)
+    BeamSystem:update(state3, 0.08)
     local actualDmg3 = 10000 - targetHealth3:getCurrentHealth()
     check(approx(actualDmg3, 480 * 0.08, 1e-4),
         string.format("BeamSystem isolated fallback deals base damage: expected %.3f, got %.3f",
@@ -457,7 +475,7 @@ do
     local origRandom = math.random
     rawset(math, "random", function() return 0.40 end)
     local still = makeBody(Position(3, 0, 0), Vec3f(0, 0, 0))
-    local mountBody = makeBody(Position(0, 0, 0), Vec3f(0, 0, 0)) --[[@as RigidBody]]
+    local mountBody = makeBody(Position(0, 0, 0), Vec3f(0, 0, 0))
     local flight = {} ---@type { anchored: boolean|nil }
     local ship = makeEntity({
         [COMP.RigidBody] = { getRigidBody = function() return mountBody end },
@@ -466,8 +484,8 @@ do
     })
     local effect = assert(BeamRegistry:get(Enums.Weapon.Beam.Laser))
     local beams = {} ---@type WeaponBeam[]
-    local state = { ship = ship, beams = beams,
-        removeBeam = function(self, idx) table.remove(self.beams, idx) end }
+    local state = setmetatable({ ship = ship, beams = beams,
+        removeBeam = function(self, idx) table.remove(self.beams, idx) end }, BeamTestMockBatteryMT)
 
     --- One beam lit for 0.1 s on a fresh target; what it did.
     ---@param weaponId integer
@@ -479,7 +497,7 @@ do
         local cmp = BeamComponent(ship, target, effect, 100, 0.1, Position(3, 0, 0))
         beams[1] = { entity = makeEntity(), component = cmp, sourceBody = mountBody,
             weaponId = weaponId, mountId = "nose", shotSerial = 1 }
-        BeamSystem:update(state --[[@as WeaponBattery]], 0.1)
+        BeamSystem:update(state, 0.1)
         return before - health:getCurrentHealth()
     end
 
@@ -498,7 +516,7 @@ do
     local start = pulse(widow.id, first, firstHealth)
     local grown = 0
     for _ = 1, math.ceil(assert(widow.rampTime) / 3) + 1 do
-        BeamSystem:update(state --[[@as WeaponBattery]], 2.9) -- the wait between shots
+        BeamSystem:update(state, 2.9) -- the wait between shots
         grown = pulse(widow.id, first, firstHealth)
     end
     check(approx(grown, start * assert(widow.ramp), 1e-3),
@@ -510,9 +528,9 @@ do
     local scar = assert(WeaponRegistry:get(Enums.Weapon.Type.Worldscar))
     beams[1] = { entity = makeEntity(), component = BeamComponent(ship, other, effect, 100, 1.0, Position(3, 0, 0)),
         sourceBody = mountBody, weaponId = scar.id, mountId = "nose", shotSerial = 2 }
-    BeamSystem:update(state --[[@as WeaponBattery]], 0.1)
+    BeamSystem:update(state, 0.1)
     check(flight.anchored == true, "a Worldscar Lance cuts the engines while it fires")
-    BeamSystem:update(state --[[@as WeaponBattery]], 1.0)
+    BeamSystem:update(state, 1.0)
     check(flight.anchored == nil, "and gives them back when it stops")
 
     -- A variant's reach moves its best range with it
@@ -568,7 +586,7 @@ do
     local effect = assert(BeamRegistry:get(Enums.Weapon.Beam.Laser))
     local cmp = BeamComponent(bareMount, orbitTarget, effect, 480, 1.1, Position(3.0, 0, 0))
     cmp.sourceShip = capitalShip
-    local state = {
+    local state = setmetatable({
         ship = capitalShip,
         beams = { {
             entity = makeEntity(),
@@ -579,8 +597,8 @@ do
             shotSerial = 10,
         } },
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
-    }
-    BeamSystem:update(state --[[@as WeaponBattery]], 0.08)
+    }, BeamTestMockBatteryMT)
+    BeamSystem:update(state, 0.08)
     check(cmp._rpgResolved == true and cmp._rpgHit == false,
         string.format("BeamSystem roll at %.3f (capChance=%.3f, mountChance=%.3f) must miss using capital tracking",
             midRoll, capChance, mountChance))

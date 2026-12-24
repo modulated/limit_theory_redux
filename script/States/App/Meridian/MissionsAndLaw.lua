@@ -742,6 +742,85 @@ function Meridian:spawnCourierInterceptors(contract)
     return spawned
 end
 
+--- Spawn one hostile wave for an active Pirate Suppression contract at a safe
+--- standoff distance from the player ship and clear of station docking range.
+---@param contract Contract
+---@param waveIndex integer
+---@return integer spawned
+function Meridian:spawnSuppressionWave(contract, waveIndex)
+    if self.docked or self.playerDead then return 0 end
+    if not self.npcs or not self.npcs.spawn then return 0 end
+    local here = self:shipPosition()
+    if not here then return 0 end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local tierCfg = ContractBoard.tier(contract and contract.tier)
+    local roles = (contract and type(contract.waveRoles) == "table" and #contract.waveRoles > 0)
+        and contract.waveRoles
+        or tierCfg.suppressRoles
+        or { "pirateRaider", "pirate" }
+    if type(roles) ~= "table" or #roles == 0 then return 0 end
+
+    local standoff = Units.km(45)
+    local vertSpread = Units.km(8)
+    local wingSpread = Units.km(10)
+    local dockClearPad = Units.km(10)
+    local dockFactor = (Config.game.docking and Config.game.docking.rangeFactor or 2.0) + 2.0
+    local docks = self.npcs.places and self.npcs.places.docks
+
+    ---@param p { x: number, y: number, z: number }
+    ---@return boolean
+    local function clearOfDocks(p)
+        if not docks then return true end
+        for _, dock in ipairs(docks) do
+            local dp = dock.position
+            if dp then
+                local minDist = (dock.radius or 0) * dockFactor + dockClearPad
+                local dx = p.x - dp.x
+                local dy = p.y - dp.y
+                local dz = p.z - dp.z
+                if dx * dx + dy * dy + dz * dz < minDist * minDist then
+                    return false
+                end
+            end
+        end
+        return true
+    end
+
+    ---@type { x: number, y: number, z: number }
+    local spot = { x = here.x + standoff, y = here.y, z = here.z }
+    for _ = 1, 8 do
+        local dir = self.lawRng:getDir3()
+        local candidate = {
+            x = here.x + dir.x * standoff,
+            y = here.y + dir.y * vertSpread,
+            z = here.z + dir.z * standoff,
+        }
+        spot = candidate
+        if clearOfDocks(candidate) then break end
+    end
+
+    local spawned = 0
+    for _, role in ipairs(roles) do
+        local raider = self.npcs:spawn(role, self.npcs:near(spot, wingSpread), self.lawRng:get64())
+        if raider then
+            spawned = spawned + 1
+            raider.suppressContractId = contract and contract.id or nil
+            if raider.pilot and self.playerShip then
+                raider.pilot:clearActions(raider)
+                raider.pilot:pushAction(Actions.Attack(self.playerShip))
+            end
+        end
+    end
+    if spawned > 0 and self.alert then
+        local totalWaves = math.max(1, (contract and contract.ambushes) or 1)
+        self:alert("SUPPRESSION WAVE",
+            string.format("Wave %d/%d incoming: %d hostile%s detected!",
+                waveIndex, totalWaves, spawned, spawned == 1 and "" or "s"),
+            { 1.0, 0.45, 0.32 })
+    end
+    return spawned
+end
+
 --- Each step: the hideout jobs' marks -- destroyed (paid) or gone through a
 --- gate (failed).
 function Meridian:updateMarks()

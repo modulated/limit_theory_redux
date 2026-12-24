@@ -95,6 +95,11 @@ local function makeExploreGame(ship, seed)
     return game
 end
 
+---@class (exact) ExploreMockSalvageSite : SalvageSite
+---@field __index? ExploreMockSalvageSite
+local ExploreMockSalvageSiteMT = {}
+ExploreMockSalvageSiteMT.__index = ExploreMockSalvageSiteMT
+
 local rng = HeadlessEnv.createRNG(707)
 local _ = rng:getUniform()
 
@@ -109,7 +114,7 @@ do
     PlayerCargo:reset()
     SalvageSites:reset()
 
-    SalvageSites:enterSystem(game --[[@as Meridian]])
+    SalvageSites:enterSystem(game)
     check(#SalvageSites.sites >= 1,
         string.format("SalvageSites:enterSystem generated %d sites", #SalvageSites.sites))
 
@@ -118,7 +123,7 @@ do
 
     if site then
         -- Discover site
-        SalvageSites:discoverSite(site, game --[[@as Meridian]], false)
+        SalvageSites:discoverSite(site, game, false)
         check(site.discovered == true, "SalvageSites:discoverSite marks site discovered")
 
         -- Ensure site has a hulk and cache ready to exercise
@@ -127,16 +132,16 @@ do
         if hulk then
             hulk.site = site
             local startCharges = hulk.charges
-            local ok = SalvageSites:salvageCycle(game --[[@as Meridian]], hulk, 1)
+            local ok = SalvageSites:salvageCycle(game, hulk, 1)
             check(ok and hulk.charges == startCharges - 1,
                 string.format("salvageCycle decrements hulk charges (%d -> %d)", startCharges, hulk.charges))
 
             -- Strip remaining charges to deplete hulk
             while hulk.charges > 0 do
-                SalvageSites:salvageCycle(game --[[@as Meridian]], hulk, 1)
+                SalvageSites:salvageCycle(game, hulk, 1)
             end
             check(hulk.charges == 0, "hulk reaches 0 charges after stripping all cycles")
-            check(not SalvageSites:salvageCycle(game --[[@as Meridian]], hulk, 1),
+            check(not SalvageSites:salvageCycle(game, hulk, 1),
                 "salvageCycle refuses already-depleted hulk")
         end
 
@@ -145,7 +150,7 @@ do
         if cache then
             cache.site = site
             check(not cache.opened, "cargo cache starts locked/unopened")
-            SalvageSites:openCache(cache, game --[[@as Meridian]])
+            SalvageSites:openCache(cache, game)
             check(cache.opened == true, "openCache unlocks cargo cache and awards loot")
         end
 
@@ -154,7 +159,7 @@ do
         SalvageSites:reset()
         check(next(SalvageSites.persisted) == nil, "SalvageSites:reset clears persisted state")
         SalvageSites:restore(saved)
-        local restoredSite = SalvageSites.persisted[site.key] --[[@as { discovered?: boolean }|nil]]
+        local restoredSite = SalvageSites.persisted[site.key]
         check(restoredSite ~= nil and restoredSite.discovered == true,
             "SalvageSites:restore recovers discovered site persistence")
     end
@@ -174,7 +179,7 @@ do
     HeadlessEnv.setGlobal("Meridian", game)
     UnstableAnomalies:reset()
 
-    UnstableAnomalies:enterSystem(game --[[@as Meridian]])
+    UnstableAnomalies:enterSystem(game)
     check(#UnstableAnomalies.anomalies >= 1,
         string.format("UnstableAnomalies:enterSystem spawned %d anomaly(ies)", #UnstableAnomalies.anomalies))
 
@@ -184,25 +189,25 @@ do
             "fresh anomaly starts undiscovered, unanalysed, and uncollapsed")
 
         -- Discover & analyse
-        UnstableAnomalies:discover(anom, game --[[@as Meridian]], false)
+        UnstableAnomalies:discover(anom, game, false)
         check(anom.discovered == true, "UnstableAnomalies:discover charts anomaly")
 
-        local readout = UnstableAnomalies:analyse(anom, game --[[@as Meridian]])
+        local readout = UnstableAnomalies:analyse(anom, game)
         check(anom.analysed == true and type(readout) == "table" and #readout >= 1,
             "UnstableAnomalies:analyse marks anomaly analysed and returns readout lines")
 
         -- Enter while open
-        local entered = UnstableAnomalies:enter(game --[[@as Meridian]], anom)
+        local entered = UnstableAnomalies:enter(game, anom)
         check(entered and rawget(game, "_jumpedTo") == anom.destId,
             "UnstableAnomalies:enter triggers jump to linked destination system")
 
         -- Stability decay & collapse timer
         anom.remaining = 2.0
-        UnstableAnomalies:update(game --[[@as Meridian]], 1.0)
+        UnstableAnomalies:update(game, 1.0)
         check(not anom.collapsed and anom.remaining <= 1.01, "update ticks down anomaly stability timer")
-        UnstableAnomalies:update(game --[[@as Meridian]], 2.0)
+        UnstableAnomalies:update(game, 2.0)
         check(anom.collapsed == true, "anomaly collapses when remaining time reaches 0")
-        check(not UnstableAnomalies:enter(game --[[@as Meridian]], anom),
+        check(not UnstableAnomalies:enter(game, anom),
             "collapsed anomaly refuses entry")
 
         -- Save / restore
@@ -230,7 +235,7 @@ do
     PlayerCargo:reset()
     ResourceZones:reset()
 
-    ResourceZones:enterSystem(game --[[@as Meridian]])
+    ResourceZones:enterSystem(game)
     check(#ResourceZones.zones >= 1,
         string.format("ResourceZones:enterSystem generated %d resource zones", #ResourceZones.zones))
 
@@ -242,7 +247,7 @@ do
     check(gasZone ~= nil, "system contains at least one gas resource zone")
 
     if gasZone then
-        ResourceZones:discoverZone(gasZone, game --[[@as Meridian]], false)
+        ResourceZones:discoverZone(gasZone, game, false)
         check(gasZone.discovered == true, "ResourceZones:discoverZone marks zone discovered")
 
         local inside, depth = ResourceZones:activeGasZone(
@@ -251,13 +256,13 @@ do
         check(inside == gasZone and depth > 0.9, "activeGasZone detects ship at cloud core with high depth")
 
         local startRem = gasZone.remaining
-        local ok, taken = ResourceZones:scoopCycle(game --[[@as Meridian]], gasZone, 5)
+        local ok, taken = ResourceZones:scoopCycle(game, gasZone, 5)
         check(ok and taken ~= nil and taken >= 1 and gasZone.remaining < startRem,
             string.format("scoopCycle harvests gas (%d taken, %.0f remaining)", taken or 0, gasZone.remaining))
 
         -- Deplete below 25% to verify gas stage contraction
         gasZone.remaining = math.max(1, math.floor(gasZone.capacity * 0.20))
-        ResourceZones:scoopCycle(game --[[@as Meridian]], gasZone, 1)
+        ResourceZones:scoopCycle(game, gasZone, 1)
         check(gasZone.gasStage >= 3 and gasZone.targetRadius < gasZone.baseRadius,
             string.format("depletion contracts gas cloud (stage=%d, targetR=%.2f < baseR=%.2f)",
                 gasZone.gasStage, gasZone.targetRadius, gasZone.baseRadius))
@@ -281,7 +286,7 @@ end
 print("Test 4: StarHazard heat curve, keepOut clamping, and damage order")
 do
     local star = Entity.Create("TestStar", PhysicsComponents.Transform())
-    local starTr = assert(star:get(PhysicsComponents.Transform)) --[[@as TransformComponent]]
+    local starTr = assert(star:get(PhysicsComponents.Transform))
     starTr:setPos(Position(0, 0, 0))
     starTr:setScale(10.0) -- star radius = 10 GU
 
@@ -296,22 +301,22 @@ do
     local innerDist = 10.0 * cfg.inner
     local midDist = (outerDist + innerDist) * 0.5
 
-    local heatFar = StarHazard.heatAt(game --[[@as Meridian]], Position(outerDist + 5, 0, 0))
-    local heatMid = StarHazard.heatAt(game --[[@as Meridian]], Position(midDist, 0, 0))
-    local heatNear = StarHazard.heatAt(game --[[@as Meridian]], Position(innerDist * 0.8, 0, 0))
+    local heatFar = StarHazard.heatAt(game, Position(outerDist + 5, 0, 0))
+    local heatMid = StarHazard.heatAt(game, Position(midDist, 0, 0))
+    local heatNear = StarHazard.heatAt(game, Position(innerDist * 0.8, 0, 0))
     check(heatFar == 0, "StarHazard.heatAt is 0 outside outer radius")
     check(heatMid > 0 and heatMid < 1, string.format("StarHazard.heatAt ramps smoothly inside hazard (%.3f)", heatMid))
     check(heatNear == 1, "StarHazard.heatAt saturates at 1.0 inside inner radius")
 
     -- keepOut pushes inner point outside keep-out boundary and preserves safe point
-    local pushed = StarHazard.keepOut(game --[[@as Meridian]], { x = 5, y = 0, z = 0 })
+    local pushed = StarHazard.keepOut(game, { x = 5, y = 0, z = 0 })
     local pushedDist = math.sqrt(pushed.x * pushed.x + pushed.y * pushed.y + pushed.z * pushed.z)
     check(pushedDist >= outerDist * 1.25, "StarHazard.keepOut pushes point outside star keep-out zone")
-    local safe = StarHazard.keepOut(game --[[@as Meridian]], { x = outerDist * 3, y = 0, z = 0 })
+    local safe = StarHazard.keepOut(game, { x = outerDist * 3, y = 0, z = 0 })
     check(safe.x == outerDist * 3, "StarHazard.keepOut leaves already-safe point unchanged")
 
     -- Damage order: shields drain first, then hull burns
-    local rbComp = assert(ship:get(PhysicsComponents.RigidBody)) --[[@as RigidBodyComponent]]
+    local rbComp = assert(ship:get(PhysicsComponents.RigidBody))
     local rb = rbComp:getRigidBody()
     rb:setPos(Position(innerDist * 0.9, 0, 0))
     local defComp = assert(ship:get(ConstructComponents.Defense))
@@ -319,18 +324,18 @@ do
     defComp:setCurrentShield(10)
     healthComp:setCurrentHealth(500)
 
-    StarHazard:update(game --[[@as Meridian]], 0.5)
+    StarHazard:update(game, 0.5)
     check(defComp:getCurrentShield() < 10 and healthComp:getCurrentHealth() == 500,
         "StarHazard drains shields before touching hull")
 
     defComp:setCurrentShield(0)
-    StarHazard:update(game --[[@as Meridian]], 0.5)
+    StarHazard:update(game, 0.5)
     check(healthComp:getCurrentHealth() < 500, "StarHazard burns hull once shields are depleted")
 
     -- Docked bypass
     local hpBefore = healthComp:getCurrentHealth()
     game.docked = true
-    StarHazard:update(game --[[@as Meridian]], 1.0)
+    StarHazard:update(game, 1.0)
     check(healthComp:getCurrentHealth() == hpBefore and StarHazard.heat == 0,
         "StarHazard skips damage when player is docked")
 
@@ -350,12 +355,12 @@ do
     local game = makeExploreGame(playerShip, 755)
     game.simTime = 10.0
 
-    local mockSubject = { discovered = false }
+    local mockSubject = setmetatable({ discovered = false }, ExploreMockSalvageSiteMT)
     local _, track = SignalTracker:observe({
         key = "salvage:1:1",
         kind = "salvage",
         entity = targetEnt,
-        subject = mockSubject --[[@as SalvageSite]],
+        subject = mockSubject,
         pos = { x = 100, y = 0, z = 0 },
         here = Position(0, 0, 0),
         noise = 20.0,
@@ -372,12 +377,12 @@ do
         "SignalTracker.estimateOf offsets unidentified signal by uncertainty")
 
     -- Fire a sensor pulse to narrow uncertainty
-    local pulsed = SignalTracker:pulse(game --[[@as Meridian]])
+    local pulsed = SignalTracker:pulse(game)
     check(pulsed == true, "SignalTracker:pulse fires when ready")
     check(track.sigma < 20.0, string.format("sensor pulse narrows track sigma (%.2f < 20.0)", track.sigma))
 
     -- Second immediate pulse is gated by cooldown
-    check(not SignalTracker:pulse(game --[[@as Meridian]]), "sensor pulse is gated by cooldown")
+    check(not SignalTracker:pulse(game), "sensor pulse is gated by cooldown")
     check(SignalTracker:pulseWait(game.simTime) > 0, "pulseWait reports remaining cooldown seconds")
 
     -- Triangulation: move ship, refresh observation, and fire second pulse after cooldown
@@ -389,7 +394,7 @@ do
         key = "salvage:1:1",
         kind = "salvage",
         entity = targetEnt,
-        subject = mockSubject --[[@as SalvageSite]],
+        subject = mockSubject,
         pos = { x = 100, y = 0, z = 0 },
         here = vantage2,
         noise = 20.0,
@@ -399,7 +404,7 @@ do
         loudness = 0.8,
         now = game.simTime,
     })
-    check(SignalTracker:pulse(game --[[@as Meridian]]), "second sensor pulse fires from offset vantage")
+    check(SignalTracker:pulse(game), "second sensor pulse fires from offset vantage")
     check(track.sigma < sigmaAfterFirst,
         string.format("second pulse further tightens sigma (%.2f < %.2f)", track.sigma, sigmaAfterFirst))
 

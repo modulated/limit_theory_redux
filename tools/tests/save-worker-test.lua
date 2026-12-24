@@ -76,7 +76,7 @@ end
 -- Reference (pre-optimization) SaveCodec.encode for byte-identity verification
 ------------------------------------------------------------------------------
 ---@class (exact) SaveTable : SaveDataTable
----@alias SaveValue nil|boolean|number|string|SaveTable|function
+---@alias SaveValue nil|boolean|number|string|SaveDataTable|SaveTable|function
 
 ---@type fun(value: SaveValue): string
 local refEncode
@@ -85,9 +85,6 @@ do
     local TAG_UINT, TAG_NINT, TAG_F64 = 3, 4, 5
     local TAG_STR, TAG_STRREF, TAG_TABLE = 6, 7, 8
     local MAX_EXACT = 2 ^ 53
-    local doubleBoxRaw = ffi.new("double[1]")
-    local doubleBox = doubleBoxRaw --[[@as table<integer, number>]]
-    local byteView = ffi.cast("uint8_t*", doubleBoxRaw)
 
     ---@param out string[]
     ---@param n integer
@@ -106,8 +103,10 @@ do
     local function keyLess(a, b)
         local ta, tb = type(a), type(b)
         if ta ~= tb then return ta < tb end
-        if ta == "boolean" then return (not a) and (b --[[@as boolean]]) end
-        return (a --[[@as number|string]]) < (b --[[@as number|string]])
+        if type(a) == "boolean" and type(b) == "boolean" then return (not a) and b end
+        if type(a) == "number" and type(b) == "number" then return a < b end
+        if type(a) == "string" and type(b) == "string" then return a < b end
+        return false
     end
 
     ---@param out string[]
@@ -116,13 +115,12 @@ do
     ---@param seen table<SaveTable, boolean>
     ---@param path string
     local function writeValue(out, value, strings, seen, path)
-        local kind = type(value)
         if value == nil then
             out[#out + 1] = string.char(TAG_NIL)
-        elseif kind == "boolean" then
+        elseif type(value) == "boolean" then
             out[#out + 1] = string.char(value and TAG_TRUE or TAG_FALSE)
-        elseif kind == "number" then
-            local num = value --[[@as number]]
+        elseif type(value) == "number" then
+            local num = value
             if num == math.floor(num) and num > -MAX_EXACT and num < MAX_EXACT
                 and not (num == 0 and 1 / num < 0) then
                 if num >= 0 then
@@ -133,11 +131,10 @@ do
                     writeVarint(out, math.floor(-num))
                 end
             else
-                doubleBox[0] = num
-                out[#out + 1] = string.char(TAG_F64) .. ffi.string(byteView, 8)
+                out[#out + 1] = string.char(TAG_F64) .. ffi.string(ffi.new("double[1]", num), 8)
             end
-        elseif kind == "string" then
-            local str = value --[[@as string]]
+        elseif type(value) == "string" then
+            local str = value
             local index = strings.index[str]
             if index then
                 out[#out + 1] = string.char(TAG_STRREF)
@@ -149,18 +146,17 @@ do
                 writeVarint(out, #str)
                 out[#out + 1] = str
             end
-        elseif kind == "table" then
-            local tbl = value --[[@as table<SaveKey, SaveValue>]]
-            local tblKey = value --[[@as SaveTable]]
+        elseif type(value) == "table" then
+            local tbl = value
             local mt = getmetatable(tbl)
             local cls = type(mt) == "table" and rawget(mt, "__type") or nil
             if cls then
                 error(string.format("SaveCodec: %s is a %s object, which cannot be saved", path, tostring(cls)), 0)
             end
-            if seen[tblKey] then
+            if seen[tbl] then
                 error(string.format("SaveCodec: %s contains itself", path), 0)
             end
-            seen[tblKey] = true
+            seen[tbl] = true
             local n = 0
             while tbl[n + 1] ~= nil do n = n + 1 end
             out[#out + 1] = string.char(TAG_TABLE)
@@ -186,9 +182,9 @@ do
                 writeValue(out, key, strings, seen, path)
                 writeValue(out, tbl[key], strings, seen, path .. "." .. tostring(key))
             end
-            seen[tblKey] = nil
+            seen[tbl] = nil
         else
-            error(string.format("SaveCodec: %s is a %s, which cannot be saved", path, kind), 0)
+            error(string.format("SaveCodec: %s is a %s, which cannot be saved", path, type(value)), 0)
         end
     end
 
@@ -213,8 +209,10 @@ local function buildCampaignSave(iter)
     local intel = {}
     ---@type table<string, table<integer, integer[]>>
     local priceHistory = {}
+    ---@type table<integer, { prosperity: number, demand: table<integer, integer>, supply: table<integer, integer> }>
+    local economySystems = {}
     local galaxyEconomy = {
-        systems = {} --[[@as table<integer, { prosperity: number, demand: table<integer, integer>, supply: table<integer, integer> }>]],
+        systems = economySystems,
         routes = {},
         tick = 48200 + n,
     }
@@ -222,8 +220,10 @@ local function buildCampaignSave(iter)
     local asteroids = {}
     ---@type table<string, { cleared: boolean, lootLeft: integer, x: number, y: number, z: number }>
     local salvageSites = {}
+    ---@type table<integer, { firstSeen: integer, scans: integer }>
+    local surveyVisited = {}
     local systemSurvey = {
-        visited = {} --[[@as table<integer, { firstSeen: integer, scans: integer }>]],
+        visited = surveyVisited,
         bodies = {},
     }
     ---@type table<string, { hangar: { units: table<integer, integer>, capacity: integer }, leases: { recipe: string, progress: number, active: boolean }[], lastTick: integer }>
@@ -281,10 +281,10 @@ local function buildCampaignSave(iter)
         credits = 1245800 + n * 1000,
         ship = "Valiant Frigate",
         gameVersion = "0.7.1",
-        schema = 43,
+        schema = 44,
     }
     local state = {
-        schema = 43,
+        schema = 44,
         game = {
             scenario = "standard",
             seed = { hi = 123456, lo = 789012 },
@@ -441,8 +441,10 @@ do
     directCycle.self = directCycle
     assertSameError("direct cycle", directCycle)
 
-    local nestedCycle = { items = { { name = "x" } --[[@as table<string, SaveValue>]] } }
-    nestedCycle.items[1].back = nestedCycle
+    ---@type table<string, SaveValue>
+    local nestedItem = { name = "x" }
+    local nestedCycle = { items = { nestedItem } }
+    nestedItem.back = nestedCycle
     assertSameError("nested array+hash cycle", nestedCycle)
 
     local classObj = setmetatable({ x = 1 }, { __type = "Entity" })
@@ -488,7 +490,7 @@ do
     })
     rawset(_G, "Config", { paths = { files = tempDir .. "/" }, gameVersion = "0.7.1" })
 
-    ---@class (exact) TestMockPayload
+    ---@class (exact) TestMockPayload : Payload
     ---@field kind string
     ---@field value? string|table<string, TestMockPayload>
     ---@field raw? string
@@ -536,7 +538,9 @@ do
     })
     rawset(_G, "PayloadTable", {
         Create = function()
-            local t = { fields = {} --[[@as table<string, TestMockPayload>]] }
+            ---@type table<string, TestMockPayload>
+            local fields = {}
+            local t = { fields = fields }
             ---@param name string
             ---@param payload TestMockPayload
             function t:add(name, payload)
@@ -555,26 +559,33 @@ do
     local workerStopped = false
 
     ---@param p TestMockPayload
-    ---@return SaveValue
+    ---@return SaveDataValue|nil
     local function decodeMockPayload(p)
-        if p.kind == "string" then return p.value --[[@as string]] end
+        if p.kind == "string" then
+            if type(p.value) == "string" then return p.value end
+            return nil
+        end
         if p.kind == "u8array" then
             -- Mirrors PayloadConverter:payloadToValue on the worker thread
             local s = p.raw or ""
-            ---@type integer[]
+            ---@type SaveDataTable
             local bytes = {}
             for i = 1, #s do bytes[i] = s:byte(i) end
-            return bytes --[[@as SaveTable]]
+            return bytes
         end
         if p.kind == "table" then
-            ---@type table<string, SaveValue>
+            ---@type SaveDataTable
             local out = {}
-            for k, v in pairs(p.value --[[@as table<string, TestMockPayload>]]) do
-                out[k] = decodeMockPayload(v)
+            local val = p.value
+            if type(val) == "table" then
+                for k, v in pairs(val) do
+                    out[k] = decodeMockPayload(v)
+                end
             end
-            return out --[[@as SaveTable]]
+            return out
         end
-        return p.value --[[@as SaveValue]]
+        if type(p.value) == "string" then return p.value end
+        return nil
     end
 
     local function runOneMockTask()
@@ -583,7 +594,7 @@ do
         local decoded = decodeMockPayload(item.payload)
         local ok, res = pcall(assert(capturedProcessSave), decoded)
         if ok then
-            mockResults[#mockResults + 1] = { id = item.id, result = res --[[@as string|nil]], err = nil }
+            mockResults[#mockResults + 1] = { id = item.id, result = type(res) == "string" and res or nil, err = nil }
         else
             mockResults[#mockResults + 1] = { id = item.id, result = tostring(res), err = tostring(res) }
         end
@@ -659,8 +670,12 @@ do
     local path = SaveGame.path(slot)
     os.remove(path); os.remove(path .. ".bak"); os.remove(path .. ".tmp")
 
-    local rawMeridian = { labeledEntities = {}, resX = 0, resY = 0 }
-    local stubMeridian = rawMeridian --[[@as Meridian]]
+    ---@class (exact) SaveWorkerMockMeridian : Meridian
+    ---@field __index? SaveWorkerMockMeridian
+    local SaveWorkerMockMeridianMT = {}
+    SaveWorkerMockMeridianMT.__index = SaveWorkerMockMeridianMT
+
+    local stubMeridian = setmetatable({ labeledEntities = {}, resX = 0, resY = 0 }, SaveWorkerMockMeridianMT)
 
     -- Test 3 + 4: Enqueue 12 rapid back-to-back async autosaves (all queued before flushing)
     local total = 12
@@ -735,10 +750,26 @@ do
                 text = "Output halted: Steel and Titanium prices climbing",
             },
         }
+        ---@class (exact) TestMarketEventsSnapshot : MarketEventsSnapshot
+        ---@field __index? TestMarketEventsSnapshot
+        local TestMarketEventsSnapshotMT = {}
+        TestMarketEventsSnapshotMT.__index = TestMarketEventsSnapshotMT
+
+        ---@param raw SaveDataValue|nil
+        ---@return MarketEventsSnapshot
+        local function toMarketEventsSnapshot(raw)
+            assert(type(raw) == "table", "Expected decoded MarketEvents snapshot table")
+            local out = setmetatable({}, TestMarketEventsSnapshotMT)
+            for k, v in pairs(raw) do
+                rawset(out, k, v)
+            end
+            return out
+        end
+
         local snap = MarketEvents:snapshot()
         local decoded = SaveCodec.decode(SaveCodec.encode(snap))
         MarketEvents:reset()
-        MarketEvents:restore(decoded --[[@as MarketEventsSnapshot|nil]])
+        MarketEvents:restore(toMarketEventsSnapshot(decoded))
         assert(MarketEvents.nextId == 7, "Expected nextId=7 after restore")
         assert(MarketEvents.liveSystem == 2, "Expected liveSystem=2 after restore")
         assert(#MarketEvents.events == 1 and MarketEvents.events[1].kind == "fire", "Expected active event restored")
@@ -769,7 +800,7 @@ do
             liveSystem = 1,
         }
         local decodedLegacy = SaveCodec.decode(SaveCodec.encode(legacySnap))
-        MarketEvents:restore(decodedLegacy --[[@as MarketEventsSnapshot|nil]])
+        MarketEvents:restore(toMarketEventsSnapshot(decodedLegacy))
         assert(MarketEvents.nextId == 4 and #MarketEvents.events == 1 and MarketEvents.events[1].kind == "famine",
             "Expected legacy MarketEvents snapshot to restore events")
         assert(type(MarketEvents.lastSystemAt) == "table" and next(MarketEvents.lastSystemAt) == nil,
@@ -827,9 +858,9 @@ do
             local mb = SaveCodec.encode(m)
             local raw = SaveCodec.encode(s)
             local tbl = PayloadTable.Create()
-            tbl:add("path", Payload.FromString(p) --[[@as Payload]])
-            tbl:add("metaBytes", Payload.FromU8Array(ffi.cast("const uint8_t*", mb), #mb) --[[@as Payload]])
-            tbl:add("raw", Payload.FromU8Array(ffi.cast("const uint8_t*", raw), #raw) --[[@as Payload]])
+            tbl:add("path", Payload.FromString(p))
+            tbl:add("metaBytes", Payload.FromU8Array(ffi.cast("const uint8_t*", mb), #mb))
+            tbl:add("raw", Payload.FromU8Array(ffi.cast("const uint8_t*", raw), #raw))
             return Payload.FromTable(tbl)
         end
 

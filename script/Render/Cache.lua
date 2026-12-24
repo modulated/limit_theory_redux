@@ -141,10 +141,14 @@ end
 ---@param size number
 ---@return Font
 function Cache.Font(name, size)
-    local key = name .. size
+    local px = math.floor(size)
+    local rawScale = (Window and Window.scaleFactor) and Window:scaleFactor() or 1.0
+    local density = math.max(1.0, rawScale)
+    local densityKey = math.floor(density * 1000.0 + 0.5)
+    local key = name .. ":" .. px .. "@" .. densityKey
     local self = fonts[key]
     if self then return self end
-    self = Font.Load(name, math.floor(size))
+    self = Font.Load(name, px, densityKey / 1000.0)
     fonts[key] = self
     return self
 end

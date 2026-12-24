@@ -76,6 +76,9 @@ local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 ---@field escortTo ContractEscortTarget|nil
 ---@field ambushes integer|nil
 ---@field waveRoles string[]|nil suppress: target pirate ship classes for wave-class payout scaling
+---@field wavesSpawned integer|nil suppress: number of hostile waves spawned so far
+---@field waveRemaining integer|nil suppress: remaining hostiles in the active wave
+---@field waveCooldown number|nil suppress: seconds remaining until the next wave spawns
 ---@field convoy string|nil the escorted trader's name
 ---@field escorts integer|nil raid, hit: the mark's escorts
 ---@field markName string|nil
@@ -1482,6 +1485,10 @@ function ContractBoard:accept(game, dock, offer)
         SalvageSites:revealSite(offer.siteSystem, offer.siteId, game, offer)
     elseif offer.kind == "survey" then
         initSurveyTargetsOnAccept(game, offer)
+    elseif offer.kind == "suppress" then
+        offer.wavesSpawned = 0
+        offer.waveRemaining = 0
+        offer.waveCooldown = 0
     end
     table.remove(b.offers, index)
     -- The slot stays empty a while: a board that refills at once is a
@@ -1694,6 +1701,34 @@ function ContractBoard:onSystemSurveyed(game, systemId)
     end
 end
 
+--- Delay (seconds) between clearing a suppression wave and spawning the next.
+local SUPPRESS_WAVE_DELAY = 5.0
+
+--- Spawn the next unspawned suppression wave when the player is undocked and
+--- alive in `k.issuerSystem` with no active wave ships remaining.
+---@param game Meridian|nil
+---@param k Contract
+---@return boolean spawned
+local function trySpawnSuppressWave(game, k)
+    if not game or game.docked or game.playerDead then return false end
+    if k.kind ~= "suppress" or k.ready then return false end
+    if k.issuerSystem ~= game.currentSystemId then return false end
+    if not game.spawnSuppressionWave then return false end
+    local totalWaves = math.max(1, k.ambushes or 1)
+    local wavesSpawned = k.wavesSpawned or 0
+    if (k.waveRemaining or 0) > 0 or wavesSpawned >= totalWaves then return false end
+    local nextWave = wavesSpawned + 1
+    local spawned = game:spawnSuppressionWave(k, nextWave) or 0
+    if spawned > 0 then
+        k.wavesSpawned = nextWave
+        k.waveRemaining = spawned
+        k.waveCooldown = 0
+        return true
+    end
+    k.waveCooldown = 1.0
+    return false
+end
+
 --- A hostile pirate was destroyed by the player: advance active military
 --- suppression contracts issued in this system.
 ---@param game Meridian|nil
@@ -1705,13 +1740,27 @@ function ContractBoard:onPirateKilled(game, record)
     for _, k in ipairs(self.contracts) do
         if k.kind == "suppress" and not k.ready and k.issuerSystem == sysId then
             local goal = math.max(1, k.goal or 1)
+            local totalWaves = math.max(1, k.ambushes or 1)
             k.progress = math.min(goal, (k.progress or 0) + 1)
+            local prevRemaining = k.waveRemaining or 0
+            local matchesWave = not record or not record.suppressContractId or record.suppressContractId == k.id
+            if prevRemaining > 0 and matchesWave then
+                k.waveRemaining = math.max(0, prevRemaining - 1)
+            end
             if k.progress >= goal then
+                k.waveRemaining = 0
+                k.waveCooldown = 0
                 self:complete(k)
                 if game and game.notify then
                     game:notify(string.format("Suppression complete (%d/%d): return to %s for %s.",
                         k.progress, goal, k.issuerLabel or "station", PlayerWallet.format(k.reward)),
                         { 0.45, 0.95, 0.60 })
+                end
+            elseif prevRemaining > 0 and (k.waveRemaining or 0) == 0 and (k.wavesSpawned or 0) < totalWaves then
+                k.waveCooldown = SUPPRESS_WAVE_DELAY
+                if game and game.notify then
+                    game:notify(string.format("Wave %d/%d cleared! Next hostile wing inbound.",
+                        k.wavesSpawned or 1, totalWaves), { 1.0, 0.72, 0.35 })
                 end
             elseif game and game.logMessage then
                 game:logMessage(string.format("Suppression progress: %d/%d hostiles cleared.", k.progress, goal),
@@ -1795,12 +1844,13 @@ end
 
 --- Returns what to tell the player: { text, color } each.
 ---@param game Meridian
----@param _dt number
+---@param dt number
 ---@return ContractMessage[]
-function ContractBoard:update(game, _dt)
+function ContractBoard:update(game, dt)
     ---@type ContractMessage[]
     local out = {}
     local now = game.simTime or 0
+    local step = dt or 0
     for i = #self.contracts, 1, -1 do
         local k = self.contracts[i]
         -- One that is done has no clock: it waits for the hand-in
@@ -1835,10 +1885,25 @@ function ContractBoard:update(game, _dt)
                 out[#out + 1] = { text = string.format("%s contract at %s lapsed.", KIND_NAMES[k.kind], k.issuerLabel or "?"),
                     color = { 0.75, 0.75, 0.75 } }
             end
-        elseif left <= 90 and not k.warned then
-            k.warned = true
-            out[#out + 1] = { text = string.format("%s contract: %s left.", KIND_NAMES[k.kind], Copy.plural(math.floor(left), "second")),
-                color = { 1.0, 0.75, 0.35 } }
+        else
+            if left <= 90 and not k.warned then
+                k.warned = true
+                out[#out + 1] = { text = string.format("%s contract: %s left.", KIND_NAMES[k.kind], Copy.plural(math.floor(left), "second")),
+                    color = { 1.0, 0.75, 0.35 } }
+            end
+            if k.kind == "suppress" and not k.ready and k.issuerSystem == game.currentSystemId
+                and not game.docked and not game.playerDead then
+                local totalWaves = math.max(1, k.ambushes or 1)
+                if (k.waveRemaining or 0) <= 0 and (k.wavesSpawned or 0) < totalWaves then
+                    local cd = (k.waveCooldown or 0) - step
+                    if cd > 0 then
+                        k.waveCooldown = cd
+                    else
+                        k.waveCooldown = 0
+                        trySpawnSuppressWave(game, k)
+                    end
+                end
+            end
         end
     end
     return out
@@ -1865,14 +1930,20 @@ function ContractBoard:enterSystem(game)
                 game:spawnCourierInterceptors(k)
             end
         end
+        if k.kind == "suppress" and not k.ready and k.issuerSystem == game.currentSystemId then
+            if not game.docked and not game.playerDead and (k.waveRemaining or 0) <= 0 then
+                k.waveCooldown = 0
+                trySpawnSuppressWave(game, k)
+            end
+        end
     end
 end
 
 --- Leaving a system: an escort under way there fails (its trader goes
 --- with the scene).
 ---@return ContractMessage[] messages
----@param _game Meridian
-function ContractBoard:leaveSystem(_game)
+---@param game Meridian
+function ContractBoard:leaveSystem(game)
     ---@type ContractMessage[]
     local out = {}
     for i = #self.contracts, 1, -1 do
@@ -1884,6 +1955,12 @@ function ContractBoard:leaveSystem(_game)
                 and string.format("You left '%s' behind: the escort contract is void.", k.convoy or "?")
                 or string.format("You left the system: the %s on '%s' is off.", KIND_NAMES[k.kind]:lower(), k.markName or "?"),
                 color = { 1.0, 0.45, 0.35 } }
+        elseif k.kind == "suppress" and not k.ready and (not game or k.issuerSystem == game.currentSystemId) then
+            if (k.waveRemaining or 0) > 0 then
+                k.waveRemaining = 0
+                k.waveCooldown = 0
+                k.wavesSpawned = math.max(0, (k.wavesSpawned or 1) - 1)
+            end
         end
     end
     return out
@@ -1912,8 +1989,17 @@ function ContractBoard:snapshot()
                     }
                 end
             end
+            ---@type string[]|nil
+            local waveRolesCopy = nil
+            if type(k.waveRoles) == "table" then
+                waveRolesCopy = {}
+                for _, roleName in ipairs(k.waveRoles) do
+                    waveRolesCopy[#waveRolesCopy + 1] = roleName
+                end
+            end
             out[#out + 1] = { ---@type Contract
                 ready = k.ready, convoy = k.convoy, markName = k.markName, progress = k.progress, goal = k.goal,
+                ambushes = k.ambushes, waveRoles = waveRolesCopy, wavesSpawned = k.wavesSpawned,
                 id = k.id, kind = k.kind, itemId = k.itemId, units = k.units, reward = k.reward, gateTo = k.gateTo,
                 tier = k.tier or 1, tierName = k.tierName, standing = k.standing, meritBonus = k.meritBonus,
                 briefing = k.briefing, surveySystems = surveyCopy, minScans = k.minScans,
@@ -1969,6 +2055,52 @@ function ContractBoard:restore(state)
                 }
             end
         end
+        ---@type integer|nil
+        local ambushes = int(k.ambushes)
+        ---@type string[]|nil
+        local waveRoles = nil
+        ---@type integer|nil
+        local wavesSpawned = nil
+        ---@type integer|nil
+        local waveRemaining = nil
+        ---@type number|nil
+        local waveCooldown = nil
+        if k.kind == "suppress" then
+            if type(k.waveRoles) == "table" and #k.waveRoles > 0 then
+                waveRoles = {}
+                for _, roleName in ipairs(k.waveRoles) do
+                    if type(roleName) == "string" then
+                        waveRoles[#waveRoles + 1] = roleName
+                    end
+                end
+            end
+            if not waveRoles or #waveRoles == 0 then
+                local fallbackRoles = tierCfg.suppressRoles or { "pirateRaider", "pirate" }
+                waveRoles = {}
+                for _, roleName in ipairs(fallbackRoles) do
+                    waveRoles[#waveRoles + 1] = roleName
+                end
+            end
+            if not ambushes or ambushes < 1 then
+                local waveBounds = tierCfg.suppressWaves
+                local fallbackWaves = (type(waveBounds) == "table" and waveBounds[1]) or 2
+                local parsedGoal = int(k.goal)
+                if parsedGoal and #waveRoles > 0 then
+                    ambushes = math.max(1, math.ceil(parsedGoal / #waveRoles))
+                else
+                    ambushes = math.max(1, fallbackWaves)
+                end
+            end
+            local parsedSpawned = int(k.wavesSpawned)
+            if parsedSpawned ~= nil then
+                wavesSpawned = math.max(0, math.min(ambushes, parsedSpawned))
+            else
+                local prog = math.max(0, int(k.progress) or 0)
+                wavesSpawned = math.max(0, math.min(ambushes, math.floor(prog / math.max(1, #waveRoles))))
+            end
+            waveRemaining = 0
+            waveCooldown = 0
+        end
         local restored = {
             id = int(k.id), kind = k.kind, itemId = int(k.itemId), units = int(k.units), gateTo = int(k.gateTo),
             reward = tonumber(k.reward) or 0, collateral = tonumber(k.collateral), expiresAt = tonumber(k.expiresAt),
@@ -1990,6 +2122,8 @@ function ContractBoard:restore(state)
             destLabel = k.destLabel, destSystem = int(k.destSystem), jumps = int(k.jumps),
             ready = k.ready == true or nil, over = k.ready == true or nil, convoy = k.convoy, markName = k.markName,
             progress = int(k.progress), goal = int(k.goal),
+            ambushes = ambushes, waveRoles = waveRoles, wavesSpawned = wavesSpawned,
+            waveRemaining = waveRemaining, waveCooldown = waveCooldown,
             siteId = int(k.siteId), siteSystem = int(k.siteSystem), siteName = k.siteName, siteArchetype = k.siteArchetype,
             siteTier = int(k.siteTier),
             defenders = int(k.defenders) or (k.kind == "salvage" and (tierCfg.salvageDefenders or 0) or nil),
