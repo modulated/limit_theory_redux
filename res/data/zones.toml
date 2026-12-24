@@ -175,6 +175,7 @@ spectrometer_reach = 5
 
 [[rift.types]]
 name = "Hairline Rift"
+look = "pane"
 item = "Raw Remnant"
 color = [0.62, 0.55, 0.95]
 weight = 1
@@ -186,6 +187,7 @@ relics = 0.04
 
 [[rift.types]]
 name = "Open Rift"
+look = "undertow"
 item = "Raw Remnant"
 color = [0.72, 0.52, 1]
 weight = 0.6
@@ -196,6 +198,7 @@ relics = 0.22
 
 [[rift.types]]
 name = "Deep Rift"
+look = "window"
 item = "Raw Remnant"
 color = [0.84, 0.5, 1]
 weight = 0.6

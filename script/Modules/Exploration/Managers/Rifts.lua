@@ -420,15 +420,39 @@ end
 
 ---@type Mesh
 local quadMesh
----@type Shader
-local shader
----@type ShaderBlockType<DrawBlockData>
-local DrawBlock
+---@class (exact) RiftLook
+---@field shader Shader
+---@field block ShaderBlockType<DrawBlockData>
+
+---@type table<string, RiftLook>
+local looks = {}
 ---@type PipelineState
 local PIPELINE
 
---- Draws a rift (shader/fragment/effect/rift_draw.glsl): one quad in the
---- alpha pass, over the scene behind it.
+--- The shader of each look zones.toml can name
+---@type table<string, fun(): Shader>
+local LOOK_SHADERS = {
+    pane = function() return Cache.Shader("billboard/explosion_draw", "effect/rift_pane") end,
+    undertow = function() return Cache.Shader("billboard/explosion_draw", "effect/rift_undertow") end,
+    window = function() return Cache.Shader("billboard/explosion_draw", "effect/rift_window") end,
+}
+
+--- How a rift of this look is drawn
+---@param name string
+---@return RiftLook
+local function lookOf(name)
+    local look = looks[name]
+    if not look then
+        local shaderOf = assert(LOOK_SHADERS[name], "no such rift look: " .. name)
+        local shader = shaderOf()
+        look = { shader = shader, block = shader:blockType("DrawBlock") }
+        looks[name] = look
+    end
+    return look
+end
+
+--- Draws a rift in its type's look (zones.toml): one quad in the alpha pass,
+--- over the scene behind it.
 ---@param zone ResourceZone
 ---@return fun(_entity: Entity, blendMode: integer)
 function Rifts.renderer(zone)
@@ -439,21 +463,20 @@ function Rifts.renderer(zone)
     return function(_entity, blendMode)
         if blendMode ~= BlendMode.Alpha then return end
         if zone.remaining < 1 and not zone.fade then return end
-        if not shader then
+        if not quadMesh then
             quadMesh = Primitive.Billboard(-1, -1, 1, 1)
-            shader = Cache.Shader("billboard/explosion_draw", "effect/rift_draw")
-            DrawBlock = shader:blockType("DrawBlock")
             PIPELINE = { blend = BlendMode.Alpha, cull = CullFace.None, depthTest = false, depthWrite = false }
         end
+        local look = lookOf(zone.look or "pane")
         local eye = CameraManager:getEye()
         local up = Vec3f(0, 1, 0)
         local cam = CameraManager:getActiveCameraEntity()
         local ct = cam and cam:get(PhysicsComponents.Transform)
         if ct then up = ct:getRot():getUp() end
         local pass = Renderer:currentPass()
-        pass:setPipeline(require("Render.Pipelines").get(shader, PIPELINE))
+        pass:setPipeline(require("Render.Pipelines").get(look.shader, PIPELINE))
         require("Render.SceneDepth").bind(pass, 0)
-        local d = pass:alloc(DrawBlock)
+        local d = pass:alloc(look.block)
         local m = d.mWorld
         m[0], m[5], m[10], m[15] = 1, 1, 1, 1
         local u, p = d.drawUser, zone.position
