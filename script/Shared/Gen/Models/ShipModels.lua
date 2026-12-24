@@ -60,6 +60,9 @@ local PALETTES = {
     nidhogg         = { paint = { 0.34, 0.30, 0.24, 0.66 }, glow = { 0.85, 0.45, 1.00 }, trim = { 0.80, 0.50, 0.95 }, hullTex = "02_tan",   trimTex = "03" },
     motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
     gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
+    -- (the Iron Watch: rust, and one lamp still lit)
+    ironGun         = { paint = { 0.30, 0.20, 0.15, 0.78 }, glow = { 1.00, 0.52, 0.18 }, trim = { 0.42, 0.34, 0.28 }, hullTex = "01",       trimTex = "01" },
+    ironGuard       = { paint = { 0.30, 0.20, 0.15, 0.78 }, glow = { 1.00, 0.52, 0.18 }, trim = { 0.42, 0.34, 0.28 }, hullTex = "01",       trimTex = "01" },
     -- (a Husk: whatever it was, long cold)
     rift            = { paint = { 0.16, 0.17, 0.18, 0.80 }, glow = { 0.30, 0.42, 0.50 }, trim = { 0.22, 0.24, 0.26 }, hullTex = "01",       trimTex = "01" },
     tiamat          = { paint = { 0.82, 0.74, 0.54, 0.60 }, glow = { 0.62, 0.72, 1.00 }, trim = { 0.90, 0.80, 0.50 }, hullTex = "01",       trimTex = "03" },
@@ -773,7 +776,7 @@ end
 
 -- Capital ships: a continuous dark waist between a keel and a broken
 -- weather deck. The shoulders widen and move aft with displacement.
-local tiers = { compact = 1, medium = 2, large = 3, capital = 4 }
+local tiers = { compact = 1, medium = 2, large = 3, capital = 4, ironGuard = 3 }
 ---@param f ShipModelFrame
 ---@param kind string
 local function naval(f, kind)
@@ -2025,7 +2028,7 @@ local builders = {
     motes = motes, gaunt = gaunt,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
-    compact = naval, medium = naval, large = naval, capital = naval,
+    compact = naval, medium = naval, large = naval, capital = naval, ironGuard = naval,
     trader = freighter, hiredTrader = freighter, pirateMerchant = freighter,
     blockadeRunner = freighter, behemoth = freighter,
     miner = industrial, pirateMiner = industrial, hiredMiner = industrial, scarab = industrial,
@@ -2101,7 +2104,7 @@ end
 ---@param trim MeshBuilder|nil
 ---@return ShipEngineSpec[] engines
 function ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
-    if archetype == "defensePlatform" then
+    if archetype == "defensePlatform" or archetype == "ironGun" then
         return buildDefensePlatformGeometry(hull, glow, trim or hull, dims)
     end
     local build = builders[archetype] or escort
@@ -2197,7 +2200,7 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 4.4, beam = 2.0, height = 1.0 }
     elseif archetype == "drone" then
         return { length = 3.6, beam = 2.4, height = 1.1 }
-    elseif archetype == "defensePlatform" then
+    elseif archetype == "defensePlatform" or archetype == "ironGun" then
         return { length = 4.6, beam = 4.6, height = 2.0 }
     elseif archetype == "worker" or archetype == "hiredWorker" then
         return { length = 3.8, beam = 2.2, height = 1.4 }
@@ -2209,7 +2212,7 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 5.2, beam = 2.2, height = 1.35 }
     elseif archetype == "medium" then
         return { length = 5.4, beam = 2.3, height = 1.45 }
-    elseif archetype == "large" then
+    elseif archetype == "large" or archetype == "ironGuard" then
         return { length = 5.6, beam = 2.5, height = 1.55 }
     elseif archetype == "capital" then
         return { length = 5.8, beam = 2.4, height = 1.55 }

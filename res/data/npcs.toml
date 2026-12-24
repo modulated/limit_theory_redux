@@ -749,3 +749,80 @@ turnRate = 1.1
 detectRange = 60
 sensor = 1
 offenseTier = 3
+
+# The rarest things out there (Modules/NPC/Encounters)
+[npc.roles.ironGun]
+faction = "outcast"
+label = "Iron Watch Gun"
+gunship = true
+hull = 5
+archetype = "ironGun"
+scale = 0.05
+sizeClass = "large"
+maxHealth = 5200
+maxShield = 0
+shieldRegen = 0
+armor = 16
+maxSpeed = 0
+accel = 0
+turnRate = 0.3
+detectRange = 60
+sensor = 1
+offenseTier = 3
+
+[npc.roles.ironGuard]
+faction = "outcast"
+label = "Iron Watch Picket"
+gunship = true
+hull = 4
+archetype = "ironGuard"
+scale = 0.036
+sizeClass = "large"
+maxHealth = 4200
+maxShield = 1400
+shieldRegen = 14
+armor = 13
+maxSpeed = 0.32
+accel = 0.11
+turnRate = 0.6
+detectRange = 60
+sensor = 1
+offenseTier = 4
+
+[npc.roles.drownedShip]
+faction = "rift"
+label = "Drowned Warship"
+gunship = true
+hull = 3
+archetype = "medium"
+scale = 0.03
+sizeClass = "medium"
+maxHealth = 2400
+maxShield = 0
+shieldRegen = 0
+armor = 11
+maxSpeed = 0.55
+accel = 0.17
+turnRate = 0.9
+detectRange = 60
+sensor = 1
+offenseTier = 3
+
+[npc.roles.drownedFlagship]
+faction = "rift"
+label = "Drowned Flagship"
+gunship = true
+hull = 10
+archetype = "titan"
+scale = 0.046
+sizeClass = "large"
+maxHealth = 10500
+maxShield = 0
+shieldRegen = 0
+armor = 16
+maxSpeed = 0.36
+accel = 0.12
+turnRate = 0.6
+detectRange = 60
+sensor = 1
+offenseTier = 5

@@ -506,6 +506,8 @@ function Think.chooseJob(npc, ctx)
     -- Something out of a rift, pretending
     if npc.disguise then return require("Modules.NPC.RiftHunters").job(npc) end
 
+    if npc.mind then return npc.mind(npc, ctx) end
+
     -- Player-hired industrial & economic crew (miners, traders, station crew, harvesters)
     if npc.unit and not PlayerForces.isCombat(npc.unit.kind) then
         return PlayerWorker(npc, ctx)
