@@ -583,6 +583,7 @@ end
 ---@param eye Position
 local function drawHeads(pass, shader, mesh, plumes, eye)
     pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     for i = 1, #plumes do
         local p = plumes[i]
         local f2 = p.fx * p.fx + p.fy * p.fy + p.fz * p.fz

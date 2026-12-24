@@ -13,3 +13,9 @@ float readSceneDepthWorld() {
   float d = texelFetch(sceneDepth, pix, 0).x;
   return (d > 0.0) ? d : 1e20;
 }
+
+float softParticleFade(float fragDist, float fadeRange) {
+  float sceneDist = readSceneDepthWorld();
+  if (sceneDist >= 1e19) return 1.0;
+  return smoothstep(0.0, max(fadeRange, 1e-4), sceneDist - fragDist);
+}

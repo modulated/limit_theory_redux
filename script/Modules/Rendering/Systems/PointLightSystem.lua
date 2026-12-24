@@ -9,6 +9,7 @@ local Rendering = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local LightManager = require("Modules.Rendering.Managers.LightManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local Units = require("Shared.Units")
 local Primitive = require("Shared.Gen.Primitive")
 
@@ -252,6 +253,7 @@ function PointLightSystem:renderDiagnostics(blendMode, eye)
     -- draw block: the transform and the sprite parameters.
     local pass = Renderer:currentPass()
     pass:setPipeline(Pipelines.get(pointLightMarkerShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     for _, light in ipairs(lights) do
         local position = light.pos:relativeTo(eye)
         local markerSize = math.max(0.12, math.min(0.35, (light.radius or 0.18) * 0.85))

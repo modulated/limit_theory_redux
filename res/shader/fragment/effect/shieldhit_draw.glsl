@@ -2,6 +2,7 @@
 #include math
 #include draw_block
 #include hash
+#include scene_depth
 
 // A shield taking a hit: localized hexagonal energy patch round the point
 // struck (vertex/effect/shieldhit_vert warps the shell organically), drawn
@@ -68,6 +69,9 @@ void main() {
   float wire = (spot * 0.52 + ring * 0.48) * lines * patchMask;
   float glow = fill + wire;
 
-  vec3 c = shieldColor * glow * alpha * 0.62;
+  float fragDist = length(pos - eye);
+  float depthFade = softParticleFade(fragDist, length(mWorld[0].xyz) * 0.08);
+
+  vec3 c = shieldColor * glow * alpha * depthFade * 0.62;
   outColor = vec4(c, 1.0);
 }

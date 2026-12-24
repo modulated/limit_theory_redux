@@ -1,6 +1,7 @@
 local Entity    = require("Core.ECS.Entity")
 local Rendering = require("Modules.Rendering.Components")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 
 ---Space dust: specks of dust around the camera that streak along its motion,
@@ -112,6 +113,7 @@ local function render(state, blendMode)
     local bubble = state.bubble
     local pass = Renderer:currentPass()
     pass:setPipeline(Pipelines.get(dustShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
 
     for _, layer in ipairs(state.layers) do
         if layer.opacity > 0.001 then

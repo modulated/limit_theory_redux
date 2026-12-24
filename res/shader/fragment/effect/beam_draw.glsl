@@ -4,6 +4,7 @@
 #include math
 #include noise
 #include draw_block
+#include scene_depth
 
 #define color (drawUser[0].xyz)
 #define alpha (drawUser[0].w)
@@ -32,7 +33,9 @@ void main() {
   vec3 hotCore = mix(color, vec3(1.0, 0.90, 0.84), 0.78);
   vec3 emission = color * (0.42 * halo * boundary + 0.20 * filament)
       + hotCore * (1.55 * core);
-  emission *= alpha * longitudinal * variation;
+  float fragDist = length(pos - eye);
+  float depthFade = softParticleFade(fragDist, size.x * 0.75);
+  emission *= alpha * longitudinal * variation * depthFade;
   outColor = vec4(emission, 1.0);
   FRAGMENT_CORRECT_DEPTH;
 }
