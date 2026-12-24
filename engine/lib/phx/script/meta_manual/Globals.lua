@@ -12,7 +12,7 @@
 -- Top-level namespaces & application globals (script/Globals.lua, script/Main.lua)
 
 ---@class (exact) CoreStructNamespace
----@field Class fun<T>(name: string, ctor?: fun(...)): T
+---@field Class fun<T, A>(name: string, ctor?: fun(...: A)): T
 ---@field List List
 ---@field Map Map
 
@@ -556,16 +556,16 @@ WorkerFunction = require('Core.Util.WorkerFunction')
 --------------------------------------------------------------------------------
 -- Inlined Core.Structures modules (script/Init.lua:L61, L64)
 
----@generic T
+---@generic T, A
 ---@param name string
----@param ctor? fun(...)
+---@param ctor? fun(...: A)
 ---@return T
 function Class(name, ctor) end
 
----@generic T, B
+---@generic T, B, A
 ---@param name string
 ---@param base B
----@param ctor? fun(...)
+---@param ctor? fun(...: A)
 ---@return T
 function Subclass(name, base, ctor) end
 

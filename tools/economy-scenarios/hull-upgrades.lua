@@ -159,7 +159,7 @@ end
 
 ---@param actor HullUpgradesActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function HullUpgrades.report(actor, ctx, out)
     ---@type string[]
     local milestones = {}

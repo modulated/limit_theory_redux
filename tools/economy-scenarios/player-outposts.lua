@@ -276,7 +276,7 @@ end
 
 ---@param actor PlayerOutpostsActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function PlayerOutposts.report(actor, ctx, out)
     local profit = actor.credits - actor.startCredits
     local crPerHour = profit / ctx.args.hours

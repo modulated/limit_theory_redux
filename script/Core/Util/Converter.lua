@@ -1,6 +1,6 @@
 ---@class (exact) Converter
 ---@field ToValuePtr fun(value: number|boolean|ffi.cdata*|nil, type: string): ffi.cdata*|nil
----@field TableToString fun(...): string
+---@field TableToString fun<T>(tbl: T, indent?: integer): string
 local Converter = {}
 
 ---@param value number|boolean|ffi.cdata*|nil

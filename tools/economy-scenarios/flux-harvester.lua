@@ -90,7 +90,7 @@ end
 
 ---@param actor EconomySimActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function FluxHarvester.report(actor, ctx, out)
     if actor.trips == 0 then
         out("Flux Harvester: no radiation anomalies at --level %d (0 credits/hour)",

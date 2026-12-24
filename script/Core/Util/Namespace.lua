@@ -9,12 +9,14 @@
 ----------------------------------------------------------------------------]]
 --
 
+---@alias NamespaceLoadResult ModuleTable|CoreStructNamespace|CoreUtilNamespace|RenderNamespace|UINamespace
+
 ---@class (exact) Namespace
----@field Inline fun(...)
----@field Inject fun(...)
----@field Load fun(path: string): ...
----@field LoadInline fun(path: string): ...
----@field LoadInject fun(...): ...
+---@field Inline fun<T>(namespace: T, name: string)
+---@field Inject fun<D, S>(dst: D, _dstName: string, src: S, srcName: string)
+---@field Load fun(path: string): NamespaceLoadResult
+---@field LoadInline fun(path: string): NamespaceLoadResult
+---@field LoadInject fun<D>(dst: D, dstName: string, path: string, srcName: string): NamespaceLoadResult
 local Namespace = {}
 
 ---@type table<ModuleTable, table<string, string>>
@@ -44,7 +46,7 @@ function Namespace.Inject(dst, _dstName, src, srcName)
 end
 
 ---@param path string
----@return ModuleTable
+---@return NamespaceLoadResult
 function Namespace.Load(path)
     local self = requireAll(path)
     rawset(_G, path, self)
@@ -52,7 +54,7 @@ function Namespace.Load(path)
 end
 
 ---@param path string
----@return ModuleTable
+---@return NamespaceLoadResult
 function Namespace.LoadInline(path)
     local self = Namespace.Load(path)
     Namespace.Inject(_G, '_G', self, path)
@@ -63,7 +65,7 @@ end
 ---@param dstName string
 ---@param path string
 ---@param srcName string
----@return ModuleTable
+---@return NamespaceLoadResult
 function Namespace.LoadInject(dst, dstName, path, srcName)
     local self = Namespace.Load(path)
     Namespace.Inject(dst, dstName, self, srcName)

@@ -5,11 +5,11 @@
 ---@class (exact) Log
 ---@field traceOn boolean
 ---@field debugOn boolean
----@field Trace fun(...)
----@field Debug fun(...)
----@field Info fun(...)
----@field Warn fun(...)
----@field Error fun(...)
+---@field Trace fun<T>(fmt: string|number, ...: T)
+---@field Debug fun<T>(fmt: string|number, ...: T)
+---@field Info fun<T>(fmt: string|number, ...: T)
+---@field Warn fun<T>(fmt: string|number, ...: T)
+---@field Error fun<T>(fmt: string|number, ...: T)
 local Log = {}
 
 -- The engine logs info and up unless RUST_LOG asks for more (logging.rs).

@@ -161,7 +161,7 @@ end
 
 ---@param actor SalvagerActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function Salvager.report(actor, ctx, out)
     out("Salvager: %d sites cleared (%d cycles, %d units salvaged, %d modules, %d BPCs), %d units sold as scrap,",
         actor.sites, actor.cycles, actor.harvested, actor.modules, actor.bpcs, actor.scrapped)

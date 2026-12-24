@@ -31,7 +31,7 @@ local HoldAccounting = {}
 ---@field multiSeedColumn? string
 ---@field create fun(ctx: EconomySimContext): EconomySimActor
 ---@field update fun(actor: EconomySimActor, dt: number, ctx: EconomySimContext)
----@field report fun(actor: EconomySimActor, ctx: EconomySimContext, out: fun(fmt: string, ...))
+---@field report fun(actor: EconomySimActor, ctx: EconomySimContext, out: fun(fmt: string, ...: string|number|boolean|nil))
 ---@field parseMultiSeed? fun(text: string): number
 ---@field selftest? fun(ctx: EconomySimContext, check: fun(cond: boolean, msg: string))
 

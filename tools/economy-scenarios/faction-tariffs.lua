@@ -164,7 +164,7 @@ end
 
 ---@param actor FactionTariffsActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function FactionTariffs.report(actor, ctx, out)
     local overhead = actor.tariffTaxPaid - actor.baseTaxPaid
     out("Faction Tariffs: %d hourly samples, max tariff %.2fx, base fees %.0f cr, tariffed fees %.0f cr (+%.0f cr/h overhead), embargo=%s",

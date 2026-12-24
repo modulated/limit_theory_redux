@@ -88,7 +88,7 @@ end
 
 ---@param actor EconomySimActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function GasMiner.report(actor, ctx, out)
     out("Gas Miner: %d loads of %s (%d units scooped), %d units sold as scrap,",
         actor.trips, actor.itemLabel, actor.harvested, actor.scrapped)

@@ -8,7 +8,7 @@
 --- by `engine/lib/phx/script/ffi_common/` and `engine/lib/phx/script/ffi_gen/`.
 ---@class (exact) FfiMetatable<T>
 ---@field public __index T
----@field public __call fun(...): T
+---@field public __call fun(...: FfiInitArg): T
 ---@field public __add fun(a: T|number, b: T|number): T
 ---@field public __sub fun(a: T|number, b: T|number): T
 ---@field public __mul fun(a: T|number, b: T|number): T

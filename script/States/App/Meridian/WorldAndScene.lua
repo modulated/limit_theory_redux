@@ -10,8 +10,8 @@
 ---@field Polities Polities
 ---@field Factions Factions
 ---@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction|WeaponBatteryConstruction, opts?: WeaponBatteryOptions): WeaponBattery
----@field StationGenerator { createStation: fun(self: table<string, fun(...)>, seed: integer, cfg: { archetype?: string, family?: string, position?: Position, scale?: number }): Entity }
----@field StationNames { forStation: fun(self: table<string, fun(...)>, idx: integer): string }
+---@field StationGenerator { createStation: fun<S>(self: S, seed: integer, cfg: { archetype?: string, family?: string, position?: Position, scale?: number }): Entity }
+---@field StationNames { forStation: fun<S>(system: S, idx: integer): string }
 ---@field LunarOps { at: fun(): LunarOp|nil }
 ---@field ProductionSystem { standingCrew: fun(): integer, assign: fun() }
 ---@field StationTradeSystem { stock: fun() }
