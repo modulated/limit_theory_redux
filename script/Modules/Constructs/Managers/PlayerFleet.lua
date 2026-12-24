@@ -387,7 +387,7 @@ function PlayerFleet:restore(entity, turrets, spare)
     loadout.hullSpeed = hull and hull.speed or nil
     loadout.hullTurn = hull and hull.turn or nil
     loadout.hullSignature = hull and hull.signature or nil
-    loadout.trait = PlayerFleet.traitOf(ship)
+    loadout:setTrait(PlayerFleet.traitOf(ship))
     local targetable = entity:get(ConstructComponents.Targetable)
     if targetable then
         targetable:setSizeClass(HullSizeClass.forHull(hull))
@@ -579,6 +579,7 @@ end
 ---@class (exact) FittingPreset
 ---@field name string
 ---@field hullId integer
+---@field role integer|nil
 ---@field weapons table<string, integer>
 ---@field modules table<integer, integer>
 ---@field auxiliaries table<integer, integer>
@@ -611,6 +612,7 @@ function PlayerFleet:savePreset(entity, name)
     local preset = {
         name = trimmed,
         hullId = ship.hullId,
+        role = ship.role,
         weapons = ship.weapons and table.copy(ship.weapons) or {},
         modules = ship.modules and table.copy(ship.modules) or {},
         auxiliaries = ship.auxiliaries and table.copy(ship.auxiliaries) or {},
@@ -692,6 +694,16 @@ function PlayerFleet:loadPreset(entity, hangar, preset)
             local ok = ShipFittingSystem:fitKeystone(entity, hangar, math.floor(tonumber(slot) or slot), def)
             if ok then fitted = fitted + 1 else missing[#missing + 1] = def.displayName end
         end
+    end
+
+    local ship = self:active()
+    if ship and preset.role ~= nil then
+        ship.role = preset.role
+        local loadout = entity:get(ConstructComponents.Loadout)
+        if loadout then
+            loadout:setTrait(PlayerFleet.traitOf(ship))
+        end
+        ShipFittingSystem:apply(entity)
     end
 
     self:record(entity)
