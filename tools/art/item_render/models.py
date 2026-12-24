@@ -2398,7 +2398,6 @@ def collar(seed):
 
 def telescope(seed, short=False):
     """A brass glass on three legs; `short` is a gunner's sight, all lens."""
-    M = rot('z', 90 - (20 if short else 28)) @ rot('y', -35)
     tubes = [(-0.42, 0.34, 0.2), (0.0, 0.26, 0.26), (0.36, 0.2, 0.34)] if short else [(-0.62, 0.13, 0.28), (-0.12, 0.18, 0.3), (0.48, 0.24, 0.36)]
 
     def at(P):
@@ -2560,8 +2559,7 @@ def hook(seed):
     """A ragpicker's hook and the sack it fills."""
     def steel(P):
         Q = P - c(0.32, 0.16, 0.2)
-        ring = np.maximum(torus(along_z(Q - c(-0.02, -0.42, 0)), 0.25, 0.05), -(Q[:, 0] + 0.02 + np.maximum(-0.42 - Q[:, 1], 0) * 3))
-        ring = np.minimum(torus(along_z(Q - c(-0.23, -0.42, 0)), 0.23, 0.05), 9)
+        ring = torus(along_z(Q - c(-0.23, -0.42, 0)), 0.23, 0.05)
         ring = np.maximum(ring, np.minimum(Q[:, 1] + 0.42, -Q[:, 0] - 0.23) * 1.0)
         return np.minimum(bar(Q, (0, 0.62, 0), (0, -0.42, 0), 0.05), ring) * 0.9
 
