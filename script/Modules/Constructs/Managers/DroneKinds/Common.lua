@@ -22,6 +22,7 @@ local Common = {}
 ---@field stop nil|fun() none of the kind are out any more
 ---@field home nil|fun(drone: Drone) one is about to come aboard, with what it carries
 ---@field tally nil|fun(): string|nil what they did while they were out
+---@field roams boolean|nil it goes far from the ship: never hurried back to its side
 ---@field lost nil|fun(game: Meridian, drone: Drone): string|nil one was shot down; a text sends the rest home, saying that
 
 ---@param game Meridian

@@ -286,6 +286,8 @@ MODULE_LOOKS = {
     'Leviathan Harpoon': ('lance', dict(beam=(0.5, 1.3, 2.2), coils=(0.5, 0.36, 0.14), body=(0.1, 0.1, 0.12), stripe=(0.72, 0.52, 0.2))),
     'Unbound Familiar': ('familiar', {}),
     'Carrion Drones': ('crows', {}),
+    'Grave Lanterns': ('lamps', {}),
+    'Pallbearers': ('casket', {}),
     'Pickers': ('workers', dict(kind='pick')),
     'Picker Hive': ('workers', dict(kind='pick', many=True)),
     'Gleaners': ('workers', dict(kind='net')),

@@ -734,8 +734,9 @@ function Meridian:updatePlayerForces(dt)
             for bay, record in ipairs(require("Modules.Constructs.Managers.CarrierBays").out) do
                 catchupEscort(record, bay)
             end
-            for place, drone in ipairs(require("Modules.Constructs.Managers.Drones").out) do
-                catchupEscort(drone.record, place)
+            local Drones = require("Modules.Constructs.Managers.Drones")
+            for place, drone in ipairs(Drones.out) do
+                if not Drones.roams(drone) then catchupEscort(drone.record, place) end
             end
         end
     end

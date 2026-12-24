@@ -12,7 +12,7 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 ---
 --- One that is lost is built again aboard after a while, or on docking. None
 --- are saved: a loaded game, or another system, has them all aboard.
----@alias DroneKind "familiar"|"carrionDrones"|"grotesques"|"choir"|"repairDrone"|"pickers"|"gleaners"|"gravediggers"
+---@alias DroneKind "familiar"|"carrionDrones"|"grotesques"|"choir"|"repairDrone"|"pickers"|"gleaners"|"gravediggers"|"lanterns"|"pallbearers"
 
 ---@class (exact) Drone
 ---@field kind DroneKind
@@ -37,6 +37,7 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 ---@field refill fun(game: Meridian)
 ---@field update fun(game: Meridian, dt: number)
 ---@field reset fun()
+---@field roams fun(drone: Drone): boolean whether it goes far from the ship
 local Drones = { out = {}, readyAt = {} }
 
 ---@type table<DroneKind, DroneSpec>
@@ -49,6 +50,8 @@ local KINDS = {
     pickers = require("Modules.Constructs.Managers.DroneKinds.Picker"),
     gleaners = require("Modules.Constructs.Managers.DroneKinds.Gleaner"),
     gravediggers = require("Modules.Constructs.Managers.DroneKinds.Gravedigger"),
+    lanterns = require("Modules.Constructs.Managers.DroneKinds.Lantern"),
+    pallbearers = require("Modules.Constructs.Managers.DroneKinds.Pallbearer"),
 }
 local PALE = { 0.80, 0.86, 0.95 }
 local RED = { 1.0, 0.4, 0.3 }
@@ -56,6 +59,10 @@ local RED = { 1.0, 0.4, 0.3 }
 ---@param kind DroneKind
 ---@return string|nil
 local function nameOf(kind) return KINDS[kind].build.label end
+
+---@param drone Drone
+---@return boolean
+function Drones.roams(drone) return KINDS[drone.kind].roams == true end
 
 --- How many drones the ship can fly at once.
 ---@param game Meridian

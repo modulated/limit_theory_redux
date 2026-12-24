@@ -398,6 +398,13 @@ Config.game = {
         harvest = { range = Units.km(30), reach = Units.km(3), spread = 3,
                     rock = { load = 3, time = 14 }, gas = { load = 5, time = 14 }, radiation = { load = 2, time = 16 },
                     rift = { load = 1, time = 20 }, wreck = { load = 1, time = 10 } },
+        -- Each names a signal from `reach`, and sees who comes through a gate
+        -- within `watch` times the gate's radius
+        lantern = { count = 2, reach = Units.km(20), watch = 8 },
+        -- Each lifts `hold` m³, takes `handling` seconds to load or unload
+        -- within `reach` of a station, and keeps lines in inputs for
+        -- `runs` runs
+        pallbearer = { count = 3, hold = 150, handling = 4, reach = Units.km(10), runs = 4 },
         -- It fights enemies within `range` of the ship, makes up its mind
         -- again every `rethink` seconds, and `whim` of the time goes for one
         -- of its own choosing. It isn't out within `fromRift` of a rift.

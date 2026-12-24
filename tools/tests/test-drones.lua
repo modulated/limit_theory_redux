@@ -27,6 +27,7 @@ local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setPreload("Modules.Constructs.Managers.ArmedShipBuilder", function() return { destroy = function() end } end)
 HeadlessEnv.setPreload("Modules.CelestialObjects.Managers.Planets", function() return { update = function() end } end)
 
+HeadlessEnv.setPreload("Modules.Navigation.Systems.SystemOverview", function() return { selected = nil } end)
 -- (no beams to draw here, only whether one is lit)
 local lit = 0
 HeadlessEnv.setPreload("Modules.Constructs.Systems.MiningBeam", function()
@@ -562,6 +563,182 @@ pass(1.1)
 check(Drones.out[1].dig == nil, "but not one nobody has found")
 Drones.recall(game)
 ResourceZones.zones = zones
+
+print("11. Grave Lanterns")
+npcs.records, npcs.byEntity = {}, {}
+local SignalTracker = require("Modules.Sensors.SignalTracker")
+local SystemOverview = require("Modules.Navigation.Systems.SystemOverview")
+local LANTERNS = module("lanterns", "Grave Lanterns")
+---@param x number
+---@param name string
+---@param kind SignalKind
+---@return SignalTrack
+local function signalAt(x, name, kind)
+    local entity = env.makeMockShip({ name = name, pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
+    local t = SignalTracker:ensure(name, kind, entity, 7)
+    t.kind, t.label, t.truth, t.distance, t.sigma = kind, name, { x = x, y = 0, z = 0 }, x, 1
+    return t
+end
+SignalTracker:reset()
+local wreckSignal, gasSignal, shipSignal = signalAt(300, "Wreck", "salvage"), signalAt(200, "Gas", "zone"), signalAt(100, "Ship", "ship")
+---@type string[]
+local named = {}
+---@param _ SignalTracker
+---@param _game Meridian
+---@param t SignalTrack
+SignalTracker.identify = function(_, _game, t)
+    t.identified = true
+    named[#named + 1] = t.label
+end
+---@param x number
+---@param name string
+---@return JumpGatePlacement
+local function gateAt(x, name)
+    local entity = env.makeMockShip({ name = name, pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
+    return {
+        entity = entity,
+        poi = "PlanetEntity",
+        destination = { id = 2, name = name, seed = 2, position = Position(10, 0, 0), links = {} },
+        position = Position(x, 0, 0),
+        axis = Vec3f(0, 0, 1),
+        radius = 1,
+    }
+end
+npcs.places.gates = { gateAt(50, "Kell"), gateAt(90, "Orrow") }
+--- A second passes, the signals still heard.
+local function listen()
+    for _, t in pairs(SignalTracker.tracks) do t.seenAt = game.simTime + 1.1 end
+    pass(1.1)
+end
+SignalTracker.selected = wreckSignal.key
+for _, t in pairs(SignalTracker.tracks) do t.seenAt = game.simTime end
+use("lanterns", LANTERNS)
+listen()
+check(doing(Drones.out[1]) == "Following a signal", "they go to the signals heard")
+local first, second = Drones.out[1], Drones.out[2]
+-- (the last launched looks first, so it has the selected one)
+put(second.record, 300)
+put(first.record, 200)
+listen()
+table.sort(named)
+check(#named == 2 and named[1] == "Gas" and named[2] == "Wreck", "a different one each, and name them from close by")
+check(Drones.roams(first) and not Drones.roams({ kind = "familiar", record = first.record, slot = 1, thinkAt = 0, fed = 0, laden = 0 }), "and aren't hurried back to the ship")
+check(not shipSignal.identified and wreckSignal.identified and gasSignal.identified, "but ships are left alone")
+listen()
+check(doing(first):find("gate", 1, true) ~= nil and doing(second):find("gate", 1, true) ~= nil, "with none left they go to the gates")
+for _, drone in ipairs(Drones.out) do put(drone.record, doing(drone) == doing(first) and 50 or 90) end
+put(second.record, 50)
+put(first.record, 90)
+listen()
+local before = #said
+npcAt(npcs, 400, "trader", "trader")
+listen()
+check(#said == before, "a ship that turns up elsewhere is none of theirs")
+npcAt(npcs, 51, "raider", Factions.Rift)
+npcAt(npcs, 51.5, "raider", Factions.Rift)
+listen()
+check(said[#said] == "Grave Lantern: raider and 1 more came through from Kell, hostile.", "they tell who comes through")
+before = #said
+listen()
+check(#said == before, "once")
+SystemOverview.selected = npcs.places.gates[2].entity
+Drones.recall(game)
+npcs.places.gates[3] = gateAt(20, "Near")
+use("lanterns", LANTERNS)
+listen()
+put(second.record, 90)
+check(doing(Drones.out[2]) == "Going to a gate", "a chosen gate is watched first")
+SystemOverview.selected = nil
+Drones.recall(game)
+SignalTracker:reset()
+
+print("12. Pallbearers")
+npcs.records, npcs.byEntity = {}, {}
+local Items = require("Shared.Registries.Items")
+local Logistics = require("Modules.Economy.Managers.Logistics")
+local PlayerFactories = require("Modules.Economy.Managers.PlayerFactories")
+local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+require("Shared.Definitions.ProductionDefs")
+local Productions = require("Shared.Registries.Productions")
+local PALLBEARERS = module("pallbearers", "Pallbearers")
+game.currentSystemId = 1
+PlayerStations:reset()
+PlayerFactories:reset()
+Logistics:reset()
+class = "M"
+---@type OutpostAnchor
+local anchor = { id = "1", position = { x = 0, y = 0, z = 0 } }
+local depot = PlayerStations.keyOf(assert(PlayerStations:deploy("refinery", 1, anchor, "Solis")).id)
+---@type table<string, Position>
+local where = { [depot] = Position(100, 0, 0) }
+rawset(game, "basePlace", function(_, key) return where[key], 0.5 end)
+rawset(game, "baseName", function(_, key) return key == depot and "the Depot" or "the Works" end)
+local _, alone = Drones.toggle(game, "pallbearers")
+check(alone == "You need two stations of your own in this system.", "they need two stations")
+local works = PlayerStations.keyOf(assert(PlayerStations:deploy("refinery", 1, anchor, "Solis")).id)
+where[works] = Position(200, 0, 0)
+---@type ProductionDefinition|nil
+local recipe
+for _, def in ipairs(Productions:getAll()) do
+    if not recipe and #def.inputs == 2 and def.inputs[1].item.volume and def.inputs[1].item.volume > 1 then recipe = def end
+end
+recipe = assert(recipe)
+local input, another = recipe.inputs[1], recipe.inputs[2]
+local ore = input.item.id
+local wanted = input.count * c.pallbearer.runs
+local source, sink = PlayerFactories:hangar(depot), PlayerFactories:hangar(works)
+use("pallbearers", PALLBEARERS)
+pass(1)
+check(#Drones.out == c.pallbearer.count and doing(Drones.out[1]) == "Nothing to carry", "with nothing wanted they wait")
+source:add(ore, wanted + 5)
+table.insert(PlayerFactories:leases(works), { id = recipe.id, progress = 0, running = false })
+pass(2.1)
+---@type Drone
+local bearer
+for _, drone in ipairs(Drones.out) do
+    if doing(drone):find("Fetching", 1, true) then bearer = drone end
+end
+check(bearer and doing(bearer) == string.format("Fetching %s from the Depot", input.item.displayName), "they fetch what a line is short of")
+check(sink:count(another.item.id) == 0, "but not what no station has")
+--- Fly every drone to a station, and wait while it is loaded or unloaded.
+---@param x number
+local function dockAt(x)
+    for _, drone in ipairs(Drones.out) do put(drone.record, x) end
+    pass(c.pallbearer.handling + 0.1)
+end
+dockAt(100)
+check(doing(bearer) == string.format("Carrying %s to the Works", input.item.displayName), "load it")
+check(source:count(ore) == wanted + 5, "and it stays on the books until it is handed over")
+dockAt(200)
+check(sink:count(ore) > 0 and source:count(ore) + sink:count(ore) == wanted + 5, "they hand it over, all of it")
+local definition = assert(Items:getDefinition(ore))
+check(sink:count(ore) <= math.floor(c.pallbearer.hold / definition.volume) * c.pallbearer.count, "no more than they can lift")
+for _ = 1, 60 do
+    pass(2.1)
+    dockAt(100)
+    dockAt(200)
+end
+check(sink:count(ore) == wanted and source:count(ore) == 5, "until the line has enough, and no more")
+sink:remove(ore, wanted)
+source:add(ore, wanted)
+pass(2.1)
+dockAt(100)
+local held = source:count(ore)
+for _, drone in ipairs(Drones.out) do
+    if doing(drone):find("Carrying", 1, true) then bearer = drone end
+end
+bearer.record.dead = true
+Drones.update(game, 0.1)
+check(#Drones.out == c.pallbearer.count - 1 and source:count(ore) < held and sink:count(ore) == 0, "one shot down loses its load")
+held = source:count(ore)
+Drones.toggle(game, "pallbearers")
+check(#Drones.out == 0 and source:count(ore) == held, "but calling them back loses nothing")
+PlayerFactories.pool = source
+PlayerFactories:at(works).hangar = source
+local _, shared = Drones.toggle(game, "pallbearers")
+check(shared == "Your stations share one store already.", "and a shared store needs none")
+PlayerFactories:reset()
+PlayerStations:reset()
 
 print(string.format("test-drones: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

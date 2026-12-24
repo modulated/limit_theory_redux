@@ -721,6 +721,8 @@ function _ConfigCredits:formatted() end
 ---@field choir { count: integer, range: number, every: number, chance: number, missiles: number, radius: number }
 ---@field repairDrone { count: integer, range: number, reach: number, hull: number, shield: number }
 ---@field harvest ConfigGameDroneHarvest
+---@field lantern { count: integer, reach: number, watch: number }
+---@field pallbearer { count: integer, hold: number, handling: number, reach: number, runs: integer }
 ---@field familiar { range: number, rethink: number, whim: number, fromRift: number }
 ---@field carrion { count: integer, range: number, reach: number, feed: number, repair: number, fightFor: number, circle: number, bite: number, repairLiving: number }
 
