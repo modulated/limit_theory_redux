@@ -240,7 +240,12 @@ local mockPlayerShip = {
     end,
 }
 
-local mockMeridian = {
+---@class (exact) CargoTestMockGame : Meridian
+---@field __index? CargoTestMockGame
+local CargoTestMockGameMT = {}
+CargoTestMockGameMT.__index = CargoTestMockGameMT
+
+local mockMeridian = setmetatable({
     playerShip = mockPlayerShip,
     simTime = 3720,
     currentSystemId = 1,
@@ -259,7 +264,7 @@ local mockMeridian = {
             remaining = 3.0,
         }
     end,
-}
+}, CargoTestMockGameMT)
 HeadlessEnv.setGlobal("Meridian", mockMeridian)
 
 local stubFont = {
@@ -554,7 +559,7 @@ end
 check("WindowsPanel exposes inventory, ship, and standings tabs",
     invTabBody ~= nil and shipTabBody ~= nil and standingsTabBody ~= nil)
 
-local testGame = mockMeridian --[[@as Meridian]]
+local testGame = mockMeridian
 
 -- Frame 1: click the 3rd sort header ("VOLUME") to switch invSortKey to "mass" (descending)
 if invTabBody then
@@ -778,10 +783,15 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationTabs.Shared", function()
     }
 end)
 
+---@class (exact) CargoTestMockStation : Entity
+---@field __index? CargoTestMockStation
+local CargoTestMockStationMT = {}
+CargoTestMockStationMT.__index = CargoTestMockStationMT
+
 local fittingRender = require("UI.HmGui.Views.Gameplay.StationTabs.Fitting")
-local dummyStation = {}
+local dummyStation = setmetatable({}, CargoTestMockStationMT)
 resetTexts()
-fittingRender(dummyStation --[[@as Entity]], 1400, 800)
+fittingRender(dummyStation, 1400, 800)
 check("StationTabs/Fitting Cargo hold readout uses m³", hasAdjacentTexts("1,200", "m³"))
 local hasTonnesInFitting, badFittingText = hasTextMatching("1,200 t")
 check("StationTabs/Fitting Cargo hold readout does not use t", not hasTonnesInFitting, badFittingText)

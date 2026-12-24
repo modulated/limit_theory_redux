@@ -605,8 +605,6 @@ def check_runtime_casts(
         for hit in hits_by_file[rel]:
             if hit.kind == "cast":
                 desc = "full-override `---@cast` bypasses LuaLS inference (use narrowing like `---@cast x -nil` or fix upstream types)"
-            elif hit.kind == "broad-as":
-                desc = "broad lossy `--[[@as ...]]` cast (`TableVal`/`TableValue`/`unknown`) bypasses LuaLS type checks"
             else:
                 desc = "unchecked `--[[@as ...]]` cast bypasses LuaLS type checks (fix upstream types instead)"
             diags.append(Diagnostic("runtime-casts", rel, hit.line, hit.col, "error", "runtime-cast", desc))

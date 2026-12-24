@@ -9,14 +9,11 @@ narrowed without workarounds.
 This module scans hand-written checked Lua scopes (`script/`, `tools/`,
 `engine/lib/phx/script/ffi_ext/`, and `engine/lib/phx/script/meta_manual/`,
 excluding auto-generated `engine/lib/phx/script/meta/` and `script/jit/`):
-  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast in `script/`,
-    `engine/lib/phx/script/ffi_ext/`, and non-test `tools/` scripts
-    (`tools/` excluding `tools/tests/`).
+  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast across
+    `script/`, `engine/lib/phx/script/ffi_ext/`, and all of `tools/`
+    (including `tools/tests/`).
   - Every full-override `---@cast` directive across all scanned directories
     (allowing safe `-<type>` / `-?` narrowing forms).
-  - Every broad lossy `--[[@as ...]]` cast mentioning `TableVal`, `TableValue`,
-    or `unknown` in `tools/tests/` (narrow mock casts in `tools/tests/` stay
-    allowed).
 
 Every finding is enforced strictly with zero allowance.
 """
@@ -26,23 +23,21 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from _lua_ratchet import mask_string_literals, scan_one_type
+from _lua_ratchet import scan_one_type
 
 RUNTIME_AS_PREFIXES = ("script/", "engine/lib/phx/script/ffi_ext/", "tools/")
-BROAD_AS_PREFIXES = ("tools/tests/",)
 
 _CAST_TAG_RE = re.compile(r"---@cast\b(.*)$")
 _CAST_VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*\s+(.*)$")
 _LONG_OPEN_RE = re.compile(r"\[(=*)\[")
 _INLINE_AS_HEAD_RE = re.compile(r"^\s*(@as)\b")
-_BROAD_TOKEN_RE = re.compile(r"(?<![\w.])(?:TableVal|TableValue|unknown)(?![\w.])")
 
 
 @dataclass(frozen=True)
 class RuntimeCast:
     line: int
     col: int
-    kind: str  # "as", "cast", or "broad-as"
+    kind: str  # "as" or "cast"
     snippet: str
 
 
@@ -142,29 +137,18 @@ def _is_narrowing_cast(rhs: str) -> bool:
 
 def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
     """Scan a Lua file for unchecked inline `--[[@as ...]]` casts and full-override `---@cast` directives."""
-    check_broad_as = rel_path.startswith(BROAD_AS_PREFIXES)
-    check_all_as = not check_broad_as and rel_path.startswith(RUNTIME_AS_PREFIXES)
+    check_all_as = rel_path.startswith(RUNTIME_AS_PREFIXES)
     found: list[RuntimeCast] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         as_spans, cast_hit = _scan_line(line)
-        if check_all_as or check_broad_as:
-            for at_offset, start, end in as_spans:
-                if check_all_as:
-                    found.append(RuntimeCast(
-                        line=line_no,
-                        col=at_offset + 1,
-                        kind="as",
-                        snippet=line.strip(),
-                    ))
-                elif check_broad_as:
-                    segment = mask_string_literals(line[start:end])
-                    if _BROAD_TOKEN_RE.search(segment):
-                        found.append(RuntimeCast(
-                            line=line_no,
-                            col=at_offset + 1,
-                            kind="broad-as",
-                            snippet=line.strip(),
-                        ))
+        if check_all_as:
+            for at_offset, _start, _end in as_spans:
+                found.append(RuntimeCast(
+                    line=line_no,
+                    col=at_offset + 1,
+                    kind="as",
+                    snippet=line.strip(),
+                ))
         if cast_hit is not None:
             cast_offset, rest = cast_hit
             m_var = _CAST_VAR_RE.match(rest)
@@ -179,7 +163,6 @@ def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
 
 
 __all__ = [
-    "BROAD_AS_PREFIXES",
     "RUNTIME_AS_PREFIXES",
     "RuntimeCast",
     "scan",
