@@ -357,7 +357,7 @@ do
     game.simTime = 10.0
 
     -- A Survey Probe stays in the hold until there is a signal for it
-    local probe = assert(Items:getByName("Aether Survey Probe")).id
+    local probe = assert(Items:getByName("Lantern Probe")).id
     local hold = assert(PlayerCargo:get())
     hold:add(probe, 1)
     check(SignalTracker:pulse(game) and hold:count(probe) == 1,

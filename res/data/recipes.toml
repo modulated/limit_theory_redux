@@ -172,7 +172,7 @@ outputs = [
 
 [[recipe]]
 id = 13
-name = "Hydrocarbon"
+name = "Hydrocarbons"
 class = "Refinery"
 duration = 14
 inputs = [
@@ -257,7 +257,7 @@ outputs = [
 
 [[recipe]]
 id = 19
-name = "Isotope"
+name = "Radioactive Isotopes"
 class = "Factory"
 duration = 35
 inputs = [
@@ -286,7 +286,7 @@ outputs = [
 
 [[recipe]]
 id = 21
-name = "Quantum Entangler"
+name = "Lesser Familiar"
 class = "Factory"
 duration = 20
 inputs = [
@@ -296,7 +296,7 @@ inputs = [
     { item = "Silicon", count = 1 },
 ]
 outputs = [
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
     { item = "Industrial Waste", count = 2 },
 ]
 
@@ -341,7 +341,7 @@ inputs = [
     { item = "Glassiron", count = 3 },
     { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Oracle's Eye", count = 1 },
@@ -359,7 +359,7 @@ inputs = [
     { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
     { item = "Silicon", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Runed Core", count = 1 },
@@ -376,7 +376,7 @@ inputs = [
     { item = "Glassiron", count = 12 },
     { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
     { item = "Thorium", count = 2 },
 ]
 outputs = [
@@ -394,7 +394,7 @@ inputs = [
     { item = "Glassiron", count = 3 },
     { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Ember Repeater", count = 1 },
@@ -421,7 +421,7 @@ outputs = [
 
 [[recipe]]
 id = 29
-name = "Space Station Fabricator"
+name = "Starbase Fabricator"
 class = "Hullworks"
 duration = 41050
 inputs = [
@@ -448,7 +448,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
     { item = "Glassiron", count = 1 },
     { item = "Steel", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Aegis Cell", count = 1 },
@@ -487,7 +487,7 @@ outputs = [
 
 [[recipe]]
 id = 33
-name = "Maneuvering Thruster"
+name = "Wingbeat Thruster"
 class = "Factory"
 duration = 480
 inputs = [
@@ -513,7 +513,7 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Gold", count = 1 },
     { item = "Silicon", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Last Light", count = 1 },
@@ -539,7 +539,7 @@ outputs = [
 
 [[recipe]]
 id = 36
-name = "Shield Projector"
+name = "Mending Litany"
 class = "Factory"
 duration = 720
 inputs = [
@@ -547,16 +547,16 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Steel", count = 1 },
     { item = "Gold", count = 1 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
-    { item = "Shield Projector", count = 1 },
+    { item = "Mending Litany", count = 1 },
     { item = "Industrial Waste", count = 55 },
 ]
 
 [[recipe]]
 id = 37
-name = "Mining Laser Mk I"
+name = "Mining Laser"
 class = "Factory"
 duration = 540
 inputs = [
@@ -564,10 +564,10 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Micronite", count = 1 },
     { item = "Silicon", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
-    { item = "Mining Laser Mk I", count = 1 },
+    { item = "Mining Laser", count = 1 },
     { item = "Industrial Waste", count = 45 },
 ]
 
@@ -580,7 +580,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
     { item = "Micronite", count = 1 },
     { item = "Silicon", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Lodestar Scanner", count = 1 },
@@ -598,7 +598,7 @@ inputs = [
     { item = "Micronite", count = 2 },
     { item = "Steel", count = 2 },
     { item = "Silicon", count = 1 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Starbolt Turret", count = 1 },
@@ -617,7 +617,7 @@ inputs = [
     { item = "Silicon", count = 2 },
     { item = "Polymer Composite", count = 2 },
     { item = "Copper", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Hornet Launcher", count = 1 },
@@ -635,7 +635,7 @@ inputs = [
     { item = "Steel", count = 10 },
     { item = "Platinum", count = 1 },
     { item = "Thorium", count = 2 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Thundershock Cannon", count = 1 },
@@ -654,7 +654,7 @@ inputs = [
     { item = "Gold", count = 4 },
     { item = "Platinum", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Quantum Entangler", count = 6 },
+    { item = "Lesser Familiar", count = 6 },
 ]
 outputs = [
     { item = "Sunspear Array", count = 1 },
@@ -726,7 +726,7 @@ inputs = [
     { item = "Micronite", count = 1 },
     { item = "Gold", count = 2 },
     { item = "Silicon", count = 2 },
-    { item = "Quantum Entangler", count = 3 },
+    { item = "Lesser Familiar", count = 3 },
 ]
 outputs = [
     { item = "Tradewind Datalink", count = 1 },
@@ -810,10 +810,11 @@ name = "Familiar Core"
 class = "Factory"
 duration = 900
 inputs = [
-    { item = "Quantum Entangler", count = 4 },
-    { item = "Guidance Chip", count = 4 },
+    { item = "Lesser Familiar", count = 4 },
+    { item = "Refined Remnant", count = 1 },
+    { item = "Guidance Chip", count = 3 },
     { item = "Optics Matrix", count = 2 },
-    { item = "Iridium", count = 4 },
+    { item = "Iridium", count = 2 },
     { item = "Radioactive Isotopes", count = 2 },
     { item = "Energy Cell", count = 50 },
 ]
@@ -824,7 +825,7 @@ outputs = [
 
 [[recipe]]
 id = 52
-name = "Assault Drone"
+name = "Warhound Drone"
 class = "Hullworks"
 duration = 3600
 inputs = [
@@ -837,7 +838,7 @@ inputs = [
     { item = "Energy Cell", count = 200 },
 ]
 outputs = [
-    { item = "Assault Drone", count = 1 },
+    { item = "Warhound Drone", count = 1 },
     { item = "Industrial Waste", count = 30 },
 ]
 
@@ -884,7 +885,7 @@ duration = 420
 inputs = [
     { item = "Optics Matrix", count = 4 },
     { item = "Guidance Chip", count = 3 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
     { item = "Copper", count = 6 },
     { item = "Energy Cell", count = 30 },
 ]
@@ -899,7 +900,7 @@ name = "Huntsman Triangulator"
 class = "Factory"
 duration = 360
 inputs = [
-    { item = "Quantum Entangler", count = 4 },
+    { item = "Lesser Familiar", count = 4 },
     { item = "Silicon", count = 8 },
     { item = "Gold", count = 2 },
     { item = "Energy Cell", count = 30 },
@@ -955,13 +956,14 @@ name = "Starfold Drive"
 class = "Factory"
 duration = 28800
 inputs = [
-    { item = "Capital Drive Core", count = 18 },
-    { item = "Quantum Core Lattice", count = 20 },
+    { item = "Capital Drive Core", count = 15 },
+    { item = "Refined Remnant", count = 24 },
+    { item = "Cathedral Lattice", count = 18 },
     { item = "Superconductor Coil", count = 24 },
-    { item = "Radioactive Isotopes", count = 60 },
-    { item = "Quantum Entangler", count = 30 },
+    { item = "Radioactive Isotopes", count = 57 },
+    { item = "Lesser Familiar", count = 30 },
     { item = "Familiar Core", count = 2 },
-    { item = "Xeno Relics", count = 4 },
+    { item = "Walled Relics", count = 4 },
 ]
 outputs = [
     { item = "Starfold Drive", count = 1 },
@@ -970,7 +972,7 @@ outputs = [
 
 [[recipe]]
 id = 60
-name = "Tractor Beam Mk I"
+name = "Tractor Beam"
 class = "Factory"
 duration = 540
 inputs = [
@@ -978,10 +980,10 @@ inputs = [
     { item = "Glassiron", count = 1 },
     { item = "Micronite", count = 1 },
     { item = "Silicon", count = 2 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
-    { item = "Tractor Beam Mk I", count = 1 },
+    { item = "Tractor Beam", count = 1 },
     { item = "Industrial Waste", count = 45 },
 ]
 
@@ -995,7 +997,7 @@ inputs = [
     { item = "Glassiron", count = 2 },
     { item = "Aluminum", count = 4 },
     { item = "Silicon", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Nebula Siphon", count = 1 },
@@ -1012,7 +1014,7 @@ inputs = [
     { item = "Micronite", count = 2 },
     { item = "Gold", count = 2 },
     { item = "Thorium", count = 1 },
-    { item = "Quantum Entangler", count = 2 },
+    { item = "Lesser Familiar", count = 2 },
 ]
 outputs = [
     { item = "Sunwell Collector", count = 1 },
@@ -1021,11 +1023,11 @@ outputs = [
 
 [[recipe]]
 id = 63
-name = "Proton Condensate Fusion Cell"
+name = "Caged Lightning Discharge"
 class = "Refinery"
 duration = 300
 inputs = [
-    { item = "Proton Condensate", count = 2 },
+    { item = "Caged Lightning", count = 2 },
     { item = "Carbon", count = 2 },
 ]
 outputs = [
@@ -1035,11 +1037,11 @@ outputs = [
 
 [[recipe]]
 id = 64
-name = "Pulsar Isotope Synthesis"
+name = "Deadlight Isotope Breeding"
 class = "Refinery"
 duration = 420
 inputs = [
-    { item = "Neutron Flux", count = 3 },
+    { item = "Deadlight", count = 3 },
     { item = "Thorium", count = 2 },
 ]
 outputs = [
@@ -1063,11 +1065,11 @@ outputs = [
 
 [[recipe]]
 id = 66
-name = "Neutronium Hull Forging"
+name = "Graveweight Forging"
 class = "Refinery"
 duration = 540
 inputs = [
-    { item = "Degenerate Matter", count = 2 },
+    { item = "Graveweight", count = 2 },
     { item = "Iridium", count = 1 },
 ]
 outputs = [
@@ -1091,13 +1093,13 @@ outputs = [
 
 [[recipe]]
 id = 68
-name = "Fullerene Shield Matrix"
+name = "Veilsoot Shield Pressing"
 class = "Factory"
 duration = 600
 inputs = [
-    { item = "Fullerene Vapor", count = 1 },
+    { item = "Veilsoot", count = 1 },
     { item = "Platinum", count = 1 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Aegis Cell", count = 1 },
@@ -1106,11 +1108,11 @@ outputs = [
 
 [[recipe]]
 id = 69
-name = "Zero-Point Core Refining"
+name = "Burdenwater Isotope Breeding"
 class = "Refinery"
 duration = 480
 inputs = [
-    { item = "Higgs Condensate", count = 3 },
+    { item = "Burdenwater", count = 3 },
     { item = "Thorium", count = 5 },
 ]
 outputs = [
@@ -1127,7 +1129,7 @@ inputs = [
     { item = "Energy Cell", count = 8 },
     { item = "Steel", count = 6 },
     { item = "Aluminum", count = 5 },
-    { item = "Quantum Entangler", count = 3 },
+    { item = "Lesser Familiar", count = 3 },
 ]
 outputs = [
     { item = "Wasp Swarm Pod", count = 1 },
@@ -1144,7 +1146,7 @@ inputs = [
     { item = "Glassiron", count = 12 },
     { item = "Steel", count = 15 },
     { item = "Thorium", count = 3 },
-    { item = "Quantum Entangler", count = 6 },
+    { item = "Lesser Familiar", count = 6 },
 ]
 outputs = [
     { item = "Kraken Torpedo Bay", count = 1 },
@@ -1153,7 +1155,7 @@ outputs = [
 
 [[recipe]]
 id = 72
-name = "Bio-Synthesis Vat"
+name = "Biomass Vat"
 class = "Refinery"
 duration = 120
 inputs = [
@@ -1168,7 +1170,7 @@ outputs = [
 
 [[recipe]]
 id = 73
-name = "Proton Condensate Isotope Enrichment"
+name = "Caged Lightning Bottling"
 class = "Refinery"
 duration = 240
 inputs = [
@@ -1176,7 +1178,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
 ]
 outputs = [
-    { item = "Proton Condensate", count = 1 },
+    { item = "Caged Lightning", count = 1 },
     { item = "Industrial Waste", count = 10 },
 ]
 
@@ -1338,17 +1340,17 @@ outputs = [
 
 [[recipe]]
 id = 92
-name = "Exotic Stabilizer Calibration"
+name = "Binding Gimbal Calibration"
 class = "Factory"
 duration = 90
 inputs = [
     { item = "Iridium", count = 2 },
     { item = "Xenon Gas", count = 2 },
-    { item = "Volatile Circuit", count = 2 },
+    { item = "Cipher Board", count = 1 },
     { item = "Energy Cell", count = 4 },
 ]
 outputs = [
-    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Binding Gimbal", count = 1 },
 ]
 
 # --------------------------------------------------------------------------
@@ -1357,7 +1359,7 @@ outputs = [
 
 [[recipe]]
 id = 93
-name = "Ore Stripper Co-Processor Assembly"
+name = "Veinreader Assembly"
 class = "Factory"
 duration = 70
 inputs = [
@@ -1367,12 +1369,12 @@ inputs = [
     { item = "Energy Cell", count = 6 },
 ]
 outputs = [
-    { item = "Ore Stripper Co-Processor", count = 1 },
+    { item = "Veinreader", count = 1 },
 ]
 
 [[recipe]]
 id = 94
-name = "Harvester Flow Regulator Assembly"
+name = "Gleaner's Manifold Assembly"
 class = "Factory"
 duration = 80
 inputs = [
@@ -1382,108 +1384,93 @@ inputs = [
     { item = "Energy Cell", count = 6 },
 ]
 outputs = [
-    { item = "Harvester Flow Regulator", count = 1 },
+    { item = "Gleaner's Manifold", count = 1 },
 ]
 
 [[recipe]]
 id = 95
-name = "Vault Pod Mk II Assembly"
+name = "Vault Pod Anointing"
 class = "Factory"
 duration = 240
 inputs = [
     { item = "Vault Pod", count = 1 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Reinforced Bulkhead", count = 4 },
-    { item = "Exotic Stabilizer", count = 1 },
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Vault Pod Mk II", count = 1 },
+    { item = "Vault Pod, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 96
-name = "Lodestar Scanner Mk II Assembly"
+name = "Lodestar Scanner Anointing"
 class = "Factory"
 duration = 220
 inputs = [
     { item = "Lodestar Scanner", count = 1 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Optics Matrix", count = 3 },
-    { item = "Encrypted Field Array", count = 2 },
-    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Cipher Board", count = 2 },
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Lodestar Scanner Mk II", count = 1 },
+    { item = "Lodestar Scanner, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 97
-name = "Shield Projector Mk II Assembly"
+name = "Mending Litany Anointing"
 class = "Factory"
 duration = 240
 inputs = [
-    { item = "Shield Projector", count = 1 },
+    { item = "Mending Litany", count = 1 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Superconductor Coil", count = 3 },
     { item = "Capacitor Cell", count = 3 },
-    { item = "Exotic Stabilizer", count = 1 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Shield Projector Mk II", count = 1 },
+    { item = "Mending Litany, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 98
-name = "Starfold Drive Mk II Assembly"
+name = "Starfold Drive Anointing"
 class = "Hullworks"
 duration = 19020
 inputs = [
     { item = "Starfold Drive", count = 1 },
+    { item = "Refined Remnant", count = 5 },
     { item = "Superconductor Coil", count = 4 },
     { item = "Plasma Injector", count = 3 },
-    { item = "Exotic Stabilizer", count = 3 },
-    { item = "Proton Condensate", count = 2 },
+    { item = "Caged Lightning", count = 2 },
     { item = "Energy Cell", count = 16 },
-    { item = "Xeno Relics", count = 6 },
+    { item = "Walled Relics", count = 6 },
 ]
 outputs = [
-    { item = "Starfold Drive Mk II", count = 1 },
+    { item = "Starfold Drive, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 99
-name = "Tradewind Datalink Mk II Assembly"
+name = "Tradewind Datalink Anointing"
 class = "Factory"
 duration = 250
 inputs = [
     { item = "Tradewind Datalink", count = 1 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Guidance Chip", count = 3 },
-    { item = "Encrypted Field Array", count = 2 },
-    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Cipher Board", count = 2 },
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Tradewind Datalink Mk II", count = 1 },
-]
-
-[[recipe]]
-id = 100
-name = "Overclocked Thruster Manifold Assembly"
-class = "Factory"
-duration = 80
-inputs = [
-    { item = "Plasma Injector", count = 3 },
-    { item = "Cryo-Propellant", count = 4 },
-    { item = "Steel", count = 4 },
-    { item = "Energy Cell", count = 8 },
-]
-outputs = [
-    { item = "Overclocked Thruster Manifold", count = 1 },
+    { item = "Tradewind Datalink, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 101
-name = "Bulkhead Cargo Racks Assembly"
+name = "Catacomb Racks Assembly"
 class = "Factory"
 duration = 120
 inputs = [
@@ -1492,12 +1479,12 @@ inputs = [
     { item = "Energy Cell", count = 6 },
 ]
 outputs = [
-    { item = "Bulkhead Cargo Racks", count = 1 },
+    { item = "Catacomb Racks", count = 1 },
 ]
 
 [[recipe]]
 id = 102
-name = "Reactive Armor Membrane Assembly"
+name = "Flinching Plate Assembly"
 class = "Factory"
 duration = 130
 inputs = [
@@ -1507,12 +1494,12 @@ inputs = [
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Reactive Armor Membrane", count = 1 },
+    { item = "Flinching Plate", count = 1 },
 ]
 
 [[recipe]]
 id = 103
-name = "Capacitor Shield Relay Assembly"
+name = "Relighter's Relay Assembly"
 class = "Factory"
 duration = 230
 inputs = [
@@ -1521,7 +1508,7 @@ inputs = [
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Capacitor Shield Relay", count = 1 },
+    { item = "Relighter's Relay", count = 1 },
 ]
 
 [[recipe]]
@@ -1540,23 +1527,23 @@ outputs = [
 
 [[recipe]]
 id = 105
-name = "Huntmaster's Eye Mk II Assembly"
+name = "Huntmaster's Eye Anointing"
 class = "Factory"
 duration = 300
 inputs = [
     { item = "Huntmaster's Eye", count = 1 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Optics Matrix", count = 3 },
     { item = "Guidance Chip", count = 2 },
-    { item = "Exotic Stabilizer", count = 1 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Huntmaster's Eye Mk II", count = 1 },
+    { item = "Huntmaster's Eye, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 106
-name = "Adaptive Shield Hardener Assembly"
+name = "Patient Ward Assembly"
 class = "Factory"
 duration = 260
 inputs = [
@@ -1565,37 +1552,37 @@ inputs = [
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Adaptive Shield Hardener", count = 1 },
+    { item = "Patient Ward", count = 1 },
 ]
 
 [[recipe]]
 id = 107
-name = "Adaptive Shield Hardener Mk II Assembly"
+name = "Patient Ward Anointing"
 class = "Factory"
 duration = 370
 inputs = [
-    { item = "Adaptive Shield Hardener", count = 1 },
+    { item = "Patient Ward", count = 1 },
+    { item = "Refined Remnant", count = 2 },
     { item = "Superconductor Coil", count = 3 },
-    { item = "Exotic Stabilizer", count = 2 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Adaptive Shield Hardener Mk II", count = 1 },
+    { item = "Patient Ward, Anointed", count = 1 },
 ]
 
 [[recipe]]
 id = 108
-name = "ECM Chaff Pod Assembly"
+name = "Ashfall Pod Assembly"
 class = "Factory"
 duration = 180
 inputs = [
-    { item = "Encrypted Field Array", count = 3 },
+    { item = "Cipher Board", count = 3 },
     { item = "Guidance Chip", count = 3 },
     { item = "Aluminum", count = 5 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "ECM Chaff Pod", count = 1 },
+    { item = "Ashfall Pod", count = 1 },
 ]
 
 [[recipe]]
@@ -1615,17 +1602,17 @@ outputs = [
 
 [[recipe]]
 id = 110
-name = "Drone Control Unit Assembly"
+name = "Kennel Link Assembly"
 class = "Factory"
 duration = 105
 inputs = [
     { item = "Guidance Chip", count = 4 },
     { item = "Optics Matrix", count = 2 },
-    { item = "Encrypted Field Array", count = 2 },
+    { item = "Cipher Board", count = 2 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Drone Control Unit", count = 1 },
+    { item = "Kennel Link", count = 1 },
 ]
 
 # --------------------------------------------------------------------------
@@ -1739,7 +1726,7 @@ inputs = [
     { item = "Sublight Thruster Assembly", count = 4 },
     { item = "Fusion Reactor Core", count = 2 },
     { item = "Avionics & Sensor Suite", count = 3 },
-    { item = "Fullerene Nanoweave", count = 5 },
+    { item = "Shroudweave", count = 5 },
     { item = "Energy Cell", count = 14 },
 ]
 outputs = [
@@ -1807,7 +1794,7 @@ outputs = [
 
 [[recipe]]
 id = 120
-name = "Fullerene Nanoweave Loom"
+name = "Shroudweave Loom"
 class = "Factory"
 duration = 30
 inputs = [
@@ -1818,13 +1805,13 @@ inputs = [
     { item = "Energy Cell", count = 2 },
 ]
 outputs = [
-    { item = "Fullerene Nanoweave", count = 1 },
+    { item = "Shroudweave", count = 1 },
     { item = "Industrial Waste", count = 4 },
 ]
 
 [[recipe]]
 id = 121
-name = "Quantum Core Lattice"
+name = "Cathedral Lattice"
 class = "Factory"
 duration = 60
 inputs = [
@@ -1835,28 +1822,13 @@ inputs = [
     { item = "Energy Cell", count = 4 },
 ]
 outputs = [
-    { item = "Quantum Core Lattice", count = 1 },
+    { item = "Cathedral Lattice", count = 1 },
     { item = "Industrial Waste", count = 6 },
 ]
 
 [[recipe]]
-id = 122
-name = "Volatile Circuit Fabrication"
-class = "Factory"
-duration = 20
-inputs = [
-    { item = "Silicon", count = 1 },
-    { item = "Copper", count = 1 },
-    { item = "Polymer Composite", count = 1 },
-    { item = "Energy Cell", count = 2 },
-]
-outputs = [
-    { item = "Volatile Circuit", count = 5 },
-]
-
-[[recipe]]
 id = 123
-name = "Encrypted Field Array Synthesis"
+name = "Cipher Board Stamping"
 class = "Factory"
 duration = 30
 inputs = [
@@ -1866,7 +1838,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
 ]
 outputs = [
-    { item = "Encrypted Field Array", count = 10 },
+    { item = "Cipher Board", count = 10 },
 ]
 
 # --------------------------------------------------------------------------
@@ -1931,7 +1903,7 @@ duration = 55
 inputs = [
     { item = "Optics Matrix", count = 1 },
     { item = "Guidance Chip", count = 2 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
     { item = "Silicon", count = 2 },
     { item = "Energy Cell", count = 3 },
 ]
@@ -1962,7 +1934,7 @@ name = "Shield Emitter Matrix Assembly"
 class = "Factory"
 duration = 70
 inputs = [
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Superconductor Coil", count = 2 },
     { item = "Capacitor Cell", count = 2 },
     { item = "Energy Cell", count = 4 },
@@ -1994,8 +1966,9 @@ name = "Capital Drive Core"
 class = "Factory"
 duration = 450
 inputs = [
-    { item = "Quantum Core Lattice", count = 2 },
-    { item = "Exotic Stabilizer", count = 2 },
+    { item = "Cathedral Lattice", count = 2 },
+    { item = "Refined Remnant", count = 1 },
+    { item = "Binding Gimbal", count = 1 },
     { item = "Plasma Injector", count = 2 },
     { item = "Energy Cell", count = 10 },
 ]
@@ -2010,7 +1983,7 @@ outputs = [
 
 [[recipe]]
 id = 132
-name = "Ballistic Overcharger Assembly"
+name = "Zealot's Coupler Assembly"
 class = "Factory"
 duration = 130
 inputs = [
@@ -2021,7 +1994,7 @@ inputs = [
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Ballistic Overcharger", count = 1 },
+    { item = "Zealot's Coupler", count = 1 },
 ]
 
 [[recipe]]
@@ -2042,116 +2015,86 @@ outputs = [
 
 [[recipe]]
 id = 134
-name = "Long-Sight Optics Array Assembly"
+name = "Steeple Glass Assembly"
 class = "Factory"
 duration = 150
 inputs = [
     { item = "Optics Matrix", count = 4 },
     { item = "Guidance Chip", count = 3 },
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Long-Sight Optics Array", count = 1 },
-]
-
-[[recipe]]
-id = 135
-name = "Overclocked Target Painter Assembly"
-class = "Factory"
-duration = 230
-inputs = [
-    { item = "Optics Matrix", count = 4 },
-    { item = "Guidance Chip", count = 5 },
-    { item = "Superconductor Coil", count = 3 },
-    { item = "Fullerene Nanoweave", count = 2 },
-    { item = "Energy Cell", count = 12 },
-]
-outputs = [
-    { item = "Overclocked Target Painter", count = 1 },
+    { item = "Steeple Glass", count = 1 },
 ]
 
 [[recipe]]
 id = 136
-name = "Inertial Stabilizer Assembly"
+name = "Dancer's Gyre Assembly"
 class = "Factory"
 duration = 85
 inputs = [
     { item = "Cryo-Propellant", count = 4 },
     { item = "Guidance Chip", count = 3 },
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Steel", count = 2 },
     { item = "Energy Cell", count = 8 },
 ]
 outputs = [
-    { item = "Inertial Stabilizer", count = 1 },
+    { item = "Dancer's Gyre", count = 1 },
 ]
 
 [[recipe]]
 id = 137
-name = "Microwarp Accelerator Assembly"
+name = "Skimstone Engine Assembly"
 class = "Factory"
 duration = 200
 inputs = [
-    { item = "Plasma Injector", count = 4 },
+    { item = "Plasma Injector", count = 2 },
+    { item = "Refined Remnant", count = 1 },
     { item = "Cryo-Propellant", count = 6 },
-    { item = "Superconductor Coil", count = 4 },
-    { item = "Carbon-Titanium Alloy", count = 2 },
+    { item = "Superconductor Coil", count = 2 },
+    { item = "Carbon-Titanium Alloy", count = 1 },
     { item = "Energy Cell", count = 14 },
 ]
 outputs = [
-    { item = "Microwarp Accelerator", count = 1 },
-]
-
-[[recipe]]
-id = 138
-name = "Slipstream Spool Coils Assembly"
-class = "Factory"
-duration = 140
-inputs = [
-    { item = "Superconductor Coil", count = 4 },
-    { item = "Capacitor Cell", count = 4 },
-    { item = "Fullerene Nanoweave", count = 3 },
-    { item = "Energy Cell", count = 10 },
-]
-outputs = [
-    { item = "Slipstream Spool Coils", count = 1 },
+    { item = "Skimstone Engine", count = 1 },
 ]
 
 [[recipe]]
 id = 139
-name = "Featherweight Composite Frame Assembly"
+name = "Bird-Bone Frame Assembly"
 class = "Factory"
 duration = 105
 inputs = [
-    { item = "Fullerene Nanoweave", count = 5 },
+    { item = "Shroudweave", count = 5 },
     { item = "Carbon-Titanium Alloy", count = 2 },
     { item = "Cryo-Propellant", count = 4 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Featherweight Composite Frame", count = 1 },
+    { item = "Bird-Bone Frame", count = 1 },
 ]
 
 [[recipe]]
 id = 140
-name = "Aegis Bastion Field Assembly"
+name = "Cloister Field Assembly"
 class = "Factory"
 duration = 220
 inputs = [
     { item = "Shield Emitter Matrix", count = 1 },
     { item = "Superconductor Coil", count = 4 },
     { item = "Capacitor Cell", count = 5 },
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Energy Cell", count = 14 },
 ]
 outputs = [
-    { item = "Aegis Bastion Field", count = 1 },
+    { item = "Cloister Field", count = 1 },
 ]
 
 [[recipe]]
 id = 141
-name = "Ablative Hull Bulkheads Assembly"
+name = "Martyr's Bulkheads Assembly"
 class = "Factory"
 duration = 270
 inputs = [
@@ -2161,12 +2104,12 @@ inputs = [
     { item = "Energy Cell", count = 12 },
 ]
 outputs = [
-    { item = "Ablative Hull Bulkheads", count = 1 },
+    { item = "Martyr's Bulkheads", count = 1 },
 ]
 
 [[recipe]]
 id = 142
-name = "Shield-to-Armor Converter Assembly"
+name = "Faithless Plating Assembly"
 class = "Factory"
 duration = 140
 inputs = [
@@ -2176,27 +2119,12 @@ inputs = [
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Shield-to-Armor Converter", count = 1 },
-]
-
-[[recipe]]
-id = 143
-name = "Overcharged Shield Capacitor Assembly"
-class = "Factory"
-duration = 130
-inputs = [
-    { item = "Capacitor Cell", count = 6 },
-    { item = "Superconductor Coil", count = 4 },
-    { item = "Fullerene Nanoweave", count = 2 },
-    { item = "Energy Cell", count = 12 },
-]
-outputs = [
-    { item = "Overcharged Shield Capacitor", count = 1 },
+    { item = "Faithless Plating", count = 1 },
 ]
 
 [[recipe]]
 id = 144
-name = "Strip-Mining Overcharger Assembly"
+name = "Overseer's Lash Assembly"
 class = "Factory"
 duration = 200
 inputs = [
@@ -2207,42 +2135,42 @@ inputs = [
     { item = "Energy Cell", count = 12 },
 ]
 outputs = [
-    { item = "Strip-Mining Overcharger", count = 1 },
+    { item = "Overseer's Lash", count = 1 },
 ]
 
 [[recipe]]
 id = 145
-name = "Deep-Core Survey Suite Assembly"
+name = "Cartographer's Vigil Assembly"
 class = "Factory"
 duration = 180
 inputs = [
     { item = "Optics Matrix", count = 5 },
     { item = "Guidance Chip", count = 4 },
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Deep-Core Survey Suite", count = 1 },
+    { item = "Cartographer's Vigil", count = 1 },
 ]
 
 [[recipe]]
 id = 146
-name = "Baffled Smuggler Compartments Assembly"
+name = "Confessional Hold Assembly"
 class = "Factory"
 duration = 190
 inputs = [
-    { item = "Fullerene Nanoweave", count = 4 },
+    { item = "Shroudweave", count = 4 },
     { item = "Reinforced Bulkhead", count = 3 },
     { item = "Guidance Chip", count = 3 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Baffled Smuggler Compartments", count = 1 },
+    { item = "Confessional Hold", count = 1 },
 ]
 
 [[recipe]]
 id = 147
-name = "Expanded Freight Frame Assembly"
+name = "Tithe Frame Assembly"
 class = "Factory"
 duration = 360
 inputs = [
@@ -2252,7 +2180,7 @@ inputs = [
     { item = "Energy Cell", count = 16 },
 ]
 outputs = [
-    { item = "Expanded Freight Frame", count = 1 },
+    { item = "Tithe Frame", count = 1 },
 ]
 
 [[recipe]]
@@ -2270,7 +2198,7 @@ outputs = [
 
 [[recipe]]
 id = 149
-name = "Cryonite Weave"
+name = "Cryonite Spinning"
 class = "Refinery"
 duration = 40
 inputs = [
@@ -2278,7 +2206,7 @@ inputs = [
     { item = "Energy Cell", count = 2 },
 ]
 outputs = [
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
     { item = "Industrial Waste", count = 3 },
 ]
 
@@ -2298,7 +2226,7 @@ outputs = [
 
 [[recipe]]
 id = 151
-name = "Neodymite Lattice"
+name = "Neodymite Lattice Growth"
 class = "Refinery"
 duration = 60
 inputs = [
@@ -2306,7 +2234,7 @@ inputs = [
     { item = "Energy Cell", count = 4 },
 ]
 outputs = [
-    { item = "Quantum Core Lattice", count = 1 },
+    { item = "Cathedral Lattice", count = 1 },
     { item = "Industrial Waste", count = 4 },
 ]
 
@@ -2319,7 +2247,7 @@ inputs = [
     { item = "Fusion Reactor Core", count = 5 },
     { item = "Avionics & Sensor Suite", count = 4 },
     { item = "Carbon-Titanium Alloy", count = 8 },
-    { item = "Quantum Core Lattice", count = 3 },
+    { item = "Cathedral Lattice", count = 3 },
     { item = "Energy Cell", count = 51 },
 ]
 outputs = [
@@ -2417,10 +2345,10 @@ inputs = [
     { item = "Fusion Reactor Core", count = 10 },
     { item = "Avionics & Sensor Suite", count = 6 },
     { item = "Carbon-Titanium Alloy", count = 18 },
-    { item = "Quantum Core Lattice", count = 10 },
+    { item = "Cathedral Lattice", count = 10 },
     { item = "Superconductor Coil", count = 16 },
-    { item = "Higgs Condensate", count = 10 },
-    { item = "Exotic Stabilizer", count = 6 },
+    { item = "Burdenwater", count = 10 },
+    { item = "Binding Gimbal", count = 6 },
     { item = "Energy Cell", count = 100 },
 ]
 outputs = [
@@ -2443,8 +2371,8 @@ inputs = [
     { item = "Shield Emitter Matrix", count = 12 },
     { item = "Capital Drive Core", count = 5 },
     { item = "Carbon-Titanium Alloy", count = 24 },
-    { item = "Higgs Condensate", count = 14 },
-    { item = "Exotic Stabilizer", count = 14 },
+    { item = "Burdenwater", count = 14 },
+    { item = "Binding Gimbal", count = 14 },
     { item = "Energy Cell", count = 90 },
 ]
 outputs = [
@@ -2469,22 +2397,22 @@ outputs = [
 
 [[recipe]]
 id = 161
-name = "Quartz Resonator Growth"
+name = "Singing Quartz Growth"
 class = "Factory"
 duration = 560
 inputs = [
-    { item = "Resonant Quartz", count = 10 },
+    { item = "Singing Quartz", count = 10 },
     { item = "Silicon", count = 7 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Exotic Stabilizer", count = 2 },
+    { item = "Binding Gimbal", count = 2 },
     { item = "Industrial Waste", count = 1 },
 ]
 
 [[recipe]]
 id = 162
-name = "Lumen Protein Culture"
+name = "Lumen Spore Culture"
 class = "Refinery"
 duration = 45
 inputs = [
@@ -2538,7 +2466,7 @@ inputs = [
     { item = "Energy Cell", count = 26 },
     { item = "Glassiron", count = 13 },
     { item = "Steel", count = 13 },
-    { item = "Quantum Entangler", count = 6 },
+    { item = "Lesser Familiar", count = 6 },
 ]
 outputs = [
     { item = "Maelstrom Anchor", count = 1 },
@@ -2602,7 +2530,7 @@ inputs = [
     { item = "Energy Cell", count = 22 },
     { item = "Carbon-Titanium Alloy", count = 11 },
     { item = "Glassiron", count = 7 },
-    { item = "Quantum Entangler", count = 4 },
+    { item = "Lesser Familiar", count = 4 },
 ]
 outputs = [
     { item = "Aegis Bastion", count = 1 },
@@ -2616,10 +2544,11 @@ class = "Factory"
 duration = 11060
 inputs = [
     { item = "Energy Cell", count = 59 },
-    { item = "Carbon-Titanium Alloy", count = 30 },
-    { item = "Shield Emitter Matrix", count = 11 },
-    { item = "Quantum Core Lattice", count = 7 },
-    { item = "Xeno Relics", count = 7 },
+    { item = "Refined Remnant", count = 6 },
+    { item = "Carbon-Titanium Alloy", count = 29 },
+    { item = "Shield Emitter Matrix", count = 7 },
+    { item = "Cathedral Lattice", count = 6 },
+    { item = "Walled Relics", count = 7 },
 ]
 outputs = [
     { item = "Aegis Citadel Core", count = 1 },
@@ -2628,23 +2557,24 @@ outputs = [
 
 [[recipe]]
 id = 171
-name = "Siege Gyro-Stabilizer"
+name = "Colossus Grip"
 class = "Factory"
 duration = 6060
 inputs = [
     { item = "Energy Cell", count = 93 },
-    { item = "Carbon-Titanium Alloy", count = 46 },
+    { item = "Refined Remnant", count = 4 },
+    { item = "Carbon-Titanium Alloy", count = 28 },
     { item = "Optics Matrix", count = 23 },
-    { item = "Quantum Entangler", count = 15 },
+    { item = "Lesser Familiar", count = 15 },
 ]
 outputs = [
-    { item = "Siege Gyro-Stabilizer", count = 1 },
+    { item = "Colossus Grip", count = 1 },
     { item = "Industrial Waste", count = 120 },
 ]
 
 [[recipe]]
 id = 172
-name = "Deep-Core Mining Rig"
+name = "Delver's Rig"
 class = "Factory"
 duration = 1890
 inputs = [
@@ -2654,13 +2584,13 @@ inputs = [
     { item = "Steel", count = 17 },
 ]
 outputs = [
-    { item = "Deep-Core Mining Rig", count = 1 },
+    { item = "Delver's Rig", count = 1 },
     { item = "Industrial Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 173
-name = "Vortex Siphon Booster"
+name = "Great Bellows"
 class = "Factory"
 duration = 1210
 inputs = [
@@ -2670,13 +2600,13 @@ inputs = [
     { item = "Glassiron", count = 17 },
 ]
 outputs = [
-    { item = "Vortex Siphon Booster", count = 1 },
+    { item = "Great Bellows", count = 1 },
     { item = "Industrial Waste", count = 40 },
 ]
 
 [[recipe]]
 id = 174
-name = "Salvage Disassembler Rig"
+name = "Ragpicker's Rig"
 class = "Factory"
 duration = 1290
 inputs = [
@@ -2686,45 +2616,45 @@ inputs = [
     { item = "Optics Matrix", count = 8 },
 ]
 outputs = [
-    { item = "Salvage Disassembler Rig", count = 1 },
+    { item = "Ragpicker's Rig", count = 1 },
     { item = "Industrial Waste", count = 42 },
 ]
 
 [[recipe]]
 id = 175
-name = "Graviton Tether Array"
+name = "Millstone Array"
 class = "Factory"
 duration = 4180
 inputs = [
     { item = "Energy Cell", count = 83 },
     { item = "Carbon-Titanium Alloy", count = 33 },
     { item = "Superconductor Coil", count = 17 },
-    { item = "Quantum Entangler", count = 8 },
+    { item = "Lesser Familiar", count = 8 },
 ]
 outputs = [
-    { item = "Graviton Tether Array", count = 1 },
+    { item = "Millstone Array", count = 1 },
     { item = "Industrial Waste", count = 95 },
 ]
 
 [[recipe]]
 id = 176
-name = "Repair Transfer Drone Bay"
+name = "Almoner's Drones"
 class = "Factory"
 duration = 5110
 inputs = [
     { item = "Energy Cell", count = 61 },
     { item = "Carbon-Titanium Alloy", count = 30 },
-    { item = "Fullerene Nanoweave", count = 12 },
+    { item = "Shroudweave", count = 12 },
     { item = "Avionics & Sensor Suite", count = 6 },
 ]
 outputs = [
-    { item = "Repair Transfer Drone Bay", count = 1 },
+    { item = "Almoner's Drones", count = 1 },
     { item = "Industrial Waste", count = 105 },
 ]
 
 [[recipe]]
 id = 177
-name = "Sensor Relay Beacon"
+name = "Watchfire Beacon"
 class = "Factory"
 duration = 2060
 inputs = [
@@ -2734,130 +2664,136 @@ inputs = [
     { item = "Gold", count = 8 },
 ]
 outputs = [
-    { item = "Sensor Relay Beacon", count = 1 },
+    { item = "Watchfire Beacon", count = 1 },
     { item = "Industrial Waste", count = 65 },
 ]
 
 [[recipe]]
 id = 178
-name = "Interdiction Pulse Generator"
+name = "Barred Threshold"
 class = "Factory"
 duration = 2700
 inputs = [
     { item = "Energy Cell", count = 54 },
-    { item = "Carbon-Titanium Alloy", count = 20 },
-    { item = "Superconductor Coil", count = 14 },
+    { item = "Refined Remnant", count = 2 },
+    { item = "Carbon-Titanium Alloy", count = 12 },
+    { item = "Superconductor Coil", count = 13 },
     { item = "Thorium", count = 7 },
 ]
 outputs = [
-    { item = "Interdiction Pulse Generator", count = 1 },
+    { item = "Barred Threshold", count = 1 },
     { item = "Industrial Waste", count = 75 },
 ]
 
 [[recipe]]
 id = 179
-name = "Cloaking Field Array"
+name = "Nocturne Veil"
 class = "Factory"
 duration = 2310
 inputs = [
     { item = "Energy Cell", count = 44 },
-    { item = "Fullerene Nanoweave", count = 15 },
+    { item = "Shroudweave", count = 15 },
     { item = "Optics Matrix", count = 15 },
-    { item = "Quantum Entangler", count = 7 },
+    { item = "Lesser Familiar", count = 7 },
 ]
 outputs = [
-    { item = "Cloaking Field Array", count = 1 },
+    { item = "Nocturne Veil", count = 1 },
     { item = "Industrial Waste", count = 60 },
 ]
 
 [[recipe]]
 id = 180
-name = "Siege Bastion Matrix"
+name = "Siegewright Core"
 class = "Factory"
 duration = 11530
 inputs = [
     { item = "Energy Cell", count = 106 },
-    { item = "Carbon-Titanium Alloy", count = 47 },
+    { item = "Refined Remnant", count = 7 },
+    { item = "Carbon-Titanium Alloy", count = 43 },
     { item = "Optics Matrix", count = 23 },
-    { item = "Quantum Core Lattice", count = 12 },
-    { item = "Xeno Relics", count = 12 },
+    { item = "Cathedral Lattice", count = 7 },
+    { item = "Walled Relics", count = 12 },
 ]
 outputs = [
-    { item = "Siege Bastion Matrix", count = 1 },
+    { item = "Siegewright Core", count = 1 },
     { item = "Industrial Waste", count = 200 },
 ]
 
 [[recipe]]
 id = 181
-name = "Broadside Overdrive Core"
+name = "Frenzy Core"
 class = "Factory"
 duration = 11090
 inputs = [
     { item = "Energy Cell", count = 89 },
-    { item = "Carbon-Titanium Alloy", count = 40 },
-    { item = "Fusion Reactor Core", count = 10 },
-    { item = "Quantum Core Lattice", count = 10 },
-    { item = "Xeno Relics", count = 10 },
+    { item = "Refined Remnant", count = 7 },
+    { item = "Carbon-Titanium Alloy", count = 35 },
+    { item = "Fusion Reactor Core", count = 9 },
+    { item = "Cathedral Lattice", count = 6 },
+    { item = "Walled Relics", count = 10 },
 ]
 outputs = [
-    { item = "Broadside Overdrive Core", count = 1 },
+    { item = "Frenzy Core", count = 1 },
     { item = "Industrial Waste", count = 190 },
 ]
 
 [[recipe]]
 id = 182
-name = "Sovereign Command Core"
+name = "The Empty Chair"
 class = "Factory"
 duration = 12760
 inputs = [
     { item = "Energy Cell", count = 78 },
-    { item = "Avionics & Sensor Suite", count = 12 },
+    { item = "Refined Remnant", count = 8 },
+    { item = "Avionics & Sensor Suite", count = 9 },
     { item = "Shield Emitter Matrix", count = 8 },
-    { item = "Quantum Core Lattice", count = 12 },
-    { item = "Xeno Relics", count = 12 },
+    { item = "Cathedral Lattice", count = 8 },
+    { item = "Walled Relics", count = 12 },
 ]
 outputs = [
-    { item = "Sovereign Command Core", count = 1 },
+    { item = "The Empty Chair", count = 1 },
     { item = "Industrial Waste", count = 220 },
 ]
 
 [[recipe]]
 id = 183
-name = "Deep-Space Fold Core"
+name = "Far Crossing Core"
 class = "Factory"
 duration = 12650
 inputs = [
     { item = "Energy Cell", count = 144 },
-    { item = "Superconductor Coil", count = 29 },
-    { item = "Quantum Entangler", count = 22 },
-    { item = "Quantum Core Lattice", count = 14 },
-    { item = "Xeno Relics", count = 22 },
+    { item = "Refined Remnant", count = 8 },
+    { item = "Superconductor Coil", count = 26 },
+    { item = "Lesser Familiar", count = 22 },
+    { item = "Cathedral Lattice", count = 8 },
+    { item = "Walled Relics", count = 22 },
 ]
 outputs = [
-    { item = "Deep-Space Fold Core", count = 1 },
+    { item = "Far Crossing Core", count = 1 },
     { item = "Industrial Waste", count = 210 },
 ]
 
 [[recipe]]
 id = 184
-name = "Orbital Foundry Core"
+name = "Crucible Core"
 class = "Factory"
 duration = 12570
 inputs = [
     { item = "Energy Cell", count = 107 },
-    { item = "Carbon-Titanium Alloy", count = 53 },
+    { item = "Refined Remnant", count = 8 },
+    { item = "Carbon-Titanium Alloy", count = 39 },
     { item = "Fusion Reactor Core", count = 11 },
-    { item = "Quantum Core Lattice", count = 11 },
-    { item = "Xeno Relics", count = 11 },
+    { item = "Cathedral Lattice", count = 7 },
+    { item = "Walled Relics", count = 11 },
 ]
 outputs = [
-    { item = "Orbital Foundry Core", count = 1 },
+    { item = "Crucible Core", count = 1 },
     { item = "Industrial Waste", count = 215 },
 ]
 
 [[recipe]]
 id = 185
-name = "Aether Survey Probe"
+name = "Lantern Probe"
 class = "Factory"
 duration = 100
 inputs = [
@@ -2866,13 +2802,13 @@ inputs = [
     { item = "Optics Matrix", count = 2 },
 ]
 outputs = [
-    { item = "Aether Survey Probe", count = 5 },
+    { item = "Lantern Probe", count = 5 },
     { item = "Industrial Waste", count = 4 },
 ]
 
 [[recipe]]
 id = 186
-name = "Deuterium Slip-Cell"
+name = "Skimming Cell"
 class = "Factory"
 duration = 60
 inputs = [
@@ -2880,7 +2816,7 @@ inputs = [
     { item = "Hydrogen", count = 16 },
 ]
 outputs = [
-    { item = "Deuterium Slip-Cell", count = 5 },
+    { item = "Skimming Cell", count = 5 },
     { item = "Industrial Waste", count = 2 },
 ]
 
@@ -2899,7 +2835,7 @@ outputs = [
 
 [[recipe]]
 id = 188
-name = "Aegis Flux Cartridge"
+name = "Aegis Phial"
 class = "Factory"
 duration = 120
 inputs = [
@@ -2908,7 +2844,7 @@ inputs = [
     { item = "Capacitor Cell", count = 3 },
 ]
 outputs = [
-    { item = "Aegis Flux Cartridge", count = 5 },
+    { item = "Aegis Phial", count = 5 },
     { item = "Industrial Waste", count = 3 },
 ]
 
@@ -2949,8 +2885,8 @@ class = "Factory"
 duration = 450
 inputs = [
     { item = "Refined Remnant", count = 3 },
-    { item = "Quantum Core Lattice", count = 1 },
-    { item = "Exotic Stabilizer", count = 1 },
+    { item = "Cathedral Lattice", count = 1 },
+    { item = "Binding Gimbal", count = 1 },
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
@@ -3011,7 +2947,7 @@ inputs = [
     { item = "Energy Cell", count = 4 },
 ]
 outputs = [
-    { item = "Fullerene Nanoweave", count = 6 },
+    { item = "Shroudweave", count = 6 },
 ]
 
 [[recipe]]
@@ -3211,7 +3147,7 @@ inputs = [
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Aegis Flux Cartridge", count = 7 },
+    { item = "Aegis Phial", count = 7 },
 ]
 
 [[recipe]]
@@ -3239,7 +3175,7 @@ inputs = [
     { item = "Energy Cell", count = 10 },
 ]
 outputs = [
-    { item = "Quantum Core Lattice", count = 3 },
+    { item = "Cathedral Lattice", count = 3 },
     { item = "Radioactive Residue", count = 4 },
 ]
 
@@ -3296,7 +3232,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
 ]
 outputs = [
-    { item = "Fullerene Nanoweave", count = 4 },
+    { item = "Shroudweave", count = 4 },
 ]
 
 [[recipe]]
@@ -3339,7 +3275,7 @@ inputs = [
     { item = "Energy Cell", count = 3 },
 ]
 outputs = [
-    { item = "Combat Stims", count = 5 },
+    { item = "Wakesalt", count = 5 },
 ]
 
 [[recipe]]
@@ -3353,7 +3289,7 @@ inputs = [
     { item = "Energy Cell", count = 5 },
 ]
 outputs = [
-    { item = "Quantum Entangler", count = 9 },
+    { item = "Lesser Familiar", count = 9 },
 ]
 
 [[recipe]]
@@ -3383,7 +3319,7 @@ inputs = [
     { item = "Sapstone", count = 4 },
     { item = "Capacitor Cell", count = 3 },
     { item = "Steel", count = 5 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
 ]
 outputs = [
     { item = "Stormbreaker", count = 1 },
@@ -3596,7 +3532,7 @@ inputs = [
     { item = "Energy Cell", count = 10 },
     { item = "Ossuine", count = 22 },
     { item = "Gravewrought Steel", count = 7 },
-    { item = "Fullerene Nanoweave", count = 2 },
+    { item = "Shroudweave", count = 2 },
 ]
 outputs = [
     { item = "Ossuary Bulkheads", count = 1 },
@@ -3626,11 +3562,12 @@ class = "Factory"
 duration = 11500
 inputs = [
     { item = "Energy Cell", count = 100 },
-    { item = "Carbon-Titanium Alloy", count = 46 },
+    { item = "Refined Remnant", count = 7 },
+    { item = "Carbon-Titanium Alloy", count = 37 },
     { item = "Optics Matrix", count = 20 },
-    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Cathedral Lattice", count = 7 },
     { item = "Marrowgold", count = 30 },
-    { item = "Xeno Relics", count = 11 },
+    { item = "Walled Relics", count = 11 },
 ]
 outputs = [
     { item = "Vow Engine", count = 1 },
@@ -3643,11 +3580,12 @@ class = "Factory"
 duration = 12000
 inputs = [
     { item = "Energy Cell", count = 100 },
-    { item = "Carbon-Titanium Alloy", count = 48 },
+    { item = "Refined Remnant", count = 7 },
+    { item = "Carbon-Titanium Alloy", count = 39 },
     { item = "Shield Emitter Matrix", count = 7 },
-    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Cathedral Lattice", count = 7 },
     { item = "Tenebrite", count = 12 },
-    { item = "Xeno Relics", count = 11 },
+    { item = "Walled Relics", count = 11 },
 ]
 outputs = [
     { item = "Hollow Crown", count = 1 },
@@ -3660,11 +3598,12 @@ class = "Factory"
 duration = 12600
 inputs = [
     { item = "Energy Cell", count = 105 },
-    { item = "Carbon-Titanium Alloy", count = 50 },
-    { item = "Fusion Reactor Core", count = 11 },
-    { item = "Quantum Core Lattice", count = 11 },
+    { item = "Refined Remnant", count = 8 },
+    { item = "Carbon-Titanium Alloy", count = 40 },
+    { item = "Fusion Reactor Core", count = 10 },
+    { item = "Cathedral Lattice", count = 7 },
     { item = "Cinderspar", count = 60 },
-    { item = "Xeno Relics", count = 11 },
+    { item = "Walled Relics", count = 11 },
 ]
 outputs = [
     { item = "Foundry Heart", count = 1 },
@@ -3805,7 +3744,7 @@ inputs = [
     { item = "Energy Cell", count = 8 },
     { item = "Wolframite", count = 24 },
     { item = "Gravewrought Steel", count = 4 },
-    { item = "Quantum Entangler", count = 1 },
+    { item = "Lesser Familiar", count = 1 },
     { item = "Gold", count = 2 },
 ]
 outputs = [
@@ -3868,10 +3807,11 @@ class = "Factory"
 duration = 8400
 inputs = [
     { item = "Energy Cell", count = 60 },
+    { item = "Refined Remnant", count = 8 },
     { item = "Stilled Hour", count = 24 },
-    { item = "Runed Lattice", count = 14 },
-    { item = "Quantum Core Lattice", count = 2 },
-    { item = "Higgs Condensate", count = 10 },
+    { item = "Runed Lattice", count = 6 },
+    { item = "Cathedral Lattice", count = 2 },
+    { item = "Burdenwater", count = 8 },
 ]
 outputs = [
     { item = "Overdue Clock", count = 1 },
@@ -4135,7 +4075,7 @@ inputs = [
     { item = "Voidpearl", count = 3 },
     { item = "Husk Chitin", count = 6 },
     { item = "Mote Ash", count = 14 },
-    { item = "Quantum Entangler", count = 6 },
+    { item = "Lesser Familiar", count = 6 },
 ]
 outputs = [
     { item = "Riftmaw Projector", count = 1 },
@@ -4152,7 +4092,7 @@ inputs = [
     { item = "Raw Remnant", count = 14 },
     { item = "Husk Chitin", count = 2 },
     { item = "Mote Ash", count = 8 },
-    { item = "Quantum Entangler", count = 4 },
+    { item = "Lesser Familiar", count = 4 },
     { item = "Gravewrought Steel", count = 8 },
     { item = "Thorium", count = 4 },
 ]
@@ -4335,10 +4275,10 @@ inputs = [
     { item = "Fusion Reactor Core", count = 10 },
     { item = "Avionics & Sensor Suite", count = 6 },
     { item = "Carbon-Titanium Alloy", count = 18 },
-    { item = "Quantum Core Lattice", count = 8 },
+    { item = "Cathedral Lattice", count = 8 },
     { item = "Superconductor Coil", count = 16 },
-    { item = "Higgs Condensate", count = 6 },
-    { item = "Exotic Stabilizer", count = 6 },
+    { item = "Burdenwater", count = 6 },
+    { item = "Binding Gimbal", count = 6 },
 ]
 outputs = [
     { item = "Planetary Lance", count = 1 },
@@ -4368,9 +4308,10 @@ class = "Factory"
 duration = 7200
 inputs = [
     { item = "Attendant's Shard", count = 1 },
-    { item = "Quantum Core Lattice", count = 6 },
-    { item = "Runed Lattice", count = 4 },
-    { item = "Carbon-Titanium Alloy", count = 20 },
+    { item = "Refined Remnant", count = 8 },
+    { item = "Cathedral Lattice", count = 2 },
+    { item = "Runed Lattice", count = 3 },
+    { item = "Carbon-Titanium Alloy", count = 11 },
 ]
 outputs = [
     { item = "Kept Distance", count = 1 },
@@ -4383,7 +4324,7 @@ name = "Carrion Drones"
 class = "Factory"
 duration = 2400
 inputs = [
-    { item = "Drone Control Unit", count = 1 },
+    { item = "Kennel Link", count = 1 },
     { item = "Sublight Thruster Assembly", count = 1 },
     { item = "Gravewrought Steel", count = 8 },
     { item = "Energy Cell", count = 20 },
@@ -4399,7 +4340,7 @@ name = "Grotesques"
 class = "Factory"
 duration = 2400
 inputs = [
-    { item = "Drone Control Unit", count = 1 },
+    { item = "Kennel Link", count = 1 },
     { item = "Sublight Thruster Assembly", count = 1 },
     { item = "Gravewrought Steel", count = 5 },
     { item = "Energy Cell", count = 25 },
@@ -4415,7 +4356,7 @@ name = "Hollow Choir"
 class = "Factory"
 duration = 2700
 inputs = [
-    { item = "Drone Control Unit", count = 2 },
+    { item = "Kennel Link", count = 2 },
     { item = "Sublight Thruster Assembly", count = 1 },
     { item = "Gravewrought Steel", count = 4 },
     { item = "Energy Cell", count = 25 },
@@ -4425,4 +4366,106 @@ outputs = [
     { item = "Industrial Waste", count = 40 },
 ]
 
-# The next free recipe id: 283
+[[recipe]]
+id = 283
+name = "Pickers"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Kennel Link", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Mining Laser", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Pickers", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 284
+name = "Picker Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Kennel Link", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Mining Laser", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Picker Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+[[recipe]]
+id = 285
+name = "Gleaners"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Kennel Link", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Nebula Siphon", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Gleaners", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 286
+name = "Gleaner Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Kennel Link", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Nebula Siphon", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Gleaner Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+[[recipe]]
+id = 287
+name = "Gravediggers"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Kennel Link", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Tractor Beam", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Gravediggers", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 288
+name = "Gravedigger Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Kennel Link", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Tractor Beam", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Gravedigger Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+# The next free recipe id: 289

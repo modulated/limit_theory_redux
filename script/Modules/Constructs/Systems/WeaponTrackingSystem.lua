@@ -4,6 +4,7 @@
 ---and produces ready/fireSolution state consumed by WeaponSystem:update.
 ---See AIWeaponSystem.lua header for the owned tick order.
 local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTrackingBuffers")
 local BeamAimHelper = require("Shared.Helpers.BeamAimHelper")
 local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
 local ProceduralCatalog = require("Shared.Content.ProceduralCatalog")
@@ -712,60 +713,7 @@ local function ensureTrackingBuffers(state, mountCount)
     if state.ensureTrackingBuffers then
         return state:ensureTrackingBuffers(mountCount)
     end
-    local cap = math.max(1, mountCount or 0)
-    local buf = state.trackingBuffers
-    if buf and buf.capacity >= cap then
-        return buf
-    end
-    local size = cap + 1
-    ---@type WeaponTrackingBuffers
-    local newBuf = {
-        capacity = cap,
-        active = false,
-        generation = 0,
-        weapon = {},
-        targetBody = {},
-        swayBasis = {},
-        hasSolution = ffi.new("uint8_t[?]", size),
-        aimReady = ffi.new("uint8_t[?]", size),
-        modelCode = ffi.new("uint8_t[?]", size),
-        hasTargetPointLocal = ffi.new("uint8_t[?]", size),
-        hasSwayBasis = ffi.new("uint8_t[?]", size),
-        ready = ffi.new("uint8_t[?]", size),
-        fireable = ffi.new("uint8_t[?]", size),
-        warmTime = ffi.new("double[?]", size),
-        srcX = ffi.new("double[?]", size),
-        srcY = ffi.new("double[?]", size),
-        srcZ = ffi.new("double[?]", size),
-        tgtX = ffi.new("double[?]", size),
-        tgtY = ffi.new("double[?]", size),
-        tgtZ = ffi.new("double[?]", size),
-        locX = ffi.new("double[?]", size),
-        locY = ffi.new("double[?]", size),
-        locZ = ffi.new("double[?]", size),
-        aimX = ffi.new("double[?]", size),
-        aimY = ffi.new("double[?]", size),
-        aimZ = ffi.new("double[?]", size),
-        offX = ffi.new("double[?]", size),
-        offY = ffi.new("double[?]", size),
-        offZ = ffi.new("double[?]", size),
-        angX = ffi.new("double[?]", size),
-        angY = ffi.new("double[?]", size),
-        solTime = ffi.new("double[?]", size),
-        solConf = ffi.new("double[?]", size),
-        swayPhase = ffi.new("double[?]", size),
-        swayTime = ffi.new("double[?]", size),
-        pdShotIndices = {},
-        planShotIndices = {},
-        planShots = {},
-        pdPlan = { shots = {}, nextIndex = 1, startIndex = 1 },
-        firePlan = { shots = {}, nextIndex = 1, startIndex = 1 },
-        weaponByMount = {},
-        losSrc = Position(0, 0, 0),
-        losTgt = Position(0, 0, 0),
-    }
-    state.trackingBuffers = newBuf
-    return newBuf
+    return WeaponTrackingBuffers.ensure(state, mountCount)
 end
 
 ---Run the `AimField` fast path for one battery (low register pressure so LuaJIT
@@ -828,14 +776,7 @@ local function updateWithAimField(
             buf.srcY[mountIndex] = sourcePosition.y
             buf.srcZ[mountIndex] = sourcePosition.z
             aimField:resetSlot(mountIndex - 1)
-            turret.ready = false
-            turret.fireSolution = nil
-            buf.hasSolution[mountIndex] = 0
-            buf.aimReady[mountIndex] = 0
-            buf.modelCode[mountIndex] = 0
-            buf.hasTargetPointLocal[mountIndex] = 0
-            buf.hasSwayBasis[mountIndex] = 0
-            buf.warmTime[mountIndex] = 0
+            WeaponTrackingBuffers.clearMount(buf, mountIndex, turret)
             goto continue_aimfield
         end
 
@@ -1173,13 +1114,7 @@ function WeaponTrackingSystem:update(state, dt)
 
         if not mountTargetBody then
             -- Other mounts have contacts and this one has none: it holds fire
-            turret.ready = false
-            turret.fireSolution = nil
-            bufHasSolution[mountIndex] = 0
-            bufAimReady[mountIndex] = 0
-            bufModelCode[mountIndex] = 0
-            bufHasLocal[mountIndex] = 0
-            bufHasSwayBasis[mountIndex] = 0
+            WeaponTrackingBuffers.clearMount(buf, mountIndex, turret)
             goto continue
         end
 

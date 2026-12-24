@@ -54,7 +54,7 @@ local function addTurretBase(hull, glow, trim, radius, height, isMk2)
         axis = "y",
         ao = 0.84,
     })
-    -- Mk II collar highlight band
+    -- Anointed collar highlight band
     if isMk2 then
         glow:addPrism({ 0, -height * 0.22, 0 }, height * 0.08, {
             radiusA = radius * 0.93,
@@ -313,7 +313,7 @@ local function buildTorpedoBay(hull, glow, trim, isMk2)
     end
 end
 
---- 9. Mining Laser Mk I Tool (industrial cutter yoke with dual emitter prongs)
+--- 9. Mining Laser Tool (industrial cutter yoke with dual emitter prongs)
 ---@param hull MeshBuilder
 ---@param glow MeshBuilder
 ---@param trim MeshBuilder
@@ -331,7 +331,7 @@ local function buildMiningTool(hull, glow, trim, isMk2)
     glow:addBox({ 0.66, 0.24, 0.14 }, { 0.05, 0.14, 0.42 }, { mirror = true })
 end
 
---- 10. Tractor Beam Mk I Tool (twin articulated extractor claws + cyan tractor core)
+--- 10. Tractor Beam Tool (twin articulated extractor claws + cyan tractor core)
 ---@param hull MeshBuilder
 ---@param glow MeshBuilder
 ---@param trim MeshBuilder
@@ -490,7 +490,7 @@ function WeaponModels.classify(weapon, toolKind)
     local id = weapon and (weapon.baseWeaponId or weapon.id) or 0
     local name = weapon and tostring(weapon.name or ""):lower() or ""
     local isMk2 = (id == W.PlasmaMk2 or id == W.LaserBoltMk2 or id == W.FlakCannonMk2
-        or id == W.RailgunMk2 or id == W.CapitalBeamMk2 or name:find("mk ii", 1, true) ~= nil)
+        or id == W.RailgunMk2 or id == W.CapitalBeamMk2 or name:find(", anointed", 1, true) ~= nil)
 
     local archetype = "laser"
     if id == W.CapitalBeam or id == W.CapitalBeamMk2
@@ -531,7 +531,7 @@ function WeaponModels.classify(weapon, toolKind)
     end
 
     local hullPaint = isMk2
-        and { 0.92, 0.76, 0.28, 0.62 } -- gold-trimmed Mk II hardware
+        and { 0.92, 0.76, 0.28, 0.62 } -- gold-trimmed anointed hardware
         or { glowRGB[1] * 0.85, glowRGB[2] * 0.85, glowRGB[3] * 0.85, 0.35 }
 
     return archetype, isMk2, glowRGB, hullPaint

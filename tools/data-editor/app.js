@@ -1420,10 +1420,10 @@ function syncActiveHull() {
   };
   const armor = numOpt('h_arm');
   if (armor !== null && armor > 0) stats.armor = armor;
-  const bonuses = {};
+  const bonuses = { ...h.bonuses }; // what has no box here: the rates of single tools
   for (const [elId, key] of [['h_bmine', 'miningRate'], ['h_bscan', 'scanRange'], ['h_bwarp', 'warpSpool']]) {
     const v = numOpt(elId);
-    if (v !== null && v !== 1) bonuses[key] = v;
+    if (v !== null && v !== 1) bonuses[key] = v; else delete bonuses[key];
   }
   const sockets = [...document.querySelectorAll('#hullSockets .sock-row')].map(row => ({
     ...JSON.parse(row.dataset.sock || '{}'), // what has no box here: centre, arc, padRadius
@@ -1572,7 +1572,7 @@ const FIELD_META = {
     detect_range:      { label: 'Detect Range (km)', scale: 10, hint: 'Base sensor signature range (1 GU = 10 km).' },
     identify_range:    { label: 'Identify Range (km)', scale: 10, hint: 'Distance at which site type is identified.' },
     stream_range:      { label: 'Stream Range (km)', scale: 10, hint: 'Distance at which physical hulks & caches spawn.' },
-    salvage_range:     { label: 'Salvage Range (km)', scale: 10, hint: 'Tractor Beam Mk I reach beyond target hull surface.' },
+    salvage_range:     { label: 'Salvage Range (km)', scale: 10, hint: 'Tractor Beam reach beyond target hull surface.' },
     cache_scan_range:  { label: 'Cache Scan Range (km)', scale: 10, hint: 'Close-range distance needed to unlock a cargo cache.' },
     cache_scan_time:   { label: 'Cache Scan Time (s)', hint: 'Seconds held within scan range to unlock a cache.' },
     scan_interval:     { label: 'Scan Interval (s)', hint: 'Seconds between site proximity checks.' },
@@ -1603,7 +1603,7 @@ const FIELD_META = {
     perTonne:          { label: 'Pay / Tonne (cr/t)', hint: 'Extra credits paid per tonne of courier cargo.' },
     interval:          { label: 'Check Interval (s)', hint: 'Seconds between wander or ambush rolls.' },
     chance:            { label: 'Trigger Chance (0–1)', hint: 'Probability the target jumps to an adjacent system each interval.' },
-    requisitionPrice:  { label: 'Requisition Price (commendations)', hint: 'Commendation cost at faction offices to claim Mk II prize gear by slot.' },
+    requisitionPrice:  { label: 'Requisition Price (commendations)', hint: 'Commendation cost at faction offices to claim anointed prize gear by slot.' },
     minHostility:      { label: 'Min Hostility (0–4)', hint: 'Minimum system hostility tier where pirate revenge squads ambush.' },
     distance:          { label: 'Spawn Distance (km)', scale: 10, hint: 'Distance from player where a revenge squad warps in.' },
     offersPerStation:  { label: 'Offers / Station (count)', hint: 'Number of contract offers generated per station.' },

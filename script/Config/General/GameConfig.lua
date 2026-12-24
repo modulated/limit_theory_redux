@@ -284,6 +284,9 @@ Config.game = {
         -- the standing it costs with the Vesperate and the realm here
         noticedBy   = { dock = 0.12, scan = 0.35, tear = 0.5 },
         noticedStanding = 0.08,
+        -- Standing lost with the Vesperate by studying Walled Relics in a
+        -- station's lab (DataResearch), except at a pirate hideout
+        heresyStanding  = 0.05,
     },
 
     -- The Vesperate's hunters (Modules/NPC/Proctors.lua): once a stray has
@@ -388,6 +391,13 @@ Config.game = {
         -- Friends within `range` of the ship. Each mends `hull` and `shield`
         -- of the whole a second, from `reach`.
         repairDrone = { count = 2, range = Units.km(25), reach = Units.km(5), hull = 0.004, shield = 0.006 },
+        -- The harvesting drones work what is within `range` of the ship, from
+        -- `reach`, no more than `spread` sources at a time. A load is that
+        -- many units (of a wreck's charges, for a wreck) and takes `time`
+        -- seconds, before the ship's mining rate and an ore's rarity.
+        harvest = { range = Units.km(30), reach = Units.km(3), spread = 3,
+                    rock = { load = 3, time = 14 }, gas = { load = 5, time = 14 }, radiation = { load = 2, time = 16 },
+                    rift = { load = 1, time = 20 }, wreck = { load = 1, time = 10 } },
         -- It fights enemies within `range` of the ship, makes up its mind
         -- again every `rethink` seconds, and `whim` of the time goes for one
         -- of its own choosing. It isn't out within `fromRift` of a rift.
@@ -900,7 +910,7 @@ Config.game = {
         regrowPerSecond = 0.25,
         lanceRange = Units.km(4000),
         minerals   = {
-            "Diamond", "Resonant Quartz", "Lumen Spore", "Umbrite", "Metallic Hydrogen",
+            "Diamond", "Singing Quartz", "Lumen Spore", "Umbrite", "Metallic Hydrogen",
             "Saintglass", "Marrowgold", "Abyssal Wax", "Censer Resin", "Sapstone", "Cinderspar",
             "Ichorite", "Nightglass", "Blackwater", "Palefire", "Weepvine", "Hollow Amber",
         },
@@ -938,9 +948,9 @@ Config.game = {
         galaxyDepth        = 2.5,
         galaxyDepthByItem  = {
             ["Xenon Gas"]        = 3.0,
-            ["Fullerene Vapor"]  = 3.0,
-            ["Neutron Flux"]     = 3.0,
-            ["Higgs Condensate"] = 3.0,
+            ["Veilsoot"]  = 3.0,
+            ["Deadlight"]     = 3.0,
+            ["Burdenwater"] = 3.0,
         },
         galaxyHours        = 3.0,
         minExportWorth     = 1500,
@@ -1027,9 +1037,9 @@ Config.game = {
             byArchetype = { tradeHub = 1.0, shipyard = 0.65, refinery = 0.45, outpost = 0.15, hideout = 0.10 },
             basket = {
                 { "Xenon Gas", 65 },
-                { "Fullerene Vapor", 65 },
-                { "Neutron Flux", 42 },
-                { "Higgs Condensate", 50 },
+                { "Veilsoot", 65 },
+                { "Deadlight", 42 },
+                { "Burdenwater", 50 },
             },
         },
     },
@@ -1249,14 +1259,14 @@ Config.game = {
         contrabandSell = 0.85,
         contrabandBuy  = 1.0,
         contrabandMinSpread = 0.10,
-        -- Contraband items fences stock for sale (Xeno Relics remain contraband for scans/buybacks only)
-        contrabandForSale = { "Combat Stims", "Unlicensed Arms", "Cut Remnant", "Cut Ember" },
+        -- Contraband items fences stock for sale (Walled Relics remain contraband for scans/buybacks only)
+        contrabandForSale = { "Wakesalt", "Unsworn Arms", "Cut Remnant", "Cut Ember" },
         -- Deterministic per-system, per-item contraband demand multiplier bounds and hostility shift
         contrabandDemand = { min = 0.75, max = 1.35, hostilityBias = 0.04 },
         -- Finite per-hideout, per-item contraband stock cap and restock interval (seconds per unit)
         contrabandStock = { cap = 20, restockEvery = 600 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
-        fittings       = { "Shadow Hold", "Enhanced Shadow Hold", "Reliquary Hold", "Falseface Beacon",
+        fittings       = { "Shadow Hold", "Deep Shadow Hold", "Reliquary Hold", "Falseface Beacon",
             "Black Ledger", "Hushbox", "Cutting Still", "Unbound Familiar" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
@@ -1332,10 +1342,10 @@ Config.game = {
         chapters = {
             {
                 id = "firstLight", title = "First Light", blurb = "Fly, mine and sell: the oldest trade there is.",
-                reward = { credits = 1500, items = { { name = "Tractor Beam Mk I", count = 1 } } },
+                reward = { credits = 1500, items = { { name = "Tractor Beam", count = 1 } } },
                 tasks = {
                     { id = "mineOre", text = "Mine 20 units of ore", event = "mine", goal = 20, credits = 300,
-                      hint = "Fly to an asteroid belt, target a rock and fire the Mining Laser Mk I." },
+                      hint = "Fly to an asteroid belt, target a rock and fire the Mining Laser." },
                     { id = "sellOre", text = "Sell ore on a station market", event = "sellOre", goal = 1, credits = 300,
                       hint = "Dock, open the Market tab and sell from your hold." },
                     { id = "setHome", text = "Set a home station", event = "home", goal = 1, credits = 300,
@@ -1358,7 +1368,7 @@ Config.game = {
             },
             {
                 id = "prospector", title = "Prospector", blurb = "Clouds, moons, starlight and signals.",
-                reward = { credits = 2500, items = { { name = "Ember Repeater", count = 2 } } },
+                reward = { credits = 2500, items = { { name = "Starbolt Turret", count = 2 } } },
                 tasks = {
                     { id = "siphonGas", text = "Siphon 10 units of gas", event = "gas", goal = 10, credits = 600,
                       items = { { name = "Sunwell Collector", count = 1 } },
@@ -1376,7 +1386,7 @@ Config.game = {
                 reward = { credits = 3000, items = { { name = "Gravewrought Plating", count = 1 } } },
                 tasks = {
                     { id = "fitGun", text = "Fit a gun to your ship", event = "fitGun", goal = 1, credits = 800,
-                      hint = Copy.stationTabLabel("refit") .. " tab: put an Ember Repeater on a free mount." },
+                      hint = Copy.stationTabLabel("refit") .. " tab: put a Starbolt Turret on a free mount." },
                     { id = "killPirate", text = "Destroy a pirate ship", event = "killPirate", goal = 1, credits = 800,
                       hint = "Pirates fly in contested and lawless systems. Lock one and fire." },
                     { id = "collectLoot", text = "Collect loot from a wreck", event = "loot", goal = 1, credits = 800,
@@ -1406,7 +1416,7 @@ Config.game = {
                 reward = { credits = 3000, items = { { name = "Lodestar Scanner", count = 1 } } },
                 tasks = {
                     { id = "salvageSite", text = "Salvage at a salvage site", event = "salvage", goal = 1,
-                      credits = 800, hint = "Identify a salvage signal, fly there and work it with the Tractor Beam Mk I." },
+                      credits = 800, hint = "Identify a salvage signal, fly there and work it with the Tractor Beam." },
                     { id = "decode", text = "Decode data at a station", event = "decode", goal = 1, credits = 800,
                       hint = "Industry tab: decode salvaged data." },
                     { id = "anomaly", text = "Find an unstable anomaly", event = "anomaly", goal = 1, credits = 800,
@@ -1423,9 +1433,9 @@ Config.game = {
                 { hull = "Griffin", role = "Fighter", note = "Heavier guns and the first bay weapon.",
                   items = { { name = "Starbolt Turret", count = 2 } } },
                 { hull = "Scarab", role = "Miner", note = "A big ore hold and a faster beam.",
-                  items = { { name = "Mining Laser Mk II", count = 1 } } },
+                  items = { { name = "Mining Laser, Anointed", count = 1 } } },
                 { hull = "Phoenix", role = "Harvester", note = "Built to work gas clouds and starlight.",
-                  items = { { name = "Nebula Siphon Mk II", count = 1 }, { name = "Sunwell Collector Mk II", count = 1 } } },
+                  items = { { name = "Nebula Siphon, Anointed", count = 1 }, { name = "Sunwell Collector, Anointed", count = 1 } } },
             },
         },
     },
@@ -1465,7 +1475,7 @@ Config.game = {
                 { "Emberwake Burner", 1 }, { "Vault Pod", 2 }, { "Wingbeat Thruster", 2 },
             },
             miner = {
-                { "Steel", 40 }, { "Mining Laser Mk I", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
+                { "Steel", 40 }, { "Mining Laser", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
             worker = {
                 { "Steel", 20 }, { "Wingbeat Thruster", 1 }, { "Runed Core", 1 },
@@ -1481,7 +1491,7 @@ Config.game = {
                 { "Steel", 30 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
             pirateMiner = {
-                { "Steel", 35 }, { "Mining Laser Mk I", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
+                { "Steel", 35 }, { "Mining Laser", 1 }, { "Vault Pod", 1 }, { "Wingbeat Thruster", 1 },
             },
         },
     },
@@ -1662,7 +1672,7 @@ Config.game = {
         -- on (Modules/Constructs/Managers/PlayerFleet.lua).
         startingModules = { "Aegis Cell" },
         -- ...and on its mounts (the mining laser is a tool on a mount)
-        startingWeapons = { "Mining Laser Mk I" },
+        startingWeapons = { "Mining Laser" },
     },
 
     -- The player's own industry (Modules/Economy/Managers/PlayerFactories.lua):
@@ -1981,7 +1991,7 @@ Config.game = {
     -- list. Killing it gives a voucher, cashed on docking at any station that
     -- is not a pirate's (lost if the ship is), worth the tier's bundle:
     -- credits, standing with security, commendations (spent on the bounty
-    -- board's requisitions). Its wreck drops prizes: Mk II fittings, with
+    -- board's requisitions). Its wreck drops prizes: anointed fittings, with
     -- `prize` chance (over 1: one sure, the rest a chance of another), a gun
     -- `weaponShare` of the time.
     --
@@ -2052,9 +2062,9 @@ Config.game = {
             { credits = 140000, minutes = 15, systems = 2,
               items = { { "Superconductor Coil", 20 }, { "Guidance Chip", 15 }, { "Sublight Thruster Assembly", 6 } } },
             { credits = 280000, minutes = 25, systems = 3,
-              items = { { "Plasma Injector", 25 }, { "Optics Matrix", 20 }, { "Exotic Stabilizer", 6 } } },
+              items = { { "Plasma Injector", 25 }, { "Optics Matrix", 20 }, { "Binding Gimbal", 6 } } },
             { credits = 480000, minutes = 40, systems = 5,
-              items = { { "Carbon-Titanium Alloy", 30 }, { "Quantum Core Lattice", 6 }, { "Overcharged Core Fragment", 4 }, { "Xeno Relics", 4 } } },
+              items = { { "Carbon-Titanium Alloy", 30 }, { "Cathedral Lattice", 6 }, { "Unquenched Core", 4 }, { "Walled Relics", 4 } } },
         },
         buildFactor = 0.8,
         -- Projects researched at the hub, one at a time like the ranks
@@ -2104,18 +2114,18 @@ Config.game = {
             { id = "hull_freighter", category = "Hull refit", group = "hull", name = "Freighter Refit",
               text = "Every ship you fly: 35% more hold, and mining 15% faster.",
               credits = 150000, minutes = 15, systems = 2,
-              items = { { "Carbon-Titanium Alloy", 20 }, { "Sublight Thruster Assembly", 4 }, { "Xeno Relics", 2 } },
+              items = { { "Carbon-Titanium Alloy", 20 }, { "Sublight Thruster Assembly", 4 }, { "Walled Relics", 2 } },
               scale = { holdCapacity = 1.35 }, ship = { scale = { miningRate = 1.15 } } },
             { id = "hull_pathfinder", category = "Hull refit", group = "hull", name = "Pathfinder Refit",
               text = "Every ship you fly: scanners 25% further, signatures 20% further, warp spools 25% "
                   .. "faster, and a jump drive reaches 20% further.",
               credits = 150000, minutes = 15, systems = 2,
-              items = { { "Optics Matrix", 20 }, { "Guidance Chip", 15 }, { "Xeno Relics", 2 } },
+              items = { { "Optics Matrix", 20 }, { "Guidance Chip", 15 }, { "Walled Relics", 2 } },
               ship = { scale = { scanRange = 1.25, signatureRange = 1.2, warpSpool = 1.25, jumpRange = 1.2 } } },
             { id = "hull_gunship", category = "Hull refit", group = "hull", name = "Gunship Refit",
               text = "Every ship you fly: guns 12% harder, shields 15% deeper, hull 10% stronger.",
               credits = 150000, minutes = 15, systems = 2,
-              items = { { "Plasma Injector", 15 }, { "Capacitor Cell", 25 }, { "Xeno Relics", 2 } },
+              items = { { "Plasma Injector", 15 }, { "Capacitor Cell", 25 }, { "Walled Relics", 2 } },
               ship = { scale = { weaponDamage = 1.12, maxShield = 1.15, maxHealth = 1.1 } } },
             -- Intelligence
             { id = "scanner_arrays", category = "Intelligence", name = "Scanner Arrays",
@@ -2139,12 +2149,12 @@ Config.game = {
               text = "Quartermasters sell surplus to stations up to the couriers' reach away when they pay "
                   .. "better, after the courier's fee: paid when it lands.",
               credits = 180000, minutes = 15, systems = 2,
-              items = { { "Guidance Chip", 30 }, { "Superconductor Coil", 10 }, { "Xeno Relics", 2 } } },
+              items = { { "Guidance Chip", 30 }, { "Superconductor Coil", 10 }, { "Walled Relics", 2 } } },
             { id = "pooled_storage", category = "Logistics", name = "Pooled Storage", requires = "station_storage",
               text = "Every station of yours shares one store, half again the size of their storage put "
                   .. "together: what is in one is in all.",
               credits = 400000, minutes = 30, systems = 4,
-              items = { { "Quantum Core Lattice", 4 }, { "Superconductor Coil", 30 }, { "Carbon-Titanium Alloy", 40 } } },
+              items = { { "Cathedral Lattice", 4 }, { "Superconductor Coil", 30 }, { "Carbon-Titanium Alloy", 40 } } },
             -- The Black Flag's (seized dens serve as hubs too)
             { id = "pirate_tribute", category = "Black Flag", path = "pirate", name = "Tribute Collectors",
               text = "Tribute from your systems up 25%, and your raiders' hauls 30% richer.",
@@ -2158,7 +2168,7 @@ Config.game = {
               add = { fenceRate = 0.08, contrabandSell = 0.1 } },
         },
         -- Reverse-engineering a captured realm's or clan's fitting into its
-        -- Mk II pattern (res/data/modules.toml `pattern`): the fitting is
+        -- Anointed pattern (res/data/modules.toml `pattern`): the fitting is
         -- used up, plus these per rank of it
         patterns = { creditsPerRank = 25000, minutesPerRank = 4 },
         -- A scanner array posted in a held system, and what it does there
@@ -2277,13 +2287,12 @@ Config.game = {
 
     -- The ships that work for the player (Modules/Economy/Managers/
     -- PlayerForces.lua): combat drones, built (res/data/recipes.toml: the
-    -- Assault Drone recipe) and launched from an outpost's hangar, and
+    -- Warhound Drone recipe) and launched from an outpost's hangar, and
     -- mercenaries hired at an outpost. Each guards its home outpost or
     -- patrols all of the player's outposts in the system (the Forces tab).
     -- They fly as npc.roles.drone and npc.roles.hiredMercenary.
     forces = {
         maxPerBase        = 6,     -- ships/crew one station or outpost can be home to
-        maxPerOutpost     = 6,     -- legacy alias for maxPerBase
         guardRadius       = Units.km(55),   -- how far around its base a guard flies
         mend              = 0.01,  -- of its hull a warship out of the fight gets back each second near its base
         wageInterval      = 60,    -- seconds of game time between paydays
@@ -2291,7 +2300,7 @@ Config.game = {
         -- ambushed by pirates, by its work system's danger: the crew and its
         -- cargo are lost unless an escort beats them off (Security chief)
         ambush = { [0] = 0, [1] = 0.001, [2] = 0.0025, [3] = 0.005, [4] = 0.009 },
-        drone = { item = "Assault Drone", role = "drone", label = "Assault Drone" },
+        drone = { item = "Warhound Drone", role = "drone", label = "Warhound Drone" },
         mercenary = {
             role = "hiredMercenary",
             label = "Mercenary Escort",

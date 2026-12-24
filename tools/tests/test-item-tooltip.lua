@@ -409,7 +409,7 @@ end
 -- 1. Font-size parity: layout() and renderOverlay() both use SMALL_SIZE (12px)
 -- ============================================================================
 itemDescriptions["parity_item"] = {
-    name = "Pulse Lance Mk II",
+    name = "Pulse Lance, Anointed",
     group = "Energy Weaponry",
     badge = "MED TURRET",
     stats = {
@@ -529,7 +529,7 @@ check(extremeEmptyGroup ~= nil and extremeEmptyGroup.text == "",
 -- Tier tag: "T<n>" with no shape, drawn last on the card's corner; the old
 -- pill label is gone
 itemDescriptions["tier_tag"] = {
-    name = "Starbolt Turret Mk II",
+    name = "Starbolt Turret, Anointed",
     group = "Module",
     badge = "Small · Module",
     stats = {},
@@ -538,7 +538,7 @@ itemDescriptions["tier_tag"] = {
     origin = "Lab",
     style = {
         tier = 4,
-        label = "T4 MK II ★",
+        label = "T4 ANOINTED ★",
         color = DEFAULT_STYLE.color,
         bg = DEFAULT_STYLE.bg,
         border = DEFAULT_STYLE.border,
@@ -546,15 +546,15 @@ itemDescriptions["tier_tag"] = {
     },
 }
 renderTooltipFor("tier_tag")
-local tagEntry = drawnTexts[4]
+local tagEntry = drawnTexts[5]
 check(tagEntry ~= nil and tagEntry.text == "T4", "tier tag reads T4 with no shape")
 local pillDrawn = false
 for _, entry in ipairs(drawnTexts) do
-    if entry.text == "T4 MK II ★" then pillDrawn = true end
+    if entry.text == "T4 ANOINTED ★" then pillDrawn = true end
 end
 check(not pillDrawn, "tier pill label is no longer drawn")
-check(drawnTexts[1] ~= nil and drawnTexts[1].text == "Starbolt Turret Mk II",
-    "name fits beside the tier tag")
+check(drawnTexts[1] ~= nil and drawnTexts[1].text == "Starbolt Turret,"
+    and drawnTexts[2] ~= nil and drawnTexts[2].text == "Anointed", "a long name goes on two lines beside the tier tag")
 
 -- ============================================================================
 -- 3. Inline vs stacked stat transitions at 12px boundary

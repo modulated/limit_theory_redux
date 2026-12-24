@@ -3,6 +3,97 @@ local PlayerFaction = require("Modules.NPC.PlayerFaction")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Items = require("Shared.Registries.Items")
 local Copy = require("Shared.Copy")
+local StateMachine = require("Shared.Helpers.StateMachine")
+
+---@enum FleetLifecycleState
+local FleetState = {
+    Empty       = "empty",
+    Idle        = "idle",
+    HoldingGate = "holding_gate",
+    InTransit   = "in_transit",
+    Patrol      = "patrol",
+    Garrison    = "garrison",
+    Raid        = "raid",
+    Invade      = "invade",
+}
+
+---@type table<string, table<string, boolean>>
+local FLEET_TRANSITIONS = {
+    [FleetState.Empty] = {
+        [FleetState.Idle] = true,
+    },
+    [FleetState.Idle] = {
+        [FleetState.Empty]       = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.InTransit]   = true,
+        [FleetState.Patrol]      = true,
+        [FleetState.Garrison]    = true,
+        [FleetState.Raid]        = true,
+        [FleetState.Invade]      = true,
+    },
+    [FleetState.HoldingGate] = {
+        [FleetState.Empty]     = true,
+        [FleetState.Idle]      = true,
+        [FleetState.InTransit] = true,
+        [FleetState.Patrol]    = true,
+        [FleetState.Garrison]  = true,
+        [FleetState.Raid]      = true,
+        [FleetState.Invade]    = true,
+    },
+    [FleetState.InTransit] = {
+        [FleetState.Empty]       = true,
+        [FleetState.Idle]        = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.Patrol]      = true,
+        [FleetState.Garrison]    = true,
+        [FleetState.Raid]        = true,
+        [FleetState.Invade]      = true,
+    },
+    [FleetState.Patrol] = {
+        [FleetState.Empty]       = true,
+        [FleetState.Idle]        = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.InTransit]   = true,
+        [FleetState.Garrison]    = true,
+        [FleetState.Raid]        = true,
+        [FleetState.Invade]      = true,
+    },
+    [FleetState.Garrison] = {
+        [FleetState.Empty]       = true,
+        [FleetState.Idle]        = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.InTransit]   = true,
+        [FleetState.Patrol]      = true,
+        [FleetState.Raid]        = true,
+        [FleetState.Invade]      = true,
+    },
+    [FleetState.Raid] = {
+        [FleetState.Empty]       = true,
+        [FleetState.Idle]        = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.InTransit]   = true,
+        [FleetState.Patrol]      = true,
+        [FleetState.Garrison]    = true,
+        [FleetState.Invade]      = true,
+    },
+    [FleetState.Invade] = {
+        [FleetState.Empty]       = true,
+        [FleetState.Idle]        = true,
+        [FleetState.HoldingGate] = true,
+        [FleetState.InTransit]   = true,
+        [FleetState.Patrol]      = true,
+        [FleetState.Garrison]    = true,
+        [FleetState.Raid]        = true,
+    },
+}
+
+---@class (exact) FleetTransitionOpts
+---@field order string|nil destination order for transit states
+---@field targetSystemId integer|nil
+---@field route integer[]|nil
+---@field lastReport string|nil
+---@field why string|nil
+---@field syncTheaters boolean|nil
 
 --- 4X / RTS Fleet Command manager.
 ---
@@ -12,7 +103,7 @@ local Copy = require("Shared.Copy")
 --- jump-by-jump transit, offscreen fleet battles & conquest, and live 3D
 --- in-system warship presence when you fly into the same system.
 ---@class (exact) PlayerArmySave
----@field fleets ArmyFleet[]
+---@field fleets ArmyFleetSaved[]
 ---@field nextFleetId number
 ---@field nextShipId number
 ---@field selectedFleetId integer|nil
@@ -28,6 +119,8 @@ local Copy = require("Shared.Copy")
 ---@field upkeepTimer number
 ---@field patrolBudget number
 ---@field raidCooldowns table<integer, number>
+---@field State { Empty: FleetLifecycleState, Idle: FleetLifecycleState, HoldingGate: FleetLifecycleState, InTransit: FleetLifecycleState, Patrol: FleetLifecycleState, Garrison: FleetLifecycleState, Raid: FleetLifecycleState, Invade: FleetLifecycleState }
+---@field Transitions table<string, table<string, boolean>>
 ---@field MAX_FLEETS integer
 ---@field MAX_SHIPS_PER_FLEET integer
 ---@field JUMP_TIME number
@@ -37,6 +130,8 @@ local Copy = require("Shared.Copy")
 ---@field DESERTION_STREAK integer
 ---@field SQUADRON_ORDER string[]
 ---@field SQUADRONS table<string, { key: string, name: string, desc: string, cost: number, upkeep: number, power: number, maxHp: number, archetype: string, sizeClass: string }>
+---@field isInTransit fun(fleet: ArmyFleet|nil): boolean
+---@field isStationed fun(fleet: ArmyFleet|nil): boolean
 ---@field fleetReadiness fun(fleet: ArmyFleet|nil): number
 ---@field readinessScale fun(fleet: ArmyFleet|nil): number
 ---@field fleetPower fun(fleet: ArmyFleet|nil): number
@@ -53,6 +148,8 @@ local PlayerArmy = {
     patrolBudget = 0,
     ---@type table<integer, number>
     raidCooldowns = {},
+    State = FleetState,
+    Transitions = FLEET_TRANSITIONS,
 }
 
 ---@class (exact) PlayerArmyConfig
@@ -146,7 +243,7 @@ end
 ---@field sizeClass string
 ---@field commissioned boolean|nil
 
----@class (exact) ArmyFleet
+---@class (exact) ArmyFleetSaved
 ---@field id integer
 ---@field name string
 ---@field systemId integer
@@ -160,6 +257,9 @@ end
 ---@field readiness number|nil 0..1 supply readiness (defaults to 1.0)
 ---@field unpaidStreak integer|nil consecutive unpaid upkeep cycles
 ---@field owedUpkeep number|nil fractional/unpaid upkeep ledger credits
+
+---@class (exact) ArmyFleet : ArmyFleetSaved
+---@field lifecycle StateMachine
 
 PlayerArmy.MAX_FLEETS = 6
 PlayerArmy.MAX_SHIPS_PER_FLEET = 12
@@ -237,6 +337,210 @@ local HULL_ARCHETYPE = {
 
 local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th" }
 
+---@param order string|nil
+---@return string
+local function normalizeOrder(order)
+    if order == "garrison" or order == "patrol" or order == "raid" or order == "invade" then
+        return order
+    end
+    return "idle"
+end
+
+---@param state string
+---@return boolean
+local function isCampaignState(state)
+    return state == FleetState.Garrison or state == FleetState.Raid or state == FleetState.Invade
+end
+
+---@param state string
+---@return boolean
+local function isTransitState(state)
+    return state == FleetState.InTransit or state == FleetState.HoldingGate
+end
+
+---@param order string|nil
+---@return FleetLifecycleState
+local function orderToState(order)
+    if order == "patrol" then return FleetState.Patrol end
+    if order == "garrison" then return FleetState.Garrison end
+    if order == "raid" then return FleetState.Raid end
+    if order == "invade" then return FleetState.Invade end
+    return FleetState.Idle
+end
+
+---@param fleet ArmyFleet
+---@return FleetLifecycleState
+local function deriveFleetState(fleet)
+    if not fleet.ships or #fleet.ships == 0 then
+        return FleetState.Empty
+    end
+    if fleet.route and #fleet.route > 0 then
+        return FleetState.InTransit
+    end
+    return orderToState(fleet.order)
+end
+
+--- Build a validated lifecycle StateMachine for `fleet` and keep the legacy
+--- `fleet.order` mirror field synchronized on every transition.
+---@param fleetId integer
+---@param getFleet fun(): ArmyFleet|nil
+---@param initial FleetLifecycleState
+---@return StateMachine
+local function makeLifecycle(fleetId, getFleet, initial)
+    return StateMachine.new("ArmyFleet:" .. tostring(fleetId), initial, FLEET_TRANSITIONS, function(_from, to)
+        local fleet = getFleet()
+        if not fleet then return end
+        if to == FleetState.Empty or to == FleetState.Idle then
+            fleet.order = "idle"
+        elseif to == FleetState.Patrol or to == FleetState.Garrison
+            or to == FleetState.Raid or to == FleetState.Invade then
+            fleet.order = to
+        end
+    end)
+end
+
+---@param fleet ArmyFleet
+---@return StateMachine
+local function ensureLifecycle(fleet)
+    if not fleet.lifecycle then
+        fleet.lifecycle = makeLifecycle(fleet.id, function() return fleet end, deriveFleetState(fleet))
+    end
+    return fleet.lifecycle
+end
+
+--- Reconcile `fleet.lifecycle` if external test fixtures mutated raw fleet
+--- fields (`ships`, `route`, or `order`) directly.
+---@param fleet ArmyFleet
+---@return StateMachine
+local function reconcileFleetLifecycle(fleet)
+    local fsm = ensureLifecycle(fleet)
+    local cur = fsm:get()
+    local hasShips = fleet.ships ~= nil and #fleet.ships > 0
+    if not hasShips then
+        if cur ~= FleetState.Empty then
+            fsm:reset(FleetState.Empty)
+            fleet.order = "idle"
+            fleet.route = nil
+            fleet.legProgress = 0
+            fleet.actionTimer = 0
+        end
+        return fsm
+    end
+    local hasRoute = fleet.route ~= nil and #fleet.route > 0
+    if cur == FleetState.Empty then
+        fsm:reset(deriveFleetState(fleet))
+    elseif hasRoute and not isTransitState(cur) then
+        fsm:reset(FleetState.InTransit)
+    elseif not hasRoute and isTransitState(cur) then
+        fsm:reset(deriveFleetState(fleet))
+    elseif not hasRoute and not isTransitState(cur) then
+        local ord = normalizeOrder(fleet.order)
+        if ord ~= cur then
+            fsm:reset(deriveFleetState(fleet))
+        end
+    end
+    return fsm
+end
+
+--- Validated transition API for `ArmyFleet` lifecycle state.
+--- Keeps `fleet.order` mirrored, resets stale transit/action timers on phase
+--- changes, and synchronizes `SovereignCampaign` theaters when campaign state
+--- changes.
+---@param fleet ArmyFleet|nil
+---@param toState FleetLifecycleState|string
+---@param opts FleetTransitionOpts|nil
+---@return boolean moved
+function PlayerArmy:transitionFleet(fleet, toState, opts)
+    if not fleet then return false end
+    local fsm = ensureLifecycle(fleet)
+    local from = fsm:get()
+    local why = opts and opts.why or nil
+    if not fsm:to(toState, why) then
+        return false
+    end
+
+    if toState == FleetState.Empty or toState == FleetState.Idle then
+        fleet.order = "idle"
+        fleet.targetSystemId = nil
+        fleet.route = nil
+        fleet.legProgress = 0
+        fleet.actionTimer = 0
+    elseif toState == FleetState.Patrol or toState == FleetState.Garrison
+        or toState == FleetState.Raid or toState == FleetState.Invade then
+        fleet.order = toState
+        fleet.route = nil
+        fleet.legProgress = 0
+        fleet.actionTimer = 0
+        if opts and opts.targetSystemId ~= nil then
+            fleet.targetSystemId = opts.targetSystemId
+        elseif fleet.targetSystemId == nil then
+            fleet.targetSystemId = fleet.systemId
+        end
+    elseif toState == FleetState.InTransit then
+        if opts and opts.order ~= nil then
+            fleet.order = normalizeOrder(opts.order)
+        end
+        if opts and opts.targetSystemId ~= nil then
+            fleet.targetSystemId = opts.targetSystemId
+        end
+        if opts and opts.route ~= nil then
+            fleet.route = opts.route
+            fleet.legProgress = 0
+            fleet.actionTimer = 0
+        elseif not isTransitState(from) then
+            fleet.legProgress = 0
+            fleet.actionTimer = 0
+        end
+    elseif toState == FleetState.HoldingGate then
+        if opts and opts.order ~= nil then
+            fleet.order = normalizeOrder(opts.order)
+        end
+        if opts and opts.targetSystemId ~= nil then
+            fleet.targetSystemId = opts.targetSystemId
+        end
+        if opts and opts.route ~= nil then
+            fleet.route = opts.route
+            fleet.actionTimer = 0
+        elseif not isTransitState(from) then
+            fleet.actionTimer = 0
+        end
+        fleet.legProgress = 0
+    end
+
+    if opts and opts.lastReport ~= nil then
+        fleet.lastReport = opts.lastReport
+    end
+
+    local shouldSync = (opts and opts.syncTheaters == true)
+        or (from ~= toState and (isCampaignState(from) or isCampaignState(toState)))
+    if shouldSync then
+        require("Modules.NPC.SovereignCampaign"):syncTheaters()
+    end
+    return true
+end
+
+--- Whether a fleet is currently in jump-gate transit (moving or holding at a gate).
+---@param fleet ArmyFleet|nil
+---@return boolean
+function PlayerArmy.isInTransit(fleet)
+    if not fleet then return false end
+    if fleet.lifecycle then
+        local st = fleet.lifecycle:get()
+        if st == FleetState.InTransit or st == FleetState.HoldingGate then
+            return true
+        end
+    end
+    return fleet.route ~= nil and #fleet.route > 0
+end
+
+--- Whether a fleet has at least one ship and is stationed (not in transit).
+---@param fleet ArmyFleet|nil
+---@return boolean
+function PlayerArmy.isStationed(fleet)
+    if not fleet or not fleet.ships or #fleet.ships == 0 then return false end
+    return not PlayerArmy.isInTransit(fleet)
+end
+
 function PlayerArmy:reset()
     self.fleets = {}
     self.nextFleetId = 1
@@ -278,7 +582,9 @@ function PlayerArmy:createFleet(name, systemId)
     local ord = ORDINALS[((id - 1) % #ORDINALS) + 1]
     local fleetName = (name and #name > 0) and name or (ord .. " Strike Fleet")
     ---@type ArmyFleet
-    local fleet = {
+    local fleet
+    local lifecycle = makeLifecycle(id, function() return fleet end, FleetState.Empty)
+    fleet = {
         id = id,
         name = fleetName,
         systemId = systemId or 1,
@@ -292,6 +598,7 @@ function PlayerArmy:createFleet(name, systemId)
         readiness = 1.0,
         unpaidStreak = 0,
         owedUpkeep = 0,
+        lifecycle = lifecycle,
     }
     self.fleets[#self.fleets + 1] = fleet
     self.selectedFleetId = id
@@ -303,9 +610,13 @@ end
 function PlayerArmy:disbandFleet(fleetId)
     for i, f in ipairs(self.fleets) do
         if f.id == fleetId then
+            local wasCampaign = isCampaignState(ensureLifecycle(f):get())
             table.remove(self.fleets, i)
             if self.selectedFleetId == fleetId then
                 self.selectedFleetId = self.fleets[1] and self.fleets[1].id or nil
+            end
+            if wasCampaign then
+                require("Modules.NPC.SovereignCampaign"):syncTheaters()
             end
             return true
         end
@@ -387,7 +698,7 @@ end
 function PlayerArmy:repairFleet(fleetId)
     local fleet = self:getFleet(fleetId)
     if not fleet then return false, "fleet not found" end
-    if fleet.route and #fleet.route > 0 then return false, "fleet is in transit" end
+    if self.isInTransit(fleet) then return false, "fleet is in transit" end
     local cost = self.repairCost(fleet)
     if cost <= 0 then return false, "fleet is already at full hull" end
     if not PlayerWallet:remove(cost, "Fleet repairs (" .. fleet.name .. ")") then
@@ -421,7 +732,7 @@ function PlayerArmy:recruitSquadron(fleetId, classKey, systemId)
         if not created then return false, err end
         fleet = created
     end
-    if fleet.route and #fleet.route > 0 then
+    if self.isInTransit(fleet) then
         return false, "fleet is in transit — wait for arrival or create a new fleet"
     end
     if #fleet.ships >= self.MAX_SHIPS_PER_FLEET then
@@ -445,6 +756,9 @@ function PlayerArmy:recruitSquadron(fleetId, classKey, systemId)
         sizeClass = spec.sizeClass,
         commissioned = false,
     }
+    if ensureLifecycle(fleet):is(FleetState.Empty) then
+        self:transitionFleet(fleet, FleetState.Idle, { why = "squadron recruited" })
+    end
     return true, nil
 end
 
@@ -463,7 +777,7 @@ function PlayerArmy:commissionHull(fleetId, hull, hangar, systemId)
         if not created then return false, err end
         fleet = created
     end
-    if fleet.route and #fleet.route > 0 then
+    if self.isInTransit(fleet) then
         return false, "fleet is in transit"
     end
     if #fleet.ships >= self.MAX_SHIPS_PER_FLEET then
@@ -495,6 +809,9 @@ function PlayerArmy:commissionHull(fleetId, hull, hangar, systemId)
         sizeClass = st.sizeClass,
         commissioned = true,
     }
+    if ensureLifecycle(fleet):is(FleetState.Empty) then
+        self:transitionFleet(fleet, FleetState.Idle, { why = "hull commissioned" })
+    end
     return true, nil
 end
 
@@ -534,13 +851,15 @@ function PlayerArmy:dispatch(fleetId, targetSystemId, order, galaxy)
     end
 
     if fleet.systemId == targetSystemId then
-        fleet.order = order
-        fleet.targetSystemId = targetSystemId
-        fleet.route = nil
-        fleet.legProgress = 0
-        fleet.actionTimer = 0
-        fleet.lastReport = "Order set: " .. order:upper()
-        require("Modules.NPC.SovereignCampaign"):syncTheaters()
+        local targetState = normalizeOrder(order)
+        if not self:transitionFleet(fleet, targetState, {
+            targetSystemId = targetSystemId,
+            lastReport = "Order set: " .. order:upper(),
+            why = "dispatch in-system",
+            syncTheaters = true,
+        }) then
+            return false, "cannot transition fleet to " .. tostring(order)
+        end
         return true, nil
     end
 
@@ -550,14 +869,17 @@ function PlayerArmy:dispatch(fleetId, targetSystemId, order, galaxy)
     if not route or #route == 0 then
         return false, "no gate route to target system"
     end
-    fleet.order = order
-    fleet.targetSystemId = targetSystemId
-    fleet.route = route
-    fleet.legProgress = 0
-    fleet.actionTimer = 0
     local destName = galaxy.systems[targetSystemId] and galaxy.systems[targetSystemId].name or ("System " .. targetSystemId)
-    fleet.lastReport = string.format("En route to %s (%d jump%s)", destName, #route, #route == 1 and "" or "s")
-    require("Modules.NPC.SovereignCampaign"):syncTheaters()
+    if not self:transitionFleet(fleet, FleetState.InTransit, {
+        order = order,
+        targetSystemId = targetSystemId,
+        route = route,
+        lastReport = string.format("En route to %s (%d jump%s)", destName, #route, #route == 1 and "" or "s"),
+        why = "dispatch transit",
+        syncTheaters = true,
+    }) then
+        return false, "cannot transition fleet to transit"
+    end
     return true, nil
 end
 
@@ -589,7 +911,7 @@ function PlayerArmy:fleetsInSystem(systemId)
     ---@type ArmyFleet[]
     local out = {}
     for _, f in ipairs(self.fleets) do
-        if f.systemId == systemId and (not f.route or #f.route == 0) and #f.ships > 0 then
+        if f.systemId == systemId and self.isStationed(f) then
             out[#out + 1] = f
         end
     end
@@ -644,7 +966,9 @@ local function resolveFleetOrder(fleet, game)
     local sysName = sys and sys.name or ("System " .. sysId)
     local power = PlayerArmy.fleetPower(fleet)
     if power <= 0 then
-        fleet.order = "idle"
+        PlayerArmy:transitionFleet(fleet, #fleet.ships == 0 and FleetState.Empty or FleetState.Idle, {
+            why = "zero combat power",
+        })
         return
     end
 
@@ -698,15 +1022,18 @@ local function resolveFleetOrder(fleet, game)
         fleet.lastReport = string.format("Patrolling %s (+%s%s)", sysName, PlayerWallet.format(bounty), lostTxt)
         if #fleet.ships == 0 then
             game:alert("FLEET LOST", string.format("%s was wiped out in %s.", fleet.name, sysName), { 1.0, 0.30, 0.28 })
-            fleet.order = "idle"
+            PlayerArmy:transitionFleet(fleet, FleetState.Empty, { why = "wiped out on patrol" })
         end
         return
     end
 
     if isYours then
         -- Already conquered! Switch to Garrison automatically
-        fleet.order = "garrison"
-        fleet.lastReport = "Holding " .. sysName
+        PlayerArmy:transitionFleet(fleet, FleetState.Garrison, {
+            targetSystemId = sysId,
+            lastReport = "Holding " .. sysName,
+            why = "system already owned",
+        })
         return
     end
 
@@ -766,8 +1093,10 @@ local function resolveFleetOrder(fleet, game)
         end
     elseif fleet.order == "invade" then
         if owner and owner.capital == sysId then
-            fleet.order = "idle"
-            fleet.lastReport = "Cannot invade " .. sysName .. ": a capital is never given up"
+            PlayerArmy:transitionFleet(fleet, FleetState.Idle, {
+                lastReport = "Cannot invade " .. sysName .. ": a capital is never given up",
+                why = "capital guard",
+            })
             return
         end
         local ratio = power / math.max(50, enemyPower)
@@ -800,18 +1129,26 @@ local function resolveFleetOrder(fleet, game)
                             Polities:addExhaustion(owner.id, 0.12)
                             Polities:addExhaustion(Polities.PLAYER, 0.04)
                         end
-                        fleet.order = "garrison"
-                        fleet.lastReport = string.format("CAPTURED %s (%d lost)", sysName, lost)
+                        PlayerArmy:transitionFleet(fleet, FleetState.Garrison, {
+                            targetSystemId = sysId,
+                            lastReport = string.format("CAPTURED %s (%d lost)", sysName, lost),
+                            why = "system captured",
+                        })
                         campaign:recordOffscreenTick(sysId, fleet, drain, lost, true)
                         game:alert("SYSTEM TAKEN", string.format("%s has taken %s for %s.",
                             fleet.name, sysName, PlayerFaction.name), PlayerFaction:color())
                     else
-                        fleet.order = "idle"
-                        fleet.lastReport = "Cannot capture " .. sysName .. ": a capital is never given up"
+                        PlayerArmy:transitionFleet(fleet, FleetState.Idle, {
+                            lastReport = "Cannot capture " .. sysName .. ": a capital is never given up",
+                            why = "capital claim refused",
+                        })
                     end
                 else
-                    fleet.order = "patrol"
-                    fleet.lastReport = string.format("Broke %s garrison (found faction to claim)", sysName)
+                    PlayerArmy:transitionFleet(fleet, FleetState.Patrol, {
+                        targetSystemId = sysId,
+                        lastReport = string.format("Broke %s garrison (found faction to claim)", sysName),
+                        why = "garrison broken without faction",
+                    })
                     campaign:recordOffscreenTick(sysId, fleet, drain, lost, false)
                     game:alert("GARRISON BROKEN", string.format("%s broke the garrison of %s. Found a faction to claim it.",
                         fleet.name, sysName), { 1.0, 0.84, 0.30 })
@@ -844,15 +1181,17 @@ local function resolveFleetOrder(fleet, game)
             game:notify(string.format("%s is taking heavy fire in %s: the garrison there is too strong for it.",
                 fleet.name, sysName), { 1.0, 0.38, 0.30 })
             if PlayerArmy.fleetHealthPct(fleet) < (cfg.invadeRetreatHealthPct or DEFAULT_ARMY_CFG.invadeRetreatHealthPct) then
-                fleet.order = "idle"
-                fleet.lastReport = "Retreated to hold position (" .. sysName .. ")"
+                PlayerArmy:transitionFleet(fleet, FleetState.Idle, {
+                    lastReport = "Retreated to hold position (" .. sysName .. ")",
+                    why = "invade retreat",
+                })
             end
         end
     end
 
     if #fleet.ships == 0 then
         game:alert("FLEET LOST", string.format("%s was wiped out in %s.", fleet.name, sysName), { 1.0, 0.30, 0.28 })
-        fleet.order = "idle"
+        PlayerArmy:transitionFleet(fleet, FleetState.Empty, { why = "wiped out in combat" })
     end
 end
 
@@ -897,9 +1236,10 @@ function PlayerArmy:settleFleetUpkeep(game, mins)
                     end
                     -- Halt active offensive operations if readiness collapses
                     if fleet.readiness < 0.25 and (fleet.order == "raid" or fleet.order == "invade") then
-                        fleet.order = "idle"
-                        fleet.route = nil
-                        fleet.lastReport = "Offensive halted: upkeep unpaid"
+                        self:transitionFleet(fleet, FleetState.Idle, {
+                            lastReport = "Offensive halted: upkeep unpaid",
+                            why = "upkeep readiness collapse",
+                        })
                     end
                     -- Staged desertion on sustained default
                     if fleet.unpaidStreak >= self.DESERTION_STREAK then
@@ -916,11 +1256,12 @@ function PlayerArmy:settleFleetUpkeep(game, mins)
                             end
                         end
                         if #fleet.ships == 0 then
-                            fleet.order = "idle"
-                            fleet.route = nil
                             fleet.owedUpkeep = 0
                             fleet.unpaidStreak = 0
-                            fleet.lastReport = "Disbanded: all crews deserted"
+                            self:transitionFleet(fleet, FleetState.Empty, {
+                                lastReport = "Disbanded: all crews deserted",
+                                why = "full desertion",
+                            })
                         end
                     end
                 end
@@ -953,6 +1294,44 @@ local function gateRefuses(fleet)
     local next = fleet.route and fleet.route[1]
     return next ~= nil and require("Modules.Navigation.Managers.Gatefire").toll(fleet.systemId, next,
         hasCapital(fleet) and "C" or "L") == nil
+end
+
+--- Advance one jump-transit leg for a fleet in `in_transit`.
+---@param self PlayerArmy
+---@param fleet ArmyFleet
+---@param galaxy Galaxy|nil
+---@param game Meridian
+---@param dt number
+local function advanceTransitLeg(self, fleet, galaxy, game, dt)
+    fleet.legProgress = (fleet.legProgress or 0) + dt / self.JUMP_TIME
+    if fleet.legProgress < 1.0 then return end
+
+    -- (each leg starts at a gate, which may hold the fleet)
+    fleet.legProgress = 0
+    local nextSys = fleet.route and table.remove(fleet.route, 1) or nil
+    if nextSys then
+        require("Modules.Navigation.Managers.Gatefire").passage(fleet.systemId, nextSys,
+            hasCapital(fleet) and "C" or "L")
+        fleet.systemId = nextSys
+    end
+    if not fleet.route or #fleet.route == 0 then
+        local arrivalState = normalizeOrder(fleet.order)
+        local sName = galaxy and galaxy.systems[fleet.systemId] and galaxy.systems[fleet.systemId].name
+            or ("System " .. tostring(fleet.systemId))
+        local orderLabel = Copy.fleetOrderLabel(arrivalState)
+        self:transitionFleet(fleet, arrivalState, {
+            targetSystemId = fleet.systemId,
+            lastReport = string.format("Arrived in %s (%s)", sName, orderLabel),
+            why = "arrived at destination",
+            syncTheaters = true,
+        })
+        game:logMessage(string.format("%s has arrived in %s and is carrying out its orders (%s).",
+            fleet.name, sName, orderLabel), { 0.35, 0.88, 0.82 })
+        -- If fleet arrived in the player's current system, sync live 3D ships
+        if fleet.systemId == game.currentSystemId and game.syncArmyShips then
+            game:syncArmyShips()
+        end
+    end
 end
 
 --- Per-frame tick: jump transit, offscreen fleet combat/conquest, and per-fleet upkeep.
@@ -995,53 +1374,39 @@ function PlayerArmy:update(game, dt)
     local campaign = require("Modules.NPC.SovereignCampaign")
 
     for _, fleet in ipairs(self.fleets) do
-        if #fleet.ships > 0 then
-            if fleet.route and #fleet.route > 0 and (fleet.legProgress or 0) <= 0 and gateRefuses(fleet) then
+        local state = reconcileFleetLifecycle(fleet):get()
+        if state == FleetState.HoldingGate then
+            if gateRefuses(fleet) then
                 -- It waits for the gate to be fed, or lit
                 fleet.lastReport = hasCapital(fleet) and "Holding: the gate is too low on gatefire for capital ships"
                     or "Holding: the gate is dark"
-            elseif fleet.route and #fleet.route > 0 then
-                -- Jump-by-jump transit across the galaxy
-                fleet.legProgress = (fleet.legProgress or 0) + dt / self.JUMP_TIME
-                if fleet.legProgress >= 1.0 then
-                    -- (each leg starts at a gate, which may hold the fleet)
-                    fleet.legProgress = 0
-                    local nextSys = table.remove(fleet.route, 1)
-                    if nextSys then
-                        require("Modules.Navigation.Managers.Gatefire").passage(fleet.systemId, nextSys,
-                            hasCapital(fleet) and "C" or "L")
-                        fleet.systemId = nextSys
-                    end
-                    if #fleet.route == 0 then
-                        fleet.route = nil
-                        fleet.legProgress = 0
-                        fleet.actionTimer = 0
-                        local sName = galaxy and galaxy.systems[fleet.systemId] and galaxy.systems[fleet.systemId].name
-                            or ("System " .. tostring(fleet.systemId))
-                        local orderLabel = Copy.fleetOrderLabel(fleet.order)
-                        fleet.lastReport = string.format("Arrived in %s (%s)", sName, orderLabel)
-                        game:logMessage(string.format("%s has arrived in %s and is carrying out its orders (%s).",
-                            fleet.name, sName, orderLabel), { 0.35, 0.88, 0.82 })
-                        campaign:syncTheaters()
-                        -- If fleet arrived in the player's current system, sync live 3D ships
-                        if fleet.systemId == game.currentSystemId and game.syncArmyShips then
-                            game:syncArmyShips()
-                        end
-                    end
-                end
-            elseif fleet.order ~= "idle" then
-                local isCampaignOrder = (fleet.order == "invade" or fleet.order == "raid" or fleet.order == "garrison")
-                local liveTheater = isCampaignOrder and campaign:isLiveTheater(fleet.systemId, game)
-                if not liveTheater then
-                    local interval = (fleet.order == "invade") and (cfg.invadeInterval or DEFAULT_ARMY_CFG.invadeInterval)
-                        or (fleet.order == "raid" and (cfg.raidInterval or DEFAULT_ARMY_CFG.raidInterval)
-                        or (fleet.order == "garrison" and (cfg.garrisonInterval or DEFAULT_ARMY_CFG.garrisonInterval)
-                        or patrolInterval))
-                    fleet.actionTimer = (fleet.actionTimer or 0) + dt
-                    if fleet.actionTimer >= interval then
-                        fleet.actionTimer = fleet.actionTimer - interval
-                        resolveFleetOrder(fleet, game)
-                    end
+            elseif self:transitionFleet(fleet, FleetState.InTransit, { why = "gate cleared" }) then
+                advanceTransitLeg(self, fleet, galaxy, game, dt)
+            end
+        elseif state == FleetState.InTransit then
+            if (fleet.legProgress or 0) <= 0 and gateRefuses(fleet) then
+                -- It waits for the gate to be fed, or lit
+                self:transitionFleet(fleet, FleetState.HoldingGate, {
+                    lastReport = hasCapital(fleet) and "Holding: the gate is too low on gatefire for capital ships"
+                        or "Holding: the gate is dark",
+                    why = "gate refused",
+                })
+            else
+                advanceTransitLeg(self, fleet, galaxy, game, dt)
+            end
+        elseif state == FleetState.Patrol or state == FleetState.Garrison
+            or state == FleetState.Raid or state == FleetState.Invade then
+            local isCampaignOrder = isCampaignState(state)
+            local liveTheater = isCampaignOrder and campaign:isLiveTheater(fleet.systemId, game)
+            if not liveTheater then
+                local interval = (state == FleetState.Invade) and (cfg.invadeInterval or DEFAULT_ARMY_CFG.invadeInterval)
+                    or (state == FleetState.Raid and (cfg.raidInterval or DEFAULT_ARMY_CFG.raidInterval)
+                    or (state == FleetState.Garrison and (cfg.garrisonInterval or DEFAULT_ARMY_CFG.garrisonInterval)
+                    or patrolInterval))
+                fleet.actionTimer = (fleet.actionTimer or 0) + dt
+                if fleet.actionTimer >= interval then
+                    fleet.actionTimer = fleet.actionTimer - interval
+                    resolveFleetOrder(fleet, game)
                 end
             end
         end
@@ -1066,7 +1431,7 @@ function PlayerArmy:snapshot()
             routeCopy = {}
             for i, id in ipairs(f.route) do routeCopy[i] = id end
         end
-        fleets[#fleets + 1] = { ---@type ArmyFleet
+        fleets[#fleets + 1] = { ---@type ArmyFleetSaved
             id = f.id, name = f.name, systemId = f.systemId, order = f.order,
             targetSystemId = f.targetSystemId, route = routeCopy,
             legProgress = f.legProgress or 0, ships = ships,
@@ -1114,21 +1479,63 @@ function PlayerArmy:restore(data)
     for _, f in ipairs(data.fleets or {}) do
         if type(f) == "table" and f.id then
             local ready = (type(f.readiness) == "number") and math.max(0.0, math.min(1.0, f.readiness)) or 1.0
-            self.fleets[#self.fleets + 1] = {
+            local ships = (type(f.ships) == "table") and f.ships or {}
+            local sysId = f.systemId or 1
+            local order = normalizeOrder(f.order)
+            ---@type integer[]|nil
+            local route = nil
+            if type(f.route) == "table" and #f.route > 0 then
+                route = {}
+                for i, id in ipairs(f.route) do route[i] = id end
+            end
+            local legProgress = math.max(0, math.min(1, tonumber(f.legProgress) or 0))
+            local actionTimer = math.max(0, tonumber(f.actionTimer) or 0)
+            local targetSystemId = f.targetSystemId
+            ---@type FleetLifecycleState
+            local restoredState
+            if #ships == 0 then
+                order = "idle"
+                targetSystemId = nil
+                route = nil
+                legProgress = 0
+                actionTimer = 0
+                restoredState = FleetState.Empty
+            elseif route ~= nil then
+                actionTimer = 0
+                targetSystemId = targetSystemId or route[#route]
+                restoredState = FleetState.InTransit
+            else
+                legProgress = 0
+                if order == "idle" then
+                    targetSystemId = nil
+                    actionTimer = 0
+                    restoredState = FleetState.Idle
+                else
+                    targetSystemId = targetSystemId or sysId
+                    restoredState = orderToState(order)
+                end
+            end
+            ---@type ArmyFleet
+            local fleet
+            local lifecycle = makeLifecycle(f.id, function() return fleet end, FleetState.Empty)
+            lifecycle:reset(restoredState)
+            fleet = {
                 id = f.id,
                 name = f.name or ("Fleet " .. tostring(f.id)),
-                systemId = f.systemId or 1,
-                order = f.order or "idle",
-                targetSystemId = f.targetSystemId,
-                route = f.route,
-                legProgress = tonumber(f.legProgress) or 0,
-                ships = f.ships or {},
-                actionTimer = tonumber(f.actionTimer) or 0,
+                systemId = sysId,
+                order = order,
+                targetSystemId = targetSystemId,
+                route = route,
+                legProgress = legProgress,
+                ships = ships,
+                actionTimer = actionTimer,
                 lastReport = f.lastReport,
                 readiness = ready,
-                unpaidStreak = math.floor(tonumber(f.unpaidStreak) or 0),
-                owedUpkeep = tonumber(f.owedUpkeep) or 0,
+                unpaidStreak = math.max(0, math.floor(tonumber(f.unpaidStreak) or 0)),
+                owedUpkeep = math.max(0, tonumber(f.owedUpkeep) or 0),
+                lifecycle = lifecycle,
             }
+            self.fleets[#self.fleets + 1] = fleet
         end
     end
 end

@@ -2,8 +2,33 @@ local Polities = require("Modules.NPC.Polities")
 local Factions = require("Modules.NPC.Factions")
 local Actions = require("Modules.NPC.Actions")
 local Copy = require("Shared.Copy")
+local StateMachine = require("Shared.Helpers.StateMachine")
 
----@alias CampaignMode "siege"|"invade"|"raid"|"garrison"
+---@alias SiegeState "idle"|"pending"|"active"
+---@alias CampaignMode "garrison"|"raid"|"invade"|"pending_siege"|"active_siege"
+
+---@type table<string, table<string, boolean>>
+local SIEGE_TRANSITIONS = {
+    idle = { pending = true, active = true },
+    pending = { active = true, idle = true },
+    active = { idle = true },
+}
+
+---@type table<string, table<string, boolean>>
+local THEATER_TRANSITIONS = {
+    garrison = { raid = true, invade = true, pending_siege = true },
+    raid = { garrison = true, invade = true, pending_siege = true },
+    invade = { garrison = true, raid = true, pending_siege = true },
+    pending_siege = { active_siege = true, invade = true, raid = true, garrison = true },
+    active_siege = { invade = true, raid = true, garrison = true },
+}
+
+---@class (exact) SiegeData
+---@field systemId integer|nil
+---@field ownerId string|nil
+---@field ownerName string|nil
+---@field records NpcRecord[]
+---@field total integer
 
 ---@class (exact) CampaignTheaterSaved
 ---@field systemId integer
@@ -17,11 +42,12 @@ local Copy = require("Shared.Copy")
 ---@field garrisonTimer number
 
 ---@class (exact) CampaignTheater: CampaignTheaterSaved
----@field activeSiege boolean
+---@field stateFsm StateMachine
 ---@field defenderRecords NpcRecord[]
 
 ---@class (exact) SovereignCampaignSave
 ---@field theaters table<integer, CampaignTheaterSaved>
+---@field pendingSiegeSystemId integer|nil
 
 ---@class (exact) DefenseWaveOptions
 ---@field isSiege boolean|nil
@@ -29,6 +55,36 @@ local Copy = require("Shared.Copy")
 ---@field flagship boolean|nil
 ---@field weakScale number|nil
 ---@field anchor { x: number, y: number, z: number }|nil
+
+---@return SiegeData
+local function makeEmptySiege()
+    return {
+        systemId = nil,
+        ownerId = nil,
+        ownerName = nil,
+        records = {},
+        total = 0,
+    }
+end
+
+---@param state string
+---@return CampaignMode|nil
+local function asCampaignMode(state)
+    if state == "garrison" or state == "raid" or state == "invade"
+        or state == "pending_siege" or state == "active_siege" then
+        return state
+    end
+    return nil
+end
+
+---@param state string
+---@return SiegeState
+local function asSiegeState(state)
+    if state == "pending" or state == "active" then
+        return state
+    end
+    return "idle"
+end
 
 --- Shared sovereign campaign coordinator unifying:
 ---   - Offscreen `PlayerArmy` orders (`raid`, `invade`, `garrison`)
@@ -41,6 +97,8 @@ local Copy = require("Shared.Copy")
 --- the player leaves.
 ---@class (exact) SovereignCampaign
 ---@field theaters table<integer, CampaignTheater>
+---@field siegeFsm StateMachine
+---@field siege SiegeData
 ---@field MAX_LIVE_DEFENDERS integer
 ---@field WAVE_INTERVAL number
 ---@field GARRISON_INTERVAL number
@@ -49,6 +107,8 @@ local Copy = require("Shared.Copy")
 local SovereignCampaign = {
     ---@type table<integer, CampaignTheater>
     theaters = {},
+    siegeFsm = StateMachine.new("SovereignSiege", "idle", SIEGE_TRANSITIONS),
+    siege = makeEmptySiege(),
     MAX_LIVE_DEFENDERS = 6,
     WAVE_INTERVAL = 24.0,
     GARRISON_INTERVAL = 42.0,
@@ -70,9 +130,18 @@ end
 ---@return CampaignTheater
 local function makeTheater(systemId, mode)
     local owner = Polities:ownerOf(systemId)
-    return {
+    ---@type CampaignTheater
+    local theater
+    local fsm = StateMachine.new("CampaignTheater:" .. tostring(systemId), mode, THEATER_TRANSITIONS, function(_from, to)
+        local nextMode = asCampaignMode(to)
+        if theater and nextMode then
+            theater.mode = nextMode
+        end
+    end)
+    theater = {
         systemId = systemId,
         mode = mode,
+        stateFsm = fsm,
         ownerId = (owner and owner.id) or "pirate",
         ownerName = (owner and owner.name) or "Local Defense",
         defendersKilled = 0,
@@ -80,15 +149,24 @@ local function makeTheater(systemId, mode)
         controlDrained = 0,
         waveTimer = 0,
         garrisonTimer = 0,
-        activeSiege = (mode == "siege"),
         defenderRecords = {},
     }
+    return theater
+end
+
+---@param theater CampaignTheater
+---@param to CampaignMode
+---@param why string|nil
+---@return boolean
+local function transitionTheater(theater, to, why)
+    return theater.stateFsm:to(to, why)
 end
 
 ---@param mode CampaignMode
 ---@return integer
 local function modePriority(mode)
-    if mode == "siege" then return 4 end
+    if mode == "active_siege" then return 5 end
+    if mode == "pending_siege" then return 4 end
     if mode == "invade" then return 3 end
     if mode == "raid" then return 2 end
     return 1
@@ -96,6 +174,48 @@ end
 
 function SovereignCampaign:reset()
     self.theaters = {}
+    self.siegeFsm:reset("idle")
+    self.siege = makeEmptySiege()
+end
+
+---@return SiegeState
+function SovereignCampaign:siegeState()
+    return asSiegeState(self.siegeFsm:get())
+end
+
+---@return integer|nil
+function SovereignCampaign:pendingSiegeSystemId()
+    if self.siegeFsm:is("pending") then
+        return self.siege.systemId
+    end
+    return nil
+end
+
+---@return integer|nil
+function SovereignCampaign:activeSiegeSystemId()
+    if self.siegeFsm:is("active") then
+        return self.siege.systemId
+    end
+    return nil
+end
+
+---@param systemId integer|nil
+---@return boolean
+function SovereignCampaign:isSiegePending(systemId)
+    if not self.siegeFsm:is("pending") then return false end
+    return systemId == nil or self.siege.systemId == systemId
+end
+
+---@param systemId integer|nil
+---@return boolean
+function SovereignCampaign:isSiegeActive(systemId)
+    if not self.siegeFsm:is("active") then return false end
+    return systemId == nil or self.siege.systemId == systemId
+end
+
+---@return boolean
+function SovereignCampaign:hasSiege()
+    return not self.siegeFsm:is("idle")
 end
 
 ---@param systemId integer
@@ -114,10 +234,7 @@ function SovereignCampaign:ensureTheater(systemId, mode)
         self.theaters[systemId] = t
     else
         if modePriority(mode) > modePriority(t.mode) then
-            t.mode = mode
-        end
-        if mode == "siege" then
-            t.activeSiege = true
+            transitionTheater(t, mode, "ensureTheater")
         end
         local owner = Polities:ownerOf(systemId)
         if owner and not owner.isPlayer then
@@ -128,33 +245,134 @@ function SovereignCampaign:ensureTheater(systemId, mode)
     return t
 end
 
---- Register a military siege's defender records in the shared theater.
+--- Arm a pending military siege for `systemId`. Rejects concurrent sieges.
+---@param systemId integer
+---@return boolean ok, string|nil reason
+function SovereignCampaign:scheduleSiege(systemId)
+    if self.siegeFsm:is("active") then
+        if self.siege.systemId == systemId then
+            return false, "siege already underway in this system"
+        end
+        return false, "another siege is already underway"
+    end
+    if self.siegeFsm:is("pending") then
+        if self.siege.systemId == systemId then
+            return false, "siege already armed for this system"
+        end
+        return false, "another siege is already armed"
+    end
+    if not self.siegeFsm:to("pending", "scheduled siege for system " .. tostring(systemId)) then
+        return false, "cannot schedule siege right now"
+    end
+    self.siege = makeEmptySiege()
+    self.siege.systemId = systemId
+    self:syncTheaters()
+    return true, nil
+end
+
+--- Register a military siege's defender records in the shared theater and
+--- transition the siege lifecycle to `"active"`.
 ---@param systemId integer
 ---@param ownerId string
 ---@param ownerName string
 ---@param records NpcRecord[]
----@return CampaignTheater
+---@return CampaignTheater|nil
 function SovereignCampaign:registerSiege(systemId, ownerId, ownerName, records)
-    local t = self:ensureTheater(systemId, "siege")
+    if self.siegeFsm:is("active") and self.siege.systemId ~= systemId then
+        return nil
+    end
+    if self.siegeFsm:is("pending") and self.siege.systemId ~= systemId then
+        return nil
+    end
+    if not self.siegeFsm:to("active", "siege fleet engaged in system " .. tostring(systemId)) then
+        return nil
+    end
+
+    ---@type NpcRecord[]
+    local copied = {}
+    for _, r in ipairs(records) do
+        copied[#copied + 1] = r
+    end
+    self.siege = {
+        systemId = systemId,
+        ownerId = ownerId,
+        ownerName = ownerName,
+        records = copied,
+        total = #copied,
+    }
+
+    local t = self:ensureTheater(systemId, "pending_siege")
+    transitionTheater(t, "active_siege", "siege registered")
     t.ownerId = ownerId
     t.ownerName = ownerName
-    t.activeSiege = true
-    t.mode = "siege"
     t.defenderRecords = {}
-    for _, r in ipairs(records) do
+    for _, r in ipairs(copied) do
         t.defenderRecords[#t.defenderRecords + 1] = r
     end
     return t
 end
 
---- Clear active siege state once a siege concludes or is abandoned.
----@param systemId integer
+--- Clear pending or active siege state once a siege concludes or is abandoned.
+---@param systemId integer|nil
 function SovereignCampaign:completeSiege(systemId)
-    local t = self.theaters[systemId]
-    if not t then return end
-    t.activeSiege = false
-    t.defenderRecords = {}
+    if not self.siegeFsm:is("idle") and (systemId == nil or self.siege.systemId == systemId) then
+        self.siegeFsm:to("idle", "siege completed")
+        self.siege = makeEmptySiege()
+    end
+    if systemId then
+        local t = self.theaters[systemId]
+        if t then
+            t.defenderRecords = {}
+        end
+    end
     self:syncTheaters()
+end
+
+--- Process a killed NPC against the active siege roster. When the final siege
+--- defender falls, transitions the siege back to `"idle"`.
+---@param record NpcRecord|nil
+---@return boolean handled, integer alive, integer|nil systemId, string|nil ownerId
+function SovereignCampaign:recordSiegeDefenderKill(record)
+    if not self.siegeFsm:is("active") or not record then
+        return false, 0, nil, nil
+    end
+    local sysId = self.siege.systemId
+    if not sysId or record.siegeSystemId ~= sysId then
+        return false, 0, nil, nil
+    end
+    local alive = 0
+    for _, r in ipairs(self.siege.records) do
+        if r ~= record and r.entity and r.entity:isValid() and not r.dead then
+            alive = alive + 1
+        end
+    end
+    local ownerId = self.siege.ownerId
+    if alive == 0 then
+        self:completeSiege(sysId)
+    end
+    return true, alive, sysId, ownerId
+end
+
+--- Advance pending/active siege lifecycle checks during `PlayerFaction:update`.
+--- Returns `launchSystemId` when a pending siege is ready to spawn in space, or
+--- clears an active siege if the player left the contested system.
+---@param game Meridian
+---@return integer|nil launchSystemId, integer|nil abandonedSystemId
+function SovereignCampaign:updateSiegeLifecycle(game)
+    if self.siegeFsm:is("pending") then
+        local pendingSys = self.siege.systemId
+        if pendingSys and game.currentSystemId == pendingSys
+            and not game.docked and not game.jump and not game.playerDead then
+            return pendingSys, nil
+        end
+    elseif self.siegeFsm:is("active") then
+        local activeSys = self.siege.systemId
+        if activeSys and game.currentSystemId ~= activeSys then
+            self:completeSiege(activeSys)
+            return nil, activeSys
+        end
+    end
+    return nil, nil
 end
 
 --- Prune dead/removed records from a theater's live defender list and return count alive.
@@ -172,25 +390,23 @@ function SovereignCampaign.pruneDefenders(theater)
     return #kept
 end
 
---- Synchronize active theaters from stationed `PlayerArmy` fleets and `PlayerFaction` sieges.
---- Removes orphaned theaters that no longer have any stationed fleet or active/pending siege.
+--- Synchronize active theaters from stationed `PlayerArmy` fleets and owned
+--- `SovereignCampaign` siege state. Removes orphaned theaters that no longer
+--- have any stationed fleet or active/pending siege.
 function SovereignCampaign:syncTheaters()
     local army = playerArmy()
-    local pf = playerFaction()
 
     ---@type table<integer, CampaignMode>
     local desired = {}
 
-    if pf.activeSiege and pf.activeSiege.systemId then
-        desired[pf.activeSiege.systemId] = "siege"
-    end
-    if pf.pendingSiegeSystemId then
-        desired[pf.pendingSiegeSystemId] = "siege"
+    if self.siegeFsm:is("active") and self.siege.systemId then
+        desired[self.siege.systemId] = "active_siege"
+    elseif self.siegeFsm:is("pending") and self.siege.systemId then
+        desired[self.siege.systemId] = "pending_siege"
     end
 
     for _, fleet in ipairs(army.fleets or {}) do
-        local stationed = (not fleet.route or #fleet.route == 0) and #fleet.ships > 0
-        if stationed then
+        if army.isStationed(fleet) then
             local ord = fleet.order
             if ord == "invade" or ord == "raid" or ord == "garrison" then
                 local mode = ord ---@type CampaignMode
@@ -208,8 +424,7 @@ function SovereignCampaign:syncTheaters()
             t = makeTheater(sysId, mode)
             self.theaters[sysId] = t
         else
-            t.mode = mode
-            t.activeSiege = (pf.activeSiege ~= nil and pf.activeSiege.systemId == sysId)
+            transitionTheater(t, mode, "syncTheaters")
             local owner = Polities:ownerOf(sysId)
             if owner and not owner.isPlayer then
                 t.ownerId = owner.id
@@ -303,7 +518,7 @@ function SovereignCampaign:spawnDefenseWave(game, systemId, opts)
     local wantFlagship = opts and opts.flagship == true
     local escortCount = (opts and opts.count) or (isSiege and 3 or 2)
 
-    local theater = self:ensureTheater(systemId, isSiege and "siege" or "invade")
+    local theater = self:ensureTheater(systemId, isSiege and "pending_siege" or "invade")
     local aliveNow = self.pruneDefenders(theater)
     local budget = math.max(0, self.MAX_LIVE_DEFENDERS - aliveNow)
     if budget <= 0 then return records end
@@ -411,8 +626,11 @@ function SovereignCampaign:recordOffscreenTick(systemId, fleet, drain, lost, cap
         t.friendlyLosses = t.friendlyLosses + lost
     end
     if captured then
-        t.mode = "garrison"
-        t.activeSiege = false
+        transitionTheater(t, "garrison", "offscreen capture")
+        if self:isSiegeActive(systemId) or self:isSiegePending(systemId) then
+            self.siegeFsm:to("idle", "system captured offscreen")
+            self.siege = makeEmptySiege()
+        end
     end
 end
 
@@ -431,7 +649,7 @@ function SovereignCampaign:onNpcKilled(game, record, byPlayer)
         t = self.theaters[sysId]
     end
     if not t then return end
-    if t.mode ~= "siege" and t.mode ~= "invade" and t.mode ~= "raid" then return end
+    if t.mode ~= "active_siege" and t.mode ~= "invade" and t.mode ~= "raid" then return end
 
     local owner = Polities:ownerOf(sysId)
     local ownerId = (owner and not owner.isPlayer and owner.id) or t.ownerId
@@ -468,11 +686,14 @@ function SovereignCampaign:onNpcKilled(game, record, byPlayer)
                 Polities:addExhaustion(Polities.PLAYER, 0.04)
                 for _, fleet in ipairs(army:fleetsInSystem(sysId)) do
                     if fleet.order == "invade" then
-                        fleet.order = "garrison"
-                        fleet.lastReport = string.format("CAPTURED %s (%s down)", sysName, Copy.plural(t.defendersKilled, "defender"))
+                        army:transitionFleet(fleet, army.State.Garrison, {
+                            targetSystemId = sysId,
+                            lastReport = string.format("CAPTURED %s (%s down)", sysName, Copy.plural(t.defendersKilled, "defender")),
+                            why = "live invasion captured",
+                        })
                     end
                 end
-                t.mode = "garrison"
+                transitionTheater(t, "garrison", "invasion captured")
                 t.defenderRecords = {}
                 if game.alert then
                     game:alert("SYSTEM TAKEN", string.format("Your forces have taken %s for %s.", sysName, pf.name), pf:color())
@@ -481,8 +702,11 @@ function SovereignCampaign:onNpcKilled(game, record, byPlayer)
             elseif not pf.founded then
                 for _, fleet in ipairs(army:fleetsInSystem(sysId)) do
                     if fleet.order == "invade" then
-                        fleet.order = "patrol"
-                        fleet.lastReport = string.format("Broke %s garrison (found faction to claim)", sysName)
+                        army:transitionFleet(fleet, army.State.Patrol, {
+                            targetSystemId = sysId,
+                            lastReport = string.format("Broke %s garrison (found faction to claim)", sysName),
+                            why = "live garrison broken",
+                        })
                     end
                 end
                 if game.alert then
@@ -516,7 +740,7 @@ function SovereignCampaign:onFriendlyLoss(game, fleet, ship)
     if not t then return end
     t.friendlyLosses = t.friendlyLosses + 1
     Polities:addExhaustion(Polities.PLAYER, 0.025)
-    if t.mode == "invade" or t.mode == "raid" or t.mode == "siege" then
+    if t.mode == "invade" or t.mode == "raid" or t.mode == "active_siege" then
         Polities:fortify(sysId, 0.025)
     end
     if ship then
@@ -609,7 +833,7 @@ function SovereignCampaign:update(game, dt)
             theater.waveTimer = self.WAVE_INTERVAL
         end
         engageLiveArmyShips(game, curSys)
-    elseif theater.mode == "siege" then
+    elseif theater.mode == "active_siege" then
         engageLiveArmyShips(game, curSys)
     end
 end
@@ -631,39 +855,43 @@ function SovereignCampaign:snapshot()
             garrisonTimer = t.garrisonTimer or 0,
         }
     end
-    return { theaters = out }
+    return {
+        theaters = out,
+        pendingSiegeSystemId = self:pendingSiegeSystemId(),
+    }
 end
 
 ---@param data SovereignCampaignSave|nil
 function SovereignCampaign:restore(data)
     self:reset()
-    if type(data) == "table" and type(data.theaters) == "table" then
-        for sysId, t in pairs(data.theaters) do
-            if type(t) == "table" and t.systemId then
-                local id = tonumber(t.systemId) or tonumber(sysId)
-                if id then
-                    local mode = t.mode
-                    if mode ~= "siege" and mode ~= "invade" and mode ~= "raid" and mode ~= "garrison" then
-                        mode = "garrison"
+    if type(data) == "table" then
+        if type(data.theaters) == "table" then
+            for sysId, t in pairs(data.theaters) do
+                if type(t) == "table" and t.systemId then
+                    local id = tonumber(t.systemId) or tonumber(sysId)
+                    if id then
+                        local mode = asCampaignMode(t.mode) or "garrison"
+                        local theater = makeTheater(math.floor(id), mode)
+                        theater.ownerId = type(t.ownerId) == "string" and t.ownerId or theater.ownerId
+                        theater.ownerName = type(t.ownerName) == "string" and t.ownerName or theater.ownerName
+                        theater.defendersKilled = math.floor(tonumber(t.defendersKilled) or 0)
+                        theater.friendlyLosses = math.floor(tonumber(t.friendlyLosses) or 0)
+                        theater.controlDrained = tonumber(t.controlDrained) or 0
+                        theater.waveTimer = tonumber(t.waveTimer) or 0
+                        theater.garrisonTimer = tonumber(t.garrisonTimer) or 0
+                        self.theaters[theater.systemId] = theater
                     end
-                    self.theaters[id] = {
-                        systemId = id,
-                        mode = mode,
-                        ownerId = type(t.ownerId) == "string" and t.ownerId or "pirate",
-                        ownerName = type(t.ownerName) == "string" and t.ownerName or "Local Defense",
-                        defendersKilled = tonumber(t.defendersKilled) or 0,
-                        friendlyLosses = tonumber(t.friendlyLosses) or 0,
-                        controlDrained = tonumber(t.controlDrained) or 0,
-                        waveTimer = tonumber(t.waveTimer) or 0,
-                        garrisonTimer = tonumber(t.garrisonTimer) or 0,
-                        activeSiege = false,
-                        defenderRecords = {},
-                    }
                 end
             end
         end
+        if type(data.pendingSiegeSystemId) == "number" then
+            local pendingId = math.floor(data.pendingSiegeSystemId)
+            self.siegeFsm:reset("pending")
+            self.siege = makeEmptySiege()
+            self.siege.systemId = pendingId
+        end
     end
-    -- Prune orphaned theaters and sync with restored PlayerArmy/PlayerFaction state
+    -- Prune orphaned theaters and sync with restored PlayerArmy/siege state
     self:syncTheaters()
 end
 

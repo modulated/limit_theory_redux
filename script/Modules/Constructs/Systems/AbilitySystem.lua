@@ -224,7 +224,7 @@ end
 local HANDLERS = {}
 
 --- Shield booster: puts a share of the shield's maximum straight back.
---- Consumes an Aegis Flux Cartridge from the player's hold when available for
+--- Consumes an Aegis Phial from the player's hold when available for
 --- +40% shield restoration and an immediate reset of the combat recharge delay.
 ---@param ship Entity
 ---@param fitting FittingDefinition
@@ -241,7 +241,7 @@ HANDLERS.shieldBoost = function(ship, fitting, game)
     if isPlayerShip(ship, game) then
         local Items = require("Shared.Registries.Items")
         local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
-        local cartDef = Items:getByName("Aegis Flux Cartridge")
+        local cartDef = Items:getByName("Aegis Phial")
         local cartId = cartDef and cartDef.id or nil
         local hold = cartId and PlayerCargo:get() or nil
         if cartId and hold and hold:count(cartId) >= 1 and hold:remove(cartId, 1) > 0 then
@@ -256,7 +256,7 @@ HANDLERS.shieldBoost = function(ship, fitting, game)
     defense:setCurrentShield(current + restored)
     if overcharged then
         emitAbilityFeedback(ship, game,
-            string.format("Shield booster (Aegis Flux Cartridge): +%d shield, regen unlocked",
+            string.format("Shield booster (Aegis Phial): +%d shield, regen unlocked",
                 math.floor(restored)),
             { 0.45, 0.95, 1.0 })
     else
@@ -441,7 +441,7 @@ HANDLERS.damageBarrier = function(ship, fitting, game)
     return true
 end
 
---- Graviton Tether Array (A · L): AoE gravitic drag field slowing all hostiles
+--- Millstone Array (A · L): AoE gravitic drag field slowing all hostiles
 --- within 25 km (2.5 GU) so heavy turrets can track fast orbiters.
 ---@param ship Entity
 ---@param fitting FittingDefinition
@@ -475,7 +475,7 @@ HANDLERS.gravField = function(ship, fitting, game)
     end
     if count == 0 then return false, "no ships within 25 km" end
     emitAbilityFeedback(ship, game,
-        string.format("Graviton Tether Array: slowed %d ship%s by %d%% for %gs",
+        string.format("Millstone Array: slowed %d ship%s by %d%% for %gs",
             count, count == 1 and "" or "s", math.floor(slow * 100 + 0.5), dur),
         { 0.45, 0.85, 1.0 },
         "graviton tether pulse",
@@ -483,7 +483,7 @@ HANDLERS.gravField = function(ship, fitting, game)
     return true
 end
 
---- Interdiction Pulse Generator (A · M): pins nearby hostiles within 30 km
+--- Barred Threshold (A · M): pins nearby hostiles within 30 km
 --- (3.0 GU) for 10s, blocking escape and cutting thrust.
 ---@param ship Entity
 ---@param fitting FittingDefinition
@@ -525,7 +525,7 @@ HANDLERS.interdictPulse = function(ship, fitting, game)
     return true
 end
 
---- Cloaking Field Array (A · S): boosts cloak capacitor and engages stealth.
+--- Nocturne Veil (A · S): boosts cloak capacitor and engages stealth.
 ---@param ship Entity
 ---@param fitting FittingDefinition
 ---@param game Meridian
@@ -537,12 +537,12 @@ HANDLERS.cloakField = function(ship, fitting, game)
     game.cloak.charge = math.min(maxC, (game.cloak.charge or 0) + bonus)
     game:setCloak(true)
     emitAbilityFeedback(ship, game,
-        string.format("Cloaking Field Array engaged (+%gs charge)", bonus),
+        string.format("Nocturne Veil engaged (+%gs charge)", bonus),
         { 0.55, 0.85, 1.0 })
     return true
 end
 
---- Orbital Foundry Core (K · C): refines raw ores in the ship's cargo hold
+--- Crucible Core (K · C): refines raw ores in the ship's cargo hold
 --- directly in space, at a yield penalty (default 75% efficiency = 25% loss)
 --- compared to a station refinery.
 ---@param ship Entity
@@ -949,7 +949,7 @@ HANDLERS.cuttingStill = function(ship, fitting, game)
     return true
 end
 
---- Roc: sends the fighters out of its bays, or calls them back.
+--- Roc and Titan: sends the fighters out of its bays, or calls them back.
 ---@param ship Entity
 ---@param fitting FittingDefinition
 ---@param game Meridian
@@ -977,6 +977,9 @@ HANDLERS.carrionDrones = drones("carrionDrones")
 HANDLERS.grotesques = drones("grotesques")
 HANDLERS.choir = drones("choir")
 HANDLERS.repairDrone = drones("repairDrone")
+HANDLERS.pickers = drones("pickers")
+HANDLERS.gleaners = drones("gleaners")
+HANDLERS.gravediggers = drones("gravediggers")
 
 --- Nidhogg: washes the raw remnant aboard as it flies. Gravity spoils it, and
 --- the tear itself does half the work.
@@ -1082,6 +1085,9 @@ local ABILITY_CUES = {
     carrionDrones   = "ability_repair_drone",
     grotesques      = "ability_repair_drone",
     choir           = "ability_repair_drone",
+    pickers         = "ability_repair_drone",
+    gleaners        = "ability_repair_drone",
+    gravediggers    = "ability_repair_drone",
     siegeAnchors    = "ability_damage_barrier",
     closedRing      = "ability_interdict_pulse",
     pressSunlight   = "ability_onboard_refine",

@@ -455,7 +455,6 @@ function _ConfigCredits:formatted() end
 ---@field harvester ConfigGameForcesHarvester
 ---@field lunar ConfigGameForcesLunar
 ---@field maxPerBase integer
----@field maxPerOutpost integer
 ---@field mend number
 ---@field mercenary ConfigGameForcesMercenary
 ---@field miner ConfigGameForcesMiner
@@ -705,12 +704,23 @@ function _ConfigCredits:formatted() end
 ---@field veilbreakers { from: integer, every: number[], guards: integer[], distance: number[], guard: number, stay: number }
 ---@field oathless { from: integer, every: number[], distance: number, stay: number, fleeAt: number, spool: number, standing: number }
 
+---@class (exact) ConfigGameDroneHarvest
+---@field range number
+---@field reach number
+---@field spread integer
+---@field rock { load: integer, time: number }
+---@field gas { load: integer, time: number }
+---@field radiation { load: integer, time: number }
+---@field rift { load: integer, time: number }
+---@field wreck { load: integer, time: number }
+
 ---@class (exact) ConfigGameDrones
 ---@field rebuild number
 ---@field control { S: integer, M: integer, L: integer, C: integer }
 ---@field grotesque { range: number }
 ---@field choir { count: integer, range: number, every: number, chance: number, missiles: number, radius: number }
 ---@field repairDrone { count: integer, range: number, reach: number, hull: number, shield: number }
+---@field harvest ConfigGameDroneHarvest
 ---@field familiar { range: number, rethink: number, whim: number, fromRift: number }
 ---@field carrion { count: integer, range: number, reach: number, feed: number, repair: number, fightFor: number, circle: number, bite: number, repairLiving: number }
 
@@ -747,6 +757,7 @@ function _ConfigCredits:formatted() end
 ---@field insuredWait number
 ---@field noticedBy { dock: number, scan: number, tear: number }
 ---@field noticedStanding number
+---@field heresyStanding number
 ---@field strayChance number
 ---@field strays StrayGrade[]
 ---@field strayStay number

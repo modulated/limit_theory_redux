@@ -11,6 +11,7 @@ local Physics        = require("Modules.Physics.Components")
 local Rendering      = require("Modules.Rendering.Components")
 local CameraManager  = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines      = require("Render.Pipelines")
+local SceneDepth     = require("Render.SceneDepth")
 local PlayerFleet    = require("Modules.Constructs.Managers.PlayerFleet")
 local Primitive      = require("Shared.Gen.Primitive")
 
@@ -221,6 +222,7 @@ local function renderAll(_entity, blendMode)
                 local rearA = lineA * 0.58
 
                 pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
+                SceneDepth.bind(pass, 0)
 
                 -- 1. Outer & inner holographic rectangular frames + 4 longitudinal cradle rails
                 drawLineBeam(pass, eye, f1x, f1y, f1z, f2x, f2y, f2z, lineW, cr, cg, cb, lineA, berth.phase)
@@ -300,6 +302,7 @@ local function renderAll(_entity, blendMode)
 
                 -- Corner holographic emitter nodes + autonomous cargo transfer drones
                 pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+                SceneDepth.bind(pass, 0)
                 local beaconSize = frameR * 0.11
                 local beaconA = (isCap and 0.90 or 0.55) * fade * holoFlicker
                 drawQuad(pass, eye, f1x, f1y, f1z, cr, cg, cb, beaconA, beaconSize)

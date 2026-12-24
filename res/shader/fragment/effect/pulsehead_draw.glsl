@@ -4,9 +4,11 @@
 #include color
 #include math
 #include draw_block
+#include scene_depth
 
 #define color (drawUser[0].xyz)
 #define alpha (drawUser[0].w)
+#define size (drawUser[1].x)
 
 void main() {
   float r = length(uv);
@@ -16,6 +18,8 @@ void main() {
   a *= 4.0;
   vec3 c = color;
   c *= c / max(avg(c), 1e-3);
-  outColor = vec4(a * alpha * c, 1.0);
+  float fragDist = length(pos - eye);
+  float depthFade = softParticleFade(fragDist, size * 0.25);
+  outColor = vec4(a * alpha * depthFade * c, 1.0);
   FRAGMENT_CORRECT_DEPTH;
 }

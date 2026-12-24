@@ -782,8 +782,9 @@ function Meridian:updatePlayerForces(dt)
                 or string.format("%s was destroyed.", shipName)
             self:alert("SHIP LOST", msg, { 1.0, 0.4, 0.3 })
             ShipVoice.play("crew_lost")
-            if fleet and fleet.ships and #fleet.ships == 0 and fleet.order ~= "idle" then
-                fleet.order = "idle"
+            if fleet and fleet.ships and #fleet.ships == 0 then
+                local PlayerArmy = require("Modules.NPC.PlayerArmy")
+                PlayerArmy:transitionFleet(fleet, PlayerArmy.State.Empty, { why = "live fleet wipeout" })
             end
         elseif NpcSystem:isRemoved(record) then
             self.armyRecords[shipId] = nil
@@ -828,7 +829,7 @@ function Meridian:onNpcDestroyed(record)
         local gear = require("Modules.NPC.FactionRanks").rollDrop(record.faction, record.toughness or 0, self.lootRng)
         if gear then contents[#contents + 1] = gear end
     end
-    -- A bounty target's prizes: Mk II fittings
+    -- A bounty target's prizes: anointed fittings
     if record.bountyTier then
         for _, prize in ipairs(BountyBoard.rollPrizes(record.bountyTier, self.lootRng)) do
             contents[#contents + 1] = prize
@@ -1066,11 +1067,6 @@ function Meridian:hireCrew(kind, homeKey)
         PlayerWallet.format(kc.wagePerHour or 0), self:baseName(key)),
         { 0.3, 1.0, 0.45 })
     return unit
-end
-
---- Hire a mercenary at the currently docked station or outpost.
-function Meridian:hireMercenary()
-    return self:hireCrew(PlayerForces.Kind.Mercenary)
 end
 
 --- Reassign a unit to a different home station or player outpost.

@@ -207,7 +207,7 @@ void main() {
     vec3 transmit;
     vec3 air = pgPlanetAir(-V, (eye - origin) / rPlanet, L, atmoScale, atmoTint, airDensity, haze,
                            pgAirSteps(airSteps, far), transmit);
-    color = color * transmit + air * sunLight * starColor;
+    color = color * transmit + air * light * sunLight * starColor;
   }
 
   FRAGMENT_CORRECT_DEPTH;

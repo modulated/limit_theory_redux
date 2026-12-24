@@ -465,6 +465,41 @@ function Meridian:mineableRock(ignoreLaser, reachScale)
     }
 end
 
+--- Up to `units` of a rock's ore, cut and put in the hold.
+---@param info MineableRockInfo
+---@param units integer
+---@return integer got
+function Meridian:takeOre(info, units)
+    ---@type integer
+    local want = math.min(units, math.floor(info.rock.yield), PlayerCargo:get():getRoomFor(info.rock.itemId))
+    local got = 0
+    for _ = 1, want do
+        if not self.npcs.mining:take(info.rock) then break end
+        if PlayerCargo:add(info.rock.itemId, 1) < 1 then
+            info.rock.yield = info.rock.yield + 1
+            MiningField.note(info.rock)
+            break
+        end
+        got = got + 1
+    end
+    if got > 0 then
+        -- Immediate fracture / shrink check on the mined asteroid
+        if not info.moon and info.field and info.asteroid then
+            AsteroidFieldSystem:onAsteroidMined(info.field, info.asteroid, info.entity, self:shipPosition())
+            info.scale = info.asteroid.scale * (info.asteroid.mineScale or 1.0)
+        end
+        -- A unit in the hold is the rock identified, whatever the scanner said
+        if not self:knowsRock(info) then self:markSurveyed(info) end
+        require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
+            self.currentSystemId or 1, info.rock.itemId, "ore", got, self)
+        require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
+        local Academy = require("Modules.Progression.Academy")
+        Academy:note("mine", got)
+        if info.moon then Academy:note("moon", got) end
+    end
+    return got
+end
+
 --- Mining (E held): a unit of ore a second or so out of the nearest rock and
 --- into the hold, while the key is down and the rock is in reach. The same
 --- yield the NPC miners take from (`MiningField`), so a stripped rock is
@@ -571,33 +606,9 @@ function Meridian:updateMining(dt)
     -- and the next cycle starts on its own
     if progress < cycle then return end
     job.progress = 0
-    ---@type integer
-    local want = math.min(def.tool.units or 1, math.floor(info.rock.yield), hold:getRoomFor(info.rock.itemId))
-    local got = 0
-    for _ = 1, want do
-        if not self.npcs.mining:take(info.rock) then break end
-        if PlayerCargo:add(info.rock.itemId, 1) < 1 then
-            info.rock.yield = info.rock.yield + 1
-            MiningField.note(info.rock)
-            break
-        end
-        got = got + 1
-    end
+    local got = self:takeOre(info, def.tool.units or 1)
     if got > 0 then
         FeedbackCue.emit("harvest_cycle")
-        -- Immediate fracture / shrink check on the mined asteroid
-        if not info.moon and info.field and info.asteroid then
-            AsteroidFieldSystem:onAsteroidMined(info.field, info.asteroid, info.entity, self:shipPosition())
-            info.scale = info.asteroid.scale * (info.asteroid.mineScale or 1.0)
-        end
-        -- A unit in the hold is the rock identified, whatever the scanner said
-        if not self:knowsRock(info) then self:markSurveyed(info) end
-        require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
-            self.currentSystemId or 1, info.rock.itemId, "ore", got, self)
-        require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
-        local Academy = require("Modules.Progression.Academy")
-        Academy:note("mine", got)
-        if info.moon then Academy:note("moon", got) end
         -- What came up shows on the harvest readout (HarvestReadout), not the log
         job.gained = (job.gained or 0) + got
         if not info.moon and info.rock.yield < 1 then
@@ -634,6 +645,15 @@ function Meridian:miningMount(mountId, kind)
     return nil
 end
 
+--- How fast a kind of tool works on this ship: the harvest speed of the fit
+--- and the hull, and what both do for that kind alone (Hulls.TOOL_RATE).
+---@param kind string|nil
+---@return number
+function Meridian:toolRate(kind)
+    local own = kind and Hulls.TOOL_RATE[kind]
+    return math.max(0.1, self:fitStat("miningRate", 1) * (own and self:fitStat(own, 1) or 1))
+end
+
 --- How long a mining cycle takes with this laser and this fit.
 ---@param def FittingDefinition
 ---@return number seconds
@@ -645,7 +665,7 @@ function Meridian:miningCycle(def, itemId)
     local job = self:miningJobInfo()
     itemId = itemId or (job and job.rock and job.rock.rock and job.rock.rock.itemId)
     ---@type number
-    local cycle = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+    local cycle = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
     -- A lance's or Cavern Bore's cycle is the same whatever the body holds
     if def.tool.kind == "moon" or def.tool.kind == "planet" or def.tool.kind == "carve" then return cycle end
     return cycle * require("Shared.Data.OreData").cutTime(itemId)
@@ -834,7 +854,7 @@ function Meridian:toggleMining(mountId)
         if not def then def, laserMount = self:miningMount() end
     end
     if not def or not laserMount then
-        self:blocked("No mining laser fitted: a Mining Laser Mk I goes on a weapon mount.")
+        self:blocked("No mining laser fitted: a Mining Laser goes on a weapon mount.")
         return
     end
     if def.tool.kind == "moon" or def.tool.kind == "planet" then
@@ -1120,7 +1140,7 @@ end
 -- Salvaging (Modules/Exploration/Managers/SalvageSites.lua)
 ------------------------------------------------------------------------------
 
---- The Tractor Beam Mk I on a mount (the given one, or the first), or nil.
+--- The Tractor Beam on a mount (the given one, or the first), or nil.
 ---@param mountId string|nil
 ---@return FittingDefinition|nil def, string|nil mountId
 function Meridian:salvageMount(mountId)
@@ -1140,11 +1160,11 @@ function Meridian:salvageMount(mountId)
     return nil
 end
 
---- How long one salvage cycle takes with this Tractor Beam Mk I and fit.
+--- How long one salvage cycle takes with this Tractor Beam and fit.
 ---@param def FittingDefinition
 ---@return number seconds
 function Meridian:salvageCycle(def)
-    return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+    return def.tool.cycle / self:toolRate("salvage")
 end
 
 --- Target a salvageable wreck/hulk (from Overview or world).
@@ -1190,7 +1210,7 @@ local function findTractorCanister(shipPos, scan)
     return best
 end
 
---- Start or stop the Tractor Beam Mk I on the given mount (action bar slot).
+--- Start or stop the Tractor Beam on the given mount (action bar slot).
 ---@param mountId string|nil
 function Meridian:toggleSalvage(mountId)
     if self:isSalvaging() then
@@ -1204,7 +1224,7 @@ function Meridian:toggleSalvage(mountId)
     end
     local def, beamMount = self:salvageMount(mountId)
     if not def then
-        self:blocked("No salvager fitted: a Tractor Beam Mk I goes on a mount.")
+        self:blocked("No salvager fitted: a Tractor Beam goes on a mount.")
         return
     end
     mountId = beamMount
@@ -1282,7 +1302,7 @@ function Meridian:toggleSalvage(mountId)
     self:blocked("No salvageable wreck or cargo canister in reach.")
 end
 
---- Stop the Tractor Beam Mk I.
+--- Stop the Tractor Beam.
 ---@param why string|nil
 ---@param color number[]|nil
 function Meridian:stopSalvage(why, color)
@@ -1290,7 +1310,7 @@ function Meridian:stopSalvage(why, color)
     self:stopAllHarvesting({ why = why, color = color })
 end
 
---- Each frame: advance active Tractor Beam Mk I cycle and update SalvageSites.
+--- Each frame: advance active Tractor Beam cycle and update SalvageSites.
 ---@param dt number
 function Meridian:updateSalvage(dt)
     if not self:isTravelGame() then return end
@@ -1529,7 +1549,7 @@ function Meridian:updateHarrow(job, dt)
     job.zone = zone
     ---@type number
     local cycle = job.reverse and Rifts.closeTime(zone)
-        or (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+        or (def.tool.cycle or 1) / self:toolRate("harrow")
     job.cycle = cycle
     job.progress = (job.progress or 0) + dt
     if job.progress < cycle then return end
@@ -1563,7 +1583,7 @@ function Meridian:updateResourceHarvesting(dt)
     local job = self._harvestJob
     if not job then return end
     local shipPos = self:shipPosition()
-    local rate = math.max(0.1, self:fitStat("miningRate", 1))
+    local rate = self:toolRate(state == HarvestState.Scoop and "scoop" or "collector")
 
     if state == HarvestState.Harrow then
         self:updateHarrow(job, dt)
@@ -1869,7 +1889,7 @@ function Meridian:actionSlot(index)
         elseif def.tool and def.tool.kind == "scoop" then
             local running = state == HarvestState.Scoop and job ~= nil and job.mountId == where
             ---@type number
-            local cyc = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+            local cyc = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
             local progress = (running and job) and (job.progress or 0) or 0
             return fillActionSlot(
                 self, index, ref, def.displayName, "tool", icon, true, running,
@@ -1888,7 +1908,7 @@ function Meridian:actionSlot(index)
         elseif def.tool and def.tool.kind == "collector" then
             local running = state == HarvestState.Collector and job ~= nil and job.mountId == where
             ---@type number
-            local cyc = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+            local cyc = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
             local progress = (running and job) and (job.progress or 0) or 0
             return fillActionSlot(
                 self, index, ref, def.displayName, "tool", icon, true, running,

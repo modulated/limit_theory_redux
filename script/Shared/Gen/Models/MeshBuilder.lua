@@ -245,6 +245,45 @@ local function faceAO(baseAO, ny)
     return clamp(ao * bias, 0.18, 1.0)
 end
 
+--- Emit unmirrored geometry via `emitFn(false)`, and when `mirror` is true,
+--- also emit the X-mirrored copy via `emitFn(true)`.
+---@param mirror boolean
+---@param emitFn fun(flipX: boolean)
+local function emitSymmetric(mirror, emitFn)
+    emitFn(false)
+    if mirror then
+        emitFn(true)
+    end
+end
+
+--- Emit a directional frustum along `axis` flaring from `rStart` to `rEnd` in
+--- direction `dir` (+1 along +axis, -1 along -axis).
+---@param self MeshBuilder
+---@param center number[]
+---@param length number
+---@param axis "x"|"y"|"z"
+---@param dir number
+---@param rStart number
+---@param rEnd number
+---@param sides number
+---@param ao number
+---@param mirror boolean
+---@param capStart boolean
+---@param capEnd boolean
+local function addDirectionalFrustum(self, center, length, axis, dir, rStart, rEnd, sides, ao, mirror, capStart, capEnd)
+    local forward = dir >= 0
+    self:addPrism(center, length, {
+        radiusA = forward and rStart or rEnd,
+        radiusB = forward and rEnd or rStart,
+        sides = sides,
+        axis = axis,
+        ao = ao,
+        capA = forward and capStart or capEnd,
+        capB = forward and capEnd or capStart,
+        mirror = mirror,
+    })
+end
+
 --- Create a new builder targeting an existing Mesh or a fresh `Mesh.Create()`.
 ---@param mesh Mesh|nil
 ---@return MeshBuilder
@@ -695,10 +734,7 @@ function MeshBuilder:addPrism(center, length, opts)
             end
         end
 
-        emitSmoothSide(false)
-        if mirror then
-            emitSmoothSide(true)
-        end
+        emitSymmetric(mirror, emitSmoothSide)
     else
         for i = 1, sides do
             local j = (i % sides) + 1
@@ -994,15 +1030,15 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
     local ao = opts.ao or 0.88
     local tubePhase = opts.tubePhase or (pi / tubeSegs)
     local smooth = opts.smooth ~= false
+    local mirror = opts.mirror == true
     local beaconOwned = beginBeaconFixture(self)
 
     ---@type number[][][]
     local rings = {}
-    ---@type integer[][]
-    local ringIdx = {}
+    ---@type number[][][]
+    local ringNormals = {}
     local mesh = self.mesh
     local track = self.track
-    local curV = self._curUvY
 
     for i = 0, ringSegs do
         if fullLoop and i == ringSegs then break end
@@ -1011,8 +1047,8 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
         local cu, su = cos(u), sin(u)
         ---@type number[][]
         local ring = {}
-        ---@type integer[]
-        local idxRow = {}
+        ---@type number[][]
+        local normRow = {}
         for j = 0, tubeSegs - 1 do
             local v = tubePhase + (j / tubeSegs) * 2 * pi
             local cv, sv = cos(v), sin(v)
@@ -1033,37 +1069,59 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
                 pz = cz + (majorR + minorRx * cv) * su
                 nx, ny, nz = normalize3(minorRy * cv * cu, minorRx * sv, minorRy * cv * su)
             end
-            local p = { px, py, pz }
-            ring[j + 1] = p
+            ring[j + 1] = { px, py, pz }
             if smooth then
-                if track then track:extend(p) end
-                local uAO = faceAO(ao, ny)
-                local vi = mesh:getVertexCount()
-                mesh:addVertex(px, py, pz, nx, ny, nz, uAO, curV or (j / tubeSegs))
-                idxRow[j + 1] = vi
+                normRow[j + 1] = { nx, ny, nz }
             end
         end
         rings[i + 1] = ring
-        ringIdx[i + 1] = idxRow
+        if smooth then
+            ringNormals[i + 1] = normRow
+        end
     end
 
     local numRings = #rings
     local segCount = fullLoop and numRings or (numRings - 1)
     if smooth then
-        for i = 1, segCount do
-            local a = ringIdx[i]
-            local b = ringIdx[(i % numRings) + 1]
-            for j = 1, tubeSegs do
-                local jn = (j % tubeSegs) + 1
-                if axis == "z" then
-                    mesh:addTri(a[j], b[j], b[jn])
-                    mesh:addTri(a[j], b[jn], a[jn])
-                else
-                    mesh:addTri(a[j], a[jn], b[jn])
-                    mesh:addTri(a[j], b[jn], b[j])
+        emitSymmetric(mirror, function(flipX)
+            local curV = (flipX and self._curUvYMirror) or self._curUvY
+            ---@type integer[][]
+            local ringIdx = {}
+            for i = 1, numRings do
+                local ring = rings[i]
+                local normRow = ringNormals[i]
+                ---@type integer[]
+                local idxRow = {}
+                for j = 1, tubeSegs do
+                    local p = ring[j]
+                    local n = normRow[j]
+                    local px = flipX and -p[1] or p[1]
+                    local py, pz = p[2], p[3]
+                    local nx = flipX and -n[1] or n[1]
+                    local ny, nz = n[2], n[3]
+                    if track then track:extend({ px, py, pz }) end
+                    local uAO = faceAO(ao, ny)
+                    local vi = mesh:getVertexCount()
+                    mesh:addVertex(px, py, pz, nx, ny, nz, uAO, curV or ((j - 1) / tubeSegs))
+                    idxRow[j] = vi
+                end
+                ringIdx[i] = idxRow
+            end
+            for i = 1, segCount do
+                local a = ringIdx[i]
+                local b = ringIdx[(i % numRings) + 1]
+                for j = 1, tubeSegs do
+                    local jn = (j % tubeSegs) + 1
+                    if (axis == "z") ~= flipX then
+                        mesh:addTri(a[j], b[j], b[jn])
+                        mesh:addTri(a[j], b[jn], a[jn])
+                    else
+                        mesh:addTri(a[j], a[jn], b[jn])
+                        mesh:addTri(a[j], b[jn], b[j])
+                    end
                 end
             end
-        end
+        end)
     else
         for i = 1, segCount do
             local a = rings[i]
@@ -1071,9 +1129,9 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
             for j = 1, tubeSegs do
                 local jn = (j % tubeSegs) + 1
                 if axis == "z" then
-                    self:addQuad(a[j], b[j], b[jn], a[jn], ao)
+                    self:addQuadSym(a[j], b[j], b[jn], a[jn], ao, mirror)
                 else
-                    self:addQuad(a[j], a[jn], b[jn], b[j], ao)
+                    self:addQuadSym(a[j], a[jn], b[jn], b[j], ao, mirror)
                 end
             end
         end
@@ -1096,9 +1154,9 @@ function MeshBuilder:addTorus(center, majorR, minorRx, opts)
             for j = 1, tubeSegs do
                 local jn = (j % tubeSegs) + 1
                 if flip then
-                    self:addTri(c, ring[jn], ring[j], ao * 0.55)
+                    self:addTriSym(c, ring[jn], ring[j], ao * 0.55, mirror)
                 else
-                    self:addTri(c, ring[j], ring[jn], ao * 0.55)
+                    self:addTriSym(c, ring[j], ring[jn], ao * 0.55, mirror)
                 end
             end
         end
@@ -1158,37 +1216,20 @@ function MeshBuilder:addDish(center, radius, depth, opts)
     local ao = opts.ao or 0.88
     local mirror = opts.mirror == true
 
-    -- Outer dish bowl (2 concentric tiers)
-    self:addPrism({ cx, cy, cz }, depth * 0.5, {
-        radiusA = radius * 0.28,
-        radiusB = radius * 0.72,
-        sides = sides,
-        axis = axis,
-        ao = ao,
-        mirror = mirror,
-    })
+    local dir = (axis == "z") and -1 or 1
     local ox, oy, oz = 0, 0, 0
-    if axis == "y" then oy = depth * 0.45
-    elseif axis == "z" then oz = -depth * 0.45
-    else ox = depth * 0.45 end
-    self:addPrism({ cx + ox, cy + oy, cz + oz }, depth * 0.4, {
-        radiusA = radius * 0.72,
-        radiusB = radius,
-        sides = sides,
-        axis = axis,
-        ao = ao * 0.94,
-        capB = false,
-        mirror = mirror,
-    })
+    if axis == "y" then oy = dir * depth * 0.45
+    elseif axis == "z" then oz = dir * depth * 0.45
+    else ox = dir * depth * 0.45 end
+
+    -- Outer dish bowl (2 concentric tiers flaring along `dir` on `axis`)
+    addDirectionalFrustum(self, { cx, cy, cz }, depth * 0.5, axis, dir,
+        radius * 0.28, radius * 0.72, sides, ao, mirror, true, true)
+    addDirectionalFrustum(self, { cx + ox, cy + oy, cz + oz }, depth * 0.4, axis, dir,
+        radius * 0.72, radius, sides, ao * 0.94, mirror, true, false)
     -- Feed horn spike
-    self:addPrism({ cx + ox * 1.4, cy + oy * 1.4, cz + oz * 1.4 }, depth * 0.9, {
-        radiusA = radius * 0.08,
-        radiusB = radius * 0.04,
-        sides = 6,
-        axis = axis,
-        ao = ao * 0.75,
-        mirror = mirror,
-    })
+    addDirectionalFrustum(self, { cx + ox * 1.4, cy + oy * 1.4, cz + oz * 1.4 }, depth * 0.9, axis, dir,
+        radius * 0.08, radius * 0.04, 6, ao * 0.75, mirror, true, true)
 end
 
 --- Add evenly spaced raised armor ribs / structural bulkhead bands along `axis` ("z", "x", or "y").

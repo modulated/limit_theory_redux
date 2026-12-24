@@ -16,7 +16,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 --- The kill (the player's, or their own ships'): a voucher, worth the
 --- tier's bundle -- credits, standing with security, commendations -- cashed
 --- on docking at any station that is not a pirate's, lost if the ship is.
---- The wreck drops prizes (Mk II fittings) as well as its loot.
+--- The wreck drops prizes (anointed fittings) as well as its loot.
 ---
 --- Nemeses: a target that gets away (it runs for a gate when badly hurt) or
 --- kills the player comes back a tier up, posted again on some board or
@@ -960,7 +960,7 @@ end
 ------------------------------------------------------------------------------
 -- Prizes
 
---- The prize fittings (Mk IIs and the best named guns), for wrecks and requisitions.
+--- The prize fittings (anointed ones and the best named guns), for wrecks and requisitions.
 ---@return FittingDefinition[] fittings
 function BountyBoard.prizePool()
     local Fittings = require("Shared.Registries.Fittings")
@@ -1019,7 +1019,7 @@ function BountyBoard.requisitionPrice(f)
     if f:isKeystone() then return p.keystone end
     if f.slot ~= "weapon" then return f.moduleClass == "L" and p.moduleL or p.module end
     local size = tostring(f.sizeClass or "m"):lower()
-    -- (one with a name of its own is worth more than a Mk II)
+    -- (one with a name of its own is worth more than an anointed one)
     local gun = f.weaponId and require("Shared.Registries.WeaponRegistry"):get(f.weaponId)
     local kind = gun and gun.baseWeaponId and "named" or "weapon"
     return p[kind .. (size == "c" and "C" or size == "l" and "L" or "M")]

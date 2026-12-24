@@ -259,7 +259,7 @@ end
 ---@return integer
 function PlayerForces.maxPerBase()
     local c = cfg()
-    return (c and (c.maxPerBase or c.maxPerOutpost)) or 6
+    return (c and c.maxPerBase) or 6
 end
 
 --- How many more units a station or outpost may be home to.
@@ -474,15 +474,6 @@ function PlayerForces.worksUnseen(unit)
     return unit.kind == PlayerForces.Kind.Lunar
 end
 
---- Backwards-compatible helper for hiring a mercenary.
----@param systemId integer
----@param homeKey string
----@param now number game time
----@return PlayerUnit|nil unit, string|nil reason
-function PlayerForces:hireMercenary(systemId, homeKey, now)
-    return self:hire(PlayerForces.Kind.Mercenary, systemId, homeKey, now)
-end
-
 --- Reassign a unit's home station/outpost (respects per-base berth cap).
 ---@param id integer
 ---@param systemId integer
@@ -627,9 +618,9 @@ end
 local HARVEST_POOL_BY_TIER = {
     [0] = { "Hull Scrap", "Nitrogen", "Helium" },
     [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
-    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Encrypted Field Array" },
-    [3] = { "Salvaged Electronics", "Encrypted Field Array", "Proton Condensate", "Xenon Gas", "Radioactive Isotopes" },
-    [4] = { "Salvaged Electronics", "Proton Condensate", "Xenon Gas", "Fullerene Vapor", "Higgs Condensate" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Sealed Cipher" },
+    [3] = { "Salvaged Electronics", "Sealed Cipher", "Caged Lightning", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Caged Lightning", "Xenon Gas", "Veilsoot", "Burdenwater" },
 }
 
 --- The ore an offscreen miner brings in: one of its system's own belt ores
@@ -657,7 +648,7 @@ local function pickOffscreenOre(systemId, hostility, seed)
     return Items:getDefinition(list[idx].id)
 end
 
-local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Encrypted Field Array"] = true }
+local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Sealed Cipher"] = true }
 
 --- A system's danger level and seed, from the galaxy's map.
 ---@param systemId integer
@@ -1041,6 +1032,102 @@ local function runOffscreenTrade(ledgerIndex, aroundCache, systemId, cycles, kc,
     return totalProfit, totalUnits, lastItemName
 end
 
+---@class (exact) OffscreenExtractionSpec
+---@field defaultUnitsPerCycle integer
+---@field fallbackPrice number
+---@field ledgerDepositVerb string
+---@field eventDepositVerb string
+---@field walletNoun string
+
+---@type OffscreenExtractionSpec
+local MINER_EXTRACTION = {
+    defaultUnitsPerCycle = 18,
+    fallbackPrice = 15,
+    ledgerDepositVerb = "Mined",
+    eventDepositVerb = "mined",
+    walletNoun = "ore",
+}
+
+---@type OffscreenExtractionSpec
+local LUNAR_EXTRACTION = {
+    defaultUnitsPerCycle = 14,
+    fallbackPrice = 200,
+    ledgerDepositVerb = "Shuttled",
+    eventDepositVerb = "shuttled",
+    walletNoun = "mineral",
+}
+
+---@type OffscreenExtractionSpec
+local HARVESTER_EXTRACTION = {
+    defaultUnitsPerCycle = 6,
+    fallbackPrice = 60,
+    ledgerDepositVerb = "Harvested",
+    eventDepositVerb = "harvested",
+    walletNoun = "salvage",
+}
+
+--- Settle one offscreen extraction unit's completed cycles (Miner, Lunar, or
+--- Harvester): cap yield, lazily quote local market price, deposit or sell
+--- cargo, update unit stats/ledger, and append the player event feed entry.
+---@param unit PlayerUnit
+---@param item ItemDefinition|nil
+---@param hangar StockComponent
+---@param systemId integer
+---@param hostility integer
+---@param cycles integer
+---@param kc PlayerForceKindConfig|nil
+---@param crewBonus number
+---@param now number
+---@param getLedgerIndex fun(): table<integer, OffscreenLedgerEntry[]>
+---@param events { text: string, alert?: string }[]
+---@param spec OffscreenExtractionSpec
+local function settleOffscreenExtraction(
+    unit, item, hangar, systemId, hostility, cycles, kc, crewBonus, now, getLedgerIndex, events, spec
+)
+    local baseUnits = (kc and kc.unitsPerCycle) or spec.defaultUnitsPerCycle
+    local units = cappedCycleUnits(baseUnits, crewBonus, cycles)
+    if not item or units <= 0 then return end
+
+    local unitPrice, sellLedger = offscreenSaleQuote(
+        getLedgerIndex(), systemId, unit.homeKey, item, hostility, spec.fallbackPrice, now)
+    if unit.order == PlayerForces.Order.Deposit then
+        local added = hangar:add(item.id, units)
+        unit.delivered = (unit.delivered or 0) + added
+        if added > 0 then
+            PlayerForces.recordLedger(unit, now, "deposit",
+                string.format("%s %d %s into storage", spec.ledgerDepositVerb, added, item.displayName),
+                0, added, added * unitPrice)
+        end
+        local overflow = units - added
+        if overflow > 0 then
+            if sellLedger then
+                sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + overflow
+            end
+            local cr = overflow * unitPrice
+            PlayerWallet:add(cr, unit.name .. " " .. spec.walletNoun .. " overflow")
+            unit.earned = (unit.earned or 0) + cr
+            PlayerForces.recordLedger(unit, now, "sale",
+                string.format("Sold %d %s (overflow)", overflow, item.displayName), cr, overflow)
+        end
+        events[#events + 1] = {
+            text = string.format("%s %s %d %s into storage.", unit.name, spec.eventDepositVerb, added, item.displayName),
+        }
+    else
+        if sellLedger then
+            sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + units
+        end
+        local cr = units * unitPrice
+        PlayerWallet:add(cr, unit.name .. " " .. spec.walletNoun .. " sales")
+        unit.earned = (unit.earned or 0) + cr
+        PlayerForces.recordLedger(unit, now, "sale",
+            string.format("Sold %d %s", units, item.displayName), cr, units)
+        events[#events + 1] = {
+            text = string.format("%s sold %d %s for %s.",
+                unit.name, units, item.displayName, PlayerWallet.format(cr)),
+        }
+    end
+end
+
 --- The background work of some units, each where it works (a harvester's
 --- trip out and back added to every cycle).
 ---@param list PlayerUnit[]
@@ -1088,143 +1175,26 @@ function PlayerForces:workUnits(list, now)
                 if unit.kind == PlayerForces.Kind.Miner then
                     local ore = unit.focus and Items:getDefinition(unit.focus)
                         or pickOffscreenOre(systemId, h, unit.id * 31 + unit.cycles)
-                    local baseUnits = (kc and kc.unitsPerCycle) or 18
-                    local units = cappedCycleUnits(baseUnits, Logistics:crewBonus(unit), cycles)
-                    if ore and units > 0 then
-                        local unitPrice, sellLedger = offscreenSaleQuote(
-                            getLedgerIndex(), systemId, unit.homeKey, ore, h, 15, now)
-                        if unit.order == PlayerForces.Order.Deposit then
-                            local added = hangar:add(ore.id, units)
-                            unit.delivered = (unit.delivered or 0) + added
-                            if added > 0 then
-                                PlayerForces.recordLedger(unit, now, "deposit",
-                                    string.format("Mined %d %s into storage", added, ore.displayName),
-                                    0, added, added * unitPrice)
-                            end
-                            local overflow = units - added
-                            if overflow > 0 then
-                                if sellLedger then
-                                    sellLedger.stock[ore.id] = (sellLedger.stock[ore.id] or 0) + overflow
-                                end
-                                local cr = overflow * unitPrice
-                                PlayerWallet:add(cr, unit.name .. " ore overflow")
-                                unit.earned = (unit.earned or 0) + cr
-                                PlayerForces.recordLedger(unit, now, "sale",
-                                    string.format("Sold %d %s (overflow)", overflow, ore.displayName), cr, overflow)
-                            end
-                            events[#events + 1] = {
-                                text = string.format("%s mined %d %s into storage.", unit.name, added, ore.displayName),
-                            }
-                        else
-                            if sellLedger then
-                                sellLedger.stock[ore.id] = (sellLedger.stock[ore.id] or 0) + units
-                            end
-                            local cr = units * unitPrice
-                            PlayerWallet:add(cr, unit.name .. " ore sales")
-                            unit.earned = (unit.earned or 0) + cr
-                            PlayerForces.recordLedger(unit, now, "sale",
-                                string.format("Sold %d %s", units, ore.displayName), cr, units)
-                            events[#events + 1] = {
-                                text = string.format("%s sold %d %s for %s.",
-                                    unit.name, units, ore.displayName, PlayerWallet.format(cr)),
-                            }
-                        end
-                    end
+                    settleOffscreenExtraction(
+                        unit, ore, hangar, systemId, h, cycles, kc,
+                        Logistics:crewBonus(unit), now, getLedgerIndex, events, MINER_EXTRACTION)
 
                 elseif unit.kind == PlayerForces.Kind.Lunar then
                     -- the mineral of its system's moons that pays best at home, now
                     local best = LunarOps.best(systemId, unit.homeKey, unit.id)
                     local item = best and Items:getDefinition(best)
-                    local baseUnits = (kc and kc.unitsPerCycle) or 14
-                    local units = cappedCycleUnits(baseUnits, Logistics:crewBonus(unit), cycles)
-                    if item and units > 0 then
-                        local unitPrice, sellLedger = offscreenSaleQuote(
-                            getLedgerIndex(), systemId, unit.homeKey, item, h, 200, now)
-                        if unit.order == PlayerForces.Order.Deposit then
-                            local added = hangar:add(item.id, units)
-                            unit.delivered = (unit.delivered or 0) + added
-                            if added > 0 then
-                                PlayerForces.recordLedger(unit, now, "deposit",
-                                    string.format("Shuttled %d %s into storage", added, item.displayName),
-                                    0, added, added * unitPrice)
-                            end
-                            local overflow = units - added
-                            if overflow > 0 then
-                                if sellLedger then
-                                    sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + overflow
-                                end
-                                local cr = overflow * unitPrice
-                                PlayerWallet:add(cr, unit.name .. " mineral overflow")
-                                unit.earned = (unit.earned or 0) + cr
-                                PlayerForces.recordLedger(unit, now, "sale",
-                                    string.format("Sold %d %s (overflow)", overflow, item.displayName), cr, overflow)
-                            end
-                            events[#events + 1] = {
-                                text = string.format("%s shuttled %d %s into storage.", unit.name, added, item.displayName),
-                            }
-                        else
-                            if sellLedger then
-                                sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + units
-                            end
-                            local cr = units * unitPrice
-                            PlayerWallet:add(cr, unit.name .. " mineral sales")
-                            unit.earned = (unit.earned or 0) + cr
-                            PlayerForces.recordLedger(unit, now, "sale",
-                                string.format("Sold %d %s", units, item.displayName), cr, units)
-                            events[#events + 1] = {
-                                text = string.format("%s sold %d %s for %s.",
-                                    unit.name, units, item.displayName, PlayerWallet.format(cr)),
-                            }
-                        end
-                    end
+                    settleOffscreenExtraction(
+                        unit, item, hangar, systemId, h, cycles, kc,
+                        Logistics:crewBonus(unit), now, getLedgerIndex, events, LUNAR_EXTRACTION)
 
                 elseif unit.kind == PlayerForces.Kind.Harvester then
                     local here = PlayerForces.harvestableIn(systemId)
                     local item = unit.focus and Items:getDefinition(unit.focus)
                         or (#here > 0 and Items:getDefinition(here[(unit.id * 47 + unit.cycles) % #here + 1]))
                         or pickOffscreenHarvest(h, unit.id * 47 + unit.cycles)
-                    local baseUnits = (kc and kc.unitsPerCycle) or 6
-                    local units = cappedCycleUnits(baseUnits, Logistics:crewBonus(unit), cycles)
-                    if item and units > 0 then
-                        local unitPrice, sellLedger = offscreenSaleQuote(
-                            getLedgerIndex(), systemId, unit.homeKey, item, h, 60, now)
-                        if unit.order == PlayerForces.Order.Deposit then
-                            local added = hangar:add(item.id, units)
-                            unit.delivered = (unit.delivered or 0) + added
-                            if added > 0 then
-                                PlayerForces.recordLedger(unit, now, "deposit",
-                                    string.format("Harvested %d %s into storage", added, item.displayName),
-                                    0, added, added * unitPrice)
-                            end
-                            local overflow = units - added
-                            if overflow > 0 then
-                                if sellLedger then
-                                    sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + overflow
-                                end
-                                local cr = overflow * unitPrice
-                                PlayerWallet:add(cr, unit.name .. " salvage overflow")
-                                unit.earned = (unit.earned or 0) + cr
-                                PlayerForces.recordLedger(unit, now, "sale",
-                                    string.format("Sold %d %s (overflow)", overflow, item.displayName), cr, overflow)
-                            end
-                            events[#events + 1] = {
-                                text = string.format("%s harvested %d %s into storage.", unit.name, added, item.displayName),
-                            }
-                        else
-                            if sellLedger then
-                                sellLedger.stock[item.id] = (sellLedger.stock[item.id] or 0) + units
-                            end
-                            local cr = units * unitPrice
-                            PlayerWallet:add(cr, unit.name .. " salvage sales")
-                            unit.earned = (unit.earned or 0) + cr
-                            PlayerForces.recordLedger(unit, now, "sale",
-                                string.format("Sold %d %s", units, item.displayName), cr, units)
-                            events[#events + 1] = {
-                                text = string.format("%s sold %d %s for %s.",
-                                    unit.name, units, item.displayName, PlayerWallet.format(cr)),
-                            }
-                        end
-                    end
+                    settleOffscreenExtraction(
+                        unit, item, hangar, systemId, h, cycles, kc,
+                        Logistics:crewBonus(unit), now, getLedgerIndex, events, HARVESTER_EXTRACTION)
 
                 elseif unit.kind == PlayerForces.Kind.Trader then
                     if unit.order == PlayerForces.Order.Deposit then

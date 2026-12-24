@@ -1,6 +1,7 @@
 local WeaponClassData = require("Shared.Data.WeaponClassData")
 local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
+local Armor = require("Shared.Helpers.Armor")
 
 --- What a fit comes to, figure by figure, and what a swap would change: the
 --- numbers behind the Refit tab. Draws nothing.
@@ -20,7 +21,9 @@ local FitPreview = {}
 ---@field section FitSection
 ---@field label string
 ---@field show fun(v: number): string
+---@field value? fun(v: number): number what is shown of the stat, if not the stat itself
 ---@field points? boolean a share: its change reads in points, not percent of itself
+---@field less? boolean the smaller, the better
 ---@field rare? number left out while it is this (what a hull without the part has)
 
 ---@class (exact) FitRow
@@ -62,15 +65,15 @@ end
 ---@return string
 local function km(v) return string.format("%.0f km", v) end
 
---- Every figure, in the order the page lists them. For all of them more is
---- better.
+--- Every figure, in the order the page lists them. More is better, except
+--- where `less` says so.
 ---@type FitFigure[]
 FitPreview.FIGURES = {
     { key = "maxShield",    section = "defense", label = "Max Shield",     show = whole },
     { key = "shieldRegen",  section = "defense", label = "Shield Regen",   show = perSecond },
     { key = "shieldResist", section = "defense", label = "Shield Resist",  show = percent, points = true },
     { key = "maxHealth",    section = "defense", label = "Hull Integrity", show = whole },
-    { key = "armor",        section = "defense", label = "Armor",          show = decimal },
+    { key = "armor",        section = "defense", label = "Armor",          show = percent, points = true, value = Armor.share },
 
     { key = "thrust",            section = "avionics", label = "Thrust",          show = times },
     { key = "turn",              section = "avionics", label = "Turn Rate",       show = times },
@@ -78,7 +81,12 @@ FitPreview.FIGURES = {
     { key = "cargo",             section = "avionics", label = "Cargo Hold",      show = volume },
     { key = "warpSpool",         section = "avionics", label = "Warp Spool",      show = times, rare = 1 },
     { key = "hiddenCargo",       section = "avionics", label = "Hidden Hold",     show = volume, rare = 0 },
-    { key = "miningRate",        section = "avionics", label = "Mining Speed",    show = times, rare = 1 },
+    { key = "miningRate",        section = "avionics", label = "Harvest Speed",   show = times, rare = 1 },
+    { key = "rockRate",          section = "avionics", label = "Rock Mining Speed", show = times, rare = 1 },
+    { key = "gasRate",           section = "avionics", label = "Gas Siphon Speed",  show = times, rare = 1 },
+    { key = "starRate",          section = "avionics", label = "Starlight Speed",   show = times, rare = 1 },
+    { key = "salvageRate",       section = "avionics", label = "Salvage Speed",     show = times, rare = 1 },
+    { key = "signature",         section = "avionics", label = "Noticed From",    show = percent, rare = 1, less = true },
     { key = "signatureRange",    section = "avionics", label = "Signature Range", show = times, rare = 1 },
     { key = "signatureAccuracy", section = "avionics", label = "Track Accuracy",  show = times, rare = 1 },
     { key = "marketReach",       section = "avionics", label = "Market Reach",    show = jumps, rare = 0 },
@@ -88,7 +96,7 @@ FitPreview.FIGURES = {
     { key = "wellThrust",    section = "avionics", label = "Thrust Near Planets",     show = percent, points = true, rare = 0 },
     { key = "salvageHull",   section = "defense",  label = "Hull per Salvage",        show = percent, points = true, rare = 0 },
     { key = "covenant",      section = "defense",  label = "Cargo Saved on Loss",     show = percent, points = true, rare = 0 },
-    { key = "exposedArmor",  section = "defense",  label = "Armor, Shield Down",      show = decimal, rare = 0 },
+    { key = "exposedArmor",  section = "defense",  label = "Armor, Shield Down",      show = percent, points = true, value = Armor.share, rare = 0 },
     { key = "learnedResist", section = "defense",  label = "Learned Resistance",      show = percent, points = true, rare = 0 },
     { key = "thorns",        section = "defense",  label = "Damage Returned",         show = percent, points = true, rare = 0 },
     { key = "killShield",    section = "defense",  label = "Shield per Kill",         show = percent, points = true, rare = 0 },
@@ -127,6 +135,8 @@ function FitPreview.figures(stats, parts, cargo)
     local out = {}
     for _, f in ipairs(FitPreview.FIGURES) do out[f.key] = stats[f.key] or f.rare or 0 end
     out.cargo = cargo
+    -- (what all of it comes to once the shield is down)
+    if out.exposedArmor > 0 then out.exposedArmor = out.exposedArmor + out.armor end
     ---@type number|nil
     local slowest = nil
     -- (under a Vow Engine only the largest gun fires)
@@ -159,12 +169,13 @@ end
 ---@param after number
 ---@return FitRow
 function FitPreview.row(f, before, after)
+    if f.value then before, after = f.value(before), f.value(after) end
     local was, now = f.show(before), f.show(after)
     ---@type FitRow
     local row = { label = f.label, before = was, after = now, change = "", sign = 0, weight = 0 }
     if was == now then return row end
     local diff = after - before
-    row.sign = diff > 0 and 1 or -1
+    row.sign = (diff > 0) ~= (f.less == true) and 1 or -1
     local mark = diff > 0 and "+" or "-"
     local share = math.abs(before) > 1e-9 and math.abs(diff / before) or nil
     row.weight = f.points and math.abs(diff) or share or 1

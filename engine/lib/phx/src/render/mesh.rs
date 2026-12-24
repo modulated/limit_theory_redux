@@ -2,7 +2,7 @@ use std::cell::{Ref, RefMut};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
-use glam::{Vec2, Vec3, Vec4};
+use glam::{Mat3, Vec2, Vec3, Vec4};
 use rapier3d_f64::prelude as rp;
 
 use super::{
@@ -500,7 +500,60 @@ pub struct Computed {
     pub radius: f32,
 }
 
+/// Minimum squared length for a normal vector to be safely normalized.
+const NORMAL_EPSILON_SQ: f32 = 1e-12;
+
+/// Safely normalize `n`, falling back to normalized `fallback` or `Vec3::Y`
+/// when `n` is degenerate or non-finite.
+fn safe_normalize_normal(n: Vec3, fallback: Vec3) -> Vec3 {
+    if n.is_finite() {
+        let len_sq = n.length_squared();
+        if len_sq > NORMAL_EPSILON_SQ {
+            return n / len_sq.sqrt();
+        }
+    }
+    if fallback.is_finite() {
+        let len_sq = fallback.length_squared();
+        if len_sq > NORMAL_EPSILON_SQ {
+            return fallback / len_sq.sqrt();
+        }
+    }
+    Vec3::Y
+}
+
 impl MeshShared {
+    fn flip_winding_and_normals(&mut self) {
+        for tri in self.index.as_chunks_mut::<3>().0 {
+            tri.swap(1, 2);
+        }
+        for v in &mut self.vertex {
+            v.n = -v.n;
+        }
+        self.version += 1;
+    }
+
+    fn apply_transform(&mut self, matrix: &Matrix) {
+        let m3 = matrix.upper_left_mat3();
+        let c0 = m3.x_axis;
+        let c1 = m3.y_axis;
+        let c2 = m3.z_axis;
+        let det = c0.dot(c1.cross(c2));
+        // Adjugate-transpose (cofactor matrix) transforms normals without dividing by det,
+        // avoiding Inf/NaN on singular matrices while preserving exact orientation.
+        let normal_matrix = Mat3::from_cols(c1.cross(c2), c2.cross(c0), c0.cross(c1));
+
+        for v in &mut self.vertex {
+            v.p = matrix.transform_point3(v.p);
+            v.n = safe_normalize_normal(normal_matrix * v.n, v.n);
+        }
+
+        if det < 0.0 {
+            self.flip_winding_and_normals();
+        } else {
+            self.version += 1;
+        }
+    }
+
     fn update_info(&mut self) {
         if self.version_info == self.version {
             return;
@@ -895,11 +948,13 @@ impl Mesh {
     pub fn new_box_sphere(res: i32) -> Mesh {
         let mut this = Mesh::new_box(res);
 
-        // Normalize all points.
+        // Normalize all points and assign radial normals.
         {
             let mut vertex_data = this.get_vertex_data_mut();
             for v in vertex_data.iter_mut() {
-                v.p = v.p.normalize();
+                let radial = safe_normalize_normal(v.p, v.n);
+                v.p = radial;
+                v.n = radial;
             }
         }
 
@@ -1101,14 +1156,7 @@ impl Mesh {
     }
 
     pub fn invert(&mut self) -> &mut Mesh {
-        {
-            let this = &mut *self.shared.as_mut();
-            for i in (0..this.index.len()).step_by(3) {
-                this.index.swap(i + 1, i + 2);
-            }
-            this.version += 1;
-        }
-
+        self.shared.as_mut().flip_winding_and_normals();
         self
     }
 
@@ -1138,17 +1186,8 @@ impl Mesh {
     }
 
     pub fn scale(&mut self, x: f32, y: f32, z: f32) -> &mut Mesh {
-        {
-            let mut this = self.shared.as_mut();
-
-            for v in &mut this.vertex {
-                v.p.x *= x;
-                v.p.y *= y;
-                v.p.z *= z;
-            }
-            this.version += 1;
-        }
-
+        let matrix = Matrix::scaling(x, y, z);
+        self.transform(&matrix);
         self
     }
 
@@ -1172,12 +1211,7 @@ impl Mesh {
     }
 
     pub fn transform(&mut self, matrix: &Matrix) {
-        let mut this = self.shared.as_mut();
-
-        for v in &mut this.vertex {
-            v.p = matrix.transform_point3(v.p);
-        }
-        this.version += 1;
+        self.shared.as_mut().apply_transform(matrix);
     }
 
     pub fn compute_normals(&mut self) {
@@ -1201,7 +1235,7 @@ impl Mesh {
         }
 
         for v in &mut this.vertex {
-            v.n = v.n.normalize();
+            v.n = safe_normalize_normal(v.n, Vec3::Y);
         }
 
         this.version += 1;
@@ -1490,6 +1524,99 @@ mod tests {
         // Without a GPU, fallback finish() reads zeros -> finite 0.0 values stored cleanly.
         for v in mesh.get_vertex_data().iter() {
             assert!(v.uv.x.is_finite());
+        }
+    }
+
+    #[test]
+    fn box_sphere_assigns_unit_radial_normals_and_validates() {
+        let mesh = Mesh::new_box_sphere(4);
+        assert_eq!(mesh.validate(), 0);
+        for v in mesh.get_vertex_data().iter() {
+            assert!((v.p.length() - 1.0).abs() < 1e-5);
+            assert!((v.n.length() - 1.0).abs() < 1e-5);
+            assert!(v.p.dot(v.n) > 0.9999);
+        }
+    }
+
+    #[test]
+    fn invert_flips_winding_and_negates_normals() {
+        let mut mesh = Mesh::new_box(2);
+        let orig_verts: Vec<Vertex> = mesh.get_vertex_data().to_vec();
+        let orig_indices: Vec<i32> = mesh.get_index_data().to_vec();
+
+        mesh.invert();
+        assert_eq!(mesh.validate(), 0);
+
+        for (before, after) in orig_verts.iter().zip(mesh.get_vertex_data().iter()) {
+            assert!((before.n + after.n).length() < 1e-5);
+        }
+        let new_indices = mesh.get_index_data();
+        for (before, after) in orig_indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(new_indices.as_chunks::<3>().0)
+        {
+            assert_eq!(*after, [before[0], before[2], before[1]]);
+        }
+    }
+
+    #[test]
+    fn scale_and_transform_preserve_outward_normals_and_winding() {
+        // Non-uniform positive scale on a sphere tilts normals by inverse-scale.
+        let mut sphere = Mesh::new_box_sphere(2);
+        sphere.scale(2.2, 0.8, 1.2);
+        assert_eq!(sphere.validate(), 0);
+        for v in sphere.get_vertex_data().iter() {
+            let expected = Vec3::new(
+                v.p.x / (2.2 * 2.2),
+                v.p.y / (0.8 * 0.8),
+                v.p.z / (1.2 * 1.2),
+            )
+            .normalize();
+            assert!((v.n.length() - 1.0).abs() < 1e-5);
+            assert!(v.n.dot(expected) > 0.999);
+        }
+
+        // Negative-determinant reflection flips winding and keeps outward normals.
+        let mut mirrored = Mesh::new_box(2);
+        mirrored.scale(-1.0, 1.0, 1.0);
+        assert_eq!(mirrored.validate(), 0);
+        let verts = mirrored.get_vertex_data();
+        let indices = mirrored.get_index_data();
+        for tri in indices.as_chunks::<3>().0 {
+            let p0 = verts[tri[0] as usize].p;
+            let p1 = verts[tri[1] as usize].p;
+            let p2 = verts[tri[2] as usize].p;
+            let face_n = (p1 - p0).cross(p2 - p0).normalize();
+            for &idx in tri {
+                let vn = verts[idx as usize].n;
+                assert!(vn.dot(face_n) > 0.999);
+            }
+        }
+
+        // Rotation updates normals along with positions.
+        let mut rotated = Mesh::new_box(2);
+        rotated.rotate_y(std::f32::consts::FRAC_PI_2);
+        assert_eq!(rotated.validate(), 0);
+        let rverts = rotated.get_vertex_data();
+        let rindices = rotated.get_index_data();
+        for tri in rindices.as_chunks::<3>().0 {
+            let p0 = rverts[tri[0] as usize].p;
+            let p1 = rverts[tri[1] as usize].p;
+            let p2 = rverts[tri[2] as usize].p;
+            let face_n = (p1 - p0).cross(p2 - p0).normalize();
+            for &idx in tri {
+                assert!(rverts[idx as usize].n.dot(face_n) > 0.999);
+            }
+        }
+
+        // Degenerate zero scale does not introduce NaN normals.
+        let mut singular = Mesh::new_box(2);
+        singular.scale(0.0, 1.0, 1.0);
+        for v in singular.get_vertex_data().iter() {
+            assert!(v.n.is_finite());
+            assert!((v.n.length() - 1.0).abs() < 1e-5);
         }
     }
 }

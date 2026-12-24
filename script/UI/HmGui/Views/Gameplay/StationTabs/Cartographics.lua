@@ -1,5 +1,4 @@
 local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
-local E = require("UI.HmGui.Styles.EdgeStyle")
 local PlayerWallet = S.PlayerWallet
 local ContractBoard = S.ContractBoard
 local StationFrame, state = S.StationFrame, S.state
@@ -102,35 +101,6 @@ local FILTERS = {
     { id = "all",         label = "All surveyed" },
     { id = "submitted",   label = "Submitted" },
 }
-
----@param tier integer
----@return Color
-local function tierColor(tier)
-    local c = ContractBoard.tierColor(tier)
-    return E.rgb(c, 1)
-end
-
----@param seconds number|nil
----@return string
-local function clock(seconds)
-    seconds = math.max(0, seconds or 0)
-    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
-end
-
----@param tier integer|nil
----@param tierName string|nil
-local function drawTierBadge(tier, tierName)
-    local idx = tier or 1
-    local tc = tierColor(idx)
-    Gui:beginStackContainer()
-    Gui:setPadding(px(7), px(2))
-    Gui:setBackgroundColor(E.alpha(tc, 0.14))
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(tc)
-    txt(string.format("T%d %s", idx, tierName or ContractBoard.tier(idx).name or "Local"), F.MONO_MED, 11, tc)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:endContainer()
-end
 
 ---@param _station Entity
 ---@param W number
@@ -375,7 +345,7 @@ function StationTabs.cartographics(_station, W, H)
                 local detail = #parts > 0 and ("  ·  " .. table.concat(parts, ", ")) or ""
                 sub = string.format("%d/%d systems%s", prog, goal, detail)
             end
-            if k.expiresAt then sub = sub .. "  ·  " .. clock(k.expiresAt - (g.simTime or 0)) .. " left" end
+            if k.expiresAt then sub = sub .. "  ·  " .. StationFrame.clock(k.expiresAt - (g.simTime or 0)) .. " left" end
             txt(truncate(sub, expTitleW, F.BODY, 12), F.BODY, 12, k.ready and C.GAIN or C.SUB)
             Gui:endContainer()
             cell(140, StationFrame.credits(k.reward), F.MONO, 14, C.VALUE, RIGHT)
@@ -408,7 +378,7 @@ function StationTabs.cartographics(_station, W, H)
             local isSel = (st.focus == "expedition") and (st.offerIndex == entry.offerIdx)
             local _, click = StationFrame.row(rowH, isSel)
             StationFrame.twoLine(expTitleW, truncate(o.title, expTitleW, F.HEAD_SEMI, 14),
-                string.format("T%d %s  ·  %s", o.tier or 1, o.tierName or "Local", clock(o.duration)),
+                string.format("T%d %s  ·  %s", o.tier or 1, o.tierName or "Local", StationFrame.clock(o.duration)),
                 C.TEXT, F.HEAD_SEMI)
             cell(140, StationFrame.credits(o.reward), F.MONO, 14, C.VALUE, RIGHT)
             cell(150, string.format("+%.2f rep", o.standing or 0.03), F.MONO, 13, C.GAIN, RIGHT)
@@ -427,18 +397,7 @@ function StationTabs.cartographics(_station, W, H)
 
     -- Right detail panel
     StationFrame.panel(detailW, H, { pad = 24, padY = 22, spacing = 12 })
-    ---@param label string
-    ---@param value string
-    ---@param color Color|nil
-    local function pair(label, value, color)
-        Gui:beginStackContainer()
-        Gui:setFixedWidth(px(detailW - 48))
-        txt(label, F.BODY_SEMI, 12, C.DIM)
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt(value, F.BODY_SEMI, 14, color or C.TEXT)
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:endContainer()
-    end
+    local rowW = detailW - 48
 
     if st.focus == "expedition" and surveyOffers[st.offerIndex] then
         local o = surveyOffers[st.offerIndex]
@@ -446,33 +405,27 @@ function StationTabs.cartographics(_station, W, H)
         Gui:setSpacing(px(10))
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         txt("Survey Expedition", F.HEAD, 16, C.ACCENT)
-        drawTierBadge(o.tier, o.tierName)
+        S.drawContractTierBadge(o.tier, o.tierName)
         Gui:endContainer()
         StationFrame.para(detailW - 48, o.title, 20, C.TEXT)
         if o.briefing and o.briefing ~= "" then
-            Gui:beginHorizontalContainer()
-            Gui:setPadding(px(12), px(10))
-            Gui:setBackgroundColor(C.TILE)
-            Gui:setBorderWidth(1)
-            Gui:setBorderColor(C.RULE)
-            StationFrame.para(detailW - 76, o.briefing, 13, C.SUB)
-            Gui:endContainer()
+            StationFrame.callout(detailW - 76, o.briefing)
         end
         rule()
-        pair("ISSUER", o.issuerLabel or "—")
-        pair("DURATION", clock(o.duration))
+        StationFrame.pair(rowW, "ISSUER", o.issuerLabel or "—")
+        StationFrame.pair(rowW, "DURATION", StationFrame.clock(o.duration))
         local minScans = math.max(1, o.minScans or 1)
-        pair("TARGETS", StationFrame.plural(o.goal or #(o.surveySystems or {}), "system"), C.VALUE)
-        pair("DISCOVERIES", string.format("%d per system", minScans), C.WARN)
+        StationFrame.pair(rowW, "TARGETS", StationFrame.plural(o.goal or #(o.surveySystems or {}), "system"), C.VALUE)
+        StationFrame.pair(rowW, "DISCOVERIES", string.format("%d per system", minScans), C.WARN)
         for _, target in ipairs(o.surveySystems or {}) do
             local req = math.max(1, target.required or minScans)
-            pair("  · SYSTEM", string.format("%s (%d scan%s)", target.name, req, req == 1 and "" or "s"), C.SUB)
+            StationFrame.pair(rowW, "  · SYSTEM", string.format("%s (%d scan%s)", target.name, req, req == 1 and "" or "s"), C.SUB)
         end
         rule()
-        pair("REWARD", StationFrame.credits(o.reward), C.VALUE)
-        pair("STANDING", string.format("+%.2f with %s", o.standing or 0.03, buyerName), C.GAIN)
+        StationFrame.pair(rowW, "REWARD", StationFrame.credits(o.reward), C.VALUE)
+        StationFrame.pair(rowW, "STANDING", string.format("+%.2f with %s", o.standing or 0.03, buyerName), C.GAIN)
         if (o.meritBonus or 0) > 0 then
-            pair("MERIT BONUS", string.format("+%d faction merit", o.meritBonus), C.ACCENT)
+            StationFrame.pair(rowW, "MERIT BONUS", string.format("+%d faction merit", o.meritBonus), C.ACCENT)
         end
         rule()
         local maxC = Config.game.contracts.maxActive
@@ -500,16 +453,16 @@ function StationTabs.cartographics(_station, W, H)
         txt("SYSTEM SURVEY DOSSIER", F.HEAD, 15, C.ACCENT)
         txt(row.name, F.HEAD, 22, C.TEXT)
         rule()
-        pair("BUYER", buyerName)
-        pair("DISTANCE", info.jumps == 0 and "Local system" or string.format("%s (×%.2f)", StationFrame.plural(info.jumps, "jump"), info.distanceMult))
-        pair("INTEL VALUE", string.format("%s (×%.2f)", info.rivalryReason, info.rivalryMult),
+        StationFrame.pair(rowW, "BUYER", buyerName)
+        StationFrame.pair(rowW, "DISTANCE", info.jumps == 0 and "Local system" or string.format("%s (×%.2f)", StationFrame.plural(info.jumps, "jump"), info.distanceMult))
+        StationFrame.pair(rowW, "INTEL VALUE", string.format("%s (×%.2f)", info.rivalryReason, info.rivalryMult),
             info.rivalryMult > 1.0 and C.ACCENT or C.SUB)
         if info.isUpdate then
-            pair("TOTAL TELEMETRY", StationFrame.credits(info.totalBaseCredits))
-            pair("PREVIOUSLY PAID", StationFrame.credits(info.paidBaseCredits), C.DIM)
-            pair("UNPAID DELTA", StationFrame.credits(info.baseCredits), C.VALUE)
+            StationFrame.pair(rowW, "TOTAL TELEMETRY", StationFrame.credits(info.totalBaseCredits))
+            StationFrame.pair(rowW, "PREVIOUSLY PAID", StationFrame.credits(info.paidBaseCredits), C.DIM)
+            StationFrame.pair(rowW, "UNPAID DELTA", StationFrame.credits(info.baseCredits), C.VALUE)
         else
-            pair("BASE TELEMETRY", StationFrame.credits(info.alreadySold and info.totalBaseCredits or info.baseCredits))
+            StationFrame.pair(rowW, "BASE TELEMETRY", StationFrame.credits(info.alreadySold and info.totalBaseCredits or info.baseCredits))
         end
         rule()
         if not dossierCache.valid
@@ -541,21 +494,21 @@ function StationTabs.cartographics(_station, W, H)
         local stations = dossierCache.stations
         local anomalies = dossierCache.anomalies
         local salvageSites = dossierCache.salvageSites
-        pair("RESOURCES LOGGED", tostring(#resources), C.VALUE)
+        StationFrame.pair(rowW, "RESOURCES LOGGED", tostring(#resources), C.VALUE)
         if dossierCache.resourceSummary then
             StationFrame.para(detailW - 48, dossierCache.resourceSummary, 12, C.SUB)
         end
-        pair("STATIONS OBSERVED", tostring(#stations), C.VALUE)
-        pair("ANOMALIES SCANNED", tostring(#anomalies), #anomalies > 0 and C.ACCENT or C.SUB)
-        pair("SALVAGE SITES", tostring(#salvageSites), #salvageSites > 0 and C.ACCENT or C.SUB)
+        StationFrame.pair(rowW, "STATIONS OBSERVED", tostring(#stations), C.VALUE)
+        StationFrame.pair(rowW, "ANOMALIES SCANNED", tostring(#anomalies), #anomalies > 0 and C.ACCENT or C.SUB)
+        StationFrame.pair(rowW, "SALVAGE SITES", tostring(#salvageSites), #salvageSites > 0 and C.ACCENT or C.SUB)
         rule()
-        pair("PAYOUT", info.alreadySold and "ALREADY SUBMITTED" or StationFrame.credits(info.credits),
+        StationFrame.pair(rowW, "PAYOUT", info.alreadySold and "ALREADY SUBMITTED" or StationFrame.credits(info.credits),
             info.alreadySold and C.DIM or C.VALUE)
         if not info.alreadySold then
             if info.standing > 0 or info.merit > 0 then
-                pair("STANDING", string.format("+%.2f  ·  +%d merit", info.standing, info.merit), C.GAIN)
+                StationFrame.pair(rowW, "STANDING", string.format("+%.2f  ·  +%d merit", info.standing, info.merit), C.GAIN)
             else
-                pair("STANDING", "Maxed for this system", C.DIM)
+                StationFrame.pair(rowW, "STANDING", "Maxed for this system", C.DIM)
             end
         end
         rule()

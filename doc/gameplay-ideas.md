@@ -15,7 +15,7 @@ runs for a gate and can be chased through it; a contract runs on a time limit
 and its target stays within two jumps of the board that posted it (it wanders
 on while the player is elsewhere). The kill gives a voucher -- credits,
 security standing, commendations -- cashed on docking at any station not a
-pirate's, lost with the ship. The wreck drops Mk II fittings; commendations
+pirate's, lost with the ship. The wreck drops anointed fittings; commendations
 buy them at the requisitions. A target that gets away or kills the player
 comes back a tier up (a nemesis); renown (from Bloodhound) sends revenge hunters.
 
@@ -73,7 +73,7 @@ market tab (PRICE HISTORY), with the events moving it.
 
 ## Miner ●●●○○
 
-**There:** the mining laser on a weapon mount, in cycles (a Mk II, faster);
+**There:** the mining laser on a weapon mount, in cycles (an anointed one, faster);
 the survey scanner reads what a rock holds; rocks have ores and yields that
 run out; ores vary by system; NPC miners compete and stock the stations;
 pirates lurk in the belts; mining outposts deploy on a belt.
@@ -105,7 +105,7 @@ nothing better than the base kit, so it does not feed combat.
 **Ideas:**
 - Blueprint research: material and time efficiency (EVE).
 - Industry contracts: a station orders products (the requests board again).
-- Reverse-engineering a Mk II prize into a blueprint -- bounties feed industry
+- Reverse-engineering an anointed prize into a blueprint -- bounties feed industry
   (Starsector's blueprint drops).
 - Outpost upgrades: lines, storage, defences, visible growth (X4 stations).
 
@@ -197,7 +197,7 @@ ship only, and NPCs never warp. What the player gets in a well:
   `SalvageSites`), unstable anomalies analysed for their stability and far
   side are in; deeper charting & jump-drive-only systems remain future work.
 - **Salvager:** wrecks, derelicts, abandoned station ruins, encrypted caches,
-  and the Tractor Beam Mk I tool are in; an autonomous NPC salvager role and
+  and the Tractor Beam tool are in; an autonomous NPC salvager role and
   blueprint-fragment reconstruction remain future work.
 - **Smuggler:** contraband, scans at security stations, fat margins in
   lawless space (Escape Velocity, Freelancer).
@@ -225,7 +225,7 @@ ship only, and NPCs never warp. What the player gets in a well:
   include a **Flex Assembly Bay** that dynamically re-tools toward high-margin
   or `Attrition`-demanded recipes.
 - Closed crafting loops: `Bio-Synthesis Vat` (Nitrogen -> Biomass) and
-  `Proton Condensate Isotope Enrichment` (Helium -> Proton Condensate), plus `zones.toml`
+  `Caged Lightning Isotope Enrichment` (Helium -> Caged Lightning), plus `zones.toml`
   harvested gases/exotics verified in `tools/data-check.lua`.
 - Reactive NPC behavior: lawful haulers & miners broadcast distress calls that
   pull nearby Security/Mercenary interceptors; miners prioritize high-demand ores
@@ -268,5 +268,5 @@ ship only, and NPCs never warp. What the player gets in a well:
 5. **The outlaw path** (its design to be agreed first).
 
 Then, by value for the work: signature abilities for the bounty tiers,
-blueprint research and reverse-engineering Mk II prizes, player-owned autonomous
+blueprint research and reverse-engineering anointed prizes, player-owned autonomous
 traders/miners, dynamic system security drift, and competing regional factions.

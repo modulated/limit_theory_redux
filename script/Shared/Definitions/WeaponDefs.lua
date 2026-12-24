@@ -380,7 +380,7 @@ WeaponDefinition {
     },
 }
 
--- Improved variants: the Mk II of a weapon, won from bounty targets (their
+-- Improved variants: the anointed version of a weapon, won from bounty targets (their
 -- wrecks drop them, Config.game.bounties) and bought with commendations.
 -- The same weapon, a step better: harder hitting, quicker to cycle, a little
 -- longer reaching.
@@ -402,7 +402,7 @@ for _, v in ipairs(MARK_II) do
             rawset(spec, k, value)
         end
         spec.id = v.id
-        spec.name = base.name .. " Mk II"
+        spec.name = base.name .. ", Anointed"
         spec.damage = (base.damage or 0) * MK2_DAMAGE
         if base.damagePerSecond then spec.damagePerSecond = base.damagePerSecond * MK2_DAMAGE end
         spec.cooldown = (base.cooldown or 0) * MK2_COOLDOWN
@@ -433,7 +433,7 @@ local FACTION_GUNS = {
     { base = Enums.Weapon.Type.LaserBolt, id = Enums.Weapon.Type.SovereignLance, name = "Sovereign Lancer",
         damage = 1.3, cooldown = 0.8, range = 1.15 },
 }
--- Mk II patterns (the player's hub reverse-engineers a captured gun): a
+-- Anointed patterns (the player's hub reverse-engineers a captured gun): a
 -- seventh harder, a twentieth quicker, a little further
 local PATTERN_GUNS = {
     { from = Enums.Weapon.Type.BulwarkBeam, id = Enums.Weapon.Type.BulwarkBeamMk2 },
@@ -446,7 +446,7 @@ local PATTERN_GUNS = {
 for _, p in ipairs(PATTERN_GUNS) do
     for _, g in ipairs(FACTION_GUNS) do
         if g.id == p.from then
-            FACTION_GUNS[#FACTION_GUNS + 1] = { base = g.base, id = p.id, name = g.name .. " Mk II",
+            FACTION_GUNS[#FACTION_GUNS + 1] = { base = g.base, id = p.id, name = g.name .. ", Anointed",
                 damage = g.damage * 1.15, cooldown = g.cooldown * 0.95, range = g.range * 1.05 }
             break
         end

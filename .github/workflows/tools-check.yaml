@@ -7,6 +7,8 @@ on:
     paths:
       - "tools/**/*.py"
       - "tools/**/*.js"
+      - "tools/data-editor/index.html"
+      - "tools/ci/*.json"
       - "!tools/crash-relay/**"
       - "pyproject.toml"
       - ".github/workflows/*.yaml"
@@ -18,6 +20,8 @@ on:
     paths:
       - "tools/**/*.py"
       - "tools/**/*.js"
+      - "tools/data-editor/index.html"
+      - "tools/ci/*.json"
       - "!tools/crash-relay/**"
       - "pyproject.toml"
       - ".github/workflows/*.yaml"

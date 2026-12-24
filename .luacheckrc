@@ -473,7 +473,7 @@ read_globals = {
     "WorkerFunction",
 
     -- Core.Structures (inlined into _G)
-    "Class", "Subclass", "List", "Map", "Settings",
+    "Class", "Subclass", "List", "Map",
 
     -- Core.CFFI (inlined into _G)
     "CPointer", "CStruct", "Type",

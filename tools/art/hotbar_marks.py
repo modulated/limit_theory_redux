@@ -236,6 +236,12 @@ MARKS = {
                            poly(2, 38, 46, 38, 46, 46, 2, 46)],
     # a bell, singing
     'ability_choir': [poly(18, 3, 30, 3, 34, 24, 40, 33, 8, 33, 14, 24), disc(24, 40, 5), arc(24, 18, 21, 5, 60, 60), arc(24, 18, 21, 5, 240, 60)],
+    # a pick
+    'ability_pickers': [path('M2 20C11 3 37 3 46 20C36 12 30 12 28 12h-8C18 12 12 12 2 20z'), poly(20.5, 15, 27.5, 15, 27.5, 46, 20.5, 46)],
+    # a net on a pole
+    'ability_gleaners': [disc(30, 18, 17), *(cut(poly(x, y, x + 7, y, x + 7, y + 7, x, y + 7)) for x in (21, 32) for y in (9, 20)), poly(15, 27, 21, 33, 8, 46, 2, 40)],
+    # a spade
+    'ability_gravediggers': [poly(13, 1, 35, 1, 35, 8, 27.5, 8, 27.5, 21, 38, 21, 38, 35, 24, 47, 10, 35, 10, 21, 20.5, 21, 20.5, 8, 13, 8)],
     # a drop, washed
     'ability_riftRefine': [path('M24 10c3 6 9 11 9 18 0 5-4 9-9 9c-5 0-9-4-9-9c0-7 6-12 9-18z'), arc(24, 24, 22, 5.5, 25, 130), arc(24, 24, 22, 5.5, 205, 130)],
     # a gun with its legs down

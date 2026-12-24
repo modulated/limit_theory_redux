@@ -54,7 +54,9 @@ MaterialType {
     shader   = { "wvp_asteroid", "material/asteroid" },
     state    = { blend = BlendMode.Disabled },
     textures = {
-        texDiffuse = { tex = Cache.Texture('rock', false, true) },
+        texDiffuse   = { tex = Cache.Texture('rock/01_d', false, true) },
+        texNormal    = { tex = Cache.Texture('rock/01_n') },
+        texRoughness = { tex = Cache.Texture('rock/01_r') },
     },
     -- drawUser[0]: xyz = mineral albedo tint, w = roughness
     -- drawUser[1]: xyz = non-uniform local shape scale, w = fracture crevice glow
@@ -197,6 +199,14 @@ MaterialType {
         depthWrite = false,
     },
     defaults = { atmoTint = Vec3f(1.0, 1.0, 1.0), sunLight = 3.2, airDensity = 1.0, haze = 1.0, airSteps = 12 },
+    -- drawUser[1..3]: the moons that can shadow it, [4], [5].xy its ring's plane and band
+    ---@param entity Entity
+    ---@param user DrawUserBuffer
+    perDraw  = function(entity, user)
+        local Eclipses = eclipses()
+        Eclipses.fill(entity, user, 1)
+        Eclipses.fillRing(entity, user, 4)
+    end,
 }
 
 -- Per instance: rMin, rMax, ringHeight, planetRadius, seed and its look (PlanetMaterials.ring);

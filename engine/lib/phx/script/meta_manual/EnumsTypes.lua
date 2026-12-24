@@ -241,14 +241,6 @@
 ---@field LimitTheory "LimitTheory"
 ---@field Illustris "Illustris"
 
----@class (exact) EnumsUIScrollDirection
----@field Both 0
----@field Horizontal 1
----@field Vertical 2
-
----@class (exact) EnumsUI
----@field ScrollDirection EnumsUIScrollDirection
-
 ---@class (exact) EnumsWeaponCategory
 ---@field Turret 1
 ---@field Bay 2

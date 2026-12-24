@@ -5,6 +5,7 @@ local Rendering = require("Modules.Rendering.Components")
 local Constructs = require("Modules.Constructs.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 
 local ffi = require("ffi")
@@ -89,6 +90,7 @@ local function render(entity, blendMode)
     ---@cast DrawBlock -nil
     ---@cast beamMesh -nil
     pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local d = pass:alloc(DrawBlock)
     ffi.copy(d.mWorld, matrix, 64)
     local seedCmp = entity:get(Core.Seed)

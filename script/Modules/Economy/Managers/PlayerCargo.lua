@@ -91,7 +91,10 @@ function PlayerCargo:weightPenalty(hullClass)
         return { mass = 0, ratio = 0, flightMult = 1.0, turnMult = 1.0, warpSpeedMult = 1.0, warpChargeMult = 1.0 }
     end
     local ref = HULL_REF_MASS[hullClass or "M"] or 1800
-    local ratio = mass / ref
+    -- (a freighter's spine carries most of it: hulls.toml `cargoDrag`)
+    local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
+    local hull = PlayerFleet.hullOf(PlayerFleet:active())
+    local ratio = mass / ref * (hull and hull.cargoDrag or 1)
     return {
         mass = mass,
         ratio = ratio,

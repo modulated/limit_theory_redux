@@ -1685,7 +1685,7 @@ function Meridian:onStateSim(data)
     elseif self.playerShip then
         AbilitySystem:clearShip(self.playerShip)
     end
-    require("Modules.Constructs.Managers.CarrierBays").update(self)
+    require("Modules.Constructs.Managers.CarrierBays").update(self, dt)
     require("Modules.Constructs.Managers.Drones").update(self, dt)
     require("Modules.Constructs.Managers.ClosedRing").update(self)
     self:updateRevenge(dt)
@@ -1752,7 +1752,7 @@ function Meridian:onStateSim(data)
     self.npcs:update(dt)
     self:updateOutpostDefenses(dt)
     self:updatePlayerForces(dt)
-    -- Sovereign Command Core (K · C): project fleetAura (+damage, +tracking, +shield regen)
+    -- The Empty Chair (K · C): project fleetAura (+damage, +tracking, +shield regen)
     -- onto all player-owned escorts/mercenaries/drones within 60 km (6.0 GU). A
     -- Hollow Crown lends them the flagship's shield over the same distance.
     if self.playerShip and self.playerShip:isValid() and not self.docked and self.npcs then

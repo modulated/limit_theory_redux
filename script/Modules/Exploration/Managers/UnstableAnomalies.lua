@@ -64,7 +64,6 @@ local Copy = require("Shared.Copy")
 ---@field collapsed boolean
 
 ---@class (exact) UnstableAnomaliesSave
----@field version integer
 ---@field epoch integer
 ---@field nextId integer
 ---@field lastSimTime number|nil
@@ -281,6 +280,7 @@ local function makeHoleRenderer(anom)
         elseif blendMode == BlendMode.Additive then
             -- A faint warm glow round it, seen from far off
             pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+            SceneDepth.bind(pass, 0)
             drawBillboard(pass, eye, x, y, z, 1.0, 0.86, 0.68, 0.22 * stab, HOLE_SIZE * 0.9)
         end
     end
@@ -1001,7 +1001,6 @@ function UnstableAnomalies:save()
         }
     end
     return {
-        version = 2,
         epoch = self.epoch,
         nextId = self.nextId,
         lastSimTime = self.lastSimTime,
@@ -1009,7 +1008,7 @@ function UnstableAnomalies:save()
     }
 end
 
----@param data UnstableAnomaliesSave|table<string, UnstableAnomalyPersisted>|nil
+---@param data UnstableAnomaliesSave|nil
 function UnstableAnomalies:restore(data)
     self.pairs = {}
     self.persisted = {}
@@ -1018,8 +1017,8 @@ function UnstableAnomalies:restore(data)
     self.lastSimTime = nil
     if type(data) ~= "table" then return end
 
-    -- New galaxy-wide wormhole pair layout (version 2); legacy per-system saves
-    -- omit `pairs` and fall back cleanly to generating a fresh network on enterSystem.
+    -- Galaxy-wide wormhole pair layout; if `pairs` is absent, enterSystem
+    -- generates a fresh network.
     local savedPairs = data.pairs
     if type(savedPairs) ~= "table" then return end
 

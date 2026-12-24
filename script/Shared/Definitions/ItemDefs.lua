@@ -12,7 +12,7 @@ local Fields = require("Shared.Data.Fields")
 -- never change or be reused. The registry refuses a missing or duplicate id,
 -- and so does this, with the line it is on.
 
-local FIELDS = { "id", "name", "group", "mass", "volume", "price", "description", "prize" }
+local FIELDS = { "id", "name", "group", "mass", "volume", "price", "description", "prize", "found" }
 
 local file = Toml.load("items.toml")
 local itemEntries = file.item
@@ -57,6 +57,7 @@ for _, entry in ipairs(itemEntries) do
         startEquilibriumPrice = f:optNum("price", 0),
         description = f:optStr("description"),
         prize = f:optBool("prize"),
+        found = f:optBool("found"),
     }
 end
 
@@ -89,9 +90,9 @@ end
 ---@field Credit ItemDefinition
 
 ---@class (exact) ItemsData
----@field VolatileCircuit ItemDefinition
----@field EncryptedFieldArray ItemDefinition
----@field QuantumEntangler ItemDefinition
+---@field GhostCircuit ItemDefinition
+---@field SealedCipher ItemDefinition
+---@field LesserFamiliar ItemDefinition
 
 ---@class (exact) ItemsOre
 ---@field Iridite ItemDefinition
@@ -104,11 +105,11 @@ end
 ---@field Chondrite ItemDefinition
 
 ---@class (exact) ItemsRawMaterials
----@field ProtonCondensate ItemDefinition
----@field NeutronFlux ItemDefinition
+---@field CagedLightning ItemDefinition
+---@field Deadlight ItemDefinition
 ---@field XenonGas ItemDefinition
----@field FullereneVapor ItemDefinition
----@field HiggsCondensate ItemDefinition
+---@field Veilsoot ItemDefinition
+---@field Burdenwater ItemDefinition
 
 ---@class (exact) ItemsRefinedMaterials
 ---@field Iridium ItemDefinition
@@ -153,7 +154,7 @@ end
 ---@field VaultPod ItemDefinition
 ---@field EmberwakeBurner ItemDefinition
 ---@field WingbeatThruster ItemDefinition
----@field ShieldProjector ItemDefinition
+---@field MendingLitany ItemDefinition
 ---@field LodestarScanner ItemDefinition
 ---@field TradewindDatalink ItemDefinition
 
@@ -165,7 +166,7 @@ end
 ---@field SunspearArray ItemDefinition
 ---@field ThundershockCannon ItemDefinition
 ---@field HornetBattery ItemDefinition
----@field MiningLaserMkI ItemDefinition
+---@field MiningLaser ItemDefinition
 
 ---@class (exact) ItemsShipHull
 ---@field ImpHull ItemDefinition
@@ -200,7 +201,7 @@ end
 ---@field StarbaseFabricator ItemDefinition
 
 ---@class (exact) ItemsConstructs
----@field AssaultDrone ItemDefinition
+---@field WarhoundDrone ItemDefinition
 ---@field RefineryOutpostKit ItemDefinition
 ---@field ManufacturingOutpostKit ItemDefinition
 ---@field HideoutAnchorKit ItemDefinition

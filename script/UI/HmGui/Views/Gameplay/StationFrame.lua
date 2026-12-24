@@ -176,6 +176,18 @@ function StationFrame.creditsPerHourSigned(n)
     return (n >= 0 and "+" or "") .. PlayerWallet.formatNumber(n) .. " cr/h"
 end
 
+--- Countdown or duration formatting ("5:04", or "1h 05m" at 3600s+).
+--- Guards nil inputs and clamps negative values to zero.
+---@param seconds number|nil
+---@return string
+function StationFrame.clock(seconds)
+    local s = math.max(0, seconds or 0)
+    if s >= 3600 then
+        return string.format("%dh %02dm", math.floor(s / 3600), math.floor((s % 3600) / 60))
+    end
+    return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60))
+end
+
 --- Resolve a scaled `Cache.Font` matching `StationFrame.txt`'s effective size clamping.
 ---@param name string the font
 ---@param size number|string design size or semantic role from `StationFrame.type`
@@ -896,43 +908,6 @@ StationFrame.chip = chip
 
 -- Item pictures, res/tex2d/item/<id>.png (made by tools/art/item_renders.py),
 -- by item id: the texture, or false where an item has none.
--- Items whose rendered icon is byte-identical to another item share one PNG
--- (and one cached GPU texture) through this alias table.
----@type table<integer, integer>
-local ITEM_ICON_ALIASES = {
-    [93] = 66,   -- Mining Laser Mk II -> Mining Laser Mk I
-    [105] = 104, -- Sunwell Collector Mk II -> Sunwell Collector
-    [159] = 79,  -- Starfold Drive Mk II -> Starfold Drive
-    [164] = 61,  -- Capacitor Shield Relay -> Aegis Cell
-    [167] = 61,  -- Adaptive Shield Hardener -> Aegis Cell
-    [168] = 85,  -- Adaptive Shield Hardener Mk II -> Aegis Cell Mk II
-    [171] = 78,  -- Drone Control Unit -> Huntsman Triangulator
-    [184] = 161, -- Sublight Thruster Assembly -> Overclocked Thruster Manifold
-    [188] = 61,  -- Shield Emitter Matrix -> Aegis Cell
-    [194] = 193, -- Overclocked Target Painter -> Long-Sight Optics Array
-    [197] = 143, -- Slipstream Spool Coils -> Superconductor Coil
-    [198] = 31,  -- Featherweight Composite Frame -> Pulse Drive
-    [199] = 61,  -- Aegis Bastion Field -> Aegis Cell
-    [202] = 61,  -- Overcharged Shield Capacitor -> Aegis Cell
-    [203] = 153, -- Strip-Mining Overcharger -> Ore Stripper Co-Processor
-    [204] = 78,  -- Deep-Core Survey Suite -> Huntsman Triangulator
-    [206] = 162, -- Expanded Freight Frame -> Bulkhead Cargo Racks
-    [249] = 169, -- Mirage Shroud -> ECM Chaff Pod
-    [250] = 248, -- Aether Sightline -> Maelstrom Anchor
-    [251] = 248, -- Fury Conduit -> Maelstrom Anchor
-    [252] = 31,  -- Aegis Bastion -> Pulse Drive
-    [256] = 153, -- Vortex Siphon Booster -> Ore Stripper Co-Processor
-    [257] = 153, -- Salvage Disassembler Rig -> Ore Stripper Co-Processor
-    [258] = 191, -- Graviton Tether Array -> Ballistic Overcharger
-    [259] = 61,  -- Repair Transfer Drone Bay -> Aegis Cell
-    [260] = 78,  -- Sensor Relay Beacon -> Huntsman Triangulator
-    [261] = 31,  -- Interdiction Pulse Generator -> Pulse Drive
-    [262] = 77,  -- Cloaking Field Array -> Farseer Array
-    [263] = 191, -- Siege Bastion Matrix -> Ballistic Overcharger
-    [266] = 79,  -- Deep-Space Fold Core -> Starfold Drive
-    [267] = 153, -- Orbital Foundry Core -> Ore Stripper Co-Processor
-}
-
 local itemTextures = {} ---@type table<integer, Tex2D|false>
 
 --- The rendered picture of an item, or nil when it has none.
@@ -942,8 +917,7 @@ function StationFrame.itemTexture(item)
     if not item then return nil end
     local tex = itemTextures[item.id]
     if tex == nil then
-        local iconId = ITEM_ICON_ALIASES[item.id] or item.id
-        local name = "item/" .. iconId
+        local name = "item/" .. item.id
         tex = Resource.Exists(ResourceType.Tex2D, name) and Cache.Texture(name, true) or false
         itemTextures[item.id] = tex
     end
@@ -1692,6 +1666,46 @@ function StationFrame.para(width, value, size, color, font)
     font = font or F.BODY
     local sizePx = math.max(StationFrame.MIN_EFFECTIVE_PX, px(math.max(StationFrame.type.caption, size or 14)))
     RichText.paragraph(tostring(value), font, sizePx, color or C.SUB, px(width), nil, px(3))
+end
+
+--- A compact bordered badge pill (e.g. a tier or status tag).
+---@param label string
+---@param color? Color
+function StationFrame.pill(label, color)
+    local c = color or C.ACCENT
+    Gui:beginStackContainer()
+    Gui:setPadding(px(7), px(2))
+    Gui:setBackgroundColor(EdgeStyle.alpha(c, 0.14))
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(c)
+    -- `resolveFont` clamps design sizes below `StationFrame.type.caption` (12px).
+    txt(label, F.MONO_MED, StationFrame.type.caption, c)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:endContainer()
+end
+
+---@class (exact) StationCalloutOpts
+---@field bg? Color
+---@field border? Color
+---@field color? Color
+---@field size? number
+---@field font? string
+---@field padX? number
+---@field padY? number
+
+--- A bordered callout box wrapping `text` at `width` design pixels.
+---@param width number design wrap width for the text paragraph
+---@param text string|number
+---@param opts? StationCalloutOpts
+function StationFrame.callout(width, text, opts)
+    local o = opts or {}
+    Gui:beginHorizontalContainer()
+    Gui:setPadding(px(o.padX or 12), px(o.padY or 10))
+    Gui:setBackgroundColor(o.bg or C.TILE)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(o.border or C.RULE)
+    StationFrame.para(width, text, o.size or 13, o.color or C.SUB, o.font)
+    Gui:endContainer()
 end
 
 --- A fact on a line: a small label on the left, its value on the right, the

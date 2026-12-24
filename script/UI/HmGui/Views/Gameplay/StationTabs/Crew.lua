@@ -208,7 +208,7 @@ local function drawCrew(_station, W, H)
         { actW, "ACTION", RIGHT },
     })
 
-    -- Build recruitable rows (Assault Drone at player outposts + all hireable crew)
+    -- Build recruitable rows (Warhound Drone at player outposts + all hireable crew)
     ---@type CrewRecruitRow[]
     local entries = {}
     if Navigators.held then addNavigators(entries, g, key, owned) end
@@ -217,7 +217,7 @@ local function drawCrew(_station, W, H)
         local drones = droneDef and hangarStock and hangarStock:count(droneDef.id) or 0
         entries[#entries + 1] = {
             isDrone = true,
-            label = "Assault Drone",
+            label = "Warhound Drone",
             desc = string.format("Built, not hired (%d in storage here). No hourly wage.", drones),
             costTop = "FROM STORAGE",
             costSub = StationFrame.creditsPerHour(0),

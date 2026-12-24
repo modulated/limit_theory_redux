@@ -1344,6 +1344,56 @@ def crows(seed, col=(0.05, 0.05, 0.06), eye=(2.4, 1.4, 0.2)):
                  cam=(0, 0.9, 3.4), glow_=1.2)
 
 
+def workers(seed, kind='pick', many=False):
+    """Harvesting drones: a pair, or six racked in rows. Each has a pick, a net or a spade."""
+    body_col, trim_col, lamp = {
+        'pick': ((0.62, 0.36, 0.07), STEEL, (2.6, 1.3, 0.35)),
+        'net': ((0.32, 0.4, 0.47), BRASS, (0.8, 1.5, 2.6)),
+        'spade': ((0.12, 0.125, 0.13), BRASS, (0.4, 2.2, 1.9)),
+    }[kind]
+    # (the picks show from above)
+    turn = rot('x', 62) @ rot('y', -24) if kind == 'pick' else rot('y', -32) @ rot('x', 20)
+    if many:
+        at = [(c(x, y, -0.05 * i), 0.62) for i, (x, y) in enumerate([(-0.62, 0.36), (0, 0.36), (0.62, 0.36), (-0.62, -0.36), (0, -0.36), (0.62, -0.36)])]
+    else:
+        at = [(c(-0.4, 0.2, -0.1), 1.0), (c(0.4, -0.2, 0.15), 1.0)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - p, turn) / size) * size for p, size in at])
+        return f
+
+    def mirrored(Q):
+        return np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+
+    def hull(Q):
+        if kind == 'spade':
+            return box(Q - c(0, 0.02, -0.14), c(0.17, 0.13, 0.26), 0.04)
+        if kind == 'net':
+            return sphere(Q - c(0, 0, -0.2), 0.24)
+        return sphere((Q - c(0, 0, -0.1)) * c(1.1, 1.4, 0.8), 0.25) * 0.72
+
+    def tool(Q):
+        if kind == 'spade':
+            blade = box(xf(Q - c(0, -0.1, 0.32), rot('x', 18)), c(0.21, 0.018, 0.16), 0.015)
+            pole = rod(Q, c(0.1, 0.14, 0), c(0.1, 0.36, 0.08), 0.02)
+            return np.minimum(np.minimum(blade, rod(Q, c(0, 0, 0.05), c(0, -0.08, 0.3), 0.035)), pole)
+        if kind == 'net':
+            ring = np.hypot(np.hypot(Q[:, 0], Q[:, 1]) - 0.33, Q[:, 2] - 0.26) - 0.03
+            M = np.abs(Q)
+            ribs = rod(np.stack([M[:, 0], M[:, 1], Q[:, 2]], axis=1), c(0.12, 0.12, -0.05), c(0.233, 0.233, 0.26), 0.018)
+            return np.minimum(ring, ribs)
+        M = mirrored(Q)
+        return np.minimum(rod(M, c(0.14, 0, 0.05), c(0.33, 0.04, 0.2), 0.045), rod(M, c(0.33, 0.04, 0.2), c(0.13, -0.02, 0.48), 0.025))
+
+    def eye(Q):
+        if kind == 'spade':
+            return sphere(Q - c(0.1, 0.38, 0.09), 0.055)
+        return sphere(Q - (c(0, 0, 0.05) if kind == 'net' else c(0, 0.02, 0.18)), 0.075)
+    return scene([(each(hull), paint(body_col, 0.5, metal_=0.3)), (each(tool), metal(trim_col, 0.35)), (each(eye), glow(lamp, 1.6))],
+                 cam=(0, 0.5, 3.4), glow_=1.2)
+
+
 def grotesques(seed, col=(0.2, 0.19, 0.18), eye=(2.6, 0.7, 0.2)):
     """Two eared stone heads, side by side, on one plinth."""
     heads = [(c(-0.4, 0.04, 0.02), -12), (c(0.4, 0.04, 0.02), 12)]
@@ -2003,3 +2053,751 @@ def slag(seed):
         burnt = (vnoise(p * 7) > 0.55)[:, None]
         return dict(albedo=np.where(burnt, c(0.05, 0.045, 0.045), 0.10 + 0.26 * hue), metal=np.where(burnt[:, 0], 0.0, 0.9), rough=0.24 + 0.25 * burnt[:, 0])
     return scene([(lumps, sheen)], cam=(0, 1.2, 3.4))
+
+
+# ======================================================================== the older gear, in the lore's hand
+
+
+def ringed(P, k):
+    """Each point turned into the first of `k` equal slices round the y axis."""
+    step = 2 * np.pi / k
+    a = np.arctan2(P[:, 2], P[:, 0])
+    a = a - step * np.round(a / step)
+    r = np.hypot(P[:, 0], P[:, 2])
+    return np.stack([r * np.cos(a), P[:, 1], r * np.sin(a)], -1)
+
+
+def lesser_familiar(seed, tint=(0.62, 0.3, 0.07)):
+    """A dim eye in a block of amber, held by four brass claws."""
+    M = rot('y', 28)
+
+    def block(P):
+        Q = xf(P, M)
+        return np.maximum(box(Q, (0.42, 0.5, 0.42), 0.1), -(np.linalg.norm(Q - c(0, 0.05, 0.46), axis=-1) - 0.24))
+
+    def mind(P):
+        return sphere(xf(P, M) - c(0, 0.05, 0.33), 0.13)
+
+    def claws(P):
+        Q = ringed(xf(P, M) @ rot('y', 45).T, 4)
+        return np.minimum(np.minimum(bar(Q, (0.66, -0.62, 0), (0.62, 0.12, 0), 0.055), bar(Q, (0.62, 0.12, 0), (0.5, 0.3, 0), 0.05)),
+                          cyl(P - c(0, -0.64, 0), 0.7, 0.05, 0.02))
+    return scene([(block, crystal(tint, metal_=0.1, rough=0.08)), (mind, glow(FIRE, 0.8, 0.4)), (claws, metal(OLD_BRASS, 0.25))],
+                 cam=(0, 0.7, 3.5))
+
+
+def spires(seed, col=(0.5, 0.56, 0.68)):
+    """A crystal grown like a cathedral: one tall spire and its lesser ones."""
+    at = [(0, 0, 0.21, 1.15)] + [(0.36 * np.cos(t), 0.36 * np.sin(t), 0.14, 0.62) for t in np.arange(4) * np.pi / 2 + 0.5] \
+        + [(0.6 * np.cos(t), 0.6 * np.sin(t), 0.1, 0.34) for t in np.arange(6) * np.pi / 3 + 0.2]
+
+    def tower(P, grow):
+        d = None
+        for x, z, r, h in at:
+            Q = P - c(x, -0.6, z)
+            wide = r * np.clip((h - Q[:, 1]) / (0.55 * h), 0, 1) + grow
+            v = np.maximum((np.maximum(np.maximum(np.abs(Q[:, 0]), np.abs(Q[:, 2])), (np.abs(Q[:, 0]) + np.abs(Q[:, 2])) * 0.75) - wide) * 0.6, np.maximum(-Q[:, 1], Q[:, 1] - h))
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def light(P):
+        y = P[:, 1] * 6.5
+        return np.maximum(tower(P, 0.006), np.abs(y - np.round(y)) - 0.13)
+
+    def base(P):
+        return cyl(P - c(0, -0.65, 0), 0.78, 0.06, 0.02)
+    return scene([(lambda P: tower(P, 0), crystal(col, metal_=0.4, rough=0.12)), (light, glow((1.5, 1.7, 2.1), 0.5, 0.2)),
+                  (base, metal(OLD_BRASS, 0.25))], cam=(0, 0.75, 3.8))
+
+
+def gimbal(seed, core=None, moons=0):
+    """Rings within rings round something held still; `moons` sit on them as an orrery's."""
+    turns = [rot('x', 78) @ rot('z', 15), rot('x', 25) @ rot('z', -30), rot('z', 62) @ rot('x', 10)]
+    sizes = [0.8, 0.62, 0.45]
+
+    def ring(i):
+        return lambda P: np.maximum(np.abs(np.hypot(xf(P, turns[i])[:, 0], xf(P, turns[i])[:, 2]) - sizes[i]) - 0.035,
+                                    np.abs(xf(P, turns[i])[:, 1]) - 0.075)
+
+    def pins(P):
+        d = None
+        for i in range(3):
+            Q = xf(P, turns[i])
+            v = sphere(np.stack([np.abs(Q[:, 0]) - sizes[i], Q[:, 1], Q[:, 2]], -1), 0.075)
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def held(P):
+        return sphere(P, 0.22)
+
+    def balls(P):
+        d = None
+        for i in range(3):
+            t = 0.4 + i * 1.3
+            v = sphere(xf(P, turns[i]) - c(sizes[i] * np.cos(t), 0, sizes[i] * np.sin(t)), 0.19 - 0.035 * i)
+            d = v if d is None else np.minimum(d, v)
+        return d
+    parts = [(ring(0), metal(IRON, 0.3)), (ring(1), metal(OLD_BRASS, 0.24)), (ring(2), metal(STEEL, 0.22)),
+             (pins, metal(BRIGHT_BRASS, 0.2)), (held, slate(0.05) if core is None else glow(core, 0.9, 0.3))]
+    if moons:
+        parts.append((balls, paint((0.55, 0.5, 0.42), 0.3)))
+    return scene(parts, cam=(0, 0.6, 3.5))
+
+
+def top(seed):
+    """A spinning top, tipped, light at its waist."""
+    M = rot('z', 16) @ rot('x', 8)
+
+    def body(P):
+        Q = xf(P, M)
+        d = turned(Q, lambda y: np.where(y > 0, 0.72 * np.sqrt(np.clip(1 - (y / 0.42) ** 2, 0, 1)), 0.72 * np.clip(1 + y / 0.85, 0, 1) ** 0.8), -0.85, 0.42)
+        return np.maximum(d, 0.03 - np.abs(Q[:, 1] - 0.02)) * 0.8
+
+    def light(P):
+        return cyl(xf(P, M) - c(0, 0.02, 0), 0.64, 0.05)
+
+    def brass(P):
+        Q = xf(P, M)
+        return np.minimum.reduce([cyl(Q - c(0, 0.56, 0), 0.06, 0.2, 0.02), sphere(Q - c(0, 0.78, 0), 0.095), torus(Q - c(0, 0.26, 0), 0.57, 0.035),
+                                  torus(Q + c(0, 0.4, 0), 0.43, 0.035), sphere(Q + c(0, 0.84, 0), 0.06)])
+    return scene([(body, metal(IRON, 0.26)), (light, glow(FIRE, 0.9, 0.1)), (brass, metal(OLD_BRASS, 0.22))], cam=(0, 0.7, 3.5))
+
+
+def ferry(seed):
+    """A long low boat with a lamp hung from its prow."""
+    M = rot('y', 38)
+
+    def side(Q, w):
+        x = Q[:, 0]
+        keel_ = 0.42 * np.abs(x / 0.95) ** 3
+        beam = w * np.sqrt(np.clip(1 - (x / 0.98) ** 2, 0, 1))
+        y = Q[:, 1] + 0.42 - keel_
+        return np.maximum(np.maximum(np.abs(Q[:, 2]) - beam * np.clip(0.45 + y * 1.3, 0, 1), -y), np.abs(x) - 0.98), y
+
+    def hull_(P):
+        Q = xf(P, M)
+        out, y = side(Q, 0.36)
+        inn, _ = side(Q - c(0, 0.06, 0), 0.30)
+        return np.maximum(np.maximum(out, y - 0.32), -inn) * 0.6
+
+    def brass(P):
+        Q = xf(P, M)
+        d = np.minimum(bar(Q, (0.86, 0.1, 0), (0.98, 0.72, 0), 0.04), bar(Q, (0.98, 0.72, 0), (0.7, 0.8, 0), 0.03))
+        return np.minimum(d, np.minimum(torus(Q - c(0.7, 0.62, 0), 0.1, 0.022), torus(Q - c(0.7, 0.4, 0), 0.1, 0.022)))
+
+    def lamp(P):
+        return sphere((xf(P, M) - c(0.7, 0.51, 0)) * c(1, 0.8, 1), 0.105)
+
+    def oar(P):
+        Q = xf(P, M)
+        return np.minimum(bar(Q, (-0.35, 0.62, -0.1), (-0.75, -0.6, 0.5), 0.03), box(xf(Q, rot('z', -18), (-0.76, -0.62, 0.52)), (0.07, 0.2, 0.02), 0.01))
+    return scene([(hull_, metal(IRON, 0.34)), (brass, metal(OLD_BRASS, 0.22)), (lamp, glow(FIRE, 1.1, 0.1)), (oar, metal(STEEL, 0.3))], cam=(0, 0.95, 3.6))
+
+
+def probe(seed):
+    """A small lamp on fins, with a long thin feeler."""
+    M = rot('z', -24) @ rot('y', 20)
+
+    def body(P):
+        Q = xf(P, M)
+        cage = np.minimum(torus(Q - c(0, 0.3, 0), 0.3, 0.035), torus(Q - c(0, -0.28, 0), 0.3, 0.05))
+        R = ringed(Q, 5)
+        return np.minimum(np.minimum(cage, bar(R, (0.3, -0.28, 0), (0.3, 0.3, 0), 0.025)), turned(Q, lambda y: 0.28 + 0.4 * (y + 0.3), -0.62, -0.3))
+
+    def fins(P):
+        Q = ringed(xf(P, M), 3)
+        return np.maximum(box(Q - c(0.36, -0.5, 0), (0.24, 0.2, 0.015)), Q[:, 0] * 0.7 + Q[:, 1] * 0.7 - 0.0)
+
+    def feeler(P):
+        Q = xf(P, M)
+        return np.minimum(bar(Q, (0, 0.3, 0), (0, 0.95, 0), 0.02), sphere(Q - c(0, 0.36, 0), 0.12))
+
+    def lamp(P):
+        return sphere(xf(P, M), 0.21)
+    return scene([(body, metal(IRON, 0.3)), (fins, metal(STEEL, 0.3)), (feeler, metal(BRIGHT_BRASS, 0.2)), (lamp, glow(FIRE, 1.0, 0.2))])
+
+
+def halo(seed, field=(1.3, 1.7, 2.2)):
+    """An upright emitter ring with a lit membrane, on a foot."""
+    def ring(P):
+        Q = xf(P, rot('x', 90) @ rot('y', -28), (0, 0.12, 0))
+        teeth = box(ringed(Q, 10) - c(0.68, 0, 0), (0.07, 0.11, 0.05), 0.01)
+        return np.minimum(torus(Q, 0.58, 0.075), teeth)
+
+    def skin(P):
+        Q = xf(P, rot('x', 90) @ rot('y', -28), (0, 0.12, 0))
+        r = np.hypot(Q[:, 0], Q[:, 2])
+        rings = np.abs(r * 9 - np.round(r * 9)) / 9 - 0.018
+        return np.maximum(np.maximum(np.abs(Q[:, 1]) - 0.012, r - 0.53), rings)
+
+    def foot(P):
+        return np.minimum(cyl(P - c(0, -0.72, 0), 0.42, 0.06, 0.02), cyl(P - c(0, -0.6, 0), 0.16, 0.12, 0.02))
+    return scene([(ring, metal(STEEL, 0.25)), (skin, glow(field, 0.7, 0.2)), (foot, metal(IRON, 0.3))], cam=(0, 0.4, 3.5))
+
+
+def augur(seed):
+    """A forked divining rod with a lit crystal where the fork meets."""
+    M = rot('z', 28) @ rot('y', 18)
+
+    def fork(P):
+        Q = xf(P, M)
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1)
+        return np.minimum(np.minimum(bar(Q, (0.04, 0.12, 0), (0.24, -0.25, 0), 0.055), bar(Q, (0.24, -0.25, 0), (0.44, -0.9, 0), 0.05)),
+                          bar(Q, (0, 0.1, 0), (0, 0.5, 0), 0.06))
+
+    def bands(P):
+        Q = xf(P, M)
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1)
+        return np.minimum(sphere(Q - c(0.44, -0.9, 0), 0.085), np.minimum(cyl(Q - c(0, 0.12, 0), 0.12, 0.07, 0.02), cyl(Q - c(0, 0.48, 0), 0.1, 0.05, 0.02)))
+
+    def stone(P):
+        Q = xf(P, M) - c(0, 0.74, 0)
+        return np.maximum((np.abs(Q[:, 0]) + np.abs(Q[:, 2]) - 0.15) * 0.7, (np.abs(Q[:, 1]) + np.hypot(Q[:, 0], Q[:, 2]) - 0.27) * 0.7)
+    return scene([(fork, metal(IRON, 0.3)), (bands, metal(OLD_BRASS, 0.22)), (stone, glow(FIRE, 0.7, 0.5))], cam=(0, 0.3, 3.5))
+
+
+def lash(seed):
+    """A whip, coiled, with a brass-bound handle."""
+    def coils(P):
+        d = None
+        for i, (r, y, t) in enumerate([(0.62, -0.4, 4), (0.58, -0.28, -6), (0.6, -0.16, 7), (0.55, -0.04, -4)]):
+            v = torus(xf(P, rot('z', t), (0.03 * i, y, 0)), r, 0.066 - 0.008 * i)
+            d = v if d is None else np.minimum(d, v)
+        return d * 0.9
+
+    def handle(P):
+        return bar(P, (-0.3, 0.02, 0.45), (0.45, 0.62, 0.2), 0.085)
+
+    def bands(P):
+        a, b = c(-0.3, 0.02, 0.45), c(0.45, 0.62, 0.2)
+        return np.minimum.reduce([sphere(P - (a + (b - a) * t), r) for t, r in ((0, 0.115), (0.5, 0.1), (1, 0.125))])
+
+    def tip(P):
+        return np.minimum(sphere(P - c(0.72, 0.1, 0.34), 0.055), bar(P, (0.58, -0.04, 0.05), (0.72, 0.1, 0.34), 0.03))
+    return scene([(coils, paint((0.09, 0.07, 0.06), 0.35)), (handle, paint((0.16, 0.1, 0.07), 0.4)), (bands, metal(OLD_BRASS, 0.24)),
+                  (tip, glow(FIRE, 0.6, 0.2))], cam=(0, 1.2, 3.5))
+
+
+def sheaf(seed):
+    """Pipes bound in a sheaf, open at the top."""
+    at = [(0.0, 0.0, 0.95)] + [(0.25 * np.cos(t), 0.25 * np.sin(t), 0.85) for t in np.arange(6) * np.pi / 3]
+
+    def each(P, r, cut):
+        d = None
+        for x, z, h in at:
+            Q = P - c(0, -0.1, 0)
+            lean = 1 + 1.1 * np.maximum(np.abs(Q[:, 1] + 0.05) - 0.1, 0)
+            q = np.hypot(Q[:, 0] - x * lean, Q[:, 2] - z * lean)
+            v = np.maximum(np.abs(q - r) - 0.022 if cut else q - r, np.maximum(-0.75 - Q[:, 1], Q[:, 1] - h + 0.1)) * 0.65
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def band(P):
+        return np.minimum(torus(P - c(0, -0.08, 0), 0.38, 0.05), torus(P - c(0, -0.2, 0), 0.38, 0.05))
+
+    def lit(P):
+        return np.maximum(each(P, 0.085, False), P[:, 1] - 0.5)
+    return scene([(lambda P: each(P, 0.105, True), metal(STEEL, 0.25)), (band, metal(OLD_BRASS, 0.22)), (lit, glow(FIRE, 0.6, 0.3))], cam=(0, 1.0, 3.5))
+
+
+def racks(seed):
+    """A wall of niches, some of them filled."""
+    M = rot('y', 26)
+    pitch = c(0.42, 0.4)
+
+    def wall(P):
+        Q = xf(P, M)
+        cx = Q[:, 0] - pitch[0] * np.clip(np.round(Q[:, 0] / pitch[0]), -1, 1)
+        cy = Q[:, 1] - pitch[1] * np.clip(np.round(Q[:, 1] / pitch[1]), -1, 1)
+        arch = np.maximum(np.minimum(np.hypot(cx, cy - 0.02) - 0.15, np.maximum(np.abs(cx) - 0.15, np.abs(cy + 0.07) - 0.09)), 0.02 - Q[:, 2])
+        return np.maximum(box(Q, (0.68, 0.64, 0.26), 0.02), -arch)
+
+    def goods(P):
+        Q = xf(P, M)
+        d = None
+        for x, y in ((-1, 1), (0, 0), (1, 0), (-1, -1), (1, -1), (0, 1)):
+            v = box(Q - c(x * pitch[0], y * pitch[1] - 0.08, 0.12), (0.1, 0.07, 0.1), 0.02)
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def lamp(P):
+        return sphere(xf(P, M) - c(0, -pitch[1] - 0.07, 0.12), 0.075)
+
+    def frame_(P):
+        Q = xf(P, M)
+        return np.minimum(box(Q - c(0, 0.68, 0), (0.74, 0.045, 0.31), 0.01), box(Q - c(0, -0.68, 0), (0.74, 0.045, 0.31), 0.01))
+    return scene([(wall, paint((0.2, 0.21, 0.24), 0.45, 0.2)), (goods, metal(STEEL, 0.35)), (lamp, glow(FIRE, 1.0, 0.2)), (frame_, metal(OLD_BRASS, 0.28))],
+                 cam=(0, 0.6, 3.6))
+
+
+def candelabra(seed):
+    """Three lamps on one stand, each lit from the last."""
+    at = [(-0.52, 0.18), (0.0, 0.52), (0.52, 0.18)]
+
+    def stand(P):
+        d = np.minimum(cyl(P - c(0, -0.72, 0), 0.34, 0.06, 0.02), bar(P, (0, -0.7, 0), (0, 0.3, 0), 0.05))
+        d = np.minimum(d, np.maximum(torus(along_z(P - c(0, 0.0, 0)), 0.52, 0.04), P[:, 1]))
+        for x, y in at:
+            d = np.minimum(d, np.minimum(bar(P, (x, y - 0.2, 0), (x, y - 0.12, 0), 0.04), cyl(P - c(x, y - 0.1, 0), 0.15, 0.035, 0.01)))
+        return d
+
+    def flames(P):
+        d = None
+        for x, y in at:
+            Q = P - c(x, y + 0.06, 0)
+            v = np.maximum((np.hypot(np.hypot(Q[:, 0], Q[:, 2]), np.minimum(Q[:, 1], 0)) - 0.11 * np.clip(1 - Q[:, 1] / 0.34, 0, 1) ** 0.8) * 0.5, Q[:, 1] - 0.33)
+            d = v if d is None else np.minimum(d, v)
+        return d
+    return scene([(stand, metal(OLD_BRASS, 0.25)), (flames, glow(FIRE, 1.0, 0.1))], cam=(0, 0.5, 3.6))
+
+
+def idol(seed, robe=(0.3, 0.33, 0.38), face=FIRE, veil=False):
+    """A seated, hooded figure. `veil` hangs cloth over what would be the face."""
+    def body(P):
+        a = np.arctan2(P[:, 2], P[:, 0])
+        fold = 0.022 * np.cos(a * 11) * np.clip(0.2 - P[:, 1], 0, 0.6)
+        lap = box(P - c(0, -0.42, 0.2), (0.46, 0.2, 0.36), 0.14)
+        trunk = turned(P, lambda y: 0.36 - 0.22 * (y + 0.2), -0.72, 0.3) - 0.03
+        d = smin(smin(trunk, lap, 0.16), sphere((P - c(0, 0.42, 0)) * c(1, 0.86, 0.95), 0.27), 0.12) - fold
+        hood = -np.linalg.norm((P - c(0, 0.4, 0.26)) * c(1, 0.8, 1), axis=-1) + 0.17
+        return (d if veil else np.maximum(d, hood)) * 0.8
+
+    def light(P):
+        return sphere(P - c(0, 0.4, 0.1), 0.08) if not veil else torus(along_z(P - c(0, 0.46, -0.2)), 0.44, 0.022)
+
+    def plinth(P):
+        return box(P - c(0, -0.76, 0.05), (0.56, 0.07, 0.52), 0.02)
+    return scene([(body, paint(robe, 0.42, 0.2)), (light, glow(face, 0.8, 0.2)), (plinth, metal(OLD_BRASS if not veil else IRON, 0.28))], cam=(1.1, 0.5, 3.3))
+
+
+def collar(seed):
+    """A spiked iron collar with a run of chain."""
+    M = rot('x', 24) @ rot('z', 8)
+
+    def band(P):
+        Q = xf(P, M)
+        return np.maximum(np.abs(np.hypot(Q[:, 0], Q[:, 2]) - 0.58) - 0.035, np.abs(Q[:, 1]) - 0.15)
+
+    def studs(P):
+        Q = ringed(xf(P, M), 9)
+        x = Q[:, 0] - 0.6
+        return np.maximum((np.hypot(Q[:, 1], Q[:, 2]) - 0.085 * np.clip(1 - x / 0.22, 0, 1)) * 0.6, np.maximum(-x, x - 0.22))
+
+    def chain(P):
+        d = None
+        for i in range(4):
+            Q = P - c(0.12 + 0.17 * i, -0.36 - 0.12 * i, 0.62 - 0.02 * i)
+            v = torus(Q @ (rot('x', 90 if i % 2 else 20)).T, 0.105, 0.03)
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def lamp(P):
+        return sphere(xf(P, M) - c(0, 0, 0.62), 0.09)
+    return scene([(band, metal(IRON, 0.3)), (studs, metal(BRIGHT_BRASS, 0.22)), (chain, metal(STEEL, 0.25)), (lamp, glow(FIRE, 0.8, 0.2))], cam=(0, 1.0, 3.5))
+
+
+def telescope(seed, short=False):
+    """A brass glass on three legs; `short` is a gunner's sight, all lens."""
+    tubes = [(-0.42, 0.34, 0.2), (0.0, 0.26, 0.26), (0.36, 0.2, 0.34)] if short else [(-0.62, 0.13, 0.28), (-0.12, 0.18, 0.3), (0.48, 0.24, 0.36)]
+
+    def at(P):
+        return xf(P, rot('z', 90 if short else 68) @ rot('y', 35), (0, 0.18, 0))
+
+    def tube(P):
+        Q = at(P)
+        d = None
+        for y, r, h in tubes:
+            v = cyl(Q + c(0, y, 0), r, h, 0.02)
+            d = v if d is None else np.minimum(d, v)
+        return np.maximum(d, -cyl(Q + c(0, 0.86 if not short else -0.66, 0), 0.19 if not short else 0.28, 0.1))
+
+    def rims(P):
+        Q = at(P)
+        return np.minimum.reduce([torus(Q + c(0, y + s * h, 0), r, 0.03) for y, r, h in tubes for s in (-1, 1)])
+
+    def lens(P):
+        return cyl(at(P) + c(0, 0.79 if not short else -0.58, 0), 0.19 if not short else 0.28, 0.02)
+
+    def legs(P):
+        d = None
+        for t in (0.4, 2.5, 4.6):
+            v = bar(P, (0, 0.05, 0), (0.5 * np.cos(t), -0.82, 0.5 * np.sin(t)), 0.03)
+            d = v if d is None else np.minimum(d, v)
+        return d
+    return scene([(tube, metal(IRON if short else OLD_BRASS, 0.26)), (rims, metal(BRIGHT_BRASS, 0.2)), (lens, glow(FIRE, 0.7, 0.2)), (legs, metal(IRON, 0.35))],
+                 cam=(0, 0.4, 3.7))
+
+
+def skimstone(seed):
+    """A flat stone over the rings it has left on the surface."""
+    def stone(P):
+        Q = xf(P, rot('z', 14) @ rot('x', 10), (0.1, 0.3, 0))
+        return (np.linalg.norm(Q * c(1, 3.4, 1.15), axis=-1) - 0.52 + 0.03 * vnoise(Q * 4)) * 0.3
+
+    def rings(P):
+        r = np.hypot(P[:, 0], P[:, 2])
+        d = None
+        for R in (0.26, 0.52, 0.8):
+            v = np.hypot(r - R, P[:, 1] + 0.38) - 0.024
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def band(P):
+        Q = xf(P, rot('z', 14) @ rot('x', 10), (0.1, 0.3, 0))
+        return np.maximum((np.linalg.norm(Q * c(1, 3.4, 1.15), axis=-1) - 0.545) * 0.3, np.abs(Q[:, 0] - 0.12) - 0.045)
+    return scene([(stone, slate(0.12)), (band, metal(OLD_BRASS, 0.22)), (rings, glow((1.4, 1.75, 2.1), 0.9, 0.2))], cam=(0, 1.35, 3.4))
+
+
+def ribs(seed, col=(0.72, 0.69, 0.6)):
+    """A small bird's rib cage, a spine and pairs of hollow bones."""
+    M = rot('y', 35) @ rot('z', 12)
+
+    def bones(P):
+        Q = xf(P, M)
+        d = bar(Q, (-0.8, 0.34, 0), (0.8, 0.34, 0), 0.06)
+        for i in range(6):
+            x, r = -0.6 + 0.24 * i, 0.50 - 0.05 * abs(i - 2.2)
+            q = Q - c(x, 0.34 - r, 0)
+            lean = q - c(0, 0, 0)
+            ring = np.hypot(np.hypot(lean[:, 1], lean[:, 2] * 1.25) - r, lean[:, 0] + 0.15 * lean[:, 1]) - 0.04
+            d = np.minimum(d, np.maximum(ring, -(np.abs(q[:, 2]) - 0.08 + np.maximum(q[:, 1], 0) * 4)) * 0.75)
+        return d
+
+    def joints(P):
+        Q = xf(P, M)
+        x = Q[:, 0] + 0.6 - 0.24 * np.clip(np.round((Q[:, 0] + 0.6) / 0.24), 0, 5)
+        return sphere(np.stack([x, Q[:, 1] - 0.34, Q[:, 2]], -1), 0.085)
+    return scene([(bones, paint(col, 0.35, 0.15)), (joints, metal(OLD_BRASS, 0.24))], cam=(0, 0.5, 3.6))
+
+
+def cloister(seed):
+    """A ring of columns round one still light."""
+    def stone(P):
+        Q = ringed(P, 8)
+        d = np.minimum(cyl(Q - c(0.6, -0.08, 0), 0.06, 0.42, 0.01), box(Q - c(0.6, 0.32, 0), (0.09, 0.04, 0.09), 0.01))
+        ring = np.maximum(np.abs(np.hypot(P[:, 0], P[:, 2]) - 0.6) - 0.12, np.abs(P[:, 1] - 0.43) - 0.07)
+        return np.minimum(np.minimum(d, ring), cyl(P - c(0, -0.56, 0), 0.82, 0.07, 0.02))
+
+    def light(P):
+        return sphere(P - c(0, -0.2, 0), 0.2)
+
+    def trim(P):
+        return np.minimum(torus(P - c(0, 0.52, 0), 0.7, 0.03), torus(P - c(0, -0.48, 0), 0.76, 0.025))
+    return scene([(stone, paint((0.42, 0.45, 0.5), 0.5, 0.2)), (light, glow(FIRE, 1.0, 0.2)), (trim, metal(OLD_BRASS, 0.24))], cam=(0, 1.0, 3.6))
+
+
+def cracked(seed, col=(0.34, 0.33, 0.31)):
+    """A breastplate-thick slab, broken through, with nothing behind it."""
+    M = rot('y', 30) @ rot('x', -12)
+
+    def slab(P):
+        Q = xf(P, M)
+        d = box(Q, (0.62, 0.72, 0.13), 0.05)
+        zig = np.abs(Q[:, 0] - 0.12 * np.sin(Q[:, 1] * 9) - 0.18 * Q[:, 1]) - 0.035
+        side = np.abs(Q[:, 1] - 0.1 - 0.5 * Q[:, 0]) - 0.022
+        return np.maximum(d, -np.minimum(zig, np.maximum(side, 0.05 - Q[:, 0]))) * 0.8
+
+    def pins(P):
+        Q = xf(P, M)
+        return cyl(along_z(np.stack([np.abs(Q[:, 0]) - 0.5, np.abs(Q[:, 1]) - 0.6, Q[:, 2] - 0.13], -1)), 0.055, 0.03, 0.01)
+    return scene([(slab, paint(col, 0.42, 0.25, 0.5)), (pins, metal(OLD_BRASS, 0.22))], cam=(0, 0.6, 3.5))
+
+
+def drill(seed):
+    """A bore head: a spiral cone on a heavy collar."""
+    M = rot('z', -118) @ rot('y', 25)
+
+    def cone(P):
+        Q = xf(P, M)
+        y = Q[:, 1]
+        a = np.arctan2(Q[:, 2], Q[:, 0])
+        r = 0.46 * np.clip((0.95 - y) / 1.05, 0, 1)
+        ridge = 0.055 * np.abs(((a / (2 * np.pi) + y * 3.2) % 1) - 0.5) * 2
+        return np.maximum((np.hypot(Q[:, 0], Q[:, 2]) - r - ridge) * 0.5, np.maximum(-0.08 - y, y - 0.95))
+
+    def body(P):
+        Q = xf(P, M)
+        return np.minimum(cyl(Q + c(0, 0.36, 0), 0.4, 0.24, 0.03), box(ringed(Q, 6) - c(0.4, -0.36, 0), (0.09, 0.17, 0.07), 0.02))
+
+    def ring(P):
+        return torus(xf(P, M) + c(0, 0.1, 0), 0.5, 0.05)
+
+    def lamp(P):
+        return cyl(xf(P, M) + c(0, 0.62, 0), 0.2, 0.05)
+    return scene([(cone, metal(STEEL, 0.25)), (body, metal(IRON, 0.32)), (ring, metal(OLD_BRASS, 0.22)), (lamp, glow(FIRE, 0.8, 0.2))], cam=(0, 0.6, 3.5))
+
+
+def bellows(seed):
+    """Leather bellows between two boards, a lit nozzle at the end."""
+    M = rot('y', 32)
+
+    def leather(P):
+        Q = xf(P, M)
+        t = np.clip((Q[:, 0] + 0.6) / 1.1, 0, 1)
+        tall = 0.10 + 0.36 * t
+        fold = 0.045 * np.abs((Q[:, 1] / np.maximum(tall, 0.05) * 2.5) % 1 - 0.5) * 2
+        return np.maximum(np.maximum(np.abs(Q[:, 1]) - tall, np.abs(Q[:, 2]) - (0.16 + 0.24 * t) + fold), np.abs(Q[:, 0] + 0.05) - 0.55 + fold) * 0.6
+
+    def boards(P):
+        Q = xf(P, M)
+        Q = np.stack([Q[:, 0], np.abs(Q[:, 1]), Q[:, 2]], -1)
+        q = xf(Q, rot('z', -18), (-0.05, 0.31, 0))
+        wide = 0.2 + 0.24 * np.clip((q[:, 0] + 0.6) / 1.1, 0, 1)
+        return np.minimum(np.maximum(np.abs(q[:, 1]) - 0.035, np.maximum(np.abs(q[:, 0]) - 0.6, np.abs(q[:, 2]) - wide)), bar(q, (0.55, 0, 0), (0.86, 0, 0), 0.05)) * 0.8
+
+    def nozzle(P):
+        Q = xf(P, M)
+        return np.minimum(bar(Q, (-0.6, 0, 0), (-0.95, 0, 0), 0.07), sphere(Q - c(-0.62, 0, 0), 0.14))
+
+    def breath(P):
+        return sphere(xf(P, M) - c(-1.02, 0, 0), 0.075)
+    return scene([(leather, paint((0.2, 0.1, 0.07), 0.55, 0.2)), (boards, paint((0.13, 0.12, 0.12), 0.4, 0.2)), (nozzle, metal(OLD_BRASS, 0.24)),
+                  (breath, glow(FIRE, 1.1, 0.1))], cam=(0, 0.6, 3.6))
+
+
+def hook(seed):
+    """A ragpicker's hook and the sack it fills."""
+    def steel(P):
+        Q = P - c(0.32, 0.16, 0.2)
+        ring = torus(along_z(Q - c(-0.23, -0.42, 0)), 0.23, 0.05)
+        ring = np.maximum(ring, np.minimum(Q[:, 1] + 0.42, -Q[:, 0] - 0.23) * 1.0)
+        return np.minimum(bar(Q, (0, 0.62, 0), (0, -0.42, 0), 0.05), ring) * 0.9
+
+    def grip_(P):
+        return np.minimum(bar(P, (0.12, 0.8, 0.2), (0.52, 0.8, 0.2), 0.075), sphere(P - c(0.32, 0.8, 0.2), 0.1))
+
+    def sack(P):
+        Q = P - c(-0.18, -0.3, -0.18)
+        body = np.linalg.norm(Q * c(1, 1.08, 1.05), axis=-1) - 0.5 + 0.05 * vnoise(Q * 5)
+        neck = turned(Q, lambda y: 0.13 + 0.5 * np.maximum(y - 0.56, 0), 0.4, 0.74)
+        return smin(body, neck, 0.12) * 0.75
+
+    def tie(P):
+        return torus(P - c(-0.18, 0.26, -0.18), 0.15, 0.035)
+    return scene([(steel, metal(STEEL, 0.22)), (grip_, metal(OLD_BRASS, 0.25)), (sack, paint((0.2, 0.18, 0.15), 0.6, 0.3)), (tie, metal(BRIGHT_BRASS, 0.25))],
+                 cam=(0.3, 0.5, 3.7))
+
+
+def millstone(seed):
+    """A grooved stone wheel on its edge, light in the eye of it."""
+    M = rot('x', 72) @ rot('z', 22)
+
+    def stone(P):
+        Q = xf(P, M)
+        r = np.hypot(Q[:, 0], Q[:, 2])
+        R = ringed(Q, 12)
+        groove = np.maximum(np.abs(R[:, 2] - 0.18 * (R[:, 0] - 0.4)) - 0.02, 0.14 - np.abs(Q[:, 1]))
+        return np.maximum(np.maximum(cyl(Q, 0.8, 0.19, 0.04), 0.2 - r), -groove) + 0.006 * vnoise(Q * 14)
+
+    def rim(P):
+        Q = xf(P, M)
+        return np.minimum(np.maximum(np.abs(np.hypot(Q[:, 0], Q[:, 2]) - 0.81) - 0.025, np.abs(Q[:, 1]) - 0.07), torus(np.stack([Q[:, 0], np.abs(Q[:, 1]) - 0.18, Q[:, 2]], -1), 0.23, 0.035))
+
+    def light(P):
+        return cyl(xf(P, M), 0.16, 0.1)
+    return scene([(stone, rock((0.3, 0.31, 0.33), 0.6)), (rim, metal(OLD_BRASS, 0.24)), (light, glow(FIRE, 0.8, 0.2))], cam=(0, 0.5, 3.5))
+
+
+def brazier(seed):
+    """A watch fire in an iron basket, up a pole."""
+    def iron(P):
+        R = ringed(P, 8)
+        d = np.minimum(bar(P, (0, -0.9, 0), (0, 0.02, 0), 0.05), bar(R, (0.12, 0.04, 0), (0.42, 0.42, 0), 0.03))
+        d = np.minimum(d, np.minimum(torus(P - c(0, 0.42, 0), 0.42, 0.035), torus(P - c(0, 0.2, 0), 0.25, 0.028)))
+        S = ringed(P, 3)
+        return np.minimum(np.minimum(d, bar(S, (0, -0.6, 0), (0.42, -0.94, 0), 0.04)), cyl(P - c(0, 0.04, 0), 0.15, 0.04, 0.01))
+
+    def fire(P):
+        Q = P - c(0, 0.36, 0)
+        y = Q[:, 1]
+        wob = np.hypot(Q[:, 0] + 0.08 * np.sin(y * 7), Q[:, 2] + 0.05 * np.cos(y * 9))
+        return np.maximum((np.hypot(wob, np.minimum(y, 0) * 1.3) - 0.29 * np.clip(1 - y / 0.72, 0, 1) ** 0.7) * 0.5, y - 0.7)
+    return scene([(iron, metal(IRON, 0.32)), (fire, glow(FIRE, 1.0, 0.35))], cam=(0, 0.6, 3.8))
+
+
+def shut_door(seed):
+    """An arched door, barred from this side, with light under it."""
+    M = rot('y', 24)
+
+    def arch(P, w, h, t):
+        Q = xf(P, M)
+        top = np.maximum(np.hypot(Q[:, 0], Q[:, 1] - h) - w, -(Q[:, 1] - h))
+        low = np.maximum(np.abs(Q[:, 0]) - w, np.maximum(Q[:, 1] - h, -0.76 - Q[:, 1]))
+        return np.maximum(np.minimum(top, low), np.abs(Q[:, 2]) - t)
+
+    def frame_(P):
+        return np.maximum(arch(P, 0.62, 0.16, 0.17), -arch(P, 0.44, 0.16, 0.3))
+
+    def leaf(P):
+        Q = xf(P, M)
+        seam = np.abs(np.abs(Q[:, 0]) - 0.22) - 0.008
+        return np.maximum(np.maximum(arch(P, 0.43, 0.16, 0.07), -np.maximum(seam, 0.05 - Q[:, 2])), -0.68 - Q[:, 1])
+
+    def bars(P):
+        Q = xf(P, M)
+        d = np.minimum(box(Q - c(0, 0.08, 0.15), (0.56, 0.06, 0.05), 0.015), box(Q - c(0, -0.36, 0.15), (0.56, 0.06, 0.05), 0.015))
+        return np.minimum(d, torus(along_z(Q - c(0.12, -0.12, 0.12)), 0.09, 0.024))
+
+    def light(P):
+        Q = xf(P, M)
+        return box(Q - c(0, -0.72, 0.04), (0.43, 0.03, 0.09))
+    return scene([(frame_, paint((0.3, 0.32, 0.36), 0.5, 0.25)), (leaf, metal(IRON, 0.4)), (bars, metal(OLD_BRASS, 0.24)), (light, glow(FIRE, 1.2, 0.1))],
+                 cam=(0, 0.3, 3.6))
+
+
+def keep_tower(seed, wide=False):
+    """A round tower with battlements, lit within. `wide` is a gatehouse of two."""
+    def tower(P):
+        a = np.arctan2(P[:, 2], P[:, 0])
+        r = np.hypot(P[:, 0], P[:, 2])
+        body = turned(P, lambda y: 0.40 + 0.12 * np.clip(-0.3 - y, 0, 1), -0.8, 0.36)
+        head = np.maximum(np.abs(r - 0.44) - 0.07, np.abs(P[:, 1] - 0.46) - 0.12)
+        gap = np.maximum(np.abs((a * 8 / (2 * np.pi)) % 1 - 0.5) - 0.2, 0.5 - P[:, 1]) * 0.35
+        d = np.minimum(np.minimum(body, np.maximum(head, -gap)), cyl(P - c(0, 0.33, 0), 0.5, 0.05, 0.01))
+        slit = np.maximum(np.abs(((a - 0.9) * 5 / (2 * np.pi)) % 1 - 0.5) * 1.2 * np.maximum(r, 0.1) - 0.045, np.maximum(np.abs(P[:, 1] + 0.12) - 0.15, 0.33 - r))
+        return np.maximum(d, -slit) * 0.8
+
+    def light(P):
+        return np.minimum(cyl(P - c(0, -0.12, 0), 0.32, 0.2), sphere(P - c(0, 0.46, 0), 0.17))
+
+    def bands(P):
+        return np.minimum(torus(P - c(0, 0.26, 0), 0.405, 0.03), torus(P - c(0, -0.44, 0), 0.425, 0.03))
+    return scene([(tower, paint((0.3, 0.33, 0.38), 0.5, 0.25)), (light, glow(FIRE, 0.9, 0.2)), (bands, metal(OLD_BRASS, 0.24))], cam=(0, 0.75, 3.7))
+
+
+def hammer(seed):
+    """A siege mason's maul: a slab of a head, lit at the split."""
+    M = rot('z', -32) @ rot('y', 24)
+
+    def head(P):
+        Q = xf(P, M, (0, 0.05, 0)) - c(0, 0.42, 0)
+        return np.maximum(box(Q, (0.62, 0.27, 0.27), 0.06), 0.02 - np.abs(np.abs(Q[:, 0]) - 0.2))
+
+    def light(P):
+        return box(xf(P, M, (0, 0.05, 0)) - c(0, 0.42, 0), (0.24, 0.245, 0.245), 0.04)
+
+    def haft(P):
+        return bar(xf(P, M, (0, 0.05, 0)), (0, 0.2, 0), (0, -0.95, 0), 0.07)
+
+    def bands(P):
+        Q = xf(P, M, (0, 0.05, 0))
+        return np.minimum(np.minimum(sphere(Q - c(0, -0.97, 0), 0.11), cyl(Q - c(0, 0.1, 0), 0.115, 0.05, 0.01)),
+                          box(np.stack([np.abs(Q[:, 0]) - 0.56, Q[:, 1] - 0.42, Q[:, 2]], -1), (0.035, 0.29, 0.29), 0.03))
+    return scene([(head, metal(IRON, 0.34)), (light, glow(FIRE, 0.8, 0.2)), (haft, paint((0.14, 0.1, 0.08), 0.4)), (bands, metal(OLD_BRASS, 0.24))], cam=(0, 0.6, 3.8))
+
+
+def crucible(seed):
+    """A foundry pot on a trivet, brim-full."""
+    def radius(y):
+        return 0.36 + 0.24 * np.clip(y + 0.5, 0, 1)
+
+    def pot(P):
+        d = np.maximum(turned(P, radius, -0.5, 0.42), -turned(P, lambda y: radius(y) - 0.09, -0.4, 1.0))
+        lip = np.maximum(np.linalg.norm(P - c(0.55, 0.36, 0.2), axis=-1) - 0.17, -(np.linalg.norm(P - c(0.55, 0.44, 0.2), axis=-1) - 0.13))
+        return np.minimum(d, lip) * 0.9
+
+    def melt(P):
+        return turned(P, lambda y: radius(y) - 0.08, 0.1, 0.33)
+
+    def iron(P):
+        S = ringed(P, 3)
+        return np.minimum(np.minimum(torus(P - c(0, -0.2, 0), 0.47, 0.045), bar(S, (0.46, -0.2, 0), (0.62, -0.86, 0), 0.045)), torus(P - c(0, 0.42, 0), 0.545, 0.04))
+    return scene([(pot, rock((0.16, 0.155, 0.16), 0.6)), (melt, glow((2.8, 1.9, 1.0), 1.0, 0.6)), (iron, metal(IRON, 0.3))], cam=(0, 1.3, 3.5))
+
+
+def chair(seed):
+    """A high-backed seat of iron and brass. Nobody is in it."""
+    M = rot('y', 30)
+
+    def frame_(P):
+        Q = xf(P, M)
+        S = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1)
+        d = np.minimum(box(Q - c(0, -0.28, 0.06), (0.38, 0.06, 0.34), 0.02), np.maximum(box(Q - c(0, 0.28, -0.28), (0.36, 0.62, 0.05), 0.02), Q[:, 1] + np.abs(Q[:, 0]) * 0.9 - 0.94))
+        d = np.minimum(d, np.minimum(box(S - c(0.36, -0.55, 0.36), (0.045, 0.3, 0.045), 0.01), box(S - c(0.36, -0.55, -0.26), (0.045, 0.3, 0.045), 0.01)))
+        return np.minimum(d, np.minimum(box(S - c(0.38, 0.02, 0.06), (0.05, 0.035, 0.34), 0.01), box(S - c(0.38, -0.12, 0.36), (0.04, 0.14, 0.04), 0.01)))
+
+    def light(P):
+        Q = xf(P, M)
+        q = Q - c(0, 0.46, -0.22)
+        return np.maximum(np.abs(np.hypot(q[:, 0], q[:, 1]) - 0.15) - 0.018, np.abs(q[:, 2]) - 0.02)
+
+    def trim(P):
+        Q = xf(P, M)
+        S = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1)
+        return np.minimum(np.minimum(sphere(S - c(0.36, 0.68, -0.28), 0.075), sphere(Q - c(0, 1.0, -0.28), 0.085)), sphere(S - c(0.38, 0.03, 0.4), 0.07))
+    return scene([(frame_, metal(IRON, 0.3)), (light, glow(FIRE, 0.9, 0.1)), (trim, metal(OLD_BRASS, 0.22))], cam=(0, 0.6, 3.7))
+
+
+def anchor(seed):
+    """A ship's anchor whose eye holds something heavy."""
+    M = rot('y', 26) @ rot('z', 10)
+
+    def iron(P):
+        Q = xf(P, M)
+        S = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], -1)
+        arc = np.maximum(torus(along_z(Q - c(0, -0.12, 0)), 0.58, 0.07), Q[:, 1] + 0.3)
+        d = np.minimum(np.minimum(bar(Q, (0, 0.4, 0), (0, -0.68, 0), 0.07), arc), bar(Q, (-0.36, 0.3, 0), (0.36, 0.3, 0), 0.05))
+        fluke = np.maximum((np.abs(S[:, 2]) - 0.16 * np.clip((0.02 - S[:, 1]) / 0.34, 0, 1)) * 0.7, np.maximum(np.abs(S[:, 0] - 0.56) - 0.035, np.abs(S[:, 1] + 0.16) - 0.18))
+        return np.minimum(d, fluke)
+
+    def eye_(P):
+        return torus(along_z(xf(P, M) - c(0, 0.64, 0)), 0.21, 0.05)
+
+    def weight(P):
+        return sphere(xf(P, M) - c(0, 0.64, 0), 0.12)
+    return scene([(iron, metal(IRON, 0.3)), (eye_, metal(OLD_BRASS, 0.22)), (weight, glow(FIRE, 0.9, 0.1))], cam=(0, 0.4, 3.7))
+
+
+def buckler(seed):
+    """A round shield, bossed and rimmed, turned a little toward you."""
+    M = rot('x', -62) @ rot('z', 24)
+
+    def dish_(P):
+        Q = xf(P, M)
+        cap = np.abs(np.linalg.norm(Q + c(0, 1.0, 0), axis=-1) - 1.28) - 0.03
+        return np.maximum(np.maximum(cap, np.hypot(Q[:, 0], Q[:, 2]) - 0.76), -Q[:, 1] - 0.05)
+
+    def brass(P):
+        Q = xf(P, M)
+        rim = torus(Q - c(0, 0.03, 0), 0.76, 0.05)
+        R = ringed(Q, 8)
+        return np.minimum(np.minimum(rim, sphere(R - c(0.6, 0.15, 0), 0.05)), torus(Q - c(0, 0.27, 0), 0.24, 0.035))
+
+    def boss(P):
+        return sphere(xf(P, M) - c(0, 0.24, 0), 0.17)
+    return scene([(dish_, metal(IRON, 0.3)), (brass, metal(OLD_BRASS, 0.22)), (boss, glow(FIRE, 0.8, 0.3))], cam=(0, 0.4, 3.5))
+
+
+def colossus(seed):
+    """The Giant's Grip in stone, much older."""
+    s = grip(seed)
+    s.mats = {0: metal(IRON, 0.3), 1: metal(OLD_BRASS, 0.25), 2: paint((0.46, 0.47, 0.48), 0.6, 0.3), 3: paint((0.42, 0.43, 0.45), 0.6, 0.3),
+              4: paint((0.5, 0.5, 0.5), 0.55, 0.3)}
+    return s
+
+
+# ======================================================================== the anointed
+
+
+def anointed(s):
+    """A thin dark coat of remnant poured over whatever this is: it lies on
+    what faces up, runs down in drips, and shines."""
+    coat = np.array([0.045, 0.058, 0.08])
+
+    def coated(material):
+        def m(p, n, v):
+            q = dict(material(p, n, v) if callable(material) else material)
+            if q.get('glass') or q.get('emit') is not None:
+                return q
+            drip = 0.55 * vnoise(p * np.array([7.0, 0.9, 7.0])) + 0.2 * vnoise(p * np.array([17.0, 1.6, 17.0]))
+            k = np.clip((0.55 * n[:, 1] + 0.7 * p[:, 1] + drip - 0.42) * 9, 0, 1)
+            edge = np.clip(1 - np.abs(k - 0.5) * 2, 0, 1)
+            own = np.broadcast_to(np.asarray(q.get('albedo', (0.5, 0.5, 0.5)), float), p.shape)
+            q['albedo'] = own * (1 - k)[:, None] + coat * k[:, None] + edge[:, None] * np.array([0.10, 0.12, 0.14])
+            rough = np.broadcast_to(np.asarray(q.get('rough', 0.4), float), k.shape)
+            q['rough'] = rough * (1 - k) + 0.1 * k
+            q['metal'] = np.broadcast_to(np.asarray(q.get('metal', 0.0), float), k.shape) * (1 - k) + 0.5 * k
+            return q
+        return m
+    s.mats = {i: coated(m) for i, m in s.mats.items()}
+    return s

@@ -27,6 +27,19 @@ local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setPreload("Modules.Constructs.Managers.ArmedShipBuilder", function() return { destroy = function() end } end)
 HeadlessEnv.setPreload("Modules.CelestialObjects.Managers.Planets", function() return { update = function() end } end)
 
+-- (no beams to draw here, only whether one is lit)
+local lit = 0
+HeadlessEnv.setPreload("Modules.Constructs.Systems.MiningBeam", function()
+    return { new = function()
+        local on = false
+        return {
+            start = function() if not on then on, lit = true, lit + 1 end end,
+            update = function() end,
+            stop = function() if on then on, lit = false, lit - 1 end end,
+        }
+    end }
+end)
+
 local CoreComponents = require("Modules.Core.Components")
 local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
 local Factions = require("Modules.NPC.Factions")
@@ -74,6 +87,11 @@ DronesMockHulkMT.__index = DronesMockHulkMT
 ---@field __index? DronesMockPlayerDeath
 local DronesMockPlayerDeathMT = {}
 DronesMockPlayerDeathMT.__index = DronesMockPlayerDeathMT
+
+---@class (exact) DronesMockAsteroid : SpawnedAsteroidEntry
+---@field __index? DronesMockAsteroid
+local DronesMockAsteroidMT = {}
+DronesMockAsteroidMT.__index = DronesMockAsteroidMT
 
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
@@ -321,7 +339,7 @@ npcs:remove(raider)
 npcs:remove(thing)
 
 print("6. Repair drones")
-local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
+local MENDERS = module("repairDrone", "Almoner's Drones")
 health:setCurrentHealth(500)
 use("repairDrone", MENDERS)
 Drones.update(game, 0.1)
@@ -340,6 +358,210 @@ game.simTime = game.simTime + 2
 Drones.update(game, 0.1)
 check(Drones.out[1].target == friend.entity, "with the ship whole they go to a friend")
 Drones.recall(game)
+
+print("7. Racks")
+npcs.records, npcs.byEntity = {}, {}
+health:setCurrentHealth(1000)
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local ConstructComponents = require("Modules.Constructs.Components")
+local loadout = assert(ship:get(ConstructComponents.Loadout))
+---@type table<string, { fitting: AbilityFittingLike }[]>
+local fitted = { rows = {} }
+rawset(loadout, "listAbilities", function() return fitted.rows end)
+---@param key string
+---@param name string
+---@param n integer
+---@return AbilityFittingLike
+local function rack(key, name, n) return { displayName = name, ability = { key = key, cooldown = 0, magnitude = n } } end
+local PICKERS, HIVE = rack("pickers", "Pickers", 2), rack("pickers", "Picker Hive", 6)
+fitted.rows = { { fitting = PICKERS } }
+use("pickers", PICKERS)
+check(#Drones.out == 2, "a rack holds two")
+Drones.recall(game)
+fitted.rows = { { fitting = PICKERS }, { fitting = HIVE } }
+use("pickers", HIVE)
+check(#Drones.out == 8, "a hive six more, and they fly together")
+Drones.recall(game)
+
+print("8. Pickers")
+local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
+local h = c.harvest
+---@param x number
+---@return SpawnedAsteroidEntry
+local function rockAt(x)
+    local entity = env.makeMockShip({ name = "Rock", pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
+    return setmetatable({ entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }, DronesMockAsteroidMT)
+end
+local nearRock, farRock = rockAt(1), rockAt(2)
+---@type SpawnedAsteroidEntry[]
+local rocks = { farRock, nearRock, rockAt(h.range + 5) }
+AsteroidFieldSystem.getSpawnedEntities = function() return rocks end
+local ORE = 1
+---@type table<Entity, MiningRock>
+local tracked = {}
+---@param field Entity
+npcs.mining.trackAsteroid = function(_, field)
+    ---@type MiningRock
+    local rock = tracked[field]
+        or { itemId = ORE, item = "Ore", yield = 5, yieldMax = 5, position = { x = 0, y = 0, z = 0 }, radius = 0.1, field = field }
+    tracked[field] = rock
+    return rock
+end
+game.rockRadius = function() return 0.1 end
+game.fitStat = function() return 1 end
+local cut = 0
+---@param info MineableRockInfo
+---@param units integer
+game.takeOre = function(_, info, units)
+    local got = math.min(units, info.rock.yield)
+    info.rock.yield = info.rock.yield - got
+    cut = cut + got
+    return got
+end
+local room = 100
+rawset(PlayerCargo:get(), "getRoomFor", function() return room end)
+--- Some seconds go by.
+---@param seconds number
+local function pass(seconds)
+    game.simTime = game.simTime + seconds
+    Drones.update(game, seconds)
+end
+--- Put every drone where it works.
+local function toWork()
+    for _, drone in ipairs(Drones.out) do
+        local dig = assert(drone.dig)
+        drone.record.body:setPos(Position(dig.at.x - dig.stand, dig.at.y, dig.at.z))
+    end
+end
+fitted.rows = { { fitting = PICKERS } }
+use("pickers", PICKERS)
+pass(0.1)
+check(assert(Drones.out[1].dig).entity == nearRock.entity and assert(Drones.out[2].dig).entity == farRock.entity,
+    "each goes to a rock of its own, the nearest first")
+check(doing(Drones.out[1]) == "Going to work", "and flies there")
+game.rockTarget = { entity = farRock.entity, rock = assert(tracked[farRock.entity]) }
+Drones.recall(game)
+use("pickers", PICKERS)
+pass(0.1)
+check(assert(Drones.out[1].dig).entity == farRock.entity and assert(Drones.out[2].dig).entity == farRock.entity, "a targeted rock comes first for all")
+pass(60)
+check(Drones.out[1].laden == 0, "from afar they cut nothing")
+rawset(h, "reach", 1)
+toWork()
+local plainStat = loadout.getStat
+---@param stat string
+---@param fallback number
+rawset(loadout, "getStat", function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end)
+pass(1)
+check(Drones.out[1].fed == 2, "a rig that speeds up rock mining speeds up their work")
+rawset(loadout, "getStat", plainStat)
+check(lit == 2, "each cuts with a beam")
+pass(120)
+check(lit == 0 and Drones.out[1].laden == 1 and cut == 0, "by it they fill up, and nothing is aboard yet")
+check(doing(Drones.out[1]) == "Bringing a load", "they fly it home")
+for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
+pass(0.1)
+check(cut == 5 and Drones.out[1].laden == 0, "and it goes into the hold, as much as the rock had")
+pass(2)
+check(Drones.out[1].dig == nil or assert(Drones.out[1].dig).entity == nearRock.entity, "a spent rock is left for the next")
+toWork()
+pass(120)
+local back = Drones.toggle(game, "pickers")
+check(cut == 10 and tostring(back):find("10 brought in", 1, true) ~= nil, "called back, they bring what they carry and say how much it was")
+tracked = {}
+room = 0
+use("pickers", PICKERS)
+pass(0.1)
+toWork()
+pass(0.1)
+check(#Drones.out == 0 and said[#said]:find("hold is full", 1, true) ~= nil, "with the hold full they come home")
+room = 100
+rocks = {}
+
+print("9. Gravediggers")
+local DIGGERS = rack("gravediggers", "Gravediggers", 2)
+fitted.rows = { { fitting = DIGGERS } }
+local graveShip = env.makeMockShip({ name = "Wreck", pos = { x = 1, y = 0, z = 0 }, health = 1, shield = 0 })
+local grave = setmetatable({ entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }, DronesMockHulkMT)
+SalvageSites.shipWrecks = { grave }
+SalvageSites.sites = {}
+---@param dug SalvageHulk
+---@param units integer
+SalvageSites.salvageCycle = function(_, _, dug, units)
+    dug.charges = math.max(0, dug.charges - units)
+    return true
+end
+use("gravediggers", DIGGERS)
+pass(0.1)
+toWork()
+pass(120)
+check(grave.charges == 3, "what they dig up is still on its way")
+for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
+pass(0.1)
+check(grave.charges == 1, "each load is one of the wreck's")
+SalvageSites.shipWrecks = {}
+Drones.recall(game)
+
+print("10. Gleaners")
+local GLEANERS = rack("gleaners", "Gleaners", 2)
+fitted.rows = { { fitting = GLEANERS } }
+---@param kind ZoneKind
+---@return ResourceZone
+local function zoneOf(kind)
+    return setmetatable({ key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
+        primaryItem = "Hydrogen" }, DronesMockZoneMT)
+end
+---@type string[]
+local calls = {}
+---@param _ ResourceZones
+---@param _game Meridian
+---@param zone ResourceZone
+---@param units integer
+ResourceZones.scoopCycle = function(_, _game, zone, units)
+    calls[#calls + 1] = zone.kind
+    return true, units
+end
+---@param _ ResourceZones
+---@param _game Meridian
+---@param zone ResourceZone
+---@param units integer
+---@param intensity number
+ResourceZones.collectCycle = function(_, _game, zone, units, intensity)
+    calls[#calls + 1] = zone.kind .. (intensity > 1 and " deep" or "")
+    return true, units
+end
+local Rifts = require("Modules.Exploration.Managers.Rifts")
+---@param _game Meridian
+---@param zone ResourceZone
+---@param tool ToolSpec
+---@param depth number
+Rifts.rake = function(_game, zone, tool, depth)
+    calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
+    return true, tool.units
+end
+---@type { [1]: ZoneKind, [2]: string }[]
+local zoneCases = { { "gas", "gas" }, { "radiation", "radiation deep" }, { "rift", "rift deep" } }
+for _, case in ipairs(zoneCases) do
+    local kind, expect = case[1], case[2]
+    calls = {}
+    ResourceZones.zones = { zoneOf(kind) }
+    use("gleaners", GLEANERS)
+    pass(0.1)
+    toWork()
+    pass(120)
+    for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
+    pass(0.1)
+    check(calls[1] == expect and #calls == 2, "they work a " .. kind .. " zone from inside while the ship stays out")
+    Drones.recall(game)
+end
+local unknown = zoneOf("gas")
+unknown.discovered = false
+ResourceZones.zones = { unknown }
+use("gleaners", GLEANERS)
+pass(1.1)
+check(Drones.out[1].dig == nil, "but not one nobody has found")
+Drones.recall(game)
+ResourceZones.zones = zones
 
 print(string.format("test-drones: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

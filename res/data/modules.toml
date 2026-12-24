@@ -47,7 +47,7 @@
 #                  recipe found there
 #   line, rank     faction gear: the gear line (Config.game.factionGear.lines)
 #                  and the rank with its realm or clan that awards it, 1..4
-#   prize          true for a bounty prize (the Mk II variants): won from
+#   prize          true for a bounty prize (the anointed variants): won from
 #                  bounty targets' wrecks or bought with commendations, made
 #                  by no recipe (Config.game.bounties)
 #
@@ -62,7 +62,7 @@ id = 1
 name = "Ember Repeater"
 item = "Ember Repeater"
 slot = "weapon"
-description = "A plasma repeater. Good against hulls, poor at long range."
+description = "A plasma repeater. Good against hulls, poor at long range. The barrels stay lit for an hour after. Nobody covers them."
 weapon = "Plasma"
 size = "M"
 
@@ -71,7 +71,7 @@ id = 2
 name = "Starbolt Turret"
 item = "Starbolt Turret"
 slot = "weapon"
-description = "A light bolt laser: accurate, steady shield damage, fits small point-defense mounts."
+description = "A light bolt laser: accurate, steady, hard on shields. Fits the smallest mounts. It is the first gun most people own, and the last for some."
 weapon = "LaserBolt"
 size = "S"
 
@@ -80,7 +80,7 @@ id = 3
 name = "Hornet Launcher"
 item = "Hornet Launcher"
 slot = "weapon"
-description = "A close-range flak cannon: blistering tracking and bonus damage against small, fast hulls."
+description = "A flak cannon for close work: quick to follow, and cruel to small, fast ships. You don't aim it. You suggest an area."
 weapon = "FlakCannon"
 size = "S"
 
@@ -91,14 +91,14 @@ item = "Thundershock Cannon"
 slot = "weapon"
 size = "L"
 weapon = "Railgun"
-description = "An assault railgun. One heavy slug at a time, a long way."
+description = "An assault railgun: one heavy slug at a time, a long way. The storm it is named for comes after, through the deck."
 
 [[module]]
 id = 5
 name = "Sunspear Array"
 item = "Sunspear Array"
 slot = "weapon"
-description = "The capital long-charge laser: slow to charge, ruinous when it lands."
+description = "The capital laser that takes its time. It is slow to charge and ruinous when it lands. Crews on the far side see the dawn first."
 weapon = "CapitalBeam"
 size = "C"
 
@@ -107,7 +107,7 @@ id = 6
 name = "Aegis Cell"
 item = "Aegis Cell"
 slot = "module"
-description = "Capacitor bank that deepens shields and speeds recovery across any hull class, at a slight thrust penalty."
+description = "A deeper shield that recovers faster, for a little thrust. Most pilots fit this first, and the ones who live fit another."
 effects.scale = { maxShield = 1.24, shieldRegen = 1.12, thrust = 0.94 }
 
 [[module]]
@@ -115,7 +115,7 @@ id = 7
 name = "Gravewrought Plating"
 item = "Gravewrought Plating"
 slot = "module"
-description = "Composite armor plates bolted over the hull: scales hull integrity and adds armor at a handling cost."
+description = "Heavy plate bolted over the hull: more hull and armor, duller handling. Quenched in the dark, by smiths who won't say why."
 effects.add = { armor = 5 }
 effects.scale = { maxHealth = 1.28, thrust = 0.92, turn = 0.90 }
 
@@ -124,7 +124,7 @@ id = 8
 name = "Vault Pod"
 item = "Vault Pod"
 slot = "module"
-description = "External cargo pod expanding hold capacity (+400 m³ and +35%) at the cost of agility."
+description = "A pod on the outside: 400 m³ and a third more room, less agility. Strangers will ask what is in it. Smile."
 effects.add = { cargoMass = 400 }
 effects.scale = { cargoMass = 1.35, thrust = 0.94, turn = 0.92 }
 
@@ -133,7 +133,7 @@ id = 9
 name = "Wingbeat Thruster"
 item = "Wingbeat Thruster"
 slot = "module"
-description = "Stripped-down RCS verniers: sharper turning at the cost of hull bracing."
+description = "Small quick jets for a sharper turn, at the price of some bracing. The ship feels lighter, because it is."
 effects.scale = { turn = 1.30, maxHealth = 0.92 }
 
 [[module]]
@@ -141,7 +141,7 @@ id = 10
 name = "Oracle's Eye"
 item = "Oracle's Eye"
 slot = "module"
-description = "Long-baseline sensor dish: sees much further, drawing power from shield recharge."
+description = "Sees half again as far, at the cost of shield recharge. It sees a target slightly before the light arrives. Engineers call it interpolation."
 effects.scale = { scanRange = 1.50, shieldRegen = 0.92 }
 
 [[module]]
@@ -149,7 +149,7 @@ id = 11
 name = "Runed Core"
 item = "Runed Core"
 slot = "module"
-description = "Fire-control and shield routing bus: faster regen and tracking, heavier draw on thrusters."
+description = "Runs guns and shields on one bus: quicker recharge and aim, less thrust. The runes are a maintenance log. No one can read the first entry."
 effects.scale = { shieldRegen = 1.20, weaponTracking = 1.12, thrust = 0.92 }
 
 [[module]]
@@ -157,7 +157,7 @@ id = 12
 name = "Pulse Drive"
 item = "Pulse Drive"
 slot = "module"
-description = "High-output sublight thruster: strong straight-line push at the cost of turn and shield."
+description = "A strong push in a straight line, paid for in turning and shield. It fires in beats. Pilots end up breathing with it."
 effects.scale = { thrust = 1.25, turn = 0.92, maxShield = 0.94 }
 
 [[module]]
@@ -166,7 +166,7 @@ name = "Riftwing Impeller"
 class = "M"
 item = "Riftwing Impeller"
 slot = "module"
-description = "Heavy cruiser impeller: huge forward push at the cost of turning and shield capacity."
+description = "A cruiser's fan of force: an enormous push, a slow turn, a thinner shield. Birds painted on the housing are supposed to help."
 effects.scale = { thrust = 1.60, turn = 0.84, maxShield = 0.92 }
 
 [[module]]
@@ -174,7 +174,7 @@ id = 14
 name = "Last Light"
 item = "Last Light"
 slot = "module"
-description = "Emergency shield injector: snaps shields back up on command; bulky capacitor slows thrust."
+description = "Snaps the shield back up on command. The housing slows you a little. It was named by someone who only needed it once."
 effects.add = { maxShield = 25 }
 effects.scale = { thrust = 0.95 }
 ability = { key = "shieldBoost", cooldown = 25, magnitude = 0.6 }
@@ -184,17 +184,17 @@ id = 15
 name = "Emberwake Burner"
 item = "Emberwake Burner"
 slot = "module"
-description = "Overdrive plasma burn for rapid repositioning; vents shield power to feed the injectors."
+description = "Burns shield power for a burst of speed. Miners use it to outrun rifts. They don't always manage it."
 effects.scale = { maxShield = 0.94 }
 ability = { key = "afterburner", cooldown = 18, duration = 6, magnitude = 2.2 }
 
 [[module]]
 id = 16
-name = "Shield Projector"
+name = "Mending Litany"
 class = "M"
-item = "Shield Projector"
+item = "Mending Litany"
 slot = "module"
-description = "Field-repair nanite projector: triggers a hull repair pulse on cooldown without adding passive shields; adds turn drag."
+description = "Mends your hull in one long pulse. The machine does the welding. The words are for the crew, who stand in the dark and wait."
 effects.scale = { turn = 0.94 }
 ability = { key = "repairPulse", cooldown = 60, magnitude = 0.25 }
 
@@ -202,11 +202,11 @@ ability = { key = "repairPulse", cooldown = 60, magnitude = 0.25 }
 # rock) but never fires at ships. On the action bar it runs in cycles.
 [[module]]
 id = 17
-name = "Mining Laser Mk I"
-item = "Mining Laser Mk I"
+name = "Mining Laser"
+item = "Mining Laser"
 slot = "weapon"
 size = "S"
-description = "Cuts ore out of the targeted rock, a cycle at a time, until stopped."
+description = "Cuts ore out of the rock you have targeted, until you stop it. It only seals a rift's crust. Don't ask how they found out."
 tool = { kind = "mining", cycle = 6, units = 2 }
 
 [[module]]
@@ -214,7 +214,7 @@ id = 18
 name = "Lodestar Scanner"
 item = "Lodestar Scanner"
 slot = "module"
-description = "Mineral survey array with active pulse scan; draws modest power from shield regen."
+description = "Reads what a rock holds and pulses for more. It draws a little shield recharge. It always finds something, and it isn't always ore."
 effects.scale = { scanRange = 1.25, shieldRegen = 0.94 }
 ability = { key = "surveyScan", cooldown = 8, magnitude = 2.5 }
 
@@ -223,7 +223,7 @@ id = 19
 name = "Tradewind Datalink"
 item = "Tradewind Datalink"
 slot = "module"
-description = "Wide-band market relay that reads distant order books at the expense of local scan range."
+description = "Reads order books two jumps away, and sees a little less nearby. Somewhere a clerk is typing all of this by hand."
 effects.add = { marketReach = 2 }
 effects.scale = { scanRange = 0.92 }
 
@@ -236,7 +236,7 @@ name = "Farseer Array"
 class = "M"
 item = "Farseer Array"
 slot = "module"
-description = "Long-range wake detector: extends ship signatures far out, draining shield capacity."
+description = "Picks up ships half again as far off, through a thinner shield. At full gain there is a ship at the edge that is never there."
 effects.scale = { signatureRange = 1.5, scanRange = 1.1, maxShield = 0.90 }
 
 [[module]]
@@ -245,7 +245,7 @@ name = "Huntsman Triangulator"
 class = "M"
 item = "Huntsman Triangulator"
 slot = "module"
-description = "Precision signal triangulator: halves signature scatter, heavy dorsal mast slows thrust."
+description = "Places a signature twice as closely, and slows you to do it. A mast, a dial and a lot of patience."
 effects.scale = { signatureAccuracy = 2, thrust = 0.90 }
 
 [[module]]
@@ -254,165 +254,165 @@ name = "Starfold Drive"
 class = "C"
 item = "Starfold Drive"
 slot = "module"
-description = "Capital jump drive: crosses without a gate, with a navigator and a Void Ember; bulky coils slow turning."
+description = "Crosses without a gate, if you have a navigator and a Void Ember. Its coils are lined with remnant. When the lining runs thin, you'll hear knocking."
 effects.add = { jumpRange = 0.55 }
 effects.scale = { turn = 0.90 }
 
-# Bounty prizes: the Mk II of a weapon or module, a step better than the
+# Bounty prizes: the anointed version of a weapon or module, a step better than the
 # original. Won from bounty targets' wrecks or bought with commendations
 # (Config.game.bounties); no recipe makes them.
 
 [[module]]
 id = 23
-name = "Ember Repeater Mk II"
-item = "Ember Repeater Mk II"
+name = "Ember Repeater, Anointed"
+item = "Ember Repeater, Anointed"
 prize = true
 slot = "weapon"
-description = "A tuned plasma repeater: harder hitting, quicker to cycle, a little longer reaching."
+description = "Hits harder, cycles quicker, reaches a little further. A coat of remnant in each barrel. The plasma comes out quieter."
 weapon = "PlasmaMk2"
 size = "M"
 
 [[module]]
 id = 24
-name = "Starbolt Turret Mk II"
-item = "Starbolt Turret Mk II"
+name = "Starbolt Turret, Anointed"
+item = "Starbolt Turret, Anointed"
 prize = true
 slot = "weapon"
-description = "A tuned bolt laser: more damage a bolt, faster cycling, longer reach."
+description = "More in every bolt, less wait between them, more reach. The oil burns off after ten thousand shots. The priest will come back."
 weapon = "LaserBoltMk2"
 size = "M"
 
 [[module]]
 id = 25
-name = "Hornet Launcher Mk II"
-item = "Hornet Launcher Mk II"
+name = "Hornet Launcher, Anointed"
+item = "Hornet Launcher, Anointed"
 prize = true
 slot = "weapon"
-description = "A tuned flak cannon: heavier bursts, sooner, further out."
+description = "Heavier bursts, sooner, further out. The shells are blessed by the crate. The Rite charges by the crate."
 weapon = "FlakCannonMk2"
 size = "M"
 
 [[module]]
 id = 26
-name = "Thundershock Cannon Mk II"
-item = "Thundershock Cannon Mk II"
+name = "Thundershock Cannon, Anointed"
+item = "Thundershock Cannon, Anointed"
 prize = true
 slot = "weapon"
-description = "A tuned assault railgun: a heavier slug, a shorter wait, a longer reach."
+description = "A heavier slug, a shorter wait, a longer reach. The rails were anointed end to end, and the slug goes out with a line of prayer on it."
 weapon = "RailgunMk2"
 size = "L"
 
 [[module]]
 id = 27
-name = "Sunspear Array Mk II"
-item = "Sunspear Array Mk II"
+name = "Sunspear Array, Anointed"
+item = "Sunspear Array, Anointed"
 prize = true
 slot = "weapon"
-description = "A tuned capital long-charge laser: charges sooner and lands harder."
+description = "Charges sooner and lands harder. The coat inside is as thin as breath, and the dawn it makes has a gray edge."
 weapon = "CapitalBeamMk2"
 size = "C"
 
 [[module]]
 id = 28
-name = "Aegis Cell Mk II"
-item = "Aegis Cell Mk II"
+name = "Aegis Cell, Anointed"
+item = "Aegis Cell, Anointed"
 prize = true
 slot = "module"
-description = "Tuned shield capacitor bank: deeper buffer and faster recovery across any hull class with minimal mass drag."
+description = "A deeper, quicker shield with hardly any drag, its cells brushed with remnant. The priest asked it first. It said yes, on the third day."
 effects.scale = { maxShield = 1.36, shieldRegen = 1.20, thrust = 0.97 }
 
 [[module]]
 id = 29
-name = "Gravewrought Plating Mk II"
-item = "Gravewrought Plating Mk II"
+name = "Gravewrought Plating, Anointed"
+item = "Gravewrought Plating, Anointed"
 prize = true
 slot = "module"
-description = "Refined composite plate: scales hull integrity and heavy armor with half the handling drag of standard plating."
+description = "Plate with a thin coat of remnant: stronger, with half the drag. The oil never quite dries. Don't wipe it off."
 effects.add = { armor = 7 }
 effects.scale = { maxHealth = 1.40, thrust = 0.96, turn = 0.95 }
 
 [[module]]
 id = 30
-name = "Wingbeat Thruster Mk II"
-item = "Wingbeat Thruster Mk II"
+name = "Wingbeat Thruster, Anointed"
+item = "Wingbeat Thruster, Anointed"
 prize = true
 slot = "module"
-description = "Precision vernier thrusters: razor-sharp turn rate with minimal structural loss."
+description = "A razor turn for almost no bracing lost. A line of the Rite is cut inside each nozzle, where only the fire reads it."
 effects.scale = { turn = 1.42, maxHealth = 0.96 }
 
 [[module]]
 id = 31
-name = "Oracle's Eye Mk II"
-item = "Oracle's Eye Mk II"
+name = "Oracle's Eye, Anointed"
+item = "Oracle's Eye, Anointed"
 prize = true
 slot = "module"
-description = "Extended long-baseline array: wide sensor sweep with light shield regen draw."
+description = "Sees further still, and pays less for it. After the anointing it was turned to the wall for a week. That is the usual time."
 effects.scale = { scanRange = 1.75, shieldRegen = 0.96 }
 
 [[module]]
 id = 32
-name = "Runed Core Mk II"
-item = "Runed Core Mk II"
+name = "Runed Core, Anointed"
+item = "Runed Core, Anointed"
 prize = true
 slot = "module"
-description = "Tuned combat bus: rapid shield recharge and turret tracking with minimal thrust draw."
+description = "Quicker shields, quicker aim, less thrust lost. A new rune was added at the anointing. It matches the first one."
 effects.scale = { shieldRegen = 1.32, weaponTracking = 1.20, thrust = 0.96 }
 
 [[module]]
 id = 33
-name = "Pulse Drive Mk II"
-item = "Pulse Drive Mk II"
+name = "Pulse Drive, Anointed"
+item = "Pulse Drive, Anointed"
 prize = true
 slot = "module"
-description = "Overclocked sublight drive: strong push with only a light turn penalty."
+description = "More push, and only a little lost in the turn. It beats slower than the plain one, and in time with nobody."
 effects.scale = { thrust = 1.35, turn = 0.96 }
 
 [[module]]
 id = 34
-name = "Last Light Mk II"
-item = "Last Light Mk II"
+name = "Last Light, Anointed"
+item = "Last Light, Anointed"
 prize = true
 slot = "module"
-description = "Slams the shield back up harder, and is ready again sooner."
+description = "Throws the shield back up harder, and is ready again sooner. The priest leaves one lamp lit beside it, and signs for the oil."
 effects.add = { maxShield = 30 }
 ability = { key = "shieldBoost", cooldown = 21, magnitude = 0.72 }
 
 [[module]]
 id = 35
-name = "Emberwake Burner Mk II"
-item = "Emberwake Burner Mk II"
+name = "Emberwake Burner, Anointed"
+item = "Emberwake Burner, Anointed"
 prize = true
 slot = "module"
-description = "A longer, harder burn, sooner."
+description = "A longer, harder burn, sooner. It leaves a smear of gray light that takes a while to go."
 ability = { key = "afterburner", cooldown = 15, duration = 7, magnitude = 2.45 }
 
 [[module]]
 id = 36
-name = "Mining Laser Mk II"
-item = "Mining Laser Mk II"
+name = "Mining Laser, Anointed"
+item = "Mining Laser, Anointed"
 prize = true
 slot = "weapon"
 size = "S"
-description = "Cuts ore faster: shorter cycles, more a cycle."
+description = "Shorter cycles, and more ore from each. The coat keeps the lens cool. Rock seems to give way a moment early."
 tool = { kind = "mining", cycle = 5, units = 3 }
 
 [[module]]
 id = 37
-name = "Tractor Beam Mk I"
-item = "Tractor Beam Mk I"
+name = "Tractor Beam"
+item = "Tractor Beam"
 slot = "weapon"
 size = "S"
-description = "Strips components, scrap, and intact modules from ship wrecks and derelict stations."
+description = "Strips wrecks and dead stations of parts, scrap and whole modules. It pulls steadily. Now and then something pulls back."
 tool = { kind = "salvage", cycle = 5, units = 1 }
 
 [[module]]
 id = 38
-name = "Tractor Beam Mk II"
-item = "Tractor Beam Mk II"
+name = "Tractor Beam, Anointed"
+item = "Tractor Beam, Anointed"
 prize = true
 slot = "weapon"
 size = "S"
-description = "Precision salvage extractor: faster cycles and higher yield from wrecks and caches."
+description = "Works faster and leaves less behind. The remnant in the coils is patient with the dead."
 tool = { kind = "salvage", cycle = 3.5, units = 2 }
 
 [[module]]
@@ -421,17 +421,17 @@ name = "Nebula Siphon"
 item = "Nebula Siphon"
 slot = "weapon"
 size = "S"
-description = "Ram-scoop intake for harvesting Hydrogen, Helium, and exotic gases while flying through gas clouds."
+description = "Scoops gas while you fly through a cloud. It sings on the way in. The pitch tells you the gas, and sometimes your name."
 tool = { kind = "scoop", cycle = 4.5, units = 3 }
 
 [[module]]
 id = 40
-name = "Nebula Siphon Mk II"
-item = "Nebula Siphon Mk II"
+name = "Nebula Siphon, Anointed"
+item = "Nebula Siphon, Anointed"
 prize = true
 slot = "weapon"
 size = "S"
-description = "High-throughput magnetic ram-scoop: rapid compression and richer yield in gas clouds."
+description = "Draws gas in faster and wastes less of it. It hums the same note whatever the cloud. The crews stopped guessing."
 tool = { kind = "scoop", cycle = 3.5, units = 5 }
 
 [[module]]
@@ -440,17 +440,17 @@ name = "Sunwell Collector"
 item = "Sunwell Collector"
 slot = "weapon"
 size = "S"
-description = "Captures Neutron Flux and Radioactive Isotopes near cosmic radiation jets. Yield climbs closer to the core."
+description = "Gathers Deadlight and isotopes from a pulsar's jet. The nearer you go, the more you take, and the more it takes."
 tool = { kind = "collector", cycle = 5.0, units = 2 }
 
 [[module]]
 id = 42
-name = "Sunwell Collector Mk II"
-item = "Sunwell Collector Mk II"
+name = "Sunwell Collector, Anointed"
+item = "Sunwell Collector, Anointed"
 prize = true
 slot = "weapon"
 size = "S"
-description = "Hardened flux siphon: faster cycles and higher capture yield inside pulsar radiation zones."
+description = "Faster cycles and a richer catch from a pulsar's jet. The coat drinks the worst of it, and has to be buried after."
 tool = { kind = "collector", cycle = 3.8, units = 3 }
 
 [[module]]
@@ -459,7 +459,7 @@ name = "Wasp Swarm Pod"
 item = "Wasp Swarm Pod"
 slot = "weapon"
 size = "M"
-description = "Guided rocket pod: ignores turret angular tracking, strong explosive damage vs medium/large hulls."
+description = "Guided rockets that don't care how fast you turn. Hard on medium and large hulls. They go quiet just before."
 weapon = "MissileRocket"
 
 [[module]]
@@ -468,7 +468,7 @@ name = "Kraken Torpedo Bay"
 item = "Kraken Torpedo Bay"
 slot = "weapon"
 size = "L"
-description = "Heavy guided torpedo launcher: standoff armor-cracking alpha strike against large and capital hulls."
+description = "Heavy guided torpedoes for cracking large and capital ships from far off. Slow, patient and very sure of themselves."
 weapon = "MissileTorpedo"
 
 [[module]]
@@ -477,17 +477,17 @@ name = "Shadow Hold"
 item = "Shadow Hold"
 blackMarket = true
 slot = "module"
-description = "A shielded compartment: 40 m³ of the hold a security scan does not see."
+description = "40 m³ behind a wall that scans read as a water tank. There is a tap. It works."
 effects.add = { hiddenCargo = 40 }
 
 [[module]]
 id = 46
-name = "Enhanced Shadow Hold"
-item = "Enhanced Shadow Hold"
+name = "Deep Shadow Hold"
+item = "Deep Shadow Hold"
 blackMarket = true
 slot = "module"
 class = "L"
-description = "A false bulkhead the length of the hold: 250 m³ a scan does not see, and a little less room."
+description = "250 m³ behind a false bulkhead the length of the hold, and a little less room in front. Lined so deep that nobody inside hears the inspection."
 effects.add = { hiddenCargo = 250, cargoMass = -150 }
 
 # Faction gear: each realm and clan has one line of four (`line`), awarded
@@ -502,7 +502,7 @@ item = "Bulwark Plating"
 line = "bulwark"
 rank = 1
 slot = "module"
-description = "Layered realm plate: more armor than the Mk II, and it hardly slows the ship."
+description = "Realm plate, laid over and over: more armor than an anointed plate, and it hardly slows the ship. The guns on their gates point inward."
 effects.add = { armor = 7, maxHealth = 240 }
 effects.scale = { thrust = 0.97, turn = 0.96 }
 
@@ -514,7 +514,7 @@ line = "bulwark"
 rank = 2
 slot = "module"
 class = "M"
-description = "Fleet capacitor lattice: deeper shields, damage resistance, and rapid recharge."
+description = "A fleet's shield lattice: deeper, tougher and quick to recharge. Issued with a form that says who gets it back."
 effects.add = { maxShield = 120, shieldResist = 0.12 }
 effects.scale = { shieldRegen = 1.25, thrust = 0.97 }
 
@@ -525,7 +525,7 @@ item = "Bulwark Starbolt Turret"
 line = "bulwark"
 rank = 3
 slot = "weapon"
-description = "A fleet bolt laser, tuned to strip shields: hits harder and cycles faster than the Mk II."
+description = "A fleet's bolt laser, tuned to strip shields: hits harder and cycles faster than an anointed one. Issued, not sold. It is written on the side."
 weapon = "BulwarkBeam"
 size = "M"
 
@@ -536,7 +536,7 @@ item = "Bulwark Aegis Projector"
 line = "bulwark"
 rank = 4
 slot = "module"
-description = "Throws up most of the shield at once, and sooner than any booster."
+description = "Throws up most of the shield at once, sooner than any booster. Trained crews don't flinch. That is the training."
 effects.add = { maxShield = 40 }
 ability = { key = "shieldBoost", cooldown = 18, magnitude = 0.85 }
 
@@ -547,7 +547,7 @@ item = "Lance Targeting Suite"
 line = "lance"
 rank = 1
 slot = "module"
-description = "Long-baseline optics: sees much further."
+description = "Long glass for long guns: sees much further. The last owner's marks are still scratched beside the scale."
 effects.scale = { scanRange = 1.9, weaponRange = 1.12 }
 
 [[module]]
@@ -558,7 +558,7 @@ line = "lance"
 rank = 2
 slot = "module"
 class = "M"
-description = "Picks out ship signatures further off and places them more closely."
+description = "Finds signatures further off and places them more closely. It was built to find ships. It has mostly found people."
 effects.scale = { signatureRange = 1.6, signatureAccuracy = 1.6 }
 
 [[module]]
@@ -568,7 +568,7 @@ item = "Lance Railgun"
 line = "lance"
 rank = 3
 slot = "weapon"
-description = "A siege railgun: a heavy slug, a long wait, the longest reach of any gun."
+description = "A siege railgun: a heavy slug, a long wait, and more reach than any other gun. Those it hits never learn the name of the ship."
 weapon = "LanceRail"
 size = "L"
 
@@ -579,7 +579,7 @@ item = "Lance Fire Computer"
 line = "lance"
 rank = 4
 slot = "module"
-description = "Fleet fire-control computer: boosts weapon damage, shield recharge, and sensor sweep."
+description = "A fleet's gunnery mind: more damage, faster shields, a wider sweep. It keeps its own count, and it doesn't round down."
 effects.scale = { weaponDamage = 1.14, shieldRegen = 1.40, scanRange = 1.15 }
 
 [[module]]
@@ -589,7 +589,7 @@ item = "Vanguard Vectoring Thrusters"
 line = "vanguard"
 rank = 1
 slot = "module"
-description = "Vectored nozzles: turns faster than the Mk II."
+description = "Nozzles on gimbals: a sharper turn than an anointed thruster gives. Vanguard pilots call it steering. Their passengers call it something else."
 effects.scale = { turn = 1.5 }
 
 [[module]]
@@ -600,7 +600,7 @@ line = "vanguard"
 rank = 2
 slot = "module"
 class = "M"
-description = "A courier navy's drive: much more thrust, little lost in the turn."
+description = "A courier navy's engine: far more thrust, and almost none of the turn lost. The songs about its pilots are excellent, and short."
 effects.scale = { thrust = 1.55, turn = 0.95 }
 
 [[module]]
@@ -610,7 +610,7 @@ item = "Vanguard Ember Repeater"
 line = "vanguard"
 rank = 3
 slot = "weapon"
-description = "A rapid plasma repeater for fast skirmishers: cycles much faster, reaches a little less."
+description = "A plasma repeater for skirmishers: cycles much faster, reaches a little less. Knights carve a line on it for each fight, and leave room."
 weapon = "VanguardPulse"
 size = "M"
 
@@ -621,7 +621,7 @@ item = "Vanguard Overburner"
 line = "vanguard"
 rank = 4
 slot = "module"
-description = "An afterburner that pushes harder and longer, and is ready again sooner."
+description = "A harder, longer burn that is ready again sooner. The knights who asked for it wanted to reach the fight first. They did."
 ability = { key = "afterburner", cooldown = 13, duration = 8, magnitude = 2.7 }
 
 [[module]]
@@ -631,7 +631,7 @@ item = "Reaver Ram Plating"
 line = "reaver"
 rank = 1
 slot = "module"
-description = "Welded scrap and spikes: heavy armor, a slower turn."
+description = "Scrap and spikes, welded on hot: heavy armor, a slower turn. Look closely and you can read parts of other ships' names."
 effects.add = { armor = 8, maxHealth = 200 }
 effects.scale = { turn = 0.9 }
 
@@ -642,7 +642,7 @@ item = "Reaver Scattergun"
 line = "reaver"
 rank = 2
 slot = "weapon"
-description = "A short-barrelled flak cannon: heavy bursts at close range."
+description = "A short-barreled flak gun: heavy bursts, close in. It was cut down in a hurry and never needed improving."
 weapon = "ReaverFlak"
 size = "M"
 
@@ -654,7 +654,7 @@ line = "reaver"
 rank = 3
 slot = "module"
 class = "M"
-description = "Crude and fast: patches more of the hull, more often."
+description = "Crude and fast: patches more of the hull, more often. It doesn't care whose hull the patches came from."
 ability = { key = "repairPulse", cooldown = 45, magnitude = 0.32 }
 
 [[module]]
@@ -665,7 +665,7 @@ line = "reaver"
 rank = 4
 slot = "module"
 class = "M"
-description = "A raider's hold: more room, part of it hidden from scans."
+description = "A raider's hold: more room, with some of it hidden from scans. It has never been cleaned, for reasons of tradition."
 effects.add = { cargoMass = 1400, hiddenCargo = 80 }
 effects.scale = { thrust = 0.96 }
 
@@ -676,7 +676,7 @@ item = "Shade Baffled Hold"
 line = "shade"
 rank = 1
 slot = "module"
-description = "A baffled compartment: 70 m³ of the hold a security scan does not see."
+description = "A baffled compartment that hides 70 m³ from a scan. Runaways have scratched tallies on the inside. Some of them stop."
 effects.add = { hiddenCargo = 70 }
 
 [[module]]
@@ -686,7 +686,7 @@ item = "Shade Sniffer"
 line = "shade"
 rank = 2
 slot = "module"
-description = "Smells out drive wakes: signatures much further off, placed more closely."
+description = "Smells out drive wakes: signatures much further off, placed more closely. It was trained on people who were running."
 effects.scale = { signatureRange = 1.8, signatureAccuracy = 1.3 }
 
 [[module]]
@@ -696,7 +696,7 @@ item = "Shade Needle Rail"
 line = "shade"
 rank = 3
 slot = "weapon"
-description = "An ambusher's railgun: one very heavy slug, a long reload."
+description = "An ambusher's railgun: one very heavy slug, then a long reload. Shade crews say there is no reload. There is only leaving."
 weapon = "ShadeRail"
 size = "L"
 
@@ -707,7 +707,7 @@ item = "Shade Ghost Engine"
 line = "shade"
 rank = 4
 slot = "module"
-description = "A tuned stolen engine: quicker off the line and in the turn."
+description = "A stolen engine, tuned by someone who loved it: quicker off the line and into the turn. The serial number was filed off with care."
 effects.scale = { thrust = 1.4, turn = 1.2 }
 
 [[module]]
@@ -717,7 +717,7 @@ item = "Corsair Gutter Pod"
 line = "corsair"
 rank = 1
 slot = "module"
-description = "A stripped-out pod: more cargo than a Vault Pod, a little slower."
+description = "A gutted pod: more cargo than a Vault Pod, and a little slower. Whatever was taken out of it was probably important."
 effects.add = { cargoMass = 1600 }
 effects.scale = { thrust = 0.94, turn = 0.93 }
 
@@ -728,7 +728,7 @@ item = "Corsair Prospector Rig"
 line = "corsair"
 rank = 2
 slot = "module"
-description = "Overclocked mining optics: mines faster and sees further."
+description = "Mining optics pushed past the guarantee: works faster, sees further. The warning light has been painted over, in a cheerful color."
 effects.scale = { miningRate = 1.35, scanRange = 1.2 }
 
 [[module]]
@@ -738,7 +738,7 @@ item = "Corsair Burst Laser"
 line = "corsair"
 rank = 3
 slot = "weapon"
-description = "A bolt laser that fires in quick bursts: less a bolt, far more of them."
+description = "A bolt laser that fires in quick bursts: less in each bolt, and far more of them. It is hard to say who shot first."
 weapon = "CorsairBeam"
 size = "M"
 
@@ -749,7 +749,7 @@ item = "Corsair Fence Link"
 line = "corsair"
 rank = 4
 slot = "module"
-description = "Fence contacts: market prices from further away, and a small hidden hold."
+description = "A line to people who know people: prices from further away, and a small hidden hold. Never ask for a name. You'll be given one."
 effects.add = { marketReach = 3, hiddenCargo = 30 }
 
 # --------------------------------------------------------------------------
@@ -758,79 +758,79 @@ effects.add = { marketReach = 3, hiddenCargo = 30 }
 
 [[module]]
 id = 71
-name = "Ore Stripper Co-Processor"
-item = "Ore Stripper Co-Processor"
+name = "Veinreader"
+item = "Veinreader"
 slot = "module"
-description = "Tuned beam modulation that speeds harvesting by diverting shield capacitor power."
+description = "Reads the grain of whatever you are cutting, so every tool works faster. It borrows shield power. It is never wrong about where to stop, only why."
 effects.scale = { miningRate = 1.22, maxShield = 0.90 }
 
 [[module]]
 id = 72
-name = "Ore Stripper Co-Processor Mk II"
-item = "Ore Stripper Co-Processor Mk II"
+name = "Veinreader, Anointed"
+item = "Veinreader, Anointed"
 prize = true
 slot = "module"
-description = "Overclocked industrial co-processor: rapid extraction and wider scan with light shield draw."
+description = "Cuts faster and sees wider, with less taken from the shield. It stops a hand's width short of some seams, and won't say why."
 effects.scale = { miningRate = 1.35, scanRange = 1.10, maxShield = 0.95 }
 
 [[module]]
 id = 73
-name = "Harvester Flow Regulator"
-item = "Harvester Flow Regulator"
+name = "Gleaner's Manifold"
+item = "Gleaner's Manifold"
 slot = "module"
-description = "Compressor manifold for prospectors: faster extraction and 600 m³ extra hold, heavier turn."
-effects.scale = { miningRate = 1.18, turn = 0.92 }
+description = "Draws gas and starlight in faster, with 600 m³ for what it gathers and a heavier turn. After the reapers come the gleaners."
+effects.scale = { gasRate = 1.18, starRate = 1.18, turn = 0.92 }
 effects.add = { cargoMass = 600 }
 
 # --------------------------------------------------------------------------
-# Craftable Mk II Utility Modules
+# Craftable Anointed Utility Modules
 # --------------------------------------------------------------------------
 
 [[module]]
 id = 74
-name = "Vault Pod Mk II"
-item = "Vault Pod Mk II"
+name = "Vault Pod, Anointed"
+item = "Vault Pod, Anointed"
 slot = "module"
-description = "Composite high-volume cargo pod: expands hold capacity (+600 m³ and +50%) with minimal handling drag."
+description = "600 m³ and half again as much room, for little drag. The coat goes on the inside. Cargo keeps better. Milk does not turn."
 effects.add = { cargoMass = 600 }
 effects.scale = { cargoMass = 1.50, thrust = 0.97, turn = 0.97 }
 
 [[module]]
 id = 75
-name = "Lodestar Scanner Mk II"
-item = "Lodestar Scanner Mk II"
+name = "Lodestar Scanner, Anointed"
+item = "Lodestar Scanner, Anointed"
 slot = "module"
-description = "Deep-band optical array: wide passive sweep and rapid survey pulses with light shield draw."
+description = "A wider sweep and a quicker survey, for a little shield recharge. It has started finding things before the pulse goes out."
 effects.scale = { scanRange = 1.60, shieldRegen = 0.97 }
 ability = { key = "surveyScan", cooldown = 5, magnitude = 4.0 }
 
 [[module]]
 id = 76
-name = "Shield Projector Mk II"
-item = "Shield Projector Mk II"
+name = "Mending Litany, Anointed"
+item = "Mending Litany, Anointed"
 class = "M"
 slot = "module"
-description = "Heavy nanite-field emitter: bolsters shields and fires a stronger repair pulse with light turn drag."
+description = "A stronger pulse of repair, a deeper shield and less drag. Now the machine knows the words as well."
 effects.add = { maxShield = 60 }
 effects.scale = { turn = 0.97 }
 ability = { key = "repairPulse", cooldown = 42, magnitude = 0.35 }
 
 [[module]]
 id = 77
-name = "Starfold Drive Mk II"
-item = "Starfold Drive Mk II"
+name = "Starfold Drive, Anointed"
+item = "Starfold Drive, Anointed"
 class = "C"
 slot = "module"
-description = "Stabilized capital jump drive: long galactic reach and rapid spool with light turn drag."
+description = "Longer reach, a quicker spool, a lighter hand on the turn. The lining is thick, the seams are blessed, and the knocking is fainter."
 effects.add = { jumpRange = 0.72 }
 effects.scale = { warpSpool = 1.25, turn = 0.95 }
 
 [[module]]
 id = 78
-name = "Tradewind Datalink Mk II"
-item = "Tradewind Datalink Mk II"
+name = "Tradewind Datalink, Anointed"
+item = "Tradewind Datalink, Anointed"
 slot = "module"
-description = "Encrypted relay transceiver: reads distant order books and widens sensors with light shield draw."
+description = "Reads order books further off and widens your sensors. It has begun to include prices from stations that are not on the chart."
 effects.add = { marketReach = 4 }
 effects.scale = { scanRange = 1.15, maxShield = 0.96 }
 
@@ -839,39 +839,31 @@ effects.scale = { scanRange = 1.15, maxShield = 0.96 }
 # --------------------------------------------------------------------------
 
 [[module]]
-id = 79
-name = "Overclocked Thruster Manifold"
-item = "Overclocked Thruster Manifold"
-slot = "module"
-description = "Straight-line interceptor burn: big thrust gain at the cost of slower turning."
-effects.scale = { thrust = 1.28, turn = 0.88 }
-
-[[module]]
 id = 80
-name = "Bulkhead Cargo Racks"
-item = "Bulkhead Cargo Racks"
+name = "Catacomb Racks"
+item = "Catacomb Racks"
 class = "M"
 slot = "module"
-description = "Heavy structural cargo racks: 1,800 m³ hold expansion that weighs the hull down."
+description = "Racks in every wall, 1,800 m³ of them, and a ship that handles like it. Crews sleep between the shelves, and stop noticing."
 effects.add = { cargoMass = 1800 }
 effects.scale = { thrust = 0.90, turn = 0.88 }
 
 [[module]]
 id = 81
-name = "Reactive Armor Membrane"
-item = "Reactive Armor Membrane"
+name = "Flinching Plate"
+item = "Flinching Plate"
 class = "M"
 slot = "module"
-description = "Layered reactive hull plating: heavy armor and integrity at the cost of speed and turn."
-effects.add = { armor = 8, maxHealth = 260 }
+description = "Heavy plate that draws back from a blow. It learns the weapon that keeps hitting it, up to 15%. It flinches from friends, too."
+effects.add = { learnedResist = 0.15, armor = 8, maxHealth = 260 }
 effects.scale = { thrust = 0.93, turn = 0.90 }
 
 [[module]]
 id = 82
-name = "Capacitor Shield Relay"
-item = "Capacitor Shield Relay"
+name = "Relighter's Relay"
+item = "Relighter's Relay"
 slot = "module"
-description = "Reroutes buffer capacitance into continuous regen: rapid recovery, lower peak shield."
+description = "Turns the shield's reserve into a steady recharge: far quicker to recover, a little shallower. Named for those who lit the gates again."
 effects.scale = { shieldRegen = 1.45, maxShield = 0.88 }
 
 # --------------------------------------------------------------------------
@@ -883,41 +875,41 @@ id = 83
 name = "Huntmaster's Eye"
 item = "Huntmaster's Eye"
 slot = "module"
-description = "Fire-control co-processor: boosts turret tracking and range by tapping shield regen."
+description = "Better aim and longer reach, for a little shield recharge. It follows whatever you point it at, and for a moment afterward, you."
 effects.scale = { weaponTracking = 1.25, weaponRange = 1.15, shieldRegen = 0.90 }
 
 [[module]]
 id = 84
-name = "Huntmaster's Eye Mk II"
-item = "Huntmaster's Eye Mk II"
+name = "Huntmaster's Eye, Anointed"
+item = "Huntmaster's Eye, Anointed"
 slot = "module"
-description = "Precision optical fire-control suite: superior tracking and reach with light shield regen draw."
+description = "The best aim and reach money buys, for a little shield recharge. It blinks now. It didn't use to."
 effects.scale = { weaponTracking = 1.40, weaponRange = 1.25, shieldRegen = 0.95 }
 
 [[module]]
 id = 85
-name = "Adaptive Shield Hardener"
-item = "Adaptive Shield Hardener"
+name = "Patient Ward"
+item = "Patient Ward"
 slot = "module"
-description = "Frequency-tuned shield lattice: cuts shield damage by 20% and adds buffer; bulky coils slow thrust."
+description = "Takes a fifth off all shield damage and adds some depth. Its coils weigh on the thrusters. It doesn't fight. It waits for you to be tired."
 effects.add = { shieldResist = 0.20, maxShield = 45 }
 effects.scale = { thrust = 0.90 }
 
 [[module]]
 id = 86
-name = "Adaptive Shield Hardener Mk II"
-item = "Adaptive Shield Hardener Mk II"
+name = "Patient Ward, Anointed"
+item = "Patient Ward, Anointed"
 slot = "module"
-description = "Exotic-stabilized shield hardener: cuts shield damage by 32% with extra buffer and light drag."
+description = "Turns away a third of all shield damage, with less weight on the engines. It has been waiting longer than the plain one. It is better at it."
 effects.add = { shieldResist = 0.32, maxShield = 95 }
 effects.scale = { thrust = 0.95 }
 
 [[module]]
 id = 87
-name = "ECM Chaff Pod"
-item = "ECM Chaff Pod"
+name = "Ashfall Pod"
+item = "Ashfall Pod"
 slot = "module"
-description = "Active chaff launcher that slashes enemy accuracy; chaff housing slightly reduces sensor sweep."
+description = "Scatters burning ash to spoil an enemy's aim. It dims your sensors a little. The ash is mostly foil. The rest is whatever was to hand."
 effects.scale = { scanRange = 0.92 }
 ability = { key = "chaff", cooldown = 24, duration = 8, magnitude = 0.45 }
 
@@ -926,16 +918,16 @@ id = 88
 name = "Quickening Spindle"
 item = "Quickening Spindle"
 slot = "module"
-description = "Accelerates warp spool and adds sublight push at the cost of shield buffer and weapon range."
+description = "Spools the warp quicker and adds a little push, for a thinner shield and shorter guns. It turns before you touch it. Only just before."
 effects.scale = { warpSpool = 1.45, thrust = 1.08, maxShield = 0.88, weaponRange = 0.90 }
 
 [[module]]
 id = 89
-name = "Drone Control Unit"
-item = "Drone Control Unit"
+name = "Kennel Link"
+item = "Kennel Link"
 class = "M"
 slot = "module"
-description = "Dedicated telemetry link: widens sensors and sharpens tracking at a sublight thrust cost."
+description = "A leash with many ends: wider sensors, steadier aim, less thrust. Drone bays are built round it. The drones prefer to be spoken to."
 effects.scale = { scanRange = 1.25, signatureRange = 1.20, weaponTracking = 1.15, thrust = 0.90 }
 
 # --------------------------------------------------------------------------
@@ -944,10 +936,10 @@ effects.scale = { scanRange = 1.25, signatureRange = 1.20, weaponTracking = 1.15
 
 [[module]]
 id = 90
-name = "Ballistic Overcharger"
-item = "Ballistic Overcharger"
+name = "Zealot's Coupler"
+item = "Zealot's Coupler"
 slot = "module"
-description = "Overvolts weapon power conduits for +20% damage at the cost of shield buffer and turn rate."
+description = "A fifth more damage from every gun, taken from the shield and the turn. It has one setting. The manual calls it devotion."
 effects.scale = { weaponDamage = 1.20, maxShield = 0.90, turn = 0.94 }
 
 [[module]]
@@ -956,25 +948,17 @@ name = "Giant's Grip"
 item = "Giant's Grip"
 class = "M"
 slot = "module"
-description = "Cruiser-grade recoil dampener: big weapon damage and tracking boost, heavy thrust and shield draw."
+description = "Holds a big gun steady: far more damage, better aim, and a ship that feels the weight. The dents in the housing are fingers."
 effects.scale = { weaponDamage = 1.28, weaponTracking = 1.15, thrust = 0.88, maxShield = 0.90 }
 
 [[module]]
 id = 92
-name = "Long-Sight Optics Array"
-item = "Long-Sight Optics Array"
+name = "Steeple Glass"
+item = "Steeple Glass"
 slot = "module"
-description = "Sniper rangefinder: pushes optimal weapon range and sensors far out, penalizing close tracking."
+description = "Reach and sight from very high up: a third more range. Things close by get harder to follow. From a steeple, everyone looks like that."
 effects.scale = { weaponRange = 1.32, scanRange = 1.20, weaponTracking = 0.85, turn = 0.92 }
 
-[[module]]
-id = 93
-name = "Overclocked Target Painter"
-item = "Overclocked Target Painter"
-class = "M"
-slot = "module"
-description = "High-energy lock illuminator: huge turret tracking and range bonus, sapping shield recharge."
-effects.scale = { weaponTracking = 1.35, weaponRange = 1.15, shieldRegen = 0.88 }
 
 # --------------------------------------------------------------------------
 # Variable-Build Specialization Modules: Mobility & Kiting
@@ -982,38 +966,30 @@ effects.scale = { weaponTracking = 1.35, weaponRange = 1.15, shieldRegen = 0.88 
 
 [[module]]
 id = 94
-name = "Inertial Stabilizer"
-item = "Inertial Stabilizer"
+name = "Dancer's Gyre"
+item = "Dancer's Gyre"
 slot = "module"
-description = "Stripped agile gyro array: sharp turn and thrust gains by sacrificing hull bracing and hold space."
+description = "Turns on the spot and leaps out of it, with 300 m³ less hold and a thinner hull. Pilots who learn it stop flying in straight lines."
 effects.add = { cargoMass = -300 }
 effects.scale = { turn = 1.32, thrust = 1.10, maxHealth = 0.88 }
 
 [[module]]
 id = 95
-name = "Microwarp Accelerator"
-item = "Microwarp Accelerator"
+name = "Skimstone Engine"
+item = "Skimstone Engine"
 class = "M"
 slot = "module"
-description = "High-energy kiting drive: surges thrust and warp spool while draining shields and turning."
+description = "Skips along the top of the warp like a flat stone: great thrust and a quicker spool. The shield and the turn pay. Stones sink, in the end."
 effects.scale = { thrust = 1.38, warpSpool = 1.20, maxShield = 0.84, turn = 0.88 }
 
 [[module]]
-id = 96
-name = "Slipstream Spool Coils"
-item = "Slipstream Spool Coils"
-slot = "module"
-description = "Fast-escape warp capacitor: slashes warp charge time at the expense of shield and hull integrity."
-effects.scale = { warpSpool = 1.40, maxShield = 0.88, maxHealth = 0.92 }
-
-[[module]]
 id = 97
-name = "Featherweight Composite Frame"
-item = "Featherweight Composite Frame"
+name = "Bird-Bone Frame"
+item = "Bird-Bone Frame"
 class = "M"
 slot = "module"
-description = "Hollowed-out nanoweave ribs: major thrust and turn agility for fragile glass-cannon defenses."
-effects.scale = { thrust = 1.24, turn = 1.24, maxHealth = 0.80, maxShield = 0.90 }
+description = "Hollow ribs, as birds have. Quicker, nimbler and harder to notice, and it breaks like you would think."
+effects.scale = { signature = 0.85, thrust = 1.24, turn = 1.24, maxHealth = 0.80, maxShield = 0.90 }
 
 # --------------------------------------------------------------------------
 # Variable-Build Specialization Modules: Tanking & Brawling
@@ -1021,40 +997,33 @@ effects.scale = { thrust = 1.24, turn = 1.24, maxHealth = 0.80, maxShield = 0.90
 
 [[module]]
 id = 98
-name = "Aegis Bastion Field"
-item = "Aegis Bastion Field"
+name = "Cloister Field"
+item = "Cloister Field"
 class = "M"
 slot = "module"
-description = "Heavy fortress shield emitter: deep shield buffer and 18% resistance at a steep mobility cost."
+description = "A deep, still shield that turns away 18% of what gets to it. The ship hardly moves. Inside, people lower their voices."
 effects.add = { maxShield = 180, shieldResist = 0.18 }
 effects.scale = { thrust = 0.86, turn = 0.88 }
 
 [[module]]
 id = 99
-name = "Ablative Hull Bulkheads"
-item = "Ablative Hull Bulkheads"
+name = "Martyr's Bulkheads"
+item = "Martyr's Bulkheads"
 class = "M"
 slot = "module"
-description = "Thick internal armor ribs: massive hull and armor boost that eats cargo space and agility."
-effects.add = { maxHealth = 420, armor = 10, cargoMass = -400 }
+description = "Thick ribs inside the hull: great strength, less hold, less speed. What breaks off is thrown back, 8% of every blow. They are meant to be used up."
+effects.add = { thorns = 0.08, maxHealth = 420, armor = 10, cargoMass = -400 }
 effects.scale = { thrust = 0.86, turn = 0.88 }
 
 [[module]]
 id = 100
-name = "Shield-to-Armor Converter"
-item = "Shield-to-Armor Converter"
+name = "Faithless Plating"
+item = "Faithless Plating"
 slot = "module"
-description = "Hardens hull plating and structural bracing by cutting 25% of peak shield capacity."
-effects.add = { armor = 8, maxHealth = 220 }
+description = "Gives up on shields. A quarter of yours is gone, and the plate hardens by 6 more points once the rest has failed."
+effects.add = { exposedArmor = 6, armor = 8, maxHealth = 220 }
 effects.scale = { maxShield = 0.75 }
 
-[[module]]
-id = 101
-name = "Overcharged Shield Capacitor"
-item = "Overcharged Shield Capacitor"
-slot = "module"
-description = "Active-tank shield battery: +50% shield regeneration at the cost of hull strength and sensors."
-effects.scale = { shieldRegen = 1.50, maxHealth = 0.86, scanRange = 0.90 }
 
 # --------------------------------------------------------------------------
 # Variable-Build Specialization Modules: Industry, Exploration & Smuggling
@@ -1062,37 +1031,37 @@ effects.scale = { shieldRegen = 1.50, maxHealth = 0.86, scanRange = 0.90 }
 
 [[module]]
 id = 102
-name = "Strip-Mining Overcharger"
-item = "Strip-Mining Overcharger"
+name = "Overseer's Lash"
+item = "Overseer's Lash"
 class = "M"
 slot = "module"
-description = "Industrial beam overdrive: +40% mining and harvest speed by starving shields and thrusters."
+description = "Every tool works 40% faster. The shield and the engines go hungry. Built for convict crews, who were not asked either."
 effects.scale = { miningRate = 1.40, maxShield = 0.82, thrust = 0.88 }
 
 [[module]]
 id = 103
-name = "Deep-Core Survey Suite"
-item = "Deep-Core Survey Suite"
+name = "Cartographer's Vigil"
+item = "Cartographer's Vigil"
 slot = "module"
-description = "Explorer telemetry array: massive scan and signature reach at the cost of weapon output and shields."
+description = "Sees very far and hears further, with weaker guns and shields. Someone has to sit with it all night. They come to like the quiet."
 effects.scale = { scanRange = 1.60, signatureRange = 1.35, weaponDamage = 0.88, maxShield = 0.90 }
 
 [[module]]
 id = 104
-name = "Baffled Smuggler Compartments"
-item = "Baffled Smuggler Compartments"
+name = "Confessional Hold"
+item = "Confessional Hold"
 slot = "module"
-description = "Craftable shielded hold baffles: 140 m³ hidden space and faster warp spool, costing open hold and hull."
+description = "Hides 140 m³ from a scan, spools quicker and draws less notice. You lose open hold and some hull. Whatever is said in there stays there."
 effects.add = { hiddenCargo = 140, cargoMass = -400 }
 effects.scale = { warpSpool = 1.25, maxHealth = 0.90 }
 
 [[module]]
 id = 105
-name = "Expanded Freight Frame"
-item = "Expanded Freight Frame"
+name = "Tithe Frame"
+item = "Tithe Frame"
 class = "L"
 slot = "module"
-description = "Heavy freighter gantry: adds 3,600 m³ cargo capacity with severe thrust, turn, and shield penalties."
+description = "A frame for 3,600 m³ more. The tithe takes its share of everything else: speed, turning, shield."
 effects.add = { cargoMass = 3600 }
 effects.scale = { thrust = 0.84, turn = 0.84, maxShield = 0.88 }
 
@@ -1108,7 +1077,7 @@ item = "Sovereign Command Plating"
 line = "sovereign"
 rank = 1
 slot = "module"
-description = "Your own yards' plate: heavy armor with a shield layer, and barely slower."
+description = "Plate from your own yards: heavy armor under a layer of shield, and barely slower. Your colors are baked in. They won't come off."
 effects.add = { armor = 8, maxHealth = 260, maxShield = 30 }
 effects.scale = { thrust = 0.98 }
 
@@ -1120,7 +1089,7 @@ line = "sovereign"
 rank = 2
 slot = "module"
 class = "M"
-description = "A drive and vectoring lattice in one: more thrust and a quicker turn."
+description = "Your own engine, thrust and turn in one lattice. The engineers signed it, all of them, on the inside."
 effects.scale = { thrust = 1.4, turn = 1.25 }
 
 [[module]]
@@ -1130,7 +1099,7 @@ item = "Sovereign Lancer"
 line = "sovereign"
 rank = 3
 slot = "weapon"
-description = "Your fleet's bolt laser: hits hard, cycles fast, reaches further than the Mk II."
+description = "Your fleet's own bolt laser: hits hard, cycles fast, and out-reaches an anointed one. People know whose it is by the color."
 weapon = "SovereignLance"
 size = "M"
 
@@ -1142,246 +1111,246 @@ line = "sovereign"
 rank = 4
 slot = "module"
 class = "M"
-description = "The flagship's heart: more damage from every gun, faster shields, and a stronger hull."
+description = "The heart of a flagship: harder guns, faster shields, a stronger hull. Those who serve near it start to say \"we\"."
 effects.add = { maxHealth = 180 }
 effects.scale = { weaponDamage = 1.15, shieldRegen = 1.35, maxShield = 1.1 }
 
-# Mk II patterns: the realms' and clans' gear, reverse-engineered at the
+# Anointed patterns: the realms' and clans' gear, reverse-engineered at the
 # player's research hub from a captured one (Modules/NPC/SovereignResearch.lua).
 # `pattern` names the fitting it is made from. Bonuses up a third, penalties
 # halved, abilities stronger and quicker, guns a notch hotter.
 
 [[module]]
 id = 110
-name = "Bulwark Plating Mk II"
-item = "Bulwark Plating Mk II"
+name = "Bulwark Plating, Anointed"
+item = "Bulwark Plating, Anointed"
 pattern = "Bulwark Plating"
 slot = "module"
-description = "The Bulwark Plating, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "Bulwark Plating, learned at your hub and coated in remnant: stronger, with half the drawbacks. The realm would like it back."
 effects.add = { armor = 9, maxHealth = 300 }
 effects.scale = { thrust = 0.98, turn = 0.98 }
 
 [[module]]
 id = 111
-name = "Bulwark Shield Lattice Mk II"
-item = "Bulwark Shield Lattice Mk II"
+name = "Bulwark Shield Lattice, Anointed"
+item = "Bulwark Shield Lattice, Anointed"
 pattern = "Bulwark Shield Lattice"
 slot = "module"
 class = "M"
-description = "The Bulwark Shield Lattice, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Bulwark lattice, taken apart at your hub and anointed: stronger, with half the drawbacks."
 effects.add = { maxShield = 150, shieldResist = 0.15 }
 effects.scale = { shieldRegen = 1.33, thrust = 0.98 }
 
 [[module]]
 id = 112
-name = "Bulwark Starbolt Turret Mk II"
-item = "Bulwark Starbolt Turret Mk II"
+name = "Bulwark Starbolt Turret, Anointed"
+item = "Bulwark Starbolt Turret, Anointed"
 pattern = "Bulwark Starbolt Turret"
 slot = "weapon"
 size = "M"
-description = "The Bulwark Starbolt Turret, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Bulwark gun, copied at your hub and anointed: hits harder and cycles faster."
 weapon = "BulwarkBeamMk2"
 
 [[module]]
 id = 113
-name = "Bulwark Aegis Projector Mk II"
-item = "Bulwark Aegis Projector Mk II"
+name = "Bulwark Aegis Projector, Anointed"
+item = "Bulwark Aegis Projector, Anointed"
 pattern = "Bulwark Aegis Projector"
 slot = "module"
-description = "The Bulwark Aegis Projector, reverse-engineered by your hub: stronger and quicker."
+description = "The Bulwark projector, rebuilt at your hub and anointed: stronger and quicker. The old crest shows through the oil."
 effects.add = { maxShield = 50 }
 ability = { key = "shieldBoost", cooldown = 15, magnitude = 1.02 }
 
 [[module]]
 id = 114
-name = "Lance Targeting Suite Mk II"
-item = "Lance Targeting Suite Mk II"
+name = "Lance Targeting Suite, Anointed"
+item = "Lance Targeting Suite, Anointed"
 pattern = "Lance Targeting Suite"
 slot = "module"
-description = "The Lance Targeting Suite, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Lance's glass, reground at your hub and anointed: stronger, with half the drawbacks. The old marks came back overnight."
 effects.scale = { scanRange = 2.2, weaponRange = 1.16 }
 
 [[module]]
 id = 115
-name = "Lance Hunter Array Mk II"
-item = "Lance Hunter Array Mk II"
+name = "Lance Hunter Array, Anointed"
+item = "Lance Hunter Array, Anointed"
 pattern = "Lance Hunter Array"
 slot = "module"
 class = "M"
-description = "The Lance Hunter Array, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Lance's array, rebuilt at your hub and anointed: stronger, with half the drawbacks. It finds people sooner."
 effects.scale = { signatureRange = 1.8, signatureAccuracy = 1.8 }
 
 [[module]]
 id = 116
-name = "Lance Railgun Mk II"
-item = "Lance Railgun Mk II"
+name = "Lance Railgun, Anointed"
+item = "Lance Railgun, Anointed"
 pattern = "Lance Railgun"
 slot = "weapon"
 size = "L"
-description = "The Lance Railgun, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Lance's railgun, rebuilt at your hub and anointed: hits harder and cycles faster. It is still a siege. It is only shorter."
 weapon = "LanceRailMk2"
 
 [[module]]
 id = 117
-name = "Lance Fire Computer Mk II"
-item = "Lance Fire Computer Mk II"
+name = "Lance Fire Computer, Anointed"
+item = "Lance Fire Computer, Anointed"
 pattern = "Lance Fire Computer"
 slot = "module"
-description = "The Lance Fire Computer, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Lance's gunnery mind, copied at your hub and anointed: stronger, with half the drawbacks. It started its count again from one."
 effects.scale = { weaponDamage = 1.19, shieldRegen = 1.53, scanRange = 1.2 }
 
 [[module]]
 id = 118
-name = "Vanguard Vectoring Thrusters Mk II"
-item = "Vanguard Vectoring Thrusters Mk II"
+name = "Vanguard Vectoring Thrusters, Anointed"
+item = "Vanguard Vectoring Thrusters, Anointed"
 pattern = "Vanguard Vectoring Thrusters"
 slot = "module"
-description = "The Vanguard Vectoring Thrusters, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "Vanguard nozzles, recut at your hub and anointed: sharper, with half the drawbacks."
 effects.scale = { turn = 1.67 }
 
 [[module]]
 id = 119
-name = "Vanguard Drive Mk II"
-item = "Vanguard Drive Mk II"
+name = "Vanguard Drive, Anointed"
+item = "Vanguard Drive, Anointed"
 pattern = "Vanguard Drive"
 slot = "module"
 class = "M"
-description = "The Vanguard Drive, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Vanguard's engine, rebuilt at your hub and anointed: stronger, with half the drawbacks. The songs didn't come with it."
 effects.scale = { thrust = 1.73, turn = 0.97 }
 
 [[module]]
 id = 120
-name = "Vanguard Ember Repeater Mk II"
-item = "Vanguard Ember Repeater Mk II"
+name = "Vanguard Ember Repeater, Anointed"
+item = "Vanguard Ember Repeater, Anointed"
 pattern = "Vanguard Ember Repeater"
 slot = "weapon"
 size = "M"
-description = "The Vanguard Ember Repeater, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Vanguard gun, rebuilt at your hub and anointed: hits harder and cycles faster. The carved lines were kept."
 weapon = "VanguardPulseMk2"
 
 [[module]]
 id = 121
-name = "Vanguard Overburner Mk II"
-item = "Vanguard Overburner Mk II"
+name = "Vanguard Overburner, Anointed"
+item = "Vanguard Overburner, Anointed"
 pattern = "Vanguard Overburner"
 slot = "module"
-description = "The Vanguard Overburner, reverse-engineered by your hub: stronger and quicker."
+description = "The Vanguard burner, rebuilt at your hub and anointed: stronger and quicker. It still wants to be first."
 ability = { key = "afterburner", cooldown = 11, duration = 8, magnitude = 3.24 }
 
 [[module]]
 id = 122
-name = "Reaver Ram Plating Mk II"
-item = "Reaver Ram Plating Mk II"
+name = "Reaver Ram Plating, Anointed"
+item = "Reaver Ram Plating, Anointed"
 pattern = "Reaver Ram Plating"
 slot = "module"
-description = "The Reaver Ram Plating, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "Reaver plate, reforged at your hub and anointed: stronger, with half the drawbacks. The names were read out before they were melted."
 effects.add = { armor = 10, maxHealth = 250 }
 effects.scale = { turn = 0.95 }
 
 [[module]]
 id = 123
-name = "Reaver Scattergun Mk II"
-item = "Reaver Scattergun Mk II"
+name = "Reaver Scattergun, Anointed"
+item = "Reaver Scattergun, Anointed"
 pattern = "Reaver Scattergun"
 slot = "weapon"
 size = "M"
-description = "The Reaver Scattergun, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Reaver gun, rebuilt at your hub and anointed: hits harder and cycles faster. They cut the barrel in the same wrong place, to be sure."
 weapon = "ReaverFlakMk2"
 
 [[module]]
 id = 124
-name = "Reaver Hull Welder Mk II"
-item = "Reaver Hull Welder Mk II"
+name = "Reaver Hull Welder, Anointed"
+item = "Reaver Hull Welder, Anointed"
 pattern = "Reaver Hull Welder"
 slot = "module"
 class = "M"
-description = "The Reaver Hull Welder, reverse-engineered by your hub: stronger and quicker."
+description = "The Reaver welder, rebuilt at your hub and anointed: stronger and quicker. It weeps gray at the joints."
 ability = { key = "repairPulse", cooldown = 38, magnitude = 0.38 }
 
 [[module]]
 id = 125
-name = "Reaver Plunder Hold Mk II"
-item = "Reaver Plunder Hold Mk II"
+name = "Reaver Plunder Hold, Anointed"
+item = "Reaver Plunder Hold, Anointed"
 pattern = "Reaver Plunder Hold"
 slot = "module"
 class = "M"
-description = "The Reaver Plunder Hold, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Reaver hold, rebuilt at your hub and anointed: stronger, with half the drawbacks. It has been cleaned. It was a long week."
 effects.add = { cargoMass = 1750, hiddenCargo = 100 }
 effects.scale = { thrust = 0.98 }
 
 [[module]]
 id = 126
-name = "Shade Baffled Hold Mk II"
-item = "Shade Baffled Hold Mk II"
+name = "Shade Baffled Hold, Anointed"
+item = "Shade Baffled Hold, Anointed"
 pattern = "Shade Baffled Hold"
 slot = "module"
-description = "The Shade Baffled Hold, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Shade's hold, relined at your hub and anointed: stronger, with half the drawbacks. The tallies were left as they were."
 effects.add = { hiddenCargo = 88 }
 
 [[module]]
 id = 127
-name = "Shade Sniffer Mk II"
-item = "Shade Sniffer Mk II"
+name = "Shade Sniffer, Anointed"
+item = "Shade Sniffer, Anointed"
 pattern = "Shade Sniffer"
 slot = "module"
-description = "The Shade Sniffer, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Shade's nose, rebuilt at your hub and anointed: stronger, with half the drawbacks. It flinches near closed houses."
 effects.scale = { signatureRange = 2.06, signatureAccuracy = 1.4 }
 
 [[module]]
 id = 128
-name = "Shade Needle Rail Mk II"
-item = "Shade Needle Rail Mk II"
+name = "Shade Needle Rail, Anointed"
+item = "Shade Needle Rail, Anointed"
 pattern = "Shade Needle Rail"
 slot = "weapon"
 size = "L"
-description = "The Shade Needle Rail, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Shade's railgun, rebuilt at your hub and anointed: hits harder and reloads faster. There is still only leaving."
 weapon = "ShadeRailMk2"
 
 [[module]]
 id = 129
-name = "Shade Ghost Engine Mk II"
-item = "Shade Ghost Engine Mk II"
+name = "Shade Ghost Engine, Anointed"
+item = "Shade Ghost Engine, Anointed"
 pattern = "Shade Ghost Engine"
 slot = "module"
-description = "The Shade Ghost Engine, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Shade's engine, rebuilt at your hub and anointed: stronger, with half the drawbacks. It is stolen twice now."
 effects.scale = { thrust = 1.53, turn = 1.27 }
 
 [[module]]
 id = 130
-name = "Corsair Gutter Pod Mk II"
-item = "Corsair Gutter Pod Mk II"
+name = "Corsair Gutter Pod, Anointed"
+item = "Corsair Gutter Pod, Anointed"
 pattern = "Corsair Gutter Pod"
 slot = "module"
-description = "The Corsair Gutter Pod, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Corsair pod, rebuilt at your hub and anointed: stronger, with half the drawbacks. Nobody found out what was missing."
 effects.add = { cargoMass = 2000 }
 effects.scale = { thrust = 0.97, turn = 0.96 }
 
 [[module]]
 id = 131
-name = "Corsair Prospector Rig Mk II"
-item = "Corsair Prospector Rig Mk II"
+name = "Corsair Prospector Rig, Anointed"
+item = "Corsair Prospector Rig, Anointed"
 pattern = "Corsair Prospector Rig"
 slot = "module"
-description = "The Corsair Prospector Rig, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Corsair rig, rebuilt at your hub and anointed: stronger, with half the drawbacks. The warning light works again. It is always on."
 effects.scale = { miningRate = 1.47, scanRange = 1.27 }
 
 [[module]]
 id = 132
-name = "Corsair Burst Laser Mk II"
-item = "Corsair Burst Laser Mk II"
+name = "Corsair Burst Laser, Anointed"
+item = "Corsair Burst Laser, Anointed"
 pattern = "Corsair Burst Laser"
 slot = "weapon"
 size = "M"
-description = "The Corsair Burst Laser, reverse-engineered by your hub: hits harder and cycles faster."
+description = "The Corsair gun, copied at your hub and anointed: hits harder and cycles faster."
 weapon = "CorsairBeamMk2"
 
 [[module]]
 id = 133
-name = "Corsair Fence Link Mk II"
-item = "Corsair Fence Link Mk II"
+name = "Corsair Fence Link, Anointed"
+item = "Corsair Fence Link, Anointed"
 pattern = "Corsair Fence Link"
 slot = "module"
-description = "The Corsair Fence Link, reverse-engineered by your hub: stronger, with half the drawbacks."
+description = "The Corsair's line, copied at your hub and anointed: stronger, with half the drawbacks. A new voice answers now, and it knows you."
 effects.add = { marketReach = 4, hiddenCargo = 38 }
 
 [[module]]
@@ -1390,7 +1359,7 @@ name = "Lunar Lance"
 item = "Lunar Lance"
 slot = "weapon"
 size = "C"
-description = "A capital auxiliary cutting beam for moons, fired from far off the surface. Only a Bakunawa's anchoring frame can carry and power it: the ship holds still while it fires."
+description = "Cuts moons, from far off the surface. Only a Bakunawa's frame can carry and power it, and the ship holds still while it fires. The Rite won't bless either of them."
 tool = { kind = "moon", cycle = 20, units = 12 }
 
 [[module]]
@@ -1399,7 +1368,7 @@ name = "Planetary Lance"
 item = "Planetary Lance"
 slot = "weapon"
 size = "C"
-description = "A capital auxiliary cutting beam built to cut a planet from orbit, through its air: it reaches farther than a Lunar Lance, cuts more a cycle, and cuts moons as well. Only a Jormungandr's frame can carry and power it."
+description = "Cuts planets from orbit, through their air. It reaches further than a Lunar Lance, takes more, and cuts moons as well. Only a Jormungandr can bear it."
 tool = { kind = "planet", cycle = 24, units = 30 }
 
 [[module]]
@@ -1408,7 +1377,7 @@ name = "Cavern Bore"
 item = "Cavern Bore"
 slot = "weapon"
 size = "M"
-description = "A structural plasma-arc excavator that hollows a belt asteroid into a concealed player Asteroid Hideout. Target a belt rock with a Hideout Anchor Kit in your cargo hold and fire to carve the tunnel, cavern, and hidden dock."
+description = "Hollows a belt asteroid into a hideout. Target a rock with a Hideout Anchor Kit in your hold. It has only one use, and people keep finding others."
 tool = { kind = "carve", cycle = 18, units = 1 }
 
 [[module]]
@@ -1416,7 +1385,7 @@ id = 137
 name = "Maelstrom Anchor"
 item = "Maelstrom Anchor"
 slot = "module"
-description = "Projects a gravitic drag field onto your locked target, cutting their thrust by 50% for 8s so heavy guns can track fast orbiters."
+description = "Hangs a weight on the ship you have locked, halving its thrust for 8 seconds. They feel it as a hand."
 ability = { key = "gravTether", cooldown = 18, duration = 8, magnitude = 0.50 }
 
 [[module]]
@@ -1424,7 +1393,7 @@ id = 138
 name = "Mirage Shroud"
 item = "Mirage Shroud"
 slot = "module"
-description = "Releases ionized holographic decoys and chaff, slashing incoming turret and missile accuracy by 55% for 6s."
+description = "Throws off false ships and burning chaff, and spoils 55% of the aim against you for 6 seconds. One of the copies is always a little late."
 ability = { key = "chaff", cooldown = 24, duration = 6, magnitude = 0.55 }
 
 [[module]]
@@ -1432,7 +1401,7 @@ id = 139
 name = "Aether Sightline"
 item = "Aether Sightline"
 slot = "module"
-description = "Overclocks turret fire-control optics for +45% tracking speed and +25% optimal range for 8s."
+description = "Turret tracking up 45% and range up 25%, for 8 seconds. Gunners say the lamps go green. There are no lamps."
 ability = { key = "fireControl", cooldown = 22, duration = 8, magnitude = 0.45 }
 
 [[module]]
@@ -1440,7 +1409,7 @@ id = 140
 name = "Fury Conduit"
 item = "Fury Conduit"
 slot = "module"
-description = "Surges weapon capacitors for +35% weapon damage for 7s — ideal for punishing exposed hulls."
+description = "All guns hit 35% harder for 7 seconds. It is best spent on a bare hull. It would rather not be switched off."
 ability = { key = "weaponOverclock", cooldown = 26, duration = 7, magnitude = 0.35 }
 
 [[module]]
@@ -1448,7 +1417,7 @@ id = 141
 name = "Aegis Bastion"
 item = "Aegis Bastion"
 slot = "module"
-description = "Hardens hull and shield harmonics to cut all incoming damage by 60% for 5s (slightly slows thrust while braced) — built to weather telegraphed heavy salvos."
+description = "Cuts all damage by 60% for 5 seconds, and slows your turn a little. Fire it when you see the big gun glow, not after."
 effects.scale = { turn = 0.96 }
 ability = { key = "damageBarrier", cooldown = 28, duration = 5, magnitude = 0.60 }
 
@@ -1458,11 +1427,11 @@ ability = { key = "damageBarrier", cooldown = 28, duration = 5, magnitude = 0.60
 
 [[module]]
 id = 143
-name = "Siege Gyro-Stabilizer"
-item = "Siege Gyro-Stabilizer"
+name = "Colossus Grip"
+item = "Colossus Grip"
 slot = "module"
 class = "L"
-description = "Heavy-hull fire-control stabilizer: anchors broadside batteries for higher damage, reach, and tracking at the cost of maneuverability and shield capacity."
+description = "Holds a capital broadside steady: more damage, reach and aim. The turn and the shield pay for it. The same hand as the Giant's, and older."
 effects.scale = { weaponDamage = 1.28, weaponRange = 1.20, weaponTracking = 1.15, turn = 0.90, maxShield = 0.92 }
 
 # --------------------------------------------------------------------------
@@ -1471,79 +1440,79 @@ effects.scale = { weaponDamage = 1.28, weaponRange = 1.20, weaponTracking = 1.15
 
 [[module]]
 id = 144
-name = "Deep-Core Mining Rig"
-item = "Deep-Core Mining Rig"
+name = "Delver's Rig"
+item = "Delver's Rig"
 slot = "auxiliary"
 class = "M"
-description = "Heavy industrial extraction rig: boosts mining throughput and ore hold at the cost of sublight agility."
+description = "Cuts rock 45% faster and holds 450 m³ more of it. Slow to push and slow to turn. It only knows how to go down."
 effects.add = { cargoMass = 450 }
-effects.scale = { miningRate = 1.45, thrust = 0.88, turn = 0.90 }
+effects.scale = { rockRate = 1.45, thrust = 0.88, turn = 0.90 }
 
 [[module]]
 id = 145
-name = "Vortex Siphon Booster"
-item = "Vortex Siphon Booster"
+name = "Great Bellows"
+item = "Great Bellows"
 slot = "auxiliary"
 class = "S"
-description = "Pressurized collector manifold: accelerates gas/solar harvesting and sensor reach while drawing power from shields."
-effects.scale = { miningRate = 1.35, scanRange = 1.25, maxShield = 0.92 }
+description = "Draws gas and starlight in 35% faster, and sees further while it does. In the quiet between strokes, it sounds asleep."
+effects.scale = { gasRate = 1.35, starRate = 1.35, scanRange = 1.25, maxShield = 0.92 }
 
 [[module]]
 id = 146
-name = "Salvage Disassembler Rig"
-item = "Salvage Disassembler Rig"
+name = "Ragpicker's Rig"
+item = "Ragpicker's Rig"
 slot = "auxiliary"
 class = "S"
-description = "Automated wreck cutter and cargo expansion bay: speeds salvage/extraction and enlarges hold space at a turn penalty."
-effects.scale = { miningRate = 1.30, cargoMass = 1.15, turn = 0.92 }
+description = "Strips wrecks 30% faster and carries more away, and patches your hull with what it finds. The dead are generous, once asked properly."
+effects.scale = { salvageRate = 1.30, cargoMass = 1.15, turn = 0.92 }
 
 [[module]]
 id = 147
-name = "Graviton Tether Array"
-item = "Graviton Tether Array"
+name = "Millstone Array"
+item = "Millstone Array"
 slot = "auxiliary"
 class = "L"
-description = "Wide-area gravitic drag emitter: slows all hostiles within 25 km by 40% for 8s so heavy batteries can track fast orbiters."
+description = "Slows every hostile ship within 25 km by 40%, for 8 seconds. Millers knew this: it all comes round, and it all gets ground."
 effects.scale = { weaponTracking = 1.10, thrust = 0.94 }
 ability = { key = "gravField", cooldown = 24, duration = 8, magnitude = 0.40 }
 
 [[module]]
 id = 148
-name = "Repair Transfer Drone Bay"
-item = "Repair Transfer Drone Bay"
+name = "Almoner's Drones"
+item = "Almoner's Drones"
 slot = "auxiliary"
 class = "L"
-description = "Flies two repair drones. They mend hull and shield, yours first and then your friends' within 25 km, until they are shot down or called back."
+description = "Flies two repair drones. They mend hull and shield, yours first and then your friends' within 25 km, until they are shot down or called back. They ask for nothing."
 effects.scale = { shieldRegen = 1.10, turn = 0.94 }
 ability = { key = "repairDrone", cooldown = 6 }
 
 [[module]]
 id = 149
-name = "Sensor Relay Beacon"
-item = "Sensor Relay Beacon"
+name = "Watchfire Beacon"
+item = "Watchfire Beacon"
 slot = "auxiliary"
 class = "M"
-description = "High-power telemetry relay: dramatically extends scan range, tracking, and signature accuracy while exposing your own hull."
-effects.scale = { scanRange = 1.65, signatureAccuracy = 1.40, weaponTracking = 1.18, maxShield = 0.90 }
+description = "A fire on a hill: far more scan range, closer signatures, better aim. Everyone else can see it too, from 30% further away."
+effects.scale = { signature = 1.3, scanRange = 1.65, signatureAccuracy = 1.40, weaponTracking = 1.18, maxShield = 0.90 }
 
 [[module]]
 id = 150
-name = "Interdiction Pulse Generator"
-item = "Interdiction Pulse Generator"
+name = "Barred Threshold"
+item = "Barred Threshold"
 slot = "auxiliary"
 class = "M"
-description = "Warp-disruption field projector: pins nearby hostiles within 30 km for 10s to prevent escape, at a thrust penalty."
+description = "Pins every hostile ship within 30 km for 10 seconds, so none can warp away. The Rite says to knock before entering. This is the other side of the door."
 effects.scale = { thrust = 0.92 }
 ability = { key = "interdictPulse", cooldown = 28, duration = 10, magnitude = 0.25 }
 
 [[module]]
 id = 151
-name = "Cloaking Field Array"
-item = "Cloaking Field Array"
+name = "Nocturne Veil"
+item = "Nocturne Veil"
 slot = "auxiliary"
 class = "S"
-description = "Dedicated stealth-field generator: boosts cloak charge and engages phase stealth on command, trimming shield capacity."
-effects.scale = { signatureRange = 0.78, maxShield = 0.92 }
+description = "Takes the ship out of sight on command, and makes it harder to notice at other times. You see less far through it. So did they, by the end."
+effects.scale = { signature = 0.8, signatureRange = 0.78, maxShield = 0.92 }
 ability = { key = "cloakField", cooldown = 25, duration = 15 }
 
 # --------------------------------------------------------------------------
@@ -1556,56 +1525,56 @@ name = "Aegis Citadel Core"
 item = "Aegis Citadel Core"
 slot = "keystone"
 class = "C"
-description = "Fortress Keystone: massively reinforces shield matrix and hull armor at the cost of sublight agility."
+description = "Makes a fortress of a ship: a far deeper, faster shield and heavier armor. A fortress also doesn't go anywhere."
 effects.add = { armor = 10 }
 effects.scale = { maxShield = 1.40, shieldRegen = 1.30, thrust = 0.76, turn = 0.90 }
 
 [[module]]
 id = 152
-name = "Siege Bastion Matrix"
-item = "Siege Bastion Matrix"
+name = "Siegewright Core"
+item = "Siegewright Core"
 slot = "keystone"
 class = "C"
-description = "Artillery Keystone: extends weapon range (+35%) and firepower (+55%) for capital-scale sniping, at -22% tracking and -15% thrust."
+description = "More than half again the damage, and a third more range. The aim is slow and so is the ship. It was built to outlast walls, and people behind them."
 effects.scale = { weaponRange = 1.35, weaponDamage = 1.55, weaponTracking = 0.78, thrust = 0.85 }
 
 [[module]]
 id = 153
-name = "Broadside Overdrive Core"
-item = "Broadside Overdrive Core"
+name = "Frenzy Core"
+item = "Frenzy Core"
 slot = "keystone"
 class = "C"
-description = "Brawler Keystone: overclocks turret tracking (+25%) and thrust (+12%) for close broadsides, sacrificing range (-30%), shield buffer (-50%), and hull armor."
+description = "Faster aim and engines, for a ship that means to get close. It gives up half its shield, armor and reach. It hasn't been known to give up anything else."
 effects.add = { armor = -10 }
 effects.scale = { weaponTracking = 1.25, weaponDamage = 0.95, weaponRange = 0.70, maxShield = 0.50, thrust = 1.12 }
 
 [[module]]
 id = 154
-name = "Sovereign Command Core"
-item = "Sovereign Command Core"
+name = "The Empty Chair"
+item = "The Empty Chair"
 slot = "keystone"
 class = "C"
-description = "Carrier Keystone: projects a fleet command aura (+20% fleet effectiveness) with boosted sensors and shield regen, at -20% self firepower."
+description = "Seven Nocturns lead the Vesperate, and one chair is kept empty. This is that chair, or one like it. Fleets fight 20% better near it. Nobody sits."
 effects.add = { fleetAura = 0.2 }
 effects.scale = { scanRange = 1.35, shieldRegen = 1.15, weaponDamage = 0.8 }
 
 [[module]]
 id = 155
-name = "Deep-Space Fold Core"
-item = "Deep-Space Fold Core"
+name = "Far Crossing Core"
+item = "Far Crossing Core"
 slot = "keystone"
 class = "C"
-description = "Expedition Keystone: dramatically expands jump range and halves capital warp spool time, thinning shields and hull bracing."
+description = "Reaches stars no gate goes to, and spools in half the time. Hull and shield thin out. Navigators ask to be told how long it will be. Lie."
 effects.add = { jumpRange = 1.20, armor = -4 }
 effects.scale = { warpSpool = 2.00, maxShield = 0.85 }
 
 [[module]]
 id = 156
-name = "Orbital Foundry Core"
-item = "Orbital Foundry Core"
+name = "Crucible Core"
+item = "Crucible Core"
 slot = "keystone"
 class = "C"
-description = "Industrial Flagship Keystone: boosts extraction (+40%) and cargo hold (+50%) and enables mobile onboard ore refining (75% yield vs stations), at -25% weapon damage and -15% turn."
+description = "Works 40% faster, holds half again as much, and refines ore on board at three quarters of a station's yield. Weak guns, slow turn. The fire is fed first, then the crew."
 effects.scale = { miningRate = 1.40, cargoMass = 1.50, weaponDamage = 0.75, turn = 0.85 }
 ability = { key = "onboardRefine", cooldown = 12, magnitude = 0.75 }
 
@@ -2150,4 +2119,58 @@ class = "M"
 description = "Flies four drones that sing your ship's signal. Enemies and their missiles turn on them instead of you. What comes out of a rift isn't fooled."
 ability = { key = "choir", cooldown = 6 }
 
-# The next free module id: 214
+[[module]]
+id = 214
+name = "Pickers"
+item = "Pickers"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that cut ore from the nearest rocks and bring it to the hold. Target a rock to send them all to it."
+ability = { key = "pickers", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 215
+name = "Picker Hive"
+item = "Picker Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that cut ore from the nearest rocks and bring it to the hold. Target a rock to send them all to it."
+ability = { key = "pickers", cooldown = 6, magnitude = 6 }
+
+[[module]]
+id = 216
+name = "Gleaners"
+item = "Gleaners"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that work a gas cloud, a radiation zone or a rift while the ship stays outside. A rift stirs under them as it does under a harrow."
+ability = { key = "gleaners", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 217
+name = "Gleaner Hive"
+item = "Gleaner Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that work a gas cloud, a radiation zone or a rift while the ship stays outside. A rift stirs under them as it does under a harrow."
+ability = { key = "gleaners", cooldown = 6, magnitude = 6 }
+
+[[module]]
+id = 218
+name = "Gravediggers"
+item = "Gravediggers"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that strip nearby wrecks and bring what they find to the hold. Target a wreck to send them all to it."
+ability = { key = "gravediggers", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 219
+name = "Gravedigger Hive"
+item = "Gravedigger Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that strip nearby wrecks and bring what they find to the hold. Target a wreck to send them all to it."
+ability = { key = "gravediggers", cooldown = 6, magnitude = 6 }
+
+# The next free module id: 220

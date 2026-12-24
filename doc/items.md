@@ -118,12 +118,12 @@ description = "Dense iron-carbonate rock streaked with rust-colored veins. The m
   quietly turning someone's cargo into something else. Ids 1–51 are the numbers the old
   registration-order scheme had given out, so nothing shifted when they were written down.
 - **Two names.** `name` is the lookup key with non-alphanumeric characters removed
-  (`Items.Ore.Siderite`, `Items.Data.QuantumEntangler`); `displayName` is the name as written
-  (`"Quantum Entangler"`) and is what the UI and the logs show. Rewording an item is therefore
+  (`Items.Ore.Siderite`, `Items.Data.LesserFamiliar`); `displayName` is the name as written
+  (`"Lesser Familiar"`) and is what the UI and the logs show. Rewording an item is therefore
   safe for saves — only the id is stored — though references in other TOML files and Lua must be
   updated (use `luajit tools/data-rename.lua`).
-- `Items:getByName(name)` finds an item by either spelling (`"Quantum Entangler"` or
-  `"QuantumEntangler"`), which is how config and data files reference items.
+- `Items:getByName(name)` finds an item by either spelling (`"Lesser Familiar"` or
+  `"LesserFamiliar"`), which is how config and data files reference items.
 - `mass` (tonnes per unit) affects ship flight, turn, and warp speed; `volume` (m³ per unit,
   optional, defaults to `mass`) is what it occupies in holds and station storage.
 - `price` (`startEquilibriumPrice`) is the market's starting equilibrium price. Items without one
@@ -139,6 +139,17 @@ in documentation; inspect the live values directly:
 luajit tools/data-check.lua --csv items     # id, name, group, mass, price
 luajit tools/data-check.lua --csv modules   # fittings mapped to their items
 ```
+
+Two flags on an item keep it out of ordinary trade: `prize` (won only: no station keeps, imports or
+asks for it) and `found` (found only: stations buy it, but none opens with any and nobody ships it
+in). What a lab decodes is `found` (Ghost Circuit, Sealed Cipher, Last Log, Unquenched Core);
+recipes that need a processor use the factory-made **Cipher Board**, which labs don't take. Studying
+**Walled Relics** costs standing with the Vesperate (`navigators.heresyStanding`), except at a
+pirate hideout.
+
+**Anointed** gear ("Aegis Cell, Anointed") is the better pattern of a fitting, with a thin coat of
+remnant. All advanced gear has some Refined Remnant in it (1-2 in an anointed module, 6-8 in a
+keystone, more in the Starfold Drive); starter and ordinary gear has none.
 
 `ItemDefs.lua` registers item groups in the order their first `[[item]]` appears in
 `res/data/items.toml` and exposes them on `Items.<GroupKey>.<ItemKey>`:
@@ -288,7 +299,7 @@ Refinery ate 5 energy cells and 7 iron ore (310 credits at equilibrium) to make 
 the reactors made energy out of almost nothing. `luajit tools/economy-sim.lua --recipes` showed it
 and `--rebalance` fixed it: input counts are scaled so a run is worth about 1.4 times what it eats,
 with a handful of built goods repriced where a single unit of an ingredient already cost more than
-the product (Steel 70 → 150, Glassiron 90 → 250, Quantum Entangler 100 → 430, Oracle's Eye 400 → 2,500,
+the product (Steel 70 → 150, Glassiron 90 → 250, Lesser Familiar 100 → 430, Oracle's Eye 400 → 2,500,
 and so on). Every recipe now pays for its inputs and the station's cut.
 
 ### Recipe schema and production classes
@@ -417,7 +428,7 @@ outputs with `luajit tools/data-check.lua --csv recipes`).
 
 `Modules/Economy/Managers/PlayerForces.lua`, configured by `Config.game.forces`; commanded from the
 **Forces** tab, which shows when docked at one of your outposts. Each unit has a home outpost (up
-to `maxPerOutpost` each) and an order: **guard** (fly around the outpost) or **patrol** (the round
+to `maxPerBase` each) and an order: **guard** (fly around the outpost) or **patrol** (the round
 of all your outposts in the system). They fly as NPC gunships of your side
 (`npc.roles.drone`, `npc.roles.hiredMercenary`), attack whatever you are hostile to, and pay you
 the bounty on outlaws they kill. They are flown only while you are in their system, and saved
@@ -428,7 +439,7 @@ with the game, hull and shields as last seen.
   (a trace in the standard systems' rocky belts and rings, none in the small ones) is refined
   into **Iridium**, which with infolytic chips, radioactive isotopes and a ship computer makes a
   **Familiar Core**; a hullworks puts the core, more iridium, steel, a pulse turret and a
-  sensor together into a **Assault Drone** (recipes 50–52, about 52,000 credits of goods).
+  sensor together into a **Warhound Drone** (recipes 50–52, about 52,000 credits of goods).
 - **Mercenaries** are hired for `mercenary.hireCost` and paid `mercenary.wagePerHour` for every
   hour of game time, wherever you are. When the wages cannot be paid, they leave.
 
@@ -516,12 +527,19 @@ numbers. Each `[[hull]]` entry follows this schema:
 - `moduleSlots`, `auxiliarySlots`, `keystoneSlots` — module slot counts (`auxiliarySlots` and
   `keystoneSlots` are optional).
 - `cargoCapacity`, `bonuses`, `lanceFrame`, `planetFrame` — optional hold capacity override,
-  hull-specific stat multipliers (e.g. `miningRate`, `scanRange`, `warpSpool`), and extractor frame
-  flags.
+  hull-specific stat multipliers (`scanRange`, `warpSpool`, `miningRate` for every tool, or one kind
+  of tool: `rockRate`, `gasRate`, `starRate`, `salvageRate`, `moonRate`, `planetRate`), and
+  extractor frame flags.
+- `speed`, `turn`, `signature`, `cargoDrag` — how fast the hull flies against a plain one, how fast
+  it turns against others of its size, how far off other ships notice it (by default 0.8 small, 1
+  medium, 1.25 large, 1.6 capital), and how much of its cargo's weight it feels. All optional.
+- `traits` — what the hull does by itself, in no slot: `effects` and `ability` as in `modules.toml`.
+  With more than one, the ship runs one at a time, chosen at a station.
 - `scale`, `stats`, `capacitor` — visual scale, baseline combat stats (`maxHealth`, `maxShield`,
   `shieldRegen`, optional `armor`), and capacitor pool (`maxCharge`, `chargeRate`).
 - `sockets` — mirrored weapon-mount pairs (each entry spawns a left/right pair), validated against
-  `Enums.Weapon` (`pairId`, `zone`, `surfaceBand`, `mountSizeClass`, `mountRole`, `z`, `xFactor`).
+  `Enums.Weapon` (`pairId`, `zone`, `surfaceBand`, `mountSizeClass`, `mountRole`, `z`, `xFactor`);
+  `centre` makes one mount on the centreline in place of a pair, and `arc` limits its turn.
 
 **A fitting** is either a weapon, which goes in a mount of its own size class or larger, or a
 module, which goes in a slot. A module either changes a stat or does something on command:
@@ -529,10 +547,10 @@ module, which goes in a slot. A module either changes a stat or does something o
 - *Passive*: Aegis Cell, Gravewrought Plating, Vault Pod, Wingbeat Thruster, Oracle's Eye, Ship
   Computer, CMT-20 Drive, Impeller, Tradewind Datalink. They add to a stat and then scale it, in
   that order, so two of a thing stack sensibly.
-- *Active*: Last Light, Emberwake Burner, Shield Projector, Lodestar Scanner — on the action bar,
+- *Active*: Last Light, Emberwake Burner, Mending Litany, Lodestar Scanner — on the action bar,
   each with its own cooldown. A module that cannot do anything (a full shield, an undamaged hull)
   refuses and costs no cooldown.
-- *Tool*: the Mining Laser Mk I goes on a weapon **mount** (S or larger), because it is aimed, but it
+- *Tool*: the Mining Laser goes on a weapon **mount** (S or larger), because it is aimed, but it
   is never a gun: its mount is left out of the ship's weapon battery. On the action bar it toggles:
   it mines the rock targeted for mining (the overview's *Target for mining* on an asteroid), or the
   nearest in reach, in cycles (`tool.cycle` seconds, shortened by the `miningRate` stat), putting

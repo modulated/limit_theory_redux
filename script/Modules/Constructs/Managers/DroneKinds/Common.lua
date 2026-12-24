@@ -13,13 +13,15 @@ local Common = {}
 --- counts it, builds it again when it is lost and calls it back.
 ---@class (exact) DroneSpec
 ---@field build NpcRoleStats
----@field count fun(): integer how many a module holds
+---@field count fun(game: Meridian): integer how many are aboard, all told
 ---@field refuse nil|fun(game: Meridian): string|nil why it won't go out now
 ---@field launched nil|fun(drone: Drone) one has been launched
 ---@field job fun(drone: Drone, game: Meridian): NpcAction what it does (Think)
 ---@field step nil|fun(game: Meridian, dt: number) once a frame, while any of the kind are out
 ---@field update fun(game: Meridian, drone: Drone, dt: number): string|nil each one, each frame; a text sends it home, saying that
 ---@field stop nil|fun() none of the kind are out any more
+---@field home nil|fun(drone: Drone) one is about to come aboard, with what it carries
+---@field tally nil|fun(): string|nil what they did while they were out
 ---@field lost nil|fun(game: Meridian, drone: Drone): string|nil one was shot down; a text sends the rest home, saying that
 
 ---@param game Meridian

@@ -15,7 +15,6 @@
 ---@field Class fun<T>(name: string, ctor?: fun(...)): T
 ---@field List List
 ---@field Map Map
----@field Settings Settings
 
 ---@class (exact) CoreUtilNamespace
 ---@field Clone boolean
@@ -131,7 +130,6 @@ Config = {}
 ---@field SoundtrackNames string[]|nil
 ---@field Target EnumsTarget
 ---@field Tonemappers EnumsTonemappers
----@field UI EnumsUI
 ---@field Weapon EnumsWeapon
 ---@field ZoneShape EnumsZoneShape
 Enums = {}
@@ -573,7 +571,6 @@ function Subclass(name, base, ctor) end
 
 List = require('Core.Structures.List')
 Map = require('Core.Structures.Map')
-Settings = require('Core.Structures.Settings')
 
 --------------------------------------------------------------------------------
 -- Inlined Core.CFFI modules (script/Init.lua:L108-L109)

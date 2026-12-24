@@ -1,4 +1,5 @@
 local Component = require("Core.ECS.Component")
+local Armor = require("Shared.Helpers.Armor")
 
 ---@class (exact) DefenseComponent: Component
 ---@field _maxHealth number
@@ -106,7 +107,7 @@ function DefenseComponent:setShieldResist(value)
 end
 
 --- Immediately clears the post-combat passive shield recharge delay (e.g. when
---- an Aegis Flux Cartridge supercharges a shield booster cycle).
+--- an Aegis Phial supercharges a shield booster cycle).
 function DefenseComponent:clearShieldRegenDelay()
     self._shieldRegenDelay = 0
 end
@@ -189,7 +190,7 @@ function DefenseComponent:applyDamage(damage, profile, targetSizeClass)
     end
     local armor = math.max(0, (self._armor or 0) + (exposed and self._exposedArmor or 0))
     local sizePen = DefenseComponent.sizeArmorPenetration(profile and profile.sizeClass, targetSizeClass, armor)
-    local hullDamage = remaining * aMult * sizePen * (10 / (10 + armor))
+    local hullDamage = remaining * aMult * sizePen * (1 - Armor.share(armor))
     return hullDamage, absorbed
 end
 

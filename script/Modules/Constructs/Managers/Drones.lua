@@ -12,7 +12,7 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 ---
 --- One that is lost is built again aboard after a while, or on docking. None
 --- are saved: a loaded game, or another system, has them all aboard.
----@alias DroneKind "familiar"|"carrionDrones"|"grotesques"|"choir"|"repairDrone"
+---@alias DroneKind "familiar"|"carrionDrones"|"grotesques"|"choir"|"repairDrone"|"pickers"|"gleaners"|"gravediggers"
 
 ---@class (exact) Drone
 ---@field kind DroneKind
@@ -22,13 +22,17 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 ---@field thinkAt number when it next makes up its mind
 ---@field wreck SalvageHulk|nil what it is feeding on
 ---@field fed number seconds it has fed for
----@field laden number the share of the hull it is bringing back
+---@field laden number what it is bringing back: a share of the hull, or 1 with a load for the hold
+---@field dig DroneDig|nil what it is harvesting
+---@field worked NpcPoint|nil where it worked for the load it carries
+---@field beam MiningBeam|nil its cutting beam
 
 ---@class (exact) Drones
 ---@field out Drone[]
 ---@field readyAt table<DroneKind, number[]> when each lost one is built again
 ---@field control fun(game: Meridian): integer
 ---@field toggle fun(game: Meridian, kind: DroneKind): string|nil, string|nil
+---@field bringIn fun(game: Meridian, kind: DroneKind|nil)
 ---@field recall fun(game: Meridian, kind: DroneKind|nil): integer
 ---@field refill fun(game: Meridian)
 ---@field update fun(game: Meridian, dt: number)
@@ -42,6 +46,9 @@ local KINDS = {
     grotesques = require("Modules.Constructs.Managers.DroneKinds.Grotesque"),
     choir = require("Modules.Constructs.Managers.DroneKinds.Choir"),
     repairDrone = require("Modules.Constructs.Managers.DroneKinds.Mender"),
+    pickers = require("Modules.Constructs.Managers.DroneKinds.Picker"),
+    gleaners = require("Modules.Constructs.Managers.DroneKinds.Gleaner"),
+    gravediggers = require("Modules.Constructs.Managers.DroneKinds.Gravedigger"),
 }
 local PALE = { 0.80, 0.86, 0.95 }
 local RED = { 1.0, 0.4, 0.3 }
@@ -90,7 +97,23 @@ local function aboard(game, kind)
         local left = lost[i] - Common.now(game)
         if left <= 0 or left > Config.game.drones.rebuild then table.remove(lost, i) end
     end
-    return KINDS[kind].count() - #lost
+    return KINDS[kind].count(game) - #lost
+end
+
+--- It is no longer out.
+---@param i integer its place in Drones.out
+local function drop(i)
+    local drone = table.remove(Drones.out, i)
+    if drone.beam then drone.beam:stop() end
+end
+
+--- What a kind did while it was out, to say after something else.
+---@param kind DroneKind
+---@return string
+local function deeds(kind)
+    local tally = KINDS[kind].tally
+    local did = tally and tally()
+    return did and "  ·  " .. did or ""
 end
 
 --- What a drone does (Think).
@@ -111,8 +134,11 @@ end
 function Drones.toggle(game, kind)
     local spec, name = KINDS[kind], nameOf(kind)
     if flying(kind) > 0 then
-        local back = Drones.recall(game, kind)
-        return back == 1 and name .. " back aboard" or string.format("%d %ss back aboard", back, name)
+        local n = flying(kind)
+        Drones.bringIn(game, kind)
+        local did = deeds(kind)
+        Drones.recall(game, kind)
+        return (n == 1 and name .. " back aboard" or string.format("%d %ss back aboard", n, name)) .. did
     end
     local here = game:shipPosition()
     if not here or not game.npcs then return nil, "not here" end
@@ -148,6 +174,17 @@ function Drones.toggle(game, kind)
     return said
 end
 
+--- What they carry goes aboard with them.
+---@param game Meridian
+---@param kind DroneKind|nil
+function Drones.bringIn(game, kind)
+    if game.playerDead then return end
+    for _, drone in ipairs(Drones.out) do
+        local home = KINDS[drone.kind].home
+        if home and (not kind or drone.kind == kind) and NpcSystem:isAlive(drone.record) then home(drone) end
+    end
+end
+
 --- Bring them back aboard: one kind, or all of them.
 ---@param game Meridian
 ---@param kind DroneKind|nil
@@ -157,7 +194,7 @@ function Drones.recall(game, kind)
     for i = #Drones.out, 1, -1 do
         local drone = Drones.out[i]
         if not kind or drone.kind == kind then
-            table.remove(Drones.out, i)
+            drop(i)
             if game.npcs and NpcSystem:isAlive(drone.record) then
                 game.npcs:remove(drone.record, "back aboard")
                 back = back + 1
@@ -173,6 +210,7 @@ end
 --- Docked: they land, and lost ones are replaced.
 ---@param game Meridian
 function Drones.refill(game)
+    Drones.bringIn(game)
     Drones.recall(game)
     Drones.readyAt = {}
 end
@@ -182,7 +220,9 @@ end
 ---@param kind DroneKind
 ---@param why string
 local function homeAll(game, kind, why)
-    if Drones.recall(game, kind) > 0 then game:logMessage(why, PALE) end
+    Drones.bringIn(game, kind)
+    local did = deeds(kind)
+    if Drones.recall(game, kind) > 0 then game:logMessage(why .. did, PALE) end
 end
 
 --- Each frame.
@@ -206,12 +246,12 @@ function Drones.update(game, dt)
         ---@type string|nil
         local why
         if NpcSystem:isDead(record) then
-            table.remove(Drones.out, i)
+            drop(i)
             table.insert(lostOf(drone.kind), Common.now(game) + Config.game.drones.rebuild)
             game:logMessage(record.label .. " was destroyed. Another is being built aboard.", RED)
             why = spec.lost and spec.lost(game, drone)
         elseif NpcSystem:isRemoved(record) then
-            table.remove(Drones.out, i)
+            drop(i)
         else
             why = spec.update(game, drone, dt)
         end
@@ -225,7 +265,7 @@ end
 
 --- Another system, or another game: any that were out are aboard.
 function Drones.reset()
-    Drones.out = {}
+    for i = #Drones.out, 1, -1 do drop(i) end
     for _, spec in pairs(KINDS) do
         if spec.stop then spec.stop() end
     end

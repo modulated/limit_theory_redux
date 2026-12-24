@@ -10,6 +10,7 @@ on:
         paths:
             - "res/data/**"
             - "script/**/*.lua"
+            - "engine/lib/phx/script/**/*.lua"
             - "tools/data-check.lua"
             - "tools/data-rename.lua"
             - "tools/benchmarks/bench-market-update.lua"
@@ -18,8 +19,10 @@ on:
             - "tools/polity-sim.lua"
             - "tools/weapon-duel-sim.lua"
             - "tools/lib/**"
+            - "tools/tests/**"
             - "tools/ci/config_check.py"
             - "tools/ci/run_lua_tests.py"
+            - "tools/ci/test_save_file.lua"
             - ".github/workflows/data-check.yaml"
             - ".github/actions/setup-luajit/**"
     push:
@@ -28,6 +31,7 @@ on:
         paths:
             - "res/data/**"
             - "script/**/*.lua"
+            - "engine/lib/phx/script/**/*.lua"
             - "tools/data-check.lua"
             - "tools/data-rename.lua"
             - "tools/benchmarks/bench-market-update.lua"
@@ -36,8 +40,10 @@ on:
             - "tools/polity-sim.lua"
             - "tools/weapon-duel-sim.lua"
             - "tools/lib/**"
+            - "tools/tests/**"
             - "tools/ci/config_check.py"
             - "tools/ci/run_lua_tests.py"
+            - "tools/ci/test_save_file.lua"
             - ".github/workflows/data-check.yaml"
             - ".github/actions/setup-luajit/**"
     workflow_dispatch:
@@ -88,18 +94,6 @@ jobs:
                   fi
                   luajit tools/data-rename.lua --since "$BASE" --check | sed -E \
                       "s#^([^: ]+):([0-9]+): (.*)#::error file=\1,line=\2::\3 (run: luajit tools/data-rename.lua --since $BASE --apply)#"
-
-    simulation-smoke:
-        name: Headless Simulation Smoke Tests
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        steps:
-            - name: Checkout
-              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  persist-credentials: false
-            - name: Setup LuaJIT
-              uses: ./.github/actions/setup-luajit
             - name: Headless LuaJIT test suites
               run: python3 tools/ci/run_lua_tests.py
             - name: Market update benchmark smoke run

@@ -20,7 +20,7 @@ local game, stationKey, notify = S.game, S.stationKey, S.notify
 --     station the hub.
 --   Projects: doctrines, station upgrades, hull refits and the rest; the one
 --     picked is on the right.
---   Mk II patterns: the realms' and clans' gear, reverse-engineered from a
+--   Anointed patterns: the realms' and clans' gear, reverse-engineered from a
 --     captured one and then built at the hub.
 
 local ui = {
@@ -32,13 +32,6 @@ local ui = {
 }
 
 local ROW = StationFrame.CARD
-
----@param seconds number
----@return string
-local function clock(seconds)
-    seconds = math.max(0, seconds)
-    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
-end
 
 --- A cost's lines: the credits and each material, green when it is there.
 ---@param width number
@@ -57,7 +50,7 @@ end
 
 --- The three views' buttons, in a panel's title bar.
 local function viewSwitcher()
-    for _, v in ipairs({ { "gear", "GEAR LINE" }, { "projects", "PROJECTS" }, { "patterns", "MK II PATTERNS" } }) do
+    for _, v in ipairs({ { "gear", "GEAR LINE" }, { "projects", "PROJECTS" }, { "patterns", "ANOINTED PATTERNS" } }) do
         if button(v[2], { height = 28, size = 12, pad = 10, kind = ui.view == v[1] and "primary" or nil }) then
             ui.view = v[1]
         end
@@ -76,7 +69,7 @@ local function runningBlock(inner)
     end
     if not a then return false end
     StationFrame.pair(inner, "Researching", SovereignResearch.activeName(a), C.ACCENT)
-    StationFrame.pair(inner, "Time left", clock(a.left), C.TEXT)
+    StationFrame.pair(inner, "Time left", StationFrame.clock(a.left), C.TEXT)
     StationFrame.para(inner, "It runs on while you fly. You will hear when it is done.", 13, C.DIM)
     return true
 end
@@ -108,7 +101,7 @@ local function gearPanel(width, height, atHub, hangar)
         cell(140, StationFrame.credits(price), F.MONO, 14, rank >= need and C.VALUE or C.DIM, RIGHT)
         if rank < need then
             local a = SovereignResearch.active
-            cell(130, (a and a.rank == need) and ("Researching " .. clock(a.left)) or "Not researched",
+            cell(130, (a and a.rank == need) and ("Researching " .. StationFrame.clock(a.left)) or "Not researched",
                 F.BODY_SEMI, 13, C.DIM, RIGHT)
         elseif not atHub then
             cell(130, "At the hub", F.BODY_SEMI, 13, C.DIM, RIGHT)
@@ -200,7 +193,7 @@ end
 ---@return string, Color
 local function projectState(p)
     local a = SovereignResearch.active
-    if a and a.project == p.id then return "Researching " .. clock(a.left), C.ACCENT end
+    if a and a.project == p.id then return "Researching " .. StationFrame.clock(a.left), C.ACCENT end
     if SovereignResearch:has(p.id) then return "Researched", C.GAIN end
     local open, why = SovereignResearch:projectOpen(p)
     if not open then
@@ -282,9 +275,9 @@ local function projectDetail(width, height, hangar)
 end
 
 ------------------------------------------------------------------------------
--- Mk II patterns
+-- Anointed patterns
 
---- Every pattern, a row each: the Mk II, what it is made from, and how
+--- Every pattern, a row each: the anointed version, what it is made from, and how
 --- many of those are captured here.
 ---@param width number
 ---@param height number
@@ -294,7 +287,7 @@ local function patternsPanel(width, height, hangar)
     local known = 0
     for _, e in ipairs(list) do if SovereignResearch:knows(e.pattern) then known = known + 1 end end
     StationFrame.panel(width, height)
-    StationFrame.titleBar("Mk II patterns", string.format("%d of %d researched", known, #list), viewSwitcher)
+    StationFrame.titleBar("Anointed patterns", string.format("%d of %d researched", known, #list), viewSwitcher)
     local nameW = width - 40 - 170 - 32
     StationFrame.columns({ { nameW, "PATTERN" }, { 170, "", RIGHT } })
     local visible = math.max(3, math.floor((height - 130) / ROW))
@@ -311,7 +304,7 @@ local function patternsPanel(width, height, hangar)
         ---@type string, Color
         local word, color
         if a and a.pattern == id then
-            word, color = "Researching " .. clock(a.left), C.ACCENT
+            word, color = "Researching " .. StationFrame.clock(a.left), C.ACCENT
         elseif SovereignResearch:knows(e.pattern) then
             word, color = "Researched", C.GAIN
         elseif captured > 0 then
@@ -341,7 +334,7 @@ local function patternDetail(width, height, hangar)
         if e.pattern.itemId == ui.pattern then entry = e end
     end
     StationFrame.panel(width, height)
-    StationFrame.titleBar(entry and entry.pattern.displayName or "Mk II pattern", "Reverse-engineering")
+    StationFrame.titleBar(entry and entry.pattern.displayName or "Anointed pattern", "Reverse-engineering")
     StationFrame.body(10)
     local running = runningBlock(inner)
     if entry then

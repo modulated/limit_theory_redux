@@ -245,8 +245,8 @@ void main() {
         vec3 litCol = mix(bodyCol, colAccent, filamentGlow * 0.72);
 
         // Starlight scattering + forward silver-lining + soft ionized core emission
-        vec3 sampleColor = litCol * (0.48 + 0.92 * lightTrans * phase)
-                         + colAccent * silverLining * lightTrans * (0.35 + 0.55 * ridge)
+        vec3 sampleColor = litCol * (vec3(0.48) + starColor * (0.92 * lightTrans * phase))
+                         + colAccent * starColor * silverLining * lightTrans * (0.35 + 0.55 * ridge)
                          + coreTint * coreProximity * (0.28 + 0.75 * harvestPulse) * (0.4 + 0.6 * ridge);
 
         // Subtle 3D twinkling ionized gas motes when flying close / inside

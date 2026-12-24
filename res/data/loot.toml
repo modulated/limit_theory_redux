@@ -33,8 +33,8 @@ drops = [
     { item = "Aegis Cell", chance = 0.005 },
     { item = "Emberwake Burner", chance = 0.004 },
     { item = "Radioactive Isotopes", chance = 0.005, min = 1, max = 1 },
-    { item = "Volatile Circuit", chance = 0.06, min = 1, max = 1 },
-    { item = "Encrypted Field Array", chance = 0.03, min = 1, max = 1 },
+    { item = "Ghost Circuit", chance = 0.06, min = 1, max = 1 },
+    { item = "Sealed Cipher", chance = 0.03, min = 1, max = 1 },
 ]
 
 [role.pirateScout]
@@ -44,7 +44,7 @@ drops = [
     { item = "Energy Cell", chance = 0.3, min = 1, max = 3 },
     { item = "Ember Repeater", chance = 0.01 },
     { item = "Wingbeat Thruster", chance = 0.008 },
-    { item = "Volatile Circuit", chance = 0.08, min = 1, max = 1 },
+    { item = "Ghost Circuit", chance = 0.08, min = 1, max = 1 },
 ]
 
 [role.pirateRaider]
@@ -55,8 +55,8 @@ drops = [
     { item = "Ember Repeater", chance = 0.07 },
     { item = "Hornet Launcher", chance = 0.04 },
     { item = "Aegis Cell", chance = 0.05 },
-    { item = "Volatile Circuit", chance = 0.26, min = 1, max = 3 },
-    { item = "Encrypted Field Array", chance = 0.15, min = 1, max = 2 },
+    { item = "Ghost Circuit", chance = 0.26, min = 1, max = 3 },
+    { item = "Sealed Cipher", chance = 0.15, min = 1, max = 2 },
     { item = "Cut Remnant", chance = 0.03, min = 1, max = 1 },
 ]
 
@@ -69,8 +69,8 @@ drops = [
     { item = "Aegis Cell", chance = 0.06 },
     { item = "Gravewrought Plating", chance = 0.05 },
     { item = "Radioactive Isotopes", chance = 0.12, min = 1, max = 3 },
-    { item = "Volatile Circuit", chance = 0.32, min = 2, max = 4 },
-    { item = "Encrypted Field Array", chance = 0.22, min = 1, max = 3 },
+    { item = "Ghost Circuit", chance = 0.32, min = 2, max = 4 },
+    { item = "Sealed Cipher", chance = 0.22, min = 1, max = 3 },
 ]
 
 [role.pirateCruiser]
@@ -82,8 +82,8 @@ drops = [
     { item = "Aegis Cell", chance = 0.08 },
     { item = "Emberwake Burner", chance = 0.05 },
     { item = "Radioactive Isotopes", chance = 0.18, min = 2, max = 4 },
-    { item = "Volatile Circuit", chance = 0.4, min = 2, max = 5 },
-    { item = "Encrypted Field Array", chance = 0.3, min = 2, max = 4 },
+    { item = "Ghost Circuit", chance = 0.4, min = 2, max = 5 },
+    { item = "Sealed Cipher", chance = 0.3, min = 2, max = 4 },
     { item = "Cut Remnant", chance = 0.12, min = 1, max = 1 },
 ]
 
@@ -95,8 +95,8 @@ drops = [
     { item = "Gravewrought Plating", chance = 0.14 },
     { item = "Last Light", chance = 0.08 },
     { item = "Radioactive Isotopes", chance = 0.3, min = 2, max = 6 },
-    { item = "Volatile Circuit", chance = 0.55, min = 3, max = 7 },
-    { item = "Encrypted Field Array", chance = 0.45, min = 3, max = 6 },
+    { item = "Ghost Circuit", chance = 0.55, min = 3, max = 7 },
+    { item = "Sealed Cipher", chance = 0.45, min = 3, max = 6 },
     { item = "Cut Remnant", chance = 0.25, min = 1, max = 2 },
 ]
 
@@ -108,8 +108,8 @@ drops = [
     { item = "Gravewrought Plating", chance = 0.22 },
     { item = "Last Light", chance = 0.14 },
     { item = "Radioactive Isotopes", chance = 0.45, min = 4, max = 10 },
-    { item = "Volatile Circuit", chance = 0.7, min = 5, max = 10 },
-    { item = "Encrypted Field Array", chance = 0.65, min = 4, max = 8 },
+    { item = "Ghost Circuit", chance = 0.7, min = 5, max = 10 },
+    { item = "Sealed Cipher", chance = 0.65, min = 4, max = 8 },
     { item = "Cut Remnant", chance = 0.4, min = 1, max = 2 },
 ]
 
@@ -142,7 +142,7 @@ drops = [
     { item = "Starbolt Turret", chance = 0.1 },
     { item = "Last Light", chance = 0.06 },
     { item = "Oracle's Eye", chance = 0.06 },
-    { item = "Encrypted Field Array", chance = 0.25, min = 1, max = 3 },
+    { item = "Sealed Cipher", chance = 0.25, min = 1, max = 3 },
 ]
 
 [role.mercenary]
@@ -151,8 +151,8 @@ drops = [
     { item = "Salvaged Electronics", chance = 0.5, min = 2, max = 4 },
     { item = "Ember Repeater", chance = 0.1 },
     { item = "Gravewrought Plating", chance = 0.05 },
-    { item = "Volatile Circuit", chance = 0.2, min = 1, max = 2 },
-    { item = "Encrypted Field Array", chance = 0.16, min = 1, max = 2 },
+    { item = "Ghost Circuit", chance = 0.2, min = 1, max = 2 },
+    { item = "Sealed Cipher", chance = 0.16, min = 1, max = 2 },
 ]
 
 [role.trader]
@@ -165,7 +165,7 @@ drops = [
 [role.miner]
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 6, max = 14 },
-    { item = "Mining Laser Mk I", chance = 0.08 },
+    { item = "Mining Laser", chance = 0.08 },
 ]
 
 [role.worker]
@@ -218,7 +218,7 @@ drops = [
 drops = [
     { item = "Hull Scrap", chance = 0.8, min = 2, max = 6 },
     { item = "Salvaged Electronics", chance = 0.7, min = 1, max = 4 },
-    { item = "Encrypted Flight Record", chance = 0.12, min = 1, max = 1 },
+    { item = "Last Log", chance = 0.12, min = 1, max = 1 },
 ]
 
 [role.veilbreaker]
@@ -232,7 +232,7 @@ drops = [
 [role.veilbreakerGuard]
 drops = [
     { item = "Hull Scrap", chance = 0.9, min = 4, max = 10 },
-    { item = "Volatile Circuit", chance = 0.5, min = 1, max = 3 },
+    { item = "Ghost Circuit", chance = 0.5, min = 1, max = 3 },
 ]
 
 [role.oathless]
@@ -247,7 +247,7 @@ drops = [
 [role.besieger]
 drops = [
     { item = "Hull Scrap", chance = 1, min = 8, max = 20 },
-    { item = "Volatile Circuit", chance = 0.6, min = 1, max = 4 },
+    { item = "Ghost Circuit", chance = 0.6, min = 1, max = 4 },
     { item = "Kingsbane Torpedo", chance = 0.04 },
 ]
 
@@ -262,14 +262,14 @@ drops = [
 drops = [
     { item = "Hull Scrap", chance = 1, min = 6, max = 16 },
     { item = "Runed Lattice", chance = 0.25, min = 1, max = 1 },
-    { item = "Volatile Circuit", chance = 0.4, min = 1, max = 3 },
+    { item = "Ghost Circuit", chance = 0.4, min = 1, max = 3 },
 ]
 
 [role.ironGuard]
 drops = [
     { item = "Hull Scrap", chance = 1, min = 10, max = 24 },
     { item = "Runed Lattice", chance = 0.6, min = 1, max = 2 },
-    { item = "Encrypted Flight Record", chance = 0.35, min = 1, max = 1 },
+    { item = "Last Log", chance = 0.35, min = 1, max = 1 },
 ]
 
 [role.drownedShip]

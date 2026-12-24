@@ -57,7 +57,6 @@ const COPY_TYPES: &[&str] = &[
     "AlignHorizontal",
     "AlignVertical",
     "ResourceType",
-    "ScrollDirection",
     "HmGuiPropertyType",
     "LayoutType",
     "HmGuiStyleId",

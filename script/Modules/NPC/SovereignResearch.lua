@@ -57,7 +57,7 @@ local SovereignResearch = {
     owed = {},
     ---@type table<string, boolean> projects researched, by id
     done = {},
-    ---@type table<integer, boolean> Mk II patterns researched, by the pattern's item id
+    ---@type table<integer, boolean> Anointed patterns researched, by the pattern's item id
     patterns = {},
     ---@type table<integer, boolean> systems with a scanner array posted
     arrays = {},
@@ -91,7 +91,7 @@ SovereignResearch.LINE = "sovereign"
 ---@field add table<string, number>|nil
 ---@field ship { scale: table<string, number>|nil, add: table<string, number>|nil }|nil
 
---- What is being researched: a rank of the line, a project, or a Mk II
+--- What is being researched: a rank of the line, a project, or an anointed
 --- pattern (its item id).
 ---@class (exact) SovereignActive
 ---@field rank integer|nil
@@ -454,9 +454,9 @@ function SovereignResearch:startProject(dock, hangar, p)
 end
 
 ------------------------------------------------------------------------------
--- Mk II patterns: reverse-engineering captured realm and clan gear
+-- Anointed patterns: reverse-engineering captured realm and clan gear
 
---- The Mk II pattern made from a fitting, if there is one.
+--- The anointed pattern made from a fitting, if there is one.
 ---@param f FittingDefinition|nil
 ---@return FittingDefinition|nil
 function SovereignResearch.patternOf(f)
@@ -467,7 +467,7 @@ function SovereignResearch.patternOf(f)
     return nil
 end
 
---- Every Mk II pattern, with the fitting each is made from, by line and rank.
+--- Every anointed pattern, with the fitting each is made from, by line and rank.
 ---@return { pattern: FittingDefinition, from: FittingDefinition }[]
 function SovereignResearch.allPatterns()
     ---@type { pattern: FittingDefinition, from: FittingDefinition }[]
@@ -514,7 +514,7 @@ function SovereignResearch:canPattern(dock, hangar, from)
     return true, nil
 end
 
---- Take a captured fitting apart to learn its Mk II.
+--- Take a captured fitting apart to learn its anointed version.
 ---@param dock StationDock|nil
 ---@param hangar StockComponent|nil
 ---@param from FittingDefinition
@@ -683,7 +683,7 @@ function SovereignResearch.buildPrice(f)
 end
 
 --- Whether the hub can build a fitting: a rank of the line researched, or
---- a Mk II pattern.
+--- an anointed pattern.
 ---@param f FittingDefinition
 ---@return boolean
 function SovereignResearch:knows(f)

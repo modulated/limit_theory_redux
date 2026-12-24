@@ -365,7 +365,7 @@ end
 ---@param turrets WeaponMount[] the builder's turret records
 ---@param spare StockComponent|nil where fittings with nowhere to go are put
 ---@return integer returned how many were handed back
----@return integer lost how many of those `spare` had no room for
+---@return integer lost how many of those there was no `spare` for
 function PlayerFleet:restore(entity, turrets, spare)
     if not entity then return 0, 0 end
     local ship = self:active()
@@ -384,6 +384,9 @@ function PlayerFleet:restore(entity, turrets, spare)
     loadout:setKeystoneSlots(keystoneSlots)
     -- What size of module the hull takes (S, M, L, C)
     loadout.hullClass = hull and hull.class or nil
+    loadout.hullSpeed = hull and hull.speed or nil
+    loadout.hullTurn = hull and hull.turn or nil
+    loadout.hullSignature = hull and hull.signature or nil
     loadout.trait = PlayerFleet.traitOf(ship)
     local targetable = entity:get(ConstructComponents.Targetable)
     if targetable then
@@ -400,7 +403,9 @@ function PlayerFleet:restore(entity, turrets, spare)
     ---@param def FittingDefinition
     local function handBack(def)
         returned = returned + 1
-        if not spare or spare:add(def.itemId, 1) < 1 then lost = lost + 1 end
+        -- (over a full hold if need be: a hull whose mounts have changed since
+        -- the game was saved must not cost its pilot a gun)
+        if not spare or spare:restore(def.itemId, 1) < 1 then lost = lost + 1 end
     end
 
     ---@type table<string, { mountId: string, sizeClass: string|nil, turret: TurretComponent, entity: Entity|nil, body: RigidBody|nil, minimumTurretScale: number|nil }>

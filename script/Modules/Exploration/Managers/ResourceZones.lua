@@ -10,6 +10,7 @@ local CoreComponents = require("Modules.Core.Components")
 local CombatLog = require("Modules.Constructs.Systems.CombatLog")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local Items = require("Shared.Registries.Items")
 local ExplorationData = require("Shared.Data.ExplorationData")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
@@ -429,6 +430,7 @@ local function makeRadiationRenderer(zone)
 
         -- 1. Core + multi-layered magnetospheric corona + orbiting accretion plasma motes
         pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+        SceneDepth.bind(pass, 0)
         drawBillboard(pass, eye, ox, oy, oz,
             c[1], c[2], c[3], 0.24 * fill * pulse * fade, zone.radius * 0.85)
         drawBillboard(pass, eye, ox, oy, oz,
@@ -466,6 +468,7 @@ local function makeRadiationRenderer(zone)
 
         -- 2. Equatorial accretion filaments + magnetic dipole flux arcs + collimated polar jets
         pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
+        SceneDepth.bind(pass, 0)
 
         -- Segmented glowing equatorial accretion ring (inner hot ring + outer shear ring)
         local segs = 16
@@ -568,6 +571,7 @@ local function renderGasSiphonVortex(_entity, blendMode)
 
     -- 1. Spiraling inward gas tendrils (6 curved multi-segment streams pulled into the intake)
     pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local streams = 6
     local segs = 5
     for s = 0, streams - 1 do
@@ -595,6 +599,7 @@ local function renderGasSiphonVortex(_entity, blendMode)
 
     -- 2. Luminous gas motes accelerating inward along the funnel + glowing intake halo
     pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local pulse = 0.75 + 0.25 * math.sin(t * 8.0)
     drawBillboard(pass, eye, ix, iy, iz, ac[1], ac[2], ac[3], 0.75 * pulse, shipR * 1.15)
     local motes = 18

@@ -37,6 +37,9 @@ out float vertScale;
 flat out float vertFade;
 flat out float vertSeed;
 flat out vec3 vertTint;
+flat out vec3 worldBasisX;
+flat out vec3 worldBasisY;
+flat out vec3 worldBasisZ;
 
 /* `v` turned by `angle` about the unit `axis` (Rodrigues). */
 vec3 rotateAbout(vec3 v, vec3 axis, float angle) {
@@ -73,6 +76,7 @@ void main() {
      stay rigid as the rock rotates, with exact inverse-transpose normals. */
   vec3 shapedPos = vertex_position * shape;
   vec3 shapedNorm = normalize(vertex_normal / shape);
+  vertNormal = shapedNorm;
 
   /* Tumble about an axis of its own, and drift to and fro along it */
   float spin = c0.w, phase = c1.w, drift = c2.w;
@@ -82,6 +86,9 @@ void main() {
   float driftRate = 0.1 + 0.2 * phase / 6.2831853;
   vec3 offset = axis * drift * sin(time * driftRate + phase);
 
+  worldBasisX = normalize(rs * rotateAbout(vec3(1.0, 0.0, 0.0), axis, angle));
+  worldBasisY = normalize(rs * rotateAbout(vec3(0.0, 1.0, 0.0), axis, angle));
+  worldBasisZ = normalize(rs * rotateAbout(vec3(0.0, 0.0, 1.0), axis, angle));
   normal = normalize(rs * rotateAbout(shapedNorm, axis, angle));
   /* Its place relative to the eye comes worked out in double precision:
      a belt round a star is ~1e7 units out, where a float steps by a whole
