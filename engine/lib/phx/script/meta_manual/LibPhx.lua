@@ -315,6 +315,7 @@
 ---@field public HmGui_SetHorizontalAlignment fun(p1: HmGui|ffi.cdata*|nil, align: number)
 ---@field public HmGui_SetImageColor fun(p1: HmGui|ffi.cdata*|nil, color: Color|ffi.cdata*|nil)
 ---@field public HmGui_SetImageSmooth fun(p1: HmGui|ffi.cdata*|nil, smooth: boolean)
+---@field public HmGui_SetImageUv fun(p1: HmGui|ffi.cdata*|nil, u0: number, v0: number, u1: number, v1: number)
 ---@field public HmGui_SetLookParam fun(p1: HmGui|ffi.cdata*|nil, look: string|ffi.cdata*|nil, param: string|ffi.cdata*|nil, value: number)
 ---@field public HmGui_SetMargin fun(p1: HmGui|ffi.cdata*|nil, px: number, py: number)
 ---@field public HmGui_SetMarginBottom fun(p1: HmGui|ffi.cdata*|nil, margin: number)
@@ -1107,6 +1108,7 @@
 ---@field public Tex2D_GetSize fun(p1: Tex2D|ffi.cdata*|nil): Vec2i
 ---@field public Tex2D_GetSizeLevel fun(p1: Tex2D|ffi.cdata*|nil, level: number): Vec2i
 ---@field public Tex2D_Load fun(r: Renderer|ffi.cdata*|nil, name: string|ffi.cdata*|nil): Tex2D
+---@field public Tex2D_LoadRg8 fun(r: Renderer|ffi.cdata*|nil, name: string|ffi.cdata*|nil): Tex2D
 ---@field public Tex2D_LoadSrgb fun(r: Renderer|ffi.cdata*|nil, name: string|ffi.cdata*|nil): Tex2D
 ---@field public Tex2D_MipView fun(p1: Tex2D|ffi.cdata*|nil, level: number): ffi.cdata*
 ---@field public Tex2D_Save fun(p1: Tex2D|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, path: string|ffi.cdata*|nil)

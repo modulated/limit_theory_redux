@@ -415,9 +415,13 @@ local function header(target, L, style, cardW, headW, s, count)
     Gui:setBorderWidth(1)
     Gui:setBorderColor(style.border)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    local tex = StationFrame.itemTexture(item)
+    local tex, uv = StationFrame.itemTexture(item)
     if tex then
         Gui:image(tex)
+        if uv then
+            Gui:setImageUv(uv[1], uv[2], uv[3], uv[4])
+            Gui:setImageSmooth(true)
+        end
         Gui:setFixedSize(ICON - 2, ICON - 2)
     else
         require("UI.HmGui.Components.LineIcon").draw(StationFrame.iconKind(item), ICON - 12, style.color)

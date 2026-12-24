@@ -520,9 +520,12 @@ void main() {
 #if ENABLE_BUMPMAP
   {
     const float bumpStrength = 1.15;
-    vec3 tX = texture(texNormal, uvX).xyz * 2.0 - 1.0;
-    vec3 tY = texture(texNormal, uvY).xyz * 2.0 - 1.0;
-    vec3 tZ = texture(texNormal, uvZ).xyz * 2.0 - 1.0;
+    vec2 nXxy = texture(texNormal, uvX).xy * 2.0 - 1.0;
+    vec2 nYxy = texture(texNormal, uvY).xy * 2.0 - 1.0;
+    vec2 nZxy = texture(texNormal, uvZ).xy * 2.0 - 1.0;
+    vec3 tX = vec3(nXxy, sqrt(max(1.0 - dot(nXxy, nXxy), 0.0)));
+    vec3 tY = vec3(nYxy, sqrt(max(1.0 - dot(nYxy, nYxy), 0.0)));
+    vec3 tZ = vec3(nZxy, sqrt(max(1.0 - dot(nZxy, nZxy), 0.0)));
     tX.xy *= bumpStrength;
     tY.xy *= bumpStrength;
     tZ.xy *= bumpStrength;

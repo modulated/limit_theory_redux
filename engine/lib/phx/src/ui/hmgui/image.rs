@@ -18,6 +18,8 @@ pub struct HmGuiImage {
     pub color: Color,
     /// Sampled smoothly (`HmGui::set_image_smooth`).
     pub smooth: bool,
+    /// Normalized `[u0, v0, u1, v1]` subrect (`HmGui::set_image_uv`).
+    pub uv: [f32; 4],
 }
 
 impl HmGuiImage {
@@ -27,6 +29,7 @@ impl HmGuiImage {
             layout,
             color: Color::WHITE,
             smooth: false,
+            uv: [0.0, 0.0, 1.0, 1.0],
         }
     }
 
@@ -41,7 +44,7 @@ impl HmGuiImage {
         );
 
         if self.layout == HmGuiImageLayout::Fit {
-            renderer.image(image, pos, size, tint, self.smooth);
+            renderer.image(image, pos, size, self.uv, tint, self.smooth);
         } else {
             let tex_size = image.get_size().as_vec2();
 
@@ -51,7 +54,7 @@ impl HmGuiImage {
                 pos += (size - tex_size) / 2.0;
             }
 
-            renderer.image(image, pos, tex_size, tint, self.smooth);
+            renderer.image(image, pos, tex_size, self.uv, tint, self.smooth);
 
             renderer.end_layer();
         }

@@ -108,6 +108,15 @@ function HmGui:setImageColor(color) end
 ---@param smooth boolean
 function HmGui:setImageSmooth(smooth) end
 
+-- Set the normalized `[u0, v0, u1, v1]` UV subrect sampled from the last
+-- image (for drawing a tile from a texture atlas). Defaults to
+-- `[0, 0, 1, 1]`.
+---@param u0 number
+---@param v0 number
+---@param u1 number
+---@param v1 number
+function HmGui:setImageUv(u0, v0, u1, v1) end
+
 function HmGui:rect() end
 
 -- Add a ring band (annulus), centred in the widget: its outer diameter

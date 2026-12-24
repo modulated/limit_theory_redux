@@ -22,6 +22,7 @@ function Loader.defineType()
             Tex2D*    Tex2D_CreateDesc    (Renderer* r, int sx, int sy, TexFormat format, int mips, uint32 usage);
             Tex2D*    Tex2D_Load          (Renderer* r, cstr name);
             Tex2D*    Tex2D_LoadSrgb      (Renderer* r, cstr name);
+            Tex2D*    Tex2D_LoadRg8       (Renderer* r, cstr name);
             Tex2D*    Tex2D_Clone         (Tex2D const*);
             Tex2D*    Tex2D_ScreenCapture (Renderer* r);
             void      Tex2D_Save          (Tex2D*, Renderer* r, cstr path);
@@ -55,6 +56,10 @@ function Loader.defineType()
             end,
             LoadSrgb      = function(r, name)
                 local _instance = libphx.Tex2D_LoadSrgb(r, name)
+                return Core.ManagedObject(_instance, libphx.Tex2D_Free)
+            end,
+            LoadRg8       = function(r, name)
+                local _instance = libphx.Tex2D_LoadRg8(r, name)
                 return Core.ManagedObject(_instance, libphx.Tex2D_Free)
             end,
             ScreenCapture = function(r)

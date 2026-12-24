@@ -170,6 +170,53 @@ impl Tex2D {
         Self::load_with_srgb(r, name, true)
     }
 
+    /// Load a 2D image as linear 2-channel `TexFormat::RG8` (2 bytes/texel),
+    /// keeping only the R and G channels (for tangent-space normal maps whose
+    /// Z component is reconstructed in the shader).
+    #[bind(meta = false)]
+    pub fn load_rg8(r: &mut Renderer, name: &str) -> Tex2D {
+        let path = Resource::get_path(ResourceType::Tex2D, name);
+
+        let reader = ImageReader::open(&path)
+            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', unable to open file"));
+        let img = reader
+            .decode()
+            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', decode failed"));
+        let (width, height) = img.dimensions();
+        let texel_count = (width as usize) * (height as usize);
+
+        let buffer = match img {
+            DynamicImage::ImageLumaA8(buf) => buf.into_raw(),
+            DynamicImage::ImageRgb8(buf) => {
+                let mut rg = Vec::with_capacity(texel_count * 2);
+                for px in buf.as_raw().as_chunks::<3>().0 {
+                    rg.push(px[0]);
+                    rg.push(px[1]);
+                }
+                rg
+            }
+            DynamicImage::ImageRgba8(buf) => {
+                let mut rg = Vec::with_capacity(texel_count * 2);
+                for px in buf.as_raw().as_chunks::<4>().0 {
+                    rg.push(px[0]);
+                    rg.push(px[1]);
+                }
+                rg
+            }
+            DynamicImage::ImageLuma8(buf) => {
+                let mut rg = Vec::with_capacity(texel_count * 2);
+                for &v in buf.as_raw() {
+                    rg.push(v);
+                    rg.push(v);
+                }
+                rg
+            }
+            _ => panic!("Failed to load image from '{path}', unsupported image format"),
+        };
+
+        Self::create(r, TexDesc::d2(width, height, TexFormat::RG8), Some(buffer))
+    }
+
     // This simply forwards calls from Lua to the Clone trait.
     #[bind(name = "Clone")]
     fn clone_impl(&self) -> Tex2D {
@@ -359,6 +406,10 @@ mod tests {
 
         let gray_srgb = Tex2D::load_srgb(&mut r, gray_path.to_str().unwrap());
         assert_eq!(gray_srgb.get_format(), TexFormat::RGBA8Srgb);
+
+        let rgb_rg8 = Tex2D::load_rg8(&mut r, rgb_path.to_str().unwrap());
+        assert_eq!(rgb_rg8.get_format(), TexFormat::RG8);
+        assert_eq!(rgb_rg8.get_size(), IVec2::new(2, 2));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
