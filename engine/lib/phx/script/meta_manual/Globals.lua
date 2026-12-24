@@ -15,7 +15,6 @@
 ---@field Class fun<T>(name: string, ctor?: fun(...)): T
 ---@field List List
 ---@field Map Map
----@field Settings Settings
 
 ---@class (exact) CoreUtilNamespace
 ---@field Clone boolean
@@ -572,7 +571,6 @@ function Subclass(name, base, ctor) end
 
 List = require('Core.Structures.List')
 Map = require('Core.Structures.Map')
-Settings = require('Core.Structures.Settings')
 
 --------------------------------------------------------------------------------
 -- Inlined Core.CFFI modules (script/Init.lua:L108-L109)
