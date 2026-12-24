@@ -3,11 +3,11 @@
 ---@field face integer
 ---@field index integer
 
----@class PolyMeshFaceList
+---@class (exact) PolyMeshFaceList
 ---@field [integer] PolyMeshFaceRef
 ---@field add fun(self: PolyMeshFaceList, v: PolyMeshFaceRef)
 
----@class PolyMeshIntList
+---@class (exact) PolyMeshIntList
 ---@field [integer] integer
 ---@field add fun(self: PolyMeshIntList, v: integer)
 

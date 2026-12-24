@@ -10,8 +10,10 @@ This module scans all checked Lua scopes (`script/`, `tools/`,
 `engine/lib/phx/script/meta/`, `engine/lib/phx/script/meta_manual/`, and
 `engine/lib/phx/script/ffi_ext/`, excluding `script/jit/`),
 flagging every `---@class` declaration that lacks the `exact` attribute unless
-its consecutive `---@field` block declares a dynamic `[K]` indexer (such as
-`---@field [string] V` or `---@field [integer] V`).
+its consecutive `---@field` block declares a non-integer dynamic `[K]` indexer
+(such as `---@field [string] V` or generic `---@field [K] V`). `[integer]`-only
+indexers still require `(exact)` so LuaLS catches typo'd string fields on list
+and array classes.
 
 Every finding is enforced strictly with zero allowance.
 """
@@ -27,8 +29,10 @@ _CLASS_NAME_RE = re.compile(r"^\s*([A-Za-z_][\w.]*)")
 _FIELD_RE = re.compile(r"^\s*---@field\b(.*)$")
 # Dynamic `[K]` indexer: bracketed key whose type does not start with a quote
 # (literal string key like `["foo"]`) or digit (tuple index like `[1]`).
+# `[integer]` alone is excluded in `_block_has_dynamic_indexer` so list/array
+# classes still require `(exact)`.
 _DYNAMIC_INDEXER_RE = re.compile(
-    r"^\s*(?:(?:public|private|protected|package)\s+)?\[\s*[^\]\s\"'\d][^\]]*\]"
+    r"^\s*(?:(?:public|private|protected|package)\s+)?\[\s*([^\]\s\"'\d][^\]]*)\]"
 )
 
 
@@ -45,7 +49,7 @@ def _has_exact_attr(attrs_text: str) -> bool:
 
 
 def _block_has_dynamic_indexer(lines: list[str], class_idx: int) -> bool:
-    """Return True if the consecutive doc block after `class_idx` declares a `[K]` indexer."""
+    """Return True if the consecutive doc block after `class_idx` declares a non-integer `[K]` indexer."""
     j = class_idx + 1
     n = len(lines)
     while j < n:
@@ -57,14 +61,16 @@ def _block_has_dynamic_indexer(lines: list[str], class_idx: int) -> bool:
         if not stripped.startswith("--"):
             break
         fm = _FIELD_RE.match(lines[j])
-        if fm and _DYNAMIC_INDEXER_RE.match(fm.group(1)):
-            return True
+        if fm:
+            dm = _DYNAMIC_INDEXER_RE.match(fm.group(1))
+            if dm and dm.group(1).strip() != "integer":
+                return True
         j += 1
     return False
 
 
 def scan(text: str) -> list[NonExactClass]:
-    """Every `---@class` lacking `exact` unless its consecutive `---@field` block has a dynamic `[K]` indexer."""
+    """Every `---@class` lacking `exact` unless its consecutive `---@field` block has a non-integer dynamic `[K]` indexer."""
     lines = text.splitlines()
     found: list[NonExactClass] = []
     for idx, line in enumerate(lines):

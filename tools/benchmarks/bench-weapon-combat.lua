@@ -44,7 +44,7 @@ end)
 
 -- Faithful pure-Lua mirror of engine/lib/phx/src/physics/contact_index.rs
 -- (reuses cell storage and found buffers to mirror Rust ContactIndex behavior)
----@class ContactIndexMirrorBucket
+---@class (exact) ContactIndexMirrorBucket
 ---@field n integer
 ---@field [integer] integer
 

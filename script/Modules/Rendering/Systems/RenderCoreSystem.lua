@@ -119,7 +119,7 @@ end
 ---@field entity Entity
 ---@field last boolean drawn after the pass's meshes (RenderComponent:drawLast)
 
----@class RenderCoreRenderFnList
+---@class (exact) RenderCoreRenderFnList
 ---@field n integer
 ---@field [integer] RenderCoreRenderFnEntry
 

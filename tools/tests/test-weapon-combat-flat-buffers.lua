@@ -84,7 +84,7 @@ end
 rawset(RNG, "Create", makeDeterministicRNG)
 
 -- Faithful pure-Lua mirror of engine/lib/phx/src/physics/contact_index.rs
----@class TestContactIndexBucket
+---@class (exact) TestContactIndexBucket
 ---@field n integer
 ---@field [integer] integer
 
