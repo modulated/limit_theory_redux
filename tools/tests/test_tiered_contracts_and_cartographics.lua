@@ -1404,8 +1404,7 @@ do
         "Legacy survey contract save loads cleanly with safe discovery defaults")
 end
 
--- 11h. Incremental per-faction delta payouts, standing/merit cap, ResourceZones:discoverZone logging,
---      and legacy numeric soldTo migration
+-- 11h. Incremental per-faction delta payouts, standing/merit cap, and ResourceZones:discoverZone logging
 do
     local Academy = require("Modules.Progression.Academy")
     local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
@@ -1510,34 +1509,6 @@ do
     end
     check(#resAfterHarvest == 2 and gasCount == 4 and appAfterHarvest.totalBaseCredits == appAfterZones.totalBaseCredits,
         "Subsequent harvesting increments resource count without duplicating entry or re-paying discovery value")
-
-    -- Legacy numeric soldTo[factionId] restore preserves sold status while allowing future delta payouts
-    local rawLegacySold = setmetatable({
-        visited = true,
-        firstVisited = 50,
-        resources = { [1] = { itemId = 1, kind = "ore", count = 3, firstSeen = 60 } },
-        stations = {},
-        factions = {},
-        anomalies = {},
-        salvageSites = {},
-        soldTo = { p1 = 123.5 },
-    }, TieredMockSurveyRecordMT)
-    SystemSurveyLog:restore({ [2] = rawLegacySold })
-    rawGame.currentSystemId = 1
-    check(SystemSurveyLog:isSoldTo(2, "p1"),
-        "Restored legacy numeric soldTo[factionId] marks existing discoveries already sold")
-    local legAppBefore = SystemSurveyLog:appraisal(game, 2, "p1")
-    assert(legAppBefore)
-    check(legAppBefore.alreadySold and legAppBefore.paidBaseCredits == legAppBefore.totalBaseCredits,
-        "Legacy numeric soldTo migrates paidBase watermark to existing base telemetry")
-    SystemSurveyLog:recordResource(2, 2, "ore", 0, game)
-    local legAppAfter = SystemSurveyLog:appraisal(game, 2, "p1")
-    assert(legAppAfter)
-    check(not SystemSurveyLog:isSoldTo(2, "p1") and legAppAfter.isUpdate and legAppAfter.baseCredits == 550,
-        "New discovery after legacy numeric soldTo restore pays exact delta")
-    local okLegSell = SystemSurveyLog:sellTo(game, 2, "p1")
-    check(okLegSell == true and SystemSurveyLog:isSoldTo(2, "p1"),
-        "Selling new discovery after legacy migration succeeds and advances watermark")
 end
 end)()
 

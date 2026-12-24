@@ -52,7 +52,7 @@ local Items = require("Shared.Registries.Items")
 ---@field factions table<string, boolean>
 ---@field anomalies table<string, SystemAnomalyEntry>
 ---@field salvageSites table<string, SystemSalvageSiteEntry>
----@field soldTo table<string, SystemSurveySaleRecord|number> factionId -> sale watermark record (or legacy simTime)
+---@field soldTo table<string, SystemSurveySaleRecord> factionId -> sale watermark record
 
 ---@class (exact) SystemSurveyAppraisal
 ---@field systemId integer
@@ -488,15 +488,12 @@ end
 
 ---@param rec SystemSurveyRecord|nil
 ---@param factionId string|nil
----@param totalBase integer|nil
 ---@return integer
-local function getPaidBase(rec, factionId, totalBase)
+local function getPaidBase(rec, factionId)
     if not rec or not factionId or not rec.soldTo then return 0 end
     local entry = rec.soldTo[factionId]
     if type(entry) == "table" then
         return math.max(0, math.floor(entry.paidBase or 0))
-    elseif type(entry) == "number" then
-        return totalBase or computeBaseTelemetry(rec)
     end
     return 0
 end
@@ -534,7 +531,7 @@ function SystemSurveyLog:isSoldTo(systemId, factionId)
         return false
     end
     local totalBase = computeBaseTelemetry(rec)
-    return getPaidBase(rec, factionId, totalBase) >= totalBase
+    return getPaidBase(rec, factionId) >= totalBase
 end
 
 --- Advance `systemId`'s paid telemetry watermark for `factionId`.
@@ -546,7 +543,7 @@ function SystemSurveyLog:markSoldTo(systemId, factionId, simTime, paidBase)
     if not systemId or not factionId then return end
     local rec = self:ensure(systemId, simTime)
     local totalBase = computeBaseTelemetry(rec)
-    local prevPaid = getPaidBase(rec, factionId, totalBase)
+    local prevPaid = getPaidBase(rec, factionId)
     local targetPaid = paidBase ~= nil and math.floor(paidBase) or totalBase
     rec.soldTo[factionId] = {
         paidBase = math.max(prevPaid, targetPaid),
@@ -565,7 +562,7 @@ function SystemSurveyLog:appraisal(game, systemId, buyerFaction)
     if not rec or not rec.visited then return nil end
     local cc = cartoCfg()
     local totalBase, resCount, stCount, anomCount, salvageCount = computeBaseTelemetry(rec)
-    local paidBase = getPaidBase(rec, buyerFaction, totalBase)
+    local paidBase = getPaidBase(rec, buyerFaction)
     local unpaidBase = math.max(0, totalBase - paidBase)
 
     local jumps = 0
@@ -743,17 +740,11 @@ function SystemSurveyLog:snapshot()
                 firstSeen = s.firstSeen,
             }
         end
-        local totalBase = computeBaseTelemetry(rec)
         for fid, entry in pairs(rec.soldTo or {}) do
             if type(entry) == "table" then
                 sold[fid] = {
                     paidBase = math.max(0, math.floor(entry.paidBase or 0)),
                     lastSoldAt = entry.lastSoldAt or 0,
-                }
-            elseif type(entry) == "number" then
-                sold[fid] = {
-                    paidBase = totalBase,
-                    lastSoldAt = entry,
                 }
             end
         end
@@ -840,17 +831,11 @@ function SystemSurveyLog:restore(data)
                 salvageSites = salv,
                 soldTo = sold,
             }
-            local totalBase = computeBaseTelemetry(restoredRec)
             for fid, entry in pairs(rec.soldTo or {}) do
                 if type(entry) == "table" then
                     sold[fid] = {
                         paidBase = math.max(0, math.floor(tonumber(entry.paidBase) or 0)),
                         lastSoldAt = tonumber(entry.lastSoldAt) or 0,
-                    }
-                elseif type(entry) == "number" then
-                    sold[fid] = {
-                        paidBase = totalBase,
-                        lastSoldAt = entry,
                     }
                 end
             end
