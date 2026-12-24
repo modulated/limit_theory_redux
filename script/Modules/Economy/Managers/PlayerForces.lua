@@ -259,7 +259,7 @@ end
 ---@return integer
 function PlayerForces.maxPerBase()
     local c = cfg()
-    return (c and (c.maxPerBase or c.maxPerOutpost)) or 6
+    return (c and c.maxPerBase) or 6
 end
 
 --- How many more units a station or outpost may be home to.
@@ -472,15 +472,6 @@ end
 ---@return boolean
 function PlayerForces.worksUnseen(unit)
     return unit.kind == PlayerForces.Kind.Lunar
-end
-
---- Backwards-compatible helper for hiring a mercenary.
----@param systemId integer
----@param homeKey string
----@param now number game time
----@return PlayerUnit|nil unit, string|nil reason
-function PlayerForces:hireMercenary(systemId, homeKey, now)
-    return self:hire(PlayerForces.Kind.Mercenary, systemId, homeKey, now)
 end
 
 --- Reassign a unit's home station/outpost (respects per-base berth cap).

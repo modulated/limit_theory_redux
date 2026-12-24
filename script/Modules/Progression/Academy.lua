@@ -246,13 +246,15 @@ local function payOut(game, label, credits, items)
         local dock = game and game.docked
         if not dock or not dock.key then return false, "Dock at a station to collect the items" end
         hangar = require("Modules.Economy.Managers.PlayerFactories"):hangar(dock.key)
-        local mass = 0
+        local volume = 0
         for _, it in ipairs(items) do
             local def = rewardItem(it.name)
             if not def then return false, "Unknown reward: " .. it.name end
-            if not hangar:isBerthed(def.id) then mass = mass + (def.mass or 1) * it.count end
+            if not hangar:isBerthed(def.id) then
+                volume = volume + (def.volume ~= nil and def.volume or def.mass or 1) * it.count
+            end
         end
-        if hangar:getFreeMass() < mass then return false, "Not enough room in this station's storage" end
+        if hangar:getFreeVolume() < volume then return false, "Not enough room in this station's storage" end
     end
     if hangar then
         for _, it in ipairs(items or {}) do

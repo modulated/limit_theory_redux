@@ -330,7 +330,7 @@ function StationTabs.contracts(_station, W, H)
         pair("CARGO", o.kind == "smuggle" and string.format("%d %s, %s", o.units, item and item.displayName or "?", StationFrame.volume(volume))
             or string.format("%s, %s", StationFrame.plural(o.units, "package"), StationFrame.volume(volume)))
         pair("DEPOSIT", StationFrame.credits(o.collateral), C.VALUE)
-        local free = PlayerCargo:get():getFreeMass()
+        local free = PlayerCargo:get():getFreeVolume()
         pair("ROOM IN YOUR HOLD", StationFrame.volume(math.floor(free)), free >= volume and C.GAIN or C.WARN)
         if o.kind == "courier" and (o.interceptorChance or 0) > 0 then
             pair("HAZARD", string.format("%d%% pirate intercept risk", math.floor(o.interceptorChance * 100 + 0.5)), C.WARN)
@@ -385,7 +385,7 @@ function StationTabs.contracts(_station, W, H)
     elseif ContractBoard.carries(o.kind) then
         local unitVol = item and (item.volume ~= nil and item.volume or item.mass) or 5
         local volume = o.units * unitVol
-        local free = PlayerCargo:get():getFreeMass()
+        local free = PlayerCargo:get():getFreeVolume()
         if not PlayerWallet:has(o.collateral or 0) then
             blockReason = string.format("Need %s for the deposit.", StationFrame.credits(o.collateral or 0))
         elseif free < volume then
