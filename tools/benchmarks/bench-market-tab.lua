@@ -81,7 +81,11 @@ local noop = function() end
 local emptyTbl = function() return {} end
 
 HeadlessEnv.setPreload("Render.Cache", function()
-    return { Font = function(name, size) return { name = name, size = size } end }
+    return {
+        ---@param name string
+        ---@param size number|nil
+        Font = function(name, size) return { name = name, size = size } end,
+    }
 end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Hud.RichText", function()
     return { text = noop }
@@ -99,7 +103,9 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
     return {
         now = function() return nowClock end,
         press = function() return 0 end,
+        ---@param a Color
         mix = function(a) return a end,
+        ---@param base string
         key = function(base) return base end,
         flash = function() return 0 end,
         appear = function() return 1 end,
@@ -143,7 +149,10 @@ HeadlessEnv.setPreload("Modules.NPC.Reputation", function()
     return { isHostile = function() return false end, get = function() return 0 end }
 end)
 HeadlessEnv.setPreload("Modules.NPC.Factions", function()
-    return { name = function(id) return tostring(id or "") end }
+    return {
+        ---@param id string|integer|nil
+        name = function(id) return tostring(id or "") end,
+    }
 end)
 HeadlessEnv.setPreload("Modules.Progression.ProfessionTracks", function()
     return { discountMultiplier = function() return 1.0 end }
@@ -173,11 +182,17 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
         STEP_H = 34,
         STEP_VALUE_W = 120,
         type = { label = 12, mono = 12, body = 13 },
+        ---@param n number
         px = function(n) return n end,
         txt = noop,
         cell = noop,
+        ---@param n number
         grouped = function(n) return tostring(n) end,
+        ---@param s string|nil
         truncate = function(s) return tostring(s or "") end,
+        ---@param prefix string|nil
+        ---@param s string|nil
+        ---@param suffix string|nil
         truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
         button = function() return false end,
         rule = noop,
@@ -198,10 +213,12 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
         more = noop,
         navSlot = function() return false, false end,
         filters = function() return nil end,
+        ---@param v integer
         stepper = function(v) return v end,
         textField = noop,
         failed = noop,
         iconKind = function() return "cargo" end,
+        ---@param id string
         query = function(id) return searchQueries[id] or "" end,
         search = noop,
     }

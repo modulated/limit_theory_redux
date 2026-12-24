@@ -77,10 +77,13 @@ end
 
 ---@param name string
 local function makeCompClass(name)
-    return Subclass(name, Component, function(self, tag)
-        self:setComponentName(name)
-        self.tag = tag
-    end)
+    return Subclass(name, Component,
+        ---@param self TestTagComponent
+        ---@param tag integer|string
+        function(self, tag)
+            self:setComponentName(name)
+            self.tag = tag
+        end)
 end
 
 local CompA = makeCompClass("TestCompA")

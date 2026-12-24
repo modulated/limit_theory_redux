@@ -507,10 +507,12 @@ HeadlessEnv.setPreload("Modules.Constructs.Systems.CombatLog", function()
 end)
 HeadlessEnv.setPreload("Modules.Rendering.Components", function()
     local Component = require("Core.ECS.Component")
-    local Render = Subclass("Render", Component, function(self, fn)
-        self:setComponentName("Render")
-        self._fn = fn
-    end)
+    local Render = Subclass("Render", Component,
+        ---@param fn? RenderComponentFn
+        function(self, fn)
+            self:setComponentName("Render")
+            self._fn = fn
+        end)
     local PointLight = Subclass("PointLight", Component, function(self)
         self:setComponentName("PointLight")
     end)
