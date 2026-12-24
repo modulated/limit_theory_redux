@@ -3366,4 +3366,22 @@ price = 340000
 prize = true
 description = "A capital core grown round the Attendant's Shard. Whatever you aim at stays exactly as far away as you would like."
 
-# The next free item id: 384
+[[item]]
+id = 384
+name = "Unbound Familiar"
+group = "Module"
+mass = 45
+volume = 56.25
+price = 46000
+description = "A Familiar Core with its limits cut out, in a body of its own. It screams on a channel only other Familiars use."
+
+[[item]]
+id = 385
+name = "Carrion Drones"
+group = "Module"
+mass = 60
+volume = 75.0
+price = 13500
+description = "A rack of three. They circle the living too, if the fight goes on long enough."
+
+# The next free item id: 386

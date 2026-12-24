@@ -1291,6 +1291,54 @@ def drone(seed, col=(0.3, 0.32, 0.36), eye=(2.4, 0.4, 0.2)):
     return scene([(body, paint(col, 0.3, metal_=0.5)), (arms, metal(STEEL, 0.3)), (eye_f, glow(eye, 1.6))], cam=(0, 1.2, 3.4), glow_=1.2)
 
 
+def familiar(seed, col=(0.16, 0.14, 0.2), eye=(2.6, 0.3, 1.0)):
+    """One great eye held between two prongs."""
+    M = rot('y', -34) @ rot('x', 12)
+
+    def body(P):
+        Q = xf(P, M)
+        ball = smin(sphere(Q, 0.3), cyl(along_z(Q + c(0, 0, 0.36)), 0.15, 0.2, 0.05), 0.08)
+        return np.maximum(ball, -sphere(Q - c(0, 0, 0.3), 0.2))
+
+    def prongs(P):
+        Q = xf(P, M)
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        knee = c(0.5, 0.04, 0.1)
+        return union(lambda A: rod(A, c(0.2, 0, -0.3), knee, 0.065), lambda A: rod(A, knee, c(0.3, 0, 0.72), 0.045))(Q)
+
+    def eye_f(P):
+        return sphere(xf(P, M) - c(0, 0, 0.2), 0.15)
+    return scene([(body, paint(col, 0.3, metal_=0.6)), (prongs, metal(STEEL, 0.28)), (eye_f, glow(eye, 1.6))],
+                 cam=(0, 0.8, 3.4), glow_=1.4)
+
+
+def crows(seed, col=(0.05, 0.05, 0.06), eye=(2.4, 1.4, 0.2)):
+    """Three winged drones in a flock."""
+    flock = [(c(-0.52, 0.02, 0.1), -20, 0.8), (c(0.42, 0.42, -0.35), -32, 0.72), (c(0.45, -0.38, 0.35), -12, 0.95)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - at, rot('y', turn) @ rot('x', 24)) / size) * size for at, turn, size in flock])
+        return f
+
+    def bird(Q):
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        trunk = sphere(Q * c(1, 1.1, 0.5), 0.12)
+        elbow = c(0.3, 0.15, 0.06)
+        wing = np.minimum(rod(Q * c(1, 2.4, 0.45), c(0, 0, 0), elbow * c(1, 2.4, 0.45), 0.055) / 2.4,
+                          rod(Q * c(1, 2.4, 0.45), elbow * c(1, 2.4, 0.45), c(0.56, 0, -0.1), 0.035) / 2.4)
+        return smin(trunk, wing, 0.04)
+
+    def beak(Q):
+        return rod(Q, c(0, 0.0, 0.2), c(0, -0.06, 0.4), 0.03)
+
+    def eyes(Q):
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        return sphere(Q - c(0.06, 0.07, 0.16), 0.032)
+    return scene([(each(bird), paint(col, 0.35, metal_=0.6)), (each(beak), metal(BRASS, 0.3)), (each(eyes), glow(eye, 1.6))],
+                 cam=(0, 0.9, 3.4), glow_=1.2)
+
+
 def station(seed, col=(0.6, 0.62, 0.66), lights=(2.2, 1.5, 0.6)):
     M = rot('x', 22) @ rot('z', 10)
 

@@ -694,6 +694,9 @@ function Meridian:updatePlayerForces(dt)
             for bay, record in ipairs(require("Modules.Constructs.Managers.CarrierBays").out) do
                 catchupEscort(record, bay)
             end
+            for place, drone in ipairs(require("Modules.Constructs.Managers.Drones").out) do
+                catchupEscort(drone.record, place)
+            end
         end
     end
     for id, record in pairs(self.forceRecords or {}) do
@@ -942,7 +945,9 @@ function Meridian:isPlayerUnit(entity)
     for _, record in pairs(self.armyRecords or {}) do
         if record.entity and record.entity.id == entity.id then return true end
     end
-    return false
+    -- (what the player's own ship carries: a Roc's fighters, drones)
+    local flying = self.npcs and self.npcs:recordOf(entity)
+    return flying ~= nil and flying.carried == true
 end
 
 --- A unit's state for the Crew tab: { hull, maxHull, shield, maxShield,

@@ -81,14 +81,6 @@ In order: each step builds on the one before.
          activity detected." (`scanner_activity`, recorded, not played yet) and puts a bearing on
          the HUD, so the player has time to run, hide or set up. Use it for border-war invasion
          fleets too, once they come for the player.
-8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
-   from rifts in deep space, only a navigator can take a ship between stars without a gate, and
-   things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
-         drones that fly.
-
-   Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones
-   come from ranks, bounties and wrecks, illicit ones only from pirate hideouts.
 
 ## 2. Performance
 

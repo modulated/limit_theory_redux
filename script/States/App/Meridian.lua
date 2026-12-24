@@ -1679,6 +1679,7 @@ function Meridian:onStateSim(data)
         AbilitySystem:clearShip(self.playerShip)
     end
     require("Modules.Constructs.Managers.CarrierBays").update(self)
+    require("Modules.Constructs.Managers.Drones").update(self, dt)
     require("Modules.Constructs.Managers.ClosedRing").update(self)
     self:updateRevenge(dt)
     self:updateWanted(dt)

@@ -459,8 +459,8 @@ HANDLERS.gravField = function(ship, fitting, game)
     local ships = game.npcs and game.npcs.records or {}
     for _, npc in ipairs(ships) do
         local ent = npc.entity
-        -- (npc.unit: one of the player's own escorts)
-        if ent and ent:isValid() and ent ~= ship and not npc.unit then
+        -- (npc.unit: one of the player's own escorts; npc.carried: sent out by the ship itself)
+        if ent and ent:isValid() and ent ~= ship and not npc.unit and not npc.carried then
             local nTr = ent:get(PhysicsComponents.Transform)
             local nPos = nTr and nTr:getPos()
             if nPos and pos:distance(nPos) <= radius then
@@ -565,8 +565,8 @@ HANDLERS.interdictPulse = function(ship, fitting, game)
     local ships = game.npcs and game.npcs.records or {}
     for _, npc in ipairs(ships) do
         local ent = npc.entity
-        -- (npc.unit: one of the player's own escorts)
-        if ent and ent:isValid() and ent ~= ship and not npc.unit then
+        -- (npc.unit: one of the player's own escorts; npc.carried: sent out by the ship itself)
+        if ent and ent:isValid() and ent ~= ship and not npc.unit and not npc.carried then
             local nTr = ent:get(PhysicsComponents.Transform)
             local nPos = nTr and nTr:getPos()
             if nPos and pos:distance(nPos) <= radius then
@@ -805,8 +805,8 @@ HANDLERS.wail = function(ship, fitting, game)
     local count = 0
     for _, record in ipairs(shipsWithin(game, WAIL_REACH)) do
         local flight = record.entity:get(ConstructComponents.ShipFlightControl)
-        -- (npc.unit: one of the player's own escorts)
-        if flight and not record.unit and (Factions.isHostile(Factions.Player, record.faction)
+        -- (npc.unit: one of the player's own escorts; npc.carried: sent out by the ship itself)
+        if flight and not record.unit and not record.carried and (Factions.isHostile(Factions.Player, record.faction)
             or game.npcs:isAttacking(record, ship)) then
             flight.jamMult = 1 - cut
             flight.jamUntil = Engine:getTime() + lasts
@@ -1026,6 +1026,20 @@ HANDLERS.launchBays = function(ship, fitting, game)
     return true
 end
 
+--- Unbound Familiar and Carrion Drones: sends the drones out, or calls them back.
+---@param kind DroneKind
+---@return fun(ship: Entity, fitting: FittingDefinition, game: Meridian): boolean, string|nil
+local function drones(kind)
+    return function(ship, _fitting, game)
+        local said, problem = require("Modules.Constructs.Managers.Drones").toggle(game, kind)
+        if not said then return false, problem end
+        emitAbilityFeedback(ship, game, said, { 0.80, 0.86, 0.95 })
+        return true
+    end
+end
+HANDLERS.familiar = drones("familiar")
+HANDLERS.carrionDrones = drones("carrionDrones")
+
 --- Nidhogg: washes the raw remnant aboard as it flies. Gravity spoils it, and
 --- the tear itself does half the work.
 ---@param ship Entity
@@ -1126,6 +1140,8 @@ local ABILITY_CUES = {
     onboardRefine   = "ability_onboard_refine",
     riftRefine      = "ability_onboard_refine",
     launchBays      = "ability_repair_drone",
+    familiar        = "ability_repair_drone",
+    carrionDrones   = "ability_repair_drone",
     siegeAnchors    = "ability_damage_barrier",
     closedRing      = "ability_interdict_pulse",
     pressSunlight   = "ability_onboard_refine",
