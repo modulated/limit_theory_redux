@@ -896,43 +896,6 @@ StationFrame.chip = chip
 
 -- Item pictures, res/tex2d/item/<id>.png (made by tools/art/item_renders.py),
 -- by item id: the texture, or false where an item has none.
--- Items whose rendered icon is byte-identical to another item share one PNG
--- (and one cached GPU texture) through this alias table.
----@type table<integer, integer>
-local ITEM_ICON_ALIASES = {
-    [93] = 66,   -- Mining Laser Mk II -> Mining Laser Mk I
-    [105] = 104, -- Sunwell Collector Mk II -> Sunwell Collector
-    [159] = 79,  -- Starfold Drive Mk II -> Starfold Drive
-    [164] = 61,  -- Capacitor Shield Relay -> Aegis Cell
-    [167] = 61,  -- Adaptive Shield Hardener -> Aegis Cell
-    [168] = 85,  -- Adaptive Shield Hardener Mk II -> Aegis Cell Mk II
-    [171] = 78,  -- Drone Control Unit -> Huntsman Triangulator
-    [184] = 161, -- Sublight Thruster Assembly -> Overclocked Thruster Manifold
-    [188] = 61,  -- Shield Emitter Matrix -> Aegis Cell
-    [194] = 193, -- Overclocked Target Painter -> Long-Sight Optics Array
-    [197] = 143, -- Slipstream Spool Coils -> Superconductor Coil
-    [198] = 31,  -- Featherweight Composite Frame -> Pulse Drive
-    [199] = 61,  -- Aegis Bastion Field -> Aegis Cell
-    [202] = 61,  -- Overcharged Shield Capacitor -> Aegis Cell
-    [203] = 153, -- Strip-Mining Overcharger -> Ore Stripper Co-Processor
-    [204] = 78,  -- Deep-Core Survey Suite -> Huntsman Triangulator
-    [206] = 162, -- Expanded Freight Frame -> Bulkhead Cargo Racks
-    [249] = 169, -- Mirage Shroud -> ECM Chaff Pod
-    [250] = 248, -- Aether Sightline -> Maelstrom Anchor
-    [251] = 248, -- Fury Conduit -> Maelstrom Anchor
-    [252] = 31,  -- Aegis Bastion -> Pulse Drive
-    [256] = 153, -- Vortex Siphon Booster -> Ore Stripper Co-Processor
-    [257] = 153, -- Salvage Disassembler Rig -> Ore Stripper Co-Processor
-    [258] = 191, -- Graviton Tether Array -> Ballistic Overcharger
-    [259] = 61,  -- Repair Transfer Drone Bay -> Aegis Cell
-    [260] = 78,  -- Sensor Relay Beacon -> Huntsman Triangulator
-    [261] = 31,  -- Interdiction Pulse Generator -> Pulse Drive
-    [262] = 77,  -- Cloaking Field Array -> Farseer Array
-    [263] = 191, -- Siege Bastion Matrix -> Ballistic Overcharger
-    [266] = 79,  -- Deep-Space Fold Core -> Starfold Drive
-    [267] = 153, -- Orbital Foundry Core -> Ore Stripper Co-Processor
-}
-
 local itemTextures = {} ---@type table<integer, Tex2D|false>
 
 --- The rendered picture of an item, or nil when it has none.
@@ -942,8 +905,7 @@ function StationFrame.itemTexture(item)
     if not item then return nil end
     local tex = itemTextures[item.id]
     if tex == nil then
-        local iconId = ITEM_ICON_ALIASES[item.id] or item.id
-        local name = "item/" .. iconId
+        local name = "item/" .. item.id
         tex = Resource.Exists(ResourceType.Tex2D, name) and Cache.Texture(name, true) or false
         itemTextures[item.id] = tex
     end

@@ -23,6 +23,7 @@ local FitPreview = {}
 ---@field show fun(v: number): string
 ---@field value? fun(v: number): number what is shown of the stat, if not the stat itself
 ---@field points? boolean a share: its change reads in points, not percent of itself
+---@field less? boolean the smaller, the better
 ---@field rare? number left out while it is this (what a hull without the part has)
 
 ---@class (exact) FitRow
@@ -64,8 +65,8 @@ end
 ---@return string
 local function km(v) return string.format("%.0f km", v) end
 
---- Every figure, in the order the page lists them. For all of them more is
---- better.
+--- Every figure, in the order the page lists them. More is better, except
+--- where `less` says so.
 ---@type FitFigure[]
 FitPreview.FIGURES = {
     { key = "maxShield",    section = "defense", label = "Max Shield",     show = whole },
@@ -80,8 +81,12 @@ FitPreview.FIGURES = {
     { key = "cargo",             section = "avionics", label = "Cargo Hold",      show = volume },
     { key = "warpSpool",         section = "avionics", label = "Warp Spool",      show = times, rare = 1 },
     { key = "hiddenCargo",       section = "avionics", label = "Hidden Hold",     show = volume, rare = 0 },
-    { key = "miningRate",        section = "avionics", label = "Mining Speed",    show = times, rare = 1 },
-    { key = "signature",         section = "avionics", label = "Noticed From",    show = percent, rare = 1 },
+    { key = "miningRate",        section = "avionics", label = "Harvest Speed",   show = times, rare = 1 },
+    { key = "rockRate",          section = "avionics", label = "Rock Mining Speed", show = times, rare = 1 },
+    { key = "gasRate",           section = "avionics", label = "Gas Siphon Speed",  show = times, rare = 1 },
+    { key = "starRate",          section = "avionics", label = "Starlight Speed",   show = times, rare = 1 },
+    { key = "salvageRate",       section = "avionics", label = "Salvage Speed",     show = times, rare = 1 },
+    { key = "signature",         section = "avionics", label = "Noticed From",    show = percent, rare = 1, less = true },
     { key = "signatureRange",    section = "avionics", label = "Signature Range", show = times, rare = 1 },
     { key = "signatureAccuracy", section = "avionics", label = "Track Accuracy",  show = times, rare = 1 },
     { key = "marketReach",       section = "avionics", label = "Market Reach",    show = jumps, rare = 0 },
@@ -170,7 +175,7 @@ function FitPreview.row(f, before, after)
     local row = { label = f.label, before = was, after = now, change = "", sign = 0, weight = 0 }
     if was == now then return row end
     local diff = after - before
-    row.sign = diff > 0 and 1 or -1
+    row.sign = (diff > 0) ~= (f.less == true) and 1 or -1
     local mark = diff > 0 and "+" or "-"
     local share = math.abs(before) > 1e-9 and math.abs(diff / before) or nil
     row.weight = f.points and math.abs(diff) or share or 1

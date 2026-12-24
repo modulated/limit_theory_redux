@@ -1,8 +1,8 @@
---- External 3D ship module models fitted onto hull hardpoint bays.
+--- What little of a ship's modules shows on the outside of its hull.
 ---
---- Each module category in `res/data/modules.toml` gets a recognizable
---- hard-surface sci-fi pod bolted onto the ship hull (flanks, dorsal spine,
---- ventral keel, or aft shoulders) when fitted through `ShipFittingSystem`.
+--- Most modules are inside, and nothing of them is drawn. Only what has to be
+--- out there to work is: a burner's nozzle, a survey dish, a field projector,
+--- a repair arm, a drone rack (ABILITY_LOOKS).
 ---
 --- Because `RenderCoreSystem` draws every entry in a ship's `RenderComponent`
 --- mesh list using the ship's single rigid-body transform, module geometry is
@@ -12,38 +12,30 @@ local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
 
 local ModuleModels = {}
 
---- Classify a FittingDefinition (slot == "module") into a visual module archetype.
----@param def FittingDefinition|nil
----@return string kind, boolean isMk2, number[] glowRGB
-function ModuleModels.classify(def)
-    local name = tostring((def and def.name) or ""):lower()
-    local isMk2 = (def and def.prize == true) or name:find("mk ii", 1, true) ~= nil
-    local abilityKey = def and def.ability and def.ability.key or nil
+local LOOKS = {
+    thruster  = { 1.00, 0.52, 0.18 },
+    sensor    = { 0.25, 0.96, 0.84 },
+    projector = { 0.55, 0.35, 1.00 },
+    repair    = { 0.32, 0.96, 0.45 },
+    rack      = { 0.95, 0.72, 0.25 },
+}
+--- The abilities that need something outside the hull, and what.
+local ABILITY_LOOKS = {
+    afterburner = "thruster",
+    surveyScan = "sensor",
+    gravTether = "projector", gravField = "projector", interdictPulse = "projector",
+    repairPulse = "repair",
+    repairDrone = "rack", familiar = "rack", carrionDrones = "rack", grotesques = "rack", choir = "rack",
+    pickers = "rack", gleaners = "rack", gravediggers = "rack",
+}
 
-    if name:find("jump drive", 1, true) then
-        return "jumpDrive", isMk2, { 0.55, 0.35, 1.00 }
-    elseif name:find("cargo pod", 1, true) then
-        return "cargoPod", isMk2, { 0.95, 0.72, 0.25 }
-    elseif name:find("armour", 1, true) or name:find("armor", 1, true) then
-        return "armour", isMk2, { 0.85, 0.62, 0.28 }
-    elseif abilityKey == "shieldBoost" or name:find("shield", 1, true) then
-        return "shield", isMk2, { 0.25, 0.78, 1.00 }
-    elseif abilityKey == "afterburner" or name:find("afterburner", 1, true)
-        or name:find("impeller", 1, true) or name:find("thruster", 1, true)
-        or name:find("engine", 1, true)
-    then
-        return "thruster", isMk2, abilityKey == "afterburner"
-            and { 1.00, 0.52, 0.18 } or { 0.35, 0.78, 1.00 }
-    elseif abilityKey == "surveyScan" or name:find("sensor", 1, true)
-        or name:find("scanner", 1, true) or name:find("triangulator", 1, true)
-        or name:find("datalink", 1, true)
-    then
-        return "sensor", isMk2, { 0.25, 0.96, 0.84 }
-    elseif abilityKey == "repairPulse" or name:find("repair", 1, true) then
-        return "repair", isMk2, { 0.32, 0.96, 0.45 }
-    else
-        return "computer", isMk2, { 0.40, 0.90, 0.65 }
-    end
+--- What of a module shows on the hull, or nil when it is all inside.
+---@param def FittingDefinition|nil
+---@return string|nil kind, boolean anointed
+function ModuleModels.classify(def)
+    local kind = def and def.ability and ABILITY_LOOKS[def.ability.key]
+    if not def or not kind then return nil, false end
+    return kind, def.prize == true or (def.displayName or ""):find(", Anointed", 1, true) ~= nil
 end
 
 --- Add one module pod's geometry into `hull`, `glow`, and `trim` builders at
@@ -57,10 +49,9 @@ end
 ---@param pz number
 ---@param s number
 ---@param mirror boolean
----@param isMk2 boolean
-local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror, isMk2)
-    if kind == "cargoPod" then
-        -- External strapped octagonal cargo container rack
+local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror)
+    if kind == "rack" then
+        -- A strapped rack the drones fly from
         hull:addBeveledBox({ px, py, pz }, { 0.24 * s, 0.22 * s, 0.56 * s }, 0.06 * s, { ao = 0.86, mirror = mirror })
         -- Retaining strap bands & end-cap bumper frames on dark trim
         for _, oz in ipairs({ -0.34 * s, 0, 0.34 * s }) do
@@ -68,40 +59,6 @@ local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror, isMk2)
         end
         trim:addBox({ px, py - 0.22 * s, pz }, { 0.16 * s, 0.04 * s, 0.48 * s }, { ao = 0.64, mirror = mirror })
         glow:addBox({ px, py + 0.18 * s, pz }, { 0.05 * s, 0.03 * s, 0.36 * s }, { mirror = mirror })
-
-    elseif kind == "armour" then
-        -- Bolted heavy sloped reactive-armor shoulder plate
-        hull:addBeveledBox({ px, py, pz }, { 0.14 * s, 0.28 * s, 0.68 * s }, 0.05 * s, {
-            ao = 0.92, foreScale = 0.85, aftScale = 0.92, mirror = mirror,
-        })
-        -- Structural rib bolts & backing mount frame
-        for _, oz in ipairs({ -0.36 * s, 0, 0.36 * s }) do
-            trim:addBox({ px + (px >= 0 and 0.14 or -0.14) * s, py, pz + oz },
-                { 0.045 * s, 0.22 * s, 0.08 * s }, { ao = 0.72, mirror = mirror })
-        end
-        if isMk2 then
-            glow:addBox({ px, py + 0.24 * s, pz }, { 0.04 * s, 0.025 * s, 0.44 * s }, { mirror = mirror })
-        end
-
-    elseif kind == "shield" then
-        -- Ribbed cylindrical shield capacitor bank with glowing field emitter rings
-        hull:addPrism({ px, py, pz }, 0.88 * s, {
-            radiusA = 0.19 * s, radiusB = 0.19 * s, sides = 8, axis = "z", ao = 0.88, mirror = mirror,
-        })
-        -- End cap shrouds + containment ribs on dark trim
-        for _, oz in ipairs({ -0.44 * s, 0.44 * s }) do
-            trim:addPrism({ px, py, pz + oz }, 0.08 * s, {
-                radiusA = 0.17 * s, radiusB = 0.17 * s, sides = 8, axis = "z", ao = 0.68, mirror = mirror,
-            })
-        end
-        for _, oz in ipairs({ -0.26 * s, 0, 0.26 * s }) do
-            trim:addPrism({ px, py, pz + oz }, 0.06 * s, {
-                radiusA = 0.23 * s, radiusB = 0.23 * s, sides = 8, axis = "z", ao = 0.72, mirror = mirror,
-            })
-            glow:addPrism({ px, py, pz + oz }, 0.025 * s, {
-                radiusA = 0.245 * s, radiusB = 0.245 * s, sides = 8, axis = "z", mirror = mirror,
-            })
-        end
 
     elseif kind == "thruster" then
         -- Bolt-on auxiliary thruster nacelle / vernier engine pod
@@ -133,8 +90,8 @@ local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror, isMk2)
             radiusA = 0.04 * s, radiusB = 0.02 * s, sides = 6, axis = "z", mirror = mirror,
         })
 
-    elseif kind == "jumpDrive" then
-        -- Prominent capital dorsal folding-space ring & core assembly
+    elseif kind == "projector" then
+        -- A dorsal field ring round its core
         hull:addBeveledBox({ px, py, pz }, { 0.34 * s, 0.20 * s, 0.62 * s }, 0.06 * s, { ao = 0.88 })
         trim:addTorus({ px, py + 0.26 * s, pz }, 0.36 * s, 0.07 * s, {
             ringSegs = 12, tubeSegs = 6, axis = "z", ao = 0.76,
@@ -155,56 +112,7 @@ local function emitModule(hull, glow, trim, kind, px, py, pz, s, mirror, isMk2)
             ao = 0.66, mirror = mirror,
         })
         glow:addBox({ px, py + 0.20 * s, pz - 0.08 * s }, { 0.14 * s, 0.04 * s, 0.10 * s }, { mirror = mirror })
-
-    else -- "computer" / avionics core
-        hull:addBeveledBox({ px, py, pz }, { 0.18 * s, 0.14 * s, 0.36 * s }, 0.04 * s, { ao = 0.90, mirror = mirror })
-        -- Cooling ridge vanes on dark trim
-        for _, oz in ipairs({ -0.18 * s, 0, 0.18 * s }) do
-            trim:addBox({ px, py + 0.15 * s, pz + oz }, { 0.15 * s, 0.045 * s, 0.04 * s }, { ao = 0.72, mirror = mirror })
-        end
-        glow:addBox({ px, py + 0.15 * s, pz - 0.32 * s }, { 0.10 * s, 0.04 * s, 0.04 * s }, { mirror = mirror })
     end
-end
-
-local MODULE_TEX = {
-    cargoPod  = "02_tan",
-    armour    = "01",
-    shield    = "02_gray",
-    thruster  = "02_gray",
-    sensor    = "02_gray",
-    jumpDrive = "02_gray",
-    repair    = "02_tan",
-    computer  = "02_gray",
-}
-
---- Build a standalone centered showcase model for one module kind (e.g. for
---- previews or floating module pods).
----@param kind string
----@param isMk2 boolean|nil
----@return MeshWithMaterial[]
-function ModuleModels.buildStandalone(kind, isMk2)
-    local hull = MeshBuilder.new()
-    local trim = MeshBuilder.new()
-    local glow = MeshBuilder.new()
-    local glowRGB = ({
-        cargoPod  = { 0.95, 0.72, 0.25 },
-        armour    = { 0.85, 0.62, 0.28 },
-        shield    = { 0.25, 0.78, 1.00 },
-        thruster  = { 0.35, 0.78, 1.00 },
-        sensor    = { 0.25, 0.96, 0.84 },
-        jumpDrive = { 0.55, 0.35, 1.00 },
-        repair    = { 0.32, 0.96, 0.45 },
-        computer  = { 0.40, 0.90, 0.65 },
-    })[kind] or { 0.4, 0.9, 1.0 }
-
-    emitModule(hull, glow, trim, kind, 0, 0, 0, 1.6, false, isMk2 == true)
-    local paint = isMk2 and { 0.92, 0.76, 0.28, 0.60 } or { glowRGB[1] * 0.7, glowRGB[2] * 0.7, glowRGB[3] * 0.7, 0.35 }
-    local texSet = MODULE_TEX[kind] or "02_gray"
-    return MeshBuilder.assemble({
-        { mesh = hull, material = MeshBuilder.metalMaterial(paint, { 0.20, 1.6, 0.4, 0.0 }, texSet) },
-        { mesh = trim, material = MeshBuilder.trimMaterial("03") },
-        { mesh = glow, material = MeshBuilder.emissiveMaterial(glowRGB[1], glowRGB[2], glowRGB[3]) },
-    })
 end
 
 --- Hardpoint bay offsets (in fractions of hull beam, height, length) for up to
@@ -221,7 +129,7 @@ local SLOT_BAYS = {
     { x =  0.00, y =  0.58, z = -0.02, mirror = false }, -- Slot 8: dorsal citadel spine
 }
 
---- Build `MeshWithMaterial[]` for every module currently fitted in `loadout`,
+--- Build `MeshWithMaterial[]` for the modules of `loadout` that show outside,
 --- sized and positioned against `dimensions` (`{ length, beam, height }`).
 ---@param loadout LoadoutComponent|nil
 ---@param dimensions { length?: number, beam?: number, height?: number }|nil { length, beam, height }
@@ -237,21 +145,26 @@ function ModuleModels.buildForLoadout(loadout, dimensions)
     ---@type table<string, { builder: MeshBuilder, rgb: number[] }>
     local glowByKey = {}
     local anyModule = false
-    local hasMk2 = false
+    local hasAnointed = false
 
     local slots = loadout:getModuleSlots() or 0
     for slot = 1, slots do
         local def = loadout:getModule(slot)
-        if def then
+        local kind, anointed = ModuleModels.classify(def)
+        if kind then
             anyModule = true
-            local kind, isMk2, rgb = ModuleModels.classify(def)
-            if isMk2 then hasMk2 = true end
+            local rgb = LOOKS[kind]
+            hasAnointed = hasAnointed or anointed
             local bay = SLOT_BAYS[((slot - 1) % #SLOT_BAYS) + 1]
-            -- Jump drives and sensors prefer centerline dorsal mounting
+            -- Projectors and sensors go along the spine, drone racks under the keel
             ---@type number, number, number, boolean
             local px, py, pz, mirror
-            if kind == "jumpDrive" then
-                px, py, pz, mirror = 0, H * 0.56, L * 0.20, false
+            local size = podScale
+            if kind == "projector" then
+                px, py, pz, mirror = 0, H * 0.42, L * (0.08 + 0.12 * (slot % 3)), false
+                size = podScale * 0.7
+            elseif kind == "rack" then
+                px, py, pz, mirror = 0, H * -0.44, L * (-0.2 + 0.2 * (slot % 3)), false
             elseif kind == "sensor" and bay.mirror then
                 px, py, pz, mirror = 0, H * (0.50 + 0.04 * (slot % 3)), L * (-0.12 + 0.14 * (slot % 3)), false
             elseif kind == "thruster" then
@@ -266,13 +179,13 @@ function ModuleModels.buildForLoadout(loadout, dimensions)
                 glowEntry = { builder = MeshBuilder.new(), rgb = rgb }
                 glowByKey[colorKey] = glowEntry
             end
-            emitModule(hull, glowEntry.builder, trim, kind, px, py, pz, podScale, mirror, isMk2)
+            emitModule(hull, glowEntry.builder, trim, kind, px, py, pz, size, mirror)
         end
     end
 
     if not anyModule then return {} end
 
-    local paint = hasMk2
+    local paint = hasAnointed
         and { 0.88, 0.74, 0.30, 0.48 }
         or { 0.45, 0.62, 0.78, 0.32 }
     local entries = {

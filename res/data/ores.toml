@@ -25,7 +25,7 @@
 common = ["Desoxene", "Bauxite", "Chondrite", "Siderite", "Wolframite", "Gallowstone", "Duskiron", "Miasmite", "Water", "Hydrogen", "Helium", "Nitrogen"]
 uncommon = ["Pyrite", "Phenokite", "Oxygen", "Stillwater", "Umbrite", "Saintglass", "Ossuine", "Abyssal Wax", "Censer Resin", "Sapstone", "Cinderspar", "Mournsilver", "Blackwater", "Weepvine"]
 rare = ["Moralite", "Cobaltite", "Cryonite", "Helium-3", "Titanite", "Marrowgold", "Ichorite", "Nightglass", "Metallic Hydrogen"]
-exotic = ["Iridite", "Degenerate Matter", "Neodymite", "Diamond", "Resonant Quartz", "Lumen Spore", "Xeno Relics", "Rhenite", "Tenebrite", "Palefire", "Hollow Amber"]
+exotic = ["Iridite", "Graveweight", "Neodymite", "Diamond", "Singing Quartz", "Lumen Spore", "Walled Relics", "Rhenite", "Tenebrite", "Palefire", "Hollow Amber"]
 
 [cut_time]
 common = 1
@@ -37,7 +37,7 @@ exotic = 4.5
 Moralite = { min_hostility = 3 }
 Iridite = { min_hostility = 3 }
 Cobaltite = { min_hostility = 3 }
-"Degenerate Matter" = { min_hostility = 4 }
+"Graveweight" = { min_hostility = 4 }
 Rhenite = { min_hostility = 3 }
 Tenebrite = { min_hostility = 4 }
 
@@ -52,7 +52,7 @@ ores = [
     { item = "Moralite", weight = 0.5 },
     { item = "Cobaltite", weight = 0.5 },
     { item = "Iridite", weight = 0.3 },
-    { item = "Degenerate Matter", weight = 0.25 },
+    { item = "Graveweight", weight = 0.25 },
     { item = "Wolframite", weight = 2 },
     { item = "Gallowstone", weight = 2.0 },
     { item = "Duskiron", weight = 1.5 },
@@ -112,7 +112,7 @@ ores = [
     { item = "Cobaltite", weight = 0.08 },
     { item = "Iridite", weight = 0.06 },
     { item = "Moralite", weight = 0.05 },
-    { item = "Degenerate Matter", weight = 0.03 },
+    { item = "Graveweight", weight = 0.03 },
     { item = "Wolframite", weight = 0.14 },
     { item = "Duskiron", weight = 0.12 },
     { item = "Ossuine", weight = 0.06 },
@@ -222,7 +222,7 @@ ores = [
 ores = [
     { item = "Helium-3", weight = 0.5 },
     { item = "Hydrogen", weight = 0.3 },
-    { item = "Degenerate Matter", weight = 0.2 },
+    { item = "Graveweight", weight = 0.2 },
     { item = "Metallic Hydrogen", weight = 0.25 },
     { item = "Palefire", weight = 0.25 },
 ]
@@ -275,7 +275,7 @@ ores = [
 
 [composition.planet_Shattered]
 ores = [
-    { item = "Degenerate Matter", weight = 0.4 },
+    { item = "Graveweight", weight = 0.4 },
     { item = "Iridite", weight = 0.35 },
     { item = "Neodymite", weight = 0.25 },
     { item = "Ossuine", weight = 0.3 },
@@ -285,7 +285,7 @@ ores = [
 
 [composition.planet_Crystal]
 ores = [
-    { item = "Resonant Quartz", weight = 0.75 },
+    { item = "Singing Quartz", weight = 0.75 },
     { item = "Phenokite", weight = 0.25 },
 ]
 
@@ -301,9 +301,9 @@ ores = [
 
 [composition.planet_Ecumenopolis]
 ores = [
-    { item = "Xeno Relics", weight = 0.25 },
+    { item = "Walled Relics", weight = 0.25 },
     { item = "Iridite", weight = 0.25 },
-    { item = "Neutron Flux", weight = 0.1 },
+    { item = "Deadlight", weight = 0.1 },
     { item = "Lumen Spore", weight = 0.2 },
-    { item = "Higgs Condensate", weight = 0.2 },
+    { item = "Burdenwater", weight = 0.2 },
 ]

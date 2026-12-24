@@ -33,6 +33,7 @@ end
 
 return Harvest.spec({
     key = "gleaners",
+    rate = "gasRate",
     build = {
         label = "Gleaner", maxHealth = 280, maxShield = 60, shieldRegen = 3, scale = 0.008, gunship = false,
         sizeClass = "small", archetype = "gleaner", maxSpeed = 1.2, accel = 0.6, turnRate = 2.4,

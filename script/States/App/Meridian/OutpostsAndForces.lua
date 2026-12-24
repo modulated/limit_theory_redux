@@ -828,7 +828,7 @@ function Meridian:onNpcDestroyed(record)
         local gear = require("Modules.NPC.FactionRanks").rollDrop(record.faction, record.toughness or 0, self.lootRng)
         if gear then contents[#contents + 1] = gear end
     end
-    -- A bounty target's prizes: Mk II fittings
+    -- A bounty target's prizes: anointed fittings
     if record.bountyTier then
         for _, prize in ipairs(BountyBoard.rollPrizes(record.bountyTier, self.lootRng)) do
             contents[#contents + 1] = prize

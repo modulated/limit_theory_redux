@@ -34,9 +34,9 @@ local SCAN_INTERVAL = 0.5
 local HARVEST_POOL_BY_TIER = {
     [0] = { "Hull Scrap", "Nitrogen", "Helium" },
     [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
-    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Encrypted Field Array" },
-    [3] = { "Salvaged Electronics", "Encrypted Field Array", "Proton Condensate", "Xenon Gas", "Radioactive Isotopes" },
-    [4] = { "Salvaged Electronics", "Proton Condensate", "Xenon Gas", "Fullerene Vapor", "Higgs Condensate" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Sealed Cipher" },
+    [3] = { "Salvaged Electronics", "Sealed Cipher", "Caged Lightning", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Caged Lightning", "Xenon Gas", "Veilsoot", "Burdenwater" },
 }
 
 ---@param ctx NpcSystem

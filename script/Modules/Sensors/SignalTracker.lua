@@ -889,7 +889,7 @@ function SignalTracker:pulse(game)
     if heardAny then
         local Items = require("Shared.Registries.Items")
         local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
-        local probeDef = Items:getByName("Aether Survey Probe")
+        local probeDef = Items:getByName("Lantern Probe")
         local probeId = probeDef and probeDef.id or nil
         local hold = probeId and PlayerCargo:get() or nil
         if probeId and hold and hold:count(probeId) >= 1 and hold:remove(probeId, 1) > 0 then
@@ -933,7 +933,7 @@ function SignalTracker:pulse(game)
             if self:alert(game, record, here) then heard = heard + 1 end
         end
     end
-    local prefix = usedProbe and "Aether Survey Probe deployed: " or "Pulse: "
+    local prefix = usedProbe and "Lantern Probe deployed: " or "Pulse: "
     local msg = string.format("%s%d signal%s narrowed", prefix, narrowed, narrowed == 1 and "" or "s")
     if triangulated > 0 then msg = msg .. string.format(", %d triangulated", triangulated) end
     if narrowed > 0 and triangulated == 0 then msg = msg .. " (move and pulse again to triangulate)" end

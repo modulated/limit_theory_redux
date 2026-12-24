@@ -560,5 +560,49 @@ do
     check(shown["Armor"] == "60%" and shown["Armor, Shield Down"] == "71%", "the refit screen shows what it stops")
 end
 
+print("17. Modules for one tool, and for going unnoticed")
+do
+    local ship = flying("Griffin")
+    ---@param name string
+    ---@return table<string, number>
+    local function with(name)
+        local def = assert(Fittings:getByName(name), name)
+        return ShipFittingSystem:computeStats(ship, { def })
+    end
+    local bare = ShipFittingSystem:computeStats(ship, {})
+    local rig = with("Delver's Rig")
+    check(near(rig.rockRate, 1.45) and rig.miningRate == 1 and rig.gasRate == nil, "a Delver's Rig is quick on rock alone")
+    local bellows = with("Great Bellows")
+    check(near(bellows.gasRate, 1.35) and near(bellows.starRate, 1.35) and bellows.rockRate == nil, "Great Bellows on gas and starlight")
+    check(near(with("Ragpicker's Rig").salvageRate, 1.3), "a Ragpicker's Rig on salvage")
+    local before, after = FitPreview.figures(bare, {}, 0), FitPreview.figures(with("Nocturne Veil"), {}, 0)
+    local gains, costs = FitPreview.changes(before, after, 9)
+    ---@param rows FitRow[]
+    ---@param label string
+    ---@return boolean
+    local function has(rows, label)
+        for _, row in ipairs(rows) do if row.label == label then return true end end
+        return false
+    end
+    check(has(gains, "Noticed From") and not has(costs, "Noticed From"), "to be noticed from less far is a gain")
+    local lit = FitPreview.figures(with("Watchfire Beacon"), {}, 0)
+    local _, price = FitPreview.changes(before, lit, 9)
+    check(has(price, "Noticed From"), "and from farther a cost")
+end
+
+print("18. Only what has to be outside shows on the hull")
+do
+    local ModuleModels = require("Shared.Gen.Models.ModuleModels")
+    for name, look in pairs({ ["Lodestar Scanner"] = "sensor", ["Emberwake Burner"] = "thruster", ["Mending Litany"] = "repair",
+        ["Barred Threshold"] = "projector", ["Pickers"] = "rack" }) do
+        local kind = ModuleModels.classify(Fittings:getByName(name))
+        check(kind == look, name .. " shows a " .. look)
+    end
+    for _, name in ipairs({ "Aegis Cell", "Gravewrought Plating", "Pulse Drive", "Vault Pod", "Runed Core", "Starfold Drive",
+        "Last Light", "Aegis Citadel Core" }) do
+        check(ModuleModels.classify(Fittings:getByName(name)) == nil, name .. " is all inside")
+    end
+end
+
 print(string.format("\ntest-hull-traits: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

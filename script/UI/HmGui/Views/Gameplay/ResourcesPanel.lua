@@ -1,8 +1,8 @@
 -- Bottom right of the flight HUD, under the line along its foot: the
 -- credits, how full the hold is, and the supplies aboard the ship burns by
--- itself (warp cells, shield cartridges, survey probes, jump cores).
+-- itself (Skimming Cells, Aegis Phials, Lantern Probes, jump cores).
 --
--- Warp cells always show, as a ship without them crawls at warp; the others
+-- Skimming Cells always show, as a ship without them crawls at warp; the others
 -- only while there are some. Where there is no room for all of it, the last
 -- of `SUPPLIES` give way first, then the hold.
 
@@ -34,9 +34,9 @@ local ResourcesPanel = {}
 
 ---@type ResourceSupply[]
 local SUPPLIES = {
-    { item = "Deuterium Slip-Cell", label = "Warp cells", always = true },
-    { item = "Aegis Flux Cartridge", label = "Shield cartridges", always = false },
-    { item = "Aether Survey Probe", label = "Probes", always = false },
+    { item = "Skimming Cell", label = "Skimming cells", always = true },
+    { item = "Aegis Phial", label = "Aegis phials", always = false },
+    { item = "Lantern Probe", label = "Lantern probes", always = false },
     { item = "Void Ember", label = "Void Embers", always = false },
 }
 

@@ -5,7 +5,7 @@
     2. PlayerFleet: commissioning, parking, switching active ships, stripping,
        decommissioning guards, and record/restore flows onto rebuilt entities.
     3. AbilitySystem: cooldown gating, timed effect expiry, and shield boost
-       standard vs Aegis Flux Cartridge overcharge consumption.
+       standard vs Aegis Phial overcharge consumption.
     4. WeaponSystem/Capacitor: drain, recharge clamping, insufficient-charge
        refusal, and fire-plan capacitor reservations.
 ----------------------------------------------------------------------------]]
@@ -414,16 +414,16 @@ do
         AbilitySystem:update(ship, (boosterFit.ability.cooldown or 20) + 1)
         check(shieldBoostRemaining() == 0, "AbilitySystem:update expires cooldown timer")
 
-        -- Overcharged shieldBoost with Aegis Flux Cartridge (+40% bonus)
-        local cartDef = Items:getByName("Aegis Flux Cartridge")
-        check(cartDef ~= nil, "Aegis Flux Cartridge exists in Items registry")
+        -- Overcharged shieldBoost with Aegis Phial (+40% bonus)
+        local cartDef = Items:getByName("Aegis Phial")
+        check(cartDef ~= nil, "Aegis Phial exists in Items registry")
         if cartDef then
             local hold = assert(PlayerCargo:get())
             hold:add(cartDef.id, 2)
             defComp:setCurrentShield(100)
             local overOk = AbilitySystem:trigger(ship, "shieldBoost", game)
             check(overOk, "overcharged shieldBoost fires with cartridge in hold")
-            check(hold:count(cartDef.id) == 1, "shieldBoost consumes exactly 1 Aegis Flux Cartridge")
+            check(hold:count(cartDef.id) == 1, "shieldBoost consumes exactly 1 Aegis Phial")
             local expectedOver = math.min(1000, 100 + 1000 * (boosterFit.ability.magnitude or 0.5) * 1.40)
             check(approx(defComp:getCurrentShield(), expectedOver, 0.5),
                 string.format("cartridge grants +40%% shield restoration (%.1f vs %.1f)",
@@ -512,8 +512,8 @@ do
     local ActionBar = require("Modules.Constructs.Managers.ActionBar")
     local booster = assert(Fittings:getByName("Last Light"))
     local passive = assert(Fittings:getByName("Aegis Cell"))
-    local pulse = assert(Fittings:getByName("Interdiction Pulse Generator"))
-    local foundry = assert(Fittings:getByName("Orbital Foundry Core"))
+    local pulse = assert(Fittings:getByName("Barred Threshold"))
+    local foundry = assert(Fittings:getByName("Crucible Core"))
     local loadout = ConstructComponents.Loadout(2, 1, 1)
     loadout:setModule(1, passive)
     loadout:setModule(2, booster)

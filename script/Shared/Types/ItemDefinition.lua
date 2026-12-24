@@ -11,6 +11,7 @@
 
 ---@class (exact) ItemDefinitionConstructor
 ---@field prize? boolean won only: no station keeps, imports or asks for it
+---@field found? boolean found only: stations buy it, but never open with any or have it shipped in
 ---@field id integer
 ---@field name string
 ---@field mass number
@@ -30,6 +31,7 @@ local itemDefClass = Class("ItemDefinition")
 ---@field startEquilibriumPrice number|nil
 ---@field description string|nil
 ---@field prize boolean|nil
+---@field found boolean|nil
 ---@field new? fun(args: ItemDefinitionConstructor): ItemDefinition|nil
 ---@overload fun(args: ItemDefinitionConstructor): ItemDefinition
 local ItemDefinition = itemDefClass
@@ -52,6 +54,7 @@ function ItemDefinition.new(args)
     self.startEquilibriumPrice = args.startEquilibriumPrice or nil
     self.description = args.description or nil
     self.prize = args.prize
+    self.found = args.found
     return self
 end
 

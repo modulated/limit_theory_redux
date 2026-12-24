@@ -83,7 +83,7 @@ for _, f in ipairs(Fields.of(file, "modules.toml"):subList("module", "module", F
         def.rank = f:int("rank", 1)
         if def.rank > 4 then f:fail("`rank` is 1 to 4") end
     end
-    -- A Mk II pattern: the player's hub reverse-engineers it from the named
+    -- An anointed pattern: the player's hub reverse-engineers it from the named
     -- fitting and then builds it (SovereignResearch; no recipe makes it)
     def.pattern = f:optStr("pattern")
     -- Won, sold by a fence, awarded or researched: kept off the markets and the haulers

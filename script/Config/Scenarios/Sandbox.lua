@@ -14,7 +14,7 @@ return {
     start = {
         credits = 500,
         hull = "Imp",
-        weapons = { "Starbolt Turret", "Mining Laser Mk I" },
+        weapons = { "Starbolt Turret", "Mining Laser" },
         modules = {},
         -- Config.game.hostility.levels[0]: Peaceful
         homeLevel = 0,

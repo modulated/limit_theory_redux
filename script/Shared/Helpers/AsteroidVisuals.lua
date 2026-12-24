@@ -41,7 +41,7 @@ local ORE_PALETTES = {
     Moralite            = { r = 0.98, g = 0.70, b = 1.12, rough = 0.78 }, -- muted plum-violet thorium
     Iridite             = { r = 0.86, g = 1.04, b = 1.24, rough = 0.66 }, -- gleaming silver-blue metal
     Cobaltite           = { r = 0.56, g = 0.76, b = 1.18, rough = 0.76 }, -- deep cobalt-indigo slate
-    ["Degenerate Matter"] = { r = 0.76, g = 0.48, b = 1.26, rough = 0.60 }, -- exotic obsidian-violet
+    ["Graveweight"] = { r = 0.76, g = 0.48, b = 1.26, rough = 0.60 }, -- exotic obsidian-violet
     Wolframite          = { r = 0.62, g = 0.58, b = 0.56, rough = 0.70 }, -- heavy brown-black metal
     Gallowstone         = { r = 0.78, g = 0.78, b = 0.76, rough = 0.97 }, -- flat grey rock
     Duskiron            = { r = 0.46, g = 0.48, b = 0.58, rough = 0.74 }, -- dark blue-black iron

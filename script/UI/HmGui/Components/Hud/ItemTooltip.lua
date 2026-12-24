@@ -250,6 +250,7 @@ local ABIL_MAX_LINES           = 3
 
 ---@class (exact) ItemTooltipLayout
 ---@field name string
+---@field nameMore string|nil the rest of a name too long for one line
 ---@field tag string
 ---@field tagW number
 ---@field tagH number
@@ -295,7 +296,8 @@ local function layout(data, style, s, innerW, headW)
     L.tag = "T" .. tostring(style.tier or 1)
     L.tagW = TAG_SLANT + TooltipFrame.textWidth(tagFont, L.tag) + 2 * TAG_PAD_X
     L.tagH = TooltipFrame.lineHeight(tagFont) + 2 * TAG_PAD_Y
-    L.name = E.truncate(tostring(data.name or ""), nameFont, math.max(0, headW - L.tagW))
+    local nameLines = wrapText(tostring(data.name or ""), nameFont, math.max(0, headW - L.tagW), 2)
+    L.name, L.nameMore = nameLines[1] or "", nameLines[2]
     -- Group and optional slot/class badge (omitted for plain commodities)
     local hasBadge = data.badge and data.badge ~= ""
     local badgeW = hasBadge and TooltipFrame.textWidth(valueFont, data.badge) or 0
@@ -343,7 +345,7 @@ local function layout(data, style, s, innerW, headW)
 
     -- Height, as the containers below add it up (padding, spacing, lines)
     local small, value = TooltipFrame.lineHeight(smallFont), TooltipFrame.lineHeight(valueFont)
-    local rows = TooltipFrame.lineHeight(nameFont)
+    local rows = TooltipFrame.lineHeight(nameFont) * (L.nameMore and 2 or 1)
         + 3 + math.max(small, value)
     ---@type number
     local h = 8 + math.max(ICON, rows) + 8       -- header
@@ -434,11 +436,15 @@ local function header(target, L, style, cardW, headW, s, count)
     Gui:setFixedWidth(headW)
     Gui:setSpacing(3)
 
-    -- Row 1: Item Name
+    -- Row 1: Item Name, on two lines when it is long
     Gui:beginStackContainer()
     Gui:setFixedWidth(headW)
     Gui:setClipping(true)
-    Gui:text(L.name, nameFont, style.color)
+    if L.nameMore then
+        textLines({ L.name, L.nameMore }, nameFont, style.color)
+    else
+        Gui:text(L.name, nameFont, style.color)
+    end
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:endContainer()
 
@@ -566,7 +572,7 @@ function ItemTooltip.card(target, opts)
         local smallFont = TooltipFrame.font(SMALL_SIZE, SMALL_WEIGHT, s)
         local line = math.max(TooltipFrame.lineHeight(smallFont),
             TooltipFrame.lineHeight(TooltipFrame.font(SMALL_SIZE, VALUE_WEIGHT, s)))
-        local nameH = TooltipFrame.lineHeight(TooltipFrame.font(NAME_SIZE, NAME_WEIGHT, s))
+        local nameH = TooltipFrame.lineHeight(TooltipFrame.font(NAME_SIZE, NAME_WEIGHT, s)) * (L.nameMore and 2 or 1)
         local room = opts.height - 16 - math.max(ICON, nameH + 3 + line) - 2 * CARD_PAD - BAND_H - 2
         if L.ability then room = room - (#L.ability * line + 13) end
         if opts.note then room = room - (line + 3) end

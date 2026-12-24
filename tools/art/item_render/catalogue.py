@@ -1,7 +1,6 @@
 """Which model each item is, and with what: read from res/data/items.toml and
 modules.toml. Named items first; equipment by what it does (its weapon or tool,
 its main stat, its ability), coloured by its gear line; the rest by group."""
-import re
 import tomllib
 import zlib
 import models as M
@@ -36,12 +35,12 @@ ORE = {
     'Neodymite': ((0.05, 0.045, 0.05), (0.55, 0.45, 0.6), 'prism', 0.5, None),
 }
 CONTAINED = {
-    'Proton Condensate': dict(core=(2.4, 0.6, 0.3)),
-    'Neutron Flux': dict(core=(0.5, 1.2, 2.6)),
-    'Degenerate Matter': dict(core=(1.2, 0.4, 2.4), dark=True),
+    'Caged Lightning': dict(core=(2.4, 0.6, 0.3)),
+    'Deadlight': dict(core=(0.5, 1.2, 2.6)),
+    'Graveweight': dict(core=(1.2, 0.4, 2.4), dark=True),
     'Xenon Gas': dict(core=(0.5, 0.9, 2.6), swirl=3.0),
-    'Fullerene Vapor': dict(core=(2.2, 1.3, 0.3), swirl=3.0),
-    'Higgs Condensate': dict(core=(1.8, 1.8, 2.2)),
+    'Veilsoot': dict(core=(2.2, 1.3, 0.3), swirl=3.0),
+    'Burdenwater': dict(core=(1.8, 1.8, 2.2)),
     'Metallic Hydrogen': dict(core=(1.0, 1.4, 1.9), dark=True),
     'Starmarrow': dict(core=(2.8, 0.8, 0.35), dark=True),
     'Glowing Aether': dict(core=(0.6, 2.4, 1.7), swirl=3.0),
@@ -68,13 +67,13 @@ METALS = {
 
 NAMED = {
     'Credit': ('coin', {}),
-    'Volatile Circuit': ('board', {}),
-    'Encrypted Field Array': ('cased_lattice', {}),
-    'Quantum Entangler': ('entangler', {}),
-    'Encrypted Flight Record': ('blackbox', {}),
-    'Overcharged Core Fragment': ('fragment', {}),
+    'Ghost Circuit': ('board', {}),
+    'Sealed Cipher': ('cased_lattice', {}),
+    'Lesser Familiar': ('entangler', {}),
+    'Last Log': ('blackbox', {}),
+    'Unquenched Core': ('fragment', {}),
     'Diamond': ('gem', {}),
-    'Resonant Quartz': ('cluster', dict(tint=(1.05, 0.6, 0.85))),
+    'Singing Quartz': ('cluster', dict(tint=(1.05, 0.6, 0.85))),
     'Cryonite': ('cluster', dict(tint=(0.55, 0.85, 1.1), base=(0.2, 0.25, 0.3))),
     'Lumen Spore': ('spore', {}),
     'Stillwater': ('cluster', dict(tint=(0.35, 0.62, 1.0), base=(0.1, 0.14, 0.2), n=3)),
@@ -113,8 +112,8 @@ NAMED = {
     'Lithium': ('ingots', dict(col=(0.75, 0.76, 0.74), rough=0.45, shape='block', grain=0.3)),
     'Boron': ('chunks', dict(col=(0.22, 0.2, 0.18), metal_=0.6, rough=0.25)),
     'Hydrocarbons': ('barrel', dict(col=(0.08, 0.08, 0.09), band=(0.85, 0.6, 0.1))),
-    'Fullerene Nanoweave': ('roll', {}),
-    'Quantum Core Lattice': ('lattice', {}),
+    'Shroudweave': ('roll', {}),
+    'Cathedral Lattice': ('lattice', {}),
     'Hydrogen': ('tank', dict(band=(0.05, 0.25, 0.75))),
     'Helium': ('tank', dict(band=(0.75, 0.55, 0.1))),
     'Nitrogen': ('tank', dict(band=(0.12, 0.12, 0.13), body=(0.4, 0.42, 0.45))),
@@ -131,7 +130,7 @@ NAMED = {
     'Plasma Injector': ('thruster', dict(flame=(1.4, 0.5, 2.6))),
     'Guidance Chip': ('board', dict(pcb=(0.04, 0.2, 0.08), die=(0.4, 2.2, 0.8))),
     'Reinforced Bulkhead': ('plates', dict(hexes=False, n=2)),
-    'Exotic Stabilizer': ('reactor', dict(core=(1.6, 0.4, 2.4))),
+    'Binding Gimbal': ('reactor', dict(core=(1.6, 0.4, 2.4))),
     'Structural Hull Frame': ('truss', {}),
     'Sublight Thruster Assembly': ('thruster', dict(nozzles=3)),
     'Fusion Reactor Core': ('reactor', {}),
@@ -146,17 +145,17 @@ NAMED = {
     'Hull Scrap': ('scrap', {}),
     'Salvaged Electronics': ('board', dict(pcb=(0.06, 0.18, 0.08), die=(0.6, 0.6, 0.3), broken=True)),
     'Sealed Cargo': ('crate', dict(col=(0.12, 0.3, 0.55), stripe=(0.9, 0.9, 0.9), light=(0.4, 1.8, 0.6))),
-    'Combat Stims': ('vials', {}),
-    'Unlicensed Arms': ('crate', dict(col=(0.12, 0.13, 0.12), stripe=(0.7, 0.1, 0.08), size=(0.75, 0.25, 0.35))),
-    'Xeno Relics': ('shard', {}),
+    'Wakesalt': ('vials', {}),
+    'Unsworn Arms': ('crate', dict(col=(0.12, 0.13, 0.12), stripe=(0.7, 0.1, 0.08), size=(0.75, 0.25, 0.35))),
+    'Walled Relics': ('shard', {}),
     'Starbase Fabricator': ('station', {}),
     'Refinery Outpost Kit': ('kit', dict(tower='refinery')),
     'Manufacturing Outpost Kit': ('kit', dict(col=(0.2, 0.45, 0.6), tower='factory', lamp=(0.4, 1.4, 2.4))),
     'Hideout Anchor Kit': ('kit', dict(col=(0.24, 0.25, 0.27), tower='factory', lamp=(2.6, 1.5, 0.3))),
-    'Assault Drone': ('drone', {}),
-    'Aether Survey Probe': ('drone', {}),
-    'Deuterium Slip-Cell': ('cell', dict(core=(0.5, 0.9, 2.4), slim=0.8)),
-    'Aegis Flux Cartridge': ('cell', dict(core=(0.4, 1.9, 2.2), caps=(0.25, 0.26, 0.24), sleeve=(0.75, 0.95, 1.0))),
+    'Warhound Drone': ('drone', {}),
+    'Lantern Probe': ('drone', {}),
+    'Skimming Cell': ('cell', dict(core=(0.5, 0.9, 2.4), slim=0.8)),
+    'Aegis Phial': ('cell', dict(core=(0.4, 1.9, 2.2), caps=(0.25, 0.26, 0.24), sleeve=(0.75, 0.95, 1.0))),
     'Planetary Lance': ('lance', dict(scale=1.0)),
     # equipment with no fitting of its own (station and turret gear)
     'Ember Battery': ('turret', dict(barrels=4, length=0.5, bore=0.05, beam=(0.4, 1.6, 2.6), heavy=True)),
@@ -253,16 +252,12 @@ GUN_LOOKS = {
 # Modules (and weapons) whose look is their own, not their stats'
 MODULE_LOOKS = {
     'Runed Core': ('runed', {}),
-    'Runed Core Mk II': ('runed', dict(caps=M.GOLD)),
     "Oracle's Eye": ('eye', {}),
-    "Oracle's Eye Mk II": ('eye', dict(mk2=True)),
     "Huntmaster's Eye": ('eye', dict(iris=(2.4, 1.1, 0.3), slit=True)),
-    "Huntmaster's Eye Mk II": ('eye', dict(iris=(2.4, 1.1, 0.3), slit=True, mk2=True)),
     'Quickening Spindle': ('spindle', {}),
     'Riftwing Impeller': ('impeller', {}),
     'Wingbeat Thruster': ('winged', {}),
-    'Wingbeat Thruster Mk II': ('winged', dict(mk2=True)),
-    'Sovereign Command Core': ('reactor', dict(core=(2.4, 1.9, 0.8), ring=False)),
+    'The Empty Chair': ('reactor', dict(core=(2.4, 1.9, 0.8), ring=False)),
     'Giant\'s Grip': ('grip', {}),
     'Kingsbane Torpedo': ('torpedo', dict(nose=(0.75, 0.55, 0.2), crown=True)),
     'Anathema Torpedo': ('torpedo', {}),
@@ -314,16 +309,76 @@ MODULE_LOOKS = {
 }
 
 
+# The older gear, renamed for the setting: each its own object
+NAMED.update({
+    'Lesser Familiar': ('lesser_familiar', {}),
+    'Cipher Board': ('board', dict(pcb=(0.3, 0.2, 0.06), die=(0.9, 0.85, 0.7), chip=(0.5, 0.4, 0.22))),
+    'Wakesalt': ('cluster', dict(tint=(1.05, 1.05, 1.0), base=(0.5, 0.5, 0.48), n=12)),
+    'Binding Gimbal': ('gimbal', {}),
+    'Cathedral Lattice': ('spires', {}),
+    'Lantern Probe': ('probe', {}),
+    'Aegis Phial': ('vials', dict(liquid=(0.3, 1.3, 1.8))),
+    'Shield Emitter Matrix': ('halo', {}),
+    'Capital Drive Core': ('drive', dict(core=(2.0, 1.7, 1.2), accent=M.OLD_BRASS, spokes=9)),
+})
+MODULE_LOOKS.update({
+    'Mending Litany': ('idol', dict(robe=(0.34, 0.42, 0.36))),
+    'Deep Shadow Hold': ('crate', dict(col=(0.03, 0.03, 0.045), stripe=(0.3, 0.2, 0.5), size=(0.7, 0.5, 0.45), light=(1.2, 0.4, 2.2))),
+    'Veinreader': ('augur', {}),
+    "Gleaner's Manifold": ('sheaf', {}),
+    'Catacomb Racks': ('racks', {}),
+    'Flinching Plate': ('sheets', dict(col=(0.4, 0.42, 0.46), edge=(0.75, 0.55, 0.25), rough=0.25, n=7)),
+    "Relighter's Relay": ('candelabra', {}),
+    'Patient Ward': ('buckler', {}),
+    'Kennel Link': ('collar', {}),
+    "Zealot's Coupler": ('coil', dict(wire=(0.85, 0.16, 0.08), flange=M.OLD_BRASS)),
+    'Steeple Glass': ('telescope', dict(short=True)),
+    "Dancer's Gyre": ('top', {}),
+    'Skimstone Engine': ('skimstone', {}),
+    'Bird-Bone Frame': ('ribs', {}),
+    'Cloister Field': ('cloister', {}),
+    "Martyr's Bulkheads": ('plates', dict(col=(0.6, 0.57, 0.5), accent=(0.5, 0.03, 0.03), hexes=False, n=3)),
+    'Faithless Plating': ('cracked', {}),
+    "Overseer's Lash": ('lash', {}),
+    "Cartographer's Vigil": ('gimbal', dict(core=M.FIRE, moons=3)),
+    'Confessional Hold': ('crate', dict(col=(0.16, 0.09, 0.05), stripe=(0.6, 0.45, 0.2), size=(0.45, 0.6, 0.4), light=(2.2, 1.6, 0.8))),
+    'Tithe Frame': ('truss', dict(col=(0.75, 0.55, 0.25), accent=(0.2, 0.2, 0.22))),
+    'Maelstrom Anchor': ('anchor', {}),
+    'Mirage Shroud': ('idol', dict(robe=(0.55, 0.55, 0.6), veil=True)),
+    'Aether Sightline': ('telescope', {}),
+    'Fury Conduit': ('containment', dict(core=(2.6, 0.5, 0.15), swirl=9.0)),
+    'Aegis Bastion': ('shield', dict(line='sovereign', mk2=True, projector=True)),
+    'Aegis Citadel Core': ('keep_tower', {}),
+    'Colossus Grip': ('colossus', {}),
+    "Delver's Rig": ('drill', {}),
+    'Great Bellows': ('bellows', {}),
+    "Ragpicker's Rig": ('hook', {}),
+    'Millstone Array': ('millstone', {}),
+    "Almoner's Drones": ('drone', dict(col=(0.62, 0.6, 0.54), eye=(0.5, 2.2, 1.0))),
+    'Watchfire Beacon': ('brazier', {}),
+    'Barred Threshold': ('shut_door', {}),
+    'Nocturne Veil': ('idol', dict(robe=(0.035, 0.035, 0.05), veil=True)),
+    'Siegewright Core': ('hammer', {}),
+    'Frenzy Core': ('reactor', dict(core=(2.6, 0.35, 0.1), cage=(0.25, 0.2, 0.18))),
+    'The Empty Chair': ('chair', {}),
+    'Far Crossing Core': ('ferry', {}),
+    'Crucible Core': ('crucible', {}),
+})
+
+ANOINTED = ', Anointed'
+
+
 def equipment(name, mod):
-    if name in MODULE_LOOKS:
-        return MODULE_LOOKS[name]
+    plain = name.removesuffix(ANOINTED)
+    if plain in MODULE_LOOKS:
+        return MODULE_LOOKS[plain]
     model, args = equipment_model(name, mod)
     return model, dict(args, **GUN_LOOKS.get(name, {}))
 
 
 def equipment_model(name, mod):
     line = line_of(name, mod)
-    mk2 = bool(re.search(r'Mk II\b', name)) or bool(mod.get('prize'))
+    mk2 = name.endswith(ANOINTED) or bool(mod.get('prize'))
     base = dict(line=line, mk2=mk2)
     if mod['slot'] == 'weapon':
         tool = mod.get('tool')
@@ -415,7 +470,8 @@ def equipment_model(name, mod):
 
 
 def seed_of(name):
-    return zlib.crc32(name.encode()) & 0xffff
+    """The anointed pattern of a thing is that same thing, coated."""
+    return zlib.crc32(name.removesuffix(ANOINTED).encode()) & 0xffff
 
 
 def assign(item, mod):

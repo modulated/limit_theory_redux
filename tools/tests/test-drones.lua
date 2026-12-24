@@ -334,7 +334,7 @@ npcs:remove(raider)
 npcs:remove(thing)
 
 print("6. Repair drones")
-local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
+local MENDERS = module("repairDrone", "Almoner's Drones")
 health:setCurrentHealth(500)
 use("repairDrone", MENDERS)
 Drones.update(game, 0.1)
@@ -381,13 +381,15 @@ Drones.recall(game)
 print("8. Pickers")
 local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
 local h = c.harvest
+---@class (exact) DroneMockRock : SpawnedAsteroidEntry
+---@field __index? DroneMockRock
+local DroneMockRockMT = {}
+DroneMockRockMT.__index = DroneMockRockMT
 ---@param x number
 ---@return SpawnedAsteroidEntry
 local function rockAt(x)
     local entity = env.makeMockShip({ name = "Rock", pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
-    ---@type table<string, Entity|Position|number|table<string, number>>
-    local entry = { entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }
-    return entry --[[@as SpawnedAsteroidEntry]]
+    return setmetatable({ entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }, DroneMockRockMT)
 end
 local nearRock, farRock = rockAt(1), rockAt(2)
 ---@type SpawnedAsteroidEntry[]
@@ -445,7 +447,13 @@ pass(60)
 check(Drones.out[1].laden == 0, "from afar they cut nothing")
 rawset(h, "reach", 1)
 toWork()
+local plainStat = loadout.getStat
+---@param stat string
+---@param fallback number
+rawset(loadout, "getStat", function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end)
 pass(1)
+check(Drones.out[1].fed == 2, "a rig that speeds up rock mining speeds up their work")
+rawset(loadout, "getStat", plainStat)
 check(lit == 2, "each cuts with a beam")
 pass(120)
 check(lit == 0 and Drones.out[1].laden == 1 and cut == 0, "by it they fill up, and nothing is aboard yet")
@@ -473,9 +481,12 @@ print("9. Gravediggers")
 local DIGGERS = rack("gravediggers", "Gravediggers", 2)
 fitted.rows = { { fitting = DIGGERS } }
 local graveShip = env.makeMockShip({ name = "Wreck", pos = { x = 1, y = 0, z = 0 }, health = 1, shield = 0 })
----@type table<string, Entity|number|NpcPoint>
-local grave = { entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }
-SalvageSites.shipWrecks = { grave --[[@as SalvageHulk]] }
+---@class (exact) DroneMockGrave : SalvageHulk
+---@field __index? DroneMockGrave
+local DroneMockGraveMT = {}
+DroneMockGraveMT.__index = DroneMockGraveMT
+local grave = setmetatable({ entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }, DroneMockGraveMT)
+SalvageSites.shipWrecks = { grave }
 SalvageSites.sites = {}
 ---@param dug SalvageHulk
 ---@param units integer
@@ -497,13 +508,15 @@ Drones.recall(game)
 print("10. Gleaners")
 local GLEANERS = rack("gleaners", "Gleaners", 2)
 fitted.rows = { { fitting = GLEANERS } }
+---@class (exact) DroneMockZone : ResourceZone
+---@field __index? DroneMockZone
+local DroneMockZoneMT = {}
+DroneMockZoneMT.__index = DroneMockZoneMT
 ---@param kind ZoneKind
 ---@return ResourceZone
 local function zoneOf(kind)
-    ---@type table<string, string|number|boolean|NpcPoint>
-    local zone = { key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
-        primaryItem = "Hydrogen" }
-    return zone --[[@as ResourceZone]]
+    return setmetatable({ key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
+        primaryItem = "Hydrogen" }, DroneMockZoneMT)
 end
 ---@type string[]
 local calls = {}
@@ -533,10 +546,12 @@ Rifts.rake = function(_game, zone, tool, depth)
     calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
     return true, tool.units
 end
-for _, case in ipairs({ { "gas", "gas" }, { "radiation", "radiation deep" }, { "rift", "rift deep" } }) do
-    local kind, expect = case[1], case[2]
+---@type { kind: ZoneKind, expect: string }[]
+local fields = { { kind = "gas", expect = "gas" }, { kind = "radiation", expect = "radiation deep" }, { kind = "rift", expect = "rift deep" } }
+for _, case in ipairs(fields) do
+    local kind, expect = case.kind, case.expect
     calls = {}
-    ResourceZones.zones = { zoneOf(kind --[[@as ZoneKind]]) }
+    ResourceZones.zones = { zoneOf(kind) }
     use("gleaners", GLEANERS)
     pass(0.1)
     toWork()
