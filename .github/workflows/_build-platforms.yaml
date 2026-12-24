@@ -50,17 +50,14 @@ jobs:
           MERIDIAN_CRASH_URL: ${{ secrets.CRASH_UPLOAD_URL }}
           MERIDIAN_CRASH_KEY: ${{ secrets.CRASH_UPLOAD_KEY }}
         run: |
-          ./build.sh --run-tests
-      - name: Upload development binaries
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dev-binaries-windows
-          path: ${{github.workspace}}/bin/*
-      # As a player starts it: from another folder, with only what is shipped
+          ./build.sh --run-tests --no-console
+      # A new game, started from another folder, with only what is shipped
       - name: Assemble and start the distributable
         shell: bash
         env:
           MERIDIAN_CRASH_URL: http://127.0.0.1:9
+          LTR_AUTOSTART: "1"
+          LTR_SEED: "5"
         run: |
           set -euo pipefail
           ./tools/ci/stage_release.sh dist
@@ -123,6 +120,8 @@ jobs:
         shell: bash
         env:
           MERIDIAN_CRASH_URL: http://127.0.0.1:9
+          LTR_AUTOSTART: "1"
+          LTR_SEED: "5"
         run: |
           set -euo pipefail
           app="${PWD}/bin/Meridian.app"
@@ -130,13 +129,6 @@ jobs:
           "${app}/Contents/MacOS/meridian" --headless --frames 60
           # Nothing written into the app: that would break its signature
           codesign --verify --deep --strict "${app}"
-      - name: Upload development binaries
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dev-binaries-macos
-          path: |
-            ${{github.workspace}}/bin/*
-            !${{github.workspace}}/bin/*.app
       - name: Upload distributable
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -170,16 +162,13 @@ jobs:
           MERIDIAN_CRASH_KEY: ${{ secrets.CRASH_UPLOAD_KEY }}
         run: |
           ./build.sh --run-tests
-      - name: Upload development binaries
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dev-binaries-linux
-          path: ${{github.workspace}}/bin/*
-      # As a player starts it: from another folder, with only what is shipped
+      # A new game, started from another folder, with only what is shipped
       - name: Assemble and start the distributable
         shell: bash
         env:
           MERIDIAN_CRASH_URL: http://127.0.0.1:9
+          LTR_AUTOSTART: "1"
+          LTR_SEED: "5"
         run: |
           set -euo pipefail
           ./tools/ci/stage_release.sh dist

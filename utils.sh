@@ -1,3 +1,31 @@
+# Copy the files the game reads (res, script, engine/lib/phx/script) into a
+# folder that players get, without what only developers use: tests, testbeds
+# and rendering checks, type annotations for the editor, notes, and LuaJIT's
+# tools for other processors. The icons are inside the executable or the app.
+function copy_game_files {
+    local destination="${1:?copy_game_files <folder>}"
+    tar -cf - \
+        --exclude='.DS_Store' \
+        --exclude='*.md' \
+        --exclude='engine/lib/phx/script/meta' \
+        --exclude='engine/lib/phx/script/meta_manual' \
+        --exclude='script/States/App/Tests' \
+        --exclude='script/States/App/Rendering' \
+        --exclude='script/Config/Scenarios/Developer.lua' \
+        --exclude='script/Config/Scenarios/*Showcase.lua' \
+        --exclude='script/Config/Scenarios/*Testbed*.lua' \
+        --exclude='script/Input/ActionBindings/WeaponTestbedActions.lua' \
+        --exclude='script/Shared/Save/schema.lock' \
+        --exclude='script/jit/bcsave.lua' \
+        --exclude='script/jit/loom.*' \
+        --exclude='script/jit/dis_arm.lua' \
+        --exclude='script/jit/dis_arm64be.lua' \
+        --exclude='script/jit/dis_mips*' \
+        --exclude='script/jit/dis_ppc.lua' \
+        --exclude='res/images/meridian_icon.*' \
+        res script engine/lib/phx/script | tar -xf - -C "${destination}"
+}
+
 # Create a macOS app bundle in the destination directory (default: 'bin').
 function create_app_bundle {
     local destination
@@ -28,10 +56,7 @@ function create_app_bundle {
 EOF
 
     echo "Copying data files..."
-    rsync -Ca ./res "$destination/Meridian.app/Contents/"
-    rsync -Ca ./script "$destination/Meridian.app/Contents/"
-    mkdir -p "$destination/Meridian.app/Contents/engine/lib/phx"
-    rsync -Ca ./engine/lib/phx/script "$destination/Meridian.app/Contents/engine/lib/phx"
+    copy_game_files "$destination/Meridian.app/Contents"
 
     echo "Copying binary..."
     cp -a "${destination}/meridian${binsuffix}" "$destination/Meridian.app/Contents/MacOS/meridian"

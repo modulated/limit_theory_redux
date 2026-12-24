@@ -3,6 +3,7 @@
 # the game at the top, the folders it reads beside it, and the licenses.
 #   tools/ci/stage_release.sh <new folder>
 set -euo pipefail
+source ./utils.sh
 
 dest="${1:?usage: stage_release.sh <new folder>}"
 if [[ -e "${dest}" ]]; then
@@ -23,8 +24,7 @@ for file in "${binaries[@]}"; do
     fi
 done
 
-mkdir -p "${dest}/engine/lib/phx" "${dest}/licenses"
+mkdir -p "${dest}/licenses"
 cp "${binaries[@]}" "${dest}/"
-cp -R res script "${dest}/"
-cp -R engine/lib/phx/script "${dest}/engine/lib/phx/"
+copy_game_files "${dest}"
 cp LICENSE-APACHE-2.0 LICENSE-MIT UNLICENSE-ORIGINAL.txt NOTICE "${dest}/licenses/"
