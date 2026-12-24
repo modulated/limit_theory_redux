@@ -19,45 +19,21 @@ local C = E.color
 
 local ConfirmDialog = {}
 
-local WHITE = C.white
 local GREY = C.sub
 local WARN = C.hostile
 local DIALOG_BG = E.alpha(C.bgSolid, 0.78) -- over the blurred scene
 local DIALOG_BORDER = E.alpha(C.hostile, 0.70)
-local BUTTON_BG = C.panel
-local BUTTON_HI = E.alpha(C.teal, 0.35)
-local CONFIRM_HI = E.alpha(C.error, 0.45)
-local CONFIRM_BORDER = E.alpha(C.error, 0.65)
 local SCREEN_DIM = E.alpha(C.scrim, 0.50)
 
 local WIDTH = 520
 local INNER_WIDTH = WIDTH - 40
-
---- A button; returns whether it was clicked this frame.
----@param label string
----@param highlight Color
----@param borderIdle Color
----@param borderHover Color
----@return boolean
-local function button(label, highlight, borderIdle, borderHover)
-    Gui:beginStackContainer()
-    Gui:setFixedSize(200, 34)
-    local hover = Gui:isMouseOver(FocusType.Mouse)
-    Gui:setBackgroundColor(hover and highlight or BUTTON_BG)
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(hover and borderHover or borderIdle)
-    Gui:text(label, E.font(16, "medium"), WHITE)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:endContainer()
-    return hover and Input:mouse():isPressed(MouseControl.Left)
-end
 
 function ConfirmDialog.render()
     local game = Meridian
     if not (game and game.confirmationShowing and game:confirmationShowing()) then return end
     local question = game.confirmation
 
-    local s = E.hudScale()
+    local s = E.screenScale()
     local answer = nil
 
     -- Its own layer, so it sits over the HUD and the overview alike. The
@@ -97,8 +73,8 @@ function ConfirmDialog.render()
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:setSpacing(16)
     Gui:setMarginTop(10)
-    if button(question.cancel or "Cancel", BUTTON_HI, C.edge, C.teal) then answer = false end
-    if button(question.confirm or "Confirm", CONFIRM_HI, CONFIRM_BORDER, C.error) then answer = true end
+    if E.button(question.cancel or "Cancel", 200, false) then answer = false end
+    if E.button(question.confirm or "Confirm", 200, false, true, true) then answer = true end
     Gui:endContainer()
 
     Gui:endContainer()

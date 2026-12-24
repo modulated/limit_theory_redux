@@ -349,18 +349,18 @@ function Meridian:askHostilityConfirmation()
     -- turning that one closes them
     local docking = Config.game.docking and Config.game.docking.owner
     local consequence = docking ~= nil and faction == Factions.here(docking)
-        and "their ships will attack you on sight, and the stations will refuse you docking."
-        or "their ships will attack you on sight."
+        and "Their ships will attack you on sight, and their stations will refuse you docking."
+        or "Their ships will attack you on sight."
     self.confirmation = {
         kind = "hostility",
         faction = faction,
         title = string.format("Turn %s hostile?", factionName),
         lines = {
-            string.format("Keep attacking %s, and %s will turn hostile:", name, factionName),
+            string.format("Continuing to attack %s will turn %s hostile.", name, factionName),
             consequence,
-            string.format("Standing now %+.2f; hostile below %+.2f.",
+            string.format("Current standing is %+.2f; hostility begins below %+.2f.",
                 Reputation:get(faction), Config.game.dispoHostileThreshold),
-            "Your guns hold fire on it until you choose.",
+            "Your guns will hold fire until you choose.",
         },
         confirm = "Keep attacking",
         cancel = "Hold fire",
@@ -437,22 +437,21 @@ function Meridian:confirmStandingCost(action, changes, run)
     local names = {}
     for i, f in ipairs(turning) do names[i] = Factions.name(f) end
     local lines = {
-        string.format("%s will turn %s hostile:", action, table.concat(names, ", ")),
-        "their ships attack you on sight and their stations refuse you docking,",
-        "so their contracts, bounty vouchers and gear are closed to you.",
+        string.format("%s will turn %s hostile.", action, table.concat(names, ", ")),
+        "Their ships will attack you on sight, and their stations will refuse you docking, cutting off their contracts, bounty vouchers, and gear.",
     }
     for _, f in ipairs(turning) do
         local rank = FactionRanks:rankOf(f)
         local owed = #FactionRanks:owed(f)
         if rank > 0 then
-            lines[#lines + 1] = string.format("%s: standing %+.2f, rank %d (%s)%s.", Factions.name(f),
+            lines[#lines + 1] = string.format("%s standing is %+.2f at rank %d (%s)%s.", Factions.name(f),
                 Reputation:get(f), rank, FactionRanks:title(f, rank) or "?",
-                owed > 0 and string.format(", %d gear item%s not yet collected", owed, owed == 1 and "" or "s") or "")
+                owed > 0 and string.format(", with %d uncollected gear item%s", owed, owed == 1 and "" or "s") or "")
         else
-            lines[#lines + 1] = string.format("%s: standing %+.2f.", Factions.name(f), Reputation:get(f))
+            lines[#lines + 1] = string.format("%s standing is %+.2f.", Factions.name(f), Reputation:get(f))
         end
     end
-    lines[#lines + 1] = string.format("Hostile below %+.2f.", Config.game.dispoHostileThreshold)
+    lines[#lines + 1] = string.format("Hostility begins below %+.2f.", Config.game.dispoHostileThreshold)
     self.confirmation = {
         kind = "standing",
         anywhere = true,

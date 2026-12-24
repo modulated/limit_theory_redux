@@ -5,7 +5,8 @@ local Gameplay = UICore.Page {
 
 local CoreComponents = require("Modules.Core.Components")
 local CursorManager = require("Input.CursorManager")
-local C = require("UI.HmGui.Styles.EdgeStyle").color
+local E = require("UI.HmGui.Styles.EdgeStyle")
+local C = E.color
 
 local InGameView = require("UI.HmGui.Views.Gameplay.InGame")
 Gameplay:addViewToPage(InGameView)
@@ -59,7 +60,7 @@ local buildNumber = UIComponent.Container {
     padding = { 5, 5 },
     contents = {
         UIComponent.Text {
-            text = "Build " .. Config.gameVersion,
+            text = E.versionLabel(),
             font = "Roboto",
             size = 12,
             color = C.muted

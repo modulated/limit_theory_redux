@@ -320,7 +320,7 @@ function Meridian:requestNewGame(seed, scenario, pilotName)
     SaveGame.invalidate()
     local slot = SaveGame.freeSlot()
     if not slot then
-        self.newGameProblem = string.format("All %d pilots are taken: delete one under Load Game first.",
+        self.newGameProblem = string.format("All %d pilot slots are full. Delete one under Load Game first.",
             #SaveGame.SLOTS)
         return
     end
