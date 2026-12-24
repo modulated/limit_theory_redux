@@ -12,9 +12,27 @@ This repository continues and expands the engine and gameplay in Rust and Lua, f
 
 [Documentation](doc/README.md).
 
+## Building and Running
+
+Build a fast local binary and launch Meridian from the repository root:
+
+```bash
+# macOS / Linux / Git Bash
+./build.sh --fast
+./bin/meridian
+```
+
+```powershell
+# Windows PowerShell
+.\build.ps1 --fast
+./bin/meridian.exe
+```
+
+See [doc/building.md](doc/building.md) for prerequisites, full build flags, and launcher options.
+
 ## Contributing to Meridian
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for more information.
+See [doc/building.md](doc/building.md) for local build and setup instructions, and [AGENTS.md](AGENTS.md) for repository conventions, Git hooks, and local CI/lint checks.
 
 Open work, gameplay and engine, is listed in [TODO.md](TODO.md).
 

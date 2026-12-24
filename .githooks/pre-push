@@ -3,7 +3,7 @@
 # static/type/resource/code analysis, data and simulation smoke checks,
 # workflow checks, and tools syntax/unit tests before pushing to GitHub.
 #
-# Installed via: git config core.hooksPath .githooks (CONTRIBUTING.md, "Git hooks")
+# Installed via: git config core.hooksPath .githooks (see AGENTS.md)
 # Bypass in an emergency only: git push --no-verify
 
 set -euo pipefail
