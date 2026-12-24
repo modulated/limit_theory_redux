@@ -88,6 +88,11 @@ DronesMockHulkMT.__index = DronesMockHulkMT
 local DronesMockPlayerDeathMT = {}
 DronesMockPlayerDeathMT.__index = DronesMockPlayerDeathMT
 
+---@class (exact) DronesMockAsteroid : SpawnedAsteroidEntry
+---@field __index? DronesMockAsteroid
+local DronesMockAsteroidMT = {}
+DronesMockAsteroidMT.__index = DronesMockAsteroidMT
+
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
 ---@return Meridian meridian, NpcSystem npcs
@@ -334,7 +339,7 @@ npcs:remove(raider)
 npcs:remove(thing)
 
 print("6. Repair drones")
-local MENDERS = module("repairDrone", "Almoner's Drones")
+local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
 health:setCurrentHealth(500)
 use("repairDrone", MENDERS)
 Drones.update(game, 0.1)
@@ -381,15 +386,11 @@ Drones.recall(game)
 print("8. Pickers")
 local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
 local h = c.harvest
----@class (exact) DroneMockRock : SpawnedAsteroidEntry
----@field __index? DroneMockRock
-local DroneMockRockMT = {}
-DroneMockRockMT.__index = DroneMockRockMT
 ---@param x number
 ---@return SpawnedAsteroidEntry
 local function rockAt(x)
     local entity = env.makeMockShip({ name = "Rock", pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
-    return setmetatable({ entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }, DroneMockRockMT)
+    return setmetatable({ entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }, DronesMockAsteroidMT)
 end
 local nearRock, farRock = rockAt(1), rockAt(2)
 ---@type SpawnedAsteroidEntry[]
@@ -481,11 +482,7 @@ print("9. Gravediggers")
 local DIGGERS = rack("gravediggers", "Gravediggers", 2)
 fitted.rows = { { fitting = DIGGERS } }
 local graveShip = env.makeMockShip({ name = "Wreck", pos = { x = 1, y = 0, z = 0 }, health = 1, shield = 0 })
----@class (exact) DroneMockGrave : SalvageHulk
----@field __index? DroneMockGrave
-local DroneMockGraveMT = {}
-DroneMockGraveMT.__index = DroneMockGraveMT
-local grave = setmetatable({ entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }, DroneMockGraveMT)
+local grave = setmetatable({ entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }, DronesMockHulkMT)
 SalvageSites.shipWrecks = { grave }
 SalvageSites.sites = {}
 ---@param dug SalvageHulk
@@ -508,15 +505,11 @@ Drones.recall(game)
 print("10. Gleaners")
 local GLEANERS = rack("gleaners", "Gleaners", 2)
 fitted.rows = { { fitting = GLEANERS } }
----@class (exact) DroneMockZone : ResourceZone
----@field __index? DroneMockZone
-local DroneMockZoneMT = {}
-DroneMockZoneMT.__index = DroneMockZoneMT
 ---@param kind ZoneKind
 ---@return ResourceZone
 local function zoneOf(kind)
     return setmetatable({ key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
-        primaryItem = "Hydrogen" }, DroneMockZoneMT)
+        primaryItem = "Hydrogen" }, DronesMockZoneMT)
 end
 ---@type string[]
 local calls = {}
@@ -546,10 +539,10 @@ Rifts.rake = function(_game, zone, tool, depth)
     calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
     return true, tool.units
 end
----@type { kind: ZoneKind, expect: string }[]
-local fields = { { kind = "gas", expect = "gas" }, { kind = "radiation", expect = "radiation deep" }, { kind = "rift", expect = "rift deep" } }
-for _, case in ipairs(fields) do
-    local kind, expect = case.kind, case.expect
+---@type { [1]: ZoneKind, [2]: string }[]
+local zoneCases = { { "gas", "gas" }, { "radiation", "radiation deep" }, { "rift", "rift deep" } }
+for _, case in ipairs(zoneCases) do
+    local kind, expect = case[1], case[2]
     calls = {}
     ResourceZones.zones = { zoneOf(kind) }
     use("gleaners", GLEANERS)
