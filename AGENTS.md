@@ -2,6 +2,18 @@
 
 This file is the single source of truth for repository conventions, planning document ownership, and local CI, lint, and test commands.
 
+## WARNING: Pull Requests Go Only to `modulated/limit_theory_redux`
+
+This repository is a fork. **Never open a pull request, issue, or comment on the parent project, `Limit-Theory-Redux/ltheory`**, unless the user explicitly asks for it. Without a target, `gh` can pick the parent: that has already put a 2,738-file pull request on it by mistake, and a pull request can be closed but not deleted.
+
+- Name the repository in every `gh` command that writes:
+  ```bash
+  gh pr create -R modulated/limit_theory_redux --base main --head <branch>
+  ```
+- Check that the URL it prints starts with `https://github.com/modulated/limit_theory_redux/`.
+- Once per clone, pin the default: `gh repo set-default modulated/limit_theory_redux`.
+- Do not add a git remote for the parent project.
+
 ## Repository Conventions
 
 ### Distances and Units
