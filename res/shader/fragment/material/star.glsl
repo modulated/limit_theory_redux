@@ -106,4 +106,5 @@ void main() {
     setNormal(N);
     setRoughness(0);
     setMaterial(Material_NoShade);
+    FRAGMENT_CORRECT_DEPTH;
 }
