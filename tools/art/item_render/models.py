@@ -660,7 +660,12 @@ def shard(seed, col=(0.03, 0.025, 0.04), glyph=(2.2, 0.35, 1.4), tall=1.0):
         w = (Q[:, 0] + Q[:, 2]) * 9
         r = np.modf(np.abs(np.sin((np.floor(u) * 7.1 + np.floor(w) * 3.3 + seed) * 91.3) * 43758.5))[0]
         fu, fw = u - np.floor(u), w - np.floor(w)
-        stroke = ((np.abs(fu - 0.5) < 0.07) & (r > 0.3)) | ((np.abs(fw - 0.5) < 0.07) & (r > 0.6)) | ((np.abs(fu - fw) < 0.08) & (r < 0.25))
+        # A letter a cell, none of them a cross: a flame, a stroke, a stroke
+        # leaning, a gable; some cells are left blank
+        a, b = np.abs(fw - 0.5), fu - 0.12
+        fire = (a < 0.25 * np.sqrt(np.clip(b * 2.2, 0, 1)) * np.clip((0.9 - fu) * 1.6, 0, 1)) & (b > 0)
+        stroke = np.select([r < 0.3, r < 0.5, r < 0.65, r < 0.85],
+                           [fire, a < 0.07, np.abs(fu - fw) < 0.08, np.abs(fu + a * 1.1 - 0.75) < 0.07], False)
         g = stroke & (np.abs(fu - 0.5) < 0.38) & (np.abs(fw - 0.5) < 0.38) & (np.abs(Q[:, 1]) < 0.5)
         t = fbm(p * 7, 4)
         return dict(albedo=c(*col) * (0.7 + 0.6 * t)[:, None], metal=0.0, rough=0.07 + 0.1 * t,
@@ -1339,6 +1344,60 @@ def crows(seed, col=(0.05, 0.05, 0.06), eye=(2.4, 1.4, 0.2)):
                  cam=(0, 0.9, 3.4), glow_=1.2)
 
 
+def grotesques(seed, col=(0.2, 0.19, 0.18), eye=(2.6, 0.7, 0.2)):
+    """Two eared stone heads, side by side, on one plinth."""
+    heads = [(c(-0.4, 0.04, 0.02), -12), (c(0.4, 0.04, 0.02), 12)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - at, rot('y', turn) @ rot('x', 8))) for at, turn in heads])
+        return f
+
+    def head(Q):
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        skull = smin(sphere(Q * c(1, 0.95, 1), 0.23), box(Q - c(0, -0.15, 0.13), c(0.13, 0.09, 0.16), 0.05), 0.07)
+        mouth = rod(Q, c(0, -0.17, 0.32), c(0.15, -0.13, 0.22), 0.022)
+        skull = np.maximum(skull, -mouth)
+        brow = rod(Q, c(0.02, 0.05, 0.25), c(0.21, 0.16, 0.12), 0.05)
+        ear = np.minimum(rod(Q, c(0.2, 0.1, -0.02), c(0.33, 0.24, -0.04), 0.07), rod(Q, c(0.33, 0.24, -0.04), c(0.39, 0.4, -0.04), 0.035))
+        horn = np.minimum(ear, rod(Q, c(0.08, 0.2, 0.08), c(0.11, 0.36, 0.04), 0.045))
+        neck = rod(Q, c(0, -0.1, -0.1), c(0, -0.42, -0.12), 0.17)
+        return smin(np.minimum(smin(skull, brow, 0.03), horn), neck, 0.06)
+
+    def plinth(P):
+        return box(P - c(0, -0.5, -0.04), c(0.78, 0.1, 0.3), 0.03)
+
+    def eyes(Q):
+        Q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        return sphere(Q - c(0.1, 0.0, 0.225), 0.042)
+    return scene([(each(head), paint(col, 0.85)), (plinth, metal(STEEL, 0.4)), (each(eyes), glow(eye, 1.6))],
+                 cam=(0, 0.6, 3.4), glow_=1.2)
+
+
+def choir(seed, col=(0.62, 0.48, 0.22), voice=(0.6, 2.2, 1.8)):
+    """Four small bells hung together, each lit from inside."""
+    bells = [(c(-0.42, 0.22, -0.1), 0.62), (c(0.36, 0.3, -0.2), 0.7), (c(-0.2, -0.3, 0.2), 0.78), (c(0.5, -0.26, 0.1), 0.6)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - at, rot('x', 22) @ rot('z', 10)) / size) * size for at, size in bells])
+        return f
+
+    def bell_(Q):
+        r = np.hypot(Q[:, 0], Q[:, 2])
+        lip = 0.16 + 0.2 * np.clip((0.3 - Q[:, 1]) / 0.6, 0, 1) ** 1.6
+        shell = np.abs(r - lip) - 0.025
+        return np.maximum(shell * 0.7, np.abs(Q[:, 1]) - 0.3)
+
+    def cap(Q):
+        return smin(sphere((Q - c(0, 0.3, 0)) * c(1, 1.6, 1), 0.17), sphere(Q - c(0, 0.44, 0), 0.06), 0.03)
+
+    def tongue(Q):
+        return sphere(Q - c(0, -0.26, 0), 0.1)
+    return scene([(each(bell_), metal(col, 0.3)), (each(cap), metal(col, 0.3)), (each(tongue), glow(voice, 1.6))],
+                 cam=(0, 0.5, 3.4), glow_=1.3)
+
+
 def station(seed, col=(0.6, 0.62, 0.66), lights=(2.2, 1.5, 0.6)):
     M = rot('x', 22) @ rot('z', 10)
 
@@ -1502,7 +1561,7 @@ def coal(seed, crack=1.0, bands=False, fire=FIRE):
 
         def straps(P):
             Q = P @ M
-            return np.maximum(lump(P) - 0.03, np.minimum(np.abs(Q[:, 0] + 0.05) - 0.05, np.abs(Q[:, 1] + 0.1) - 0.05)) * 0.8
+            return np.maximum(lump(P) - 0.03, np.minimum(np.abs(Q[:, 1] - 0.2) - 0.05, np.abs(Q[:, 1] + 0.24) - 0.05)) * 0.8
         parts.append((straps, metal(BRIGHT_BRASS, 0.2)))
     return scene(parts)
 

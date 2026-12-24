@@ -3384,4 +3384,22 @@ volume = 75.0
 price = 13500
 description = "A rack of three. They circle the living too, if the fight goes on long enough."
 
-# The next free item id: 386
+[[item]]
+id = 386
+name = "Grotesques"
+group = "Module"
+mass = 40
+volume = 50.0
+price = 12500
+description = "A pair of stone-faced drones, always sold together. Nobody has found a way to make one work alone."
+
+[[item]]
+id = 387
+name = "Hollow Choir"
+group = "Module"
+mass = 48
+volume = 60.0
+price = 17500
+description = "Four drones that sing whatever they are taught. Left switched on in the hold, they sing it to each other."
+
+# The next free item id: 388

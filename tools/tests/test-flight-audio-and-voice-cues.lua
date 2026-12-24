@@ -383,6 +383,9 @@ local kineticAbilities = {
     interdictPulse = true,
 }
 
+-- Drones are ships of their own (test-drones.lua flies them). Here only the sound counts.
+package.loaded["Modules.Constructs.Managers.Drones"] = { toggle = function() return "Drones away" end }
+
 for _, abilityKey in ipairs(allAbilities) do
     resetSinks()
     mockHold.counts[1] = 20

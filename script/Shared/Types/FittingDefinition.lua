@@ -359,13 +359,8 @@ FittingDefinition.ABILITIES = {
         end,
     },
     repairDrone = {
-        name = "Repair Transfer Drones",
-        ---@param a { magnitude?: number, duration?: number }
-        ---@return string
-        effect = function(a)
-            return string.format("repairs %d%% hull & 25%% shield (self + fleet)",
-                math.floor((a.magnitude or 0.18) * 100 + 0.5))
-        end,
+        name = "Repair Drones",
+        effect = function() return "sends out drones that mend you or a friend, or calls them back" end,
     },
     interdictPulse = {
         name = "Interdiction Pulse",
@@ -452,6 +447,14 @@ FittingDefinition.ABILITIES = {
     familiar = {
         name = "Unbound Familiar",
         effect = function() return "sends out an armed drone, or calls it back" end,
+    },
+    grotesques = {
+        name = "Grotesques",
+        effect = function() return "sends out a pair that shoot down missiles and drones, or calls them back" end,
+    },
+    choir = {
+        name = "Hollow Choir",
+        effect = function() return "sends out drones that draw enemy fire, or calls them back" end,
     },
     carrionDrones = {
         name = "Carrion Drones",

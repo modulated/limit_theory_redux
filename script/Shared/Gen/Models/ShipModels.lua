@@ -62,6 +62,9 @@ local PALETTES = {
     gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
     familiar        = { paint = { 0.14, 0.13, 0.18, 0.70 }, glow = { 1.00, 0.24, 0.55 }, trim = { 0.55, 0.50, 0.62 }, hullTex = "02_gray",  trimTex = "03" },
     carrionDrone    = { paint = { 0.05, 0.05, 0.06, 0.80 }, glow = { 1.00, 0.68, 0.22 }, trim = { 0.30, 0.26, 0.20 }, hullTex = "01",       trimTex = "01" },
+    grotesque       = { paint = { 0.34, 0.34, 0.33, 0.85 }, glow = { 1.00, 0.36, 0.14 }, trim = { 0.22, 0.21, 0.20 }, hullTex = "01",       trimTex = "01" },
+    chorister       = { paint = { 0.58, 0.55, 0.48, 0.60 }, glow = { 0.55, 0.95, 0.85 }, trim = { 0.72, 0.58, 0.30 }, hullTex = "02_gray",  trimTex = "03" },
+    mender          = { paint = { 0.76, 0.76, 0.72, 0.60 }, glow = { 0.45, 1.00, 0.70 }, trim = { 0.34, 0.36, 0.38 }, hullTex = "02_gray",  trimTex = "03" },
     drifter         = { paint = { 0.52, 0.62, 0.80, 0.75 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.52, 0.58, 0.80 }, hullTex = "02_gray",  trimTex = "02_gray" },
     unmaker         = { paint = { 0.00, 0.00, 0.00, 0.00 }, glow = { 0.40, 0.44, 0.55 }, trim = { 0.00, 0.00, 0.00 }, hullTex = "02_gray",  trimTex = "02_gray" },
     attendant       = { paint = { 0.70, 0.68, 0.74, 0.12 }, glow = { 1.00, 0.96, 0.88 }, trim = { 0.46, 0.44, 0.54 }, hullTex = "02_gray",  trimTex = "02_gray" },
@@ -3106,8 +3109,69 @@ local function carrionDrone(f)
     f:drive(0, 0.06, 1.0, 0.20, "blade")
 end
 
+--- A Grotesque: a squat stone beast, crouched, with its wings shut and a gun
+--- on each shoulder.
+---@param f ShipModelFrame
+local function grotesque(f)
+    f:profile(f.hull, { -- chest and haunches
+        { -0.55, 0.16, 0.26, 0.10 }, { -0.25, 0.34, 0.46, 0.02 }, { 0.20, 0.38, 0.50, -0.06 }, { 0.62, 0.30, 0.42, -0.10 }, { 0.92, 0.12, 0.22, -0.06 },
+    })
+    f:profile(f.hull, { -- the head, thrust forward
+        { -1.00, 0.10, 0.10, 0.10 }, { -0.82, 0.17, 0.20, 0.20 }, { -0.60, 0.18, 0.24, 0.28 }, { -0.42, 0.12, 0.18, 0.24 },
+    })
+    f:box(f.hull, 0.44, 0.24, -0.46, 0.31, 0.07, 0.40, true) -- shoulders, long and wide enough for its guns' pads
+    f:box(f.glow, 0.10, 0.30, -0.86, 0.030, 0.045, 0.030, true) -- eyes
+    f:box(f.trim, 0, 0.02, -0.94, 0.11, 0.04, 0.08) -- jaw
+    f.trim:addStrut(f:point(0.10, 0.42, -0.62), f:point(0.26, 0.90, -0.40), f.h * 0.070, { mirror = true, sides = 5 }) -- horns
+    f:profile(f.trim, { -- wings, shut along the back
+        { -0.20, 0.03, 0.10, 0.40, 0.34 }, { 0.20, 0.05, 0.36, 0.52, 0.42 }, { 0.70, 0.05, 0.30, 0.40, 0.38 }, { 1.05, 0.02, 0.08, 0.16, 0.26 },
+    }, true)
+    for i = 0, 1 do -- forelegs and hind legs, claws round an edge that isn't there
+        local z = -0.36 + i * 0.80
+        f.hull:addStrut(f:point(0.34, -0.20, z), f:point(0.48, -0.72, z - 0.14), f.h * 0.13, { mirror = true, sides = 6 })
+        f.trim:addStrut(f:point(0.48, -0.72, z - 0.14), f:point(0.42, -0.88, z - 0.34), f.h * 0.07, { mirror = true, sides = 5 })
+    end
+    f:drive(0, -0.06, 1.0, 0.22, "blade")
+end
+
+--- A Hollow Chorister: a bell with a throat for a clapper, in a ring of pipes.
+---@param f ShipModelFrame
+local function chorister(f)
+    f:lathe(f.hull, 0, 0, {
+        { 0.80, 0.10 }, { 0.62, 0.34 }, { 0.20, 0.46 }, { -0.40, 0.56 }, { -0.86, 0.84 }, { -0.92, 0.80 }, { -0.44, 0.48 }, { 0.10, 0.36 },
+    }, 20)
+    f.glow:addPrism(f:point(0, 0, -0.30), f.l * 0.22, { axis = "z", radiusA = f.h * 0.10, radiusB = f.h * 0.22, sides = 14 })
+    f.trim:addTorus(f:point(0, 0, -0.86), f.h * 0.84, f.h * 0.05, { axis = "z", ringSegs = 24, tubeSegs = 6 })
+    for i = 0, 5 do -- the pipes, each a little longer than the last
+        local a = i / 6 * 2 * math.pi
+        local x, y = math.cos(a) * 0.70, math.sin(a) * 0.70
+        f.trim:addStrut(f:point(x, y, -0.10 - i * 0.07), f:point(x * 0.86, y * 0.86, 0.72), f.h * 0.075, { sides = 7 })
+    end
+    f:drive(0, 0, 1.0, 0.16, "blade")
+end
+
+--- A Repair Drone: a plain work pod with four arms and a lamp to see by.
+---@param f ShipModelFrame
+local function mender(f)
+    f:profile(f.hull, { { -0.40, 0.20, 0.32 }, { -0.22, 0.32, 0.50 }, { 0.40, 0.32, 0.50 }, { 0.80, 0.16, 0.28 } })
+    f.glow:addPrism(f:point(0, 0, -0.44), f.l * 0.04, { axis = "z", radiusA = f.h * 0.20, radiusB = f.h * 0.26, sides = 12 })
+    f:box(f.trim, 0.34, 0, 0.08, 0.05, 0.34, 0.26, true) -- parts lockers
+    for i, half in ipairs({ 0.03, 0.06, 0.10, 0.13, 0.12, 0.07 }) do -- a flame on its back
+        f:box(f.glow, 0, 0.51, -0.14 + i * 0.055, half, 0.02, 0.028)
+    end
+    for i = 0, 1 do -- arms: up and out, then forward to the work
+        local y = i == 0 and 0.34 or -0.34
+        local shoulder, elbow, hand = f:point(0.26, y, -0.18), f:point(0.72, y * 1.9, -0.46), f:point(0.42, y * 1.3, -1.00)
+        f.trim:addStrut(shoulder, elbow, f.h * 0.075, { mirror = true, sides = 6 })
+        f.trim:addStrut(elbow, hand, f.h * 0.055, { mirror = true, sides = 6 })
+        f:box(f.hull, 0.72, y * 1.9, -0.46, 0.07, 0.11, 0.06, true)
+        f:box(f.glow, 0.42, y * 1.3, -1.00, 0.03, 0.04, 0.03, true)
+    end
+    f:drive(0.16, 0, 1.0, 0.14, "blade")
+end
+
 local builders = {
-    familiar = familiar, carrionDrone = carrionDrone,
+    familiar = familiar, carrionDrone = carrionDrone, grotesque = grotesque, chorister = chorister, mender = mender,
     motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
@@ -3353,6 +3417,9 @@ function ShipModels.defaultDimensions(archetype)
     end
     if archetype == "familiar" then return { length = 3.4, beam = 2.2, height = 1.1 } end
     if archetype == "carrionDrone" then return { length = 2.8, beam = 3.0, height = 1.0 } end
+    if archetype == "grotesque" then return { length = 2.8, beam = 2.2, height = 1.5 } end
+    if archetype == "chorister" then return { length = 2.2, beam = 1.7, height = 1.7 } end
+    if archetype == "mender" then return { length = 2.4, beam = 2.2, height = 1.2 } end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     if archetype == "drifter" then return { length = 8.0, beam = 5.4, height = 4.6 } end
     if archetype == "unmaker" then return { length = 6.0, beam = 6.0, height = 6.0 } end

@@ -376,6 +376,18 @@ Config.game = {
     -- again aboard in `rebuild` seconds.
     drones = {
         rebuild = 120,
+        -- How many a ship flies at once, over all its drone modules
+        control = { S = 2, M = 4, L = 6, C = 10 },
+        -- They go for drones and Motes within `range` of the ship
+        grotesque = { range = Units.km(18) },
+        -- Every `every` seconds, each enemy within `range` that is shooting
+        -- at the ship turns on one of them, `chance` of the time. `missiles`
+        -- of those flown at the ship go for one instead. They circle at
+        -- about `radius`.
+        choir = { count = 4, range = Units.km(90), every = 4, chance = 0.4, missiles = 0.6, radius = Units.km(8) },
+        -- Friends within `range` of the ship. Each mends `hull` and `shield`
+        -- of the whole a second, from `reach`.
+        repairDrone = { count = 2, range = Units.km(25), reach = Units.km(5), hull = 0.004, shield = 0.006 },
         -- It fights enemies within `range` of the ship, makes up its mind
         -- again every `rethink` seconds, and `whim` of the time goes for one
         -- of its own choosing. It isn't out within `fromRift` of a rift.

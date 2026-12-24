@@ -45,7 +45,7 @@ end)
 ---@overload fun(maxHealth: number|nil, maxShield: number|nil, armor: number|nil, shieldRegen: number|nil): DefenseComponent subclass external
 
 --- Seconds passive shield regeneration pauses after taking combat damage.
---- Active Shield Boost and Repair Transfer Drones still restore shields immediately.
+--- Active Shield Boost and repair drones still restore shields meanwhile.
 DefenseComponent.COMBAT_REGEN_DELAY = 3.5
 
 -- GETTERS

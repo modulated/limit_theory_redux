@@ -483,71 +483,6 @@ HANDLERS.gravField = function(ship, fitting, game)
     return true
 end
 
-local REPAIR_DRONE_RADIUS = Units.km(25) -- 2.5 GU
-
---- Restore a fraction of hull and shields on `ent`.
----@param ent Entity
----@param hullFrac number
----@param shieldFrac number
----@return number hullRep, number shdRep
-local function repairEntity(ent, hullFrac, shieldFrac)
-    local health = ent:get(CoreComponents.Health)
-    local defense = ent:get(ConstructComponents.Defense)
-    local hullRep, shdRep = 0, 0
-    if health then
-        local cur, mx = health:getCurrentHealth(), health:getMaxHealth()
-        if cur < mx then
-            hullRep = math.min(mx - cur, mx * hullFrac)
-            health:setCurrentHealth(cur + hullRep)
-        end
-    end
-    if defense then
-        local cur, mx = defense:getCurrentShield(), defense:getMaxShield()
-        if cur < mx then
-            shdRep = math.min(mx - cur, mx * shieldFrac)
-            defense:setCurrentShield(cur + shdRep)
-        end
-    end
-    return hullRep, shdRep
-end
-
---- Repair Transfer Drone Bay (A · L): restores hull & shields on self and
---- damaged nearby allied NPCs within 25 km (2.5 GU).
----@param ship Entity
----@param fitting FittingDefinition
----@param game Meridian
----@return boolean, string|nil
-HANDLERS.repairDrone = function(ship, fitting, game)
-    local hullFrac = fitting.ability.magnitude or 0.18
-    local hullRep, shdRep = repairEntity(ship, hullFrac, 0.25)
-    local alliesRepaired = 0
-    for _, ally in ipairs(CombatStatusHelper.findNearbyAllies(ship, game, REPAIR_DRONE_RADIUS)) do
-        local aHull, aShd = repairEntity(ally.entity, hullFrac, 0.25)
-        if aHull > 0 or aShd > 0 then
-            alliesRepaired = alliesRepaired + 1
-        end
-    end
-    if hullRep <= 0 and shdRep <= 0 and alliesRepaired == 0 then
-        return false, "hull and shields are already full"
-    end
-    ---@type string
-    local msg
-    if alliesRepaired > 0 then
-        msg = string.format("Repair Transfer Drones: +%d hull, +%d shield (+%d allied ship%s repaired)",
-            math.floor(hullRep + 0.5), math.floor(shdRep + 0.5),
-            alliesRepaired, alliesRepaired == 1 and "" or "s")
-    else
-        msg = string.format("Repair Transfer Drones: +%d hull, +%d shield",
-            math.floor(hullRep + 0.5), math.floor(shdRep + 0.5))
-    end
-    emitAbilityFeedback(ship, game,
-        msg,
-        { 0.55, 0.95, 0.72 },
-        "repair drones active",
-        { 0.55, 0.95, 0.72 })
-    return true
-end
-
 --- Interdiction Pulse Generator (A · M): pins nearby hostiles within 30 km
 --- (3.0 GU) for 10s, blocking escape and cutting thrust.
 ---@param ship Entity
@@ -1026,7 +961,7 @@ HANDLERS.launchBays = function(ship, fitting, game)
     return true
 end
 
---- Unbound Familiar and Carrion Drones: sends the drones out, or calls them back.
+--- A drone module: sends the drones out, or calls them back.
 ---@param kind DroneKind
 ---@return fun(ship: Entity, fitting: FittingDefinition, game: Meridian): boolean, string|nil
 local function drones(kind)
@@ -1039,6 +974,9 @@ local function drones(kind)
 end
 HANDLERS.familiar = drones("familiar")
 HANDLERS.carrionDrones = drones("carrionDrones")
+HANDLERS.grotesques = drones("grotesques")
+HANDLERS.choir = drones("choir")
+HANDLERS.repairDrone = drones("repairDrone")
 
 --- Nidhogg: washes the raw remnant aboard as it flies. Gravity spoils it, and
 --- the tear itself does half the work.
@@ -1142,6 +1080,8 @@ local ABILITY_CUES = {
     launchBays      = "ability_repair_drone",
     familiar        = "ability_repair_drone",
     carrionDrones   = "ability_repair_drone",
+    grotesques      = "ability_repair_drone",
+    choir           = "ability_repair_drone",
     siegeAnchors    = "ability_damage_barrier",
     closedRing      = "ability_interdict_pulse",
     pressSunlight   = "ability_onboard_refine",
