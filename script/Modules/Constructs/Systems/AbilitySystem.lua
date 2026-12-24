@@ -4,6 +4,7 @@ local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelpe
 local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local Units = require("Shared.Units")
+local Factions = require("Modules.NPC.Factions")
 
 --- The modules that do something on command.
 ---
@@ -40,6 +41,8 @@ AbilitySystem.state = {}
 ---@type table<integer|string, number>
 AbilitySystem._npcNotifyAt = {}
 
+local WAIL_REACH = Units.km(60)
+local MEND_REACH = Units.km(30)
 local NPC_NOTIFY_RANGE_GU = 6.0 -- 60 km nearby hostile tactical cue radius
 local NPC_NOTIFY_COOLDOWN = 4.0 -- minimum seconds between HUD notifications per NPC
 
@@ -792,7 +795,58 @@ local function shipsWithin(game, reach)
     return near
 end
 
---- Falseface Beacon: the ship passes for another. No use once someone has
+--- Banshee: the wail. Every enemy in earshot shoots worse for a while.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.wail = function(ship, fitting, game)
+    local cut, lasts = fitting.ability.magnitude or 0.5, fitting.ability.duration or 10
+    local count = 0
+    for _, record in ipairs(shipsWithin(game, WAIL_REACH)) do
+        local flight = record.entity:get(ConstructComponents.ShipFlightControl)
+        -- (npc.unit: one of the player's own escorts)
+        if flight and not record.unit and (Factions.isHostile(Factions.Player, record.faction)
+            or game.npcs:isAttacking(record, ship)) then
+            flight.jamMult = 1 - cut
+            flight.jamUntil = Engine:getTime() + lasts
+            count = count + 1
+        end
+    end
+    if count == 0 then return false, "no enemies within 60 km" end
+    emitAbilityFeedback(ship, game, string.format("%s: -%d%% accuracy for %gs on %d ship%s", fitting.displayName,
+        math.floor(cut * 100 + 0.5), lasts, count, count == 1 and "" or "s"), { 0.75, 0.55, 1.0 })
+    return true
+end
+
+--- Chimera, rigged for repair: welds this ship and the friends beside it.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.mend = function(ship, fitting, game)
+    ---@type Entity[]
+    local patients = { ship }
+    for _, ally in ipairs(CombatStatusHelper.findNearbyAllies(ship, game, MEND_REACH)) do
+        patients[#patients + 1] = ally.entity
+    end
+    local mended = 0
+    for _, patient in ipairs(patients) do
+        local health = patient:get(CoreComponents.Health)
+        if health and health:getCurrentHealth() < health:getMaxHealth() then
+            health:setCurrentHealth(math.min(health:getMaxHealth(),
+                health:getCurrentHealth() + health:getMaxHealth() * (fitting.ability.magnitude or 0.2)))
+            mended = mended + 1
+        end
+    end
+    if mended == 0 then return false, "no one here needs repair" end
+    emitAbilityFeedback(ship, game, string.format("%s: +%d%% hull on %d ship%s", fitting.displayName,
+        math.floor((fitting.ability.magnitude or 0.2) * 100 + 0.5), mended, mended == 1 and "" or "s"),
+        { 0.6, 0.9, 1.0 })
+    return true
+end
+
+--- Falseface Beacon and a Selkie's skin: the ship passes for another. No use once someone has
 --- already picked it out, and gone the moment its guns fire (Deception).
 ---@param ship Entity
 ---@param fitting FittingDefinition
@@ -806,8 +860,8 @@ HANDLERS.falseFace = function(ship, fitting, game)
         end
     end
     game:setPlayerTargetable(false)
-    emitAbilityFeedback(ship, game, string.format("Falseface Beacon: you pass for another ship for %gs, or until you fire",
-        fitting.ability.duration or 0), { 0.75, 0.55, 1.0 })
+    emitAbilityFeedback(ship, game, string.format("%s: you pass for another ship for %gs, or until you fire",
+        fitting.displayName, fitting.ability.duration or 0), { 0.75, 0.55, 1.0 })
     return true
 end
 
@@ -883,6 +937,8 @@ end
 
 --- One batch in a Cutting Still: what goes in, and what comes out.
 local STILL = { remnant = 3, slag = 3, cut = 4 }
+--- One batch in a Nidhogg's still, and how much more it makes beside a rift.
+local ROOT_STILL = { remnant = 3, stillwater = 6, refined = 2, rift = 1.5 }
 
 --- Cutting Still: Raw Remnant and slag from the hold into Cut Remnant. A
 --- batch goes wrong `magnitude` of the time, in one of three ways as likely
@@ -926,6 +982,49 @@ HANDLERS.cuttingStill = function(ship, fitting, game)
     return true
 end
 
+--- Roc: sends the fighters out of its bays, or calls them back.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.launchBays = function(ship, fitting, game)
+    local said, problem = require("Modules.Constructs.Managers.CarrierBays").toggle(game, math.floor(fitting.ability.magnitude or 2))
+    if not said then return false, problem end
+    emitAbilityFeedback(ship, game, said, { 1.0, 0.82, 0.45 })
+    return true
+end
+
+--- Nidhogg: washes the raw remnant aboard as it flies. Gravity spoils it, and
+--- the tear itself does half the work.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.riftRefine = function(ship, fitting, game)
+    local Items = require("Shared.Registries.Items")
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    local raw, water, refined = Items:getByName("Raw Remnant"), Items:getByName("Stillwater"), Items:getByName("Refined Remnant")
+    local pos = game:shipPosition()
+    if not hold or not pos or not raw or not water or not refined then return false, "no cargo hold" end
+    if require("Modules.Physics.Systems.GravityWellSystem"):depthAt(pos) > 0 then
+        return false, "gravity spoils it: fly clear of the well"
+    end
+    ---@type integer
+    local batches = math.floor(math.min(fitting.ability.magnitude or 4, hold:count(raw.id) / ROOT_STILL.remnant,
+        hold:count(water.id) / ROOT_STILL.stillwater))
+    if batches < 1 then
+        return false, string.format("needs %d Raw Remnant and %d Stillwater in the hold", ROOT_STILL.remnant, ROOT_STILL.stillwater)
+    end
+    local beside = require("Modules.Exploration.Managers.Rifts").at(pos) ~= nil
+    local made = math.floor(batches * ROOT_STILL.refined * (beside and ROOT_STILL.rift or 1))
+    hold:remove(raw.id, batches * ROOT_STILL.remnant)
+    hold:remove(water.id, batches * ROOT_STILL.stillwater)
+    hold:add(refined.id, made)
+    emitAbilityFeedback(ship, game, string.format("%s: %d Refined Remnant%s", fitting.displayName, made,
+        beside and ", the rift helping" or ""), { 0.85, 0.55, 1.0 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -947,12 +1046,16 @@ local ABILITY_CUES = {
     interdictPulse  = "ability_interdict_pulse",
     cloakField      = "ability_cloak_field",
     onboardRefine   = "ability_onboard_refine",
+    riftRefine      = "ability_onboard_refine",
+    launchBays      = "ability_repair_drone",
     barrowAnchor    = "ability_damage_barrier",
     bloodprice      = "ability_weapon_overclock",
     balefulEye      = "ability_grav_tether",
     overdueClock    = "ability_shield_boost",
     foundryHeart    = "ability_onboard_refine",
     falseFace       = "ability_cloak_field",
+    wail            = "ability_interdict_pulse",
+    mend            = "ability_repair_drone",
     silence         = "ability_interdict_pulse",
     conjoinedFate   = "ability_grav_tether",
     censer          = "ability_chaff",

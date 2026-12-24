@@ -22,10 +22,21 @@ local LASER_BY_FACTION = {
     pirate   = { key = ProceduralKey.BurstLaser,      base = Weapon.Type.Laser },
 }
 
----@class WeaponSocketSpec
+---@class (exact) WeaponSocketSpec
+---@field pairId? string
+---@field zone? integer
+---@field surfaceBand? integer
 ---@field mountSizeClass? integer
 ---@field mountRole? integer
----@field [string] unknown
+---@field z? number
+---@field xFactor? number
+---@field yOffset? number
+---@field footprintRadius? number
+---@field forwardClearance? number
+---@field clearanceHeight? number
+---@field allowedSizeClasses? string[]
+---@field centerline? boolean
+---@field side? string
 
 --- Whether a socket list has heavy or capital weapon sockets (M/L/C heavy bays).
 ---@param sockets WeaponSocketSpec[]|nil
@@ -117,6 +128,15 @@ local HULL_ARCHETYPE_BY_ID = {
     [14] = "minotaur",
     [15] = "bakunawa",
     [16] = "jormungandr",
+    [17] = "wisp",
+    [18] = "banshee",
+    [19] = "gargoyle",
+    [20] = "gorgon",
+    [21] = "selkie",
+    [22] = "chimera",
+    [23] = "roc",
+    [24] = "cyclops",
+    [25] = "nidhogg",
 }
 
 --- What a gunship is built to: its durability, and what picks its look.

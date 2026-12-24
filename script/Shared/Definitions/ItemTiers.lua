@@ -114,7 +114,9 @@ end
 
 --- Anything that names an item: its definition, its id, its display name, or a
 --- table that carries one (`itemId`, or `item` as a definition or a name).
----@alias ItemRef ItemDefinition|integer|string|{ itemId: integer }|{ item: ItemDefinition|string }
+---@alias ItemRefById { itemId: integer }
+---@alias ItemRefByItem { item: ItemDefinition|string }
+---@alias ItemRef ItemDefinition|integer|string|ItemRefById|ItemRefByItem
 
 --- Resolve an ItemDefinition, item id, fitting definition, or display name
 --- string to an ItemDefinition (or nil if unknown).
@@ -129,7 +131,7 @@ function ItemTiers.resolveItem(itemOrId)
         return Items:getByName(itemOrId) or ensureNameIndex()[string.lower(itemOrId)]
     elseif t == "table" then
         if itemOrId.id and itemOrId.displayName and itemOrId.group then
-            ---@cast itemOrId ItemDefinition
+            ---@cast itemOrId -ItemRefById,-ItemRefByItem
             return itemOrId
         end
         if itemOrId.itemId then
@@ -263,14 +265,15 @@ local function formatCredits(n)
     return PlayerWallet.format(n)
 end
 
----@param hull { sockets?: { mountSizeClass?: string }[] }
+---@param hull HullDefinition
 ---@return string
 local function hullMountSummary(hull)
+    local Hulls = require("Shared.Registries.Hulls")
     ---@type table<string, integer>
     local sizes = {}
     for _, socket in ipairs(hull.sockets or {}) do
         local label = ItemTiers.classLabel(socket.mountSizeClass or "S")
-        sizes[label] = (sizes[label] or 0) + 2
+        sizes[label] = (sizes[label] or 0) + Hulls.mountsOf(socket)
     end
     ---@type string[]
     local parts = {}
@@ -467,6 +470,11 @@ function ItemTiers.describe(itemOrId)
                     stats[#stats + 1] = { label = "Warp Spool",
                         value = string.format("+%d%%", math.floor((hull.bonuses.warpSpool - 1) * 100 + 0.5)), tone = "good" }
                 end
+            end
+            -- What it does by itself; a ship with several runs one at a time
+            for _, trait in ipairs(hull.traits or {}) do
+                abilityText = (abilityText and abilityText .. "\n" or "")
+                    .. string.format("%s: %s", trait.displayName, trait.description)
             end
             origin = "Built at stations with a hullworks"
         else

@@ -3942,4 +3942,184 @@ outputs = [
     { item = "Navigator's Cradle", count = 1 },
 ]
 
-# The next free recipe id: 257
+[[recipe]]
+id = 257
+name = "Wisp Hull"
+class = "Hullworks"
+duration = 3000
+inputs = [
+    { item = "Structural Hull Frame", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 6 },
+    { item = "Fusion Reactor Core", count = 2 },
+    { item = "Avionics & Sensor Suite", count = 2 },
+    { item = "Glowing Aether", count = 10 },
+    { item = "Energy Cell", count = 14 },
+]
+outputs = [
+    { item = "Wisp Hull", count = 1 },
+    { item = "Industrial Waste", count = 700 },
+]
+
+[[recipe]]
+id = 258
+name = "Banshee Hull"
+class = "Hullworks"
+duration = 4500
+inputs = [
+    { item = "Structural Hull Frame", count = 5 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Fusion Reactor Core", count = 2 },
+    { item = "Avionics & Sensor Suite", count = 6 },
+    { item = "Mournsilver", count = 16 },
+    { item = "Energy Cell", count = 14 },
+]
+outputs = [
+    { item = "Banshee Hull", count = 1 },
+    { item = "Industrial Waste", count = 980 },
+]
+
+[[recipe]]
+id = 259
+name = "Gargoyle Hull"
+class = "Hullworks"
+duration = 4500
+inputs = [
+    { item = "Structural Hull Frame", count = 6 },
+    { item = "Sublight Thruster Assembly", count = 2 },
+    { item = "Fusion Reactor Core", count = 2 },
+    { item = "Avionics & Sensor Suite", count = 4 },
+    { item = "Gravewrought Steel", count = 18 },
+    { item = "Energy Cell", count = 14 },
+]
+outputs = [
+    { item = "Gargoyle Hull", count = 1 },
+    { item = "Industrial Waste", count = 1100 },
+]
+
+[[recipe]]
+id = 260
+name = "Gorgon Hull"
+class = "Hullworks"
+duration = 14400
+inputs = [
+    { item = "Structural Hull Frame", count = 11 },
+    { item = "Sublight Thruster Assembly", count = 6 },
+    { item = "Fusion Reactor Core", count = 8 },
+    { item = "Avionics & Sensor Suite", count = 6 },
+    { item = "Armored Keel Section", count = 5 },
+    { item = "Shield Emitter Matrix", count = 6 },
+    { item = "Nightglass", count = 14 },
+    { item = "Energy Cell", count = 40 },
+]
+outputs = [
+    { item = "Gorgon Hull", count = 1 },
+    { item = "Industrial Waste", count = 3100 },
+]
+
+[[recipe]]
+id = 261
+name = "Selkie Hull"
+class = "Hullworks"
+duration = 13200
+inputs = [
+    { item = "Structural Hull Frame", count = 9 },
+    { item = "Sublight Thruster Assembly", count = 7 },
+    { item = "Fusion Reactor Core", count = 5 },
+    { item = "Avionics & Sensor Suite", count = 7 },
+    { item = "Shield Emitter Matrix", count = 5 },
+    { item = "Modular Cargo Bay", count = 6 },
+    { item = "Wraithmist", count = 16 },
+    { item = "Energy Cell", count = 30 },
+]
+outputs = [
+    { item = "Selkie Hull", count = 1 },
+    { item = "Industrial Waste", count = 2600 },
+]
+
+[[recipe]]
+id = 262
+name = "Chimera Hull"
+class = "Hullworks"
+duration = 15000
+inputs = [
+    { item = "Structural Hull Frame", count = 12 },
+    { item = "Sublight Thruster Assembly", count = 7 },
+    { item = "Fusion Reactor Core", count = 6 },
+    { item = "Avionics & Sensor Suite", count = 6 },
+    { item = "Armored Keel Section", count = 5 },
+    { item = "Shield Emitter Matrix", count = 6 },
+    { item = "Modular Cargo Bay", count = 4 },
+    { item = "Hollow Amber", count = 8 },
+    { item = "Energy Cell", count = 35 },
+]
+outputs = [
+    { item = "Chimera Hull", count = 1 },
+    { item = "Industrial Waste", count = 3200 },
+]
+
+[[recipe]]
+id = 263
+name = "Roc Hull"
+class = "Hullworks"
+duration = 21600
+inputs = [
+    { item = "Structural Hull Frame", count = 20 },
+    { item = "Sublight Thruster Assembly", count = 10 },
+    { item = "Fusion Reactor Core", count = 9 },
+    { item = "Avionics & Sensor Suite", count = 12 },
+    { item = "Armored Keel Section", count = 8 },
+    { item = "Shield Emitter Matrix", count = 8 },
+    { item = "Modular Cargo Bay", count = 10 },
+    { item = "Capital Drive Core", count = 2 },
+    { item = "Hollow Amber", count = 10 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Roc Hull", count = 1 },
+    { item = "Industrial Waste", count = 6000 },
+]
+
+[[recipe]]
+id = 264
+name = "Cyclops Hull"
+class = "Hullworks"
+duration = 23400
+inputs = [
+    { item = "Structural Hull Frame", count = 22 },
+    { item = "Sublight Thruster Assembly", count = 10 },
+    { item = "Fusion Reactor Core", count = 12 },
+    { item = "Avionics & Sensor Suite", count = 8 },
+    { item = "Armored Keel Section", count = 18 },
+    { item = "Shield Emitter Matrix", count = 9 },
+    { item = "Capital Drive Core", count = 2 },
+    { item = "Gravewrought Plating", count = 20 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Cyclops Hull", count = 1 },
+    { item = "Industrial Waste", count = 6800 },
+]
+
+[[recipe]]
+id = 265
+name = "Nidhogg Hull"
+class = "Hullworks"
+duration = 21600
+inputs = [
+    { item = "Structural Hull Frame", count = 18 },
+    { item = "Sublight Thruster Assembly", count = 8 },
+    { item = "Fusion Reactor Core", count = 11 },
+    { item = "Avionics & Sensor Suite", count = 7 },
+    { item = "Armored Keel Section", count = 10 },
+    { item = "Shield Emitter Matrix", count = 7 },
+    { item = "Modular Cargo Bay", count = 16 },
+    { item = "Capital Drive Core", count = 2 },
+    { item = "Refined Remnant", count = 4 },
+    { item = "Energy Cell", count = 55 },
+]
+outputs = [
+    { item = "Nidhogg Hull", count = 1 },
+    { item = "Industrial Waste", count = 6000 },
+]
+
+# The next free recipe id: 266

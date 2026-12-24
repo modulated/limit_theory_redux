@@ -31,6 +31,7 @@ local MountSurfaceBand = Enums.Weapon.MountSurfaceBand
 ---@field mountSizeClass? string
 ---@field allowedSizeClasses? string[]
 ---@field mountRole? string
+---@field arc? number degrees it turns to either side of dead ahead (all the way round if not given)
 
 ---@class (exact) HullStructuralSocket
 ---@field socketId string
@@ -45,6 +46,7 @@ local MountSurfaceBand = Enums.Weapon.MountSurfaceBand
 ---@field mountSizeClass? string
 ---@field allowedSizeClasses? string[]
 ---@field mountRole? string
+---@field arc? number degrees it turns to either side of dead ahead (all the way round if not given)
 ---@field footprintRadius? number
 ---@field forwardClearance? number
 ---@field clearanceHeight? number
@@ -459,9 +461,10 @@ local function validateStructuralSocketRecords(structuralSockets)
         assert(not socketIds[socket.socketId],
             "strict structural socket records must not duplicate socketId " .. socket.socketId)
         socketIds[socket.socketId] = true
-        assert(socket.side == MountSide.Port or socket.side == MountSide.Starboard,
+        assert(socket.side == MountSide.Port or socket.side == MountSide.Starboard
+            or (socket.side == MountSide.Center and socket.pairId == nil),
             "strict structural socket record " .. tostring(index)
-                .. " requires a port or starboard side")
+                .. " requires a port or starboard side, or the center and no pair")
         if socket.pairId ~= nil then
             local pairSide = tostring(socket.pairId) .. "|" .. socket.side
             assert(not pairSides[pairSide],
@@ -483,9 +486,10 @@ local function validatePairSpecifications(mountSpecs, requireStructuralSockets)
                 or (type(spec.pairId) == "string" and #spec.pairId > 0),
                 "strict structural hull mount " .. tostring(spec.mountId)
                     .. " requires a non-empty socketId or pairId")
-            assert(spec.side == MountSide.Port or spec.side == MountSide.Starboard,
+            assert(spec.side == MountSide.Port or spec.side == MountSide.Starboard
+                or (spec.side == MountSide.Center and spec.pairId == nil),
                 "strict structural hull mount " .. tostring(spec.mountId)
-                    .. " requires a port or starboard side")
+                    .. " requires a port or starboard side, or the center and no pair")
         end
         local pairId = spec.pairId
         if pairId then
@@ -657,6 +661,7 @@ local function deriveMountSpecs(structuralSockets)
             mountSizeClass = socket.mountSizeClass,
             allowedSizeClasses = socket.allowedSizeClasses,
             mountRole = socket.mountRole,
+            arc = socket.arc,
             facing = socket.facing,
             localRotation = socket.localRotation,
         }
@@ -747,6 +752,8 @@ function HullMountDiscovery:discover(mesh, seed, mountSpecs, options)
             surfaceBand = spec.surfaceBand,
             footprintRadius = candidate.footprintRadius,
             forwardClearance = candidate.forwardClearance,
+            yawMin = spec.arc and -math.rad(spec.arc) or nil,
+            yawMax = spec.arc and math.rad(spec.arc) or nil,
             zoneMatch = zoneMatch,
             sideMatch = sideMatch,
         }

@@ -325,6 +325,7 @@ HeadlessEnv.setPreload("Modules.Constructs.Managers.PlayerFleet", function()
     return {
         active = function() return mockShip end,
         hullOf = function() return mockHull end,
+        traitOf = function() return nil end,
         describe = function() return "Medium Frigate" end,
         classLine = function() return "Class M" end,
         fittingCount = function() return 0 end,
@@ -432,6 +433,7 @@ end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Hud.RichText", function()
     return {
         draw = noop,
+        paragraph = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
         text = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
         linkHeldMouse = function() return false end,
     }
@@ -752,6 +754,7 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationTabs.Shared", function()
         PlayerFleet = {
             active = function() return mockShip end,
             hullOf = function() return mockHull end,
+            traitOf = function() return nil end,
             describe = function() return "Medium Frigate" end,
             classLine = function() return "Class M" end,
             fittingCount = function() return 0 end,

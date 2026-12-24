@@ -88,6 +88,7 @@ end
 
 --- The NPC ships the current system's hostility calls for.
 function Meridian:populateSystem()
+    require("Modules.Constructs.Managers.CarrierBays").reset()
     self.npcs:clear()
     if not self:isTravelGame() then return end
     local places = { stations = {}, gates = self.jumpGates or {}, pointsOfInterest = {} }
@@ -256,6 +257,8 @@ function Meridian:resetGalaxy()
     MarketEvents:reset()
     require("Modules.Navigation.Managers.GateRaids").reset()
     require("Modules.Navigation.Managers.Navigators").reset()
+    require("Modules.NPC.Proctors").reset()
+    require("Modules.NPC.StrayRaids").reset()
     Attrition:reset()
     Demand:reset()
     Freight.reset()

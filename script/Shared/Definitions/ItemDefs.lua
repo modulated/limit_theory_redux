@@ -183,6 +183,15 @@ end
 ---@field MinotaurHull ItemDefinition
 ---@field BakunawaHull ItemDefinition
 ---@field JormungandrHull ItemDefinition
+---@field WispHull ItemDefinition
+---@field BansheeHull ItemDefinition
+---@field GargoyleHull ItemDefinition
+---@field GorgonHull ItemDefinition
+---@field SelkieHull ItemDefinition
+---@field ChimeraHull ItemDefinition
+---@field RocHull ItemDefinition
+---@field CyclopsHull ItemDefinition
+---@field NidhoggHull ItemDefinition
 ---@field StarbaseFabricator ItemDefinition
 
 ---@class (exact) ItemsConstructs

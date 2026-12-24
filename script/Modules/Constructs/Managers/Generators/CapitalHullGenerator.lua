@@ -103,6 +103,8 @@ local MOUNT_IDS_BY_PAIR = {
 ---@field surfaceBand? string
 ---@field z? number
 ---@field xFactor? number
+---@field centre? boolean one mount on the centreline in place of a pair
+---@field arc? number degrees it turns to either side of dead ahead (all the way round if not given)
 ---@field yFactor? number
 ---@field padRadius? number
 ---@field mountSizeClass? string
@@ -322,6 +324,7 @@ local function addStructuralSockets(hull, dimensions, mountDecks)
         local z = -forward
         local xFactor = descriptor.xFactor
             or (surfaceBand == MountSurfaceBand.Side and 0.74 or 0.78)
+        if descriptor.centre then xFactor = 0 end
         local below = surfaceBand == MountSurfaceBand.Bottom
             or surfaceBand == MountSurfaceBand.Ventral
             or surfaceBand == MountSurfaceBand.Underside
@@ -356,7 +359,7 @@ local function addStructuralSockets(hull, dimensions, mountDecks)
         local halfH = math.abs(face - foot) * 0.5
         local midY = (face + foot) * 0.5
 
-        for _, side in ipairs({ MountSide.Port, MountSide.Starboard }) do
+        for _, side in ipairs(descriptor.centre and { MountSide.Center } or { MountSide.Port, MountSide.Starboard }) do
             local sideSign = side == MountSide.Port and -1 or 1
             local x = sideSign * centerX
             local normal = normalForSurface(surfaceBand, sideSign)
@@ -379,13 +382,16 @@ local function addStructuralSockets(hull, dimensions, mountDecks)
             end
 
             table.insert(sockets, {
+                -- (a lone mount is half of no pair)
                 socketId = socketIdFor(descriptor, side, index),
-                pairId = descriptor.pairId or descriptor.socketId or ("socket_" .. index),
+                pairId = not descriptor.centre
+                    and (descriptor.pairId or descriptor.socketId or ("socket_" .. index)) or nil,
                 zone = descriptor.zone,
                 side = side,
                 surfaceBand = surfaceBand,
                 mountSizeClass = descriptor.mountSizeClass,
                 mountRole = descriptor.mountRole,
+                arc = descriptor.arc,
                 allowedSizeClasses = descriptor.allowedSizeClasses
                     and copyTable(descriptor.allowedSizeClasses)
                     or nil,
@@ -407,7 +413,7 @@ end
 ---@field id? integer
 ---@field archetype? string
 ---@field dimensions? { length?: number, beam?: number, height?: number }
----@field mountDecks? table<string, unknown>
+---@field mountDecks? CapitalHullMountDecks
 ---@field material? MaterialInstance
 ---@field variantKey? string
 ---@field faction? string

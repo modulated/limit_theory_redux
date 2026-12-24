@@ -1671,8 +1671,11 @@ function Meridian:onStateSim(data)
     elseif self.playerShip then
         AbilitySystem:clearShip(self.playerShip)
     end
+    require("Modules.Constructs.Managers.CarrierBays").update(self)
     self:updateRevenge(dt)
     self:updateWanted(dt)
+    require("Modules.NPC.Proctors").update(self, dt)
+    require("Modules.NPC.StrayRaids").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     Profiler.End()
