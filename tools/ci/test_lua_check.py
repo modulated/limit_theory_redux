@@ -968,10 +968,7 @@ class BareFunctions(unittest.TestCase):
             "---@cast x Foo # cast to function wrapper",
             "---@overload fun(x: number): Foo function overload note",
             "---@alias RefValue table<unknown, unknown>|function|userdata|thread|string|number|boolean",
-            "---@alias TableKey string|number|boolean|table<unknown, unknown>|function|userdata|thread",
-            "---@alias TableVal string|number|boolean|table<unknown, unknown>|function|userdata|thread|ffi.cdata*",
             "---@alias InspectVal string|number|boolean|table<unknown, unknown>|function|userdata|thread|ffi.cdata*|nil",
-            "---@alias TableValue boolean|number|string|function|userdata|LuaTableValue",
             "---@alias SaveValue nil|boolean|number|string|SaveTable|function",
             "local a = x --[[@as fun(...: unknown): unknown]]",
             'local b = x --[[@as "function"]]',
@@ -980,6 +977,57 @@ class BareFunctions(unittest.TestCase):
             "-- comment mentioning --[[@as function]]",
             "-- plain comment mentioning function and table<string, function>",
             "--- doc prose mentioning function without a tag",
+        ])
+        self.assertEqual(self.scan(src), [])
+
+    def test_detects_deleted_catchall_aliases_with_bare_function(self):
+        src = "\n".join([
+            "---@alias TableKey string|number|function",
+            "---@alias TableVal string|number|function",
+            "---@alias TableValue string|number|function",
+        ])
+        self.assertEqual(
+            [(tag, line) for tag, line, _ in self.scan(src)],
+            [("alias", 1), ("alias", 2), ("alias", 3)],
+        )
+
+    def test_detects_untyped_fun_parameters(self):
+        src = "\n".join([
+            "---@param cb fun(number): string?",
+            "---@return (fun(number): string?)?",
+            "---@overload fun(self): Foo",
+            "---@field handler fun(a: number, b)",
+            "---@type fun<T>(T): T",
+            "---@param nested fun(cb: fun(number)): boolean",
+            "---@param tbl fun({ x: number }): void",
+            "local f = x --[[@as fun(self)]]",
+        ])
+        self.assertEqual(
+            [(tag, line) for tag, line, _ in self.scan(src)],
+            [
+                ("param", 1),
+                ("return", 2),
+                ("overload", 3),
+                ("field", 4),
+                ("type", 5),
+                ("param", 6),
+                ("param", 7),
+                ("as", 8),
+            ],
+        )
+
+    def test_allows_typed_fun_parameters_and_varargs(self):
+        src = "\n".join([
+            "---@param cb fun(): void",
+            "---@param cb2 (fun(payload: number): string?)?",
+            "---@param fwd fun(...): ...",
+            "---@param fmtFn fun(fmt: string, ...): string",
+            "---@param varFn fun(fmt: string, ...: number): string",
+            "---@param genFn fun<T>(x: T): T",
+            "---@param complex fun(a: table<string, number>, b: { x: number, y: string }): boolean",
+            "---@overload fun(name?: string): DeltaTimer",
+            "---@param s string fun(number) in prose",
+            '---@param k "fun(number)"|"ok"',
         ])
         self.assertEqual(self.scan(src), [])
 

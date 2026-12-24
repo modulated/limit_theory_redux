@@ -8,7 +8,7 @@
 ---@class (exact) DeltaTimer
 ---@field name? string
 ---@field package _timers table<string, TimerEntry>
----@overload fun(self): DeltaTimer
+---@overload fun(name?: string): DeltaTimer
 local DeltaTimer = Class("DeltaTimer",
     ---@param self DeltaTimer
     ---@param name? string

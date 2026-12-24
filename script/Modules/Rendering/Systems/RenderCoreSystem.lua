@@ -280,7 +280,6 @@ local BACKDROP_BLUR_WIDTH = 6
 ---@field luts table<string, ColorLutEntry>|nil
 ---@field autoExposureMid Tex2D|nil
 ---@field autoExposureBuffer Tex2D|nil
----@overload fun(self): RenderCoreSystem
 ---@overload fun(): RenderCoreSystem
 local RenderCoreSystem = Class("RenderCoreSystem", function(self)
     require("Shared.Definitions.MaterialDefs")
