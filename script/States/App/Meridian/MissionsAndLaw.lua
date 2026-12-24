@@ -588,8 +588,11 @@ end
 --- visit. It passes for an ordinary station until revealed.
 ---@param docks StationDock[] this system's stations' docks
 function Meridian:markHideout(docks)
-    if not self:systemHasHideout(#docks) then return end
+    local places = self.stationPlaces or #docks
+    if not self:systemHasHideout(places) then return end
+    -- (the last of those the system came with: gone, once destroyed)
     local dock = docks[#docks]
+    if not dock or dock.key ~= self:stationKey(places) then return end
     dock.faction = Factions.here(Factions.Pirate)
     dock.hideout = true
     -- Stormed and taken, it flies the player's flag

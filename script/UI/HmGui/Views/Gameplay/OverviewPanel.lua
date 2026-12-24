@@ -227,6 +227,17 @@ local function actionsFor(entry)
         end
     end
 
+    -- Stations (not the player's own): attacked only after a question
+    local dock = entry.category == "station" and entry.dock or nil
+    if dock and not dock.outpost and not game.docked and dock.faction ~= "player"
+        and dock.faction ~= require("Modules.NPC.Polities").PLAYER then
+        if game:isTarget(entry.entity) then
+            add("Clear target", function() game:releaseTarget(entry.entity) end)
+        else
+            add("Attack", function() game:attackTarget(entry.entity, entry.name, dock.faction) end)
+        end
+    end
+
     -- Rocks, moons and planets: the mining laser's or a lance's target (a
     -- field is a place, not a rock; a moon or a planet is cut at its surface)
     local planetLance = game:miningMount(nil, "planet") ~= nil

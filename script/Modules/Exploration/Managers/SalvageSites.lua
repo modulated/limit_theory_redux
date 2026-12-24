@@ -1255,14 +1255,15 @@ end
 ---@param pos {x: number, y: number, z: number}
 ---@param shipName string
 ---@param drops SalvageDrop[]
+---@param label string|nil what it is called, when it isn't the player's ship
 ---@return SalvageHulk|nil hulk
-function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops)
+function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops, label)
     if not game or not pos or not drops or #drops == 0 then return nil end
     self.world = self.world or game.world
     self.wreckSeq = (self.wreckSeq or 0) + 1
 
     local seed = (self.currentSystemId or 1) * 13337 + self.wreckSeq * 419 + math.floor((game.simTime or 0) * 10)
-    local meshes, scale = wreckOf(game.playerShip, seed, 0.042)
+    local meshes, scale = wreckOf(label == nil and game.playerShip or nil, seed, 0.042)
     local wreckPos = { x = pos.x, y = pos.y, z = pos.z }
     local entity, body = createStaticEntity(
         "SalvageHulk", seed, wreckPos, scale, meshes, nil, nil, nil, true)
@@ -1273,7 +1274,7 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops)
     end
 
     -- (what lists it adds " Wreck" to the label: "Your Imp Wreck")
-    local labelName = "Your " .. (shipName or "Ship")
+    local labelName = label or ("Your " .. (shipName or "Ship"))
     ---@type SalvageSite
     local site = {
         transient = true,

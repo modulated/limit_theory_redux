@@ -85,11 +85,13 @@ In order: each step builds on the one before.
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
    - [ ] **Goods that wait for their system.** An Attendant's Shard comes with the Attendant.
-   - [ ] **Destroyable stations.** The Worldscar Lance is meant to crack them: nothing can shoot
-         a station yet, a Cetus included. One destroyed is lost for good.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **Endgame entities**, then **names and lore**.
+   - [ ] **Endgame entities.** The Drifter (only hurt while several ships hold it with a new
+         harpoon module), the Attendant and the Unmaker (each met and beaten once a game), the
+         Drowned Fleet and the Iron Watch.
+   - [ ] **Names and lore.** About one name in three is one of the written ones; the rest are
+         generated in the same style.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones
    come from ranks, bounties and wrecks, illicit ones only from pirate hideouts.

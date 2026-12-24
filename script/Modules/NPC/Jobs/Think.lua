@@ -559,6 +559,8 @@ function Think.chooseJob(npc, ctx)
     end
 
     local stats = npc.pilot.stats
+    local siege = require("Modules.NPC.StationSieges").job(npc)
+    if siege then return siege end
     if stats.job == "lunar" then
         -- A Bakunawa anchored off its moon holds its post
         return Actions.Wait(60, "Lance on the surface")

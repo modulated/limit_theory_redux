@@ -121,7 +121,8 @@ function Meridian:populateSystem()
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local usedStationNames = {}
     places.docks = {}
-    for index, station in ipairs(self.stations or {}) do
+    for listed, station in ipairs(self.stations or {}) do
+        local index = station.stationPlace or listed
         local rbCmp = station:get(PhysicsComponents.RigidBody)
         local body = rbCmp and rbCmp:getRigidBody()
         if body then
@@ -199,6 +200,30 @@ function Meridian:populateSystem()
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
+    require("Modules.NPC.StationSieges").enter(self)
+end
+
+--- A station destroyed: its hulk stays where it is, dark, and out of every
+--- list a station is in.
+---@param entity Entity
+---@param label string what it is called now
+function Meridian:retireStation(entity, label)
+    for i = #(self.stations or {}), 1, -1 do
+        if self.stations[i] == entity then table.remove(self.stations, i) end
+    end
+    table.insert(self.sceneEntities, { entity = entity, ownsBody = true })
+    if entity.weaponBattery then
+        self.weaponCombat:removeBattery(entity.weaponBattery)
+        entity.weaponBattery = nil
+    end
+    local health, targetable = entity:get(CoreComponents.Health), entity:get(ConstructComponents.Targetable)
+    if health then health:setCurrentHealth(0) end
+    if targetable then targetable:setEnabled(false) end
+    for _, entry in ipairs(self.labeledEntities or {}) do
+        if entry.entity == entity then entry.label, entry.color = label, { 0.55, 0.58, 0.62 } end
+    end
+    if self:isTarget(entity) then self:releaseTarget(entity, true) end
+    SystemOverview:invalidate()
 end
 
 --- A new game starts in a new galaxy, in its first
@@ -262,6 +287,7 @@ function Meridian:resetGalaxy()
     require("Modules.NPC.RiftEntities").reset()
     require("Modules.NPC.RiftHunters").reset()
     require("Modules.NPC.Outcasts").reset()
+    require("Modules.NPC.StationSieges").reset()
     Attrition:reset()
     Demand:reset()
     Freight.reset()
@@ -529,7 +555,9 @@ function Meridian:destroyScene(keepShip)
         self:removeSceneConstruct(self.sceneConstructs[i])
     end
 
-    for index, station in ipairs(self.stations or {}) do
+    require("Modules.NPC.StationSieges").leave()
+    for listed, station in ipairs(self.stations or {}) do
+        local index = station.stationPlace or listed
         -- The player's orders here wait for the station to come back (their
         -- escrow with them), rather than going with its book
         MarketSystem:park(station, self:stationKey(index))
@@ -990,15 +1018,7 @@ local STATION_BASE_TURRETS = {
 ---@return string
 function Meridian:resolveStationTeam(station, stationIndex)
     if station.stationArchetype == "hideout" or station.isHideout == true then
-        local index = stationIndex
-        if not index then
-            for i, candidate in ipairs(self.stations or {}) do
-                if candidate == station then
-                    index = i
-                    break
-                end
-            end
-        end
+        local index = station.stationPlace or stationIndex
         local key = index and self:stationKey(index) or nil
         if key and require("Modules.NPC.PirateLord").seized[key] then
             return Factions.Player
@@ -1175,6 +1195,7 @@ end
 --- Spawn stations near planets.
 function Meridian:spawnStations()
     self.stations = {}
+    local StationSieges = require("Modules.NPC.StationSieges")
     -- What this system's moons hold, for the lunar operations and crews
     -- (before the trade hub is given its lines)
     self:recordMoons()
@@ -1212,7 +1233,16 @@ function Meridian:spawnStations()
         else
             stationArchetype = "miningOutpost"
         end
-        local station = StationGenerator:createStation(self.rng:get31(), {
+        -- (each from a stream of its own, so one destroyed leaves the others
+        -- as they were)
+        local rng = RNG.Create(self.rng:get31())
+        if StationSieges.isLost(self:stationKey(i)) then
+            StationNames.forStation(system, i, { fallbackSeed = self.seed, used = usedNames })
+            goto continue
+        end
+        -- The first still standing is the system's trade hub
+        local isHub = #self.stations == 0 and stationArchetype ~= "hideout"
+        local station = StationGenerator:createStation(rng:get31(), {
             archetype = stationArchetype,
             position = stationPos,
             scale = cfg.stationScale,
@@ -1229,17 +1259,19 @@ function Meridian:spawnStations()
         station:add(EconomyComponents.Stock())
         station:add(EconomyComponents.Workforce(ProductionSystem.standingCrew(station.stationArchetype)))
         station:add(EconomyComponents.OrderBook())
-        station.isTradeHub = (i == 1)
+        station.stationPlace = i
+        station.isTradeHub = isHub
+        StationSieges.fit(station, stationArchetype, self:stationKey(i))
         local _, hostilityIdx = self:currentHostility()
         station.systemHostility = hostilityIdx
         station.systemRuleset = system and system.ruleset and system.ruleset.name or nil
         local oreIds = self:systemOreIds()
-        local op = i == 1 and LunarOps.at(self.currentSystemId or 1)
+        local op = isHub and LunarOps.at(self.currentSystemId or 1)
         station.lunarMineral = op and op.itemId or nil
-        station.remnantSupply = i == 1 and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
+        station.remnantSupply = isHub and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
             self.currentSystemId or 1, hostilityIdx) or nil
-        ProductionSystem:assign(station, self.rng, i == 1 or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
-        StationTradeSystem:stock(station, self.rng, oreIds)
+        ProductionSystem:assign(station, rng, isHub or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
+        StationTradeSystem:stock(station, rng, oreIds)
 
         table.insert(self.stations, station)
         local stationLabel = StationNames.forStation(system, i, {
@@ -1254,7 +1286,9 @@ function Meridian:spawnStations()
         if ls and ls.tick and numStations > 0 then
             ls.tick(0.65 + 0.08 * (i / numStations))
         end
+        ::continue::
     end
+    self.stationPlaces = numStations
     self:spawnPlayerStations()
 end
 

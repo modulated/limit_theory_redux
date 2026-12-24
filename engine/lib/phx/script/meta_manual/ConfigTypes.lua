@@ -704,6 +704,22 @@ function _ConfigCredits:formatted() end
 ---@field veilbreakers { from: integer, every: number[], guards: integer[], distance: number[], guard: number, stay: number }
 ---@field oathless { from: integer, every: number[], distance: number, stay: number, fleeAt: number, spool: number, standing: number }
 
+---@class (exact) ConfigGameStationSieges
+---@field hull table<string, number> by archetype
+---@field shield number
+---@field recharge number
+---@field armor number
+---@field floor number
+---@field weapons { worldscar: number, kingsbane: number, anathema: number, riftmaw: number }
+---@field anchored number
+---@field warnEvery number
+---@field mends { after: number, over: number }
+---@field closed number
+---@field standing { attack: number, destroy: number, friends: number, hideout: number, saved: number }
+---@field salvage number
+---@field wreck { kinds: integer, share: number, most: integer }
+---@field besiegers { every: number[], warning: number, stay: number, ships: integer, perLevel: number, heavies: integer, distance: number, standoff: number, damage: number, pay: integer }
+
 ---@class (exact) ConfigGameRiftHunters
 ---@field meets number
 ---@field caller { next: number[], retry: number, from: integer, distance: number[], every: number, patience: number, strike: number, hesitates: number, shieldLeft: number, exposed: number }
@@ -1532,6 +1548,7 @@ function _ConfigCredits:formatted() end
 ---@field riftEntities ConfigGameRiftEntities
 ---@field riftHunters ConfigGameRiftHunters
 ---@field outcasts ConfigGameOutcasts
+---@field stationSieges ConfigGameStationSieges
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

@@ -74,6 +74,7 @@ function StationGenerator:createStation(seed, config, stats)
 
     -- Create entity
     local entity = SpaceStationEntity(seed, meshes, stats)
+    entity.stationMesh = mesh
     entity.stationArchetype = model.archetype
 
     -- Setup physics if configured

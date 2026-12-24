@@ -114,6 +114,7 @@
 ---@field public followers FollowerEntry[]|nil
 ---@field public gateWatch JumpGateWatch|nil
 ---@field public homeStation SavedHomeStation|nil
+---@field public stationPlaces integer|nil how many stations this system came with
 ---@field public jumpDriveReady number|nil
 ---@field public jumpGates JumpGatePlacement[]|nil
 ---@field public lastScanAt number|nil
@@ -972,7 +973,7 @@ function Meridian:refreshHostilities()
     end
     for index, station in ipairs(self.stations or {}) do
         if station and station:isValid() then
-            local team = self:resolveStationTeam(station, index)
+            local team = self:resolveStationTeam(station, station.stationPlace or index)
             local targetable = station:get(ConstructComponents.Targetable)
             if targetable then
                 targetable:setTeam(team)
@@ -1046,7 +1047,8 @@ function Meridian:onCombatHit(event)
         Reputation:playerDamaged(record.faction)
         -- Shooting at lawful ships is a crime (not at security already
         -- after the player: that is self-defence)
-        if Wanted.isLawful(record.faction) and not (Factions.isLawful(record.faction) and Wanted:stars() >= 1) then
+        if Wanted.isLawful(record.faction) and not require("Modules.NPC.StationSieges").besieges(record)
+            and not (Factions.isLawful(record.faction) and Wanted:stars() >= 1) then
             Wanted:crime("hit")
         end
     end
@@ -1158,7 +1160,8 @@ function Meridian:onCombatKill(event)
     require("Modules.NPC.PlayerFaction"):onNpcKilled(self, record)
     require("Modules.NPC.PirateLord"):onNpcKilled(self, record)
     -- Killing a lawful ship is a crime; security's own the worst
-    if Wanted.isLawful(record.faction) then
+    -- (but not one of a fleet besieging a station here)
+    if Wanted.isLawful(record.faction) and not require("Modules.NPC.StationSieges").besieges(record) then
         Wanted:crime(Factions.isLawful(record.faction) and "killSecurity" or "kill")
     end
 end
@@ -1684,6 +1687,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.RiftEntities").update(self, dt)
     require("Modules.NPC.RiftHunters").update(self, dt)
     require("Modules.NPC.Outcasts").update(self, dt)
+    require("Modules.NPC.StationSieges").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     Profiler.End()

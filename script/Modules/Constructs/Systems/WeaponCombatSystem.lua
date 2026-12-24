@@ -386,6 +386,7 @@ function WeaponCombatSystem:refreshTargets(dt)
                     team = team,
                     sizeClass = sizeClass,
                     label = team .. ":" .. sizeClass,
+                    reach = entity.stationArchetype and bodyComponent and bodyComponent:getRadius() or nil,
                     position = Position(position.x, position.y, position.z),
                     velocity = Vec3f(0, 0, 0),
                     hasPosition = true,
@@ -458,7 +459,8 @@ end
 ---@param contactIndex ContactIndex|FallbackContactIndex
 ---@param battery WeaponBattery
 ---@param live WeaponContact[]
-local function selectCandidates(contactIndex, battery, live)
+---@param targets table<EntityId, WeaponContact>
+local function selectCandidates(contactIndex, battery, live, targets)
     local candidates = battery.targetCandidates
     for index = #candidates, 1, -1 do
         candidates[index] = nil
@@ -481,12 +483,14 @@ local function selectCandidates(contactIndex, battery, live)
         if record and record.id ~= shipId then
             ---@type boolean
             local engages
-            if hostileTeams then
+            if record.reach then
+                engages = false -- a station: only when told to (below)
+            elseif hostileTeams then
                 engages = hostileTeams[record.team] == true
             else
                 engages = batteryTeam == nil or record.team ~= batteryTeam
             end
-            if not engages then
+            if not engages and not record.reach then
                 if attackId and record.id == attackId then
                     engages = true
                 elseif attackCount > 0 then
@@ -504,6 +508,12 @@ local function selectCandidates(contactIndex, battery, live)
                 candidates[outCount] = record
             end
         end
+    end
+    -- A station it was told to attack, however far its middle is: the hull
+    -- is much nearer (guns can't hurt one otherwise, StationSieges)
+    local station = attackId and targets[attackId]
+    if station and station.reach then
+        candidates[outCount + 1] = station
     end
 end
 
@@ -526,7 +536,7 @@ function WeaponCombatSystem:preUpdate(dt)
     local contactIndex = self.contactIndex
     for i = 1, #self.batteries do
         local battery = self.batteries[i]
-        selectCandidates(contactIndex, battery, live)
+        selectCandidates(contactIndex, battery, live, self.targets)
         battery:assignTargets(dt)
         battery:syncTurretTransforms()
     end

@@ -82,6 +82,8 @@ do
     local galaxy = GalaxyGenerator:generate(77, { position = Position(0, 0, 0), name = "Home" }, ScaleConfig.universe, Config.game.galaxy)
     Polities:generate(galaxy, 77, 1, 1)
 
+    ---@type integer[] the seed each station was made from, in order
+    local madeFrom = {}
     -- Attach WorldAndScene methods onto a mock Meridian class
     local MockMeridian = {}
     local mockDeps = {
@@ -103,6 +105,7 @@ do
             createStation = function(_, seed, cfg)
                 local st = SpaceStationEntity(seed, {}, nil)
                 st.stationArchetype = cfg.archetype
+                madeFrom[#madeFrom + 1] = seed
                 local rb = makeRigidBody(cfg.position, 9.5)
                 rb:setScale(cfg.scale or 0.01)
                 local rbCmp = assert(st:get(PhysicsComponents.RigidBody))
@@ -234,9 +237,33 @@ do
     weaponCombat:clear()
     check(#weaponCombat:getBatteries() == 0, "WeaponCombatSystem:clear cleans up active combat batteries")
     Registry:destroyEntity(raider, Registry.DESTROY_MODE.DESTROY_CHILDREN)
-    for _, st in ipairs(game.stations) do
-        Registry:destroyEntity(st, Registry.DESTROY_MODE.DESTROY_CHILDREN)
+    local function clearStations()
+        weaponCombat:clear()
+        for _, st in ipairs(game.stations) do
+            Registry:destroyEntity(st, Registry.DESTROY_MODE.DESTROY_CHILDREN)
+        end
+        for i = #madeFrom, 1, -1 do madeFrom[i] = nil end
+        game.rng = RNG.Create(77)
     end
+    clearStations()
+
+    -- A station destroyed (StationSieges) is not built again, and the others
+    -- are who they were
+    local StationSieges = require("Modules.NPC.StationSieges")
+    game:spawnStations()
+    local before = { madeFrom[1], madeFrom[2], madeFrom[3], madeFrom[4] }
+    clearStations()
+    StationSieges.restore({ states = { [game:stationKey(1)] = { lost = true }, [game:stationKey(3)] = { hull = 0.4 } } })
+    game:spawnStations()
+    check(#game.stations == 3 and madeFrom[1] == before[2] and madeFrom[2] == before[3] and madeFrom[3] == before[4],
+        "a destroyed station stays gone, and the others are unchanged")
+    check(game.stations[1].stationPlace == 2 and game.stations[1].isTradeHub == true and game.stations[2].isTradeHub == false,
+        "the first one left is the trade hub now")
+    check(game.stations[3].stationArchetype == "hideout", "the hideout is still the hideout")
+    local worn = assert(game.stations[2]:get(CoreComponents.Health))
+    check(math.abs(worn:getCurrentHealth() / worn:getMaxHealth() - 0.4) < 1e-6, "a damaged one is still damaged")
+    StationSieges.reset()
+    clearStations()
 end
 
 print(string.format("\ntest-station-weapon-battery: %d passed, %d failed", passed, failed))

@@ -708,3 +708,44 @@ turnRate = 0.7
 detectRange = 60
 sensor = 1
 offenseTier = 5
+
+# A fleet that besieges a station (StationSieges): it flies the colours of
+# whoever sent it
+[npc.roles.besieger]
+faction = "security"
+label = "Siege Breaker"
+gunship = true
+hull = 5
+archetype = "titan"
+scale = 0.042
+sizeClass = "large"
+maxHealth = 6000
+maxShield = 4200
+shieldRegen = 40
+armor = 10
+maxSpeed = 0.32
+accel = 0.11
+turnRate = 0.6
+detectRange = 60
+sensor = 1
+offenseTier = 4
+weapon = "Kingsbane"
+
+[npc.roles.besiegerEscort]
+faction = "security"
+label = "Siege Escort"
+gunship = true
+hull = 3
+archetype = "compact"
+scale = 0.028
+sizeClass = "medium"
+maxHealth = 1200
+maxShield = 800
+shieldRegen = 14
+armor = 5
+maxSpeed = 0.5
+accel = 0.22
+turnRate = 1.1
+detectRange = 60
+sensor = 1
+offenseTier = 3

@@ -121,6 +121,12 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local dy = tPos.y - sPos.y
     local dz = tPos.z - sPos.z
     local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+    -- A station is as far as its hull, not its middle
+    local span = dist
+    if targetEntity and targetEntity.stationArchetype then
+        local rb = targetEntity:get(PhysicsComponents.RigidBody)
+        dist = math.max(0, dist - (rb and rb:getRadius() or 0))
+    end
     if dist < 1e-4 then return 0.92, 1.0, "LOCK", "OPTIMAL" end
 
     local srcLoadout = sourceShip and sourceShip:get(ConstructComponents.Loadout)
@@ -154,7 +160,7 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     shroudMult = shroudMult * FlightModifierHelper.jam(sourceShip)
 
     -- Tangential (orbit) speed -> used by both guided speed-damping and turret angular tracking
-    local ux, uy, uz = dx / dist, dy / dist, dz / dist
+    local ux, uy, uz = dx / span, dy / span, dz / span
     local rvx = (tVel and tVel.x or 0) - (sVel and sVel.x or 0)
     local rvy = (tVel and tVel.y or 0) - (sVel and sVel.y or 0)
     local rvz = (tVel and tVel.z or 0) - (sVel and sVel.z or 0)

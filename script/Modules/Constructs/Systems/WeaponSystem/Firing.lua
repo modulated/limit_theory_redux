@@ -169,6 +169,16 @@ local function updateFromTrackingBuffers(self, state, buf)
                 state.losObstacles)
         end
         turret.hasLineOfSight = hasSight
+        -- A station is bigger than most guns reach: one aimed at a point too
+        -- far away, or behind some other part, tries the next
+        if hasSol and (not inRange or hasSight == false) then
+            local record = state.mountTargetRecords and state.mountTargetRecords[i]
+            local seed = state.mountTargetPointSeeds and state.mountTargetPointSeeds[i]
+            if record and record.reach and seed then
+                turret.aimShift = (turret.aimShift or 0) + 1
+                state.mountTargetPointSeeds[i] = seed + 1
+            end
+        end
         if canFire and hasSight == true then
             bufReady[i] = 1
             anyReady = true

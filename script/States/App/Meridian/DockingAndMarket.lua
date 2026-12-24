@@ -284,6 +284,10 @@ end
 ---@param dock StationDock
 ---@return string|nil reason
 function Meridian:dockRefusal(dock)
+    local closed = require("Modules.NPC.StationSieges").closedFor(dock.key, self.simTime or 0)
+    if closed then
+        return string.format("%s is closed for repairs: %d min.", dock.label, math.ceil(closed / 60))
+    end
     if dock.outpost or dock.faction == Factions.Player or dock.faction == Polities.PLAYER then return nil end
     -- A hideout: open to the pirates' friends, and to anyone the law here
     -- is after
