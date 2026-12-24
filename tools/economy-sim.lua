@@ -2054,28 +2054,55 @@ local function updateTraderInner(dt)
         trader.sold = trader.sold + result.credits
     end
 
-    -- The margin a second: a station a few jumps off has to pay for them
-    local bestItem, bestTarget, bestRate = nil, nil, 0
+    -- What a hold bought here would bring at each other station, a second: a
+    -- station a few jumps off has to pay for them. Of each good, only as many
+    -- as are wanted there, dearest margin a tonne first, as a player fills a hold
+    local bestTarget, bestRate = nil, 0
+    ---@type { item: ItemDefinition, units: integer, perTonne: number }[]|nil
+    local bestLoad = nil
+    local listing = MarketSystem:listing(here)
+    local keep = 1 - Config.game.market.salesTax
     for _, there in ipairs(stations) do
         if there ~= here then
-            local seconds = args.trip + args.jump * jumpsBetween(here.system, there.system)
-            for _, row in ipairs(MarketSystem:listing(here)) do
+            ---@type { item: ItemDefinition, units: integer, perTonne: number, gain: number }[]
+            local load = {}
+            for _, row in ipairs(listing) do
                 local other = MarketSystem:quote(there, row.item.id)
-                if row.ask and other.bid and (other.bid - row.ask) / seconds > bestRate then
-                    bestItem, bestTarget, bestRate = row.item, there, (other.bid - row.ask) / seconds
+                if row.ask and other.bid and other.bid * keep > row.ask then
+                    load[#load + 1] = {
+                        item = row.item,
+                        units = math.min(row.askUnits, other.bidUnits),
+                        perTonne = (other.bid * keep - row.ask) / math.max(row.item.mass, 0.01),
+                        gain = other.bid * keep - row.ask,
+                    }
                 end
             end
+            table.sort(load, function(x, y)
+                if x.perTonne ~= y.perTonne then return x.perTonne > y.perTonne end
+                return x.item.id < y.item.id
+            end)
+            ---@type number, number
+            local room, gain = Config.game.cargo.holdCapacity, 0
+            for _, lot in ipairs(load) do
+                lot.units = math.min(lot.units, math.floor(room / math.max(lot.item.mass, 0.01)))
+                room = room - lot.units * lot.item.mass
+                gain = gain + lot.units * lot.gain
+            end
+            local rate = gain / (args.trip + args.jump * jumpsBetween(here.system, there.system))
+            if rate > bestRate then bestTarget, bestRate, bestLoad = there, rate, load end
         end
     end
-    if bestItem and bestTarget then
-        -- Buy while the spread lasts: each unit taken lifts the next ask
-        while true do
-            local ask = MarketSystem:quote(here, bestItem.id).ask
-            local bid = MarketSystem:quote(bestTarget, bestItem.id).bid
-            if not ask or not bid or bid <= ask then break end
-            local result = MarketSystem:buyAtMarket(here, here.marketKey, bestItem.id, 1)
-            if result.filled < 1 then break end
-            trader.bought = trader.bought + result.credits
+    if bestTarget and bestLoad then
+        for _, lot in ipairs(bestLoad) do
+            local bid = MarketSystem:quote(bestTarget, lot.item.id).bid or 0
+            -- Buy while the spread lasts: each unit taken lifts the next ask
+            for _ = 1, lot.units do
+                local ask = MarketSystem:quote(here, lot.item.id).ask
+                if not ask or bid * keep <= ask then break end
+                local result = MarketSystem:buyAtMarket(here, here.marketKey, lot.item.id, 1)
+                if result.filled < 1 then break end
+                trader.bought = trader.bought + result.credits
+            end
         end
         trader.station = bestTarget
     else

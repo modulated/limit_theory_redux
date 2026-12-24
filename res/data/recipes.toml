@@ -1193,7 +1193,7 @@ class = "Refinery"
 duration = 16
 inputs = [
     { item = "Energy Cell", count = 2 },
-    { item = "Phenokite", count = 2 },
+    { item = "Phenokite", count = 3 },
 ]
 outputs = [
     { item = "Lithium", count = 3 },
@@ -1207,7 +1207,7 @@ class = "Refinery"
 duration = 16
 inputs = [
     { item = "Energy Cell", count = 2 },
-    { item = "Desoxene", count = 2 },
+    { item = "Desoxene", count = 3 },
     { item = "Bauxite", count = 1 },
 ]
 outputs = [
@@ -3025,7 +3025,7 @@ name = "Gallowstone Sintering"
 class = "Refinery"
 duration = 15
 inputs = [
-    { item = "Gallowstone", count = 4 },
+    { item = "Gallowstone", count = 5 },
     { item = "Energy Cell", count = 1 },
 ]
 outputs = [
@@ -3714,7 +3714,7 @@ inputs = [
     { item = "Energy Cell", count = 10 },
     { item = "Capacitor Cell", count = 7 },
     { item = "Gravewrought Steel", count = 4 },
-    { item = "Gallowstone", count = 24 },
+    { item = "Gallowstone", count = 30 },
 ]
 outputs = [
     { item = "Dead Man's Covenant", count = 1 },

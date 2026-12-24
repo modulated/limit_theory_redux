@@ -207,7 +207,7 @@ item = "Mining Laser"
 slot = "weapon"
 size = "S"
 description = "Cuts ore out of the rock you have targeted, until you stop it. It only seals a rift's crust. Don't ask how they found out."
-tool = { kind = "mining", cycle = 6, units = 2 }
+tool = { kind = "mining", cycle = 7, units = 2 }
 
 [[module]]
 id = 18
@@ -422,7 +422,7 @@ item = "Nebula Siphon"
 slot = "weapon"
 size = "S"
 description = "Scoops gas while you fly through a cloud. It sings on the way in. The pitch tells you the gas, and sometimes your name."
-tool = { kind = "scoop", cycle = 4.5, units = 3 }
+tool = { kind = "scoop", cycle = 6.0, units = 3 }
 
 [[module]]
 id = 40
@@ -432,7 +432,7 @@ prize = true
 slot = "weapon"
 size = "S"
 description = "Draws gas in faster and wastes less of it. It hums the same note whatever the cloud. The crews stopped guessing."
-tool = { kind = "scoop", cycle = 3.5, units = 5 }
+tool = { kind = "scoop", cycle = 4.5, units = 5 }
 
 [[module]]
 id = 41

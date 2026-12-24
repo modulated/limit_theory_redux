@@ -88,7 +88,7 @@ name = "Desoxene"
 group = "Ore"
 mass = 4
 volume = 2.2
-price = 20
+price = 13
 description = "Pale rock from the inner belts, refined into silicon and boron. The first thing most miners cut, and the last thing they brag about."
 
 [[item]]
@@ -97,7 +97,7 @@ name = "Siderite"
 group = "Ore"
 mass = 6
 volume = 3.3
-price = 30
+price = 20
 description = "Rust-streaked rock from the common belts, smelted into iron. Every hull you have ever seen began as a pile of this."
 
 [[item]]
@@ -106,7 +106,7 @@ name = "Pyrite"
 group = "Ore"
 mass = 7
 volume = 3.9
-price = 35
+price = 23
 description = "Brassy ore, smelted into copper and slag. It has been mistaken for gold for as long as there has been gold."
 
 [[item]]
@@ -115,7 +115,7 @@ name = "Bauxite"
 group = "Ore"
 mass = 4
 volume = 2.2
-price = 25
+price = 20
 description = "Red clay ore from the rocky belts, smelted into aluminum. It gets into the vents, the food and the letters home."
 
 [[item]]
@@ -124,7 +124,7 @@ name = "Phenokite"
 group = "Ore"
 mass = 4
 volume = 2.2
-price = 40
+price = 30
 description = "A pale green mineral that gives beryllium and lithium. Good light armor and good batteries come out of the same stone."
 
 [[item]]
@@ -141,7 +141,7 @@ name = "Chondrite"
 group = "Ore"
 mass = 6
 volume = 3.3
-price = 28
+price = 18
 description = "Dark, sooty stone from the oldest belts, burned down to carbon. It was here before the planets, and does not think much of them."
 [[item]]
 id = 71
@@ -332,7 +332,7 @@ name = "Hydrogen"
 group = "Gases"
 mass = 1
 volume = 2
-price = 25
+price = 21
 description = "The commonest thing there is. Ships drink it, reactors burn it, and gatefire is mostly this and a little remnant."
 
 [[item]]
@@ -359,7 +359,7 @@ name = "Oxygen"
 group = "Gases"
 mass = 1
 volume = 2
-price = 30
+price = 25
 description = "Metered, taxed and shared out by the hour. No station has ever been late with this bill."
 
 # --------------------------------------------------------------------------
@@ -2376,7 +2376,7 @@ name = "Wolframite"
 group = "Ore"
 mass = 9
 volume = 5.0
-price = 40
+price = 26
 description = "Dense tungsten ore from rocky and metallic belts, smelted into hard steel. Honest rock. Rift miners retire to it."
 
 [[item]]
@@ -2475,7 +2475,7 @@ name = "Gallowstone"
 group = "Ore"
 mass = 7
 volume = 3.9
-price = 25
+price = 16
 description = "Common gray rock from rocky belts, used for foundations and cheap armor. The first thing cut on any new claim, and the last thing owed on it."
 
 [[item]]
@@ -2484,7 +2484,7 @@ name = "Duskiron"
 group = "Ore"
 mass = 6
 volume = 3.3
-price = 35
+price = 23
 description = "Dark iron from the cold outer belts. Iron that never saw a sunrise. It takes an edge and keeps it."
 
 [[item]]

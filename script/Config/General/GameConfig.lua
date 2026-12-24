@@ -853,7 +853,7 @@ Config.game = {
         queue        = 40,
         -- Credits a passage, by hull class; `gutteringToll` times that when
         -- the gate is not bright, and capital ships are refused then
-        toll          = { S = 0, M = 100, L = 400, C = 2500 },
+        toll          = { S = 0, M = 100, L = 1000, C = 6000 },
         gutteringToll = 2,
         -- The most the Vesperate gets into one tank in an hour, and how
         -- often the live system's gates are seen to, seconds (long enough
@@ -1509,11 +1509,11 @@ Config.game = {
         bountyIssuer    = "security",
         -- Base pirate bounties; live kills scale by system hostility, Renown,
         -- and bounded consecutive kill streak (`combatStreak`), keeping
-        -- Level 3-4 hunting in the 32k-46k cr/h band.
+        -- Level 3-4 hunting in the 35k-50k cr/h band.
         bounties        = {
-            pirate = 525, pirateMerchant = 350, pirateMiner = 350, pirateScout = 250,
-            pirateRaider = 950, pirateDestroyer = 1400, pirateCruiser = 2200,
-            pirateBattleship = 7000, pirateDreadnought = 14000,
+            pirate = 640, pirateMerchant = 430, pirateMiner = 430, pirateScout = 300,
+            pirateRaider = 1150, pirateDestroyer = 1700, pirateCruiser = 2700,
+            pirateBattleship = 8500, pirateDreadnought = 17000,
             motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
             remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
             ironGun = 1800, ironGuard = 3200, drownedShip = 3000, drownedFlagship = 11000,
@@ -1544,10 +1544,12 @@ Config.game = {
     -- Measured with `luajit tools/economy-sim.lua --config
     -- tools/economy-presets/tuning.lua` (8 seeds, 2 days), which runs this
     -- economy headless. Retune with the tool, not by eye.
-    -- Target late-game (Level 3-4) career bands:
-    --   active bounty hunting with combat streaks (--hunter --hideout): 32k-46k cr/h
-    --   military & station contracts (--contractor): 28k-42k cr/h
-    --   extraction & crafting careers: 26k-48k cr/h
+    -- Target career bands, in credits an hour:
+    --   safe work (mining, gas, flux, salvage, trade between systems,
+    --   crafting, contracts in a safe system): 20k-30k, mining up to 35k
+    --   dangerous work (Level 3-4 hunting and contracts): 30k-50k
+    --   a first capital hull after about 24 hours of nothing but mining
+    --   (--hull-curve)
     trade = {
         targetValue     = 12000, -- credits' worth of each thing a station likes to keep
         moonMineralTargetValue = 72000, -- deeper target book for high-value moon minerals
@@ -1600,7 +1602,7 @@ Config.game = {
     -- undercutting works.
     market = {
         brokerFee      = 0.02,   -- of an order's value, to place it (not refunded)
-        salesTax       = 0.03,   -- of what a sale brings in
+        salesTax       = 0.02,   -- of what a sale brings in
         orderLifetime  = 3600.0, -- game seconds an order stands for
         refreshInterval = 45.0,  -- game seconds between a station re-posting its orders
         stationMargin  = 0.07,   -- how far a station's own orders sit either side of its valuation
