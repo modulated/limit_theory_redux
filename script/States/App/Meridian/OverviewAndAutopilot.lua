@@ -14,6 +14,7 @@ return function(MeridianClass, D)
     local PlayerStations = D.PlayerStations
     local PlayerCargo = D.PlayerCargo
     local PlayerFactories = D.PlayerFactories
+    local Copy = require("Shared.Copy")
 
 --- The autopilot's colour in the messages the overview's actions leave.
 local AUTOPILOT_MESSAGE_COLOR = { 0.51, 0.92, 1.0 }
@@ -502,7 +503,8 @@ function Meridian:deployOutpost(kind, parent, parentName)
     AutoPilotSystem:engagePosition(self.playerShip, Position(p.x, p.y, p.z),
         Config.game.outposts.deployRange * 0.5)
     self.arrivalAction = { kind = "deploy", kind_ = kind, anchor = anchor, entity = parent }
-    self:notify(string.format("Autopilot: deploying a %s at %s", cfg.name, parentName or "the slot"),
+    self:notify(string.format("Autopilot: deploying %s at %s",
+        Copy.withIndefiniteArticle(cfg.name), parentName or "the slot"),
         AUTOPILOT_MESSAGE_COLOR)
 end
 

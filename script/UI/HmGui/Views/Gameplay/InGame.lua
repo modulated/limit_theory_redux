@@ -646,8 +646,10 @@ InGame:addContent({ render = function() if not mapOpen() then ContextMenu.render
 
 -- Floating WoW/EVE-style [Item] tooltip overlay over in-game HUD panels
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+local RichText = require("UI.HmGui.Components.Hud.RichText")
 InGame:addContent({ render = function() ItemTooltip.renderOverlay() end })
 InGame:addContent({ render = function() require("UI.HmGui.Components.Hud.EntityTooltip").renderOverlay() end })
+InGame:addContent({ render = function() RichText.endFrame() end })
 
 -- The debug menu (~), top right: drawn last, over everything
 local DebugMenu = require("UI.HmGui.Views.Gameplay.DebugMenu")

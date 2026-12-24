@@ -30,6 +30,11 @@ local C = E.color
 ---@field renderLine fun(line: RichToken[], font: Font, color: Color, over: boolean|nil)
 ---@field layout fun(holder: RichTextHolder, text: string, font: Font, width: number): RichToken[][]
 ---@field paragraph fun(text: string, fontName: string, size: number, color: Color, width: number, holder?: RichTextHolder|nil, spacing?: number|nil)
+---@field linkHeldMouse fun(): boolean
+---@field beginRow fun()
+---@field endRow fun()
+---@field resetRow fun()
+---@field endFrame fun()
 local RichText = {}
 
 ---@class (exact) RichRef
@@ -68,6 +73,42 @@ local lastDockCount = -1
 local lastDocks = nil
 --- Bumped when the index is rebuilt: cached parses older than it are redone
 RichText.version = 0
+
+-- Whether a RichText link held the mouse this frame, and last frame. HmGui
+-- gives the hover to the innermost box only, so a link inside a clickable
+-- row takes it from the row; the row asks `linkHeldMouse` to know it was
+-- still pointed at (StationFrame.row).
+local linkOver, linkWasOver = false, false
+local rowDepth = 0
+
+--- Whether a RichText link had the mouse last frame.
+---@return boolean
+function RichText.linkHeldMouse()
+    return linkWasOver
+end
+
+--- Enter a clickable row scope: links keep hover tooltips and right-click
+--- menus, while left-click `ShowInfo` is suppressed so the row selects.
+function RichText.beginRow()
+    rowDepth = rowDepth + 1
+end
+
+--- Exit a clickable row scope.
+function RichText.endRow()
+    if rowDepth > 0 then rowDepth = rowDepth - 1 end
+end
+
+--- Reset row scope depth (guard against mismatched calls across frames).
+function RichText.resetRow()
+    rowDepth = 0
+end
+
+--- Advance per-frame link hover ownership and reset row scope depth.
+--- Called once per frame when overlays render.
+function RichText.endFrame()
+    linkWasOver, linkOver = linkOver, false
+    rowDepth = 0
+end
 
 ---@param list {name: string, ref: RichRef}[]
 ---@param name string|nil
@@ -334,8 +375,9 @@ function RichText.renderLink(tok, font, base, bare)
     end
     Gui:endContainer()
     if not over then return end
-    -- A left click: all that is known of it (ShowInfo)
-    if Input:mouse():isPressed(MouseControl.Left) then
+    linkOver = true
+    -- A left click: all that is known of it (ShowInfo), unless inside a clickable row
+    if rowDepth == 0 and Input:mouse():isPressed(MouseControl.Left) then
         require("UI.HmGui.Views.Gameplay.ShowInfo").open(ref)
     end
     if ref.kind == "item" then

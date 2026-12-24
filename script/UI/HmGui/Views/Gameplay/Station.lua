@@ -295,8 +295,10 @@ Station:addContent({ render = function() if not mapOpen() then ContextMenu.rende
 
 -- Floating WoW/EVE-style [Item] tooltip overlay over the station screen
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+local RichText = require("UI.HmGui.Components.Hud.RichText")
 Station:addContent({ render = function() ItemTooltip.renderOverlay() end })
 Station:addContent({ render = function() require("UI.HmGui.Components.Hud.EntityTooltip").renderOverlay() end })
+Station:addContent({ render = function() RichText.endFrame() end })
 
 -- A question that has to be answered first (Meridian:confirmStandingCost),
 -- over everything

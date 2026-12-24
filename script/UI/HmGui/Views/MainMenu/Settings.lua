@@ -220,7 +220,7 @@ local interfaceTab = flatten {
         function(v) GameState.privacy.sendCrashReports = v end),
     UIComponent.MenuSlider {
         x = 790, y = 92, label = "Mouse Sensitivity",
-        toolTip = "How far the ship and the free and map cameras turn when you move the mouse.\n50% is the default.",
+        toolTip = "How far the ship, free camera, and map camera turn when you move the mouse.\n50% is the default.",
         min = 0.05, max = 1, increment = 0.05, format = percent,
         get = function() return GameState.input.mouseSensitivity end,
         set = function(v) GameState.input.mouseSensitivity = v end
@@ -265,9 +265,9 @@ local hudTab = flatten {
         get = function() return GameState.ui.hudPopupTime end,
         set = function(v) GameState.ui.hudPopupTime = v end
     }),
-    hudRow(204, "Fade When Idle", "Dims after a few quiet seconds, then hides; combat, a hit,\na target or a key brings it back.", UIComponent.MenuCheckbox {
+    hudRow(204, "Fade When Idle", "Dims after 4 s of calm and hides after 10 s; combat, a hit,\na target, or a key brings it back.", UIComponent.MenuCheckbox {
         x = HUD_COLUMNS.shows, y = 204,
-        toolTip = "The HUD dims after 4 s with nothing happening and hides after 10 s.",
+        toolTip = "The HUD dims after 4 s of calm and hides after 10 s.",
         get = function() return GameState.ui.hudFade end,
         set = function(v) GameState.ui.hudFade = v end
     }),

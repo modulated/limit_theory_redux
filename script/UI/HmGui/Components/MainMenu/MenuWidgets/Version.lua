@@ -1,3 +1,4 @@
+local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 local Label = require("UI.HmGui.Components.MainMenu.MenuWidgets.Label")
 local C = MenuStyle.color
@@ -6,7 +7,7 @@ local C = MenuStyle.color
 local function Version()
     return Label {
         x = 12, y = 1082, size = 18, font = "regular", color = C.dim,
-        text = function() return "v. " .. tostring(Config.gameVersion) end
+        text = function() return EdgeStyle.versionLabel() end
     }
 end
 

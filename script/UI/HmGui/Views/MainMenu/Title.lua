@@ -231,7 +231,7 @@ local versionContainer = UIComponent.Container {
     layoutType = GuiLayoutType.Vertical,
     contents = {
         UIComponent.RawInput { fn = function()
-            Gui:text("v" .. tostring(Config.gameVersion), Cache.Font("FiraMono", 13), C.dim)
+            Gui:text(E.versionLabel(), Cache.Font("FiraMono", 13), C.dim)
         end }
     }
 }

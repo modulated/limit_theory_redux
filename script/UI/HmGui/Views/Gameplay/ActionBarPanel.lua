@@ -28,8 +28,7 @@ local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
 local HotbarMark = require("UI.HmGui.Components.HotbarMark")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
-local W = WeaponsPanel.SIZE -- a slot, HUD pixels at 1080p
-local H = W
+local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 local GAP = 6
 local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
@@ -41,17 +40,19 @@ local scratchSlots = {}
 --- Compute the bar's design-pixel width for `nSlots` action slots and `nGuns` weapon dials.
 ---@param nSlots integer
 ---@param nGuns integer
+---@param scale? number optional HUD scale (defaults to active EdgeStyle scale)
 ---@return number
-function ActionBarPanel.estimateWidth(nSlots, nGuns)
+function ActionBarPanel.estimateWidth(nSlots, nGuns, scale)
+    local slotSize = E.fitWidth(WeaponsPanel.SIZE, scale)
     local w = 0
     if nSlots > 0 then
-        w = w + nSlots * W + (nSlots - 1) * GAP
+        w = w + nSlots * slotSize + (nSlots - 1) * GAP
     end
     if nGuns > 0 then
         if nSlots > 0 then
             w = w + GAP + GUNS_GAP + GAP
         end
-        w = w + nGuns * WeaponsPanel.SIZE + (nGuns - 1) * 6
+        w = w + nGuns * slotSize + (nGuns - 1) * 6
     end
     return w
 end
@@ -127,12 +128,14 @@ end
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
+---@param slotSize number|nil outer slot size (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE))
 ---@return boolean
-local function drawSlot(index, info, highlight)
-    local arcD = W - 10
+local function drawSlot(index, info, highlight, slotSize)
+    local d = slotSize or E.fitWidth(WeaponsPanel.SIZE)
+    local arcD = d - 10
     Gui:beginStackContainer()
     Gui:setClipping(false)
-    Gui:setFixedSize(W, H)
+    Gui:setFixedSize(d, d)
     local hover = Gui:isMouseOver(FocusType.Mouse)
 
     -- (A stroke is centred on its line: as wide as the disc is across, it leaves no hole)
@@ -154,10 +157,10 @@ local function drawSlot(index, info, highlight)
         if info.active then ring(C.white, 2.2, arcD, (clock:getElapsed() * 200) % 360, 40) end
 
         local seconds = cooling and info.remaining > 0.05
-        local d = math.floor(arcD * 0.64 + 0.5)
+        local iconD = math.floor(arcD * 0.64 + 0.5)
         Gui:image(HotbarMark.texture(info.icon, info.kind))
         Gui:setImageColor(E.alpha(color, seconds and 0.3 or 1))
-        Gui:setFixedSize(d, d)
+        Gui:setFixedSize(iconD, iconD)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         if seconds then
             Gui:text(string.format("%.0f", math.ceil(info.remaining)), E.mono(E.type.mono, true), C.text)
@@ -176,7 +179,6 @@ local function drawSlot(index, info, highlight)
     Gui:endContainer()
     Gui:endContainer()
 
-    if hover and info and not press then drawTooltip(index, info) end
     return hover
 end
 
@@ -204,6 +206,7 @@ function ActionBarPanel.render()
     if press and press.dragging then n = math.min(most, n + 1) end
 
     local s = E.hudScale()
+    local slotSize = E.fitWidth(WeaponsPanel.SIZE, s)
     local mouse = Input:mouse()
     local hovered = nil
     local gunHovered = false
@@ -211,7 +214,7 @@ function ActionBarPanel.render()
 
     -- The harvest readout over the bar while a harvesting tool runs: a
     -- panel of its own, never dimmed with the idle HUD
-    local harvestBottomMargin = 22 + math.max(H, WeaponsPanel.SIZE) + 10
+    local harvestBottomMargin = 22 + slotSize + 10
     Gui:setGroupAlpha(1)
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -240,14 +243,14 @@ function ActionBarPanel.render()
     for i = 1, n do
         -- The slot a drag would land on is lit (last frame's hover)
         local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
-        if drawSlot(i, slots[i], target) then hovered = i end
+        if drawSlot(i, slots[i], target, slotSize) then hovered = i end
     end
     local guns = WeaponsPanel.mounts()
     if guns and n > 0 then
         Gui:beginStackContainer()
-        Gui:setFixedSize(GUNS_GAP, WeaponsPanel.SIZE)
+        Gui:setFixedSize(GUNS_GAP, slotSize)
         Gui:beginStackContainer()
-        Gui:setFixedSize(1, H - 12)
+        Gui:setFixedSize(1, slotSize - 12)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:setBackgroundColor(C.footLine)
         Gui:endContainer()
@@ -258,12 +261,12 @@ function ActionBarPanel.render()
         Gui:setSpacing(6)
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         for _, info in ipairs(guns) do
-            if WeaponsPanel.drawSlot(info, WeaponsPanel.SIZE) then gunHovered = true end
+            if WeaponsPanel.drawSlot(info, slotSize) then gunHovered = true end
         end
         Gui:endContainer()
     end
     local barPos, barSize = Gui:containerPos(), Gui:containerSize()
-    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, guns and #guns or 0), s)
+    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, guns and #guns or 0, s), s)
     ---@type number
     local leftX
     ---@type number
@@ -282,19 +285,36 @@ function ActionBarPanel.render()
     Gui:endContainer()
     Gui:endContainer()
 
-    -- The slot being dragged, under the cursor
-    if press and press.dragging and slots[press.slot] then
-        local pos = mouse:position()
-        Gui:beginLayerAtPos(Vec2f(pos.x + 10, pos.y + 10))
-        Gui:beginStackContainer()
-        Gui:setScale(s)
-        Gui:setPadding(6, 4)
-        Gui:setBackgroundColor(GHOST_BG)
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(C.tealSoft)
-        Gui:text(slots[press.slot].name, E.font(12, "medium"), C.text)
-        Gui:endContainer()
-        Gui:endLayer()
+    -- Floating overlays (slot tooltip and drag ghost) stay at full opacity
+    local hoveredSlot = hovered and slots[hovered] or nil
+    local showSlotTip = hoveredSlot ~= nil and not press and not ContextMenu.isOpen()
+    local ghostSlot = press and press.dragging and slots[press.slot] or nil
+    if showSlotTip or ghostSlot then
+        Gui:setGroupAlpha(1)
+        if showSlotTip and hovered and hoveredSlot then
+            drawTooltip(hovered, hoveredSlot)
+        end
+        if ghostSlot then
+            local pos = mouse:position()
+            local ghostFont = E.font(E.type.caption, "medium", s)
+            local ghostW = TooltipFrame.textWidth(ghostFont, ghostSlot.name) + 14
+            local ghostH = TooltipFrame.lineHeight(ghostFont) + 10
+            local gx, gy = TooltipFrame.clampPosition(pos.x, pos.y, ghostW * s, ghostH * s, {
+                gapX = 10,
+                offsetY = 10,
+            })
+            Gui:beginLayerAtPos(Vec2f(gx, gy))
+            Gui:beginStackContainer()
+            Gui:setScale(s)
+            Gui:setPadding(6, 4)
+            Gui:setBackgroundColor(GHOST_BG)
+            Gui:setBorderWidth(1)
+            Gui:setBorderColor(C.tealSoft)
+            Gui:text(ghostSlot.name, ghostFont, C.text)
+            Gui:endContainer()
+            Gui:endLayer()
+        end
+        Gui:setGroupAlpha(HudFocus.last or 1)
     end
 
     -- Clicks and drags

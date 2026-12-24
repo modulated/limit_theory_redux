@@ -1,4 +1,5 @@
 local Actions = require("Modules.NPC.Actions")
+local Comms = require("Modules.NPC.Comms")
 local CoreComponents = require("Modules.Core.Components")
 local Factions = require("Modules.NPC.Factions")
 local Navigators = require("Modules.Navigation.Managers.Navigators")
@@ -30,7 +31,7 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---@field update fun(game: Meridian, dt: number)
 local Proctors = { phase = nil, deadline = 0, timer = nil, records = {}, name = nil }
 
-local WARN, CALM = { 1.0, 0.45, 0.35 }, { 0.80, 0.66, 1.00 }
+local WARN = { 1.0, 0.45, 0.35 }
 local NAMES = { "Aldous Crane", "Sabine Thrall", "Merrick Vole", "Agnes Hallow", "Tiberon Sleet", "Odile Marsh" }
 
 ---@type RNG|nil
@@ -86,8 +87,16 @@ function Proctors.handOver(game)
     Navigators.held = nil
     PlayerWallet:add(pay, "Stray handed over")
     Reputation:modify(Factions.Vesperate, cfg().standing)
-    game:notify(string.format("%s goes with the Proctor, and doesn't look back. The Vesperate pays %s.", stray.name,
-        PlayerWallet.format(pay)), CALM)
+    local text = Comms.formatProctorEvent(game, "handover", {
+        callsign = Proctors.name or "Proctor",
+        target = stray.name,
+        reward = PlayerWallet.format(pay),
+        seed = tostring(Proctors.name or "proctor") .. ":handover:" .. tostring(stray.name),
+    })
+    Comms.emit(game, "comms", text, {
+        faction = Factions.Vesperate,
+        channelCooldown = 0.0,
+    })
     if Proctors.phase then turn(game, "leaving") end
 end
 
@@ -127,8 +136,14 @@ local function arrive(game, stray)
     if #Proctors.records == 0 then return end
     Proctors.deadline = (game.simTime or 0) + c.grace
     turn(game, "asking")
-    game:alert("PROCTORS", string.format("%s: \"%s is ours. Hand them over, and go in peace.\" You have %d seconds.",
-        Proctors.name, stray.name, c.grace), WARN)
+    local text = Comms.formatProctorEvent(game, "arrive", {
+        callsign = Proctors.name,
+        target = stray.name,
+        count = math.floor(c.grace),
+        position = spot,
+        seed = tostring(Proctors.name) .. ":arrive:" .. tostring(stray.name),
+    })
+    game:alert("PROCTORS", text, WARN)
     ShipVoice.play("security_inbound")
 end
 
@@ -163,7 +178,12 @@ function Proctors.update(game, dt)
             turn(game, "leaving")
         elseif Proctors.phase == "asking" and ((game.simTime or 0) >= Proctors.deadline or hurt()) then
             turn(game, "hunting")
-            game:alert("PROCTORS", Proctors.name .. ": \"Then we'll take them from the wreck.\"", WARN)
+            local text = Comms.formatProctorEvent(game, "hunting", {
+                callsign = Proctors.name or "Proctor",
+                target = stray.name,
+                seed = tostring(Proctors.name or "proctor") .. ":hunting:" .. tostring(stray.name),
+            })
+            game:alert("PROCTORS", text, WARN)
         end
         return
     end

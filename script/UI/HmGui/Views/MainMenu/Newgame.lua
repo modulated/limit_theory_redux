@@ -210,7 +210,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                 UIComponent.MenuSegmented {
                     x = 305, y = 200, w = 510,
                     choices = { "Sandbox", "Custom" },
-                    toolTip = "Sandbox: the standard start.\nCustom: pick your home system, the galaxy, its danger and your start.",
+                    toolTip = "Sandbox: the standard start.\nCustom: pick your home system, the galaxy, its danger, and your start.",
                     getIndex = function() return mode end,
                     setIndex = function(index)
                         MenuDropdown.closeAll()
@@ -221,7 +221,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                     x = 305, y = 248, w = PANEL_W - 305 - DESC_PAD, h = 48, size = 19, font = "regular", wrap = true,
                     color = MenuStyle.color.dim,
                     text = function()
-                        return isCustom() and "Pick your home system, the galaxy, its danger and your start below."
+                        return isCustom() and "Pick your home system, the galaxy, its danger, and your start below."
                             or Scenarios.default.description or ""
                     end
                 },
@@ -250,7 +250,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                 UIComponent.MenuButton {
                     x = PANEL_W / 2 + BUTTON_GAP / 2, y = PANEL_H - 92, w = BUTTON_W, h = MenuStyle.footer.buttonHeight,
                     title = "Start", style = "go",
-                    toolTip = "Starts the game with the universe seed.",
+                    toolTip = "Starts a new game with these settings.",
                     callback = startNewGame
                 },
                 UIComponent.MenuKeyHint {

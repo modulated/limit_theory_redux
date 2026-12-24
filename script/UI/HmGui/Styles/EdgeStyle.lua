@@ -556,14 +556,25 @@ function EdgeStyle.tab(label, key, active)
     return hover, hover and Input:mouse():isPressed(MouseControl.Left)
 end
 
---- A text button: a hairline box that lights teal on hover, or filled
---- teal when `primary`. Returns whether it was clicked.
+---@type CursorManager|nil
+local cursorManager = nil
+
+local function wantInteractCursor()
+    if cursorManager == nil then
+        cursorManager = require("Input.CursorManager")
+    end
+    cursorManager:want("interact")
+end
+
+--- A text button: a hairline box that lights teal on hover, filled teal when
+--- `primary`, or red-accented when `danger`. Returns whether it was clicked.
 ---@param label string
 ---@param width number|nil
 ---@param primary boolean|nil
 ---@param enabled boolean|nil
+---@param danger boolean|nil
 ---@return boolean clicked
-function EdgeStyle.button(label, width, primary, enabled)
+function EdgeStyle.button(label, width, primary, enabled, danger)
     local C = EdgeStyle.color
     if enabled == nil then enabled = true end
     Gui:beginStackContainer()
@@ -571,18 +582,30 @@ function EdgeStyle.button(label, width, primary, enabled)
     Gui:setPadding(16, 9)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
     local hover = enabled and (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
-    if hover then Sfx.hover("edge.button|" .. label) end
+    if hover then
+        Sfx.hover("edge.button|" .. label)
+        wantInteractCursor()
+    end
     local glow = enabled and Motion.press("edge.button|" .. label, hover) or 0
     Gui:setBorderWidth(1)
-    if primary then
+    ---@type Color
+    local textColor
+    if danger and enabled then
+        Gui:setBackgroundColor(Motion.mix(
+            hover and EdgeStyle.alpha(C.error, 0.38) or EdgeStyle.alpha(C.error, 0.14),
+            EdgeStyle.alpha(C.error, 0.55), glow))
+        Gui:setBorderColor(Motion.mix(hover and C.error or EdgeStyle.alpha(C.error, 0.65), C.error, glow))
+        textColor = hover and C.textBright or C.text
+    elseif primary then
         Gui:setBackgroundColor(Motion.mix(hover and C.teal or C.tealSoft, PRESS_FILL, glow))
         Gui:setBorderColor(Motion.mix(C.teal, PRESS_EDGE, glow))
+        textColor = not enabled and C.disabled or (hover and C.bgSolid or C.sub)
     else
         Gui:setBackgroundColor(Motion.mix(hover and C.hover or C.none, PRESS_FILL, glow * 0.8))
         Gui:setBorderColor(Motion.mix(hover and C.teal or C.edge, PRESS_EDGE, glow))
+        textColor = not enabled and C.disabled or (hover and C.text or C.sub)
     end
-    Gui:text(label, EdgeStyle.font(EdgeStyle.type.body, "medium"),
-        not enabled and C.disabled or (primary and hover and C.bgSolid or (hover and C.text or C.sub)))
+    Gui:text(label, EdgeStyle.font(EdgeStyle.type.body, "medium"), textColor)
     Gui:endContainer()
     return hover and Input:mouse():isPressed(MouseControl.Left) or false
 end
@@ -814,6 +837,12 @@ end
 ---@return number
 function EdgeStyle.screenScale()
     return math.max(0.6, Window:height() / 1080)
+end
+
+--- The formatted game version badge shared across title, menu, and gameplay.
+---@return string
+function EdgeStyle.versionLabel()
+    return "v" .. tostring(Config.gameVersion)
 end
 
 return EdgeStyle

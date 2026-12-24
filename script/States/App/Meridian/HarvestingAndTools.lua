@@ -1421,7 +1421,7 @@ function Meridian:toggleScoop(mountId)
         return
     end
     FeedbackCue.emit("scoop_engage")
-    self:notify(string.format("%s active in %s (%s) - drift/orbit for faster intake.",
+    self:notify(string.format("%s active in %s (%s): drift/orbit for faster intake.",
         label, zone.name, zone.primaryItem), zone.color)
 end
 

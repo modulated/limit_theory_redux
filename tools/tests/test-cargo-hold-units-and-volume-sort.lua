@@ -436,6 +436,10 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Hud.RichText", function()
         paragraph = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
         text = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
         linkHeldMouse = function() return false end,
+        beginRow = noop,
+        endRow = noop,
+        resetRow = noop,
+        endFrame = noop,
     }
 end)
 HeadlessEnv.setPreload("Modules.Economy.Systems.MarketSystem", function()

@@ -19,7 +19,7 @@ local ENTRIES = {
     { title = "Controls", run = function() Meridian:openControls() end },
     { title = "Back to Main Menu", run = function() Meridian:returnToMainMenu() end },
     -- Run the pre-exit operations, then exit
-    { title = "Exit", run = function() Meridian:exit() end },
+    { title = "Exit Game", run = function() Meridian:exit() end },
 }
 
 --- The entry the keyboard is on.
