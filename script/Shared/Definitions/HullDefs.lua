@@ -20,7 +20,7 @@ local Role = Weapon.MountRole
 local FIELDS = {
     "id", "name", "class", "role", "description", "item",
     "moduleSlots", "auxiliarySlots", "keystoneSlots", "cargoCapacity",
-    "bonuses", "lanceFrame", "planetFrame", "scale",
+    "bonuses", "speed", "turn", "signature", "cargoDrag", "lanceFrame", "planetFrame", "scale",
     "stats", "capacitor", "sockets", "traits",
 }
 local TRAIT_FIELDS = { "name", "description", "effects", "ability" }
@@ -100,6 +100,10 @@ for _, f in ipairs(Fields.of(file, "hulls.toml"):subList("hull", "hull", FIELDS)
         keystoneSlots = f:optInt("keystoneSlots"),
         cargoCapacity = f:optInt("cargoCapacity"),
         bonuses = f:optNumMap("bonuses"),
+        speed = f:optNum("speed", 0.1),
+        turn = f:optNum("turn", 0.1),
+        signature = f:optNum("signature", 0.05),
+        cargoDrag = f:optNum("cargoDrag", 0),
         lanceFrame = f:optBool("lanceFrame") or nil,
         planetFrame = f:optBool("planetFrame") or nil,
         scale = f:num("scale", 0.001),

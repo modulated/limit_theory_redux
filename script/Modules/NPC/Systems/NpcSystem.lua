@@ -101,6 +101,7 @@ end
 
 --- NpcSystem's record of one of its ships (`npc` in the actions and jobs).
 ---@class (exact) NpcRecord
+---@field rising? { bay: number[], age: number } still coming up out of its carrier (CarrierBays)
 ---@field faction string its realm or clan (Factions)
 ---@field role string its role in Config.game.npc.roles
 ---@field toughness number hull plus shield as spawned
@@ -230,6 +231,7 @@ local function initNpcSystem(self, game)
     self.rng = RNG.Create(1)
     self.player = nil
     self.playerHidden = false   -- docked: not a contact at all
+    self.playerSignature = 1    -- how far off its hull is noticed (Hulls `signature`)
     self.playerDetection = 1    -- cloaked: seen only this fraction as far
     self.playerMasked = false
     self.spawnCount = 0
@@ -246,6 +248,7 @@ end
 ---@field playerHidden boolean
 ---@field playerMasked boolean a Falseface Beacon runs: no pilot picks the player out
 ---@field playerDetection number
+---@field playerSignature number
 ---@field spawnCount integer
 ---@field mining MiningField
 ---@field byEntity table<Entity, NpcRecord>
@@ -281,7 +284,9 @@ end
 ---@param hidden boolean
 ---@param detection number
 ---@param masked boolean seen, but taken for someone else
-function NpcSystem:setPlayerVisibility(hidden, detection, masked)
+---@param signature number|nil how far off its hull is noticed; a ship already after it is not thrown off by it
+function NpcSystem:setPlayerVisibility(hidden, detection, masked, signature)
+    self.playerSignature = signature or 1
     self.playerMasked = masked
     self.playerHidden = hidden
     self.playerDetection = detection
@@ -427,7 +432,7 @@ function NpcSystem:contacts()
         if self:isActive(record) then list[#list + 1] = record end
     end
     if self.player and not self.playerHidden and not self.playerMasked and self:isAlive(self.player.entity) then
-        self.player.detection = self.playerDetection
+        self.player.detection = self.playerDetection * self.playerSignature
         list[#list + 1] = self.player
     end
     return list

@@ -516,12 +516,19 @@ numbers. Each `[[hull]]` entry follows this schema:
 - `moduleSlots`, `auxiliarySlots`, `keystoneSlots` — module slot counts (`auxiliarySlots` and
   `keystoneSlots` are optional).
 - `cargoCapacity`, `bonuses`, `lanceFrame`, `planetFrame` — optional hold capacity override,
-  hull-specific stat multipliers (e.g. `miningRate`, `scanRange`, `warpSpool`), and extractor frame
-  flags.
+  hull-specific stat multipliers (`scanRange`, `warpSpool`, `miningRate` for every tool, or one kind
+  of tool: `rockRate`, `gasRate`, `starRate`, `salvageRate`, `moonRate`, `planetRate`), and
+  extractor frame flags.
+- `speed`, `turn`, `signature`, `cargoDrag` — how fast the hull flies against a plain one, how fast
+  it turns against others of its size, how far off other ships notice it (by default 0.8 small, 1
+  medium, 1.25 large, 1.6 capital), and how much of its cargo's weight it feels. All optional.
+- `traits` — what the hull does by itself, in no slot: `effects` and `ability` as in `modules.toml`.
+  With more than one, the ship runs one at a time, chosen at a station.
 - `scale`, `stats`, `capacitor` — visual scale, baseline combat stats (`maxHealth`, `maxShield`,
   `shieldRegen`, optional `armor`), and capacitor pool (`maxCharge`, `chargeRate`).
 - `sockets` — mirrored weapon-mount pairs (each entry spawns a left/right pair), validated against
-  `Enums.Weapon` (`pairId`, `zone`, `surfaceBand`, `mountSizeClass`, `mountRole`, `z`, `xFactor`).
+  `Enums.Weapon` (`pairId`, `zone`, `surfaceBand`, `mountSizeClass`, `mountRole`, `z`, `xFactor`);
+  `centre` makes one mount on the centreline in place of a pair, and `arc` limits its turn.
 
 **A fitting** is either a weapon, which goes in a mount of its own size class or larger, or a
 module, which goes in a slot. A module either changes a stat or does something on command:

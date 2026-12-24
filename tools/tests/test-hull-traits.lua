@@ -40,6 +40,9 @@ local Factions = require("Modules.NPC.Factions")
 local NpcComponents = require("Modules.NPC.Components")
 local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 
+local Armor = require("Shared.Helpers.Armor")
+local Fittings = require("Shared.Registries.Fittings")
+local FitPreview = require("UI.HmGui.Views.Gameplay.StationTabs.FitPreview")
 local CarrierBays = require("Modules.Constructs.Managers.CarrierBays")
 local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
 local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
@@ -164,7 +167,7 @@ do
     check(selkie:findAbility("falseFace") == selkie.trait and selkie:getStat("hiddenCargo", 0) == 1200,
         "found like a module's, with its hidden hold")
     local _, plain = flying("Harpy")
-    check(plain.trait == nil and #ActionBar.refs(plain) == 0, "an older hull has none")
+    check(plain.trait == nil and #ActionBar.refs(plain) == 0, "a plain hull has none")
 end
 
 print("2. One gun")
@@ -416,6 +419,145 @@ do
     check(PlayerArmy:follow(1, 5) == 1 and waiting.systemId == 5 and guarding.systemId == 1,
         "a waiting fleet follows it through, and a garrison stays")
     PlayerArmy:reset()
+end
+
+print("13. What each hull is for")
+do
+    -- What the texts claim, against every other hull
+    ---@type HullDefinition|nil
+    local largestHold
+    local fastest, biggest = 0, 0
+    for _, h in ipairs(Hulls:getAll()) do
+        if h.name ~= "Wisp" then fastest = math.max(fastest, h.speed) end
+        if (h.cargoCapacity or 0) > biggest then largestHold, biggest = h, h.cargoCapacity end
+        local size = Hulls.SIGNATURE[h.class]
+        check(h.signature == size or h.signature < size, h.name .. " is noticed by its size, or less")
+    end
+    check(hull("Wisp").speed >= fastest, "a Wisp is half as fast again as any other hull")
+    check(largestHold == hull("Behemoth"), "a Behemoth has the biggest hold")
+    ---@param name string
+    ---@param kind string
+    ---@return number
+    local function rate(name, kind) return Hulls.toolRate(hull(name), kind) end
+    check(rate("Scarab", "mining") == 1.5 and rate("Scarab", "scoop") == 1, "a Scarab is quick on rock alone")
+    check(rate("Phoenix", "scoop") == 1.45 and rate("Phoenix", "collector") == 1.45 and rate("Phoenix", "mining") == 1,
+        "a Phoenix on gas and starlight")
+    check(rate("Sphinx", "salvage") == 1.25 and rate("Sphinx", "mining") == 1, "a Sphinx on salvage")
+    check(rate("Bakunawa", "moon") == 1.5 and rate("Bakunawa", "planet") == 1, "a Bakunawa on moons")
+    check(rate("Jormungandr", "planet") == 1.25 and rate("Jormungandr", "moon") == 1, "a Jormungandr on planets")
+    check(Hulls.toolRate(nil, "mining") == 1 and Hulls.toolRate(hull("Scarab"), "harrow") == 1, "and nothing else is touched")
+    for _, socket in ipairs(hull("Imp").sockets) do check(tostring(socket.mountSizeClass):upper() == "S", "an Imp has small mounts") end
+    local gun = Fittings:getByName("Starbolt Turret")
+    check(gun ~= nil and tostring(gun.sizeClass):upper() == "S", "and the gun a new game gives fits them")
+end
+
+print("14. The older hulls' own traits")
+do
+    ---@param name string
+    ---@param key string
+    ---@return number
+    local function stat(name, key)
+        local _, loadout = flying(name)
+        return loadout:getStat(key, 0)
+    end
+    check(near(stat("Imp", "hullThrust"), 0.3) and near(stat("Minotaur", "hullThrust"), 0.25), "Imp and Minotaur run harder hurt")
+    check(near(stat("Griffin", "learnedResist"), 0.25), "a Griffin learns")
+    check(near(stat("Manticore", "weaponDamage"), 1.15), "a Manticore hits harder")
+    check(near(stat("Basilisk", "weaponRange"), 1.25) and near(stat("Basilisk", "weaponTracking"), 0.8), "a Basilisk reaches farther")
+    check(stat("Hydra", "exposedArmor") == 10, "a Hydra's armor thickens with its shield down")
+    check(stat("Leviathan", "dread") > 0 and stat("Sphinx", "crowsight") > 0, "a Leviathan is dreaded, a Sphinx sees fights")
+    check(stat("Wraith", "hiddenCargo") == 400 and near(stat("Jormungandr", "wellThrust"), 0.4),
+        "a Wraith hides cargo, a Jormungandr climbs wells")
+
+    local ship, loadout = flying("Titan")
+    local meridian = gameWith(ship)
+    ---@type { x: number, z: number }[]
+    local slots = {}
+    ---@param npcs NpcSystem
+    ---@param role string
+    ---@param pos { x: number, y: number, z: number }
+    ---@return NpcRecord
+    meridian.npcs.spawn = function(npcs, role, pos) return npcAt(npcs, pos.x, role, Factions.Player) end
+    check(loadout:findAbility("launchBays") == loadout.trait and AbilitySystem:trigger(ship, "launchBays", meridian),
+        "a Titan launches")
+    for _, record in ipairs(CarrierBays.out) do slots[#slots + 1] = record.assignment.slot end
+    check(#slots == 4, "four fighters")
+    local apart = true
+    for i = 1, #slots do
+        for j = i + 1, #slots do
+            apart = apart and (math.abs(slots[i].x - slots[j].x) + math.abs(slots[i].z - slots[j].z)) > 0.2
+        end
+    end
+    check(apart, "each in its own place")
+    CarrierBays.reset()
+    AbilitySystem:reset()
+
+    -- With its doors: they open first, the fighters rise out, and they shut
+    ---@type table<integer, MeshWithMaterial>
+    local steps = {}
+    ---@type ShipDoors
+    local doors = {
+        steps = 4, bays = { { -1, 0, -1 }, { 1, 0, -1 }, { -1, 0, 1 }, { 1, 0, 1 } },
+        at = function(self, step)
+            steps[step] = steps[step] or { mesh = {}, material = {}, doors = self }
+            return steps[step]
+        end,
+    }
+    local shared = { doors:at(0) }
+    ship._baseRenderMeshes = shared
+    check(AbilitySystem:trigger(ship, "launchBays", meridian) and #CarrierBays.out == 0, "nothing flies through a shut door")
+    check(CarrierBays.toggle(meridian, 4) == nil, "nor twice while it opens")
+    CarrierBays.update(meridian, 1)
+    check(#CarrierBays.out == 0 and ship._baseRenderMeshes[1] ~= steps[0], "the doors swing")
+    CarrierBays.update(meridian, 1)
+    check(#CarrierBays.out == 4 and ship._baseRenderMeshes[1] == steps[4], "and once they stand open, four go")
+    check(CarrierBays.out[1].rising ~= nil and CarrierBays.out[1].rising.bay ~= assert(CarrierBays.out[2].rising).bay,
+        "each out of its own hangar")
+    for _ = 1, 8 do CarrierBays.update(meridian, 1) end
+    check(ship._baseRenderMeshes[1] == steps[0] and CarrierBays.out[1].rising == nil, "the doors shut behind them")
+    check(#shared == 1 and shared[1] == steps[0], "and no other Titan's doors moved")
+    CarrierBays.reset()
+end
+
+print("15. Hull flight, signature and cargo weight")
+do
+    local ship, loadout = flying("Leviathan")
+    local h = hull("Leviathan")
+    loadout.hullSpeed, loadout.hullTurn, loadout.hullSignature = h.speed, h.turn, h.signature
+    ShipFittingSystem:apply(ship)
+    check(near(loadout:getStat("thrust", 1), 0.7) and near(loadout:getStat("turn", 1), 0.9), "the hull's own speed and turning are in the fit")
+    check(near(loadout:getStat("signature", 1), 1.6), "and its signature")
+    local _, npcs = gameWith(ship)
+    npcs:setPlayerVisibility(false, 1, false, 1.6)
+    local seen = false
+    for _, contact in ipairs(npcs:contacts()) do
+        if contact == npcs.player then seen = contact.detection == 1.6 end
+    end
+    check(seen, "others notice it that much farther off")
+    npcs:setPlayerVisibility(false, 1, false, 0.45)
+    local hunter = npcAt(npcs, 50, "pirate", Factions.Pirate)
+    check(npcs:canSee(hunter, ship), "a small signature doesn't throw off a ship already after it")
+
+    PlayerCargo:reset()
+    local stock = PlayerCargo:get()
+    stock:setCapacity(1e6)
+    stock:add(assert(Items:getByName("Steel")).id, 3000)
+    PlayerFleet:reset("Hydra")
+    local plain = PlayerCargo:weightPenalty("L")
+    PlayerFleet:reset("Behemoth")
+    local freighter = PlayerCargo:weightPenalty("L")
+    check(near(freighter.ratio, plain.ratio * 0.25) and freighter.flightMult > plain.flightMult, "a Behemoth feels a quarter of its load")
+    PlayerCargo:reset()
+end
+
+print("16. Armor as a share")
+do
+    check(near(Armor.share(0), 0) and near(Armor.share(10), 0.5) and near(Armor.share(30), 0.75), "10 points stop half, 30 three quarters")
+    local figures = FitPreview.figures({ armor = 15, exposedArmor = 10 }, {}, 0)
+    ---@type table<string, string>
+    local shown = {}
+    for _, row in ipairs(FitPreview.rows("defense", figures, figures)) do shown[row.label] = row.after end
+    check(shown["Armor"] == "60%" and shown["Armor, Shield Down"] == "71%", "the refit screen shows what it stops")
 end
 
 print(string.format("\ntest-hull-traits: %d passed, %d failed", passed, failed))

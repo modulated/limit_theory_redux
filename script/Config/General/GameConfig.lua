@@ -1365,7 +1365,7 @@ Config.game = {
             },
             {
                 id = "prospector", title = "Prospector", blurb = "Clouds, moons, starlight and signals.",
-                reward = { credits = 2500, items = { { name = "Ember Repeater", count = 2 } } },
+                reward = { credits = 2500, items = { { name = "Starbolt Turret", count = 2 } } },
                 tasks = {
                     { id = "siphonGas", text = "Siphon 10 units of gas", event = "gas", goal = 10, credits = 600,
                       items = { { name = "Sunwell Collector", count = 1 } },
@@ -1383,7 +1383,7 @@ Config.game = {
                 reward = { credits = 3000, items = { { name = "Gravewrought Plating", count = 1 } } },
                 tasks = {
                     { id = "fitGun", text = "Fit a gun to your ship", event = "fitGun", goal = 1, credits = 800,
-                      hint = Copy.stationTabLabel("refit") .. " tab: put an Ember Repeater on a free mount." },
+                      hint = Copy.stationTabLabel("refit") .. " tab: put a Starbolt Turret on a free mount." },
                     { id = "killPirate", text = "Destroy a pirate ship", event = "killPirate", goal = 1, credits = 800,
                       hint = "Pirates fly in contested and lawless systems. Lock one and fire." },
                     { id = "collectLoot", text = "Collect loot from a wreck", event = "loot", goal = 1, credits = 800,

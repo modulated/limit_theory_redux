@@ -949,7 +949,7 @@ HANDLERS.cuttingStill = function(ship, fitting, game)
     return true
 end
 
---- Roc: sends the fighters out of its bays, or calls them back.
+--- Roc and Titan: sends the fighters out of its bays, or calls them back.
 ---@param ship Entity
 ---@param fitting FittingDefinition
 ---@param game Meridian

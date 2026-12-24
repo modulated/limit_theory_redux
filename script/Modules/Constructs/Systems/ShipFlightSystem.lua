@@ -48,7 +48,8 @@ local function applyInversion(yaw, pitch)
 end
 
 --- Hull-size turning agility multiplier: nimble scouts/fighters turn sharply,
---- cruisers feel weighty, and capitals rotate with deliberate mass.
+--- cruisers feel weighty, and capitals rotate with deliberate mass. A hull
+--- can turn better or worse than its size (hulls.toml `turn`).
 ---@param shipEntity Entity
 ---@return number
 local function hullTurnScale(shipEntity)
@@ -162,7 +163,9 @@ local function applySteering(shipEntity, rb, pitch, yaw, roll, dt, rateScale)
     local rot = rb:getRot()
     local hullScale = hullTurnScale(shipEntity)
     local _, cargoTurnMult = cargoWeightScale(shipEntity)
+    local flightCtrl = shipEntity:get(ConstructComponents.ShipFlightControl)
     local maxRate = (cfg.maxTurnRate or 1.8) * hullScale * cargoTurnMult * (rateScale or 1)
+        * (flightCtrl and flightCtrl.hullTurn or 1)
         * FlightModifierHelper.gaze(shipEntity)
     local rollRate = maxRate * (cfg.rollRateShare or 0.6)
     local gain = cfg.turnRateGain or 6.0

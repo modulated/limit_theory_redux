@@ -89,7 +89,7 @@ function Meridian:updatePlayerVisibility()
     local unseen = self.docked ~= nil or self.arrivalGrace ~= nil
     local Deception = require("Modules.Constructs.Systems.Deception")
     self.npcs:setPlayerVisibility(unseen, (cloaked and Config.game.cloak.detection or 1) * well
-        * Deception.signature(self), Deception.masked(self))
+        * Deception.signature(self), Deception.masked(self), self:fitStat("signature", 1))
 end
 
 ---@class (exact) MeridianInteraction

@@ -89,6 +89,7 @@ FittingDefinition.Stat = {
     ScanRange   = "scanRange",   -- scale: how far the scanner and the labels reach
     MiningRate  = "miningRate",  -- scale: seconds a unit takes, divided by this
     MarketReach = "marketReach", -- add: jumps away whose order books can be read
+    Signature = "signature",     -- scale: how far off other ships notice this one
     SignatureRange = "signatureRange",       -- scale: how far off a ship's signature shows (sensors)
     SignatureAccuracy = "signatureAccuracy", -- scale: how closely a signature is placed (sensors)
     JumpRange = "jumpRange", -- add: how far the jump drive reaches, in shares of the galaxy's radius
@@ -230,7 +231,7 @@ FittingDefinition.STATS = {
     { key = "shieldRegen",       label = "Shield Regen",   unit = "/s" },
     { key = "shieldResist",      label = "Shield Resist",  percent = true },
     { key = "maxHealth",         label = "Hull Integrity" },
-    { key = "armor",             label = "Armor" },
+    { key = "armor",             label = "Armor",          unit = " points" },
     { key = "weaponDamage",      label = "Weapon Damage" },
     { key = "weaponTracking",    label = "Turret Tracking" },
     { key = "weaponRange",       label = "Weapon Range" },
@@ -249,7 +250,7 @@ FittingDefinition.STATS = {
     { key = "fleetAura",         label = "Fleet Aura",     percent = true },
     { key = "hullThrust",        label = "Thrust as Hull Fails",    percent = true },
     { key = "wellThrust",        label = "Thrust Near Planets",     percent = true },
-    { key = "exposedArmor",      label = "Armor, Shield Down" },
+    { key = "exposedArmor",      label = "Armor, Shield Down", unit = " points" },
     { key = "learnedResist",     label = "Learned Resistance",      percent = true },
     { key = "thorns",            label = "Damage Returned",         percent = true },
     { key = "salvageHull",       label = "Hull per Salvage",        percent = true },
@@ -437,7 +438,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     launchBays = {
-        name = "Named Bays",
+        name = "Launch Fighters",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)

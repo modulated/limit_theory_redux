@@ -645,6 +645,15 @@ function Meridian:miningMount(mountId, kind)
     return nil
 end
 
+--- How fast a kind of tool works on this ship: the fit's harvest speed, and
+--- what the hull does for that kind (Hulls.toolRate).
+---@param kind string|nil
+---@return number
+function Meridian:toolRate(kind)
+    local hull = PlayerFleet.hullOf(PlayerFleet:active())
+    return math.max(0.1, self:fitStat("miningRate", 1) * Hulls.toolRate(hull, kind))
+end
+
 --- How long a mining cycle takes with this laser and this fit.
 ---@param def FittingDefinition
 ---@return number seconds
@@ -656,7 +665,7 @@ function Meridian:miningCycle(def, itemId)
     local job = self:miningJobInfo()
     itemId = itemId or (job and job.rock and job.rock.rock and job.rock.rock.itemId)
     ---@type number
-    local cycle = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+    local cycle = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
     -- A lance's or Cavern Bore's cycle is the same whatever the body holds
     if def.tool.kind == "moon" or def.tool.kind == "planet" or def.tool.kind == "carve" then return cycle end
     return cycle * require("Shared.Data.OreData").cutTime(itemId)
@@ -1155,7 +1164,7 @@ end
 ---@param def FittingDefinition
 ---@return number seconds
 function Meridian:salvageCycle(def)
-    return def.tool.cycle / math.max(0.1, self:fitStat("miningRate", 1))
+    return def.tool.cycle / self:toolRate("salvage")
 end
 
 --- Target a salvageable wreck/hulk (from Overview or world).
@@ -1540,7 +1549,7 @@ function Meridian:updateHarrow(job, dt)
     job.zone = zone
     ---@type number
     local cycle = job.reverse and Rifts.closeTime(zone)
-        or (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+        or (def.tool.cycle or 1) / self:toolRate("harrow")
     job.cycle = cycle
     job.progress = (job.progress or 0) + dt
     if job.progress < cycle then return end
@@ -1574,7 +1583,7 @@ function Meridian:updateResourceHarvesting(dt)
     local job = self._harvestJob
     if not job then return end
     local shipPos = self:shipPosition()
-    local rate = math.max(0.1, self:fitStat("miningRate", 1))
+    local rate = self:toolRate(state == HarvestState.Scoop and "scoop" or "collector")
 
     if state == HarvestState.Harrow then
         self:updateHarrow(job, dt)
@@ -1880,7 +1889,7 @@ function Meridian:actionSlot(index)
         elseif def.tool and def.tool.kind == "scoop" then
             local running = state == HarvestState.Scoop and job ~= nil and job.mountId == where
             ---@type number
-            local cyc = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+            local cyc = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
             local progress = (running and job) and (job.progress or 0) or 0
             return fillActionSlot(
                 self, index, ref, def.displayName, "tool", icon, true, running,
@@ -1899,7 +1908,7 @@ function Meridian:actionSlot(index)
         elseif def.tool and def.tool.kind == "collector" then
             local running = state == HarvestState.Collector and job ~= nil and job.mountId == where
             ---@type number
-            local cyc = (def.tool.cycle or 1) / math.max(0.1, self:fitStat("miningRate", 1))
+            local cyc = (def.tool.cycle or 1) / self:toolRate(def.tool.kind)
             local progress = (running and job) and (job.progress or 0) or 0
             return fillActionSlot(
                 self, index, ref, def.displayName, "tool", icon, true, running,

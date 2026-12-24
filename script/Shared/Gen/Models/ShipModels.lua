@@ -167,6 +167,16 @@ ShipModels.BOW_MUZZLE = { bakunawa = 1.09, jormungandr = 1.11 }
 
 -- All profiles are in fractions of the hull's half-extents. Only armor and
 -- load-bearing members go in hull (the collision and weapon seating mesh).
+--- What opens on a ship: how to draw it, and where the ships under it stand.
+---@class (exact) ShipDoorPlan
+---@field emit fun(mesh: MeshBuilder, open: number) 0 shut, 1 open
+---@field bays number[][] the foot of each hangar, in the model's own units
+
+---@class (exact) ShipDoors
+---@field steps integer how many steps they take to open
+---@field bays number[][]
+---@field at fun(self: ShipDoors, step: integer): MeshWithMaterial the doors at a step, 0 (shut) to `steps`
+
 ---@class (exact) ShipModelFrame
 ---@field __index ShipModelFrame
 ---@field driveStyle string
@@ -178,6 +188,7 @@ ShipModels.BOW_MUZZLE = { bakunawa = 1.09, jormungandr = 1.11 }
 ---@field h number
 ---@field l number
 ---@field variant number
+---@field doors ShipDoorPlan|nil
 local Frame = {}
 Frame.__index = Frame
 
@@ -2891,6 +2902,68 @@ local function dreadnought(f)
     f:drive(0.160, 0.300, 0.940, 0.090, "vector")
 end
 
+-- The Titan's hangars, two down the back of each launch hull: where each
+-- starts and ends, how far down it goes, and the doors' inner and outer edge.
+local TITAN_HANGARS = { { -0.560, -0.130 }, { -0.070, 0.360 } }
+local HANGAR_DEPTH, HANGAR_IN, HANGAR_OUT = 0.23, 0.410, 0.830
+
+--- The deck of a Titan's launch hulls, `z` along the keel.
+---@param z number
+---@return number
+local function titanDeck(z) return 0.39 + 0.02 * math.max(0, math.min(1, (z + 0.59) / 0.98)) end
+
+--- The Titan's hangar doors: over each hangar two leaves, hinged along its
+--- edges, that stand up on end when they open.
+---@param f ShipModelFrame
+---@param mesh MeshBuilder
+---@param open number 0 shut, 1 open
+local function titanDoors(f, mesh, open)
+    local angle = math.rad(102) * open
+    local c, s = math.cos(angle), math.sin(angle)
+    local middle = (HANGAR_IN + HANGAR_OUT) * 0.5
+    --- A slab along the keel, turned with its leaf.
+    ---@param side integer 1 for the leaf hinged on the inner edge, -1 on the outer
+    ---@param z1 number
+    ---@param z2 number
+    ---@param from number how far from the hinge it starts
+    ---@param to number and ends
+    ---@param low number its underside, over the deck
+    ---@param high number
+    local function slab(side, z1, z2, from, to, low, high)
+        local hinge = side == 1 and HANGAR_IN or HANGAR_OUT
+        local x1, x2 = from, to
+        if side == -1 then x1, x2 = -to, -from end
+        ---@param z number
+        ---@return number[]
+        local function row(z)
+            local out = { z }
+            for _, p in ipairs({ { x1, high }, { x2, high }, { x2, low }, { x1, low } }) do
+                -- (in the hull's own units, or the leaf would shear as it turns)
+                local x, y = p[1] * f.b, p[2] * f.h
+                out[#out + 1] = hinge + (x * c - side * y * s) / f.b
+                out[#out + 1] = titanDeck(z) + (side * x * s + y * c) / f.h
+            end
+            return out
+        end
+        f:shell(mesh, { row(z1), row(z2) })
+    end
+    for _, hangar in ipairs(TITAN_HANGARS) do
+        local fore, aft = hangar[1], hangar[2]
+        for _, side in ipairs({ 1, -1 }) do
+            local width = middle - HANGAR_IN - 0.002
+            slab(side, fore, aft, 0, width, 0.004, 0.040)
+            -- Armour plates over the leaf, with a rib between each
+            local count = 5
+            local long = (aft - fore) / count
+            for i = 0, count - 1 do
+                local z = fore + i * long
+                slab(side, z + 0.010, z + long - 0.010, 0.030, width - 0.016, 0.040, 0.062)
+                slab(side, z + 0.026, z + long - 0.026, 0.070, width - 0.060, 0.062, 0.074)
+            end
+        end
+    end
+end
+
 -- Titan: two launch hulls the height of a city, yoked to a keel that hangs
 -- as far below them as the citadel stands above.
 ---@param f ShipModelFrame
@@ -2917,7 +2990,34 @@ local function supercarrier(f)
         station(0.390, 0.380, 1.000, 0.41, -0.50, 0.200), station(0.400, 0.380, 1.000, 0.41, -0.50, 0.004),
         station(0.720, 0.380, 1.000, 0.41, -0.46, 0.004), station(0.840, 0.420, 0.930, 0.36, -0.34, 0.004),
     }
-    f:shell(f.hull, flank1)
+    -- The hull itself, with the hangars cut down into its back
+    ---@param row number[]
+    ---@param depth number
+    ---@return number[]
+    local function pitted(row, depth)
+        local x1, x2 = math.max(HANGAR_IN, row[2] + 0.010), math.min(HANGAR_OUT, row[4] - 0.010)
+        local out = { row[1], row[2], row[3], x1, row[3], x1 + 0.001, row[3] - depth, x2 - 0.001, row[3] - depth, x2, row[3] }
+        for i = 4, #row do out[#out + 1] = row[i] end
+        return out
+    end
+    ---@param z number
+    ---@param depth number
+    ---@return number[]
+    local function amidships(z, depth)
+        local t = (z + 0.590) / 0.980
+        return pitted(station(z, 0.380, 0.950 + 0.050 * t, titanDeck(z), -0.40 - 0.10 * t, 0.200), depth)
+    end
+    ---@type number[][]
+    local hullRows = {}
+    for i = 1, 4 do hullRows[i] = pitted(flank1[i], 0.002) end
+    for _, hangar in ipairs(TITAN_HANGARS) do
+        hullRows[#hullRows + 1] = amidships(hangar[1] - 0.001, 0.002)
+        hullRows[#hullRows + 1] = amidships(hangar[1], HANGAR_DEPTH)
+        hullRows[#hullRows + 1] = amidships(hangar[2], HANGAR_DEPTH)
+        hullRows[#hullRows + 1] = amidships(hangar[2] + 0.001, 0.002)
+    end
+    for i = 5, 8 do hullRows[#hullRows + 1] = pitted(flank1[i], 0.002) end
+    f:shell(f.hull, hullRows)
     -- Broadside bays: a bulkhead every so often, light down the ceiling
     for i = 0, 5 do
         local z = -0.590 + i * 0.196
@@ -2955,17 +3055,36 @@ local function supercarrier(f)
         f.hull:addBeveledBox(f:point(x, 0.262, z), f:point(0.016, 0.075, 0.094), f.h * 0.012, { mirror = true })
         f.hull:addBeveledBox(f:point(x - 0.014, -0.225, z), f:point(0.018, 0.070, 0.094), f.h * 0.012, { mirror = true })
     end
-    -- Runways: dark decks between coamings, centreline lights, a mouth forward
-    local lane = 0.640
-    f:box(f.trim, lane, 0.408, -0.08, 0.135, 0.018, 0.74, true)
-    for _, s in ipairs({ -1, 1 }) do
-        f:box(f.hull, lane + s * 0.155, 0.420, -0.07, 0.018, 0.036, 0.76, true)
-        for i = 0, 27 do
-            f:box(f.glow, lane + s * 0.128, 0.428, -0.79 + i * 0.053, 0.003, 0.003, i % 4 == 0 and 0.014 or 0.005, true)
+    -- Hangars: a lit deck at the foot of each, a coaming round it, and the
+    -- doors over it
+    local lane = (HANGAR_IN + HANGAR_OUT) * 0.5
+    local half = (HANGAR_OUT - HANGAR_IN) * 0.5
+    ---@type number[][]
+    local bays = {}
+    for _, hangar in ipairs(TITAN_HANGARS) do
+        local z, long = (hangar[1] + hangar[2]) * 0.5, (hangar[2] - hangar[1]) * 0.5
+        local top = titanDeck(z)
+        local floor = top - HANGAR_DEPTH
+        f:box(f.trim, lane, floor + 0.006, z, half - 0.012, 0.010, long - 0.012, true)
+        for _, s in ipairs({ -1, 1 }) do
+            f:box(f.glow, lane + s * (half - 0.008), floor + 0.120, z, 0.004, 0.022, long - 0.030, true)
+            f:box(f.glow, lane + s * 0.070, floor + 0.018, z, 0.005, 0.003, long - 0.040, true)
+            f:box(f.trim, lane + s * (half + 0.012), top + 0.008, z, 0.010, 0.040, long + 0.022, true)
+            f:box(f.trim, lane, top + 0.008, z + s * (long + 0.014), half + 0.022, 0.040, 0.008, true)
+            for i = -3, 3 do -- marker lights along the coaming
+                f:box(f.glow, lane + s * (half + 0.012), top + 0.050, z + i * long / 3.3, 0.004, 0.004, 0.007, true)
+            end
         end
+        for i = -4, 4 do f:box(f.hull, lane, floor + 0.020, z + i * long / 4.6, half - 0.030, 0.006, 0.004, true) end
+        for _, s in ipairs({ -1, 1 }) do bays[#bays + 1] = f:point(s * lane, floor + 0.05, z) end
     end
-    for i = 0, 13 do f:box(f.glow, lane, 0.427, -0.76 + i * 0.104, 0.004, 0.002, 0.024, true) end
-    -- Launch tubes under the runway, three to a bow
+    ---@param mesh MeshBuilder
+    ---@param open number
+    local function emit(mesh, open) titanDoors(f, mesh, open) end
+    f.doors = { emit = emit, bays = bays }
+    -- Plated decks fore and aft of them
+    for _, k in ipairs({ 2, 6 }) do f:clutter(f:plate(flank1, k, 1), 16, k + 55, { 0.09, 0.12, 0.022 }) end
+    -- Launch tubes, three to a bow
     f:box(f.trim, 0.640, 0.090, -0.981, 0.165, 0.110, 0.010, true)
     for i = -1, 1 do
         f:box(f.glow, 0.640 + i * 0.105, 0.090, -0.9905, 0.036, 0.062, 0.002, true)
@@ -3301,6 +3420,7 @@ end
 ---@param rng RNG|nil
 ---@param trim MeshBuilder|nil
 ---@return ShipEngineSpec[] engines
+---@return ShipDoorPlan|nil doors what opens on it, to be drawn apart from the hull (ShipModels.doorPart)
 function ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
     if archetype == "defensePlatform" or archetype == "ironGun" then
         return buildDefensePlatformGeometry(hull, glow, trim or hull, dims)
@@ -3313,7 +3433,38 @@ function ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
         variant = rng and rng:getUniform() or 0.5,
     }, Frame)
     build(frame, archetype)
-    return frame.engines
+    return frame.engines, frame.doors
+end
+
+--- How many steps a ship's doors take to open.
+local DOOR_STEPS = 40
+
+--- A ship's doors as one of its render parts, shut. Each step of their swing
+--- is made the first time it is seen, and kept with the model.
+---@param plan ShipDoorPlan
+---@param material MaterialInstance
+---@return MeshWithMaterial|nil
+function ShipModels.doorPart(plan, material)
+    ---@type table<integer, MeshWithMaterial>
+    local made = {}
+    ---@type ShipDoors
+    local doors
+    doors = {
+        steps = DOOR_STEPS,
+        bays = plan.bays,
+        at = function(_, step)
+            if not made[step] then
+                local mesh = MeshBuilder.new()
+                plan.emit(mesh, step / DOOR_STEPS)
+                -- (too short-lived a sight for a simpler mesh far off)
+                local part = MeshBuilder.assemble({ { mesh = mesh, material = material } }, { lod = false })[1]
+                if part then part.doors = doors end
+                made[step] = part
+            end
+            return made[step]
+        end,
+    }
+    return doors:at(0)
 end
 
 -- Finish families in metal.glsl: interceptor, line ship, industrial,
@@ -3493,7 +3644,7 @@ function ShipModels.build(seed, archetype, opts)
     local glow = MeshBuilder.new()
     local trim = MeshBuilder.new()
     glow:trackParts()
-    local engines = ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
+    local engines, doors = ShipModels.emitArchetype(archetype, hull, glow, dims, rng, trim)
     local lamps = ShipModels.lampsOf(glow, engines, archetype, opts.faction)
     local hullMesh = hull:getMesh()
     local hullMat, glowMat, _, trimMat = ShipModels.materialsFor(archetype, opts.faction, opts.material,
@@ -3503,6 +3654,7 @@ function ShipModels.build(seed, archetype, opts)
         { mesh = trim,     material = trimMat },
         { mesh = glow,     material = glowMat },
     })
+    if doors then meshes[#meshes + 1] = ShipModels.doorPart(doors, hullMat) end
     return {
         mesh = hullMesh,
         meshes = meshes,

@@ -4,6 +4,7 @@ local Component = require("Core.ECS.Component")
 ---@field mesh Mesh
 ---@field material MaterialInstance
 ---@field lodMesh? LodMesh
+---@field doors? ShipDoors a ship's hangar doors (HangarDoors)
 
 ---@alias RenderComponentFn fun(entity: Entity, blendMode: BlendMode)
 
