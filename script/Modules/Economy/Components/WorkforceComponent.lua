@@ -16,7 +16,10 @@ local Component = require("Core.ECS.Component")
 ---@field used integer
 ---@overload fun(self: WorkforceComponent, crew: integer|nil): WorkforceComponent subclass internal
 ---@overload fun(crew: integer|nil): WorkforceComponent subclass external
-local WorkforceComponent = Subclass("WorkforceComponent", Component, function(self, crew)
+local WorkforceComponent = Subclass("WorkforceComponent", Component,
+    ---@param self WorkforceComponent
+    ---@param crew? integer
+    function(self, crew)
     self:setComponentName("EconomyWorkforce")
     --- The station's own standing crew (never leaves).
     self.crew = crew or 0

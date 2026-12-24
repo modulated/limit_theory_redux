@@ -5,7 +5,11 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@field duration number seconds
 ---@field name string
 ---@field left number
-local Wait = Subclass("NpcWait", Action, function(self, duration, name)
+local Wait = Subclass("NpcWait", Action,
+    ---@param self NpcWait
+    ---@param duration number
+    ---@param name? string
+    function(self, duration, name)
     self.duration = duration
     self.name = name or "Waiting"
 end)

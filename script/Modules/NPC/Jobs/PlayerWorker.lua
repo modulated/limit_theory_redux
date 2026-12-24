@@ -113,7 +113,10 @@ end
 --- Deposit or sell cargo aboard a hired miner/harvester at the docked station.
 ---@class (exact) PlayerDeliverCargo: NpcAction
 ---@field label string
-local DeliverCargo = Subclass("PlayerDeliverCargo", Action, function(self, label)
+local DeliverCargo = Subclass("PlayerDeliverCargo", Action,
+    ---@param self PlayerDeliverCargo
+    ---@param label? string
+    function(self, label)
     self.label = label or "Unloading cargo"
 end)
 function DeliverCargo:getName() return self.label end
@@ -187,7 +190,12 @@ end
 ---@field itemId integer
 ---@field itemName string
 ---@field units integer
-local CollectHarvest = Subclass("PlayerCollectHarvest", Action, function(self, itemId, itemName, units)
+local CollectHarvest = Subclass("PlayerCollectHarvest", Action,
+    ---@param self PlayerCollectHarvest
+    ---@param itemId integer
+    ---@param itemName string
+    ---@param units integer
+    function(self, itemId, itemName, units)
     self.itemId = itemId
     self.itemName = itemName
     self.units = units
@@ -215,7 +223,13 @@ end
 ---@field itemId integer
 ---@field qty integer
 ---@field itemName string
-local BuySupply = Subclass("PlayerBuySupply", Action, function(self, dock, itemId, qty, itemName)
+local BuySupply = Subclass("PlayerBuySupply", Action,
+    ---@param self PlayerBuySupply
+    ---@param dock StationDock
+    ---@param itemId integer
+    ---@param qty integer
+    ---@param itemName string
+    function(self, dock, itemId, qty, itemName)
     self.dock = dock
     self.itemId = itemId
     self.qty = qty
@@ -312,7 +326,15 @@ end
 ---@field srcPrice number what it cost a unit
 ---@field itemName string
 ---@field srcLedger GalaxyLedger|nil optional offscreen neighbor ledger for fallback trade
-local TradeLoad = Subclass("PlayerTradeLoad", Action, function(self, dock, itemId, qty, srcPrice, itemName, srcLedger)
+local TradeLoad = Subclass("PlayerTradeLoad", Action,
+    ---@param self PlayerTradeLoad
+    ---@param dock StationDock
+    ---@param itemId integer
+    ---@param qty integer
+    ---@param srcPrice number
+    ---@param itemName string
+    ---@param srcLedger? GalaxyLedger
+    function(self, dock, itemId, qty, srcPrice, itemName, srcLedger)
     self.dock = dock
     self.itemId = itemId
     self.qty = qty
@@ -364,7 +386,12 @@ end
 ---@field dock StationDock
 ---@field dstLedger GalaxyLedger|nil optional offscreen neighbor ledger for fallback trade
 ---@field sellPrice number|nil optional quoted destination price for fallback trade
-local TradeDeliver = Subclass("PlayerTradeDeliver", Action, function(self, dock, dstLedger, sellPrice)
+local TradeDeliver = Subclass("PlayerTradeDeliver", Action,
+    ---@param self PlayerTradeDeliver
+    ---@param dock StationDock
+    ---@param dstLedger? GalaxyLedger
+    ---@param sellPrice? number
+    function(self, dock, dstLedger, sellPrice)
     self.dock = dock
     self.dstLedger = dstLedger
     self.sellPrice = sellPrice
@@ -415,7 +442,10 @@ end
 ---@field left number
 ---@overload fun(self: PlayerCrewShift, seconds: number): PlayerCrewShift
 ---@overload fun(seconds: number): PlayerCrewShift
-local CrewShift = Subclass("PlayerCrewShift", Action, function(self, seconds)
+local CrewShift = Subclass("PlayerCrewShift", Action,
+    ---@param self PlayerCrewShift
+    ---@param seconds number
+    function(self, seconds)
     self.seconds = seconds
     self.left = seconds
 end)

@@ -12,7 +12,13 @@ local Component = require("Core.ECS.Component")
 ---@field _shieldRegenDelay number
 ---@field COMBAT_REGEN_DELAY number
 ---@field sizeArmorPenetration fun(weaponSizeClass: string|nil, targetSizeClass: string|nil, armor: number): number
-local DefenseComponent = Subclass("DefenseComponent", Component, function(
+local DefenseComponent = Subclass("DefenseComponent", Component,
+    ---@param self DefenseComponent
+    ---@param maxHealth? number
+    ---@param maxShield? number
+    ---@param armor? number
+    ---@param shieldRegen? number
+    function(
     self,
     maxHealth,
     maxShield,

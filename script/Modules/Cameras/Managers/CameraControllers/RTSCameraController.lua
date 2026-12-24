@@ -1,6 +1,28 @@
 local CameraController = require("Modules.Cameras.Managers").CameraController
 local UserSettings     = require("Shared.UserSettings")
 
+---@class (exact) RTSCameraConfig
+---@field initialFocus? Vec3f
+---@field pitch? number
+---@field initialYaw? number
+---@field height? number
+---@field minHeight? number
+---@field maxHeight? number
+---@field heightSpeed? number
+---@field planeChangeSpeed? number
+---@field minPlaneY? number
+---@field maxPlaneY? number
+---@field rotationSpeed? number
+---@field mouseSensitivity? number
+---@field moveSpeed? number
+---@field zoomSpeedScale? number
+---@field cameraRelativeMovement? boolean
+---@field minX? number
+---@field maxX? number
+---@field minZ? number
+---@field maxZ? number
+---@field smoothing? number
+
 ---@class (exact) RTSCameraController : CameraController
 ---@field focusPoint Vec3f The current camera focus point in world coordinates
 ---@field focusPlaneY number The Y position of the plane the camera is focusing on
@@ -35,7 +57,11 @@ local UserSettings     = require("Shared.UserSettings")
 ---@field defaultFocusPoint Vec3f
 ---@field defaultPlaneY number
 ---@field basePitch? number
-local RTSCameraController = Subclass("RTSCameraController", CameraController, function(self, entity, cfg)
+local RTSCameraController = Subclass("RTSCameraController", CameraController,
+    ---@param self RTSCameraController
+    ---@param entity Entity
+    ---@param cfg? RTSCameraConfig
+    function(self, entity, cfg)
     self:initController(entity)
 
     cfg = cfg or {}
@@ -66,7 +92,7 @@ local RTSCameraController = Subclass("RTSCameraController", CameraController, fu
     -- Movement
     self.moveSpeed = cfg.moveSpeed or 50.0
     self.zoomSpeedScale = cfg.zoomSpeedScale or 0.003
-    self.cameraRelativeMovement = cfg.cameraRelativeMovement == nil and true or cfg.cameraRelativeMovement
+    self.cameraRelativeMovement = cfg.cameraRelativeMovement ~= false
 
     -- Map bounds
     self.minX = cfg.minX or -1e9

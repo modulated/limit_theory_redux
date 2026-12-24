@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field gravity number|nil
 ---@overload fun(self: GravityComponent, gravity: number): GravityComponent subclass internal
 ---@overload fun(gravity: number): GravityComponent subclass external
-local GravityComponent = Subclass("GravityComponent", Component, function(self, gravity)
+local GravityComponent = Subclass("GravityComponent", Component,
+    ---@param self GravityComponent
+    ---@param gravity number
+    function(self, gravity)
     self:setComponentName("CelestialGravityComponent")
     self:setGravity(gravity)
 end)

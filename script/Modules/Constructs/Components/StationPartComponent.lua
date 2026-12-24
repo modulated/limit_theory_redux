@@ -14,6 +14,13 @@ local Component = require("Core.ECS.Component")
 ---@overload fun(self: StationPartComponent, station: Entity, pivot: Vec3f, axis: Vec3f, sign: number, phase: number, rate: number): StationPartComponent
 ---@overload fun(station: Entity, pivot: Vec3f, axis: Vec3f, sign: number, phase: number, rate: number): StationPartComponent
 local StationPartComponent = Subclass("StationPartComponent", Component,
+    ---@param self StationPartComponent
+    ---@param station Entity
+    ---@param pivot Vec3f
+    ---@param axis Vec3f
+    ---@param sign? number
+    ---@param phase? number
+    ---@param rate? number
     function(self, station, pivot, axis, sign, phase, rate)
         self:setComponentName("StationPart")
         self.station = station

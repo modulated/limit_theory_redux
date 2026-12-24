@@ -6,7 +6,11 @@ local Component = require("Core.ECS.Component")
 ---@field phase number
 ---@overload fun(self: PlanetaryRingMotionComponent, speed: number, phase: number): PlanetaryRingMotionComponent subclass internal
 ---@overload fun(speed: number, phase: number): PlanetaryRingMotionComponent subclass external
-local PlanetaryRingMotionComponent = Subclass("PlanetaryRingMotionComponent", Component, function(self, speed, phase)
+local PlanetaryRingMotionComponent = Subclass("PlanetaryRingMotionComponent", Component,
+    ---@param self PlanetaryRingMotionComponent
+    ---@param speed number
+    ---@param phase number
+    function(self, speed, phase)
     self:setComponentName("CelestialPlanetaryRingMotionComponent")
 
     self.time = 0

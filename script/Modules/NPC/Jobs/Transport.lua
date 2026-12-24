@@ -15,7 +15,12 @@ local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
 ---@field next integer
 ---@field scan number
 ---@field leaving JumpGatePlacement|nil
-local Transport = Subclass("NpcTransport", Action, function(self, stops, exitGate, name)
+local Transport = Subclass("NpcTransport", Action,
+    ---@param self NpcTransport
+    ---@param stops (NpcPoint|TransportStop)[]
+    ---@param exitGate? JumpGatePlacement
+    ---@param name? string
+    function(self, stops, exitGate, name)
     self.stops = stops       -- positions {x, y, z}, or { dock = place } for a station to dock at
     self.exitGate = exitGate -- JumpGatePlacement or nil
     self.name = name or "Hauling cargo"
@@ -27,7 +32,10 @@ local SCAN_INTERVAL = 0.5
 --- (MarketSystem:npcBuy): what it pays goes to the owner, less nothing.
 ---@class (exact) NpcBuyListings: NpcAction
 ---@field dock StationDock
-local BuyListings = Subclass("NpcBuyListings", Action, function(self, dock) self.dock = dock end)
+local BuyListings = Subclass("NpcBuyListings", Action,
+    ---@param self NpcBuyListings
+    ---@param dock StationDock
+    function(self, dock) self.dock = dock end)
 function BuyListings:getName() return "Trading" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -62,7 +70,11 @@ end
 ---@class (exact) NpcLoadCargo: NpcAction
 ---@field dock StationDock
 ---@field order CargoOrder
-local LoadCargo = Subclass("NpcLoadCargo", Action, function(self, dock, order)
+local LoadCargo = Subclass("NpcLoadCargo", Action,
+    ---@param self NpcLoadCargo
+    ---@param dock StationDock
+    ---@param order CargoOrder
+    function(self, dock, order)
     self.dock = dock
     self.order = order
 end)
@@ -111,7 +123,11 @@ end
 ---@class (exact) NpcDeliverCargo: NpcAction
 ---@field dock StationDock
 ---@field order CargoOrder
-local DeliverCargo = Subclass("NpcDeliverCargo", Action, function(self, dock, order)
+local DeliverCargo = Subclass("NpcDeliverCargo", Action,
+    ---@param self NpcDeliverCargo
+    ---@param dock StationDock
+    ---@param order CargoOrder
+    function(self, dock, order)
     self.dock = dock
     self.order = order
 end)
@@ -157,7 +173,10 @@ end
 --- can cut. A merchant shot down on the way drops a share of it instead.
 ---@class (exact) NpcUnloadParts: NpcAction
 ---@field dock StationDock the hideout
-local UnloadParts = Subclass("NpcUnloadParts", Action, function(self, dock) self.dock = dock end)
+local UnloadParts = Subclass("NpcUnloadParts", Action,
+    ---@param self NpcUnloadParts
+    ---@param dock StationDock
+    function(self, dock) self.dock = dock end)
 function UnloadParts:getName() return "Unloading" end
 ---@param npc NpcRecord
 ---@param ctx NpcSystem

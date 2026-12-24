@@ -8,7 +8,12 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@field duration number seconds at most
 ---@field isFlee boolean
 ---@field left number
-local Flee = Subclass("NpcFlee", Action, function(self, threat, safeDistance, duration)
+local Flee = Subclass("NpcFlee", Action,
+    ---@param self NpcFlee
+    ---@param threat Entity
+    ---@param safeDistance number
+    ---@param duration? number
+    function(self, threat, safeDistance, duration)
     self.threat = threat
     self.safeDistance = safeDistance
     self.duration = duration or 12

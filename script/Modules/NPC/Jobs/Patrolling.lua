@@ -8,7 +8,10 @@ local Actions = require("Modules.NPC.Actions")
 ---@field nodes NpcPoint[]
 ---@field next integer
 ---@field scan number
-local Patrolling = Subclass("NpcPatrolling", Action, function(self, nodes)
+local Patrolling = Subclass("NpcPatrolling", Action,
+    ---@param self NpcPatrolling
+    ---@param nodes NpcPoint[]
+    function(self, nodes)
     self.nodes = nodes -- positions {x, y, z}
 end)
 

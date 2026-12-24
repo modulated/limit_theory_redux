@@ -10,7 +10,10 @@ local Actions = require("Modules.NPC.Actions")
 ---@class (exact) NpcPillage: NpcAction
 ---@field dock StationDock the hideout
 ---@field pushed boolean|nil
-local Pillage = Subclass("NpcPillage", Action, function(self, dock)
+local Pillage = Subclass("NpcPillage", Action,
+    ---@param self NpcPillage
+    ---@param dock StationDock
+    function(self, dock)
     self.dock = dock -- the hideout's place
 end)
 
@@ -20,7 +23,10 @@ function Pillage:getName() return "Hauling plunder" end
 --- pirates' parts fund.
 ---@class (exact) NpcUnloadPlunder: NpcAction
 ---@field dock StationDock the hideout
-local UnloadPlunder = Subclass("NpcUnloadPlunder", Action, function(self, dock) self.dock = dock end)
+local UnloadPlunder = Subclass("NpcUnloadPlunder", Action,
+    ---@param self NpcUnloadPlunder
+    ---@param dock StationDock
+    function(self, dock) self.dock = dock end)
 function UnloadPlunder:getName() return "Unloading plunder" end
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem

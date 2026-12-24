@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field stability GenStarSystemStability|nil
 ---@overload fun(self: StabilityComponent, stability: GenStarSystemStability): StabilityComponent subclass internal
 ---@overload fun(stability: GenStarSystemStability): StabilityComponent subclass external
-local StabilityComponent = Subclass("StabilityComponent", Component, function(self, stability)
+local StabilityComponent = Subclass("StabilityComponent", Component,
+    ---@param self StabilityComponent
+    ---@param stability GenStarSystemStability
+    function(self, stability)
     self:setComponentName("CelestialStabilityComponent")
 
     self:setStability(stability)

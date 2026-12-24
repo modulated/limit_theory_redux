@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field id integer<ItemId>
 ---@overload fun(self: ItemComponent, type: integer): ItemComponent subclass internal
 ---@overload fun(type: integer): ItemComponent subclass external
-local ItemComponent = Subclass("ItemComponent", Component, function(self, type)
+local ItemComponent = Subclass("ItemComponent", Component,
+    ---@param self ItemComponent
+    ---@param type integer<ItemId>
+    function(self, type)
     self:setComponentName("EconomyItem")
 
     self:setItem(type)

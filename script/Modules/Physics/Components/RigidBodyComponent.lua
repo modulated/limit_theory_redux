@@ -2,7 +2,10 @@ local Component = require("Core.ECS.Component")
 
 ---@class (exact) RigidBodyComponent: Component
 ---@field rigidBody RigidBody|nil
-local RigidBodyComponent = Subclass("RigidBodyComponent", Component, function(self, rigidBody)
+local RigidBodyComponent = Subclass("RigidBodyComponent", Component,
+    ---@param self RigidBodyComponent
+    ---@param rigidBody RigidBody
+    function(self, rigidBody)
     self:setComponentName("PhysicsRigidBody")
     self:setRigidBody(rigidBody)
 end)

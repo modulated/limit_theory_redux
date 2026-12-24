@@ -11,7 +11,10 @@ local Factions = require("Modules.NPC.Factions")
 ---@field left number
 ---@overload fun(self: NpcShift, seconds: number): NpcShift
 ---@overload fun(seconds: number): NpcShift
-local Shift = Subclass("NpcShift", Action, function(self, seconds)
+local Shift = Subclass("NpcShift", Action,
+    ---@param self NpcShift
+    ---@param seconds number
+    function(self, seconds)
     self.seconds = seconds
     self.left = seconds
 end)

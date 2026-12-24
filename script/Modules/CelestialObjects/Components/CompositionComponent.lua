@@ -8,7 +8,10 @@ local Component = require("Core.ECS.Component")
 ---@field composition { id: integer, weight: number }[]|nil
 ---@overload fun(self: CompositionComponent, composition: { id: integer, weight: number }[]|nil): CompositionComponent subclass internal
 ---@overload fun(composition: { id: integer, weight: number }[]|nil): CompositionComponent subclass external
-local CompositionComponent = Subclass("CompositionComponent", Component, function(self, composition)
+local CompositionComponent = Subclass("CompositionComponent", Component,
+    ---@param self CompositionComponent
+    ---@param composition { id: integer, weight: number }[]|nil
+    function(self, composition)
     self:setComponentName("CelestialCompositionComponent")
     self:setComposition(composition)
 end)

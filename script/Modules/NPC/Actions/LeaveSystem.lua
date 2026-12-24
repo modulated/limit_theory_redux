@@ -4,7 +4,10 @@ local Action = require("Modules.NPC.Actions.Action")
 --- removes a pilot that is `leaving`, as if it had jumped).
 ---@class (exact) NpcLeaveSystem: NpcAction
 ---@field gate JumpGatePlacement
-local LeaveSystem = Subclass("NpcLeaveSystem", Action, function(self, gate)
+local LeaveSystem = Subclass("NpcLeaveSystem", Action,
+    ---@param self NpcLeaveSystem
+    ---@param gate JumpGatePlacement
+    function(self, gate)
     self.gate = gate -- a JumpGatePlacement
 end)
 

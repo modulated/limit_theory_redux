@@ -344,14 +344,16 @@ def scan_untyped_params() -> dict[str, list[untyped_params.UntypedParam]]:
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        # Enforce untyped table-literal functions in runtime code (`script/` and
-        # `engine/lib/phx/script/ffi_ext/`). Keep `tools/` exempt so headless test
-        # mocks and benchmark fixture tables stay concise (closures and varargs
-        # are still enforced globally, including in `tools/`).
-        check_table_funcs = rel.startswith(f"{SCRIPT_DIR}/") or rel.startswith(f"{FFI_EXT_DIR}/")
+        # Enforce untyped table-literal functions and inline Class/Subclass
+        # constructors in runtime code (`script/` and `engine/lib/phx/script/ffi_ext/`).
+        # Keep `tools/` exempt so headless test mocks and benchmark fixture tables
+        # stay concise (closures and varargs are still enforced globally, including
+        # in `tools/`).
+        is_runtime = rel.startswith(f"{SCRIPT_DIR}/") or rel.startswith(f"{FFI_EXT_DIR}/")
         hits = untyped_params.scan(
             path.read_text(encoding="utf-8", errors="replace"),
-            check_table_funcs=check_table_funcs,
+            check_table_funcs=is_runtime,
+            check_class_ctors=is_runtime,
         )
         if hits:
             found[rel] = hits

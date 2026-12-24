@@ -441,6 +441,45 @@ class UntypedParams(unittest.TestCase):
             [],
         )
 
+    def test_class_and_subclass_constructors_when_enabled(self):
+        untyped = (
+            'local A = Class("A", function(self, x, _ignored, ...)\n'
+            "    table.sort(x, function(a, b) return a < b end)\n"
+            "end)\n"
+            'local B = Subclass("B", A, function(self, y)\n'
+            "    return y\n"
+            "end)\n"
+        )
+        self.assertEqual(self.scan(untyped), [])
+        self.assertEqual(
+            [(h.param, h.line) for h in lc.untyped_params.scan(untyped, check_class_ctors=True)],
+            [("x", 1), ("...", 1), ("y", 4)],
+        )
+
+    def test_annotated_class_and_subclass_constructors_pass(self):
+        typed = (
+            'local A = Class("A",\n'
+            "    ---@param self A\n"
+            "    ---@param x number\n"
+            "    ---@param ... string\n"
+            "    function(self, x, ...)\n"
+            "        return x, ...\n"
+            "    end)\n"
+            'local B = Subclass("B", A,\n'
+            "    ---@type fun(self: B, y: integer)\n"
+            "    function(self, y)\n"
+            "        return y\n"
+            "    end)\n"
+            "---@param self C\n"
+            "---@param z boolean\n"
+            "local function initC(self, z) self.z = z end\n"
+            'local C = Class("C", initC)\n'
+        )
+        self.assertEqual(
+            [(h.param, h.line) for h in lc.untyped_params.scan(typed, check_class_ctors=True)],
+            [],
+        )
+
     def test_anonymous_and_table_literal_callbacks_are_excluded(self):
         src = (
             "table.sort(xs, function(a, b) return a.n < b.n end)\n"

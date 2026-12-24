@@ -44,7 +44,11 @@ local Component = require("Core.ECS.Component")
 ---@field _generationMetadata ShipGenerationMetadata|nil
 ---@overload fun(self: ShipDataComponent, shipType: ShipType, hull: integer|nil): ShipDataComponent subclass internal
 ---@overload fun(shipType: ShipType, hull: integer|nil): ShipDataComponent subclass external
-local ShipDataComponent = Subclass("ShipDataComponent", Component, function(
+local ShipDataComponent = Subclass("ShipDataComponent", Component,
+    ---@param self ShipDataComponent
+    ---@param shipType ShipType
+    ---@param hull? integer
+    function(
     self,
     shipType,
     hull

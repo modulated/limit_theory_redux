@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field expireAt TimeStamp|nil
 ---@overload fun(self: ExpiryComponent, expireAt: TimeStamp|nil): ExpiryComponent subclass internal
 ---@overload fun(expireAt: TimeStamp|nil): ExpiryComponent subclass external
-local ExpiryComponent = Subclass("ExpiryComponent", Component, function(self, expireAt)
+local ExpiryComponent = Subclass("ExpiryComponent", Component,
+    ---@param self ExpiryComponent
+    ---@param expireAt? TimeStamp
+    function(self, expireAt)
     self:setComponentName("EconomyExpiry")
 
     if expireAt then

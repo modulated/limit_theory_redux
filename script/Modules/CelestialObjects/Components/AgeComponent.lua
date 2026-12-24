@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field age integer|nil
 ---@overload fun(self: AgeComponent, age: integer): AgeComponent subclass internal
 ---@overload fun(age: integer): AgeComponent subclass external
-local AgeComponent = Subclass("AgeComponent", Component, function(self, age)
+local AgeComponent = Subclass("AgeComponent", Component,
+    ---@param self AgeComponent
+    ---@param age integer
+    function(self, age)
     self:setComponentName("CelestialAgeComponent")
 
     self:setAge(age)

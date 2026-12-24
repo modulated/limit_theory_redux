@@ -8,7 +8,13 @@
 ---@field package movingAverageStartTime TimeStamp|nil
 ---@overload fun(self: QuickProfiler, name: string, enable: boolean, withMovingAverage: boolean|nil, disablePrints: boolean|nil): QuickProfiler class internal
 ---@overload fun(name: string, isEnabled: boolean, withMovingAverage: boolean|nil, disablePrints: boolean|nil): QuickProfiler class external
-local QuickProfiler = Class("QuickProfiler", function(self, name, enable, withMovingAverage, disablePrints)
+local QuickProfiler = Class("QuickProfiler",
+    ---@param self QuickProfiler
+    ---@param name? string
+    ---@param enable? boolean
+    ---@param withMovingAverage? boolean
+    ---@param disablePrints? boolean
+    function(self, name, enable, withMovingAverage, disablePrints)
     self.name = name or "Undefined"
     self.enabled = enable or false
     self.times = {}

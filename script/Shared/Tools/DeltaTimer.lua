@@ -6,9 +6,13 @@
 ---@field autoReset boolean
 
 ---@class (exact) DeltaTimer
----@field private _timers table<string, TimerEntry>
+---@field name? string
+---@field package _timers table<string, TimerEntry>
 ---@overload fun(self): DeltaTimer
-local DeltaTimer = Class("DeltaTimer", function(self, name)
+local DeltaTimer = Class("DeltaTimer",
+    ---@param self DeltaTimer
+    ---@param name? string
+    function(self, name)
     self.name = name
     self._timers = {}
 end)

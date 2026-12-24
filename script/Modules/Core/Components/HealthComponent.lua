@@ -5,7 +5,10 @@ local Component = require("Core.ECS.Component")
 ---@field _currentHealth number
 ---@field _lastStand number share of the hull a killing blow leaves, while armed (Deathless Bulkhead); 0 dies as usual
 ---@field _held boolean it has caught one: nothing hurts the hull until released
-local HealthComponent = Subclass("HealthComponent", Component, function(self, maxHealth)
+local HealthComponent = Subclass("HealthComponent", Component,
+    ---@param self HealthComponent
+    ---@param maxHealth? number
+    function(self, maxHealth)
     self:setComponentName("HealthComponent")
 
     self._maxHealth = maxHealth or 100

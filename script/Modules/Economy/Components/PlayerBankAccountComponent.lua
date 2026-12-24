@@ -13,7 +13,10 @@ local Component = require("Core.ECS.Component")
 ---@field account BankAccount
 ---@overload fun(self: PlayerBankAccount, initialBalance: number): PlayerBankAccount subclass internal
 ---@overload fun(initialBalance: number): PlayerBankAccount subclass external
-local PlayerBankAccount = Subclass("PlayerBankAccount", Component, function(self, initialBalance)
+local PlayerBankAccount = Subclass("PlayerBankAccount", Component,
+    ---@param self PlayerBankAccount
+    ---@param initialBalance number
+    function(self, initialBalance)
     self:setComponentName("EconomyPlayerBankAccount")
 
     self:addPlayerBankAccount(initialBalance)

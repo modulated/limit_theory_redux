@@ -27,7 +27,11 @@ local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 ---@field volleyActive number
 ---@field braceCd number
 ---@field braceActive number
-local Attack = Subclass("NpcAttack", Action, function(self, target, leash)
+local Attack = Subclass("NpcAttack", Action,
+    ---@param self NpcAttack
+    ---@param target Entity
+    ---@param leash? { entity: Entity, distance: number }
+    function(self, target, leash)
     self.target = target
     self.leash = leash -- { entity: Entity, distance: number } or nil
 end)

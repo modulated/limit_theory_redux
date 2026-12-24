@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field mass number
 ---@overload fun(self:MassComponent, mass: number|nil): MassComponent subclass internal
 ---@overload fun(mass: number|nil): MassComponent subclass external
-local MassComponent = Subclass("MassComponent", Component, function(self, mass)
+local MassComponent = Subclass("MassComponent", Component,
+    ---@param self MassComponent
+    ---@param mass? number
+    function(self, mass)
     self:setComponentName("PhysicsMass")
 
     self:setMass(mass or 0)

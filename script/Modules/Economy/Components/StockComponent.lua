@@ -24,7 +24,10 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field hot table<integer, { units: integer, coolsAt: number }[]>|nil
 ---@field version integer
 ---@field isHull fun(def: ItemDefinition|nil): boolean
-local StockComponent = Subclass("StockComponent", Component, function(self, capacity)
+local StockComponent = Subclass("StockComponent", Component,
+    ---@param self StockComponent
+    ---@param capacity? number
+    function(self, capacity)
     self:setComponentName("EconomyStock")
     self.units = {}
     self.capacity = capacity -- nil: no limit

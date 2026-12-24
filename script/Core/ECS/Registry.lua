@@ -29,7 +29,10 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field is fun(...): boolean
 ---@overload fun(self: Entity, id: EntityId): Entity class internal
 ---@overload fun(id: EntityId): Entity class external
-local Entity            = Class("Entity", function(self, id)
+local Entity            = Class("Entity",
+    ---@param self Entity
+    ---@param id EntityId
+    function(self, id)
     self.id = id
 end)
 

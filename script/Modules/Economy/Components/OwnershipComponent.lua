@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field owner integer|nil
 ---@overload fun(self: OwnershipComponent, playerId: integer|nil): OwnershipComponent subclass internal
 ---@overload fun(playerId: integer|nil): OwnershipComponent subclass external
-local OwnershipComponent = Subclass("OwnershipComponent", Component, function(self, playerId)
+local OwnershipComponent = Subclass("OwnershipComponent", Component,
+    ---@param self OwnershipComponent
+    ---@param playerId? integer
+    function(self, playerId)
     self:setComponentName("EconomyOwnership")
 
     self:setOwner(playerId)

@@ -83,7 +83,10 @@ local allMaterials = setmetatable({}, { __mode = "k" })
 ---@field EnsureMips fun(tex: Tex1D|Tex2D|Tex3D|TexCube, sampler: integer)
 ---@overload fun(self: MaterialInstance, matType: MaterialType): MaterialInstance class internal
 ---@overload fun(matType: MaterialType): MaterialInstance class external
-local Material = Class("Material", function(self, matType)
+local Material = Class("Material",
+    ---@param self MaterialInstance
+    ---@param matType MaterialType
+    function(self, matType)
     local state = matType.state
     self.type = matType
     self.blend = state.blend
