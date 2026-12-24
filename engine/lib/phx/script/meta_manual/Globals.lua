@@ -307,10 +307,11 @@ UICore = {}
 ---@field MenuClose fun(args: MenuCloseArgs): MenuWidget
 ---@field MenuDropdown MenuDropdownFactory
 ---@field MenuGroup fun(args: MenuGroupArgs): MenuWidget
+---@field MenuKeyHint fun(args: MenuKeyHintArgs): MenuWidget
 ---@field MenuLabel fun(args: MenuLabelArgs): MenuWidget
 ---@field MenuMainNav fun(args: MenuMainNavArgs): MenuWidget
 ---@field MenuNav fun(args: MenuNavArgs): MenuWidget
----@field MenuOverlay fun(args: MenuOverlayArgs): MenuWidget
+---@field MenuOverlay MenuOverlayFactory
 ---@field MenuPanel fun(args: MenuPanelArgs): MenuWidget
 ---@field MenuRaw fun(args: MenuRawArgs): MenuWidget
 ---@field MenuScreen fun(args: MenuScreenArgs): UIComponent

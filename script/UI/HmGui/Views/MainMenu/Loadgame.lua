@@ -148,13 +148,17 @@ end
 panelContents[#panelContents + 1] = UIComponent.MenuLabel { x = 28, y = 740, w = MODAL_W - 56, h = 24, size = 16, font = "regular", align = "center",
     text = function() return SaveGame.lastProblem or "" end,
     color = MenuStyle.color.error }
-panelContents[#panelContents + 1] = UIComponent.MenuButton { x = 229, y = 782, w = 132, h = 44, size = 26, title = "Close", callback = switchToMainScreen }
+panelContents[#panelContents + 1] = UIComponent.MenuButton { x = 229, y = 780, w = 132, h = MenuStyle.footer.buttonHeight, size = 26, title = "Close", callback = switchToMainScreen }
+panelContents[#panelContents + 1] = UIComponent.MenuKeyHint { x = 376, y = 780, w = MODAL_W - 376 - 28, h = MenuStyle.footer.buttonHeight, align = "right", label = "back" }
 
 LoadgameView:addContent(UIComponent.MenuScreen {
     contents = {
         UIComponent.MenuSidebar {
             contents = {
-                UIComponent.MenuLabel { x = 0, y = 88, w = MenuStyle.SIDEBAR_WIDTH, h = 70, size = 54, align = "center", text = "LOAD GAME", color = MenuStyle.color.text },
+                UIComponent.MenuLabel {
+                    x = 0, y = MenuStyle.sidebar.headingY, w = MenuStyle.SIDEBAR_WIDTH, h = MenuStyle.sidebar.headingHeight,
+                    size = MenuStyle.sidebar.headingSize, align = "center", text = "LOAD GAME", color = MenuStyle.color.text
+                },
                 UIComponent.MenuMainNav { selected = 3 },
                 UIComponent.MenuVersion(),
             }

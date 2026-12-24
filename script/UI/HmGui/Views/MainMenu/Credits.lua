@@ -116,7 +116,8 @@ CreditsView:addContent(UIComponent.MenuScreen {
                 },
                 UIComponent.MenuClose { x = MODAL_W - 48, y = 6, callback = switchToMainScreen },
                 creditsList,
-                UIComponent.MenuButton { x = 226, y = 930, w = 138, h = 44, size = 26, title = "Close", callback = switchToMainScreen },
+                UIComponent.MenuButton { x = 226, y = 928, w = 138, h = MenuStyle.footer.buttonHeight, size = 26, title = "Close", callback = switchToMainScreen },
+                UIComponent.MenuKeyHint { x = 376, y = 928, w = MODAL_W - 376 - 28, h = MenuStyle.footer.buttonHeight, align = "right", label = "close" },
             }
         },
     }

@@ -1,4 +1,5 @@
 local SaveGame = require("Shared.Save.SaveGame")
+local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 local Nav = require("UI.HmGui.Components.MainMenu.MenuWidgets.Nav")
 
 ---The main menu's nav (Continue, New Game … Exit Game), shared by the Main,
@@ -17,7 +18,7 @@ local function MainNav(args)
         end
     end
     return Nav {
-        y = args.y or 225,
+        y = args.y or MenuStyle.sidebar.navY,
         selected = args.selected,
         items = {
             {

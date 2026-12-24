@@ -538,6 +538,7 @@ do
         MenuPanel = passThrough,
         MenuClose = passThrough,
         MenuButton = passThrough,
+        MenuKeyHint = passThrough,
     })
     HeadlessEnv.setGlobal("AlignHorizontal", { Stretch = 1, Center = 2 })
     HeadlessEnv.setGlobal("AlignVertical", { Top = 1, Center = 2 })
@@ -559,6 +560,7 @@ do
     HeadlessEnv.setPreload("UI.HmGui.UICore.UIRouter", function() return {} end)
     HeadlessEnv.setPreload("UI.HmGui.Styles.MenuStyle", function()
         return {
+            footer = { buttonHeight = 48 },
             color = { heading = {}, subheading = {}, text = {} },
             fontOf = function() return {} end,
             ---@param s string

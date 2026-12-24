@@ -573,7 +573,7 @@ function SettingsView:onBack()
 end
 
 -- The "unsaved changes" modal, centred.
-local CONFIRM_X, CONFIRM_Y, CONFIRM_W, CONFIRM_H = 700, 400, 600, 300
+local CONFIRM_X, CONFIRM_Y, CONFIRM_W, CONFIRM_H = 700, 392, 600, 316
 
 local confirmModal = UIComponent.MenuOverlay {
     visible = function() return confirmBack end,
@@ -589,19 +589,22 @@ local confirmModal = UIComponent.MenuOverlay {
                     text = "Save them, or discard your changes and go back."
                 },
                 UIComponent.MenuButton {
-                    x = 70, y = 214, w = 210, h = 46, size = 24, title = "Save", style = "go",
+                    x = 70, y = 208, w = 210, h = MenuStyle.footer.buttonHeight, size = 24, title = "Save", style = "go",
                     callback = function()
                         save()
                         switchToMainScreen()
                     end
                 },
                 UIComponent.MenuButton {
-                    x = 320, y = 214, w = 210, h = 46, size = 24, title = "Discard changes",
+                    x = 320, y = 208, w = 210, h = MenuStyle.footer.buttonHeight, size = 24, title = "Discard changes",
                     toolTip = "Reverts all settings to how they were\nwhen you opened Settings or last saved.",
                     callback = function()
                         if savedSettings then UserSettings.restore(savedSettings) end
                         switchToMainScreen()
                     end
+                },
+                UIComponent.MenuKeyHint {
+                    x = 0, y = 270, w = CONFIRM_W, h = 28, align = "center", label = "cancel",
                 },
             }
         },
@@ -618,22 +621,29 @@ SettingsView:addContent(UIComponent.MenuScreen {
     contents = {
         UIComponent.MenuSidebar {
             contents = {
-                UIComponent.MenuLabel { x = 0, y = 140, w = MenuStyle.SIDEBAR_WIDTH, h = 70, size = 54, align = "center", text = "SETTINGS", color = MenuStyle.color.text },
-                UIComponent.MenuNav { y = 288, items = navItems, align = "left", itemHeight = 55, size = 28, selected = function() return settingsCategory end },
                 UIComponent.MenuLabel {
-                    x = 0, y = 968, w = MenuStyle.SIDEBAR_WIDTH, h = 28,
+                    x = 0, y = MenuStyle.sidebar.headingY, w = MenuStyle.SIDEBAR_WIDTH, h = MenuStyle.sidebar.headingHeight,
+                    size = MenuStyle.sidebar.headingSize, align = "center", text = "SETTINGS", color = MenuStyle.color.text
+                },
+                UIComponent.MenuNav { y = MenuStyle.sidebar.navY, items = navItems, align = "left", selected = function() return settingsCategory end },
+                UIComponent.MenuLabel {
+                    x = 0, y = 944, w = MenuStyle.SIDEBAR_WIDTH, h = 28,
                     size = 18, font = "regular", align = "center", color = MenuStyle.color.dim,
                     text = "Unsaved changes",
                     visible = hasUnsavedChanges,
                 },
-                UIComponent.MenuButton { x = 30, y = 1006, w = 112, h = 36, title = "Back", callback = back },
+                UIComponent.MenuButton { x = 24, y = 980, w = 132, h = MenuStyle.footer.buttonHeight, title = "Back", callback = back },
                 UIComponent.MenuButton {
-                    x = 191, y = 1006, w = 112, h = 36, title = saveButtonTitle,
+                    x = 177, y = 980, w = 132, h = MenuStyle.footer.buttonHeight, title = saveButtonTitle,
                     enabled = hasUnsavedChanges,
                     style = function() return hasUnsavedChanges() and "go" or nil end,
                     toolTip = "Saves the settings.",
                     callback = save
                 },
+                UIComponent.MenuKeyHint {
+                    x = 0, y = 1040, w = MenuStyle.SIDEBAR_WIDTH, h = 28, align = "center", label = "back",
+                },
+                UIComponent.MenuVersion(),
             }
         },
         UIComponent.MenuPanel {

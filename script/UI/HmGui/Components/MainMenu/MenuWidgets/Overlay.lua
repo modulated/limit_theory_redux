@@ -8,9 +8,14 @@ local renderChildren, widget = Common.renderChildren, Common.widget
 ---screen's. Nothing is drawn while `visible()` is false.
 ---@alias MenuOverlayArgs { visible: (fun(): boolean), contents: MenuChild[]|(fun(): MenuChild[]) }
 
+---@type (fun(): boolean)[]
+local overlayPredicates = {}
+
+---@param _ MenuOverlayFactory
 ---@param args MenuOverlayArgs
 ---@return MenuWidget
-local function Overlay(args)
+local function newOverlay(_, args)
+    overlayPredicates[#overlayPredicates + 1] = args.visible
     return widget(function(_self, ctx)
         if not args.visible() then
             return
@@ -25,6 +30,22 @@ local function Overlay(args)
         Gui:endContainer()
         Gui:endLayer()
     end)
+end
+
+---@class (exact) MenuOverlayFactory
+---@field hasOpen fun(): boolean
+---@overload fun(args: MenuOverlayArgs): MenuWidget
+local Overlay = setmetatable({}, { __call = newOverlay })
+
+---Whether any `MenuOverlay` is currently visible and intercepting input.
+---@return boolean
+function Overlay.hasOpen()
+    for _, visible in ipairs(overlayPredicates) do
+        if visible() then
+            return true
+        end
+    end
+    return false
 end
 
 -- Add to the global UIComponent table
