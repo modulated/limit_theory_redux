@@ -3326,4 +3326,13 @@ volume = 2
 price = 2400
 description = "Sunlight, pressed solid aboard an Apophis. One lump holds as much power as about 100 Energy Cells. Engineers call it a photon condensate. Crews call it a morning that someone else won't get."
 
-# The next free item id: 380
+[[item]]
+id = 380
+name = "Veilbreaker Notes"
+group = "Data"
+mass = 1
+volume = 1
+price = 7500
+description = "What a Veilbreaker learned about rifts, written by hand, because machines kept changing it. A station's lab can decode it. The last page is always the same drawing."
+
+# The next free item id: 381

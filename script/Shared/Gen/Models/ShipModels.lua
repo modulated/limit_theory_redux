@@ -59,6 +59,7 @@ local PALETTES = {
     cyclops         = { paint = { 0.62, 0.26, 0.18, 0.66 }, glow = { 1.00, 0.42, 0.18 }, trim = { 1.00, 0.45, 0.22 }, hullTex = "01",       trimTex = "03" },
     nidhogg         = { paint = { 0.34, 0.30, 0.24, 0.66 }, glow = { 0.85, 0.45, 1.00 }, trim = { 0.80, 0.50, 0.95 }, hullTex = "02_tan",   trimTex = "03" },
     motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
+    gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
     -- (a Husk: whatever it was, long cold)
     rift            = { paint = { 0.16, 0.17, 0.18, 0.80 }, glow = { 0.30, 0.42, 0.50 }, trim = { 0.22, 0.24, 0.26 }, hullTex = "01",       trimTex = "01" },
     tiamat          = { paint = { 0.82, 0.74, 0.54, 0.60 }, glow = { 0.62, 0.72, 1.00 }, trim = { 0.90, 0.80, 0.50 }, hullTex = "01",       trimTex = "03" },
@@ -1783,6 +1784,35 @@ local function motes(f)
     end
 end
 
+--- A Gaunt: a long spine, and four pairs of limbs folded up and back over
+--- it, each longer than the body.
+---@param f ShipModelFrame
+local function gaunt(f)
+    f:profile(f.hull, {
+        { -1.00, 0.02, 0.05, -0.18 }, { -0.80, 0.09, 0.15, -0.10 }, { -0.58, 0.05, 0.10, 0.02 }, { -0.34, 0.12, 0.20, 0.10 },
+        { 0.00, 0.07, 0.13, 0.06 }, { 0.34, 0.09, 0.15, 0.00 }, { 0.66, 0.04, 0.08, -0.06 }, { 1.00, 0.01, 0.02, -0.22 },
+    })
+    for i = 0, 8 do -- ribs
+        local z = -0.44 + i * 0.115
+        f.trim:addTorus(f:point(0, 0.07 - i * 0.008, z), f.b * (0.15 - 0.008 * i), f.h * 0.020, { axis = "z", ringSegs = 14, tubeSegs = 4 })
+    end
+    for i = 0, 3 do
+        local z = -0.40 + i * 0.24
+        local lean = 0.30 + 0.06 * i
+        local hip, knee = f:point(0.08, 0.08, z), f:point(0.52 + 0.08 * (i % 2), 0.98 - 0.12 * i, z + lean * 0.5)
+        local wrist, tip = f:point(0.86 - 0.07 * i, -0.30, z - 0.10 + lean), f:point(0.40, -0.98 + 0.06 * i, z - 0.36)
+        f.hull:addStrut(hip, knee, f.h * 0.060, { mirror = true, sides = 7 })
+        f.hull:addStrut(knee, wrist, f.h * 0.046, { mirror = true, sides = 7 })
+        f.hull:addStrut(wrist, tip, f.h * 0.030, { mirror = true, sides = 6 })
+        f.trim:addPrism(knee, f.h * 0.16, { axis = "z", radius = f.h * 0.085, sides = 7, mirror = true })
+        f.trim:addPrism(wrist, f.h * 0.12, { axis = "z", radius = f.h * 0.062, sides = 7, mirror = true })
+        f.glow:addPrism(tip, f.h * 0.10, { axis = "y", radiusA = f.h * 0.012, radiusB = f.h * 0.022, sides = 5, mirror = true })
+    end
+    for i = 0, 2 do -- eyes, if they are eyes
+        f:box(f.glow, 0.045 + i * 0.012, 0.0 + i * 0.03, -0.88 + i * 0.05, 0.010, 0.016, 0.014, true)
+    end
+end
+
 -- Tiamat: seven cradles along the back, and at the bow the arch that opens
 -- the way for the fleet behind it.
 ---@param f ShipModelFrame
@@ -1992,7 +2022,7 @@ local function sunHarvester(f)
 end
 
 local builders = {
-    motes = motes,
+    motes = motes, gaunt = gaunt,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
     compact = naval, medium = naval, large = naval, capital = naval,
@@ -2231,6 +2261,7 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 9.0, beam = 7.2, height = 2.20 }
     end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
+    if archetype == "gaunt" then return { length = 8.0, beam = 5.0, height = 3.8 } end
     return { length = 5.0, beam = 2.2, height = 1.3 }
 end
 

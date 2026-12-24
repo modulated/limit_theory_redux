@@ -685,6 +685,7 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameRiftEntities
 ---@field chance number[]
 ---@field husks number
+---@field gaunts number
 ---@field surprise { every: number[], reach: number, retry: number, from: integer }
 ---@field delay number
 ---@field reach number
@@ -693,6 +694,15 @@ function _ConfigCredits:formatted() end
 ---@field well { weaken: number, burn: number }
 ---@field motes { count: integer[], perLevel: number, range: number, drain: number, bite: number, scatter: number, flee: number }
 ---@field husk { clumsy: number, learns: number, perLevel: number }
+---@field gaunt { from: integer, range: number, bite: number, fold: { every: number, reach: number } }
+
+---@class (exact) ConfigGameOutcasts
+---@field reach number
+---@field idle number
+---@field eaters { from: integer, every: number[], units: integer, count: integer[], perLevel: number, distance: number, stay: number }
+---@field barrowmen { from: integer, dead: integer, within: number, after: number, hurt: number, chance: number, again: number, count: integer[], distance: number, reach: number, stay: number }
+---@field veilbreakers { from: integer, every: number[], guards: integer[], distance: number[], guard: number, stay: number }
+---@field oathless { from: integer, every: number[], distance: number, stay: number, fleeAt: number, spool: number, standing: number }
 
 ---@class (exact) ConfigGameRiftHunters
 ---@field meets number
@@ -1521,6 +1531,7 @@ function _ConfigCredits:formatted() end
 ---@field strayRaids ConfigGameStrayRaids
 ---@field riftEntities ConfigGameRiftEntities
 ---@field riftHunters ConfigGameRiftHunters
+---@field outcasts ConfigGameOutcasts
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

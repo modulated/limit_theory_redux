@@ -1700,8 +1700,8 @@ end
 ---@param record NpcRecord|nil
 function ContractBoard:onPirateKilled(game, record)
     local sysId = game and game.currentSystemId
-    -- (what comes out of rifts is nobody's pirate)
-    if not sysId or (record and record.faction == Factions.Rift) then return end
+    -- (what comes out of rifts is nobody's pirate, nor is an outcast)
+    if not sysId or (record and Factions.outside(record.faction)) then return end
     for _, k in ipairs(self.contracts) do
         if k.kind == "suppress" and not k.ready and k.issuerSystem == sysId then
             local goal = math.max(1, k.goal or 1)

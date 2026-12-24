@@ -152,7 +152,8 @@ local HULL_ARCHETYPE_BY_ID = {
 ---@field sizeClass? string
 ---@field archetype? string a model archetype that overrides the hull's and the faction's
 ---@field role? string the NPC role (`pirateScout`, `pirate`, ...)
----@field offenseTier? integer pirate weapon offense scaling tier (1..6)
+---@field offenseTier? integer weapon offense scaling tier (1..6); an NPC other than a pirate without one fires at full strength
+---@field weapon? string the gun on its heavy mounts (Enums.Weapon.Type), instead of plasma
 
 ---@param faction string
 ---@param stats GunshipStats|nil
@@ -195,7 +196,7 @@ function GunshipRecipe.build(seed, faction, stats, hull)
     local isNpc = (not hull) or (stats ~= nil and stats.role ~= nil)
     local isNpcPirate = faction == "pirate" and isNpc
     local isSmallPirate = isNpcPirate and stats and stats.sizeClass == "small"
-    local offenseTier = isNpcPirate and math.max(1, math.min(#PIRATE_OFFENSE_PROFILES,
+    local offenseTier = (isNpcPirate or (isNpc and stats.offenseTier)) and math.max(1, math.min(#PIRATE_OFFENSE_PROFILES,
         math.floor(stats and stats.offenseTier or 1))) or nil
     local offense = offenseTier and PIRATE_OFFENSE_PROFILES[offenseTier] or nil
     local archetype = resolveArchetype(faction, stats, hull)
@@ -368,6 +369,12 @@ function GunshipRecipe.build(seed, faction, stats, hull)
     }
     if hasHeavySockets(sockets) then
         addHeavyArmament(recipe, heavyDmgMult, hull)
+    end
+    if stats.weapon then
+        table.insert(recipe.loadoutPolicy.rules, 1, {
+            when = { mountRole = MountRole.Heavy },
+            entry = { weaponId = assert(Weapon.Type[stats.weapon], "no such weapon: " .. stats.weapon) },
+        })
     end
     return recipe
 end

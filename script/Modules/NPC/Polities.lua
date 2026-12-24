@@ -2240,7 +2240,7 @@ function Polities:onPlayerKill(faction)
     local polity = self.byId[faction]
     local kind = polity and polity.kind or faction
     local Influence = require("Modules.NPC.Influence")
-    if faction == "rift" then return end
+    if faction == "rift" or faction == "outcast" then return end
     if faction ~= PLAYER_POLITY_ID and Influence.terrorizes() then
         Influence.terror(kind)
         return
