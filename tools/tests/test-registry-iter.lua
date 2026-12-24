@@ -67,6 +67,14 @@ local Component = require("Core.ECS.Component")
 ---@class (exact) TestTagComponent : Component
 ---@field tag integer|string
 
+---@param comp Component|nil
+---@return integer
+local function tagOf(comp)
+    local t = comp and rawget(comp, "tag")
+    assert(type(t) == "number", "expected numeric tag on component")
+    return math.floor(t)
+end
+
 ---@param name string
 local function makeCompClass(name)
     return Subclass(name, Component, function(self, tag)
@@ -284,7 +292,7 @@ runTest("swap-remove safety during single-component iteration", function()
     ---@type table<integer, boolean>
     local visited = {}
     for e, a in Registry:iterEntities(CompA) do
-        local aTag = (a --[[@as TestTagComponent]]).tag --[[@as integer]]
+        local aTag = tagOf(a)
         assert(not visited[aTag], "visited entity twice during swap-remove: " .. tostring(aTag))
         visited[aTag] = true
         if aTag % 2 == 0 then
@@ -298,7 +306,7 @@ runTest("swap-remove safety during single-component iteration", function()
 
     local remaining = 0
     for _, a in Registry:iterEntities(CompA) do
-        assert(((a --[[@as TestTagComponent]]).tag --[[@as integer]]) % 2 == 1, "even component should have been removed")
+        assert(tagOf(a) % 2 == 1, "even component should have been removed")
         remaining = remaining + 1
     end
     assert(remaining == 10, "expected 10 remaining, got " .. remaining)
@@ -322,8 +330,8 @@ runTest("swap-remove safety during multi-component iteration and full drain", fu
     local visited = {}
     local count = 0
     for e, a, b in Registry:iterEntities(CompA, CompB) do
-        local aTag = (a --[[@as TestTagComponent]]).tag --[[@as integer]]
-        local bTag = (b --[[@as TestTagComponent]]).tag --[[@as integer]]
+        local aTag = tagOf(a)
+        local bTag = tagOf(b)
         assert(aTag == bTag, "mismatched components on entity")
         assert(not visited[aTag], "duplicate visit during multi-comp destroy")
         visited[aTag] = true
@@ -392,8 +400,9 @@ runTest("regression: Registry:iterEntities does not use a coroutine", function()
 
     -- Also verify Registry.lua source for iterEntities has no coroutine.wrap / yield
     local f = assert(io.open(repoRoot .. "/script/Core/ECS/Registry.lua", "r"))
-    local src = assert(f:read("*a")) --[[@as string]]
+    local src = f:read("*a")
     f:close()
+    assert(type(src) == "string", "could not read Registry.lua")
     ---@type string|nil
     local iterBody = src:match("function Registry:iterEntities%(.-%)(.-)\nend")
     assert(iterBody, "could not locate Registry:iterEntities in Registry.lua")
@@ -437,20 +446,20 @@ runTest("regression: zero LuaJIT trace aborts in Registry:iterEntities under jit
     jitv.on(traceLog)
 
     local acc1, acc2, acc3, acc4, acc5 = 0, 0, 0, 0, 0
-    for _, a in Registry:iterEntities(CompA) --[[@as fun(): Entity?, TestTagComponent?]] do
-        acc1 = acc1 + a.tag
+    for _, a in Registry:iterEntities(CompA) do
+        acc1 = acc1 + tagOf(a)
     end
-    for _, a, b in Registry:iterEntities(CompA, CompB) --[[@as fun(): Entity?, TestTagComponent?, TestTagComponent?]] do
-        acc2 = acc2 + a.tag + b.tag
+    for _, a, b in Registry:iterEntities(CompA, CompB) do
+        acc2 = acc2 + tagOf(a) + tagOf(b)
     end
-    for _, a, b, c in Registry:iterEntities(CompA, CompB, CompC) --[[@as fun(): Entity?, TestTagComponent?, TestTagComponent?, TestTagComponent?]] do
-        acc3 = acc3 + a.tag + b.tag + c.tag
+    for _, a, b, c in Registry:iterEntities(CompA, CompB, CompC) do
+        acc3 = acc3 + tagOf(a) + tagOf(b) + tagOf(c)
     end
-    for _, a, b, c, d in Registry:iterEntities(CompA, CompB, CompC, CompD) --[[@as fun(): Entity?, TestTagComponent?, TestTagComponent?, TestTagComponent?, TestTagComponent?]] do
-        acc4 = acc4 + a.tag + b.tag + c.tag + d.tag
+    for _, a, b, c, d in Registry:iterEntities(CompA, CompB, CompC, CompD) do
+        acc4 = acc4 + tagOf(a) + tagOf(b) + tagOf(c) + tagOf(d)
     end
-    for _, a, b, c, d, ev in Registry:iterEntities(CompA, CompB, CompC, CompD, CompE) --[[@as fun(): Entity?, TestTagComponent?, TestTagComponent?, TestTagComponent?, TestTagComponent?, TestTagComponent?]] do
-        acc5 = acc5 + a.tag + b.tag + c.tag + d.tag + ev.tag
+    for _, a, b, c, d, ev in Registry:iterEntities(CompA, CompB, CompC, CompD, CompE) do
+        acc5 = acc5 + tagOf(a) + tagOf(b) + tagOf(c) + tagOf(d) + tagOf(ev)
     end
     local acc = acc1 + acc2 + acc3 + acc4 + acc5
 
@@ -459,9 +468,10 @@ runTest("regression: zero LuaJIT trace aborts in Registry:iterEntities under jit
     assert(#handles == 500)
 
     local f = assert(io.open(traceLog, "r"))
-    local logContent = assert(f:read("*a")) --[[@as string]]
+    local logContent = f:read("*a")
     f:close()
     os.remove(traceLog)
+    assert(type(logContent) == "string", "could not read jit.v trace log")
 
     -- Building an iterator makes a closure (bytecode FNEW), which LuaJIT never
     -- compiles. That runs once a query, but call counters are shared by address,

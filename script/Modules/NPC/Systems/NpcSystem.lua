@@ -165,6 +165,7 @@ end
 ---@field lunarMoon Entity|nil the moon a lunar extraction ship works
 ---@field scannedAt number|nil when it last scanned the player
 ---@field markContract Contract|nil the contract it is the mark of
+---@field suppressContractId integer|nil the suppression contract ID this wave ship belongs to
 ---@field hailed boolean|nil the player hailed it
 ---@field _bountyTauntedEngage boolean|nil already emitted engage taunt for this bounty target
 ---@field bounty number|nil bounty amount on this NPC

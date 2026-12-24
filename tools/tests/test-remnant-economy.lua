@@ -53,6 +53,16 @@ local Rifts = require("Modules.Exploration.Managers.Rifts")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 
+---@class (exact) RemnantMockHandle : ConstructHandle
+---@field __index? RemnantMockHandle
+local RemnantMockHandleMT = {}
+RemnantMockHandleMT.__index = RemnantMockHandleMT
+
+---@class (exact) RemnantMockLabel : WorldLabel
+---@field __index? RemnantMockLabel
+local RemnantMockLabelMT = {}
+RemnantMockLabelMT.__index = RemnantMockLabelMT
+
 local passed, failed = 0, 0
 ---@param cond boolean
 ---@param msg string
@@ -164,7 +174,7 @@ rawset(game, "isTravelGame", function() return true end)
 rawset(game, "currentHostility", function() return nil, 5 end)
 rawset(game, "harrowJobInfo", function() return nil end)
 rawset(game, "fitStat", function(_, _, default) return default or 0 end)
-local meridian = game --[[@as Meridian]]
+local meridian = game
 HeadlessEnv.setGlobal("Meridian", game)
 ResourceZones:reset()
 ResourceZones:enterSystem(meridian)
@@ -193,10 +203,11 @@ local stirred = Rifts.rockOf(rift)
 check(stirred ~= nil and stirred.yield == 0, "nobody rakes a rift that is stirring")
 rift.restless, rift.remaining = 0, rift.capacity
 
-local hubShip = env.makeMockShip({ name = "Hub", pos = { x = 50, y = 0, z = 0 } })
-local hub = hubShip --[[@as StationEntity]]
+local hub = env.makeMockShip({ name = "Hub", pos = { x = 50, y = 0, z = 0 } })
 hub:add(Economy.Stock())
-hub.isTradeHub, hub.stationArchetype, hub.remnantSupply = true, "tradeHub", raw
+rawset(hub, "isTradeHub", true)
+rawset(hub, "stationArchetype", "tradeHub")
+rawset(hub, "remnantSupply", raw)
 ProductionSystem:assign(hub, RNG.Create(5), false, {}, "tradeHub")
 local production = hub:get(Economy.Production)
 assert(production)
@@ -209,7 +220,7 @@ check(line, "a live hub its rifts supply runs the line")
 
 local npcs = NpcSystem(meridian)
 ---@type StationDock
-local hubDock = { entity = hubShip, label = "Hub", key = "1:1", position = Position(50, 0, 0), radius = 1,
+local hubDock = { entity = hub, label = "Hub", key = "1:1", position = Position(50, 0, 0), radius = 1,
     faction = Factions.Trader }
 npcs.places.docks = { hubDock }
 rawset(npcs, "canDock", function() return true end)
@@ -217,32 +228,30 @@ rawset(npcs, "distance", function() return 10 end)
 ---@return NpcRecord
 local function makeMiner()
     local entity = env.makeMockShip({ name = "Miner", pos = { x = 0, y = 0, z = 0 } })
-    ---@type table<string, Entity>
-    local handle = { entity = entity }
-    ---@type table<string, Entity|string>
-    local label = { entity = entity, label = "Miner" }
+    local handle = setmetatable({ entity = entity }, RemnantMockHandleMT)
+    local label = setmetatable({ entity = entity, label = "Miner" }, RemnantMockLabelMT)
     ---@type NpcRecord
     local record = {
         faction = Factions.Trader,
         role = "miner",
         toughness = 200,
-        handle = handle --[[@as ConstructHandle]],
+        handle = handle,
         entity = entity,
         body = assert(entity:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
         pilot = NpcComponents.Pilot("miner", Config.game.npc.roles.miner),
         cargo = { count = 0, capacity = 6 },
         label = "Miner",
-        labelEntry = label --[[@as WorldLabel]],
+        labelEntry = label,
     }
     return record
 end
 local miner, other = makeMiner(), makeMiner()
 local found, dock = npcs:riftWork(miner)
-check(found ~= nil and found.rift ~= nil and dock ~= nil and dock.entity == hubShip, "a miner finds a rift, and who refines it")
-local job = MiningJob(miner, npcs) --[[@as NpcRepeat]]
-local actions = job.make(miner, npcs)
-assert(actions)
-check(#actions == 6 and miner.rock ~= nil and miner.rock.rift ~= nil and actions[2]:getName() == "Raking Raw Remnant",
+check(found ~= nil and found.rift ~= nil and dock ~= nil and dock.entity == hub, "a miner finds a rift, and who refines it")
+local job = assert(MiningJob(miner, npcs))
+job:onUpdate(miner, npcs, 0)
+local pushed = miner.pilot.actions
+check(#pushed == 6 and miner.rock ~= nil and miner.rock.rift ~= nil and pushed[#pushed - 1]:getName() == "Raking Raw Remnant",
     "it flies there, rakes, and brings the load to the hub")
 for _, taken in ipairs(Rifts.rocks()) do taken.claimed = miner end
 check(npcs:riftWork(other) == nil, "one miner to a rift")

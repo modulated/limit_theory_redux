@@ -201,6 +201,62 @@ generic = [
     "{callsign}: Acknowledged on guard band. Keep clear of debris near {area}.",
 ]
 
+proctor_asking = [
+    "{callsign}: You know why we are here, {rankAddress}. Surrender the stray before our patience expires.",
+    "{callsign}: Under {doctrine} warrant, the unlicensed navigator aboard your hull belongs to {faction}. Hand them over.",
+    "{callsign}: Keep your drives cold near {area} and release the stray. \"{motto}\"",
+    "{callsign}: {faction} does not bargain over strays in {system}. Transfer them now and fly clear.",
+    "{callsign}: Our wardens are holding fire while the clock runs. Give up the stray and leave {system} intact.",
+]
+
+proctor_hunting = [
+    "{callsign}: Grace expired. {faction} will pull the stray from your wreckage in {system}!",
+    "{callsign}: You chose defiance over {doctrine} law. Wardens, break that hull!",
+    "{callsign}: No sanctuary for stray-runners near {area}. \"{motto}\" Weapons hot!",
+    "{callsign}: Your shields will fail before you clear {system}. {faction} always collects!",
+    "{callsign}: Locking full batteries! We warned you to hand over the stray!",
+]
+
+proctor_leaving = [
+    "{callsign}: Our business in {system} is concluded. Fly by the seal, {rankAddress}.",
+    "{callsign}: Standing down wardens near {area}. Remember {doctrine} law: \"{motto}\"",
+    "{callsign}: No further claim on your hull today. {faction} is clearing {system}.",
+    "{callsign}: Transponder released from {faction} watch. Keep your charts licensed.",
+    "{callsign}: Breaking orbit and setting gate course. Stay on the guild's good side in {system}.",
+]
+
+miner = [
+    "{callsign}: Belt crew busy cutting rock near {area}. Keep clear of our mining beams, {rankAddress}.",
+    "{callsign}: {faction} prospecting rig on shift in {system}. Ore veins are rich, if {clan} stays away.",
+    "{callsign}: Copying your hail from the asteroid line. Hold's half full and drills are running hot.",
+    "{callsign}: Just cracking stone near {area} to keep {system} smelters fed. Watch our swing radius.",
+    "{callsign}: Rig telemetry green in {system} ({hostility}). Give our drones room to haul ore.",
+]
+
+worker = [
+    "{callsign}: Utility tender on maintenance loop near {area}. Watch your thruster wash, {rankAddress}.",
+    "{callsign}: {faction} rig crew running service lines across {system}. Schedules are tight today.",
+    "{callsign}: Copying on work band. Hauling parts and patching relays while {system} is {warStatus}.",
+    "{callsign}: Just keeping the yards humming near {area}. Stay clear of our tow cables.",
+    "{callsign}: Service skiff checking in from {system}. Plenty of heavy lifting left on this shift.",
+]
+
+player_drone = [
+    "{callsign}: Telemetry nominal. Escort protocols active near {area}.",
+    "{callsign}: Wing drone online in {system}. Weapons and sensors synced to flagship.",
+    "{callsign}: Signal locked. Holding formation vector and scanning {area} for hostiles.",
+    "{callsign}: Core bus green, shields charged. Awaiting flagship engagement orders in {system}.",
+    "{callsign}: Automated transponder ping confirmed. Ready to intercept threats near {area}.",
+]
+
+player_fleet = [
+    "{callsign}: Standing by on fleet frequency, commander. All systems green in {system}.",
+    "{callsign}: Copy flagship hail near {area}. Holding assignment and watching the scopes.",
+    "{callsign}: Fleet hull reporting ready. {system} looks {hostility} on our sensors — we have your back.",
+    "{callsign}: Transponder synced to your wing, commander. Say the word and we move.",
+    "{callsign}: Crew sharp and capacitors topped off near {area}. Ready for orders in {system}.",
+]
+
 [distress]
 victim_trader = [
     "{victim}: Mayday! {faction} freighter under pirate attack near {area}! Requesting immediate escort!",
@@ -408,6 +464,14 @@ escort = [
     "Armed escort charter ({tier}) out of {station}: Keep '{convoy}' intact through {system} ({warStatus}) and collect {reward}.",
 ]
 
+suppress = [
+    "{station} Tactical Command: {clan} raider wings have been probing {system} ({hostility} space). Launch on undock, eliminate {count} hostiles, and return for {tier} combat pay.",
+    "{faction} Fleet Operations ({tier} clearance): Organized {clan} strike groups are staging across {system}. Break every incoming wave and confirm {count} kills at {station} for {reward}.",
+    "Military suppression order from {station}: {faction} needs the {system} lanes swept clear while the sector is {warStatus}. Destroy {count} hostiles — expect reinforced {clan} wings.",
+    "{faction} Defense Desk: {clan} raiders are massing off {station}, {rankAddress}. Clear {count} hostiles in {system} under {doctrine} engagement rules: \"{motto}\"",
+    "Combat charter ({tier}) out of {station}: {faction} is paying {reward} to neutralize {count} {clan} hostiles operating in {system}. Undock armed — hostile wings will engage on departure.",
+]
+
 salvage = [
     "{station} Recovery Office: Long-range probes flagged an unstripped {archetype} in {system}. Strip the target cycles and report back for {tier} salvage pay.",
     "{faction} Salvage Desk ({tier} clearance): A drifting wreck field has been logged in {system}. Clear the priority caches before {clan} scavengers beat us to it.",
@@ -536,6 +600,64 @@ lost = [
     "Convoy '{convoy}': Drive core ruptured! Pods away — '{convoy}' is breaking up in {system}!",
     "Convoy '{convoy}': Too many guns — bulkheads failing — telling {station} the cargo is gone!",
     "Convoy '{convoy}': Main bus dead, fire in every bay — abort escort, '{convoy}' is lost!",
+]
+
+[proctors]
+arrive = [
+    "{callsign}: \"{target} is ours. Hand them over, and go in peace.\" You have {count} seconds.",
+    "{callsign}: \"Under {doctrine} writ, {target} belongs to {faction}. Release them within {count} seconds.\"",
+    "{callsign}: \"Cut drives near {area} and surrender {target}. \"{motto}\" You have {count} seconds.\"",
+    "{callsign}: \"{faction} claims {target} in {system}. Hand them over in {count} seconds or we open fire.\"",
+    "{callsign}: \"Do not test our wardens over {target}. Transfer them within {count} seconds and fly clear.\"",
+]
+
+hunting = [
+    "{callsign}: \"Then we'll take {target} from the wreck.\"",
+    "{callsign}: \"Your grace is spent. {faction} wardens, strip their hull and recover {target}!\"",
+    "{callsign}: \"So be it. By {doctrine} mandate, weapons free — we take {target} by force!\"",
+    "{callsign}: \"You had your chance in {system}. Locking fire-control to reclaim {target}!\"",
+    "{callsign}: \"Defiance logged. \"{motto}\" Break their shields and seize {target}!\"",
+]
+
+handover = [
+    "{target} goes with {callsign}, and doesn't look back. {faction} pays {reward}.",
+    "{callsign} seals the transfer bay on {target}. {faction} wires {reward} to your ledger.",
+    "{target} crosses the airlock to {callsign} in silence. {faction} honors {doctrine} terms with {reward}.",
+    "Transfer complete: {callsign} takes custody of {target} in {system}, and {faction} settles {reward}.",
+    "{target} boards the Proctor cutter without a word. {faction} clears {reward} and recalls its wardens.",
+]
+
+[stray_raids]
+arrive = [
+    "{callsign} has crossed in beside {victim}, nowhere near a gate. They have a stray.",
+    "Rift spike near {area}: {clan} warship {callsign} tore straight in beside {victim} with a stray aboard!",
+    "Unscheduled crossing in {system} — {callsign} dropped out of dark space right on {victim}'s flank with a stray.",
+    "Alert: {callsign} bypassed the gates and ambushed {victim} near {area}. A stray is guiding their jump!",
+    "Spatial tear confirmed beside {victim}: {clan} raider {callsign} crossed off the lanes using a stray.",
+]
+
+spool = [
+    "{callsign} is spooling up to cross out: {count}s.",
+    "Drive surge on {callsign} — their stray is opening an exit rift in {count}s!",
+    "{callsign} is folding space near {area}; {count}s before they cross out of {system}!",
+    "Warning: {clan} warship {callsign} is charging an off-lane jump — {count}s to departure!",
+    "Rift capacitors peaking on {callsign}: {count}s left before they slip out of {system}!",
+]
+
+depart = [
+    "{callsign} has crossed out, and left no wake to follow.",
+    "The tear snaps shut behind {callsign} — {clan} raiders are gone from {system} without a trace.",
+    "{callsign} slipped back into the dark near {area}, leaving only cold static on sensors.",
+    "Jump flash fades: {callsign} crossed off the lanes and vanished beyond {system} tracking.",
+    "{callsign} cleared the rift before anyone could pin them down — no gate vector to chase.",
+]
+
+lifeboat = [
+    "A lifeboat leaves the wreck. {target} drifts off without a word: you already have a navigator.",
+    "An escape pod clears {callsign}'s debris. {target} slips away into {system} — your berth is already filled.",
+    "{target} launches from the shattered hull in a quiet pod and drifts past {area}; you have a navigator aboard.",
+    "A small lifeboat detaches from {callsign}'s wreck, carrying {target} into the dark — no room on your bridge.",
+    "Sensors track {target}'s lifeboat drifting clear of the fire in {system}, silent as you already carry a navigator.",
 ]
 
 # ------------------------------------------------------------------------------
@@ -861,4 +983,15 @@ ship = [
 distress = [
     "{victim}: Starlane Mayday! Bonded {faction} courier pinned near {area} in {system}!",
     "{victim}: Route emergency! Jump corridor interdicted near {area} — request immediate relief!",
+]
+
+[voice.vesperate]
+ship = [
+    "{callsign}: {faction} wardens hold the seal over {system}, {rankAddress}. \"{motto}\"",
+    "{callsign}: {doctrine} watch sweeping {area}. Keep your navigation charts clean.",
+    "{callsign}: {faction} observes every crossing in {system}. Mind the guild's monopoly, {rankAddress}.",
+]
+distress = [
+    "{victim}: Vesperate priority distress! {faction} vessel taking hostile fire near {area} in {system}!",
+    "{victim}: Guild seal under attack near {area}! {doctrine} wardens request immediate support in {system}!",
 ]

@@ -167,17 +167,27 @@ if spikedItemId then
     local f = MarketEvents:factor(flipSysId, spikedItemId, 2000)
     check(f > 1.05 and f <= 1.90, string.format("MarketEvents:factor rises within bounds (%.2f)", f))
 
+    ---@class (exact) WarBridgeMockStation : VirtualStation
+    ---@field __index? WarBridgeMockStation
+    local WarBridgeMockStationMT = {}
+    WarBridgeMockStationMT.__index = WarBridgeMockStationMT
+
+    ---@class (exact) WarBridgeMockLedger : GalaxyLedger
+    ---@field __index? WarBridgeMockLedger
+    local WarBridgeMockLedgerMT = {}
+    WarBridgeMockLedgerMT.__index = WarBridgeMockLedgerMT
+
     local mockStock = StockComponent()
-    local mockStation = ({
+    local mockStation = setmetatable({
         systemHostility = 2,
         isHideout = false,
         get = function(_, cmp)
             if cmp == StockComponent then return mockStock end
             return nil
         end,
-    }) --[[@as VirtualStation]]
+    }, WarBridgeMockStationMT)
     local priceWithEvent = StationTradeSystem:basePrice(mockStation, spikedItemId)
-    local ledger = ({ systemId = flipSysId, hostility = 2, isHideout = false, stock = {}, target = {} }) --[[@as GalaxyLedger]]
+    local ledger = setmetatable({ systemId = flipSysId, hostility = 2, isHideout = false, stock = {}, target = {} }, WarBridgeMockLedgerMT)
     local galaxyPriceWithEvent = GalaxyEconomy.ledgerPrice(ledger, spikedItemId)
 
     -- Compare against baseline without event
@@ -201,8 +211,7 @@ end
 -- Test 3: NpcSystem doctrine & raid role budgets + spawn caps
 -- ---------------------------------------------------------------------------
 print("Test 3: NpcSystem doctrine & raid role budgets")
-local loaded = package.loaded --[[@as table<string, { Render?: table<string, nil>, npcCount?: fun(...): number }|nil>]]
-loaded["Modules.NPC.Systems.NpcSystem"] = nil
+rawset(package.loaded, "Modules.NPC.Systems.NpcSystem", nil)
 -- Provide minimal stubs for engine/rendering dependencies of NpcSystem.lua
 for _, mod in ipairs({
     "Modules.Physics.Components",
@@ -223,17 +232,20 @@ for _, mod in ipairs({
     "Modules.Economy.Managers.Demand",
     "Shared.Registries.Hulls",
 }) do
-    loaded[mod] = loaded[mod] or {}
+    if rawget(package.loaded, mod) == nil then
+        rawset(package.loaded, mod, {})
+    end
 end
-loaded["Modules.Rendering.Components"] = loaded["Modules.Rendering.Components"] or { Render = {} }
-loaded["Shared.GameRules"] = {
+if rawget(package.loaded, "Modules.Rendering.Components") == nil then
+    rawset(package.loaded, "Modules.Rendering.Components", { Render = {} })
+end
+rawset(package.loaded, "Shared.GameRules", {
     npcCount = function(_, _, n) return n end,
-}
+})
 
-local okNpc, npcMod = pcall(require, "Modules.NPC.Systems.NpcSystem")
-local NpcSystem = okNpc and (npcMod --[[@as NpcSystem]]) or nil
-check(okNpc and NpcSystem ~= nil and type(NpcSystem.desiredCount) == "function", "NpcSystem.desiredCount loads cleanly")
-if okNpc and NpcSystem then
+local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
+check(NpcSystem ~= nil and type(NpcSystem.desiredCount) == "function", "NpcSystem.desiredCount loads cleanly")
+if NpcSystem then
     local doctrines = PolityDoctrines.all()
     local sysId = 3
     local h = Polities.hold[sysId]
@@ -244,11 +256,15 @@ if okNpc and NpcSystem then
     h.since = nil
     MarketEvents:reset()
 
-    local level3 = Config.game.hostility.levels[3] --[[@as { npcs: table<string, integer> }]]
+    ---@class (exact) WarBridgeMockNpcSystem : NpcSystem
+    ---@field __index? NpcSystem
+    local WarBridgeMockNpcSystemMT = { __index = NpcSystem }
+
+    local level3 = Config.game.hostility.levels[3]
     local fakeNpc = setmetatable({
         level = level3, -- Contested: security=1, pirate=3, trader=1
         systemId = sysId,
-    }, { __index = NpcSystem }) --[[@as NpcSystem]]
+    }, WarBridgeMockNpcSystemMT)
 
     -- High patrol doctrine vs low patrol doctrine
     owner.lore = PolityDoctrines.buildLore(doctrines.byId["vanguard_crown"], RNG.Create(1), { name = "V", short = "V", capital = "C", trooper = "T" })
@@ -364,9 +380,14 @@ for _, p in ipairs(Polities.list) do
 end
 check(securityPolity ~= nil and piratePolity ~= nil, "found security and pirate polities for rank token tests")
 
+---@class (exact) WarBridgeMockMeridian : Meridian
+---@field __index? WarBridgeMockMeridian
+local WarBridgeMockMeridianMT = {}
+WarBridgeMockMeridianMT.__index = WarBridgeMockMeridianMT
+
 local rankMatrixOk = true
 if securityPolity and piratePolity then
-    local rankGame = ({ currentSystemId = 1, galaxy = g1, simTime = 100 }) --[[@as Meridian]]
+    local rankGame = setmetatable({ currentSystemId = 1, galaxy = g1, simTime = 100 }, WarBridgeMockMeridianMT)
     local unrankedSec = Comms.context(rankGame, { faction = securityPolity.id })
     if unrankedSec.rank ~= "pilot" or unrankedSec.rankAddress ~= "pilot" or unrankedSec.rankObject ~= "a pilot" then
         rankMatrixOk = false
@@ -489,7 +510,7 @@ for _, arch in ipairs(allArchs) do
         allVoiceOk = false
         print("    mismatch voiceTag for " .. arch.id)
     end
-    local voiceGame = ({ currentSystemId = 1, galaxy = g1, simTime = 100 }) --[[@as Meridian]]
+    local voiceGame = setmetatable({ currentSystemId = 1, galaxy = g1, simTime = 100 }, WarBridgeMockMeridianMT)
     local ctx = Comms.context(voiceGame, {
         faction = testPolity.id,
         callsign = "Vanguard-1",
@@ -579,7 +600,7 @@ local hailSysId = 2
 while Factions.kind(Polities.hold[hailSysId].owner) ~= Factions.Security do hailSysId = hailSysId + 1 end
 local hailHold = Polities.hold[hailSysId]
 local hailFaction = hailHold.owner
-local mockGame = ({ currentSystemId = hailSysId, galaxy = g1, simTime = 500 }) --[[@as Meridian]]
+local mockGame = setmetatable({ currentSystemId = hailSysId, galaxy = g1, simTime = 500 }, WarBridgeMockMeridianMT)
 local dock = { faction = hailFaction, label = "Frontier Port", key = hailSysId .. ":1" }
 
 -- Clean state -> station_neutral
@@ -668,58 +689,61 @@ local checkCtx = Comms.context(mockGame, {
     shortage = "Titanium",
 })
 
----@param tbl table<string, string[]|table<string, string[]>>
+---@param tbl CommsNode
 ---@param prefix string
 local function walkBase(tbl, prefix)
+    if type(tbl) ~= "table" then return end
     for k, v in pairs(tbl) do
         local path = prefix .. "." .. tostring(k)
         if type(v) == "table" then
-            local list = v --[[@as string[] ]]
-            if type(list[1]) == "string" then
+            if type(v[1]) == "string" then
                 baseBucketCount = baseBucketCount + 1
-                if #list < 5 then
-                    thinBuckets[#thinBuckets + 1] = string.format("%s (%d)", path, #list)
+                if #v < 5 then
+                    thinBuckets[#thinBuckets + 1] = string.format("%s (%d)", path, #v)
                 end
-                for _, tpl in ipairs(list) do
-                    if tpl:find("{ethos}", 1, true) then
-                        baseEthosTokenCount = baseEthosTokenCount + 1
-                        print("    raw {ethos} token in " .. path .. ": " .. tpl)
-                    end
-                    local out = Comms.format(tpl, checkCtx)
-                    if out:find("{", 1, true) or out:find("}", 1, true) or out:lower():find("unknown", 1, true) then
-                        badTemplateCount = badTemplateCount + 1
-                        print("    bad base template in " .. path .. ": " .. out)
-                    end
-                    for _, ws in ipairs(allWarStatuses) do
-                        for _, rk in ipairs(sampleRanks) do
-                            local mCtx = Comms.context(mockGame, {
-                                faction = testPolity.id,
-                                callsign = "Scout-4",
-                                station = "Hullworks Seven",
-                                victim = "Barge-2",
-                                responder = "Warden-1",
-                                target = "Raider-8",
-                                destination = "Core Gate",
-                                shortage = "Titanium",
-                                warStatus = ws,
-                                rank = rk ~= "" and rk or nil,
-                            })
-                            if rk == "" then
-                                mCtx.rank = "pilot"
-                                mCtx.rankAddress = "pilot"
-                                mCtx.rankObject = "a pilot"
-                            end
-                            local mOut = Comms.format(tpl, mCtx)
-                            local mErr = checkSpokenGrammar(mOut)
-                            if mErr then
-                                baseGrammarErrors = baseGrammarErrors + 1
-                                print("    base grammar error (" .. mErr .. ") in " .. path .. ": " .. mOut)
+                for i = 1, #v do
+                    local tpl = v[i]
+                    if type(tpl) == "string" then
+                        if tpl:find("{ethos}", 1, true) then
+                            baseEthosTokenCount = baseEthosTokenCount + 1
+                            print("    raw {ethos} token in " .. path .. ": " .. tpl)
+                        end
+                        local out = Comms.format(tpl, checkCtx)
+                        if out:find("{", 1, true) or out:find("}", 1, true) or out:lower():find("unknown", 1, true) then
+                            badTemplateCount = badTemplateCount + 1
+                            print("    bad base template in " .. path .. ": " .. out)
+                        end
+                        for _, ws in ipairs(allWarStatuses) do
+                            for _, rk in ipairs(sampleRanks) do
+                                local mCtx = Comms.context(mockGame, {
+                                    faction = testPolity.id,
+                                    callsign = "Scout-4",
+                                    station = "Hullworks Seven",
+                                    victim = "Barge-2",
+                                    responder = "Warden-1",
+                                    target = "Raider-8",
+                                    destination = "Core Gate",
+                                    shortage = "Titanium",
+                                    warStatus = ws,
+                                    rank = rk ~= "" and rk or nil,
+                                })
+                                if rk == "" then
+                                    mCtx.rank = "pilot"
+                                    mCtx.rankAddress = "pilot"
+                                    mCtx.rankObject = "a pilot"
+                                end
+                                local mOut = Comms.format(tpl, mCtx)
+                                local mErr = checkSpokenGrammar(mOut)
+                                if mErr then
+                                    baseGrammarErrors = baseGrammarErrors + 1
+                                    print("    base grammar error (" .. mErr .. ") in " .. path .. ": " .. mOut)
+                                end
                             end
                         end
                     end
                 end
             else
-                walkBase(v --[[@as table<string, string[]|table<string, string[]>>]], path)
+                walkBase(v, path)
             end
         end
     end
@@ -727,21 +751,58 @@ end
 
 for section, tbl in pairs(commsData) do
     if section ~= "voice" then
-        walkBase(tbl --[[@as table<string, string[]|table<string, string[]>>]], tostring(section))
+        walkBase(tbl, tostring(section))
     end
 end
 
-check(baseBucketCount >= 63, string.format("comms.toml contains all 59 original + 4 situational base buckets (got %d)", baseBucketCount))
+check(baseBucketCount >= 78, string.format("comms.toml contains all 59 original + 4 situational + 1 suppress + 14 proctor/allied/encounter base buckets (got %d)", baseBucketCount))
 check(#thinBuckets == 0, "all base buckets contain >= 5 templates"
     .. (#thinBuckets > 0 and (" (thin: " .. table.concat(thinBuckets, ", ") .. ")") or ""))
 check(badTemplateCount == 0, "zero base templates render raw braces or 'unknown'")
 check(baseEthosTokenCount == 0, "zero base templates contain {ethos}")
 check(baseGrammarErrors == 0, "all base templates render grammatically across all rank and warStatus states")
 
+-- Verify Vesperate static lore, voiceTag, [voice.vesperate] overlay, and encounter formatters
+check(Comms.voiceTag(Factions.Vesperate) == "vesperate", "Comms.voiceTag(Factions.Vesperate) returns 'vesperate'")
+local vespCtx = Comms.context(mockGame, { faction = Factions.Vesperate, callsign = "Proctor Aldous Crane" })
+check(vespCtx.doctrine ~= "Frontier Charter" and vespCtx.motto ~= "Keep the lanes clear.",
+    "Comms.context supplies Vesperate doctrine and motto without Frontier Charter fallbacks")
+local vespShipOverlay = CommsData.bucket("voice", "vesperate", "ship")
+check(#vespShipOverlay >= 3, "comms.toml defines [voice.vesperate] ship overlay templates")
+local proctorArriveLine = Comms.formatProctorEvent(mockGame, "arrive", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", count = 30, seed = "proctor-test-arrive",
+})
+local proctorHuntLine = Comms.formatProctorEvent(mockGame, "hunting", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", seed = "proctor-test-hunting",
+})
+local proctorHandoverLine = Comms.formatProctorEvent(mockGame, "handover", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", reward = "12,000 cr", seed = "proctor-test-handover",
+})
+local raidArriveLine = Comms.formatStrayRaidEvent(mockGame, "arrive", {
+    callsign = "Iron Fang", victim = "Barge-2", target = "Mother Lark", seed = "raid-test-arrive",
+})
+local raidSpoolLine = Comms.formatStrayRaidEvent(mockGame, "spool", {
+    callsign = "Iron Fang", count = 12, seed = "raid-test-spool",
+})
+local raidDepartLine = Comms.formatStrayRaidEvent(mockGame, "depart", {
+    callsign = "Iron Fang", seed = "raid-test-depart",
+})
+local raidLifeboatLine = Comms.formatStrayRaidEvent(mockGame, "lifeboat", {
+    callsign = "Iron Fang", target = "Mother Lark", seed = "raid-test-lifeboat",
+})
+local encounterLinesOk = true
+for _, line in ipairs({ proctorArriveLine, proctorHuntLine, proctorHandoverLine, raidArriveLine, raidSpoolLine, raidDepartLine, raidLifeboatLine }) do
+    if line == "" or line:find("{", 1, true) or line:find("}", 1, true) or line:lower():find("unknown", 1, true) then
+        encounterLinesOk = false
+        print("    bad encounter line: " .. tostring(line))
+    end
+end
+check(encounterLinesOk, "Proctor and Stray raid encounter helpers render cleanly with zero unresolved tokens")
+
 -- ---------------------------------------------------------------------------
--- Test 8: Full reachability across all 15 doctrines & 63 base buckets
+-- Test 8: Full reachability across all 15 doctrines & 78 base buckets
 -- ---------------------------------------------------------------------------
-print("Test 8: Full reachability across all 15 doctrines and 63 base buckets")
+print("Test 8: Full reachability across all 15 doctrines and 78 base buckets")
 CommsData.reload()
 local reachData = CommsData.load()
 
@@ -765,14 +826,22 @@ local liveVoiceCategoryByPath = {
 
 ---@type { path: string, section: string, key: string, subkey: string|nil, list: string[] }[]
 local baseBuckets = {}
----@param tbl table<string, string[]|table<string, string[]>>
+---@param tbl CommsNode
 ---@param section string
 ---@param key string|nil
 local function collectBaseBuckets(tbl, section, key)
+    if type(tbl) ~= "table" then return end
     for k, v in pairs(tbl) do
         if type(v) == "table" then
-            local list = v --[[@as string[] ]]
-            if type(list[1]) == "string" then
+            if type(v[1]) == "string" then
+                ---@type string[]
+                local list = {}
+                for i = 1, #v do
+                    local item = v[i]
+                    if type(item) == "string" then
+                        list[#list + 1] = item
+                    end
+                end
                 local bucketKey = key or tostring(k)
                 local subkey = key and tostring(k) or nil
                 local path = subkey and (section .. "." .. bucketKey .. "." .. subkey) or (section .. "." .. bucketKey)
@@ -784,17 +853,17 @@ local function collectBaseBuckets(tbl, section, key)
                     list = list,
                 }
             else
-                collectBaseBuckets(v --[[@as table<string, string[]|table<string, string[]>>]], section, tostring(k))
+                collectBaseBuckets(v, section, tostring(k))
             end
         end
     end
 end
 for section, tbl in pairs(reachData) do
     if section ~= "voice" then
-        collectBaseBuckets(tbl --[[@as table<string, string[]|table<string, string[]>>]], tostring(section), nil)
+        collectBaseBuckets(tbl, tostring(section), nil)
     end
 end
-check(#baseBuckets == 63, string.format("collected all 63 base buckets for reachability check (got %d)", #baseBuckets))
+check(#baseBuckets == 78, string.format("collected all 78 base buckets for reachability check (got %d)", #baseBuckets))
 
 local shadowedBuckets = 0
 local unreachableBaseTemplates = 0
@@ -838,19 +907,22 @@ for _, arch in ipairs(allArchs) do
         end
     end
 
-    local vNode = reachData.voice and (reachData.voice[vt] --[[@as table<string, string[]>|nil]])
+    local vNode = reachData.voice and reachData.voice[vt]
     for _, cat in ipairs(voiceCategories) do
-        local vList = vNode and vNode[cat] or {}
-        for _, vTpl in ipairs(vList) do
-            if not seenVoiceByCat[cat][vTpl] then
-                unreachableVoiceTemplates = unreachableVoiceTemplates + 1
-                print("    unreachable voice template for " .. vt .. "." .. cat .. ": " .. vTpl)
+        local vList = type(vNode) == "table" and vNode[cat] or nil
+        if type(vList) == "table" then
+            for i = 1, #vList do
+                local vTpl = vList[i]
+                if type(vTpl) == "string" and not seenVoiceByCat[cat][vTpl] then
+                    unreachableVoiceTemplates = unreachableVoiceTemplates + 1
+                    print("    unreachable voice template for " .. vt .. "." .. cat .. ": " .. vTpl)
+                end
             end
         end
     end
 end
 
-check(shadowedBuckets == 0, string.format("0 of 63 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
+check(shadowedBuckets == 0, string.format("0 of 78 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
 check(unreachableBaseTemplates == 0,
     string.format("all base templates are reachable across all 15 doctrines (missing=%d)", unreachableBaseTemplates))
 check(unreachableVoiceTemplates == 0,
@@ -865,10 +937,10 @@ check(#bountyHailVoiced == #bountyHailBase and bountyHailVoiced[1] == bountyHail
 
 -- Verify exact voice.<vt>.<key>[.<subkey>] overrides still work when authored
 local cachedData = CommsData.load()
-local garrisonVoice = cachedData.voice and (cachedData.voice["garrison"] --[[@as table<string, string[]|table<string, string[]>>|nil]])
-if garrisonVoice then
-    garrisonVoice["station_neutral"] = { "EXACT_STATION_OVERRIDE" }
-    garrisonVoice["briefings"] = { courier = { "EXACT_COURIER_OVERRIDE" } }
+local garrisonVoice = cachedData.voice and cachedData.voice["garrison"]
+if type(garrisonVoice) == "table" then
+    rawset(garrisonVoice, "station_neutral", { "EXACT_STATION_OVERRIDE" })
+    rawset(garrisonVoice, "briefings", { courier = { "EXACT_COURIER_OVERRIDE" } })
     local exactFlat = CommsData.voicedBucket("garrison", "hail", "station_neutral", nil, "station")
     local exactNested = CommsData.voicedBucket("garrison", "contracts", "briefings", "courier", nil)
     check(#exactFlat == 1 and exactFlat[1] == "EXACT_STATION_OVERRIDE",
@@ -883,21 +955,31 @@ CommsData.reload()
 -- ---------------------------------------------------------------------------
 print("Test 9: Contract briefings, escort boss taunts, and standing-critical hails")
 local savedLore9 = testPolity.lore
-local contractKinds = { "courier", "procure", "mining", "escort", "salvage", "survey", "raid", "hit", "smuggle" }
+local contractKinds = { "courier", "procure", "mining", "escort", "suppress", "salvage", "survey", "raid", "hit", "smuggle" }
 local contractBriefingsOk = true
 local contractAcceptOk = true
 local escortBossOk = true
 local hostilePirateOk = true
 
+---@class (exact) WarBridgeMockContract : Contract
+---@field __index? WarBridgeMockContract
+local WarBridgeMockContractMT = {}
+WarBridgeMockContractMT.__index = WarBridgeMockContractMT
+
+---@class (exact) WarBridgeMockNpcRecord : NpcRecord
+---@field __index? WarBridgeMockNpcRecord
+local WarBridgeMockNpcRecordMT = {}
+WarBridgeMockNpcRecordMT.__index = WarBridgeMockNpcRecordMT
+
 local loggedLines = {} ---@type string[]
-local captureGame = ({
+local captureGame = setmetatable({
     currentSystemId = 1,
     galaxy = g1,
     simTime = 1000,
     logMessage = function(_, line)
         loggedLines[#loggedLines + 1] = line
     end,
-}) --[[@as Meridian]]
+}, WarBridgeMockMeridianMT)
 
 for _, arch in ipairs(allArchs) do
     testPolity.lore = PolityDoctrines.buildLore(arch, RNG.Create(17), {
@@ -908,13 +990,13 @@ for _, arch in ipairs(allArchs) do
     local vBounty = CommsData.bucket("voice", vt, "bounty")
     local vShip = CommsData.bucket("voice", vt, "ship")
 
-    -- All 9 specific contract kinds must preserve their kind-specific briefing and
+    -- All 10 specific contract kinds must preserve their kind-specific briefing and
     -- prepend doctrine voice.<tag>.contract flavor when authored for that archetype
     for _, kind in ipairs(contractKinds) do
         local kindBase = CommsData.bucket("contracts", "briefings", kind)
         ---@type string[]
         local expectedBases = {}
-        local fakeContract = ({
+        local fakeContract = setmetatable({
             id = "c-" .. vt .. "-" .. kind,
             kind = kind,
             title = "Job " .. kind,
@@ -932,7 +1014,7 @@ for _, arch in ipairs(allArchs) do
             siteArchetype = "wreck",
             reward = 5000,
             goal = 3,
-        }) --[[@as Contract]]
+        }, WarBridgeMockContractMT)
         local ctxTokens = Comms.context(captureGame, {
             systemId = 1,
             callsign = fakeContract.convoy,
@@ -985,7 +1067,7 @@ for _, arch in ipairs(allArchs) do
     -- Contract accept debrief must use contracts.debriefs.accept, never voice.<tag>.contract
     Comms.reset()
     loggedLines = {}
-    local acceptContract = ({
+    local acceptContract = setmetatable({
         id = "acc-" .. vt,
         kind = "courier",
         title = "Accept Test",
@@ -997,7 +1079,7 @@ for _, arch in ipairs(allArchs) do
         issuerLabel = "Alpha Hub",
         destLabel = "Beta Gate",
         reward = 2500,
-    }) --[[@as Contract]]
+    }, WarBridgeMockContractMT)
     Comms.emitContractEvent(captureGame, acceptContract, "accept")
     local acceptLine = loggedLines[#loggedLines] or ""
     for _, vTpl in ipairs(vContract) do
@@ -1016,7 +1098,7 @@ for _, arch in ipairs(allArchs) do
     -- Escort wave_boss_taunt must never select voice.<tag>.bounty
     Comms.reset()
     loggedLines = {}
-    local escortContract = ({
+    local escortContract = setmetatable({
         id = "esc-" .. vt,
         kind = "escort",
         title = "Escort Test",
@@ -1029,7 +1111,7 @@ for _, arch in ipairs(allArchs) do
         destLabel = "Beta Gate",
         convoy = "Starlight-7",
         reward = 6000,
-    }) --[[@as Contract]]
+    }, WarBridgeMockContractMT)
     local bossBucket = CommsData.voicedBucket(vt, "escort", "wave_boss_taunt", nil, nil)
     local bossBase = CommsData.bucket("escort", "wave_boss_taunt")
     if #bossBucket ~= #bossBase then
@@ -1046,7 +1128,7 @@ for _, arch in ipairs(allArchs) do
     Comms.emitEscortComms(captureGame, escortContract, "wave_boss_taunt", {
         wave = 1,
         totalWaves = 2,
-        boss = ({ label = "Dread Claw", faction = testPolity.id }) --[[@as NpcRecord]],
+        boss = setmetatable({ label = "Dread Claw", faction = testPolity.id }, WarBridgeMockNpcRecordMT),
     })
     if #loggedLines == 0 then
         escortBossOk = false
@@ -1069,7 +1151,7 @@ for _, arch in ipairs(allArchs) do
 end
 testPolity.lore = savedLore9
 
-check(contractBriefingsOk, "Comms.contractBriefing returns kind-specific templates for all 9 contract kinds across all 15 doctrines")
+check(contractBriefingsOk, "Comms.contractBriefing returns kind-specific templates for all 10 contract kinds across all 15 doctrines")
 check(contractAcceptOk, "Comms.emitContractEvent('accept') uses contracts.debriefs.accept rather than voice.<tag>.contract")
 check(escortBossOk, "Comms.emitEscortComms('wave_boss_taunt') never selects voice.<tag>.bounty templates")
 check(hostilePirateOk, "hostile pirate hails select from hail.pirate_hostile rather than voice.<tag>.ship")
@@ -1084,10 +1166,10 @@ Polities:reset()
 local gNews = makeGalaxy(29)
 Polities:generate(gNews, 29, nil, 1)
 
-local newsGame = ({
+local newsGame = setmetatable({
     simTime = 1200,
     logMessage = function() end,
-}) --[[@as Meridian]]
+}, WarBridgeMockMeridianMT)
 
 ---@type { text: string, systemId: integer|nil, urgent: boolean|string|nil }[]
 local polDispatches = {}

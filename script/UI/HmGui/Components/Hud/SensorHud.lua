@@ -501,6 +501,7 @@ function TargetHologram.draw(hud, o, frame, cx, cy, r, s, look)
     view.time, view.pixelScale = look.clock, s
     if not state.holo:draw(meshes, 2 * r, view) then return false end
     Gui:image(state.holo:texture())
+    Gui:setImageSmooth(true)
     Gui:setFixedSize(2 * r, 2 * r)
     Gui:setPosition(cx - r, cy - r)
     return true

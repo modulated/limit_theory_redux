@@ -56,10 +56,13 @@ rawset(RaycastHelper, "castSegment", function(self, world, origin, target, optio
     return origCastSegment(self, world, origin, target, options)
 end)
 
----@class (exact) TestLosBody
+---@class (exact) TestLosBody : RigidBody
+---@field __index? TestLosBody
 ---@field _pos Position
 ---@field getPos fun(self: TestLosBody): Position
 ---@field getBoundingRadius fun(): number
+local TestLosBodyMT = {}
+TestLosBodyMT.__index = TestLosBodyMT
 
 ---@class (exact) TestLosHit
 ---@field body TestLosBody|nil
@@ -130,11 +133,11 @@ end)
 ---@param pos Position
 ---@return TestLosBody
 local function makeBody(pos)
-    return {
+    return setmetatable({
         _pos = pos,
         getPos = function(self) return self._pos end,
         getBoundingRadius = function() return Units.m(10) end,
-    }
+    }, TestLosBodyMT)
 end
 
 -- Mock physics world returning a configurable hit body for world:rayCast(ray).
@@ -164,7 +167,12 @@ local function makeWorld(hitBodyProvider)
     }
 end
 
-local TEST_WEAPON_RAW = {
+---@class (exact) TestLosWeapon : WeaponDefinition
+---@field __index? TestLosWeapon
+local TestLosWeaponMT = {}
+TestLosWeaponMT.__index = TestLosWeaponMT
+
+local TEST_WEAPON = setmetatable({
     id = 999,
     name = "Test Cannon",
     range = Units.km(10),
@@ -175,8 +183,7 @@ local TEST_WEAPON_RAW = {
     capacitorCost = 0,
     combatRole = Enums.Weapon.CombatRole.Line,
     effect = { kind = Enums.Weapon.Effect.Projectile, speed = Units.km(20) },
-}
-local TEST_WEAPON = TEST_WEAPON_RAW --[[@as WeaponDefinition]]
+}, TestLosWeaponMT)
 
 ---@param mountId string
 ---@param pos Position
@@ -197,10 +204,18 @@ local function makeMount(mountId, pos, turretOverrides)
         hasLineOfSight = nil,
     }
     if turretOverrides then
-        local dst = turret --[[@as table<string, number|boolean|string|nil>]]
-        for k, v in pairs(turretOverrides --[[@as table<string, number|boolean|string|nil>]]) do
-            dst[k] = v
-        end
+        if turretOverrides.mountId ~= nil then turret.mountId = turretOverrides.mountId end
+        if turretOverrides.weaponId ~= nil then turret.weaponId = turretOverrides.weaponId end
+        if turretOverrides.cooldown ~= nil then turret.cooldown = turretOverrides.cooldown end
+        if turretOverrides.burstRemaining ~= nil then turret.burstRemaining = turretOverrides.burstRemaining end
+        if turretOverrides.burstGap ~= nil then turret.burstGap = turretOverrides.burstGap end
+        if turretOverrides.shotGlow ~= nil then turret.shotGlow = turretOverrides.shotGlow end
+        if turretOverrides.groupDisabled ~= nil then turret.groupDisabled = turretOverrides.groupDisabled end
+        if turretOverrides.ready ~= nil then turret.ready = turretOverrides.ready end
+        if turretOverrides.inRange ~= nil then turret.inRange = turretOverrides.inRange end
+        if turretOverrides.hasLineOfSight ~= nil then turret.hasLineOfSight = turretOverrides.hasLineOfSight end
+        if turretOverrides.fireSolution ~= nil then turret.fireSolution = turretOverrides.fireSolution end
+        if turretOverrides.aimPosition ~= nil then turret.aimPosition = turretOverrides.aimPosition end
     end
     return {
         mountId = mountId,
@@ -210,8 +225,11 @@ local function makeMount(mountId, pos, turretOverrides)
 end
 
 ---@class (exact) MockBatteryState : WeaponBattery
+---@field __index? MockBatteryState
 ---@field spawnedProjectiles TestLosSpawnRecord[]
 ---@field spawnedBeams TestLosSpawnRecord[]
+local MockBatteryStateMT = {}
+MockBatteryStateMT.__index = MockBatteryStateMT
 
 ---@param mounts TestLosMount[]
 ---@param mountSpecs table<string, TestLosTracking>
@@ -280,7 +298,7 @@ local function makeBatteryState(mounts, mountSpecs, opts)
         local spec = mountSpecs[m.mountId]
         if spec then
             buf.weapon[i] = spec.weapon
-            buf.targetBody[i] = spec.targetBody --[[@as RigidBody|nil]]
+            buf.targetBody[i] = spec.targetBody
             local src = spec.sourcePosition or m.body:getPos()
             buf.srcX[i], buf.srcY[i], buf.srcZ[i] = src.x, src.y, src.z
             local tgt = spec.targetPoint or (opts.targetBody and opts.targetBody:getPos())
@@ -347,7 +365,7 @@ local function makeBatteryState(mounts, mountSpecs, opts)
             }
         end,
     }
-    return raw --[[@as MockBatteryState]]
+    return setmetatable(raw, MockBatteryStateMT)
 end
 
 ---@param opts? TestLosTrackingOpts

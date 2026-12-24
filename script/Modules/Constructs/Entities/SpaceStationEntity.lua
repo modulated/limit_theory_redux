@@ -11,6 +11,7 @@ local Core = require("Modules.Core.Components")
 ---@field surfaceNormal Vec3f
 ---@field mountSizeClass string
 ---@field mountRole string
+---@field seated? boolean it has a platform of its own (StationKit:gun): it stays where it is
 
 ---@class (exact) StationStats
 ---@field maxHealth number

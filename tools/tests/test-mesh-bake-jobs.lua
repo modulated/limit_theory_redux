@@ -290,21 +290,23 @@ package.loaded["Shared.Registries.Materials"] = {
     Asteroid = {
         instance = function(_self) return mockMat end,
     },
+    DriveGlow = {},
+    DriveMetal = {},
 }
+local function mockBuilder()
+    return {
+        addBox = function() end,
+        addQuad = function() end,
+        addTri = function() end,
+        addStrut = function() end,
+        getMesh = function() return createMockMesh() end,
+    }
+end
 package.loaded["Shared.Gen.Models.MeshBuilder"] = {
-    new = function()
-        return {
-            addBeveledBox = function() end,
-            addBox = function() end,
-            addTorus = function() end,
-            addHullRibs = function() end,
-            addPrism = function() end,
-            addStrut = function() end,
-            getMesh = function() return createMockMesh() end,
-        }
-    end,
+    new = mockBuilder,
+    newBeacon = mockBuilder,
     metalMaterial = function() return mockMat end,
-    trimMaterial = function() return mockMat end,
+    shipTrim = function() return mockMat end,
     emissiveMaterial = function() return mockMat end,
     beaconMaterial = function() return mockMat end,
     assemble = function(entries) return entries end,

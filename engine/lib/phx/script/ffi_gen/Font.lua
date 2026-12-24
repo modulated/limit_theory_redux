@@ -17,20 +17,25 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            void  Font_Free          (Font*);
-            Font* Font_Load          (Renderer* r, cstr name, uint32 size);
-            void  Font_Draw          (Font const*, Renderer* r, cstr text, float x, float y, Color const* color);
-            void  Font_DrawOutlined  (Font const*, Renderer* r, cstr text, float x, float y, Color const* color, Color const* outline, Color const* halo);
-            int   Font_GetLineHeight (Font const*);
-            void  Font_GetSize       (Font const*, Renderer* r, cstr text, Vec4i* out);
-            Vec2i Font_GetSize2      (Font const*, Renderer* r, cstr text);
+            void  Font_Free            (Font*);
+            Font* Font_Load            (Renderer* r, cstr name, uint32 size);
+            Font* Font_LoadWithDensity (Renderer* r, cstr name, uint32 size, float density);
+            void  Font_Draw            (Font const*, Renderer* r, cstr text, float x, float y, Color const* color);
+            void  Font_DrawOutlined    (Font const*, Renderer* r, cstr text, float x, float y, Color const* color, Color const* outline, Color const* halo);
+            int   Font_GetLineHeight   (Font const*);
+            void  Font_GetSize         (Font const*, Renderer* r, cstr text, Vec4i* out);
+            Vec2i Font_GetSize2        (Font const*, Renderer* r, cstr text);
         ]]
     end
 
     do -- Global Symbol Table
         Font = {
-            Load          = function(r, name, size)
+            Load            = function(r, name, size)
                 local _instance = libphx.Font_Load(r, name, size)
+                return Core.ManagedObject(_instance, libphx.Font_Free)
+            end,
+            LoadWithDensity = function(r, name, size, density)
+                local _instance = libphx.Font_LoadWithDensity(r, name, size, density)
                 return Core.ManagedObject(_instance, libphx.Font_Free)
             end,
         }

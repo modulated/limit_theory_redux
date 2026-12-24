@@ -236,11 +236,20 @@ do
     local StationNames = require("Shared.Generation.StationNames")
     local WindowsPanel = require("UI.HmGui.Views.Gameplay.WindowsPanel")
 
-    local rawRemoteSystem = { id = 3, name = "Aurelia", seed = 424242 }
-    local remoteSystem = rawRemoteSystem --[[@as GalaxySystem]]
+    ---@class (exact) UiFmtMockSystem : GalaxySystem
+    ---@field __index? UiFmtMockSystem
+    local UiFmtMockSystemMT = {}
+    UiFmtMockSystemMT.__index = UiFmtMockSystemMT
+
+    ---@class (exact) UiFmtWindowMeridian : Meridian
+    ---@field __index? UiFmtWindowMeridian
+    local UiFmtWindowMeridianMT = {}
+    UiFmtWindowMeridianMT.__index = UiFmtWindowMeridianMT
+
+    local remoteSystem = setmetatable({ id = 3, name = "Aurelia", seed = 424242 }, UiFmtMockSystemMT)
     local expectedRemote = StationNames.forStation(remoteSystem, 2, { fallbackSeed = 99 })
 
-    local rawFakeGame = {
+    local fakeGame = setmetatable({
         seed = 99,
         npcs = {
             places = {
@@ -255,8 +264,7 @@ do
                 [3] = remoteSystem,
             },
         },
-    }
-    local fakeGame = rawFakeGame --[[@as Meridian]]
+    }, UiFmtWindowMeridianMT)
 
     local liveName = WindowsPanel.resolveStationName(fakeGame, "1:2")
     check("resolveStationName prefers live dock label", liveName == "Meridian Free Port", "got=" .. tostring(liveName))
@@ -284,8 +292,7 @@ do
         "resolveStationName falls back on zero station index",
         WindowsPanel.resolveStationName(fakeGame, "3:0") == "Unknown station"
     )
-    local rawNoGalaxyGame = { seed = 99 }
-    local noGalaxyGame = rawNoGalaxyGame --[[@as Meridian]]
+    local noGalaxyGame = setmetatable({ seed = 99 }, UiFmtWindowMeridianMT)
     check(
         "resolveStationName falls back safely when game.galaxy is nil",
         WindowsPanel.resolveStationName(noGalaxyGame, "3:2") == "Unknown station"
@@ -318,16 +325,25 @@ do
 
     -- Exercise MissionsAndLaw:hailTarget (station & ship) and demandCargo
     local attachMissionsAndLaw = require("States.App.Meridian.MissionsAndLaw")
-    local rawFakeMeridian = {}
-    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
-    local rawMissionDeps = {
+
+    ---@class (exact) UiFmtMissionsMeridian : Meridian
+    ---@field __index? UiFmtMissionsMeridian
+    ---@field _mockDock? { label: string, position: { x: number, y: number, z: number }, radius: number }
+    local FakeMeridian = {}
+    FakeMeridian.__index = FakeMeridian
+
+    ---@class (exact) UiFmtMissionDeps : MeridianDeps
+    ---@field __index? UiFmtMissionDeps
+    local UiFmtMissionDepsMT = {}
+    UiFmtMissionDepsMT.__index = UiFmtMissionDepsMT
+
+    local missionDeps = setmetatable({
         Comms = {},
         Factions = {},
         Reputation = {},
         Wanted = {},
         BountyBoard = {},
-    }
-    local missionDeps = rawMissionDeps --[[@as MeridianDeps]]
+    }, UiFmtMissionDepsMT)
     attachMissionsAndLaw(FakeMeridian, missionDeps)
 
     ---@type string[]
@@ -337,7 +353,7 @@ do
         docked = nil,
         playerDead = false,
         target = farTarget,
-        _mockDock = nil --[[@as { label: string, position: { x: number, y: number, z: number }, radius: number }|nil]],
+        _mockDock = nil,
         npcs = {
             recordOf = function()
                 return {
@@ -349,7 +365,7 @@ do
         },
         isTravelGame = function() return true end,
         shipPosition = function() return { x = 0, y = 0, z = 0 } end,
-        ---@param self { _mockDock: { label: string, position: { x: number, y: number, z: number }, radius: number }|nil }
+        ---@param self UiFmtMissionsMeridian
         ---@return { label: string, position: { x: number, y: number, z: number }, radius: number }|nil
         dockOf = function(self)
             return self._mockDock
@@ -359,7 +375,7 @@ do
         notify = function(_, msg)
             notices[#notices + 1] = msg
         end,
-    }, { __index = FakeMeridian }) --[[@as Meridian]]
+    }, FakeMeridian)
 
     -- Station hail out of range
     rawset(state, "_mockDock", { label = "Vanguard Dock", position = { x = 100, y = 0, z = 0 }, radius = 1 })
@@ -394,13 +410,21 @@ end
 do
     local GameFlow = require("States.App.GameFlow")
     local attachSaveAndLifecycle = require("States.App.Meridian.SaveAndLifecycle")
-    local rawFakeMeridian = {}
-    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
-    local rawSaveDeps = {
+
+    ---@class (exact) UiFmtSaveMeridian : Meridian
+    ---@field __index? UiFmtSaveMeridian
+    local FakeMeridian = {}
+    FakeMeridian.__index = FakeMeridian
+
+    ---@class (exact) UiFmtSaveDeps : MeridianDeps
+    ---@field __index? UiFmtSaveDeps
+    local UiFmtSaveDepsMT = {}
+    UiFmtSaveDepsMT.__index = UiFmtSaveDepsMT
+
+    local saveDeps = setmetatable({
         Phase = GameFlow.Phase,
         SaveGame = { flushAsync = function() end },
-    }
-    local saveDeps = rawSaveDeps --[[@as MeridianDeps]]
+    }, UiFmtSaveDepsMT)
     attachSaveAndLifecycle(FakeMeridian, saveDeps)
 
     for _, phaseName in pairs(GameFlow.Phase) do
@@ -410,7 +434,7 @@ do
             playerShip = { isValid = function() return true end },
             playerDead = false,
             flow = flow,
-        }, { __index = FakeMeridian }) --[[@as Meridian]]
+        }, FakeMeridian)
 
         if phaseName ~= GameFlow.Phase.InSystem and phaseName ~= GameFlow.Phase.Docked then
             ---@type boolean, string|nil
@@ -440,7 +464,7 @@ do
         playerShip = { isValid = function() return true end },
         playerDead = false,
         flow = unknownFlow,
-    }, { __index = FakeMeridian }) --[[@as Meridian]]
+    }, FakeMeridian)
     ---@type boolean, string|nil
     local okUnk, msgUnk = unknownState:saveGame("slot1")
     check(
@@ -564,9 +588,19 @@ end
 do
     -- 6a. DebugAndFleet: processShipChange, stripShip, decommissionShip with nil reason
     local attachDebugAndFleet = require("States.App.Meridian.DebugAndFleet")
-    local rawFakeMeridian = {}
-    local FakeMeridian = rawFakeMeridian --[[@as Meridian]]
-    local rawFleetDeps = {
+
+    ---@class (exact) UiFmtFleetMeridian : Meridian
+    ---@field __index? UiFmtFleetMeridian
+    ---@field pendingShipChange? { ship: PlayerShip }
+    local FakeMeridian = {}
+    FakeMeridian.__index = FakeMeridian
+
+    ---@class (exact) UiFmtFleetDeps : MeridianDeps
+    ---@field __index? UiFmtFleetDeps
+    local UiFmtFleetDepsMT = {}
+    UiFmtFleetDepsMT.__index = UiFmtFleetDepsMT
+
+    local fleetDeps = setmetatable({
         PlayerFleet = {
             active = function() return nil end,
             setActive = function() return false, nil end,
@@ -579,22 +613,25 @@ do
             hangar = function() return {} end,
         },
         PhysicsComponents = {},
-    }
-    local fleetDeps = rawFleetDeps --[[@as MeridianDeps]]
+    }, UiFmtFleetDepsMT)
     attachDebugAndFleet(FakeMeridian, fleetDeps)
 
     ---@type string[]
     local fleetNotices = {}
     local fleetState = setmetatable({
         docked = { key = "1:1", position = { x = 0, y = 0, z = 0 } },
-        pendingShipChange = nil --[[@as { ship: { id: integer, name: string } }|nil]],
+        pendingShipChange = nil,
         ---@param _ Meridian
         ---@param msg string
         notify = function(_, msg) fleetNotices[#fleetNotices + 1] = msg end,
-    }, { __index = FakeMeridian }) --[[@as Meridian]]
+    }, FakeMeridian)
 
-    local rawDummyShip = { id = 1, name = "Viper" }
-    local dummyShip = rawDummyShip --[[@as PlayerShip]]
+    ---@class (exact) UiFmtMockShip : PlayerShip
+    ---@field __index? UiFmtMockShip
+    local UiFmtMockShipMT = {}
+    UiFmtMockShipMT.__index = UiFmtMockShipMT
+
+    local dummyShip = setmetatable({ id = 1, name = "Viper" }, UiFmtMockShipMT)
     fleetState.pendingShipChange = { ship = dummyShip }
     fleetState:processShipChange()
     fleetState:stripShip(dummyShip)
@@ -639,8 +676,11 @@ do
     ---@param msg string
     rawset(Shared, "notify", function(msg) sharedNotices[#sharedNotices + 1] = msg end)
     rawset(Shared, "stationKey", function() return "1:1" end)
-    local rawFakeStation = {}
-    local fakeStation = rawFakeStation --[[@as Entity]]
+    ---@class (exact) UiFmtMockEntity : Entity
+    ---@field __index? UiFmtMockEntity
+    local UiFmtMockEntityMT = {}
+    UiFmtMockEntityMT.__index = UiFmtMockEntityMT
+    local fakeStation = setmetatable({}, UiFmtMockEntityMT)
     Shared.placeOrder(fakeStation, "buy", 1, 10, 100)
     check(
         "StationTabs/Shared.placeOrder does not fall back to 'no'",
@@ -744,7 +784,7 @@ do
     rawset(package.loaded, "UI.HmGui.Views.Gameplay.ShowInfo", nil)
     local ShowInfo = require("UI.HmGui.Views.Gameplay.ShowInfo")
     local roleCount = 0
-    local npcRoles = Config.game.npc.roles --[[@as table<string, { label?: string }>]]
+    local npcRoles = Config.game.npc.roles
     for roleKey, roleDef in pairs(npcRoles) do
         roleCount = roleCount + 1
         local got = ShowInfo.roleLabel(roleKey)

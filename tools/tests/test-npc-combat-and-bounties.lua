@@ -70,6 +70,12 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) NpcCombatMockHandle : ConstructHandle
+---@field __index? NpcCombatMockHandle
+---@field entity Entity
+local NpcCombatMockHandleMT = {}
+NpcCombatMockHandleMT.__index = NpcCombatMockHandleMT
+
 ---@param ship Entity
 ---@param faction string
 ---@param role string
@@ -84,8 +90,7 @@ local function makeNpcRecord(ship, faction, role, label)
     local rb = rbComp:getRigidBody()
     local health = assert(ship:get(CoreComponents.Health))
     local defense = assert(ship:get(ConstructComponents.Defense))
-    local stubHandleRaw = { entity = ship }
-    local stubHandle = stubHandleRaw --[[@as ConstructHandle]]
+    local stubHandle = setmetatable({ entity = ship }, NpcCombatMockHandleMT)
     ---@type WorldLabel
     local stubLabel = { entity = ship, label = label }
     ---@type NpcRecord
@@ -121,7 +126,7 @@ do
     local game = env.makeMockGame({ playerShip = playerShip, seed = 301 })
     HeadlessEnv.setGlobal("Meridian", game)
 
-    local npcs = NpcSystem(game --[[@as Meridian]])
+    local npcs = NpcSystem(game)
     npcs.rng = RNG.Create(301)
     npcs:setPlayer(playerShip)
 
@@ -140,21 +145,11 @@ do
     local recMed = makeNpcRecord(medShip, Factions.Pirate, "pirate", "Med Skirmisher")
     local recHeavy = makeNpcRecord(heavyShip, Factions.Pirate, "pirate", "Heavy Dread")
 
-    ---@class (exact) HeadlessAttackAction : NpcAction
-    ---@field orbitRadius number
-    ---@field isHeavy boolean
-    ---@field started boolean
-    ---@field volleyCd number
-    ---@field volleyCharge number
-    ---@field volleyActive number
-    ---@field onStart fun(self: HeadlessAttackAction, rec: NpcRecord, npcs: NpcSystem)
-    ---@field onUpdate fun(self: HeadlessAttackAction, rec: NpcRecord, npcs: NpcSystem, dt: number)
-
-    local atkSmall = Attack(playerShip) --[[@as HeadlessAttackAction]]
+    local atkSmall = Attack(playerShip)
     atkSmall:onStart(recSmall, npcs)
-    local atkMed = Attack(playerShip) --[[@as HeadlessAttackAction]]
+    local atkMed = Attack(playerShip)
     atkMed:onStart(recMed, npcs)
-    local atkHeavy = Attack(playerShip) --[[@as HeadlessAttackAction]]
+    local atkHeavy = Attack(playerShip)
     atkHeavy:onStart(recHeavy, npcs)
 
     check(atkSmall.orbitRadius < atkMed.orbitRadius and atkMed.orbitRadius < atkHeavy.orbitRadius,
@@ -191,7 +186,7 @@ do
 
     -- Leash breakoff when beyond leash distance
     local anchorShip = env.makeMockShip({ name = "LeashAnchor", pos = { x = 100, y = 0, z = 0 } })
-    local leashedAtk = Attack(playerShip, { entity = anchorShip, distance = 5.0 }) --[[@as HeadlessAttackAction]]
+    local leashedAtk = Attack(playerShip, { entity = anchorShip, distance = 5.0 })
     recSmall.pilot:pushAction(leashedAtk)
     leashedAtk:onStart(recSmall, npcs)
     leashedAtk:onUpdate(recSmall, npcs, 0.1)
@@ -200,7 +195,7 @@ do
     -- Dead target finishes Attack
     local deadTarget = env.makeMockShip({ name = "DeadTarget", pos = { x = 2, y = 0, z = 0 }, health = 100 })
     assert(deadTarget:get(CoreComponents.Health)):setCurrentHealth(0)
-    local deadAtk = Attack(deadTarget) --[[@as HeadlessAttackAction]]
+    local deadAtk = Attack(deadTarget)
     recMed.pilot:pushAction(deadAtk)
     deadAtk:onStart(recMed, npcs)
     deadAtk:onUpdate(recMed, npcs, 0.1)
@@ -262,12 +257,12 @@ do
     end)
 
     -- Post offer, accept it, claim kill voucher, and cash in
-    local offer = BountyBoard:post(game --[[@as Meridian]], 2, "Red Kestrel", nil, 1)
+    local offer = BountyBoard:post(game, 2, "Red Kestrel", nil, 1)
     check(offer ~= nil and #BountyBoard.offers == 1, "BountyBoard:post adds offer with dossier")
     check(offer ~= nil and offer.offense ~= nil and offer.clanName ~= nil,
         "BountyBoard.buildDossier attaches offense and clanName")
 
-    local accOk = BountyBoard:accept(assert(offer), game --[[@as Meridian]])
+    local accOk = BountyBoard:accept(assert(offer), game)
     check(accOk and #BountyBoard.contracts == 1 and #BountyBoard.offers == 0,
         "BountyBoard:accept moves offer to active contracts and spawns target")
 
@@ -288,7 +283,7 @@ do
     check(BountyBoard:cash() == nil, "BountyBoard:cash returns nil when no vouchers remain")
 
     -- Nemesis escalation on escape and player defeat
-    local escOffer = BountyBoard:post(game --[[@as Meridian]], 2, "Grim Viper", nil, 1)
+    local escOffer = BountyBoard:post(game, 2, "Grim Viper", nil, 1)
     check(escOffer ~= nil, "posted second offer for nemesis test")
     if escOffer then
         local nem1 = BountyBoard:promote(escOffer, "escaped")
@@ -318,10 +313,10 @@ do
     local destId = neighbours[1]
     check(destId ~= nil, "system 1 has a neighbouring system for gate-chase test")
     if destId then
-        local chaseOffer = BountyBoard:post(game --[[@as Meridian]], 2, "Iron Jackal", nil, 1)
+        local chaseOffer = BountyBoard:post(game, 2, "Iron Jackal", nil, 1)
         check(chaseOffer ~= nil, "posted offer for gate-chase hull preservation test")
         if chaseOffer then
-            local chaseOk = BountyBoard:accept(chaseOffer, game --[[@as Meridian]])
+            local chaseOk = BountyBoard:accept(chaseOffer, game)
             local fleeRec = chaseOffer.record
             check(chaseOk and fleeRec ~= nil, "accepted gate-chase bounty and spawned target")
             if fleeRec then
@@ -335,7 +330,7 @@ do
                         end
                     end,
                 })
-                local chaseNpcs = NpcSystem(game --[[@as Meridian]])
+                local chaseNpcs = NpcSystem(game)
                 chaseNpcs.records[#chaseNpcs.records + 1] = fleeRec
                 chaseNpcs.byEntity[fleeRec.entity] = fleeRec
 
@@ -356,14 +351,14 @@ do
                 check(fleeRec.lastHullFraction ~= nil and math.abs(fleeRec.lastHullFraction - 0.35) < 1e-6,
                     "NpcSystem:remove snapshots lastHullFraction before entity teardown")
 
-                local _, _, followed = BountyBoard:voidGone(game --[[@as Meridian]])
+                local _, _, followed = BountyBoard:voidGone(game)
                 check(#followed == 1 and followed[1].systemId == destId,
                     "BountyBoard:voidGone follows fleeing target to destination system")
                 check(#followed == 1 and math.abs((followed[1].hull or 1) - 0.35) < 1e-6,
                     "BountyBoard:voidGone preserves damaged hull from lastHullFraction")
 
                 rawset(game, "currentSystemId", destId)
-                BountyBoard:enterSystem(game --[[@as Meridian]])
+                BountyBoard:enterSystem(game)
                 local respawned = chaseOffer.record
                 local respawnHealth = respawned and respawned.entity:get(CoreComponents.Health)
                 check(respawnHealth ~= nil and math.abs((respawnHealth:getCurrentHealth() / respawnHealth:getMaxHealth()) - 0.35) < 1e-6,
@@ -404,7 +399,7 @@ do
     })
     rawset(game, "onNpcDestroyed", function() destroyedEvents = destroyedEvents + 1 end)
 
-    local npcs = NpcSystem(game --[[@as Meridian]])
+    local npcs = NpcSystem(game)
     npcs.rng = RNG.Create(505)
     npcs:setPlayer(playerShip)
 

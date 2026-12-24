@@ -160,10 +160,13 @@ enum AtlasKind {
 }
 
 impl AtlasKind {
-    fn page_size(self) -> u32 {
+    fn page_size(self, density: f32) -> u32 {
         match self {
             AtlasKind::Plain => ATLAS_SIZE,
-            AtlasKind::Outlined => OUTLINED_ATLAS_SIZE,
+            AtlasKind::Outlined => {
+                let scaled = (OUTLINED_ATLAS_SIZE as f32 * density.max(1.0)).ceil() as u32;
+                scaled.next_power_of_two().min(MAX_ATLAS_SIZE)
+            }
         }
     }
 
@@ -223,6 +226,7 @@ fn gamma_coverage(coverage: u8) -> u8 {
 
 /// The whole-pixel offsets within `radius` of a pixel, the pixel itself left
 /// out.
+#[cfg(test)]
 fn stamp_offsets(radius: f32) -> Vec<(i32, i32)> {
     let reach = radius as i32;
     let mut offsets = Vec::new();
@@ -235,6 +239,120 @@ fn stamp_offsets(radius: f32) -> Vec<(i32, i32)> {
         }
     }
     offsets
+}
+
+/// Half-widths `dx_max` for each row `dy in -reach..=reach` of the integer disk
+/// `dx*dx + dy*dy <= radius*radius`, indexed by `(dy + reach)`.
+fn disk_chords(radius: f32) -> (i32, Vec<i32>) {
+    let reach = radius as i32;
+    let r2 = radius * radius;
+    let chords = (-reach..=reach)
+        .map(|dy| {
+            let rem = (r2 - (dy * dy) as f32).max(0.0);
+            let mut h = rem.sqrt().floor() as i32;
+            while ((h + 1) * (h + 1) + dy * dy) as f32 <= r2 {
+                h += 1;
+            }
+            while h >= 0 && (h * h + dy * dy) as f32 > r2 {
+                h -= 1;
+            }
+            h
+        })
+        .collect();
+    (reach, chords)
+}
+
+/// Sum `values` over the integer disk `0 < dx*dx + dy*dy <= radius*radius`
+/// around every pixel using a 1D horizontal prefix-sum pass followed by a 1D
+/// vertical chord accumulation pass (O(sw * sh * radius)).
+fn disk_sum_f64(values: &[f64], sw: usize, sh: usize, radius: f32) -> Vec<f64> {
+    let (reach, chords) = disk_chords(radius);
+    let stride = sw + 1;
+    let mut prefix = vec![0.0f64; sh * stride];
+    for y in 0..sh {
+        let src = &values[y * sw..(y + 1) * sw];
+        let dst = &mut prefix[y * stride..(y + 1) * stride];
+        let mut acc = 0.0;
+        for x in 0..sw {
+            acc += src[x];
+            dst[x + 1] = acc;
+        }
+    }
+
+    let mut out = vec![0.0f64; sw * sh];
+    let sw_i = sw as i32;
+    let sh_i = sh as i32;
+    for (idx, &h) in chords.iter().enumerate() {
+        if h < 0 {
+            continue;
+        }
+        let dy = idx as i32 - reach;
+        for y in 0..sh_i {
+            let py = y - dy;
+            if py < 0 || py >= sh_i {
+                continue;
+            }
+            let p_row = &prefix[py as usize * stride..][..stride];
+            let o_row = &mut out[y as usize * sw..][..sw];
+            for x in 0..sw_i {
+                let x0 = (x - h).max(0) as usize;
+                let x1 = (x + h + 1).min(sw_i) as usize;
+                o_row[x as usize] += p_row[x1] - p_row[x0];
+            }
+        }
+    }
+    if reach >= 0 && chords[reach as usize] >= 0 {
+        for (o, &v) in out.iter_mut().zip(values.iter()) {
+            *o -= v;
+        }
+    }
+    out
+}
+
+/// Integer-count counterpart of [`disk_sum_f64`] for counting fully opaque
+/// neighbours within `0 < dx*dx + dy*dy <= radius*radius`.
+fn disk_sum_i32(values: &[i32], sw: usize, sh: usize, radius: f32) -> Vec<i32> {
+    let (reach, chords) = disk_chords(radius);
+    let stride = sw + 1;
+    let mut prefix = vec![0i32; sh * stride];
+    for y in 0..sh {
+        let src = &values[y * sw..(y + 1) * sw];
+        let dst = &mut prefix[y * stride..(y + 1) * stride];
+        let mut acc = 0;
+        for x in 0..sw {
+            acc += src[x];
+            dst[x + 1] = acc;
+        }
+    }
+
+    let mut out = vec![0i32; sw * sh];
+    let sw_i = sw as i32;
+    let sh_i = sh as i32;
+    for (idx, &h) in chords.iter().enumerate() {
+        if h < 0 {
+            continue;
+        }
+        let dy = idx as i32 - reach;
+        for y in 0..sh_i {
+            let py = y - dy;
+            if py < 0 || py >= sh_i {
+                continue;
+            }
+            let p_row = &prefix[py as usize * stride..][..stride];
+            let o_row = &mut out[y as usize * sw..][..sw];
+            for x in 0..sw_i {
+                let x0 = (x - h).max(0) as usize;
+                let x1 = (x + h + 1).min(sw_i) as usize;
+                o_row[x as usize] += p_row[x1] - p_row[x0];
+            }
+        }
+    }
+    if reach >= 0 && chords[reach as usize] >= 0 {
+        for (o, &v) in out.iter_mut().zip(values.iter()) {
+            *o -= v;
+        }
+    }
+    out
 }
 
 /// The RGBA texels of a glyph in the outlined atlas, [`OUTLINED_MARGIN`]
@@ -289,28 +407,40 @@ fn outlined_texels_with_density(coverage: &[u8], w: u32, h: u32, density: f32) -
 
     let (w, h) = (w as i32, h as i32);
     let (sw, sh) = (w + 2 * m, h + 2 * m);
+    let (sw_u, sh_u) = (sw as usize, sh as usize);
+    let len = sw_u * sh_u;
 
-    let mut red = vec![0u8; (sw * sh) as usize];
-    let mut ink = vec![0.0f32; (sw * sh) as usize];
+    let mut red = vec![0u8; len];
+    let mut ink = vec![0.0f32; len];
+    let mut outline_opaque = vec![0i32; len];
+    let mut outline_log = vec![0.0f64; len];
+    let mut halo_log = vec![0.0f64; len];
+    let halo_alpha = halo_step_alpha as f64;
     for y in 0..h {
         for x in 0..w {
             let r = gamma_coverage(coverage[(y * w + x) as usize]);
             let i = ((y + m) * sw + x + m) as usize;
+            let k = (r as f32 / 255.0).sqrt();
             red[i] = r;
-            ink[i] = (r as f32 / 255.0).sqrt();
+            ink[i] = k;
+            if r == 255 {
+                outline_opaque[i] = 1;
+            } else if k > 0.0 {
+                outline_log[i] = (1.0 - k as f64).ln();
+            }
+            if k > 0.0 {
+                halo_log[i] = (1.0 - halo_alpha * k as f64).ln();
+            }
         }
     }
-    let ink_at = |x: i32, y: i32| {
-        if x < 0 || y < 0 || x >= sw || y >= sh {
-            0.0
-        } else {
-            ink[(y * sw + x) as usize]
-        }
-    };
 
-    let outline = stamp_offsets(outline_radius);
-    let halo = stamp_offsets(halo_radius);
     let to_byte = |a: f32| (a.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+
+    // Outline and halo: separable 1D horizontal prefix sums + vertical disk
+    // chords in log-space, mathematically identical to the 2D stamp products.
+    let outline_zeros = disk_sum_i32(&outline_opaque, sw_u, sh_u, outline_radius);
+    let outline_logs = disk_sum_f64(&outline_log, sw_u, sh_u, outline_radius);
+    let halo_logs = disk_sum_f64(&halo_log, sw_u, sh_u, halo_radius);
 
     // The glow: the ink blurred with a normalized Gaussian, one pass per axis.
     let kernel: Vec<f32> = (-glow_reach..=glow_reach)
@@ -336,26 +466,19 @@ fn outlined_texels_with_density(coverage: &[u8], w: u32, h: u32, density: f32) -
     };
     let glow = blur(&blur(&ink, (1, 0)), (0, 1));
 
-    let mut texels = vec![0u8; (sw * sh * 4) as usize];
-    for y in 0..sh {
-        for x in 0..sw {
-            // What shows through all the stamps, multiplied up like the
-            // blending of separate draws would.
-            let outline_clear: f32 = outline
-                .iter()
-                .map(|&(dx, dy)| 1.0 - ink_at(x - dx, y - dy))
-                .product();
-            let halo_clear: f32 = halo
-                .iter()
-                .map(|&(dx, dy)| 1.0 - halo_step_alpha * ink_at(x - dx, y - dy))
-                .product();
+    let mut texels = vec![0u8; len * 4];
+    for i in 0..len {
+        let outline_alpha = if outline_zeros[i] > 0 {
+            1.0
+        } else {
+            (1.0 - outline_logs[i].exp()) as f32
+        };
+        let halo_alpha_out = (1.0 - halo_logs[i].exp()) as f32;
 
-            let i = (y * sw + x) as usize;
-            texels[i * 4] = red[i];
-            texels[i * 4 + 1] = to_byte(1.0 - outline_clear);
-            texels[i * 4 + 2] = to_byte(1.0 - halo_clear);
-            texels[i * 4 + 3] = to_byte(1.0 - (-GLOW_GAIN * glow[i]).exp());
-        }
+        texels[i * 4] = red[i];
+        texels[i * 4 + 1] = to_byte(outline_alpha);
+        texels[i * 4 + 2] = to_byte(halo_alpha_out);
+        texels[i * 4 + 3] = to_byte(1.0 - (-GLOW_GAIN * glow[i]).exp());
     }
     texels
 }
@@ -434,7 +557,7 @@ impl Atlas {
         let (page_index, (ax, ay)) = match slot {
             Some(found) => found,
             None => {
-                let mut page = AtlasPage::new(r, kind, required);
+                let mut page = AtlasPage::new(r, kind, self.density, required);
                 let Some(at) = page.alloc(sw, sh) else {
                     tracing::warn!(
                         "Failed to allocate glyph ({sw}x{sh}) in atlas page of size {}",
@@ -509,9 +632,9 @@ struct Shelf {
 }
 
 impl AtlasPage {
-    fn new(r: &mut Renderer, kind: AtlasKind, min_size: u32) -> Self {
+    fn new(r: &mut Renderer, kind: AtlasKind, density: f32, min_size: u32) -> Self {
         let size = kind
-            .page_size()
+            .page_size(density)
             .max(min_size.next_power_of_two())
             .min(MAX_ATLAS_SIZE);
         let bytes = (size * size * kind.texel_bytes()) as usize;
@@ -999,6 +1122,13 @@ impl Font {
     /// Make a font of `size` pixels per em from the font file at `path`,
     /// registered with the shared text context.
     pub(crate) fn from_file(name: &str, path: &Path, size: u32) -> Self {
+        Self::from_file_with_density(name, path, size, 1.0)
+    }
+
+    /// Make a font of `size` logical pixels per em and physical display
+    /// `density` from the font file at `path`, registered with the shared text
+    /// context.
+    pub(crate) fn from_file_with_density(name: &str, path: &Path, size: u32, density: f32) -> Self {
         let registered = TEXT_CTX
             .lock()
             .expect("Cannot use text context")
@@ -1010,12 +1140,13 @@ impl Font {
                 )
             });
 
-        Self::from_registered(name, &registered, size)
+        Self::from_registered(name, &registered, size, density)
     }
 
-    /// Make a font of `size` pixels per em from a font file registered with
-    /// the text context. Its line box comes from the file's own metrics.
-    fn from_registered(name: &str, registered: &RegisteredFont, size: u32) -> Self {
+    /// Make a font of `size` logical pixels per em and physical display
+    /// `density` from a font file registered with the text context. Its line
+    /// box comes from the file's own metrics.
+    fn from_registered(name: &str, registered: &RegisteredFont, size: u32, density: f32) -> Self {
         Self::from_parts(
             name,
             registered.family.clone(),
@@ -1024,7 +1155,7 @@ impl Font {
             registered.weight,
             registered.blob.clone(),
             size,
-            1.0,
+            density,
         )
     }
 
@@ -1217,6 +1348,12 @@ impl Font {
     pub fn load(_r: &mut Renderer, name: &str, size: u32) -> Self {
         let path = Resource::get_path(ResourceType::Font, name);
         Self::from_file(name, Path::new(&path), size)
+    }
+
+    #[bind(meta = false)]
+    pub fn load_with_density(_r: &mut Renderer, name: &str, size: u32, density: f32) -> Self {
+        let path = Resource::get_path(ResourceType::Font, name);
+        Self::from_file_with_density(name, Path::new(&path), size, density)
     }
 
     /// Draw `text` with its baseline-relative top-left corner at `x, y`, alpha

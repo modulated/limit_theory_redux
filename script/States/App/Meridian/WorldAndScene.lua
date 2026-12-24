@@ -10,7 +10,7 @@
 ---@field Polities Polities
 ---@field Factions Factions
 ---@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction|WeaponBatteryConstruction, opts?: WeaponBatteryOptions): WeaponBattery
----@field StationGenerator { createStation: fun(self: table<string, fun(...)>, seed: integer, cfg: { archetype?: string, position?: Position, scale?: number }): Entity }
+---@field StationGenerator { createStation: fun(self: table<string, fun(...)>, seed: integer, cfg: { archetype?: string, family?: string, position?: Position, scale?: number }): Entity }
 ---@field StationNames { forStation: fun(self: table<string, fun(...)>, idx: integer): string }
 ---@field LunarOps { at: fun(): LunarOp|nil }
 ---@field ProductionSystem { standingCrew: fun(): integer, assign: fun() }
@@ -1106,7 +1106,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
         local lp = hp.localPosition
         local lpDist = math.sqrt(lp.x * lp.x + lp.y * lp.y + lp.z * lp.z)
         local bodyLocalPos = lp
-        if lpDist > 0.0001 and lpDist < minLocalDist then
+        if not hp.seated and lpDist > 0.0001 and lpDist < minLocalDist then
             local s = minLocalDist / lpDist
             bodyLocalPos = Position(lp.x * s, lp.y * s, lp.z * s)
         end
@@ -1245,8 +1245,13 @@ function Meridian:spawnStations()
         end
         -- The first still standing is the system's trade hub
         local isHub = #self.stations == 0 and stationArchetype ~= "hideout"
+        local _, hostilityIdx = self:currentHostility()
+        local remnantLine = isHub and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
+            self.currentSystemId or 1, hostilityIdx) or nil
         local station = StationGenerator:createStation(rng:get31(), {
             archetype = stationArchetype,
+            family = stationArchetype == "tradeHub"
+                and require("Shared.Gen.Models.StationModels").hubFamily(remnantLine ~= nil, system and #system.links or 0) or nil,
             position = stationPos,
             scale = cfg.stationScale,
             isKinematic = true,
@@ -1265,14 +1270,12 @@ function Meridian:spawnStations()
         station.stationPlace = i
         station.isTradeHub = isHub
         StationSieges.fit(station, stationArchetype, self:stationKey(i))
-        local _, hostilityIdx = self:currentHostility()
         station.systemHostility = hostilityIdx
         station.systemRuleset = system and system.ruleset and system.ruleset.name or nil
         local oreIds = self:systemOreIds()
         local op = isHub and LunarOps.at(self.currentSystemId or 1)
         station.lunarMineral = op and op.itemId or nil
-        station.remnantSupply = isHub and require("Modules.Economy.Managers.RemnantOps").supplies(self.galaxy,
-            self.currentSystemId or 1, hostilityIdx) or nil
+        station.remnantSupply = remnantLine
         ProductionSystem:assign(station, rng, isHub or station.stationArchetype == "shipyard", oreIds, station.stationArchetype)
         StationTradeSystem:stock(station, rng, oreIds)
 

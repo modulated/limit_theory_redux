@@ -82,7 +82,8 @@ HeadlessEnv.setGlobal("Position", function(x, y, z)
 end)
 
 -- Minimal headless RigidBody mock supporting position, scale, rotation, bounding radius, and forces
----@class (exact) NavMockBody
+---@class (exact) NavMockBody : RigidBody
+---@field __index? NavMockBody
 ---@field _pos Position
 ---@field _scale number
 ---@field _rot Quat|nil
@@ -97,7 +98,7 @@ end)
 ---@field getBoundingRadius fun(self: NavMockBody): number
 ---@field applyForce fun(self: NavMockBody, f: Vec3f)
 local NavMockBodyMethods = {}
-local NavMockBodyMt = { __index = NavMockBodyMethods }
+NavMockBodyMethods.__index = NavMockBodyMethods
 
 ---@param pos Position|nil
 ---@param radius number|nil
@@ -111,7 +112,7 @@ local function makeBody(pos, radius)
         _kinematic = false,
         _radius = radius or 1,
         forces = {},
-    }, NavMockBodyMt) --[[@as NavMockBody]]
+    }, NavMockBodyMethods)
 end
 
 ---@param self NavMockBody
@@ -169,9 +170,9 @@ elseif not RigidBody.CreateTrimeshFromMesh then
     end)
 end
 
-if not Quat.FromRotateTo then
-    local quatObj = Quat --[[@as { FromRotateTo?: fun(a: Vec3f, b: Vec3f): Quat }]]
-    rawset(quatObj, "FromRotateTo", function(_from, _to)
+local quatGlobal = rawget(_G, "Quat")
+if type(quatGlobal) == "table" and not quatGlobal.FromRotateTo then
+    rawset(quatGlobal, "FromRotateTo", function(_from, _to)
         return Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
     end)
 end
@@ -182,7 +183,9 @@ HeadlessEnv.setGlobal("Window", {
 })
 
 -- Minimal mock Entity helper for headless tests
----@class (exact) NavMockEntity
+---@class (exact) NavMockEntity : Entity
+---@field __index? NavMockEntity
+---@field __tostring? fun(self: NavMockEntity): string
 ---@field _name string
 ---@field _valid boolean
 ---@field _transform TransformComponent|nil
@@ -192,10 +195,8 @@ HeadlessEnv.setGlobal("Window", {
 ---@field isValid fun(self: NavMockEntity): boolean
 ---@field get fun(self: NavMockEntity, cls: ComponentType): TransformComponent|RigidBodyComponent|ShipFlightControlComponent|nil
 local NavMockEntityMethods = {}
-local NavMockEntityMt = {
-    __index = NavMockEntityMethods,
-    __tostring = function(self) return self._name end,
-}
+NavMockEntityMethods.__index = NavMockEntityMethods
+function NavMockEntityMethods:__tostring() return self._name end
 
 ---@param name string
 ---@return NavMockEntity
@@ -207,7 +208,7 @@ local function makeEntity(name)
         _rigidBody = nil,
         _flight = nil,
         _gateCmp = nil,
-    }, NavMockEntityMt) --[[@as NavMockEntity]]
+    }, NavMockEntityMethods)
 end
 
 ---@param self NavMockEntity
@@ -277,7 +278,7 @@ end
 do
     ---@type JumpGatePlacement
     local gateA = {
-        entity = makeEntity("JumpGateEntity") --[[@as Entity]],
+        entity = makeEntity("JumpGateEntity"),
         poi = "PlanetEntity",
         destination = { id = 2, name = "Vega", seed = 2, position = Position(10, 0, 0), links = {} },
         position = Position(100, 0, 0),
@@ -286,7 +287,7 @@ do
     }
     ---@type JumpGatePlacement
     local gateB = {
-        entity = makeEntity("JumpGateEntity") --[[@as Entity]],
+        entity = makeEntity("JumpGateEntity"),
         poi = "PlanetEntity",
         destination = { id = 3, name = "Rigel", seed = 3, position = Position(0, 0, 10), links = {} },
         position = Position(500, 0, 0),
@@ -376,22 +377,27 @@ do
         attached[#attached + 1] = { parent = parent, child = child }
     end
 
+    ---@class (exact) NavMockPhysics : Physics
+    ---@field __index? NavMockPhysics
+    local NavMockPhysicsMT = {}
+    NavMockPhysicsMT.__index = NavMockPhysicsMT
+
     local addedBodies = {}
-    local mockWorld = {
+    local mockWorld = setmetatable({
         addRigidBody = function(_self, rb)
             addedBodies[#addedBodies + 1] = rb
         end,
-    }
+    }, NavMockPhysicsMT)
 
     local gates = JumpGateGenerator:createGates({
         seed = 424242,
         galaxy = galaxy,
         systemId = sysId,
-        starSystem = starSystem --[[@as Entity]],
-        planets = { planet --[[@as Entity]] },
+        starSystem = starSystem,
+        planets = { planet },
         belts = {},
         star = nil,
-        world = mockWorld --[[@as Physics]],
+        world = mockWorld,
         cfg = Config.game.jumpGates,
     })
 
@@ -495,14 +501,14 @@ do
     planetTransform:setScale(100)
     local planetBody = makeBody(Position(0, 0, 0), 100)
     local planetRbCmp = PhysicsComponents.RigidBody()
-    planetRbCmp:setRigidBody(planetBody --[[@as RigidBody]])
+    planetRbCmp:setRigidBody(planetBody)
     planet._transform = planetTransform
     planet._rigidBody = planetRbCmp
 
     GravityWellSystem.zones = {
         {
-            entity = planet --[[@as Entity]],
-            parentEntity = planet --[[@as Entity]],
+            entity = planet,
+            parentEntity = planet,
             parentName = "Aurelia",
             zoneType = "planet",
             radius = 1000,
@@ -546,12 +552,12 @@ do
     local ship = makeEntity("ShipEntity")
     local shipBody = makeBody(Position(300, 0, 0), 10)
     local shipRbCmp = PhysicsComponents.RigidBody()
-    shipRbCmp:setRigidBody(shipBody --[[@as RigidBody]])
+    shipRbCmp:setRigidBody(shipBody)
     local flightCmp = ConstructComponents.ShipFlightControl()
     ship._rigidBody = shipRbCmp
     ship._flight = flightCmp
 
-    local shipEnt = ship --[[@as Entity]]
+    local shipEnt = ship
     GravityWellSystem:update(0.016, shipEnt)
     check(GravityWellSystem:getZoneType() == "planet", "GravityWellSystem:update transitions into planet zone")
     check(GravityWellSystem:getZoneName() == "Aurelia (planet)", "GravityWellSystem:getZoneName formats parent and type")

@@ -1,0 +1,795 @@
+local Materials   = require("Shared.Registries.Materials")
+local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
+
+--- What stations are built from: plated solids, lattice girders, hangar
+--- mouths, windows and machinery, all at one scale whatever they stand on,
+--- in the ships' own metal. The windows are small on purpose: they are what
+--- gives away how big a station is.
+---
+--- Geometry is given in the kit's current frame (`within` moves it). Solids
+--- are polygons in the frame's x and z, swept along its y.
+---
+--- `core` is what ships and shots run into (`body`): a few plain solids,
+--- never drawn.
+local sin, cos, pi = math.sin, math.cos, math.pi
+local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, math.sqrt
+
+---@alias StationPoint number[] x, y, z
+--- y, half-width along x, half-width along z (that along x if left out), then
+--- how far the section is off the axis along x and z
+---@alias StationSection number[]
+
+---@class (exact) StationFace A flat face to put things on
+---@field w number its width (along u)
+---@field h number its height (along v)
+---@field at fun(u: number, v: number, out: number): number[] u and v run 0 to 1 over it, `out` stands off it
+
+---@class (exact) StationLook
+---@field finish integer the plating's finish family (metal.glsl)
+---@field hullTex string
+---@field trimTex string|nil
+---@field paint number[]
+---@field warm number[]|nil most windows
+---@field cool number[]|nil the odd window
+---@field accent number[] the lamps round the hangars, a window here and there
+---@field beacon number[]
+
+---@class (exact) StationKitOptions
+---@field window number[]|nil width and height of one
+---@field pitch number[]|nil from window to window, and from deck to deck
+---@field accent number|nil the share of windows in the accent colour
+---@field cool number|nil the share in the cool colour
+
+---@class (exact) StationKitPart
+---@field kit StationKit
+---@field pivot number[]
+---@field axis number[]
+---@field sign number
+---@field rate number
+
+---@class (exact) StationKit
+---@field __index StationKit
+---@field DOWN number[][]
+---@field ALONG_Z number[][]
+---@field new fun(options?: StationKitOptions): StationKit
+---@field chance fun(n: number): number
+---@field between fun(a: number[], b: number[], t: number): number[]
+---@field ring fun(sides: integer): number[][]
+---@field slab fun(cut: number): number[][]
+---@field hull MeshBuilder
+---@field trim MeshBuilder
+---@field paint MeshBuilder
+---@field warm MeshBuilder
+---@field dim MeshBuilder
+---@field cool MeshBuilder
+---@field accent MeshBuilder
+---@field beacon MeshBuilder
+---@field core MeshBuilder
+---@field parts StationKitPart[]
+---@field guns number[][] where the guns stand
+---@field window number[]
+---@field pitch number[]
+---@field accentShare number
+---@field coolShare number
+---@field origin number[]
+---@field X number[]
+---@field Y number[]
+---@field Z number[]
+local StationKit = {}
+StationKit.__index = StationKit
+
+--- Frames for `within`: which way the new x, y and z point
+StationKit.DOWN = { { 1, 0, 0 }, { 0, -1, 0 }, { 0, 0, -1 } }
+StationKit.ALONG_Z = { { 1, 0, 0 }, { 0, 0, 1 }, { 0, -1, 0 } }
+
+---@param options StationKitOptions|nil
+---@return StationKit
+function StationKit.new(options)
+    options = options or {}
+    return setmetatable({
+        hull = MeshBuilder.new(), trim = MeshBuilder.new(), paint = MeshBuilder.new(),
+        warm = MeshBuilder.new(), dim = MeshBuilder.new(), cool = MeshBuilder.new(), accent = MeshBuilder.new(),
+        beacon = MeshBuilder.newBeacon(), core = MeshBuilder.new(),
+        parts = {}, guns = {},
+        window = options.window or { 0.040, 0.022 },
+        pitch = options.pitch or { 0.115, 0.15 },
+        accentShare = options.accent or 0.04,
+        coolShare = options.cool or 0.14,
+        origin = { 0, 0, 0 }, X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 },
+    }, StationKit)
+end
+
+--- A number from 0 to 1 that is always the same for the same `n`.
+---@param n number
+---@return number
+local function chance(n)
+    local s = sin(n * 127.1 + 311.7) * 43758.5453
+    return s - floor(s)
+end
+StationKit.chance = chance
+
+---@param a number[]
+---@param b number[]
+---@return number[]
+local function sub(a, b) return { a[1] - b[1], a[2] - b[2], a[3] - b[3] } end
+
+---@param a number[]
+---@param b number[]
+---@return number
+local function dot(a, b) return a[1] * b[1] + a[2] * b[2] + a[3] * b[3] end
+
+---@param a number[]
+---@param b number[]
+---@return number[]
+local function cross(a, b)
+    return { a[2] * b[3] - a[3] * b[2], a[3] * b[1] - a[1] * b[3], a[1] * b[2] - a[2] * b[1] }
+end
+
+---@param a number[]
+---@return number
+local function length(a) return sqrt(dot(a, a)) end
+
+---@param a number[]
+---@return number[]
+local function unit(a)
+    local l = max(1e-9, length(a))
+    return { a[1] / l, a[2] / l, a[3] / l }
+end
+
+---@param a number[]
+---@param b number[]
+---@param t number
+---@return number[]
+local function between(a, b, t)
+    return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+StationKit.between = between
+
+--- A regular polygon of half-width 1, a flat side toward +x.
+---@param sides integer
+---@return number[][]
+function StationKit.ring(sides)
+    ---@type number[][]
+    local out = {}
+    for i = 0, sides - 1 do
+        local a = pi / sides + i / sides * 2 * pi
+        out[i + 1] = { cos(a), sin(a) }
+    end
+    return out
+end
+
+--- A square of half-width 1 with its corners cut off. Its even sides are
+--- the flats, the odd ones the cuts.
+---@param cut number
+---@return number[][]
+function StationKit.slab(cut)
+    local c = 1 - cut
+    return { { c, -1 }, { 1, -c }, { 1, c }, { c, 1 }, { -c, 1 }, { -1, c }, { -1, -c }, { -c, -1 } }
+end
+
+---@param x number
+---@param y number
+---@param z number
+---@return number[]
+function StationKit:point(x, y, z)
+    local o, X, Y, Z = self.origin, self.X, self.Y, self.Z
+    return {
+        o[1] + X[1] * x + Y[1] * y + Z[1] * z,
+        o[2] + X[2] * x + Y[2] * y + Z[2] * z,
+        o[3] + X[3] * x + Y[3] * y + Z[3] * z,
+    }
+end
+
+---@param d number[]
+---@return number[]
+function StationKit:direction(d) return sub(self:point(d[1], d[2], d[3]), self.origin) end
+
+--- Run `build` in a frame of its own: at `origin`, turned by `turn` about y,
+--- or with the axes given.
+---@param origin StationPoint
+---@param turn number|number[][]
+---@param build fun()
+function StationKit:within(origin, turn, build)
+    local o, X, Y, Z = self.origin, self.X, self.Y, self.Z
+    ---@type number[][]
+    local axes
+    if type(turn) == "number" then
+        local c, s = cos(turn), sin(turn)
+        axes = { { c, 0, -s }, { 0, 1, 0 }, { s, 0, c } }
+    else
+        axes = turn
+    end
+    local at = self:point(origin[1], origin[2], origin[3])
+    local nx, ny, nz = unit(self:direction(axes[1])), unit(self:direction(axes[2])), unit(self:direction(axes[3]))
+    self.origin, self.X, self.Y, self.Z = at, nx, ny, nz
+    build()
+    self.origin, self.X, self.Y, self.Z = o, X, Y, Z
+end
+
+--- A part that turns about `axis` through `pivot`, built in a kit of its own
+--- round its pivot.
+---@param pivot StationPoint
+---@param axis number[]
+---@param rate number radians a second, backwards if negative
+---@param build fun(kit: StationKit)
+function StationKit:turning(pivot, axis, rate, build)
+    local kit = StationKit.new({ window = self.window, pitch = self.pitch, accent = self.accentShare, cool = self.coolShare })
+    build(kit)
+    self.parts[#self.parts + 1] = { kit = kit, pivot = pivot, axis = axis, sign = rate < 0 and -1 or 1, rate = abs(rate) }
+end
+
+-------------------------------------------------------------------------------
+-- Faces and solids
+
+---@param a number[]
+---@param b number[]
+---@param c number[]
+---@param d number[]
+---@return StationFace
+local function faceOf(a, b, c, d)
+    local n = unit(cross(sub(b, a), sub(d, a)))
+    return {
+        w = length(sub(between(b, c, 0.5), between(a, d, 0.5))),
+        h = length(sub(between(d, c, 0.5), between(a, b, 0.5))),
+        ---@param u number
+        ---@param v number
+        ---@param out number
+        ---@return number[]
+        at = function(u, v, out)
+            local p = between(between(a, b, u), between(d, c, u), v)
+            return { p[1] + n[1] * out, p[2] + n[2] * out, p[3] + n[3] * out }
+        end,
+    }
+end
+
+--- A quad between four points of the mesh, turned to face along `toward`.
+---@param mesh MeshBuilder
+---@param a number[]
+---@param b number[]
+---@param c number[]
+---@param d number[]
+---@param toward number[]
+---@return StationFace
+function StationKit:quad(mesh, a, b, c, d, toward)
+    local n = cross(sub(b, a), sub(d, a))
+    if length(n) < 1e-9 then n = cross(sub(c, b), sub(d, b)) end
+    if dot(n, toward) < 0 then a, b, c, d = b, a, d, c end
+    mesh:addQuad(a, b, c, d, 0.92)
+    return faceOf(a, b, c, d)
+end
+
+--- Sweep a polygon through sections, and return its faces: `[k][i]` is side
+--- `i` between sections `k` and `k + 1`. `closed` joins the last section to
+--- the first, for a ring.
+---@param mesh MeshBuilder
+---@param polygon number[][]
+---@param sections StationSection[]
+---@param ends "closed"|"open"|nil capped at both ends if nil
+---@return StationFace[][]
+function StationKit:solid(mesh, polygon, sections, ends)
+    local n, m = #polygon, #sections
+    ---@type number[][][]
+    local rows = {}
+    for k, s in ipairs(sections) do
+        ---@type number[][]
+        local row = {}
+        for i, p in ipairs(polygon) do
+            row[i] = self:point(p[1] * s[2] + (s[4] or 0), s[1], p[2] * (s[3] or s[2]) + (s[5] or 0))
+        end
+        rows[k] = row
+    end
+    ---@type StationFace[][]
+    local faces = {}
+    for k = 1, ends == "closed" and m or m - 1 do
+        local s, t = sections[k], sections[k % m + 1]
+        local a, b = rows[k], rows[k % m + 1]
+        local rise = t[1] - s[1]
+        ---@type StationFace[]
+        local row = {}
+        for i = 1, n do
+            local j = i % n + 1
+            local p, q = polygon[i], polygon[j]
+            local mx, mz = (p[1] + q[1]) / 2, (p[2] + q[2]) / 2
+            local ml = max(1e-9, sqrt(mx * mx + mz * mz))
+            mx, mz = mx / ml, mz / ml
+            local spread = p[1] * mx * (t[2] - s[2]) + p[2] * mz * ((t[3] or t[2]) - (s[3] or s[2]))
+                + mx * ((t[4] or 0) - (s[4] or 0)) + mz * ((t[5] or 0) - (s[5] or 0))
+            row[i] = self:quad(mesh, a[i], a[j], b[j], b[i], self:direction({ mx * rise, -spread, mz * rise }))
+        end
+        faces[k] = row
+    end
+    if not ends then
+        for _, k in ipairs({ 1, m }) do
+            local s, row = sections[k], rows[k]
+            local middle = self:point(s[4] or 0, s[1], s[5] or 0)
+            local out = self:direction({ 0, k == 1 and -1 or 1, 0 })
+            for i = 1, n do
+                local a, b = row[i], row[i % n + 1]
+                if dot(cross(sub(a, middle), sub(b, middle)), out) < 0 then a, b = b, a end
+                mesh:addTri(middle, a, b, 0.85)
+            end
+        end
+    end
+    return faces
+end
+
+--- A plain solid for ships and shots to run into.
+---@param polygon number[][]
+---@param sections StationSection[]
+function StationKit:body(polygon, sections) self:solid(self.core, polygon, sections) end
+
+-------------------------------------------------------------------------------
+-- What stands on a face
+
+--- A block on a face, a little narrower at its top. `u` and `v` are where on
+--- the face, the rest are sizes.
+---@param mesh MeshBuilder
+---@param face StationFace
+---@param u number
+---@param v number
+---@param w number
+---@param h number
+---@param out number
+---@param taper number|nil
+function StationKit:block(mesh, face, u, v, w, h, out, taper)
+    local du, dv, t, at = w / 2 / face.w, h / 2 / face.h, taper or 0.86, face.at
+    local a, b = at(u - du, v - dv, -0.02), at(u + du, v - dv, -0.02)
+    local c, d = at(u + du, v + dv, -0.02), at(u - du, v + dv, -0.02)
+    local e, f = at(u - du * t, v - dv * t, out), at(u + du * t, v - dv * t, out)
+    local g, i = at(u + du * t, v + dv * t, out), at(u - du * t, v + dv * t, out)
+    mesh:addQuad(e, f, g, i, 0.95)
+    mesh:addQuad(a, b, f, e, 0.62)
+    mesh:addQuad(b, c, g, f, 0.62)
+    mesh:addQuad(c, d, i, g, 0.62)
+    mesh:addQuad(d, a, e, i, 0.62)
+end
+
+--- A lit pane on a face.
+---@param mesh MeshBuilder
+---@param face StationFace
+---@param u number
+---@param v number
+---@param w number
+---@param h number
+---@param out number|nil
+function StationKit:pane(mesh, face, u, v, w, h, out)
+    local du, dv, at, o = w / 2 / face.w, h / 2 / face.h, face.at, out or 0.008
+    mesh:addQuad(at(u - du, v - dv, o), at(u + du, v - dv, o), at(u + du, v + dv, o), at(u - du, v + dv, o), 1)
+end
+
+--- Decks of windows over a face, about `lit` of them awake, no two alike.
+---@param face StationFace
+---@param seed number
+---@param lit number
+function StationKit:windows(face, seed, lit)
+    local across, decks = floor(face.w / self.pitch[1]), floor(face.h / self.pitch[2])
+    for deck = 1, decks do
+        for i = 1, across do
+            local n = seed * 31.7 + deck * 57 + i
+            -- (whole stretches of a deck are awake or asleep together)
+            local watch = chance(seed + deck * 7.1 + floor(i / 6) * 1.9)
+            if chance(n) < lit * (watch > 0.5 and 1.5 or 0.3) then
+                local kind = chance(n + 0.3)
+                local mesh = kind < 0.60 and self.dim or self.warm
+                if kind < self.accentShare then
+                    mesh = self.accent
+                elseif kind < self.accentShare + self.coolShare then
+                    mesh = self.cool
+                end
+                self:pane(mesh, face, (i - 0.5) / across, (deck - 0.5) / decks,
+                    self.window[1] * (chance(n + 0.6) > 0.86 and 2.1 or 1), self.window[2])
+            end
+        end
+    end
+end
+
+--- Machinery over a face: housings, ducts and hatches, `density` to a square
+--- unit and at most about `size` long.
+---@param face StationFace
+---@param seed number
+---@param density number
+---@param size number
+---@param out number|nil the most any stands proud
+function StationKit:clutter(face, seed, density, size, out)
+    for i = 1, floor(face.w * face.h * density) do
+        local n = seed * 17.3 + i * 3.7
+        local grow = 0.25 + 0.75 * chance(n + 0.3) ^ 2
+        local long = chance(n + 0.5) > 0.7
+        local w, h = size * grow * (long and 2.4 or 0.9), size * grow * (long and 0.3 or 0.8)
+        if chance(n + 0.9) > 0.5 then w, h = h, w end
+        w, h = min(face.w * 0.8, w), min(face.h * 0.8, h)
+        local u = w / 2 / face.w + chance(n) * (1 - w / face.w)
+        local v = h / 2 / face.h + chance(n + 0.1) * (1 - h / face.h)
+        self:block(chance(n + 0.8) > 0.62 and self.hull or self.trim, face, u, v, w, h,
+            (out or 0.10) * (0.3 + 0.7 * chance(n + 0.7)), 0.9)
+    end
+end
+
+--- Windows and machinery over every face of the rows given.
+---@param rows StationFace[][]
+---@param seed number
+---@param lit number
+---@param density number
+---@param size number
+function StationKit:dress(rows, seed, lit, density, size)
+    for k, row in ipairs(rows) do
+        for i, face in ipairs(row) do
+            if face.w * face.h > 0.03 then
+                local n = seed + k * 3.1 + i * 1.7
+                if lit > 0 then self:windows(face, n, lit) end
+                self:clutter(face, n + 0.5, density, size)
+            end
+        end
+    end
+end
+
+--- A hangar mouth: an armoured surround, a dark throat, lamps along its head
+--- and the light of the deck inside.
+---@param face StationFace
+---@param u number
+---@param v number
+---@param w number
+---@param h number
+function StationKit:hangar(face, u, v, w, h)
+    local t = 0.12
+    self:pane(self.trim, face, u, v, w, h, 0.012)
+    self:block(self.hull, face, u, v + (h + t) / 2 / face.h, w + 2 * t, t, 0.22, 0.95)
+    self:block(self.hull, face, u, v - (h + t) / 2 / face.h, w + 2 * t, t, 0.30, 0.95)
+    for _, side in ipairs({ -1, 1 }) do
+        local at = u + side * (w + t) / 2 / face.w
+        self:block(self.hull, face, at, v, t, h, 0.22, 0.95)
+        self:pane(self.accent, face, at, v, 0.03, h * 0.8, 0.24)
+    end
+    local lamps = max(2, floor(w / 0.16))
+    for i = 1, lamps do
+        self:pane(self.warm, face, u + ((i - 0.5) / lamps - 0.5) * w / face.w, v + h * 0.40 / face.h, 0.07, 0.025, 0.02)
+    end
+    for i = 1, 3 do
+        self:pane(self.dim, face, u + ((i - 0.5) / 3 - 0.5) * w / face.w, v - h * 0.12 / face.h, w * 0.20, h * 0.34, 0.016)
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Open structure
+
+---@param mesh MeshBuilder
+---@param a StationPoint
+---@param b StationPoint
+---@param radius number
+---@param sides integer|nil
+function StationKit:strut(mesh, a, b, radius, sides)
+    mesh:addStrut(self:point(a[1], a[2], a[3]), self:point(b[1], b[2], b[3]), radius, { sides = sides or 6, ao = 0.8 })
+end
+
+--- A square lattice girder.
+---@param a StationPoint
+---@param b StationPoint
+---@param width number
+---@param bays integer
+---@param radius number
+function StationKit:girder(a, b, width, bays, radius)
+    local along = unit(sub(b, a))
+    local side = unit(cross(along, abs(along[2]) > 0.9 and { 1, 0, 0 } or { 0, 1, 0 }))
+    local up = cross(side, along)
+    ---@param t number
+    ---@param corner number[]
+    ---@return number[]
+    local function at(t, corner)
+        local p = between(a, b, t)
+        local i, j = corner[1] * width / 2, corner[2] * width / 2
+        return { p[1] + side[1] * i + up[1] * j, p[2] + side[2] * i + up[2] * j, p[3] + side[3] * i + up[3] * j }
+    end
+    local corners = { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }
+    for i, p in ipairs(corners) do
+        local q = corners[i % 4 + 1]
+        self:strut(self.trim, at(0, p), at(1, p), radius * 1.5, 5)
+        for k = 0, bays - 1 do
+            local t, u = k / bays, (k + 1) / bays
+            self:strut(self.trim, at(t, p), at(t, q), radius, 3)
+            if k % 2 == 0 then
+                self:strut(self.trim, at(t, p), at(u, q), radius * 0.8, 3)
+            else
+                self:strut(self.trim, at(t, q), at(u, p), radius * 0.8, 3)
+            end
+        end
+    end
+end
+
+--- A line that bows upward by `lift` in its middle.
+---@param a StationPoint
+---@param b StationPoint
+---@param lift number
+---@param radius number
+function StationKit:arch(a, b, lift, radius)
+    local last = a
+    for i = 1, 8 do
+        local p = between(a, b, i / 8)
+        p[2] = p[2] + lift * sin(i / 8 * pi)
+        self:strut(self.trim, last, p, radius, 5)
+        last = p
+    end
+end
+
+---@param x number
+---@param y number
+---@param z number
+---@param size number
+function StationKit:lamp(x, y, z, size) self.beacon:addBox(self:point(x, y, z), { size, size, size }) end
+
+---@param x number
+---@param y number
+---@param z number
+---@param height number
+---@param radius number
+function StationKit:mast(x, y, z, height, radius)
+    self:strut(self.trim, { x, y, z }, { x, y + height, z }, radius, 6)
+    for i = 1, 4 do
+        local t = 0.35 + 0.15 * i
+        local w, at = height * 0.10 * (1.3 - t), y + height * t
+        self:strut(self.trim, { x - w, at, z }, { x + w, at, z }, radius * 0.4, 4)
+        self:strut(self.trim, { x, at, z - w }, { x, at, z + w }, radius * 0.4, 4)
+    end
+    self:lamp(x, y + height, z, radius * 1.3)
+end
+
+--- A framed panel, seen from both sides: from the edge a to b, reaching `out`.
+---@param a StationPoint
+---@param b StationPoint
+---@param out number[]
+function StationKit:panel(a, b, out)
+    local p, q = self:point(a[1], a[2], a[3]), self:point(b[1], b[2], b[3])
+    local r = self:point(b[1] + out[1], b[2] + out[2], b[3] + out[3])
+    local s = self:point(a[1] + out[1], a[2] + out[2], a[3] + out[3])
+    local n = cross(sub(q, p), sub(s, p))
+    for _, toward in ipairs({ n, { -n[1], -n[2], -n[3] } }) do
+        local face = self:quad(self.trim, p, q, r, s, toward)
+        for i = 0, 8 do
+            self:block(self.hull, face, min(0.985, max(0.015, i / 8)), 0.5, 0.05, face.h, 0.04, 0.9)
+        end
+        for i = 0, 3 do
+            self:block(self.hull, face, 0.5, min(0.98, max(0.02, i / 3)), face.w, 0.05, 0.05, 0.9)
+        end
+    end
+end
+
+--- A dish at a point, open along the y of `axes`.
+---@param origin StationPoint
+---@param radius number
+---@param axes number[][]
+function StationKit:dish(origin, radius, axes)
+    self:within(origin, axes, function()
+        ---@type StationSection[]
+        local bowl = {}
+        for i = 0, 6 do bowl[i + 1] = { -radius * 0.42 * (1 - (i / 6) ^ 2), max(0.03, radius * i / 6) } end
+        for i = 6, 0, -1 do
+            bowl[#bowl + 1] = { -radius * 0.42 * (1 - (i / 6) ^ 2) + 0.04, max(0.03, radius * i / 6 * 0.96) }
+        end
+        self:solid(self.hull, StationKit.ring(24), bowl)
+        self:strut(self.trim, { 0, -radius * 0.4, 0 }, { 0, radius * 0.35, 0 }, radius * 0.03)
+    end)
+end
+
+--- A banded pressure tank standing on y, `half` tall to where its domes start.
+---@param origin StationPoint
+---@param radius number
+---@param half number
+---@param seed number
+function StationKit:tank(origin, radius, half, seed)
+    self:within(origin, 0, function()
+        local ring = StationKit.ring(24)
+        ---@type StationSection[]
+        local wall = {}
+        for i = 0, 9 do
+            local top = i > 4
+            local a = (top and i - 5 or i - 4) / 4 * pi / 2
+            wall[i + 1] = { (top and half or -half) + radius * sin(a) * 0.8, max(0.03, radius * cos(a)) }
+        end
+        local faces = self:solid(self.hull, ring, wall)
+        for i, face in ipairs(faces[5]) do self:clutter(face, seed + i, 0.8, 0.22, 0.05) end
+        for _, t in ipairs({ -0.75, -0.25, 0.25, 0.75 }) do
+            local y = half * t
+            self:solid(self.trim, ring, { { y - 0.06, radius * 1.045 }, { y + 0.06, radius * 1.045 },
+                { y + 0.06, radius * 0.98 }, { y - 0.06, radius * 0.98 } }, "closed")
+        end
+        self:solid(self.paint, ring, { { half * 0.42, radius * 1.012 }, { half * 0.58, radius * 1.012 } }, "open")
+        self:strut(self.trim, { radius * 1.12, -half, 0 }, { radius * 1.12, half, 0 }, 0.05)
+        self:body(StationKit.ring(8), { { -half - radius * 0.7, radius * 0.6 }, { -half, radius }, { half, radius },
+            { half + radius * 0.7, radius * 0.6 } })
+    end)
+end
+
+--- Stacked containers, `count` long, wide and high, some of them gone.
+---@param origin StationPoint the middle of the first
+---@param count integer[]
+---@param seed number
+function StationKit:cargo(origin, count, seed)
+    for a = 0, count[1] - 1 do
+        for b = 0, count[2] - 1 do
+            for c = 0, count[3] - 1 do
+                local n = seed + a * 1.3 + b * 5.1 + c * 11
+                if chance(n) > 0.24 then
+                    local kind = chance(n + 1)
+                    local mesh = kind > 0.62 and self.paint or (kind > 0.3 and self.hull or self.trim)
+                    self:within({ origin[1] + b * 0.62, origin[2] + c * 0.40, origin[3] + a * 0.74 }, 0, function()
+                        local faces = self:solid(mesh, StationKit.slab(0.04), { { -0.17, 0.28, 0.34 }, { 0.17, 0.28, 0.34 } })
+                        for i = 2, 8, 2 do
+                            for e = 1, 4 do self:block(self.trim, faces[1][i], e / 5, 0.5, 0.03, 0.30, 0.012) end
+                        end
+                    end)
+                end
+            end
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Works
+
+--- A block of rooms or plant, bolted to whatever is next to it.
+---@param at StationPoint
+---@param half number[]
+---@param seed number
+---@param lit number
+function StationKit:module(at, half, seed, lit)
+    local w, h, d = half[1], half[2], half[3]
+    self:within(at, 0, function()
+        local faces = self:solid(self.hull, StationKit.slab(0.14), { { -h, w * 0.94, d * 0.94 }, { -h + 0.12, w, d }, { h - 0.12, w, d }, { h, w * 0.94, d * 0.94 } })
+        self:dress({ faces[2] }, seed, lit, 2.6, 0.42)
+        for i = 2, 8, 2 do self:block(self.trim, faces[2][i], 0.5, 0.94, faces[2][i].w, 0.1, 0.09) end
+        self:body(StationKit.slab(0.14), { { -h, w, d }, { h, w, d } })
+    end)
+end
+
+--- The head of a pier along x: an armoured drum with hangars round it.
+---@param x number
+---@param side number which way it points
+---@param size number
+---@param seed number
+function StationKit:dockHead(x, side, size, seed)
+    self:within({ x, 0, 0 }, { { 0, 0, side }, { side, 0, 0 }, { 0, 1, 0 } }, function()
+        local r = 1.35 * size
+        local faces = self:solid(self.hull, StationKit.slab(0.3), { { -0.5 * size, r * 0.8 }, { 0.3 * size, r }, { 1.5 * size, r }, { 1.8 * size, r * 0.8 } })
+        self:dress({ faces[1], faces[3] }, seed, 0.3, 3, 0.3)
+        for i, face in ipairs(faces[2]) do
+            if i % 2 == 0 then self:hangar(face, 0.5, 0.5, 0.95 * size, 0.6 * size) else self:clutter(face, seed + i, 3, 0.3) end
+        end
+        self:body(StationKit.slab(0.3), { { -0.5 * size, r * 0.9 }, { 1.8 * size, r * 0.9 } })
+    end)
+end
+
+--- Lamp posts along a girder that runs along x.
+---@param from number
+---@param to number
+---@param count integer
+---@param half number half the girder's width
+function StationKit:floodlights(from, to, count, half)
+    for i = 0, count - 1 do
+        local x = from + (to - from) * i / max(1, count - 1)
+        self:strut(self.trim, { x, half, half }, { x, half + 0.16, half + 0.08 }, 0.03, 4)
+        self.warm:addBox(self:point(x, half + 0.17, half + 0.09), { 0.045, 0.012, 0.045 })
+        self:lamp(x, -half - 0.03, half, 0.03)
+    end
+end
+
+--- A flare stack: the refinery burning off what it can't use.
+---@param x number
+---@param y number
+---@param z number
+---@param h number
+function StationKit:flareStack(x, y, z, h)
+    self:strut(self.trim, { x, y, z }, { x, y + h, z }, 0.16, 10)
+    self:strut(self.trim, { x + 0.4, y, z }, { x + 0.4, y + h * 0.86, z }, 0.09, 8)
+    for i = 0, 5 do
+        local t = y + h * (0.12 + 0.15 * i)
+        self:within({ x, t, z }, 0, function() self:solid(self.trim, StationKit.ring(14), { { -0.04, 0.24 }, { 0.04, 0.24 } }) end)
+    end
+    self:within({ x, y + h, z }, 0, function()
+        self:solid(self.warm, StationKit.ring(12), { { 0, 0.10 }, { 0.16, 0.17 }, { 0.5, 0.09 }, { 0.95, 0.01 } })
+    end)
+end
+
+--- A platform for a gun, on an outrigger from `base` on the structure. The
+--- first ones are the first armed (Meridian:attachStationWeaponBattery).
+---@param at StationPoint
+---@param base StationPoint
+function StationKit:gun(at, base)
+    self:within(at, 0, function()
+        local top = self:solid(self.hull, StationKit.slab(0.3), { { -0.42, 0.22 }, { -0.30, 0.46 }, { -0.16, 0.46 } })
+        self:clutter(top[1][2], at[1] + at[3], 6, 0.2)
+        self:solid(self.trim, StationKit.ring(12), { { -0.18, 0.30 }, { 0, 0.26 } })
+        self:lamp(0.40, -0.12, 0.40, 0.025)
+    end)
+    self:strut(self.trim, base, { at[1], at[2] - 0.36, at[3] }, 0.13, 6)
+    self.guns[#self.guns + 1] = self:point(at[1], at[2], at[3])
+end
+
+-------------------------------------------------------------------------------
+-- Finished meshes
+
+---@param look StationLook
+---@param material MaterialInstance|nil the plating's own, in place of the look's
+---@return fun(kit: StationKit): MeshWithMaterial[]
+local function assembler(look, material)
+    -- (the paint is a coat all over: it is laid on parts, not in patterns)
+    ---@param color number[]
+    ---@param halfBeam number
+    ---@param finish integer
+    ---@return MaterialInstance
+    local function plating(color, halfBeam, finish)
+        return MeshBuilder.metalMaterial(color, { halfBeam, 1000, finish, 1.12 }, look.hullTex, 1.0)
+    end
+    ---@param c number[]
+    ---@param intensity number
+    ---@return MaterialInstance
+    local function light(c, intensity)
+        return MeshBuilder.emissiveMaterial(c[1], c[2], c[3], intensity, Materials.DriveGlow)
+    end
+    local warm = look.warm or { 1.00, 0.78, 0.48 }
+    local hull = material or plating({ 0, 0, 0, 0 }, 1000, look.finish)
+    local trim = MeshBuilder.shipTrim(look.trimTex or "03", Materials.DriveMetal)
+    local paint = plating(look.paint, 0.01, 5)
+    local bright, low = light(warm, 0.95), light(warm, 0.36)
+    local cool, accent = light(look.cool or { 0.72, 0.88, 1.00 }, 0.8), light(look.accent, 0.8)
+    local beacon = MeshBuilder.beaconMaterial(look.beacon[1], look.beacon[2], look.beacon[3])
+    ---@param kit StationKit
+    ---@return MeshWithMaterial[]
+    return function(kit)
+        return MeshBuilder.assemble({
+            { mesh = kit.hull, material = hull }, { mesh = kit.trim, material = trim },
+            { mesh = kit.paint, material = paint }, { mesh = kit.warm, material = bright },
+            { mesh = kit.dim, material = low }, { mesh = kit.cool, material = cool },
+            { mesh = kit.accent, material = accent }, { mesh = kit.beacon, material = beacon },
+        })
+    end
+end
+
+---@class (exact) StationModelPart
+---@field meshes MeshWithMaterial[]
+---@field pivot Vec3f
+---@field axis Vec3f
+---@field sign number
+---@field phase number
+---@field rate number
+
+--- The station's meshes, its turning parts, the mesh of its `core` and where
+--- its guns stand, all `scale` times the size they were built at.
+---@param look StationLook
+---@param scale number
+---@param material MaterialInstance|nil
+---@return MeshWithMaterial[] meshes
+---@return StationModelPart[] parts
+---@return Mesh core
+---@return StationTurretHardpoint[] hardpoints
+function StationKit:finish(look, scale, material)
+    ---@param kit StationKit
+    local function resize(kit)
+        for _, builder in ipairs({ kit.hull, kit.trim, kit.paint, kit.warm, kit.dim, kit.cool, kit.accent, kit.beacon, kit.core }) do
+            builder:getMesh():scaleUniform(scale)
+        end
+    end
+    local assemble = assembler(look, material)
+    resize(self)
+    ---@type StationModelPart[]
+    local parts = {}
+    for i, part in ipairs(self.parts) do
+        resize(part.kit)
+        local p, a = part.pivot, part.axis
+        parts[i] = {
+            meshes = assemble(part.kit),
+            pivot = Vec3f(p[1] * scale, p[2] * scale, p[3] * scale), axis = Vec3f(a[1], a[2], a[3]),
+            sign = part.sign, phase = 0, rate = part.rate,
+        }
+    end
+    ---@type StationTurretHardpoint[]
+    local hardpoints = {}
+    for i, p in ipairs(self.guns) do
+        hardpoints[i] = {
+            mountId = "station_gun_" .. i,
+            localPosition = Position(p[1] * scale, p[2] * scale, p[3] * scale),
+            surfaceNormal = Vec3f(0, 1, 0), mountSizeClass = "M", mountRole = "point_defense", seated = true,
+        }
+    end
+    return assemble(self), parts, self.core:getMesh(), hardpoints
+end
+
+return StationKit

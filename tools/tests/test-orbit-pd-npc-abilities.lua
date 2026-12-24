@@ -202,13 +202,16 @@ local function check(cond, label)
     end
 end
 
----@class (exact) MockHealth
+---@class (exact) MockHealth : HealthComponent
+---@field __index? MockHealth
 ---@field _hp number
 ---@field _max number
 ---@field getCurrentHealth fun(self: MockHealth): number
 ---@field getMaxHealth fun(self: MockHealth): number
 ---@field setCurrentHealth fun(self: MockHealth, v: number)
 ---@field isDestroyed fun(self: MockHealth): boolean
+local MockHealthMT = {}
+MockHealthMT.__index = MockHealthMT
 
 ---@class (exact) MockFlight
 ---@field chaffStrength? number
@@ -232,7 +235,8 @@ end
 ---@field sizeClass? string
 ---@field loadout? MockLoadout
 
----@class (exact) PdMockShip
+---@class (exact) PdMockShip : Entity
+---@field __index? PdMockShip
 ---@field id integer
 ---@field _health MockHealth
 ---@field _defense DefenseComponent
@@ -241,6 +245,8 @@ end
 ---@field isValid fun(): boolean
 ---@field setValid fun(self: PdMockShip, v: boolean)
 ---@field get fun(self: PdMockShip, key: string): MockHealth|DefenseComponent|MockFlight|{ getSizeClass: fun(): string }|{ getPos: fun(): Position }|MockLoadout|nil
+local PdMockShipMT = {}
+PdMockShipMT.__index = PdMockShipMT
 
 ---@param id integer
 ---@param opts? PdMockShipOpts
@@ -255,15 +261,14 @@ local function makeMockShip(id, opts)
     local defense = DefenseComponent(maxHp, maxShd, 10, 0)
     defense:setCurrentShield(curShd)
 
-    ---@type MockHealth
-    local health = {
+    local health = setmetatable({
         _hp = curHp,
         _max = maxHp,
         getCurrentHealth = function(self) return self._hp end,
         getMaxHealth = function(self) return self._max end,
         setCurrentHealth = function(self, v) self._hp = math.max(0, math.min(self._max, v)) end,
         isDestroyed = function(self) return self._hp <= 0 end,
-    }
+    }, MockHealthMT)
     ---@type MockFlight
     local flight = {}
     local targetable = {
@@ -290,7 +295,7 @@ local function makeMockShip(id, opts)
         Loadout = loadout,
     }
     local valid = true
-    return {
+    return setmetatable({
         id = id,
         _health = health,
         _defense = defense,
@@ -299,7 +304,7 @@ local function makeMockShip(id, opts)
         isValid = function() return valid end,
         setValid = function(_self, v) valid = v end,
         get = function(_self, key) return comps[key] end,
-    }
+    }, PdMockShipMT)
 end
 
 -- ============================================================================
@@ -341,7 +346,12 @@ do
     local attacker = makeMockShip(101, { pos = Position(0, 0, 0) })
     local defender = makeMockShip(102, { pos = Position(2.0, 0, 0) })
 
-    local defenderBattery = {
+    ---@class (exact) PdMockWeaponBattery : WeaponBattery
+    ---@field __index? PdMockWeaponBattery
+    local PdMockWeaponBatteryMT = {}
+    PdMockWeaponBatteryMT.__index = PdMockWeaponBatteryMT
+
+    local defBattery = setmetatable({
         ship = defender,
         isValid = function() return true end,
         turrets = {
@@ -349,18 +359,16 @@ do
         },
         lightEffects = {},
         removeProjectileRecord = function() end,
-    }
-    local attackerBattery = {
+    }, PdMockWeaponBatteryMT)
+    local attBattery = setmetatable({
         ship = attacker,
         isValid = function() return true end,
         turrets = {},
         lightEffects = {},
         removeProjectileRecord = function() end,
-    }
-    local defBattery = defenderBattery --[[@as WeaponBattery]]
-    local attBattery = attackerBattery --[[@as WeaponBattery]]
-    local attEnt = attacker --[[@as Entity]]
-    local defEnt = defender --[[@as Entity]]
+    }, PdMockWeaponBatteryMT)
+    local attEnt = attacker
+    local defEnt = defender
 
     ProjectileSystem:refreshPointDefense({ defBattery })
     ProjectileSystem.contactById = {
@@ -368,7 +376,7 @@ do
             entity = defEnt,
             position = defender._pos,
             radius = 0.1,
-            health = defender._health --[[@as HealthComponent]],
+            health = defender._health,
         },
     }
 
@@ -398,7 +406,7 @@ do
 
     check(intercepted == 1, "flak PD intercepts incoming guided torpedo in range")
     check(torpShot.slot == nil, "intercepted torpedo is released from ShotField")
-    check(#attackerBattery.lightEffects == 1, "intercepted torpedo spawns kinetic flak impact effect")
+    check(#attBattery.lightEffects == 1, "intercepted torpedo spawns kinetic flak impact effect")
     check(defender._defense:getCurrentShield() == shdBefore and defender._health:getCurrentHealth() == hpBefore,
         "intercepted torpedo deals zero shield and hull damage")
 
@@ -478,16 +486,18 @@ do
     local playerLogs = {}
     ---@type string[]
     local hudNotifies = {}
-    ---@class (exact) PdMockAbilityGame
+    ---@class (exact) PdMockAbilityGame : Meridian
+    ---@field __index? PdMockAbilityGame
     ---@field playerShip PdMockShip
     ---@field target? PdMockShip
     ---@field simTime number
     ---@field npcs { byEntity: table<PdMockShip, { label: string }> }
     ---@field logMessage fun(self: PdMockAbilityGame, msg: string)
     ---@field notify fun(self: PdMockAbilityGame, msg: string)
+    local PdMockAbilityGameMT = {}
+    PdMockAbilityGameMT.__index = PdMockAbilityGameMT
 
-    ---@type PdMockAbilityGame
-    local mockGame = {
+    local gameArg = setmetatable({
         playerShip = playerShip,
         target = nearNpc,
         simTime = 10.0,
@@ -503,11 +513,10 @@ do
         ---@param _self PdMockAbilityGame
         ---@param msg string
         notify = function(_self, msg) hudNotifies[#hudNotifies + 1] = msg end,
-    }
-    local gameArg = mockGame --[[@as Meridian]]
-    local playerEnt = playerShip --[[@as Entity]]
-    local nearEnt = nearNpc --[[@as Entity]]
-    local farEnt = farNpc --[[@as Entity]]
+    }, PdMockAbilityGameMT)
+    local playerEnt = playerShip
+    local nearEnt = nearNpc
+    local farEnt = farNpc
 
     local okP = AbilitySystem:trigger(playerEnt, "chaff", gameArg)
     check(okP and #playerLogs == 1, "player ability activation writes to player ship log")
@@ -556,25 +565,31 @@ do
     ---@field getUniform fun(): number
     ---@field getUniformRange fun(self: PdMockAttackRng, a: number): number
 
-    ---@class (exact) PdMockAttackCtx
-    ---@field game PdMockAbilityGame
-    ---@field rng PdMockAttackRng
-    ---@field positionOf fun(self: PdMockAttackCtx, ent: PdMockShip): Position
-    ---@field isAlive fun(self: PdMockAttackCtx, ent: PdMockShip): boolean
-    ---@field canSee fun(): boolean
+    ---@class (exact) PdMockAttackGame : Meridian
+    ---@field __index? PdMockAttackGame
+    local PdMockAttackGameMT = {}
+    PdMockAttackGameMT.__index = PdMockAttackGameMT
 
-    ---@type PdMockAbilityGame
-    local mockGame = {
+    ---@class (exact) PdMockAttackCtx : NpcSystem
+    ---@field __index? PdMockAttackCtx
+    local PdMockAttackCtxMT = {}
+    PdMockAttackCtxMT.__index = PdMockAttackCtxMT
+
+    ---@class (exact) PdMockNpcRecord : NpcRecord
+    ---@field __index? PdMockNpcRecord
+    local PdMockNpcRecordMT = {}
+    PdMockNpcRecordMT.__index = PdMockNpcRecordMT
+
+    local mockGame = setmetatable({
         playerShip = makeMockShip(999, { pos = Position(100, 0, 0) }),
         simTime = 50.0,
         npcs = { byEntity = { [npcShip] = { label = "Clan Hydra" } } },
-        ---@param _self PdMockAbilityGame
+        ---@param _self PdMockAttackGame
         ---@param msg string
         logMessage = function(_self, msg) playerLogs[#playerLogs + 1] = msg end,
         notify = function() end,
-    }
-    ---@type PdMockAttackCtx
-    local mockCtx = {
+    }, PdMockAttackGameMT)
+    local mockCtx = setmetatable({
         game = mockGame,
         rng = {
             getUniform = function() return 0.5 end,
@@ -592,16 +607,16 @@ do
         ---@return boolean
         isAlive = function(_self, ent) return not ent._health:isDestroyed() end,
         canSee = function() return true end,
-    }
-    local npcRecord = {
+    }, PdMockAttackCtxMT)
+    local npcRecord = setmetatable({
         entity = npcShip,
         label = "Clan Hydra",
         pilot = { setGoal = function() end },
-    }
+    }, PdMockNpcRecordMT)
 
-    local action = Attack(enemyShip --[[@as Entity]])
-    action:onStart(npcRecord --[[@as NpcRecord]], mockCtx --[[@as NpcSystem]])
-    action:onUpdate(npcRecord --[[@as NpcRecord]], mockCtx --[[@as NpcSystem]], 0.1)
+    local action = Attack(enemyShip)
+    action:onStart(npcRecord, mockCtx)
+    action:onUpdate(npcRecord, mockCtx, 0.1)
 
     check(npcShip._flight.chaffStrength ~= nil, "heavy NPC triggers chaff when shields are under pressure")
     check(npcShip._defense:getCurrentShield() > 3000, "heavy NPC triggers shieldBoost when shields < 45%")
@@ -610,7 +625,7 @@ do
     check(#playerLogs == 0, "heavy NPC combat abilities never pollute player ship log")
 
     -- Clean expiry via AbilitySystem:clearShip
-    AbilitySystem:clearShip(npcShip --[[@as Entity]])
+    AbilitySystem:clearShip(npcShip)
     check(npcShip._flight.chaffStrength == nil
         and npcShip._flight.damageBarrierMult == nil
         and npcShip._flight.weaponOverclockDmg == nil,

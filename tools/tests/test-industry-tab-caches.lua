@@ -345,11 +345,16 @@ end
 ------------------------------------------------------------------------------
 -- 4. PlayerFactories:offered & PlayerStations:recipes caching
 ------------------------------------------------------------------------------
+---@class (exact) IndustryMockStation : VirtualStation, Entity
+---@field __index? IndustryMockStation
+local IndustryMockStationMT = {}
+IndustryMockStationMT.__index = IndustryMockStationMT
+
 local stationKey = "1:1"
 local stationStock = StockComponent()
 local stationProd = ProductionComponent()
 local stationBook = OrderBookComponent()
-local station = {
+local station = setmetatable({
     id = 1,
     name = "Test Hub",
     isTradeHub = true,
@@ -367,8 +372,8 @@ local station = {
         if inst == stationStock then return stationStock end
         return inst
     end,
-}
-StationTradeSystem:stock(station --[[@as StationEntity]], HeadlessEnv.createRNG(7) --[[@as RNG]], {})
+}, IndustryMockStationMT)
+StationTradeSystem:stock(station, assert(RNG.Create(7)), {})
 
 do
     PlayerFactories:reset()
@@ -381,16 +386,16 @@ do
         return origGetAll(self)
     end)
 
-    local off1 = PlayerFactories:offered(station --[[@as Entity]], stationKey)
+    local off1 = PlayerFactories:offered(station, stationKey)
     local callsAfterFirst = getAllCalls
-    local off2 = PlayerFactories:offered(station --[[@as Entity]], stationKey)
+    local off2 = PlayerFactories:offered(station, stationKey)
     check(off1 == off2, "PlayerFactories:offered returns cached table reference for NPC station")
     check(getAllCalls == callsAfterFirst, "PlayerFactories:offered performs 0 Productions:getAll calls on cache hit")
 
     -- Side effect: record.rentableLines is still updated when archetype changes
     station.stationArchetype = "trade_hub"
-    local expectedLines = PlayerFactories:totalLines(stationKey, station --[[@as Entity]])
-    PlayerFactories:offered(station --[[@as Entity]], stationKey)
+    local expectedLines = PlayerFactories:totalLines(stationKey, station)
+    PlayerFactories:offered(station, stationKey)
     check(PlayerFactories:at(stationKey).rentableLines == expectedLines,
         "PlayerFactories:offered preserves record.rentableLines update side effect")
     station.stationArchetype = "industrial_hub"
@@ -427,22 +432,22 @@ do
         return origPreview(self, st, k, id, units)
     end)
 
-    local ores1 = PlayerFactories:reprocessableOres(station --[[@as Entity]], stationKey)
+    local ores1 = PlayerFactories:reprocessableOres(station, stationKey)
     check(previewCalls == 1, "First reprocessableOres call builds preview once")
-    local ores2 = PlayerFactories:reprocessableOres(station --[[@as Entity]], stationKey)
+    local ores2 = PlayerFactories:reprocessableOres(station, stationKey)
     check(ores1 == ores2 and previewCalls == 1, "Second steady-state reprocessableOres call reuses cache with 0 preview builds")
     check(PlayerFactories:reprocessableOreCount(stationKey) == #ores1,
         "reprocessableOreCount matches #reprocessableOres")
 
     -- Mutating hangar invalidates cache
     hangar:add(sampleOre.id, 50)
-    local ores3 = PlayerFactories:reprocessableOres(station --[[@as Entity]], stationKey)
+    local ores3 = PlayerFactories:reprocessableOres(station, stationKey)
     check(ores3 ~= ores1 and previewCalls == 2 and ores3[1].total == 150,
         "reprocessableOres invalidates on hangar StockComponent mutation")
 
     -- Mutating ship hold invalidates cache
     PlayerCargo:get():add(sampleOre.id, 25)
-    local ores4 = PlayerFactories:reprocessableOres(station --[[@as Entity]], stationKey)
+    local ores4 = PlayerFactories:reprocessableOres(station, stationKey)
     check(ores4 ~= ores3 and previewCalls == 3 and ores4[1].total == 175,
         "reprocessableOres invalidates on ship hold StockComponent mutation")
 
@@ -503,14 +508,14 @@ do
     end)
 
     -- Frame 1: builds caches
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 1, "Frame 1 sorts recipe rows once")
     check(previewCalls == 0, "Manufacture mode performs 0 reprocessPreview builds even on frame 1")
 
     -- Steady-state frames: 0 scans, 0 sorts, 0 previews
     local getAllBefore = getAllCalls
     for _ = 1, 10 do
-        industryTab(station --[[@as Entity]], 1800, 960)
+        industryTab(station, 1800, 960)
     end
     check(sortCalls == 1, "Steady-state frames perform 0 StationFrame.sortRows calls")
     check(getAllCalls == getAllBefore, "Steady-state frames perform 0 Productions:getAll scans")
@@ -519,47 +524,47 @@ do
     -- Invalidation 1: Buying a license
     local okLic = PlayerBlueprints:buyLicense(unownedRecipe)
     check(okLic == true, "License purchase succeeded")
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 2, "Buying a license invalidates recipeViewCache on next frame")
 
     -- Invalidation 2: Hangar stock mutation (e.g. Buy Missing / job output)
     hangar:add(sampleFactoryRecipe.inputs[1].item.id, 10)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 3, "Hangar StockComponent mutation invalidates recipeViewCache on next frame")
 
     -- Invalidation 3: Ship hold mutation
     PlayerCargo:get():add(sampleFactoryRecipe.inputs[1].item.id, 5)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 4, "Ship hold StockComponent mutation invalidates recipeViewCache on next frame")
 
     -- Invalidation 4: Background job completion (recordCompletion)
     PlayerBlueprints:recordCompletion(unownedRecipe.id)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 5, "PlayerBlueprints:recordCompletion invalidates recipeViewCache on next frame")
 
     -- Invalidation 5: ShoppingList edit
     ShoppingList:setQty(sampleFactoryRecipe.id, 4)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 6, "ShoppingList mutation invalidates recipeViewCache on next frame")
 
     -- Invalidation 6: Filter & search query changes
     Shared.state.industry.filter = "parts"
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 7, "Filter change invalidates recipeViewCache")
     Shared.state.industry.filter = "all"
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 8, "Restoring filter invalidates recipeViewCache")
 
     searchQuery = "steel"
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 9, "Search query change invalidates recipeViewCache")
     searchQuery = ""
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 10, "Clearing search query invalidates recipeViewCache")
 
     -- Invalidation 7: Station stock change when sort.key == "profit"
     stationStock:add(sampleFactoryRecipe.inputs[1].item.id, 25)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 11, "Station stock mutation invalidates recipeViewCache when sort.key == 'profit'")
 
     -- Invalidation 8: Active market event change when sort.key == "profit"
@@ -574,31 +579,31 @@ do
         title = "Test Fire",
         text = "Test",
     }
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 12, "Active market event invalidates recipeViewCache when sort.key == 'profit'")
     MarketEvents.events = {}
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 13, "Ending market event invalidates recipeViewCache when sort.key == 'profit'")
 
     -- Invalidation 9: Industrialist profession rank-up
     ProfessionTracks:addXp("industrialist", 500)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 14, "Industrialist discountMultiplier change invalidates recipeViewCache")
 
     -- Non-profit sort ignores station stock changes
     sort.key = "name"
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 15, "Changing sort key to 'name' invalidates recipeViewCache")
     stationStock:add(sampleFactoryRecipe.inputs[1].item.id, 25)
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(sortCalls == 15, "Station stock mutation does NOT rebuild cache when sort.key ~= 'profit'")
 
     -- Reprocess mode caches previews on steady-state frames
     Shared.state.industry.mode = "reprocess"
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
     check(previewCalls == 1, "Reprocess mode builds previews on first frame")
     for _ = 1, 5 do
-        industryTab(station --[[@as Entity]], 1800, 960)
+        industryTab(station, 1800, 960)
     end
     check(previewCalls == 1, "Reprocess mode performs 0 preview builds on steady-state frames")
 

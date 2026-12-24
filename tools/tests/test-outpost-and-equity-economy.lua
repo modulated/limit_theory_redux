@@ -54,10 +54,20 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) OutpostMockAnchor : OutpostAnchor
+---@field __index? OutpostMockAnchor
+local OutpostMockAnchorMT = {}
+OutpostMockAnchorMT.__index = OutpostMockAnchorMT
+
+---@class (exact) OutpostMockGame : Meridian
+---@field __index? OutpostMockGame
+local OutpostMockGameMT = {}
+OutpostMockGameMT.__index = OutpostMockGameMT
+
 ---@param idx integer
 ---@return OutpostAnchor
 local function makeAnchor(idx)
-    return ({ id = "o:1:" .. tostring(idx), kind = "orbit", position = { x = idx * 100, y = 0, z = 0 } }) --[[@as OutpostAnchor]]
+    return setmetatable({ id = "o:1:" .. tostring(idx), kind = "orbit", position = { x = idx * 100, y = 0, z = 0 } }, OutpostMockAnchorMT)
 end
 
 ---@param name string
@@ -86,7 +96,7 @@ local function makeLiveStation(name, seed)
             if #oreIds >= 3 then break end
         end
     end
-    local prod = st:get(Economy.Production) --[[@as ProductionComponent]]
+    local prod = assert(st:get(Economy.Production))
     local added = 0
     for _, recipe in ipairs(Productions:getAll()) do
         if #recipe.inputs > 0 and #recipe.outputs > 0 then
@@ -268,12 +278,12 @@ do
     setupPolity()
 
     local st1 = makeLiveStation("Alpha Hub", 101)
-    local game = ({
+    local game = setmetatable({
         currentSystemId = 1,
         npcs = { places = { docks = { { key = "1:1", label = "Alpha Hub", entity = st1, faction = "test_polity" } } } },
-    }) --[[@as Meridian]]
+    }, OutpostMockGameMT)
 
-    local stock = st1:get(Economy.Stock) --[[@as StockComponent]]
+    local stock = assert(st1:get(Economy.Stock))
     local listing = StationTradeSystem:listing(st1)
     local row = assert(listing[1], "station has at least one traded item")
     local target = StationTradeSystem:targetStock(st1, row.item.id) or 10
@@ -336,7 +346,7 @@ do
 
     local st1 = makeLiveStation("Cap Hub 1", 301)
     local st2 = makeLiveStation("Cap Hub 2", 302)
-    local game = ({
+    local game = setmetatable({
         currentSystemId = 1,
         npcs = {
             places = {
@@ -346,7 +356,7 @@ do
                 },
             },
         },
-    }) --[[@as Meridian]]
+    }, OutpostMockGameMT)
 
     -- Buy majority in station 1 and set high synthetic values on 2 stakes to trigger global cap
     local ok1 = StationEquity:buy(game, "1:1", "Cap Hub 1", 60)
