@@ -58,6 +58,13 @@ function LoadoutComponent:markDirty()
     self.revision = (self.revision or 0) + 1
 end
 
+--- Set the hull's active or passive trait and mark the loadout dirty.
+---@param trait FittingDefinition|nil
+function LoadoutComponent:setTrait(trait)
+    self.trait = trait
+    self:markDirty()
+end
+
 ---@param count integer how many module slots the hull has
 function LoadoutComponent:setModuleSlots(count)
     self.moduleSlots = math.max(0, math.floor(count or 0))

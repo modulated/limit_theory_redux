@@ -113,7 +113,7 @@ function Meridian:setShipRole(role)
     local loadout = self.playerShip and self.playerShip:isValid() and self.playerShip:get(ConstructComponents.Loadout)
     if not ship or not loadout then return end
     ship.role = role
-    loadout.trait = PlayerFleet.traitOf(ship)
+    loadout:setTrait(PlayerFleet.traitOf(ship))
     require("Modules.Constructs.Systems.ShipFittingSystem"):apply(self.playerShip)
 end
 
