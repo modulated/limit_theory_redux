@@ -44,6 +44,7 @@ local function orderSummary(unit, g)
         return "Staffing home station (+1 hand)"
     else
         if unit.order == O.Escort then return "Escorting your ship" end
+        if unit.at then return "Waiting where it was left" end
         if unit.order == O.Patrol then return "Patrolling system" end
         return "Guarding " .. g:baseName(unit.homeKey)
     end
@@ -373,7 +374,7 @@ local function drawCrew(_station, W, H)
             local subLine = string.format("%s  ·  %s", orderSummary(unit, g), homeLabel)
             local statTop = status.here
                 and string.format("H %d%%  S %d%%  ·  %s", hullPct, shdPct, liveTag)
-                or "In another system"
+                or (unit.at and "Left in " .. g:systemName(unit.systemId) or "In another system")
             local unitNet = math.floor(PlayerForces.unitNetPerHour(unit, simNow) + 0.5)
             ---@type string, Color
             local statBot, statBotCol

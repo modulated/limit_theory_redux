@@ -48,6 +48,7 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 local StarHazard = require("Modules.Exploration.Managers.StarHazard")
 local SignalTracker = require("Modules.Sensors.SignalTracker")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
+local Items = require("Shared.Registries.Items")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
@@ -355,6 +356,14 @@ do
     local game = makeExploreGame(playerShip, 755)
     game.simTime = 10.0
 
+    -- A Survey Probe stays in the hold until there is a signal for it
+    local probe = assert(Items:getByName("Aether Survey Probe")).id
+    local hold = assert(PlayerCargo:get())
+    hold:add(probe, 1)
+    check(SignalTracker:pulse(game) and hold:count(probe) == 1,
+        "a pulse with nothing to narrow keeps the Survey Probe")
+    SignalTracker:reset()
+
     local mockSubject = setmetatable({ discovered = false }, ExploreMockSalvageSiteMT)
     local _, track = SignalTracker:observe({
         key = "salvage:1:1",
@@ -380,6 +389,8 @@ do
     local pulsed = SignalTracker:pulse(game)
     check(pulsed == true, "SignalTracker:pulse fires when ready")
     check(track.sigma < 20.0, string.format("sensor pulse narrows track sigma (%.2f < 20.0)", track.sigma))
+
+    check(hold:count(probe) == 0, "a pulse that narrows a signal uses the Survey Probe")
 
     -- Second immediate pulse is gated by cooldown
     check(not SignalTracker:pulse(game), "sensor pulse is gated by cooldown")

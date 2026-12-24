@@ -163,19 +163,6 @@ Config.gen = {
         healthMax  = 100,
         rating     = 1,
     },
-    compDroneStats                   = {
-        name         = "Drone Rack",
-        healthCurr   = 100,
-        healthMax    = 100,
-        rateOfFire   = 10,
-        droneType    = 1, -- 1 = mining (1 beam turret), 2 = combat (1 pulse turret)
-        dronesCurr   = 2,
-        dronesActive = 0,
-        dronesMax    = 2,
-        droneRange   = 8000,
-        droneSpeed   = 40,
-        reloadTime   = 5,
-    },
     compHullStats                    = {
         name       = "Hull Structure",
         healthCurr = 100,

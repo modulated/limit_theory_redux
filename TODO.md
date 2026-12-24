@@ -81,6 +81,19 @@ In order: each step builds on the one before.
          activity detected." (`scanner_activity`, recorded, not played yet) and puts a bearing on
          the HUD, so the player has time to run, hide or set up. Use it for border-war invasion
          fleets too, once they come for the player.
+8. **Drones.** A ship's drone modules, one pull request per step:
+   - [ ] **Drone control.** How many drones a ship flies at once goes by its size: small 2,
+         medium 4, large 6, capital 10, over all its drone modules.
+   - [ ] **Fighting.** Grotesques (sit still by the ship and shoot down missiles and drones), a
+         Choir (copies of the ship's signal that draw fire), and Menders in place of the instant
+         repair of the Repair Transfer Drone Bay.
+   - [ ] **Harvesting.** Pickers (rock), Gleaners (gas, radiation and remnant) and Gravediggers
+         (wrecks), with larger racks for the large harvesting ships.
+   - [ ] **Lanterns.** Identify a signal from afar, or watch a gate and tell who comes through.
+   - [ ] **Pallbearers.** Haul between the player's own stations in a system, without wages.
+   - [ ] **Lost drones.** One left behind waits, marked on the map. Left too long, or near a
+         rift, it turns, and hunts the player's ships under its old name. It leaves Husk Chitin,
+         and sometimes a Familiar Core.
 
 ## 2. Performance
 

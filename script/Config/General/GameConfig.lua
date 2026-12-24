@@ -11,8 +11,6 @@ local missionsData = BalanceData.missions()
 Config.game = {
     autoTarget             = false,
 
-    droneType              = 1, -- 1 = mining drone, 2 = combat drone
-    droneSpeed             = 50,
 
     weaponGroup            = 1,
 
@@ -2275,6 +2273,7 @@ Config.game = {
         maxPerBase        = 6,     -- ships/crew one station or outpost can be home to
         maxPerOutpost     = 6,     -- legacy alias for maxPerBase
         guardRadius       = Units.km(55),   -- how far around its base a guard flies
+        mend              = 0.01,  -- of its hull a warship out of the fight gets back each second near its base
         wageInterval      = 60,    -- seconds of game time between paydays
         -- Off-screen, each work cycle of a miner, harvester or trader may be
         -- ambushed by pirates, by its work system's danger: the crew and its
