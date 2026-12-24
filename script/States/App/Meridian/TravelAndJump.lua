@@ -53,7 +53,7 @@ function Meridian:ensureGalaxy()
         UniverseScaleConfig.universe, GameRules:galaxyConfig())
     self:assignRulesets()
     for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
-        Log.Info("Galaxy: %s", line)
+        Log.Debug("Galaxy: %s", line)
     end
     -- The first system has its name now
     self:nameCelestials()
@@ -172,7 +172,7 @@ function Meridian:assignHostility()
     Polities:generate(self.galaxy, assert(self.seed, "the galaxy is taken on after the game's seed is set") + 11,
         start and start.homeLevel or nil, self.currentSystemId or 1)
     for _, polity in ipairs(Polities.list) do
-        Log.Info("Galaxy: %s (%s), %d systems", polity.name, polity.kind, Polities:heldBy(polity.id))
+        Log.Debug("Galaxy: %s (%s), %d systems", polity.name, polity.kind, Polities:heldBy(polity.id))
     end
 end
 

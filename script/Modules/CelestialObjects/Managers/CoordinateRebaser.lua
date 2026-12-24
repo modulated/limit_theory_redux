@@ -24,7 +24,7 @@ function CoordinateRebaser:rebaseStarSystem(universeEntity)
         origin = transform:getPos()
 
             self:_rebaseEntity(child, origin)
-            Log.Info("Rebased star system from (%.0f, %.0f, %.0f) to local origin",
+            Log.Debug("Rebased star system from (%.0f, %.0f, %.0f) to local origin",
                 origin.x, origin.y, origin.z)
             break
         end

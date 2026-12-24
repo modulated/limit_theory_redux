@@ -148,7 +148,6 @@ function Registry:clear()
     self.components = {}
     SetLengthMetamethod(self.components)
 
-    Log.Info("Initialized Registry")
 end
 
 ---@return Entity A new unique entity

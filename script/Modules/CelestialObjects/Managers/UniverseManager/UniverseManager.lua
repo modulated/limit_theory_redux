@@ -728,7 +728,7 @@ function UniverseManager:_generateAsteroidBelt(rng, cfg, context)
     local beltPos = Position(parentPos.x + beltOffset, parentPos.y, parentPos.z)
     belt:get(PhysicsComponents.Transform):setPos(beltPos)
     belt:add(SpatialComponents.Orbit(beltOffset))
-    Log.Info("Asteroid belt: orbitAU=%.2f, offset=%.0f, pos=(%.0f, %.0f, %.0f)",
+    Log.Debug("Asteroid belt: orbitAU=%.2f, offset=%.0f, pos=(%.0f, %.0f, %.0f)",
         beltOrbitRadius, beltOffset, beltPos.x, beltPos.y, beltPos.z)
     belt:add(CoreComponents.Type(beltType))
     belt:add(CelestialComponents.Composition(composition))

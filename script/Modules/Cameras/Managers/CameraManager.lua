@@ -142,8 +142,6 @@ function CameraManager:registerCamera(name, entity)
     end
 
     self.cameras[name] = entity
-    Log.Info("CameraManager: Registered camera '" .. name .. "'")
-
     return true
 end
 
@@ -164,7 +162,6 @@ function CameraManager:unregisterCamera(name)
     end
 
     self.cameras[name] = nil
-    Log.Info("CameraManager: Unregistered camera '" .. name .. "'")
     return true
 end
 
@@ -229,7 +226,6 @@ function CameraManager:setActiveCamera(name)
         controller:enable()
     end
 
-    Log.Info("CameraManager: Activated camera '" .. name .. "'")
     return true
 end
 

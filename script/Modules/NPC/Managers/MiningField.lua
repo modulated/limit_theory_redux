@@ -279,7 +279,7 @@ function MiningField:build(belts, seed, systemId, now)
             fallbackFields, #belts)
     end
     self:unstow(belts, systemId, now)
-    Log.Info("Mining: %d mineable rocks", #self.rocks)
+    Log.Debug("Mining: %d mineable rocks", #self.rocks)
 
     -- A rock the miners have been stripping should say what is left of it,
     -- wherever it is asked (the entity AsteroidFieldSystem spawns for it, a

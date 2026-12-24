@@ -98,7 +98,7 @@ function AutoPilotSystem:disengage(shipEntity, opts)
     if not ap then return end
 
     if ap:isActive() then
-        Log.Info("AutoPilot: disengaged")
+        Log.Debug("AutoPilot: disengaged")
     end
     ap:clearFlightState()
     ap:setMode("idle", "disengage")
@@ -805,7 +805,7 @@ function AutoPilotSystem:update(dt, shipEntity)
     if not isOrbit and dist < safeRange then
         local maxArrivalSpeed = (cfg.maxSpeedGame or 1.0) * 2.5
         if (not driving and speed <= maxArrivalSpeed) or dist < safeRange * 0.45 then
-            Log.Info("AutoPilot: arrived at destination (dist=%.0f, safe=%.0f)", dist, safeRange)
+            Log.Debug("AutoPilot: arrived at destination (dist=%.0f, safe=%.0f)", dist, safeRange)
             self:disengage(shipEntity)
             self.arrived = shipEntity
             return

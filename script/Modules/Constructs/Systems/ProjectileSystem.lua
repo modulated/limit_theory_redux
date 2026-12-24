@@ -119,7 +119,6 @@ end
 ---@field _pdInterceptY number[]
 ---@field _pdInterceptZ number[]
 ---@field PD_CONFIG { rangeGU: number, cooldown: number, interceptChance: number }
----@field impactDiagCount integer|nil
 ---@field impactSerial integer|nil
 ---@overload fun(): ProjectileSystem
 local ProjectileSystem = Class("ProjectileSystem", function(self)
@@ -1120,10 +1119,6 @@ local function strikeContact(self, field, at, record, entity)
             mountId = record.mountId,
             position = hitPosition,
         }
-        if impactHealth:isDestroyed() then
-            Log.Info("WeaponSystem projectile destroyed target entity "
-                .. tostring(entity.id))
-        end
         return true, impactHealth:isDestroyed()
     end
 
@@ -1532,15 +1527,6 @@ end
 ---@param target Entity|nil what was hit (its shield ripples when `shieldUp`)
 function ProjectileSystem:spawnImpactEffect(state, visual, position, shieldUp, target)
     local impact = visual and visual.impact
-    self.impactDiagCount = (self.impactDiagCount or 0) + 1
-    if self.impactDiagCount <= 5 then
-        Log.Info(string.format(
-            "impact diag %d: visual=%s impact=%s shieldUp=%s",
-            self.impactDiagCount,
-            tostring(visual ~= nil),
-            tostring(impact ~= nil),
-            tostring(shieldUp)))
-    end
     if not impact then
         return
     end

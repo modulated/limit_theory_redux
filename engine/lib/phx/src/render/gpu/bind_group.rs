@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use crossbeam::channel::Sender;
-use tracing::info;
+use tracing::debug;
 
 use super::{BufferId, Release, SamplerId, ShaderLayout, TexView};
 use crate::render::{Renderer, ResourceId, Shader};
@@ -194,7 +194,9 @@ impl TexturePins {
         let mut wait = Vec::new();
         for id in dropped {
             if self.counts.contains_key(&id) {
-                info!("texture {id:?} dropped while a bind group samples it: destruction deferred");
+                debug!(
+                    "texture {id:?} dropped while a bind group samples it: destruction deferred"
+                );
                 wait.push(id);
             } else {
                 now.push(id);

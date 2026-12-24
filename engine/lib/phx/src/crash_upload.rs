@@ -74,7 +74,7 @@ pub fn upload_at_launch() {
         prune(&folder, KEPT_PER_FOLDER);
     }
     let Some((url, key)) = endpoint() else {
-        info!("Crash upload: no relay configured, nothing sent");
+        debug!("Crash upload: no relay configured, nothing sent");
         return;
     };
     let Some(pref_dir) = pref_dir() else {
@@ -88,7 +88,7 @@ pub fn upload_at_launch() {
     }
     let pending = pending_reports(&dir);
     if pending.is_empty() {
-        info!("Crash upload: no reports waiting");
+        debug!("Crash upload: no reports waiting");
         return;
     }
     // The install id: a random name for this install that lets the relay

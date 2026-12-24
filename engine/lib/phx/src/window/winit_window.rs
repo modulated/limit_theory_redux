@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, warn};
 use winit::dpi::{LogicalSize, PhysicalPosition};
 use winit::monitor::MonitorHandle;
 
@@ -16,7 +16,7 @@ pub struct WinitWindow {
 
 impl WinitWindow {
     pub fn new(event_loop: &winit::event_loop::ActiveEventLoop, window: &Window) -> Self {
-        info!("Create new window: {}", window.title);
+        debug!("Create new window: {}", window.title);
 
         let mut window_attributes = winit::window::Window::default_attributes();
 

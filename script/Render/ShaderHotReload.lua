@@ -50,7 +50,6 @@ function ShaderHotReload:init()
     end
 
     initialized = true
-    Log.Info("ShaderHotReload: Initialized successfully")
 
     self:registerExistingShaders()
 
@@ -72,7 +71,7 @@ function ShaderHotReload:registerExistingShaders()
     end
 
     if count > 0 then
-        Log.Info("ShaderHotReload: Registered %d pre-loaded shader(s)", count)
+        Log.Debug("ShaderHotReload: Registered %d pre-loaded shader(s)", count)
     end
 end
 
@@ -82,7 +81,6 @@ function ShaderHotReload:shutdown()
         ShaderWatcher.Shutdown()
         initialized = false
         materialsByShader = {}
-        Log.Info("ShaderHotReload: Shutdown")
     end
 end
 

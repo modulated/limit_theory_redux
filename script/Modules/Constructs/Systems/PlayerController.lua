@@ -231,7 +231,7 @@ function PlayerController:setMode(mode)
     if renderCmp then renderCmp:setVisible(mode ~= Enums.CameraMode.FirstPerson and not self.dead) end
 
     if mode ~= prevMode then
-        Log.Info("Camera mode: %s", Enums.CameraModeNames[mode])
+        Log.Debug("Camera mode: %s", Enums.CameraModeNames[mode])
     end
 end
 

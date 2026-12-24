@@ -285,12 +285,6 @@ function AIWeaponSystem:update(state, dt)
         return
     end
 
-    if state.weaponTargetEntity ~= currentRecord.entity then
-        Log.Info(string.format(
-            "WeaponSystem AI target: entity %s (sizeClass %s)",
-            tostring(currentRecord.entity and currentRecord.entity.id or "?"),
-            tostring(currentRecord.sizeClass)))
-    end
     if targeting then
         targeting:setTarget(currentRecord.entity)
     end

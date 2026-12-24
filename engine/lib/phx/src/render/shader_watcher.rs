@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
-use tracing::{debug, error, info, warn};
+use tracing::{debug, error, warn};
 
 use crate::render::Renderer;
 use crate::system::{Resource, ResourceType};
@@ -73,7 +73,7 @@ impl ShaderWatcherInner {
     fn watch_shader_directories(&mut self) -> Result<(), notify::Error> {
         for folder in Resource::get_folders(ResourceType::Shader) {
             if folder.exists() && !self.watched_dirs.contains(&folder) {
-                info!("ShaderWatcher: Watching directory {:?}", folder);
+                debug!("ShaderWatcher: Watching directory {:?}", folder);
                 self.watcher.watch(&folder, RecursiveMode::Recursive)?;
                 self.watched_dirs.insert(folder);
             }
@@ -188,7 +188,7 @@ impl ShaderWatcher {
                     return false;
                 }
                 r.data.shader_watcher = Some(watcher);
-                info!("ShaderWatcher initialized successfully");
+                debug!("ShaderWatcher initialized successfully");
                 true
             }
             Err(e) => {
@@ -202,7 +202,7 @@ impl ShaderWatcher {
     #[bind(meta = false)]
     pub fn shutdown(r: &mut Renderer) {
         if r.data.shader_watcher.take().is_some() {
-            info!("ShaderWatcher shutdown");
+            debug!("ShaderWatcher shutdown");
         }
     }
 

@@ -95,7 +95,7 @@ function Looks.apply(name)
         config[key] = value
     end)
     if name ~= current then
-        Log.Info("Looks: %s", name)
+        Log.Debug("Looks: %s", name)
     end
     current = name
 end
