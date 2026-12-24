@@ -4345,4 +4345,36 @@ outputs = [
     { item = "Industrial Waste", count = 90 },
 ]
 
-# The next free recipe id: 278
+[[recipe]]
+id = 278
+name = "Leviathan Harpoon"
+class = "Factory"
+duration = 1900
+inputs = [
+    { item = "Energy Cell", count = 14 },
+    { item = "Carbon-Titanium Alloy", count = 6 },
+    { item = "Gravewrought Steel", count = 10 },
+    { item = "Superconductor Coil", count = 4 },
+]
+outputs = [
+    { item = "Leviathan Harpoon", count = 1 },
+    { item = "Industrial Waste", count = 60 },
+]
+
+[[recipe]]
+id = 279
+name = "Kept Distance"
+class = "Factory"
+duration = 7200
+inputs = [
+    { item = "Attendant's Shard", count = 1 },
+    { item = "Quantum Core Lattice", count = 6 },
+    { item = "Runed Lattice", count = 4 },
+    { item = "Carbon-Titanium Alloy", count = 20 },
+]
+outputs = [
+    { item = "Kept Distance", count = 1 },
+    { item = "Industrial Waste", count = 90 },
+]
+
+# The next free recipe id: 280

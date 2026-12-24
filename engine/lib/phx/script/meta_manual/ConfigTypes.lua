@@ -707,6 +707,9 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameEncounters
 ---@field ironWatch { from: integer, chance: number, distance: number[], guns: integer, ring: number, ships: integer, round: number, near: number, patience: integer, chase: number }
 ---@field drownedFleet { from: integer, every: number[], retry: number, distance: number[], ships: integer, perLevel: number, reach: number, breaks: number, close: number, mend: number, mended: number, stay: number, idle: number }
+---@field drifter { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, drain: number, holds: integer, throw: number, line: number, drag: number, spares: number }
+---@field unmaker { from: integer, every: number[], retry: number, distance: number[], stay: number, reach: number, builds: number, clears: number, shields: number, power: number, hull: number, bites: number }
+---@field attendant { from: integer, every: number[], retry: number, rift: string, near: number, stands: number, reach: number, closes: integer, falters: number, strikes: number, strike: number }
 
 ---@class (exact) ConfigGameStationSieges
 ---@field hull table<string, number> by archetype

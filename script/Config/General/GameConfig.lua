@@ -388,6 +388,25 @@ Config.game = {
         drownedFleet = { from = 3, every = { 5400, 12000 }, retry = 240, distance = { Units.km(350), Units.km(700) },
                          ships = 3, perLevel = 0.5, reach = Units.km(900), breaks = 0.35, close = Units.km(30),
                          mend = 0.03, mended = 0.9, stay = 900, idle = 120 },
+        -- Within `reach` shields lose `drain` of themselves a second. It takes
+        -- `holds` harpoons at once, from ships within `throw`; a line parts
+        -- at `line`. It drags `drag` a second out of the hulls that hold it,
+        -- down to `spares`.
+        drifter  = { from = 2, every = { 6000, 13000 }, retry = 240, distance = { Units.km(400), Units.km(800) }, stay = 1500,
+                     reach = Units.km(150), drain = 0.08, holds = 3, throw = Units.km(80), line = Units.km(120),
+                     drag = 0.005, spares = 0.15 },
+        -- Its grip on a ship within `reach` is whole after `builds` seconds
+        -- and gone `clears` after leaving. A whole grip takes these shares a
+        -- second; the hull only from a grip of `bites`, once the shield is
+        -- down.
+        unmaker  = { from = 4, every = { 4200, 9000 }, retry = 240, distance = { Units.km(400), Units.km(700) }, stay = 1800,
+                     reach = Units.km(150), builds = 50, clears = 30, shields = 0.15, power = 0.25, hull = 0.02, bites = 0.6 },
+        -- To a ship within `near` of a rift of the kind `rift` for so long. It
+        -- `stands` that far off, and closes the rift in `closes` seconds:
+        -- everyone within `reach` of it is gone. Each `falters` of its hull
+        -- lost, it begins again.
+        attendant = { from = 3, every = { 240, 700 }, retry = 120, rift = "Deep Rift", near = Units.km(300),
+                      stands = Units.km(42), reach = Units.km(220), closes = 90, falters = 0.1, strikes = 25, strike = 2400 },
     },
 
     -- Stations destroyed (Modules/NPC/StationSieges.lua).
@@ -1460,6 +1479,7 @@ Config.game = {
             motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
             remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
             ironGun = 1800, ironGuard = 3200, drownedShip = 3000, drownedFlagship = 11000,
+            drifter = 48000, unmaker = 120000, attendant = 150000,
         },
         defaultBounty   = 450,   -- an outlaw of a role not listed
         -- Bounded combat kill-streak & hostility bounty scaling
@@ -1573,7 +1593,7 @@ Config.game = {
         -- to run. (Raw Remnant: but for a hub its system's miners supply,
         -- RemnantOps.)
         noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
-            "Mote Ash", "Husk Chitin", "Caller's Tongue", "Heliophos" },
+            "Mote Ash", "Husk Chitin", "Caller's Tongue", "Heliophos", "Attendant's Shard" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

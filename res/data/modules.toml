@@ -2094,4 +2094,23 @@ description = "A raw remnant warhead that eats shields, and may leave a small ri
 weapon = "Anathema"
 size = "L"
 
-# The next free module id: 208
+[[module]]
+id = 208
+name = "Leviathan Harpoon"
+item = "Leviathan Harpoon"
+slot = "module"
+class = "M"
+description = "Holds the locked ship. Your warships close to a Drifter fire too, one for each spare harpoon in the hold."
+effects = { scale = { thrust = 0.94 } }
+ability = { key = "harpoon", cooldown = 24, duration = 30, magnitude = 0.6 }
+
+[[module]]
+id = 209
+name = "Kept Distance"
+item = "Kept Distance"
+slot = "keystone"
+class = "C"
+description = "Every gun reaches half as far again and tracks better, and shields run deeper. The ship itself hardly wants to move."
+effects = { scale = { weaponRange = 1.5, weaponTracking = 1.2, maxShield = 1.35, thrust = 0.65, turn = 0.85 } }
+
+# The next free module id: 210

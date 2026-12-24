@@ -337,7 +337,9 @@ function EnginePlumeSystem:update(dt, ships)
                 local lamps = shipData and shipData:getGeneratedLamps()
                 local engines = shipData and shipData:getGeneratedEngines()
                 if lamps and #lamps == 0 then lamps = nil end
-                if engines and #engines == 0 then engines = nil end
+                -- (a shape built with none is no ship: no jet, no headlamp)
+                local bare = engines ~= nil and #engines == 0
+                if bare then engines = nil end
                 local scale = rbCmp:getScale()
                 -- Every lamp and nozzle into the world at once (the hull's own
                 -- space, as the turrets go: RigidBodyComponent:toWorldScaled)
@@ -355,7 +357,7 @@ function EnginePlumeSystem:update(dt, ships)
                             LCFG.lamp.intensity * shipRadius)
                     end
                 end
-                if LCFG.headlamp.enabled then
+                if LCFG.headlamp.enabled and not bare then
                     nLights = nLights + 1
                     local light = pushLight(self, nLights,
                         pos.x + fwd.x * shipRadius * 0.95,
@@ -371,7 +373,7 @@ function EnginePlumeSystem:update(dt, ships)
                 -- Only the recessed slots shimmer at idle. The jet and
                 -- additive light come on as pressure rises.
                 local th = st.throttle
-                if th >= CFG.minThrottle then
+                if th >= CFG.minThrottle and not bare then
                     -- The nozzles: where the hull's generator put its engines
                     -- (ShipData), else estimated from the ship's size, at its stern
                     local radius = shipRadius

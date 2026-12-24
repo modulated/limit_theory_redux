@@ -286,3 +286,26 @@ drops = [
     { item = "Stilled Hour", chance = 0.6, min = 1, max = 1 },
     { item = "Dread Standard", chance = 0.12 },
 ]
+
+[role.drifter]
+drops = [
+    { item = "Hallowed Remnant", chance = 1, min = 2, max = 4 },
+    { item = "Voidpearl", chance = 1, min = 1, max = 3 },
+    { item = "Stilled Hour", chance = 0.8, min = 1, max = 2 },
+    { item = "Mote Ash", chance = 1, min = 6, max = 14 },
+]
+
+[role.unmaker]
+drops = [
+    { item = "Voidpearl", chance = 1, min = 4, max = 7 },
+    { item = "Stilled Hour", chance = 1, min = 2, max = 4 },
+    { item = "Hallowed Remnant", chance = 1, min = 4, max = 6 },
+    { item = "Runed Lattice", chance = 1, min = 4, max = 6 },
+]
+
+# (there is one Attendant, and one Shard)
+[role.attendant]
+drops = [
+    { item = "Attendant's Shard", chance = 1, min = 1, max = 1 },
+    { item = "Stilled Hour", chance = 1, min = 2, max = 4 },
+]
