@@ -386,7 +386,7 @@ do
 
         -- Full shield -> refused, no cooldown set
         defComp:setCurrentShield(1000)
-        local fullOk = AbilitySystem:trigger(ship, "shieldBoost", game --[[@as Meridian]])
+        local fullOk = AbilitySystem:trigger(ship, "shieldBoost", game)
         check(not fullOk, "shieldBoost refuses when shield is already full")
         local function shieldBoostRemaining()
             for _, row in ipairs(AbilitySystem:status(ship)) do
@@ -399,7 +399,7 @@ do
         -- Standard shieldBoost without cartridge
         PlayerCargo:reset()
         defComp:setCurrentShield(200)
-        local boostOk = AbilitySystem:trigger(ship, "shieldBoost", game --[[@as Meridian]])
+        local boostOk = AbilitySystem:trigger(ship, "shieldBoost", game)
         check(boostOk, "shieldBoost succeeds when shield is damaged")
         local expectedStd = 200 + 1000 * (boosterFit.ability.magnitude or 0.5)
         check(approx(defComp:getCurrentShield(), math.min(1000, expectedStd), 0.5),
@@ -407,7 +407,7 @@ do
 
         -- Cooldown gating prevents immediate re-trigger
         defComp:setCurrentShield(200)
-        local cdBlocked = AbilitySystem:trigger(ship, "shieldBoost", game --[[@as Meridian]])
+        local cdBlocked = AbilitySystem:trigger(ship, "shieldBoost", game)
         check(not cdBlocked, "cooldown gating blocks immediate shieldBoost re-trigger")
 
         -- Advance time past cooldown
@@ -421,7 +421,7 @@ do
             local hold = assert(PlayerCargo:get())
             hold:add(cartDef.id, 2)
             defComp:setCurrentShield(100)
-            local overOk = AbilitySystem:trigger(ship, "shieldBoost", game --[[@as Meridian]])
+            local overOk = AbilitySystem:trigger(ship, "shieldBoost", game)
             check(overOk, "overcharged shieldBoost fires with cartridge in hold")
             check(hold:count(cartDef.id) == 1, "shieldBoost consumes exactly 1 Aegis Flux Cartridge")
             local expectedOver = math.min(1000, 100 + 1000 * (boosterFit.ability.magnitude or 0.5) * 1.40)
@@ -431,7 +431,7 @@ do
         end
 
         -- Afterburner duration & expiry
-        local abOk = AbilitySystem:trigger(ship, "afterburner", game --[[@as Meridian]])
+        local abOk = AbilitySystem:trigger(ship, "afterburner", game)
         check(abOk and flightComp.abilityThrustScale ~= nil and flightComp.abilityThrustScale > 1.0,
             "afterburner activates abilityThrustScale on ShipFlightControl")
         AbilitySystem:update(ship, (burnerFit.ability.duration or 5) + 0.5)
@@ -474,17 +474,20 @@ do
     local weaponDef = firstWeaponId and WeaponRegistry:get(firstWeaponId) or nil
     check(weaponDef ~= nil, "WeaponRegistry provides a weapon definition")
     if weaponDef then
+        ---@class (exact) ShipFitMockWeapon : WeaponDefinition
+        ---@field __index? WeaponDefinition
+        local testWeaponMT = { __index = weaponDef }
         local testWeapon = setmetatable({
             capacitorCost = 120,
             mountSizeClass = weaponDef.mountSizeClass,
             capacitorGroup = weaponDef.capacitorGroup,
             capacityPolicy = weaponDef.capacityPolicy,
-        }, { __index = weaponDef })
+        }, testWeaponMT)
 
         local res = WeaponSystem:reserveFirePlan(
             Enums.Weapon.FireMode.Volley,
             { shots = { "m1" } },
-            { m1 = testWeapon --[[@as WeaponDefinition]] },
+            { m1 = testWeapon },
             cap,
             "req-1",
             "owner-1"

@@ -101,15 +101,24 @@ local COMP = {
 ---@field getSources? fun(): { pos: Position, radius: number, intensity: number, color: { r: number, g: number, b: number, a: number } }[]
 
 ---@class (exact) TestMockEntity
+---@field __index? TestMockEntity
 ---@field id integer
 ---@field name? string
----@field _components? table<TestMockCompKey, TestMockPointLight>
+---@field _components? table<TestMockCompKey, TestMockPointLight|PointLightComponent|TransformComponent>
+---@field _pointLight? TestMockPointLight
 ---@field isValid fun(): boolean
----@field get fun(self: TestMockEntity, key: TestMockCompKey): TestMockPointLight|nil
+local TestMockEntityMT = {}
+TestMockEntityMT.__index = TestMockEntityMT
+
+---@param key TestMockCompKey
+---@return TestMockPointLight|PointLightComponent|TransformComponent|nil
+function TestMockEntityMT:get(key)
+    return self._components and self._components[key] or nil
+end
 
 ---@class (exact) TestRegistryEntry
 ---@field entity TestMockEntity
----@field component TestMockPointLight
+---@field component TestMockPointLight|PointLightComponent
 
 ---@type table<TestMockCompKey, TestRegistryEntry[]>
 local registryEntries = {}
@@ -137,23 +146,30 @@ end)
 local nextEntityId = 100
 HeadlessEnv.setPreload("Core.ECS.Entity", function()
     return {
+        ---@param name string
+        ---@param ... TestMockPointLight
         Create = function(name, ...)
             nextEntityId = nextEntityId + 1
-            ---@type table<TestMockCompKey, TestMockPointLight>
+            ---@type table<TestMockCompKey, TestMockPointLight|PointLightComponent|TransformComponent>
             local comps = {}
+            ---@type TestMockPointLight|nil
+            local pointLight = nil
             for i = 1, select("#", ...) do
-                local c = select(i, ...) --[[@as TestMockPointLight]]
+                local c = select(i, ...)
                 if type(c) == "table" and c._compType then
                     comps[c._compType] = c
+                    if c.getRadius and c.getIntensity then
+                        pointLight = c
+                    end
                 end
             end
-            local entity = {
+            local entity = setmetatable({
                 id = nextEntityId,
                 name = name,
                 _components = comps,
+                _pointLight = pointLight,
                 isValid = function() return true end,
-                get = function(self, key) return self._components[key] end,
-            }
+            }, TestMockEntityMT)
             createdEntities[#createdEntities + 1] = entity
             return entity
         end,
@@ -263,7 +279,8 @@ HeadlessEnv.setPreload("Modules.Cameras.Managers.CameraImpulse", function()
     return { emit = function() end }
 end)
 
-local mockMeridian = { playerShip = nil --[[@as Entity|nil]] }
+---@type { playerShip: Entity|nil }
+local mockMeridian = { playerShip = nil }
 HeadlessEnv.setGlobal("Meridian", mockMeridian)
 
 local PointLightSystem = require("Modules.Rendering.Systems.PointLightSystem")
@@ -315,6 +332,7 @@ do
         if sources then
             lightCmp.getSources = function() return sources end
         end
+        ---@type TestMockEntity
         local entity = {
             id = id,
             isValid = function() return true end,
@@ -324,11 +342,10 @@ do
                 return nil
             end,
         }
-        return { entity = entity --[[@as TestMockEntity]], component = lightCmp --[[@as TestMockPointLight]] }
+        return { entity = entity, component = lightCmp }
     end
 
-    local pointLightKey = RenderingComponents.PointLight --[[@as Component]]
-    registryEntries[pointLightKey] = {
+    registryEntries[RenderingComponents.PointLight] = {
         makeLightEntity(1, Position(1, 0, 0), 0.0, 0.5),
         makeLightEntity(2, Position(2, 0, 0), -1.0, 0.5),
         makeLightEntity(3, Position(3, 0, 0), 0.75, 0.5),
@@ -447,12 +464,13 @@ do
     local damage = 40
     local expectedBaseIntensity = spark.intensity * math.min(2, 0.5 + damage / 40)
 
-    local pointLightKey = RenderingComponents.PointLight --[[@as Component]]
+    local pointLightKey = RenderingComponents.PointLight
     -- 3a: Followed player ship gets ImpactGlare.isOwn attenuation
     createdEntities = {}
     DebrisImpact.strike(playerShip, damage, Position(1, 2, 3), spark)
     check(#createdEntities == 1, "DebrisImpact.strike spawns one ImpactEffectEntity for playerShip")
-    local playerLight = assert(createdEntities[1]:get(pointLightKey))
+    local playerLight = assert(createdEntities[1]._pointLight)
+    check(createdEntities[1]:get(pointLightKey) == playerLight, "playerShip ImpactEffectEntity exposes point light")
     check(approx(playerLight:getRadius(), spark.radius * ImpactGlare.OWN_REACH),
         string.format("followed ship debris radius expected %.4f, got %.4f",
             spark.radius * ImpactGlare.OWN_REACH, playerLight:getRadius()))
@@ -464,7 +482,8 @@ do
     createdEntities = {}
     DebrisImpact.strike(npcShip, damage, Position(1, 2, 3), spark)
     check(#createdEntities == 1, "DebrisImpact.strike spawns one ImpactEffectEntity for npcShip")
-    local npcLight = assert(createdEntities[1]:get(pointLightKey))
+    local npcLight = assert(createdEntities[1]._pointLight)
+    check(createdEntities[1]:get(pointLightKey) == npcLight, "npcShip ImpactEffectEntity exposes point light")
     check(approx(npcLight:getRadius(), spark.radius),
         string.format("other ship debris radius expected %.4f, got %.4f",
             spark.radius, npcLight:getRadius()))
@@ -476,7 +495,8 @@ do
     createdEntities = {}
     DebrisImpact.strike(idlessShip, damage, Position(1, 2, 3), spark)
     check(#createdEntities == 1, "DebrisImpact.strike spawns one ImpactEffectEntity for id-less ship")
-    local idlessLight = assert(createdEntities[1]:get(pointLightKey))
+    local idlessLight = assert(createdEntities[1]._pointLight)
+    check(createdEntities[1]:get(pointLightKey) == idlessLight, "id-less ImpactEffectEntity exposes point light")
     check(approx(idlessLight:getRadius(), spark.radius),
         string.format("id-less ship debris radius expected %.4f, got %.4f",
             spark.radius, idlessLight:getRadius()))

@@ -63,46 +63,35 @@ HeadlessEnv.setGlobal("Config", {
 HeadlessEnv.setGlobal("ShipPoints", {
     ---@return TestShipPoints
     Create = function()
-        local sp = ({
+        ---@type TestShipPoints
+        local sp = {
             lx = {}, ly = {}, lz = {},
             wx = {}, wy = {}, wz = {},
             n = 0,
-        }) --[[@as TestShipPoints]]
-        function sp:clear()
-            for i = self.n, 1, -1 do
-                self.lx[i], self.ly[i], self.lz[i] = nil, nil, nil
-                self.wx[i], self.wy[i], self.wz[i] = nil, nil, nil
-            end
-            self.n = 0
-        end
-        ---@param x number
-        ---@param y number
-        ---@param z number
-        function sp:add(x, y, z)
-            local i = self.n + 1
-            self.n = i
-            self.lx[i], self.ly[i], self.lz[i] = x, y, z
-            self.wx[i], self.wy[i], self.wz[i] = 0, 0, 0
-        end
-        ---@param pos { x: number, y: number, z: number }
-        ---@param _rot TestPlumeQuat
-        ---@param scale number
-        function sp:place(pos, _rot, scale)
-            for i = 1, self.n do
-                self.wx[i] = pos.x + self.lx[i] * scale
-                self.wy[i] = pos.y + self.ly[i] * scale
-                self.wz[i] = pos.z + self.lz[i] * scale
-            end
-        end
-        ---@param idx integer
-        ---@return number
-        function sp:getX(idx) return self.wx[idx + 1] end
-        ---@param idx integer
-        ---@return number
-        function sp:getY(idx) return self.wy[idx + 1] end
-        ---@param idx integer
-        ---@return number
-        function sp:getZ(idx) return self.wz[idx + 1] end
+            clear = function(self)
+                for i = self.n, 1, -1 do
+                    self.lx[i], self.ly[i], self.lz[i] = nil, nil, nil
+                    self.wx[i], self.wy[i], self.wz[i] = nil, nil, nil
+                end
+                self.n = 0
+            end,
+            add = function(self, x, y, z)
+                local i = self.n + 1
+                self.n = i
+                self.lx[i], self.ly[i], self.lz[i] = x, y, z
+                self.wx[i], self.wy[i], self.wz[i] = 0, 0, 0
+            end,
+            place = function(self, pos, _rot, scale)
+                for i = 1, self.n do
+                    self.wx[i] = pos.x + self.lx[i] * scale
+                    self.wy[i] = pos.y + self.ly[i] * scale
+                    self.wz[i] = pos.z + self.lz[i] * scale
+                end
+            end,
+            getX = function(self, idx) return self.wx[idx + 1] end,
+            getY = function(self, idx) return self.wy[idx + 1] end,
+            getZ = function(self, idx) return self.wz[idx + 1] end,
+        }
         return sp
     end,
 })
@@ -219,12 +208,13 @@ end
 ---@param rz number
 ---@return TestPlumeQuat
 local function makeQuat(fx, fy, fz, rx, ry, rz)
-    local q = ({
+    ---@type TestPlumeQuat
+    local q = {
         fwd = { x = fx, y = fy, z = fz },
         right = { x = rx, y = ry, z = rz },
-    }) --[[@as TestPlumeQuat]]
-    function q:getForward() return self.fwd end
-    function q:getRight() return self.right end
+        getForward = function(self) return self.fwd end,
+        getRight = function(self) return self.right end,
+    }
     return q
 end
 
@@ -248,6 +238,11 @@ end
 ---@field ctrl { thrustInput: number|nil, boostInput: number|boolean|nil }
 ---@field entity Entity
 
+---@class (exact) TestPlumeMockEntity : Entity
+---@field __index? TestPlumeMockEntity
+local TestPlumeMockEntityMT = {}
+TestPlumeMockEntityMT.__index = TestPlumeMockEntityMT
+
 ---@param opts TestShipOpts
 ---@return TestShipHandle
 local function makeShip(opts)
@@ -256,15 +251,9 @@ local function makeShip(opts)
     local radius = opts.radius or 2.0
     local scale = opts.scale or 1.0
     local ctrl = { thrustInput = nil, boostInput = nil }
-
-    local handle = {
-        id = opts.id,
-        valid = true,
-        visible = true,
-        travel = opts.travel == true,
-        pos = pos,
-        ctrl = ctrl,
-    }
+    local valid = true
+    local visible = true
+    local travel = opts.travel == true
 
     local rb = {
         getPos = function() return pos end,
@@ -275,6 +264,8 @@ local function makeShip(opts)
         getRigidBody = function() return rb end,
         getScale = function() return scale end,
     }
+    ---@type TestShipHandle
+    local handle
     local renderCmp = {
         isVisible = function() return handle.visible end,
     }
@@ -298,16 +289,23 @@ local function makeShip(opts)
         [KEY_TARGETABLE] = targetableCmp,
     }
 
-    local entity = {
+    local entity = setmetatable({
         id = opts.id,
         isValid = function() return handle.valid end,
         ---@param _ Entity
         ---@param key Component|table<string, boolean>
-        ---@return Component|nil
-        get = function(_, key) return comps[key] --[[@as Component|nil]] end,
+        get = function(_, key) return rawget(comps, key) end,
+    }, TestPlumeMockEntityMT)
+    handle = {
+        id = opts.id,
+        valid = valid,
+        visible = visible,
+        travel = travel,
+        pos = pos,
+        ctrl = ctrl,
+        entity = entity,
     }
-    handle.entity = entity --[[@as Entity]]
-    return handle --[[@as TestShipHandle]]
+    return handle
 end
 
 --------------------------------------------------------------------------------
@@ -424,7 +422,7 @@ do
     -- State is keyed directly by entity.id (not tostring(entity.id))
     local stGen = EnginePlumeSystem.state[shipGen.entity.id]
     check(stGen ~= nil, "EnginePlumeSystem.state is keyed directly by numeric entity.id")
-    check(EnginePlumeSystem.state[tostring(shipGen.entity.id) --[[@as EntityId]]] == nil,
+    check(rawget(EnginePlumeSystem.state, tostring(shipGen.entity.id)) == nil,
         "EnginePlumeSystem.state no longer stores stringified numeric keys")
 
     -- DriveMetal and DriveGlow perDraw lookup via MaterialDefs

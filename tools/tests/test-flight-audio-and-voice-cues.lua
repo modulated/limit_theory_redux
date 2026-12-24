@@ -144,12 +144,27 @@ local mockAudio = {
     end,
 }
 
-local mockMeridian = {
+---@class (exact) FlightAudioMockGame : Meridian
+---@field __index? FlightAudioMockGame
+local FlightAudioMockGameMT = {}
+FlightAudioMockGameMT.__index = FlightAudioMockGameMT
+
+---@class (exact) FlightAudioMockEntity : Entity
+---@field __index? FlightAudioMockEntity
+local FlightAudioMockEntityMT = {}
+FlightAudioMockEntityMT.__index = FlightAudioMockEntityMT
+
+---@class (exact) FlightAudioMockDock : StationDock
+---@field __index? FlightAudioMockDock
+local FlightAudioMockDockMT = {}
+FlightAudioMockDockMT.__index = FlightAudioMockDockMT
+
+local mockMeridian = setmetatable({
     docked = nil,
     windowFocused = true,
     playerDead = nil,
     audio = mockAudio,
-}
+}, FlightAudioMockGameMT)
 HeadlessEnv.setGlobal("Meridian", mockMeridian)
 
 local mockGameState = {
@@ -340,10 +355,10 @@ local function makeMockShip(pos)
         Transform = transform,
         Loadout = loadout,
     }
-    return {
+    return setmetatable({
         isValid = function() return true end,
         get = function(_, k) return comps[k] end,
-    }
+    }, FlightAudioMockEntityMT)
 end
 
 local allAbilities = {
@@ -373,7 +388,7 @@ for _, abilityKey in ipairs(allAbilities) do
     mockHold.counts[1] = 20
     local playerShip = makeMockShip(makePos(0, 0, 0))
     local targetShip = makeMockShip(makePos(1.0, 0, 0))
-    local game = {
+    local game = setmetatable({
         target = targetShip,
         cloak = { charge = 10, active = false },
         setCloak = function(self, active) self.cloak.active = active end,
@@ -381,12 +396,12 @@ for _, abilityKey in ipairs(allAbilities) do
         mineableRock = function() return { entity = {} } end,
         logMessage = function() end,
         notify = function() end,
-    }
+    }, FlightAudioMockGameMT)
 
     local cueKey = AbilitySystem.CUES[abilityKey]
     check("AbilitySystem.CUES maps " .. abilityKey, cueKey ~= nil and FeedbackCue.EVENTS[cueKey] ~= nil)
 
-    local fired, reason = AbilitySystem:trigger(playerShip --[[@as Entity]], abilityKey, game --[[@as Meridian]])
+    local fired, reason = AbilitySystem:trigger(playerShip, abilityKey, game)
     check("AbilitySystem:trigger fires " .. abilityKey, fired == true, tostring(reason))
     check("AbilitySystem:trigger emits audio for " .. abilityKey, #playedSfx == 1, "count=" .. #playedSfx)
     if kineticAbilities[abilityKey] then
@@ -475,7 +490,7 @@ resetSinks()
 mockGameState.audio.musicVolume = 0.0
 mockGameState.audio.effectsVolume = 0.75
 mockGameState.audio.masterVolume = 0.80
-local meridianGame = mockMeridian --[[@as Meridian]]
+local meridianGame = mockMeridian
 SpeedFeelSystem:enable(meridianGame)
 check("SpeedFeelSystem:enable starts flight audio", flightAudioCalls.started == 1)
 check("flight audio uses effectsVolume*masterVolume with musicVolume=0",
@@ -494,13 +509,13 @@ check("flight audio receives max(boost, boosting) and flight signals",
 -- Hull-class timbre maps S < M < L < C on flight audio
 local classTimbres = {}
 for _, hc in ipairs({ "S", "M", "L", "C" }) do
-    mockMeridian.playerShip = {
+    mockMeridian.playerShip = setmetatable({
         isValid = function() return true end,
         get = function(_, k)
             if k == "Loadout" then return { hullClass = hc } end
             return nil
         end,
-    }
+    }, FlightAudioMockEntityMT)
     SpeedFeelSystem:updateFlightAudio(meridianGame, {
         flight = 0.5, boost = 0.0, charge = 0.0, travel = 0.0, well = 0.0,
     }, 0.0, false)
@@ -516,7 +531,7 @@ check("hull-class timbre increases monotonically S < M < L < C",
         tostring(classTimbres.S), tostring(classTimbres.M), tostring(classTimbres.L), tostring(classTimbres.C)))
 
 -- Docked mode zeroes flight signals and activates docked=1
-mockMeridian.docked = { label = "Station" }
+mockMeridian.docked = setmetatable({ label = "Station" }, FlightAudioMockDockMT)
 SpeedFeelSystem:updateFlightAudio(meridianGame, {
     flight = 0.8, boost = 0.5, charge = 0.0, travel = 0.0, well = 0.2,
 }, 0.9, false)
@@ -560,14 +575,14 @@ local boostShip = {
         return nil
     end,
 }
-local mockMusicGame = {
+local mockMusicGame = setmetatable({
     audio = mockAudio,
     playerShip = boostShip,
     windowFocused = true,
     seed = 42,
-}
-MusicDirector:start(mockMusicGame --[[@as Meridian]])
-MusicDirector:update(mockMusicGame --[[@as Meridian]], 0.016)
+}, FlightAudioMockGameMT)
+MusicDirector:start(mockMusicGame)
+MusicDirector:update(mockMusicGame, 0.016)
 check("MusicDirector keeps warp=0 while boosting in sublight",
     musicState ~= nil and musicState.warp == 0.0,
     "warp=" .. tostring(musicState and musicState.warp))

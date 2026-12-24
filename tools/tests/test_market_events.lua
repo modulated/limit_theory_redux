@@ -40,6 +40,32 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) TestMarketEventsMockGame : Meridian
+---@field __index? TestMarketEventsMockGame
+local TestMarketEventsMockGameMT = {}
+TestMarketEventsMockGameMT.__index = TestMarketEventsMockGameMT
+
+---@class (exact) MarketEventsMockRecipe : ProductionDefinition
+---@field __index? MarketEventsMockRecipe
+local MarketEventsMockRecipeMT = {}
+MarketEventsMockRecipeMT.__index = MarketEventsMockRecipeMT
+
+---@class (exact) MarketEventsTestSnapshot : MarketEventsSnapshot
+---@field __index? MarketEventsTestSnapshot
+local MarketEventsTestSnapshotMT = {}
+MarketEventsTestSnapshotMT.__index = MarketEventsTestSnapshotMT
+
+---@param raw SaveDataValue|nil
+---@return MarketEventsSnapshot
+local function toMarketEventsSnapshot(raw)
+    assert(type(raw) == "table", "Expected decoded MarketEvents snapshot table")
+    local out = setmetatable({}, MarketEventsTestSnapshotMT)
+    for k, v in pairs(raw) do
+        rawset(out, k, v)
+    end
+    return out
+end
+
 ---@param numSystems integer
 ---@param hostility integer|nil
 ---@return Meridian
@@ -62,21 +88,20 @@ local function makeGame(numSystems, hostility)
         sysA.links[#sysA.links + 1] = linkId
         sysB.links[#sysB.links + 1] = linkId
     end
-    local raw = {
+    return setmetatable({
         currentSystemId = 1,
         galaxy = galaxy,
         stations = {},
         currentHostility = function() return nil, hostility or 1 end,
-    }
-    return raw --[[@as Meridian]]
+    }, TestMarketEventsMockGameMT)
 end
 
 ---@param def ItemDefinition
 ---@param units integer
 ---@return Entity
 local function makeStationWithStock(def, units)
-    local st = env.makeEntity("Test Station") --[[@as Entity]]
-    local stock = env.StockComponent() --[[@as StockComponent]]
+    local st = env.makeEntity("Test Station")
+    local stock = env.StockComponent()
     stock:add(def.id, units)
     st:add(stock)
     return st
@@ -86,8 +111,7 @@ end
 ---@param group string
 ---@return ItemDefinition
 local function findItemByGroup(group)
-    local byName = env.Items.byName --[[@as table<string, ItemDefinition>]]
-    for _, def in pairs(byName) do
+    for _, def in pairs(env.Items.byName) do
         if def.group == group and def.startEquilibriumPrice and not def.prize then
             return def
         end
@@ -122,17 +146,17 @@ do
     check(MarketEvents:liveRoleBonus("miner") == 0, "boom does not spawn extra miner slots")
     check(MarketEvents:liveRoleBonus("trader") == 1, "boom spawns extra trader slot for market clearing")
 
-    local oreOutputRecipe = {
+    local oreOutputRecipe = setmetatable({
         inputs = {},
         outputs = { { item = ore, count = 10 } },
-    }
-    local oreInputRecipe = {
+    }, MarketEventsMockRecipeMT)
+    local oreInputRecipe = setmetatable({
         inputs = { { item = ore, count = 10 } },
         outputs = { { item = refined, count = 5 } },
-    }
-    check(MarketEvents:liveSpeedMult(oreOutputRecipe --[[@as ProductionDefinition]]) == 1.0,
+    }, MarketEventsMockRecipeMT)
+    check(MarketEvents:liveSpeedMult(oreOutputRecipe) == 1.0,
         "boom does not accelerate recipes outputting overstocked boom goods")
-    check(MarketEvents:liveSpeedMult(oreInputRecipe --[[@as ProductionDefinition]]) > 1.0,
+    check(MarketEvents:liveSpeedMult(oreInputRecipe) > 1.0,
         "boom accelerates downstream recipes consuming boom raw materials")
 
     -- Verify fire still slows affected outputs
@@ -149,7 +173,7 @@ do
             text = "Output halted",
         },
     }
-    check(MarketEvents:liveSpeedMult(oreInputRecipe --[[@as ProductionDefinition]]) < 0.5,
+    check(MarketEvents:liveSpeedMult(oreInputRecipe) < 0.5,
         "fire still slows recipes outputting affected refined goods")
 end
 
@@ -170,7 +194,7 @@ do
 
     -- Add 1 order in Secure space (below threshold of 2): still offscreenOnly
     local modItem = findItemByGroup("Module")
-    local mockStation = env.makeEntity("Mock Station") --[[@as Entity]]
+    local mockStation = env.makeEntity("Mock Station")
     Attrition.orders = {
         { id = 1, role = "security", station = mockStation, items = { modItem }, needs = { [modItem.id] = 2 }, age = 10, value = 1000 },
     }
@@ -290,7 +314,7 @@ do
     local snap = MarketEvents:snapshot()
     local decoded = SaveCodec.decode(SaveCodec.encode(snap))
     MarketEvents:reset()
-    MarketEvents:restore(decoded --[[@as MarketEventsSnapshot|nil]])
+    MarketEvents:restore(toMarketEventsSnapshot(decoded))
 
     check(MarketEvents.lastSystemAt[1] == 4800 and MarketEvents.lastSystemAt[2] == 4600,
         "lastSystemAt survives SaveCodec snapshot/restore")
@@ -309,7 +333,7 @@ do
         now = 1200,
         liveSystem = 1,
     }))
-    MarketEvents:restore(legacy --[[@as MarketEventsSnapshot|nil]])
+    MarketEvents:restore(toMarketEventsSnapshot(legacy))
     check(MarketEvents.nextId == 3 and next(MarketEvents.lastSystemAt) == nil and next(MarketEvents.lastKindAt) == nil,
         "legacy snapshot without cooldown fields restores cleanly with empty history")
     MarketEvents:reset()

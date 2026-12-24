@@ -54,7 +54,19 @@ local function check(cond, msg)
 end
 
 -- Mock physics world (clear LOS)
-local mockWorld = env.makeMockPhysicsWorld()
+---@class (exact) StationBatteryMockPhysics : Physics
+---@field __index? StationBatteryMockPhysics
+---@field hitTargetBody RigidBody|nil
+local StationBatteryMockPhysicsMT = {}
+StationBatteryMockPhysicsMT.__index = StationBatteryMockPhysicsMT
+local baseWorld = env.makeMockPhysicsWorld()
+local mockWorld = setmetatable({
+    bodies = baseWorld.bodies,
+    hitTargetBody = baseWorld.hitTargetBody,
+    addRigidBody = baseWorld.addRigidBody,
+    removeRigidBody = baseWorld.removeRigidBody,
+    rayCast = baseWorld.rayCast,
+}, StationBatteryMockPhysicsMT)
 
 --------------------------------------------------------------------------------
 -- 1. SpaceStationEntity has Targetable and turretHardpoints
@@ -84,8 +96,10 @@ do
 
     ---@type integer[] the seed each station was made from, in order
     local madeFrom = {}
-    -- Attach WorldAndScene methods onto a mock Meridian class
+    ---@class (exact) StationBatteryMockMeridian : Meridian
+    ---@field __index? StationBatteryMockMeridian
     local MockMeridian = {}
+    MockMeridian.__index = MockMeridian
     local mockDeps = {
         Registry = Registry,
         CoreComponents = CoreComponents,
@@ -109,8 +123,9 @@ do
                 local rb = makeRigidBody(cfg.position, 9.5)
                 rb:setScale(cfg.scale or 0.01)
                 local rbCmp = assert(st:get(PhysicsComponents.RigidBody))
-                rbCmp:setRigidBody(rb --[[@as RigidBody]])
-                rawset(rbCmp, "toWorldScaled", function(_, p) return rb:toWorldScaled(p --[[@as Position]]) end)
+                rbCmp:setRigidBody(rb)
+                ---@param p Position
+                rawset(rbCmp, "toWorldScaled", function(_, p) return rb:toWorldScaled(p) end)
                 rawset(rbCmp, "getRadius", function() return rb:getBoundingRadius() end)
                 return st
             end,
@@ -127,7 +142,7 @@ do
         PlayerStations = { inSystem = function() return {} end },
     }
     local attachWorldAndScene = require("States.App.Meridian.WorldAndScene")
-    attachWorldAndScene(MockMeridian --[[@as Meridian]], mockDeps)
+    attachWorldAndScene(MockMeridian, mockDeps)
 
     ---@param pos Position
     ---@return Entity
@@ -148,7 +163,7 @@ do
         return e
     end
 
-    local weaponCombat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local weaponCombat = WeaponCombatSystem(mockWorld)
     local sysId = 1
     local owner = assert(Polities:ownerOf(sysId))
     local hostilityLevel = 1
@@ -156,6 +171,8 @@ do
     ---@class (exact) TestStationWithBattery : Entity
     ---@field weaponBattery WeaponBattery
 
+    ---@type TestStationWithBattery[]
+    local stations = {}
     local game = setmetatable({
         cfg = { maxStations = 4, stationOrbitMult = 2.0, stationScale = 0.01 },
         galaxy = galaxy,
@@ -164,7 +181,7 @@ do
         rng = RNG.Create(77),
         world = mockWorld,
         weaponCombat = weaponCombat,
-        stations = {} --[[@as TestStationWithBattery[] ]],
+        stations = stations,
         planets = {
             makePlanet(Position(0, 0, 0)),
             makePlanet(Position(50, 0, 0)),
@@ -176,7 +193,7 @@ do
         currentHostility = function() return nil, hostilityLevel end,
         systemOreIds = function() return {} end,
         systemHasHideout = function() return true end,
-    }, { __index = MockMeridian })
+    }, MockMeridian)
 
     game:spawnStations()
 
@@ -215,7 +232,7 @@ do
         CoreComponents.Health(500),
         ConstructComponents.Targetable(pirateTeam, "small"))
     local raiderRb = makeRigidBody(Position(hubPos.x + Units.km(2), hubPos.y, hubPos.z), 0.02)
-    raider:get(PhysicsComponents.RigidBody):setRigidBody(raiderRb --[[@as RigidBody]])
+    assert(raider:get(PhysicsComponents.RigidBody)):setRigidBody(raiderRb)
     mockWorld.hitTargetBody = raiderRb
 
     local fired = false

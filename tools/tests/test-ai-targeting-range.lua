@@ -108,7 +108,7 @@ HeadlessEnv.setGlobal("Position", setmetatable({
     __call = function(_, x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end,
 }))
 
----@class (exact) RangeTestQuat
+---@class (exact) RangeTestQuat : Quat
 ---@field __index? RangeTestQuat
 ---@field x number
 ---@field y number
@@ -164,35 +164,25 @@ HeadlessEnv.setGlobal("Ray", function()
     return { tMin = 0, tMax = 1, px = 0, py = 0, pz = 0, dirx = 0, diry = 0, dirz = 0 }
 end)
 
----@class (exact) RangeTestRigidBody
+---@class (exact) RangeTestRigidBody : RigidBody
+---@field __index? RangeTestRigidBody
 ---@field _pos Position
----@field _rot RangeTestQuat
+---@field _rot Quat
 ---@field _vel Vec3f
 ---@field _angVel Vec3f
 ---@field _scale number
 ---@field _radius number
----@field setKinematic fun(self: RangeTestRigidBody, v: boolean)
----@field setCollidable fun(self: RangeTestRigidBody, v: boolean)
----@field setPos fun(self: RangeTestRigidBody, p: Position)
----@field getPos fun(self: RangeTestRigidBody): Position
----@field setRot fun(self: RangeTestRigidBody, r: RangeTestQuat)
----@field getRot fun(self: RangeTestRigidBody): RangeTestQuat
----@field setScale fun(self: RangeTestRigidBody, s: number)
----@field getScale fun(self: RangeTestRigidBody): number
----@field getVelocity fun(self: RangeTestRigidBody): Vec3f
----@field getVelocityA fun(self: RangeTestRigidBody): Vec3f
----@field getAngularVelocity fun(self: RangeTestRigidBody): Vec3f
----@field getBoundingRadius fun(self: RangeTestRigidBody): number
 ---@field toWorldScaled fun(self: RangeTestRigidBody, p: Position|Vec3f): Position
+local RangeTestRigidBodyMT = {}
+RangeTestRigidBodyMT.__index = RangeTestRigidBodyMT
 
 ---@param pos Position|nil
 ---@param radius number|nil
 ---@return RangeTestRigidBody
 local function makeRigidBody(pos, radius)
-    ---@type RangeTestRigidBody
-    local rb = {
+    return setmetatable({
         _pos = pos or Position(0, 0, 0),
-        _rot = Quat.Identity() --[[@as RangeTestQuat]],
+        _rot = Quat.Identity(),
         _vel = Vec3f(0, 0, 0),
         _angVel = Vec3f(0, 0, 0),
         _scale = 1.0,
@@ -218,8 +208,7 @@ local function makeRigidBody(pos, radius)
                 self._pos.y + p.y * self._scale,
                 self._pos.z + p.z * self._scale)
         end,
-    }
-    return rb
+    }, RangeTestRigidBodyMT)
 end
 
 HeadlessEnv.setGlobal("RigidBody", {
@@ -367,8 +356,18 @@ local function check(cond, msg)
     end
 end
 
----@type { hitTargetBody: RangeTestRigidBody|nil, addRigidBody: fun(), removeRigidBody: fun(), rayCast: fun(self: { hitTargetBody: RangeTestRigidBody|nil }): { body: RangeTestRigidBody|nil, posx: number, posy: number, posz: number, normx: number, normy: number, normz: number, t: number } }
-local mockWorld = {
+---@class (exact) RangeTestPhysics : Physics
+---@field __index? RangeTestPhysics
+---@field hitTargetBody RangeTestRigidBody|nil
+local RangeTestPhysicsMT = {}
+RangeTestPhysicsMT.__index = RangeTestPhysicsMT
+
+---@class (exact) RangeTestConstruction : ArmedShipConstruction
+---@field __index? RangeTestConstruction
+local RangeTestConstructionMT = {}
+RangeTestConstructionMT.__index = RangeTestConstructionMT
+
+local mockWorld = setmetatable({
     hitTargetBody = nil,
     addRigidBody = function() end,
     removeRigidBody = function() end,
@@ -380,7 +379,7 @@ local mockWorld = {
             t = 1,
         }
     end,
-}
+}, RangeTestPhysicsMT)
 
 ---@param weaponIds integer[]
 ---@param opts { pos?: Position, team?: string, aiConfig?: WeaponAIConfig, weaponRangeBonus?: number }|nil
@@ -399,7 +398,7 @@ local function buildBattery(weaponIds, opts)
     end
     local shipRb = makeRigidBody(shipPos, 0.05)
     local shipRbCmp = assert(ship:get(PhysicsComponents.RigidBody))
-    shipRbCmp:setRigidBody(shipRb --[[@as RigidBody]])
+    shipRbCmp:setRigidBody(shipRb)
     ---@param p Position
     shipRbCmp.toWorldScaled = function(_, p) return shipRb:toWorldScaled(p) end
 
@@ -432,7 +431,7 @@ local function buildBattery(weaponIds, opts)
             mountId = mountId,
             entity = tEnt,
             component = tCmp,
-            body = tRb --[[@as RigidBody]],
+            body = tRb,
             localPosition = Vec3f(0, 0, 0),
             localRotation = Quat.Identity(),
             surfaceNormal = Vec3f(0, 1, 0),
@@ -453,7 +452,7 @@ local function buildBattery(weaponIds, opts)
         },
     })
 
-    local construction = {
+    local construction = setmetatable({
         ship = ship,
         shipHandle = { bodyComponent = shipRbCmp },
         shipBody = shipRb,
@@ -467,9 +466,9 @@ local function buildBattery(weaponIds, opts)
         mountIds = mountIds,
         loadout = loadoutEntries,
         defaultWeapon = defaultWeapon,
-    }
+    }, RangeTestConstructionMT)
 
-    local battery = WeaponBattery(construction --[[@as ArmedShipConstruction]], {
+    local battery = WeaponBattery(construction, {
         name = "TestBattery",
         team = opts.team or "blue",
         aiActive = true,
@@ -488,7 +487,7 @@ local function spawnTarget(pos, team, sizeClass)
         CoreComponents.Health(1000),
         ConstructComponents.Targetable(team or "red", sizeClass or "large"))
     local rb = makeRigidBody(pos, 0.05)
-    target:get(PhysicsComponents.RigidBody):setRigidBody(rb --[[@as RigidBody]])
+    assert(target:get(PhysicsComponents.RigidBody)):setRigidBody(rb)
     return target, rb
 end
 
@@ -534,7 +533,7 @@ end
 --------------------------------------------------------------------------------
 print("Test 2: Standoff Railgun NPC at 92.0 km acquires target, holds trigger, and fires")
 do
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = buildBattery({ Enums.Weapon.Type.Railgun })
     combat:addBattery(battery)
 
@@ -566,7 +565,7 @@ end
 --------------------------------------------------------------------------------
 print("Test 3: Mixed battery (Flak slot 1 + Railgun slot 2) at 90.0 km")
 do
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = buildBattery({ Enums.Weapon.Type.FlakCannon, Enums.Weapon.Type.Railgun })
     combat:addBattery(battery)
 
@@ -604,7 +603,7 @@ end
 print("Test 4: Loadout weaponRange bonus scales AI targeting and per-mount firing range")
 do
     -- FlakCannon base range = 48 km; with weaponRange = 1.35 -> scaled range = 64.8 km.
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = buildBattery({ Enums.Weapon.Type.FlakCannon }, { weaponRangeBonus = 1.35 })
     combat:addBattery(battery)
 
@@ -643,7 +642,7 @@ end
 --------------------------------------------------------------------------------
 print("Test 5: Explicit state.aiConfig.targetRange override restricts target acquisition")
 do
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = buildBattery(
         { Enums.Weapon.Type.Railgun },
         { aiConfig = { targetRange = Units.km(30.0) }, weaponRangeBonus = 1.35 })

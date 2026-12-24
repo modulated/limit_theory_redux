@@ -64,16 +64,30 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) FleetMockGame : Meridian
+---@field __index? FleetMockGame
+---@field alerts { title: string, text: string }[]
+---@field logs string[]
+---@field notifies string[]
+local FleetMockGameMT = {}
+FleetMockGameMT.__index = FleetMockGameMT
+
 ---@param galaxy Galaxy
 ---@return Meridian
 local function makeMockGame(galaxy)
-    local mock = {
+    ---@type { title: string, text: string }[]
+    local alerts = {}
+    ---@type string[]
+    local logs = {}
+    ---@type string[]
+    local notifies = {}
+    local mock = setmetatable({
         galaxy = galaxy,
         currentSystemId = 1,
-        alerts = {} --[[@as { title: string, text: string }[] ]],
-        logs = {} --[[@as string[] ]],
-        notifies = {} --[[@as string[] ]],
-    }
+        alerts = alerts,
+        logs = logs,
+        notifies = notifies,
+    }, FleetMockGameMT)
     ---@param title string
     ---@param text string
     function mock:alert(title, text)
@@ -87,7 +101,7 @@ local function makeMockGame(galaxy)
     function mock:notify(text)
         self.notifies[#self.notifies + 1] = text
     end
-    return mock --[[@as Meridian]]
+    return mock
 end
 
 local origWalletAdd = PlayerWallet.add
@@ -473,20 +487,25 @@ do
     check((priceByName["Minotaur"] or 0) > (priceByName["Manticore"] or 0), "Minotaur costs more than Manticore")
 
     -- 7b. Trade hub hull eligibility: Class S and entry Class M tradeable; Class L and C excluded
+    ---@class (exact) FleetMockHub : Entity
+    ---@field __index? FleetMockHub
+    local FleetMockHubMT = {}
+    FleetMockHubMT.__index = FleetMockHubMT
+
     local stockCmp = Economy.Stock(25000)
-    local mockHub = {
+    local mockHub = setmetatable({
         isTradeHub = true,
         isHideout = false,
         get = function(_, cmp)
             if cmp == Economy.Stock then return stockCmp end
             return nil
         end,
-    }
+    }, FleetMockHubMT)
     ---@param itemName string
     ---@return boolean
     local function hubTrades(itemName)
         local def = assert(Items:getByName(itemName), "missing item: " .. itemName)
-        return StationTradeSystem:trades(mockHub --[[@as StationEntity]], def.id)
+        return StationTradeSystem:trades(mockHub, def.id)
     end
     check(hubTrades("Imp Hull") and hubTrades("Wraith Hull") and hubTrades("Sphinx Hull"),
         "trade hub trades Class S hulls")

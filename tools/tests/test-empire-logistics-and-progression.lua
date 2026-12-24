@@ -49,6 +49,21 @@ local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
 local Academy = require("Modules.Progression.Academy")
 local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 
+---@class (exact) EmpireMockDock : StationDock
+---@field __index? EmpireMockDock
+local EmpireMockDockMT = {}
+EmpireMockDockMT.__index = EmpireMockDockMT
+
+---@class (exact) EmpireMockShip : PlayerShip
+---@field __index? EmpireMockShip
+local EmpireMockShipMT = {}
+EmpireMockShipMT.__index = EmpireMockShipMT
+
+---@class (exact) EmpireMockGame : Meridian
+---@field __index? EmpireMockGame
+local EmpireMockGameMT = {}
+EmpireMockGameMT.__index = EmpireMockGameMT
+
 local passed, failed = 0, 0
 ---@param cond boolean
 ---@param name string
@@ -238,8 +253,7 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
         [cheapItemId] = { ask = 50, units = 100 },
         [dearItemId] = { ask = 5000, units = 100 },
     }
-    local rawMockDock = {}
-    local mockDock = rawMockDock --[[@as StationDock]]
+    local mockDock = setmetatable({}, EmpireMockDockMT)
     Logistics.liveMarket = {
         quote = function(systemId, itemId)
             if systemId ~= 1 then return nil end
@@ -406,8 +420,7 @@ suite("ShipInsurance: quote, buy, refusal guards, claim, save", function()
 
     local allHulls = Hulls:getAll()
     local hullId = allHulls[1] and allHulls[1].id or 1
-    local rawShip = { id = 101, hullId = hullId }
-    local ship = rawShip --[[@as PlayerShip]]
+    local ship = setmetatable({ id = 101, hullId = hullId }, EmpireMockShipMT)
 
     local cost, tier = ShipInsurance:quote(ship, "hull")
     check(cost >= 250 and tier ~= nil and tier.id == "hull", "quote returns valid hull cover cost and tier")
@@ -456,17 +469,15 @@ suite("Academy: chapter gating, events, trade tracking, claims, graduation, save
     Academy:reset()
 
     local alerts = 0
-    local rawMockDockAcad = { key = "1:1" }
-    local mockDockAcad = rawMockDockAcad --[[@as StationDock]]
-    local rawMockGame = {
+    local mockDockAcad = setmetatable({ key = "1:1" }, EmpireMockDockMT)
+    local mockGame = setmetatable({
         docked = mockDockAcad,
         notify = true,
         alert = function(_self, _tag, _msg, _color)
             alerts = alerts + 1
         end,
         logMessage = function(_self, _msg, _color) end,
-    }
-    local mockGame = rawMockGame --[[@as Meridian]]
+    }, EmpireMockGameMT)
     HeadlessEnv.setGlobal("Meridian", mockGame)
 
     local chapters = Academy.chapters()
@@ -559,13 +570,12 @@ suite("ProfessionTracks: addXp, rank-up, multipliers, all, save/restore", functi
     check(ProfessionTracks:discountMultiplier(trackId) == 1.0, "initial discountMultiplier is 1.0")
 
     local rankAlerts = 0
-    local rawMockGame = {
+    local mockGame = setmetatable({
         notify = true,
         alert = function(_self, _tag, _msg, _color)
             rankAlerts = rankAlerts + 1
         end,
-    }
-    local mockGame = rawMockGame --[[@as Meridian]]
+    }, EmpireMockGameMT)
 
     -- Award enough XP to cross Rank 2 threshold
     ProfessionTracks:addXp(trackId, (nextXp0 or 100) + 10, mockGame)

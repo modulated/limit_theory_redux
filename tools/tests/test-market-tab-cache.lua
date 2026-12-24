@@ -372,7 +372,7 @@ end
 test("OrderBookComponent.version increments on insert, remove, removeOwner, recordTrade, and partial fills", function()
     local station = makeStation("VersionStation")
     local key = "1:1"
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
     assert(book.version == 0, "initial version should be 0")
 
     local o1 = book:insert({ side = "buy", itemId = ITEM_ORE.id, price = 100, units = 10, owner = "station", placedAt = 0 })
@@ -404,7 +404,7 @@ test("OrderBookComponent.version increments on insert, remove, removeOwner, reco
     assert(book.version == 5, "recordTrade should increment version")
 
     -- Partial fill via MarketSystem:submit increments version via recordTrade
-    local stock = assert(station:get(StockComponent)) --[[@as StockComponent]]
+    local stock = assert(station:get(StockComponent))
     stock:add(ITEM_ORE.id, 100)
     local restingSell = book:insert({ side = "sell", itemId = ITEM_ORE.id, price = 120, units = 10, owner = "station", placedAt = 0 })
     local verBeforePartial = book.version
@@ -466,7 +466,7 @@ end)
 test("steady-state MarketTab frames reuse caches with zero items/depth/sort/requirements calls", function()
     local station = makeStation("SteadyStation")
     local key = "1:1"
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
 
     for _, def in ipairs({ ITEM_ORE, ITEM_REFINED, ITEM_OTHER }) do
         book:insert({ side = "sell", itemId = def.id, price = 200, units = 10, owner = "station", placedAt = 0 })
@@ -562,7 +562,7 @@ end)
 test("cache layers immediately invalidate on book mutation, search, kinds, collapse, shopping list, and station switch", function()
     local stationA = makeStation("StationA")
     local keyA = "1:1"
-    local bookA = assert(stationA:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local bookA = assert(stationA:get(OrderBookComponent))
 
     bookA:insert({ side = "sell", itemId = ITEM_ORE.id, price = 200, units = 10, owner = "station", placedAt = 0 })
     bookA:insert({ side = "sell", itemId = ITEM_REFINED.id, price = 300, units = 10, owner = "station", placedAt = 0 })
@@ -649,7 +649,7 @@ test("cache layers immediately invalidate on book mutation, search, kinds, colla
 
     -- Switching to another station resets/replaces cached listing and playerOrders
     local stationB = makeStation("StationB")
-    local bookB = assert(stationB:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local bookB = assert(stationB:get(OrderBookComponent))
     bookB:insert({ side = "sell", itemId = ITEM_OTHER.id, price = 999, units = 3, owner = "station", placedAt = 0 })
     meridianState.docked = { key = "1:2", hideout = false }
     resetUiLog()
@@ -668,7 +668,7 @@ end)
 ------------------------------------------------------------------------------
 test("trade pane displays sellers lowest-first and buyers highest-first without mutating book:orders", function()
     local station = makeStation("OrderSortStation")
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
 
     -- Insert out of order
     local sellPrices = { 300, 120, 250, 120, 180 }
@@ -708,10 +708,10 @@ test("trade pane displays sellers lowest-first and buyers highest-first without 
             mode = "buy"
             i = i + 3
         elseif mode == "sell" and c == "this station" then
-            renderedSells[#renderedSells + 1] = tonumber(uiLog.cells[i + 2]) --[[@as integer]]
+            renderedSells[#renderedSells + 1] = math.floor(assert(tonumber(uiLog.cells[i + 2])))
             i = i + 3
         elseif mode == "buy" and c == "this station" then
-            renderedBuys[#renderedBuys + 1] = tonumber(uiLog.cells[i + 2]) --[[@as integer]]
+            renderedBuys[#renderedBuys + 1] = math.floor(assert(tonumber(uiLog.cells[i + 2])))
             i = i + 3
         else
             i = i + 1

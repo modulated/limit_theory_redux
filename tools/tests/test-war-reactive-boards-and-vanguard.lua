@@ -67,7 +67,32 @@ local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
 ------------------------------------------------------------------------------
 -- Setup mock galaxy, polities, and game state
 ------------------------------------------------------------------------------
-local galaxy = {
+---@class (exact) WarMockGalaxy : Galaxy
+---@field __index? WarMockGalaxy
+local WarMockGalaxyMT = {}
+WarMockGalaxyMT.__index = WarMockGalaxyMT
+
+---@class (exact) WarMockPolity : Polity
+---@field __index? WarMockPolity
+local WarMockPolityMT = {}
+WarMockPolityMT.__index = WarMockPolityMT
+
+---@class (exact) WarMockGame : Meridian
+---@field __index? WarMockGame
+local WarMockGameMT = {}
+WarMockGameMT.__index = WarMockGameMT
+
+---@class (exact) WarMockDock : StationDock
+---@field __index? WarMockDock
+local WarMockDockMT = {}
+WarMockDockMT.__index = WarMockDockMT
+
+---@class (exact) WarMockNpcRecord : NpcRecord
+---@field __index? WarMockNpcRecord
+local WarMockNpcRecordMT = {}
+WarMockNpcRecordMT.__index = WarMockNpcRecordMT
+
+local galaxy = setmetatable({
     systems = {
         [1] = { id = 1, name = "Solis",    hostility = 1, links = { 1 } },
         [2] = { id = 2, name = "Kestrel",  hostility = 1, links = { 1, 2 } },
@@ -79,17 +104,17 @@ local galaxy = {
         [2] = { a = 2, b = 3 },
         [3] = { a = 3, b = 4 },
     },
-}
+}, WarMockGalaxyMT)
 
 local function resetPolities()
     Polities:reset()
-    Polities.galaxy = galaxy --[[@as Galaxy]]
+    Polities.galaxy = galaxy
     Polities.rounds = 20
     Polities.list = {
-        { id = "p1", kind = Factions.Security, name = "Vespera Concord", short = "Vespera", color = { 0.3, 0.7, 1.0 }, line = "bulwark" },
-        { id = "p2", kind = Factions.Security, name = "Aurelian Directorate", short = "Aurelian", color = { 0.9, 0.7, 0.3 }, line = "lance" },
-        { id = "p3", kind = Factions.Pirate,   name = "Crimson Fleet", short = "Crimson", color = { 1.0, 0.3, 0.3 }, line = "reaver" },
-    } --[[@as Polity[] ]]
+        setmetatable({ id = "p1", kind = Factions.Security, name = "Vespera Concord", short = "Vespera", color = { 0.3, 0.7, 1.0 }, line = "bulwark" }, WarMockPolityMT),
+        setmetatable({ id = "p2", kind = Factions.Security, name = "Aurelian Directorate", short = "Aurelian", color = { 0.9, 0.7, 0.3 }, line = "lance" }, WarMockPolityMT),
+        setmetatable({ id = "p3", kind = Factions.Pirate,   name = "Crimson Fleet", short = "Crimson", color = { 1.0, 0.3, 0.3 }, line = "reaver" }, WarMockPolityMT),
+    }
     for _, p in ipairs(Polities.list) do Polities.byId[p.id] = p end
     Polities.hold = {
         [1] = { owner = "p1", shares = { p1 = 0.85, p3 = 0.15 } },
@@ -110,17 +135,17 @@ local mockStationEntity = {
 
 ---@type { title: string, msg: string }[]
 local alerts = {}
-local rawGame = {
+local lawfulDock = setmetatable({ key = "st_1", label = "Solis Prime", faction = "p1", position = Position(0, 0, 0), entity = mockStationEntity }, WarMockDockMT)
+local solisDock = setmetatable({ key = "st_2", label = "Solis Dock",  faction = "p1", position = Position(10, 0, 0), entity = mockStationEntity }, WarMockDockMT)
+local hideoutDock = setmetatable({ key = "hd_1", label = "Red Den",     faction = "p3", hideout = true, position = Position(20, 0, 0), entity = mockStationEntity }, WarMockDockMT)
+
+local rawGame = setmetatable({
     currentSystemId = 1,
     simTime = 1000,
     galaxy = galaxy,
     npcs = {
         places = {
-            docks = {
-                { key = "st_1", label = "Solis Prime", faction = "p1", position = Position(0, 0, 0), entity = mockStationEntity },
-                { key = "st_2", label = "Solis Dock",  faction = "p1", position = Position(10, 0, 0), entity = mockStationEntity },
-                { key = "hd_1", label = "Red Den",     faction = "p3", hideout = true, position = Position(20, 0, 0), entity = mockStationEntity },
-            },
+            docks = { lawfulDock, solisDock, hideoutDock },
             gates = {
                 { destination = galaxy.systems[2], position = Position(15, 0, 0) },
             },
@@ -139,10 +164,8 @@ local rawGame = {
     alert = function(_, title, msg)
         alerts[#alerts + 1] = { title = title, msg = msg }
     end,
-}
-local game = rawGame --[[@as Meridian]]
-local lawfulDock = rawGame.npcs.places.docks[1] --[[@as StationDock]]
-local hideoutDock = rawGame.npcs.places.docks[3] --[[@as StationDock]]
+}, WarMockGameMT)
+local game = rawGame
 
 ------------------------------------------------------------------------------
 -- 1. War-reactive ContractBoard: weights, rewards, and war-front briefings
@@ -313,8 +336,7 @@ do
     assert(sampleRaidOffer ~= nil)
     BountyBoard:reset()
     BountyBoard.offers[1] = sampleRaidOffer
-    local rawFakeRecord = { label = sampleRaidOffer.callsign, faction = "p3" }
-    local fakeRecord = rawFakeRecord --[[@as NpcRecord]]
+    local fakeRecord = setmetatable({ label = sampleRaidOffer.callsign, faction = "p3" }, WarMockNpcRecordMT)
     rawset(rawGame, "spawnBountyTarget", function() return fakeRecord end)
     local okAcc = BountyBoard:accept(sampleRaidOffer, game)
     check(okAcc == true, "Accepted wartime bounty offer")
