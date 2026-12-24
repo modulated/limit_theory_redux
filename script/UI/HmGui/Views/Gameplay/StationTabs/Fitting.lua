@@ -8,6 +8,7 @@ local ShipPlan = require("UI.HmGui.Views.Gameplay.StationTabs.ShipPlan")
 local E = require("UI.HmGui.Styles.EdgeStyle").color
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+local RichText = require("UI.HmGui.Components.Hud.RichText")
 local C, F = StationFrame.C, StationFrame.F
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
 local truncate, button, rule = StationFrame.truncate, StationFrame.button, StationFrame.rule
@@ -24,6 +25,10 @@ local StationTabs = {}
 
 local GAP = 14
 local BAR_H = 40   -- the ship's name, and what is done to the whole ship
+local TRAIT_ROW_GAP = 6
+local TRAIT_BTN_GAP = 8
+local TRAIT_BTN_H = 34
+local TRAIT_LABEL_H = 24
 local SIDE_W = 384 -- a column of figures
 local SIDE_GAP = 20
 local STAT_ROW_H = 25
@@ -200,61 +205,157 @@ local function savedFits(ship, flying, hangar, W, refresh)
     StationFrame.endList()
 end
 
+---@type RichTextHolder
+local traitTextCache = {}
+
+--- Design-pixel width of `text` rendered in `fontName` at design `size`.
+---@param text string
+---@param fontName string
+---@param size number
+---@return number
+local function textWidth(text, fontName, size)
+    local font = StationFrame.font(fontName, size)
+    return math.ceil(font:getSize(text).z / StationFrame.scale())
+end
+
+--- Design-pixel width of a default `StationFrame.button(label)`.
+---@param label string
+---@return number
+local function buttonWidth(label)
+    local font = StationFrame.font(F.BODY_SEMI, 13)
+    local screenW = math.ceil(font:getSize(StationFrame.sentence(label)).z) + 2 * px(14) + 2
+    return math.ceil(screenW / StationFrame.scale())
+end
+
+--- Design-pixel height of `StationFrame.para(width, text, size)`.
+---@param text string
+---@param width number
+---@param size number
+---@return number
+local function paraHeight(text, width, size)
+    local font = StationFrame.font(F.BODY, size)
+    local lines = RichText.layout(traitTextCache, text, font, px(width))
+    local lineH = math.max(font:getLineHeight(), math.ceil(font:getSize("Ag").w))
+    local totalPx = #lines * lineH + math.max(0, #lines - 1) * px(3)
+    return math.ceil(totalPx / StationFrame.scale())
+end
+
 --- The ship's name and class, and what is done to all of it.
+--- Hull traits (when present) live on a dedicated wrapped row beneath the top bar.
 ---@param flying PlayerShip
 ---@param class string
 ---@param W number
 ---@param refresh fun() writes the ship's record and works its stats out again
+---@return number barH rendered header height in design pixels
 local function shipBar(flying, class, W, refresh)
     local st = state.fitting
-    Gui:beginStackContainer()
-    Gui:setFixedSize(px(W), px(BAR_H))
-    Gui:beginHorizontalContainer()
-    Gui:setAlignment(LEFT, MIDDLE)
-    Gui:setChildrenAlignment(LEFT, MIDDLE)
-    Gui:setSpacing(px(14))
-    txt(flying.name, F.HEAD, 24, C.TEXT)
     local hull = PlayerFleet.hullOf(flying)
-    txt(ItemTiers.classLabel(class) .. (hull and hull.role and "  ·  " .. hull.role or ""), F.BODY, 14, C.SUB)
+    local meta = ItemTiers.classLabel(class) .. (hull and hull.role and "  ·  " .. hull.role or "")
     -- What the hull does by itself; a Chimera is rigged for one of several
     local running = PlayerFleet.traitOf(flying)
     local traits = hull and hull.traits or {}
-    for i, trait in ipairs(traits) do
+
+    local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
+    local insured = ShipInsurance:policyFor(flying.id) ~= nil
+    local insureCost = not insured and ShipInsurance:quote(flying, "hull") or 0
+    local insureLabel = insured and "✓ Hull insured"
+        or string.format("Insure hull  %s", StationFrame.credits(insureCost))
+    local savedLabel = st.saved and "Back to parts" or "Saved fits"
+    local stripLabel = "Strip all"
+
+    local insureW = insured and textWidth(insureLabel, F.BODY_SEMI, 13) or buttonWidth(insureLabel)
+    local rightW = insureW + buttonWidth(savedLabel) + buttonWidth(stripLabel) + 2 * 10
+    local leftBudget = math.max(1, W - rightW - 20)
+    local metaW = meta ~= "" and math.min(textWidth(meta, F.BODY, 14), math.floor(leftBudget * 0.45)) or 0
+    local nameBudget = math.max(0, leftBudget - metaW - (metaW > 0 and 14 or 0))
+
+    local desc = running and running.description or nil
+    local descW, traitRowH = 0, 0
+    local barH = BAR_H
+    if #traits > 0 then
+        local leftTraitW = 0
         if #traits == 1 then
-            txt(trait.displayName, F.BODY_SEMI, 14, C.ACCENT_HI)
-        elseif button(trait.displayName, { kind = trait == running and "on" or nil }) and trait ~= running then
-            game():setShipRole(i)
-            refresh()
-            notify(string.format("Rigged as a %s", trait.displayName:lower()))
+            leftTraitW = textWidth(traits[1].displayName, F.BODY_SEMI, 14)
+        else
+            for i, trait in ipairs(traits) do
+                leftTraitW = leftTraitW + buttonWidth(trait.displayName) + (i > 1 and TRAIT_BTN_GAP or 0)
+            end
         end
+        descW = math.max(120, W - leftTraitW - 14)
+        local descH = (desc and desc ~= "") and paraHeight(desc, descW, 13) or 0
+        traitRowH = math.max(#traits > 1 and TRAIT_BTN_H or TRAIT_LABEL_H, descH)
+        barH = BAR_H + TRAIT_ROW_GAP + traitRowH
+
+        Gui:beginVerticalContainer()
+        Gui:setFixedSize(px(W), px(barH))
+        Gui:setSpacing(px(TRAIT_ROW_GAP))
     end
-    if running then txt(running.description, F.BODY, 13, C.SUB) end
+
+    Gui:beginStackContainer()
+    Gui:setFixedSize(px(W), px(BAR_H))
+    Gui:beginHorizontalContainer()
+    Gui:setFixedSize(px(leftBudget), px(BAR_H))
+    Gui:setClipping(true)
+    Gui:setAlignment(LEFT, MIDDLE)
+    Gui:setChildrenAlignment(LEFT, MIDDLE)
+    Gui:setSpacing(px(14))
+    txt(truncate(flying.name, nameBudget, F.HEAD, 24), F.HEAD, 24, C.TEXT)
+    if metaW > 0 then
+        txt(truncate(meta, metaW, F.BODY, 14), F.BODY, 14, C.SUB)
+    end
     Gui:endContainer()
     Gui:beginHorizontalContainer()
     Gui:setAlignment(RIGHT, MIDDLE)
     Gui:setChildrenAlignment(LEFT, MIDDLE)
     Gui:setSpacing(px(10))
-    local ShipInsurance = require("Modules.Economy.Managers.ShipInsurance")
-    if ShipInsurance:policyFor(flying.id) then
-        txt("✓ Hull insured", F.BODY_SEMI, 13, C.VALUE)
+    if insured then
+        txt(insureLabel, F.BODY_SEMI, 13, C.VALUE)
     else
-        local cost = ShipInsurance:quote(flying, "hull")
-        if button(string.format("Insure hull  %s", StationFrame.credits(cost)),
-                { enabled = require("Modules.Economy.Managers.PlayerWallet").balance >= cost }) then
+        if button(insureLabel,
+                { enabled = require("Modules.Economy.Managers.PlayerWallet").balance >= insureCost }) then
             local ok, err = ShipInsurance:buy(flying, "hull")
             notify(ok and "Hull covered: if it is lost, a new one waits for you."
                 or StationFrame.failureText("Insurance failed", err), ok)
         end
     end
-    if button(st.saved and "Back to parts" or "Saved fits", { kind = st.saved and "on" or nil }) then
+    if button(savedLabel, { kind = st.saved and "on" or nil }) then
         st.saved = not st.saved
     end
-    if button("Strip all", { kind = "danger", hold = true, popupHold = true,
+    if button(stripLabel, { kind = "danger", hold = true, popupHold = true,
             enabled = PlayerFleet.fittingCount(flying) > 0 }) then
         game():stripShip(flying)
     end
     Gui:endContainer()
     Gui:endContainer()
+
+    if #traits > 0 then
+        Gui:beginHorizontalContainer()
+        Gui:setFixedSize(px(W), px(traitRowH))
+        Gui:setChildrenAlignment(LEFT, MIDDLE)
+        Gui:setSpacing(px(14))
+        if #traits == 1 then
+            txt(traits[1].displayName, F.BODY_SEMI, 14, C.ACCENT_HI)
+        else
+            Gui:beginHorizontalContainer()
+            Gui:setChildrenAlignment(LEFT, MIDDLE)
+            Gui:setSpacing(px(TRAIT_BTN_GAP))
+            for i, trait in ipairs(traits) do
+                if button(trait.displayName, { kind = trait == running and "on" or nil }) and trait ~= running then
+                    game():setShipRole(i)
+                    refresh()
+                    notify(string.format("Rigged as a %s", trait.displayName:lower()))
+                end
+            end
+            Gui:endContainer()
+        end
+        if desc and desc ~= "" then
+            StationFrame.para(descW, desc, 13, C.SUB)
+        end
+        Gui:endContainer()
+        Gui:endContainer()
+    end
+
+    return barH
 end
 
 ---@param _station Entity
@@ -421,10 +522,10 @@ function StationTabs.fitting(_station, W, H)
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(W), px(H))
     Gui:setSpacing(px(GAP))
-    shipBar(flying, class, W, refresh)
+    local barH = shipBar(flying, class, W, refresh)
 
     -- The ship, and its figures either side
-    local mainH = H - BAR_H - PARTS_H - 3 * GAP
+    local mainH = math.max(120, H - barH - PARTS_H - 3 * GAP)
     local midW = W - 2 * (SIDE_W + SIDE_GAP)
     Gui:beginHorizontalContainer()
     Gui:setFixedSize(px(W), px(mainH))
