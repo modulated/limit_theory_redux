@@ -1415,7 +1415,7 @@ end
 ---@field def ItemDefinition
 ---@field weight number
 
----@class SimOreList
+---@class (exact) SimOreList
 ---@field [integer] SimOreEntry
 ---@field total number
 

@@ -31,7 +31,7 @@ local AsteroidOre = {}
 --- Set by `MiningField`: how much of its ore a rock has left right now, for
 --- rocks the miners are working. Without one (or for a rock it does not
 --- track) a rock holds its untouched maximum.
----@class WeightedOreList
+---@class (exact) WeightedOreList
 ---@field [integer] { def: ItemDefinition, weight: number }
 ---@field total number
 

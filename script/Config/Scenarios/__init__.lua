@@ -102,9 +102,10 @@
 
 local Custom = require("Config.Scenarios.Custom")
 
----@class Scenarios
+---@class (exact) Scenarios
 ---@field [integer] Scenario
 ---@field default Scenario
+---@field find fun(id: string|nil, settings?: CustomSettings|CustomSettingsInput): Scenario|nil
 local Scenarios = {}
 
 local sandboxDef = require("Config.Scenarios.Sandbox")

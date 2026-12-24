@@ -20,7 +20,7 @@
 ---@field Free 4
 ---@field RTS 5
 
----@class EnumsCameraModeNames
+---@class (exact) EnumsCameraModeNames
 ---@field [integer] string
 
 ---@class (exact) EnumsColorGrades
@@ -55,7 +55,7 @@
 ---@field MouseDY 8
 ---@field MouseWheel 9
 
----@class EnumsCursorStyleNames
+---@class (exact) EnumsCursorStyleNames
 ---@field [integer] string
 
 ---@class (exact) EnumsCursorStyles
@@ -162,7 +162,7 @@
 ---@field AsteroidBeltTypes EnumsGenAsteroidBeltTypes
 ---@field AsteroidTypes EnumsGenAsteroidTypes
 
----@class EnumsHudStyleNames
+---@class (exact) EnumsHudStyleNames
 ---@field [integer] string
 
 ---@class (exact) EnumsHudTacMapRanges
@@ -208,7 +208,7 @@
 ---@field Capital 1
 ---@field Basic 2
 
----@class EnumsSoundGroupLimits
+---@class (exact) EnumsSoundGroupLimits
 ---@field [integer] integer
 
 ---@class (exact) EnumsSoundGroups

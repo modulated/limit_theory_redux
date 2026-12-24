@@ -3,7 +3,7 @@
   Includes some useful generic algorithms for common linear list operations.
 ----------------------------------------------------------------------------]]
 --
----@class List<T>: { [integer]: T }
+---@class (exact) List<T>: { [integer]: T }
 ---@field [integer] T
 ---@overload fun<T>(...: T): List<T>
 local List = Class("List",

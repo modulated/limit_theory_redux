@@ -3,13 +3,13 @@
 
 ---@meta
 
----@class FfiNumberArray: ffi.cdata*
+---@class (exact) FfiNumberArray: ffi.cdata*
 ---@field [integer] number
 
----@class FfiIntegerArray: ffi.cdata*
+---@class (exact) FfiIntegerArray: ffi.cdata*
 ---@field [integer] integer
 
----@class FfiUint64Array: ffi.cdata*
+---@class (exact) FfiUint64Array: ffi.cdata*
 ---@field [integer] uint64
 
 ---@alias FfiInitScalar integer|number|boolean|string|ffi.cdata*
