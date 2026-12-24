@@ -1,7 +1,11 @@
+local SystemNames = require("Shared.Generation.SystemNames")
+local WrittenNames = require("Shared.Generation.WrittenNames")
+
 --- Procedural names for the galaxy's powers (Modules/NPC/Polities.lua):
 --- realms that hold constellations of systems, pirate clans on the fringes,
 --- and the merchants' guild. Each game's names come from its galaxy seed,
---- so a saved game keeps them.
+--- so a saved game keeps them. About one in three is a written one
+--- (WrittenNames).
 ---@class (exact) FactionNames
 ---@field root fun(rng: RNG, used: table<string, boolean>): string
 ---@field realm fun(rng: RNG, used: table<string, boolean>, index: integer): string, string, string, number[]
@@ -9,22 +13,10 @@
 ---@field guild fun(rng: RNG, used: table<string, boolean>): string, string
 local FactionNames = {}
 
-local ONSETS = {
-    "Ae", "Al", "Ar", "Bel", "Cal", "Cor", "Dra", "El", "Eth", "Fal", "Gal", "Hal", "Ith", "Kae",
-    "Kor", "Lys", "Mor", "Nyr", "Or", "Pyr", "Quel", "Rha", "Sel", "Sol", "Tal", "Thal", "Ul",
-    "Vae", "Vor", "Xan", "Ys", "Zer",
-}
-local MIDDLES = { "a", "e", "i", "o", "ae", "ia", "", "" }
-local CODAS = {
-    "ra", "ris", "thas", "dor", "nyx", "mir", "lune", "vane", "thea", "rion", "dris", "goth",
-    "vex", "seth", "lan", "cor", "thys", "mar", "dun", "wyn",
-}
-
 -- {R} is the realm's root name
 local REALMS = {
-    "The {R} Concord", "Dominion of {R}", "The {R} Hegemony", "Throne of {R}", "Covenant of {R}",
-    "The {R} Ascendancy", "Free Worlds of {R}", "The {R} Compact", "Imperium of {R}",
-    "The {R} Directorate", "Sovereignty of {R}", "The {R} Synod",
+    "The {R} Regency", "Palatinate of {R}", "The {R} Mandate", "Crown of {R}", "The {R} Remainder", "Marches of {R}",
+    "Protectorate of {R}", "The {R} Tetrarchy", "Throne of {R}", "The {R} Synod", "Covenant of {R}", "Dominion of {R}",
 }
 local TROOPERS = { "Warden", "Lancer", "Sentinel", "Marshal", "Templar", "Vigil", "Cohort", "Paladin" }
 
@@ -37,8 +29,7 @@ local CLAN_NOUNS = {
     "Crows", "Jackals", "Knives", "Saints", "Hounds", "Veil",
 }
 local GUILDS = {
-    "The {R} Mercantile Compact", "Guild of {R}", "The {R} Trade Syndicate", "The {R} Exchange",
-    "Consortium of {R}",
+    "The {R} Assurance", "The {R} Bourse", "{R} Tontine", "{R} Counting House", "The {R} Company", "{R} Escrow",
 }
 
 local LAWFUL_COLORS = {
@@ -57,17 +48,15 @@ local function pick(rng, list)
     return list[rng:getInt(1, #list)]
 end
 
---- A root name, e.g. "Thalarion": a few syllables, not one already used.
+--- A root name, e.g. "Morghast": an old gate world's, not one already used.
 ---@param rng RNG
 ---@param used table<string, boolean>
 ---@return string
 function FactionNames.root(rng, used)
     local name, onset = "", ""
     for _ = 1, 30 do
-        onset = pick(rng, ONSETS)
-        -- No two roots start alike; no vowel piled on a vowel
-        local middle = onset:find("[aeiou]$") and "" or pick(rng, MIDDLES)
-        name = onset .. middle .. pick(rng, CODAS)
+        name, onset = SystemNames.gateWorld(rng)
+        -- No two roots start alike
         if not used[name] and not used["onset:" .. onset] and #name <= 10 then break end
     end
     used[name] = true
@@ -80,8 +69,9 @@ end
 ---@param index integer which realm (its colour)
 ---@return string name, string short, string trooper, number[] color
 function FactionNames.realm(rng, used, index)
-    local root = FactionNames.root(rng, used)
-    local name = pick(rng, REALMS):gsub("{R}", root)
+    local written = WrittenNames.power(rng, WrittenNames.realms, used)
+    local root = written and written.short or FactionNames.root(rng, used)
+    local name = written and written.name or pick(rng, REALMS):gsub("{R}", root)
     local trooper = pick(rng, TROOPERS)
     for _ = 1, 10 do
         if not used["trooper:" .. trooper] then break end
@@ -96,6 +86,9 @@ end
 ---@param index integer which clan (its colour)
 ---@return string name, string short, number[] color
 function FactionNames.clan(rng, used, index)
+    local color = CLAN_COLORS[(index - 1) % #CLAN_COLORS + 1]
+    local written = WrittenNames.power(rng, WrittenNames.clans, used)
+    if written then return written.name, written.short, color end
     ---@type string
     local short
     for _ = 1, 20 do
@@ -108,13 +101,15 @@ function FactionNames.clan(rng, used, index)
     end
     used[short] = true
     local name = short:find("'s ") and short or ("The " .. short)
-    return name, short, CLAN_COLORS[(index - 1) % #CLAN_COLORS + 1]
+    return name, short, color
 end
 
 ---@param rng RNG
 ---@param used table<string, boolean>
 ---@return string name, string short
 function FactionNames.guild(rng, used)
+    local written = WrittenNames.power(rng, WrittenNames.guilds, used)
+    if written then return written.name, written.short end
     local root = FactionNames.root(rng, used)
     return (pick(rng, GUILDS):gsub("{R}", root)), root
 end

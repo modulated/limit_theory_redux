@@ -30,11 +30,6 @@ package.path = table.concat({
 local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true })
 
-local nameCount = 0
-package.loaded["Core.ECS.Words"] = { getCoolName = function()
-    nameCount = nameCount + 1
-    return "System " .. nameCount
-end }
 package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator"] = {
     ---@param rng HeadlessRNG
     ---@param _ integer|nil

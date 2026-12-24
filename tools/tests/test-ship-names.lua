@@ -1,13 +1,17 @@
 --[[----------------------------------------------------------------------------
-  test-ship-names.lua: the word bank ships and pilots are named from
-  (Shared/Generation/ShipNames.lua).
+  test-ship-names.lua: the words ships and pilots are named from
+  (Shared/Generation/ShipNames.lua), and the written names mixed in with those
+  of ships, systems and powers (WrittenNames.lua, SystemNames.lua).
 
   Usage (from the repository root): luajit tools/tests/test-ship-names.lua
 ------------------------------------------------------------------------------]]
 
 package.path = "./script/?.lua;./script/?/__init__.lua;./tools/?.lua;" .. package.path
 
+local FactionNames = require("Modules.NPC.FactionNames")
 local ShipNames = require("Shared.Generation.ShipNames")
+local SystemNames = require("Shared.Generation.SystemNames")
+local WrittenNames = require("Shared.Generation.WrittenNames")
 
 local passed, failed = 0, 0
 ---@param name string
@@ -47,6 +51,9 @@ function counter:getInt(lo, hi)
     self.n = self.n + 1
     return lo + self.n % (hi - lo + 1)
 end
+--- Never a written name.
+---@return number
+function counter:getUniform() return 0.99 end
 local rng = counter --[[@as RNG]]
 
 local twice = repeats({ ShipNames.outlawFirst, ShipNames.outlawLast, ShipNames.hulls })
@@ -83,6 +90,59 @@ for label, names in pairs(ShipNames.trades) do
     end
     check(label .. ": every word comes up", kinds == #names)
 end
+
+-- The written names
+math.randomseed(11)
+local dice = {}
+---@param lo integer
+---@param hi integer
+---@return integer
+function dice:getInt(lo, hi) return math.random(lo, hi) end
+---@return number
+function dice:getUniform() return math.random() end
+local chance = dice --[[@as RNG]]
+
+---@type table<string, boolean>
+local written = {}
+for _, list in ipairs({ WrittenNames.systems, WrittenNames.warships, WrittenNames.haulers, WrittenNames.pirateShips }) do
+    for _, name in ipairs(list) do
+        check("written once: " .. name, not written[name])
+        written[name] = true
+    end
+end
+local drawn, ofThose, doubled = 0, 0, 0
+for _ = 1, 200 do -- galaxies
+    ---@type table<string, boolean>, table<string, boolean>
+    local taken, seen = {}, {}
+    for _ = 1, 16 do
+        local name = SystemNames.draw(chance, taken)
+        drawn = drawn + 1
+        ofThose = ofThose + (written[name] and 1 or 0)
+        doubled = doubled + (seen[name] and 1 or 0)
+        seen[name] = true
+    end
+    for i = 1, 4 do
+        local realm, short = FactionNames.realm(chance, taken, i)
+        local clan = FactionNames.clan(chance, taken, i)
+        for _, name in ipairs({ realm, short, clan }) do
+            -- (a realm whose ships go by its own whole name has one, not two)
+            if name ~= realm or short ~= realm then doubled = doubled + (seen[name] and 1 or 0) end
+            seen[name] = true
+        end
+    end
+end
+check(string.format("about one system in three has a written name (%.2f)", ofThose / drawn), math.abs(ofThose / drawn - 1 / 3) < 0.05)
+check(string.format("no two systems, realms or clans of a galaxy share a name (%d)", doubled), doubled == 0)
+local ships = 0
+for _ = 1, 900 do ships = ships + (written[ShipNames.outlaw(chance, {})] and 1 or 0) end
+check(string.format("nor do outlaws always make theirs up (%d of 900)", ships), ships > 230 and ships < 370)
+local warships = 0
+for _ = 1, 900 do
+    local name = ShipNames.hull(chance, {}, true)
+    for _, w in ipairs(WrittenNames.warships) do warships = warships + (w == name and 1 or 0) end
+    for _, h in ipairs(WrittenNames.haulers) do check("no warship is called " .. h, h ~= name) end
+end
+check(string.format("a lost warship can have a warship's name (%d of 900)", warships), warships > 230 and warships < 370)
 
 print(string.format("test-ship-names: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

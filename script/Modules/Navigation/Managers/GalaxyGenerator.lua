@@ -1,4 +1,4 @@
-local Words = require("Core.ECS.Words")
+local SystemNames = require("Shared.Generation.SystemNames")
 local PositionCalculator = require("Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator")
 
 --- The galaxy around the played star system: its star systems as nodes and
@@ -75,7 +75,8 @@ end
 ---@param count integer
 ---@param universe GalaxyUniverseScale UniverseScaleConfig.universe
 ---@param cfg GalaxyGenConfig Config.game.galaxy
-local function placeSystems(rng, systems, count, universe, cfg)
+---@param used table<string, boolean> the names taken
+local function placeSystems(rng, systems, count, universe, cfg, used)
     local minDist = universe.radius * (cfg.minSeparation or 0)
     local tries = math.max(1, cfg.placementTries or 1)
 
@@ -99,7 +100,7 @@ local function placeSystems(rng, systems, count, universe, cfg)
 
         systems[id] = {
             id = id,
-            name = Words.getCoolName(rng),
+            name = SystemNames.draw(rng, used),
             seed = rng:get64(),
             position = assert(best),
             links = {},
@@ -289,17 +290,20 @@ function GalaxyGenerator:generate(seed, home, universe, cfg)
 
     local count = rng:getInt(cfg.systemCount.min, cfg.systemCount.max)
 
+    ---@type table<string, boolean>
+    local used = {}
+    if home.name then used[home.name] = true end
     ---@type Galaxy
     local galaxy = { systems = {}, links = {}, radius = universe.radius }
     galaxy.systems[1] = {
         id = 1,
-        name = home.name or Words.getCoolName(rng),
+        name = home.name or SystemNames.draw(rng, used),
         seed = 0, -- the played system already exists; it has its own seed
         position = home.position,
         links = {},
     }
 
-    placeSystems(rng, galaxy.systems, count, universe, cfg)
+    placeSystems(rng, galaxy.systems, count, universe, cfg, used)
     linkSpanningTree(galaxy)
     linkNearestNeighbours(galaxy, cfg)
     linkSecondRoutes(galaxy, cfg)

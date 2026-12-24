@@ -24,13 +24,6 @@ end)()
 local HeadlessEnv = dofile(repoRoot .. "/tools/lib/headless_env.lua")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true })
 
-local nameCount = 0
-package.loaded["Core.ECS.Words"] = {
-    getCoolName = function()
-        nameCount = nameCount + 1
-        return "System " .. nameCount
-    end,
-}
 package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator"] = {
     ---@param rng HeadlessRNG
     ---@param _ string|nil
@@ -45,6 +38,7 @@ package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalcul
 package.loaded["Shared.Audio.Sfx"] = setmetatable({}, { __index = function() return function() end end })
 
 require("Shared.Definitions")
+local Factions = require("Modules.NPC.Factions")
 local Polities = require("Modules.NPC.Polities")
 local PolityDoctrines = require("Modules.NPC.PolityDoctrines")
 local Reputation = require("Modules.NPC.Reputation")
@@ -579,7 +573,10 @@ print("Test 6: Situational station hail selection")
 MarketEvents:reset()
 Reputation:reset()
 FactionRanks:reset()
-local hailSysId = 5
+-- A system that a realm holds (not the first: it is where the player starts)
+---@type integer
+local hailSysId = 2
+while Factions.kind(Polities.hold[hailSysId].owner) ~= Factions.Security do hailSysId = hailSysId + 1 end
 local hailHold = Polities.hold[hailSysId]
 local hailFaction = hailHold.owner
 local mockGame = ({ currentSystemId = hailSysId, galaxy = g1, simTime = 500 }) --[[@as Meridian]]

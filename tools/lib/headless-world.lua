@@ -485,16 +485,6 @@ function HeadlessWorld.setup(opts)
         })
     end)
 
-    local nameCount = 0
-    HeadlessEnv.setPreload("Core.ECS.Words", function()
-        return {
-            getCoolName = function()
-                nameCount = nameCount + 1
-                return "System " .. tostring(nameCount)
-            end,
-        }
-    end)
-
     HeadlessEnv.setPreload("Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator", function()
         return {
             ---@param rng HeadlessRNG
