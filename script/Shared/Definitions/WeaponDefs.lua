@@ -493,6 +493,8 @@ for _, v in ipairs(require("Shared.Data.WeaponClassData").variants()) do
     spec.ramp = v.ramp
     spec.rampTime = v.rampTime
     spec.anchors = v.anchors
+    spec.tears = v.tears
+    spec.tearChance = v.tearChance
     spec.ai = { activeByDefault = base.ai.activeByDefault }
     WeaponDefinition(spec)
 end

@@ -131,11 +131,15 @@ end
 function Rifts.readings(game, key)
     for _, z in ipairs(ResourceZones.zones) do
         if z.key == key and z.kind == "rift" then
-            return {
+            local out = {
                 "state: " .. Rifts.state(game, z):lower(),
                 "bounty if closed: " .. PlayerWallet.format(Rifts.payFor(z)),
                 "hazard: opens if raked too hard",
             }
+            if game:fitStat("riftSight", 0) > 0 then
+                out[#out + 1] = "trace: " .. require("Modules.NPC.RiftEntities").trace(game, z)
+            end
+            return out
         end
     end
     return {}
@@ -292,6 +296,7 @@ function Rifts.open(game, zone)
     ResourceZones:syncPersisted(zone)
     FeedbackCue.emit("rift_open")
     game:alert("RIFT", zone.name .. " has opened.", WARN)
+    require("Modules.NPC.RiftEntities").opened(game, zone)
     local ship = game.playerShip
     if not ship or game.debugGod or Rifts.distance(game, zone) > zone.radius then return end
     local defense, health = ship:get(ConstructComponents.Defense), ship:get(CoreComponents.Health)

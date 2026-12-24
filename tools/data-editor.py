@@ -113,7 +113,7 @@ def format_module_block(d: dict[str, Any]) -> str:
     ]
     ordered_opt = [
         "class", "size", "weapon", "line", "rank", "pattern",
-        "prize", "blackMarket", "description",
+        "prize", "blackMarket", "forbidden", "description",
     ]
     for k in ordered_opt:
         v = d.get(k)

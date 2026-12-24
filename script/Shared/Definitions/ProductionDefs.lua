@@ -17,7 +17,7 @@ local Fields = require("Shared.Data.Fields")
 -- `duration` is Legacy's seconds for one run; the production system scales
 -- them by `Config.game.production.timeScale`.
 
-local FIELDS = { "id", "name", "class", "duration", "inputs", "outputs" }
+local FIELDS = { "id", "name", "class", "duration", "found", "inputs", "outputs" }
 local ENTRY_FIELDS = { "item", "count" }
 
 local file = Toml.load("recipes.toml")
@@ -63,6 +63,7 @@ for _, f in ipairs(Fields.of(file, "recipes.toml"):subList("recipe", "recipe", F
         name = name,
         class = f:oneOf("class", ProductionDefinition.Class),
         duration = f:num("duration", 0.001),
+        found = f:optBool("found"),
         inputs = entries(f, "inputs"),
         outputs = outputs,
     })

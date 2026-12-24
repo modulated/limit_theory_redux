@@ -53,6 +53,8 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field ramp number|nil a beam's damage grows to this many times over `rampTime` seconds on one target
 ---@field rampTime number|nil
 ---@field anchors boolean|nil the ship's engines cut out while it fires
+---@field tears number|nil a hit in deep space may tear a rift open, for so many seconds (RiftEntities)
+---@field tearChance number|nil how often it does, 0..1
 ---@field family string|nil a generated weapon's Enums.Weapon.Family
 ---@field variant string|nil a generated weapon's Enums.Weapon.Variant
 ---@field fingerprint string|nil a generated weapon's stats, as a key

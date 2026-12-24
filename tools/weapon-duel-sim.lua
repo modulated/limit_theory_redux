@@ -1270,7 +1270,7 @@ if not onlyHull then
     ---@type table<integer, number>
     local weaponUnitPrice = {}
     for _, fit in ipairs(Fittings:getAll()) do
-        if fit.weaponId and not fit.prize and not fit.blackMarket and not fit.line and not fit.pattern then
+        if fit.weaponId and not fit.prize and not fit.blackMarket and not fit.forbidden and not fit.line and not fit.pattern then
             local it = Items:getDefinition(fit.itemId)
             local p = it and it.startEquilibriumPrice or 0
             if p > 0 and (not weaponUnitPrice[fit.weaponId] or p < weaponUnitPrice[fit.weaponId]) then

@@ -142,3 +142,14 @@ name = "Closed house"
 also = ["closed house", "closed houses"]
 kind = "Place"
 text = "Where the Vesperate sends a navigator once something in the warp starts to answer back. Nobody visits, and the houses never ask for more food."
+
+[[word]]
+name = "Motes"
+kind = "Out of the rift"
+text = "A drift of cold sparks that turns together. They swarm the brightest ship and drink its weapon capacitor dry, then start on the shield. Flak scatters them."
+
+[[word]]
+name = "Husk"
+also = ["Husks"]
+kind = "Out of the rift"
+text = "A lost ship, flying wrong, with no heat inside. It uses the dead ship's own weapons, badly at first and then better. Gravity weakens it, as it does everything that comes out of a rift."

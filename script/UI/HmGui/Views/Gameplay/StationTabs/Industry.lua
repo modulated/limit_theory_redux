@@ -582,7 +582,8 @@ function StationTabs.industry(station, W, H)
                     licLabel = m.tier
                     licColor = m.tier == "Master" and C.VALUE or (m.tier == "Skilled" and C.GAIN or C.SUB)
                 else
-                    licLabel, licColor = StationFrame.credits(PlayerBlueprints.licenseCost(r)), C.DIM
+                    licLabel = r.found and "In wrecks" or StationFrame.credits(PlayerBlueprints.licenseCost(r))
+                    licColor = C.DIM
                 end
                 local rowFee = PlayerFactories:feeFor(r, key, useCopyRow)
                 local rowProfit = recipeValue(r.outputs, station) - recipeValue(r.inputs, station) - rowFee
@@ -755,7 +756,7 @@ function StationTabs.industry(station, W, H)
             Gui:beginHorizontalContainer()
             Gui:setSpacing(px(12))
             Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-            if button(string.format("BUY LICENSE  ·  %s", StationFrame.credits(licCost)), {
+            if not chosen.found and button(string.format("BUY LICENSE  ·  %s", StationFrame.credits(licCost)), {
                     kind = "primary", height = 40, size = 14, pad = 18, enabled = canBuy }) then
                 local ok, why = PlayerBlueprints:buyLicense(chosen)
                 if ok then S.UIJuice.gain("research", { title = chosenLabel, note = "LICENSE ACQUIRED" }) end
@@ -766,7 +767,8 @@ function StationTabs.industry(station, W, H)
                 ShoppingList:addRecipe(chosen.id, runs)
                 notify(string.format("Added %s ×%d to Build List.", chosenLabel, runs), true)
             end
-            txt("Permanent license · levels up as you craft", F.BODY, 13, C.DIM)
+            txt(chosen.found and "Nobody licenses this. Copies turn up in the worst wrecks."
+                or "Permanent license · levels up as you craft", F.BODY, 13, C.DIM)
             Gui:endContainer()
         else
             local free = PlayerFactories:freeLines(key, station)

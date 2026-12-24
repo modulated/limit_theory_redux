@@ -92,6 +92,8 @@ NAMED = {
     'Refined Remnant': ('shard', dict(col=(0.35, 0.33, 0.38), glyph=(1.6, 1.1, 2.4), tall=0.7)),
     'Voidpearl': ('gem', dict(tint=(0.10, 0.08, 0.16))),
     'Stilled Hour': ('shard', dict(col=(0.45, 0.5, 0.6), glyph=(1.6, 1.9, 2.6), tall=0.8)),
+    'Mote Ash': ('vials', dict(liquid=(0.9, 1.3, 1.7))),
+    'Husk Chitin': ('shard', dict(col=(0.12, 0.13, 0.13), glyph=(0.25, 0.7, 0.6), tall=0.6)),
     'Runed Lattice': ('lattice', dict(col=(0.62, 0.48, 0.2), node=(1.5, 0.7, 2.6))),
     'Gatefire': ('containment', dict(core=(0.7, 1.0, 1.9), swirl=9.0)),
     'Void Ember': ('containment', dict(core=(2.4, 0.9, 0.25), swirl=3.0)),
@@ -231,6 +233,8 @@ GUN_LOOKS = {
     'Nail Driver': dict(beam=(2.6, 0.4, 0.2), length=0.7),
     'Oathbreaker': dict(beam=(2.4, 1.9, 0.8), length=1.1),
     'Kingsbane Torpedo': dict(rows=1, cols=1, tip=(0.9, 0.65, 0.15)),
+    'Riftmaw Projector': dict(rows=1, cols=1, big=True, tip=(1.9, 0.3, 1.3)),
+    'Anathema Torpedo': dict(rows=1, cols=2, tip=(0.12, 0.04, 0.14)),
     'Worldscar Lance': dict(beam=(2.8, 0.5, 0.2), length=1.05, bore=0.14),
     "Widow's Lance": dict(beam=(1.6, 0.1, 0.4), length=1.1, bore=0.07),
 }

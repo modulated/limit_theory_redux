@@ -152,6 +152,7 @@ function PlayerBlueprints:buyLicense(recipe)
     self:ensureInit()
     if not recipe then return false, "invalid recipe" end
     if self.owned[recipe.id] then return false, "already owned" end
+    if recipe.found then return false, "nobody licenses this recipe" end
     local cost = PlayerBlueprints.licenseCost(recipe)
     if not PlayerWallet:has(cost) then
         return false, string.format("need %s", PlayerWallet.format(cost))
@@ -262,8 +263,8 @@ function PlayerBlueprints:randomDrop(rng)
     local pool = {}
     local minValue = progression().copyDrops.minOutputValue
     for _, recipe in ipairs(Productions:getAll()) do
-        if recipe.class == ProductionDefinition.Class.Factory
-            or recipe.class == ProductionDefinition.Class.Hullworks then
+        if not recipe.found and (recipe.class == ProductionDefinition.Class.Factory
+            or recipe.class == ProductionDefinition.Class.Hullworks) then
             if recipeOutputValue(recipe) >= minValue then
                 pool[#pool + 1] = recipe
             end

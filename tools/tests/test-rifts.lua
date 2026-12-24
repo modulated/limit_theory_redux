@@ -162,8 +162,8 @@ check(#Rifts.falseContacts(game) == 0, "and they are gone")
 stats.riftSight = 1
 rift.restless = 0.42
 check(Rifts.state(game, rift) == "Stirring 42%", "a spectrometer gives the figure")
-check(#Rifts.readings(game, rift.key) == 3 and Rifts.readings(game, rift.key)[1] == "state: stirring 42%",
-    "analysing it reads its state, its bounty and its hazard")
+check(#Rifts.readings(game, rift.key) == 4 and Rifts.readings(game, rift.key)[1] == "state: stirring 42%",
+    "analysing it reads its state, its bounty, its hazard and its trace")
 stats.riftSight = nil
 check(Rifts.state(game, rift) == "Stirring", "without one there is only the word")
 

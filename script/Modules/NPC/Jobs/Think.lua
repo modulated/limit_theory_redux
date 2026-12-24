@@ -566,6 +566,8 @@ function Think.chooseJob(npc, ctx)
         return Mining(npc, ctx)
     elseif stats.job == "work" then
         return Work(npc, ctx)
+    elseif npc.faction == Factions.Rift then
+        return require("Modules.NPC.RiftEntities").job(npc, ctx)
     elseif npc.faction == Factions.Vesperate then
         return require("Modules.NPC.Proctors").job()
     elseif npc.role == "security" then

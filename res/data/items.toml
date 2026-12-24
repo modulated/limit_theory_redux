@@ -3240,4 +3240,40 @@ mass = 248000
 volume = 322400.0
 price = 337925
 
-# The next free item id: 370
+[[item]]
+id = 370
+name = "Mote Ash"
+group = "Raw Materials"
+mass = 1
+volume = 0.8
+price = 520
+description = "What is left of Motes shot out of the dark. It holds a charge. Swept into a jar, it drifts to the side facing the nearest rift."
+
+[[item]]
+id = 371
+name = "Husk Chitin"
+group = "Raw Materials"
+mass = 6
+volume = 3.2
+price = 2100
+description = "Hull plate that learned to grow, cut from a destroyed Husk. A scratch in it is gone by morning."
+
+[[item]]
+id = 372
+name = "Riftmaw Projector"
+group = "Weapon"
+mass = 420
+volume = 525.0
+price = 64000
+description = "There is no treaty against it. No one would admit it needed one."
+
+[[item]]
+id = 373
+name = "Anathema Torpedo"
+group = "Weapon"
+mass = 310
+volume = 387.5
+price = 42000
+description = "Banned by a treaty every realm signed and every realm stocks."
+
+# The next free item id: 374

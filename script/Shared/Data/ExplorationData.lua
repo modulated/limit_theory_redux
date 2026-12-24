@@ -38,6 +38,7 @@ local ExplorationData = {}
 ---@field moduleChance number
 ---@field rareModuleChance number
 ---@field bpcChance number
+---@field forbiddenChance number outlawed gear, or a recipe for it
 
 --- One entry in a salvage hulk or cache drop table.
 ---@class (exact) SalvageDropEntry
@@ -69,6 +70,7 @@ local ExplorationData = {}
 ---@field archetypeOrder string[] the archetypes' keys, sorted
 ---@field modulePool string[] item names
 ---@field rareModulePool string[] item names
+---@field forbiddenPool string[] item names
 
 --- A kind of gas field or radiation vent. Its yields are item NAMES
 --- (items.toml): look them up with Items:getByName.
@@ -322,6 +324,7 @@ function ExplorationData.salvage()
             moduleChance         = a:optNum("module_chance") or 0.25,
             rareModuleChance     = rareModuleChance,
             bpcChance            = a:optNum("bpc_chance") or 0.15,
+            forbiddenChance      = a:optNum("forbidden_chance") or 0,
         }
     end
     table.sort(archetypeOrder)
@@ -346,6 +349,7 @@ function ExplorationData.salvage()
         archetypeOrder   = archetypeOrder,
         modulePool       = checkItemList(file, "[pools].modules", p and p:optStrList("modules") or nil),
         rareModulePool   = checkItemList(file, "[pools].rare_modules", p and p:optStrList("rare_modules") or nil),
+        forbiddenPool    = checkItemList(file, "[pools].forbidden", p and p:optStrList("forbidden") or nil),
     }
     return salvageCache
 end

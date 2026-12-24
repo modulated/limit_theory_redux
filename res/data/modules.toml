@@ -42,6 +42,9 @@
 #                  crowsight, warpscent, dread, ledger, hush, covenant
 #   blackMarket    true for a fitting only the pirate hideouts' fences sell,
 #                  made by no recipe (Config.game.hideouts.fittings)
+#   forbidden      true for a weapon outlawed everywhere: contraband to a scan,
+#                  sold nowhere, found in the worst wrecks or built from a
+#                  recipe found there
 #   line, rank     faction gear: the gear line (Config.game.factionGear.lines)
 #                  and the rank with its realm or clan that awards it, 1..4
 #   prize          true for a bounty prize (the Mk II variants): won from
@@ -2048,7 +2051,7 @@ name = "Rift Flux Spectrometer"
 item = "Rift Flux Spectrometer"
 slot = "module"
 class = "S"
-description = "Shows how close a rift is to opening, and charts rifts from five times as far."
+description = "Shows how close a rift is to opening and what waits behind it, and charts rifts from five times as far."
 effects = { add = { riftSight = 1 }, scale = { maxShield = 0.96 } }
 
 [[module]]
@@ -2071,4 +2074,24 @@ class = "M"
 description = "A berth for your navigator. Jumps spool 40% faster with one aboard; does nothing without."
 effects = { add = { cradle = 0.4 }, scale = { cargoMass = 0.97 } }
 
-# The next free module id: 206
+[[module]]
+id = 206
+name = "Riftmaw Projector"
+item = "Riftmaw Projector"
+forbidden = true
+slot = "weapon"
+description = "Tears a rift open where it strikes, in deep space. It doesn't control what comes out."
+weapon = "Riftmaw"
+size = "L"
+
+[[module]]
+id = 207
+name = "Anathema Torpedo"
+item = "Anathema Torpedo"
+forbidden = true
+slot = "weapon"
+description = "A raw remnant warhead that eats shields, and may leave a small rift behind."
+weapon = "Anathema"
+size = "L"
+
+# The next free module id: 208

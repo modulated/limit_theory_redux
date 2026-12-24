@@ -17,6 +17,7 @@
 ---@field displayName? string
 ---@field class string
 ---@field duration number
+---@field found? boolean
 ---@field inputs RecipeEntry[]|nil
 ---@field outputs RecipeEntry[]|nil
 
@@ -29,6 +30,7 @@ local productionClass = Class("ProductionDefinition")
 ---@field inputs RecipeEntry[]
 ---@field outputs RecipeEntry[]
 ---@field duration number seconds for one run at Legacy's pace
+---@field found boolean nobody licenses it: only copies found in wrecks run it
 ---@field Class { Powerplant: string, Refinery: string, Factory: string, Hullworks: string, Misc: string }
 ---@field new? fun(args: ProductionDefinitionArgs): ProductionDefinition
 ---@overload fun(args: ProductionDefinitionArgs): ProductionDefinition
@@ -57,6 +59,7 @@ function ProductionDefinition.new(args)
     self.inputs = args.inputs or {}
     self.outputs = args.outputs or {}
     self.duration = args.duration or 1
+    self.found = args.found == true
     return self
 end
 

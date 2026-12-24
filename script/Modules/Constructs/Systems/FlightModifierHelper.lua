@@ -60,32 +60,38 @@ function FlightModifierHelper.gaze(ship)
     return flightCtrl.gazeMult
 end
 
---- What a Banshee's wail leaves of a ship's accuracy (1 out of earshot).
+--- What a Banshee's wail leaves of a ship's accuracy (1 out of earshot), and
+--- what a Husk has of it to begin with.
 ---@param ship Entity|nil
 ---@return number
 function FlightModifierHelper.jam(ship)
     local flightCtrl = ship and ship.get and ship:get(ConstructComponents.ShipFlightControl)
-    if not flightCtrl or not flightCtrl.jamMult then return 1 end
+    if not flightCtrl then return 1 end
+    local own = flightCtrl.unsteady or 1
+    if not flightCtrl.jamMult then return own end
     if Engine:getTime() > (flightCtrl.jamUntil or 0) then
         flightCtrl.jamMult = nil
         flightCtrl.jamUntil = nil
-        return 1
+        return own
     end
-    return flightCtrl.jamMult
+    return own * flightCtrl.jamMult
 end
 
---- What a Baleful Eye leaves of a ship's gun damage (1 with none on it).
+--- What a Baleful Eye leaves of a ship's gun damage (1 with none on it), and
+--- a gravity well of a Husk's.
 ---@param ship Entity|nil
 ---@return number
 function FlightModifierHelper.curse(ship)
     local flightCtrl = ship and ship.get and ship:get(ConstructComponents.ShipFlightControl)
-    if not flightCtrl or not flightCtrl.curseMult then return 1 end
+    if not flightCtrl then return 1 end
+    local own = flightCtrl.waning or 1
+    if not flightCtrl.curseMult then return own end
     if Engine:getTime() > (flightCtrl.curseUntil or 0) then
         flightCtrl.curseMult = nil
         flightCtrl.curseUntil = nil
-        return 1
+        return own
     end
-    return flightCtrl.curseMult
+    return own * flightCtrl.curseMult
 end
 
 return FlightModifierHelper
