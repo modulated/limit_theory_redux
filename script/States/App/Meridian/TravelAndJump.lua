@@ -445,7 +445,7 @@ end
 ---@return boolean, string|nil reason
 function Meridian:canDriveJump(targetId)
     local reach = self:jumpDriveReach()
-    if reach <= 0 then return false, "no jump drive fitted (a capital's C module)" end
+    if reach <= 0 then return false, "no jump drive fitted (a capital-class module)" end
     if self.flow and not self.flow:is(Phase.InSystem) then return false, "not now" end
     if not targetId or targetId == self.currentSystemId then return false, "you are in that system" end
     if self.docked then return false, "undock first" end

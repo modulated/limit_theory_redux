@@ -337,8 +337,8 @@ local function settle(game, dock)
     local orders = MarketSystem:playerOrders(dock.entity)
     for _, order in ipairs(orders) do MarketSystem:cancel(dock.entity, key, order) end
     if #orders > 0 then
-        lines[#lines + 1] = string.format("%s there cancelled, and the money held in them returned.",
-            Copy.plural(#orders, "market order"))
+        lines[#lines + 1] = string.format("%s there cancelled, and the money held in %s returned.",
+            Copy.plural(#orders, "market order"), #orders == 1 and "it" or "them")
     end
 
     -- Its ships

@@ -1,3 +1,4 @@
+local Copy = require("Shared.Copy")
 local Infamy = require("Modules.NPC.Infamy")
 local PlayerFaction = require("Modules.NPC.PlayerFaction")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
@@ -344,8 +345,8 @@ function Navigators.lost(game)
         return text
     end
     held.replacedAt = (game.simTime or 0) + cfg().insuredWait
-    local text = string.format("%s went down with the ship. Imre-Dask sends another in %d minutes.", held.name,
-        math.ceil(cfg().insuredWait / 60))
+    local text = string.format("%s went down with the ship. Imre-Dask sends another in %s.", held.name,
+        Copy.minutes(cfg().insuredWait))
     game:notify(text, WARN)
     return text
 end

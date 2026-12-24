@@ -473,7 +473,7 @@ function PlayerArmy:commissionHull(fleetId, hull, hangar, systemId)
     local basePrice = (item and item.startEquilibriumPrice) or 12000
     local crewFee = math.max(1500, math.floor(basePrice * 0.15 + 0.5))
     if not PlayerWallet:remove(crewFee, "Commission " .. hull.name) then
-        return false, "need " .. tostring(crewFee) .. " cr crew fee"
+        return false, "need " .. PlayerWallet.format(crewFee) .. " crew fee"
     end
     if hangar:remove(hull.itemId, 1) < 1 then
         PlayerWallet:add(crewFee, "Commission refund")
