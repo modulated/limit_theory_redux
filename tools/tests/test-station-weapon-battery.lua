@@ -131,6 +131,8 @@ do
             end,
         },
         StationNames = {
+            ---@param idx integer
+            ---@return string
             forStation = function(_, idx) return "Station " .. tostring(idx) end,
         },
         LunarOps = { at = function() return nil end },

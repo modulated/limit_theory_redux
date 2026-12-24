@@ -730,6 +730,8 @@ do
                 accent = {}, accentHi = {}, gain = {}, warn = {}, error = {},
                 bgSolid = {}, pressFill = {}, pressEdge = {},
             },
+            ---@param c Color
+            ---@return Color
             alpha = function(c) return c end,
             font = function() return {} end,
             gap = function() end,

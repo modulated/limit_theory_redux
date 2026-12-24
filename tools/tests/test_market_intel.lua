@@ -455,10 +455,20 @@ local function testNearbyCachingAndInvalidation()
         C = { TEXT = 1, SUB = 2, DIM = 3, VALUE = 4, ACCENT = 5, GAIN = 6, WARN = 7 },
         F = { BODY = 1, BODY_SEMI = 2, MONO = 3, MONO_MED = 4 },
         CARD = 48,
+        ---@param x number
+        ---@return number
         px = function(x) return x end,
         txt = function() end,
+        ---@param s string|nil
+        ---@return string
         truncate = function(s) return tostring(s or "") end,
+        ---@param prefix string|nil
+        ---@param s string|nil
+        ---@param suffix string|nil
+        ---@return string
         truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
+        ---@param w number
+        ---@param text string
         cell = function(w, text)
             if w == 68 then renderedGoods[#renderedGoods + 1] = text end
             if w == 116 then renderedAges[#renderedAges + 1] = text end
@@ -489,6 +499,9 @@ local function testNearbyCachingAndInvalidation()
         endPanel = function() end,
         titleBar = function() end,
         columns = function() end,
+        ---@param count integer
+        ---@param vis integer
+        ---@return integer, integer
         list = function(_, count, vis) return 1, math.min(count, vis) end,
         endList = function() end,
         empty = function() end,
@@ -496,7 +509,11 @@ local function testNearbyCachingAndInvalidation()
         endRow = function() end,
         twoLine = function() end,
         more = function() end,
+        ---@param n number
+        ---@return string
         credits = function(n) return tostring(n) end,
+        ---@param n number
+        ---@return string
         creditsSigned = function(n) return tostring(n) end,
         filters = function()
             local picked = nextPickedMode

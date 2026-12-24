@@ -534,19 +534,32 @@ local mockStationFrame = {
     C = setmetatable({}, { __index = function() return { r = 1, g = 1, b = 1, a = 1 } end }),
     F = setmetatable({}, { __index = function() return "Roboto" end }),
     CARD = 64,
+    ---@param n number
+    ---@return number
     px = function(n) return n end,
     txt = noop,
     cell = noop,
+    ---@param s string|nil
+    ---@return string
     truncate = function(s) return tostring(s or "") end,
+    ---@param prefix string|nil
+    ---@param s string|nil
+    ---@param suffix string|nil
+    ---@return string
     truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
     button = function() return false end,
     rule = noop,
     panel = noop,
     endPanel = noop,
+    ---@param fn? fun()
     titleBar = function(_, _, fn) if fn then fn() end end,
     search = noop,
     filters = function() return nil end,
     columns = noop,
+    ---@param id string
+    ---@param count integer
+    ---@param visible integer
+    ---@return integer, integer
     list = function(id, count, visible)
         if id == "cartographics_ledger" then renderedRows.count = count end
         return 1, math.min(count, visible)
@@ -570,6 +583,8 @@ local mockStationFrame = {
         end
         return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60))
     end,
+    ---@param n number|nil
+    ---@return string
     credits = function(n) return tostring(n or 0) .. " cr" end,
     plural = require("Shared.Copy").plural,
     query = function() return cartoQuery end,
@@ -757,6 +772,7 @@ end
 assert(sampleGood ~= nil, "Expected a non-ore trade good in Items")
 local rawMockStationEntity = {
     isValid = function() return true end,
+    ---@param comp ComponentType
     get = function(_, comp)
         if comp == Economy.Production then
             return { getRecipes = function() return { { inputs = { { item = sampleGood } }, outputs = {} } } end }
@@ -1213,6 +1229,7 @@ do
         mineableRock = function()
             return {
                 entity = {
+                    ---@param comp ComponentType
                     get = function(_, comp)
                         if comp == Economy.Item then return { getItem = function() return sampleOre.id end } end
                         if comp == Economy.Quantity then return { getQuantity = function() return 40 end } end
@@ -1232,6 +1249,7 @@ do
         get = function(_, comp)
             if comp == ConstructComponents.Loadout then
                 return {
+                    ---@param key string
                     findAbility = function(_, key)
                         if key == "surveyScan" then return rawSurveyFitting end
                         return nil

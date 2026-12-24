@@ -178,9 +178,15 @@ local function makeCtx(overrides)
     local rng = HeadlessEnv.createRNG(2026)
     local raw = {
         rng = rng,
+        ---@param target Entity|NpcPoint|nil
+        ---@return NpcPoint|nil
         positionOf = function(_, target)
             if not target then return nil end
-            if type(target) == "table" and target.x ~= nil then return target end
+            if type(target) == "table" and target.x ~= nil then
+                ---@cast target -Entity
+                return target
+            end
+            ---@cast target -NpcPoint
             if target.isValid and not target:isValid() then return nil end
             if target.get then
                 local rbCmp = target:get(combat.PhysicsComponents.RigidBody)
@@ -189,35 +195,54 @@ local function makeCtx(overrides)
             end
             return nil
         end,
+        ---@param npc NpcRecord
+        ---@param pos NpcPoint|nil
+        ---@return number
         distance = function(self, npc, pos)
             local p = self:positionOf(npc.entity)
             if not p or not pos then return math.huge end
             local dx, dy, dz = p.x - pos.x, p.y - pos.y, p.z - pos.z
             return math.sqrt(dx * dx + dy * dy + dz * dz)
         end,
+        ---@param ent Entity|nil
+        ---@return boolean
         isAlive = function(_, ent)
             return ent ~= nil and (not ent.isValid or ent:isValid())
         end,
+        ---@param npc NpcRecord
+        ---@return boolean
         isFighting = function(_, npc)
             local top = npc.pilot:currentAction()
             return top ~= nil and top.isAttack == true
         end,
+        ---@param npc NpcRecord
+        ---@return boolean
         isFleeing = function(_, npc)
             local top = npc.pilot:currentAction()
-            return top ~= nil and top.isFlee == true
+            local field = "isFlee"
+            return top ~= nil and top[field] == true
         end,
+        ---@param charge NpcRecord|nil
+        ---@return boolean
         isGuarding = function(_, charge)
             return charge ~= nil and charge.entity ~= nil and charge.entity:isValid()
         end,
+        ---@param dock StationDock|nil
+        ---@return boolean
         canDock = function(_, _npc, dock)
             return dock ~= nil and dock.entity ~= nil and dock.entity:isValid()
         end,
+        ---@param dock StationDock
+        ---@return { x: number, y: number, z: number }
         dockingPoint = function(_, dock)
             return { x = dock.position.x, y = dock.position.y + dock.radius, z = dock.position.z }
         end,
+        ---@param npc NpcRecord
+        ---@param dock StationDock
         dock = function(_, npc, dock)
             npc.pilot.docked = dock
         end,
+        ---@param npc NpcRecord
         undock = function(_, npc)
             npc.pilot.docked = nil
         end,

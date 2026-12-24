@@ -87,9 +87,15 @@ local mouseState = { hover = false, pressed = false, down = false, scrollOver = 
 HeadlessEnv.setGlobal("Input", {
     mouse = function()
         return {
+            ---@param btn integer
+            ---@return boolean
             isPressed = function(_, btn) return btn == 1 and mouseState.pressed end,
+            ---@param btn integer
+            ---@return boolean
             isDown = function(_, btn) return btn == 1 and mouseState.down end,
             position = function() return { x = 0, y = 0 } end,
+            ---@param control integer
+            ---@return number
             value = function(_, control) return control == 9 and mouseState.wheel or mouseState.swipe end,
         }
     end,
@@ -196,6 +202,8 @@ end)
 HeadlessEnv.setPreload("Modules.Economy.Managers.PlayerWallet", function()
     return {
         get = function() return 1000 end,
+        ---@param n number
+        ---@return string
         format = function(n) return tostring(n) .. " cr" end,
         formatNumber = tostring,
     }
@@ -222,7 +230,11 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
     return {
         now = function() return nowClock end,
         press = function() return 0 end,
+        ---@param a TestColor
+        ---@return TestColor
         mix = function(a, _b, _t) return a end,
+        ---@param base string
+        ---@return string
         key = function(base) return base end,
         flash = function() return 0 end,
         appear = function() return 1 end,

@@ -153,7 +153,10 @@ local spots = {}
 local places = { docks = docks, stations = spots }
 local npcs = {
     records = ships, places = places, spawn = spawn,
+    ---@param at Position
+    ---@return Position
     near = function(_, at) return at end,
+    ---@param record NpcRecord
     remove = function(_, record) record.removed = true end,
 }
 rawset(mock, "npcs", npcs)

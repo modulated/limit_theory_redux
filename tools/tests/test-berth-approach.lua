@@ -30,6 +30,8 @@ local capital = true
 HeadlessEnv.setPreload("Modules.Exploration.Managers.CapitalBerths", function()
     return {
         berths = {},
+        ---@param dock StationDock
+        ---@return CapitalBerthRecord|nil
         berthForDock = function(dock) return byDock[dock] end,
         isCapitalHull = function() return capital end,
     }
@@ -192,10 +194,18 @@ do
     local pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
     local rot = Quat.Identity()
     local body = {
-        getPos = function() return pos end, setPos = function(_, p) pos = p end,
-        getRot = function() return rot end, setRot = function(_, q) rot = q end,
-        getSpeed = function() return 0 end, setKinematic = function(_, k) kinematic = k end,
-        setCollidable = function(_, c) solid = c end, getBoundingRadius = function() return 0.3 end,
+        getPos = function() return pos end,
+        ---@param p Position
+        setPos = function(_, p) pos = p end,
+        getRot = function() return rot end,
+        ---@param q Quat
+        setRot = function(_, q) rot = q end,
+        getSpeed = function() return 0 end,
+        ---@param k boolean
+        setKinematic = function(_, k) kinematic = k end,
+        ---@param c boolean
+        setCollidable = function(_, c) solid = c end,
+        getBoundingRadius = function() return 0.3 end,
         setVelocity = function() end, setVelocityA = function() end,
     }
     local component = {
@@ -206,6 +216,7 @@ do
     }
     local ship = {
         isValid = function() return true end,
+        ---@param kind ComponentType
         get = function(_, kind) return kind == PhysicsComponents.RigidBody and component or nil end,
     }
     local held, docks, saves, refusal = false, 0, 0, nil ---@type boolean, integer, integer, string|nil

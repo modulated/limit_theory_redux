@@ -273,6 +273,7 @@ local ship = {
             getRigidBody = function()
                 return {
                     getVelocity = function() return { x = speed, y = 0, z = 0 } end,
+                    ---@param v { x: number, y: number, z: number }
                     setVelocity = function(_, v) speed = v.x end,
                 }
             end,
