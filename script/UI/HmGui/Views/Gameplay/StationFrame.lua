@@ -1265,7 +1265,10 @@ end
 ---@return TextEntryField
 function StationFrame.textField(id, value, width, onTyped)
     return TextEntry.text(id, value, {
-        width = px(width), size = px(13), color = C.TEXT, selection = C.SELECT,
+        width = px(width),
+        size = math.max(StationFrame.MIN_EFFECTIVE_PX, px(13)),
+        color = C.TEXT,
+        selection = C.SELECT,
     }, function(typed)
         Sfx.tick()
         onTyped(typed)
@@ -1282,7 +1285,9 @@ end
 function StationFrame.search(id, width, hint)
     return TextEntry.search(id, {
         width = px(width or 200), height = px(28), hint = hint,
-        font = Cache.Font(F.BODY, px(12)), size = px(13), pad = px(6),
+        font = StationFrame.font(F.BODY, 12),
+        size = math.max(StationFrame.MIN_EFFECTIVE_PX, px(13)),
+        pad = px(6),
         colors = {
             box = C.TILE, edge = C.RULE, edgeOn = C.VALUE, hint = C.DIM, text = C.TEXT,
             select = C.SELECT, cross = C.SUB, crossOn = C.TEXT,
