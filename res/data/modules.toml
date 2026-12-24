@@ -1513,9 +1513,9 @@ name = "Repair Transfer Drone Bay"
 item = "Repair Transfer Drone Bay"
 slot = "auxiliary"
 class = "L"
-description = "Autonomous maintenance drone bay: restores 18% hull and 25% shields on command, at a slight turn penalty."
+description = "Flies two repair drones. They mend hull and shield, yours first and then your friends' within 25 km, until they are shot down or called back."
 effects.scale = { shieldRegen = 1.10, turn = 0.94 }
-ability = { key = "repairDrone", cooldown = 32, magnitude = 0.18 }
+ability = { key = "repairDrone", cooldown = 6 }
 
 [[module]]
 id = 149
@@ -2132,4 +2132,22 @@ class = "M"
 description = "Flies three drones that strip fresh wrecks and bring back repairs. In a long fight they feed on the weakest enemy instead."
 ability = { key = "carrionDrones", cooldown = 6 }
 
-# The next free module id: 212
+[[module]]
+id = 212
+name = "Grotesques"
+item = "Grotesques"
+slot = "auxiliary"
+class = "S"
+description = "Flies a pair of drones that sit beside the ship and shoot down missiles, enemy drones and Motes within reach. Lose one and the other comes home."
+ability = { key = "grotesques", cooldown = 6 }
+
+[[module]]
+id = 213
+name = "Hollow Choir"
+item = "Hollow Choir"
+slot = "auxiliary"
+class = "M"
+description = "Flies four drones that sing your ship's signal. Enemies and their missiles turn on them instead of you. What comes out of a rift isn't fooled."
+ability = { key = "choir", cooldown = 6 }
+
+# The next free module id: 214

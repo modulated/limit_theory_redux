@@ -12,13 +12,16 @@ local PhysicsComponents = require("Modules.Physics.Components")
 ---@field charge NpcContact NpcSystem record (or ctx.player) of the guarded ship
 ---@field slot NpcPoint in the charge's frame
 ---@field scan number|nil
+---@field quiet string|nil a guard that starts no fights: what it is doing
 local Escort = Subclass("NpcEscort", Action,
     ---@param self NpcEscort
     ---@param charge NpcContact
     ---@param slot NpcPoint
-    function(self, charge, slot)
+    ---@param quiet? string
+    function(self, charge, slot, quiet)
     self.charge = charge -- NpcSystem record or ctx.player of the guarded ship
     self.slot = slot     -- {x, y, z} in the charge's frame (ship radii don't matter: game units)
+    self.quiet = quiet
 end)
 
 local SCAN_INTERVAL = 0.5
@@ -35,13 +38,14 @@ local function chargeBody(charge)
     return rbCmp and rbCmp:getRigidBody() or nil
 end
 
-function Escort:getName() return "Escorting" end
+function Escort:getName() return self.quiet or "Escorting" end
 
 --- Watching for hostiles near the charge (and near itself)
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
 ---@param dt number
 function Escort:onUpdatePassive(npc, ctx, dt)
+    if self.quiet then return end
     self.scan = (self.scan or 0) - dt
     if self.scan > 0 or ctx:isFighting(npc) or not ctx:isGuarding(self.charge) then return end
     self.scan = SCAN_INTERVAL

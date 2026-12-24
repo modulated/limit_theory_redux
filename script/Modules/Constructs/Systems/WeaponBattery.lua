@@ -387,6 +387,7 @@ end
 ---@field capitalBody RigidBody
 ---@field team string|nil
 ---@field hostileTeams table<string, boolean>|nil
+---@field standsWatch boolean|nil every gun of it shoots down missiles, as a Gargoyle standing watch does
 ---@field control WeaponControlComponent
 ---@field targeting TargetingComponent
 ---@field weaponTrackingComponent WeaponTrackingComponent

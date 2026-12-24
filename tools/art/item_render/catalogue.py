@@ -291,6 +291,8 @@ MODULE_LOOKS = {
     'Leviathan Harpoon': ('lance', dict(beam=(0.5, 1.3, 2.2), coils=(0.5, 0.36, 0.14), body=(0.1, 0.1, 0.12), stripe=(0.72, 0.52, 0.2))),
     'Unbound Familiar': ('familiar', {}),
     'Carrion Drones': ('crows', {}),
+    'Grotesques': ('grotesques', {}),
+    'Hollow Choir': ('choir', {}),
     'Kept Distance': ('containment', dict(core=(1.5, 1.4, 2.0), dark=True, swirl=0.2)),
     'Dread Standard': ('antenna', dict(mk2=True, lamp=(2.6, 0.15, 0.1))),
     'Censer Array': ('censer', {}),

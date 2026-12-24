@@ -4393,4 +4393,36 @@ outputs = [
     { item = "Industrial Waste", count = 40 },
 ]
 
-# The next free recipe id: 281
+[[recipe]]
+id = 281
+name = "Grotesques"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Drone Control Unit", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Gravewrought Steel", count = 5 },
+    { item = "Energy Cell", count = 25 },
+]
+outputs = [
+    { item = "Grotesques", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 282
+name = "Hollow Choir"
+class = "Factory"
+duration = 2700
+inputs = [
+    { item = "Drone Control Unit", count = 2 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Gravewrought Steel", count = 4 },
+    { item = "Energy Cell", count = 25 },
+]
+outputs = [
+    { item = "Hollow Choir", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+# The next free recipe id: 283

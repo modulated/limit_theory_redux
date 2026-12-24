@@ -101,6 +101,7 @@ end
 ---@field _contactKeys integer[]
 ---@field _contactCount integer
 ---@field _contactKeyCount integer
+---@field astray nil|fun(target: Entity): Entity|nil what a missile flown at `target` goes for instead (a Hollow Choir)
 ---@field pdDefenders table<integer|string, PointDefenseDefender>
 ---@field pdDefenderList PointDefenseDefender[]
 ---@field _pdDefenderNext PointDefenseDefender[]
@@ -476,6 +477,10 @@ function ProjectileSystem:launch(battery, record)
     -- EVE-style RPG hit roll once per locked-target projectile: rolled hits
     -- track cleanly onto the target hull with quality-scaled damage; rolled
     -- misses streak visibly past.
+    local aimedAt = record.targetEntity
+    if aimedAt and self.astray and profile and profile.guided then
+        record.targetEntity = self.astray(aimedAt) or aimedAt
+    end
     if record.targetEntity and record._rpgResolved == nil then
         local hit, mult = TurretHitModel.roll(record.sourceShip, record.targetEntity, record.range, 0.90, profile)
         record._rpgResolved = true
@@ -815,7 +820,7 @@ function ProjectileSystem:refreshPointDefense(batteries)
                             if mount and mount.component and not mount.component.groupDisabled and not mount.component.silenced then
                                 local spec = resolveMountWeapon(battery, mi, mount)
                                 local profile = spec and WeaponClassData.forWeapon(spec) or nil
-                                if profile and profile.antiSwarm then
+                                if battery.standsWatch or (profile and profile.antiSwarm) then
                                     mountCount = mountCount + 1
                                     local r = (spec and spec.range and spec.range > 0)
                                         and math.min(spec.range, PD_RANGE_GU)
@@ -843,7 +848,7 @@ function ProjectileSystem:refreshPointDefense(batteries)
                         local key = entityKey(ship)
                         if key ~= nil then
                             local def = defenders[key]
-                            local vigil = keepsVigil(ship)
+                            local vigil = battery.standsWatch or keepsVigil(ship)
                             local rangeGU = vigil and VIGIL_RANGE_GU or maxRangeGU > 0 and maxRangeGU or PD_RANGE_GU
                             if not def then
                                 local cds = cooldowns[key]

@@ -707,6 +707,10 @@ function _ConfigCredits:formatted() end
 
 ---@class (exact) ConfigGameDrones
 ---@field rebuild number
+---@field control { S: integer, M: integer, L: integer, C: integer }
+---@field grotesque { range: number }
+---@field choir { count: integer, range: number, every: number, chance: number, missiles: number, radius: number }
+---@field repairDrone { count: integer, range: number, reach: number, hull: number, shield: number }
 ---@field familiar { range: number, rethink: number, whim: number, fromRift: number }
 ---@field carrion { count: integer, range: number, reach: number, feed: number, repair: number, fightFor: number, circle: number, bite: number, repairLiving: number }
 

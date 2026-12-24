@@ -124,6 +124,8 @@ local ship = env.makeMockShip({ name = "Wraith", hullClass = "M", moduleSlots = 
     shieldRegen = 10, armor = 0, pos = { x = 0, y = 0, z = 0 } })
 local game, npcs = gameWith(ship)
 local health = assert(ship:get(CoreComponents.Health))
+local class = "M"
+game.playerHullClass = function() return class end
 ---@type string[]
 local said = {}
 ---@param text string
@@ -251,6 +253,93 @@ check(one.laden == c.carrion.repairLiving, "and take a little home from")
 game.playerDead = setmetatable({}, DronesMockPlayerDeathMT)
 Drones.update(game, 0.1)
 check(#Drones.out == 0, "with the ship gone they are gone")
+
+game.playerDead = nil
+npcs.records, npcs.byEntity = {}, {}
+SalvageSites.shipWrecks = {}
+nearest = nil
+---@param key string
+---@param name string
+---@return AbilityFittingLike
+local function module(key, name) return { displayName = name, ability = { key = key, cooldown = 0 } } end
+
+print("3. How many at once")
+check(c.control.S < c.control.M and c.control.M < c.control.L and c.control.L < c.control.C, "a larger ship flies more")
+class = "S"
+use("carrionDrones", CARRION)
+check(#Drones.out == c.control.S, "a small ship flies only as many as it can")
+local flew, full = use("familiar", FAMILIAR)
+check(not flew and tostring(full):find("at once", 1, true) ~= nil, "and no more of another kind on top")
+Drones.recall(game)
+check(use("familiar", FAMILIAR), "until it has called some back")
+Drones.recall(game)
+class = "C"
+
+print("4. Grotesques")
+local GROTESQUES = module("grotesques", "Grotesques")
+use("grotesques", GROTESQUES)
+check(#Drones.out == 2 and doing(Drones.out[1]) == "Sitting still", "a pair sits by the ship")
+local bigger = npcAt(npcs, 1, "pirate", Factions.Rift)
+game.simTime = game.simTime + 2
+Drones.update(game, 0.1)
+check(Drones.out[1].target == nil, "they leave a ship alone")
+local mote = npcAt(npcs, 1, "motes", Factions.Rift)
+game.simTime = game.simTime + 2
+Drones.update(game, 0.1)
+check(Drones.out[1].target == mote.entity, "and go for anything as small as they are")
+npcs:remove(bigger)
+npcs:remove(mote)
+Drones.out[1].record.dead = true
+Drones.update(game, 0.1)
+check(#Drones.out == 0 and said[#said]:find("built in pairs", 1, true) ~= nil, "with one lost the other comes home")
+
+print("5. A Hollow Choir")
+local CHOIR = module("choir", "Hollow Choir")
+local chance, missiles = c.choir.chance, c.choir.missiles
+rawset(c.choir, "chance", 1)
+rawset(c.choir, "missiles", 1)
+local Actions = require("Modules.NPC.Actions")
+local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
+local raider = npcAt(npcs, 2, "pirate", "pirate")
+local thing = npcAt(npcs, 2, "gaunt", Factions.Rift)
+raider.pilot:pushAction(Actions.Attack(ship))
+thing.pilot:pushAction(Actions.Attack(ship))
+use("choir", CHOIR)
+check(#Drones.out == c.choir.count, "it goes out")
+Drones.update(game, 0.1)
+check(not npcs:isAttacking(raider, ship) and npcs:isFighting(raider), "an enemy turns on one of the singers")
+check(npcs:isAttacking(thing, ship), "what comes out of a rift isn't fooled")
+local astray = assert(ProjectileSystem.astray)
+local other = astray(ship)
+check(other ~= nil and other ~= ship, "a missile flown at the ship goes for one too")
+check(astray(raider.entity) == nil, "and one flown at anybody else doesn't")
+use("choir", CHOIR)
+check(ProjectileSystem.astray == nil, "called back, they fool nobody")
+rawset(c.choir, "chance", chance)
+rawset(c.choir, "missiles", missiles)
+npcs:remove(raider)
+npcs:remove(thing)
+
+print("6. Repair drones")
+local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
+health:setCurrentHealth(500)
+use("repairDrone", MENDERS)
+Drones.update(game, 0.1)
+check(doing(Drones.out[1]) == "Mending" and Drones.out[1].target == ship, "they go to the ship when it is hurt")
+for _, drone in ipairs(Drones.out) do put(drone.record, c.repairDrone.reach * 2) end
+health:setCurrentHealth(500)
+Drones.update(game, 1)
+check(health:getCurrentHealth() == 500, "and mend nothing from afar")
+for _, drone in ipairs(Drones.out) do put(drone.record, 0.1) end
+Drones.update(game, 1)
+check(math.abs(health:getCurrentHealth() - (500 + 1000 * c.repairDrone.hull * c.repairDrone.count)) < 1e-6, "by it, each mends some every second")
+health:setCurrentHealth(1000)
+local friend = npcAt(npcs, 1, "trader", Factions.Player)
+assert(friend.entity:get(CoreComponents.Health)):setCurrentHealth(30)
+game.simTime = game.simTime + 2
+Drones.update(game, 0.1)
+check(Drones.out[1].target == friend.entity, "with the ship whole they go to a friend")
+Drones.recall(game)
 
 print(string.format("test-drones: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

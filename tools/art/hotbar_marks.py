@@ -12,6 +12,9 @@ White on transparent (the HUD tints them by what the slot is doing):
 They are seen about 24 pixels across, so a mark is one or two heavy shapes: no
 part or gap thinner than about 3 of the 48 units they are drawn on.
 
+No crosses: the game's faith has its own emblem, a flame (gatefire) in an open
+ring (a gate). Where a cross would say "repair", use `flame`.
+
 Needs Pillow. Run from the repo root:
 
     python3 tools/art/hotbar_marks.py
@@ -105,10 +108,11 @@ def line(w, x1, y1, x2, y2):
     return poly(x1 + nx, y1 + ny, x2 + nx, y2 + ny, x2 - nx, y2 - ny, x1 - nx, y1 - ny)
 
 
-def plus(x, y, r, w):
-    h = w / 2
-    return poly(x - h, y - r, x + h, y - r, x + h, y - h, x + r, y - h, x + r, y + h, x + h, y + h,
-                x + h, y + r, x - h, y + r, x - h, y + h, x - r, y + h, x - r, y - h, x - h, y - h)
+def flame(x, y, h):
+    """Gatefire, the game's own emblem: a flame `h` tall about (x, y), its tip leaning."""
+    k = h / 40
+    d = path('M25 3C28 13 38 18 38 30C38 38 32 43 24 43C16 43 10 38 10 30C10 24 13 21 15 16C17 19 18 21 20 22C22 16 22 10 25 3z')
+    return [[(x + (a - 24) * k, y + (b - 23) * k) for a, b in line] for line in d]
 
 
 def diamond(x, y, r, tall=1.0):
@@ -178,11 +182,11 @@ MARKS = {
     'module': [poly(12, 12, 36, 12, 36, 36, 12, 36), *(poly(x, y, x + 5, y, x + 5, y + 7, x, y + 7) for x in (15, 28) for y in (3, 38)),
                *(poly(x, y, x + 7, y, x + 7, y + 5, x, y + 5) for x in (3, 38) for y in (15, 28)), cut(diamond(24, 24, 6))],
     'ability_afterburner': [path('M4 8h9l15 16-15 16H4l12-16z'), path('M23 8h8l14 16-14 16h-8l13-16z')],
-    'ability_shieldBoost': [SHIELD, cut(plus(24, 24, 11, 8))],
+    'ability_shieldBoost': [SHIELD, cut(flame(24, 23.5, 27))],
     # a shield in plates
     'ability_damageBarrier': [SHIELD, cut(poly(0, 16, 48, 16, 48, 19.5, 0, 19.5)), cut(poly(0, 28, 48, 28, 48, 31.5, 0, 31.5))],
-    'ability_repairPulse': [plus(24, 24, 11, 8), ring(24, 24, 22, 5)],
-    'ability_repairDrone': [poly(24, 2, 46, 43, 24, 36, 2, 43), cut(plus(24, 25, 7.5, 5))],
+    'ability_repairPulse': [flame(24, 23, 27), arc(24, 24, 22, 5, 25, 310)],
+    'ability_repairDrone': [poly(24, 2, 46, 43, 24, 36, 2, 43), cut(flame(24, 24.5, 16))],
     # a scan spreading from a corner
     'ability_surveyScan': [disc(10, 38, 6.5), arc(8, 40, 24, 6.5, 0, 90), arc(8, 40, 38, 6.5, 0, 90)],
     # foil thrown out behind
@@ -227,6 +231,11 @@ MARKS = {
                          disc(24, 24, 11), cut(disc(24, 24, 7)), disc(24, 24, 3.5)],
     # a crow, over what it found
     'ability_carrionDrones': [poly(0, 12, 14, 5, 24, 16, 34, 5, 48, 12, 36, 17, 29, 26, 24, 34, 19, 26, 12, 17), poly(6, 46, 17, 36, 24, 41, 31, 36, 42, 46)],
+    # a horned head, over the edge it sits on
+    'ability_grotesques': [poly(3, 1, 13, 9, 18, 5, 30, 5, 35, 9, 45, 1, 41, 19, 34, 33, 14, 33, 7, 19), cut(poly(13, 16, 21, 20, 14, 24)), cut(poly(35, 16, 27, 20, 34, 24)),
+                           poly(2, 38, 46, 38, 46, 46, 2, 46)],
+    # a bell, singing
+    'ability_choir': [poly(18, 3, 30, 3, 34, 24, 40, 33, 8, 33, 14, 24), disc(24, 40, 5), arc(24, 18, 21, 5, 60, 60), arc(24, 18, 21, 5, 240, 60)],
     # a drop, washed
     'ability_riftRefine': [path('M24 10c3 6 9 11 9 18 0 5-4 9-9 9c-5 0-9-4-9-9c0-7 6-12 9-18z'), arc(24, 24, 22, 5.5, 25, 130), arc(24, 24, 22, 5.5, 205, 130)],
     # a gun with its legs down
@@ -238,8 +247,8 @@ MARKS = {
                               poly(2, 31, 46, 31, 36, 45, 12, 45)],
     # an open mouth, and the sound of it
     'ability_wail': [path('M24 7c6 0 8 8 8 17c0 9-2 17-8 17c-6 0-8-8-8-17c0-9 2-17 8-17z'), arc(24, 24, 22, 5.5, 48, 84), arc(24, 24, 22, 5.5, 228, 84)],
-    # a cross on wings
-    'ability_mend': [poly(24, 31, 1, 5, 3, 24, 11, 36, 24, 41, 37, 36, 45, 24, 47, 5), cut(plus(24, 28, 16.5, 14)), plus(24, 28, 13, 8)],
+    # a flame on wings
+    'ability_mend': [poly(24, 31, 1, 5, 3, 24, 11, 36, 24, 41, 37, 36, 45, 24, 47, 5), cut(flame(24, 24, 45)), flame(24, 24, 33)],
     # ore in, something better out
     'ability_onboardRefine': [HEX, cut(poly(20, 10, 28, 10, 28, 24, 35, 24, 24, 37, 13, 24, 20, 24))],
 }
