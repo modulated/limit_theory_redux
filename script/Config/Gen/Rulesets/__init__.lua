@@ -13,9 +13,6 @@ return {
     FrostReach = require("Config.Gen.Rulesets.FrostReach"),
     DyingStar = require("Config.Gen.Rulesets.DyingStar"),
     PlanetShowcase = require("Config.Gen.Rulesets.PlanetShowcase"),
-    Tests = {
-        TwoAsteroidsOnePlayerShip = require("Config.Gen.Rulesets.Tests.TwoAsteroidsOnePlayerShip")
-    }
 }
 
 ---@alias RuleKey string|integer

@@ -131,7 +131,6 @@ Config = {}
 ---@field SoundtrackNames string[]|nil
 ---@field Target EnumsTarget
 ---@field Tonemappers EnumsTonemappers
----@field UI EnumsUI
 ---@field Weapon EnumsWeapon
 ---@field ZoneShape EnumsZoneShape
 Enums = {}

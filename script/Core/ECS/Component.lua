@@ -1,5 +1,5 @@
 -- General Purpose Component Object
----@alias ComponentEventArg number|integer|string|boolean|Entity|Component|Transaction
+---@alias ComponentEventArg number|integer|string|boolean|Entity|Component
 ---@alias ComponentEventCallback fun(self: Component, ...: ComponentEventArg)
 
 ---@param self Component
