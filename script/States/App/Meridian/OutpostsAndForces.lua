@@ -269,7 +269,7 @@ function Meridian:unitNodes(unit)
         end
     end
     -- Sent with a crew by a Security chief: around that crew's ship
-    local wardId = unit.ward --[[@as integer|nil]]
+    local wardId = unit.ward
     local ward = wardId and self.forceRecords and self.forceRecords[wardId]
     if ward and not NpcSystem:isRemoved(ward) and ward.entity:isValid() then
         local rbCmp = ward.entity:get(PhysicsComponents.RigidBody)
@@ -334,7 +334,7 @@ end
 ---@param unit PlayerUnit
 ---@return NpcContact|nil
 function Meridian:unitEscortCharge(unit)
-    local wardId = unit.ward --[[@as integer|nil]]
+    local wardId = unit.ward
     local ward = wardId and self.forceRecords and self.forceRecords[wardId]
     if ward and NpcSystem:isAlive(ward) and ward.entity and ward.entity:isValid() then
         return ward
@@ -558,7 +558,7 @@ function Meridian:syncArmyShips()
                     existing.armyShip = ship
                     existing.armyFleet = fleet
                 else
-                    local c = count --[[@as integer]]
+                    local c = count
                     local angle = (c * 2.39996)
                     local dist = 1.6 + (c % 3) * 0.5
                     local spot = {
@@ -614,7 +614,7 @@ function Meridian:syncArmyShips()
     for sid, rec in pairs(self.armyRecords) do
         if not activeIds[sid] then
             if rec and not NpcSystem:isRemoved(rec) then
-                self.npcs:remove(rec --[[@as NpcRecord]], "fleet departed")
+                self.npcs:remove(rec, "fleet departed")
             end
             self.armyRecords[sid] = nil
         end
@@ -683,7 +683,7 @@ function Meridian:updatePlayerForces(dt)
             for _, record in pairs(self.forceRecords or {}) do
                 local unit = record.unit
                 if unit and unit.order == PlayerForces.Order.Escort then
-                    catchupEscort(record, unit.id --[[@as integer]])
+                    catchupEscort(record, unit.id)
                 end
             end
             for shipId, record in pairs(self.armyRecords or {}) do

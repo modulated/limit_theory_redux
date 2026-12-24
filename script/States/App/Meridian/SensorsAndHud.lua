@@ -586,7 +586,7 @@ function Meridian:drawIonTrails(w, h)
     end
 end
 
----@class (exact) MeridianMapEntry
+---@class (exact) MeridianMapEntryBase
 ---@field entity Entity
 ---@field label? string
 ---@field color? number[]
@@ -604,6 +604,8 @@ end
 ---@field salvage? boolean
 ---@field resourceZone? boolean
 ---@field anomaly? boolean
+
+---@alias MeridianMapEntry MeridianMapEntryBase|NpcMapEntry|SalvageMapEntry|ResourceZoneMapEntry|UnstableAnomalyMapEntry
 
 --- The NPC ships for the system maps ({entity, label, color} each), and the
 --- exploration signals. What the sensors cannot name is a signature: a
@@ -651,7 +653,7 @@ function Meridian:mapNpcs()
                     bounty = true,
                 }
             end
-            out[#out + 1] = npc --[[@as MeridianMapEntry]]
+            out[#out + 1] = npc
         elseif p and d <= detectAt then
             -- A signal: where the sensors put it, how sure they are, how
             -- loud it is, nothing else
@@ -709,13 +711,13 @@ function Meridian:mapNpcs()
         end
     end
     for _, s in ipairs(SalvageSites:mapEntries(self)) do
-        out[#out + 1] = s --[[@as MeridianMapEntry]]
+        out[#out + 1] = s
     end
     for _, z in ipairs(ResourceZones:mapEntries(self)) do
-        out[#out + 1] = z --[[@as MeridianMapEntry]]
+        out[#out + 1] = z
     end
     for _, a in ipairs(require("Modules.Exploration.Managers.UnstableAnomalies"):mapEntries(self)) do
-        out[#out + 1] = a --[[@as MeridianMapEntry]]
+        out[#out + 1] = a
     end
     for _, ghost in ipairs(require("Modules.Exploration.Managers.Rifts").falseContacts(self)) do
         out[#out + 1] = ghost

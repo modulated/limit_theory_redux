@@ -66,7 +66,7 @@ local AIM_CONE = math.rad(20)
 ---@field pos? Position
 ---@field scale? number
 ---@field radius? number
----@field field? unknown
+---@field field? Entity
 ---@field asteroid? BeltAsteroidRecord
 ---@field moon? boolean
 ---@field planet? boolean
@@ -600,7 +600,7 @@ function Meridian:updateMining(dt)
         Academy:note("mine", got)
         if info.moon then Academy:note("moon", got) end
         -- What came up shows on the harvest readout (HarvestReadout), not the log
-        job.gained = (job.gained or 0) + (got --[[@as number]])
+        job.gained = (job.gained or 0) + got
         if not info.moon and info.rock.yield < 1 then
             self:stopMining("Asteroid shattered — ore deposit depleted.")
             ShipVoice.play("asteroid_depleted")
@@ -761,10 +761,10 @@ function Meridian:rockInfoFor(entity)
     if not entity or not self.npcs or not self.npcs.mining then return nil end
     for _, info in ipairs(AsteroidFieldSystem:getSpawnedEntities()) do
         if info.entity and info.entity.id == entity.id and info.field and info.asteroid then
-            local rock = self.npcs.mining:trackAsteroid(info.field, info.asteroid --[[@as BeltAsteroidRecord]],
+            local rock = self.npcs.mining:trackAsteroid(info.field, info.asteroid,
                 { x = info.pos.x, y = info.pos.y, z = info.pos.z })
-            return { entity = info.entity, field = info.field, asteroid = info.asteroid --[[@as BeltAsteroidRecord]],
-                     pos = info.pos, scale = info.scale, rock = rock } --[[@as MineableRockInfo]]
+            return { entity = info.entity, field = info.field, asteroid = info.asteroid,
+                     pos = info.pos, scale = info.scale, rock = rock }
         end
     end
     return nil
@@ -922,7 +922,7 @@ function Meridian:startCarve(mountId, target)
     local places = self.npcs and self.npcs.places
     if places and places.docks then
         for _, dock in ipairs(places.docks) do
-            if dock.position and rockPos:distance(dock.position --[[@as Position]]) < minSpace then
+            if dock.position and rockPos:distance(dock.position) < minSpace then
                 self:blocked("Too close to an existing station to carve a hidden hideout here.")
                 return
             end

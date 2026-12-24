@@ -10,7 +10,6 @@
     "script/Core/Structures/Map.lua": 4,
     "script/Init.lua": 1,
     "script/States/App/Meridian.lua": 1,
-    "script/States/App/Meridian/HarvestingAndTools.lua": 1,
     "script/States/App/Meridian/MissionsAndLaw.lua": 1,
     "tools/lib/headless-world.lua": 4,
     "tools/tests/test-beam-source-ship.lua": 6,
