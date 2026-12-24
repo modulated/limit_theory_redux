@@ -339,7 +339,7 @@ npcs:remove(raider)
 npcs:remove(thing)
 
 print("6. Repair drones")
-local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
+local MENDERS = module("repairDrone", "Almoner's Drones")
 health:setCurrentHealth(500)
 use("repairDrone", MENDERS)
 Drones.update(game, 0.1)
