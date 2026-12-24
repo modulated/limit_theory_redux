@@ -134,11 +134,19 @@ local function makeNpc(name, pos, faction)
     return raw --[[@as NpcRecord]], pilot, rb
 end
 
----@param overrides? table<string, unknown>
+---@class (exact) NpcTestCtxOverrides
+---@field findHostile? fun(): Entity|nil
+---@field findShip? fun(): Entity|nil
+---@field oreWanted? fun(): table<integer, boolean>
+---@field riftWork? fun(): MiningRock|nil, StationDock|nil
+---@field oreDemand? fun(): table<integer, number>
+---@field sellDock? fun(): { entity: Entity, position: { x: number, y: number, z: number }, radius: number, name: string }|nil
+---@field mining? { findRock: fun(): { entity: Entity, position: { x: number, y: number, z: number }, itemId: integer, claimed: NpcRecord|nil }|nil }
+
+---@param overrides? NpcTestCtxOverrides
 ---@return NpcSystem
 local function makeCtx(overrides)
     local rng = HeadlessEnv.createRNG(2026)
-    ---@type table<string, unknown>
     local raw = {
         rng = rng,
         positionOf = function(_, target)
@@ -184,17 +192,14 @@ local function makeCtx(overrides)
         undock = function(_, npc)
             npc.pilot.docked = nil
         end,
-        findHostile = function() return nil end,
-        findShip = function() return nil end,
-        oreWanted = function() return {} end,
-        riftWork = function() return nil end,
-        oreDemand = function() return {} end,
-        sellDock = function() return nil end,
-        mining = { findRock = function() return nil end },
+        findHostile = (overrides and overrides.findHostile) or function() return nil end,
+        findShip = (overrides and overrides.findShip) or function() return nil end,
+        oreWanted = (overrides and overrides.oreWanted) or function() return {} end,
+        riftWork = (overrides and overrides.riftWork) or function() return nil end,
+        oreDemand = (overrides and overrides.oreDemand) or function() return {} end,
+        sellDock = (overrides and overrides.sellDock) or function() return nil end,
+        mining = (overrides and overrides.mining) or { findRock = function() return nil end },
     }
-    if overrides then
-        for k, v in pairs(overrides) do raw[k] = v end
-    end
     return raw --[[@as NpcSystem]]
 end
 

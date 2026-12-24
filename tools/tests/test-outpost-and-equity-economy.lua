@@ -65,11 +65,11 @@ end
 ---@return HeadlessEntity
 local function makeLiveStation(name, seed)
     local st = env.makeEntity(name)
-    local SeedStub = env.SeedStub --[[@as fun(seed: integer): unknown]]
-    local StockComponent = env.StockComponent --[[@as fun(): unknown]]
-    local ProductionComponent = env.ProductionComponent --[[@as fun(): unknown]]
-    local WorkforceComponent = env.WorkforceComponent --[[@as fun(workers: integer): unknown]]
-    local OrderBookComponent = env.OrderBookComponent --[[@as fun(): unknown]]
+    local SeedStub = env.SeedStub
+    local StockComponent = env.StockComponent
+    local ProductionComponent = env.ProductionComponent
+    local WorkforceComponent = env.WorkforceComponent
+    local OrderBookComponent = env.OrderBookComponent
     st:add(SeedStub(seed))
     st:add(StockComponent())
     st:add(ProductionComponent())

@@ -238,8 +238,8 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
         [cheapItemId] = { ask = 50, units = 100 },
         [dearItemId] = { ask = 5000, units = 100 },
     }
-    local mockDock = {}
-    ---@cast mockDock StationDock
+    local rawMockDock = {}
+    local mockDock = rawMockDock --[[@as StationDock]]
     Logistics.liveMarket = {
         quote = function(systemId, itemId)
             if systemId ~= 1 then return nil end
@@ -406,8 +406,8 @@ suite("ShipInsurance: quote, buy, refusal guards, claim, save", function()
 
     local allHulls = Hulls:getAll()
     local hullId = allHulls[1] and allHulls[1].id or 1
-    local ship = { id = 101, hullId = hullId }
-    ---@cast ship PlayerShip
+    local rawShip = { id = 101, hullId = hullId }
+    local ship = rawShip --[[@as PlayerShip]]
 
     local cost, tier = ShipInsurance:quote(ship, "hull")
     check(cost >= 250 and tier ~= nil and tier.id == "hull", "quote returns valid hull cover cost and tier")
@@ -456,9 +456,9 @@ suite("Academy: chapter gating, events, trade tracking, claims, graduation, save
     Academy:reset()
 
     local alerts = 0
-    local mockDockAcad = { key = "1:1" }
-    ---@cast mockDockAcad StationDock
-    local mockGame = {
+    local rawMockDockAcad = { key = "1:1" }
+    local mockDockAcad = rawMockDockAcad --[[@as StationDock]]
+    local rawMockGame = {
         docked = mockDockAcad,
         notify = true,
         alert = function(_self, _tag, _msg, _color)
@@ -466,7 +466,7 @@ suite("Academy: chapter gating, events, trade tracking, claims, graduation, save
         end,
         logMessage = function(_self, _msg, _color) end,
     }
-    ---@cast mockGame Meridian
+    local mockGame = rawMockGame --[[@as Meridian]]
     HeadlessEnv.setGlobal("Meridian", mockGame)
 
     local chapters = Academy.chapters()
@@ -559,13 +559,13 @@ suite("ProfessionTracks: addXp, rank-up, multipliers, all, save/restore", functi
     check(ProfessionTracks:discountMultiplier(trackId) == 1.0, "initial discountMultiplier is 1.0")
 
     local rankAlerts = 0
-    local mockGame = {
+    local rawMockGame = {
         notify = true,
         alert = function(_self, _tag, _msg, _color)
             rankAlerts = rankAlerts + 1
         end,
     }
-    ---@cast mockGame Meridian
+    local mockGame = rawMockGame --[[@as Meridian]]
 
     -- Award enough XP to cross Rank 2 threshold
     ProfessionTracks:addXp(trackId, (nextXp0 or 100) + 10, mockGame)

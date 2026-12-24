@@ -69,7 +69,12 @@ local function utf8Len(s)
     return n
 end
 
----@type table<string, { name: string, size: number, getSize: fun(self: table<string, unknown>, s: string): { z: number } }>
+---@class (exact) EdgeStyleMockFont
+---@field name string
+---@field size number
+---@field getSize fun(self: EdgeStyleMockFont, s: string): { z: number }
+
+---@type table<string, EdgeStyleMockFont>
 local fontCache = {}
 HeadlessEnv.setPreload("Render.Cache", function()
     return {
@@ -82,7 +87,7 @@ HeadlessEnv.setPreload("Render.Cache", function()
                 fontCache[key] = {
                     name = name,
                     size = size,
-                    ---@param _ table<string, unknown>
+                    ---@param _ EdgeStyleMockFont
                     ---@param s string
                     ---@return { z: number }
                     getSize = function(_, s)
@@ -136,6 +141,19 @@ end
 ---@type number|nil
 local mockContainerScale = nil
 
+---@class (exact) EdgeStyleMockGui
+---@field beginHorizontalContainer fun()
+---@field beginVerticalContainer fun()
+---@field beginStackContainer fun()
+---@field endContainer fun()
+---@field setFixedWidth fun(self: EdgeStyleMockGui, w: number)
+---@field setFixedSize fun(self: EdgeStyleMockGui, w: number, h: number)
+---@field setClipping fun(self: EdgeStyleMockGui, clipped: boolean)
+---@field setChildrenAlignment fun()
+---@field setAlignment fun()
+---@field text fun(self: EdgeStyleMockGui, s: string, font: EdgeStyleMockFont)
+
+---@type EdgeStyleMockGui
 local mockGui = {
     beginHorizontalContainer = function() pushContainer("hbox") end,
     beginVerticalContainer = function() pushContainer("vbox") end,
@@ -143,13 +161,13 @@ local mockGui = {
     endContainer = function()
         if #nodeStack > 0 then nodeStack[#nodeStack] = nil end
     end,
-    ---@param _ table<string, unknown>
+    ---@param _ EdgeStyleMockGui
     ---@param w number
     setFixedWidth = function(_, w)
         local cur = nodeStack[#nodeStack]
         if cur then cur.width = w end
     end,
-    ---@param _ table<string, unknown>
+    ---@param _ EdgeStyleMockGui
     ---@param w number
     ---@param h number
     setFixedSize = function(_, w, h)
@@ -159,7 +177,7 @@ local mockGui = {
             cur.height = h
         end
     end,
-    ---@param _ table<string, unknown>
+    ---@param _ EdgeStyleMockGui
     ---@param clipped boolean
     setClipping = function(_, clipped)
         local cur = nodeStack[#nodeStack]
@@ -167,9 +185,9 @@ local mockGui = {
     end,
     setChildrenAlignment = function() end,
     setAlignment = function() end,
-    ---@param _ table<string, unknown>
+    ---@param _ EdgeStyleMockGui
     ---@param s string
-    ---@param font { size: number, getSize: fun(self: table<string, unknown>, s: string): { z: number } }
+    ---@param font EdgeStyleMockFont
     text = function(_, s, font)
         local cur = nodeStack[#nodeStack]
         if cur then

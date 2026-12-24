@@ -74,8 +74,8 @@ local function luaFiles(dir)
     local p = io.popen(string.format('cd "%s" && git ls-files "%s" 2>/dev/null', repoRoot, dir))
     if p then
         for line in p:lines() do
-            ---@cast line string
-            if line:match("%.lua$") then files[#files + 1] = line end
+            local lineStr = tostring(line)
+            if lineStr:match("%.lua$") then files[#files + 1] = lineStr end
         end
         p:close()
     end
@@ -83,8 +83,7 @@ local function luaFiles(dir)
         p = io.popen(string.format('cd "%s" && find "%s" -name "*.lua" 2>/dev/null', repoRoot, dir))
         if p then
             for line in p:lines() do
-                ---@cast line string
-                files[#files + 1] = line
+                files[#files + 1] = tostring(line)
             end
             p:close()
         end
@@ -100,15 +99,15 @@ for _, dir in ipairs({ "script", "tools" }) do
             if f then
                 local n = 0
                 for line in f:lines() do
-                    ---@cast line string
+                    local lineStr = tostring(line)
                     n = n + 1
                     -- Comments are not code
-                    local code = line:gsub("%-%-.*$", "")
+                    local code = lineStr:gsub("%-%-.*$", "")
                     for _, rule in ipairs(RULES) do
                         if code:match(rule.pattern) then
                             findings = findings + 1
                             print(string.format("%s:%d: %s", file, n, rule.message))
-                            print("    " .. line:gsub("^%s+", ""))
+                            print("    " .. lineStr:gsub("^%s+", ""))
                         end
                     end
                 end

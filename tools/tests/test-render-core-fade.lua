@@ -112,16 +112,18 @@ local realGetenv = os.getenv
 local mockEnv = {}
 ---@type table<string, integer>
 local getenvCounts = {}
-rawset(os, "getenv", function(name)
-    ---@cast name string
+---@param name string
+---@return string|nil
+local function mockGetenv(name)
     getenvCounts[name] = (getenvCounts[name] or 0) + 1
     local override = mockEnv[name]
     if override ~= nil then
-        if override == false then return nil end
-        return override
+        if type(override) == "string" then return override end
+        return nil
     end
     return realGetenv(name)
-end)
+end
+rawset(os, "getenv", mockGetenv)
 
 local function resetGetenvCounts()
     for k in pairs(getenvCounts) do

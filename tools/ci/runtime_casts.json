@@ -17,20 +17,7 @@
     "script/States/App/Meridian/OverviewAndAutopilot.lua": 1,
     "script/States/App/Meridian/SensorsAndHud.lua": 4,
     "script/States/App/Meridian/WorldAndScene.lua": 5,
-    "tools/benchmarks/bench-map-render.lua": 1,
-    "tools/code-check.lua": 3,
-    "tools/economy-sim.lua": 1,
-    "tools/tests/test-asteroid-update-positions.lua": 1,
     "tools/tests/test-beam-source-ship.lua": 1,
-    "tools/tests/test-empire-logistics-and-progression.lua": 5,
-    "tools/tests/test-feedback-cue.lua": 1,
-    "tools/tests/test-hud-lanes.lua": 6,
-    "tools/tests/test-map-route-cache-and-labels.lua": 1,
-    "tools/tests/test-npc-combat-and-bounties.lua": 2,
-    "tools/tests/test-outpost-and-equity-economy.lua": 5,
-    "tools/tests/test-registry-iter.lua": 1,
-    "tools/tests/test-render-core-fade.lua": 1,
-    "tools/tests/test-ui-string-formatting.lua": 15,
-    "tools/tests/test-weapon-light-and-debris-glare.lua": 1
+    "tools/tests/test-npc-combat-and-bounties.lua": 2
   }
 }

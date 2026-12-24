@@ -65,7 +65,7 @@ HeadlessEnv.setGlobal("Color", setmetatable({
         }
     end,
 }, {
-    ---@param _ table<string, unknown>
+    ---@param _ Color
     ---@param r number|nil
     ---@param g number|nil
     ---@param b number|nil
@@ -283,8 +283,8 @@ local function buildGalaxy(count, disconnectLast)
     for i = 1, count do
         local angle = (i - 1) * 2.399963229728653
         local radius = 100 * math.sqrt(i)
-        local pos = { x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }
-        ---@cast pos Position
+        local rawPos = { x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }
+        local pos = rawPos --[[@as Position]]
         systems[i] = {
             id = i,
             name = string.format("Sys-%02d", i),

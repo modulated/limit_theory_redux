@@ -438,12 +438,12 @@ runTest("fracture fragments update position and quaternion in place matching ref
     local frags = {}
     for entity, tr in Registry:iterEntities(PhysicsComponents.Transform) do
         if entity ~= belt and entity ~= info.entity then
-            ---@cast tr TransformComponent
-            local p = tr:getPos()
-            local r = tr:getRot()
+            local trComp = tr --[[@as TransformComponent]]
+            local p = trComp:getPos()
+            local r = trComp:getRot()
             frags[#frags + 1] = {
                 entity = entity,
-                tr = tr,
+                tr = trComp,
                 startPos = { x = p.x, y = p.y, z = p.z },
                 startRot = Quat(r.x, r.y, r.z, r.w),
                 posRef = p,

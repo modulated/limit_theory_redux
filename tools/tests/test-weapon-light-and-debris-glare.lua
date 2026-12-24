@@ -263,7 +263,7 @@ HeadlessEnv.setPreload("Modules.Cameras.Managers.CameraImpulse", function()
     return { emit = function() end }
 end)
 
-local mockMeridian = { playerShip = nil --[[@as unknown]] }
+local mockMeridian = { playerShip = nil --[[@as Entity|nil]] }
 HeadlessEnv.setGlobal("Meridian", mockMeridian)
 
 local PointLightSystem = require("Modules.Rendering.Systems.PointLightSystem")
@@ -404,9 +404,17 @@ end
 -- 3. DebrisImpact.strike -> ImpactEffectEntity -> ImpactGlare.isOwn attenuation
 -- ---------------------------------------------------------------------------
 do
+    ---@class (exact) TestDebrisDefense
+    ---@field applyDamage fun(self: TestDebrisDefense, dmg: number): number, number
+
+    ---@class (exact) TestDebrisHealth
+    ---@field isDestroyed fun(): boolean
+    ---@field getCurrentHealth fun(): number
+    ---@field setCurrentHealth fun(self: TestDebrisHealth, v: number)
+
     ---@class (exact) TestDebrisShip : Entity
     ---@field id integer|nil
-    ---@field get fun(_: unknown, cmp: unknown): unknown
+    ---@field get fun(self: TestDebrisShip, cmp: string): TestDebrisDefense|TestDebrisHealth|nil
 
     ---@param id integer|nil
     ---@return TestDebrisShip

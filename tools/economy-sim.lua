@@ -1425,7 +1425,7 @@ end
 ---@field isTradeHub boolean
 ---@field systemHostility integer
 ---@field system SimSystem
----@field lineState table<unknown, { wasRunning: boolean, lastId: integer, runs: integer, idleSeconds: number, uncrewed: number, full: number, unprofitable: number, starved: number, retools: integer }>
+---@field lineState table<ProductionLine, { wasRunning: boolean, lastId: integer, runs: integer, idleSeconds: number, uncrewed: number, full: number, unprofitable: number, starved: number, retools: integer }>
 
 ---@class (exact) SimHauler
 ---@field sys SimSystem
@@ -2004,6 +2004,7 @@ local function updateTrader(dt) withWallet(trader, function() updateTraderInner(
 
 --- Where goods come from and go to, in units, per item: the answer to "is
 --- this station living off its miners or off its imports?".
+---@type { production: table<integer, number>, imports: table<integer, number>, mined: table<integer, number>, trader: table<integer, number>, rebuilt: table<integer, number> }
 local flows = { production = {}, imports = {}, mined = {}, trader = {}, rebuilt = {} }
 ---@param bucket table<integer, number>
 ---@param itemId integer
@@ -3310,7 +3311,6 @@ do
     ---@type table<integer, boolean>
     local seen = {}
     for _, bucket in pairs(flows) do
-        ---@cast bucket table<integer, integer>
         for id in pairs(bucket) do seen[id] = true end
     end
     ---@type integer[]

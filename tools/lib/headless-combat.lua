@@ -97,20 +97,59 @@ local HeadlessCombat = {}
 ---@field RigidBody RigidBodyComponent
 ---@field Transform TransformComponent
 
+---@class (exact) HeadlessCoreComponents
+---@field Children ChildrenComponent
+---@field Parent ParentComponent
+---@field Seed SeedComponent
+---@field Tag TagComponent
+---@field Type TypeComponent
+---@field Empty EmptyComponent
+---@field Health HealthComponent
+---@field Name NameComponent
+
+---@class (exact) HeadlessConstructComponents
+---@field ShipData ShipDataComponent
+---@field Engines EnginesComponent
+---@field Defense DefenseComponent
+---@field TravelDrive TravelDriveComponent
+---@field AutoPilot AutoPilotComponent
+---@field ShipFlightControl ShipFlightControlComponent
+---@field Targetable TargetableComponent
+---@field Turret TurretComponent
+---@field Targeting TargetingComponent
+---@field WeaponControl WeaponControlComponent
+---@field WeaponCapacitor WeaponCapacitorComponent
+---@field WeaponTracking WeaponTrackingComponent
+---@field Beam BeamComponent
+---@field Loadout LoadoutComponent
+---@field StationPart StationPartComponent
+---@field StationDrone StationDroneComponent
+
+---@class (exact) HeadlessEconomyComponents
+---@field Expiry ExpiryComponent
+---@field Item ItemComponent
+---@field OrderBook OrderBookComponent
+---@field Ownership OwnershipComponent
+---@field PlayerBankAccount PlayerBankAccount
+---@field Production ProductionComponent
+---@field Quantity QuantityComponent
+---@field Stock StockComponent
+---@field Workforce WorkforceComponent
+
 ---@class (exact) HeadlessCombatEnv
 ---@field repoRoot string
----@field HeadlessEnv table<string, unknown>
+---@field HeadlessEnv HeadlessEnv
 ---@field World HeadlessWorldEnv
 ---@field Registry Registry
 ---@field Entity HeadlessEntityFactory
----@field CoreComponents table<string, unknown>
+---@field CoreComponents HeadlessCoreComponents
 ---@field PhysicsComponents HeadlessPhysicsComponents
----@field ConstructComponents table<string, unknown>
----@field EconomyComponents table<string, unknown>
----@field Items table<string, unknown>
----@field Hulls table<string, unknown>
----@field Fittings table<string, unknown>
----@field WeaponRegistry table<string, unknown>
+---@field ConstructComponents HeadlessConstructComponents
+---@field EconomyComponents HeadlessEconomyComponents
+---@field Items Items
+---@field Hulls Hulls
+---@field Fittings Fittings
+---@field WeaponRegistry WeaponRegistry
 ---@field makeRigidBody fun(pos?: { x: number, y: number, z: number }, radius?: number): HeadlessRigidBody
 ---@field makeMockPhysicsWorld fun(): HeadlessPhysicsWorld
 ---@field makeMockShip fun(opts?: MockShipOpts): Entity
@@ -429,7 +468,7 @@ function HeadlessCombat.setup(opts)
             ---@field mountId string
             ---@field mountSizeClass string|integer|nil
             ---@field weaponId string|integer|nil
-            ---@field weaponRef table<string, unknown>|nil
+            ---@field weaponRef WeaponDefinition|nil
             ---@field getMountId fun(self: HeadlessMockTurretComponent): string
 
             ---@type { mountId: string, component: HeadlessMockTurretComponent }[]
@@ -504,10 +543,10 @@ function HeadlessCombat.setup(opts)
         World = worldEnv,
         Registry = Registry,
         Entity = Entity,
-        CoreComponents = CoreComponents,
+        CoreComponents = CoreComponents --[[@as HeadlessCoreComponents]],
         PhysicsComponents = PhysicsComponents,
-        ConstructComponents = ConstructComponents,
-        EconomyComponents = EconomyComponents,
+        ConstructComponents = ConstructComponents --[[@as HeadlessConstructComponents]],
+        EconomyComponents = EconomyComponents --[[@as HeadlessEconomyComponents]],
         Items = Items,
         Hulls = Hulls,
         Fittings = Fittings,
