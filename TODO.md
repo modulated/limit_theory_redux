@@ -88,8 +88,8 @@ In order: each step builds on the one before.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
    - [ ] **Endgame entities.** The Drifter (only hurt while several ships hold it with a new
-         harpoon module), the Attendant and the Unmaker (each met and beaten once a game), the
-         Drowned Fleet and the Iron Watch.
+         harpoon module), the Attendant and the Unmaker (each met and beaten once a game).
+         They go in `Modules/NPC/Encounters`, beside the Drowned Fleet and the Iron Watch.
    - [ ] **Names and lore.** About one name in three is one of the written ones; the rest are
          generated in the same style.
 

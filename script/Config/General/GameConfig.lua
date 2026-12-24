@@ -373,6 +373,23 @@ Config.game = {
                      standing = 0.08 },
     },
 
+    -- The rarest things out there (Modules/NPC/Encounters.lua), from
+    -- hostility level `from`. `every`: seconds of flying where it can come.
+    encounters = {
+        -- It stands in `chance` of the systems dangerous enough: `guns` in a
+        -- `ring`, and `ships` going round them. Coming within `near` earns
+        -- one warning and `patience` seconds; it fires until you are `chase`
+        -- away.
+        ironWatch = { from = 3, chance = 0.35, distance = { Units.km(500), Units.km(1100) }, guns = 6, ring = Units.km(26),
+                      ships = 2, round = Units.km(45), near = Units.km(130), patience = 25, chase = Units.km(220) },
+        -- `ships` and `perLevel` more a hostility level, behind a flagship.
+        -- One below `breaks` of its hull goes `close` to the rift and mends
+        -- `mend` of it a second, up to `mended`.
+        drownedFleet = { from = 3, every = { 5400, 12000 }, retry = 240, distance = { Units.km(350), Units.km(700) },
+                         ships = 3, perLevel = 0.5, reach = Units.km(900), breaks = 0.35, close = Units.km(30),
+                         mend = 0.03, mended = 0.9, stay = 900, idle = 120 },
+    },
+
     -- Stations destroyed (Modules/NPC/StationSieges.lua).
     stationSieges = {
         hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, miningOutpost = 55000, hideout = 60000 },
@@ -1442,6 +1459,7 @@ Config.game = {
             pirateBattleship = 7000, pirateDreadnought = 14000,
             motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
             remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
+            ironGun = 1800, ironGuard = 3200, drownedShip = 3000, drownedFlagship = 11000,
         },
         defaultBounty   = 450,   -- an outlaw of a role not listed
         -- Bounded combat kill-streak & hostility bounty scaling

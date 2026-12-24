@@ -193,3 +193,13 @@ text = "Scholars who force rifts open to study them. They fire on whoever comes 
 name = "Oathless"
 kind = "Outcasts"
 text = "Vespers who broke their vows and kept their training. Their flagships need no gates, and cross out when they are losing. Interdiction or gravity holds them."
+
+[[word]]
+name = "Iron Watch"
+kind = "Relics"
+text = "Old station guns and guard ships that never got the order to stop. They hold dead systems. They warn once, in a language nobody speaks now, and then they fire."
+
+[[word]]
+name = "Drowned Fleet"
+kind = "Out of the rift"
+text = "A line of Husks, lights on, flying a dead realm's colours. Its ships all fire on the weakest, and fall back to their rift to mend. Close the rift, and they can't."

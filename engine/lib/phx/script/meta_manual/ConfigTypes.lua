@@ -704,6 +704,10 @@ function _ConfigCredits:formatted() end
 ---@field veilbreakers { from: integer, every: number[], guards: integer[], distance: number[], guard: number, stay: number }
 ---@field oathless { from: integer, every: number[], distance: number, stay: number, fleeAt: number, spool: number, standing: number }
 
+---@class (exact) ConfigGameEncounters
+---@field ironWatch { from: integer, chance: number, distance: number[], guns: integer, ring: number, ships: integer, round: number, near: number, patience: integer, chase: number }
+---@field drownedFleet { from: integer, every: number[], retry: number, distance: number[], ships: integer, perLevel: number, reach: number, breaks: number, close: number, mend: number, mended: number, stay: number, idle: number }
+
 ---@class (exact) ConfigGameStationSieges
 ---@field hull table<string, number> by archetype
 ---@field shield number
@@ -1548,6 +1552,7 @@ function _ConfigCredits:formatted() end
 ---@field riftEntities ConfigGameRiftEntities
 ---@field riftHunters ConfigGameRiftHunters
 ---@field outcasts ConfigGameOutcasts
+---@field encounters ConfigGameEncounters
 ---@field stationSieges ConfigGameStationSieges
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig

@@ -1688,6 +1688,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.RiftHunters").update(self, dt)
     require("Modules.NPC.Outcasts").update(self, dt)
     require("Modules.NPC.StationSieges").update(self, dt)
+    require("Modules.NPC.Encounters").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     Profiler.End()
