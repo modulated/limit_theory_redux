@@ -18,6 +18,10 @@ impl Matrix {
     pub fn transform_point3(&self, rhs: Vec3) -> Vec3 {
         self.0.transform_point3(rhs)
     }
+    /// Returns the upper-left 3x3 linear submatrix.
+    pub fn upper_left_mat3(&self) -> Mat3 {
+        Mat3::from_mat4(self.0)
+    }
     /// Returns the matrix data as a flat column-major [f32; 16] array.
     pub fn to_cols_array(&self) -> [f32; 16] {
         self.0.to_cols_array()
