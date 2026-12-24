@@ -5,7 +5,7 @@
 --
 ---@class List<T>: { [integer]: T }
 ---@field [integer] T
----@overload fun(...: unknown): List<unknown>
+---@overload fun<T>(...: T): List<T>
 local List = Class("List",
 ---@generic T
 ---@param self List<T>
@@ -662,12 +662,11 @@ function List:sort(lessFn)
 end
 
 -- Return the sum of elements
----@generic T
----@param self List<T>
+---@param self List<number>
 ---@return number
 function List:sum()
     local x = 0
-    for i = 1, #self do x = x + (self[i] --[[@as number]]) end
+    for i = 1, #self do x = x + self[i] end
     return x
 end
 

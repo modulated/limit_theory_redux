@@ -59,9 +59,9 @@ local HeadlessWorld = {}
 
 ---@class (exact) HeadlessWorldEnv
 ---@field repoRoot string
----@field HeadlessEnv table<string, unknown>
----@field PhysicsComponents table<string, unknown>
----@field PhysicalEntity fun(name: string, seed: integer, ...: unknown): Entity
+---@field HeadlessEnv HeadlessEnv
+---@field PhysicsComponents HeadlessPhysicsComponents
+---@field PhysicalEntity fun(name: string, seed: integer, ...: Component): Entity
 ---@field makeRigidBody fun(pos?: { x: number, y: number, z: number }, radius?: number): HeadlessRigidBody
 ---@field makeMockPhysicsWorld fun(): HeadlessPhysicsWorld
 ---@field getEngineTime fun(): number
@@ -553,7 +553,7 @@ function HeadlessWorld.setup(opts)
             local Physics = require("Modules.Physics.Components")
             ---@param name string
             ---@param seed integer
-            ---@param ... unknown
+            ---@param ... Component
             ---@return Entity
             return function(name, seed, ...)
                 return Entity.Create(
@@ -567,7 +567,8 @@ function HeadlessWorld.setup(opts)
         end)
     end
 
-    local PhysicsComponents = require("Modules.Physics.Components")
+    local PhysicsComponents = require("Modules.Physics.Components") --[[@as HeadlessPhysicsComponents]]
+    ---@type fun(name: string, seed: integer, ...: Component): Entity
     local PhysicalEntity = require("Modules.PhysicalEntity")
 
     return {

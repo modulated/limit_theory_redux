@@ -7,7 +7,8 @@
 ---@field defineType? fun()
 
 ---@alias ModuleValue ModuleTable|GeneratedTypeLoader|ClassDef|fun(...): ...|string|number|boolean|ffi.cdata*
----@alias ModuleTable table<string, ModuleValue>
+---@class ModuleTable
+---@field [string] ModuleValue
 
 ---@type table<string, ModuleTable>
 local requireAllCache = {}

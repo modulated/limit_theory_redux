@@ -9,10 +9,14 @@
 ---@field T CFFIType
 ---@field name string
 
----@alias CFFIPairsIter fun(data: CFFIObject): string?, unknown?
----@alias CFFIIPairsIter fun(data: CFFIObject, i: integer): integer?, unknown?
+---@alias CFFIValue number|integer|string|boolean|ffi.cdata*|CFFIObject|CFFIType|CFFIMethod
+---@alias CFFIPairsIter fun(data: CFFIObject): string?, CFFIValue?
+---@alias CFFIIPairsIter fun(data: CFFIObject, i: integer): integer?, CFFIValue?
 ---@alias CFFIMethod fun(...): ...
----@alias CFFIMetaValue CFFIMethod|CFFIType|number|string|boolean|table<string, unknown>
+---@class CFFIMetaTable
+---@field [string] CFFIMetaValue
+
+---@alias CFFIMetaValue CFFIMethod|CFFIType|number|string|boolean|CFFIMetaTable
 
 ---@class CFFIMetatable
 ---@field __index table<string, CFFIMetaValue>
@@ -39,16 +43,16 @@
 ---@field metatable? CFFIMetatable
 ---@field metatype? ffi.ctype*
 ---@field pool? MemPool
----@field initializer? fun(instance: ffi.cdata*, ...: unknown)
+---@field initializer? fun(instance: ffi.cdata*, ...: CFFIValue)
 ---@field onConstruct fun(instance: ffi.cdata*)[]
 ---@field onDestruct fun(instance: ffi.cdata*)[]
 ---@field onSubclass fun(parent: CFFIType, sub: CFFIType)[]
----@field __newindex? fun(t: CFFIType, k: string, v: unknown)
+---@field __newindex? fun(t: CFFIType, k: string, v: CFFIMetaValue)
 ---@field add? fun(self: CFFIType, T: CFFIType, name: string): CFFIType
 ---@field define? fun(self: CFFIType): CFFIType
----@field delete? fun(self: CFFIType, p: unknown)
+---@field delete? fun(self: CFFIType, p?: ffi.cdata*|CFFIObject)
 ---@field getSize fun(self: CFFIType): integer
----@field cast fun(self: CFFIType, p: unknown): ffi.cdata*
+---@field cast fun(self: CFFIType, p: ffi.cdata*|CFFIObject|number|nil): ffi.cdata*
 ---@field getIndexTable fun(self: CFFIType): table<string, CFFIMetaValue>
 ---@field getMetatable fun(self: CFFIType): CFFIMetatable
 ---@field addOnDestruct fun(self: CFFIType, fn: fun(...))
@@ -58,9 +62,10 @@
 local TypeT   = {}
 TypeT.__index = TypeT
 
----@class (exact) CFFIObject
+---@class CFFIObject
 ---@field getType fun(self: CFFIObject): CFFIType
 ---@field refCount? integer
+---@field [string] CFFIValue
 
 local Type    = {}
 ---@type table<string, CFFIType>
@@ -106,7 +111,8 @@ function TypeT:addOnSubclass(fn)
     self.onSubclass[#self.onSubclass + 1] = fn
 end
 
----@param x ffi.cdata*|table<unknown, unknown>|nil
+---@generic K, V
+---@param x ffi.cdata*|table<K, V>|number|nil
 ---@return ffi.cdata*
 function TypeT:cast(x)
     return ffi.cast(self.ptrName, x)
@@ -133,7 +139,7 @@ function TypeT:ensureMeta()
         self.metatable.__pairs = function(table)
             local i = 0
             ---@param data CFFIObject
-            ---@return string?, unknown?
+            ---@return string?, CFFIValue?
             local function iterator(data)
                 i = i + 1
                 local fields = data:getType().fields
@@ -150,7 +156,7 @@ function TypeT:ensureMeta()
         self.metatable.__ipairs = function(table)
             ---@param data CFFIObject
             ---@param i integer
-            ---@return integer?, unknown?
+            ---@return integer?, CFFIValue?
             local function iterator(data, i)
                 i = i + 1
                 local fields = data:getType().fields
@@ -199,7 +205,7 @@ end
 
 ---@return integer
 function TypeT:getSize()
-    return ffi.sizeof(self.name) --[[@as integer]]
+    return assert(ffi.sizeof(self.name), 'unknown CFFI size for ' .. tostring(self.name))
 end
 
 ---@param name string
@@ -241,7 +247,7 @@ function TypeT:delete()
     Log.Error('Attempting to delete instance of un-instantiated type <%s>', self.niceName)
 end
 
----@param fn fun(instance: ffi.cdata*, ...: unknown)
+---@param fn fun(instance: ffi.cdata*, ...: CFFIValue)
 function TypeT:setInitializer(fn)
     if self.initializer then
         Log.Error('Attempting to set initializer on type <%s>, which already has one')
@@ -250,7 +256,7 @@ function TypeT:setInitializer(fn)
     end
 end
 
----@param ... unknown
+---@param ... CFFIValue
 ---@return ffi.cdata*
 function TypeT:__call(...)
     if self.managed then

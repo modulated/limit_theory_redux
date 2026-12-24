@@ -1,5 +1,13 @@
 -- General Purpose Component Object
----@alias ComponentEventCallback fun(self: Component, ...: unknown)
+---@alias ComponentEventArg number|integer|string|boolean|Entity|Component|Transaction
+---@alias ComponentEventCallback fun(self: Component, ...: ComponentEventArg)
+
+---@param self Component
+local function initComponent(self)
+    self:addGuid()
+    self.componentName = nil
+    self:addEvents()
+end
 
 ---@class (exact) Component
 ---@field guid uint64
@@ -7,12 +15,7 @@
 ---@field componentName string|nil
 ---@field events table<string|integer, { name: string, callback: ComponentEventCallback }>
 ---@field onDestroy? fun(self: Component, entityId?: EntityId)
-local Component = Class("Component", function(self)
-    ---@cast self Component
-    self:addGuid()
-    self.componentName = nil
-    self:addEvents()
-end)
+local Component = Class("Component", initComponent)
 
 -- One `__tostring` for every component class.
 -- JIT note: a closure made per call (`function` inside a hot function) is FNEW, which LuaJIT can't compile.

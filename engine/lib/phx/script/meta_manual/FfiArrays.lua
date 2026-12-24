@@ -17,8 +17,11 @@
 
 ---@alias FfiNumericConstPtr "uint8_t const*"|"int8_t const*"|"int16_t const*"|"uint16_t const*"|"int32_t const*"|"uint32_t const*"|"int64_t const*"|"uint64_t const*"|"float const*"|"double const*"
 
+---@class (exact) Engine: ffi.cdata*
+
 ---@class (exact) ffilib
 ---@field new fun(ct: ffi.ct*, nelem?: FfiInitArg, init?: FfiInitArg, ...: FfiInitArg): ffi.cdata*
+---@field cast fun(ct: "Engine*", init: number|ffi.cdata*): Engine
 ---@field cast fun(ct: "Payload*", init: number|ffi.cdata*): Payload
 ---@field cast fun(ct: FfiNumericConstPtr, init: number|uint64|int64|ffi.cdata*): FfiNumberArray
 ---@field cast fun(ct: ffi.ct*, init: FfiInitArg|uint64|int64|(fun(...): ...)|nil): ffi.cdata*

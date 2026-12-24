@@ -1,20 +1,8 @@
 {
   "_comment": "Explicit `unknown` type annotations per file, from before the rule (tools/ci/explicit_unknown.py). Counts only go down: replace explicit `unknown` with concrete `---@class` records, unions, or `---@generic` parameters, then run python3 tools/ci/lua_check.py --update-explicit-unknown-baseline",
   "files": {
-    "script/Core/CFFI/Ref.lua": 1,
-    "script/Core/CFFI/Type.lua": 10,
-    "script/Core/ECS/Component.lua": 1,
-    "script/Core/ECS/Registry.lua": 2,
-    "script/Core/Structures/Class.lua": 1,
-    "script/Core/Structures/List.lua": 1,
-    "script/Core/Structures/Map.lua": 4,
-    "script/Init.lua": 1,
     "script/States/App/Meridian.lua": 1,
     "script/States/App/Meridian/HarvestingAndTools.lua": 1,
-    "script/States/App/Meridian/MissionsAndLaw.lua": 1,
-    "tools/lib/headless-world.lua": 4,
-    "tools/tests/test-beam-source-ship.lua": 6,
-    "tools/tests/test-economy-loot-salvage-relief.lua": 2,
-    "tools/tests/test-navigation-and-gravity-wells.lua": 2
+    "script/States/App/Meridian/MissionsAndLaw.lua": 1
   }
 }

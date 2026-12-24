@@ -10,7 +10,8 @@
 ----------------------------------------------------------------------------]]
 --
 
----@alias RefValue table<unknown, unknown>|function|userdata|thread|string|number|boolean
+---@alias RefTable table<RefValue, RefValue>
+---@alias RefValue RefTable|function|userdata|thread|string|number|boolean
 
 ---@class (exact) RefEntry
 ---@field refCount integer

@@ -56,7 +56,7 @@ end
 ---@field dense  Component[]
 ---@field entityMap table<EntityId, integer>  -- entityId -> dense index
 
----@alias ComponentType unknown
+---@alias ComponentType ClassDef|Component
 
 ---@class (exact) Registry
 ---@field entities table<EntityId, table<ComponentType, true>>
@@ -320,7 +320,7 @@ function Registry:detachEntity(parentEntity, childEntity)
 end
 
 ---@param self Registry
----@param componentType table<string, unknown>
+---@param componentType ComponentType
 ---@return ComponentStorage
 local function ensureDenseStorage(self, componentType)
     local storage = self.components[componentType]
@@ -360,8 +360,11 @@ function Registry:add(entity, component)
     -- A component class given where an instance belongs (`add(Empty)` for
     -- `add(Empty())`): made into one, as was meant
     local inst = component
-    if rawtype(inst) == "table" and rawget(inst --[[@as ClassDef]], "__type") == inst then
-        inst = (inst --[[@as fun(): Component]])()
+    if rawtype(inst) == "table" and rawget(inst, "__type") == inst then
+        local mt = getmetatable(inst)
+        if mt and type(mt.__call) == "function" then
+            inst = mt.__call(inst)
+        end
     end
     local archetype = classOf(inst)
     if not archetype then
@@ -621,6 +624,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
         return step
     end
 
+    ---@type integer
     local extraCount = select("#", ...)
     if extraCount == 0 then
         local s1, s2, s3, s4, s5 = storages[t1], storages[t2], storages[t3], storages[t4], storages[t5]
@@ -671,7 +675,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
 
     -- General fallback for 6+ component queries: dense backwards scan,
     -- no coroutine, no pairs, and a single iterator-scoped result buffer.
-    local n = 5 + (extraCount --[[@as integer]])
+    local n = 5 + extraCount
     local types = { t1, t2, t3, t4, t5, ... }
     ---@type table<EntityId, Component>[]
     local sparses = {}
