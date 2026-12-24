@@ -52,6 +52,13 @@ end
 ---@param faction string|nil the ship's faction
 function Meridian:attackTarget(entity, name, faction)
     if not entity or not entity:isValid() then return end
+    -- A station is asked about first, however the attack was ordered
+    if entity.stationArchetype then
+        local StationSieges = require("Modules.NPC.StationSieges")
+        local dock = StationSieges.dockOf(self, entity)
+        if not dock then return end
+        if not StationSieges.agreed(entity) then return self:attackStation(dock) end
+    end
     self:lockTarget(entity, name, faction)
     if not SystemOverview.same(self.target, entity) then return end
     self.attacking = true
@@ -60,6 +67,40 @@ function Meridian:attackTarget(entity, name, faction)
     local who = faction and Factions.name(faction) or "its faction"
     self:notify(string.format("Attacking %s: every hit costs standing with %s", self.targetName, who),
         { 1.0, 0.45, 0.35 })
+end
+
+--- Attack a station. It is always asked about first: a station destroyed is
+--- lost for good, and its owners never take it lightly.
+---@param dock StationDock
+function Meridian:attackStation(dock)
+    local StationSieges = require("Modules.NPC.StationSieges")
+    if not dock.entity:isValid() or dock.outpost or dock.faction == Factions.Player
+        or dock.faction == require("Modules.NPC.Polities").PLAYER then
+        return
+    end
+    local owner = Factions.name(dock.faction)
+    ---@type string[]
+    local lines = {}
+    if not self:isHostileFaction(dock.faction) then
+        lines[1] = string.format("%s will be at war with you: their ships attack on sight, and their stations refuse you.", owner)
+    end
+    if StationSieges.isProtected(self, dock) then
+        lines[#lines + 1] = "It is the last station here. It can be crippled, but not destroyed."
+    else
+        lines[#lines + 1] = "A station destroyed is lost for good, with whatever you keep there."
+    end
+    self.confirmation = {
+        kind = "station",
+        title = string.format("Attack %s?", dock.label),
+        lines = lines,
+        confirm = "Attack",
+        cancel = "Leave it be",
+        onConfirm = function()
+            if not dock.entity:isValid() then return end
+            StationSieges.agree(self, dock)
+            self:attackTarget(dock.entity, dock.label, dock.faction)
+        end,
+    }
 end
 
 --- Let go of the active ship target.

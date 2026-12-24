@@ -10,6 +10,8 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@class (exact) Entity
 ---@field id EntityId
 ---@field stationArchetype string|nil
+---@field stationPlace integer|nil its place among the stations its system came with (Meridian:stationKey)
+---@field stationMesh Mesh|nil a station's hull: guns aim at points on it
 ---@field isTradeHub boolean|nil
 ---@field lunarMineral integer|nil the moon mineral a lunar operation supplies it with (a capital's trade hub: LunarOps)
 ---@field remnantSupply integer|nil Raw Remnant, at a trade hub its system's rifts keep supplied (RemnantOps)

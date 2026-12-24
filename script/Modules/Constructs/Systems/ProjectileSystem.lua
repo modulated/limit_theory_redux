@@ -8,6 +8,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local LightManager = require("Modules.Rendering.Managers.LightManager")
 local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierHelper")
 local ModuleTraits = require("Modules.Constructs.Systems.ModuleTraits")
+local RaycastHelper = require("Shared.Helpers.RaycastHelper")
 local Units = require("Shared.Units")
 local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local WeaponClassData = require("Shared.Data.WeaponClassData")
@@ -92,6 +93,8 @@ end
 ---@field shotOf table<integer, WeaponProjectile>
 ---@field activeShotCount integer
 ---@field contacts ProjectileContact[]
+---@field stationCount integer how many of `stations` are this frame's
+---@field stations { entity: Entity, body: RigidBody, radius: number }[] those shots can hit this frame, by their hull
 ---@field contactById table<integer, ProjectileContact>
 ---@field _ownedContactById table<integer, ProjectileContact>
 ---@field _contactPool ProjectileContact[]
@@ -127,6 +130,8 @@ local ProjectileSystem = Class("ProjectileSystem", function(self)
     self.contactById = byId
     self._ownedContactById = byId
     self._contactPool = {}
+    self.stations = {}
+    self.stationCount = 0
     self._contactKeys = {}
     self._contactCount = 0
     self._contactKeyCount = 0
@@ -919,6 +924,7 @@ function ProjectileSystem:refreshContacts(batteries)
     end
     self._contactKeyCount = 0
     self.contactById = byId
+    self.stationCount = 0
 
     if self.activeShotCount == 0 then
         if prevCount > 0 then
@@ -954,7 +960,19 @@ function ProjectileSystem:refreshContacts(batteries)
                 local position = body:getPos()
                 local v = body.getVelocity and body:getVelocity() or ZERO_VEL
                 local health = entity:get(CoreComponents.Health)
-                local radius = rbComponent:getRadius() or 0
+                -- (a station is no ball: its hull is tested by `strikeStations`)
+                local station = entity.stationArchetype ~= nil
+                local radius = station and 0 or rbComponent:getRadius() or 0
+                if station then
+                    local index = self.stationCount + 1
+                    self.stationCount = index
+                    local slot = self.stations[index]
+                    if slot then
+                        slot.entity, slot.body, slot.radius = entity, body, rbComponent:getRadius() or 0
+                    else
+                        self.stations[index] = { entity = entity, body = body, radius = rbComponent:getRadius() or 0 }
+                    end
+                end
                 count = count + 1
                 local contact = pool[count]
                 if not contact then
@@ -1023,12 +1041,12 @@ end
 ---Handles a `SHOT_HIT` event from `ShotField`. Returns `(struck, destroyed)`.
 ---@param self ProjectileSystem
 ---@param field ShotField
----@param eventIndex integer
+---@param at Position where it struck
 ---@param record WeaponProjectile
 ---@param entity Entity
 ---@return boolean struck
 ---@return boolean destroyed
-local function strikeContact(self, field, eventIndex, record, entity)
+local function strikeContact(self, field, at, record, entity)
     local ownTargetId = record.targetEntity and record.targetEntity.id
     if ownTargetId ~= nil and entity.id == ownTargetId
         and record._rpgResolved and not record._rpgHit
@@ -1037,8 +1055,7 @@ local function strikeContact(self, field, eventIndex, record, entity)
         return false, false
     end
 
-    field:getEventAt(eventIndex, scratchHitPos)
-    local hitPosition = Position(scratchHitPos.x, scratchHitPos.y, scratchHitPos.z)
+    local hitPosition = Position(at.x, at.y, at.z)
     record.position.x, record.position.y, record.position.z = hitPosition.x, hitPosition.y, hitPosition.z
     field:setPos(record.slot, hitPosition.x, hitPosition.y, hitPosition.z)
     record.previousPosition = hitPosition
@@ -1068,6 +1085,9 @@ local function strikeContact(self, field, eventIndex, record, entity)
             * FlightModifierHelper.curse(srcShip)
         local thrown = record:getDamage() * (record._rpgMult or 1.0) * dmgScale
         local totalDamage = ModuleTraits.incoming(entity, thrown, profile and profile.key)
+        if entity.stationArchetype then
+            totalDamage = require("Modules.NPC.StationSieges").incoming(entity, srcShip, record.weaponId, totalDamage)
+        end
         local hullDamage = totalDamage
         local absorbed = 0
         local wasAlive = not impactHealth:isDestroyed()
@@ -1326,6 +1346,38 @@ function ProjectileSystem:hasIncomingGuided(targetEntity, rangeGU)
     return false
 end
 
+---Shots that reached the hull of a station this step. Near a station each is
+---cast along its step, so it strikes what is there, not the empty space round it.
+---@param self ProjectileSystem
+---@param dt number
+local function strikeStations(self, dt)
+    if self.stationCount == 0 then return end
+    local field = self:field()
+    ---@type { record: WeaponProjectile, entity: Entity, at: Position }[]
+    local struck = {}
+    for slot, record in pairs(self.shotOf) do
+        field:getPos(slot, scratchHitPos)
+        field:getVelocity(slot, scratchVel)
+        local x, y, z, v = scratchHitPos.x, scratchHitPos.y, scratchHitPos.z, scratchVel
+        for i = 1, self.stationCount do
+            local station = self.stations[i]
+            local p = station.body:getPos()
+            local reach = station.radius + v:length() * dt
+            local dx, dy, dz = x - p.x, y - p.y, z - p.z
+            local world = record.battery and record.battery.world
+            if world and record.sourceShip ~= station.entity and dx * dx + dy * dy + dz * dz <= reach * reach then
+                local hit = RaycastHelper:castSegment(world, Position(x - v.x * dt, y - v.y * dt, z - v.z * dt), scratchHitPos)
+                if hit and hit.body == station.body then
+                    struck[#struck + 1] = { record = record, entity = station.entity, at = hit.position }
+                end
+            end
+        end
+    end
+    for _, s in ipairs(struck) do
+        if strikeContact(self, field, s.at, s.record, s.entity) then stopShot(self, s.record) end
+    end
+end
+
 ---Steps every shot in flight `dt` seconds as one batch in Rust, after the physics step
 ---(`refreshContacts` first): hits and expiries come back as events.
 ---@param dt number
@@ -1333,6 +1385,7 @@ function ProjectileSystem:step(dt)
     self:runPointDefense(dt)
     local field = self:field()
     local n = field:step(dt)
+    strikeStations(self, dt)
     if n == 0 then
         return
     end
@@ -1349,7 +1402,8 @@ function ProjectileSystem:step(dt)
                 local contact = contactId and byId[contactId] or nil
                 local struck, destroyed = false, false
                 if contact then
-                    struck, destroyed = strikeContact(self, field, i, record, contact.entity)
+                    field:getEventAt(i, scratchHitPos)
+                    struck, destroyed = strikeContact(self, field, scratchHitPos, record, contact.entity)
                 end
                 local battery = record.battery
                 if destroyed and battery then

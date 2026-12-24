@@ -86,6 +86,7 @@ end
 ---@field team string
 ---@field sizeClass string
 ---@field label string
+---@field reach number|nil a station's radius: ranges are to its hull, not its middle
 ---@field position Position|nil where it was this frame
 ---@field velocity Vec3f|nil from its last two positions
 ---@field hasPosition boolean|nil
@@ -704,7 +705,7 @@ local function resolveTargetShape(candidate)
     candidate.shapeResolved = true
     local entity = candidate.entity
     local shipData = entity:get(ConstructComponents.ShipData)
-    local mesh = shipData and shipData:getGeneratedMesh()
+    local mesh = shipData and shipData:getGeneratedMesh() or entity.stationMesh
     if mesh then
         candidate.surface = WeaponSystem:buildTargetSurface(mesh)
     end
@@ -788,7 +789,6 @@ function WeaponBattery:assignTargets(dt)
     local focusTargetEntity = self.focusTargetEntity
     local rangeScale = LoadoutRangePolicy.batteryRangeScale(self)
     local range = math.max(self.longestRange or 0, self.weapon and self.weapon.range or 0) * 0.95 * rangeScale
-    local rangeSquared = range * range
 
     -- Check if we can throttle full per-mount target re-scoring this tick
     local canReuse = dt ~= nil and dt > 0
@@ -823,7 +823,8 @@ function WeaponBattery:assignTargets(dt)
                 local dx = assigned.position.x - origin.x
                 local dy = assigned.position.y - origin.y
                 local dz = assigned.position.z - origin.z
-                if dx * dx + dy * dy + dz * dz > rangeSquared then
+                local limit = range + (assigned.reach or 0)
+                if dx * dx + dy * dy + dz * dz > limit * limit then
                     canReuse = false
                     break
                 end
@@ -865,6 +866,7 @@ function WeaponBattery:assignTargets(dt)
                     mountTargetRecords[i] = chosen
                     mountTargetSurfaces[i] = chosen.surface
                     mountTargetPointSeeds[i] = chosen.targetPointSeed
+                        + (chosen.reach and mount.component.aimShift or 0)
                     mountTargetTrackKeys[i] = trackKey
                     if mountTargetByMount then
                         mountTargetByMount[mountId] = chosen.body

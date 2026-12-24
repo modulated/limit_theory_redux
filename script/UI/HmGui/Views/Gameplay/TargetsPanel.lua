@@ -170,7 +170,7 @@ local function actionsFor(game, entry)
         local attacking = entry.attack or (active and game.attacking)
         if attacking then
             add("Hold fire", function() game:holdFire(entry) end)
-        elseif not game:isHostileFaction(entry.faction) then
+        elseif not game:isHostileFaction(entry.faction) or entry.entity.stationArchetype then
             add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
         end
         -- Orbit at optimal: what the V key does for the locked target

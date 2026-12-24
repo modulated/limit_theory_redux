@@ -77,12 +77,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 40
+SaveGame.SCHEMA = 41
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "gateRaids", "navigators", "tornRifts", "riftHunters", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "gateRaids", "stationSieges", "navigators", "tornRifts", "riftHunters", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -340,6 +340,7 @@ end
 ---@field contracts ContractBoardSave
 ---@field marketEvents { events: { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[], nextId: integer, timer: number|nil, now: number|nil, liveSystem: integer|nil, lastSystemAt: table<integer, number>|nil, lastKindAt: table<string, number>|nil }
 ---@field gateRaids GateRaidsSave
+---@field stationSieges StationSiegesSave
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
 ---@field riftHunters RiftHuntersSave
@@ -430,6 +431,7 @@ function SaveGame.capture(game)
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
         gateRaids = require("Modules.Navigation.Managers.GateRaids").snapshot(),
+        stationSieges = require("Modules.NPC.StationSieges").snapshot(),
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
         riftHunters = require("Modules.NPC.RiftHunters").snapshot(),
@@ -533,6 +535,7 @@ function SaveGame.restoreManagers(game, state)
     -- Market events and the price history
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
     require("Modules.Navigation.Managers.GateRaids").restore(state.gateRaids)
+    require("Modules.NPC.StationSieges").restore(state.stationSieges)
     require("Modules.Navigation.Managers.Navigators").restore(state.navigators)
     require("Modules.Economy.Managers.PlayerBlueprints"):restore(state.blueprints)
     require("Modules.Exploration.Managers.SalvageSites"):restore(state.salvageSites)

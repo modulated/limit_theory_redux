@@ -281,10 +281,10 @@ local function buildCampaignSave(iter)
         credits = 1245800 + n * 1000,
         ship = "Valiant Frigate",
         gameVersion = "0.7.1",
-        schema = 40,
+        schema = 41,
     }
     local state = {
-        schema = 40,
+        schema = 41,
         game = {
             scenario = "standard",
             seed = { hi = 123456, lo = 789012 },
@@ -313,6 +313,7 @@ local function buildCampaignSave(iter)
         contracts = {},
         marketEvents = {},
         gateRaids = { dark = {} },
+        stationSieges = { states = {} },
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
         riftHunters = { met = {} },

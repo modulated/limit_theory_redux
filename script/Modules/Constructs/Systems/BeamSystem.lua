@@ -395,6 +395,9 @@ function BeamSystem:update(state, dt)
             if weapon then dmgScale = dmgScale * rampScale(state, beam, target, weapon) end
             local thrown = component.damagePerSecond * damageDuration * (component._rpgMult or 1.0) * dmgScale
             local rawDamage = ModuleTraits.incoming(target, thrown, profile and profile.key)
+            if target and target.stationArchetype then
+                rawDamage = require("Modules.NPC.StationSieges").incoming(target, sourceShip, beam.weaponId, rawDamage)
+            end
             local hullDamage = rawDamage
             local absorbed = 0
             if defense then

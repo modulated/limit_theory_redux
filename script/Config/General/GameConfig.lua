@@ -373,6 +373,34 @@ Config.game = {
                      standing = 0.08 },
     },
 
+    -- Stations destroyed (Modules/NPC/StationSieges.lua).
+    stationSieges = {
+        hull     = { tradeHub = 90000, shipyard = 80000, refinery = 70000, miningOutpost = 55000, hideout = 60000 },
+        shield   = 0.3,   -- shields, as a share of the hull
+        recharge = 420,   -- seconds to fill them
+        armor    = 6,
+        floor    = 0.05,  -- of its hull: below this it is falling, or crippled
+        -- What a hit counts for with each siege weapon, and with any gun of
+        -- a Cetus at anchor
+        weapons  = { worldscar = 6, kingsbane = 6, anathema = 8, riftmaw = 3 },
+        anchored = 4,
+        warnEvery = 20,   -- seconds between warnings to a careless shot
+        mends    = { after = 90, over = 3600 },  -- repairs itself, left alone
+        closed   = 1200,  -- a crippled one opens again after this
+        -- Standing: `attack` below the hostile line at once, `destroy` more
+        -- with its owner and `friends` with the lawful others; a pirate
+        -- hideout destroyed earns `hideout`, a siege broken `saved`
+        standing = { attack = 0.1, destroy = 0.5, friends = 0.15, hideout = 0.15, saved = 0.12 },
+        -- What the wreck keeps of the player's goods, and of the station's
+        salvage  = 0.2,
+        wreck    = { kinds = 5, share = 0.15, most = 60 },
+        -- A fleet of a realm at war with the owner: every so many seconds
+        -- spent flying in its systems, with `warning` first; it stays `stay`.
+        -- (`damage`: left to itself, about eight minutes to destroy one)
+        besiegers = { every = { 7200, 16000 }, warning = 180, stay = 900, ships = 4, perLevel = 0.5, heavies = 2,
+                      distance = Units.km(60), standoff = Units.km(14), damage = 0.3, pay = 4000 },
+    },
+
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a
     -- ship passes the player for a Caller to know its name.
     riftHunters = {

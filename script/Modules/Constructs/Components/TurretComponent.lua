@@ -58,6 +58,7 @@ end
 
 ---@class (exact) TurretComponent: Component
 ---@field mountId string
+---@field aimShift integer|nil at a station: how many points on its hull it has passed over, out of its reach
 ---@field localPosition Position
 ---@field localRotation Quat
 ---@field weaponId integer|nil

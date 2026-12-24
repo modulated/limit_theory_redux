@@ -159,7 +159,6 @@ function WeaponSystem:selectPriorityTarget(
     local priorities = Config.weapons.targetPriorityByRole
     local weights = (combatRole and priorities[combatRole])
         or priorities[Enums.Weapon.CombatRole.Line]
-    local rangeSquared = range * range
     local switchHysteresis = 1.3
 
     local best, bestScore, bestIsCurrent = nil, 0.0, false
@@ -169,8 +168,10 @@ function WeaponSystem:selectPriorityTarget(
             local dy = candidate.position.y - origin.y
             local dz = candidate.position.z - origin.z
             local distanceSquared = dx * dx + dy * dy + dz * dz
-            if distanceSquared <= rangeSquared then
-                local distance = math.sqrt(distanceSquared)
+            -- (to the hull of a station, not its middle)
+            local reach = candidate.reach or 0
+            if distanceSquared <= (range + reach) * (range + reach) then
+                local distance = math.sqrt(distanceSquared) - reach
                 local weight = weights[candidate.sizeClass] or 1.0
                 -- Weight dominates; distance applies a soft falloff so a
                 -- high-priority large hull beats a close low-priority one.
@@ -226,7 +227,8 @@ function WeaponSystem:chooseBestTarget(
                 local dx = candidate.position.x - origin.x
                 local dy = candidate.position.y - origin.y
                 local dz = candidate.position.z - origin.z
-                if dx*dx + dy*dy + dz*dz <= range * range then
+                local limit = range + (candidate.reach or 0)
+                if dx*dx + dy*dy + dz*dz <= limit * limit then
                     return candidate
                 end
             end
@@ -246,8 +248,9 @@ function WeaponSystem:chooseBestTarget(
             local dy = candidate.position.y - origin.y
             local dz = candidate.position.z - origin.z
             local distanceSquared = dx*dx + dy*dy + dz*dz
-            if distanceSquared <= range * range then
-                local distance = math.max(math.sqrt(distanceSquared), 0.0001)
+            local reach = candidate.reach or 0
+            if distanceSquared <= (range + reach) * (range + reach) then
+                local distance = math.max(math.sqrt(distanceSquared) - reach, 0.0001)
 
                 -- Threat: how dangerous is this contact class?
                 local threat = weights[candidate.sizeClass] or 1.0
