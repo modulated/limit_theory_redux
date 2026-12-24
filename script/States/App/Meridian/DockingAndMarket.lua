@@ -306,7 +306,7 @@ function Meridian:dockRefusal(dock)
         return nil
     end
     if Reputation:isHostile(dock.faction) then
-        return Factions.name(dock.faction) .. " refuse you docking."
+        return Factions.name(dock.faction) .. " will not let you dock."
     end
     if Factions.isPirate(dock.faction) then return nil end
     local stars = Wanted:stars()
