@@ -335,7 +335,7 @@ SimMockGalaxySystemMT.__index = SimMockGalaxySystemMT
 ---@field cycle number
 ---@field units number
 
---- Read the player's Mining Laser Mk I cycle and unit yield from modules.toml.
+--- Read the player's Mining Laser cycle and unit yield from modules.toml.
 ---@param required boolean
 ---@return SimMiningLaserSpec
 local function loadMiningLaser(required)
@@ -343,7 +343,7 @@ local function loadMiningLaser(required)
     local modules = data.module
     if type(modules) == "table" then
         for _, entry in ipairs(modules) do
-            if type(entry) == "table" and entry.item == "Mining Laser Mk I" then
+            if type(entry) == "table" and entry.item == "Mining Laser" then
                 local tool = entry.tool
                 if type(tool) == "table" then
                     local cycle, units = tool.cycle, tool.units
@@ -355,7 +355,7 @@ local function loadMiningLaser(required)
         end
     end
     if required then
-        fail("no Mining Laser Mk I with a tool in res/data/modules.toml")
+        fail("no Mining Laser with a tool in res/data/modules.toml")
     end
     return { cycle = 5, units = 3 }
 end
@@ -2173,7 +2173,7 @@ end
 
 --- The other way a player makes money: fill the hold out of a belt and sell
 --- it into the best bid standing anywhere in the system. Mining takes the
---- Mining Laser Mk I's real cycle (slower for rarer ore) and the hold is the real
+--- Mining Laser's real cycle (slower for rarer ore) and the hold is the real
 --- capacity.
 local prospector = {
     name = "Prospector",

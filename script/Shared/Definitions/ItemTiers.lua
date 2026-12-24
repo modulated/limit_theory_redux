@@ -2,7 +2,7 @@
 --- tooltip metadata builder for Meridian's WoW/EVE-style `[Item]` links.
 ---
 --- Palette uses high luminance + hue separation (Okabe-Ito inspired) so T3
---- Advanced (bright sky cyan) and T4 Mk II / Capital (vivid magenta-rose)
+--- Advanced (bright sky cyan) and T4 Anointed / Capital (vivid magenta-rose)
 --- remain unmistakably distinct for deuteranopia/protanopia, reinforced by
 --- tier pills (`T1`..`T5`).
 
@@ -88,7 +88,7 @@ ItemTiers.STYLES = {
     },
     [4] = {
         tier = 4,
-        label = "T4 MK II ★",
+        label = "T4 ANOINTED ★",
         short = "T4 ★",
         color = Color(1.00, 0.31, 0.64, 1.00),      -- Vivid magenta-rose (color-blind-safe vs cyan)
         bg = Color(1.00, 0.31, 0.64, 0.15),
@@ -181,8 +181,8 @@ function ItemTiers.tierOf(itemOrId)
         if fit.prize or fit.moduleClass == "C" or fit.sizeClass == "c" then return 4 end
         if fit.moduleClass == "L" or fit.sizeClass == "l" then return 3 end
         local fn = string.lower(tostring(fit.displayName or fit.name or ""))
-        if fn:find("mk ii") or fn:find("mk 2") then return 4 end
-        if fn:find("railgun") or fn:find("torpedo") or fn:find("deep%-space") or fn:find("triangulator") then
+        if fn:find(", anointed", 1, true) then return 4 end
+        if fn:find("railgun") or fn:find("torpedo") or fn:find("triangulator") then
             return 3
         end
         return 2
@@ -193,7 +193,7 @@ function ItemTiers.tierOf(itemOrId)
     if g:find("contraband") or n:find("contraband") or n:find("narcotic") or n:find("relic") then
         return 5
     end
-    if n:find("mk ii") or n:find("capital") or n:find("outpost kit") or n:find("space station") then
+    if n:find("capital") or n:find("outpost kit") or n:find("fabricator") then
         return 4
     end
     if g:find("construct") or g:find("equipment") then
@@ -202,7 +202,7 @@ function ItemTiers.tierOf(itemOrId)
         if p >= 4000 then return 3 end
         return 2
     end
-    if g:find("data") or n:find("quantum") or n:find("iridium") or n:find("isotope") then
+    if g:find("data") or n:find("cathedral") or n:find("iridium") or n:find("isotope") then
         return 3
     end
     if g:find("refined") or g:find("component") or g:find("alloy") or g:find("chemical") then
@@ -426,7 +426,7 @@ function ItemTiers.describe(itemOrId)
             stats[#stats + 1] = { label = "Legality", value = "Forbidden Everywhere", tone = "warn" }
             origin = "Found in Wrecks · Built from a Found Recipe"
         elseif fit.pattern then
-            origin = "Mk II Pattern · Your Research Hub"
+            origin = "Anointed Pattern · Your Research Hub"
         elseif fit.line then
             origin = string.format("Faction Gear · Rank %d", fit.rank or 1)
         elseif fit.prize then

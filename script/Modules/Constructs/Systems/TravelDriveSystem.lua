@@ -165,15 +165,15 @@ local function setPhased(drive, rb, phased)
     rb:setCollidable(not phased)
 end
 
---- Per-ship slip-cell state for the current warp cycle:
+--- Per-ship Skimming Cell state for the current warp cycle:
 ---   nil   = idle / not yet latched
----   true  = Deuterium Slip-Cell burned (+15% warp speed, 0.85x charge time)
+---   true  = Skimming Cell burned (+15% warp speed, 0.85x charge time)
 ---   false = emergency capacitor warp (0.72x warp speed, 1.20x charge time)
 ---@type table<EntityId|Entity, boolean>
 local slipFueled = {}
 local emergencyWarpSaid = -math.huge
 
---- Latch Deuterium Slip-Cell consumption when the player ship enters warp charge.
+--- Latch Skimming Cell consumption when the player ship enters warp charge.
 ---@param shipEntity Entity
 ---@return boolean|nil fueled nil for non-player ships
 local function latchSlipFuel(shipEntity)
@@ -183,7 +183,7 @@ local function latchSlipFuel(shipEntity)
     if existing ~= nil then return existing end
     local Items = require("Shared.Registries.Items")
     local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
-    local cellDef = Items:getByName("Deuterium Slip-Cell")
+    local cellDef = Items:getByName("Skimming Cell")
     local cellId = cellDef and cellDef.id or nil
     local hold = cellId and PlayerCargo:get() or nil
     if cellId and hold and hold:count(cellId) >= 1 and hold:remove(cellId, 1) > 0 then
@@ -194,12 +194,12 @@ local function latchSlipFuel(shipEntity)
     local now = Meridian.simTime or 0
     if now - emergencyWarpSaid >= 20 and Meridian.notify then
         emergencyWarpSaid = now
-        Meridian:notify("No Deuterium Slip-Cells: emergency capacitor warp (72% speed).", { 1.0, 0.78, 0.4 })
+        Meridian:notify("No Skimming Cells: emergency capacitor warp (72% speed).", { 1.0, 0.78, 0.4 })
     end
     return false
 end
 
---- Warp speed multiplier from Deuterium Slip-Cell fuel state for this ship.
+--- Warp speed multiplier from Skimming Cell fuel state for this ship.
 ---@param shipEntity Entity|nil
 ---@return number
 function TravelDriveSystem.slipSpeedMult(shipEntity)

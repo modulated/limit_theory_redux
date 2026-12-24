@@ -9,7 +9,7 @@
 #   4 = Lawless    (null-sec)
 #
 # Use `min_hostility` / `max_hostility` on each gas or radiation type to gate
-# exotic resources (like Proton Condensate and Neutron Flux) to more dangerous space.
+# exotic resources (like Caged Lightning and Deadlight) to more dangerous space.
 
 [settings]
 detect_range = 37400000
@@ -45,15 +45,15 @@ min_hostility = 0
 [[gas.types]]
 name = "Oxygen Globule"
 item = "Oxygen"
-secondary = "Proton Condensate"
+secondary = "Caged Lightning"
 color = [1, 0.64, 0.18]
 accent = [1, 0.92, 0.54]
 weight = 0.18
 min_hostility = 1
 
 [[gas.types]]
-name = "Proton Condensate Cloud"
-item = "Proton Condensate"
+name = "Caged Lightning Cloud"
+item = "Caged Lightning"
 secondary = "Helium"
 color = [0.16, 0.9, 0.54]
 accent = [0.68, 1, 0.82]
@@ -63,7 +63,7 @@ min_hostility = 3
 [[gas.types]]
 name = "Xenon Cloud"
 item = "Xenon Gas"
-secondary = "Proton Condensate"
+secondary = "Caged Lightning"
 color = [0.14, 0.86, 0.98]
 accent = [0.76, 0.98, 1]
 weight = 0.22
@@ -71,7 +71,7 @@ min_hostility = 3
 
 [[gas.types]]
 name = "Fullerene Nebula"
-item = "Fullerene Vapor"
+item = "Veilsoot"
 secondary = "Xenon Gas"
 color = [0.84, 0.28, 0.98]
 accent = [1, 0.7, 0.96]
@@ -125,7 +125,7 @@ min_hostility = 2
 
 [[radiation.types]]
 name = "Pulsar Micro-Jet"
-item = "Neutron Flux"
+item = "Deadlight"
 secondary = "Radioactive Isotopes"
 color = [0.72, 0.42, 1]
 weight = 0.4
@@ -133,8 +133,8 @@ min_hostility = 3
 
 [[radiation.types]]
 name = "Magnetar Conduit"
-item = "Higgs Condensate"
-secondary = "Neutron Flux"
+item = "Burdenwater"
+secondary = "Deadlight"
 color = [0.55, 0.85, 1]
 weight = 0.3
 min_hostility = 4
@@ -150,7 +150,7 @@ min_hostility = 2
 [[radiation.types]]
 name = "Dead Star Ember"
 item = "Starmarrow"
-secondary = "Neutron Flux"
+secondary = "Deadlight"
 color = [1, 0.36, 0.22]
 weight = 0.18
 min_hostility = 4

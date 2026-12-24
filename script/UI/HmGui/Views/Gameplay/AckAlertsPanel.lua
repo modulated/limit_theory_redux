@@ -59,7 +59,7 @@ end
 --- Add a dismissible item-gain alert (loot pickup, salvage, cargo cache).
 ---@param kicker string e.g. "LOOT COLLECTED", "SALVAGED", "CARGO CACHE"
 ---@param items { id: integer, units: integer, name?: string|nil }[]
----@param extra string|nil optional note (e.g. "2 runs of Pulse Laser Mk II" or "Stolen: hot")
+---@param extra string|nil optional note (e.g. "2 runs of Pulse Drive, Anointed" or "Stolen: hot")
 ---@param color number[]|nil { r, g, b }
 function AckAlertsPanel.pushItems(kicker, items, extra, color)
     ---@type AckAlertItem[]

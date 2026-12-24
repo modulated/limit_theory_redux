@@ -757,6 +757,7 @@ function _ConfigCredits:formatted() end
 ---@field insuredWait number
 ---@field noticedBy { dock: number, scan: number, tear: number }
 ---@field noticedStanding number
+---@field heresyStanding number
 ---@field strayChance number
 ---@field strays StrayGrade[]
 ---@field strayStay number

@@ -109,7 +109,7 @@ armor_mult  = 0.82
 guided      = false
 anti_swarm  = false
 
-# Map Enums.Weapon.Type names (and Mk II variants) to their weapon class.
+# Map Enums.Weapon.Type names (and their anointed variants) to their weapon class.
 [weapon_map]
 Laser               = "laser"
 LaserGreen          = "laser"

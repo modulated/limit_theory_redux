@@ -2,7 +2,7 @@
   test-ai-targeting-range: headless LuaJIT test verifying AI targeting range
   derivation from battery loadout and Loadout weaponRange scaling:
 
-    1. All base weapon classes, Mk II variants, and faction variants have an AI
+    1. All base weapon classes, anointed variants, and faction variants have an AI
        targeting range >= LoadoutRangePolicy.preferredOrbitRange.
     2. A standoff Railgun NPC orbiting at 92.0 km acquires its target in
        AIWeaponSystem:update, holds the trigger, and fires shots.
@@ -492,7 +492,7 @@ local function spawnTarget(pos, team, sizeClass)
 end
 
 --------------------------------------------------------------------------------
--- Test 1: All base weapon classes, Mk II variants, and faction variants have
+-- Test 1: All base weapon classes, anointed variants, and faction variants have
 --         AI targeting range >= LoadoutRangePolicy.preferredOrbitRange
 --------------------------------------------------------------------------------
 print("Test 1: All registered weapons have AI targeting range >= preferredOrbitRange")
@@ -523,8 +523,8 @@ do
             Registry:destroyEntity(ship, Registry.DESTROY_MODE.DESTROY_CHILDREN)
         end
     end
-    check(checkedCount >= 20, string.format("audited %d registered weapon definitions (base + Mk II + faction)", checkedCount))
-    check(allMeetOrbit, "all weapon classes, Mk II, and faction variants have AI targetRange >= preferredOrbitRange")
+    check(checkedCount >= 20, string.format("audited %d registered weapon definitions (base + anointed + faction)", checkedCount))
+    check(allMeetOrbit, "all weapon classes, anointed, and faction variants have AI targetRange >= preferredOrbitRange")
     check(noStaleDefTargetRange, "no WeaponDefs entry carries stale hardcoded ai.targetRange")
 end
 

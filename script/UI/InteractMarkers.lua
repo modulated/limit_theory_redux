@@ -103,12 +103,12 @@ local function describe(game, e)
         local job = game:salvageJobInfo()
         if job and job.hulk == e.salvageHulk then return "Salvaging...", TEAL end
         local def, mount = game:salvageMount()
-        if not def then return "Needs a Tractor Beam Mk I", TEAL, true end
+        if not def then return "Needs a Tractor Beam", TEAL, true end
         local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
         if not SalvageSites:hulkInReach(game:shipPosition(), e.salvageHulk, game:fitStat("scanRange", 1)) then
             return "Fly closer to salvage", TEAL
         end
-        return keyHint(mount, "salvage", "Tractor Beam Mk I"), TEAL
+        return keyHint(mount, "salvage", "Tractor Beam"), TEAL
     elseif cache then
         if d > NEAR then return nil end
         local c = ExplorationData.salvage()
@@ -160,9 +160,9 @@ local function describeRock(game, e, reach)
         return string.format("Mining... (%d%%)", pct), ROCK
     end
     local def, mount = game:miningMount(nil, "mining")
-    if not def then return "Needs a Mining Laser Mk I", ROCK, true end
+    if not def then return "Needs a Mining Laser", ROCK, true end
     if e.distance > reach then return "Fly closer to mine", ROCK end
-    return keyHint(mount, "mine", "Mining Laser Mk I"), ROCK
+    return keyHint(mount, "mine", "Mining Laser"), ROCK
 end
 
 ---@param placed { [1]: number, [2]: number, [3]: number, [4]: number }[] rectangles already holding text { x0, y0, x1, y1 }

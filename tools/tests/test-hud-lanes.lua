@@ -209,8 +209,8 @@ package.loaded["UI.HmGui.Components.Hud.ItemTooltip"] = {
 }
 ---@type table<string, integer>
 local ITEM_IDS = {
-    ["Deuterium Slip-Cell"] = 1, ["Aegis Flux Cartridge"] = 2,
-    ["Aether Survey Probe"] = 3, ["Void Ember"] = 4,
+    ["Skimming Cell"] = 1, ["Aegis Phial"] = 2,
+    ["Lantern Probe"] = 3, ["Void Ember"] = 4,
 }
 ---@type table<integer, integer>
 local aboard = {}
@@ -763,10 +763,10 @@ test("ResourcesPanel shows what is aboard and gives way beside a wide action bar
         return table.concat(out, ";")
     end
     aboard, holdUsed = {}, 0
-    check(said(ResourcesPanel.collect()) == "=12,450;Cargo=0 / 1,200;Warp cells=none", "an empty ship: " .. said(ResourcesPanel.collect()))
+    check(said(ResourcesPanel.collect()) == "=12,450;Cargo=0 / 1,200;Skimming cells=none", "an empty ship: " .. said(ResourcesPanel.collect()))
     aboard, holdUsed = { [1] = 6, [2] = 2 }, 1200
     local all = ResourcesPanel.collect()
-    check(said(all) == "=12,450;Cargo full=1,200 / 1,200;Warp cells=6;Shield cartridges=2", "a full ship: " .. said(all))
+    check(said(all) == "=12,450;Cargo full=1,200 / 1,200;Skimming cells=6;Aegis phials=2", "a full ship: " .. said(all))
     check(#ResourcesPanel.fit(all, 2000, 1) == 4, "with room it shows them all")
     local few = ResourcesPanel.fit(all, 240, 1)
     check(#few >= 1 and #few < 4 and few[1] == all[1], "without room the credits stay")

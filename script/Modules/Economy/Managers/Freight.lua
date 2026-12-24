@@ -60,10 +60,14 @@ local function among(id, names)
     return false
 end
 
---- Whether haulers carry a good between systems (`freight.homeOnly`).
+--- Whether haulers carry a good between systems: not those of
+--- `freight.homeOnly`, nor what is only ever found.
 ---@param id integer
 ---@return boolean
-function Freight.travels(id) return not among(id, Config.game.freight.homeOnly) end
+function Freight.travels(id)
+    local def = Items:getDefinition(id)
+    return not (def and def.found) and not among(id, Config.game.freight.homeOnly)
+end
 
 --- Whether a good only comes from a neighbouring system with some to spare,
 --- never from the markets beyond (`freight.neighboursOnly`).

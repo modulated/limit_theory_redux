@@ -30,14 +30,14 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---     immediately reveals the target site's coordinates.
 ---
 --- Gameplay:
----   * Salvageable hulks are stripped with a Tractor Beam Mk I (`tool.kind == "salvage"`)
+---   * Salvageable hulks are stripped with a Tractor Beam (`tool.kind == "salvage"`)
 ---     in cycles, yielding Hull Scrap, Salvaged Electronics, Data Cubes, intact
 ---     ship modules/weapons, and rare Blueprint Copies (BPCs).
 ---   * Cargo Caches float among the debris and unlock automatically when the
 ---     player holds position within `cacheScanRange` for `cacheScanTime` seconds.
 ---   * Higher-tier sites may be guarded by pirate scavengers.
 --- One wreck at a salvage site: stripped a charge at a time with a
---- Tractor Beam Mk I.
+--- Tractor Beam.
 ---@class (exact) SalvageHulk
 ---@field index integer its place in the site's list
 ---@field seed GameSeed
@@ -1114,7 +1114,7 @@ function SalvageSites:checkCleared(site, game)
 end
 
 --- Spawn a transient salvageable ship wreck where an NPC ship was destroyed.
---- Requires a salvage tool (Tractor Beam Mk I / Mk II) to strip.
+--- Requires a salvage tool (a Tractor Beam, plain or anointed) to strip.
 ---@param game Meridian
 ---@param pos {x: number, y: number, z: number}
 ---@param record NpcRecord|nil the ship destroyed
@@ -1335,7 +1335,7 @@ function SalvageSites:strip(game, hulk, units)
     dropStripped(self, game, hulk)
 end
 
---- Execute one Tractor Beam Mk I cycle on a hulk.
+--- Execute one Tractor Beam cycle on a hulk.
 ---@param game Meridian
 ---@param hulk SalvageHulk|nil
 ---@param units integer|nil
@@ -1417,7 +1417,7 @@ function SalvageSites:hulkInfoFor(entity)
     return nil
 end
 
---- Whether a hulk is within the Tractor Beam Mk I's reach of shipPos.
+--- Whether a hulk is within the Tractor Beam's reach of shipPos.
 ---@param shipPos {x: number, y: number, z: number}|nil
 ---@param hulk SalvageHulk|nil
 ---@param extraScale number|nil

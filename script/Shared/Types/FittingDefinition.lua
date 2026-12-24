@@ -31,6 +31,7 @@
 ---@field unit? string
 ---@field percent? boolean
 ---@field thousands? boolean
+---@field less? boolean the smaller, the better
 
 ---@class (exact) FittingAbilityDescriptor
 ---@field name string
@@ -56,7 +57,7 @@ local fittingClass = Class("FittingDefinition")
 ---@field forbidden boolean|nil outlawed everywhere: contraband, and sold nowhere
 ---@field line string|nil faction gear: its line (Config.game.factionGear.lines)
 ---@field rank integer|nil faction gear: the rank that awards it, 1..4
----@field pattern string|nil a Mk II pattern: the fitting it is reverse-engineered from
+---@field pattern string|nil an anointed pattern: the fitting it is reverse-engineered from
 ---@field keystone boolean|nil true for Large/Capital Keystone (K) capstone modules
 ---@field Slot { Weapon: string, Module: string, Auxiliary: string, Keystone: string, Hull: string }
 ---@field Stat table<string, string>
@@ -88,6 +89,10 @@ FittingDefinition.Stat = {
     Turn        = "turn",        -- scale
     ScanRange   = "scanRange",   -- scale: how far the scanner and the labels reach
     MiningRate  = "miningRate",  -- scale: seconds a unit takes, divided by this
+    RockRate    = "rockRate",    -- scale: the same, for one kind of tool only (Hulls.TOOL_RATE)
+    GasRate     = "gasRate",
+    StarRate    = "starRate",
+    SalvageRate = "salvageRate",
     MarketReach = "marketReach", -- add: jumps away whose order books can be read
     Signature = "signature",     -- scale: how far off other ships notice this one
     SignatureRange = "signatureRange",       -- scale: how far off a ship's signature shows (sensors)
@@ -191,7 +196,7 @@ function FittingDefinition.new(args)
     -- Faction gear: awarded for rank with a realm or clan, made by no recipe
     self.line = args.line
     self.rank = args.rank
-    -- A Mk II pattern: reverse-engineered at the player's hub (SovereignResearch)
+    -- An anointed pattern: reverse-engineered at the player's hub (SovereignResearch)
     self.pattern = args.pattern
     -- Capital Keystone (K) doctrine core
     self.keystone = args.keystone == true or args.slot == FittingDefinition.Slot.Keystone
@@ -241,8 +246,13 @@ FittingDefinition.STATS = {
     { key = "cradle",            label = "Jump Spool, Navigator Aboard", percent = true },
     { key = "cargoMass",         label = "Cargo Hold",     unit = " m³", thousands = true },
     { key = "hiddenCargo",       label = "Hidden Hold",    unit = " m³", thousands = true },
-    { key = "miningRate",        label = "Mining Speed" },
+    { key = "miningRate",        label = "Harvest Speed" },
+    { key = "rockRate",          label = "Rock Mining Speed" },
+    { key = "gasRate",           label = "Gas Siphon Speed" },
+    { key = "starRate",          label = "Starlight Speed" },
+    { key = "salvageRate",       label = "Salvage Speed" },
     { key = "scanRange",         label = "Scan Range" },
+    { key = "signature",         label = "Noticed From", less = true },
     { key = "signatureRange",    label = "Signature Range" },
     { key = "signatureAccuracy", label = "Track Accuracy" },
     { key = "marketReach",       label = "Market Reach",   unit = " jumps" },
@@ -351,7 +361,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     gravField = {
-        name = "Graviton Tether Array",
+        name = "Millstone Array",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -372,7 +382,7 @@ FittingDefinition.ABILITIES = {
         end,
     },
     cloakField = {
-        name = "Cloaking Field Array",
+        name = "Nocturne Veil",
         ---@param a { magnitude?: number, duration?: number }
         ---@return string
         effect = function(a)
@@ -631,7 +641,7 @@ function FittingDefinition:attributes()
         if type(m) == "number" and math.abs(m - 1) > 1e-4 then
             local pct = FittingDefinition.percentChange(m)
             out[#out + 1] = { label = stat.label, value = string.format("%+d%%", pct),
-                tone = pct > 0 and "good" or "warn" }
+                tone = (pct > 0) ~= (stat.less == true) and "good" or "warn" }
         end
     end
     -- Stats the list above doesn't know yet still show, by their key

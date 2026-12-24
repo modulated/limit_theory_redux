@@ -294,7 +294,7 @@ function StationTabs.industry(station, W, H)
         Gui:setPadding(px(20), px(10))
         Gui:setSpacing(px(12))
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt("Decode salvaged data and relics into recipe runs, Mk II modules and anomaly leads.", F.BODY, 13, C.SUB)
+        txt("Decode salvaged data and relics into recipe runs, anointed modules and anomaly leads.", F.BODY, 13, C.SUB)
         Gui:endContainer()
         rule()
 
@@ -320,14 +320,16 @@ function StationTabs.industry(station, W, H)
                 Gui:beginVerticalContainer()
                 Gui:setFixedWidth(px(nameW))
                 txt(string.format("%s  (uses %d)", row.def.displayName, row.program.cost), F.BODY_SEMI, 14, canRun and C.TEXT or C.DIM)
-                txt(row.program.summary or "", F.BODY, StationFrame.type.caption, C.SUB)
+                local heresy = DataResearch.standingCost(row.program, station.isHideout) > 0
+                txt((heresy and "Angers the Vesperate. " or "") .. (row.program.summary or ""),
+                    F.BODY, StationFrame.type.caption, heresy and C.WARN or C.SUB)
                 Gui:endContainer()
                 cell(qtyW, tostring(row.have), F.MONO, 14, canRun and C.GAIN or C.DIM, RIGHT)
                 Gui:beginHorizontalContainer()
                 Gui:setFixedWidth(px(actW))
                 Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
                 if button("DECODE", { height = 28, size = 12, pad = 12, kind = canRun and "primary" or nil, enabled = canRun }) then
-                    local ok, msg = DataResearch.decode(g, key, row.program)
+                    local ok, msg = DataResearch.decode(g, key, row.program, station.isHideout)
                     notify(msg, ok, ok and "industry_craft" or nil)
                 end
                 Gui:endContainer()

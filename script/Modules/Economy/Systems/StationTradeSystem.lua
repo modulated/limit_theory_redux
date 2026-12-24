@@ -107,13 +107,13 @@ local function tradedItems(station)
         if price and price > 0 and not def.prize then
             local g = def.group
             local name = def.displayName or ""
-            local isMk2 = name:find("Mk II", 1, true) ~= nil
+            local isAnointed = name:find(", Anointed", 1, true) ~= nil
             if g == "Refined Materials" or g == "Gases" or g == "Raw Materials" or g == "Components" or def.id == 50 then
                 traded[def.id] = true
             elseif isHub then
                 if g == "Consumable" or g == "Data" then
                     traded[def.id] = true
-                elseif (g == "Module" or g == "Weapon") and not isMk2 then
+                elseif (g == "Module" or g == "Weapon") and not isAnointed then
                     traded[def.id] = true
                 elseif g == "Ship Hull" or g == "Constructs" then
                     local hull = Hulls:forItem(def.id)
@@ -127,7 +127,7 @@ local function tradedItems(station)
                         traded[def.id] = true
                     end
                 end
-            elseif (g == "Module" or g == "Weapon") and not isMk2 and price <= 8000 then
+            elseif (g == "Module" or g == "Weapon") and not isAnointed and price <= 8000 then
                 -- Non-hub stations still trade basic fittings & tools
                 traded[def.id] = true
             end
@@ -317,26 +317,26 @@ end
 local REGIONAL_BY_ITEM = {
     FrostReach = {
         ["Water"] = 0.78, ["Hydrogen"] = 0.80, ["Helium"] = 0.82,
-        ["Deuterium Slip-Cell"] = 0.82,
-        ["Steel"] = 1.24, ["Titanium"] = 1.26, ["Hull Scrap"] = 1.22,
+        ["Skimming Cell"] = 0.82,
+        ["Steel"] = 1.24, ["Carbon-Titanium Alloy"] = 1.26, ["Hull Scrap"] = 1.22,
     },
     DyingStar = {
         ["Radioactive Isotopes"] = 0.80,
-        ["Quantum Chips"] = 0.85, ["Aegis Flux Cartridge"] = 0.84,
-        ["Water"] = 1.32, ["Hydrogen"] = 1.28, ["Deuterium Slip-Cell"] = 1.26,
+        ["Guidance Chip"] = 0.85, ["Aegis Phial"] = 0.84,
+        ["Water"] = 1.32, ["Hydrogen"] = 1.28, ["Skimming Cell"] = 1.26,
     },
     ShatteredBelt = {
-        ["Iron Ore"] = 0.78, ["Titanium Ore"] = 0.80, ["Steel"] = 0.82,
-        ["Titanium"] = 0.84, ["Hull Scrap"] = 0.80,
-        ["Aether Survey Probe"] = 1.26, ["Aegis Flux Cartridge"] = 1.25,
+        ["Siderite"] = 0.78, ["Titanite"] = 0.80, ["Steel"] = 0.82,
+        ["Carbon-Titanium Alloy"] = 0.84, ["Hull Scrap"] = 0.80,
+        ["Lantern Probe"] = 1.26, ["Aegis Phial"] = 1.25,
     },
     GiantsHarbour = {
-        ["Hydrogen"] = 0.78, ["Helium"] = 0.78, ["Deuterium Slip-Cell"] = 0.80,
-        ["Aegis Flux Cartridge"] = 0.85,
-        ["Iron Ore"] = 1.26, ["Titanium"] = 1.24, ["Aether Survey Probe"] = 1.22,
+        ["Hydrogen"] = 0.78, ["Helium"] = 0.78, ["Skimming Cell"] = 0.80,
+        ["Aegis Phial"] = 0.85,
+        ["Siderite"] = 1.26, ["Carbon-Titanium Alloy"] = 1.24, ["Lantern Probe"] = 1.22,
     },
     Frontier = {
-        ["Aether Survey Probe"] = 1.22, ["Deuterium Slip-Cell"] = 1.18,
+        ["Lantern Probe"] = 1.22, ["Skimming Cell"] = 1.18,
         ["Hull Scrap"] = 1.15,
     },
 }
@@ -400,7 +400,8 @@ function StationTradeSystem:basePrice(station, itemId, held)
     -- Scarcity: 1 at the target, above it when short, below when flooded.
     -- Bounded both ways so nothing becomes free or priceless.
     local scarcity = (target + cfg.priceSoftness) / (units + cfg.priceSoftness)
-    scarcity = math.max(cfg.minScarcity, math.min(cfg.maxScarcity, scarcity))
+    -- (an empty shelf of what is only ever found is no shortage)
+    scarcity = math.max(cfg.minScarcity, math.min(def and def.found and 1 or cfg.maxScarcity, scarcity))
     return base * scarcity
 end
 
@@ -448,7 +449,8 @@ function StationTradeSystem:stock(station, rng, oreIds)
     self:invalidate(station)
     local b = book(station)
     for id, target in pairs(b.target) do
-        if stockCmp:count(id) == 0 then
+        local def = Items:getDefinition(id)
+        if stockCmp:count(id) == 0 and not (def and def.found) then
             stockCmp:set(id, math.floor(target * rng:getUniformRange(cfg.startStockMin, cfg.startStockMax)))
         end
     end

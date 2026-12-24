@@ -339,7 +339,7 @@ npcs:remove(raider)
 npcs:remove(thing)
 
 print("6. Repair drones")
-local MENDERS = module("repairDrone", "Repair Transfer Drone Bay")
+local MENDERS = module("repairDrone", "Almoner's Drones")
 health:setCurrentHealth(500)
 use("repairDrone", MENDERS)
 Drones.update(game, 0.1)
@@ -448,7 +448,13 @@ pass(60)
 check(Drones.out[1].laden == 0, "from afar they cut nothing")
 rawset(h, "reach", 1)
 toWork()
+local plainStat = loadout.getStat
+---@param stat string
+---@param fallback number
+rawset(loadout, "getStat", function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end)
 pass(1)
+check(Drones.out[1].fed == 2, "a rig that speeds up rock mining speeds up their work")
+rawset(loadout, "getStat", plainStat)
 check(lit == 2, "each cuts with a beam")
 pass(120)
 check(lit == 0 and Drones.out[1].laden == 1 and cut == 0, "by it they fill up, and nothing is aboard yet")

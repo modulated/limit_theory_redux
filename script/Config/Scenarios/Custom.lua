@@ -127,7 +127,7 @@ function Custom.build(settings)
         start = {
             credits = s.credits,
             hull = Custom.hulls[s.hull],
-            weapons = { "Starbolt Turret", "Mining Laser Mk I" },
+            weapons = { "Starbolt Turret", "Mining Laser" },
             modules = {},
             homeLevel = s.homeLevel,
         },

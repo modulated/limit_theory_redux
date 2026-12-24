@@ -215,7 +215,7 @@ local function rewardItem(name)
     return Items:getByName(name)
 end
 
---- A reward's line for the UI: "800 cr · Tractor Beam Mk I".
+--- A reward's line for the UI: "800 cr · Tractor Beam".
 ---@param credits integer|nil
 ---@param items { name: string, count: integer }[]|nil
 ---@param blueprintRuns integer|nil

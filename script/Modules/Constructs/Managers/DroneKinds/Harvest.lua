@@ -22,6 +22,7 @@ local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 
 ---@class (exact) DroneTrade
 ---@field key DroneKind
+---@field rate string the stat of the modules that speed this trade up (FittingDefinition.Stat)
 ---@field build NpcRoleStats
 ---@field verb string what one is doing at the source
 ---@field idle string what it says with nothing to work
@@ -48,6 +49,16 @@ function Harvest.racked(game, key)
         if ability and ability.key == key then n = n + math.floor(ability.magnitude or 1) end
     end
     return n
+end
+
+--- How fast a trade's drones work: the ship's harvest speed, and what its
+--- modules do for that trade alone (a hull's own knack stays with its tools).
+---@param game Meridian
+---@param stat string
+---@return number
+local function rate(game, stat)
+    local loadout = game.playerShip and game.playerShip:get(ConstructComponents.Loadout)
+    return math.max(0.1, game:fitStat("miningRate", 1) * (loadout and loadout:getStat(stat, 1) or 1))
 end
 
 --- Where a drone works its source: on the side the ship is on, a little apart
@@ -144,7 +155,7 @@ function Harvest.spec(trade)
             if dig.itemId and PlayerCargo:get():getRoomFor(dig.itemId) < 1 then
                 return string.format("The hold is full. The %ss are back aboard.", trade.build.label)
             end
-            drone.fed = drone.fed + dt * math.max(0.1, game:fitStat("miningRate", 1))
+            drone.fed = drone.fed + dt * rate(game, trade.rate)
             if drone.fed < dig.seconds then return nil end
             drone.fed, drone.laden = 0, 1
             drone.worked = { x = at.x, y = at.y, z = at.z }

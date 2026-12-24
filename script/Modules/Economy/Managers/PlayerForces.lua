@@ -618,9 +618,9 @@ end
 local HARVEST_POOL_BY_TIER = {
     [0] = { "Hull Scrap", "Nitrogen", "Helium" },
     [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
-    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Encrypted Field Array" },
-    [3] = { "Salvaged Electronics", "Encrypted Field Array", "Proton Condensate", "Xenon Gas", "Radioactive Isotopes" },
-    [4] = { "Salvaged Electronics", "Proton Condensate", "Xenon Gas", "Fullerene Vapor", "Higgs Condensate" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Sealed Cipher" },
+    [3] = { "Salvaged Electronics", "Sealed Cipher", "Caged Lightning", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Caged Lightning", "Xenon Gas", "Veilsoot", "Burdenwater" },
 }
 
 --- The ore an offscreen miner brings in: one of its system's own belt ores
@@ -648,7 +648,7 @@ local function pickOffscreenOre(systemId, hostility, seed)
     return Items:getDefinition(list[idx].id)
 end
 
-local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Encrypted Field Array"] = true }
+local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Sealed Cipher"] = true }
 
 --- A system's danger level and seed, from the galaxy's map.
 ---@param systemId integer

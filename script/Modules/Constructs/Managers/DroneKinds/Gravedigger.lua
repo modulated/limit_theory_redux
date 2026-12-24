@@ -8,6 +8,7 @@ local function cfg() return Config.game.drones.harvest end
 
 return Harvest.spec({
     key = "gravediggers",
+    rate = "salvageRate",
     build = {
         label = "Gravedigger", maxHealth = 340, maxShield = 0, shieldRegen = 0, scale = 0.008, gunship = false,
         sizeClass = "small", archetype = "gravedigger", maxSpeed = 1.0, accel = 0.6, turnRate = 2.4,
