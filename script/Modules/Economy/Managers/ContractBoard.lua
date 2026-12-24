@@ -10,6 +10,9 @@ local Comms = require("Modules.NPC.Comms")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local Copy = require("Shared.Copy")
 local Gatefire = require("Modules.Navigation.Managers.Gatefire")
+local StateMachine = require("Shared.Helpers.StateMachine")
+local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+local ConvoyLifecycleState = ConvoyLifecycle.State
 
 --- Station contracts: what a station asks of the player (Config.game.contracts).
 ---
@@ -104,8 +107,8 @@ local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 ---@field warState string|nil active border-war tag when drawn ("raided"|"captured"|"contested"|"atWar")
 ---@field id integer|nil once taken
 ---@field expiresAt number|nil once taken; nil when done
----@field ready boolean|nil the work is done, to hand in
----@field over boolean|nil
+---@field ready boolean|nil the work is done, to hand in (mirrored from lifecycle for save/UI compatibility)
+---@field lifecycle StateMachine|nil validated contract lifecycle state machine (ContractLifecycleState)
 ---@field warned boolean|nil
 
 ---@class (exact) ContractBoardSave
@@ -141,6 +144,12 @@ local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 ---@field handInAt fun(k: Contract): string|nil, string|nil, integer
 ---@field onHand fun(dock: StationDock|nil, itemId: integer, clean?: boolean, now?: number): integer, StockComponent|nil
 ---@field releaseConvoy fun(k: Contract)
+---@field State table<string, ContractLifecycleState>
+---@field Transitions table<string, table<string, boolean>>
+---@field lifecycleState fun(k: Contract|nil): ContractLifecycleState
+---@field isActive fun(k: Contract|nil): boolean
+---@field isReady fun(k: Contract|nil): boolean
+---@field isTerminal fun(k: Contract|nil): boolean
 local ContractBoard = {
     ---@type table<string, ContractBoardBoard> station key -> its board
     boards = {},
@@ -149,6 +158,113 @@ local ContractBoard = {
     nextId = 1,
     completed = 0,
 }
+
+--- Contract lifecycle:
+---
+---   active ---> ready ---> completed
+---     |  |  |                 ^
+---     |  |  '-----------------+
+---     |  '------> failed
+---     '---------> expired
+---     '---------> void
+---@enum ContractLifecycleState
+local ContractLifecycleState = {
+    Active    = "active",
+    Ready     = "ready",
+    Completed = "completed",
+    Failed    = "failed",
+    Expired   = "expired",
+    Void      = "void",
+}
+
+local CONTRACT_TRANSITIONS = {
+    [ContractLifecycleState.Active] = {
+        [ContractLifecycleState.Ready]     = true,
+        [ContractLifecycleState.Completed] = true,
+        [ContractLifecycleState.Failed]    = true,
+        [ContractLifecycleState.Expired]   = true,
+        [ContractLifecycleState.Void]      = true,
+    },
+    [ContractLifecycleState.Ready] = {
+        [ContractLifecycleState.Completed] = true,
+    },
+    [ContractLifecycleState.Completed] = {},
+    [ContractLifecycleState.Failed]    = {},
+    [ContractLifecycleState.Expired]   = {},
+    [ContractLifecycleState.Void]      = {},
+}
+
+ContractBoard.State = ContractLifecycleState
+ContractBoard.Transitions = CONTRACT_TRANSITIONS
+
+--- Build a validated lifecycle StateMachine for `k` and keep `k.ready` / `k.expiresAt`
+--- synchronized on transitions.
+---@param k Contract
+---@param initial ContractLifecycleState|nil
+---@return StateMachine
+local function createContractLifecycle(k, initial)
+    local start = initial or (k.ready and ContractLifecycleState.Ready or ContractLifecycleState.Active)
+    if start == ContractLifecycleState.Ready then
+        k.ready = true
+        k.expiresAt = nil
+    elseif start == ContractLifecycleState.Active then
+        k.ready = nil
+    end
+    return StateMachine.new("ContractLifecycle", start, CONTRACT_TRANSITIONS, function(_from, to)
+        if to == ContractLifecycleState.Ready then
+            k.ready = true
+            k.expiresAt = nil
+        elseif to == ContractLifecycleState.Completed
+            or to == ContractLifecycleState.Failed
+            or to == ContractLifecycleState.Expired
+            or to == ContractLifecycleState.Void then
+            k.expiresAt = nil
+        end
+    end)
+end
+
+---@param k Contract
+---@return StateMachine
+local function ensureContractLifecycle(k)
+    if not k.lifecycle then
+        k.lifecycle = createContractLifecycle(k, nil)
+    end
+    return k.lifecycle
+end
+
+---@param k Contract|nil
+---@return ContractLifecycleState
+function ContractBoard.lifecycleState(k)
+    if not k then return ContractLifecycleState.Void end
+    if k.lifecycle then
+        ---@type ContractLifecycleState
+        local st = k.lifecycle:get()
+        return st
+    end
+    return k.ready and ContractLifecycleState.Ready or ContractLifecycleState.Active
+end
+
+---@param k Contract|nil
+---@return boolean
+function ContractBoard.isActive(k)
+    return k ~= nil and ContractBoard.lifecycleState(k) == ContractLifecycleState.Active
+end
+
+---@param k Contract|nil
+---@return boolean
+function ContractBoard.isReady(k)
+    return k ~= nil and ContractBoard.lifecycleState(k) == ContractLifecycleState.Ready
+end
+
+---@param k Contract|nil
+---@return boolean
+function ContractBoard.isTerminal(k)
+    local st = ContractBoard.lifecycleState(k)
+    return st == ContractLifecycleState.Completed
+        or st == ContractLifecycleState.Failed
+        or st == ContractLifecycleState.Expired
+        or st == ContractLifecycleState.Void
+end
 
 local SEALED = "Sealed Cargo"
 local KIND_NAMES = { courier = "Courier", procure = "Procurement", mining = "Mining", escort = "Escort",
@@ -271,7 +387,7 @@ end
 function ContractBoard:activeSmuggleRisk()
     local cadence, range = 1.0, 1.0
     for _, k in ipairs(self.contracts) do
-        if k.kind == "smuggle" and not k.ready then
+        if k.kind == "smuggle" and ContractBoard.isActive(k) then
             local tierCfg = ContractBoard.tier(k.tier)
             local cm = tonumber(k.scanCadenceMult) or tonumber(tierCfg.scanCadenceMult) or 1.0
             local rm = tonumber(k.scanRangeMult) or tonumber(tierCfg.scanRangeMult) or 1.0
@@ -511,7 +627,7 @@ local function fuelWanted(self, game, dock)
     local board = self.boards[dock.key]
     for _, o in ipairs(board and board.offers or {}) do if o.gateTo == gateTo then return nil, 0 end end
     for _, k in ipairs(self.contracts) do
-        if k.gateTo == gateTo and k.issuerKey == dock.key and not k.over then return nil, 0 end
+        if k.gateTo == gateTo and k.issuerKey == dock.key and ContractBoard.isActive(k) then return nil, 0 end
     end
     return gateTo, short
 end
@@ -1445,6 +1561,7 @@ function ContractBoard:acceptSurvey(game, dock, offer)
     self.nextId = self.nextId + 1
     offer.expiresAt = (game.simTime or 0) + (offer.duration or 1800)
     initSurveyTargetsOnAccept(game, offer)
+    offer.lifecycle = createContractLifecycle(offer, ContractLifecycleState.Active)
     self.contracts[#self.contracts + 1] = offer
     return true
 end
@@ -1498,6 +1615,7 @@ function ContractBoard:accept(game, dock, offer)
     offer.id = self.nextId
     self.nextId = self.nextId + 1
     offer.expiresAt = (game.simTime or 0) + offer.duration
+    offer.lifecycle = createContractLifecycle(offer, ContractLifecycleState.Active)
     self.contracts[#self.contracts + 1] = offer
     return true
 end
@@ -1533,8 +1651,10 @@ ContractBoard.onHand = onHand
 ---@param contract Contract
 function ContractBoard:canDeliver(game, dock, contract)
     local done = contract.kind == "escort" or ContractBoard.isMark(contract.kind)
-    if contract.kind == "escort" and not contract.ready then return false, "an escort ends when the trader arrives" end
-    if ContractBoard.isMark(contract.kind) and not contract.ready then
+    if contract.kind == "escort" and not ContractBoard.isReady(contract) then
+        return false, "an escort ends when the trader arrives"
+    end
+    if ContractBoard.isMark(contract.kind) and not ContractBoard.isReady(contract) then
         return false, "it is done when the mark is destroyed"
     end
     if not dock then return false, "dock to hand it in" end
@@ -1633,16 +1753,18 @@ end
 function ContractBoard:onSalvageProgress(game, site, amount)
     if not site then return end
     for _, k in ipairs(self.contracts) do
-        if k.kind == "salvage" and k.siteSystem == site.systemId and k.siteId == site.id then
+        if k.kind == "salvage" and ContractBoard.isActive(k) and k.siteSystem == site.systemId and k.siteId == site.id then
             local prev = k.progress or 0
             local goal = k.goal or 1
             k.progress = math.min(goal, prev + (amount or 1))
             if site.cleared then k.progress = goal end
-            if k.progress >= goal then k.ready = true end
-            if prev < goal and k.progress >= goal and game then
-                FeedbackCue.emit("salvage_lead_complete")
-                game:notify(string.format("Salvage Lead complete! Return to %s to claim %s.",
-                    k.issuerLabel or "station", PlayerWallet.format(k.reward or 0)), { 0.45, 0.98, 0.65 })
+            if k.progress >= goal then
+                self:complete(k)
+                if prev < goal and game then
+                    FeedbackCue.emit("salvage_lead_complete")
+                    game:notify(string.format("Salvage Lead complete! Return to %s to claim %s.",
+                        k.issuerLabel or "station", PlayerWallet.format(k.reward or 0)), { 0.45, 0.98, 0.65 })
+                end
             end
         end
     end
@@ -1656,7 +1778,7 @@ function ContractBoard:onSystemSurveyed(game, systemId)
     if not systemId then return end
     local total = surveyDiscoveryCount(systemId)
     for _, k in ipairs(self.contracts) do
-        if k.kind == "survey" and type(k.surveySystems) == "table" and not k.ready then
+        if k.kind == "survey" and type(k.surveySystems) == "table" and ContractBoard.isActive(k) then
             local defaultReq = math.max(1, k.minScans or 1)
             local completedTarget = false
             local progressNoticeName = nil
@@ -1683,8 +1805,7 @@ function ContractBoard:onSystemSurveyed(game, systemId)
                 local goal = k.goal or #k.surveySystems
                 k.progress = math.min(goal, done)
                 if k.progress >= goal then
-                    k.ready = true
-                    k.expiresAt = nil
+                    self:complete(k)
                     if game and game.notify then
                         game:notify(string.format("Survey expedition complete! Return to %s to claim %s.",
                             k.issuerLabel or "station", PlayerWallet.format(k.reward or 0)), { 0.45, 0.98, 0.65 })
@@ -1712,7 +1833,7 @@ local SUPPRESS_WAVE_DELAY = 5.0
 ---@return boolean spawned
 local function trySpawnSuppressWave(game, k)
     if not game or game.docked or game.playerDead then return false end
-    if k.kind ~= "suppress" or k.ready then return false end
+    if k.kind ~= "suppress" or not ContractBoard.isActive(k) then return false end
     if k.issuerSystem ~= game.currentSystemId then return false end
     if not game.spawnSuppressionWave then return false end
     local totalWaves = math.max(1, k.ambushes or 1)
@@ -1739,7 +1860,7 @@ function ContractBoard:onPirateKilled(game, record)
     -- (what comes out of rifts is nobody's pirate, nor is an outcast)
     if not sysId or (record and Factions.outside(record.faction)) then return end
     for _, k in ipairs(self.contracts) do
-        if k.kind == "suppress" and not k.ready and k.issuerSystem == sysId then
+        if k.kind == "suppress" and ContractBoard.isActive(k) and k.issuerSystem == sysId then
             local goal = math.max(1, k.goal or 1)
             local totalWaves = math.max(1, k.ambushes or 1)
             k.progress = math.min(goal, (k.progress or 0) + 1)
@@ -1795,8 +1916,11 @@ end
 --- issued it.
 ---@param k Contract
 function ContractBoard:complete(k)
+    local fsm = ensureContractLifecycle(k)
+    if not fsm:to(ContractLifecycleState.Ready, "contract objective complete") then
+        return
+    end
     k.ready = true
-    k.over = true
     k.expiresAt = nil
     ContractBoard.releaseConvoy(k)
     k.record = nil
@@ -1807,10 +1931,17 @@ end
 ---@param faction string|nil who it was done for (default the issuer)
 ---@param game Meridian|nil optional game reference for ProfessionTracks rank-up alerts
 function ContractBoard:finish(contract, success, faction, game)
+    local targetState = success and ContractLifecycleState.Completed or ContractLifecycleState.Failed
+    local fsm = ensureContractLifecycle(contract)
+    if not fsm:to(targetState, success and "contract delivered" or "contract failed") then
+        return
+    end
+    contract.expiresAt = nil
     for i, k in ipairs(self.contracts) do
         if k == contract then table.remove(self.contracts, i) break end
     end
     ContractBoard.releaseConvoy(contract)
+    contract.record = nil
     if success then
         require("Modules.NPC.Influence").contract(contract)
         self.completed = self.completed + 1
@@ -1856,8 +1987,11 @@ function ContractBoard:update(game, dt)
     for i = #self.contracts, 1, -1 do
         local k = self.contracts[i]
         -- One that is done has no clock: it waits for the hand-in
-        local left = k.ready and math.huge or ((k.expiresAt or now) - now)
+        local left = ContractBoard.isReady(k) and math.huge or ((k.expiresAt or now) - now)
         if left <= 0 then
+            local fsm = ensureContractLifecycle(k)
+            fsm:to(ContractLifecycleState.Expired, "deadline expired")
+            k.expiresAt = nil
             table.remove(self.contracts, i)
             local itemId = k.itemId
             if ContractBoard.carries(k.kind) and itemId then
@@ -1878,11 +2012,15 @@ function ContractBoard:update(game, dt)
             elseif ContractBoard.isMark(k.kind) then
                 out[#out + 1] = { text = string.format("%s on '%s' ran out of time.", KIND_NAMES[k.kind], k.markName or "?"),
                     color = { 1.0, 0.45, 0.35 } }
+                k.record = nil
             elseif k.kind == "escort" then
                 out[#out + 1] = { text = string.format("Escort of '%s' ran out of time.", k.convoy or "?"),
                     color = { 1.0, 0.45, 0.35 } }
-                if k.record and k.record.convoy then k.record.convoy.abandoned = true end
+                if k.record and k.record.convoy then
+                    ConvoyLifecycle.transition(k.record.convoy, ConvoyLifecycleState.Abandoned, "contract expired")
+                end
                 ContractBoard.releaseConvoy(k)
+                k.record = nil
             else
                 out[#out + 1] = { text = string.format("%s contract at %s lapsed.", KIND_NAMES[k.kind], k.issuerLabel or "?"),
                     color = { 0.75, 0.75, 0.75 } }
@@ -1893,7 +2031,7 @@ function ContractBoard:update(game, dt)
                 out[#out + 1] = { text = string.format("%s contract: %s left.", KIND_NAMES[k.kind], Copy.plural(math.floor(left), "second")),
                     color = { 1.0, 0.75, 0.35 } }
             end
-            if k.kind == "suppress" and not k.ready and k.issuerSystem == game.currentSystemId
+            if k.kind == "suppress" and ContractBoard.isActive(k) and k.issuerSystem == game.currentSystemId
                 and not game.docked and not game.playerDead then
                 local totalWaves = math.max(1, k.ambushes or 1)
                 if (k.waveRemaining or 0) <= 0 and (k.wavesSpawned or 0) < totalWaves then
@@ -1924,7 +2062,7 @@ function ContractBoard:enterSystem(game)
         if ContractBoard.carries(k.kind) and k.destSystem == game.currentSystemId and not keys[k.destKey] then
             k.destMissing = true
         end
-        if k.kind == "courier" and not k.ready and not k.interceptorSpawned then
+        if k.kind == "courier" and ContractBoard.isActive(k) and not k.interceptorSpawned then
             local chance = tonumber(k.interceptorChance) or 0
             if chance > 0 and k.destSystem == game.currentSystemId
                 and game.spawnCourierInterceptors and random():getUniform() < chance then
@@ -1932,7 +2070,7 @@ function ContractBoard:enterSystem(game)
                 game:spawnCourierInterceptors(k)
             end
         end
-        if k.kind == "suppress" and not k.ready and k.issuerSystem == game.currentSystemId then
+        if k.kind == "suppress" and ContractBoard.isActive(k) and k.issuerSystem == game.currentSystemId then
             if not game.docked and not game.playerDead and (k.waveRemaining or 0) <= 0 then
                 k.waveCooldown = 0
                 trySpawnSuppressWave(game, k)
@@ -1950,14 +2088,21 @@ function ContractBoard:leaveSystem(game)
     local out = {}
     for i = #self.contracts, 1, -1 do
         local k = self.contracts[i]
-        if ofTheSystem(k.kind) and not k.ready then
+        if ofTheSystem(k.kind) and ContractBoard.isActive(k) then
+            local fsm = ensureContractLifecycle(k)
+            fsm:to(ContractLifecycleState.Void, "left system")
+            k.expiresAt = nil
             table.remove(self.contracts, i)
+            if k.kind == "escort" and k.record and k.record.convoy then
+                ConvoyLifecycle.transition(k.record.convoy, ConvoyLifecycleState.Abandoned, "player left system")
+            end
             ContractBoard.releaseConvoy(k)
+            k.record = nil
             out[#out + 1] = { text = k.kind == "escort"
                 and string.format("You left '%s' behind: the escort contract is void.", k.convoy or "?")
                 or string.format("You left the system: the %s on '%s' is off.", KIND_NAMES[k.kind]:lower(), k.markName or "?"),
                 color = { 1.0, 0.45, 0.35 } }
-        elseif k.kind == "suppress" and not k.ready and (not game or k.issuerSystem == game.currentSystemId) then
+        elseif k.kind == "suppress" and ContractBoard.isActive(k) and (not game or k.issuerSystem == game.currentSystemId) then
             if (k.waveRemaining or 0) > 0 then
                 k.waveRemaining = 0
                 k.waveCooldown = 0
@@ -1975,7 +2120,8 @@ end
 function ContractBoard:snapshot()
     local out = {}
     for _, k in ipairs(self.contracts) do
-        if not ofTheSystem(k.kind) or k.ready then
+        local isReady = ContractBoard.isReady(k)
+        if not ofTheSystem(k.kind) or isReady then
             ---@type ContractSurveyTarget[]|nil
             local surveyCopy = nil
             if type(k.surveySystems) == "table" then
@@ -2000,7 +2146,7 @@ function ContractBoard:snapshot()
                 end
             end
             out[#out + 1] = { ---@type Contract
-                ready = k.ready, convoy = k.convoy, markName = k.markName, progress = k.progress, goal = k.goal,
+                ready = isReady or nil, convoy = k.convoy, markName = k.markName, progress = k.progress, goal = k.goal,
                 ambushes = k.ambushes, waveRoles = waveRolesCopy, wavesSpawned = k.wavesSpawned,
                 id = k.id, kind = k.kind, itemId = k.itemId, units = k.units, reward = k.reward, gateTo = k.gateTo,
                 tier = k.tier or 1, tierName = k.tierName, standing = k.standing, meritBonus = k.meritBonus,
@@ -2103,9 +2249,12 @@ function ContractBoard:restore(state)
             waveRemaining = 0
             waveCooldown = 0
         end
+        local isReady = k.ready == true
+        ---@type Contract
         local restored = {
             id = int(k.id), kind = k.kind, itemId = int(k.itemId), units = int(k.units), gateTo = int(k.gateTo),
-            reward = tonumber(k.reward) or 0, collateral = tonumber(k.collateral), expiresAt = tonumber(k.expiresAt),
+            reward = tonumber(k.reward) or 0, collateral = tonumber(k.collateral),
+            expiresAt = isReady and nil or tonumber(k.expiresAt),
             tier = tierIdx, tierName = k.tierName or tierCfg.name or "Local",
             standing = tonumber(k.standing) or tierCfg.standing,
             meritBonus = int(k.meritBonus) or tierCfg.meritBonus or 0,
@@ -2122,7 +2271,7 @@ function ContractBoard:restore(state)
             rare = k.rare, title = k.title or "", issuerKey = k.issuerKey, issuerLabel = k.issuerLabel,
             issuerSystem = int(k.issuerSystem) or 1, issuerFaction = k.issuerFaction, destKey = k.destKey,
             destLabel = k.destLabel, destSystem = int(k.destSystem), jumps = int(k.jumps),
-            ready = k.ready == true or nil, over = k.ready == true or nil, convoy = k.convoy, markName = k.markName,
+            ready = isReady or nil, convoy = k.convoy, markName = k.markName,
             progress = int(k.progress), goal = int(k.goal),
             ambushes = ambushes, waveRoles = waveRoles, wavesSpawned = wavesSpawned,
             waveRemaining = waveRemaining, waveCooldown = waveCooldown,
@@ -2131,6 +2280,8 @@ function ContractBoard:restore(state)
             defenders = int(k.defenders) or (k.kind == "salvage" and (tierCfg.salvageDefenders or 0) or nil),
             defenderRoles = k.kind == "salvage" and tierCfg.salvageDefenderRoles or nil,
         }
+        restored.lifecycle = createContractLifecycle(restored,
+            isReady and ContractLifecycleState.Ready or ContractLifecycleState.Active)
         if not restored.xpTrack or not restored.xpReward then
             local trackId, xpAmount = ContractBoard.xpReward(restored)
             restored.xpTrack = restored.xpTrack or trackId

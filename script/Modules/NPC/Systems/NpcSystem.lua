@@ -70,13 +70,10 @@ end
 ---@field marks number[] where along it (0..1) the ambush waves come
 ---@field nextMark integer
 ---@field totalWaves integer
----@field hold boolean waiting for the escort
+---@field lifecycle StateMachine validated convoy lifecycle state machine (ConvoyLifecycleState)
 ---@field speed number cruise speed
 ---@field ambushers NpcRecord[]
----@field ambushed boolean|nil a wave is attacking it now
 ---@field remaining number|nil how far it has left to go
----@field arrived boolean|nil reached its warp point
----@field abandoned boolean|nil
 ---@field escortDist number|nil how far the player's ship is from it
 ---@field departedSaid boolean|nil
 ---@field waitingSaid boolean|nil

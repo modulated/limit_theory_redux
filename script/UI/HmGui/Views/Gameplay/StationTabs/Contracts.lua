@@ -1,5 +1,7 @@
 local S = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
 local E = require("UI.HmGui.Styles.EdgeStyle")
+local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+local ConvoyLifecycleState = ConvoyLifecycle.State
 local Items, PlayerWallet, PlayerCargo = S.Items, S.PlayerWallet, S.PlayerCargo
 local PlayerFactories = S.PlayerFactories
 local BountyBoard, ContractBoard = S.BountyBoard, S.ContractBoard
@@ -68,10 +70,14 @@ local function contractWhere(g, k)
         return "Done: hand it in at " .. (label or "?"), C.GAIN
     end
     if k.kind == "escort" then
-        local r = k.record
-        local c = r and r.convoy
-        if c and c.ambushed then return "Under attack", C.WARN end
-        if c and c.hold then return "Waiting for you to escort it", C.SUB end
+        local st = ConvoyLifecycle.status(k.record)
+        if st == ConvoyLifecycleState.Lost or st == ConvoyLifecycleState.Abandoned then
+            return "Convoy lost", C.WARN
+        elseif st == ConvoyLifecycleState.Ambushed then
+            return "Under attack", C.WARN
+        elseif st == ConvoyLifecycleState.Waiting then
+            return "Waiting for you to escort it", C.SUB
+        end
         return "Under way to " .. ((k.escortTo and k.escortTo.label) or "?"), C.SUB
     end
     if k.kind == "suppress" then
