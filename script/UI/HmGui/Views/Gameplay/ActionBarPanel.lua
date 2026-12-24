@@ -2,7 +2,7 @@ local UIMouse = require("Input.UIMouse")
 
 -- The action bar, bottom centre: the number keys 1..8 and what is on each
 -- (Meridian:actionSlot), as many slots as the ship has abilities on it. A slot is a dial
--- with its key and a picture of what is in it (LineIcon), and round it what
+-- with its key and a picture of what is in it (HotbarMark), and round it what
 -- it is doing: a module's cooldown and burn, the mining laser's cycle. Its
 -- name is by the cursor.
 --
@@ -26,7 +26,7 @@ local GUNS_GAP = 14  -- between the slots and the guns, a rule in the middle
 local ActionBar = require("Modules.Constructs.Managers.ActionBar")
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
-local LineIcon = require("UI.HmGui.Components.LineIcon")
+local HotbarMark = require("UI.HmGui.Components.HotbarMark")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
 local W = WeaponsPanel.SIZE -- a slot, HUD pixels at 1080p
 local H = W
@@ -155,11 +155,10 @@ local function drawSlot(index, info, highlight)
 
         local seconds = cooling and info.remaining > 0.05
         local d = math.floor(arcD * 0.64 + 0.5)
-        Gui:beginStackContainer()
+        Gui:image(HotbarMark.texture(info.icon, info.kind))
+        Gui:setImageColor(E.alpha(color, seconds and 0.3 or 1))
         Gui:setFixedSize(d, d)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        LineIcon.draw(info.icon, d, E.alpha(color, seconds and 0.3 or 1), 1.6)
-        Gui:endContainer()
         if seconds then
             Gui:text(string.format("%.0f", math.ceil(info.remaining)), E.mono(E.type.mono, true), C.text)
             Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)

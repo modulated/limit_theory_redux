@@ -32,7 +32,9 @@ was never added took down every new game and every load).
 
 8. Every weapon class in res/data/weapons.toml, and `gun` for a weapon with
    none, has its HUD icon, res/tex2d/ui/weapon_<class>.png
-   (tools/art/weapon_icons.py draws them).
+   and every tool kind in modules.toml and ability key in modules.toml and
+   hulls.toml its own, res/tex2d/ui/mark/tool_<kind>.png and ability_<key>.png
+   (tools/art/hotbar_marks.py draws them all).
 
 Files are the ones git tracks, so a file that exists only on your machine
 does not satisfy a reference.
@@ -45,7 +47,7 @@ import re
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -58,6 +60,8 @@ BANNED_FONT_FAMILIES = ("TitilliumWeb", "Ubuntu", "Montserrat", "OpenSans", "Lat
 BANNED_FONT_EXTS = (".ttf", ".otf")
 BANNED_FONT_FILES = frozenset({"ufl.txt"})
 WEAPONS = "res/data/weapons.toml"
+MODULES = "res/data/modules.toml"
+HULLS = "res/data/hulls.toml"
 RENDER_CORE_SYSTEM = "script/Modules/Rendering/Systems/RenderCoreSystem.lua"
 
 # kind -> (folder under res/, the extensions the engine tries, in its order)
@@ -378,10 +382,39 @@ def weapon_icon_problems(paths: list[str], read: Callable[[str], str] = _default
     return out
 
 
+def nested(value: object, key: str) -> Iterator[dict]:
+    """Every table called `key`, at any depth."""
+    if isinstance(value, dict):
+        for name, inner in value.items():
+            if name == key and isinstance(inner, dict):
+                yield inner
+            yield from nested(inner, key)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from nested(inner, key)
+
+
+def hotbar_mark_problems(paths: list[str], read: Callable[[str], str] = _default_read) -> list[str]:
+    """Tools and abilities with no mark for the hotbar."""
+    files, by_lower = set(paths), {path.lower(): path for path in paths}
+    out = []
+    for source in (MODULES, HULLS):
+        if source not in files:
+            continue
+        data = tomllib.loads(read(source))
+        names = {f"tool_{t['kind']}" for t in nested(data, "tool") if "kind" in t}
+        names |= {f"ability_{a['key']}" for a in nested(data, "ability") if "key" in a}
+        for name in sorted(names | {"tool", "module"}):
+            wrong = resolve("texture", f"ui/mark/{name}", files, by_lower)
+            if wrong:
+                out.append(f"{source}: '{name}': texture 'ui/mark/{name}' {wrong}")
+    return out
+
+
 def main() -> int:
     files = tracked_files()
     found = problems(files) + shader_reachability_problems(files) + banned_font_problems(files)
-    found += weapon_icon_problems(files)
+    found += weapon_icon_problems(files) + hotbar_mark_problems(files)
     for p in found:
         print(p)
     if found:

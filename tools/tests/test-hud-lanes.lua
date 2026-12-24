@@ -66,6 +66,9 @@ HeadlessEnv.setGlobal("Window", {
     height = function() return viewport.h end,
 })
 
+HeadlessEnv.setGlobal("ResourceType", { Tex2D = 0 })
+HeadlessEnv.setGlobal("Resource", { Exists = function() return true end })
+
 local gameStateUi = { hudScale = 1.0 }
 HeadlessEnv.setGlobal("GameState", {
     ui = gameStateUi,
@@ -357,6 +360,8 @@ HeadlessEnv.setGlobal("Gui", {
     setBorderColor = function() end,
     rect = function() end,
     arc = function() end,
+    image = function() end,
+    setImageColor = function() end,
     ---@param txt string
     textOutlined = function(_, txt) guiLog.texts[#guiLog.texts + 1] = txt end,
     ---@param txt string

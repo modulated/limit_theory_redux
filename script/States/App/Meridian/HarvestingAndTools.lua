@@ -34,7 +34,6 @@ return function(MeridianClass, D)
     local ShipModels = require("Shared.Gen.Models.ShipModels")
     local WeaponClassData = require("Shared.Data.WeaponClassData")
     local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
-    local LineIcon = require("UI.HmGui.Components.LineIcon")
     local LunarOps = D.LunarOps
     local NpcSystem = D.NpcSystem or require("Modules.NPC.NpcLifecycle")
     local EconomyComponents = D.EconomyComponents
@@ -1789,7 +1788,7 @@ end
 ---@field ref string
 ---@field name string
 ---@field kind "module"|"tool"
----@field icon string what it does, as a picture (LineIcon)
+---@field icon string what it does, as a picture (HotbarMark)
 ---@field ready boolean
 ---@field active boolean
 ---@field progress number
@@ -1855,7 +1854,6 @@ function Meridian:actionSlot(index)
         local def = loadout:getWeapon(where)
         if not def then return nil end
         local icon = "tool_" .. (def.tool and def.tool.kind or "")
-        if not LineIcon.has(icon) then icon = "tool" end
         local state = self:harvestState()
         local job = self._harvestJob
         if def.tool and def.tool.kind == "salvage" then
@@ -1920,7 +1918,6 @@ function Meridian:actionSlot(index)
         local def = ActionBar.fitting(loadout, ref)
         if not def then return nil end
         local icon = "ability_" .. (def.ability and def.ability.key or "")
-        if not LineIcon.has(icon) then icon = "module" end
         local ready, cooldown, remaining, active = AbilitySystem:fittingStatus(self.playerShip, def)
         local cooling = not ready and cooldown > 0
         return fillActionSlot(

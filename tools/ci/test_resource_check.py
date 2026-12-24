@@ -202,6 +202,19 @@ def test_weapon_class_without_an_icon_is_reported():
     assert len(found) == 1 and "'torpedo'" in found[0]
 
 
+def test_tool_or_ability_without_a_mark_is_reported():
+    files = [resource_check.MODULES, resource_check.HULLS,
+             *(f"res/tex2d/ui/mark/{n}.png" for n in ("tool", "module", "tool_scoop", "ability_chaff"))]
+    toml = {
+        resource_check.MODULES: "[[module]]\ntool = { kind = 'scoop' }\n",
+        resource_check.HULLS: "[[hull]]\ntraits = [{ ability = { key = 'chaff' } }]\n",
+    }
+    assert not resource_check.hotbar_mark_problems(files, read=toml.__getitem__)
+    toml[resource_check.HULLS] += "[[hull]]\ntraits = [{ ability = { key = 'dive' } }]\n"
+    found = resource_check.hotbar_mark_problems(files, read=toml.__getitem__)
+    assert len(found) == 1 and "'ability_dive'" in found[0]
+
+
 if __name__ == "__main__":
     tests = [fn for name, fn in sorted(globals().items()) if name.startswith("test_")]
     for fn in tests:
