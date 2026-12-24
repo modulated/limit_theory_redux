@@ -284,6 +284,16 @@ local function txt(value, name, size, color)
 end
 StationFrame.txt = txt
 
+--- Plain text in a font at a design size (no RichText link parsing).
+--- Used for interactive controls so matched terms do not steal hover or clicks.
+---@param value string|number
+---@param name string the font
+---@param size number|string
+---@param color Color|nil
+local function plainTxt(value, name, size, color)
+    Gui:text(tostring(value), resolveFont(name, size), color or C.TEXT)
+end
+
 --- A small upper-case label: what a value or a section is
 ---@param value string
 ---@param color Color|nil
@@ -728,11 +738,8 @@ function StationFrame.button(label, opts)
     ---@param size number
     local function labelText(size)
         local font = opts.font or F.BODY_SEMI
-        if opts.plain then
-            Gui:text(label, Cache.Font(font, math.max(StationFrame.MIN_EFFECTIVE_PX, px(size))), color)
-        else
-            txt(StationFrame.sentence(label), font, size, color)
-        end
+        local text = opts.plain and label or StationFrame.sentence(label)
+        plainTxt(text, font, size, color)
     end
     ---@type number
     local progress = 0
@@ -820,7 +827,7 @@ function StationFrame.segmented(options, current, opts)
         Gui:setPadding(px(opts.pad or 10), 0)
         local hover = not on and Gui:isMouseOver(FocusType.Mouse)
         Gui:setBackgroundColor(on and C.SELECT or (hover and C.HOVER or C.NONE))
-        txt(o.label, F.BODY_SEMI, opts.size or 12, on and C.ACCENT or (hover and C.TEXT or C.DIM))
+        plainTxt(o.label, F.BODY_SEMI, opts.size or 12, on and C.ACCENT or (hover and C.TEXT or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:endContainer()
         if i < #options then
@@ -854,7 +861,7 @@ function StationFrame.filters(list, current, width)
         if width then Gui:setFixedWidth(px(width)) end
         Gui:setFixedHeight(px(28))
         local hover = Gui:isMouseOver(FocusType.Mouse)
-        txt(f.label, F.BODY_SEMI, 13, (on or hover) and C.TEXT or C.DIM)
+        plainTxt(f.label, F.BODY_SEMI, 13, (on or hover) and C.TEXT or C.DIM)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
         if on then
             Gui:beginStackContainer()
@@ -1167,7 +1174,7 @@ function StationFrame.columns(cols, padX, sortState)
             Gui:setChildrenAlignment(align, AlignVertical.Center)
             local hover = Gui:isMouseOver(FocusType.Mouse)
             if hover then Gui:setBackgroundColor(C.HOVER) end
-            txt(label, F.BODY_SEMI, StationFrame.type.label, active and C.VALUE or (hover and C.TEXT or C.DIM))
+            plainTxt(label, F.BODY_SEMI, StationFrame.type.label, active and C.VALUE or (hover and C.TEXT or C.DIM))
             Gui:setAlignment(align, AlignVertical.Center)
             Gui:endContainer()
             if clicked(hover) then
@@ -1349,9 +1356,9 @@ function StationFrame.row(height, selected, padX, spacing)
     Gui:setAlignment(AlignHorizontal.Stretch, AlignVertical.Top)
     Gui:setFixedHeight(px(height))
     local hover = Gui:isMouseOver(FocusType.Mouse)
-    -- An [Item] link in the row takes the hover from it: pointing at the
-    -- name is still pointing at the row, and a click on it picks the row
-    if not hover and ItemTooltip.linkHeldMouse() then hover = mouseInside() end
+    -- An [Item] or RichText link in the row takes the hover from it: pointing
+    -- at the name is still pointing at the row, and a click on it picks the row
+    if not hover and (ItemTooltip.linkHeldMouse() or RichText.linkHeldMouse()) then hover = mouseInside() end
     -- On the list's scroll bar (which lies over the rows' right edge), or
     -- dragging it: the bar lights, not the row
     if ScrollBar.anyHovered() then hover = false end
@@ -1376,6 +1383,7 @@ function StationFrame.row(height, selected, padX, spacing)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     Gui:setPadding(px(padX or 14), 0)
     Gui:setSpacing(px(spacing or 16))
+    RichText.beginRow()
     if enter then
         Sfx.play("ui_click", 0.6)
         return hover, true
@@ -1383,6 +1391,7 @@ function StationFrame.row(height, selected, padX, spacing)
     return hover, clicked(mouseOver)
 end
 function StationFrame.endRow()
+    RichText.endRow()
     Gui:endContainer()
     Gui:endContainer()
     rule(C.ROW_RULE)
@@ -1815,7 +1824,7 @@ local function segment(label, width)
     Gui:setFixedSize(px(width), px(StationFrame.STEP_H))
     local hover = Gui:isMouseOver(FocusType.Mouse)
     Gui:setBackgroundColor(hover and C.SELECT or C.NONE)
-    txt(label, F.MONO, 13, hover and C.ACCENT or C.SUB)
+    plainTxt(label, F.MONO, 13, hover and C.ACCENT or C.SUB)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:endContainer()
     local wasClicked = clicked(hover)
@@ -2134,7 +2143,7 @@ local function tabStrip(args)
         Gui:setFixedHeight(px(TABS_H))
         Gui:setPadding(px(tabPad), 0)
         local hover = Gui:isMouseOver(FocusType.Mouse)
-        txt(tab.label, F.BODY_SEMI, 13, active and C.TEXT or (hover and C.SUB or C.DIM))
+        plainTxt(tab.label, F.BODY_SEMI, 13, active and C.TEXT or (hover and C.SUB or C.DIM))
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         if active then
             Gui:beginStackContainer()
@@ -2189,6 +2198,7 @@ end
 function StationFrame.draw(args)
     u = StationFrame.scale()
     frameNo, buttonNo = frameNo + 1, 0
+    RichText.resetRow()
     readNav()
     -- Q / E: the tab before or after this one
     if nav.tab ~= 0 and args.onTab and args.tabs and #args.tabs > 1 then

@@ -143,6 +143,12 @@ HeadlessEnv.setGlobal("Gui", {
             sweepDeg = sweepDeg,
         }
     end,
+    ---@param value string|number
+    ---@param _font { name: string, size: number }|nil
+    ---@param color TestColor
+    text = function(_, value, _font, color)
+        drawLog.texts[#drawLog.texts + 1] = { text = tostring(value), color = color }
+    end,
     ---@param focus integer
     isMouseOver = function(_, focus)
         if focus == 2 then return mouseState.scrollOver end
@@ -180,6 +186,11 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Hud.RichText", function()
         text = function(value, _font, color)
             drawLog.texts[#drawLog.texts + 1] = { text = tostring(value), color = color }
         end,
+        linkHeldMouse = function() return false end,
+        beginRow = function() end,
+        endRow = function() end,
+        resetRow = function() end,
+        endFrame = function() end,
     }
 end)
 HeadlessEnv.setPreload("Modules.Economy.Managers.PlayerWallet", function()
