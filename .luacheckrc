@@ -163,19 +163,8 @@ files["script/Modules/Constructs/Systems/AutoPilotSystem.lua"] = {
 files["script/Modules/Constructs/Systems/TravelDriveSystem.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { course = { read_only = false } } } },
 }
-files["script/Modules/Navigation/Systems/GalaxyMap.lua"] = {
-    read_globals = {
-        Meridian = {
-            other_fields = true,
-            fields = { mapClosedFrame = { read_only = false }, mapMode = { read_only = false } },
-        },
-    },
-}
 files["script/UI/HmGui/Views/Gameplay/OverviewPanel.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { arrivalAction = { read_only = false } } } },
-}
-files["script/UI/HmGui/Views/Gameplay/WindowsPanel.lua"] = {
-    read_globals = { Meridian = { other_fields = true, fields = { drawerTab = { read_only = false } } } },
 }
 files["script/UI/HmGui/Views/MainMenu/Newgame.lua"] = {
     read_globals = { Meridian = { other_fields = true, fields = { newGameProblem = { read_only = false } } } },
@@ -214,7 +203,6 @@ files["script/Shared/UserSettings.lua"] = {
                                 bloom = { other_fields = true, fields = { enable = { read_only = false } } },
                                 film = { other_fields = true, fields = { enable = { read_only = false } } },
                                 fxaa = { other_fields = true, fields = { enable = { read_only = false } } },
-                                tonemap = { other_fields = true, fields = { exposure = { read_only = false } } },
                             },
                         },
                     },
@@ -346,7 +334,6 @@ files["script/UI/HmGui/Views/MainMenu/Settings.lua"] = {
                     other_fields = true,
                     fields = {
                         bloom = { read_only = false },
-                        brightness = { read_only = false },
                         filmGrain = { read_only = false },
                         fov = { read_only = false },
                         look = { read_only = false },

@@ -1,10 +1,10 @@
 ---@class (exact) WorkerFunction
----@field Create fun(f: fun(...): ...): (fun(number): string?)?
+---@field Create fun(f: fun(...): ...): (fun(payload: number): string?)?
 local WorkerFunction = {}
 
 -- Wrap worker function in another one with payload FFI GC management.
 ---@param f fun(data: PayloadValue|nil): PayloadValue|nil Payload function
----@return (fun(number): string?)? -- Worker function wrapped in function with FFI Payload data management
+---@return (fun(payload: number): string?)? -- Worker function wrapped in function with FFI Payload data management
 function WorkerFunction.Create(f)
     if type(f) ~= 'function' then
         Log.Error("expected worker function")
