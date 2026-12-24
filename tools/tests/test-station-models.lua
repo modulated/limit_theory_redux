@@ -26,7 +26,7 @@ HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true
 require("Core.LuaExtensions.TableEx")
 
 --- A mesh that only keeps how much there is of it and how far it reaches.
----@class (exact) StationTestMesh
+---@class (exact) StationTestMesh : Mesh
 ---@field __index? StationTestMesh
 ---@field vertices integer
 ---@field triangles integer
@@ -34,6 +34,9 @@ require("Core.LuaExtensions.TableEx")
 ---@field sum number
 local StationTestMesh = {}
 StationTestMesh.__index = StationTestMesh
+
+---@type table<Mesh, StationTestMesh>
+local stationMeshes = {}
 
 ---@param x number
 ---@param y number
@@ -57,7 +60,11 @@ function StationTestMesh:scaleUniform(s) self.reach = self.reach * s end
 
 HeadlessEnv.setGlobal("Mesh", {
     ---@return StationTestMesh
-    Create = function() return setmetatable({ vertices = 0, triangles = 0, reach = 0, sum = 0 }, StationTestMesh) end,
+    Create = function()
+        local m = setmetatable({ vertices = 0, triangles = 0, reach = 0, sum = 0 }, StationTestMesh)
+        stationMeshes[m] = m
+        return m
+    end,
 })
 
 -- Only the shapes matter here, not what they are made of
@@ -88,7 +95,7 @@ end
 local function measure(meshes)
     local triangles, reach, sum = 0, 0, 0
     for _, entry in ipairs(meshes) do
-        local mesh = entry.mesh --[[@as StationTestMesh]]
+        local mesh = assert(stationMeshes[entry.mesh])
         triangles, reach, sum = triangles + mesh.triangles, math.max(reach, mesh.reach), sum + mesh.sum
     end
     return triangles, reach, sum
@@ -110,7 +117,7 @@ for _, config in ipairs(STATIONS) do
         local model = StationModels.generate(seed, config)
         local triangles, reach, sum = measure(model.meshes)
         for _, part in ipairs(model.parts) do triangles = triangles + (measure(part.meshes)) end
-        local core = model.mesh --[[@as StationTestMesh]]
+        local core = assert(stationMeshes[model.mesh])
         local label = string.format("%s %d: ", name, variant)
         check(triangles > 10000 and triangles < 100000, label .. triangles .. " triangles")
         check(core.triangles > 50 and core.triangles < 4000, label .. core.triangles .. " triangles in its core")

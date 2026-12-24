@@ -76,6 +76,21 @@ HeadlessEnv.setGlobal("Meridian", mock)
 
 -- A stand-in for the system's ships: records on mock entities
 ---@type NpcRecord[]
+---@class (exact) RiftHunterMockHandle : ConstructHandle
+---@field __index? RiftHunterMockHandle
+local RiftHunterMockHandleMT = {}
+RiftHunterMockHandleMT.__index = RiftHunterMockHandleMT
+
+---@class (exact) RiftHunterMockLabel : WorldLabel
+---@field __index? RiftHunterMockLabel
+local RiftHunterMockLabelMT = {}
+RiftHunterMockLabelMT.__index = RiftHunterMockLabelMT
+
+---@class (exact) RiftHunterMockNpcSystem : NpcSystem
+---@field __index? RiftHunterMockNpcSystem
+local RiftHunterMockNpcSystemMT = {}
+RiftHunterMockNpcSystemMT.__index = RiftHunterMockNpcSystemMT
+
 local ships = {}
 ---@param role string
 ---@param at NpcPoint|Position
@@ -87,26 +102,26 @@ local function spawn(_, role, at, _seed, overrides)
     local mockShip = env.makeMockShip({ name = role, health = health, shield = def.maxShield, sizeClass = def.sizeClass,
         pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, RiftHunterMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, RiftHunterMockLabelMT)
     ---@type NpcRecord
     local record = {
-        faction = def.faction, role = role, toughness = 1, handle = handle --[[@as ConstructHandle]], entity = mockShip,
+        faction = def.faction, role = role, toughness = 1, handle = handle, entity = mockShip,
         body = body:getRigidBody(), pilot = NpcComponents.Pilot(role, def), battery = nil,
-        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry --[[@as WorldLabel]],
+        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
 end
 local loud = 0.2
-local npcs = {
+local npcs = setmetatable({
     records = ships,
     spawn = spawn,
     playerHidden = false,
     playerDetection = 1,
     near = function(_, at) return at end,
     loudness = function() return loud, false end,
-    ---@param _ table<string, string>
+    ---@param _ RiftHunterMockNpcSystem
     ---@param entity Entity
     ---@return Position
     positionOf = function(_, entity)
@@ -116,9 +131,9 @@ local npcs = {
     remove = function(_, record) record.removed = true end,
     rng = RNG.Create(9),
     game = mock,
-}
+}, RiftHunterMockNpcSystemMT)
 rawset(mock, "npcs", npcs)
-local game = mock --[[@as Meridian]]
+local game = mock
 
 ---@param n number
 local function clock(n) rawset(mock, "simTime", n) end
@@ -183,7 +198,7 @@ RiftHunters.update(game, cfg.caller.hesitates)
 check(not fake.disguise and fake.faction == "rift" and fake.role == "caller" and fake.label == "Caller", "then it strikes")
 check(bank.charge == 0 and defense:getCurrentShield() < 50, "the ship's lights go out")
 RiftEntities.update(game, 0.1)
-check(RiftEntities.job(fake, npcs --[[@as NpcSystem]]):getName() == "Attacking", "and it fights")
+check(RiftEntities.job(fake, npcs):getName() == "Attacking", "and it fights")
 
 print("3. Seen through")
 clearShips()

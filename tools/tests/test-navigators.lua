@@ -79,14 +79,17 @@ HeadlessEnv.setGlobal("Meridian", mock)
 
 -- The real jump code, on the stand-in game
 local install = require("States.App.Meridian.TravelAndJump")
----@class (exact) NavigatorTestDeps
+---@class (exact) NavigatorTestDeps : MeridianDeps
+---@field __index? NavigatorTestDeps
 ---@field Items Items
 ---@field PlayerCargo PlayerCargo
 ---@field Phase table<string, string>
----@type NavigatorTestDeps
-local deps = { Items = Items, PlayerCargo = PlayerCargo, Phase = {} }
-local game = mock --[[@as Meridian]]
-install(game, deps --[[@as MeridianDeps]])
+local NavigatorTestDepsMT = {}
+NavigatorTestDepsMT.__index = NavigatorTestDepsMT
+
+local deps = setmetatable({ Items = Items, PlayerCargo = PlayerCargo, Phase = {} }, NavigatorTestDepsMT)
+local game = mock
+install(game, deps)
 
 ---@param name string
 ---@return integer

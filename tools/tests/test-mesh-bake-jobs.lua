@@ -87,7 +87,7 @@ function MockBakeJob:finish()
     self.finished = true
 end
 
----@class (exact) MockMesh
+---@class (exact) MockMesh : Mesh
 ---@field __index? MockMesh
 ---@field verts number[][]
 ---@field indices integer[]
@@ -102,9 +102,12 @@ end
 local MockMesh = {}
 MockMesh.__index = MockMesh
 
+---@type table<Mesh, MockMesh>
+local mockMeshes = {}
+
 ---@return MockMesh
 local function createMockMesh()
-    return setmetatable({
+    local m = setmetatable({
         verts = {},
         indices = {},
         splitNormalsCalls = 0,
@@ -116,6 +119,8 @@ local function createMockMesh()
         scaledBy = nil,
         lastJob = nil,
     }, MockMesh)
+    mockMeshes[m] = m
+    return m
 end
 
 ---@param x number
@@ -197,20 +202,36 @@ HeadlessEnv.setGlobal("Mesh", {
     Create = createMockMesh,
 })
 
+---@class (exact) MockLodEntry
+---@field mesh MockMesh
+---@field dMin number
+---@field dMax number
+
+---@class (exact) MockLodMesh : LodMesh
+---@field __index? MockLodMesh
+---@field entries MockLodEntry[]
+local MockLodMeshMT = {}
+MockLodMeshMT.__index = MockLodMeshMT
+
+---@type table<LodMesh, MockLodMesh>
+local mockLodMeshes = {}
+
 HeadlessEnv.setGlobal("LodMesh", {
     Create = function()
-        ---@type { mesh: MockMesh, dMin: number, dMax: number }[]
+        ---@type MockLodEntry[]
         local entries = {}
-        return {
+        local lod = setmetatable({
             entries = entries,
-            ---@param _self { entries: { mesh: MockMesh, dMin: number, dMax: number }[] }
-            ---@param mesh MockMesh
+            ---@param _self MockLodMesh
+            ---@param mesh Mesh
             ---@param dMin number
             ---@param dMax number
             add = function(_self, mesh, dMin, dMax)
-                entries[#entries + 1] = { mesh = mesh, dMin = dMin, dMax = dMax }
+                entries[#entries + 1] = { mesh = assert(mockMeshes[mesh]), dMin = dMin, dMax = dMax }
             end,
-        }
+        }, MockLodMeshMT)
+        mockLodMeshes[lod] = lod
+        return lod
     end,
 })
 
@@ -247,7 +268,7 @@ check(not pmJob:step(0.002), "PolyMeshFinalizeJob step 2 not done")
 check(pmJob:progress() > 0.5 and pmJob:progress() < 1.0, "PolyMeshFinalizeJob progress advances")
 check(pmJob:step(0.002), "PolyMeshFinalizeJob step 3 finishes")
 check(pmJob:progress() == 1.0, "PolyMeshFinalizeJob ends at progress 1.0")
-local mockPmMesh = pmJob.mesh --[[@as MockMesh]]
+local mockPmMesh = assert(mockMeshes[pmJob.mesh])
 check(mockPmMesh.computeAOCalls == 0, "PolyMesh:finalizeJob never calls blocking computeAO")
 check(mockPmMesh.aoJobCalls == 1, "PolyMesh:finalizeJob calls aoJob once")
 
@@ -259,7 +280,7 @@ local testRanges = {
     { 400, 500 }, { 500, 600 }, { 600, 700 }, { 700, 800 },
 }
 
-local syncLod = AsteroidMesh(42, testRanges) --[[@as { entries: { mesh: MockMesh, dMin: number, dMax: number }[] }]]
+local syncLod = assert(mockLodMeshes[AsteroidMesh(42, testRanges)])
 local syncEntries = syncLod.entries
 check(#syncEntries == 8, "AsteroidMesh(seed, ranges) remains callable and builds 8 LODs")
 
@@ -274,7 +295,7 @@ while not astJob:step(0.003) do
 end
 check(stepCount == 15, "AsteroidMeshJob steps incrementally across 8 LODs x 2 steps (15 false + 1 true)")
 check(astJob:progress() == 1.0, "AsteroidMeshJob reaches progress 1.0")
-local asyncLod = astJob.lodMesh --[[@as { entries: { mesh: MockMesh, dMin: number, dMax: number }[] }]]
+local asyncLod = assert(mockLodMeshes[astJob.lodMesh])
 local asyncEntries = asyncLod.entries
 check(#asyncEntries == 8, "AsteroidMeshJob populates all 8 LODs")
 check(asyncEntries[1].mesh.occlusionJobCalls == 1, "AsteroidMeshJob uses occlusionJob")
@@ -322,7 +343,7 @@ check(baseJob:progress() == 1.0, "AsteroidBaseModelJob ends at progress 1.0")
 check(baseJob.result ~= nil, "AsteroidBaseModelJob populates result")
 if baseJob.result then
     check(baseJob.result.archetype == "miningOutpost", "AsteroidBaseModelJob preserves archetype")
-    local rockMesh = baseJob.result.mesh --[[@as MockMesh]]
+    local rockMesh = assert(mockMeshes[baseJob.result.mesh])
     check(rockMesh.occlusionJobCalls == 1, "AsteroidBaseModelJob uses occlusionJob")
     check(rockMesh.computeOcclusionCalls == 0, "AsteroidBaseModelJob never calls blocking computeOcclusion")
     check(rockMesh.scaledBy == 10.2, "AsteroidBaseModelJob scales rock mesh after bake")

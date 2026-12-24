@@ -47,14 +47,18 @@ local MarketNews = require("Modules.Economy.Managers.MarketNews")
 local Polities = require("Modules.NPC.Polities")
 Polities.ownerOf = function(_, _) return { id = 7, isPlayer = false } end
 
+---@class (exact) ReliefFeedMockGame : Meridian
+---@field __index? ReliefFeedMockGame
+local ReliefFeedMockGameMT = {}
+ReliefFeedMockGameMT.__index = ReliefFeedMockGameMT
+
 ---@type string[]
 local logged = {}
-local gameRaw = {
+local game = setmetatable({
     simTime = 100,
     galaxy = { systems = { [3] = { name = "Susenace" } } },
     logMessage = function(_, text, _) logged[#logged + 1] = text end,
-}
-local game = gameRaw --[[@as Meridian]]
+}, ReliefFeedMockGameMT)
 
 MarketNews:reset()
 Relief:reset()

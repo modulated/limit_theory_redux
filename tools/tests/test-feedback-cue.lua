@@ -84,8 +84,17 @@ end)
 -- Mock audio sink on Meridian
 ---@type { kind: string, vol: number|nil, pitch: number|nil, dist: number|nil, pan: number|nil }[]
 local playedSfx = {}
+---@class (exact) FeedbackCueMockAudio
+---@field playSfx fun(self: FeedbackCueMockAudio, kind: string, vol: number|nil)
+---@field playSfxSpatial fun(self: FeedbackCueMockAudio, kind: string, vol: number|nil, pitch: number|nil, dist: number|nil, pan: number|nil)
+
+---@class (exact) FeedbackCueMockMeridian
+---@field docked { label: string }|nil
+---@field audio FeedbackCueMockAudio
+
+---@type FeedbackCueMockMeridian
 local mockMeridian = {
-    docked = nil --[[@as { label: string }|nil]],
+    docked = nil,
     audio = {
         playSfx = function(_, kind, vol)
             playedSfx[#playedSfx + 1] = { kind = kind, vol = vol, pitch = 1.0, dist = 0.0, pan = 0.0 }
@@ -178,10 +187,9 @@ for eventName, spec in pairs(FeedbackCue.EVENTS) do
             "voice=" .. tostring(cueDef.sfx)
         )
     end
-    if spec.impulse then
-        ---@type table<string, { cap: number }>
-        local impulses = Config.render.speedFeel.impulses --[[@as table<string, { cap: number }>]]
-        local prof = impulses[spec.impulse --[[@as string]]]
+    local impulseName = spec.impulse
+    if type(impulseName) == "string" then
+        local prof = rawget(Config.render.speedFeel.impulses, impulseName)
         check("FeedbackCue.EVENTS." .. eventName .. " maps to valid impulse profile", prof ~= nil)
     end
 end

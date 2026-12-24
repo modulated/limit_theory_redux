@@ -113,6 +113,16 @@ end
 
 ---@type NpcRecord[]
 local ships = {}
+---@class (exact) StationSiegeMockHandle : ConstructHandle
+---@field __index? StationSiegeMockHandle
+local StationSiegeMockHandleMT = {}
+StationSiegeMockHandleMT.__index = StationSiegeMockHandleMT
+
+---@class (exact) StationSiegeMockLabel : WorldLabel
+---@field __index? StationSiegeMockLabel
+local StationSiegeMockLabelMT = {}
+StationSiegeMockLabelMT.__index = StationSiegeMockLabelMT
+
 ---@param role string
 ---@param at NpcPoint|Position
 ---@param overrides NpcRoleStats|nil
@@ -123,14 +133,14 @@ local function spawn(_, role, at, _seed, overrides)
     local mockShip = env.makeMockShip({ name = role, health = def.maxHealth, shield = def.maxShield,
         sizeClass = def.sizeClass, pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, StationSiegeMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, StationSiegeMockLabelMT)
     ---@type NpcRecord
     local record = {
         faction = faction, role = role, toughness = 1,
-        handle = handle --[[@as ConstructHandle]], entity = mockShip, body = body:getRigidBody(),
+        handle = handle, entity = mockShip, body = body:getRigidBody(),
         pilot = NpcComponents.Pilot(role, def), battery = nil, cargo = { count = 0, capacity = 1 }, label = def.label,
-        labelEntry = entry --[[@as WorldLabel]],
+        labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
@@ -147,7 +157,7 @@ local npcs = {
     remove = function(_, record) record.removed = true end,
 }
 rawset(mock, "npcs", npcs)
-local game = mock --[[@as Meridian]]
+local game = mock
 
 local owner = assert(Polities:ownerOf(1)).id
 
@@ -158,7 +168,8 @@ local function build(place, archetype)
     local key = "1:" .. place
     local mockStation = env.makeMockShip({ name = "Station " .. place, health = 100, shield = 0, sizeClass = "capital",
         pos = { x = place * 50, y = 0, z = 0 } })
-    local entity = mockStation --[[@as Entity]]
+    ---@type Entity
+    local entity = mockStation
     entity.stationArchetype, entity.stationPlace = archetype, place
     entity:add(EconomyComponents.Stock())
     entity:add(EconomyComponents.OrderBook())

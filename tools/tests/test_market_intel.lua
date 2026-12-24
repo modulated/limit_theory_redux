@@ -99,9 +99,18 @@ local function buildGalaxy(numSystems)
     if numSystems >= 10 then addLink(4, 10) end
     if numSystems >= 12 then addLink(6, 12) end
     if numSystems >= 14 then addLink(8, numSystems) end
-    local raw = { systems = systems, links = links }
-    return raw --[[@as Galaxy]]
+    ---@class (exact) MarketIntelMockGalaxy : Galaxy
+    ---@field __index? MarketIntelMockGalaxy
+    local MarketIntelMockGalaxyMT = {}
+    MarketIntelMockGalaxyMT.__index = MarketIntelMockGalaxyMT
+
+    return setmetatable({ systems = systems, links = links }, MarketIntelMockGalaxyMT)
 end
+
+---@class (exact) MarketIntelMockOrderBook : OrderBookComponent
+---@field __index? MarketIntelMockOrderBook
+local MarketIntelMockOrderBookMT = {}
+MarketIntelMockOrderBookMT.__index = MarketIntelMockOrderBookMT
 
 --- Minimal mock OrderBookComponent for MarketIntel:record.
 ---@param quoteMap table<integer, { ask?: number, bid?: number, last?: number }>
@@ -111,13 +120,12 @@ local function makeBook(quoteMap)
     local itemIds = {}
     for id in pairs(quoteMap) do itemIds[#itemIds + 1] = id end
     table.sort(itemIds)
-    local raw = {
+    return setmetatable({
         items = function() return itemIds end,
         bid = function(_, id) return quoteMap[id] and quoteMap[id].bid end,
         ask = function(_, id) return quoteMap[id] and quoteMap[id].ask end,
         last = function(_, id) return quoteMap[id] and quoteMap[id].last end,
-    }
-    return raw --[[@as OrderBookComponent]]
+    }, MarketIntelMockOrderBookMT)
 end
 
 ---@class (exact) TestSpreadEntry
@@ -544,7 +552,12 @@ local function testNearbyCachingAndInvalidation()
         return origBestSpreads(self, galaxy, fromId, now, limit, opts)
     end)
 
-    local noStation = rawget({}, "none") --[[@as Entity]]
+    ---@class (exact) MarketIntelMockEntity : Entity
+    ---@field __index? MarketIntelMockEntity
+    local MarketIntelMockEntityMT = {}
+    MarketIntelMockEntityMT.__index = MarketIntelMockEntityMT
+
+    local noStation = setmetatable({}, MarketIntelMockEntityMT)
     local function drawFrame()
         renderedAges = {}
         renderedGoods = {}
@@ -644,7 +657,8 @@ local function runBenchmark()
             local quotes = {}
             for _, itemId in ipairs(ALL_ITEM_IDS) do
                 local def = Items:getDefinition(itemId)
-                local base = (def and (rawget(def, "baseValue") --[[@as number?]])) or 100
+                local rawBase = def and rawget(def, "baseValue")
+                local base = type(rawBase) == "number" and rawBase or 100
                 local ask = math.max(1, math.floor(base * (0.85 + math.random() * 0.35)))
                 local bid = math.max(1, math.floor(base * (0.75 + math.random() * 0.45)))
                 quotes[itemId] = { ask = ask, bid = bid, last = base }

@@ -53,6 +53,10 @@ end
 local baseWeaponId = assert(WeaponRegistry._order[1], "WeaponRegistry must contain at least one weapon")
 local baseWeapon = assert(WeaponRegistry:get(baseWeaponId), "WeaponRegistry must resolve first weapon")
 
+---@class (exact) CapacitorTestWeaponDef : WeaponDefinition
+---@field __index? WeaponDefinition
+local CapacitorTestWeaponDefMT = { __index = baseWeapon }
+
 ---@param overrides { capacitorCost: number, mountSizeClass?: string, capacitorGroup?: integer }
 ---@return WeaponDefinition
 local function makeWeapon(overrides)
@@ -61,7 +65,7 @@ local function makeWeapon(overrides)
         mountSizeClass = overrides.mountSizeClass,
         capacitorGroup = overrides.capacitorGroup,
         capacityPolicy = nil,
-    }, { __index = baseWeapon }) --[[@as WeaponDefinition]]
+    }, CapacitorTestWeaponDefMT)
 end
 
 --------------------------------------------------------------------------------

@@ -134,10 +134,16 @@ local function makeShipEntity(opts)
     local tgtComp = {
         getSizeClass = function() return sizeClass end,
     }
-    local entity = {
+    ---@class (exact) OrbitTestEntity : Entity
+    ---@field __index? OrbitTestEntity
+    ---@field turretHandles? OrbitTestTurretHandleMock[]
+    local OrbitTestEntityMT = {}
+    OrbitTestEntityMT.__index = OrbitTestEntityMT
+
+    local entity = setmetatable({
         turretHandles = opts.turretHandles,
         isValid = function() return true end,
-        ---@param _ OrbitTestShipOpts
+        ---@param _ OrbitTestEntity
         ---@param key string
         ---@return { getRigidBody: fun(): { getPos: fun(): OrbitTestVec3, getVelocity: fun(): OrbitTestVec3 } }|{ getSizeClass: fun(): string }|OrbitTestFlightMock|OrbitTestDefenseMock|OrbitTestLoadoutMock|nil
         get = function(_, key)
@@ -149,8 +155,8 @@ local function makeShipEntity(opts)
             end
             return nil
         end,
-    }
-    return entity --[[@as Entity]]
+    }, OrbitTestEntityMT)
+    return entity
 end
 
 -- ============================================================================
@@ -282,8 +288,18 @@ do
     local entityPositions = {}
 
     ---@return NpcSystem
+    ---@class (exact) OrbitTestNpcSystem : NpcSystem
+    ---@field __index? OrbitTestNpcSystem
+    local OrbitTestNpcSystemMT = {}
+    OrbitTestNpcSystemMT.__index = OrbitTestNpcSystemMT
+
+    ---@class (exact) OrbitTestNpcRecord : NpcRecord
+    ---@field __index? OrbitTestNpcRecord
+    local OrbitTestNpcRecordMT = {}
+    OrbitTestNpcRecordMT.__index = OrbitTestNpcRecordMT
+
     local function makeCtx()
-        local rawCtx = {
+        return setmetatable({
             rng = {
                 getUniform = function() return 0.5 end,
                 getUniformRange = function(_, lo, hi) return (lo + hi) * 0.5 end,
@@ -296,8 +312,7 @@ do
             isAlive = function() return true end,
             canSee = function() return true end,
             distance = function() return 3.0 end,
-        }
-        return rawCtx --[[@as NpcSystem]]
+        }, OrbitTestNpcSystemMT)
     end
 
     ---@class (exact) OrbitTestNpcBundle
@@ -323,7 +338,7 @@ do
         entityPositions[ent] = { x = 0, y = 0, z = 0 }
         ---@type NpcAction|nil
         local currentAction = nil
-        local rawRecord = {
+        local rawRecord = setmetatable({
             entity = ent,
             pilot = {
                 setGoal = function() end,
@@ -334,10 +349,10 @@ do
                     if a and a.onStop then a:onStop(rec) end
                 end,
             },
-        }
+        }, OrbitTestNpcRecordMT)
         ---@type OrbitTestNpcBundle
         local bundle = {
-            record = rawRecord --[[@as NpcRecord]],
+            record = rawRecord,
             flight = flight,
             defense = def,
             setAction = function(a) currentAction = a end,

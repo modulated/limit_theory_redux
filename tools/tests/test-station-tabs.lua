@@ -772,7 +772,12 @@ local PlayerFaction = require("Modules.NPC.PlayerFaction")
 -- Simple assertion harness
 local passed = 0
 local failed = 0
-local mockStation = ({}) --[[@as Entity]]
+---@class (exact) StationTabsMockEntity : Entity
+---@field __index? StationTabsMockEntity
+local StationTabsMockEntityMT = {}
+StationTabsMockEntityMT.__index = StationTabsMockEntityMT
+
+local mockStation = setmetatable({}, StationTabsMockEntityMT)
 
 ---@param cond boolean
 ---@param label string

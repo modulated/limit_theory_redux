@@ -54,21 +54,23 @@ GalaxyEconomy:reset()
 
 ---@type string[]
 local said = {}
----@class (exact) GateRaidTestGame
+---@class (exact) GateRaidTestGame : Meridian
+---@field __index? GateRaidTestGame
 ---@field galaxy Galaxy
 ---@field currentSystemId integer
 ---@field simTime number
 ---@field stations StationEntity[]|nil
 ---@field notify fun(self: GateRaidTestGame, text: string)
 ---@field logMessage fun(self: GateRaidTestGame, text: string)
+local GateRaidTestGameMT = {}
+GateRaidTestGameMT.__index = GateRaidTestGameMT
 
----@type GateRaidTestGame
-local stub = {
+local stub = setmetatable({
     galaxy = galaxy, currentSystemId = 1, simTime = 100,
     notify = function(_, text) said[#said + 1] = tostring(text) end,
     logMessage = function(_, text) said[#said + 1] = tostring(text) end,
-}
-local game = stub --[[@as Meridian]]
+}, GateRaidTestGameMT)
+local game = stub
 local r = RNG.Create(5)
 
 print("1. Raids")
@@ -131,9 +133,12 @@ check(Gatefire.state(a, b) == "ember", "then the Vesperate lights it, down to it
 print("3. Lighting it by hand")
 stub.currentSystemId = a
 Gatefire.putOut(a, b, 5000)
----@type { destination: GalaxySystem }
-local placed = { destination = galaxy.systems[b] }
-local gate = placed --[[@as JumpGatePlacement]]
+---@class (exact) GateRaidTestJumpGate : JumpGatePlacement
+---@field __index? GateRaidTestJumpGate
+local GateRaidTestJumpGateMT = {}
+GateRaidTestJumpGateMT.__index = GateRaidTestJumpGateMT
+
+local gate = setmetatable({ destination = galaxy.systems[b] }, GateRaidTestJumpGateMT)
 local fire = Gatefire.itemId()
 PlayerCargo:reset()
 PlayerWallet:reset()
@@ -163,9 +168,12 @@ check(Gatefire.needy(galaxy, a) == nil, "no gate asks for fuel while they are br
 Gatefire.set(a, b, 5)
 local needy, short = Gatefire.needy(galaxy, a)
 check(needy == b and short == cfg.tank - 5, "a low one does")
----@type { key: string, label: string, faction: string, position: Position, radius: number }
-local place = { key = "1:1", label = "Test", faction = "none", position = Position(0, 0, 0), radius = 1 }
-local dock = place --[[@as StationDock]]
+---@class (exact) GateRaidTestStationDock : StationDock
+---@field __index? GateRaidTestStationDock
+local GateRaidTestStationDockMT = {}
+GateRaidTestStationDockMT.__index = GateRaidTestStationDockMT
+
+local dock = setmetatable({ key = "1:1", label = "Test", faction = "none", position = Position(0, 0, 0), radius = 1 }, GateRaidTestStationDockMT)
 local offer = ContractBoard:draw(game, dock, "procure", 1)
 assert(offer)
 check(offer.gateTo == b and offer.itemId == fire and (offer.units or 0) > 0, "and a station's contract is for it: " .. offer.title)
@@ -177,11 +185,15 @@ local shelf = 200
 ---@field getRecipes fun(): ProductionDefinition[]
 ---@field list fun(): ItemStack[]
 
----@type { isValid: (fun(): boolean), get: (fun(): GateRaidTestStock) }
-local hub = { isValid = function() return true end, get = function() return {
+---@class (exact) GateRaidTestStationEntity : Entity
+---@field __index? GateRaidTestStationEntity
+local GateRaidTestStationEntityMT = {}
+GateRaidTestStationEntityMT.__index = GateRaidTestStationEntityMT
+
+local hub = setmetatable({ isValid = function() return true end, get = function() return {
     count = function() return shelf end, getRecipes = function() return {} end, list = function() return {} end,
-} end }
-stub.stations = { hub --[[@as StationEntity]] }
+} end }, GateRaidTestStationEntityMT)
+stub.stations = { hub }
 offer = ContractBoard:draw(game, dock, "procure", 1)
 check(not (offer and offer.gateTo), "none is posted for fuel the shelves here can give")
 shelf = 100

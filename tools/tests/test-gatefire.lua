@@ -139,9 +139,13 @@ do
     end
     ---@type boolean[]
     local held = {}
-    ---@type { galaxy: Galaxy }
-    local stub = { galaxy = ring }
-    local game = stub --[[@as Meridian]]
+    ---@class (exact) GatefireMockGame : Meridian
+    ---@field __index? GatefireMockGame
+    ---@field galaxy Galaxy
+    local GatefireMockGameMT = {}
+    GatefireMockGameMT.__index = GatefireMockGameMT
+
+    local game = setmetatable({ galaxy = ring }, GatefireMockGameMT)
     for i, size in ipairs({ "capital", "small" }) do
         fleet.ships, fleet.route, fleet.legProgress, fleet.systemId, fleet.order = { ship(size) }, { 2 }, 0, 1, "patrol"
         PlayerArmy:update(game, PlayerArmy.JUMP_TIME * 0.5)
@@ -169,7 +173,8 @@ check(near(Gatefire.fuel(1, gates[1])) == near(60 - 2 * cfg.burnPerHour), "a gat
 
 print("4. A live system")
 local hubShip = env.makeMockShip({ name = "Hub", pos = { x = 0, y = 0, z = 0 } })
-local hub = hubShip --[[@as StationEntity]]
+---@type StationEntity
+local hub = hubShip
 hub:add(Economy.Stock())
 hub.isTradeHub, hub.stationArchetype = true, "tradeHub"
 require("Modules.Economy.Systems.ProductionSystem"):assign(hub, RNG.Create(5), false, {}, "tradeHub")
@@ -187,7 +192,7 @@ local mock = env.makeMockGame({ playerShip = hubShip, seed = 1, currentSystemId 
 rawset(mock, "galaxy", galaxy)
 rawset(mock, "stations", { hub })
 local before = StationTradeSystem:targetStock(hub, fire)
-Gatefire.update(mock --[[@as Meridian]], cfg.tick)
+Gatefire.update(mock, cfg.tick)
 local filled = 0
 for _, id in ipairs(gates) do filled = filled + Gatefire.fuel(1, id) end
 check(stock:count(fire) < 30 and filled > 20 * #gates, "the Vesperate takes it off the hub's shelf")

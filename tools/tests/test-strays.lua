@@ -92,6 +92,16 @@ rawset(mock, "refreshHostilities", function() refreshed = refreshed + 1 end)
 HeadlessEnv.setPreload("Shared.Audio.ShipVoice", function() return { play = function() end } end)
 HeadlessEnv.setGlobal("Meridian", mock)
 
+---@class (exact) StrayMockHandle : ConstructHandle
+---@field __index? StrayMockHandle
+local StrayMockHandleMT = {}
+StrayMockHandleMT.__index = StrayMockHandleMT
+
+---@class (exact) StrayMockLabel : WorldLabel
+---@field __index? StrayMockLabel
+local StrayMockLabelMT = {}
+StrayMockLabelMT.__index = StrayMockLabelMT
+
 -- A stand-in for the system's ships: records on mock entities
 ---@type NpcRecord[]
 local ships = {}
@@ -103,13 +113,13 @@ local function spawn(_, role, at)
     local mockShip = env.makeMockShip({ name = role, health = def.maxHealth, shield = def.maxShield,
         pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, StrayMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, StrayMockLabelMT)
     ---@type NpcRecord
     local record = {
-        faction = def.faction, role = role, toughness = 1, handle = handle --[[@as ConstructHandle]], entity = mockShip,
+        faction = def.faction, role = role, toughness = 1, handle = handle, entity = mockShip,
         body = body:getRigidBody(), pilot = NpcComponents.Pilot(role, def), battery = nil,
-        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry --[[@as WorldLabel]],
+        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
@@ -129,14 +139,17 @@ rawset(mock, "npcs", {
 
 -- The real jump code, on the stand-in game
 local install = require("States.App.Meridian.TravelAndJump")
----@class (exact) StrayTestDeps
+---@class (exact) StrayTestDeps : MeridianDeps
+---@field __index? StrayTestDeps
 ---@field Items Items
 ---@field PlayerCargo PlayerCargo
 ---@field Phase table<string, string>
----@type StrayTestDeps
-local deps = { Items = Items, PlayerCargo = PlayerCargo, Phase = {} }
-local game = mock --[[@as Meridian]]
-install(game, deps --[[@as MeridianDeps]])
+local StrayTestDepsMT = {}
+StrayTestDepsMT.__index = StrayTestDepsMT
+
+local deps = setmetatable({ Items = Items, PlayerCargo = PlayerCargo, Phase = {} }, StrayTestDepsMT)
+local game = mock
+install(game, deps)
 
 ---@param name string
 ---@return integer
