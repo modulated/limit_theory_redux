@@ -694,6 +694,11 @@ function _ConfigCredits:formatted() end
 ---@field motes { count: integer[], perLevel: number, range: number, drain: number, bite: number, scatter: number, flee: number }
 ---@field husk { clumsy: number, learns: number, perLevel: number }
 
+---@class (exact) ConfigGameRiftHunters
+---@field meets number
+---@field caller { next: number[], retry: number, from: integer, distance: number[], every: number, patience: number, strike: number, hesitates: number, shieldLeft: number, exposed: number }
+---@field follower { chance: number, behind: number, catchUp: number, patience: number, strongest: number }
+
 ---@class (exact) ConfigGameNavigators
 ---@field grades NavigatorGrade[]
 ---@field insuredWait number
@@ -1515,6 +1520,7 @@ function _ConfigCredits:formatted() end
 ---@field proctors ConfigGameProctors
 ---@field strayRaids ConfigGameStrayRaids
 ---@field riftEntities ConfigGameRiftEntities
+---@field riftHunters ConfigGameRiftHunters
 ---@field moons ConfigGameMoons
 ---@field npc NpcConfig
 ---@field orbitCamera ConfigGameOrbitCamera

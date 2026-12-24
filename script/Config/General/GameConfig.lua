@@ -346,6 +346,24 @@ Config.game = {
         husk     = { clumsy = 0.25, learns = 75, perLevel = 0.3 },
     },
 
+    -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a
+    -- ship passes the player for a Caller to know its name.
+    riftHunters = {
+        meets    = Units.km(150),
+        -- Every so many seconds of play (`next`; `retry` when there was no
+        -- one to copy), from hostility level `from`: it calls from
+        -- `distance` away, again `every` seconds, for `patience`. Whoever
+        -- stays `hesitates` seconds within `strike` of it loses their weapon
+        -- charge and all but `shieldLeft` of their shield. Exposed first, it
+        -- has `exposed` of its hull.
+        caller   = { next = { 5400, 12600 }, retry = 300, from = 1, distance = { Units.km(500), Units.km(1500) },
+                     every = 80, patience = 600, strike = Units.km(15), hesitates = 2, shieldLeft = 0.4, exposed = 0.55 },
+        -- `chance` that one comes out when the player opens a rift. It keeps
+        -- `behind` the ship, is there `catchUp` seconds after an arrival,
+        -- and after `patience` seconds is `strongest` times itself, and turns.
+        follower = { chance = 0.12, behind = Units.km(14), catchUp = 25, patience = 2400, strongest = 2 },
+    },
+
     -- Jump gates in the played system, one per link of its node.
     jumpGates = {
         -- How many of the system's points of interest (planets, asteroid
@@ -400,6 +418,7 @@ Config.game = {
         -- (its Proctors fight the player over a stray: Modules/NPC/Proctors.lua)
         vesperate = { name = "The Vesperate", color = { 0.80, 0.66, 1.0 }, hostileTo = { pirate = true } },
         -- What comes out of rifts: against everyone, and everyone against it
+        shape = { name = "Unknown", color = { 0.60, 0.66, 0.72 }, hostileTo = {} },
         rift = { name = "Out of the rift", color = { 0.66, 0.86, 1.0 }, hostileTo = {} },
     },
 
@@ -1364,7 +1383,7 @@ Config.game = {
             pirate = 525, pirateMerchant = 350, pirateMiner = 350, pirateScout = 250,
             pirateRaider = 950, pirateDestroyer = 1400, pirateCruiser = 2200,
             pirateBattleship = 7000, pirateDreadnought = 14000,
-            motes = 300, husk = 2600,
+            motes = 300, husk = 2600, caller = 3400, follower = 5200,
         },
         defaultBounty   = 450,   -- an outlaw of a role not listed
         -- Bounded combat kill-streak & hostility bounty scaling
@@ -1478,7 +1497,7 @@ Config.game = {
         -- to run. (Raw Remnant: but for a hub its system's miners supply,
         -- RemnantOps.)
         noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
-            "Mote Ash", "Husk Chitin" },
+            "Mote Ash", "Husk Chitin", "Caller's Tongue" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

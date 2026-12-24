@@ -153,3 +153,14 @@ name = "Husk"
 also = ["Husks"]
 kind = "Out of the rift"
 text = "A lost ship, flying wrong, with no heat inside. It uses the dead ship's own weapons, badly at first and then better. Gravity weakens it, as it does everything that comes out of a rift."
+
+[[word]]
+name = "Caller"
+also = ["Callers"]
+kind = "Out of the rift"
+text = "A ship you know, holding still, with every light on. It asks for help in the same words each time, and strikes whoever comes close. A full scan from further off exposes it first."
+
+[[word]]
+name = "Follower"
+kind = "Out of the rift"
+text = "A shape a little behind you, whichever way you turn. It ignores everyone but one ship, trails it from system to system, and grows stronger until it is fought."

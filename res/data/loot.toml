@@ -186,3 +186,15 @@ drops = [
     { item = "Refined Remnant", chance = 0.6, min = 1, max = 2 },
     { item = "Hull Scrap", chance = 0.8, min = 4, max = 12 },
 ]
+
+[role.caller]
+drops = [
+    { item = "Caller's Tongue", chance = 1, min = 1, max = 2 },
+    { item = "Refined Remnant", chance = 0.8, min = 1, max = 3 },
+]
+
+[role.follower]
+drops = [
+    { item = "Refined Remnant", chance = 1, min = 3, max = 6 },
+    { item = "Husk Chitin", chance = 0.7, min = 1, max = 2 },
+]

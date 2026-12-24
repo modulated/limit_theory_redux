@@ -297,6 +297,7 @@ function Rifts.open(game, zone)
     FeedbackCue.emit("rift_open")
     game:alert("RIFT", zone.name .. " has opened.", WARN)
     require("Modules.NPC.RiftEntities").opened(game, zone)
+    require("Modules.NPC.RiftHunters").opened(game)
     local ship = game.playerShip
     if not ship or game.debugGod or Rifts.distance(game, zone) > zone.radius then return end
     local defense, health = ship:get(ConstructComponents.Defense), ship:get(CoreComponents.Health)

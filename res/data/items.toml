@@ -3276,4 +3276,13 @@ volume = 387.5
 price = 42000
 description = "Banned by a treaty every realm signed and every realm stocks."
 
-# The next free item id: 374
+[[item]]
+id = 374
+name = "Caller's Tongue"
+group = "Raw Materials"
+mass = 1
+volume = 0.6
+price = 3800
+description = "Cut from a destroyed Caller. It goes on speaking for about a week. Don't answer."
+
+# The next free item id: 375

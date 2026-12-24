@@ -1985,7 +1985,7 @@ name = "Vesper Bell"
 item = "Vesper Bell"
 slot = "module"
 class = "S"
-description = "One loud pulse that reveals every ship within 300 km, and you."
+description = "One loud pulse that reveals every ship within 300 km, Callers, and you."
 effects = { scale = { signatureRange = 1.08 } }
 ability = { key = "vesperBell", cooldown = 60, magnitude = 60 }
 

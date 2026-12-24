@@ -77,12 +77,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 39
+SaveGame.SCHEMA = 40
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "gateRaids", "navigators", "tornRifts", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "gateRaids", "navigators", "tornRifts", "riftHunters", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -342,6 +342,7 @@ end
 ---@field gateRaids GateRaidsSave
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
+---@field riftHunters RiftHuntersSave
 ---@field wanted { heat: { system: integer, heat: number }[] }
 ---@field priceHistory { series: table<string, { id: integer, at: number, values: number[] }[]> }
 ---@field blueprints { owned: table<string, { runs: integer }>, copies: table<string, integer> }
@@ -431,6 +432,7 @@ function SaveGame.capture(game)
         gateRaids = require("Modules.Navigation.Managers.GateRaids").snapshot(),
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
+        riftHunters = require("Modules.NPC.RiftHunters").snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
         priceHistory = require("Modules.Economy.Managers.PriceHistory"):snapshot(),
         blueprints = require("Modules.Economy.Managers.PlayerBlueprints"):save(),
@@ -537,6 +539,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Exploration.Managers.SalvageSites"):restoreBattles(state.salvageBattles)
     require("Modules.Exploration.Managers.ResourceZones"):restore(state.resourceZones)
     require("Modules.Exploration.Managers.ResourceZones"):restoreTorn(state.tornRifts)
+    require("Modules.NPC.RiftHunters").restore(state.riftHunters)
     require("Modules.NPC.Managers.MiningField").restore(state.asteroids)
     require("Modules.Exploration.Managers.UnstableAnomalies"):restore(state.unstableAnomalies)
     require("Modules.Progression.ProfessionTracks"):restore(state.professions)
