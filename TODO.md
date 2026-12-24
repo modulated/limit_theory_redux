@@ -37,9 +37,9 @@ In order: each step builds on the one before.
          see the ships parked where you are standing).
    - [ ] Biomass has no source, so the hydrocarbon chain runs on imports.
    - [ ] Balance: tune with `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`
-         (it runs the economy headless). Income swings more than tenfold between systems
-         depending on whether the local refineries want the local ore; mining and hauling pay
-         about 1,600 and 900 credits an hour in a median system.
+         (it runs the economy headless). Safe work pays about 20,000-35,000
+         credits an hour and dangerous work 30,000-50,000. Still off: trading inside one system
+         pays only about 11,000, and crafting in some systems pays nothing.
    - [ ] **License Mastery (Material & Time Efficiency)** *(earmarked for a future pass)*: allow
          players to improve unlocked blueprint licenses through repeated crafting runs or
          dedicated station research, raising two independent mastery tracks per license —

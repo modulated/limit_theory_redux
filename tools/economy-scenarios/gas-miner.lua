@@ -63,7 +63,7 @@ function GasMiner.update(actor, dt, ctx)
     actor.itemLabel = def.displayName or pick.item
 
     local unitsPerCycle = 3
-    local cycleSec = 4.5 / (1 + (zCfg.gas.moveSpeedBonus or 0.45) * 0.75)
+    local cycleSec = 6.0 / (1 + (zCfg.gas.moveSpeedBonus or 0.45) * 0.75)
     local room = math.floor(actor.hold:getRoomFor(def.id))
     local cap = math.min(room, math.max(1, math.floor(Config.game.cargo.holdCapacity / math.max(1, def.mass))))
     local cycles = 0
