@@ -418,7 +418,8 @@ function Meridian:drawMapFade(dt)
 end
 
 --- Undock (Legacy Undock): smoothly fades to black, then places the ship above
---- the station and fades back in to space.
+--- the station (a capital: in its berth, headed out along it) and fades back
+--- in to space.
 function Meridian:undockPlayer()
     local dock = self.docked
     if not dock or self.dockFade then return end
@@ -437,7 +438,16 @@ function Meridian:completeUndockPlayer()
     self.docked = nil
     ShipVoice.play("undocking", { skipCue = true })
     self:uiCoordinator():leaveStationScreen()
-    self:respawnPlayerShip(position, Vec3f(0, 0, -1))
+    local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
+    local berth = CapitalBerths.isCapitalHull() and CapitalBerths.berthForDock(dock) or nil
+    if berth then
+        local b = berth.position
+        self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
+        require("Modules.Exploration.Managers.BerthApproach").fitTo(berth, self.playerShip)
+        berth.fit = 1
+    else
+        self:respawnPlayerShip(position, Vec3f(0, 0, -1))
+    end
     self.player:setShip(self.playerShip)
     self.player:setOrbitTarget(nil)
     self.player:setMode(Enums.CameraMode.Chase)

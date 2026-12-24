@@ -136,6 +136,12 @@ end
 ---@field right Vec3f
 ---@field up Vec3f
 ---@field phase number
+---@field fit number 0: the hologram is the station's size, a beacon; 1: it is the ship's (BerthApproach)
+---@field fitAlong number|nil half its length around the ship, along `right`
+---@field fitUp number|nil half its height
+---@field fitAcross number|nil half its beam
+---@field fitLift number|nil how far its middle is above the ship's (a tall bridge)
+---@field lane Vec3f|nil the way a ship is sliding into it now
 
 --- Return the exterior Capital Berth record for a station dock, if any.
 ---@param dock StationDock
@@ -171,8 +177,18 @@ local function renderAll(_entity, blendMode)
                 local scanWave = 0.86 + 0.14 * math.sin(t * 11.0 + berth.phase * 3.0)
                 local glitchDip = ((math.sin(t * 27.3 + berth.phase) * math.sin(t * 13.7)) > 0.94) and 0.55 or 1.0
                 local holoFlicker = scanWave * glitchDip
+                -- Half its length, height and depth: the station's size from afar,
+                -- drawn in around a ship that is coming into it
                 local frameR = berth.halfSize
-                local depth = frameR * 0.72
+                local halfUp, depth = frameR * 0.62, frameR * 0.72
+                local fit = berth.fitAlong and berth.fit or 0
+                if fit > 0 then
+                    halfUp = halfUp + ((berth.fitUp or halfUp) - halfUp) * fit
+                    depth = depth + ((berth.fitAcross or depth * 0.5) * 2 - depth) * fit
+                    frameR = frameR + ((berth.fitAlong or frameR) - frameR) * fit
+                    local lift = (berth.fitLift or 0) * fit
+                    bx, by, bz = bx + berth.up.x * lift, by + berth.up.y * lift, bz + berth.up.z * lift
+                end
 
                 -- Neon cyan primary + Blade Runner amber-gold docking chevrons + magenta holo-emitter accents
                 local cr, cg, cb = isCap and 0.12 or 0.18, isCap and 0.94 or 0.84, isCap and 1.00 or 0.96
@@ -186,7 +202,7 @@ local function renderAll(_entity, blendMode)
                 fx, fy, fz = fx / fLen, fy / fLen, fz / fLen
 
                 local rx, ry, rz = berth.right.x * frameR, berth.right.y * frameR, berth.right.z * frameR
-                local ux, uy, uz = berth.up.x * frameR * 0.62, berth.up.y * frameR * 0.62, berth.up.z * frameR * 0.62
+                local ux, uy, uz = berth.up.x * halfUp, berth.up.y * halfUp, berth.up.z * halfUp
                 local dx, dy, dz = fx * depth * 0.5, fy * depth * 0.5, fz * depth * 0.5
 
                 -- Front (outer entry) and rear (station-side) holographic frame corners
@@ -224,14 +240,33 @@ local function renderAll(_entity, blendMode)
 
                 -- 2. Sweeping horizontal hologram scanline moving top-to-bottom across the entry plane
                 local scanU = ((t * 0.42 + berth.phase * 0.3) % 1.0) * 2.0 - 1.0
-                local slx = bx + dx + berth.up.x * (frameR * 0.62 * scanU)
-                local sly = by + dy + berth.up.y * (frameR * 0.62 * scanU)
-                local slz = bz + dz + berth.up.z * (frameR * 0.62 * scanU)
+                local slx = bx + dx + berth.up.x * (halfUp * scanU)
+                local sly = by + dy + berth.up.y * (halfUp * scanU)
+                local slz = bz + dz + berth.up.z * (halfUp * scanU)
                 drawLineBeam(pass, eye, slx - rx, sly - ry, slz - rz, slx + rx, sly + ry, slz + rz,
                     lineW * 0.65, cr, cg, cb, lineA * 0.65, berth.phase + 19)
 
-                -- 3. Animated Blade Runner amber-gold approach chevrons pulsing inward toward the airlock
-                local chevronCount = 3
+                -- 3. Animated Blade Runner amber-gold approach chevrons pulsing inward toward the airlock,
+                -- or, for a ship on its way in, a lane of them leading to the end it comes in by
+                local lane = berth.lane
+                if lane then
+                    for cIdx = 0, 5 do
+                        local wave = math.max(0, math.sin(t * 4.2 - cIdx * 0.9))
+                        local chA = 0.85 * (0.25 + 0.75 * wave) * fade * holoFlicker * fit
+                        local out = frameR * (3.6 - cIdx * 0.45)
+                        local tipX = bx - lane.x * out - halfUp * berth.up.x
+                        local tipY = by - lane.y * out - halfUp * berth.up.y
+                        local tipZ = bz - lane.z * out - halfUp * berth.up.z
+                        local back, wide = frameR * 0.2, depth * 0.42
+                        for side = -1, 1, 2 do
+                            drawLineBeam(pass, eye,
+                                tipX - lane.x * back + fx * wide * side, tipY - lane.y * back + fy * wide * side,
+                                tipZ - lane.z * back + fz * wide * side,
+                                tipX, tipY, tipZ, lineW * 0.85, ar, ag, ab, chA, berth.phase + 50 + cIdx * 2 + side)
+                        end
+                    end
+                end
+                local chevronCount = lane and 0 or 3
                 for cIdx = 0, chevronCount - 1 do
                     local chFrac = (cIdx + 0.5) / chevronCount
                     local wave = math.max(0, math.sin((t * 3.2 - cIdx * 1.1 + berth.phase)))
@@ -246,7 +281,7 @@ local function renderAll(_entity, blendMode)
                     local leftX, leftY, leftZ = cx - berth.right.x * cw, cy - berth.right.y * cw, cz - berth.right.z * cw
                     local rightX, rightY, rightZ = cx + berth.right.x * cw, cy + berth.right.y * cw, cz + berth.right.z * cw
                     -- Bottom & top docking guide chevrons
-                    local offUpX, offUpY, offUpZ = berth.up.x * frameR * 0.42, berth.up.y * frameR * 0.42, berth.up.z * frameR * 0.42
+                    local offUpX, offUpY, offUpZ = berth.up.x * halfUp * 0.68, berth.up.y * halfUp * 0.68, berth.up.z * halfUp * 0.68
                     drawLineBeam(pass, eye, leftX - offUpX, leftY - offUpY, leftZ - offUpZ,
                         tipX - offUpX, tipY - offUpY, tipZ - offUpZ, lineW * 0.85, ar, ag, ab, chA, berth.phase + 20 + cIdx)
                     drawLineBeam(pass, eye, rightX - offUpX, rightY - offUpY, rightZ - offUpZ,
@@ -359,6 +394,7 @@ function CapitalBerths:enterSystem(game)
                 right = rightVec,
                 up = upVec,
                 phase = idx * 1.73,
+                fit = 0,
             }
             self.berths[#self.berths + 1] = berth
             self.byDock[dock] = berth

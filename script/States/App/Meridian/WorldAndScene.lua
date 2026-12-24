@@ -503,6 +503,7 @@ function Meridian:destroyScene(keepShip)
     self:stopAllHarvesting({ force = true })
     self:stopLunarBeams()
     self:cancelDockFade()
+    require("Modules.Exploration.Managers.BerthApproach").clear(self)
     if not self.jump then
         self:resetJumpState()
     else

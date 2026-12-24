@@ -26,6 +26,7 @@ local Component = require("Core.ECS.Component")
 ---@field fitThrustScale number|nil
 ---@field fitTurnScale number|nil
 ---@field thrustInput number|nil
+---@field helmSpeed number|nil its speed while a station has the helm (BerthApproach moves it: its body has none)
 ---@field boostInput number|boolean|nil
 ---@field torqueScale number|nil
 ---@field _auraApplied boolean|nil
