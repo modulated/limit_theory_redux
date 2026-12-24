@@ -318,6 +318,7 @@ local function buildCampaignSave(iter)
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
         riftHunters = { met = {} },
+        lostDrones = { drones = {}, units = {} },
         wanted = {},
         priceHistory = priceHistory,
         blueprints = { unlocked = { "steel_plate", "hull_alloy", "pulse_laser" } },

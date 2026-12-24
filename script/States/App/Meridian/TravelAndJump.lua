@@ -713,6 +713,7 @@ function Meridian:leaveSystem(depart)
     for id in pairs(self.npcs and self.npcs.mining and self.npcs.mining:ores() or {}) do oreIds[#oreIds + 1] = id end
     table.sort(oreIds)
     GalaxyEconomy:recordSystem(from, oreIds, Demand.nextProject)
+    require("Modules.NPC.LostDrones").leave(self)
     self:closeMap()
 
     -- Leaving the scenario's own system ends the scenario: its things go

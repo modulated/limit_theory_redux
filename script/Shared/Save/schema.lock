@@ -1,5 +1,5 @@
 {
-  "schema": 47,
+  "schema": 48,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "5ee84aab7c671bba",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -46,6 +46,8 @@
     "Modules/NPC/Encounters.lua:Encounters.snapshot": "8cb31a77dd703ad8",
     "Modules/NPC/FactionRanks.lua:FactionRanks:restore": "62fccf0e1eb51c96",
     "Modules/NPC/FactionRanks.lua:FactionRanks:snapshot": "75ff2fae7a457189",
+    "Modules/NPC/LostDrones.lua:LostDrones.restore": "50bc5814bc7decb8",
+    "Modules/NPC/LostDrones.lua:LostDrones.snapshot": "8507c39be2b2a0c6",
     "Modules/NPC/Managers/MiningField.lua:MiningField.restore": "55a680fc640b6976",
     "Modules/NPC/Managers/MiningField.lua:MiningField.save": "82353a3334f47116",
     "Modules/NPC/PirateLord.lua:PirateLord:restore": "526d7ace2240c4ce",
@@ -75,7 +77,7 @@
     "Modules/Progression/Academy.lua:Academy:snapshot": "d14322bd7e0e09f3",
     "Modules/Progression/ProfessionTracks.lua:ProfessionTracks:restore": "53e4b551071f6bc0",
     "Modules/Progression/ProfessionTracks.lua:ProfessionTracks:save": "713e36dc8c9cdae5",
-    "Shared/Save/SaveGame.lua:SaveGame.capture": "3f2593d9780766d8",
+    "Shared/Save/SaveGame.lua:SaveGame.capture": "a4ddba16fcd47180",
     "Shared/Save/SaveGame.lua:SaveGame.check": "468e22209bc08252",
     "Shared/Save/SaveGame.lua:SaveGame.describe": "b0fe1fb960f0c1a1",
     "Shared/Save/SaveGame.lua:SaveGame.describeFields": "716d8f9d574e0cfa",
@@ -95,7 +97,7 @@
     "Shared/Save/SaveGame.lua:SaveGame.pollAsync": "7da87f493691f6fb",
     "Shared/Save/SaveGame.lua:SaveGame.read": "d12bc4d7296cb3c4",
     "Shared/Save/SaveGame.lua:SaveGame.remove": "0d9604f5ecdb0d29",
-    "Shared/Save/SaveGame.lua:SaveGame.restoreManagers": "721c0060b229f434",
+    "Shared/Save/SaveGame.lua:SaveGame.restoreManagers": "e8f0cee3cd333e55",
     "Shared/Save/SaveGame.lua:SaveGame.save": "7725b6630aa616fc",
     "Shared/Save/SaveGame.lua:SaveGame.saveAsync": "24f34da386b8d350",
     "Shared/Save/SaveGame.lua:SaveGame.stopWorker": "78f081d76c22664d",

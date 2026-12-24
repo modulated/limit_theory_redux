@@ -351,6 +351,14 @@ Config.game = {
         gaunt    = { from = 3, range = Units.km(9), bite = 90, fold = { every = 9, reach = Units.km(400) } },
     },
 
+    -- Drones left in another system (Modules/NPC/LostDrones.lua): a module's
+    -- when they are further than `reach` from the ship as it jumps. One turns
+    -- after `turns` seconds, or `nearRift` within `rift` of a rift. It wakes
+    -- `wakes` seconds after the ship arrives, and opens fire from `strike`.
+    -- One that still waits comes aboard within `pickUp` of the ship.
+    lostDrones = { reach = Units.km(80), turns = 2700, nearRift = 600, rift = Units.km(1500), wakes = 12,
+                   strike = Units.km(60), pickUp = Units.km(12) },
+
     -- People nobody will have (Modules/NPC/Outcasts.lua), from hostility
     -- level `from`. A band stays `stay` seconds, or until there has been
     -- nothing for it here for `idle`; `reach` is how far off it looks.
@@ -1521,7 +1529,7 @@ Config.game = {
             pirate = 640, pirateMerchant = 430, pirateMiner = 430, pirateScout = 300,
             pirateRaider = 1150, pirateDestroyer = 1700, pirateCruiser = 2700,
             pirateBattleship = 8500, pirateDreadnought = 17000,
-            motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
+            motes = 300, husk = 2600, lostDrone = 600, caller = 3400, follower = 5200, gaunt = 6000,
             remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
             ironGun = 1800, ironGuard = 3200, drownedShip = 3000, drownedFlagship = 11000,
             drifter = 48000, unmaker = 120000, attendant = 150000,

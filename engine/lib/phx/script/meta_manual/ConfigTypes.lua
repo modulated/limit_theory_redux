@@ -1574,6 +1574,7 @@ function _ConfigCredits:formatted() end
 ---@field proctors ConfigGameProctors
 ---@field strayRaids ConfigGameStrayRaids
 ---@field riftEntities ConfigGameRiftEntities
+---@field lostDrones { reach: number, turns: number, nearRift: number, rift: number, wakes: number, strike: number, pickUp: number }
 ---@field riftHunters ConfigGameRiftHunters
 ---@field outcasts ConfigGameOutcasts
 ---@field drones ConfigGameDrones

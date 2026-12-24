@@ -81,10 +81,6 @@ In order: each step builds on the one before.
          activity detected." (`scanner_activity`, recorded, not played yet) and puts a bearing on
          the HUD, so the player has time to run, hide or set up. Use it for border-war invasion
          fleets too, once they come for the player.
-8. **Drones.** A ship's drone modules, one pull request per step:
-   - [ ] **Lost drones.** One left behind waits, marked on the map. Left too long, or near a
-         rift, it turns, and hunts the player's ships under its old name. It leaves Husk Chitin,
-         and sometimes a Familiar Core.
 
 ## 2. Performance
 
