@@ -124,6 +124,18 @@ check(safeCount >= 1, "there are rifts in secure systems")
 check(wildCount > safeCount, string.format("more of them where nobody rules (%d against %d)", wildCount, safeCount))
 check(wildMost > safeMost, string.format("and richer ones (%d against %d)", wildMost, safeMost))
 
+-- 1b. Every type is drawn in a look of its own, and its shader is there
+---@type table<string, boolean>
+local looks = {}
+for _, t in ipairs(ExplorationData.zones().rift.types) do
+    local look = assert(t.look, t.name .. " names no look")
+    check(not looks[look], t.name .. " has a look no other type has")
+    looks[look] = true
+    local shader = io.open(repoRoot .. "/res/shader/fragment/effect/rift_" .. look .. ".glsl")
+    check(shader ~= nil, "and it can be drawn: " .. look)
+    if shader then shader:close() end
+end
+
 local rift = riftsAt(5)[1]
 assert(rift)
 check(GravityWellSystem:depthAt(Position(rift.position.x, rift.position.y, rift.position.z)) == 0,

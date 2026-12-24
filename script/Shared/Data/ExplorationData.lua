@@ -87,6 +87,7 @@ local ExplorationData = {}
 ---@field capacity integer[]|nil { min, max }, in place of its kind's own
 ---@field bounty number a rift: credits for closing it, before what is left in it
 ---@field relics number a rift: the chance, 0..1, of each thing a closed one leaves behind
+---@field look string|nil a rift: how it is drawn (shader/fragment/effect/rift_<look>.glsl)
 
 ---@class (exact) GasZonesConfig
 ---@field perSystem integer[] { min, max }
@@ -388,6 +389,7 @@ function ExplorationData.zones()
                 capacity     = t:optIntList("capacity"),
                 bounty       = t:optNum("bounty") or 0,
                 relics       = t:optNum("relics") or 0,
+                look         = t:optRawStr("look"),
             }
         end
         return out

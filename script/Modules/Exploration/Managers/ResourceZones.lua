@@ -113,6 +113,7 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field torn boolean|nil a rift a jump tore open
 ---@field bounty number a rift: what is paid for closing it, before what is left in it
 ---@field relics number a rift: the chance of what closing one leaves behind
+---@field look string|nil a rift: how it is drawn
 
 ---@class (exact) ResourceZoneMapEntry
 ---@field entity Entity
@@ -1141,6 +1142,7 @@ function ResourceZones:place(game, z, id, pos, torn)
         torn = torn and true or nil,
         bounty = typeDef.bounty,
         relics = typeDef.relics,
+        look = typeDef.look,
         anchorEntity = nil,
         anchorBody = nil,
         visualEntity = nil,
