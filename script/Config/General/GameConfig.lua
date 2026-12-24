@@ -2290,7 +2290,6 @@ Config.game = {
     -- They fly as npc.roles.drone and npc.roles.hiredMercenary.
     forces = {
         maxPerBase        = 6,     -- ships/crew one station or outpost can be home to
-        maxPerOutpost     = 6,     -- legacy alias for maxPerBase
         guardRadius       = Units.km(55),   -- how far around its base a guard flies
         mend              = 0.01,  -- of its hull a warship out of the fight gets back each second near its base
         wageInterval      = 60,    -- seconds of game time between paydays

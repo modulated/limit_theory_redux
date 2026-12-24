@@ -63,7 +63,7 @@ check(PlayerForces:launchDrone(4, key) == nil, "an outpost launches no more dron
 
 print("Left behind")
 PlayerWallet:add(100000, "test")
-local merc = assert(PlayerForces:hireMercenary(2, "2:1", 0))
+local merc = assert(PlayerForces:hire(PlayerForces.Kind.Mercenary, 2, "2:1", 0))
 check(PlayerForces.homeSystem(merc) == 2, "a station's mercenary is at home in the station's system")
 check(not PlayerForces.isLeftBehind(drone) and not PlayerForces.isLeftBehind(merc), "at home, nobody is left behind")
 

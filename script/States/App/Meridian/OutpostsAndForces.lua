@@ -1068,11 +1068,6 @@ function Meridian:hireCrew(kind, homeKey)
     return unit
 end
 
---- Hire a mercenary at the currently docked station or outpost.
-function Meridian:hireMercenary()
-    return self:hireCrew(PlayerForces.Kind.Mercenary)
-end
-
 --- Reassign a unit to a different home station or player outpost.
 ---@param unit PlayerUnit
 ---@param targetSystemId integer

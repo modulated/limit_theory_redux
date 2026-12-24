@@ -112,12 +112,6 @@ function StockComponent:getUsedMass()
     return mass
 end
 
---- Backwards-compatible alias for `getFreeVolume()`.
----@return number
-function StockComponent:getFreeMass()
-    return self:getFreeVolume()
-end
-
 --- How many units of an item would still fit by volume (m^3).
 ---@param itemId integer
 ---@return number

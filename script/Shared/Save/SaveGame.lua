@@ -78,7 +78,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 46
+SaveGame.SCHEMA = 47
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
@@ -361,7 +361,7 @@ end
 ---@field resourceZones table<string, { discovered: boolean, remaining: number|nil, spentAt: number|nil, gen: integer|nil, fadesAt: number|nil }>
 ---@field asteroids table<string, MiningRockSaved>
 ---@field salvageBattles { seq: integer, list: SalvageBattle[] }
----@field unstableAnomalies UnstableAnomaliesSave|table<string, UnstableAnomalyPersisted>
+---@field unstableAnomalies UnstableAnomaliesSave
 ---@field professions table<string, number>
 ---@field systemSurvey SystemSurveySave
 ---@field shipInsurance ShipInsuranceSave

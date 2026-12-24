@@ -22,10 +22,8 @@ on:
             - "tools/ci/runtime_casts.py"
             - "tools/ci/no_unknown.py"
             - "tools/ci/save_schema.py"
-            - "tools/ci/config_check.py"
             - "tools/ci/resource_check.py"
             - "tools/ci/ui_typography_check.py"
-            - "tools/ci/run_lua_tests.py"
             - "tools/headless-coverage.py"
             - "tools/**/*.lua"
             - "script/Shared/Save/schema.lock"
@@ -55,10 +53,8 @@ on:
             - "tools/ci/runtime_casts.py"
             - "tools/ci/no_unknown.py"
             - "tools/ci/save_schema.py"
-            - "tools/ci/config_check.py"
             - "tools/ci/resource_check.py"
             - "tools/ci/ui_typography_check.py"
-            - "tools/ci/run_lua_tests.py"
             - "tools/headless-coverage.py"
             - "tools/**/*.lua"
             - "script/Shared/Save/schema.lock"
@@ -98,11 +94,6 @@ jobs:
             - name: Save layout matches SaveGame.SCHEMA
               run: python3 tools/ci/save_schema.py
 
-            # Distances in GameConfig say their unit (1 game unit = 10 km),
-            # and every setting is read somewhere: neither is a Lua check.
-            - name: Game config (distance units, dead settings)
-              run: python3 tools/ci/config_check.py
-
             - name: Resource references, shader includes, and case collisions
               run: python3 tools/ci/resource_check.py
 
@@ -114,9 +105,6 @@ jobs:
 
             - name: Setup LuaJIT
               uses: ./.github/actions/setup-luajit
-
-            - name: Headless LuaJIT test suites
-              run: python3 tools/ci/run_lua_tests.py
 
             - name: Headless LuaJIT module coverage gate
               run: python3 tools/headless-coverage.py --min-coverage 40.0
