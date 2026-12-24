@@ -3,6 +3,7 @@ local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 local OrbitSpinner = require("UI.OrbitSpinner")
 local PoiIcons = require("UI.PoiIcons")
 local ControlsHelp = require("Input.ControlsHelp")
+local Cache = require("Render.Cache")
 
 --- The loading screens: starting a new game, loading a save, jumping between
 --- systems.
@@ -80,7 +81,7 @@ end
 
 local TIPS = {
     "Ships too far off to identify show as signatures: louder ships are heard from further away.",
-    "A jump drive (a capital's C-class module) reaches systems with no gate between them. It burns Radioactive Isotopes.",
+    "A jump drive (a capital's C-class module) reaches systems with no gate between them. It burns a Void Ember each jump.",
     "Modules come in S, M, L and C classes: a hull takes its own class and smaller.",
     "Press {key:General.Overview|R} for the overview; right-click a row for what you can do with it.",
     "The factory's recipes list what your storage can make first.",
@@ -255,8 +256,13 @@ end
 -- A launch: the pilot card and the forming system
 ------------------------------------------------------------------------------
 
+--- Each planet's lit colour and its dark side's, { r, g, b, dr, dg, db }
 local PLANET_COLORS = {
-    { 0.79, 0.64, 0.48 }, { 0.50, 0.69, 0.78 }, { 0.66, 0.77, 0.54 }, { 0.60, 0.55, 0.81 }, { 0.82, 0.84, 0.86 },
+    { 0.50, 0.69, 0.78, 0.05, 0.11, 0.16 },
+    { 0.66, 0.77, 0.54, 0.09, 0.13, 0.05 },
+    { 0.60, 0.55, 0.81, 0.10, 0.08, 0.19 },
+    { 0.82, 0.84, 0.86, 0.11, 0.13, 0.16 },
+    { 0.79, 0.64, 0.48, 0.17, 0.11, 0.07 },
 }
 --- How flat the orbits are drawn (seen from above the plane, tilted)
 local ORBIT_SQUASH = 0.42
@@ -273,20 +279,20 @@ local function clamp01(x)
     return math.max(0, math.min(1, x))
 end
 
---- A crisp filled disc (DrawEx.Circle is a soft glow).
+--- A soft shape (res/tex2d/ui/loading/, tools/art/loading_shapes.py) centred
+--- on (x, y) and reaching `rx` by `ry` pixels from it, blended over what is
+--- behind (Imm.Icon would add to it). DrawEx.Circle is no glow: it is a hard
+--- disc, drawn at twice its colour.
+---@param name "glow"|"disc"|"ring"|"planet-lit"|"star-corona"|"star-core"
 ---@param x number
 ---@param y number
----@param r number
+---@param rx number
 ---@param c Color
-local function disc(x, y, r, c)
-    local n = 20
-    local px, py = x + r, y
-    for i = 1, n do
-        local a = i / n * math.pi * 2
-        local nx, ny = x + math.cos(a) * r, y + math.sin(a) * r
-        DrawEx.SimpleTri(x, y, px, py, nx, ny, c)
-        px, py = nx, ny
-    end
+---@param ry number|nil default: rx
+local function soft(name, x, y, rx, c, ry)
+    ry = ry or rx
+    Imm.Image(Cache.Texture("ui/loading/" .. name, true), Samplers.LinearMipClamp, x - rx, y - ry, 2 * rx, 2 * ry,
+        0, 0, 1, 1, c)
 end
 
 --- Part of an orbit, from the top, `share` of the way round.
@@ -330,7 +336,7 @@ end
 ---@param alpha number
 local function drawForming(c, p, t, alpha)
     local w, h = Window:width(), Window:height()
-    local cx, cy = w * 0.70, h * 0.52
+    local cx, cy = w * 0.72, h * 0.52
     local n = #c.steps
     local at = p * n
 
@@ -339,16 +345,8 @@ local function drawForming(c, p, t, alpha)
     if lit > 0 then
         local pulse = 1 + 0.07 * math.sin(t * 1.6) + 0.015 * math.sin(t * 7.3)
         local r = h * 0.085 * lit * pulse
-        -- A corona of faint discs that add up toward the middle, so it falls
-        -- off smoothly into space, then the photosphere and a white-hot core
-        local layers = 28
-        for i = layers, 1, -1 do
-            local k = i / layers
-            DrawEx.Circle(cx, cy, r * (0.3 + 1.2 * k ^ 1.7), Color(1.0, 0.62 + 0.25 * (1 - k), 0.36 + 0.3 * (1 - k),
-                0.032 * lit * alpha))
-        end
-        DrawEx.Circle(cx, cy, r * 0.42, Color(1.0, 0.86, 0.62, 0.55 * lit * alpha))
-        DrawEx.Circle(cx, cy, r * 0.26, Color(1.0, 0.97, 0.90, 0.9 * lit * alpha))
+        soft("star-corona", cx, cy, r, Color(1.0, 0.62, 0.35, lit * alpha))
+        soft("star-core", cx, cy, r, Color(1.0, 0.96, 0.87, lit * alpha))
     end
 
     -- An orbit and its planet for each later step
@@ -365,8 +363,8 @@ local function drawForming(c, p, t, alpha)
                 local col = PLANET_COLORS[(i - 1) % #PLANET_COLORS + 1]
                 local pr = h * (0.011 + 0.006 * ((i * 7) % 3))
                 local px, py = cx + math.cos(a) * r, cy + math.sin(a) * r * ORBIT_SQUASH
-                disc(px, py, pr, Color(col[1] * 0.35, col[2] * 0.35, col[3] * 0.35, alpha))
-                disc(px - pr * 0.2, py - pr * 0.2, pr * 0.78, Color(col[1], col[2], col[3], alpha))
+                soft("disc", px, py, pr, Color(col[4], col[5], col[6], alpha))
+                soft("planet-lit", px, py, pr, Color(col[1], col[2], col[3], alpha))
             end
         end
     end
@@ -381,13 +379,74 @@ local function drawForming(c, p, t, alpha)
         local sx, sy = tx + (w * 0.98 - tx) * (1 - k), ty + (h * 0.12 - ty) * (1 - k)
         local a2 = math.min(1, into * 3) * alpha
         local size = h * 0.045
-        DrawEx.Circle(sx, sy, size * 1.6, Color(TEAL[1], TEAL[2], TEAL[3], 0.45 * a2))
+        soft("glow", sx, sy, size * 1.6, Color(TEAL[1], TEAL[2], TEAL[3], 0.45 * a2))
         PoiIcons.draw("ship-small", sx, sy, size * 0.5, { 0.59, 0.94, 0.91 }, a2)
         if c.finished then
             local closing = easeOut(clamp01(since(c.finished) / 0.5))
             bracket(sx, sy, h * (0.05 - 0.018 * closing), Color(TEAL[1], TEAL[2], TEAL[3], 0.85 * closing * alpha))
         end
     end
+end
+
+--- Text on a baseline, its pen starting at x.
+---@param font string
+---@param size integer
+---@param text string
+---@param x number
+---@param baseline number
+---@param c Color
+local function textAt(font, size, text, x, baseline, c)
+    Cache.Font(font, size):draw(text, x, baseline, c)
+end
+
+--- How far a text moves the pen (getSize is only its ink, without the space
+--- round it).
+---@param font string
+---@param size integer
+---@param text string
+---@return number
+local function advance(font, size, text)
+    local f = Cache.Font(font, size)
+    return f:getSize("H" .. text .. "H").z - f:getSize("HH").z
+end
+
+--- `textAt` with `gap` pixels more between the letters.
+---@param font string
+---@param size integer
+---@param text string
+---@param x number
+---@param baseline number
+---@param gap number
+---@param c Color
+local function textSpaced(font, size, text, x, baseline, gap, c)
+    for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        textAt(font, size, ch, x, baseline, c)
+        x = x + advance(font, size, ch) + gap
+    end
+end
+
+--- The facts laid out in rows no wider than `room`, `gap` pixels each side of
+--- the dot between two.
+---@param facts string[]
+---@param size integer
+---@param gap number
+---@param room number
+---@return { text: string, x: number }[][]
+local function factRows(facts, size, gap, room)
+    ---@type { text: string, x: number }[][]
+    local rows = {}
+    local x = 0
+    for _, fact in ipairs(facts) do
+        local w = advance(FONT, size, fact)
+        local row = rows[#rows]
+        if not row or x + w > room then
+            row, x = {}, 0
+            rows[#rows + 1] = row
+        end
+        row[#row + 1] = { text = fact, x = x }
+        x = x + w + 2 * gap
+    end
+    return rows
 end
 
 --- The pilot card: the kicker, the pilot's name, the facts, the steps (done,
@@ -398,59 +457,87 @@ end
 ---@param alpha number
 local function drawCard(c, p, share, alpha)
     local w, h = Window:width(), Window:height()
-    local sc = h / 1080
-    local x = math.max(w * 0.08, 64 * sc)
-    local cw = math.min(w * 0.40, 760 * sc)
+    -- Design pixels: the card is drawn for a 1920 by 1080 screen
+    local sc = math.min(w / 1920, h / 1080)
+    ---@param px number
+    ---@return integer
+    local function sized(px) return scaledPx(px, sc) end
+    -- The baseline that centres a line of `size` text on `mid`
+    ---@param mid number
+    ---@param size number
+    ---@return number
+    local function centred(mid, size) return math.floor(mid + 0.342 * size + 0.5) end
+
+    local x = math.floor(w * 0.08 + 0.5)
+    local cw = 768 * sc
     local n = #c.steps
-    local cardH = 330 * sc
+    local dim = Color(DIM.r, DIM.g, DIM.b, alpha)
+    local factSize, factH, factGap = sized(27), 42 * sc, 23 * sc
+    local rows = factRows(c.facts or {}, factSize, factGap, cw)
+    local rowH = 53 * sc
+    local cardH = 157 * sc + #rows * factH + 50 * sc + n * rowH + 86 * sc
     local y = h * 0.5 - cardH / 2
 
     if c.kicker then
-        DrawEx.TextAlpha(FONT_LABEL, c.kicker:upper(), scaledPx(14, sc), x, y, cw, 20 * sc,
-            TEAL[1], TEAL[2], TEAL[3], alpha, 0, 0.5)
+        local size = sized(25)
+        textSpaced(FONT_LABEL, size, c.kicker:upper(), x, centred(y + 19 * sc, size), 0.16 * size,
+            Color(TEAL[1], TEAL[2], TEAL[3], alpha))
     end
-    DrawEx.TextWrapped(FONT_LIGHT, c.title, scaledPx(56, sc), x, y + 22 * sc, cw, 70 * sc,
-        0.89, 0.91, 0.93, alpha, 0, 0.5, 1)
-    if c.facts and #c.facts > 0 then
-        DrawEx.TextWrapped(FONT, table.concat(c.facts, "   ·   "), scaledPx(16, sc), x, y + 94 * sc, cw,
-            36 * sc, DIM.r, DIM.g, DIM.b, alpha, 0, 0, 2)
+    -- The name, smaller where it is too long for the card
+    local nameSize = sized(88)
+    local nameW = advance(FONT_LIGHT, nameSize, c.title)
+    if nameW > cw then nameSize = math.max(sized(40), math.floor(nameSize * cw / nameW)) end
+    local name = DrawEx.WrapText(FONT_LIGHT, c.title, nameSize, cw, 1)[1] or ""
+    textAt(FONT_LIGHT, nameSize, name, x, centred(y + 97 * sc, nameSize), Color(0.89, 0.91, 0.93, alpha))
+
+    local fy = y + 157 * sc
+    for i, row in ipairs(rows) do
+        local mid = fy + (i - 0.5) * factH
+        for j, fact in ipairs(row) do
+            textAt(FONT, factSize, fact.text, x + fact.x, centred(mid, factSize), dim)
+            if j > 1 then
+                soft("disc", x + fact.x - factGap, mid, math.max(1, 2 * sc), Color(1, 1, 1, 0.25 * alpha))
+            end
+        end
     end
 
     local cur = c.finished and n + 1 or math.min(n, math.floor(p * n) + 1)
-    local rowH = 32 * sc
-    local sy = y + 136 * sc
+    local sy = fy + #rows * factH + 50 * sc
+    local stepSize = sized(28)
     for i, step in ipairs(c.steps) do
-        local ry = sy + (i - 1) * rowH + rowH / 2
-        local dx = x + 5 * sc
-        ---@type number, number, number, number
-        local tr, tg, tb, ta
+        local mid = math.floor(sy + (i - 0.5) * rowH + 0.5)
+        local dx, dr = x + 7 * sc, 7 * sc
+        ---@type Color
+        local ink
         if i < cur then
-            disc(dx, ry, 4 * sc, Color(0.50, 0.54, 0.58, alpha))
-            tr, tg, tb, ta = 0.50, 0.54, 0.58, alpha
+            ink = Color(0.50, 0.54, 0.58, alpha)
+            soft("disc", dx, mid, dr, ink)
         elseif i == cur then
-            DrawEx.Circle(dx, ry, 12 * sc, Color(TEAL[1], TEAL[2], TEAL[3], 0.5 * alpha))
-            disc(dx, ry, 4.5 * sc, Color(TEAL[1], TEAL[2], TEAL[3], alpha))
-            tr, tg, tb, ta = 0.89, 0.91, 0.93, alpha
+            soft("glow", dx, mid, dr * 3, Color(TEAL[1], TEAL[2], TEAL[3], 0.8 * alpha))
+            soft("disc", dx, mid, dr, Color(TEAL[1], TEAL[2], TEAL[3], alpha))
+            ink = Color(0.89, 0.91, 0.93, alpha)
         else
-            disc(dx, ry, 3.5 * sc, Color(1, 1, 1, 0.18 * alpha))
-            tr, tg, tb, ta = 1, 1, 1, 0.24 * alpha
+            ink = Color(1, 1, 1, 0.24 * alpha)
+            soft("ring", dx, mid, dr, ink)
         end
-        DrawEx.TextAlpha(FONT, step, scaledPx(17, sc), x + 22 * sc, ry - rowH / 2, cw - 22 * sc, rowH,
-            tr, tg, tb, ta, 0, 0.5)
+        textAt(FONT, stepSize, step, x + 35 * sc, centred(mid, stepSize), ink)
     end
 
-    local by = sy + n * rowH + 22 * sc
-    local barW = math.min(360 * sc, cw)
+    local by = math.floor(sy + n * rowH + 35 * sc + 0.5)
+    local barW = 576 * sc
     DrawEx.SimpleRect(x, by, barW, 2, Color(1, 1, 1, 0.10 * alpha))
     DrawEx.SimpleRect(x, by, barW * share, 2, Color(TEAL[1], TEAL[2], TEAL[3], 0.95 * alpha))
     local label = c.finished and "READY" or string.format("%d%%", math.floor(share * 100 + 0.5))
-    DrawEx.TextAlpha(FONT_LABEL, label, scaledPx(12, sc), x, by + 10 * sc, barW, 16 * sc,
-        DIM.r, DIM.g, DIM.b, alpha, 0, 0.5)
+    local labelSize = sized(22)
+    textSpaced(FONT, labelSize, label, x, centred(by + 34 * sc, labelSize), 0.14 * labelSize, dim)
 
     -- The tip, at the foot under the card
-    local tipSize = math.max(13, scaledPx(15, sc))
-    DrawEx.TextWrapped(FONT, c.tip or "", tipSize, x, h - 64 * sc - 2 * tipSize, cw, 2 * tipSize,
-        DIM.r, DIM.g, DIM.b, alpha, 0, 0.5, 2)
+    local tipSize = sized(27)
+    local tip = DrawEx.WrapText(FONT, c.tip or "", tipSize, cw, 2)
+    local lineH = 38 * sc
+    for i, line in ipairs(tip) do
+        textAt(FONT, tipSize, line, x, centred(h - 105 * sc - (#tip - i) * lineH, tipSize), dim)
+    end
 end
 
 --- Draw it, over everything.
@@ -473,6 +560,10 @@ function LoadingScreen.draw()
 
     -- The dark, and the stars
     DrawEx.SimpleRect(0, 0, w, h, Color(0.01, 0.015, 0.03, alpha))
+    if c.kind == "new" or c.kind == "load" then
+        -- A launch: a faint blue light behind the system forming
+        soft("glow", w * 0.70, h * 0.45, w * 1.2, Color(0.043, 0.082, 0.141, alpha), h)
+    end
     local reach = math.sqrt(cx * cx + cy * cy)
     local warp = c.kind == "jump"
     for _, star in ipairs(starfield()) do
