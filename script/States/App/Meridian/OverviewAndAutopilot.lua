@@ -508,7 +508,7 @@ end
 
 --- The ship is at the slot: spend the kit, record the outpost and build it.
 ---@param kind string
----@param anchor { id: string, position: NpcPoint, free?: boolean }
+---@param anchor OutpostAnchor
 ---@return Entity|nil station
 function Meridian:finishDeploy(kind, anchor)
     local source = self:kitSource(kind)
@@ -526,7 +526,7 @@ function Meridian:finishDeploy(kind, anchor)
     end
     if source.stock:remove(def.id, 1) < 1 then return end
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
-    local record = PlayerStations:deploy(kind, self.currentSystemId or 1, anchor --[[@as OutpostAnchor]], system and system.name)
+    local record = PlayerStations:deploy(kind, self.currentSystemId or 1, anchor, system and system.name)
     if not record then
         source.stock:add(def.id, 1)
         return
