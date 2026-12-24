@@ -41,6 +41,7 @@ local function makeMinimalState(iter, zeroText)
         gateRaids = { dark = {} },
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
+        riftHunters = { met = {} },
         wanted = {},
         priceHistory = {},
         blueprints = {},

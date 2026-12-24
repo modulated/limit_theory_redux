@@ -809,6 +809,8 @@ end
 ---@param record NpcRecord
 ---@return string[]
 function SignalTracker:readShip(game, record)
+    local nobody = require("Modules.NPC.RiftHunters").expose(game, record)
+    if nobody then return nobody end
     ---@type string[]
     local lines = {}
     if record.faction then lines[#lines + 1] = "faction: " .. Copy.factionLabel(record.faction) end

@@ -558,3 +558,38 @@ accel = 0.16
 turnRate = 0.8
 detectRange = 60
 sensor = 1
+
+# (they hunt, and pretend: Modules/NPC/RiftHunters.lua)
+[npc.roles.caller]
+faction = "rift"
+label = "Caller"
+gunship = true
+archetype = "medium"
+scale = 0.03
+sizeClass = "medium"
+maxHealth = 2100
+maxShield = 0
+shieldRegen = 0
+armor = 10
+maxSpeed = 0.62
+accel = 0.2
+turnRate = 1
+detectRange = 60
+sensor = 1
+
+[npc.roles.follower]
+faction = "shape"
+label = "Follower"
+gunship = true
+archetype = "large"
+scale = 0.03
+sizeClass = "large"
+maxHealth = 2600
+maxShield = 0
+shieldRegen = 0
+armor = 14
+maxSpeed = 1.4
+accel = 0.7
+turnRate = 1.2
+detectRange = 60
+sensor = 1
