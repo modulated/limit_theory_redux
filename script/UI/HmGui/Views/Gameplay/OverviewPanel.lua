@@ -186,21 +186,26 @@ end
 -- The context menu
 ------------------------------------------------------------------------------
 
---- What can be done to an entry, in menu order: { label, enabled, run }.
+--- What can be done to an entry, in menu order. Each key is the one that does
+--- the like in flight, and works while the menu is open: F goes to it for what
+--- it is for (docks at a station, jumps at a gate, harvests a resource, opens a
+--- cache), or else approaches it, and N only approaches. Attacking and deploying have no key: too much to do by a slip.
 ---@param entry OverviewEntry
 ---@return ContextMenuAction[]
 local function actionsFor(entry)
     local game = Meridian
     ---@type ContextMenuAction[]
     local items = {}
-    -- (the scan's own key: the same scan without the menu)
-    local scanKey = ControlsHelp.keyOf(GeneralActions.SensorScan)
+    local GO, APPROACH, TARGET = GeneralActions.Interact, GeneralActions.AutoPilotToggle, GeneralActions.TargetNearest
+    -- Whether something listed has F
+    local goes = false
     ---@param label string
     ---@param run fun()
     ---@param enabled? boolean
-    ---@param key? string
-    local function add(label, run, enabled, key)
-        items[#items + 1] = { label = label, enabled = enabled ~= false, run = run, key = key }
+    ---@param binding? ActionBinding
+    local function add(label, run, enabled, binding)
+        goes = goes or binding == GO
+        items[#items + 1] = { label = label, enabled = enabled ~= false, run = run, binding = binding }
     end
 
     -- Ships: lock, attack, orbit at optimal, release (not the player's own drones and hires)
@@ -209,21 +214,19 @@ local function actionsFor(entry)
             if not game.attacking and not entry.hostile then
                 add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
             end
-            add("Clear target", function() game:releaseTarget(entry.entity) end)
+            add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)
         else
-            add("Target", function() game:lockTarget(entry.entity, entry.name, entry.faction) end)
+            add("Target", function() game:lockTarget(entry.entity, entry.name, entry.faction) end, true, TARGET)
             if not entry.hostile then
                 add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
             end
         end
-        -- (the O key does the same for the locked target)
-        local orbitKey = ControlsHelp.keyOf(GeneralActions.OrbitTarget)
         if game:isOrbitingEntity(entry.entity) then
-            add("Stop orbiting", function() game:orbitAtOptimal(entry.entity) end, true, orbitKey)
+            add("Stop orbiting", function() game:orbitAtOptimal(entry.entity) end, true, GeneralActions.OrbitTarget)
         else
             add(string.format("Orbit at optimal (%s)",
                 UniverseScaleConfig:formatDistance(game:orbitRangeFor(entry.entity))),
-                function() game:orbitAtOptimal(entry.entity) end, true, orbitKey)
+                function() game:orbitAtOptimal(entry.entity) end, true, GeneralActions.OrbitTarget)
         end
     end
 
@@ -232,55 +235,41 @@ local function actionsFor(entry)
     if dock and not dock.outpost and not game.docked and dock.faction ~= "player"
         and dock.faction ~= require("Modules.NPC.Polities").PLAYER then
         if game:isTarget(entry.entity) then
-            add("Clear target", function() game:releaseTarget(entry.entity) end)
+            add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)
         else
             add("Attack", function() game:attackTarget(entry.entity, entry.name, dock.faction) end)
         end
     end
 
+    -- A resource the ship has the tool for: harvested, flying there first
+    local plan = game:harvestPlanFor(entry)
+    if plan then
+        if plan.running then
+            add(plan.stop, plan.halt, true, GO)
+        else
+            add(plan.inReach() and plan.here or plan.go, function()
+                game:harvest(entry.entity, entry.name, plan)
+            end, true, GO)
+        end
+    end
+
     -- Rocks, moons and planets: the mining laser's or a lance's target (a
     -- field is a place, not a rock; a moon or a planet is cut at its surface)
-    local planetLance = game:miningMount(nil, "planet") ~= nil
     if (entry.category == "asteroid" and not entry.asteroidField) or entry.kind == "Moon"
-        or (entry.kind == "Planet" and planetLance) then
-        -- A planet takes a Planetary Lance, a moon either lance, a rock a
-        -- mining laser
-        local tool = entry.kind == "Planet" and planetLance
-            or entry.kind == "Moon" and (planetLance or game:miningMount(nil, "moon") ~= nil)
-            or entry.kind ~= "Planet" and entry.kind ~= "Moon" and game:miningMount(nil, "mining") ~= nil
-        if tool then
-            if game:isMining() then
-                add("Stop mining", function() game:stopMining("Mining stopped.") end)
-            else
-                add("Mine", function()
-                    game:targetRock(entry.entity, entry.name)
-                    game:toggleMining()
-                end, game:rockInfoFor(entry.entity) ~= nil)
-            end
-        end
+        or (entry.kind == "Planet" and game:miningMount(nil, "planet") ~= nil) then
         if game:isTarget(entry.entity) then
-            add("Clear target", function() game:releaseTarget(entry.entity) end)
+            add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)
         else
-            add("Target for mining", function() game:targetRock(entry.entity, entry.name) end)
+            add("Target for mining", function() game:targetRock(entry.entity, entry.name) end, true, TARGET)
         end
     end
 
     -- Salvage hulks: the Tractor Beam Mk I's target
     if entry.salvageHulk then
-        if game:salvageMount() then
-            if game:isSalvaging() then
-                add("Stop salvaging", function() game:stopSalvage("Salvaging stopped.") end)
-            else
-                add("Salvage", function()
-                    game:targetSalvage(entry.entity, entry.name)
-                    game:toggleSalvage()
-                end)
-            end
-        end
         if game:isTarget(entry.entity) then
-            add("Clear target", function() game:releaseTarget(entry.entity) end)
+            add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)
         else
-            add("Target for salvaging", function() game:targetSalvage(entry.entity, entry.name) end)
+            add("Target for salvaging", function() game:targetSalvage(entry.entity, entry.name) end, true, TARGET)
         end
     end
 
@@ -288,47 +277,26 @@ local function actionsFor(entry)
     -- drawn in by the tractor once the ship is near
     if entry.salvageCache then
         local reach = require("Shared.Data.ExplorationData").salvage().cacheScanRange
-        add("Open (fly in close)", function() game:approach(entry.entity, entry.name, reach * 0.5) end)
+        add("Open (fly in close)", function() game:approach(entry.entity, entry.name, reach * 0.5) end, true, GO)
     elseif entry.lootCanister then
         add("Collect (fly in close)", function()
             game:approach(entry.entity, entry.name, Config.game.loot.tractorRange * 0.5)
-        end)
+        end, true, GO)
     end
 
-    -- A gas cloud is scooped, a radiation zone collected, from inside it
+    -- A gas cloud is scooped, a radiation zone collected, a rift raked, from
+    -- inside it (above); without the tool it can still be entered
     local zone = entry.resourceZone
     if zone then
-        local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
-        local info = ResourceZones.KINDS[zone.kind]
-        local here = game:shipPosition()
-        local rift = zone.kind == "rift"
-        local at = rift and (require("Modules.Exploration.Managers.Rifts").at(here))
-            or zone.kind == "gas" and (ResourceZones:activeGasZone(here))
-            or zone.kind == "radiation" and (ResourceZones:activeRadiationZone(here)) or nil
-        local inside = at == zone
-        local job = game:activeHarvestJob()
-        local running = job ~= nil and job.zone == zone
-        local function toggle()
-            if rift then
-                game:toggleHarrow(nil, job and job.reverse)
-            elseif zone.kind == "gas" then
-                game:toggleScoop()
-            else
-                game:toggleCollector()
-            end
+        local inside = game:insideZone(zone)
+        if zone.kind == "rift" and inside and plan and not plan.running then
+            add("Close the rift", function() game:toggleHarrow(nil, true) end)
         end
-        if game:toolMountOfKind(info.tool) then
-            if running then
-                add("Stop " .. info.toolName, toggle)
-            elseif inside then
-                add("Start " .. info.toolName, toggle)
-                if rift then add("Close the rift", function() game:toggleHarrow(nil, true) end) end
-            end
-        end
-        if not inside then
+        if not plan and not inside then
+            local info = require("Modules.Exploration.Managers.ResourceZones").KINDS[zone.kind]
             add(info.enter, function()
                 game:approach(entry.entity, entry.name, zone.radius * 0.5)
-            end)
+            end, true, GO)
         end
     end
 
@@ -341,17 +309,17 @@ local function actionsFor(entry)
             add("Scan", function()
                 SignalTracker:select(game, key)
                 if not SignalTracker.scanning then SignalTracker:toggleScan(game) end
-            end, true, scanKey)
-            add("Select signal", function() SignalTracker:select(game, key) end)
-            add("Approach estimate", function() SignalTracker:approach(game, key) end)
+            end, true, GeneralActions.SensorScan)
+            add("Select signal", function() SignalTracker:select(game, key) end, true, TARGET)
+            add("Approach estimate", function() SignalTracker:approach(game, key) end, true, GO)
         elseif estimate then
             local name = entry.name
             local arrival = entry.uncertainty and entry.uncertainty * Config.game.sensors.approach.arrival or nil
             add(entry.lead and "Approach last known place" or "Approach estimate", function()
                 game:approachPoint(estimate, name, arrival)
-            end)
+            end, true, GO)
         end
-        add("Show on map", function() game:showOnMap(entry.entity, entry.name) end)
+        add("Show on map", function() game:showOnMap(entry.entity, entry.name) end, true, GeneralActions.CycleMapMode)
         return items
     end
 
@@ -373,13 +341,13 @@ local function actionsFor(entry)
             if SignalTracker:selectEntity(game, entry.entity) and not SignalTracker.scanning then
                 SignalTracker:toggleScan(game)
             end
-        end, true, scanKey)
+        end, true, GeneralActions.SensorScan)
     end
 
     if same(game.lookingAt, entry.entity) then
-        add("Stop looking", function() game:lookAtShip(true) end)
+        add("Stop looking", function() game:lookAtShip(true) end, true, GeneralActions.MessageLog)
     else
-        add("Look at", function() game:lookAt(entry.entity, entry.name) end)
+        add("Look at", function() game:lookAt(entry.entity, entry.name) end, true, GeneralActions.MessageLog)
     end
 
     if same(autopilotTarget(), entry.entity) then
@@ -387,26 +355,28 @@ local function actionsFor(entry)
             local AutoPilotSystem = require("Modules.Constructs.Systems.AutoPilotSystem")
             AutoPilotSystem:disengage(game.playerShip)
             game.arrivalAction = nil
-        end)
+        end, true, APPROACH)
     else
-        add("Approach", function() game:approach(entry.entity, entry.name, entry.arrivalRange) end)
+        local more = goes or entry.dock ~= nil or entry.gate ~= nil or entry.anomaly ~= nil
+        add("Approach", function() game:approach(entry.entity, entry.name, entry.arrivalRange) end, true,
+            more and APPROACH or GO)
     end
 
     if entry.dock then
         local inRange = game:dockInRange()
         local here = inRange and same(inRange.entity, entry.entity)
-        add(here and "Dock" or "Approach and dock", function() game:dockAt(entry.dock) end)
+        add(here and "Dock" or "Approach and dock", function() game:dockAt(entry.dock) end, true, GO)
     elseif entry.gate then
         local near = game:gateInRange()
         local here = near and same(near.entity, entry.entity)
-        add(here and "Jump" or "Approach and jump", function() game:jumpVia(entry.gate) end)
+        add(here and "Jump" or "Approach and jump", function() game:jumpVia(entry.gate) end, true, GO)
     elseif entry.anomaly then
         local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
         local near = UnstableAnomalies:inRange(game:shipPosition())
         if near and near == entry.anomaly then
-            add("Enter anomaly", function() UnstableAnomalies:enter(game, entry.anomaly) end)
+            add("Enter anomaly", function() UnstableAnomalies:enter(game, entry.anomaly) end, true, GO)
         else
-            add("Approach anomaly", function() game:approach(entry.entity, entry.name) end)
+            add("Approach anomaly", function() game:approach(entry.entity, entry.name) end, true, GO)
         end
     end
 
@@ -420,7 +390,7 @@ local function actionsFor(entry)
         end
     end
 
-    add("Show on map", function() game:showOnMap(entry.entity, entry.name) end)
+    add("Show on map", function() game:showOnMap(entry.entity, entry.name) end, true, GeneralActions.CycleMapMode)
     return items
 end
 

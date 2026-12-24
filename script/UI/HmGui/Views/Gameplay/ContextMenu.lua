@@ -11,13 +11,14 @@ local UIMouse = require("Input.UIMouse")
 local Motion = require("UI.HmGui.Components.Motion")
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
+local ControlsHelp = require("Input.ControlsHelp")
 local C = E.color
 
 ---@class (exact) ContextMenuAction
 ---@field label string
 ---@field enabled boolean|nil (default true)
 ---@field run fun(qty: integer)
----@field key string|nil the key that does it too: a key cap at the row's right
+---@field binding ActionBinding|nil does it while the menu is open, on its key: a key cap at the row's right
 
 ---@class (exact) ContextMenuOptions
 ---@field x number|nil screen pixels (default: the cursor)
@@ -31,6 +32,7 @@ local C = E.color
 ---@field open fun(title: string, actions: (fun(): ContextMenuAction[])|ContextMenuAction[], opts?: ContextMenuOptions|nil)
 ---@field close fun(): boolean
 ---@field isOpen fun(): boolean
+---@field readKeys fun(): ActionBinding|nil
 ---@field render fun()
 local ContextMenu = {}
 
@@ -133,6 +135,55 @@ local function quantityRow(m, menuW)
     Gui:endContainer()
 end
 
+--- What an open menu lists now, "Show info" first when it has it.
+---@param m ContextMenuState
+---@return ContextMenuAction[]
+local function actionsOf(m)
+    local build = m.build
+    ---@type ContextMenuAction[]
+    local actions
+    if type(build) == "function" then
+        actions = build()
+    else
+        actions = build
+    end
+    if not m.info then return actions end
+    local withInfo = { require("UI.HmGui.Views.Gameplay.ShowInfo").action(m.info) }
+    for _, a in ipairs(actions) do withInfo[#withInfo + 1] = a end
+    return withInfo
+end
+
+--- Whether a binding's own key (the one on the key cap) went down this frame.
+--- Read raw: some bindings are updated later in the frame.
+---@param binding ActionBinding
+---@return boolean
+local function keyPressed(binding)
+    local keyboard = binding.deviceBindings.keyboard
+    local control = keyboard and keyboard[1]
+    local key = type(control) == "table" and control.key or nil
+    return key ~= nil and Input:isPressed(key)
+end
+
+--- The open menu's keys, once a frame before the game reads its own
+--- (Meridian:onInput): a listed action's key does it and closes the menu.
+--- That key is the menu's for the frame, so it doesn't also do what it does
+--- in flight. Returns the binding it took.
+---@return ActionBinding|nil
+function ContextMenu.readKeys()
+    local m = menu
+    if not m or (m.alive and not m.alive()) then return nil end
+    for _, action in ipairs(actionsOf(m)) do
+        local binding = action.binding
+        if binding and action.enabled ~= false and keyPressed(binding) then
+            binding:consume()
+            ContextMenu.close()
+            action.run(m.qty)
+            return binding
+        end
+    end
+    return nil
+end
+
 --- Draw the open menu, and run what is clicked in it.
 function ContextMenu.render()
     if not menu then
@@ -144,19 +195,7 @@ function ContextMenu.render()
         return
     end
     local m = menu
-    local build = m.build
-    ---@type ContextMenuAction[]
-    local actions
-    if type(build) == "function" then
-        actions = build()
-    else
-        actions = build
-    end
-    if m.info then
-        local withInfo = { require("UI.HmGui.Views.Gameplay.ShowInfo").action(m.info) }
-        for _, a in ipairs(actions) do withInfo[#withInfo + 1] = a end
-        actions = withInfo
-    end
+    local actions = actionsOf(m)
     local s = E.hudScale()
     local hasQty = m.max ~= nil and m.max > 1
     local menuW = WIDTH
@@ -204,7 +243,8 @@ function ContextMenu.render()
     local clicked = nil
     for _, action in ipairs(actions) do
         local enabled = action.enabled ~= false
-        local keyW = action.key and (keyFont:getSize(action.key).z + 22) or 0
+        local key = action.binding and ControlsHelp.keyOf(action.binding)
+        local keyW = key and (keyFont:getSize(key).z + 22) or 0
         local labelMaxW = math.max(20, menuW - 16 - keyW)
         Gui:beginStackContainer()
         Gui:setFixedSize(menuW, ROW_H)
@@ -215,10 +255,10 @@ function ContextMenu.render()
         Gui:text(E.truncate(action.label, actionFont, labelMaxW), actionFont,
             enabled and (hover and C.text or C.sub) or C.disabled)
         Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        if action.key then
+        if key then
             Gui:beginStackContainer()
             Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-            E.keycap(action.key)
+            E.keycap(key)
             Gui:endContainer()
         end
         Gui:endContainer()

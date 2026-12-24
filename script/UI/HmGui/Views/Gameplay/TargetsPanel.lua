@@ -1,5 +1,4 @@
 local UIMouse = require("Input.UIMouse")
-local ControlsHelp = require("Input.ControlsHelp")
 local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 local SystemOverview = require("Modules.Navigation.Systems.SystemOverview")
@@ -161,8 +160,8 @@ local function actionsFor(game, entry)
     local items = {}
     ---@param label string
     ---@param run fun()
-    ---@param key string|nil
-    local function add(label, run, key) items[#items + 1] = { label = label, run = run, key = key } end
+    ---@param binding ActionBinding|nil its key while the menu is open (as in OverviewPanel's)
+    local function add(label, run, binding) items[#items + 1] = { label = label, run = run, binding = binding } end
     local active = game:isActiveTarget(entry)
 
     if entry.kind == "ship" then
@@ -174,13 +173,12 @@ local function actionsFor(game, entry)
             add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
         end
         -- Orbit at optimal: what the V key does for the locked target
-        local orbitKey = ControlsHelp.keyOf(GeneralActions.OrbitTarget)
         if game:isOrbitingEntity(entry.entity) then
-            add("Stop orbiting", function() game:orbitAtOptimal(entry.entity) end, orbitKey)
+            add("Stop orbiting", function() game:orbitAtOptimal(entry.entity) end, GeneralActions.OrbitTarget)
         else
             add(string.format("Orbit at optimal (%s)",
                 UniverseScaleConfig:formatDistance(game:orbitRangeFor(entry.entity))),
-                function() game:orbitAtOptimal(entry.entity) end, orbitKey)
+                function() game:orbitAtOptimal(entry.entity) end, GeneralActions.OrbitTarget)
         end
     else
         if not active then add("Make mining target", function() game:activateTarget(entry) end) end
@@ -199,13 +197,13 @@ local function actionsFor(game, entry)
     end
 
     if SystemOverview.same(game.lookingAt, entry.entity) then
-        add("Stop looking", function() game:lookAtShip(true) end)
+        add("Stop looking", function() game:lookAtShip(true) end, GeneralActions.MessageLog)
     else
-        add("Look at", function() game:lookAt(entry.entity, entry.name) end)
+        add("Look at", function() game:lookAt(entry.entity, entry.name) end, GeneralActions.MessageLog)
     end
-    add("Approach", function() game:approach(entry.entity, entry.name) end)
-    add("Show on map", function() game:showOnMap(entry.entity, entry.name) end)
-    add("Clear target", function() game:releaseTarget(entry.entity) end)
+    add("Approach", function() game:approach(entry.entity, entry.name) end, GeneralActions.Interact)
+    add("Show on map", function() game:showOnMap(entry.entity, entry.name) end, GeneralActions.CycleMapMode)
+    add("Clear target", function() game:releaseTarget(entry.entity) end, GeneralActions.TargetNearest)
     return items
 end
 
