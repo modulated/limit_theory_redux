@@ -4,7 +4,7 @@ local TextEntry = require("UI.HmGui.Components.TextEntry")
 local MenuDropdown = require("UI.HmGui.Components.MainMenu.MenuWidgets.Dropdown")
 local MenuOverlay = require("UI.HmGui.Components.MainMenu.MenuWidgets.Overlay")
 local C = MenuStyle.color
-local value, widget, isEnabled, checkHover = Common.value, Common.widget, Common.isEnabled, Common.hover
+local widget, isEnabled, checkHover = Common.widget, Common.isEnabled, Common.hover
 
 ---@alias MenuNavItem { title: string, callback: fun(), enabled: (fun(): boolean)|nil }
 
@@ -14,6 +14,15 @@ local value, widget, isEnabled, checkHover = Common.value, Common.widget, Common
 ---An item with `enabled` (a function) that answers false is drawn dimmed and
 ---cannot be clicked or focused by keyboard navigation.
 ---@alias MenuNavArgs { y: number|nil, items: MenuNavItem[], selected: integer|(fun(): integer|nil)|nil, align: string|nil, itemHeight: number|nil, size: number|nil, indent: number|nil, keyboard: boolean|nil }
+
+---@param v integer|(fun(): integer|nil)|nil
+---@return integer|nil
+local function resolveSelected(v)
+    if type(v) == "function" then
+        return v()
+    end
+    return v
+end
 
 ---@param items MenuNavItem[]
 ---@param index integer|nil
@@ -82,7 +91,7 @@ local function Nav(args)
 
     return widget(function(_self, ctx)
         local width = MenuStyle.SIDEBAR_WIDTH
-        local selected = value(args.selected)
+        local selected = resolveSelected(args.selected)
         local items = args.items
         local suspended = not keyboardEnabled or isKeyboardSuspended()
 
