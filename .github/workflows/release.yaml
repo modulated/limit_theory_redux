@@ -171,9 +171,7 @@ jobs:
           # this macOS refuses to open the app.
           for program in \
             meridian-macos/Meridian.app/Contents/MacOS/meridian \
-            dev-binaries-macos/meridian \
-            meridian-linux/bin/meridian \
-            dev-binaries-linux/meridian; do
+            meridian-linux/meridian; do
             if [[ -f "${program}" ]]; then
               chmod +x "${program}"
             elif [[ -d "${program%%/*}" ]]; then

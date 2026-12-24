@@ -9,6 +9,7 @@ fast=false
 profile_server=false
 bundle=false
 universal=false
+no_console=false
 
 while test $# -gt 0; do
   case "$1" in
@@ -23,6 +24,7 @@ while test $# -gt 0; do
       echo "    --profile-server  --fast build with the live stats/profiler server compiled in"
       echo "                    (it starts with the game: http://127.0.0.1:8777, or --stats-server <port>)"
       echo "    --bundle        assemble an app bundle (only has an effect on macOS)"
+      echo "    --no-console    the game opens no console window (Windows only; for releases)"
       echo "    --universal     build a universal macOS binary (arm64 + x86_64; macOS only)"
       exit 0
       ;;
@@ -45,6 +47,10 @@ while test $# -gt 0; do
       ;;
     --bundle)
       bundle=true
+      shift
+      ;;
+    --no-console)
+      no_console=true
       shift
       ;;
     --universal)
@@ -106,6 +112,9 @@ fi
 features=()
 if [[ $profile_server == true ]]; then
     features=(--features stats-server)
+fi
+if [[ $no_console == true ]]; then
+    features+=(--features no-console)
 fi
 
 if [[ $debug == true ]]; then

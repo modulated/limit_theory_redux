@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::path::Path;
 
 use glam::*;
 use internal::EngineSettings;
@@ -30,6 +31,16 @@ pub fn catch_panic_quietly<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
     PANIC_EXPECTED.with(|c| c.set(was));
     result
+}
+
+/// The folder the game's files are in, for a game started from somewhere else: the executable's
+/// own (a release), or the one above it (`bin/`, or `Contents/MacOS` in the macOS app). `None` when
+/// `entry_point`, a path relative to that folder, is in neither.
+fn game_dir<'a>(exe: &'a Path, entry_point: &Path) -> Option<&'a Path> {
+    exe.ancestors()
+        .skip(1)
+        .take(2)
+        .find(|dir| dir.join(entry_point).exists())
 }
 
 /// A panic reached the FFI boundary of `function` (it has unwound; nothing
@@ -263,11 +274,12 @@ impl Engine {
         // Before the log starts: macOS launches an app with "/" as its working
         // directory, which is read-only.
         if !settings.entry_point.exists() {
-            // If we can't find it, set the current dir to one above the executable path and try that instead.
-            let mut dir = std::env::current_exe().expect("Cannot get the path to the executable");
-            dir.pop();
-            dir.pop();
-            std::env::set_current_dir(dir).expect("Cannot change folder to parent");
+            // The game's files are beside the executable in a release, and one folder up from it
+            // in a build's bin/ and in the macOS app.
+            let exe = std::env::current_exe().expect("Cannot get the path to the executable");
+            if let Some(dir) = game_dir(&exe, &settings.entry_point) {
+                std::env::set_current_dir(dir).expect("Cannot change to the game's folder");
+            }
 
             if !settings.entry_point.exists() {
                 panic!(
@@ -900,5 +912,20 @@ mod tests {
             assert!(!desired_cursor_visible(false, leave_alone));
             assert!(desired_cursor_visible(true, leave_alone));
         }
+    }
+
+    #[test]
+    fn game_files_are_beside_the_executable_or_one_folder_up() {
+        let root = std::env::temp_dir().join(format!("phx-game-dir-{}", std::process::id()));
+        let entry = Path::new("script/Main.lua");
+        std::fs::create_dir_all(root.join("script")).expect("make the game's folder");
+        std::fs::write(root.join(entry), "").expect("write the entry point");
+
+        // A release, a build's bin/, and nothing within reach
+        assert_eq!(game_dir(&root.join("meridian"), entry), Some(&*root));
+        assert_eq!(game_dir(&root.join("bin/meridian"), entry), Some(&*root));
+        assert_eq!(game_dir(&root.join("target/debug/meridian"), entry), None);
+
+        std::fs::remove_dir_all(&root).expect("clean up");
     }
 }

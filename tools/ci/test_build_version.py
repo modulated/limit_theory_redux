@@ -352,14 +352,14 @@ def test_reusable_build_workflow_structure():
         )
 
     for artifact in (
-        "dev-binaries-windows",
         "meridian-windows",
-        "dev-binaries-macos",
         "meridian-macos",
-        "dev-binaries-linux",
         "meridian-linux",
     ):
         assert f"name: {artifact}" in reusable, f"Missing artifact {artifact}"
+    # A release publishes every artifact of the run: only what players download
+    assert reusable.count("uses: actions/upload-artifact@") == 3
+    assert "./build.sh --run-tests --no-console" in jobs["build-windows"]
 
     for caller_path in (".github/workflows/ci.yaml", ".github/workflows/release.yaml"):
         caller = (ROOT / caller_path).read_text(encoding="utf-8")

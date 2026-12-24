@@ -36,9 +36,16 @@ The usual round: **Bump Patch Version**, then merge its pull request, then
 ### Platform artifacts
 
 Each release builds and publishes archives for Windows (`meridian-windows.zip`),
-Linux (`meridian-linux.zip`), and macOS (`meridian-macos.zip`), plus matching
-`dev-binaries-<platform>.zip` archives.
+Linux (`meridian-linux.zip`), and macOS (`meridian-macos.zip`).
 
+- **Windows and Linux** have the game at the top of the archive: `meridian`
+  (`.exe`) and its library, the `res`, `script` and `engine` folders it reads,
+  and `licenses`. `tools/ci/stage_release.sh` assembles it. Local builds still go
+  to `bin/`.
+- **Left out on every platform:** documents, tests, testbeds, editor type
+  annotations and other developer files (`copy_game_files` in `utils.sh`).
+- **No console on Windows** (`./build.sh --no-console`): the log is in `log/`
+  and crash reports in `crash/`, beside the game. Local builds keep the console.
 - **macOS (`meridian-macos.zip`)** contains an ad-hoc signed universal
   `Meridian.app` bundle combining both Apple Silicon (`aarch64-apple-darwin`)
   and Intel (`x86_64-apple-darwin`) Mach-O slices via `lipo` (targeting macOS

@@ -1,3 +1,5 @@
+#![cfg_attr(feature = "no-console", windows_subsystem = "windows")]
+
 use clap::{Parser, ValueEnum};
 use internal::{EngineSettings, PresentMode};
 
