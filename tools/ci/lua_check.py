@@ -413,12 +413,10 @@ def check_loose_tables(
 
 
 def scan_any_annotations() -> dict[str, list[any_annotations.AnyAnnotation]]:
-    """Every checked file's explicit `any` type annotations (excluding auto-generated meta/)."""
+    """Every checked file's explicit `any` type annotations (including auto-generated meta/)."""
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        if rel.startswith(f"{META_LUA_DIR}/"):
-            continue
         hits = any_annotations.scan(path.read_text(encoding="utf-8", errors="replace"))
         if hits:
             found[rel] = hits
@@ -579,12 +577,10 @@ def check_exact_classes(
 
 
 def scan_runtime_casts() -> dict[str, list[runtime_casts.RuntimeCast]]:
-    """Every checked file's unchecked runtime casts (excluding auto-generated meta/)."""
+    """Every checked file's unchecked runtime casts (including auto-generated meta/)."""
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        if rel.startswith(f"{META_LUA_DIR}/"):
-            continue
         hits = runtime_casts.scan(path.read_text(encoding="utf-8", errors="replace"), rel)
         if hits:
             found[rel] = hits

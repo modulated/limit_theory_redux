@@ -751,14 +751,6 @@ class AnyAnnotations(unittest.TestCase):
         scoped = lc.check_any_annotations({"script/B.lua"}, found=findings)
         self.assertEqual([(d.file, d.line, d.code) for d in scoped], [("script/B.lua", 3, "any-annotation")])
 
-    def test_scan_any_annotations_excludes_generated_meta_dir(self):
-        findings = lc.scan_any_annotations()
-        for rel in findings:
-            self.assertFalse(
-                rel.startswith("engine/lib/phx/script/meta/"),
-                f"generated meta file should be excluded: {rel}",
-            )
-
 
 class CatchallAliases(unittest.TestCase):
     def scan(self, src: str):

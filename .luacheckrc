@@ -254,6 +254,9 @@ files["script/States/App/Meridian/Deps.lua"] = {
         },
     },
 }
+files["script/States/App/Meridian/SaveAndLifecycle.lua"] = {
+    read_globals = { TexGen = { other_fields = true, fields = { pause = { read_only = false } } } },
+}
 files["script/States/App/Tests/MenuSmokeTest.lua"] = {
     read_globals = {
         Config = {
@@ -370,15 +373,6 @@ files["engine/lib/phx/script/ffi_ext/EventBus.lua"] = {
 }
 files["engine/lib/phx/script/ffi_ext/TaskQueue.lua"] = {
     globals = { "WorkerId" },
-}
-
--- Shared headless LuaJIT bootstrap that initializes engine shims for tools/
-files["tools/lib/headless_env.lua"] = {
-    globals = {
-        "Log", "Math", "SetLengthMetamethod", "rawtype", "Guid",
-        "Color", "Vec3f", "Vec3d", "Vec2f", "Position", "Ray",
-        "Enums", "RNG", "Config",
-    },
 }
 
 -- Read-only globals injected at startup via Globals, Main, Init, Namespace.Inline, Aliases, LuaExtensions, ffi_common, and engine meta
@@ -508,11 +502,9 @@ read_globals = {
     "SamplerDesc", "Samplers", "SceneList", "SDF", "Shader",
     "ShaderError", "ShaderWatcher", "Shape", "ShotField", "Sound", "SoundInstance", "Sphere",
     "SystemEvent", "TargetSurface", "TaskResult",
-    "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFormat",
-    -- (a loading screen sets `TexGen.pause` while it builds)
-    TexGen = { other_fields = true, fields = { pause = { read_only = false } } },
+    "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFormat", "TexGen",
     "TextAlignment", "TextData", "TextStyle", "TexUsage", "TexView",
     "Time", "TimeStamp", "Topology",
-    "Triangle", "Trigger", "VertexLayout", "WindowMode",
+    "Triangle", "VertexLayout", "WindowMode",
     "WorkerId",
 }
