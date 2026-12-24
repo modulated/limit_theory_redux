@@ -5,7 +5,11 @@ Each item is a parametric model (tools/art/item_render/models.py) picked and
 coloured by tools/art/item_render/catalogue.py from the item's name, group and,
 for equipment, its entry in modules.toml (weapon or tool, main stat, gear line,
 Mk II). A small ray marcher (item_render/rt.py) lights them in one studio rig,
-with reflections, soft shadows and glow, on a transparent ground.
+with reflections, soft shadows and glow, on a transparent ground, and
+item_render/palette.py gives them all one palette.
+
+An item that shares another's picture (ITEM_ICON_ALIASES in StationFrame.lua) is
+skipped; the run stops if the two no longer have the same model.
 
 Needs numpy and Pillow. Run from the repo root:
 
@@ -15,6 +19,7 @@ Needs numpy and Pillow. Run from the repo root:
 """
 import argparse
 import os
+import re
 import sys
 import time
 import tomllib
@@ -24,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'item_render'))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(ROOT, 'res', 'tex2d', 'item')
+FRAME = os.path.join(ROOT, 'script/UI/HmGui/Views/Gameplay/StationFrame.lua')
 SIZE, SS = 128, 2
 
 
@@ -33,14 +39,28 @@ def load():
     return items, mods
 
 
+def aliases(items, mods):
+    """Item id -> the id whose picture it uses, checked to be the same model."""
+    import catalogue
+    with open(FRAME, encoding='utf-8') as f:
+        table = re.search(r'ITEM_ICON_ALIASES = \{(.*?)\n\}', f.read(), re.S).group(1)
+    pairs = {int(a): int(b) for a, b in re.findall(r'\[(\d+)\] = (\d+)', table)}
+    looks = {it['id']: catalogue.assign(it, mods.get(it['name']))[0] for it in items}
+    wrong = [f'{a} -> {b}' for a, b in pairs.items() if looks[a] != looks[b]]
+    if wrong:
+        sys.exit('ITEM_ICON_ALIASES (StationFrame.lua) joins items with different models: ' + ', '.join(wrong))
+    return pairs
+
+
 def job(args):
     item, mod = args
     import catalogue
     import models
+    import palette
     from rt import render
     model, kw = catalogue.assign(item, mod)
     t0 = time.time()
-    s = getattr(models, model)(catalogue.seed_of(item['name']), **kw)
+    s = palette.apply(getattr(models, model)(catalogue.seed_of(item['name']), **kw), model)
     render(s, size=SIZE, ss=SS, name=os.path.join(OUT, f"{item['id']}.png"))
     return item['id'], item['name'], model, time.time() - t0
 
@@ -68,6 +88,8 @@ def main():
     ap.add_argument('--jobs', type=int, default=os.cpu_count())
     a = ap.parse_args()
     items, mods = load()
+    shared = aliases(items, mods)
+    items = [it for it in items if it['id'] not in shared]
     pick = [it for it in items if not a.only or str(it['id']) in a.only or it['name'] in a.only]
     os.makedirs(OUT, exist_ok=True)
     with Pool(a.jobs) as pool:
