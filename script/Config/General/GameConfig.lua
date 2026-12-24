@@ -373,6 +373,24 @@ Config.game = {
                      standing = 0.08 },
     },
 
+    -- The drones a module flies beside the player's ship
+    -- (Modules/Constructs/Managers/Drones.lua). One that is lost is built
+    -- again aboard in `rebuild` seconds.
+    drones = {
+        rebuild = 120,
+        -- It fights enemies within `range` of the ship, makes up its mind
+        -- again every `rethink` seconds, and `whim` of the time goes for one
+        -- of its own choosing. It isn't out within `fromRift` of a rift.
+        familiar = { range = Units.km(50), rethink = 9, whim = 0.3, fromRift = Units.km(20) },
+        -- Each strips one load from a wreck within `range` of the ship in
+        -- `feed` seconds, from `reach`, and brings back `repair` of its hull.
+        -- After `fightFor` seconds with an enemy within `circle`, and no
+        -- wreck, they feed on that: `bite` damage a second each to its hull,
+        -- for `repairLiving` a load.
+        carrion  = { count = 3, range = Units.km(40), reach = Units.km(4), feed = 4, repair = 0.05,
+                     fightFor = 45, circle = Units.km(25), bite = 16, repairLiving = 0.015 },
+    },
+
     -- The rarest things out there (Modules/NPC/Encounters.lua), from
     -- hostility level `from`. `every`: seconds of flying where it can come.
     encounters = {
@@ -1229,7 +1247,7 @@ Config.game = {
         contrabandStock = { cap = 20, restockEvery = 600 },
         -- Smugglers' fittings the fence sells (into the hangar; blackMarket in modules.toml)
         fittings       = { "Shadow Hold", "Enhanced Shadow Hold", "Reliquary Hold", "Falseface Beacon",
-            "Black Ledger", "Hushbox", "Cutting Still" },
+            "Black Ledger", "Hushbox", "Cutting Still", "Unbound Familiar" },
         bribeFactor    = 2.0,
         -- Finding one (Modules/Sensors/SignalTracker.lua): a station scanned
         -- (analysed) within `analyseRange` gives itself away if it is the

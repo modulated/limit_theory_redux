@@ -60,6 +60,8 @@ local PALETTES = {
     nidhogg         = { paint = { 0.34, 0.30, 0.24, 0.66 }, glow = { 0.85, 0.45, 1.00 }, trim = { 0.80, 0.50, 0.95 }, hullTex = "02_tan",   trimTex = "03" },
     motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
     gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
+    familiar        = { paint = { 0.14, 0.13, 0.18, 0.70 }, glow = { 1.00, 0.24, 0.55 }, trim = { 0.55, 0.50, 0.62 }, hullTex = "02_gray",  trimTex = "03" },
+    carrionDrone    = { paint = { 0.05, 0.05, 0.06, 0.80 }, glow = { 1.00, 0.68, 0.22 }, trim = { 0.30, 0.26, 0.20 }, hullTex = "01",       trimTex = "01" },
     drifter         = { paint = { 0.52, 0.62, 0.80, 0.75 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.52, 0.58, 0.80 }, hullTex = "02_gray",  trimTex = "02_gray" },
     unmaker         = { paint = { 0.00, 0.00, 0.00, 0.00 }, glow = { 0.40, 0.44, 0.55 }, trim = { 0.00, 0.00, 0.00 }, hullTex = "02_gray",  trimTex = "02_gray" },
     attendant       = { paint = { 0.70, 0.68, 0.74, 0.12 }, glow = { 1.00, 0.96, 0.88 }, trim = { 0.46, 0.44, 0.54 }, hullTex = "02_gray",  trimTex = "02_gray" },
@@ -2132,7 +2134,45 @@ local function sunHarvester(f)
     f:drive(0.20, 0, 1.03, 0.26, "blade")
 end
 
+--- An Unbound Familiar: a single eye in a cage, held out between two prongs.
+---@param f ShipModelFrame
+local function familiar(f)
+    f:profile(f.hull, { { -0.30, 0.16, 0.24 }, { 0.10, 0.30, 0.46 }, { 0.60, 0.26, 0.40 }, { 0.92, 0.12, 0.20 } })
+    f:box(f.hull, 0.50, 0.22, -0.65, 0.25, 0.06, 0.19, true) -- a shelf on each prong, as wide as a gun's pad
+    f:profile(f.hull, { -- the prongs, reaching past the eye
+        { -1.00, 0.030, 0.07, 0.08, 0.30 }, { -0.72, 0.130, 0.20, 0.04, 0.48 }, { -0.50, 0.150, 0.24, 0.02, 0.52 },
+        { 0.30, 0.150, 0.28, 0, 0.53 }, { 0.70, 0.060, 0.16, 0, 0.34 },
+    }, true)
+    f.glow:addPrism(f:point(0, 0, -0.40), f.l * 0.05, { axis = "z", radiusA = f.h * 0.12, radiusB = f.h * 0.30, sides = 16 })
+    f.trim:addTorus(f:point(0, 0, -0.38), f.h * 0.36, f.h * 0.05, { axis = "z", ringSegs = 20, tubeSegs = 6 })
+    for i = 0, 2 do -- where its limits were cut out
+        f:box(f.trim, 0, 0.44 - i * 0.05, 0.10 + i * 0.20, 0.10, 0.05, 0.06)
+    end
+    f:wing(f.hull, { { 0.24, 0.12, 0.10, 0.20, 0.56 }, { 0.62, 0.05, 0.05, 0.78, 0.86 } })
+    f:drive(0.24, 0, 1.0, 0.20, "blade")
+end
+
+--- A Carrion Drone: a crow, wings half folded, with a cutter for a beak.
+---@param f ShipModelFrame
+local function carrionDrone(f)
+    f:profile(f.hull, {
+        { -0.62, 0.07, 0.14, 0.10 }, { -0.44, 0.16, 0.34, 0.10 }, { -0.10, 0.22, 0.42, 0 }, { 0.40, 0.18, 0.34, 0 }, { 0.90, 0.08, 0.14, 0.06 },
+    })
+    f:profile(f.trim, { { -1.00, 0.008, 0.02, -0.16 }, { -0.80, 0.035, 0.09, -0.02 }, { -0.58, 0.060, 0.15, 0.06 } })
+    f:box(f.glow, 0.13, 0.22, -0.50, 0.025, 0.05, 0.035, true) -- eyes
+    f:wing(f.hull, {
+        { 0.14, 0.42, 0.16, 0.10, 0.02 }, { 0.56, 0.32, 0.12, 0.52, 0.10 },
+        { 0.92, 0.20, 0.07, 0.30, 0.44 }, { 1.08, 0.04, 0.03, -0.10, 0.90 },
+    })
+    for i = 0, 2 do -- claws, folded under
+        f.trim:addStrut(f:point(0.10 + i * 0.05, -0.34, 0.02 + i * 0.16), f:point(0.16 + i * 0.07, -0.90, -0.14 + i * 0.16),
+            f.h * 0.045, { mirror = true, sides = 5 })
+    end
+    f:drive(0, 0.06, 1.0, 0.20, "blade")
+end
+
 local builders = {
+    familiar = familiar, carrionDrone = carrionDrone,
     motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
@@ -2374,6 +2414,8 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "apophis" then
         return { length = 9.0, beam = 7.2, height = 2.20 }
     end
+    if archetype == "familiar" then return { length = 3.4, beam = 2.2, height = 1.1 } end
+    if archetype == "carrionDrone" then return { length = 2.8, beam = 3.0, height = 1.0 } end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     if archetype == "drifter" then return { length = 8.0, beam = 5.4, height = 4.6 } end
     if archetype == "unmaker" then return { length = 6.0, beam = 6.0, height = 6.0 } end

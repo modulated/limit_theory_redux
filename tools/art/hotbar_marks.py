@@ -222,6 +222,11 @@ MARKS = {
     'ability_cuttingStill': [poly(15, 2, 33, 2, 33, 8, 30, 8, 30, 18, 44, 41, 40, 46, 8, 46, 4, 41, 18, 18, 18, 8, 15, 8), cut(poly(20, 24, 28, 24, 32, 30, 16, 30))],
     # two fighters leaving
     'ability_launchBays': [poly(15, 2, 28, 28, 15, 22, 2, 28), poly(34, 18, 47, 44, 34, 38, 21, 44)],
+    # an eye between two prongs
+    'ability_familiar': [poly(3, 46, 3, 15, 14, 1, 14, 15, 9.5, 21, 9.5, 39.5, 38.5, 39.5, 38.5, 21, 34, 15, 34, 1, 45, 15, 45, 46),
+                         disc(24, 24, 11), cut(disc(24, 24, 7)), disc(24, 24, 3.5)],
+    # a crow, over what it found
+    'ability_carrionDrones': [poly(0, 12, 14, 5, 24, 16, 34, 5, 48, 12, 36, 17, 29, 26, 24, 34, 19, 26, 12, 17), poly(6, 46, 17, 36, 24, 41, 31, 36, 42, 46)],
     # a drop, washed
     'ability_riftRefine': [path('M24 10c3 6 9 11 9 18 0 5-4 9-9 9c-5 0-9-4-9-9c0-7 6-12 9-18z'), arc(24, 24, 22, 5.5, 25, 130), arc(24, 24, 22, 5.5, 205, 130)],
     # a gun with its legs down

@@ -2113,4 +2113,23 @@ class = "C"
 description = "Every gun reaches half as far again and tracks better, and shields run deeper. The ship itself hardly wants to move."
 effects = { scale = { weaponRange = 1.5, weaponTracking = 1.2, maxShield = 1.35, thrust = 0.65, turn = 0.85 } }
 
-# The next free module id: 210
+[[module]]
+id = 210
+name = "Unbound Familiar"
+item = "Unbound Familiar"
+blackMarket = true
+slot = "auxiliary"
+class = "M"
+description = "Flies one armed drone. It fights the enemy you have locked, unless it likes another better, and won't come out near a rift."
+ability = { key = "familiar", cooldown = 6 }
+
+[[module]]
+id = 211
+name = "Carrion Drones"
+item = "Carrion Drones"
+slot = "auxiliary"
+class = "M"
+description = "Flies three drones that strip fresh wrecks and bring back repairs. In a long fight they feed on the weakest enemy instead."
+ability = { key = "carrionDrones", cooldown = 6 }
+
+# The next free module id: 212

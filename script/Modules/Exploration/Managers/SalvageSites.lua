@@ -1315,6 +1315,26 @@ function SalvageSites:spawnPlayerWreck(game, pos, shipName, drops, label)
     return hulk
 end
 
+--- A hulk with nothing left is no longer a target, and shrinks away.
+---@param self SalvageSites
+---@param game Meridian
+---@param hulk SalvageHulk
+local function dropStripped(self, game, hulk)
+    if not hulk.entity or hulk.charges > 0 then return end
+    if game and game.releaseTarget then game:releaseTarget(hulk.entity, true) end
+    self:vanish(hulk.entity, hulk.body, hulk.inWorld, hulk.scale or 0.04)
+    hulk.entity, hulk.body, hulk.inWorld = nil, nil, false
+end
+
+--- Something else took `units` out of a fresh wreck: they are gone.
+---@param game Meridian
+---@param hulk SalvageHulk
+---@param units integer
+function SalvageSites:strip(game, hulk, units)
+    hulk.charges = math.max(0, hulk.charges - units)
+    dropStripped(self, game, hulk)
+end
+
 --- Execute one Tractor Beam Mk I cycle on a hulk.
 ---@param game Meridian
 ---@param hulk SalvageHulk|nil
@@ -1336,12 +1356,7 @@ function SalvageSites:salvageCycle(game, hulk, units)
         require("Modules.Progression.ProfessionTracks"):addXp("salvager", take * 8, game)
     end
 
-    if hulk.entity and hulk.charges <= 0 then
-        -- Stripped: it's no longer a target, and it shrinks away
-        if game and game.releaseTarget then game:releaseTarget(hulk.entity, true) end
-        self:vanish(hulk.entity, hulk.body, hulk.inWorld, hulk.scale or 0.04)
-        hulk.entity, hulk.body, hulk.inWorld = nil, nil, false
-    end
+    dropStripped(self, game, hulk)
     self:syncPersisted(site)
     self:checkCleared(site, game)
 

@@ -289,6 +289,8 @@ MODULE_LOOKS = {
     'Silence Engine': ('containment', dict(core=(0.12, 0.16, 0.3), dark=True, swirl=2.0)),
     'Conjoined Fate': ('entangler', dict(a=(2.4, 0.35, 0.3), b=(2.4, 0.9, 0.3))),
     'Leviathan Harpoon': ('lance', dict(beam=(0.5, 1.3, 2.2), coils=(0.5, 0.36, 0.14), body=(0.1, 0.1, 0.12), stripe=(0.72, 0.52, 0.2))),
+    'Unbound Familiar': ('familiar', {}),
+    'Carrion Drones': ('crows', {}),
     'Kept Distance': ('containment', dict(core=(1.5, 1.4, 2.0), dark=True, swirl=0.2)),
     'Dread Standard': ('antenna', dict(mk2=True, lamp=(2.6, 0.15, 0.1))),
     'Censer Array': ('censer', {}),

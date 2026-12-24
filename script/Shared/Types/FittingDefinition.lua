@@ -449,6 +449,14 @@ FittingDefinition.ABILITIES = {
             return string.format("launches %d fighters, or calls them back", a.magnitude or 2)
         end,
     },
+    familiar = {
+        name = "Unbound Familiar",
+        effect = function() return "sends out an armed drone, or calls it back" end,
+    },
+    carrionDrones = {
+        name = "Carrion Drones",
+        effect = function() return "sends out drones that strip wrecks to repair the hull, or calls them back" end,
+    },
     riftRefine = {
         name = "Root Still",
         ---@param a { magnitude?: number, duration?: number }

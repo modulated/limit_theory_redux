@@ -4377,4 +4377,20 @@ outputs = [
     { item = "Industrial Waste", count = 90 },
 ]
 
-# The next free recipe id: 280
+[[recipe]]
+id = 280
+name = "Carrion Drones"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Drone Control Unit", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Gravewrought Steel", count = 8 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Carrion Drones", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+# The next free recipe id: 281
