@@ -76,7 +76,8 @@ end
 ---@param ref RichRef
 ---@return ContextMenuAction
 function ShowInfo.action(ref)
-    return { label = "Show info", enabled = true, run = function() ShowInfo.open(ref) end }
+    return { label = "Show info", enabled = true, run = function() ShowInfo.open(ref) end,
+        binding = require("Input.ActionBindings.GeneralActions").Inventory }
 end
 
 ------------------------------------------------------------------------------

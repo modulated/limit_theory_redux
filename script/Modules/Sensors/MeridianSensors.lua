@@ -455,7 +455,8 @@ function MeridianSensors:handleInput(game, dt)
     end
 
     -- G starts the scan and stops it; it also stops by itself at each step
-    if GeneralActions.SensorScan:isPressed() then
+    -- (unless a menu's Scan has just taken the key)
+    if GeneralActions.SensorScan:isPressed() and game.menuKey ~= GeneralActions.SensorScan then
         SignalTracker:toggleScan(game)
         if Sfx and Sfx.play then Sfx.play("ui_click", 0.45) end
     end

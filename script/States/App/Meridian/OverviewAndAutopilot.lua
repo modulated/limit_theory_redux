@@ -9,6 +9,7 @@ return function(MeridianClass, D)
     local Meridian = MeridianClass
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
+    local ConstructComponents = D.ConstructComponents
     local AutoPilotSystem = D.AutoPilotSystem
     local SystemOverview = D.SystemOverview
     local PlayerStations = D.PlayerStations
@@ -331,7 +332,149 @@ function Meridian:jumpVia(gate)
     end
 end
 
---- What the overview asked to happen on arrival: dock or jump the moment
+--- Whether the ship is inside a gas cloud, radiation zone or rift, where its
+--- tool works.
+---@param zone ResourceZone
+---@return boolean
+function Meridian:insideZone(zone)
+    local at = self:shipPosition()
+    if zone.kind == "rift" then return (require("Modules.Exploration.Managers.Rifts").at(at)) == zone end
+    if zone.kind == "gas" then return (D.ResourceZones:activeGasZone(at)) == zone end
+    return (D.ResourceZones:activeRadiationZone(at)) == zone
+end
+
+---@class (exact) HarvestPlan
+---@field here string what the menu calls it in reach: "Mine"
+---@field go string and from further off: "Approach and mine"
+---@field stop string "Stop mining"
+---@field running boolean it is being harvested now
+---@field range number|nil how close to fly (default: by the thing's size)
+---@field anchors boolean|nil the ship has to be at rest to start (a lance)
+---@field inReach fun(): boolean
+---@field start fun()
+---@field halt fun()
+
+--- How the ship would harvest an overview entry with what it has fitted: a
+--- rock, moon or planet, a wreck, or a cloud, zone or rift. Nil when it can't:
+--- not a resource, nothing left in it, or no tool for it.
+---@param entry OverviewEntry
+---@return HarvestPlan|nil
+function Meridian:harvestPlanFor(entry)
+    local entity = entry.entity
+    local job = self:activeHarvestJob()
+
+    local hulk = entry.salvageHulk
+    if hulk then
+        if not self:salvageMount() or hulk.charges < 1 then return nil end
+        return {
+            here = "Salvage", go = "Approach and salvage", stop = "Stop salvaging",
+            running = self:isSalvaging() and job ~= nil and job.hulk == hulk,
+            inReach = function()
+                return D.SalvageSites:hulkInReach(self:shipPosition(), hulk, self:fitStat("scanRange", 1))
+            end,
+            start = function()
+                if self:isSalvaging() then self:stopSalvage() end
+                self:targetSalvage(entity, entry.name)
+                self:toggleSalvage()
+            end,
+            halt = function() self:stopSalvage("Salvaging stopped.") end,
+        }
+    end
+
+    local zone = entry.resourceZone
+    if zone then
+        local info = D.ResourceZones.KINDS[zone.kind]
+        if not self:toolMountOfKind(info.tool) then return nil end
+        local function toggle()
+            if zone.kind == "rift" then
+                self:toggleHarrow(nil, job and job.reverse)
+            elseif zone.kind == "gas" then
+                self:toggleScoop()
+            else
+                self:toggleCollector()
+            end
+        end
+        return {
+            here = "Start " .. info.toolName, go = "Approach and " .. info.verb,
+            stop = "Stop " .. info.toolName,
+            running = job ~= nil and job.zone == zone,
+            range = zone.radius * 0.5,
+            inReach = function() return self:insideZone(zone) end,
+            start = function()
+                -- (the toggles would only stop one already running elsewhere)
+                self:stopAllHarvesting()
+                job = nil
+                toggle()
+            end,
+            halt = toggle,
+        }
+    end
+
+    local moon, planet = entry.kind == "Moon", entry.kind == "Planet"
+    if entry.asteroidField or not (moon or planet or entry.category == "asteroid") then return nil end
+    -- A planet takes a Planetary Lance, a moon either lance, a rock a laser
+    local lance = self:miningMount(nil, "planet") or moon and self:miningMount(nil, "moon")
+    local tool = (moon or planet) and lance or not (moon or planet) and self:miningMount(nil, "mining")
+    if not tool then return nil end
+    local info = self:rockInfoFor(entity)
+    if not info or info.rock.yield < 1 then return nil end
+    return {
+        here = "Mine", go = "Approach and mine", stop = "Stop mining",
+        running = self:isMining() and job ~= nil and job.rock ~= nil
+            and SystemOverview.same(job.rock.entity, entity),
+        anchors = moon or planet,
+        inReach = function() return self:rockInReach(info) end,
+        start = function()
+            if self:isMining() then self:stopMining() end
+            self:targetRock(entity, entry.name)
+            self:toggleMining()
+        end,
+        halt = function() self:stopMining("Mining stopped.") end,
+    }
+end
+
+--- Harvest something: now, if it is in reach; otherwise fly there and start
+--- as soon as it is.
+---@param entity Entity
+---@param name string
+---@param plan HarvestPlan (Meridian:harvestPlanFor)
+function Meridian:harvest(entity, name, plan)
+    if not entity:isValid() or not self.playerShip then return end
+    if plan.inReach() then
+        plan.start()
+        return
+    end
+    if self:approach(entity, nil, plan.range) then
+        self.arrivalAction = { kind = "harvest", entity = entity, plan = plan }
+        self:notify(string.format("Autopilot: to %s, to harvest it", name), AUTOPILOT_MESSAGE_COLOR)
+    end
+end
+
+--- Whether a harvest waiting on arrival can start: in reach, out of warp, and
+--- for a lance, stopped. (A laser starts while the ship is still closing in.)
+---@param plan HarvestPlan
+---@param dt number
+---@return boolean ready
+---@return boolean settling there, and slowing down for it
+function Meridian:harvestReady(plan, dt)
+    local ship = self.playerShip
+    if not ship or not plan.inReach() then return false, false end
+    local drive = ship:get(ConstructComponents.TravelDrive)
+    if drive and drive:isActive() then return false, false end
+    if not plan.anchors then return true, false end
+    if AutoPilotSystem:isActive(ship) then return false, false end
+    local rbCmp = ship:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    if not rb then return false, false end
+    local profile = ConstructComponents.FlightProfile
+    local top = profile and profile.ProfileOf(ship).maxSpeed or Config.game.shipFlight.maxSpeedGame
+    if D.ShipFlightSystem:getSpeed(ship) <= Config.game.moons.anchorSpeed * top * 0.9 then return true, false end
+    local v, damp = rb:getVelocity(), math.exp(-1.8 * math.max(dt, 0))
+    rb:setVelocity(Vec3f(v.x * damp, v.y * damp, v.z * damp))
+    return false, true
+end
+
+--- What the overview asked to happen on arrival: dock, jump or harvest the moment
 --- the ship is in range, and let it go if the autopilot stops short (it
 --- arrived somewhere else, or the player took the controls).
 ---@param dt number|nil
@@ -389,6 +532,16 @@ function Meridian:processArrivalAction(dt)
             self:finishDeploy(action.kind_, action.anchor)
             return
         end
+    elseif action.kind == "harvest" and action.plan then
+        local ready, settling = self:harvestReady(action.plan, dt or 0)
+        if ready then
+            self.arrivalAction = nil
+            action.plan.start()
+            return
+        elseif settling then
+            action.settle = (action.settle or 0) + (dt or 0)
+            if action.settle < 10 then return end
+        end
     elseif action.kind == "jump" then
         local gate = self:gateInRange()
         if gate and SystemOverview.same(gate.entity, action.entity) then
@@ -403,6 +556,7 @@ function Meridian:processArrivalAction(dt)
             dock = "Stopped short of the station: not docking.",
             jump = "Stopped short of the gate: not jumping.",
             deploy = "Stopped short of the slot: not deploying.",
+            harvest = "Autopilot stopped before it was in reach: not harvesting.",
         }
         self:notify(stopped[action.kind] or "Autopilot stopped.", { 1.0, 0.7, 0.3 })
     end

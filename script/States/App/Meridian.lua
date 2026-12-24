@@ -47,6 +47,7 @@
 ---@field public _harvestFsm StateMachine|nil formal harvesting tool state machine
 ---@field public _harvestJob HarvestJob|nil active harvesting job payload (nil when idle)
 ---@field public interactHeld boolean|nil it went off and F is still down
+---@field public menuKey ActionBinding|nil the key an open right-click menu took this frame (ContextMenu.readKeys)
 ---@field public academyPoll number|nil seconds to the Academy's next poll
 ---@field public cloak MeridianCloak|nil
 ---@field public attacking boolean|nil
@@ -103,7 +104,7 @@
 ---@field public _postSimTunnel integer|nil
 ---@field public _prevDriveState string|nil
 ---@field public _simTunnel integer|nil
----@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, dockTimer?: number }|nil
+---@field public arrivalAction { kind: string, entity?: Entity, kind_?: string, anchor?: OutpostAnchor, dockTimer?: number, plan?: HarvestPlan, settle?: number }|nil
 ---@field public cfg { defaultSeed: integer, shipSpawnOffset: number, starSpawnOffset: number, maxStations: integer, stationScale: number, stationOrbitMult: number }
 ---@field public confirmation { kind: string, faction?: string, anywhere?: boolean, title: string, lines: string[], confirm: string, cancel: string, onConfirm: fun(), onCancel?: fun() }
 ---@field public constructManager ConstructManager|nil
@@ -1428,6 +1429,9 @@ function Meridian:onInput(data)
     for name, binding in pairs(GeneralActions) do
         if not UPDATED_ELSEWHERE[name] and not name:match("^Module%d$") then binding:update(dt) end
     end
+    -- An open right-click menu has its rows' keys first
+    self.menuKey = not self:confirmationShowing()
+        and require("UI.HmGui.Views.Gameplay.ContextMenu").readKeys() or nil
     for slot, binding in ipairs({ GeneralActions.Module1, GeneralActions.Module2,
                                   GeneralActions.Module3, GeneralActions.Module4,
                                   GeneralActions.Module5, GeneralActions.Module6,
@@ -1550,6 +1554,8 @@ function Meridian:onInput(data)
     -- it). A jump is held for a moment, not tapped (its prompt's key fills up).
     local fDown = GeneralActions.Interact:isDown()
     if not fDown then self.interactHold, self.interactHeld = nil, nil end
+    -- (F taken by a menu, still down: not a jump being held)
+    if self.menuKey == GeneralActions.Interact then self.interactHeld = true end
     if self:isTravelGame() and not self:isMapOpen() then
         local it = (fDown or GeneralActions.Interact:isPressed()) and self:interaction() or nil
         if it and it.hold then
