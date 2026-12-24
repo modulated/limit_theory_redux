@@ -87,6 +87,26 @@ rawset(mock, "sensorRange", function() return 500 end)
 rawset(mock, "harrowJobInfo", function() return nil end)
 HeadlessEnv.setGlobal("Meridian", mock)
 
+---@class (exact) RiftMockHandle : ConstructHandle
+---@field __index? RiftMockHandle
+local RiftMockHandleMT = {}
+RiftMockHandleMT.__index = RiftMockHandleMT
+
+---@class (exact) RiftMockLabel : WorldLabel
+---@field __index? RiftMockLabel
+local RiftMockLabelMT = {}
+RiftMockLabelMT.__index = RiftMockLabelMT
+
+---@class (exact) RiftMockNpcSystem : NpcSystem
+---@field __index? RiftMockNpcSystem
+local RiftMockNpcSystemMT = {}
+RiftMockNpcSystemMT.__index = RiftMockNpcSystemMT
+
+---@class (exact) RiftMockSalvageSite : SalvageSite
+---@field __index? RiftMockSalvageSite
+local RiftMockSalvageSiteMT = {}
+RiftMockSalvageSiteMT.__index = RiftMockSalvageSiteMT
+
 -- A stand-in for the system's ships: records on mock entities
 ---@type NpcRecord[]
 local ships = {}
@@ -100,26 +120,26 @@ local function spawn(_, role, at, _seed, overrides)
     local mockShip = env.makeMockShip({ name = role, health = health, shield = def.maxShield, sizeClass = def.sizeClass,
         pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, RiftMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, RiftMockLabelMT)
     ---@type NpcRecord
     local record = {
-        faction = def.faction, role = role, toughness = 1, handle = handle --[[@as ConstructHandle]], entity = mockShip,
+        faction = def.faction, role = role, toughness = 1, handle = handle, entity = mockShip,
         body = body:getRigidBody(), pilot = NpcComponents.Pilot(role, def), battery = nil,
-        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry --[[@as WorldLabel]],
+        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
 end
 local loud = 0.2
-local npcs = {
+local npcs = setmetatable({
     records = ships,
     spawn = spawn,
     playerHidden = false,
     playerDetection = 1,
     near = function(_, at) return at end,
     loudness = function() return loud, false end,
-    ---@param _ table<string, string>
+    ---@param _ RiftMockNpcSystem
     ---@param entity Entity
     ---@return Position
     positionOf = function(_, entity)
@@ -129,9 +149,9 @@ local npcs = {
     remove = function(_, record) record.removed = true end,
     rng = RNG.Create(9),
     game = mock,
-}
+}, RiftMockNpcSystemMT)
 rawset(mock, "npcs", npcs)
-local game = mock --[[@as Meridian]]
+local game = mock
 
 ---@param n number
 local function clock(n) rawset(mock, "simTime", n) end
@@ -232,7 +252,7 @@ local brood = assert(RiftEntities.emerge(game, "motes", { x = 10, y = 0, z = 0 }
 local count = #brood.records
 RiftEntities.update(game, 0.1)
 check(brood.prey == ship, "they go for the player, alone out here")
-check(RiftEntities.job(brood.records[1], npcs --[[@as NpcSystem]]):getName() == "Swarming", "and swarm")
+check(RiftEntities.job(brood.records[1], npcs):getName() == "Swarming", "and swarm")
 local bank = assert(capacitor:getBanks()[1])
 check(bank.charge < 40 and told("drinking the weapon capacitor"), "the capacitor drains")
 local defense = assert(ship:get(ConstructComponents.Defense))
@@ -265,7 +285,7 @@ RiftEntities.struck(brood.records[1].entity, ship, Enums.Weapon.Type.Laser, { x 
 check(brood.scatterUntil == 0, "a laser doesn't trouble them")
 RiftEntities.struck(brood.records[1].entity, ship, Enums.Weapon.Type.FlakCannon, { x = 10, y = 0, z = 0 })
 RiftEntities.update(game, 0.1)
-check(bank.charge == 40 and RiftEntities.job(brood.records[2], npcs --[[@as NpcSystem]]):getName() == "Scattering",
+check(bank.charge == 40 and RiftEntities.job(brood.records[2], npcs):getName() == "Scattering",
     "flak scatters the whole drift")
 clock(116 + cfg.motes.scatter)
 RiftEntities.update(game, 0.1)
@@ -303,7 +323,7 @@ clock(2000)
 local husk = assert(RiftEntities.emerge(game, "husk", { x = 0, y = 0, z = 0 }))
 RiftEntities.update(game, 0.1)
 local hulk = husk.records[1]
-check(#husk.records == 1 and RiftEntities.job(hulk, npcs --[[@as NpcSystem]]):getName() == "Attacking", "it attacks")
+check(#husk.records == 1 and RiftEntities.job(hulk, npcs):getName() == "Attacking", "it attacks")
 local aim = FlightModifierHelper.jam(hulk.entity)
 check(aim < 0.3, "badly")
 clock(2000 + cfg.husk.learns)
@@ -382,10 +402,10 @@ for _, name in ipairs({ "Riftmaw Projector", "Anathema Torpedo" }) do
 end
 local yard = assert(ExplorationData.salvage().archetypes.capital_graveyard)
 check(ExplorationData.salvage().archetypes.wreck.forbiddenChance == 0 and yard.forbiddenChance > 0, "only in the worst wrecks")
-local site = { tier = yard.tier, archetype = "capital_graveyard" }
+local site = setmetatable({ tier = yard.tier, archetype = "capital_graveyard" }, RiftMockSalvageSiteMT)
 local rng, whole, recipes = RNG.Create(3), 0, 0
 for _ = 1, 4000 do
-    local drops, copy = SalvageSites:rollLoot(site --[[@as SalvageSite]], rng, 1, true)
+    local drops, copy = SalvageSites:rollLoot(site, rng, 1, true)
     for _, d in ipairs(drops) do
         if d.name == "Riftmaw Projector" or d.name == "Anathema Torpedo" then whole = whole + 1 end
     end

@@ -34,7 +34,9 @@ HeadlessEnv.setGlobal("Log", {
     Debug = function() end,
 })
 
-local ComponentStub = Class("Component", function() end) --[[@as Component]]
+---@class (exact) OrderBookComponentStub : Component
+---@field componentName? string
+local ComponentStub = Class("Component", function() end)
 ---@param name string
 function ComponentStub:setComponentName(name) self.componentName = name end
 function ComponentStub:getComponentName() return self.componentName end
@@ -90,27 +92,32 @@ local function test(name, fn)
 end
 
 ---@class (exact) MockStationEntity : Entity
+---@field __index? MockStationEntity
 ---@field marketRefreshedAt number
+local MockStationEntityMT = {}
+MockStationEntityMT.__index = MockStationEntityMT
 
 ---@return MockStationEntity
 local function makeStation()
     ---@type table<Component, Component>
     local components = {}
-    local station = { marketRefreshedAt = 0 }
+    local station = setmetatable({ marketRefreshedAt = 0 }, MockStationEntityMT)
     function station:isValid() return true end
-    ---@param cls Component
-    ---@return Component|nil
+    ---@generic T : Component
+    ---@param cls T
+    ---@return T|nil
     function station:get(cls) return components[cls] end
     ---@param comp Component
     ---@return Component
     function station:add(comp)
-        components[classOf(comp) --[[@as Component]]] = comp
+        local key = classOf(comp)
+        if key then components[key] = comp end
         return comp
     end
     station:add(StockComponent())
     station:add(ProductionComponent())
     station:add(OrderBookComponent())
-    return station --[[@as MockStationEntity]]
+    return station
 end
 
 ---@param startingCredits? number
@@ -179,7 +186,7 @@ test("expiring player buy and sell limit orders lapse with escrow release", func
     local hangars = setupPlayer(50000)
     local station = makeStation()
     local key = "1:1"
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
     local hangar = assert(hangars[key] or MarketSystem:playerStore(key))
     hangar:add(ITEM_B.id, 15)
 
@@ -239,7 +246,7 @@ test("multiple orders expiring in the same tick all lapse safely", function()
     local hangars = setupPlayer(100000)
     local station = makeStation()
     local key = "1:2"
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
     local hangar = assert(hangars[key] or MarketSystem:playerStore(key))
     hangar:add(ITEM_A.id, 10)
     hangar:add(ITEM_B.id, 10)
@@ -273,7 +280,7 @@ test("cancelled and filled orders are cleaned from expiring and recompute nextEx
     setupPlayer(100000)
     local station = makeStation()
     local key = "1:3"
-    local book = assert(station:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local book = assert(station:get(OrderBookComponent))
     local lifetime = Config.game.market.orderLifetime
 
     MarketSystem.now = 10
@@ -347,7 +354,7 @@ test("park and unpark preserve expiresAt and re-index restored orders", function
     setupPlayer(100000)
     local oldStation = makeStation()
     local key = "2:1"
-    local oldBook = assert(oldStation:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local oldBook = assert(oldStation:get(OrderBookComponent))
     local lifetime = Config.game.market.orderLifetime
 
     MarketSystem.now = 40
@@ -367,7 +374,7 @@ test("park and unpark preserve expiresAt and re-index restored orders", function
 
     -- New station after jumping back
     local newStation = makeStation()
-    local newBook = assert(newStation:get(OrderBookComponent)) --[[@as OrderBookComponent]]
+    local newBook = assert(newStation:get(OrderBookComponent))
     local restoredCount = MarketSystem:unpark(newStation, key)
     assert(restoredCount == 2)
     assert(#newBook.expiring == 2, "unparked orders must be indexed in expiring")

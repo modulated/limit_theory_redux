@@ -86,20 +86,37 @@ local function flying(name, role)
     return ship, loadout
 end
 
----@class (exact) HullTraitTestGame : HeadlessMockGame
----@field npcs NpcSystem
+---@class (exact) HullTraitMockHandle : ConstructHandle
+---@field __index? HullTraitMockHandle
+local HullTraitMockHandleMT = {}
+HullTraitMockHandleMT.__index = HullTraitMockHandleMT
+
+---@class (exact) HullTraitMockLabel : WorldLabel
+---@field __index? HullTraitMockLabel
+local HullTraitMockLabelMT = {}
+HullTraitMockLabelMT.__index = HullTraitMockLabelMT
+
+---@class (exact) HullTraitMockBattery : WeaponBattery
+---@field __index? HullTraitMockBattery
+local HullTraitMockBatteryMT = {}
+HullTraitMockBatteryMT.__index = HullTraitMockBatteryMT
+
+---@class (exact) HullTraitMockZone : ResourceZone
+---@field __index? HullTraitMockZone
+local HullTraitMockZoneMT = {}
+HullTraitMockZoneMT.__index = HullTraitMockZoneMT
 
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
 ---@return Meridian meridian, NpcSystem npcs
 local function gameWith(ship)
     AbilitySystem:reset()
-    local game = env.makeMockGame({ playerShip = ship, seed = 11, simTime = 100 }) --[[@as HullTraitTestGame]]
-    local npcs = NpcSystem(game --[[@as Meridian]])
+    local game = env.makeMockGame({ playerShip = ship, seed = 11, simTime = 100 })
+    local npcs = NpcSystem(game)
     npcs:setPlayer(ship)
     game.npcs = npcs
     HeadlessEnv.setGlobal("Meridian", game)
-    return game --[[@as Meridian]], npcs
+    return game, npcs
 end
 
 --- An NPC among them, `x` game units off.
@@ -110,22 +127,20 @@ end
 ---@return NpcRecord
 local function npcAt(npcs, x, role, faction)
     local ship = env.makeMockShip({ name = role, pos = { x = x, y = 0, z = 0 }, health = 100, shield = 100, team = faction })
-    ---@type table<string, Entity>
-    local handle = { entity = ship }
-    ---@type table<string, Entity|string>
-    local label = { entity = ship, label = role }
+    local handle = setmetatable({ entity = ship }, HullTraitMockHandleMT)
+    local label = setmetatable({ entity = ship, label = role }, HullTraitMockLabelMT)
     ---@type NpcRecord
     local record = {
         faction = faction,
         role = role,
         toughness = 200,
-        handle = handle --[[@as ConstructHandle]],
+        handle = handle,
         entity = ship,
         body = assert(ship:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
         pilot = NpcComponents.Pilot(role, Config.game.npc.roles[role]),
         cargo = { count = 0, capacity = 20 },
         label = role,
-        labelEntry = label --[[@as WorldLabel]],
+        labelEntry = label,
     }
     npcs.records[#npcs.records + 1] = record
     npcs.byEntity[ship] = record
@@ -277,13 +292,12 @@ do
             healthFraction = 1, frame = 0, position = Position(at.x, at.y, at.z) }
     end
     local contacts = { contactAt(-3), contactAt(3) }
-    ---@type table<string, RigidBody>
-    local battery = { shipBody = body }
+    local battery = setmetatable({ shipBody = body }, HullTraitMockBatteryMT)
     local origin = Position(0, 0, 0)
     local turret = ConstructComponents.Turret("m", origin, { weaponId = 1, yawMin = -math.rad(80), yawMax = math.rad(80) })
-    local reach = WeaponBattery.inArc(battery --[[@as WeaponBattery]], turret, origin, contacts)
+    local reach = WeaponBattery.inArc(battery, turret, origin, contacts)
     check(#reach == 1 and reach[1] == contacts[2], "its gun looks only for what is ahead")
-    check(#WeaponBattery.inArc(battery --[[@as WeaponBattery]], ConstructComponents.Turret("n", origin, { weaponId = 1 }), origin, contacts) == 2,
+    check(#WeaponBattery.inArc(battery, ConstructComponents.Turret("n", origin, { weaponId = 1 }), origin, contacts) == 2,
         "any other gun turns all the way round")
 end
 
@@ -310,9 +324,8 @@ do
     AbilitySystem:reset()
     local Rifts = require("Modules.Exploration.Managers.Rifts")
     local realAt = Rifts.at
-    ---@type table<string, string>
-    local rift = { kind = "rift" }
-    Rifts.at = function() return rift --[[@as ResourceZone]], 1 end
+    local rift = setmetatable({ kind = "rift" }, HullTraitMockZoneMT)
+    Rifts.at = function() return rift, 1 end
     check(AbilitySystem:trigger(ship, "riftRefine", meridian) and PlayerCargo:count(refined.id) == 20, "half as much again beside a rift")
     Rifts.at, GravityWellSystem.depthAt = realAt, realDepth
 end
@@ -321,9 +334,7 @@ print("9. Cetus")
 do
     local ship = flying("Cetus")
     local meridian = gameWith(ship)
-    ---@type table<string, Entity>
-    local guns = { ship = ship }
-    local battery = guns --[[@as WeaponBattery]]
+    local battery = setmetatable({ ship = ship }, HullTraitMockBatteryMT)
     local flight = assert(ship:get(ConstructComponents.ShipFlightControl))
     check(near(LoadoutRangePolicy.batteryRangeScale(battery), 1), "its guns reach as far as any")
     check(AbilitySystem:trigger(ship, "siegeAnchors", meridian), "the anchors go down")

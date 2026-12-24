@@ -150,7 +150,7 @@ do
     local target = shipWith(1, {})
     local game = env.makeMockGame({ playerShip = ship, seed = 7 })
     game.target = target
-    local meridian = game --[[@as Meridian]]
+    local meridian = game
     local flight = assert(ship:get(ConstructComponents.ShipFlightControl))
 
     check(AbilitySystem:trigger(ship, "barrowAnchor", meridian) and near(flight.rooted or 1, 0.35)
@@ -162,9 +162,11 @@ do
         "Baleful Eye: the target's guns do 30% less")
 
     local capacitor = ConstructComponents.WeaponCapacitor({ banks = { { maxCharge = 200, charge = 0, chargeRate = 1 } } })
-    ---@type table<string, WeaponCapacitorComponent>
-    local battery = { weaponCapacitor = capacitor }
-    meridian.playerBattery = battery --[[@as WeaponBattery]]
+    ---@class (exact) ModuleTraitsMockBattery : WeaponBattery
+    ---@field __index? ModuleTraitsMockBattery
+    local ModuleTraitsMockBatteryMT = {}
+    ModuleTraitsMockBatteryMT.__index = ModuleTraitsMockBatteryMT
+    meridian.playerBattery = setmetatable({ weaponCapacitor = capacitor }, ModuleTraitsMockBatteryMT)
     local bank = assert(capacitor:getBanks()[1])
     bank.charge = 0
     local full = defense:getCurrentShield()
@@ -186,13 +188,17 @@ do
     AbilitySystem:reset()
     local ship = shipWith(0, { "Warhorn Array" })
     local ally = shipWith(1, {})
-    local game = env.makeMockGame({ playerShip = ship })
-    local meridian = game --[[@as Meridian]]
-    ---@type table<string, Entity|string>
-    local record = { entity = ally, faction = require("Modules.NPC.Factions").Player }
-    ---@type table<string, NpcRecord[]|table<Entity, NpcRecord>>
-    local npcs = { records = { record --[[@as NpcRecord]] }, byEntity = {} }
-    meridian.npcs = npcs --[[@as NpcSystem]]
+    local meridian = env.makeMockGame({ playerShip = ship })
+    ---@class (exact) ModuleTraitsMockRecord : NpcRecord
+    ---@field __index? ModuleTraitsMockRecord
+    local ModuleTraitsMockRecordMT = {}
+    ModuleTraitsMockRecordMT.__index = ModuleTraitsMockRecordMT
+    ---@class (exact) ModuleTraitsMockNpcSystem : NpcSystem
+    ---@field __index? ModuleTraitsMockNpcSystem
+    local ModuleTraitsMockNpcSystemMT = {}
+    ModuleTraitsMockNpcSystemMT.__index = ModuleTraitsMockNpcSystemMT
+    local record = setmetatable({ entity = ally, faction = require("Modules.NPC.Factions").Player }, ModuleTraitsMockRecordMT)
+    meridian.npcs = setmetatable({ records = { record }, byEntity = {} }, ModuleTraitsMockNpcSystemMT)
     ModuleTraits.onKill(ship, meridian)
     local flight = assert(ally:get(ConstructComponents.ShipFlightControl))
     check(near(flight.fireControlTrack or 1, 1.35), "Warhorn Array: an ally 10 km off tracks 35% better")
@@ -206,7 +212,7 @@ do
     defense:setCurrentShield(0)
     defense:update(10)
     check(defense:getCurrentShield() == 0, "Famine Heart: the shield never recharges")
-    ModuleTraits.onKill(ship, env.makeMockGame({ playerShip = ship }) --[[@as Meridian]])
+    ModuleTraits.onKill(ship, env.makeMockGame({ playerShip = ship }))
     check(near(defense:getCurrentShield(), defense:getMaxShield() * 0.45), "Famine Heart: a kill restores 45% of it")
 
     local vowed, _, _, loadout = shipWith(0, { "Vow Engine" }, {

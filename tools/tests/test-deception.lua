@@ -92,41 +92,53 @@ local function shipWith(x, names, mounts)
     return ship, defense, health, loadout
 end
 
----@class (exact) DeceptionTestGame : HeadlessMockGame
----@field npcs NpcSystem
+---@class (exact) DeceptionTestState
 ---@field targetable boolean
 ---@field arrivalGrace boolean|nil
----@field cloak { active: boolean }|nil
----@field playerBattery { isFiring: fun(): boolean }|nil
+
+---@class (exact) DeceptionMockHandle : ConstructHandle
+---@field __index? DeceptionMockHandle
+local DeceptionMockHandleMT = {}
+DeceptionMockHandleMT.__index = DeceptionMockHandleMT
+
+---@class (exact) DeceptionMockLabel : WorldLabel
+---@field __index? DeceptionMockLabel
+local DeceptionMockLabelMT = {}
+DeceptionMockLabelMT.__index = DeceptionMockLabelMT
+
+---@class (exact) DeceptionMockDock : StationDock
+---@field __index? DeceptionMockDock
+local DeceptionMockDockMT = {}
+DeceptionMockDockMT.__index = DeceptionMockDockMT
 
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
 ---@param seed? integer
----@return Meridian meridian, DeceptionTestGame game, NpcSystem npcs
+---@return Meridian meridian, DeceptionTestState state, NpcSystem npcs
 local function gameWith(ship, seed)
     AbilitySystem:reset()
     Deception.reset()
-    local game = env.makeMockGame({ playerShip = ship, seed = seed or 11, simTime = 100 }) --[[@as DeceptionTestGame]]
-    local meridian = game --[[@as Meridian]]
-    game.targetable = true
+    local game = env.makeMockGame({ playerShip = ship, seed = seed or 11, simTime = 100 })
+    ---@type DeceptionTestState
+    local state = { targetable = true, arrivalGrace = nil }
     local extra = {
         fitStat = function(self, stat, fallback)
             return assert(self.playerShip:get(ConstructComponents.Loadout)):getStat(stat, fallback)
         end,
-        setPlayerTargetable = function(_, on) game.targetable = on end,
+        setPlayerTargetable = function(_, on) state.targetable = on end,
         unseen = function(self) return Deception.masked(self) end,
-        startArrivalGrace = function() game.arrivalGrace = true end,
+        startArrivalGrace = function() state.arrivalGrace = true end,
         clearAllTargets = function() game.target = nil end,
-        setCloak = function(_, on) game.cloak = { active = on } end,
+        setCloak = function(_, on) rawset(game, "cloak", { active = on }) end,
         isTarget = function(_, entity) return game.target == entity end,
     }
     for name, fn in pairs(extra) do rawset(game, name, fn) end
-    local npcs = NpcSystem(meridian)
+    local npcs = NpcSystem(game)
     npcs.rng = RNG.Create(seed or 11)
     npcs:setPlayer(ship)
-    game.npcs = npcs
+    rawset(game, "npcs", npcs)
     HeadlessEnv.setGlobal("Meridian", game)
-    return meridian, game, npcs
+    return game, state, npcs
 end
 
 --- An NPC among them, `x` game units off.
@@ -137,22 +149,20 @@ end
 ---@return NpcRecord
 local function npcAt(npcs, x, role, faction)
     local ship = env.makeMockShip({ name = role, pos = { x = x, y = 0, z = 0 }, health = 100, shield = 100, team = faction })
-    ---@type table<string, Entity>
-    local handle = { entity = ship }
-    ---@type table<string, Entity|string>
-    local label = { entity = ship, label = role }
+    local handle = setmetatable({ entity = ship }, DeceptionMockHandleMT)
+    local label = setmetatable({ entity = ship, label = role }, DeceptionMockLabelMT)
     ---@type NpcRecord
     local record = {
         faction = faction,
         role = role,
         toughness = 200,
-        handle = handle --[[@as ConstructHandle]],
+        handle = handle,
         entity = ship,
         body = assert(ship:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
         pilot = NpcComponents.Pilot(role, Config.game.npc.roles[role]),
         cargo = { count = 0, capacity = 20 },
         label = role,
-        labelEntry = label --[[@as WorldLabel]],
+        labelEntry = label,
     }
     npcs.records[#npcs.records + 1] = record
     npcs.byEntity[ship] = record
@@ -189,21 +199,21 @@ end
 print("2. Falseface Beacon")
 do
     local ship = shipWith(0, { "Falseface Beacon" })
-    local meridian, game, npcs = gameWith(ship)
+    local meridian, state, npcs = gameWith(ship)
     local pirate = npcAt(npcs, 2, "pirate", Factions.Pirate)
     pirate.pilot:pushAction(Attack(ship))
     local ok = AbilitySystem:trigger(ship, "falseFace", meridian)
-    check(not ok and game.targetable, "refused while a ship is attacking")
+    check(not ok and state.targetable, "refused while a ship is attacking")
     pirate.pilot.actions = {}
-    check(AbilitySystem:trigger(ship, "falseFace", meridian) and Deception.masked(meridian) and not game.targetable,
+    check(AbilitySystem:trigger(ship, "falseFace", meridian) and Deception.masked(meridian) and not state.targetable,
         "passes for another ship")
     npcs:setPlayerVisibility(false, 1, Deception.masked(meridian))
     local seen = false
     for _, contact in ipairs(npcs:contacts()) do if contact.entity == ship then seen = true end end
     check(not seen, "no pilot picks it out")
-    game.playerBattery = { isFiring = function() return true end }
+    rawset(meridian, "playerBattery", { isFiring = function() return true end })
     Deception.update(meridian, 0.1)
-    check(not Deception.masked(meridian) and game.targetable, "its own guns give it away")
+    check(not Deception.masked(meridian) and state.targetable, "its own guns give it away")
 end
 
 print("3. Silence Engine")
@@ -225,10 +235,10 @@ end
 print("4. Conjoined Fate")
 do
     local ship = shipWith(0, { "Conjoined Fate" })
-    local meridian, game, npcs = gameWith(ship)
+    local meridian, _, npcs = gameWith(ship)
     local prey = npcAt(npcs, 3, "pirate", Factions.Pirate)
     check(not AbilitySystem:trigger(ship, "conjoinedFate", meridian), "needs a locked ship")
-    game.target = prey.entity
+    meridian.target = prey.entity
     check(AbilitySystem:trigger(ship, "conjoinedFate", meridian) and (prey._interdictedUntil or 0) > Engine:getTime()
         and GravityWellSystem:interdictor(meridian) == prey, "holds both ships out of warp")
     AbilitySystem:update(ship, 21)
@@ -298,9 +308,7 @@ do
     local resin = assert(Items:getByName("Censer Resin"))
     PlayerCargo:get():add(resin.id, 9)
     PlayerCargo:get():addHot(resin.id, 3, 500)
-    ---@type table<string, string>
-    local at = { key = "home", label = "Home" }
-    local dock = at --[[@as StationDock]]
+    local dock = setmetatable({ key = "home", label = "Home" }, DeceptionMockDockMT)
     check(Deception.sendHome(meridian, dock) == 5 and PlayerFactories:hangar("home"):count(resin.id) == 5,
         "half of each stack reaches storage")
     check(PlayerFactories:hangar("home"):hotCount(resin.id, 100) == 3, "stolen goods arrive just as hot")

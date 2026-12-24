@@ -185,27 +185,32 @@ do
     PirateLord:reset()
     PlayerFaction:reset()
 
-    local hideoutDock = { key = "sys1:hideout_1", systemId = 1, label = "Redfang Den", hideout = true }
-    local outpostDock = { key = "sys1:outpost_1", systemId = 1, label = "Freeport", outpost = true }
+    ---@class (exact) LawMockDock : StationDock
+    ---@field __index? LawMockDock
+    local LawMockDockMT = {}
+    LawMockDockMT.__index = LawMockDockMT
 
-    check(PirateLord:ownsFence(hideoutDock --[[@as StationDock]]) == false,
+    local hideoutDock = setmetatable({ key = "sys1:hideout_1", systemId = 1, label = "Redfang Den", hideout = true }, LawMockDockMT)
+    local outpostDock = setmetatable({ key = "sys1:outpost_1", systemId = 1, label = "Freeport", outpost = true }, LawMockDockMT)
+
+    check(PirateLord:ownsFence(hideoutDock) == false,
         "unseized hideout fence is not owned by player")
-    local clanRate, clanSell, clanBuy = PirateLord:fenceRates(hideoutDock --[[@as StationDock]])
+    local clanRate, clanSell, clanBuy = PirateLord:fenceRates(hideoutDock)
     check(clanBuy > clanSell, string.format("clan contraband buy > sell (%.2f > %.2f)", clanBuy, clanSell))
 
     -- Seize hideout
     PirateLord.seized[hideoutDock.key] = { systemId = 1, label = hideoutDock.label, clan = "p3" }
     check(PirateLord:seizedIn(1) == 1 and #PirateLord:dens() == 1, "seized hideout appears in dens() and seizedIn()")
-    check(PirateLord:ownsFence(hideoutDock --[[@as StationDock]]) == true, "seized hideout fence is owned by player")
-    local ownRate, ownSell, ownBuy = PirateLord:fenceRates(hideoutDock --[[@as StationDock]])
+    check(PirateLord:ownsFence(hideoutDock) == true, "seized hideout fence is owned by player")
+    local ownRate, ownSell, ownBuy = PirateLord:fenceRates(hideoutDock)
     check(ownRate >= clanRate, string.format("own fence rate >= clan rate (%.2f >= %.2f)", ownRate, clanRate))
     check(ownBuy > ownSell, "own fence contraband buy > sell")
 
     -- Outpost fence requires Black Flag
-    check(PirateLord:ownsFence(outpostDock --[[@as StationDock]]) == false, "outpost fence not pirate-owned without Black Flag")
+    check(PirateLord:ownsFence(outpostDock) == false, "outpost fence not pirate-owned without Black Flag")
     PlayerFaction.founded = true
     PlayerFaction.path = "pirate"
-    check(PirateLord:ownsFence(outpostDock --[[@as StationDock]]) == true, "outpost fence owned under Black Flag")
+    check(PirateLord:ownsFence(outpostDock) == true, "outpost fence owned under Black Flag")
 
     -- Deterministic contraband demand & prices
     local m1 = PirateLord:contrabandDemand(42, 1, 4, 101)
@@ -215,7 +220,7 @@ do
     check(PirateLord:contrabandDemandLabel(0.85) == "low demand", "demand label for 0.85 is low demand")
     check(PirateLord:contrabandDemandLabel(1.00) == "steady demand", "demand label for 1.00 is steady demand")
 
-    local sPrice, bPrice = PirateLord:contrabandPrices(hideoutDock --[[@as StationDock]], 101, 1000, 42, 1, 4)
+    local sPrice, bPrice = PirateLord:contrabandPrices(hideoutDock, 101, 1000, 42, 1, 4)
     check(sPrice >= 1 and bPrice > sPrice,
         string.format("contrabandPrices strictly enforces buy > sell (%d > %d)", bPrice, sPrice))
 

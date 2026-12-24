@@ -42,9 +42,11 @@ HeadlessEnv.setGlobal("insert", table.insert)
 HeadlessEnv.setGlobal("remove", table.remove)
 rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 
+---@class (exact) TestPdQuat : Quat
+---@field __index? TestPdQuat
 local QuatMT = {}
 QuatMT.__index = QuatMT
-local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) --[[@as Quat]]
+local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
@@ -70,12 +72,17 @@ HeadlessEnv.setGlobal("Quat", {
 local addContactCalls = 0
 local clearContactsCalls = 0
 
+---@class (exact) TestPdShotField : ShotField
+---@field __index? TestPdShotField
+local TestPdShotFieldMT = {}
+TestPdShotFieldMT.__index = TestPdShotFieldMT
+
 ---@return ShotField
 local function createMockShotField()
     local nextSlot = 0
     ---@type table<integer, TestPdShotSlot>
     local slots = {}
-    local field = {}
+    local field = setmetatable({}, TestPdShotFieldMT)
 
     function field:clearContacts()
         clearContactsCalls = clearContactsCalls + 1
@@ -150,7 +157,7 @@ local function createMockShotField()
         return s and s.flown or 0
     end
 
-    return field --[[@as ShotField]]
+    return field
 end
 
 HeadlessEnv.setGlobal("ShotField", {
@@ -224,12 +231,16 @@ local function check(cond, msg)
 end
 
 ---@class (exact) TestPdBody : RigidBody
+---@field __index? TestPdBody
 ---@field _pos Position
 ---@field _rot Quat
 ---@field _vel Vec3f
 ---@field _angVel Vec3f
 ---@field _scale number
 ---@field _radius number
+---@field toWorldScaled? fun(self: TestPdBody, v: Vec3f): Position
+local TestPdBodyMT = {}
+TestPdBodyMT.__index = TestPdBodyMT
 
 ---@param x number
 ---@param y number
@@ -237,14 +248,14 @@ end
 ---@param omitGetVelocity? boolean
 ---@return TestPdBody
 local function makeBody(x, y, z, omitGetVelocity)
-    local rb = {
+    local rb = setmetatable({
         _pos = Position(x, y, z),
         _rot = identityQuat,
         _vel = Vec3f(0, 0, 0),
         _angVel = Vec3f(0, 0, 0),
         _scale = 1.0,
         _radius = 0.1,
-    }
+    }, TestPdBodyMT)
     function rb:getPos() return self._pos end
     ---@param p Position
     function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
@@ -258,7 +269,7 @@ local function makeBody(x, y, z, omitGetVelocity)
     function rb:getScale() return self._scale end
     function rb:getBoundingRadius() return self._radius end
     function rb:toWorldScaled(_) return self._pos end
-    return rb --[[@as TestPdBody]]
+    return rb
 end
 
 ---@param name string
@@ -275,7 +286,7 @@ local function makeArmedShip(name, x, y, z, weaponDefs, omitGetVelocity)
         ConstructComponents.Targetable("alpha", "large"))
     local shipBody = makeBody(x, y, z, omitGetVelocity)
     local rbComp = assert(ship:get(PhysicsComponents.RigidBody))
-    rbComp:setRigidBody(shipBody --[[@as RigidBody]])
+    rbComp:setRigidBody(shipBody)
 
     ---@type WeaponMount[]
     local turrets = {}
@@ -309,7 +320,12 @@ local function makeArmedShip(name, x, y, z, weaponDefs, omitGetVelocity)
         loadout[m] = { mountId = mountId, weapon = w }
     end
 
-    local construction = {
+    ---@class (exact) TestPdConstruction : ArmedShipConstruction
+    ---@field __index? TestPdConstruction
+    local TestPdConstructionMT = {}
+    TestPdConstructionMT.__index = TestPdConstructionMT
+
+    local construction = setmetatable({
         ship = ship,
         shipHandle = { root = ship, bodyComponent = rbComp },
         shipBody = shipBody,
@@ -323,8 +339,8 @@ local function makeArmedShip(name, x, y, z, weaponDefs, omitGetVelocity)
         mountIds = mountIds,
         defaultWeapon = weaponDefs[1],
         loadout = loadout,
-    }
-    local battery = WeaponBattery(construction --[[@as ArmedShipConstruction]], {
+    }, TestPdConstructionMT)
+    local battery = WeaponBattery(construction, {
         name = name .. "_bat",
         team = "alpha",
         aiActive = true,

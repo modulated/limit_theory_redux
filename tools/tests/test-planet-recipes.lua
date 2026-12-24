@@ -72,6 +72,17 @@ local function finite(v)
     return false
 end
 
+---@param va number|Vec3f|boolean|nil
+---@param vb number|Vec3f|boolean|nil
+---@return boolean
+local function sameVal(va, vb)
+    if type(va) == "number" and type(vb) == "number" then return va == vb end
+    if type(va) == "table" and type(vb) == "table" then
+        return va.x == vb.x and va.y == vb.y and va.z == vb.z
+    end
+    return false
+end
+
 local validTypes = {}
 for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
 
@@ -101,18 +112,18 @@ for _, planetType in ipairs(types) do
     check(PlanetRecipes.has(planetType), planetType .. " has a recipe")
     for seed = 1, 20 do
         local recipe = assert(PlanetRecipes.make(planetType, RNG.Create(seed)))
-        local bake = recipe.bake --[[@as table<string, number|Vec3f>]]
+        local bake = recipe.bake
         for _, name in ipairs(params) do
-            check(finite(bake[name]), ("%s seed %d sets bake.%s"):format(planetType, seed, name))
+            check(finite(rawget(bake, name)), ("%s seed %d sets bake.%s"):format(planetType, seed, name))
         end
         for name in pairs(bake) do
             local known = false
             for _, p in ipairs(params) do known = known or p == name end
             check(known, ("%s bake.%s is a Params field of gen/planetbake"):format(planetType, name))
         end
-        local look = recipe.look --[[@as table<string, number|Vec3f>]]
+        local look = recipe.look
         for _, name in ipairs(lookFields) do
-            check(finite(look[name]), ("%s seed %d sets look.%s"):format(planetType, seed, name))
+            check(finite(rawget(look, name)), ("%s seed %d sets look.%s"):format(planetType, seed, name))
         end
         check(look.sunLight > 0, planetType .. " is lit")
         check(type(recipe.clouds) == "boolean", planetType .. " says whether it has clouds")
@@ -122,11 +133,9 @@ for _, planetType in ipairs(types) do
     local a = assert(PlanetRecipes.make(planetType, RNG.Create(77)))
     local b = assert(PlanetRecipes.make(planetType, RNG.Create(77)))
     for _, name in ipairs(params) do
-        local va = (a.bake --[[@as table<string, number|Vec3f>]])[name]
-        local vb = (b.bake --[[@as table<string, number|Vec3f>]])[name]
-        local same = type(va) == "number" and va == vb
-            or type(va) == "table" and va.x == vb.x and va.y == vb.y and va.z == vb.z
-        check(same, ("%s bake.%s is the same for the same seed"):format(planetType, name))
+        local va = rawget(a.bake, name)
+        local vb = rawget(b.bake, name)
+        check(sameVal(va, vb), ("%s bake.%s is the same for the same seed"):format(planetType, name))
     end
 end
 
@@ -143,9 +152,9 @@ do
             check(PlanetRecipes.hasMoon(mineral), mineral .. " colours the moons that hold it")
             for seed = 1, 20 do
                 local recipe = PlanetRecipes.moon(mineral, RNG.Create(seed))
-                local bake = recipe.bake --[[@as table<string, number|Vec3f>]]
+                local bake = recipe.bake
                 for _, name in ipairs(params) do
-                    check(finite(bake[name]), ("%s moon seed %d sets bake.%s"):format(mineral, seed, name))
+                    check(finite(rawget(bake, name)), ("%s moon seed %d sets bake.%s"):format(mineral, seed, name))
                 end
                 check(recipe.bake.frozen == (kind == "moon_icy" and 1 or 0), mineral .. ": only an icy moon is ice")
             end
@@ -169,13 +178,12 @@ do
             local label = ringType .. " ring of " .. planetType
             for seed = 1, 20 do
                 local ring = RingRecipes.make(ringType, planetType, RNG.Create(seed))
-                local again = RingRecipes.make(ringType, planetType, RNG.Create(seed)) --[[@as table<string, number|Vec3f>]]
-                for name, value in pairs(ring --[[@as table<string, number|Vec3f>]]) do
+                local again = RingRecipes.make(ringType, planetType, RNG.Create(seed))
+                for name, value in pairs(ring) do
                     check(finite(value), ("%s seed %d sets %s"):format(label, seed, name))
                     check(src:find("look." .. name, 1, true) ~= nil, "PlanetMaterials.ring passes look." .. name)
-                    local other = again[name]
-                    check(type(value) == "number" and value == other
-                        or type(value) == "table" and value.x == other.x and value.y == other.y and value.z == other.z,
+                    local other = rawget(again, name)
+                    check(sameVal(value, other),
                         ("%s: %s is the same for the same seed"):format(label, name))
                 end
                 check(ring.innerEnd > 0 and ring.mainEnd > ring.innerEnd and ring.mainEnd < 0.9,

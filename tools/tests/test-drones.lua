@@ -50,20 +50,42 @@ local function check(cond, msg)
     end
 end
 
----@class (exact) DronesTestGame : HeadlessMockGame
----@field npcs NpcSystem
+---@class (exact) DronesMockHandle : ConstructHandle
+---@field __index? DronesMockHandle
+local DronesMockHandleMT = {}
+DronesMockHandleMT.__index = DronesMockHandleMT
+
+---@class (exact) DronesMockLabel : WorldLabel
+---@field __index? DronesMockLabel
+local DronesMockLabelMT = {}
+DronesMockLabelMT.__index = DronesMockLabelMT
+
+---@class (exact) DronesMockZone : ResourceZone
+---@field __index? DronesMockZone
+local DronesMockZoneMT = {}
+DronesMockZoneMT.__index = DronesMockZoneMT
+
+---@class (exact) DronesMockHulk : SalvageHulk
+---@field __index? DronesMockHulk
+local DronesMockHulkMT = {}
+DronesMockHulkMT.__index = DronesMockHulkMT
+
+---@class (exact) DronesMockPlayerDeath : MeridianPlayerDeath
+---@field __index? DronesMockPlayerDeath
+local DronesMockPlayerDeathMT = {}
+DronesMockPlayerDeathMT.__index = DronesMockPlayerDeathMT
 
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
 ---@return Meridian meridian, NpcSystem npcs
 local function gameWith(ship)
     AbilitySystem:reset()
-    local game = env.makeMockGame({ playerShip = ship, seed = 11, simTime = 100 }) --[[@as DronesTestGame]]
-    local npcs = NpcSystem(game --[[@as Meridian]])
+    local game = env.makeMockGame({ playerShip = ship, seed = 11, simTime = 100 })
+    local npcs = NpcSystem(game)
     npcs:setPlayer(ship)
     game.npcs = npcs
     HeadlessEnv.setGlobal("Meridian", game)
-    return game --[[@as Meridian]], npcs
+    return game, npcs
 end
 
 --- An NPC among them, `x` game units off.
@@ -74,22 +96,20 @@ end
 ---@return NpcRecord
 local function npcAt(npcs, x, role, faction)
     local ship = env.makeMockShip({ name = role, pos = { x = x, y = 0, z = 0 }, health = 100, shield = 100, team = faction })
-    ---@type table<string, Entity>
-    local handle = { entity = ship }
-    ---@type table<string, Entity|string>
-    local label = { entity = ship, label = role }
+    local handle = setmetatable({ entity = ship }, DronesMockHandleMT)
+    local label = setmetatable({ entity = ship, label = role }, DronesMockLabelMT)
     ---@type NpcRecord
     local record = {
         faction = faction,
         role = role,
         toughness = 200,
-        handle = handle --[[@as ConstructHandle]],
+        handle = handle,
         entity = ship,
         body = assert(ship:get(env.PhysicsComponents.RigidBody)):getRigidBody(),
         pilot = NpcComponents.Pilot(role, Config.game.npc.roles[role]),
         cargo = { count = 0, capacity = 20 },
         label = role,
-        labelEntry = label --[[@as WorldLabel]],
+        labelEntry = label,
     }
     npcs.records[#npcs.records + 1] = record
     npcs.byEntity[ship] = record
@@ -180,10 +200,9 @@ check(use("familiar", FAMILIAR) and #Drones.out == 1, "after which it flies agai
 check(use("familiar", FAMILIAR) and #Drones.out == 0, "the same command calls it back")
 
 local zones = ResourceZones.zones
----@type table<string, string|number|NpcPoint>
-local rift = { kind = "rift", position = { x = 5, y = 0, z = 0 }, radius = 4, remaining = 10 }
+local rift = setmetatable({ kind = "rift", position = { x = 5, y = 0, z = 0 }, radius = 4, remaining = 10 }, DronesMockZoneMT)
 use("familiar", FAMILIAR)
-ResourceZones.zones = { rift --[[@as ResourceZone]] }
+ResourceZones.zones = { rift }
 Drones.update(game, 0.1)
 check(#Drones.out == 0, "it comes home by a rift")
 check(not use("familiar", FAMILIAR), "and won't go out by one")
@@ -195,9 +214,7 @@ nearest = nil
 Drones.reset()
 check(use("carrionDrones", CARRION) and #Drones.out == c.carrion.count, "a flock goes out")
 local hulkShip = env.makeMockShip({ name = "Wreck", pos = { x = 3, y = 0, z = 0 }, health = 1, shield = 0 })
----@type table<string, Entity|number|NpcPoint>
-local hulk = { entity = hulkShip, pos = { x = 3, y = 0, z = 0 }, charges = 3, maxCharges = 3, scale = 0.03 }
-local wreck = hulk --[[@as SalvageHulk]]
+local wreck = setmetatable({ entity = hulkShip, pos = { x = 3, y = 0, z = 0 }, charges = 3, maxCharges = 3, scale = 0.03 }, DronesMockHulkMT)
 SalvageSites.shipWrecks = { wreck }
 SalvageSites.vanish = function() end
 game.releaseTarget = function() end
@@ -231,9 +248,7 @@ for _, drone in ipairs(Drones.out) do put(drone.record, 2) end
 for _ = 1, c.carrion.feed do Drones.update(game, 1) end
 check(weakHealth:getCurrentHealth() >= 1 and weakHealth:getCurrentHealth() < 40, "which they bite, and never finish off")
 check(one.laden == c.carrion.repairLiving, "and take a little home from")
----@type table<string, number>
-local death = {}
-game.playerDead = death --[[@as MeridianPlayerDeath]]
+game.playerDead = setmetatable({}, DronesMockPlayerDeathMT)
 Drones.update(game, 0.1)
 check(#Drones.out == 0, "with the ship gone they are gone")
 

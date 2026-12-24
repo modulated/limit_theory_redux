@@ -28,7 +28,7 @@ package.path = repoRoot .. "/tools/?.lua;" .. package.path
 
 local HeadlessCombat = require("lib.headless-combat")
 local combat = HeadlessCombat.setup({ repoRoot = repoRoot, quietWarn = true })
-local HeadlessEnv = combat.HeadlessEnv --[[@as HeadlessEnv]]
+local HeadlessEnv = combat.HeadlessEnv
 
 local MoveTo = require("Modules.NPC.Actions.MoveTo")
 local Orbit = require("Modules.NPC.Actions.Orbit")
@@ -41,7 +41,7 @@ local PatrollingJob = require("Modules.NPC.Jobs.Patrolling")
 local EscortJob = require("Modules.NPC.Jobs.Escort")
 local MaraudingJob = require("Modules.NPC.Jobs.Marauding")
 local Factions = require("Modules.NPC.Factions")
-local Items = combat.Items --[[@as Items]]
+local Items = combat.Items
 
 local passed, failed = 0, 0
 
@@ -58,7 +58,7 @@ local function check(cond, msg)
 end
 
 ---@class (exact) NpcTestPilot
----@field stack NpcAction[]
+---@field stack (NpcAction|NpcRepeat)[]
 ---@field goal { x: number, y: number, z: number }|nil
 ---@field goalRange number|nil
 ---@field goalSpeed number|nil
@@ -67,9 +67,9 @@ end
 ---@field velocity { x: number, y: number, z: number }
 ---@field setGoal fun(self: NpcTestPilot, pos: { x: number, y: number, z: number }, range?: number, speed?: number)
 ---@field clearGoal fun(self: NpcTestPilot)
----@field pushAction fun(self: NpcTestPilot, action: NpcAction)
+---@field pushAction fun(self: NpcTestPilot, action: NpcAction|NpcRepeat)
 ---@field popAction fun(self: NpcTestPilot, npc: NpcRecord)
----@field currentAction fun(self: NpcTestPilot): NpcAction|nil
+---@field currentAction fun(self: NpcTestPilot): NpcAction|NpcRepeat|nil
 ---@field getActivity fun(self: NpcTestPilot): string
 
 ---@return NpcTestPilot
@@ -112,15 +112,44 @@ local function makePilot()
     return pilot
 end
 
+---@param act NpcAction|NpcRepeat|nil
+---@param flag "isFlee"|"isAttack"
+---@return boolean
+local function hasActionFlag(act, flag)
+    if not act then return false end
+    local v = rawget(act, flag)
+    if v ~= nil then return v == true end
+    local mt = getmetatable(act)
+    if type(mt) ~= "table" then return false end
+    if rawget(mt, flag) == true then return true end
+    local idx = rawget(mt, "__index")
+    return type(idx) == "table" and rawget(idx, flag) == true
+end
+
+---@class (exact) NpcJobsMockRecord : NpcRecord
+---@field __index? NpcJobsMockRecord
+local NpcJobsMockRecordMT = {}
+NpcJobsMockRecordMT.__index = NpcJobsMockRecordMT
+
+---@class (exact) NpcJobsMockSystem : NpcSystem
+---@field __index? NpcJobsMockSystem
+local NpcJobsMockSystemMT = {}
+NpcJobsMockSystemMT.__index = NpcJobsMockSystemMT
+
+---@class (exact) NpcJobsMockDock : StationDock
+---@field __index? NpcJobsMockDock
+local NpcJobsMockDockMT = {}
+NpcJobsMockDockMT.__index = NpcJobsMockDockMT
+
 ---@param name string
 ---@param pos { x: number, y: number, z: number }
 ---@param faction? string
----@return NpcRecord, NpcTestPilot, HeadlessRigidBody
+---@return NpcRecord, NpcTestPilot, RigidBody
 local function makeNpc(name, pos, faction)
     local entity = combat.makeMockShip({ name = name, pos = pos })
-    local rb = entity:get(combat.PhysicsComponents.RigidBody):getRigidBody() --[[@as HeadlessRigidBody]]
+    local rb = assert(entity:get(combat.PhysicsComponents.RigidBody)):getRigidBody()
     local pilot = makePilot()
-    local raw = {
+    local record = setmetatable({
         label = name,
         entity = entity,
         body = rb,
@@ -130,8 +159,8 @@ local function makeNpc(name, pos, faction)
         cargo = { count = 0, capacity = 20, item = nil, itemId = nil },
         rock = nil,
         manifest = {},
-    }
-    return raw --[[@as NpcRecord]], pilot, rb
+    }, NpcJobsMockRecordMT)
+    return record, pilot, rb
 end
 
 ---@class (exact) NpcTestCtxOverrides
@@ -200,7 +229,7 @@ local function makeCtx(overrides)
         sellDock = (overrides and overrides.sellDock) or function() return nil end,
         mining = (overrides and overrides.mining) or { findRock = function() return nil end },
     }
-    return raw --[[@as NpcSystem]]
+    return setmetatable(raw, NpcJobsMockSystemMT)
 end
 
 -- ============================================================================
@@ -253,17 +282,17 @@ do
 
     -- DockAt & Undock
     local stationEnt = combat.makeMockShip({ name = "Port", pos = { x = 20, y = 0, z = 0 } })
-    local dock = {
+    local dock = setmetatable({
         key = "sys1:port",
         label = "Port",
         entity = stationEnt,
         position = Position(20, 0, 0),
         radius = 1.0,
         faction = Factions.Security,
-    }
+    }, NpcJobsMockDockMT)
     rb:setPos(Position(15, 0, 0))
     ---@type NpcDockAt
-    local dockAct = DockAt(dock --[[@as StationDock]])
+    local dockAct = DockAt(dock)
     pilot:pushAction(dockAct)
     dockAct:onUpdate(npc, ctx, 0.5)
     check(pilot.docked == nil and pilot:currentAction() == dockAct,
@@ -318,7 +347,7 @@ do
     local miningAction = assert(MiningJob(miner, miningCtx))
     check(miningAction:getName() == "Mining",
         "Mining job returns Repeat action named 'Mining'")
-    minerPilot:pushAction(miningAction --[[@as NpcAction]])
+    minerPilot:pushAction(miningAction)
     miningAction:onUpdate(miner, miningCtx, 0.5)
     check(rock.claimed == miner, "Mining job claims target rock")
     check(#minerPilot.stack >= 3, string.format("Mining job queues MoveTo/MineAt/DockAt/Sell/Undock (%d on stack)", #minerPilot.stack))
@@ -338,7 +367,7 @@ do
     -- Passive scan detects threat and pushes Flee
     transport:onUpdatePassive(trader, transportCtx, 1.0)
     local traderAct = traderPilot:currentAction()
-    check(traderAct ~= nil and (traderAct --[[@as { isFlee?: boolean }]]).isFlee == true,
+    check(hasActionFlag(traderAct, "isFlee"),
         "Transport job passive scan pushes Flee when hostile is detected")
 
     combat.Registry:destroyEntity(miner.entity, Enums.Registry.EntityDestroyMode.DestroyChildren)
@@ -366,7 +395,7 @@ do
     patrolPilot:popAction(patrolShip)
     patrol:onUpdatePassive(patrolShip, patrolCtx, 1.0)
     local patrolAct = patrolPilot:currentAction()
-    check(patrolAct ~= nil and (patrolAct --[[@as { isAttack?: boolean }]]).isAttack == true,
+    check(hasActionFlag(patrolAct, "isAttack"),
         "Patrolling job engages detected hostile with Attack")
 
     -- Escort job
@@ -381,7 +410,7 @@ do
         "Escort job holds formation slot relative to charge")
     escort:onUpdatePassive(guard, escortCtx, 1.0)
     local guardAct = guardPilot:currentAction()
-    check(guardAct ~= nil and (guardAct --[[@as { isAttack?: boolean }]]).isAttack == true,
+    check(hasActionFlag(guardAct, "isAttack"),
         "Escort job pushes leashed Attack when hostile threatens charge")
 
     -- Marauding job
@@ -395,7 +424,7 @@ do
     check(#piratePilot.stack == 3, "Marauding job pushes Wait + MoveTo search pair")
     maraud:onUpdatePassive(pirate, maraudCtx, 1.0)
     local pirateAct = piratePilot:currentAction()
-    check(pirateAct ~= nil and (pirateAct --[[@as { isAttack?: boolean }]]).isAttack == true,
+    check(hasActionFlag(pirateAct, "isAttack"),
         "Marauding job pushes Attack when prey is spotted")
 
     combat.Registry:destroyEntity(patrolShip.entity, Enums.Registry.EntityDestroyMode.DestroyChildren)

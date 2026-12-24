@@ -50,9 +50,22 @@ local NpcComponents = require("Modules.NPC.Components")
 local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 
----@class (exact) StationLike
+---@class (exact) StationLike : Entity
+---@field __index? StationLike
 ---@field isTradeHub boolean
 ---@field get fun(self: StationLike, kind: StockComponent|ProductionComponent): StockComponent|nil
+local StationLikeMT = {}
+StationLikeMT.__index = StationLikeMT
+
+---@class (exact) EncounterMockHandle : ConstructHandle
+---@field __index? EncounterMockHandle
+local EncounterMockHandleMT = {}
+EncounterMockHandleMT.__index = EncounterMockHandleMT
+
+---@class (exact) EncounterMockLabel : WorldLabel
+---@field __index? EncounterMockLabel
+local EncounterMockLabelMT = {}
+EncounterMockLabelMT.__index = EncounterMockLabelMT
 
 local passed, failed = 0, 0
 ---@param cond boolean
@@ -116,13 +129,13 @@ local function spawn(_, role, at, _seed, overrides)
     local mockShip = env.makeMockShip({ name = role, health = health, shield = def.maxShield, sizeClass = def.sizeClass,
         pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, EncounterMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, EncounterMockLabelMT)
     ---@type NpcRecord
     local record = {
-        faction = def.faction, role = role, toughness = 1, handle = handle --[[@as ConstructHandle]], entity = mockShip,
+        faction = def.faction, role = role, toughness = 1, handle = handle, entity = mockShip,
         body = body:getRigidBody(), pilot = NpcComponents.Pilot(role, def), battery = nil,
-        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry --[[@as WorldLabel]],
+        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
@@ -161,7 +174,7 @@ local npcs = {
     game = mock,
 }
 rawset(mock, "npcs", npcs)
-local game = mock --[[@as Meridian]]
+local game = mock
 
 ---@param n number
 local function clock(n) rawset(mock, "simTime", n) end
@@ -490,10 +503,9 @@ local shard = assert(Items:getByName("Attendant's Shard"))
 check(shard.prize == true, "it is only ever won")
 local Economy = require("Modules.Economy.Components")
 local stock = Economy.Stock()
----@type StationLike
-local hub = { isTradeHub = true, get = function(_, kind) return kind == Economy.Stock and stock or nil end }
-check(StationTradeSystem:trades(hub --[[@as StationEntity]], assert(Items:getByName("Energy Cell")).id)
-    and not StationTradeSystem:trades(hub --[[@as StationEntity]], shard.id), "no station stocks one, or asks for one")
+local hub = setmetatable({ isTradeHub = true, get = function(_, kind) return kind == Economy.Stock and stock or nil end }, StationLikeMT)
+check(StationTradeSystem:trades(hub, assert(Items:getByName("Energy Cell")).id)
+    and not StationTradeSystem:trades(hub, shard.id), "no station stocks one, or asks for one")
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)
