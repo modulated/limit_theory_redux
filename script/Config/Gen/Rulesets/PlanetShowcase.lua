@@ -38,6 +38,9 @@ local Ruleset = {
             type = {
                 type = Enums.Gen.Rule.Custom,
                 default = Enums.Gen.PlanetTypes.Rocky,
+                ---@param rng RNG
+                ---@param _rule Rule
+                ---@param _context GenerationContext
                 fn = function(rng, _rule, _context)
                     -- LTR_PLANET_RES sets the size of its maps (a small one bakes
                     -- fast on a software renderer)
@@ -89,6 +92,9 @@ local Ruleset = {
             type = {
                 type = Enums.Gen.Rule.Custom,
                 default = Enums.Gen.AsteroidRingTypes.None,
+                ---@param rng RNG
+                ---@param _rule Rule
+                ---@param context GenerationContext
                 fn = function(rng, _rule, context)
                     -- LTR_PLANET_RING picks one (to look at or capture a kind)
                     local forced = os.getenv("LTR_PLANET_RING")

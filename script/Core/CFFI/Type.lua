@@ -87,6 +87,8 @@ function TypeT:appendMethod(name, fn)
     assert(not self.defined, "Attempting to wrap method in already-defined type")
     local prev = self.methods[name]
     if prev then
+        ---@generic A
+        ---@param ... A
         self.methods[name] = function(...)
             prev(...)
             fn(...)

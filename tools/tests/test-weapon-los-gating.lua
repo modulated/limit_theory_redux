@@ -35,6 +35,8 @@ HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
 
 -- Stub engine-only modules referenced by WeaponSystem.lua
 HeadlessEnv.setPreload("Modules.Constructs.Entities.PointLightEffectEntity", function()
+    ---@param serial GameSeed
+    ---@param cfg PointLightEffectConfig|nil
     return function(serial, cfg) return { serial = serial, cfg = cfg } end
 end)
 HeadlessEnv.setPreload("Modules.Physics.Components", function()

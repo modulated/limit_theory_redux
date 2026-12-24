@@ -125,13 +125,17 @@ function onDef_EventBus_t(_t, mt)
         if Profiler then
             local scope = string.format("Lua.%s.%s", subName, evName)
             local beginScope, endScope = Profiler.Begin, Profiler.End
-            EventTunnels[tunnelId] = function(...)
+            ---@param eventData EventData
+            ---@param payload PayloadValue|nil
+            EventTunnels[tunnelId] = function(eventData, payload)
                 beginScope(scope)
-                callback(ctxTable, ...)
+                callback(ctxTable, eventData, payload)
                 endScope()
             end
         else
-            EventTunnels[tunnelId] = function(...) callback(ctxTable, ...) end
+            ---@param eventData EventData
+            ---@param payload PayloadValue|nil
+            EventTunnels[tunnelId] = function(eventData, payload) callback(ctxTable, eventData, payload) end
         end
         return tunnelId
     end
