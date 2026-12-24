@@ -1,9 +1,11 @@
----@class (exact) Map
+---@class Map: { [string]: fun(...): ... }
 ---@field __index fun(...): ...
----@overload fun(ctor: (fun(): unknown)|List): MapInstance<unknown, unknown>
+---@field [string] fun(...): ...
+---@overload fun<K, V>(ctor: (fun(): V)|List): MapInstance<K, V>
 local Map = Class("Map",
-    ---@param self MapInstance<unknown, unknown>
-    ---@param ctor fun(): unknown
+    ---@generic K, V
+    ---@param self MapInstance<K, V>
+    ---@param ctor fun(): V
     function(self, ctor)
         self.__ctor = ctor
     end)
@@ -17,7 +19,7 @@ local Map = Class("Map",
 ---@param k K
 ---@return V
 function Map.__index(t, k)
-    local method = rawget(Map --[[@as table<string, unknown>]], k)
+    local method = type(k) == "string" and Map[k] or nil
     if method ~= nil then
         return method
     end

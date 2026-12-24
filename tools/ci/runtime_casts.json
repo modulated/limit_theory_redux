@@ -1,19 +1,7 @@
 {
   "_comment": "Unchecked runtime casts (`--[[@as ...]]` in script/ and ffi_ext/, full-override `---@cast` across checked files, and broad lossy casts in tools/), from before the rule (tools/ci/runtime_casts.py). Counts only go down: fix upstream types or use narrowing (`---@cast x -nil`), then run python3 tools/ci/lua_check.py --update-cast-baseline",
   "files": {
-    "script/Core/CFFI/Type.lua": 1,
-    "script/Core/ECS/Component.lua": 1,
-    "script/Core/ECS/Mesh/CelestialObjects/AsteroidMesh.lua": 1,
-    "script/Core/ECS/Mesh/Util/GenUtil.lua": 3,
-    "script/Core/ECS/Registry.lua": 3,
-    "script/Core/Structures/Class.lua": 2,
-    "script/Core/Structures/List.lua": 1,
-    "script/Core/Structures/Map.lua": 1,
-    "script/Init.lua": 2,
-    "script/Main.lua": 1,
     "script/States/App/Meridian.lua": 1,
-    "script/States/App/Meridian/WorldAndScene.lua": 5,
-    "tools/tests/test-beam-source-ship.lua": 1,
-    "tools/tests/test-npc-combat-and-bounties.lua": 2
+    "script/States/App/Meridian/WorldAndScene.lua": 5
   }
 }

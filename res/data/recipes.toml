@@ -4191,4 +4191,19 @@ outputs = [
     { item = "Industrial Waste", count = 50 },
 ]
 
-# The next free recipe id: 270
+[[recipe]]
+id = 270
+name = "Tongue-Voiced Mirage Shroud"
+class = "Factory"
+duration = 700
+inputs = [
+    { item = "Caller's Tongue", count = 2 },
+    { item = "Energy Cell", count = 20 },
+    { item = "Optics Matrix", count = 3 },
+]
+outputs = [
+    { item = "Mirage Shroud", count = 1 },
+    { item = "Industrial Waste", count = 20 },
+]
+
+# The next free recipe id: 271

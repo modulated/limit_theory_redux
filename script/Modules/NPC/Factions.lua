@@ -16,6 +16,8 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---   Proctors (Modules/NPC/Proctors.lua)
 --- - `Factions.Rift`: what comes out of rifts, against everyone
 ---   (Modules/NPC/RiftEntities.lua)
+--- - `Factions.Shape`: a Follower that only follows, against nobody yet
+---   (Modules/NPC/RiftHunters.lua)
 ---
 --- Who is hostile to whom goes by kind (Config.game.factions), and two
 --- pirate clans are hostile to each other. With the player it is the
@@ -32,6 +34,7 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field Pirate string
 ---@field Vesperate string
 ---@field Rift string
+---@field Shape string
 ---@field polities fun(): Polities
 ---@field reputation fun(): Reputation
 ---@field polity fun(faction: string|nil): Polity|nil
@@ -58,6 +61,7 @@ local Factions = {
     Pirate = "pirate",
     Vesperate = "vesperate",
     Rift = "rift",
+    Shape = "shape",
 }
 
 ---@class (exact) FactionKindConfig
@@ -145,6 +149,7 @@ end
 ---@return boolean
 function Factions.isHostile(a, b)
     if a == b then return false end
+    if a == Factions.Shape or b == Factions.Shape then return false end
     if a == Factions.Rift or b == Factions.Rift then return true end
     if a == Factions.Vesperate or b == Factions.Vesperate then
         local other = a == Factions.Vesperate and b or a

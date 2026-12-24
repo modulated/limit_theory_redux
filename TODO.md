@@ -90,8 +90,6 @@ In order: each step builds on the one before.
          a station yet. One destroyed is lost for good.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **The entities that hunt**: the Caller and the Follower. Rare, destroyable, weak in
-         gravity wells, as the Motes and Husks are (`Modules/NPC/RiftEntities.lua`).
    - [ ] **Capital hulls**, **human enemies**, **endgame entities**, then **names and lore**.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones

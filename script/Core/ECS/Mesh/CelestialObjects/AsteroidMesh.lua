@@ -165,7 +165,6 @@ end
 ---@class (exact) AsteroidMeshModule
 ---@field generateJob fun(seed: GameSeed, lodRanges?: number[][]): AsteroidMeshJob
 ---@overload fun(seed: GameSeed, lodRanges?: number[][]): LodMesh
-
 local AsteroidMesh = setmetatable({
     generateJob = GenerateAsteroidMeshJob,
 }, {
@@ -176,6 +175,6 @@ local AsteroidMesh = setmetatable({
     __call = function(_, seed, lodRanges)
         return GenerateAsteroidMesh(seed, lodRanges)
     end,
-}) --[[@as AsteroidMeshModule]]
+})
 
 return AsteroidMesh

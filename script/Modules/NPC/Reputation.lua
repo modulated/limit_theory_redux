@@ -95,7 +95,7 @@ end
 ---@param amount number
 function Reputation:modify(faction, amount)
     -- (nothing out of a rift keeps count)
-    if faction == Factions.Player or faction == Factions.Rift then return end
+    if faction == Factions.Player or faction == Factions.Rift or faction == Factions.Shape then return end
     local old = self:get(faction)
     local new = math.min(math.max(old + amount, Config.game.dispoMin), Config.game.dispoMax)
     if new == old then return end

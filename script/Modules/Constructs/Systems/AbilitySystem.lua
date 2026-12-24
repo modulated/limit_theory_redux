@@ -932,6 +932,7 @@ HANDLERS.vesperBell = function(ship, fitting, game)
     end
     emitAbilityFeedback(ship, game, string.format("Vesper Bell: %d ship%s revealed. %d hostile ship%s heard it",
         #near, #near == 1 and "" or "s", heard, heard == 1 and "" or "s"), { 0.95, 0.80, 0.40 })
+    require("Modules.NPC.RiftHunters").rung(game, near)
     return true
 end
 

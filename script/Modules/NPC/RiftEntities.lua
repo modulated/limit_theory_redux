@@ -2,6 +2,7 @@ local CombatLog = require("Modules.Constructs.Systems.CombatLog")
 local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
 local Deception = require("Modules.Constructs.Systems.Deception")
+local Factions = require("Modules.NPC.Factions")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
@@ -19,9 +20,14 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---          loses them to a brighter one.
 ---   Husk   a lost ship flying again, with its own guns: badly, then better.
 ---
+--- (The Caller and the Follower come here once they show themselves:
+--- RiftHunters.)
+---
 --- They weaken in gravity, and it burns them: the nearest planet is a way out.
+---@alias RiftKind "motes"|"husk"|"caller"|"follower"
+
 ---@class (exact) RiftBrood what came out of a rift together
----@field kind "motes"|"husk"
+---@field kind RiftKind
 ---@field records NpcRecord[]
 ---@field home NpcPoint where it came out
 ---@field bornAt number
@@ -49,6 +55,8 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field coming RiftEmergence[]
 ---@field tears RiftTear[]
 ---@field timer number|nil seconds to the next that comes by itself
+---@field systemId integer|nil the system all this is in
+---@field adopt fun(game: Meridian, kind: RiftKind, record: NpcRecord)
 ---@field reset fun()
 ---@field omen fun(game: Meridian, zone: ResourceZone): "motes"|"husk"|nil
 ---@field trace fun(game: Meridian, zone: ResourceZone): string
@@ -58,7 +66,7 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field struck fun(target: Entity, shooter: Entity|nil, weaponId: integer|string|nil, at: NpcPoint)
 ---@field job fun(npc: NpcRecord, ctx: NpcSystem): NpcAction
 ---@field update fun(game: Meridian, dt: number)
-local RiftEntities = { broods = {}, coming = {}, tears = {}, timer = nil }
+local RiftEntities = { broods = {}, coming = {}, tears = {}, timer = nil, systemId = nil }
 
 local WARN, COLD = { 1.0, 0.45, 0.35 }, { 0.66, 0.86, 1.00 }
 
@@ -71,6 +79,15 @@ local LOST_SHIPS = {
 
 --- How bright each size of ship is to Motes, before what it is doing
 local BRIGHTNESS = { small = 0.3, medium = 0.5, large = 0.7, capital = 0.9 }
+
+--- What the log says when one gives up
+---@type table<RiftKind, string>
+local GONE = {
+    motes = "The Motes thin out, and are gone.",
+    husk = "The Husk goes dark, and is gone.",
+    caller = "The Caller goes quiet, and is gone.",
+    follower = "The Follower drops back, out of sight.",
+}
 
 local LOOK_EVERY = 3 -- seconds between looks for prey
 
@@ -110,7 +127,7 @@ local function kindOf(roll) return roll < cfg().husks and "husk" or "motes" end
 
 function RiftEntities.reset()
     RiftEntities.broods, RiftEntities.coming, RiftEntities.tears = {}, {}, {}
-    RiftEntities.timer = nil
+    RiftEntities.timer, RiftEntities.systemId = nil, nil
 end
 
 --- What is behind a rift, waiting: settled by where it stands, so that a
@@ -155,6 +172,19 @@ function RiftEntities.opened(game, zone)
     game:alert("RIFT", "Something is coming through.", WARN)
 end
 
+---@param kind RiftKind
+---@param records NpcRecord[]
+---@param at NpcPoint
+---@param t number
+---@return RiftBrood
+local function enlist(kind, records, at, t)
+    ---@type RiftBrood
+    local brood = { kind = kind, records = records, home = at, bornAt = t, fedAt = t, lookAt = 0, scatterUntil = 0,
+        dealt = 0, dealtHull = 0, tellAt = 0 }
+    RiftEntities.broods[#RiftEntities.broods + 1] = brood
+    return brood
+end
+
 --- It is here.
 ---@param game Meridian
 ---@param kind "motes"|"husk"
@@ -179,11 +209,16 @@ function RiftEntities.emerge(game, kind, at)
         })
     end
     if #records == 0 then return nil end
-    ---@type RiftBrood
-    local brood = { kind = kind, records = records, home = at, bornAt = t, fedAt = t, lookAt = 0, scatterUntil = 0,
-        dealt = 0, dealtHull = 0, tellAt = 0 }
-    RiftEntities.broods[#RiftEntities.broods + 1] = brood
-    return brood
+    return enlist(kind, records, at, t)
+end
+
+--- One that hunts has shown itself: it fights as the others do from here.
+---@param game Meridian
+---@param kind RiftKind
+---@param record NpcRecord
+function RiftEntities.adopt(game, kind, record)
+    local p = record.body:getPos()
+    enlist(kind, { record }, { x = p.x, y = p.y, z = p.z }, now(game))
 end
 
 --- The brood a ship belongs to.
@@ -207,7 +242,7 @@ local function playerSeen(game)
 end
 
 --- Whom a brood goes for: Motes the brightest ship in reach, a Husk the
---- nearest.
+--- nearest, and a Follower nobody but the player.
 ---@param game Meridian
 ---@param brood RiftBrood
 ---@param from NpcPoint
@@ -227,7 +262,7 @@ local function findPrey(game, brood, from)
         if score > most then best, most = entity, score end
     end
     for _, record in ipairs(game.npcs.records) do
-        if record.role ~= "motes" and record.role ~= "husk" and NpcLifecycle:isActive(record) and record.body then
+        if brood.kind ~= "follower" and record.faction ~= Factions.Rift and not record.disguise and NpcLifecycle:isActive(record) and record.body then
             weigh(record.entity, record.body:getPos(), (game.npcs:loudness(record)), 1)
         end
     end
@@ -325,7 +360,7 @@ function RiftEntities.job(npc, ctx)
     end
     local prey = brood.prey
     if prey and NpcLifecycle:isAlive(prey) then
-        if brood.kind == "husk" then return Actions.Attack(prey) end
+        if brood.kind ~= "motes" then return Actions.Attack(prey) end
         return Actions.Orbit(prey, cfg().motes.range * 0.4, 6, LOOK_EVERY, "Swarming")
     end
     return Actions.Orbit(brood.home, 1.5, 45, LOOK_EVERY, "Drifting")
@@ -423,8 +458,7 @@ local function live(game, brood, dt)
     if t - brood.bornAt > c.stay or t - brood.fedAt > c.idle then
         local here = game:shipPosition()
         if here and distance(here, first.body:getPos()) <= c.reach then
-            game:logMessage(brood.kind == "motes" and "The Motes thin out, and are gone."
-                or "The Husk goes dark, and is gone.", COLD)
+            game:logMessage(GONE[brood.kind], COLD)
         end
         for _, r in ipairs(brood.records) do game.npcs:remove(r, "gone back") end
         return false
@@ -453,7 +487,10 @@ local function rip(game, tear)
     ResourceZones:tear(game, tear.at, tear.lasts)
     FeedbackCue.emit("rift_open")
     game:alert("RIFT", "A rift has been torn open.", WARN)
-    if tear.byPlayer then require("Modules.NPC.Reputation"):modify("vesperate", -0.04) end
+    if tear.byPlayer then
+        require("Modules.NPC.Reputation"):modify("vesperate", -0.04)
+        require("Modules.NPC.RiftHunters").opened(game)
+    end
     if math.random() < chanceOf(game) then expect(game, kindOf(math.random()), tear.at) end
 end
 
@@ -464,6 +501,12 @@ function RiftEntities.update(game, dt)
     if not game.npcs or not game:isTravelGame() or not game.galaxy then
         RiftEntities.tears = {}
         return
+    end
+    if RiftEntities.systemId ~= game.currentSystemId then
+        if RiftEntities.systemId then -- (left behind)
+            RiftEntities.broods, RiftEntities.coming, RiftEntities.tears = {}, {}, {}
+        end
+        RiftEntities.systemId = game.currentSystemId
     end
     if #RiftEntities.tears > 0 then
         local tears = RiftEntities.tears

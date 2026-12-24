@@ -190,7 +190,7 @@ HeadlessEnv.setGlobal("Window", {
 ---@field _flight ShipFlightControlComponent|nil
 ---@field _gateCmp JumpGateComponent|nil
 ---@field isValid fun(self: NavMockEntity): boolean
----@field get fun(self: NavMockEntity, cls: unknown): TransformComponent|RigidBodyComponent|ShipFlightControlComponent|nil
+---@field get fun(self: NavMockEntity, cls: ComponentType): TransformComponent|RigidBodyComponent|ShipFlightControlComponent|nil
 local NavMockEntityMethods = {}
 local NavMockEntityMt = {
     __index = NavMockEntityMethods,
@@ -217,7 +217,7 @@ function NavMockEntityMethods:isValid()
 end
 
 ---@param self NavMockEntity
----@param cls unknown
+---@param cls ComponentType
 ---@return TransformComponent|RigidBodyComponent|ShipFlightControlComponent|nil
 function NavMockEntityMethods:get(cls)
     if cls == PhysicsComponents.Transform then return self._transform end

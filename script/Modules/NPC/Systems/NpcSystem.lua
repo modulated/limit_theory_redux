@@ -138,6 +138,7 @@ end
 ---@field namedUntil? number sim time until which the player's map names it however far off (Deception)
 ---@field tethered? boolean tied to the player by a Conjoined Fate
 ---@field wake? boolean a Warpscent Tracker is on its wake
+---@field disguise? boolean out of a rift, and pretending to be something else (RiftHunters)
 ---@field dreaded? boolean it has faced a Dread Standard already
 ---@field playerUnit? PlayerUnit
 ---@field holdPosition boolean|nil a player's wingman told to hold

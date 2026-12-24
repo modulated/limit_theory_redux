@@ -1039,7 +1039,7 @@ function Meridian:onCombatHit(event)
     if not self.playerShip or event.attacker ~= self.playerShip or not self.npcs then return end
     local record = self.npcs:recordOf(event.target)
     -- The player's own ships: friendly fire costs no standing with anyone
-    if not record or record.faction == Factions.Player then return end
+    if not record or record.faction == Factions.Player or record.disguise then return end
     local now = self.simTime or 0
     if not record.blamedAt or now - record.blamedAt >= 1.0 then
         record.blamedAt = now
@@ -1087,6 +1087,9 @@ end
 --- faction the bounty issuer is hostile to) bounty is paid.
 ---@param event CombatLogEvent
 function Meridian:onCombatKill(event)
+    -- (what only pretended to be a ship: nobody is wronged by its end)
+    local fallen = self.npcs and self.npcs:recordOf(event.target)
+    if fallen and fallen.disguise then require("Modules.NPC.RiftHunters").unmask(fallen) end
     if not self.npcs then return end
     -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
     -- its cargo home (onNpcDestroyed)
@@ -1677,6 +1680,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.Proctors").update(self, dt)
     require("Modules.NPC.StrayRaids").update(self, dt)
     require("Modules.NPC.RiftEntities").update(self, dt)
+    require("Modules.NPC.RiftHunters").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     Profiler.End()

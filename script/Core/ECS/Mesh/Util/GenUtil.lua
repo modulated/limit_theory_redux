@@ -32,24 +32,23 @@ function GenUtil.FindMountPoint(mesh, bsp, rng, normal, facing, maxTries)
 end
 --]]
 
----@alias ShaderParamField number|Vec2f|Vec3f|Vec4f
-
 --- Write `value` into the `Params` field `p[name]`: numbers and booleans
 --- directly, vectors component by component (`Vec3f` into a `vec3`, ...).
----@param p table<string, ShaderParamField>|ffi.cdata*
+---@param p ShaderParams
 ---@param name string
 ---@param value number|boolean|Vec2f|Vec3f|Vec4f|Vec2Base|Vec3Base|Vec4Base|table<string|integer, number>
 local function assignField(p, name, value)
-    local params = p --[[@as table<string, ShaderParamField>]]
     local t = type(value)
     if t == 'number' then
-        params[name] = value
+        p[name] = value
     elseif t == 'boolean' then
-        params[name] = value and 1.0 or 0.0
+        p[name] = value and 1.0 or 0.0
     else
-        local raw = params[name]
-        local components = ffi.sizeof(raw --[[@as ffi.cdata*]]) / 4 -- Vec2f/Vec3f/Vec4f
-        local field = raw --[[@as Vec4f]]
+        local raw = p[name]
+        local field = raw
+        ---@cast raw -number, -integer, -boolean, -Vec2f, -Vec3f, -Vec4f, -Vec2i, -Vec3i, -Vec4i, -Vec2u, -Vec3u, -Vec4u, -Matrix, -Color
+        ---@cast field -number, -integer, -boolean, -Vec2f, -Vec3f, -Vec2i, -Vec3i, -Vec4i, -Vec2u, -Vec3u, -Vec4u, -Matrix, -Color, -ffi.cdata*
+        local components = assert(ffi.sizeof(raw), 'unknown shader param field size: ' .. name) / 4 -- Vec2f/Vec3f/Vec4f
         field.x = value.x
         if components >= 2 then field.y = value.y end
         if components >= 3 then field.z = value.z end
