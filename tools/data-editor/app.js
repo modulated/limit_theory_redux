@@ -1388,7 +1388,7 @@ function socketRowsHtml(sockets) {
   const roleOpts = ['Line', 'Heavy', 'PointDefense'];
   const optHtml = (list, cur) => list.map(v => `<option value="${v}" ${v===cur?'selected':''}>${v}</option>`).join('');
   return (sockets || []).map((s, idx) => `
-    <div class="doc-row sock-row">
+    <div class="doc-row sock-row" data-sock="${esc(JSON.stringify(s))}">
       <select class="s_pair" aria-label="Socket ${idx + 1} pair ID" data-sock-input="1">${optHtml(pairOpts, s.pairId)}</select>
       <select class="s_zone" aria-label="Socket ${idx + 1} zone" data-sock-input="1">${optHtml(zoneOpts, s.zone)}</select>
       <select class="s_band" aria-label="Socket ${idx + 1} surface band" data-sock-input="1">${optHtml(bandOpts, s.surfaceBand)}</select>
@@ -1426,6 +1426,7 @@ function syncActiveHull() {
     if (v !== null && v !== 1) bonuses[key] = v;
   }
   const sockets = [...document.querySelectorAll('#hullSockets .sock-row')].map(row => ({
+    ...JSON.parse(row.dataset.sock || '{}'), // what has no box here: centre, arc, padRadius
     pairId: row.querySelector('.s_pair').value,
     zone: row.querySelector('.s_zone').value,
     surfaceBand: row.querySelector('.s_band').value,

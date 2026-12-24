@@ -933,6 +933,48 @@ function MeshBuilder:addStrut(p1, p2, radius, opts)
     end
 end
 
+---@class (exact) MeshBuilderSkinOpts
+---@field mirror? boolean
+---@field ao? number
+---@field finish? number a machined finish, 2 to 3 (metal.glsl)
+
+--- Add a skin drawn over a row of oval sections, closed at both ends. Each
+--- section is its middle and two half-axes, `u` and `v`, with u x v pointing
+--- along the row.
+---@param sections number[][][]
+---@param sides integer
+---@param opts MeshBuilderSkinOpts|nil
+function MeshBuilder:addSkin(sections, sides, opts)
+    opts = opts or {}
+    local ao = opts.ao or 0.88
+    local mirror = opts.mirror == true
+    local finish = opts.finish
+    local coords = finish and { finish, finish, finish, finish } or nil
+    ---@type number[][][]
+    local rings = {}
+    for k, section in ipairs(sections) do
+        local c, u, v = section[1], section[2], section[3]
+        ---@type number[][]
+        local ring = {}
+        for i = 0, sides do
+            local a = (i + 0.5) * 2 * pi / sides
+            local cs, sn = cos(a), sin(a)
+            ring[i + 1] = { c[1] + u[1] * cs + v[1] * sn, c[2] + u[2] * cs + v[2] * sn, c[3] + u[3] * cs + v[3] * sn }
+        end
+        rings[k] = ring
+    end
+    for k = 2, #rings do
+        local a, b = rings[k - 1], rings[k]
+        for i = 1, sides do self:addQuadSym(a[i], a[i + 1], b[i + 1], b[i], ao, mirror, coords) end
+    end
+    local first, last = sections[1][1], sections[#sections][1]
+    local fore, aft = rings[1], rings[#rings]
+    for i = 1, sides do
+        self:addTriSym(first, fore[i + 1], fore[i], ao * 0.8, mirror)
+        self:addTriSym(last, aft[i], aft[i + 1], ao * 0.8, mirror)
+    end
+end
+
 --- Add a faceted torus or partial arc ring (for stations, jump gates, broken wreck rings).
 --- `axis` = "y" (ring lies in XZ plane, default) or "z" (ring lies in XY plane, like jump gates).
 ---@param center number[]

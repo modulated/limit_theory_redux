@@ -39,7 +39,7 @@ local Component = require("Core.ECS.Component")
 ---@field _class string|nil
 ---@field _generatedMesh Mesh|nil
 ---@field _generatedMountSockets ShipMountSocket[]
----@field _generatedEngines HullEnginePoint[]
+---@field _generatedEngines? HullEnginePoint[] nil when the hull did not say; empty when it has none
 ---@field _generatedLamps HullLampPoint[]
 ---@field _generationMetadata ShipGenerationMetadata|nil
 ---@overload fun(self: ShipDataComponent, shipType: ShipType, hull: integer|nil): ShipDataComponent subclass internal
@@ -59,7 +59,7 @@ local ShipDataComponent = Subclass("ShipDataComponent", Component, function(
     self._generatedMountSockets = {}
     -- The engines' nozzles, in the hull's own space: { x, y, z, radius }
     -- (fore is +z, they fire toward -z). Empty when the generator gave none.
-    self._generatedEngines = {}
+    self._generatedEngines = nil
     -- Where its glowing parts light the hull, in the engines' space:
     -- { x, y, z, size, r, g, b } (ShipModels.lampsOf)
     self._generatedLamps = {}
@@ -93,7 +93,7 @@ function ShipDataComponent:setGeneratedMountSockets(v) self._generatedMountSocke
 ---@param v ShipGenerationMetadata|nil
 function ShipDataComponent:setGenerationMetadata(v) self._generationMetadata = v end
 ---@param v HullEnginePoint[]|nil
-function ShipDataComponent:setGeneratedEngines(v) self._generatedEngines = v or {} end
+function ShipDataComponent:setGeneratedEngines(v) self._generatedEngines = v end
 ---@param v HullLampPoint[]|nil
 function ShipDataComponent:setGeneratedLamps(v) self._generatedLamps = v or {} end
 

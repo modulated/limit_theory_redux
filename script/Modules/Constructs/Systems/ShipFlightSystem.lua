@@ -481,7 +481,8 @@ function ShipFlightSystem:getSpeed(shipEntity)
     if not rbCmp then return 0 end
     local rb = rbCmp:getRigidBody()
     if not rb then return 0 end
-    return rb:getSpeed()
+    local flightCtrl = shipEntity:get(ConstructComponents.ShipFlightControl)
+    return flightCtrl and flightCtrl.helmSpeed or rb:getSpeed()
 end
 
 return ShipFlightSystem

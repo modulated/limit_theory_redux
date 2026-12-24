@@ -109,10 +109,10 @@ scale = 0.05
 stats = { maxHealth = 76000, maxShield = 38000, shieldRegen = 210, armor = 30 }
 capacitor = { maxCharge = 220, chargeRate = 105 }
 sockets = [
-    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.95, xFactor = 0.42 },
-    { pairId = "MidHeavy", zone = "Mid", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Heavy", z = -0.6, xFactor = 0.55 },
-    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = 0.1, xFactor = 0.64 },
-    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.85, xFactor = 0.52 },
+    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.31, xFactor = 0.415, padRadius = 0.30 },
+    { pairId = "MidHeavy", zone = "Mid", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Heavy", z = -2.08, xFactor = 0.53, padRadius = 0.25 },
+    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.87, xFactor = 0.62, padRadius = 0.17 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -3.69, xFactor = 0.8, padRadius = 0.17 },
 ]
 
 [[hull]]
@@ -188,10 +188,10 @@ scale = 0.046
 stats = { maxHealth = 32000, maxShield = 20000, shieldRegen = 150, armor = 18 }
 capacitor = { maxCharge = 210.0, chargeRate = 100.0 }
 sockets = [
-    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Heavy", z = 0.9, xFactor = 0.46 },
-    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.48, xFactor = 0.58 },
-    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = 0.12, xFactor = 0.64 },
-    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.82, xFactor = 0.54 },
+    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Heavy", z = 1.37, xFactor = 0.12, padRadius = 0.24 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = 0.1, xFactor = 0.125, padRadius = 0.24 },
+    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = 0.2, xFactor = 0.872, padRadius = 0.15 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -3.2, xFactor = 0.885, padRadius = 0.15 },
 ]
 
 [[hull]]
@@ -306,8 +306,8 @@ scale = 0.046
 stats = { maxHealth = 26000, maxShield = 11000, shieldRegen = 85, armor = 16 }
 capacitor = { maxCharge = 140, chargeRate = 60 }
 sockets = [
-    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.97, xFactor = 0.3 },
-    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.3, xFactor = 0.62 },
+    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 1.261, xFactor = 0.3, padRadius = 0.39 },
+    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.39, xFactor = 0.62, padRadius = 0.2 },
 ]
 
 [[hull]]
@@ -518,9 +518,9 @@ scale = 0.046
 stats = { maxHealth = 30000, maxShield = 22000, shieldRegen = 160, armor = 16 }
 capacitor = { maxCharge = 200, chargeRate = 95 }
 sockets = [
-    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.6, xFactor = 0.42 },
-    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.2, xFactor = 0.6 },
-    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.75, xFactor = 0.5 },
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.78, xFactor = 0.42, padRadius = 0.4 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.26, xFactor = 0.6, padRadius = 0.32 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.975, xFactor = 0.5, padRadius = 0.25 },
 ]
 traits = [
     { name = "Seven Cradles", description = "Jumps without a gate and needs no jump drive fitted. Your fleets here that are idle or on patrol follow it through, and its navigators need half the rest.", effects = { add = { jumpRange = 0.55, cradles = 1 } } },
@@ -541,9 +541,9 @@ scale = 0.046
 stats = { maxHealth = 36000, maxShield = 15000, shieldRegen = 115, armor = 22 }
 capacitor = { maxCharge = 230, chargeRate = 100 }
 sockets = [
-    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.6, xFactor = 0.72 },
-    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.0, xFactor = 0.45 },
-    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.6, xFactor = 0.5 },
+    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.78, xFactor = 0.72, padRadius = 0.46 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0, xFactor = 0.45, padRadius = 0.38 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.78, xFactor = 0.5, padRadius = 0.24 },
 ]
 traits = [
     { name = "Four Anchors", description = "On command, anchors where it is: its guns reach 60% farther, and it can't move until the anchors come up.", ability = { key = "siegeAnchors", cooldown = 60, duration = 40, magnitude = 0.6 } },
@@ -564,9 +564,9 @@ scale = 0.046
 stats = { maxHealth = 28000, maxShield = 19000, shieldRegen = 150, armor = 16 }
 capacitor = { maxCharge = 190, chargeRate = 90 }
 sockets = [
-    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.55, xFactor = 0.6 },
-    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.1, xFactor = 0.8 },
-    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.3, xFactor = 0.55 },
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 1.95, xFactor = 0.697, padRadius = 0.45 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.13, xFactor = 0.8, padRadius = 0.36 },
+    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -1.56, xFactor = 0.736, padRadius = 0.29 },
 ]
 traits = [
     { name = "Closed Ring", description = "On command, closes the ring: enemies within 300 km can't warp, and any that leaves the system comes out beside you instead. Your ship can't warp or jump either.", ability = { key = "closedRing", cooldown = 120, duration = 60, magnitude = 30 } },
@@ -587,8 +587,8 @@ scale = 0.046
 stats = { maxHealth = 20000, maxShield = 14000, shieldRegen = 110, armor = 12 }
 capacitor = { maxCharge = 150, chargeRate = 75 }
 sockets = [
-    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = 0.35, xFactor = 0.12 },
-    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.7, xFactor = 0.14 },
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = 0.455, xFactor = 0.12, padRadius = 0.36 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.91, xFactor = 0.14, padRadius = 0.28 },
 ]
 traits = [
     { name = "Unfurled Sails", description = "On command, close enough to a star to burn, presses sunlight into Heliophos: more of it the closer you stand. The sails take nine tenths of the heat.", effects = { add = { starward = 0.9 } }, ability = { key = "pressSunlight", cooldown = 60, magnitude = 4 } },

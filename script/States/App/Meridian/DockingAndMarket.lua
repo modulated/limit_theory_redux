@@ -31,6 +31,7 @@ return function(MeridianClass, D)
     local Copy = require("Shared.Copy")
     local Gatefire = require("Modules.Navigation.Managers.Gatefire")
     local Navigators = require("Modules.Navigation.Managers.Navigators")
+    local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
 
     --- What a gate's prompt says of its fire: nothing while it is bright.
     ---@type table<string, string>
@@ -116,6 +117,9 @@ function Meridian:interaction()
         return { kind = "undock", key = "F", label = "Undock", dock = self.docked, hold = true }
     end
     if not self.playerShip or self.jump or self.jumpDepart or self.playerDead then return nil end
+    -- The station has the helm (a capital on its way into a berth)
+    local berthing = BerthApproach.prompt("F")
+    if berthing then return berthing end
     -- A gate: where it goes, how dangerous it is there and who holds it,
     -- on the gate itself (spooling: the count down)
     local spool = self.gateSpool
@@ -234,6 +238,8 @@ function Meridian:interact()
         require("Modules.NPC.Proctors").handOver(self)
     elseif it.kind == "closeRift" then
         self:toggleHarrow(nil, true)
+    elseif it.kind == "berthing" then
+        BerthApproach.finish(self)
     elseif it.kind == "dock" and it.dock then
         self:dockPlayer(it.dock)
         self:autosave()
@@ -315,7 +321,8 @@ end
 --- Dock the player's ship (Legacy Dockable:addDocked): inside the station,
 --- hidden, out of reach; hull and shields repaired; the camera orbits the
 --- station. Smoothly fades to black before opening the station screen unless
---- `instant` is true (e.g. restoring a docked save).
+--- `instant` is true (e.g. restoring a docked save). A capital ship comes
+--- alongside its berth first (BerthApproach), and docks when it is in.
 ---@param dock StationDock
 ---@param instant boolean|nil
 function Meridian:dockPlayer(dock, instant)
@@ -323,11 +330,20 @@ function Meridian:dockPlayer(dock, instant)
         self:completeDockPlayer(dock)
         return
     end
-    if self.dockFade or self.docked then return end
+    if self.dockFade or self.docked or BerthApproach.active then return end
+    if BerthApproach.begin(self, dock) then return end
+    self:fadeIntoDock(dock)
+end
+
+--- Fade to black, dock behind it, and open the station screen.
+---@param dock StationDock
+---@param docked fun()|nil once the ship is docked
+function Meridian:fadeIntoDock(dock, docked)
     CameraImpulse.reset()
     FeedbackCue.emit("dock_engage")
     self:startDockFade("dock", dock.label or "Station", function()
         self:completeDockPlayer(dock)
+        if docked then docked() end
     end)
 end
 

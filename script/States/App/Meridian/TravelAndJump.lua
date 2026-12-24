@@ -1006,6 +1006,7 @@ function Meridian:enterDeath()
     self.course = nil
     self:resetJumpState()
     self:cancelDockFade()
+    require("Modules.Exploration.Managers.BerthApproach").clear(self)
     self:clearArrivalAction()
     self:setDebugMenuOpen(false)
     self:dismissOpenUI()
