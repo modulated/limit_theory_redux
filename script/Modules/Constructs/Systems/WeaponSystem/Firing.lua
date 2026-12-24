@@ -11,13 +11,8 @@ return function(WeaponSystemClass, D)
     local PointLightEffectEntity = D.PointLightEffectEntity
     local PhysicsComponents = D.PhysicsComponents
     local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
+    local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTrackingBuffers")
     local ROOT_EPSILON = D.ROOT_EPSILON
-
-local MODEL_NAME_BY_CODE = {
-    [1] = "intercept",
-    [2] = "closest-approach",
-    [3] = "beam-direct",
-}
 
 ---Materialize a WeaponFireSolution from flat buffers on demand (only when a mount actually fires).
 ---@param state WeaponBattery
@@ -28,30 +23,7 @@ local function materializeSolution(state, buf, mountIndex)
     if state.materializeFireSolution then
         return state:materializeFireSolution(mountIndex)
     end
-    if not buf.active or buf.hasSolution[mountIndex] == 0 then
-        return nil
-    end
-    local targetPointLocal = nil
-    if buf.hasTargetPointLocal[mountIndex] == 1 then
-        targetPointLocal = Vec3f(buf.locX[mountIndex], buf.locY[mountIndex], buf.locZ[mountIndex])
-    end
-    local swayBasis = nil
-    if buf.hasSwayBasis[mountIndex] == 1 then
-        swayBasis = buf.swayBasis[mountIndex]
-    end
-    return {
-        time = buf.solTime[mountIndex],
-        position = Position(buf.aimX[mountIndex], buf.aimY[mountIndex], buf.aimZ[mountIndex]),
-        aimOffset = Vec3f(buf.offX[mountIndex], buf.offY[mountIndex], buf.offZ[mountIndex]),
-        aimAngles = Vec3f(buf.angX[mountIndex], buf.angY[mountIndex], 0),
-        targetPoint = Position(buf.tgtX[mountIndex], buf.tgtY[mountIndex], buf.tgtZ[mountIndex]),
-        targetPointLocal = targetPointLocal,
-        swayPhase = buf.swayPhase[mountIndex],
-        swayTime = buf.swayTime[mountIndex],
-        swayBasis = swayBasis,
-        confidence = buf.solConf[mountIndex],
-        model = MODEL_NAME_BY_CODE[buf.modelCode[mountIndex]] or "intercept",
-    }
+    return WeaponTrackingBuffers.materializeFireSolution(buf, mountIndex)
 end
 
 ---Zero-allocation flat-buffer firing pipeline for WeaponBattery states.
