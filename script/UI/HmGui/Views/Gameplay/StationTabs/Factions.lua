@@ -825,7 +825,7 @@ local function renderArmy(W, H)
     else
         local locName = galaxy and galaxy.systems[fleet.systemId] and galaxy.systems[fleet.systemId].name
             or ("System " .. tostring(fleet.systemId))
-        local inTransit = fleet.route ~= nil and #fleet.route > 0
+        local inTransit = PlayerArmy.isInTransit(fleet)
         ---@type string
         local statusTxt
         local orderLabel = Copy.fleetOrderLabel(fleet.order)
@@ -885,8 +885,10 @@ local function renderArmy(W, H)
         end
         if fleet.order ~= "idle" and not inTransit then
             if button("HOLD / IDLE", { height = 30, size = StationFrame.type.caption, pad = 12 }) then
-                fleet.order = "idle"
-                fleet.lastReport = "Holding position in " .. locName
+                PlayerArmy:transitionFleet(fleet, PlayerArmy.State.Idle, {
+                    lastReport = "Holding position in " .. locName,
+                    why = "player hold order",
+                })
             end
         end
         if button("DISBAND FLEET", { height = 30, size = StationFrame.type.caption, pad = 12, kind = "danger", hold = true, popupHold = true }) then

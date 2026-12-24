@@ -907,7 +907,7 @@ function GalaxyMap:draw(state, x, y, sx, sy)
                 local isHostileOrder = (fleet.order == "invade" or fleet.order == "raid")
                 local fc = isHostileOrder and { 1.00, 0.48, 0.25 } or { 0.30, 0.92, 0.98 }
                 local fx, fy = toScreen(state, fromSys, cx, cy)
-                if fleet.route and #fleet.route > 0 then
+                if PlayerArmy.isInTransit(fleet) and fleet.route then
                     -- Draw full fleet transit route
                     local prevX, prevY = fx, fy
                     for _, rid in ipairs(fleet.route) do

@@ -50,7 +50,7 @@
     "Modules/NPC/Managers/MiningField.lua:MiningField.save": "82353a3334f47116",
     "Modules/NPC/PirateLord.lua:PirateLord:restore": "526d7ace2240c4ce",
     "Modules/NPC/PirateLord.lua:PirateLord:snapshot": "487b55c4a3c04e56",
-    "Modules/NPC/PlayerArmy.lua:PlayerArmy:restore": "5e1a62b1f115ff30",
+    "Modules/NPC/PlayerArmy.lua:PlayerArmy:restore": "3e11ccdd11b0bfd9",
     "Modules/NPC/PlayerArmy.lua:PlayerArmy:snapshot": "b780497335d9ddd9",
     "Modules/NPC/PlayerFaction.lua:PlayerFaction:restore": "df3f3a33e8780c6a",
     "Modules/NPC/PlayerFaction.lua:PlayerFaction:snapshot": "4262f2166673f968",

@@ -782,8 +782,9 @@ function Meridian:updatePlayerForces(dt)
                 or string.format("%s was destroyed.", shipName)
             self:alert("SHIP LOST", msg, { 1.0, 0.4, 0.3 })
             ShipVoice.play("crew_lost")
-            if fleet and fleet.ships and #fleet.ships == 0 and fleet.order ~= "idle" then
-                fleet.order = "idle"
+            if fleet and fleet.ships and #fleet.ships == 0 then
+                local PlayerArmy = require("Modules.NPC.PlayerArmy")
+                PlayerArmy:transitionFleet(fleet, PlayerArmy.State.Empty, { why = "live fleet wipeout" })
             end
         elseif NpcSystem:isRemoved(record) then
             self.armyRecords[shipId] = nil
