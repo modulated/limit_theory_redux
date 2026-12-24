@@ -86,8 +86,6 @@ In order: each step builds on the one before.
    things come out of the rifts. One pull request per step, each leaving the game playable:
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **Names and lore.** About one name in three is one of the written ones; the rest are
-         generated in the same style.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones
    come from ranks, bounties and wrecks, illicit ones only from pirate hideouts.

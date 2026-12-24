@@ -394,7 +394,7 @@ end
 ---@param used table<string, boolean> hull names taken in this system
 ---@return string
 local function generateSiteName(archCfg, rng, index, used)
-    local callsign = ShipNames.hull(rng, used)
+    local callsign = ShipNames.hull(rng, used, archCfg.namePool == "capital")
     local pool = NAME_POOLS[archCfg.namePool] or NAME_POOLS.wreck
     local pre = pool.prefixes[rng:getInt(1, #pool.prefixes)]
     local noun = pool.nouns[rng:getInt(1, #pool.nouns)]

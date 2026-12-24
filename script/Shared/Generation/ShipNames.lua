@@ -1,3 +1,5 @@
+local WrittenNames = require("Shared.Generation.WrittenNames")
+
 --- The words ships and people are named from: outlaws' callsigns, the names on
 --- lost hulls, what a ship of each trade is called, and pilots. No word is
 --- in two of a name's lists, so no name says the same thing twice.
@@ -8,8 +10,8 @@
 ---@field trades table<string, string[]>
 ---@field givenNames string[]
 ---@field familyNames string[]
----@field outlaw fun(rng: RNG): string
----@field hull fun(rng: RNG, used: table<string, boolean>): string
+---@field outlaw fun(rng: RNG, used: table<string, boolean>): string
+---@field hull fun(rng: RNG, used: table<string, boolean>, warship: boolean|nil): string
 ---@field pilot fun(rng: RNG): string
 ---@field trade fun(label: string, seed: string): string
 local ShipNames = {}
@@ -114,9 +116,13 @@ local function pick(rng, words)
     return words[rng:getInt(1, #words)]
 end
 
+--- An outlaw's callsign. The written ones are what their ships are called.
 ---@param rng RNG
+---@param used table<string, boolean> the ones about
 ---@return string "Crooked Nettle"
-function ShipNames.outlaw(rng)
+function ShipNames.outlaw(rng, used)
+    local written = WrittenNames.name(rng, WrittenNames.pirateShips, used)
+    if written then return written end
     return pick(rng, ShipNames.outlawFirst) .. " " .. pick(rng, ShipNames.outlawLast)
 end
 
@@ -124,8 +130,11 @@ end
 --- is then added to.
 ---@param rng RNG
 ---@param used table<string, boolean>
+---@param warship boolean|nil it was one, not a hauler or a miner
 ---@return string
-function ShipNames.hull(rng, used)
+function ShipNames.hull(rng, used, warship)
+    local written = WrittenNames.name(rng, warship and WrittenNames.warships or WrittenNames.haulers, used)
+    if written then return written end
     local list = ShipNames.hulls
     local at = rng:getInt(1, #list)
     for step = 0, #list - 1 do

@@ -298,7 +298,7 @@ local function newCallsign(self)
     for _, c in ipairs(self.contracts) do note(c.callsign) end
 
     local function draw()
-        return ShipNames.outlaw(random())
+        return ShipNames.outlaw(random(), inUse)
     end
     -- First: no word shared with a live callsign; then: only not the same name
     for _ = 1, 40 do

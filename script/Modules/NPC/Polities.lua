@@ -385,7 +385,10 @@ function Polities:generate(galaxy, seed, homeLevel, currentId)
     self:buildAdjacency(galaxy)
     local c = cfg()
     local rng = RNG.Create(seed)
+    -- No realm goes by the name of a system
+    ---@type table<string, boolean>
     local used = {}
+    for _, system in ipairs(galaxy.systems) do used[system.name] = true end
     ---@type table<integer, {owner: string, control: number}>
     local seeds = {}
     local n = #galaxy.systems

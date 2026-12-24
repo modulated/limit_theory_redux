@@ -16,13 +16,6 @@ end)()
 local HeadlessEnv = dofile(repoRoot .. "/tools/lib/headless_env.lua")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true })
 
-local nameCount = 0
-package.loaded["Core.ECS.Words"] = {
-    getCoolName = function()
-        nameCount = nameCount + 1
-        return "System " .. nameCount
-    end,
-}
 package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator"] = {
     ---@param rng HeadlessRNG
     ---@param _ string|nil

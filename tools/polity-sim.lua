@@ -36,12 +36,7 @@ package.path = repoRoot .. "/tools/?.lua;" .. package.path
 local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true })
 
--- Names and placement: plain stand-ins (only the link graph matters here)
-local nameCount = 0
-package.loaded["Core.ECS.Words"] = { getCoolName = function()
-    nameCount = nameCount + 1
-    return "System " .. nameCount
-end }
+-- Placement: a plain stand-in (only the link graph matters here)
 package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalculator"] = {
     ---@param rng HeadlessRNG
     ---@param _ integer|nil

@@ -260,9 +260,6 @@ end)
 HeadlessEnv.setPreload("UI.HmGui.Components.TextEntry", function()
     return { clearSearch = noop }
 end)
-HeadlessEnv.setPreload("Core.ECS.Words", function()
-    return { getCoolName = function() return "System" end }
-end)
 
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local GalaxyMap = require("Modules.Navigation.Systems.GalaxyMap")
