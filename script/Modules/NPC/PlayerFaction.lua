@@ -26,6 +26,9 @@ local Copy = require("Shared.Copy")
 ---@return SovereignResearch
 local function research() return require("Modules.NPC.SovereignResearch") end
 
+---@return SovereignCampaign
+local function sovereignCampaign() return require("Modules.NPC.SovereignCampaign") end
+
 ---@class (exact) PlayerFactionSave
 ---@field founded boolean
 ---@field path "lawful"|"pirate"
@@ -35,7 +38,6 @@ local function research() return require("Modules.NPC.SovereignResearch") end
 ---@field taxTimer number
 ---@field influenceTimer number
 ---@field totalTaxEarned number
----@field pendingSiegeSystemId integer|nil
 
 ---@class (exact) PlayerFaction
 ---@field founded boolean
@@ -46,8 +48,6 @@ local function research() return require("Modules.NPC.SovereignResearch") end
 ---@field taxTimer number
 ---@field influenceTimer number
 ---@field totalTaxEarned number
----@field pendingSiegeSystemId integer|nil
----@field activeSiege { systemId: integer, ownerId: string, ownerName: string, records: NpcRecord[], total: integer }|nil
 ---@field POLITY_ID string
 ---@field CHARTER_COST number
 ---@field BLACK_FLAG_COST number
@@ -70,9 +70,6 @@ local PlayerFaction = {
     taxTimer = 0,
     influenceTimer = 0,
     totalTaxEarned = 0,
-    pendingSiegeSystemId = nil, ---@type integer|nil
-    ---@type { systemId: integer, ownerId: string, ownerName: string, records: NpcRecord[], total: integer }|nil
-    activeSiege = nil,
 }
 
 PlayerFaction.POLITY_ID = "player_polity"
@@ -110,8 +107,6 @@ function PlayerFaction:reset()
     self.taxTimer = 0
     self.influenceTimer = 0
     self.totalTaxEarned = 0
-    self.pendingSiegeSystemId = nil
-    self.activeSiege = nil
 end
 
 ---@return number[]
@@ -560,6 +555,29 @@ function PlayerFaction:fortify(systemId)
     return true, nil, gain
 end
 
+--- Read-only siege status accessors delegated to `SovereignCampaign`.
+---@param systemId integer|nil
+---@return boolean
+function PlayerFaction:isSiegePending(systemId)
+    return sovereignCampaign():isSiegePending(systemId)
+end
+
+---@param systemId integer|nil
+---@return boolean
+function PlayerFaction:isSiegeActive(systemId)
+    return sovereignCampaign():isSiegeActive(systemId)
+end
+
+---@return integer|nil
+function PlayerFaction:pendingSiegeSystemId()
+    return sovereignCampaign():pendingSiegeSystemId()
+end
+
+---@return integer|nil
+function PlayerFaction:activeSiegeSystemId()
+    return sovereignCampaign():activeSiegeSystemId()
+end
+
 --- Schedule a Military Siege in `systemId`. Spawns the defence fleet once in space.
 ---@param systemId integer
 ---@return boolean ok, string|nil reason
@@ -568,9 +586,8 @@ function PlayerFaction:scheduleSiege(systemId)
     if self:ownsSystem(systemId) then return false, "you already hold this system" end
     local owner = Polities:ownerOf(systemId)
     if owner and owner.capital == systemId then return false, "a capital is never given up" end
-    if self.activeSiege and self.activeSiege.systemId == systemId then
-        return false, "siege already underway in this system"
-    end
+    local ok, err = sovereignCampaign():scheduleSiege(systemId)
+    if not ok then return false, err end
     if owner and not owner.isPlayer then
         Polities:escalateHostility(self.POLITY_ID, owner.id, {
             action = "siege",
@@ -578,8 +595,6 @@ function PlayerFaction:scheduleSiege(systemId)
             exhaustion = 0.04,
         })
     end
-    self.pendingSiegeSystemId = systemId
-    require("Modules.NPC.SovereignCampaign"):syncTheaters()
     return true, nil
 end
 
@@ -587,9 +602,20 @@ end
 ---@param game Meridian
 ---@param systemId integer
 function PlayerFaction:launchSiegeFleet(game, systemId)
-    if not game or not game.npcs then return end
+    local campaign = sovereignCampaign()
+    if not game or not game.npcs then
+        if campaign:isSiegePending(systemId) then
+            campaign:completeSiege(systemId)
+        end
+        return
+    end
     local shipPos = game:shipPosition()
-    if not shipPos then return end
+    if not shipPos then
+        if campaign:isSiegePending(systemId) then
+            campaign:completeSiege(systemId)
+        end
+        return
+    end
     local owner = Polities:ownerOf(systemId)
     local ownerName = owner and owner.name or "Local Defense"
     local ownerId = owner and owner.id or "pirate"
@@ -605,7 +631,6 @@ function PlayerFaction:launchSiegeFleet(game, systemId)
 
     -- (weaker against a Vanguard Doctrine)
     local weak = research():scale("siegeDefenders")
-    local campaign = require("Modules.NPC.SovereignCampaign")
     local records = campaign:spawnDefenseWave(game, systemId, {
         isSiege = true,
         count = 3,
@@ -615,16 +640,12 @@ function PlayerFaction:launchSiegeFleet(game, systemId)
     })
 
     if #records > 0 then
-        self.activeSiege = {
-            systemId = systemId,
-            ownerId = ownerId,
-            ownerName = ownerName,
-            records = records,
-            total = #records,
-        }
-        campaign:registerSiege(systemId, ownerId, ownerName, records)
-        game:alert("SIEGE", string.format("Siege: %s sends %s to defend the system. Destroy them and it is yours.",
-            ownerName, Copy.plural(#records, "ship")), { 1.0, 0.45, 0.25 })
+        if campaign:registerSiege(systemId, ownerId, ownerName, records) then
+            game:alert("SIEGE", string.format("Siege: %s sends %s to defend the system. Destroy them and it is yours.",
+                ownerName, Copy.plural(#records, "ship")), { 1.0, 0.45, 0.25 })
+        end
+    elseif campaign:isSiegePending(systemId) then
+        campaign:completeSiege(systemId)
     end
 end
 
@@ -632,28 +653,20 @@ end
 ---@param game Meridian
 ---@param record NpcRecord|nil
 function PlayerFaction:onNpcKilled(game, record)
-    local siege = self.activeSiege
-    if not siege or not record or record.siegeSystemId ~= siege.systemId then return end
-    local alive = 0
-    for _, r in ipairs(siege.records) do
-        if r ~= record and r.entity and r.entity:isValid() and not r.dead then
-            alive = alive + 1
-        end
-    end
+    local campaign = sovereignCampaign()
+    local handled, alive, sysId, prevId = campaign:recordSiegeDefenderKill(record)
+    if not handled then return end
     if alive > 0 then
         game:notify(string.format("Siege: %d defender%s left.",
             alive, alive == 1 and "" or "s"), { 1.0, 0.78, 0.30 })
-    else
-        local sysId = siege.systemId
-        local prevId = siege.ownerId
-        self.activeSiege = nil
+    elseif sysId then
         if prevId and prevId ~= self.POLITY_ID then
             Reputation:modify(prevId, -self.SIEGE_STANDING)
             Polities:addExhaustion(prevId, 0.15)
             Polities:addExhaustion(self.POLITY_ID, 0.05)
         end
         Polities:claimForPlayer(sysId, 0.75)
-        require("Modules.NPC.SovereignCampaign"):completeSiege(sysId)
+        campaign:syncTheaters()
         local sysName = game.galaxy and game.galaxy.systems[sysId] and game.galaxy.systems[sysId].name or "this system"
         game:alert("SYSTEM CLAIMED", string.format("%s now belongs to %s.", sysName, self.name), self:color())
         require("Shared.Audio.ShipVoice").play("system_claimed")
@@ -677,19 +690,10 @@ function PlayerFaction:update(game, dt)
     end
     if not self.founded then return end
 
-    -- Launch pending Military Siege once the player is in space in the target system
-    local pendingSys = self.pendingSiegeSystemId
-    if pendingSys and game.currentSystemId == pendingSys
-        and not game.docked and not game.jump and not game.playerDead then
-        self.pendingSiegeSystemId = nil
-        self:launchSiegeFleet(game, pendingSys)
-    end
-
-    -- Clear active siege if player jumped out of the contested system
-    if self.activeSiege and game.currentSystemId ~= self.activeSiege.systemId then
-        local abandonedSys = self.activeSiege.systemId
-        self.activeSiege = nil
-        require("Modules.NPC.SovereignCampaign"):completeSiege(abandonedSys)
+    -- Advance pending/active Military Siege lifecycle via SovereignCampaign
+    local launchSys = sovereignCampaign():updateSiegeLifecycle(game)
+    if launchSys then
+        self:launchSiegeFleet(game, launchSys)
     end
 
     -- Passive system sovereignty tariffs every TAX_INTERVAL seconds
@@ -717,7 +721,6 @@ end
 function PlayerFaction:snapshot()
     return {
         influenceTimer = self.influenceTimer,
-        pendingSiegeSystemId = self.pendingSiegeSystemId,
         founded = self.founded,
         path = self.path,
         name = self.name,
@@ -739,7 +742,6 @@ function PlayerFaction:restore(data)
     self.capitalSystemId = data.capitalSystemId
     self.taxTimer = tonumber(data.taxTimer) or 0
     self.influenceTimer = tonumber(data.influenceTimer) or 0
-    self.pendingSiegeSystemId = data.pendingSiegeSystemId
     self.totalTaxEarned = tonumber(data.totalTaxEarned) or 0
     if self.founded then
         local Factions = require("Modules.NPC.Factions")

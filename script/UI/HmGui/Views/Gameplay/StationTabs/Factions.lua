@@ -6,6 +6,7 @@ local Polities = require("Modules.NPC.Polities")
 local Reputation = require("Modules.NPC.Reputation")
 local PlayerFaction = require("Modules.NPC.PlayerFaction")
 local PlayerArmy = require("Modules.NPC.PlayerArmy")
+local SovereignCampaign = require("Modules.NPC.SovereignCampaign")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local Gatefire = require("Modules.Navigation.Managers.Gatefire")
@@ -709,8 +710,10 @@ local function renderEmpire(W, H)
     else
         local canClaim, why = PlayerFaction:canClaim(sysId)
         local claimCost = canClaim and PlayerFaction:claimCost(sysId) or 0
-        local siegeScheduled = (PlayerFaction.pendingSiegeSystemId == sysId)
-        local siegeActive = (PlayerFaction.activeSiege and PlayerFaction.activeSiege.systemId == sysId)
+        local siegeScheduled = SovereignCampaign:isSiegePending(sysId)
+        local siegeActive = SovereignCampaign:isSiegeActive(sysId)
+        local otherSiegeActive = SovereignCampaign:isSiegeActive() and not siegeActive
+        local otherSiegePending = SovereignCampaign:isSiegePending() and not siegeScheduled
 
         Gui:beginHorizontalContainer()
         Gui:setSpacing(px(14))
@@ -729,10 +732,13 @@ local function renderEmpire(W, H)
         end
 
         local siegeLbl = siegeActive and "SIEGE IN PROGRESS"
-            or (siegeScheduled and "SIEGE ARMED (UNDOCK)" or "LAUNCH MILITARY SIEGE")
+            or (siegeScheduled and "SIEGE ARMED (UNDOCK)"
+            or (otherSiegeActive and "SIEGE ACTIVE ELSEWHERE"
+            or (otherSiegePending and "SIEGE ARMED ELSEWHERE"
+            or "LAUNCH MILITARY SIEGE")))
         if button(siegeLbl, {
                 width = 230, height = 40, size = 13,
-                enabled = not siegeActive and not siegeScheduled,
+                enabled = not SovereignCampaign:hasSiege(),
             }) then
             game():confirmStandingCost("Laying siege to " .. sysName, PlayerFaction:siegeStanding(sysId), function()
                 local ok, err = PlayerFaction:scheduleSiege(sysId)
