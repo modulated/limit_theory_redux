@@ -226,6 +226,7 @@
 ---@field public Font_GetSize fun(p1: Font|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, text: string|ffi.cdata*|nil, out: Vec4i|ffi.cdata*|nil)
 ---@field public Font_GetSize2 fun(p1: Font|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, text: string|ffi.cdata*|nil): Vec2i
 ---@field public Font_Load fun(r: Renderer|ffi.cdata*|nil, name: string|ffi.cdata*|nil, size: number): Font
+---@field public Font_LoadWithDensity fun(r: Renderer|ffi.cdata*|nil, name: string|ffi.cdata*|nil, size: number, density: number): Font
 ---@field public FrameStage_ToString fun(p1: number): ffi.cdata*
 ---@field public GamepadAxis_ToString fun(p1: number): ffi.cdata*
 ---@field public GamepadButton_ToString fun(p1: number): ffi.cdata*

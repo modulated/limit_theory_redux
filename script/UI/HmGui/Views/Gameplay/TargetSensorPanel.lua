@@ -311,6 +311,7 @@ local function drawTargetHologram(o, frame, read, ghost, stale, s)
     end
 
     Gui:image(st.holo:texture())
+    Gui:setImageSmooth(true)
     Gui:setFixedSize(HOLO_SIZE, HOLO_SIZE)
     Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:endContainer()
