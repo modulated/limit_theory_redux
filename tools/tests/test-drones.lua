@@ -390,10 +390,7 @@ local h = c.harvest
 ---@return SpawnedAsteroidEntry
 local function rockAt(x)
     local entity = env.makeMockShip({ name = "Rock", pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
-    return setmetatable(
-        { entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 },
-        DronesMockAsteroidMT
-    )
+    return setmetatable({ entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }, DronesMockAsteroidMT)
 end
 local nearRock, farRock = rockAt(1), rockAt(2)
 ---@type SpawnedAsteroidEntry[]
@@ -505,11 +502,8 @@ fitted.rows = { { fitting = GLEANERS } }
 ---@param kind ZoneKind
 ---@return ResourceZone
 local function zoneOf(kind)
-    return setmetatable(
-        { key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
-            primaryItem = "Hydrogen" },
-        DronesMockZoneMT
-    )
+    return setmetatable({ key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
+        primaryItem = "Hydrogen" }, DronesMockZoneMT)
 end
 ---@type string[]
 local calls = {}
@@ -539,14 +533,10 @@ Rifts.rake = function(_game, zone, tool, depth)
     calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
     return true, tool.units
 end
----@type { kind: ZoneKind, expect: string }[]
-local gleanerCases = {
-    { kind = "gas", expect = "gas" },
-    { kind = "radiation", expect = "radiation deep" },
-    { kind = "rift", expect = "rift deep" },
-}
-for _, case in ipairs(gleanerCases) do
-    local kind, expect = case.kind, case.expect
+---@type { [1]: ZoneKind, [2]: string }[]
+local zoneCases = { { "gas", "gas" }, { "radiation", "radiation deep" }, { "rift", "rift deep" } }
+for _, case in ipairs(zoneCases) do
+    local kind, expect = case[1], case[2]
     calls = {}
     ResourceZones.zones = { zoneOf(kind) }
     use("gleaners", GLEANERS)

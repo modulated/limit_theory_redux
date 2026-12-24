@@ -3,7 +3,7 @@
 # static/type/resource/code analysis, data and simulation smoke checks,
 # workflow checks, and tools syntax/unit tests before pushing to GitHub.
 #
-# Installed via: git config core.hooksPath .githooks (CONTRIBUTING.md, "Git hooks")
+# Installed via: git config core.hooksPath .githooks (see AGENTS.md)
 # Bypass in an emergency only: git push --no-verify
 
 set -euo pipefail
@@ -157,7 +157,7 @@ if echo "$CHANGED_FILES" | grep -qE '^(res/data/|script/.*\.lua$|tools/data-chec
 fi
 
 # Workflow checks: GitHub Actions workflows, composite actions, or workflow check scripts changed.
-if echo "$CHANGED_FILES" | grep -qE '^(\.github/workflows/[^/]+\.ya?ml|\.github/actions/.+\.ya?ml|tools/ci/(test_)?workflow_(pin|hardening)_check\.py)$'; then
+if echo "$CHANGED_FILES" | grep -qE '^(\.github/workflows/[^/]+\.ya?ml|\.github/actions/.+\.ya?ml|tools/ci/(test_)?workflow_(pin|hardening)_check\.py|tools/ci/lua_check\.py|tools/ci/[^/]+\.json)$'; then
     echo "==> [pre-push] Checking GitHub Actions are pinned to commit SHAs..."
     "$PY_BIN" tools/ci/workflow_pin_check.py
     echo "==> [pre-push] Checking GitHub Actions workflow timeouts and release concurrency..."
@@ -166,7 +166,7 @@ fi
 
 # Tools checks: syntax, lint, typecheck, and Python unit tests for Python/JS scripts under tools/.
 TOOLS_CHANGED_FILES="$(echo "$CHANGED_FILES" | grep -vE '^tools/crash-relay/' || true)"
-if echo "$TOOLS_CHANGED_FILES" | grep -qE '^(tools/.*\.(py|js)|pyproject\.toml)$'; then
+if echo "$TOOLS_CHANGED_FILES" | grep -qE '^(tools/.*\.(py|js)|tools/data-editor/index\.html|pyproject\.toml)$'; then
     echo "==> [pre-push] Checking Python syntax in tools/..."
     "$PY_BIN" -c '
 import pathlib

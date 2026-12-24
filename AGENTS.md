@@ -20,7 +20,7 @@ This repository is a fork. **Never open a pull request, issue, or comment on the
 - **One game unit is 10 km**, not a metre (`globalScale = 0.0001` in `script/Config/Gen/UniverseScaleConfig.lua`).
 - Always express distances with `script/Shared/Units.lua` (`Units.km(...)`, `Units.m(...)`, `Units.au(...)`), never as bare numbers. Convert back with `Units.toKm` / `Units.toM`, and format player-facing distances with `UniverseScaleConfig:formatDistance`.
 - `tools/ci/config_check.py` rejects distance-named settings in `GameConfig.lua` (`radius`, `range`, `distance`, `clearance`, `reach`, `standoff`, `spacing`, `offset`) written as bare numbers unless tagged in a comment with `[radii]`, `[ratio]`, `[jumps]`, or `[screen]`. It also fails on unread settings.
-- See `CONTRIBUTING.md` ("Units") for full details.
+- See `script/Shared/Units.lua` for full details and unit-conversion helpers.
 
 ### LuaJIT 64-bit Integers (`uint64` / `int64`)
 - 64-bit integers returned by the engine (seeds from `rng:get64()`, entity IDs, GUIDs) are boxed LuaJIT `cdata` (`uint64` / `int64`), not Lua numbers.
