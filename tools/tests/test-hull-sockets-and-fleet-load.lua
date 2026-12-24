@@ -51,7 +51,6 @@ do
     local mediumCombat = {
         { id = 3,  name = "Griffin" },
         { id = 4,  name = "Manticore" },
-        { id = 13, name = "Basilisk" },
         { id = 14, name = "Minotaur" },
     }
     for _, spec in ipairs(mediumCombat) do
@@ -73,6 +72,13 @@ do
                 string.format("%s ForeHeavy accepts M weapon via WeaponMountSizing:fits", spec.name))
         end
     end
+
+    -- One long gun on the centreline: every railgun is size L
+    local basilisk = assert(Hulls:getByName("Basilisk"))
+    check(basilisk.id == 13, "Basilisk preserves permanent hull id 13")
+    check(basilisk.sockets[1].centre == true and Hulls.mountsOf(basilisk.sockets[1]) == 1
+        and WeaponMountSizing:fits(basilisk.sockets[1].mountSizeClass, Enums.Weapon.MountSizeClass.L),
+        "Basilisk has one centreline mount that takes a railgun")
 
     -- Non-combat mining lance frames must remain untouched (C-size ForeHeavy)
     for _, spec in ipairs({ { id = 15, name = "Bakunawa" }, { id = 16, name = "Jormungandr" } }) do
@@ -175,7 +181,7 @@ do
 
     local stored = {} ---@type table<integer, integer>
     local spare = setmetatable({
-        add = function(_, itemId, qty)
+        restore = function(_, itemId, qty)
             stored[itemId] = (stored[itemId] or 0) + qty
             return qty
         end,

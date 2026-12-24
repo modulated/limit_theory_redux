@@ -471,7 +471,7 @@ do
             b.minP, b.maxP = math.min(b.minP, p), math.max(b.maxP, p)
         end
     end
-    check(minHullVol >= 6400, string.format("minimum hull volume (%.0f) >= 6400 Behemoth hold", minHullVol))
+    check(minHullVol >= 14000, string.format("minimum hull volume (%.0f) >= 14000 Behemoth hold", minHullVol))
     for i = 1, #order - 1 do
         local lo, hi = bands[order[i]], bands[order[i + 1]]
         check(lo.maxM < hi.minM, string.format("hull mass Class %s max (%d) < Class %s min (%d)",

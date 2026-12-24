@@ -254,8 +254,8 @@ do
     ---@type table<string, number>
     local other = {}
     for k, v in pairs(zero) do other[k] = v end
-    zero.maxShield, zero.maxHealth, zero.armor, zero.shieldRegen, zero.thrust = 100, 100, 100, 100, 1
-    other.maxShield, other.maxHealth, other.armor, other.shieldRegen, other.thrust = 110, 150, 120, 130, 0.5
+    zero.maxShield, zero.maxHealth, zero.armor, zero.shieldRegen, zero.thrust = 100, 100, 5, 100, 1
+    other.maxShield, other.maxHealth, other.armor, other.shieldRegen, other.thrust = 110, 150, 15, 130, 0.5
     local gains, costs = FitPreview.changes(zero, other, 3)
     check(#gains == 3 and gains[1].label == "Hull Integrity" and gains[3].label == "Armor", "the three biggest gains, biggest first")
     check(#costs == 1 and costs[1].label == "Thrust", "and the costs apart from them")

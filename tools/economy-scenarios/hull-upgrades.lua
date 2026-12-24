@@ -65,7 +65,7 @@ local function loadHullLadder()
         if h then
             local price = (h.item and h.item.startEquilibriumPrice) or 0
             local cap = (h.cargoCapacity and h.cargoCapacity > 0) and h.cargoCapacity or Config.game.cargo.holdCapacity
-            local miningBonus = (h.bonuses and h.bonuses.miningRate) or 1.0
+            local miningBonus = ((h.bonuses and h.bonuses.miningRate) or 1.0) * Hulls.toolRate(h, "mining")
             local warpBonus = (h.bonuses and h.bonuses.warpSpool) or 1.0
             ladder[#ladder + 1] = {
                 id = h.id,

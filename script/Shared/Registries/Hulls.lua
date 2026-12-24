@@ -10,6 +10,9 @@ local Copy = require("Shared.Copy")
 ---@field private byName table<string, HullDefinition>
 ---@field private byItem table<integer, HullDefinition>
 ---@field private all HullDefinition[]
+---@field SIGNATURE table<string, number>
+---@field TOOL_RATE table<string, string>
+---@field toolRate fun(def: HullDefinition|nil, kind: string|nil): number
 ---@field mountsOf fun(socket: HullSocketSpec): integer
 ---@field mountCount fun(def: HullDefinition): integer
 ---@field describe fun(def: HullDefinition): string
@@ -26,6 +29,16 @@ Hulls.byItem = {}
 ---@private
 ---@type HullDefinition[]
 Hulls.all = {}
+
+--- How far off a hull is noticed, by its class, unless it says otherwise.
+Hulls.SIGNATURE = { S = 0.8, M = 1, L = 1.25, C = 1.6 }
+
+--- The bonus that speeds up each kind of tool, on top of `miningRate`, which
+--- speeds up them all.
+Hulls.TOOL_RATE = {
+    mining = "rockRate", carve = "rockRate", scoop = "gasRate", collector = "starRate",
+    salvage = "salvageRate", moon = "moonRate", planet = "planetRate",
+}
 
 ---@class (exact) HullSocketSpec
 ---@field pairId string
@@ -56,7 +69,11 @@ Hulls.all = {}
 ---@field sockets HullSocketSpec[] the mirrored weapon socket pairs the hull carries
 ---@field role? string specialization role label ("Mining Barge", "Bulk Freighter", etc.)
 ---@field cargoCapacity? integer base cargo hold capacity in tonnes (overrides default)
----@field bonuses? table<string, number> built-in role multipliers (miningRate, scanRange, warpSpool, etc.)
+---@field bonuses? table<string, number> built-in role multipliers (scanRange, warpSpool, miningRate, or one tool's rate: `Hulls.TOOL_RATE`)
+---@field speed? number how fast it flies against a plain hull (default 1)
+---@field turn? number how fast it turns against others of its size (default 1)
+---@field signature? number how far off other ships notice it, against a medium hull (default by class)
+---@field cargoDrag? number how much of its cargo's weight it feels (default 1)
 ---@field lanceFrame? boolean the hull can anchor and power a Lunar Lance (tool kind "moon")
 ---@field planetFrame? boolean the hull can anchor and power a Planetary Lance (tool kind "planet")
 ---@field traits? FittingDefinition[] what the hull itself does; with more than one, the ship runs one at a time, chosen at a station
@@ -67,6 +84,10 @@ Hulls.all = {}
 ---@field itemId integer
 ---@field auxiliarySlots integer
 ---@field keystoneSlots integer
+---@field speed number
+---@field turn number
+---@field signature number
+---@field cargoDrag number
 
 --- Register a hull.
 ---@param def HullSpec
@@ -99,6 +120,10 @@ function Hulls:add(def)
         role = def.role,
         cargoCapacity = def.cargoCapacity,
         bonuses = def.bonuses,
+        speed = def.speed or 1,
+        turn = def.turn or 1,
+        signature = def.signature or Hulls.SIGNATURE[def.class],
+        cargoDrag = def.cargoDrag or 1,
         lanceFrame = def.lanceFrame,
         planetFrame = def.planetFrame,
         traits = def.traits,
@@ -133,6 +158,15 @@ end
 ---@return HullDefinition[] every hull, smallest first
 function Hulls:getAll()
     return self.all
+end
+
+--- What a hull does for one kind of tool by itself: 1 with no bonus.
+---@param def HullDefinition|nil
+---@param kind string|nil the tool's kind (modules.toml `tool`)
+---@return number
+function Hulls.toolRate(def, kind)
+    local key = kind and Hulls.TOOL_RATE[kind]
+    return key and def and def.bonuses and def.bonuses[key] or 1
 end
 
 --- How many mounts a socket makes: a mirrored pair, or one on the centreline.

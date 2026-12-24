@@ -25,6 +25,7 @@ local Component = require("Core.ECS.Component")
 ---@field anchored boolean|nil a gun firing has cut the engines (BeamSystem)
 ---@field fitThrustScale number|nil
 ---@field fitTurnScale number|nil
+---@field hullTurn number|nil how fast its hull turns against others of its size
 ---@field thrustInput number|nil
 ---@field helmSpeed number|nil its speed while a station has the helm (BerthApproach moves it: its body has none)
 ---@field boostInput number|boolean|nil

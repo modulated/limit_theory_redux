@@ -1420,10 +1420,10 @@ function syncActiveHull() {
   };
   const armor = numOpt('h_arm');
   if (armor !== null && armor > 0) stats.armor = armor;
-  const bonuses = {};
+  const bonuses = { ...h.bonuses }; // what has no box here: the rates of single tools
   for (const [elId, key] of [['h_bmine', 'miningRate'], ['h_bscan', 'scanRange'], ['h_bwarp', 'warpSpool']]) {
     const v = numOpt(elId);
-    if (v !== null && v !== 1) bonuses[key] = v;
+    if (v !== null && v !== 1) bonuses[key] = v; else delete bonuses[key];
   }
   const sockets = [...document.querySelectorAll('#hullSockets .sock-row')].map(row => ({
     ...JSON.parse(row.dataset.sock || '{}'), // what has no box here: centre, arc, padRadius

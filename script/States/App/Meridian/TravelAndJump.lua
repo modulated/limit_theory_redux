@@ -1093,7 +1093,7 @@ function Meridian:settleDeath(dead, lostShip, insuredHull)
     local fresh = hull and PlayerFleet:commission(hull, dock and dock.key or nil)
     if fresh then
         PlayerFleet:setActive(fresh, dock and dock.key or nil)
-        local gun = Fittings:getByName("Ember Repeater")
+        local gun = Fittings:getByName("Starbolt Turret") -- (small: it fits every hull)
         local laser = Fittings:getByName("Mining Laser Mk I")
         if gun then PlayerFleet:grantWeapon(gun) end
         if laser then PlayerFleet:grantWeapon(laser) end

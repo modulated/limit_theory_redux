@@ -445,7 +445,7 @@ function CapitalHullGenerator:generate(seed, recipe)
     local glow = MeshBuilder.new()
     local trim = MeshBuilder.new()
     glow:trackParts()
-    local engines = ShipModels.emitArchetype(archetype, hull, glow, dimensions, frameRng, trim)
+    local engines, doors = ShipModels.emitArchetype(archetype, hull, glow, dimensions, frameRng, trim)
     local sockets = addStructuralSockets(hull, dimensions, mountDecks)
 
     if mountDecks.jitter then
@@ -485,6 +485,7 @@ function CapitalHullGenerator:generate(seed, recipe)
         { mesh = trim,     material = trimMat },
         { mesh = glow,     material = glowMat },
     })
+    if doors then meshes[#meshes + 1] = ShipModels.doorPart(doors, hullMat) end
 
     return {
         mesh = hullMesh,

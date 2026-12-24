@@ -7,6 +7,18 @@
 --- tier pills (`T1`..`T5`).
 
 local Items = require("Shared.Registries.Items")
+local Armor = require("Shared.Helpers.Armor")
+
+--- A hull's harvest bonuses (hulls.toml `bonuses`) and what the card calls them.
+local HULL_RATES = {
+    { "miningRate", "Harvest Speed" },
+    { "rockRate", "Rock Mining Speed" },
+    { "gasRate", "Gas Siphon Speed" },
+    { "starRate", "Starlight Speed" },
+    { "salvageRate", "Salvage Speed" },
+    { "moonRate", "Lunar Lance Speed" },
+    { "planetRate", "Planetary Lance Speed" },
+}
 
 ---@class (exact) ItemTierStyle
 ---@field tier integer
@@ -449,6 +461,19 @@ function ItemTiers.describe(itemOrId)
                     tone = "normal",
                 }
             end
+            if (hull.stats.armor or 0) > 0 then
+                stats[#stats + 1] = { label = "Armor", tone = "good", value = string.format("stops %.0f%% of hull damage",
+                    Armor.share(hull.stats.armor) * 100) }
+            end
+            -- (against a plain hull, and for turning against others of its size)
+            for _, row in ipairs({ { "Speed", hull.speed }, { "Turning", hull.turn } }) do
+                local pct = math.floor((row[2] - 1) * 100 + 0.5)
+                if pct ~= 0 then
+                    stats[#stats + 1] = { label = row[1], value = string.format("%+d%%", pct), tone = pct > 0 and "good" or "warn" }
+                end
+            end
+            stats[#stats + 1] = { label = "Noticed From", value = string.format("%.0f%% of usual range", hull.signature * 100),
+                tone = hull.signature < 1 and "good" or hull.signature > 1 and "warn" or "normal" }
             if hull.capacitor then
                 stats[#stats + 1] = {
                     label = "Capacitor",
@@ -461,9 +486,12 @@ function ItemTiers.describe(itemOrId)
             stats[#stats + 1] = { label = "Cargo Hold", value = string.format("%d m³", baseCargo),
                 tone = hull.cargoCapacity and hull.cargoCapacity > 2400 and "good" or "normal" }
             if hull.bonuses then
-                if hull.bonuses.miningRate and hull.bonuses.miningRate ~= 1 then
-                    stats[#stats + 1] = { label = "Harvest Speed",
-                        value = string.format("+%d%%", math.floor((hull.bonuses.miningRate - 1) * 100 + 0.5)), tone = "good" }
+                for _, rate in ipairs(HULL_RATES) do
+                    local bonus = hull.bonuses[rate[1]] or 1
+                    if bonus ~= 1 then
+                        stats[#stats + 1] = { label = rate[2],
+                            value = string.format("%+d%%", math.floor((bonus - 1) * 100 + 0.5)), tone = "good" }
+                    end
                 end
                 if hull.bonuses.scanRange and hull.bonuses.scanRange ~= 1 then
                     stats[#stats + 1] = { label = "Sensor Range",
