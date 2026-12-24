@@ -417,7 +417,7 @@ outputs with `luajit tools/data-check.lua --csv recipes`).
 
 `Modules/Economy/Managers/PlayerForces.lua`, configured by `Config.game.forces`; commanded from the
 **Forces** tab, which shows when docked at one of your outposts. Each unit has a home outpost (up
-to `maxPerOutpost` each) and an order: **guard** (fly around the outpost) or **patrol** (the round
+to `maxPerBase` each) and an order: **guard** (fly around the outpost) or **patrol** (the round
 of all your outposts in the system). They fly as NPC gunships of your side
 (`npc.roles.drone`, `npc.roles.hiredMercenary`), attack whatever you are hostile to, and pay you
 the bounty on outlaws they kill. They are flown only while you are in their system, and saved

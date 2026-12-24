@@ -455,7 +455,6 @@ function _ConfigCredits:formatted() end
 ---@field harvester ConfigGameForcesHarvester
 ---@field lunar ConfigGameForcesLunar
 ---@field maxPerBase integer
----@field maxPerOutpost integer
 ---@field mend number
 ---@field mercenary ConfigGameForcesMercenary
 ---@field miner ConfigGameForcesMiner
