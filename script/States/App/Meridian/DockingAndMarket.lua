@@ -108,8 +108,9 @@ end
 ---@field gate JumpGatePlacement|nil
 ---@field anomaly UnstableAnomaly|nil an unstable anomaly (UnstableAnomalies)
 
---- What the interact key (F) does now, nearest purpose first: undock; jump
---- through a gate in range; enter an unstable anomaly; close a rift; dock.
+--- What the interact key (F) does now, nearest purpose first: undock; capital
+--- berthing; jump through a gate in range; enter an unstable anomaly; close a
+--- rift; dock; hand over a stray to Proctors; or refused-dock feedback.
 --- nil: nothing.
 ---@return MeridianInteraction|nil
 function Meridian:interaction()
@@ -170,16 +171,6 @@ function Meridian:interaction()
         end
         return it
     end
-    local Proctors = require("Modules.NPC.Proctors")
-    local waits, stray = Proctors.asking(self), Navigators.stray()
-    if waits and stray then
-        return { kind = "handOver", key = "F", hold = true, label = "Hold to hand over " .. stray.name,
-            position = Proctors.records[1] and Proctors.records[1].body:getPos() or nil,
-            sub = string.format("%s waits %ds more", Proctors.name or "The Proctor", math.ceil(waits)),
-            subColor = { 1.0, 0.75, 0.35 },
-            sub2 = "The Vesperate pays " .. PlayerWallet.format(Proctors.reward(stray)),
-            sub2Color = { 0.80, 0.66, 1.00 } }
-    end
     local UnstableAnomalies = require("Modules.Exploration.Managers.UnstableAnomalies")
     local anom = UnstableAnomalies:inRange(self:shipPosition())
     if anom then
@@ -212,7 +203,18 @@ function Meridian:interaction()
             sub = sub,
             subColor = berth and { 0.32, 0.90, 0.84 } or nil,
         }
-    elseif refused then
+    end
+    local Proctors = require("Modules.NPC.Proctors")
+    local waits, stray = Proctors.asking(self), Navigators.stray()
+    if waits and stray then
+        return { kind = "handOver", key = "F", hold = true, label = "Hold to hand over " .. stray.name,
+            position = Proctors.records[1] and Proctors.records[1].body:getPos() or nil,
+            sub = string.format("%s waits %ds more", Proctors.name or "The Proctor", math.ceil(waits)),
+            subColor = { 1.0, 0.75, 0.35 },
+            sub2 = "The Vesperate pays " .. PlayerWallet.format(Proctors.reward(stray)),
+            sub2Color = { 0.80, 0.66, 1.00 } }
+    end
+    if refused then
         return { kind = "refused", key = "F", dock = refused, position = refused.position,
             label = "Dock at " .. refused.label, sub = self:dockRefusal(refused) or "Docking refused",
             subColor = { 1.0, 0.45, 0.35 }, enabled = false }
