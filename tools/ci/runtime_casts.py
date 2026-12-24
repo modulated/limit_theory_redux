@@ -16,36 +16,15 @@ excluding auto-generated `engine/lib/phx/script/meta/` and `script/jit/`):
   - Every broad lossy `--[[@as ...]]` cast mentioning `TableVal`, `TableValue`,
     or `unknown` in `tools/` (narrow mock casts in `tools/` stay allowed).
 
-Existing casts are tracked per file in `runtime_casts.json` as a downward-only
-ratchet: a file may not gain any, an unlisted file may have none, and a file
-whose count drops must have its baseline lowered with
-`python3 tools/ci/lua_check.py --update-cast-baseline`.
+Every finding is enforced strictly with zero allowance.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import Path
 
-from _lua_ratchet import (
-    RatchetResult,
-    count_by_file,
-    load_baseline as _load_baseline,
-    mask_string_literals,
-    ratchet,
-    scan_one_type,
-    write_baseline as _write_baseline,
-)
-
-BASELINE_PATH = Path(__file__).resolve().parent / "runtime_casts.json"
-_BASELINE_COMMENT = (
-    "Unchecked runtime casts (`--[[@as ...]]` in script/ and ffi_ext/, "
-    "full-override `---@cast` across checked files, and broad lossy casts in tools/), "
-    "from before the rule (tools/ci/runtime_casts.py). Counts only go down: "
-    "fix upstream types or use narrowing (`---@cast x -nil`), then run "
-    "python3 tools/ci/lua_check.py --update-cast-baseline"
-)
+from _lua_ratchet import mask_string_literals, scan_one_type
 
 RUNTIME_AS_PREFIXES = ("script/", "engine/lib/phx/script/ffi_ext/")
 BROAD_AS_PREFIXES = ("tools/",)
@@ -160,7 +139,7 @@ def _is_narrowing_cast(rhs: str) -> bool:
 
 
 def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
-    """Scan a Lua file for ratcheted inline `--[[@as ...]]` casts and full-override `---@cast` directives."""
+    """Scan a Lua file for unchecked inline `--[[@as ...]]` casts and full-override `---@cast` directives."""
     check_all_as = rel_path.startswith(RUNTIME_AS_PREFIXES)
     check_broad_as = rel_path.startswith(BROAD_AS_PREFIXES)
     found: list[RuntimeCast] = []
@@ -197,23 +176,9 @@ def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
     return found
 
 
-def load_baseline(path: Path = BASELINE_PATH) -> dict[str, int]:
-    return _load_baseline(path)
-
-
-def write_baseline(counts: dict[str, int], path: Path = BASELINE_PATH) -> None:
-    _write_baseline(counts, path, _BASELINE_COMMENT)
-
-
 __all__ = [
-    "BASELINE_PATH",
     "BROAD_AS_PREFIXES",
     "RUNTIME_AS_PREFIXES",
-    "RatchetResult",
     "RuntimeCast",
-    "count_by_file",
-    "load_baseline",
-    "ratchet",
     "scan",
-    "write_baseline",
 ]

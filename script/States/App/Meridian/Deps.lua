@@ -105,7 +105,7 @@ local GameFlow = require('States.App.GameFlow')
 ---@field Hulls Hulls
 ---@field Fittings Fittings
 ---@field ArmedShipBuilder ArmedShipBuilder
----@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction, opts?: WeaponBatteryOptions): WeaponBattery
+---@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction|WeaponBatteryConstruction, opts?: WeaponBatteryOptions): WeaponBattery
 ---@field UniverseScaleConfig UniverseScaleConfig
 ---@field WeaponCombatSystem WeaponCombatSystem|fun(world: Physics): WeaponCombatSystem
 ---@field ExplosionEffectSystem ExplosionEffectSystem

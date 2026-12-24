@@ -9,7 +9,7 @@
 ---@field EconomyComponents table<string, Component>
 ---@field Polities Polities
 ---@field Factions Factions
----@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction, opts?: WeaponBatteryOptions): WeaponBattery
+---@field WeaponBattery WeaponBattery|fun(armed: ArmedShipConstruction|WeaponBatteryConstruction, opts?: WeaponBatteryOptions): WeaponBattery
 ---@field StationGenerator { createStation: fun(self: table<string, fun(...)>, seed: integer, cfg: { archetype?: string, position?: Position, scale?: number }): Entity }
 ---@field StationNames { forStation: fun(self: table<string, fun(...)>, idx: integer): string }
 ---@field LunarOps { at: fun(): LunarOp|nil }
@@ -299,8 +299,8 @@ end
 
 --- Run the scenario's setup (after the scene and the player controller exist).
 function Meridian:setupScenario()
+    ---@type MeridianScenarioData
     local scenarioData = {}
-    ---@cast scenarioData MeridianScenarioData
     self.scenarioData = scenarioData
     -- The speed effects, as Settings has them (a scenario may try others)
     require('Modules.Rendering.Systems.SpeedFeelSystem'):enable(self)
@@ -895,12 +895,35 @@ function Meridian:armedConstruction(construction)
         return nil
     end
     if #turrets == #(construction.turrets or {}) then return construction end
-    local armed = {}
-    for key, value in pairs(construction) do rawset(armed, key, value) end
-    armed.turrets = turrets
-    armed.turretsById = turretsById
-    armed.mountIds = mountIds
-    return armed --[[@as ArmedShipConstruction]] -- a copy of one
+    ---@type ArmedShipConstruction
+    local armed = {
+        seed = construction.seed,
+        streams = construction.streams,
+        shipHandle = construction.shipHandle,
+        ship = construction.ship,
+        shipBody = construction.shipBody,
+        shipRadius = construction.shipRadius,
+        shipData = construction.shipData,
+        discoveredMounts = construction.discoveredMounts,
+        discovery = construction.discovery,
+        mounts = construction.mounts,
+        mountIds = mountIds,
+        loadout = construction.loadout,
+        loadoutByMount = construction.loadoutByMount,
+        turrets = turrets,
+        turretsById = turretsById,
+        generatedWeapons = construction.generatedWeapons,
+        trackingModule = construction.trackingModule,
+        control = construction.control,
+        capacitor = construction.capacitor,
+        weaponTrackingComponent = construction.weaponTrackingComponent,
+        targeting = construction.targeting,
+        defaultWeapon = construction.defaultWeapon,
+        defaultIdentity = construction.defaultIdentity,
+        beamMountCount = construction.beamMountCount,
+        projectileMountCount = construction.projectileMountCount,
+    }
+    return armed
 end
 
 --- The player's gunship (an ArmedShipBuilder construction), or nil if it
@@ -1084,7 +1107,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
             local mountRecord = {
                 mountId = hp.mountId,
                 entity = turretEnt,
-                component = turretCmp --[[@as TurretComponent]],
+                component = turretCmp,
                 body = turretBody,
                 localPosition = Vec3f(bodyLocalPos.x, bodyLocalPos.y, bodyLocalPos.z),
                 bodyLocalPosition = bodyLocalPos,
@@ -1106,6 +1129,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
 
     local fireMode = (weapon.firePolicy and weapon.firePolicy.defaultMode) or Enums.Weapon.FireMode.Volley
     local control = station:add(ConstructComponents.WeaponControl(fireMode, mountIds))
+    if not control then return nil end
     local capacitor = station:add(ConstructComponents.WeaponCapacitor({
         banks = {
             {
@@ -1121,6 +1145,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
         targeting:setAutoAcquireEnabled(true)
     end
 
+    ---@type WeaponBatteryConstruction
     local construction = {
         ship = station,
         shipHandle = { root = station, rigidBody = body, bodyComponent = rbCmp },
@@ -1137,7 +1162,6 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
         defaultWeapon = weapon,
     }
 
-    ---@cast construction ArmedShipConstruction
     local battery = self.weaponCombat:addBattery(WeaponBattery(construction, {
         name = (stationLabel or "Station") .. " battery",
         aiActive = true,
@@ -1318,7 +1342,6 @@ function Meridian:softenCollisions()
     local spin0 = pre and pre.spin
     local v0 = pre and pre.vel
     if not rb or not spin0 or not v0 then return end
-    ---@cast rb RigidBody
     local me = addressOf(rb)
     local touched = false
     ---@type RigidBody|nil

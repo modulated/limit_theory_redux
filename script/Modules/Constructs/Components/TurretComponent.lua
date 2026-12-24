@@ -91,8 +91,10 @@ end
 ---@field inRange boolean|nil
 ---@field hasLineOfSight boolean|nil
 ---@field shotGlow number|nil how recently it fired: 1 at the shot, fading out (the HUD's flash)
----@overload fun(mountId: string, localPosition: Position, config?: TurretConfig): TurretComponent
 local TurretComponent = Subclass("TurretComponent", Component, initTurretComponent)
+
+---@class (exact) TurretComponent
+---@overload fun(mountId: string, localPosition: Position, config?: TurretConfig): TurretComponent
 
 function TurretComponent:getMountId()
     return self.mountId

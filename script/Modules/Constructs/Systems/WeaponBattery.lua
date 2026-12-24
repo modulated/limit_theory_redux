@@ -238,8 +238,28 @@ end
 ---@field losSrc Position
 ---@field losTgt Position
 
+---@class (exact) WeaponBatteryShipHandle
+---@field root Entity
+---@field rigidBody RigidBody
+---@field bodyComponent RigidBodyComponent
+
+---@class (exact) WeaponBatteryConstruction
+---@field ship Entity
+---@field shipHandle ConstructHandle|WeaponBatteryShipHandle
+---@field shipBody RigidBody
+---@field shipRadius number
+---@field control WeaponControlComponent
+---@field capacitor WeaponCapacitorComponent|nil
+---@field weaponTrackingComponent WeaponTrackingComponent|nil
+---@field targeting TargetingComponent|nil
+---@field turrets WeaponMount[]
+---@field turretsById table<string, WeaponMount>
+---@field mountIds string[]
+---@field loadout (ResolvedLoadoutEntry|{ mountId: string, weapon: WeaponDefinition })[]
+---@field defaultWeapon WeaponDefinition|nil
+
 ---@param self WeaponBattery
----@param construction ArmedShipConstruction
+---@param construction ArmedShipConstruction|WeaponBatteryConstruction
 ---@param options? WeaponBatteryOptions
 local function initWeaponBattery(self, construction, options)
     assert(type(construction) == "table" and construction.shipHandle,
@@ -357,9 +377,9 @@ end
 
 ---@class (exact) WeaponBattery
 ---@field name string
----@field construction ArmedShipConstruction
+---@field construction ArmedShipConstruction|WeaponBatteryConstruction
 ---@field ship Entity
----@field shipHandle ConstructHandle
+---@field shipHandle ConstructHandle|WeaponBatteryShipHandle
 ---@field shipBody RigidBody
 ---@field shipBodyComponent RigidBodyComponent
 ---@field radius number
@@ -444,7 +464,7 @@ end
 ---@field _lastMountFocus table<string, Entity>
 ---@field _hasValidAssignment boolean
 ---@field _aiTargetRecordScratch AITargetRecord|nil
----@overload fun(construction: ArmedShipConstruction, options: WeaponBatteryOptions|nil): WeaponBattery
+---@overload fun(construction: ArmedShipConstruction|WeaponBatteryConstruction, options: WeaponBatteryOptions|nil): WeaponBattery
 local WeaponBattery = Class("WeaponBattery", initWeaponBattery)
 
 local MODEL_NAME_BY_CODE = {

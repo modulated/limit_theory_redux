@@ -1,7 +1,0 @@
-{
-  "_comment": "Explicit `unknown` type annotations per file, from before the rule (tools/ci/explicit_unknown.py). Counts only go down: replace explicit `unknown` with concrete `---@class` records, unions, or `---@generic` parameters, then run python3 tools/ci/lua_check.py --update-explicit-unknown-baseline",
-  "files": {
-    "script/States/App/Meridian.lua": 1,
-    "script/States/App/Meridian/MissionsAndLaw.lua": 1
-  }
-}

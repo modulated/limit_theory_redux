@@ -40,8 +40,8 @@ function Meridian:traceNpcLoss()
     local game = self
     ---@param registry Registry
     ---@param entity Entity
-    ---@param mode integer?
-    ---@return unknown
+    ---@param mode? EntityDestroyMode
+    ---@return boolean
     Reg.destroyEntity = function(registry, entity, mode)
         local npcs = game.npcs
         if npcs and entity and entity.id then

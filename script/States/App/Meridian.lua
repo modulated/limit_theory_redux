@@ -25,7 +25,7 @@
 ---@field public jumpDepart { gate: JumpGatePlacement|{ destination: GalaxySystem }, drive: boolean|nil, from: integer, to: integer, left: number }|nil the view fading into a jump's loading screen
 ---@field public arrivalGrace { left: number }|nil just arrived and unseen while holding still
 ---@field public target Entity|nil
----@field public selectedTarget Entity|{ entity?: Entity, [string]: unknown }|nil
+---@field public selectedTarget Entity|{ entity?: Entity }|nil
 ---@field public buildTask thread|nil
 ---@field public _sceneBuildFsm StateMachine|nil formal cooperative scene build state machine
 ---@field public _sceneBuild MeridianSceneBuild|nil queued scene build waiting for delay frames
@@ -223,7 +223,7 @@
 ---@class (exact) MoonShowcaseData
 ---@field moon Entity|nil
 
----@class (exact) MeridianScenarioFields : SensorTestbedData, MoonShowcaseData
+---@class (exact) MeridianScenarioFields : MoonShowcaseData
 ---@field anchor? Position|Entity
 ---@field drones? WeaponTestbedDrone[]
 ---@field respawns? { slot: integer, time: number }[]
@@ -241,7 +241,7 @@
 ---@field durationScale? number
 ---@field frozen? boolean
 
----@alias MeridianScenarioData MeridianScenarioFields|WeaponTestbedData|ExplosionShowcaseData
+---@alias MeridianScenarioData MeridianScenarioFields|SensorTestbedData|WeaponTestbedData|ExplosionShowcaseData
 
 --- A jump to another system: the scene goes, then finishJump builds the
 --- destination a few frames later.
@@ -1422,9 +1422,7 @@ function Meridian:onInput(data)
     -- read where they are used (UPDATED_ELSEWHERE) and the action bar's
     -- (below). An action left out of both never fires: B (the Academy), K, P
     -- and H once did nothing for that.
-    ---@class (exact) MeridianActionBinding
-    ---@field update fun(self: MeridianActionBinding, dt: number)
-    for name, binding in pairs(GeneralActions --[[@as table<string, MeridianActionBinding>]]) do
+    for name, binding in pairs(GeneralActions) do
         if not UPDATED_ELSEWHERE[name] and not name:match("^Module%d$") then binding:update(dt) end
     end
     for slot, binding in ipairs({ GeneralActions.Module1, GeneralActions.Module2,
