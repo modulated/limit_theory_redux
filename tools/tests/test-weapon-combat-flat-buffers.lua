@@ -477,6 +477,8 @@ HeadlessEnv.setPreload("Modules.Constructs.Entities.PointLightEffectEntity", fun
 end)
 HeadlessEnv.setPreload("Modules.Constructs.Systems.ProjectileSystem", function()
     return {
+        ---@param _ ProjectileSystem
+        ---@param cfg ProjectileShotConfig
         newShot = function(_, cfg) return cfg end,
         ---@param _ ProjectileSystem
         ---@param shot WeaponProjectile
