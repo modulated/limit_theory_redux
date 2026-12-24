@@ -88,6 +88,11 @@ DronesMockHulkMT.__index = DronesMockHulkMT
 local DronesMockPlayerDeathMT = {}
 DronesMockPlayerDeathMT.__index = DronesMockPlayerDeathMT
 
+---@class (exact) DronesMockAsteroid : SpawnedAsteroidEntry
+---@field __index? DronesMockAsteroid
+local DronesMockAsteroidMT = {}
+DronesMockAsteroidMT.__index = DronesMockAsteroidMT
+
 --- A game around `ship`, with an NPC system in it.
 ---@param ship Entity
 ---@return Meridian meridian, NpcSystem npcs
@@ -385,9 +390,10 @@ local h = c.harvest
 ---@return SpawnedAsteroidEntry
 local function rockAt(x)
     local entity = env.makeMockShip({ name = "Rock", pos = { x = x, y = 0, z = 0 }, health = 1, shield = 0 })
-    ---@type table<string, Entity|Position|number|table<string, number>>
-    local entry = { entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 }
-    return entry --[[@as SpawnedAsteroidEntry]]
+    return setmetatable(
+        { entity = entity, field = entity, asteroid = { scale = 0.1 }, pos = Position(x, 0, 0), scale = 0.1 },
+        DronesMockAsteroidMT
+    )
 end
 local nearRock, farRock = rockAt(1), rockAt(2)
 ---@type SpawnedAsteroidEntry[]
@@ -473,9 +479,8 @@ print("9. Gravediggers")
 local DIGGERS = rack("gravediggers", "Gravediggers", 2)
 fitted.rows = { { fitting = DIGGERS } }
 local graveShip = env.makeMockShip({ name = "Wreck", pos = { x = 1, y = 0, z = 0 }, health = 1, shield = 0 })
----@type table<string, Entity|number|NpcPoint>
-local grave = { entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }
-SalvageSites.shipWrecks = { grave --[[@as SalvageHulk]] }
+local grave = setmetatable({ entity = graveShip, charges = 3, scale = 0.04, pos = { x = 1, y = 0, z = 0 } }, DronesMockHulkMT)
+SalvageSites.shipWrecks = { grave }
 SalvageSites.sites = {}
 ---@param dug SalvageHulk
 ---@param units integer
@@ -500,10 +505,11 @@ fitted.rows = { { fitting = GLEANERS } }
 ---@param kind ZoneKind
 ---@return ResourceZone
 local function zoneOf(kind)
-    ---@type table<string, string|number|boolean|NpcPoint>
-    local zone = { key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
-        primaryItem = "Hydrogen" }
-    return zone --[[@as ResourceZone]]
+    return setmetatable(
+        { key = kind, kind = kind, position = { x = 6, y = 0, z = 0 }, radius = 4, coreRadius = 1, remaining = 20, discovered = true,
+            primaryItem = "Hydrogen" },
+        DronesMockZoneMT
+    )
 end
 ---@type string[]
 local calls = {}
@@ -533,10 +539,16 @@ Rifts.rake = function(_game, zone, tool, depth)
     calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
     return true, tool.units
 end
-for _, case in ipairs({ { "gas", "gas" }, { "radiation", "radiation deep" }, { "rift", "rift deep" } }) do
-    local kind, expect = case[1], case[2]
+---@type { kind: ZoneKind, expect: string }[]
+local gleanerCases = {
+    { kind = "gas", expect = "gas" },
+    { kind = "radiation", expect = "radiation deep" },
+    { kind = "rift", expect = "rift deep" },
+}
+for _, case in ipairs(gleanerCases) do
+    local kind, expect = case.kind, case.expect
     calls = {}
-    ResourceZones.zones = { zoneOf(kind --[[@as ZoneKind]]) }
+    ResourceZones.zones = { zoneOf(kind) }
     use("gleaners", GLEANERS)
     pass(0.1)
     toWork()
