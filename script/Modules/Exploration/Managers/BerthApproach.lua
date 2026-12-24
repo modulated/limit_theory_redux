@@ -8,7 +8,8 @@
 --- point its bow at the station, nor back out.
 ---
 --- The ship is moved along a path worked out once (`plan`), as NPC ships are:
---- kinematic, so nothing it brushes can knock it off the line.
+--- kinematic, and passing through other ships rather than striking them.
+--- It is solid again once it is under its own helm and clear of them all.
 local CapitalBerths       = require("Modules.Exploration.Managers.CapitalBerths")
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
@@ -44,6 +45,7 @@ local ConstructComponents = require("Modules.Constructs.Components")
 
 ---@class (exact) BerthApproach
 ---@field active ActiveBerthing|nil
+---@field ghost Entity|nil a ship out of its berth, or broken off, that is not solid yet
 ---@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number): BerthPath
 ---@field at fun(path: BerthPath, t: number): BerthPoint, BerthPoint, boolean
 ---@field fitTo fun(berth: CapitalBerthRecord, ship: Entity)
@@ -52,8 +54,9 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field breakOff fun(game: Meridian, reason: string|nil)
 ---@field finish fun(game: Meridian)
 ---@field update fun(game: Meridian, dt: number)
+---@field passThrough fun(ship: Entity)
 ---@field prompt fun(key: string): MeridianInteraction|nil
-local BerthApproach = { active = nil }
+local BerthApproach = { active = nil, ghost = nil }
 
 local SAMPLES = 96
 -- Seconds in the hologram, at rest, before the screen fades
@@ -300,9 +303,42 @@ function BerthApproach.begin(game, dock)
     BerthApproach.active = { dock = dock, berth = berth, ship = ship, path = path,
         elapsed = 0, lining = false, handsOff = false, clamped = false, speed = speed }
     rb:setKinematic(true)
+    rb:setCollidable(false)
+    BerthApproach.ghost = nil
     game.player:setFacing(function() return nil end)
     game:notify(string.format("%s has the helm: coming alongside the capital berth.", dock.label), MESSAGE_COLOR)
     return true
+end
+
+--- Let a ship pass through others until it is clear of them all.
+---@param ship Entity
+function BerthApproach.passThrough(ship)
+    ship:get(PhysicsComponents.RigidBody):getRigidBody():setCollidable(false)
+    BerthApproach.ghost = ship
+end
+
+--- Make the ship solid again as soon as it overlaps no other: any sooner and
+--- the physics would throw the two apart.
+---@param game Meridian
+local function updateGhost(game)
+    local ship = BerthApproach.ghost
+    if not ship then return end
+    if ship ~= game.playerShip or not ship:isValid() or game.playerDead or game.docked then
+        BerthApproach.ghost = nil
+        return
+    end
+    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    local pos, radius = rb:getPos(), rb:getBoundingRadius()
+    for _, record in ipairs(game.npcs and game.npcs.records or {}) do
+        if record.entity:isValid() and not game.npcs:isDocked(record)
+            and distance(pos, record.body:getPos()) < radius + record.body:getBoundingRadius() then
+            return
+        end
+    end
+    BerthApproach.ghost = nil
+    -- (the travel drive makes the ship solid itself as it winds down)
+    local drive = ship:get(ConstructComponents.TravelDrive)
+    if not (drive and drive.phased) then rb:setCollidable(true) end
 end
 
 --- Forget the approach (the ship is lost, or the scene goes with it).
@@ -331,6 +367,7 @@ function BerthApproach.breakOff(game, reason)
         local bow = rb:getRot():getForward()
         rb:setVelocity(Vec3f(bow.x * a.speed, bow.y * a.speed, bow.z * a.speed))
         rb:setVelocityA(Vec3f(0, 0, 0))
+        BerthApproach.passThrough(a.ship)
     end
     if reason then game:notify(reason, { 0.85, 0.75, 0.55 }) end
 end
@@ -385,6 +422,7 @@ end
 ---@param dt number
 function BerthApproach.update(game, dt)
     updateHolograms(game, dt)
+    updateGhost(game)
     local a = BerthApproach.active
     if not a then return end
     local ship = a.ship
