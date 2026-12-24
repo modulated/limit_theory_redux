@@ -630,7 +630,7 @@ local mockResearchState = {
     patternPrice = 25000,
     patternDef = {
         itemId = 501,
-        displayName = "Pulse Laser Mk II",
+        displayName = "Pulse Drive, Anointed",
         description = "Overclocked pulse array.",
         pattern = true,
     },
@@ -910,7 +910,7 @@ mockResearchState.patternPrice = 25000
 
 -- Switch Research tab to "patterns" view
 resetCapture()
-capture.clickPattern = "MK II PATTERNS"
+capture.clickPattern = "ANOINTED PATTERNS"
 ResearchTab({}, 1600, 900)
 
 -- Case 4a: At hub, insufficient credits -> disabled + "Not enough credits."

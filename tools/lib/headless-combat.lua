@@ -140,7 +140,6 @@ HeadlessConstructComponentsMT.__index = HeadlessConstructComponentsMT
 ---@field Item ItemComponent
 ---@field OrderBook OrderBookComponent
 ---@field Ownership OwnershipComponent
----@field PlayerBankAccount PlayerBankAccount
 ---@field Production ProductionComponent
 ---@field Quantity QuantityComponent
 ---@field Stock StockComponent
@@ -524,7 +523,6 @@ function HeadlessCombat.setup(opts)
         Item = rawEconomy.Item,
         OrderBook = rawEconomy.OrderBook,
         Ownership = rawEconomy.Ownership,
-        PlayerBankAccount = rawEconomy.PlayerBankAccount,
         Production = rawEconomy.Production,
         Quantity = rawEconomy.Quantity,
         Stock = rawEconomy.Stock,

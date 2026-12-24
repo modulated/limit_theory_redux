@@ -153,7 +153,7 @@ end
 local function keyOf(name) return (name:gsub("[^%w]", "")) end
 
 -- What to look for: the names, and in Lua the keys too. Longest first, so
--- "Rockrender Beam Mk II" is taken whole before "Rockrender Beam".
+-- "Mining Laser, Anointed" is taken whole before "Mining Laser".
 ---@type string[][], string[][]
 local nameRules, keyRules = {}, {}
 for was, now in pairs(renames) do

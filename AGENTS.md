@@ -20,7 +20,7 @@ This repository is a fork. **Never open a pull request, issue, or comment on the
 - **One game unit is 10 km**, not a metre (`globalScale = 0.0001` in `script/Config/Gen/UniverseScaleConfig.lua`).
 - Always express distances with `script/Shared/Units.lua` (`Units.km(...)`, `Units.m(...)`, `Units.au(...)`), never as bare numbers. Convert back with `Units.toKm` / `Units.toM`, and format player-facing distances with `UniverseScaleConfig:formatDistance`.
 - `tools/ci/config_check.py` rejects distance-named settings in `GameConfig.lua` (`radius`, `range`, `distance`, `clearance`, `reach`, `standoff`, `spacing`, `offset`) written as bare numbers unless tagged in a comment with `[radii]`, `[ratio]`, `[jumps]`, or `[screen]`. It also fails on unread settings.
-- See `CONTRIBUTING.md` ("Units") for full details.
+- See `script/Shared/Units.lua` for full details and unit-conversion helpers.
 
 ### LuaJIT 64-bit Integers (`uint64` / `int64`)
 - 64-bit integers returned by the engine (seeds from `rng:get64()`, entity IDs, GUIDs) are boxed LuaJIT `cdata` (`uint64` / `int64`), not Lua numbers.
@@ -70,14 +70,12 @@ cargo test --locked
 docker build .
 ```
 
-### Lua Static Analysis, Tests, Config, Resource, and Save Schema Checks (`.github/workflows/lua-check.yaml`, `.github/workflows/resource-check.yaml`, `.githooks/pre-push`)
+### Lua Static Analysis, Resource, and Save Schema Checks (`.github/workflows/lua-check.yaml`, `.github/workflows/resource-check.yaml`, `.githooks/pre-push`)
 ```bash
-python3 tools/ci/run_lua_tests.py
 python3 tools/headless-coverage.py --min-coverage 40.0
 luajit tools/code-check.lua
 luacheck script tools engine/lib/phx/script/ffi_ext --config .luacheckrc --no-color --codes
 python3 tools/ci/lua_check.py --mode all --checklevel Warning --skip-luacheck
-python3 tools/ci/config_check.py
 python3 tools/ci/resource_check.py
 python3 tools/ci/save_schema.py
 ```
@@ -86,16 +84,13 @@ Omit `--skip-luacheck` on `tools/ci/lua_check.py` to run `luacheck` and `lua-lan
 python3 tools/ci/lua_check.py --mode all --checklevel Warning
 ```
 Pass `--no-unknown-scope changed` (optionally with `--base-ref <ref>`) only for faster local iteration or manual `workflow_dispatch` runs.
-To run the optional 30-iteration save-worker latency benchmark locally, pass `--bench`:
-```bash
-luajit tools/tests/save-worker-test.lua --bench
-```
 
-### Game Data and Headless Simulation Checks (`.github/workflows/data-check.yaml`, `.githooks/pre-push`)
+### Game Data, Config, and Headless Simulation Checks (`.github/workflows/data-check.yaml`, `.githooks/pre-push`)
+`.github/workflows/data-check.yaml` is the single CI owner of `tools/ci/config_check.py` and `tools/ci/run_lua_tests.py` (running them once alongside game data and simulation smoke checks in a single job, matching `.githooks/pre-push` deduplication parity):
 ```bash
+python3 tools/ci/config_check.py
 luajit tools/data-check.lua
 luajit tools/data-rename.lua --since <base> --check
-python3 tools/ci/config_check.py
 ```
 Headless LuaJIT test suites and simulation smoke tests:
 ```bash
@@ -105,6 +100,10 @@ luajit tools/economy-sim.lua --selftest
 luajit tools/polity-sim.lua --hours 12 --galaxies 10
 luajit tools/weapon-duel-sim.lua --hull M --trials 5
 luajit tools/economy-sim.lua --hours 2 --prospector --trader --salvager --gas-miner --flux-harvester --outpost --equity --tariffs --events --lunar --hull-curve --quiet
+```
+To run the optional 30-iteration save-worker latency benchmark locally, pass `--bench`:
+```bash
+luajit tools/tests/save-worker-test.lua --bench
 ```
 
 ### Python, JavaScript, and Workflow Checks (`.github/workflows/tools-check.yaml`, `.githooks/pre-push`)

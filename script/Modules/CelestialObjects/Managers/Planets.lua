@@ -8,7 +8,7 @@ local PlanetTables = require("Config.Gen.Rulesets.PlanetTables")
 --- Each planet holds one deposit, of an ore picked from its seed out of its
 --- type's composition (res/data/ores.toml [composition.planet_<type>]): a
 --- gas giant's Helium-3, an iron world's heavy metals, and on the exotic
---- worlds what is found nowhere else (Diamond, Resonant Quartz, Lumen Spore,
+--- worlds what is found nowhere else (Diamond, Singing Quartz, Lumen Spore,
 --- a dead city's relics). Only a Planetary Lance on a Jormungandr cuts it,
 --- from orbit and anchored (Meridian:startLance). It is deep
 --- (`Config.game.planets.units`) and grows back slowly.

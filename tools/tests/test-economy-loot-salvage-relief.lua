@@ -371,6 +371,33 @@ do
     check(DataResearch.available(nil, itemDef.id) == 1, "DataResearch.decode consumes program cost")
     check((ProfessionTracks.xp.explorer or 0) >= prog.xp, "DataResearch.decode grants Explorer profession XP")
 
+    -- Walled Relics are forbidden: a lab reports the study, a hideout does not
+    local relics
+    for _, p in ipairs(DataResearch.PROGRAMS) do
+        if p.item == "Walled Relics" then relics = p end
+    end
+    local study = assert(relics, "there is a program for Walled Relics")
+    local Reputation = require("Modules.NPC.Reputation")
+    hold:add(assert(Items:getByName("Walled Relics")).id, study.cost * 2)
+    ProfessionTracks:reset()
+    local before = Reputation:get("vesperate")
+    local okHid, msgHid = DataResearch.decode(game, nil, study, true)
+    check(okHid and not msgHid:find("Vesperate", 1, true), "at a hideout nobody reports the study")
+    checkNear(Reputation:get("vesperate"), before, 1e-9, "and no standing is lost")
+    ProfessionTracks:reset()
+    local okLab, msgLab = DataResearch.decode(game, nil, study)
+    check(okLab and msgLab:find("the Vesperate has heard of it", 1, true) ~= nil, "in a lawful lab the Vesperate hears")
+    checkNear(before - Reputation:get("vesperate"), Config.game.navigators.heresyStanding, 1e-9, "and it costs standing")
+    checkNear(DataResearch.standingCost(prog), 0, 1e-9, "plain data costs none")
+
+    -- What labs decode is found, never made or shipped in; factories have boards
+    local Freight = require("Modules.Economy.Managers.Freight")
+    for _, name in ipairs({ "Ghost Circuit", "Sealed Cipher", "Last Log", "Unquenched Core" }) do
+        local def = assert(Items:getByName(name))
+        check(def.found == true and not Freight.travels(def.id), name .. " is only found")
+    end
+    check(Freight.travels(assert(Items:getByName("Cipher Board")).id), "Cipher Boards are ordinary freight")
+
     rawset(RNG, "FromTime", origFromTime)
 end
 

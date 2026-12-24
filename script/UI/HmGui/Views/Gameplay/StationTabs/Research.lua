@@ -20,7 +20,7 @@ local game, stationKey, notify = S.game, S.stationKey, S.notify
 --     station the hub.
 --   Projects: doctrines, station upgrades, hull refits and the rest; the one
 --     picked is on the right.
---   Mk II patterns: the realms' and clans' gear, reverse-engineered from a
+--   Anointed patterns: the realms' and clans' gear, reverse-engineered from a
 --     captured one and then built at the hub.
 
 local ui = {
@@ -57,7 +57,7 @@ end
 
 --- The three views' buttons, in a panel's title bar.
 local function viewSwitcher()
-    for _, v in ipairs({ { "gear", "GEAR LINE" }, { "projects", "PROJECTS" }, { "patterns", "MK II PATTERNS" } }) do
+    for _, v in ipairs({ { "gear", "GEAR LINE" }, { "projects", "PROJECTS" }, { "patterns", "ANOINTED PATTERNS" } }) do
         if button(v[2], { height = 28, size = 12, pad = 10, kind = ui.view == v[1] and "primary" or nil }) then
             ui.view = v[1]
         end
@@ -282,9 +282,9 @@ local function projectDetail(width, height, hangar)
 end
 
 ------------------------------------------------------------------------------
--- Mk II patterns
+-- Anointed patterns
 
---- Every pattern, a row each: the Mk II, what it is made from, and how
+--- Every pattern, a row each: the anointed version, what it is made from, and how
 --- many of those are captured here.
 ---@param width number
 ---@param height number
@@ -294,7 +294,7 @@ local function patternsPanel(width, height, hangar)
     local known = 0
     for _, e in ipairs(list) do if SovereignResearch:knows(e.pattern) then known = known + 1 end end
     StationFrame.panel(width, height)
-    StationFrame.titleBar("Mk II patterns", string.format("%d of %d researched", known, #list), viewSwitcher)
+    StationFrame.titleBar("Anointed patterns", string.format("%d of %d researched", known, #list), viewSwitcher)
     local nameW = width - 40 - 170 - 32
     StationFrame.columns({ { nameW, "PATTERN" }, { 170, "", RIGHT } })
     local visible = math.max(3, math.floor((height - 130) / ROW))
@@ -341,7 +341,7 @@ local function patternDetail(width, height, hangar)
         if e.pattern.itemId == ui.pattern then entry = e end
     end
     StationFrame.panel(width, height)
-    StationFrame.titleBar(entry and entry.pattern.displayName or "Mk II pattern", "Reverse-engineering")
+    StationFrame.titleBar(entry and entry.pattern.displayName or "Anointed pattern", "Reverse-engineering")
     StationFrame.body(10)
     local running = runningBlock(inner)
     if entry then

@@ -8,6 +8,7 @@ local function cfg() return Config.game.drones.harvest end
 
 return Harvest.spec({
     key = "pickers",
+    rate = "rockRate",
     build = {
         label = "Picker", maxHealth = 300, maxShield = 0, shieldRegen = 0, scale = 0.008, gunship = false,
         sizeClass = "small", archetype = "picker", maxSpeed = 1.1, accel = 0.6, turnRate = 2.4,

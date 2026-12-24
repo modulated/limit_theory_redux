@@ -32,7 +32,6 @@ import launch
 
 from PIL import Image, ImageChops
 
-backend = launch.check_backend(sys.argv[1] if len(sys.argv) > 1 else "wgpu")
 workdir = Path(__file__).resolve().parents[2]
 artifact_dir = Path(os.environ.get("MERIDIAN_VALIDATION_ARTIFACT_DIR", workdir / "target" / "render_validation")) / "hot_reload"
 target_dir = Path(os.environ.get("CARGO_TARGET_DIR", workdir / "target"))
@@ -66,7 +65,7 @@ def wait_for_reloads(log_path, count, timeout=120.0):
     return False
 
 
-def capture(mode, original):
+def capture(mode, original, backend):
     png = artifact_dir / f"{mode}.png"
     log_path = artifact_dir / f"{mode}.log"
     png.unlink(missing_ok=True)
@@ -103,14 +102,15 @@ def diff(a, b):
     return rmse, d.getbbox()
 
 
-def main():
+def main() -> int:
+    backend = launch.check_backend(sys.argv[1] if len(sys.argv) > 1 else "wgpu")
     artifact_dir.mkdir(parents=True, exist_ok=True)
     original = shader.read_bytes().decode("utf-8")
     ok = True
     results = {}
     try:
         for mode in ("C", "A", "B", "D"):
-            results[mode] = capture(mode, original)
+            results[mode] = capture(mode, original, backend)
     finally:
         shader.write_bytes(original.encode("utf-8"))
     ref = results["C"][0]

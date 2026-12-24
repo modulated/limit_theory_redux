@@ -36,7 +36,7 @@ color = [0.88, 0.7, 0.35]
 perk_stat = "harvestRate"
 perk_step = 0.08
 perk_label = "+%d%% mining, Nebula Siphon, and Sunwell Collector speed"
-description = "Earned by mining asteroids, siphoning gas clouds, and collecting Neutron Flux."
+description = "Earned by mining asteroids, siphoning gas clouds, and collecting Deadlight."
 
 [[tracks]]
 id = "salvager"

@@ -259,7 +259,7 @@ end
 ---@return integer
 function PlayerForces.maxPerBase()
     local c = cfg()
-    return (c and (c.maxPerBase or c.maxPerOutpost)) or 6
+    return (c and c.maxPerBase) or 6
 end
 
 --- How many more units a station or outpost may be home to.
@@ -474,15 +474,6 @@ function PlayerForces.worksUnseen(unit)
     return unit.kind == PlayerForces.Kind.Lunar
 end
 
---- Backwards-compatible helper for hiring a mercenary.
----@param systemId integer
----@param homeKey string
----@param now number game time
----@return PlayerUnit|nil unit, string|nil reason
-function PlayerForces:hireMercenary(systemId, homeKey, now)
-    return self:hire(PlayerForces.Kind.Mercenary, systemId, homeKey, now)
-end
-
 --- Reassign a unit's home station/outpost (respects per-base berth cap).
 ---@param id integer
 ---@param systemId integer
@@ -627,9 +618,9 @@ end
 local HARVEST_POOL_BY_TIER = {
     [0] = { "Hull Scrap", "Nitrogen", "Helium" },
     [1] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium" },
-    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Encrypted Field Array" },
-    [3] = { "Salvaged Electronics", "Encrypted Field Array", "Proton Condensate", "Xenon Gas", "Radioactive Isotopes" },
-    [4] = { "Salvaged Electronics", "Proton Condensate", "Xenon Gas", "Fullerene Vapor", "Higgs Condensate" },
+    [2] = { "Hull Scrap", "Salvaged Electronics", "Nitrogen", "Helium", "Sealed Cipher" },
+    [3] = { "Salvaged Electronics", "Sealed Cipher", "Caged Lightning", "Xenon Gas", "Radioactive Isotopes" },
+    [4] = { "Salvaged Electronics", "Caged Lightning", "Xenon Gas", "Veilsoot", "Burdenwater" },
 }
 
 --- The ore an offscreen miner brings in: one of its system's own belt ores
@@ -657,7 +648,7 @@ local function pickOffscreenOre(systemId, hostility, seed)
     return Items:getDefinition(list[idx].id)
 end
 
-local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Encrypted Field Array"] = true }
+local SALVAGE = { ["Hull Scrap"] = true, ["Salvaged Electronics"] = true, ["Sealed Cipher"] = true }
 
 --- A system's danger level and seed, from the galaxy's map.
 ---@param systemId integer

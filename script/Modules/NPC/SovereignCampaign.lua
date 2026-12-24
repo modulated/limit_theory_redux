@@ -406,8 +406,7 @@ function SovereignCampaign:syncTheaters()
     end
 
     for _, fleet in ipairs(army.fleets or {}) do
-        local stationed = (not fleet.route or #fleet.route == 0) and #fleet.ships > 0
-        if stationed then
+        if army.isStationed(fleet) then
             local ord = fleet.order
             if ord == "invade" or ord == "raid" or ord == "garrison" then
                 local mode = ord ---@type CampaignMode
@@ -687,8 +686,11 @@ function SovereignCampaign:onNpcKilled(game, record, byPlayer)
                 Polities:addExhaustion(Polities.PLAYER, 0.04)
                 for _, fleet in ipairs(army:fleetsInSystem(sysId)) do
                     if fleet.order == "invade" then
-                        fleet.order = "garrison"
-                        fleet.lastReport = string.format("CAPTURED %s (%s down)", sysName, Copy.plural(t.defendersKilled, "defender"))
+                        army:transitionFleet(fleet, army.State.Garrison, {
+                            targetSystemId = sysId,
+                            lastReport = string.format("CAPTURED %s (%s down)", sysName, Copy.plural(t.defendersKilled, "defender")),
+                            why = "live invasion captured",
+                        })
                     end
                 end
                 transitionTheater(t, "garrison", "invasion captured")
@@ -700,8 +702,11 @@ function SovereignCampaign:onNpcKilled(game, record, byPlayer)
             elseif not pf.founded then
                 for _, fleet in ipairs(army:fleetsInSystem(sysId)) do
                     if fleet.order == "invade" then
-                        fleet.order = "patrol"
-                        fleet.lastReport = string.format("Broke %s garrison (found faction to claim)", sysName)
+                        army:transitionFleet(fleet, army.State.Patrol, {
+                            targetSystemId = sysId,
+                            lastReport = string.format("Broke %s garrison (found faction to claim)", sysName),
+                            why = "live garrison broken",
+                        })
                     end
                 end
                 if game.alert then

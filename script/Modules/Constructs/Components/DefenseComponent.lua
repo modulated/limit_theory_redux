@@ -107,7 +107,7 @@ function DefenseComponent:setShieldResist(value)
 end
 
 --- Immediately clears the post-combat passive shield recharge delay (e.g. when
---- an Aegis Flux Cartridge supercharges a shield booster cycle).
+--- an Aegis Phial supercharges a shield booster cycle).
 function DefenseComponent:clearShieldRegenDelay()
     self._shieldRegenDelay = 0
 end

@@ -8,21 +8,22 @@ local Sfx = require("Shared.Audio.Sfx")
 local Copy = require("Shared.Copy")
 
 --- Reverse Engineering & Data Decoding: converts salvaged data items
---- (Volatile Circuit, Encrypted Field Array, Encrypted Flight Record, Xeno Relics, Overcharged Core Fragment,
+--- (Ghost Circuit, Sealed Cipher, Last Log, Walled Relics, Unquenched Core,
 --- Veilbreaker Notes)
---- into Blueprint Copies (BPCs), rare Mk II modules, hidden site/anomaly leads,
+--- into Blueprint Copies (BPCs), rare anointed modules, hidden site/anomaly leads,
 --- and Explorer profession XP.
 ---@class (exact) DataResearch
 ---@field PROGRAMS DataResearchProgram[]
 ---@field available fun(stationKey: string|nil, itemId: integer): integer
 ---@field list fun(stationKey: string|nil): { program: DataResearchProgram, def: ItemDefinition, have: integer }[]
----@field decode fun(game: Meridian, stationKey: string|nil, program: DataResearchProgram): boolean, string
+---@field decode fun(game: Meridian, stationKey: string|nil, program: DataResearchProgram, unseen: boolean|nil): boolean, string
+---@field standingCost fun(program: DataResearchProgram, unseen: boolean|nil): number
 local DataResearch = {}
 
 ---@type DataResearchProgram[]
 DataResearch.PROGRAMS = {
     {
-        item = "Volatile Circuit",
+        item = "Ghost Circuit",
         cost = 2,
         bpcRuns = { 1, 2 },
         rareModChance = 0.08,
@@ -31,40 +32,41 @@ DataResearch.PROGRAMS = {
         summary = "1-2 runs of a random recipe, maybe a salvage site's location (+15 Explorer XP)",
     },
     {
-        item = "Encrypted Field Array",
+        item = "Sealed Cipher",
         cost = 2,
         bpcRuns = { 2, 3 },
         rareModChance = 0.18,
         revealLead = "salvage",
         xp = 25,
-        summary = "2-3 runs of a factory or hullworks recipe, sometimes a Mk II module (+25 Explorer XP)",
+        summary = "2-3 runs of a recipe, sometimes an anointed module (+25 Explorer XP)",
     },
     {
-        item = "Encrypted Flight Record",
+        item = "Last Log",
         cost = 1,
         bpcRuns = { 3, 4 },
         rareModChance = 0.35,
         revealLead = "anomaly",
         xp = 45,
-        summary = "3-4 runs of a random recipe, often a Mk II module, and an unstable anomaly's location (+45 Explorer XP)",
+        summary = "3-4 recipe runs, often an anointed module, an anomaly (+45 Explorer XP)",
     },
     {
-        item = "Xeno Relics",
+        item = "Walled Relics",
         cost = 1,
         bpcRuns = { 2, 4 },
         rareModChance = 0.65,
         revealLead = "anomaly",
         xp = 55,
-        summary = "Most likely a rare Mk II module, and runs of a high-grade recipe (+55 Explorer XP)",
+        banned = true,
+        summary = "Often an anointed module (+55 Explorer XP)",
     },
     {
-        item = "Overcharged Core Fragment",
+        item = "Unquenched Core",
         cost = 1,
         bpcRuns = { 4, 5 },
         rareModChance = 1.00,
         revealLead = "anomaly",
         xp = 90,
-        summary = "A Mk II module for certain, 4-5 runs of a random recipe and an anomaly lead (+90 Explorer XP)",
+        summary = "An anointed module, 4-5 recipe runs, an anomaly (+90 Explorer XP)",
     },
     {
         item = "Veilbreaker Notes",
@@ -73,7 +75,7 @@ DataResearch.PROGRAMS = {
         rareModChance = 1.00,
         revealLead = "anomaly",
         xp = 160,
-        summary = "A Mk II module for certain, 5-7 runs of a random recipe and an anomaly lead (+160 Explorer XP)",
+        summary = "An anointed module, 5-7 recipe runs, an anomaly (+160 Explorer XP)",
     },
 }
 
@@ -111,7 +113,7 @@ local function consume(stationKey, itemId, count)
     return need <= 0
 end
 
----@alias DataResearchProgram { item: string, cost: integer, bpcRuns: integer[], rareModChance: number, label?: string, desc?: string, revealLead?: string, xp?: number, summary?: string }
+---@alias DataResearchProgram { item: string, cost: integer, bpcRuns: integer[], rareModChance: number, label?: string, desc?: string, revealLead?: string, xp?: number, banned?: boolean, summary?: string }
 
 --- List all decode programs with current available counts.
 ---@param stationKey string|nil
@@ -132,12 +134,23 @@ function DataResearch.list(stationKey)
     return out
 end
 
+--- What decoding it costs in standing with the Vesperate, which forbids the
+--- study of the Walled: nothing where nobody reports it (a pirate hideout).
+---@param program DataResearchProgram
+---@param unseen boolean|nil
+---@return number
+function DataResearch.standingCost(program, unseen)
+    if not program.banned or unseen then return 0 end
+    return Config.game.navigators.heresyStanding
+end
+
 --- Execute a reverse-engineering decode. Returns ok, message.
 ---@param game Meridian
 ---@param stationKey string|nil
 ---@param program DataResearchProgram
+---@param unseen boolean|nil at a pirate hideout, where nobody reports what is studied
 ---@return boolean, string
-function DataResearch.decode(game, stationKey, program)
+function DataResearch.decode(game, stationKey, program, unseen)
     local def = itemDef(program.item)
     if not def then return false, "Unknown data item." end
     if DataResearch.available(stationKey, def.id) < program.cost then
@@ -158,7 +171,7 @@ function DataResearch.decode(game, stationKey, program)
         rewards[#rewards + 1] = string.format("%s of %s", Copy.plural(runs, "run"), recipe.displayName)
     end
 
-    -- 2. Rare Mk II module recovery
+    -- 2. Rare anointed module recovery
     local bonusChance = program.rareModChance * ProfessionTracks:multiplier("explorer")
     if rng:getUniform() < bonusChance then
         local pool = ExplorationData.salvage().rareModulePool
@@ -191,6 +204,12 @@ function DataResearch.decode(game, stationKey, program)
                 break
             end
         end
+    end
+
+    local cost = DataResearch.standingCost(program, unseen)
+    if cost > 0 then
+        require("Modules.NPC.Reputation"):modify("vesperate", -cost)
+        rewards[#rewards + 1] = "the Vesperate has heard of it"
     end
 
     ProfessionTracks:addXp("explorer", program.xp, game)

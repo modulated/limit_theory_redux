@@ -10,6 +10,8 @@
 -- in the pause menu, and the contracts while the drawer is open.
 
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
+local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+local ConvoyLifecycleState = ConvoyLifecycle.State
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local BountyBadge = require("UI.BountyBadge")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
@@ -58,16 +60,17 @@ local function contractStatus(game, k)
     if k.kind == "escort" then
         local c = k.record and k.record.convoy
         local dest = k.escortTo and k.escortTo.label or "destination"
-        if not c or (k.record and (k.record.dead or k.record.removed)) then
+        local st = ConvoyLifecycle.status(k.record)
+        if st == ConvoyLifecycleState.Lost or st == ConvoyLifecycleState.Abandoned then
             return "Convoy lost", HULL_BAD
-        elseif c.ambushed then
+        elseif st == ConvoyLifecycleState.Ambushed then
             return "Convoy under attack", HULL_BAD
-        elseif c.hold then
-            local distStr = (c.escortDist and c.escortDist < math.huge)
+        elseif st == ConvoyLifecycleState.Waiting then
+            local distStr = (c and c.escortDist and c.escortDist < math.huge)
                 and (" (" .. UniverseScaleConfig:formatDistance(c.escortDist) .. ")") or ""
             return "Waiting for escort" .. distStr, HULL_LOW
         else
-            local remStr = (c.remaining and c.remaining > 0)
+            local remStr = (c and c.remaining and c.remaining > 0)
                 and (" · " .. UniverseScaleConfig:formatDistance(c.remaining)) or ""
             if remStr ~= "" then
                 return fitWithSuffix("Escorting → ", dest, remStr, E.font(12)), HULL_OK

@@ -264,7 +264,7 @@ local function actionsFor(entry)
         end
     end
 
-    -- Salvage hulks: the Tractor Beam Mk I's target
+    -- Salvage hulks: the Tractor Beam's target
     if entry.salvageHulk then
         if game:isTarget(entry.entity) then
             add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)

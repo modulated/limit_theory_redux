@@ -645,13 +645,13 @@ function Meridian:miningMount(mountId, kind)
     return nil
 end
 
---- How fast a kind of tool works on this ship: the fit's harvest speed, and
---- what the hull does for that kind (Hulls.toolRate).
+--- How fast a kind of tool works on this ship: the harvest speed of the fit
+--- and the hull, and what both do for that kind alone (Hulls.TOOL_RATE).
 ---@param kind string|nil
 ---@return number
 function Meridian:toolRate(kind)
-    local hull = PlayerFleet.hullOf(PlayerFleet:active())
-    return math.max(0.1, self:fitStat("miningRate", 1) * Hulls.toolRate(hull, kind))
+    local own = kind and Hulls.TOOL_RATE[kind]
+    return math.max(0.1, self:fitStat("miningRate", 1) * (own and self:fitStat(own, 1) or 1))
 end
 
 --- How long a mining cycle takes with this laser and this fit.
@@ -854,7 +854,7 @@ function Meridian:toggleMining(mountId)
         if not def then def, laserMount = self:miningMount() end
     end
     if not def or not laserMount then
-        self:blocked("No mining laser fitted: a Mining Laser Mk I goes on a weapon mount.")
+        self:blocked("No mining laser fitted: a Mining Laser goes on a weapon mount.")
         return
     end
     if def.tool.kind == "moon" or def.tool.kind == "planet" then
@@ -1140,7 +1140,7 @@ end
 -- Salvaging (Modules/Exploration/Managers/SalvageSites.lua)
 ------------------------------------------------------------------------------
 
---- The Tractor Beam Mk I on a mount (the given one, or the first), or nil.
+--- The Tractor Beam on a mount (the given one, or the first), or nil.
 ---@param mountId string|nil
 ---@return FittingDefinition|nil def, string|nil mountId
 function Meridian:salvageMount(mountId)
@@ -1160,7 +1160,7 @@ function Meridian:salvageMount(mountId)
     return nil
 end
 
---- How long one salvage cycle takes with this Tractor Beam Mk I and fit.
+--- How long one salvage cycle takes with this Tractor Beam and fit.
 ---@param def FittingDefinition
 ---@return number seconds
 function Meridian:salvageCycle(def)
@@ -1210,7 +1210,7 @@ local function findTractorCanister(shipPos, scan)
     return best
 end
 
---- Start or stop the Tractor Beam Mk I on the given mount (action bar slot).
+--- Start or stop the Tractor Beam on the given mount (action bar slot).
 ---@param mountId string|nil
 function Meridian:toggleSalvage(mountId)
     if self:isSalvaging() then
@@ -1224,7 +1224,7 @@ function Meridian:toggleSalvage(mountId)
     end
     local def, beamMount = self:salvageMount(mountId)
     if not def then
-        self:blocked("No salvager fitted: a Tractor Beam Mk I goes on a mount.")
+        self:blocked("No salvager fitted: a Tractor Beam goes on a mount.")
         return
     end
     mountId = beamMount
@@ -1302,7 +1302,7 @@ function Meridian:toggleSalvage(mountId)
     self:blocked("No salvageable wreck or cargo canister in reach.")
 end
 
---- Stop the Tractor Beam Mk I.
+--- Stop the Tractor Beam.
 ---@param why string|nil
 ---@param color number[]|nil
 function Meridian:stopSalvage(why, color)
@@ -1310,7 +1310,7 @@ function Meridian:stopSalvage(why, color)
     self:stopAllHarvesting({ why = why, color = color })
 end
 
---- Each frame: advance active Tractor Beam Mk I cycle and update SalvageSites.
+--- Each frame: advance active Tractor Beam cycle and update SalvageSites.
 ---@param dt number
 function Meridian:updateSalvage(dt)
     if not self:isTravelGame() then return end

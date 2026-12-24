@@ -20,6 +20,8 @@ return function(MeridianClass, D)
     local StolenGoods = D.StolenGoods
     local Actions = D.Actions
     local NpcSystem = D.NpcSystem or require("Modules.NPC.NpcLifecycle")
+    local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+    local ConvoyLifecycleState = ConvoyLifecycle.State
     local LootSystem = D.LootSystem
     local LootData = D.LootData
     local Items = D.Items
@@ -246,7 +248,8 @@ function Meridian:spawnConvoy(offer, dock)
     record.convoy = {
         contract = offer, total = math.sqrt(dx * dx + dy * dy + dz * dz),
         marks = marks, nextMark = 1, totalWaves = waveCount,
-        hold = true, speed = cruiseSpeed, ambushers = {},
+        lifecycle = ConvoyLifecycle.create(ConvoyLifecycleState.Waiting),
+        speed = cruiseSpeed, ambushers = {},
     }
     record.pilot:clearActions(record)
     record.pilot:pushAction(Actions.Convoy(to))
@@ -260,19 +263,20 @@ end
 function Meridian:updateEscorts(_dt)
     ---@type { maxDistance?: number, traderHealth?: number, cruiseSpeed?: number, leash?: number, leashSeconds?: number }
     local ec = Config.game.contracts.escort
-    for _, k in ipairs(ContractBoard.contracts) do
+    for i = #ContractBoard.contracts, 1, -1 do
+        local k = ContractBoard.contracts[i]
         local record = k.record
         local c = record and record.convoy
-        if record and c and not k.over then
+        if record and c and ContractBoard.isActive(k) then
             ---@type string|nil
             local ended
-            if NpcSystem:isDead(record) or (NpcSystem:isRemoved(record) and not c.arrived) then
+            if NpcSystem:isDead(record) or (NpcSystem:isRemoved(record) and not ConvoyLifecycle.isArrived(c)) then
                 ended = "lost"
-            elseif c.arrived then
+            elseif ConvoyLifecycle.isArrived(c) then
                 ended = "arrived"
             end
             if ended == "lost" then
-                k.over = true
+                ConvoyLifecycle.transition(c, ConvoyLifecycleState.Lost, "convoy destroyed or removed")
                 ContractBoard:finish(k, false)
                 Reputation:modify(Factions.Trader or "trader", -(k.standing or Config.game.contracts.standing))
                 FeedbackCue.emit("escort_failed")
@@ -298,39 +302,33 @@ function Meridian:updateEscorts(_dt)
                 end
                 c.escortDist = d
                 local leash = math.max(ec.leash or 18, speed * (ec.leashSeconds or 3.0))
+                local cruiseSpeed = ec.cruiseSpeed or math.max(0.45, Config.game.npc.roles.trader.maxSpeed)
+                c.speed = math.max(cruiseSpeed, speed)
                 -- Ambushers still about hold it up
                 local alive = 0
                 for _, a in ipairs(c.ambushers) do
                     if NpcSystem:isAlive(a) then alive = alive + 1 end
                 end
-                if c.ambushed and alive == 0 then
-                    c.ambushed = false
+                local wasAmbushed = ConvoyLifecycle.isAmbushed(c)
+                if wasAmbushed and alive == 0 then
                     local cleared = c.nextMark - 1
                     local totalW = c.totalWaves or #c.marks
                     FeedbackCue.emit("escort_wave_cleared")
                     Comms.emitEscortComms(self, k, "wave_clear", { wave = cleared, totalWaves = totalW })
                     self:notify(string.format("Wave %d/%d cleared! '%s' resuming course.", cleared, totalW, k.convoy),
                         { 0.45, 0.95, 0.6 })
+                    wasAmbushed = false
                 end
-                c.hold = d > leash or alive > 0
-                local cruiseSpeed = ec.cruiseSpeed or math.max(0.45, Config.game.npc.roles.trader.maxSpeed)
-                c.speed = math.max(cruiseSpeed, speed)
-                if not c.hold and not c.departedSaid then
-                    c.departedSaid = true
-                    Comms.emitEscortComms(self, k, "departure")
-                end
-                if not c.hold and c.waitingSaid then c.waitingSaid = nil end
-                if c.hold and alive == 0 and d < math.huge and not c.waitingSaid and d > leash * 2.5 then
-                    c.waitingSaid = true
-                    Comms.emitEscortComms(self, k, "waiting")
-                end
-                -- Planned enemy waves at structured checkpoints along the route
+                -- Planned enemy waves at structured checkpoints along the route:
+                -- evaluate before setting movement state so the convoy halts on the spawn frame.
                 local mark = c.marks[c.nextMark]
-                if mark and not c.ambushed and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                local triggeredWave = false
+                if mark and not wasAmbushed and c.remaining and c.total > 0 and 1 - c.remaining / c.total >= mark then
+                    triggeredWave = true
                     local waveIdx = c.nextMark
                     local totalW = c.totalWaves or #c.marks
                     c.nextMark = c.nextMark + 1
-                    c.ambushed = true
+                    ConvoyLifecycle.transition(c, ConvoyLifecycleState.Ambushed, "ambush wave spawned")
                     local q = record.body:getPos()
                     local tierCfg = ContractBoard.tier(k.tier)
                     ---@type { role: string, isBoss?: boolean, opts?: { maxHealth?: number, maxShield?: number } }[]
@@ -385,6 +383,25 @@ function Meridian:updateEscorts(_dt)
                         })
                     end
                     self:notify(waveLabel, { 1.0, 0.45, 0.3 })
+                end
+                if not triggeredWave then
+                    if alive > 0 then
+                        ConvoyLifecycle.transition(c, ConvoyLifecycleState.Ambushed, "ambushers active")
+                    elseif d > leash then
+                        ConvoyLifecycle.transition(c, ConvoyLifecycleState.Waiting, "escort beyond leash")
+                    else
+                        ConvoyLifecycle.transition(c, ConvoyLifecycleState.Escorting, "escort in range")
+                    end
+                end
+                if ConvoyLifecycle.isEscorting(c) then
+                    if not c.departedSaid then
+                        c.departedSaid = true
+                        Comms.emitEscortComms(self, k, "departure")
+                    end
+                    if c.waitingSaid then c.waitingSaid = nil end
+                elseif ConvoyLifecycle.isWaiting(c) and d < math.huge and not c.waitingSaid and d > leash * 2.5 then
+                    c.waitingSaid = true
+                    Comms.emitEscortComms(self, k, "waiting")
                 end
             end
         end
@@ -824,16 +841,16 @@ end
 --- Each step: the hideout jobs' marks -- destroyed (paid) or gone through a
 --- gate (failed).
 function Meridian:updateMarks()
-    for _, k in ipairs(ContractBoard.contracts) do
+    for i = #ContractBoard.contracts, 1, -1 do
+        local k = ContractBoard.contracts[i]
         local r = k.record
-        if ContractBoard.isMark(k.kind) and r and not k.over then
+        if ContractBoard.isMark(k.kind) and r and ContractBoard.isActive(k) then
             if NpcSystem:isDead(r) then
                 ContractBoard:complete(k)
                 self:alert("CONTRACT COMPLETE", string.format("%s done: '%s' is destroyed. Hand it in at %s for %s.",
                     ContractBoard.KIND_NAMES[k.kind], k.markName or "?", k.issuerLabel or "the hideout",
                     PlayerWallet.format(k.reward)), { 1.0, 0.6, 0.4 })
             elseif NpcSystem:isRemoved(r) then
-                k.over = true
                 ContractBoard:finish(k, false)
                 self:notify(string.format("'%s' got away: the %s is off.", k.markName or "?",
                     ContractBoard.KIND_NAMES[k.kind]:lower()), { 1.0, 0.45, 0.35 })
