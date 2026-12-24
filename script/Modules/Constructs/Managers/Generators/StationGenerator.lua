@@ -11,18 +11,18 @@ local StationGenerator = Class("StationGenerator", function()
     -- Station generator initialization
 end)
 
--- Variant mesh cache keyed by (archetype, variant).
+-- Variant mesh cache keyed by (archetype, family, variant).
 -- Reusing the same Mesh object per variant also hits Rust's physics ShapeCache
 -- inside RigidBody.CreateConvexDecompositionFromMesh, speeding up system loads
 -- and jumps while preserving 3 distinct silhouettes per station archetype.
 local STATION_MESH_VARIANTS = 3
----@type table<string, { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }>
+---@type table<string, { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }>
 local stationMeshCache = {}
 
 ---Generate station model bundle
 ---@param seed GameSeed
 ---@param config StationGenConfig|nil
----@return { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }
+---@return { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }
 local function generateStationModel(seed, config)
     config = config or {}
     ---@type string|nil
@@ -30,7 +30,7 @@ local function generateStationModel(seed, config)
     local effectiveSeed = seed
     if not config.material and not config.paintColor then
         local variant = math.abs(math.floor(tonumber(seed) or 0)) % STATION_MESH_VARIANTS
-        cacheKey = string.format("%s|%d", tostring(config.archetype or "default"), variant)
+        cacheKey = string.format("%s|%s|%d", tostring(config.archetype or "default"), config.family or "", variant)
         local cached = stationMeshCache[cacheKey]
         if cached then
             return cached
@@ -52,6 +52,7 @@ end
 
 ---@class (exact) StationGenConfig
 ---@field archetype string|nil "tradeHub"|"refinery"|"shipyard"|"outpost"|"hideout"
+---@field family string|nil what it looks like, if not as its archetype usually does (StationModels)
 ---@field material MaterialInstance|nil
 ---@field paintColor number[]|Color|nil
 ---@field position Position|nil
@@ -76,6 +77,7 @@ function StationGenerator:createStation(seed, config, stats)
     local entity = SpaceStationEntity(seed, meshes, stats)
     entity.stationMesh = mesh
     entity.stationArchetype = model.archetype
+    if model.hardpoints and not (stats and stats.hardpoints) then entity.turretHardpoints = model.hardpoints end
 
     -- Setup physics if configured
     if config.position or config.scale or config.rotation or config.isKinematic ~= nil then

@@ -1,532 +1,665 @@
---- Placeholder 3D space station & outpost models (5 architectural archetypes).
----
---- Models span roughly radius 7.5..9.5 in local space to match the legacy
---- `StationOld` footprint so station scale, docking distances, camera framing,
---- and NPC approach points remain consistent without config changes.
-local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
+local StationKit = require("Shared.Gen.Models.StationKit")
 
+--- Station and outpost models, in four families that say what a station is:
+---
+---   skyline   an armoured city on a slab: most trade hubs
+---   vigil     buttressed spires before a turning halo: the hubs of systems
+---             with many gates, which the Vesperate keeps alight
+---   lantern   curved shells open round a lit core: the hubs that refine
+---             remnant, the only thing that keeps the warp out of a hull
+---   scaffold  tanks, cargo and bolted blocks on lattice girders: refineries,
+---             shipyards and outposts (and the works on asteroid bases,
+---             AsteroidBaseModels)
+---
+--- Models span roughly 8 to 11.5 units from the middle, so that station
+--- scale, docking distances and camera framing hold for all of them. `mesh`
+--- is a plain solid that ships and shots run into; it is never drawn.
 local StationModels = {}
 
-local ARCHETYPES = { "tradeHub", "refinery", "shipyard", "outpost", "hideout" }
+local sin, cos, pi = math.sin, math.cos, math.pi
+local floor, max, min, sqrt = math.floor, math.max, math.min, math.sqrt
+local chance, ring, slab = StationKit.chance, StationKit.ring, StationKit.slab
+local DOWN, ALONG_Z = StationKit.DOWN, StationKit.ALONG_Z
 
-local PALETTES = {
-    tradeHub = { paint = { 0.34, 0.72, 0.96, 0.50 }, glow = { 0.45, 0.88, 1.00 }, beacon = { 1.00, 0.86, 0.45 }, hullTex = "02_gray", trimTex = "03" },
-    refinery = { paint = { 0.92, 0.58, 0.16, 0.60 }, glow = { 1.00, 0.56, 0.16 }, beacon = { 1.00, 0.80, 0.25 }, hullTex = "02_tan",  trimTex = "03" },
-    shipyard = { paint = { 0.42, 0.68, 0.86, 0.52 }, glow = { 0.35, 0.86, 1.00 }, beacon = { 1.00, 0.68, 0.20 }, hullTex = "01",      trimTex = "03" },
-    outpost  = { paint = { 0.28, 0.86, 0.58, 0.56 }, glow = { 0.32, 0.98, 0.68 }, beacon = { 0.38, 0.90, 1.00 }, hullTex = "02_gray", trimTex = "03" },
-    hideout  = { paint = { 0.84, 0.24, 0.16, 0.62 }, glow = { 1.00, 0.32, 0.16 }, beacon = { 1.00, 0.55, 0.18 }, hullTex = "03",      trimTex = "01" },
+--- How many gates a system has when its hub is one of the Vesperate's
+local VIGIL_GATES = 4
+
+---@type table<string, StationLook>
+local LOOKS = {
+    skyline  = { finish = 2, hullTex = "01", paint = { 0.25, 0.55, 0.85, 1 }, accent = { 0.35, 0.80, 1.00 }, beacon = { 1.00, 0.35, 0.20 } },
+    vigil    = { finish = 1, hullTex = "02_gray", trimTex = "01", paint = { 0.62, 0.48, 0.90, 1 }, warm = { 1.00, 0.70, 0.36 },
+                 accent = { 0.72, 0.52, 1.00 }, beacon = { 0.75, 0.60, 1.00 } },
+    lantern  = { finish = 5, hullTex = "02_gray", paint = { 0.10, 0.55, 0.52, 1 }, accent = { 0.30, 1.00, 0.82 }, beacon = { 0.40, 1.00, 0.85 } },
+    refinery = { finish = 3, hullTex = "02_tan", paint = { 0.95, 0.52, 0.12, 1 }, warm = { 1.00, 0.66, 0.30 },
+                 accent = { 1.00, 0.45, 0.15 }, beacon = { 1.00, 0.35, 0.20 } },
+    shipyard = { finish = 2, hullTex = "01", paint = { 0.92, 0.66, 0.14, 1 }, accent = { 0.45, 0.80, 1.00 }, beacon = { 1.00, 0.50, 0.20 } },
+    outpost  = { finish = 2, hullTex = "02_gray", paint = { 0.22, 0.66, 0.48, 1 }, accent = { 0.32, 0.98, 0.68 }, beacon = { 0.38, 0.90, 1.00 } },
+    -- (a pirate den with no rock to hide in, where there is nothing to carve one with)
+    hideout  = { finish = 4, hullTex = "03", trimTex = "01", paint = { 0.84, 0.24, 0.16, 1 }, warm = { 1.00, 0.60, 0.30 },
+                 accent = { 1.00, 0.32, 0.16 }, beacon = { 1.00, 0.30, 0.15 } },
 }
 
----@class (exact) StationRawPart
----@field hull? MeshBuilder
----@field trim? MeshBuilder
----@field glow? MeshBuilder
----@field beacon? MeshBuilder
----@field pivot Vec3f
----@field axis Vec3f
----@field sign number
----@field rate number
----@field phase number
-
 -------------------------------------------------------------------------------
--- 1. TRADE HUB (dual habitat wheel rings + central octagonal docking spire)
--------------------------------------------------------------------------------
----@param hull MeshBuilder
----@param glow MeshBuilder
----@param beacon MeshBuilder
----@param trim MeshBuilder
----@param rng RNG|nil
----@param parts StationRawPart[]
-local function buildTradeHub(hull, glow, beacon, trim, rng, parts)
-    -- Central armored docking spire (Y axis vertical)
-    hull:addPrism({ 0, 0, 0 }, 11.5, { radiusA = 1.9, radiusB = 2.1, sides = 8, axis = "y", ao = 0.88 })
-    -- Vertical armored spine buttress ribs & illuminated spire viewport bands
-    for i = 0, 7 do
-        local ang = (i / 8) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        trim:addBox({ ca * 2.12, 0, sa * 2.12 }, { 0.24, 5.4, 0.22 }, { ao = 0.72, yaw = -ang })
-        if i % 2 == 0 then
-            glow:addBox({ ca * 2.02, 4.4, sa * 2.02 }, { 0.08, 0.20, 0.90 }, { yaw = -ang })
-            glow:addBox({ ca * 2.02, -4.4, sa * 2.02 }, { 0.08, 0.20, 0.90 }, { yaw = -ang })
+-- Skyline
+
+--- A stepped tower, standing on y = 0.
+---@param k StationKit
+---@param x number
+---@param z number
+---@param w number half its width
+---@param d number half its depth
+---@param h number
+---@param seed number
+---@param lit number
+local function tower(k, x, z, w, d, h, seed, lit)
+    k:within({ x, 0, z }, 0, function()
+        local top, mid = 0.55 + 0.2 * chance(seed + 1), 0.80 + 0.12 * chance(seed + 2)
+        local y1, y2 = h * (0.45 + 0.2 * chance(seed + 3)), h * (0.80 + 0.08 * chance(seed + 4))
+        local faces = k:solid(k.hull, slab(0.22), { { -0.1, w, d }, { y1, w * 0.97, d * 0.97 }, { y1 + 0.12, w * mid, d * mid },
+            { y2, w * mid * 0.97, d * mid * 0.97 }, { y2 + 0.1, w * top, d * top }, { h, w * top * 0.9, d * top * 0.9 } })
+        k:dress({ faces[1], faces[3], faces[5] }, seed, lit, 1.6, 0.26)
+        for i = 2, 8, 2 do
+            local face = faces[1][i]
+            if face.h > 0.8 then k:block(k.trim, face, 0.5, 0.5, 0.10, face.h * 0.96, 0.07) end
         end
-    end
-    -- Wide midship docking collar & hangar bay deck + structural collar bands
-    hull:addPrism({ 0, 0, 0 }, 3.0, { radiusA = 3.2, radiusB = 3.2, sides = 8, axis = "y", ao = 0.92 })
-    for _, oy in ipairs({ -1.55, 1.55 }) do
-        trim:addPrism({ 0, oy, 0 }, 0.38, { radiusA = 3.40, radiusB = 3.40, sides = 8, axis = "y", ao = 0.72 })
-    end
-    -- 4 cantilevered external docking bay fingers with approach strips
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        local ca, sa = math.cos(ang), math.sin(ang)
-        trim:addBox({ ca * 4.1, -1.7, sa * 4.1 }, { 1.15, 0.32, 0.78 }, { ao = 0.76, yaw = -ang })
-        hull:addBeveledBox({ ca * 4.7, -1.7, sa * 4.7 }, { 0.55, 0.44, 0.92 }, 0.12, { ao = 0.92, yaw = -ang })
-        glow:addBox({ ca * 4.1, -1.36, sa * 4.1 }, { 0.95, 0.06, 0.14 }, { yaw = -ang })
-    end
-    -- Upper & lower tapered spire caps + observation deck collar
-    hull:addPrism({ 0, 6.8, 0 }, 2.6, { radiusA = 1.8, radiusB = 0.7, sides = 8, axis = "y", ao = 0.94 })
-    hull:addPrism({ 0, -6.8, 0 }, 2.6, { radiusA = 0.7, radiusB = 1.8, sides = 8, axis = "y", ao = 0.78 })
-    trim:addPrism({ 0, 5.6, 0 }, 0.45, { radiusA = 2.35, radiusB = 2.35, sides = 8, axis = "y", ao = 0.78 })
-    glow:addTorus({ 0, 5.6, 0 }, 2.38, 0.06, { minorRy = 0.10, ringSegs = 16, tubeSegs = 4, axis = "y" })
-    -- Lower thermal radiator fins & comms needle masts with crossbar dipole arms
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        trim:addBox({ ca * 2.9, -6.4, sa * 2.9 }, { 1.1, 1.8, 0.10 }, { ao = 0.68, yaw = -ang })
-    end
-    trim:addSensorMast({ 0, 8.0, 0 }, 3.4, 0.20, { ao = 0.84 })
-    trim:addPrism({ 0, -9.2, 0 }, 2.6, { radiusA = 0.08, radiusB = 0.18, sides = 6, axis = "y", ao = 0.74 })
-
-    -- Primary grand habitat ring (R = 8.0) — spins around Y axis
-    local mainR = 7.6 + (rng and rng:getUniformRange(-0.4, 0.8) or 0.4)
-    local r1Hull, r1Trim, r1Glow, r1Beacon = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.newBeacon()
-    r1Hull:addTorus({ 0, 0, 0 }, mainR, 0.92, { minorRy = 0.72, ringSegs = 24, tubeSegs = 6, axis = "y", ao = 0.90 })
-    r1Glow:addTorus({ 0, 0, 0 }, mainR + 0.86, 0.10, { minorRy = 0.16, ringSegs = 24, tubeSegs = 4, axis = "y" })
-    r1Glow:addTorus({ 0, 0, 0 }, mainR - 0.86, 0.08, { minorRy = 0.14, ringSegs = 24, tubeSegs = 4, axis = "y" })
-    for i = 0, 11 do
-        local ang = (i / 12) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        if i % 3 == 0 then
-            r1Trim:addStrut({ ca * 2.2, 0, sa * 2.2 }, { ca * (mainR - 0.6), 0, sa * (mainR - 0.6) },
-                0.46, { sides = 6, ao = 0.76 })
-            r1Trim:addStrut({ ca * 2.1, -2.2, sa * 2.1 }, { ca * (mainR - 1.2), -0.1, sa * (mainR - 1.2) },
-                0.22, { sides = 4, ao = 0.68 })
-            r1Trim:addStrut({ ca * 2.1, 2.2, sa * 2.1 }, { ca * (mainR - 1.2), 0.1, sa * (mainR - 1.2) },
-                0.18, { sides = 4, ao = 0.72 })
-            r1Hull:addBox({ ca * mainR, 0, sa * mainR }, { 1.15, 0.95, 1.15 }, { ao = 0.94, yaw = -ang })
-            r1Beacon:addBox({ ca * (mainR + 1.2), 0, sa * (mainR + 1.2) }, { 0.16, 0.55, 0.16 }, { yaw = -ang })
-        else
-            r1Trim:addBox({ ca * mainR, 0, sa * mainR }, { 1.04, 0.84, 0.36 }, { ao = 0.74, yaw = -ang })
-            r1Hull:addBox({ ca * (mainR + 0.55), 0.55, sa * (mainR + 0.55) }, { 0.42, 0.24, 0.58 }, { ao = 0.88, yaw = -ang })
+        if chance(seed + 6) > 0.45 then k:mast(w * 0.2, h, 0, 0.5 + h * 0.22 * chance(seed + 7), 0.022) end
+        if h > 3 then
+            local face = faces[3][2]
+            k:block(k.paint, face, 0.5, 0.86, face.w * 0.7, 0.10, 0.03)
+            k:body(slab(0.22), { { -0.1, w, d }, { y2, w * mid, d * mid }, { h, w * top, d * top } })
         end
-    end
-    parts[#parts + 1] = {
-        hull = r1Hull, trim = r1Trim, glow = r1Glow, beacon = r1Beacon,
-        pivot = Vec3f(0, 0.2, 0), axis = Vec3f(0, 1, 0), sign = 1, rate = 0.085,
-        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0,
-    }
-
-    -- Secondary upper commercial ring (R = 4.8) — counter-rotating around Y axis
-    local subR = 4.8
-    local r2Hull, r2Trim, r2Glow = MeshBuilder.new(), MeshBuilder.new(), MeshBuilder.new()
-    r2Hull:addTorus({ 0, 0, 0 }, subR, 0.52, { minorRy = 0.46, ringSegs = 16, tubeSegs = 6, axis = "y", ao = 0.92 })
-    r2Glow:addTorus({ 0, 0, 0 }, subR + 0.48, 0.07, { minorRy = 0.10, ringSegs = 16, tubeSegs = 4, axis = "y" })
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        local ca, sa = math.cos(ang), math.sin(ang)
-        r2Trim:addStrut({ ca * 1.6, 0, sa * 1.6 }, { ca * (subR - 0.3), 0, sa * (subR - 0.3) },
-            0.28, { sides = 4, ao = 0.76 })
-        r2Hull:addBox({ ca * subR, 0, sa * subR }, { 0.72, 0.64, 0.72 }, { ao = 0.92, yaw = -ang })
-    end
-    parts[#parts + 1] = {
-        hull = r2Hull, trim = r2Trim, glow = r2Glow,
-        pivot = Vec3f(0, 3.6, 0), axis = Vec3f(0, 1, 0), sign = -1, rate = 0.13,
-        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0.5,
-    }
-
-    -- Illuminated docking bay ports around central collar + spire tip beacons
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        local ca, sa = math.cos(ang), math.sin(ang)
-        beacon:addBox({ ca * 3.22, 0, sa * 3.22 }, { 0.12, 0.48, 0.72 }, { yaw = -ang })
-    end
-    beacon:addPrism({ 0, 11.5, 0 }, 0.40, { radiusA = 0.26, radiusB = 0.26, sides = 6, axis = "y" })
-    beacon:addPrism({ 0, -10.6, 0 }, 0.40, { radiusA = 0.26, radiusB = 0.26, sides = 6, axis = "y" })
+    end)
 end
 
--------------------------------------------------------------------------------
--- 2. INDUSTRIAL REFINERY (ore silos, fuel drums, glowing furnace core, gantry)
--------------------------------------------------------------------------------
----@param hull MeshBuilder
----@param glow MeshBuilder
----@param beacon MeshBuilder
----@param trim MeshBuilder
----@param rng RNG|nil
-local function buildRefinery(hull, glow, beacon, trim, rng)
-    local coreW = rng and rng:getUniformRange(2.0, 2.5) or 2.2
-    local coreH = rng and rng:getUniformRange(5.6, 6.8) or 6.2
-    local siloCount = rng and rng:getInt(3, 5) or 4
-    local siloRingR = rng and rng:getUniformRange(4.3, 5.0) or 4.6
-    local siloR = rng and rng:getUniformRange(1.25, 1.55) or 1.45
-    local siloBaseH = rng and rng:getUniformRange(6.8, 8.2) or 7.4
-    local siloPhase = rng and rng:getUniformRange(0, math.pi / siloCount) or 0
-    local gantryLen = rng and rng:getUniformRange(6.2, 7.6) or 6.8
-    local stackedTanks = rng ~= nil and rng:getUniform() > 0.5
-    local finTiers = rng and rng:getInt(2, 3) or 2
-
-    -- Heavy central industrial reactor spine
-    hull:addBeveledBox({ 0, 0, 0 }, { coreW, coreH, coreW }, 0.45, { ao = 0.86 })
-    -- Glowing molten smelter furnace core exposed in midship recesses
-    glow:addPrism({ 0, -0.4, 0 }, coreH * 0.55, { radiusA = coreW + 0.12, radiusB = coreW + 0.12, sides = 8, axis = "y" })
-    -- Armored cage pillars straddling the furnace
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        trim:addBox({ math.cos(ang) * (coreW + 0.25), -0.4, math.sin(ang) * (coreW + 0.25) },
-            { 0.45, 2.4, 0.45 }, { ao = 0.72, yaw = -ang })
+---@param k StationKit
+---@param s number a different city for each
+local function buildSkyline(k, s)
+    local deck = slab(0.34)
+    local faces = k:solid(k.hull, deck, { { -1.9, 5.6, 3.7 }, { -1.25, 8.2, 5.5 }, { -1.1, 8.8, 6.0 },
+        { 0.35, 8.8, 6.0 }, { 0.55, 8.5, 5.7 }, { 0.95, 7.6, 4.9 } })
+    k:body(deck, { { -1.9, 5.6, 3.7 }, { -1.1, 8.8, 6.0 }, { 0.35, 8.8, 6.0 }, { 0.95, 7.6, 4.9 } })
+    k:dress({ faces[1], faces[2], faces[4], faces[5] }, 3 + s, 0.16, 1.6, 0.5)
+    for i, face in ipairs(faces[3]) do
+        k:windows(face, 9 + i + s, 0.5)
+        k:clutter(face, 4 + i + s, 0.9, 0.45)
+        local mouths = max(1, floor(face.w / 2.7))
+        for b = 1, mouths do k:hangar(face, (b - 0.5) / mouths, 0.47, 1.35, 0.62) end
+        k:block(k.trim, face, 0.5, 0.06, face.w * 0.99, 0.12, 0.16)
+        k:block(k.trim, face, 0.5, 0.95, face.w * 0.99, 0.10, 0.12)
     end
 
-    -- 3..5 massive cylindrical vertical ore processing silos surrounding the core
-    for i = 0, siloCount - 1 do
-        local ang = siloPhase + (i / siloCount) * math.pi * 2
-        local nextAng = siloPhase + ((i + 1) / siloCount) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        local sx, sz = ca * siloRingR, sa * siloRingR
-        local nx, nz = math.cos(nextAng) * siloRingR, math.sin(nextAng) * siloRingR
-        local h = siloBaseH + (i % 2) * 1.4
-        hull:addPrism({ sx, 0.4, sz }, h, { radiusA = siloR, radiusB = siloR, sides = 10, axis = "y", ao = 0.90 })
-        -- Top/mid/bottom reinforcement collars on dark trim
-        for _, cy in ipairs({ -h * 0.35, 0.4, h * 0.35 }) do
-            trim:addPrism({ sx, cy, sz }, 0.45, { radiusA = siloR + 0.17, radiusB = siloR + 0.17, sides = 10, axis = "y", ao = 0.70 })
+    ---@param n number
+    ---@param h number
+    ---@return number
+    local function tall(n, h) return h * (0.82 + 0.30 * chance(s + n)) end
+    k:within({ 0, 0.95, 0 }, 0, function()
+        -- (the roofs between the towers are plant and ducting)
+        local a, b = k:point(-7.2, 0, 4.5), k:point(7.2, 0, 4.5)
+        local roof = k:quad(k.hull, a, b, k:point(7.2, 0, -4.5), k:point(-7.2, 0, -4.5), { 0, 1, 0 })
+        k:clutter(roof, 90 + s, 1.6, 0.75, 0.22)
+        tower(k, -0.4, 0, 1.35, 1.25, 9.0 + 0.8 * chance(s), 11 + s, 0.5)
+        tower(k, 1.9, 0.5, 1.0, 1.1, tall(1, 6.6), 12 + s, 0.5)
+        tower(k, -2.7, -0.6, 1.05, 0.95, tall(2, 5.4), 13 + s, 0.42)
+        tower(k, 0.5, -2.4, 1.2, 0.8, tall(3, 4.6), 14 + s, 0.42)
+        tower(k, -0.9, 2.4, 1.3, 0.8, tall(4, 3.7), 15 + s, 0.42)
+        for gx = -4, 4 do
+            for gz = -2, 2 do
+                local n = gx * 7.3 + gz * 13.1 + s
+                local x, z = gx * 1.55 + (chance(n) - 0.5) * 0.5, gz * 1.75 + (chance(n + 1) - 0.5) * 0.5
+                local r = sqrt((x / 6.6) ^ 2 + (z / 4.2) ^ 2)
+                if r < 1 and r > 0.30 then
+                    tower(k, x, z, 0.45 + 0.3 * chance(n + 2), 0.45 + 0.35 * chance(n + 3),
+                        0.5 + 2.6 * (1 - r) * (0.5 + chance(n + 4)), n, 0.42)
+                end
+            end
         end
-        -- Perimeter catwalk & transfer pipe linking adjacent silos
-        trim:addStrut({ sx, 1.8, sz }, { nx, 1.8, nz }, 0.24, { sides = 4, ao = 0.70 })
-        trim:addStrut({ sx, -1.8, sz }, { nx, -1.8, nz }, 0.24, { sides = 4, ao = 0.68 })
-        -- Bridge trusses into the central smelter
-        trim:addStrut({ ca * (coreW - 0.2), 2.4, sa * (coreW - 0.2) }, { sx, 2.4, sz }, 0.36, { sides = 4, ao = 0.72 })
-        trim:addStrut({ ca * (coreW - 0.2), -2.2, sa * (coreW - 0.2) }, { sx, -2.2, sz }, 0.36, { sides = 4, ao = 0.70 })
-        -- Glowing furnace exhaust vents on outer silo faces
-        glow:addBox({ ca * (siloRingR + siloR + 0.03), 0.4, sa * (siloRingR + siloR + 0.03) }, { 0.08, 1.4, 0.26 }, { yaw = -ang })
-        beacon:addPrism({ sx, 0.4 + h * 0.54, sz }, 0.30, { radiusA = 0.28, radiusB = 0.28, sides = 6, axis = "y" })
-    end
+    end)
+    k:within({ 0, -1.9, 0 }, DOWN, function()
+        tower(k, 0, 0, 1.6, 1.3, tall(5, 5.4), 71 + s, 0.3)
+        tower(k, 2.4, 0.5, 0.9, 0.8, tall(6, 3.4), 72 + s, 0.3)
+        tower(k, -2.3, -0.4, 1.0, 0.9, 2.6, 73 + s, 0.3)
+        tower(k, -0.6, 1.9, 0.9, 0.6, 1.9, 74 + s, 0.3)
+        k:mast(0, 4.4, 0, 2.8, 0.05)
+    end)
 
-    -- Twin long horizontal freighter docking gantry arms with storage tanks & crane jibs
+    -- Docking piers at both ends, long and low
     for _, side in ipairs({ -1, 1 }) do
-        local gx = side * gantryLen
-        trim:addBox({ gx, -1.2, 0 }, { 2.6, 0.55, 0.95 }, { ao = 0.78 })
-        trim:addStrut({ side * (siloRingR + 0.2), 2.2, 0 }, { gx + side * 1.8, -0.8, 0 }, 0.22, { sides = 4, ao = 0.74 })
-        -- Twin fuel/gas storage spheres (paired horizontally or stacked vertically)
-        if stackedTanks then
-            hull:addBeveledBox({ gx + side * 0.6,  0.4, 0 }, { 1.05, 0.95, 1.05 }, 0.38, { ao = 0.92 })
-            hull:addBeveledBox({ gx + side * 0.6, -2.6, 0 }, { 0.95, 0.90, 0.95 }, 0.35, { ao = 0.86 })
-        else
-            hull:addBeveledBox({ gx + side * 0.8, 0.3,  1.2 }, { 1.0, 1.0, 1.0 }, 0.38, { ao = 0.92 })
-            hull:addBeveledBox({ gx + side * 0.8, 0.3, -1.2 }, { 1.0, 1.0, 1.0 }, 0.38, { ao = 0.92 })
+        for _, z in ipairs({ -3.1, 0, 3.1 }) do
+            local l = z == 0 and 4.4 or 3.4
+            k:within({ side * 8.5, -0.45, z }, { { 0, 0, side }, { side, 0, 0 }, { 0, 1, 0 } }, function()
+                local pier = k:solid(k.hull, slab(0.3), { { -0.3, 0.48, 0.36 }, { l * 0.7, 0.44, 0.32 },
+                    { l * 0.75, 0.36, 0.26 }, { l, 0.28, 0.18 } })
+                k:dress({ pier[1], pier[3] }, z + side * 5 + 40 + s, 0.35, 3, 0.3)
+                k:body(slab(0.3), { { -0.3, 0.48, 0.36 }, { l, 0.28, 0.18 } })
+            end)
+            for i = 1, 6 do k:lamp(side * (8.6 + l * i / 6), -0.02, z, 0.035) end
         end
-        -- Landing pad lights
-        beacon:addBox({ gx + side * 2.5, -1.2, 0 }, { 0.14, 0.24, 0.85 })
     end
 
-    -- Upper control tower & tiered vertical thermal radiator fins
-    local towerY = coreH + 1.0
-    hull:addBeveledBox({ 0, towerY, 0 }, { 1.7, 1.2, 1.7 }, 0.28, { ao = 0.94 })
-    for ti = 0, finTiers - 1 do
-        local fy = (coreH - 0.8) + ti * 1.5
-        trim:addBox({ 2.4, fy, 0 }, { 0.95, 0.72, 0.14 }, { ao = 0.72, mirror = true })
-    end
-    trim:addSensorMast({ 0, towerY + 1.2, 0 }, 2.2, 0.16, { ao = 0.80 })
-    beacon:addBox({ 0, towerY + 0.1, -1.72 }, { 1.0, 0.24, 0.08 })
-    beacon:addBox({ 0, towerY + 0.1,  1.72 }, { 1.0, 0.24, 0.08 })
-end
-
--------------------------------------------------------------------------------
--- 3. ORBITAL SHIPYARD / HULLWORKS (massive U-shaped construction gantry cradle)
--------------------------------------------------------------------------------
----@param hull MeshBuilder
----@param glow MeshBuilder
----@param beacon MeshBuilder
----@param trim MeshBuilder
----@param rng RNG|nil
-local function buildShipyard(hull, glow, beacon, trim, rng)
-    local bayHalfW = rng and rng:getUniformRange(4.2, 5.0) or 4.6
-    local bayHalfL = rng and rng:getUniformRange(7.8, 9.4) or 8.6
-    local ribCount = rng and rng:getInt(4, 6) or 5
-    local citadelSide = (rng and rng:getUniform() > 0.5) and -1 or 1
-    local citadelZ = rng and rng:getUniformRange(-3.4, 1.6) or -2.4
-    local twinSpine = rng ~= nil and rng:getUniform() > 0.5
-    local mastHeight = rng and rng:getUniformRange(2.2, 3.6) or 2.6
-
-    -- Massive lower keel platform & modular parts hangars
-    hull:addBeveledBox({ 0, -3.2, 0 }, { bayHalfW - 0.2, 1.1, bayHalfL }, 0.35, { ao = 0.84 })
-    trim:addHullRibs({ 0, -2.05, 0 }, { bayHalfW - 1.0, 0.16, bayHalfL - 1.0 }, ribCount, { ao = 0.68 })
-    -- Twin lateral crane walls framing the open slipway
-    hull:addBeveledBox({ bayHalfW, 0.2, 0 }, { 1.0, 3.4, bayHalfL - 0.4 }, 0.28, { ao = 0.88, mirror = true })
-    trim:addHullRibs({ bayHalfW + 1.02, 0.2, 0 }, { 0.18, 2.8, bayHalfL - 1.4 }, ribCount, { ao = 0.70, mirror = true })
-    -- External hull viewport strips along outer lateral crane walls
-    glow:addBox({ bayHalfW + 1.04, 1.8, 0 }, { 0.06, 0.18, bayHalfL - 2.4 }, { mirror = true })
-
-    -- 4..6 towering arched gantry ribs spanning across the open construction bay
-    local ribSpan = (bayHalfL - 1.4) * 2
-    for i = 0, ribCount - 1 do
-        local t = ribCount > 1 and (i / (ribCount - 1) - 0.5) or 0
-        local rz = t * ribSpan
-        trim:addBox({ 0, 3.8, rz }, { bayHalfW + 0.8, 0.55, 0.65 }, { ao = 0.82 })
-        trim:addStrut({ -bayHalfW, 3.6, rz }, { -(bayHalfW - 1.0), 2.2, rz }, 0.26, { sides = 4, ao = 0.72, mirror = true })
-        -- Suspended manipulator crane arms hanging into the construction bay on alternating ribs
-        if i % 2 == 0 then
-            trim:addBox({ bayHalfW * 0.35, 2.7, rz }, { 0.24, 0.85, 0.24 }, { ao = 0.76, mirror = true })
-            beacon:addBox({ bayHalfW * 0.35, 1.82, rz }, { 0.16, 0.16, 0.16 }, { mirror = true })
+    -- (in fours that see all round: two on the deck, two out on the flanks)
+    for _, way in ipairs({ 1, -1 }) do
+        for _, side in ipairs({ 1, -1 }) do
+            k:gun({ side * 7.1, 1.9, side * way * 2.4 }, { side * 7.0, 0.7, side * way * 2.2 })
         end
-        -- Overhead bay floodlight strips illuminating the slipway
-        glow:addBox({ 0, 3.46, rz }, { bayHalfW * 0.62, 0.10, 0.22 })
-        -- Outer rib hazard beacons
-        beacon:addBox({ bayHalfW + 1.05, 3.8, rz }, { 0.14, 0.36, 0.24 }, { mirror = true })
-    end
-
-    -- Longitudinal top spine rail(s) linking the gantry arches
-    if twinSpine then
-        hull:addBox({ 1.6, 4.4, 0 }, { 0.65, 0.40, bayHalfL - 0.8 }, { ao = 0.94, mirror = true })
-    else
-        hull:addBox({ 0, 4.4, 0 }, { 1.2, 0.42, bayHalfL - 0.8 }, { ao = 0.94 })
-    end
-    -- Side command citadel cantilevered off port or starboard gantry wall
-    local citX = citadelSide * (bayHalfW + 2.0)
-    hull:addBeveledBox({ citX, 1.4, citadelZ }, { 1.5, 1.6, 2.8 }, 0.32, { ao = 0.94 })
-    trim:addSensorMast({ citX + citadelSide * 0.2, 3.0, citadelZ }, mastHeight, 0.18, { ao = 0.82 })
-    glow:addBox({ citX, 1.6, citadelZ - 2.82 }, { 0.95, 0.32, 0.08 })
-    glow:addBox({ citX - citadelSide * 1.52, 1.6, citadelZ }, { 0.08, 0.32, 1.8 })
-
-    -- Entry runway guide strips along both inner bay walls
-    for _, yOff in ipairs({ -1.8, 1.6 }) do
-        glow:addBox({ bayHalfW - 1.05, yOff, 0 }, { 0.08, 0.16, bayHalfL - 1.2 }, { mirror = true })
-    end
-
-    -- Aft logistics & power plant module + twin external propellant pods
-    local aftZ = bayHalfL + 0.6
-    hull:addPrism({ 0, -0.4, aftZ }, 2.6, { radiusA = 2.6, radiusB = 2.2, sides = 8, axis = "z", ao = 0.82 })
-    trim:addPrism({ 0, -0.4, aftZ }, 0.55, { radiusA = 2.82, radiusB = 2.82, sides = 8, axis = "z", ao = 0.70 })
-    hull:addBeveledBox({ 3.2, -0.4, aftZ }, { 0.95, 0.95, 1.4 }, 0.32, { ao = 0.88, mirror = true })
-    beacon:addPrism({ 0, -0.4, aftZ + 1.35 }, 0.25, { radiusA = 1.4, radiusB = 1.4, sides = 8, axis = "z" })
-end
-
--------------------------------------------------------------------------------
--- 4. MODULAR FRONTIER / PLAYER OUTPOST (octagonal hub + 4 solar wings + dish)
--------------------------------------------------------------------------------
----@param hull MeshBuilder
----@param glow MeshBuilder
----@param beacon MeshBuilder
----@param trim MeshBuilder
----@param rng RNG|nil
----@param parts StationRawPart[]
-local function buildOutpost(hull, glow, beacon, trim, rng, parts)
-    -- Central octagonal operations hub
-    hull:addPrism({ 0, 0, 0 }, 3.8, { radiusA = 3.2, radiusB = 3.2, sides = 8, axis = "y", ao = 0.92 })
-    -- Recessed midship docking collar
-    trim:addPrism({ 0, 0, 0 }, 1.2, { radiusA = 3.65, radiusB = 3.65, sides = 8, axis = "y", ao = 0.76 })
-    glow:addTorus({ 0, 0.65, 0 }, 3.55, 0.08, { ringSegs = 16, tubeSegs = 4, axis = "y" })
-    glow:addTorus({ 0, -0.65, 0 }, 3.55, 0.08, { ringSegs = 16, tubeSegs = 4, axis = "y" })
-
-    -- Upper command dome & rotating deep-space comms/sensor dish tower
-    hull:addPrism({ 0, 2.8, 0 }, 2.2, { radiusA = 2.2, radiusB = 1.4, sides = 8, axis = "y", ao = 0.94 })
-    trim:addPrism({ 0, 5.2, 0 }, 3.0, { radiusA = 0.35, radiusB = 0.22, sides = 6, axis = "y", ao = 0.80 })
-    local dishHull, dishBeacon = MeshBuilder.new(), MeshBuilder.newBeacon()
-    dishHull:addDish({ 0, 0, 0 }, 2.2, 1.1, { sides = 10, axis = "y", ao = 0.92 })
-    dishBeacon:addPrism({ 0, 1.2, 0 }, 0.35, { radiusA = 0.22, radiusB = 0.22, sides = 6, axis = "y" })
-    parts[#parts + 1] = {
-        hull = dishHull, beacon = dishBeacon,
-        pivot = Vec3f(0, 6.4, 0), axis = Vec3f(0, 1, 0), sign = 1, rate = 0.42,
-        phase = rng and rng:getUniformRange(0, math.pi * 2) or 0,
-    }
-
-    -- Ventral storage vault & reactor core
-    trim:addPrism({ 0, -3.4, 0 }, 3.2, { radiusA = 1.6, radiusB = 2.4, sides = 8, axis = "y", ao = 0.74 })
-    glow:addPrism({ 0, -5.05, 0 }, 0.30, { radiusA = 1.1, radiusB = 1.1, sides = 8, axis = "y" })
-
-    -- 4 symmetrical radial booms with wide solar/radiator array wings, truss braces & cargo pods
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        -- Radial structural truss boom + upper/lower diagonal tension braces
-        trim:addStrut({ ca * 3.0, 0, sa * 3.0 }, { ca * 8.4, 0, sa * 8.4 }, 0.32, { sides = 6, ao = 0.76 })
-        trim:addStrut({ ca * 2.2, 2.2, sa * 2.2 }, { ca * 5.2, 0.2, sa * 5.2 }, 0.16, { sides = 4, ao = 0.74 })
-        trim:addStrut({ ca * 2.2, -2.4, sa * 2.2 }, { ca * 5.2, -0.2, sa * 5.2 }, 0.16, { sides = 4, ao = 0.68 })
-        -- Docking/module pod midway along boom + ventral cargo canister
-        hull:addBeveledBox({ ca * 4.8, 0, sa * 4.8 }, { 1.1, 0.85, 1.1 }, 0.22, { ao = 0.90, yaw = -ang })
-        hull:addPrism({ ca * 4.8, -1.25, sa * 4.8 }, 1.0, { radiusA = 0.52, radiusB = 0.52, sides = 8, axis = "y", ao = 0.82 })
-        -- Twin wide radiator/solar array panels flanking outer boom + structural rib spine
-        trim:addBox({ ca * 7.2, 0, sa * 7.2 }, { 1.6, 0.12, 3.0 }, { ao = 0.70, yaw = -ang })
-        hull:addBox({ ca * 7.2, 0.14, sa * 7.2 }, { 0.18, 0.08, 3.0 }, { ao = 0.88, yaw = -ang })
-        -- Glowing docking guide lights on boom tips
-        beacon:addBox({ ca * 8.6, 0, sa * 8.6 }, { 0.22, 0.38, 0.22 }, { yaw = -ang })
+        for _, side in ipairs({ 1, -1 }) do
+            k:gun({ side * 4.0, -0.9, side * way * -7.6 }, { side * 4.0, -1.0, side * way * -5.6 })
+        end
     end
 end
 
 -------------------------------------------------------------------------------
--- 5. PIRATE HIDEOUT (massive spiky outlaw dread-fortress, jagged crown & tusks)
--------------------------------------------------------------------------------
----@param hull MeshBuilder
----@param glow MeshBuilder
----@param beacon MeshBuilder
----@param trim MeshBuilder
----@param rng RNG|nil
-local function buildHideout(hull, glow, beacon, trim, rng)
-    local spireLen = rng and rng:getUniformRange(5.2, 6.8) or 6.0
-    local spireTiltX = rng and rng:getUniformRange(-0.10, 0.10) or 0.04
-    local spireTiltZ = rng and rng:getUniformRange(-0.10, 0.10) or -0.02
-    local fangCount = rng and rng:getInt(4, 6) or 5
-    local fangPhase = rng and rng:getUniformRange(0, math.pi * 2) or 0.22
-    local ringR = rng and rng:getUniformRange(8.2, 9.4) or 8.8
-    local ringRot = rng and rng:getUniformRange(0, math.pi * 2) or 0.0
-    local tuskCount = rng and rng:getInt(6, 10) or 8
-    local bastionFlip = (rng and rng:getUniform() > 0.5) and -1 or 1
-    -- Helper: chiseled 4-sided armored blade-spike from base point `p1` toward
-    -- unit direction `(dx, dy, dz)` of length `len` and base half-widths `wx, wy`.
-    ---@param builder MeshBuilder
-    ---@param bx number
-    ---@param by number
-    ---@param bz number
-    ---@param dx number
-    ---@param dy number
-    ---@param dz number
-    ---@param len number
-    ---@param wx number
-    ---@param wy number
-    ---@param ao number|nil
-    local function addBladeSpike(builder, bx, by, bz, dx, dy, dz, len, wx, wy, ao)
-        local dl = math.sqrt(dx * dx + dy * dy + dz * dz)
-        if dl <= 1e-6 then return end
-        dx, dy, dz = dx / dl, dy / dl, dz / dl
-        local yaw = math.atan2(dx, dz)
-        local pitch = -math.asin(math.max(-1, math.min(1, dy)))
-        builder:addBox(
-            { bx + dx * len * 0.5, by + dy * len * 0.5, bz + dz * len * 0.5 },
-            { wx, wy, len * 0.5 },
-            { ao = ao or 0.80, aftScaleX = 0.06, aftScaleY = 0.06, yaw = yaw, pitch = pitch })
-    end
+-- Vigil
 
-    -- 1. MASSIVE MULTI-TIERED ARMORED CITADEL CORE
-    -- Broad armored central fortress drum
-    hull:addPrism({ 0, -0.2, 0 }, 5.4, { radiusA = 4.2, radiusB = 3.8, sides = 8, axis = "y", ao = 0.80 })
-    -- Heavy horizontal armor collar bands + vertical armored buttress ribs
-    for _, oy in ipairs({ -2.4, 0.2, 2.4 }) do
-        trim:addPrism({ 0, oy, 0 }, 0.55, { radiusA = 4.35, radiusB = 4.35, sides = 8, axis = "y", ao = 0.70 })
-    end
-    for i = 0, 7 do
-        local ang = (i / 8) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        trim:addBox({ ca * 4.15, -0.2, sa * 4.15 }, { 0.42, 2.9, 0.55 }, { ao = 0.72, yaw = -ang })
-    end
-
-    -- Stepped upper warlord citadel & recessed crimson gun-slit command windows
-    hull:addPrism({ 0, 4.2, 0 }, 3.4, { radiusA = 3.3, radiusB = 2.4, sides = 8, axis = "y", ao = 0.84 })
-    hull:addPrism({ 0, 6.7, 0 }, 2.0, { radiusA = 2.1, radiusB = 1.5, sides = 8, axis = "y", ao = 0.88 })
-    glow:addTorus({ 0, 4.8, 0 }, 2.95, 0.14, { minorRy = 0.22, ringSegs = 16, tubeSegs = 4, axis = "y" })
-    glow:addTorus({ 0, 6.9, 0 }, 1.88, 0.10, { minorRy = 0.16, ringSegs = 12, tubeSegs = 4, axis = "y" })
-
-    -- Ventral armored reactor belly with exposed molten red-orange furnace slats
-    hull:addPrism({ 0, -4.6, 0 }, 3.8, { radiusA = 2.1, radiusB = 3.6, sides = 8, axis = "y", ao = 0.72 })
-    glow:addPrism({ 0, -4.2, 0 }, 2.2, { radiusA = 2.95, radiusB = 2.95, sides = 8, axis = "y" })
-    for i = 0, 5 do
-        local ang = (i / 6) * math.pi * 2
-        trim:addBox({ math.cos(ang) * 3.1, -4.2, math.sin(ang) * 3.1 },
-            { 0.36, 1.8, 0.44 }, { ao = 0.66, yaw = -ang })
-    end
-
-    -- 2. TOWERING JAGGED WAR-SPIRE CROWN & VENTRAL KEEL DAGGER FANGS
-    -- Giant central dorsal war-spire blade rising above the citadel
-    addBladeSpike(hull, 0, 7.2, 0, spireTiltX, 1.0, spireTiltZ, spireLen, 1.25, 1.25, 0.86)
-    trim:addBox({ spireTiltX * 2.8, 10.0, spireTiltZ * 2.8 }, { 2.8, 0.22, 0.26 }, { ao = 0.78, yaw = 0.35 })
-    trim:addBox({ spireTiltX * 4.0, 11.2, spireTiltZ * 4.0 }, { 1.7, 0.18, 0.22 }, { ao = 0.78, yaw = -0.45 })
-    glow:addPrism({ spireTiltX * spireLen, 7.2 + spireLen + 0.1, spireTiltZ * spireLen }, 0.55, { radiusA = 0.34, radiusB = 0.20, sides = 6, axis = "y" })
-
-    -- 4..6 fierce upward-outward jagged crown fangs bursting around the citadel shoulders
-    for i = 0, fangCount - 1 do
-        local ang = fangPhase + (i / fangCount) * math.pi * 2
-        local ca, sa = math.cos(ang), math.sin(ang)
-        local fangLen = (rng and rng:getUniformRange(4.8, 6.8) or (5.4 + (i % 2) * 1.4))
-        addBladeSpike(trim, ca * 2.5, 4.4, sa * 2.5, ca * 0.62, 0.78, sa * 0.62, fangLen, 0.68, 0.58, 0.80)
-        beacon:addPrism({
-            ca * (2.5 + 0.62 * fangLen), 4.4 + 0.78 * fangLen, sa * (2.5 + 0.62 * fangLen),
-        }, 0.32, { radiusA = 0.22, radiusB = 0.22, sides = 6, axis = "y" })
-    end
-
-    -- Menacing ventral keel spike plunging to y = -11.4 + 4 downward claw-tusks
-    addBladeSpike(hull, 0, -6.0, 0, 0, -1.0, 0, 5.4, 1.35, 1.35, 0.72)
-    glow:addPrism({ 0, -11.5, 0 }, 0.45, { radiusA = 0.26, radiusB = 0.20, sides = 6, axis = "y" })
-    for i = 0, 3 do
-        local ang = (i / 4) * math.pi * 2 + math.pi * 0.25
-        local ca, sa = math.cos(ang), math.sin(ang)
-        addBladeSpike(trim, ca * 2.8, -3.6, sa * 2.8, ca * 0.66, -0.75, sa * 0.66, 5.0, 0.66, 0.58, 0.68)
-    end
-
-    -- 3. MASSIVE WELDED SCAVENGED HULK BASTIONS & RAIDER LAUNCH BAY
-    -- Cantilevered raider launch bay with glowing runway strips
-    hull:addBeveledBox({ bastionFlip * 5.6, 0.6, 1.4 }, { 3.0, 1.5, 2.0 }, 0.32, { ao = 0.80, yaw = bastionFlip * 0.24, roll = -bastionFlip * 0.08 })
-    trim:addHullRibs({ bastionFlip * 5.6, 0.6, 1.4 }, { 3.1, 1.6, 1.7 }, 3, { ao = 0.68 })
-    beacon:addBox({ bastionFlip * 8.6, 0.6, 1.4 }, { 0.14, 0.68, 1.35 }, { yaw = bastionFlip * 0.24 })
-    -- Opposite welded armored freighter hull bastion
-    trim:addBeveledBox({ -bastionFlip * 5.5, -0.8, -2.0 }, { 3.2, 1.6, 1.7 }, 0.32, { ao = 0.78, yaw = -bastionFlip * 0.36, roll = bastionFlip * 0.12 })
-    hull:addHullRibs({ -bastionFlip * 5.5, -0.8, -2.0 }, { 2.6, 1.72, 1.82 }, 3, { axis = "x", ao = 0.74 })
-    -- Aft heavy munitions bunker pod
-    hull:addPrism({ -bastionFlip * 1.0, 1.4, 5.8 }, 5.6, { radiusA = 1.65, radiusB = 1.35, sides = 8, axis = "z", ao = 0.78 })
-    trim:addPrism({ -bastionFlip * 1.0, 1.4, 5.8 }, 0.75, { radiusA = 1.85, radiusB = 1.85, sides = 8, axis = "z", ao = 0.68 })
-
-    -- 4. HUGE SPIKED OUTER BASTION RING (dual broken armored arcs + 6..10 outward ram-tusks)
-    hull:addTorus({ 0, -0.3, 0 }, ringR, 0.96, {
-        minorRy = 0.78, ringSegs = 18, tubeSegs = 6, axis = "y",
-        arcStart = ringRot + 0.12, arcEnd = ringRot + 3.05, ao = 0.78,
-    })
-    hull:addTorus({ 0, 0.5, 0 }, ringR + 0.2, 0.88, {
-        minorRy = 0.72, ringSegs = 14, tubeSegs = 6, axis = "y",
-        arcStart = ringRot + 3.55, arcEnd = ringRot + 5.90, ao = 0.76,
-    })
-
-    -- Heavy bastion nodes, radial girder spokes, and massive jagged outward ram-tusks!
-    local halfTusks = math.floor(tuskCount * 0.5)
-    for idx = 1, tuskCount do
-        local isFirstArc = idx <= halfTusks
-        local arcT = isFirstArc
-            and ((idx - 0.5) / math.max(1, halfTusks))
-            or ((idx - halfTusks - 0.5) / math.max(1, tuskCount - halfTusks))
-        local ang = isFirstArc
-            and (ringRot + 0.30 + arcT * 2.55)
-            or (ringRot + 3.75 + arcT * 2.00)
-        local ca, sa = math.cos(ang), math.sin(ang)
-        local ry = isFirstArc and -0.3 or 0.5
-        -- Heavy radial structural spoke + underside diagonal bracing girder
-        if idx % 2 == 1 then
-            trim:addStrut({ ca * 3.6, ry, sa * 3.6 }, { ca * (ringR - 0.6), ry, sa * (ringR - 0.6) },
-                0.42, { sides = 6, ao = 0.70 })
-            trim:addStrut({ ca * 3.2, ry - 3.2, sa * 3.2 }, { ca * (ringR - 1.0), ry - 0.2, sa * (ringR - 1.0) },
-                0.24, { sides = 4, ao = 0.64 })
+--- A buttressed spire standing on y = 0, with a foot that hangs below it.
+---@param k StationKit
+---@param x number
+---@param z number
+---@param r number
+---@param h number
+---@param foot number
+---@param sides integer
+---@param seed number
+local function spire(k, x, z, r, h, foot, sides, seed)
+    k:within({ x, 0, z }, 0, function()
+        local faces = k:solid(k.hull, ring(sides), { { -foot, r * 0.25 }, { -foot * 0.55, r * 0.8 }, { 0, r },
+            { h * 0.30, r * 0.94 }, { h * 0.32, r * 0.80 }, { h * 0.56, r * 0.68 }, { h * 0.58, r * 0.54 },
+            { h * 0.76, r * 0.40 }, { h * 0.78, r * 0.30 }, { h, 0.015 } })
+        k:dress({ faces[2], faces[3], faces[5], faces[7] }, seed, 0.40, 1.0, 0.16)
+        k:dress({ faces[1], faces[9] }, seed + 2, 0, 1.5, 0.14)
+        for i = 0, sides - 1 do
+            local a = i / sides * 2 * pi
+            local c, s = cos(a), sin(a)
+            ---@param from number[] how far out, and at what height
+            ---@param to number[]
+            ---@param radius number
+            local function fin(from, to, radius)
+                k:strut(k.trim, { c * r * from[1], from[2], s * r * from[1] }, { c * r * to[1], to[2], s * r * to[1] }, r * radius, 4)
+            end
+            fin({ 1.10, -foot * 0.4 }, { 0.99, h * 0.33 }, 0.075)
+            fin({ 0.99, h * 0.33 }, { 0.99, h * 0.33 + r * 0.7 }, 0.03)
+            fin({ 0.84, h * 0.32 }, { 0.70, h * 0.59 }, 0.05)
+            fin({ 0.70, h * 0.59 }, { 0.70, h * 0.59 + r * 0.5 }, 0.022)
         end
-        -- Armored bastion knuckle block clamped onto the ring
-        trim:addBox({ ca * ringR, ry, sa * ringR }, { 1.15, 1.05, 0.95 }, { ao = 0.74, yaw = -ang })
-
-        -- Massive outward-pointing bladed armor spike / ram-tusk!
-        local isBig = (idx % 2 == 1)
-        local spikeLen = (isBig and 5.4 or 4.0) + (rng and rng:getUniformRange(-0.5, 0.8) or 0.2)
-        local elev = isBig and 0.22 or -0.20
-        local builder = isBig and hull or trim
-        addBladeSpike(builder, ca * (ringR + 0.5), ry, sa * (ringR + 0.5),
-            ca, elev, sa, spikeLen, isBig and 0.78 or 0.58, isBig and 0.68 or 0.50, 0.82)
-
-        -- Menacing crimson-red / amber beacon strobes on every outer bastion
-        local bx = ca * (ringR + 1.15)
-        local bz = sa * (ringR + 1.15)
-        if isBig then
-            glow:addBox({ bx, ry + 0.55, bz }, { 0.28, 0.62, 0.28 }, { yaw = -ang })
-        else
-            beacon:addBox({ bx, ry - 0.45, bz }, { 0.24, 0.48, 0.24 }, { yaw = -ang })
-        end
-    end
-
-    -- Forward armored breach-gate warning strip on the central bunker face
-    beacon:addBox({ 0, 0.6, -4.28 }, { 1.8, 0.46, 0.14 })
-    glow:addBox({ 0, -0.6, -4.28 }, { 1.4, 0.28, 0.14 })
+        k:lamp(0, h + 0.02, 0, 0.035)
+        k:body(ring(6), { { -foot, r * 0.25 }, { 0, r }, { h * 0.31, r * 0.94 }, { h, r * 0.1 } })
+    end)
 end
 
-local BUILDERS = {
-    tradeHub      = buildTradeHub,
-    refinery      = buildRefinery,
-    shipyard      = buildShipyard,
-    outpost       = buildOutpost,
-    hideout       = buildHideout,
-    miningOutpost = buildOutpost,
+---@param k StationKit
+---@param s number
+local function buildVigil(k, s)
+    spire(k, 0, 0, 1.75, 12.6, 8.5, 12, 1 + s)
+    local inner, outer = 6, 12
+    for i = 0, inner - 1 do
+        local a, b = (i + 0.5) / inner * 2 * pi, (i + 1.5) / inner * 2 * pi
+        local cs, sn = cos(a), sin(a)
+        spire(k, cs * 3.3, sn * 3.3, 0.78, 7.2 + 1.6 * chance(s + i), 4.2, 8, 10 + i + s)
+        k:arch({ cs * 1.6, 4.4, sn * 1.6 }, { cs * 3.0, 3.2, sn * 3.0 }, 0.5, 0.05)
+        k:arch({ cs * 1.6, 1.2, sn * 1.6 }, { cs * 2.7, 0.6, sn * 2.7 }, 0.4, 0.08)
+        k:arch({ cs * 3.3, 1.6, sn * 3.3 }, { cos(b) * 3.3, 1.6, sin(b) * 3.3 }, 0.8, 0.05)
+    end
+    for i = 0, outer - 1 do
+        local a, b = i / outer * 2 * pi, (i + 1) / outer * 2 * pi
+        local cs, sn = cos(a), sin(a)
+        spire(k, cs * 5.7, sn * 5.7, 0.40, 3.2 + 1.8 * chance(s + i + 20), 2.4, 6, 30 + i + s)
+        k:arch({ cs * 3.6, 2.0, sn * 3.6 }, { cs * 5.4, 1.1, sn * 5.4 }, 0.5, 0.045)
+        k:arch({ cs * 5.7, 0.9, sn * 5.7 }, { cos(b) * 5.7, 0.9, sin(b) * 5.7 }, 0.55, 0.035)
+    end
+
+    -- The deck, with hangars under its rim
+    local round = ring(48)
+    local deck = k:solid(k.hull, round, { { -1.3, 1.5 }, { -1.05, 5.4 }, { -0.95, 6.1 }, { -0.12, 6.3 }, { 0.05, 6.1 }, { 0.12, 1.5 } })
+    k:dress({ deck[1], deck[2], deck[4] }, 60 + s, 0.20, 2.0, 0.2)
+    k:dress({ deck[5] }, 66 + s, 0, 1.2, 0.3)
+    for i, face in ipairs(deck[3]) do
+        if i % 6 == 3 then k:hangar(face, 0.5, 0.5, 0.5, 0.42) else k:windows(face, 80 + i + s, 0.6) end
+    end
+    k:body(ring(12), { { -1.3, 1.5 }, { -0.95, 6.1 }, { 0.12, 6.3 } })
+
+    -- The halo, upright behind the spires, turning
+    k:turning({ 0, 3.0, 2.7 }, { 0, 0, 1 }, 0.02, function(halo)
+        halo:within({ 0, 0, 0 }, ALONG_Z, function()
+            local r = 8.9
+            local faces = halo:solid(halo.hull, ring(96), { { -0.22, r }, { 0.22, r }, { 0.30, r - 0.18 }, { 0.22, r - 0.42 },
+                { -0.22, r - 0.42 }, { -0.30, r - 0.18 } }, "closed")
+            for i, face in ipairs(faces[1]) do
+                halo:clutter(face, i + s, 5, 0.2)
+                if i % 2 == 0 then halo:pane(halo.warm, faces[4][i], 0.5, 0.5, 0.05, 0.16) end
+                if i % 8 == 0 then halo:block(halo.trim, face, 0.5, 0.5, 0.3, 0.62, 0.22, 0.6) end
+            end
+            halo:solid(halo.hull, ring(96), { { -0.08, r - 1.2 }, { 0.08, r - 1.2 }, { 0.08, r - 1.36 }, { -0.08, r - 1.36 } }, "closed")
+            for i = 0, 23 do
+                local a, m, b = i / 24 * 2 * pi, (i + 0.5) / 24 * 2 * pi, (i + 1) / 24 * 2 * pi
+                local tie = { cos(m) * (r - 1.25), 0, sin(m) * (r - 1.25) }
+                halo:strut(halo.trim, { cos(a) * (r - 0.4), 0, sin(a) * (r - 0.4) }, tie, 0.035, 4)
+                halo:strut(halo.trim, { cos(b) * (r - 0.4), 0, sin(b) * (r - 0.4) }, tie, 0.035, 4)
+            end
+        end)
+    end)
+
+    for _, eighth in ipairs({ 0, 4, 2, 6, 1, 5, 3, 7 }) do
+        local c, n = cos(eighth * pi / 4), sin(eighth * pi / 4)
+        k:gun({ c * 7.3, 0.5, n * 7.3 }, { c * 6.0, -0.4, n * 6.0 })
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Lantern
+
+---@class (exact) LanternShell
+---@field turn number where round the core it stands
+---@field width number half its width
+---@field from number[] how far out it starts, and at what height
+---@field to number[]
+---@field bulge number
+---@field thick number
+---@field seed number
+
+--- One curved shell: a lining of remnant and the armour over it.
+---@param k StationKit
+---@param shell LanternShell
+local function lining(k, shell)
+    local across, along = 10, 14
+    ---@param i number
+    ---@param j number
+    ---@param out number
+    ---@return number[]
+    local function at(i, j, out)
+        local u, v = i / across * 2 - 1, j / along
+        local w = shell.width * sin(pi * (0.10 + 0.90 * v) ^ 0.75) ^ 0.6 * (1 - 0.12 * v)
+        if v >= 1 then w = 0 end
+        local r = shell.from[1] + (shell.to[1] - shell.from[1]) * v ^ 0.8 + shell.bulge * sin(v * pi) - 0.16 * w * u * u + out
+        local y = shell.from[2] + (shell.to[2] - shell.from[2]) * v ^ 1.25
+        local a = shell.turn + u * w / max(1.2, r)
+        return k:point(cos(a) * r, y, sin(a) * r)
+    end
+    ---@param a number[]
+    ---@param b number[]
+    ---@return number[]
+    local function apart(a, b) return { a[1] - b[1], a[2] - b[2], a[3] - b[3] } end
+    local t, seed = shell.thick, shell.seed
+    for j = 0, along - 1 do
+        for i = 0, across - 1 do
+            local out = apart(at(i + 0.5, j + 0.5, 1), at(i + 0.5, j + 0.5, 0))
+            local face = k:quad(k.hull, at(i, j, t), at(i + 1, j, t), at(i + 1, j + 1, t), at(i, j + 1, t), out)
+            if face.w > 0.05 then
+                k:clutter(face, seed + i * 3 + j * 17, 1.1, 0.3, 0.05)
+                if j % 3 == 1 then k:windows(face, seed + j * 3 + i, 0.28) end
+                if i == 4 or i == 5 then k:pane(k.paint, face, i == 4 and 0.9 or 0.1, 0.5, face.w * 0.2, face.h, 0.012) end
+            end
+            local back = k:quad(k.trim, at(i, j, 0), at(i + 1, j, 0), at(i + 1, j + 1, 0), at(i, j + 1, 0), { -out[1], -out[2], -out[3] })
+            k:windows(back, seed + j * 5 + i * 2, 0.62)
+        end
+        for _, i in ipairs({ 0, across }) do
+            local inward = i == 0 and 1 or -1
+            k:quad(k.hull, at(i, j, 0), at(i, j, t), at(i, j + 1, t), at(i, j + 1, 0), apart(at(i, j, 0), at(i + inward, j, 0)))
+            k.hull:addStrut(at(i, j, t * 0.5), at(i, j + 1, t * 0.5), 0.055, { sides = 6, ao = 0.9 })
+        end
+    end
+    local tip = at(across / 2, along, t * 0.5)
+    k.beacon:addBox(tip, { 0.05, 0.05, 0.05 })
+    -- (three thick plates stand for it)
+    for _, span in ipairs({ { 0, 5 }, { 5, 10 }, { 10, 14 } }) do
+        local a, b = span[1], span[2]
+        ---@param i integer
+        ---@param j integer
+        ---@param out number
+        ---@return number[]
+        local function corner(i, j, out) return at(i, min(j, along - 0.6), out) end
+        local p = { corner(0, a, 0), corner(across, a, 0), corner(across, b, 0), corner(0, b, 0) }
+        local q = { corner(0, a, t), corner(across, a, t), corner(across, b, t), corner(0, b, t) }
+        local out = apart(at(5, (a + b) / 2, 1), at(5, (a + b) / 2, 0))
+        k:quad(k.core, q[1], q[2], q[3], q[4], out)
+        k:quad(k.core, p[1], p[2], p[3], p[4], { -out[1], -out[2], -out[3] })
+        for i = 1, 4 do
+            local n = i % 4 + 1
+            local o = (i + 1) % 4 + 1
+            k:quad(k.core, p[i], p[n], q[n], q[i], apart(p[i], p[o]))
+        end
+    end
+end
+
+---@param k StationKit
+---@param s number
+local function buildLantern(k, s)
+    local open = 6.9 + 1.3 * chance(s + 1)
+    for i = 0, 4 do
+        local a = i / 5 * 2 * pi
+        lining(k, { turn = a, width = 2.7, from = { 2.0, -1.0 }, to = { open, 7.4 }, bulge = 1.5, thick = 0.22, seed = 100 + i * 40 + s })
+        lining(k, { turn = a + pi / 5, width = 2.5, from = { 1.6, -1.3 }, to = { 8.6, 1.6 }, bulge = 0.9, thick = 0.20, seed = 400 + i * 40 + s })
+    end
+    k:within({ 0, -1.4, 0 }, DOWN, function()
+        for i = 0, 4 do
+            lining(k, { turn = i / 5 * 2 * pi, width = 1.7, from = { 1.2, 0 }, to = { 3.6, 5.2 }, bulge = 1.2, thick = 0.16, seed = 700 + i * 40 + s })
+        end
+    end)
+
+    local core = k:solid(k.hull, ring(36), { { -8.6, 0.05 }, { -7.4, 0.30 }, { -5.0, 0.42 }, { -3.0, 0.9 }, { -1.8, 2.0 }, { -1.2, 2.3 },
+        { -0.6, 2.2 }, { 0.2, 1.5 }, { 1.2, 1.15 }, { 3.2, 1.0 }, { 3.5, 1.45 }, { 4.3, 1.5 }, { 4.6, 1.05 }, { 6.4, 0.85 },
+        { 6.7, 1.15 }, { 7.3, 1.1 }, { 7.7, 0.6 }, { 9.6, 0.18 }, { 10.8, 0.03 } })
+    k:dress(core, 900 + s, 0.72, 1.6, 0.2)
+    k:body(ring(8), { { -8.6, 0.1 }, { -3.0, 0.9 }, { -1.2, 2.3 }, { 1.2, 1.3 }, { 7.3, 1.2 }, { 10.8, 0.1 } })
+    for i = 0, 9 do
+        local c, n = cos(i / 10 * 2 * pi), sin(i / 10 * 2 * pi)
+        k:strut(k.trim, { c * 1.9, -0.9, n * 1.9 }, { c * 4.2, -0.4, n * 4.2 }, 0.10, 8)
+    end
+    k:lamp(0, 10.85, 0, 0.05)
+
+    -- The still: collars of lamps turning round the core, each against the next
+    for i, y in ipairs({ 1.9, 2.6, 5.2, 5.9 }) do
+        k:turning({ 0, y, 0 }, { 0, 1, 0 }, i % 2 == 0 and -0.16 or 0.11, function(collar)
+            local faces = collar:solid(collar.hull, ring(48), { { -0.07, 1.75 }, { 0.07, 1.75 }, { 0.07, 1.22 }, { -0.07, 1.22 } }, "closed")
+            for n, face in ipairs(faces[1]) do
+                collar:pane(n % 3 == 0 and collar.accent or collar.warm, face, 0.5, 0.5, 0.07, 0.035)
+                if n % 8 == 0 then collar:block(collar.trim, face, 0.5, 0.5, 0.14, 0.24, 0.12) end
+            end
+        end)
+        for n = 0, 2 do
+            local a = n / 3 * 2 * pi
+            k:strut(k.trim, { cos(a) * 0.8, y - 0.14, sin(a) * 0.8 }, { cos(a) * 1.6, y - 0.14, sin(a) * 1.6 }, 0.05, 6)
+        end
+    end
+
+    -- Guns at the tips of the low shells, and under the hanging ones
+    for _, i in ipairs({ 0, 2, 4, 1, 3 }) do
+        local c, n = cos(i / 5 * 2 * pi + pi / 5), sin(i / 5 * 2 * pi + pi / 5)
+        k:gun({ c * 9.5, 2.5, n * 9.5 }, { c * 8.2, 1.3, n * 8.2 })
+    end
+    for _, i in ipairs({ 0, 2, 3 }) do
+        local c, n = cos(i / 5 * 2 * pi), -sin(i / 5 * 2 * pi)
+        k:gun({ c * 5.0, -6.0, n * 5.0 }, { c * 3.8, -6.1, n * 3.8 })
+    end
+end
+
+-------------------------------------------------------------------------------
+-- Scaffold
+
+---@param k StationKit
+---@param s number
+local function buildRefinery(k, s)
+    k:girder({ -10.5, 0, 0 }, { 10.5, 0, 0 }, 1.7, 14, 0.07)
+    k:body(slab(0.1), { { -0.85, 10.5, 0.85 }, { 0.85, 10.5, 0.85 } })
+    local frames = { -7.6, -3.4, 3.8, 7.9 }
+    for _, x in ipairs(frames) do
+        k:girder({ x, -5.2, 0 }, { x, 5.4, 0 }, 0.95, 11, 0.045)
+        k:girder({ x, 0, -4.6 }, { x, 0, 4.6 }, 0.95, 10, 0.045)
+        k:within({ x, 0, 0 }, 0, function()
+            k:body(slab(0.1), { { -5.2, 0.47 }, { 5.4, 0.47 } })
+            k:body(slab(0.1), { { -0.5, 0.75, 4.6 }, { 1.6, 0.75, 4.6 } })
+        end)
+    end
+    k:girder({ -7.6, 5, 0 }, { -3.4, 5, 0 }, 0.6, 7, 0.03)
+    k:girder({ 3.8, 5, 0 }, { 7.9, 5, 0 }, 0.6, 7, 0.03)
+    k:girder({ -7.6, -4.8, 0 }, { 7.9, -4.8, 0 }, 0.7, 22, 0.035)
+
+    -- The works in the middle
+    k:module({ 0, 0.6, 0 }, { 1.9, 2.6, 1.7 }, 1 + s, 0.38)
+    k:module({ -0.3, 4.1, 0.2 }, { 1.3, 1.0, 1.1 }, 2 + s, 0.55)
+    k:module({ 1.9, 1.6, 0.4 }, { 0.9, 1.2, 1.2 }, 3 + s, 0.38)
+    k:module({ -2.1, -0.2, -0.3 }, { 0.8, 1.5, 1.4 }, 4 + s, 0.38)
+    k:module({ 0.3, -3.0, -0.1 }, { 1.4, 1.1, 1.2 }, 5 + s, 0.38)
+    k:module({ -0.2, 5.6, 0.1 }, { 0.7, 0.55, 0.7 }, 6 + s, 0.7)
+    k:module({ 0, 1.4, 1.9 }, { 1.1, 0.8, 0.6 }, 7 + s, 0.38)
+    k:module({ 0.4, -0.8, -1.9 }, { 1.2, 0.9, 0.5 }, 8 + s, 0.38)
+    k:mast(-0.2, 6.1, 0.1, 2.8, 0.05)
+    k:mast(0.6, 5.0, 0.5, 1.5, 0.03)
+    k:dish({ -1.1, 5.4, 0.4 }, 0.8, { { 1, 0, 0 }, { -0.5, 0.6, 0.62 }, { 0, -0.7, 0.7 } })
+    k:flareStack(2.1, 2.7, -0.8, 5.7)
+
+    -- A big tank or a pair of small ones in each corner of the frame
+    for i, x in ipairs({ -5.5, 5.85 }) do
+        for j, y in ipairs({ 2.5, -2.5 }) do
+            local n = 20 + i * 4 + j * 9 + s
+            if chance(n) > 0.35 then
+                k:tank({ x, y, 0 }, 0.95 + 0.2 * chance(n + 1), 1.25, n)
+            else
+                k:tank({ x, y, 1.0 }, 0.7, 1.4, n)
+                k:tank({ x, y, -1.0 }, 0.7, 1.4, n + 1)
+            end
+        end
+    end
+    for i, x in ipairs(frames) do
+        for _, side in ipairs({ -1, 1 }) do
+            k:within({ x, 0, 0 }, side > 0 and 0 or pi, function()
+                k:cargo({ -0.31, 0.72, 1.35 }, { 5, 2, 3 }, i * 13 + side * 7 + s)
+            end)
+        end
+    end
+    for _, x in ipairs({ -7.6, 7.9 }) do
+        k:panel({ x, 5.5, -0.05 }, { x, 8.6, -0.05 }, { 0, 0, 3.4 })
+        k:panel({ x, 5.5, 0.05 }, { x, 8.6, 0.05 }, { 0, 0, -3.4 })
+        k:strut(k.trim, { x, 5.2, 0 }, { x, 8.7, 0 }, 0.08)
+    end
+    for _, side in ipairs({ -1, 1 }) do
+        k:dockHead(side * 10.5, side, 1, 50 + side + s)
+        k:floodlights(side * 1.8, side * 9.6, 10, 0.85)
+    end
+
+    for _, x in ipairs({ 7.9, -3.4, -7.6, 3.8 }) do
+        for _, side in ipairs({ 1, -1 }) do k:gun({ x, 0.5, side * 5.5 }, { x, 0, side * 4.5 }) end
+    end
+end
+
+--- A capital ship on the slip, `built` of the way done (0 to 1): plated from
+--- the bow back, then bare frames.
+---@param k StationKit
+---@param l number
+---@param built number
+---@param seed number
+local function hullOnSlip(k, l, built, seed)
+    k:within({ 0, 0, 0 }, ALONG_Z, function()
+        local wedge = slab(0.45)
+        ---@param t number along it, 0 at the bow
+        ---@return StationSection
+        local function at(t)
+            local w = l * (0.03 + 0.21 * t ^ 0.9)
+            return { l * (t - 0.5), w, w * (0.34 + 0.12 * t) }
+        end
+        ---@type StationSection[]
+        local plated = {}
+        local count = max(3, min(9, floor(built * 8 + 0.5) + 1))
+        for i = 0, count - 1 do plated[i + 1] = at(i / 8) end
+        k:dress(k:solid(k.hull, wedge, plated), seed, 0, 14, 0.12)
+        for i = count, 8 do
+            local rib = at(i / 8)
+            local y, w, d = rib[1], rib[2], rib[3] or rib[2]
+            k:solid(k.trim, wedge, { { y - 0.012, w, d }, { y + 0.012, w, d }, { y + 0.012, w * 0.86, d * 0.8 }, { y - 0.012, w * 0.86, d * 0.8 } }, "closed")
+        end
+        if count <= 8 then
+            local a, b = at((count - 1) / 8), at(1)
+            for _, side in ipairs({ -1, 1 }) do
+                k:strut(k.trim, { side * a[2] * 0.9, a[1], 0 }, { side * b[2] * 0.9, b[1], 0 }, 0.014, 4)
+            end
+            -- (the welders are where the plating ends)
+            for i = 1, 4 do
+                local x = (chance(seed + i) - 0.5) * 1.7 * a[2]
+                k.cool:addBox(k:point(x, a[1] + 0.03, (chance(seed + i + 5) - 0.5) * (a[3] or a[2])), { 0.012, 0.012, 0.012 })
+            end
+        end
+    end)
+end
+
+--- A slip: a plated deck along z with three berths in line, open above.
+---@param k StationKit
+---@param side number which end is open to space
+---@param seed number
+local function slip(k, side, seed)
+    local w, h, l = 0.80, 0.55, 2.7
+    k:within({ 0, -h, 0 }, 0, function()
+        local deck = k:solid(k.hull, slab(0.10), { { -0.30, w * 0.7, l * 0.96 }, { -0.16, w, l }, { 0, w, l } })
+        k:dress(deck, seed + 9, 0.5, 2.0, 0.3)
+        for i = 2, 8, 2 do k:block(k.trim, deck[2][i], 0.5, 0.92, deck[2][i].w, 0.04, 0.05) end
+        for i = 0, 11 do
+            for _, cx in ipairs({ -w, w }) do k.warm:addBox(k:point(cx * 0.92, 0.01, l * (i / 5.5 - 1) * 0.95), { 0.03, 0.010, 0.05 }) end
+        end
+    end)
+    k:body(slab(0.05), { { -h - 0.3, w, l }, { h * 0.4, w, l } })
+    for _, cx in ipairs({ -w, w }) do
+        k:strut(k.trim, { cx, h, -l }, { cx, h, l }, 0.05, 5)
+        for g = 0, 3 do k:strut(k.trim, { cx, -h, l * (g / 1.5 - 1) }, { cx, h, l * (g / 1.5 - 1) }, 0.05, 4) end
+        k:lamp(cx, h + 0.06, side * l, 0.03)
+    end
+    for berth = -1, 1 do
+        local n = seed + berth * 1.9
+        if chance(n) > 0.15 then
+            local z = berth * 1.75
+            k:within({ 0, -0.10, z }, side > 0 and pi or 0, function()
+                hullOnSlip(k, 1.35 + 0.25 * chance(n + 2), 0.25 + chance(n + 4), n)
+            end)
+            -- A crane over the work
+            z = z + (chance(n + 6) - 0.5) * 0.8
+            k:strut(k.trim, { -w, h + 0.12, z }, { w, h + 0.12, z }, 0.05, 4)
+            k:within({ (chance(n + 7) - 0.5) * 0.8, h + 0.12, z }, 0, function()
+                k:solid(k.paint, slab(0.2), { { -0.10, 0.12, 0.10 }, { 0.10, 0.12, 0.10 } })
+                k:strut(k.trim, { 0, 0, 0 }, { 0, -0.42, 0 }, 0.012, 4)
+            end)
+        end
+    end
+end
+
+---@param k StationKit
+---@param s number
+local function buildShipyard(k, s)
+    k:girder({ -10.2, 0, 0 }, { 10.2, 0, 0 }, 1.5, 14, 0.065)
+    k:body(slab(0.1), { { -0.75, 10.2, 0.75 }, { 0.75, 10.2, 0.75 } })
+
+    -- The slips: a comb of open cradles, a capital in most of them
+    for i, x in ipairs({ -8.4, -5.9, -3.4, 3.4, 5.9, 8.4 }) do
+        for j, side in ipairs({ -1, 1 }) do
+            local n = i * 7.7 + j * 3.1 + s
+            for _, up in ipairs({ -1, 1 }) do
+                k:within({ x, up * 1.9, side * 3.9 }, 0, function() slip(k, side, n + up) end)
+            end
+            k:girder({ x, -2.0, side * 0.9 }, { x, 2.0, side * 0.9 }, 0.5, 6, 0.03)
+        end
+        k:girder({ x, 0, -4.0 }, { x, 0, 4.0 }, 0.6, 12, 0.035)
+    end
+
+    -- The yard's own works, between the two banks of slips
+    k:module({ 0, 0.2, 0 }, { 1.7, 2.0, 2.4 }, 1 + s, 0.42)
+    k:module({ 0, 3.2, 0.3 }, { 1.25, 1.1, 1.5 }, 2 + s, 0.55)
+    k:module({ 0.2, 4.9, 0.6 }, { 0.8, 0.65, 0.9 }, 3 + s, 0.75)
+    k:module({ -0.2, -2.9, 0 }, { 1.3, 1.2, 1.7 }, 4 + s, 0.3)
+    k:module({ 0, 0.6, -2.9 }, { 1.2, 1.1, 0.7 }, 5 + s, 0.4)
+    k:module({ 0, -0.4, 2.9 }, { 1.3, 1.0, 0.7 }, 6 + s, 0.4)
+    k:mast(0.2, 5.5, 0.6, 2.8, 0.05)
+    k:mast(-0.7, 4.2, -0.6, 1.7, 0.03)
+    k:dish({ 0.9, 4.7, -0.5 }, 0.7, { { 1, 0, 0 }, { 0.5, 0.6, -0.62 }, { 0, 0.7, 0.7 } })
+    k:within({ -0.2, -4.0, 0 }, DOWN, function()
+        k:mast(0, 0, 0, 2.4, 0.05)
+        k:tank({ 0, 1.0, 1.0 }, 0.5, 0.7, 30 + s)
+        k:tank({ 0, 1.0, -1.0 }, 0.5, 0.7, 31 + s)
+    end)
+    for _, side in ipairs({ -1, 1 }) do
+        k:dockHead(side * 10.3, side, 0.8, 50 + side + s)
+        k:floodlights(side * 2.2, side * 9.4, 9, 0.75)
+        k:within({ side * 7.2, 0, 0 }, 0, function() k:cargo({ -1.2, 0.95, -0.37 }, { 2, 4, 2 }, 60 + side + s) end)
+    end
+
+    for _, way in ipairs({ 1, -1 }) do
+        for _, row in ipairs({ { 3.5, 6.2, 2.4, 6.2 }, { -2.2, -7.5, -2.6, -6.4 } }) do
+            for _, side in ipairs({ 1, -1 }) do
+                k:gun({ side * 8.4, row[1], side * way * row[2] }, { side * 8.4, row[3], side * way * row[4] })
+            end
+        end
+    end
+end
+
+---@param k StationKit
+---@param s number
+local function buildOutpost(k, s)
+    k:girder({ -7.4, 0, 0 }, { 7.4, 0, 0 }, 1.2, 14, 0.05)
+    k:body(slab(0.1), { { -0.6, 7.4, 0.6 }, { 0.6, 7.4, 0.6 } })
+    k:girder({ -4.4, 0, -3.6 }, { -4.4, 0, 3.6 }, 0.8, 10, 0.035)
+    k:body(slab(0.1), { { -0.4, 0.4, 3.6, -4.4 }, { 1.2, 0.4, 3.6, -4.4 } })
+    k:girder({ 0, -6.4, 0 }, { 0, 7.0, 0 }, 0.9, 16, 0.04)
+
+    k:module({ 0, 0.3, 0 }, { 1.5, 1.8, 1.4 }, 1 + s, 0.45)
+    k:module({ 0.2, 2.9, 0.1 }, { 1.0, 0.85, 1.0 }, 2 + s, 0.65)
+    k:module({ -1.6, -0.2, 0.3 }, { 0.7, 1.0, 1.0 }, 3 + s, 0.4)
+    k:module({ 0.1, -2.4, 0 }, { 1.0, 0.9, 0.9 }, 4 + s, 0.35)
+    if chance(s + 3) > 0.4 then k:module({ 1.7, 0.5, -0.4 }, { 0.6, 0.8, 0.8 }, 5 + s, 0.5) end
+    k:tank({ 4.4, 1.9, 0 }, 0.85, 0.8, 20 + s)
+    k:tank({ 4.4, -1.9, 0 }, 0.85, 0.8, 21 + s)
+    k:strut(k.trim, { 4.4, -3.4, 0 }, { 4.4, 3.4, 0 }, 0.10, 6)
+    for _, side in ipairs({ -1, 1 }) do
+        k:within({ -4.4, 0, 0 }, side > 0 and 0 or pi, function() k:cargo({ -0.31, 0.62, 1.0 }, { 4, 2, 2 }, 40 + side + s) end)
+        for _, y in ipairs({ -5.4, 5.2 }) do
+            k:panel({ side * 0.7, y - 0.8, 0 }, { side * 0.7, y + 0.8, 0 }, { side * 4.6, 0, 0 })
+            k:strut(k.trim, { 0, y, 0 }, { side * 5.3, y, 0 }, 0.06)
+        end
+    end
+    k:mast(0, 7.0, 0, 1.8, 0.04)
+    k:turning({ 0.2, 4.35, 0.1 }, { 0, 1, 0 }, 0.5, function(radar)
+        radar:strut(radar.trim, { 0, -0.6, 0 }, { 0, 0.1, 0 }, 0.09, 8)
+        radar:dish({ 0, 0.3, 1.0 }, 0.75, { { 1, 0, 0 }, { 0, 0.35, 0.94 }, { 0, -0.94, 0.35 } })
+        radar:strut(radar.trim, { 0, 0.05, 0 }, { 0, 0.2, 0.75 }, 0.06, 6)
+    end)
+    k:dockHead(7.4, 1, 0.75, 51 + s)
+    k:dockHead(-7.4, -1, 0.75, 52 + s)
+    k:floodlights(-6.8, 6.8, 9, 0.6)
+
+    k:gun({ 6.3, 1.6, 0 }, { 6.3, 0.5, 0 })
+    k:gun({ -2.2, -3.2, 2.8 }, { -0.7, -3.0, 0.7 })
+    k:gun({ -6.3, 1.6, 0 }, { -6.3, 0.5, 0 })
+    for _, side in ipairs({ 1, -1 }) do k:gun({ -4.4, 0.4, side * 4.5 }, { -4.4, 0, side * 3.5 }) end
+    k:gun({ 2.2, -3.2, -2.8 }, { 0.7, -3.0, -0.7 })
+    for _, side in ipairs({ 1, -1 }) do k:gun({ 2.7, 0.3, side * 2.0 }, { 2.7, 0, side * 0.5 }) end
+end
+
+-------------------------------------------------------------------------------
+
+---@class (exact) StationFamily
+---@field build fun(kit: StationKit, seed: number)
+---@field look string
+---@field scale number what brings it to the size of the others
+---@field kit StationKitOptions|nil
+
+---@type table<string, StationFamily>
+local FAMILIES = {
+    skyline  = { build = buildSkyline, look = "skyline", scale = 0.88 },
+    vigil    = { build = buildVigil, look = "vigil", scale = 0.92,
+                 kit = { window = { 0.022, 0.085 }, pitch = { 0.10, 0.24 }, accent = 0.10, cool = 0.04 } },
+    lantern  = { build = buildLantern, look = "lantern", scale = 1.0, kit = { accent = 0.16, cool = 0.22 } },
+    refinery = { build = buildRefinery, look = "refinery", scale = 0.88, kit = { cool = 0.22 } },
+    shipyard = { build = buildShipyard, look = "shipyard", scale = 0.92, kit = { cool = 0.22 } },
+    outpost  = { build = buildOutpost, look = "outpost", scale = 1.1 },
+    hideout  = { build = buildOutpost, look = "hideout", scale = 1.1 },
 }
 
---- Generate a space station model (`{ mesh, meshes, archetype, parts }`).
---- Pirate hideouts (`hideout`) and belt mining outposts (`miningOutpost`) use
---- GPU SDF carved-cave asteroid bases (`AsteroidBaseModels`), falling back to
---- the procedural metal builder if invoked headless without a GPU renderer.
+--- What each kind of station looks like where nothing else is asked for
+local FAMILY_OF = {
+    tradeHub = "skyline", refinery = "refinery", shipyard = "shipyard",
+    outpost = "outpost", miningOutpost = "outpost", hideout = "hideout",
+}
+
+--- The family a trade hub belongs to.
+---@param refinesRemnant boolean whether it has a remnant line (RemnantOps.supplies)
+---@param gates integer how many gates the system has
+---@return string
+function StationModels.hubFamily(refinesRemnant, gates)
+    if refinesRemnant then return "lantern" end
+    return gates >= VIGIL_GATES and "vigil" or "skyline"
+end
+
+---@class (exact) StationModel
+---@field mesh Mesh what ships and shots run into, never drawn
+---@field meshes MeshWithMaterial[]
+---@field parts StationModelPart[]
+---@field archetype string
+---@field hardpoints StationTurretHardpoint[]
+
+--- Generate a station. Pirate hideouts (`hideout`) and belt mining outposts
+--- (`miningOutpost`) are built into carved asteroids (AsteroidBaseModels);
+--- without a GPU to carve one, they stand on their own.
 ---@param seed GameSeed
----@param config { archetype?: string, material?: MaterialInstance, paintColor?: number[] }|nil { archetype?, material?, paintColor? }
----@return { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string }
+---@param config { archetype?: string, family?: string, material?: MaterialInstance, paintColor?: number[]|Color }|nil
+---@return StationModel
 function StationModels.generate(seed, config)
     config = config or {}
     local rng = RNG.Create(seed or 1)
     local archetype = config.archetype
-    if not archetype or not BUILDERS[archetype] then
-        -- Deterministically pick among the non-hideout station architectures
+    if not archetype or not FAMILY_OF[archetype] then
         local pool = { "tradeHub", "refinery", "shipyard", "outpost", "miningOutpost" }
         archetype = pool[rng:getInt(1, #pool)]
     end
@@ -534,64 +667,14 @@ function StationModels.generate(seed, config)
     if archetype == "hideout" or archetype == "miningOutpost" then
         local AsteroidBaseModels = require("Shared.Gen.Models.AsteroidBaseModels")
         local ok, result = pcall(AsteroidBaseModels.generate, seed, archetype, config)
-        if ok and result then
-            return result
-        end
+        if ok and result then return result end
     end
 
-    local hull = MeshBuilder.new()
-    local trim = MeshBuilder.new()
-    local glow = MeshBuilder.new()
-    local beacon = MeshBuilder.newBeacon()
-    ---@type { hull?: MeshBuilder, trim?: MeshBuilder, glow?: MeshBuilder, beacon?: MeshBuilder, pivot: number[], axis: string, sign: number, phase: number, rate: number }[]
-    local rawParts = {}
-    BUILDERS[archetype](hull, glow, beacon, trim, rng, rawParts)
-
-    local pal = PALETTES[archetype] or PALETTES.tradeHub
-    local hullMesh = hull:getMesh()
-    local hullMat = config.material or MeshBuilder.metalMaterial(
-        config.paintColor or pal.paint, { 0.22, 3.2, 0.4, 0.0 }, pal.hullTex)
-    local trimMat = MeshBuilder.trimMaterial(pal.trimTex)
-    local glowMat = MeshBuilder.emissiveMaterial(pal.glow[1], pal.glow[2], pal.glow[3])
-    local beaconMat = MeshBuilder.beaconMaterial(pal.beacon[1], pal.beacon[2], pal.beacon[3])
-
-    local meshes = MeshBuilder.assemble({
-        { mesh = hullMesh, material = hullMat },
-        { mesh = trim,     material = trimMat },
-        { mesh = glow,     material = glowMat },
-        { mesh = beacon,   material = beaconMat },
-    })
-
-    ---@type { meshes: MeshWithMaterial[], pivot: number[], axis: string, sign: number, phase: number, rate: number }[]
-    local parts = {}
-    for _, rp in ipairs(rawParts) do
-        ---@type { mesh: Mesh|MeshBuilder, material: MaterialInstance }[]
-        local partEntries = {}
-        if rp.hull then partEntries[#partEntries + 1] = { mesh = rp.hull, material = hullMat } end
-        if rp.trim then partEntries[#partEntries + 1] = { mesh = rp.trim, material = trimMat } end
-        if rp.glow then partEntries[#partEntries + 1] = { mesh = rp.glow, material = glowMat } end
-        if rp.beacon then partEntries[#partEntries + 1] = { mesh = rp.beacon, material = beaconMat } end
-        local pMeshes = MeshBuilder.assemble(partEntries)
-        if #pMeshes > 0 then
-            parts[#parts + 1] = {
-                meshes = pMeshes,
-                pivot = rp.pivot,
-                axis = rp.axis,
-                sign = rp.sign,
-                phase = rp.phase,
-                rate = rp.rate,
-            }
-        end
-    end
-
-    return {
-        mesh = hullMesh,
-        meshes = meshes,
-        parts = parts,
-        archetype = archetype,
-    }
+    local family = FAMILIES[config.family or ""] or FAMILIES[FAMILY_OF[archetype]]
+    local kit = StationKit.new(family.kit)
+    family.build(kit, floor(rng:getUniform() * 1000))
+    local meshes, parts, core, hardpoints = kit:finish(LOOKS[family.look], family.scale, config.material)
+    return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints }
 end
-
-StationModels.ARCHETYPES = ARCHETYPES
 
 return StationModels
