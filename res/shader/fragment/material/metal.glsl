@@ -374,12 +374,41 @@ void shipMetal(vec3 vn, vec3 w, vec3 uvw, vec3 texel, float specSample) {
   setMaterial(materialId);
 }
 
+// What isn't a ship (finish 9, ShipModels): no plates, seams or wear. A soft
+// mottled skin in the paint's colour, turning through other colours as much as
+// the paint's weight says. One painted black takes no light at all.
+void creatureSkin(vec3 vn) {
+  float px = max(length(dFdx(vertPos.xyz)), length(dFdy(vertPos.xyz)));
+  float broad = shipNoise(vertPos.xyz * 1.1 + 3.7);
+  float fine = bandNoise(vertPos.xyz, vec3(1.0, 1.0, 0.45), 7.0, px);
+  vec3 paint = linear(clamp(paintColor.xyz, vec3(0.0), vec3(1.0)));
+  float turn = broad * 1.6 + 0.35 * dot(vn, vec3(0.5, 0.7, 0.5)) + 0.25 * fine;
+  vec3 sheen = 0.62 + 0.38 * cos(6.2832 * (turn + vec3(0.0, 0.24, 0.52)));
+  vec3 albedo = paint * mix(vec3(1.0), 1.7 * sheen, clamp(paintColor.w, 0.0, 1.0));
+  albedo *= 0.62 + 0.45 * broad + 0.25 * fine;
+  bool dark = dot(paint, vec3(1.0)) < 0.001;
+  vec3 worldN = normalize((mWorldIT * vec4(vn, 0.0)).xyz);
+  float materialId = dark ? Material_NoShade : Material_Ship;
+  applyCloak(albedo, worldN, materialId);
+  setAlbedo(albedo);
+  setAlpha(dark ? 1.0 : uv.x);
+  setDepth();
+  setNormal(worldN);
+  setRoughness(0.62 + 0.25 * fine);
+  setMaterial(materialId);
+}
+
 #define ENABLE_BUMPMAP 1
 
 void main() {
   fadeOut();
   vec3 vn = normalize(vertNormal);
   vec3 N = normalize(normal);
+  if (shipReflectance > 0.0 && paintAttrib.z > 8.5) {
+    creatureSkin(vn);
+    FRAGMENT_CORRECT_DEPTH;
+    return;
+  }
 
   // Scale triplanar UVs smoothly across Meridian's entity scales (~0.0005 turrets
   // up to ~0.5 stations) so armor panels tile crisply on every model size.

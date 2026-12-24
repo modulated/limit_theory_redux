@@ -899,6 +899,37 @@ HANDLERS.conjoinedFate = function(ship, fitting, game)
     return true
 end
 
+--- Leviathan Harpoon: holds the locked ship in place, out of warp. A Drifter
+--- it takes several to hold, so the player's own warships fire with it.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.harpoon = function(ship, fitting, game)
+    local record = game.target and game.npcs and game.npcs:recordOf(game.target)
+    if not record or not game.npcs:isAlive(record) then return false, "lock a ship first" end
+    local here = game:shipPosition()
+    if not here or game.npcs:distance(record, here) > Config.game.encounters.drifter.throw then
+        return false, "the target is beyond 80 km"
+    end
+    local lasts = fitting.ability.duration or 30
+    local Drifter = require("Modules.NPC.Encounters.Drifter")
+    ---@type string
+    local text
+    if Drifter.beast and Drifter.beast.record == record then
+        text = Drifter.harpoon(game, lasts)
+    else
+        local flight = record.entity:get(ConstructComponents.ShipFlightControl)
+        if not flight then return false, "target has no flight drive" end
+        flight.gravTetherScale = math.max(0.25, 1 - (fitting.ability.magnitude or 0.5))
+        flight.gravTetherUntil = Engine:getTime() + lasts
+        record._interdictedUntil = Engine:getTime() + lasts
+        text = string.format("Harpoon in %s: slowed, and can't warp, for %gs", record.label, lasts)
+    end
+    emitAbilityFeedback(ship, game, text, { 0.66, 0.86, 1.0 })
+    return true
+end
+
 --- Censer Array: burns one Censer Resin to blur the ship's signature.
 ---@param ship Entity
 ---@param fitting FittingDefinition
@@ -1108,6 +1139,7 @@ local ABILITY_CUES = {
     mend            = "ability_repair_drone",
     silence         = "ability_interdict_pulse",
     conjoinedFate   = "ability_grav_tether",
+    harpoon         = "ability_grav_tether",
     censer          = "ability_chaff",
     vesperBell      = "ability_survey_scan",
     cuttingStill    = "ability_onboard_refine",

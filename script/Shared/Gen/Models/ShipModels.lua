@@ -60,6 +60,9 @@ local PALETTES = {
     nidhogg         = { paint = { 0.34, 0.30, 0.24, 0.66 }, glow = { 0.85, 0.45, 1.00 }, trim = { 0.80, 0.50, 0.95 }, hullTex = "02_tan",   trimTex = "03" },
     motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
     gaunt           = { paint = { 0.10, 0.10, 0.12, 0.72 }, glow = { 0.80, 0.94, 1.00 }, trim = { 0.30, 0.31, 0.34 }, hullTex = "01",       trimTex = "01" },
+    drifter         = { paint = { 0.52, 0.62, 0.80, 0.75 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.52, 0.58, 0.80 }, hullTex = "02_gray",  trimTex = "02_gray" },
+    unmaker         = { paint = { 0.00, 0.00, 0.00, 0.00 }, glow = { 0.40, 0.44, 0.55 }, trim = { 0.00, 0.00, 0.00 }, hullTex = "02_gray",  trimTex = "02_gray" },
+    attendant       = { paint = { 0.70, 0.68, 0.74, 0.12 }, glow = { 1.00, 0.96, 0.88 }, trim = { 0.46, 0.44, 0.54 }, hullTex = "02_gray",  trimTex = "02_gray" },
     -- (the Iron Watch: rust, and one lamp still lit)
     ironGun         = { paint = { 0.30, 0.20, 0.15, 0.78 }, glow = { 1.00, 0.52, 0.18 }, trim = { 0.42, 0.34, 0.28 }, hullTex = "01",       trimTex = "01" },
     ironGuard       = { paint = { 0.30, 0.20, 0.15, 0.78 }, glow = { 1.00, 0.52, 0.18 }, trim = { 0.42, 0.34, 0.28 }, hullTex = "01",       trimTex = "01" },
@@ -1816,6 +1819,111 @@ local function gaunt(f)
     end
 end
 
+--- A round body: rings along the keel, each `{ z, half width, half height, y }`
+--- in shares of the frame, with nothing between them but smooth skin.
+---@param f ShipModelFrame
+---@param rings number[][]
+local function body(f, rings)
+    for i = 1, #rings - 1 do
+        local a, b = rings[i], rings[i + 1]
+        f.hull:addPrism(f:point(0, (a[4] + b[4]) / 2, (a[1] + b[1]) / 2), (b[1] - a[1]) * f.l, {
+            axis = "z", rxA = a[2] * f.b, ryA = a[3] * f.h, rxB = b[2] * f.b, ryB = b[3] * f.h, sides = 32,
+            ao = 0.95, capA = i == 1, capB = i == #rings - 1 })
+    end
+end
+
+--- A Drifter: one soft mass, lights moving under its skin, and what trails
+--- behind it.
+---@param f ShipModelFrame
+local function drifter(f)
+    -- Lamps under the skin, in long slow swirls from its nose to its tail
+    ---@param z number
+    ---@return number, number
+    local function girth(z)
+        local t = math.max(0, math.min(1, (z + 1) / 1.8))
+        local swell = math.sin(math.pi * t ^ 0.72) ^ 0.75
+        return 0.84 * swell, 0.92 * swell
+    end
+    local rings = {} ---@type number[][]
+    for i = 0, 26 do
+        local z = -0.998 + 1.79 * i / 26
+        local gx, gy = girth(z)
+        rings[#rings + 1] = { z, math.max(0.01, gx), math.max(0.01, gy), 0.05 }
+    end
+    body(f, rings)
+    for arm = 0, 10 do
+        for i = 0, 27 do
+            local z = -0.90 + 1.55 * (i + (arm % 2) * 0.5) / 28
+            local a = arm / 11 * 2 * math.pi + z * 1.9
+            local gx, gy = girth(z)
+            local size = 0.010 + 0.022 * ((i * 0.618 + arm * 0.37) % 1) ^ 2
+            f.glow:addPrism(f:point(math.cos(a) * gx, 0.05 + math.sin(a) * gy, z), f.b * size * 3.2, {
+                axis = "z", radiusA = f.b * size, radiusB = f.b * size * 0.3, sides = 6 })
+        end
+    end
+    -- Tendrils, each bending its own way
+    for i = 0, 8 do
+        local a = i / 9 * 2 * math.pi + 0.3
+        local root = f:point(math.cos(a) * 0.22, math.sin(a) * 0.24, 0.52)
+        local knee = f:point(math.cos(a + 0.4) * 0.40, math.sin(a + 0.4) * 0.44, 0.92 + 0.10 * (i % 3))
+        local tip = f:point(math.cos(a + 1.1) * 0.30, math.sin(a + 1.1) * 0.34, 1.35 + 0.22 * (i % 4))
+        f.hull:addStrut(root, knee, f.b * 0.050, { sides = 7 })
+        f.trim:addStrut(knee, tip, f.b * 0.026, { sides = 6 })
+        f.glow:addPrism(tip, f.b * 0.10, { axis = "z", radiusA = f.b * 0.030, radiusB = f.b * 0.006, sides = 6 })
+    end
+end
+
+--- The Unmaker: a hole with no edge to it. Nothing on it shines but a few
+--- stars that are nearly gone.
+---@param f ShipModelFrame
+local function unmaker(f)
+    local rows = {} ---@type number[][]
+    for i = 0, 20 do
+        local z = -math.cos(math.pi * i / 20)
+        local r = math.max(0.01, math.sqrt(math.max(0, 1 - z * z)))
+        rows[#rows + 1] = { z, r, r, 0 }
+    end
+    body(f, rows)
+    -- Ragged: thin pieces of the same dark, standing out all round
+    local golden = math.pi * (3 - math.sqrt(5))
+    for i = 0, 89 do
+        local y = 1 - 2 * (i + 0.5) / 90
+        local ring, a = math.sqrt(1 - y * y), i * golden + f.variant * 6.28
+        local out = 1.05 + 0.55 * ((i * 0.61803) % 1) ^ 2
+        local from = { math.cos(a) * ring * f.b * 0.85, y * f.h * 0.85, math.sin(a) * ring * f.l * 0.85 }
+        local to = { math.cos(a + 0.18) * ring * f.b * out, y * f.h * out, math.sin(a + 0.18) * ring * f.l * out }
+        f.hull:addStrut(from, to, f.b * (0.035 + 0.05 * ((i * 0.7548) % 1)), { sides = 5 })
+        if i % 9 == 0 then f.glow:addPrism(to, f.b * 0.016, { radiusA = f.b * 0.006, radiusB = f.b * 0.001, sides = 5 }) end
+    end
+end
+
+--- The Attendant: a robe, narrow shoulders, no face, and hands that hold
+--- something shut. It stands along the ship's up.
+---@param f ShipModelFrame
+local function attendant(f)
+    -- (bottom to top: height, and how wide)
+    local robe = { { -1.00, 0.62 }, { -0.80, 0.50 }, { -0.40, 0.36 }, { 0.05, 0.27 }, { 0.40, 0.25 }, { 0.60, 0.34 }, { 0.68, 0.16 },
+        { 0.74, 0.10 } }
+    for i = 1, #robe - 1 do
+        local a, b = robe[i], robe[i + 1]
+        f.hull:addPrism(f:point(0, (a[1] + b[1]) / 2, 0), (b[1] - a[1]) * f.h, { axis = "y",
+            radiusA = a[2] * f.b, radiusB = b[2] * f.b, sides = 32 })
+    end
+    for i = 0, 11 do -- folds
+        local a = i / 12 * 2 * math.pi
+        f.trim:addStrut({ math.cos(a) * 0.66 * f.b, -1.02 * f.h, math.sin(a) * 0.66 * f.b },
+            { math.cos(a) * 0.26 * f.b, 0.38 * f.h, math.sin(a) * 0.26 * f.b }, f.b * 0.030, { sides = 5 })
+    end
+    f.hull:addPrism(f:point(0, 0.84, 0), f.h * 0.22, { axis = "y", radiusA = f.b * 0.13, radiusB = f.b * 0.08, sides = 14 })
+    -- A ring behind the head, broken at the top
+    f.glow:addTorus({ 0, 0.84 * f.h, 0.14 * f.b }, f.b * 0.34, f.b * 0.012, { axis = "z", ringSegs = 48, tubeSegs = 4,
+        arcStart = math.pi * 0.58, arcEnd = math.pi * 2.42 })
+    -- Arms, too long, and what is between the hands
+    f.hull:addStrut({ 0.32 * f.b, 0.58 * f.h, 0 }, { 0.62 * f.b, 0.14 * f.h, -0.30 * f.b }, f.b * 0.060, { mirror = true, sides = 8 })
+    f.hull:addStrut({ 0.62 * f.b, 0.14 * f.h, -0.30 * f.b }, { 0.12 * f.b, 0.02 * f.h, -0.86 * f.b }, f.b * 0.044, { mirror = true, sides = 8 })
+    f.glow:addPrism({ 0, 0.02 * f.h, -0.86 * f.b }, f.h * 0.34, { axis = "y", radiusA = f.b * 0.010, radiusB = f.b * 0.030, sides = 6 })
+end
+
 -- Tiamat: seven cradles along the back, and at the bow the arch that opens
 -- the way for the fleet behind it.
 ---@param f ShipModelFrame
@@ -2025,7 +2133,7 @@ local function sunHarvester(f)
 end
 
 local builders = {
-    motes = motes, gaunt = gaunt,
+    motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
     compact = naval, medium = naval, large = naval, capital = naval, ironGuard = naval,
@@ -2130,6 +2238,8 @@ local finishes = {
     gorgon = 2, chimera = 3, selkie = 7, banshee = 5, gargoyle = 2,
     roc = 6, cyclops = 8, nidhogg = 3,
     tiamat = 6, cetus = 2, ouroboros = 5, apophis = 5,
+    -- (9: a skin, not plates)
+    drifter = 9, unmaker = 9, attendant = 9,
 }
 
 ---@param archetype string
@@ -2152,7 +2262,8 @@ function ShipModels.materialsFor(archetype, faction, customMaterial, wearSeed, d
         or MeshBuilder.metalMaterial(pal.paint, pattern, hullTex, 1.0)
     local materials = require("Shared.Registries.Materials")
     local glowMat = MeshBuilder.emissiveMaterial(pal.glow[1], pal.glow[2], pal.glow[3], GLOW_INTENSITY, materials.DriveGlow)
-    local trimMat = MeshBuilder.shipTrim(trimTex, materials.DriveMetal, dims)
+    local trimMat = finish == 9 and MeshBuilder.metalMaterial({ pal.trim[1], pal.trim[2], pal.trim[3], pal.paint[4] }, pattern,
+        trimTex, 1.0) or MeshBuilder.shipTrim(trimTex, materials.DriveMetal, dims)
     return hullMat, glowMat, pal, trimMat
 end
 
@@ -2264,6 +2375,9 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 9.0, beam = 7.2, height = 2.20 }
     end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
+    if archetype == "drifter" then return { length = 8.0, beam = 5.4, height = 4.6 } end
+    if archetype == "unmaker" then return { length = 6.0, beam = 6.0, height = 6.0 } end
+    if archetype == "attendant" then return { length = 3.0, beam = 3.0, height = 12.0 } end
     if archetype == "gaunt" then return { length = 8.0, beam = 5.0, height = 3.8 } end
     return { length = 5.0, beam = 2.2, height = 1.3 }
 end

@@ -24,6 +24,8 @@
 #   price           the base price the markets start from and drift around
 #                   (credits). Leave it out for an item nobody trades.
 #   description     optional flavor or usage text shown on the item's tooltip.
+#   prize           true for a thing that is only ever won: no station keeps,
+#                   imports or asks for it.
 #
 # Balancing: `luajit tools/economy-sim.lua --recipes` lists every recipe's
 # margin at these prices; `luajit tools/data-check.lua` checks the files
@@ -3335,4 +3337,33 @@ volume = 1
 price = 7500
 description = "What a Veilbreaker learned about rifts, written by hand, because machines kept changing it. A station's lab can decode it. The last page is always the same drawing."
 
-# The next free item id: 381
+[[item]]
+id = 381
+name = "Leviathan Harpoon"
+group = "Module"
+mass = 140
+volume = 175.0
+price = 15500
+description = "A barbed head, a long line, and a winch that was built for something bigger than ships."
+
+[[item]]
+id = 382
+name = "Attendant's Shard"
+group = "Components"
+mass = 4
+volume = 1.0
+price = 250000
+prize = true
+description = "The only one there is. No two people agree on its colour, and nobody who has looked for long wants to discuss it."
+
+[[item]]
+id = 383
+name = "Kept Distance"
+group = "Module"
+mass = 9000
+volume = 11250.0
+price = 340000
+prize = true
+description = "A capital core grown round the Attendant's Shard. Whatever you aim at stays exactly as far away as you would like."
+
+# The next free item id: 384

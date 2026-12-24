@@ -10,6 +10,7 @@
 ---@field units integer
 
 ---@class (exact) ItemDefinitionConstructor
+---@field prize? boolean won only: no station keeps, imports or asks for it
 ---@field id integer
 ---@field name string
 ---@field mass number
@@ -50,6 +51,7 @@ function ItemDefinition.new(args)
     self.volume = args.volume ~= nil and args.volume or args.mass
     self.startEquilibriumPrice = args.startEquilibriumPrice or nil
     self.description = args.description or nil
+    self.prize = args.prize
     return self
 end
 

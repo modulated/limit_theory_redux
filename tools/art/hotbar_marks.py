@@ -212,6 +212,8 @@ MARKS = {
     'ability_silence': [*(poly(x, 24 - h, x + 5.5, 24 - h, x + 5.5, 24 + h, x, 24 + h) for x, h in ((2, 13), (10.5, 21), (19, 12), (27.5, 5))), poly(36, 21.5, 47, 21.5, 47, 26.5, 36, 26.5)],
     # two rings, linked
     'ability_conjoinedFate': [ring(16, 24, 15, 6), cut(arc(32, 24, 17.5, 11, 180, 180)), ring(32, 24, 15, 6), cut(arc(16, 24, 17.5, 2.5, 20, 60)), cut(arc(16, 24, 9, 2.5, 20, 60)), arc(16, 24, 15, 6, 20, 60)],
+    # a barbed head on its line
+    'ability_harpoon': [poly(24, 0, 38, 25, 28, 21, 28, 34, 20, 34, 20, 21, 10, 25), ring(24, 39, 9, 4.5)],
     # a hanging bowl
     'ability_censer': [path('M22.500 2h3L40 22h-4.500L24 7 12.500 22H8z'), path('M24 13c5 0 9 4 10.500 9h-21C15 17 19 13 24 13z'),
                        path('M7 31h34c0 7-5 11-10 12.500L34 47H14l3-3.500C12 42 7 38 7 31z'), path('M9 24h30v5H9z')],

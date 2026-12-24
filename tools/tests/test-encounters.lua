@@ -1,6 +1,8 @@
 --[[----------------------------------------------------------------------------
   test-encounters: the rarest things out there (Modules.NPC.Encounters): the
-  Iron Watch, which warns once, and the Drowned Fleet, which mends by its rift.
+  Iron Watch, which warns once, the Drowned Fleet, which mends by its rift, and
+  the Drifter, which nothing hurts until three ships hold it, the Unmaker, which
+  empties the ships near it, and the Attendant, which closes the largest rifts.
 ----------------------------------------------------------------------------]]
 
 ---@type string
@@ -35,12 +37,22 @@ require("Shared.Definitions.FittingDefs")
 local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local DrownedFleet = require("Modules.NPC.Encounters.DrownedFleet")
+local Attendant = require("Modules.NPC.Encounters.Attendant")
+local Drifter = require("Modules.NPC.Encounters.Drifter")
+local Unmaker = require("Modules.NPC.Encounters.Unmaker")
 local Encounters = require("Modules.NPC.Encounters")
+local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
+local Items = require("Shared.Registries.Items")
+local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
 local IronWatch = require("Modules.NPC.Encounters.IronWatch")
 local PhysicsComponents = env.PhysicsComponents
 local NpcComponents = require("Modules.NPC.Components")
 local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
+
+---@class (exact) StationLike
+---@field isTradeHub boolean
+---@field get fun(self: StationLike, kind: StockComponent|ProductionComponent): StockComponent|nil
 
 local passed, failed = 0, 0
 ---@param cond boolean
@@ -130,6 +142,21 @@ local npcs = {
         return body:getRigidBody():getPos()
     end,
     remove = function(_, record) record.removed = true end,
+    isAlive = function(_, record) return not record.removed and not record.dead end,
+    ---@param _ table<string, string>
+    ---@param entity Entity
+    ---@return NpcRecord|nil
+    recordOf = function(_, entity)
+        for _, record in ipairs(ships) do
+            if record.entity == entity then return record end
+        end
+        return nil
+    end,
+    ---@param _ table<string, string>
+    ---@param record NpcRecord
+    ---@param from NpcPoint
+    ---@return number
+    distance = function(_, record, from) return Common.distance(record.body:getPos(), from) end,
     rng = RNG.Create(9),
     game = mock,
 }
@@ -197,7 +224,7 @@ home.hostility = 3
 local dockShip = env.makeMockShip({ name = "Station", pos = { x = 0, y = 0, z = 0 } })
 rawset(game.npcs, "places", { docks = { { entity = dockShip } } })
 rawset(mock, "currentSystemId", home.id)
-Encounters.timers.drownedFleet = 1e9
+Encounters.timers.drownedFleet, Encounters.timers.drifter, Encounters.timers.unmaker = 1e9, 1e9, 1e9
 place(ship, 1e5)
 run(1)
 local post = assert(IronWatch.post, "the post stands")
@@ -291,6 +318,182 @@ rawset(mock, "currentSystemId", 1)
 Encounters.timers.drownedFleet = 1e9
 run(1)
 check(DrownedFleet.fleet == nil, "it isn't followed to the next system")
+
+print("3. The Drifter")
+for i = #ships, 1, -1 do ships[i] = nil end
+local gc = cfg.drifter
+hostility = gc.from
+Encounters.timers.drifter = 1
+place(ship, 0)
+run(1)
+local beast = assert(Drifter.beast, "it comes")
+check(heard("DRIFTER") == 1 and beast.record.faction == Factions.Shape, "it hasn't noticed anyone, and nobody fires on it")
+---@param x number from the Drifter
+local function besideIt(x)
+    local at = beast.record.body:getPos()
+    local body = assert(ship:get(PhysicsComponents.RigidBody))
+    body:getRigidBody():setPos(Position(at.x + x, at.y, at.z))
+end
+local beastFlight = assert(beast.record.entity:get(ConstructComponents.ShipFlightControl))
+check(beastFlight.damageBarrierMult == 0, "no shot does anything to it")
+local shield = assert(ship:get(ConstructComponents.Defense))
+shield:setCurrentShield(shield:getMaxShield())
+besideIt(gc.reach + 1)
+run(3)
+check(shield:getCurrentShield() == shield:getMaxShield(), "shields are safe further off")
+besideIt(gc.reach - 1)
+run(20)
+check(shield:getCurrentShield() == 0 and heard("Nothing hurts it until 3 ships") == 1, "and fail near it")
+
+---@type AbilityFittingLike
+local harpoon = { displayName = "Leviathan Harpoon", ability = { key = "harpoon", cooldown = 0, duration = 30, magnitude = 0.6 } }
+---@return boolean, string|nil
+local function throw() return AbilitySystem:trigger(ship, "harpoon", game, harpoon) end
+rawset(mock, "target", nil)
+check(not throw(), "a harpoon needs a locked ship")
+rawset(mock, "target", beast.record.entity)
+check(not throw(), "and has to be within reach of it")
+besideIt(gc.throw - 1)
+---@type NpcRecord[]
+local escorts = {}
+for i = 1, 2 do
+    local at = beast.record.body:getPos()
+    local escort = spawn(nil, "hiredMercenary", { x = at.x, y = at.y + i, z = at.z }, 1, nil)
+    rawset(escort, "unit", { kind = "mercenary" })
+    escorts[i] = escort
+end
+local item = assert(Items:getByName("Leviathan Harpoon"))
+PlayerCargo:reset()
+check(throw() and Drifter.holders(game) == 1, "the ship's own alone doesn't hold it")
+run(1)
+check(not beast.held, "so nothing can hurt it yet")
+AbilitySystem:clearShip(ship)
+PlayerCargo:get():add(item.id, 2)
+check(throw() and Drifter.holders(game) == 3, "with spare harpoons in the hold, the warships fire too")
+local hull = assert(ship:get(CoreComponents.Health))
+hull:setCurrentHealth(hull:getMaxHealth())
+run(2)
+check(beast.held and beastFlight.damageBarrierMult == nil and beast.record.faction == Factions.Rift and heard("is held") == 1,
+    "three hold it, and it can be hurt")
+check(hull:getCurrentHealth() < hull:getMaxHealth(), "it drags at the ships that hold it")
+check(PlayerCargo:count(item.id) == 2, "the harpoons come back")
+escorts[1].body:setPos(Position(1e4, 0, 0))
+run(1)
+check(not beast.held and beastFlight.damageBarrierMult == 0, "one line parts, and it is free")
+beast.record.dead = true
+run(1)
+check(Drifter.beast == nil and heard("comes apart") == 1, "beaten, it is over")
+local prey = spawn(nil, "pirate", { x = 0, y = 0, z = 0 }, 1, nil)
+place(ship, 2)
+rawset(mock, "target", prey.entity)
+prey.entity:add(ConstructComponents.ShipFlightControl())
+AbilitySystem:clearShip(ship)
+local preyFlight = assert(prey.entity:get(ConstructComponents.ShipFlightControl))
+check(throw() and (preyFlight.gravTetherScale or 1) < 0.5 and (prey._interdictedUntil or 0) > 0, "on any other ship it slows it, and holds it out of warp")
+
+print("4. The Unmaker")
+for i = #ships, 1, -1 do ships[i] = nil end
+local uc = cfg.unmaker
+hostility = uc.from
+Encounters.timers.drifter = 1e9
+Encounters.timers.unmaker = 1
+place(ship, 0)
+run(1)
+local hole = assert(Unmaker.place, "it comes")
+check(heard("stars are missing") == 1, "the stars go missing")
+---@param record NpcRecord
+---@param x number
+local function beside(record, x)
+    local at = record.body:getPos()
+    assert(ship:get(PhysicsComponents.RigidBody)):getRigidBody():setPos(Position(at.x + x, at.y, at.z))
+end
+hull:setCurrentHealth(hull:getMaxHealth())
+shield:setCurrentShield(shield:getMaxShield())
+beside(hole.record, uc.reach - 1)
+run(5)
+local first = shield:getMaxShield() - shield:getCurrentShield()
+check(first > 0 and first < shield:getMaxShield() * 0.1, "it takes little at first")
+run(35)
+check(shield:getCurrentShield() == 0 and hull:getCurrentHealth() < hull:getMaxHealth(), "then the shield, then the hull")
+check(heard("Pull back 150 km") == 1, "with one warning")
+beside(hole.record, uc.reach + 1)
+local kept = hull:getCurrentHealth()
+run(uc.clears + 1)
+check(hull:getCurrentHealth() == kept and next(hole.grip) == nil and heard("has let go") == 1, "a ship that pulls back recovers")
+hole.record.dead = true
+run(1)
+Encounters.timers.unmaker = 1
+run(3)
+check(Unmaker.place == nil and Encounters.done.unmaker == true, "beaten, it is over for good")
+
+print("5. The Attendant")
+for i = #ships, 1, -1 do ships[i] = nil end
+local ac = cfg.attendant
+hostility = ac.from
+ResourceZones.currentSystemId = game.currentSystemId
+---@param kind string
+---@return ResourceZone
+local function tear(kind)
+    ResourceZones:tear(game, Position(5000, 0, 0), 1e6)
+    local zone = assert(ResourceZones.zones[#ResourceZones.zones])
+    zone.typeName = kind
+    return zone
+end
+ResourceZones:clear()
+local small = tear("Thin Place")
+place(ship, 5000 + 3)
+Encounters.timers.attendant = 1
+run(3)
+check(Attendant.figure == nil, "it doesn't come to a small rift")
+small.remaining = 0
+local deep = tear(ac.rift)
+run(2)
+local figure = assert(Attendant.figure, "it comes to the largest")
+---@return number
+local function apart()
+    return Common.distance(figure.record.body:getPos(), assert(game:shipPosition()))
+end
+check(math.abs(apart() - ac.stands) < 0.01, "it stands a way off")
+hull:setCurrentHealth(hull:getMaxHealth())
+place(ship, 5000 + 9)
+run(1)
+check(math.abs(apart() - ac.stands) < 0.01, "and that never changes")
+setHull(figure.record, 0.85)
+run(1)
+check(math.abs(figure.closesAt - time - ac.closes) < 2 and heard("begins again") == 1, "hurt, it has to begin again")
+local far = spawn(nil, "hiredMercenary", { x = 5000 + ac.reach + 5, y = 0, z = 0 }, 1, nil)
+local close = spawn(nil, "hiredMercenary", { x = 5000 + 20, y = 0, z = 0 }, 1, nil)
+run(ac.closes - 5)
+check(Attendant.figure ~= nil and hull:getCurrentHealth() > 0 and heard("closes in") == 3, "it counts, and says so")
+run(8)
+check(Attendant.figure == nil and hull:getCurrentHealth() == 0, "the rift closes, and the ship is gone")
+check(Common.hullLeft(close.entity) == 0 and Common.hullLeft(far.entity) == 1, "with everyone else in its reach, and nobody beyond it")
+check(deep.remaining == 0 and not Encounters.done.attendant, "the rift is spent, and it may come again")
+hull:setCurrentHealth(hull:getMaxHealth())
+local again = tear(ac.rift)
+Encounters.timers.attendant = 1
+run(3)
+check(Attendant.figure ~= nil, "it does")
+again.remaining = 0
+run(1)
+check(Attendant.figure == nil and hull:getCurrentHealth() == hull:getMaxHealth(), "a rift closed first leaves it nothing to do")
+tear(ac.rift)
+Encounters.timers.attendant = 1
+run(3)
+assert(Attendant.figure).record.dead = true
+run(1)
+check(Encounters.done.attendant == true, "beaten, it is over for good")
+
+print("6. The one Shard")
+local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
+local shard = assert(Items:getByName("Attendant's Shard"))
+check(shard.prize == true, "it is only ever won")
+local Economy = require("Modules.Economy.Components")
+local stock = Economy.Stock()
+---@type StationLike
+local hub = { isTradeHub = true, get = function(_, kind) return kind == Economy.Stock and stock or nil end }
+check(StationTradeSystem:trades(hub --[[@as StationEntity]], assert(Items:getByName("Energy Cell")).id)
+    and not StationTradeSystem:trades(hub --[[@as StationEntity]], shard.id), "no station stocks one, or asks for one")
 
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

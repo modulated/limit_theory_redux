@@ -153,6 +153,7 @@ function NpcWarp.step(system, record, dt)
     if not cfg then return false end
     local pilot, body = record.pilot, record.body
     local goal = pilot.goal
+    if record.noWarp then return false end
     if record.convoy then
         resetWarp(pilot, "convoy")
         return false

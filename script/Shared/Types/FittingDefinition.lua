@@ -505,6 +505,15 @@ FittingDefinition.ABILITIES = {
             return string.format("neither you nor the target can warp for %gs", a.duration or 0)
         end,
     },
+    harpoon = {
+        name = "Leviathan Harpoon",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("the target loses %d%% of its thrust and can't warp for %gs; 3 at once hold a Drifter",
+                math.floor((a.magnitude or 0) * 100 + 0.5), a.duration or 0)
+        end,
+    },
     censer = {
         name = "Censer Array",
         ---@param a { magnitude?: number, duration?: number }

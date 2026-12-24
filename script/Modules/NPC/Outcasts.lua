@@ -155,7 +155,7 @@ local function pick(game, from, reach, score)
         if s and s < least then best, least = entity, s end
     end
     for _, record in ipairs(game.npcs.records) do
-        if record.faction ~= Factions.Outcast and record.faction ~= Factions.Rift and not record.disguise
+        if not Factions.outside(record.faction) and not record.disguise
             and NpcLifecycle:isActive(record) and record.body then
             weigh(record.entity, record, record.body:getPos())
         end

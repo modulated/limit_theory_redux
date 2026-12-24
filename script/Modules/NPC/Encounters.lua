@@ -3,6 +3,10 @@
 ---
 ---   IronWatch     old guns that hold a dead system. They warn once.
 ---   DrownedFleet  a dead realm's warships, out of a rift, still in formation.
+---   Drifter       it barely notices you, and nothing hurts it until it is held.
+---   Unmaker       it empties every ship near it. Beaten once a game.
+---   Attendant     it closes the largest rifts, and whoever is by them is gone.
+---                 Beaten once a game.
 ---
 --- This holds what the game remembers of them: what is over for good
 --- (`done`), and the time left to the next of each that comes by itself
@@ -32,6 +36,9 @@ local function kinds()
     return {
         require("Modules.NPC.Encounters.IronWatch"),
         require("Modules.NPC.Encounters.DrownedFleet"),
+        require("Modules.NPC.Encounters.Drifter"),
+        require("Modules.NPC.Encounters.Unmaker"),
+        require("Modules.NPC.Encounters.Attendant"),
     }
 end
 

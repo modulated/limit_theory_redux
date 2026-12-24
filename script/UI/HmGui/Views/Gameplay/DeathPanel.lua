@@ -90,7 +90,9 @@ local function beginCard(dead, fade)
         -- Plain, as in the recorder and the nemesis line (the HUD quotes callsigns)
         subtitleParts[#subtitleParts + 1] = "by " .. (dead.killer:gsub("^'(.*)'$", "%1"))
     elseif dead.cause then
-        subtitleParts[#subtitleParts + 1] = "by " .. dead.cause:lower()
+        -- (a hazard is common words; the few with a name of their own keep it)
+        local named = dead.cause:match("^The (.+)$")
+        subtitleParts[#subtitleParts + 1] = "by " .. (named and "the " .. named or dead.cause:lower())
     end
     if dead.system then
         subtitleParts[#subtitleParts + 1] = dead.system

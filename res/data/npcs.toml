@@ -826,3 +826,51 @@ turnRate = 0.6
 detectRange = 60
 sensor = 1
 offenseTier = 5
+
+[npc.roles.drifter]
+faction = "rift"
+label = "Drifter"
+archetype = "drifter"
+scale = 0.55
+sizeClass = "capital"
+maxHealth = 42000
+maxShield = 0
+shieldRegen = 0
+armor = 10
+maxSpeed = 0.14
+accel = 0.03
+turnRate = 0.08
+detectRange = 60
+sensor = 1
+
+[npc.roles.unmaker]
+faction = "rift"
+label = "Unmaker"
+archetype = "unmaker"
+scale = 0.5
+sizeClass = "capital"
+maxHealth = 85000
+maxShield = 0
+shieldRegen = 0
+armor = 12
+maxSpeed = 0
+accel = 0
+turnRate = 0
+detectRange = 60
+sensor = 1
+
+[npc.roles.attendant]
+faction = "rift"
+label = "Attendant"
+archetype = "attendant"
+scale = 0.22
+sizeClass = "capital"
+maxHealth = 110000
+maxShield = 0
+shieldRegen = 0
+armor = 12
+maxSpeed = 0
+accel = 0
+turnRate = 0
+detectRange = 60
+sensor = 1

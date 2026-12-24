@@ -203,3 +203,18 @@ text = "Old station guns and guard ships that never got the order to stop. They 
 name = "Drowned Fleet"
 kind = "Out of the rift"
 text = "A line of Husks, lights on, flying a dead realm's colours. Its ships all fire on the weakest, and fall back to their rift to mend. Close the rift, and they can't."
+
+[[word]]
+name = "Drifter"
+kind = "Out of the rift"
+text = "A shimmering mass the size of a station, crossing a system slowly and going nowhere. It barely notices you. Shields fail near it, and nothing hurts it until three ships hold it with Leviathan Harpoons."
+
+[[word]]
+name = "Unmaker"
+kind = "Out of the rift"
+text = "A place where the stars are missing. It empties the shields and weapon power of every ship near it, faster the longer they stay, and then their hulls. A ship that pulls back recovers, so fleets attack it in waves."
+
+[[word]]
+name = "Attendant"
+kind = "Out of the rift"
+text = "A tall upright figure, at a distance that never changes. It comes to the largest rifts and closes them, and everyone inside its reach is gone. Hurt it badly enough, and it has to begin again."

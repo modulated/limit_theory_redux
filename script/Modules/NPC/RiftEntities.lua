@@ -301,7 +301,7 @@ local function findPrey(game, brood, from)
     ---@return boolean
     local function sees(size) return brood.kind ~= "gaunt" or GAUNT_SEES[tostring(size)] == true end
     for _, record in ipairs(game.npcs.records) do
-        if brood.kind ~= "follower" and sees(record.pilot.stats.sizeClass) and record.faction ~= Factions.Rift and not record.disguise and NpcLifecycle:isActive(record) and record.body then
+        if brood.kind ~= "follower" and sees(record.pilot.stats.sizeClass) and record.faction ~= Factions.Rift and record.faction ~= Factions.Shape and not record.disguise and NpcLifecycle:isActive(record) and record.body then
             weigh(record.entity, record.body:getPos(), (game.npcs:loudness(record)), 1)
         end
     end

@@ -12,7 +12,7 @@ local Fields = require("Shared.Data.Fields")
 -- never change or be reused. The registry refuses a missing or duplicate id,
 -- and so does this, with the line it is on.
 
-local FIELDS = { "id", "name", "group", "mass", "volume", "price", "description" }
+local FIELDS = { "id", "name", "group", "mass", "volume", "price", "description", "prize" }
 
 local file = Toml.load("items.toml")
 local itemEntries = file.item
@@ -56,6 +56,7 @@ for _, entry in ipairs(itemEntries) do
         volume = f:optNum("volume", 0) or mass,
         startEquilibriumPrice = f:optNum("price", 0),
         description = f:optStr("description"),
+        prize = f:optBool("prize"),
     }
 end
 

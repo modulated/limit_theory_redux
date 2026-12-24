@@ -103,11 +103,11 @@ local function tradedItems(station)
     end
     for _, def in pairs(Items.byName) do
         local price = def.startEquilibriumPrice
-        if price and price > 0 then
+        -- Prizes and faction gear are won or awarded, not traded
+        if price and price > 0 and not def.prize then
             local g = def.group
             local name = def.displayName or ""
-            -- Prizes and faction gear are won or awarded, not traded
-            local isMk2 = name:find("Mk II", 1, true) ~= nil or def.prize == true
+            local isMk2 = name:find("Mk II", 1, true) ~= nil
             if g == "Refined Materials" or g == "Gases" or g == "Raw Materials" or g == "Components" or def.id == 50 then
                 traded[def.id] = true
             elseif isHub then
