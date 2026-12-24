@@ -98,7 +98,7 @@ local COL_STATUS_W = COL_TIME_RIGHT - COL_PILOT_X -- wide span for armed/problem
 local BTN_W, BTN_H, BTN_GAP = 132, 44, 12
 local BTN_LOAD_X = PANEL_W - PAD_X - BTN_W * 2 - BTN_GAP -- 1160
 local BTN_DELETE_X = PANEL_W - PAD_X - BTN_W             -- 1304
-local FOOT_BTN_W, FOOT_BTN_H = 200, 52
+local FOOT_BTN_W, FOOT_BTN_H = 200, MenuStyle.footer.buttonHeight
 
 local HEADER_Y = 56
 local HEADER_RULE_Y = 94
@@ -297,12 +297,19 @@ panelContents[#panelContents + 1] = UIComponent.MenuButton {
     x = (PANEL_W - FOOT_BTN_W) / 2, y = PANEL_H - 92, w = FOOT_BTN_W, h = FOOT_BTN_H,
     title = "Back", callback = switchToMainScreen,
 }
+panelContents[#panelContents + 1] = UIComponent.MenuKeyHint {
+    x = PANEL_W - PAD_X - 212, y = PANEL_H - 92, w = 212, h = FOOT_BTN_H,
+    align = "right", label = "back",
+}
 
 LoadgameView:addContent(UIComponent.MenuScreen {
     contents = {
         UIComponent.MenuSidebar {
             contents = {
-                UIComponent.MenuLabel { x = 0, y = 88, w = MenuStyle.SIDEBAR_WIDTH, h = 70, size = 54, align = "center", text = "LOAD GAME", color = MenuStyle.color.text },
+                UIComponent.MenuLabel {
+                    x = 0, y = MenuStyle.sidebar.headingY, w = MenuStyle.SIDEBAR_WIDTH, h = MenuStyle.sidebar.headingHeight,
+                    size = MenuStyle.sidebar.headingSize, align = "center", text = "LOAD GAME", color = MenuStyle.color.text
+                },
                 UIComponent.MenuMainNav { selected = 3 },
                 UIComponent.MenuVersion(),
             }

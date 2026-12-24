@@ -17,6 +17,22 @@ MenuStyle.DESIGN_HEIGHT = 1125
 MenuStyle.SIDEBAR_X = 45
 MenuStyle.SIDEBAR_WIDTH = 333
 
+-- Shared sidebar chrome layout tokens (design pixels): keep heading and nav
+-- locked to the same baseline across Main, Newgame, Loadgame, Settings, and Background.
+MenuStyle.sidebar = {
+    headingY = 88,
+    headingHeight = 70,
+    headingSize = 54,
+    navY = 225,
+    navItemHeight = 56,
+    navFontSize = 30,
+}
+
+-- Shared footer chrome layout tokens (design pixels).
+MenuStyle.footer = {
+    buttonHeight = 48,
+}
+
 -- The Edge look (UI/HmGui/Styles/EdgeStyle): Roboto, neutral greys, one
 -- teal accent, hairlines rather than boxes.
 MenuStyle.font = {

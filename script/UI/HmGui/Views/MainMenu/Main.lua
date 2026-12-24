@@ -7,6 +7,7 @@ local MainView = UICore.View {
 local Cache = require("Render.Cache")
 ---@type UIRouter
 local UIRouter = require("UI.HmGui.UICore.UIRouter")
+local MenuStyle = require("UI.HmGui.Styles.MenuStyle")
 
 ---@param x1 number
 ---@param y1 number
@@ -28,6 +29,13 @@ function MainView:onInput()
     if distance(mousePos.x, mousePos.y, lastMousePos.x, lastMousePos.y) > minDistance then
         lastMoved = TimeStamp.Now()
         lastMousePos = mousePos
+    end
+
+    if Input:isPressed(Button.KeyboardUp)
+        or Input:isPressed(Button.KeyboardDown)
+        or Input:isPressed(Button.KeyboardEnter)
+        or Input:isPressed(Button.KeyboardNumpadEnter) then
+        lastMoved = TimeStamp.Now()
     end
 
     if lastMoved:getElapsed() >= timeTillBackground then
@@ -54,16 +62,17 @@ MainView:addContent(UIComponent.MenuScreen {
         UIComponent.MenuSidebar {
             contents = {
                 UIComponent.MenuRaw {
-                    x = 32, y = 84, w = 268, h = 68,
+                    x = 32, y = MenuStyle.sidebar.headingY, w = 268, h = MenuStyle.sidebar.headingHeight,
                     fn = function()
-                        -- The wordmark (Title.lua), the sidebar's width
+                        -- The wordmark (Title.lua), centred vertically in the shared sidebar heading band
                         Gui:image(Cache.Texture("ui/meridian_wordmark", true))
+                        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
                         Gui:setFixedSize(268, math.floor(268 * 674 / 4096))
                     end
                 },
                 UIComponent.MenuMainNav {},
                 UIComponent.MenuNav {
-                    y = 980, size = 26, itemHeight = 60,
+                    y = 980, size = 26, itemHeight = 60, keyboard = false,
                     items = { { title = "Screensaver", callback = switchToBackgroundView } }
                 },
                 UIComponent.MenuVersion(),

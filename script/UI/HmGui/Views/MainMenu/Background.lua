@@ -98,8 +98,9 @@ BackgroundView:addContent(UIComponent.MenuScreen {
             contents = {
                 UIComponent.MenuSidebar {
                     contents = {
+                        -- Compact size (44) keeps "SCREENSAVER" within SIDEBAR_WIDTH (333px) without clipping or wrapping.
                         UIComponent.MenuLabel {
-                            x = 0, y = 88, w = MenuStyle.SIDEBAR_WIDTH, h = 70,
+                            x = 0, y = MenuStyle.sidebar.headingY, w = MenuStyle.SIDEBAR_WIDTH, h = MenuStyle.sidebar.headingHeight,
                             size = 44, align = "center", text = "SCREENSAVER",
                             color = MenuStyle.color.text
                         },
@@ -127,9 +128,13 @@ BackgroundView:addContent(UIComponent.MenuScreen {
                             end
                         },
                         UIComponent.MenuButton {
-                            x = 24, y = 384, w = 285, h = 52, size = 23,
+                            x = 24, y = 384, w = 285, h = MenuStyle.footer.buttonHeight, size = 23,
                             title = "Back to Main Menu",
                             callback = switchToMainScreen
+                        },
+                        UIComponent.MenuKeyHint {
+                            x = 24, y = 448, w = 285, h = 28, align = "center",
+                            key = "Any key", label = "return to main menu",
                         },
                         UIComponent.MenuVersion(),
                     }

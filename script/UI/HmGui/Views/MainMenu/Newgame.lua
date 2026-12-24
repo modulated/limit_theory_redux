@@ -179,7 +179,10 @@ NewgameView:addContent(UIComponent.MenuScreen {
     contents = {
         UIComponent.MenuSidebar {
             contents = {
-                UIComponent.MenuLabel { x = 0, y = 88, w = MenuStyle.SIDEBAR_WIDTH, h = 70, size = 54, align = "center", text = "NEW GAME", color = MenuStyle.color.text },
+                UIComponent.MenuLabel {
+                    x = 0, y = MenuStyle.sidebar.headingY, w = MenuStyle.SIDEBAR_WIDTH, h = MenuStyle.sidebar.headingHeight,
+                    size = MenuStyle.sidebar.headingSize, align = "center", text = "NEW GAME", color = MenuStyle.color.text
+                },
                 UIComponent.MenuMainNav { selected = 2 },
                 UIComponent.MenuVersion(),
             }
@@ -199,7 +202,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                     end,
                 },
                 UIComponent.MenuButton {
-                    x = 665, y = 127, w = 150, h = 42, size = 26, uppercase = false, title = "New Name",
+                    x = 665, y = 127, w = 150, h = 42, size = 23, title = "New Name",
                     toolTip = "Picks another name.\nYou can also type your own.",
                     callback = rollName
                 },
@@ -230,7 +233,7 @@ NewgameView:addContent(UIComponent.MenuScreen {
                     set = function(t) seedText = t end,
                 },
                 UIComponent.MenuButton {
-                    x = 665, y = 307, w = 150, h = 42, size = 26, uppercase = false, title = "New Seed",
+                    x = 665, y = 307, w = 150, h = 42, size = 23, title = "New Seed",
                     toolTip = "Picks a new random seed.\nYou can also type a number, or any text.",
                     callback = rollSeed
                 },
@@ -241,14 +244,18 @@ NewgameView:addContent(UIComponent.MenuScreen {
                     text = function() return Meridian and Meridian.newGameProblem or "" end,
                     color = MenuStyle.color.error },
                 UIComponent.MenuButton {
-                    x = PANEL_W / 2 - BUTTON_W - BUTTON_GAP / 2, y = PANEL_H - 92, w = BUTTON_W, h = 52,
+                    x = PANEL_W / 2 - BUTTON_W - BUTTON_GAP / 2, y = PANEL_H - 92, w = BUTTON_W, h = MenuStyle.footer.buttonHeight,
                     title = "Back", callback = switchToMainScreen,
                 },
                 UIComponent.MenuButton {
-                    x = PANEL_W / 2 + BUTTON_GAP / 2, y = PANEL_H - 92, w = BUTTON_W, h = 52,
+                    x = PANEL_W / 2 + BUTTON_GAP / 2, y = PANEL_H - 92, w = BUTTON_W, h = MenuStyle.footer.buttonHeight,
                     title = "Start", style = "go",
                     toolTip = "Starts a new game with these settings.",
                     callback = startNewGame
+                },
+                UIComponent.MenuKeyHint {
+                    x = PANEL_W - 260, y = PANEL_H - 92, w = 212, h = MenuStyle.footer.buttonHeight,
+                    align = "right", label = "back",
                 },
                 UIComponent.MenuGroup {
                     visible = isCustom,
