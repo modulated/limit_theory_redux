@@ -60,15 +60,20 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) OutpostTestAnchor : OutpostAnchor
+---@field __index? OutpostTestAnchor
+local OutpostTestAnchorMT = {}
+OutpostTestAnchorMT.__index = OutpostTestAnchorMT
+
 ---@param idx integer
 ---@param sysId integer|nil
 ---@return OutpostAnchor
 local function makeAnchor(idx, sysId)
-    return ({
+    return setmetatable({
         id = string.format("o:%d:%d", sysId or 1, idx),
         kind = "orbit",
         position = { x = idx * 100, y = 0, z = 0 },
-    }) --[[@as OutpostAnchor]]
+    }, OutpostTestAnchorMT)
 end
 
 ---@return ItemDefinition

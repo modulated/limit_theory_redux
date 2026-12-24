@@ -39,7 +39,8 @@
 ---@field material MaterialInstance
 ---@field entity MockEntity
 
----@class (exact) MockSceneList
+---@class (exact) MockSceneList : SceneList
+---@field __index? MockSceneList
 ---@field transformCount integer
 ---@field itemCount integer
 ---@field transforms MockTransform[]
@@ -60,6 +61,8 @@
 ---@field addBody fun(self: MockSceneList, rb: RigidBody, scale: number, eye: Position, bound: number, id: integer): MockTransform|nil
 ---@field addTransform fun(self: MockSceneList): MockTransform
 ---@field addItem fun(self: MockSceneList, index: integer, mesh: Mesh, material: MaterialInstance, entity: MockEntity)
+local MockSceneListMT = {}
+MockSceneListMT.__index = MockSceneListMT
 
 ---@class (exact) MockRigidBody
 ---@field getPos fun(self: MockRigidBody, out: Position)
@@ -193,10 +196,12 @@ HeadlessEnv.setGlobal("Config", mockConfig)
 dofile(repoRoot .. "/script/Config/Render/RenderConfig.lua")
 
 -- Zero-allocation reusable SceneList mock.
+---@type table<SceneList, MockSceneList>
+local mockSceneLists = {}
+
 ---@return MockSceneList
 local function createSceneList()
-    ---@type MockSceneList
-    local list = {
+    local list = setmetatable({
         transformCount = 0,
         itemCount = 0,
         transforms = {},
@@ -260,7 +265,8 @@ local function createSceneList()
                 item.entity = entity
             end
         end,
-    }
+    }, MockSceneListMT)
+    mockSceneLists[list] = list
     return list
 end
 HeadlessEnv.setGlobal("SceneList", { Create = createSceneList })
@@ -328,13 +334,26 @@ local function loadRenderCoreSystem(timedPassesEnvValue)
     return require("Modules.Rendering.Systems.RenderCoreSystem")
 end
 
-local defaultMaterial = ({ blend = 1 }) --[[@as MaterialInstance]]
-local timedMaterial = ({ blend = 1, timedPass = "rings" }) --[[@as MaterialInstance]]
-local defaultMesh = ({
+---@class (exact) RenderFadeMockMaterial : MaterialInstance
+---@field __index? RenderFadeMockMaterial
+---@field blend integer
+---@field timedPass? string
+local RenderFadeMockMaterialMT = {}
+RenderFadeMockMaterialMT.__index = RenderFadeMockMaterialMT
+
+---@class (exact) RenderFadeMockMesh : Mesh
+---@field __index? RenderFadeMockMesh
+---@field name string
+local RenderFadeMockMeshMT = {}
+RenderFadeMockMeshMT.__index = RenderFadeMockMeshMT
+
+local defaultMaterial = setmetatable({ blend = 1 }, RenderFadeMockMaterialMT)
+local timedMaterial = setmetatable({ blend = 1, timedPass = "rings" }, RenderFadeMockMaterialMT)
+local defaultMesh = setmetatable({
     name = "hull",
     getCenter = function() return { length = function() return 0 end } end,
     getRadius = function() return 1 end,
-}) --[[@as Mesh]]
+}, RenderFadeMockMeshMT)
 
 ---@param id integer
 ---@param material MaterialInstance|nil
@@ -376,7 +395,7 @@ end
 ---@param scene SceneList
 ---@return MockSceneList
 local function asMockScene(scene)
-    return scene --[[@as MockSceneList]]
+    return assert(mockSceneLists[scene])
 end
 
 ---@param scene SceneList

@@ -390,12 +390,11 @@ local function measureBorderPressure(ownerKind, attackerKind, ownerOverrides, at
             targetDelta = d.targetDelta,
             guildProtection = d.guildProtection,
         }
-        local map = m --[[@as table<string, number|nil>]]
         for k, v in pairs(ov) do
             if type(v) == "number" then
-                map[k] = v
+                rawset(m, k, v)
             elseif v == false then
-                map[k] = nil
+                rawset(m, k, nil)
             end
         end
         return m

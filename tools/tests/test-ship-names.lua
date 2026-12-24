@@ -43,7 +43,13 @@ local function repeats(lists)
 end
 
 --- Counts up, so every word is drawn in turn.
-local counter = { n = 0 }
+---@class (exact) ShipNamesCounterRNG : RNG
+---@field __index? ShipNamesCounterRNG
+---@field n integer
+local ShipNamesCounterRNGMT = {}
+ShipNamesCounterRNGMT.__index = ShipNamesCounterRNGMT
+
+local counter = setmetatable({ n = 0 }, ShipNamesCounterRNGMT)
 ---@param lo integer
 ---@param hi integer
 ---@return integer
@@ -54,7 +60,7 @@ end
 --- Never a written name.
 ---@return number
 function counter:getUniform() return 0.99 end
-local rng = counter --[[@as RNG]]
+local rng = counter
 
 local twice = repeats({ ShipNames.outlawFirst, ShipNames.outlawLast, ShipNames.hulls })
 check("no word is on two callsign lists or twice on one: " .. twice, twice == "")
@@ -93,14 +99,19 @@ end
 
 -- The written names
 math.randomseed(11)
-local dice = {}
+---@class (exact) ShipNamesDiceRNG : RNG
+---@field __index? ShipNamesDiceRNG
+local ShipNamesDiceRNGMT = {}
+ShipNamesDiceRNGMT.__index = ShipNamesDiceRNGMT
+
+local dice = setmetatable({}, ShipNamesDiceRNGMT)
 ---@param lo integer
 ---@param hi integer
 ---@return integer
 function dice:getInt(lo, hi) return math.random(lo, hi) end
 ---@return number
 function dice:getUniform() return math.random() end
-local chance = dice --[[@as RNG]]
+local chance = dice
 
 ---@type table<string, boolean>
 local written = {}

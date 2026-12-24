@@ -287,9 +287,15 @@ resetAll()
 ---@field getCurrentHealth fun(): number
 ---@field setCurrentHealth fun(self: TestCameraImpulseHealthStub, v: number)
 
+---@class (exact) TestCameraImpulseEntity : Entity
+---@field __index? TestCameraImpulseEntity
+local TestCameraImpulseEntityMT = {}
+TestCameraImpulseEntityMT.__index = TestCameraImpulseEntityMT
+
+---@return TestCameraImpulseEntity
 local function makeShip()
     local hp = 500
-    return {
+    return setmetatable({
         ---@param cmp string
         ---@return TestCameraImpulseDefenseStub|TestCameraImpulseHealthStub|nil
         get = function(_, cmp)
@@ -309,10 +315,10 @@ local function makeShip()
             end
             return nil
         end,
-    }
+    }, TestCameraImpulseEntityMT)
 end
-local playerShip = makeShip() --[[@as Entity]]
-local npcShip = makeShip() --[[@as Entity]]
+local playerShip = makeShip()
+local npcShip = makeShip()
 mockMeridian.playerShip = playerShip
 local spark = { color = { 1, 0.8, 0.5 }, intensity = 1, radius = 0.2, duration = 0.2 }
 
@@ -396,10 +402,19 @@ local mockShipEntity = {
         return nil
     end,
 }
-local rawGame = { playerShip = mockShipEntity, mapMode = 0, player = nil }
-local mockGame = rawGame --[[@as Meridian]]
+---@class (exact) TestCameraImpulseGame : Meridian
+---@field __index? TestCameraImpulseGame
+local TestCameraImpulseGameMT = {}
+TestCameraImpulseGameMT.__index = TestCameraImpulseGameMT
+
+---@class (exact) TestCameraImpulseEventData : EventData
+---@field __index? TestCameraImpulseEventData
+local TestCameraImpulseEventDataMT = {}
+TestCameraImpulseEventDataMT.__index = TestCameraImpulseEventDataMT
+
+local mockGame = setmetatable({ playerShip = mockShipEntity, mapMode = 0, player = nil }, TestCameraImpulseGameMT)
 SpeedFeelSystem:enable(mockGame)
-local fakeEvent = { deltaTime = function() return 0.05 end } --[[@as EventData]]
+local fakeEvent = setmetatable({ deltaTime = function() return 0.05 end }, TestCameraImpulseEventDataMT)
 
 -- Case A: shakeIntensity = 0, speedIntensity = 1.0 -> shake is 0, FOV/aberration active
 mockShipSpeed = 1.5

@@ -78,7 +78,7 @@ rawset(mock, "sensorRange", function() return 500 end)
 ---@type HarvestJob|nil
 local harrowJob = nil
 rawset(mock, "harrowJobInfo", function() return harrowJob end)
-local game = mock --[[@as Meridian]]
+local game = mock
 HeadlessEnv.setGlobal("Meridian", mock)
 
 --- Put the ship `away` game units from a zone's heart

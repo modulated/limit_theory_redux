@@ -150,19 +150,28 @@ HeadlessEnv.setGlobal("Config", {
     },
 })
 
+---@class (exact) AsteroidPosMockRigidBody : RigidBody
+---@field __index? AsteroidPosMockRigidBody
+---@field pos Position
+---@field rot Quat
+---@field scale number
+local AsteroidPosMockRigidBodyMT = {}
+AsteroidPosMockRigidBodyMT.__index = AsteroidPosMockRigidBodyMT
+
 ---@type table<RigidBody, boolean>
 local rbCollidable = {}
 
+---@return AsteroidPosMockRigidBody
 local function makeRigidBody()
-    local rb = {
+    local rb = setmetatable({
         pos = Position(0, 0, 0),
         rot = Quat.Identity(),
         scale = 1,
-    }
-    rbCollidable[rb --[[@as RigidBody]]] = true
+    }, AsteroidPosMockRigidBodyMT)
+    rbCollidable[rb] = true
     function rb:setKinematic(_) end
     ---@param v boolean
-    function rb:setCollidable(v) rbCollidable[self --[[@as RigidBody]]] = v end
+    function rb:setCollidable(v) rbCollidable[self] = v end
     ---@param p Position
     function rb:setPos(p) self.pos.x, self.pos.y, self.pos.z = p.x, p.y, p.z end
     function rb:getPos() return self.pos end
@@ -290,13 +299,20 @@ local AsteroidVisuals = require("Shared.Helpers.AsteroidVisuals")
 local AsteroidMotion = require("Modules.CelestialObjects.Systems.AsteroidMotion")
 local AsteroidFieldSystem = require("Modules.CelestialObjects.Systems.AsteroidFieldSystem")
 
-local dummyWorldObj = {
+---@class (exact) AsteroidPosMockPhysics : Physics
+---@field __index? AsteroidPosMockPhysics
+---@field added integer
+---@field removed integer
+local AsteroidPosMockPhysicsMT = {}
+AsteroidPosMockPhysicsMT.__index = AsteroidPosMockPhysicsMT
+
+local dummyWorldObj = setmetatable({
     added = 0,
     removed = 0,
-}
+}, AsteroidPosMockPhysicsMT)
 dummyWorldObj.addRigidBody = function() dummyWorldObj.added = dummyWorldObj.added + 1 end
 dummyWorldObj.removeRigidBody = function() dummyWorldObj.removed = dummyWorldObj.removed + 1 end
-local dummyWorld = dummyWorldObj --[[@as Physics]]
+local dummyWorld = dummyWorldObj
 
 ---@param a number
 ---@param b number
@@ -436,9 +452,9 @@ runTest("fracture fragments update position and quaternion in place matching ref
     -- Collect spawned fragment entities via Registry
     ---@type { entity: Entity, tr: TransformComponent, startPos: { x: number, y: number, z: number }, startRot: Quat, posRef: Position, rotRef: Quat }[]
     local frags = {}
-    for entity, tr in Registry:iterEntities(PhysicsComponents.Transform) do
+    for entity in Registry:iterEntities(PhysicsComponents.Transform) do
         if entity ~= belt and entity ~= info.entity then
-            local trComp = tr --[[@as TransformComponent]]
+            local trComp = assert(entity:get(PhysicsComponents.Transform))
             local p = trComp:getPos()
             local r = trComp:getRot()
             frags[#frags + 1] = {

@@ -123,8 +123,24 @@ do
     }
 
     -- Minimal fake entity with LoadoutComponent and turrets matching updated Manticore sockets
+    ---@class (exact) HullSocketsMockEntity : Entity
+    ---@field __index? HullSocketsMockEntity
+    ---@field _valid boolean
+    local HullSocketsMockEntityMT = {}
+    HullSocketsMockEntityMT.__index = HullSocketsMockEntityMT
+
+    ---@class (exact) HullSocketsMockWeaponMount : WeaponMount
+    ---@field __index? HullSocketsMockWeaponMount
+    local HullSocketsMockWeaponMountMT = {}
+    HullSocketsMockWeaponMountMT.__index = HullSocketsMockWeaponMountMT
+
+    ---@class (exact) HullSocketsMockStock : StockComponent
+    ---@field __index? HullSocketsMockStock
+    local HullSocketsMockStockMT = {}
+    HullSocketsMockStockMT.__index = HullSocketsMockStockMT
+
     local loadout = LoadoutComponent(manticore.moduleSlots, 0, 0)
-    local entity = {
+    local entity = setmetatable({
         _valid = true,
         isValid = function(self) return self._valid end,
         get = function(_, comp)
@@ -135,20 +151,21 @@ do
             loadout = instance
             return instance
         end,
-    }
+    }, HullSocketsMockEntityMT)
 
     ---@param mountId string
     ---@param sizeClass string
-    ---@return { component: { mountSizeClass: string, getMountId: fun(): string } }
+    ---@return HullSocketsMockWeaponMount
     local function makeTurret(mountId, sizeClass)
-        return {
+        return setmetatable({
             component = {
                 mountSizeClass = sizeClass,
                 getMountId = function() return mountId end,
             },
-        }
+        }, HullSocketsMockWeaponMountMT)
     end
 
+    ---@type WeaponMount[]
     local turrets = {
         makeTurret("fore_heavy_port", Enums.Weapon.MountSizeClass.M),
         makeTurret("fore_heavy_starboard", Enums.Weapon.MountSizeClass.M),
@@ -157,14 +174,14 @@ do
     }
 
     local stored = {} ---@type table<integer, integer>
-    local spare = {
+    local spare = setmetatable({
         add = function(_, itemId, qty)
             stored[itemId] = (stored[itemId] or 0) + qty
             return qty
         end,
-    }
+    }, HullSocketsMockStockMT)
 
-    local returned, lost = PlayerFleet:restore(entity --[[@as Entity]], turrets --[[@as WeaponMount[] ]], spare --[[@as StockComponent]])
+    local returned, lost = PlayerFleet:restore(entity, turrets, spare)
     check(returned == 2 and lost == 0,
         string.format("restore returned 2 oversized L weapons with 0 lost (got returned=%d, lost=%d)", returned, lost))
     check(stored[railFit.itemId] == 1,
@@ -202,8 +219,10 @@ do
         ---@type table<string, { weapon: { id: integer, ref: string, mountSizeClass: string }, identity: { weaponId: integer, weaponRef: string } }>
         local generatedByKey = {}
         for _, spec in ipairs(recipe.proceduralWeapons or {}) do
-            local base = assert(WeaponRegistry:get(spec.args.baseWeaponId --[[@as integer]]),
-                "missing base weapon: " .. tostring(spec.args.baseWeaponId))
+            local baseWeaponId = assert(spec.args.baseWeaponId, "missing baseWeaponId")
+            assert(type(baseWeaponId) == "number", "baseWeaponId must be a number")
+            local base = assert(WeaponRegistry:get(math.floor(baseWeaponId)),
+                "missing base weapon: " .. tostring(baseWeaponId))
             local weapon = {
                 id = base.id,
                 ref = spec.key,

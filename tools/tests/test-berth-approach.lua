@@ -50,13 +50,17 @@ local function check(cond, msg)
     end
 end
 
+---@class (exact) BerthMockStationDock : StationDock
+---@field __index? BerthMockStationDock
+local BerthMockStationDockMT = {}
+BerthMockStationDockMT.__index = BerthMockStationDockMT
+
 --- A berth as CapitalBerths places one, `offset` radii out along +X.
 ---@param radius number
 ---@param offset number
 ---@return CapitalBerthRecord
 local function berthAt(radius, offset)
-    local rawDock = { position = Position(100, 20, -50), radius = radius }
-    local dock = rawDock --[[@as StationDock]]
+    local dock = setmetatable({ position = Position(100, 20, -50), radius = radius }, BerthMockStationDockMT)
     ---@type CapitalBerthRecord
     local berth = {
         dock = dock,
@@ -211,7 +215,12 @@ do
         entity = { isValid = function() return true end },
         body = { getPos = function() return otherPos end, getBoundingRadius = function() return 0.2 end },
     }
-    local rawGame = {
+    ---@class (exact) BerthMockGame : Meridian
+    ---@field __index? BerthMockGame
+    local BerthMockGameMT = {}
+    BerthMockGameMT.__index = BerthMockGameMT
+
+    local game = setmetatable({
         npcs = { records = { other }, isDocked = function() return false end },
         playerShip = ship,
         player = { setFacing = function(_, f) held = f ~= nil end },
@@ -220,8 +229,7 @@ do
         dockRefusal = function() return refusal end,
         autosave = function() saves = saves + 1 end,
         fadeIntoDock = function(_, _, done) docks = docks + 1; done() end,
-    }
-    local game = rawGame --[[@as Meridian]]
+    }, BerthMockGameMT)
 
     capital = false
     check(not BerthApproach.begin(game, dock) and not held, "a small ship docks as it always did")

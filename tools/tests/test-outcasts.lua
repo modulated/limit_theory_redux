@@ -83,6 +83,16 @@ HeadlessEnv.setGlobal("Meridian", mock)
 -- A stand-in for the system's ships: records on mock entities
 ---@type NpcRecord[]
 local ships = {}
+---@class (exact) OutcastMockHandle : ConstructHandle
+---@field __index? OutcastMockHandle
+local OutcastMockHandleMT = {}
+OutcastMockHandleMT.__index = OutcastMockHandleMT
+
+---@class (exact) OutcastMockLabel : WorldLabel
+---@field __index? OutcastMockLabel
+local OutcastMockLabelMT = {}
+OutcastMockLabelMT.__index = OutcastMockLabelMT
+
 ---@param role string
 ---@param at NpcPoint|Position
 ---@param overrides NpcRoleStats|nil
@@ -93,13 +103,13 @@ local function spawn(_, role, at, _seed, overrides)
     local mockShip = env.makeMockShip({ name = role, health = health, shield = def.maxShield, sizeClass = def.sizeClass,
         pos = { x = at.x, y = at.y, z = at.z } })
     local body = assert(mockShip:get(PhysicsComponents.RigidBody))
-    local handle = { entity = mockShip }
-    local entry = { entity = mockShip, label = def.label }
+    local handle = setmetatable({ entity = mockShip }, OutcastMockHandleMT)
+    local entry = setmetatable({ entity = mockShip, label = def.label }, OutcastMockLabelMT)
     ---@type NpcRecord
     local record = {
-        faction = def.faction, role = role, toughness = 1, handle = handle --[[@as ConstructHandle]], entity = mockShip,
+        faction = def.faction, role = role, toughness = 1, handle = handle, entity = mockShip,
         body = body:getRigidBody(), pilot = NpcComponents.Pilot(role, def), battery = nil,
-        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry --[[@as WorldLabel]],
+        cargo = { count = 0, capacity = 1 }, label = def.label, labelEntry = entry,
     }
     ships[#ships + 1] = record
     return record
@@ -123,7 +133,7 @@ local npcs = {
     game = mock,
 }
 rawset(mock, "npcs", npcs)
-local game = mock --[[@as Meridian]]
+local game = mock
 
 ---@param n number
 local function clock(n) rawset(mock, "simTime", n) end

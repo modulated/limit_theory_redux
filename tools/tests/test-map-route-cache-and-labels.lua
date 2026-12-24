@@ -277,11 +277,18 @@ local function buildGalaxy(count, disconnectLast)
     local links = {}
     local linkId = 0
 
+    ---@class (exact) MapRouteMockPosition : Position
+    ---@field __index? MapRouteMockPosition
+    ---@field x number
+    ---@field y number
+    ---@field z number
+    local MapRouteMockPositionMT = {}
+    MapRouteMockPositionMT.__index = MapRouteMockPositionMT
+
     for i = 1, count do
         local angle = (i - 1) * 2.399963229728653
         local radius = 100 * math.sqrt(i)
-        local rawPos = { x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }
-        local pos = rawPos --[[@as Position]]
+        local pos = setmetatable({ x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }, MapRouteMockPositionMT)
         systems[i] = {
             id = i,
             name = string.format("Sys-%02d", i),

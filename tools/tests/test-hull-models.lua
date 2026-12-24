@@ -33,7 +33,7 @@ require("Shared.Definitions")
 ---@field pz number
 
 --- A mesh kept in Lua: its corners, its triangles and how far it reaches.
----@class (exact) HullTestMesh
+---@class (exact) HullTestMesh : Mesh
 ---@field __index? HullTestMesh
 ---@field count integer
 ---@field vertices table<integer, HullTestVertex>
@@ -116,7 +116,7 @@ for _, hull in ipairs(Hulls:getAll()) do
     local recipe = GunshipRecipe.build(1, "player", { maxHealth = 1 }, hull)
     local archetype = assert(recipe.ship.config.generation.archetype)
     local mesh = newMesh()
-    ShipModels.emitArchetype(archetype, MeshBuilder.new(mesh --[[@as Mesh]]), MeshBuilder.new(),
+    ShipModels.emitArchetype(archetype, MeshBuilder.new(mesh), MeshBuilder.new(),
         ShipModels.defaultDimensions(archetype), RNG.Create(1), MeshBuilder.new())
     local off = math.abs(mesh.low[1] + mesh.high[1]) * 0.5
     if mesh.count > 0 and off < 1e-5 then

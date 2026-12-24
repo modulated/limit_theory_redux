@@ -179,17 +179,27 @@ end
 --------------------------------------------------------------------------------
 print("Test 3: Hull swap and Meridian:applyFitToShip sync")
 do
-    ---@type { applyFitToShip?: fun(self: { playerShip: Entity }) }
-    local meridianProto = {}
-    local mockDeps = {
+    ---@class (exact) TargetableSizeMockMeridian : Meridian
+    ---@field __index? TargetableSizeMockMeridian
+    ---@field applyFitToShip? fun(self: { playerShip: Entity })
+    local TargetableSizeMockMeridianMT = {}
+    TargetableSizeMockMeridianMT.__index = TargetableSizeMockMeridianMT
+
+    ---@class (exact) TargetableSizeMockDeps : MeridianDeps
+    ---@field __index? TargetableSizeMockDeps
+    local TargetableSizeMockDepsMT = {}
+    TargetableSizeMockDepsMT.__index = TargetableSizeMockDepsMT
+
+    local meridianProto = setmetatable({}, TargetableSizeMockMeridianMT)
+    local mockDeps = setmetatable({
         ConstructComponents = ConstructComponents,
         PlayerFleet = PlayerFleet,
         PlayerCargo = PlayerCargo,
         MarketIntel = {
             setRange = function() end,
         },
-    }
-    SensorsAndHud(meridianProto --[[@as Meridian]], mockDeps --[[@as MeridianDeps]])
+    }, TargetableSizeMockDepsMT)
+    SensorsAndHud(meridianProto, mockDeps)
 
     local shipEntity = env.makeMockShip({
         name = "PlayerSwappedShip",
@@ -371,7 +381,7 @@ do
     local Items = require("Shared.Registries.Items")
     for id = 1, Items:getItemCount() do
         ---@type ItemDefinition|nil
-        local item = Items:getDefinition(id) --[[@as ItemDefinition|nil]]
+        local item = Items:getDefinition(id)
         if item and (item.mass or 0) > 0 and (item.volume or 0) > 0 then
             cargoItem = item
             break
