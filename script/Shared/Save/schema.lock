@@ -1,5 +1,5 @@
 {
-  "schema": 46,
+  "schema": 47,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "4b350e9d78785fa3",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -38,10 +38,10 @@
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:restore": "85093607c1c8a1f9",
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:restoreBattles": "8198c3ffe6dea2b6",
     "Modules/Exploration/Managers/SalvageSites.lua:SalvageSites:save": "c8259ea0fb3a7b78",
-    "Modules/Exploration/Managers/SystemSurveyLog.lua:SystemSurveyLog:restore": "7a5e419a16572621",
-    "Modules/Exploration/Managers/SystemSurveyLog.lua:SystemSurveyLog:snapshot": "62947c4f34064e2b",
+    "Modules/Exploration/Managers/SystemSurveyLog.lua:SystemSurveyLog:restore": "12014cf2325b3a07",
+    "Modules/Exploration/Managers/SystemSurveyLog.lua:SystemSurveyLog:snapshot": "545aae171822ddbb",
     "Modules/Exploration/Managers/UnstableAnomalies.lua:UnstableAnomalies:restore": "5707d34d840a3177",
-    "Modules/Exploration/Managers/UnstableAnomalies.lua:UnstableAnomalies:save": "1cd57aa3096768d5",
+    "Modules/Exploration/Managers/UnstableAnomalies.lua:UnstableAnomalies:save": "1bdc320d2b510c89",
     "Modules/NPC/Encounters.lua:Encounters.restore": "103cb02b4c8b63c4",
     "Modules/NPC/Encounters.lua:Encounters.snapshot": "8cb31a77dd703ad8",
     "Modules/NPC/FactionRanks.lua:FactionRanks:restore": "62fccf0e1eb51c96",
