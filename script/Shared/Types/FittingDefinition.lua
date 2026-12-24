@@ -124,6 +124,8 @@ FittingDefinition.Stat = {
     Screen = "screen",                 -- add: above 0, a ship nearly at rest shoots down missiles for those around it
     Gaze = "gaze",                     -- add: share of its speed and turning a ship held in the beams can lose
     BlindAft = "blindAft",             -- add: above 0, ships behind this one are hard to detect
+    Cradles = "cradles",               -- add: above 0, fleets follow its jumps and its navigators rest half as long
+    Starward = "starward",             -- add: share of a star's heat its hull shrugs off
     FleetAura = "fleetAura",           -- add: passive combat bonus aura for nearby player fleet (0..0.5)
 }
 
@@ -255,6 +257,7 @@ FittingDefinition.STATS = {
     { key = "warhorn",           label = "Allied Tracking on Kill", percent = true },
     { key = "gaze",              label = "Beam Slow, at Most",      percent = true },
     { key = "blindAft",          label = "Blind Behind" },
+    { key = "starward",          label = "Star Heat Shed",          percent = true },
     { key = "covenant",          label = "Cargo Saved on Loss",     percent = true },
 }
 
@@ -454,6 +457,30 @@ FittingDefinition.ABILITIES = {
             return string.format("refines up to %d Raw Remnant aboard", (a.magnitude or 4) * 3)
         end,
     },
+    siegeAnchors = {
+        name = "Four Anchors",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("+%d%% weapon range for %gs, and no moving", math.floor((a.magnitude or 0.6) * 100 + 0.5), a.duration or 0)
+        end,
+    },
+    closedRing = {
+        name = "Closed Ring",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("no enemy warps within %d km or leaves the system for %gs", (a.magnitude or 30) * 10, a.duration or 0)
+        end,
+    },
+    pressSunlight = {
+        name = "Unfurled Sails",
+        ---@param a { magnitude?: number, duration?: number }
+        ---@return string
+        effect = function(a)
+            return string.format("makes up to %d Heliophos close to a star", a.magnitude or 4)
+        end,
+    },
     falseFace = {
         name = "Falseface Beacon",
         ---@param a { magnitude?: number, duration?: number }
@@ -536,7 +563,8 @@ end
 --- Stats that are on or off (`FittingDefinition.Stat`)
 ---@type table<string, boolean>
 local SWITCHES = { mournveil = true, shieldLoan = true, vow = true, lastStand = true, crowsight = true,
-    warpscent = true, dread = true, ledger = true, hush = true, riftSight = true, shroudedHold = true, screen = true, blindAft = true }
+    warpscent = true, dread = true, ledger = true, hush = true, riftSight = true, shroudedHold = true, screen = true, blindAft = true,
+    cradles = true }
 
 --- What this fitting does, one line per attribute, for tooltips and the
 --- refit screen: its stat changes (a scale as a percentage), the ability

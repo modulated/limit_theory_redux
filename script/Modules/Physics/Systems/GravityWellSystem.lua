@@ -359,6 +359,7 @@ end
 ---@param game Meridian|nil
 ---@return string|nil
 function GravityWellSystem:interdictorLabel(game)
+    if require("Modules.Constructs.Managers.ClosedRing").closed(game) then return "your own closed ring" end
     if not game then return nil end
     local now = game.simTime or 0
     if self._interdictAt and now - self._interdictAt < 0.25 and now >= self._interdictAt then

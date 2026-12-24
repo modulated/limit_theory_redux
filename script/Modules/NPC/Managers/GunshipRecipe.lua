@@ -137,6 +137,10 @@ local HULL_ARCHETYPE_BY_ID = {
     [23] = "roc",
     [24] = "cyclops",
     [25] = "nidhogg",
+    [26] = "tiamat",
+    [27] = "cetus",
+    [28] = "ouroboros",
+    [29] = "apophis",
 }
 
 --- What a gunship is built to: its durability, and what picks its look.

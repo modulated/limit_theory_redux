@@ -41,6 +41,11 @@ local NpcComponents = require("Modules.NPC.Components")
 local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 
 local CarrierBays = require("Modules.Constructs.Managers.CarrierBays")
+local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
+local CombatStatusHelper = require("Modules.Constructs.Systems.CombatStatusHelper")
+local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
+local PlayerArmy = require("Modules.NPC.PlayerArmy")
+local StarHazard = require("Modules.Exploration.Managers.StarHazard")
 local Deception = require("Modules.Constructs.Systems.Deception")
 local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
@@ -310,6 +315,96 @@ do
     Rifts.at = function() return rift --[[@as ResourceZone]], 1 end
     check(AbilitySystem:trigger(ship, "riftRefine", meridian) and PlayerCargo:count(refined.id) == 20, "half as much again beside a rift")
     Rifts.at, GravityWellSystem.depthAt = realAt, realDepth
+end
+
+print("9. Cetus")
+do
+    local ship = flying("Cetus")
+    local meridian = gameWith(ship)
+    ---@type table<string, Entity>
+    local guns = { ship = ship }
+    local battery = guns --[[@as WeaponBattery]]
+    local flight = assert(ship:get(ConstructComponents.ShipFlightControl))
+    check(near(LoadoutRangePolicy.batteryRangeScale(battery), 1), "its guns reach as far as any")
+    check(AbilitySystem:trigger(ship, "siegeAnchors", meridian), "the anchors go down")
+    check(near(LoadoutRangePolicy.batteryRangeScale(battery), 1.6), "and its guns reach 60% farther")
+    check(near(FlightModifierHelper.abilitySpeedMultiplier(ship), 0), "but it can't move")
+    AbilitySystem:update(ship, 41)
+    check(flight.siegeRange == nil and FlightModifierHelper.abilitySpeedMultiplier(ship) == 1, "until they come up")
+end
+
+print("10. Ouroboros")
+do
+    local ship = flying("Ouroboros")
+    local meridian, npcs = gameWith(ship)
+    local close, far = npcAt(npcs, 20, "pirateRaider", "pirate"), npcAt(npcs, 60, "pirateRaider", "pirate")
+    local trader = npcAt(npcs, 10, "trader", "civilian")
+    ClosedRing.update(meridian)
+    check(not CombatStatusHelper.isInterdicted(close), "with the ring open, enemies warp as they like")
+    npcs:markLeaving(far)
+    check(far.pilot.leaving, "and leave as they like")
+    far = npcAt(npcs, 60, "pirateRaider", "pirate")
+    check(AbilitySystem:trigger(ship, "closedRing", meridian), "the ring closes")
+    ClosedRing.update(meridian)
+    check(CombatStatusHelper.isInterdicted(close) and not CombatStatusHelper.isInterdicted(far)
+        and not CombatStatusHelper.isInterdicted(trader), "enemies within 300 km are held, and no one else")
+    npcs:markLeaving(far)
+    check(not far.pilot.leaving and npcs:distance(far, { x = 0, y = 0, z = 0 }) < 1,
+        "one that leaves comes out beside the ship")
+    npcs:markLeaving(trader)
+    check(trader.pilot.leaving, "a trader goes on its way")
+    check(GravityWellSystem:interdictorLabel(meridian) ~= nil, "and the ship itself can't warp")
+    AbilitySystem:update(ship, 61)
+    npcs:markLeaving(far)
+    check(far.pilot.leaving and GravityWellSystem:interdictorLabel(meridian) == nil, "the ring opens again")
+end
+
+print("11. Apophis")
+do
+    local ship, loadout = flying("Apophis")
+    local meridian = gameWith(ship)
+    check(loadout:getStat("starward", 0) == 0.9, "its sails take most of a star's heat")
+    local lump = assert(Items:getByName("Heliophos"))
+    local heat, realHeat = 0, StarHazard.heatAt
+    StarHazard.heatAt = function() return heat, 5 end
+    check(not AbilitySystem:trigger(ship, "pressSunlight", meridian), "far from a star it presses nothing")
+    heat = 0.05
+    check(AbilitySystem:trigger(ship, "pressSunlight", meridian) and PlayerCargo:count(lump.id) == 1, "one lump at the edge of the heat")
+    AbilitySystem:reset()
+    heat = 0.6
+    check(AbilitySystem:trigger(ship, "pressSunlight", meridian) and PlayerCargo:count(lump.id) == 4, "three farther in")
+    AbilitySystem:reset()
+    heat = 1
+    check(AbilitySystem:trigger(ship, "pressSunlight", meridian) and PlayerCargo:count(lump.id) == 8, "and never more than four")
+    ---@param _ Meridian
+    ---@param stat string
+    ---@param base number|nil
+    ---@return number
+    meridian.fitStat = function(_, stat, base) return loadout:getStat(stat, base) end
+    local defense = assert(ship:get(ConstructComponents.Defense))
+    defense:setCurrentShield(defense:getMaxShield())
+    StarHazard:update(meridian, 1)
+    check(near(1 - defense:getCurrentShield() / defense:getMaxShield(), Config.game.starHazard.shieldDrain * 0.1),
+        "it burns at a tenth of the rate")
+    StarHazard.heatAt = realHeat
+end
+
+print("12. Tiamat")
+do
+    local _, loadout = flying("Tiamat")
+    check(loadout:getStat("jumpRange", 0) > 0 and loadout:getStat("cradles", 0) == 1, "it jumps with no drive fitted")
+    PlayerArmy:reset()
+    local waiting, guarding = assert(PlayerArmy:createFleet("First", 1)), assert(PlayerArmy:createFleet("Second", 1))
+    for i, fleet in ipairs({ waiting, guarding }) do
+        ---@type ArmyShip
+        local ship = { id = i, name = "Ship", classKey = "frigate", hp = 100, maxHp = 100, power = 1, upkeep = 1,
+            archetype = "small", sizeClass = "small" }
+        fleet.ships = { ship }
+    end
+    guarding.order = "garrison"
+    check(PlayerArmy:follow(1, 5) == 1 and waiting.systemId == 5 and guarding.systemId == 1,
+        "a waiting fleet follows it through, and a garrison stays")
+    PlayerArmy:reset()
 end
 
 print(string.format("\ntest-hull-traits: %d passed, %d failed", passed, failed))

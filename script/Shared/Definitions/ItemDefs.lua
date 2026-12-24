@@ -192,6 +192,10 @@ end
 ---@field RocHull ItemDefinition
 ---@field CyclopsHull ItemDefinition
 ---@field NidhoggHull ItemDefinition
+---@field TiamatHull ItemDefinition
+---@field CetusHull ItemDefinition
+---@field OuroborosHull ItemDefinition
+---@field ApophisHull ItemDefinition
 ---@field StarbaseFabricator ItemDefinition
 
 ---@class (exact) ItemsConstructs

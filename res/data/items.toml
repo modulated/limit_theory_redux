@@ -3285,4 +3285,45 @@ volume = 0.6
 price = 3800
 description = "Cut from a destroyed Caller. It goes on speaking for about a week. Don't answer."
 
-# The next free item id: 375
+[[item]]
+id = 375
+name = "Tiamat Hull"
+group = "Ship Hull"
+mass = 480000
+volume = 624000.0
+price = 908842
+
+[[item]]
+id = 376
+name = "Cetus Hull"
+group = "Ship Hull"
+mass = 520000
+volume = 676000.0
+price = 813012
+
+[[item]]
+id = 377
+name = "Ouroboros Hull"
+group = "Ship Hull"
+mass = 440000
+volume = 572000.0
+price = 755890
+
+[[item]]
+id = 378
+name = "Apophis Hull"
+group = "Ship Hull"
+mass = 380000
+volume = 494000.0
+price = 612868
+
+[[item]]
+id = 379
+name = "Heliophos"
+group = "Refined Materials"
+mass = 8
+volume = 2
+price = 2400
+description = "Sunlight, pressed solid aboard an Apophis. One lump holds as much power as about 100 Energy Cells. Engineers call it a photon condensate. Crews call it a morning that someone else won't get."
+
+# The next free item id: 380

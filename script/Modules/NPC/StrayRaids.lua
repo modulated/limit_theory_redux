@@ -1,3 +1,4 @@
+local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
 local Factions = require("Modules.NPC.Factions")
 local Navigators = require("Modules.Navigation.Managers.Navigators")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
@@ -86,6 +87,11 @@ end
 ---@param game Meridian
 ---@param raid StrayRaid
 local function finish(game, raid)
+    -- An Ouroboros drags it back, and it has to spool up again
+    if ClosedRing.catch(game, raid.record) then
+        raid.leavesAt = (game.simTime or 0) + cfg().spool
+        return
+    end
     StrayRaids.raid = nil
     if NpcLifecycle:isAlive(raid.record) then
         game:notify(raid.record.label .. " has crossed out, and left no wake to follow.", { 0.75, 0.8, 0.85 })

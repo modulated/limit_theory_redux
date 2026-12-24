@@ -127,6 +127,7 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     local srcFlight  = sourceShip and sourceShip:get(ConstructComponents.ShipFlightControl)
     local rangeScale = (srcLoadout and srcLoadout:getStat("weaponRange", 1.0) or 1.0)
         * (srcFlight and srcFlight.fireControlRange or 1.0)
+        * (srcFlight and srcFlight.siegeRange or 1.0)
     local trackScale = (srcLoadout and srcLoadout:getStat("weaponTracking", 1.0) or 1.0)
         * (srcFlight and srcFlight.fireControlTrack or 1.0)
 

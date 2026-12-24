@@ -19,7 +19,7 @@ local MAX_RANGE_ORBIT_FRACTION = 0.90
 local FALLOFF_BAND_LIMIT = 0.50
 local PRIMARY_DPS_SHARE = 0.40
 
----@type { Loadout: LoadoutComponent }|nil
+---@type { Loadout: LoadoutComponent, ShipFlightControl: ShipFlightControlComponent }|nil
 local cachedConstructComponents = nil
 
 ---Compute a single weapon definition's effective combat reach (in GU), taking
@@ -72,7 +72,8 @@ function LoadoutRangePolicy.batteryMaxRange(battery)
     return maxRange
 end
 
----Read the ship's `Loadout` `weaponRange` stat multiplier (default 1.0).
+---Read the ship's `Loadout` `weaponRange` stat multiplier (default 1.0), and
+---what a Cetus adds to it with its anchors down.
 ---Zero-allocation and safe for mock/headless batteries without an ECS ship.
 ---@param battery WeaponBattery|nil
 ---@return number
@@ -92,7 +93,9 @@ function LoadoutRangePolicy.batteryRangeScale(battery)
         return 1.0
     end
     local scale = loadout:getStat("weaponRange", 1.0)
-    return (scale and scale > 0) and scale or 1.0
+    local flight = ship:get(cachedConstructComponents.ShipFlightControl)
+    local siege = flight and flight.siegeRange or 1.0
+    return ((scale and scale > 0) and scale or 1.0) * siege
 end
 
 ---Compute a weapon definition's raw DPS for range-weighting.

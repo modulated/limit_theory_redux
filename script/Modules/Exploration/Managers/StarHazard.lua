@@ -95,7 +95,9 @@ function StarHazard:update(game, dt)
     if game.docked or game.jump or game.playerDead or game.debugGod then return end
     local ship = game.playerShip
     if not (ship and ship:isValid()) then return end
-    local heat = StarHazard.heatAt(game, game:shipPosition())
+    -- (an Apophis sheds most of it)
+    local shed = math.min(1, game:fitStat("starward", 0))
+    local heat = StarHazard.heatAt(game, game:shipPosition()) * (1 - shed)
     self.heat = heat
     if heat <= 0 then
         self.warnTimer = 0
@@ -157,6 +159,8 @@ function StarHazard:update(game, dt)
     if self.warnTimer <= 0 then
         self.warnTimer = 4.0
         local critical = shield <= 0
+        -- An Apophis is meant to be here, until it starts to burn
+        if shed > 0 and not critical then return end
         local text = string.format("%s: %s. Turn away from the star.",
             critical and "Stellar radiation: the hull is burning" or "Stellar radiation",
             critical and "it will not last long this close" or "the shields are soaking it up")

@@ -31,6 +31,8 @@ return function(MeridianClass, D)
     local JumpGateSystem = D.JumpGateSystem
     local Gatefire = require("Modules.Navigation.Managers.Gatefire")
     local Navigators = require("Modules.Navigation.Managers.Navigators")
+    local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
+    local PlayerArmy = require("Modules.NPC.PlayerArmy")
     local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
     local CombatLog = D.CombatLog
     local PlayerCargo = D.PlayerCargo
@@ -352,6 +354,13 @@ end
 function Meridian:spoolGate(gate)
     local fsm = jumpFsm(self)
     if not fsm:can(JumpPhase.GateSpool) then return end
+    if ClosedRing.closed(self) then
+        if (self.simTime or 0) >= (self.gateRefusedUntil or 0) then
+            self.gateRefusedUntil = (self.simTime or 0) + 12
+            self:notify("No jump while your own ring is closed.", { 1.0, 0.45, 0.35 })
+        end
+        return
+    end
     if not Gatefire.toll(self.currentSystemId or 1, gate.destination.id, self:playerHullClass(), Navigators.licensed()) then
         -- (a course would ask again every step)
         if (self.simTime or 0) >= (self.gateRefusedUntil or 0) then
@@ -442,6 +451,7 @@ function Meridian:canDriveJump(targetId)
     if self.docked then return false, "undock first" end
     local phase = jumpFsm(self):get()
     if phase ~= JumpPhase.Idle and phase ~= JumpPhase.Arriving then return false, "already jumping" end
+    if ClosedRing.closed(self) then return false, "your own ring is closed" end
     local d = self:galaxyDistance(targetId)
     if not d then return false, "no such system" end
     if d > reach then
@@ -527,6 +537,9 @@ function Meridian:cross(to)
         rest = rest * cfg.restless
         self:logMessage("There was no Quieting Draught aboard. Your navigator will need a long rest.", { 1.0, 0.75, 0.35 })
     end
+    -- (a Tiamat has others to take the next watch)
+    local cradles = self:fitStat("cradles", 0) > 0
+    if cradles then rest = rest * 0.5 end
     self.jumpDriveReady = (self.simTime or 0) + rest
     local far = (self:galaxyDistance(to) or 0) > self:jumpDriveReach() * 0.5
     local landed, tore = Navigators.cross(self, to, far, ember.strain)
@@ -540,6 +553,13 @@ function Meridian:cross(to)
     if landed ~= to then
         self:notify(string.format("The crossing slid. This isn't %s: you've come out at %s.",
             self.galaxy.systems[to].name, self.galaxy.systems[landed].name), { 1.0, 0.75, 0.35 })
+    end
+    if cradles then
+        local ships = PlayerArmy:follow(self.currentSystemId or 1, landed)
+        if ships > 0 then
+            self:notify(string.format("%d ship%s of your fleets followed you through.", ships, ships == 1 and "" or "s"),
+                { 0.62, 0.72, 1.0 })
+        end
     end
     return landed
 end

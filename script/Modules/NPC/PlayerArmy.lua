@@ -232,6 +232,7 @@ local HULL_ARCHETYPE = {
     [11] = "phoenix", [12] = "wraith", [13] = "basilisk", [14] = "minotaur", [15] = "bakunawa", [16] = "jormungandr",
     [17] = "wisp", [18] = "banshee", [19] = "gargoyle", [20] = "gorgon", [21] = "selkie", [22] = "chimera",
     [23] = "roc", [24] = "cyclops", [25] = "nidhogg",
+    [26] = "tiamat", [27] = "cetus", [28] = "ouroboros", [29] = "apophis",
 }
 
 local ORDINALS = { "1st", "2nd", "3rd", "4th", "5th", "6th" }
@@ -558,6 +559,27 @@ function PlayerArmy:dispatch(fleetId, targetSystemId, order, galaxy)
     fleet.lastReport = string.format("En route to %s (%d jump%s)", destName, #route, #route == 1 and "" or "s")
     require("Modules.NPC.SovereignCampaign"):syncTheaters()
     return true, nil
+end
+
+--- A Tiamat has opened the way out of a system: the fleets there that wait or
+--- patrol go through with it. Those garrisoning or attacking stay.
+---@param from integer
+---@param to integer
+---@return integer ships how many went
+function PlayerArmy:follow(from, to)
+    ---@type integer
+    local ships = 0
+    if from == to then return ships end
+    for _, fleet in ipairs(self:fleetsInSystem(from)) do
+        if fleet.order == "idle" or fleet.order == "patrol" then
+            fleet.systemId = to
+            if fleet.targetSystemId then fleet.targetSystemId = to end
+            fleet.lastReport = "Followed your flagship through"
+            ships = ships + #fleet.ships
+        end
+    end
+    if ships > 0 then require("Modules.NPC.SovereignCampaign"):syncTheaters() end
+    return ships
 end
 
 --- Fleets currently stationed (not in transit) in `systemId`.

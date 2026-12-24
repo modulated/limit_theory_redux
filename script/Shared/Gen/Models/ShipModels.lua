@@ -61,6 +61,10 @@ local PALETTES = {
     motes           = { paint = { 0.20, 0.24, 0.32, 0.60 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.55, 0.75, 1.00 }, hullTex = "02_gray",  trimTex = "01" },
     -- (a Husk: whatever it was, long cold)
     rift            = { paint = { 0.16, 0.17, 0.18, 0.80 }, glow = { 0.30, 0.42, 0.50 }, trim = { 0.22, 0.24, 0.26 }, hullTex = "01",       trimTex = "01" },
+    tiamat          = { paint = { 0.82, 0.74, 0.54, 0.60 }, glow = { 0.62, 0.72, 1.00 }, trim = { 0.90, 0.80, 0.50 }, hullTex = "01",       trimTex = "03" },
+    cetus           = { paint = { 0.30, 0.40, 0.50, 0.64 }, glow = { 1.00, 0.55, 0.25 }, trim = { 0.95, 0.60, 0.35 }, hullTex = "01",       trimTex = "03" },
+    ouroboros       = { paint = { 0.26, 0.36, 0.30, 0.68 }, glow = { 1.00, 0.72, 0.25 }, trim = { 0.90, 0.70, 0.35 }, hullTex = "01",       trimTex = "03" },
+    apophis         = { paint = { 0.20, 0.20, 0.24, 0.66 }, glow = { 1.00, 0.78, 0.35 }, trim = { 1.00, 0.72, 0.30 }, hullTex = "02_gray",  trimTex = "03" },
     default         = { paint = { 0.48, 0.64, 0.82, 0.45 }, glow = { 0.40, 0.85, 1.00 }, trim = { 0.45, 0.88, 1.00 }, hullTex = "01",       trimTex = "03" },
 }
 
@@ -107,6 +111,10 @@ local ARCHETYPE_TEX = {
     roc             = "01",
     cyclops         = "01",
     nidhogg         = "02_tan",
+    tiamat          = "01",
+    cetus           = "01",
+    ouroboros       = "01",
+    apophis         = "02_gray",
 }
 
 ---@class (exact) ShipPalette
@@ -1775,6 +1783,214 @@ local function motes(f)
     end
 end
 
+-- Tiamat: seven cradles along the back, and at the bow the arch that opens
+-- the way for the fleet behind it.
+---@param f ShipModelFrame
+local function flagship(f)
+    f:profile(f.hull, {
+        { -0.66, 0.16, 0.18, -0.22 }, { -0.44, 0.34, 0.32, -0.18 }, { 0.04, 0.46, 0.46, -0.12 },
+        { 0.48, 0.52, 0.50, -0.08 }, { 0.80, 0.42, 0.40, -0.06 }, { 0.92, 0.28, 0.28, -0.04 },
+    })
+    f:profile(f.trim, { { -0.60, 0.13, 0.08, 0.02 }, { -0.36, 0.27, 0.12, 0.18 }, { 0.10, 0.36, 0.14, 0.32 }, { 0.60, 0.38, 0.14, 0.36 } })
+    -- The arch: two horns that nearly meet
+    local c = f:point(0, 0.04, -0.72)
+    local r = f.b * 0.80
+    for i = 0, 9 do
+        local a = math.pi * (0.5 + 0.09) + i * math.pi * 1.82 / 10
+        f.hull:addTorus(c, r, r * (0.055 + 0.055 * math.sin((i + 0.5) / 10 * math.pi)), {
+            axis = "z", ringSegs = 4, tubeSegs = 6, minorRy = f.l * 0.050, arcStart = a + 0.025, arcEnd = a + math.pi * 0.182 - 0.025,
+        })
+    end
+    f.trim:addTorus(c, r, r * 0.038, { axis = "z", ringSegs = 48, tubeSegs = 4, arcStart = math.pi * 0.58, arcEnd = math.pi * 2.42 })
+    f.glow:addTorus(c, r * 0.915, r * 0.012, { axis = "z", ringSegs = 48, tubeSegs = 4, arcStart = math.pi * 0.58, arcEnd = math.pi * 2.42 })
+    f:brace({ 0.14, -0.20, -0.52 }, { 0.30, -1.24, -0.72 }, 0.16)
+    f:brace({ 0.24, -0.10, -0.40 }, { 0.76, -0.30, -0.72 }, 0.13)
+    f:brace({ 0.24, 0.02, -0.34 }, { 0.68, 0.74, -0.72 }, 0.10)
+    -- Seven cradles, the middle one tallest
+    for i = 1, 7 do
+        local z = -0.34 + (i - 1) * 0.145
+        local lift = 0.30 + 0.12 * math.min(1, (z + 0.40) * 2.2)
+        local size = f.h * (0.165 + (i == 4 and 0.055 or 0))
+        f.hull:addPrism(f:point(0, lift + 0.16, z), f.h * 0.22, { axis = "y", radiusA = size * 1.34, radiusB = size * 1.02, sides = 10 })
+        f.glow:addPrism({ 0, (lift + 0.30) * f.h, z * f.l }, f.h * 0.07, { axis = "y", radiusA = size * 0.90, radiusB = size * 0.86, sides = 12 })
+        f.trim:addPrism({ 0, (lift + 0.40) * f.h, z * f.l }, f.h * 0.16, { axis = "y", radiusA = size * 0.98, radiusB = size * 0.30, sides = 12 })
+    end
+    -- Mantle: broad, layered, swept like a robe
+    f:wing(f.hull, { { 0.34, 0.50, 0.24, -0.10, 0.34 }, { 0.66, 0.36, 0.18, -0.14, 0.50 }, { 0.98, 0.17, 0.10, -0.10, 0.76 }, { 1.08, 0.06, 0.05, 0.02, 0.98 } })
+    f:wing(f.hull, { { 0.36, 0.24, 0.12, 0.18, 0.50 }, { 0.62, 0.16, 0.09, 0.16, 0.62 }, { 0.80, 0.06, 0.05, 0.22, 0.78 } })
+    for i = 0, 6 do f:box(f.glow, 0.42 + i * 0.07, 0.09 - i * 0.012, 0.18 + i * 0.075, 0.006, 0.006, 0.020, true) end
+    f:drive(0.56, -0.10, 1.03, 0.26, "blade")
+    f:drive(0.22, -0.06, 1.08, 0.24, "blade")
+end
+
+-- Cetus: a whale of a hull with two siege guns in its flanks and four
+-- anchor legs folded beneath.
+---@param f ShipModelFrame
+local function siegePlatform(f)
+    f:profile(f.hull, {
+        { -0.98, 0.20, 0.22, -0.18 }, { -0.76, 0.44, 0.46, -0.08 }, { -0.36, 0.56, 0.64, 0.02 },
+        { 0.10, 0.54, 0.66, 0.06 }, { 0.50, 0.40, 0.48, 0.08 }, { 0.82, 0.24, 0.28, 0.08 }, { 0.92, 0.18, 0.20, 0.08 },
+    })
+    -- Brow and mouth line
+    f:profile(f.hull, { { -1.02, 0.17, 0.07, 0.04 }, { -0.80, 0.36, 0.12, 0.30 }, { -0.48, 0.40, 0.13, 0.54 }, { -0.10, 0.28, 0.10, 0.68 } })
+    f:profile(f.glow, { { -0.965, 0.19, 0.016, -0.14 }, { -0.85, 0.345, 0.016, -0.10 }, { -0.70, 0.47, 0.014, -0.06 } })
+    f:bridge(0.86, 0.20, 0.17)
+    -- Siege guns
+    local r = f.h * 0.19
+    f.trim:addPrism(f:point(0.76, 0.14, -0.40), f.l * 1.24, { radiusA = r * 0.80, radiusB = r, sides = 14, mirror = true })
+    f.hull:addPrism(f:point(0.76, 0.14, -0.98), f.l * 0.12, { radiusA = r * 1.24, radiusB = r * 1.12, sides = 14, mirror = true })
+    f.glow:addPrism(f:point(0.76, 0.14, -1.045), f.l * 0.008, { radius = r * 0.62, sides = 14, mirror = true })
+    for _, z in ipairs({ -0.66, -0.50, -0.34 }) do
+        f.hull:addPrism(f:point(0.76, 0.14, z), f.l * 0.055, { radius = r * 1.25, sides = 14, mirror = true })
+        f.glow:addPrism(f:point(0.76, 0.14, z + 0.04), f.l * 0.010, { radius = r * 1.06, sides = 14, mirror = true })
+    end
+    f:profile(f.hull, {
+        { -0.24, 0.16, 0.26, 0.12, 0.76 }, { 0, 0.25, 0.42, 0.10, 0.74 }, { 0.40, 0.23, 0.38, 0.08, 0.70 }, { 0.62, 0.14, 0.24, 0.06, 0.62 },
+    }, true)
+    -- Anchor legs
+    for _, leg in ipairs({ { 0.46, -0.50, 0.92, -0.70 }, { 0.42, 0.28, 0.90, 0.50 } }) do
+        local hip, knee = f:point(leg[1], -0.38, leg[2]), f:point(leg[3], -0.62, (leg[2] + leg[4]) * 0.5)
+        local foot = f:point(leg[3] + 0.08, -1.26, leg[4])
+        f.hull:addStrut(hip, knee, f.h * 0.13, { mirror = true, sides = 6 })
+        f.trim:addStrut(knee, foot, f.h * 0.085, { mirror = true, sides = 8 })
+        f.trim:addPrism(knee, f.b * 0.08, { axis = "z", radius = f.h * 0.17, sides = 12, mirror = true })
+        f.hull:addPrism(foot, f.h * 0.14, { axis = "y", radiusA = f.h * 0.27, radiusB = f.h * 0.15, sides = 8, mirror = true })
+        f.glow:addPrism({ foot[1], foot[2] - f.h * 0.075, foot[3] }, f.h * 0.012, { axis = "y", radius = f.h * 0.17, sides = 8, mirror = true })
+    end
+    -- Flukes
+    f:wing(f.hull, { { 0.14, 0.17, 0.11, 0.10, 0.74 }, { 0.52, 0.13, 0.09, 0.18, 0.88 }, { 0.86, 0.04, 0.04, 0.30, 1.08 } })
+    f:drive(0.26, -0.02, 1.02, 0.24)
+    f:drive(0, 0.14, 1.06, 0.20)
+end
+
+-- Ouroboros: the hull is the ring, plated like a snake, its head closing on
+-- its own tail at the bow. The crew live in the middle.
+---@param f ShipModelFrame
+local function jumpBreaker(f)
+    local rx, rz = f.b * 0.80, f.l * 0.80
+    local n = 26
+    local gap = 0.17
+    ---@param a number angle from the bow
+    ---@param out number
+    ---@param y number
+    ---@return number[]
+    local function on(a, out, y) return { math.sin(a) * (rx + out), y * f.h, -math.cos(a) * (rz + out) } end
+    for i = 0, n - 1 do
+        local t = i / (n - 1)
+        local a = gap + (i + 0.5) / n * (2 * math.pi - gap * 1.6)
+        -- Thick at the head, thin at the tail
+        local w = f.b * (0.175 - 0.105 * t ^ 1.6)
+        local step = (rx + rz) * 0.5 * 2 * math.pi / n
+        local c = on(a, 0, 0)
+        f.hull:addBeveledBox(c, { w, f.h * (0.40 - 0.22 * t ^ 1.6), step * 0.50 }, w * 0.42, { yaw = -a - math.pi * 0.5, ao = i % 2 == 0 and 0.95 or 0.84 })
+        if i % 2 == 0 and i > 1 then
+            local fin = on(a, 0, 0.40 - 0.22 * t ^ 1.6)
+            f.trim:addBox(fin, { w * 0.20, f.h * 0.09, step * 0.36 }, { yaw = -a - math.pi * 0.5 })
+        end
+        f.glow:addBox(on(a, -w * 1.01, 0), { w * 0.03, f.h * 0.035, step * 0.30 }, { yaw = -a - math.pi * 0.5 })
+    end
+    -- The head: two jaws around the tip of the tail
+    local h = on(gap * 0.55, 0, 0)
+    for _, s in ipairs({ -1, 1 }) do
+        f.hull:addBeveledBox({ h[1] - f.b * 0.02, s * f.h * 0.27, h[3] }, { f.b * 0.215, f.h * 0.16, f.b * 0.17 }, f.b * 0.05, { aftScale = 0.8 })
+    end
+    f.glow:addBox({ h[1] + f.b * 0.05, f.h * 0.30, h[3] - f.b * 0.165 }, { f.b * 0.04, f.h * 0.04, f.b * 0.012 })
+    f.glow:addBox({ h[1] + f.b * 0.05, f.h * 0.30, h[3] + f.b * 0.165 }, { f.b * 0.04, f.h * 0.04, f.b * 0.012 })
+    -- Spurs, as wide on the thin side as on the thick: the guns are placed by
+    -- the hull's middle, and it has to lie on the keel
+    f.hull:addStrut({ rx * 0.98, 0, 0 }, { f.b * 1.08, 0, 0 }, f.h * 0.06, { mirror = true, sides = 6 })
+    f.hull:addPrism({ f.b * 1.08, 0, 0 }, f.l * 0.12, { radius = f.h * 0.09, sides = 8, mirror = true })
+    -- The hub
+    f:profile(f.hull, {
+        { -0.40, 0.07, 0.16 }, { -0.26, 0.19, 0.40 }, { 0.04, 0.25, 0.56 }, { 0.30, 0.20, 0.44 }, { 0.72, 0.13, 0.28 },
+    })
+    f:bridge(0.62, 0.06, 0.12)
+    f.trim:addTorus({ 0, 0, 0 }, f.b * 0.38, f.b * 0.024, { axis = "y", ringSegs = 36, tubeSegs = 6 })
+    f.glow:addTorus({ 0, 0, 0 }, f.b * 0.355, f.b * 0.008, { axis = "y", ringSegs = 36, tubeSegs = 4 })
+    f:brace({ 0.16, 0, -0.12 }, { 0.66, 0, -0.30 }, 0.13)
+    f:brace({ 0.18, 0, 0.14 }, { 0.68, 0, 0.28 }, 0.13)
+    -- Drives stand on the ring's after quarter
+    f:profile(f.hull, { { 0.58, 0.07, 0.20, 0, 0.44 }, { 0.74, 0.12, 0.40, 0, 0.42 }, { 0.90, 0.10, 0.32, 0, 0.42 } }, true)
+    f:profile(f.hull, { { 0.60, 0.08, 0.22 }, { 0.78, 0.13, 0.42 }, { 0.92, 0.11, 0.34 } })
+    f:drive(0.42, 0, 1.04, 0.28, "impeller")
+    f:drive(0, 0, 1.06, 0.30, "impeller")
+end
+
+-- Apophis: a condenser on a long thin spine, and four sails that open round
+-- it when the ship stands close to a star.
+---@param f ShipModelFrame
+local function sunHarvester(f)
+    f:profile(f.hull, {
+        { -0.62, 0.06, 0.20 }, { -0.44, 0.11, 0.36 }, { -0.10, 0.09, 0.28 }, { 0.40, 0.09, 0.28 },
+        { 0.72, 0.13, 0.42 }, { 0.90, 0.09, 0.30 },
+    })
+    -- The condenser: nested rings closing on one bright point
+    for i, ring in ipairs({ { -0.98, 0.78 }, { -0.86, 0.66 }, { -0.74, 0.52 } }) do
+        local c = f:point(0, 0, ring[1])
+        f.hull:addTorus(c, f.h * ring[2], f.h * 0.085, { axis = "z", ringSegs = 28, tubeSegs = 6, minorRy = f.l * 0.018 })
+        f.trim:addTorus(c, f.h * (ring[2] - 0.09), f.h * 0.028, { axis = "z", ringSegs = 28, tubeSegs = 4 })
+        for k = 0, 3 do
+            local a = (k + 0.5) * math.pi / 2 + i * 0.12
+            f.trim:addStrut({ math.cos(a) * f.h * ring[2], math.sin(a) * f.h * ring[2], ring[1] * f.l },
+                { math.cos(a) * f.h * 0.22, math.sin(a) * f.h * 0.22, -0.56 * f.l }, f.h * 0.035, { sides = 6 })
+        end
+    end
+    f.glow:addPrism(f:point(0, 0, -0.78), f.l * 0.10, { radiusA = f.h * 0.10, radiusB = f.h * 0.23, sides = 12 })
+    -- Four sails: ribs, and panels between them
+    for _, s in ipairs({ -1, 1 }) do
+        ---@type number[][]
+        local tips = {}
+        for i = 0, 4 do
+            local t = i / 4
+            local root = { 0.06 * f.b, s * 0.24 * f.h, (-0.34 + t * 0.92) * f.l }
+            local span = 0.99 - 0.16 * math.abs(t - 0.45)
+            local tip = { span * f.b, s * (0.92 + 0.30 * math.sin(t * math.pi)) * f.h, (-0.60 + t * 1.32) * f.l }
+            tips[#tips + 1] = root
+            tips[#tips + 1] = tip
+            f.hull:addStrut(root, tip, f.h * (0.055 - 0.004 * i), { mirror = true, sides = 6 })
+            f.trim:addPrism(tip, f.l * 0.03, { radius = f.h * 0.06, sides = 8, mirror = true })
+        end
+        for i = 0, 3 do
+            local r1, t1, r2, t2 = tips[i * 2 + 1], tips[i * 2 + 2], tips[i * 2 + 3], tips[i * 2 + 4]
+            -- Three panels a bay, each a thin slab with a gap round it
+            for k = 0, 2 do
+                local u0, u1 = 0.10 + k * 0.30, 0.10 + k * 0.30 + 0.27
+                ---@param u number
+                ---@param v number
+                ---@param lift number
+                ---@return number[]
+                local function at(u, v, lift)
+                    ---@type number[]
+                    local p = {}
+                    for q = 1, 3 do
+                        local a, b = r1[q] + (t1[q] - r1[q]) * u, r2[q] + (t2[q] - r2[q]) * u
+                        p[q] = a + (b - a) * v
+                    end
+                    p[2] = p[2] + lift * f.h * 0.018
+                    return p
+                end
+                local a, b, c, d = at(u0, 0.07, 1), at(u1, 0.07, 1), at(u1, 0.93, 1), at(u0, 0.93, 1)
+                local e, g, h, j = at(u0, 0.07, -1), at(u1, 0.07, -1), at(u1, 0.93, -1), at(u0, 0.93, -1)
+                f.trim:addQuadSym(d, c, b, a, 0.9, true)
+                f.trim:addQuadSym(e, g, h, j, 0.8, true)
+                f.trim:addQuadSym(a, b, g, e, 0.7, true)
+                f.trim:addQuadSym(c, d, j, h, 0.7, true)
+                f.trim:addQuadSym(b, c, h, g, 0.7, true)
+                f.trim:addQuadSym(d, a, e, j, 0.7, true)
+            end
+            f.glow:addStrut(t1, t2, f.h * 0.012, { mirror = true, sides = 4 })
+        end
+    end
+    f:bridge(0.44, 0.60, 0.09)
+    -- Pressed lumps, racked along the keel
+    for i = 0, 5 do
+        f.trim:addPrism(f:point(0, -0.42, -0.24 + i * 0.13), f.l * 0.07, { radius = f.h * 0.17, sides = 10 })
+        f.glow:addPrism(f:point(0, -0.42, -0.24 + i * 0.13), f.l * 0.016, { radius = f.h * 0.178, sides = 10 })
+    end
+    f:profile(f.hull, { { 0.62, 0.05, 0.18, 0, 0.20 }, { 0.78, 0.09, 0.34, 0, 0.20 }, { 0.92, 0.08, 0.28, 0, 0.20 } }, true)
+    f:drive(0.20, 0, 1.03, 0.26, "blade")
+end
+
 local builders = {
     motes = motes,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
@@ -1788,6 +2004,7 @@ local builders = {
     basilisk = twin, titan = twin, minotaur = twin,
     wisp = courier, banshee = jammer, gargoyle = sentinel, gorgon = gazer, selkie = selkie, chimera = chimera,
     roc = carrier, cyclops = siege, nidhogg = refinery,
+    tiamat = flagship, cetus = siegePlatform, ouroboros = jumpBreaker, apophis = sunHarvester,
 }
 
 local driveStyles = {
@@ -1879,6 +2096,7 @@ local finishes = {
     titan = 6, wraith = 7, blockadeRunner = 7, basilisk = 8,
     gorgon = 2, chimera = 3, selkie = 7, banshee = 5, gargoyle = 2,
     roc = 6, cyclops = 8, nidhogg = 3,
+    tiamat = 6, cetus = 2, ouroboros = 5, apophis = 5,
 }
 
 ---@param archetype string
@@ -2003,6 +2221,14 @@ function ShipModels.defaultDimensions(archetype)
         return { length = 7.4, beam = 2.5, height = 2.00 }
     elseif archetype == "nidhogg" then
         return { length = 6.8, beam = 3.4, height = 2.10 }
+    elseif archetype == "tiamat" then
+        return { length = 8.8, beam = 4.2, height = 2.40 }
+    elseif archetype == "cetus" then
+        return { length = 8.6, beam = 4.0, height = 2.60 }
+    elseif archetype == "ouroboros" then
+        return { length = 7.6, beam = 6.6, height = 1.80 }
+    elseif archetype == "apophis" then
+        return { length = 9.0, beam = 7.2, height = 2.20 }
     end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     return { length = 5.0, beam = 2.2, height = 1.3 }

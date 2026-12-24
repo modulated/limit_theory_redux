@@ -19,6 +19,7 @@ local BRACE_SPEED_MULT = 0.85
 ---   - `abilityThrustScale` (e.g., afterburner boost)
 ---   - `anchored` (0: a Worldscar Lance cuts the engines while it fires)
 ---   - `rooted` (0: a Barrow Anchor is down)
+---   - `siegeRange` (0: a Cetus has its anchors down)
 ---
 --- Returns `1` when `shipEntity` is nil or has no `ShipFlightControl`.
 ---@param shipEntity Entity|nil
@@ -28,7 +29,7 @@ function FlightModifierHelper.abilitySpeedMultiplier(shipEntity, now)
     if not shipEntity then return 1 end
     local flightCtrl = shipEntity:get(ConstructComponents.ShipFlightControl)
     if not flightCtrl then return 1 end
-    if flightCtrl.anchored or flightCtrl.rooted then return 0 end
+    if flightCtrl.anchored or flightCtrl.rooted or flightCtrl.siegeRange then return 0 end
     local tether = 1
     if flightCtrl.gravTetherScale then
         local currentTime = now
