@@ -1,4 +1,5 @@
 local ClosedRing = require("Modules.Constructs.Managers.ClosedRing")
+local Comms = require("Modules.NPC.Comms")
 local Factions = require("Modules.NPC.Factions")
 local Navigators = require("Modules.Navigation.Managers.Navigators")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
@@ -26,7 +27,7 @@ local ShipVoice = require("Shared.Audio.ShipVoice")
 ---@field update fun(game: Meridian, dt: number)
 local StrayRaids = { timer = nil, raid = nil }
 
-local WARN, CALM = { 1.0, 0.45, 0.35 }, { 0.80, 0.66, 1.00 }
+local WARN = { 1.0, 0.45, 0.35 }
 
 ---@type RNG|nil
 local rng = nil
@@ -77,8 +78,15 @@ function StrayRaids.strike(game, r)
         name = Navigators.strayName(r:getInt(1, 1000)),
     }
     StrayRaids.raid = raid
-    game:alert("RAID", string.format("%s has crossed in beside %s, nowhere near a gate. They have a stray.",
-        record.label, mark.label), WARN)
+    local text = Comms.formatStrayRaidEvent(game, "arrive", {
+        callsign = record.label,
+        faction = record.faction,
+        victim = mark.label,
+        target = raid.name,
+        position = spot,
+        seed = tostring(record.entity and record.entity.id or record.label) .. ":arrive",
+    })
+    game:alert("RAID", text, WARN)
     ShipVoice.play("scanner_activity")
     return raid
 end
@@ -94,7 +102,16 @@ local function finish(game, raid)
     end
     StrayRaids.raid = nil
     if NpcLifecycle:isAlive(raid.record) then
-        game:notify(raid.record.label .. " has crossed out, and left no wake to follow.", { 0.75, 0.8, 0.85 })
+        local text = Comms.formatStrayRaidEvent(game, "depart", {
+            callsign = raid.record.label,
+            faction = raid.record.faction,
+            target = raid.name,
+            seed = tostring(raid.record.entity and raid.record.entity.id or raid.record.label) .. ":depart",
+        })
+        Comms.emit(game, "comms", text, {
+            faction = raid.record.faction,
+            channelCooldown = 0.0,
+        })
         for _, record in ipairs({ raid.record, unpack(raid.guards) }) do
             if NpcLifecycle:isAlive(record) then game.npcs:remove(record, "crossed out") end
         end
@@ -102,8 +119,16 @@ local function finish(game, raid)
     end
     if not raid.record.killedByPlayer then return end
     if Navigators.held then
-        game:notify(string.format("A lifeboat leaves the wreck. %s drifts off without a word: you have a navigator.",
-            raid.name), CALM)
+        local text = Comms.formatStrayRaidEvent(game, "lifeboat", {
+            callsign = raid.record.label,
+            faction = Factions.Vesperate,
+            target = raid.name,
+            seed = tostring(raid.record.entity and raid.record.entity.id or raid.record.label) .. ":lifeboat",
+        })
+        Comms.emit(game, "comms", text, {
+            faction = Factions.Vesperate,
+            channelCooldown = 0.0,
+        })
         return
     end
     Navigators.rescue(game, raid.name, raid.grade)
@@ -122,7 +147,17 @@ function StrayRaids.update(game, dt)
         if hurt and not raid.leaving then
             raid.leaving = true
             raid.leavesAt = math.min(raid.leavesAt, (game.simTime or 0) + c.spool)
-            game:notify(string.format("%s is spooling up to cross out: %ds.", raid.record.label, c.spool), WARN)
+            local text = Comms.formatStrayRaidEvent(game, "spool", {
+                callsign = raid.record.label,
+                faction = raid.record.faction,
+                target = raid.name,
+                count = math.floor(c.spool),
+                seed = tostring(raid.record.entity and raid.record.entity.id or raid.record.label) .. ":spool",
+            })
+            Comms.emit(game, "comms", text, {
+                faction = raid.record.faction,
+                channelCooldown = 0.0,
+            })
         end
         if not alive or (game.simTime or 0) >= raid.leavesAt then finish(game, raid) end
         return
