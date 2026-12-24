@@ -739,9 +739,9 @@ check(baseEthosTokenCount == 0, "zero base templates contain {ethos}")
 check(baseGrammarErrors == 0, "all base templates render grammatically across all rank and warStatus states")
 
 -- ---------------------------------------------------------------------------
--- Test 8: Full reachability across all 15 doctrines & 63 base buckets
+-- Test 8: Full reachability across all 15 doctrines & 64 base buckets
 -- ---------------------------------------------------------------------------
-print("Test 8: Full reachability across all 15 doctrines and 63 base buckets")
+print("Test 8: Full reachability across all 15 doctrines and 64 base buckets")
 CommsData.reload()
 local reachData = CommsData.load()
 
@@ -794,7 +794,7 @@ for section, tbl in pairs(reachData) do
         collectBaseBuckets(tbl --[[@as table<string, string[]|table<string, string[]>>]], tostring(section), nil)
     end
 end
-check(#baseBuckets == 63, string.format("collected all 63 base buckets for reachability check (got %d)", #baseBuckets))
+check(#baseBuckets == 64, string.format("collected all 64 base buckets for reachability check (got %d)", #baseBuckets))
 
 local shadowedBuckets = 0
 local unreachableBaseTemplates = 0
@@ -850,7 +850,7 @@ for _, arch in ipairs(allArchs) do
     end
 end
 
-check(shadowedBuckets == 0, string.format("0 of 63 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
+check(shadowedBuckets == 0, string.format("0 of 64 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
 check(unreachableBaseTemplates == 0,
     string.format("all base templates are reachable across all 15 doctrines (missing=%d)", unreachableBaseTemplates))
 check(unreachableVoiceTemplates == 0,
@@ -883,7 +883,7 @@ CommsData.reload()
 -- ---------------------------------------------------------------------------
 print("Test 9: Contract briefings, escort boss taunts, and standing-critical hails")
 local savedLore9 = testPolity.lore
-local contractKinds = { "courier", "procure", "mining", "escort", "salvage", "survey", "raid", "hit", "smuggle" }
+local contractKinds = { "courier", "procure", "mining", "escort", "suppress", "salvage", "survey", "raid", "hit", "smuggle" }
 local contractBriefingsOk = true
 local contractAcceptOk = true
 local escortBossOk = true
@@ -908,7 +908,7 @@ for _, arch in ipairs(allArchs) do
     local vBounty = CommsData.bucket("voice", vt, "bounty")
     local vShip = CommsData.bucket("voice", vt, "ship")
 
-    -- All 9 specific contract kinds must preserve their kind-specific briefing and
+    -- All 10 specific contract kinds must preserve their kind-specific briefing and
     -- prepend doctrine voice.<tag>.contract flavor when authored for that archetype
     for _, kind in ipairs(contractKinds) do
         local kindBase = CommsData.bucket("contracts", "briefings", kind)
@@ -1069,7 +1069,7 @@ for _, arch in ipairs(allArchs) do
 end
 testPolity.lore = savedLore9
 
-check(contractBriefingsOk, "Comms.contractBriefing returns kind-specific templates for all 9 contract kinds across all 15 doctrines")
+check(contractBriefingsOk, "Comms.contractBriefing returns kind-specific templates for all 10 contract kinds across all 15 doctrines")
 check(contractAcceptOk, "Comms.emitContractEvent('accept') uses contracts.debriefs.accept rather than voice.<tag>.contract")
 check(escortBossOk, "Comms.emitEscortComms('wave_boss_taunt') never selects voice.<tag>.bounty templates")
 check(hostilePirateOk, "hostile pirate hails select from hail.pirate_hostile rather than voice.<tag>.ship")

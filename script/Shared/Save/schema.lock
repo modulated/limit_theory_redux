@@ -1,12 +1,12 @@
 {
-  "schema": 43,
+  "schema": 44,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "fd7e99ff7d59546f",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
     "Modules/Economy/Managers/BountyBoard.lua:BountyBoard:restore": "45be2ecca5740f87",
     "Modules/Economy/Managers/BountyBoard.lua:BountyBoard:snapshot": "4fbbae69fb6f6530",
-    "Modules/Economy/Managers/ContractBoard.lua:ContractBoard:restore": "4908f23de88cbf61",
-    "Modules/Economy/Managers/ContractBoard.lua:ContractBoard:snapshot": "b37ac48bee629703",
+    "Modules/Economy/Managers/ContractBoard.lua:ContractBoard:restore": "849c8019e0cace2d",
+    "Modules/Economy/Managers/ContractBoard.lua:ContractBoard:snapshot": "f64f4784e65bb5a5",
     "Modules/Economy/Managers/GalaxyEconomy.lua:GalaxyEconomy:restore": "e177f3b85e9d66f5",
     "Modules/Economy/Managers/GalaxyEconomy.lua:GalaxyEconomy:restoreState": "3665a33a1b5c726a",
     "Modules/Economy/Managers/GalaxyEconomy.lua:GalaxyEconomy:snapshot": "310ead32fb86ea75",

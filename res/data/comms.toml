@@ -408,6 +408,14 @@ escort = [
     "Armed escort charter ({tier}) out of {station}: Keep '{convoy}' intact through {system} ({warStatus}) and collect {reward}.",
 ]
 
+suppress = [
+    "{station} Tactical Command: {clan} raider wings have been probing {system} ({hostility} space). Launch on undock, eliminate {count} hostiles, and return for {tier} combat pay.",
+    "{faction} Fleet Operations ({tier} clearance): Organized {clan} strike groups are staging across {system}. Break every incoming wave and confirm {count} kills at {station} for {reward}.",
+    "Military suppression order from {station}: {faction} needs the {system} lanes swept clear while the sector is {warStatus}. Destroy {count} hostiles — expect reinforced {clan} wings.",
+    "{faction} Defense Desk: {clan} raiders are massing off {station}, {rankAddress}. Clear {count} hostiles in {system} under {doctrine} engagement rules: \"{motto}\"",
+    "Combat charter ({tier}) out of {station}: {faction} is paying {reward} to neutralize {count} {clan} hostiles operating in {system}. Undock armed — hostile wings will engage on departure.",
+]
+
 salvage = [
     "{station} Recovery Office: Long-range probes flagged an unstripped {archetype} in {system}. Strip the target cycles and report back for {tier} salvage pay.",
     "{faction} Salvage Desk ({tier} clearance): A drifting wreck field has been logged in {system}. Clear the priority caches before {clan} scavengers beat us to it.",
