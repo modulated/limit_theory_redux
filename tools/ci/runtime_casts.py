@@ -9,12 +9,14 @@ narrowed without workarounds.
 This module scans hand-written checked Lua scopes (`script/`, `tools/`,
 `engine/lib/phx/script/ffi_ext/`, and `engine/lib/phx/script/meta_manual/`,
 excluding auto-generated `engine/lib/phx/script/meta/` and `script/jit/`):
-  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast in `script/` and
-    `engine/lib/phx/script/ffi_ext/`.
+  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast in `script/`,
+    `engine/lib/phx/script/ffi_ext/`, and non-test `tools/` scripts
+    (`tools/` excluding `tools/tests/`).
   - Every full-override `---@cast` directive across all scanned directories
     (allowing safe `-<type>` / `-?` narrowing forms).
   - Every broad lossy `--[[@as ...]]` cast mentioning `TableVal`, `TableValue`,
-    or `unknown` in `tools/` (narrow mock casts in `tools/` stay allowed).
+    or `unknown` in `tools/tests/` (narrow mock casts in `tools/tests/` stay
+    allowed).
 
 Every finding is enforced strictly with zero allowance.
 """
@@ -26,8 +28,8 @@ from dataclasses import dataclass
 
 from _lua_ratchet import mask_string_literals, scan_one_type
 
-RUNTIME_AS_PREFIXES = ("script/", "engine/lib/phx/script/ffi_ext/")
-BROAD_AS_PREFIXES = ("tools/",)
+RUNTIME_AS_PREFIXES = ("script/", "engine/lib/phx/script/ffi_ext/", "tools/")
+BROAD_AS_PREFIXES = ("tools/tests/",)
 
 _CAST_TAG_RE = re.compile(r"---@cast\b(.*)$")
 _CAST_VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*\s+(.*)$")
@@ -140,8 +142,8 @@ def _is_narrowing_cast(rhs: str) -> bool:
 
 def scan(text: str, rel_path: str = "script/") -> list[RuntimeCast]:
     """Scan a Lua file for unchecked inline `--[[@as ...]]` casts and full-override `---@cast` directives."""
-    check_all_as = rel_path.startswith(RUNTIME_AS_PREFIXES)
     check_broad_as = rel_path.startswith(BROAD_AS_PREFIXES)
+    check_all_as = not check_broad_as and rel_path.startswith(RUNTIME_AS_PREFIXES)
     found: list[RuntimeCast] = []
     for line_no, line in enumerate(text.splitlines(), start=1):
         as_spans, cast_hit = _scan_line(line)

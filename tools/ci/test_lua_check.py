@@ -1546,6 +1546,10 @@ class RuntimeCasts(unittest.TestCase):
             "---@cast mock -nil",
         ])
         self.assertEqual(
+            [(h.kind, h.line) for h in lc.runtime_casts.scan(tools_src, "tools/economy-sim.lua")],
+            [("as", 1), ("as", 2), ("as", 3), ("cast", 4)],
+        )
+        self.assertEqual(
             [(h.kind, h.line) for h in lc.runtime_casts.scan(tools_src, "tools/tests/test-foo.lua")],
             [("broad-as", 2), ("broad-as", 3), ("cast", 4)],
         )

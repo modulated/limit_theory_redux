@@ -213,7 +213,7 @@ local ScenarioRegistry = require("economy-scenarios.registry")
 ---@param levelIndex? integer
 ---@return integer|nil
 local function levelNpcs(role, levelIndex)
-    local levels = Config.game.hostility and Config.game.hostility.levels --[[@as table<integer, { npcs?: table<string, integer> }>|nil]]
+    local levels = Config.game.hostility and Config.game.hostility.levels
     local level = levels and levels[levelIndex or Config.game.hostility.homeLevel or 1]
     return level and level.npcs and level.npcs[role]
 end
@@ -301,6 +301,78 @@ local function fail(message)
     os.exit(1)
 end
 
+---@class (exact) SimMockDock : StationDock
+---@field __index? SimMockDock
+local SimMockDockMT = {}
+SimMockDockMT.__index = SimMockDockMT
+
+---@class (exact) SimMockGame : Meridian
+---@field __index? SimMockGame
+local SimMockGameMT = {}
+SimMockGameMT.__index = SimMockGameMT
+
+---@class (exact) SimMockNpcRecord : NpcRecord
+---@field __index? SimMockNpcRecord
+local SimMockNpcRecordMT = {}
+SimMockNpcRecordMT.__index = SimMockNpcRecordMT
+
+---@class (exact) SimMockRecipe : ProductionDefinition
+---@field __index? SimMockRecipe
+local SimMockRecipeMT = {}
+SimMockRecipeMT.__index = SimMockRecipeMT
+
+---@class (exact) SimMockGalaxy : Galaxy
+---@field __index? SimMockGalaxy
+local SimMockGalaxyMT = {}
+SimMockGalaxyMT.__index = SimMockGalaxyMT
+
+---@class (exact) SimMockGalaxySystem : GalaxySystem
+---@field __index? SimMockGalaxySystem
+local SimMockGalaxySystemMT = {}
+SimMockGalaxySystemMT.__index = SimMockGalaxySystemMT
+
+---@class (exact) SimMiningLaserSpec
+---@field cycle number
+---@field units number
+
+--- Read the player's Mining Laser Mk I cycle and unit yield from modules.toml.
+---@param required boolean
+---@return SimMiningLaserSpec
+local function loadMiningLaser(required)
+    local data = require("Shared.Data.Toml").load("modules.toml")
+    local modules = data.module
+    if type(modules) == "table" then
+        for _, entry in ipairs(modules) do
+            if type(entry) == "table" and entry.item == "Mining Laser Mk I" then
+                local tool = entry.tool
+                if type(tool) == "table" then
+                    local cycle, units = tool.cycle, tool.units
+                    if type(cycle) == "number" and type(units) == "number" then
+                        return { cycle = cycle, units = units }
+                    end
+                end
+            end
+        end
+    end
+    if required then
+        fail("no Mining Laser Mk I with a tool in res/data/modules.toml")
+    end
+    return { cycle = 5, units = 3 }
+end
+
+--- Point MarketSystem at one actor's store (or detach when `store` is nil).
+---@param store StockComponent|nil
+local function useStore(store)
+    if store then
+        MarketSystem:setPlayerAccess({
+            hangar = function() return store end,
+            cargo = function() return store end,
+        })
+    else
+        MarketSystem.player = nil
+    end
+end
+
 ---@class (exact) SimCliOption
 ---@field flag string
 ---@field alias? string
@@ -308,7 +380,8 @@ end
 ---@field kind string
 ---@field field? string
 ---@field optField? string
----@field apply? fun(v: boolean|number|string)
+---@field applyFlag? fun()
+---@field applyNumber? fun(v: number)
 ---@field help string
 
 --- Single CLI option registry: drives flag parsing, --config key validation,
@@ -316,15 +389,15 @@ end
 ---@type SimCliOption[]
 local OPTION_REGISTRY = {
     { flag = "--config", value = "FILE", kind = "config", help = "read options from a Lua preset file (tools/economy-presets/)" },
-    { flag = "--days", value = "N", kind = "number", apply = function(v) args.hours = v * 24 end, help = "days to simulate (default 2)" },
+    { flag = "--days", value = "N", kind = "number", applyNumber = function(v) args.hours = v * 24 end, help = "days to simulate (default 2)" },
     { flag = "--hours", value = "N", kind = "number", field = "hours", help = "hours to simulate (overrides --days)" },
     { flag = "--step", value = "S", kind = "number", field = "step", help = "reporting step in seconds (default 2; >2s sub-steps internally at <=2s)" },
     { flag = "--stations", value = "N", kind = "number", field = "stations", help = "stations in each system (default 2)" },
     { flag = "--systems", value = "N", kind = "number", field = "systems", help = "star systems linked by gates in a ring (default 1)" },
     { flag = "--offscreen", kind = "flag", field = "offscreen", help = "run non-home systems in background via GalaxyEconomy" },
-    { flag = "--miners", value = "N", kind = "number", apply = function(v) args.miners = v --[[@as integer]]; args.minersSet = true end, help = "NPC miners per system (default: hostility level miner count)" },
-    { flag = "--workers", value = "N", kind = "number", apply = function(v) args.workers = v --[[@as integer]]; args.workersSet = true end, help = "docked workers shared across stations (default: level worker count)" },
-    { flag = "--level", value = "N", kind = "number", apply = function(v) args.level = v --[[@as integer]]; args.levelSet = true end, help = "hostility level (default " .. tostring(defaultLevel) .. ": 1 Secure, 3 Contested, 4 Lawless)" },
+    { flag = "--miners", value = "N", kind = "number", applyNumber = function(v) args.miners = math.floor(v); args.minersSet = true end, help = "NPC miners per system (default: hostility level miner count)" },
+    { flag = "--workers", value = "N", kind = "number", applyNumber = function(v) args.workers = math.floor(v); args.workersSet = true end, help = "docked workers shared across stations (default: level worker count)" },
+    { flag = "--level", value = "N", kind = "number", applyNumber = function(v) args.level = math.floor(v); args.levelSet = true end, help = "hostility level (default " .. tostring(defaultLevel) .. ": 1 Secure, 3 Contested, 4 Lawless)" },
     { flag = "--hideout", kind = "flag", field = "hideout", help = "mark the last station in system 1 as a pirate hideout" },
     { flag = "--merchants", value = "N", kind = "number", field = "merchants", help = "pirate merchants calling at the hideout" },
     { flag = "--pillage", value = "P", kind = "number", field = "pillage", help = "share of lost lawful haulers pillaged by pirates (default 0.75)" },
@@ -348,7 +421,7 @@ local OPTION_REGISTRY = {
     { flag = "--set", value = "path=value", kind = "set", help = "override a Config.game value, e.g. trade.spread=0.2" },
     { flag = "--watch", value = "\"a,b,c\"", kind = "string", field = "watch", help = "comma-separated item display names for per-hour table" },
     { flag = "--csv", value = "FILE", kind = "string", field = "csv", help = "write per-hour series as CSV" },
-    { flag = "--quiet", kind = "flag", apply = function() quiet = true end, help = "print summary only (omit per-hour table)" },
+    { flag = "--quiet", kind = "flag", applyFlag = function() quiet = true end, help = "print summary only (omit per-hour table)" },
     { flag = "--recipes", kind = "flag", field = "recipes", help = "print equilibrium recipe margins/payback and exit" },
     { flag = "--reprice", value = "[markup]", kind = "optional_number", field = "reprice", optField = "markup", help = "suggest equilibrium prices for made items and exit" },
     { flag = "--floor", kind = "flag", field = "floor", help = "with --reprice, only raise underpriced items" },
@@ -370,8 +443,8 @@ end
 local OPTION_BY_FLAG = {}
 for _, opt in ipairs(OPTION_REGISTRY) do
     OPTION_BY_FLAG[opt.flag] = opt
-    if opt.alias then
-        local alias = opt.alias --[[@as string]]
+    local alias = opt.alias
+    if alias then
         OPTION_BY_FLAG[alias] = opt
     end
 end
@@ -391,33 +464,52 @@ local function printHelp()
     end
 end
 
+---@alias SimConfigScalar boolean|number|string
+---@class (exact) SimConfigNode
+---@field [string] SimConfigScalar|SimConfigNode|nil
+
 --- Set `Config.game.a.b = value` from a `a.b=value` string.
 ---@param assignment string
 local function applyOverride(assignment)
     local path, value = assignment:match("^([%w_%.]+)=(.+)$")
-    if not path then fail("--set wants path=value, not '" .. assignment .. "'") end
-    local target = Config.game --[[@as table<string, boolean|number|string|table<string, boolean|number|string>>]]
+    if not path or not value then
+        fail("--set wants path=value, not '" .. assignment .. "'")
+        return
+    end
     ---@type string[]
     local keys = {}
-    for key in (path:gmatch("[^%.]+") --[[@as fun(): string?]]) do
+    for key in path:gmatch("[^%.]+") do
         keys[#keys + 1] = key
     end
+    ---@type ConfigGame|SimConfigNode
+    local target = Config.game
     for i = 1, #keys - 1 do
-        local nextTarget = target[keys[i]]
-        if type(nextTarget) ~= "table" then fail("no such config table: " .. path) end
-        target = nextTarget --[[@as table<string, boolean|number|string|table<string, boolean|number|string>>]]
+        ---@type SimConfigScalar|SimConfigNode|nil
+        local nextTarget = rawget(target, keys[i])
+        if type(nextTarget) ~= "table" then
+            fail("no such config table: " .. path)
+            return
+        end
+        target = nextTarget
     end
     local last = keys[#keys]
-    if target[last] == nil then fail("no such config value: Config.game." .. path) end
+    if rawget(target, last) == nil then
+        fail("no such config value: Config.game." .. path)
+        return
+    end
     local number = tonumber(value)
     if number then
-        target[last] = number
+        rawset(target, last, number)
     elseif value == "true" or value == "false" then
-        target[last] = value == "true"
+        rawset(target, last, value == "true")
     else
-        target[last] = value
+        rawset(target, last, value)
     end
 end
+
+---@alias SimPresetSet table<string|integer, string|number|boolean>
+---@alias SimPresetValue boolean|number|string|SimPresetSet
+---@alias SimPresetConfig table<string, SimPresetValue>
 
 --- Expand `--config FILE` into the options it stands for, in place, so the
 --- rest of the parsing (and the child runs of --seeds) sees plain options.
@@ -432,27 +524,29 @@ do
             local chunk, err = loadfile(file)
             if not chunk then fail("--config: " .. tostring(err)) end
             assert(chunk)
+            ---@type boolean, SimPresetConfig|string
             local ok, conf = pcall(chunk)
             if not ok or type(conf) ~= "table" then
                 fail("--config: " .. file .. " must return a table" .. (ok and "" or (": " .. tostring(conf))))
             end
-            local confTbl = conf --[[@as table<string, boolean|number|string|table<string|integer, string|number|boolean>>]]
+            ---@cast conf -string
             -- In a fixed order, so the same file always means the same run
             ---@type string[]
             local keys = {}
-            for key in pairs(confTbl) do
+            for key in pairs(conf) do
                 if type(key) ~= "string" then fail("--config: keys are option names, not " .. tostring(key)) end
                 keys[#keys + 1] = key
             end
             table.sort(keys)
             for _, key in ipairs(keys) do
-                local value = confTbl[key]
+                local value = conf[key]
                 local flag = "--" .. key:gsub("_", "-")
                 if key == "set" then
                     if type(value) ~= "table" then fail("--config: set is a list or a table") end
+                    ---@cast value -boolean, -number, -string
                     ---@type string[]
                     local sets = {}
-                    for k, v in pairs(value --[[@as table<string|integer, string|number|boolean>]]) do
+                    for k, v in pairs(value) do
                         sets[#sets + 1] = type(k) == "number" and tostring(v) or (k .. "=" .. tostring(v))
                     end
                     table.sort(sets)
@@ -494,15 +588,16 @@ do
             printHelp()
             os.exit(0)
         elseif opt.kind == "flag" then
-            if opt.apply then opt.apply(true) elseif opt.field then args[opt.field] = true end
+            if opt.applyFlag then opt.applyFlag() elseif opt.field then args[opt.field] = true end
         elseif opt.kind == "number" then
             local raw = nextArg()
             local num = tonumber(raw)
             if not num then fail(a .. " wants a number, not '" .. tostring(raw) .. "'") end
-            if opt.apply then opt.apply(num --[[@as number]]) elseif opt.field then args[opt.field] = num end
+            ---@cast num -nil
+            if opt.applyNumber then opt.applyNumber(num) elseif opt.field then args[opt.field] = num end
         elseif opt.kind == "string" then
             local raw = nextArg()
-            if opt.apply then opt.apply(raw) elseif opt.field then args[opt.field] = raw end
+            if opt.field then args[opt.field] = raw end
         elseif opt.kind == "optional_number" then
             if opt.field then args[opt.field] = true end
             local following = arg[i + 1]
@@ -632,7 +727,7 @@ if args.reprice then
             end
             if count > 0 then
                 ---@type number
-                local target = (inputCost * (markup --[[@as number]]) - others) / count
+                local target = (inputCost * markup - others) / count
                 if args.floor then
                     price[id] = math.max(basePrice[id] or 1, math.ceil(target))
                 else
@@ -785,10 +880,8 @@ if args.selftest then
     check(not importsTurret, "no import of a wanted part")
 
     -- The board asks for the parts
-    local dockRaw = { key = "s1", label = "S1", entity = station, faction = "trader" }
-    local dock = dockRaw --[[@as StationDock]]
-    local gameRaw = { simTime = 0, currentSystemId = 1 }
-    local game = gameRaw --[[@as Meridian]]
+    local dock = setmetatable({ key = "s1", label = "S1", entity = station, faction = "trader" }, SimMockDockMT)
+    local game = setmetatable({ simTime = 0, currentSystemId = 1 }, SimMockGameMT)
     local offer = ContractBoard:draw(game, dock, "procure")
     check(offer and offer.rebuild, "procure offer comes from the rebuild order: " .. tostring(offer and offer.title))
     assert(offer ~= nil and offer.itemId ~= nil and offer.units ~= nil)
@@ -875,9 +968,11 @@ if args.selftest then
     check(next(pirateOrder.needs) == nil, "the merchant's parts fill the order")
 
     -- Wrecks: 20-30% of what a ship carried comes through
-    local haulerRaw = { manifest = { { id = steel.id, units = 100 } }, cargo = { itemId = turret.id, count = 10 },
-                        plunder = { { id = steel.id, units = 100 } } }
-    local hauler = haulerRaw --[[@as NpcRecord]]
+    local hauler = setmetatable({
+        manifest = { { id = steel.id, units = 100 } },
+        cargo = { itemId = turret.id, count = 10 },
+        plunder = { { id = steel.id, units = 100 } },
+    }, SimMockNpcRecordMT)
     local lo, hi = 1e9, 0
     for _ = 1, 50 do
         local survived = Manifests.survivors(hauler, rng)
@@ -1120,38 +1215,35 @@ if args.selftest then
     end
 
     -- Synthetic recipes violating markup or cr/h ceilings must be caught
-    local synthMarkupRaw = {
+    local synthMarkup = setmetatable({
         displayName = "Synthetic Markup Outlier",
         class = Class.Factory,
         duration = 10000,
         inputs = { { item = { startEquilibriumPrice = 100 }, count = 10 } },
         outputs = { { item = { startEquilibriumPrice = 5000 }, count = 1 } },
-    }
-    local synthMarkup = synthMarkupRaw --[[@as ProductionDefinition]]
+    }, SimMockRecipeMT)
     local synthMarkupHits = auditRecipeBalance({ synthMarkup }, RECIPE_BALANCE_LIMITS)
     check(#synthMarkupHits == 1 and synthMarkupHits[1]:find("markup", 1, true) ~= nil,
         "balance audit catches synthetic markup outlier")
 
-    local synthCphRaw = {
+    local synthCph = setmetatable({
         displayName = "Synthetic Cr/h Outlier",
         class = Class.Factory,
         duration = 10,
         inputs = { { item = { startEquilibriumPrice = 1000 }, count = 10 } },
         outputs = { { item = { startEquilibriumPrice = 16000 }, count = 1 } },
-    }
-    local synthCph = synthCphRaw --[[@as ProductionDefinition]]
+    }, SimMockRecipeMT)
     local synthCphHits = auditRecipeBalance({ synthCph }, RECIPE_BALANCE_LIMITS)
     check(#synthCphHits == 1 and synthCphHits[1]:find("cr/h", 1, true) ~= nil,
         "balance audit catches synthetic cr/h outlier")
 
-    local synthPowerCphRaw = {
+    local synthPowerCph = setmetatable({
         displayName = "Synthetic Powerplant Cr/h Outlier",
         class = Class.Powerplant,
         duration = 10,
         inputs = { { item = { startEquilibriumPrice = 1000, group = "Consumable" }, count = 10 } },
         outputs = { { item = { startEquilibriumPrice = 16000 }, count = 1 } },
-    }
-    local synthPowerCph = synthPowerCphRaw --[[@as ProductionDefinition]]
+    }, SimMockRecipeMT)
     local synthPowerCphHits = auditRecipeBalance({ synthPowerCph }, RECIPE_BALANCE_LIMITS)
     check(#synthPowerCphHits == 1 and synthPowerCphHits[1]:find("cr/h", 1, true) ~= nil,
         "balance audit catches synthetic Powerplant cr/h outlier")
@@ -1160,15 +1252,7 @@ if args.selftest then
     check(q.cost == math.ceil(100 * Config.game.economy.hullRepairCost * Config.game.economy.noPlatingMarkup), "no station: dear rate")
 
     -- Modular scenario plugin self-tests (exploration + progression loops)
-    local selftestLaser = (function()
-        local data = require("Shared.Data.Toml").load("modules.toml") --[[@as { module?: { item?: string, tool?: { cycle: number, units: number } }[] }]]
-        for _, m in ipairs(data.module or {}) do
-            if m.item == "Mining Laser Mk I" and m.tool then
-                return { cycle = m.tool.cycle, units = m.tool.units }
-            end
-        end
-        return { cycle = 5, units = 3 }
-    end)()
+    local selftestLaser = loadMiningLaser(false)
     ---@type HeadlessSystemOre[]
     local selftestOres = {}
     for _, ore in ipairs(OreData.fallback()) do
@@ -1206,11 +1290,7 @@ if args.selftest then
         StationTradeSystem = StationTradeSystem,
         PlayerWallet = PlayerWallet,
         makeEntity = FakeEntity,
-        ---@param s StockComponent|nil
-        useStore = function(s)
-            local access = { hangar = function() return s end, cargo = function() return s end }
-            MarketSystem:setPlayerAccess(access --[[@as MarketPlayerAccess]])
-        end,
+        useStore = useStore,
         ---@param actor EconomySimActor
         ---@param fn fun()
         withWallet = function(actor, fn)
@@ -1289,7 +1369,7 @@ if args.seeds > 1 then
             batch[#batch + 1] = { seed = s, pipe = assert(io.popen(command)) }
         end
         for _, job in ipairs(batch) do
-            local raw = (job.pipe:read("*a") or "") --[[@as string]]
+            local raw = tostring(job.pipe:read("*a") or "")
             job.pipe:close()
             local exitCode = tonumber(raw:match("\n__ECONOMY_SIM_EXIT__:(%d+)%s*$"))
             local text = raw:gsub("\n__ECONOMY_SIM_EXIT__:%d+%s*$", "")
@@ -1403,15 +1483,6 @@ end
 -- The system: stations, miners, a trader
 ------------------------------------------------------------------------------
 
---- The market moves the player's goods through one store at a time; each
---- actor here (the trader, the prospector, the crafter) has its own, so the
---- accessor is pointed at whichever of them is trading.
----@param store StockComponent|nil
-local function useStore(store)
-    local access = { hangar = function() return store end, cargo = function() return store end }
-    MarketSystem:setPlayerAccess(access --[[@as MarketPlayerAccess]])
-end
-
 ---@class (exact) SimOreEntry
 ---@field def ItemDefinition
 ---@field weight number
@@ -1421,12 +1492,22 @@ end
 ---@field total number
 
 ---@class (exact) SimStation : HeadlessEntity
+---@field __index? SimStation
 ---@field marketKey string
 ---@field stationArchetype string
 ---@field isTradeHub boolean
 ---@field systemHostility integer
 ---@field system SimSystem
 ---@field lineState table<ProductionLine, { wasRunning: boolean, lastId: integer, runs: integer, idleSeconds: number, uncrewed: number, full: number, unprofitable: number, starved: number, retools: integer }>
+local SimStationMT = {}
+SimStationMT.__index = SimStationMT
+setmetatable(SimStationMT, { __index = getmetatable(FakeEntity("__proto")) })
+
+---@param name string
+---@return SimStation
+local function makeSimStation(name)
+    return setmetatable({ name = name, comps = {} }, SimStationMT)
+end
 
 ---@class (exact) SimHauler
 ---@field sys SimSystem
@@ -1481,9 +1562,10 @@ local function pickSystemOres()
             pick = pick - ore.weight
             if pick <= 0 then at = i break end
         end
-        local ore = assert(table.remove(pool, at)) --[[@as SimOreEntry]]
+        local ore = pool[at]
+        table.remove(pool, at)
         picked[#picked + 1] = ore
-        total = (total --[[@as number]]) + ore.weight
+        total = total + ore.weight
     end
     picked.total = total
     return picked
@@ -1547,9 +1629,11 @@ end
 --- system's (`homeStations`).
 ---@type SimStation[]
 local stations = {}
+---@type table<Entity, SimStation>
+local stationByEntity = {}
 for k, sys in ipairs(systems) do
     for index = 1, args.stations do
-        local station = FakeEntity(#systems > 1 and ("S" .. k .. " Station " .. index) or ("Station " .. index)) --[[@as SimStation]]
+        local station = makeSimStation(#systems > 1 and ("S" .. k .. " Station " .. index) or ("Station " .. index))
         -- Assign archetypes matching WorldAndScene.lua
         if index == 1 then
             station.stationArchetype = "tradeHub"
@@ -1572,8 +1656,8 @@ for k, sys in ipairs(systems) do
         -- system's workers, as if they were docked the whole time
         local workforce = assert(station:add(WorkforceComponent(ProductionSystem.standingCrew(station.stationArchetype))))
         for worker = 1, math.floor(args.workers / args.stations + 0.5) do
-            local workerRec = { worker = worker, station = index }
-            workforce:arrive(workerRec --[[@as NpcRecord]])
+            local workerRec = setmetatable({ worker = worker, station = index }, SimMockNpcRecordMT)
+            workforce:arrive(workerRec)
         end
         ProductionSystem:assign(station, rng, index == 1 or station.stationArchetype == "shipyard", sys.oreIds,
             station.stationArchetype)
@@ -1588,6 +1672,7 @@ for k, sys in ipairs(systems) do
         end
         sys.stations[index] = station
         stations[#stations + 1] = station
+        stationByEntity[station] = station
     end
 end
 local homeStations = systems[1].stations
@@ -1791,16 +1876,23 @@ end
 --- stations are written down as the player's jump would leave them, and
 --- only the first system's stay live.
 local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
-local galaxy = {
-    systems = {} --[[@as table<integer, { id: integer, hostility: integer }>]],
-    links = {} --[[@as { id: integer, a: integer, b: integer }[] ]],
-}
+local galaxy = setmetatable({
+    systems = {},
+    links = {},
+    radius = 0,
+}, SimMockGalaxyMT)
 if args.offscreen and #systems > 1 then
     for k, sys in ipairs(systems) do
-        galaxy.systems[k] = { id = k, hostility = args.level }
+        galaxy.systems[k] = setmetatable({ id = k, hostility = args.level }, SimMockGalaxySystemMT)
         for _, there in ipairs(sys.links) do
             if sys.index < there.index then
-                galaxy.links[#galaxy.links + 1] = { id = #galaxy.links + 1, a = sys.index, b = there.index }
+                galaxy.links[#galaxy.links + 1] = {
+                    id = #galaxy.links + 1,
+                    a = sys.index,
+                    b = there.index,
+                    distance = 1,
+                    inTree = true,
+                }
             end
         end
     end
@@ -2068,16 +2160,7 @@ end
 ---@type fun(itemId: integer, side: string): SimStation|nil, integer|nil
 local bestQuote
 
-local laser = (function()
-    local data = require("Shared.Data.Toml").load("modules.toml") --[[@as { module?: { item?: string, tool?: { cycle: number, units: number } }[] }]]
-    for _, module in ipairs(data.module or {}) do
-        if module.item == "Mining Laser Mk I" and module.tool then
-            return { cycle = module.tool.cycle, units = module.tool.units }
-        end
-    end
-    fail("no Mining Laser Mk I with a tool in res/data/modules.toml")
-    return { cycle = 5, units = 3 }
-end)()
+local laser = loadMiningLaser(true)
 
 --- Seconds the player's laser takes to cut `units` of an ore: the laser's
 --- rate, longer for the rarer ores (ores.toml [rarity]).
@@ -2478,10 +2561,24 @@ end
 -- deals in, as the station values it against equilibrium. A price level
 -- far under 1 is a glut economy (cheap goods, wide spreads between
 -- stations); time spent at a scarcity bound means the stock is running away.
+---@class (exact) SimMarketItemStats
+---@field def ItemDefinition
+---@field station integer
+---@field n integer
+---@field low integer
+---@field high integer
+---@field sum number
+
+---@class (exact) SimMarketLevel
+---@field sum number
+---@field n integer
+---@field items table<string, SimMarketItemStats>
+
+---@type SimMarketLevel
 local level = {
     sum = 0,
     n = 0,
-    items = {} --[[@as table<string, { def: ItemDefinition, station: integer, n: integer, low: integer, high: integer, sum: number }>]],
+    items = {},
 }
 local function sampleMarket()
     local cfg = Config.game.trade
@@ -2557,20 +2654,52 @@ out("")
 --- level spawns (only roles that are rebuilt). A pirate is rebuilt at the
 --- hideout (--hideout; without one it comes from outside, as in the game),
 --- a lawful ship at the other stations.
+---@class (exact) SimCombatRoleWeight
+---@field role string
+---@field weight number
+
+---@class (exact) SimCombatSide
+---@field built integer
+---@field shippedIn integer
+---@field down number
+---@field lost integer
+---@field notRebuilt? integer
+
+---@class (exact) SimCombatMerchant
+---@field timer number
+
+---@class (exact) SimCombatRaid
+---@field timer number
+---@field cargo CargoOrder[]
+
+---@class (exact) SimCombatState
+---@field timer number
+---@field clock number
+---@field roles SimCombatRoleWeight[]
+---@field total number
+---@field lost integer
+---@field lawful SimCombatSide
+---@field pirate SimCombatSide
+---@field merchants SimCombatMerchant[]
+---@field supplied number
+---@field plundered number
+---@field raids SimCombatRaid[]
+
+---@type SimCombatState
 local combat = {
     timer = 0, clock = 0,
-    roles = {} --[[@as { role: string, weight: number }[] ]],
+    roles = {},
     total = 0, lost = 0,
     lawful = { built = 0, shippedIn = 0, down = 0, lost = 0 },
     pirate = { built = 0, shippedIn = 0, down = 0, lost = 0, notRebuilt = 0 },
-    merchants = {} --[[@as { timer: number }[] ]],
+    merchants = {},
     supplied = 0, plundered = 0,
-    raids = {} --[[@as { timer: number, cargo: CargoOrder[] }[] ]],
+    raids = {},
 }
 ---@param role string
 ---@return boolean
 local function isPirateRole(role)
-    local roles = Config.game.npc.roles --[[@as table<string, { faction?: string }>]]
+    local roles = Config.game.npc.roles
     local stats = roles[role]
     return stats ~= nil and stats.faction == "pirate"
 end
@@ -2587,7 +2716,7 @@ for _, station in ipairs(homeStations) do
 end
 if args.combat > 0 then
     Attrition:reset()
-    local hLevels = Config.game.hostility.levels --[[@as table<integer, { npcs?: table<string, number> }>]]
+    local hLevels = Config.game.hostility.levels
     local hLevel = hLevels[args.level or Config.game.hostility.homeLevel or 1]
     for role, n in pairs(hLevel and hLevel.npcs or {}) do
         if n > 0 and Attrition.rebuilds(role) then
@@ -2624,11 +2753,12 @@ local function updateCombat(dt)
         if not Attrition:lose(role, at) and pirate then side.notRebuilt = side.notRebuilt + 1 end
         -- A hauler pirates shot down: what came through its wreck, flown home
         if hideout and (role == "trader" or role == "blockadeRunner" or role == "miner") and rng:getUniform() < args.pillage then
-            local wreck = { manifest = Manifests.roll(role, rng) }
+            local wreck = setmetatable({ manifest = Manifests.roll(role, rng) }, SimMockNpcRecordMT)
             if role == "miner" then
-                wreck.cargo = { itemId = pickOre(systems[1].ores).id, count = Config.game.npc.roles.miner.cargo or 12 }
+                local minerCargo = Config.game.npc.roles.miner.cargo or 12
+                wreck.cargo = { itemId = pickOre(systems[1].ores).id, count = minerCargo, capacity = minerCargo }
             end
-            combat.raids[#combat.raids + 1] = { timer = args.trip, cargo = Manifests.survivors(wreck --[[@as NpcRecord]], rng) }
+            combat.raids[#combat.raids + 1] = { timer = args.trip, cargo = Manifests.survivors(wreck, rng) }
         end
     end
     for index = #combat.raids, 1, -1 do
@@ -2692,37 +2822,69 @@ local FactionRanks = require("Modules.NPC.FactionRanks")
 FactionRanks:reset()
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local LootData = require("Shared.Data.LootData")
+---@class (exact) SimContractPlan
+---@field seconds number
+---@field net number
+---@field reward? number
+---@field jumps? integer
+---@field repair? number
+
+---@class (exact) SimContractJob
+---@field offer Contract
+---@field plan SimContractPlan
+---@field station SimStation
+
+---@class (exact) SimContractorState
+---@field credits number
+---@field hold StockComponent
+---@field timer number
+---@field job SimContractJob|nil
+---@field done integer
+---@field failed integer
+---@field earned number
+---@field spent number
+---@field repairs number
+---@field kinds table<string, integer>
+---@field byKind table<string, { net: number, seconds: number }>
+---@field clock number
+
+---@type SimContractorState
 local contractor = {
     credits = Config.game.economy.startingCredits, hold = StockComponent(Config.game.cargo.holdCapacity),
     timer = 0,
-    job = nil --[[@as { offer: Contract, plan: { seconds: number, net: number, reward?: number, jumps?: integer, repair?: number }, station: Entity }|nil]],
+    job = nil,
     done = 0, failed = 0, earned = 0, spent = 0, repairs = 0,
-    kinds = {} --[[@as table<string, integer>]],
-    byKind = {} --[[@as table<string, { net: number, seconds: number }>]], -- kind -> { net, seconds }: what each kind paid an hour
+    kinds = {},
+    byKind = {}, -- kind -> { net, seconds }: what each kind paid an hour
     clock = 0,   -- the game clock the boards refresh by
 }
 
 --- The game's view of the system, as ContractBoard asks for it.
 ---@return Meridian, StationDock[]
 local function boardGame()
-    ---@type { key: string, label: string, entity: SimStation, faction: string }[]
-    local docksRaw = {}
+    ---@type StationDock[]
+    local docks = {}
     for _, station in ipairs(homeStations) do
-        docksRaw[#docksRaw + 1] = { key = station.marketKey, label = station.name, entity = station, faction = "trader" }
+        docks[#docks + 1] = setmetatable({
+            key = station.marketKey,
+            label = station.name,
+            entity = station,
+            faction = "trader",
+        }, SimMockDockMT)
     end
-    local gameRaw = {
+    local game = setmetatable({
         simTime = contractor.clock, currentSystemId = 1,
-        npcs = { places = { docks = docksRaw, gates = {} } },
+        npcs = { places = { docks = docks, gates = {} } },
         systemOreIds = function() return oreIds end,
         currentHostility = function() return nil, args.level or 1 end,
-    }
-    return gameRaw --[[@as Meridian]], docksRaw --[[@as StationDock[] ]]
+    }, SimMockGameMT)
+    return game, docks
 end
 
 --- What an offer would take and pay: { seconds, net } or nil when the player
 --- cannot do it (an ore the system has no rock of, goods nobody sells).
 ---@param offer Contract
----@return { seconds: number, net: number, reward?: number, jumps?: integer, repair?: number }|nil
+---@return SimContractPlan|nil
 local function planContract(offer)
     local c = Config.game.contracts
     local def = offer.itemId and Items:getDefinition(offer.itemId)
@@ -2736,7 +2898,7 @@ local function planContract(offer)
         local here = false
         for _, id in ipairs(oreIds) do if id == offer.itemId then here = true end end
         if not here or contractor.hold:getRoomFor(offer.itemId) < offer.units then return nil end
-        return { seconds = (cutSeconds(offer.itemId, offer.units) --[[@as number]]) + args.trip, net = offer.reward }
+        return { seconds = cutSeconds(offer.itemId, offer.units) + args.trip, net = offer.reward }
     elseif offer.kind == "courier" then
         -- The board only offers stations of this system here; a courier run
         -- is as often one to three jumps out, paid as the game pays it
@@ -2781,7 +2943,7 @@ local function updateContractorInner(dt)
                 contractor.failed = contractor.failed + 1
             end
             -- Whatever is left over goes back to the market
-            local jobStation = job.station --[[@as SimStation]]
+            local jobStation = job.station
             for _, row in ipairs(contractor.hold:list()) do
                 MarketSystem:sellAtMarket(jobStation, jobStation.marketKey, row.item.id, row.units)
             end
@@ -2817,7 +2979,7 @@ local function updateContractorInner(dt)
     local game, docks = boardGame()
     ---@type Contract|nil
     local best
-    ---@type { seconds: number, net: number, reward?: number, jumps?: integer, repair?: number }|nil
+    ---@type SimContractPlan|nil
     local bestPlan
     ---@type number|nil
     local bestRate
@@ -2858,7 +3020,8 @@ local function updateContractorInner(dt)
     elseif best.kind == "mining" and bestItemId and bestUnits then
         contractor.hold:add(bestItemId, bestUnits)
     end
-    contractor.job = { offer = best, plan = bestPlan, station = dock.entity }
+    local jobStation = stationByEntity[dock.entity] or homeStations[1]
+    contractor.job = { offer = best, plan = bestPlan, station = jobStation }
     contractor.timer = bestPlan.seconds
 end
 ---@param dt number
@@ -2878,18 +3041,36 @@ local HUNTER_TIME_MULT = {
     pirateScout = 0.85, pirate = 1.0, pirateMerchant = 0.9,
     pirateRaider = 1.10, pirateDestroyer = 1.25, pirateCruiser = 1.45,
 }
+---@class (exact) SimHunterState
+---@field credits number
+---@field hold StockComponent
+---@field timer number
+---@field kills integer
+---@field bounties number
+---@field loot number
+---@field repairs number
+---@field clock number
+---@field maxStreak integer
+---@field dockEvery integer
+---@field sinceDock integer
+---@field byRole table<string, integer>
+---@field alive table<string, integer>
+---@field level table<string, integer>
+---@field replenish number
+
+---@type SimHunterState
 local hunter = {
     credits = Config.game.economy.startingCredits, hold = StockComponent(),
     timer = args.hunt, kills = 0, bounties = 0, loot = 0, repairs = 0,
     clock = 0, maxStreak = 0, dockEvery = 10, sinceDock = 0,
-    byRole = {} --[[@as table<string, integer>]],
-    alive = {} --[[@as table<string, integer>]],
-    level = {} --[[@as table<string, integer>]],
-    replenish = (Config.game.npc.replenishInterval or 180) --[[@as number]],
+    byRole = {},
+    alive = {},
+    level = {},
+    replenish = Config.game.npc.replenishInterval or 180,
 }
 do
     local lvl = args.level or Config.game.hostility.homeLevel or 1
-    local hLevels = Config.game.hostility.levels --[[@as table<integer, { npcs?: table<string, integer> }>]]
+    local hLevels = Config.game.hostility.levels
     local hLevel = hLevels[lvl]
     for _, role in ipairs(HUNTER_ROLES) do
         hunter.level[role] = hLevel and hLevel.npcs and hLevel.npcs[role] or 0
@@ -2916,7 +3097,7 @@ local function updateHunterInner(dt)
     -- rebuild is not done (NpcSystem:replenishOne)
     hunter.replenish = hunter.replenish - dt
     if hunter.replenish <= 0 then
-        hunter.replenish = (Config.game.npc.replenishInterval or 180) --[[@as number]]
+        hunter.replenish = Config.game.npc.replenishInterval or 180
         for _, role in ipairs(HUNTER_ROLES) do
             if hunter.alive[role] + Attrition:open(role) < hunter.level[role] then
                 hunter.alive[role] = hunter.alive[role] + 1
@@ -2955,8 +3136,8 @@ local function updateHunterInner(dt)
     hunter.bounties = hunter.bounties + bounty
     -- The wreck: its loot table, and a share of what it carried
     local wreck = LootData.roll(role, rng)
-    local pirateNpc = role == "pirateMerchant" and { manifest = Manifests.roll(role, rng) } or nil
-    local carried = pirateNpc and Manifests.survivors(pirateNpc --[[@as NpcRecord]], rng) or {}
+    local pirateNpc = role == "pirateMerchant" and setmetatable({ manifest = Manifests.roll(role, rng) }, SimMockNpcRecordMT) or nil
+    local carried = pirateNpc and Manifests.survivors(pirateNpc, rng) or {}
     useStore(hunter.hold)
     for _, entry in ipairs(wreck) do hunter.hold:add(entry.id, entry.units) end
     for _, entry in ipairs(carried) do hunter.hold:add(entry.id, entry.units) end
@@ -3056,7 +3237,7 @@ local function stepSimulation(dt)
     record(flows.production, before)
     Freight.update(dt)
     Demand:update(stations, dt, rng)
-    if args.offscreen then GalaxyEconomy:update(dt, elapsed, 1, galaxy --[[@as Galaxy]]) end
+    if args.offscreen then GalaxyEconomy:update(dt, elapsed, 1, galaxy) end
     updateRepairs(dt)
     if args.contractor then updateContractor(dt) end
     if args.hunter then updateHunter(dt) end
@@ -3452,8 +3633,8 @@ if args.combat > 0 then
         end
     end
     for _, order in ipairs(Attrition.orders) do
-        local orderStation = order.station --[[@as HeadlessEntity]]
-        out("        building: %s at %s, short of %s", order.role, orderStation.name, Attrition.describe(order))
+        local orderStation = stationByEntity[order.station]
+        out("        building: %s at %s, short of %s", order.role, orderStation and orderStation.name or "?", Attrition.describe(order))
     end
 end
 
