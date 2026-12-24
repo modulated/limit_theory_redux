@@ -124,7 +124,8 @@ impl Quadric {
 }
 
 /// Classify `uv.y` into shader material regimes (matching `metal.glsl` ship
-/// surface codes and keeping distinct regimes separated during decimation).
+/// surface codes and `wvp_drive.glsl` drive animation regimes so distinct
+/// regimes remain isolated during decimation).
 fn uv_y_regime(uv_y: f32) -> i32 {
     if !uv_y.is_finite() {
         0
@@ -132,10 +133,33 @@ fn uv_y_regime(uv_y: f32) -> i32 {
         -2
     } else if uv_y < -0.5 {
         -1
-    } else if uv_y >= 2.0 {
-        2
-    } else {
+    } else if uv_y < 2.0 {
         0
+    } else if uv_y < 4.0 {
+        2
+    } else if uv_y < 6.0 {
+        4
+    } else if uv_y < 8.0 {
+        6
+    } else {
+        uv_y.floor() as i32
+    }
+}
+
+/// Continuous `uv.y` interpolation bounds `(min, max)` for each `uv_y_regime`
+/// bucket. Clamping interpolated values inside these bounds prevents
+/// floating-point drift from crossing into adjacent shader regimes or petal
+/// azimuth slots.
+fn uv_y_regime_bounds(regime: i32) -> Option<(f32, f32)> {
+    match regime {
+        -2 => Some((-4.0, -3.0)),
+        -1 => Some((-2.0, -1.0)),
+        0 => Some((-0.5, 1.999)),
+        2 => Some((2.0, 3.999)),
+        4 => Some((4.0, 5.0)),
+        6 => Some((6.0, 7.999)),
+        r if r >= 8 => Some((r as f32, r as f32 + 0.999)),
+        _ => None,
     }
 }
 
@@ -197,24 +221,23 @@ impl Ord for EdgeCandidate {
     }
 }
 
-fn evaluate_edge(verts: &[TopoVert], u: usize, v: usize) -> EdgeCandidate {
-    let q = verts[u].quadric.add(verts[v].quadric);
-    let (target, mut cost) = q.optimal_position(verts[u].pos, verts[v].pos);
-
-    // Penalize collapses that cross `uv.y` shader/material regimes.
+fn evaluate_edge(verts: &[TopoVert], u: usize, v: usize) -> Option<EdgeCandidate> {
+    // Block collapses that cross distinct `uv.y` shader/material regimes.
     if verts[u].uv_regime != verts[v].uv_regime {
-        let edge_len2 = (verts[v].pos - verts[u].pos).length_squared().max(1e-6);
-        cost = cost * 8.0 + edge_len2 * 2.0;
+        return None;
     }
 
-    EdgeCandidate {
+    let q = verts[u].quadric.add(verts[v].quadric);
+    let (target, cost) = q.optimal_position(verts[u].pos, verts[v].pos);
+
+    Some(EdgeCandidate {
         u,
         v,
         ver_u: verts[u].version,
         ver_v: verts[v].version,
         cost,
         target,
-    }
+    })
 }
 
 /// Check that collapsing `u` and `v` to `target` does not invert any surviving
@@ -323,8 +346,9 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
     let weld_eps = (diag * 1e-4).max(1e-6);
     let inv_eps = 1.0 / weld_eps;
 
-    // 2. Weld vertices by quantized position into topological clusters.
-    let mut pos_map: FxHashMap<(i64, i64, i64), usize> =
+    // 2. Weld vertices by quantized position and `uv.y` shader regime into
+    //    topological clusters so distinct regimes never share a cluster.
+    let mut pos_map: FxHashMap<(i64, i64, i64, i32), usize> =
         FxHashMap::with_capacity_and_hasher(src_verts.len(), Default::default());
     let mut vert_to_topo: Vec<usize> = Vec::with_capacity(src_verts.len());
     let mut topo_pos_sum: Vec<DVec3> = Vec::new();
@@ -333,10 +357,12 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
 
     for v in src_verts.iter() {
         let p = v.p.as_dvec3();
+        let regime = uv_y_regime(v.uv.y);
         let key = (
             (p.x * inv_eps).round() as i64,
             (p.y * inv_eps).round() as i64,
             (p.z * inv_eps).round() as i64,
+            regime,
         );
         let tid = match pos_map.get(&key) {
             Some(&id) => {
@@ -349,7 +375,7 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
                 pos_map.insert(key, id);
                 topo_pos_sum.push(p);
                 topo_pos_count.push(1);
-                topo_regime.push(uv_y_regime(v.uv.y));
+                topo_regime.push(regime);
                 id
             }
         };
@@ -483,14 +509,17 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
         }
     }
 
-    // 5. Seed min-heap with all unique edges in deterministic order.
+    // 5. Seed min-heap with all unique same-regime edges in deterministic order.
     let mut heap: BinaryHeap<EdgeCandidate> = BinaryHeap::with_capacity(unique_edges.len());
     for &(u, v) in &unique_edges {
-        heap.push(evaluate_edge(&verts, u, v));
+        if let Some(cand) = evaluate_edge(&verts, u, v) {
+            heap.push(cand);
+        }
     }
 
-    // Scratch buffer for deduplicating neighbor vertices after each collapse.
+    // Scratch buffers reused across collapse iterations.
     let mut neighbors: Vec<usize> = Vec::new();
+    let mut shared_uv_y_pairs: Vec<(f32, f32)> = Vec::new();
 
     // 6. Iteratively collapse lowest-cost edges until target triangle count is reached.
     while active_tris > target_tris {
@@ -504,6 +533,7 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
             || !verts[v].alive
             || cand.ver_u != verts[u].version
             || cand.ver_v != verts[v].version
+            || verts[u].uv_regime != verts[v].uv_regime
         {
             continue;
         }
@@ -522,12 +552,31 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
             0.5
         };
 
-        // Compute average corner attributes from removed shared triangles for
-        // smooth AO interpolation along the collapsed edge.
+        // Gather endpoint corner attributes (AO, continuous `uv.y`, and smooth
+        // normals) so surviving corners on both `u` and `v` stay interpolated
+        // and deduplicate cleanly in `out_map`.
         let mut ao_u_sum = 0.0f32;
         let mut ao_u_cnt = 0u32;
         let mut ao_v_sum = 0.0f32;
         let mut ao_v_cnt = 0u32;
+
+        let mut uvy_u_sum = 0.0f32;
+        let mut uvy_u_min = f32::MAX;
+        let mut uvy_u_max = f32::MIN;
+        let mut uvy_u_cnt = 0u32;
+
+        let mut uvy_v_sum = 0.0f32;
+        let mut uvy_v_min = f32::MAX;
+        let mut uvy_v_max = f32::MIN;
+        let mut uvy_v_cnt = 0u32;
+
+        let mut n_u_sum = Vec3::ZERO;
+        let mut n_u_cnt = 0u32;
+        let mut n_v_sum = Vec3::ZERO;
+        let mut n_v_cnt = 0u32;
+
+        shared_uv_y_pairs.clear();
+
         for &ti in &verts[u].incident_tris {
             let tri = &tris[ti];
             if !tri.alive {
@@ -535,8 +584,17 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
             }
             for k in 0..3 {
                 if tri.verts[k] == u {
-                    ao_u_sum += tri.corners[k].uv.x;
+                    let c = tri.corners[k];
+                    ao_u_sum += c.uv.x;
                     ao_u_cnt += 1;
+                    uvy_u_sum += c.uv.y;
+                    uvy_u_min = uvy_u_min.min(c.uv.y);
+                    uvy_u_max = uvy_u_max.max(c.uv.y);
+                    uvy_u_cnt += 1;
+                    if c.is_smooth {
+                        n_u_sum += c.n;
+                        n_u_cnt += 1;
+                    }
                 }
             }
         }
@@ -545,13 +603,31 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
             if !tri.alive {
                 continue;
             }
+            let mut u_y: Option<f32> = None;
+            let mut v_y: Option<f32> = None;
             for k in 0..3 {
                 if tri.verts[k] == v {
-                    ao_v_sum += tri.corners[k].uv.x;
+                    let c = tri.corners[k];
+                    ao_v_sum += c.uv.x;
                     ao_v_cnt += 1;
+                    uvy_v_sum += c.uv.y;
+                    uvy_v_min = uvy_v_min.min(c.uv.y);
+                    uvy_v_max = uvy_v_max.max(c.uv.y);
+                    uvy_v_cnt += 1;
+                    if c.is_smooth {
+                        n_v_sum += c.n;
+                        n_v_cnt += 1;
+                    }
+                    v_y = Some(c.uv.y);
+                } else if tri.verts[k] == u {
+                    u_y = Some(tri.corners[k].uv.y);
                 }
             }
+            if let (Some(uy), Some(vy)) = (u_y, v_y) {
+                shared_uv_y_pairs.push((uy, vy));
+            }
         }
+
         let ao_u = if ao_u_cnt > 0 {
             ao_u_sum / ao_u_cnt as f32
         } else {
@@ -565,11 +641,88 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
         let blended_ao =
             (ao_u * (1.0 - t_interp) + ao_v * t_interp).clamp(ao_u.min(ao_v), ao_u.max(ao_v));
 
+        let regime_bounds = uv_y_regime_bounds(verts[u].uv_regime);
+        let has_uv_y_seam = (uvy_u_cnt > 0 && (uvy_u_max - uvy_u_min) > 0.05)
+            || (uvy_v_cnt > 0 && (uvy_v_max - uvy_v_min) > 0.05);
+        let blended_uv_y = if !has_uv_y_seam {
+            regime_bounds.and_then(|(lo, hi)| {
+                if uvy_u_cnt > 0 && uvy_v_cnt > 0 {
+                    let y_u = uvy_u_sum / uvy_u_cnt as f32;
+                    let y_v = uvy_v_sum / uvy_v_cnt as f32;
+                    Some((y_u * (1.0 - t_interp) + y_v * t_interp).clamp(lo, hi))
+                } else {
+                    None
+                }
+            })
+        } else {
+            None
+        };
+
+        let n_u = if n_u_cnt > 0 {
+            n_u_sum.normalize_or_zero()
+        } else {
+            Vec3::ZERO
+        };
+        let n_v = if n_v_cnt > 0 {
+            n_v_sum.normalize_or_zero()
+        } else {
+            Vec3::ZERO
+        };
+        let blended_smooth_n = if n_u.length_squared() > 0.25 && n_v.length_squared() > 0.25 {
+            let interp = n_u * (1.0 - t_interp) + n_v * t_interp;
+            let norm = interp.normalize_or_zero();
+            if norm.length_squared() > 0.25 {
+                Some(norm)
+            } else {
+                Some(if t_interp < 0.5 { n_u } else { n_v })
+            }
+        } else if n_u.length_squared() > 0.25 {
+            Some(n_u)
+        } else if n_v.length_squared() > 0.25 {
+            Some(n_v)
+        } else {
+            None
+        };
+
         // Perform collapse: merge `v` into `u`.
         verts[u].pos = cand.target;
         verts[u].quadric = verts[u].quadric.add(verts[v].quadric);
         verts[u].version += 1;
         verts[v].alive = false;
+
+        // Update surviving corners already incident to `u` so both `u` and `v`
+        // sides share the interpolated `uv.y`, smooth normal, and smooth AO.
+        for &ti in &verts[u].incident_tris {
+            let tri = &mut tris[ti];
+            if !tri.alive || tri.verts.contains(&v) {
+                continue;
+            }
+            for k in 0..3 {
+                if tri.verts[k] == u {
+                    if tri.corners[k].is_smooth {
+                        tri.corners[k].uv.x = blended_ao.clamp(0.0, 1.0);
+                    }
+                    if let Some(y) = blended_uv_y {
+                        tri.corners[k].uv.y = y;
+                    } else if let Some((lo, hi)) = regime_bounds {
+                        let cur_y = tri.corners[k].uv.y;
+                        let mut partner_sum = 0.0f32;
+                        let mut partner_cnt = 0u32;
+                        for &(uy, vy) in &shared_uv_y_pairs {
+                            if (uy - cur_y).abs() <= 0.05 {
+                                partner_sum += vy;
+                                partner_cnt += 1;
+                            }
+                        }
+                        if partner_cnt > 0 {
+                            let partner_v = partner_sum / partner_cnt as f32;
+                            tri.corners[k].uv.y =
+                                (cur_y * (1.0 - t_interp) + partner_v * t_interp).clamp(lo, hi);
+                        }
+                    }
+                }
+            }
+        }
 
         let v_tris = std::mem::take(&mut verts[v].incident_tris);
         for ti in v_tris {
@@ -585,16 +738,39 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
             for k in 0..3 {
                 if tri.verts[k] == v {
                     tri.verts[k] = u;
-                    // Blend AO smoothly without letting it drop below the darker endpoint.
-                    tri.corners[k].uv.x =
-                        (tri.corners[k].uv.x * 0.5 + blended_ao * 0.5).clamp(0.0, 1.0);
+                    if tri.corners[k].is_smooth {
+                        tri.corners[k].uv.x = blended_ao.clamp(0.0, 1.0);
+                    } else {
+                        // Blend AO smoothly on flat corners without letting it drop below the darker endpoint.
+                        tri.corners[k].uv.x =
+                            (tri.corners[k].uv.x * 0.5 + blended_ao * 0.5).clamp(0.0, 1.0);
+                    }
+                    if let Some(y) = blended_uv_y {
+                        tri.corners[k].uv.y = y;
+                    } else if let Some((lo, hi)) = regime_bounds {
+                        let cur_y = tri.corners[k].uv.y;
+                        let mut partner_sum = 0.0f32;
+                        let mut partner_cnt = 0u32;
+                        for &(uy, vy) in &shared_uv_y_pairs {
+                            if (vy - cur_y).abs() <= 0.05 {
+                                partner_sum += uy;
+                                partner_cnt += 1;
+                            }
+                        }
+                        if partner_cnt > 0 {
+                            let partner_u = partner_sum / partner_cnt as f32;
+                            tri.corners[k].uv.y =
+                                (partner_u * (1.0 - t_interp) + cur_y * t_interp).clamp(lo, hi);
+                        }
+                    }
                 }
             }
             verts[u].incident_tris.push(ti);
         }
 
-        // Recompute normals for surviving triangles incident to `u`, prune dead
-        // triangles, and gather unique neighbor vertices for re-evaluation.
+        // Recompute normals for surviving triangles incident to `u`, synchronize
+        // smooth and flat corner normals, prune dead triangles, and gather
+        // unique neighbor vertices for re-evaluation.
         neighbors.clear();
         let mut kept_tris = Vec::with_capacity(verts[u].incident_tris.len());
         for &ti in &verts[u].incident_tris {
@@ -613,6 +789,16 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
                 continue;
             }
             tri.normal = cross / len;
+            let fn_f32 = tri.normal.as_vec3();
+            for k in 0..3 {
+                if !tri.corners[k].is_smooth {
+                    tri.corners[k].n = fn_f32;
+                } else if tri.verts[k] == u
+                    && let Some(bn) = blended_smooth_n
+                {
+                    tri.corners[k].n = bn;
+                }
+            }
             kept_tris.push(ti);
             for &w in &tri.verts {
                 if w != u && verts[w].alive {
@@ -626,7 +812,9 @@ pub fn simplify_mesh(mesh: &Mesh, target_ratio: f32) -> Mesh {
         neighbors.dedup();
         for &w in &neighbors {
             let (a, b) = if u < w { (u, w) } else { (w, u) };
-            heap.push(evaluate_edge(&verts, a, b));
+            if let Some(cand) = evaluate_edge(&verts, a, b) {
+                heap.push(cand);
+            }
         }
     }
 
