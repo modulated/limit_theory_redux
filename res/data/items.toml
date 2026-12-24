@@ -3402,4 +3402,58 @@ volume = 60.0
 price = 17500
 description = "Four drones that sing whatever they are taught. Left switched on in the hold, they sing it to each other."
 
-# The next free item id: 388
+[[item]]
+id = 388
+name = "Pickers"
+group = "Module"
+mass = 40
+volume = 50.0
+price = 14500
+description = "Two drones with one tool and one idea. They tap on the hull when there's no rock to be had."
+
+[[item]]
+id = 389
+name = "Picker Hive"
+group = "Module"
+mass = 120
+volume = 150.0
+price = 42000
+description = "They sort themselves into shifts. Nobody taught them that."
+
+[[item]]
+id = 390
+name = "Gleaners"
+group = "Module"
+mass = 40
+volume = 50.0
+price = 14500
+description = "Two drones that go where a crew would rather not, and come back humming."
+
+[[item]]
+id = 391
+name = "Gleaner Hive"
+group = "Module"
+mass = 120
+volume = 150.0
+price = 42000
+description = "Six at once can strip a cloud. Beside a rift, count them out and count them in."
+
+[[item]]
+id = 392
+name = "Gravediggers"
+group = "Module"
+mass = 40
+volume = 50.0
+price = 14500
+description = "Two drones with spades. They leave the name plates."
+
+[[item]]
+id = 393
+name = "Gravedigger Hive"
+group = "Module"
+mass = 120
+volume = 150.0
+price = 42000
+description = "Salvage crews call them the quiet shift. They work in rows."
+
+# The next free item id: 394

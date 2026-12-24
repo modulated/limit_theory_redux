@@ -82,8 +82,6 @@ In order: each step builds on the one before.
          the HUD, so the player has time to run, hide or set up. Use it for border-war invasion
          fleets too, once they come for the player.
 8. **Drones.** A ship's drone modules, one pull request per step:
-   - [ ] **Harvesting.** Pickers (rock), Gleaners (gas, radiation and remnant) and Gravediggers
-         (wrecks), with larger racks for the large harvesting ships.
    - [ ] **Lanterns.** Identify a signal from afar, or watch a gate and tell who comes through.
    - [ ] **Pallbearers.** Haul between the player's own stations in a system, without wages.
    - [ ] **Lost drones.** One left behind waits, marked on the map. Left too long, or near a

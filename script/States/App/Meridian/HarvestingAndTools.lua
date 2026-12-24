@@ -465,6 +465,41 @@ function Meridian:mineableRock(ignoreLaser, reachScale)
     }
 end
 
+--- Up to `units` of a rock's ore, cut and put in the hold.
+---@param info MineableRockInfo
+---@param units integer
+---@return integer got
+function Meridian:takeOre(info, units)
+    ---@type integer
+    local want = math.min(units, math.floor(info.rock.yield), PlayerCargo:get():getRoomFor(info.rock.itemId))
+    local got = 0
+    for _ = 1, want do
+        if not self.npcs.mining:take(info.rock) then break end
+        if PlayerCargo:add(info.rock.itemId, 1) < 1 then
+            info.rock.yield = info.rock.yield + 1
+            MiningField.note(info.rock)
+            break
+        end
+        got = got + 1
+    end
+    if got > 0 then
+        -- Immediate fracture / shrink check on the mined asteroid
+        if not info.moon and info.field and info.asteroid then
+            AsteroidFieldSystem:onAsteroidMined(info.field, info.asteroid, info.entity, self:shipPosition())
+            info.scale = info.asteroid.scale * (info.asteroid.mineScale or 1.0)
+        end
+        -- A unit in the hold is the rock identified, whatever the scanner said
+        if not self:knowsRock(info) then self:markSurveyed(info) end
+        require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
+            self.currentSystemId or 1, info.rock.itemId, "ore", got, self)
+        require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
+        local Academy = require("Modules.Progression.Academy")
+        Academy:note("mine", got)
+        if info.moon then Academy:note("moon", got) end
+    end
+    return got
+end
+
 --- Mining (E held): a unit of ore a second or so out of the nearest rock and
 --- into the hold, while the key is down and the rock is in reach. The same
 --- yield the NPC miners take from (`MiningField`), so a stripped rock is
@@ -571,33 +606,9 @@ function Meridian:updateMining(dt)
     -- and the next cycle starts on its own
     if progress < cycle then return end
     job.progress = 0
-    ---@type integer
-    local want = math.min(def.tool.units or 1, math.floor(info.rock.yield), hold:getRoomFor(info.rock.itemId))
-    local got = 0
-    for _ = 1, want do
-        if not self.npcs.mining:take(info.rock) then break end
-        if PlayerCargo:add(info.rock.itemId, 1) < 1 then
-            info.rock.yield = info.rock.yield + 1
-            MiningField.note(info.rock)
-            break
-        end
-        got = got + 1
-    end
+    local got = self:takeOre(info, def.tool.units or 1)
     if got > 0 then
         FeedbackCue.emit("harvest_cycle")
-        -- Immediate fracture / shrink check on the mined asteroid
-        if not info.moon and info.field and info.asteroid then
-            AsteroidFieldSystem:onAsteroidMined(info.field, info.asteroid, info.entity, self:shipPosition())
-            info.scale = info.asteroid.scale * (info.asteroid.mineScale or 1.0)
-        end
-        -- A unit in the hold is the rock identified, whatever the scanner said
-        if not self:knowsRock(info) then self:markSurveyed(info) end
-        require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
-            self.currentSystemId or 1, info.rock.itemId, "ore", got, self)
-        require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
-        local Academy = require("Modules.Progression.Academy")
-        Academy:note("mine", got)
-        if info.moon then Academy:note("moon", got) end
         -- What came up shows on the harvest readout (HarvestReadout), not the log
         job.gained = (job.gained or 0) + got
         if not info.moon and info.rock.yield < 1 then

@@ -977,6 +977,9 @@ HANDLERS.carrionDrones = drones("carrionDrones")
 HANDLERS.grotesques = drones("grotesques")
 HANDLERS.choir = drones("choir")
 HANDLERS.repairDrone = drones("repairDrone")
+HANDLERS.pickers = drones("pickers")
+HANDLERS.gleaners = drones("gleaners")
+HANDLERS.gravediggers = drones("gravediggers")
 
 --- Nidhogg: washes the raw remnant aboard as it flies. Gravity spoils it, and
 --- the tear itself does half the work.
@@ -1082,6 +1085,9 @@ local ABILITY_CUES = {
     carrionDrones   = "ability_repair_drone",
     grotesques      = "ability_repair_drone",
     choir           = "ability_repair_drone",
+    pickers         = "ability_repair_drone",
+    gleaners        = "ability_repair_drone",
+    gravediggers    = "ability_repair_drone",
     siegeAnchors    = "ability_damage_barrier",
     closedRing      = "ability_interdict_pulse",
     pressSunlight   = "ability_onboard_refine",

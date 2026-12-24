@@ -388,6 +388,13 @@ Config.game = {
         -- Friends within `range` of the ship. Each mends `hull` and `shield`
         -- of the whole a second, from `reach`.
         repairDrone = { count = 2, range = Units.km(25), reach = Units.km(5), hull = 0.004, shield = 0.006 },
+        -- The harvesting drones work what is within `range` of the ship, from
+        -- `reach`, no more than `spread` sources at a time. A load is that
+        -- many units (of a wreck's charges, for a wreck) and takes `time`
+        -- seconds, before the ship's mining rate and an ore's rarity.
+        harvest = { range = Units.km(30), reach = Units.km(3), spread = 3,
+                    rock = { load = 3, time = 14 }, gas = { load = 5, time = 14 }, radiation = { load = 2, time = 16 },
+                    rift = { load = 1, time = 20 }, wreck = { load = 1, time = 10 } },
         -- It fights enemies within `range` of the ship, makes up its mind
         -- again every `rethink` seconds, and `whim` of the time goes for one
         -- of its own choosing. It isn't out within `fromRift` of a rift.
