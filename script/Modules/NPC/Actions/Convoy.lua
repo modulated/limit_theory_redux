@@ -1,15 +1,18 @@
 local Action = require("Modules.NPC.Actions.Action")
 local PhysicsComponents = require("Modules.Physics.Components")
+local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
+local ConvoyLifecycleState = ConvoyLifecycle.State
 
 --- A trader under the player's escort (ContractBoard's escort contracts)
 --- running to a station or a gate. Meridian:updateEscorts sets its
---- pace each step in `npc.convoy`:
----   speed   how fast it goes: its own, or the escort's when that is faster
----           (so it keeps up at warp speed)
----   hold    true: it waits (the escort is away, or pirates are on it)
+--- pace and lifecycle state each step in `npc.convoy`:
+---   speed     how fast it goes: its own, or the escort's when that is faster
+---             (so it keeps up at warp speed)
+---   lifecycle validated ConvoyLifecycle StateMachine (`waiting`, `escorting`,
+---             `ambushed`, `arrived`, `abandoned`, `lost`)
 --- It flies straight, setting its position itself, since a trader's thrust
---- could never keep up with a ship at warp. On arrival it docks, or leaves
---- through the gate; `npc.convoy.arrived` says so.
+--- could never keep up with a ship at warp. It only glides in `escorting`.
+--- On arrival it transitions to `arrived` and docks or leaves through the gate.
 ---@class (exact) NpcConvoy: NpcAction
 ---@field to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
 ---@field convoy NpcConvoyRun|nil
@@ -22,8 +25,10 @@ end)
 
 function Convoy:getName()
     local c = self.convoy
-    if c and c.ambushed then return "Under attack" end
-    if c and c.hold then return "Waiting for its escort" end
+    if not c then return "Under escort" end
+    local st = ConvoyLifecycle.status(nil, c)
+    if st == ConvoyLifecycleState.Ambushed then return "Under attack" end
+    if st == ConvoyLifecycleState.Waiting then return "Waiting for its escort" end
     return "Under escort"
 end
 
@@ -39,7 +44,7 @@ local function length(x, y, z) return math.sqrt(x * x + y * y + z * z) end
 function Convoy:onUpdate(npc, ctx, dt)
     local c = npc.convoy
     self.convoy = c
-    if not c or c.abandoned then
+    if not c or ConvoyLifecycle.isTerminal(c) then
         self:finish(npc)
         return
     end
@@ -53,7 +58,7 @@ function Convoy:onUpdate(npc, ctx, dt)
     local dist = length(dx, dy, dz)
     c.remaining = dist
     if dist <= arriveAt then
-        c.arrived = true
+        ConvoyLifecycle.transition(c, ConvoyLifecycleState.Arrived, "reached destination")
         if self.to.dock then
             if ctx:canDock(npc, self.to.dock) then ctx:dock(npc, self.to.dock) end
         elseif self.to.gate then
@@ -67,7 +72,7 @@ function Convoy:onUpdate(npc, ctx, dt)
         self:finish(npc)
         return
     end
-    if c.hold or dt <= 0 then return end
+    if not ConvoyLifecycle.isEscorting(c) or dt <= 0 then return end
     -- Round planets and stations on the way (Avoidance), by no more than is
     -- left to go
     local step = math.min((c.speed or npc.pilot.stats.maxSpeed) * dt, dist - arriveAt * 0.5)
