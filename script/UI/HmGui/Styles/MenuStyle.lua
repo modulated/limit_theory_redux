@@ -102,12 +102,39 @@ function MenuStyle.inside(ctx, w)
     return { s = ctx.s, ox = 0, oy = 0, w = w }
 end
 
----A font at a design size (HmGui draws it at the UI scale).
+---Resolve the UI scale for the menu canvas: an explicit override, the active
+---HmGui container scale inside `MenuScreen`, or the window's menu canvas scale.
+---@param scale number|nil
+---@return number|nil
+local function resolveScale(scale)
+    if scale ~= nil then
+        return scale
+    end
+    if Gui and Gui.containerScale then
+        local cs = Gui:containerScale()
+        if cs and cs > 0 then
+            return cs
+        end
+    end
+    if Window and Window.width and Window.height then
+        local width, height = Window:width(), Window:height()
+        if width and height and width > 0 and height > 0 then
+            return math.min(width / MenuStyle.DESIGN_WIDTH, height / MenuStyle.DESIGN_HEIGHT)
+        end
+    end
+    return nil
+end
+
+---A font at a design size (HmGui draws it at the UI scale), enforcing the
+---11px effective on-screen floor (`EdgeStyle.MIN_EFFECTIVE_PX`).
 ---@param kind "light"|"regular"|"medium"
 ---@param size number design pixels
+---@param scale? number optional UI scale override
 ---@return Font
-function MenuStyle.fontOf(kind, size)
-    return Cache.Font(MenuStyle.font[kind] or MenuStyle.font.light, math.floor(size + 0.5))
+function MenuStyle.fontOf(kind, size, scale)
+    local px = math.floor(size + 0.5)
+    local effective = EdgeStyle.effectiveSize(px, resolveScale(scale))
+    return Cache.Font(MenuStyle.font[kind] or MenuStyle.font.light, math.floor(effective + 0.5))
 end
 
 ---Begin a stack container at a design position in its parent (`Gui:setPosition`:

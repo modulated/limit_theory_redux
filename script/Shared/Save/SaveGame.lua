@@ -72,6 +72,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field freeSlot fun(): string|nil
 ---@field remove fun(slot: string)
 ---@field latest fun(): string|nil
+---@field describeFields fun(meta: SaveMeta|nil): SaveSummaryFields
 ---@field describeLines fun(meta: SaveMeta|nil): string, string
 ---@field launchFacts fun(meta: SaveMeta|nil): string[]
 ---@field describe fun(meta: SaveMeta|nil): string
@@ -305,6 +306,13 @@ end
 ---@field pooled boolean|nil
 ---@field leases PlayerFactoryLease[]|nil
 ---@field lastTick number|nil
+
+---@class (exact) SaveSummaryFields
+---@field location string
+---@field ship string
+---@field credits string
+---@field playTime string
+---@field savedAt string
 
 ---@class (exact) SaveSlotEntry
 ---@field slot string
@@ -865,8 +873,8 @@ function SaveGame.list()
         local incompatibleReason = nil
         if meta and not compatible then
             incompatibleReason = meta.gameVersion
-                and string.format("Incompatible with game version (saved in v%s)", tostring(meta.gameVersion))
-                or "Incompatible with game version"
+                and string.format("Incompatible (saved in v%s)", tostring(meta.gameVersion))
+                or "Incompatible save version"
         end
         local unreadable = meta == nil and code ~= SaveError.Code.NotFound
         local problemMessage = nil
@@ -936,26 +944,49 @@ function SaveGame.latest()
     return best
 end
 
+--- Structured summary fields for a save's metadata, for tabular screens.
+--- Empty slots (nil meta) return empty strings for every field.
+---@param meta SaveMeta|nil
+---@return SaveSummaryFields
+function SaveGame.describeFields(meta)
+    if not meta then
+        return { location = "", ship = "", credits = "", playTime = "", savedAt = "" }
+    end
+    local location = meta.system or "?"
+    if meta.docked then location = location .. "  ·  docked at " .. meta.docked end
+    local credits = ""
+    if meta.credits then
+        local digits = tostring(math.floor(meta.credits)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
+        credits = (digits:gsub("^,", "")) .. " cr"
+    end
+    local ship = meta.ship or ""
+    local t = meta.playTime or 0
+    local playTime = string.format("%dh %02dm played", math.floor(t / 3600), math.floor(t / 60) % 60)
+    local savedAt = meta.savedAt and tostring(os.date("%Y-%m-%d %H:%M", meta.savedAt)) or ""
+    return {
+        location = location,
+        ship = ship,
+        credits = credits,
+        playTime = playTime,
+        savedAt = savedAt,
+    }
+end
+
 --- A save's summary in two lines, for the screens: where it was, then
 --- what the player had and when.
 ---@param meta SaveMeta|nil
 ---@return string where
 ---@return string what
 function SaveGame.describeLines(meta)
-    if not meta then return "Empty", "" end
-    local where = meta.system or "?"
-    if meta.docked then where = where .. "  ·  docked at " .. meta.docked end
+    if not meta then return "", "" end
+    local f = SaveGame.describeFields(meta)
     ---@type string[]
     local parts = {}
-    if meta.credits then
-        local digits = tostring(math.floor(meta.credits)):reverse():gsub("(%d%d%d)", "%1,"):reverse()
-        parts[#parts + 1] = (digits:gsub("^,", "")) .. " cr"
-    end
-    if meta.ship then parts[#parts + 1] = meta.ship end
-    local t = meta.playTime or 0
-    parts[#parts + 1] = string.format("%dh %02dm played", math.floor(t / 3600), math.floor(t / 60) % 60)
-    if meta.savedAt then parts[#parts + 1] = tostring(os.date("%Y-%m-%d %H:%M", meta.savedAt)) end
-    return where, table.concat(parts, "  ·  ")
+    if f.credits ~= "" then parts[#parts + 1] = f.credits end
+    if f.ship ~= "" then parts[#parts + 1] = f.ship end
+    if f.playTime ~= "" then parts[#parts + 1] = f.playTime end
+    if f.savedAt ~= "" then parts[#parts + 1] = f.savedAt end
+    return f.location, table.concat(parts, "  ·  ")
 end
 
 --- A pilot's facts for the relaunch screen: where they are, their credits
