@@ -463,6 +463,14 @@ FittingDefinition.ABILITIES = {
         name = "Grotesques",
         effect = function() return "sends out a pair that shoot down missiles and drones, or calls them back" end,
     },
+    lanterns = {
+        name = "Grave Lanterns",
+        effect = function() return "sends out scouts that name signals and watch gates, or calls them back" end,
+    },
+    pallbearers = {
+        name = "Pallbearers",
+        effect = function() return "sends out haulers that carry goods between your stations, or calls them back" end,
+    },
     pickers = {
         name = "Pickers",
         ---@param a { magnitude?: number, duration?: number }

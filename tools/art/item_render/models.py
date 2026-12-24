@@ -1344,6 +1344,75 @@ def crows(seed, col=(0.05, 0.05, 0.06), eye=(2.4, 1.4, 0.2)):
                  cam=(0, 0.9, 3.4), glow_=1.2)
 
 
+def lamps(seed, lamp=(1.5, 1.9, 2.3)):
+    """Two hooded lights in iron cages."""
+    at = [(c(-0.36, 0.16, -0.1), 0.95), (c(0.4, -0.16, 0.15), 1.1)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - p, rot('z', 8) @ rot('x', 10)) / size) * size for p, size in at])
+        return f
+
+    def hood(Q):
+        r = np.hypot(Q[:, 0], Q[:, 2])
+        wide = 0.06 + 0.24 * np.clip((0.44 - Q[:, 1]) / 0.2, 0, 1)
+        return np.maximum((r - wide) * 0.65, np.abs(Q[:, 1] - 0.33) - 0.11)
+
+    def cage(Q):
+        a = np.arctan2(Q[:, 2], Q[:, 0])
+        k = np.pi / 3
+        a = (a + k / 2) % k - k / 2
+        r = np.hypot(Q[:, 0], Q[:, 2])
+        B = np.stack([r * np.cos(a), Q[:, 1], r * np.sin(a)], axis=1)
+        bars = rod(B, c(0.24, 0.22, 0), c(0.2, -0.3, 0), 0.02)
+        foot = np.maximum(r - 0.25, np.abs(Q[:, 1] + 0.33) - 0.035)
+        hook = np.hypot(np.hypot(Q[:, 0], Q[:, 1] - 0.5) - 0.07, Q[:, 2]) - 0.018
+        return np.minimum(np.minimum(bars, foot), hook)
+
+    def light(Q):
+        return sphere((Q - c(0, -0.04, 0)) * c(1, 0.7, 1), 0.11)
+    return scene([(each(hood), metal((0.16, 0.16, 0.17), 0.45)), (each(cage), metal(BRASS, 0.35)), (each(light), glow(lamp, 1.8))],
+                 cam=(0, 0.3, 3.4), glow_=1.4)
+
+
+def casket(seed, eye=(2.4, 1.5, 0.6)):
+    """A dark casket carried between two bearers."""
+    R = rot('y', 38) @ rot('x', -30)
+    # its outline from above, head to foot: (z, half width)
+    plan = ((-0.95, 0.24), (-0.4, 0.4), (0.95, 0.2))
+
+    def half(z):
+        return np.interp(z, [p[0] for p in plan], [p[1] for p in plan])
+
+    def slab(P, y, tall, grow):
+        Q = xf(P, R)
+        side = (np.abs(Q[:, 0]) - half(Q[:, 2]) - grow) * 0.92
+        return np.maximum(np.maximum(side, np.abs(Q[:, 2]) - 0.95 - grow), np.abs(Q[:, 1] - y) - tall)
+
+    def wood(P): return np.minimum(slab(P, -0.06, 0.2, 0), slab(P, 0.2, 0.05, 0.05)) - 0.01
+
+    def brass(P):
+        Q = xf(P, R)
+        z = (0.45 - Q[:, 2]) / 1.05 - 0.02  # a flame laid along the lid, foot to head
+        wide = 0.24 * np.sqrt(np.clip(z * 3.2, 0, 1)) * np.clip((1 - z) * 1.35, 0, 1) ** 1.3
+        seal = np.maximum((np.abs(Q[:, 0]) - wide) * 0.6, np.maximum(np.abs(Q[:, 1] - 0.265) - 0.02, (np.abs(z - 0.45) - 0.45) * 0.6))
+        A = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        bars = np.minimum.reduce([rod(A, c(0.3, 0, z), c(0.62, 0.02, z), 0.032) for z in (-0.5, 0.0, 0.5)])
+        return np.minimum(seal, bars)
+
+    def bearers(P):
+        Q = xf(P, R)
+        A = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+        return box(A - c(0.7, 0.04, 0), c(0.09, 0.12, 0.78)) - 0.02
+
+    def eyes(P):
+        Q = xf(P, R)
+        A = np.stack([np.abs(Q[:, 0]), Q[:, 1], np.abs(Q[:, 2])], axis=1)
+        return box(A - c(0.7, 0.05, 0.8), c(0.05, 0.05, 0.02))
+    return scene([(wood, metal((0.13, 0.11, 0.10), 0.4)), (brass, metal(BRASS, 0.3)), (bearers, metal((0.3, 0.31, 0.33), 0.45)),
+                  (eyes, glow(eye, 1.5))], cam=(0, 0.3, 3.9), glow_=0.8)
+
+
 def workers(seed, kind='pick', many=False):
     """Harvesting drones: a pair, or six racked in rows. Each has a pick, a net or a spade."""
     body_col, trim_col, lamp = {

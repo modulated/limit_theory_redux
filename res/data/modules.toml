@@ -2173,4 +2173,22 @@ class = "L"
 description = "Flies six drones that strip nearby wrecks and bring what they find to the hold. Target a wreck to send them all to it."
 ability = { key = "gravediggers", cooldown = 6, magnitude = 6 }
 
-# The next free module id: 220
+[[module]]
+id = 220
+name = "Grave Lanterns"
+item = "Grave Lanterns"
+slot = "auxiliary"
+class = "S"
+description = "Flies two scouts. They go to signals you haven't named, the selected one first. With none left they watch jump gates and tell you who comes through."
+ability = { key = "lanterns", cooldown = 6 }
+
+[[module]]
+id = 221
+name = "Pallbearers"
+item = "Pallbearers"
+slot = "auxiliary"
+class = "M"
+description = "Flies three haulers between your own stations in the system. They take what one station is short of from another that has it to spare. One shot down loses its load."
+ability = { key = "pallbearers", cooldown = 6 }
+
+# The next free module id: 222

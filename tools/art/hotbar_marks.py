@@ -236,6 +236,10 @@ MARKS = {
                            poly(2, 38, 46, 38, 46, 46, 2, 46)],
     # a bell, singing
     'ability_choir': [poly(18, 3, 30, 3, 34, 24, 40, 33, 8, 33, 14, 24), disc(24, 40, 5), arc(24, 18, 21, 5, 60, 60), arc(24, 18, 21, 5, 240, 60)],
+    # a lantern
+    'ability_lanterns': [arc(24, 11, 10, 4, 270, 180), poly(12, 11, 36, 11, 40, 18, 8, 18), poly(9, 21, 39, 21, 36, 40, 12, 40), cut(flame(24, 30.5, 16)), poly(9, 42.5, 39, 42.5, 39, 47, 9, 47)],
+    # a casket on its handles
+    'ability_pallbearers': [poly(17, 2, 31, 2, 37, 15, 31, 46, 17, 46, 11, 15), cut(flame(24, 21, 21)), poly(2, 12, 7, 12, 7, 38, 2, 38), poly(41, 12, 46, 12, 46, 38, 41, 38)],
     # a pick
     'ability_pickers': [path('M2 20C11 3 37 3 46 20C36 12 30 12 28 12h-8C18 12 12 12 2 20z'), poly(20.5, 15, 27.5, 15, 27.5, 46, 20.5, 46)],
     # a net on a pole

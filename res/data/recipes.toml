@@ -4468,4 +4468,36 @@ outputs = [
     { item = "Industrial Waste", count = 120 },
 ]
 
-# The next free recipe id: 289
+[[recipe]]
+id = 289
+name = "Grave Lanterns"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Kennel Link", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Glassiron", count = 6 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Grave Lanterns", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 290
+name = "Pallbearers"
+class = "Factory"
+duration = 2700
+inputs = [
+    { item = "Kennel Link", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 2 },
+    { item = "Structural Hull Frame", count = 1 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Pallbearers", count = 1 },
+    { item = "Industrial Waste", count = 50 },
+]
+
+# The next free recipe id: 291

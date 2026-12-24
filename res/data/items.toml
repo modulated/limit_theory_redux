@@ -3439,4 +3439,22 @@ volume = 0.1
 price = 130
 description = "A plain board that keeps secrets, stamped out by the thousand. Scanners and drone links are built round it. There is nothing on it yet."
 
-# The next free item id: 395
+[[item]]
+id = 395
+name = "Grave Lanterns"
+group = "Module"
+mass = 30
+volume = 37.5
+price = 13500
+description = "Two small lights that go ahead of the ship. Hung by a gate, they see who comes out."
+
+[[item]]
+id = 396
+name = "Pallbearers"
+group = "Module"
+mass = 45
+volume = 56.25
+price = 17500
+description = "Three slow haulers that carry a sealed casket between them and home. Nobody pays them."
+
+# The next free item id: 397
