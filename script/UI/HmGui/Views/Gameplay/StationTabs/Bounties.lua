@@ -320,37 +320,26 @@ function StationTabs.bounties(_station, W, H)
     end
     Gui:endContainer()
     rule()
-    ---@param label string
-    ---@param value string
-    ---@param color? Color
-    local function pair(label, value, color)
-        Gui:beginStackContainer()
-        Gui:setFixedWidth(px(detailW - 48))
-        txt(label, F.BODY_SEMI, 12, C.DIM)
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt(value, F.BODY_SEMI, 14, color or C.TEXT)
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:endContainer()
-    end
-    pair("LURKING", o.area or "—")
+    local rowW = detailW - 48
+    StationFrame.pair(rowW, "LURKING", o.area or "—")
     local cfgB = Config.game.bounties
     local limit = cfgB.time.base + cfgB.time.perTier * o.tier
-    pair("TIME", string.format("%d min to find it; it stays within %s of here", math.floor(limit / 60), StationFrame.plural(cfgB.range, "jump")))
+    StationFrame.pair(rowW, "TIME", string.format("%d min to find it; it stays within %s of here", math.floor(limit / 60), StationFrame.plural(cfgB.range, "jump")))
     local shipDesc = armor > 0
         and string.format("%s (%s, Armor %d)", shipClass, sizeLabel, math.floor(armor))
         or string.format("%s (%s)", shipClass, sizeLabel)
-    pair("SHIP", shipDesc)
-    pair("ESCORTS", BountyBoard.escortSummary(o.tier))
-    pair("WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
+    StationFrame.pair(rowW, "SHIP", shipDesc)
+    StationFrame.pair(rowW, "ESCORTS", BountyBoard.escortSummary(o.tier))
+    StationFrame.pair(rowW, "WHEN BEATEN", (t.flee or 0) > 0 and string.format("runs below %d%% hull", math.floor(t.flee * 100)) or "fights to the end")
     rule()
     txt("REWARD  ·  paid when you cash the voucher", F.BODY_SEMI, 12, C.DIM)
     Gui:beginVerticalContainer()
     Gui:setSpacing(px(6))
-    pair("Credits", StationFrame.credits(t.credits), C.VALUE)
-    pair("Security standing", string.format("+%.2f", t.standing), C.GAIN)
-    pair("Commendations", string.format("+%d", t.commendations), C.VALUE)
+    StationFrame.pair(rowW, "Credits", StationFrame.credits(t.credits), C.VALUE)
+    StationFrame.pair(rowW, "Security standing", string.format("+%.2f", t.standing), C.GAIN)
+    StationFrame.pair(rowW, "Commendations", string.format("+%d", t.commendations), C.VALUE)
     local prize = t.prize or 0
-    pair("Prize in its wreck", prize >= 1 and string.format("a prize fitting%s", prize > 1 and string.format(", %d%% a second", math.floor((prize - 1) * 100)) or "")
+    StationFrame.pair(rowW, "Prize in its wreck", prize >= 1 and string.format("a prize fitting%s", prize > 1 and string.format(", %d%% a second", math.floor((prize - 1) * 100)) or "")
         or string.format("%d%% chance of a prize fitting", math.floor(prize * 100)), C.TEXT)
     Gui:endContainer()
     rule()

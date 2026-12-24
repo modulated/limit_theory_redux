@@ -176,6 +176,18 @@ function StationFrame.creditsPerHourSigned(n)
     return (n >= 0 and "+" or "") .. PlayerWallet.formatNumber(n) .. " cr/h"
 end
 
+--- Countdown or duration formatting ("5:04", or "1h 05m" at 3600s+).
+--- Guards nil inputs and clamps negative values to zero.
+---@param seconds number|nil
+---@return string
+function StationFrame.clock(seconds)
+    local s = math.max(0, seconds or 0)
+    if s >= 3600 then
+        return string.format("%dh %02dm", math.floor(s / 3600), math.floor((s % 3600) / 60))
+    end
+    return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60))
+end
+
 --- Resolve a scaled `Cache.Font` matching `StationFrame.txt`'s effective size clamping.
 ---@param name string the font
 ---@param size number|string design size or semantic role from `StationFrame.type`
@@ -1692,6 +1704,46 @@ function StationFrame.para(width, value, size, color, font)
     font = font or F.BODY
     local sizePx = math.max(StationFrame.MIN_EFFECTIVE_PX, px(math.max(StationFrame.type.caption, size or 14)))
     RichText.paragraph(tostring(value), font, sizePx, color or C.SUB, px(width), nil, px(3))
+end
+
+--- A compact bordered badge pill (e.g. a tier or status tag).
+---@param label string
+---@param color? Color
+function StationFrame.pill(label, color)
+    local c = color or C.ACCENT
+    Gui:beginStackContainer()
+    Gui:setPadding(px(7), px(2))
+    Gui:setBackgroundColor(EdgeStyle.alpha(c, 0.14))
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(c)
+    -- `resolveFont` clamps design sizes below `StationFrame.type.caption` (12px).
+    txt(label, F.MONO_MED, StationFrame.type.caption, c)
+    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:endContainer()
+end
+
+---@class (exact) StationCalloutOpts
+---@field bg? Color
+---@field border? Color
+---@field color? Color
+---@field size? number
+---@field font? string
+---@field padX? number
+---@field padY? number
+
+--- A bordered callout box wrapping `text` at `width` design pixels.
+---@param width number design wrap width for the text paragraph
+---@param text string|number
+---@param opts? StationCalloutOpts
+function StationFrame.callout(width, text, opts)
+    local o = opts or {}
+    Gui:beginHorizontalContainer()
+    Gui:setPadding(px(o.padX or 12), px(o.padY or 10))
+    Gui:setBackgroundColor(o.bg or C.TILE)
+    Gui:setBorderWidth(1)
+    Gui:setBorderColor(o.border or C.RULE)
+    StationFrame.para(width, text, o.size or 13, o.color or C.SUB, o.font)
+    Gui:endContainer()
 end
 
 --- A fact on a line: a small label on the left, its value on the right, the

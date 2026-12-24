@@ -20,6 +20,7 @@ local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem"
 local PlayerFleet = require("Modules.Constructs.Managers.PlayerFleet")
 local Hulls = require("Shared.Registries.Hulls")
 local StationFrame = require("UI.HmGui.Views.Gameplay.StationFrame")
+local E = require("UI.HmGui.Styles.EdgeStyle")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
 local Sfx = require("Shared.Audio.Sfx")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
@@ -535,6 +536,24 @@ function Shared.drawShipCards(cards, width, perRow, maxRows, firstRow)
     end
     Gui:endContainer()
     return last - startIdx + 1
+end
+
+--- Return the display `Color` for a contract tier index.
+---@param tier integer|nil
+---@return Color
+function Shared.contractTierColor(tier)
+    local c = ContractBoard.tierColor(tier or 1)
+    return E.rgb(c, 1)
+end
+
+--- Render a bordered contract tier badge pill (`T1 Local`, etc.).
+---@param tier integer|nil
+---@param tierName string|nil
+function Shared.drawContractTierBadge(tier, tierName)
+    local idx = tier or 1
+    local tc = Shared.contractTierColor(idx)
+    local label = string.format("T%d %s", idx, tierName or ContractBoard.tier(idx).name or "Local")
+    StationFrame.pill(label, tc)
 end
 
 --- Render a standard full-area station tab panel with a title bar and optional body.
