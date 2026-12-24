@@ -7,7 +7,10 @@ local Tags = require("Shared.Registries.Tags")
 ---@field _tagCache table<string, integer>
 ---@overload fun(self: TagComponent, ...: string): TagComponent subclass internal
 ---@overload fun(...: string): TagComponent subclass external
-local TagComponent = Subclass("TagComponent", Component, function(self, ...)
+local TagComponent = Subclass("TagComponent", Component,
+    ---@param self TagComponent
+    ---@param ... string
+    function(self, ...)
     self:setComponentName("Tag")
     self:init(...)
 end)

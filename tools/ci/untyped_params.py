@@ -21,9 +21,17 @@ and benchmark fixture tables stay concise), non-call table-literal functions
 (`{ field = function(p) ... }`) are also checked unless the enclosing table
 literal or local declaration carries a `---@type` or `---@class` annotation.
 
-`self`, `_`-prefixed names, inline anonymous call arguments (`f(function(p) ...)`
-and `f({ cb = function(p) ... })` / `f { cb = function(p) ... }`), and
-`---@meta` stubs with `---@overload fun(...)` remain exempt.
+When `check_class_ctors=True` (enabled for the same runtime paths `script/` and
+`engine/lib/phx/script/ffi_ext/`, disabled for `tools/`), anonymous
+`function(...)` constructors passed directly to `Class(...)` or `Subclass(...)`
+must declare every non-`self`, non-`_`-prefixed parameter (including `...`
+varargs) with `---@param` (or `---@type fun(...)`) directly above `function(...)`
+(or extract the constructor as a typed `local function`).
+
+`self`, `_`-prefixed names, other inline anonymous call arguments
+(`f(function(p) ...)` and `f({ cb = function(p) ... })` /
+`f { cb = function(p) ... }`), and `---@meta` stubs with `---@overload fun(...)`
+remain exempt.
 
 Every finding is enforced strictly with zero allowance.
 """
@@ -128,7 +136,11 @@ def _is_meta_file(lines: list[str]) -> bool:
     return False
 
 
-def scan(text: str, check_table_funcs: bool = False) -> list[UntypedParam]:
+def scan(
+    text: str,
+    check_table_funcs: bool = False,
+    check_class_ctors: bool = False,
+) -> list[UntypedParam]:
     """Every checkable parameter without a declared type on checked Lua functions."""
     code = list(tokenize(text))
     lines = text.splitlines()
@@ -136,6 +148,8 @@ def scan(text: str, check_table_funcs: bool = False) -> list[UntypedParam]:
     found: list[UntypedParam] = []
     # Stack entries are (opener, meta):
     # - opener == "function": meta == "return_fun" when the function declares `---@return ... fun(...)`
+    # - opener == "(": meta == "class_ctor" when opening a direct `Class(...)` or `Subclass(...)` call,
+    #                  "" otherwise
     # - opener == "{": meta == "call" for Lua table-call syntax `f { ... }`,
     #                  "typed" for tables with `---@type`/`---@class` (or assigned to a typed local),
     #                  "" otherwise
@@ -174,7 +188,14 @@ def scan(text: str, check_table_funcs: bool = False) -> list[UntypedParam]:
             stack.append(("{", "typed" if is_typed else ""))
             continue
         elif tok.kind == "op" and tok.value == "(":
-            stack.append(("(", ""))
+            prev = code[i - 1] if i >= 1 else None
+            is_class_call = (
+                prev is not None
+                and prev.kind == "name"
+                and prev.value in ("Class", "Subclass")
+                and not (i >= 2 and code[i - 2].value in (".", ":"))
+            )
+            stack.append(("(", "class_ctor" if is_class_call else ""))
             continue
         elif tok.kind == "op" and tok.value == "}":
             if stack and stack[-1][0] == "{":
@@ -198,6 +219,7 @@ def scan(text: str, check_table_funcs: bool = False) -> list[UntypedParam]:
             continue
 
         # Inspect enclosing context BEFORE pushing this `function` frame.
+        in_class_ctor = bool(stack) and stack[-1] == ("(", "class_ctor")
         enclosing_return_fun = False
         for opener, meta in reversed(stack):
             if opener == "function":
@@ -246,6 +268,8 @@ def scan(text: str, check_table_funcs: bool = False) -> list[UntypedParam]:
             and (code[i - 2].kind == "name" or code[i - 2].value == "]")
         ):
             checked = True  # non-call table-literal function without enclosing `---@type`/`---@class`
+        elif check_class_ctors and in_class_ctor:
+            checked = True  # direct anonymous constructor argument to `Class(...)` / `Subclass(...)`
 
         if not checked or j >= len(code) or code[j].value != "(":
             continue

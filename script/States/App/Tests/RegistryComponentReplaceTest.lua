@@ -3,7 +3,11 @@ local Registry    = require("Core.ECS.Registry")
 local Component   = require("Core.ECS.Component")
 
 ---@class (exact) ReplaceProbeComponent: Component
-local ReplaceProbeComponent = Subclass("ReplaceProbeComponent", Component, function(self, tag)
+---@field tag string
+local ReplaceProbeComponent = Subclass("ReplaceProbeComponent", Component,
+    ---@param self ReplaceProbeComponent
+    ---@param tag? string
+    function(self, tag)
     self:setComponentName("ReplaceProbe")
     self.tag = tag or "?"
 end)

@@ -7,7 +7,10 @@ local Action = require("Modules.NPC.Actions.Action")
 --- gone ends the action without docking.
 ---@class (exact) NpcDockAt: NpcAction
 ---@field dock StationDock
-local DockAt = Subclass("NpcDockAt", Action, function(self, dock)
+local DockAt = Subclass("NpcDockAt", Action,
+    ---@param self NpcDockAt
+    ---@param dock StationDock
+    function(self, dock)
     self.dock = dock -- a place: { entity, position, radius, faction }
 end)
 

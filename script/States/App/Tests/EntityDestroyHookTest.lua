@@ -11,7 +11,10 @@ local Component        = require("Core.ECS.Component")
 ---Stands in for a component owning unique native cdata (Mesh/Tex2D): the
 ---Lua GC can never finalize those, so release must be deterministic via
 ---Registry:destroyEntity firing onDestroy exactly once.
-local HookProbeComponent = Subclass("HookProbeComponent", Component, function(self, tag)
+local HookProbeComponent = Subclass("HookProbeComponent", Component,
+    ---@param self HookProbeComponent
+    ---@param tag? string
+    function(self, tag)
     self:setComponentName("HookProbe")
     self.tag = tag or "?"
     self.freeCount = 0

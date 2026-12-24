@@ -11,7 +11,11 @@ local Factions = require("Modules.NPC.Factions")
 ---@field radius number
 ---@field searches integer
 ---@field scan number
-local Marauding = Subclass("NpcMarauding", Action, function(self, center, radius)
+local Marauding = Subclass("NpcMarauding", Action,
+    ---@param self NpcMarauding
+    ---@param center NpcPoint
+    ---@param radius number
+    function(self, center, radius)
     self.center = center -- {x, y, z}
     self.radius = radius
 end)

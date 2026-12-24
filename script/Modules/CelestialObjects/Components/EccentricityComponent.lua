@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field eccentricity number|nil
 ---@overload fun(self: EccentricityComponent, eccentricity: number): EccentricityComponent subclass internal
 ---@overload fun(eccentricity: number): EccentricityComponent subclass external
-local EccentricityComponent = Subclass("EccentricityComponent", Component, function(self, eccentricity)
+local EccentricityComponent = Subclass("EccentricityComponent", Component,
+    ---@param self EccentricityComponent
+    ---@param eccentricity number
+    function(self, eccentricity)
     self:setComponentName("CelestialEccentricityComponent")
     self:setEccentricity(eccentricity)
 end)

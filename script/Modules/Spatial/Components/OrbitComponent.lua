@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field orbitRadius gameunit|nil
 ---@overload fun(self: OrbitComponent, orbitRadius: gameunit): OrbitComponent subclass internal
 ---@overload fun(orbitRadius: gameunit): OrbitComponent subclass external
-local OrbitComponent = Subclass("OrbitComponent", Component, function(self, orbitRadius)
+local OrbitComponent = Subclass("OrbitComponent", Component,
+    ---@param self OrbitComponent
+    ---@param orbitRadius gameunit
+    function(self, orbitRadius)
     self:setComponentName("CelestialOrbitComponent")
     self:setOrbitRadius(orbitRadius)
 end)

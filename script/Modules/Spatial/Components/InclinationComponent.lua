@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field inclination number|nil
 ---@overload fun(self: InclinationComponent, inclination: number): InclinationComponent subclass internal
 ---@overload fun(inclination: number): InclinationComponent subclass external
-local InclinationComponent = Subclass("InclinationComponent", Component, function(self, inclination)
+local InclinationComponent = Subclass("InclinationComponent", Component,
+    ---@param self InclinationComponent
+    ---@param inclination number
+    function(self, inclination)
     self:setComponentName("CelestialInclinationComponent")
     self:setInclination(inclination)
 end)

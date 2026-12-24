@@ -13,7 +13,10 @@ local PhysicsComponents = require("Modules.Physics.Components")
 ---@class (exact) NpcConvoy: NpcAction
 ---@field to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
 ---@field convoy NpcConvoyRun|nil
-local Convoy = Subclass("NpcConvoy", Action, function(self, to)
+local Convoy = Subclass("NpcConvoy", Action,
+    ---@param self NpcConvoy
+    ---@param to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
+    function(self, to)
     self.to = to -- { position, dock = place|nil, gate = place|nil }
 end)
 

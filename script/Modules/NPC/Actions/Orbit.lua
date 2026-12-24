@@ -12,7 +12,14 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@field time number
 ---@field plane integer
 ---@field left number|nil
-local Orbit = Subclass("NpcOrbit", Action, function(self, target, radius, period, duration, name)
+local Orbit = Subclass("NpcOrbit", Action,
+    ---@param self NpcOrbit
+    ---@param target NpcTarget
+    ---@param radius number
+    ---@param period number
+    ---@param duration? number
+    ---@param name? string
+    function(self, target, radius, period, duration, name)
     self.target = target
     self.radius = radius
     self.period = period

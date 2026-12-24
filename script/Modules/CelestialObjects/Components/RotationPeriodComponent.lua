@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field rotationPeriod number|nil
 ---@overload fun(self: RotationPeriodComponent, rotationPeriod: number): RotationPeriodComponent subclass internal
 ---@overload fun(rotationPeriod: number): RotationPeriodComponent subclass external
-local RotationPeriodComponent = Subclass("RotationPeriodComponent", Component, function(self, rotationPeriod)
+local RotationPeriodComponent = Subclass("RotationPeriodComponent", Component,
+    ---@param self RotationPeriodComponent
+    ---@param rotationPeriod number
+    function(self, rotationPeriod)
     self:setComponentName("CelestialRotationPeriodComponent")
     self:setRotationPeriod(rotationPeriod)
 end)

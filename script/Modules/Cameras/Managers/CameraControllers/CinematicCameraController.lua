@@ -20,10 +20,13 @@ local CameraController = require("Modules.Cameras.Managers").CameraController
 ---@field rotationSmoothing number Rotation smoothing time constant in seconds
 ---@field focusSmoothing number Focus point smoothing time constant in seconds
 ---@field useFocusPoint boolean Whether to automatically orient camera toward focus point
-local CinematicCameraController = Subclass("CinematicCameraController", CameraController, function(self, entity, cfg)
+local CinematicCameraController = Subclass("CinematicCameraController", CameraController,
+    ---@param self CinematicCameraController
+    ---@param entity Entity
+    ---@param cfg? CinematicCameraConfig
+    function(self, entity, cfg)
     self:initController(entity)
 
-    ---@type CinematicCameraConfig
     cfg = cfg or {}
 
     -- Position

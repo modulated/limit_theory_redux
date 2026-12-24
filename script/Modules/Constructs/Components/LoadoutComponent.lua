@@ -22,7 +22,12 @@ local Fittings = require("Shared.Registries.Fittings")
 ---@field hullClass string|nil
 ---@field flownByPlayer boolean|nil the player's own ship: their faction's hull refit reaches it
 ---@field revision integer runtime-only monotonic counter incremented on loadout mutations
-local LoadoutComponent = Subclass("LoadoutComponent", Component, function(self, moduleSlots, auxiliarySlots, keystoneSlots)
+local LoadoutComponent = Subclass("LoadoutComponent", Component,
+    ---@param self LoadoutComponent
+    ---@param moduleSlots? integer
+    ---@param auxiliarySlots? integer
+    ---@param keystoneSlots? integer
+    function(self, moduleSlots, auxiliarySlots, keystoneSlots)
     self:setComponentName("ConstructLoadout")
     --- mount id -> fitting id
     self.weapons = {}

@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field width gameunit|nil
 ---@overload fun(self: WidthComponent, width: gameunit): WidthComponent subclass internal
 ---@overload fun(width: gameunit): WidthComponent subclass external
-local WidthComponent = Subclass("WidthComponent", Component, function(self, width)
+local WidthComponent = Subclass("WidthComponent", Component,
+    ---@param self WidthComponent
+    ---@param width gameunit
+    function(self, width)
     self:setComponentName("CelestialWidthComponent")
     self:setWidth(width)
 end)

@@ -6,7 +6,13 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@field range number|nil
 ---@field name string
 ---@field speedFactor number|nil
-local MoveTo = Subclass("NpcMoveTo", Action, function(self, target, range, name, speedFactor)
+local MoveTo = Subclass("NpcMoveTo", Action,
+    ---@param self NpcMoveTo
+    ---@param target NpcTarget
+    ---@param range? number
+    ---@param name? string
+    ---@param speedFactor? number
+    function(self, target, range, name, speedFactor)
     self.target = target -- {x, y, z}, or an Entity to follow
     self.range = range
     self.name = name or "Traveling"

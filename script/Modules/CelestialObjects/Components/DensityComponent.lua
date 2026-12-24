@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field density number|nil
 ---@overload fun(self: DensityComponent, density: number): DensityComponent subclass internal
 ---@overload fun(density: number): DensityComponent subclass external
-local DensityComponent = Subclass("DensityComponent", Component, function(self, density)
+local DensityComponent = Subclass("DensityComponent", Component,
+    ---@param self DensityComponent
+    ---@param density number
+    function(self, density)
     self:setComponentName("CelestialDensityComponent")
     self:setDensity(density)
 end)

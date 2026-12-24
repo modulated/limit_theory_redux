@@ -10,7 +10,13 @@ local Component = require("Core.ECS.Component")
 ---@field _numBuckets integer|nil
 ---@overload fun(self: AsteroidBeltComponent, asteroidData: BeltAsteroidRecord[], orbitRadius: number, width: number, lodMesh?: LodMesh): AsteroidBeltComponent
 ---@overload fun(asteroidData: BeltAsteroidRecord[], orbitRadius: number, width: number, lodMesh?: LodMesh): AsteroidBeltComponent
-local AsteroidBeltComponent = Subclass("AsteroidBeltComponent", Component, function(self, asteroidData, orbitRadius, width, lodMesh)
+local AsteroidBeltComponent = Subclass("AsteroidBeltComponent", Component,
+    ---@param self AsteroidBeltComponent
+    ---@param asteroidData BeltAsteroidRecord[]
+    ---@param orbitRadius number
+    ---@param width number
+    ---@param lodMesh? LodMesh
+    function(self, asteroidData, orbitRadius, width, lodMesh)
     self:setComponentName("AsteroidBelt")
 
     self._asteroidData = asteroidData or {}

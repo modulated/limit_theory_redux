@@ -9,7 +9,11 @@ local Action = require("Modules.NPC.Actions.Action")
 ---@field timePerUnit number seconds
 ---@field timer number
 ---@field time number
-local MineAt = Subclass("NpcMineAt", Action, function(self, rock, timePerUnit)
+local MineAt = Subclass("NpcMineAt", Action,
+    ---@param self NpcMineAt
+    ---@param rock MiningRock
+    ---@param timePerUnit number
+    function(self, rock, timePerUnit)
     self.rock = rock -- a MiningField rock
     self.timePerUnit = timePerUnit
 end)

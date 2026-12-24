@@ -17,7 +17,10 @@ local Productions = require("Shared.Registries.Productions")
 
 ---@class (exact) ProductionComponent: Component
 ---@field lines ProductionLine[]
-local ProductionComponent = Subclass("ProductionComponent", Component, function(self, recipeIds)
+local ProductionComponent = Subclass("ProductionComponent", Component,
+    ---@param self ProductionComponent
+    ---@param recipeIds? integer[]
+    function(self, recipeIds)
     self:setComponentName("EconomyProduction")
     --- One line per recipe: { id, progress (seconds done), running (inputs taken) }
     self.lines = {}

@@ -9,7 +9,13 @@ local Component = require("Core.ECS.Component")
 ---@field destinationName string
 ---@overload fun(self: JumpGateComponent, linkId: integer, systemId: integer, destinationId: integer, destinationName: string): JumpGateComponent subclass internal
 ---@overload fun(linkId: integer, systemId: integer, destinationId: integer, destinationName: string): JumpGateComponent subclass external
-local JumpGateComponent = Subclass("JumpGateComponent", Component, function(self, linkId, systemId, destinationId, destinationName)
+local JumpGateComponent = Subclass("JumpGateComponent", Component,
+    ---@param self JumpGateComponent
+    ---@param linkId integer
+    ---@param systemId integer
+    ---@param destinationId integer
+    ---@param destinationName string
+    function(self, linkId, systemId, destinationId, destinationName)
     self:setComponentName("NavigationJumpGate")
     self.linkId = linkId
     self.systemId = systemId

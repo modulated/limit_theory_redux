@@ -4,7 +4,10 @@ local Component = require("Core.ECS.Component")
 ---@field parent Entity
 ---@overload fun(self: ParentComponent, parent: Entity) : ParentComponent subclass internal
 ---@overload fun(parent: Entity): ParentComponent subclass external
-local ParentComponent = Subclass("ParentComponent", Component, function(self, parent)
+local ParentComponent = Subclass("ParentComponent", Component,
+    ---@param self ParentComponent
+    ---@param parent Entity
+    function(self, parent)
     self:setComponentName("Parent")
 
     self.parent = parent

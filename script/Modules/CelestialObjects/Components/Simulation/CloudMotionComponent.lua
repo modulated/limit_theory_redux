@@ -6,7 +6,11 @@ local Component = require("Core.ECS.Component")
 ---@field phase number
 ---@overload fun(self: CloudMotionComponent, speed: number, phase: number): CloudMotionComponent subclass internal
 ---@overload fun(speed: number, phase: number): CloudMotionComponent subclass external
-local CloudMotionComponent = Subclass("CloudMotionComponent", Component, function(self, speed, phase)
+local CloudMotionComponent = Subclass("CloudMotionComponent", Component,
+    ---@param self CloudMotionComponent
+    ---@param speed number
+    ---@param phase number
+    function(self, speed, phase)
     self:setComponentName("CelestialCloudMotionComponent")
 
     self.time = 0

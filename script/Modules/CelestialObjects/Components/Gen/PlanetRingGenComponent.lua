@@ -13,7 +13,10 @@ local Component = require("Core.ECS.Component")
 ---@field angle number
 ---@overload fun(self: PlanetRingComponent, genOptions: PlanetRingGenOptions): PlanetRingComponent subclass internal
 ---@overload fun(genOptions: PlanetRingGenOptions): PlanetRingComponent subclass external
-local PlanetRingComponent = Subclass("PlanetRingGenComponent", Component, function(self, genOptions)
+local PlanetRingComponent = Subclass("PlanetRingGenComponent", Component,
+    ---@param self PlanetRingComponent
+    ---@param genOptions PlanetRingGenOptions
+    function(self, genOptions)
     self:setComponentName("CelestialPlanetRingGenComponent")
 
     self.innerRadius = genOptions.innerRadius
