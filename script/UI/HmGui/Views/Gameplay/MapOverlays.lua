@@ -368,11 +368,13 @@ local function drawGalaxyFleetStrip(state, safeW, leftOffset, rightOffset, inter
         local isSel = selected ~= nil and selected.id == f.id
         local hostile = (f.order == "invade" or f.order == "raid")
 
-        local destId = (f.route and #f.route > 0) and (f.targetSystemId or f.route[#f.route]) or f.systemId
+        local inTransit = PlayerArmy.isInTransit(f)
+        local route = inTransit and f.route or nil
+        local destId = route and (f.targetSystemId or route[#route]) or f.systemId
         local sName = galaxy and galaxy.systems[destId] and galaxy.systems[destId].name or ("Sys " .. tostring(destId))
         local eta = ""
-        if f.route and #f.route > 0 then
-            local secs = math.max(1, math.floor((#f.route - (f.legProgress or 0)) * PlayerArmy.JUMP_TIME + 0.5))
+        if route then
+            local secs = math.max(1, math.floor((#route - (f.legProgress or 0)) * PlayerArmy.JUMP_TIME + 0.5))
             eta = string.format(" (%ds)", secs)
         end
         local rawLbl = string.format("%s · %s %s%s", f.name, f.order:upper(), sName, eta)
