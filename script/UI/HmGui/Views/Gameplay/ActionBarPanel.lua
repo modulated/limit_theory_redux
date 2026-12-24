@@ -27,8 +27,8 @@ local ActionBar = require("Modules.Constructs.Managers.ActionBar")
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
 local HotbarMark = require("UI.HmGui.Components.HotbarMark")
+local HudDial = require("UI.HmGui.Components.Hud.HudDial")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
-local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 local GAP = 6
 local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
@@ -60,23 +60,8 @@ end
 --- The press being followed: { slot, x, y, dragging }.
 local press = nil
 
-local DISC_BG = E.alpha(C.panel, 0.84)
-local TRACK = E.alpha(C.white, 0.14)
-local HOVER_WASH = E.alpha(C.white, 0.09)
-local TIP_W = 212
 -- The clock the dials animate by
 local clock = TimeStamp.Now()
-
----@param color Color
----@param weight number
----@param d number its diameter
----@param from number degrees
----@param sweep number degrees
-local function ring(color, weight, d, from, sweep)
-    Gui:arc(color, weight, from, sweep)
-    Gui:setFixedSize(d, d)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-end
 
 --- What a slot is doing, in words.
 ---@param info ActionSlotState
@@ -87,99 +72,89 @@ local function stateOf(info)
     return info.ready and "Ready" or "Recharging" .. left
 end
 
---- The name of what is in a slot, and how to use it, by the cursor.
+--- Build the tooltip spec for a hovered action slot.
 ---@param index integer
 ---@param info ActionSlotState
-local function drawTooltip(index, info)
-    local s = TooltipFrame.scale()
-    local w = TooltipFrame.fitWidth(TIP_W, s)
-    local titleFont = TooltipFrame.font(E.type.caption, "medium", s)
-    local metaFont = TooltipFrame.mono(E.type.mono, false, s)
-    local hintFont = TooltipFrame.font(E.type.caption, "regular", s)
-    local opened = TooltipFrame.begin({
-        width = w,
-        boosted = true,
-        height = 29 + TooltipFrame.lineHeight(titleFont) + TooltipFrame.lineHeight(metaFont)
-            + TooltipFrame.lineHeight(hintFont),
-        scale = s,
-        preferAbove = true,
-        gapX = 12,
-        gapY = 12,
-        paddingX = 10,
-        paddingY = 7,
-        spacing = 3,
-        bg = E.alpha(C.panel, 0.96),
-        borderColor = E.alpha(C.teal, 0.45),
-    })
-    if not opened then return end
-    local inner = w - 20
-    Gui:text(E.truncate(info.name, titleFont, inner), titleFont, C.text)
-    Gui:text(E.truncate(stateOf(info), metaFont, inner), metaFont, info.active and C.teal or C.sub)
-    E.hairline(inner)
-    Gui:text(E.truncate(string.format("Key %d: use · Drag: move", index), hintFont, inner), hintFont, C.sub)
-    TooltipFrame.finish()
+---@return HudDialTooltipSpec
+local function buildTooltipSpec(index, info)
+    return {
+        title = info.name,
+        meta = stateOf(info),
+        metaColor = info.active and C.teal or C.sub,
+        hints = { string.format("Key %d: use · Drag: move", index) },
+    }
 end
 
---- One slot, a dial like the guns' (WeaponsPanel.drawSlot): what is in it as
---- a picture, and round it the cycle or the cooldown filling clockwise. While
---- it runs the ring is thick and an arc goes round it; recharging, the
---- picture dims behind the seconds left. Its key is on its top left, as a
---- gun's is. Returns whether the cursor is over it.
+--- One slot, a shared HudDial like the guns' (WeaponsPanel.drawSlot): what is
+--- in it as a picture, round it the cycle or cooldown filling clockwise, its
+--- cooldown seconds in the top readout strip, and its key in the bottom badge
+--- strip. Returns whether the cursor is over it.
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
----@param slotSize number|nil outer slot size (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE))
+---@param slotSize number|nil outer slot width (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE, scale))
+---@param scale number|nil active HUD scale
 ---@return boolean
-local function drawSlot(index, info, highlight, slotSize)
-    local d = slotSize or E.fitWidth(WeaponsPanel.SIZE)
-    local arcD = d - 10
-    Gui:beginStackContainer()
-    Gui:setClipping(false)
-    Gui:setFixedSize(d, d)
-    local hover = Gui:isMouseOver(FocusType.Mouse)
-
-    -- (A stroke is centred on its line: as wide as the disc is across, it leaves no hole)
-    ring(DISC_BG, arcD * 0.58, arcD * 0.58, 0, 360)
-    if highlight or (hover and (press or info)) then
-        ring(HOVER_WASH, arcD * 0.58, arcD * 0.58, 0, 360)
-        ring(highlight and C.teal or C.sub, 1.6, arcD + 5, 0, 360)
-    end
-    ring(TRACK, 2.2, arcD, 0, 360)
-
+local function drawSlot(index, info, highlight, slotSize, scale)
+    local d = slotSize or E.fitWidth(WeaponsPanel.SIZE, scale)
     local color = C.dim
+    local progressSweep = 0
+    local progressThickness = 2.0
+    ---@type number|nil
+    local sweepAngle = nil
+    ---@type Tex2D|nil
+    local iconTex = nil
+    ---@type Color|nil
+    local iconColor = nil
+    ---@type string|nil
+    local readout = nil
+
     if info then
         color = info.active and C.teal or (info.ready and C.text or C.dim)
         local cooling = not info.active and not info.ready
-        local sweep = 360
-        if (info.active or cooling) and info.progress > 0 then sweep = math.min(1, info.progress) * 360 end
-        if cooling and info.progress <= 0 then sweep = 0 end
-        if sweep > 1 then ring(color, info.active and 3.4 or 2, arcD, 0, sweep) end
-        if info.active then ring(C.white, 2.2, arcD, (clock:getElapsed() * 200) % 360, 40) end
+        progressSweep = 360
+        if (info.active or cooling) and info.progress > 0 then
+            progressSweep = math.min(1, info.progress) * 360
+        end
+        if cooling and info.progress <= 0 then
+            progressSweep = 0
+        end
+        progressThickness = info.active and 3.4 or 2.0
+        if info.active then
+            sweepAngle = (clock:getElapsed() * 200) % 360
+        end
 
         local seconds = cooling and info.remaining > 0.05
-        local iconD = math.floor(arcD * 0.64 + 0.5)
-        Gui:image(HotbarMark.texture(info.icon, info.kind))
-        Gui:setImageColor(E.alpha(color, seconds and 0.3 or 1))
-        Gui:setFixedSize(iconD, iconD)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+        iconTex = HotbarMark.texture(info.icon, info.kind)
+        iconColor = E.alpha(color, seconds and 0.45 or 1)
         if seconds then
-            Gui:text(string.format("%.0f", math.ceil(info.remaining)), E.mono(E.type.mono, true), C.text)
-            Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
+            readout = string.format("%.0f", math.ceil(info.remaining))
         end
     end
 
-    -- Its key
-    Gui:beginStackContainer()
-    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    Gui:setPadding(3, 0)
-    Gui:setBackgroundColor(E.alpha(C.panel, 0.90))
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(color)
-    Gui:text(tostring(index), E.mono(E.type.mono), info and C.text or C.dim)
-    Gui:endContainer()
-    Gui:endContainer()
-
-    return hover
+    return HudDial.draw({
+        size = d,
+        scale = scale,
+        showHoverRing = (press ~= nil or info ~= nil),
+        forceHoverRing = highlight,
+        hoverRingColor = highlight and C.teal or C.sub,
+        progressSweep = progressSweep,
+        progressColor = color,
+        progressThickness = progressThickness,
+        sweepAngle = sweepAngle,
+        sweepSpan = 40,
+        sweepColor = C.white,
+        sweepThickness = 2.2,
+        icon = iconTex,
+        iconColor = iconColor,
+        key = tostring(index),
+        keyTextColor = info and C.text or C.dim,
+        keyBorderColor = color,
+        readout = readout,
+        readoutColor = C.text,
+        readoutBold = true,
+        tooltip = (info and not press) and buildTooltipSpec(index, info) or nil,
+    })
 end
 
 function ActionBarPanel.render()
@@ -188,6 +163,7 @@ function ActionBarPanel.render()
         or (game.isFlightHudVisible and not game:isFlightHudVisible()
             or (not game.isFlightHudVisible and (game.docked or game.hudHidden))) then
         press = nil
+        HudDial.clearTooltip()
         return
     end
     local most = ActionBar.slots()
@@ -207,6 +183,7 @@ function ActionBarPanel.render()
 
     local s = E.hudScale()
     local slotSize = E.fitWidth(WeaponsPanel.SIZE, s)
+    local slotH = HudDial.slotHeight(slotSize, s)
     local mouse = Input:mouse()
     local hovered = nil
     local gunHovered = false
@@ -214,7 +191,7 @@ function ActionBarPanel.render()
 
     -- The harvest readout over the bar while a harvesting tool runs: a
     -- panel of its own, never dimmed with the idle HUD
-    local harvestBottomMargin = 22 + slotSize + 10
+    local harvestBottomMargin = 22 + slotH + 10
     Gui:setGroupAlpha(1)
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -229,6 +206,7 @@ function ActionBarPanel.render()
     end
     Gui:endContainer()
     Gui:setGroupAlpha(HudFocus.last or 1)
+    HudDial.clearTooltip()
 
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -243,12 +221,12 @@ function ActionBarPanel.render()
     for i = 1, n do
         -- The slot a drag would land on is lit (last frame's hover)
         local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
-        if drawSlot(i, slots[i], target, slotSize) then hovered = i end
+        if drawSlot(i, slots[i], target, slotSize, s) then hovered = i end
     end
     local guns = WeaponsPanel.mounts()
     if guns and n > 0 then
         Gui:beginStackContainer()
-        Gui:setFixedSize(GUNS_GAP, slotSize)
+        Gui:setFixedSize(GUNS_GAP, slotH)
         Gui:beginStackContainer()
         Gui:setFixedSize(1, slotSize - 12)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
@@ -266,7 +244,8 @@ function ActionBarPanel.render()
         Gui:endContainer()
     end
     local barPos, barSize = Gui:containerPos(), Gui:containerSize()
-    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, guns and #guns or 0, s), s)
+    local gunCount = guns and #guns or 0
+    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, gunCount, s), s)
     ---@type number
     local leftX
     ---@type number
@@ -282,40 +261,46 @@ function ActionBarPanel.render()
     if rightX > leftX then
         HudLanes.reserveBottomCenter(leftX, rightX)
     end
+    if n > 0 or gunCount > 0 then
+        local barTopY = barSize.y > 0 and barPos.y or HudLanes.fromBottomWindowY(22 + slotH, s)
+        HudLanes.reserveBottomCenterTop(barTopY)
+    end
     Gui:endContainer()
     Gui:endContainer()
 
-    -- Floating overlays (slot tooltip and drag ghost) stay at full opacity
-    local hoveredSlot = hovered and slots[hovered] or nil
-    local showSlotTip = hoveredSlot ~= nil and not press and not ContextMenu.isOpen()
-    local ghostSlot = press and press.dragging and slots[press.slot] or nil
-    if showSlotTip or ghostSlot then
-        Gui:setGroupAlpha(1)
-        if showSlotTip and hovered and hoveredSlot then
-            drawTooltip(hovered, hoveredSlot)
-        end
-        if ghostSlot then
-            local pos = mouse:position()
-            local ghostFont = E.font(E.type.caption, "medium", s)
-            local ghostW = TooltipFrame.textWidth(ghostFont, ghostSlot.name) + 14
-            local ghostH = TooltipFrame.lineHeight(ghostFont) + 10
-            local gx, gy = TooltipFrame.clampPosition(pos.x, pos.y, ghostW * s, ghostH * s, {
-                gapX = 10,
-                offsetY = 10,
-            })
-            Gui:beginLayerAtPos(Vec2f(gx, gy))
-            Gui:beginStackContainer()
-            Gui:setScale(s)
-            Gui:setPadding(6, 4)
-            Gui:setBackgroundColor(GHOST_BG)
-            Gui:setBorderWidth(1)
-            Gui:setBorderColor(C.tealSoft)
-            Gui:text(ghostSlot.name, ghostFont, C.text)
-            Gui:endContainer()
-            Gui:endLayer()
-        end
-        Gui:setGroupAlpha(HudFocus.last or 1)
+    -- Full-opacity overlays (hover tooltips and clamped drag ghost), then
+    -- restore idle HUD group alpha for subsequent HUD panels.
+    Gui:setGroupAlpha(1)
+    if not press then
+        HudDial.flushTooltip()
+    else
+        HudDial.clearTooltip()
     end
+
+    -- The slot being dragged, clamped to viewport bounds under the cursor
+    if press and press.dragging and slots[press.slot] then
+        local pos = mouse:position()
+        local label = slots[press.slot].name
+        local ghostFont = E.font(E.type.caption, "medium", s)
+        local padX, padY, border = 6, 4, 1
+        local ghostW = math.ceil(TooltipFrame.textWidth(ghostFont, label)) + padX * 2 + border * 2
+        local ghostH = math.ceil(TooltipFrame.lineHeight(ghostFont)) + padY * 2 + border * 2
+        local gx, gy = TooltipFrame.clampPosition(pos.x, pos.y, ghostW * s, ghostH * s, {
+            gapX = 10,
+            offsetY = 10,
+        })
+        Gui:beginLayerAtPos(Vec2f(gx, gy))
+        Gui:beginStackContainer()
+        Gui:setScale(s)
+        Gui:setPadding(padX, padY)
+        Gui:setBackgroundColor(GHOST_BG)
+        Gui:setBorderWidth(border)
+        Gui:setBorderColor(C.tealSoft)
+        Gui:text(label, ghostFont, C.text)
+        Gui:endContainer()
+        Gui:endLayer()
+    end
+    Gui:setGroupAlpha(HudFocus.last or 1)
 
     -- Clicks and drags
     if hovered and mouse:isPressed(MouseControl.Left) then
