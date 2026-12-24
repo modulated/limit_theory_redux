@@ -222,7 +222,8 @@ impl EventBus {
             .push(EventBusOperation::Unregister { event_id });
     }
 
-    /// @overload fun(self: table, eventType: integer, ctxTable: table|nil, callbackFunc: function): integer
+    /// @generic T
+    /// @overload fun(self: EventBus, eventType: integer, ctxTable: T|nil, callbackFunc: fun(ctx: T|nil, eventData: EventData, payload: PayloadValue|nil)): integer
     pub fn subscribe(&mut self, event_id: u16, entity_id: Option<u64>) -> u32 {
         let tunnel_id = self.next_tunnel_id.fetch_add(1, Ordering::SeqCst);
         self.operations.push(EventBusOperation::Subscribe {
@@ -238,7 +239,7 @@ impl EventBus {
             .push(EventBusOperation::Unsubscribe { tunnel_id });
     }
 
-    /// @overload fun(self: table, eventType: integer, ctxTable: table|nil, payload: Payload|nil)
+    /// @overload fun(self: EventBus, eventType: integer, ctxTable: EventBusContext|nil, payload: Payload|nil)
     pub fn send(&mut self, event_id: u16, entity_id: Option<u64>, payload: Option<&Payload>) {
         self.operations.push(EventBusOperation::Send {
             event_id,

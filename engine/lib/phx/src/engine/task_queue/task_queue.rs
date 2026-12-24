@@ -72,7 +72,7 @@ impl TaskQueue {
 impl TaskQueue {
     /// Start Lua worker with provided script file.
     /// The Lua wrapper returns nil when the worker cannot start.
-    /// @overload fun(self: table, workerName: string, scriptPath: string, instancesCount: integer): integer?
+    /// @overload fun(self: TaskQueue, workerName: string, scriptPath: string, instancesCount: integer): integer?
     pub fn start_worker(
         &mut self,
         worker_id: u16,
@@ -182,7 +182,7 @@ impl TaskQueue {
 
     /// Send a task to the Lua worker.
     /// The Lua wrapper takes a nil worker id (a worker that did not start) and returns nil.
-    /// @overload fun(self: table, workerId: integer?, data: PayloadValue|nil): integer?
+    /// @overload fun(self: TaskQueue, workerId: integer?, data: PayloadValue|nil): integer?
     pub fn send_task(&mut self, worker_id: u16, data: Payload) -> Option<usize> {
         if data.get_type() == PayloadType::Lua {
             error!("Cannot send cached Lua payload to the worker");

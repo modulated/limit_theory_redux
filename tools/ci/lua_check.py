@@ -370,12 +370,10 @@ def check_untyped_params(
 
 
 def scan_loose_tables() -> dict[str, list[loose_tables.LooseTable]]:
-    """Every checked file's bare `table` annotations (excluding auto-generated meta/)."""
+    """Every checked file's bare `table` annotations (including auto-generated meta/)."""
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        if rel.startswith(f"{META_LUA_DIR}/"):
-            continue
         hits = loose_tables.scan(path.read_text(encoding="utf-8", errors="replace"))
         if hits:
             found[rel] = hits
@@ -538,12 +536,10 @@ def update_explicit_unknown_baseline(
 
 
 def scan_bare_functions() -> dict[str, list[bare_functions.BareFunction]]:
-    """Every checked file's bare `function` type annotations (excluding auto-generated meta/)."""
+    """Every checked file's bare `function` type annotations (including auto-generated meta/)."""
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        if rel.startswith(f"{META_LUA_DIR}/"):
-            continue
         hits = bare_functions.scan(path.read_text(encoding="utf-8", errors="replace"))
         if hits:
             found[rel] = hits
