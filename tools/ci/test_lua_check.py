@@ -1590,7 +1590,7 @@ class RuntimeCasts(unittest.TestCase):
         )
         self.assertEqual(
             [(h.kind, h.line) for h in lc.runtime_casts.scan(tools_src, "tools/tests/test-foo.lua")],
-            [("broad-as", 2), ("broad-as", 3), ("cast", 4)],
+            [("as", 1), ("as", 2), ("as", 3), ("cast", 4)],
         )
 
     def test_check_runtime_casts_reports_all_findings_in_scope(self):
