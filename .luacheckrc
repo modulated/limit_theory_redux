@@ -461,13 +461,13 @@ read_globals = {
     "_tostring",
 
     -- math.* functions copied into _G by Init.lua
-    "abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "cosh", "deg",
-    "exp", "floor", "fmod", "frexp", "ldexp", "log", "log10",
+    "abs", "acos", "asin", "atan", "atan2", "ceil", "cos", "deg",
+    "exp", "floor", "ldexp", "log", "log10",
     "max", "min", "modf", "pow", "rad", "random", "randomseed",
-    "sin", "sinh", "sqrt", "tan", "tanh",
+    "sin", "sqrt", "tan",
 
     -- Core.Util (inlined into _G)
-    "Clone", "Converter", "Distribution", "ErrorHandler",
+    "Converter", "Distribution", "ErrorHandler",
     "GlobalRestrict", "InitFiles", "Inspect", "Iterator", "Jit",
     "Namespace", "PayloadConverter", "RequireAll", "TableLengthMetamethod",
     "WorkerFunction",
@@ -476,7 +476,7 @@ read_globals = {
     "Class", "Subclass", "List", "Map", "Settings",
 
     -- Core.CFFI (inlined into _G)
-    "CPointer", "CStruct", "Ref", "Type",
+    "CPointer", "CStruct", "Type",
 
     -- Render (inlined into _G)
     "Backdrop", "Cache", "Pipelines", "PolyMesh",
@@ -494,7 +494,7 @@ read_globals = {
     } },
 
     -- engine/lib/phx/script/ffi_common (inlined into _G)
-    "Box3d", "Box3f", "Box3i", "Collision", "CollisionGroup", "CollisionMask",
+    "Box3f", "Collision",
     "Color", "Error", "Memory", "MemPool", "Position",
     "RayCastResult", "ShapeCastResult",
     "Vec2d", "Vec2f", "Vec2i", "Vec2u",
@@ -509,23 +509,23 @@ read_globals = {
     "CullFace", "Cursor", "CursorGrabMode", "CursorIcon", "DataFormat",
     "Directory", "Event", "EventData",
     "File", "FocusType", "Font", "FrameStage", "GamepadAxis", "GamepadButton",
-    "GamepadState", "GenDesc", "Guid", "GuiLayoutType", "Hash", "HmGui", "Imm",
-    "InputDevice", "InputDeviceId", "InputDeviceType", "InstanceField",
-    "AimField", "ContactIndex", "KeyboardButton", "KeyboardState",
+    "GenDesc", "Guid", "GuiLayoutType", "Hash", "HmGui", "Imm",
+    "InputDeviceType", "InstanceField",
+    "AimField", "ContactIndex", "KeyboardButton",
     "LoadOp", "LodMesh", "Logger", "Material", "Math", "Matrix", "MemoryReport",
-    "Mesh", "MipFilter", "MouseControl", "MouseState",
+    "Mesh", "MouseControl",
     "NpcFlight", "Payload", "PayloadTable", "PayloadType", "Physics", "Pipeline",
-    "PipelineDesc", "PixelFormat", "Plane", "PolygonMode",
+    "PipelineDesc", "PixelFormat", "Plane",
     "PresentMode", "ProcessMemory", "Profiler", "Quat", "Ray", "ReadbackTicket", "RenderPass", "RockIndex", "ScopeTimers", "SensorField", "ShipPoints", "Intercept",
     "RenderPassDesc", "Resource", "ResourceType", "RigidBody", "RNG", "Sampler",
-    "SamplerDesc", "SamplerFilter", "Samplers", "SceneList", "SDF", "Shader",
+    "SamplerDesc", "Samplers", "SceneList", "SDF", "Shader",
     "ShaderError", "ShaderWatcher", "Shape", "ShotField", "Sound", "SoundInstance", "Sphere",
     "SystemEvent", "TargetSurface", "TaskResult",
     "Tex1D", "Tex2D", "Tex3D", "TexCube", "TexFormat",
     -- (a loading screen sets `TexGen.pause` while it builds)
     TexGen = { other_fields = true, fields = { pause = { read_only = false } } },
     "TextAlignment", "TextData", "TextStyle", "TexUsage", "TexView",
-    "TexWrapMode", "Time", "TimeStamp", "Topology", "TouchpadAxis",
-    "TouchpadState", "Triangle", "Trigger", "VertexLayout", "WindowMode",
+    "Time", "TimeStamp", "Topology",
+    "Triangle", "Trigger", "VertexLayout", "WindowMode",
     "WorkerId",
 }

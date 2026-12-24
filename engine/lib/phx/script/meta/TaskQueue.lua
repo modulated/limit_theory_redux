@@ -9,7 +9,7 @@ TaskQueue = {}
 
 -- Start Lua worker with provided script file.
 -- The Lua wrapper returns nil when the worker cannot start.
----@overload fun(self: table, workerName: string, scriptPath: string, instancesCount: integer): integer?
+---@overload fun(self: TaskQueue, workerName: string, scriptPath: string, instancesCount: integer): integer?
 function TaskQueue:startWorker(workerId, workerName, scriptPath, instancesCount) end
 
 -- Stop Lua worker and remove it from the queue.
@@ -42,7 +42,7 @@ function TaskQueue:tasksReady(workerId) end
 
 -- Send a task to the Lua worker.
 -- The Lua wrapper takes a nil worker id (a worker that did not start) and returns nil.
----@overload fun(self: table, workerId: integer?, data: PayloadValue|nil): integer?
+---@overload fun(self: TaskQueue, workerId: integer?, data: PayloadValue|nil): integer?
 function TaskQueue:sendTask(workerId, data) end
 
 -- Returns next result of the finished worker task if any.

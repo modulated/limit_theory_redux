@@ -23,13 +23,14 @@ function EventBus:register(eventId, eventName, frameStage, rustPayload) end
 ---@param eventId integer
 function EventBus:unregister(eventId) end
 
----@overload fun(self: table, eventType: integer, ctxTable: table|nil, callbackFunc: function): integer
+---@generic T
+---@overload fun(self: EventBus, eventType: integer, ctxTable: T|nil, callbackFunc: fun(ctx: T|nil, eventData: EventData, payload: PayloadValue|nil)): integer
 function EventBus:subscribe(eventId, entityId) end
 
 ---@param tunnelId integer
 function EventBus:unsubscribe(tunnelId) end
 
----@overload fun(self: table, eventType: integer, ctxTable: table|nil, payload: Payload|nil)
+---@overload fun(self: EventBus, eventType: integer, ctxTable: EventBusContext|nil, payload: Payload|nil)
 function EventBus:send(eventId, entityId, payload) end
 
 function EventBus:startEventIteration() end

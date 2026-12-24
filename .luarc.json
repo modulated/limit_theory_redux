@@ -30,6 +30,8 @@
     "type.castNumberToInteger": false,
     "type.inferParamType": false,
     "type.checkTableShape": true,
+    "type.weakNilCheck": false,
+    "type.weakUnionCheck": false,
     "diagnostics.unusedLocalExclude": [
         "_*"
     ],
@@ -85,7 +87,19 @@
         "return-type-mismatch": "Any",
         "undefined-field": "Any",
         "unnecessary-assert": "Any",
-        "unnecessary-if": "Any"
+        "unnecessary-if": "Any",
+        "ambiguity-1": "Any",
+        "duplicate-doc-field": "Any",
+        "duplicate-doc-param": "Any",
+        "missing-parameter": "Any",
+        "missing-return": "Any",
+        "missing-return-value": "Any",
+        "redundant-parameter": "Any",
+        "redundant-return-value": "Any",
+        "unbalanced-assignments": "Any",
+        "undefined-doc-param": "Any",
+        "undefined-global": "Any",
+        "unknown-cast-variable": "Any"
     },
     "diagnostics.disable": [],
     "diagnostics.severity": {

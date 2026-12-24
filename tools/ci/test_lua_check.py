@@ -513,13 +513,15 @@ class LooseTables(unittest.TestCase):
         ])
         self.assertEqual(self.scan(src), [])
 
-    def test_scan_loose_tables_excludes_generated_meta_dir(self):
-        findings = lc.scan_loose_tables()
-        for rel in findings:
-            self.assertFalse(
-                rel.startswith("engine/lib/phx/script/meta/"),
-                f"generated meta file should be excluded: {rel}",
-            )
+    def test_scan_loose_tables_includes_generated_meta_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            meta_file = Path(tmp) / "engine/lib/phx/script/meta/Fake.lua"
+            meta_file.parent.mkdir(parents=True)
+            meta_file.write_text("---@overload fun(self: table)\nfunction Fake:run() end\n", encoding="utf-8")
+            with mock.patch.object(lc, "REPO_ROOT", Path(tmp)), \
+                 mock.patch.object(lc, "list_checked_lua_files", return_value=[meta_file]):
+                findings = lc.scan_loose_tables()
+        self.assertIn("engine/lib/phx/script/meta/Fake.lua", findings)
 
     def test_check_loose_tables_reports_all_findings_in_scope(self):
         findings = {
@@ -910,13 +912,15 @@ class BareFunctions(unittest.TestCase):
         scoped = lc.check_bare_functions({"script/B.lua"}, found=findings)
         self.assertEqual([(d.file, d.line, d.code) for d in scoped], [("script/B.lua", 3, "bare-function")])
 
-    def test_scan_bare_functions_excludes_generated_meta_dir(self):
-        findings = lc.scan_bare_functions()
-        for rel in findings:
-            self.assertFalse(
-                rel.startswith("engine/lib/phx/script/meta/"),
-                f"generated meta file should be excluded: {rel}",
-            )
+    def test_scan_bare_functions_includes_generated_meta_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            meta_file = Path(tmp) / "engine/lib/phx/script/meta/Fake.lua"
+            meta_file.parent.mkdir(parents=True)
+            meta_file.write_text("---@overload fun(cb: function)\nfunction Fake:run() end\n", encoding="utf-8")
+            with mock.patch.object(lc, "REPO_ROOT", Path(tmp)), \
+                 mock.patch.object(lc, "list_checked_lua_files", return_value=[meta_file]):
+                findings = lc.scan_bare_functions()
+        self.assertIn("engine/lib/phx/script/meta/Fake.lua", findings)
 
 
 class NoUnknown(unittest.TestCase):
