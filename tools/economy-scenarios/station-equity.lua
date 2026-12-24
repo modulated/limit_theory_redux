@@ -18,6 +18,16 @@ local StationEquityScenario = {
     multiSeedColumn = "equity",
 }
 
+---@class (exact) StationEquityMockGame : Meridian
+---@field __index? StationEquityMockGame
+local StationEquityMockGameMT = {}
+StationEquityMockGameMT.__index = StationEquityMockGameMT
+
+---@class (exact) StationEquityMockPolity : Polity
+---@field __index? StationEquityMockPolity
+local StationEquityMockPolityMT = {}
+StationEquityMockPolityMT.__index = StationEquityMockPolityMT
+
 ---@class (exact) StationEquityDock
 ---@field key string
 ---@field label string
@@ -53,17 +63,17 @@ local function buildEquityGame(ctx)
             faction = "sim_polity",
         }
     end
-    local rawGame = {
+    local game = setmetatable({
         currentSystemId = 1,
         npcs = { places = { docks = docks } },
-    }
-    return rawGame --[[@as Meridian]], docks
+    }, StationEquityMockGameMT)
+    return game, docks
 end
 
 ---@return boolean
 local function ensureHeadlessPolity()
     if not Polities:ownerOf(1) then
-        local rawPolity = {
+        local polity = setmetatable({
             id = "sim_polity",
             name = "Sim Concord",
             short = "Sim",
@@ -72,8 +82,7 @@ local function ensureHeadlessPolity()
             capital = 999, -- non-capital so up to 100 shares can be tested
             isPlayer = false,
             systems = { [1] = true },
-        }
-        local polity = rawPolity --[[@as Polity]]
+        }, StationEquityMockPolityMT)
         Polities.list = Polities.list or {}
         Polities.list[#Polities.list + 1] = polity
         Polities.byId = Polities.byId or {}
@@ -175,7 +184,8 @@ function StationEquityScenario.selftest(ctx, check)
     if dock then
         local Economy = require("Modules.Economy.Components")
         local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
-        local stock = dock.entity:get(Economy.Stock) --[[@as StockComponent|nil]]
+        ---@type StockComponent|nil
+        local stock = dock.entity:get(Economy.Stock)
         local listing = StationTradeSystem:listing(dock.entity)
         local row = listing and listing[1]
         if stock and row then
@@ -199,4 +209,9 @@ function StationEquityScenario.selftest(ctx, check)
     StationEquity:reset()
 end
 
-return StationEquityScenario
+---@class (exact) StationEquityPlugin : EconomySimPlugin
+---@field __index? StationEquityPlugin
+local StationEquityPluginMT = {}
+StationEquityPluginMT.__index = StationEquityPluginMT
+
+return setmetatable(StationEquityScenario, StationEquityPluginMT)

@@ -37,14 +37,16 @@ local HeadlessEconomy = {}
 ---@field ores? HeadlessSystemOre[]
 
 ---@class (exact) HeadlessEntity : Entity
+---@field __index? HeadlessEntity
 ---@field name string
----@field comps table<Component, Component>
+---@field comps table<string, Component>
 ---@field marketKey? string
 ---@field marketRefreshedAt? number
 ---@field isHideout? boolean
 ---@field system? HeadlessSystemRef
 
 ---@class (exact) HeadlessEconomyEnv
+---@field __index? HeadlessEconomyEnv
 ---@field repoRoot string
 ---@field HeadlessEnv HeadlessEnv
 ---@field ComponentStub Component
@@ -64,28 +66,36 @@ local function defaultRepoRoot()
     return thisFile:match("^(.*)[/\\]tools[/\\]lib[/\\]headless%-economy%.lua$") or "."
 end
 
+---@class (exact) HeadlessEntity : Entity
+local HeadlessEntityMT = {}
+HeadlessEntityMT.__index = HeadlessEntityMT
+
+---@generic T : Component
+---@param component T
+---@return T
+function HeadlessEntityMT:add(component)
+    self.comps[tostring(getmetatable(component))] = component
+    return component
+end
+
+---@generic T : Component
+---@param cls T
+---@return T|nil
+function HeadlessEntityMT:get(cls) return self.comps[tostring(cls)] end
+
+---@return boolean
+function HeadlessEntityMT:isValid() return true end
+
 --- Create a lightweight stand-in ECS entity (a bag of components keyed by class).
 ---@param name? string
 ---@return HeadlessEntity
 function HeadlessEconomy.makeEntity(name)
-    local entityRaw = { name = name or "Entity", comps = {} }
-    local entity = entityRaw --[[@as HeadlessEntity]]
-    ---@generic T : Component
-    ---@param component T
-    ---@return T
-    function entity:add(component)
-        local key = getmetatable(component) --[[@as Component]]
-        self.comps[key] = component
-        return component
-    end
-    ---@generic T : Component
-    ---@param cls T
-    ---@return T|nil
-    function entity:get(cls) return self.comps[cls] end
-    ---@return boolean
-    function entity:isValid() return true end
-    return entity
+    return setmetatable({ name = name or "Entity", comps = {} }, HeadlessEntityMT)
 end
+
+---@class (exact) HeadlessEconomyEnv
+local HeadlessEconomyEnvMT = {}
+HeadlessEconomyEnvMT.__index = HeadlessEconomyEnvMT
 
 --- Initialize the headless economy environment and return bootstrapped handles.
 ---@param opts? { repoRoot?: string, quietWarn?: boolean }
@@ -119,7 +129,9 @@ function HeadlessEconomy.setup(opts)
     ---@type Component|nil
     local ComponentStub = package.loaded["Core.ECS.Component"]
     if not ComponentStub then
-        ComponentStub = Class("Component", function() end) --[[@as Component]]
+        ---@type Component
+        local stub = Class("Component", function() end)
+        ComponentStub = stub
         ---@param name string
         function ComponentStub:setComponentName(name) self.componentName = name end
         function ComponentStub:getComponentName() return self.componentName end
@@ -132,7 +144,9 @@ function HeadlessEconomy.setup(opts)
     ---@type HeadlessSeedComponent|nil
     local SeedStub = CoreComponents and CoreComponents.Seed
     if not SeedStub then
-        SeedStub = Class("SeedComponent", function(self, seed) self.seed = seed end) --[[@as HeadlessSeedComponent]]
+        ---@type HeadlessSeedComponent
+        local stub = Class("SeedComponent", function(self, seed) self.seed = seed end)
+        SeedStub = stub
         function SeedStub:getSeed() return self.seed end
         function SeedStub:setComponentName() end
         package.loaded["Modules.Core.Components"] = { Seed = SeedStub }
@@ -145,10 +159,10 @@ function HeadlessEconomy.setup(opts)
     local Productions = require("Shared.Registries.Productions")
 
     -- Core economy components (avoiding engine-bound components in __init__.lua)
-    local StockComponent = require("Modules.Economy.Components.StockComponent") --[[@as StockComponent]]
-    local ProductionComponent = require("Modules.Economy.Components.ProductionComponent") --[[@as ProductionComponent]]
-    local WorkforceComponent = require("Modules.Economy.Components.WorkforceComponent") --[[@as WorkforceComponent]]
-    local OrderBookComponent = require("Modules.Economy.Components.OrderBookComponent") --[[@as OrderBookComponent]]
+    local StockComponent = require("Modules.Economy.Components.StockComponent")
+    local ProductionComponent = require("Modules.Economy.Components.ProductionComponent")
+    local WorkforceComponent = require("Modules.Economy.Components.WorkforceComponent")
+    local OrderBookComponent = require("Modules.Economy.Components.OrderBookComponent")
 
     package.loaded["Modules.Economy.Components"] = {
         Stock = StockComponent,
@@ -157,8 +171,7 @@ function HeadlessEconomy.setup(opts)
         OrderBook = OrderBookComponent,
     }
 
-    ---@type HeadlessEconomyEnv
-    local result = {
+    return setmetatable({
         repoRoot = repoRoot,
         HeadlessEnv = HeadlessEnv,
         ComponentStub = ComponentStub,
@@ -170,8 +183,7 @@ function HeadlessEconomy.setup(opts)
         WorkforceComponent = WorkforceComponent,
         OrderBookComponent = OrderBookComponent,
         makeEntity = HeadlessEconomy.makeEntity,
-    }
-    return result
+    }, HeadlessEconomyEnvMT)
 end
 
 return HeadlessEconomy

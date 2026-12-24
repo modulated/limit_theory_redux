@@ -56,36 +56,63 @@ package.loaded["Modules.CelestialObjects.Managers.UniverseManager.PositionCalcul
 package.loaded["Shared.Audio.Sfx"] = setmetatable({}, { __index = function() return function() end end })
 
 -- Options
----@type { hours: number, galaxies: integer, contracts: number, trade: number, set: string[], player?: boolean, core?: boolean, [string]: number|boolean|string|string[]|nil }
+---@class (exact) PolitySimArgs
+---@field hours number
+---@field galaxies integer
+---@field contracts number
+---@field trade number
+---@field set string[]
+---@field player? boolean
+---@field core? boolean
+
+---@alias PolityConfigNode table<string, PolityConfigNode|number|string>
+
+---@type PolitySimArgs
 local args = { hours = 12, galaxies = 10, contracts = 5, trade = 100000, set = {} }
 do
     local i = 1
     while i <= #arg do
         local a = arg[i]
         local key = a:match("^%-%-(.+)$")
-        if key == "player" or key == "core" then
-            args[key] = true
+        if key == "player" then
+            args.player = true
+        elseif key == "core" then
+            args.core = true
         elseif key == "set" then
             i = i + 1
             args.set[#args.set + 1] = arg[i]
-        elseif key then
+        elseif key == "hours" then
             i = i + 1
-            args[key] = tonumber(arg[i]) or arg[i]
+            args.hours = tonumber(arg[i]) or args.hours
+        elseif key == "galaxies" then
+            i = i + 1
+            args.galaxies = math.floor(tonumber(arg[i]) or args.galaxies)
+        elseif key == "contracts" then
+            i = i + 1
+            args.contracts = tonumber(arg[i]) or args.contracts
+        elseif key == "trade" then
+            i = i + 1
+            args.trade = tonumber(arg[i]) or args.trade
         end
         i = i + 1
     end
 end
-for _, kv in ipairs(args.set --[[@as string[] ]]) do
+for _, kv in ipairs(args.set) do
     local path, value = kv:match("^([^=]+)=(.+)$")
-    ---@type table<string, table<string, number|string>|number|string>
-    local t = Config.game --[[@as table<string, table<string, number|string>|number|string>]]
+    ---@type PolityConfigNode
+    local t = Config.game
     ---@type string[]
     local parts = {}
-    for part in (path:gmatch("[^%.]+") --[[@as fun(): string?]]) do
+    ---@type fun(): string?
+    local partIter = path:gmatch("[^%.]+")
+    for part in partIter do
         parts[#parts + 1] = part
     end
     for k = 1, #parts - 1 do
-        t = t[parts[k]] --[[@as table<string, table<string, number|string>|number|string>]]
+        local nextTable = t[parts[k]]
+        if type(nextTable) == "table" then
+            t = nextTable
+        end
     end
     local last = parts[#parts]
     t[last] = tonumber(value) or value
@@ -302,7 +329,7 @@ print(string.format("border flips: realm-realm %d, clan-clan %d, realm-clan %d (
     totals.flipsRR, totals.flipsCC, totals.flipsRC, totals.flips))
 print(string.format("diplomacy: avg active truces %.2f/galaxy, truces signed %d (%.2f/galaxy)",
     totals.activeTruces / math.max(1, totals.samples),
-    totals.trucesSigned, totals.trucesSigned / math.max(1, args.galaxies --[[@as integer]])))
+    totals.trucesSigned, totals.trucesSigned / math.max(1, args.galaxies)))
 print(string.format("system churn: %d systems, zero-flip %.1f%% (%d), 6+ flips %.1f%% (%d), max flips %d",
     totals.systems,
     totals.systems > 0 and (100 * totals.zeroFlip / totals.systems) or 0, totals.zeroFlip,
@@ -311,7 +338,7 @@ print(string.format("system churn: %d systems, zero-flip %.1f%% (%d), 6+ flips %
 print(string.format("clan health: %d/%d zero-system clans (%.1f%%), keepClansAlive triggers: %d (%.2f/galaxy)",
     totals.zeroClans, totals.totalClans,
     totals.totalClans > 0 and (100 * totals.zeroClans / totals.totalClans) or 0,
-    totals.keepClansAlive, totals.keepClansAlive / math.max(1, args.galaxies --[[@as integer]])))
+    totals.keepClansAlive, totals.keepClansAlive / math.max(1, args.galaxies)))
 
 ---@param label string
 ---@param bucket table<string, PolityDoctrineBucketEntry>

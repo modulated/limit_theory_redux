@@ -216,20 +216,25 @@ end
 -- Gas clouds & radiation anomalies are harvestable sources too (res/data/zones.toml)
 ---@type table<integer, boolean>
 local harvested = {}
-local okZones, zones = pcall(require("Shared.Data.Toml").load, "zones.toml")
-if okZones and type(zones) == "table" then
-    ---@param group { types?: table<integer, table<string, string>> }|nil
+local okZones, zonesRaw = pcall(require("Shared.Data.Toml").load, "zones.toml")
+if okZones and type(zonesRaw) == "table" then
+    ---@param group TomlValue|nil
     local function addZoneGroup(group)
-        for _, entry in ipairs((group and group.types) or {}) do
-            for _, fieldName in ipairs({ "item", "secondary" }) do
-                local itemName = entry[fieldName]
-                local def = itemName and Items:getByName(itemName)
-                if def then harvested[def.id] = true end
+        if type(group) ~= "table" then return end
+        local types = group.types
+        if type(types) ~= "table" then return end
+        for _, entry in ipairs(types) do
+            if type(entry) == "table" then
+                for _, fieldName in ipairs({ "item", "secondary" }) do
+                    local itemName = entry[fieldName]
+                    local def = type(itemName) == "string" and Items:getByName(itemName) or nil
+                    if def then harvested[def.id] = true end
+                end
             end
         end
     end
-    addZoneGroup(zones.gas --[[@as { types?: table<integer, table<string, string>> }|nil]])
-    addZoneGroup(zones.radiation --[[@as { types?: table<integer, table<string, string>> }|nil]])
+    addZoneGroup(zonesRaw.gas)
+    addZoneGroup(zonesRaw.radiation)
 end
 
 for _, f in ipairs(Fittings:getAll()) do

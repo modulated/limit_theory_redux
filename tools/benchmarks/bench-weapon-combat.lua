@@ -251,17 +251,25 @@ local function createContactIndexMirror()
     return index
 end
 
+---@type ContactIndexMirror|nil
+local lastContactIndexMirror = nil
+
 HeadlessEnv.setGlobal("ContactIndex", {
-    Create = createContactIndexMirror,
+    Create = function()
+        lastContactIndexMirror = createContactIndexMirror()
+        return lastContactIndexMirror
+    end,
 })
 
 HeadlessEnv.setGlobal("insert", table.insert)
 HeadlessEnv.setGlobal("remove", table.remove)
 rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 
+---@class (exact) BenchWeaponQuat : Quat
+---@field __index? BenchWeaponQuat
 local QuatMT = {}
 QuatMT.__index = QuatMT
-local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) --[[@as Quat]]
+local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
@@ -274,30 +282,80 @@ HeadlessEnv.setGlobal("Quat", {
 })
 
 HeadlessEnv.setGlobal("Intercept", {
-    StepTrack = function(...)
-        local n = select("#", ...)
-        local out = select(n - 1, ...) --[[@as table<integer, number>]]
-        local cx = select(11, ...) --[[@as number]]
-        local cy = select(12, ...) --[[@as number]]
-        local cz = select(13, ...) --[[@as number]]
-        local mx = select(14, ...) --[[@as number]]
-        local my = select(15, ...) --[[@as number]]
-        local mz = select(16, ...) --[[@as number]]
+    ---@param _px number
+    ---@param _py number
+    ---@param _pz number
+    ---@param _vx number
+    ---@param _vy number
+    ---@param _vz number
+    ---@param _ax number
+    ---@param _ay number
+    ---@param _az number
+    ---@param _confidence number
+    ---@param cx number
+    ---@param cy number
+    ---@param cz number
+    ---@param mx number
+    ---@param my number
+    ---@param mz number
+    ---@param _dt number
+    ---@param _velocityResponse number
+    ---@param _accelerationResponse number
+    ---@param _sampleRate number
+    ---@param _turnFloor number
+    ---@param _turnLimit number
+    ---@param _damping number
+    ---@param out table<integer, number>
+    ---@param _outSize integer
+    StepTrack = function(
+        _px, _py, _pz, _vx, _vy, _vz, _ax, _ay, _az, _confidence,
+        cx, cy, cz, mx, my, mz,
+        _dt, _velocityResponse, _accelerationResponse, _sampleRate, _turnFloor, _turnLimit, _damping,
+        out, _outSize
+    )
         out[0], out[1], out[2] = cx, cy, cz
         out[3], out[4], out[5] = mx, my, mz
         out[6], out[7], out[8] = 0, 0, 0
         out[9] = 1.0
     end,
-    Solve = function(...)
-        local n = select("#", ...)
-        local out = select(n - 1, ...) --[[@as table<integer, number>]]
-        local sx = select(1, ...) --[[@as number]]
-        local sy = select(2, ...) --[[@as number]]
-        local sz = select(3, ...) --[[@as number]]
-        local tx = select(7, ...) --[[@as number]]
-        local ty = select(8, ...) --[[@as number]]
-        local tz = select(9, ...) --[[@as number]]
-        local speed = select(22, ...) --[[@as number|nil]]
+    ---@param sx number
+    ---@param sy number
+    ---@param sz number
+    ---@param _ovx number
+    ---@param _ovy number
+    ---@param _ovz number
+    ---@param tx number
+    ---@param ty number
+    ---@param tz number
+    ---@param _vx number
+    ---@param _vy number
+    ---@param _vz number
+    ---@param _ax number
+    ---@param _ay number
+    ---@param _az number
+    ---@param _offx number
+    ---@param _offy number
+    ---@param _offz number
+    ---@param _wx number
+    ---@param _wy number
+    ---@param _wz number
+    ---@param speed number|nil
+    ---@param _horizon number
+    ---@param _range number
+    ---@param _turnFloor number
+    ---@param _turnLimit number
+    ---@param _damping number
+    ---@param _warm number
+    ---@param out table<integer, number>
+    ---@param _outSize integer
+    ---@return integer
+    Solve = function(
+        sx, sy, sz, _ovx, _ovy, _ovz, tx, ty, tz,
+        _vx, _vy, _vz, _ax, _ay, _az, _offx, _offy, _offz,
+        _wx, _wy, _wz, speed,
+        _horizon, _range, _turnFloor, _turnLimit, _damping, _warm,
+        out, _outSize
+    )
         local dx, dy, dz = tx - sx, ty - sy, tz - sz
         local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
         local t = (speed and speed > 0) and (dist / speed) or 0
@@ -374,49 +432,60 @@ local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
 -- Non-allocating mock RigidBody (reuses internal Position/Vec3f/Quat so benchmark
 -- measures WeaponCombatSystem allocations rather than mock body getters)
 ---@class (exact) BenchMockBody : RigidBody
+---@field __index? BenchMockBody
 ---@field _pos Position
 ---@field _rot Quat
 ---@field _vel Vec3f
 ---@field _angVel Vec3f
 ---@field _scale number
 ---@field _radius number
+local BenchMockBodyMT = {}
+BenchMockBodyMT.__index = BenchMockBodyMT
+
+function BenchMockBodyMT:getPos() return self._pos end
+---@param p Position
+function BenchMockBodyMT:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
+function BenchMockBodyMT:getRot() return self._rot end
+---@param r Quat
+function BenchMockBodyMT:setRot(r) self._rot = r end
+function BenchMockBodyMT:getVelocity() return self._vel end
+function BenchMockBodyMT:getVelocityA() return self._angVel end
+function BenchMockBodyMT:getScale() return self._scale end
+function BenchMockBodyMT:getBoundingRadius() return self._radius end
+function BenchMockBodyMT:toWorldScaled(_) return self._pos end
 
 ---@param x number
 ---@param y number
 ---@param z number
 ---@return BenchMockBody
 local function makeBody(x, y, z)
-    local pos = Position(x, y, z)
-    local vel = Vec3f(0.01, 0, 0)
-    local angVel = Vec3f(0, 0, 0)
-    local rb = {
-        _pos = pos,
+    return setmetatable({
+        _pos = Position(x, y, z),
         _rot = identityQuat,
-        _vel = vel,
-        _angVel = angVel,
+        _vel = Vec3f(0.01, 0, 0),
+        _angVel = Vec3f(0, 0, 0),
         _scale = 1.0,
         _radius = 0.05,
-    }
-    function rb:getPos() return self._pos end
-    ---@param p Position
-    function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
-    function rb:getRot() return self._rot end
-    ---@param r Quat
-    function rb:setRot(r) self._rot = r end
-    function rb:getVelocity() return self._vel end
-    function rb:getVelocityA() return self._angVel end
-    function rb:getScale() return self._scale end
-    function rb:getBoundingRadius() return self._radius end
-    function rb:toWorldScaled(_) return self._pos end
-    return rb --[[@as BenchMockBody]]
+    }, BenchMockBodyMT)
 end
 
+---@class (exact) BenchPhysicsWorld : Physics
+---@field __index? BenchPhysicsWorld
+local BenchPhysicsWorldMT = {}
+BenchPhysicsWorldMT.__index = BenchPhysicsWorldMT
+
+---@return BenchPhysicsWorld
 local function makeWorld()
     local noHit = { body = nil, posx = 0, posy = 0, posz = 0, normx = 0, normy = 1, normz = 0, t = 1 }
-    return {
+    return setmetatable({
         rayCast = function() return noHit end,
-    }
+    }, BenchPhysicsWorldMT)
 end
+
+---@class (exact) BenchArmedShipConstruction : ArmedShipConstruction
+---@field __index? BenchArmedShipConstruction
+local BenchConstructionMT = {}
+BenchConstructionMT.__index = BenchConstructionMT
 
 ---@class (exact) BenchSceneResult
 ---@field shipCount integer
@@ -434,7 +503,7 @@ local function runScene(shipCount, mountsPerShip, ticks)
     -- Clean slate
     Registry:clear()
     local world = makeWorld()
-    local combat = WeaponCombatSystem(world --[[@as Physics]])
+    local combat = WeaponCombatSystem(world)
     local weapon = assert(WeaponRegistry:get(Enums.Weapon.Type.Plasma))
     ---@type Entity[]
     local entities = {}
@@ -459,7 +528,7 @@ local function runScene(shipCount, mountsPerShip, ticks)
             ConstructComponents.Targetable(team, "medium"))
         local shipBody = makeBody(cx, cy, cz)
         local rbComp = assert(ship:get(PhysicsComponents.RigidBody))
-        rbComp:setRigidBody(shipBody --[[@as RigidBody]])
+        rbComp:setRigidBody(shipBody)
         -- Non-allocating toWorldScaled on body component
         local scratchWorldPos = Position(cx, cy, cz)
         ---@param _ RigidBodyComponent
@@ -509,7 +578,7 @@ local function runScene(shipCount, mountsPerShip, ticks)
         local targeting = ConstructComponents.Targeting(Units.km(60))
         local tracking = ConstructComponents.WeaponTracking({})
 
-        local construction = {
+        local construction = setmetatable({
             ship = ship,
             shipHandle = { root = ship, bodyComponent = rbComp },
             shipBody = shipBody,
@@ -523,8 +592,8 @@ local function runScene(shipCount, mountsPerShip, ticks)
             mountIds = mountIds,
             defaultWeapon = weapon,
             loadout = loadout,
-        }
-        local battery = WeaponBattery(construction --[[@as ArmedShipConstruction]], {
+        }, BenchConstructionMT)
+        local battery = WeaponBattery(construction, {
             name = "Ship_" .. s,
             team = team,
             aiActive = true,
@@ -541,7 +610,7 @@ local function runScene(shipCount, mountsPerShip, ticks)
         combat:update(dt)
     end
 
-    local mirror = combat.contactIndex --[[@as ContactIndexMirror|nil]]
+    local mirror = lastContactIndexMirror
     if mirror then
         mirror.consideredCount = 0
         mirror.queryCount = 0

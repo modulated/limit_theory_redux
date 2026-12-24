@@ -155,4 +155,9 @@ function FluxHarvester.selftest(ctx, check)
     end
 end
 
-return FluxHarvester
+---@class (exact) FluxHarvesterPlugin : EconomySimPlugin
+---@field __index? FluxHarvesterPlugin
+local FluxHarvesterPluginMT = {}
+FluxHarvesterPluginMT.__index = FluxHarvesterPluginMT
+
+return setmetatable(FluxHarvester, FluxHarvesterPluginMT)

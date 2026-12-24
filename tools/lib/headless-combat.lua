@@ -69,7 +69,8 @@ local HeadlessCombat = {}
 ---@field text string
 ---@field color? number[]
 
----@class (exact) HeadlessMockGame
+---@class (exact) HeadlessMockGame : Meridian
+---@field __index? HeadlessMockGame
 ---@field seed integer
 ---@field simTime number
 ---@field currentSystemId integer
@@ -87,17 +88,20 @@ local HeadlessCombat = {}
 ---@field notify fun(self: HeadlessMockGame, text: string, color?: number[])
 ---@field alert fun(self: HeadlessMockGame, title: string, text: string, color?: number[])
 ---@field shipPosition fun(self: HeadlessMockGame): Position|nil
+local HeadlessMockGameMT = {}
+HeadlessMockGameMT.__index = HeadlessMockGameMT
 
 ---@class (exact) HeadlessEntityFactory
 ---@field Create fun(name: string, ...: Component): Entity
 
 ---@class (exact) HeadlessPhysicsComponents
----@field Density DensityComponent
+---@field Density PhysicsDensityComponent
 ---@field Mass MassComponent
 ---@field RigidBody RigidBodyComponent
 ---@field Transform TransformComponent
 
 ---@class (exact) HeadlessCoreComponents
+---@field __index? HeadlessCoreComponents
 ---@field Children ChildrenComponent
 ---@field Parent ParentComponent
 ---@field Seed SeedComponent
@@ -106,8 +110,11 @@ local HeadlessCombat = {}
 ---@field Empty EmptyComponent
 ---@field Health HealthComponent
 ---@field Name NameComponent
+local HeadlessCoreComponentsMT = {}
+HeadlessCoreComponentsMT.__index = HeadlessCoreComponentsMT
 
 ---@class (exact) HeadlessConstructComponents
+---@field __index? HeadlessConstructComponents
 ---@field ShipData ShipDataComponent
 ---@field Engines EnginesComponent
 ---@field Defense DefenseComponent
@@ -124,8 +131,11 @@ local HeadlessCombat = {}
 ---@field Loadout LoadoutComponent
 ---@field StationPart StationPartComponent
 ---@field StationDrone StationDroneComponent
+local HeadlessConstructComponentsMT = {}
+HeadlessConstructComponentsMT.__index = HeadlessConstructComponentsMT
 
 ---@class (exact) HeadlessEconomyComponents
+---@field __index? HeadlessEconomyComponents
 ---@field Expiry ExpiryComponent
 ---@field Item ItemComponent
 ---@field OrderBook OrderBookComponent
@@ -135,6 +145,8 @@ local HeadlessCombat = {}
 ---@field Quantity QuantityComponent
 ---@field Stock StockComponent
 ---@field Workforce WorkforceComponent
+local HeadlessEconomyComponentsMT = {}
+HeadlessEconomyComponentsMT.__index = HeadlessEconomyComponentsMT
 
 ---@class (exact) HeadlessCombatEnv
 ---@field repoRoot string
@@ -165,6 +177,15 @@ end
 local VecMT = {}
 VecMT.__index = VecMT
 
+--- Create a vector with full headless math metamethods.
+---@param x? number
+---@param y? number
+---@param z? number
+---@return HeadlessVec3
+local function newVec(x, y, z)
+    return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT)
+end
+
 ---@return number
 function VecMT:length()
     return math.sqrt(self.x * self.x + self.y * self.y + self.z * self.z)
@@ -178,8 +199,8 @@ end
 ---@return HeadlessVec3
 function VecMT:normalize()
     local l = self:length()
-    if l < 1e-9 then return setmetatable({ x = 0, y = 0, z = 1 }, VecMT) --[[@as HeadlessVec3]] end
-    return setmetatable({ x = self.x / l, y = self.y / l, z = self.z / l }, VecMT) --[[@as HeadlessVec3]]
+    if l < 1e-9 then return newVec(0, 0, 1) end
+    return newVec(self.x / l, self.y / l, self.z / l)
 end
 
 ---@param o HeadlessVec3
@@ -191,49 +212,58 @@ end
 ---@param o HeadlessVec3
 ---@return HeadlessVec3
 function VecMT:cross(o)
-    return setmetatable({
-        x = self.y * o.z - self.z * o.y,
-        y = self.z * o.x - self.x * o.z,
-        z = self.x * o.y - self.y * o.x,
-    }, VecMT) --[[@as HeadlessVec3]]
+    return newVec(
+        self.y * o.z - self.z * o.y,
+        self.z * o.x - self.x * o.z,
+        self.x * o.y - self.y * o.x
+    )
 end
 
 ---@param o HeadlessVec3
 ---@return HeadlessVec3
 function VecMT:__add(o)
-    return setmetatable({ x = self.x + o.x, y = self.y + o.y, z = self.z + o.z }, VecMT) --[[@as HeadlessVec3]]
+    return newVec(self.x + o.x, self.y + o.y, self.z + o.z)
 end
 
 ---@param o HeadlessVec3
 ---@return HeadlessVec3
 function VecMT:__sub(o)
-    return setmetatable({ x = self.x - o.x, y = self.y - o.y, z = self.z - o.z }, VecMT) --[[@as HeadlessVec3]]
+    return newVec(self.x - o.x, self.y - o.y, self.z - o.z)
 end
 
 ---@param s number
 ---@return HeadlessVec3
 function VecMT:__mul(s)
-    return setmetatable({ x = self.x * s, y = self.y * s, z = self.z * s }, VecMT) --[[@as HeadlessVec3]]
+    return newVec(self.x * s, self.y * s, self.z * s)
 end
 
 ---@return HeadlessVec3
 function VecMT:__unm()
-    return setmetatable({ x = -self.x, y = -self.y, z = -self.z }, VecMT) --[[@as HeadlessVec3]]
+    return newVec(-self.x, -self.y, -self.z)
 end
 
 ---@class (exact) HeadlessQuat
 local QuatMT = {}
 QuatMT.__index = QuatMT
 
+---@param x number
+---@param y number
+---@param z number
+---@param w number
+---@return HeadlessQuat
+local function newQuat(x, y, z, w)
+    return setmetatable({ x = x, y = y, z = z, w = w }, QuatMT)
+end
+
 ---@param o HeadlessQuat
 ---@return HeadlessQuat
 function QuatMT:__mul(o)
-    return setmetatable({
-        x = self.w * o.x + self.x * o.w + self.y * o.z - self.z * o.y,
-        y = self.w * o.y - self.x * o.z + self.y * o.w + self.z * o.x,
-        z = self.w * o.z + self.x * o.y - self.y * o.x + self.z * o.w,
-        w = self.w * o.w - self.x * o.x - self.y * o.y - self.z * o.z,
-    }, QuatMT) --[[@as HeadlessQuat]]
+    return newQuat(
+        self.w * o.x + self.x * o.w + self.y * o.z - self.z * o.y,
+        self.w * o.y - self.x * o.z + self.y * o.w + self.z * o.x,
+        self.w * o.z + self.x * o.y - self.y * o.x + self.z * o.w,
+        self.w * o.w - self.x * o.x - self.y * o.y - self.z * o.z
+    )
 end
 
 ---@param v HeadlessVec3
@@ -244,17 +274,25 @@ function QuatMT:getUp() return Vec3f(0, 1, 0) end
 function QuatMT:getRight() return Vec3f(1, 0, 0) end
 ---@return HeadlessQuat
 function QuatMT:inverse()
-    return setmetatable({ x = -self.x, y = -self.y, z = -self.z, w = self.w }, QuatMT) --[[@as HeadlessQuat]]
+    return newQuat(-self.x, -self.y, -self.z, self.w)
 end
 
---- Create a vector with full headless math metamethods.
----@param x? number
----@param y? number
----@param z? number
----@return HeadlessVec3
-local function makeVec3(x, y, z)
-    return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) --[[@as HeadlessVec3]]
-end
+local makeVec3 = newVec
+
+---@class (exact) HeadlessMockTurretComponent : TurretComponent
+---@field __index? HeadlessMockTurretComponent
+---@field mountId string
+---@field mountSizeClass string|integer|nil
+---@field weaponId string|integer|nil
+---@field weaponRef WeaponDefinition|nil
+---@field getMountId fun(self: HeadlessMockTurretComponent): string
+local MockTurretMT = {}
+MockTurretMT.__index = MockTurretMT
+
+---@class (exact) HeadlessMockWeaponMount : WeaponMount
+---@field __index? HeadlessMockWeaponMount
+local MockWeaponMountMT = {}
+MockWeaponMountMT.__index = MockWeaponMountMT
 
 --- Initialize the headless combat environment and return shared handles/builders.
 ---@param opts? HeadlessCombatOpts
@@ -329,33 +367,80 @@ function HeadlessCombat.setup(opts)
     })
 
     HeadlessEnv.setGlobal("Intercept", {
-        ---@param ... number|table<integer, number>
-        StepTrack = function(...)
-            local n = select("#", ...)
-            local out = select(n - 1, ...) --[[@as table<integer, number>]]
-            local cx = select(11, ...) --[[@as number]]
-            local cy = select(12, ...) --[[@as number]]
-            local cz = select(13, ...) --[[@as number]]
-            local mx = select(14, ...) --[[@as number]]
-            local my = select(15, ...) --[[@as number]]
-            local mz = select(16, ...) --[[@as number]]
+        ---@param _px number
+        ---@param _py number
+        ---@param _pz number
+        ---@param _vx number
+        ---@param _vy number
+        ---@param _vz number
+        ---@param _ax number
+        ---@param _ay number
+        ---@param _az number
+        ---@param _confidence number
+        ---@param cx number
+        ---@param cy number
+        ---@param cz number
+        ---@param mx number
+        ---@param my number
+        ---@param mz number
+        ---@param _dt number
+        ---@param _velocityResponse number
+        ---@param _accelerationResponse number
+        ---@param _sampleRate number
+        ---@param _turnFloor number
+        ---@param _turnLimit number
+        ---@param _damping number
+        ---@param out table<integer, number>
+        ---@param _outSize integer
+        StepTrack = function(
+            _px, _py, _pz, _vx, _vy, _vz, _ax, _ay, _az, _confidence,
+            cx, cy, cz, mx, my, mz,
+            _dt, _velocityResponse, _accelerationResponse, _sampleRate, _turnFloor, _turnLimit, _damping,
+            out, _outSize
+        )
             out[0], out[1], out[2] = cx, cy, cz
             out[3], out[4], out[5] = mx, my, mz
             out[6], out[7], out[8] = 0, 0, 0
             out[9] = 1.0
         end,
-        ---@param ... number|table<integer, number>
+        ---@param sx number
+        ---@param sy number
+        ---@param sz number
+        ---@param _ovx number
+        ---@param _ovy number
+        ---@param _ovz number
+        ---@param tx number
+        ---@param ty number
+        ---@param tz number
+        ---@param _vx number
+        ---@param _vy number
+        ---@param _vz number
+        ---@param _ax number
+        ---@param _ay number
+        ---@param _az number
+        ---@param speed number
+        ---@param _offy number
+        ---@param _offz number
+        ---@param _wx number
+        ---@param _wy number
+        ---@param _wz number
+        ---@param _shotSpeed number
+        ---@param _horizon number
+        ---@param _range number
+        ---@param _turnFloor number
+        ---@param _turnLimit number
+        ---@param _damping number
+        ---@param _warm number
+        ---@param out table<integer, number>
+        ---@param _outSize integer
         ---@return boolean
-        Solve = function(...)
-            local n = select("#", ...)
-            local out = select(n - 1, ...) --[[@as table<integer, number>]]
-            local sx = select(1, ...) --[[@as number]]
-            local sy = select(2, ...) --[[@as number]]
-            local sz = select(3, ...) --[[@as number]]
-            local tx = select(7, ...) --[[@as number]]
-            local ty = select(8, ...) --[[@as number]]
-            local tz = select(9, ...) --[[@as number]]
-            local speed = select(16, ...) --[[@as number]]
+        Solve = function(
+            sx, sy, sz, _ovx, _ovy, _ovz, tx, ty, tz,
+            _vx, _vy, _vz, _ax, _ay, _az, speed,
+            _offy, _offz, _wx, _wy, _wz, _shotSpeed,
+            _horizon, _range, _turnFloor, _turnLimit, _damping, _warm,
+            out, _outSize
+        )
             local dx, dy, dz = tx - sx, ty - sy, tz - sz
             local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
             local t = (speed and speed > 0) and (dist / speed) or 0
@@ -397,11 +482,54 @@ function HeadlessCombat.setup(opts)
 
     -- Real ECS, components, definitions, and registries
     local Registry = require("Core.ECS.Registry")
-    local Entity = require("Core.ECS.Entity") --[[@as HeadlessEntityFactory]]
-    local CoreComponents = require("Modules.Core.Components")
-    local PhysicsComponents = worldEnv.PhysicsComponents --[[@as HeadlessPhysicsComponents]]
-    local ConstructComponents = require("Modules.Constructs.Components")
-    local EconomyComponents = require("Modules.Economy.Components")
+    local rawEntity = require("Core.ECS.Entity")
+    ---@type HeadlessEntityFactory
+    local Entity = {
+        Create = rawEntity.Create,
+    }
+    local rawCore = require("Modules.Core.Components")
+    local CoreComponents = setmetatable({
+        Children = rawCore.Children,
+        Parent = rawCore.Parent,
+        Seed = rawCore.Seed,
+        Tag = rawCore.Tag,
+        Type = rawCore.Type,
+        Empty = rawCore.Empty,
+        Health = rawCore.Health,
+        Name = rawCore.Name,
+    }, HeadlessCoreComponentsMT)
+    local PhysicsComponents = worldEnv.PhysicsComponents
+    local rawConstruct = require("Modules.Constructs.Components")
+    local ConstructComponents = setmetatable({
+        ShipData = rawConstruct.ShipData,
+        Engines = rawConstruct.Engines,
+        Defense = rawConstruct.Defense,
+        TravelDrive = rawConstruct.TravelDrive,
+        AutoPilot = rawConstruct.AutoPilot,
+        ShipFlightControl = rawConstruct.ShipFlightControl,
+        Targetable = rawConstruct.Targetable,
+        Turret = rawConstruct.Turret,
+        Targeting = rawConstruct.Targeting,
+        WeaponControl = rawConstruct.WeaponControl,
+        WeaponCapacitor = rawConstruct.WeaponCapacitor,
+        WeaponTracking = rawConstruct.WeaponTracking,
+        Beam = rawConstruct.Beam,
+        Loadout = rawConstruct.Loadout,
+        StationPart = rawConstruct.StationPart,
+        StationDrone = rawConstruct.StationDrone,
+    }, HeadlessConstructComponentsMT)
+    local rawEconomy = require("Modules.Economy.Components")
+    local EconomyComponents = setmetatable({
+        Expiry = rawEconomy.Expiry,
+        Item = rawEconomy.Item,
+        OrderBook = rawEconomy.OrderBook,
+        Ownership = rawEconomy.Ownership,
+        PlayerBankAccount = rawEconomy.PlayerBankAccount,
+        Production = rawEconomy.Production,
+        Quantity = rawEconomy.Quantity,
+        Stock = rawEconomy.Stock,
+        Workforce = rawEconomy.Workforce,
+    }, HeadlessEconomyComponentsMT)
 
     rawset(Config, "weapons", Config.weapons or {})
     require("Config.Weapons.WeaponConfig")
@@ -450,7 +578,7 @@ function HeadlessCombat.setup(opts)
         transform:setPos(pos)
 
         local rb = HeadlessWorld.makeRigidBody(pos, shipOpts.radius or 0.05)
-        local rbComp = PhysicsComponents.RigidBody(rb --[[@as RigidBody]])
+        local rbComp = PhysicsComponents.RigidBody(rb)
 
         local ship = Entity.Create(
             shipOpts.name or "MockShip",
@@ -464,19 +592,11 @@ function HeadlessCombat.setup(opts)
         )
 
         if shipOpts.mounts then
-            ---@class (exact) HeadlessMockTurretComponent
-            ---@field mountId string
-            ---@field mountSizeClass string|integer|nil
-            ---@field weaponId string|integer|nil
-            ---@field weaponRef WeaponDefinition|nil
-            ---@field getMountId fun(self: HeadlessMockTurretComponent): string
-
-            ---@type { mountId: string, component: HeadlessMockTurretComponent }[]
+            ---@type WeaponMount[]
             local handles = {}
             for _, m in ipairs(shipOpts.mounts) do
                 local mountId = m.mountId
-                ---@type HeadlessMockTurretComponent
-                local turretComp = {
+                local turretComp = setmetatable({
                     mountId = mountId,
                     mountSizeClass = m.sizeClass,
                     weaponId = m.weaponId,
@@ -484,13 +604,13 @@ function HeadlessCombat.setup(opts)
                     ---@param self HeadlessMockTurretComponent
                     ---@return string
                     getMountId = function(self) return self.mountId end,
-                }
-                handles[#handles + 1] = {
+                }, MockTurretMT)
+                handles[#handles + 1] = setmetatable({
                     mountId = mountId,
                     component = turretComp,
-                }
+                }, MockWeaponMountMT)
             end
-            ship.turretHandles = handles --[[@as WeaponMount[] ]]
+            ship.turretHandles = handles
         end
 
         return ship
@@ -502,8 +622,7 @@ function HeadlessCombat.setup(opts)
         gameOpts = gameOpts or {}
         local world = gameOpts.world or HeadlessWorld.makeMockPhysicsWorld()
         local seed = gameOpts.seed or 42
-        ---@type HeadlessMockGame
-        local game = {
+        local game = setmetatable({
             seed = seed,
             simTime = gameOpts.simTime or 0,
             currentSystemId = gameOpts.currentSystemId or 1,
@@ -516,15 +635,27 @@ function HeadlessCombat.setup(opts)
             debugGod = false,
             starEntity = nil,
             messages = {},
+            ---@param self HeadlessMockGame
+            ---@param text string
+            ---@param color? number[]
             logMessage = function(self, text, color)
                 self.messages[#self.messages + 1] = { kind = "log", text = text, color = color }
             end,
+            ---@param self HeadlessMockGame
+            ---@param text string
+            ---@param color? number[]
             notify = function(self, text, color)
                 self.messages[#self.messages + 1] = { kind = "notify", text = text, color = color }
             end,
+            ---@param self HeadlessMockGame
+            ---@param title string
+            ---@param text string
+            ---@param color? number[]
             alert = function(self, title, text, color)
                 self.messages[#self.messages + 1] = { kind = "alert", title = title, text = text, color = color }
             end,
+            ---@param self HeadlessMockGame
+            ---@return Position|nil
             shipPosition = function(self)
                 if not self.playerShip or not self.playerShip:isValid() then return nil end
                 local rbComp = self.playerShip:get(PhysicsComponents.RigidBody)
@@ -533,20 +664,21 @@ function HeadlessCombat.setup(opts)
                 local tr = self.playerShip:get(PhysicsComponents.Transform)
                 return tr and tr:getPos() or nil
             end,
-        }
+        }, HeadlessMockGameMT)
         return game
     end
 
-    return ({
+    ---@type HeadlessCombatEnv
+    local env = {
         repoRoot = repoRoot,
         HeadlessEnv = HeadlessEnv,
         World = worldEnv,
         Registry = Registry,
         Entity = Entity,
-        CoreComponents = CoreComponents --[[@as HeadlessCoreComponents]],
+        CoreComponents = CoreComponents,
         PhysicsComponents = PhysicsComponents,
-        ConstructComponents = ConstructComponents --[[@as HeadlessConstructComponents]],
-        EconomyComponents = EconomyComponents --[[@as HeadlessEconomyComponents]],
+        ConstructComponents = ConstructComponents,
+        EconomyComponents = EconomyComponents,
         Items = Items,
         Hulls = Hulls,
         Fittings = Fittings,
@@ -555,7 +687,8 @@ function HeadlessCombat.setup(opts)
         makeMockPhysicsWorld = HeadlessWorld.makeMockPhysicsWorld,
         makeMockShip = makeMockShip,
         makeMockGame = makeMockGame,
-    } --[[@as HeadlessCombatEnv]])
+    }
+    return env
 end
 
 return HeadlessCombat

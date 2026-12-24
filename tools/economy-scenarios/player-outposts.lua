@@ -312,4 +312,9 @@ function PlayerOutposts.selftest(ctx, check)
     PlayerFactories:reset()
 end
 
-return PlayerOutposts
+---@class (exact) PlayerOutpostsPlugin : EconomySimPlugin
+---@field __index? PlayerOutpostsPlugin
+local PlayerOutpostsPluginMT = {}
+PlayerOutpostsPluginMT.__index = PlayerOutpostsPluginMT
+
+return setmetatable(PlayerOutposts, PlayerOutpostsPluginMT)

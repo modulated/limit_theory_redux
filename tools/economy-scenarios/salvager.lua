@@ -23,7 +23,7 @@ local Salvager = {
 ---@param tableDrops { item: string, minTier?: integer, chance?: number, tierChance?: number, min?: integer, max?: integer, scaleByTier?: boolean }[]|nil
 ---@param tier integer
 ---@param tierMult integer
----@param rng HeadlessRNG
+---@param rng RNG
 ---@param onDrop fun(itemName: string, count: integer)
 function Salvager.rollDropTable(tableDrops, tier, tierMult, rng, onDrop)
     for _, entry in ipairs(tableDrops or {}) do
@@ -45,7 +45,7 @@ end
 ---@class (exact) SalvagerActor : EconomySimActor
 ---@field name string
 ---@field hold StockComponent
----@field rng HeadlessRNG
+---@field rng RNG
 ---@field timer number
 ---@field sites integer
 ---@field cycles integer
@@ -62,7 +62,7 @@ function Salvager.create(ctx)
     return {
         name = "Salvager",
         hold = ctx.StockComponent(Config.game.cargo.holdCapacity),
-        rng = RNG.Create((ctx.args.seed or 1) + 101) --[[@as HeadlessRNG]],
+        rng = RNG.Create((ctx.args.seed or 1) + 101),
         timer = ctx.args.trip * 1.5,
         sites = 0,
         cycles = 0,
@@ -191,4 +191,9 @@ function Salvager.selftest(ctx, check)
         string.format("salvager: scrapped (%d) <= harvested (%d)", actor.scrapped, actor.harvested))
 end
 
-return Salvager
+---@class (exact) SalvagerPlugin : EconomySimPlugin
+---@field __index? SalvagerPlugin
+local SalvagerPluginMT = {}
+SalvagerPluginMT.__index = SalvagerPluginMT
+
+return setmetatable(Salvager, SalvagerPluginMT)

@@ -18,6 +18,11 @@ local FactionTariffs = {
     multiSeedColumn = "tariffs",
 }
 
+---@class (exact) FactionTariffsMockPolity : Polity
+---@field __index? FactionTariffsMockPolity
+local FactionTariffsMockPolityMT = {}
+FactionTariffsMockPolityMT.__index = FactionTariffsMockPolityMT
+
 ---@class (exact) FactionTariffsRepStub
 ---@field standings table<string, number>
 ---@field modify fun(self: FactionTariffsRepStub, faction: string, delta?: number)
@@ -86,8 +91,7 @@ local function ensureTariffPolity()
     Polities.taken = Polities.taken or {}
     Polities.list = Polities.list or {}
     if not Polities.byId[id] then
-        local raw = { id = id, name = "Tariff Polity", short = "Tariff", color = { 0.5, 0.5, 0.5 }, kind = Factions.Security, capital = 900, isPlayer = false }
-        local p = raw --[[@as Polity]]
+        local p = setmetatable({ id = id, name = "Tariff Polity", short = "Tariff", color = { 0.5, 0.5, 0.5 }, kind = Factions.Security, capital = 900, isPlayer = false }, FactionTariffsMockPolityMT)
         Polities.byId[id] = p
         Polities.list[#Polities.list + 1] = p
     end
@@ -187,4 +191,9 @@ function FactionTariffs.selftest(ctx, check)
     check(actor.embargoTriggered, "faction-tariffs: embargo triggers below embargoBelow standing")
 end
 
-return FactionTariffs
+---@class (exact) FactionTariffsPlugin : EconomySimPlugin
+---@field __index? FactionTariffsPlugin
+local FactionTariffsPluginMT = {}
+FactionTariffsPluginMT.__index = FactionTariffsPluginMT
+
+return setmetatable(FactionTariffs, FactionTariffsPluginMT)

@@ -41,10 +41,10 @@ local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
 local NpcAttack = require("Modules.NPC.Actions.Attack")
 
-local Items = combat.Items --[[@as Items]]
-local Fittings = combat.Fittings --[[@as Fittings]]
-local Hulls = combat.Hulls --[[@as Hulls]]
-local WeaponRegistry = combat.WeaponRegistry --[[@as WeaponRegistry]]
+local Items = combat.Items
+local Fittings = combat.Fittings
+local Hulls = combat.Hulls
+local WeaponRegistry = combat.WeaponRegistry
 
 -- Typical combat cruise/orbit speeds in GU/s (1 GU = 10 km; so 0.85 = 8.5 km/s scaled)
 -- Yields realistic angular velocities 0.05..0.28 rad/s at combat ranges.
@@ -125,7 +125,7 @@ local DUEL_ABILITIES = {
 
 ---@class (exact) DuelShipState
 ---@field entity Entity
----@field rb HeadlessRigidBody
+---@field rb RigidBody
 ---@field loadout LoadoutComponent
 ---@field flight ShipFlightControlComponent
 ---@field health HealthComponent
@@ -149,7 +149,7 @@ local DUEL_ABILITIES = {
 
 ---@class (exact) FleetShipState
 ---@field entity Entity
----@field rb HeadlessRigidBody
+---@field rb RigidBody
 ---@field loadout LoadoutComponent
 ---@field flight ShipFlightControlComponent
 ---@field health HealthComponent
@@ -278,15 +278,15 @@ end
 --- Position two ship RigidBodies at separation `dist` with tangential speed `vOrbit`
 --- so live `TurretHitModel.hitChance` and `TurretHitModel.roll` compute the exact
 --- range and angular tracking solution.
----@param attRb HeadlessRigidBody
----@param tgtRb HeadlessRigidBody
+---@param attRb RigidBody
+---@param tgtRb RigidBody
 ---@param dist number
 ---@param vOrbit number
 local function setRelativeKinematics(attRb, tgtRb, dist, vOrbit)
-    attRb._pos.x, attRb._pos.y, attRb._pos.z = 0, 0, 0
-    attRb._vel.x, attRb._vel.y, attRb._vel.z = 0, 0, 0
-    tgtRb._pos.x, tgtRb._pos.y, tgtRb._pos.z = dist, 0, 0
-    tgtRb._vel.x, tgtRb._vel.y, tgtRb._vel.z = 0, vOrbit, 0
+    attRb:setPos(Position(0, 0, 0))
+    attRb:setVelocity(Vec3f(0, 0, 0))
+    tgtRb:setPos(Position(dist, 0, 0))
+    tgtRb:setVelocity(Vec3f(0, vOrbit, 0))
 end
 
 --- Build a live ECS duel ship entity with Loadout, ShipFlightControl, Targetable,
@@ -318,11 +318,11 @@ local function makeDuelShip(hull, wep, mounts, opts)
         mounts = mountList,
     })
     local rbComp = assert(entity:get(PhysicsComponents.RigidBody))
-    local rb = rbComp:getRigidBody() --[[@as HeadlessRigidBody]]
-    local loadout = entity:get(ConstructComponents.Loadout) --[[@as LoadoutComponent]]
-    local flight = entity:get(ConstructComponents.ShipFlightControl) --[[@as ShipFlightControlComponent]]
-    local def = entity:get(ConstructComponents.Defense) --[[@as DefenseComponent]]
-    local health = entity:get(CoreComponents.Health) --[[@as HealthComponent]]
+    local rb = rbComp:getRigidBody()
+    local loadout = assert(entity:get(ConstructComponents.Loadout))
+    local flight = assert(entity:get(ConstructComponents.ShipFlightControl))
+    local def = assert(entity:get(ConstructComponents.Defense))
+    local health = assert(entity:get(CoreComponents.Health))
 
     if opts.rangeMult and opts.rangeMult ~= 1.0 then
         loadout.stats.weaponRange = opts.rangeMult
@@ -400,23 +400,33 @@ local function stepDuelAbilities(ship, dist, game)
     local hpFrac = ship.hull.stats.maxHealth > 0 and (ship.hp / ship.hull.stats.maxHealth) or 1
 
     if shdMax > 0 and shdFrac < 0.75 and AbilitySystem:isReady(ship.entity, "chaff") then
-        AbilitySystem:trigger(ship.entity, "chaff", game --[[@as Meridian]], DUEL_ABILITIES.chaff)
+        AbilitySystem:trigger(ship.entity, "chaff", game, DUEL_ABILITIES.chaff)
     end
     if shdMax > 0 and shdFrac < 0.45 and AbilitySystem:isReady(ship.entity, "shieldBoost") then
-        AbilitySystem:trigger(ship.entity, "shieldBoost", game --[[@as Meridian]], DUEL_ABILITIES.shieldBoost)
+        AbilitySystem:trigger(ship.entity, "shieldBoost", game, DUEL_ABILITIES.shieldBoost)
     end
     if ((shdMax > 0 and shdFrac < 0.20) or hpFrac < 0.65)
         and AbilitySystem:isReady(ship.entity, "damageBarrier")
     then
-        AbilitySystem:trigger(ship.entity, "damageBarrier", game --[[@as Meridian]], DUEL_ABILITIES.damageBarrier)
+        AbilitySystem:trigger(ship.entity, "damageBarrier", game, DUEL_ABILITIES.damageBarrier)
     end
     if dist > ship.wep.optimalGU * 0.9 and AbilitySystem:isReady(ship.entity, "fireControl") then
-        AbilitySystem:trigger(ship.entity, "fireControl", game --[[@as Meridian]], DUEL_ABILITIES.fireControl)
+        AbilitySystem:trigger(ship.entity, "fireControl", game, DUEL_ABILITIES.fireControl)
     end
     if dist <= ship.wep.maxRangeGU and AbilitySystem:isReady(ship.entity, "weaponOverclock") then
-        AbilitySystem:trigger(ship.entity, "weaponOverclock", game --[[@as Meridian]], DUEL_ABILITIES.weaponOverclock)
+        AbilitySystem:trigger(ship.entity, "weaponOverclock", game, DUEL_ABILITIES.weaponOverclock)
     end
 end
+
+---@class (exact) DuelNpcRecord : NpcRecord
+---@field __index? DuelNpcRecord
+local DuelNpcRecordMT = {}
+DuelNpcRecordMT.__index = DuelNpcRecordMT
+
+---@class (exact) DuelBraceCtx : NpcSystem
+---@field __index? DuelBraceCtx
+local DuelBraceCtxMT = {}
+DuelBraceCtxMT.__index = DuelBraceCtxMT
 
 --- Attach a live `Modules.NPC.Actions.Attack` instance to drive heavy NPC brace
 --- mitigation (`flight.damageBarrierMult`) on L/C ships.
@@ -427,17 +437,18 @@ local function attachHeavyBrace(ship, targetEntity, ctx)
     if ship.class ~= "L" and ship.class ~= "C" then return end
     ---@type NpcAttack
     local action = NpcAttack(targetEntity)
-    local rawRecord = {
+    local record = setmetatable({
         entity = ship.entity,
         pilot = {
             setGoal = function() end,
             currentAction = function() return action end,
+            ---@param _ PilotComponent
+            ---@param rec NpcRecord
             popAction = function(_, rec)
                 action:onStop(rec)
             end,
         },
-    }
-    local record = rawRecord --[[@as NpcRecord]]
+    }, DuelNpcRecordMT)
     action:onStart(record, ctx)
     ship.attackAction = action
     ship.npcRecord = record
@@ -467,12 +478,17 @@ local function simulateDuel(hullA, wepA, hullB, wepB, verbose, startDistGU, opts
     ---@type NpcSystem|nil
     local braceCtx = nil
     if opts.brace then
-        local rawCtx = {
+        braceCtx = setmetatable({
             game = mockGame,
             rng = {
                 getUniform = function() return math.random() end,
+                ---@param _ RNG
+                ---@param lo number
+                ---@param hi number
+                ---@return number
                 getUniformRange = function(_, lo, hi) return lo + math.random() * (hi - lo) end,
             },
+            ---@param _ NpcSystem
             ---@param ent Entity
             ---@return Position|nil
             positionOf = function(_, ent)
@@ -480,11 +496,13 @@ local function simulateDuel(hullA, wepA, hullB, wepB, verbose, startDistGU, opts
                 local body = rbCmp and rbCmp:getRigidBody()
                 return body and body:getPos() or nil
             end,
+            ---@param _ NpcSystem
+            ---@param ent Entity|nil
+            ---@return boolean
             isAlive = function(_, ent) return ent ~= nil and ent:isValid() end,
             canSee = function() return true end,
             distance = function() return 0 end,
-        }
-        braceCtx = rawCtx --[[@as NpcSystem]]
+        }, DuelBraceCtxMT)
         attachHeavyBrace(a, b.entity, braceCtx)
         attachHeavyBrace(b, a.entity, braceCtx)
     end
@@ -996,11 +1014,11 @@ if not onlyHull then
             mounts = mountList,
         })
         local rbComp = assert(entity:get(PhysicsComponents.RigidBody))
-        local rb = rbComp:getRigidBody() --[[@as HeadlessRigidBody]]
-        local loadout = entity:get(ConstructComponents.Loadout) --[[@as LoadoutComponent]]
-        local flight = entity:get(ConstructComponents.ShipFlightControl) --[[@as ShipFlightControlComponent]]
-        local def = entity:get(ConstructComponents.Defense) --[[@as DefenseComponent]]
-        local health = entity:get(CoreComponents.Health) --[[@as HealthComponent]]
+        local rb = rbComp:getRigidBody()
+        local loadout = assert(entity:get(ConstructComponents.Loadout))
+        local flight = assert(entity:get(ConstructComponents.ShipFlightControl))
+        local def = assert(entity:get(ConstructComponents.Defense))
+        local health = assert(entity:get(CoreComponents.Health))
 
         if rangeMult ~= 1.0 then loadout.stats.weaponRange = rangeMult end
         if trackMult ~= 1.0 then loadout.stats.weaponTracking = trackMult end

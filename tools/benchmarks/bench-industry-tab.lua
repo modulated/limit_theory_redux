@@ -173,11 +173,16 @@ local StationFrame = require("UI.HmGui.Views.Gameplay.StationFrame")
 local Shared = require("UI.HmGui.Views.Gameplay.StationTabs.Shared")
 local industryTab = require("UI.HmGui.Views.Gameplay.StationTabs.Industry")
 
+---@class (exact) BenchIndustryStation : Entity
+---@field __index? BenchIndustryStation
+local BenchIndustryStationMT = {}
+BenchIndustryStationMT.__index = BenchIndustryStationMT
+
 local stationKey = "1:1"
 local stationStock = StockComponent()
 local stationProd = ProductionComponent()
 local stationBook = OrderBookComponent()
-local station = {
+local station = setmetatable({
     id = 1,
     name = "Bench Hub",
     isTradeHub = true,
@@ -185,21 +190,27 @@ local station = {
     systemHostility = 1,
     systemRuleset = "Frontier",
     isValid = function() return true end,
+    ---@param _ Entity
+    ---@param comp Component
+    ---@return Component|nil
     get = function(_, comp)
         if comp == Economy.Stock then return stationStock end
         if comp == Economy.Production then return stationProd end
         if comp == Economy.OrderBook then return stationBook end
         return nil
     end,
+    ---@param _ Entity
+    ---@param inst Component
+    ---@return Component
     add = function(_, inst)
         if inst == stationStock then return stationStock end
         return inst
     end,
-}
+}, BenchIndustryStationMT)
 
 -- Populate station stock so basePrice exercises scarcity math
-local rng = HeadlessEnv.createRNG(42)
-StationTradeSystem:stock(station --[[@as StationEntity]], rng --[[@as RNG]], {})
+local rng = RNG.Create(42)
+StationTradeSystem:stock(station, rng, {})
 
 HeadlessEnv.setGlobal("Meridian", {
     currentSystemId = 1,
@@ -256,7 +267,7 @@ sort.asc = false
 -- Warmup
 local WARMUP = 20
 for _ = 1, WARMUP do
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
 end
 
 -- Measure steady-state frames
@@ -266,13 +277,13 @@ collectgarbage("stop")
 local memBeforeKb = collectgarbage("count")
 local t0 = os.clock()
 for _ = 1, FRAMES do
-    industryTab(station --[[@as Entity]], 1800, 960)
+    industryTab(station, 1800, 960)
 end
 local elapsed = os.clock() - t0
 local memAfterKb = collectgarbage("count")
 collectgarbage("restart")
 
-local offeredCount = #PlayerFactories:offered(station --[[@as Entity]], stationKey)
+local offeredCount = #PlayerFactories:offered(station, stationKey)
 local msPerFrame = (elapsed * 1000.0) / FRAMES
 local kbPerFrame = (memAfterKb - memBeforeKb) / FRAMES
 

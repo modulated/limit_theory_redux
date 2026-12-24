@@ -33,9 +33,11 @@ HeadlessEnv.setGlobal("insert", table.insert)
 HeadlessEnv.setGlobal("remove", table.remove)
 rawset(table, "unpack", table.unpack or rawget(_G, "unpack"))
 
+---@class (exact) BenchPdQuat : Quat
+---@field __index? BenchPdQuat
 local QuatMT = {}
 QuatMT.__index = QuatMT
-local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT) --[[@as Quat]]
+local identityQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, QuatMT)
 function QuatMT:__mul(_) return identityQuat end
 ---@param v Vec3f
 ---@return Vec3f
@@ -59,12 +61,17 @@ HeadlessEnv.setGlobal("Quat", {
 ---@field flown number
 ---@field active boolean
 
+---@class (exact) BenchMockShotField : ShotField
+---@field __index? BenchMockShotField
+local BenchShotFieldMT = {}
+BenchShotFieldMT.__index = BenchShotFieldMT
+
 ---@return ShotField
 local function createMockShotField()
     local nextSlot = 0
     ---@type table<integer, BenchShotSlot>
     local slots = {}
-    local field = {}
+    local field = setmetatable({}, BenchShotFieldMT)
 
     function field:clearContacts() end
     function field:addContact() end
@@ -133,7 +140,7 @@ local function createMockShotField()
         return s and s.flown or 0
     end
 
-    return field --[[@as ShotField]]
+    return field
 end
 
 HeadlessEnv.setGlobal("ShotField", {
@@ -189,39 +196,47 @@ local WeaponBattery = require("Modules.Constructs.Systems.WeaponBattery")
 local ProjectileSystem = require("Modules.Constructs.Systems.ProjectileSystem")
 
 ---@class (exact) BenchPdBody : RigidBody
+---@field __index? BenchPdBody
 ---@field _pos Position
 ---@field _rot Quat
 ---@field _vel Vec3f
 ---@field _angVel Vec3f
 ---@field _scale number
 ---@field _radius number
+local BenchPdBodyMT = {}
+BenchPdBodyMT.__index = BenchPdBodyMT
+
+function BenchPdBodyMT:getPos() return self._pos end
+---@param p Position
+function BenchPdBodyMT:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
+function BenchPdBodyMT:getRot() return self._rot end
+---@param r Quat
+function BenchPdBodyMT:setRot(r) self._rot = r end
+function BenchPdBodyMT:getVelocity() return self._vel end
+function BenchPdBodyMT:getVelocityA() return self._angVel end
+function BenchPdBodyMT:getScale() return self._scale end
+function BenchPdBodyMT:getBoundingRadius() return self._radius end
+function BenchPdBodyMT:toWorldScaled(_) return self._pos end
 
 ---@param x number
 ---@param y number
 ---@param z number
 ---@return BenchPdBody
 local function makeBody(x, y, z)
-    local rb = {
+    return setmetatable({
         _pos = Position(x, y, z),
         _rot = identityQuat,
         _vel = Vec3f(0.01, 0, 0),
         _angVel = Vec3f(0, 0, 0),
         _scale = 1.0,
         _radius = 0.08,
-    }
-    function rb:getPos() return self._pos end
-    ---@param p Position
-    function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
-    function rb:getRot() return self._rot end
-    ---@param r Quat
-    function rb:setRot(r) self._rot = r end
-    function rb:getVelocity() return self._vel end
-    function rb:getVelocityA() return self._angVel end
-    function rb:getScale() return self._scale end
-    function rb:getBoundingRadius() return self._radius end
-    function rb:toWorldScaled(_) return self._pos end
-    return rb --[[@as BenchPdBody]]
+    }, BenchPdBodyMT)
 end
+
+---@class (exact) BenchPdConstruction : ArmedShipConstruction
+---@field __index? BenchPdConstruction
+local BenchPdConstructionMT = {}
+BenchPdConstructionMT.__index = BenchPdConstructionMT
 
 ---@class (exact) BenchPdSceneSpec
 ---@field name string
@@ -272,7 +287,7 @@ local function runScene(spec, ticks)
             ConstructComponents.Targetable(team, "large"))
         local shipBody = makeBody(sx, sy, sz)
         local rbComp = assert(ship:get(PhysicsComponents.RigidBody))
-        rbComp:setRigidBody(shipBody --[[@as RigidBody]])
+        rbComp:setRigidBody(shipBody)
         entities[s] = ship
 
         if s <= spec.heavyNpcCount then
@@ -311,7 +326,7 @@ local function runScene(spec, ticks)
                 mountIds[m] = mountId
                 loadout[m] = { mountId = mountId, weapon = w }
             end
-            local construction = {
+            local construction = setmetatable({
                 ship = ship,
                 shipHandle = { root = ship, bodyComponent = rbComp },
                 shipBody = shipBody,
@@ -325,8 +340,8 @@ local function runScene(spec, ticks)
                 mountIds = mountIds,
                 defaultWeapon = flakWeapon,
                 loadout = loadout,
-            }
-            batteries[#batteries + 1] = WeaponBattery(construction --[[@as ArmedShipConstruction]], {
+            }, BenchPdConstructionMT)
+            batteries[#batteries + 1] = WeaponBattery(construction, {
                 name = "BenchBattery_" .. s,
                 team = team,
                 aiActive = true,
