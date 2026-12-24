@@ -84,10 +84,10 @@ local function makeNpcRecord(ship, faction, role, label)
     local rb = rbComp:getRigidBody()
     local health = assert(ship:get(CoreComponents.Health))
     local defense = assert(ship:get(ConstructComponents.Defense))
-    local stubHandle = { entity = ship }
-    ---@cast stubHandle ConstructHandle
+    local stubHandleRaw = { entity = ship }
+    local stubHandle = stubHandleRaw --[[@as ConstructHandle]]
+    ---@type WorldLabel
     local stubLabel = { entity = ship, label = label }
-    ---@cast stubLabel WorldLabel
     ---@type NpcRecord
     local rec = {
         faction = faction,

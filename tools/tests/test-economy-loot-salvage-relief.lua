@@ -93,7 +93,7 @@ do
     ---@field _valid boolean
     ---@field _transform TransformComponent
     ---@field isValid fun(self: LootMockEntity): boolean
-    ---@field get fun(self: LootMockEntity, cls: table<string, unknown>): TransformComponent|nil
+    ---@field get fun(self: LootMockEntity, cls: ComponentType): TransformComponent|nil
     local LootMockEntityMethods = {}
     local LootMockEntityMt = { __index = LootMockEntityMethods }
 
@@ -101,7 +101,7 @@ do
     ---@return boolean
     function LootMockEntityMethods:isValid() return self._valid end
     ---@param self LootMockEntity
-    ---@param cls table<string, unknown>
+    ---@param cls ComponentType
     ---@return TransformComponent|nil
     function LootMockEntityMethods:get(cls)
         if cls == PhysicsComponents.Transform then return self._transform end

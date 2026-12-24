@@ -11,8 +11,7 @@ local ErrorHandler = require('Core.Util.ErrorHandler')
 --- Bind the native Engine pointer and cache its subsystem handles as globals.
 ---@param engine ffi.cdata*
 function SetEngine(engine)
-    -- ffi.cast knows only the C type: say which Lua class it is
-    Engine = ffi.cast('Engine*', engine) --[[@as Engine]]
+    Engine = ffi.cast('Engine*', engine)
 
     EventBus = Engine:eventBus()
     TaskQueue = Engine:taskQueue()

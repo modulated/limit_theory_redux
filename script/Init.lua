@@ -35,7 +35,7 @@ end
     Importing all math functions (presumably from ffi and jit? Need Confirmation)
     into Global Table.
 ]]
-for k, v in pairs(math --[[@as table<string, number|fun(...: unknown): unknown>]]) do
+for k, v in pairs(math) do
     if type(v) == 'function' then
         rawset(_G, k, v)
     end
@@ -154,13 +154,11 @@ for i = 1, #builtins do
     Type.Create(builtins[i], true)
 end
 
----@type table<string, CFFIType>
-local ctypeTable = CType --[[@as table<string, CFFIType>]]
 for i = 1, #lua_typedefs do
     local src = lua_typedefs[i][1]
     local dst = lua_typedefs[i][2]
     Type.Alias(src, dst)
-    ctypeTable[dst] = Type.Get(src)
+    CType[dst] = Type.Get(src)
 end
 
 

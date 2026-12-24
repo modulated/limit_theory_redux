@@ -86,26 +86,40 @@ HeadlessEnv.setPreload("Modules.Constructs.Components", function()
         Targetable = COMP.Targetable,
     }
 end)
+---@class (exact) TestBeamConfig
+---@field source Entity
+---@field target Entity|nil
+---@field effect BeamDefinition
+---@field damagePerSecond? number
+---@field duration? number
+---@field targetPoint? Position|Vec3f
+---@field visual? BeamVisual
+---@field targetPointLocal? Vec3f
+---@field aimAngles? Vec3f
+---@field swayPhase? number
+---@field swayTime? number
+---@field swayBasis? BeamSwayBasis
+
 HeadlessEnv.setPreload("Modules.Constructs.Entities", function()
     return {
         ---@param _serial number
-        ---@param _meshes table<string, unknown>
-        ---@param config table<string, unknown>
-        ---@return table<string, unknown>
+        ---@param _meshes MeshWithMaterial[]|nil
+        ---@param config TestBeamConfig
+        ---@return TestBeamEntity
         Beam = function(_serial, _meshes, config)
             local beamCmp = BeamComponent(
-                config.source --[[@as Entity]],
-                config.target --[[@as Entity]],
-                config.effect --[[@as BeamDefinition]],
-                (config.damagePerSecond --[[@as number?]]) or 0,
-                (config.duration --[[@as number?]]) or 0,
-                config.targetPoint --[[@as Position?]],
-                config.visual --[[@as table<string, unknown>?]],
-                config.targetPointLocal --[[@as Vec3f?]],
-                config.aimAngles --[[@as Vec3f?]],
-                config.swayPhase --[[@as number?]],
-                config.swayTime --[[@as number?]],
-                config.swayBasis --[[@as BeamSwayBasis?]]
+                config.source,
+                config.target,
+                config.effect,
+                config.damagePerSecond or 0,
+                config.duration or 0,
+                config.targetPoint,
+                config.visual,
+                config.targetPointLocal,
+                config.aimAngles,
+                config.swayPhase,
+                config.swayTime,
+                config.swayBasis
             )
             return {
                 id = Guid.Create(),
@@ -157,9 +171,16 @@ local function approx(a, b, eps)
     return math.abs(a - b) <= (eps or 1e-6)
 end
 
+---@class (exact) TestBeamBody
+---@field _pos Position
+---@field _vel Vec3f
+---@field getPos fun(self: TestBeamBody): Position
+---@field getVelocity fun(self: TestBeamBody): Vec3f
+
 -- Mock entity/body builders
 ---@param pos? Position
 ---@param vel? Vec3f
+---@return TestBeamBody
 local function makeBody(pos, vel)
     return {
         _pos = pos or Position(0, 0, 0),
@@ -169,10 +190,25 @@ local function makeBody(pos, vel)
     }
 end
 
----@class (exact) TestBeamEntity : Entity
----@field _components table<ComponentType, ComponentType>
+---@class (exact) TestBeamTargetable
+---@field getSizeClass fun(): string
 
----@param comps? table<unknown, unknown>
+---@class (exact) TestBeamLoadout
+---@field getStat fun(self: TestBeamLoadout, name: string, default?: number): number|nil
+
+---@class (exact) TestBeamRigidBodyComp
+---@field getRigidBody fun(): TestBeamBody|RigidBody
+
+---@class (exact) TestBeamFlightComp
+---@field weaponOverclockDmg? number
+
+---@alias TestBeamCompKey string|BeamComponent
+---@alias TestBeamCompVal BeamComponent|TestBeamHealth|TestBeamTargetable|TestBeamLoadout|TestBeamRigidBodyComp|TestBeamFlightComp
+
+---@class (exact) TestBeamEntity : Entity
+---@field _components table<TestBeamCompKey, TestBeamCompVal>
+
+---@param comps? table<TestBeamCompKey, TestBeamCompVal>
 ---@return TestBeamEntity
 local function makeEntity(comps)
     return {
@@ -201,6 +237,7 @@ local function makeHealth(hp)
 end
 
 ---@param sizeClass string
+---@return TestBeamTargetable
 local function makeTargetable(sizeClass)
     return {
         getSizeClass = function() return sizeClass end,
@@ -208,7 +245,7 @@ local function makeTargetable(sizeClass)
 end
 
 ---@param stats table<string, number>
----@return { getStat: fun(_: unknown, name: string, default: unknown): unknown }
+---@return TestBeamLoadout
 local function makeLoadout(stats)
     return {
         getStat = function(_, name, default)

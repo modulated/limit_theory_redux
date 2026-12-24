@@ -24,7 +24,8 @@
 ----------------------------------------------------------------------------]]
 --
 
----@alias ClassDef table<string, unknown>
+---@alias ClassMember ClassDef|(fun(...): ...)|number|string|boolean|ffi.cdata*|userdata|thread|Position|Quat|Vec2f|Vec3f|Vec4f
+---@alias ClassDef table<string, ClassMember>
 
 -- This function takes the class instance `self` and generates a string representation of it in
 -- the form: ClassName{field1: 0, field2: 0}.
@@ -42,9 +43,10 @@ local function defaulttostring(self)
 end
 
 --- Define a new OOP class with an optional constructor.
+---@generic T
 ---@param name string
 ---@param ctor? fun(...)
----@return ClassDef
+---@return T
 function Class(name, ctor)
     -- Define the class.
     local cls = {}
@@ -74,24 +76,27 @@ function Class(name, ctor)
     return cls
 end
 
----@generic T
+---@class (exact) ClassBase
+---@field __tostring? fun(self: ClassDef): string
+---@field new? fun(): ClassDef
+
+---@generic T, B: ClassBase
 ---@param name string
----@param base T
+---@param base B
 ---@param ctor? fun(...)
----@return ClassDef
+---@return T
 function Subclass(name, base, ctor)
     -- Define the class.
     local cls = {}
     cls.__index = cls
     cls.__type = cls
     cls.__base = base -- for isInstance
-    cls.__tostring = (base --[[@as { __tostring?: fun(self: ClassDef): string }]]).__tostring or defaulttostring
+    cls.__tostring = base.__tostring or defaulttostring
 
     -- Define the default constructor.
     -- This just invokes ctor on an instance of base() if it is not nil.
     function cls.new(...)
-        ---@type ClassDef
-        local self = (base --[[@as fun(): ClassDef]])()
+        local self = base.new and base.new() or {}
         setmetatable(self, cls)
         if ctor then ctor(self, ...) end
         return self
