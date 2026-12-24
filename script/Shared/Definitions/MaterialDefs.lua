@@ -54,7 +54,9 @@ MaterialType {
     shader   = { "wvp_asteroid", "material/asteroid" },
     state    = { blend = BlendMode.Disabled },
     textures = {
-        texDiffuse = { tex = Cache.Texture('rock', false, true) },
+        texDiffuse   = { tex = Cache.Texture('rock/01_d', false, true) },
+        texNormal    = { tex = Cache.Texture('rock/01_n') },
+        texRoughness = { tex = Cache.Texture('rock/01_r') },
     },
     -- drawUser[0]: xyz = mineral albedo tint, w = roughness
     -- drawUser[1]: xyz = non-uniform local shape scale, w = fracture crevice glow

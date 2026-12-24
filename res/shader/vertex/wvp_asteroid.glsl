@@ -17,6 +17,7 @@ void main() {
   }
   vec3 shapedPos = vertex_position * shape;
   vec3 shapedNorm = normalize(vertex_normal / shape);
+  vertNormal = shapedNorm;
   normal = normalize((mWorldIT * vec4(shapedNorm, 0.0)).xyz);
   vec4 v = vec4(shapedPos, 1.0);
   objPos = shapedPos;
