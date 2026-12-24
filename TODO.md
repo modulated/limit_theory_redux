@@ -319,4 +319,4 @@ For reference, so these don't get re-added:
 - Lua worker plumbing fixes (`doc/engine/lua-workers.md` step plan B, step 2).
 - The black main-game background: `Meridian` no longer uses the Legacy `GameView` path.
 - One audio crate: `rodio` removed, `kira` kept (PR #1).
-- CI cancels superseded PR runs; release packages include `doc/` (PR #1).
+- CI cancels superseded PR runs (PR #1).
