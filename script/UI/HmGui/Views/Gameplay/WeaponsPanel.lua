@@ -9,6 +9,8 @@ local WeaponsPanel = {}
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
+local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 local ControlsHelp = require("Input.ControlsHelp")
 local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local C = E.color
@@ -113,10 +115,10 @@ end
 --- filling radial cycle arc (`0 -> 360 deg`). Left-click toggles the dial's
 --- weapon group on/off; right-click cycles its group assignment (1 -> 2 -> 3).
 ---@param info WeaponMountStatus a Meridian:weaponMounts entry
----@param size number|nil outer slot size (defaults to WeaponsPanel.SIZE)
+---@param size number|nil outer slot size (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE))
 ---@return boolean over
 function WeaponsPanel.drawSlot(info, size)
-    local d = size or WeaponsPanel.SIZE
+    local d = size or E.fitWidth(WeaponsPanel.SIZE)
     local arcD = d - 10
     local st = STATE[info.state] or STATE["no target"]
     local glow = info.glow or 0
@@ -232,8 +234,10 @@ function WeaponsPanel.drawSlot(info, size)
 
     Gui:endContainer()
 
-    if over then
+    if over and not ContextMenu.isOpen() then
+        Gui:setGroupAlpha(1)
         drawTooltip(info, gIdx, disabled, arcCol)
+        Gui:setGroupAlpha(HudFocus.last or 1)
     end
 
     if over and Meridian then
