@@ -6,7 +6,9 @@
 #include math
 
 #include draw_block
+#include scene_depth
 
+#define cell (drawUser[0].w)
 #define dustColor (drawUser[3].xyz)
 
 in float fade;
@@ -15,6 +17,8 @@ void main() {
   float across = exp(-pow2(1.1 * uv.y));
   float ends = smoothstep(0.0, 0.15, uv.x) * smoothstep(1.0, 0.6, uv.x);
   float tailDim = mix(1.0, 0.35, uv.x);
-  outColor = vec4(dustColor * (fade * across * ends * tailDim), 1.0);
+  float fragDist = length(pos - eye);
+  float depthFade = softParticleFade(fragDist, cell * 0.02);
+  outColor = vec4(dustColor * (fade * across * ends * tailDim * depthFade), 1.0);
   FRAGMENT_CORRECT_DEPTH;
 }

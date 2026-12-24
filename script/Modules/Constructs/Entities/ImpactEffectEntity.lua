@@ -4,6 +4,7 @@ local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local ImpactGlare = require("Shared.Helpers.ImpactGlare")
 local Primitive = require("Shared.Gen.Primitive")
 
@@ -63,6 +64,7 @@ local function renderShield(pass, shield, color, fade, eye)
     ---@cast ShieldBlock -nil
     ---@cast shieldMesh -nil
     pass:setPipeline(Pipelines.get(shieldShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local d = pass:alloc(ShieldBlock)
     local m = d.mWorld
     m[0], m[1], m[2], m[3] = rt.x * rx, rt.y * rx, rt.z * rx, 0
@@ -127,6 +129,7 @@ local function render(entity, blendMode)
     ---@cast DrawBlock -nil
     ---@cast impactMesh -nil
     pass:setPipeline(Pipelines.get(impactShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local d = pass:alloc(DrawBlock)
     local m = d.mWorld
     m[0], m[5], m[10], m[15] = 1, 1, 1, 1

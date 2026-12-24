@@ -1,4 +1,5 @@
 local Pipelines = require('Render.Pipelines')
+local SceneDepth = require('Render.SceneDepth')
 local ffi = require('ffi')
 -- Required here, not the Gen global: that is only there once the game state
 -- has loaded the Legacy namespace, and the menu loads this file for every app.
@@ -110,6 +111,7 @@ end
 local function drawSprites(pass, shader, mesh, projectiles, want, fillSize)
     ---@cast DrawBlock -nil
     pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     for i = 1, #projectiles do
         local proj = projectiles[i]
         if want(proj) then

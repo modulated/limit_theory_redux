@@ -4,6 +4,7 @@ local Physics = require("Modules.Physics.Components")
 local Rendering = require("Modules.Rendering.Components")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local Pipelines = require("Render.Pipelines")
+local SceneDepth = require("Render.SceneDepth")
 local Primitive = require("Shared.Gen.Primitive")
 local ffi = require("ffi")
 
@@ -168,6 +169,7 @@ local function draw(s, blendMode)
     ---@cast DrawBlock -nil
     ---@cast beamMesh -nil
     pass:setPipeline(Pipelines.get(beamShader, Pipelines.Additive))
+    SceneDepth.bind(pass, 0)
     local d = pass:alloc(DrawBlock)
     ffi.copy(d.mWorld, matrix, 64)
     local user = d.drawUser

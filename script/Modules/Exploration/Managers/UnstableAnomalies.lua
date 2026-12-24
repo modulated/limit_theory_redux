@@ -281,6 +281,7 @@ local function makeHoleRenderer(anom)
         elseif blendMode == BlendMode.Additive then
             -- A faint warm glow round it, seen from far off
             pass:setPipeline(Pipelines.get(quadShader, Pipelines.Additive))
+            SceneDepth.bind(pass, 0)
             drawBillboard(pass, eye, x, y, z, 1.0, 0.86, 0.68, 0.22 * stab, HOLE_SIZE * 0.9)
         end
     end
