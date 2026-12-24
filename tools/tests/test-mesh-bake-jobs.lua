@@ -247,6 +247,8 @@ HeadlessEnv.setGlobal("SDF", {
 })
 
 package.loaded["Core.ECS.Mesh.Util.GenUtil"] = {
+    ---@param res integer
+    ---@return { res: integer }
     ShaderToTex3D = function(_shader, res, _fmt, _args)
         return { res = res }
     end,
@@ -330,6 +332,8 @@ package.loaded["Shared.Gen.Models.MeshBuilder"] = {
     shipTrim = function() return mockMat end,
     emissiveMaterial = function() return mockMat end,
     beaconMaterial = function() return mockMat end,
+    ---@param entries { mesh: Mesh, material: MaterialInstance }[]
+    ---@return { mesh: Mesh, material: MaterialInstance }[]
     assemble = function(entries) return entries end,
 }
 

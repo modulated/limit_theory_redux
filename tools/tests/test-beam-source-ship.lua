@@ -125,6 +125,8 @@ HeadlessEnv.setPreload("Modules.Constructs.Entities", function()
                 id = Guid.Create(),
                 _components = { [COMP.Beam] = beamCmp },
                 isValid = function() return true end,
+                ---@param key TestBeamCompKey
+                ---@return BeamComponent|nil
                 get = function(self, key) return self._components[key] end,
             }
         end,
@@ -235,6 +237,8 @@ local function makeEntity(comps)
         id = Guid.Create(),
         _components = comps or {},
         isValid = function() return true end,
+        ---@param key TestBeamCompKey
+        ---@return TestBeamCompVal|nil
         get = function(self, key) return self._components[key] end,
     }
 end
@@ -251,6 +255,7 @@ local function makeHealth(hp)
     return {
         _hp = hp,
         getCurrentHealth = function(self) return self._hp end,
+        ---@param v number
         setCurrentHealth = function(self, v) self._hp = v end,
         isDestroyed = function(self) return self._hp <= 0 end,
     }
@@ -268,6 +273,9 @@ end
 ---@return TestBeamLoadout
 local function makeLoadout(stats)
     return {
+        ---@param name string
+        ---@param default? number
+        ---@return number|nil
         getStat = function(_, name, default)
             return stats[name] ~= nil and stats[name] or default
         end,

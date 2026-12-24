@@ -119,6 +119,8 @@ local npcs = {
     spawn = spawn,
     playerHidden = false,
     playerDetection = 1,
+    ---@param at Position
+    ---@return Position
     near = function(_, at) return at end,
     loudness = function() return 0.2, false end,
     ---@param _ table<string, string>
@@ -128,6 +130,7 @@ local npcs = {
         local body = assert(entity:get(PhysicsComponents.RigidBody))
         return body:getRigidBody():getPos()
     end,
+    ---@param record NpcRecord
     remove = function(_, record) record.removed = true end,
     rng = RNG.Create(9),
     game = mock,

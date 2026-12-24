@@ -104,7 +104,12 @@ HeadlessEnv.setPreload("UI.HmGui.Components.ScrollBar", function()
     return { anyHovered = function() return false end, drag = function() return nil end, draw = function() end, dragging = function() return false end, hovered = function() return false end }
 end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
-    return { press = function() return 0 end, mix = function(a) return a end }
+    return {
+        press = function() return 0 end,
+        ---@param a Color
+        ---@return Color
+        mix = function(a) return a end,
+    }
 end)
 
 ---@class (exact) RecordedNode

@@ -148,11 +148,17 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
     return {
         now = function() return nowClock end,
         press = function() return 0 end,
+        ---@param a Color
+        ---@return Color
         mix = function(a) return a end,
+        ---@param base string
+        ---@return string
         key = function(base) return base end,
         flash = function() return 0 end,
         appear = function() return 1 end,
         hover = function() return 0 end,
+        ---@param target number
+        ---@return number
         spring = function(_, target) return target end,
     }
 end)

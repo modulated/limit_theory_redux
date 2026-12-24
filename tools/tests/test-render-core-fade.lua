@@ -368,6 +368,7 @@ local function makeEntity(id, material, atOnce, withRigidBody)
     local rbc = nil
     if withRigidBody then
         local rb = {
+            ---@param out { x: number, y: number, z: number }
             getPos = function(_self, out)
                 out.x, out.y, out.z = 0, 0, -10
             end,

@@ -255,12 +255,19 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
     }
     local mockDock = setmetatable({}, EmpireMockDockMT)
     Logistics.liveMarket = {
+        ---@param systemId integer
+        ---@param itemId integer
+        ---@return { ask: integer, units: integer, dock: EmpireMockDock }[]|nil
         quote = function(systemId, itemId)
             if systemId ~= 1 then return nil end
             local o = mockOffers[itemId]
             if not o or o.units <= 0 then return {} end
             return { { ask = o.ask, units = o.units, dock = mockDock } }
         end,
+        ---@param itemId integer
+        ---@param units integer
+        ---@param maxPrice number
+        ---@return integer, integer
         buyAt = function(_dock, itemId, units, maxPrice)
             local o = mockOffers[itemId]
             if not o or o.units <= 0 or o.ask > maxPrice then return 0, 0 end

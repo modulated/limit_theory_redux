@@ -122,14 +122,21 @@ local function gameWith(ship, seed)
     ---@type DeceptionTestState
     local state = { targetable = true, arrivalGrace = nil }
     local extra = {
+        ---@param stat string
+        ---@param fallback? number
+        ---@return number
         fitStat = function(self, stat, fallback)
             return assert(self.playerShip:get(ConstructComponents.Loadout)):getStat(stat, fallback)
         end,
+        ---@param on boolean
         setPlayerTargetable = function(_, on) state.targetable = on end,
         unseen = function(self) return Deception.masked(self) end,
         startArrivalGrace = function() state.arrivalGrace = true end,
         clearAllTargets = function() game.target = nil end,
+        ---@param on boolean
         setCloak = function(_, on) rawset(game, "cloak", { active = on }) end,
+        ---@param entity Entity|nil
+        ---@return boolean
         isTarget = function(_, entity) return game.target == entity end,
     }
     for name, fn in pairs(extra) do rawset(game, name, fn) end

@@ -99,6 +99,8 @@ HeadlessEnv.setGlobal("Color", setmetatable({
 
 local mouseLeftPressed = false
 local mouseObj = {
+    ---@param btn integer
+    ---@return boolean
     isPressed = function(_, btn)
         return btn == 1 and mouseLeftPressed
     end,
@@ -124,6 +126,7 @@ local function resetTexts()
 end
 
 local guiMethods = {
+    ---@param str string|number
     text = function(_, str)
         drawnTexts[#drawnTexts + 1] = tostring(str)
     end,
@@ -139,6 +142,8 @@ local guiMethods = {
     containerMinSize = function() return { x = 400, y = 600 } end,
     containerScale = function() return 1 end,
     updateContainerOffset = function() return { x = 0, y = 0 } end,
+    ---@param s string|number
+    ---@return { x: number, y: number }
     textSize = function(_, s) return { x = #tostring(s) * 8, y = 14 } end,
 }
 
@@ -228,6 +233,7 @@ local mockLoadout = {
 
 local mockPlayerShip = {
     isValid = function() return true end,
+    ---@param comp string
     get = function(_, comp)
         if comp == "Health" then
             return { getCurrentHealth = function() return 900 end, getMaxHealth = function() return 1000 end }
@@ -268,6 +274,8 @@ local mockMeridian = setmetatable({
 HeadlessEnv.setGlobal("Meridian", mockMeridian)
 
 local stubFont = {
+    ---@param s string|number
+    ---@return { x: number, y: number, z: number, w: number }
     getSize = function(_, s) return { x = 0, y = 0, z = #tostring(s) * 8, w = 14 } end,
 }
 local stubColor = Color(1, 1, 1, 1)
@@ -287,10 +295,19 @@ local stubEdgeStyle = {
     rgb = function(t, a) return Color(t[1], t[2], t[3], a or 1) end,
     font = function() return stubFont end,
     mono = function() return stubFont end,
+    ---@param text string|nil
+    ---@return string
     truncate = function(text) return tostring(text or "") end,
+    ---@param text string|number
     label = function(text) drawnTexts[#drawnTexts + 1] = tostring(text) end,
+    ---@param text string|number
     cell = function(text) drawnTexts[#drawnTexts + 1] = tostring(text) end,
+    ---@param text string|nil
     para = function(text) drawnTexts[#drawnTexts + 1] = tostring(text or "") end,
+    ---@param width number
+    ---@param left string|(fun(w: number))|nil
+    ---@param right string|(fun(w: number))|nil
+    ---@param opts? { rightWidth?: number }
     splitRow = function(width, left, right, opts)
         local rightW = opts and opts.rightWidth or 0
         if type(left) == "function" then
@@ -312,6 +329,8 @@ local stubEdgeStyle = {
     keycap = noop,
     screenScale = function() return 1 end,
     hudScale = function() return 1 end,
+    ---@param w number
+    ---@return number
     fitWidth = function(w) return w end,
     menuItem = function() return false, false end,
     tab = function() return false, false end,
@@ -323,6 +342,8 @@ HeadlessEnv.setPreload("Modules.Economy.Managers.PlayerWallet", function()
     return {
         balance = 12500,
         get = function() return 12500 end,
+        ---@param n number|nil
+        ---@return string
         format = function(n) return tostring(math.floor((n or 0) + 0.5)) .. " cr" end,
     }
 end)
@@ -347,12 +368,20 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
     return {
         appear = function() return 1 end,
         now = function() return 0 end,
+        ---@param s string
+        ---@return string
         key = function(s) return s end,
         flash = function() return 0 end,
+        ---@param a Color
+        ---@return Color
         mix = function(a) return a end,
         hover = function() return 0 end,
         press = function() return 0 end,
+        ---@param v number|nil
+        ---@return number
         ease = function(_, v) return v or 0 end,
+        ---@param c Color
+        ---@return Color
         alpha = function(c) return c end,
     }
 end)
@@ -421,7 +450,12 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Hud.ItemTooltip", function()
     }
 end)
 HeadlessEnv.setPreload("Shared.Definitions.ItemTiers", function()
-    return { colorOf = function() return stubColor end, classLabel = function(size) return tostring(size) end }
+    return {
+        colorOf = function() return stubColor end,
+        ---@param size string
+        ---@return string
+        classLabel = function(size) return tostring(size) end,
+    }
 end)
 HeadlessEnv.setPreload("UI.HmGui.Components.ScrollBar", function()
     return {
@@ -438,7 +472,9 @@ end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Hud.RichText", function()
     return {
         draw = noop,
+        ---@param str string|number
         paragraph = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
+        ---@param str string|number
         text = function(str) drawnTexts[#drawnTexts + 1] = tostring(str) end,
         linkHeldMouse = function() return false end,
         beginRow = noop,
@@ -467,10 +503,20 @@ HeadlessEnv.setPreload("UI.HmGui.Components.LineIcon", function()
     return setmetatable({ draw = noop }, { __index = function() return noop end })
 end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Hud.UIJuice", function()
-    return { walletDisplay = function(v) return v, nil, nil, nil end }
+    return {
+        ---@param v number
+        ---@return number, nil, nil, nil
+        walletDisplay = function(v) return v, nil, nil, nil end,
+    }
 end)
 HeadlessEnv.setPreload("Shared.Registries.WeaponRegistry", function() return { get = function() return nil end } end)
-HeadlessEnv.setPreload("Config.Gen.UniverseScaleConfig", function() return { formatDistance = function(_, d) return tostring(d) end } end)
+HeadlessEnv.setPreload("Config.Gen.UniverseScaleConfig", function()
+    return {
+        ---@param d number
+        ---@return string
+        formatDistance = function(_, d) return tostring(d) end,
+    }
+end)
 
 ------------------------------------------------------------------------------
 -- Assertions helper

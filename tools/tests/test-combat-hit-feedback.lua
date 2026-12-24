@@ -106,9 +106,16 @@ local mockMeridian = {
     docked = nil,
     simTime = 100.0,
     audio = {
+        ---@param kind string
+        ---@param vol number
         playSfx = function(_, kind, vol)
             spatialCalls[#spatialCalls + 1] = { kind = kind, vol = vol, pitch = 1.0, dist = 0.0, pan = 0.0 }
         end,
+        ---@param kind string
+        ---@param vol number
+        ---@param pitch number
+        ---@param dist number
+        ---@param pan number
         playSfxSpatial = function(_, kind, vol, pitch, dist, pan)
             spatialCalls[#spatialCalls + 1] = { kind = kind, vol = vol, pitch = pitch, dist = dist, pan = pan }
         end,
@@ -263,6 +270,7 @@ check("bearing directly behind = 180 deg", math.abs(RadialFlightHud.computeBeari
 
 local mockShip = {
     isValid = function() return true end,
+    ---@param comp string
     get = function(_, comp)
         if comp == "Defense" then
             return { getMaxShield = function() return 100 end, getCurrentShield = function() return 80 end }
@@ -326,6 +334,8 @@ check("outgoing hit confirm expires cleanly", #drawnStrokes == baseStrokeCount, 
 ---@type string[]
 local voicePlayed = {}
 local mockShipVoice = {
+    ---@param key string
+    ---@return boolean
     play = function(key)
         voicePlayed[#voicePlayed + 1] = key
         return true
@@ -358,6 +368,7 @@ attachHooks(hookTarget, {
 
 local hookShip = {
     isValid = function() return true end,
+    ---@param k string
     get = function(_, k)
         if k == "AutoPilot" then
             return {

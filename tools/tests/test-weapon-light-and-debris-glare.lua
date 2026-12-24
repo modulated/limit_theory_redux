@@ -128,6 +128,7 @@ local createdEntities = {}
 HeadlessEnv.setPreload("Core.ECS.Registry", function()
     return {
         DESTROY_MODE = { DESTROY_CHILDREN = 1 },
+        ---@param compType TestMockCompKey
         view = function(_, compType)
             local list = registryEntries[compType] or {}
             local i = 0
@@ -179,6 +180,7 @@ end)
 HeadlessEnv.setPreload("Modules.Core.Components", function()
     return {
         Health = COMP.Health,
+        ---@param seed GameSeed|integer
         Seed = function(seed) return { _compType = COMP.Seed, seed = seed } end,
     }
 end)
@@ -196,6 +198,7 @@ HeadlessEnv.setPreload("Modules.Physics.Components", function()
                 return {
                     _compType = COMP.Transform,
                     getPos = function() return pos end,
+                    ---@param p Position
                     setPos = function(_, p) pos = p end,
                 }
             end,
@@ -220,6 +223,7 @@ HeadlessEnv.setPreload("Modules.Rendering.Components", function()
                 getColor = function(self) return self._color end,
                 getRadius = function(self) return self._radius end,
                 getIntensity = function(self) return self._intensity end,
+                ---@param v number
                 setIntensity = function(self, v) self._intensity = v end,
             }
         end,
@@ -263,6 +267,7 @@ local publishedLights = nil
 HeadlessEnv.setPreload("Modules.Rendering.Managers.LightManager", function()
     return {
         getSourceLights = function() return {} end,
+        ---@param lights { pos: Position, radius: number, intensity: number, color: Color }[]
         setPointLights = function(_, lights) publishedLights = lights end,
         getPointLights = function() return publishedLights or {} end,
         isDiagnosticsEnabled = function() return false end,
@@ -439,13 +444,20 @@ do
         local hp = 500
         return {
             id = id,
+            ---@param cmp string
+            ---@return TestDebrisDefense|TestDebrisHealth|nil
             get = function(_, cmp)
                 if cmp == COMP.Defense then
-                    return { applyDamage = function(_, dmg) return dmg * 0.5, dmg * 0.5 end }
+                    return {
+                        ---@param dmg number
+                        ---@return number, number
+                        applyDamage = function(_, dmg) return dmg * 0.5, dmg * 0.5 end,
+                    }
                 elseif cmp == COMP.Health then
                     return {
                         isDestroyed = function() return false end,
                         getCurrentHealth = function() return hp end,
+                        ---@param v number
                         setCurrentHealth = function(_, v) hp = v end,
                     }
                 end

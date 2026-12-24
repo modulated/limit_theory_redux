@@ -273,7 +273,9 @@ HeadlessEnv.setPreload("Modules.Constructs.Systems.TravelDriveSystem", function(
 end)
 HeadlessEnv.setPreload("Shared.Audio.Sfx", function()
     return {
+        ---@param name string
         play = function(name) sfxEvents[#sfxEvents + 1] = name end,
+        ---@param size number
         playExplosion = function(_, size) sfxEvents[#sfxEvents + 1] = "explosion:" .. tostring(size) end,
     }
 end)

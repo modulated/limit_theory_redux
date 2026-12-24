@@ -106,6 +106,8 @@ local mockAudio = {
     playSfx = function(_, kind, vol)
         playedSfx[#playedSfx + 1] = { kind = kind, vol = vol }
     end,
+    ---@param vol number
+    ---@return boolean
     startFlightAudio = function(_, vol)
         flightAudioCalls.started = flightAudioCalls.started + 1
         flightAudioCalls.lastVol = vol
@@ -114,12 +116,20 @@ local mockAudio = {
     stopFlightAudio = function()
         flightAudioCalls.stopped = flightAudioCalls.stopped + 1
     end,
+    ---@param vol number
     setFlightAudioVolume = function(_, vol)
         flightAudioCalls.lastVol = vol
     end,
+    ---@param timbre number
     setFlightAudioTimbre = function(_, timbre)
         flightAudioCalls.lastTimbre = timbre
     end,
+    ---@param flight number
+    ---@param boost number
+    ---@param charge number
+    ---@param travel number
+    ---@param well number
+    ---@param docked boolean
     setFlightAudioState = function(_, flight, boost, charge, travel, well, docked)
         flightAudioCalls.lastState = {
             flight = flight,
@@ -133,6 +143,11 @@ local mockAudio = {
     startProceduralMusic = function() return true end,
     stopProceduralMusic = function() end,
     setProceduralMusicVolume = function() end,
+    ---@param intensity number
+    ---@param warp number
+    ---@param docked boolean
+    ---@param hostility number
+    ---@param seed integer
     setProceduralMusicState = function(_, intensity, warp, docked, hostility, seed)
         musicState = {
             intensity = intensity,
@@ -332,15 +347,18 @@ local function makeMockShip(pos)
     local defense = {
         getMaxShield = function() return maxShield end,
         getCurrentShield = function() return shield end,
+        ---@param v number
         setCurrentShield = function(_, v) shield = v end,
     }
     local health = {
         getMaxHealth = function() return maxHull end,
         getCurrentHealth = function() return hull end,
+        ---@param v number
         setCurrentHealth = function(_, v) hull = v end,
     }
     local transform = { getPos = function() return pos end }
     local loadout = {
+        ---@param key string
         findAbility = function(_, key)
             return {
                 displayName = key,
@@ -571,6 +589,7 @@ local MusicDirector = require("Shared.Audio.MusicDirector")
 resetSinks()
 local boostShip = {
     isValid = function() return true end,
+    ---@param k string
     get = function(_, k)
         if k == "TravelDrive" then
             return { getState = function() return "idle" end, getChargeProgress = function() return 0 end }
