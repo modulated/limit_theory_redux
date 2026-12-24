@@ -755,17 +755,54 @@ for section, tbl in pairs(commsData) do
     end
 end
 
-check(baseBucketCount >= 63, string.format("comms.toml contains all 59 original + 4 situational base buckets (got %d)", baseBucketCount))
+check(baseBucketCount >= 78, string.format("comms.toml contains all 59 original + 4 situational + 1 suppress + 14 proctor/allied/encounter base buckets (got %d)", baseBucketCount))
 check(#thinBuckets == 0, "all base buckets contain >= 5 templates"
     .. (#thinBuckets > 0 and (" (thin: " .. table.concat(thinBuckets, ", ") .. ")") or ""))
 check(badTemplateCount == 0, "zero base templates render raw braces or 'unknown'")
 check(baseEthosTokenCount == 0, "zero base templates contain {ethos}")
 check(baseGrammarErrors == 0, "all base templates render grammatically across all rank and warStatus states")
 
+-- Verify Vesperate static lore, voiceTag, [voice.vesperate] overlay, and encounter formatters
+check(Comms.voiceTag(Factions.Vesperate) == "vesperate", "Comms.voiceTag(Factions.Vesperate) returns 'vesperate'")
+local vespCtx = Comms.context(mockGame, { faction = Factions.Vesperate, callsign = "Proctor Aldous Crane" })
+check(vespCtx.doctrine ~= "Frontier Charter" and vespCtx.motto ~= "Keep the lanes clear.",
+    "Comms.context supplies Vesperate doctrine and motto without Frontier Charter fallbacks")
+local vespShipOverlay = CommsData.bucket("voice", "vesperate", "ship")
+check(#vespShipOverlay >= 3, "comms.toml defines [voice.vesperate] ship overlay templates")
+local proctorArriveLine = Comms.formatProctorEvent(mockGame, "arrive", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", count = 30, seed = "proctor-test-arrive",
+})
+local proctorHuntLine = Comms.formatProctorEvent(mockGame, "hunting", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", seed = "proctor-test-hunting",
+})
+local proctorHandoverLine = Comms.formatProctorEvent(mockGame, "handover", {
+    callsign = "Proctor Aldous Crane", target = "Mother Lark", reward = "12,000 cr", seed = "proctor-test-handover",
+})
+local raidArriveLine = Comms.formatStrayRaidEvent(mockGame, "arrive", {
+    callsign = "Iron Fang", victim = "Barge-2", target = "Mother Lark", seed = "raid-test-arrive",
+})
+local raidSpoolLine = Comms.formatStrayRaidEvent(mockGame, "spool", {
+    callsign = "Iron Fang", count = 12, seed = "raid-test-spool",
+})
+local raidDepartLine = Comms.formatStrayRaidEvent(mockGame, "depart", {
+    callsign = "Iron Fang", seed = "raid-test-depart",
+})
+local raidLifeboatLine = Comms.formatStrayRaidEvent(mockGame, "lifeboat", {
+    callsign = "Iron Fang", target = "Mother Lark", seed = "raid-test-lifeboat",
+})
+local encounterLinesOk = true
+for _, line in ipairs({ proctorArriveLine, proctorHuntLine, proctorHandoverLine, raidArriveLine, raidSpoolLine, raidDepartLine, raidLifeboatLine }) do
+    if line == "" or line:find("{", 1, true) or line:find("}", 1, true) or line:lower():find("unknown", 1, true) then
+        encounterLinesOk = false
+        print("    bad encounter line: " .. tostring(line))
+    end
+end
+check(encounterLinesOk, "Proctor and Stray raid encounter helpers render cleanly with zero unresolved tokens")
+
 -- ---------------------------------------------------------------------------
--- Test 8: Full reachability across all 15 doctrines & 64 base buckets
+-- Test 8: Full reachability across all 15 doctrines & 78 base buckets
 -- ---------------------------------------------------------------------------
-print("Test 8: Full reachability across all 15 doctrines and 64 base buckets")
+print("Test 8: Full reachability across all 15 doctrines and 78 base buckets")
 CommsData.reload()
 local reachData = CommsData.load()
 
@@ -826,7 +863,7 @@ for section, tbl in pairs(reachData) do
         collectBaseBuckets(tbl, tostring(section), nil)
     end
 end
-check(#baseBuckets == 64, string.format("collected all 64 base buckets for reachability check (got %d)", #baseBuckets))
+check(#baseBuckets == 78, string.format("collected all 78 base buckets for reachability check (got %d)", #baseBuckets))
 
 local shadowedBuckets = 0
 local unreachableBaseTemplates = 0
@@ -885,7 +922,7 @@ for _, arch in ipairs(allArchs) do
     end
 end
 
-check(shadowedBuckets == 0, string.format("0 of 64 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
+check(shadowedBuckets == 0, string.format("0 of 78 base buckets are shadowed across all 15 doctrines (shadowed=%d)", shadowedBuckets))
 check(unreachableBaseTemplates == 0,
     string.format("all base templates are reachable across all 15 doctrines (missing=%d)", unreachableBaseTemplates))
 check(unreachableVoiceTemplates == 0,

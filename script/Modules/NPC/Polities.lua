@@ -693,7 +693,20 @@ function Polities:assignLore(seed)
     end
 end
 
---- Read-only lore record for a polity id or the merchants' guild, or nil.
+---@type PolityLore
+local VESPERATE_LORE = {
+    id = "vesperate",
+    title = "Vesperate Accord",
+    voiceTag = "vesperate",
+    motto = "No crossing without the seal.",
+    ethos = "Guards the monopoly of licensed navigators and recovers unlicensed strays across the dark.",
+    origin = "An ancient order of licensed navigators whose Proctors enforce the guild's monopoly across every inhabited system.",
+    news = { capture = {}, loss = {}, raid = {}, truce = {} },
+    modifiers = PolityDoctrines.defaultModifiers(),
+    contractWeights = {},
+}
+
+--- Read-only lore record for a polity id, the merchants' guild, or the Vesperate, or nil.
 ---@param factionId string|nil
 ---@return PolityLore|nil
 function Polities:loreOf(factionId)
@@ -702,6 +715,9 @@ function Polities:loreOf(factionId)
     if polity then return polity.lore end
     if factionId == "trader" or factionId == GUILD then
         return self.guild and self.guild.lore or nil
+    end
+    if factionId == "vesperate" then
+        return VESPERATE_LORE
     end
     return nil
 end
