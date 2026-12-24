@@ -900,7 +900,7 @@ function Meridian:onReputationChanged(faction, old, new)
     local name = Factions.name(faction)
     local standing = Reputation:describe(faction)
     if Reputation.cause == "drift" then
-        self:logMessage(string.format("%s's grudge has cooled: %s now.", name, standing), { r, g, b })
+        self:logMessage(string.format("%s grudge has cooled: %s now.", Copy.possessive(name), standing), { r, g, b })
         return
     elseif Reputation.cause == "reparations" then
         self:logMessage(string.format("%s accepts your reparations: %s now.", name, standing), { r, g, b })

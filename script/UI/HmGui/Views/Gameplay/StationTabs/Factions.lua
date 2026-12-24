@@ -339,7 +339,7 @@ local function diplomacyLine(polityId)
                     height = 26, size = StationFrame.type.caption, pad = 8, enabled = afford }) then
                 local ok, err = PlayerFaction:signTruce(polityId)
                 if ok then invalidateInfluenceCache() end
-                notify(ok and string.format("Signed a timed truce with %s.", Factions.name(polityId))
+                notify(ok and string.format("Signed a timed truce with %s.", Copy.inlineName(Factions.name(polityId)))
                     or StationFrame.failureText("Cannot sign truce", err), ok, ok and "trade_buy" or nil)
             end
         end
@@ -349,7 +349,7 @@ local function diplomacyLine(polityId)
                     height = 26, size = StationFrame.type.caption, pad = 8, kind = afford and "primary" or nil, enabled = afford }) then
                 local ok, err = PlayerFaction:signPact(polityId)
                 if ok then invalidateInfluenceCache() end
-                notify(ok and string.format("Signed a trade pact with %s.", Factions.name(polityId))
+                notify(ok and string.format("Signed a trade pact with %s.", Copy.inlineName(Factions.name(polityId)))
                     or StationFrame.failureText("Cannot sign pact", err), ok, ok and "trade_buy" or nil)
             end
         end
@@ -357,7 +357,7 @@ local function diplomacyLine(polityId)
             if button("WAR", { height = 26, size = StationFrame.type.caption, pad = 8, kind = "danger", hold = true, popupHold = true }) then
                 local ok, err = PlayerFaction:declareWar(polityId)
                 if ok then invalidateInfluenceCache() end
-                notify(ok and string.format("Declared war on %s!", Factions.name(polityId))
+                notify(ok and string.format("Declared war on %s!", Copy.inlineName(Factions.name(polityId)))
                     or StationFrame.failureText("Cannot declare war", err), ok)
             end
         end

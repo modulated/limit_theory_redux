@@ -569,7 +569,7 @@ function StationSieges.besiege(game, dock, by)
     StationSieges.siege = { dock = dock, by = by, arrivesAt = now(game) + c.warning,
         leavesAt = now(game) + c.warning + c.stay }
     game:alert("SIEGE", string.format("A fleet of %s is coming for %s: %s. Defend it, or move what you keep there.",
-        Polities:holderName(by), dock.label, Copy.plural(math.ceil(c.warning / 60), "minute")), WARN)
+        Copy.inlineName(Polities:holderName(by)), dock.label, Copy.plural(math.ceil(c.warning / 60), "minute")), WARN)
     ShipVoice.play("scanner_activity")
 end
 
@@ -591,7 +591,7 @@ local function arrive(game, siege)
             if record.battery then record.battery.attackEntity = siege.dock.entity end
         end
     end
-    game:alert("SIEGE", string.format("The fleet of %s has reached %s.", Polities:holderName(siege.by), siege.dock.label), WARN)
+    game:alert("SIEGE", string.format("The fleet of %s has reached %s.", Copy.inlineName(Polities:holderName(siege.by)), siege.dock.label), WARN)
 end
 
 --- Where a besieger keeps itself (Think); nil for a ship that is not one.

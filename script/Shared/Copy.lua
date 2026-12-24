@@ -152,11 +152,46 @@ function Copy.indefiniteArticle(phrase)
     return "a"
 end
 
+--- Format an English possessive for `name`, appending `"'"` when it ends in
+--- `s` or `S`, preserving names that already end in `'` or `'s`/`'S`, and
+--- appending `"'s"` otherwise.
+---@param name string|nil
+---@return string
+function Copy.possessive(name)
+    if not name or name == "" then
+        return ""
+    end
+    local text = tostring(name)
+    if text:match("'[sS]?$") then
+        return text
+    end
+    if text:match("[sS]$") then
+        return text .. "'"
+    end
+    return text .. "'s"
+end
+
+--- Lowercase a leading `"The "` to `"the "` for mid-sentence interpolation,
+--- leaving other names (such as `"Thessarn Counting House"`) unchanged.
+---@param name string|nil
+---@return string
+function Copy.inlineName(name)
+    if not name or name == "" then
+        return ""
+    end
+    local text = tostring(name)
+    local rest = text:match("^The(%s+.+)$")
+    if type(rest) == "string" then
+        return "the" .. rest
+    end
+    return text
+end
+
 --- Substitute `{token}` placeholders in `template` using `tokens`, normalizing
---- any standalone English article (`"a"`, `"A"`, `"an"`, `"An"`, `"the"`,
---- `"The"`) immediately preceding a placeholder so doubled articles (`"a The"`,
---- `"the The"`) and vowel mismatches (`"A Aera"`, `"a Iron Compact"`) are fixed
---- at token boundaries while leaving static prose untouched.
+--- standalone English articles (`"a"`, `"A"`, `"an"`, `"An"`, `"the"`, `"The"`)
+--- immediately preceding a placeholder, lowercasing leading `"The "` mid-sentence,
+--- and collapsing trailing `"'s"` possessives when the substituted value ends in
+--- `s`, `S`, `'`, or `'s` while leaving static prose untouched.
 ---@param template string|nil
 ---@param tokens table<string, string|number|boolean>|nil
 ---@param fallback? string
@@ -176,7 +211,9 @@ function Copy.formatTokens(template, tokens, fallback)
         local prefix = text:sub(pos, s - 1)
         local raw = map[key]
         local val = (raw ~= nil and raw ~= "") and tostring(raw) or defaultVal
+        local nextPos = e + 1
         if val ~= "" then
+            local handledArticle = false
             local before, article, space = prefix:match("^(.-)([%a]+)(%s+)$")
             if type(before) == "string" and type(article) == "string" and type(space) == "string"
                 and not (before == "" and pos > 1)
@@ -187,6 +224,7 @@ function Copy.formatTokens(template, tokens, fallback)
                         val = stripped
                     end
                     prefix = before .. article .. space
+                    handledArticle = true
                 elseif article == "a" or article == "A" or article == "an" or article == "An" then
                     local stripped = val:match("^[Tt]he%s+(.+)$")
                     if type(stripped) == "string" then
@@ -197,12 +235,29 @@ function Copy.formatTokens(template, tokens, fallback)
                         chosen = chosen:sub(1, 1):upper() .. chosen:sub(2)
                     end
                     prefix = before .. chosen .. space
+                    handledArticle = true
+                end
+            end
+            if not handledArticle then
+                local prior = table.concat(parts) .. prefix
+                local atSentenceStart = prior:match("^%s*[\"'%(%[]*$") ~= nil
+                    or prior:match("[%.%!%?%:]%s*[\"'%(%[]*$") ~= nil
+                if not atSentenceStart then
+                    val = Copy.inlineName(val)
+                end
+            end
+            if text:sub(e + 1, e + 2) == "'s" and not text:sub(e + 3, e + 3):match("[%w_]") then
+                if val:match("'[sS]?$") then
+                    nextPos = e + 3
+                elseif val:match("[sS]$") then
+                    val = val .. "'"
+                    nextPos = e + 3
                 end
             end
         end
         parts[#parts + 1] = prefix
         parts[#parts + 1] = val
-        pos = e + 1
+        pos = nextPos
     end
     return table.concat(parts)
 end
