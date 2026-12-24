@@ -233,7 +233,8 @@ PlayerCargo:reset()
 local station = env.makeEntity("BenchMarketStation")
 station:add(StockComponent())
 station:add(ProductionComponent())
-local book = assert(station:add(OrderBookComponent())) --[[@as OrderBookComponent]]
+---@type OrderBookComponent
+local book = assert(station:add(OrderBookComponent()))
 
 MarketSystem:setPlayerAccess({
     ---@param key string

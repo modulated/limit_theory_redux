@@ -127,7 +127,9 @@ for _, spec in ipairs({ { "items.toml", "item" }, { "modules.toml", "module" } }
     local still = {}
     for _, name in pairs(after) do still[name] = true end
     if file == "items.toml" and afterText then
-        for grp in (afterText:gmatch('\n%s*group%s*=%s*"(.-)"') --[[@as fun(): string?]]) do
+        ---@type fun(): string?
+        local grpIter = afterText:gmatch('\n%s*group%s*=%s*"(.-)"')
+        for grp in grpIter do
             still[grp] = true
         end
     end

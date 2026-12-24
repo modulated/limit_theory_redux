@@ -16,6 +16,11 @@ local MarketEventsScenario = {
     multiSeedColumn = "events",
 }
 
+---@class (exact) MarketEventsMockGame : Meridian
+---@field __index? MarketEventsMockGame
+local MarketEventsMockGameMT = {}
+MarketEventsMockGameMT.__index = MarketEventsMockGameMT
+
 ---@class (exact) MarketEventsActor : EconomySimActor
 ---@field name string
 ---@field game Meridian
@@ -34,7 +39,7 @@ local function buildEventGame(ctx)
     ---@type { systems: table<integer, { id: integer, name: string, hostility: integer, links: integer[] }>, links: { id: integer, a: integer, b: integer }[] }
     local galaxy = { systems = {}, links = {} }
     for _, sys in ipairs(ctx.systems) do
-        local idx = sys.index --[[@as integer]]
+        local idx = sys.index
         galaxy.systems[idx] = {
             id = idx,
             name = "System " .. idx,
@@ -43,10 +48,10 @@ local function buildEventGame(ctx)
         }
     end
     for _, sys in ipairs(ctx.systems) do
-        local idx = sys.index --[[@as integer]]
+        local idx = sys.index
         local sysA = galaxy.systems[idx]
         for _, there in ipairs(sys.links or {}) do
-            local otherIdx = there.index --[[@as integer]]
+            local otherIdx = there.index
             if idx < otherIdx then
                 local linkId = #galaxy.links + 1
                 galaxy.links[linkId] = {
@@ -60,13 +65,12 @@ local function buildEventGame(ctx)
             end
         end
     end
-    local raw = {
+    return setmetatable({
         currentSystemId = 1,
         galaxy = galaxy,
         stations = ctx.homeStations,
         currentHostility = function() return nil, ctx.args.level or 1 end,
-    }
-    return raw --[[@as Meridian]]
+    }, MarketEventsMockGameMT)
 end
 
 ---@param ctx EconomySimContext
@@ -141,4 +145,9 @@ function MarketEventsScenario.selftest(ctx, check)
     MarketEvents:reset()
 end
 
-return MarketEventsScenario
+---@class (exact) MarketEventsPlugin : EconomySimPlugin
+---@field __index? MarketEventsPlugin
+local MarketEventsPluginMT = {}
+MarketEventsPluginMT.__index = MarketEventsPluginMT
+
+return setmetatable(MarketEventsScenario, MarketEventsPluginMT)

@@ -115,4 +115,9 @@ function GasMiner.selftest(ctx, check)
         string.format("gas-miner: scrapped (%d) <= harvested (%d)", actor.scrapped, actor.harvested))
 end
 
-return GasMiner
+---@class (exact) GasMinerPlugin : EconomySimPlugin
+---@field __index? GasMinerPlugin
+local GasMinerPluginMT = {}
+GasMinerPluginMT.__index = GasMinerPluginMT
+
+return setmetatable(GasMiner, GasMinerPluginMT)

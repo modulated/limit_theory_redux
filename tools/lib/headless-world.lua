@@ -17,7 +17,8 @@ local HeadlessWorld = {}
 ---@field quietWarn? boolean
 ---@field stubPhysics? boolean
 
----@class (exact) HeadlessRigidBody
+---@class (exact) HeadlessRigidBody : RigidBody
+---@field __index? HeadlessRigidBody
 ---@field _pos Position
 ---@field _rot Quat
 ---@field _vel Vec3f
@@ -79,28 +80,40 @@ function HeadlessWorld.ensureRigidBodyCdef()
     pcall(ffi.cdef, "typedef struct RigidBody { int id; } RigidBody;")
 end
 
+---@class (exact) HeadlessFallbackQuat : Quat
+---@field __index? HeadlessFallbackQuat
+local FallbackQuatMT = {}
+FallbackQuatMT.__index = FallbackQuatMT
+
+function FallbackQuatMT.getAxisX() return Vec3f(1, 0, 0) end
+function FallbackQuatMT.getAxisY() return Vec3f(0, 1, 0) end
+function FallbackQuatMT.getAxisZ() return Vec3f(0, 0, 1) end
+function FallbackQuatMT.getRight() return Vec3f(1, 0, 0) end
+function FallbackQuatMT.getUp() return Vec3f(0, 1, 0) end
+function FallbackQuatMT.getForward() return Vec3f(0, 0, 1) end
+---@param _ Quat
+---@param v Vec3f
+---@return Vec3f
+function FallbackQuatMT.mulV(_, v) return Vec3f(v.x, v.y, v.z) end
+
+---@class (exact) HeadlessRigidBody : RigidBody
+local HeadlessRigidBodyMT = {}
+HeadlessRigidBodyMT.__index = HeadlessRigidBodyMT
+
+---@class (exact) HeadlessPhysicsComponents
+---@field __index? HeadlessPhysicsComponents
+local HeadlessPhysicsComponentsMT = {}
+HeadlessPhysicsComponentsMT.__index = HeadlessPhysicsComponentsMT
+
 --- Create a lightweight headless RigidBody stand-in.
 ---@param pos? { x: number, y: number, z: number }
 ---@param radius? number
 ---@return HeadlessRigidBody
 function HeadlessWorld.makeRigidBody(pos, radius)
     local p0 = pos and Position(pos.x, pos.y, pos.z) or Position(0, 0, 0)
-    local fallbackQuat = {
-        x = 0, y = 0, z = 0, w = 1,
-        getAxisX = function() return Vec3f(1, 0, 0) end,
-        getAxisY = function() return Vec3f(0, 1, 0) end,
-        getAxisZ = function() return Vec3f(0, 0, 1) end,
-        getRight = function() return Vec3f(1, 0, 0) end,
-        getUp = function() return Vec3f(0, 1, 0) end,
-        getForward = function() return Vec3f(0, 0, 1) end,
-        ---@param _ Quat
-        ---@param v Vec3f
-        ---@return Vec3f
-        mulV = function(_, v) return Vec3f(v.x, v.y, v.z) end,
-    }
-    local q0 = rawget(_G, "Quat") and Quat.Identity() or (fallbackQuat --[[@as Quat]])
-    ---@type HeadlessRigidBody
-    local rb = {
+    local fallbackQuat = setmetatable({ x = 0, y = 0, z = 0, w = 1 }, FallbackQuatMT)
+    local q0 = rawget(_G, "Quat") and Quat.Identity() or fallbackQuat
+    local rb = setmetatable({
         _pos = p0,
         _rot = q0,
         _vel = Vec3f(0, 0, 0),
@@ -162,7 +175,7 @@ function HeadlessWorld.makeRigidBody(pos, radius)
         applyForce = function() end,
         applyTorque = function() end,
         setSleepThreshold = function() end,
-    }
+    }, HeadlessRigidBodyMT)
     return rb
 end
 
@@ -567,7 +580,13 @@ function HeadlessWorld.setup(opts)
         end)
     end
 
-    local PhysicsComponents = require("Modules.Physics.Components") --[[@as HeadlessPhysicsComponents]]
+    local rawPhysics = require("Modules.Physics.Components")
+    local PhysicsComponents = setmetatable({
+        Density = rawPhysics.Density,
+        Mass = rawPhysics.Mass,
+        RigidBody = rawPhysics.RigidBody,
+        Transform = rawPhysics.Transform,
+    }, HeadlessPhysicsComponentsMT)
     ---@type fun(name: string, seed: integer, ...: Component): Entity
     local PhysicalEntity = require("Modules.PhysicalEntity")
 

@@ -64,19 +64,19 @@ local Component = require("Core.ECS.Component")
 local CompA = Subclass("BenchCompA", Component, function(self, v)
     self:setComponentName("BenchCompA")
     self.v = v or 1
-end) --[[@as BenchComp]]
+end)
 
 ---@type BenchComp
 local CompB = Subclass("BenchCompB", Component, function(self, v)
     self:setComponentName("BenchCompB")
     self.v = v or 2
-end) --[[@as BenchComp]]
+end)
 
 ---@type BenchComp
 local CompC = Subclass("BenchCompC", Component, function(self, v)
     self:setComponentName("BenchCompC")
     self.v = v or 3
-end) --[[@as BenchComp]]
+end)
 
 local ENTITY_COUNT = 10000
 local WARMUP_RUNS  = 20
@@ -138,7 +138,8 @@ print(string.format("Benchmarking Registry:iterEntities on %d entities (%d runs 
 benchCase("1-comp (CompA)", function()
     local acc, n = 0, 0
     for _, a in Registry:iterEntities(CompA) do
-        local ca = a --[[@as BenchComp]]
+        ---@type BenchComp
+        local ca = a
         acc = acc + ca.v
         n = n + 1
     end
@@ -148,7 +149,10 @@ end)
 benchCase("2-comp (CompA, CompB)", function()
     local acc, n = 0, 0
     for _, a, b in Registry:iterEntities(CompA, CompB) do
-        local ca, cb = a --[[@as BenchComp]], b --[[@as BenchComp]]
+        ---@type BenchComp
+        local ca = a
+        ---@type BenchComp
+        local cb = b
         acc = acc + ca.v + cb.v
         n = n + 1
     end
@@ -158,7 +162,10 @@ end)
 benchCase("2-comp reversed (CompA, CompC)", function()
     local acc, n = 0, 0
     for _, a, c in Registry:iterEntities(CompA, CompC) do
-        local ca, cc = a --[[@as BenchComp]], c --[[@as BenchComp]]
+        ---@type BenchComp
+        local ca = a
+        ---@type BenchComp
+        local cc = c
         acc = acc + ca.v + cc.v
         n = n + 1
     end
@@ -168,7 +175,12 @@ end)
 benchCase("3-comp (CompA, CompB, CompC)", function()
     local acc, n = 0, 0
     for _, a, b, c in Registry:iterEntities(CompA, CompB, CompC) do
-        local ca, cb, cc = a --[[@as BenchComp]], b --[[@as BenchComp]], c --[[@as BenchComp]]
+        ---@type BenchComp
+        local ca = a
+        ---@type BenchComp
+        local cb = b
+        ---@type BenchComp
+        local cc = c
         acc = acc + ca.v + cb.v + cc.v
         n = n + 1
     end

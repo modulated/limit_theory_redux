@@ -142,4 +142,9 @@ function LunarMining.selftest(ctx, check)
         string.format("lunar-mining: scrapped (%d) <= harvested (%d)", actor.scrapped, actor.harvested))
 end
 
-return LunarMining
+---@class (exact) LunarMiningPlugin : EconomySimPlugin
+---@field __index? LunarMiningPlugin
+local LunarMiningPluginMT = {}
+LunarMiningPluginMT.__index = LunarMiningPluginMT
+
+return setmetatable(LunarMining, LunarMiningPluginMT)

@@ -195,6 +195,11 @@ local GalaxyGenerator = require("Modules.Navigation.Managers.GalaxyGenerator")
 local GalaxyMap = require("Modules.Navigation.Systems.GalaxyMap")
 local MapLabels = require("UI.MapLabels")
 
+---@class (exact) BenchMapPosition : Position
+---@field __index? BenchMapPosition
+local BenchMapPositionMT = {}
+BenchMapPositionMT.__index = BenchMapPositionMT
+
 --- Build a deterministic 26-system Large galaxy with realistic gate connectivity.
 ---@param count integer
 ---@return Galaxy
@@ -208,8 +213,7 @@ local function buildGalaxy(count)
     for i = 1, count do
         local angle = (i - 1) * 2.399963229728653 -- golden angle
         local radius = 120 * math.sqrt(i)
-        local rawPos = { x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }
-        local pos = rawPos --[[@as Position]]
+        local pos = setmetatable({ x = math.cos(angle) * radius, y = 0, z = math.sin(angle) * radius }, BenchMapPositionMT)
         systems[i] = {
             id = i,
             name = string.format("System %02d", i),

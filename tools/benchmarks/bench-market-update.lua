@@ -104,8 +104,9 @@ local function buildPopulatedStations(stationCount, itemCount, depth, withPlayer
         end
         if withPlayerOrders and count >= 2 then
             MarketSystem.now = 0
-            local res = MarketSystem:placeOrder(station, key, "buy", allItems[1].id, 5, 1) --[[@as { resting?: boolean }|nil]]
-            if res and res.resting then totalOrders = (totalOrders --[[@as integer]]) + 1 end
+            ---@type { resting?: boolean }|nil
+            local res = MarketSystem:placeOrder(station, key, "buy", allItems[1].id, 5, 1)
+            if res and res.resting then totalOrders = totalOrders + 1 end
         end
         station.marketRefreshedAt = 0
     end

@@ -203,4 +203,9 @@ function HullUpgrades.selftest(ctx, check)
         string.format("hull-upgrades: scrapped (%d) <= harvested (%d)", actor.scrapped, actor.harvested))
 end
 
-return HullUpgrades
+---@class (exact) HullUpgradesPlugin : EconomySimPlugin
+---@field __index? HullUpgradesPlugin
+local HullUpgradesPluginMT = {}
+HullUpgradesPluginMT.__index = HullUpgradesPluginMT
+
+return setmetatable(HullUpgrades, HullUpgradesPluginMT)
