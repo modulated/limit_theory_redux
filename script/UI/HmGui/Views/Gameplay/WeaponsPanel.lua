@@ -76,10 +76,10 @@ end
 --- Left-click toggles the dial's weapon group on/off; right-click cycles its
 --- group assignment (1 -> 2 -> 3).
 ---@param info WeaponMountStatus a Meridian:weaponMounts entry
----@param size number|nil outer slot width (defaults to WeaponsPanel.SIZE)
+---@param size number|nil outer slot width (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE))
 ---@return boolean over
 function WeaponsPanel.drawSlot(info, size)
-    local d = size or WeaponsPanel.SIZE
+    local d = size or E.fitWidth(WeaponsPanel.SIZE)
     local arcD = d - HudDial.ARC_INSET
     local st = STATE[info.state] or STATE["no target"]
     local glow = info.glow or 0

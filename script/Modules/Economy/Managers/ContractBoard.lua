@@ -1555,7 +1555,8 @@ function ContractBoard:canDeliver(game, dock, contract)
         local prog = contract.progress or 0
         local goal = contract.goal or 1
         if prog < goal then
-            return false, string.format("%d of %d salvage cycles completed at %s", prog, goal, contract.siteName or "site")
+            return false, string.format("%d of %s completed at %s",
+                prog, Copy.plural(goal, "salvage cycle"), contract.siteName or "site")
         end
         return true
     end
@@ -1563,7 +1564,7 @@ function ContractBoard:canDeliver(game, dock, contract)
         local prog = contract.progress or 0
         local goal = contract.goal or #(contract.surveySystems or {})
         if prog < goal then
-            return false, string.format("%d of %d systems surveyed", prog, goal)
+            return false, string.format("%d of %s surveyed", prog, Copy.plural(goal, "system"))
         end
         return true
     end
@@ -1571,7 +1572,7 @@ function ContractBoard:canDeliver(game, dock, contract)
         local prog = contract.progress or 0
         local goal = contract.goal or 1
         if prog < goal then
-            return false, string.format("%d of %d hostiles eliminated", prog, goal)
+            return false, string.format("%d of %s eliminated", prog, Copy.plural(goal, "hostile"))
         end
         return true
     end
@@ -1763,7 +1764,8 @@ function ContractBoard:onPirateKilled(game, record)
                         k.wavesSpawned or 1, totalWaves), { 1.0, 0.72, 0.35 })
                 end
             elseif game and game.logMessage then
-                game:logMessage(string.format("Suppression progress: %d/%d hostiles cleared.", k.progress, goal),
+                game:logMessage(string.format("Suppression progress: %d/%s cleared.",
+                    k.progress, Copy.plural(goal, "hostile")),
                     { 1.0, 0.72, 0.35 })
             end
         end

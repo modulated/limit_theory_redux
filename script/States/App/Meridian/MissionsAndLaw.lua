@@ -941,6 +941,17 @@ function Meridian:hailTarget(demandCargo)
     local bucketKey = "generic"
     if contract then
         bucketKey = contract.nemesis and "bounty_nemesis" or "bounty"
+    elseif record.faction == Factions.Vesperate then
+        local Proctors = require("Modules.NPC.Proctors")
+        if Proctors.phase == "asking" then
+            bucketKey = "proctor_asking"
+        elseif Proctors.phase == "hunting" then
+            bucketKey = "proctor_hunting"
+        else
+            bucketKey = "proctor_leaving"
+        end
+    elseif record.faction == Factions.Player then
+        bucketKey = record.role == "drone" and "player_drone" or "player_fleet"
     elseif Factions.isLawful(record.faction) then
         if Wanted:stars() >= 1 then
             bucketKey = "security_wanted"
@@ -961,6 +972,10 @@ function Meridian:hailTarget(demandCargo)
         end
     elseif record.role == "mercenary" then
         bucketKey = "mercenary"
+    elseif record.role == "miner" then
+        bucketKey = "miner"
+    elseif record.role == "worker" then
+        bucketKey = "worker"
     elseif cfg.roles[record.role] then
         if Reputation:isHostile(record.faction) then
             bucketKey = "trader_hostile"
@@ -984,6 +999,7 @@ function Meridian:hailTarget(demandCargo)
         or bucketKey == "trader_friendly"
         or bucketKey == "pirate_neutral"
         or bucketKey == "pirate_friendly"
+        or bucketKey == "proctor_leaving"
     local tpl = Comms.pick(
         CommsData.voicedBucket(Comms.voiceTag(record.faction), "hail", bucketKey, nil, useShipVoice and "ship" or nil),
         seed,

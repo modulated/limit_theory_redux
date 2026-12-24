@@ -789,7 +789,7 @@ function StationTabs.industry(station, W, H)
             Gui:setChildrenAlignment(AlignHorizontal.Stretch, AlignVertical.Center)
             TextEntry.number("industryRuns", runs, {
                 width = px(64),
-                size = px(15),
+                size = math.max(StationFrame.MIN_EFFECTIVE_PX or 11, px(15)),
                 color = C.TEXT,
                 selection = C.SELECT,
                 align = { AlignHorizontal.Center, AlignVertical.Center },

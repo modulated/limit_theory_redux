@@ -633,22 +633,26 @@ for _, vp in ipairs(VIEWPORTS) do
             HudLanes.beginFrame()
 
             -- 1) ActionBarPanel
-            local estBarW = ActionBarPanel.estimateWidth(6, 3)
-            check(estBarW == 500, "6-slot 3-gun ActionBarPanel width must be 500 design px")
+            local slotSize = E.fitWidth(48, s)
+            local expectedBarW = 6 * slotSize + 5 * 6 + 6 + 14 + 6 + 3 * slotSize + 2 * 6
+            local estBarW = ActionBarPanel.estimateWidth(6, 3, s)
+            check(estBarW == expectedBarW, string.format(
+                "6-slot 3-gun ActionBarPanel width must be %d design px at %s (got %d)",
+                expectedBarW, vp.name, estBarW))
             if firstFrame then
                 nextContainerPos = { x = 0, y = 0 }
                 nextContainerSize = { x = 0, y = 0 }
             else
                 local barPx = HudLanes.toWindowPx(estBarW, s)
-                nextContainerPos = { x = (vp.w - barPx) * 0.5, y = vp.h - HudLanes.toWindowPx(22 + 48, s) }
-                nextContainerSize = { x = barPx, y = HudLanes.toWindowPx(48, s) }
+                nextContainerPos = { x = (vp.w - barPx) * 0.5, y = vp.h - HudLanes.toWindowPx(22 + slotSize, s) }
+                nextContainerSize = { x = barPx, y = HudLanes.toWindowPx(slotSize, s) }
             end
             ActionBarPanel.render()
             local actionLeft, actionRight = HudLanes.bottomCenterBounds()
             check(actionLeft ~= nil and actionRight ~= nil, "ActionBarPanel must publish bottomCenterBounds")
             ---@cast actionLeft -nil
             ---@cast actionRight -nil
-            checkNear(actionRight - actionLeft, HudLanes.toWindowPx(500, s), 1.0, "ActionBarPanel span")
+            checkNear(actionRight - actionLeft, HudLanes.toWindowPx(expectedBarW, s), 1.0, "ActionBarPanel span")
 
             -- 2) MenuBarPanel
             local maxW = HudLanes.bottomLeftMaxWidth(MenuBarPanel.LEFT, MenuBarPanel.ACTION_BAR_GAP, s, vp.w)

@@ -29,7 +29,6 @@ local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
 local HotbarMark = require("UI.HmGui.Components.HotbarMark")
 local HudDial = require("UI.HmGui.Components.Hud.HudDial")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
-local W = WeaponsPanel.SIZE -- a slot width, HUD pixels at 1080p
 local GAP = 6
 local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
@@ -41,17 +40,19 @@ local scratchSlots = {}
 --- Compute the bar's design-pixel width for `nSlots` action slots and `nGuns` weapon dials.
 ---@param nSlots integer
 ---@param nGuns integer
+---@param scale? number optional HUD scale (defaults to active EdgeStyle scale)
 ---@return number
-function ActionBarPanel.estimateWidth(nSlots, nGuns)
+function ActionBarPanel.estimateWidth(nSlots, nGuns, scale)
+    local slotSize = E.fitWidth(WeaponsPanel.SIZE, scale)
     local w = 0
     if nSlots > 0 then
-        w = w + nSlots * W + (nSlots - 1) * GAP
+        w = w + nSlots * slotSize + (nSlots - 1) * GAP
     end
     if nGuns > 0 then
         if nSlots > 0 then
             w = w + GAP + GUNS_GAP + GAP
         end
-        w = w + nGuns * WeaponsPanel.SIZE + (nGuns - 1) * 6
+        w = w + nGuns * slotSize + (nGuns - 1) * 6
     end
     return w
 end
@@ -91,9 +92,11 @@ end
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
----@param scale number active HUD scale
+---@param slotSize number|nil outer slot width (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE, scale))
+---@param scale number|nil active HUD scale
 ---@return boolean
-local function drawSlot(index, info, highlight, scale)
+local function drawSlot(index, info, highlight, slotSize, scale)
+    local d = slotSize or E.fitWidth(WeaponsPanel.SIZE, scale)
     local color = C.dim
     local progressSweep = 0
     local progressThickness = 2.0
@@ -130,7 +133,7 @@ local function drawSlot(index, info, highlight, scale)
     end
 
     return HudDial.draw({
-        size = W,
+        size = d,
         scale = scale,
         showHoverRing = (press ~= nil or info ~= nil),
         forceHoverRing = highlight,
@@ -179,7 +182,8 @@ function ActionBarPanel.render()
     if press and press.dragging then n = math.min(most, n + 1) end
 
     local s = E.hudScale()
-    local slotH = HudDial.slotHeight(W, s)
+    local slotSize = E.fitWidth(WeaponsPanel.SIZE, s)
+    local slotH = HudDial.slotHeight(slotSize, s)
     local mouse = Input:mouse()
     local hovered = nil
     local gunHovered = false
@@ -217,14 +221,14 @@ function ActionBarPanel.render()
     for i = 1, n do
         -- The slot a drag would land on is lit (last frame's hover)
         local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
-        if drawSlot(i, slots[i], target, s) then hovered = i end
+        if drawSlot(i, slots[i], target, slotSize, s) then hovered = i end
     end
     local guns = WeaponsPanel.mounts()
     if guns and n > 0 then
         Gui:beginStackContainer()
         Gui:setFixedSize(GUNS_GAP, slotH)
         Gui:beginStackContainer()
-        Gui:setFixedSize(1, HudDial.SIZE - 12)
+        Gui:setFixedSize(1, slotSize - 12)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:setBackgroundColor(C.footLine)
         Gui:endContainer()
@@ -235,13 +239,13 @@ function ActionBarPanel.render()
         Gui:setSpacing(6)
         Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
         for _, info in ipairs(guns) do
-            if WeaponsPanel.drawSlot(info, WeaponsPanel.SIZE) then gunHovered = true end
+            if WeaponsPanel.drawSlot(info, slotSize) then gunHovered = true end
         end
         Gui:endContainer()
     end
     local barPos, barSize = Gui:containerPos(), Gui:containerSize()
     local gunCount = guns and #guns or 0
-    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, gunCount), s)
+    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, gunCount, s), s)
     ---@type number
     local leftX
     ---@type number
