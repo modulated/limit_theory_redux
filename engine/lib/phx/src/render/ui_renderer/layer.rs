@@ -297,7 +297,7 @@ impl UIRendererLayer {
             image.image.view(),
             sampler.id(),
             [image.pos.x, image.pos.y, image.size.x, image.size.y],
-            [0.0, 0.0, 1.0, 1.0],
+            image.uv,
             &image.color,
         );
     }

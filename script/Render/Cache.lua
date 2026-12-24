@@ -9,7 +9,7 @@
 ---@field GetShader fun(key: string): Shader|nil
 ---@field GetShaderKeys fun(): string[]
 ---@field GetShaderInfo fun(key: string): { vsPath: string, fsPath: string }|nil
----@field Texture fun(name: string, filtered?: boolean, srgb?: boolean): Tex2D
+---@field Texture fun(name: string, filtered?: boolean, srgb?: boolean, rg8?: boolean): Tex2D
 ---@field ReleaseTexture fun(name: string): boolean
 local Cache    = {}
 
@@ -31,6 +31,7 @@ local shaderInfo = {}
 --- Forget everything cached. Shaders and textures have no `free`: the garbage
 --- collector frees each once nothing else uses it.
 function Cache.Clear()
+    fonts = {}
     shaders = {}
     shaderInfo = {}
     textures = {}
@@ -207,12 +208,19 @@ end
 ---@param name string
 ---@param filtered? boolean
 ---@param srgb? boolean
+---@param rg8? boolean
 ---@return Tex2D
-function Cache.Texture(name, filtered, srgb)
-    local key = srgb and (name .. ":srgb") or name
+function Cache.Texture(name, filtered, srgb, rg8)
+    local key = rg8 and (name .. ":rg8") or (srgb and (name .. ":srgb") or name)
     local self = textures[key]
     if self then return self end
-    self = srgb and Tex2D.LoadSrgb(name) or Tex2D.Load(name)
+    if rg8 then
+        self = Tex2D.LoadRg8(name)
+    elseif srgb then
+        self = Tex2D.LoadSrgb(name)
+    else
+        self = Tex2D.Load(name)
+    end
     textures[key] = self
     if filtered then
         -- Mip chain only: the filter and wrap mode belong to the sampler the user binds.

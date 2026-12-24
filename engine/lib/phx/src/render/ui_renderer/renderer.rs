@@ -227,7 +227,15 @@ impl UIRenderer {
 
     /// An image, its texels multiplied by `color`; `smooth` samples it
     /// bilinearly between mip levels instead of taking the nearest texel.
-    pub fn image(&mut self, image: Tex2D, pos: Vec2, size: Vec2, color: Color, smooth: bool) {
+    pub fn image(
+        &mut self,
+        image: Tex2D,
+        pos: Vec2,
+        size: Vec2,
+        uv: [f32; 4],
+        color: Color,
+        smooth: bool,
+    ) {
         let id = self.images.len().into();
         let color = self.faded(color);
         self.images.push(UIRendererImage {
@@ -236,6 +244,7 @@ impl UIRenderer {
             image,
             color,
             smooth,
+            uv,
         });
         self.current_layer_bounds_mut().include_rect(pos, size);
         self.push(UIRendererItem::Image(id));

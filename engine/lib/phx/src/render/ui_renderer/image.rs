@@ -11,4 +11,6 @@ pub struct UIRendererImage {
     pub color: Color,
     /// Sample bilinearly between mip levels instead of taking the nearest texel.
     pub smooth: bool,
+    /// Normalized `[u0, v0, u1, v1]` subrect within `image`.
+    pub uv: [f32; 4],
 }

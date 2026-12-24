@@ -77,7 +77,7 @@ MaterialType {
 
 local metalTextures = {
     texDiffuse = { tex = Cache.Texture('metal/01_d', false, true) },
-    texNormal  = { tex = Cache.Texture('metal/01_n') },
+    texNormal  = { tex = Cache.Texture('metal/01_n', false, false, true) },
     texSpec    = { tex = Cache.Texture('metal/01_s') },
 }
 

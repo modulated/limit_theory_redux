@@ -27,6 +27,7 @@ local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
 local Sfx = require("Shared.Audio.Sfx")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
 local LineIcon = require("UI.HmGui.Components.LineIcon")
+local ItemIconAtlas = require("UI.HmGui.Views.Gameplay.ItemIconAtlas")
 local Motion = require("UI.HmGui.Components.Motion")
 local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 local ScrollBar = require("UI.HmGui.Components.ScrollBar")
@@ -933,21 +934,26 @@ local ITEM_ICON_ALIASES = {
     [267] = 153, -- Orbital Foundry Core -> Ore Stripper Co-Processor
 }
 
-local itemTextures = {} ---@type table<integer, Tex2D|false>
+---@type boolean|nil
+local atlasExists
 
---- The rendered picture of an item, or nil when it has none.
+--- The packed atlas texture and UV subrect `[u0, v0, u1, v1]` for an item,
+--- or `nil, nil` when the item has no rendered icon in the atlas.
 ---@param item ItemDefinition|nil
----@return Tex2D|nil
+---@return Tex2D|nil tex
+---@return number[]|nil uv
 function StationFrame.itemTexture(item)
-    if not item then return nil end
-    local tex = itemTextures[item.id]
-    if tex == nil then
-        local iconId = ITEM_ICON_ALIASES[item.id] or item.id
-        local name = "item/" .. iconId
-        tex = Resource.Exists(ResourceType.Tex2D, name) and Cache.Texture(name, true) or false
-        itemTextures[item.id] = tex
+    if not item then return nil, nil end
+    local iconId = ITEM_ICON_ALIASES[item.id] or item.id
+    local uv = ItemIconAtlas.uvs[iconId]
+    if not uv then return nil, nil end
+    if atlasExists == nil then
+        atlasExists = Cache.Texture ~= nil
+            and Resource ~= nil
+            and Resource.Exists(ResourceType.Tex2D, "item/atlas")
     end
-    return tex or nil
+    if not atlasExists then return nil, nil end
+    return Cache.Texture("item/atlas", false), uv
 end
 
 --- An item's picture `size` design pixels square, or its kind's line icon
@@ -955,9 +961,13 @@ end
 ---@param item ItemDefinition|nil
 ---@param size number design pixels
 function StationFrame.itemIcon(item, size)
-    local tex = StationFrame.itemTexture(item)
+    local tex, uv = StationFrame.itemTexture(item)
     if tex then
         Gui:image(tex)
+        if uv then
+            Gui:setImageUv(uv[1], uv[2], uv[3], uv[4])
+            Gui:setImageSmooth(true)
+        end
         Gui:setFixedSize(px(size), px(size))
     else
         LineIcon.draw(StationFrame.iconKind(item), px(size - 4), C.SUB)

@@ -177,7 +177,15 @@ impl HmGui {
     }
 
     pub fn set_scale_factor(&mut self, scale_factor: f64) {
+        let prev_density_key = ((self.scale_factor as f32).max(1.0) * 1000.0).round() as u32;
+        let next_density_key = ((scale_factor as f32).max(1.0) * 1000.0).round() as u32;
         self.scale_factor = scale_factor;
+        if next_density_key != prev_density_key {
+            self.scaled_fonts.retain(|_, by_key| {
+                by_key.retain(|&(_, density_key), _| density_key == next_density_key);
+                !by_key.is_empty()
+            });
+        }
     }
 
     /// `font` at `scale` times its logical size and this GUI's physical display
@@ -811,6 +819,13 @@ impl HmGui {
     /// has mip levels (`Tex2D:genMipmap` on a texture created with them).
     pub fn set_image_smooth(&self, smooth: bool) {
         self.with_last_image("setImageSmooth", |image| image.smooth = smooth);
+    }
+
+    /// Set the normalized `[u0, v0, u1, v1]` UV subrect sampled from the last
+    /// image (for drawing a tile from a texture atlas). Defaults to
+    /// `[0, 0, 1, 1]`.
+    pub fn set_image_uv(&self, u0: f32, v0: f32, u1: f32, v1: f32) {
+        self.with_last_image("setImageUv", |image| image.uv = [u0, v0, u1, v1]);
     }
 
     pub fn rect(&mut self) {

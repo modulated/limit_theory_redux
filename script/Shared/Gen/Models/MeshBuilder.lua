@@ -1340,7 +1340,7 @@ local function applyMetalTextureSet(mat, texSet)
     end
     if not texCache or not texCache.Texture then return false end
     local okD, td = pcall(texCache.Texture, set.d, false, true)
-    local okN, tn = pcall(texCache.Texture, set.n)
+    local okN, tn = pcall(texCache.Texture, set.n, false, false, true)
     local okS, ts = pcall(texCache.Texture, set.s)
     if okD and okN and okS and td and tn and ts then
         mat:setTexture("texDiffuse", td)
