@@ -1,3 +1,4 @@
+local Copy = require("Shared.Copy")
 local Gatefire = require("Modules.Navigation.Managers.Gatefire")
 
 --- What is done to gates in a war (Config.game.gatefire.raids). Every so
@@ -121,7 +122,7 @@ function GateRaids.strike(game, r)
         local seconds = between(r, c.darkFor)
         Gatefire.putOut(t.at, t.to, (game.simTime or 0) + seconds)
         tell(game, t.at, string.format("%s saboteurs have put out the gate between %s and %s. Nobody passes until it is lit "
-            .. "again: about %d minutes.", who, here, there, math.ceil(seconds / 60)), BAD)
+            .. "again: about %s.", who, here, there, Copy.minutes(seconds)), BAD)
         return { at = t.at, to = t.to, by = t.by, kind = "dark" }
     end
     Gatefire.set(t.at, t.to, math.min(Gatefire.fuel(t.at, t.to), Config.game.gatefire.tank * c.drainTo))

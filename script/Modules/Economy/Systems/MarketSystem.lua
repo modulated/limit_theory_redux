@@ -1,4 +1,5 @@
 local Items = require("Shared.Registries.Items")
+local Copy = require("Shared.Copy")
 local Economy = require("Modules.Economy.Components")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
@@ -127,17 +128,20 @@ function MarketSystem.escrowHolds(order)
     local state = order.state
     if state ~= S.Open and state ~= S.Parked then
         if (order.escrowUnits or 0) ~= 0 or (order.escrowCredits or 0) ~= 0 then
-            return false, string.format("a %s order still holds %d units, %d credits",
-                tostring(state), order.escrowUnits or 0, order.escrowCredits or 0)
+            return false, string.format("%s order still holds %s, %s",
+                Copy.withIndefiniteArticle(tostring(state)),
+                Copy.plural(order.escrowUnits or 0, "unit"),
+                Copy.plural(order.escrowCredits or 0, "credit"))
         end
         return true
     end
     if order.side == "sell" and (order.escrowUnits or 0) ~= order.units then
-        return false, string.format("a sell order of %d units holds %d", order.units, order.escrowUnits or 0)
+        return false, string.format("a sell order of %s holds %d",
+            Copy.plural(order.units, "unit"), order.escrowUnits or 0)
     end
     if order.side == "buy" and (order.escrowCredits or 0) ~= order.price * order.units then
-        return false, string.format("a buy order of %d at %d holds %d credits",
-            order.units, order.price, order.escrowCredits or 0)
+        return false, string.format("a buy order of %d at %d holds %s",
+            order.units, order.price, Copy.plural(order.escrowCredits or 0, "credit"))
     end
     return true
 end

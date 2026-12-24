@@ -51,6 +51,24 @@ function Copy.plural(n, singular, plural)
     return string.format("%d %s", count, count == 1 and singular or (plural or (singular .. "s")))
 end
 
+--- Format a duration in seconds as a rounded-up minute count with
+--- singular/plural agreement ("0 minutes", "1 minute", "3 minutes").
+---@param seconds number
+---@return string
+function Copy.minutes(seconds)
+    local secs = math.max(0, tonumber(seconds) or 0)
+    return Copy.plural(math.ceil(secs / 60), "minute")
+end
+
+--- Format a duration in seconds as a rounded whole-second count with
+--- singular/plural agreement ("0 seconds", "1 second", "45 seconds").
+---@param seconds number
+---@return string
+function Copy.durationSeconds(seconds)
+    local secs = math.max(0, tonumber(seconds) or 0)
+    return Copy.plural(math.floor(secs + 0.5), "second")
+end
+
 --- Human-readable label for an NPC role key (from res/data/npcs.toml, with a
 --- camelCase fallback if a role key is missing from config).
 ---@param role string
@@ -150,6 +168,16 @@ function Copy.indefiniteArticle(phrase)
         return "an"
     end
     return "a"
+end
+
+--- Prefix `phrase` with its English indefinite article (`"a "` or `"an "`),
+--- e.g. `"Asteroid Hideout"` -> `"an Asteroid Hideout"`, `"ship"` -> `"a ship"`.
+---@param phrase string|nil
+---@return string
+function Copy.withIndefiniteArticle(phrase)
+    local text = tostring(phrase or ""):match("^%s*(.-)%s*$")
+    if type(text) ~= "string" or text == "" then return "" end
+    return Copy.indefiniteArticle(text) .. " " .. text
 end
 
 --- Substitute `{token}` placeholders in `template` using `tokens`, normalizing
