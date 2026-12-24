@@ -118,6 +118,7 @@ function ComponentState:new(args)
     ---@type UIComponentState|UIComponentStateMap
     local newState = {}
     for index, arg in pairs(args) do
+        ---@param ... UIComponentCallbackArg
         newState[index] = function(...)
             if type(arg) == "function" then
                 return arg(...)

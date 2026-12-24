@@ -387,6 +387,8 @@ local function patternDetail(width, height, hangar)
     StationFrame.endPanel()
 end
 
+---@param W number
+---@param H number
 return function(_station, W, H)
     local dock = game().docked
     local key = stationKey()

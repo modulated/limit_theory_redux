@@ -27,6 +27,8 @@ function onDef_RenderPass_t(_t, mt)
 
     --- `pass:setInputs(view0, sampler0, view1, sampler1, ...)`: group 3
     --- textures (up to 4), bound together before the next draw.
+    ---@param self RenderPass
+    ---@param ... TexView|integer|nil
     index.setInputs = function(self, ...)
         local n = select('#', ...)
         for i = 1, n, 2 do

@@ -172,6 +172,7 @@ local env = HeadlessEconomy.setup({ repoRoot = repoRoot })
 local quiet = false
 --- The report: always printed (`--quiet` only drops the per-hour table).
 ---@param fmt string
+---@param ... string|number|boolean|nil
 local function out(fmt, ...)
     print(select('#', ...) > 0 and string.format(fmt, ...) or fmt)
 end

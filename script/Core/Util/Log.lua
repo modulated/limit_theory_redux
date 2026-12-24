@@ -20,32 +20,42 @@ Log.traceOn = filter:find("trace", 1, true) ~= nil
 Log.debugOn = Log.traceOn or filter:find("debug", 1, true) ~= nil
 
 -- Lowlevel tracing information
-function Log.Trace(...)
+---@param fmt string|number
+---@param ... string|number|boolean|nil
+function Log.Trace(fmt, ...)
     if not Log.traceOn then return end
-    Logger.Trace(format("[lua] %s", format(...)))
+    Logger.Trace(format("[lua] %s", format(fmt, ...)))
 end
 
 -- General information
-function Log.Debug(...)
+---@param fmt string|number
+---@param ... string|number|boolean|nil
+function Log.Debug(fmt, ...)
     if not Log.debugOn then return end
-    Logger.Debug(format("[lua] %s", format(...)))
+    Logger.Debug(format("[lua] %s", format(fmt, ...)))
 end
 
 -- General information
-function Log.Info(...)
-    Logger.Info(format("[lua] %s", format(...)))
+---@param fmt string|number
+---@param ... string|number|boolean|nil
+function Log.Info(fmt, ...)
+    Logger.Info(format("[lua] %s", format(fmt, ...)))
 end
 
 -- Recoverable issue
-function Log.Warn(...)
-    Logger.Warn(format("[lua] %s", format(...)))
+---@param fmt string|number
+---@param ... string|number|boolean|nil
+function Log.Warn(fmt, ...)
+    Logger.Warn(format("[lua] %s", format(fmt, ...)))
 end
 
 -- Hard error (non-recoverable)
-function Log.Error(...)
+---@param fmt string|number
+---@param ... string|number|boolean|nil
+function Log.Error(fmt, ...)
     local pre = '\x1B[43m \x1B[0m \x1B[33;1mError: '
     local app = '\x1B[0m'
-    local msg = format(...)
+    local msg = format(fmt, ...)
 
     Logger.Error(format("[lua] %s", msg))
 

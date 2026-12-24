@@ -376,8 +376,70 @@ class UntypedParams(unittest.TestCase):
                 self.assertEqual(self.scan(f"{decl}\n    return p\nend\n"), [("p", 1)])
 
     def test_exempt_names_pass(self):
-        src = "function M:f(self, _b, ...)\n    return _b, self.z\nend\n"
+        src = "function M:f(self, _b)\n    return _b, self.z\nend\n"
         self.assertEqual(self.scan(src), [])
+
+    def test_vararg_requires_typed_param(self):
+        self.assertEqual(self.scan("function M:f(...)\n    return ...\nend\n"), [("...", 1)])
+        self.assertEqual(self.scan("t[k] = function(...)\n    return ...\nend\n"), [("...", 1)])
+        for bad in ("any", "any|nil", "table", "table|nil"):
+            with self.subTest(bad=bad):
+                src = f"---@param ... {bad}\nlocal function f(...)\n    return ...\nend\n"
+                self.assertEqual(self.scan(src), [("...", 2)])
+        self.assertEqual(
+            self.scan("---@param ... string|number\nlocal function f(...)\n    return ...\nend\n"),
+            [],
+        )
+        self.assertEqual(
+            self.scan("---@type fun(...: string)\nM.f = function(...) return ... end\n"),
+            [],
+        )
+
+    def test_returned_closures_checked_unless_enclosing_return_fun(self):
+        self.assertEqual(self.scan("return function(_s, W, H) return W + H end\n"), [("W", 1), ("H", 1)])
+        self.assertEqual(
+            self.scan("---@param W number\n---@param H number\nreturn function(_s, W, H) return W + H end\n"),
+            [],
+        )
+        enclosing_typed = (
+            "---@return fun(s: string)\n"
+            "local function make()\n"
+            "    return function(s) return s end\n"
+            "end\n"
+        )
+        self.assertEqual(self.scan(enclosing_typed), [])
+        enclosing_untyped = (
+            "local function make()\n"
+            "    return function(s) return s end\n"
+            "end\n"
+        )
+        self.assertEqual(self.scan(enclosing_untyped), [("s", 2)])
+
+    def test_table_literal_functions_when_enabled(self):
+        untyped = (
+            "local t = {\n"
+            "    onClick = function(ev) return ev end,\n"
+            "    nested = { cb = function(x) return x + 1 end },\n"
+            "}\n"
+        )
+        self.assertEqual(self.scan(untyped), [])
+        self.assertEqual(
+            [(h.param, h.line) for h in lc.untyped_params.scan(untyped, check_table_funcs=True)],
+            [("ev", 2), ("x", 3)],
+        )
+        exempt = (
+            "---@type MySpec[]\n"
+            "local specs = { { format = function(v) return v end } }\n"
+            "---@type MyEntry\n"
+            "local entry\n"
+            "entry = { setter = function(v) return v end }\n"
+            "M:setAccess({ hangar = function(key) return key end })\n"
+            "Slider { set = function(v) return v end }\n"
+        )
+        self.assertEqual(
+            [(h.param, h.line) for h in lc.untyped_params.scan(exempt, check_table_funcs=True)],
+            [],
+        )
 
     def test_anonymous_and_table_literal_callbacks_are_excluded(self):
         src = (

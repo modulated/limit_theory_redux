@@ -854,6 +854,8 @@ local function securityPanel(width, height, key)
     StationFrame.endPanel()
 end
 
+---@param W number
+---@param H number
 return function(_station, W, H)
     local key = stationKey()
     if not key or not PlayerStations.isOwnedKey(key) then

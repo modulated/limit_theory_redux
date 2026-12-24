@@ -912,6 +912,7 @@ WindowsPanel.TABS = {
     { id = "career", label = "Career", binding = GeneralActions.Career, body = career },
     { id = "holdings", label = "Holdings", binding = GeneralActions.Holdings, body = holdings },
     { id = "academy", label = "Academy", binding = GeneralActions.Academy,
+      ---@param game Meridian
       body = function(game) require("UI.HmGui.Views.Gameplay.AcademyView").column(game, INNER, true) end },
 }
 

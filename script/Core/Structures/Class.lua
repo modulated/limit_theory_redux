@@ -56,6 +56,8 @@ function Class(name, ctor)
 
     -- Define the default constructor
     -- This just invokes ctor if it is not nil.
+    ---@generic A
+    ---@param ... A
     function cls.new(...)
         local self = {}
         setmetatable(self, cls)
@@ -95,6 +97,8 @@ function Subclass(name, base, ctor)
 
     -- Define the default constructor.
     -- This just invokes ctor on an instance of base() if it is not nil.
+    ---@generic A
+    ---@param ... A
     function cls.new(...)
         local self = base.new and base.new() or {}
         setmetatable(self, cls)
