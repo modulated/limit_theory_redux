@@ -1026,6 +1026,52 @@ HANDLERS.riftRefine = function(ship, fitting, game)
     return true
 end
 
+--- Cetus: puts its anchors down where it is, and its guns reach farther.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.siegeAnchors = function(ship, fitting, game)
+    local flight = ship:get(ConstructComponents.ShipFlightControl)
+    if not flight then return false, "Flight systems are offline." end
+    local more = fitting.ability.magnitude or 0.6
+    flight.siegeRange = 1 + more
+    emitAbilityFeedback(ship, game, string.format("Anchors down: guns reach %d%% farther for %gs, engines cut",
+        math.floor(more * 100 + 0.5), fitting.ability.duration or 0), { 1.0, 0.55, 0.25 })
+    return true
+end
+
+--- Ouroboros: closes the ring (ClosedRing does the rest while it lasts).
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.closedRing = function(ship, fitting, game)
+    emitAbilityFeedback(ship, game, string.format("The ring is closed: no enemy gets away for %gs, and neither do you",
+        fitting.ability.duration or 0), { 1.0, 0.72, 0.25 })
+    return true
+end
+
+--- Apophis: presses the sunlight on its sails into Heliophos. The closer to
+--- the star, the more of it.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean, string|nil
+HANDLERS.pressSunlight = function(ship, fitting, game)
+    local lump = require("Shared.Registries.Items"):getByName("Heliophos")
+    local hold = require("Modules.Economy.Managers.PlayerCargo"):get()
+    if not hold or not lump then return false, "no cargo hold" end
+    local heat = require("Modules.Exploration.Managers.StarHazard").heatAt(game, game:shipPosition())
+    if heat <= 0 then return false, "too little sunlight: go closer to the star" end
+    local most = fitting.ability.magnitude or 4
+    ---@type integer
+    local made = math.floor(math.min(most, 1 + heat * most))
+    if hold:add(lump.id, made) <= 0 then return false, "no room in the hold" end
+    emitAbilityFeedback(ship, game, string.format("%s: %d Heliophos", fitting.displayName, made), { 1.0, 0.78, 0.35 })
+    return true
+end
+
 ------------------------------------------------------------------------------
 -- Driving them
 ------------------------------------------------------------------------------
@@ -1049,6 +1095,9 @@ local ABILITY_CUES = {
     onboardRefine   = "ability_onboard_refine",
     riftRefine      = "ability_onboard_refine",
     launchBays      = "ability_repair_drone",
+    siegeAnchors    = "ability_damage_barrier",
+    closedRing      = "ability_interdict_pulse",
+    pressSunlight   = "ability_onboard_refine",
     barrowAnchor    = "ability_damage_barrier",
     bloodprice      = "ability_weapon_overclock",
     balefulEye      = "ability_grav_tether",
@@ -1166,6 +1215,8 @@ function AbilitySystem:expire(ship, abilityKey)
                 flight.damageBarrierMult = nil
             elseif abilityKey == "barrowAnchor" then
                 flight.rooted = nil
+            elseif abilityKey == "siegeAnchors" then
+                flight.siegeRange = nil
             end
         end
     end

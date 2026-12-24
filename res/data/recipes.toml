@@ -4206,4 +4206,143 @@ outputs = [
     { item = "Industrial Waste", count = 20 },
 ]
 
-# The next free recipe id: 271
+[[recipe]]
+id = 271
+name = "Tiamat Hull"
+class = "Hullworks"
+duration = 39600
+inputs = [
+    { item = "Structural Hull Frame", count = 34 },
+    { item = "Sublight Thruster Assembly", count = 18 },
+    { item = "Fusion Reactor Core", count = 18 },
+    { item = "Avionics & Sensor Suite", count = 22 },
+    { item = "Armored Keel Section", count = 18 },
+    { item = "Shield Emitter Matrix", count = 28 },
+    { item = "Modular Cargo Bay", count = 10 },
+    { item = "Capital Drive Core", count = 10 },
+    { item = "Refined Remnant", count = 14 },
+    { item = "Void Ember", count = 7 },
+    { item = "Energy Cell", count = 110 },
+]
+outputs = [
+    { item = "Tiamat Hull", count = 1 },
+    { item = "Industrial Waste", count = 12000 },
+]
+
+[[recipe]]
+id = 272
+name = "Cetus Hull"
+class = "Hullworks"
+duration = 36000
+inputs = [
+    { item = "Structural Hull Frame", count = 36 },
+    { item = "Sublight Thruster Assembly", count = 14 },
+    { item = "Fusion Reactor Core", count = 20 },
+    { item = "Avionics & Sensor Suite", count = 14 },
+    { item = "Armored Keel Section", count = 40 },
+    { item = "Shield Emitter Matrix", count = 18 },
+    { item = "Modular Cargo Bay", count = 6 },
+    { item = "Capital Drive Core", count = 6 },
+    { item = "Gravewrought Plating", count = 60 },
+    { item = "Energy Cell", count = 110 },
+]
+outputs = [
+    { item = "Cetus Hull", count = 1 },
+    { item = "Industrial Waste", count = 12000 },
+]
+
+[[recipe]]
+id = 273
+name = "Ouroboros Hull"
+class = "Hullworks"
+duration = 36000
+inputs = [
+    { item = "Structural Hull Frame", count = 32 },
+    { item = "Sublight Thruster Assembly", count = 16 },
+    { item = "Fusion Reactor Core", count = 20 },
+    { item = "Avionics & Sensor Suite", count = 18 },
+    { item = "Armored Keel Section", count = 20 },
+    { item = "Shield Emitter Matrix", count = 24 },
+    { item = "Modular Cargo Bay", count = 6 },
+    { item = "Capital Drive Core", count = 8 },
+    { item = "Starmarrow", count = 20 },
+    { item = "Energy Cell", count = 110 },
+]
+outputs = [
+    { item = "Ouroboros Hull", count = 1 },
+    { item = "Industrial Waste", count = 11000 },
+]
+
+[[recipe]]
+id = 274
+name = "Apophis Hull"
+class = "Hullworks"
+duration = 32400
+inputs = [
+    { item = "Structural Hull Frame", count = 26 },
+    { item = "Sublight Thruster Assembly", count = 14 },
+    { item = "Fusion Reactor Core", count = 16 },
+    { item = "Avionics & Sensor Suite", count = 14 },
+    { item = "Armored Keel Section", count = 12 },
+    { item = "Shield Emitter Matrix", count = 16 },
+    { item = "Modular Cargo Bay", count = 18 },
+    { item = "Capital Drive Core", count = 6 },
+    { item = "Optics Matrix", count = 60 },
+    { item = "Energy Cell", count = 90 },
+]
+outputs = [
+    { item = "Apophis Hull", count = 1 },
+    { item = "Industrial Waste", count = 10000 },
+]
+
+[[recipe]]
+id = 275
+name = "Heliophos Gatefire"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Heliophos", count = 1 },
+    { item = "Refined Remnant", count = 10 },
+    { item = "Hydrogen", count = 200 },
+]
+outputs = [
+    { item = "Gatefire", count = 210 },
+]
+
+[[recipe]]
+id = 276
+name = "Heliophos Reactor Core Assembly"
+class = "Factory"
+duration = 900
+inputs = [
+    { item = "Heliophos", count = 1 },
+    { item = "Thorium", count = 20 },
+    { item = "Superconductor Coil", count = 10 },
+    { item = "Glassiron", count = 10 },
+]
+outputs = [
+    { item = "Fusion Reactor Core", count = 10 },
+    { item = "Industrial Waste", count = 80 },
+]
+
+[[recipe]]
+id = 277
+name = "Heliophos Planetary Lance"
+class = "Factory"
+duration = 15600
+inputs = [
+    { item = "Heliophos", count = 5 },
+    { item = "Fusion Reactor Core", count = 10 },
+    { item = "Avionics & Sensor Suite", count = 6 },
+    { item = "Carbon-Titanium Alloy", count = 18 },
+    { item = "Quantum Core Lattice", count = 8 },
+    { item = "Superconductor Coil", count = 16 },
+    { item = "Higgs Condensate", count = 6 },
+    { item = "Exotic Stabilizer", count = 6 },
+]
+outputs = [
+    { item = "Planetary Lance", count = 1 },
+    { item = "Industrial Waste", count = 90 },
+]
+
+# The next free recipe id: 278

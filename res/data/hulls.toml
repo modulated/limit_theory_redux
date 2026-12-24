@@ -503,4 +503,95 @@ traits = [
     { name = "Root Still", description = "On command, refines Raw Remnant aboard with Stillwater. Works only outside gravity wells, and makes half as much again beside a rift. Raw Remnant never crumbles in its hold.", effects = { add = { shroudedHold = 1 } }, ability = { key = "riftRefine", cooldown = 30, magnitude = 4 } },
 ]
 
-# The next free hull id: 26
+[[hull]]
+id = 26
+name = "Tiamat"
+class = "C"
+role = "Crossing Flagship"
+description = "Opens a passage that a whole fleet can follow through. Carries seven navigators. It needs three. The rest are for afterwards."
+item = "Tiamat Hull"
+moduleSlots = 8
+auxiliarySlots = 3
+keystoneSlots = 1
+cargoCapacity = 4600
+scale = 0.046
+stats = { maxHealth = 30000, maxShield = 22000, shieldRegen = 160, armor = 16 }
+capacitor = { maxCharge = 200, chargeRate = 95 }
+sockets = [
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.6, xFactor = 0.42 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.2, xFactor = 0.6 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.75, xFactor = 0.5 },
+]
+traits = [
+    { name = "Seven Cradles", description = "Jumps without a gate and needs no jump drive fitted. Your fleets here that are idle or on patrol follow it through, and its navigators need half the rest.", effects = { add = { jumpRange = 0.55, cradles = 1 } } },
+]
+
+[[hull]]
+id = 27
+name = "Cetus"
+class = "C"
+role = "Siege Platform"
+description = "Anchors in place and shells its target from beyond any answer. Worlds have surrendered to its shadow on the scanner."
+item = "Cetus Hull"
+moduleSlots = 6
+auxiliarySlots = 2
+keystoneSlots = 1
+cargoCapacity = 2800
+scale = 0.046
+stats = { maxHealth = 36000, maxShield = 15000, shieldRegen = 115, armor = 22 }
+capacitor = { maxCharge = 230, chargeRate = 100 }
+sockets = [
+    { pairId = "ForeHeavy", zone = "Fore", surfaceBand = "Top", mountSizeClass = "C", mountRole = "Heavy", z = 0.6, xFactor = 0.72 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.0, xFactor = 0.45 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.6, xFactor = 0.5 },
+]
+traits = [
+    { name = "Four Anchors", description = "On command, anchors where it is: its guns reach 60% farther, and it can't move until the anchors come up.", ability = { key = "siegeAnchors", cooldown = 60, duration = 40, magnitude = 0.6 } },
+]
+
+[[hull]]
+id = 28
+name = "Ouroboros"
+class = "C"
+role = "Jump Breaker"
+description = "Named for the serpent that eats its own tail. Ships that jump away from it arrive back beside it."
+item = "Ouroboros Hull"
+moduleSlots = 7
+auxiliarySlots = 3
+keystoneSlots = 1
+cargoCapacity = 2400
+scale = 0.046
+stats = { maxHealth = 28000, maxShield = 19000, shieldRegen = 150, armor = 16 }
+capacitor = { maxCharge = 190, chargeRate = 90 }
+sockets = [
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "L", mountRole = "Line", z = 0.55, xFactor = 0.6 },
+    { pairId = "MidOuter", zone = "Mid", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = -0.1, xFactor = 0.8 },
+    { pairId = "MidPd", zone = "Mid", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.3, xFactor = 0.55 },
+]
+traits = [
+    { name = "Closed Ring", description = "On command, closes the ring: enemies within 300 km can't warp, and any that leaves the system comes out beside you instead. Your ship can't warp or jump either.", ability = { key = "closedRing", cooldown = 120, duration = 60, magnitude = 30 } },
+]
+
+[[hull]]
+id = 29
+name = "Apophis"
+class = "C"
+role = "Sun Harvester"
+description = "Named for the serpent that swallows the sun. Worlds below it count the days until it leaves."
+item = "Apophis Hull"
+moduleSlots = 6
+auxiliarySlots = 3
+keystoneSlots = 1
+cargoCapacity = 8000
+scale = 0.046
+stats = { maxHealth = 20000, maxShield = 14000, shieldRegen = 110, armor = 12 }
+capacitor = { maxCharge = 150, chargeRate = 75 }
+sockets = [
+    { pairId = "ForeOuter", zone = "Fore", surfaceBand = "Top", mountSizeClass = "M", mountRole = "Line", z = 0.35, xFactor = 0.12 },
+    { pairId = "AftPd", zone = "Aft", surfaceBand = "Top", mountSizeClass = "S", mountRole = "PointDefense", z = -0.7, xFactor = 0.14 },
+]
+traits = [
+    { name = "Unfurled Sails", description = "On command, close enough to a star to burn, presses sunlight into Heliophos: more of it the closer you stand. The sails take nine tenths of the heat.", effects = { add = { starward = 0.9 } }, ability = { key = "pressSunlight", cooldown = 60, magnitude = 4 } },
+]
+
+# The next free hull id: 30

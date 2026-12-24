@@ -84,13 +84,12 @@ In order: each step builds on the one before.
 8. **The Vesperate, remnant and rifts.** Gates burn a fuel made from remnant, remnant is mined
    from rifts in deep space, only a navigator can take a ship between stars without a gate, and
    things come out of the rifts. One pull request per step, each leaving the game playable:
-   - [ ] **Goods that wait for their system.** Heliophos comes with the Apophis, an Attendant's
-         Shard with the Attendant.
+   - [ ] **Goods that wait for their system.** An Attendant's Shard comes with the Attendant.
    - [ ] **Destroyable stations.** The Worldscar Lance is meant to crack them: nothing can shoot
-         a station yet. One destroyed is lost for good.
+         a station yet, a Cetus included. One destroyed is lost for good.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **Capital hulls**, **human enemies**, **endgame entities**, then **names and lore**.
+   - [ ] **Human enemies**, **endgame entities**, then **names and lore**.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones
    come from ranks, bounties and wrecks, illicit ones only from pirate hideouts.

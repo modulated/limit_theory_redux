@@ -1497,7 +1497,7 @@ Config.game = {
         -- to run. (Raw Remnant: but for a hub its system's miners supply,
         -- RemnantOps.)
         noStationLines = { "Raw Remnant", "Voidpearl", "Stilled Hour", "Runed Lattice",
-            "Mote Ash", "Husk Chitin", "Caller's Tongue" },
+            "Mote Ash", "Husk Chitin", "Caller's Tongue", "Heliophos" },
         -- Hands. A line runs only when it has `workersPerLine` of them: a
         -- station's own standing crew plus the workers docked there
         -- (Jobs/Work). A Lawless system spawns none, so its factories stand

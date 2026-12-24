@@ -134,6 +134,7 @@ end
 ---@field isGuard boolean|nil
 ---@field lurkSpot { x: number, y: number, z: number }|nil
 ---@field _interdictedUntil? number
+---@field draggedAt? number when a closed ring last brought it back (ClosedRing)
 ---@field silencedUntil? number sim time a Silence Engine stops halving its sensors
 ---@field namedUntil? number sim time until which the player's map names it however far off (Deception)
 ---@field tethered? boolean tied to the player by a Conjoined Fate
@@ -400,6 +401,7 @@ end
 ---@param gate JumpGatePlacement|nil
 function NpcSystem:markLeaving(record, gate)
     if not record or not self:isAlive(record) then return end
+    if require("Modules.Constructs.Managers.ClosedRing").catch(Meridian, record) then return end
     if gate then record.leftVia = gate end
     ensureLifecycle(record):to(NpcLifecycleState.Leaving, "leaving system")
 end

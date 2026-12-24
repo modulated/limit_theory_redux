@@ -169,6 +169,11 @@ check(math.abs(rested - drive.cooldown * cfg.grades[2].rest) < 1e-6 and PlayerCa
 check(not game:canDriveJump(to), "and won't jump again until then")
 game:cross(to)
 check(math.abs((game.jumpDriveReady - 1800) - rested * drive.restless) < 1e-6, "without one, far longer")
+stats.cradles = 1
+PlayerCargo:add(id("Void Ember"), 1)
+game:cross(to)
+check(math.abs((game.jumpDriveReady - 1800) - rested * drive.restless * 0.5) < 1e-6, "and half as long aboard a Tiamat")
+stats.cradles = nil
 
 print("4. What a cut ember leaves")
 ResourceZones:reset()
