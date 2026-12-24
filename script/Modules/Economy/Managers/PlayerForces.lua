@@ -71,6 +71,8 @@ local Copy = require("Shared.Copy")
 ---@field dangerOf fun(unit: PlayerUnit): integer
 ---@field ambushChance fun(hostility: integer): number
 ---@field isAway fun(unit: PlayerUnit): boolean
+---@field homeSystem fun(unit: PlayerUnit): integer
+---@field isLeftBehind fun(unit: PlayerUnit): boolean
 local PlayerForces = {
     --- The galaxy's map, set by the game (harvesters' trips out)
     ---@type Galaxy|nil
@@ -116,6 +118,7 @@ local PlayerForces = {
 ---@field awaySystemId integer|nil a harvester working another system than its home's
 ---@field awayJumps integer|nil how far that is
 ---@field ward integer|nil the crew a Security chief has this warship escort
+---@field at NpcPoint|nil where a warship left behind in another system than its home waits
 
 PlayerForces.Kind = {
     Drone     = "drone",
@@ -492,6 +495,7 @@ function PlayerForces:setHome(id, systemId, homeKey)
     if self:room(homeKey) < 1 then return false, "target base has no free berths" end
     unit.systemId = systemId
     unit.homeKey = homeKey
+    unit.at = nil
     return true
 end
 
@@ -511,6 +515,36 @@ function PlayerForces:escorts()
     end
     table.sort(list, function(a, b) return a.id < b.id end)
     return list
+end
+
+--- The system a unit's home base is in (it may be elsewhere, as an escort).
+---@param unit PlayerUnit
+---@return integer
+function PlayerForces.homeSystem(unit)
+    local outpost = require("Modules.Economy.Managers.PlayerStations"):byKey(unit.homeKey)
+    if outpost then return outpost.systemId end
+    local systemId = tonumber((unit.homeKey:match("^(%d+):%d+$")))
+    return systemId and math.floor(systemId) or unit.systemId
+end
+
+--- Whether a warship is in a system that isn't its home's, no longer flying
+--- with the player.
+---@param unit PlayerUnit
+---@return boolean
+function PlayerForces.isLeftBehind(unit)
+    return PlayerForces.isCombat(unit.kind) and unit.order ~= PlayerForces.Order.Escort
+        and unit.systemId ~= PlayerForces.homeSystem(unit)
+end
+
+--- The player has left a system: the mercenaries left behind fly home. A
+--- drone has no way to jump, and waits where it was left.
+function PlayerForces:goHome()
+    for _, unit in pairs(self.units) do
+        if unit.kind == PlayerForces.Kind.Mercenary and PlayerForces.isLeftBehind(unit) then
+            unit.systemId = PlayerForces.homeSystem(unit)
+            unit.at = nil
+        end
+    end
 end
 
 ---@param id integer
@@ -1355,6 +1389,7 @@ function PlayerForces:snapshot()
             awaySystemId = unit.awaySystemId,
             awayJumps = unit.awayJumps,
             ward = unit.ward,
+            at = unit.at,
         }
     end
     table.sort(units, function(a, b) return a.id < b.id end)

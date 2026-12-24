@@ -165,6 +165,8 @@ function Meridian:outpostPlace(key)
     return body:getPos(), body:getBoundingRadius()
 end
 
+local WAIT_ROUND = 0.5 -- how far out a drone left behind circles
+
 --- Where any home base (player outpost OR NPC station in the current system) is.
 ---@param key string
 ---@return Position|nil position, number radius, StationDock|nil dock
@@ -184,6 +186,13 @@ function Meridian:basePlace(key)
         return dockMatch.position, dockMatch.radius or 0.5, dockMatch
     end
     return nil, 0, nil
+end
+
+---@param systemId integer
+---@return string
+function Meridian:systemName(systemId)
+    local system = self.galaxy and self.galaxy.systems[systemId]
+    return system and system.name or "another system"
 end
 
 --- Human-readable name for any station/outpost key (works across systems).
@@ -315,6 +324,15 @@ function Meridian:unitNodes(unit)
         if #nodes > 1 then return nodes end
         nodes = {}
     end
+    local at = unit.at
+    if at then
+        -- Left behind: a small round where it was left
+        for i = 0, 3 do
+            local a = (i + unit.id) * math.pi / 2
+            nodes[#nodes + 1] = { x = at.x + math.cos(a) * WAIT_ROUND, y = at.y, z = at.z + math.sin(a) * WAIT_ROUND }
+        end
+        return nodes
+    end
     around(unit.homeKey, Config.game.forces.guardRadius)
     return nodes
 end
@@ -444,9 +462,12 @@ function Meridian:spawnUnit(unit)
     if not self.npcs or not self:isTravelGame() then return nil end
     local home, radius = self:basePlace(unit.homeKey)
     if not home then
+        local at = unit.at
         if unit.order == PlayerForces.Order.Escort then
             home = self:shipPosition()
             radius = 0.25
+        elseif at then
+            home, radius = Position(at.x, at.y, at.z), 0.25
         end
         if not home then
             Log.Warn("Forces: %s has no home base in this system (%s)", unit.name, tostring(unit.homeKey))
@@ -501,6 +522,24 @@ function Meridian:crewEvents(events)
     end
 end
 
+--- A warship near its home base, out of the fight, is patched up there.
+---@param unit PlayerUnit
+---@param record NpcRecord
+---@param health HealthComponent
+---@param dt number
+function Meridian:mendUnit(unit, record, health, dt)
+    if not PlayerForces.isCombat(unit.kind) or not record.body or not self.npcs then return end
+    local full, hull = health:getMaxHealth(), health:getCurrentHealth()
+    if hull <= 0 or hull >= full or self.npcs:isFighting(record) then return end
+    local home, radius = self:basePlace(unit.homeKey)
+    if not home then return end
+    local p = record.body:getPos()
+    local dx, dy, dz = p.x - home.x, p.y - home.y, p.z - home.z
+    local reach = math.max(Config.game.forces.guardRadius, radius * 5.0 + 2.5) * 1.5
+    if dx * dx + dy * dy + dz * dz > reach * reach then return end
+    health:setCurrentHealth(math.min(full, hull + full * Config.game.forces.mend * dt))
+end
+
 --- The player's units in this system (plus any escorts following the player).
 --- Their background work is settled to now (the part of a payday since the last).
 function Meridian:spawnPlayerForces()
@@ -508,6 +547,7 @@ function Meridian:spawnPlayerForces()
     local sysId = self.currentSystemId or 1
     local now = self.simTime or 0
     PlayerForces.galaxy = self.galaxy
+    PlayerForces:goHome()
     self:crewEvents(PlayerForces:workSystem(sysId, now))
     PlayerForces:markLive(sysId, now)
 
@@ -714,6 +754,7 @@ function Meridian:updatePlayerForces(dt)
         elseif record.entity:isValid() then
             local health = record.entity:get(CoreComponentsAll.Health)
             local defense = record.entity:get(ConstructComponents.Defense)
+            if health then self:mendUnit(unit, record, health, dt) end
             unit.hull = health and health:getCurrentHealth() or unit.hull
             unit.shield = defense and defense:getCurrentShield() or unit.shield
         end
@@ -1070,8 +1111,22 @@ end
 ---@param unit PlayerUnit
 ---@param order string
 function Meridian:setUnitOrder(unit, order)
-    if not PlayerForces:setOrder(unit.id, order) then return end
     local record = self.forceRecords and self.forceRecords[unit.id]
+    if unit.at and not record then
+        self:notify(string.format("%s is too far away to hear you: fetch it from %s.", unit.name,
+            self:systemName(unit.systemId)), { 1.0, 0.7, 0.3 })
+        return
+    end
+    if not PlayerForces:setOrder(unit.id, order) then return end
+    if not PlayerForces.isLeftBehind(unit) then
+        unit.at = nil
+    elseif record and record.body and not unit.at then
+        local p = record.body:getPos()
+        unit.at = { x = p.x, y = p.y, z = p.z }
+        self:notify(string.format(unit.kind == PlayerForces.Kind.Drone
+            and "%s will wait here. It can't jump home by itself."
+            or "%s will fly home when you leave.", unit.name), { 0.6, 0.9, 1.0 })
+    end
     -- The current job/round is dropped; Think gives the new one
     if record and NpcSystem:isAlive(record) then
         record.pilot:clearActions(record)

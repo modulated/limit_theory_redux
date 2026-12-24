@@ -456,6 +456,7 @@ function _ConfigCredits:formatted() end
 ---@field lunar ConfigGameForcesLunar
 ---@field maxPerBase integer
 ---@field maxPerOutpost integer
+---@field mend number
 ---@field mercenary ConfigGameForcesMercenary
 ---@field miner ConfigGameForcesMiner
 ---@field trader ConfigGameForcesTrader
@@ -1525,8 +1526,6 @@ function _ConfigCredits:formatted() end
 ---@field dispoName string[]
 ---@field dispoNeutral integer
 ---@field docking ConfigGameDocking
----@field droneSpeed integer
----@field droneType integer
 ---@field economy ConfigGameEconomy
 ---@field enemies integer
 ---@field equity ConfigGameEquity
@@ -1721,19 +1720,6 @@ function _ConfigCredits:formatted() end
 ---@field name string
 ---@field rating integer
 
----@class (exact) ConfigGenCompDroneStats
----@field droneRange number
----@field droneSpeed integer
----@field droneType integer
----@field dronesActive integer
----@field dronesCurr integer
----@field dronesMax integer
----@field healthCurr integer
----@field healthMax integer
----@field name string
----@field rateOfFire integer
----@field reloadTime integer
-
 ---@class (exact) ConfigGenCompHullStats
 ---@field healthCurr integer
 ---@field healthMax integer
@@ -1855,7 +1841,6 @@ function _ConfigCredits:formatted() end
 ---@field compCloakStats ConfigGenCompCloakStats
 ---@field compCommunicatorStats ConfigGenCompCommunicatorStats
 ---@field compComputerStats ConfigGenCompComputerStats
----@field compDroneStats ConfigGenCompDroneStats
 ---@field compHullStats ConfigGenCompHullStats
 ---@field compInventoryStats ConfigGenCompInventoryStats
 ---@field compSensorStats ConfigGenCompSensorStats

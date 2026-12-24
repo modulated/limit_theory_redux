@@ -860,6 +860,14 @@ end
 ------------------------------------------------------------------------------
 -- The pulse
 
+--- Whether a pulse sent now would narrow this signal.
+---@param t SignalTrack
+---@param now number
+---@return boolean
+local function narrowable(t, now)
+    return not t.identified and t.truth ~= nil and now - t.seenAt <= 2
+end
+
 --- Z: every signal heard is narrowed; one pulsed before from somewhere else
 --- is triangulated. Hostile ships in earshot hear it.
 ---@param game Meridian
@@ -872,8 +880,13 @@ function SignalTracker:pulse(game)
     local here = game:shipPosition()
     if not here then return false, "" end
     local pc = cfg().pulse
+    -- A probe goes out only when there is a signal for it to narrow
+    local heardAny = false
+    for _, t in pairs(self.tracks) do
+        if narrowable(t, now) then heardAny = true break end
+    end
     local usedProbe = false
-    do
+    if heardAny then
         local Items = require("Shared.Registries.Items")
         local PlayerCargo = require("Modules.Economy.Managers.PlayerCargo")
         local probeDef = Items:getByName("Aether Survey Probe")
@@ -887,7 +900,7 @@ function SignalTracker:pulse(game)
     local good = math.sin(math.rad(pc.goodAngle))
     local narrowed, triangulated = 0, 0
     for _, t in pairs(self.tracks) do
-        if not t.identified and t.truth and now - t.seenAt <= 2 then
+        if narrowable(t, now) then
             local loud = t.loudness
             local f = 1 - (1 - pc.single) * loud
             local fix = t.fix

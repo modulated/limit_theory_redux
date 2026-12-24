@@ -281,10 +281,10 @@ local function buildCampaignSave(iter)
         credits = 1245800 + n * 1000,
         ship = "Valiant Frigate",
         gameVersion = "0.7.1",
-        schema = 43,
+        schema = 1, -- (the real one, where a SaveGame writes it)
     }
     local state = {
-        schema = 43,
+        schema = 1, -- (the real one, where a SaveGame writes it)
         game = {
             scenario = "standard",
             seed = { hi = 123456, lo = 789012 },
@@ -649,10 +649,12 @@ do
     local currentIter = 0
     SaveGame.capture = function()
         local _, st = buildCampaignSave(currentIter)
+        st.schema = SaveGame.SCHEMA
         return st
     end
     SaveGame.summary = function()
         local m = buildCampaignSave(currentIter)
+        m.schema = SaveGame.SCHEMA
         return m
     end
 

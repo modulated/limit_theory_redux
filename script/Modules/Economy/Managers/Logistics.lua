@@ -2212,7 +2212,7 @@ function Logistics:setPosture(key, posture)
 end
 
 --- The warships homed at a station that a Security chief can send (not
---- those flying with the player), by id.
+--- those flying with the player or left behind elsewhere), by id.
 ---@param key string
 ---@return PlayerUnit[]
 function Logistics.warshipsAt(key)
@@ -2220,7 +2220,8 @@ function Logistics.warshipsAt(key)
     ---@type PlayerUnit[]
     local out = {}
     for _, unit in pairs(PlayerForces.units) do
-        if unit.homeKey == key and PlayerForces.isCombat(unit.kind) and unit.order ~= PlayerForces.Order.Escort then
+        if unit.homeKey == key and PlayerForces.isCombat(unit.kind) and unit.order ~= PlayerForces.Order.Escort
+            and not PlayerForces.isLeftBehind(unit) then
             out[#out + 1] = unit
         end
     end
