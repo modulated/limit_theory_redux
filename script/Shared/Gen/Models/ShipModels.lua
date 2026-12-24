@@ -64,6 +64,9 @@ local PALETTES = {
     carrionDrone    = { paint = { 0.05, 0.05, 0.06, 0.80 }, glow = { 1.00, 0.68, 0.22 }, trim = { 0.30, 0.26, 0.20 }, hullTex = "01",       trimTex = "01" },
     grotesque       = { paint = { 0.34, 0.34, 0.33, 0.85 }, glow = { 1.00, 0.36, 0.14 }, trim = { 0.22, 0.21, 0.20 }, hullTex = "01",       trimTex = "01" },
     chorister       = { paint = { 0.58, 0.55, 0.48, 0.60 }, glow = { 0.55, 0.95, 0.85 }, trim = { 0.72, 0.58, 0.30 }, hullTex = "02_gray",  trimTex = "03" },
+    picker          = { paint = { 0.78, 0.52, 0.14, 0.70 }, glow = { 1.00, 0.62, 0.24 }, trim = { 0.30, 0.28, 0.26 }, hullTex = "02_tan",   trimTex = "03" },
+    gleaner         = { paint = { 0.46, 0.54, 0.60, 0.60 }, glow = { 0.62, 0.80, 1.00 }, trim = { 0.62, 0.52, 0.32 }, hullTex = "02_gray",  trimTex = "03" },
+    gravedigger     = { paint = { 0.24, 0.25, 0.26, 0.85 }, glow = { 0.35, 0.95, 0.88 }, trim = { 0.42, 0.34, 0.24 }, hullTex = "01",       trimTex = "01" },
     mender          = { paint = { 0.76, 0.76, 0.72, 0.60 }, glow = { 0.45, 1.00, 0.70 }, trim = { 0.34, 0.36, 0.38 }, hullTex = "02_gray",  trimTex = "03" },
     drifter         = { paint = { 0.52, 0.62, 0.80, 0.75 }, glow = { 0.62, 0.86, 1.00 }, trim = { 0.52, 0.58, 0.80 }, hullTex = "02_gray",  trimTex = "02_gray" },
     unmaker         = { paint = { 0.00, 0.00, 0.00, 0.00 }, glow = { 0.40, 0.44, 0.55 }, trim = { 0.00, 0.00, 0.00 }, hullTex = "02_gray",  trimTex = "02_gray" },
@@ -3170,7 +3173,53 @@ local function mender(f)
     f:drive(0.16, 0, 1.0, 0.14, "blade")
 end
 
+--- A Picker: a beetle with a pick on each side of its cutting lamp.
+---@param f ShipModelFrame
+local function picker(f)
+    f:profile(f.hull, { { -0.52, 0.16, 0.26 }, { -0.36, 0.30, 0.44 }, { 0.10, 0.40, 0.56, 0.04 }, { 0.56, 0.34, 0.46, 0.04 }, { 0.88, 0.14, 0.22 } })
+    f:box(f.trim, 0, 0.60, 0.16, 0.03, 0.05, 0.46) -- the seam of its back
+    f.glow:addPrism(f:point(0, -0.04, -0.54), f.l * 0.04, { axis = "z", radiusA = f.h * 0.16, radiusB = f.h * 0.22, sides = 12 })
+    -- The picks: out, then in to a point past its nose
+    f.trim:addStrut(f:point(0.30, 0, -0.30), f:point(0.66, 0.06, -0.62), f.h * 0.12, { mirror = true, sides = 6 })
+    f.trim:addStrut(f:point(0.66, 0.06, -0.62), f:point(0.34, 0, -1.00), f.h * 0.07, { mirror = true, sides = 5 })
+    for i = 0, 2 do -- legs, folded
+        local z = -0.14 + i * 0.30
+        f.trim:addStrut(f:point(0.34, -0.24, z), f:point(0.70, -0.46, z + 0.04), f.h * 0.055, { mirror = true, sides = 5 })
+        f.trim:addStrut(f:point(0.70, -0.46, z + 0.04), f:point(0.62, -0.84, z - 0.08), f.h * 0.040, { mirror = true, sides = 5 })
+    end
+    f:drive(0.14, 0.04, 1.0, 0.15, "blade")
+end
+
+--- A Gleaner: a round tank behind a wide hoop, open like a net.
+---@param f ShipModelFrame
+local function gleaner(f)
+    f:lathe(f.hull, 0, 0, { { 0.84, 0.10 }, { 0.66, 0.42 }, { 0.30, 0.56 }, { -0.04, 0.52 }, { -0.24, 0.30 }, { -0.30, 0.10 } }, 18)
+    f.trim:addTorus(f:point(0, 0, -0.84), f.h * 0.90, f.h * 0.07, { axis = "z", ringSegs = 28, tubeSegs = 6 })
+    f.glow:addTorus(f:point(0, 0, -0.80), f.h * 0.80, f.h * 0.03, { axis = "z", ringSegs = 28, tubeSegs = 5 })
+    for i = 0, 5 do -- the ribs that hold it
+        local a = (i + 0.5) / 6 * 2 * math.pi
+        local x, y = math.cos(a), math.sin(a)
+        f.trim:addStrut(f:point(x * 0.86, y * 0.86, -0.82), f:point(x * 0.36, y * 0.36, -0.10), f.h * 0.045, { sides = 5 })
+    end
+    f.glow:addPrism(f:point(0, 0, -0.30), f.l * 0.04, { axis = "z", radiusA = f.h * 0.14, radiusB = f.h * 0.24, sides = 12 })
+    f:drive(0, 0, 1.0, 0.16, "blade")
+end
+
+--- A Gravedigger: a long box with a spade for a bow and a lamp on a pole.
+---@param f ShipModelFrame
+local function gravedigger(f)
+    f:profile(f.hull, { { -0.44, 0.22, 0.40 }, { -0.36, 0.32, 0.54 }, { 0.56, 0.36, 0.58 }, { 0.84, 0.18, 0.32 } })
+    f:profile(f.trim, { { -1.00, 0.06, 0.03, -0.44 }, { -0.88, 0.42, 0.05, -0.38 }, { -0.62, 0.52, 0.07, -0.26 }, { -0.40, 0.40, 0.09, -0.16 } }) -- the spade
+    f.trim:addStrut(f:point(0, -0.18, -0.30), f:point(0, 0.02, 0.10), f.h * 0.09, { sides = 6 })
+    f.trim:addStrut(f:point(0.22, 0.50, -0.20), f:point(0.22, 0.94, -0.46), f.h * 0.045, { sides = 5 }) -- the pole
+    f:box(f.glow, 0.22, 0.84, -0.52, 0.07, 0.12, 0.05)
+    f:box(f.trim, 0.22, 0.98, -0.52, 0.09, 0.03, 0.07)
+    for i = 0, 2 do f:box(f.trim, 0, 0.10, -0.16 + i * 0.30, 0.38, 0.54, 0.03) end -- bands, like a coffin's
+    f:drive(0.16, 0, 1.0, 0.14, "blade")
+end
+
 local builders = {
+    picker = picker, gleaner = gleaner, gravedigger = gravedigger,
     familiar = familiar, carrionDrone = carrionDrone, grotesque = grotesque, chorister = chorister, mender = mender,
     motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
@@ -3419,6 +3468,9 @@ function ShipModels.defaultDimensions(archetype)
     if archetype == "carrionDrone" then return { length = 2.8, beam = 3.0, height = 1.0 } end
     if archetype == "grotesque" then return { length = 2.8, beam = 2.2, height = 1.5 } end
     if archetype == "chorister" then return { length = 2.2, beam = 1.7, height = 1.7 } end
+    if archetype == "picker" then return { length = 2.4, beam = 2.0, height = 1.2 } end
+    if archetype == "gleaner" then return { length = 2.6, beam = 1.9, height = 1.9 } end
+    if archetype == "gravedigger" then return { length = 2.6, beam = 1.9, height = 1.3 } end
     if archetype == "mender" then return { length = 2.4, beam = 2.2, height = 1.2 } end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     if archetype == "drifter" then return { length = 8.0, beam = 5.4, height = 4.6 } end

@@ -4425,4 +4425,106 @@ outputs = [
     { item = "Industrial Waste", count = 40 },
 ]
 
-# The next free recipe id: 283
+[[recipe]]
+id = 283
+name = "Pickers"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Drone Control Unit", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Mining Laser Mk I", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Pickers", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 284
+name = "Picker Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Drone Control Unit", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Mining Laser Mk I", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Picker Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+[[recipe]]
+id = 285
+name = "Gleaners"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Drone Control Unit", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Nebula Siphon", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Gleaners", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 286
+name = "Gleaner Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Drone Control Unit", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Nebula Siphon", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Gleaner Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+[[recipe]]
+id = 287
+name = "Gravediggers"
+class = "Factory"
+duration = 2400
+inputs = [
+    { item = "Drone Control Unit", count = 1 },
+    { item = "Sublight Thruster Assembly", count = 1 },
+    { item = "Tractor Beam Mk I", count = 1 },
+    { item = "Steel", count = 4 },
+    { item = "Energy Cell", count = 20 },
+]
+outputs = [
+    { item = "Gravediggers", count = 1 },
+    { item = "Industrial Waste", count = 40 },
+]
+
+[[recipe]]
+id = 288
+name = "Gravedigger Hive"
+class = "Factory"
+duration = 5400
+inputs = [
+    { item = "Drone Control Unit", count = 3 },
+    { item = "Sublight Thruster Assembly", count = 3 },
+    { item = "Tractor Beam Mk I", count = 3 },
+    { item = "Steel", count = 12 },
+    { item = "Energy Cell", count = 60 },
+]
+outputs = [
+    { item = "Gravedigger Hive", count = 1 },
+    { item = "Industrial Waste", count = 120 },
+]
+
+# The next free recipe id: 289

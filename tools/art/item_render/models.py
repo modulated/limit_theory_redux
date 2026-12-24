@@ -1344,6 +1344,56 @@ def crows(seed, col=(0.05, 0.05, 0.06), eye=(2.4, 1.4, 0.2)):
                  cam=(0, 0.9, 3.4), glow_=1.2)
 
 
+def workers(seed, kind='pick', many=False):
+    """Harvesting drones: a pair, or six racked in rows. Each has a pick, a net or a spade."""
+    body_col, trim_col, lamp = {
+        'pick': ((0.62, 0.36, 0.07), STEEL, (2.6, 1.3, 0.35)),
+        'net': ((0.32, 0.4, 0.47), BRASS, (0.8, 1.5, 2.6)),
+        'spade': ((0.12, 0.125, 0.13), BRASS, (0.4, 2.2, 1.9)),
+    }[kind]
+    # (the picks show from above)
+    turn = rot('x', 62) @ rot('y', -24) if kind == 'pick' else rot('y', -32) @ rot('x', 20)
+    if many:
+        at = [(c(x, y, -0.05 * i), 0.62) for i, (x, y) in enumerate([(-0.62, 0.36), (0, 0.36), (0.62, 0.36), (-0.62, -0.36), (0, -0.36), (0.62, -0.36)])]
+    else:
+        at = [(c(-0.4, 0.2, -0.1), 1.0), (c(0.4, -0.2, 0.15), 1.0)]
+
+    def each(shape):
+        def f(P):
+            return np.minimum.reduce([shape(xf(P - p, turn) / size) * size for p, size in at])
+        return f
+
+    def mirrored(Q):
+        return np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], axis=1)
+
+    def hull(Q):
+        if kind == 'spade':
+            return box(Q - c(0, 0.02, -0.14), c(0.17, 0.13, 0.26), 0.04)
+        if kind == 'net':
+            return sphere(Q - c(0, 0, -0.2), 0.24)
+        return sphere((Q - c(0, 0, -0.1)) * c(1.1, 1.4, 0.8), 0.25) * 0.72
+
+    def tool(Q):
+        if kind == 'spade':
+            blade = box(xf(Q - c(0, -0.1, 0.32), rot('x', 18)), c(0.21, 0.018, 0.16), 0.015)
+            pole = rod(Q, c(0.1, 0.14, 0), c(0.1, 0.36, 0.08), 0.02)
+            return np.minimum(np.minimum(blade, rod(Q, c(0, 0, 0.05), c(0, -0.08, 0.3), 0.035)), pole)
+        if kind == 'net':
+            ring = np.hypot(np.hypot(Q[:, 0], Q[:, 1]) - 0.33, Q[:, 2] - 0.26) - 0.03
+            M = np.abs(Q)
+            ribs = rod(np.stack([M[:, 0], M[:, 1], Q[:, 2]], axis=1), c(0.12, 0.12, -0.05), c(0.233, 0.233, 0.26), 0.018)
+            return np.minimum(ring, ribs)
+        M = mirrored(Q)
+        return np.minimum(rod(M, c(0.14, 0, 0.05), c(0.33, 0.04, 0.2), 0.045), rod(M, c(0.33, 0.04, 0.2), c(0.13, -0.02, 0.48), 0.025))
+
+    def eye(Q):
+        if kind == 'spade':
+            return sphere(Q - c(0.1, 0.38, 0.09), 0.055)
+        return sphere(Q - (c(0, 0, 0.05) if kind == 'net' else c(0, 0.02, 0.18)), 0.075)
+    return scene([(each(hull), paint(body_col, 0.5, metal_=0.3)), (each(tool), metal(trim_col, 0.35)), (each(eye), glow(lamp, 1.6))],
+                 cam=(0, 0.5, 3.4), glow_=1.2)
+
+
 def grotesques(seed, col=(0.2, 0.19, 0.18), eye=(2.6, 0.7, 0.2)):
     """Two eared stone heads, side by side, on one plinth."""
     heads = [(c(-0.4, 0.04, 0.02), -12), (c(0.4, 0.04, 0.02), 12)]

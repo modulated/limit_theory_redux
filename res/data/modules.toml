@@ -2150,4 +2150,58 @@ class = "M"
 description = "Flies four drones that sing your ship's signal. Enemies and their missiles turn on them instead of you. What comes out of a rift isn't fooled."
 ability = { key = "choir", cooldown = 6 }
 
-# The next free module id: 214
+[[module]]
+id = 214
+name = "Pickers"
+item = "Pickers"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that cut ore from the nearest rocks and bring it to the hold. Target a rock to send them all to it."
+ability = { key = "pickers", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 215
+name = "Picker Hive"
+item = "Picker Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that cut ore from the nearest rocks and bring it to the hold. Target a rock to send them all to it."
+ability = { key = "pickers", cooldown = 6, magnitude = 6 }
+
+[[module]]
+id = 216
+name = "Gleaners"
+item = "Gleaners"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that work a gas cloud, a radiation zone or a rift while the ship stays outside. A rift stirs under them as it does under a harrow."
+ability = { key = "gleaners", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 217
+name = "Gleaner Hive"
+item = "Gleaner Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that work a gas cloud, a radiation zone or a rift while the ship stays outside. A rift stirs under them as it does under a harrow."
+ability = { key = "gleaners", cooldown = 6, magnitude = 6 }
+
+[[module]]
+id = 218
+name = "Gravediggers"
+item = "Gravediggers"
+slot = "auxiliary"
+class = "S"
+description = "Flies two drones that strip nearby wrecks and bring what they find to the hold. Target a wreck to send them all to it."
+ability = { key = "gravediggers", cooldown = 6, magnitude = 2 }
+
+[[module]]
+id = 219
+name = "Gravedigger Hive"
+item = "Gravedigger Hive"
+slot = "auxiliary"
+class = "L"
+description = "Flies six drones that strip nearby wrecks and bring what they find to the hold. Target a wreck to send them all to it."
+ability = { key = "gravediggers", cooldown = 6, magnitude = 6 }
+
+# The next free module id: 220
