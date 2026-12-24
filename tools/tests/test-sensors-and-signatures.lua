@@ -22,7 +22,7 @@ package.path = repoRoot .. "/tools/?.lua;" .. package.path
 
 local HeadlessCombat = require("lib.headless-combat")
 local combat = HeadlessCombat.setup({ repoRoot = repoRoot, quietWarn = true })
-local HeadlessEnv = combat.HeadlessEnv --[[@as HeadlessEnv]]
+local HeadlessEnv = require("lib.headless_env")
 
 -- The engine's SensorField, in plain Lua
 HeadlessEnv.setGlobal("SensorField", require("lib.sensor_field"))
@@ -91,6 +91,28 @@ end
 local function approx(a, b, eps)
     return math.abs(a - b) <= (eps or 1e-4)
 end
+
+---@param v number|boolean
+---@return number
+local function expectNumber(v)
+    assert(type(v) == "number", "expected numeric dial value")
+    return v
+end
+
+---@class (exact) SensorsMockDock : StationDock
+---@field __index? SensorsMockDock
+local SensorsMockDockMT = {}
+SensorsMockDockMT.__index = SensorsMockDockMT
+
+---@class (exact) SensorsMockNpcs : NpcSystem
+---@field __index? SensorsMockNpcs
+local SensorsMockNpcsMT = {}
+SensorsMockNpcsMT.__index = SensorsMockNpcsMT
+
+---@class (exact) SensorsMockHud : UIComponentSensorHud
+---@field __index? SensorsMockHud
+local SensorsMockHudMT = {}
+SensorsMockHudMT.__index = SensorsMockHudMT
 
 -- ============================================================================
 print("Test 1: SensorModel passive tiers, clutter, cloak, active scan & pulse")
@@ -182,17 +204,17 @@ do
     local heatSpec = SensorTuning.dials[3] -- toggle dial
     local scanSpec = SensorTuning.dials[5] -- linear dial
 
-    local upSens = SensorTuning.step(sensSpec, 1.0, 1) --[[@as number]]
-    local downSens = SensorTuning.step(sensSpec, upSens, -1) --[[@as number]]
+    local upSens = expectNumber(SensorTuning.step(sensSpec, 1.0, 1))
+    local downSens = expectNumber(SensorTuning.step(sensSpec, upSens, -1))
     check(upSens > 1.0 and approx(downSens, 1.0, 1e-4), "log dial step up/down is symmetric")
-    local maxSens = SensorTuning.step(sensSpec, sensSpec.max or 10, 5) --[[@as number]]
+    local maxSens = expectNumber(SensorTuning.step(sensSpec, sensSpec.max or 10, 5))
     check(approx(maxSens, sensSpec.max or 10, 1e-6), "log dial clamps at max")
 
     check(SensorTuning.step(heatSpec, false, 1) == true, "toggle dial flips false -> true")
     check(SensorTuning.position(heatSpec, true) == 1 and SensorTuning.position(heatSpec, false) == 0,
         "toggle dial position returns 1/0")
 
-    local upScan = SensorTuning.step(scanSpec, 3.0, 1) --[[@as number]]
+    local upScan = expectNumber(SensorTuning.step(scanSpec, 3.0, 1))
     check(approx(upScan, 3.5, 1e-6), "linear dial steps by spec.step")
     local posScan = SensorTuning.position(scanSpec, scanSpec.min or 0.5)
     check(approx(posScan, 0.0, 1e-6), "slider position at min is 0.0")
@@ -262,21 +284,20 @@ do
     PlayerWallet:add(100000, "test")
 
     local hideoutEntity = combat.makeMockShip({ name = "Hideout", pos = { x = 50, y = 0, z = 0 } })
-    local hideoutDock = {
+    local hideoutDock = setmetatable({
         key = "sys1:hideout_a",
         label = "Black Maw",
         hideout = true,
         revealed = false,
         entity = hideoutEntity,
         position = Position(50, 0, 0),
-    }
+    }, SensorsMockDockMT)
     local pirateShip = combat.makeMockShip({ name = "Raider", pos = { x = 10, y = 0, z = 0 } })
     local pirateBody = pirateShip:get(combat.PhysicsComponents.RigidBody):getRigidBody()
     local playerShip = combat.makeMockShip({ name = "Player", pos = { x = 10.1, y = 0, z = 0 } })
 
     local mockGame = combat.makeMockGame({ seed = 77, simTime = 100, playerShip = playerShip })
-    local extGame = mockGame --[[@as Meridian]]
-    local mockNpcs = {
+    local mockNpcs = setmetatable({
         places = { docks = { hideoutDock } },
         records = {
             {
@@ -287,48 +308,48 @@ do
                 pilot = { docked = false, getActivity = function() return "Hauling plunder" end },
             },
         },
-    }
-    extGame.npcs = mockNpcs --[[@as NpcSystem]]
+    }, SensorsMockNpcsMT)
+    mockGame.npcs = mockNpcs
     ---@param _self Meridian
     ---@param _stat string
     ---@param fb number
     ---@return number
-    extGame.fitStat = function(_self, _stat, fb) return fb end
-    extGame.currentHostility = function() return "Lawless", 5 end
+    mockGame.fitStat = function(_self, _stat, fb) return fb end
+    mockGame.currentHostility = function() return "Lawless", 5 end
 
-    check(PirateIntel.hiddenHideout(mockGame --[[@as Meridian]]) == hideoutDock,
+    check(PirateIntel.hiddenHideout(mockGame) == hideoutDock,
         "PirateIntel.hiddenHideout finds unrevealed hideout")
 
     -- Drop an ion crumb and verify visibility + expiry
-    PirateIntel:update(mockGame --[[@as Meridian]], 1.0)
+    PirateIntel:update(mockGame, 1.0)
     check(#PirateIntel.crumbs == 1, "PirateIntel:update drops ion crumb for active pirate hauler")
-    local vis = PirateIntel:visibleCrumbs(mockGame --[[@as Meridian]], Position(10.1, 0, 0))
+    local vis = PirateIntel:visibleCrumbs(mockGame, Position(10.1, 0, 0))
     check(#vis == 1, "visibleCrumbs detects nearby ion trail")
 
     mockGame.simTime = 100 + Config.game.sensors.trails.life + 10
     PirateIntel.dropTimer = 999
-    PirateIntel:update(mockGame --[[@as Meridian]], 0.1)
+    PirateIntel:update(mockGame, 0.1)
     check(#PirateIntel.crumbs == 0, "expired ion crumbs are pruned")
 
     -- Add lead, narrow it, verify contacts, and buy tip
-    PirateIntel:addLead(mockGame --[[@as Meridian]], hideoutDock --[[@as StationDock]], 20.0, "scan")
+    PirateIntel:addLead(mockGame, hideoutDock, 20.0, "scan")
     check(PirateIntel.leads[hideoutDock.key] ~= nil and approx(PirateIntel.leads[hideoutDock.key].sigma, 20.0, 1e-6),
         "addLead stores hideout uncertainty sphere")
-    PirateIntel:addLead(mockGame --[[@as Meridian]], hideoutDock --[[@as StationDock]], 30.0, "worse")
+    PirateIntel:addLead(mockGame, hideoutDock, 30.0, "worse")
     check(approx(PirateIntel.leads[hideoutDock.key].sigma, 20.0, 1e-6),
         "wider lead does not overwrite narrower lead")
-    PirateIntel:addLead(mockGame --[[@as Meridian]], hideoutDock --[[@as StationDock]], 10.0, "better")
+    PirateIntel:addLead(mockGame, hideoutDock, 10.0, "better")
     check(approx(PirateIntel.leads[hideoutDock.key].sigma, 10.0, 1e-6),
         "narrower lead tightens uncertainty sphere")
 
-    local contacts = PirateIntel:contacts(mockGame --[[@as Meridian]])
+    local contacts = PirateIntel:contacts(mockGame)
     check(#contacts == 1 and contacts[1].hideoutLead == true, "PirateIntel:contacts exposes active hideout lead")
 
-    local bought, tipMsg = PirateIntel:buyTip(mockGame --[[@as Meridian]], nil)
+    local bought, tipMsg = PirateIntel:buyTip(mockGame, nil)
     check(bought == true and tipMsg ~= "", "PirateIntel:buyTip succeeds in high-hostility system")
 
     PirateIntel:clearLead(hideoutDock.key)
-    check(#PirateIntel:contacts(mockGame --[[@as Meridian]]) == 0, "clearLead removes hideout lead contact")
+    check(#PirateIntel:contacts(mockGame) == 0, "clearLead removes hideout lead contact")
 
     combat.Registry:destroyEntity(hideoutEntity, Enums.Registry.EntityDestroyMode.DestroyChildren)
     combat.Registry:destroyEntity(pirateShip, Enums.Registry.EntityDestroyMode.DestroyChildren)
@@ -344,9 +365,8 @@ do
 
     local playerShip = combat.makeMockShip({ name = "Player", pos = { x = 0, y = 0, z = 0 }, radius = 0.005 })
     local playerRb = assert(playerShip:get(combat.PhysicsComponents.RigidBody)):getRigidBody()
-    local playerRbExt = playerRb --[[@as { getBoundingRadiusCompound?: fun(): number }]]
-    if not playerRbExt.getBoundingRadiusCompound then
-        playerRbExt.getBoundingRadiusCompound = function() return 0.005 end
+    if not rawget(playerRb, "getBoundingRadiusCompound") then
+        rawset(playerRb, "getBoundingRadiusCompound", function() return 0.005 end)
     end
     local hostileShip = combat.makeMockShip({ name = "Pirate", pos = { x = 1, y = 0, z = 0 }, radius = 0.003 })
     local hostileRb = assert(hostileShip:get(combat.PhysicsComponents.RigidBody)):getRigidBody()
@@ -354,15 +374,14 @@ do
     local pushedActions = {} ---@type NpcAction[]
     local setCloakCalls = {} ---@type boolean[]
     local notifications = {} ---@type string[]
-    local mockHud = {
+    local mockHud = setmetatable({
         update = function() end,
         setFocused = function() end,
-    }
-    MeridianSensors.hud = mockHud --[[@as UIComponentSensorHud]]
+    }, SensorsMockHudMT)
+    MeridianSensors.hud = mockHud
     MeridianSensors.managedByScenario = false
 
-    local mockGame = combat.makeMockGame({ seed = 91, simTime = 50, playerShip = playerShip })
-    local extGame = mockGame --[[@as Meridian]]
+    local extGame = combat.makeMockGame({ seed = 91, simTime = 50, playerShip = playerShip })
     extGame.cloak = { charge = Config.game.cloak.maxCharge, active = false }
     extGame.shipPosition = function()
         return playerRb:getPos()
@@ -384,7 +403,7 @@ do
     ---@param fb number
     ---@return number
     extGame.fitStat = function(_self, _stat, fb) return fb end
-    local mockNpcs = {
+    local mockNpcs = setmetatable({
         records = {
             {
                 dead = false,
@@ -402,8 +421,8 @@ do
         },
         mapEntries = function() return {} end,
         isFighting = function() return false end,
-    }
-    extGame.npcs = mockNpcs --[[@as NpcSystem]]
+    }, SensorsMockNpcsMT)
+    extGame.npcs = mockNpcs
 
     local savedZones = ResourceZones.zones
     local savedSites = SalvageSites.sites
@@ -549,17 +568,17 @@ do
         "pulse notification reflects actual cloak break")
 
     -- 9. Pulse exposure timer clears on dock and on reset
-    extGame.docked = {
+    rawset(extGame, "docked", {
         entity = playerShip,
         key = "sys1:station",
         label = "Station",
         position = Position(0, 0, 0),
         radius = 1,
         faction = Factions.Player,
-    }
+    })
     MeridianSensors:update(extGame, 0.1)
     check(not MeridianSensors:isCloakLocked(), "docking clears pulse exposure timer")
-    extGame.docked = nil
+    rawset(extGame, "docked", nil)
 
     MeridianSensors.pulseExposureTimer = 2.0
     MeridianSensors:reset()

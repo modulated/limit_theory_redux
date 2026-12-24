@@ -107,7 +107,7 @@ HeadlessEnv.setGlobal("Position", setmetatable({
     __call = function(_, x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end,
 }))
 
----@class (exact) TestQuat
+---@class (exact) TestQuat : Quat
 ---@field __index? TestQuat
 ---@field x number
 ---@field y number
@@ -190,7 +190,8 @@ HeadlessEnv.setGlobal("TargetSurface", {
     end,
 })
 
----@class (exact) TestRigidBody
+---@class (exact) TestRigidBody : RigidBody
+---@field __index? TestRigidBody
 ---@field _pos Position
 ---@field _rot TestQuat
 ---@field _vel Vec3f
@@ -208,12 +209,14 @@ HeadlessEnv.setGlobal("TargetSurface", {
 ---@field getVelocityA fun(self: TestRigidBody): Vec3f
 ---@field getBoundingRadius fun(self: TestRigidBody): number
 ---@field toWorldScaled fun(self: TestRigidBody, p: Position|TestVec3): Position
+local TestRigidBodyMT = {}
+TestRigidBodyMT.__index = TestRigidBodyMT
 
 ---@param pos Position|TestVec3
 ---@param radius? number
 ---@return TestRigidBody
 local function makeRigidBody(pos, radius)
-    local rb = ({
+    local rb = setmetatable({
         _pos = Position(pos.x, pos.y, pos.z),
         _rot = IDENTITY_QUAT,
         _vel = Vec3f(0, 0, 0),
@@ -221,7 +224,7 @@ local function makeRigidBody(pos, radius)
         _scale = 1.0,
         _radius = radius or 0.1,
         _worldScratch = Position(pos.x, pos.y, pos.z),
-    }) --[[@as TestRigidBody]]
+    }, TestRigidBodyMT)
     ---@param p Position|TestVec3
     function rb:setPos(p) self._pos.x, self._pos.y, self._pos.z = p.x, p.y, p.z end
     function rb:getPos() return self._pos end
@@ -365,10 +368,25 @@ for _, id in ipairs(WeaponRegistry:getIds()) do
 end
 assert(projWeapon and beamWeapon, "expected projectile and beam weapons registered")
 
-local sharedMesh = {
+---@class (exact) AllocMockMesh : Mesh
+---@field __index? AllocMockMesh
+local AllocMockMeshMT = {}
+AllocMockMeshMT.__index = AllocMockMeshMT
+
+---@class (exact) AllocMockConstruction : ArmedShipConstruction
+---@field __index? AllocMockConstruction
+local AllocMockConstructionMT = {}
+AllocMockConstructionMT.__index = AllocMockConstructionMT
+
+---@class (exact) AllocMockPhysics : Physics
+---@field __index? AllocMockPhysics
+local AllocMockPhysicsMT = {}
+AllocMockPhysicsMT.__index = AllocMockPhysicsMT
+
+local sharedMesh = setmetatable({
     getVertexCount = function() return 8 end,
     getIndexCount = function() return 36 end,
-}
+}, AllocMockMeshMT)
 
 ---@param name string
 ---@param pos Position|TestVec3
@@ -377,9 +395,9 @@ local sharedMesh = {
 local function makeTarget(name, pos, sizeClass, seed)
     local rb = makeRigidBody(pos, Units.m(40))
     local rbCmp = PhysicsComponents.RigidBody()
-    rbCmp:setRigidBody(rb --[[@as RigidBody]])
-    local shipData = ConstructComponents.ShipData(1 --[[@as ShipType]])
-    shipData:setGeneratedMesh(sharedMesh --[[@as Mesh]])
+    rbCmp:setRigidBody(rb)
+    local shipData = ConstructComponents.ShipData(Enums.ShipType.Fighter)
+    shipData:setGeneratedMesh(sharedMesh)
     local e = Entity.Create(
         name,
         rbCmp,
@@ -396,7 +414,7 @@ end
 local function makeBattery(shipPos, weapons)
     local shipRb = makeRigidBody(shipPos, Units.m(50))
     local shipRbCmp = PhysicsComponents.RigidBody()
-    shipRbCmp:setRigidBody(shipRb --[[@as RigidBody]])
+    shipRbCmp:setRigidBody(shipRb)
     ---@param p Position
     shipRbCmp.toWorldScaled = function(_, p) return shipRb:toWorldScaled(p) end
     local ship = Entity.Create("TestArmedShip", shipRbCmp, CoreComponents.Health(5000))
@@ -428,7 +446,7 @@ local function makeBattery(shipPos, weapons)
             pitchMin = -math.pi * 0.5,
             pitchMax = math.pi * 0.5,
             traverseRate = math.rad(720),
-            localRotation = IDENTITY_QUAT --[[@as Quat]],
+            localRotation = IDENTITY_QUAT,
         })
         local mountEntity = Entity.Create("Mount_" .. mountId, turretCmp)
         local mountBody = makeRigidBody(shipPos, Units.m(5))
@@ -455,7 +473,7 @@ local function makeBattery(shipPos, weapons)
         banks = { { id = "main", charge = 10000, maxCharge = 10000, chargeRate = 500 } },
     })
 
-    local construction = {
+    local construction = setmetatable({
         ship = ship,
         shipHandle = { root = ship, bodyComponent = shipRbCmp },
         shipBody = shipRb,
@@ -469,8 +487,8 @@ local function makeBattery(shipPos, weapons)
         mountIds = mountIds,
         defaultWeapon = weapons[1],
         loadout = loadout,
-    }
-    return WeaponBattery(construction --[[@as ArmedShipConstruction]], {
+    }, AllocMockConstructionMT)
+    return WeaponBattery(construction, {
         name = "test_battery",
         team = "friendly",
         aiActive = true,
@@ -483,7 +501,7 @@ end
 --------------------------------------------------------------------------------
 print("Test 1: Optional output-table reuse API contract")
 do
-    local surface = TargetSurface.Create(sharedMesh --[[@as Mesh]])
+    local surface = TargetSurface.Create(sharedMesh)
     local defaultSample = WeaponSystem:sampleTargetPoint(surface, 42, 1.5, nil)
     local outSample = { position = Vec3f(0, 0, 0), normal = Vec3f(0, 0, 0), triangleIndex = 0 }
     local reusedSample = WeaponSystem:sampleTargetPoint(surface, 42, 1.5, nil, outSample)
@@ -504,7 +522,7 @@ do
 
     local t1 = ConstructComponents.Turret("t1", Position(0, 0, 0), { weaponId = projWeapon.id })
     local t2 = ConstructComponents.Turret("t2", Position(0, 0, 0), { weaponId = projWeapon.id })
-    local defaultAim = WeaponSystem:aimTurret(t1, src, dst, 0.1, projWeapon, IDENTITY_QUAT --[[@as Quat]])
+    local defaultAim = WeaponSystem:aimTurret(t1, src, dst, 0.1, projWeapon, IDENTITY_QUAT)
     ---@type TurretAimResult
     local outAim = {
         yaw = 0,
@@ -518,7 +536,7 @@ do
         ready = false,
         inArc = false,
     }
-    local reusedAim = WeaponSystem:aimTurret(t2, src, dst, 0.1, projWeapon, IDENTITY_QUAT --[[@as Quat]], nil, outAim)
+    local reusedAim = WeaponSystem:aimTurret(t2, src, dst, 0.1, projWeapon, IDENTITY_QUAT, nil, outAim)
     check(reusedAim == outAim, "aimTurret returns passed out table")
     check(math.abs(reusedAim.yaw - defaultAim.yaw) < 1e-6 and reusedAim.ready == defaultAim.ready,
         "aimTurret out values match default return")
@@ -538,12 +556,12 @@ end
 print("Test 2: Combat firing, scratch isolation, and immediate retargeting")
 do
     local rayHit = { body = nil, posx = 0, posy = 0, posz = 0, normx = 0, normy = 1, normz = 0, t = 1 }
-    local mockWorld = {
+    local mockWorld = setmetatable({
         rayCast = function()
             return rayHit
         end,
-    }
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    }, AllocMockPhysicsMT)
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = makeBattery(Position(0, 0, 0), { projWeapon, beamWeapon })
     combat:addBattery(battery)
 
@@ -642,8 +660,8 @@ end
 print("Test 3: Bounded per-tick allocations during steady-state combat")
 do
     local emptyHit = { body = nil, posx = 0, posy = 0, posz = 0, normx = 0, normy = 1, normz = 0, t = 1 }
-    local mockWorld = { rayCast = function() return emptyHit end }
-    local combat = WeaponCombatSystem(mockWorld --[[@as Physics]])
+    local mockWorld = setmetatable({ rayCast = function() return emptyHit end }, AllocMockPhysicsMT)
+    local combat = WeaponCombatSystem(mockWorld)
     local battery, ship = makeBattery(Position(0, 0, 0), { projWeapon, projWeapon, beamWeapon, projWeapon })
     combat:addBattery(battery)
 

@@ -64,6 +64,66 @@ local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local ContractBoard = require("Modules.Economy.Managers.ContractBoard")
 local SystemSurveyLog = require("Modules.Exploration.Managers.SystemSurveyLog")
 
+---@class (exact) TieredMockPolity : Polity
+---@field __index? TieredMockPolity
+local TieredMockPolityMT = {}
+TieredMockPolityMT.__index = TieredMockPolityMT
+
+---@class (exact) TieredMockGame : Meridian
+---@field __index? TieredMockGame
+local TieredMockGameMT = {}
+TieredMockGameMT.__index = TieredMockGameMT
+
+---@class (exact) TieredMockNpcRecord : NpcRecord
+---@field __index? TieredMockNpcRecord
+local TieredMockNpcRecordMT = {}
+TieredMockNpcRecordMT.__index = TieredMockNpcRecordMT
+
+---@class (exact) TieredMockContract : Contract
+---@field __index? TieredMockContract
+local TieredMockContractMT = {}
+TieredMockContractMT.__index = TieredMockContractMT
+
+---@class (exact) TieredMockSurveyRecord : SystemSurveyRecord
+---@field __index? TieredMockSurveyRecord
+local TieredMockSurveyRecordMT = {}
+TieredMockSurveyRecordMT.__index = TieredMockSurveyRecordMT
+
+---@class (exact) TieredMockGalaxy : Galaxy
+---@field __index? TieredMockGalaxy
+local TieredMockGalaxyMT = {}
+TieredMockGalaxyMT.__index = TieredMockGalaxyMT
+
+---@class (exact) TieredMockDock : StationDock
+---@field __index? TieredMockDock
+local TieredMockDockMT = {}
+TieredMockDockMT.__index = TieredMockDockMT
+
+---@class (exact) TieredMockEntity : Entity
+---@field __index? TieredMockEntity
+local TieredMockEntityMT = {}
+TieredMockEntityMT.__index = TieredMockEntityMT
+
+---@class (exact) TieredMockLedger : GalaxyLedger
+---@field __index? TieredMockLedger
+local TieredMockLedgerMT = {}
+TieredMockLedgerMT.__index = TieredMockLedgerMT
+
+---@class (exact) TieredMockSalvageSite : SalvageSite
+---@field __index? TieredMockSalvageSite
+local TieredMockSalvageSiteMT = {}
+TieredMockSalvageSiteMT.__index = TieredMockSalvageSiteMT
+
+---@class (exact) TieredMockResourceZone : ResourceZone
+---@field __index? TieredMockResourceZone
+local TieredMockResourceZoneMT = {}
+TieredMockResourceZoneMT.__index = TieredMockResourceZoneMT
+
+---@class (exact) TieredMockMeridianDeps : MeridianDeps
+---@field __index? TieredMockMeridianDeps
+local TieredMockMeridianDepsMT = {}
+TieredMockMeridianDepsMT.__index = TieredMockMeridianDepsMT
+
 ------------------------------------------------------------------------------
 -- 1. Verify missions.toml contract tiers, salvage, and survey sections
 ------------------------------------------------------------------------------
@@ -99,10 +159,10 @@ check(#eMax == 5 and eMax[5] == 5, "Hostility 4 & rank 3 unlocks all 5 tiers")
 ------------------------------------------------------------------------------
 Polities:reset()
 Polities.list = {
-    { id = "p1", kind = Factions.Security, name = "Vespera Concord", short = "Vespera", color = { 0.3, 0.7, 1.0 }, line = "bulwark" },
-    { id = "p2", kind = Factions.Security, name = "Aurelian Directorate", short = "Aurelian", color = { 0.9, 0.7, 0.3 }, line = "lance" },
-    { id = "p3", kind = Factions.Pirate,   name = "Crimson Fleet", short = "Crimson", color = { 1.0, 0.3, 0.3 }, line = "reaver" },
-} --[[@as Polity[] ]]
+    setmetatable({ id = "p1", kind = Factions.Security, name = "Vespera Concord", short = "Vespera", color = { 0.3, 0.7, 1.0 }, line = "bulwark" }, TieredMockPolityMT),
+    setmetatable({ id = "p2", kind = Factions.Security, name = "Aurelian Directorate", short = "Aurelian", color = { 0.9, 0.7, 0.3 }, line = "lance" }, TieredMockPolityMT),
+    setmetatable({ id = "p3", kind = Factions.Pirate,   name = "Crimson Fleet", short = "Crimson", color = { 1.0, 0.3, 0.3 }, line = "reaver" }, TieredMockPolityMT),
+}
 for _, p in ipairs(Polities.list) do Polities.byId[p.id] = p end
 Polities.hold = {
     [1] = { owner = "p1", shares = { p1 = 0.85, p3 = 0.15 } },
@@ -123,7 +183,7 @@ rawset(Polities, "present", function(_, kind, sysId)
     return Polities.byId.p1
 end)
 
-local galaxy = {
+local galaxy = setmetatable({
     systems = {
         [1] = { id = 1, name = "Solis",   links = { 1 } },
         [2] = { id = 2, name = "Kestrel", links = { 1, 2 } },
@@ -135,21 +195,21 @@ local galaxy = {
         [2] = { a = 2, b = 3 },
         [3] = { a = 3, b = 4 },
     },
-}
+}, TieredMockGalaxyMT)
 
 ---@type { line: string, color: number[]|nil }[]
 local logged = {}
 ---@type { text: string, color: number[]|nil }[]
 local notifications = {}
-local rawGame = {
+local game = setmetatable({
     currentSystemId = 1,
     simTime = 100,
     galaxy = galaxy,
     npcs = {
         places = {
             docks = {
-                { key = "st_1", label = "Solis Prime", faction = "p1", position = Position(0, 0, 0) },
-                { key = "st_2", label = "Solis Dock",  faction = "p1", position = Position(10, 0, 0) },
+                setmetatable({ key = "st_1", label = "Solis Prime", faction = "p1", position = Position(0, 0, 0) }, TieredMockDockMT),
+                setmetatable({ key = "st_2", label = "Solis Dock",  faction = "p1", position = Position(10, 0, 0) }, TieredMockDockMT),
             },
             gates = {
                 { destination = galaxy.systems[2], position = Position(15, 0, 0) },
@@ -166,8 +226,8 @@ local rawGame = {
     notify = function(_, text, color)
         notifications[#notifications + 1] = { text = text, color = color }
     end,
-}
-local game = rawGame --[[@as Meridian]]
+}, TieredMockGameMT)
+local rawGame = game
 
 ------------------------------------------------------------------------------
 -- 4. Verify ContractBoard:draw scaling, briefings, and finish rewards
@@ -208,9 +268,9 @@ check(Comms.emitContractEvent(game, escortT5, "complete"), "emitContractEvent('c
 check(Comms.emitContractEvent(game, escortT5, "fail"), "emitContractEvent('fail') emits")
 for _, ev in ipairs({ "departure", "waiting", "wave_start", "wave_boss_taunt", "wave_clear", "arrived", "lost" }) do
     game.simTime = game.simTime + 30
-    local rawBoss = { label = "Crimson Cruiser", faction = "p3" }
+    local rawBoss = setmetatable({ label = "Crimson Cruiser", faction = "p3" }, TieredMockNpcRecordMT)
     local ok = Comms.emitEscortComms(game, escortT5, ev, {
-        wave = 2, totalWaves = 3, boss = rawBoss --[[@as NpcRecord]],
+        wave = 2, totalWaves = 3, boss = rawBoss,
     })
     check(ok, "emitEscortComms('" .. ev .. "') emits")
 end
@@ -310,16 +370,16 @@ check(SystemSurveyLog:isSoldTo(1, "p1")
     "SystemSurveyLog snapshot/restore preserves per-faction paid watermarks, sold status, and anomalies")
 
 -- Legacy save without tier/standing/meritBonus or soldTo/anomalies
-local rawLegacyContract = { id = 1, kind = "courier", title = "Legacy", reward = 500, issuerSystem = 1 }
+local rawLegacyContract = setmetatable({ id = 1, kind = "courier", title = "Legacy", reward = 500, issuerSystem = 1 }, TieredMockContractMT)
 ContractBoard:restore({
     nextId = 5, completed = 2,
-    contracts = { rawLegacyContract --[[@as Contract]] },
+    contracts = { rawLegacyContract },
 })
 check(ContractBoard.contracts[1].tier == 1 and ContractBoard.contracts[1].tierName == "Local",
     "Legacy contract save loads cleanly with Tier 1 default")
-local rawLegacySurvey = { visited = true, firstVisited = 10, resources = {}, stations = {}, factions = {} }
+local rawLegacySurvey = setmetatable({ visited = true, firstVisited = 10, resources = {}, stations = {}, factions = {} }, TieredMockSurveyRecordMT)
 SystemSurveyLog:restore({
-    [2] = rawLegacySurvey --[[@as SystemSurveyRecord]],
+    [2] = rawLegacySurvey,
 })
 check(not SystemSurveyLog:isSoldTo(2, "p1") and #SystemSurveyLog:anomaliesIn(2) == 0,
     "Legacy SystemSurveyLog save loads cleanly with unsubmitted & empty anomaly defaults")
@@ -359,7 +419,7 @@ local rawLinks = {
     [2] = { a = 2, b = 3 },
     [3] = { a = 3, b = 4 },
 }
-local rawInstrumentedGalaxy = {
+local instrumentedGalaxy = setmetatable({
     systems = {
         [1] = { id = 1, name = "Solis",    links = { 1 } },
         [2] = { id = 2, name = "Kestrel",  links = { 1, 2 } },
@@ -372,8 +432,7 @@ local rawInstrumentedGalaxy = {
             return rawLinks[k]
         end,
     }),
-}
-local instrumentedGalaxy = rawInstrumentedGalaxy --[[@as Galaxy]]
+}, TieredMockGalaxyMT)
 
 check(BountyBoard.jumpsBetween(instrumentedGalaxy, 1, 4) == 3, "jumpsBetween computes exact hop count on first call")
 check(linkReads > 0, "First jumpsBetween performs BFS traversal")
@@ -424,18 +483,17 @@ check(SystemSurveyLog.version > vBeforeRestore, "restore increments SystemSurvey
 
 -- 9c. ContractBoard:surveyBoard enforces CHECK_EVERY throttle when zero offers exist
 ContractBoard:reset()
-local isolatedGalaxy = {
+local isolatedGalaxy = setmetatable({
     systems = {
         [1] = { id = 1, name = "Lonely", links = {} },
     },
     links = {},
-}
+}, TieredMockGalaxyMT)
 local origGalaxy = rawGame.galaxy
 rawGame.galaxy = isolatedGalaxy
 rawGame.currentSystemId = 1
 rawGame.simTime = 500
-local rawIsolatedDock = { key = "st_isolated", label = "Lonely Outpost", faction = "p1", position = Position(0, 0, 0) }
-local isolatedDock = rawIsolatedDock --[[@as StationDock]]
+local isolatedDock = setmetatable({ key = "st_isolated", label = "Lonely Outpost", faction = "p1", position = Position(0, 0, 0) }, TieredMockDockMT)
 local drawCount = 0
 local origDraw = ContractBoard.draw
 rawset(ContractBoard, "draw", function(...)
@@ -525,8 +583,7 @@ package.loaded["UI.HmGui.Views.Gameplay.StationTabs.Shared"] = {
     UIJuice = { gain = noop, banner = noop },
 }
 local drawCartographics = require("UI.HmGui.Views.Gameplay.StationTabs.Cartographics")
-local rawDummyStation = {}
-local dummyStation = rawDummyStation --[[@as Entity]]
+local dummyStation = setmetatable({}, TieredMockEntityMT)
 
 SystemSurveyLog:reset()
 ContractBoard:reset()
@@ -620,7 +677,7 @@ check(appraisalCalls > 0 and renderedRows.count == 0, "Bulk sellAllTo updates le
 
 -- Switching buyer station faction invalidates ledger on next frame
 appraisalCalls = 0
-local p2Dock = { key = "st_p2", label = "Aurelian Hub", faction = "p2", position = Position(0, 0, 0) }
+local p2Dock = setmetatable({ key = "st_p2", label = "Aurelian Hub", faction = "p2", position = Position(0, 0, 0) }, TieredMockDockMT)
 rawGame.docked = p2Dock
 drawCartographics(dummyStation, 1800, 900)
 check(appraisalCalls > 0 and renderedRows.count == 3, "Switching buyer faction updates ledger on next frame")
@@ -663,12 +720,13 @@ end
 -- 10c. All 9 contract kinds scale mechanically from Tier 1 to Tier 5 via ContractBoard:draw
 local GalaxyEconomy = require("Modules.Economy.Managers.GalaxyEconomy")
 local origStations = GalaxyEconomy.stations
+---@type table<string, GalaxyLedger>
 local rawTestStations = {
-    st_remote_2 = { systemId = 2, label = "Kestrel Hub" },
-    st_remote_3 = { systemId = 3, label = "Vanguard Port" },
-    st_remote_4 = { systemId = 4, label = "Nyx Outpost" },
+    st_remote_2 = setmetatable({ systemId = 2, label = "Kestrel Hub" }, TieredMockLedgerMT),
+    st_remote_3 = setmetatable({ systemId = 3, label = "Vanguard Port" }, TieredMockLedgerMT),
+    st_remote_4 = setmetatable({ systemId = 4, label = "Nyx Outpost" }, TieredMockLedgerMT),
 }
-GalaxyEconomy.stations = rawTestStations --[[@as table<string, GalaxyLedger>]]
+GalaxyEconomy.stations = rawTestStations
 
 -- Mock station entity with Production and Stock for procure & mining
 local Items = require("Shared.Registries.Items")
@@ -694,11 +752,10 @@ local rawMockStationEntity = {
         return nil
     end,
 }
-local rawTestDock = {
+local testDock = setmetatable({
     key = "st_test", label = "Solis Prime", faction = "p1",
     position = Position(0, 0, 0), entity = rawMockStationEntity,
-}
-local testDock = rawTestDock --[[@as StationDock]]
+}, TieredMockDockMT)
 rawGame.currentSystemId = 1
 
 -- Courier: units scale up, deadline compresses, interceptorChance scales 0 -> 1.0
@@ -796,16 +853,17 @@ check((hitT5.escorts or 0) > (hitT1.escorts or 0) and (hitT5.duration or 0) < (h
 local SalvageSites = require("Modules.Exploration.Managers.SalvageSites")
 SalvageSites.currentSystemId = 1
 local rawAnchorEntity = { isValid = function() return true end }
+---@type SalvageSite[]
 local rawSalvageSites = {
-    { id = 101, key = "1:101", systemId = 1, seed = 101, tier = 1, name = "Drift Wreck", archetype = "wreck", archetypeLabel = "Wreck",
-      position = Position(1, 0, 0), cleared = false, discovered = false, hasGuards = false, guardCount = 0, hulks = {}, caches = {} },
-    { id = 102, key = "1:102", systemId = 1, seed = 102, tier = 2, name = "Hulk Field", archetype = "derelict", archetypeLabel = "Derelict",
-      position = Position(2, 0, 0), cleared = false, discovered = false, hasGuards = false, guardCount = 0, hulks = {}, caches = {} },
-    { id = 103, key = "1:103", systemId = 1, seed = 103, tier = 3, name = "Vault Station", archetype = "abandoned_station", archetypeLabel = "Abandoned Station",
+    setmetatable({ id = 101, key = "1:101", systemId = 1, seed = 101, tier = 1, name = "Drift Wreck", archetype = "wreck", archetypeLabel = "Wreck",
+      position = Position(1, 0, 0), cleared = false, discovered = false, hasGuards = false, guardCount = 0, hulks = {}, caches = {} }, TieredMockSalvageSiteMT),
+    setmetatable({ id = 102, key = "1:102", systemId = 1, seed = 102, tier = 2, name = "Hulk Field", archetype = "derelict", archetypeLabel = "Derelict",
+      position = Position(2, 0, 0), cleared = false, discovered = false, hasGuards = false, guardCount = 0, hulks = {}, caches = {} }, TieredMockSalvageSiteMT),
+    setmetatable({ id = 103, key = "1:103", systemId = 1, seed = 103, tier = 3, name = "Vault Station", archetype = "abandoned_station", archetypeLabel = "Abandoned Station",
       position = Position(3, 0, 0), cleared = false, discovered = false, hasGuards = false, guardCount = 0, hulks = {}, caches = {},
-      anchorEntity = rawAnchorEntity },
+      anchorEntity = rawAnchorEntity }, TieredMockSalvageSiteMT),
 }
-SalvageSites.sites = rawSalvageSites --[[@as SalvageSite[] ]]
+SalvageSites.sites = rawSalvageSites
 local salvT1 = ContractBoard:draw(game, testDock, "salvage", 1)
 local salvT5 = ContractBoard:draw(game, testDock, "salvage", 5)
 assert(salvT1 and salvT5)
@@ -816,7 +874,7 @@ check((salvT1.defenders or 0) == 0 and (salvT5.defenders or 0) >= 3, "Tier 5 sal
 -- Verify revealSite arms defenders and spawnGuards spawns contractDefenderRoles
 ---@type string[]
 local spawnedDefenders = {}
-local rawMockGuardGame = {
+local mockGuardGame = setmetatable({
     npcs = {
         ---@param role string
         ---@return { role: string }
@@ -826,8 +884,7 @@ local rawMockGuardGame = {
         end,
     },
     notify = noop,
-}
-local mockGuardGame = rawMockGuardGame --[[@as Meridian]]
+}, TieredMockGameMT)
 local revealedSite = SalvageSites:revealSite(1, 103, mockGuardGame, salvT5)
 check(revealedSite ~= nil and revealedSite.hasGuards == true and (revealedSite.guardCount or 0) >= 3,
     "revealSite arms Tier 5 salvage site defenders")
@@ -874,16 +931,19 @@ check(survT3.ready == true, "Logging required discoveries in all Tier 3 survey t
 rawGame.currentSystemId = 1
 
 -- 10d. Meridian:spawnMark scales hull role, stats, and escort composition from Tier 1 to Tier 5
----@class (exact) TestMissionsAndLawMethods
+---@class (exact) TestMissionsAndLawMethods : Meridian
+---@field __index? TestMissionsAndLawMethods
 ---@field spawnMark fun(self: Meridian, offer: Contract): MockSpawnCall|nil
 ---@field updateScans fun(self: Meridian, dt: number)
 ---@field spawnCourierInterceptors fun(self: Meridian, contract: Contract): integer
+local TestMissionsAndLawMethodsMT = {}
+TestMissionsAndLawMethodsMT.__index = TestMissionsAndLawMethodsMT
 
 ---@return TestMissionsAndLawMethods
 local function loadMissionsAndLaw()
     local attach = require("States.App.Meridian.MissionsAndLaw")
-    local rawStubMeridian = {}
-    local rawDeps = {
+    local stubMeridian = setmetatable({}, TestMissionsAndLawMethodsMT)
+    local deps = setmetatable({
         ShipVoice = { play = noop },
         FeedbackCue = { emit = noop },
         CoreComponents = { Health = "Health" },
@@ -903,23 +963,26 @@ local function loadMissionsAndLaw()
         PlayerCargo = require("Modules.Economy.Managers.PlayerCargo"),
         Factions = Factions,
         Comms = Comms,
-    }
-    attach(rawStubMeridian --[[@as Meridian]], rawDeps --[[@as MeridianDeps]])
-    return rawStubMeridian --[[@as TestMissionsAndLawMethods]]
+    }, TieredMockMeridianDepsMT)
+    attach(stubMeridian, deps)
+    return stubMeridian
 end
 local MeridianMethods = loadMissionsAndLaw()
 
----@class (exact) MockSpawnCall
+---@class (exact) MockSpawnCall : NpcRecord
+---@field __index? MockSpawnCall
 ---@field role string
 ---@field overrides { maxHealth?: number, maxShield?: number, armor?: number }|nil
 ---@field labelEntry { label?: string }
+local MockSpawnCallMT = {}
+MockSpawnCallMT.__index = MockSpawnCallMT
 
 ---@param offer Contract
 ---@return MockSpawnCall|nil, MockSpawnCall[]
 local function runSpawnMark(offer)
     ---@type MockSpawnCall[]
     local calls = {}
-    local mockSelf = {
+    local mockSelf = setmetatable({
         seed = 42,
         npcs = {
             places = {
@@ -936,15 +999,14 @@ local function runSpawnMark(offer)
             ---@param overrides { maxHealth?: number, maxShield?: number, armor?: number }|nil
             ---@return MockSpawnCall
             spawn = function(_, role, _pos, _seed, overrides)
-                ---@type MockSpawnCall
-                local rec = { role = role, overrides = overrides, labelEntry = {} }
+                local rec = setmetatable({ role = role, overrides = overrides, labelEntry = {} }, MockSpawnCallMT)
                 calls[#calls + 1] = rec
                 return rec
             end,
             assignGuard = noop,
         },
-    }
-    local mark = MeridianMethods.spawnMark(mockSelf --[[@as Meridian]], offer) --[[@as MockSpawnCall|nil]]
+    }, TieredMockGameMT)
+    local mark = MeridianMethods.spawnMark(mockSelf, offer)
     return mark, calls
 end
 
@@ -982,15 +1044,15 @@ local mockScanner = {
     faction = "p1", label = "Vespera Patrol",
     body = { getPos = function() return Position(1, 0, 0) end },
 }
-local mockScanSelf = {
+local mockScanSelf = setmetatable({
     simTime = 1000,
     npcs = { records = { mockScanner } },
     isTravelGame = function() return true end,
     shipPosition = function() return Position(0, 0, 0) end,
     fitStat = function() return 0 end,
     notify = function(_, msg) if tostring(msg):find("Scan") then scanFinished = true end end,
-}
-MeridianMethods.updateScans(mockScanSelf --[[@as Meridian]], 2.1)
+}, TieredMockGameMT)
+MeridianMethods.updateScans(mockScanSelf, 2.1)
 check(scanFinished == true, "Meridian:updateScans completes in 2.1s under Tier 5 smuggle (vs 4.0s baseline)")
 
 -- Verify courier jump-in interceptor spawn at Tier 5
@@ -998,7 +1060,7 @@ ContractBoard:reset()
 local intercepted = 0
 ---@type string[]
 local interceptorRolesSpawned = {}
-local rawMockInterceptorGame = {
+local mockInterceptorGame = setmetatable({
     currentSystemId = courT5Sample.destSystem,
     simTime = 200,
     seed = 77,
@@ -1019,11 +1081,11 @@ local rawMockInterceptorGame = {
     ---@param k Contract
     ---@return integer
     spawnCourierInterceptors = function(self, k)
-        intercepted = MeridianMethods.spawnCourierInterceptors(self, k) --[[@as integer]]
+        local n = MeridianMethods.spawnCourierInterceptors(self, k)
+        intercepted = math.floor(n or 0)
         return intercepted
     end,
-}
-local mockInterceptorGame = rawMockInterceptorGame --[[@as Meridian]]
+}, TieredMockGameMT)
 ContractBoard.contracts[#ContractBoard.contracts + 1] = courT5Sample
 ContractBoard:enterSystem(mockInterceptorGame)
 check(intercepted >= 2 and courT5Sample.interceptorSpawned == true
@@ -1036,24 +1098,23 @@ local RealProfessionTracks = require("Modules.Progression.ProfessionTracks")
 RealProfessionTracks:reset()
 ---@type { title: string, msg: string }[]
 local rankUpAlerts = {}
-local rawXpAlertGame = {
+local xpAlertGame = setmetatable({
     notify = noop,
     ---@param title string
     ---@param msg string
     alert = function(_, title, msg)
         rankUpAlerts[#rankUpAlerts + 1] = { title = title, msg = msg }
     end,
-}
-local xpAlertGame = rawXpAlertGame --[[@as Meridian]]
+}, TieredMockGameMT)
 
 -- Verify every one of the 9 kinds maps to a valid ProfessionTracks track and scales T1 -> T5
 ---@type ContractKind[]
 local allKinds = { "mining", "salvage", "survey", "courier", "procure", "smuggle", "escort", "raid", "hit" }
 for _, kind in ipairs(allKinds) do
-    local rawT1 = { kind = kind, tier = 1 }
-    local rawT5 = { kind = kind, tier = 5 }
-    local t1Track, t1Xp = ContractBoard.xpReward(rawT1 --[[@as Contract]])
-    local t5Track, t5Xp = ContractBoard.xpReward(rawT5 --[[@as Contract]])
+    local rawT1 = setmetatable({ kind = kind, tier = 1 }, TieredMockContractMT)
+    local rawT5 = setmetatable({ kind = kind, tier = 5 }, TieredMockContractMT)
+    local t1Track, t1Xp = ContractBoard.xpReward(rawT1)
+    local t5Track, t5Xp = ContractBoard.xpReward(rawT5)
     check(t1Track ~= nil and t1Track == t5Track and t5Xp > t1Xp and t1Xp > 0,
         string.format("Contract kind '%s' awards positive tier-scaled XP on track '%s' (%d -> %d)",
             kind, tostring(t1Track), t1Xp, t5Xp))
@@ -1129,7 +1190,7 @@ do
         if def.group == "Ore" then sampleOre = def break end
     end
     assert(sampleOre ~= nil, "Expected an Ore item definition in Items")
-    local rawScanGame = {
+    local rawScanGame = setmetatable({
         currentSystemId = scanTargetId,
         simTime = 250,
         galaxy = galaxy,
@@ -1147,12 +1208,12 @@ do
                 rock = { item = sampleOre.displayName, itemId = sampleOre.id, yield = 40 },
             }
         end,
-    }
+    }, TieredMockGameMT)
     local rawSurveyFitting = {
         displayName = "Survey Scanner",
         ability = { key = "surveyScan", cooldown = 3.0, magnitude = 2.5 },
     }
-    local rawScanShip = {
+    local rawScanShip = setmetatable({
         isValid = function() return true end,
         get = function(_, comp)
             if comp == ConstructComponents.Loadout then
@@ -1165,11 +1226,11 @@ do
             end
             return nil
         end,
-    }
+    }, TieredMockEntityMT)
     local firedScan = AbilitySystem:trigger(
-        rawScanShip --[[@as Entity]],
+        rawScanShip,
         "surveyScan",
-        rawScanGame --[[@as Meridian]]
+        rawScanGame
     )
     check(firedScan == true, "AbilitySystem:trigger fires surveyScan handler")
     local loggedRes = SystemSurveyLog:resourcesIn(scanTargetId)
@@ -1193,7 +1254,7 @@ do
     SystemSurveyLog:recordSystemVisit(game)
     local appBeforeSalv = SystemSurveyLog:appraisal(game, salvTargetId, "p1")
     assert(appBeforeSalv)
-    local rawTestSite = {
+    local testSite = setmetatable({
         id = 701,
         key = string.format("%d:701", salvTargetId),
         systemId = salvTargetId,
@@ -1208,8 +1269,7 @@ do
         hulks = {},
         caches = {},
         anchorEntity = rawAnchorEntity,
-    }
-    local testSite = rawTestSite --[[@as SalvageSite]]
+    }, TieredMockSalvageSiteMT)
     SalvageSites:discoverSite(testSite, game, true)
     local loggedSites = SystemSurveyLog:salvageSitesIn(salvTargetId)
     check(#loggedSites == 1 and loggedSites[1].name == "Derelict Surveyor" and loggedSites[1].cleared == false,
@@ -1288,16 +1348,16 @@ do
     -- Verify regular station board generates survey contracts and favors exploration polities over raider clans
     Polities.byId.p1.lore = PolityDoctrines.buildLore(doctrines.byId.astral_conclave, RNG.Create(11), { name = "Vespera", short = "Vespera", capital = "Solis", trooper = "Warden" })
     Polities.byId.p3.lore = PolityDoctrines.buildLore(doctrines.byId.cinder_reavers, RNG.Create(12), { name = "Crimson", short = "Crimson", capital = "Nyx", trooper = "Reaver" })
-    local rawConclaveDock = { key = "st_conclave", label = "Observatory Hub", faction = "p1", position = Position(0, 0, 0), entity = rawMockStationEntity }
-    local rawReaverDock = { key = "st_reaver", label = "Reaver Station", faction = "p3", position = Position(0, 0, 0), entity = rawMockStationEntity }
+    local rawConclaveDock = setmetatable({ key = "st_conclave", label = "Observatory Hub", faction = "p1", position = Position(0, 0, 0), entity = rawMockStationEntity }, TieredMockDockMT)
+    local rawReaverDock = setmetatable({ key = "st_reaver", label = "Reaver Station", faction = "p3", position = Position(0, 0, 0), entity = rawMockStationEntity }, TieredMockDockMT)
     local conclaveSurveys, reaverSurveys = 0, 0
     rawGame.currentSystemId = 1
     for trial = 1, 60 do
         ContractBoard:reset()
         rawGame.simTime = 1000 + trial * 100
-        local cOffers = ContractBoard:board(game, rawConclaveDock --[[@as StationDock]])
+        local cOffers = ContractBoard:board(game, rawConclaveDock)
         for _, o in ipairs(cOffers) do if o.kind == "survey" then conclaveSurveys = conclaveSurveys + 1 end end
-        local rOffers = ContractBoard:board(game, rawReaverDock --[[@as StationDock]])
+        local rOffers = ContractBoard:board(game, rawReaverDock)
         for _, o in ipairs(rOffers) do if o.kind == "survey" then reaverSurveys = reaverSurveys + 1 end end
     end
     check(conclaveSurveys > 0 and conclaveSurveys > reaverSurveys,
@@ -1332,11 +1392,11 @@ do
     local restoredSalv = SystemSurveyLog:salvageSitesIn(partTid)
     check(#restoredSalv == 1 and restoredSalv[1].name == "Ghost Frigate" and restoredSalv[1].cleared == true,
         "SystemSurveyLog snapshot/restore preserves salvageSites and cleared flag")
-    local rawLegacySurveyTarget = {
+    local rawLegacySurveyTarget = setmetatable({
         id = 9, kind = "survey", title = "Legacy Survey", reward = 3200, issuerSystem = 1,
         surveySystems = { { id = 2, name = "Kestrel", visited = false }, { id = 3, name = "Vanguard", visited = true } },
-    }
-    ContractBoard:restore({ nextId = 10, completed = 1, contracts = { rawLegacySurveyTarget --[[@as Contract]] } })
+    }, TieredMockContractMT)
+    ContractBoard:restore({ nextId = 10, completed = 1, contracts = { rawLegacySurveyTarget } })
     local legSurv = ContractBoard.contracts[1]
     check(legSurv ~= nil and legSurv.surveySystems ~= nil
         and legSurv.surveySystems[1].required == 1 and legSurv.surveySystems[1].discoveries == 0
@@ -1408,7 +1468,7 @@ do
         academyNotes = academyNotes + 1
         return origAcademyNote(self, event, amount)
     end)
-    local rawGasZone = {
+    local rawGasZone = setmetatable({
         id = 1, key = "2:1", systemId = 2, seed = 101, kind = "gas",
         name = "Hydrogen Nebula I", typeName = "Hydrogen Nebula", baseSeed = 100, gen = 0,
         primaryItem = "Hydrogen", secondaryItem = "Helium",
@@ -1416,8 +1476,8 @@ do
         baseRadius = 8, radius = 8, currentRadius = 8, targetRadius = 8,
         gasStage = 0, harvestPulse = 0, coreRadius = 2, capacity = 80, remaining = 80,
         discovered = false, loudness = 0.45, anchorEntity = rawAnchorEntity,
-    }
-    local rawRadZone = {
+    }, TieredMockResourceZoneMT)
+    local rawRadZone = setmetatable({
         id = 2, key = "2:2", systemId = 2, seed = 102, kind = "radiation",
         name = "Solar Flare Vent I", typeName = "Solar Flare Vent", baseSeed = 100, gen = 0,
         primaryItem = "Radioactive Isotopes", secondaryItem = "Energy Cell",
@@ -1425,12 +1485,12 @@ do
         baseRadius = 8, radius = 8, currentRadius = 8, targetRadius = 8,
         gasStage = 0, harvestPulse = 0, coreRadius = 2, capacity = 80, remaining = 80,
         discovered = false, loudness = 0.85, anchorEntity = rawAnchorEntity,
-    }
-    ResourceZones:discoverZone(rawGasZone --[[@as ResourceZone]], game, true)
+    }, TieredMockResourceZoneMT)
+    ResourceZones:discoverZone(rawGasZone, game, true)
     local resAfterGas = SystemSurveyLog:resourcesIn(2)
     check(#resAfterGas == 1 and resAfterGas[1].kind == "gas" and resAfterGas[1].count == 0,
         "ResourceZones:discoverZone logs gas field primary item with count 0")
-    ResourceZones:discoverZone(rawRadZone --[[@as ResourceZone]], game, true)
+    ResourceZones:discoverZone(rawRadZone, game, true)
     local resAfterBoth = SystemSurveyLog:resourcesIn(2)
     local appAfterZones = SystemSurveyLog:appraisal(game, 2, "p1")
     assert(appAfterZones)
@@ -1452,7 +1512,7 @@ do
         "Subsequent harvesting increments resource count without duplicating entry or re-paying discovery value")
 
     -- Legacy numeric soldTo[factionId] restore preserves sold status while allowing future delta payouts
-    local rawLegacySold = {
+    local rawLegacySold = setmetatable({
         visited = true,
         firstVisited = 50,
         resources = { [1] = { itemId = 1, kind = "ore", count = 3, firstSeen = 60 } },
@@ -1461,8 +1521,8 @@ do
         anomalies = {},
         salvageSites = {},
         soldTo = { p1 = 123.5 },
-    }
-    SystemSurveyLog:restore({ [2] = rawLegacySold --[[@as SystemSurveyRecord]] })
+    }, TieredMockSurveyRecordMT)
+    SystemSurveyLog:restore({ [2] = rawLegacySold })
     rawGame.currentSystemId = 1
     check(SystemSurveyLog:isSoldTo(2, "p1"),
         "Restored legacy numeric soldTo[factionId] marks existing discoveries already sold")
