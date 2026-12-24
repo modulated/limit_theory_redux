@@ -35,6 +35,7 @@ Hulls.all = {}
 ---@field mountRole string
 ---@field z? number
 ---@field xFactor? number
+---@field padRadius? number the gun pad's radius in the hull's own units (by its size class and the beam if not given)
 ---@field centre? boolean one mount on the centreline in place of a pair
 ---@field arc? number degrees it turns to either side of dead ahead (all the way round if not given)
 

@@ -287,6 +287,23 @@ local drives = {
             { 0, 1.04 }, { 0, 0.91 }, { -0.44, 0.72 } },
         petals = 6, vanes = 3, hub = 0.23, plume = "afterburner", length = 0.64,
     },
+    -- The capitals' drives: stepped shrouds, and an iris of short leaves
+    -- opening inside the long ones
+    crown = {
+        shape = { { -1.90, 1.00 }, { -1.62, 1.16 }, { -1.02, 1.16 }, { -0.94, 1.06 },
+            { -0.40, 1.02 }, { -0.32, 1.10 }, { 0, 1.05 }, { 0, 0.88 }, { -0.40, 0.76 } },
+        petals = 8, vanes = 6, hub = 0.31, plume = "ion", length = 0.98, leaves = 12, reach = 0.66, iris = true,
+    },
+    siege = {
+        shape = { { -1.96, 1.02 }, { -1.71, 1.17 }, { -0.62, 1.17 }, { -0.49, 1.04 },
+            { -0.19, 1.04 }, { -0.13, 1.12 }, { 0, 1.09 }, { 0, 0.90 }, { -0.41, 0.77 } },
+        petals = 8, vanes = 8, hub = 0.37, plume = "fusion", length = 0.90, leaves = 12, reach = 0.56, iris = true,
+    },
+    coilring = {
+        shape = { { -1.70, 0.86 }, { -1.36, 1.08 }, { -1.02, 1.08 }, { -0.94, 0.96 }, { -0.74, 0.96 }, { -0.66, 1.08 },
+            { -0.29, 1.08 }, { 0, 0.94 }, { 0, 0.78 }, { -0.30, 0.70 } },
+        vanes = 6, hub = 0.28, plume = "pulse", length = 0.66, leaves = 10, reach = 0.60, iris = true,
+    },
 }
 
 -- Moving leaves overlap the fixed rim. Encode an outward direction and
@@ -301,11 +318,12 @@ local drives = {
 ---@param outer number
 ---@param count integer
 ---@param reach number
-local function nozzlePetals(mesh, cx, cy, cz, rx, ry, r, outer, count, reach)
+---@param turn? number how far round the row is set, in leaves
+local function nozzlePetals(mesh, cx, cy, cz, rx, ry, r, outer, count, reach, turn)
     local step = 2 * math.pi / count
     local arm = math.min(0.95, reach * r)
     for i = 0, count - 1 do
-        local angle = (i + 0.5) * step
+        local angle = (i + 0.5 + (turn or 0)) * step
         local direction = math.atan2(rx * math.sin(angle), ry * math.cos(angle))
         local slot = math.floor(direction * 96 / (2 * math.pi) + 0.5) % 96
         local phi = slot * 2 * math.pi / 96
@@ -401,10 +419,14 @@ function Frame:drive(x, y, lip, radius, style)
         end
     end
 
-    local leaves = style == "turbine" and 12 or design.petals or 8
-    local reach = style == "blade" and 0.30 or style == "bell" and 0.41 or 0.56
+    local leaves = design.leaves or style == "turbine" and 12 or design.petals or 8
+    local reach = design.reach or style == "blade" and 0.30 or style == "bell" and 0.41 or 0.56
     nozzlePetals(self.trim, cx, cy, cz, rx, ry, r, rim, leaves, reach)
     if paired then nozzlePetals(self.trim, -cx, cy, cz, rx, ry, r, rim, leaves, reach) end
+    if design.iris then -- set half a leaf round, so each covers a gap in the outer row
+        nozzlePetals(self.trim, cx, cy, cz, rx, ry, r, mouth + 0.07, leaves, reach * 0.62, 0.5)
+        if paired then nozzlePetals(self.trim, -cx, cy, cz, rx, ry, r, mouth + 0.07, leaves, reach * 0.62, 0.5) end
+    end
 
     -- Clamp the actuator pack to the feed duct with a raised retaining
     -- collar. The stepped shoulder is visible even on unshrouded engines.
@@ -636,6 +658,263 @@ function Frame:conduit(mesh, points, radius, last, single)
     end
 end
 
+-- A part turned on a lathe round the line from `a` to `b`: rows of distance
+-- along it (0 to 1) and radius (in half-heights). Never let a row run
+-- straight back over the one before it by more than the wall it makes.
+---@param mesh MeshBuilder
+---@param a number[]
+---@param b number[]
+---@param rows number[][]
+---@param sides integer
+---@param single boolean|nil
+---@param finish number|nil
+function Frame:turned(mesh, a, b, rows, sides, single, finish)
+    local p, q = self:point(unpack(a)), self:point(unpack(b))
+    local dx, dy, dz = q[1] - p[1], q[2] - p[2], q[3] - p[3]
+    local long = math.sqrt(dx * dx + dy * dy + dz * dz)
+    local wx, wy, wz = dx / long, dy / long, dz / long
+    -- u is square to the line, and v to both
+    ---@type number, number, number
+    local ux, uy, uz = wz, 0, -wx
+    if math.abs(wy) > 0.92 then ux, uy, uz = 0, -wz, wy end
+    local size = math.sqrt(ux * ux + uy * uy + uz * uz)
+    ux, uy, uz = ux / size, uy / size, uz / size
+    local vx, vy, vz = wy * uz - wz * uy, wz * ux - wx * uz, wx * uy - wy * ux
+    ---@type number[][][]
+    local sections = {}
+    for i, row in ipairs(rows) do
+        local t, r = row[1], row[2] * self.h
+        sections[i] = { { p[1] + dx * t, p[2] + dy * t, p[3] + dz * t },
+            { ux * r, uy * r, uz * r }, { vx * r, vy * r, vz * r } }
+    end
+    mesh:addSkin(sections, sides, { mirror = not single, finish = finish })
+end
+
+-- A shroud over the duct that feeds a drive: a stepped collar, and cooling
+-- fins standing on it. Takes the drive's own place and radius.
+---@param x number
+---@param y number
+---@param lip number
+---@param radius number
+function Frame:cowl(x, y, lip, radius)
+    local k = radius * self.h / self.l
+    self:lathe(self.hull, x, y, {
+        { lip - 5.0 * k, radius * 0.90 }, { lip - 4.7 * k, radius * 1.10 }, { lip - 3.7 * k, radius * 1.15 },
+        { lip - 3.64 * k, radius * 1.05 }, { lip - 3.46 * k, radius * 1.05 }, { lip - 3.40 * k, radius * 1.15 },
+        { lip - 2.60 * k, radius * 1.10 }, { lip - 2.50 * k, radius * 0.90 },
+    }, 24)
+    local cx, cy = self.b * x, self.h * y
+    for i = 0, 7 do
+        local a = (i + 0.5) * math.pi / 4
+        local c, s = math.cos(a) * radius * self.h * 1.13, math.sin(a) * radius * self.h * 1.13
+        self.trim:addStrut({ cx + c, cy + s, (lip - 4.6 * k) * self.l }, { cx + c, cy + s, (lip - 2.7 * k) * self.l },
+            radius * self.h * 0.055, { mirror = x > 0, sides = 5, ao = 0.8 })
+    end
+end
+
+-- A number from 0 to 1 that is always the same for the same `n`.
+---@param n number
+---@return number
+local function chance(n)
+    local s = math.sin(n * 127.1 + 311.7) * 43758.5453
+    return s - math.floor(s)
+end
+
+---@alias ShipFace fun(u: number, v: number, out: number): number[]
+
+-- A flat face to put things on: `u` runs from `a` to `b`, `v` from `a` to
+-- `d`, and `out` stands off it (in half-heights). Corners run
+-- counter-clockwise as seen from outside.
+---@param a number[]
+---@param b number[]
+---@param c number[]
+---@param d number[]
+---@return ShipFace
+function Frame:face(a, b, c, d)
+    local p, q, r, s = self:point(unpack(a)), self:point(unpack(b)), self:point(unpack(c)), self:point(unpack(d))
+    local ux, uy, uz = q[1] - p[1], q[2] - p[2], q[3] - p[3]
+    local vx, vy, vz = s[1] - p[1], s[2] - p[2], s[3] - p[3]
+    local nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+    local size = self.h / math.max(1e-9, math.sqrt(nx * nx + ny * ny + nz * nz))
+    nx, ny, nz = nx * size, ny * size, nz * size
+    ---@param u number
+    ---@param v number
+    ---@param out number
+    ---@return number[]
+    return function(u, v, out)
+        local w1, w2, w3, w4 = (1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v
+        return {
+            p[1] * w1 + q[1] * w2 + r[1] * w3 + s[1] * w4 + nx * out,
+            p[2] * w1 + q[2] * w2 + r[2] * w3 + s[2] * w4 + ny * out,
+            p[3] * w1 + q[3] * w2 + r[3] * w3 + s[3] * w4 + nz * out,
+        }
+    end
+end
+
+-- Armour drawn over stations along the keel, both sides at once. Each row
+-- is a distance along the keel, then the points of the starboard half from
+-- the top round to the bottom, as x, y pairs. Where the first point is off
+-- the centreline the halves stand apart, each with its own inner wall.
+---@param mesh MeshBuilder
+---@param rows number[][]
+---@param ao number|nil
+function Frame:shell(mesh, rows, ao)
+    ao = ao or 0.92
+    local count = math.floor((#rows[1] - 1) / 2)
+    ---@param row number[]
+    ---@param i integer
+    ---@return number[]
+    local function at(row, i) return self:point(row[2 * i], row[2 * i + 1], row[1]) end
+    for k = 2, #rows do
+        local a, b = rows[k - 1], rows[k]
+        for i = 1, count do
+            local j = i % count + 1
+            if j > 1 or a[2] > 1e-6 or b[2] > 1e-6 then
+                mesh:addQuadSym(at(a, i), at(b, i), at(b, j), at(a, j), ao, true)
+            end
+        end
+    end
+    for _, side in ipairs({ 1, #rows }) do
+        local row = rows[side]
+        local x, y = 0, 0
+        for i = 1, count do x, y = x + row[2 * i] / count, y + row[2 * i + 1] / count end
+        local middle = self:point(x, y, row[1])
+        for i = 1, count do
+            local a, b = at(row, i), at(row, i % count + 1)
+            if side == 1 then a, b = b, a end
+            mesh:addTriSym(middle, b, a, ao * 0.9, true)
+        end
+    end
+end
+
+-- The face of a shell between two of its rows and two of its points.
+---@param rows number[][]
+---@param k integer
+---@param i integer
+---@return ShipFace
+function Frame:plate(rows, k, i)
+    local a, b = rows[k], rows[k + 1]
+    ---@param row number[]
+    ---@param n integer
+    ---@return number[]
+    local function at(row, n) return { row[2 * n], row[2 * n + 1], row[1] } end
+    return self:face(at(a, i), at(b, i), at(b, i + 1), at(a, i + 1))
+end
+
+-- A block standing on a face, narrower at its top.
+---@param mesh MeshBuilder
+---@param face ShipFace
+---@param box number[] u, v, half its length, half its width, height
+---@param taper number|nil
+---@param single boolean|nil
+function Frame:block(mesh, face, box, taper, single)
+    local u, v, du, dv, out = unpack(box)
+    local t = taper or 0.86
+    ---@param su number
+    ---@param sv number
+    ---@return number[], number[]
+    local function corner(su, sv)
+        return face(u + su * du, v + sv * dv, -0.01), face(u + su * du * t, v + sv * dv * t, out)
+    end
+    local a, e = corner(-1, -1)
+    local b, g = corner(1, -1)
+    local c, h = corner(1, 1)
+    local d, i = corner(-1, 1)
+    mesh:addQuadSym(e, g, h, i, 0.92, not single)
+    mesh:addQuadSym(a, b, g, e, 0.62, not single)
+    mesh:addQuadSym(b, c, h, g, 0.62, not single)
+    mesh:addQuadSym(c, d, i, h, 0.62, not single)
+    mesh:addQuadSym(d, a, e, i, 0.62, not single)
+end
+
+-- Machinery scattered over a face: housings, ducts and hatches of all
+-- sizes, always in the same places.
+---@param face ShipFace
+---@param count integer
+---@param seed number
+---@param size number[] half the most length and width, and the most height
+---@param single boolean|nil
+function Frame:clutter(face, count, seed, size, single)
+    for i = 1, count do
+        local n = seed * 17.3 + i * 3.7
+        local grow = 0.30 + 0.70 * chance(n + 0.3) ^ 2
+        local long = chance(n + 0.5) > 0.72
+        local du = size[1] * grow * (long and 1.8 or 0.8)
+        local dv = size[2] * grow * (long and 0.35 or 0.9)
+        local u, v = du + chance(n) * (1 - 2 * du), dv + chance(n + 0.1) * (1 - 2 * dv)
+        self:block(self.trim, face, { u, v, du, dv, size[3] * (0.35 + 0.65 * chance(n + 0.7)) }, 0.88, single)
+    end
+end
+
+-- Lit windows in rows over a face, some decks dark, no two alike. Each is
+-- far smaller than anything else on the ship: they are what gives away how
+-- big it is.
+---@param face ShipFace
+---@param across integer
+---@param decks integer
+---@param seed number
+---@param size number[] half the width and height of one, as shares of the face
+---@param lit number|nil
+---@param single boolean|nil
+function Frame:windows(face, across, decks, seed, size, lit, single)
+    lit = lit or 0.55
+    for deck = 1, decks do
+        local v = (deck - 0.5) / decks
+        for i = 1, across do
+            local n = seed * 31.7 + deck * 57.0 + i
+            -- (whole stretches of a deck are awake or asleep together)
+            local watch = chance(seed + deck * 7.1 + math.floor(i / 5) * 1.9)
+            if chance(n) < lit * (watch > 0.45 and 1.35 or 0.35) then
+                local u = (i - 0.5) / across
+                local w = size[1] * (chance(n + 0.4) > 0.8 and 2.2 or 1)
+                self.glow:addQuadSym(face(u - w, v - size[2], 0.006), face(u + w, v - size[2], 0.006),
+                    face(u + w, v + size[2], 0.006), face(u - w, v + size[2], 0.006), 1, not single)
+            end
+        end
+    end
+end
+
+-- A side of a profile between two of its rows, from the top edge to the
+-- chine, or from the chine down to the bottom edge if `lower`.
+---@param rows number[][]
+---@param k integer
+---@param lower boolean|nil
+---@return ShipFace
+function Frame:cheek(rows, k, lower)
+    ---@param row number[]
+    ---@param bottom boolean
+    ---@return number[]
+    local function at(row, bottom)
+        local x, w, h, y = row[5] or 0, row[2], row[3], row[4] or 0
+        if lower then
+            if bottom then return { x + w * 0.56, y - h, row[1] } end
+            return { x + w * 0.96, y - h * 0.25, row[1] }
+        end
+        if bottom then return { x + w, y + h * 0.15, row[1] } end
+        return { x + w * 0.63, y + h, row[1] }
+    end
+    local a, b = rows[k], rows[k + 1]
+    return self:face(at(a, false), at(b, false), at(b, true), at(a, true))
+end
+
+-- Decks of windows and scattered machinery over a face, each the same size
+-- whatever the face's, so that it is the ship that looks big.
+---@param face ShipFace
+---@param seed number
+---@param lit number|nil
+---@param single boolean|nil
+function Frame:inhabit(face, seed, lit, single)
+    ---@param a number[]
+    ---@param b number[]
+    ---@return number
+    local function apart(a, b) return math.sqrt((a[1] - b[1]) ^ 2 + (a[2] - b[2]) ^ 2 + (a[3] - b[3]) ^ 2) end
+    local wide = apart(face(0, 0.5, 0), face(1, 0.5, 0))
+    local tall = apart(face(0.5, 0, 0), face(0.5, 1, 0))
+    self:windows(face, math.floor(wide / 0.045) + 1, math.floor(tall / 0.085 + 0.5) + 1, seed,
+        { 0.0085 / wide, 0.0055 / tall }, lit or 0.38, single)
+    self:clutter(face, math.floor(wide * tall * 7) + 2, seed + 0.5, { math.min(0.3, 0.10 / wide), math.min(0.3, 0.075 / tall), 0.016 }, single)
+end
+
 -- How far out the side of a profile is at `z` along the keel.
 ---@param rows number[][]
 ---@param z number
@@ -777,9 +1056,9 @@ local function escort(f, kind)
     f:drive(0, 0, 1.07, 0.33)
 end
 
--- Capital ships: a continuous dark waist between a keel and a broken
+-- Line ships: a continuous dark waist between a keel and a broken
 -- weather deck. The shoulders widen and move aft with displacement.
-local tiers = { compact = 1, medium = 2, large = 3, capital = 4, ironGuard = 3 }
+local tiers = { compact = 1, medium = 2, large = 3, ironGuard = 3 }
 ---@param f ShipModelFrame
 ---@param kind string
 local function naval(f, kind)
@@ -859,14 +1138,6 @@ local function naval(f, kind)
         }, true)
         f:drive(0.46, 0.32, 1.00, 0.211, "blade")
         f:vent(0.46, 0.612, 0.604, 0.088, 0.079, 5)
-        if tier == 4 then
-            f:profile(f.hull, {
-                { -0.21, 0.08, 0.09, -0.51 }, { 0.13, 0.15, 0.28, -0.73 },
-                { 0.51, 0.09, 0.45, -0.77 }, { 0.72, 0.05, 0.12, -0.36 },
-            })
-            f:wing(f.hull, { { 0.65, 0.29, 0.17, 0.18, 0.35 }, { 1.24, 0.12, 0.14, 0.32, 0.64 },
-                { 1.35, 0.044, 0.075, 0.41, 0.87 } })
-        end
     end
     f:drive(spread, -0.06, 1.04, 0.286)
     f:drive(0, 0, 1.10, 0.38)
@@ -1011,10 +1282,11 @@ end
 local function extractor(f, kind)
     local planet = kind == "jormungandr"
     local reach = ShipModels.BOW_MUZZLE[kind]
-    f:profile(f.hull, {
+    local body = {
         { -0.45, 0.23, 0.24 }, { -0.22, 0.56, 0.41 }, { 0.18, 0.69, 0.56 },
         { 0.58, 0.77, 0.64 }, { 0.79, 0.61, 0.44 },
-    })
+    }
+    f:profile(f.hull, body)
     f:bridge(0.75, 0.49, 0.28)
     f.trim:addPrism(f:point(0, 0, -reach * 0.5 + 0.01), f.l * (reach - 0.02),
         { radiusA = f.b * 0.12, radiusB = f.b * 0.225, sides = 12 })
@@ -1027,18 +1299,33 @@ local function extractor(f, kind)
         f.glow:addPrism(f:point(0, 0, z + 0.036), f.l * 0.012, { radius = r * 0.88 })
     end
     -- Wide, level shelves clear the forward capital barbettes and the coils.
-    f:profile(f.hull, {
+    local shelf = {
         { -0.42, 0.12, 0.09, 0.14, 0.34 }, { -0.34, 0.25, 0.19, 0.29, 0.34 },
         { -0.12, 0.26, 0.21, 0.31, 0.34 }, { -0.06, 0.15, 0.13, 0.19, 0.34 },
-    }, true)
+    }
+    f:profile(f.hull, shelf, true)
     coil(f, planet and 0.215 or 0.30, 0.99, 8)
     if planet then coil(f, 0.42, 1.05, 8) end
-    f:profile(f.hull, {
+    local pod = {
         { 0.27, 0.087, 0.25, 0, 0.68 }, { 0.48, 0.18, 0.47, 0, 0.68 },
         { 0.76, 0.17, 0.39, 0, 0.65 },
-    }, true)
-    f:drive(0.45, 0, 0.95, 0.30)
-    f:drive(0, -0.19, 0.92, 0.24)
+    }
+    f:profile(f.hull, pod, true)
+    if planet then
+        for k = 1, 4 do
+            f:inhabit(f:cheek(body, k), k, 0.44)
+            f:inhabit(f:cheek(body, k, true), k + 10, 0.44)
+        end
+        for k = 1, 2 do
+            f:inhabit(f:cheek(shelf, k), k + 20)
+            f:inhabit(f:cheek(pod, k), k + 30, 0.44)
+            f:inhabit(f:cheek(pod, k, true), k + 40, 0.44)
+        end
+        f:cowl(0.45, 0, 1.00, 0.27)
+        f:cowl(0, -0.19, 1.03, 0.24)
+    end
+    f:drive(0.45, 0, planet and 1.00 or 0.95, planet and 0.27 or 0.30)
+    f:drive(0, -0.19, planet and 1.03 or 0.92, 0.24)
 end
 
 -- Sphinx and the autonomous scout use a faceted sensor head, with an
@@ -1080,12 +1367,11 @@ local function survey(f, kind)
     f:drive(0, 0, 0.99, 0.25)
 end
 
--- Three twin-hull ships, each built around a different payload.
+-- Two twin-hull ships, each built around a different payload.
 ---@param f ShipModelFrame
 ---@param kind string
 local function twin(f, kind)
     local rail = kind == "basilisk"
-    local carrier = kind == "titan"
     local x = rail and 0.40 or 0.58
     local width = rail and 0.22 or 0.39
     f:profile(f.hull, {
@@ -1117,26 +1403,6 @@ local function twin(f, kind)
         f:wing(f.hull, { { 0.40, 0.34, 0.19, 0, 0.39 }, { 0.96, 0.13, 0.10, -0.30, 0.68 } })
         f:bridge(0.56, 0.34, 0.22)
         f:drive(x, 0, 1.04, 0.32)
-    elseif carrier then
-        -- Long launch trenches, recessed guide lights and an offset island.
-        f:profile(f.hull, {
-            { 0.03, 0.116, 0.11, 0.33, -0.21 }, { 0.30, 0.16, 0.18, 0.51, -0.21 },
-            { 0.62, 0.15, 0.21, 0.51, -0.21 },
-        })
-        f:bridge(0.77, 0.40, 0.19, -0.23)
-        for _, side in ipairs({ -1, 1 }) do
-            local edge = x + side * 0.207
-            f:profile(f.hull, {
-                { -0.97, 0.046, 0.13, 0.32, edge }, { -0.59, 0.081, 0.15, 0.49, edge },
-                { 0.65, 0.081, 0.13, 0.51, edge }, { 0.84, 0.047, 0.08, 0.37, edge },
-            }, true)
-            for i = 0, 12 do
-                f:box(f.glow, edge, 0.641, -0.59 + i * 0.10, 0.01, 0.009, i % 4 == 0 and 0.021 or 0.008, true)
-            end
-        end
-        f:box(f.trim, x, 0.492, 0.01, 0.15, 0.05, 0.69, true)
-        f:drive(0.32, -0.10, 1.06, 0.30)
-        f:drive(0.74, -0.05, 1.02, 0.245, "blade")
     else
         f:bridge(0.55, 0.27, 0.24)
         for i = 0, 3 do
@@ -1766,7 +2032,7 @@ local function refinery(f)
 end
 
 --- Motes: a drift of cold sparks round nothing at all, each a splinter with
---- a light in it.
+--- a light in it. Some still wear the husk they broke out of.
 ---@param f ShipModelFrame
 local function motes(f)
     local golden = math.pi * (3 - math.sqrt(5))
@@ -1775,18 +2041,21 @@ local function motes(f)
         local y = 1 - 2 * (i + 0.5) / count
         local ring, a = math.sqrt(1 - y * y), i * golden + f.variant * 6.28
         local out = 0.30 + 0.70 * ((i * 0.61803 + f.variant) % 1)
-        local at = { math.cos(a) * ring * out * f.b, y * out * f.h, math.sin(a) * ring * out * f.l }
-        local size = f.b * (0.010 + 0.014 * ((i * 0.7548) % 1))
+        local x, z = math.cos(a) * ring * out, math.sin(a) * ring * out
+        local size = 0.016 + 0.020 * ((i * 0.7548) % 1)
         -- (each points its own way)
-        ---@param mesh MeshBuilder
-        ---@param r number
-        ---@param long number
-        local function splinter(mesh, r, long)
-            mesh:addPrism(at, long, { radiusA = r, radiusB = r * 0.04, sides = 5, ao = 1,
-                yaw = i * golden * 1.7, pitch = i * 1.13 })
+        local yaw, pitch = i * golden * 1.7, i * 1.13
+        local long = size * 11
+        local dx, dy = math.cos(yaw) * math.cos(pitch) * long * f.h / f.b, math.sin(pitch) * long
+        local dz = math.sin(yaw) * math.cos(pitch) * long * f.h / f.l
+        local from, to = { x - dx, y * out - dy, z - dz }, { x + dx, y * out + dy, z + dz }
+        f:turned(f.glow, from, to, { { 0, 0.001 }, { 0.30, size * 0.62 }, { 0.42, size * 0.52 }, { 1, 0.001 } }, 5, true)
+        if i % 2 == 0 then -- the husk, broken open at the light's thick end
+            f:turned(f.hull, from, to, {
+                { 0.13, size * 0.35 }, { 0.20, size * 1.05 }, { 0.31, size * 1.45 }, { 0.40, size * 1.20 }, { 0.41, size * 0.55 },
+            }, 6, true)
+            f:turned(f.trim, from, to, { { 0.45, size * 0.55 }, { 0.50, size * 1.0 }, { 0.66, size * 0.50 } }, 5, true)
         end
-        splinter(f.glow, size, size * 13)
-        if i % 4 == 0 then splinter(f.hull, size * 1.7, size * 8) end
     end
 end
 
@@ -1795,27 +2064,55 @@ end
 ---@param f ShipModelFrame
 local function gaunt(f)
     f:profile(f.hull, {
-        { -1.00, 0.02, 0.05, -0.18 }, { -0.80, 0.09, 0.15, -0.10 }, { -0.58, 0.05, 0.10, 0.02 }, { -0.34, 0.12, 0.20, 0.10 },
-        { 0.00, 0.07, 0.13, 0.06 }, { 0.34, 0.09, 0.15, 0.00 }, { 0.66, 0.04, 0.08, -0.06 }, { 1.00, 0.01, 0.02, -0.22 },
+        { -0.98, 0.015, 0.03, -0.17 }, { -0.88, 0.055, 0.075, -0.11 }, { -0.76, 0.088, 0.13, -0.06 }, { -0.64, 0.060, 0.10, 0.00 },
+        { -0.54, 0.042, 0.08, 0.04 }, { -0.36, 0.085, 0.15, 0.10 }, { 0.00, 0.060, 0.11, 0.06 }, { 0.34, 0.066, 0.12, 0.00 },
+        { 0.66, 0.030, 0.06, -0.06 }, { 1.00, 0.008, 0.015, -0.22 },
     })
-    for i = 0, 8 do -- ribs
-        local z = -0.44 + i * 0.115
-        f.trim:addTorus(f:point(0, 0.07 - i * 0.008, z), f.b * (0.15 - 0.008 * i), f.h * 0.020, { axis = "z", ringSegs = 14, tubeSegs = 4 })
+    -- Jaws hung open under the skull
+    f:conduit(f.hull, { { 0.075, -0.09, -0.74 }, { 0.088, -0.23, -0.84 }, { 0.050, -0.29, -0.96 }, { 0.012, -0.24, -1.05 } }, 0.034, 0.008)
+    f:conduit(f.trim, { { 0.060, -0.11, -0.70 }, { 0.050, -0.27, -0.80 }, { 0.026, -0.31, -0.90 } }, 0.022, 0.006)
+    -- A crest over the back of the skull
+    f:turned(f.hull, { 0.040, 0.03, -0.74 }, { 0.085, 0.27, -0.50 }, { { 0, 0.034 }, { 0.35, 0.040 }, { 1, 0.004 } }, 6)
+    for i = 0, 10 do -- the spine: a knuckle and a thorn to each joint
+        local t = i / 10
+        local z = -0.46 + t * 1.16
+        local y = 0.235 - 0.225 * t
+        local long = 0.17 * (1 - t * 0.7)
+        f:turned(f.trim, { 0, y - 0.03, z }, { 0, y + long, z + 0.075 }, { { 0, 0.050 - 0.022 * t }, { 0.32, 0.034 - 0.015 * t }, { 1, 0.003 } }, 6, true)
+    end
+    for i = 0, 7 do -- ribs, open underneath
+        local z = -0.42 + i * 0.115
+        local w, top = 0.165 - 0.010 * i, 0.20 - i * 0.020
+        f:conduit(f.trim, {
+            { 0.018, top, z }, { w * 0.85, top - 0.08, z + 0.015 }, { w, top - 0.24, z + 0.01 }, { w * 0.42, top - 0.42 + i * 0.012, z - 0.03 },
+        }, 0.024, 0.008)
     end
     for i = 0, 3 do
         local z = -0.40 + i * 0.24
         local lean = 0.30 + 0.06 * i
-        local hip, knee = f:point(0.08, 0.08, z), f:point(0.52 + 0.08 * (i % 2), 0.98 - 0.12 * i, z + lean * 0.5)
-        local wrist, tip = f:point(0.86 - 0.07 * i, -0.30, z - 0.10 + lean), f:point(0.40, -0.98 + 0.06 * i, z - 0.36)
-        f.hull:addStrut(hip, knee, f.h * 0.060, { mirror = true, sides = 7 })
-        f.hull:addStrut(knee, wrist, f.h * 0.046, { mirror = true, sides = 7 })
-        f.hull:addStrut(wrist, tip, f.h * 0.030, { mirror = true, sides = 6 })
-        f.trim:addPrism(knee, f.h * 0.16, { axis = "z", radius = f.h * 0.085, sides = 7, mirror = true })
-        f.trim:addPrism(wrist, f.h * 0.12, { axis = "z", radius = f.h * 0.062, sides = 7, mirror = true })
-        f.glow:addPrism(tip, f.h * 0.10, { axis = "y", radiusA = f.h * 0.012, radiusB = f.h * 0.022, sides = 5, mirror = true })
+        local hip, knee = { 0.06, 0.08, z }, { 0.52 + 0.08 * (i % 2), 0.98 - 0.12 * i, z + lean * 0.5 }
+        local wrist, tip = { 0.86 - 0.07 * i, -0.30, z - 0.10 + lean }, { 0.40, -0.98 + 0.06 * i, z - 0.36 }
+        -- Long bones, thick at the joints and thin between them
+        f:turned(f.hull, hip, knee, { { 0, 0.080 }, { 0.07, 0.085 }, { 0.20, 0.046 }, { 0.62, 0.036 }, { 0.90, 0.044 }, { 0.97, 0.066 }, { 1, 0.040 } }, 8)
+        f:turned(f.hull, knee, wrist, { { 0, 0.040 }, { 0.03, 0.062 }, { 0.12, 0.036 }, { 0.70, 0.027 }, { 0.93, 0.032 }, { 0.98, 0.046 }, { 1, 0.028 } }, 8)
+        f:turned(f.hull, wrist, tip, { { 0, 0.028 }, { 0.03, 0.042 }, { 0.10, 0.026 }, { 0.75, 0.018 }, { 1, 0.010 } }, 6)
+        -- A spur past the elbow, a sinew under the thigh
+        local dy, dz = knee[2] - hip[2], knee[3] - hip[3]
+        f:turned(f.trim, knee, { knee[1] + 0.035, knee[2] + dy * 0.16, knee[3] + dz * 0.30 + 0.03 }, { { 0, 0.052 }, { 0.3, 0.040 }, { 1, 0.003 } }, 6)
+        f:conduit(f.trim, { { 0.09, 0.00, z + 0.03 }, { 0.30, 0.38 - 0.04 * i, z + lean * 0.30 + 0.02 }, { knee[1] - 0.02, knee[2] - 0.10, knee[3] + 0.015 } }, 0.016, 0.009)
+        -- Fingers, and the cold light between them
+        local fx, fy, fz = (tip[1] - wrist[1]) * 0.16, (tip[2] - wrist[2]) * 0.16, (tip[3] - wrist[3]) * 0.16
+        for k = -1, 1 do
+            f:turned(f.trim, tip, { tip[1] + fx + k * 0.030, tip[2] + fy - 0.02 * (1 - math.abs(k)), tip[3] + fz + math.abs(k) * 0.014 },
+                { { 0, 0.013 }, { 0.4, 0.012 }, { 1, 0.002 } }, 5)
+        end
+        f:turned(f.glow, { tip[1] - fx * 0.2, tip[2] - fy * 0.2, tip[3] - fz * 0.2 }, { tip[1] + fx * 0.5, tip[2] + fy * 0.5, tip[3] + fz * 0.5 },
+            { { 0, 0.004 }, { 0.5, 0.018 }, { 1, 0.003 } }, 6)
     end
-    for i = 0, 2 do -- eyes, if they are eyes
-        f:box(f.glow, 0.045 + i * 0.012, 0.0 + i * 0.03, -0.88 + i * 0.05, 0.010, 0.016, 0.014, true)
+    for i = 0, 2 do -- eyes, if they are eyes: slits, each under a brow
+        local x, y, z = 0.050 + i * 0.013, 0.005 + i * 0.024, -0.900 + i * 0.058
+        f:turned(f.glow, { x, y, z - 0.022 }, { x + 0.016, y + 0.012, z + 0.026 }, { { 0, 0.002 }, { 0.4, 0.016 }, { 1, 0.002 } }, 6)
+        f:turned(f.trim, { x - 0.006, y + 0.024, z - 0.026 }, { x + 0.014, y + 0.042, z + 0.034 }, { { 0, 0.004 }, { 0.5, 0.015 }, { 1, 0.004 } }, 5)
     end
 end
 
@@ -1928,221 +2225,859 @@ end
 -- the way for the fleet behind it.
 ---@param f ShipModelFrame
 local function flagship(f)
-    f:profile(f.hull, {
+    local trunk = {
         { -0.66, 0.16, 0.18, -0.22 }, { -0.44, 0.34, 0.32, -0.18 }, { 0.04, 0.46, 0.46, -0.12 },
         { 0.48, 0.52, 0.50, -0.08 }, { 0.80, 0.42, 0.40, -0.06 }, { 0.92, 0.28, 0.28, -0.04 },
-    })
+    }
+    f:profile(f.hull, trunk)
     f:profile(f.trim, { { -0.60, 0.13, 0.08, 0.02 }, { -0.36, 0.27, 0.12, 0.18 }, { 0.10, 0.36, 0.14, 0.32 }, { 0.60, 0.38, 0.14, 0.36 } })
-    -- The arch: two horns that nearly meet
+    f:ports(trunk, -0.19, -0.58, -0.22, 8, 0.020)
+    for k = 1, 4 do
+        f:inhabit(f:cheek(trunk, k), k)
+        f:inhabit(f:cheek(trunk, k, true), k + 10, 0.44)
+    end
+    -- The arch: two horns, scaled, that nearly meet
     local c = f:point(0, 0.04, -0.72)
     local r = f.b * 0.80
-    for i = 0, 9 do
-        local a = math.pi * (0.5 + 0.09) + i * math.pi * 1.82 / 10
-        f.hull:addTorus(c, r, r * (0.055 + 0.055 * math.sin((i + 0.5) / 10 * math.pi)), {
-            axis = "z", ringSegs = 4, tubeSegs = 6, minorRy = f.l * 0.050, arcStart = a + 0.025, arcEnd = a + math.pi * 0.182 - 0.025,
-        })
+    ---@param a number
+    ---@return number
+    local function thick(a) -- from the root at the bottom to the tip, 0 to 1
+        return r * (0.030 + 0.085 * math.sin(math.min(1, a * 1.25 + 0.22) * math.pi) ^ 0.8 * (1 - a * 0.35))
     end
-    f.trim:addTorus(c, r, r * 0.038, { axis = "z", ringSegs = 48, tubeSegs = 4, arcStart = math.pi * 0.58, arcEnd = math.pi * 2.42 })
-    f.glow:addTorus(c, r * 0.915, r * 0.012, { axis = "z", ringSegs = 48, tubeSegs = 4, arcStart = math.pi * 0.58, arcEnd = math.pi * 2.42 })
-    f:brace({ 0.14, -0.20, -0.52 }, { 0.30, -1.24, -0.72 }, 0.16)
-    f:brace({ 0.24, -0.10, -0.40 }, { 0.76, -0.30, -0.72 }, 0.13)
-    f:brace({ 0.24, 0.02, -0.34 }, { 0.68, 0.74, -0.72 }, 0.10)
-    -- Seven cradles, the middle one tallest
+    ---@param t number
+    ---@param size number
+    ---@param out number
+    ---@param deep number
+    ---@return number[][]
+    local function across(t, size, out, deep)
+        local a = -math.pi * 0.5 + 0.03 + t * math.pi * 0.905
+        local cs, sn = math.cos(a), math.sin(a)
+        return { { c[1] + cs * (r + out), c[2] + sn * (r + out), c[3] }, { cs * size, sn * size, 0 }, { 0, 0, -deep } }
+    end
+    local scales = 11
+    ---@type number[][][], number[][][], number[][][]
+    local horn, lining, ridge = {}, {}, {}
+    for i = 0, scales - 1 do
+        local t0, t1 = i / scales, (i + 1) / scales
+        local s0, s1 = thick(t0), thick(t1)
+        horn[#horn + 1] = across(t0 + 0.002, s0 * 0.86, 0, f.l * 0.046 * (1 - t0 * 0.55))
+        horn[#horn + 1] = across(t0 + 0.012, s0 * 1.04, 0, f.l * 0.054 * (1 - t0 * 0.55))
+        horn[#horn + 1] = across(t1 - 0.006, s1 * 0.94, 0, f.l * 0.047 * (1 - t1 * 0.55))
+    end
+    horn[#horn + 1] = across(1.012, r * 0.004, 0, f.l * 0.002)
+    for i = 0, 36 do
+        local t = i / 36 * 0.985
+        lining[i + 1] = across(t, r * 0.012, -thick(t) * 0.99, f.l * 0.0065)
+        ridge[i + 1] = across(t, r * 0.014, thick(t) * 1.02, f.l * 0.011 * (1 - t * 0.5))
+    end
+    f.hull:addSkin(horn, 10, { mirror = true })
+    f.glow:addSkin(lining, 4, { mirror = true })
+    f.trim:addSkin(ridge, 6, { mirror = true, ao = 0.7 })
+    f.trim:addPrism(f:point(0, -1.355, -0.72), f.b * 0.13, { axis = "x", radius = f.h * 0.17, sides = 12 }) -- where the roots join
+    -- The arms that carry it, each in a socket at both ends
+    local arm = { { 0, 0.150 }, { 0.10, 0.150 }, { 0.12, 0.105 }, { 0.50, 0.078 }, { 0.84, 0.074 }, { 0.86, 0.110 }, { 1, 0.110 } }
+    for _, ends in ipairs({
+        { { 0.14, -0.24, -0.52 }, { 0.30, -1.26, -0.72 } },
+        { { 0.24, -0.14, -0.40 }, { 0.74, -0.30, -0.72 } },
+        { { 0.24, 0.02, -0.34 }, { 0.62, 0.72, -0.72 } },
+    }) do
+        f:turned(f.hull, ends[1], ends[2], arm, 10)
+    end
+    f:conduit(f.trim, { { 0.28, -0.24, -0.34 }, { 0.44, -0.34, -0.50 }, { 0.60, -0.42, -0.62 }, { 0.70, -0.46, -0.71 } }, 0.034, 0.024)
+    -- The eye at the bow that the way is opened from
+    f:lathe(f.trim, 0, -0.22, {
+        { -0.70, 0.02 }, { -0.70, 0.10 }, { -0.735, 0.115 }, { -0.738, 0.145 }, { -0.775, 0.165 },
+    }, 20)
+    f:lathe(f.hull, 0, -0.22, {
+        { -0.775, 0.165 }, { -0.785, 0.185 }, { -0.777, 0.210 }, { -0.758, 0.212 }, { -0.753, 0.185 }, { -0.735, 0.185 }, { -0.690, 0.220 }, { -0.560, 0.310 },
+    }, 20)
+    f.glow:addPrism(f:point(0, -0.22, -0.703), f.l * 0.008, { radius = f.h * 0.090, sides = 16 })
+    -- Seven cradles, the middle one tallest: a cup, a lit gap, and a cap
+    -- held over it on six prongs
     for i = 1, 7 do
         local z = -0.34 + (i - 1) * 0.145
         local lift = 0.30 + 0.12 * math.min(1, (z + 0.40) * 2.2)
-        local size = f.h * (0.165 + (i == 4 and 0.055 or 0))
-        f.hull:addPrism(f:point(0, lift + 0.16, z), f.h * 0.22, { axis = "y", radiusA = size * 1.34, radiusB = size * 1.02, sides = 10 })
-        f.glow:addPrism({ 0, (lift + 0.30) * f.h, z * f.l }, f.h * 0.07, { axis = "y", radiusA = size * 0.90, radiusB = size * 0.86, sides = 12 })
-        f.trim:addPrism({ 0, (lift + 0.40) * f.h, z * f.l }, f.h * 0.16, { axis = "y", radiusA = size * 0.98, radiusB = size * 0.30, sides = 12 })
+        local s = 0.165 + (i == 4 and 0.055 or 0)
+        local foot, top = { 0, lift, z }, { 0, lift + (i == 4 and 0.60 or 0.48), z }
+        f:turned(f.hull, foot, top, {
+            { 0, s * 1.32 }, { 0.15, s * 1.32 }, { 0.19, s * 1.20 }, { 0.42, s * 1.02 }, { 0.44, s * 1.16 }, { 0.52, s * 1.16 }, { 0.53, s * 0.86 },
+        }, 16, true)
+        f:turned(f.glow, foot, top, { { 0.52, s * 0.80 }, { 0.68, s * 0.80 } }, 16, true)
+        f:turned(f.trim, foot, top, {
+            { 0.66, s * 0.84 }, { 0.665, s * 1.10 }, { 0.71, s * 1.13 }, { 0.82, s * 0.98 }, { 0.91, s * 0.66 }, { 0.96, s * 0.30 }, { 1, s * 0.05 },
+        }, 16, true)
+        for k = 0, 5 do
+            local a = (k + 0.5) * math.pi / 3
+            local cs, sn = math.cos(a) * s * f.h, math.sin(a) * s * f.h
+            local y, tall = lift * f.h, (top[2] - lift) * f.h
+            f.hull:addStrut({ cs * 1.20, y + tall * 0.30, z * f.l + sn * 1.20 }, { cs * 1.08, y + tall * 0.74, z * f.l + sn * 1.08 },
+                s * f.h * 0.085, { sides = 5 })
+        end
     end
-    -- Mantle: broad, layered, swept like a robe
+    -- Service lines either side of them
+    f:conduit(f.trim, { { 0.17, 0.10, -0.50 }, { 0.215, 0.29, -0.30 }, { 0.245, 0.425, 0.00 }, { 0.255, 0.485, 0.34 }, { 0.255, 0.44, 0.62 } }, 0.030, 0.034)
+    -- Mantle: broad, layered, swept like a robe, with a rolled leading edge
+    -- and pleats down it
     f:wing(f.hull, { { 0.34, 0.50, 0.24, -0.10, 0.34 }, { 0.66, 0.36, 0.18, -0.14, 0.50 }, { 0.98, 0.17, 0.10, -0.10, 0.76 }, { 1.08, 0.06, 0.05, 0.02, 0.98 } })
     f:wing(f.hull, { { 0.36, 0.24, 0.12, 0.18, 0.50 }, { 0.62, 0.16, 0.09, 0.16, 0.62 }, { 0.80, 0.06, 0.05, 0.22, 0.78 } })
+    f:conduit(f.hull, { { 0.36, -0.10, -0.14 }, { 0.66, -0.14, 0.15 }, { 0.98, -0.10, 0.60 }, { 1.075, 0.02, 0.92 } }, 0.070, 0.022)
+    for i, pleat in ipairs({ { 0.50, 0.060, 0.26, 0.90 }, { 0.62, 0.030, 0.30, 0.90 }, { 0.74, 0.005, 0.42, 0.90 }, { 0.86, -0.025, 0.56, 0.91 }, { 0.96, -0.025, 0.68, 0.93 } }) do
+        local x, y, fore, aft = pleat[1], pleat[2], pleat[3], pleat[4]
+        f.trim:addBeveledBox(f:point(x, y, (fore + aft) * 0.5), f:point(0.036, 0.030 - i * 0.002, (aft - fore) * 0.5), f.h * 0.014,
+            { mirror = true, roll = -0.10, aftScale = 0.70, ao = 0.75 })
+    end
     for i = 0, 6 do f:box(f.glow, 0.42 + i * 0.07, 0.09 - i * 0.012, 0.18 + i * 0.075, 0.006, 0.006, 0.020, true) end
-    f:drive(0.56, -0.10, 1.03, 0.26, "blade")
-    f:drive(0.22, -0.06, 1.08, 0.24, "blade")
+    f:manifold(0.90, 0.22, 0.02, 0.86)
+    f:cowl(0.57, -0.10, 1.03, 0.255)
+    f:drive(0.57, -0.10, 1.03, 0.255)
+    f:cowl(0.23, -0.06, 1.08, 0.235)
+    f:drive(0.23, -0.06, 1.08, 0.235)
 end
 
 -- Cetus: a whale of a hull with two siege guns in its flanks and four
 -- anchor legs folded beneath.
 ---@param f ShipModelFrame
 local function siegePlatform(f)
-    f:profile(f.hull, {
+    local trunk = {
         { -0.98, 0.20, 0.22, -0.18 }, { -0.76, 0.44, 0.46, -0.08 }, { -0.36, 0.56, 0.64, 0.02 },
         { 0.10, 0.54, 0.66, 0.06 }, { 0.50, 0.40, 0.48, 0.08 }, { 0.82, 0.24, 0.28, 0.08 }, { 0.92, 0.18, 0.20, 0.08 },
-    })
+    }
+    f:profile(f.hull, trunk)
     -- Brow and mouth line
     f:profile(f.hull, { { -1.02, 0.17, 0.07, 0.04 }, { -0.80, 0.36, 0.12, 0.30 }, { -0.48, 0.40, 0.13, 0.54 }, { -0.10, 0.28, 0.10, 0.68 } })
     f:profile(f.glow, { { -0.965, 0.19, 0.016, -0.14 }, { -0.85, 0.345, 0.016, -0.10 }, { -0.70, 0.47, 0.014, -0.06 } })
+    f:ports(trunk, 0.10, -0.66, -0.40, 6, 0.022)
+    for k = 2, 5 do
+        f:inhabit(f:cheek(trunk, k), k)
+        f:inhabit(f:cheek(trunk, k, true), k + 10)
+    end
+    -- The pleats of its throat
+    for _, x in ipairs({ 0.045, 0.125, 0.205, 0.285 }) do
+        f:conduit(f.trim, {
+            { x * 0.40, -0.395, -0.970 }, { x * 0.82, -0.540, -0.76 }, { x, -0.622, -0.36 }, { x, -0.605, 0.10 }, { x * 0.76, -0.405, 0.48 },
+        }, 0.026, 0.020)
+    end
     f:bridge(0.86, 0.20, 0.17)
-    -- Siege guns
-    local r = f.h * 0.19
-    f.trim:addPrism(f:point(0.76, 0.14, -0.40), f.l * 1.24, { radiusA = r * 0.80, radiusB = r, sides = 14, mirror = true })
-    f.hull:addPrism(f:point(0.76, 0.14, -0.98), f.l * 0.12, { radiusA = r * 1.24, radiusB = r * 1.12, sides = 14, mirror = true })
-    f.glow:addPrism(f:point(0.76, 0.14, -1.045), f.l * 0.008, { radius = r * 0.62, sides = 14, mirror = true })
-    for _, z in ipairs({ -0.66, -0.50, -0.34 }) do
-        f.hull:addPrism(f:point(0.76, 0.14, z), f.l * 0.055, { radius = r * 1.25, sides = 14, mirror = true })
-        f.glow:addPrism(f:point(0.76, 0.14, z + 0.04), f.l * 0.010, { radius = r * 1.06, sides = 14, mirror = true })
+    -- Blowhole: a flash vent behind the bridge
+    f:turned(f.trim, { 0, 0.50, 0.54 }, { 0, 0.66, 0.55 }, { { 0, 0.19 }, { 0.62, 0.17 }, { 0.72, 0.19 }, { 1, 0.17 }, { 1, 0.115 }, { 0.80, 0.105 } }, 16, true)
+    f:turned(f.glow, { 0, 0.50, 0.54 }, { 0, 0.66, 0.55 }, { { 0.78, 0.100 }, { 0.84, 0.100 } }, 12, true)
+    -- Siege guns: a rifled bore with a chamber alight at the bottom
+    local gx, gy, r = 0.76, 0.14, 0.19
+    f:lathe(f.trim, gx, gy, {
+        { -0.90, r * 0.06 }, { -0.90, r * 0.50 }, { -0.935, r * 0.53 }, { -0.938, r * 0.64 }, { -0.975, r * 0.68 }, { -0.978, r * 0.79 }, { -1.035, r * 0.88 },
+    }, 20)
+    f:lathe(f.hull, gx, gy, {
+        { -1.035, r * 0.88 }, { -1.050, r * 0.98 }, { -1.050, r * 1.14 }, { -1.035, r * 1.26 }, { -0.985, r * 1.28 }, { -0.980, r * 1.08 },
+        { -0.965, r * 1.08 }, { -0.960, r * 1.26 }, { -0.930, r * 1.22 }, { -0.905, r * 0.90 }, { -0.895, r * 0.80 },
+    }, 20)
+    f:lathe(f.trim, gx, gy, { { -0.92, r * 0.80 }, { -0.20, r * 0.97 } }, 18)
+    f.glow:addPrism(f:point(gx, gy, -0.903), f.l * 0.008, { radius = f.h * r * 0.44, sides = 16, mirror = true })
+    for i, z in ipairs({ -0.70, -0.54, -0.38 }) do
+        local o = r * (1.20 + i * 0.05)
+        f:lathe(f.hull, gx, gy, {
+            { z - 0.050, r * 0.84 }, { z - 0.050, o - 0.022 }, { z - 0.040, o }, { z + 0.036, o + 0.006 }, { z + 0.046, o - 0.018 }, { z + 0.046, r * 0.84 },
+        }, 20)
+        f:turned(f.glow, { gx, gy, z + 0.058 }, { gx, gy, z + 0.072 }, { { 0, r * 1.05 }, { 1, r * 1.05 } }, 20)
     end
-    f:profile(f.hull, {
-        { -0.24, 0.16, 0.26, 0.12, 0.76 }, { 0, 0.25, 0.42, 0.10, 0.74 }, { 0.40, 0.23, 0.38, 0.08, 0.70 }, { 0.62, 0.14, 0.24, 0.06, 0.62 },
-    }, true)
-    -- Anchor legs
+    for i = 0, 3 do -- tension rods from the muzzle back to the housing
+        local a = (i + 0.5) * math.pi / 2
+        local cx, cy = gx * f.b + math.cos(a) * r * 1.13 * f.h, gy * f.h + math.sin(a) * r * 1.13 * f.h
+        f.trim:addStrut({ cx, cy, -0.94 * f.l }, { cx, cy, -0.20 * f.l }, f.h * 0.017, { mirror = true, sides = 6 })
+    end
+    local housing = {
+        { -0.26, 0.15, 0.25, 0.12, 0.76 }, { -0.18, 0.20, 0.33, 0.12, 0.755 }, { 0, 0.25, 0.42, 0.10, 0.74 }, { 0.40, 0.23, 0.38, 0.08, 0.70 },
+        { 0.62, 0.14, 0.24, 0.06, 0.62 }, { 0.72, 0.06, 0.12, 0.06, 0.56 },
+    }
+    f:profile(f.hull, housing, true)
+    f:ports(housing, 0.10, 0.44, 0.60, 4, 0.020)
+    for k = 2, 4 do
+        f:inhabit(f:cheek(housing, k), k + 20, 0.30)
+        f:inhabit(f:cheek(housing, k, true), k + 30, 0.44)
+    end
+    -- Recoil cylinders over each gun, and the feed from the hull
+    f:turned(f.hull, { gx, 0.50, -0.30 }, { gx, 0.53, 0.18 }, { { 0, 0.050 }, { 0.02, 0.075 }, { 0.90, 0.075 }, { 1, 0.045 } }, 12)
+    f:turned(f.trim, { gx, 0.44, -0.56 }, { gx, 0.50, -0.29 }, { { 0, 0.038 }, { 1, 0.038 } }, 8, false, 2.7)
+    f:box(f.trim, gx, 0.42, -0.56, 0.045, 0.085, 0.018, true)
+    f:conduit(f.trim, { { 0.36, 0.52, 0.16 }, { 0.46, 0.62, 0.14 }, { 0.58, 0.60, 0.18 }, { 0.65, 0.44, 0.22 } }, 0.050, 0.044)
+    f:conduit(f.trim, { { 0.34, 0.48, 0.28 }, { 0.44, 0.58, 0.27 }, { 0.55, 0.56, 0.30 }, { 0.62, 0.40, 0.33 } }, 0.050, 0.044)
+    for i = 0, 2 do -- armour on the housing, stood off on bolts
+        local z = 0.02 + i * 0.155
+        local x = flank(housing, z) + 0.012
+        f.trim:addBeveledBox(f:point(x, 0.09, z), f:point(0.022, 0.17, 0.064), f.h * 0.022, { mirror = true, ao = 0.72 })
+        for _, s in ipairs({ -1, 1 }) do
+            f.hull:addPrism(f:point(x + 0.022, 0.09 + s * 0.11, z), f.b * 0.022, { axis = "x", radius = f.h * 0.024, sides = 8, mirror = true })
+        end
+    end
+    -- Anchor legs: thigh, knee drum, a ram down the shin, and a clawed foot
     for _, leg in ipairs({ { 0.46, -0.50, 0.92, -0.70 }, { 0.42, 0.28, 0.90, 0.50 } }) do
-        local hip, knee = f:point(leg[1], -0.38, leg[2]), f:point(leg[3], -0.62, (leg[2] + leg[4]) * 0.5)
-        local foot = f:point(leg[3] + 0.08, -1.26, leg[4])
-        f.hull:addStrut(hip, knee, f.h * 0.13, { mirror = true, sides = 6 })
-        f.trim:addStrut(knee, foot, f.h * 0.085, { mirror = true, sides = 8 })
-        f.trim:addPrism(knee, f.b * 0.08, { axis = "z", radius = f.h * 0.17, sides = 12, mirror = true })
-        f.hull:addPrism(foot, f.h * 0.14, { axis = "y", radiusA = f.h * 0.27, radiusB = f.h * 0.15, sides = 8, mirror = true })
-        f.glow:addPrism({ foot[1], foot[2] - f.h * 0.075, foot[3] }, f.h * 0.012, { axis = "y", radius = f.h * 0.17, sides = 8, mirror = true })
+        local mid = (leg[2] + leg[4]) * 0.5
+        local hip, knee = { leg[1], -0.36, leg[2] }, { leg[3], -0.62, mid }
+        local ankle = { leg[3] + 0.075, -1.16, leg[4] - (leg[4] - mid) * 0.12 }
+        f:turned(f.hull, hip, knee, { { 0, 0.18 }, { 0.14, 0.18 }, { 0.18, 0.135 }, { 0.72, 0.105 }, { 0.80, 0.135 }, { 1, 0.13 } }, 10)
+        f:turned(f.hull, knee, ankle, { { 0, 0.12 }, { 0.10, 0.125 }, { 0.50, 0.100 }, { 0.54, 0.118 }, { 0.62, 0.118 }, { 0.63, 0.07 } }, 10)
+        f:turned(f.trim, knee, ankle, { { 0.60, 0.064 }, { 1, 0.064 } }, 10, false, 2.75)
+        f:turned(f.trim, { leg[1] + 0.16, -0.56, leg[2] + (mid - leg[2]) * 0.4 }, { leg[3] + 0.02, -0.92, mid + (leg[4] - mid) * 0.45 },
+            { { 0, 0.050 }, { 0.55, 0.050 }, { 0.56, 0.028 }, { 1, 0.028 } }, 8)
+        f.trim:addPrism(f:point(unpack(knee)), f.b * 0.095, { axis = "z", radius = f.h * 0.155, sides = 16, mirror = true })
+        f.hull:addPrism(f:point(unpack(knee)), f.b * 0.125, { axis = "z", radius = f.h * 0.080, sides = 12, mirror = true })
+        local foot = { leg[3] + 0.08, -1.10, leg[4] }
+        local sole = { foot[1], -1.325, foot[3] }
+        f:turned(f.hull, foot, sole, { { 0, 0.09 }, { 0.12, 0.13 }, { 0.40, 0.15 }, { 0.72, 0.25 }, { 0.90, 0.27 }, { 1, 0.25 }, { 1, 0.19 }, { 0.93, 0.18 } }, 16)
+        f:turned(f.glow, foot, sole, { { 0.91, 0.165 }, { 0.955, 0.165 } }, 16)
+        for k = 0, 3 do
+            local a = (k + 0.5) * math.pi / 2
+            local cs, sn = math.cos(a) * f.h, math.sin(a) * f.h
+            f:turned(f.trim, { foot[1] + cs * 0.17 / f.b, -1.19, foot[3] + sn * 0.17 / f.l }, { foot[1] + cs * 0.37 / f.b, -1.40, foot[3] + sn * 0.37 / f.l },
+                { { 0, 0.050 }, { 0.45, 0.046 }, { 1, 0.006 } }, 6)
+        end
     end
-    -- Flukes
+    -- Flukes, two plates each
     f:wing(f.hull, { { 0.14, 0.17, 0.11, 0.10, 0.74 }, { 0.52, 0.13, 0.09, 0.18, 0.88 }, { 0.86, 0.04, 0.04, 0.30, 1.08 } })
-    f:drive(0.26, -0.02, 1.02, 0.24)
-    f:drive(0, 0.14, 1.06, 0.20)
+    f:wing(f.trim, { { 0.20, 0.10, 0.05, 0.215, 0.80 }, { 0.50, 0.075, 0.04, 0.265, 0.92 }, { 0.72, 0.02, 0.02, 0.310, 1.04 } })
+    f:conduit(f.hull, { { 0.16, 0.10, 0.575 }, { 0.52, 0.18, 0.750 }, { 0.86, 0.30, 1.040 }, { 0.90, 0.32, 1.120 } }, 0.050, 0.014)
+    f:cowl(0.325, -0.06, 1.02, 0.225)
+    f:drive(0.325, -0.06, 1.02, 0.225)
+    f:cowl(0, 0.36, 1.05, 0.185)
+    f:drive(0, 0.36, 1.05, 0.185)
 end
 
--- Ouroboros: the hull is the ring, plated like a snake, its head closing on
+-- Ouroboros: the hull is the ring, scaled like a snake, its head closing on
 -- its own tail at the bow. The crew live in the middle.
 ---@param f ShipModelFrame
 local function jumpBreaker(f)
     local rx, rz = f.b * 0.80, f.l * 0.80
-    local n = 26
-    local gap = 0.17
     ---@param a number angle from the bow
-    ---@param out number
+    ---@param out number in half-beams
     ---@param y number
     ---@return number[]
-    local function on(a, out, y) return { math.sin(a) * (rx + out), y * f.h, -math.cos(a) * (rz + out) } end
+    local function on(a, out, y)
+        return { math.sin(a) * (rx + out * f.b) / f.b, y, -math.cos(a) * (rz + out * f.b) / f.l }
+    end
+    ---@param a number
+    ---@param w number half-width, in half-beams
+    ---@param h number half-height
+    ---@param y number|nil
+    ---@return number[][]
+    local function across(a, w, h, y)
+        return { f:point(unpack(on(a, 0, y or 0))), { math.sin(a) * w * f.b, 0, -math.cos(a) * w * f.b }, { 0, h * f.h, 0 } }
+    end
+    -- The body, thick behind the head and thin at the tail, each scale
+    -- standing proud over the front of the one behind it
+    local first, last = 0.27, 2 * math.pi - 0.24
+    ---@param t number
+    ---@return number, number
+    local function girth(t) return 0.170 - 0.108 * t ^ 1.7, 0.40 - 0.24 * t ^ 1.7 end
+    local n = 30
+    local step = (last - first) / n
+    ---@type number[][][]
+    local skin = {}
     for i = 0, n - 1 do
         local t = i / (n - 1)
-        local a = gap + (i + 0.5) / n * (2 * math.pi - gap * 1.6)
-        -- Thick at the head, thin at the tail
-        local w = f.b * (0.175 - 0.105 * t ^ 1.6)
-        local step = (rx + rz) * 0.5 * 2 * math.pi / n
-        local c = on(a, 0, 0)
-        f.hull:addBeveledBox(c, { w, f.h * (0.40 - 0.22 * t ^ 1.6), step * 0.50 }, w * 0.42, { yaw = -a - math.pi * 0.5, ao = i % 2 == 0 and 0.95 or 0.84 })
-        if i % 2 == 0 and i > 1 then
-            local fin = on(a, 0, 0.40 - 0.22 * t ^ 1.6)
-            f.trim:addBox(fin, { w * 0.20, f.h * 0.09, step * 0.36 }, { yaw = -a - math.pi * 0.5 })
+        local a = first + i * step
+        local w, h = girth(t)
+        skin[#skin + 1] = across(a + step * 0.02, w * 0.90, h * 0.88)
+        skin[#skin + 1] = across(a + step * 0.40, w * 0.99, h * 0.98)
+        skin[#skin + 1] = across(a + step * 0.88, w * 1.03, h * 1.04)
+        skin[#skin + 1] = across(a + step * 0.96, w * 0.96, h * 0.96)
+        -- A thorn raked back over the next, and the light along the inside
+        f:turned(f.trim, on(a + step * 0.25, 0, h * 0.88), on(a + step * 1.18, 0, h * 1.02 + 0.15 * (1 - t * 0.65)),
+            { { 0, 0.085 * (1 - t * 0.5) }, { 0.45, 0.062 * (1 - t * 0.5) }, { 1, 0.005 } }, 6, true)
+        f:turned(f.glow, on(a + step * 0.22, -w * 1.0, 0), on(a + step * 0.80, -w * 1.03, 0),
+            { { 0, 0.012 }, { 0.12, 0.034 }, { 0.88, 0.034 }, { 1, 0.012 } }, 6, true)
+        -- Decks along the outside of each scale
+        local a1, a2, o1, o2, y1, y2 = a + step * 0.42, a + step * 0.86, w * 0.958, w * 0.990, h * 0.24, h * 0.26
+        f:inhabit(f:face(on(a2, o2, -y2), on(a1, o1, -y1), on(a1, o1, y1), on(a2, o2, y2)), i + 1, i % 5 == 2 and 0 or 0.44, true)
+        if i % 5 == 2 then -- a clamp round it, where the coil inside is fed
+            f.trim:addSkin({ across(a + step * 0.42, w * 1.01, h * 1.00), across(a + step * 0.44, w * 1.09, h * 1.10),
+                across(a + step * 0.60, w * 1.09, h * 1.10), across(a + step * 0.62, w * 1.01, h * 1.00) }, 12, { ao = 0.7 })
         end
-        f.glow:addBox(on(a, -w * 1.01, 0), { w * 0.03, f.h * 0.035, step * 0.30 }, { yaw = -a - math.pi * 0.5 })
     end
-    -- The head: two jaws around the tip of the tail
-    local h = on(gap * 0.55, 0, 0)
+    -- The tail runs into the mouth
+    skin[#skin + 1] = across(last + 0.10, 0.050, 0.120)
+    skin[#skin + 1] = across(last + 0.36, 0.022, 0.050)
+    f.hull:addSkin(skin, 12)
+    -- The head: skull and jaw, open round it
+    f.hull:addSkin({
+        across(-0.125, 0.045, 0.040, 0.165), across(-0.105, 0.085, 0.085, 0.185), across(-0.02, 0.135, 0.130, 0.245),
+        across(0.07, 0.190, 0.185, 0.275), across(0.16, 0.215, 0.250, 0.220), across(0.26, 0.195, 0.330, 0.110), across(0.36, 0.165, 0.360, 0.030),
+    }, 12)
+    f.hull:addSkin({
+        across(-0.100, 0.040, 0.035, -0.255), across(-0.080, 0.075, 0.060, -0.270), across(0.02, 0.120, 0.085, -0.285),
+        across(0.12, 0.165, 0.120, -0.265), across(0.24, 0.180, 0.200, -0.180), across(0.34, 0.160, 0.260, -0.090),
+    }, 12)
     for _, s in ipairs({ -1, 1 }) do
-        f.hull:addBeveledBox({ h[1] - f.b * 0.02, s * f.h * 0.27, h[3] }, { f.b * 0.215, f.h * 0.16, f.b * 0.17 }, f.b * 0.05, { aftScale = 0.8 })
+        -- Brow, eye, horn, fang and the hinge of the jaw, on either side
+        f:turned(f.trim, on(0.00, s * 0.115, 0.345), on(0.19, s * 0.200, 0.385), { { 0, 0.020 }, { 0.4, 0.055 }, { 1, 0.030 } }, 6, true)
+        f:turned(f.glow, on(0.030, s * 0.142, 0.290), on(0.105, s * 0.186, 0.300), { { 0, 0.006 }, { 0.45, 0.050 }, { 1, 0.006 } }, 8, true)
+        f:turned(f.hull, on(0.17, s * 0.130, 0.34), on(0.44, s * 0.215, 0.72), { { 0, 0.085 }, { 0.12, 0.095 }, { 0.16, 0.070 }, { 0.6, 0.044 }, { 1, 0.005 } }, 8, true)
+        f:turned(f.trim, on(-0.055, s * 0.085, 0.14), on(-0.020, s * 0.078, -0.155), { { 0, 0.038 }, { 0.4, 0.028 }, { 1, 0.003 } }, 6, true)
+        f:turned(f.trim, on(-0.050, s * 0.062, -0.24), on(-0.030, s * 0.066, -0.06), { { 0, 0.026 }, { 1, 0.003 } }, 6, true)
+        f:turned(f.trim, on(0.225, s * 0.145, -0.05), on(0.225, s * 0.212, -0.05), { { 0, 0.11 }, { 0.8, 0.11 }, { 1, 0.075 } }, 12, true)
     end
-    f.glow:addBox({ h[1] + f.b * 0.05, f.h * 0.30, h[3] - f.b * 0.165 }, { f.b * 0.04, f.h * 0.04, f.b * 0.012 })
-    f.glow:addBox({ h[1] + f.b * 0.05, f.h * 0.30, h[3] + f.b * 0.165 }, { f.b * 0.04, f.h * 0.04, f.b * 0.012 })
+    -- Decks for the guns, the same height on the thin side as on the thick
+    -- (each just wider than its pad, at the sockets in hulls.toml)
+    for _, deck in ipairs({ { 0.697, -0.395, 0.52 }, { 0.80, 0.026, 0.42 }, { 0.736, 0.316, 0.34 } }) do
+        f:turned(f.hull, { deck[1], -0.30, deck[2] }, { deck[1], 0.44, deck[2] }, {
+            { 0, deck[3] * 0.45 }, { 0.55, deck[3] * 0.94 }, { 0.72, deck[3] * 1.04 }, { 0.92, deck[3] * 1.04 }, { 1, deck[3] },
+        }, 16)
+    end
     -- Spurs, as wide on the thin side as on the thick: the guns are placed by
     -- the hull's middle, and it has to lie on the keel
-    f.hull:addStrut({ rx * 0.98, 0, 0 }, { f.b * 1.08, 0, 0 }, f.h * 0.06, { mirror = true, sides = 6 })
-    f.hull:addPrism({ f.b * 1.08, 0, 0 }, f.l * 0.12, { radius = f.h * 0.09, sides = 8, mirror = true })
+    f:turned(f.hull, { 0.80, 0, 0 }, { 1.05, 0, 0 }, { { 0, 0.11 }, { 0.66, 0.095 }, { 0.70, 0.060 }, { 1, 0.050 } }, 10)
+    f:turned(f.hull, { 1.05, 0, -0.085 }, { 1.05, 0, 0.085 }, { { 0, 0.03 }, { 0.12, 0.085 }, { 0.42, 0.095 }, { 0.43, 0.070 }, { 0.57, 0.070 }, { 0.58, 0.095 }, { 0.88, 0.085 }, { 1, 0.03 } }, 12)
+    f:turned(f.glow, { 1.05, 0, -0.085 }, { 1.05, 0, 0.085 }, { { 0.44, 0.080 }, { 0.56, 0.080 } }, 12)
     -- The hub
-    f:profile(f.hull, {
+    local hub = {
         { -0.40, 0.07, 0.16 }, { -0.26, 0.19, 0.40 }, { 0.04, 0.25, 0.56 }, { 0.30, 0.20, 0.44 }, { 0.72, 0.13, 0.28 },
-    })
+    }
+    f:profile(f.hull, hub)
+    f:ports(hub, 0.10, -0.20, 0.02, 5, 0.030)
+    for k = 1, 4 do
+        f:inhabit(f:cheek(hub, k), k + 40, 0.44)
+        f:inhabit(f:cheek(hub, k, true), k + 50, 0.44)
+    end
+    f:ports(hub, 0.06, 0.34, 0.56, 5, 0.026)
     f:bridge(0.62, 0.06, 0.12)
-    f.trim:addTorus({ 0, 0, 0 }, f.b * 0.38, f.b * 0.024, { axis = "y", ringSegs = 36, tubeSegs = 6 })
-    f.glow:addTorus({ 0, 0, 0 }, f.b * 0.355, f.b * 0.008, { axis = "y", ringSegs = 36, tubeSegs = 4 })
-    f:brace({ 0.16, 0, -0.12 }, { 0.66, 0, -0.30 }, 0.13)
-    f:brace({ 0.18, 0, 0.14 }, { 0.68, 0, 0.28 }, 0.13)
+    f:vent(0, 0.445, 0.44, 0.085, 0.050, 4)
+    -- The coil round the hub, on eight blocks
+    f.trim:addTorus({ 0, 0, 0 }, f.b * 0.38, f.b * 0.022, { axis = "y", ringSegs = 48, tubeSegs = 8 })
+    f.glow:addTorus({ 0, 0, 0 }, f.b * 0.355, f.b * 0.007, { axis = "y", ringSegs = 48, tubeSegs = 4 })
+    for i = 0, 7 do
+        local a = (i + 0.5) * math.pi / 4
+        f.hull:addBeveledBox({ math.sin(a) * f.b * 0.385, 0, math.cos(a) * f.b * 0.385 }, { f.b * 0.040, f.h * 0.115, f.b * 0.034 }, f.b * 0.012, { yaw = a })
+    end
+    -- Spokes, with a feed line along each
+    local spoke = { { 0, 0.17 }, { 0.16, 0.17 }, { 0.19, 0.115 }, { 0.50, 0.090 }, { 0.82, 0.105 }, { 0.85, 0.16 }, { 1, 0.16 } }
+    for _, ends in ipairs({ { { 0.16, 0, -0.12 }, { 0.68, 0, -0.30 } }, { { 0.18, 0, 0.14 }, { 0.70, 0, 0.29 } } }) do
+        local p, q = ends[1], ends[2]
+        f:turned(f.hull, p, q, spoke, 10)
+        f:conduit(f.trim, { { p[1] + 0.05, 0.16, p[3] }, { (p[1] + q[1]) * 0.5, 0.135, (p[3] + q[3]) * 0.5 }, { q[1] - 0.02, 0.19, q[3] } }, 0.034, 0.030)
+    end
     -- Drives stand on the ring's after quarter
-    f:profile(f.hull, { { 0.58, 0.07, 0.20, 0, 0.44 }, { 0.74, 0.12, 0.40, 0, 0.42 }, { 0.90, 0.10, 0.32, 0, 0.42 } }, true)
-    f:profile(f.hull, { { 0.60, 0.08, 0.22 }, { 0.78, 0.13, 0.42 }, { 0.92, 0.11, 0.34 } })
-    f:drive(0.42, 0, 1.04, 0.28, "impeller")
-    f:drive(0, 0, 1.06, 0.30, "impeller")
+    f:profile(f.hull, { { 0.56, 0.05, 0.14, 0, 0.44 }, { 0.68, 0.105, 0.36, 0, 0.42 }, { 0.80, 0.110, 0.38, 0, 0.42 }, { 0.88, 0.085, 0.27, 0, 0.42 } }, true)
+    f:profile(f.hull, { { 0.60, 0.08, 0.22 }, { 0.72, 0.120, 0.40 }, { 0.82, 0.120, 0.40 }, { 0.90, 0.090, 0.28 } })
+    f:vent(0.42, 0.365, 0.74, 0.055, 0.045, 4)
+    f:conduit(f.trim, { { 0.06, 0.26, 0.84 }, { 0.17, 0.33, 0.86 }, { 0.27, 0.33, 0.84 }, { 0.36, 0.24, 0.82 } }, 0.040, 0.040)
+    f:cowl(0.42, 0, 1.04, 0.28)
+    f:drive(0.42, 0, 1.04, 0.28)
+    f:cowl(0, 0, 1.06, 0.30)
+    f:drive(0, 0, 1.06, 0.30)
 end
 
 -- Apophis: a condenser on a long thin spine, and four sails that open round
 -- it when the ship stands close to a star.
 ---@param f ShipModelFrame
 local function sunHarvester(f)
-    f:profile(f.hull, {
-        { -0.62, 0.06, 0.20 }, { -0.44, 0.11, 0.36 }, { -0.10, 0.09, 0.28 }, { 0.40, 0.09, 0.28 },
+    local spine = {
+        { -0.56, 0.06, 0.20 }, { -0.44, 0.11, 0.36 }, { -0.10, 0.09, 0.28 }, { 0.40, 0.09, 0.28 },
         { 0.72, 0.13, 0.42 }, { 0.90, 0.09, 0.30 },
-    })
+    }
+    f:profile(f.hull, spine)
+    -- Platforms beside it for the guns, at the sockets in hulls.toml
+    for _, deck in ipairs({ { 0.12, -0.0778, 0.285 }, { 0.14, 0.1556, 0.225 } }) do
+        f:turned(f.hull, { deck[1] * 0.55, 0.02, deck[2] }, { deck[1], 0.40, deck[2] }, { { 0, 0.13 }, { 1, 0.15 } }, 10)
+        f:turned(f.hull, { deck[1], 0.34, deck[2] }, { deck[1], 0.62, deck[2] }, {
+            { 0, deck[3] * 0.50 }, { 0.50, deck[3] * 0.92 }, { 0.62, deck[3] * 1.04 }, { 0.90, deck[3] * 1.04 }, { 1, deck[3] },
+        }, 16)
+    end
+    f:ports(spine, 0, -0.28, 0.30, 14, 0.024)
+    for k = 1, 5 do
+        f:inhabit(f:cheek(spine, k), k, 0.44)
+        f:inhabit(f:cheek(spine, k, true), k + 10, 0.44)
+    end
     -- The condenser: nested rings closing on one bright point
     for i, ring in ipairs({ { -0.98, 0.78 }, { -0.86, 0.66 }, { -0.74, 0.52 } }) do
-        local c = f:point(0, 0, ring[1])
-        f.hull:addTorus(c, f.h * ring[2], f.h * 0.085, { axis = "z", ringSegs = 28, tubeSegs = 6, minorRy = f.l * 0.018 })
-        f.trim:addTorus(c, f.h * (ring[2] - 0.09), f.h * 0.028, { axis = "z", ringSegs = 28, tubeSegs = 4 })
+        local z, r = ring[1], ring[2]
+        f:lathe(f.hull, 0, 0, { -- a channel, open towards the point it feeds
+            { z + 0.012, r - 0.075 }, { z - 0.016, r - 0.060 }, { z - 0.022, r - 0.02 }, { z - 0.018, r + 0.045 }, { z - 0.006, r + 0.075 },
+            { z + 0.010, r + 0.075 }, { z + 0.020, r + 0.045 }, { z + 0.020, r - 0.045 }, { z + 0.012, r - 0.075 },
+        }, 36)
+        f.glow:addTorus(f:point(0, 0, z), f.h * (r - 0.078), f.h * 0.011, { axis = "z", ringSegs = 40, tubeSegs = 4 })
+        for k = 0, 7 do -- mirrors on the ring
+            local a = (k + (i % 2) * 0.5) * math.pi / 4
+            local cs, sn = math.cos(a) * f.h / f.b, math.sin(a)
+            f:turned(f.trim, { cs * (r + 0.05), sn * (r + 0.05), z }, { cs * (r + 0.135), sn * (r + 0.135), z - 0.012 },
+                { { 0, 0.055 }, { 0.5, 0.062 }, { 1, 0.035 } }, 8, true)
+        end
         for k = 0, 3 do
             local a = (k + 0.5) * math.pi / 2 + i * 0.12
-            f.trim:addStrut({ math.cos(a) * f.h * ring[2], math.sin(a) * f.h * ring[2], ring[1] * f.l },
-                { math.cos(a) * f.h * 0.22, math.sin(a) * f.h * 0.22, -0.56 * f.l }, f.h * 0.035, { sides = 6 })
+            local cs, sn = math.cos(a) * f.h / f.b, math.sin(a)
+            f:turned(f.trim, { cs * r, sn * r, z + 0.01 }, { cs * 0.23, sn * 0.23, -0.53 }, { { 0, 0.026 }, { 0.5, 0.032 }, { 1, 0.045 } }, 8, true)
         end
     end
-    f.glow:addPrism(f:point(0, 0, -0.78), f.l * 0.10, { radiusA = f.h * 0.10, radiusB = f.h * 0.23, sides = 12 })
-    -- Four sails: ribs, and panels between them
+    -- The point itself, held in a dish
+    f:lathe(f.trim, 0, 0, { { -0.575, 0.03 }, { -0.580, 0.12 }, { -0.600, 0.22 }, { -0.640, 0.30 } }, 24)
+    f:lathe(f.hull, 0, 0, { { -0.640, 0.30 }, { -0.646, 0.32 }, { -0.636, 0.335 }, { -0.580, 0.27 }, { -0.520, 0.22 } }, 24)
+    ---@type number[][]
+    local sun = {}
+    for i = 0, 8 do
+        local a = i * math.pi / 8
+        sun[i + 1] = { 0.5 - math.cos(a) * 0.5, 0.002 + math.sin(a) * 0.125 }
+    end
+    local far = 0.125 * f.h / f.l
+    f:turned(f.glow, { 0, 0, -0.71 - far }, { 0, 0, -0.71 + far }, sun, 16, true)
+    for k = 0, 3 do
+        local a = k * math.pi / 2
+        local cs, sn = math.cos(a) * f.h / f.b, math.sin(a)
+        f:conduit(f.trim, { { cs * 0.27, sn * 0.27, -0.62 }, { cs * 0.265, sn * 0.265, -0.70 }, { cs * 0.18, sn * 0.18, -0.755 }, { cs * 0.09, sn * 0.09, -0.775 } }, 0.026, 0.008, true)
+    end
+    -- Four sails: ribs, and foil stretched between them
     for _, s in ipairs({ -1, 1 }) do
         ---@type number[][]
         local tips = {}
         for i = 0, 4 do
             local t = i / 4
-            local root = { 0.06 * f.b, s * 0.24 * f.h, (-0.34 + t * 0.92) * f.l }
+            local root = { 0.06, s * 0.24, -0.34 + t * 0.92 }
             local span = 0.99 - 0.16 * math.abs(t - 0.45)
-            local tip = { span * f.b, s * (0.92 + 0.30 * math.sin(t * math.pi)) * f.h, (-0.60 + t * 1.32) * f.l }
-            tips[#tips + 1] = root
-            tips[#tips + 1] = tip
-            f.hull:addStrut(root, tip, f.h * (0.055 - 0.004 * i), { mirror = true, sides = 6 })
-            f.trim:addPrism(tip, f.l * 0.03, { radius = f.h * 0.06, sides = 8, mirror = true })
+            local tip = { span, s * (0.92 + 0.30 * math.sin(t * math.pi)), -0.60 + t * 1.32 }
+            tips[#tips + 1] = f:point(unpack(root))
+            tips[#tips + 1] = f:point(unpack(tip))
+            f:turned(f.hull, root, tip, {
+                { 0, 0.085 }, { 0.055, 0.085 }, { 0.065, 0.058 }, { 0.385, 0.044 }, { 0.390, 0.058 }, { 0.415, 0.058 }, { 0.420, 0.042 },
+                { 0.685, 0.034 }, { 0.690, 0.048 }, { 0.712, 0.048 }, { 0.717, 0.032 }, { 1, 0.024 },
+            }, 8)
+            -- The hinge it folds on, and a lamp at the tip
+            f:turned(f.trim, { root[1] + 0.012, root[2], root[3] - 0.022 }, { root[1] + 0.012, root[2], root[3] + 0.022 },
+                { { 0, 0.080 }, { 0.08, 0.105 }, { 0.92, 0.105 }, { 1, 0.080 } }, 12)
+            f:turned(f.trim, { tip[1], tip[2], tip[3] - 0.020 }, { tip[1], tip[2], tip[3] + 0.024 },
+                { { 0, 0.012 }, { 0.3, 0.050 }, { 0.7, 0.050 }, { 1, 0.012 } }, 8)
         end
         for i = 0, 3 do
             local r1, t1, r2, t2 = tips[i * 2 + 1], tips[i * 2 + 2], tips[i * 2 + 3], tips[i * 2 + 4]
-            -- Three panels a bay, each a thin slab with a gap round it
-            for k = 0, 2 do
-                local u0, u1 = 0.10 + k * 0.30, 0.10 + k * 0.30 + 0.27
-                ---@param u number
-                ---@param v number
-                ---@param lift number
-                ---@return number[]
-                local function at(u, v, lift)
-                    ---@type number[]
-                    local p = {}
-                    for q = 1, 3 do
-                        local a, b = r1[q] + (t1[q] - r1[q]) * u, r2[q] + (t2[q] - r2[q]) * u
-                        p[q] = a + (b - a) * v
-                    end
-                    p[2] = p[2] + lift * f.h * 0.018
-                    return p
+            ---@param u number
+            ---@param v number
+            ---@param lift number
+            ---@return number[]
+            local function at(u, v, lift)
+                ---@type number[]
+                local p = {}
+                for q = 1, 3 do
+                    local a, b = r1[q] + (t1[q] - r1[q]) * u, r2[q] + (t2[q] - r2[q]) * u
+                    p[q] = a + (b - a) * v
                 end
-                local a, b, c, d = at(u0, 0.07, 1), at(u1, 0.07, 1), at(u1, 0.93, 1), at(u0, 0.93, 1)
-                local e, g, h, j = at(u0, 0.07, -1), at(u1, 0.07, -1), at(u1, 0.93, -1), at(u0, 0.93, -1)
-                f.trim:addQuadSym(d, c, b, a, 0.9, true)
-                f.trim:addQuadSym(e, g, h, j, 0.8, true)
-                f.trim:addQuadSym(a, b, g, e, 0.7, true)
-                f.trim:addQuadSym(c, d, j, h, 0.7, true)
-                f.trim:addQuadSym(b, c, h, g, 0.7, true)
-                f.trim:addQuadSym(d, a, e, j, 0.7, true)
+                p[2] = p[2] + lift * f.h * 0.010
+                return p
+            end
+            -- Three panels a bay. Each is foil in a frame, and bellies
+            -- towards the light
+            for k = 0, 2 do
+                local u0, u1 = 0.10 + k * 0.30, 0.10 + k * 0.30 + 0.275
+                for m = 0, 2 do
+                    local v0, v1 = 0.06 + m * 0.88 / 3, 0.06 + (m + 1) * 0.88 / 3
+                    local l0, l1 = s * (m == 0 and 0 or 5), s * (m == 2 and 0 or 5)
+                    local tone = 2.02 + 0.05 * ((i + k + m) % 3)
+                    local foil = { tone, tone, tone + 0.07, tone + 0.07 }
+                    f.trim:addQuadSym(at(u0, v1, l1 + 1), at(u1, v1, l1 + 1), at(u1, v0, l0 + 1), at(u0, v0, l0 + 1), 0.95, true, foil)
+                    f.trim:addQuadSym(at(u0, v0, l0 - 1), at(u1, v0, l0 - 1), at(u1, v1, l1 - 1), at(u0, v1, l1 - 1), 0.75, true, foil)
+                end
+                for _, edge in ipairs({ { u0, 0.06, u1, 0.06 }, { u1, 0.06, u1, 0.94 }, { u1, 0.94, u0, 0.94 }, { u0, 0.94, u0, 0.06 } }) do
+                    f.trim:addStrut(at(edge[1], edge[2], 0), at(edge[3], edge[4], 0), f.h * 0.016, { mirror = true, sides = 4, caps = false })
+                end
+            end
+            -- What the foil gathers runs in along the gaps between panels
+            for k = 1, 2 do
+                local u = 0.0875 + k * 0.30
+                f.glow:addStrut(at(u, 0.10, 0), at(u, 0.90, 0), f.h * 0.007, { mirror = true, sides = 4 })
             end
             f.glow:addStrut(t1, t2, f.h * 0.012, { mirror = true, sides = 4 })
         end
+        f:conduit(f.trim, { { 0.050, s * 0.27, -0.40 }, { 0.056, s * 0.30, -0.10 }, { 0.056, s * 0.30, 0.30 }, { 0.060, s * 0.36, 0.60 } }, 0.034, 0.034)
     end
     f:bridge(0.44, 0.60, 0.09)
-    -- Pressed lumps, racked along the keel
+    -- Pressed lumps, racked along the keel, each in its cage
     for i = 0, 5 do
-        f.trim:addPrism(f:point(0, -0.42, -0.24 + i * 0.13), f.l * 0.07, { radius = f.h * 0.17, sides = 10 })
-        f.glow:addPrism(f:point(0, -0.42, -0.24 + i * 0.13), f.l * 0.016, { radius = f.h * 0.178, sides = 10 })
+        local z = -0.24 + i * 0.13
+        f:lathe(f.trim, 0, -0.44, { { z - 0.050, 0.05 }, { z - 0.046, 0.11 }, { z - 0.032, 0.16 }, { z - 0.012, 0.17 }, { z - 0.010, 0.12 } }, 14)
+        f:lathe(f.trim, 0, -0.44, { { z + 0.010, 0.12 }, { z + 0.012, 0.17 }, { z + 0.032, 0.16 }, { z + 0.046, 0.11 }, { z + 0.050, 0.05 } }, 14)
+        f:turned(f.glow, { 0, -0.44, z - 0.012 }, { 0, -0.44, z + 0.012 }, { { 0, 0.145 }, { 1, 0.145 } }, 14, true)
+        f:brace({ 0.040, -0.24, z }, { 0.054, -0.46, z }, 0.024)
     end
-    f:profile(f.hull, { { 0.62, 0.05, 0.18, 0, 0.20 }, { 0.78, 0.09, 0.34, 0, 0.20 }, { 0.92, 0.08, 0.28, 0, 0.20 } }, true)
-    f:drive(0.20, 0, 1.03, 0.26, "blade")
+    f:brace({ 0.054, -0.46, -0.31 }, { 0.054, -0.46, 0.48 }, 0.022)
+    f:brace({ 0.022, -0.625, -0.31 }, { 0.022, -0.625, 0.48 }, 0.016)
+    f:profile(f.hull, { { 0.58, 0.04, 0.14, 0, 0.20 }, { 0.70, 0.085, 0.33, 0, 0.20 }, { 0.82, 0.085, 0.33, 0, 0.20 }, { 0.90, 0.070, 0.24, 0, 0.20 } }, true)
+    f:vent(0.20, 0.32, 0.76, 0.040, 0.045, 4)
+    f:cowl(0.20, 0, 1.03, 0.26)
+    f:drive(0.20, 0, 1.03, 0.26)
+end
+
+-- Leviathan: a dagger two decks thick at the edge and a city amidships. The
+-- blade is cloven at the point, with the spinal beam's emitter in the cleft.
+---@param f ShipModelFrame
+local function dreadnought(f)
+    -- Half-width of the blade, which steps out once at the shoulder
+    ---@param z number
+    ---@return number
+    local function edge(z)
+        if z < 0.06 then return 0.085 + (z + 1.0) * 0.515 end
+        return math.min(1, 0.72 + (z - 0.09) * 0.40)
+    end
+    ---@param z number
+    ---@param inner number
+    ---@return number[]
+    local function station(z, inner)
+        local t = (z + 1) / 1.82
+        local x, rim = edge(z), 0.060 + 0.050 * t
+        local deck, keel = 0.095 + 0.255 * t, -0.105 - 0.310 * t
+        return {
+            z, inner, deck, inner + (x - inner) * 0.30, deck - 0.010, x - 0.012, rim, x, rim - 0.030,
+            x, rim * 0.52, x - 0.034, rim * 0.42, x - 0.034, -rim * 0.42, x, -rim * 0.52,
+            x, -rim + 0.030, x - 0.012, -rim, inner + (x - inner) * 0.34, keel + 0.010, inner, keel,
+        }
+    end
+    -- The two points of the blade, then the blade
+    local tines = { station(-1.0, 0.050), station(-0.86, 0.056), station(-0.655, 0.060) }
+    f:shell(f.hull, tines)
+    local blade = { station(-0.66, 0) }
+    for _, z in ipairs({ -0.42, -0.18, 0.06, 0.09, 0.36, 0.60, 0.79 }) do blade[#blade + 1] = station(z, 0) end
+    local stern = station(0.86, 0)
+    for i = 4, 24, 2 do stern[i] = stern[i] * 0.93 end
+    blade[#blade + 1] = stern
+    f:shell(f.hull, blade)
+    -- The emitter in the cleft: a barrel ringed with coils
+    f:turned(f.trim, { 0, 0, -0.60 }, { 0, 0, -0.93 }, {
+        { 0, 0.110 }, { 0.52, 0.098 }, { 0.54, 0.080 }, { 0.92, 0.072 }, { 0.94, 0.088 }, { 1, 0.082 }, { 1, 0.052 }, { 0.86, 0.046 },
+    }, 16, true)
+    f:turned(f.glow, { 0, 0, -0.60 }, { 0, 0, -0.93 }, { { 0.87, 0.045 }, { 0.90, 0.045 } }, 12, true)
+    for i = 0, 3 do
+        local z = -0.68 - i * 0.052
+        f:turned(f.hull, { 0, 0, z }, { 0, 0, z - 0.022 }, { { 0, 0.100 }, { 0.15, 0.122 }, { 0.85, 0.122 }, { 1, 0.100 } }, 16, true)
+        f:box(f.glow, 0.0495, 0, z - 0.036, 0.0015, 0.030, 0.006, true)
+    end
+    -- The trench round the edge: machinery in shadow, and a line of windows
+    for k = 1, #blade - 2 do
+        local wall = f:plate(blade, k, 6)
+        if k ~= 4 then
+            f:clutter(wall, 16, k, { 0.045, 0.34, 0.024 })
+            f:windows(wall, 44, 1, k + 0.5, { 0.0040, 0.10 }, 0.34)
+            -- Armour below the lip in long strakes, and the sheer line above
+            local slope = f:plate(blade, k, 2)
+            for i = 0, 2 do
+                f:block(f.hull, slope, { (i + 0.5) / 3, 0.80, 0.150, 0.150, 0.012 }, 0.985)
+            end
+            f:clutter(slope, 9, k + 20, { 0.030, 0.035, 0.020 })
+            f:windows(slope, 40, 2, k + 40, { 0.0035, 0.0045 }, 0.30)
+            local under = f:plate(blade, k, 10)
+            for i = 0, 1 do f:block(f.hull, under, { (i + 0.5) / 2, 0.24, 0.235, 0.160, 0.012 }, 0.985) end
+            f:clutter(under, 9, k + 60, { 0.036, 0.05, 0.020 })
+            f:windows(under, 40, 2, k + 80, { 0.0035, 0.0045 }, 0.26)
+        end
+    end
+    -- The city: terraces stepping up and back, blunt end forward
+    ---@param z1 number
+    ---@param z2 number
+    ---@param x1 number
+    ---@param x2 number
+    ---@param foot number
+    ---@param top number
+    ---@param lean number
+    ---@param decks integer
+    ---@param seed number
+    local function terrace(z1, z2, x1, x2, foot, top, lean, decks, seed)
+        local rake = 0.045
+        local rows = {
+            { z1, 0, foot, x1 * 0.90, foot, x1, foot - 0.02, 0, foot - 0.02 },
+            { z1 + rake, 0, top, x1 * 0.94 - lean, top, x1 + 0.006, foot, 0, foot },
+            { z2 - 0.10, 0, top, x2 - lean, top, x2, foot, 0, foot },
+            { z2, 0, top, x2 * 0.86 - lean, top, x2 * 0.86, foot, 0, foot },
+        }
+        f:shell(f.hull, rows)
+        local side = f:plate(rows, 2, 2)
+        f:windows(side, math.floor(150 * (z2 - z1)), decks, seed, { 0.0017 / (z2 - z1), 0.095 / decks }, 0.40)
+        f:clutter(side, math.floor(26 * (z2 - z1)) + 4, seed, { 0.030 / (z2 - z1), 0.20, 0.022 })
+        f:windows(f:plate(rows, 1, 1), 12, decks, seed + 3, { 0.013, 0.09 / decks }, 0.42)
+        f:clutter(f:plate(rows, 2, 1), math.floor(40 * (z2 - z1)) + 4, seed + 5, { 0.022 / (z2 - z1), 0.09, 0.026 })
+        local back = f:face({ 0, foot, z2 }, { x2 * 0.86, foot, z2 }, { x2 * 0.86 - lean, top, z2 }, { 0, top, z2 })
+        f:windows(back, math.floor(60 * x2) + 4, decks, seed + 7, { 0.0035 / x2, 0.09 / decks }, 0.40)
+        f:clutter(back, math.floor(16 * x2) + 2, seed + 9, { 0.035 / x2, 0.20, 0.020 })
+        -- A parapet along the edge of the roof
+        local roof = f:plate(rows, 2, 1)
+        f:block(f.hull, roof, { 0.5, 0.965, 0.495, 0.022, 0.022 }, 0.99)
+    end
+    terrace(-0.46, 0.80, 0.115, 0.500, 0.16, 0.415, 0.024, 4, 1)
+    terrace(-0.18, 0.77, 0.110, 0.355, 0.38, 0.565, 0.020, 3, 2)
+    terrace(0.08, 0.74, 0.110, 0.250, 0.52, 0.700, 0.018, 3, 3)
+    terrace(0.27, 0.71, 0.100, 0.165, 0.68, 0.830, 0.014, 2, 4)
+    -- A flying bridge: a neck with a wing across it, not two towers
+    local neck = {
+        { 0.415, 0, 0.80, 0.060, 0.80, 0.075, 0.78, 0, 0.78 },
+        { 0.470, 0, 1.17, 0.052, 1.17, 0.080, 0.80, 0, 0.80 },
+        { 0.610, 0, 1.17, 0.060, 1.17, 0.095, 0.80, 0, 0.80 },
+        { 0.670, 0, 1.10, 0.034, 1.10, 0.050, 0.80, 0, 0.80 },
+    }
+    f:shell(f.hull, neck)
+    f:windows(f:plate(neck, 2, 2), 16, 8, 9, { 0.013, 0.014 }, 0.42)
+    f:clutter(f:plate(neck, 2, 2), 8, 10, { 0.14, 0.05, 0.016 })
+    local wing = {
+        { 0.425, 0, 1.235, 0.135, 1.225, 0.215, 1.205, 0.215, 1.185, 0.130, 1.165, 0, 1.155 },
+        { 0.450, 0, 1.300, 0.140, 1.285, 0.262, 1.235, 0.262, 1.175, 0.135, 1.135, 0, 1.125 },
+        { 0.560, 0, 1.310, 0.130, 1.295, 0.282, 1.245, 0.282, 1.175, 0.130, 1.125, 0, 1.115 },
+        { 0.625, 0, 1.255, 0.095, 1.245, 0.250, 1.220, 0.250, 1.180, 0.095, 1.140, 0, 1.130 },
+    }
+    f:shell(f.hull, wing)
+    f:windows(f:plate(wing, 1, 5), 3, 14, 11, { 0.10, 0.016 }, 0.75)
+    f:windows(f:plate(wing, 1, 4), 2, 10, 12, { 0.10, 0.020 }, 0.85)
+    f:windows(f:plate(wing, 2, 3), 16, 2, 13, { 0.016, 0.10 }, 0.70)
+    -- The bridge itself, one long pane under a brow
+    f:box(f.glow, 0, 1.205, 0.4235, 0.118, 0.010, 0.002)
+    f:box(f.hull, 0, 1.250, 0.432, 0.150, 0.014, 0.020)
+    f:clutter(f:plate(wing, 2, 1), 7, 14, { 0.10, 0.14, 0.024 })
+    -- Its mast, fins and aerials
+    f:shell(f.hull, {
+        { 0.505, 0, 1.30, 0.010, 1.30, 0.014, 1.28, 0, 1.28 }, { 0.560, 0, 1.52, 0.008, 1.52, 0.020, 1.28, 0, 1.28 },
+        { 0.612, 0, 1.56, 0.006, 1.56, 0.014, 1.25, 0, 1.25 },
+    })
+    f.trim:addSensorMast(f:point(0.175, 1.265, 0.53), f.h * 0.23, f.h * 0.012)
+    f.trim:addSensorMast(f:point(-0.175, 1.265, 0.53), f.h * 0.23, f.h * 0.012)
+    for i = 0, 2 do
+        f.trim:addStrut(f:point(0.060 + i * 0.030, 1.29, 0.585), f:point(0.066 + i * 0.034, 1.42 - i * 0.03, 0.600), f.h * 0.006, { mirror = true, sides = 5 })
+    end
+    -- Armoured blisters down the shoulders, and trunking between the decks
+    for i = 0, 4 do
+        local z = 0.10 + i * 0.135
+        local x = 0.60 + i * 0.045
+        local row = station(z, 0)
+        local y = row[3] + (row[7] - row[3]) * (x - row[4]) / (row[6] - row[4]) + 0.030
+        f.hull:addPrism(f:point(x, y, z), f.h * 0.110, { axis = "y", radiusA = f.h * 0.105, radiusB = f.h * 0.070, sides = 10, mirror = true })
+        f.trim:addPrism(f:point(x, y + 0.058, z), f.h * 0.024, { axis = "y", radiusA = f.h * 0.052, radiusB = f.h * 0.030, sides = 10, mirror = true })
+    end
+    for _, z in ipairs({ 0.02, 0.24, 0.46 }) do
+        f:conduit(f.trim, { { 0.300, 0.47, z }, { 0.395, 0.455, z + 0.012 }, { 0.440, 0.36, z + 0.020 }, { 0.470, 0.24, z + 0.020 } }, 0.020, 0.020)
+    end
+    -- The keel: a lower city hung upside down, a dock, and the reactor
+    local belly = {
+        { -0.34, 0, -0.20, 0.070, -0.20, 0.060, -0.21, 0, -0.21 }, { -0.27, 0, -0.20, 0.110, -0.20, 0.075, -0.370, 0, -0.370 },
+        { 0.02, 0, -0.20, 0.250, -0.20, 0.205, -0.455, 0, -0.455 },
+    }
+    f:shell(f.hull, belly)
+    f:windows(f:plate(belly, 2, 2), 50, 3, 21, { 0.004, 0.030 }, 0.40)
+    f:clutter(f:plate(belly, 2, 3), 14, 22, { 0.06, 0.16, 0.030 })
+    -- (the dock is the gap between the two halves, lit from its sides)
+    local cheeks = {
+        { 0.015, 0.135, -0.22, 0.262, -0.22, 0.215, -0.460, 0.135, -0.460 }, { 0.260, 0.135, -0.22, 0.315, -0.22, 0.262, -0.500, 0.135, -0.500 },
+    }
+    f:shell(f.hull, cheeks)
+    f:windows(f:plate(cheeks, 1, 2), 44, 3, 23, { 0.004, 0.030 }, 0.40)
+    f:box(f.glow, 0.1335, -0.455, 0.138, 0.0015, 0.010, 0.112, true)
+    f:box(f.trim, 0, -0.335, 0.138, 0.135, 0.020, 0.122)
+    for i = 0, 4 do f:box(f.glow, 0.060, -0.357, 0.042 + i * 0.048, 0.014, 0.004, 0.004, true) end
+    for i = 0, 3 do f:box(f.hull, 0, -0.440, 0.045 + i * 0.062, 0.140, 0.012, 0.006) end
+    local rear = {
+        { 0.255, 0, -0.22, 0.320, -0.22, 0.262, -0.500, 0, -0.500 }, { 0.660, 0, -0.22, 0.400, -0.22, 0.300, -0.530, 0, -0.530 },
+        { 0.800, 0, -0.22, 0.330, -0.22, 0.250, -0.400, 0, -0.400 },
+    }
+    f:shell(f.hull, rear)
+    f:windows(f:plate(rear, 1, 2), 64, 3, 24, { 0.003, 0.030 }, 0.40)
+    f:clutter(f:plate(rear, 1, 3), 18, 25, { 0.05, 0.12, 0.030 })
+    f:turned(f.trim, { 0, -0.50, 0.46 }, { 0, -0.70, 0.46 }, { { 0, 0.285 }, { 0.20, 0.285 }, { 0.24, 0.245 }, { 0.56, 0.215 }, { 0.82, 0.140 }, { 1, 0.040 } }, 24, true)
+    f:turned(f.glow, { 0, -0.50, 0.46 }, { 0, -0.70, 0.46 }, { { 0.225, 0.262 }, { 0.255, 0.262 } }, 24, true)
+    -- The stern: a wall of drives
+    for i = 0, 5 do
+        f:block(f.hull, f:face({ 0.02, -0.16, 0.86 }, { 0.90, -0.12, 0.86 }, { 0.90, 0.12, 0.86 }, { 0.02, 0.20, 0.86 }),
+            { (i + 0.5) / 6, 0.5, 0.070, 0.46, 0.035 }, 0.94)
+    end
+    f:cowl(0, -0.02, 1.02, 0.285)
+    f:drive(0, -0.02, 1.02, 0.285)
+    f:cowl(0.330, -0.02, 1.00, 0.235)
+    f:drive(0.330, -0.02, 1.00, 0.235)
+    f:drive(0.600, 0, 0.965, 0.125, "vector")
+    f:drive(0.160, 0.300, 0.940, 0.090, "vector")
+end
+
+-- Titan: two launch hulls the height of a city, yoked to a keel that hangs
+-- as far below them as the citadel stands above.
+---@param f ShipModelFrame
+local function supercarrier(f)
+    -- Launch hulls. The flank is cut away amidships for the broadside bays.
+    ---@param z number
+    ---@param inner number
+    ---@param outer number
+    ---@param top number
+    ---@param bottom number
+    ---@param cut number
+    ---@return number[]
+    local function station(z, inner, outer, top, bottom, cut)
+        local y1, y2 = top - 0.24, top - 0.52
+        return {
+            z, inner, top, outer - 0.050, top, outer, top - 0.050, outer, y1, outer - cut, y1 - 0.004,
+            outer - cut, y2 + 0.004, outer, y2, outer - 0.012, bottom + 0.16, outer - 0.110, bottom, inner + 0.05, bottom,
+            inner, bottom + 0.10,
+        }
+    end
+    local flank1 = {
+        station(-0.98, 0.440, 0.840, 0.30, -0.12, 0.004), station(-0.90, 0.400, 0.905, 0.36, -0.26, 0.004),
+        station(-0.60, 0.380, 0.950, 0.39, -0.40, 0.004), station(-0.590, 0.380, 0.950, 0.39, -0.40, 0.200),
+        station(0.390, 0.380, 1.000, 0.41, -0.50, 0.200), station(0.400, 0.380, 1.000, 0.41, -0.50, 0.004),
+        station(0.720, 0.380, 1.000, 0.41, -0.46, 0.004), station(0.840, 0.420, 0.930, 0.36, -0.34, 0.004),
+    }
+    f:shell(f.hull, flank1)
+    -- Broadside bays: a bulkhead every so often, light down the ceiling
+    for i = 0, 5 do
+        local z = -0.590 + i * 0.196
+        local x = 0.950 + 0.050 * i / 5
+        f:box(f.hull, x - 0.098, 0.020, z, 0.104, 0.170, 0.016, true)
+        f:box(f.trim, x + 0.004, 0.020, z, 0.012, 0.185, 0.024, true)
+        if i < 5 then
+            local m = z + 0.098
+            f:box(f.glow, x - 0.130, 0.128, m, 0.030, 0.005, 0.070, true)
+            f:box(f.glow, x - 0.010, -0.104, m, 0.005, 0.005, 0.064, true)
+            f:box(f.trim, x - 0.120, -0.088, m, 0.078, 0.014, 0.082, true)
+            -- (fighters racked on the bay floor)
+            for _, s in ipairs({ -1, 1 }) do
+                f:profile(f.hull, {
+                    { m + s * 0.036 - 0.022, 0.006, 0.010, -0.048, x - 0.080 }, { m + s * 0.036, 0.020, 0.026, -0.048, x - 0.080 },
+                    { m + s * 0.036 + 0.020, 0.026, 0.018, -0.048, x - 0.080 },
+                }, true)
+            end
+        end
+    end
+    for _, k in ipairs({ 2, 4, 6 }) do
+        local across = k == 4 and 110 or 34
+        local width = k == 4 and 0.0014 or 0.0045
+        f:windows(f:plate(flank1, k, 3), across, 4, k, { width, 0.034 }, 0.46)
+        f:windows(f:plate(flank1, k, 7), across, 5, k + 10, { width, 0.024 }, 0.40)
+        f:clutter(f:plate(flank1, k, 7), k == 4 and 30 or 10, k + 20, { k == 4 and 0.018 or 0.05, 0.12, 0.016 })
+        f:clutter(f:plate(flank1, k, 8), k == 4 and 22 or 8, k + 30, { k == 4 and 0.022 or 0.06, 0.16, 0.018 })
+        f:clutter(f:plate(flank1, k, 9), k == 4 and 26 or 9, k + 40, { k == 4 and 0.026 or 0.06, 0.12, 0.022 })
+    end
+    for _, k in ipairs({ 2, 6 }) do f:clutter(f:plate(flank1, k, 4), 14, k + 50, { 0.07, 0.10, 0.012 }) end
+    -- Armour hung on the shoulders in slabs
+    for i = 0, 7 do
+        local z = -0.80 + i * 0.205
+        local x = 0.925 + 0.075 * math.min(1, i / 6)
+        f.hull:addBeveledBox(f:point(x, 0.262, z), f:point(0.016, 0.075, 0.094), f.h * 0.012, { mirror = true })
+        f.hull:addBeveledBox(f:point(x - 0.014, -0.225, z), f:point(0.018, 0.070, 0.094), f.h * 0.012, { mirror = true })
+    end
+    -- Runways: dark decks between coamings, centreline lights, a mouth forward
+    local lane = 0.640
+    f:box(f.trim, lane, 0.408, -0.08, 0.135, 0.018, 0.74, true)
+    for _, s in ipairs({ -1, 1 }) do
+        f:box(f.hull, lane + s * 0.155, 0.420, -0.07, 0.018, 0.036, 0.76, true)
+        for i = 0, 27 do
+            f:box(f.glow, lane + s * 0.128, 0.428, -0.79 + i * 0.053, 0.003, 0.003, i % 4 == 0 and 0.014 or 0.005, true)
+        end
+    end
+    for i = 0, 13 do f:box(f.glow, lane, 0.427, -0.76 + i * 0.104, 0.004, 0.002, 0.024, true) end
+    -- Launch tubes under the runway, three to a bow
+    f:box(f.trim, 0.640, 0.090, -0.981, 0.165, 0.110, 0.010, true)
+    for i = -1, 1 do
+        f:box(f.glow, 0.640 + i * 0.105, 0.090, -0.9905, 0.036, 0.062, 0.002, true)
+        f:box(f.hull, 0.640 + i * 0.105, 0.090, -0.9925, 0.026, 0.050, 0.003, true)
+        f:box(f.hull, 0.640 + i * 0.105 + 0.0525, 0.090, -1.000, 0.010, 0.120, 0.022, true)
+    end
+    f:box(f.hull, 0.640, 0.215, -1.000, 0.180, 0.022, 0.030, true)
+    f:box(f.hull, 0.640, -0.030, -0.995, 0.180, 0.020, 0.024, true)
+    -- The yoke and the prow between the hulls, stepped back twice
+    local core = {
+        { -0.62, 0, 0.10, 0.100, 0.09, 0.130, 0.03, 0.130, -0.30, 0.080, -0.42, 0, -0.44 },
+        { -0.52, 0, 0.26, 0.170, 0.25, 0.240, 0.14, 0.240, -0.44, 0.130, -0.64, 0, -0.66 },
+        { -0.16, 0, 0.34, 0.230, 0.33, 0.400, 0.20, 0.400, -0.42, 0.190, -0.70, 0, -0.72 },
+        { 0.62, 0, 0.42, 0.260, 0.41, 0.420, 0.26, 0.420, -0.44, 0.210, -0.70, 0, -0.72 },
+        { 0.86, 0, 0.36, 0.230, 0.35, 0.400, 0.20, 0.400, -0.36, 0.170, -0.56, 0, -0.58 },
+    }
+    f:shell(f.hull, core)
+    for k = 1, 4 do
+        f:windows(f:plate(core, k, 3), k == 3 and 70 or 24, 9, k + 60, { k == 3 and 0.0024 or 0.007, 0.012 }, 0.40)
+        f:clutter(f:plate(core, k, 1), 12, k + 70, { 0.06, 0.10, 0.030 })
+        f:clutter(f:plate(core, k, 4), 14, k + 80, { 0.06, 0.12, 0.024 })
+    end
+    -- The great door in the prow, ringed with guide lights
+    f:turned(f.trim, { 0, -0.14, -0.58 }, { 0, -0.14, -0.70 }, {
+        { 0, 0.250 }, { 0.50, 0.250 }, { 0.55, 0.225 }, { 0.90, 0.225 }, { 0.95, 0.245 }, { 1, 0.235 }, { 1, 0.180 }, { 0.72, 0.160 }, { 0.40, 0.150 },
+    }, 24, true)
+    f:turned(f.glow, { 0, -0.14, -0.58 }, { 0, -0.14, -0.70 }, { { 0.52, 0.168 }, { 0.58, 0.168 } }, 24, true)
+    f:turned(f.glow, { 0, -0.14, -0.58 }, { 0, -0.14, -0.70 }, { { 0.42, 0.110 }, { 0.46, 0.110 } }, 16, true)
+    for _, z in ipairs({ -0.40, 0.00, 0.40 }) do -- yokes over to the hulls
+        f:brace({ 0.20, 0.27, z }, { 0.44, 0.33, z + 0.03 }, 0.045)
+        f:brace({ 0.20, 0.27, z + 0.06 }, { 0.44, 0.33, z + 0.09 }, 0.045)
+    end
+    -- The citadel: buttressed cliffs, two towers of unequal height
+    ---@param x number
+    ---@param z number
+    ---@param w number
+    ---@param long number
+    ---@param foot number
+    ---@param top number
+    ---@param seed number
+    local function tower(x, z, w, long, foot, top, seed)
+        local shape = {
+            { foot, w, long, 0 }, { foot + (top - foot) * 0.55, w * 0.86, long * 0.84, 0.030 }, { foot + (top - foot) * 0.58, w * 0.98, long * 0.94, 0.030 },
+            { foot + (top - foot) * 0.74, w * 0.96, long * 0.92, 0.034 }, { foot + (top - foot) * 0.77, w * 0.70, long * 0.66, 0.040 }, { top, w * 0.54, long * 0.50, 0.054 },
+        }
+        ---@param row number[]
+        ---@return number[][]
+        local function ring(row)
+            local hw, hl, c = row[2], row[3], z + row[4]
+            return { { x - hw, row[1], c - hl * 0.6 }, { x - hw * 0.6, row[1], c - hl }, { x + hw * 0.6, row[1], c - hl }, { x + hw, row[1], c - hl * 0.6 },
+                { x + hw, row[1], c + hl }, { x - hw, row[1], c + hl } }
+        end
+        for k = 1, #shape do
+            local a = ring(shape[k])
+            local b = shape[k + 1] and ring(shape[k + 1])
+            for i = 1, 6 do
+                local j = i % 6 + 1
+                if b then
+                    f.hull:addQuad(f:point(unpack(a[j])), f:point(unpack(a[i])), f:point(unpack(b[i])), f:point(unpack(b[j])), 0.92)
+                    if k % 2 == 1 then
+                        local face = f:face(a[j], a[i], b[i], b[j])
+                        local wide = (i == 4 or i == 6) and 1 or 0.6
+                        local decks = math.floor((shape[k + 1][1] - shape[k][1]) * 34) + 1
+                        f:windows(face, math.floor(20 * wide), decks, seed + k * 6 + i, { 0.010 / wide, 0.17 / decks }, 0.36, true)
+                        f:clutter(face, 3, seed + k * 6 + i + 0.5, { 0.12, 0.10, 0.016 }, true)
+                    end
+                else
+                    f.hull:addTri({ f.b * x, f.h * shape[k][1], f.l * (z + shape[k][4]) }, f:point(unpack(a[j])), f:point(unpack(a[i])), 0.95)
+                end
+            end
+        end
+    end
+    tower(0, 0.42, 0.230, 0.270, 0.36, 0.74, 90)
+    tower(-0.085, 0.40, 0.110, 0.130, 0.66, 1.36, 100)
+    tower(0.120, 0.50, 0.080, 0.105, 0.66, 1.06, 110)
+    -- Command decks: one long pane on each tower, under a brow
+    f:box(f.glow, -0.085, 1.120, 0.312, 0.060, 0.012, 0.002)
+    f:box(f.hull, -0.085, 1.150, 0.312, 0.080, 0.012, 0.016)
+    f:box(f.glow, 0.120, 0.920, 0.434, 0.042, 0.010, 0.002)
+    f.trim:addSensorMast(f:point(-0.085, 1.34, 0.45), f.h * 0.30, f.h * 0.016)
+    f.trim:addSensorMast(f:point(0.120, 1.05, 0.55), f.h * 0.20, f.h * 0.012)
+    f:shell(f.hull, { -- a fin up the back of the citadel
+        { 0.56, 0, 0.72, 0.012, 0.72, 0.016, 0.40, 0, 0.40 }, { 0.70, 0, 0.98, 0.010, 0.98, 0.026, 0.38, 0, 0.38 },
+        { 0.80, 0, 1.04, 0.008, 1.04, 0.022, 0.36, 0, 0.36 },
+    })
+    -- The keel blade, and the aerials that hang from it
+    local keel = {
+        { -0.30, 0, -0.64, 0.050, -0.64, 0.030, -0.72, 0, -0.73 }, { -0.12, 0, -0.64, 0.130, -0.64, 0.085, -0.96, 0, -0.98 },
+        { 0.30, 0, -0.64, 0.160, -0.64, 0.100, -1.10, 0, -1.12 }, { 0.58, 0, -0.62, 0.140, -0.62, 0.080, -0.98, 0, -1.00 },
+        { 0.76, 0, -0.56, 0.090, -0.56, 0.050, -0.70, 0, -0.71 },
+    }
+    f:shell(f.hull, keel)
+    for k = 1, 4 do
+        f:windows(f:plate(keel, k, 2), k == 2 and 36 or 20, 7, k + 120, { k == 2 and 0.005 or 0.008, 0.015 }, 0.40)
+        f:clutter(f:plate(keel, k, 2), 7, k + 130, { 0.08, 0.10, 0.020 })
+    end
+    for i, z in ipairs({ -0.02, 0.10, 0.24, 0.40 }) do
+        local long = ({ 0.14, 0.30, 0.20, 0.12 })[i]
+        f:turned(f.trim, { 0, -0.95, z }, { 0, -1.10 - long, z + 0.02 }, { { 0, 0.030 }, { 0.50, 0.024 }, { 0.52, 0.014 }, { 1, 0.003 } }, 8, true)
+    end
+    -- The stern: ribbed bulkheads, four great drives and a pair between
+    f:cowl(0.690, -0.030, 1.02, 0.255)
+    f:drive(0.690, -0.030, 1.02, 0.255)
+    f:cowl(0.225, -0.120, 1.05, 0.275)
+    f:drive(0.225, -0.120, 1.05, 0.275)
+    f:drive(0.110, 0.235, 0.96, 0.090, "vector")
+    f:drive(0.110, -0.450, 0.96, 0.090, "vector")
 end
 
 local builders = {
     motes = motes, gaunt = gaunt, drifter = drifter, unmaker = unmaker, attendant = attendant,
     solo = interceptor, fighter = interceptor, pirate = interceptor, pirateScout = interceptor,
     wraith = interceptor, small = escort, security = escort, mercenary = escort,
-    compact = naval, medium = naval, large = naval, capital = naval, ironGuard = naval,
+    compact = naval, medium = naval, large = naval, capital = dreadnought, ironGuard = naval,
     trader = freighter, hiredTrader = freighter, pirateMerchant = freighter,
     blockadeRunner = freighter, behemoth = freighter,
     miner = industrial, pirateMiner = industrial, hiredMiner = industrial, scarab = industrial,
     worker = industrial, hiredWorker = industrial, phoenix = harvester, hiredHarvester = harvester,
     bakunawa = extractor, jormungandr = extractor, drone = survey, sphinx = survey,
-    basilisk = twin, titan = twin, minotaur = twin,
+    basilisk = twin, titan = supercarrier, minotaur = twin,
     wisp = courier, banshee = jammer, gargoyle = sentinel, gorgon = gazer, selkie = selkie, chimera = chimera,
     roc = carrier, cyclops = siege, nidhogg = refinery,
     tiamat = flagship, cetus = siegePlatform, ouroboros = jumpBreaker, apophis = sunHarvester,
@@ -2154,6 +3089,8 @@ local driveStyles = {
     [survey] = "impeller", [extractor] = "impeller", [harvester] = "blade",
     basilisk = "vector", minotaur = "torch", security = "vector",
     selkie = "vector", gargoyle = "bell", banshee = "impeller",
+    tiamat = "crown", cetus = "siege", ouroboros = "coilring", apophis = "crown",
+    capital = "siege", titan = "crown", jormungandr = "coilring",
 }
 
 ---@param hull MeshBuilder
@@ -2234,10 +3171,10 @@ local finishes = {
     [industrial] = 3, [freighter] = 3, [harvester] = 5,
     [survey] = 5, [extractor] = 5,
     pirate = 4, pirateScout = 4, pirateMiner = 4, pirateMerchant = 4,
-    titan = 6, wraith = 7, blockadeRunner = 7, basilisk = 8,
+    capital = 2, titan = 6, wraith = 7, blockadeRunner = 7, basilisk = 8,
     gorgon = 2, chimera = 3, selkie = 7, banshee = 5, gargoyle = 2,
     roc = 6, cyclops = 8, nidhogg = 3,
-    tiamat = 6, cetus = 2, ouroboros = 5, apophis = 5,
+    tiamat = 6, cetus = 2, ouroboros = 5, apophis = 5, gaunt = 7,
     -- (9: a skin, not plates)
     drifter = 9, unmaker = 9, attendant = 9,
 }
@@ -2326,7 +3263,7 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "large" or archetype == "ironGuard" then
         return { length = 5.6, beam = 2.5, height = 1.55 }
     elseif archetype == "capital" then
-        return { length = 5.8, beam = 2.4, height = 1.55 }
+        return { length = 10.4, beam = 5.0, height = 2.50 }
     elseif archetype == "scarab" then
         return { length = 5.4, beam = 3.0, height = 1.65 }
     elseif archetype == "phoenix" then
@@ -2336,7 +3273,7 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "bakunawa" then
         return { length = 7.0, beam = 3.0, height = 1.80 }
     elseif archetype == "jormungandr" then
-        return { length = 9.0, beam = 3.4, height = 2.00 }
+        return { length = 11.7, beam = 4.42, height = 2.60 }
     elseif archetype == "wraith" then
         return { length = 5.0, beam = 3.2, height = 0.95 }
     elseif archetype == "sphinx" then
@@ -2346,7 +3283,7 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "minotaur" then
         return { length = 5.4, beam = 3.4, height = 1.50 }
     elseif archetype == "titan" then
-        return { length = 6.6, beam = 3.6, height = 1.65 }
+        return { length = 9.8, beam = 4.8, height = 3.00 }
     elseif archetype == "wisp" then
         return { length = 5.4, beam = 1.7, height = 0.95 }
     elseif archetype == "banshee" then
@@ -2366,13 +3303,13 @@ function ShipModels.defaultDimensions(archetype)
     elseif archetype == "nidhogg" then
         return { length = 6.8, beam = 3.4, height = 2.10 }
     elseif archetype == "tiamat" then
-        return { length = 8.8, beam = 4.2, height = 2.40 }
+        return { length = 11.44, beam = 5.46, height = 3.12 }
     elseif archetype == "cetus" then
-        return { length = 8.6, beam = 4.0, height = 2.60 }
+        return { length = 11.18, beam = 5.20, height = 3.38 }
     elseif archetype == "ouroboros" then
-        return { length = 7.6, beam = 6.6, height = 1.80 }
+        return { length = 9.88, beam = 8.58, height = 2.34 }
     elseif archetype == "apophis" then
-        return { length = 9.0, beam = 7.2, height = 2.20 }
+        return { length = 11.7, beam = 9.36, height = 2.86 }
     end
     if archetype == "motes" then return { length = 6.0, beam = 6.0, height = 3.6 } end
     if archetype == "drifter" then return { length = 8.0, beam = 5.4, height = 4.6 } end

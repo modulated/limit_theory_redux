@@ -30,6 +30,7 @@ local LASER_BY_FACTION = {
 ---@field mountRole? integer
 ---@field z? number
 ---@field xFactor? number
+---@field padRadius? number
 ---@field yOffset? number
 ---@field footprintRadius? number
 ---@field forwardClearance? number

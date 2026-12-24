@@ -3,7 +3,8 @@
 --- The nozzles are where the hull's generator put its engines (ShipData's
 --- generated engines: CapitalHullGenerator's stern cap and stern pods), put
 --- into the world as the turrets are, and sized by each nozzle. A hull
---- without them gets an estimate: nozzles at its stern, more for bigger
+--- that lists none has none, and no jet. One whose generator says nothing
+--- of its engines gets an estimate: nozzles at its stern, more for bigger
 --- hulls (by its Targetable size class), one for a small ship up to four
 --- for a capital, side by side across it. Each nozzle draws:
 ---   * a glow at the nozzle (the projectile's pulse head shader), and

@@ -311,6 +311,19 @@ local function makeShip(opts)
 end
 
 --------------------------------------------------------------------------------
+-- Test 0: a hull that lists no engines blows no jet, however hard it pushes
+--------------------------------------------------------------------------------
+print("Test 0: No jet out of a hull without engines")
+do
+    EnginePlumeSystem:clear()
+    local creature = makeShip({ id = 7, pos = { x = 0, y = 0, z = 0 }, sizeClass = "large", engines = {} })
+    creature.ctrl.thrustInput = 1.0
+    EnginePlumeSystem:update(1 / 60, { { entity = creature.entity, team = "pirate" } })
+    check(#EnginePlumeSystem.plumes == 0,
+        string.format("expected no plumes, got %d", #EnginePlumeSystem.plumes))
+end
+
+--------------------------------------------------------------------------------
 -- Test 1: Exact plume visuals (generated engines, fallback nozzles, fallback ID)
 --------------------------------------------------------------------------------
 print("Test 1: Exact plume positions, colors, seeds, and DriveMetal/DriveGlow state lookup")
