@@ -79,7 +79,7 @@ function AsteroidFields:enterSystem(game)
             end
         end
     end
-    if n > 0 then Log.Info("AsteroidFields: %d fields anchored", n) end
+    if n > 0 then Log.Debug("AsteroidFields: %d fields anchored", n) end
 end
 
 --- The fields as overview entries (SystemOverview:refresh), under Asteroids.

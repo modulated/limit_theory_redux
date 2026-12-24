@@ -889,7 +889,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
         self.playerTurretRiders = self.weaponCombat:addRiders(gunship, batteryMounts)
     end
 
-    Log.Info("Player ship spawned at (%.1f, %.1f, %.1f)", position.x, position.y, position.z)
+    Log.Debug("Player ship spawned at (%.1f, %.1f, %.1f)", position.x, position.y, position.z)
 end
 
 --- The construction a weapon battery should be built from: the same ship,
@@ -922,7 +922,7 @@ function Meridian:armedConstruction(construction)
         end
     end
     if #turrets == 0 then
-        Log.Info("The player's ship has nothing in its mounts: flying unarmed")
+        Log.Debug("The player's ship has nothing in its mounts: flying unarmed")
         return nil
     end
     if #turrets == #(construction.turrets or {}) then return construction end

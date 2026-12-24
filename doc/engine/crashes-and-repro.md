@@ -42,8 +42,8 @@ Reports**.
   while starting up) waits up to 10 s for it at exit. Whatever has not been sent
   by then goes on the next launch.
 - One info log line says what happened, e.g. `Crash upload: sending 2 report(s) in the background`, then `Crash upload: 2 sent, 0 refused,
-  0 left for the next launch`, `Crash upload: no reports waiting` or `Crash
-  upload: turned off in settings, nothing sent`.
+  0 left for the next launch`, or `Crash upload: turned off in settings, nothing
+  sent`. With nothing to send, or no relay, it says so only at `RUST_LOG=debug`.
 
 - Sent reports (HTTP 2xx) move to `crash/sent/`.
 - Refused reports (HTTP 400, 401, or 413) move to `crash/rejected/`.

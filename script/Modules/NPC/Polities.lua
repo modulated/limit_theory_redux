@@ -1566,7 +1566,7 @@ end
 ---@param urgent boolean|string|nil true: to the log as urgent; "alert": a banner
 function Polities:say(text, color, systemId, urgent)
     if self.announce then self.announce(text, color, systemId, urgent) end
-    Log.Info("Polities: %s", text)
+    Log.Debug("Polities: %s", text)
 end
 
 --- Return recent border-raid metadata for `systemId` if hit within `maxRounds`
@@ -2148,7 +2148,7 @@ function Polities:tick(rng)
                             hit = hit,
                         }
                     else
-                        Log.Info("Polities: %s (-%.2f)", msg, hit)
+                        Log.Debug("Polities: %s (-%.2f)", msg, hit)
                     end
                 end
             end
@@ -2164,7 +2164,7 @@ function Polities:tick(rng)
             if i == pickedIdx then
                 self:say(cand.text, cand.color, cand.systemId, nil)
             else
-                Log.Info("Polities: %s (-%.2f)", cand.text, cand.hit)
+                Log.Debug("Polities: %s (-%.2f)", cand.text, cand.hit)
             end
         end
     end

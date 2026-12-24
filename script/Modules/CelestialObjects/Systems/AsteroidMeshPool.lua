@@ -46,8 +46,6 @@ function AsteroidMeshPool:init(count, baseSeed)
 
     if poolSize >= count then return end
 
-    Log.Info("AsteroidMeshPool: loading %d asteroid mesh variants...", count)
-
     for i = 1, count do
         local lodMesh = LodMesh.Create()
         local allLoaded = true
@@ -67,10 +65,9 @@ function AsteroidMeshPool:init(count, baseSeed)
 
         if allLoaded then
             pool[i] = lodMesh
-            Log.Info("  Variant %d: loaded from cache", i)
         else
             -- Generate and save
-            Log.Info("  Variant %d: generating (first run)...", i)
+            Log.Info("AsteroidMeshPool: generating variant %d of %d (first run)", i, count)
             local seed = math.floor(baseSeed + i * 7919)
             local GenerateAsteroidMesh = require("Core.ECS.Mesh.CelestialObjects.AsteroidMesh")
             pool[i] = GenerateAsteroidMesh(seed, LOD_RANGES)
@@ -87,14 +84,12 @@ function AsteroidMeshPool:init(count, baseSeed)
                     mesh:save(path)
                 end
             end
-            Log.Info("  Variant %d: saved to cache", i)
         end
         local ls = Loaded.get("UI.LoadingScreen")
         if ls and ls.tick then ls.tick() end
     end
 
     poolSize = count
-    Log.Info("AsteroidMeshPool: %d variants ready", poolSize)
 end
 
 --- Get a mesh variant by index (1-based, wraps around)

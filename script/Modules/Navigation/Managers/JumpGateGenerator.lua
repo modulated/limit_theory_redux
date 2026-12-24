@@ -171,7 +171,7 @@ function JumpGateGenerator:createGates(args)
     local system = galaxy.systems[args.systemId]
     local gates = {}
     if #system.links == 0 then
-        Log.Info("JumpGates: %s has no links; no gates", system.name)
+        Log.Debug("JumpGates: %s has no links; no gates", system.name)
         return gates
     end
 
@@ -238,7 +238,7 @@ function JumpGateGenerator:createGates(args)
                 axis = axis,
                 radius = cfg.radius,
             })
-            Log.Info("JumpGate to %s at %s (%.0f, %.0f, %.0f)",
+            Log.Debug("JumpGate to %s at %s (%.0f, %.0f, %.0f)",
                 destination.name, poi.label, position.x, position.y, position.z)
         end
     end

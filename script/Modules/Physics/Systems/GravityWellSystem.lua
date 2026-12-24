@@ -74,7 +74,7 @@ end
 function GravityWellSystem:collectZones(rootEntity)
     self.zones = {}
     self:_walkForZones(rootEntity, nil, nil)
-    Log.Info("GravityWellSystem: found %d zones", #self.zones)
+    Log.Debug("GravityWellSystem: found %d zones", #self.zones)
 end
 
 ---@param entity Entity
@@ -196,9 +196,9 @@ function GravityWellSystem:update(_dt, shipEntity)
     -- sounds (going from one well to a nested one does not)
     if self.currentZoneType ~= prevZoneType then
         if self.currentZone then
-            Log.Info("Entered %s gravity well (%s)", self.currentZone.parentName, self.currentZoneType)
+            Log.Debug("Entered %s gravity well (%s)", self.currentZone.parentName, self.currentZoneType)
         else
-            Log.Info("Entered open space")
+            Log.Debug("Entered open space")
         end
         local cue = Config.game.gravityWells.cue
         if prevZoneType == "openSpace" then

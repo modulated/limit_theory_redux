@@ -4,7 +4,7 @@ use std::thread::{self, JoinHandle};
 
 use crossbeam::channel::{Receiver, Sender, TrySendError, bounded, unbounded};
 use glam::IVec2;
-use tracing::{error, info};
+use tracing::{debug, error, info};
 
 #[cfg(feature = "stats-server")]
 use crate::render::StatsSink;
@@ -121,7 +121,7 @@ impl Renderer {
                     .run();
                 })?;
 
-        info!("Render thread spawned");
+        debug!("Render thread spawned");
 
         let mut renderer = Self {
             command_tx,

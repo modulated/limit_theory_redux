@@ -431,8 +431,6 @@ function BeamSystem:update(state, dt)
             if targetHealth:isDestroyed() and not destroyedTargets[target] then
                 destroyedTargets[target] = true
                 table.insert(destroyedTargetOrder, target)
-                Log.Info("WeaponSystem beam destroyed target entity "
-                    .. tostring(target.id))
             end
         end
         component.remainingDuration = component.remainingDuration - dt

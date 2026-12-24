@@ -85,7 +85,7 @@ impl RenderThread {
 
     /// Main render loop
     pub fn run(&mut self) {
-        info!("Render thread started");
+        debug!("Render thread started");
         if self.executor.is_none() {
             warn!("Render thread running without a GPU device - commands will be no-ops");
         }
@@ -116,7 +116,7 @@ impl RenderThread {
             let recv_wait_us = recv_start.elapsed().as_micros() as u64;
 
             if matches!(cmd, RenderCommand::Shutdown) {
-                info!("Render thread received shutdown command");
+                debug!("Render thread received shutdown command");
                 break;
             }
 

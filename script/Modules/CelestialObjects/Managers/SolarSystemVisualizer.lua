@@ -365,7 +365,7 @@ function SolarSystemVisualizer:_materializeAsteroidBelt(entity, _physicsWorld)
         fields = Config.game.asteroidFields,
     })
 
-    Log.Info("Materialized asteroid belt: %d asteroids (%d fields), orbit=%.0f, width=%.0f",
+    Log.Debug("Materialized asteroid belt: %d asteroids (%d fields), orbit=%.0f, width=%.0f",
         count, #fields, orbitRadius, width)
 
     -- Store asteroid data + mesh as a component for other systems (spawning, map, labels)
@@ -496,7 +496,7 @@ function SolarSystemVisualizer:_materializeAsteroidRing(entity, physicsWorld)
     beltRenderCmp:setRenderFn(AsteroidBeltRenderer.createRenderFn(asteroids, lodMesh, beltEntity))
     beltRenderCmp:setVisible(true)
 
-    Log.Info("Materialized planet ring: orbit=%.0f, width=%.0f, tilt=%.1f deg, %d rocks",
+    Log.Debug("Materialized planet ring: orbit=%.0f, width=%.0f, tilt=%.1f deg, %d rocks",
         orbitRadius, width, inclination, beltCount)
 end
 

@@ -837,11 +837,6 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
     a.spawned = true
     totalSpawned = totalSpawned + 1
 
-    if totalSpawned <= 5 then
-        Log.Info("AsteroidField: spawned entity %d at (%.0f, %.0f, %.0f) scale=%.1f",
-            idx, beltPosX + a.px, beltPosY + a.py, beltPosZ + a.pz, effScale)
-    end
-
     return true
 end
 

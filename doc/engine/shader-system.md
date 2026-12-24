@@ -235,7 +235,7 @@ RUST_LOG=debug ./bin/meridian RenderingTest
 Representative log lines:
 
 ```
-INFO  ShaderWatcher: Watching directory "./res/shader"
+DEBUG ShaderWatcher: Watching directory "./res/shader"
 DEBUG ShaderWatcher: Registered shader 'wvp:material/metal' watching 9 files
 DEBUG ShaderWatcher: file changed "/…/res/shader/fragment/material/metal.glsl" -> shader 'wvp:material/metal'
 INFO  [lua] ShaderHotReload: Reloading 'wvp:material/metal'
