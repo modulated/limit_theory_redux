@@ -33,13 +33,6 @@ local ui = {
 
 local ROW = StationFrame.CARD
 
----@param seconds number
----@return string
-local function clock(seconds)
-    seconds = math.max(0, seconds)
-    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
-end
-
 --- A cost's lines: the credits and each material, green when it is there.
 ---@param width number
 ---@param cost SovereignCost
@@ -76,7 +69,7 @@ local function runningBlock(inner)
     end
     if not a then return false end
     StationFrame.pair(inner, "Researching", SovereignResearch.activeName(a), C.ACCENT)
-    StationFrame.pair(inner, "Time left", clock(a.left), C.TEXT)
+    StationFrame.pair(inner, "Time left", StationFrame.clock(a.left), C.TEXT)
     StationFrame.para(inner, "It runs on while you fly. You will hear when it is done.", 13, C.DIM)
     return true
 end
@@ -108,7 +101,7 @@ local function gearPanel(width, height, atHub, hangar)
         cell(140, StationFrame.credits(price), F.MONO, 14, rank >= need and C.VALUE or C.DIM, RIGHT)
         if rank < need then
             local a = SovereignResearch.active
-            cell(130, (a and a.rank == need) and ("Researching " .. clock(a.left)) or "Not researched",
+            cell(130, (a and a.rank == need) and ("Researching " .. StationFrame.clock(a.left)) or "Not researched",
                 F.BODY_SEMI, 13, C.DIM, RIGHT)
         elseif not atHub then
             cell(130, "At the hub", F.BODY_SEMI, 13, C.DIM, RIGHT)
@@ -200,7 +193,7 @@ end
 ---@return string, Color
 local function projectState(p)
     local a = SovereignResearch.active
-    if a and a.project == p.id then return "Researching " .. clock(a.left), C.ACCENT end
+    if a and a.project == p.id then return "Researching " .. StationFrame.clock(a.left), C.ACCENT end
     if SovereignResearch:has(p.id) then return "Researched", C.GAIN end
     local open, why = SovereignResearch:projectOpen(p)
     if not open then
@@ -311,7 +304,7 @@ local function patternsPanel(width, height, hangar)
         ---@type string, Color
         local word, color
         if a and a.pattern == id then
-            word, color = "Researching " .. clock(a.left), C.ACCENT
+            word, color = "Researching " .. StationFrame.clock(a.left), C.ACCENT
         elseif SovereignResearch:knows(e.pattern) then
             word, color = "Researched", C.GAIN
         elseif captured > 0 then

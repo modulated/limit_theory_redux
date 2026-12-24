@@ -29,16 +29,6 @@ local function kindColor(kind, alpha)
     return E.rgb(c, alpha or 1)
 end
 
----@param seconds number
----@return string
-local function clock(seconds)
-    seconds = math.max(0, seconds)
-    if seconds >= 3600 then
-        return string.format("%dh %02dm", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60))
-    end
-    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
-end
-
 --- Who has met how much: the player (green), their convoys under way
 --- (faint green), the owner and guild (grey), what is left (dark).
 ---@param width number
@@ -129,7 +119,7 @@ return function(_station, W, H)
         Gui:endContainer()
         StationFrame.twoLine(titleW, truncate(Relief.title(a), titleW, F.HEAD_SEMI, 14),
             truncate(whereText(g, a), titleW, F.BODY, 12), C.TEXT, F.HEAD_SEMI)
-        cell(120, clock(a.expiresAt - t), F.MONO, 14, C.SUB, RIGHT)
+        cell(120, StationFrame.clock(a.expiresAt - t), F.MONO, 14, C.SUB, RIGHT)
         Gui:beginVerticalContainer()
         Gui:setFixedWidth(px(150))
         Gui:setChildrenAlignment(AlignHorizontal.Right, AlignVertical.Center)
@@ -188,7 +178,7 @@ return function(_station, W, H)
     local owner = Polities:ownerOf(a.systemId)
     pair("Where", truncate(whereText(g, a), bodyW - 70, F.BODY_SEMI, 14))
     pair("Held by", owner and owner.name or "?")
-    pair("Time left", clock(a.expiresAt - t), C.VALUE)
+    pair("Time left", StationFrame.clock(a.expiresAt - t), C.VALUE)
     if a.kind == "blockade" then
         pair("Pirates down", string.format("%d of %d", math.floor(a.got), a.need))
     else
@@ -236,11 +226,11 @@ return function(_station, W, H)
                 width = StationFrame.split(bodyW, 1)[1], height = 38, size = 12, kind = "outline", enabled = enough }) then
             local ok, err = Relief:fund(g, a)
             notify(ok and string.format("%s under way: %d in %s.", a.kind == "blockade" and "Hired guns" or "Convoy",
-                q.units, clock(q.eta)) or StationFrame.failureText(
+                q.units, StationFrame.clock(q.eta)) or StationFrame.failureText(
                 a.kind == "blockade" and "Cannot hire guns" or "Cannot fund convoy", err), ok)
         end
         txt(string.format("%d %s  ·  arrives in %s  ·  %d%% risk  ·  counts %d%%", q.units,
-            a.kind == "blockade" and "kills" or "units", clock(q.eta), math.floor(q.loss * 100 + 0.5),
+            a.kind == "blockade" and "kills" or "units", StationFrame.clock(q.eta), math.floor(q.loss * 100 + 0.5),
             math.floor(Config.game.relief.convoyWeight * 100 + 0.5)), F.BODY, 12, enough and C.SUB or C.WARN)
     elseif qwhy then
         txt(qwhy, F.BODY, 12, C.DIM)

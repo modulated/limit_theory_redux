@@ -558,6 +558,18 @@ local mockStationFrame = {
     endRow = noop,
     twoLine = noop,
     para = noop,
+    pair = noop,
+    pill = noop,
+    callout = noop,
+    ---@param seconds number|nil
+    ---@return string
+    clock = function(seconds)
+        local s = math.max(0, seconds or 0)
+        if s >= 3600 then
+            return string.format("%dh %02dm", math.floor(s / 3600), math.floor((s % 3600) / 60))
+        end
+        return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60))
+    end,
     credits = function(n) return tostring(n or 0) .. " cr" end,
     plural = require("Shared.Copy").plural,
     query = function() return cartoQuery end,
@@ -581,6 +593,8 @@ package.loaded["UI.HmGui.Views.Gameplay.StationTabs.Shared"] = {
     notify = noop,
     Sfx = { play = noop },
     UIJuice = { gain = noop, banner = noop },
+    contractTierColor = function() return { r = 1, g = 1, b = 1, a = 1 } end,
+    drawContractTierBadge = noop,
 }
 local drawCartographics = require("UI.HmGui.Views.Gameplay.StationTabs.Cartographics")
 local dummyStation = setmetatable({}, TieredMockEntityMT)

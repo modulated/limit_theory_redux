@@ -30,35 +30,6 @@ local function kindColor(kind)
     return E.rgb(c, 1)
 end
 
----@param tier integer
----@return Color
-local function tierColor(tier)
-    local c = ContractBoard.tierColor(tier)
-    return E.rgb(c, 1)
-end
-
----@param tier integer|nil
----@param tierName string|nil
-local function drawTierBadge(tier, tierName)
-    local idx = tier or 1
-    local tc = tierColor(idx)
-    Gui:beginStackContainer()
-    Gui:setPadding(px(7), px(2))
-    Gui:setBackgroundColor(E.alpha(tc, 0.14))
-    Gui:setBorderWidth(1)
-    Gui:setBorderColor(tc)
-    txt(string.format("T%d %s", idx, tierName or ContractBoard.tier(idx).name or "Local"), F.MONO_MED, 11, tc)
-    Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-    Gui:endContainer()
-end
-
----@param seconds number
----@return string
-local function clock(seconds)
-    seconds = math.max(0, seconds)
-    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
-end
-
 --- Where a contract is handed in, for the lists.
 ---@param g Meridian
 ---@param k Contract
@@ -202,7 +173,7 @@ function StationTabs.contracts(_station, W, H)
             or (o.rare and "rare here: premium pay" or "for this station")
         )
         StationFrame.twoLine(titleW, truncate(o.title, titleW, F.HEAD_SEMI, 14), sub, C.TEXT, F.HEAD_SEMI)
-        cell(110, clock(o.duration), F.MONO, 14, C.SUB, RIGHT)
+        cell(110, StationFrame.clock(o.duration), F.MONO, 14, C.SUB, RIGHT)
         cell(140, StationFrame.credits(o.reward), F.MONO, 15, C.VALUE, RIGHT)
         StationFrame.endRow()
         if click then st.index = i end
@@ -240,7 +211,7 @@ function StationTabs.contracts(_station, W, H)
             txt(truncate(string.format("[T%d] %s", k.tier or 1, k.title or "?"), myTitleW, F.HEAD_SEMI, 14), F.HEAD_SEMI, 14, kc)
             local where, wc = contractWhere(g, k)
             if why and why:find("on hand") then where = where .. "  ·  " .. why end
-            if k.expiresAt then where = where .. "  ·  " .. clock(k.expiresAt - (g.simTime or 0)) .. " left" end
+            if k.expiresAt then where = where .. "  ·  " .. StationFrame.clock(k.expiresAt - (g.simTime or 0)) .. " left" end
             txt(where, F.BODY, 12, wc)
             Gui:endContainer()
             cell(150, StationFrame.credits(k.reward), F.MONO, 14, C.VALUE, RIGHT)
@@ -293,96 +264,79 @@ function StationTabs.contracts(_station, W, H)
     Gui:setSpacing(px(10))
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Center)
     txt(ContractBoard.KIND_NAMES[o.kind] .. " contract", F.HEAD, 16, kc)
-    drawTierBadge(o.tier, o.tierName)
+    S.drawContractTierBadge(o.tier, o.tierName)
     Gui:endContainer()
     StationFrame.para(detailW - 48, o.title, 20, C.TEXT)
     if o.briefing and o.briefing ~= "" then
-        Gui:beginHorizontalContainer()
-        Gui:setPadding(px(12), px(10))
-        Gui:setBackgroundColor(C.TILE)
-        Gui:setBorderWidth(1)
-        Gui:setBorderColor(C.RULE)
-        StationFrame.para(detailW - 76, o.briefing, 13, C.SUB)
-        Gui:endContainer()
+        StationFrame.callout(detailW - 76, o.briefing)
     end
     rule()
-    ---@param label string
-    ---@param value string
-    ---@param color Color|nil
-    local function pair(label, value, color)
-        Gui:beginStackContainer()
-        Gui:setFixedWidth(px(detailW - 48))
-        txt(label, F.BODY_SEMI, 12, C.DIM)
-        Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
-        txt(value, F.BODY_SEMI, 14, color or C.TEXT)
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
-        Gui:endContainer()
-    end
+    local rowW = detailW - 48
     local item = o.itemId and Items:getDefinition(o.itemId)
-    pair("FROM", o.issuerLabel or "—")
-    pair("TIME", clock(o.duration))
+    StationFrame.pair(rowW, "FROM", o.issuerLabel or "—")
+    StationFrame.pair(rowW, "TIME", StationFrame.clock(o.duration))
     if ContractBoard.isMark(o.kind) then
         local tierCfg = ContractBoard.tier(o.tier)
-        pair("MARK", o.markName or "?")
-        pair("ESCORTS", tostring(o.escorts or 0), C.VALUE)
+        StationFrame.pair(rowW, "MARK", o.markName or "?")
+        StationFrame.pair(rowW, "ESCORTS", tostring(o.escorts or 0), C.VALUE)
         if (tierCfg.markHullMult or 1.0) > 1.0 then
-            pair("TARGET THREAT", string.format("×%.2f hull/shield", tierCfg.markHullMult), C.WARN)
+            StationFrame.pair(rowW, "TARGET THREAT", string.format("×%.2f hull/shield", tierCfg.markHullMult), C.WARN)
         end
     elseif ContractBoard.carries(o.kind) then
         local unitVol = item and (item.volume ~= nil and item.volume or item.mass) or 5
         local volume = o.units * unitVol
-        pair("TO", string.format("%s%s", o.destLabel or "?", o.jumps > 0 and string.format(", %d jump%s", o.jumps,
+        StationFrame.pair(rowW, "TO", string.format("%s%s", o.destLabel or "?", o.jumps > 0 and string.format(", %d jump%s", o.jumps,
             o.jumps == 1 and "" or "s") or ", this system"))
-        pair("CARGO", o.kind == "smuggle" and string.format("%d %s, %s", o.units, item and item.displayName or "?", StationFrame.volume(volume))
+        StationFrame.pair(rowW, "CARGO", o.kind == "smuggle" and string.format("%d %s, %s", o.units, item and item.displayName or "?", StationFrame.volume(volume))
             or string.format("%s, %s", StationFrame.plural(o.units, "package"), StationFrame.volume(volume)))
-        pair("DEPOSIT", StationFrame.credits(o.collateral), C.VALUE)
+        StationFrame.pair(rowW, "DEPOSIT", StationFrame.credits(o.collateral), C.VALUE)
         local free = PlayerCargo:get():getFreeVolume()
-        pair("ROOM IN YOUR HOLD", StationFrame.volume(math.floor(free)), free >= volume and C.GAIN or C.WARN)
+        StationFrame.pair(rowW, "ROOM IN YOUR HOLD", StationFrame.volume(math.floor(free)), free >= volume and C.GAIN or C.WARN)
         if o.kind == "courier" and (o.interceptorChance or 0) > 0 then
-            pair("HAZARD", string.format("%d%% pirate intercept risk", math.floor(o.interceptorChance * 100 + 0.5)), C.WARN)
+            StationFrame.pair(rowW, "HAZARD", string.format("%d%% pirate intercept risk", math.floor(o.interceptorChance * 100 + 0.5)), C.WARN)
         elseif o.kind == "smuggle" and (o.scanCadenceMult or 1.0) > 1.0 then
-            pair("CUSTOMS RISK", string.format("×%.2f security scan speed", o.scanCadenceMult), C.WARN)
+            StationFrame.pair(rowW, "CUSTOMS RISK", string.format("×%.2f security scan speed", o.scanCadenceMult), C.WARN)
         end
     elseif o.kind == "procure" or o.kind == "mining" then
         local have = PlayerCargo:get():count(o.itemId)
         local hangar = dock and dock.key and PlayerFactories:hangar(dock.key)
         have = have + (hangar and hangar:count(o.itemId) or 0)
-        pair("WANTED", string.format("%d %s", o.units, item and item.displayName or "?"))
-        pair("YOU HAVE HERE", tostring(have), have >= o.units and C.GAIN or C.SUB)
+        StationFrame.pair(rowW, "WANTED", string.format("%d %s", o.units, item and item.displayName or "?"))
+        StationFrame.pair(rowW, "YOU HAVE HERE", tostring(have), have >= o.units and C.GAIN or C.SUB)
         if item and item.startEquilibriumPrice then
-            pair("MARKET VALUE", StationFrame.credits(o.units * item.startEquilibriumPrice))
+            StationFrame.pair(rowW, "MARKET VALUE", StationFrame.credits(o.units * item.startEquilibriumPrice))
         end
     elseif o.kind == "escort" then
-        pair("TO", o.escortTo and o.escortTo.label or "?")
-        pair("TRADER", "'" .. o.convoy .. "'")
-        pair("AMBUSHES", string.format("%d expected", o.ambushes), C.WARN)
+        StationFrame.pair(rowW, "TO", o.escortTo and o.escortTo.label or "?")
+        StationFrame.pair(rowW, "TRADER", "'" .. o.convoy .. "'")
+        StationFrame.pair(rowW, "AMBUSHES", string.format("%d expected", o.ambushes), C.WARN)
     elseif o.kind == "suppress" then
-        pair("TARGETS", string.format("%s (%s)", StationFrame.plural(o.goal or 0, "hostile"), StationFrame.plural(o.ambushes or 1, "wave")), C.WARN)
+        StationFrame.pair(rowW, "TARGETS", string.format("%s (%s)", StationFrame.plural(o.goal or 0, "hostile"), StationFrame.plural(o.ambushes or 1, "wave")), C.WARN)
     elseif o.kind == "salvage" then
-        pair("SITE", string.format("%s (Tier %d)", o.siteName or "?", o.siteTier or 1), C.VALUE)
-        pair("CYCLES", string.format("%d required", o.goal or 2), C.TEXT)
+        StationFrame.pair(rowW, "SITE", string.format("%s (Tier %d)", o.siteName or "?", o.siteTier or 1), C.VALUE)
+        StationFrame.pair(rowW, "CYCLES", string.format("%d required", o.goal or 2), C.TEXT)
         if (o.defenders or 0) > 0 then
-            pair("HAZARD", string.format("%d site defender%s", o.defenders, o.defenders == 1 and "" or "s"), C.WARN)
+            StationFrame.pair(rowW, "HAZARD", string.format("%d site defender%s", o.defenders, o.defenders == 1 and "" or "s"), C.WARN)
         end
     elseif o.kind == "survey" and type(o.surveySystems) == "table" then
         ---@type string[]
         local names = {}
         for _, t in ipairs(o.surveySystems) do names[#names + 1] = t.name end
         local minScans = math.max(1, o.minScans or 1)
-        pair("TARGETS", StationFrame.plural(#o.surveySystems, "system"), C.VALUE)
-        pair("ROUTE", truncate(table.concat(names, ", "), detailW - 118, F.BODY_SEMI, 14), C.SUB)
-        pair("SCANS REQUIRED", string.format("%d discover%s per system", minScans, minScans == 1 and "y" or "ies"), C.WARN)
+        StationFrame.pair(rowW, "TARGETS", StationFrame.plural(#o.surveySystems, "system"), C.VALUE)
+        StationFrame.pair(rowW, "ROUTE", truncate(table.concat(names, ", "), detailW - 118, F.BODY_SEMI, 14), C.SUB)
+        StationFrame.pair(rowW, "SCANS REQUIRED", string.format("%d discover%s per system", minScans, minScans == 1 and "y" or "ies"), C.WARN)
     end
     rule()
-    pair("REWARD", StationFrame.credits(o.reward), C.VALUE)
-    pair("STANDING", string.format("+%.2f with the station's owners", o.standing or Config.game.contracts.standing), C.GAIN)
+    StationFrame.pair(rowW, "REWARD", StationFrame.credits(o.reward), C.VALUE)
+    StationFrame.pair(rowW, "STANDING", string.format("+%.2f with the station's owners", o.standing or Config.game.contracts.standing), C.GAIN)
     if (o.meritBonus or 0) > 0 then
-        pair("MERIT BONUS", string.format("+%d faction merit", o.meritBonus), C.ACCENT)
+        StationFrame.pair(rowW, "MERIT BONUS", string.format("+%d faction merit", o.meritBonus), C.ACCENT)
     end
     local xpTrack, xpAmount = ContractBoard.xpReward(o)
     if xpTrack and xpAmount > 0 then
         local trackLabel = xpTrack:sub(1, 1):upper() .. xpTrack:sub(2)
-        pair("CAREER XP", string.format("+%d %s XP", xpAmount, trackLabel), C.ACCENT)
+        StationFrame.pair(rowW, "CAREER XP", string.format("+%d %s XP", xpAmount, trackLabel), C.ACCENT)
     end
     rule()
     local blockReason = nil
