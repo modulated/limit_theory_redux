@@ -145,7 +145,10 @@ function HeadlessEconomy.setup(opts)
     local SeedStub = CoreComponents and CoreComponents.Seed
     if not SeedStub then
         ---@type HeadlessSeedComponent
-        local stub = Class("SeedComponent", function(self, seed) self.seed = seed end)
+        local stub = Class("SeedComponent",
+            ---@param self HeadlessSeedComponent
+            ---@param seed integer
+            function(self, seed) self.seed = seed end)
         SeedStub = stub
         function SeedStub:getSeed() return self.seed end
         function SeedStub:setComponentName() end

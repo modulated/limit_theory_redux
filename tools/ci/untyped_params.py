@@ -15,18 +15,19 @@ enclosing `---@return fun(...)` declares each parameter's type (including `...`
 varargs) with `---@param p Type` (or the whole signature with `---@type fun(...)`),
 rejecting bare `table` and `any`.
 
-When `check_table_funcs=True` (enabled for runtime paths `script/` and
-`engine/lib/phx/script/ffi_ext/`, disabled for `tools/` so headless test mocks
-and benchmark fixture tables stay concise), non-call table-literal functions
-(`{ field = function(p) ... }`) are also checked unless the enclosing table
-literal or local declaration carries a `---@type` or `---@class` annotation.
+When `check_table_funcs=True` (enabled for all checked Lua paths except
+`tools/tests/`, so headless test mocks stay concise while `script/`,
+`engine/lib/phx/script/ffi_ext/`, and non-test `tools/` scripts are enforced),
+non-call table-literal functions (`{ field = function(p) ... }`) are also
+checked unless the enclosing table literal or local declaration carries a
+`---@type` or `---@class` annotation.
 
-When `check_class_ctors=True` (enabled for the same runtime paths `script/` and
-`engine/lib/phx/script/ffi_ext/`, disabled for `tools/`), anonymous
-`function(...)` constructors passed directly to `Class(...)` or `Subclass(...)`
-must declare every non-`self`, non-`_`-prefixed parameter (including `...`
-varargs) with `---@param` (or `---@type fun(...)`) directly above `function(...)`
-(or extract the constructor as a typed `local function`).
+When `check_class_ctors=True` (enabled globally across all checked Lua files,
+including `tools/`), anonymous `function(...)` constructors passed directly to
+`Class(...)` or `Subclass(...)` must declare every non-`self`, non-`_`-prefixed
+parameter (including `...` varargs) with `---@param` (or `---@type fun(...)`)
+directly above `function(...)` (or extract the constructor as a typed
+`local function`).
 
 `self`, `_`-prefixed names, other inline anonymous call arguments
 (`f(function(p) ...)` and `f({ cb = function(p) ... })` /

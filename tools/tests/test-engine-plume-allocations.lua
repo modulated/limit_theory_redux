@@ -103,10 +103,13 @@ local Component = require("Core.ECS.Component")
 ---@field drawFn fun(entity: Entity, blendMode: integer)|nil
 ---@field drawLast fun(self: TestRenderComponent)
 ---@field isVisible fun(self: TestRenderComponent): boolean
-local TestRenderComponent = Subclass("TestRenderComponent", Component, function(self, drawFn)
-    self.drawFn = drawFn
-    self.visible = true
-end)
+local TestRenderComponent = Subclass("TestRenderComponent", Component,
+    ---@param self TestRenderComponent
+    ---@param drawFn fun(entity: Entity, blendMode: integer)|nil
+    function(self, drawFn)
+        self.drawFn = drawFn
+        self.visible = true
+    end)
 function TestRenderComponent:drawLast() end
 ---@return boolean
 function TestRenderComponent:isVisible() return self.visible end

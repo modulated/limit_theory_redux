@@ -391,13 +391,18 @@ function HeadlessWorld.setup(opts)
         local LightEffect = Subclass("StubLightEffectComponent", Component, function(self)
             self:setComponentName("LightEffect")
         end)
-        local PointLight = Subclass("StubPointLightComponent", Component, function(self, r, g, b, intensity)
-            self:setComponentName("PointLight")
-            self.r = r or 1
-            self.g = g or 1
-            self.b = b or 1
-            self.intensity = intensity or 1
-        end)
+        local PointLight = Subclass("StubPointLightComponent", Component,
+            ---@param r? number
+            ---@param g? number
+            ---@param b? number
+            ---@param intensity? number
+            function(self, r, g, b, intensity)
+                self:setComponentName("PointLight")
+                self.r = r or 1
+                self.g = g or 1
+                self.b = b or 1
+                self.intensity = intensity or 1
+            end)
         ---@param intensity number
         function PointLight:setIntensity(intensity) self.intensity = intensity end
         function PointLight:getIntensity() return self.intensity end
@@ -405,10 +410,13 @@ function HeadlessWorld.setup(opts)
         ---@class (exact) StubRenderComponent : Component
         ---@field meshes table<string, number|string|boolean>[]|nil
         ---@field visible? boolean
-        local Render = Subclass("StubRenderComponent", Component, function(self, meshes)
-            self:setComponentName("Render")
-            self.meshes = meshes or {}
-        end)
+        local Render = Subclass("StubRenderComponent", Component,
+            ---@param self StubRenderComponent
+            ---@param meshes? table<string, number|string|boolean>[]
+            function(self, meshes)
+                self:setComponentName("Render")
+                self.meshes = meshes or {}
+            end)
         ---@param meshes table<string, number|string|boolean>[]|nil
         function Render:setMeshes(meshes) self.meshes = meshes end
         function Render:getMeshes() return self.meshes end
@@ -513,20 +521,27 @@ function HeadlessWorld.setup(opts)
             function Transform:setScale(s) self.scale = s end
             function Transform:getScale() return self.scale end
 
-            local Mass = Subclass("StubMassComponent", Component, function(self, m)
-                self:setComponentName("Mass")
-                self.mass = m or 1.0
-            end)
-            local Density = Subclass("StubDensityComponent", Component, function(self, d)
-                self:setComponentName("Density")
-                self.density = d or 1.0
-            end)
+            local Mass = Subclass("StubMassComponent", Component,
+                ---@param m? number
+                function(self, m)
+                    self:setComponentName("Mass")
+                    self.mass = m or 1.0
+                end)
+            local Density = Subclass("StubDensityComponent", Component,
+                ---@param d? number
+                function(self, d)
+                    self:setComponentName("Density")
+                    self.density = d or 1.0
+                end)
             ---@class (exact) StubRigidBodyComponent : Component
             ---@field rigidBody RigidBody|nil
-            local RigidBodyComp = Subclass("StubRigidBodyComponent", Component, function(self, rb)
-                self:setComponentName("PhysicsRigidBody")
-                self.rigidBody = rb
-            end)
+            local RigidBodyComp = Subclass("StubRigidBodyComponent", Component,
+                ---@param self StubRigidBodyComponent
+                ---@param rb? RigidBody
+                function(self, rb)
+                    self:setComponentName("PhysicsRigidBody")
+                    self.rigidBody = rb
+                end)
             ---@param rb RigidBody
             function RigidBodyComp:setRigidBody(rb) self.rigidBody = rb end
             function RigidBodyComp:getRigidBody() return self.rigidBody end
@@ -583,6 +598,7 @@ function HeadlessWorld.setup(opts)
         makeRigidBody = HeadlessWorld.makeRigidBody,
         makeMockPhysicsWorld = HeadlessWorld.makeMockPhysicsWorld,
         getEngineTime = function() return engineTime end,
+        ---@param t number
         setEngineTime = function(t) engineTime = t end,
     }
 end

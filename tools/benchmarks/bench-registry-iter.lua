@@ -61,22 +61,31 @@ local Component = require("Core.ECS.Component")
 ---@overload fun(v?: integer): BenchComp
 
 ---@type BenchComp
-local CompA = Subclass("BenchCompA", Component, function(self, v)
-    self:setComponentName("BenchCompA")
-    self.v = v or 1
-end)
+local CompA = Subclass("BenchCompA", Component,
+    ---@param self BenchComp
+    ---@param v? integer
+    function(self, v)
+        self:setComponentName("BenchCompA")
+        self.v = v or 1
+    end)
 
 ---@type BenchComp
-local CompB = Subclass("BenchCompB", Component, function(self, v)
-    self:setComponentName("BenchCompB")
-    self.v = v or 2
-end)
+local CompB = Subclass("BenchCompB", Component,
+    ---@param self BenchComp
+    ---@param v? integer
+    function(self, v)
+        self:setComponentName("BenchCompB")
+        self.v = v or 2
+    end)
 
 ---@type BenchComp
-local CompC = Subclass("BenchCompC", Component, function(self, v)
-    self:setComponentName("BenchCompC")
-    self.v = v or 3
-end)
+local CompC = Subclass("BenchCompC", Component,
+    ---@param self BenchComp
+    ---@param v? integer
+    function(self, v)
+        self:setComponentName("BenchCompC")
+        self.v = v or 3
+    end)
 
 local ENTITY_COUNT = 10000
 local WARMUP_RUNS  = 20

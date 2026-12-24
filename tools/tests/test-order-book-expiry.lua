@@ -49,7 +49,9 @@ require("Shared.Definitions.ItemDefs")
 local Items = require("Shared.Registries.Items")
 require("Shared.Definitions.ProductionDefs")
 
-local SeedStub = Class("SeedComponent", function(self, seed) self.seed = seed end)
+local SeedStub = Class("SeedComponent",
+    ---@param seed integer
+    function(self, seed) self.seed = seed end)
 function SeedStub:getSeed() return self.seed end
 function SeedStub:setComponentName() end
 package.loaded["Modules.Core.Components"] = { Seed = SeedStub }
