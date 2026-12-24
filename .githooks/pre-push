@@ -34,6 +34,7 @@ if [ -n "$BASE_REF" ]; then
     CHANGED_FILES="$(git diff --name-only "$BASE_REF"...HEAD 2>/dev/null || git diff --name-only "$BASE_REF" HEAD || true)"
 fi
 
+RAN_RUST_TESTS=0
 if echo "$CHANGED_FILES" | grep -qE '^(engine/.*\.rs|engine/lib/phx/src/render/thread/stats_dashboard\.html|engine/bin/meridian/src/meridian\.exe\.manifest|Cargo\.toml|Cargo\.lock|engine/(.*/)?Cargo\.toml|rust-toolchain\.toml|rustfmt\.toml|\.cargo/.+)$'; then
     echo "==> [pre-push] Rust files changed; checking Rust formatting (cargo +nightly fmt --check)..."
     # CI formats with nightly rustfmt, which orders imports differently from
@@ -56,6 +57,7 @@ if echo "$CHANGED_FILES" | grep -qE '^(engine/.*\.rs|engine/lib/phx/src/render/t
 
     echo "==> [pre-push] Running cargo test (--profile ci-test)..."
     cargo test --profile ci-test --no-fail-fast
+    RAN_RUST_TESTS=1
 fi
 
 # Crash relay checks: standalone Rust crate under tools/crash-relay/.
@@ -77,6 +79,13 @@ fi
 if echo "$CHANGED_FILES" | grep -qE '^(res/.*|script/.*\.lua|engine/lib/phx/script/.*\.lua|engine/lib/phx/src/.*\.rs|tools/ci/(test_)?resource_check\.py)$'; then
     echo "==> [pre-push] Checking resource references, shader includes, and case collisions..."
     "$PY_BIN" tools/ci/resource_check.py
+fi
+
+# Shader checks: validate GLSL shaders through Naga when res/shader/ changed
+# and the full Rust test suite did not already run layout_parity.
+if echo "$CHANGED_FILES" | grep -qE '^res/shader/' && [ "$RAN_RUST_TESTS" -eq 0 ]; then
+    echo "==> [pre-push] Shader files changed; validating shaders through Naga (layout_parity)..."
+    cargo test --profile ci-test -p phx --lib layout_parity
 fi
 
 # Lua checks: scripts, the engine's Lua (types the scripts use), or
