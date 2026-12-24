@@ -8,7 +8,8 @@ local Sfx = require("Shared.Audio.Sfx")
 local Copy = require("Shared.Copy")
 
 --- Reverse Engineering & Data Decoding: converts salvaged data items
---- (Volatile Circuit, Encrypted Field Array, Encrypted Flight Record, Xeno Relics, Overcharged Core Fragment)
+--- (Volatile Circuit, Encrypted Field Array, Encrypted Flight Record, Xeno Relics, Overcharged Core Fragment,
+--- Veilbreaker Notes)
 --- into Blueprint Copies (BPCs), rare Mk II modules, hidden site/anomaly leads,
 --- and Explorer profession XP.
 ---@class (exact) DataResearch
@@ -64,6 +65,15 @@ DataResearch.PROGRAMS = {
         revealLead = "anomaly",
         xp = 90,
         summary = "A Mk II module for certain, 4-5 runs of a random recipe and an anomaly lead (+90 Explorer XP)",
+    },
+    {
+        item = "Veilbreaker Notes",
+        cost = 1,
+        bpcRuns = { 5, 7 },
+        rareModChance = 1.00,
+        revealLead = "anomaly",
+        xp = 160,
+        summary = "A Mk II module for certain, 5-7 runs of a random recipe and an anomaly lead (+160 Explorer XP)",
     },
 }
 

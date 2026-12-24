@@ -329,6 +329,7 @@ Config.game = {
     riftEntities = {
         chance   = { 0.15, 0.22, 0.35, 0.50, 0.55, 0.60 },
         husks    = 0.4, -- of what comes out: a Husk, not Motes
+        gaunts   = 0.1, -- (of those: a Gaunt, from hostility level `gaunt.from`)
         surprise = { every = { 4500, 10800 }, reach = Units.km(800), retry = 240, from = 1 },
         delay    = 5,
         reach    = Units.km(900),
@@ -344,6 +345,32 @@ Config.game = {
         -- Its aim starts at `clumsy` of a living crew's and is whole after
         -- `learns` seconds. `perLevel` tougher a hostility level.
         husk     = { clumsy = 0.25, learns = 75, perLevel = 0.3 },
+        -- It does `bite` damage a second within `range`, and `fold.every`
+        -- seconds comes up to `fold.reach` nearer in one step.
+        gaunt    = { from = 3, range = Units.km(9), bite = 90, fold = { every = 9, reach = Units.km(400) } },
+    },
+
+    -- People nobody will have (Modules/NPC/Outcasts.lua), from hostility
+    -- level `from`. A band stays `stay` seconds, or until there has been
+    -- nothing for it here for `idle`; `reach` is how far off it looks.
+    outcasts = {
+        reach = Units.km(1200),
+        idle  = 25,
+        -- Every so many seconds spent carrying `units` of Raw Remnant or more
+        eaters = { from = 1, every = { 420, 1200 }, units = 6, count = { 3, 4 }, perLevel = 0.5, distance = Units.km(180),
+                   stay = 480 },
+        -- After `dead` ships are lost `within` so many seconds, and `after`
+        -- so many of quiet, if a ship has less than `hurt` of its hull; at
+        -- most every `again` seconds.
+        barrowmen = { from = 1, dead = 2, within = 150, after = 12, hurt = 0.65, chance = 0.5, again = 1500, count = { 2, 3 },
+                      distance = Units.km(220), reach = Units.km(500), stay = 420 },
+        -- They fire on whoever comes within `guard` of their rift.
+        veilbreakers = { from = 2, every = { 4800, 10800 }, guards = { 1, 2 }, distance = { Units.km(500), Units.km(1200) },
+                         guard = Units.km(110), stay = 600 },
+        -- It spools up for `spool` seconds once below `fleeAt` of its hull.
+        -- `standing` with the Vesperate for whoever ends it.
+        oathless = { from = 3, every = { 6000, 12000 }, distance = Units.km(35), stay = 600, fleeAt = 0.4, spool = 16,
+                     standing = 0.08 },
     },
 
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a
@@ -420,6 +447,8 @@ Config.game = {
         -- What comes out of rifts: against everyone, and everyone against it
         shape = { name = "Unknown", color = { 0.60, 0.66, 0.72 }, hostileTo = {} },
         rift = { name = "Out of the rift", color = { 0.66, 0.86, 1.0 }, hostileTo = {} },
+        -- People no realm or clan will have
+        outcast = { name = "Outcasts", color = { 0.95, 0.62, 0.40 }, hostileTo = {} },
     },
 
     -- The galaxy's realms and pirate clans (Modules/NPC/Polities.lua), their
@@ -1383,7 +1412,8 @@ Config.game = {
             pirate = 525, pirateMerchant = 350, pirateMiner = 350, pirateScout = 250,
             pirateRaider = 950, pirateDestroyer = 1400, pirateCruiser = 2200,
             pirateBattleship = 7000, pirateDreadnought = 14000,
-            motes = 300, husk = 2600, caller = 3400, follower = 5200,
+            motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
+            remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
         },
         defaultBounty   = 450,   -- an outlaw of a role not listed
         -- Bounded combat kill-streak & hostility bounty scaling

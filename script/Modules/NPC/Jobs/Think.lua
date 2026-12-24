@@ -571,6 +571,8 @@ function Think.chooseJob(npc, ctx)
         return Work(npc, ctx)
     elseif npc.faction == Factions.Rift then
         return require("Modules.NPC.RiftEntities").job(npc, ctx)
+    elseif npc.faction == Factions.Outcast then
+        return require("Modules.NPC.Outcasts").job(npc, ctx)
     elseif npc.faction == Factions.Vesperate then
         return require("Modules.NPC.Proctors").job()
     elseif npc.role == "security" then

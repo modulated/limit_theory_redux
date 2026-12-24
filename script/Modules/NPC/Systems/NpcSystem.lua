@@ -1118,6 +1118,7 @@ local function gunshipRecipe(seed, role, stats)
         archetype = stats.archetype,
         role = role,
         offenseTier = stats.offenseTier,
+        weapon = stats.weapon,
     }
     local hull = stats.hull and Hulls:get(stats.hull) or nil
     return GunshipRecipe.build(seed, Factions.kind(stats.faction), recipeStats, hull)

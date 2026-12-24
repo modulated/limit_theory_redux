@@ -164,3 +164,32 @@ text = "A ship you know, holding still, with every light on. It asks for help in
 name = "Follower"
 kind = "Out of the rift"
 text = "A shape a little behind you, whichever way you turn. It ignores everyone but one ship, trails it from system to system, and grows stronger until it is fought."
+
+[[word]]
+name = "Gaunt"
+also = ["Gaunts"]
+kind = "Out of the rift"
+text = "Long, folded, and far too quick for its size. It hunts large and capital ships, folds the distance to them, and sees nothing smaller. Interdiction and gravity stop the folding."
+
+[[word]]
+name = "Remnant Eaters"
+also = ["Remnant Eater"]
+kind = "Outcasts"
+text = "Miners who began by tasting it. They smell Raw Remnant in a hold and come for whoever carries it, slowly and in numbers. Without it aboard, a ship is nothing to them."
+
+[[word]]
+name = "Barrowmen"
+also = ["Barrowman"]
+kind = "Outcasts"
+text = "Thieves who follow battles. They arrive once the guns stop, and go for the most damaged ship. They leave when nobody is weak enough."
+
+[[word]]
+name = "Veilbreakers"
+also = ["Veilbreaker"]
+kind = "Outcasts"
+text = "Scholars who force rifts open to study them. They fire on whoever comes near, with torpedoes that tear more rifts. A station's lab pays well to read their notes."
+
+[[word]]
+name = "Oathless"
+kind = "Outcasts"
+text = "Vespers who broke their vows and kept their training. Their flagships need no gates, and cross out when they are losing. Interdiction or gravity holds them."

@@ -94,6 +94,7 @@ NAMED = {
     'Stilled Hour': ('shard', dict(col=(0.45, 0.5, 0.6), glyph=(1.6, 1.9, 2.6), tall=0.8)),
     'Mote Ash': ('vials', dict(liquid=(0.9, 1.3, 1.7))),
     "Caller's Tongue": ('gem', dict(tint=(0.55, 0.16, 0.22))),
+    'Veilbreaker Notes': ('shard', dict(col=(0.42, 0.36, 0.26), glyph=(0.7, 1.7, 1.5), tall=0.25)),
     'Husk Chitin': ('shard', dict(col=(0.12, 0.13, 0.13), glyph=(0.25, 0.7, 0.6), tall=0.6)),
     'Runed Lattice': ('lattice', dict(col=(0.62, 0.48, 0.2), node=(1.5, 0.7, 2.6))),
     'Heliophos': ('shard', dict(col=(0.95, 0.66, 0.2), glyph=(3.2, 2.2, 0.8), tall=0.55)),

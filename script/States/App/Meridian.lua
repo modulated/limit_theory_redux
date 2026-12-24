@@ -1094,7 +1094,10 @@ function Meridian:onCombatKill(event)
     -- Who shot whom down, NPC or not: a pirate that kills a hauler takes
     -- its cargo home (onNpcDestroyed)
     local victim = self.npcs:recordOf(event.target)
-    if victim then victim.killer = self.npcs:recordOf(event.attacker) end
+    if victim then
+        victim.killer = self.npcs:recordOf(event.attacker)
+        require("Modules.NPC.Outcasts").fell(self, victim)
+    end
     -- An outpost's guns or one of the player's own ships: an outlaw's
     -- bounty is the owner's; no standing moves
     if self:isOutpostDefense(event.attacker) or self:isPlayerUnit(event.attacker) then
@@ -1682,6 +1685,7 @@ function Meridian:onStateSim(data)
     require("Modules.NPC.StrayRaids").update(self, dt)
     require("Modules.NPC.RiftEntities").update(self, dt)
     require("Modules.NPC.RiftHunters").update(self, dt)
+    require("Modules.NPC.Outcasts").update(self, dt)
     -- Hot goods age on read inside StockComponent
     self:updateScans(dt)
     Profiler.End()

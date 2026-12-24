@@ -593,3 +593,118 @@ accel = 0.7
 turnRate = 1.2
 detectRange = 60
 sensor = 1
+
+# (long, folded, and quick: it tears at large and capital ships, close by)
+[npc.roles.gaunt]
+faction = "rift"
+label = "Gaunt"
+archetype = "gaunt"
+scale = 0.05
+sizeClass = "large"
+maxHealth = 7000
+maxShield = 0
+shieldRegen = 0
+armor = 14
+maxSpeed = 1.5
+accel = 0.8
+turnRate = 1.5
+detectRange = 60
+sensor = 1
+
+# People no realm or clan will have (Modules/NPC/Outcasts.lua)
+[npc.roles.remnantEater]
+faction = "outcast"
+label = "Remnant Eater"
+gunship = true
+hull = 2
+archetype = "pirateMiner"
+scale = 0.03
+sizeClass = "medium"
+maxHealth = 1900
+maxShield = 0
+shieldRegen = 0
+armor = 10
+maxSpeed = 0.34
+accel = 0.12
+turnRate = 0.6
+detectRange = 60
+sensor = 1
+offenseTier = 1
+
+[npc.roles.barrowman]
+faction = "outcast"
+label = "Barrowman"
+gunship = true
+hull = 2
+archetype = "pirateScout"
+scale = 0.024
+sizeClass = "small"
+maxHealth = 420
+maxShield = 260
+shieldRegen = 10
+armor = 2
+maxSpeed = 0.75
+accel = 0.4
+turnRate = 1.8
+detectRange = 60
+sensor = 1
+offenseTier = 2
+
+# (`weapon`: what is on the heavy mounts)
+[npc.roles.veilbreaker]
+faction = "outcast"
+label = "Veilbreaker"
+gunship = true
+hull = 5
+archetype = "large"
+scale = 0.042
+sizeClass = "large"
+maxHealth = 6500
+maxShield = 5200
+shieldRegen = 45
+armor = 10
+maxSpeed = 0.3
+accel = 0.1
+turnRate = 0.6
+detectRange = 60
+sensor = 1
+offenseTier = 4
+weapon = "Anathema"
+
+[npc.roles.veilbreakerGuard]
+faction = "outcast"
+label = "Veilbreaker Guard"
+gunship = true
+hull = 3
+archetype = "compact"
+scale = 0.028
+sizeClass = "medium"
+maxHealth = 1100
+maxShield = 700
+shieldRegen = 14
+armor = 5
+maxSpeed = 0.5
+accel = 0.22
+turnRate = 1.1
+detectRange = 60
+sensor = 1
+offenseTier = 3
+
+[npc.roles.oathless]
+faction = "outcast"
+label = "Oathless Flagship"
+gunship = true
+hull = 10
+archetype = "titan"
+scale = 0.046
+sizeClass = "large"
+maxHealth = 11000
+maxShield = 7500
+shieldRegen = 60
+armor = 14
+maxSpeed = 0.36
+accel = 0.13
+turnRate = 0.7
+detectRange = 60
+sensor = 1
+offenseTier = 5

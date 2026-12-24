@@ -89,7 +89,7 @@ In order: each step builds on the one before.
          a station yet, a Cetus included. One destroyed is lost for good.
    - [ ] **Modules that wait for their system.** Unbound Familiar and Carrion Drones with
          drones that fly.
-   - [ ] **Human enemies**, **endgame entities**, then **names and lore**.
+   - [ ] **Endgame entities**, then **names and lore**.
 
    Gear is found by its power: ordinary pieces are craftable and sold at stations, stronger ones
    come from ranks, bounties and wrecks, illicit ones only from pirate hideouts.

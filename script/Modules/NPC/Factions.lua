@@ -18,6 +18,8 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---   (Modules/NPC/RiftEntities.lua)
 --- - `Factions.Shape`: a Follower that only follows, against nobody yet
 ---   (Modules/NPC/RiftHunters.lua)
+--- - `Factions.Outcast`: people no realm or clan will have, against everyone
+---   (Modules/NPC/Outcasts.lua)
 ---
 --- Who is hostile to whom goes by kind (Config.game.factions), and two
 --- pirate clans are hostile to each other. With the player it is the
@@ -35,6 +37,8 @@ local ShipNames = require("Shared.Generation.ShipNames")
 ---@field Vesperate string
 ---@field Rift string
 ---@field Shape string
+---@field Outcast string
+---@field outside fun(faction: string|nil): boolean
 ---@field polities fun(): Polities
 ---@field reputation fun(): Reputation
 ---@field polity fun(faction: string|nil): Polity|nil
@@ -62,6 +66,7 @@ local Factions = {
     Vesperate = "vesperate",
     Rift = "rift",
     Shape = "shape",
+    Outcast = "outcast",
 }
 
 ---@class (exact) FactionKindConfig
@@ -102,6 +107,14 @@ end
 function Factions.kind(faction)
     local polity = Factions.polity(faction)
     return polity and polity.kind or faction or ""
+end
+
+--- Whether a faction is outside everyone's dealings: nobody keeps count of
+--- what is done to it, and nobody's standing moves with it.
+---@param faction string|nil
+---@return boolean
+function Factions.outside(faction)
+    return faction == Factions.Rift or faction == Factions.Shape or faction == Factions.Outcast
 end
 
 ---@param faction string|nil
@@ -151,6 +164,7 @@ function Factions.isHostile(a, b)
     if a == b then return false end
     if a == Factions.Shape or b == Factions.Shape then return false end
     if a == Factions.Rift or b == Factions.Rift then return true end
+    if a == Factions.Outcast or b == Factions.Outcast then return true end
     if a == Factions.Vesperate or b == Factions.Vesperate then
         local other = a == Factions.Vesperate and b or a
         if other == Factions.Player then return require("Modules.NPC.Proctors").hostile(Factions.Vesperate) end
