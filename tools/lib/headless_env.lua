@@ -8,8 +8,8 @@
 ----------------------------------------------------------------------------]]
 
 ---@class (exact) HeadlessEnv
----@field setGlobal fun(name: string, ...)
----@field setPreload fun(name: string, loader: fun(): ...)
+---@field setGlobal fun<T>(name: string, value: T)
+---@field setPreload fun<T>(name: string, loader: fun(): T)
 ---@field createRNG fun(seed?: integer): HeadlessRNG
 ---@field setup fun(opts?: { repoRoot?: string, loadGameConfig?: boolean, quietWarn?: boolean }): string
 local HeadlessEnv = {}

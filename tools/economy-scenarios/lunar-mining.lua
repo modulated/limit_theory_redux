@@ -114,7 +114,7 @@ end
 
 ---@param actor LunarMiningActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function LunarMining.report(actor, ctx, out)
     out("Lunar Mining: %d loads of %s (%d units extracted, %d capital ops supplied), %d units sold as scrap,",
         actor.trips, actor.mineralName, actor.harvested, actor.opsSupplied, actor.scrapped)

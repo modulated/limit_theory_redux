@@ -1,6 +1,6 @@
----@class Map: { [string]: fun(...): ... }
----@field __index fun(...): ...
----@field [string] fun(...): ...
+---@class Map: { [string]: fun(...: ClassMember|nil): ...: ClassMember|nil }
+---@field __index fun<K, V>(t: MapInstance<K, V>, k: K): V
+---@field [string] fun(...: ClassMember|nil): ...: ClassMember|nil
 ---@overload fun<K, V>(ctor: (fun(): V)|List): MapInstance<K, V>
 local Map = Class("Map",
     ---@generic K, V

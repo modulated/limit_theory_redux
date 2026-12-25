@@ -1,7 +1,7 @@
 -- The string metatable's index is the string library: extend it so LuaLS
 -- knows these functions (on `string` and as methods of any string)
 ---@class (exact) stringlib
----@field __mod fun(fmt: string, ...): string
+---@field __mod fun<T>(fmt: string, args: T[]|string|number|boolean): string
 ---@field beginsWith fun(a: string, b: string): boolean
 ---@field capitalize fun(s: string): string
 ---@field contains fun(a: string, b: string): boolean
@@ -9,7 +9,7 @@
 ---@field escape fun(str: string): string
 ---@field indent fun(s: string, prefix: string): string
 ---@field join fun(delim: string, elems: (string|number)[]): string
----@field parse fun(str: string, format: string, fn: fun(...), ...): string, integer
+---@field parse fun<T>(str: string, format: string, fn: fun(...: T), ...: T): string, integer
 ---@field replace fun(str: string, src: string, dst: string|number|table<string, string|number>|fun(...: string): string?): string, integer
 ---@field split fun(str: string, delim: string): string[]
 ---@field splitPair fun(str: string, delim: string): string?, string?

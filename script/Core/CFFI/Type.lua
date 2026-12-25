@@ -12,7 +12,7 @@
 ---@alias CFFIValue number|integer|string|boolean|ffi.cdata*|CFFIObject|CFFIType|CFFIMethod
 ---@alias CFFIPairsIter fun(data: CFFIObject): string?, CFFIValue?
 ---@alias CFFIIPairsIter fun(data: CFFIObject, i: integer): integer?, CFFIValue?
----@alias CFFIMethod fun(...): ...
+---@alias CFFIMethod fun(...: CFFIValue|nil): ...: CFFIValue|nil
 ---@class CFFIMetaTable
 ---@field [string] CFFIMetaValue
 
@@ -55,8 +55,8 @@
 ---@field cast fun(self: CFFIType, p: ffi.cdata*|CFFIObject|number|nil): ffi.cdata*
 ---@field getIndexTable fun(self: CFFIType): table<string, CFFIMetaValue>
 ---@field getMetatable fun(self: CFFIType): CFFIMetatable
----@field addOnDestruct fun(self: CFFIType, fn: fun(...))
----@field setInitializer fun(self: CFFIType, fn: fun(...))
+---@field addOnDestruct fun<T>(self: T, fn: fun(instance: T))
+---@field setInitializer fun<T>(self: T, fn: fun(instance: T, ...: CFFIValue))
 ---@field __index? CFFIType
 ---@field [string] CFFIMetaValue
 local TypeT   = {}

@@ -6,11 +6,11 @@ local jp     = require('jit.p')
 local jv     = require('jit.v')
 ---@type { on: fun(mode: string, out: string), off: fun() }
 local jd     = require('jit.dump')
----@type { targets: fun(fn: (fun(...))): table<integer, boolean>, line: fun(fn: (fun(...)), pc: integer, prefix: string|false|nil): string|nil }
+---@type { targets: fun<A, R>(fn: (fun(...: A): R)): table<integer, boolean>, line: fun<A, R>(fn: (fun(...: A): R), pc: integer, prefix: string|false|nil): string|nil }
 local bc     = require('jit.bc')
 
 ---@class (exact) Jit
----@field GetBytecode fun(fn: fun(...)): string
+---@field GetBytecode fun<A, R>(fn: fun(...: A): R): string
 ---@field StartDump fun()
 ---@field StartProfile fun()
 ---@field StartVerbose fun()
@@ -19,13 +19,14 @@ local bc     = require('jit.bc')
 ---@field StopVerbose fun()
 local Jit    = {}
 
----@param fn fun(...)
+---@generic A, R
+---@param fn fun(...: A): R
 ---@return string
 function Jit.GetBytecode(fn)
     ---@type string[]
     local lines = {}
     local target = bc.targets(fn)
-    ---@type fun(fn: (fun(...)), pc: integer, prefix: string|false|nil): string|nil
+    ---@type fun<A, R>(fn: (fun(...: A): R), pc: integer, prefix: string|false|nil): string|nil
     local bcLine = rawget(bc, 'line')
     for pc = 1, 1000000000 do
         local s = bcLine(fn, pc, target[pc] and '=>')

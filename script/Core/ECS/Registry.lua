@@ -26,7 +26,7 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field marketRefreshedAt number|nil
 ---@field new fun(id: EntityId): Entity
 ---@field Create fun(name: string, ...: Component): Entity
----@field is fun(...): boolean
+---@field is fun<T>(v: T): boolean
 ---@overload fun(self: Entity, id: EntityId): Entity class internal
 ---@overload fun(id: EntityId): Entity class external
 local Entity            = Class("Entity",

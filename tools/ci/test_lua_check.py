@@ -993,6 +993,11 @@ class BareFunctions(unittest.TestCase):
             "---@param nested fun(cb: fun(number)): boolean",
             "---@param tbl fun({ x: number }): void",
             "local f = x --[[@as fun(self)]]",
+            "---@param fwd fun(...): ...",
+            "---@param fmtFn fun(fmt: string, ...): string",
+            "---@param varRet fun(x: number): ...",
+            "---@param multiRet (fun(x: number): boolean, ...)?",
+            "---@field bareVarRet fun(fmt: string, ...: number): ...?",
         ])
         self.assertEqual(
             [(tag, line) for tag, line, _ in self.scan(src)],
@@ -1005,6 +1010,11 @@ class BareFunctions(unittest.TestCase):
                 ("param", 6),
                 ("param", 7),
                 ("as", 8),
+                ("param", 9),
+                ("param", 10),
+                ("param", 11),
+                ("param", 12),
+                ("field", 13),
             ],
         )
 
@@ -1012,9 +1022,9 @@ class BareFunctions(unittest.TestCase):
         src = "\n".join([
             "---@param cb fun(): void",
             "---@param cb2 (fun(payload: number): string?)?",
-            "---@param fwd fun(...): ...",
-            "---@param fmtFn fun(fmt: string, ...): string",
+            "---@param fwd fun(...: string): ...: string",
             "---@param varFn fun(fmt: string, ...: number): string",
+            "---@param multiRet (fun(x: number): boolean, ...: string)?",
             "---@param genFn fun<T>(x: T): T",
             "---@param complex fun(a: table<string, number>, b: { x: number, y: string }): boolean",
             "---@overload fun(name?: string): DeltaTimer",

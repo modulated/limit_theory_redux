@@ -117,7 +117,7 @@ end
 
 ---@param actor MarketEventsActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function MarketEventsScenario.report(actor, ctx, out)
     ---@type string[]
     local kinds = {}

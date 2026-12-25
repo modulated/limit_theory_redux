@@ -24,7 +24,7 @@
 ----------------------------------------------------------------------------]]
 --
 
----@alias ClassMember ClassDef|(fun(...): ...)|number|string|boolean|ffi.cdata*|userdata|thread|Position|Quat|Vec2f|Vec3f|Vec4f
+---@alias ClassMember ClassDef|(fun(...: ClassMember|nil): ...: ClassMember|nil)|number|string|boolean|ffi.cdata*|userdata|thread|Position|Quat|Vec2f|Vec3f|Vec4f
 ---@alias ClassDef table<string, ClassMember>
 
 -- This function takes the class instance `self` and generates a string representation of it in
@@ -43,9 +43,9 @@ local function defaulttostring(self)
 end
 
 --- Define a new OOP class with an optional constructor.
----@generic T
+---@generic T, A
 ---@param name string
----@param ctor? fun(...)
+---@param ctor? fun(...: A)
 ---@return T
 function Class(name, ctor)
     -- Define the class.
@@ -82,10 +82,10 @@ end
 ---@field __tostring? fun(self: ClassDef): string
 ---@field new? fun(): ClassDef
 
----@generic T, B: ClassBase
+---@generic T, B: ClassBase, A
 ---@param name string
 ---@param base B
----@param ctor? fun(...)
+---@param ctor? fun(...: A)
 ---@return T
 function Subclass(name, base, ctor)
     -- Define the class.

@@ -534,8 +534,8 @@ def check_bare_functions(
             tag_label = "--[[@as ...]]" if hit.tag == "as" else f"---@{hit.tag}"
             diags.append(Diagnostic(
                 "bare-functions", rel, hit.line, hit.col, "error", "bare-function",
-                f"bare `function` in `{tag_label}` disables LuaLS signature checks: "
-                "use an explicit `fun(...)` signature or typed `---@class`"))
+                f"bare `function` or untyped `fun(...)` parameter/vararg in `{tag_label}` disables LuaLS signature checks: "
+                "use an explicit `fun(...)` signature with typed params and varargs (`...: <Type>` / concrete return) or a typed `---@class`"))
     return diags
 
 

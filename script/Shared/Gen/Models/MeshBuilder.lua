@@ -1514,7 +1514,7 @@ function MeshBuilder:trackParts()
     ---@type string|nil
     local name = next(MeshBuilder)
     while name ~= nil do
-        ---@type (fun(builder: MeshBuilder, ...))|nil
+        ---@type (fun(builder: MeshBuilder, ...: number|string|boolean|Vec2f|Vec3f|Vec4f|Quat|table<string|integer, number|string|boolean|Vec2f|Vec3f|Vec4f|nil>|nil))|nil
         local fn = rawget(MeshBuilder, name)
         if type(fn) == "function" and name:match("^add") and not name:match("^add[TQ]") then
             rawset(self, name, function(builder, ...)

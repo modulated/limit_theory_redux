@@ -10,7 +10,7 @@
 ---@field CacheIndex integer
 ---@field ArrayTypes table<PayloadType, PayloadArrayInfo>|nil
 ---@field __index PayloadConverter
----@field SequenceKind fun(...): string?, integer?
+---@field SequenceKind fun(value: PayloadValue[]|table<string, PayloadValue>): string?, integer?
 local PayloadConverter = {
     Cache = {},
     CacheIndex = 1, -- TODO: reusable indices/cache slots

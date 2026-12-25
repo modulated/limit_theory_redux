@@ -6,7 +6,7 @@
 ---@field declareType fun(): integer, string
 ---@field defineType? fun()
 
----@alias ModuleValue ModuleTable|GeneratedTypeLoader|ClassDef|fun(...): ...|string|number|boolean|ffi.cdata*
+---@alias ModuleValue ModuleTable|GeneratedTypeLoader|ClassDef|(fun(...: ClassMember|nil): ...: ClassMember|nil)|string|number|boolean|ffi.cdata*
 ---@class ModuleTable
 ---@field [string] ModuleValue
 

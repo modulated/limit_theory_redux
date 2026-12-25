@@ -149,7 +149,7 @@ end
 
 ---@param actor StationEquityActor
 ---@param ctx EconomySimContext
----@param out fun(fmt: string, ...)
+---@param out fun(fmt: string, ...: string|number|boolean|nil)
 function StationEquityScenario.report(actor, ctx, out)
     ---@type { shares: number, paid: number, earned: number }|nil
     local stake = StationEquity.stakes[actor.targetKey]
