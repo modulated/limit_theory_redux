@@ -1,5 +1,5 @@
 --- Shared end-of-frame arbiter for cursor-anchored tooltips (ItemTooltip,
---- EntityTooltip, and HudDial).
+--- EntityTooltip, and HudSlot).
 ---
 --- Each tooltip surface submits its hovered candidate during the frame before
 --- any card draws. Once per frame, `TooltipOverlay.renderOverlay()` picks the
@@ -10,7 +10,7 @@
 
 local HoverIntent = require("UI.HmGui.Components.HoverIntent")
 
----@alias TooltipOwner "item"|"entity"|"dial"
+---@alias TooltipOwner "item"|"entity"|"slot"
 
 ---@class (exact) TooltipCandidate
 ---@field owner TooltipOwner

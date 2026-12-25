@@ -80,7 +80,8 @@ function Meridian:showOnMap(entity, name)
     }
 end
 
---- Fire the active module, auxiliary or keystone an action bar slot holds. One
+--- Fire the active module, auxiliary or keystone an action bar slot holds, or
+--- end its effect when it is running. One
 --- with nothing in it, or a passive module, says so rather than doing nothing
 --- silently.
 ---@param index integer the bar slot
@@ -95,6 +96,15 @@ function Meridian:fireFitting(index, ref)
     end
     if not fitting:isActive() then
         self:notify(string.format("%s works on its own.", fitting.displayName), { 0.7, 0.7, 0.7 })
+        return
+    end
+    local running, stopped, why = AbilitySystem:cancel(self.playerShip, fitting, self)
+    if running then
+        if stopped then
+            self:notify(string.format("%s: off", fitting.displayName), { 0.75, 0.85, 1.0 })
+        elseif why then
+            self:notify(why, { 0.7, 0.7, 0.7 })
+        end
         return
     end
     local fired, reason = AbilitySystem:trigger(self.playerShip, fitting.ability.key, self)

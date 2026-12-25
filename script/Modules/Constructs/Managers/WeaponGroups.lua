@@ -1,5 +1,5 @@
 --- Which guns fire together. Every gun on a ship is in one of the groups
---- 1..MAX, each with a key (F1..F8) and, in flight, one target of its own
+--- 1..MAX, each with a slot on the action bar (ActionBar) and, in flight, one target of its own
 --- (States/App/Meridian/WeaponGroups.lua). The groups are the ship's: mount
 --- id -> group, on its fleet record (`ship.weaponGroups`), so they are saved
 --- with it and come back when it is flown again.
@@ -17,7 +17,7 @@
 ---@field firstFree fun(groups: table<string, integer>, guns: GroupedGun[]): integer|nil
 ---@field stack fun(groups: table<string, integer>, from: integer, to: integer): boolean
 ---@field put fun(groups: table<string, integer>, mountId: string, group: integer): boolean
----@field split fun(groups: table<string, integer>, guns: GroupedGun[], group: integer): boolean
+---@field split fun(groups: table<string, integer>, guns: GroupedGun[], group: integer, room: integer): boolean
 local WeaponGroups = { MAX = 8 }
 
 --- The lowest group none of the guns is in, or nil.
@@ -98,18 +98,21 @@ function WeaponGroups.put(groups, mountId, group)
     return true
 end
 
---- Break a group up: its first gun stays, each other takes a free group.
+--- Break a group up: its first gun stays, each other takes a free group, as
+--- many as there is `room` for.
 ---@param groups table<string, integer>
 ---@param guns GroupedGun[]
 ---@param group integer
+---@param room integer
 ---@return boolean changed
-function WeaponGroups.split(groups, guns, group)
+function WeaponGroups.split(groups, guns, group, room)
     local kept, changed = false, false
     for _, gun in ipairs(guns) do
         if groups[gun.mountId] == group then
             if kept then
                 local free = WeaponGroups.firstFree(groups, guns)
-                if not free then return changed end
+                if not free or room <= 0 then return changed end
+                room = room - 1
                 groups[gun.mountId] = free
                 changed = true
             end

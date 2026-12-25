@@ -110,7 +110,9 @@ local function fly(berth, from, forward, speed, length)
     local last = BerthApproach.at(path, 0)
     if apart(last, from) > 1e-6 then faults[#faults + 1] = "does not start at the ship" end
     local total = path.roundTime + path.slideTime
+    ---@type number, number, number, number|nil
     local nearest, fastest, t, lastStep = math.huge, 0, 0, nil
+    ---@type number
     local jerk = 0
     while t < total do
         t = t + STEP
@@ -122,7 +124,10 @@ local function fly(berth, from, forward, speed, length)
         if math.abs(math.sqrt(way.x ^ 2 + way.y ^ 2 + way.z ^ 2) - 1) > 1e-3 then faults[#faults + 1] = "heading not a unit vector" end
         local step = apart(p, last) / STEP
         if lastStep then jerk = math.max(jerk, math.abs(step - lastStep)) end
-        fastest, nearest, last, lastStep = math.max(fastest, step), math.min(nearest, apart(p, berth.dock.position)), p, step
+        local off = apart(p, berth.dock.position)
+        if step > fastest then fastest = step end
+        if off < nearest then nearest = off end
+        last, lastStep = p, step
     end
     local rest, way, atRest = BerthApproach.at(path, total + STEP)
     if nearest < clear * 0.999 then faults[#faults + 1] = string.format("comes within %.2f of the station (%.2f)", nearest, clear) end

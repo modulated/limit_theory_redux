@@ -1833,7 +1833,73 @@ function Meridian:syncActionBar()
     self._actionBarSyncShip = ship
     self._actionBarSyncEntity = playerShip
     self._actionBarSyncRevision = revision
-    ActionBar.sync(ship, loadout and ActionBar.refs(loadout) or {})
+    ActionBar.sync(ship, self:barRefs())
+    local off = #self:offBar()
+    if off > (self._actionBarOff or 0) then
+        self:notify("The action bar is full. Right-click a slot to change what is in it.", { 1.0, 0.7, 0.3 })
+    end
+    self._actionBarOff = off
+end
+
+--- Everything the ship can have on its action bar: its guns, a group each,
+--- then its tools and active modules.
+---@private
+---@return string[]
+function Meridian:barRefs()
+    ---@type string[]
+    local refs = {}
+    local loadout = self.playerShip and self.playerShip:isValid()
+        and self.playerShip:get(ConstructComponents.Loadout)
+    if not loadout then return refs end
+    ---@type table<integer, boolean>
+    local seen = {}
+    for _, gun in ipairs(self:shipGuns()) do
+        local group = self:groupOf(gun.mountId)
+        if not seen[group] then
+            seen[group] = true
+            refs[#refs + 1] = ActionBar.groupRef(group)
+        end
+    end
+    for _, ref in ipairs(ActionBar.refs(loadout)) do refs[#refs + 1] = ref end
+    return refs
+end
+
+---@class (exact) OffBarEntry
+---@field ref string
+---@field name string
+
+--- What the ship could have on its action bar and there was no slot for.
+---@return OffBarEntry[]
+function Meridian:offBar()
+    ---@type OffBarEntry[]
+    local off = {}
+    local ship = PlayerFleet:active()
+    local loadout = self.playerShip and self.playerShip:isValid()
+        and self.playerShip:get(ConstructComponents.Loadout)
+    if not ship or not loadout then return off end
+    for _, ref in ipairs(self:barRefs()) do
+        if not ActionBar.slotOf(ship, ref) then
+            local kind, where = ActionBar.parse(ref)
+            local def = ActionBar.fitting(loadout, ref)
+            ---@type string
+            local name = def and def.displayName or "guns"
+            if kind == "group" then
+                for _, gun in ipairs(self:shipGuns()) do
+                    if self:groupOf(gun.mountId) == where then name = gun.name break end
+                end
+            end
+            off[#off + 1] = { ref = ref, name = name }
+        end
+    end
+    return off
+end
+
+--- Put something the ship can do in a slot of the action bar.
+---@param slot integer
+---@param ref string
+function Meridian:placeAction(slot, ref)
+    local ship = PlayerFleet:active()
+    if ship then ActionBar.put(ship, slot, ref) end
 end
 
 ---@class (exact) ActionSlotState
@@ -1843,7 +1909,7 @@ end
 ---@field icon string what it does, as a picture (HotbarMark)
 ---@field ready boolean
 ---@field active boolean
----@field progress number
+---@field progress number 0 to 1: a running module's time left, else its recharge or a tool's cycle
 ---@field remaining number
 
 ---@param self Meridian
@@ -1889,7 +1955,8 @@ local function fillActionSlot(self, index, ref, name, kind, icon, ready, active,
     return slot
 end
 
---- What is in a bar slot and what it is doing, for the HUD:
+--- What is in a bar slot and what it is doing, for the HUD (guns are not
+--- here: `groupInSlot`, `weaponGroupStatus`):
 --- { ref, name, kind ("module"|"tool"), icon, ready, active, progress (0..1),
 ---   remaining (s) } or nil for an empty slot.
 ---@param index integer
@@ -1970,11 +2037,11 @@ function Meridian:actionSlot(index)
         local def = ActionBar.fitting(loadout, ref)
         if not def then return nil end
         local icon = "ability_" .. (def.ability and def.ability.key or "")
-        local ready, cooldown, remaining, active = AbilitySystem:fittingStatus(self.playerShip, def)
+        local ready, cooldown, remaining, active, span = AbilitySystem:fittingStatus(self.playerShip, def)
         local cooling = not ready and cooldown > 0
         return fillActionSlot(
             self, index, ref, def.displayName, "module", icon, ready, active > 0,
-            cooling and (1 - remaining / cooldown) or 0,
+            active > 0 and active / math.max(active, span) or cooling and (1 - remaining / cooldown) or 0,
             active > 0 and active or remaining
         )
     end
@@ -2026,6 +2093,7 @@ end
 ---@field ammo? integer what is left to fire (nil: it needs nothing)
 ---@field firing boolean
 ---@field glow number
+---@field aimError? number how far it still has to turn, in radians (nil: it has no solution)
 ---@field progress number
 ---@field remaining number
 ---@field target? string
@@ -2199,6 +2267,7 @@ function Meridian:weaponMounts()
                     state = state,
                     firing = firing,
                     glow = glow,
+                    aimError = turret.aimError,
                     progress = progress,
                     remaining = cooldown,
                     target = targetName,
@@ -2223,6 +2292,7 @@ function Meridian:weaponMounts()
                 entry.state = state
                 entry.firing = firing
                 entry.glow = glow
+                entry.aimError = turret.aimError
                 entry.progress = progress
                 entry.remaining = cooldown
                 entry.target = targetName
@@ -2290,13 +2360,20 @@ function Meridian:battleText(event)
     end
 end
 
---- Use what is in a bar slot (its number key, or a click on it).
+--- Start what is in a bar slot, or stop it when it is running (its number key,
+--- or a click on it).
 ---@param index integer
 function Meridian:useAction(index)
     local ship = PlayerFleet:active()
     local ref = ship and ActionBar.of(ship)[index]
     if not ref then
         self:notify(string.format("Slot %d of the action bar is empty.", index), { 0.7, 0.7, 0.7 })
+        return
+    end
+    local group = self:groupInSlot(index)
+    if group then
+        -- (not from the map: the target to fire at isn't in view)
+        if not self:isMapOpen() then self:toggleWeaponGroup(group) end
         return
     end
     local kind, where = ActionBar.parse(ref)

@@ -28,56 +28,6 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardV) },
     }),
 
-    --- Fire a weapon group at the selected target, or stop it (Meridian's
-    --- WeaponGroups). With Ctrl held these keys are the debug tools'.
-    ---@type ActionBinding
-    ToggleWeaponGroup1 = ActionBinding({
-        label = "Weapon group 1: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF1) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup2 = ActionBinding({
-        label = "Weapon group 2: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF2) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup3 = ActionBinding({
-        label = "Weapon group 3: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF3) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup4 = ActionBinding({
-        label = "Weapon group 4: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF4) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup5 = ActionBinding({
-        label = "Weapon group 5: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF5) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup6 = ActionBinding({
-        label = "Weapon group 6: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF6) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup7 = ActionBinding({
-        label = "Weapon group 7: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF7) },
-    }),
-
-    ---@type ActionBinding
-    ToggleWeaponGroup8 = ActionBinding({
-        label = "Weapon group 8: fire at the target / stop", group = "Combat",
-        keyboard = { Control.Single(Button.KeyboardF8) },
-    }),
-
     --- Hang where you are over the body whose gravity well you are in:
     --- its pull cancelled, moving with it (GravityWellSystem).
     ---@type ActionBinding
@@ -143,53 +93,53 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardR) },
     }),
 
-    --- The action bar's slots: whatever is in a slot (an active module, the
-    --- mining laser) is used on its key (Meridian:useAction)
+    --- The action bar's slots: whatever is in a slot (guns, an active module,
+    --- the mining laser) starts on its key, and stops on it (Meridian:useAction)
     ---@type ActionBinding
     Module1 = ActionBinding({
-        label = "Action bar slot 1", group = "Flight",
+        label = "Action bar slot 1: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey1) },
     }),
 
     ---@type ActionBinding
     Module2 = ActionBinding({
-        label = "Action bar slot 2", group = "Flight",
+        label = "Action bar slot 2: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey2) },
     }),
 
     ---@type ActionBinding
     Module3 = ActionBinding({
-        label = "Action bar slot 3", group = "Flight",
+        label = "Action bar slot 3: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey3) },
     }),
 
     ---@type ActionBinding
     Module4 = ActionBinding({
-        label = "Action bar slot 4", group = "Flight",
+        label = "Action bar slot 4: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey4) },
     }),
 
     ---@type ActionBinding
     Module5 = ActionBinding({
-        label = "Action bar slot 5", group = "Flight",
+        label = "Action bar slot 5: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey5) },
     }),
 
     ---@type ActionBinding
     Module6 = ActionBinding({
-        label = "Action bar slot 6", group = "Flight",
+        label = "Action bar slot 6: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey6) },
     }),
 
     ---@type ActionBinding
     Module7 = ActionBinding({
-        label = "Action bar slot 7", group = "Flight",
+        label = "Action bar slot 7: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey7) },
     }),
 
     ---@type ActionBinding
     Module8 = ActionBinding({
-        label = "Action bar slot 8", group = "Flight",
+        label = "Action bar slot 8: start / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardKey8) },
     }),
 

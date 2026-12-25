@@ -24,6 +24,7 @@ local Factions = require("Modules.NPC.Factions")
 ---@class (exact) AbilityTimerEntry
 ---@field timer number
 ---@field active number
+---@field span number how long the effect running now lasts in all
 
 ---@class (exact) AbilitySystem
 ---@field state table<integer|string, table<string, AbilityTimerEntry>>
@@ -161,7 +162,7 @@ function AbilitySystem:slot(ship, key)
     end
     local entry = slots[key]
     if not entry then
-        entry = { timer = 0, active = 0 }
+        entry = { timer = 0, active = 0, span = 0 }
         slots[key] = entry
     end
     return entry
@@ -1138,6 +1139,7 @@ function AbilitySystem:trigger(ship, abilityKey, game, fittingOverride)
     if not fired then return false, reason end
     entry.timer = fitting.ability.cooldown or 0
     entry.active = fitting.ability.duration or 0
+    entry.span = entry.active
     local cue = ABILITY_CUES[abilityKey]
     local playerShip = (game and game.playerShip) or (Meridian and Meridian.playerShip)
     if cue and (playerShip == nil or ship == playerShip) then
@@ -1153,7 +1155,10 @@ end
 ---@param seconds number
 function AbilitySystem:hold(ship, abilityKey, seconds)
     local entry = self:slot(ship, abilityKey)
-    entry.active = math.max(entry.active, seconds)
+    if seconds > entry.active then
+        entry.active = seconds
+        entry.span = seconds
+    end
 end
 
 --- End a running effect early. Its cooldown goes on.
@@ -1164,6 +1169,58 @@ function AbilitySystem:stop(ship, abilityKey)
     if entry.active <= 0 then return end
     entry.active = 0
     self:expire(ship, abilityKey)
+end
+
+-- The effects a ship can end early: its own, which are gone with their timer.
+-- (What is already on other ships, a tether or a jammer, runs out by itself;
+-- so does the Silence Engine, which dulls both sides alike.)
+---@type table<string, boolean>
+local CAN_END = {
+    afterburner = true, chaff = true, fireControl = true, weaponOverclock = true, damageBarrier = true,
+    barrowAnchor = true, siegeAnchors = true, falseFace = true, censer = true, conjoinedFate = true,
+    closedRing = true, cloakField = true,
+}
+
+-- Pressing again this soon after starting is a double press, not a stop
+local DOUBLE_PRESS = 0.5
+
+--- Whether a module's effect can be ended early.
+---@param abilityKey string
+---@return boolean
+function AbilitySystem:canEnd(abilityKey)
+    return CAN_END[abilityKey] == true
+end
+
+--- The player presses a module that is running: its effect ends, and its
+--- cooldown goes on.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean running whether there was anything to end (if not, it can be fired)
+---@return boolean stopped
+---@return string|nil reason why it goes on
+function AbilitySystem:cancel(ship, fitting, game)
+    local ability = fitting.ability
+    if not ability or not ability.key then return false, false, nil end
+    local key = ability.key
+    local entry = self:slot(ship, key)
+    if entry.active <= 0 then return false, false, nil end
+    -- (an effect another ship put on this one, its own module still to be used)
+    if entry.timer <= 0 and (ability.duration or 0) <= (ability.cooldown or 0) then return false, false, nil end
+    if entry.span - entry.active < DOUBLE_PRESS then return true, false, nil end
+    if not CAN_END[key] then
+        return true, false, string.format("%s runs out by itself: %.0fs", fitting.displayName, math.ceil(entry.active))
+    end
+    if key == "conjoinedFate" and game.npcs then
+        -- (the other ship is let go too)
+        for _, record in ipairs(game.npcs.records) do
+            if record.tethered then record._interdictedUntil = nil end
+        end
+    elseif key == "cloakField" and game.cloak and game.cloak.active then
+        game:setCloak(false)
+    end
+    self:stop(ship, key)
+    return true, true, nil
 end
 
 --- Cooldowns tick down, and effects that run for a while end.
@@ -1234,7 +1291,7 @@ function AbilitySystem:status(ship)
     for _, row in ipairs(loadout:listAbilities()) do
         local ability = row.fitting.ability
         local key = ability and ability.key or ""
-        local entry = (slots and slots[key]) or { timer = 0, active = 0 }
+        local entry = (slots and slots[key]) or { timer = 0, active = 0, span = 0 }
         rows[#rows + 1] = {
             fitting = row.fitting,
             slot = row.slot,
@@ -1251,9 +1308,9 @@ end
 --- Status of one active fitting on a ship, without allocating tables.
 ---@param ship Entity|nil
 ---@param def FittingDefinition
----@return boolean ready, number cooldown, number remaining, number active
+---@return boolean ready, number cooldown, number remaining, number active, number span how long the effect lasts in all
 function AbilitySystem:fittingStatus(ship, def)
-    if not ship or not ship:isValid() or not def:isActive() then return true, 0, 0, 0 end
+    if not ship or not ship:isValid() or not def:isActive() then return true, 0, 0, 0, 0 end
     local ability = def.ability
     local cooldown = ability and ability.cooldown or 0
     local key = ability and ability.key or ""
@@ -1261,10 +1318,10 @@ function AbilitySystem:fittingStatus(ship, def)
     local slots = shipKey ~= nil and self.state[shipKey] or nil
     local entry = slots and slots[key] or nil
     if not entry then
-        return true, cooldown, 0, 0
+        return true, cooldown, 0, 0, 0
     end
     local remaining = entry.timer
-    return remaining <= 0, cooldown, remaining, entry.active
+    return remaining <= 0, cooldown, remaining, entry.active, entry.span
 end
 
 return AbilitySystem

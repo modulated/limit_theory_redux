@@ -129,7 +129,10 @@ HeadlessEnv.setGlobal("Config", {
     },
 })
 
-local mouseState = { hover = false, pressedLeft = false, downLeft = false, scrollY = 0 }
+HeadlessEnv.setGlobal("Button", { KeyboardShiftLeft = 1, KeyboardShiftRight = 2 })
+local mouseState = { hover = false, pressedLeft = false, downLeft = false, scrollY = 0, x = 100, shift = false,
+    ---@type integer|nil the action bar slot under it
+    slot = nil }
 HeadlessEnv.setGlobal("Input", {
     mouse = function()
         return {
@@ -142,9 +145,10 @@ HeadlessEnv.setGlobal("Input", {
             ---@param ctrl integer
             ---@return number
             value = function(_, ctrl) return ctrl == 3 and mouseState.scrollY or 0 end,
-            position = function() return { x = 100, y = 100 } end,
+            position = function() return { x = mouseState.x, y = 100 } end,
         }
     end,
+    isDown = function() return mouseState.shift end,
 })
 
 ---@class (exact) MockFont
@@ -260,23 +264,28 @@ package.loaded["Modules.Constructs.Managers.ActionBar"] = {
     slots = function() return actionBarSlotsCount end,
 }
 
-local weaponsMountCount = 3
 package.loaded["UI.HmGui.Views.Gameplay.WeaponsPanel"] = {
-    SIZE = 48,
-    WIDTH = 84,
-    GAP = 6,
+    ---@param slot integer
+    ---@return string
+    slotKey = function(slot) return tostring(slot) end,
     ---@param group integer
     ---@return string
-    keyOf = function(group) return "F" .. group end,
-    groups = function()
-        if weaponsMountCount <= 0 then return nil end
-        ---@type { group: integer, guns: { mountId: string, name: string }[] }[]
-        local out = {}
-        for i = 1, weaponsMountCount do out[i] = { group = i, guns = { { mountId = "m" .. i, name = "Laser " .. i } } } end
-        return out
-    end,
-    drawGroup = function() return mouseState.hover end,
+    keyOf = function(group) return tostring(group) end,
+    contents = function() return "Laser" end,
+    ---@param _status WeaponGroupStatus
+    ---@param slot integer
+    ---@return boolean
+    drawGroup = function(_status, slot) return mouseState.hover or mouseState.slot == slot end,
 }
+package.loaded["Modules.Constructs.Systems.AbilitySystem"] = { canEnd = function() return true end }
+-- (a slot is hovered when the test says so)
+local HudSlot = require("UI.HmGui.Components.Hud.HudSlot")
+local drawSlot = HudSlot.draw
+---@param spec HudSlotSpec
+---@return boolean
+function HudSlot.draw(spec)
+    return drawSlot(spec) or (mouseState.slot ~= nil and spec.key == tostring(mouseState.slot))
+end
 
 ---@type { entity: { id: integer, isValid: fun(): boolean }, name: string, category: string, kind: string, distance: number }[]
 local overviewEntries = {}
@@ -365,6 +374,7 @@ HeadlessEnv.setGlobal("Gui", {
     setBorderColor = function() end,
     rect = function() end,
     arc = function() end,
+    strokeBetween = function() end,
     image = function() end,
     setImageColor = function() end,
     ---@param txt string
@@ -416,9 +426,20 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field isAttacking fun(): boolean
 ---@field isTarget fun(): boolean
 ---@field actionSlot fun(self: MockHudGame, i: integer): ActionSlotState|nil
+---@field groupInSlot fun(self: MockHudGame, slot: integer): integer|nil
+---@field weaponGroupStatus fun(): { group: integer, guns: string[] }[]
+---@field useAction fun(self: MockHudGame, slot: integer)
+---@field moveAction fun(self: MockHudGame, from: integer, to: integer)
+---@field stackGroups fun(self: MockHudGame, from: integer, to: integer)
 ---@field toggleWindow fun()
 ---@field setOverview fun()
 ---@field setMapMode fun()
+
+-- Guns are in slots 3 and 5, group 1 and group 2
+---@type table<integer, integer>
+local gunSlots = { [3] = 1, [5] = 2 }
+---@type string[] what the bar told the game to do
+local told = {}
 
 ---@param docked boolean
 ---@return MockHudGame
@@ -470,6 +491,18 @@ local function makeGame(docked)
             end
             return nil
         end,
+        ---@param slot integer
+        ---@return integer|nil
+        groupInSlot = function(_, slot) return gunSlots[slot] end,
+        weaponGroupStatus = function() return { { group = 1, guns = {} }, { group = 2, guns = {} } } end,
+        ---@param slot integer
+        useAction = function(_, slot) told[#told + 1] = "use " .. slot end,
+        ---@param from integer
+        ---@param to integer
+        moveAction = function(_, from, to) told[#told + 1] = "move " .. from .. " " .. to end,
+        ---@param from integer
+        ---@param to integer
+        stackGroups = function(_, from, to) told[#told + 1] = "join " .. from .. " " .. to end,
         toggleWindow = function() end,
         setOverview = function() end,
         setMapMode = function() end,
@@ -633,25 +666,24 @@ for _, vp in ipairs(VIEWPORTS) do
     end)
 end
 
--- 5. Bottom-edge stack across viewport matrix (6-slot, 3-gun ActionBarPanel -> MenuBarPanel -> MessageLogPanel)
+-- 5. Bottom-edge stack across viewport matrix (8-slot ActionBarPanel -> MenuBarPanel -> MessageLogPanel)
 for _, vp in ipairs(VIEWPORTS) do
     for _, firstFrame in ipairs({ true, false }) do
         local mode = firstFrame and "frame1" or "measured"
-        test(string.format("Bottom-edge zero overlap 6-slot 3-gun [%s %s]", vp.name, mode), function()
+        test(string.format("Bottom-edge zero overlap 8-slot [%s %s]", vp.name, mode), function()
             setViewport(vp.w, vp.h, vp.scale)
             local s = E.hudScale()
-            actionBarSlotsCount = 6
-            weaponsMountCount = 3
+            actionBarSlotsCount = 8
             HeadlessEnv.setGlobal("Meridian", makeGame(false))
             resetGuiLog()
             HudLanes.beginFrame()
 
             -- 1) ActionBarPanel
             local slotSize = E.fitWidth(48, s)
-            local expectedBarW = 6 * slotSize + 5 * 6 + 6 + 14 + 6 + 3 * E.fitWidth(84, s) + 2 * 6
-            local estBarW = ActionBarPanel.estimateWidth(6, 3, s)
+            local expectedBarW = 8 * E.fitWidth(64, s) + 7 * 4
+            local estBarW = ActionBarPanel.estimateWidth(8, s)
             check(estBarW == expectedBarW, string.format(
-                "6-slot 3-gun ActionBarPanel width must be %d design px at %s (got %d)",
+                "8-slot ActionBarPanel width must be %d design px at %s (got %d)",
                 expectedBarW, vp.name, estBarW))
             if firstFrame then
                 nextContainerPos = { x = 0, y = 0 }
@@ -762,6 +794,64 @@ test("UIMouse.claim preserved on hovered flight panels", function()
         check(UIMouse.overPanel == true, p.name .. " must claim mouse when hovered")
     end
     mouseState.hover = false
+end)
+
+test("The action bar's clicks and drags", function()
+    setViewport(1920, 1080, 1.0)
+    HeadlessEnv.setGlobal("Meridian", makeGame(false))
+    actionBarSlotsCount = 8
+    --- Press the button on one slot and let go on another.
+    ---@param from integer
+    ---@param to integer|nil nil: off the bar
+    ---@param shift boolean
+    ---@return string what the game was told
+    local function press(from, to, shift)
+        told = {}
+        ---@param slot integer|nil
+        ---@param down boolean
+        ---@param pressed boolean
+        local function frame(slot, down, pressed)
+            HudLanes.beginFrame()
+            mouseState.slot, mouseState.x = slot, 100 + 60 * (slot or 20)
+            mouseState.downLeft, mouseState.pressedLeft, mouseState.shift = down, pressed, shift
+            ActionBarPanel.render()
+        end
+        frame(from, true, true)
+        frame(to, true, false)
+        frame(to, false, false)
+        mouseState.slot, mouseState.x, mouseState.shift = nil, 100, false
+        return table.concat(told, ",")
+    end
+    check(press(1, 1, false) == "use 1", "a click on a module uses it")
+    check(press(3, 3, false) == "use 3", "a click on guns uses them the same way")
+    check(press(3, 1, false) == "move 3 1", "guns are dragged onto a module's slot")
+    check(press(1, 5, false) == "move 1 5", "and a module onto guns'")
+    check(press(3, 5, false) == "move 3 5", "guns dragged onto guns swap too")
+    check(press(3, 5, true) == "join 1 2", "with Shift they join them")
+    check(press(1, 5, true) == "move 1 5", "a module has nothing to join")
+    check(press(3, nil, false) == "", "dropped off the bar, nothing moves")
+
+    -- Only what is filled is drawn, and the bar is as wide as that, in the middle
+    ---@param count integer
+    ---@return number left, number right
+    local function spanWith(count)
+        actionBarSlotsCount = count
+        nextContainerSize = { x = 0, y = 0 }
+        HudLanes.beginFrame()
+        ActionBarPanel.render()
+        local left, right = HudLanes.bottomCenterBounds()
+        return left or 0, right or 0
+    end
+    gunSlots = {}
+    local left, right = spanWith(3)
+    checkNear(right - left, 3 * 64 + 2 * 4, 1, "three filled, three wide")
+    checkNear((left + right) / 2, 960, 1, "in the middle")
+    left, right = spanWith(7)
+    checkNear(right - left, 7 * 64 + 6 * 4, 1, "seven filled, seven wide")
+    checkNear((left + right) / 2, 960, 1, "still in the middle")
+    left, right = spanWith(0)
+    check(left == 0 and right == 0, "nothing to use, no bar")
+    gunSlots, actionBarSlotsCount = { [3] = 1, [5] = 2 }, 8
 end)
 
 -- 8. The credits and supplies, bottom right
