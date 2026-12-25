@@ -1,4 +1,4 @@
----@alias LuaKey string|number|boolean|InspectTable|(fun(...): ...)|userdata|thread|ffi.cdata*
+---@alias LuaKey string|number|boolean|InspectTable|(fun(...: InspectVal): ...: InspectVal)|userdata|thread|ffi.cdata*
 ---@alias LuaTable table<LuaKey, InspectVal>
 
 ---@generic K, V
