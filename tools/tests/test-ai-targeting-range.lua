@@ -40,12 +40,16 @@ local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true })
 
 local origCreateRNG = RNG.Create
-rawset(RNG, "Create", function(seed)
-    local r = origCreateRNG(seed)
-    if not r.reseed then rawset(r, "reseed", function() end) end
-    if not r.rewind then rawset(r, "rewind", function() end) end
-    return r
-end)
+rawset(RNG, "Create",
+    ---@param seed integer
+    ---@return RNG
+    function(seed)
+        local r = origCreateRNG(seed)
+        if not r.reseed then rawset(r, "reseed", function() end) end
+        if not r.rewind then rawset(r, "rewind", function() end) end
+        return r
+    end
+)
 
 -- Minimal Vec3 / Position / Quat / RigidBody / Intercept shims for headless combat
 ---@class (exact) RangeTestVec3
@@ -97,14 +101,35 @@ HeadlessEnv.setGlobal("Color", setmetatable({
         return { r = 1, g = 1, b = 1, a = 1 }
     end,
 }, {
+    ---@param _ Color
+    ---@param r number?
+    ---@param g number?
+    ---@param b number?
+    ---@param a number?
+    ---@return { r: number, g: number, b: number, a: number }
     __call = function(_, r, g, b, a)
         return { r = r or 1, g = g or 1, b = b or 1, a = a or 1 }
     end,
 }))
-HeadlessEnv.setGlobal("Vec3f", function(x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end)
+HeadlessEnv.setGlobal("Vec3f",
+    ---@param x number?
+    ---@param y number?
+    ---@param z number?
+    ---@return RangeTestVec3
+    function(x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end
+)
 HeadlessEnv.setGlobal("Position", setmetatable({
+    ---@param x number?
+    ---@param y number?
+    ---@param z number?
+    ---@return RangeTestVec3
     New = function(x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end,
 }, {
+    ---@param _ Position
+    ---@param x number?
+    ---@param y number?
+    ---@param z number?
+    ---@return RangeTestVec3
     __call = function(_, x, y, z) return setmetatable({ x = x or 0, y = y or 0, z = z or 0 }, VecMT) end,
 }))
 
@@ -189,17 +214,37 @@ local function makeRigidBody(pos, radius)
         _radius = radius or 0.05,
         setKinematic = function() end,
         setCollidable = function() end,
+        ---@param self RangeTestRigidBody
         ---@param p Position
         setPos = function(self, p) self._pos = Position(p.x, p.y, p.z) end,
+        ---@param self RangeTestRigidBody
+        ---@return Position
         getPos = function(self) return Position(self._pos.x, self._pos.y, self._pos.z) end,
+        ---@param self RangeTestRigidBody
+        ---@param r Quat
         setRot = function(self, r) self._rot = r end,
+        ---@param self RangeTestRigidBody
+        ---@return Quat
         getRot = function(self) return self._rot end,
+        ---@param self RangeTestRigidBody
+        ---@param s number
         setScale = function(self, s) self._scale = s end,
+        ---@param self RangeTestRigidBody
+        ---@return number
         getScale = function(self) return self._scale end,
+        ---@param self RangeTestRigidBody
+        ---@return Vec3f
         getVelocity = function(self) return self._vel end,
+        ---@param self RangeTestRigidBody
+        ---@return Vec3f
         getVelocityA = function(self) return self._angVel end,
+        ---@param self RangeTestRigidBody
+        ---@return Vec3f
         getAngularVelocity = function(self) return self._angVel end,
+        ---@param self RangeTestRigidBody
+        ---@return number
         getBoundingRadius = function(self) return self._radius * self._scale end,
+        ---@param self RangeTestRigidBody
         ---@param p Position|Vec3f
         ---@return Position
         toWorldScaled = function(self, p)

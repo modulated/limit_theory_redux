@@ -129,8 +129,16 @@ local removed = {}
 rawset(mock, "npcs", {
     records = ships,
     spawn = spawn,
+    ---@param _ NpcSystem
+    ---@param at NpcPoint|Position
+    ---@return NpcPoint|Position
     near = function(_, at) return at end,
+    ---@param _ NpcSystem
+    ---@param guard NpcRecord
+    ---@param charge NpcRecord
     assignGuard = function(_, guard, charge) guard.charge = charge end,
+    ---@param _ NpcSystem
+    ---@param record NpcRecord
     remove = function(_, record)
         record.removed = true
         removed[#removed + 1] = record.role
