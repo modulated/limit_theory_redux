@@ -14,11 +14,11 @@ const int CRYSTALS = 30;
 vec3 elsewhere(vec3 d) {
   vec3 q = d * 1.9 + vec3(seed, 7.0, 3.0);
   float w = fbm(q);
-  float gas = smoothstep(0.38, 0.75, fbm(q * 1.5 + w * 2.2));
-  float vein = 1.0 - abs(2.0 * fbm(q * 2.3 + w * 1.4) - 1.0);
+  float gas = smoothstep(0.38, 0.75, fbm2(q * 1.5 + w * 2.2));
+  float vein = 1.0 - abs(2.0 * fbm2(q * 2.3 + w * 1.4) - 1.0);
   vein *= vein * vein;
   vec3 c = vec3(0.010, 0.005, 0.009) + vec3(0.30, 0.10, 0.045) * gas * gas + vec3(0.55, 0.33, 0.17) * vein * vein * gas * 0.6;
-  c *= 0.4 + smoothstep(0.25, 0.7, fbm(q * 3.0 + 8.0));
+  c *= 0.4 + smoothstep(0.25, 0.7, vnoise(q * 3.0 + 8.0));
   return c + vec3(1.0, 0.82, 0.62) * (riftStars(d, 45.0, 0.12) + 0.5 * riftStars(d, 95.0, 0.14)) * 1.6;
 }
 
@@ -75,7 +75,7 @@ void main() {
       float seen = smoothstep(0.45, 0.85, restless);
       if (seen > 0.0 && !inside) {
         vec3 to = -normalize(ro);
-        vec3 sx = normalize(cross(vec3(0.02, 1.0, 0.03), to));
+        vec3 sx = normalize(cross(abs(to.y) < 0.9 ? vec3(0.02, 1.0, 0.03) : vec3(1.0, 0.0, 0.0), to));
         vec3 sy = cross(to, sx);
         vec2 p = vec2(dot(close_, sx), dot(close_, sy)) / R * (1.0 - 0.18 * k * k);
         p += vec2(0.16 * sin(time * 0.11 + seed), 0.05 * sin(time * 0.17) - 0.05);
@@ -103,22 +103,24 @@ void main() {
   }
 
   float near = hit;
-  int count = int(ceil(float(CRYSTALS) * crust));
-  float drift = time * 0.015 + churn * 0.04;
-  for (int i = 0; i < count; i++) {
-    vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
-    float r = 0.95 + 0.75 * h.y * h.y, an = (float(i) + h.x) / float(CRYSTALS) * 6.2831853 + drift / r;
-    // Most in one ring, a few out of it, so there is something from any side
-    vec3 c = vec3(cos(an) * r, 0.14 * (h.z - 0.5), sin(an) * r);
-    float tilt = i % 4 == 0 ? 3.0 * (k.z - 0.5) : 0.0;
-    c.yz = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * c.yz;
-    vec3 n;
-    float l = (0.035 + 0.12 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
-    float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.17 + 0.13 * k.x), n);
-    if (t > 0.0 && t < near) {
-      near = t;
-      col = riftCrystalColor(ro + d * t, n, d, sun, vec3(1.0, 0.62, 0.40) * (0.06 + 0.30 * restless));
-      a = 1.0;
+  if (near > mid - RIFT_BOUND) {
+    int count = int(ceil(float(CRYSTALS) * crust));
+    float drift = time * 0.015 + churn * 0.04;
+    for (int i = 0; i < count; i++) {
+      vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
+      float r = 0.95 + 0.75 * h.y * h.y, an = (float(i) + h.x) / float(CRYSTALS) * 6.2831853 + drift / r;
+      // Most in one ring, a few out of it, so there is something from any side
+      vec3 c = vec3(cos(an) * r, 0.14 * (h.z - 0.5), sin(an) * r);
+      float tilt = i % 4 == 0 ? 3.0 * (k.z - 0.5) : 0.0;
+      c.yz = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * c.yz;
+      vec3 n;
+      float l = (0.035 + 0.12 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
+      float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.17 + 0.13 * k.x), n);
+      if (t > 0.0 && t < near) {
+        near = t;
+        col = riftCrystalColor(ro + d * t, n, d, sun, vec3(1.0, 0.62, 0.40) * (0.06 + 0.30 * restless));
+        a = 1.0;
+      }
     }
   }
 

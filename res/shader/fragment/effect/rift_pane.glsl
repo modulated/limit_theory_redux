@@ -100,17 +100,19 @@ void main() {
   }
 
   float near = far;
-  int count = int(ceil(float(CRYSTALS) * crust));
-  for (int i = 0; i < count; i++) {
-    vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
-    vec3 dir = normalize(h - 0.5);
-    vec3 n;
-    float l = (0.05 + 0.15 * k.y * k.y) * riftLeft(i, CRYSTALS);
-    float t = riftCrystal(ro, d, dir * (0.24 + 0.95 * k.x), normalize(dir + 0.7 * (k - 0.5)), l, l * (0.16 + 0.12 * k.z), n);
-    if (t > 0.0 && t < near) {
-      near = t;
-      col = riftCrystalColor(ro + d * t, n, d, sun, RIFT_VIOLET * (0.06 + 0.5 * wake));
-      a = 1.0;
+  if (near > mid - RIFT_BOUND) {
+    int count = int(ceil(float(CRYSTALS) * crust));
+    for (int i = 0; i < count; i++) {
+      vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
+      vec3 dir = normalize(h - 0.5);
+      vec3 n;
+      float l = (0.05 + 0.15 * k.y * k.y) * riftLeft(i, CRYSTALS);
+      float t = riftCrystal(ro, d, dir * (0.24 + 0.95 * k.x), normalize(dir + 0.7 * (k - 0.5)), l, l * (0.16 + 0.12 * k.z), n);
+      if (t > 0.0 && t < near) {
+        near = t;
+        col = riftCrystalColor(ro + d * t, n, d, sun, RIFT_VIOLET * (0.06 + 0.5 * wake));
+        a = 1.0;
+      }
     }
   }
 
