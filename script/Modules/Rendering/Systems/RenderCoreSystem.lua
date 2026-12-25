@@ -285,7 +285,9 @@ local BACKDROP_BLUR_WIDTH = 6
 ---@field autoExposureMid Tex2D|nil
 ---@field autoExposureBuffer Tex2D|nil
 ---@overload fun(): RenderCoreSystem
-local RenderCoreSystem = Class("RenderCoreSystem", function(self)
+local RenderCoreSystem = Class("RenderCoreSystem",
+    ---@param self RenderCoreSystem
+    function(self)
     require("Shared.Definitions.MaterialDefs")
 
     self:registerVars()

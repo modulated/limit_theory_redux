@@ -51,7 +51,7 @@
         "not-yieldable": "Any",
         "incomplete-signature-doc": "Any",
         "missing-local-export-doc": "Any",
-        "no-unknown": "None",
+        "no-unknown": "Any",
         "redundant-return": "Any",
         "empty-block": "Any",
         "code-after-break": "Any",

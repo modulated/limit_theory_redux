@@ -1170,6 +1170,7 @@ function MarketSystem:tradeParked(now, dt, oresOf)
             acc.visits = acc.visits - visits
             budget = visits * cfg.traderBudget
         end
+        ---@type integer
         local oreUnits = math.floor(acc.ore)
         local hangar = self:playerStore(key)
         local index = 1
@@ -1182,7 +1183,10 @@ function MarketSystem:tradeParked(now, dt, oresOf)
                 done = true
             elseif owned and order.side == "buy" and ores[order.itemId] and hangar
                 and order.price >= self:minerFloor(order.itemId) then
-                local units = math.min(order.units, oreUnits, hangar:getRoomFor(order.itemId))
+                local room = hangar:getRoomFor(order.itemId)
+                local units = order.units
+                if oreUnits < units then units = oreUnits end
+                if room < units then units = math.floor(room) end
                 if units > 0 then
                     local gross = units * order.price
                     hangar:add(order.itemId, units)
