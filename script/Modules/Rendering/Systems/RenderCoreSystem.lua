@@ -120,7 +120,7 @@ end
 ---@class (exact) RenderCoreRenderFnEntry
 ---@field fn fun(entity: Entity, blendMode: BlendMode)
 ---@field entity Entity
----@field last boolean drawn after the pass's meshes (RenderComponent:drawLast)
+---@field background boolean additive draws run in the pre-alpha background pass (RenderComponent:drawBackground)
 
 ---@class (exact) RenderCoreRenderFnList
 ---@field n integer
@@ -144,11 +144,12 @@ end
 --- A scene pass of its own for one material type's draws (profiling).
 ---@class (exact) RenderCoreTimedList
 ---@field list SceneList
----@field blend BlendMode   the bucket it draws in
+---@field blend BlendMode         the bucket it draws in
+---@field pass RenderingPassName  the scene pass stage it runs after
 ---@field spec RenderCorePassSpec its scene pass spec (the bucket pass's attachments, kept contents)
----@field used boolean      it has draws this frame
----@field entity Entity|nil the entity of its last transform
----@field index integer     that transform
+---@field used boolean            it has draws this frame
+---@field entity Entity|nil       the entity of its last transform
+---@field index integer           that transform
 
 -- Local-space bounding sphere radius around the origin covering all meshes
 -- in a RenderComponent's `meshes` list (weak-keyed so unloaded entities drop).
@@ -501,10 +502,13 @@ function RenderCoreSystem:registerPasses()
         { Enums.BufferName.buffer0, Enums.BufferName.buffer1, Enums.BufferName.zBufferL, Enums.BufferName.zBuffer },
         { color = { 0, 0, 0, 0 }, depth = 1 })
 
-    pass(Enums.RenderingPasses.Additive,
+    pass(Enums.RenderingPasses.BackgroundAdditive,
         { Enums.BufferName.buffer0, Enums.BufferName.zBuffer })
 
     pass(Enums.RenderingPasses.Alpha,
+        { Enums.BufferName.buffer0, Enums.BufferName.zBuffer })
+
+    pass(Enums.RenderingPasses.Additive,
         { Enums.BufferName.buffer0, Enums.BufferName.zBuffer })
 
     -- The window: one backbuffer pass that draws the final image.
@@ -603,7 +607,7 @@ function RenderCoreSystem:render(data)
         local pass = self:beginScenePass(self.currentPass)
         self:renderInOrder(pass, BlendMode.Disabled)
         pass:finish()
-        self:renderTimed(BlendMode.Disabled)
+        self:renderTimed(self.currentPass)
     end
     Profiler.End() -- Render.Opaque
 
@@ -614,16 +618,16 @@ function RenderCoreSystem:render(data)
         Profiler.End() -- Render.Lighting.Deferred
     end
 
-    -- Additive Pass
-    Profiler.Begin('Render.Additive')
-    self.currentPass = Enums.RenderingPasses.Additive
+    -- Background Additive Pass (pre-alpha: far-plane starfield and distant star coronas)
+    Profiler.Begin('Render.BackgroundAdditive')
+    self.currentPass = Enums.RenderingPasses.BackgroundAdditive
     do
         local pass = self:beginScenePass(self.currentPass)
-        self:renderInOrder(pass, BlendMode.Additive)
+        self:renderInOrder(pass, BlendMode.Additive, true)
         pass:finish()
-        self:renderTimed(BlendMode.Additive)
+        self:renderTimed(self.currentPass)
     end
-    Profiler.End() -- Render.Additive
+    Profiler.End() -- Render.BackgroundAdditive
 
     -- Alpha Pass
     Profiler.Begin('Render.Alpha')
@@ -632,9 +636,20 @@ function RenderCoreSystem:render(data)
         local pass = self:beginScenePass(self.currentPass)
         self:renderInOrder(pass, BlendMode.Alpha)
         pass:finish()
-        self:renderTimed(BlendMode.Alpha)
+        self:renderTimed(self.currentPass)
     end
     Profiler.End() -- Render.Alpha
+
+    -- Foreground Additive Pass (post-alpha: combat/space VFX, engine plumes, diagnostics)
+    Profiler.Begin('Render.Additive')
+    self.currentPass = Enums.RenderingPasses.Additive
+    do
+        local pass = self:beginScenePass(self.currentPass)
+        self:renderInOrder(pass, BlendMode.Additive, false)
+        pass:finish()
+        self:renderTimed(self.currentPass)
+    end
+    Profiler.End() -- Render.Additive
 
     local scene, st = self.scene, self.cullStats
     st.submitted, st.visible, st.culled = scene:getSubmitted(), scene:getVisible(), scene:getCulled()
@@ -805,7 +820,7 @@ end
 ---@return RenderCoreTimedList
 function RenderCoreSystem:timedList(material)
     local bucketPass = (material.blend == BlendMode.Disabled and Enums.RenderingPasses.Opaque)
-        or (material.blend == BlendMode.Additive and Enums.RenderingPasses.Additive)
+        or (material.blend == BlendMode.Additive and Enums.RenderingPasses.BackgroundAdditive)
         or Enums.RenderingPasses.Alpha
     local label = PASS_NAMES[bucketPass] .. "." .. material.timedPass
     local entry = self.timedLists[label]
@@ -814,6 +829,7 @@ function RenderCoreSystem:timedList(material)
         entry = {
             list = SceneList.Create(),
             blend = material.blend,
+            pass = bucketPass,
             spec = { name = label, bufferOrder = base.bufferOrder, clear = {}, descs = {} },
             used = false,
             index = 0,
@@ -823,14 +839,14 @@ function RenderCoreSystem:timedList(material)
     return entry
 end
 
---- Profiling: the timed lists of the bucket `blend`, each in its own pass,
---- after the bucket's pass.
----@param blend BlendMode
-function RenderCoreSystem:renderTimed(blend)
+--- Profiling: the timed lists of the scene pass `passName`, each in its own
+--- pass, after the bucket's pass.
+---@param passName RenderingPassName
+function RenderCoreSystem:renderTimed(passName)
     for _, entry in pairs(self.timedLists) do
-        if entry.used and entry.blend == blend then
+        if entry.used and entry.pass == passName then
             local pass = Renderer:beginPass(self:scenePassDesc(entry.spec))
-            entry.list:submit(pass, blend, self.settings.frustumCulling)
+            entry.list:submit(pass, entry.blend, self.settings.frustumCulling)
             pass:finish()
         end
     end
@@ -859,13 +875,17 @@ local function callRenderFn(entry, blendMode)
 end
 
 --- Draw one scene pass: the custom render fns, then the scene list's bucket
---- of the pass's blend mode.
+--- of the pass's blend mode. For `BlendMode.Additive`, `background == true`
+--- runs the pre-alpha background pass (starfield + `StarCorona` meshes), and
+--- `background == false` runs the post-alpha foreground pass (combat/space VFX,
+--- engine plumes, and diagnostics).
 ---@param pass RenderPass the open pass
 ---@param blendMode BlendMode
-function RenderCoreSystem:renderInOrder(pass, blendMode)
+---@param background? boolean
+function RenderCoreSystem:renderInOrder(pass, blendMode, background)
     local eye = CameraManager:getEye()
 
-    if blendMode == BlendMode.Additive then
+    if blendMode == BlendMode.Additive and not background then
         PointLightSystem:renderDiagnostics(blendMode, eye)
     elseif blendMode == BlendMode.Alpha then
         self:renderPhysicsWireframes(eye)
@@ -873,31 +893,29 @@ function RenderCoreSystem:renderInOrder(pass, blendMode)
     end
 
     -- Custom render fns are called in every pass (their blend mode isn't
-    -- queryable); they set their own pipeline. Mesh entities are in the scene
-    -- list, so `submit` only touches the meshes that draw in this pass.
+    -- queryable); they set their own pipeline. In additive passes, background
+    -- fns (starfield) run before Alpha and foreground fns (VFX, plumes) run
+    -- after Alpha. Mesh entities are in the scene list, so `submit` only
+    -- touches the meshes that draw in this pass.
     local fns = self.passRenderFns
     Profiler.Begin('Render.Fns')
     for fi = 1, fns.n do
         local fnEntry = fns[fi]
-        if not fnEntry.last then callRenderFn(fnEntry, blendMode) end
+        if blendMode ~= BlendMode.Additive or fnEntry.background == (background == true) then
+            callRenderFn(fnEntry, blendMode)
+        end
     end
     Profiler.End()
 
     -- Frustum cull, sort by (pipeline, material, mesh) (alpha keeps insertion
     -- order), per-draw callbacks of the survivors, then the draws.
-    Profiler.Begin('Render.Scene')
-    self.scene:submit(pass, blendMode, self.settings.frustumCulling)
-    Profiler.End()
-
-    -- Render fns that draw over the pass's meshes (`drawLast`): engine plumes
-    -- over planet rings and atmospheres, which test no depth. (With timed
-    -- passes on, a profiling mode, the timed meshes still draw after these.)
-    Profiler.Begin('Render.FnsLast')
-    for fi = 1, fns.n do
-        local fnEntry = fns[fi]
-        if fnEntry.last then callRenderFn(fnEntry, blendMode) end
+    -- SceneList's additive bucket (`StarCorona`) submits in the pre-alpha
+    -- background pass only; foreground additive VFX are custom render fns.
+    if blendMode ~= BlendMode.Additive or background == true then
+        Profiler.Begin('Render.Scene')
+        self.scene:submit(pass, blendMode, self.settings.frustumCulling)
+        Profiler.End()
     end
-    Profiler.End()
 end
 
 --- Configure screen-space far-body dot substitution on `self.scene` for the
@@ -971,12 +989,12 @@ function RenderCoreSystem:buildPassLists(dt)
             passRenderFns.n = n
             local fnEntry = passRenderFns[n]
             if not fnEntry then
-                fnEntry = { fn = renderFn, entity = entity, last = rend:isDrawnLast() }
+                fnEntry = { fn = renderFn, entity = entity, background = rend:isBackground() }
                 passRenderFns[n] = fnEntry
             else
                 fnEntry.fn = renderFn
                 fnEntry.entity = entity
-                fnEntry.last = rend:isDrawnLast()
+                fnEntry.background = rend:isBackground()
             end
         elseif rend:getMeshes() then
             -- All meshes of an entity (hull/turrets/thrusters) share the same

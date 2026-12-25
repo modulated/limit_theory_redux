@@ -25,7 +25,7 @@ end
 ---@field meshes MeshWithMaterial[]|nil
 ---@field renderFn RenderComponentFn|nil
 ---@field visibleMesh boolean
----@field last boolean|nil
+---@field background boolean|nil
 ---@field atOnce boolean|nil
 ---@overload fun(self: RenderComponent, meshesOrRenderFn?: MeshWithMaterial[]|RenderComponentFn): RenderComponent subclass internal
 ---@overload fun(meshesOrRenderFn?: MeshWithMaterial[]|RenderComponentFn): RenderComponent subclass external
@@ -62,17 +62,16 @@ function RenderComponent:isVisible()
     return self.visibleMesh
 end
 
----Draws the render fn after the pass's meshes rather than before them: for
----an additive glow (engine plumes) that must land on top of translucent meshes
----drawn without a depth test (planet rings, atmospheres), which would
----otherwise paint over it.
-function RenderComponent:drawLast()
-    self.last = true
+---Marks the render fn's additive draws as background (pre-alpha): for far-plane
+---sky elements (starfield) that translucent celestial volumes (planet rings,
+---gas clouds, atmospheres, rifts, black holes) must attenuate or occlude.
+function RenderComponent:drawBackground()
+    self.background = true
 end
 
----@return boolean # Whether the render fn draws after the pass's meshes (`drawLast`)
-function RenderComponent:isDrawnLast()
-    return self.last == true
+---@return boolean # Whether the render fn's additive draws run in the pre-alpha background pass
+function RenderComponent:isBackground()
+    return self.background == true
 end
 
 ---Shows the meshes at once when they are first drawn, without fading in (`Config.render.fade`):

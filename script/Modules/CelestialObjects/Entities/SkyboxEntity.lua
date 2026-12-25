@@ -5,6 +5,7 @@ local Rendering = require("Modules.Rendering.Components")
 ---@param meshesOrRenderFn MeshWithMaterial[]|RenderComponentFn
 ---@return Entity
 return function(seed, meshesOrRenderFn)
-    return PhysicalEntity("SkyboxEntity", seed,
-        Rendering.Render(meshesOrRenderFn))
+    local render = Rendering.Render(meshesOrRenderFn)
+    render:drawBackground()
+    return PhysicalEntity("SkyboxEntity", seed, render)
 end

@@ -601,13 +601,12 @@ local function drawHeads(pass, shader, mesh, plumes, eye)
     end
 end
 
--- Drawn in the Alpha pass after its meshes (`drawLast`: after translucent rings and atmospheres,
--- which neither test nor write depth), so plumes always paint cleanly
--- over rings and atmospheres (#719). Drawn before them, a ring behind the ship covered its plume.
+-- Drawn in the post-alpha foreground Additive pass so plumes always paint cleanly
+-- over translucent rings, atmospheres, gas clouds, rifts, and black holes (#719).
 function EnginePlumeSystem:ensureRenderEntity()
     if self.renderEntity and self.renderEntity:isValid() then return end
     local render = RenderingComponents.Render(function(_, blendMode)
-        if blendMode ~= BlendMode.Alpha or #self.plumes == 0 then return end
+        if blendMode ~= BlendMode.Additive or #self.plumes == 0 then return end
         local eye = CameraManager:findEye()
         if not eye then return end
         ensureResources()
@@ -618,7 +617,6 @@ function EnginePlumeSystem:ensureRenderEntity()
         drawHeads(pass, shaderHead, meshHead, self.plumes, eye)
         Profiler.End()
     end)
-    render:drawLast()
     self.renderEntity = Entity.Create("EnginePlumes", render)
 end
 
