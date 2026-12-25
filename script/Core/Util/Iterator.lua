@@ -2,9 +2,11 @@
 ---@generic T
 
 ---@generic K, V
----@param t table<K, V>
----@return fun(): V
+---@overload fun(t: table<K, V>): (fun(): V)
+---@param t LuaTable
+---@return fun(): InspectVal
 function Iterator(t)
+    ---@type LuaKey[]
     local keys = {}
     for key in pairs(t) do
         table.insert(keys, key)
@@ -14,6 +16,7 @@ function Iterator(t)
     return function()
         i = i + 1
         if i <= n then return t[keys[i]] end
+        return nil
     end
 end
 
@@ -21,9 +24,11 @@ end
 ---@generic T
 
 ---@generic K, V
----@param t table<K, V>
----@return fun(): K, V
+---@overload fun(t: table<K, V>): (fun(): K, V)
+---@param t LuaTable
+---@return fun(): LuaKey|nil, InspectVal
 function IteratorIndexed(t)
+    ---@type LuaKey[]
     local keys = {}
     for key in pairs(t) do
         table.insert(keys, key)
@@ -33,6 +38,7 @@ function IteratorIndexed(t)
     return function()
         i = i + 1
         if i <= n then return keys[i], t[keys[i]] end
+        return nil, nil
     end
 end
 

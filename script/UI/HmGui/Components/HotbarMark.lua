@@ -16,7 +16,7 @@ function HotbarMark.texture(name, kind)
     local tex = textures[name]
     if not tex then
         local path = "ui/mark/" .. name
-        if not Resource.Exists(ResourceType.Tex2D, path) then path = "ui/mark/" .. kind end
+        if not Resource.Exists(ResourceType.Tex2D, path) then path = string.format("ui/mark/%s", kind) end
         tex = Cache.Texture(path, true)
         textures[name] = tex
     end

@@ -203,10 +203,7 @@ local function readbackChecks()
 end
 
 function TexKinds:onInit()
-    local hasRgb8 = false
-    for k in pairs(TexFormat) do
-        if k == 'RGB8' then hasRgb8 = true; break end
-    end
+    local hasRgb8 = rawget(TexFormat, 'RGB8') ~= nil
     check('RGB8 is gone', not hasRgb8)
     check('TexUsage bits', TexUsage.Sampled == 1 and TexUsage.CopyDst == 8)
 

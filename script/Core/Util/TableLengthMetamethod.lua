@@ -1,5 +1,6 @@
 ---@generic K, V
----@param tbl table<K, V>
+---@overload fun(tbl: table<K, V>): integer
+---@param tbl LuaTable
 ---@return integer
 local function countKeys(tbl)
     local count = 0

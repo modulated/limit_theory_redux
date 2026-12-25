@@ -192,9 +192,14 @@ local function figures(n)
         text = string.format("%.0f", n)
     end
     local int, frac = text:match("^(%d+)(.*)$")
-    if type(int) ~= "string" or type(frac) ~= "string" then return text end
-    local grouped = int:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
-    return grouped .. frac
+    if type(int) == "string" and type(frac) == "string" then
+        local rev = string.reverse(int)
+        local withCommas = string.gsub(rev, "(%d%d%d)", "%1,")
+        local unrev = string.reverse(withCommas)
+        local grouped = string.gsub(unrev, "^,", "")
+        return grouped .. frac
+    end
+    return text
 end
 
 local SPEED_OF_LIGHT = 299792458 -- m/s

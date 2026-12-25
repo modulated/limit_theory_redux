@@ -24,6 +24,7 @@ function onDef_Tex1D(t, _mt)
     ---@param desc? TexDesc
     ---@return Tex1D
     t.Create = function(size, format, desc)
+        ---@type Tex1D
         local _instance
         if desc then
             _instance = libphx.Tex1D_CreateDesc(Renderer, size, format, mipsOf(desc), desc.usage or 0)

@@ -25,6 +25,7 @@ function onDef_Tex3D(t, _mt)
     ---@param desc? TexDesc
     ---@return Tex3D
     t.Create = function(sx, sy, sz, format, desc)
+        ---@type Tex3D
         local _instance
         if desc then
             _instance = libphx.Tex3D_CreateDesc(Renderer, sx, sy, sz, format, mipsOf(desc), desc.usage or 0)

@@ -25,6 +25,7 @@ function onDef_TexCube(t, _mt)
     ---@param desc? TexDesc
     ---@return TexCube
     t.Create = function(size, format, desc)
+        ---@type TexCube
         local _instance
         if desc then
             _instance = libphx.TexCube_CreateDesc(Renderer, size, format, mipsOf(desc), desc.usage or 0)
