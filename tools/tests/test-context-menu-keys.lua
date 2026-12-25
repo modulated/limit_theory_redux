@@ -293,6 +293,9 @@ stub("deps", {
     ShipFlightSystem = { getSpeed = function() return speed end },
     SystemOverview = { same = function(a, b) return a == b end },
 })
+HeadlessEnv.setPreload("Modules.Exploration.Managers.AsteroidFields", function()
+    return { reached = function() return false end }
+end)
 require("States.App.Meridian.OverviewAndAutopilot")
 ---@type fun(class: PilotUnderTest, deps: { AutoPilotSystem: { isActive: fun(): boolean } })
 local attach = package.loaded["States.App.Meridian.OverviewAndAutopilot"]

@@ -60,17 +60,16 @@ Config.game = {
             maxTurnAccel   = 8.0,
             rollRateShare  = 0.6,
 
-            -- Bumps (Meridian:softenCollisions): the hull is light to turn,
+            -- Bumps (Modules/Physics/Bumps.lua): the hull is light to turn,
             -- so a contact off its centre would set it spinning far faster
-            -- than it can steer out of. A step in contact may change its
-            -- turn rate by at most `bumpSpin` rad/s, and its speed by at
-            -- most `bumpSpeedShare` of what it was (or `bumpSpeedMin`
-            -- game units/s, if more): a knock, not a tumble. Hulls bounce
-            -- off with `restitution` of their closing speed.
-            bumpSpin       = 0.35,
-            bumpSpeedShare = 0.6,
-            bumpSpeedMin   = 0.05,
-            restitution    = 0.15,
+            -- than it can steer out of. Touching something never turns it
+            -- faster than `bumpSpin` rad/s, however long it scrapes along.
+            -- The way in is stopped dead, the way along kept, and it comes
+            -- off at no more than `bumpPushOff` game units/s plus
+            -- `restitution` of the speed it hit with.
+            bumpSpin       = 0.2,
+            bumpPushOff    = 0.08,
+            restitution    = 0.05,
 
             -- How the mouse steers (chase and first person).
             --   "virtual": a virtual joystick. Moving the mouse moves a stick
@@ -176,9 +175,11 @@ Config.game = {
         asteroidArrival    = Units.km(2500),
         asteroidKeepRadius = Units.km(600),
         asteroidClearance  = Units.m(500),
-        -- Warping to an asteroid field: how far out past its edge the ship
-        -- drops out, so it stops cleanly short of entering the rocks
-        fieldStandoff      = Units.km(220),
+        -- Flying to an asteroid field: how far out past its edge the ship
+        -- stops, with the rocks ahead of it, or how far short of the first
+        -- rock on its way in, if one lies further out (AsteroidFields.stopFor)
+        fieldStandoff      = Units.km(100),
+        fieldRockClearance = Units.km(60),
     },
 
     -- The galaxy around the played star system: other systems as nodes, and

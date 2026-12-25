@@ -318,7 +318,11 @@ function TravelDriveSystem:update(dt, shipEntity)
         local need = GravityWellSystem:chargeTimeAt(rb:getPos()) * hullWarpScale
             * (cargoWarp and cargoWarp.warpChargeMult or 1.0) * slipCharge
         drive:setChargeNeeded(need)
-        if chargeTime >= need then
+        -- Charged, but the autopilot is steering past a rock: not until it is
+        -- clear, or the ship would go straight through it
+        local pilot = shipEntity:get(ConstructComponents.AutoPilot)
+        local passing = pilot and pilot:isActive() and pilot._avoid ~= nil
+        if chargeTime >= need and not passing then
             drive:setState("active")
             drive:setActiveTime(0)
         end

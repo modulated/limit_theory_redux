@@ -1410,8 +1410,7 @@ function _ConfigCredits:formatted() end
 
 ---@class (exact) ConfigGameShipFlight
 ---@field angularDrag number
----@field bumpSpeedMin number
----@field bumpSpeedShare number
+---@field bumpPushOff number
 ---@field bumpSpin number
 ---@field chaseSteering string
 ---@field invertPitch boolean
@@ -1497,6 +1496,7 @@ function _ConfigCredits:formatted() end
 ---@field chargeRequired integer
 ---@field dropOut ConfigGameTravelDriveDropOut
 ---@field fieldStandoff number
+---@field fieldRockClearance number
 ---@field maxSpeedByZone ConfigGameTravelDriveMaxSpeedByZone
 ---@field rampDownSpeed number
 ---@field rampUpSpeed number

@@ -1846,7 +1846,7 @@ function Meridian:onStateSim(data)
     Profiler.Begin('Sim.Physics')
     self:beforeCollisions()
     self.world:update(dt)
-    self:softenCollisions()
+    self:softenCollisions(dt)
     Profiler.End()
     self:updateJumps(dt)
     if self:isSceneTransitioning() then return end -- the scene (and the scenario) just went

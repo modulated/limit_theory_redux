@@ -186,7 +186,29 @@ local function makeRigidBody()
     function rb:getBoundingRadius() return 1 end
     return rb
 end
-HeadlessEnv.setGlobal("RigidBody", { CreateSphere = makeRigidBody })
+-- The stretch of the mesh each rock's hull was made from
+---@type table<RigidBody, { x: number, y: number, z: number }>
+local hullStretch = {}
+---@type { x: number, y: number, z: number }
+local lastStretch = { x = 1, y = 1, z = 1 }
+HeadlessEnv.setGlobal("Mesh", { Create = function()
+    local mesh = {}
+    ---@param _ Mesh
+    function mesh:addMesh(_) end
+    ---@param x number
+    ---@param y number
+    ---@param z number
+    function mesh:scale(x, y, z) lastStretch = { x = x, y = y, z = z } end
+    return mesh
+end })
+HeadlessEnv.setGlobal("RigidBody", {
+    CreateSphere = makeRigidBody,
+    CreateConvexHullFromMesh = function()
+        local rb = makeRigidBody()
+        hullStretch[rb] = lastStretch
+        return rb
+    end,
+})
 
 HeadlessEnv.setGlobal("RockIndex", {
     Create = function()
@@ -524,6 +546,15 @@ runTest("player mining triggers immediate fracture, animates to rest, then stops
     local vis = assert(AsteroidVisuals.getEntityState(target.entity))
     assert(vis.crackGlow > 0.9, "expected crackGlow set on fracture")
     assert(#sfxEvents == 1 and sfxEvents[1] == "hull_hit", "expected hull_hit sfx on quarter fracture")
+
+    -- Solid in the shape it is drawn, the broken one included
+    for _, info in ipairs(spawned) do
+        local body = assert(assert(info.entity:get(PhysicsComponents.RigidBody)):getRigidBody())
+        local shape, drawn = assert(hullStretch[body]), assert(AsteroidVisuals.getEntityState(info.entity))
+        assertNear(shape.x, drawn.sx, 1e-9, "hull stretch x")
+        assertNear(shape.y, drawn.sy, 1e-9, "hull stretch y")
+        assertNear(shape.z, drawn.sz, 1e-9, "hull stretch z")
+    end
 
     -- Step until animation settles (~1 second = 60 frames)
     yieldCalls = 0

@@ -150,6 +150,11 @@ function Meridian:approach(entity, name, arrivalRange)
         self:notify("Undock first.", { 1.0, 0.7, 0.3 })
         return false
     end
+    -- At an asteroid field already, or in it: nowhere nearer to stop
+    if require("Modules.Exploration.Managers.AsteroidFields"):reached(entity, self.playerShip) then
+        self:notify(string.format("Already at %s.", name or "the asteroid field"), { 0.75, 0.85, 1.0 })
+        return false
+    end
     self.arrivalAction = nil
     -- A course between systems is left alone: if this is the course's gate
     -- the jump keeps it, and any other gate drops it (startJump)

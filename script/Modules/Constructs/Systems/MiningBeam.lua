@@ -122,7 +122,9 @@ local function endpoints(s)
     end
     -- Anchor well inside the bounding sphere so bumpy asteroid faces are always
     -- hit; a moon is round, and hit at its surface
-    local r = rockRadius * (s.surface and 0.99 or 0.55)
+    -- (its scale, not its longest reach: a long rock is much thinner across)
+    local transform = not s.surface and s.rock and s.rock:get(Physics.Transform)
+    local r = s.surface and rockRadius * 0.99 or (transform and transform:getScale() or rockRadius) * 0.45
     local to = Position(rockPos.x + s.spot[1] * r, rockPos.y + s.spot[2] * r, rockPos.z + s.spot[3] * r)
     return from, to
 end

@@ -1,6 +1,8 @@
 local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local FlightPath          = require("Modules.Constructs.Managers.FlightPath")
+local Sidestep            = require("Modules.Constructs.Managers.Sidestep")
+local AsteroidVisuals     = require("Shared.Helpers.AsteroidVisuals")
 local RaycastHelper       = require("Shared.Helpers.RaycastHelper")
 
 ---@type TravelDriveSystem|nil
@@ -39,7 +41,13 @@ end
 ---@field arrived Entity|nil the ship whose autopilot just got where it was going
 ---@field driveRanges fun(stopRef: number, baseSpeed: number): number, number
 ---@field estimateTime fun(t: AutoPilotTrip): number
+---@field gettingNowhere fun(ap: StuckWatch, left: number, slow: boolean, dt: number): boolean
 local AutoPilotSystem = {}
+
+-- A bump counts as one of a run of them for this long (seconds)
+local BUMP_MEMORY = 3.0
+-- No nearer after this long standing still or bumping: stuck (seconds)
+local STUCK_AFTER = 4.0
 
 --- Engage autopilot to fly toward an entity
 ---@param shipEntity Entity
@@ -408,70 +416,123 @@ function AutoPilotSystem:warpLeft(path, along, shipPos, target, targetEntity, le
     return entry and math.min(left, before + entry) or left
 end
 
+--- The nearest thing in the way of a course: five rays along it, one from
+--- the middle of the ship and four from round its hull, so a rock its side
+--- would catch is seen as well as one dead ahead.
+---@param world Physics
+---@param rb RigidBody the ship
+---@param targetRb RigidBody|nil not an obstacle
+---@param dx number the course, a unit vector
+---@param dy number
+---@param dz number
+---@param look number how far
+---@return RigidBody|nil
+local function nearestAhead(world, rb, targetRb, dx, dy, dz, look)
+    local pos = rb:getPos()
+    local width = math.max(rb:getBoundingRadius(), 0.01) * 1.3
+    -- Two ways square to the course
+    local ax, ay, az = -dz, 0, dx
+    local a = math.sqrt(ax * ax + az * az)
+    if a < 1e-3 then ax, ay, az, a = 1, 0, 0, 1 end
+    ax, az = ax / a, az / a
+    local bx, by, bz = dy * az - dz * ay, dz * ax - dx * az, dx * ay - dy * ax
+    ---@type RaycastOptions
+    local options = {
+        ignoreBody = rb,
+        ---@param body RigidBody
+        ---@return boolean
+        shouldIgnore = function(body)
+            return body == targetRb or body:getParentBody() == rb
+        end,
+    }
+    ---@type RigidBody|nil, number
+    local nearest, nearestAt = nil, math.huge
+    for i = 1, 5 do
+        local u = (i == 2 and width) or (i == 3 and -width) or 0
+        local v = (i == 4 and width) or (i == 5 and -width) or 0
+        local ox, oy, oz = pos.x + ax * u + bx * v, pos.y + ay * u + by * v, pos.z + az * u + bz * v
+        local hit = RaycastHelper:castSegment(world, Position(ox, oy, oz),
+            Position(ox + dx * look, oy + dy * look, oz + dz * look), options)
+        if hit then
+            local hx, hy, hz = hit.position.x - ox, hit.position.y - oy, hit.position.z - oz
+            local at = hx * dx + hy * dy + hz * dz
+            if at < nearestAt then nearest, nearestAt = hit.body, at end
+        end
+    end
+    return nearest
+end
+
 --- Rocks and hulls in the way on the ship's own engines (the big bodies are
---- the path's): a ray along the wanted velocity, a few seconds of it, and
---- when it meets something, the velocity turned off to the side of it that
---- the ship is already on, more the nearer it is, and held a moment past it
---- so the course does not flick back into it.
+--- the path's): looked for a few seconds ahead, and the course bent just past
+--- the nearest (Sidestep), then past whatever that leads into. Those being
+--- passed are kept in mind until they no longer lie between the ship and where
+--- it is going, so the course does not flick back into it.
 ---@param ap AutoPilotComponent
 ---@param rb RigidBody the ship
 ---@param targetEntity Entity|nil not an obstacle
 ---@param vx number the wanted velocity
 ---@param vy number
 ---@param vz number
----@param dt number
+---@param left number how far off the place it is making for is
 ---@return number vx
 ---@return number vy
 ---@return number vz
-function AutoPilotSystem:clearAhead(ap, rb, targetEntity, vx, vy, vz, dt)
-    ap._avoidTime = math.max(0, (ap._avoidTime or 0) - dt)
+function AutoPilotSystem:clearAhead(ap, rb, targetEntity, vx, vy, vz, left)
     local world = Meridian and Meridian.world
     local v = math.sqrt(vx * vx + vy * vy + vz * vz)
     if not world or v < 1e-6 then return vx, vy, vz end
-    local cx, cy, cz = vx / v, vy / v, vz / v
+    local dx, dy, dz = vx / v, vy / v, vz / v
 
     local pos = rb:getPos()
     local shipR = math.max(rb:getBoundingRadius(), 0.01)
-    local look = math.max(v, rb:getSpeed()) * 3.0 + shipR * 6
+    local look = math.min(left, math.max(v, rb:getSpeed()) * 3.0 + shipR * 6)
     local targetRbCmp = targetEntity and targetEntity:get(PhysicsComponents.RigidBody)
     local targetRb = targetRbCmp and targetRbCmp:getRigidBody()
-    local hit = RaycastHelper:castSegment(world, pos,
-        Position(pos.x + cx * look, pos.y + cy * look, pos.z + cz * look), {
-            ignoreBody = rb,
-            ---@param body RigidBody
-            ---@return boolean
-            shouldIgnore = function(body)
-                return body == targetRb or body:getParentBody() == rb
-            end,
-            originEpsilon = shipR,
-        })
-    if hit then
-        -- Off to the side the ship is on, square to the course
-        local c = hit.body:getPos()
-        local ox, oy, oz = pos.x - c.x, pos.y - c.y, pos.z - c.z
-        local along = ox * cx + oy * cy + oz * cz
-        ox, oy, oz = ox - cx * along, oy - cy * along, oz - cz * along
-        local oLen = math.sqrt(ox * ox + oy * oy + oz * oz)
-        if oLen < 1e-6 then
-            -- Dead ahead: any side (square to the course and world up)
-            ox, oy, oz = -cz, 0, cx
-            oLen = math.sqrt(ox * ox + oz * oz)
-            if oLen < 1e-6 then ox, oy, oz, oLen = 1, 0, 0, 1 end
-        end
-        ap._avoidX, ap._avoidY, ap._avoidZ = ox / oLen, oy / oLen, oz / oLen
-        -- 1 when touching, ~0.3 at the end of the look
-        ap._avoidAmount = Math.Clamp(1.3 - hit.t, 0.3, 1.0)
-        ap._avoidTime = 1.0
+    local balls = Sidestep.still(pos, dx, dy, dz, left, ap._avoid or {})
+    dx, dy, dz = Sidestep.past(pos, dx, dy, dz, balls)
+    for _ = 1, 2 do
+        local body = nearestAhead(world, rb, targetRb, dx, dy, dz, look)
+        if not body then break end
+        local c = body:getPos()
+        local gx, gy, gz = pos.x + vx / v * left - c.x, pos.y + vy / v * left - c.y, pos.z + vz / v * left - c.z
+        -- Room to pass; less where the place to stop is close by the thing
+        local room = math.min(body:getBoundingRadius() * 1.1 + shipR * 2.5 + 0.05,
+            math.sqrt(gx * gx + gy * gy + gz * gz) * 0.9)
+        Sidestep.keep(balls, { x = c.x, y = c.y, z = c.z, r = room })
+        dx, dy, dz = Sidestep.past(pos, vx / v, vy / v, vz / v, balls)
     end
-    if ap._avoidTime <= 0 or not ap._avoidX then return vx, vy, vz end
+    ap._avoid = balls[1] and balls or nil
+    return dx * v, dy * v, dz * v
+end
 
-    -- Sideways at up to the speed wanted ahead, which slows to a third when
-    -- the thing is close: the ship goes round, not into it
-    local side = v * 1.2 * ap._avoidAmount
-    local ahead = 1 - 0.65 * ap._avoidAmount
-    return vx * ahead + ap._avoidX * side,
-        vy * ahead + ap._avoidY * side,
-        vz * ahead + ap._avoidZ * side
+--- The ship touched something (Meridian:softenCollisions). Knocked back again
+--- and again without getting any nearer, the autopilot gives up (`update`).
+---@param shipEntity Entity
+function AutoPilotSystem:bumped(shipEntity)
+    local ap = shipEntity:get(ConstructComponents.AutoPilot)
+    if ap and ap:isActive() then ap._bumpAge = 0 end
+end
+
+--- Whether the ship is getting nowhere on its engines: no nearer for a few
+--- seconds while standing still, or while bumping into something (which
+--- keeps it moving, back and forth, for ever).
+---@param ap StuckWatch
+---@param left number how far there is to go
+---@param slow boolean the ship is all but standing still
+---@param dt number
+---@return boolean
+function AutoPilotSystem.gettingNowhere(ap, left, slow, dt)
+    ap._bumpAge = (ap._bumpAge or math.huge) + dt
+    if not ap._stuckBest or left < ap._stuckBest - 0.1 then
+        ap._stuckBest, ap._stuckTime = left, 0
+        return false
+    end
+    if slow or ap._bumpAge < BUMP_MEMORY then
+        ap._stuckTime = (ap._stuckTime or 0) + dt
+    else
+        ap._stuckTime = 0
+    end
+    return ap._stuckTime >= STUCK_AFTER
 end
 
 ---@class (exact) AutoPilotTrip
@@ -498,10 +559,18 @@ end
 ---@field speedAt (fun(left: number): number)|nil the fastest the bends ahead can be flown, with `left` to go
 
 local DRIVE_EASE = 4.5     -- seconds of the drive's ease-in
+-- How hard the drive slows on the way in, as a share of the drag: its speed
+-- falls by this (x drag) of itself a second, well within what drag and the
+-- retro-brake can do
+local DRIVE_SLOWING = 0.45
+-- The braking curve ends this far past the arrival range (or this share of
+-- the range, if less), so the ship is still moving as it gets there and is
+-- handed over at once, not after creeping up to the line
+local CARRY, CARRY_SHARE = 0.1, 0.15
 local HEADING_OK = 0.245   -- radians: the drive waits for a heading this close
 
 --- Where the drive ends and how far off it is worth engaging, both from
---- the target: ~3.5 s of flight on the engines past the arrival (or orbit)
+--- the target: ~1.5 s of flight on the engines past the arrival (or orbit)
 --- range, so the ship comes out of warp cleanly ahead of it. (A multiple of
 --- the range kept the drive off near anything big: 2.5 x 1.5 radii from a
 --- planet was a half-hour crawl on the engines.)
@@ -510,8 +579,8 @@ local HEADING_OK = 0.245   -- radians: the drive waits for a heading this close
 ---@return number dropOutDist
 ---@return number engageDist
 function AutoPilotSystem.driveRanges(stopRef, baseSpeed)
-    local glide = math.max(baseSpeed * 3.5, 2.0)
-    return stopRef + glide, stopRef + math.max(glide * 2.5, 10.0)
+    local glide = math.max(baseSpeed * 1.5, 0.8)
+    return stopRef + glide, stopRef + math.max(glide * 6, 10.0)
 end
 
 --- How long the trip will take: the autopilot's own flight profile played
@@ -529,6 +598,7 @@ function AutoPilotSystem.estimateTime(t)
     local state = t.drive and (t.driveState or "idle") or "none"
     local mult, driveTime, wait = t.driveMult, t.driveTime, t.waitLeft
     local maxArrival = base * 2.5
+    local carry = math.min(CARRY, t.stopRef * CARRY_SHARE)
     local time = 0
     for _ = 1, 4000 do
         if s < t.stopRef and state ~= "active" and v <= maxArrival or s < t.stopRef * 0.45 then
@@ -559,7 +629,7 @@ function AutoPilotSystem.estimateTime(t)
                 if t.speedAt then cruise = math.min(cruise, math.max(1, t.speedAt(s) / base)) end
                 local r = math.min(1, driveTime / DRIVE_EASE)
                 local ease = cruise > 1 and cruise ^ (r * r * (3 - 2 * r)) or 1
-                local decel = (base + remWarp * drag * 0.28) / base
+                local decel = (base + remWarp * drag * DRIVE_SLOWING) / base
                 mult = math.max(1, math.min(cruise, ease, decel))
             end
         elseif state == "decelerating" then
@@ -578,7 +648,7 @@ function AutoPilotSystem.estimateTime(t)
             end
         else
             -- The engines: the braking curve, within their acceleration
-            local want = math.min(math.sqrt(t.brake * math.max(0, s - t.stopRef)), s * 0.5)
+            local want = math.min(math.sqrt(t.brake * math.max(0, s - t.stopRef + carry)), s)
             local a = Math.Clamp(6 * (want - v) + drag * want, -t.accel, t.accel) - drag * v
             v = math.max(0, v + a * stepDt)
         end
@@ -759,10 +829,17 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- within docking range, a deploy at its slot
     local minStandOff = (Config.game.autoPilot or {}).minStandOff or 0.5
     local safeRange = math.max(minStandOff, targetRadius * 1.5)
+    -- A rock's length does not say how far its near face is: a big one is
+    -- come to by its surface, so the laser reaches it
+    if targetEntity and AsteroidVisuals.getEntityState(targetEntity) then
+        safeRange = targetRadius + Math.Clamp(targetRadius * 0.35, minStandOff, 3.0)
+    end
     local requestedArrival = ap._requestedArrival
     if requestedArrival and requestedArrival > 0 and requestedArrival < safeRange then
         safeRange = requestedArrival
     end
+    -- An asteroid field: outside it, short of its rocks
+    safeRange = require("Modules.Exploration.Managers.AsteroidFields"):stopFor(targetEntity, shipPos) or safeRange
 
     local isOrbit = ap._mode == "orbit"
     local orbitRange = isOrbit and (ap._orbitRange or math.max(1.5, targetRadius * 2.8)) or nil
@@ -784,13 +861,18 @@ function AutoPilotSystem:update(dt, shipEntity)
         end
     end
 
-    -- Get target body's velocity — skip inside gravity wells (GravityWellSystem handles matching)
+    -- A target under way (a ship) is matched, or this one trails it at the
+    -- distance where the wanted closing speed equals its own, and never gets
+    -- there. Up to what the engines give. (What a gravity well carries along
+    -- has no velocity of its own: GravityWellSystem moves the ship with it.)
     local targetVelX, targetVelY, targetVelZ = 0, 0, 0
-    if targetEntity and not inTargetZone then
+    if targetEntity then
         local tRbCmp = targetEntity:get(PhysicsComponents.RigidBody)
         if tRbCmp and tRbCmp:getRigidBody() then
             local tVel = tRbCmp:getRigidBody():getVelocity()
-            targetVelX, targetVelY, targetVelZ = tVel.x, tVel.y, tVel.z
+            local tLen = math.sqrt(tVel.x * tVel.x + tVel.y * tVel.y + tVel.z * tVel.z)
+            local k = math.min(1, (cfg.maxSpeedGame or 1.0) / math.max(tLen, 1e-6))
+            targetVelX, targetVelY, targetVelZ = tVel.x * k, tVel.y * k, tVel.z * k
         end
     end
 
@@ -871,11 +953,8 @@ function AutoPilotSystem:update(dt, shipEntity)
         -- Desired speed: deceleration curve
         local maxDecel = cfg.thrustForward / rb:getMass()
         local stopRef = isOrbit and orbitRange or safeRange
-        local brakingDist = math.max(0, left - stopRef)
-        local desiredApproachSpeed = math.min(
-            math.sqrt(2.0 * maxDecel * 0.5 * brakingDist),
-            left * 0.5
-        )
+        local brakingDist = math.max(0, left - stopRef + math.min(CARRY, stopRef * CARRY_SHARE))
+        local desiredApproachSpeed = math.min(math.sqrt(2.0 * maxDecel * 0.5 * brakingDist), left)
         desVelX = dirX * desiredApproachSpeed + targetVelX
         desVelY = dirY * desiredApproachSpeed + targetVelY
         desVelZ = dirZ * desiredApproachSpeed + targetVelZ
@@ -886,7 +965,10 @@ function AutoPilotSystem:update(dt, shipEntity)
     -- goes through small things, and the rocks are not there yet
     local driveState = driveCmp and driveCmp:getState() or "idle"
     if driveState ~= "active" and driveState ~= "decelerating" then
-        desVelX, desVelY, desVelZ = self:clearAhead(ap, rb, targetEntity, desVelX, desVelY, desVelZ, dt)
+        desVelX, desVelY, desVelZ = self:clearAhead(ap, rb, targetEntity, desVelX, desVelY, desVelZ,
+            path and shipPos:distance(targetPos) or left)
+    else
+        ap._avoid = nil
     end
 
     -- Velocity error
@@ -929,33 +1011,18 @@ function AutoPilotSystem:update(dt, shipEntity)
         end
         if fLen > 1e-9 then rb:applyForce(Vec3f(fx, fy, fz)) end
 
-        -- Stuck detection: if sublight approach is commanding thrust but the ship
-        -- makes negligible progress for 4 seconds (e.g. wedged against an asteroid
-        -- or station), disengage autopilot with a clear error message.
+        -- Wedged against something, or bouncing off it: let go, and say so
         local maxSpd = flightCfg.maxSpeedGame or 1.0
-        if not isOrbit and dist > safeRange * 1.5 and fLen > maxForce * 0.2 then
-            local prevDist = ap._stuckPrevDist
-            if prevDist and dist >= prevDist - math.max(0.01, maxSpd * 0.08 * dt) and speed < maxSpd * 0.15 then
-                ap._stuckTime = (ap._stuckTime or 0) + dt
-                if ap._stuckTime >= 4.0 then
-                    ap._stuckTime = 0
-                    ap._stuckPrevDist = nil
-                    self:disengage(shipEntity)
-                    if Meridian and Meridian.notify then
-                        Meridian:notify("Autopilot disengaged: ship obstructed.", { 1.0, 0.42, 0.32 })
-                    end
-                    require("Shared.Audio.Sfx").play("ui_error", 0.65, 0.2)
-                    return
-                end
-            else
-                ap._stuckTime = 0
+        if not isOrbit and self.gettingNowhere(ap, left, speed < maxSpd * 0.15, dt) then
+            self:disengage(shipEntity)
+            if Meridian and Meridian.notify then
+                Meridian:notify("Autopilot disengaged: ship obstructed.", { 1.0, 0.42, 0.32 })
             end
-            ap._stuckPrevDist = dist
-        else
-            ap._stuckTime = 0
-            ap._stuckPrevDist = nil
+            require("Shared.Audio.Sfx").play("ui_error", 0.65, 0.2)
+            return
         end
     end
+    if driving then ap._stuckBest = nil end
 
     -- Steering: point ship toward desired velocity direction. Circling a
     -- target, the nose stays on it (the engines push it round sideways), so
@@ -968,7 +1035,7 @@ function AutoPilotSystem:update(dt, shipEntity)
             require("Modules.Constructs.Systems.ShipFlightSystem"):steerToward(shipEntity,
                 Vec3f(ax / aLen, ay / aLen, az / aLen), dt)
         end
-    elseif desVelLen > 1 then
+    elseif desVelLen > (cfg.maxSpeedGame or 1.0) * 0.05 then
         -- Turned at a rate, like manual flight, damped so it settles on the
         -- course without swinging past it (ShipFlightSystem:steerToward)
         require("Modules.Constructs.Systems.ShipFlightSystem"):steerToward(shipEntity,
@@ -983,7 +1050,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         local enableTravelDrive = autoPilotCfg.enableTravelDrive ~= false
         local zoneMax = GravityWellSystem:getMaxDriveSpeed()
 
-        -- Leave ~3.5 seconds of sublight flight between warp drop-out and the
+        -- Leave ~1.5 seconds of sublight flight between warp drop-out and the
         -- arrival/docking radius so the ship exits warp cleanly ahead of target.
         local stopRef = orbitRange or safeRange
         local drag = math.max(cfg.linearDrag or 2.0, 0.2)
@@ -1022,11 +1089,11 @@ function AutoPilotSystem:update(dt, shipEntity)
         local easeInMult = (cruiseMax > 1.0) and (cruiseMax ^ easeIn) or 1.0
 
         -- 2. Physics-safe ease-out deceleration envelope:
-        --    v_decel(s) = baseSpeed + s * (drag * 0.28)
-        --    Required decel rate (0.28 * drag) is ~3.5x below drag alone (1.0 * drag),
+        --    v_decel(s) = baseSpeed + s * (drag * DRIVE_SLOWING)
+        --    Required decel rate (0.45 * drag) is ~2x below drag alone (1.0 * drag),
         --    guaranteeing smooth, zero-overshoot deceleration from any speed (>50c)
         --    right down to sublight at dropOutDist.
-        local targetWarpSpeed = baseSpeed + remWarpDist * (drag * 0.28)
+        local targetWarpSpeed = baseSpeed + remWarpDist * (drag * DRIVE_SLOWING)
         local decelMult = math.max(1.0, targetWarpSpeed / baseSpeed)
 
         ---@type number
