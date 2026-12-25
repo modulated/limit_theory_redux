@@ -399,6 +399,7 @@ function PlayerFleet:restore(entity, turrets, spare)
     loadout.hullClass = hull and hull.class or nil
     loadout.hullSpeed = hull and hull.speed or nil
     loadout.hullTurn = hull and hull.turn or nil
+    loadout.hullSensor = hull and hull.sensor or nil
     loadout.hullSignature = hull and hull.signature or nil
     loadout:setTrait(PlayerFleet.traitOf(ship))
     local targetable = entity:get(ConstructComponents.Targetable)

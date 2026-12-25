@@ -1398,6 +1398,7 @@ function _ConfigCredits:formatted() end
 ---@field detectRange number
 ---@field evaluateEvery number
 ---@field leads ConfigGameSensorsLeads
+---@field lockRange number
 ---@field markers integer
 ---@field maxNoise integer
 ---@field noiseShare number

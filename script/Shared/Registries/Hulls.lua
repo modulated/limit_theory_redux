@@ -69,9 +69,10 @@ Hulls.TOOL_RATE = {
 ---@field sockets HullSocketSpec[] the mirrored weapon socket pairs the hull carries
 ---@field role? string specialization role label ("Mining Barge", "Bulk Freighter", etc.)
 ---@field cargoCapacity? integer base cargo hold capacity in tonnes (overrides default)
----@field bonuses? table<string, number> built-in role multipliers (scanRange, warpSpool, miningRate, or one tool's rate: `Hulls.TOOL_RATE`)
+---@field bonuses? table<string, number> built-in role multipliers (warpSpool, miningRate, or one tool's rate: `Hulls.TOOL_RATE`)
 ---@field speed? number how fast it flies against a plain hull (default 1)
 ---@field turn? number how fast it turns against others of its size (default 1)
+---@field sensor number how strong its sensors are, against a plain hull
 ---@field signature? number how far off other ships notice it, against a medium hull (default by class)
 ---@field cargoDrag? number how much of its cargo's weight it feels (default 1)
 ---@field lanceFrame? boolean the hull can anchor and power a Lunar Lance (tool kind "moon")
@@ -122,6 +123,7 @@ function Hulls:add(def)
         bonuses = def.bonuses,
         speed = def.speed or 1,
         turn = def.turn or 1,
+        sensor = def.sensor,
         signature = def.signature or Hulls.SIGNATURE[def.class],
         cargoDrag = def.cargoDrag or 1,
         lanceFrame = def.lanceFrame,

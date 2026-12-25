@@ -630,6 +630,7 @@ function Meridian:mapNpcs()
     local here = self:shipPosition()
     if not here then return entries end
     local cfg = Config.game.sensors
+    local LockRange = require("Shared.Helpers.LockRange")
     local Deception = require("Modules.Constructs.Systems.Deception")
     local scan = self:fitStat("scanRange", 1) * Deception.sensorScale(self)
     local reach = self:fitStat("signatureRange", 1)
@@ -654,7 +655,9 @@ function Meridian:mapNpcs()
         local key = SignalTracker.shipKey(npc.entity)
         local reveal = Config.game.debug and Config.game.debug.revealShips
         if reveal or npc.faction == Factions.Player or d <= identifyAt or Deception.revealed(self, record)
-            or (d <= detectAt and SignalTracker:isIdentified(key)) then
+            or (d <= detectAt and SignalTracker:isIdentified(key))
+            -- (what is targeted stays known for as long as its lock holds)
+            or (self:isTarget(npc.entity) and d <= LockRange.of(scan, reach, loud)) then
             if contract then
                 contract.shownOffset = nil
                 contract.sighting = { kind = "identified" }

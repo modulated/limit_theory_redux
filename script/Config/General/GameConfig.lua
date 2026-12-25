@@ -1933,6 +1933,10 @@ Config.game = {
     sensors = {
         range       = Units.km(6e5),  -- ~600k km base identify range (scaled by scanRange & loudness)
         detectRange = Units.km(2.5e7),  -- ~0.17 AU base radar signature threshold (scaled by scanRange * signatureRange)
+        -- A lock holds this far out, x scanRange x signatureRange x (0.25 +
+        -- the target's loudness): 75M km (0.5 AU) on a medium ship from a
+        -- plain hull (Shared/Helpers/LockRange)
+        lockRange   = Units.km(1e8),
         noiseShare  = 0.10,
         maxNoise    = 3.5e5,  -- ~3.5M km max signature offset
         refresh     = 5,

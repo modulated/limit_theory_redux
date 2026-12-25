@@ -527,6 +527,18 @@ do
     ShipFittingSystem:apply(ship)
     check(near(loadout:getStat("thrust", 1), 0.7) and near(loadout:getStat("turn", 1), 0.9), "the hull's own speed and turning are in the fit")
     check(near(loadout:getStat("signature", 1), 1.6), "and its signature")
+    loadout.hullSensor = h.sensor
+    ShipFittingSystem:apply(ship)
+    check(near(loadout:getStat("scanRange", 1), 1.3), "and its sensors")
+    local LockRange = require("Shared.Helpers.LockRange")
+    local Units = require("Shared.Units")
+    check(near(LockRange.of(1, 1, LockRange.MEDIUM), Units.km(7.5e7)), "a plain hull holds a medium ship to 75 million km")
+    local shown = FitPreview.figures({ scanRange = 2, warpSpool = 1 }, {}, 0, hull("Sphinx"))
+    check(near(shown.lockRange, Units.km(1.5e8)), "twice the sensors hold it twice as far")
+    check(near(shown.warpSpool, 1.22), "a hull's own bonus is in the figures shown")
+    local best = Hulls:getAll()[1]
+    for _, other in ipairs(Hulls:getAll()) do if other.sensor > best.sensor then best = other end end
+    check(best.name == "Sphinx", "the recon hull has the best sensors")
     local _, npcs = gameWith(ship)
     npcs:setPlayerVisibility(false, 1, false, 1.6)
     local seen = false

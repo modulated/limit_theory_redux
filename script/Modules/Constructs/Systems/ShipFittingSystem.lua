@@ -80,7 +80,7 @@ function ShipFittingSystem:computeStats(ship, parts)
         [Stat.Thrust] = loadout.hullSpeed or 1,
         [Stat.Turn] = loadout.hullTurn or 1,
         [Stat.Signature] = loadout.hullSignature or 1,
-        [Stat.ScanRange] = 1,
+        [Stat.ScanRange] = loadout.hullSensor or 1,
         [Stat.MiningRate] = 1,
         -- The books a trader can read from here: the configured reach, which
         -- a datalink module adds to

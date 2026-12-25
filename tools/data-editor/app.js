@@ -1421,7 +1421,7 @@ function syncActiveHull() {
   const armor = numOpt('h_arm');
   if (armor !== null && armor > 0) stats.armor = armor;
   const bonuses = { ...h.bonuses }; // what has no box here: the rates of single tools
-  for (const [elId, key] of [['h_bmine', 'miningRate'], ['h_bscan', 'scanRange'], ['h_bwarp', 'warpSpool']]) {
+  for (const [elId, key] of [['h_bmine', 'miningRate'], ['h_bwarp', 'warpSpool']]) {
     const v = numOpt(elId);
     if (v !== null && v !== 1) bonuses[key] = v; else delete bonuses[key];
   }
@@ -1447,6 +1447,7 @@ function syncActiveHull() {
     auxiliarySlots: numOpt('h_aslots'),
     keystoneSlots: numOpt('h_kslots'),
     cargoCapacity: numOpt('h_cargo'),
+    sensor: numOpt('h_sensor') ?? 1,
     scale: Number(document.getElementById('h_scale').value || 0.015),
     lanceFrame: document.getElementById('h_lance').checked || undefined,
     planetFrame: document.getElementById('h_planet').checked || undefined,
@@ -1518,7 +1519,7 @@ function renderHullForm(h) {
       </div>
       <div class="row3">
         ${fieldInput({ id: 'h_bmine', label: 'Mining Bonus (1.0=base)', className: 'mono', type: 'number', attrs: 'step="0.05" placeholder="1.0"', value: h.bonuses?.miningRate ?? '' })}
-        ${fieldInput({ id: 'h_bscan', label: 'Scan Bonus', className: 'mono', type: 'number', attrs: 'step="0.05" placeholder="1.0"', value: h.bonuses?.scanRange ?? '' })}
+        ${fieldInput({ id: 'h_sensor', label: 'Sensors (1.0=plain)', className: 'mono', type: 'number', attrs: 'step="0.05" placeholder="1.0"', value: h.sensor ?? 1 })}
         ${fieldInput({ id: 'h_bwarp', label: 'Warp Spool Bonus', className: 'mono', type: 'number', attrs: 'step="0.05" placeholder="1.0"', value: h.bonuses?.warpSpool ?? '' })}
       </div>
       <div style="display:flex;gap:16px;font-size:11px;color:var(--sub)">
@@ -1541,7 +1542,7 @@ function renderHullForm(h) {
       </div>
     </div>
   `;
-  ['h_name','h_cls','h_role','h_item','h_desc','h_hp','h_shd','h_reg','h_arm','h_cap','h_capr','h_mslots','h_aslots','h_kslots','h_cargo','h_scale','h_bmine','h_bscan','h_bwarp'].forEach(id => {
+  ['h_name','h_cls','h_role','h_item','h_desc','h_hp','h_shd','h_reg','h_arm','h_cap','h_capr','h_mslots','h_aslots','h_kslots','h_cargo','h_scale','h_bmine','h_sensor','h_bwarp'].forEach(id => {
     document.getElementById(id).addEventListener('input', syncActiveHull);
   });
   ['h_lance','h_planet'].forEach(id => document.getElementById(id).addEventListener('change', syncActiveHull));

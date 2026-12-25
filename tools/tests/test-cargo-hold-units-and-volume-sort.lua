@@ -73,6 +73,7 @@ HeadlessEnv.setGlobal("Resource", {
 })
 HeadlessEnv.setGlobal("Config", {
     game = {
+        sensors = { lockRange = 10000000 },
         dispoMin = -1.0,
         dispoMax = 1.0,
         dispoHostileThreshold = -0.35,
@@ -212,6 +213,7 @@ local mockHull = {
 }
 
 local mockLoadout = {
+    listAll = function() return {} end,
     weapons = {},
     modules = {},
     stats = {
@@ -438,7 +440,12 @@ HeadlessEnv.setPreload("Modules.NPC.Factions", function()
         name = function(f) return f end,
     }
 end)
-HeadlessEnv.setPreload("Modules.Progression.ProfessionTracks", function() return {} end)
+HeadlessEnv.setPreload("Modules.Progression.ProfessionTracks", function()
+    return { multiplier = function() return 1 end }
+end)
+HeadlessEnv.setPreload("Modules.Constructs.Systems.ShipFittingSystem", function()
+    return { computeStats = function() return {} end }
+end)
 HeadlessEnv.setPreload("UI.HmGui.Components.Hud.ItemTooltip", function()
     return {
         hover = noop,
