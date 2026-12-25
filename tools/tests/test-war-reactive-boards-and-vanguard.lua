@@ -196,6 +196,7 @@ do
         "Raided escort briefing reflects war-front status")
 
     -- Compare board kind distribution in peaceful vs raided system
+    ---@return integer, integer
     local function countWarKinds()
         local warKinds = 0
         local total = 0

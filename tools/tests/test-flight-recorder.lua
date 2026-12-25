@@ -54,6 +54,7 @@ hitMe(107, 0.0, 0.45)
 hitMe(108, 0.0, 0.45) -- no new line: still above 25%
 hitMe(110, 0.0, 0.0, true)
 local s = assert(FR:summary(110), "a fight is reported")
+---@type string[]
 local texts = {}
 for _, l in ipairs(s.lines) do texts[#texts + 1] = l.text end
 local joined = table.concat(texts, " | ")

@@ -410,7 +410,10 @@ HeadlessEnv.setPreload("Modules.Constructs.Systems.CombatLog", function()
 end)
 HeadlessEnv.setPreload("Modules.Rendering.Components", function()
     local Component = require("Core.ECS.Component")
+    ---@class (exact) BenchStubRenderComponent : Component
+    ---@field _fn RenderComponentFn|nil
     local Render = Subclass("Render", Component,
+        ---@param self BenchStubRenderComponent
         ---@param fn? RenderComponentFn
         function(self, fn)
             self:setComponentName("Render")

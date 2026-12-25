@@ -59,8 +59,10 @@ MarketEventsTestSnapshotMT.__index = MarketEventsTestSnapshotMT
 ---@return MarketEventsSnapshot
 local function toMarketEventsSnapshot(raw)
     assert(type(raw) == "table", "Expected decoded MarketEvents snapshot table")
+    ---@type table<SaveKey, SaveDataValue>
+    local rawTable = raw
     local out = setmetatable({}, MarketEventsTestSnapshotMT)
-    for k, v in pairs(raw) do
+    for k, v in pairs(rawTable) do
         rawset(out, k, v)
     end
     return out

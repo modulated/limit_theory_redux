@@ -52,11 +52,16 @@ end
 ---@return string[]
 local function bakeParams()
     local f = assert(io.open(repoRoot .. "/res/shader/fragment/gen/planetbake.glsl", "r"))
-    local src = f:read("*a")
+    ---@type string
+    local src = assert(f:read("*a"))
     f:close()
+    ---@type string
     local block = assert(src:match("uniform Params%s*{(.-)};"), "Params block")
+    ---@type string[]
     local names = {}
-    for name in block:gmatch("[%w]+%s+([%w_]+)%s*;") do
+    ---@type fun(): string?
+    local nameIter = block:gmatch("[%w]+%s+([%w_]+)%s*;")
+    for name in nameIter do
         if not name:match("^gen") and name ~= "seedOffset" and name ~= "pass" then
             names[#names + 1] = name
         end
@@ -83,6 +88,7 @@ local function sameVal(va, vb)
     return false
 end
 
+---@type table<string, boolean>
 local validTypes = {}
 for _, t in pairs(Enums.Gen.PlanetTypes) do validTypes[t] = true end
 
@@ -116,7 +122,9 @@ for _, planetType in ipairs(types) do
         for _, name in ipairs(params) do
             check(finite(rawget(bake, name)), ("%s seed %d sets bake.%s"):format(planetType, seed, name))
         end
-        for name in pairs(bake) do
+        ---@type table<string, number|Vec3f>
+        local bakeFields = bake
+        for name in pairs(bakeFields) do
             local known = false
             for _, p in ipairs(params) do known = known or p == name end
             check(known, ("%s bake.%s is a Params field of gen/planetbake"):format(planetType, name))
@@ -142,12 +150,16 @@ end
 -- Moons: every mineral a moon can hold (ores.toml) has colours of its own
 do
     local f = assert(io.open(repoRoot .. "/res/data/ores.toml", "r"))
-    local src = f:read("*a")
+    ---@type string
+    local src = assert(f:read("*a"))
     f:close()
     local minerals = 0
     for _, kind in ipairs({ "moon_icy", "moon_rocky" }) do
+        ---@type string
         local block = assert(src:match("%[composition%." .. kind .. "%]%s*ores = %[(.-)\n%]"), kind)
-        for mineral in block:gmatch('item = "([^"]+)"') do
+        ---@type fun(): string?
+        local mineralIter = block:gmatch('item = "([^"]+)"')
+        for mineral in mineralIter do
             minerals = minerals + 1
             check(PlanetRecipes.hasMoon(mineral), mineral .. " colours the moons that hold it")
             for seed = 1, 20 do
@@ -170,6 +182,7 @@ do
     local f = assert(io.open(repoRoot .. "/script/Shared/Rendering/PlanetMaterials.lua", "r"))
     local src = f:read("*a")
     f:close()
+    ---@type string[]
     local ringTypes = { Enums.Gen.AsteroidRingTypes.Rocky, Enums.Gen.AsteroidRingTypes.Icy }
     local planets = PlanetRecipes.types()
     planets[#planets + 1] = "NotAType"
@@ -179,7 +192,9 @@ do
             for seed = 1, 20 do
                 local ring = RingRecipes.make(ringType, planetType, RNG.Create(seed))
                 local again = RingRecipes.make(ringType, planetType, RNG.Create(seed))
-                for name, value in pairs(ring) do
+                ---@type table<string, number|Vec3f>
+                local ringFields = ring
+                for name, value in pairs(ringFields) do
                     check(finite(value), ("%s seed %d sets %s"):format(label, seed, name))
                     check(src:find("look." .. name, 1, true) ~= nil, "PlanetMaterials.ring passes look." .. name)
                     local other = rawget(again, name)

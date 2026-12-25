@@ -702,6 +702,7 @@ local function walkBase(tbl, prefix)
                     thinBuckets[#thinBuckets + 1] = string.format("%s (%d)", path, #v)
                 end
                 for i = 1, #v do
+                    ---@type string|CommsNode|nil
                     local tpl = v[i]
                     if type(tpl) == "string" then
                         if tpl:find("{ethos}", 1, true) then
@@ -837,6 +838,7 @@ local function collectBaseBuckets(tbl, section, key)
                 ---@type string[]
                 local list = {}
                 for i = 1, #v do
+                    ---@type string|CommsNode|nil
                     local item = v[i]
                     if type(item) == "string" then
                         list[#list + 1] = item
@@ -912,6 +914,7 @@ for _, arch in ipairs(allArchs) do
         local vList = type(vNode) == "table" and vNode[cat] or nil
         if type(vList) == "table" then
             for i = 1, #vList do
+                ---@type string|CommsNode|nil
                 local vTpl = vList[i]
                 if type(vTpl) == "string" and not seenVoiceByCat[cat][vTpl] then
                     unreachableVoiceTemplates = unreachableVoiceTemplates + 1
@@ -1194,9 +1197,10 @@ for i = 1, 20 do
     local roundRaids = 0
     for j = before + 1, #polDispatches do
         local d = polDispatches[j]
-        if d.systemId ~= nil and d.urgent == nil then
+        local sysId = d.systemId
+        if sysId ~= nil and d.urgent == nil then
             -- Exclude territory capture headlines (which set h.since == Polities.rounds)
-            local h = Polities.hold[d.systemId]
+            local h = Polities.hold[sysId]
             if h and h.lastRaidRound == Polities.rounds and h.since ~= Polities.rounds then
                 roundRaids = roundRaids + 1
                 totalRaidNews = totalRaidNews + 1

@@ -60,7 +60,9 @@ package.loaded["Shared.Audio.Sfx"] = setmetatable({}, { __index = function() ret
 ---@field player? boolean
 ---@field core? boolean
 
----@alias PolityConfigNode table<string, PolityConfigNode|number|string>
+---@alias PolityConfigScalar boolean|number|string
+---@class (exact) PolityConfigNode
+---@field [string] PolityConfigScalar|PolityConfigNode|nil
 
 ---@type PolitySimArgs
 local args = { hours = 12, galaxies = 10, contracts = 5, trade = 100000, set = {} }
@@ -94,7 +96,7 @@ do
 end
 for _, kv in ipairs(args.set) do
     local path, value = kv:match("^([^=]+)=(.+)$")
-    ---@type PolityConfigNode
+    ---@type ConfigGame|PolityConfigNode
     local t = Config.game
     ---@type string[]
     local parts = {}
@@ -104,13 +106,14 @@ for _, kv in ipairs(args.set) do
         parts[#parts + 1] = part
     end
     for k = 1, #parts - 1 do
-        local nextTable = t[parts[k]]
+        ---@type PolityConfigScalar|PolityConfigNode|nil
+        local nextTable = rawget(t, parts[k])
         if type(nextTable) == "table" then
             t = nextTable
         end
     end
     local last = parts[#parts]
-    t[last] = tonumber(value) or value
+    rawset(t, last, tonumber(value) or value)
 end
 
 local Polities = require("Modules.NPC.Polities")

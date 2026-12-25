@@ -478,7 +478,9 @@ local function applyOverride(assignment)
     end
     ---@type string[]
     local keys = {}
-    for key in path:gmatch("[^%.]+") do
+    ---@type fun(): string?
+    local keyIter = path:gmatch("[^%.]+")
+    for key in keyIter do
         keys[#keys + 1] = key
     end
     ---@type ConfigGame|SimConfigNode

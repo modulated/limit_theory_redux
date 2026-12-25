@@ -160,7 +160,9 @@ do
         SalvageSites:reset()
         check(next(SalvageSites.persisted) == nil, "SalvageSites:reset clears persisted state")
         SalvageSites:restore(saved)
-        local restoredSite = SalvageSites.persisted[site.key]
+        local siteKey = assert(site.key)
+        ---@type SalvageSitePersisted|nil
+        local restoredSite = SalvageSites.persisted[siteKey]
         check(restoredSite ~= nil and restoredSite.discovered == true,
             "SalvageSites:restore recovers discovered site persistence")
     end

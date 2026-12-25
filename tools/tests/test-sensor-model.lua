@@ -25,12 +25,14 @@ HeadlessEnv.setup({ repoRoot = repoRoot })
 HeadlessEnv.setGlobal("SensorField", require("lib.sensor_field"))
 -- The test is a game state; all it needs of one is a class and a way out
 HeadlessEnv.setPreload("States.Application", function()
+    ---@class (exact) SensorModelTestApplication
     local Application = Class("Application")
     function Application:quit() end
     return Application
 end)
 
 local SensorModelTest = require("States.App.Tests.SensorModelTest")
+---@type SensorModelTest
 local test = SensorModelTest()
 local ok, err = pcall(test.onInit, test)
 if not ok then

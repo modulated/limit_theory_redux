@@ -272,11 +272,14 @@ do
     local targetSysId = assert(foundSysId, "Found a non-player-owned system for Relief test")
     check(targetSysId ~= nil, "Found a non-player-owned system for Relief test")
 
+    ---@type string[]
     local notifications = {}
     local game = setmetatable({
         galaxy = galaxy,
         currentSystemId = 1,
         simTime = 100,
+        ---@param _self EconMockGame
+        ---@param msg string
         notify = function(_self, msg)
             notifications[#notifications + 1] = msg
         end,
@@ -372,7 +375,8 @@ do
     check((ProfessionTracks.xp.explorer or 0) >= prog.xp, "DataResearch.decode grants Explorer profession XP")
 
     -- Walled Relics are forbidden: a lab reports the study, a hideout does not
-    local relics
+    ---@type DataResearchProgram|nil
+    local relics = nil
     for _, p in ipairs(DataResearch.PROGRAMS) do
         if p.item == "Walled Relics" then relics = p end
     end
@@ -582,6 +586,7 @@ do
         return { { item = siderite } }
     end)
     rawset(MarketSystem, "quote", function(_self, station, _itemId)
+        ---@type number
         local price = rawget(station, "price")
         assert(type(price) == "number")
         return { bid = price - 2, ask = price + 2, last = price }

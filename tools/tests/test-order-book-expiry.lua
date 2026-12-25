@@ -49,7 +49,10 @@ require("Shared.Definitions.ItemDefs")
 local Items = require("Shared.Registries.Items")
 require("Shared.Definitions.ProductionDefs")
 
+---@class (exact) OrderBookSeedStub : Component
+---@field seed integer
 local SeedStub = Class("SeedComponent",
+    ---@param self OrderBookSeedStub
     ---@param seed integer
     function(self, seed) self.seed = seed end)
 function SeedStub:getSeed() return self.seed end
@@ -101,7 +104,7 @@ MockStationEntityMT.__index = MockStationEntityMT
 
 ---@return MockStationEntity
 local function makeStation()
-    ---@type table<Component, Component>
+    ---@type table<ClassDef|Component, Component>
     local components = {}
     local station = setmetatable({ marketRefreshedAt = 0 }, MockStationEntityMT)
     function station:isValid() return true end
