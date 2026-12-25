@@ -148,7 +148,9 @@ function SaveWorkerTest:onInit()
     SaveGame.capture = function(_game)
         return makeMinimalState(currentIter, "save\0iter" .. tostring(currentIter))
     end
+    ---@param _game Meridian
     ---@param slot string
+    ---@return SaveMeta
     SaveGame.summary = function(_game, slot)
         return {
             slot = slot,

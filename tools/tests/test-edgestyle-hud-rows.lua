@@ -80,6 +80,7 @@ HeadlessEnv.setPreload("Render.Cache", function()
     return {
         ---@param name string
         ---@param size number
+        ---@return EdgeStyleMockFont
         Font = function(name, size)
             local key = name .. ":" .. tostring(size)
             if not fontCache[key] then

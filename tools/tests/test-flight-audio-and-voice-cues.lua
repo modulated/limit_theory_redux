@@ -340,6 +340,7 @@ local function makePos(x, y, z)
 end
 
 ---@param pos MockPos
+---@return FlightAudioMockEntity
 local function makeMockShip(pos)
     local shield, maxShield = 40, 100
     local hull, maxHull = 50, 100
@@ -359,6 +360,7 @@ local function makeMockShip(pos)
     local transform = { getPos = function() return pos end }
     local loadout = {
         ---@param key string
+        ---@return { displayName: string, ability: { key: string, cooldown: number, duration: number, magnitude: number } }
         findAbility = function(_, key)
             return {
                 displayName = key,
@@ -590,6 +592,7 @@ resetSinks()
 local boostShip = {
     isValid = function() return true end,
     ---@param k string
+    ---@return { getState: fun(): string, getChargeProgress: fun(): number }|nil
     get = function(_, k)
         if k == "TravelDrive" then
             return { getState = function() return "idle" end, getChargeProgress = function() return 0 end }

@@ -25,19 +25,23 @@ local Common = {
 }
 
 ---@param game Meridian
+---@return number
 function Common.now(game) return game.simTime or 0 end
 
 ---@param a NpcPoint
 ---@param b NpcPoint
+---@return number
 function Common.distance(a, b)
     local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
 ---@param range number[]
+---@return number
 function Common.between(range) return range[1] + (range[2] - range[1]) * math.random() end
 
 ---@param game Meridian
+---@return integer
 function Common.levelOf(game)
     local _, hostility = game:currentHostility()
     return math.floor(hostility or 0)
@@ -46,6 +50,7 @@ end
 --- A place `far` from `at`, off to one side.
 ---@param at NpcPoint
 ---@param far number
+---@return NpcPoint
 function Common.away(at, far)
     local a, lift = math.random() * 2 * math.pi, (math.random() - 0.5) * 0.4
     return { x = at.x + math.cos(a) * far, y = at.y + lift * far, z = at.z + math.sin(a) * far }
@@ -54,6 +59,7 @@ end
 --- The same, clear of any planet's pull.
 ---@param from NpcPoint
 ---@param range number[]
+---@return NpcPoint|nil
 function Common.openSpace(from, range)
     for _ = 1, 10 do
         local at = Common.away(from, Common.between(range))
@@ -64,6 +70,7 @@ end
 
 --- Whether anything can see the player's ship at all.
 ---@param game Meridian
+---@return boolean
 function Common.playerSeen(game)
     return game.playerShip ~= nil and not game.playerDead and not game.docked
         and not game.npcs.playerHidden and game.npcs.playerDetection > 0
@@ -71,6 +78,7 @@ end
 
 --- The share of its hull a ship has left.
 ---@param entity Entity
+---@return number
 function Common.hullLeft(entity)
     local health = entity:get(CoreComponents.Health)
     return health and health:getMaxHealth() > 0 and health:getCurrentHealth() / health:getMaxHealth() or 1
@@ -78,6 +86,7 @@ end
 
 --- Drop the dead from a list: how many of them were shot down.
 ---@param records NpcRecord[]
+---@return integer
 function Common.prune(records)
     local fell = 0
     for i = #records, 1, -1 do

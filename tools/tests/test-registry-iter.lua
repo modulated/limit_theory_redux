@@ -75,7 +75,11 @@ local function tagOf(comp)
     return math.floor(t)
 end
 
+---@class (exact) TestTagComponentClass : Component
+---@overload fun(tag: integer|string): TestTagComponent
+
 ---@param name string
+---@return TestTagComponentClass
 local function makeCompClass(name)
     return Subclass(name, Component,
         ---@param self TestTagComponent

@@ -49,6 +49,7 @@ end
 
 --- Whether a system has one, or had.
 ---@param system GalaxySystem
+---@return boolean
 function IronWatch.holds(system)
     return system.id ~= 1 and (system.hostility or 0) >= cfg().from and rngOf(system):getUniform() < cfg().chance
 end
@@ -57,6 +58,7 @@ end
 --- any planet.
 ---@param game Meridian
 ---@param system GalaxySystem
+---@return NpcPoint|nil
 function IronWatch.place(game, system)
     local docks = game.npcs.places and game.npcs.places.docks or {}
     local from = docks[1] and game.npcs:positionOf(docks[1].entity)
@@ -93,6 +95,7 @@ end
 --- It is here: a ring of guns, and the ships that guard it.
 ---@param game Meridian
 ---@param at NpcPoint
+---@return IronPost|nil
 function IronWatch.raise(game, at)
     local c = cfg()
     ---@type IronPost

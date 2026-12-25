@@ -101,6 +101,7 @@ end
 --- How many of a kind are aboard and whole.
 ---@param game Meridian
 ---@param kind DroneKind
+---@return integer
 local function aboard(game, kind)
     local lost = lostOf(kind)
     for i = #lost, 1, -1 do

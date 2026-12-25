@@ -73,6 +73,7 @@ end
 --- It is here, beyond the rift.
 ---@param game Meridian
 ---@param rift ResourceZone
+---@return AttendantFigure|nil
 function Attendant.come(game, rift)
     local here, c, t = game:shipPosition(), cfg(), Common.now(game)
     if not here then return nil end

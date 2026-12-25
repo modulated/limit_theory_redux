@@ -16,6 +16,7 @@ local function directory()
 end
 
 ---@param name string
+---@return string
 function ProbePaths.file(name)
     assert(name and name ~= "", "Rendering validation artifact name is required")
     return format("%s/%s", directory(), name)

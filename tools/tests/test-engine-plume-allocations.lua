@@ -297,6 +297,7 @@ local function makeShip(opts)
         isValid = function() return handle.valid end,
         ---@param _ Entity
         ---@param key Component|table<string, boolean>
+        ---@return { isVisible: fun(): boolean }|{ getRigidBody: fun(): { getPos: fun(): { x: number, y: number, z: number }, getRot: fun(): TestPlumeQuat, getBoundingRadius: fun(): number }, getScale: fun(): number }|{ thrustInput: number|nil, boostInput: number|boolean|nil }|{ isActive: fun(): boolean }|{ getGeneratedEngines: fun(): HullEnginePoint[]|nil, getGeneratedLamps: fun(): HullLampPoint[]|nil }|{ getSizeClass: fun(): string }|nil
         get = function(_, key) return rawget(comps, key) end,
     }, TestPlumeMockEntityMT)
     handle = {

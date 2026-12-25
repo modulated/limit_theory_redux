@@ -725,6 +725,7 @@ function SensorModel.ranges(state, o, dials)
     -- the object (which may itself read through from another table).
     local probe = SensorModel.viewOf(o, { x = 0, y = 0, z = 0 })
     ---@param d number
+    ---@return SensorObject, SensorPassive
     local function at(d)
         probe.pos.z = d
         return probe, SensorModel.passive(state, probe, dials, true)

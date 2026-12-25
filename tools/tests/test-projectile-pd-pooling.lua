@@ -170,6 +170,7 @@ end)
 HeadlessEnv.setPreload("Modules.Constructs.Entities.ImpactEffectEntity", function()
     ---@param serial GameSeed
     ---@param cfg ImpactEffectConfig|nil
+    ---@return { serial: GameSeed, cfg: ImpactEffectConfig|nil, isValid: fun(): boolean }
     return function(serial, cfg)
         return { serial = serial, cfg = cfg, isValid = function() return true end }
     end

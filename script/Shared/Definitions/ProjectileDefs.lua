@@ -20,6 +20,7 @@ end
 --   hullImpact: visual on an unshielded hull surface
 --   shieldImpact: visual on an active shield bubble (cooler, wider, shorter)
 ---@param color Color
+---@return WeaponImpactFlash
 local function energyHullImpact(color)
     return {
         color = color,
@@ -30,6 +31,7 @@ local function energyHullImpact(color)
 end
 
 ---@param color Color
+---@return WeaponImpactFlash
 local function kineticHullImpact(color)
     return {
         color = color,

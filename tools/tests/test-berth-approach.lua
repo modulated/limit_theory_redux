@@ -218,6 +218,7 @@ do
     local ship = {
         isValid = function() return true end,
         ---@param kind ComponentType
+        ---@return { getRigidBody: fun(): { getPos: fun(): Position, setPos: fun(_: userdata, p: Position), getRot: fun(): Quat, setRot: fun(_: userdata, q: Quat), getSpeed: fun(): number, setKinematic: fun(_: userdata, k: boolean), setCollidable: fun(_: userdata, c: boolean), getBoundingRadius: fun(): number, setVelocity: fun(), setVelocityA: fun() }, getBoundingBoxLocal: fun(): { lowerx: number, lowery: number, lowerz: number, upperx: number, uppery: number, upperz: number } }|nil
         get = function(_, kind) return kind == PhysicsComponents.RigidBody and component or nil end,
     }
     local held, docks, saves, refusal = false, 0, 0, nil ---@type boolean, integer, integer, string|nil

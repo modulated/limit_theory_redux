@@ -39,6 +39,7 @@ HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
 ---@param g? number
 ---@param b? number
 ---@param a? number
+---@return { r: number, g: number, b: number, a: number, toVec3: fun(self: { r: number, g: number, b: number, a: number }): { x: number, y: number, z: number } }
 local function makeColor(r, g, b, a)
     local c = { r = r or 1, g = g or 1, b = b or 1, a = a or 1 }
     function c:toVec3()
@@ -129,6 +130,7 @@ HeadlessEnv.setPreload("Core.ECS.Registry", function()
     return {
         DESTROY_MODE = { DESTROY_CHILDREN = 1 },
         ---@param compType TestMockCompKey
+        ---@return fun(): TestMockEntity|nil, TestMockPointLight|PointLightComponent|nil
         view = function(_, compType)
             local list = registryEntries[compType] or {}
             local i = 0
@@ -149,6 +151,7 @@ HeadlessEnv.setPreload("Core.ECS.Entity", function()
     return {
         ---@param name string
         ---@param ... TestMockPointLight
+        ---@return TestMockEntity
         Create = function(name, ...)
             nextEntityId = nextEntityId + 1
             ---@type table<TestMockCompKey, TestMockPointLight|PointLightComponent|TransformComponent>
@@ -181,6 +184,7 @@ HeadlessEnv.setPreload("Modules.Core.Components", function()
     return {
         Health = COMP.Health,
         ---@param seed GameSeed|integer
+        ---@return { _compType: string, seed: GameSeed|integer }
         Seed = function(seed) return { _compType = COMP.Seed, seed = seed } end,
     }
 end)

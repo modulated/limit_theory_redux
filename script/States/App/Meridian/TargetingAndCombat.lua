@@ -50,6 +50,7 @@ end
 ---@param entity Entity
 ---@param name string|nil
 ---@param faction string|nil the ship's faction
+---@return nil?
 function Meridian:attackTarget(entity, name, faction)
     if not entity or not entity:isValid() then return end
     -- A station is asked about first, however the attack was ordered

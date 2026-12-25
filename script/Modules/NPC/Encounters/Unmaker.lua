@@ -38,6 +38,7 @@ end
 --- It is here.
 ---@param game Meridian
 ---@param at NpcPoint
+---@return UnmakerPlace|nil
 function Unmaker.come(game, at)
     local record = game.npcs:spawn("unmaker", at, math.random(1, 2 ^ 30))
     if not record then return nil end

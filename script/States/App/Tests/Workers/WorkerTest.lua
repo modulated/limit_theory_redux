@@ -4,6 +4,7 @@ local WorkerTest = require('States.Application')
 
 ---@param workerId integer
 ---@param what string
+---@return integer|TaskResult, PayloadValue|{ numbers?: number[], bools?: boolean[], strings?: string[], big?: number[], nested?: { inner?: integer[] } }|nil, string?
 local function waitResult(workerId, what)
     local taskId, payload, err = TaskQueue:waitTaskResult(workerId, 10000)
     assert(taskId ~= nil, "Timeout waiting for " .. what)

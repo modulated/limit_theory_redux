@@ -56,6 +56,7 @@ end
 ---@param key string
 ---@param every number[]
 ---@param dt number
+---@return boolean
 function Encounters.due(key, every, dt)
     local left = (Encounters.timers[key] or every[1] + (every[2] - every[1]) * math.random()) - dt
     Encounters.timers[key] = left > 0 and left or nil

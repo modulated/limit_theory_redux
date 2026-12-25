@@ -271,6 +271,7 @@ check("bearing directly behind = 180 deg", math.abs(RadialFlightHud.computeBeari
 local mockShip = {
     isValid = function() return true end,
     ---@param comp string
+    ---@return { getMaxShield: fun(): number, getCurrentShield: fun(): number }|{ getMaxHealth: fun(): number, getCurrentHealth: fun(): number }|{ getState: fun(): string, getChargeProgress: fun(): number }|nil
     get = function(_, comp)
         if comp == "Defense" then
             return { getMaxShield = function() return 100 end, getCurrentShield = function() return 80 end }
@@ -369,6 +370,7 @@ attachHooks(hookTarget, {
 local hookShip = {
     isValid = function() return true end,
     ---@param k string
+    ---@return { distance: number, getTargetEntity: fun(): Entity|nil, getTargetPos: fun(): Position|nil }|nil
     get = function(_, k)
         if k == "AutoPilot" then
             return {

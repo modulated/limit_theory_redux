@@ -380,6 +380,7 @@ local function patternDetail(width, height, hangar)
     StationFrame.endPanel()
 end
 
+---@param _station Entity|{}|nil
 ---@param W number
 ---@param H number
 return function(_station, W, H)

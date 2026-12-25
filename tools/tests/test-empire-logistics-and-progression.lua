@@ -264,6 +264,7 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
             if not o or o.units <= 0 then return {} end
             return { { ask = o.ask, units = o.units, dock = mockDock } }
         end,
+        ---@param _dock EmpireMockDock
         ---@param itemId integer
         ---@param units integer
         ---@param maxPrice number

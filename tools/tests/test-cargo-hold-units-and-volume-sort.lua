@@ -234,6 +234,7 @@ local mockLoadout = {
 local mockPlayerShip = {
     isValid = function() return true end,
     ---@param comp string
+    ---@return { getCurrentHealth: fun(): number, getMaxHealth: fun(): number }|{ getCurrentShield: fun(): number, getMaxShield: fun(): number }|{ weapons: table<string, WeaponDefinition>, modules: table<string, FittingDefinition>, stats: { maxShield: number, armor: number, maxHealth: number, weaponRange: number, weaponTracking: number, thrust: number, turn: number, cargoMass: number }, getModuleSlots: fun(): integer, getAuxiliarySlots: fun(): integer, getKeystoneSlots: fun(): integer, getWeapon: fun(): WeaponDefinition|nil, getModule: fun(): FittingDefinition|nil }|nil
     get = function(_, comp)
         if comp == "Health" then
             return { getCurrentHealth = function() return 900 end, getMaxHealth = function() return 1000 end }

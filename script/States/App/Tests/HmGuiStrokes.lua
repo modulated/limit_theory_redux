@@ -66,6 +66,7 @@ end
 local function strokeTape()
     local radius = 0.5 * TAPE
     ---@param degrees number
+    ---@return number
     local px = function(degrees) return radius * math.rad(degrees) end
 
     ---@alias TapeDash { [1]: number, [2]: number, [3]: number|nil }
