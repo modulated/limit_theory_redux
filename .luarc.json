@@ -49,7 +49,7 @@
         "redundant-value": "Any",
         "await-in-sync": "Any",
         "not-yieldable": "Any",
-        "incomplete-signature-doc": "None",
+        "incomplete-signature-doc": "Any",
         "missing-local-export-doc": "Any",
         "no-unknown": "None",
         "redundant-return": "Any",

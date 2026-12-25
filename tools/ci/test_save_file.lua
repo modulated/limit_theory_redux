@@ -92,39 +92,56 @@ end
 local decompressCalls = 0
 local lastMaxBytes = nil
 
+---@class (exact) MockBytes
+---@field _data string
+---@field _pos integer
+---@field __index? MockBytes
+local MockBytes = {}
+MockBytes.__index = MockBytes
+
 ---@param str string
+---@return MockBytes
 local function makeMockBytes(str)
-    local obj = { _data = str, _pos = 0 }
-    function obj:getSize()
-        return #self._data
-    end
-    function obj:rewind()
-        self._pos = 0
-    end
-    ---@param buf ffi.cdata*
-    ---@param size integer
-    function obj:read(buf, size)
-        ffi.copy(buf, self._data:sub(self._pos + 1, self._pos + size), size)
-        self._pos = self._pos + size
-    end
-    function obj:compress()
-        return makeMockBytes(mockCompress(self._data))
-    end
-    function obj:decompress()
-        decompressCalls = decompressCalls + 1
-        lastMaxBytes = nil
-        local inflated = mockDecompressBounded(self._data, SaveFile.MAX_RAW_LENGTH)
-        return makeMockBytes(inflated or "")
-    end
-    ---@param maxBytes integer
-    function obj:decompressBounded(maxBytes)
-        decompressCalls = decompressCalls + 1
-        lastMaxBytes = maxBytes
-        local inflated = mockDecompressBounded(self._data, maxBytes)
-        if inflated == nil then return nil end
-        return makeMockBytes(inflated)
-    end
-    return obj
+    return setmetatable({ _data = str, _pos = 0 }, MockBytes)
+end
+
+---@return integer
+function MockBytes:getSize()
+    return #self._data
+end
+
+function MockBytes:rewind()
+    self._pos = 0
+end
+
+---@param buf ffi.cdata*
+---@param size integer
+function MockBytes:read(buf, size)
+    ffi.copy(buf, self._data:sub(self._pos + 1, self._pos + size), size)
+    self._pos = self._pos + size
+end
+
+---@return MockBytes
+function MockBytes:compress()
+    return makeMockBytes(mockCompress(self._data))
+end
+
+---@return MockBytes
+function MockBytes:decompress()
+    decompressCalls = decompressCalls + 1
+    lastMaxBytes = nil
+    local inflated = mockDecompressBounded(self._data, SaveFile.MAX_RAW_LENGTH)
+    return makeMockBytes(inflated or "")
+end
+
+---@param maxBytes integer
+---@return MockBytes?
+function MockBytes:decompressBounded(maxBytes)
+    decompressCalls = decompressCalls + 1
+    lastMaxBytes = maxBytes
+    local inflated = mockDecompressBounded(self._data, maxBytes)
+    if inflated == nil then return nil end
+    return makeMockBytes(inflated)
 end
 
 rawset(_G, "Bytes", {

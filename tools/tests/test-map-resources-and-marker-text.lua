@@ -42,6 +42,7 @@ HeadlessEnv.setPreload("UI.PoiIcons", function()
     return {
         COLORS = { asteroid = { 1, 1, 1 } },
         ---@param entity Entity
+        ---@return string|nil
         kindOf = function(entity) return tostring(entity):find("Station", 1, true) and "station" or nil end,
         isPlanet = function() return false end,
         shipKind = function() return "ship-medium" end,
@@ -63,6 +64,7 @@ HeadlessEnv.setPreload("UI.WorldMarker", function()
         lineH = function() return LINE_H end,
         clearance = function() return CLEARANCE end,
         ---@param name string
+        ---@return integer
         width = function(name) return #name * CHAR_W end,
         soften = function() return nil end,
         icon = function() end,

@@ -296,8 +296,15 @@ do
     BerthMockHolderMT.__index = BerthMockHolderMT
     local holder = setmetatable({
         pilot = { slip = ports[2], docked = dock },
-        ---@param v boolean
-        entity = { isValid = function() return true end, get = function() return { setVisible = function(_, v) shown = v end } end },
+        entity = {
+            isValid = function() return true end,
+            get = function()
+                return {
+                    ---@param v boolean
+                    setVisible = function(_, v) shown = v end,
+                }
+            end,
+        },
     }, BerthMockHolderMT)
     ports[2].holder = holder
     docks = 0
@@ -392,6 +399,10 @@ do
     ---@field __index? GlideMockPilot
     local GlideMockPilotMT = {}
     GlideMockPilotMT.__index = GlideMockPilotMT
+    ---@class (exact) GlideMockBox
+    ---@field getBoundingBoxLocal fun(): { lowerx: number, lowery: number, lowerz: number, upperx: number, uppery: number, upperz: number }
+    ---@class (exact) GlideMockRender
+    ---@field setVisible fun(self: GlideMockRender, v: boolean)
     ---@class (exact) GlideMockEntity : Entity
     ---@field __index? GlideMockEntity
     local GlideMockEntityMT = {}
@@ -409,14 +420,19 @@ do
         local top = { dock = dock }
         npc.pilot = setmetatable({ velocity = { x = 0, y = 0, z = 0 }, currentAction = function() return top end },
             GlideMockPilotMT)
+        ---@type GlideMockBox
         local box = { getBoundingBoxLocal = function()
             return { lowerx = -0.1, lowery = -0.05, lowerz = -0.2, upperx = 0.1, uppery = 0.05, upperz = 0.2 }
         end }
-        ---@param v boolean
-        local render = { setVisible = function(_, v) npc.shown = v end }
+        ---@type GlideMockRender
+        local render = {
+            ---@param v boolean
+            setVisible = function(_, v) npc.shown = v end,
+        }
         npc.entity = setmetatable({
             isValid = function() return true end,
             ---@param kind ComponentType
+            ---@return GlideMockBox|GlideMockRender|nil
             get = function(_, kind)
                 if kind == PhysicsComponents.RigidBody then return box end
                 return kind == RenderComp and render or nil
@@ -433,6 +449,7 @@ do
         player = {}, positionOf = function() return eye end,
         ---@param npc NpcRecord
         ---@param p Position
+        ---@return number
         distance = function(_, npc, p) return apart(npc.body:getPos(), p) end,
         rng = { getInt = function() return 1 end },
     }, GlideMockSystemMT)

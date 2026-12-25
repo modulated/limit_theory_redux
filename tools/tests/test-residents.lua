@@ -113,6 +113,7 @@ local MockNpcs = {}
 MockNpcs.__index = MockNpcs
 ---@param role string
 ---@param at NpcPoint
+---@return NpcRecord
 function MockNpcs:spawn(role, at)
     local record = ship(role, at.x + 50, 99)
     record.resident = nil
