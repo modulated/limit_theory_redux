@@ -82,12 +82,15 @@ end
 ---@return number gap the least to anything
 ---@return number bend the quickest the course turned (rad/s)
 local function fly(path, to, stop, balls)
+    ---@type PathPoint
     local pos = { x = path.points[1].x, y = path.points[1].y, z = path.points[1].z }
     local first = path.points[2]
     local d0 = distance(pos, first)
     ---@type number, number, number
     local nx, ny, nz = (first.x - pos.x) / d0, (first.y - pos.y) / d0, (first.z - pos.z) / d0
+    ---@type number, number, number
     local speed, gap, bend = 1, math.huge, 0
+    ---@type boolean, number
     local onLine, turning = false, 0
     for _ = 1, 60 * 90 do
         local left = distance(pos, to)
@@ -111,12 +114,15 @@ local function fly(path, to, stop, balls)
         if angle > 1e-6 then
             local turn = math.min(angle, TURN * STEP)
             bend = math.max(bend, turn / STEP)
+            ---@type number
             local k = turn / angle
             nx, ny, nz = unit(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k)
         end
         -- In small steps, so nothing is jumped over at warp
+        ---@type number
         local hops = math.max(1, math.ceil(speed * STEP / 0.1))
         for _ = 1, hops do
+            ---@type number
             local s = speed * STEP / hops
             pos.x, pos.y, pos.z = pos.x + nx * s, pos.y + ny * s, pos.z + nz * s
             for _, b in ipairs(balls) do gap = math.min(gap, distance(pos, b) - b.r) end
