@@ -14,7 +14,7 @@ function GenerationContext:set(key, value)
 end
 
 ---@overload fun(self: GenerationContext, key: "systemAge"): integer|nil
----@overload fun(self: GenerationContext, key: "orbitRadius"|"planetSize"|"starCount"|"starMass"|"starIndex"|"systemMetallicity"|"planetCount"|"luminosity"|"starLuminosity"|"temperature"|"planetTemperature"|"gravity"|"planetGravity"|"inclination"|"planetInclination"|"rotationPeriod"|"planetRotationPeriod"|"eccentricity"|"planetEccentricity"|"planetMagneticField"|"longitudeOfAscendingNode"|"argumentOfPeriapsis"|"meanAnomaly"|"planetScale"|"beltGapOrbit"|"beltGapWidth"): number|nil
+---@overload fun(self: GenerationContext, key: "orbitRadius"|"planetOrbit"|"planetSize"|"starCount"|"starMass"|"starIndex"|"systemMetallicity"|"planetCount"|"luminosity"|"starLuminosity"|"temperature"|"planetTemperature"|"gravity"|"planetGravity"|"inclination"|"planetInclination"|"rotationPeriod"|"planetRotationPeriod"|"eccentricity"|"planetEccentricity"|"planetMagneticField"|"longitudeOfAscendingNode"|"argumentOfPeriapsis"|"meanAnomaly"|"planetScale"|"beltGapOrbit"|"beltGapWidth"): number|nil
 ---@overload fun(self: GenerationContext, key: "stability"): GenStarSystemStability|nil
 ---@overload fun(self: GenerationContext, key: "atmosphere"): boolean|nil
 ---@overload fun(self: GenerationContext, key: "systemType"|"starType"|"ringType"|"planetType"|"beltType"|"moonType"): string|nil

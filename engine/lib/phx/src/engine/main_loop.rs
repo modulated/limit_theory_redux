@@ -305,6 +305,7 @@ impl MainLoop {
                                 "\nThe engine binary is older than the scripts: rebuild it (./build.sh) after pulling.\n"
                             );
                             crate::crash_upload::finish();
+                            crate::logging::flush();
                             std::process::exit(1);
                         }
                         panic!("Error executing the entry point script: {e}");

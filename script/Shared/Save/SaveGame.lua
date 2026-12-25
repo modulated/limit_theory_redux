@@ -81,12 +81,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 54
+SaveGame.SCHEMA = 55
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "canisters", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "miningClaims", "oreTurning", "residents", "canisters", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -359,6 +359,8 @@ end
 ---@field encounters EncountersSave
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
+---@field miningClaims MiningClaimsSave
+---@field oreTurning FieldTurning[]
 ---@field residents SavedResidents
 ---@field canisters SavedCanisters
 ---@field riftHunters RiftHuntersSave
@@ -457,6 +459,8 @@ function SaveGame.capture(game)
         encounters = require("Modules.NPC.Encounters").snapshot(),
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
+        miningClaims = require("Modules.Economy.Managers.MiningClaims"):snapshot(game.simTime or 0),
+        oreTurning = require("Modules.Exploration.Managers.OreTurning"):snapshot(),
         residents = require("Modules.NPC.Residents").snapshot(game),
         canisters = require("Modules.Economy.Systems.LootSystem"):snapshot(game.currentSystemId or 1),
         riftHunters = require("Modules.NPC.RiftHunters").snapshot(),
@@ -570,6 +574,8 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Exploration.Managers.SalvageSites"):restoreBattles(state.salvageBattles)
     require("Modules.Exploration.Managers.ResourceZones"):restore(state.resourceZones)
     require("Modules.Exploration.Managers.ResourceZones"):restoreTorn(state.tornRifts)
+    require("Modules.Economy.Managers.MiningClaims"):restore(state.miningClaims)
+    require("Modules.Exploration.Managers.OreTurning"):restore(state.oreTurning)
     require("Modules.NPC.Residents").restore(state.residents)
     require("Modules.Economy.Systems.LootSystem"):restore(state.canisters)
     require("Modules.NPC.RiftHunters").restore(state.riftHunters)

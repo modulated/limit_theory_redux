@@ -41,7 +41,6 @@ local NO_LINES = {}
 local hud = {
     driveText = "", driveAlpha = 0, driveProgress = 0, driveCharging = false,
     apActive = false, apKicker = "", apTarget = "", apMeta = "", apCancelKey = "", apCancelVerb = "",
-    evadeText = "", evadeLevel = 0,
     overlayLines = NO_LINES,
     cameraText = "", cameraAlpha = 0,
 }
@@ -280,23 +279,6 @@ function InGame:onUpdate()
     updateSpeedTape(ship, dt)
     updateDrive(ship, dt)
     updateAutopilot(ship)
-    local tgt = Meridian and Meridian.target
-    if tgt and tgt:isValid() and ship and ship:isValid() and tgt ~= ship then
-        local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
-        local ev = TurretHitModel.evasionVs(ship, tgt)
-        local pct = math.floor(ev * 100 + 0.5)
-        hud.evadeLevel = pct
-        if pct >= 45 then
-            hud.evadeText = string.format("ORBIT EVASION  %d%%", pct)
-        elseif pct >= 22 then
-            hud.evadeText = string.format("EVASION  %d%%", pct)
-        else
-            hud.evadeText = string.format("EVASION  %d%%  ·  EXPOSED", pct)
-        end
-    else
-        hud.evadeText = ""
-        hud.evadeLevel = 0
-    end
     hud.overlayLines = self.overlayLines and self.overlayLines() or NO_LINES
     updateCamera(player, dt)
 end
@@ -339,9 +321,6 @@ local travelBlock = UIComponent.Container {
         local top = require("UI.HmGui.Components.Hud.HudLanes").centerRadialTop()
             or require("UI.HmGui.Components.Hud.RadialFlightHud").topY(Window:height(), s)
         local extraH = 0
-        if hud.driveText ~= "" and hud.evadeText ~= "" then
-            extraH = extraH + math.ceil(E.effectiveSize(E.type.mono, s) * 1.35)
-        end
         if hud.driveCharging then
             extraH = extraH + 2
         end
@@ -418,18 +397,6 @@ local travelBlock = UIComponent.Container {
             Gui:endContainer()
             Gui:endContainer()
         end },
-        UIComponent.Text {
-            visible = function() return hud.evadeText ~= "" end,
-            text = function() return hud.evadeText end,
-            font = "FiraMono",
-            size = E.type.mono,
-            color = function()
-                if hud.evadeLevel >= 45 then return E.alpha(C.accentHi, 0.92)
-                elseif hud.evadeLevel >= 22 then return E.alpha(C.sub, 0.85)
-                else return E.alpha(C.hostile, 0.92) end
-            end,
-            outline = true,
-        },
     },
 }
 

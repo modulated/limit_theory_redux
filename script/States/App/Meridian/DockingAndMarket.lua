@@ -93,7 +93,7 @@ function Meridian:updatePlayerVisibility()
 end
 
 ---@class (exact) MeridianInteraction
----@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast), "anomaly", "relight" (a gate that is out) or "closeRift"
+---@field kind string "undock", "dock", "refused", "gate", "slow" (in reach, too fast), "anomaly", "relight" (a gate that is out), "permit" (MiningClaims) or "closeRift"
 ---@field hold boolean|nil F is held to do it (`Config.ui.general.holdToConfirm`), not tapped
 ---@field key string the key that does it
 ---@field label string what it does
@@ -110,7 +110,8 @@ end
 
 --- What the interact key (F) does now, nearest purpose first: undock; capital
 --- berthing; jump through a gate in range; enter an unstable anomaly; close a
---- rift; dock; hand over a stray to Proctors; or refused-dock feedback.
+--- rift; dock; hand over a stray to Proctors; buy a mining permit; or
+--- refused-dock feedback.
 --- nil: nothing.
 ---@return MeridianInteraction|nil
 function Meridian:interaction()
@@ -214,6 +215,8 @@ function Meridian:interaction()
             sub2 = "The Vesperate pays " .. PlayerWallet.format(Proctors.reward(stray)),
             sub2Color = { 0.80, 0.66, 1.00 } }
     end
+    local permit = require("Modules.Economy.Managers.MiningClaims"):offer(self)
+    if permit then return permit end
     if refused then
         return { kind = "refused", key = "F", dock = refused, position = refused.position,
             label = "Dock at " .. refused.label, sub = self:dockRefusal(refused) or "Docking refused",
@@ -238,6 +241,8 @@ function Meridian:interact()
         require("Modules.Navigation.Managers.GateRaids").relightWith(self, it.gate)
     elseif it.kind == "handOver" then
         require("Modules.NPC.Proctors").handOver(self)
+    elseif it.kind == "permit" then
+        require("Modules.Economy.Managers.MiningClaims"):buy(self)
     elseif it.kind == "closeRift" then
         self:toggleHarrow(nil, true)
     elseif it.kind == "berthing" then

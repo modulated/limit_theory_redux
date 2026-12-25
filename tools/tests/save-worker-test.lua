@@ -322,6 +322,8 @@ local function buildCampaignSave(iter)
         encounters = { done = {}, timers = {} },
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
+        miningClaims = { permits = {} },
+        oreTurning = {},
         residents = {},
         canisters = {},
         riftHunters = { met = {} },

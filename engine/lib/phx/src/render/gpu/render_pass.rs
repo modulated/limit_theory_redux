@@ -5,7 +5,7 @@ use tracing::warn;
 
 use super::{BindGroup, PASS_FLUSH_LIMIT, PassCmd, PipelineId, SamplerId, TexView, ViewBlock};
 use crate::math::Matrix;
-use crate::render::{InstanceData, InstanceItem, Mesh, Renderer, ScissorUpdate};
+use crate::render::{InstanceData, InstanceItem, Mesh, Renderer, ScissorUpdate, VERTEX_CHUNK_SIZE};
 use crate::system::Profiler;
 
 pub const MAX_COLOR_ATTACHMENTS: usize = 4;
@@ -218,19 +218,24 @@ impl RenderPass {
             return;
         }
         let (mesh, index_count) = mesh.resource_and_index_count(r);
-        #[allow(unsafe_code)]
-        // SAFETY: `InstanceItem` is repr(C), a u32 and three f32s, no padding.
-        let bytes = unsafe {
-            std::slice::from_raw_parts(items.as_ptr().cast::<u8>(), std::mem::size_of_val(items))
-        };
-        let at = r.data.vertex_ring.alloc_copy(bytes);
-        r.pass_draw(PassCmd::DrawInstancedIndices {
-            mesh,
-            index_count,
-            indices: at,
-            count: items.len() as u32,
-            rel: true,
-        });
+        for items in ring_batches(items) {
+            #[allow(unsafe_code)]
+            // SAFETY: `InstanceItem` is repr(C), a u32 and three f32s, no padding.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    items.as_ptr().cast::<u8>(),
+                    std::mem::size_of_val(items),
+                )
+            };
+            let at = r.data.vertex_ring.alloc_copy(bytes);
+            r.pass_draw(PassCmd::DrawInstancedIndices {
+                mesh,
+                index_count,
+                indices: at,
+                count: items.len() as u32,
+                rel: true,
+            });
+        }
     }
 
     fn check(&self, r: &Renderer, what: &str) {
@@ -334,21 +339,23 @@ impl RenderPass {
             return;
         }
         let (mesh, index_count) = mesh.resource_and_index_count(r);
-        #[allow(unsafe_code)]
-        // SAFETY: `InstanceData` is repr(C) plain floats without padding.
-        let bytes = unsafe {
-            std::slice::from_raw_parts(
-                instances.as_ptr().cast::<u8>(),
-                std::mem::size_of_val(instances),
-            )
-        };
-        let at = r.data.vertex_ring.alloc_copy(bytes);
-        r.pass_draw(PassCmd::DrawMeshInstanced {
-            mesh,
-            index_count,
-            instances: at,
-            count: instances.len() as u32,
-        });
+        for instances in ring_batches(instances) {
+            #[allow(unsafe_code)]
+            // SAFETY: `InstanceData` is repr(C) plain floats without padding.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    instances.as_ptr().cast::<u8>(),
+                    std::mem::size_of_val(instances),
+                )
+            };
+            let at = r.data.vertex_ring.alloc_copy(bytes);
+            r.pass_draw(PassCmd::DrawMeshInstanced {
+                mesh,
+                index_count,
+                instances: at,
+                count: instances.len() as u32,
+            });
+        }
     }
 
     /// Texture-fetch instancing: one instance per index, a `uint` attribute
@@ -363,22 +370,24 @@ impl RenderPass {
             return;
         }
         let (mesh, index_count) = mesh.resource_and_index_count(r);
-        #[allow(unsafe_code)]
-        // SAFETY: plain `u32`s viewed as bytes.
-        let bytes = unsafe {
-            std::slice::from_raw_parts(
-                indices.as_ptr().cast::<u8>(),
-                std::mem::size_of_val(indices),
-            )
-        };
-        let at = r.data.vertex_ring.alloc_copy(bytes);
-        r.pass_draw(PassCmd::DrawInstancedIndices {
-            mesh,
-            index_count,
-            indices: at,
-            count: indices.len() as u32,
-            rel: false,
-        });
+        for indices in ring_batches(indices) {
+            #[allow(unsafe_code)]
+            // SAFETY: plain `u32`s viewed as bytes.
+            let bytes = unsafe {
+                std::slice::from_raw_parts(
+                    indices.as_ptr().cast::<u8>(),
+                    std::mem::size_of_val(indices),
+                )
+            };
+            let at = r.data.vertex_ring.alloc_copy(bytes);
+            r.pass_draw(PassCmd::DrawInstancedIndices {
+                mesh,
+                index_count,
+                indices: at,
+                count: indices.len() as u32,
+                rel: false,
+            });
+        }
     }
 
     /// Draw the built-in unit quad (pipeline vertex layout `Fullscreen`),
@@ -780,10 +789,36 @@ impl Renderer {
     }
 }
 
+/// The instances of one draw, in as many draws as it takes: what a draw reads
+/// has to fit in one chunk of the vertex ring.
+fn ring_batches<T>(items: &[T]) -> std::slice::Chunks<'_, T> {
+    items.chunks((VERTEX_CHUNK_SIZE / std::mem::size_of::<T>().max(1)).max(1))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::render::{CHUNK_SIZE, ClipRect};
+
+    /// A draw of more instances than a ring chunk holds used to panic.
+    #[test]
+    fn a_draw_too_big_for_a_ring_chunk_is_split() {
+        let per_chunk = VERTEX_CHUNK_SIZE / std::mem::size_of::<u32>();
+        let indices: Vec<u32> = (0..per_chunk as u32 * 2 + 5).collect();
+        let mut r = Renderer::without_gpu();
+        let mut next = 0;
+        let mut batches = 0;
+        for batch in ring_batches(&indices) {
+            assert_eq!(batch[0], next, "in order, none left out");
+            next += batch.len() as u32;
+            batches += 1;
+            let bytes: Vec<u8> = batch.iter().flat_map(|i| i.to_ne_bytes()).collect();
+            r.data.vertex_ring.alloc_copy(&bytes);
+        }
+        assert_eq!(batches, 3);
+        assert_eq!(next as usize, indices.len());
+        r.flush_pass_encoder();
+    }
 
     /// The executor hands ring memory back after uploading it: a chunk that
     /// filled up comes back whole and is reused.
