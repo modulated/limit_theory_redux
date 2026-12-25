@@ -29,6 +29,8 @@ local Gatefire            = require("Modules.Navigation.Managers.Gatefire")
 local Navigators          = require("Modules.Navigation.Managers.Navigators")
 local PlayerWallet        = require("Modules.Economy.Managers.PlayerWallet")
 local E                   = require("UI.HmGui.Styles.EdgeStyle")
+local AsteroidOre         = require("Shared.Helpers.AsteroidOre")
+local ResourceZones       = require("Modules.Exploration.Managers.ResourceZones")
 local C                   = E.color
 
 local MapOverlays = {}
@@ -872,6 +874,73 @@ end
 -- System Map Overlays
 ------------------------------------------------------------------------------
 
+--- What the selection card calls the places that are no celestial, by their
+--- icon (PoiIcons); a zone by its own kind's name
+---@type table<string, string>
+local PLACE_KIND = {
+    asteroid = "Asteroid field", anomaly = "Unstable anomaly", salvage = "Salvage site", cache = "Cargo cache",
+}
+
+--- The ores of a belt or ring, likeliest first, each with its share of the
+--- rocks.
+---@param belt Entity
+---@return { [1]: string, [2]: string }[] rows
+local function oreRows(belt)
+    ---@type { name: string, weight: number }[]
+    local ores = {}
+    local list = AsteroidOre.forField(belt)
+    for _, ore in ipairs(list) do ores[#ores + 1] = { name = ore.def.name, weight = ore.weight } end
+    table.sort(ores, function(a, b)
+        if a.weight ~= b.weight then return a.weight > b.weight end
+        return a.name < b.name
+    end)
+    ---@type { [1]: string, [2]: string }[]
+    local rows = {}
+    for _, ore in ipairs(ores) do
+        rows[#rows + 1] = { ore.name, string.format("%.0f%%", 100 * ore.weight / list.total) }
+    end
+    return rows
+end
+
+--- The system's resources for the legend: its asteroid fields, and how many
+--- of its gas fields and radiation zones are charted. A rift counts only once
+--- it is: until then the map does not say what its signal is.
+---@param state SystemMapState
+---@return { kind: string, label: string, value: string }[]
+local function resourceCounts(state)
+    local fields = 0
+    for _, e in ipairs(state.entities) do
+        if e.belt then fields = fields + 1 end
+    end
+    ---@type table<ZoneKind, integer>
+    local all = { gas = 0, radiation = 0, rift = 0 }
+    ---@type table<ZoneKind, integer>
+    local charted = { gas = 0, radiation = 0, rift = 0 }
+    for _, z in ipairs(ResourceZones.zones) do
+        if z.discovered or z.remaining > 0 then
+            all[z.kind] = all[z.kind] + 1
+            if z.discovered then charted[z.kind] = charted[z.kind] + 1 end
+        end
+    end
+    ---@type { kind: string, label: string, value: string }[]
+    local rows = {}
+    if fields > 0 then
+        rows[#rows + 1] = { kind = "asteroid", label = "Asteroid fields", value = tostring(fields) }
+    end
+    if all.gas > 0 then
+        rows[#rows + 1] = { kind = "gas", label = "Gas fields", value = charted.gas .. " of " .. all.gas }
+    end
+    if all.radiation > 0 then
+        rows[#rows + 1] = {
+            kind = "radiation", label = "Radiation", value = charted.radiation .. " of " .. all.radiation,
+        }
+    end
+    if charted.rift > 0 then
+        rows[#rows + 1] = { kind = "rift", label = "Rifts", value = tostring(charted.rift) }
+    end
+    return rows
+end
+
 --- Top-left System Map legend panel matching Galaxy Map's EdgeStyle glass chrome.
 ---@param state SystemMapState
 ---@param rects { x: number, y: number, w: number, h: number }[]
@@ -896,10 +965,19 @@ local function drawSystemLegend(state, rects)
 
     E.hairline(innerW)
 
+    local resources = resourceCounts(state)
+    if #resources > 0 then
+        E.label("RESOURCES", C.teal)
+        for _, row in ipairs(resources) do
+            kvRow(row.label, row.value, innerW, nil, E.rgb(PoiIcons.COLORS[row.kind], 1))
+        end
+        E.hairline(innerW)
+    end
+
     for _, row in ipairs({
-        { "planet-rocky", "Rocky" },
-        { "planet-giant", "Giant" },
-        { "planet-exotic", "Exotic" },
+        { "planet-family-rocky", "Rocky" },
+        { "planet-family-giant", "Giant" },
+        { "planet-family-exotic", "Exotic" },
     }) do
         local col = PoiIcons.COLORS[row[1]]
         Gui:beginHorizontalContainer()
@@ -932,7 +1010,11 @@ local function drawSystemSelectedInfo(state, availH, rects)
 
     local Planets = require("Modules.CelestialObjects.Managers.Planets")
     local planet = entry.isPlanet and entry.entity or nil
-    local kind = entry.isStar and "Star" or entry.isMoon and "Moon"
+    local zone = entry.zone
+    local zoneKind = zone and ResourceZones.KINDS[zone.kind]
+    local kind = entry.signature and "Unidentified signal" or zoneKind and zoneKind.label
+        or entry.poi and PLACE_KIND[entry.poi]
+        or entry.isStar and "Star" or entry.isMoon and "Moon"
         or entry.isPlanet and (Planets.className(planet) or "Planet")
         or entry.isRing and "Ring" or entry.isBelt and "Asteroid belt" or entry.isStation and "Station"
         or entry.isGate and "Jump gate" or "Object"
@@ -949,8 +1031,10 @@ local function drawSystemSelectedInfo(state, availH, rects)
             }
         end
     end
-    if entry.scale and entry.scale > 0 then
-        rows[#rows + 1] = { "Radius", UniverseScaleConfig:formatDistance(entry.scale) }
+    -- (A site's own body is only a point to steer for, and a signal's size is not known)
+    local radius = zone and zone.radius or (not entry.isNpc and not entry.isBelt and entry.scale) or 0
+    if radius > 0 and not entry.signature then
+        rows[#rows + 1] = { "Radius", UniverseScaleConfig:formatDistance(radius) }
     end
     if entry.orbitRadius and entry.orbitRadius > 0 then
         rows[#rows + 1] = { "Orbit", UniverseScaleConfig:formatDistance(entry.orbitRadius) }
@@ -959,13 +1043,20 @@ local function drawSystemSelectedInfo(state, availH, rects)
         or entry.isMoon and entry.entity and require("Modules.CelestialObjects.Managers.Moons").deposit(entry.entity)
         or nil
     if deposit then rows[#rows + 1] = { "Deposit", deposit.item } end
+    if zone and not entry.signature then
+        rows[#rows + 1] = { "Resource", zone.primaryItem }
+        if zone.secondaryItem then rows[#rows + 1] = { "Also", zone.secondaryItem } end
+        rows[#rows + 1] = { "Left", string.format("%.0f of %.0f", zone.remaining, zone.capacity) }
+    end
+    local oreBelt = entry.belt or entry.isBelt and entry.entity or nil
+    local ores = oreBelt and oreBelt:isValid() and oreRows(oreBelt) or {}
 
     local innerW = SYSTEM_INFO_W - PANEL_PAD_X * 2
     local headerEst = 78
     local footerEst = 38
     local chromeOverhead = PANEL_PAD_Y * 2 + 16
     local maxBodyH = math.max(80, availH - headerEst - footerEst - chromeOverhead)
-    local estBodyH = (about and 56 or 0) + #rows * 26 + 12
+    local estBodyH = (about and 56 or 0) + #rows * 26 + (#ores > 0 and 30 + #ores * 26 or 0) + 12
     local measureKey = "sys:" .. tostring(entry.entity)
     local targetBodyH = measuredBodyH[measureKey] or estBodyH
     local bodyH = math.max(36, math.min(maxBodyH, targetBodyH))
@@ -988,6 +1079,10 @@ local function drawSystemSelectedInfo(state, availH, rects)
         end
         for _, row in ipairs(rows) do
             kvRow(row[1], row[2], w)
+        end
+        if #ores > 0 then
+            E.label("ORES", C.teal)
+            for _, row in ipairs(ores) do kvRow(row[1], row[2], w) end
         end
     end, {
         width = innerW,

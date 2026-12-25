@@ -41,6 +41,7 @@ local EdgeStyle           = require("UI.HmGui.Styles.EdgeStyle")
 ---@field shownScale number|nil
 ---@field shownDistText string|nil
 ---@field shownWidth number|nil
+---@field _textBox number[]|nil where its text was last drawn { x0, y0, x1, y1 }
 ---@field _overviewCategory string|false|nil cached overviewCategory (false = none)
 
 ---@class (exact) WorldLabelCandidate
@@ -85,6 +86,10 @@ local PRIORITY = {
 ---@type number[][]|nil
 local frameOccupied = nil
 
+--- What is drawn this frame that the cursor can be over: each icon and text
+---@type { entity: Entity, box: number[] }[]
+local hits = {}
+
 ---@type WorldLabelCandidate[]
 local candidates = {}
 ---@type WorldLabelCandidate[]
@@ -103,6 +108,7 @@ end
 --- more `draw()` calls so lower-priority passes (e.g. asteroids) respect
 --- screen rects already claimed by higher-priority labels.
 function WorldLabelRenderSystem:beginFrame()
+    for i = #hits, 1, -1 do hits[i] = nil end
     if not frameOccupied then
         frameOccupied = {}
     else
@@ -117,6 +123,26 @@ end
 ---@return number[][]|nil
 function WorldLabelRenderSystem:occupied()
     return frameOccupied
+end
+
+---@param box number[]|nil
+---@param x number
+---@param y number
+---@return boolean
+local function within(box, x, y)
+    return box ~= nil and x >= box[1] and x <= box[3] and y >= box[2] and y <= box[4]
+end
+
+--- What is marked at a place on the screen this frame, by its icon or by its
+--- text; nil when nothing is.
+---@param x number window pixels
+---@param y number
+---@return Entity|nil
+function WorldLabelRenderSystem:entityAt(x, y)
+    for _, hit in ipairs(hits) do
+        if within(hit.box, x, y) then return hit.entity end
+    end
+    return nil
 end
 
 ---@param entry WorldLabel
@@ -362,7 +388,11 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         end
         local reach = (c.icon and WorldMarker.iconR(s, c.icon) or 0) + HOVER_R * s
         local dx, dy = mouse.x - c.px, mouse.y - c.py
-        c.hovered = dx * dx + dy * dy <= reach * reach
+        -- (over its text too, where it was last frame: a name shown by the
+        -- icon's hover stays as the cursor moves onto it)
+        local e = c.entry
+        c.hovered = dx * dx + dy * dy <= reach * reach or (e ~= nil and within(e._textBox, mouse.x, mouse.y))
+        if e then e._textBox = nil end
         -- (a ship always: who it is matters at any range)
         c.named = c.ship or c.hovered or c.dist <= CLOSE or c.priority >= PRIORITY.enemy or names
     end
@@ -385,6 +415,11 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
             else
                 if not c.ship then places[#places + 1] = box end
                 occupied[#occupied + 1] = box
+                if c.entry then
+                    local pad = 6 * s
+                    hits[#hits + 1] = { entity = c.entry.entity,
+                        box = { box[1] - pad, box[2] - pad, box[3] + pad, box[4] + pad } }
+                end
                 local col = c.entry and c.entry.color or nil
                 local tint = c.ship and col or ((c.icon == "moon") and WorldMarker.soften(col) or nil)
                 WorldMarker.icon(c.icon, c.px, c.py, s, tint, 0.98 * c.alpha)
@@ -429,6 +464,9 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         end
 
         if placedY then
+            entry._textBox = { baseX - PAD_X, placedY - lineH / 2 - PAD_Y, baseX + textW + PAD_X,
+                placedY + lineH / 2 + PAD_Y }
+            hits[#hits + 1] = { entity = entry.entity, box = entry._textBox }
             -- The name pale, but a threat's in its colour
             local nameColor = item.priority >= PRIORITY.enemy and WorldMarker.soften(entry.color) or nil
             local textX = baseX

@@ -9,12 +9,13 @@ local MapLabels             = require("UI.MapLabels")
 local MapFrame              = require("UI.MapFrame")
 local PoiIcons              = require("UI.PoiIcons")
 local EdgeStyle             = require("UI.HmGui.Styles.EdgeStyle")
+local AsteroidFields        = require("Modules.Exploration.Managers.AsteroidFields")
 
 --- Each icon's size on the map: centre to edge, pixels (a planet's by
 --- `PoiIcons.isPlanet`, big enough for its type's glyph)
 local ICON_R = {
     star = 15, moon = 6, station = 9, gate = 9,
-    anomaly = 9, gas = 9, radiation = 9, salvage = 9, cache = 8, signal = 8,
+    asteroid = 8, anomaly = 9, gas = 9, radiation = 9, rift = 9, salvage = 9, cache = 8, signal = 8,
 }
 local PLANET_ICON_R = 12
 
@@ -47,9 +48,9 @@ local SystemMap = {}
 -- the map position of a world point (`SystemMap:project`) differs. Directions
 -- are kept: a planet is drawn where it is in its orbit.
 --
--- Only the main places are on it: the star, planets and their moons, belts,
--- stations, gates, the sites found by scanning, bounty targets and the
--- player's ship; not every ship and asteroid.
+-- Only the main places are on it: the star, planets and their moons, belts
+-- and the dense asteroid fields in them, stations, gates, the sites found by
+-- scanning, bounty targets and the player's ship; not every ship and asteroid.
 ------------------------------------------------------------------------------
 
 local LAYOUT_RADIUS = 1000
@@ -81,6 +82,10 @@ end
 ---@field isRing boolean|nil
 ---@field isStation boolean|nil
 ---@field isGate boolean|nil
+---@field belt Entity|nil a dense asteroid field's belt (whose ores it holds)
+---@field zone ResourceZone|nil a gas field, radiation zone or rift
+---@field signature boolean|nil a sensor signal, not known for what it is yet
+---@field arrivalRange number|nil where the autopilot stops, when not its default
 ---@field isNpc boolean|nil a sensor contact (refreshed every collectEntities)
 ---@field poi string|nil its PoiIcons kind
 ---@field offset Vec3f|nil where the sensors put a signature, off where it is
@@ -103,7 +108,7 @@ end
 ---@field neighbourhood number a planet neighbourhood's map radius
 ---@field planetMap table<SystemMapEntry, number[]>|nil where each planet is on the map this frame
 
----@alias SystemMapNpcEntry { entity: Entity, label: string, color?: ColorLike, bounty?: boolean, faction?: string, signature?: boolean, offset?: Vec3f }
+---@alias SystemMapNpcEntry { entity: Entity, label: string, color?: ColorLike, bounty?: boolean, faction?: string, signature?: boolean, offset?: Vec3f, zone?: ResourceZone }
 
 ---The system map's view and contents (SystemMap:create).
 ---@class (exact) SystemMapState
@@ -363,6 +368,29 @@ function SystemMap:create(config)
     }
 end
 
+--- Add the dense asteroid fields of the system's belts (AsteroidFields): where
+--- to go to mine. They are places of the belts', not in the system's tree.
+---@param state SystemMapState
+function SystemMap:_addAsteroidFields(state)
+    for _, place in ipairs(AsteroidFields.places) do
+        if place.anchor:isValid() then
+            table.insert(state.entities, {
+                entity = place.anchor,
+                label = place.name,
+                pos = place.position,
+                scale = place.field.radius,
+                color = PoiIcons.COLORS.asteroid,
+                size = 5,
+                poi = "asteroid",
+                labelPriority = 35,
+                belt = place.belt,
+                -- Outside its edge, as the overview's Approach stops
+                arrivalRange = place.field.radius + Config.game.travelDrive.fieldStandoff,
+            })
+        end
+    end
+end
+
 --- Collect all entities with positions from the star system hierarchy
 ---@param state SystemMapState
 ---@param rootEntity Entity
@@ -378,6 +406,7 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
         state._planetEntries = {}
         self:_walk(state, rootEntity, nil)
         self:_buildLayout(state)
+        self:_addAsteroidFields(state)
 
         -- Add ship
         if shipEntity and shipEntity:isValid() then
@@ -428,6 +457,8 @@ function SystemMap:collectEntities(state, rootEntity, shipEntity, npcEntries)
                 entry.label = npc.label
                 entry.color = npc.color or entry.color
                 entry.poi = kind
+                entry.zone = npc.zone
+                entry.signature = npc.signature
                 -- Testing (debug.revealShips): hostiles big, red, always named
                 local game = Meridian
                 local hostile = not npc.signature and game and game.isHostileFaction and game:isHostileFaction(npc.faction)
