@@ -318,6 +318,7 @@ package.loaded["Shared.Registries.Materials"] = {
     },
     DriveGlow = {},
     DriveMetal = {},
+    StationWindow = {},
 }
 local function mockBuilder()
     return {
@@ -334,6 +335,7 @@ package.loaded["Shared.Gen.Models.MeshBuilder"] = {
     metalMaterial = function() return mockMat end,
     shipTrim = function() return mockMat end,
     emissiveMaterial = function() return mockMat end,
+    stationWindowMaterial = function() return mockMat end,
     beaconMaterial = function() return mockMat end,
     ---@param entries { mesh: Mesh, material: MaterialInstance }[]
     ---@return { mesh: Mesh, material: MaterialInstance }[]

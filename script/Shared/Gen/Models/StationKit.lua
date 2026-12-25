@@ -71,6 +71,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field hull MeshBuilder
 ---@field trim MeshBuilder
 ---@field paint MeshBuilder
+---@field glow MeshBuilder
 ---@field warm MeshBuilder
 ---@field dim MeshBuilder
 ---@field cool MeshBuilder
@@ -99,9 +100,13 @@ StationKit.ALONG_Z = { { 1, 0, 0 }, { 0, 0, 1 }, { 0, -1, 0 } }
 ---@return StationKit
 function StationKit.new(options)
     options = options or {}
+    local glow = MeshBuilder.new()
+    local glowMesh = glow:getMesh()
     return setmetatable({
         hull = MeshBuilder.new(), trim = MeshBuilder.new(), paint = MeshBuilder.new(),
-        warm = MeshBuilder.new(), dim = MeshBuilder.new(), cool = MeshBuilder.new(), accent = MeshBuilder.new(),
+        glow = glow,
+        warm = MeshBuilder.new(glowMesh, 0), dim = MeshBuilder.new(glowMesh, 1),
+        cool = MeshBuilder.new(glowMesh, 2), accent = MeshBuilder.new(glowMesh, 3),
         beacon = MeshBuilder.newBeacon(), core = MeshBuilder.new(),
         parts = {}, guns = {}, ports = {},
         window = options.window or { 0.040, 0.022 },
@@ -874,25 +879,31 @@ local function assembler(look, material)
     end
     ---@param c number[]
     ---@param intensity number
-    ---@return MaterialInstance
-    local function light(c, intensity)
-        return MeshBuilder.emissiveMaterial(c[1], c[2], c[3], intensity, Materials.DriveGlow)
+    ---@return number[]
+    local function scaled(c, intensity)
+        return { c[1] * intensity, c[2] * intensity, c[3] * intensity }
     end
     local warm = look.warm or { 1.00, 0.78, 0.48 }
+    local cool = look.cool or { 0.72, 0.88, 1.00 }
     local hull = material or plating({ 0, 0, 0, 0 }, 1000, look.finish)
     local trim = MeshBuilder.shipTrim(look.trimTex or "03", Materials.DriveMetal)
     local paint = plating(look.paint, 0.01, 5)
-    local bright, low = light(warm, 0.95), light(warm, 0.36)
-    local cool, accent = light(look.cool or { 0.72, 0.88, 1.00 }, 0.8), light(look.accent, 0.8)
+    local windows = MeshBuilder.stationWindowMaterial(
+        scaled(warm, 0.95),
+        scaled(warm, 0.36),
+        scaled(cool, 0.8),
+        scaled(look.accent, 0.8)
+    )
     local beacon = MeshBuilder.beaconMaterial(look.beacon[1], look.beacon[2], look.beacon[3])
     ---@param kit StationKit
     ---@return MeshWithMaterial[]
     return function(kit)
         return MeshBuilder.assemble({
-            { mesh = kit.hull, material = hull }, { mesh = kit.trim, material = trim },
-            { mesh = kit.paint, material = paint }, { mesh = kit.warm, material = bright },
-            { mesh = kit.dim, material = low }, { mesh = kit.cool, material = cool },
-            { mesh = kit.accent, material = accent }, { mesh = kit.beacon, material = beacon },
+            { mesh = kit.hull, material = hull },
+            { mesh = kit.trim, material = trim },
+            { mesh = kit.paint, material = paint },
+            { mesh = kit.glow, material = windows, lod = false },
+            { mesh = kit.beacon, material = beacon },
         })
     end
 end
@@ -927,7 +938,7 @@ end
 function StationKit:finish(look, scale, material)
     ---@param kit StationKit
     local function resize(kit)
-        for _, builder in ipairs({ kit.hull, kit.trim, kit.paint, kit.warm, kit.dim, kit.cool, kit.accent, kit.beacon, kit.core }) do
+        for _, builder in ipairs({ kit.hull, kit.trim, kit.paint, kit.glow, kit.beacon, kit.core }) do
             builder:getMesh():scaleUniform(scale)
             BuildShapes.breathe()
         end

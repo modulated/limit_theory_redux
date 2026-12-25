@@ -40,6 +40,7 @@ end
 ---@field Metal MaterialType
 ---@field DriveMetal MaterialType
 ---@field DriveGlow MaterialType
+---@field StationWindow MaterialType
 ---@field DebugColor MaterialType
 ---@field Beacon MaterialType
 ---@field PlanetBaked MaterialType
@@ -130,6 +131,19 @@ MaterialType {
     state    = { blend = BlendMode.Disabled },
     defaults = { color = Vec3f(1.0, 1.0, 1.0) },
     perDraw  = driveDraw,
+}
+
+MaterialType {
+    name     = "StationWindow",
+    shader   = { "wvp", "material/stationwindow" },
+    state    = { blend = BlendMode.Disabled },
+    defaults = {
+        color0 = Vec3f(0.95, 0.74, 0.46),
+        color1 = Vec3f(0.36, 0.28, 0.17),
+        color2 = Vec3f(0.58, 0.70, 0.80),
+        color3 = Vec3f(0.80, 0.40, 0.16),
+    },
+    perDraw  = metalDraw,
 }
 
 MaterialType {
