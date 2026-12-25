@@ -263,6 +263,14 @@ local function makeHoleRenderer(anom)
         local x, y, z = anom.position.x, anom.position.y, anom.position.z
 
         if blendMode == BlendMode.Alpha then
+            local dx, dy, dz = x - eye.x, y - eye.y, z - eye.z
+            local dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+            local tanHalf = math.tan(math.rad(CameraManager:getFov()) * 0.5)
+            local resY = math.max(Window:physicalHeight(), Window:height(), 1)
+            -- Bounding sphere radius is BOUND / OUTER * HOLE_SIZE = 1.5 * HOLE_SIZE.
+            -- Skip the raymarch pass when the hole spans less than a pixel; the
+            -- additive pass still keeps it visible as a distant point of light.
+            if dist * tanHalf > HOLE_SIZE * 1.5 * resY then return end
             ensureHoleShader()
             local camUp = Vec3f(0, 1, 0)
             local cam = CameraManager:getActiveCameraEntity()
@@ -274,10 +282,10 @@ local function makeHoleRenderer(anom)
             local m = d.mWorld
             m[0], m[5], m[10], m[15] = 1, 1, 1, 1
             local u = d.drawUser
-            u[0], u[1], u[2] = t, tonumber(anom.seed % 997), stab        -- time, seed, strength
-            u[4], u[5], u[6], u[7] = x - eye.x, y - eye.y, z - eye.z, HOLE_SIZE -- origin, size
-            u[8], u[9], u[10] = camUp.x, camUp.y, camUp.z                  -- camera up
-            u[12], u[13], u[14] = diskNormal(anom.seed)                    -- disk normal
+            u[0], u[1], u[2] = t, tonumber(anom.seed % 997), stab -- time, seed, strength
+            u[4], u[5], u[6], u[7] = dx, dy, dz, HOLE_SIZE        -- origin, size
+            u[8], u[9], u[10] = camUp.x, camUp.y, camUp.z         -- camera up
+            u[12], u[13], u[14] = diskNormal(anom.seed)           -- disk normal
             pass:drawMesh(quadMesh)
         elseif blendMode == BlendMode.Additive then
             -- A faint warm glow round it, seen from far off
