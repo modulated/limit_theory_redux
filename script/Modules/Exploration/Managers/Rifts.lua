@@ -492,7 +492,7 @@ function Rifts.renderer(zone)
         if zone.remaining < 1 and not zone.fade then return end
         if not quadMesh then
             quadMesh = Primitive.Billboard(-1, -1, 1, 1)
-            PIPELINE = { blend = BlendMode.Alpha, cull = CullFace.None, depthTest = false, depthWrite = false }
+            PIPELINE = { blend = BlendMode.Alpha, cull = CullFace.None, depthTest = true, depthWrite = false }
         end
         local look = lookOf(zone.look or "pane")
         local eye = CameraManager:getEye()
