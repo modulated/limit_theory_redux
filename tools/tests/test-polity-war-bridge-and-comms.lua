@@ -181,6 +181,9 @@ if spikedItemId then
     local mockStation = setmetatable({
         systemHostility = 2,
         isHideout = false,
+        ---@param _ WarBridgeMockStation
+        ---@param cmp StockComponent
+        ---@return StockComponent|nil
         get = function(_, cmp)
             if cmp == StockComponent then return mockStock end
             return nil
@@ -240,6 +243,9 @@ if rawget(package.loaded, "Modules.Rendering.Components") == nil then
     rawset(package.loaded, "Modules.Rendering.Components", { Render = {} })
 end
 rawset(package.loaded, "Shared.GameRules", {
+    ---@param _ GameRules
+    ---@param n integer
+    ---@return integer
     npcCount = function(_, _, n) return n end,
 })
 
@@ -979,6 +985,8 @@ local captureGame = setmetatable({
     currentSystemId = 1,
     galaxy = g1,
     simTime = 1000,
+    ---@param _ WarBridgeMockMeridian
+    ---@param line string
     logMessage = function(_, line)
         loggedLines[#loggedLines + 1] = line
     end,

@@ -75,12 +75,18 @@ local fake = {
 local logMessages = {}
 
 HeadlessEnv.setGlobal("Log", {
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Info = function(fmt, ...)
         logMessages[#logMessages + 1] = string.format(fmt, ...)
     end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Warn = function(fmt, ...)
         logMessages[#logMessages + 1] = string.format(fmt, ...)
     end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...)
         logMessages[#logMessages + 1] = string.format(fmt, ...)
     end,
@@ -163,6 +169,8 @@ HeadlessEnv.setGlobal("TimeStamp", {
 })
 
 HeadlessEnv.setGlobal("ffi", {
+    ---@param s string|userdata|nil
+    ---@return string
     string = function(s) return tostring(s or "") end,
 })
 

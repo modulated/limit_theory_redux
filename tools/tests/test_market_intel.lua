@@ -122,8 +122,17 @@ local function makeBook(quoteMap)
     table.sort(itemIds)
     return setmetatable({
         items = function() return itemIds end,
+        ---@param _ MarketIntelMockOrderBook
+        ---@param id integer
+        ---@return number|nil
         bid = function(_, id) return quoteMap[id] and quoteMap[id].bid end,
+        ---@param _ MarketIntelMockOrderBook
+        ---@param id integer
+        ---@return number|nil
         ask = function(_, id) return quoteMap[id] and quoteMap[id].ask end,
+        ---@param _ MarketIntelMockOrderBook
+        ---@param id integer
+        ---@return number|nil
         last = function(_, id) return quoteMap[id] and quoteMap[id].last end,
     }, MarketIntelMockOrderBookMT)
 end
@@ -348,10 +357,17 @@ local function testEquivalenceEdgeCases()
     local nearbyRows = MarketIntel:nearby(galaxy, 1, now)
     local origNearby = MarketIntel.nearby
     local nearbyCalls = 0
-    rawset(MarketIntel, "nearby", function(...)
-        nearbyCalls = nearbyCalls + 1
-        return origNearby(...)
-    end)
+    rawset(MarketIntel, "nearby",
+        ---@param self MarketIntel
+        ---@param g Galaxy|nil
+        ---@param fromId integer
+        ---@param t number
+        ---@return MarketIntelNearbyRow[]
+        function(self, g, fromId, t)
+            nearbyCalls = nearbyCalls + 1
+            return origNearby(self, g, fromId, t)
+        end
+    )
     local viaPrecomputed = MarketIntel:bestSpreads(galaxy, 1, now, 100, {
         nearby = nearbyRows, sortBy = "trip", maxBudget = 5000, cargoCapacity = 200,
     })
@@ -420,12 +436,22 @@ local function testNearbyCachingAndInvalidation()
     HeadlessEnv.setGlobal("AlignVertical", { Top = 1, Center = 2, Bottom = 3, Stretch = 4 })
     HeadlessEnv.setGlobal("FocusType", { Scroll = 1 })
     HeadlessEnv.setGlobal("MouseControl", { ScrollY = 1 })
-    HeadlessEnv.setGlobal("Color", function(r, g, b, a) return { r, g, b, a } end)
+    HeadlessEnv.setGlobal("Color",
+        ---@param r number?
+        ---@param g number?
+        ---@param b number?
+        ---@param a number?
+        ---@return number[]
+        function(r, g, b, a) return { r, g, b, a } end
+    )
     local mockCache = { Font = function() return {} end }
     HeadlessEnv.setGlobal("Cache", mockCache)
     package.loaded["Render.Cache"] = mockCache
     HeadlessEnv.setGlobal("Input", { mouse = function() return { value = function() return 0 end } end })
     HeadlessEnv.setGlobal("Gui", setmetatable({}, {
+        ---@param _ HmGui
+        ---@param k string
+        ---@return (fun(): boolean)|(fun(): { x: number, y: number })|(fun(): number)|(fun())
         __index = function(_, k)
             if k == "isMouseOver" then return function() return false end end
             if k == "containerPos" then return function() return { x = 0, y = 0 } end end
@@ -559,15 +585,31 @@ local function testNearbyCachingAndInvalidation()
     local nearbyCalls, spreadCalls, passedNearbyCount = 0, 0, 0
     local origNearby = MarketIntel.nearby
     local origBestSpreads = MarketIntel.bestSpreads
-    rawset(MarketIntel, "nearby", function(self, ...)
-        nearbyCalls = nearbyCalls + 1
-        return origNearby(self, ...)
-    end)
-    rawset(MarketIntel, "bestSpreads", function(self, galaxy, fromId, now, limit, opts)
-        spreadCalls = spreadCalls + 1
-        if opts and opts.nearby then passedNearbyCount = passedNearbyCount + 1 end
-        return origBestSpreads(self, galaxy, fromId, now, limit, opts)
-    end)
+    rawset(MarketIntel, "nearby",
+        ---@param self MarketIntel
+        ---@param galaxy Galaxy|nil
+        ---@param fromId integer
+        ---@param now number
+        ---@return MarketIntelNearbyRow[]
+        function(self, galaxy, fromId, now)
+            nearbyCalls = nearbyCalls + 1
+            return origNearby(self, galaxy, fromId, now)
+        end
+    )
+    rawset(MarketIntel, "bestSpreads",
+        ---@param self MarketIntel
+        ---@param galaxy Galaxy|nil
+        ---@param fromId integer
+        ---@param now number
+        ---@param limit integer|nil
+        ---@param opts { nearby?: MarketIntelNearbyRow[], maxBudget?: number, cargoCapacity?: number, affordableOnly?: boolean, sortBy?: "trip"|"roi"|"margin", uniqueItems?: boolean }|nil
+        ---@return MarketIntelSpreadRow[]
+        function(self, galaxy, fromId, now, limit, opts)
+            spreadCalls = spreadCalls + 1
+            if opts and opts.nearby then passedNearbyCount = passedNearbyCount + 1 end
+            return origBestSpreads(self, galaxy, fromId, now, limit, opts)
+        end
+    )
 
     ---@class (exact) MarketIntelMockEntity : Entity
     ---@field __index? MarketIntelMockEntity
