@@ -2,12 +2,12 @@
 --- (RichText): what it is, who holds it, how far, what it means to you.
 --- Drawn after everything else (`renderOverlay`), beside the cursor, in the
 --- look of the item card (ItemTooltip).
-local HoverIntent = require("UI.HmGui.Components.HoverIntent")
 local Loaded = require("Shared.Helpers.Loaded")
 local LoreData = require("Shared.Data.LoreData")
 local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local TooltipOverlay = require("UI.HmGui.Components.Hud.TooltipOverlay")
 local C = E.color
 
 ---@class (exact) EntityTooltip
@@ -31,13 +31,16 @@ local PILL_SIZE = 12
 local ROW_SIZE = 12
 local MIN_ROW_H, MIN_NOTE_H = 18, 16
 
----@type RichRef|nil
-local hovered = nil
+---@type fun(ref: RichRef, alpha: number)
+local drawOverlay
 
 --- Show this name's card this frame.
 ---@param ref RichRef
 function EntityTooltip.hover(ref)
-    hovered = ref
+    local key = string.format("entity:%s:%s:%s:%s", ref.kind, tostring(ref.id), tostring(ref.key), ref.name)
+    TooltipOverlay.submit("entity", key, function(alpha)
+        drawOverlay(ref, alpha)
+    end)
 end
 
 ---@param c number[]
@@ -190,18 +193,10 @@ local function wrap(text, font, width)
     return lines
 end
 
---- Draw the card of the name hovered this frame, if any.
----@type HoverIntentState<RichRef>
-local intent = HoverIntent.new()
-
-function EntityTooltip.renderOverlay()
-    local now = hovered
-    hovered = nil
-    if require("UI.HmGui.Views.Gameplay.ContextMenu").isOpen() then now = nil end
-    -- Shown after a short hover and faded in and out (HoverIntent)
-    local key = now and string.format("%s:%s:%s:%s", now.kind, tostring(now.id), tostring(now.key), now.name) or nil
-    local ref, alpha = HoverIntent.step(intent, now, key)
-    if not ref then return end
+--- Draw the card of the hovered name via the shared tooltip overlay.
+---@param ref RichRef
+---@param alpha number
+drawOverlay = function(ref, alpha)
     local card = EntityTooltip.describe(ref)
     if not card then return end
 
@@ -303,6 +298,10 @@ function EntityTooltip.renderOverlay()
     Gui:endContainer()
     Gui:endContainer()
     TooltipFrame.finish()
+end
+
+function EntityTooltip.renderOverlay()
+    TooltipOverlay.renderOverlay()
 end
 
 return EntityTooltip

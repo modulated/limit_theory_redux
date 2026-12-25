@@ -42,6 +42,18 @@ function HoverIntent.new()
     return { shown = nil, shownKey = nil, pendingKey = nil, pendingSince = 0, lostAt = nil, alpha = 0, frame = -1 }
 end
 
+--- Immediately clear any shown or pending card in `state`.
+---@generic T
+---@param state HoverIntentState<T>
+function HoverIntent.reset(state)
+    state.shown = nil
+    state.shownKey = nil
+    state.pendingKey = nil
+    state.pendingSince = 0
+    state.lostAt = nil
+    state.alpha = 0
+end
+
 --- Step `state` with this frame's hovered `target` (nil: none) and its
 --- identity `key`. Returns the target to draw a card for (nil: none) and the
 --- card's alpha, 0 to 1.

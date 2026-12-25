@@ -11,6 +11,7 @@
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local TooltipOverlay = require("UI.HmGui.Components.Hud.TooltipOverlay")
 local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 
 local C = E.color
@@ -25,6 +26,7 @@ local TIP_BORDER  = E.alpha(C.teal, 0.45)
 local TIP_W       = 212
 
 ---@class (exact) HudDialTooltipSpec
+---@field key? string stable HoverIntent identity key across per-frame status updates
 ---@field title string
 ---@field meta string
 ---@field metaColor Color
@@ -71,7 +73,7 @@ local TIP_W       = 212
 ---@field slotHeight fun(size?: number, scale?: number, lined?: boolean): number
 ---@field clearTooltip fun()
 ---@field queueTooltip fun(spec: HudDialTooltipSpec|nil)
----@field drawTooltip fun(spec: HudDialTooltipSpec|nil)
+---@field drawTooltip fun(spec: HudDialTooltipSpec|nil, alpha?: number)
 ---@field flushTooltip fun()
 ---@field draw fun(spec: HudDialSpec): boolean
 local HudDial = {}
@@ -80,9 +82,6 @@ HudDial.SIZE = 48        -- outer dial diameter in 1080p design pixels
 HudDial.ARC_INSET = 10   -- arc diameter = SIZE - ARC_INSET (38px) to prevent edge clipping
 HudDial.STRIP_GAP = 2    -- vertical gap between badge strips and circular dial
 HudDial.STRIP_PAD_Y = 2  -- 1px top + 1px bottom border height on badge pills
-
----@type HudDialTooltipSpec|nil
-local pendingTooltip = nil
 
 ---@param color Color
 ---@param weight number
@@ -117,23 +116,27 @@ function HudDial.slotHeight(size, scale, lined)
     return stripH + HudDial.STRIP_GAP + d + (HudDial.STRIP_GAP + stripH) * (lined and 2 or 1)
 end
 
---- Clear any queued hover tooltip before rendering a row of dials.
+--- Clear any queued dial tooltip and dismiss an active dial tooltip immediately.
 function HudDial.clearTooltip()
-    pendingTooltip = nil
+    TooltipOverlay.dismiss("dial")
 end
 
---- Queue a hover tooltip to be rendered after the dimmed bar container closes.
+--- Queue a hover tooltip to be rendered in the shared end-of-frame overlay pass.
 ---@param spec HudDialTooltipSpec|nil
 function HudDial.queueTooltip(spec)
     if spec ~= nil then
-        pendingTooltip = spec
+        local key = "dial:" .. (spec.key or (spec.title .. "|" .. (spec.hints[1] or "")))
+        TooltipOverlay.submit("dial", key, function(alpha)
+            HudDial.drawTooltip(spec, alpha)
+        end)
     end
 end
 
 --- Render a dial tooltip immediately at viewport-clamped cursor coordinates.
 --- Suppressed whenever `ContextMenu.isOpen()` is true.
 ---@param spec HudDialTooltipSpec|nil
-function HudDial.drawTooltip(spec)
+---@param alpha? number
+function HudDial.drawTooltip(spec, alpha)
     if not spec or ContextMenu.isOpen() then return end
 
     local s = TooltipFrame.scale()
@@ -156,6 +159,7 @@ function HudDial.drawTooltip(spec)
         boosted = true,
         height = tipH,
         scale = s,
+        alpha = alpha,
         preferAbove = true,
         gapX = 12,
         gapY = 12,
@@ -177,14 +181,9 @@ function HudDial.drawTooltip(spec)
     TooltipFrame.finish()
 end
 
---- Flush and clear the queued hover tooltip under full group alpha.
---- Callers should wrap this in `Gui:setGroupAlpha(1)` (and restore prior group
---- alpha afterwards). Suppressed whenever `ContextMenu.isOpen()` is true.
+--- Flush via the shared end-of-frame tooltip overlay arbiter.
 function HudDial.flushTooltip()
-    local spec = pendingTooltip
-    pendingTooltip = nil
-    if not spec or ContextMenu.isOpen() then return end
-    HudDial.drawTooltip(spec)
+    TooltipOverlay.renderOverlay()
 end
 
 --- Draw a circular HUD dial with external top readout strip and bottom keycap
