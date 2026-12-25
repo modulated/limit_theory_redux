@@ -14,8 +14,8 @@ In order: each step builds on the one before.
    (ordered waypoints, current leg, route state) and a `NavigationSystem` that feeds
    `AutoPilotSystem` one leg at a time. On `SystemMap`, shift-click appends a
    waypoint and the route is drawn with an ETA per leg. Add a `ClearRoute` binding. Pure Lua.
-2. **Docking** (started). Still to do: docking ports and an approach path (ships now appear
-   inside the station), and docking as a route waypoint.
+2. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
+   nearest side), NPC ships flying in as the player's does, and docking as a route waypoint.
 3. **Save persistence gaps** (`script/Shared/Save/`). Persist NPC ships across saves (they are
    regenerated on load).
 4. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:

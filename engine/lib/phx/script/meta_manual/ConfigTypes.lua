@@ -221,6 +221,7 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameDocking
 ---@field owner string
 ---@field rangeFactor integer
+---@field clearRadii number
 
 ---@class (exact) ConfigGameEconomyBounties
 ---@field pirate integer

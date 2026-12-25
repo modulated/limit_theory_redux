@@ -189,7 +189,7 @@ do
     local berth = berthAt(5.57, 1.85)
     local dock = berth.dock
     dock.label = "Testhaven"
-    rawset(dock, "entity", { isValid = function() return true end })
+    rawset(dock, "entity", { isValid = function() return true end, get = function() return nil end })
     local b = berth.position
     local pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
     local rot = Quat.Identity()
@@ -234,6 +234,7 @@ do
     local game = setmetatable({
         npcs = { records = { other }, isDocked = function() return false end },
         playerShip = ship,
+        playerHullClass = function() return "S" end,
         player = { setFacing = function(_, f) held = f ~= nil end },
         notify = function() end, clearArrivalAction = function() end, stopAllHarvesting = function() end,
         isMapOpen = function() return false end,
@@ -242,8 +243,23 @@ do
         fadeIntoDock = function(_, _, done) docks = docks + 1; done() end,
     }, BerthMockGameMT)
 
+    -- A small ship: straight to the station's side, quicker
     capital = false
-    check(not BerthApproach.begin(game, dock) and not held, "a small ship docks as it always did")
+    dock.key = "test_1"
+    check(BerthApproach.begin(game, dock) and held and kinematic, "a small ship hands over the helm too")
+    local small = assert(BerthApproach.active)
+    check(not small.capital and small.path.roundTime + small.path.slideTime < 8,
+        "and is in within 8 seconds: " .. small.path.roundTime + small.path.slideTime)
+    for _ = 1, 60 * 8 do BerthApproach.update(game, STEP) end
+    local d = dock.position
+    local off = math.sqrt((pos.x - d.x) ^ 2 + (pos.y - d.y) ^ 2 + (pos.z - d.z) ^ 2)
+    check(docks == 1 and off > dock.radius and off < dock.radius * 1.5, "it docks just off the station: " .. off)
+    local place, out = BerthApproach.launch(game, dock)
+    check(math.abs(place.x - pos.x) + math.abs(place.y - pos.y) + math.abs(place.z - pos.z) < 0.05,
+        "and leaves from the side it came in")
+    check(out.x * (place.x - d.x) + out.y * (place.y - d.y) + out.z * (place.z - d.z) > 0, "pointing out")
+    docks, saves = 0, 0
+    pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
     capital = true
     thrust = 1 -- (still on the throttle as it hands over)
     check(BerthApproach.begin(game, dock) and held and kinematic, "a capital hands over the helm")

@@ -2,6 +2,7 @@ local SpaceStationEntity = require('Modules.Constructs.Entities.SpaceStationEnti
 local Physics = require("Modules.Physics.Components")
 local Repro = require("Shared.Tools.Repro")
 local BuildShapes = require("Modules.Physics.BuildShapes")
+local StationSpace = require("Modules.Physics.StationSpace")
 
 -- Model Generator
 local StationModels = require('Shared.Gen.Models.StationModels')
@@ -86,6 +87,7 @@ function StationGenerator:createStation(seed, config, stats)
             local rb = Repro.during(
                 string.format("station physics: %s, seed %s", tostring(model.archetype), tostring(seed)),
                 function() return BuildShapes.body(mesh) end)
+            StationSpace.mark(rb)
 
             if config.isKinematic ~= nil then
                 rb:setKinematic(config.isKinematic)

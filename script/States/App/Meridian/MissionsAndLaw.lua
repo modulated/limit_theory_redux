@@ -436,7 +436,8 @@ function Meridian:updateRevenge(dt)
     for _, c in ipairs(BountyBoard.contracts) do
         if c.revenge and NpcSystem:isAlive(c.record) then return end
     end
-    Hunts.start(self, "revenge", "Pirate bounty hunters", self.bountyRng, function(from) self:revengeFound(from) end)
+    Hunts.start(self, "revenge", "Pirate bounty hunters", self.bountyRng,
+        function(way) self:revengeFound(way) end)
 end
 
 --- The pirates' hunter has found the player: it and its escorts come in.
@@ -490,7 +491,7 @@ function Meridian:updateWanted(dt)
     -- (under a false name they don't find anyone to hunt)
     if self.hunterTimer > 0 or Hunts.running("law") or require("Modules.Constructs.Systems.Deception").masked(self) then return end
     self.hunterTimer = self.lawRng:getUniformRange(cfg.hunterInterval[1], cfg.hunterInterval[2])
-    Hunts.start(self, "law", "Security hunters", self.lawRng, function(from) self:lawFound(from) end)
+    Hunts.start(self, "law", "Security hunters", self.lawRng, function(way) self:lawFound(way) end)
 end
 
 --- The security hunters have found the player: they come in, more of them

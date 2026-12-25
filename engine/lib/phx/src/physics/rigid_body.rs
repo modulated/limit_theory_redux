@@ -47,6 +47,11 @@ pub type CollisionMask = u32;
  * multiplied in order to maintain the same relative position.
  */
 
+/// The collision group of things ships always run into: stations and worlds.
+/// Every other body is in all the groups but this one, so a mask of this
+/// alone meets nothing else (script/Modules/Physics/StationSpace.lua).
+const STRUCTURE: rp::Group = rp::Group::GROUP_32;
+
 pub(crate) struct RigidBodyParent {
     pub rigid_body: NonNull<RigidBody>,
     pub offset: na::Isometry3<rp::Real>,
@@ -95,7 +100,10 @@ impl RigidBody {
             stand_in: None,
             mass: 1.0,
             collidable: true,
-            collision_group: rp::InteractionGroups::default(),
+            collision_group: rp::InteractionGroups::new(
+                rp::Group::ALL.difference(STRUCTURE),
+                rp::Group::ALL,
+            ),
         });
 
         // The collider stores a reference to the handle for this rigid body

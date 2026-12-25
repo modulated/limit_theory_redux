@@ -432,23 +432,22 @@ end
 function Meridian:completeUndockPlayer()
     local dock = self.docked
     if not dock then return end
-    local p = dock.position
-    local position = Position(p.x, p.y + dock.radius * 1.5 + 0.05, p.z + dock.radius * 0.5)
     self.flow:to(Phase.InSystem, "undocked")
     self.docked = nil
     ShipVoice.play("undocking", { skipCue = true })
     self:uiCoordinator():leaveStationScreen()
+    local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
     local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
     local berth = CapitalBerths.isCapitalHull() and CapitalBerths.berthForDock(dock) or nil
     if berth then
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
-        local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
         BerthApproach.fitTo(berth, self.playerShip)
         BerthApproach.passThrough(self.playerShip)
         berth.fit = 1
     else
-        self:respawnPlayerShip(position, Vec3f(0, 0, -1))
+        self:respawnPlayerShip(BerthApproach.launch(self, dock))
+        BerthApproach.pushOff(self.playerShip)
     end
     self.player:setShip(self.playerShip)
     self.player:setOrbitTarget(nil)

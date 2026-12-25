@@ -1756,6 +1756,7 @@ Config.game = {
     docking = {
         owner       = "security",
         rangeFactor = 4.0, -- [radii] dock from this many station radii away
+        clearRadii  = 5.0, -- [radii] ships this near a station run into nothing but it (StationSpace)
     },
 
     -- The player's cloak (X; Legacy Elements/Components/Cloak): while it is
