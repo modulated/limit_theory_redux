@@ -103,6 +103,7 @@ local inLayer = false
 local fontLog = {}
 ---@type DrawnTextLog[]
 local drawnTexts = {}
+local strokes = 0
 ---@type string[]
 local containerStack = {}
 ---@type TooltipVec2|nil
@@ -147,6 +148,7 @@ HeadlessEnv.setGlobal("Gui", {
     setChildrenAlignment = function() end,
     setBackgroundColor = function() end,
     setBackgroundFade = function() end,
+    strokeBetween = function() strokes = strokes + 1 end,
     setBorderWidth = function() end,
     setBorderColor = function() end,
     setFixedWidth = function() end,
@@ -545,7 +547,9 @@ itemDescriptions["tier_tag"] = {
         headerTint = DEFAULT_STYLE.headerTint,
     },
 }
+strokes = 0
 renderTooltipFor("tier_tag")
+check(strokes == 1, "the tier tag is one shape, not strips stepping down its slant")
 local tagEntry = drawnTexts[5]
 check(tagEntry ~= nil and tagEntry.text == "T4", "tier tag reads T4 with no shape")
 local pillDrawn = false

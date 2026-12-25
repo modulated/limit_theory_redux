@@ -67,7 +67,9 @@ vec3 terrestrialAlbedo(vec3 p, float lat, float h, float cont, float mtn, out fl
   sea = 0.0;
   vec3 alb;
   if (cont < 0.0) {
-    alb = mix(colShallow, colDeep, smoothstep(0.0, 0.10, -cont));
+    // The shelf: narrow off one coast, wide off another
+    float shelf = 0.03 + 0.06 * smoothstep(-0.2, 0.3, pgFbm(p * 3.0 + 51.0, 4));
+    alb = mix(colShallow, colDeep, smoothstep(0.0, shelf, -cont));
     // Blooms of plankton, drawn out by the currents
     if (stain > 0.0) {
       vec3 w = pgWarp(p * 3.0, 5);
@@ -89,15 +91,20 @@ vec3 terrestrialAlbedo(vec3 p, float lat, float h, float cont, float mtn, out fl
     alb = mix(alb, colForest * (0.75 + 0.5 * tone), smoothstep(0.5, 0.75, wet));
     alb = mix(alb, colTundra, smoothstep(0.55, 0.70, lat));
     float rock = mtn * mountains;
+    // Uplands: the growth thins and the bare ground shows as the land rises
+    alb = mix(alb, mix(colRock, colTundra, 0.35), 0.65 * smoothstep(0.16, 0.34, h + broad * 0.12));
     alb = mix(alb, colRock, clamp(smoothstep(0.25, 0.6, rock) + smoothstep(0.35, 0.55, h), 0.0, 1.0));
     // Hills and the valleys between them, seen even with the star overhead,
     // when no slope is in shade: worn ground is dark low down, pale on the crests
     // Strongest in the ranges, and here and there on the plains: everywhere
     // alike, the crests join up into a net
     float hills = pgRidge(p * 9.0 * landScale + pgWarp(p * 4.0, 6) * 1.6, 8);
-    float hilly = clamp(0.1 + 0.6 * smoothstep(-0.05, 0.35, pgFbm(p * 4.0 + 41.0, 5)) + rock * 1.2, 0.0, 1.0);
-    alb *= mix(1.0, mix(0.5, 1.25, smoothstep(0.15, 0.95, hills)), hilly);
-    alb = mix(alb, colSnow, smoothstep(0.50, 0.60, h + lat * 0.35));
+    float hilly = clamp(0.45 + 0.45 * smoothstep(-0.05, 0.35, pgFbm(p * 4.0 + 41.0, 5)) + rock * 1.2, 0.0, 1.0);
+    alb *= mix(1.0, mix(0.42, 1.35, smoothstep(0.15, 0.95, hills)), hilly);
+    // The ranges themselves: their valleys in shade, their crests bare and pale
+    float range = smoothstep(0.02, 0.2, cont) * min(mountains, 1.0);
+    alb *= mix(1.0, mix(0.5, 1.3, smoothstep(0.12, 0.7, mtn)), 0.8 * range);
+    alb = mix(alb, colSnow, smoothstep(0.60, 0.74, h + lat * 0.35));
     alb *= 0.8 + 0.4 * (pgFbm(p * 60.0, 5) * 0.5 + 0.5);
   }
   float ice = pgIceCap(p, lat, iceCap);
@@ -512,24 +519,31 @@ vec3 albedoAt(vec3 n, out float sea) {
 
 float clouds(vec3 n) {
   vec3 a = n;
-  // a few storms curl the field
+  // A few storms bend the field: its broad shapes only, and gently. Wound
+  // tighter, or with the fine detail bent too, it smears into a drawn spiral
   for (int i = 0; i < 3; i++) {
     vec3 c = normalize(vec3(pgHash(seedOffset + vec3(i, 1, 0)), pgHash(seedOffset + vec3(i, 2, 0)),
                             pgHash(seedOffset + vec3(i, 3, 0))) * 2.0 - 1.0);
-    float k = (pgHash(seedOffset + vec3(i, 4, 0)) > 0.5 ? 1.0 : -1.0) * (2.2 + float(i) * 0.5);
-    a = pgSwirl(a, c, k * sign(c.y + 1e-3), 0.12 + 0.05 * float(i));
+    float k = (pgHash(seedOffset + vec3(i, 4, 0)) > 0.5 ? 1.0 : -1.0) * (0.7 + float(i) * 0.15);
+    a = pgSwirl(a, c, k * sign(c.y + 1e-3), 0.22 + 0.06 * float(i));
   }
-  vec3 q = a + seedOffset;
+  vec3 q = a + seedOffset, s = n + seedOffset;
   vec3 w = pgWarp(q * 2.1, 4);
   float lat = abs(a.y);
   float belt = 0.55 + 0.35 * exp(-pow(lat / 0.12, 2.0)) + 0.35 * exp(-pow((lat - 0.62) / 0.15, 2.0))
              - 0.25 * exp(-pow((lat - 0.33) / 0.10, 2.0));
-  float base = pgFbm(vec3(q.x, q.y * 1.6, q.z) * 3.0 + w * 1.4, 8);
-  float detail = pgFbm(q * 28.0 + w * 3.0, 5) * 0.18;
+  vec3 ws = pgWarp(s * 5.0 + 17.0, 4);
+  float base = pgFbm(vec3(q.x, q.y * 1.6, q.z) * 3.0 + w * 1.4, 3)
+             + pgFbm(vec3(s.x, s.y * 1.3, s.z) * 22.0 + ws * 2.2, 6) * 0.17;
+  float detail = pgFbm(s * 60.0 + ws * 4.0, 4) * 0.12;
   float cu = smoothstep(-0.02 - 0.35 * cloudSoft, 0.26 + 0.25 * cloudSoft,
                         base + detail * (1.0 - 0.7 * cloudSoft) - (0.22 - belt * cloudCover * 0.45));
+  // Thick cloud is heaped, not a flat sheet: towers and the gaps between
+  float heap = pgRidge(s * 16.0 + ws * 1.5, 6);
+  cu *= mix(mix(0.72, 1.0, smoothstep(0.2, 0.85, heap)), 1.0,
+            max(cloudSoft, smoothstep(0.9, 1.4, cloudCover))); // a whole deck is smooth
   // high streaky cirrus
-  float ci = pgFbm(vec3(q.x * 2.5, q.y * 11.0, q.z * 2.5) + w * 2.5, 7);
+  float ci = pgFbm(vec3(s.x * 2.5, s.y * 8.0, s.z * 2.5) + w * 2.5, 7);
   ci = smoothstep(0.18, 0.55, ci) * 0.45 * smoothstep(0.2, 0.6, lat + 0.2);
   return clamp((cu + ci * (1.0 - cu)) * min(cloudCover * 1.5, 1.0), 0.0, 1.0);
 }
@@ -562,7 +576,7 @@ void main() {
   if (isSea < 1.0) {
     vec3 tx = normalize(cross(n, abs(n.y) < 0.99 ? vec3(0, 1, 0) : vec3(1, 0, 0)));
     vec3 ty = cross(n, tx);
-    float e = 1.5 / genSize.x;
+    float e = 2.0 / genSize.x;
     float f1;
     float hx = heightAt(normalize(n + tx * e), f1);
     float hy = heightAt(normalize(n + ty * e), f1);

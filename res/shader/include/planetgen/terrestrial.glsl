@@ -13,14 +13,15 @@
 // masses (1 Earth-like, more smaller ones), `sea` raises the sea.
 float pgContinents(vec3 p, float scale, float sea) {
   vec3 w = pgWarp(p * 1.1 * scale, 4);
-  return pgFbm(p * 1.25 * scale + w * 0.9, 9) - sea;
+  // the finer field frays the coasts into bays, headlands and islands
+  return pgFbm(p * 1.25 * scale + w * 0.9, 9) + pgFbm(p * 9.0 * scale + w * 2.0, 6) * 0.07 - sea;
 }
 
 // How mountainous the land is here, [0, 1]: ranges inland, not at the coast
 float pgMountains(vec3 p, float scale, float cont) {
   float land = smoothstep(-0.02, 0.12, cont);
-  return pgRidge(p * 3.5 * scale + vec3(3.1), 9) * land
-       * smoothstep(0.05, 0.35, cont + pgFbm(p * 2.0, 3) * 0.25);
+  return pgRidge(p * 3.5 * scale + vec3(3.1), 7) * land
+       * smoothstep(0.0, 0.26, cont + pgFbm(p * 2.0, 3) * 0.3);
 }
 
 // The height, about [-0.6, 1] (0 the shore), the continent field, and the
@@ -34,6 +35,7 @@ float pgTerrain(vec3 p, float scale, float sea, float mountains, out float cont,
   }
   mtn = pgMountains(p, scale, cont);
   return cont * 0.6 + mtn * 0.55 * mountains
+       + pgRidge(p * 11.0 * scale + 7.0, 6) * 0.09 * land
        + pgFbm(p * 24.0, 6) * 0.03 * land;
 }
 
