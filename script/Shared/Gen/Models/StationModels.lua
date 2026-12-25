@@ -122,6 +122,10 @@ local function buildSkyline(k, s)
         k:mast(0, 4.4, 0, 2.8, 0.05)
     end)
 
+    for _, x in ipairs({ -2.0, 2.0 }) do
+        for _, side in ipairs({ -1, 1 }) do k:bay({ x, 0.1, side * 6.0 }, { 0, 0, side }, 1.15, 80 + x + side + s) end
+    end
+
     -- Docking piers at both ends, long and low
     for _, side in ipairs({ -1, 1 }) do
         for _, z in ipairs({ -3.1, 0, 3.1 }) do
@@ -215,6 +219,11 @@ local function buildVigil(k, s)
         if i % 6 == 3 then k:hangar(face, 0.5, 0.5, 0.5, 0.42) else k:windows(face, 80 + i + s, 0.6) end
     end
     k:body(ring(12), { { -1.3, 1.5 }, { -0.95, 6.1 }, { 0.12, 6.3 } })
+    -- (to the front and back: the halo stands across the way out at the sides)
+    for i, turn in ipairs({ 3, 5, 11, 13 }) do
+        local cs, sn = cos(turn * pi / 8), sin(turn * pi / 8)
+        k:bay({ cs * 6.15, -0.53, sn * 6.15 }, { cs, 0, sn }, 1.1, 90 + i + s)
+    end
 
     -- The halo, upright behind the spires, turning
     k:turning({ 0, 3.0, 2.7 }, { 0, 0, 1 }, 0.02, function(halo)
@@ -360,6 +369,18 @@ local function buildLantern(k, s)
         end
     end
 
+    -- Hangars in the shade of the low shells, out on arms between the hanging ones
+    for i = 0, 4 do
+        local a = (i + 0.5) / 5 * 2 * pi
+        local cs, sn = cos(a), sin(a)
+        k:within({ cs * 3.7, -1.75, sn * 3.7 }, { { -sn, 0, cs }, { cs, 0, sn }, { 0, 1, 0 } }, function()
+            local hall = k:solid(k.hull, slab(0.3), { { -0.7, 0.45, 0.3 }, { -0.5, 0.72, 0.5 }, { 0.75, 0.72, 0.5 } })
+            k:dress({ hall[2] }, 70 + i + s, 0.6, 3, 0.2)
+        end)
+        k:strut(k.trim, { cs * 1.2, -1.5, sn * 1.2 }, { cs * 3.2, -1.7, sn * 3.2 }, 0.16, 8)
+        k:bay({ cs * 4.6, -1.75, sn * 4.6 }, { cs, 0, sn }, 1.05, 90 + i + s)
+    end
+
     -- Guns at the tips of the low shells, and under the hanging ones
     for _, i in ipairs({ 0, 2, 4, 1, 3 }) do
         local c, n = cos(i / 5 * 2 * pi + pi / 5), sin(i / 5 * 2 * pi + pi / 5)
@@ -405,6 +426,10 @@ local function buildRefinery(k, s)
     k:mast(0.6, 5.0, 0.5, 1.5, 0.03)
     k:dish({ -1.1, 5.4, 0.4 }, 0.8, { { 1, 0, 0 }, { -0.5, 0.6, 0.62 }, { 0, -0.7, 0.7 } })
     k:flareStack(2.1, 2.7, -0.8, 5.7)
+    for i, at in ipairs({ { 0, 1.4, 2.5 }, { 0.4, -0.8, 2.4 }, { -0.3, 4.1, 1.3 }, { 0.3, -3.0, 1.3 } }) do
+        local side = i % 2 == 1 and 1 or -1
+        k:cradle({ at[1], at[2], at[3] * side }, { 0, 0, side }, i % 3 == 1 and 1.1 or 0.55, 100 + i + s)
+    end
 
     -- A big tank or a pair of small ones in each corner of the frame
     for i, x in ipairs({ -5.5, 5.85 }) do
@@ -545,6 +570,11 @@ local function buildShipyard(k, s)
     k:mast(0.2, 5.5, 0.6, 2.8, 0.05)
     k:mast(-0.7, 4.2, -0.6, 1.7, 0.03)
     k:dish({ 0.9, 4.7, -0.5 }, 0.7, { { 1, 0, 0 }, { 0.5, 0.6, -0.62 }, { 0, 0.7, 0.7 } })
+    for _, side in ipairs({ -1, 1 }) do
+        k:cradle({ 0, side > 0 and -0.1 or 0.9, side * 3.6 }, { 0, 0, side }, 1.1, 100 + side + s)
+        k:cradle({ 0, 3.2, side > 0 and 1.8 or -1.2 }, { 0, 0, side }, 0.55, 104 + side + s)
+        k:cradle({ -0.2, -2.9, side * 1.7 }, { 0, 0, side }, 1.1, 108 + side + s)
+    end
     k:within({ -0.2, -4.0, 0 }, DOWN, function()
         k:mast(0, 0, 0, 2.4, 0.05)
         k:tank({ 0, 1.0, 1.0 }, 0.5, 0.7, 30 + s)
@@ -579,6 +609,7 @@ local function buildOutpost(k, s)
     k:module({ -1.6, -0.2, 0.3 }, { 0.7, 1.0, 1.0 }, 3 + s, 0.4)
     k:module({ 0.1, -2.4, 0 }, { 1.0, 0.9, 0.9 }, 4 + s, 0.35)
     if chance(s + 3) > 0.4 then k:module({ 1.7, 0.5, -0.4 }, { 0.6, 0.8, 0.8 }, 5 + s, 0.5) end
+    for _, side in ipairs({ -1, 1 }) do k:bay({ 0, 0.4, side * 1.4 }, { 0, 0, side }, 1.1, 90 + side + s) end
     k:tank({ 4.4, 1.9, 0 }, 0.85, 0.8, 20 + s)
     k:tank({ 4.4, -1.9, 0 }, 0.85, 0.8, 21 + s)
     k:strut(k.trim, { 4.4, -3.4, 0 }, { 4.4, 3.4, 0 }, 0.10, 6)
@@ -648,6 +679,7 @@ end
 ---@field parts StationModelPart[]
 ---@field archetype string
 ---@field hardpoints StationTurretHardpoint[]
+---@field ports StationModelPort[]
 
 --- Generate a station. Pirate hideouts (`hideout`) and belt mining outposts
 --- (`miningOutpost`) are built into carved asteroids (AsteroidBaseModels);
@@ -673,8 +705,8 @@ function StationModels.generate(seed, config)
     local family = FAMILIES[config.family or ""] or FAMILIES[FAMILY_OF[archetype]]
     local kit = StationKit.new(family.kit)
     family.build(kit, floor(rng:getUniform() * 1000))
-    local meshes, parts, core, hardpoints = kit:finish(LOOKS[family.look], family.scale, config.material)
-    return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints }
+    local meshes, parts, core, hardpoints, ports = kit:finish(LOOKS[family.look], family.scale, config.material)
+    return { mesh = core, meshes = meshes, parts = parts, archetype = archetype, hardpoints = hardpoints, ports = ports }
 end
 
 return StationModels

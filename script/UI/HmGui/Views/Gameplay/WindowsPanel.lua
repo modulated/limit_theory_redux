@@ -19,15 +19,20 @@ local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ScrollBar = require("UI.HmGui.Components.ScrollBar")
 local StationNames = require("Shared.Generation.StationNames")
+local TextEntry = require("UI.HmGui.Components.TextEntry")
+local WeaponGroupTable = require("UI.HmGui.Components.WeaponGroupTable")
+local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
+local Copy = require("Shared.Copy")
 
 -- The drawer: one window on the left edge of the screen, its tabs opened
 -- and closed by key (Meridian:toggleWindow):
 --
 --   Inventory (I)  the credits and what is in the hold
 --   Ship (U)       your ship: its state and its fit
+--   Fleet (O)      every ship you own, and where each is parked
 --   Standings (Y)  each faction's view of the player and what it means
 --   Career (K)     your rank in each profession and what it gives
---   Holdings (P)   what you own besides: ships, outposts, forces
+--   Holdings (P)   what you own besides: outposts, forces
 --   Academy (B)    a new pilot's training: tasks, rewards and a new hull
 --
 -- It fades into the screen rather than sitting in a box. While it is open
@@ -36,8 +41,8 @@ local StationNames = require("Shared.Generation.StationNames")
 local WindowsPanel = {}
 
 local C = E.color
-local WIDTH = 540        -- the drawer, fade included
-local SOLID = 470        -- how much of it is solid before it fades
+local WIDTH = 610        -- the drawer, fade included
+local SOLID = 530        -- how much of it is solid before it fades
 local PAD = 32           -- the content's left and right padding
 -- The content: inside the solid part, clear of the fade by a pad
 local INNER = SOLID - 2 * PAD
@@ -455,6 +460,17 @@ end
 -- Ship: your ship's state and what it has fitted
 ------------------------------------------------------------------------------
 
+---@type WeaponGroupTableStyle
+local GROUP_STYLE = {
+    ---@param size number
+    ---@return number
+    px = function(size) return size end,
+    ---@param size number
+    ---@param strong boolean
+    ---@return Font
+    font = function(size, strong) return E.font(size, strong and "medium" or "regular") end,
+}
+
 ---@param game Meridian
 local function shipTab(game)
     local ship = PlayerFleet:active()
@@ -526,6 +542,11 @@ local function shipTab(game)
     end
     local filled = 0
     for _, s in ipairs(slots) do if s.name then filled = filled + 1 end end
+    -- Which guns fire together, and on which key
+    if #game:shipGuns() > 0 then
+        labels("Weapon groups")
+        WeaponGroupTable.draw(game, INNER, GROUP_STYLE)
+    end
     labels(string.format("Fit · %d of %d", filled, #slots))
     if #slots == 0 then empty("Nothing to fit.") end
     local cardW = (INNER - 8) / 2
@@ -542,6 +563,7 @@ local function shipTab(game)
         end
         Gui:endContainer()
     end
+
 end
 
 ------------------------------------------------------------------------------
@@ -818,6 +840,102 @@ local function career(_game)
 end
 
 ------------------------------------------------------------------------------
+-- Fleet: every ship you own, where it is and what is in it
+------------------------------------------------------------------------------
+
+--- The ship being renamed, and what has been typed so far
+---@type { id: integer, text: string, fresh: boolean }|nil
+local renaming = nil
+
+--- Where a ship is, and how far that is by gate.
+---@param game Meridian
+---@param ship PlayerShip
+---@return string where, string|nil away
+function WindowsPanel.whereIs(game, ship)
+    local systems = game.galaxy and game.galaxy.systems or {}
+    if ship == PlayerFleet:active() then
+        local here = systems[game.currentSystemId]
+        return here and "In flight in " .. here.name or "In flight", nil
+    end
+    local where = "Parked at " .. WindowsPanel.resolveStationName(game, ship.stationKey)
+    local sysId = tonumber((ship.stationKey or ""):match("^(%d+):"))
+    if not sysId then return where, nil end
+    local id = math.floor(sysId)
+    if systems[id] then where = where .. ", " .. systems[id].name end
+    if id == game.currentSystemId then return where, "in this system" end
+    local jumps = BountyBoard.jumpsBetween(game.galaxy, game.currentSystemId, id)
+    return where, jumps and Copy.plural(jumps, "jump") or "no way there"
+end
+
+---@param ship PlayerShip
+local function finishRename(ship)
+    if renaming and renaming.id == ship.id then
+        PlayerFleet:rename(ship, renaming.text)
+        renaming = nil
+        TextEntry.blur()
+    end
+end
+
+---@param game Meridian
+local function fleet(game)
+    local ships = PlayerFleet:all()
+    local active = PlayerFleet:active()
+    table.sort(ships, function(a, b)
+        if (a == active) ~= (b == active) then return a == active end
+        return a.id < b.id
+    end)
+    labels("Your ships", tostring(#ships))
+    local inner = INNER - 24
+    for _, ship in ipairs(ships) do
+        local flown = ship == active
+        local hull = PlayerFleet.hullOf(ship)
+        card(INNER, flown and C.tealSoft or C.hair, function()
+            Gui:setSpacing(6)
+            local editing = renaming and renaming.id == ship.id and renaming or nil
+            local wasEditing = editing ~= nil
+            E.splitRow(inner, function(availW)
+                if not editing then
+                    local f = E.font(16, "medium")
+                    Gui:text(E.truncate(ship.name, f, availW), f, C.text)
+                    return
+                end
+                Gui:beginStackContainer()
+                Gui:setFixedSize(availW - 8, 26)
+                Gui:setBackgroundColor(C.hover)
+                Gui:setBorderWidth(1)
+                Gui:setBorderColor(C.teal)
+                Gui:setPaddingEx(8, 0, 8, 0)
+                TextEntry.text("fleet:" .. ship.id, editing.text, { width = availW - 24, height = 26, size = 14 },
+                    function(typed) editing.text = typed:sub(1, PlayerFleet.NAME_MAX) end):render()
+                if editing.fresh then
+                    Gui:setFocus(true)
+                    editing.fresh = false
+                elseif Input:isPressed(Button.KeyboardEnter) or Input:isPressed(Button.KeyboardNumpadEnter) then
+                    finishRename(ship)
+                end
+                Gui:endContainer()
+            end, function()
+                if E.button(wasEditing and "Save" or "Rename", 92) then
+                    if wasEditing then
+                        finishRename(ship)
+                    else
+                        renaming = { id = ship.id, text = ship.name, fresh = true }
+                    end
+                end
+            end, { rightWidth = 92 })
+            E.label(string.format("%s%s · class %s", flown and "Flying now · " or "",
+                hull and hull.displayName or "?", hull and hull.class or "?"))
+            local where, away = WindowsPanel.whereIs(game, ship)
+            E.para(away and where .. " · " .. away or where, E.font(12), C.sub, inner)
+            E.para(PlayerFleet.describe(ship), E.font(12), C.dim, inner)
+        end)
+    end
+    if #ships == 1 then
+        empty("Buy a hull at a station's market and commission it on the Fitting tab to own another ship.")
+    end
+end
+
+------------------------------------------------------------------------------
 -- Holdings: what you own besides the hold
 ------------------------------------------------------------------------------
 
@@ -854,27 +972,6 @@ local function holdings(game)
     count(crew + mercs + drones, "Forces", third)
     Gui:endContainer()
 
-    -- The fleet: each ship, the one flown first
-    labels("Fleet", string.format("%d ship%s", #ships, #ships == 1 and "" or "s"))
-    local active = PlayerFleet:active()
-    local system = game.galaxy and game.galaxy.systems and game.galaxy.systems[game.currentSystemId]
-    for _, ship in ipairs(ships) do
-        local flown = ship == active
-        local hull = PlayerFleet.hullOf(ship)
-        card(INNER, flown and C.tealSoft or C.hair, function()
-            E.splitRow(INNER - 24, ship.name, flown and "ACTIVE" or nil, {
-                leftFont = E.font(14, "medium"),
-                leftColor = C.text,
-                rightFont = E.font(E.type.label, "medium"),
-                rightColor = C.teal,
-            })
-            local where = flown and ("in flight" .. (system and (" · " .. system.name) or ""))
-                or ("parked · " .. WindowsPanel.resolveStationName(game, ship.stationKey))
-            E.para(string.format("%s · %s", hull and hull.displayName or "?", where), E.font(12), C.dim, INNER - 24)
-        end)
-    end
-
-    E.hairline(INNER)
     labels("Outposts", tostring(#outposts))
     if #outposts == 0 then
         empty("No outposts yet. Deploy one from a kit at a planet, moon or belt.")
@@ -911,6 +1008,7 @@ end
 WindowsPanel.TABS = {
     { id = "inventory", label = "Inventory", binding = GeneralActions.Inventory, body = inventory },
     { id = "ship", label = "Ship", binding = GeneralActions.Ship, body = shipTab },
+    { id = "fleet", label = "Fleet", binding = GeneralActions.Fleet, body = fleet },
     { id = "standings", label = "Standings", binding = GeneralActions.Standings, body = standings },
     { id = "career", label = "Career", binding = GeneralActions.Career, body = career },
     { id = "holdings", label = "Holdings", binding = GeneralActions.Holdings, body = holdings },

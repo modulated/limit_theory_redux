@@ -132,6 +132,7 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field zone ResourceZone
 
 ---@class (exact) ResourceZones
+---@field spinAxis fun(seed: GameSeed): number, number, number
 ---@field zones ResourceZone[] zones in the current star system
 ---@field persisted table<string, ResourceZonePersisted> persisted state keyed by "sysId:zoneId"
 ---@field torn TornRiftsSave
@@ -379,6 +380,19 @@ local function drawSegmentBeam(pass, eye, ax, ay, az, bx, by, bz, width, r, g, b
     drawJet(pass, eye, ax, ay, az, dx / len, dy / len, dz / len, len, width, r, g, b, alpha, seed)
 end
 
+--- The way a radiation zone's star spins: a tilted axis of its own (a unit
+--- vector). A game's seed may be 64 bits wide (cdata), which the maths library
+--- does not take: only the remainder is turned into a number.
+---@param seed GameSeed
+---@return number x
+---@return number y
+---@return number z
+function ResourceZones.spinAxis(seed)
+    local tilt = 0.35 + (tonumber(seed % 100) or 0) / 100 * 0.45
+    local turn = (tonumber(seed % 360) or 0) / 360 * math.pi * 2
+    return math.sin(tilt) * math.cos(turn), math.cos(tilt), math.sin(tilt) * math.sin(turn)
+end
+
 --- Build the additive render callback for a streamed Pulsar / Radiation Anomaly.
 --- Realistic astrophysical / sci-fi visual:
 ---   * Dense white-blue ionized core + layered corona glow
@@ -389,14 +403,7 @@ end
 ---@return fun(_entity: Entity, blendMode: integer)
 local function makeRadiationRenderer(zone)
     local phase = tonumber(zone.seed % 65536) or 0
-    -- Deterministic tilted spin axis for this pulsar/anomaly
-    ---@type number
-    local tiltA = 0.35 + ((zone.seed % 100) / 100) * 0.45
-    ---@type number
-    local tiltAz = ((zone.seed % 360) / 360) * math.pi * 2
-    local ax = math.sin(tiltA) * math.cos(tiltAz)
-    local ay = math.cos(tiltA)
-    local az = math.sin(tiltA) * math.sin(tiltAz)
+    local ax, ay, az = ResourceZones.spinAxis(zone.seed)
     -- Orthonormal equatorial basis (u, v) perpendicular to spin axis (ax, ay, az)
     local refX, refY, refZ = 0, 1, 0
     if math.abs(ay) > 0.92 then refX, refY, refZ = 1, 0, 0 end

@@ -275,7 +275,11 @@ local function assembleAsteroidBase(rockMesh, cave, archetype, rng, config)
     rockParams.tintSeed = (cave.seed % 100.0) / 100.0
     rockMat:commit()
 
-    local works, parts, _, hardpoints = kit:finish(LOOKS[archetype], 1, config.material)
+    -- The way in is the tunnel: there is room for any ship
+    kit.ports[1] = { kind = "bay", place = { 0, 0, cave.mouthZ + 1.2 }, out = { 0, 0, -1 }, along = { 1, 0, 0 },
+        half = cave.tunnelR * 0.6, depth = 2.6 }
+
+    local works, parts, _, hardpoints, ports = kit:finish(LOOKS[archetype], 1, config.material)
     local meshes = MeshBuilder.assemble({ { mesh = rockMesh, material = rockMat } })
     for _, mesh in ipairs(works) do meshes[#meshes + 1] = mesh end
 
@@ -285,6 +289,7 @@ local function assembleAsteroidBase(rockMesh, cave, archetype, rng, config)
         archetype = archetype,
         parts     = parts,
         hardpoints = hardpoints,
+        ports     = ports,
         cave      = cave,
     }
 end

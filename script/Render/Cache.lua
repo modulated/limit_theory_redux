@@ -6,6 +6,7 @@
 ---@field File fun(path: string): string|nil
 ---@field Font fun(name: string, size: number): Font
 ---@field Shader fun(vs: string, fs: string): Shader
+---@field WatchShader fun(key: string): boolean
 ---@field GetShader fun(key: string): Shader|nil
 ---@field GetShaderKeys fun(): string[]
 ---@field GetShaderInfo fun(key: string): { vsPath: string, fsPath: string }|nil
@@ -168,13 +169,24 @@ function Cache.Shader(vs, fs)
     shaders[key] = self
     shaderInfo[key] = { vsPath = vsPath, fsPath = fsPath }
 
-    if ShaderWatcher and ShaderWatcher.IsActive() then
-        local vsFile = Resource.GetPath(ResourceType.Shader, vsPath)
-        local fsFile = Resource.GetPath(ResourceType.Shader, fsPath)
-        ShaderWatcher.Register(key, vsFile, fsFile)
-    end
+    if ShaderWatcher and ShaderWatcher.IsActive() then Cache.WatchShader(key) end
 
     return self
+end
+
+--- Have the watcher reload a cached shader when its files change. One whose
+--- files are missing (it draws as the error shader) is not watched.
+---@param key string
+---@return boolean watched
+function Cache.WatchShader(key)
+    local info = shaderInfo[key]
+    if not info or not Resource.Exists(ResourceType.Shader, info.vsPath)
+        or not Resource.Exists(ResourceType.Shader, info.fsPath) then
+        return false
+    end
+    ShaderWatcher.Register(key, Resource.GetPath(ResourceType.Shader, info.vsPath),
+        Resource.GetPath(ResourceType.Shader, info.fsPath))
+    return true
 end
 
 --- Look up an already-cached shader by its canonical `vs:fs` key.

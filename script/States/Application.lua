@@ -6,6 +6,7 @@ local HitchRecorder = require('Shared.Tools.HitchRecorder')
 local GeneralActions = require('Input.ActionBindings.GeneralActions')
 local CursorManager = require('Input.CursorManager')
 local ErrorHandler = require('Core.Util.ErrorHandler')
+local Survive = require('Core.Util.Survive')
 
 ---@class (exact) Application
 ---@field resX integer
@@ -118,20 +119,21 @@ end
 --- loses its frame's work, is reported like a crash (ErrorHandler), and the
 --- game goes on: one bad value in one frame is no reason to lose the rest.
 ---
---- Not while drawing: a pass, a clip rectangle or a panel is left open there,
---- and the engine cannot finish the frame. And not in a run without a window
---- or one that takes a picture: those are tests, and a test must fail.
+--- One that fails while drawing leaves a pass, clip rectangles, panels and
+--- profiler scopes open: they are closed, and the rest of the frame is drawn.
 ---@param handler fun(eventData: EventData, payload: PayloadValue|nil)
 ---@param eventData EventData
 ---@param payload PayloadValue|nil
 function Application:dispatch(handler, eventData, payload)
-    local stage = eventData:frameStage()
-    if self.captureMode or stage == FrameStage.PreRender or stage == FrameStage.Render
-        or stage == FrameStage.PostRender or Engine:isHeadless() then
+    if not Survive.enabled then
         handler(eventData, payload)
         return
     end
+    local depth = Profiler.Depth()
     if xpcall(handler, ErrorHandler, eventData, payload) then return end
+    Renderer:abandonFrame()
+    Gui:abandonFrame()
+    Profiler.Unwind(depth)
     self.handlerErrors = self.handlerErrors or {}
     if not Application.goesOn(self.handlerErrors, Engine:getTime()) then
         printf('Too many errors in a minute: the game cannot go on')
@@ -184,6 +186,7 @@ function Application:appInit()
     self.eventsRegistered = false
     self.capturePath = os.getenv('MERIDIAN_CAPTURE')
     self.captureMode = self.capturePath ~= nil
+    Survive.enabled = not self.captureMode and not Engine:isHeadless()
     self.captureFrame = tonumber(os.getenv('MERIDIAN_CAPTURE_FRAME')) or 120
     self.captureGcFrame = tonumber(os.getenv('MERIDIAN_CAPTURE_GC_FRAME'))
     self.captureExtraFrames = {}

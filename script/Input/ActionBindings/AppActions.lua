@@ -65,13 +65,19 @@ local AppActions = {
     ---@type ActionBinding
     TimeAccel = ActionBinding({
         label = "Time acceleration (hold)", group = "Debug", allowWhileTyping = true,
-        keyboard = { Control.Single(Button.KeyboardF4) },
+        keyboard = {
+            Control.Combo(Button.KeyboardControlLeft, Button.KeyboardF4),
+            Control.Combo(Button.KeyboardControlRight, Button.KeyboardF4),
+        },
     }),
 
     ---@type ActionBinding
     ToggleMetrics = ActionBinding({
         label = "Toggle metrics", group = "Debug",
-        keyboard = { Control.Single(Button.KeyboardF6) },
+        keyboard = {
+            Control.Combo(Button.KeyboardControlLeft, Button.KeyboardF6),
+            Control.Combo(Button.KeyboardControlRight, Button.KeyboardF6),
+        },
     }),
 }
 

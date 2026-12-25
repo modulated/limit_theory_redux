@@ -143,6 +143,10 @@ end
 ---@field fitAcross number|nil half its beam
 ---@field fitLift number|nil how far its middle is above the ship's (a tall bridge)
 ---@field lane Vec3f|nil the way a ship is sliding into it now
+---@field port PortPlace|nil it is no capital berth but one of the station's ports: the only way in is against `right`
+---@field holder NpcRecord|nil the ship that lies in it (DockGlide)
+---@field run number|nil how far a ship flies straight to it (a port)
+---@field facing Vec3f|nil the way a ship lies in it, if not bow first (a cradle)
 
 --- Return the exterior Capital Berth record for a station dock, if any.
 ---@param dock StationDock

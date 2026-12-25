@@ -812,6 +812,7 @@ Config.game = {
         playerRange     = Units.km(50),   -- how far off a rock's surface the mining laser reaches (x scanRange)
         rockRadiusScale = 1.4,   -- [ratio] a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
+        surveyMarkerRange = Units.km(1000), -- a rock whose ore is known is marked in the view this near
         playerScanInterval = 0.3, -- seconds between looks for a rock in reach
         -- What the rocks hold is data: res/data/ores.toml
     },
@@ -1170,6 +1171,16 @@ Config.game = {
         activity = { cloaked = 0.1, still = 0.8, firing = 1.8, scanning = 1.8, warp = 2.0 },
         stillSpeed = 0.15, stillTime = 10, stillLoss = 0.3, hiddenLoss = 1.5,
         arrive = Units.km(45), -- how far off they come out of warp
+        -- A war fleet's scouts: how far off one circles (`far`, closing to
+        -- `near` as its fix firms up); it sees `near` / distance as well,
+        -- between `sees`; `again` seconds after one is lost comes the next,
+        -- and `patience` of them lost keeps the fleet home (`standDown`
+        -- seconds, for the waves of a system under attack). The player's own
+        -- fleet beside them makes them `fleetLoud` times as loud.
+        scouts = {
+            far = Units.km(60), near = Units.km(25), sees = { 0.5, 1.5 }, again = 180, patience = 3, standDown = 600,
+            fleetLoud = 1.5, health = 160, shield = 90,
+        },
     },
 
     -- A name made: the pirates' Infamy and the hunters' Renown

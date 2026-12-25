@@ -212,6 +212,16 @@ assert(hour)
 check(PlayerCargo:count(pearl.id) == 1 and PlayerCargo:count(hour.id) == 1, "it can leave a pearl and an hour")
 check(rift.remaining == 0 and Rifts.at(game:shipPosition()) == nil, "nothing left to rake")
 
+-- A radiation zone's look, in a game with a 64-bit seed (every new game's)
+do
+    local x, y, z = ResourceZones.spinAxis(15474626648517969679ULL)
+    check(type(x) == "number" and math.abs(x * x + y * y + z * z - 1) < 1e-9, "a 64-bit seed gives a radiation zone its axis")
+    local x1, y1, z1 = ResourceZones.spinAxis(733)
+    local x2, y2, z2 = ResourceZones.spinAxis(733ULL)
+    check(x1 == x2 and y1 == y2 and z1 == z2, "the same one as that seed as a plain number")
+    check(y1 ~= y, "and another seed another")
+end
+
 print("Fading")
 rift = riftsAt(5)[1]
 assert(rift)

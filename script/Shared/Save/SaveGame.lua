@@ -28,7 +28,8 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---   factories   every hangar and leased line, by station key
 ---   orders      the player's market orders, by station key, escrow and all
 ---   intel       what is known of the markets within reach
----   residents   the NPC ships in the system the player is in
+---   residents   the NPC ships in the system the player is in, and what each is doing
+---   canisters   the loot adrift there
 ---   stations    the stock of the stations in the system the player is in
 ---   structures  the player's own stations (PlayerStations, when present)
 ---   forces      the player's drones and mercenaries (PlayerForces)
@@ -80,12 +81,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 52
+SaveGame.SCHEMA = 54
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "canisters", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -359,6 +360,7 @@ end
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
 ---@field residents SavedResidents
+---@field canisters SavedCanisters
 ---@field riftHunters RiftHuntersSave
 ---@field lostDrones LostDronesSave
 ---@field wanted { heat: { system: integer, heat: number }[] }
@@ -456,6 +458,7 @@ function SaveGame.capture(game)
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
         residents = require("Modules.NPC.Residents").snapshot(game),
+        canisters = require("Modules.Economy.Systems.LootSystem"):snapshot(game.currentSystemId or 1),
         riftHunters = require("Modules.NPC.RiftHunters").snapshot(),
         lostDrones = require("Modules.NPC.LostDrones").snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
@@ -568,6 +571,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Exploration.Managers.ResourceZones"):restore(state.resourceZones)
     require("Modules.Exploration.Managers.ResourceZones"):restoreTorn(state.tornRifts)
     require("Modules.NPC.Residents").restore(state.residents)
+    require("Modules.Economy.Systems.LootSystem"):restore(state.canisters)
     require("Modules.NPC.RiftHunters").restore(state.riftHunters)
     require("Modules.NPC.LostDrones").restore(state.lostDrones)
     require("Modules.NPC.Managers.MiningField").restore(state.asteroids)

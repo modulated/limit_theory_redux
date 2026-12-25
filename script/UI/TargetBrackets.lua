@@ -134,7 +134,8 @@ local function line(x0, y0, x1, y1, c, a, width)
     DrawEx.SimpleLine(x0, y0, x1, y1, Color(c[1], c[2], c[3], a), width)
 end
 
---- Best enabled weapon mount telemetry for the active combat target.
+--- The best chance a gun has to hit the selected target: guns whose group is
+--- firing at another ship do not count.
 ---@param game Meridian
 ---@return WeaponMountStatus|nil
 local function bestMountTelemetry(game)
@@ -143,7 +144,9 @@ local function bestMountTelemetry(game)
     if not mounts or #mounts == 0 then return nil end
     local best = nil
     for _, m in ipairs(mounts) do
-        if m.enabled ~= false and m.hitPct ~= nil and m.lockTag ~= nil then
+        local order = game:groupOrder(m.group)
+        local onIt = not order or (game.target ~= nil and order.entity.id == game.target.id)
+        if onIt and m.hitPct ~= nil and m.lockTag ~= nil then
             if not best or m.hitPct > best.hitPct then
                 best = m
             end

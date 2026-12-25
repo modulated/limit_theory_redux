@@ -60,10 +60,11 @@ local Shared = {
 ---@field pick? integer the part being weighed up for it (a fitting's id)
 ---@field saved boolean the saved fits show in place of the parts
 ---@field presetName string
+---@field groups boolean the weapon groups are shown in place of the parts
 ---@field history FittingChange[] what undo steps back through
 
 ---@type StationFittingState
-local fitting = { saved = false, presetName = "", history = {} }
+local fitting = { saved = false, groups = false, presetName = "", history = {} }
 
 ---@class (exact) StationStorageState
 ---@field where? string

@@ -19,7 +19,7 @@ stage ("Entry point main at Vertex is invalid").
 ## Hot-Reload System
 
 Enables live editing of shader files during development. Shaders are automatically
-recompiled without restarting the application; F5 (`GeneralActions.ReloadShaders`) remains
+recompiled without restarting the application; Ctrl+F5 (`GeneralActions.ReloadShaders`) remains
 available as a manual fallback that reloads every cached shader unconditionally.
 
 ### Architecture
@@ -166,7 +166,7 @@ ShaderHotReload:acknowledgeErrors()
 ShaderHotReload:clearErrors()
 ```
 
-There is no `reloadShader(vs, fs)` manual-trigger method here — F5's
+There is no `reloadShader(vs, fs)` manual-trigger method here — Ctrl+F5's
 `Cache.ReloadShaders()` already covers manual reload of everything, so a second
 single-shader manual entry point wasn't added.
 
@@ -219,7 +219,7 @@ Cache.GetShader(key) -> Shader|nil
 Cache.GetShaderKeys() -> string[]
 Cache.GetShaderInfo(key) -> { vsPath, fsPath }|nil
 
--- F5 manual fallback: reload every cached shader unconditionally.
+-- Ctrl+F5 manual fallback: reload every cached shader unconditionally.
 Cache.ReloadShaders() -> reloadedCount, failedCount
 ```
 

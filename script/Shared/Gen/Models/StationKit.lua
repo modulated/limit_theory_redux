@@ -48,6 +48,17 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field sign number
 ---@field rate number
 
+--- A place on a station's model where ships dock. A bay is a hall they fly
+--- into, a cradle an arm that holds them side on, and a door one of the many
+--- hangar mouths: only a dark pane, for ships nobody is flying.
+---@class (exact) StationKitPort
+---@field kind "bay"|"cradle"|"door"
+---@field place number[] the middle of a ship that rests in it
+---@field out number[] the way out of it (a unit vector)
+---@field along number[] square to that, level: how a ship lies in a cradle
+---@field half number half the width it has for a ship, or in a cradle half the length
+---@field depth number from where a ship rests to what hides it, further in
+
 ---@class (exact) StationKit
 ---@field __index StationKit
 ---@field DOWN number[][]
@@ -68,6 +79,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field core MeshBuilder
 ---@field parts StationKitPart[]
 ---@field guns number[][] where the guns stand
+---@field ports StationKitPort[] where ships dock
 ---@field window number[]
 ---@field pitch number[]
 ---@field accentShare number
@@ -91,7 +103,7 @@ function StationKit.new(options)
         hull = MeshBuilder.new(), trim = MeshBuilder.new(), paint = MeshBuilder.new(),
         warm = MeshBuilder.new(), dim = MeshBuilder.new(), cool = MeshBuilder.new(), accent = MeshBuilder.new(),
         beacon = MeshBuilder.newBeacon(), core = MeshBuilder.new(),
-        parts = {}, guns = {},
+        parts = {}, guns = {}, ports = {},
         window = options.window or { 0.040, 0.022 },
         pitch = options.pitch or { 0.115, 0.15 },
         accentShare = options.accent or 0.04,
@@ -661,7 +673,12 @@ function StationKit:dockHead(x, side, size, seed)
         local faces = self:solid(self.hull, StationKit.slab(0.3), { { -0.5 * size, r * 0.8 }, { 0.3 * size, r }, { 1.5 * size, r }, { 1.8 * size, r * 0.8 } })
         self:dress({ faces[1], faces[3] }, seed, 0.3, 3, 0.3)
         for i, face in ipairs(faces[2]) do
-            if i % 2 == 0 then self:hangar(face, 0.5, 0.5, 0.95 * size, 0.6 * size) else self:clutter(face, seed + i, 3, 0.3) end
+            if i % 2 == 0 then
+                self:hangar(face, 0.5, 0.5, 0.95 * size, 0.6 * size)
+                local place, out = face.at(0.5, 0.5, 0.2), sub(face.at(0.5, 0.5, 1), face.at(0.5, 0.5, 0))
+                self.ports[#self.ports + 1] = { kind = "door", place = place, out = out,
+                    along = sub(face.at(1, 0.5, 0), face.at(0, 0.5, 0)), half = 0.45 * size, depth = 0.2 }
+            else self:clutter(face, seed + i, 3, 0.3) end
         end
         self:body(StationKit.slab(0.3), { { -0.5 * size, r * 0.9 }, { 1.8 * size, r * 0.9 } })
     end)
@@ -714,6 +731,133 @@ function StationKit:gun(at, base)
 end
 
 -------------------------------------------------------------------------------
+--- Ports
+
+--- A port's own frame, at `at` on the structure: x along it, y the way out,
+--- z up.
+---@param out number[] level
+---@return number[][]
+local function portFrame(out) return { cross(out, { 0, 1, 0 }), out, { 0, 1, 0 } } end
+
+---@param kind "bay"|"cradle"
+---@param y number how far out a ship rests
+---@param half number
+---@param depth number
+function StationKit:port(kind, y, half, depth)
+    self.ports[#self.ports + 1] = { kind = kind, place = self:point(0, y, 0), out = self:direction({ 0, 1, 0 }),
+        along = self:direction({ 1, 0, 0 }), half = half, depth = depth }
+end
+
+--- A box in a port's frame: its middle, its half sizes and its cut corners.
+---@param mesh MeshBuilder
+---@param at number[]
+---@param half number[]
+---@param cut number|nil
+---@return StationFace[] sides
+function StationKit:portBox(mesh, at, half, cut)
+    ---@type StationFace[]
+    local sides = {}
+    self:within(at, 0, function()
+        sides = self:solid(mesh, StationKit.slab(cut or 0.06), { { -half[2], half[1], half[3] }, { half[2], half[1], half[3] } })[1]
+    end)
+    return sides
+end
+
+--- The plate a port stands on.
+---@param w number
+---@param h number
+---@param t number how thick it is
+---@param seed number
+function StationKit:portFoot(w, h, t, seed)
+    local faces = self:solid(self.hull, StationKit.slab(0.3), { { -t, w, h }, { t * 0.33, w, h }, { t * 0.6, w * 0.86, h * 0.84 } })
+    self:dress({ faces[1], faces[2] }, seed, 0.4, 5, 0.12)
+end
+
+---@param mesh MeshBuilder
+---@param a number[]
+---@param b number[]
+---@param count integer
+---@param size number
+function StationKit:lampRow(mesh, a, b, count, size)
+    for i = 0, count - 1 do
+        local p = between(a, b, i / (count - 1))
+        mesh:addBox(self:point(p[1], p[2], p[3]), { size, size, size })
+    end
+end
+
+--- A hangar bay: a lit hall that ships fly into, on a tongue of deck.
+---@param at StationPoint where its foot stands
+---@param out number[] the way out of it, level (a unit vector)
+---@param size number
+---@param seed number
+function StationKit:bay(at, out, size, seed)
+    self:within(at, portFrame(out), function()
+        local w, h, d, t = 0.40 * size, 0.22 * size, 0.95 * size, 0.045 * size
+        self:portFoot(0.62 * size, 0.44 * size, 0.3 * size, seed)
+        local back = 0.19 * size
+        for _, u in ipairs({ -1, 1 }) do
+            local deck = self:portBox(self.hull, { 0, d / 2 + 0.05, u * (h + t) }, { w + 2 * t, d / 2, t }, 0.25)
+            self:dress({ deck }, seed + u, 0.35, 6, 0.1)
+            self:portBox(self.hull, { u * (w + t), d / 2 + 0.05, 0 }, { t, d / 2, h }, 0.1)
+            self:portBox(self.trim, { 0, d + 0.06, u * (h + t) }, { w + 2.6 * t, 0.03, t * 1.25 }, 0.2)
+            self:portBox(self.trim, { u * (w + t), d + 0.06, 0 }, { t * 1.25, 0.03, h + t }, 0.2)
+            self:lampRow(self.accent, { -w, d + 0.095, u * (h + t * 0.7) }, { w, d + 0.095, u * (h + t * 0.7) }, 22, 0.008 * size)
+            self:lampRow(self.accent, { u * (w + t * 0.7), d + 0.095, -h }, { u * (w + t * 0.7), d + 0.095, h }, 12, 0.008 * size)
+            self:lampRow(self.warm, { u * 0.14 * size, 0.25 * size, 0.012 - h }, { u * 0.14 * size, d + 0.5 * size, -h - 0.02 }, 18, 0.009 * size)
+            self:strut(self.trim, { u * 0.18 * size, d + 0.5 * size, -h - t - 0.03 }, { u * 0.2 * size, d - 0.2 * size, -h - 0.3 * size }, 0.014 * size, 6)
+            self:lamp(u * 0.21 * size, d + 0.59 * size, -h - t, 0.012 * size)
+        end
+        -- The air curtain at the back: ships that belong here go on through it
+        self:portBox(self.dim, { 0, back, 0 }, { w * 0.98, 0.006, h * 0.98 }, 0.02)
+        for i = -1, 1 do self:portBox(self.trim, { i * w * 0.5, back + 0.008, 0 }, { 0.012 * size, 0.006, h * 0.98 }) end
+        for i = 1, 4 do
+            local y = (0.2 + i * 0.17) * size
+            self:portBox(self.warm, { 0, y, h - 0.012 }, { w * 0.8, 0.012, 0.006 }, 0.02)
+            self:portBox(self.trim, { 0, y, 0.012 - h }, { w, 0.02, 0.010 }, 0.02)
+        end
+        self:portBox(self.hull, { 0, d + 0.32 * size, -h - t - 0.01 }, { 0.22 * size, 0.28 * size, 0.022 }, 0.3)
+        self:port("bay", 0.66 * size, w * 0.92, 0.66 * size - back)
+    end)
+end
+
+--- A cradle: a boom with a gangway along it, and two pairs of arms that hold
+--- a ship side on.
+---@param at StationPoint where its foot stands
+---@param out number[] the way out of it, level (a unit vector)
+---@param size number
+---@param seed number
+function StationKit:cradle(at, out, size, seed)
+    self:within(at, portFrame(out), function()
+        ---@param x number
+        ---@param y number
+        ---@param z number
+        ---@return number[]
+        local function p(x, y, z) return { x * size, y * size, z * size } end
+        self:portFoot(0.5 * size, 0.42 * size, 0.3 * size, seed)
+        self:girder(p(0, 0.15, -0.02), p(0, 0.95, -0.02), 0.2 * size, 6, 0.012 * size)
+        self:girder(p(-0.32, 0.95, -0.02), p(0.32, 0.95, -0.02), 0.13 * size, 5, 0.010 * size)
+        self:portBox(self.hull, p(0, 0.95, -0.02), p(0.13, 0.13, 0.11), 0.3)
+        self:strut(self.paint, p(0.13, 0.15, 0.13), p(0.13, 1.06, 0.13), 0.035 * size, 10)
+        self:strut(self.hull, p(0.13, 1.00, 0.13), p(0.13, 1.10, 0.13), 0.052 * size, 12)
+        for _, s in ipairs({ -0.22, 0.22 }) do
+            for _, u in ipairs({ -1, 1 }) do
+                -- (they splay at the tips, to take a ship that comes in between them)
+                local a, b = p(s, 0.98, 0.04 * u), p(s, 1.10, 0.13 * u)
+                local c, d = p(s, 1.36, 0.13 * u), p(s, 1.46, 0.20 * u)
+                self:strut(self.hull, a, b, 0.030 * size, 8)
+                self:strut(self.hull, b, c, 0.026 * size, 8)
+                self:strut(self.hull, c, d, 0.020 * size, 8)
+                self:portBox(self.paint, p(s, 1.25, 0.107 * u), p(0.055, 0.05, 0.018), 0.2)
+                self.accent:addBox(self:point(s * size, 1.25 * size, 0.086 * u * size), { 0.045 * size, 0.035 * size, 0.004 * size })
+                self:lamp(d[1], d[2], d[3], 0.012 * size)
+            end
+        end
+        self:lampRow(self.warm, p(-0.3, 1.02, -0.09), p(0.3, 1.02, -0.09), 9, 0.007 * size)
+        self:port("cradle", 1.25 * size, 0.32 * size, 0)
+    end)
+end
+
+-------------------------------------------------------------------------------
 -- Finished meshes
 
 ---@param look StationLook
@@ -761,8 +905,17 @@ end
 ---@field phase number
 ---@field rate number
 
---- The station's meshes, its turning parts, the mesh of its `core` and where
---- its guns stand, all `scale` times the size they were built at.
+--- Where ships dock (StationKitPort), as the station's model has it.
+---@class (exact) StationModelPort
+---@field kind "bay"|"cradle"|"door"
+---@field place Vec3f
+---@field out Vec3f
+---@field along Vec3f
+---@field half number
+---@field depth number
+
+--- The station's meshes, its turning parts, the mesh of its `core`, where its
+--- guns stand and where ships dock, all `scale` times the size they were built at.
 ---@param look StationLook
 ---@param scale number
 ---@param material MaterialInstance|nil
@@ -770,6 +923,7 @@ end
 ---@return StationModelPart[] parts
 ---@return Mesh core
 ---@return StationTurretHardpoint[] hardpoints
+---@return StationModelPort[] ports
 function StationKit:finish(look, scale, material)
     ---@param kit StationKit
     local function resize(kit)
@@ -800,7 +954,17 @@ function StationKit:finish(look, scale, material)
             surfaceNormal = Vec3f(0, 1, 0), mountSizeClass = "M", mountRole = "point_defense", seated = true,
         }
     end
-    return assemble(self), parts, self.core:getMesh(), hardpoints
+    ---@type StationModelPort[]
+    local ports = {}
+    for i, port in ipairs(self.ports) do
+        local p, o, a = port.place, port.out, unit(port.along)
+        ports[i] = {
+            kind = port.kind, place = Vec3f(p[1] * scale, p[2] * scale, p[3] * scale),
+            out = Vec3f(o[1], o[2], o[3]), along = Vec3f(a[1], a[2], a[3]),
+            half = port.half * scale, depth = port.depth * scale,
+        }
+    end
+    return assemble(self), parts, self.core:getMesh(), hardpoints, ports
 end
 
 return StationKit

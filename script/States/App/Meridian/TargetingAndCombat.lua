@@ -16,13 +16,12 @@ return function(MeridianClass, D)
     local UniverseScaleConfig = D.UniverseScaleConfig
 
 ------------------------------------------------------------------------------
--- Targeting: the ship the player has locked, and whether to attack it
+-- Targeting: the ship the player has locked
 ------------------------------------------------------------------------------
 
---- Lock a ship. The player's turrets put every mount that can reach it on
---- it, instead of spreading over whatever is near -- if it is a ship they
---- would engage anyway (one whose faction is hostile). A ship that is not
---- hostile is only marked and followed on the HUD: shooting it is Attack.
+--- Lock a ship: the selected target, which the weapon groups turned on next
+--- fire at (WeaponGroups). It is only marked and followed on the HUD until
+--- then.
 ---@param entity Entity
 ---@param name string|nil
 ---@param faction string|nil the ship's faction (Attack's warning needs it)
@@ -37,43 +36,26 @@ function Meridian:lockTarget(entity, name, faction)
     self.targetFaction = faction
     -- The scan follows the lock
     require("Modules.Sensors.SignalTracker"):onLock()
-    -- A new lock is not an attack on it, even if the last one was
-    self.attacking = false
     self:logMessage(string.format("Target locked: %s.", self.targetName), { 1.0, 0.85, 0.35 })
 end
 
---- Lock a ship and open fire on it, hostile or not. Shooting a ship whose
---- faction is not hostile costs standing with that faction, hit by hit
---- (Reputation), and enough of it turns the whole faction against the
---- player -- which the player is asked to confirm before it can happen
---- (see `updateTargeting`).
+--- Select a ship and open fire on it with every weapon group, hostile or not.
 ---@param entity Entity
 ---@param name string|nil
 ---@param faction string|nil the ship's faction
 ---@return nil?
 function Meridian:attackTarget(entity, name, faction)
     if not entity or not entity:isValid() then return end
-    -- A station is asked about first, however the attack was ordered
-    if entity.stationArchetype then
-        local StationSieges = require("Modules.NPC.StationSieges")
-        local dock = StationSieges.dockOf(self, entity)
-        if not dock then return end
-        if not StationSieges.agreed(entity) then return self:attackStation(dock) end
-    end
     self:lockTarget(entity, name, faction)
     if not SystemOverview.same(self.target, entity) then return end
-    self.attacking = true
-    local entry = self:findTarget(entity)
-    if entry then entry.attack = true end
-    local who = faction and Factions.name(faction) or "its faction"
-    self:notify(string.format("Attacking %s: every hit costs standing with %s", self.targetName, who),
-        { 1.0, 0.45, 0.35 })
+    self:fireGroups(entity, name, faction)
 end
 
 --- Attack a station. It is always asked about first: a station destroyed is
 --- lost for good, and its owners never take it lightly.
 ---@param dock StationDock
-function Meridian:attackStation(dock)
+---@param only integer|nil the one weapon group to turn on it (default: every group)
+function Meridian:attackStation(dock, only)
     local StationSieges = require("Modules.NPC.StationSieges")
     if not dock.entity:isValid() or dock.outpost or dock.faction == Factions.Player
         or dock.faction == require("Modules.NPC.Polities").PLAYER then
@@ -99,7 +81,8 @@ function Meridian:attackStation(dock)
         onConfirm = function()
             if not dock.entity:isValid() then return end
             StationSieges.agree(self, dock)
-            self:attackTarget(dock.entity, dock.label, dock.faction)
+            self:lockTarget(dock.entity, dock.label, dock.faction)
+            self:fireGroups(dock.entity, dock.label, dock.faction, only)
         end,
     }
 end
@@ -109,7 +92,7 @@ function Meridian:clearTarget()
     if self.target then
         self:releaseTarget(self.target)
     end
-    self.target, self.targetName, self.targetFaction, self.attacking = nil, nil, nil, false
+    self.target, self.targetName, self.targetFaction = nil, nil, nil
 end
 
 --- Whether an entity is among the targets.
@@ -122,7 +105,8 @@ end
 ------------------------------------------------------------------------------
 -- The target list (TargetsPanel): what the player has targeted, ships and
 -- rocks, only ever by their own choice (the overview's Target, Tab). One
--- ship is the active target -- the guns' focus, `self.target` -- and one
+-- ship is the selected target -- what a weapon group turned on fires at,
+-- `self.target` -- and one
 -- rock the mining laser's, `self.rockTarget`. A target goes when it is
 -- cleared (its X, or Clear target), destroyed or mined out, and they all go
 -- on docking or jumping.
@@ -135,7 +119,6 @@ end
 ---@field faction? string
 ---@field rock? MineableRockInfo
 ---@field hulk? SalvageHulk
----@field attack? boolean
 
 ---@return TargetListEntry[]
 function Meridian:targetList()
@@ -154,7 +137,7 @@ function Meridian:findTarget(entity)
 end
 
 --- Add a target (or refresh it). With the list full, the oldest that is not
---- active makes room. Returns the entry.
+--- active or being shot at makes room. Returns the entry.
 ---@param entry TargetListEntry
 ---@return TargetListEntry|nil
 function Meridian:addTarget(entry)
@@ -168,7 +151,7 @@ function Meridian:addTarget(entry)
     local max = self:maxTargets()
     if #list >= max then
         for i, t in ipairs(list) do
-            if not self:isActiveTarget(t) then
+            if not self:isActiveTarget(t) and not self:isAttacking(t.entity) then
                 table.remove(list, i)
                 break
             end
@@ -216,19 +199,18 @@ function Meridian:activateTarget(entry)
         self.rockTarget = entry.rock or self:rockInfoFor(entry.entity)
     elseif not SystemOverview.same(self.target, entry.entity) then
         self.target, self.targetName, self.targetFaction = entry.entity, entry.name, entry.faction
-        self.attacking = false
     end
 end
 
 --- Clear a target (its X). Clearing the rock being mined stops the laser;
---- clearing the active ship stops the attack on it.
+--- clearing a ship stops the attack on it.
 ---@param entity Entity
 ---@param quiet boolean|nil say nothing
 function Meridian:releaseTarget(entity, quiet)
     local entry, index = self:findTarget(entity)
     if index then table.remove(self:targetList(), index) end
     if SystemOverview.same(self.target, entity) then
-        self.target, self.targetName, self.targetFaction, self.attacking = nil, nil, nil, false
+        self.target, self.targetName, self.targetFaction = nil, nil, nil
     end
     if self.rockTarget and SystemOverview.same(self.rockTarget.entity, entity) then
         self.rockTarget = nil
@@ -245,8 +227,7 @@ end
 --- Stop shooting at a target the player chose to attack (it stays a target).
 ---@param entry TargetListEntry
 function Meridian:holdFire(entry)
-    entry.attack = false
-    if SystemOverview.same(self.target, entry.entity) then self.attacking = false end
+    self:ceaseFireOn(entry.entity)
     self:notify(string.format("Holding fire on %s.", entry.name or "the target"), { 0.75, 0.8, 0.85 })
 end
 
@@ -254,7 +235,8 @@ end
 function Meridian:clearAllTargets()
     self.targets = {}
     self.rockTarget = nil
-    self.target, self.targetName, self.targetFaction, self.attacking = nil, nil, nil, false
+    self.groupOrders = {}
+    self.target, self.targetName, self.targetFaction = nil, nil, nil
 end
 
 --- Each frame: targets that have gone (destroyed, mined out) leave the list.
@@ -342,9 +324,9 @@ end
 --- the target until the player answers: Keep attacking accepts that faction
 --- turning (it is not asked about again this game), Hold fire stops the
 --- attack and keeps the lock.
-function Meridian:askHostilityConfirmation()
-    local faction, name = self.targetFaction, self.targetName or "the target"
-    if not faction then return end
+---@param faction string
+---@param name string the target's
+function Meridian:askHostilityConfirmation(faction, name)
     local factionName = Factions.name(faction)
     -- The stations belong to one faction (Config.game.docking.owner): only
     -- turning that one closes them
@@ -366,12 +348,14 @@ function Meridian:askHostilityConfirmation()
         confirm = "Keep attacking",
         cancel = "Hold fire",
         onConfirm = function()
-            if faction then self.hostilityAccepted[faction] = true end
+            self.hostilityAccepted[faction] = true
             self:notify(string.format("Attacking %s: %s will turn hostile.", name, factionName),
                 { 1.0, 0.45, 0.35 })
         end,
         onCancel = function()
-            self.attacking = false
+            for group, order in pairs(self.groupOrders or {}) do
+                if order.faction == faction then self:stopGroup(group) end
+            end
             self:notify(string.format("Holding fire on %s.", name), { 0.75, 0.8, 0.85 })
         end,
     }
@@ -468,70 +452,19 @@ function Meridian:confirmStandingCost(action, changes, run)
     }
 end
 
---- Each frame: drop a target that has gone, and tell the turrets about the
---- one that has not. The battery is rebuilt with the ship (an undock, a
---- jump, a change of ship), so this is set every frame rather than once.
+--- Each frame: drop a target that has gone, then the weapon groups.
 function Meridian:updateTargeting()
     self:pruneTargets()
     if self.target and (not self.target:isValid() or self.docked or self.jump) then
         local name = self.targetName
         local destroyed = not self.target:isValid()
-        self.target, self.targetName, self.targetFaction, self.attacking = nil, nil, nil, false
+        self.target, self.targetName, self.targetFaction = nil, nil, nil
         if destroyed and name then
             self:notify(string.format("Target destroyed: %s", (name:gsub("^BOUNTY: ", ""))), { 0.75, 0.8, 0.85 })
         end
     end
 
-    -- Before an attack can turn a faction hostile, hold fire and ask
-    local firing = self.attacking and self.target ~= nil
-    self.hostilityAccepted = self.hostilityAccepted or {}
-    local faction = self.targetFaction
-    if firing and faction and not self.hostilityAccepted[faction]
-            and self:attackRisksHostility(faction) then
-        firing = false
-        if not self.confirmation then self:askHostilityConfirmation() end
-    end
-    -- A question about an attack that is no longer going on is withdrawn
-    local asking = self.confirmation
-    if asking and asking.kind == "hostility"
-            and (not self.attacking or not self.target or asking.faction ~= faction) then
-        self.confirmation = nil
-    end
-
-    local battery = self.playerBattery
-    if battery then
-        battery.focusTargetEntity = self.target
-        battery.attackEntity = firing and self.target or nil
-        -- The guns spread over every ship target they may shoot: hostile
-        -- ones, and the others the player chose to attack (once any question
-        -- of turning their faction hostile is answered). The active target
-        -- comes first, so with more mounts than targets it gets the spare.
-        ---@type Entity[]
-        local engaged = {}
-        local extra = battery.attackEntities
-        for i = #extra, 1, -1 do extra[i] = nil end
-        if self.target and (firing or self:isHostileFaction(self.targetFaction)) then
-            engaged[1] = self.target
-        end
-        for _, t in ipairs(self:targetList()) do
-            if t.kind == "ship" and t.entity:isValid() and not SystemOverview.same(t.entity, self.target) then
-                if self:isHostileFaction(t.faction) then
-                    engaged[#engaged + 1] = t.entity
-                elseif t.attack and t.faction and (self.hostilityAccepted[t.faction]
-                        or not self:attackRisksHostility(t.faction)) then
-                    engaged[#engaged + 1] = t.entity
-                    extra[#extra + 1] = t.entity
-                end
-            end
-        end
-        local focus = battery.mountFocus
-        for k in pairs(focus) do focus[k] = nil end
-        if #engaged > 1 then
-            for i, mountId in ipairs(battery.mountIds or {}) do
-                focus[mountId] = engaged[(i - 1) % #engaged + 1]
-            end
-        end
-    end
+    self:updateWeaponGroups()
 end
 
 ---@param faction string|nil
@@ -556,7 +489,7 @@ function Meridian:targetReadout()
     end
     local here = place(ship)
     local there, radius = place(target)
-    local parts = { (self.attacking and "ATTACKING  " or "TARGET  ") .. (self.targetName or "") }
+    local parts = { (self:isAttacking(target) and "ATTACKING  " or "TARGET  ") .. (self.targetName or "") }
     if here and there then
         local dx, dy, dz = there.x - here.x, there.y - here.y, there.z - here.z
         local d = math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - radius)
@@ -573,7 +506,7 @@ function Meridian:targetReadout()
             math.floor(100 * health:getCurrentHealth() / health:getMaxHealth() + 0.5))
     end
     return table.concat(parts, "  ·  "),
-        self.attacking and { 1.0, 0.45, 0.35 } or { 1.0, 0.85, 0.35 }
+        self:isAttacking(target) and { 1.0, 0.45, 0.35 } or { 1.0, 0.85, 0.35 }
 end
 
 end

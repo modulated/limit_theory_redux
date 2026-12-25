@@ -769,7 +769,11 @@ local function new(_, args)
         ---@param r number
         ---@param glow? boolean
         local function round(shape, c, alpha, x, y, r, glow)
-            Gui[shape](Gui, color(c, alpha), glow == true)
+            if shape == "ring" then
+                Gui:ring(color(c, alpha), glow == true)
+            else
+                Gui:circle(color(c, alpha), glow == true)
+            end
             Gui:setFixedSize(2 * r * s, 2 * r * s)
             Gui:setPosition(X(x) - r * s, Y(y) - r * s)
         end

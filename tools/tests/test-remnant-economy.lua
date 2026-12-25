@@ -198,6 +198,21 @@ check(math.abs(rift.remaining - math.min(rift.capacity, before - took + rift.cap
     "the crust grows back")
 local persisted = ResourceZones.persisted[rift.key]
 check(persisted ~= nil and math.abs(persisted.remaining - rift.remaining) < 1e-6, "and is kept as it grows")
+
+-- What the player has read of a deposit stays read, and is kept for that alone
+---@type MiningRock
+local deposit = { position = { x = 0, y = 0, z = 0 }, radius = 1, item = "Raw", itemId = raw, field = env.makeMockShip({}),
+    yield = 9, yieldMax = 9 }
+MiningField.recallDeposit(deposit, "moon:1", 0)
+MiningField.note(deposit)
+check(MiningField.save(nil, 0)["moon:1"] == nil, "an untouched deposit is not saved")
+deposit.known = true
+MiningField.note(deposit)
+MiningField.restore(MiningField.save(nil, 5))
+deposit.known = nil
+MiningField.recallDeposit(deposit, "moon:1", 0)
+check(deposit.known == true and deposit.yield == 9, "one whose ore is known is, and comes back known")
+
 rift.restless = cfg.leaveAt
 local stirred = Rifts.rockOf(rift)
 check(stirred ~= nil and stirred.yield == 0, "nobody rakes a rift that is stirring")

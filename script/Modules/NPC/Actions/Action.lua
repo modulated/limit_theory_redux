@@ -6,6 +6,7 @@
 ---   onUpdatePassive(npc, ctx, dt)  every frame it is anywhere on the stack
 ---                            (a job watching for hostiles while it flies)
 ---   onStop(npc)              when it leaves the stack
+---   errand(npc)              what a save keeps of it
 ---   getName()                what the pilot is doing, for labels
 ---
 --- `npc` is NpcSystem's record of the ship (entity, body, pilot, faction);
@@ -21,6 +22,7 @@
 ---@field isAttack? boolean it is out to shoot `target`
 ---@field target? NpcTarget what it is about: a ship or a place
 ---@field started? boolean
+---@field dock? StationDock the station it is about to dock at
 local Action = Class("NpcAction")
 
 function Action:getName() return "Busy" end
@@ -28,6 +30,11 @@ function Action:onStart(_npc, _ctx) end
 function Action:onUpdate(_npc, _ctx, _dt) end
 function Action:onUpdatePassive(_npc, _ctx, _dt) end
 function Action:onStop(_npc) end
+
+--- How a save keeps it (Errands): nil for what is not worth keeping.
+---@param _npc NpcRecord
+---@return SavedErrand|nil
+function Action:errand(_npc) return nil end
 
 --- Done: take this action off the pilot's stack.
 ---@param npc NpcRecord

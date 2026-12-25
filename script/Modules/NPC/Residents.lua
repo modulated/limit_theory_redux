@@ -1,4 +1,5 @@
 local ConstructComponents = require("Modules.Constructs.Components")
+local Errands = require("Modules.NPC.Errands")
 local Factions = require("Modules.NPC.Factions")
 local Items = require("Shared.Registries.Items")
 local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
@@ -7,7 +8,7 @@ local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 --- that a loaded game finds the same ones where they were: each with its
 --- hull, damage, freight, load and escorts. (Bounty targets, sieges, the
 --- player's own ships and the rest that belong to something else are put back
---- by what they belong to.) A ship picks its next errand afresh.
+--- by what they belong to.) Each carries on with what it was doing (Errands).
 ---@class (exact) SavedResident
 ---@field role string
 ---@field seed PackedSeed what its hull and callsign come from
@@ -23,6 +24,7 @@ local NpcLifecycle = require("Modules.NPC.NpcLifecycle")
 ---@field plunder ItemStack[]|nil
 ---@field import { dock: string, orders: ItemStack[] }|nil the freight it is bringing in, and where to
 ---@field charge integer|nil the ship it escorts, by its place in the list
+---@field errand SavedErrand|nil what it was in the middle of
 
 ---@class (exact) SavedResidents
 ---@field systemId integer
@@ -85,6 +87,7 @@ function Residents.snapshot(game)
                 shield = defense and defense:getCurrentShield() / math.max(1, defense:getMaxShield()) or nil,
                 cargo = { count = record.cargo.count, itemId = record.cargo.itemId },
                 manifest = stacksOut(record.manifest), plunder = stacksOut(record.plunder),
+                errand = Errands.save(record),
                 import = import and import.dock and { dock = import.dock.key, orders = orders } or nil,
             }
         end
@@ -160,11 +163,13 @@ function Residents.settle(npcs, systemId)
         if record and charge then npcs:assignGuard(record, charge) end
         for _, dock in ipairs(npcs.places.docks or {}) do
             if record and ship.dock and dock.key == ship.dock then
-                -- (out of the station it was docked at, on its next errand)
+                -- (just outside the station it was docked at: it goes back in
+                -- if it isn't done there)
                 local p = npcs:dockingPoint(dock)
                 record.body:setPos(Position(p.x, p.y, p.z))
             end
         end
+        if record and ship.errand and not charge then Errands.resume(record, ship.errand, npcs.places) end
     end
     Log.Info("NPC: %d ships back where the save had them", #state.ships)
     return true

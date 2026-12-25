@@ -1,4 +1,6 @@
 local ComponentFactory = require("UI.HmGui.UICore.ComponentFactory")
+local ErrorHandler = require("Core.Util.ErrorHandler")
+local Survive = require("Core.Util.Survive")
 
 ---@class (exact) UIViewFactory: metatable
 ---@field renderContents fun(contents: table<integer, UIComponent|(fun(): UIComponent)>)
@@ -27,22 +29,44 @@ View.__index = View
 ---@field contents? table<integer, UIComponent|(fun(): UIComponent)>
 ---@field noDarken? boolean
 
+---@param entry UIComponent|(fun(): UIComponent)
+local function renderEntry(entry)
+    ---@type UIComponent
+    local component
+    if type(entry) == "function" then
+        component = entry() -- dynamic components
+    else
+        component = entry
+    end
+    local state = component.state
+    if not (state and state.visible and not state.visible()) then
+        component:render()
+    end
+end
+
+--- The parts that failed, by entry.
+---@type table<UIComponent|(fun(): UIComponent), SurviveFailure>
+local failed = setmetatable({}, { __mode = "k" })
+
 --- Renders a view's or page's contents in order: a function entry is called
 --- for the component to draw this frame, and a component whose `visible`
---- getter returns false is skipped.
+--- getter returns false is skipped. One that fails is left out for a while,
+--- and the others go on without it (`Survive`).
 ---@param contents table<integer, UIComponent|(fun(): UIComponent)>
 function View.renderContents(contents)
+    if not Survive.enabled then
+        for _, entry in ipairs(contents) do renderEntry(entry) end
+        return
+    end
+    local depth, now = Profiler.Depth(), Engine:getTime()
     for _, entry in ipairs(contents) do
-        ---@type UIComponent
-        local component
-        if type(entry) == "function" then
-            component = entry() -- dynamic components
-        else
-            component = entry
-        end
-        local state = component.state
-        if not (state and state.visible and not state.visible()) then
-            component:render()
+        local failure = failed[entry]
+        if not Survive.resting(failure, now) and not xpcall(renderEntry, ErrorHandler, entry) then
+            -- Close what it left open, so the parts after it are drawn as if
+            -- it had not been there
+            Gui:unwind()
+            Profiler.Unwind(depth)
+            failed[entry] = Survive.failed("A part of the UI", failure, now)
         end
     end
 end

@@ -156,6 +156,8 @@ end
 ---@class (exact) JumpGatePlacement
 ---@field entity Entity the gate
 ---@field poi string the point of interest it stands at
+---@field around Entity|nil that body: the gate keeps its place by it (OrbitalSystem:moveGates)
+---@field from Position|nil how far off the body it stands
 ---@field destination GalaxySystem
 ---@field position Position its centre
 ---@field axis Vec3f unit axis of the ring: points toward the destination
@@ -233,6 +235,9 @@ function JumpGateGenerator:createGates(args)
             table.insert(gates, {
                 entity = gate,
                 poi = poi.label,
+                around = poi.entity,
+                from = Position(position.x - poi.position.x, position.y - poi.position.y,
+                    position.z - poi.position.z),
                 destination = destination,
                 position = position,
                 axis = axis,

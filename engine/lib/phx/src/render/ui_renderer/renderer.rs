@@ -464,7 +464,7 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../res/font")
             .join(format!("{name}.ttf"));
-        Font::from_file(name, &path, size)
+        Font::from_file(&path, size)
     }
 
     /// Build a 20-row, 10-container-per-row table fixture matching Market.lua:386-438.

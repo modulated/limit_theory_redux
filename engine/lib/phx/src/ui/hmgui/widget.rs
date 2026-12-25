@@ -455,7 +455,9 @@ impl HmGui {
                 scale,
                 min_size_request,
             } => {
-                let scale_factor = self.scale_factor() as f32 * scale;
+                // (without the display's scale: the image is drawn a texel to
+                // a logical pixel, as the UI is laid out and the cursor given)
+                let scale_factor = scale;
                 let data = self.data_mut(hash);
                 let text_view = data.text_view.as_mut().expect("Cannot get a text view");
 
@@ -585,7 +587,9 @@ impl HmGui {
                 inner_size,
             } => {
                 let focused = self.active_widget == Some(hash);
-                let scale_factor = self.scale_factor() as f32 * scale;
+                // (without the display's scale: the image is drawn a texel to
+                // a logical pixel, as the UI is laid out and the cursor given)
+                let scale_factor = scale;
                 let is_editable = self
                     .data_mut(hash)
                     .text_view

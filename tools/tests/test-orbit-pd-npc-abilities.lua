@@ -356,7 +356,7 @@ do
         ship = defender,
         isValid = function() return true end,
         turrets = {
-            { component = { weapon = flakDef, groupDisabled = false } },
+            { component = { weapon = flakDef, silenced = false } },
         },
         lightEffects = {},
         removeProjectileRecord = function() end,

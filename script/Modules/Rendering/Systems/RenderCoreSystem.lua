@@ -7,6 +7,8 @@ local LightManager       = require("Modules.Rendering.Managers.LightManager")
 local RigidBodyComponent = require("Modules.Physics.Components.RigidBodyComponent")
 local Cache              = require("Render.Cache")
 local Pipelines          = require("Render.Pipelines")
+local ErrorHandler       = require("Core.Util.ErrorHandler")
+local Survive            = require("Core.Util.Survive")
 local ffi                = require("ffi")
 
 local TONEMAPPER_IDS = {
@@ -834,6 +836,28 @@ function RenderCoreSystem:renderTimed(blend)
     end
 end
 
+--- The render fns that failed.
+---@type table<fun(entity: Entity, blendMode: BlendMode), SurviveFailure>
+local failedFns = setmetatable({}, { __mode = "k" })
+
+--- Call an entity's render fn. One that fails is left out for a while, and the
+--- scene goes on without it (`Survive`).
+---@param entry RenderCoreRenderFnEntry
+---@param blendMode BlendMode
+local function callRenderFn(entry, blendMode)
+    local fn = entry.fn
+    if not Survive.enabled then
+        fn(entry.entity, blendMode)
+        return
+    end
+    local failure = failedFns[fn]
+    if failure and Survive.resting(failure, Engine:getTime()) then return end
+    local depth = Profiler.Depth()
+    if xpcall(fn, ErrorHandler, entry.entity, blendMode) then return end
+    Profiler.Unwind(depth)
+    failedFns[fn] = Survive.failed("Drawing an effect", failure, Engine:getTime())
+end
+
 --- Draw one scene pass: the custom render fns, then the scene list's bucket
 --- of the pass's blend mode.
 ---@param pass RenderPass the open pass
@@ -855,7 +879,7 @@ function RenderCoreSystem:renderInOrder(pass, blendMode)
     Profiler.Begin('Render.Fns')
     for fi = 1, fns.n do
         local fnEntry = fns[fi]
-        if not fnEntry.last then fnEntry.fn(fnEntry.entity, blendMode) end
+        if not fnEntry.last then callRenderFn(fnEntry, blendMode) end
     end
     Profiler.End()
 
@@ -871,7 +895,7 @@ function RenderCoreSystem:renderInOrder(pass, blendMode)
     Profiler.Begin('Render.FnsLast')
     for fi = 1, fns.n do
         local fnEntry = fns[fi]
-        if fnEntry.last then fnEntry.fn(fnEntry.entity, blendMode) end
+        if fnEntry.last then callRenderFn(fnEntry, blendMode) end
     end
     Profiler.End()
 end

@@ -22,6 +22,7 @@ local NameComponent     = require("Modules.Core.Components.NameComponent")
 ---@field turretHandles WeaponMount[]|nil
 ---@field turrets WeaponMount[]|nil
 ---@field turretHardpoints StationTurretHardpoint[]|nil
+---@field dockPorts StationPort[]|nil where ships dock at a station (DockingPorts)
 ---@field weaponBattery WeaponBattery|nil
 ---@field marketRefreshedAt number|nil
 ---@field new fun(id: EntityId): Entity

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use tracing::{debug, error, warn};
-use winit::dpi::{LogicalSize, PhysicalPosition};
+use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::monitor::MonitorHandle;
 
 use super::{CursorGrabMode, PresentMode, Window, WindowMode, WindowPosition, WindowResolution};
@@ -58,6 +58,7 @@ impl WinitWindow {
                     event_loop.available_monitors(),
                     event_loop.primary_monitor(),
                     None,
+                    PhysicalSize::new(0, 0),
                 ) {
                     window_attributes = window_attributes.with_position(position);
                 }
@@ -226,7 +227,23 @@ pub(crate) fn attempt_grab(winit_window: &winit::window::Window, grab_mode: Curs
     }
 }
 
+/// Where a window of `size`, with `frame` around it (title bar and borders),
+/// stands in the middle of a monitor. One larger than the monitor starts at
+/// its corner, so the title bar can be reached.
+fn centered(
+    monitor: PhysicalPosition<i32>,
+    screen: PhysicalSize<u32>,
+    size: PhysicalSize<u32>,
+    frame: PhysicalSize<u32>,
+) -> PhysicalPosition<i32> {
+    PhysicalPosition::new(
+        monitor.x + screen.width.saturating_sub(size.width + frame.width) as i32 / 2,
+        monitor.y + screen.height.saturating_sub(size.height + frame.height) as i32 / 2,
+    )
+}
+
 /// Compute the physical window position for a given [`WindowPosition`].
+/// `frame` is how much larger the window is with its title bar and borders.
 // Ideally we could generify this across window backends, but we only really have winit atm
 // so whatever.
 pub fn winit_window_position(
@@ -235,6 +252,7 @@ pub fn winit_window_position(
     mut available_monitors: impl Iterator<Item = MonitorHandle>,
     primary_monitor: Option<MonitorHandle>,
     current_monitor: Option<MonitorHandle>,
+    frame: PhysicalSize<u32>,
 ) -> Option<PhysicalPosition<i32>> {
     match position {
         WindowPosition::Automatic => {
@@ -243,47 +261,52 @@ pub fn winit_window_position(
         }
         WindowPosition::Centered(monitor_selection) => {
             use super::MonitorSelection::*;
-            let maybe_monitor = match monitor_selection {
-                Current => {
-                    if current_monitor.is_none() {
-                        warn!(
-                            "Can't select current monitor on window creation or cannot find current monitor!"
-                        );
-                    }
-                    current_monitor
-                }
+            // A window being made has no monitor yet: the primary one, or the
+            // first there is (Wayland names none as primary)
+            let monitor = match monitor_selection {
+                Current => current_monitor.or(primary_monitor),
                 Primary => primary_monitor,
                 Index(n) => available_monitors.nth(*n),
-            };
-
-            if let Some(monitor) = maybe_monitor {
-                let screen_size = monitor.size();
-
-                // We use the monitors scale factor here since WindowResolution.scale_factor
-                // is not yet populated when windows are created at plugin setup
-                let scale_factor = monitor.scale_factor();
-
-                // Logical to physical window size
-                let (width, height): (u32, u32) =
-                    LogicalSize::new(resolution.width(), resolution.height())
-                        .to_physical::<u32>(scale_factor)
-                        .into();
-
-                let position = PhysicalPosition {
-                    x: screen_size.width.saturating_sub(width) as f64 / 2.
-                        + monitor.position().x as f64,
-                    y: screen_size.height.saturating_sub(height) as f64 / 2.
-                        + monitor.position().y as f64,
-                };
-
-                Some(position.cast::<i32>())
-            } else {
-                warn!("Couldn't get monitor selected with: {monitor_selection:?}");
-                None
             }
+            .or_else(|| available_monitors.next());
+
+            let Some(monitor) = monitor else {
+                warn!("Couldn't get monitor selected with: {monitor_selection:?}");
+                return None;
+            };
+            let size = LogicalSize::new(resolution.width(), resolution.height())
+                .to_physical::<u32>(monitor.scale_factor());
+            Some(centered(monitor.position(), monitor.size(), size, frame))
         }
         WindowPosition::At(position) => {
             Some(PhysicalPosition::new(position[0] as f64, position[1] as f64).cast::<i32>())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_is_centred_with_its_frame_on_its_own_monitor() {
+        let screen = PhysicalSize::new(1920, 1080);
+        let frame = PhysicalSize::new(20, 40);
+        // the second monitor, right of the first
+        let at = centered(
+            PhysicalPosition::new(2560, 100),
+            screen,
+            PhysicalSize::new(1600, 900),
+            frame,
+        );
+        assert_eq!(at, PhysicalPosition::new(2560 + 150, 100 + 70));
+        // too large for it: at its corner
+        let at = centered(
+            PhysicalPosition::new(0, 0),
+            screen,
+            PhysicalSize::new(1920, 1080),
+            frame,
+        );
+        assert_eq!(at, PhysicalPosition::new(0, 0));
     }
 }

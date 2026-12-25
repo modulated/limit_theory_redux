@@ -105,6 +105,7 @@ local BY_TYPE = {
     { "AsteroidBeltEntity", "belt" },
     { "AsteroidRingEntity", "belt" },
     { "AsteroidEntity", "asteroid" },
+    { "AsteroidSurveyAnchor", "asteroid" },
     { "StarEntity", "star" },
     { "PlanetEntity", "planet" },
     { "MoonEntity", "moon" },

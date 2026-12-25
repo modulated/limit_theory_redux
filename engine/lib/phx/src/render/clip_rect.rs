@@ -149,6 +149,14 @@ impl ClipManager {
         }
     }
 
+    /// Forget everything pushed (`Renderer::abandon_frame`).
+    pub fn clear(&mut self) {
+        self.rects_count = 0;
+        self.transforms_count = 0;
+        self.rects_dropped = 0;
+        self.transforms_dropped = 0;
+    }
+
     /// The scissor the current stack asks for, against a target of
     /// `vp_size`.
     pub fn desired(&mut self, vp_size: IVec2) -> ScissorUpdate {
@@ -341,6 +349,23 @@ mod tests {
             width,
             height,
         }
+    }
+
+    #[test]
+    fn a_cleared_stack_clips_nothing() {
+        let vp = IVec2::new(100, 100);
+        let mut clips = ClipManager::new();
+        for _ in 0..MAX_STACK_DEPTH + 2 {
+            clips.push(vp, 5.0, 5.0, 2.0, 2.0);
+            clips.push_transform(vp, 3.0, 3.0, 2.0, 2.0);
+        }
+        clips.clear();
+        assert_eq!(clips.desired(vp), ScissorUpdate::Disable);
+        assert_eq!(
+            clips.push(vp, 1.0, 1.0, 10.0, 10.0),
+            Some(set(1, 89, 10, 10))
+        );
+        assert_eq!(clips.pop(vp), Some(ScissorUpdate::Disable));
     }
 
     #[test]

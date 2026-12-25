@@ -28,22 +28,54 @@ local GeneralActions = {
         keyboard = { Control.Single(Button.KeyboardV) },
     }),
 
+    --- Fire a weapon group at the selected target, or stop it (Meridian's
+    --- WeaponGroups). With Ctrl held these keys are the debug tools'.
     ---@type ActionBinding
     ToggleWeaponGroup1 = ActionBinding({
-        label = "Toggle weapon group 1", group = "Combat",
+        label = "Weapon group 1: fire at the target / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardF1) },
     }),
 
     ---@type ActionBinding
     ToggleWeaponGroup2 = ActionBinding({
-        label = "Toggle weapon group 2", group = "Combat",
+        label = "Weapon group 2: fire at the target / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardF2) },
     }),
 
     ---@type ActionBinding
     ToggleWeaponGroup3 = ActionBinding({
-        label = "Toggle weapon group 3", group = "Combat",
+        label = "Weapon group 3: fire at the target / stop", group = "Combat",
         keyboard = { Control.Single(Button.KeyboardF3) },
+    }),
+
+    ---@type ActionBinding
+    ToggleWeaponGroup4 = ActionBinding({
+        label = "Weapon group 4: fire at the target / stop", group = "Combat",
+        keyboard = { Control.Single(Button.KeyboardF4) },
+    }),
+
+    ---@type ActionBinding
+    ToggleWeaponGroup5 = ActionBinding({
+        label = "Weapon group 5: fire at the target / stop", group = "Combat",
+        keyboard = { Control.Single(Button.KeyboardF5) },
+    }),
+
+    ---@type ActionBinding
+    ToggleWeaponGroup6 = ActionBinding({
+        label = "Weapon group 6: fire at the target / stop", group = "Combat",
+        keyboard = { Control.Single(Button.KeyboardF6) },
+    }),
+
+    ---@type ActionBinding
+    ToggleWeaponGroup7 = ActionBinding({
+        label = "Weapon group 7: fire at the target / stop", group = "Combat",
+        keyboard = { Control.Single(Button.KeyboardF7) },
+    }),
+
+    ---@type ActionBinding
+    ToggleWeaponGroup8 = ActionBinding({
+        label = "Weapon group 8: fire at the target / stop", group = "Combat",
+        keyboard = { Control.Single(Button.KeyboardF8) },
     }),
 
     --- Hang where you are over the body whose gravity well you are in:
@@ -189,8 +221,14 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
+    Fleet = ActionBinding({
+        label = "Fleet (your ships)", group = "General",
+        keyboard = { Control.Single(Button.KeyboardO) },
+    }),
+
+    ---@type ActionBinding
     Holdings = ActionBinding({
-        label = "Holdings (fleet, outposts, forces)", group = "General",
+        label = "Holdings (outposts, forces)", group = "General",
         keyboard = { Control.Single(Button.KeyboardP) },
     }),
 
@@ -209,7 +247,10 @@ local GeneralActions = {
     ---@type ActionBinding
     ReloadShaders = ActionBinding({
         label = "Reload shaders", group = "Debug",
-        keyboard = { Control.Single(Button.KeyboardF5) },
+        keyboard = {
+            Control.Combo(Button.KeyboardControlLeft, Button.KeyboardF5),
+            Control.Combo(Button.KeyboardControlRight, Button.KeyboardF5),
+        },
     }),
 
     --- Render info overlay (Application): Ctrl+Shift+F3, either Ctrl and either Shift

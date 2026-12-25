@@ -319,6 +319,7 @@ local function buildCampaignSave(iter)
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
         residents = {},
+        canisters = {},
         riftHunters = { met = {} },
         lostDrones = { drones = {}, units = {} },
         wanted = {},

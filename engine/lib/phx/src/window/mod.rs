@@ -241,7 +241,7 @@ impl Window {
     /// See [`WindowPosition`] for an explanation about logical/physical sizes.
     #[inline]
     pub fn position(&self) -> IVec2 {
-        // TODO: fix Automatic and Centered cases
+        // (where it was put, once the window system has said so: `Moved`)
         match self.position {
             WindowPosition::Automatic => IVec2::default(),
             WindowPosition::Centered(_) => IVec2::default(),

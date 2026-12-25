@@ -928,6 +928,7 @@ function _ConfigCredits:formatted() end
 ---@field rocksPerBelt integer
 ---@field sellTime integer
 ---@field surplusAt number
+---@field surveyMarkerRange number
 ---@field timePerUnit integer
 ---@field unitsPerScale number
 
@@ -1513,6 +1514,7 @@ function _ConfigCredits:formatted() end
 ---@field stillLoss number
 ---@field hiddenLoss number
 ---@field arrive number
+---@field scouts { far: number, near: number, sees: number[], again: number, patience: integer, standDown: number, fleetLoud: number, health: number, shield: number }
 
 ---@class (exact) ConfigGameWantedCrimes
 ---@field contraband integer
@@ -1909,8 +1911,6 @@ function _ConfigCredits:formatted() end
 ---@field nAIPlayers integer
 ---@field nAsteroids integer
 ---@field nBeltSize fun(rng: RNG): number
----@field nDustClouds integer
----@field nDustFlecks integer
 ---@field nEconNPCs integer
 ---@field nEscortNPCs integer
 ---@field nFieldSize fun(rng: RNG): number
@@ -2197,7 +2197,16 @@ function _ConfigCredits:formatted() end
 ---@field streakCells number
 ---@field width number
 
+---@class (exact) ConfigRenderSpeedFeelDustClouds
+---@field cell number
+---@field color number[]
+---@field count integer
+---@field maxSpeed number
+---@field opacity number
+---@field size number[]
+
 ---@class (exact) ConfigRenderSpeedFeelDust
+---@field clouds ConfigRenderSpeedFeelDustClouds
 ---@field fullAt number
 ---@field layers ConfigRenderSpeedFeelDustLayersEntry[]
 ---@field restOpacity number

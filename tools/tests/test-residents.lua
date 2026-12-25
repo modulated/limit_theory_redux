@@ -136,5 +136,73 @@ check(assert(spawned[2].importRun).dock == port and assert(spawned[2].importRun)
 check(spawned[2].label == "trader 7" and spawned[2].resident == true, "by the same name, and saved again next time")
 check(not Residents.settle(npcs, 4), "once")
 
+print("[3] What each was in the middle of")
+local Patrolling = require("Modules.NPC.Jobs.Patrolling")
+local Marauding = require("Modules.NPC.Jobs.Marauding")
+local Transport = require("Modules.NPC.Jobs.Transport")
+local Actions = require("Modules.NPC.Actions")
+---@type StationDock
+local yard = { entity = portShip, label = "Yard", key = "yard", position = Position(9, 0, 0), radius = 5, faction = "realm:1" }
+---@class (exact) ResidentsMockGate : JumpGatePlacement
+local gate = setmetatable({ destination = { id = 6, name = "Far" }, position = Position(50, 0, 0), radius = 1 }, {})
+rawset(npcs, "places", { docks = { port, yard }, gates = { gate } })
+rawset(npcs, "rng", RNG.Create(5))
+rawset(npcs, "canDock", function() return true end)
+---@param job NpcAction
+---@param role string
+---@param steps integer how often the job is on top before the save
+---@return NpcRecord before, NpcRecord after
+local function roundTrip(job, role, steps)
+    local before = ship(role, 10, 20)
+    before.pilot:pushAction(job)
+    job:onStart(before, npcs)
+    for n = 1, steps do
+        if n > 1 then
+            while before.pilot:currentAction() ~= job do before.pilot:popAction(before) end
+        end
+        job:onUpdate(before, npcs, 0.1)
+    end
+    rawset(game, "npcs", { records = { before } })
+    Residents.restore(Residents.snapshot(game))
+    spawned = {}
+    Residents.settle(npcs, 4)
+    return before, spawned[1]
+end
+---@param record NpcRecord
+---@return SavedErrand
+local function errandOf(record) return assert(require("Modules.NPC.Errands").save(record)) end
+---@return TransportStop[]
+local function stopsOf()
+    return { { dock = port, load = { { id = 3, units = 5 } } }, { dock = yard, deliver = { { id = 3, units = 5 } } } }
+end
+local _, back = roundTrip(Transport(stopsOf(), gate, "Hauling steel"), "trader", 1)
+local run = errandOf(back)
+check(run.kind == "haul" and #assert(run.stops) == 2 and run.name == "Hauling steel" and run.gate == 6,
+    "a hauler still bound for both of its stations and then the gate")
+_, back = roundTrip(Transport(stopsOf(), gate, "Hauling steel"), "trader", 2)
+run = errandOf(back)
+check(#assert(run.stops) == 1 and assert(run.stops)[1].dock == "yard" and assert(assert(run.stops)[1].deliver)[1].units == 5,
+    "with the first behind it, for the second alone")
+local loaded = stopsOf()
+assert(loaded[1].load)[1].done = true
+_, back = roundTrip(Transport(loaded, nil, "Hauling steel"), "trader", 1)
+check(#assert(errandOf(back).stops) == 1, "a load already taken on is not taken twice")
+_, back = roundTrip(Patrolling({ { x = 1, y = 0, z = 0 }, { x = 2, y = 0, z = 0 }, { x = 3, y = 0, z = 0 } }), "security", 2)
+run = errandOf(back)
+check(run.kind == "patrol" and #assert(run.nodes) == 2 and assert(run.nodes)[1].x == 2, "a patrol on the rest of its round")
+_, back = roundTrip(Marauding({ x = 7, y = 0, z = 0 }, 1.2), "pirate", 1)
+run = errandOf(back)
+check(run.kind == "maraud" and assert(run.at).x == 7 and run.radius == 1.2, "a pirate at its hunting ground")
+_, back = roundTrip(Actions.LeaveSystem(gate), "miner", 0)
+check(errandOf(back).kind == "leave", "a ship on its way out")
+local worker = ship("worker", 10, 21)
+worker.pilot.docked = yard
+worker.shiftLeft = { dock = yard, seconds = 40 }
+local job = assert(require("Modules.NPC.Jobs.Work")(worker, npcs))
+worker.pilot:pushAction(job)
+job:onUpdate(worker, npcs, 0.1)
+check(errandOf(worker).kind == "shift" and errandOf(worker).dock == "yard" and errandOf(worker).seconds == 40
+    and worker.shiftLeft == nil, "a worker finishes the shift it was on")
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

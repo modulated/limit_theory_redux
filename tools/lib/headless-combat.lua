@@ -268,6 +268,7 @@ end
 ---@param v HeadlessVec3
 ---@return Vec3f
 function QuatMT:mulV(v) return Vec3f(v.x, v.y, v.z) end
+function QuatMT:slerp() return self end
 function QuatMT:getForward() return Vec3f(0, 0, 1) end
 function QuatMT:getUp() return Vec3f(0, 1, 0) end
 function QuatMT:getRight() return Vec3f(1, 0, 0) end

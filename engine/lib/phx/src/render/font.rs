@@ -12,11 +12,15 @@ use swash::scale::image::Image;
 use swash::scale::{Render, ScaleContext, Source};
 use swash::zeno::{Format, Vector};
 use swash::{CacheKey, FontRef};
+use tracing::error;
 
 use super::{Color, Imm2DVertex, Renderer, Samplers, Shape, Tex2D, TexFormat};
 use crate::rf::Rf;
 use crate::system::{Profiler, Resource, ResourceType};
 use crate::ui::hmgui::{RegisteredFont, TextContext, font_generation, lock_text_ctx};
+
+/// What a font that cannot be loaded is replaced with, best first.
+const FALLBACK_FONTS: [&str; 3] = ["Exo2", "Roboto", "DejaVuSans"];
 
 /// Side of a page of the plain atlas, in texels (one 1024x1024 R8 texture per
 /// page).
@@ -1119,24 +1123,30 @@ impl Font {
         FRAME.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Make a font of `size` pixels per em from the font file at `path`,
-    /// registered with the shared text context.
-    pub(crate) fn from_file(name: &str, path: &Path, size: u32) -> Self {
-        Self::from_file_with_density(name, path, size, 1.0)
+    /// The font `name`, or the first of `fallbacks` that loads if its file is
+    /// missing or is not a font: text in the wrong typeface can be read, a
+    /// game that ended cannot be played.
+    fn load_first(name: &str, fallbacks: &[&str], size: u32, density: f32) -> Self {
+        for candidate in std::iter::once(name).chain(fallbacks.iter().copied()) {
+            let Some(path) = Resource::find(ResourceType::Font, candidate) else {
+                error!("Font '{candidate}': there is no such file");
+                continue;
+            };
+            let registered = lock_text_ctx().register_font_file(Path::new(&path));
+            if let Some(registered) = registered
+                && Face::new(registered.blob.clone(), 0).is_some()
+            {
+                return Self::from_registered(name, &registered, size, density);
+            }
+            error!("Font '{candidate}': '{path}' is not a font file we can read");
+        }
+        panic!("Font_Load: neither <{name}> nor any of {fallbacks:?} can be loaded");
     }
 
-    /// Make a font of `size` logical pixels per em and physical display
-    /// `density` from the font file at `path`, registered with the shared text
-    /// context.
-    pub(crate) fn from_file_with_density(name: &str, path: &Path, size: u32, density: f32) -> Self {
-        let registered = lock_text_ctx().register_font_file(path).unwrap_or_else(|| {
-            panic!(
-                "Font_Load: Failed to load font <{name}> from file {path:?}. Current folder: {:?}",
-                std::env::current_dir()
-            )
-        });
-
-        Self::from_registered(name, &registered, size, density)
+    /// The font in the file at `path`, for the tests.
+    #[cfg(test)]
+    pub(crate) fn from_file(path: &Path, size: u32) -> Self {
+        Self::load_first(&path.display().to_string(), &[], size, 1.0)
     }
 
     /// Make a font of `size` logical pixels per em and physical display
@@ -1342,14 +1352,12 @@ impl Font {
 impl Font {
     #[bind(meta = false)]
     pub fn load(_r: &mut Renderer, name: &str, size: u32) -> Self {
-        let path = Resource::get_path(ResourceType::Font, name);
-        Self::from_file(name, Path::new(&path), size)
+        Self::load_first(name, &FALLBACK_FONTS, size, 1.0)
     }
 
     #[bind(meta = false)]
     pub fn load_with_density(_r: &mut Renderer, name: &str, size: u32, density: f32) -> Self {
-        let path = Resource::get_path(ResourceType::Font, name);
-        Self::from_file_with_density(name, Path::new(&path), size, density)
+        Self::load_first(name, &FALLBACK_FONTS, size, density)
     }
 
     /// Draw `text` with its baseline-relative top-left corner at `x, y`, alpha
@@ -1470,7 +1478,19 @@ mod tests {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../res/font")
             .join(format!("{name}.ttf"));
-        Font::from_file(name, &path, size)
+        Font::from_file(&path, size)
+    }
+
+    #[test]
+    fn a_missing_or_broken_font_is_replaced() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../res/font");
+        let good = dir.join("Exo2.ttf").display().to_string();
+        let broken = dir.join("LICENSE.txt").display().to_string();
+        for bad in ["NoSuchFont", &broken] {
+            let font = Font::load_first(bad, &["NoSuchFontEither", &good], 14, 1.0);
+            assert_eq!(font.size(), 14.0);
+            assert_eq!(&*font.name_ref(), bad);
+        }
     }
 
     #[test]

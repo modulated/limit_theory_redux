@@ -42,7 +42,7 @@ function Meridian:overviewShowing()
 end
 
 --- The drawer (WindowsPanel): `id` is the tab to show ("inventory",
---- "ship", "standings", "career" or "holdings"). Opening a tab shows it in
+--- "ship", "fleet", "standings", "career" or "holdings"). Opening a tab shows it in
 --- place of the one open; the open tab's key closes the drawer.
 ---@param id string
 function Meridian:toggleWindow(id)

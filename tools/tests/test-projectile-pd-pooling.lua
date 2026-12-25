@@ -6,7 +6,7 @@
     3. Zero steady-state Lua heap allocations in refreshContacts,
        refreshPointDefense, runPointDefense, and hasIncomingGuided
     4. Edge cases:
-       - Toggling groupDisabled on flak mounts
+       - Toggling silenced on flak mounts
        - Destroying a defender ship mid-battle
        - Swapping a mount weapon on a WeaponBattery
        - Untargeted guided shots (PD interception + hasIncomingGuided)
@@ -536,7 +536,7 @@ do
 end
 
 --------------------------------------------------------------------------------
--- Test 3: Edge cases (groupDisabled, defender death, weapon swap, untargeted
+-- Test 3: Edge cases (silenced, defender death, weapon swap, untargeted
 --         guided shots, self-shot/dissipating filtering, scene clear)
 --------------------------------------------------------------------------------
 print("Test 3: Edge cases")
@@ -551,24 +551,24 @@ do
     local attBat, attShip = makeArmedShip("EdgeAtt", 0, 0, 0, { plasmaDef })
     local batteries = { defBat, attBat }
 
-    -- 3a. Toggling groupDisabled on flak mounts
+    -- 3a. Toggling silenced on flak mounts
     ProjectileSystem:refreshPointDefense(batteries)
     local defKey = math.floor(tonumber(defShip.id) or 0)
     check(ProjectileSystem.pdDefenderCount == 1 and ProjectileSystem.pdDefenders[defKey].mountCount == 2,
         "defender initially has 2 active flak mounts")
 
-    defBat.turrets[1].component.groupDisabled = true
+    defBat.turrets[1].component.silenced = true
     ProjectileSystem:refreshPointDefense(batteries)
     check(ProjectileSystem.pdDefenders[defKey].mountCount == 1,
         "disabling 1 flak mount updates mountCount to 1")
 
-    defBat.turrets[2].component.groupDisabled = true
+    defBat.turrets[2].component.silenced = true
     ProjectileSystem:refreshPointDefense(batteries)
     check(ProjectileSystem.pdDefenderCount == 0 and ProjectileSystem.pdDefenders[defKey] == nil
         and ProjectileSystem.pdCooldowns[defKey] == nil,
         "disabling all flak mounts prunes defender and its cooldowns")
 
-    defBat.turrets[1].component.groupDisabled = false
+    defBat.turrets[1].component.silenced = false
     ProjectileSystem:refreshPointDefense(batteries)
     check(ProjectileSystem.pdDefenderCount == 1 and ProjectileSystem.pdDefenders[defKey].mountCount == 1,
         "re-enabling a flak mount restores defender")

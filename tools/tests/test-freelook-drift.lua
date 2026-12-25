@@ -4,7 +4,8 @@
     1. Drifting, the view turns at the drift rate and settles a little above
     2. Holding the right button takes over; letting go drifts on from there
     3. No drift (flight): the view eases back behind the ship
-    4. reset() stops the drift
+    4. Resting to one side (docked in a cradle), it eases there; reset()
+       stops that and the drift
 
   Usage:
       luajit tools/tests/test-freelook-drift.lua
@@ -83,10 +84,13 @@ FreeLook.setDrift(0)
 run(3)
 check(FreeLook.yaw == 0 and FreeLook.pitch == 0, "without drift it eases back behind the ship")
 
--- 4. reset stops the drift
+-- 4. Resting to one side, it eases there; reset stops that and the drift
+FreeLook.rest = 1.2
+run(3)
+check(math.abs(FreeLook.yaw - 1.2) < 1e-3, "at rest to one side, it eases there")
 FreeLook.setDrift(0.1)
 FreeLook.reset()
-check(FreeLook.drift == 0, "reset stops the drift")
+check(FreeLook.drift == 0 and FreeLook.rest == 0, "reset stops both")
 
 io.write(string.format("test-freelook-drift: %d passed, %d failed\n", passed, failed))
 if failed > 0 then os.exit(1) end

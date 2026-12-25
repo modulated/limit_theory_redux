@@ -74,6 +74,7 @@ local function updateFromTrackingBuffers(self, state, buf)
     local fallbackTargetPos = nil
     local magazine = state.magazine
     local rangeScale = LoadoutRangePolicy.batteryRangeScale(state)
+    local focusOnly, mountRecords = state.mountFocusOnly == true, state.mountTargetRecords
 
     for i = 1, mountCount do
         local mount = turrets[i]
@@ -119,8 +120,8 @@ local function updateFromTrackingBuffers(self, state, buf)
             hasBurstPending = true
         end
         local burstReady = burstRemaining > 0 and turret.burstGap <= 0
-        local canFire = not turret.groupDisabled
-            and not turret.silenced
+        local canFire = not turret.silenced
+            and (not focusOnly or mountRecords[i] ~= nil)
             and (not magazine or magazine:has(weapon))
             and hasSol
             and inRange

@@ -541,8 +541,31 @@ impl HmGui {
         self.frame_index = self.frame_index.wrapping_add(1);
         self.screen_size = Vec2::new(sx, sy);
         self.group_alpha = 1.0;
+        // (still set if the last frame's error left a layer open)
+        self.layer_index = UNDEFINED_LAYER_INDEX;
 
         self.begin_layer();
+    }
+
+    /// After a script error between `begin_gui` and `end_gui`: close every
+    /// layer and container it left open, down to the screen itself. What it
+    /// had made so far stays, half made; the rest of the UI goes on after it.
+    pub fn unwind(&mut self) {
+        let Some(base) = self.layers.first_mut() else {
+            return;
+        };
+        base.container = base.root;
+        self.layer_index = 0;
+        self.group_alpha = 1.0;
+    }
+
+    /// After a script error that ended the GUI's frame early: nothing of it
+    /// is drawn, as it was not laid out.
+    pub fn abandon_frame(&mut self) {
+        self.widgets.get_mut().clear();
+        self.layers.clear();
+        self.layer_index = UNDEFINED_LAYER_INDEX;
+        self.group_alpha = 1.0;
     }
 
     /// Finish GUI declaration, calculate hierarchy widgets sizes and layout.

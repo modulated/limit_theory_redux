@@ -8,7 +8,8 @@
 --- more than once in a frame is told apart by `Motion.key`.
 local Motion = {}
 
---- Not drawn for this long, a key starts over.
+--- Not drawn for this long (and not in the last frame, however long ago that
+--- was), a key starts over.
 local GAP = 0.25
 --- How long a panel takes to fade in, seconds.
 Motion.APPEAR = 0.12
@@ -28,6 +29,7 @@ local states = {}
 local uses = {}
 local origin = TimeStamp and TimeStamp.Now() or nil
 local now = 0
+local before = 0 -- the last frame's clock
 local dt = 1 / 60
 local pruned = 0
 
@@ -47,7 +49,7 @@ function Motion.beginFrame()
     if not origin then return end
     local t = origin:getElapsed()
     dt = math.max(0, math.min(0.1, t - now))
-    now = t
+    before, now = now, t
     for k in pairs(uses) do uses[k] = nil end
     if now - pruned > 5 then
         pruned = now
@@ -73,7 +75,7 @@ end
 ---@return boolean fresh new, or not drawn for a while
 local function touch(key, value)
     local s = states[key]
-    local fresh = not s or now - s.seen > GAP
+    local fresh = not s or (now - s.seen > GAP and s.seen < before)
     if fresh then
         s = { v = value, seen = now, born = now, last = value, lit = -1 }
         states[key] = s

@@ -86,7 +86,7 @@ TestLosBodyMT.__index = TestLosBodyMT
 ---@field burstRemaining? integer
 ---@field burstGap? number
 ---@field shotGlow? number
----@field groupDisabled? boolean
+---@field silenced? boolean
 ---@field ready? boolean
 ---@field inRange? boolean
 ---@field hasLineOfSight? boolean|nil
@@ -200,7 +200,7 @@ local function makeMount(mountId, pos, turretOverrides)
         burstRemaining = 0,
         burstGap = 0,
         shotGlow = 0,
-        groupDisabled = false,
+        silenced = false,
         ready = false,
         inRange = false,
         hasLineOfSight = nil,
@@ -212,7 +212,7 @@ local function makeMount(mountId, pos, turretOverrides)
         if turretOverrides.burstRemaining ~= nil then turret.burstRemaining = turretOverrides.burstRemaining end
         if turretOverrides.burstGap ~= nil then turret.burstGap = turretOverrides.burstGap end
         if turretOverrides.shotGlow ~= nil then turret.shotGlow = turretOverrides.shotGlow end
-        if turretOverrides.groupDisabled ~= nil then turret.groupDisabled = turretOverrides.groupDisabled end
+        if turretOverrides.silenced ~= nil then turret.silenced = turretOverrides.silenced end
         if turretOverrides.ready ~= nil then turret.ready = turretOverrides.ready end
         if turretOverrides.inRange ~= nil then turret.inRange = turretOverrides.inRange end
         if turretOverrides.hasLineOfSight ~= nil then turret.hasLineOfSight = turretOverrides.hasLineOfSight end
@@ -442,7 +442,7 @@ local function runTests()
 
     check("disabled mount skips raycast", function()
         local targetBody = makeBody(inRangePos)
-        local mount = makeMount("m1", origin, { groupDisabled = true })
+        local mount = makeMount("m1", origin, { silenced = true })
         local state = makeBatteryState({ mount }, {
             m1 = makeTracking({ sourcePosition = origin, targetPoint = inRangePos }),
         }, { targetBody = targetBody, triggerHeld = true })
@@ -620,7 +620,7 @@ local function runBenchmark()
             local initialCd = (m - 1) * 0.15
             mounts[m] = makeMount(mountId, origin, {
                 cooldown = initialCd,
-                groupDisabled = disabled,
+                silenced = disabled,
             })
             mountSpecs[mountId] = makeTracking({
                 sourcePosition = origin,

@@ -9,6 +9,8 @@
 ---@field Disable fun()
 ---@field Begin fun(name: string)
 ---@field End fun()
+---@field Depth fun(): integer
+---@field Unwind fun(depth: integer)
 ---@field SetValue fun(name: string, value: integer)
 ---@field LoopMarker fun()
 ---@field Backtrace fun()
@@ -40,6 +42,15 @@ function Profiler.Begin(name) end
 
 -- Ends the current profiling scope
 function Profiler.End() end
+
+-- How many scopes are open now (0 with the profiler off).
+---@return integer
+function Profiler.Depth() end
+
+-- Close the scopes a script error left open, down to `depth` of them
+-- (what `depth` was before; 0 does nothing).
+---@param depth integer
+function Profiler.Unwind(depth) end
 
 ---@param name string
 ---@param value integer

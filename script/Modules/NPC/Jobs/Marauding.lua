@@ -27,6 +27,13 @@ local PREY = { Factions.Trader, Factions.Player, Factions.Security }
 
 function Marauding:getName() return "Marauding" end
 
+---@param _npc NpcRecord
+---@return SavedErrand|nil
+function Marauding:errand(_npc)
+    local p = self.center
+    return { kind = "maraud", at = { x = p.x, y = p.y, z = p.z }, radius = self.radius }
+end
+
 function Marauding:onStart(_npc, _ctx)
     self.searches = 0
     self.scan = 0

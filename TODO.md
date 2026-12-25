@@ -10,35 +10,14 @@ When you finish an item, delete it here. When you find new work, add it here, no
 
 In order: each step builds on the one before.
 
-1. **Routes and waypoints.** Autopilot only flies to one target. Add a `NavigationComponent`
-   (ordered waypoints, current leg, route state) and a `NavigationSystem` that feeds
-   `AutoPilotSystem` one leg at a time. On `SystemMap`, shift-click appends a
-   waypoint and the route is drawn with an ETA per leg. Add a `ClearRoute` binding. Pure Lua.
-2. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
-   nearest side), NPC ships flying in as the player's does, and docking as a route waypoint.
-3. **Saves** (`script/Shared/Save/`). A saved NPC ship picks a new errand on load, and drifting
-   loot and shots in flight are not kept.
-4. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
+1. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
-   - [ ] Ships the player can rename, and a fleet list away from the station screen (you can only
-         see the ships parked where you are standing).
    - [ ] Balance: trading inside one system pays only about 11,000 credits an hour (safe work pays
          20,000-35,000), and crafting in some systems pays nothing. Tune with
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
-5. **NPCs and combat.** Still to do:
-   - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
-         can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
-         still choose when to fire.
-   - [ ] Prospecting follow-ups: hide unsurveyed belt compositions on the system map, and add a
-         world marker for surveyed rocks (see [doc/items.md](doc/items.md)).
-   - [ ] Legacy's dust clouds (the streaking dust is upstream's SpeedFeelSystem, which
-         replaced this fork's port of Legacy's flecks; the clouds need their texture pass and
-         shader converted).
-    - [ ] Border-war invasion fleets that come for the player should have to find them first, as other
-         hunters do (`script/Modules/NPC/Hunts.lua`).
 
 ## 2. Performance
 
@@ -98,12 +77,9 @@ In order: each step builds on the one before.
       `engine/lib/luajit-ffi-gen/src/enum_item/generate_rust.rs`), and replace single-slot
       `thread_local!` buffer overwrites in `static_string!` / `gen_buffered_ret`.
 - [ ] **Fewer `unwrap()`s and panics** in `phx`: physics handles and raw `NonNull` pointers
-      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), a missing font, shader or
-      text file (`engine/lib/phx/src/system/resource.rs`), and the panic hook in
+      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), and the panic hook in
       `engine/lib/phx/src/engine/engine.rs` (`process::exit(1)` skips log flush).
       `engine/lib/phx/src/render/mesh.rs` asks for an error enum.
-- [ ] **A script error while drawing still ends the game** (`Application:dispatch`): it leaves
-      passes, clip rectangles and panels open. The engine would have to reset them.
 - [ ] **Remove `#[allow(unsafe_code)]`** where marked `TODO: remove`:
       `engine/lib/phx/src/physics/rigid_body.rs`,
       `engine/lib/phx/src/render/mesh.rs` (`get_vertex` aliasing UB),
@@ -121,10 +97,8 @@ In order: each step builds on the one before.
       order mismatch; `Rng::get_int` endpoint bias (fixing it changes every generated system);
       `File::close` doesn't close FD (`engine/lib/phx/src/system/file.rs`).
 - [ ] **EventBus:** clean up `frame_stage_requests`/`current_message_request` on Lua error.
-- [ ] **Unimplemented window and touch events** in `engine/lib/phx/src/engine/main_loop.rs`
-      (`ScaleFactorChanged` doesn't notify renderer, `Resized` `try_resize` can drop final resize).
-- [ ] **Window position:** `Automatic` and `Centered` do not work (`engine/lib/phx/src/window/mod.rs`).
-- [ ] **Input:** only one device per type except gamepads (`engine/lib/phx/src/input/mod.rs`).
+- [ ] **Touch and input-method text entry** (Chinese, Japanese and Korean typing) are not handled
+      in `engine/lib/phx/src/engine/main_loop.rs`.
 - [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua`).
 - [ ] **Lua FFI `Type` hacks** (`script/Core/CFFI/Type.lua`) and `PayloadConverter.Cache`
       unbounded leak (`script/Core/Util/PayloadConverter.lua`).
@@ -176,7 +150,6 @@ GPU on a GTX 1660 class card at High, 60 fps on an integrated GPU at Low, and no
 4 ms of baking. Check them from `CAPTURE gpu_ms`.
 
 - [ ] Bake a low-resolution cube first and swap in the full one.
-- [ ] Clouds swirl oddly and land looks flat on some planets; judge it on a real GPU.
 - [ ] PG7 Performance: High is over budget (1.0-1.4 ms of planet on an RTX 2080 Ti at 1080p, so
       about 2.8 ms on a GTX 1660), mostly the air at 16 samples; Low and Medium are 0.5 and
       0.65-0.9 ms. Make High cheaper, then check the budgets on a mid-range GPU and an iGPU.
@@ -196,8 +169,6 @@ GPU on a GTX 1660 class card at High, 60 fps on an integrated GPU at Low, and no
 
 ## 6. Lua & Gameplay Correctness
 
-- [ ] **Gate sync:** sync jump gate positions with orbiting planets/rings (`script/Modules/Navigation/Managers/JumpGateGenerator.lua`,
-      `script/Modules/CelestialObjects/Systems/OrbitalSystem.lua`).
 - [ ] **Settings & core Lua utils:** fix `IOEx` `io.mkdir` (`script/Core/LuaExtensions/IOEx.lua`)
       and `InitFiles:writeUserInits` (`script/Core/Util/InitFiles.lua`); throttle
       `MemoryReporter` logging (`script/Modules/Profiling/MemoryReporter.lua`).

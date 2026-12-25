@@ -278,6 +278,9 @@ local function initWeaponBattery(self, construction, options)
     --- it can (the player's targets spread over the mounts); else the
     --- battery's `focusTargetEntity`
     self.mountFocus = {}
+    ---@type boolean the mounts fire at their `mountFocus` and nothing else
+    --- (the player's weapon groups): one without holds fire
+    self.mountFocusOnly = false
 
     -- Per-mount combat role, for spreading the mounts over the contacts
     self.weaponRoleByMount = {}
@@ -410,6 +413,7 @@ end
 ---@field attackEntity Entity|nil
 ---@field attackEntities Entity[]
 ---@field mountFocus table<string, Entity>
+---@field mountFocusOnly boolean
 ---@field longestRange number
 ---@field engagementRange number
 ---@field manualTrigger boolean
@@ -614,6 +618,17 @@ function WeaponBattery:inArc(turret, origin, candidates)
     return reachable
 end
 
+--- An entity among the contacts, or nil.
+---@param candidates WeaponContact[]
+---@param entity Entity
+---@return WeaponContact|nil
+local function contactOf(candidates, entity)
+    for c = 1, #candidates do
+        if candidates[c].entity.id == entity.id then return candidates[c] end
+    end
+    return nil
+end
+
 ---Spread the mounts over the contacts (each mount picks the best contact for
 ---its role, in range, else the nearest one), and choose the focus target
 ---while the AI is off. Runs before the physics step; the AI picks its own
@@ -721,16 +736,22 @@ function WeaponBattery:assignTargets(dt)
             local focusOverride = mountFocus[mountId]
             lastMountFocus[mountId] = focusOverride
             if mount and mount.body then
-                local origin = mount.body:getPos()
-                local chosen = WeaponSystem:chooseBestTarget(
-                    mount,
-                    self:inArc(mount.component, origin, candidates),
-                    origin,
-                    range,
-                    mountRoles[i],
-                    focusOverride or focusTargetEntity)
-                    -- Nothing in range: track the nearest so the turret stays ready
-                    or WeaponSystem:selectNearestTarget(origin, candidates, math.huge)
+                ---@type WeaponContact|nil
+                local chosen
+                if self.mountFocusOnly then
+                    if focusOverride then chosen = contactOf(candidates, focusOverride) end
+                else
+                    local origin = mount.body:getPos()
+                    chosen = WeaponSystem:chooseBestTarget(
+                        mount,
+                        self:inArc(mount.component, origin, candidates),
+                        origin,
+                        range,
+                        mountRoles[i],
+                        focusOverride or focusTargetEntity)
+                        -- Nothing in range: track the nearest so the turret stays ready
+                        or WeaponSystem:selectNearestTarget(origin, candidates, math.huge)
+                end
                 if chosen then
                     resolveTargetShape(chosen)
                     local trackKey = chosen.trackKey

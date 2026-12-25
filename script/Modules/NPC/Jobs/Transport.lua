@@ -60,6 +60,7 @@ end
 ---@field units integer
 ---@field fromOrderBook boolean|nil bought against a posted order
 ---@field maxPrice integer|nil the most it pays a unit (order-book buys)
+---@field done boolean|nil these goods have changed hands
 
 --- A stop on a haul: a station, and what changes hands there.
 ---@class (exact) TransportStop
@@ -115,6 +116,7 @@ function LoadCargo:onUpdate(npc, _ctx, _dt)
                 npc.label, loaded, order.id, dock.label or "station")
         end
     end
+    order.done = true
     self:finish(npc)
 end
 
@@ -164,6 +166,7 @@ function DeliverCargo:onUpdate(npc, _ctx, _dt)
             end
         end
     end
+    order.done = true
     self:finish(npc)
 end
 
@@ -202,6 +205,43 @@ function UnloadParts:onUpdate(npc, ctx, _dt)
 end
 
 function Transport:getName() return self.name end
+
+--- What is left of an order book, as a save keeps it.
+---@param orders CargoOrder[]|nil
+---@return CargoOrder[]|nil
+local function undone(orders)
+    ---@type CargoOrder[]
+    local out = {}
+    for _, o in ipairs(orders or {}) do
+        if not o.done then
+            out[#out + 1] = { id = o.id, units = o.units, fromOrderBook = o.fromOrderBook, maxPrice = o.maxPrice }
+        end
+    end
+    return #out > 0 and out or nil
+end
+
+--- The run as a save keeps it: the stops still ahead, the one it is busy at
+--- with only the goods that have not changed hands there yet.
+---@param npc NpcRecord
+---@return SavedErrand|nil
+function Transport:errand(npc)
+    ---@type SavedStop[]
+    local stops = {}
+    local busy = npc.pilot:currentAction() ~= self
+    for i = math.max(1, (self.next or 1) - (busy and 1 or 0)), #self.stops do
+        local stop = self.stops[i]
+        if type(stop) == "table" and stop.dock then
+            local load, deliver = undone(stop.load), undone(stop.deliver)
+            local over = (stop.load or stop.deliver) and not load and not deliver
+            if not over then stops[#stops + 1] = { dock = stop.dock.key, load = load, deliver = deliver } end
+        else
+            stops[#stops + 1] = { at = { x = stop.x, y = stop.y, z = stop.z } }
+        end
+    end
+    local gate = self.exitGate or self.leaving
+    if #stops == 0 and not gate then return nil end
+    return { kind = "haul", name = self.name, stops = stops, gate = gate and gate.destination.id or nil }
+end
 
 function Transport:onStart(_npc, _ctx)
     self.next = 1

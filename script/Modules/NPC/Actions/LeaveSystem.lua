@@ -15,6 +15,10 @@ function LeaveSystem:getName()
     return "Leaving for " .. self.gate.destination.name
 end
 
+---@param _npc NpcRecord
+---@return SavedErrand|nil
+function LeaveSystem:errand(_npc) return { kind = "leave", gate = self.gate.destination.id } end
+
 ---@param npc NpcRecord
 ---@param ctx NpcSystem
 ---@param _dt number

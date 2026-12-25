@@ -18,6 +18,7 @@ local RenderComp = require("Modules.Rendering.Components").Render
 local EconomyComponents = require("Modules.Economy.Components")
 local Avoidance = require("Modules.NPC.Managers.Avoidance")
 local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
+local DockGlide = require("Modules.NPC.Managers.DockGlide")
 local Demand = require("Modules.Economy.Managers.Demand")
 local Hulls = require("Shared.Registries.Hulls")
 local HullSizeClass = require("Shared.Helpers.HullSizeClass")
@@ -152,9 +153,10 @@ end
 ---@field _lastDistress number|nil
 ---@field guards NpcRecord[]|nil the ships guarding it
 ---@field slot NpcPoint|nil a guard's place beside its charge, in the charge's frame
+---@field shiftLeft { dock: StationDock, seconds: number }|nil what is left of a worker's shift when the game was saved
 ---@field siegeSystemId integer|nil the system a player faction's siege is for
 ---@field campaignSystemId integer|nil the system a sovereign campaign defender belongs to
----@field campaignRole string|nil "flagship"|"escort"|"defender" role within a sovereign campaign theater
+---@field campaignRole string|nil "flagship"|"escort"|"defender"|"scout" role within a sovereign campaign theater
 ---@field killer NpcRecord|nil the NPC that shot it down
 ---@field unit PlayerUnit|nil the player's own ship this flies as
 ---@field carried boolean|nil sent out by the player's own ship: a Roc's fighter (CarrierBays), or a drone (Drones)
@@ -917,13 +919,17 @@ function NpcSystem:dock(npc, dock)
     end
     npc.pilot:clearGoal()
     npc.pilot.velocity.x, npc.pilot.velocity.y, npc.pilot.velocity.z = 0, 0, 0
-    local render = npc.entity:get(RenderComp)
-    if render then render:setVisible(false) end
+    -- (one in a cradle or a berth stays there, for all to see)
+    npc.pilot.glide = nil
+    if not npc.pilot.slip then
+        local render = npc.entity:get(RenderComp)
+        if render then render:setVisible(false) end
+        npc.body:setPos(Position(dock.position.x, dock.position.y, dock.position.z))
+    end
     local targetable = npc.entity:get(ConstructComponents.Targetable)
     if targetable then targetable:setEnabled(false) end
     npc.body:setCollidable(false)
     if npc.battery then npc.battery:setAIActive(false) end
-    npc.body:setPos(Position(dock.position.x, dock.position.y, dock.position.z))
     showLabel(self, npc, false)
 end
 
@@ -943,12 +949,14 @@ local function teardownShip(record)
     leaveWorkforce(record)
     if record.pilot then
         record.pilot.docked = nil
+        DockGlide.drop(record)
         NpcWarp.stop(record)
     end
     if record.battery then record.battery:setAIActive(false) end
 end
 
---- A docked ship comes out at the docking point (Legacy Undock).
+--- A docked ship comes out by one of the station's ports (DockGlide), or at
+--- the docking point (Legacy Undock).
 ---@param npc NpcRecord
 function NpcSystem:undock(npc)
     local dock = npc.pilot.docked
@@ -956,8 +964,10 @@ function NpcSystem:undock(npc)
     leaveWorkforce(npc)
     npc.pilot.docked = nil
     ensureLifecycle(npc):to(NpcLifecycleState.Active, "undocked")
-    local p = self:dockingPoint(dock)
-    npc.body:setPos(Position(p.x, p.y, p.z))
+    if not DockGlide.leave(self, npc, dock) then
+        local p = self:dockingPoint(dock)
+        npc.body:setPos(Position(p.x, p.y, p.z))
+    end
     local render = npc.entity:get(RenderComp)
     if render then render:setVisible(true) end
     local targetable = npc.entity:get(ConstructComponents.Targetable)
@@ -1664,6 +1674,7 @@ function NpcSystem:populate(level, seed, systemId, now)
     local ls = Loaded.get("UI.LoadingScreen")
     self.populating = true
     self:prebuildHulls()
+    require("Modules.Economy.Systems.LootSystem"):settle(systemId, self.game.world, self.game)
     local settled = require("Modules.NPC.Residents").settle(self, systemId)
     for _, role in ipairs(settled and {} or ROLES) do
         for _ = 1, self:desiredCount(role, systemId) do
@@ -1894,7 +1905,7 @@ function NpcSystem:update(dt)
                 end
                 if not self:isDocked(record) then
                     pilot.flown = (pilot.flown or 0) + dt
-                    if not NpcWarp.step(self, record, dt) then steer(self.flight, record, dt) end
+                    if not DockGlide.step(self, record, dt) and not NpcWarp.step(self, record, dt) then steer(self.flight, record, dt) end
                 end
                 -- Keep world labels clean (name / contract only; activity lives on the target/overview pane)
                 record.labelEntry.label = record.label

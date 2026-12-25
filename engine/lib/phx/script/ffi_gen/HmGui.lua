@@ -19,6 +19,8 @@ function Loader.defineType()
         ffi.cdef [[
             void  HmGui_Free                           (HmGui*);
             void  HmGui_BeginGui                       (HmGui*, float sx, float sy);
+            void  HmGui_Unwind                         (HmGui*);
+            void  HmGui_AbandonFrame                   (HmGui*);
             void  HmGui_EndGui                         (HmGui*, Renderer* r, Input const* input);
             void  HmGui_Draw                           (HmGui*, Renderer* r);
             void  HmGui_SetBackdrop                    (HmGui*, Tex2D const* image);
@@ -131,6 +133,8 @@ function Loader.defineType()
         local mt = {
             __index = {
                 beginGui                       = libphx.HmGui_BeginGui,
+                unwind                         = libphx.HmGui_Unwind,
+                abandonFrame                   = libphx.HmGui_AbandonFrame,
                 endGui                         = libphx.HmGui_EndGui,
                 draw                           = libphx.HmGui_Draw,
                 setBackdrop                    = libphx.HmGui_SetBackdrop,

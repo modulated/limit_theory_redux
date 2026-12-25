@@ -37,14 +37,30 @@ pub(crate) struct GLSLCode {
 }
 
 impl GLSLCode {
+    /// A file that is missing or cannot be read is an error of the code, as
+    /// one in its text is: a first load draws with the error shader, a reload
+    /// keeps the old one.
     fn load(name: &str) -> GLSLCode {
-        Self::preprocess(&Resource::load_string(ResourceType::Shader, name))
+        match Resource::try_load_string(ResourceType::Shader, name) {
+            Ok(code) => Self::preprocess(&code),
+            Err(e) => {
+                let mut code = GLSLCode::default();
+                code.layout.errors.push(e);
+                code
+            }
+        }
     }
 
     fn preprocess(code: &str) -> GLSLCode {
-        Self::preprocess_with(code, None, &mut |name| {
-            Resource::load_string(ResourceType::Shader, name)
-        })
+        let mut missing = Vec::new();
+        let mut result = Self::preprocess_with(code, None, &mut |name| {
+            Resource::try_load_string(ResourceType::Shader, name).unwrap_or_else(|e| {
+                missing.push(e);
+                String::new()
+            })
+        });
+        result.layout.errors.append(&mut missing);
+        result
     }
 
     /// `loader` receives include paths relative to the shader directory
@@ -165,10 +181,7 @@ impl Shader {
         let compiled = if layout_errors.is_empty() {
             create_shader_blocking(r, &vs_code.code, &fs_code.code, &layout)
         } else {
-            Err(format!(
-                "invalid #group layout: {}",
-                layout_errors.join("; ")
-            ))
+            Err(layout_errors.join("; "))
         };
 
         let (handle, layout, blocks) = match compiled {
@@ -269,10 +282,7 @@ impl Shader {
         let compiled = if layout_errors.is_empty() {
             create_shader_blocking(r, &vs_code.code, &fs_code.code, &layout)
         } else {
-            Err(format!(
-                "invalid #group layout: {}",
-                layout_errors.join("; ")
-            ))
+            Err(layout_errors.join("; "))
         };
         let (new_handle, blocks) = match compiled {
             Ok(result) => result,
@@ -444,6 +454,23 @@ fn check_fixed_blocks(shader_name: &str, blocks: &[BlockLayout]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_file_or_include_is_an_error_of_the_shader() {
+        let gone = GLSLCode::load("vertex/no_such_shader");
+        assert_eq!(gone.layout.errors.len(), 1, "{:?}", gone.layout.errors);
+        let part = GLSLCode::preprocess("#include no_such_include\nvoid main() {}\n");
+        assert_eq!(part.layout.errors.len(), 1, "{:?}", part.layout.errors);
+        assert!(part.code.contains("void main"));
+
+        // First load: the error shader
+        let mut r = Renderer::without_gpu();
+        let mut shader = Shader::load(&mut r, "vertex/no_such_shader", "fragment/no_such_shader");
+        assert!(shader.blocks().is_empty());
+        // Reload: the shader stays as it is
+        assert!(!shader.reload(&mut r));
+        assert_eq!(shader.generation(), 0);
+    }
 
     fn pre(code: &str, includes: &[(&str, &str)]) -> GLSLCode {
         let includes: HashMap<String, String> = includes

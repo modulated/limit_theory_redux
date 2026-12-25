@@ -99,6 +99,8 @@ end
 ---@field flown number seconds flown since it last docked (its upkeep, Demand)
 ---@field job NpcAction|nil
 ---@field leaving boolean
+---@field glide NpcGlide|nil a station has the helm, to fly it in or out (DockGlide)
+---@field slip DockSlip|nil the cradle or berth it lies in, or is on its way into
 ---@field docked StationDock|nil where it is docked (NpcSystem:dock)
 ---@overload fun(self: PilotComponent, faction: string, stats: NpcRoleStats): PilotComponent
 ---@overload fun(faction: string, stats: NpcRoleStats): PilotComponent

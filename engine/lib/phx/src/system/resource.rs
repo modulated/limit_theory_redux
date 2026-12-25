@@ -54,6 +54,13 @@ impl Resource {
 }
 
 impl Resource {
+    /// The text of a resource, or why there is none.
+    pub fn try_load_string(ty: ResourceType, name: &str) -> Result<String, String> {
+        let path =
+            resolve_opt(ty, name).ok_or_else(|| format!("there is no {ty:?} file '{name}'"))?;
+        std::fs::read_to_string(&path).map_err(|e| format!("cannot read '{path}': {e}"))
+    }
+
     /// Where a resource's file is, if there is one.
     pub fn find(ty: ResourceType, name: &str) -> Option<String> {
         resolve_opt(ty, name)

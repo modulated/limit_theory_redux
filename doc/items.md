@@ -580,7 +580,8 @@ Two of them change what the player can *know* rather than what the ship can do:
   — the HUD will not name the ore, though you can still mine it blind — and the scanner reads at
   2.5x the laser's reach, so it finds rocks before you are in cutting range. A unit in the hold
   identifies the rock too: cut it and you have seen what comes out. What is read stays read for
-  that rock.
+  that rock, through a save as well, and the rock is marked in the view by its ore while there is any
+  left. No map or menu says what a belt is made of: that is what the scanner is for.
 
 **Refitting** happens docked, out of that station's hangar, for free: the Fitting tab
 draws the ship from above with its mounts and slots around it, and lists along the bottom the parts
@@ -630,9 +631,5 @@ versioned sections, with layout fingerprints enforced in CI by `tools/ci/save_sc
       `Jobs/Transport.lua` and `StationTradeSystem` already have the pieces.
 - [ ] **Workers are only hands.** A worker shuttle's cargo is irrelevant, it is never paid, and a
       station does not hire. Pay, wages and a labour market would make the crew a real cost.
-- [ ] **Prospecting stops at the rock.** A rock's ore is hidden until a Lodestar Scanner reads it,
-      but a belt's *composition* is still public on the system map, so a prospector can tell which
-      belt is worth sweeping without owning a scanner. Whether that is a feature or a hole is a
-      design call; a surveyed-rock marker in the world would also help more than a HUD line.
 - [ ] **Balance.** `Config.game.trade` and `Config.game.production` were set by eye: the target
       value, the spread, the import rate and `timeScale` decide whether trading is worth the flying.

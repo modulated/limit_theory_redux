@@ -42,6 +42,8 @@ impl ApplicationHandler for MainLoop {
         }
 
         match event {
+            // (a minimised window is reported as 0 by 0: it keeps its size)
+            WindowEvent::Resized(size) if size.width == 0 || size.height == 0 => {}
             WindowEvent::Resized(size) => {
                 engine
                     .window
@@ -49,8 +51,8 @@ impl ApplicationHandler for MainLoop {
                     .set_physical_resolution(size.width, size.height);
                 // Update the cache immediately so we don't try to resize again at the end of the frame.
                 engine.cache.window.resolution = engine.window.resolution.clone();
-                // Safe to drop: another Resized event supersedes it, and the
-                // executor's surface reconfiguration only needs the latest size.
+                // (one the render thread has no room for is sent with the
+                // frame's end)
                 engine.renderer.try_resize(size.width, size.height);
             }
             WindowEvent::CloseRequested => {
@@ -80,8 +82,11 @@ impl ApplicationHandler for MainLoop {
                 position,
                 ..
             } => {
+                // In logical pixels, as the UI is laid out and `Window:width`
+                // is: on a scaled display the two differ.
+                let position = position.to_logical::<f32>(engine.window.resolution.scale_factor());
                 engine.input.update_mouse(device_id, |state| {
-                    state.update_position(position.x as f32, position.y as f32)
+                    state.update_position(position.x, position.y)
                 });
             }
             WindowEvent::CursorEntered { device_id } => {
@@ -191,6 +196,9 @@ impl ApplicationHandler for MainLoop {
                 let position = ivec2(position.x, position.y);
 
                 engine.window.position.set(position);
+                // It is there already: not a move to ask for, which would pull
+                // the window back while it is dragged
+                engine.cache.window.position = engine.window.position;
             }
             WindowEvent::Ime(event) => match event {
                 event::Ime::Preedit(_value, _cursor) => {

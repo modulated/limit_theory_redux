@@ -22,6 +22,15 @@ use crate::system::Bytes;
 impl Renderer {
     // === Frame Management ===
 
+    /// After a script error while drawing: end the pass it left open and
+    /// forget its clip rectangles, so the next thing drawn starts clean.
+    pub fn abandon_frame(&mut self) {
+        if self.data.pass.open.is_some() {
+            self.end_pass_intern();
+        }
+        self.data.clip_rect.clear();
+    }
+
     /// Synchronize with the render thread (wait for all commands to complete)
     pub fn sync(&mut self) -> bool {
         self.sync_intern()

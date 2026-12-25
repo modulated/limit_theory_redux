@@ -7,16 +7,18 @@ local ConstructComponents = require("Modules.Constructs.Components")
 local CoreComponents = require("Modules.Core.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
+local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 
 -- The targets, top centre: a card for each thing the player has targeted
 -- (Meridian:targetList), ships and rocks. A card shows what it is,
 -- how far, and how much is left of it (shield and hull, or ore) as text
--- and thin bars; the active target (the guns' focus, or the mining laser's
--- rock) is bright, the others dim, and one being attacked is orange.
+-- and thin bars; the selected one (what a weapon group turned on fires at, or
+-- the mining laser's rock) says so and is bright, the others dim. Under a ship
+-- are the keys of the weapon groups firing at it.
 --
---   left click    make it the active target
+--   left click    select it
 --   X             clear it
---   right click   the menu: make active, attack / hold fire, mine, look at,
+--   right click   the menu: select, attack / hold fire, mine, look at,
 --                 approach, show on map, clear
 --
 -- With the cursor free (the overview open, a window up), as the action bar.
@@ -26,7 +28,7 @@ local TargetsPanel = {}
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local C = E.color
 
-local CARD_W, CARD_H = 220, 54
+local CARD_W, CARD_H = 220, 72
 local TOP_PAD = 22
 local LANE_GAP = 8
 
@@ -93,6 +95,34 @@ local function drawStatus(game, entry, dim, cardW)
         })
 end
 
+--- The keys of the weapon groups firing at it, and whether it is selected.
+---@param entry TargetListEntry
+---@param firing integer[]
+---@param active boolean
+---@param cardW number
+local function drawGroups(entry, firing, active, cardW)
+    local font = E.font(E.type.caption)
+    Gui:beginStackContainer()
+    Gui:setFixedWidth(cardW)
+    Gui:beginHorizontalContainer()
+    Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Center)
+    Gui:setSpacing(4)
+    for _, group in ipairs(firing) do
+        Gui:beginStackContainer()
+        Gui:setPadding(4, 0)
+        Gui:setBackgroundColor(C.teal)
+        Gui:text(WeaponsPanel.keyOf(group), E.mono(E.type.mono), C.ink)
+        Gui:endContainer()
+    end
+    if #firing == 0 and entry.kind == "ship" then Gui:text("No guns on it", font, C.dim) end
+    Gui:endContainer()
+    if active then
+        Gui:text("Selected", font, C.text)
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Center)
+    end
+    Gui:endContainer()
+end
+
 --- One target: its name and distance, its bars. The active one is bright;
 --- one being attacked has an orange name. Returns what was clicked:
 --- "card", "x", "menu" or nil.
@@ -101,7 +131,9 @@ end
 ---@return "card"|"x"|"menu"|nil, boolean
 local function drawCard(game, entry)
     local active = game:isActiveTarget(entry)
-    local attacking = entry.kind == "ship" and (entry.attack or (active and game.attacking))
+    ---@type integer[]
+    local firing = entry.kind == "ship" and game:groupsOn(entry.entity) or {}
+    local attacking = #firing > 0
     local clicked = nil
     local cardW = E.fitWidth(CARD_W)
     local cardH = E.fitWidth(CARD_H)
@@ -125,6 +157,7 @@ local function drawCard(game, entry)
         rightWidth = hover and 20 or nil,
     })
     drawStatus(game, entry, not active, cardW)
+    drawGroups(entry, firing, active, cardW)
     Gui:endContainer()
 
     -- The x, top right in place of the distance, while the cursor is on it
@@ -165,12 +198,11 @@ local function actionsFor(game, entry)
     local active = game:isActiveTarget(entry)
 
     if entry.kind == "ship" then
-        if not active then add("Make active", function() game:activateTarget(entry) end) end
-        local attacking = entry.attack or (active and game.attacking)
-        if attacking then
+        if not active then add("Select", function() game:activateTarget(entry) end) end
+        if game:isAttacking(entry.entity) then
             add("Hold fire", function() game:holdFire(entry) end)
-        elseif not game:isHostileFaction(entry.faction) or entry.entity.stationArchetype then
-            add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
+        else
+            add("Attack with every group", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
         end
         -- Orbit at optimal: what the V key does for the locked target
         if game:isOrbitingEntity(entry.entity) then
