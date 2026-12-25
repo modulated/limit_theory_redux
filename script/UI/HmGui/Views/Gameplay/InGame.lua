@@ -546,7 +546,7 @@ InGame:addContent(pausedText)
 -- and the answer is published after the last one
 InGame:addContent({ render = function() UIMouse.beginFrame(); dimmed() end })
 
--- The action bar, bottom centre (the number keys), the guns after it
+-- The action bar, bottom centre (the number keys): guns, tools and modules
 local ActionBarPanel = require("UI.HmGui.Views.Gameplay.ActionBarPanel")
 InGame:addContent({ render = function() ActionBarPanel.render() end })
 

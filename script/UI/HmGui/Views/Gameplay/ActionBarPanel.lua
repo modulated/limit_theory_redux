@@ -1,21 +1,22 @@
 local UIMouse = require("Input.UIMouse")
 
--- The action bar, bottom centre: the number keys 1..8 and what is on each
--- (Meridian:actionSlot), as many slots as the ship has abilities on it. A slot is a
--- picture of what is in it (HotbarMark) with its key, in brackets that show what
--- it is doing: a module's time left and recharge, the mining laser's cycle. Its
--- name is by the cursor.
+-- The action bar, bottom centre: the number keys 1..8 and what is on each, in
+-- one row. A slot is a picture of what is in it with its key, in brackets that
+-- show what it is doing: a module's time left and recharge, the mining laser's
+-- cycle (Meridian:actionSlot), a group of guns taking aim, firing and reloading
+-- (WeaponsPanel). Its name is by the cursor.
 --
 -- A harvesting tool's readout (HarvestReadout) sits over the bar while it
 -- runs, its own panel: it stays clear when the idle HUD dims (HudFocus).
 --
--- The weapon groups follow the slots in the same row, after a gap and a rule,
--- in the same look, with their target's name under them (WeaponsPanel). They
--- are dragged onto one another to stack them.
+--   click, or its key    start it, or stop it when it is running
+--   drag                 onto another slot: the two swap places
+--   Shift-drag           guns onto guns: they fire together, from one slot
+--   right click          the menu: the same by name, taking guns apart, and
+--                        what there was no slot for
 --
--- With the cursor free (the overview open, a window up), a slot can be
--- clicked to use it, or dragged onto another slot to swap the two (onto an
--- empty slot, it moves there). The arrangement is the ship's own.
+-- Only the slots with something in them are shown, in the middle of the screen
+-- whatever their number. The arrangement is the ship's own.
 
 local ActionBarPanel = {}
 
@@ -23,56 +24,38 @@ local E = require("UI.HmGui.Styles.EdgeStyle")
 local C = E.color
 local GHOST_BG = E.alpha(C.panel, 0.92)
 
-local GUNS_GAP = 14  -- between the slots and the guns, a rule in the middle
 local ActionBar = require("Modules.Constructs.Managers.ActionBar")
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
 local HotbarMark = require("UI.HmGui.Components.HotbarMark")
 local HudSlot = require("UI.HmGui.Components.Hud.HudSlot")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
-local GAP = 6
+local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
+local AbilitySystem = require("Modules.Constructs.Systems.AbilitySystem")
+local GAP = 4
+local COLUMN = 64    -- a slot's column: room for the word under it
 local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
 local HudLanes = require("UI.HmGui.Components.Hud.HudLanes")
 local DRAG_START = 6 -- pixels the cursor moves before a press is a drag
 
----@type table<integer, ActionSlotState>
-local scratchSlots = {}
-
---- Compute the bar's design-pixel width for `nSlots` action slots and `nGroups` weapon groups.
----@param nSlots integer
----@param nGroups integer
+--- The bar's design-pixel width with this many slots.
+---@param n integer
 ---@param scale? number optional HUD scale (defaults to active EdgeStyle scale)
 ---@return number
-function ActionBarPanel.estimateWidth(nSlots, nGroups, scale)
-    local slotSize = E.fitWidth(WeaponsPanel.SIZE, scale)
-    local w = 0
-    if nSlots > 0 then
-        w = w + nSlots * slotSize + (nSlots - 1) * GAP
-    end
-    if nGroups > 0 then
-        if nSlots > 0 then
-            w = w + GAP + GUNS_GAP + GAP
-        end
-        w = w + nGroups * E.fitWidth(WeaponsPanel.WIDTH, scale) + (nGroups - 1) * WeaponsPanel.GAP
-    end
-    return w
+function ActionBarPanel.estimateWidth(n, scale)
+    return n * E.fitWidth(COLUMN, scale) + math.max(0, n - 1) * GAP
 end
 
---- The press being followed: { slot, x, y, dragging }.
-local press = nil
-
----@class (exact) GroupPress
----@field group integer the weapon group pressed
----@field single boolean Shift was held: one gun out of it, not all of them
----@field label string
----@field gun string the mount of the gun that would come out
+---@class (exact) SlotPress
+---@field slot integer the slot pressed
+---@field join boolean Shift was held: guns dropped on guns join them
 ---@field x number
 ---@field y number
 ---@field dragging boolean
----@field over integer|nil the group the cursor was over last frame
+---@field over integer|nil the slot the cursor was over last frame
 
----@type GroupPress|nil the press on a weapon group's slot
-local gunPress = nil
+---@type SlotPress|nil the press being followed
+local press = nil
 
 --- What is being dragged, by the cursor and inside the window.
 ---@param label string
@@ -99,39 +82,91 @@ local function drawGhost(label, s)
     Gui:endLayer()
 end
 
---- Clicks and drags on the weapon groups: a click fires or stops one, a drag
---- onto another stacks them, and a drag with Shift moves one gun.
+--- The menu on a slot: what a click and a drag do, by name, and what there was
+--- no slot for.
 ---@param game Meridian
----@param groups WeaponGroupStatus[]
----@param over integer|nil the group under the cursor
-local function handleGroups(game, groups, over)
+---@param slot integer
+local function openMenu(game, slot)
+    ---@return WeaponGroupStatus|nil
+    local function guns()
+        local group = game:groupInSlot(slot)
+        for _, status in ipairs(group and game:weaponGroupStatus() or {}) do
+            if status.group == group then return status end
+        end
+        return nil
+    end
+    ---@return ContextMenuAction[]
+    local function build()
+        ---@type ContextMenuAction[]
+        local items = {}
+        local status, info = guns(), game:actionSlot(slot)
+        if status then
+            local group = status.group
+            items[1] = { label = status.order and "Stop firing" or "Fire at the selected target",
+                run = function() game:toggleWeaponGroup(group) end }
+            for other = 1, ActionBar.slots() do
+                local there = game:groupInSlot(other)
+                if there and there ~= group then
+                    items[#items + 1] = { label = string.format("Fire together with slot %d", other),
+                        run = function() game:stackGroups(group, there) end }
+                end
+            end
+            if #status.guns > 1 then
+                ---@type table<string, boolean>
+                local listed = {}
+                for _, gun in ipairs(status.guns) do
+                    if not listed[gun.name] then
+                        listed[gun.name] = true
+                        items[#items + 1] = { label = "Take out one " .. gun.name,
+                            run = function() game:moveGun(gun.mountId, nil) end }
+                    end
+                end
+                items[#items + 1] = { label = "A slot for each gun", run = function() game:splitGroup(group) end }
+            end
+        elseif info then
+            items[1] = { label = info.active and "Stop" or "Start", enabled = info.active or info.ready,
+                run = function() game:useAction(slot) end }
+        end
+        for _, entry in ipairs(game:offBar()) do
+            items[#items + 1] = { label = string.format("Put %s here", entry.name),
+                run = function() game:placeAction(slot, entry.ref) end }
+        end
+        return items
+    end
+    local status, info = guns(), game:actionSlot(slot)
+    local title = status and WeaponsPanel.contents(status.guns) or info and info.name or ""
+    ContextMenu.open(title, build, { alive = function() return not game.docked end })
+end
+
+--- Clicks and drags on the bar.
+---@param game Meridian
+---@param hovered integer|nil the slot under the cursor
+local function handlePress(game, hovered)
     local mouse = Input:mouse()
     local pos = mouse:position()
-    ---@type WeaponGroupStatus|nil
-    local hovered
-    for _, status in ipairs(groups) do if status.group == over then hovered = status end end
-    if hovered and mouse:isPressed(MouseControl.Right) then
-        WeaponsPanel.openMenu(hovered.group)
-    elseif hovered and mouse:isPressed(MouseControl.Left) then
-        local single = Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight)
-        local gun = hovered.guns[#hovered.guns]
-        gunPress = {
-            group = hovered.group, single = single, gun = gun.mountId, x = pos.x, y = pos.y, dragging = false,
-            label = (single or #hovered.guns == 1) and gun.name or string.format("Group %d", hovered.group),
-        }
+    if hovered and not ContextMenu.isOpen() then
+        if mouse:isPressed(MouseControl.Right) then
+            openMenu(game, hovered)
+        elseif mouse:isPressed(MouseControl.Left) then
+            local shift = Input:isDown(Button.KeyboardShiftLeft) or Input:isDown(Button.KeyboardShiftRight)
+            press = { slot = hovered, join = shift, x = pos.x, y = pos.y, dragging = false }
+        end
     end
-    if not gunPress then return end
-    gunPress.over = over
-    if math.abs(pos.x - gunPress.x) + math.abs(pos.y - gunPress.y) > DRAG_START then gunPress.dragging = true end
+    if not press then return end
+    press.over = hovered
+    if math.abs(pos.x - press.x) + math.abs(pos.y - press.y) > DRAG_START then press.dragging = true end
     if mouse:isDown(MouseControl.Left) then return end
-    local from = gunPress
-    gunPress = nil
+    local from = press
+    press = nil
     if not from.dragging then
-        if over == from.group then game:toggleWeaponGroup(from.group) end
-    elseif from.single then
-        if over ~= from.group then game:moveGun(from.gun, over) end
-    elseif over and over ~= from.group then
-        game:stackGroups(from.group, over)
+        if hovered == from.slot then game:useAction(from.slot) end
+    elseif hovered and hovered ~= from.slot then
+        local guns, onto = game:groupInSlot(from.slot), game:groupInSlot(hovered)
+        if from.join and guns and onto then
+            game:stackGroups(guns, onto)
+        else
+            game:moveAction(from.slot, hovered)
+        end
     end
 end
 
@@ -149,15 +184,22 @@ end
 ---@param info ActionSlotState
 ---@return HudSlotTooltipSpec
 local function buildTooltipSpec(index, info)
+    local use = info.active and "stop" or "start"
+    if info.active and info.kind == "module" and not AbilitySystem:canEnd((info.icon:gsub("^ability_", ""))) then
+        use = "runs out by itself"
+    end
     return {
         title = info.name,
         meta = stateOf(info),
         metaColor = info.active and C.teal or C.sub,
-        hints = { string.format("Key %d: use · Drag: move", index) },
+        hints = {
+            string.format("Click or %s: %s", WeaponsPanel.slotKey(index), use),
+            "Drag: move  ·  Right click: more",
+        },
     }
 end
 
---- One slot, a shared HudSlot like the guns' (WeaponsPanel.drawGroup): what is
+--- One slot, a tool, a module or empty, a shared HudSlot like the guns' (WeaponsPanel.drawGroup): what is
 --- in it as a picture in a square of brackets. While it runs the square opens
 --- as its time runs out, and it closes again as it recharges; ready, only the
 --- corners show. The seconds are above it, its key below. Returns whether the
@@ -165,11 +207,11 @@ end
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
----@param slotSize number|nil outer slot width (defaults to EdgeStyle.fitWidth(WeaponsPanel.SIZE, scale))
----@param scale number|nil active HUD scale
+---@param slotSize number outer slot width
+---@param width number its column's
+---@param scale number active HUD scale
 ---@return boolean
-local function drawSlot(index, info, highlight, slotSize, scale)
-    local d = slotSize or E.fitWidth(WeaponsPanel.SIZE, scale)
+local function drawSlot(index, info, highlight, slotSize, width, scale)
     local color = C.dim
     local fill = 0
     local thickness = 1.8
@@ -200,20 +242,21 @@ local function drawSlot(index, info, highlight, slotSize, scale)
     end
 
     return HudSlot.draw({
-        size = d,
+        size = slotSize,
+        width = width,
         scale = scale,
         showHover = (press ~= nil or info ~= nil),
         forceHover = highlight,
         hoverColor = highlight and C.teal or C.sub,
-        frameColor = info and color or E.alpha(C.dim, 0.5),
+        frameColor = info and color or E.alpha(C.dim, 0.3),
         frameFill = fill,
         frameThickness = thickness,
         frameTrough = gauge,
         icon = iconTex,
         iconColor = iconColor,
-        key = tostring(index),
+        key = WeaponsPanel.slotKey(index),
         keyTextColor = info and C.text or C.dim,
-        keyBorderColor = color,
+        keyBorderColor = info and color or E.alpha(C.dim, 0.5),
         readout = readout,
         readoutColor = C.text,
         readoutBold = true,
@@ -226,33 +269,28 @@ function ActionBarPanel.render()
     if not (game and game.playerShip and game.isTravelGame and game:isTravelGame())
         or (game.isFlightHudVisible and not game:isFlightHudVisible()
             or (not game.isFlightHudVisible and (game.docked or game.hudHidden))) then
-        press, gunPress = nil, nil
+        press = nil
         HudSlot.clearTooltip()
         return
     end
-    local most = ActionBar.slots()
-    local slots = scratchSlots
-    for i = most + 1, #slots do
-        slots[i] = nil
+    -- (what is shown: the filled slots)
+    ---@type integer[]
+    local shown = {}
+    ---@type table<integer, WeaponGroupStatus>
+    local guns = {}
+    for _, status in ipairs(game:weaponGroupStatus()) do guns[status.group] = status end
+    for i = 1, ActionBar.slots() do
+        local group = game:groupInSlot(i)
+        if group and guns[group] or game:actionSlot(i) then shown[#shown + 1] = i end
     end
-    -- As many slots as there are abilities: up to the last one filled (the
-    -- keys stay theirs), one more while dragging so it can move there; none
-    -- with nothing to put on the bar, the guns alone in the middle
-    local n = 0
-    for i = 1, most do
-        slots[i] = game:actionSlot(i)
-        if slots[i] then n = i end
-    end
-    if press and press.dragging then n = math.min(most, n + 1) end
 
     local s = E.hudScale()
-    local slotSize = E.fitWidth(WeaponsPanel.SIZE, s)
-    local guns = WeaponsPanel.groups()
-    local slotH = HudSlot.slotHeight(slotSize, s, guns ~= nil)
-    local mouse = Input:mouse()
-    local hovered = nil
+    local slotSize, column = E.fitWidth(HudSlot.SIZE, s), E.fitWidth(COLUMN, s)
+    local slotH = HudSlot.slotHeight(slotSize, s, true)
     ---@type integer|nil
-    local gunHovered = nil
+    local hovered = nil
+    ---@type string|nil what is being dragged
+    local held = nil
     local over
 
     -- The harvest readout over the bar while a harvesting tool runs: a
@@ -284,35 +322,25 @@ function ActionBarPanel.render()
     over = Gui:isMouseOver(FocusType.Scroll)
     Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
     Gui:setSpacing(GAP)
-    for i = 1, n do
+    for _, i in ipairs(shown) do
         -- The slot a drag would land on is lit (last frame's hover)
-        local target = (press and press.dragging and press.over == i and press.slot ~= i) == true
-        if drawSlot(i, slots[i], target, slotSize, s) then hovered = i end
-    end
-    if guns and n > 0 then
-        Gui:beginStackContainer()
-        Gui:setFixedSize(GUNS_GAP, HudSlot.slotHeight(slotSize, s))
-        Gui:beginStackContainer()
-        Gui:setFixedSize(1, slotSize - 12)
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
-        Gui:setBackgroundColor(C.footLine)
-        Gui:endContainer()
-        Gui:endContainer()
-    end
-    if guns then
-        Gui:beginHorizontalContainer()
-        Gui:setSpacing(WeaponsPanel.GAP)
-        Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
-        local drag = gunPress and gunPress.dragging and gunPress or nil
-        for _, status in ipairs(guns) do
-            local lit = drag ~= nil and drag.over == status.group and drag.group ~= status.group
-            if WeaponsPanel.drawGroup(status, slotSize, s, lit, drag ~= nil) then gunHovered = status.group end
+        local target = press ~= nil and press.dragging and press.over == i and press.slot ~= i
+        local group = game:groupInSlot(i)
+        local status = group and guns[group]
+        ---@type ActionSlotState|nil
+        local info = nil
+        local on
+        if status then
+            on = WeaponsPanel.drawGroup(status, i, slotSize, column, s, target, press ~= nil)
+        else
+            info = game:actionSlot(i)
+            on = drawSlot(i, info, target, slotSize, column, s)
         end
-        Gui:endContainer()
+        if on then hovered = i end
+        if press and press.slot == i then held = status and WeaponsPanel.contents(status.guns) or info and info.name end
     end
     local barPos, barSize = Gui:containerPos(), Gui:containerSize()
-    local gunCount = guns and #guns or 0
-    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(n, gunCount, s), s)
+    local fallbackW = HudLanes.toWindowPx(ActionBarPanel.estimateWidth(#shown, s), s)
     ---@type number
     local leftX
     ---@type number
@@ -328,9 +356,8 @@ function ActionBarPanel.render()
     if rightX > leftX then
         HudLanes.reserveBottomCenter(leftX, rightX)
     end
-    if n > 0 or gunCount > 0 then
-        local barTopY = barSize.y > 0 and barPos.y or HudLanes.fromBottomWindowY(22 + slotH, s)
-        HudLanes.reserveBottomCenterTop(barTopY)
+    if #shown > 0 then
+        HudLanes.reserveBottomCenterTop(barSize.y > 0 and barPos.y or HudLanes.fromBottomWindowY(22 + slotH, s))
     end
     Gui:endContainer()
     Gui:endContainer()
@@ -338,46 +365,23 @@ function ActionBarPanel.render()
     -- Full-opacity overlays (hover tooltips and clamped drag ghost), then
     -- restore idle HUD group alpha for subsequent HUD panels.
     Gui:setGroupAlpha(1)
-    if not press and not gunPress then
+    if not press then
         HudSlot.flushTooltip()
     else
         HudSlot.clearTooltip()
     end
 
     -- The slot being dragged, clamped to viewport bounds under the cursor
-    if press and press.dragging and slots[press.slot] then
-        drawGhost(slots[press.slot].name, s)
-    elseif gunPress and gunPress.dragging then
-        drawGhost(gunPress.label, s)
+    if press and press.dragging and held then
+        local onto = press.over and press.over ~= press.slot and game:groupInSlot(press.over)
+        drawGhost(press.join and onto and game:groupInSlot(press.slot) and "Fire together" or held, s)
     end
     Gui:setGroupAlpha(HudFocus.last or 1)
 
-    -- Clicks and drags
-    if hovered and mouse:isPressed(MouseControl.Left) then
-        local pos = mouse:position()
-        press = { slot = hovered, x = pos.x, y = pos.y, dragging = false }
-    end
-    if press then
-        press.over = hovered
-        local pos = mouse:position()
-        if not press.dragging and slots[press.slot]
-            and math.abs(pos.x - press.x) + math.abs(pos.y - press.y) > DRAG_START then
-            press.dragging = true
-        end
-        if not mouse:isDown(MouseControl.Left) then
-            if press.dragging then
-                if hovered and hovered ~= press.slot then game:moveAction(press.slot, hovered) end
-            elseif hovered == press.slot then
-                game:useAction(press.slot)
-            end
-            press = nil
-        end
-    end
-
-    if guns then handleGroups(game, guns, gunHovered) else gunPress = nil end
+    handlePress(game, hovered)
 
     -- The bar has the mouse while the cursor is on it, and through a drag
-    if over or hovered or gunHovered or press or gunPress then UIMouse.claim() end
+    if over or hovered or press then UIMouse.claim() end
 end
 
 return ActionBarPanel

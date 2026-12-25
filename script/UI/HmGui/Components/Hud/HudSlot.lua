@@ -60,7 +60,6 @@ local TIP_W       = 212
 ---@field readoutBold? boolean use medium-weight FiraMono for readout (default false)
 ---@field tooltip? HudSlotTooltipSpec|nil optional hover tooltip spec queued when hovered
 ---@field width? number the column's width (default `size`): room for `word` and `line`
----@field badge? string|nil a count at the square's lower right, in a column wider than the slot ("x2")
 ---@field word? string|nil what it is doing, beside the keycap
 ---@field wordColor? Color
 ---@field line? string|nil a line of its own under the keycap (a weapon group's target)
@@ -319,17 +318,9 @@ function HudSlot.draw(spec)
 
     Gui:endContainer()
 
-    -- How many it stands for: beside the square, clear of its corners
-    if spec.badge then
-        Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
-        Gui:setPadding(0, 2)
-        Gui:text(spec.badge, monoFont, C.text)
-        Gui:endContainer()
-    end
     Gui:endContainer()
 
-    -- 3. Bottom keycap badge strip, and what it is doing beside it
+    -- 3. Bottom keycap badge strip, and a word beside it
     Gui:beginHorizontalContainer()
     Gui:setClipping(false)
     Gui:setFixedHeight(stripH)

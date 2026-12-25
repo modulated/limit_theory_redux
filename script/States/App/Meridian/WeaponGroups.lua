@@ -13,11 +13,12 @@ return function(MeridianClass, D)
     local PhysicsComponents = D.PhysicsComponents
     local ConstructComponents = D.ConstructComponents
     local SystemOverview = D.SystemOverview
+    local ActionBar = D.ActionBar
     local WeaponGroups = require("Modules.Constructs.Managers.WeaponGroups")
 
 ------------------------------------------------------------------------------
 -- The player's guns fire when told to, a group at a time. Select a target and
--- press a group's key: the group turns on and keeps that target, whatever is
+-- press the key of a group's slot on the action bar: the group turns on and keeps that target, whatever is
 -- selected after. Press it again and it stops. One group, one target.
 --
 -- When its target is destroyed or gets away, a group moves on to the target
@@ -85,6 +86,26 @@ function Meridian:groupOf(mountId)
     return self:gunGroups()[mountId] or 1
 end
 
+--- The weapon group in a slot of the action bar, or nil.
+---@param slot integer
+---@return integer|nil
+function Meridian:groupInSlot(slot)
+    local ship = PlayerFleet:active()
+    local ref = ship and ActionBar.of(ship)[slot]
+    if not ref then return nil end
+    local kind, group = ActionBar.parse(ref)
+    if kind ~= "group" or type(group) ~= "number" then return nil end
+    return math.floor(group)
+end
+
+--- The action bar slot a weapon group is in, or nil when it is off the bar.
+---@param group integer
+---@return integer|nil
+function Meridian:groupSlot(group)
+    local ship = PlayerFleet:active()
+    return ship and ActionBar.slotOf(ship, ActionBar.groupRef(group)) or nil
+end
+
 --- What a group is firing at, or nil when it is off.
 ---@param group integer
 ---@return WeaponGroupOrder|nil
@@ -125,7 +146,7 @@ function Meridian:toggleWeaponGroup(group)
     local groups = self:gunGroups()
     for _, gun in ipairs(self:shipGuns()) do armed = armed or groups[gun.mountId] == group end
     if not armed then
-        self:notify(string.format("No guns in group %d.", group), { 0.75, 0.8, 0.85 })
+        self:notify("No guns there.", { 0.75, 0.8, 0.85 })
         return
     end
     if not self.target or not self.target:isValid() then
@@ -199,7 +220,8 @@ function Meridian:ceaseFireOn(entity)
     for _, group in ipairs(self:groupsOn(entity)) do self:stopGroup(group) end
 end
 
---- After guns change groups: one left empty has nothing to fire.
+--- After guns change groups: one left empty has nothing to fire and leaves the
+--- action bar, and a new one takes a slot.
 ---@private
 function Meridian:groupsChanged()
     ---@type table<integer, boolean>
@@ -209,33 +231,75 @@ function Meridian:groupsChanged()
         if not filled[group] then self:stopGroup(group) end
     end
     self._weaponMountsCachedFrame = nil
+    self._actionBarSyncRevision = nil
+    self:syncActionBar()
     if Sfx and Sfx.play then Sfx.play("ui_click", 0.50) end
 end
 
---- Drop one group's slot on another's: they become one group.
+--- Join one group's guns to another's: they become one group, in its slot.
 ---@param from integer
 ---@param to integer
 function Meridian:stackGroups(from, to)
     if WeaponGroups.stack(self:gunGroups(), from, to) then self:groupsChanged() end
 end
 
---- Put one gun in a group; with none given, in a free one of its own.
+--- Put one gun in a group; with none given, in one of its own, in the first
+--- free slot of the action bar.
 ---@param mountId string
 ---@param group integer|nil
 function Meridian:moveGun(mountId, group)
-    local groups = self:gunGroups()
-    local to = group or WeaponGroups.firstFree(groups, self:shipGuns())
-    if not to then
-        self:notify("Every group is in use.", { 1.0, 0.7, 0.3 })
+    if group then
+        if WeaponGroups.put(self:gunGroups(), mountId, group) then self:groupsChanged() end
         return
     end
-    if WeaponGroups.put(groups, mountId, to) then self:groupsChanged() end
+    local ship = PlayerFleet:active()
+    local slot = ship and ActionBar.firstEmpty(ship)
+    if not slot then
+        self:notify("The action bar is full.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    self:moveGunToSlot(mountId, slot)
 end
 
---- Give every gun in a group a group of its own.
+--- Put one gun in a slot of the action bar: with the guns there, or on its own
+--- in a new one (after the last). A slot with something else in it is left alone.
+---@param mountId string
+---@param slot integer
+function Meridian:moveGunToSlot(mountId, slot)
+    local ship = PlayerFleet:active()
+    if not ship then return end
+    if ActionBar.of(ship)[slot] then
+        local there = self:groupInSlot(slot)
+        if there then self:moveGun(mountId, there) end
+        return
+    end
+    local groups, guns = self:gunGroups(), self:shipGuns()
+    local group = groups[mountId]
+    if not group then return end
+    local alone = true
+    for _, gun in ipairs(guns) do
+        if gun.mountId ~= mountId and groups[gun.mountId] == group then alone = false end
+    end
+    if not alone then
+        local free = WeaponGroups.firstFree(groups, guns)
+        if not free or not WeaponGroups.put(groups, mountId, free) then return end
+        group = free
+    end
+    ActionBar.put(ship, slot, ActionBar.groupRef(group))
+    self:groupsChanged()
+end
+
+--- Give every gun in a group a slot of its own, as far as there are free ones.
 ---@param group integer
 function Meridian:splitGroup(group)
-    if WeaponGroups.split(self:gunGroups(), self:shipGuns(), group) then self:groupsChanged() end
+    local ship = PlayerFleet:active()
+    if not ship then return end
+    local room = ActionBar.slots() - ActionBar.count(ship)
+    if room <= 0 then
+        self:notify("The action bar is full.", { 1.0, 0.7, 0.3 })
+        return
+    end
+    if WeaponGroups.split(self:gunGroups(), self:shipGuns(), group, room) then self:groupsChanged() end
 end
 
 ---@class (exact) WeaponGroupStatus

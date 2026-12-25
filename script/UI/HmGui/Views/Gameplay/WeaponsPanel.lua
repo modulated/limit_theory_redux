@@ -1,19 +1,13 @@
--- The weapon groups on the HUD (ActionBarPanel draws them after its slots):
--- one slot for each group of guns, with a count when it is more than one and
--- the gun's class as a picture. Its brackets close in on the picture as the gun
--- takes aim, jump out at a shot and close into a square as it reloads. Under it the
--- group's key and what it is doing, in a word, and its target's name.
+-- A group of guns in its slot of the action bar (ActionBarPanel, which has the
+-- clicks and drags): the gun's class as a picture. Its brackets close in on the
+-- picture as the gun takes aim, jump out at a shot and close into a square as it
+-- reloads. Under it the slot's key, how many guns there are when it is more than
+-- one, and what they are doing, in a word.
 --
---   click, or its key   fire at the selected target, or stop
---   drag onto another   the two become one group
---   Shift-drag          one gun comes out: onto another group, or on its own
---   right click         the menu: the same, by name
---
--- With the cursor free, as the action bar. Fitting and the drawer's Ship tab
--- have all the guns as a table (WeaponGroupTable).
+-- Fitting and the drawer's Ship tab have all the guns as a table
+-- (WeaponGroupTable).
 
 local Cache = require("Render.Cache")
-local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 
 local WeaponsPanel = {}
 
@@ -23,13 +17,8 @@ local ControlsHelp = require("Input.ControlsHelp")
 local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local C = E.color
 
-WeaponsPanel.SIZE = HudSlot.SIZE -- slot width in 1080p HUD pixels (the brackets inset inside, to prevent edge clipping)
-
-WeaponsPanel.WIDTH = 84          -- a group's column: room for the word and the target's name
-WeaponsPanel.GAP = 6
-
 -- What each state looks like: the colour of the brackets and the icon, whether
--- they blink, and the word for it
+-- they blink, and the word for it (`quiet`: only in the tooltip)
 local STATE = {
     ["firing"]       = { word = "Firing", color = C.hostile },
     ["reloading"]    = { word = "Reloading", color = C.info, dim = 0.55 },
@@ -38,7 +27,7 @@ local STATE = {
     ["no sight"]     = { word = "Blocked", color = C.hostile, blink = true },
     ["out of range"] = { word = "Too far", color = C.hostile, blink = true },
     ["no ammo"]      = { word = "Empty", color = C.hostile, dim = 0.7 },
-    ["off"]          = { word = "Off", color = C.dim, dim = 0.6 },
+    ["off"]          = { word = "Off", quiet = true, color = C.dim, dim = 0.6 },
     ["waiting"]      = { word = "Waiting", color = C.sub, dim = 0.7 },
     ["disabled"]     = { word = "Disabled", color = C.dim, dim = 0.28 },
 }
@@ -100,26 +89,25 @@ local function icon(classKey)
     return Cache.Texture("ui/weapon_" .. (classKey or "gun"), true)
 end
 
---- A group's key.
----@param group integer
+--- The key of a slot of the action bar.
+---@param slot integer
 ---@return string
-function WeaponsPanel.keyOf(group)
-    return ControlsHelp.keyOf(GeneralActions["ToggleWeaponGroup" .. group]) or tostring(group)
+function WeaponsPanel.slotKey(slot)
+    return ControlsHelp.keyOf(GeneralActions["Module" .. slot]) or tostring(slot)
 end
 
---- The groups to show now, or nil (no guns, or no flight HUD).
----@return WeaponGroupStatus[]|nil
-function WeaponsPanel.groups()
-    local game = Meridian
-    if not (game and game.playerShip and game.weaponGroupStatus) then return nil end
-    local groups = game:weaponGroupStatus()
-    return #groups > 0 and groups or nil
+--- A group's key: its slot's. Off the bar it has none.
+---@param group integer
+---@return string|nil
+function WeaponsPanel.keyOf(group)
+    local slot = Meridian:groupSlot(group)
+    return slot and WeaponsPanel.slotKey(slot) or nil
 end
 
 --- What is in a group, by name: "2 x Pulse Laser, Flak Gun".
 ---@param guns WeaponMountStatus[]
 ---@return string
-local function contents(guns)
+function WeaponsPanel.contents(guns)
     ---@type string[]
     local names = {}
     ---@type table<string, integer>
@@ -136,12 +124,14 @@ end
 
 --- One group's slot. Returns whether the cursor is over it.
 ---@param status WeaponGroupStatus
+---@param slot integer the action bar slot it is in
 ---@param size number slot width
+---@param width number its column's
 ---@param scale number
 ---@param lit boolean something is being dragged onto it
 ---@param quiet boolean no tooltip (a drag is on)
 ---@return boolean over
-function WeaponsPanel.drawGroup(status, size, scale, lit, quiet)
+function WeaponsPanel.drawGroup(status, slot, size, width, scale, lit, quiet)
     local side = size - HudSlot.FRAME_INSET
     local lead, order = status.lead, status.order
     local st = STATE[lead.state] or STATE["off"]
@@ -189,7 +179,7 @@ function WeaponsPanel.drawGroup(status, size, scale, lit, quiet)
     return HudSlot.draw({
         size = size,
         scale = scale,
-        width = E.fitWidth(WeaponsPanel.WIDTH, scale),
+        width = width,
         forceHover = lit,
         hoverColor = lit and C.teal or nil,
         glow = math.max(glow, lock),
@@ -202,65 +192,27 @@ function WeaponsPanel.drawGroup(status, size, scale, lit, quiet)
         icon = icon(lead.classKey),
         iconColor = E.alpha(lead.firing and C.hostile or (off and C.text or shotCol), a),
         iconSize = iconD,
-        badge = #status.guns > 1 and "x" .. #status.guns or nil,
-        key = WeaponsPanel.keyOf(status.group),
+        key = WeaponsPanel.slotKey(slot),
         keyTextColor = off and C.sub or C.text,
         keyBorderColor = off and C.dim or shotCol,
-        word = st.word,
-        wordColor = off and C.dim or st.color,
-        line = order and order.name or "no target",
-        lineColor = order and C.text or C.dim,
+        word = #status.guns > 1 and "x" .. #status.guns or nil,
+        wordColor = off and C.sub or C.text,
+        line = not st.quiet and st.word or nil,
+        lineColor = st.color,
         readout = readout,
         readoutColor = lead.firing and C.text or (off and C.sub or shotCol),
         tooltip = not quiet and {
-            title = contents(status.guns),
-            meta = string.format("Group %d  ·  %s%s", status.group, st.word,
-                status.ammo and string.format("  ·  %d left", status.ammo) or ""),
+            title = WeaponsPanel.contents(status.guns),
+            meta = st.word .. (order and " at " .. order.name or "")
+                .. (status.ammo and string.format("  ·  %d left", status.ammo) or ""),
             metaColor = off and C.dim or shotCol,
             hints = {
-                order and "Click: stop" or "Click: fire at the selected target",
-                "Drag onto a group: join it",
-                #status.guns > 1 and "Shift-drag: take one gun out" or nil,
+                string.format("Click or %s: %s", WeaponsPanel.slotKey(slot),
+                    order and "stop" or "fire at the selected target"),
+                "Drag: move  ·  Shift-drag onto guns: fire together",
+                "Right click: more",
             },
         } or nil,
-    })
-end
-
---- The menu on a group's slot.
----@param group integer
-function WeaponsPanel.openMenu(group)
-    local game = Meridian
-    ---@return ContextMenuAction[]
-    local function build()
-        ---@type ContextMenuAction[]
-        local items = {}
-        ---@type WeaponGroupStatus|nil
-        local status
-        for _, g in ipairs(game:weaponGroupStatus()) do if g.group == group then status = g end end
-        if not status then return items end
-        items[1] = { label = status.order and "Stop firing" or "Fire at the selected target",
-            run = function() game:toggleWeaponGroup(group) end, binding = GeneralActions["ToggleWeaponGroup" .. group] }
-        if #status.guns > 1 then
-            ---@type table<string, boolean>
-            local listed = {}
-            for _, gun in ipairs(status.guns) do
-                if not listed[gun.name] then
-                    listed[gun.name] = true
-                    items[#items + 1] = { label = "Take out one " .. gun.name,
-                        run = function() game:moveGun(gun.mountId, nil) end }
-                end
-            end
-            items[#items + 1] = { label = "A group for each gun", run = function() game:splitGroup(group) end }
-        end
-        items[#items + 1] = { label = "All guns and groups", run = function() game:toggleWindow("ship") end,
-            binding = GeneralActions.Ship }
-        return items
-    end
-    ContextMenu.open(string.format("Group %d", group), build, {
-        alive = function()
-            for _, g in ipairs(game:weaponGroupStatus()) do if g.group == group then return true end end
-            return false
-        end,
     })
 end
 

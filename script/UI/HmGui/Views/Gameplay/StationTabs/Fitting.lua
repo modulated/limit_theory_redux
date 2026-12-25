@@ -215,7 +215,7 @@ local GROUP_STYLE = {
     font = function(size, strong) return StationFrame.font(strong and F.BODY_SEMI or F.BODY, size) end,
 }
 
---- Which guns fire together: the guns against the groups' keys, in place of
+--- Which guns fire together: the guns against the action bar's slots, in place of
 --- the parts.
 ---@param W number
 local function gunGroups(W)
@@ -223,10 +223,10 @@ local function gunGroups(W)
     Gui:setSpacing(px(12))
     Gui:setChildrenAlignment(LEFT, MIDDLE)
     txt("Weapon groups", F.HEAD, 19, C.TEXT)
-    txt("Guns in one group fire together, at one target, on its key.", F.BODY, 13, C.SUB)
+    txt("Guns in one slot of the action bar fire together, at one target, on its key.", F.BODY, 13, C.SUB)
     Gui:endContainer()
     if WeaponGroupTable.draw(game(), math.min(W, 760), GROUP_STYLE) == 0 then
-        StationFrame.empty(W, "No guns fitted", "Fit one in a mount, and it is put in a group.", "module")
+        StationFrame.empty(W, "No guns fitted", "Fit one in a mount, and it goes on the action bar.", "module")
     end
 end
 

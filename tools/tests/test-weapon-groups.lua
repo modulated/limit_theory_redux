@@ -44,7 +44,8 @@ check(not WeaponGroups.put(groups, "m3", 9), "there is no ninth group")
 check(not WeaponGroups.put(groups, "gone", 1), "a mount with no gun is in no group")
 WeaponGroups.stack(groups, 5, 1)
 WeaponGroups.stack(groups, 2, 1)
-check(WeaponGroups.split(groups, guns, 1), "a group can be split")
+check(WeaponGroups.split(groups, guns, 1, 1) and groups.m2 == 2 and groups.m3 == 1, "a group is split as far as there is room")
+check(WeaponGroups.split(groups, guns, 1, 8), "and all the way with enough")
 check(groups.m1 == 1 and groups.m2 == 2 and groups.m3 == 3 and groups.m4 == 4, "each gun gets its own")
 check(WeaponGroups.arrange(groups, gunsOf("laser")) and groups.m2 == nil, "a mount emptied is forgotten")
 ---@type table<string, integer>
@@ -90,10 +91,17 @@ local function nameOf(faction) return faction or "nobody" end
 ---@field __index? DepsMock
 local DepsMock = {}
 DepsMock.__index = DepsMock
+local ActionBar = require("Modules.Constructs.Managers.ActionBar")
+---@class (exact) FleetShipMock : PlayerShip
+---@field __index? FleetShipMock
+local FleetShipMock = {}
+FleetShipMock.__index = FleetShipMock
+local fleetShip = setmetatable({ weaponGroups = { m1 = 1, m2 = 1, m3 = 2 }, actionBar = { "g:1", "m:1", "g:2" } }, FleetShipMock)
 require("States.App.Meridian.WeaponGroups")(game, setmetatable({
     Sfx = { play = noop },
     Factions = { Player = "player", name = nameOf },
-    PlayerFleet = { active = noop },
+    PlayerFleet = { active = function() return fleetShip end },
+    ActionBar = ActionBar,
     PhysicsComponents = {},
     ConstructComponents = {},
     SystemOverview = {
@@ -103,11 +111,22 @@ require("States.App.Meridian.WeaponGroups")(game, setmetatable({
         same = function(a, b) return a ~= nil and b ~= nil and a.id == b.id end,
     },
 }, DepsMock))
-game.weaponGroups = { m1 = 1, m2 = 1, m3 = 2 }
 ---@return ShipGun[]
 function game:shipGuns()
     return { { mountId = "m1", kind = "a", name = "A" }, { mountId = "m2", kind = "a", name = "A" },
         { mountId = "m3", kind = "b", name = "B" } }
+end
+function game:syncActionBar()
+    ---@type string[]
+    local refs, seen = { "m:1" }, {}
+    for _, gun in ipairs(self:shipGuns()) do
+        local ref = ActionBar.groupRef(self:groupOf(gun.mountId))
+        if not seen[ref] then
+            seen[ref] = true
+            refs[#refs + 1] = ref
+        end
+    end
+    ActionBar.sync(fleetShip, refs)
 end
 ---@param text string
 function game:notify(text) self.said[#self.said + 1] = text end
@@ -180,6 +199,38 @@ check(battery.mountFocus.m1 == c and game.confirmation == nil, "and fire once it
 game:stackGroups(1, 2)
 game:updateWeaponGroups()
 check(game:groupOrder(1) == nil and next(battery.mountFocus) == nil, "a group stacked on one that is off goes off")
+
+-- The slots ----------------------------------------------------------------
+
+--- The bar, slot by slot: "1:g:1 2:m:1".
+---@return string
+local function barText()
+    ---@type string[]
+    local out = {}
+    for slot = 1, ActionBar.slots() do
+        local ref = fleetShip.actionBar[slot]
+        if ref then out[#out + 1] = slot .. ":" .. ref end
+    end
+    return table.concat(out, " ")
+end
+check(barText() == "1:m:1 2:g:2", "guns that joined others leave their slot, the rest close up: " .. barText())
+game:moveGunToSlot("m1", 6)
+check(game:groupInSlot(3) == game:groupOf("m1") and game:groupOf("m1") ~= game:groupOf("m2"),
+    "a gun put in a new slot fires on its own")
+game:moveGunToSlot("m1", 1)
+check(game:groupSlot(game:groupOf("m1")) == 3, "a module's slot takes no gun")
+game:moveGunToSlot("m1", 2)
+check(game:groupOf("m1") == game:groupOf("m2") and fleetShip.actionBar[3] == nil, "guns in one slot fire together")
+game:splitGroup(game:groupOf("m1"))
+check(barText():match("^1:m:1 2:g:2 3:g:%d 4:g:%d$") ~= nil, "taken apart, each gun has a slot: " .. barText())
+ActionBar.move(fleetShip, 2, 1)
+check(game:groupInSlot(1) == 2 and fleetShip.actionBar[2] == "m:1", "guns and modules swap places")
+game:stackGroups(game:groupOf("m1"), game:groupOf("m2"))
+for slot = 1, ActionBar.slots() do fleetShip.actionBar[slot] = fleetShip.actionBar[slot] or "m:9" end
+game.said = {}
+game:moveGun("m1", nil)
+check(game.said[1] == "The action bar is full.", "a full bar says so")
+check(ActionBar.put(fleetShip, 2, "a:1") and fleetShip.actionBar[2] == "a:1", "something off the bar can take a slot")
 
 print(string.format("weapon groups: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

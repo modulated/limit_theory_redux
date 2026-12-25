@@ -89,6 +89,7 @@
 ---@field public _actionBarSyncShip PlayerShip|nil
 ---@field public _actionBarSyncEntity Entity|nil
 ---@field public _actionBarSyncRevision integer|nil
+---@field public _actionBarOff integer|nil how many things there was no slot for
 ---@field public _actionSlotPool table<integer, ActionSlotState>|nil
 ---@field public _renderFrame integer|nil
 ---@field public _weaponMountsCachedFrame integer|nil
@@ -353,7 +354,6 @@ local WorldLabelRenderSystem = require('Modules.UI.Systems.WorldLabelRenderSyste
 local NpcSystem = require('Modules.NPC.Systems.NpcSystem')
 local TargetBrackets = require('UI.TargetBrackets')
 local TextEntry = require('UI.HmGui.Components.TextEntry')
-local WeaponGroups = require('Modules.Constructs.Managers.WeaponGroups')
 -- General actions read (updated) by their own systems, not Meridian's input
 local UPDATED_ELSEWHERE = {
     CycleCamera = true,       -- PlayerController
@@ -1514,15 +1514,6 @@ function Meridian:onInput(data)
                 GravityWellSystem.currentZone.parentName or "the body"), { 0.51, 0.92, 1.0 })
         else
             self:notify("Nothing to hold against: no gravity well here.", { 0.75, 0.8, 0.85 })
-        end
-    end
-
-    if not self.docked and not self:isMapOpen() and self.playerShip then
-        -- (with Ctrl, the function keys are the debug tools')
-        if not Input:isDown(Button.KeyboardControlLeft) and not Input:isDown(Button.KeyboardControlRight) then
-            for group = 1, WeaponGroups.MAX do
-                if GeneralActions["ToggleWeaponGroup" .. group]:isPressed() then self:toggleWeaponGroup(group) end
-            end
         end
     end
 

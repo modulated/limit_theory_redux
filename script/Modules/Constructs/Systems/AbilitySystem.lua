@@ -1171,6 +1171,58 @@ function AbilitySystem:stop(ship, abilityKey)
     self:expire(ship, abilityKey)
 end
 
+-- The effects a ship can end early: its own, which are gone with their timer.
+-- (What is already on other ships, a tether or a jammer, runs out by itself;
+-- so does the Silence Engine, which dulls both sides alike.)
+---@type table<string, boolean>
+local CAN_END = {
+    afterburner = true, chaff = true, fireControl = true, weaponOverclock = true, damageBarrier = true,
+    barrowAnchor = true, siegeAnchors = true, falseFace = true, censer = true, conjoinedFate = true,
+    closedRing = true, cloakField = true,
+}
+
+-- Pressing again this soon after starting is a double press, not a stop
+local DOUBLE_PRESS = 0.5
+
+--- Whether a module's effect can be ended early.
+---@param abilityKey string
+---@return boolean
+function AbilitySystem:canEnd(abilityKey)
+    return CAN_END[abilityKey] == true
+end
+
+--- The player presses a module that is running: its effect ends, and its
+--- cooldown goes on.
+---@param ship Entity
+---@param fitting FittingDefinition
+---@param game Meridian
+---@return boolean running whether there was anything to end (if not, it can be fired)
+---@return boolean stopped
+---@return string|nil reason why it goes on
+function AbilitySystem:cancel(ship, fitting, game)
+    local ability = fitting.ability
+    if not ability or not ability.key then return false, false, nil end
+    local key = ability.key
+    local entry = self:slot(ship, key)
+    if entry.active <= 0 then return false, false, nil end
+    -- (an effect another ship put on this one, its own module still to be used)
+    if entry.timer <= 0 and (ability.duration or 0) <= (ability.cooldown or 0) then return false, false, nil end
+    if entry.span - entry.active < DOUBLE_PRESS then return true, false, nil end
+    if not CAN_END[key] then
+        return true, false, string.format("%s runs out by itself: %.0fs", fitting.displayName, math.ceil(entry.active))
+    end
+    if key == "conjoinedFate" and game.npcs then
+        -- (the other ship is let go too)
+        for _, record in ipairs(game.npcs.records) do
+            if record.tethered then record._interdictedUntil = nil end
+        end
+    elseif key == "cloakField" and game.cloak and game.cloak.active then
+        game:setCloak(false)
+    end
+    self:stop(ship, key)
+    return true, true, nil
+end
+
 --- Cooldowns tick down, and effects that run for a while end.
 ---@param ship Entity|nil
 ---@param dt number

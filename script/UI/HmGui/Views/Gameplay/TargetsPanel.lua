@@ -98,7 +98,7 @@ local function drawStatus(game, entry, dim, cardW)
         })
 end
 
---- The keys of the weapon groups firing at it, and whether it is selected.
+--- The keys of the guns firing at it (+: some off the action bar), and whether it is selected.
 ---@param entry TargetListEntry
 ---@param firing integer[]
 ---@param active boolean
@@ -114,7 +114,7 @@ local function drawGroups(entry, firing, active, cardW)
         Gui:beginStackContainer()
         Gui:setPadding(4, 0)
         Gui:setBackgroundColor(C.teal)
-        Gui:text(WeaponsPanel.keyOf(group), E.mono(E.type.mono), C.ink)
+        Gui:text(WeaponsPanel.keyOf(group) or "+", E.mono(E.type.mono), C.ink)
         Gui:endContainer()
     end
     if #firing == 0 and entry.kind == "ship" then Gui:text("No guns on it", font, C.dim) end
