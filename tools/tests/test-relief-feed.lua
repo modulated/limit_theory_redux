@@ -57,7 +57,10 @@ local logged = {}
 local game = setmetatable({
     simTime = 100,
     galaxy = { systems = { [3] = { name = "Susenace" } } },
-    logMessage = function(_, text, _) logged[#logged + 1] = text end,
+    ---@param _ ReliefFeedMockGame
+    ---@param text string
+    ---@param _color ColorLike|nil
+    logMessage = function(_, text, _color) logged[#logged + 1] = text end,
 }, ReliefFeedMockGameMT)
 
 MarketNews:reset()
