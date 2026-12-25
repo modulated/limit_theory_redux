@@ -73,6 +73,11 @@ vec3 grade(vec3 a) {
   return max(mix(vec3(y), a, kSaturation), 0.0) * kGain;
 }
 
+// How much darker the steepest ground is
+const float kSlope = 0.35;
+// How far the light on the relief leans over where the star is overhead
+const float kLean = 0.75;
+
 // How long one drift phase lasts (seconds): the field shears with latitude
 // for this long at most before the other phase has taken over
 const float kCloudPhase = 1800.0;
@@ -160,6 +165,9 @@ void main() {
   }
   vec3 N = giant ? Ng : normalize(mat3(mWorldIT) * (d.xyz * 2.0 - 1.0));
 
+  // Steep ground is darker than flat
+  if (!giant) albedo *= 1.0 - kSlope * smoothstep(0.1, 0.9, length(N - Ng)) * (1.0 - sea);
+
   float NgL = dot(Ng, L);
   // The bumps light only the day side: no lit hills past the terminator
   float day = smoothstep(-0.04, 0.12, NgL);
@@ -169,7 +177,13 @@ void main() {
   // Airless dust and rock scatter light back (Lommel-Seeliger), so the face
   // stays bright toward the limb, unlike Lambert's fall-off; matched at the
   // centre of the disc
-  float NL = max(dot(N, L), 0.0);
+  // With the star overhead no hill has a dark side, and land looks painted
+  // on: there the light that picks out the relief leans over, more the higher
+  // the star stands. Flat ground is as bright as ever.
+  vec3 lean = cross(mWorld[1].xyz / rPlanet, L);
+  vec3 Lr = normalize(L + lean * kLean * smoothstep(0.35, 0.95, NgL));
+  float NL = max(dot(N, Lr), 0.0) * min(max(NgL, 0.0) / max(dot(Ng, Lr), 0.05), 1.5);
+  if (giant || sea >= 1.0) NL = max(dot(N, L), 0.0);
   float diffuse = NL;
   if (airDensity + haze <= 0.0) {
     float NV = max(dot(Ng, V), 0.05);
@@ -184,16 +198,20 @@ void main() {
 
   // Clouds: the field drifts east, its shadow where the star's ray meets
   // it a little toward the star
-  float c = 0.0;
+  float c = 0.0, lee = 0.0;
   if (cloudOpacity > 0.0) {
     c = cloudCover(p) * cloudOpacity;
     if (motion > 0.5 && !far) {
       float shade = cloudCover(normalize(p + Lo * 0.012)) * cloudOpacity;
       ground *= 1.0 - 0.65 * shade * day;
+      // Cloud piled higher toward the star shades the cloud behind it
+      lee = saturate((shade - c) * 1.6) * day;
     }
   }
   // Lit clouds wrap a little past the terminator (they stand above the ground)
   vec3 cloudLit = cloudTint * saturate((NgL + 0.08) / 1.08);
+  // Thin cloud is greyer than the tops of the thick
+  cloudLit *= mix(0.68, 1.04, smoothstep(0.35, 0.95, c)) * (1.0 - 0.45 * lee);
   vec3 color = mix(ground, cloudLit, c) * light * sunLight * starColor;
 
   // What glows of itself: the lights only in the dark, under the clouds dimmed

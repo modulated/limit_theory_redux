@@ -108,7 +108,7 @@ local function base()
         bake = {
             archetype  = PlanetRecipes.Archetype.Terrestrial,
             seaLevel   = 0, landScale = 1, mountains = 1, moisture = 0,
-            iceCap     = 1, cities = 0, cloudCover = 0, relief = 0.035,
+            iceCap     = 1, cities = 0, cloudCover = 0, relief = 0.10,
             frozen     = 0, craters = 0, melt = 0, bands = 0, turbulence = 0, stain = 0,
             cloudSoft  = 0,
             storm1     = Vec3f(0, 0, 0), storm2 = Vec3f(0, 0, 0), storm3 = Vec3f(0, 0, 0),
@@ -400,6 +400,8 @@ byType[PT.Eyeball] = function(rng)
     b.colGrass  = vary(rng, b.colGrass, 0.15)
     b.colForest = vary(rng, b.colForest, 0.15)
     withClouds(r, rng, range(rng, 0.35, 0.6))
+    -- Its scorched face is bare and one colour: full relief reads as cracks
+    b.relief     = 0.05
     l.eyeball    = 1
     l.eyeHot     = vary(rng, Vec3f(0.19, 0.105, 0.048), 0.10)
     l.atmoTint   = Vec3f(1.1, 1.0, 0.9)

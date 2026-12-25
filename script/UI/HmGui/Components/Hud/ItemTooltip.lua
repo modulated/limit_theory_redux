@@ -384,6 +384,23 @@ local function textLines(lines, font, color)
     Gui:endContainer()
 end
 
+--- The tier tag's block, filling the (clipping) container it is in: one wide
+--- stroke that lies along the slant and runs out past the other three edges,
+--- so the slant is smooth at any size.
+---@param w number the tag's size
+---@param h number
+---@param color Color
+local function tagShape(w, h, color)
+    local len = math.sqrt(TAG_SLANT * TAG_SLANT + h * h)
+    local ux, uy = TAG_SLANT / len, h / len
+    -- The stroke's middle, half its width in from the slant's middle
+    local mx, my = TAG_SLANT / 2 + uy * w / 2, h / 2 - ux * w / 2
+    local reach = w + h
+    Gui:strokeBetween(color, (mx - ux * reach) / w, (my - uy * reach) / h,
+        (mx + ux * reach) / w, (my + uy * reach) / h, 0, w)
+    Gui:setFixedSize(w, h)
+end
+
 --- The head of the card, washed in the tier's colour: the item's picture,
 --- its name and group beside it, and the tier tag on the corner above them.
 ---@param target ItemRef
@@ -467,23 +484,15 @@ local function header(target, L, style, cardW, headW, s, count)
     Gui:endContainer() -- name and group
     Gui:endContainer() -- picture and text
 
-    -- Tier tag: a solid block in the tier colour, its lower-left edge cut
-    -- on a slant (strips stepping down to it). The fade, past its edge, is for
-    -- having no shadow: the strips' would add up to a black box.
-    Gui:beginHorizontalContainer()
+    -- Tier tag: a solid block in the tier colour, its left edge cut on a slant
+    Gui:beginStackContainer()
     Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
-    Gui:setChildrenAlignment(AlignHorizontal.Left, AlignVertical.Top)
-    for i = 1, TAG_SLANT do
-        Gui:beginStackContainer()
-        Gui:setFixedSize(1, L.tagH * i / (TAG_SLANT + 1))
-        Gui:setBackgroundColor(style.color)
-        Gui:setBackgroundFade("left", L.tagW, 0)
-        Gui:endContainer()
-    end
+    Gui:setFixedSize(L.tagW, L.tagH)
+    Gui:setClipping(true)
+    tagShape(L.tagW, L.tagH, style.color)
     Gui:beginStackContainer()
     Gui:setPadding(TAG_PAD_X, TAG_PAD_Y)
-    Gui:setBackgroundColor(style.color)
-    Gui:setBackgroundFade("left", L.tagW, 0)
+    Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Top)
     Gui:text(L.tag, tagFont, CARD_BG)
     Gui:endContainer()
     Gui:endContainer()
