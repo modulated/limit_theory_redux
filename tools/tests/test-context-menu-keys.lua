@@ -282,7 +282,13 @@ local ship = {
         }
     end,
 }
-HeadlessEnv.setGlobal("Vec3f", function(x, y, z) return { x = x, y = y, z = z } end)
+HeadlessEnv.setGlobal("Vec3f",
+    ---@param x number
+    ---@param y number
+    ---@param z number
+    ---@return { x: number, y: number, z: number }
+    function(x, y, z) return { x = x, y = y, z = z } end
+)
 stub("deps", {
     PhysicsComponents = { RigidBody = "body" }, ConstructComponents = { TravelDrive = "drive" },
     AutoPilotSystem = {

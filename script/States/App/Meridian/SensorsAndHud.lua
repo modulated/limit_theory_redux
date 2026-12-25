@@ -875,6 +875,7 @@ function Meridian:drawNavigation(dt)
 
     if not self:isHudVisible() then return end
     -- (The system and its hostility are top left: StatusPanel)
+    ---@type { text: string, color: ColorLike, alpha?: number }[]
     local lines = {}
     -- The locked target, under the system line: who, how far, how hurt
     -- The target and the notifications go nearer the middle of the screen
@@ -911,6 +912,7 @@ function Meridian:drawNavigation(dt)
     -- (the gravity well is on the flight ring: RadialFlightHud)
     -- (bounties and contracts are listed top left: StatusPanel)
     if self.course and #self.course > 0 then
+        ---@type string[]
         local names = {}
         for _, id in ipairs(self.course) do table.insert(names, self.galaxy.systems[id].name) end
         table.insert(lines, { text = "Course: " .. table.concat(names, " > "), color = Color(0.6, 0.9, 1.0, 1.0) })

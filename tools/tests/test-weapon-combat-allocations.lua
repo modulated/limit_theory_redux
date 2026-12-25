@@ -34,6 +34,13 @@ HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true
 local origCreateRNG = RNG.Create
 rawset(RNG, "Create", function(seed)
     local inner = origCreateRNG(seed)
+    ---@class (exact) TestWeaponCombatRNGWrapper
+    ---@field reseed? fun(self: TestWeaponCombatRNGWrapper, newSeed: integer)
+    ---@field rewind? fun(self: TestWeaponCombatRNGWrapper)
+    ---@field getUniform? fun(self: TestWeaponCombatRNGWrapper): number
+    ---@field get64? fun(self: TestWeaponCombatRNGWrapper): uint64
+    ---@field getInt? fun(self: TestWeaponCombatRNGWrapper, a: integer, b: integer): integer
+    ---@field getDir3? fun(self: TestWeaponCombatRNGWrapper): Vec3f
     local wrapper = {}
     ---@param newSeed integer
     function wrapper:reseed(newSeed) inner = origCreateRNG(newSeed) end

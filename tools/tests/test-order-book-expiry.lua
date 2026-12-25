@@ -27,6 +27,8 @@ HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
 local loggedErrors = {}
 HeadlessEnv.setGlobal("Log", {
     Warn = function() end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...)
         loggedErrors[#loggedErrors + 1] = string.format(fmt, ...)
     end,

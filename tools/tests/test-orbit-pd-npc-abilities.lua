@@ -265,9 +265,17 @@ local function makeMockShip(id, opts)
     local health = setmetatable({
         _hp = curHp,
         _max = maxHp,
+        ---@param self MockHealth
+        ---@return number
         getCurrentHealth = function(self) return self._hp end,
+        ---@param self MockHealth
+        ---@return number
         getMaxHealth = function(self) return self._max end,
+        ---@param self MockHealth
+        ---@param v number
         setCurrentHealth = function(self, v) self._hp = math.max(0, math.min(self._max, v)) end,
+        ---@param self MockHealth
+        ---@return boolean
         isDestroyed = function(self) return self._hp <= 0 end,
     }, MockHealthMT)
     ---@type MockFlight
@@ -303,7 +311,12 @@ local function makeMockShip(id, opts)
         _flight = flight,
         _pos = pos,
         isValid = function() return valid end,
+        ---@param _self PdMockShip
+        ---@param v boolean
         setValid = function(_self, v) valid = v end,
+        ---@param _self PdMockShip
+        ---@param key string
+        ---@return MockHealth|DefenseComponent|MockFlight|{ getSizeClass: fun(): string }|{ getPos: fun(): Position }|{ getRigidBody: fun(): { getPos: fun(): Position }, getRadius: fun(): number }|LoadoutComponent|nil
         get = function(_self, key) return comps[key] end,
     }, PdMockShipMT)
 end

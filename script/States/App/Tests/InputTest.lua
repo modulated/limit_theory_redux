@@ -325,6 +325,7 @@ function InputTest:drawInputState()
     drawSectionTitle("Keyboard", x, y)
     y = y + lineHeight + 4
 
+    ---@type string[]
     local modifiers = {}
     if Input:isKeyboardCtrlDown() then table.insert(modifiers, "Ctrl") end
     if Input:isKeyboardAltDown() then table.insert(modifiers, "Alt") end

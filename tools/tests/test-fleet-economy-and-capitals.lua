@@ -108,10 +108,15 @@ local origWalletAdd = PlayerWallet.add
 ---@param onAdd fun(amount: number)
 ---@param fn fun()
 local function withWalletSpy(onAdd, fn)
-    rawset(PlayerWallet, "add", function(self, amount, reason)
-        onAdd(amount)
-        return origWalletAdd(self, amount, reason)
-    end)
+    rawset(PlayerWallet, "add",
+        ---@param self PlayerWallet
+        ---@param amount number
+        ---@param reason string
+        function(self, amount, reason)
+            onAdd(amount)
+            origWalletAdd(self, amount, reason)
+        end
+    )
     fn()
     rawset(PlayerWallet, "add", origWalletAdd)
 end
@@ -497,6 +502,9 @@ do
     local mockHub = setmetatable({
         isTradeHub = true,
         isHideout = false,
+        ---@param _ FleetMockHub
+        ---@param cmp ComponentType
+        ---@return StockComponent|nil
         get = function(_, cmp)
             if cmp == Economy.Stock then return stockCmp end
             return nil

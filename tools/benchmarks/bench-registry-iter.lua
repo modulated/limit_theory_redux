@@ -35,6 +35,8 @@ HeadlessEnv.setGlobal("format", string.format)
 
 HeadlessEnv.setGlobal("Log", {
     Warn = function() end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...) io.stderr:write("ERROR " .. string.format(fmt, ...) .. "\n") end,
     Info = function() end,
     Debug = function() end,

@@ -79,17 +79,17 @@ function Moons.radius(moon)
     return body and body:getBoundingRadius() or 0
 end
 
---- Whether a moon is icy, from its seed.
+--- Whether a moon is icy: what the ruleset made it, by its planet and how far
+--- that is from the star (PlanetTables.moonRule).
 ---@param moon Entity
 ---@return boolean
 function Moons.isIcy(moon)
-    local seedCmp = moon:get(CoreComponents.Seed)
-    local rng = RNG.Create((seedCmp and seedCmp:getSeed() or 0) + 7717)
-    return rng:getUniform() < Config.game.moons.icyChance
+    local typeCmp = moon:get(CoreComponents.Type)
+    return typeCmp ~= nil and typeCmp:getSubtype() == Enums.Gen.MoonTypes.Icy
 end
 
---- The mineral a moon holds, from its seed alone (so a moon still being
---- made can be coloured by it).
+--- The mineral a moon holds, from its type and its seed (so a moon still
+--- being made can be coloured by it).
 ---@param moon Entity
 ---@return integer itemId
 ---@return boolean icy

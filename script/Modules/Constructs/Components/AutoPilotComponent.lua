@@ -61,6 +61,9 @@ end
 ---@field _parentEntity Entity|nil
 ---@field _prevTargetPos Position|nil
 ---@field path FlightPathPlan|nil the way round what is between the ship and its target
+---@field _nearby { balls: SidestepBall[], age: number, target: Position, ship: Position }|nil the rocks and stations to go round
+---@field _wasRouted boolean|nil it has turned to miss one of them already
+---@field _walled number|nil how far from the target they start, when there is no way in between them
 ---@field _pathAge number|nil seconds since the straight line was last looked at
 ---@field _pathBest number|nil the least there has been left to go along it
 ---@field _pathStall number|nil seconds since that got any less
@@ -99,6 +102,7 @@ function AutoPilotComponent:clearFlightState()
     self._avoid = nil
     self._stuckBest, self._stuckTime, self._bumpAge = nil, nil, nil
     self.path = nil
+    self._nearby, self._wasRouted, self._walled = nil, nil, nil
     self._pathAge = nil
     self._pathBest = nil
     self._pathStall = 0

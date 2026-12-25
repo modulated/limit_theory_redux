@@ -32,12 +32,25 @@ HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true
 
 local down = false
 local dx = 0
+---@class (exact) FreeLookMockMouse
+---@field isDown fun(_: FreeLookMockMouse, _btn: integer): boolean
+---@field delta fun(_: FreeLookMockMouse): { x: number, y: number }
+
+---@type FreeLookMockMouse
 local mouse = {
     isDown = function(_, _) return down end,
     delta = function(_) return { x = dx, y = 0 } end,
 }
-HeadlessEnv.setGlobal("Input", { mouse = function(_) return mouse end })
-HeadlessEnv.setGlobal("Window", { isFocused = function(_) return true end })
+HeadlessEnv.setGlobal("Input", {
+    ---@param _ Input
+    ---@return FreeLookMockMouse
+    mouse = function(_) return mouse end,
+})
+HeadlessEnv.setGlobal("Window", {
+    ---@param _ Window
+    ---@return boolean
+    isFocused = function(_) return true end,
+})
 HeadlessEnv.setGlobal("MouseControl", { Left = 1, Right = 2 })
 HeadlessEnv.setGlobal("GameState", { input = { invertPitch = false } })
 HeadlessEnv.setPreload("Input.UIMouse", function() return { overPanel = false, overMarker = false } end)

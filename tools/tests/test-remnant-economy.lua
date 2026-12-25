@@ -173,7 +173,13 @@ rawset(game, "galaxy", galaxy)
 rawset(game, "isTravelGame", function() return true end)
 rawset(game, "currentHostility", function() return nil, 5 end)
 rawset(game, "harrowJobInfo", function() return nil end)
-rawset(game, "fitStat", function(_, _, default) return default or 0 end)
+rawset(game, "fitStat",
+    ---@param _ HeadlessMockGame
+    ---@param _stat string
+    ---@param default? number
+    ---@return number
+    function(_, _stat, default) return default or 0 end
+)
 local meridian = game
 HeadlessEnv.setGlobal("Meridian", game)
 ResourceZones:reset()

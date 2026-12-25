@@ -83,6 +83,7 @@ local resolveWeapon = function(turret)
     return WeaponSystem:resolveWeapon(turret)
 end
 
+---@type WeaponAIConfig
 local EMPTY = {}
 
 ---@param state WeaponBattery

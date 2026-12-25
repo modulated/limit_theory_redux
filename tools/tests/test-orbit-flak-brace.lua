@@ -302,8 +302,13 @@ do
         return setmetatable({
             rng = {
                 getUniform = function() return 0.5 end,
+                ---@param _ RNG
+                ---@param lo number
+                ---@param hi number
+                ---@return number
                 getUniformRange = function(_, lo, hi) return (lo + hi) * 0.5 end,
             },
+            ---@param _ OrbitTestNpcSystem
             ---@param ent Entity
             ---@return OrbitTestVec3|nil
             positionOf = function(_, ent)
@@ -343,6 +348,8 @@ do
             pilot = {
                 setGoal = function() end,
                 currentAction = function() return currentAction end,
+                ---@param _ PilotComponent
+                ---@param rec NpcRecord
                 popAction = function(_, rec)
                     local a = currentAction
                     currentAction = nil

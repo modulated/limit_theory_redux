@@ -31,16 +31,19 @@ HeadlessEnv.setup({ repoRoot = repoRoot, loadGameConfig = true, quietWarn = true
 
 -- Patch RNG to support rewind/reseed (needed by WeaponTrackingSystem / Ballistics)
 local origCreateRNG = RNG.Create
-rawset(RNG, "Create", function(seed)
-    local r = origCreateRNG(seed)
-    if not r.reseed then
-        rawset(r, "reseed", function() end)
-    end
-    if not r.rewind then
-        rawset(r, "rewind", function() end)
-    end
-    return r
-end)
+rawset(RNG, "Create",
+    ---@param seed integer|uint64
+    ---@return RNG
+    function(seed)
+        local r = origCreateRNG(seed)
+        if not r.reseed then
+            rawset(r, "reseed", function() end)
+        end
+        if not r.rewind then
+            rawset(r, "rewind", function() end)
+        end
+        return r
+    end)
 
 -- Faithful pure-Lua mirror of engine/lib/phx/src/physics/contact_index.rs
 -- (reuses cell storage and found buffers to mirror Rust ContactIndex behavior)

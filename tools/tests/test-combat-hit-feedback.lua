@@ -33,6 +33,8 @@ HeadlessEnv.setup({ repoRoot = repoRoot })
 
 HeadlessEnv.setGlobal("Log", {
     Warn = function() end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...) io.stderr:write("ERROR " .. string.format(fmt, ...) .. "\n") end,
     Info = function() end,
     Debug = function() end,
@@ -199,6 +201,12 @@ HeadlessEnv.setGlobal("Color", setmetatable({
     ---@return { r: number, g: number, b: number, a: number }
     from = function(rgb, a) return { r = rgb[1], g = rgb[2], b = rgb[3], a = a or 1 } end,
 }, {
+    ---@param _ Color
+    ---@param r number
+    ---@param g number
+    ---@param b number
+    ---@param a number?
+    ---@return { r: number, g: number, b: number, a: number }
     __call = function(_, r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end,
 }))
 HeadlessEnv.setGlobal("AlignHorizontal", { Left = 1, Center = 2, Right = 3 })
@@ -235,9 +243,17 @@ HeadlessEnv.setGlobal("Gui", {
     text = function() end,
     textOutlined = function() end,
     circle = function() end,
+    ---@param _ HmGui
+    ---@param color { r: number, g: number, b: number, a: number }
+    ---@param width number
+    ---@param startDeg number
+    ---@param sweepDeg number
     arc = function(_, color, width, startDeg, sweepDeg)
         drawnArcs[#drawnArcs + 1] = { color = color, width = width, startDeg = startDeg, sweepDeg = sweepDeg }
     end,
+    ---@param _ HmGui
+    ---@param color { r: number, g: number, b: number, a: number }
+    ---@param width number
     strokeBetween = function(_, color, _, _, _, _, _, width)
         drawnStrokes[#drawnStrokes + 1] = { color = color, width = width }
     end,

@@ -120,6 +120,7 @@ function Meridian:populateSystem()
     end
     -- Stations are docks (Legacy Dockable), owned by Config.game.docking.owner
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedStationNames = {}
     places.docks = {}
     for listed, station in ipairs(self.stations or {}) do
@@ -182,7 +183,7 @@ function Meridian:populateSystem()
 
     system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local level, hostilityIdx = self:currentHostility()
-    require("Shared.Helpers.AsteroidOre").setHostility(hostilityIdx)
+    require("Modules.Economy.Managers.MiningClaims"):enterSystem(self.currentSystemId or 1, hostilityIdx or 0)
     if level then
         self.npcs:populate(level, system and system.seed or assert(self.seed, "a system is populated after the game's seed is set"),
             self.currentSystemId or 1, self.simTime or 0)
@@ -193,11 +194,13 @@ function Meridian:populateSystem()
     self:spawnLunarOperation()
     -- Salvage sites, resource zones & unstable anomalies in this system
     SalvageSites:enterSystem(self)
+    -- The belts' dense asteroid fields, as places to fly to (before the zones: a
+    -- rift may open beside one, and turn it)
+    require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
     ResourceZones:enterSystem(self)
+    require("Modules.Exploration.Managers.OreTurning"):enterSystem(self)
     require("Modules.Exploration.Managers.CapitalBerths"):enterSystem(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
-    -- The belts' dense asteroid fields, as places to fly to
-    require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
     require("Modules.Exploration.Managers.SurveyMarkers"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
@@ -244,6 +247,8 @@ function Meridian:resetGalaxy()
     SalvageSites:reset()
     ResourceZones:reset()
     require("Modules.Exploration.Managers.Rifts").reset()
+    require("Modules.Exploration.Managers.OreTurning"):reset()
+    require("Modules.Economy.Managers.MiningClaims"):reset()
     require("Modules.NPC.Managers.MiningField").reset()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
     require("Modules.Sensors.SignalTracker"):reset()
@@ -1212,6 +1217,7 @@ function Meridian:spawnStations()
     local cfg = self.cfg
 
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedNames = {}
     local numStations = math.min(cfg.maxStations, #self.planets)
     for i = 1, numStations do

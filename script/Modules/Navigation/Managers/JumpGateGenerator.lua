@@ -171,6 +171,7 @@ end
 function JumpGateGenerator:createGates(args)
     local galaxy, cfg = args.galaxy, args.cfg
     local system = galaxy.systems[args.systemId]
+    ---@type JumpGatePlacement[]
     local gates = {}
     if #system.links == 0 then
         Log.Debug("JumpGates: %s has no links; no gates", system.name)

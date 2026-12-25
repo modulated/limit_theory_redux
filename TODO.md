@@ -77,8 +77,7 @@ In order: each step builds on the one before.
       `engine/lib/luajit-ffi-gen/src/enum_item/generate_rust.rs`), and replace single-slot
       `thread_local!` buffer overwrites in `static_string!` / `gen_buffered_ret`.
 - [ ] **Fewer `unwrap()`s and panics** in `phx`: physics handles and raw `NonNull` pointers
-      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), and the panic hook in
-      `engine/lib/phx/src/engine/engine.rs` (`process::exit(1)` skips log flush).
+      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead).
       `engine/lib/phx/src/render/mesh.rs` asks for an error enum.
 - [ ] **Remove `#[allow(unsafe_code)]`** where marked `TODO: remove`:
       `engine/lib/phx/src/physics/rigid_body.rs`,
@@ -96,7 +95,6 @@ In order: each step builds on the one before.
 - [ ] **Intersection & math bugs:** `box_cast`/`sphere_cast` use `f32`; `to_euler`/`from_euler`
       order mismatch; `Rng::get_int` endpoint bias (fixing it changes every generated system);
       `File::close` doesn't close FD (`engine/lib/phx/src/system/file.rs`).
-- [ ] **EventBus:** clean up `frame_stage_requests`/`current_message_request` on Lua error.
 - [ ] **Touch and input-method text entry** (Chinese, Japanese and Korean typing) are not handled
       in `engine/lib/phx/src/engine/main_loop.rs`.
 - [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua`).
@@ -118,8 +116,6 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
 - [ ] The 16F fallback for adapters without `FLOAT32_FILTERABLE`/`FLOAT32_BLENDABLE` has never
       been run.
 - [ ] Effect shaders that write only `outColor` leave other MRT attachments undefined.
-- [ ] Procedural shaders built on `fract(sin(x) * 4137)` (planet ring, nebulae)
-      change with the compiler's `sin`; replace with an integer hash.
 - [ ] The window renders to an offscreen backbuffer and blits at present: one extra full-screen
       copy per frame.
 - [ ] The stats dashboard's per-category timing is not collected on wgpu (gap 17).
@@ -134,13 +130,9 @@ Left over from the wgpu port (`doc/engine/wgpu-migration-gaps.md`, "Left after S
 - [ ] **wgpu format & cache robustness:** avoid forcing `R32F`/`RGBA32F` down when only
       `FLOAT32_FILTERABLE` is present (`engine/lib/phx/src/render/thread/command_executor_wgpu.rs`);
       add scene-reset cache eviction (`engine/lib/phx/src/render/thread/command_executor_wgpu.rs`);
-      validate copy/readback bounds (`engine/lib/phx/src/render/thread/command_executor_wgpu/tex.rs`,
-      `engine/lib/phx/src/render/thread/command_executor_wgpu/readback.rs`); guard `VertexRing`
-      1 MiB overflow (`engine/lib/phx/src/render/gpu/uniform_ring.rs`); guard comment/array edge
-      cases in GLSL adapter (`engine/lib/phx/src/render/thread/command_executor_wgpu/shader.rs`);
-      prune `HmGui::data` and `HmGui::scaled_fonts` (`engine/lib/phx/src/ui/hmgui/gui.rs`); gate
+      guard comment/array edge
+      cases in GLSL adapter (`engine/lib/phx/src/render/thread/command_executor_wgpu/shader.rs`); gate
       `Renderer::swap_buffers` unsafe FFI bypass (`engine/lib/phx/src/render/thread/renderer_ffi.rs`).
-- [ ] UI font caching (`script/Render/Cache.lua`).
 
 ### Planet generator
 

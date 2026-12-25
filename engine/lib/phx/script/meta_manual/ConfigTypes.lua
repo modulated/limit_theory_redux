@@ -919,6 +919,35 @@ function _ConfigCredits:formatted() end
 ---@field rare number
 ---@field uncommon number
 
+---@class (exact) ConfigGameClaims
+---@field alarmSeconds integer[]
+---@field calmSeconds integer
+---@field hiddenRate number
+---@field minPrice integer
+---@field offerRange number
+---@field offerSeconds integer
+---@field patrolEvery integer
+---@field patrolFrom number
+---@field patrolShips integer
+---@field permitSeconds integer
+---@field permitUnits integer
+---@field seenRange number
+---@field seenRate integer
+---@field standingShare number
+---@field warnAt number
+---@field warnSeconds integer
+
+---@class (exact) ConfigGameTurning
+---@field every integer
+---@field headStart number
+---@field reach integer
+---@field rockSpan number
+---@field rocks number
+---@field settleSeconds integer
+---@field siteShare number
+---@field standoff integer
+---@field turnSeconds integer
+
 ---@class (exact) ConfigGameMining
 ---@field playerRange number
 ---@field playerScanInterval number
@@ -943,7 +972,6 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameMoons
 ---@field anchorSpeed number
 ---@field deploySeconds integer
----@field icyChance number
 ---@field lanceRange number
 ---@field minerals string[]
 ---@field ops ConfigGameMoonsOps
@@ -1523,6 +1551,7 @@ function _ConfigCredits:formatted() end
 ---@field hit integer
 ---@field kill integer
 ---@field killSecurity integer
+---@field poaching integer
 ---@field stolen integer
 
 ---@class (exact) ConfigGameWantedLawful
@@ -1602,6 +1631,7 @@ function _ConfigCredits:formatted() end
 ---@field market ConfigGameMarket
 ---@field marketEvents MarketEventsConfig
 ---@field marketTides MarketTidesConfig
+---@field claims ConfigGameClaims
 ---@field mining ConfigGameMining
 ---@field moonTexRes integer
 ---@field navigators ConfigGameNavigators
@@ -1646,6 +1676,7 @@ function _ConfigCredits:formatted() end
 ---@field trade ConfigGameTrade
 ---@field travelDrive ConfigGameTravelDrive
 ---@field hunts ConfigGameHunts
+---@field turning ConfigGameTurning
 ---@field wanted ConfigGameWanted
 ---@field weaponGroup integer
 

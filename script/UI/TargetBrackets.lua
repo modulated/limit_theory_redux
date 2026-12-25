@@ -24,6 +24,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
+local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
 
 ---@class (exact) TargetBrackets
 ---@field covers fun(entity: Entity|nil): boolean
@@ -157,6 +158,32 @@ local function bestMountTelemetry(game)
     return best
 end
 
+-- The last answer of `threatOf`, and when it was worked out
+---@type { entity: Entity|nil, at: number, chance: number|nil }
+local threat = { entity = nil, at = -1, chance = nil }
+local THREAT_EVERY = 0.2 -- seconds
+
+--- How likely the selected ship is to hit the player with its best gun, as
+--- the two fly now: circling it fast, or keeping out of its range, brings it
+--- down. nil for a ship that is no danger: unarmed, or not an enemy.
+---@param game Meridian
+---@param entity Entity
+---@return number|nil
+local function threatOf(game, entity)
+    local now = clock:getElapsed()
+    if threat.entity == entity and now - threat.at < THREAT_EVERY then return threat.chance end
+    threat.entity, threat.at, threat.chance = entity, now, nil
+    local ship, record = game.playerShip, game.npcs and game.npcs:recordOf(entity)
+    if ship and ship:isValid() and record and record.battery and game.npcs:isActive(record)
+        and (game:isHostileFaction(record.faction) or game.npcs:isAttacking(record, ship)) then
+        ---@type TurretComponent[]
+        local guns = {}
+        for _, mount in ipairs(record.battery.turrets) do guns[#guns + 1] = mount.component end
+        threat.chance = TurretHitModel.bestChance(entity, guns, ship)
+    end
+    return threat.chance
+end
+
 ---@param tag string
 ---@return UIRgbColor
 local function tagColor(tag)
@@ -284,6 +311,16 @@ function TargetBrackets.draw(game, w, h)
                             Color(tc[1], tc[2], tc[3], 0.78 * a))
                         DrawEx.TextAlpha(DIST_FONT, badgeStr, tagSize, pillX, rowY, pillW, pillH,
                             tc[1], tc[2], tc[3], a, 0.5, 0.5)
+
+                        -- And the other way: how likely it is to hit back
+                        local danger = threatOf(game, entity)
+                        if danger then
+                            local percent = math.floor(danger * 100 + 0.5)
+                            local dc = percent >= 50 and TAG_RED or (percent >= 20 and TAG_GOLD or TAG_TEAL)
+                            local text = percent > 0 and string.format("Hits you %d%%", percent) or "Cannot hit you"
+                            DrawEx.TextAlpha(FONT, text, tagSize, px - tw / 2, rowY + rowH + 2 * s, tw, rowH,
+                                dc[1], dc[2], dc[3], a, 0.5, 0.5)
+                        end
                     else
                         DrawEx.TextAlpha(DIST_FONT, distStr, distSize, px - tw / 2, rowY,
                             tw, rowH, PALE[1], PALE[2], PALE[3], a * 0.85, 0.5, 0.5)

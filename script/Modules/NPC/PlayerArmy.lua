@@ -1415,6 +1415,7 @@ end
 
 ---@return PlayerArmySave
 function PlayerArmy:snapshot()
+    ---@type ArmyFleetSaved[]
     local fleets = {}
     for _, f in ipairs(self.fleets) do
         local ships = {} ---@type ArmyShip[]
