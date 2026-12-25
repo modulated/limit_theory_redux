@@ -39,14 +39,16 @@ float hash12(vec2 p) {
   return fract((p3.x + p3.y) * p3.z);
 }
 
-float vnoise(vec2 p) {
+float vnoisePeriodicX(vec2 p, float period) {
   vec2 i = floor(p);
   vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  float a = hash12(i);
-  float b = hash12(i + vec2(1.0, 0.0));
-  float c = hash12(i + vec2(0.0, 1.0));
-  float d = hash12(i + vec2(1.0, 1.0));
+  float ix0 = mod(i.x, period);
+  float ix1 = mod(i.x + 1.0, period);
+  float a = hash12(vec2(ix0, i.y));
+  float b = hash12(vec2(ix1, i.y));
+  float c = hash12(vec2(ix0, i.y + 1.0));
+  float d = hash12(vec2(ix1, i.y + 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
@@ -59,13 +61,14 @@ vec4 disk(vec3 p, vec3 n, vec3 u, vec3 v, vec3 rd) {
   // Keplerian shear: inner rings lap the outer ones, winding the streaks
   float omega = 2.2 * pow(INNER / r, 1.5);
   float a = phi + omega * time;
+  float ang = fract(a / TAU);
   float lr = log(r);
   float streak = 0.0;
-  streak += 0.55 * vnoise(vec2(a * 3.0 / 6.2832 * 8.0, lr * 9.0 + seed));
-  streak += 0.30 * vnoise(vec2(a * 3.0 / 6.2832 * 21.0, lr * 26.0 + seed * 1.7));
-  streak += 0.15 * vnoise(vec2(a * 3.0 / 6.2832 * 53.0, lr * 61.0 + seed * 2.3));
+  streak += 0.55 * vnoisePeriodicX(vec2(ang * 24.0, lr * 9.0 + seed), 24.0);
+  streak += 0.30 * vnoisePeriodicX(vec2(ang * 63.0, lr * 26.0 + seed * 1.7), 63.0);
+  streak += 0.15 * vnoisePeriodicX(vec2(ang * 159.0, lr * 61.0 + seed * 2.3), 159.0);
   // Fine rings, like the wordmark's wisps
-  float rings = 0.78 + 0.22 * sin(lr * 30.0 + 2.0 * vnoise(vec2(a * 2.0, lr * 5.0)));
+  float rings = 0.78 + 0.22 * sin(lr * 30.0 + 2.0 * vnoisePeriodicX(vec2(ang * 12.0, lr * 5.0), 12.0));
 
   // Hot and bright at the inner edge, fading out
   float x = (r - INNER) / (OUTER - INNER);
@@ -113,31 +116,48 @@ void main() {
   vec3 hv = cross(p, dir);
   float h2 = dot(hv, hv);
 
+  // Distance- and impact-adaptive step budget: full precision up close and
+  // near the photon sphere, coarser steps for distant or wide-miss rays.
+  float camDistRs = length(toCentre) * invRs;
+  float impactRs = sqrt(d2) * invRs;
+  float distT = smoothstep(35.0, 400.0, camDistRs);
+  float missT = smoothstep(3.2, BOUND, impactRs);
+  float relax = max(distT, missT * 0.75);
+  int maxSteps = int(mix(float(STEPS), 64.0, relax) + 0.5);
+  float stepScale = mix(0.09, 0.15, relax);
+  float minDt = mix(0.03, 0.14, relax);
+
   vec3 emit = vec3(0.0);
   float trans = 1.0;
   float glow = 0.0;
   bool captured = false;
   float side = dot(p, n);
 
-  for (int i = 0; i < STEPS; i++) {
+  for (int i = 0; i < maxSteps; i++) {
     if (traveled >= maxDist) break;
-    float r = length(p);
-    if (r < 1.0) { captured = true; break; }
-    if (r > BOUND + 0.5 && dot(p, dir) > 0.0) break;
+    float r2 = dot(p, p);
+    if (r2 < 1.0) { captured = true; break; }
+    float r = sqrt(r2);
+    if (r > OUTER && dot(p, dir) > 0.0) break;
     if (trans < 0.01) break;
 
-    // Smaller steps near the hole, where the path bends most
-    float dt = clamp(0.09 * r, 0.03, 0.9);
+    // Smaller steps near the hole, where the path bends most; keep full
+    // precision in the narrow photon-sphere band.
+    bool nearPhoton = abs(r - PHOTON) < 0.45;
+    float dt = nearPhoton ? clamp(0.09 * r, 0.03, 0.9) : clamp(stepScale * r, minDt, 0.9);
     float rem = maxDist - traveled;
     bool hitScene = (dt >= rem);
     if (hitScene) dt = rem;
-    vec3 acc = -1.5 * h2 * p / pow(r, 5.0);
+    float r5 = r2 * r2 * r;
+    vec3 acc = (-1.5 * h2 / r5) * p;
     vec3 np = p + dir * dt + 0.5 * acc * dt * dt;
     dir = normalize(dir + acc * dt);
 
     // The photon ring: light skimming the photon sphere
-    float ringOff = (r - PHOTON) / 0.09;
-    glow += dt * exp(-ringOff * ringOff);
+    if (nearPhoton) {
+      float ringOff = (r - PHOTON) / 0.09;
+      glow += dt * exp(-ringOff * ringOff);
+    }
 
     // Crossing the disk plane between p and np (within maxDist)
     float nside = dot(np, n);
