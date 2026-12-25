@@ -6,12 +6,12 @@ bypass LuaLS type inference and hide real mismatches. Safe narrowing forms
 (`---@cast x -nil`, `---@cast x -?`) remain allowed so nullable values can be
 narrowed without workarounds.
 
-This module scans hand-written checked Lua scopes (`script/`, `tools/`,
-`engine/lib/phx/script/ffi_ext/`, and `engine/lib/phx/script/meta_manual/`,
-excluding auto-generated `engine/lib/phx/script/meta/` and `script/jit/`):
-  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast across
-    `script/`, `engine/lib/phx/script/ffi_ext/`, and all of `tools/`
-    (including `tools/tests/`).
+This module scans all checked Lua scopes (`script/`, `tools/`,
+`engine/lib/phx/script/ffi_ext/`, `engine/lib/phx/script/meta_manual/`,
+and `engine/lib/phx/script/meta/`, excluding `script/jit/`):
+  - Every inline `--[[@as ...]]` (and `--[=[@as ...]=]`) cast across all
+    checked Lua directories (including `tools/tests/`, `meta_manual/`,
+    and `meta/`).
   - Every full-override `---@cast` directive across all scanned directories
     (allowing safe `-<type>` / `-?` narrowing forms).
 
@@ -25,7 +25,13 @@ from dataclasses import dataclass
 
 from _lua_ratchet import scan_one_type
 
-RUNTIME_AS_PREFIXES = ("script/", "engine/lib/phx/script/ffi_ext/", "tools/")
+RUNTIME_AS_PREFIXES = (
+    "script/",
+    "engine/lib/phx/script/ffi_ext/",
+    "engine/lib/phx/script/meta_manual/",
+    "engine/lib/phx/script/meta/",
+    "tools/",
+)
 
 _CAST_TAG_RE = re.compile(r"---@cast\b(.*)$")
 _CAST_VAR_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.\[\]]*\s+(.*)$")
