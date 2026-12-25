@@ -697,9 +697,16 @@ local function drawGalaxyInfoPanel(state, availH, interactive, rects)
         Gui:beginHorizontalContainer()
         Gui:setFixedSize(innerW, 5)
         Gui:setBackgroundColor(C.track)
+        ---@type number
         local used = 0
         for i, sh in ipairs(shares) do
-            local sw = i == #shares and (innerW - used) or math.floor(innerW * sh.share + 0.5)
+            ---@type number
+            local sw
+            if i == #shares then
+                sw = innerW - used
+            else
+                sw = math.floor(innerW * sh.share + 0.5)
+            end
             local _, col = Polities:holderName(sh.id)
             if sw > 0 then
                 Gui:beginStackContainer()

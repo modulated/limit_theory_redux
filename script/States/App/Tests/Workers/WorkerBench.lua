@@ -35,7 +35,7 @@ function WorkerBench:onInit()
             local id = math.floor(taskId)
             if pending[id] then
                 pending[id] = nil
-                left = left - 1
+                left = math.floor(left - 1)
             end
         end
     end

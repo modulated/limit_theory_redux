@@ -1,12 +1,35 @@
+---@generic T
+---@overload fun(src: T, dst: LuaTable)
+---@param src LuaTable
+---@param dst LuaTable
+local function copyPairs(src, dst)
+    for key, value in pairs(src) do
+        dst[key] = value
+    end
+end
+
+---@generic T
+---@overload fun(src: T, dst: LuaTable, seen: table<LuaTable, LuaTable>, cloneFn: fun(v: InspectVal, s: table<LuaTable, LuaTable>): InspectVal)
+---@param src LuaTable
+---@param dst LuaTable
+---@param seen table<LuaTable, LuaTable>
+---@param cloneFn fun(v: InspectVal, s: table<LuaTable, LuaTable>): InspectVal
+local function deepCopyPairs(src, dst, seen, cloneFn)
+    for key, value in pairs(src) do
+        local clonedKey = cloneFn(key, seen)
+        if clonedKey ~= nil then
+            dst[clonedKey] = cloneFn(value, seen)
+        end
+    end
+end
+
 --- Return a shallow copy of a table, preserving its metatable.
 ---@generic T
 ---@param obj T
 ---@return T
 function ShallowClone(obj)
     local copy = {}
-    for key, value in pairs(obj) do
-        copy[key] = value
-    end
+    copyPairs(obj, copy)
 
     -- Preserve the metatable
     setmetatable(copy, getmetatable(obj))
@@ -31,9 +54,7 @@ function DeepClone(obj, seen)
     seen = seen or {}
     seen[obj] = copy
 
-    for key, value in pairs(obj) do
-        copy[DeepClone(key, seen)] = DeepClone(value, seen)
-    end
+    deepCopyPairs(obj, copy, seen, DeepClone)
 
     setmetatable(copy, getmetatable(obj)) -- Preserve metatable
     return copy

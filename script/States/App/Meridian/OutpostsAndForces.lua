@@ -598,6 +598,7 @@ function Meridian:syncArmyShips()
                     existing.armyShip = ship
                     existing.armyFleet = fleet
                 else
+                    ---@type integer
                     local c = count
                     local angle = (c * 2.39996)
                     local dist = 1.6 + (c % 3) * 0.5

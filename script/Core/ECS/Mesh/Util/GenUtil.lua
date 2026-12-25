@@ -63,6 +63,7 @@ end
 ---@return ffi.cdata*
 local function buildParams(shader, args)
     local T = shader:blockType('Params')
+    ---@type ShaderParams
     local p = T()
     for k, v in pairs(args or {}) do
         if ffi.offsetof(T, k) ~= nil then

@@ -182,8 +182,12 @@ function ShipPlan.mounts(ship, mounts, selected, W, H)
     local plan = data and planOf(data:getGeneratedMesh())
     ---@type table<string, Position|Vec3f>
     local at = {}
-    for _, socket in ipairs(data and data:getGeneratedMountSockets() or {}) do
-        if socket.localPosition then at[socket.socketId] = socket.localPosition end
+    if data then
+        for _, socket in ipairs(data:getGeneratedMountSockets()) do
+            local socketId = socket.socketId
+            local localPos = socket.localPosition
+            if socketId and localPos then at[socketId] = localPos end
+        end
     end
     Gui:beginStackContainer()
     Gui:setFixedSize(px(W), px(H))
@@ -202,7 +206,8 @@ function ShipPlan.mounts(ship, mounts, selected, W, H)
     ---@type FittingSlotRow[], FittingSlotRow[]
     local port, starboard = {}, {}
     for _, s in ipairs(mounts) do
-        local p = at[s.mountId]
+        local mountId = s.mountId
+        local p = mountId and at[mountId] or nil
         local left = #port <= #starboard
         if p then left = p.x < 0 end
         table.insert(left and port or starboard, s)
@@ -211,7 +216,9 @@ function ShipPlan.mounts(ship, mounts, selected, W, H)
     local clicked = nil
     for _, side in ipairs({ port, starboard }) do
         table.sort(side, function(a, b)
-            local pa, pb = at[a.mountId], at[b.mountId]
+            local aMountId, bMountId = a.mountId, b.mountId
+            local pa = aMountId and at[aMountId] or nil
+            local pb = bMountId and at[bMountId] or nil
             local za, zb = pa and pa.z or 0, pb and pb.z or 0
             if za ~= zb then return za < zb end
             return a.id < b.id
@@ -221,7 +228,8 @@ function ShipPlan.mounts(ship, mounts, selected, W, H)
         for i, s in ipairs(side) do
             local on = selected ~= nil and s.id == selected.id
             local y = H / 2 + (i - 1 - #side / 2) * each + (each - MOUNT_H + TAB_H) / 2
-            local p = at[s.mountId]
+            local mountId = s.mountId
+            local p = mountId and at[mountId] or nil
             if p and plan then
                 -- Level out of the tile, then to the mount
                 local mx, my = cx + p.x * k, top + (p.z - plan.bow) * k

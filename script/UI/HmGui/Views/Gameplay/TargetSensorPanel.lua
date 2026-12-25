@@ -326,8 +326,8 @@ local function drawReadout(lines, stale)
     local plainFont = E.font(E.type.caption)
     for _, line in ipairs(lines) do
         local key, val = line:match("^([^:]+):%s*(.+)$")
-        if key and val then
-            local keyUpper = key:upper()
+        if type(key) == "string" and type(val) == "string" then
+            local keyUpper = string.upper(key)
             local minKeyW = math.min(math.ceil(keyFont:getSize(keyUpper).z), math.floor(INNER * 0.45))
             E.splitRow(INNER, keyUpper, val, {
                 over = true,

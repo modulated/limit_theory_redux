@@ -1,3 +1,6 @@
+---@alias LuaKey string|number|boolean|InspectTable|(fun(...): ...)|userdata|thread|ffi.cdata*
+---@alias LuaTable table<LuaKey, InspectVal>
+
 ---@generic K, V
 ---@param t table<K, V>
 function table.clear(t)
@@ -20,9 +23,10 @@ local function safeToString(v)
 end
 
 ---@generic T, K, V
----@param tbl T
+---@overload fun(tbl: T, recurse?: boolean, visited?: table<table<K, V>, boolean>, depth?: integer): string
+---@param tbl LuaTable
 ---@param recurse boolean?
----@param visited table<table<K, V>, boolean>?
+---@param visited table<LuaTable, boolean>?
 ---@param depth integer?
 ---@return string
 function table.tostring(tbl, recurse, visited, depth)
@@ -65,8 +69,9 @@ function table.tostring(tbl, recurse, visited, depth)
 end
 
 ---@generic T1, T2, K, V
----@param o1 T1
----@param o2 T2
+---@overload fun(o1: T1, o2: T2, ignore_mt?: boolean): boolean
+---@param o1 LuaTable
+---@param o2 LuaTable
 ---@param ignore_mt boolean?
 ---@return boolean
 function table.equal(o1, o2, ignore_mt)
@@ -90,6 +95,7 @@ function table.equal(o1, o2, ignore_mt)
         end
     end
 
+    ---@type table<LuaKey, boolean>
     local keySet = {}
 
     for key1, value1 in pairs(o1) do
@@ -132,20 +138,30 @@ function table.removeValue(t, value)
 end
 
 ---@generic T
+---@overload fun(src: T, dst: LuaTable)
+---@param src LuaTable
+---@param dst LuaTable
+local function copyPairs(src, dst)
+    for k, v in pairs(src) do
+        dst[k] = v
+    end
+end
+
+---@generic T
 ---@param t T
 ---@return T
 function table.copy(t)
     local copy = {}
-    for k, v in pairs(t) do
-        copy[k] = v
-    end
+    copyPairs(t, copy)
     return copy
 end
 
 ---@generic T
----@param list T[]
----@return table<T, boolean>
+---@overload fun(list: T[]): table<T, boolean>
+---@param list LuaKey[]
+---@return table<LuaKey, boolean>
 function table.toSet(list)
+    ---@type table<LuaKey, boolean>
     local set = {}
     for i = 1, #list do
         set[list[i]] = true
@@ -154,8 +170,9 @@ function table.toSet(list)
 end
 
 ---@generic K, V
----@param tbl table<K, V>
----@param element V
+---@overload fun(tbl: table<K, V>, element: V): boolean
+---@param tbl LuaTable
+---@param element InspectVal
 ---@return boolean
 function table.contains(tbl, element)
     for _, value in pairs(tbl) do

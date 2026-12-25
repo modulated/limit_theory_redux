@@ -174,7 +174,8 @@ return {
                 PRESETS[data.preset], effect.size, effect.duration, effect.age,
                 effect.loop and "   LOOP" or "", data.frozen and "   FROZEN" or "")
         else
-            status = PRESETS[data.preset] .. "   (stage empty)" .. (data.frozen and "   FROZEN" or "")
+            local presetName = data.preset and PRESETS[data.preset] or ""
+            status = presetName .. "   (stage empty)" .. (data.frozen and "   FROZEN" or "")
         end
         return {
             "Explosion Showcase",

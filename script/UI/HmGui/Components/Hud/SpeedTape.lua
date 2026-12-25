@@ -181,25 +181,71 @@ local STYLE = {
 }
 local SCALED_LOOK_PARAMS = { coreWidth = true, glowWidth = true, haloWidth = true }
 
---- `base` with `own`'s values on top, section by section (a Color is a value,
---- a plain table a section).
----@generic T, U
----@param base T
----@param own U
----@return T
-local function merged(base, own)
-    if own == nil or not isPlainTable(own) then return base end
+---@param base table<string, table<string, number>>
+---@param own table<string, table<string, number>>|nil
+---@return table<string, table<string, number>>
+local function mergeLooks(base, own)
+    if not own then return base end
+    ---@type table<string, table<string, number>>
     local result = {}
-    for key, value in pairs(base) do rawset(result, key, value) end
-    for key, value in pairs(own) do
-        local baseValue = rawget(base, key)
-        if isPlainTable(value) and isPlainTable(baseValue) then
-            rawset(result, key, merged(baseValue, value))
-        else
-            rawset(result, key, value)
+    for name, params in pairs(base) do
+        ---@type table<string, number>
+        local copy = {}
+        for k, v in pairs(params) do copy[k] = v end
+        result[name] = copy
+    end
+    for name, params in pairs(own) do
+        local dest = result[name]
+        if not dest then
+            dest = {}
+            result[name] = dest
         end
+        for k, v in pairs(params) do dest[k] = v end
     end
     return result
+end
+
+---@param base SpeedTapeTagStyle
+---@param own SpeedTapeTagStyle|SpeedTapeTagStylePatch|nil
+---@return SpeedTapeTagStyle
+local function mergeTag(base, own)
+    if not own then return base end
+    local ownGlow = own.glow
+    return {
+        stopped = own.stopped ~= nil and own.stopped or base.stopped,
+        slow = own.slow ~= nil and own.slow or base.slow,
+        atMax = own.atMax ~= nil and own.atMax or base.atMax,
+        boost = own.boost ~= nil and own.boost or base.boost,
+        travel = own.travel ~= nil and own.travel or base.travel,
+        textTint = own.textTint ~= nil and own.textTint or base.textTint,
+        glow = ownGlow and {
+            atMax = ownGlow.atMax ~= nil and ownGlow.atMax or base.glow.atMax,
+            boost = ownGlow.boost ~= nil and ownGlow.boost or base.glow.boost,
+            travel = ownGlow.travel ~= nil and ownGlow.travel or base.glow.travel,
+        } or base.glow,
+    }
+end
+
+--- `base` with `own`'s values on top, section by section (a Color is a value,
+--- a plain table a section).
+---@param base SpeedTapeStyle
+---@param own SpeedTapeStyle|SpeedTapeStylePatch|nil
+---@return SpeedTapeStyle
+local function merged(base, own)
+    if own == nil then return base end
+    return {
+        normal = own.normal ~= nil and own.normal or base.normal,
+        boost = own.boost ~= nil and own.boost or base.boost,
+        travel = own.travel ~= nil and own.travel or base.travel,
+        cap = own.cap ~= nil and own.cap or base.cap,
+        travelCoreBrightness = own.travelCoreBrightness ~= nil and own.travelCoreBrightness or base.travelCoreBrightness,
+        boostLabelAlpha = own.boostLabelAlpha ~= nil and own.boostLabelAlpha or base.boostLabelAlpha,
+        travelLabelAlpha = own.travelLabelAlpha ~= nil and own.travelLabelAlpha or base.travelLabelAlpha,
+        major = own.major ~= nil and own.major or base.major,
+        minor = own.minor ~= nil and own.minor or base.minor,
+        tag = mergeTag(base.tag, own.tag),
+        looks = mergeLooks(base.looks, own.looks),
+    }
 end
 
 ---@class (exact) SpeedTapeTickSize

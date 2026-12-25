@@ -26,6 +26,7 @@ function onDef_Tex2D(t, _mt)
     ---@param desc? TexDesc
     ---@return Tex2D
     t.Create = function(sx, sy, format, desc)
+        ---@type Tex2D
         local _instance
         if desc then
             _instance = libphx.Tex2D_CreateDesc(Renderer, sx, sy, format, mipsOf(desc), desc.usage or 0)

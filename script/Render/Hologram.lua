@@ -19,7 +19,6 @@
 ---
 --- What a mesh needs for this (its middle, its reach and its feature edges)
 --- is worked out the first time it is drawn and kept with the mesh.
-local ffi = require("ffi")
 local Cache = require("Render.Cache")
 local Pipelines = require("Render.Pipelines")
 
@@ -109,10 +108,11 @@ local function analyse(meshes, edgeAngle)
     end
 
     for _, mesh in ipairs(meshes) do
-        local count = mesh:getVertexCount()
-        local welded = ffi.new("int32_t[?]", math.max(1, count))
+        ---@type table<integer, integer>
+        local welded = {}
         mesh:lockVertexData(function(v, n)
-            for i = 0, tonumber(n) - 1 do
+            for i = 0, math.floor(tonumber(n) or 0) - 1 do
+                ---@type { px: number, py: number, pz: number }
                 local vert = v[i]
                 local x = tonumber(vert.px) or 0
                 local y = tonumber(vert.py) or 0

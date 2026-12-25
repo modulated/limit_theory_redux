@@ -154,7 +154,8 @@ local function heardBy(game)
                 local r = listener:getReadings()[view]
                 if view.entity.id == game.playerShip.id and r and r.tier >= 1 then heard = true end
             end
-            result[object.spec.label] = heard
+            local label = object.spec and object.spec.label
+            if label then result[label] = heard end
         end
     end
     return result

@@ -46,7 +46,9 @@ TextView.__index = TextView
 ---@field text string
 ---@field style UIComponentTextViewStyle
 
----@alias UIComponentTextViewStyledText { [1]: string, [2]: UIComponentTextViewStyle }
+---@class (exact) UIComponentTextViewStyledText
+---@field [1] string
+---@field [2] UIComponentTextViewStyle
 
 ---@class (exact) UIComponentTextViewStyle
 ---@field font? UIComponentTextViewFont
@@ -197,15 +199,19 @@ end
 ---@param args UIComponentTextViewConstructor
 ---@return TextData
 local function buildTextData(args)
-    local text = args.text or "undefined text"
+    local rawText = args.text or "undefined text"
+    ---@type string
+    local text
 
     ---@type { startPos: integer, endPos: integer, style: TextStyle }[]
     local sections = {}
 
-    if type(text) == "table" then
+    if type(rawText) == "table" then
+        ---@cast rawText -string
         local section_text = ""
-        for _, section in ipairs(text) do
+        for _, section in ipairs(rawText) do
             if type(section) == "table" then
+                ---@cast section -string
                 local part = section[1]
                 if type(part) == "string" and section[2] then
                     table.insert(sections, {
@@ -228,6 +234,8 @@ local function buildTextData(args)
             end
         end
         text = section_text
+    else
+        text = rawText
     end
 
     local multiline = args.multiline == true

@@ -8,10 +8,7 @@ local Pipelines = require("Render.Pipelines")
 ---@field draw fun(backdrop: BackdropState, blendMode: BlendMode|nil)
 local Backdrop = {}
 
----@class (exact) StarBackgroundParams
----@field brightnessScale number
-
----@type ShaderBlockType<StarBackgroundParams>|nil
+---@type ShaderBlockType<ShaderParams>|nil
 local starParamsType
 
 --- A generated backdrop (`Shared/Generation/Skybox.lua`).
@@ -34,8 +31,11 @@ function Backdrop.draw(backdrop, blendMode)
         local shader = Cache.Shader('farplane', 'starbg')
         local pass = Renderer:currentPass()
         pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
-        starParamsType = starParamsType or shader:blockType('StarBackgroundParams')
-        local p = pass:alloc(starParamsType)
+        if not starParamsType then
+            starParamsType = shader:blockType('StarBackgroundParams')
+        end
+        local paramsType = starParamsType
+        local p = pass:alloc(paramsType)
         p.brightnessScale = 3
         pass:drawMesh(backdrop.stars)
     end
