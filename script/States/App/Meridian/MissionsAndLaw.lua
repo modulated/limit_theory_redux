@@ -1186,6 +1186,7 @@ function Meridian:updateSensors(dt)
     self.sensorTimer = (self.sensorTimer or 0) - dt
     if self.sensorTimer > 0 or not self.npcs then return end
     self.sensorTimer = 0.25
+    local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
     -- What the sensors make of every ship: identified ones keep their label
     -- in space; signatures lose it (and a lock on one is dropped)
     ---@type table<integer|uint64, boolean>
@@ -1196,10 +1197,10 @@ function Meridian:updateSensors(dt)
     for _, npc in ipairs(self.npcs:mapEntries()) do
         local entry = npc.record and npc.record.labelEntry
         if entry then
-            local hidden = not identified[npc.entity.id]
-            if hidden and not entry.hidden then
-                if self.target and self:isTarget(npc.entity) then self:clearTarget() end
-            end
+            -- (a lock holds while its ship is at warp, however far that takes it)
+            local targeted = self:isTarget(npc.entity)
+            local hidden = not identified[npc.entity.id] and not (targeted and NpcWarp.inRift(npc.record))
+            if hidden and not entry.hidden and targeted then self:releaseTarget(npc.entity) end
             entry.hidden = hidden
             -- Contract priority: overwrite standard faction label for bounty/contract ships
             local bc = BountyBoard:contractOn(npc.record)

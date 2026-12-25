@@ -56,6 +56,8 @@ local WARP_TRANSITIONS = {
 ---@field State { Idle: NpcWarpPhase, Charging: NpcWarpPhase, Blocked: NpcWarpPhase, Active: NpcWarpPhase }
 ---@field getState fun(record: NpcRecord): string
 ---@field isActive fun(record: NpcRecord): boolean
+---@field inRift fun(record: NpcRecord): boolean
+---@field lostInRift fun(record: NpcRecord): boolean
 ---@field stop fun(record: NpcRecord)
 ---@field step fun(system: NpcSystem, record: NpcRecord, dt: number): boolean
 local NpcWarp = {}
@@ -133,6 +135,25 @@ end
 function NpcWarp.isActive(record)
     local warp = record.pilot and record.pilot.warp
     return warp ~= nil and warp.fsm:is(NpcWarpPhase.Active)
+end
+
+--- Whether the ship is in the rift: at warp, or drawn along in the wake of
+--- the ship it guards.
+---@param record NpcRecord
+---@return boolean
+function NpcWarp.inRift(record)
+    if NpcWarp.isActive(record) then return true end
+    local charge = record.isGuard and record.charge
+    return charge ~= nil and charge ~= false and not record.pilot.docked and NpcWarp.isActive(charge)
+end
+
+--- Whether the rift hides the ship from the player's scanners: it is at
+--- warp, is not the player's own, and no Warpscent Tracker follows its wake.
+--- (What is targeted stays marked: whoever asks looks to that.)
+---@param record NpcRecord
+---@return boolean
+function NpcWarp.lostInRift(record)
+    return NpcWarp.inRift(record) and record.faction ~= Factions.Player and not record.playerUnit and not record.wake
 end
 
 --- Out of warp (and the charge lost): docking, a new job, a fight.

@@ -342,6 +342,7 @@ UIComponent = {}
 ---@field HmGui UIHmGuiNamespace
 ---@field InteractMarkers InteractMarkers
 ---@field InteractPrompt InteractPrompt
+---@field LabelSlots LabelSlots
 ---@field LoadingScreen LoadingScreen
 ---@field MapFrame MapFrame
 ---@field MapLabels MapLabels

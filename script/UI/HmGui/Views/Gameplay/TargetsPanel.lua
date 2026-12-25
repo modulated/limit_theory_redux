@@ -26,6 +26,7 @@ local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local TargetsPanel = {}
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
+local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
 local C = E.color
 
 local CARD_W, CARD_H = 220, 72
@@ -42,11 +43,13 @@ local function place(entity)
     return t and t:getPos(), 0
 end
 
---- How far to it, surface to ship.
+--- How far to it, surface to ship; or that it is at warp.
 ---@param game Meridian
 ---@param entry TargetListEntry
 ---@return string
 local function distanceText(game, entry)
+    local record = entry.kind == "ship" and game.npcs and game.npcs:recordOf(entry.entity)
+    if record and NpcWarp.inRift(record) then return "In warp" end
     local here = game.playerShip and place(game.playerShip)
     local there, radius = place(entry.entity)
     if entry.kind == "rock" and entry.rock then radius = game:rockRadius(entry.rock) end

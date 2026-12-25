@@ -1321,7 +1321,7 @@ function Meridian:onRender(data)
             local showLabels = showHud and GameState.ui.showIndicatorNames
             -- (cleared even with no labels: the markers drawn later keep off them)
             Profiler.Begin('UI.Labels')
-            WorldLabelRenderSystem:beginFrame()
+            WorldLabelRenderSystem:beginFrame(data:deltaTime())
             TargetBrackets.update(self)
             if showLabels then
                 -- (none for a locked target: its reticle carries its name and distance)

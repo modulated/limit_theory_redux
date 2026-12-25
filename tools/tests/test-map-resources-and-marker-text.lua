@@ -53,7 +53,9 @@ HeadlessEnv.setPreload("Modules.Navigation.Systems.SystemOverview", function()
     return { shows = function() return true end }
 end)
 
--- The markers' sizes, and no drawing
+-- The markers' sizes, and no drawing: only the names that would be
+---@type string[]
+local drawnNames = {}
 local ICON_R, LINE_H, CLEARANCE, CHAR_W = 8, 16, 14, 8
 HeadlessEnv.setPreload("UI.WorldMarker", function()
     return {
@@ -64,7 +66,10 @@ HeadlessEnv.setPreload("UI.WorldMarker", function()
         width = function(name) return #name * CHAR_W end,
         soften = function() return nil end,
         icon = function() end,
-        text = function() end,
+        ---@param _x number
+        ---@param _y number
+        ---@param name string
+        text = function(_x, _y, name) drawnNames[#drawnNames + 1] = name end,
     }
 end)
 
@@ -147,7 +152,7 @@ do
     ---@return Entity|nil
     local function at(x, y)
         mouseAt.x, mouseAt.y = x, y
-        Labels:beginFrame()
+        Labels:beginFrame(1 / 60)
         Labels:draw(labels)
         return Labels:entityAt(x, y)
     end
@@ -157,8 +162,42 @@ do
     check(at(textX, cy) == station, "over the end of the text")
     check(at(cx + 400, cy) == nil, "not beside it")
     check(at(textX, cy + 60) == nil, "not below it")
-    Labels:beginFrame()
+    Labels:beginFrame(1 / 60)
     check(Labels:entityAt(cx, cy) == nil, "nothing once the labels are not drawn")
+end
+
+print("3. A ship going into warp breaks up and goes, and comes back")
+do
+    local Labels = require("Modules.UI.Systems.WorldLabelRenderSystem")
+    local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
+    HeadlessEnv.setPreload("UI.BountyBadge", function() return { of = function() return nil end } end)
+    local atWarp = false
+    NpcWarp.lostInRift = function() return atWarp end
+    ---@class (exact) LabelRecordMock : NpcRecord
+    ---@field __index? LabelRecordMock
+    local LabelRecordMock = {}
+    LabelRecordMock.__index = LabelRecordMock
+    ---@type WorldLabel[]
+    local labels = { { entity = placed(0, 0, 100, "ShipEntity"), label = "Vorramar Trader",
+        npcRecord = setmetatable({ faction = "trader" }, LabelRecordMock) } }
+    --- The name drawn after some frames, or nil.
+    ---@param frames integer
+    ---@return string|nil
+    local function after(frames)
+        for _ = 1, frames do
+            drawnNames = {}
+            Labels:beginFrame(1 / 60)
+            Labels:draw(labels)
+        end
+        return drawnNames[1]
+    end
+    check(after(30) == "Vorramar Trader", "in flight, its name")
+    atWarp = true
+    local broken = after(18)
+    check(broken ~= nil and broken ~= "Vorramar Trader" and #broken == #"Vorramar Trader", "going in, static: " .. tostring(broken))
+    check(after(20) == nil, "at warp, nothing")
+    atWarp = false
+    check(after(30) == "Vorramar Trader", "out of warp, its name again")
 end
 
 print(string.format("\n%d passed, %d failed", passed, failed))
