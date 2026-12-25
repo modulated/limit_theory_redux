@@ -155,6 +155,8 @@ NAMED = {
     'Warhound Drone': ('drone', {}),
     'Lantern Probe': ('drone', {}),
     'Skimming Cell': ('cell', dict(core=(0.5, 0.9, 2.4), slim=0.8)),
+    'Thorn Rocket': ('rockets', {}),
+    'Knell Torpedo': ('torpedo', {}),
     'Aegis Phial': ('cell', dict(core=(0.4, 1.9, 2.2), caps=(0.25, 0.26, 0.24), sleeve=(0.75, 0.95, 1.0))),
     'Planetary Lance': ('lance', dict(scale=1.0)),
     # equipment with no fitting of its own (station and turret gear)

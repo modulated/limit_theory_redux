@@ -3,16 +3,18 @@
 
   Drives `Modules.Economy.Managers.MarketEvents:update(game, elapsed)` against
   the simulated galaxy/stations so events dynamically shift station prices and
-  production speeds, reporting triggered events, kinds, and active time.
+  production speeds, on top of what the system's markets are like of
+  themselves (`MarketTides`), reporting triggered events, kinds, and active time.
 ----------------------------------------------------------------------------]]
 
 local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 
 local MarketEventsScenario = {
     id = "market-events",
     flag = "--events",
     argField = "events",
-    help = "enable live MarketEvents (fires, booms, raids) and report event activity",
+    help = "enable live MarketEvents (fires, booms, raids) and MarketTides (regional and moving prices) and report event activity",
     multiSeedColumn = "events",
 }
 
@@ -77,6 +79,8 @@ end
 ---@return MarketEventsActor
 function MarketEventsScenario.create(ctx)
     MarketEvents:reset()
+    MarketTides:reset()
+    MarketTides:begin(ctx.args.seed or 1)
     return {
         name = "Market Events",
         game = buildEventGame(ctx),

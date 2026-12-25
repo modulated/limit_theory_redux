@@ -252,6 +252,43 @@ do
     check(PlayerWallet:get() >= 0, string.format("wallet stays non-negative (%d)", PlayerWallet:get()))
     check(u == 0, string.format("unpaid upkeep does not deduct partial/negative (%d)", u))
     check(b == 0, string.format("docking bonus paused when upkeep unpaid (%d)", b))
+
+    -- The outpost stops, keeps what it has, and starts again once it is paid
+    check(PlayerStations:isStopped(key), "an outpost with its upkeep unpaid stops")
+    PlayerFactories:runOutposts(60)
+    check(PlayerStations:all()[1] == ref, "and is still the player's")
+    PlayerStations:restore(PlayerStations:snapshot())
+    check(PlayerStations:isStopped(key), "a save keeps that it has stopped")
+    PlayerWallet.balance = 5000
+    PlayerStations:updateEconomy(60)
+    check(not PlayerStations:isStopped(key), "paid again, it runs again")
+end
+
+--------------------------------------------------------------------------------
+print("Test 4b: a factory run's fee follows the station's business and the player's standing")
+--------------------------------------------------------------------------------
+do
+    PlayerStations:reset()
+    PlayerFactories:reset()
+    setupPolity()
+    local Reputation = require("Modules.NPC.Reputation")
+    local cfg = Config.game.factory
+    local st = makeLiveStation("Works", 77)
+    Reputation.standing["test_polity"] = 0
+    PlayerFactories:update(st, "1:1", 0)
+    local lines = assert(st:get(Economy.Production)).lines
+    for _, line in ipairs(lines) do line.running = false end
+    check(math.abs(PlayerFactories:rentScale("1:1") - cfg.rentQuiet) < 1e-9, "cheap where the station's lines are idle")
+    for _, line in ipairs(lines) do line.running = true end
+    check(math.abs(PlayerFactories:rentScale("1:1") - cfg.rentBusy) < 1e-9, "dear where they are all running")
+    Reputation.standing["test_polity"] = Config.game.dispoMax
+    check(math.abs(PlayerFactories:rentScale("1:1") - cfg.rentBusy * (1 - cfg.rentStandingCut)) < 1e-9,
+        "good standing takes most of it off")
+    Reputation.standing["test_polity"] = Config.game.dispoMin
+    check(math.abs(PlayerFactories:rentScale("1:1") - cfg.rentBusy) < 1e-9, "bad standing adds nothing")
+    Reputation.standing["test_polity"] = nil
+    local ref = assert(PlayerStations:deploy("refinery", 1, makeAnchor(1), "Alpha"))
+    check(PlayerFactories:rentScale(PlayerStations.keyOf(ref.id)) == 0, "nothing at the player's own")
 end
 
 --------------------------------------------------------------------------------

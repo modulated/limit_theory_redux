@@ -72,6 +72,7 @@ local function updateFromTrackingBuffers(self, state, buf)
     local hasBurstPending = false
     local anyReady = false
     local fallbackTargetPos = nil
+    local magazine = state.magazine
     local rangeScale = LoadoutRangePolicy.batteryRangeScale(state)
 
     for i = 1, mountCount do
@@ -120,6 +121,7 @@ local function updateFromTrackingBuffers(self, state, buf)
         local burstReady = burstRemaining > 0 and turret.burstGap <= 0
         local canFire = not turret.groupDisabled
             and not turret.silenced
+            and (not magazine or magazine:has(weapon))
             and hasSol
             and inRange
             and aimReady
@@ -327,6 +329,7 @@ local function updateFromTrackingBuffers(self, state, buf)
             else
                 error("unsupported weapon effect kind: " .. tostring(weapon.effect.kind))
             end
+            if magazine then magazine:take(weapon) end
             self:advanceBurst(mount.component, weapon)
         end
     end

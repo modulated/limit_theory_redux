@@ -898,6 +898,17 @@ function GalaxyMap:draw(state, x, y, sx, sy)
             })
         end
     end
+    -- Drones left behind
+    for systemId, text in pairs(require("Modules.NPC.LostDrones").marks()) do
+        local system = galaxy.systems[systemId]
+        if system then
+            local px, py = toScreen(state, system, cx, cy)
+            MapLabels.add(labels, {
+                text = text, x = px, y = py + 16, anchor = 10, size = EdgeStyle.MIN_DESIGN_PX,
+                always = true, priority = 55, color = { 0.92, 0.86, 0.70, 0.95 },
+            })
+        end
+    end
     -- Live 4X/RTS PlayerArmy fleets (moving along jump lanes or stationed)
     local PlayerArmy = require("Modules.NPC.PlayerArmy")
     for _, fleet in ipairs(PlayerArmy.fleets) do

@@ -432,23 +432,22 @@ end
 function Meridian:completeUndockPlayer()
     local dock = self.docked
     if not dock then return end
-    local p = dock.position
-    local position = Position(p.x, p.y + dock.radius * 1.5 + 0.05, p.z + dock.radius * 0.5)
     self.flow:to(Phase.InSystem, "undocked")
     self.docked = nil
     ShipVoice.play("undocking", { skipCue = true })
     self:uiCoordinator():leaveStationScreen()
+    local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
     local CapitalBerths = require("Modules.Exploration.Managers.CapitalBerths")
     local berth = CapitalBerths.isCapitalHull() and CapitalBerths.berthForDock(dock) or nil
     if berth then
         local b = berth.position
         self:respawnPlayerShip(Position(b.x, b.y, b.z), berth.right)
-        local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
         BerthApproach.fitTo(berth, self.playerShip)
         BerthApproach.passThrough(self.playerShip)
         berth.fit = 1
     else
-        self:respawnPlayerShip(position, Vec3f(0, 0, -1))
+        self:respawnPlayerShip(BerthApproach.launch(self, dock))
+        BerthApproach.pushOff(self.playerShip)
     end
     self.player:setShip(self.playerShip)
     self.player:setOrbitTarget(nil)
@@ -888,6 +887,8 @@ function Meridian:drawNavigation(dt)
         -- (Mining shows on the rock itself, UI/InteractMarkers; what blocks
         -- it goes to the log with the error sound: Meridian:blocked)
     end
+    local hunted = require("Modules.NPC.Hunts").statusLine(self)
+    if hunted then table.insert(lines, { text = hunted, color = Color(1.0, 0.75, 0.35, 1.0) }) end
     if self.arrivalGrace and not self.docked then
         table.insert(lines, { text = string.format("Arrival cover  %ds  ·  unseen while you hold still",
             math.ceil(self.arrivalGrace.left)), color = Color(0.7, 0.7, 1.0, 1.0) })

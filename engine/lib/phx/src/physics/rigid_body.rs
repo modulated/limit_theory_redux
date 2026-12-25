@@ -1,10 +1,12 @@
 #![allow(unsafe_code)] // TODO: remove
 
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use glam::Mat4;
 use rapier3d_f64::prelude as rp;
 use rapier3d_f64::prelude::nalgebra as na;
+use tracing::{error, warn};
 
 use crate::math::*;
 use crate::physics::*;
@@ -46,6 +48,11 @@ pub type CollisionMask = u32;
  * (1, 1, 1)). When a parent is scaled the positions of children will be
  * multiplied in order to maintain the same relative position.
  */
+
+/// The collision group of things ships always run into: stations and worlds.
+/// Every other body is in all the groups but this one, so a mask of this
+/// alone meets nothing else (script/Modules/Physics/StationSpace.lua).
+const STRUCTURE: rp::Group = rp::Group::GROUP_32;
 
 pub(crate) struct RigidBodyParent {
     pub rigid_body: NonNull<RigidBody>,
@@ -95,7 +102,10 @@ impl RigidBody {
             stand_in: None,
             mass: 1.0,
             collidable: true,
-            collision_group: rp::InteractionGroups::default(),
+            collision_group: rp::InteractionGroups::new(
+                rp::Group::ALL.difference(STRUCTURE),
+                rp::Group::ALL,
+            ),
         });
 
         // The collider stores a reference to the handle for this rigid body
@@ -386,10 +396,16 @@ impl RigidBody {
     }
 
     pub fn apply_force(&mut self, force: &Vec3) {
+        if !usable("force", force.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().add_force(force.to_na(), true);
     }
 
     pub fn apply_torque(&mut self, torque: &Vec3) {
+        if !usable("torque", torque.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().add_torque(torque.to_na(), true);
     }
 
@@ -408,22 +424,22 @@ impl RigidBody {
     ///
     /// This function assumes that `self` is not already a child.
     pub fn attach(&mut self, child: &mut RigidBody, pos: &Vec3, rot: &Quat) {
-        if std::ptr::eq(self, child) {
-            panic!("Cannot attach object to itself!");
-        }
-
-        if self.is_child() {
-            panic!(
-                "Recursive attachment is not supported. Parent is already attached to something."
-            );
-        }
-
-        if child.collider.is_added() && child.rigid_body.is_added() {
-            panic!("Child has not been removed from physics.");
-        }
-
-        if child.is_child() {
-            panic!("Child is already attached to a parent.");
+        let refused = if std::ptr::eq(self, child) {
+            Some("it is the parent itself")
+        } else if self.is_child() {
+            Some("the parent is attached to something, and only one level is supported")
+        } else if child.collider.is_added() && child.rigid_body.is_added() {
+            Some("it has not been removed from physics")
+        } else if child.is_child() {
+            Some("it is attached to a parent already")
+        } else if !pos.is_finite() || !rot.0.is_finite() {
+            Some("its place on the parent is not a number")
+        } else {
+            None
+        };
+        if let Some(why) = refused {
+            error!("RigidBody::attach: the child is left as it was: {why}");
+            return;
         }
 
         // Compute the colliders relative position, scaled by the scale of the parent shape.
@@ -443,8 +459,8 @@ impl RigidBody {
         // rigid body, so there's no need to create a "compound shape"
 
         // If the rigid body is in the world, add the child now.
-        if self.rigid_body.is_added() {
-            child.add_to_world(self.rigid_body.added_as_ref().unwrap().1.clone());
+        if let Some((_, world)) = self.rigid_body.added_as_ref() {
+            child.add_to_world(world.clone());
         }
     }
 
@@ -456,13 +472,13 @@ impl RigidBody {
     ///
     /// This function assumes that `self` is not already a child.
     pub fn detach(&mut self, child: &mut RigidBody) {
-        if child.parent.is_none() || child.collider.is_removed() {
-            panic!("Child is not attached to parent.");
-        }
-
-        if !std::ptr::eq(child.parent.as_ref().unwrap().rigid_body.as_ptr(), self) {
-            panic!("Child is attached to a different rigid body.");
-        }
+        let offset = match &child.parent {
+            Some(parent) if std::ptr::eq(parent.rigid_body.as_ptr(), self) => parent.offset,
+            _ => {
+                error!("RigidBody::detach: the body is not attached to this one");
+                return;
+            }
+        };
 
         // Convert current transform to world coordinates.
         let parent_transform = *self.rigid_body.as_ref().position();
@@ -470,7 +486,7 @@ impl RigidBody {
         // Compute the combined transform, then update the rigid body
         // transform of the child so it's in the right place once it's
         // re-added to the world.
-        let combined_transform = parent_transform * child.parent.as_ref().unwrap().offset;
+        let combined_transform = parent_transform * offset;
         child
             .rigid_body
             .as_mut()
@@ -485,12 +501,7 @@ impl RigidBody {
         child.collider.as_mut().set_mass(child.mass as rp::Real);
 
         // Break parent-child link.
-        self.children.swap_remove(
-            self.children
-                .iter()
-                .position(|rb| std::ptr::eq(rb.as_ptr(), child))
-                .expect("child missing from children list"),
-        );
+        self.children.retain(|rb| !std::ptr::eq(rb.as_ptr(), child));
         child.parent = None;
     }
 
@@ -507,15 +518,10 @@ impl RigidBody {
     /// Calculates the compound bounding box.
     #[bind(out_param = true)]
     pub fn get_bounding_box_compound(&self) -> Box3 {
-        if !self.is_parent() {
-            panic!("Only enabled for parents");
-        }
-
-        if !self.collider.is_added() {
-            panic!("Only enabled when added to the world");
-        }
-
-        let (collider_handle, world) = self.collider.added_as_ref().unwrap();
+        // (outside the world the children have no place yet: its own box)
+        let Some((collider_handle, world)) = self.collider.added_as_ref() else {
+            return self.get_bounding_box();
+        };
         let w = world.as_ref();
 
         // Get AABB of the main collider.
@@ -525,7 +531,7 @@ impl RigidBody {
         // Incorporate the AABBs of any children.
         for child in self.children.iter() {
             let collider = unsafe { child.as_ref() }.collider.as_ref();
-            let child_global_transform = parent_transform * collider.position_wrt_parent().unwrap();
+            let child_global_transform = parent_transform * place_on_parent(&collider);
             let child_aabb = collider.shape().compute_aabb(&child_global_transform);
             aabb.mins = aabb.mins.inf(&child_aabb.mins);
             aabb.maxs = aabb.maxs.sup(&child_aabb.maxs);
@@ -550,15 +556,9 @@ impl RigidBody {
     /// Calculates the local compound bounding box.
     #[bind(out_param = true)]
     pub fn get_bounding_box_local_compound(&self) -> Box3 {
-        if !self.is_parent() {
-            panic!("Only enabled for parents");
-        }
-
-        if !self.collider.is_added() {
-            panic!("Only enabled when added to the world");
-        }
-
-        let (collider_handle, world) = self.collider.added_as_ref().unwrap();
+        let Some((collider_handle, world)) = self.collider.added_as_ref() else {
+            return self.get_bounding_box_local();
+        };
         let w = world.as_ref();
 
         // Get AABB of the main collider.
@@ -567,9 +567,7 @@ impl RigidBody {
         // Incorporate the AABBs of any children.
         for child in self.children.iter() {
             let collider = unsafe { child.as_ref() }.collider.as_ref();
-            let child_aabb = collider
-                .shape()
-                .compute_aabb(collider.position_wrt_parent().unwrap());
+            let child_aabb = collider.shape().compute_aabb(&place_on_parent(&collider));
             aabb.mins = aabb.mins.inf(&child_aabb.mins);
             aabb.maxs = aabb.maxs.sup(&child_aabb.maxs);
         }
@@ -595,7 +593,7 @@ impl RigidBody {
             let collider = unsafe { child.as_ref() }.collider.as_ref();
             let child_bounding_sphere = collider
                 .shape()
-                .compute_bounding_sphere(collider.position_wrt_parent().unwrap());
+                .compute_bounding_sphere(&place_on_parent(&collider));
             max_radius = f32::max(max_radius, child_bounding_sphere.radius() as f32);
         }
         max_radius
@@ -648,6 +646,9 @@ impl RigidBody {
     /// correction after the physics step, such as softening the knock a
     /// contact gave (the game's bump handling).
     pub fn set_velocity(&mut self, velocity: &Vec3) {
+        if !usable("velocity", velocity.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().set_linvel(velocity.to_na(), true);
     }
 
@@ -662,6 +663,9 @@ impl RigidBody {
     /// shape, and very different about each axis for a long hull).
     #[bind(name = "SetVelocityA")]
     pub fn set_angular_velocity(&mut self, velocity: &Vec3) {
+        if !usable("angular velocity", velocity.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().set_angvel(velocity.to_na(), true);
     }
 
@@ -698,6 +702,9 @@ impl RigidBody {
     }
 
     pub fn set_drag(&mut self, linear: f32, angular: f32) {
+        if !usable("drag", linear.is_finite() && angular.is_finite()) {
+            return;
+        }
         let mut rb = self.rigid_body.as_mut();
         rb.set_linear_damping(linear as rp::Real);
         rb.set_angular_damping(angular as rp::Real);
@@ -734,6 +741,9 @@ impl RigidBody {
 
     /// The mass of child objects does not affect the mass or inertia of the parent
     pub fn set_mass(&mut self, mass: f32) {
+        if !usable("mass", mass.is_finite() && mass >= 0.0) {
+            return;
+        }
         self.mass = mass;
 
         // Only update the colliders mass if we're not attached to something, as
@@ -762,6 +772,9 @@ impl RigidBody {
 
     #[bind(name = "SetPos")]
     pub fn set_position(&mut self, pos: &Position) {
+        if !usable("position", pos.v.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().set_translation(pos.to_na(), true);
     }
 
@@ -769,6 +782,9 @@ impl RigidBody {
     /// given position will be multiplied by the parent's scale.
     #[bind(name = "SetPosLocal")]
     pub fn set_position_local(&mut self, pos: &Position) {
+        if !usable("local position", pos.v.is_finite()) {
+            return;
+        }
         if let Some(parent) = &mut self.parent {
             parent.offset.translation.vector = pos.to_na();
             self.collider
@@ -793,11 +809,17 @@ impl RigidBody {
 
     #[bind(name = "SetRot")]
     pub fn set_rotation(&mut self, rot: &mut Quat) {
+        if !usable("rotation", rot.0.is_finite()) {
+            return;
+        }
         self.rigid_body.as_mut().set_rotation(rot.to_na(), true);
     }
 
     #[bind(name = "SetRotLocal")]
     pub fn set_rotation_local(&mut self, rot: &Quat) {
+        if !usable("local rotation", rot.0.is_finite()) {
+            return;
+        }
         if let Some(parent) = &mut self.parent {
             parent.offset.rotation = Quat::to_na(rot);
             self.collider
@@ -888,5 +910,72 @@ impl Drop for RigidBody {
 }
 
 fn type_to_non_null<T>(reference: &mut T) -> NonNull<T> {
-    NonNull::new(reference as *mut _).unwrap()
+    NonNull::from(reference)
+}
+
+/// Where a child's collider sits on its parent (the parent's own place until
+/// it has one).
+fn place_on_parent(collider: &rp::Collider) -> rp::Isometry<rp::Real> {
+    collider
+        .position_wrt_parent()
+        .copied()
+        .unwrap_or_else(rp::Isometry::identity)
+}
+
+/// Whether a value a script gave a body can be used. One NaN or infinity in
+/// the physics world spreads to everything the body touches and then stops
+/// the simulation, so the body keeps what it had, and the log says so (the
+/// first times: a script in a loop would fill it).
+fn usable(what: &str, ok: bool) -> bool {
+    static REFUSED: AtomicU32 = AtomicU32::new(0);
+    if !ok && REFUSED.fetch_add(1, Ordering::Relaxed) < 20 {
+        warn!("RigidBody: the {what} given is not a number the physics can use: kept as it was");
+    }
+    ok
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn values_that_are_not_numbers_leave_the_body_as_it_was() {
+        let mut body = RigidBody::new_sphere();
+        body.set_position(&Position::new(1.0, 2.0, 3.0));
+        body.set_velocity(&Vec3::new(4.0, 5.0, 6.0));
+
+        body.set_position(&Position::new(f64::NAN, 0.0, 0.0));
+        body.set_velocity(&Vec3::new(0.0, f32::INFINITY, 0.0));
+        body.set_angular_velocity(&Vec3::splat(f32::NAN));
+        body.set_mass(f32::NAN);
+        body.apply_force(&Vec3::splat(f32::NAN));
+
+        assert_eq!(body.get_position().v, glam::DVec3::new(1.0, 2.0, 3.0));
+        assert_eq!(body.get_velocity(), Vec3::new(4.0, 5.0, 6.0));
+        assert_eq!(body.get_angular_velocity(), Vec3::ZERO);
+        assert_eq!(body.get_mass(), 1.0);
+    }
+
+    #[test]
+    fn an_attachment_that_cannot_be_is_refused() {
+        let (at, rot) = (Vec3::new(1.0, 0.0, 0.0), Quat::identity());
+        let mut hull = RigidBody::new_box();
+        let mut turret = RigidBody::new_box();
+        let mut other = RigidBody::new_box();
+
+        hull.detach(&mut turret); // never attached
+        hull.attach(&mut turret, &at, &rot);
+        other.attach(&mut turret, &at, &rot); // taken already
+        turret.attach(&mut other, &at, &rot); // a child has no children
+        other.detach(&mut turret); // not this one's
+        assert!(hull.is_parent() && turret.is_child());
+        assert!(!other.is_parent() && !other.is_child());
+
+        // Outside the world a compound's box is the body's own
+        let whole = hull.get_bounding_box_compound();
+        assert_eq!(whole.upper, hull.get_bounding_box().upper);
+
+        hull.detach(&mut turret);
+        assert!(!hull.is_parent() && !turret.is_child());
+    }
 }

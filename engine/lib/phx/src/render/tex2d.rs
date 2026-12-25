@@ -1,5 +1,6 @@
 use glam::IVec2;
-use image::{DynamicImage, GenericImageView, ImageBuffer, ImageReader, Rgba};
+use image::{DynamicImage, GenericImageView, ImageBuffer, ImageReader, Rgba, RgbaImage};
+use tracing::error;
 
 use super::{DataFormat, PixelFormat, TexFormat};
 use crate::render::{
@@ -100,13 +101,7 @@ impl Tex2D {
         r.update_texture(this.handle.id(), TexRegion::level(&this.desc, 0), bytes);
     }
     fn load_with_srgb(r: &mut Renderer, name: &str, srgb: bool) -> Tex2D {
-        let path = Resource::get_path(ResourceType::Tex2D, name);
-
-        let reader = ImageReader::open(&path)
-            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', unable to open file"));
-        let img = reader
-            .decode()
-            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', decode failed"));
+        let img = load_image(name);
         let (width, height) = img.dimensions();
 
         let color_format = if srgb {
@@ -128,11 +123,30 @@ impl Tex2D {
                 color_format,
                 DynamicImage::ImageRgb8(buf).into_rgba8().into_raw(),
             ),
-            _ => panic!("Failed to load image from '{path}', unsupported image format"),
+            other => (color_format, other.into_rgba8().into_raw()),
         };
 
         Self::create(r, TexDesc::d2(width, height, format), Some(buffer))
     }
+}
+
+/// The image called `name`, or, where it is missing or cannot be read, magenta
+/// squares: a picture gone from an install should show, not end the game.
+pub(crate) fn load_image(name: &str) -> DynamicImage {
+    let img = Resource::find(ResourceType::Tex2D, name)
+        .ok_or_else(|| "there is no such file".to_string())
+        .and_then(|path| ImageReader::open(path).map_err(|e| e.to_string()))
+        .and_then(|reader| reader.decode().map_err(|e| e.to_string()));
+    img.unwrap_or_else(|e| {
+        error!("Cannot load the image '{name}': {e}");
+        DynamicImage::ImageRgba8(RgbaImage::from_fn(8, 8, |x, y| {
+            if (x / 4 + y / 4) % 2 == 0 {
+                Rgba([255, 0, 255, 255])
+            } else {
+                Rgba([32, 0, 32, 255])
+            }
+        }))
+    })
 }
 
 #[luajit_ffi_gen::luajit_ffi]
@@ -175,13 +189,7 @@ impl Tex2D {
     /// Z component is reconstructed in the shader).
     #[bind(meta = false)]
     pub fn load_rg8(r: &mut Renderer, name: &str) -> Tex2D {
-        let path = Resource::get_path(ResourceType::Tex2D, name);
-
-        let reader = ImageReader::open(&path)
-            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', unable to open file"));
-        let img = reader
-            .decode()
-            .unwrap_or_else(|_| panic!("Failed to load image from '{path}', decode failed"));
+        let img = load_image(name);
         let (width, height) = img.dimensions();
         let texel_count = (width as usize) * (height as usize);
 
@@ -211,7 +219,14 @@ impl Tex2D {
                 }
                 rg
             }
-            _ => panic!("Failed to load image from '{path}', unsupported image format"),
+            other => {
+                let mut rg = Vec::with_capacity(texel_count * 2);
+                for px in other.into_rgba8().as_raw().as_chunks::<4>().0 {
+                    rg.push(px[0]);
+                    rg.push(px[1]);
+                }
+                rg
+            }
         };
 
         Self::create(r, TexDesc::d2(width, height, TexFormat::RG8), Some(buffer))
@@ -375,6 +390,19 @@ impl Tex2D {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_or_broken_image_is_a_placeholder() {
+        let mut r = Renderer::without_gpu();
+        let missing = Tex2D::load(&mut r, "no/such/picture");
+        assert_eq!(missing.get_size(), IVec2::new(8, 8));
+
+        let path = std::env::temp_dir().join(format!("phx_broken_{}.png", std::process::id()));
+        std::fs::write(&path, b"not a picture").unwrap();
+        let broken = Tex2D::load_rg8(&mut r, path.to_str().unwrap());
+        assert_eq!(broken.get_size(), IVec2::new(8, 8));
+        std::fs::remove_file(&path).unwrap();
+    }
 
     #[test]
     fn load_decodes_grayscale_as_r8_and_load_srgb_uses_rgba8_srgb() {

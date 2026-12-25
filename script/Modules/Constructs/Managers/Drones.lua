@@ -38,6 +38,10 @@ local NpcSystem = require("Modules.NPC.Systems.NpcSystem")
 ---@field update fun(game: Meridian, dt: number)
 ---@field reset fun()
 ---@field roams fun(drone: Drone): boolean whether it goes far from the ship
+---@field strays fun(here: Position, reach: number): Drone[]
+---@field leave fun(game: Meridian, drone: Drone)
+---@field returned fun(kind: DroneKind)
+---@field buildOf fun(kind: DroneKind): NpcRoleStats
 local Drones = { out = {}, readyAt = {} }
 
 ---@type table<DroneKind, DroneSpec>
@@ -269,6 +273,40 @@ function Drones.update(game, dt)
         if spec.stop and flying(kind) == 0 then spec.stop() end
     end
 end
+
+--- The ones out further than `reach` from the ship.
+---@param here Position
+---@param reach number
+---@return Drone[]
+function Drones.strays(here, reach)
+    ---@type Drone[]
+    local far = {}
+    for _, drone in ipairs(Drones.out) do
+        if NpcSystem:isAlive(drone.record) and Common.apart(drone.record.body:getPos(), here) > reach then far[#far + 1] = drone end
+    end
+    return far
+end
+
+--- The ship jumps without one (LostDrones): another is built aboard.
+---@param game Meridian
+---@param drone Drone
+function Drones.leave(game, drone)
+    for i, other in ipairs(Drones.out) do
+        if other == drone then
+            drop(i)
+            table.insert(lostOf(drone.kind), Common.now(game) + Config.game.drones.rebuild)
+            return
+        end
+    end
+end
+
+--- One left behind is aboard again: there is no need to build another.
+---@param kind DroneKind
+function Drones.returned(kind) table.remove(lostOf(kind)) end
+
+---@param kind DroneKind
+---@return NpcRoleStats
+function Drones.buildOf(kind) return KINDS[kind].build end
 
 --- Another system, or another game: any that were out are aboard.
 function Drones.reset()

@@ -54,6 +54,11 @@ impl Resource {
 }
 
 impl Resource {
+    /// Where a resource's file is, if there is one.
+    pub fn find(ty: ResourceType, name: &str) -> Option<String> {
+        resolve_opt(ty, name)
+    }
+
     pub fn get_folders(ty: ResourceType) -> Vec<PathBuf> {
         let (ext_folder, _) = &RESOURCE_EXTENSION_INFO[ty.value() as usize];
 

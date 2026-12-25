@@ -4500,4 +4500,34 @@ outputs = [
     { item = "Industrial Waste", count = 50 },
 ]
 
-# The next free recipe id: 291
+[[recipe]]
+id = 291
+name = "Thorn Rocket"
+class = "Factory"
+duration = 240
+inputs = [
+    { item = "Steel", count = 3 },
+    { item = "Cipher Board", count = 1 },
+    { item = "Energy Cell", count = 10 },
+]
+outputs = [
+    { item = "Thorn Rocket", count = 100 },
+    { item = "Industrial Waste", count = 4 },
+]
+
+[[recipe]]
+id = 292
+name = "Knell Torpedo"
+class = "Factory"
+duration = 420
+inputs = [
+    { item = "Steel", count = 4 },
+    { item = "Guidance Chip", count = 1 },
+    { item = "Energy Cell", count = 15 },
+]
+outputs = [
+    { item = "Knell Torpedo", count = 40 },
+    { item = "Industrial Waste", count = 6 },
+]
+
+# The next free recipe id: 293

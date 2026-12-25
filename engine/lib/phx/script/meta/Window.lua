@@ -167,7 +167,8 @@ function Window:setPhysicalCursorPosition(position) end
 -- Load custom cursor images from a texture: a strip of `frames` frames
 -- side by side, each as tall as the image, with the click point at
 -- `hot_x`, `hot_y` pixels in each frame. Returns the first frame's id
--- (the others follow it) for `Cursor:setImage`.
+-- (the others follow it) for `Cursor:setImage`, or -1 (the system's own
+-- cursor) where the image is not such a strip.
 ---@param name string
 ---@param frames integer
 ---@param hotX integer

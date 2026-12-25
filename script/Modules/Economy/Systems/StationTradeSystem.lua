@@ -101,6 +101,8 @@ local function tradedItems(station)
             if def then traded[def.id] = true end
         end
     end
+    -- (every station sells what launchers fire)
+    local ammo = require("Shared.Data.WeaponClassData").ammo()
     for _, def in pairs(Items.byName) do
         local price = def.startEquilibriumPrice
         -- Prizes and faction gear are won or awarded, not traded
@@ -108,7 +110,8 @@ local function tradedItems(station)
             local g = def.group
             local name = def.displayName or ""
             local isAnointed = name:find(", Anointed", 1, true) ~= nil
-            if g == "Refined Materials" or g == "Gases" or g == "Raw Materials" or g == "Components" or def.id == 50 then
+            if g == "Refined Materials" or g == "Gases" or g == "Raw Materials" or g == "Components" or def.id == 50
+                or ammo[def.name] then
                 traded[def.id] = true
             elseif isHub then
                 if g == "Consumable" or g == "Data" then

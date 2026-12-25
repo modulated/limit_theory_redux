@@ -196,6 +196,28 @@ local function drawTab(station, W, H)
     end
 end
 
+--- The button that fills the launchers' ammunition up (none fitted: none).
+---@param station Entity|nil
+---@param dock StationDock|nil
+---@return UIStationTabAction|nil
+local function ammoAction(station, dock)
+    local game, Magazine = Meridian, require("Modules.Constructs.Systems.Magazine")
+    local ship = game.playerShip
+    if not station or not dock or not ship then return nil end
+    local needs = Magazine:needs(ship)
+    if #needs == 0 then return nil end
+    return {
+        label = "Load ammo  " .. PlayerWallet.format(Magazine:quote(station, dock.key, needs)),
+        enabled = true,
+        callback = function()
+            local loaded, spent, problem = Magazine:load(station, dock.key, ship, game.simTime or 0)
+            game:notify(string.format("%s for %s.%s", loaded > 0 and string.format("Loaded %d", loaded) or "Nothing loaded",
+                PlayerWallet.format(spent), problem and " Stopped short: " .. problem .. "." or ""),
+                problem and { 1.0, 0.7, 0.3 } or { 0.6, 0.9, 1.0 })
+        end,
+    }
+end
+
 local function screen()
     local game = Meridian
     local station = dockedStation()
@@ -242,6 +264,7 @@ local function screen()
                 enabled = missing > 0,
                 callback = function() game:repairHull() end,
             },
+            ammoAction(station, dock),
         },
         isHome = game.homeStation ~= nil and dock ~= nil and game.homeStation.key == dock.key,
         onSetHome = dock and function() game:setHomeStation(dock) end or nil,

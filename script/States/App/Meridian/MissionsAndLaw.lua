@@ -32,6 +32,7 @@ return function(MeridianClass, D)
     local Comms = D.Comms
     local CommsData = require("Shared.Data.CommsData")
     local Units = require("Shared.Units")
+    local Hunts = require("Modules.NPC.Hunts")
     local SensorText = require("Modules.Sensors.SensorText")
 
 function Meridian:traceNpcLoss()
@@ -411,8 +412,9 @@ end
 --- The pirates come for a renowned hunter (Config.game.bounties.revenge,
 --- from renown rank Config.game.fame.huntedFrom):
 --- every few minutes in a dangerous enough system, a hunter -- a nemesis
---- if there is one -- and its escorts arrive close by and attack. Its kill
---- earns a voucher like a contract's.
+--- if there is one -- and its escorts look for them (Hunts), and once they
+--- have a fix arrive close by and attack. Its kill earns a voucher like a
+--- contract's.
 ---@param dt number
 function Meridian:updateRevenge(dt)
     ---@type { distance: number, minHostility: number, interval: { min: number, max: number } }|nil
@@ -434,16 +436,23 @@ function Meridian:updateRevenge(dt)
     for _, c in ipairs(BountyBoard.contracts) do
         if c.revenge and NpcSystem:isAlive(c.record) then return end
     end
+    Hunts.start(self, "revenge", "Pirate bounty hunters", self.bountyRng,
+        function(way) self:revengeFound(way) end)
+end
+
+--- The pirates' hunter has found the player: it and its escorts come in.
+---@param from NpcPoint the way they come from
+function Meridian:revengeFound(from)
     local here = self:shipPosition()
     if not here then return end
+    local level = require("Modules.NPC.Renown"):level()
     local nemesis = BountyBoard:topNemesis()
     local tierCount = #Config.game.bounties.tiers
     local tier = nemesis and nemesis.tier
-        or math.min(tierCount, 2 + level - from)
+        or math.max(1, math.min(tierCount, 2 + level - Config.game.fame.huntedFrom))
     local callsign = nemesis and nemesis.callsign or BountyBoard:newCallsign()
-    local dir = self.bountyRng:getDir3()
-    local spot = { x = here.x + dir.x * cfg.distance, y = here.y + dir.y * cfg.distance * 0.3,
-                   z = here.z + dir.z * cfg.distance }
+    local away = Config.game.bounties.revenge.distance
+    local spot = { x = here.x + from.x * away, y = here.y + from.y * away, z = here.z + from.z * away }
     local record = self:spawnBountyTarget({ tier = tier, callsign = callsign, spot = spot })
     if not record then return end
     local tracked = BountyBoard:track(record, tier, callsign, nemesis)
@@ -465,7 +474,7 @@ function Meridian:updateRevenge(dt)
 end
 
 --- Each step: the law. Heat cools; with enough stars here, security
---- hunters come for the player every few minutes (Config.game.wanted).
+--- hunters look for the player every few minutes (Config.game.wanted; Hunts).
 ---@param dt number
 function Meridian:updateWanted(dt)
     Wanted.systemId = self.currentSystemId
@@ -480,12 +489,22 @@ function Meridian:updateWanted(dt)
     -- The first wave soon after the stars are earned, the next ones later
     self.hunterTimer = (self.hunterTimer or cfg.hunterInterval[1] * 0.25) - dt
     -- (under a false name they don't find anyone to hunt)
-    if self.hunterTimer > 0 or require("Modules.Constructs.Systems.Deception").masked(self) then return end
+    if self.hunterTimer > 0 or Hunts.running("law") or require("Modules.Constructs.Systems.Deception").masked(self) then return end
     self.hunterTimer = self.lawRng:getUniformRange(cfg.hunterInterval[1], cfg.hunterInterval[2])
+    Hunts.start(self, "law", "Security hunters", self.lawRng, function(way) self:lawFound(way) end)
+end
+
+--- The security hunters have found the player: they come in, more of them
+--- the more stars.
+---@param from NpcPoint the way they come from
+function Meridian:lawFound(from)
+    local cfg = Config.game.wanted
+    local stars = Wanted:stars()
     local here = self:shipPosition()
-    if not here then return end
-    local dir = self.lawRng:getDir3()
-    local spot = { x = here.x + dir.x * 4.5, y = here.y + dir.y * 1.2, z = here.z + dir.z * 4.5 }
+    if not here or stars < cfg.huntersAt then return end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local away = Config.game.hunts.arrive
+    local spot = { x = here.x + from.x * away, y = here.y + from.y * away, z = here.z + from.z * away }
     local count = stars - cfg.huntersAt + 2
     local base = Config.game.npc.roles.security
     for _ = 1, count do
@@ -522,7 +541,10 @@ function Meridian:updateScans(dt)
     local playerCooldown = cfg.playerCooldown / cadenceMult
     local scanCooldown = cfg.scanCooldown / cadenceMult
     local scanRange = cfg.scanRange * rangeMult
-    local scanTime = cfg.scanTime / cadenceMult
+    -- A loud ship is read sooner, and from further off, than a quiet one
+    local loud = math.max(0.6, math.min(1.6, Hunts.loudness(self)))
+    scanRange = scanRange * math.sqrt(loud)
+    local scanTime = cfg.scanTime / cadenceMult / loud
     -- Scanned lately (by any ship): not again for a while
     if self.lastScanAt and now - self.lastScanAt < playerCooldown then
         self.scan = nil

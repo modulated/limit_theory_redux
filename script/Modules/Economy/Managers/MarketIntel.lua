@@ -60,6 +60,7 @@ local Items = require("Shared.Registries.Items")
 ---@field range integer|nil
 ---@field version integer
 ---@field describeAge fun(seconds: number): string
+---@field bestBuyer fun(rows: MarketIntelNearbyRow[], goods: { item: ItemDefinition, count: number }[], exceptKey: string|nil): MarketIntelNearbyRow|nil, number
 local MarketIntel = {
     ---@type table<string, MarketIntelStation> station key -> { systemId, label, at, quotes }
     stations = {},
@@ -277,6 +278,32 @@ function MarketIntel:forItem(galaxy, fromId, itemId, now)
     end
     table.sort(rows, function(a, b) return (a.bid or 0) > (b.bid or 0) end)
     return rows
+end
+
+--- Which of some markets would pay the most for a set of goods, all sold
+--- there: where to take what a craft makes.
+---@param rows MarketIntelNearbyRow[]
+---@param goods { item: ItemDefinition, count: number }[]
+---@param exceptKey string|nil the station to leave out: the one the player is at
+---@return MarketIntelNearbyRow|nil best
+---@return number worth what it bids for them, before tax
+function MarketIntel.bestBuyer(rows, goods, exceptKey)
+    ---@type MarketIntelNearbyRow|nil
+    local best
+    ---@type number
+    local worth = 0
+    for _, row in ipairs(rows) do
+        if row.key ~= exceptKey then
+            ---@type number
+            local sum = 0
+            for _, good in ipairs(goods) do
+                local quote = row.quotes[good.item.id]
+                sum = sum + (quote and quote.bid or 0) * good.count
+            end
+            if sum > worth then best, worth = row, sum end
+        end
+    end
+    return best, worth
 end
 
 --- The best spread known within reach: buy here, sell there. What a trader

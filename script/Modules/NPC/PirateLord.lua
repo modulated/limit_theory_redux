@@ -511,12 +511,23 @@ function PirateLord:updateHunters(game, dt)
     self.hunterTimer = (self.hunterTimer or interval * 0.5) - dt
     if self.hunterTimer > 0 then return end
     self.hunterTimer = interval
+    local realm = Polities:present(Factions.Security, game.currentSystemId)
+    if not realm then return end
+    local rng = RNG.Create((game.seed or 1) + math.floor((game.simTime or 0) * 3))
+    require("Modules.NPC.Hunts").start(game, "bounty", realm.short .. " bounty hunters", rng, function(from) self:huntersFound(game, from) end)
+end
+
+--- The realm's bounty hunters have found the player: they come in.
+---@param game Meridian
+---@param from NpcPoint the way they come from
+function PirateLord:huntersFound(game, from)
+    local h = cfg().hunters
+    local past = math.max(0, require("Modules.NPC.Infamy"):level() - Config.game.fame.huntedFrom)
     local here = game:shipPosition()
     local realm = Polities:present(Factions.Security, game.currentSystemId)
-    if not here or not realm then return end
+    if not here or not realm or not game.npcs then return end
     local rng = RNG.Create((game.seed or 1) + math.floor((game.simTime or 0) * 3))
-    local angle = rng:getUniform() * math.pi * 2
-    local spot = { x = here.x + math.cos(angle) * h.distance, y = here.y, z = here.z + math.sin(angle) * h.distance }
+    local spot = { x = here.x + from.x * h.distance, y = here.y + from.y * h.distance, z = here.z + from.z * h.distance }
     local base = Config.game.npc.roles.security
     local n = self:squadSize()
     ---@type NpcRecord|nil

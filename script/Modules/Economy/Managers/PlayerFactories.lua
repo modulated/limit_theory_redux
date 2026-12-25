@@ -83,11 +83,14 @@ local Copy = require("Shared.Copy")
 
 ---@class (exact) PlayerFactories
 ---@field stations table<string, PlayerFactoryStation>
+---@field floors table<string, Entity>
 ---@field pool StockComponent|nil
 ---@field isRentable fun(recipe: ProductionDefinition|nil): boolean
 local PlayerFactories = {
     ---@type table<string, PlayerFactoryStation>
     stations = {},
+    ---@type table<string, Entity> the generated stations in the scene, for how busy they are
+    floors = {},
     --- Pooled Storage (SovereignResearch): the one store every station of
     --- the player's own shares, once researched
     ---@type StockComponent|nil
@@ -139,6 +142,7 @@ local reprocessCountCache = {
 --- A new game: no hangars, no leases, starter blueprints only.
 function PlayerFactories:reset()
     self.stations = {}
+    self.floors = {}
     self.pool = nil
     offeredCache = nil
     reprocessOresCache.valid = false
@@ -450,8 +454,35 @@ local function outputValue(recipe)
     return value
 end
 
---- The station's cut of one run (reduced by Mastery; none at the player's own
---- outpost; an Overclocked BPC's by Config.game.progression.copies.fee).
+--- How a station's cut stands against the ordinary one: less where its own
+--- lines are idle, more where they are all busy, and less the better its
+--- owner thinks of the player. None at a station of the player's own (an
+--- outpost, or the majority stake while its owner is no enemy).
+---@param key string|nil
+---@return number
+function PlayerFactories:rentScale(key)
+    if not key then return 1 end
+    local MarketSystem = require("Modules.Economy.Systems.MarketSystem")
+    local rates = MarketSystem.playerRates(key)
+    if rates.tax == 0 and rates.fee == 0 then return 0 end
+    local cfg = Config.game.factory
+    local scale = 1
+    local floor = self.floors[key]
+    local production = floor and floor:isValid() and floor:get(Economy.Production) or nil
+    if production and #production.lines > 0 then
+        local running = 0
+        for _, line in ipairs(production.lines) do
+            if line.running then running = running + 1 end
+        end
+        scale = cfg.rentQuiet + (cfg.rentBusy - cfg.rentQuiet) * running / #production.lines
+    end
+    local standing = rates.faction and require("Modules.NPC.Reputation"):get(rates.faction) or 0
+    return scale * (1 - cfg.rentStandingCut * math.max(0, math.min(1, standing / Config.game.dispoMax)))
+end
+
+--- The station's cut of one run (`rentScale`; reduced by Mastery; none at the
+--- player's own station; an Overclocked BPC's by
+--- Config.game.progression.copies.fee).
 ---@param recipe ProductionDefinition
 ---@param key string|nil
 ---@param isCopy boolean|nil
@@ -461,6 +492,7 @@ function PlayerFactories:feeFor(recipe, key, isCopy)
     local cfg = Config.game.factory
     local feeMult = isCopy and PlayerBlueprints.copyBonus().feeMult
         or (PlayerBlueprints:mastery(recipe.id).feeMult or 1.0)
+    feeMult = feeMult * self:rentScale(key)
     if feeMult <= 0 then return 0 end
     local raw = outputValue(recipe) * cfg.rentShare * feeMult * ProfessionTracks:discountMultiplier("industrialist")
     return math.max(cfg.rentMinFee, math.ceil(raw))
@@ -780,6 +812,7 @@ end
 function PlayerFactories:update(station, key, dt)
     ---@type PlayerFactoryEvent[]
     local events = {}
+    self.floors[key] = station
     local record = self.stations[key]
     if not record or #record.leases == 0 then return events end
     local cfg = Config.game.production
@@ -926,8 +959,11 @@ function PlayerFactories:runOutposts(dt)
     local events = {}
     for _, outpost in ipairs(PlayerStations:all()) do
         local key = PlayerStations.keyOf(outpost.id)
-        logistics():tick(key, dt, events)
-        for _, event in ipairs(self:update(nil, key, dt)) do events[#events + 1] = event end
+        -- (one whose upkeep is unpaid waits)
+        if not outpost.unpaid then
+            logistics():tick(key, dt, events)
+            for _, event in ipairs(self:update(nil, key, dt)) do events[#events + 1] = event end
+        end
     end
     return events
 end

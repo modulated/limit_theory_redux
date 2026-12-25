@@ -882,6 +882,9 @@ local function holdings(game)
     for _, o in ipairs(outposts) do
         row(o.name, PlayerWallet.format((o.income and o.income.taxes or 0) + (o.income and o.income.sales or 0)),
             INNER, E.font(13), C.text, E.mono(12), C.sub)
+        row(o.unpaid and "Stopped: upkeep unpaid" or "Upkeep",
+            PlayerWallet.format(PlayerStations.upkeepFor(o.kind)) .. " an hour",
+            INNER, E.font(12), o.unpaid and C.hostile or C.dim, E.mono(12), o.unpaid and C.hostile or C.dim)
     end
 
     E.hairline(INNER)

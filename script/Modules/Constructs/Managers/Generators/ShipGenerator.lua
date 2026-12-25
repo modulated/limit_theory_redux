@@ -197,7 +197,7 @@ end
 ---@return RigidBody
 local function shipBody(mesh, config)
     if config.deferShape then return RigidBody.CreateConvexDecompositionDeferred(mesh) end
-    return RigidBody.CreateConvexDecompositionFromMesh(mesh)
+    return require("Modules.Physics.BuildShapes").body(mesh)
 end
 
 ---@param entity Entity

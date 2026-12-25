@@ -108,6 +108,12 @@ impl ShapeCache {
             vertices.len(),
             indices.len()
         );
+        Self::convex_hull_or_ball(vertices)
+    }
+
+    /// The convex hull of the points, or a ball round them where they have
+    /// none (all in a line or a plane, or one of them not a number).
+    fn convex_hull_or_ball(vertices: &[rp::Point<rp::Real>]) -> rp::SharedShape {
         let hull = crate::engine::catch_panic_quietly(|| rp::SharedShape::convex_hull(vertices));
         if let Ok(Some(shape)) = hull {
             return shape;
@@ -115,9 +121,10 @@ impl ShapeCache {
         let radius = vertices
             .iter()
             .map(|p| p.coords.norm())
+            .filter(|r| r.is_finite())
             .fold(0.0 as rp::Real, rp::Real::max)
             .max(1e-3);
-        tracing::warn!("Convex hull failed too: using a ball of radius {radius}");
+        tracing::warn!("Convex hull failed: using a ball of radius {radius}");
         rp::SharedShape::ball(radius)
     }
 
@@ -134,8 +141,7 @@ impl ShapeCache {
         let shape = match kind {
             MeshShapeKind::ConvexHull => {
                 let converted_vertices = Self::convert_vertices(1.0, vertices);
-                rp::SharedShape::convex_hull(&converted_vertices)
-                    .expect("Convex hull computation failed")
+                Self::convex_hull_or_ball(&converted_vertices)
             }
             MeshShapeKind::ConvexDecomposition => {
                 // Being worked out on the pool already: wait for it rather than work it out twice.
@@ -168,9 +174,9 @@ impl ShapeCache {
         scale: f32,
     ) -> rp::SharedShape {
         match kind {
-            MeshShapeKind::ConvexHull => {
-                Self::scaled(unscaled, scale).expect("Failed to scale convex hull")
-            }
+            MeshShapeKind::ConvexHull => Self::scaled(unscaled, scale).unwrap_or_else(|| {
+                Self::convex_hull_or_ball(&Self::convert_vertices(scale, vertices))
+            }),
             MeshShapeKind::ConvexDecomposition => {
                 Self::scaled(unscaled, scale).unwrap_or_else(|| {
                     let converted_vertices = Self::convert_vertices(scale, vertices);
@@ -178,9 +184,12 @@ impl ShapeCache {
                     Self::convex_decomposition_or_fallback(&converted_vertices, &converted_indices)
                 })
             }
-            MeshShapeKind::Trimesh => {
-                Self::scaled(unscaled, scale).expect("Failed to scale trimesh")
-            }
+            MeshShapeKind::Trimesh => Self::scaled(unscaled, scale).unwrap_or_else(|| {
+                rp::SharedShape::trimesh(
+                    Self::convert_vertices(scale, vertices),
+                    Self::convert_indices(indices),
+                )
+            }),
         }
     }
 
@@ -311,6 +320,15 @@ mod tests {
     use super::*;
     use crate::physics::RigidBody;
     use crate::render::Mesh;
+
+    #[test]
+    fn points_without_a_hull_get_a_ball() {
+        let line: Vec<_> = (0..4).map(|i| rp::Point::new(i as f64, 0.0, 0.0)).collect();
+        let shape = ShapeCache::convex_hull_or_ball(&line);
+        assert!(shape.as_ball().is_some_and(|ball| ball.radius == 3.0));
+        let none = ShapeCache::convex_hull_or_ball(&[rp::Point::new(f64::NAN, 0.0, 0.0)]);
+        assert!(none.as_ball().is_some_and(|ball| ball.radius.is_finite()));
+    }
 
     fn unit_cube_mesh() -> Mesh {
         let mut mesh = Mesh::new();

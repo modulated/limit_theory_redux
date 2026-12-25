@@ -1,4 +1,5 @@
 use glam::IVec2;
+use tracing::warn;
 
 use crate::render::Renderer;
 
@@ -119,6 +120,10 @@ pub struct ClipManager {
     transforms_count: usize,
     rects: [ClipRect; MAX_STACK_DEPTH],
     rects_count: usize,
+    /// Pushes past the end of each stack, dropped: as many pops to ignore,
+    /// so the ones below still come off in order.
+    rects_dropped: usize,
+    transforms_dropped: usize,
 }
 
 impl ClipManager {
@@ -139,6 +144,8 @@ impl ClipManager {
                 enabled: false,
             }; MAX_STACK_DEPTH],
             rects_count: 0,
+            rects_dropped: 0,
+            transforms_dropped: 0,
         }
     }
 
@@ -195,7 +202,9 @@ impl ClipManager {
         sy: f32,
     ) -> ScissorUpdate {
         if self.rects_count >= MAX_STACK_DEPTH {
-            panic!("ClipRect.Push: Maximum stack depth {MAX_STACK_DEPTH} exceeded");
+            warn!("ClipRect.Push: more than {MAX_STACK_DEPTH} deep: ignored");
+            self.rects_dropped += 1;
+            return self.activate(vp_size);
         }
 
         let rect = &mut self.rects[self.rects_count];
@@ -211,7 +220,9 @@ impl ClipManager {
 
     fn push_transform_intern(&mut self, tx: f32, ty: f32, sx: f32, sy: f32) {
         if self.transforms_count >= MAX_STACK_DEPTH {
-            panic!("ClipRect.PushTransform: Maximum stack depth {MAX_STACK_DEPTH} exceeded");
+            warn!("ClipRect.PushTransform: more than {MAX_STACK_DEPTH} deep: ignored");
+            self.transforms_dropped += 1;
+            return;
         }
 
         let transform = &mut self.transforms[self.transforms_count];
@@ -253,7 +264,9 @@ impl ClipManager {
 
     fn push_disabled(&mut self, vp_size: IVec2) -> Option<ScissorUpdate> {
         if self.rects_count >= MAX_STACK_DEPTH {
-            panic!("ClipRect_PushDisabled: Maximum stack depth exceeded");
+            warn!("ClipRect.PushDisabled: more than {MAX_STACK_DEPTH} deep: ignored");
+            self.rects_dropped += 1;
+            return None;
         }
 
         let rect = &mut self.rects[self.rects_count];
@@ -277,8 +290,13 @@ impl ClipManager {
     }
 
     fn pop(&mut self, vp_size: IVec2) -> Option<ScissorUpdate> {
+        if self.rects_dropped > 0 {
+            self.rects_dropped -= 1;
+            return None;
+        }
         if self.rects_count == 0 {
-            panic!("ClipRect_Pop: Attempting to pop an empty stack");
+            warn!("ClipRect.Pop: nothing was pushed");
+            return Some(ScissorUpdate::Disable);
         }
         self.rects_count -= 1;
 
@@ -290,8 +308,13 @@ impl ClipManager {
     }
 
     fn pop_transform(&mut self, vp_size: IVec2) -> Option<ScissorUpdate> {
+        if self.transforms_dropped > 0 {
+            self.transforms_dropped -= 1;
+            return None;
+        }
         if self.transforms_count == 0 {
-            panic!("ClipRect_PopTransform: Attempting to pop an empty stack");
+            warn!("ClipRect.PopTransform: nothing was pushed");
+            return None;
         }
         self.transforms_count -= 1;
 
@@ -307,7 +330,9 @@ impl Default for ClipManager {
 
 #[cfg(test)]
 mod tests {
-    use super::ScissorUpdate;
+    use glam::IVec2;
+
+    use super::{ClipManager, MAX_STACK_DEPTH, ScissorUpdate};
 
     fn set(x: i32, y: i32, width: i32, height: i32) -> ScissorUpdate {
         ScissorUpdate::Set {
@@ -316,6 +341,27 @@ mod tests {
             width,
             height,
         }
+    }
+
+    #[test]
+    fn too_many_pushes_come_off_in_order_and_an_empty_stack_stays_empty() {
+        let vp = IVec2::new(100, 100);
+        let mut clips = ClipManager::new();
+        clips.push(vp, 1.0, 1.0, 10.0, 10.0);
+        let bottom = clips.desired(vp);
+        for _ in 0..MAX_STACK_DEPTH + 5 {
+            clips.push(vp, 5.0, 5.0, 2.0, 2.0);
+            clips.push_transform(vp, 0.0, 0.0, 1.0, 1.0);
+        }
+        for _ in 0..MAX_STACK_DEPTH + 5 {
+            clips.pop(vp);
+            clips.pop_transform(vp);
+        }
+        assert_eq!(clips.desired(vp), bottom);
+        clips.pop(vp);
+        clips.pop(vp);
+        clips.pop_transform(vp);
+        assert_eq!(clips.desired(vp), ScissorUpdate::Disable);
     }
 
     #[test]

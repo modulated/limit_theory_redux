@@ -4,9 +4,10 @@ local Economy = require("Modules.Economy.Components")
 local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
 local StationTradeSystem = require("Modules.Economy.Systems.StationTradeSystem")
 local PlayerStations = require("Modules.Economy.Managers.PlayerStations")
+local MarketEvents = require("Modules.Economy.Managers.MarketEvents")
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local Influence = require("Modules.NPC.Influence")
 local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
-local Loaded = require("Shared.Helpers.Loaded")
 
 --- The market: every station has an order book, and what a thing is worth
 --- there is what someone will pay for it.
@@ -39,6 +40,7 @@ local Loaded = require("Shared.Helpers.Loaded")
 ---@field escrowHolds fun(order: MarketOrder): boolean, string|nil
 ---@field transition fun(order: MarketOrder, to: string): boolean
 ---@field factionOf fun(key: string): string|nil
+---@field bidValue fun(station: Entity, itemId: integer, held: number|nil): number
 ---@field playerRates fun(key: string): { tax: number, fee: number, tariff: number, embargo: boolean, faction: string|nil, doctrineTariff: number|nil, warSurcharge: number|nil }
 ---@field parked table<string, MarketOrder[]>
 ---@field offscreenTrade table<string, { ore: number, visits: number }>
@@ -294,8 +296,7 @@ function MarketSystem.playerRates(key)
             elseif Polities.recentCapture and Polities:recentCapture(systemId) then
                 warSurcharge = 0.12
             end
-            local MarketEvents = Loaded.get("Modules.Economy.Managers.MarketEvents")
-            if MarketEvents and MarketEvents.affecting then
+            do
                 local now = MarketEvents.now or 0
                 for _, e in ipairs(MarketEvents:affecting(systemId, nil)) do
                     if (e.kind == "war_raid" or e.kind == "war_capture" or e.kind == "raids")
@@ -325,6 +326,33 @@ end
 ------------------------------------------------------------------------------
 -- Settlement
 ------------------------------------------------------------------------------
+
+--- The system the live markets are in, and its clock (MarketTides).
+---@return integer|nil systemId
+---@return number now
+local function here()
+    return MarketEvents.liveSystem, MarketEvents.now or 0
+end
+
+--- The player sold a station goods: it and the others here bid less for a while.
+---@param station Entity
+---@param itemId integer
+---@param units integer
+local function playerSold(station, itemId, units)
+    local systemId, now = here()
+    MarketTides:sale(systemId, itemId, units, StationTradeSystem:targetStock(station, itemId), now)
+end
+
+--- What a station bids for an item before its margin, holding `held`: what it
+--- reckons it is worth, less for what the player has been selling here.
+---@param station Entity
+---@param itemId integer
+---@param held number|nil
+---@return number
+function MarketSystem.bidValue(station, itemId, held)
+    local systemId, now = here()
+    return StationTradeSystem:basePrice(station, itemId, held) * MarketTides:bidFactor(systemId, itemId, now)
+end
 
 --- Hand `units` of an item to the buyer and the credits to the seller, for
 --- one fill at `price`. Returns what the player paid or was paid, after tax.
@@ -378,6 +406,7 @@ local function settle(station, key, buy, sell, units, price)
     -- The buyer takes them (NPC buyers take goods into their own hold, nothing to do here)
     if buy.owner == "station" then
         if stock then stock:add(buy.itemId, units) end
+        if sell.owner == "player" and not owned then playerSold(station, buy.itemId, units) end
         StationTradeSystem:invalidate(station)
     elseif buy.owner ~= "npc" then
         if owned then PlayerStations:recordIncome(key, "purchases", gross) end
@@ -635,7 +664,7 @@ function MarketSystem:sellAtMarket(station, key, itemId, units)
     local def = Items:getDefinition(itemId)
     local isTradedCommodity = StationTradeSystem:trades(station, itemId)
         and (not def or def.group ~= "Waste")
-    local liveBase = StationTradeSystem:basePrice(station, itemId)
+    local liveBase = MarketSystem.bidValue(station, itemId)
     local scrapFloor = math.max(1, math.floor(liveBase * cfg.scrapFactor))
     if cfg.scrapMaxPrice and cfg.scrapMaxPrice < scrapFloor then
         scrapFloor = cfg.scrapMaxPrice
@@ -684,6 +713,7 @@ function MarketSystem:sellAtMarket(station, key, itemId, units)
         return result
     end
     StationTradeSystem:deliver(station, itemId, taken)
+    playerSold(station, itemId, taken)
     local gross = price * taken
     local tax = math.floor(gross * MarketSystem.playerRates(key).tax)
     PlayerWallet:add(gross - tax, "Sold as scrap")
@@ -777,6 +807,7 @@ end
 ---@param units integer
 ---@return integer sold
 function MarketSystem:npcSell(station, key, itemId, units)
+    if PlayerStations:isStopped(key) then return 0 end
     local result = self:submit(station, key, "sell", itemId, units, self:minerFloor(itemId), "npc", false)
     return result.filled or 0
 end
@@ -833,7 +864,8 @@ end
 ---@return integer bought
 ---@return integer spent
 function MarketSystem:npcBuyItem(station, key, itemId, units, maxPrice)
-    if not (station and station:isValid() and key and units > 0 and maxPrice > 0) then
+    if not (station and station:isValid() and key and units > 0 and maxPrice > 0)
+        or PlayerStations:isStopped(key) then
         return 0, 0
     end
     local result = self:submit(station, key, "buy", itemId, units, maxPrice, "npc", false)
@@ -851,7 +883,7 @@ function MarketSystem:npcBuy(station, key, budget)
     local cfg = Config.game.outposts
     local left = budget or cfg.traderBudget
     local book = station and station:isValid() and station:get(Economy.OrderBook)
-    if not book then return 0, 0 end
+    if not book or PlayerStations:isStopped(key) then return 0, 0 end
     ---@type MarketOrder[]
     local listings = {}
     for _, order in ipairs(book:allOrders("sell")) do
@@ -1121,7 +1153,8 @@ function MarketSystem:tradeParked(now, dt, oresOf)
     self:tickWholesale(dt)
     self.offscreenTrade = self.offscreenTrade or {}
     for key, list in pairs(self.parked) do
-        local owned = PlayerStations.isOwnedKey(key)
+        -- (one that has stopped, its upkeep unpaid, trades with nobody)
+        local owned = PlayerStations.isOwnedKey(key) and not PlayerStations:isStopped(key)
         local outpost = owned and PlayerStations:byKey(key) or nil
         local wholesaleOk = owned and self:isPublicWholesaleEligible(key)
         local acc = self.offscreenTrade[key] or { ore = 0, visits = 0 }
@@ -1330,7 +1363,7 @@ function MarketSystem:refreshStation(station, now)
             local wanted = math.max(1, math.floor((ceiling - held) * cfg.orderShare))
             local at = held
             for _, units in ipairs(steps(wanted, cfg.depth)) do
-                local value = at == held and base or StationTradeSystem:basePrice(station, itemId, at)
+                local value = MarketSystem.bidValue(station, itemId, at)
                 if exotic and at > target then
                     value = value * exoticBidDecay(at, target, ceiling, exoticFloor, exoticPower)
                 end

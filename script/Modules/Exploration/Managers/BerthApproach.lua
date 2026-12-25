@@ -1,4 +1,9 @@
---- A capital ship's way into its berth: the station takes the helm, brings
+--- A ship's way into a station: the station takes the helm and flies it in on
+--- a smooth curve. A small, medium or large ship slows to rest at the nearest
+--- side of the station (`mouth`), in a few seconds; it comes out there again
+--- when it undocks (`launch`).
+---
+--- A capital ship goes into its berth: the station takes the helm, brings
 --- the ship round to the end of the berth's hologram, slides it in alongside
 --- and only then do the clamps close (Meridian:completeDockPlayer). The
 --- hologram draws in from the station's size to the ship's as it comes.
@@ -31,10 +36,12 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field entrySpeed number its speed as the slide starts
 ---@field roundTime number seconds to the entry
 ---@field slideTime number seconds from there to rest
+---@field turnRate number the most the ship turns at (rad/s)
 
 ---@class (exact) ActiveBerthing
 ---@field dock StationDock
 ---@field berth CapitalBerthRecord
+---@field capital boolean it goes into the capital berth, not the station itself
 ---@field ship Entity
 ---@field path BerthPath
 ---@field elapsed number
@@ -46,7 +53,10 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@class (exact) BerthApproach
 ---@field active ActiveBerthing|nil
 ---@field ghost Entity|nil a ship out of its berth, or broken off, that is not solid yet
----@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number): BerthPath
+---@field mouths table<string, Vec3f> the way out of each station the player docked at, by its key
+---@field plan fun(from: Position|BerthPoint, forward: Vec3f|BerthPoint, speed: number, berth: CapitalBerthRecord, length: number, pace?: number): BerthPath
+---@field mouth fun(game: Meridian, dock: StationDock, from: Position, length: number): CapitalBerthRecord
+---@field launch fun(game: Meridian, dock: StationDock): Position, Vec3f
 ---@field at fun(path: BerthPath, t: number): BerthPoint, BerthPoint, boolean
 ---@field fitTo fun(berth: CapitalBerthRecord, ship: Entity)
 ---@field begin fun(game: Meridian, dock: StationDock): boolean
@@ -55,8 +65,9 @@ local ConstructComponents = require("Modules.Constructs.Components")
 ---@field finish fun(game: Meridian)
 ---@field update fun(game: Meridian, dt: number)
 ---@field passThrough fun(ship: Entity)
+---@field pushOff fun(ship: Entity)
 ---@field prompt fun(key: string): MeridianInteraction|nil
-local BerthApproach = { active = nil, ghost = nil }
+local BerthApproach = { active = nil, ghost = nil, mouths = {} }
 
 local SAMPLES = 96
 -- Seconds in the hologram, at rest, before the screen fades
@@ -69,6 +80,12 @@ local TURN_PLANNED = 0.42
 local LINE_UP_TIME = 0.6
 -- The slide in, in ship lengths, and the seconds it takes
 local SLIDE_LENGTHS, SLIDE_TIME = 2.6, 5.5
+-- How much quicker than a capital the smaller classes come in
+local PACE = { S = 2.4, M = 2.1, L = 1.6 }
+-- The nearest to a station's middle a ship docks, in station radii
+local SKIN_LEAST = 0.55
+-- Out of the station, in ship lengths a second
+local LAUNCH_SPEED = 8
 -- The hologram around the ship: its length, height and beam over the hull's
 local FIT = { along = 1.2, up = 1.3, across = 1.3 }
 
@@ -121,8 +138,10 @@ end
 ---@param speed number
 ---@param berth CapitalBerthRecord
 ---@param length number the ship's
+---@param pace number|nil how much quicker than a capital it flies (1)
 ---@return BerthPath
-function BerthApproach.plan(from, forward, speed, berth, length)
+function BerthApproach.plan(from, forward, speed, berth, length, pace)
+    pace = pace or 1
     local station, rest, right = berth.dock.position, berth.position, berth.right
     local start = point(from.x, from.y, from.z)
     local slide = length * SLIDE_LENGTHS
@@ -227,9 +246,10 @@ function BerthApproach.plan(from, forward, speed, berth, length)
         entry = entry, berth = point(rest.x, rest.y, rest.z), lane = lane, slide = slide,
         startSpeed = math.max(0, speed),
         -- From here it slows evenly to rest in the middle of the hologram
-        entrySpeed = 2 * slide / SLIDE_TIME,
-        roundTime = math.min(14.0, math.max(3.0, 2.0 + 2.3 * math.sqrt(round), 1.5 + turning / TURN_PLANNED)),
-        slideTime = SLIDE_TIME,
+        entrySpeed = 2 * slide * pace / SLIDE_TIME,
+        roundTime = math.min(14.0, math.max(3.0, 2.0 + 2.3 * math.sqrt(round), 1.5 + turning / TURN_PLANNED)) / pace,
+        slideTime = SLIDE_TIME / pace,
+        turnRate = TURN_RATE * pace,
     }
 end
 
@@ -281,14 +301,96 @@ function BerthApproach.fitTo(berth, ship)
     berth.fitLift = lift
 end
 
+--- How far out a station reaches along a way, over the breadth of a ship:
+--- a station is all arms and hollows, and one ray slips between them.
+---@param game Meridian
+---@param dock StationDock
+---@param out Vec3f
+---@param length number the ship's
+---@return number
+local function skinAlong(game, dock, out, length)
+    local body = dock.entity:get(PhysicsComponents.RigidBody)
+    local rb = body and body:getRigidBody()
+    if not game.world or not rb then return dock.radius end
+    local across = Vec3f(out.z, 0, -out.x):normalize()
+    local up = out:cross(across)
+    local centre, reach, skin = dock.position, dock.radius * 1.5, dock.radius * SKIN_LEAST
+    ---@param other RigidBody
+    ---@return boolean
+    local function isOther(other) return other ~= rb end
+    for i = -1, 1 do
+        for j = -1, 1 do
+            local u, v = i * length * 0.6, j * length * 0.6
+            local x, y, z = centre.x + across.x * u + up.x * v, centre.y + across.y * u + up.y * v,
+                centre.z + across.z * u + up.z * v
+            local hit = require("Shared.Helpers.RaycastHelper"):castSegment(game.world,
+                Position(x + out.x * reach, y + out.y * reach, z + out.z * reach), Position(x, y, z), { shouldIgnore = isOther })
+            if hit then
+                local p = hit.position
+                skin = math.max(skin, (p.x - x) * out.x + (p.y - y) * out.y + (p.z - z) * out.z)
+            end
+        end
+    end
+    return skin
+end
+
+--- Where a ship that is no capital comes to rest: just off the station, on
+--- the side it is coming from.
+---@param game Meridian
+---@param dock StationDock
+---@param from Position
+---@param length number the ship's
+---@return CapitalBerthRecord
+function BerthApproach.mouth(game, dock, from, length)
+    local centre = dock.position
+    local x, y, z = from.x - centre.x, (from.y - centre.y) * 0.4, from.z - centre.z
+    local off = math.sqrt(x * x + y * y + z * z)
+    if off < 1e-6 then x, y, z, off = 0, 0, 1, 1 end
+    local out = Vec3f(x / off, y / off, z / off)
+    local rest = skinAlong(game, dock, out, length) + length * 0.6
+    local position = Position(centre.x + out.x * rest, centre.y + out.y * rest, centre.z + out.z * rest)
+    BerthApproach.mouths[dock.key] = out
+    return {
+        dock = dock, position = position, airlock = centre, radius = dock.radius, captureRadius = 0, halfSize = 0,
+        right = out, up = Vec3f(0, 1, 0), phase = 0, fit = 0,
+    }
+end
+
+--- Where a ship leaving a station starts, and the way it points: out by the
+--- side it came in.
+---@param game Meridian
+---@param dock StationDock
+---@return Position place
+---@return Vec3f out
+function BerthApproach.launch(game, dock)
+    local out = BerthApproach.mouths[dock.key] or Vec3f(0, 0, 1)
+    local reach = dock.radius * 2
+    local p = dock.position
+    local _, _, z = halfSizes(game.playerShip)
+    local from = Position(p.x + out.x * reach, p.y + out.y * reach / 0.4, p.z + out.z * reach)
+    return BerthApproach.mouth(game, dock, from, z * 2).position, BerthApproach.mouths[dock.key]
+end
+
+--- Send a ship out of the station it has just left, through whatever ships are
+--- about.
+---@param ship Entity
+function BerthApproach.pushOff(ship)
+    local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
+    local _, _, z = halfSizes(ship)
+    local bow, speed = rb:getRot():getForward(), z * 2 * LAUNCH_SPEED
+    rb:setVelocity(Vec3f(bow.x * speed, bow.y * speed, bow.z * speed))
+    BerthApproach.passThrough(ship)
+end
+
 --- Hand the helm to the station. False: there is no berth here for this ship.
 ---@param game Meridian
 ---@param dock StationDock
 ---@return boolean
 function BerthApproach.begin(game, dock)
-    local berth = CapitalBerths.berthForDock(dock)
     local ship = game.playerShip
-    if not berth or not ship or not CapitalBerths.isCapitalHull() then return false end
+    if not ship then return false end
+    local capital = CapitalBerths.isCapitalHull()
+    if capital and not CapitalBerths.berthForDock(dock) then return false end
     -- The controls go first: letting go of the drive changes the ship's speed
     game:clearArrivalAction()
     game:stopAllHarvesting({ force = true })
@@ -297,16 +399,19 @@ function BerthApproach.begin(game, dock)
     local rb = ship:get(PhysicsComponents.RigidBody):getRigidBody()
     local _, _, z = halfSizes(ship)
     local speed, forward = rb:getSpeed(), rb:getRot():getForward()
-    local path = BerthApproach.plan(rb:getPos(), forward, speed, berth, z * 2)
-    BerthApproach.fitTo(berth, ship)
+    local berth = assert(capital and CapitalBerths.berthForDock(dock) or BerthApproach.mouth(game, dock, rb:getPos(), z * 2))
+    local path = BerthApproach.plan(rb:getPos(), forward, speed, berth, z * 2,
+        not capital and PACE[game:playerHullClass()] or 1)
+    if capital then BerthApproach.fitTo(berth, ship) end
     berth.lane = Vec3f(path.lane.x, path.lane.y, path.lane.z)
-    BerthApproach.active = { dock = dock, berth = berth, ship = ship, path = path,
+    BerthApproach.active = { dock = dock, berth = berth, capital = capital, ship = ship, path = path,
         elapsed = 0, lining = false, handsOff = false, clamped = false, speed = speed }
     rb:setKinematic(true)
     rb:setCollidable(false)
     BerthApproach.ghost = nil
     game.player:setFacing(function() return nil end)
-    game:notify(string.format("%s has the helm: coming alongside the capital berth.", dock.label), MESSAGE_COLOR)
+    game:notify(string.format(capital and "%s has the helm: coming alongside the capital berth."
+        or "%s has the helm: coming in to dock.", dock.label), MESSAGE_COLOR)
     return true
 end
 
@@ -432,7 +537,7 @@ function BerthApproach.update(game, dt)
     end
     if game.dockFade then return end
     if not a.dock.entity:isValid() then
-        BerthApproach.breakOff(game, "The berth is gone: you have the helm.")
+        BerthApproach.breakOff(game, "The station is gone: you have the helm.")
         return
     end
     local refusal = game:dockRefusal(a.dock)
@@ -445,7 +550,7 @@ function BerthApproach.update(game, dt)
     if game.jump or game.jumpDepart or (drive and drive:isActive())
         or require("Modules.Constructs.Systems.AutoPilotSystem"):isActive(ship)
         or (not game:isMapOpen() and pilotPushes(a)) then
-        BerthApproach.breakOff(game, "Berthing broken off: you have the helm.")
+        BerthApproach.breakOff(game, "Docking broken off: you have the helm.")
         return
     end
 
@@ -462,7 +567,7 @@ function BerthApproach.update(game, dt)
     if not a.lining then
         local bow = rb:getRot():getForward()
         local off = math.acos(math.max(-1, math.min(1, bow.x * lane.x + bow.y * lane.y + bow.z * lane.z)))
-        a.lining = off / (TURN_RATE * 0.75) + LINE_UP_TIME >= a.path.roundTime - a.elapsed
+        a.lining = off / (a.path.turnRate * 0.75) + LINE_UP_TIME >= a.path.roundTime - a.elapsed
     end
     if a.lining then heading = lane end
     local ahead = Vec3f(heading.x, heading.y, heading.z)
@@ -471,7 +576,7 @@ function BerthApproach.update(game, dt)
     local dot = math.abs(rot.x * wanted.x + rot.y * wanted.y + rot.z * wanted.z + rot.w * wanted.w)
     local angle = 2 * math.acos(math.min(1, dot))
     if angle > 1e-4 then
-        local step = math.min(angle * (1 - math.exp(-TURN_GAIN * dt)), TURN_RATE * dt)
+        local step = math.min(angle * (1 - math.exp(-TURN_GAIN * a.path.turnRate / TURN_RATE * dt)), a.path.turnRate * dt)
         rb:setRot(rot:slerp(wanted, math.min(1, step / angle)))
     end
 
@@ -485,9 +590,9 @@ function BerthApproach.update(game, dt)
 
     if atRest and not a.clamped then
         a.clamped = true
-        game:notify("In the berth: clamps closing.", MESSAGE_COLOR)
+        if a.capital then game:notify("In the berth: clamps closing.", MESSAGE_COLOR) end
     end
-    if a.elapsed >= a.path.roundTime + a.path.slideTime + SETTLE_TIME then BerthApproach.finish(game) end
+    if a.elapsed >= a.path.roundTime + a.path.slideTime + (a.capital and SETTLE_TIME or 0) then BerthApproach.finish(game) end
 end
 
 --- What the interact prompt says meanwhile.
@@ -497,7 +602,8 @@ function BerthApproach.prompt(key)
     local a = BerthApproach.active
     if not a then return nil end
     return { kind = "berthing", key = key, position = a.berth.position, label = "Skip to docked",
-        sub = a.clamped and "In the berth: clamps closing" or "Coming alongside  ·  thrust to break off",
+        sub = a.clamped and "Clamps closing"
+            or (a.capital and "Coming alongside" or "Coming in") .. "  ·  thrust to break off",
         subColor = MESSAGE_COLOR }
 end
 

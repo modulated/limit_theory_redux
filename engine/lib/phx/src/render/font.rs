@@ -16,7 +16,7 @@ use swash::{CacheKey, FontRef};
 use super::{Color, Imm2DVertex, Renderer, Samplers, Shape, Tex2D, TexFormat};
 use crate::rf::Rf;
 use crate::system::{Profiler, Resource, ResourceType};
-use crate::ui::hmgui::{RegisteredFont, TEXT_CTX, TextContext, font_generation};
+use crate::ui::hmgui::{RegisteredFont, TextContext, font_generation, lock_text_ctx};
 
 /// Side of a page of the plain atlas, in texels (one 1024x1024 R8 texture per
 /// page).
@@ -806,7 +806,7 @@ impl FontData {
         }
 
         let line = {
-            let mut text_ctx = TEXT_CTX.lock().expect("Cannot use text context");
+            let mut text_ctx = lock_text_ctx();
             Rc::new(self.shape_in(&mut text_ctx, text))
         };
         self.lines.insert(
@@ -873,7 +873,7 @@ impl FontData {
         }
 
         let mut lines: Vec<String> = {
-            let mut text_ctx = TEXT_CTX.lock().expect("Cannot use text context");
+            let mut text_ctx = lock_text_ctx();
             self.build_layout(&mut text_ctx, text, max_width);
             self.layout
                 .lines()
@@ -1129,16 +1129,12 @@ impl Font {
     /// `density` from the font file at `path`, registered with the shared text
     /// context.
     pub(crate) fn from_file_with_density(name: &str, path: &Path, size: u32, density: f32) -> Self {
-        let registered = TEXT_CTX
-            .lock()
-            .expect("Cannot use text context")
-            .register_font_file(path)
-            .unwrap_or_else(|| {
-                panic!(
-                    "Font_Load: Failed to load font <{name}> from file {path:?}. Current folder: {:?}",
-                    std::env::current_dir()
-                )
-            });
+        let registered = lock_text_ctx().register_font_file(path).unwrap_or_else(|| {
+            panic!(
+                "Font_Load: Failed to load font <{name}> from file {path:?}. Current folder: {:?}",
+                std::env::current_dir()
+            )
+        });
 
         Self::from_registered(name, &registered, size, density)
     }

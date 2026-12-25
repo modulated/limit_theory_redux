@@ -1,6 +1,5 @@
-use std::cmp::Ordering;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering as AtomicOrdering};
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 
 use cli_table::{Cell, Style, Table};
 use indexmap::IndexMap;
@@ -76,6 +75,12 @@ pub struct Profiler {
 }
 
 pub static PROFILER: LazyLock<Mutex<Profiler>> = LazyLock::new(Default::default);
+
+/// The profiler, also after a panic on another thread while it was held: its
+/// numbers may be off by that scope, which is no reason to stop the game.
+fn lock_profiler() -> MutexGuard<'static, Profiler> {
+    PROFILER.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Latest scalar telemetry pushed via `Profiler::set_value` (e.g. Lua GC
 /// memory KB, GC step size, emergency GC trigger). Updated independently of
@@ -169,7 +174,7 @@ impl Profiler {
     /// Enables profiling and initializes the profiler state
     pub fn enable() {
         {
-            let mut profiler = PROFILER.lock().expect("Cannot lock profiler");
+            let mut profiler = lock_profiler();
 
             profiler.is_enabled = true;
             profiler.scopes.clear();
@@ -187,7 +192,7 @@ impl Profiler {
     /// Disables profiling and processes results
     pub fn disable() {
         PROFILER_ENABLED.store(false, AtomicOrdering::Release);
-        let mut profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let mut profiler = lock_profiler();
         // Stopped from inside a profiled section (every Lua event handler is
         // one while profiling, including the onPreRender that answers the
         // dashboard's Stop): close the sections still open, as if they ended
@@ -223,13 +228,9 @@ impl Profiler {
             scope.var = f64::sqrt(scope.var);
         }
 
-        profiler.scopes.sort_by(|_, s1, _, s2| {
-            if s2.total < s1.total {
-                Ordering::Less
-            } else {
-                Ordering::Greater
-            }
-        });
+        profiler
+            .scopes
+            .sort_by(|_, s1, _, s2| s2.total.total_cmp(&s1.total));
 
         info!("-- PHX PROFILER -------------------------------------");
         info!("-- Measured timespan: {total_ms}ms");
@@ -271,7 +272,12 @@ impl Profiler {
                 "Var/Mean %".cell().bold(true),
             ]);
 
-            info!("\n{}", table.display().expect("No profiler table"));
+            info!(
+                "\n{}",
+                table
+                    .display()
+                    .map_or_else(|e| e.to_string(), |t| t.to_string())
+            );
 
             profiler.scopes.clear();
         }
@@ -286,7 +292,7 @@ impl Profiler {
         if !PROFILER_ENABLED.load(AtomicOrdering::Acquire) {
             return;
         }
-        let mut profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let mut profiler = lock_profiler();
         if !profiler.is_enabled {
             return;
         }
@@ -299,9 +305,7 @@ impl Profiler {
 
         let now = TimeStamp::now();
         let scope_name = profiler.stack.last().cloned().unwrap_or_default();
-        if !scope_name.is_empty() {
-            let prev = profiler.scopes.get_mut(&scope_name).expect("Unknown scope");
-
+        if let Some(prev) = profiler.scopes.get_mut(&scope_name) {
             prev.frame += prev.last.get_difference(&now);
             prev.last = now;
         }
@@ -326,7 +330,7 @@ impl Profiler {
             }
             return;
         }
-        let mut profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let mut profiler = lock_profiler();
         // The end of a scope closed by an earlier `disable`: not this one's
         if profiler.stack.len() <= 1 && take_stale_end() {
             return;
@@ -359,7 +363,7 @@ impl Profiler {
         if !PROFILER_ENABLED.load(AtomicOrdering::Acquire) {
             return;
         }
-        let mut profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let mut profiler = lock_profiler();
         if !profiler.is_enabled {
             return;
         }
@@ -394,7 +398,7 @@ impl Profiler {
 
     /// Prints backtrace of active scopes
     pub fn backtrace() {
-        let profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let profiler = lock_profiler();
         Self::backtrace_intern(&profiler);
     }
 }
@@ -406,7 +410,7 @@ impl Profiler {
 
         // Sort by total descending so top CPU consumers appear first.
         let mut scopes: Vec<(&String, &Scope)> = profiler.scopes.iter().collect();
-        scopes.sort_by(|(_, a), (_, b)| b.total.partial_cmp(&a.total).unwrap_or(Ordering::Equal));
+        scopes.sort_by(|(_, a), (_, b)| b.total.total_cmp(&a.total));
 
         let mut rows = Vec::with_capacity(scopes.len());
         let mut cumulative = 0.0;
@@ -455,7 +459,7 @@ impl Profiler {
     /// Full producer-profiler report (live when enabled, or the frozen last
     /// completed run when disabled).
     pub fn snapshot_report() -> ProfileReport {
-        let profiler = PROFILER.lock().expect("Cannot lock profiler");
+        let profiler = lock_profiler();
         if profiler.is_enabled {
             Self::build_report_intern(&profiler)
         } else if let Some(last) = &profiler.last_report {
@@ -490,13 +494,13 @@ impl Profiler {
 
         if let Some(scope_name) = profiler.stack.pop() {
             let now = TimeStamp::now();
-            let scope = profiler.scopes.get_mut(&scope_name).expect("Unknown scope");
-            scope.frame += scope.last.get_difference(&now);
+            if let Some(scope) = profiler.scopes.get_mut(&scope_name) {
+                scope.frame += scope.last.get_difference(&now);
+            }
 
             let scope_name = profiler.stack.last().cloned().unwrap_or_default();
 
-            if !scope_name.is_empty() {
-                let scope = profiler.scopes.get_mut(&scope_name).expect("Unknown scope");
+            if let Some(scope) = profiler.scopes.get_mut(&scope_name) {
                 scope.last = now;
             }
         } else {
@@ -517,10 +521,7 @@ impl Profiler {
             .iter()
             .enumerate()
             .rev()
-            .for_each(|(index, scope_name)| {
-                let scope = profiler.scopes.get(scope_name).expect("Unknown scope");
-                info!("  [{index}] {:?}", scope.name)
-            });
+            .for_each(|(index, scope_name)| info!("  [{index}] {scope_name:?}"));
     }
 }
 

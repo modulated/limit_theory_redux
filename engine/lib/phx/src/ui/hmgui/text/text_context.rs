@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::iter;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError};
 
 use parley::fontique::{
     Blob, Collection, CollectionOptions, FallbackKey, FontInfoOverride, FontStyle, FontWeight,
@@ -225,14 +225,20 @@ fn default_font_dirs() -> Vec<PathBuf> {
     }
 }
 
-pub static TEXT_CTX: LazyLock<Mutex<TextContext>> = LazyLock::new(Default::default);
+static TEXT_CTX: LazyLock<Mutex<TextContext>> = LazyLock::new(Default::default);
+
+/// The shared text context, also after a panic on another thread while it was
+/// held: text laid out a little wrong is no reason to stop the game.
+pub fn lock_text_ctx() -> MutexGuard<'static, TextContext> {
+    TEXT_CTX.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// Counts font registrations. A registered font can change which font a
 /// character falls back to, so text laid out before it may be stale.
 static FONT_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// The number of fonts registered so far (in any text context), readable
-/// without locking [`TEXT_CTX`].
+/// without [`lock_text_ctx`].
 pub fn font_generation() -> u64 {
     FONT_GENERATION.load(Ordering::Relaxed)
 }

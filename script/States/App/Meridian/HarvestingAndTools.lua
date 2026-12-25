@@ -33,6 +33,7 @@ return function(MeridianClass, D)
     local StateMachine = require("Shared.Helpers.StateMachine")
     local ShipModels = require("Shared.Gen.Models.ShipModels")
     local WeaponClassData = require("Shared.Data.WeaponClassData")
+    local Magazine = require("Modules.Constructs.Systems.Magazine")
     local TurretHitModel = require("Modules.Constructs.Systems.TurretHitModel")
     local LunarOps = D.LunarOps
     local NpcSystem = D.NpcSystem or require("Modules.NPC.NpcLifecycle")
@@ -2035,6 +2036,7 @@ end
 ---@field falloff number
 ---@field maxRange? number
 ---@field state string
+---@field ammo? integer what is left to fire (nil: it needs nothing)
 ---@field firing boolean
 ---@field glow number
 ---@field progress number
@@ -2122,12 +2124,15 @@ function Meridian:weaponMounts()
             local firing = (turret.shotGlow or 0) > 0 or beaming[mountId] == true
             local gIdx = self.weaponGroups[mountId] or 1
             local groupOn = self.weaponGroupEnabled[gIdx] ~= false
+            local ammo = weapon and Magazine.left(weapon.id)
             ---@type string
             local state
             if not groupOn or turret.silenced then
                 state = "disabled"
             elseif firing then
                 state = "firing"
+            elseif ammo == 0 then
+                state = "no ammo"
             elseif cooldown > 0.05 then
                 state = "reloading"
             elseif not targetEntity then

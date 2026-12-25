@@ -18,6 +18,7 @@ local marketFill, ownerName = S.marketFill, S.ownerName
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local Factions = require("Modules.NPC.Factions")
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local ShoppingList = require("Modules.Economy.Managers.ShoppingList")
 
 local StationTabs = {}
@@ -914,6 +915,16 @@ function StationTabs.market(station, W, H)
         { id = "details", label = "Details" }, { id = "mine", label = string.format("Your orders  %d", #mine) } }, st.view)
     if view then st.view = view end
     Gui:endContainer()
+    -- Which way it is going here, and why it is cheap or dear of old
+    local systemId, now = game().currentSystemId or 1, game().simTime or 0
+    local trend = MarketTides:trend(systemId, item.id, now)
+    local standing = MarketTides:standing(systemId, item.id)
+    local outlook = trend == "steady" and "Demand steady" or ("Demand " .. trend)
+    if standing then outlook = string.format("%s  ·  always %s here", outlook, standing) end
+    if MarketTides:bidFactor(systemId, item.id, now) < 0.95 then
+        outlook = outlook .. "  ·  bids down after your sales"
+    end
+    txt(outlook, F.BODY_SEMI, 12, trend == "rising" and C.GAIN or (trend == "falling" and C.WARN or C.SUB))
     -- On its own line: beside the tabs it ran into them on a narrow panel
     local news = MarketEvents:affecting(game().currentSystemId)
     if #news > 0 then
@@ -923,7 +934,7 @@ function StationTabs.market(station, W, H)
 
     -- The view takes what the rest leaves: the header, prices and tabs
     -- above (~190), the steppers, totals and both buttons below (~470)
-    local viewH = math.max(110, math.min(260, H - 680 - (#news > 0 and 28 or 0)
+    local viewH = math.max(110, math.min(260, H - 700 - (#news > 0 and 28 or 0)
         - ((not buying and inC > 0) and 42 or 0)))
     Gui:beginVerticalContainer()
     Gui:setFixedSize(px(tradeW), px(viewH))

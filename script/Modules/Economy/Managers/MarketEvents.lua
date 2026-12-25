@@ -1,4 +1,5 @@
 local Items = require("Shared.Registries.Items")
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local FeedbackCue = require("Shared.Audio.FeedbackCue")
 local Loaded = require("Shared.Helpers.Loaded")
 
@@ -108,8 +109,8 @@ function MarketEvents.weight(event, now)
     return w * w * (3 - 2 * w)
 end
 
---- What a system's stations multiply an item's value by now (1: nothing
---- going on).
+--- What a system's stations multiply an item's value by now: the news, on
+--- top of what its markets are like of themselves (MarketTides).
 ---@param systemId integer|nil
 ---@param itemId integer
 ---@param now number|nil the game clock (default: the last update's)
@@ -117,7 +118,7 @@ end
 function MarketEvents:factor(systemId, itemId, now)
     if not systemId then return 1 end
     now = now or self.now or 0
-    local f = 1
+    local f = MarketTides:factor(systemId, itemId, now)
     for _, e in ipairs(self.events) do
         if e.systemId == systemId and e.items[itemId] then
             f = f * (1 + (e.factor - 1) * MarketEvents.weight(e, now))

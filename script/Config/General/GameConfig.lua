@@ -169,9 +169,11 @@ Config.game = {
             reaction = 0.4,  -- seconds of travel allowed on top of the coast
         },
         -- While the drive is engaged the asteroid rocks are only drawn, not
-        -- there to hit (AsteroidFieldSystem), except within this distance of
-        -- where the autopilot is taking the ship; none are put back closer to
-        -- the ship than `asteroidClearance` beyond its hull.
+        -- there to hit (AsteroidFieldSystem). As the ship comes within
+        -- `asteroidArrival` of where it is going, those within
+        -- `asteroidKeepRadius` of the place are put there; none closer to the
+        -- ship than `asteroidClearance` beyond its hull.
+        asteroidArrival    = Units.km(2500),
         asteroidKeepRadius = Units.km(600),
         asteroidClearance  = Units.m(500),
         -- Warping to an asteroid field: how far out past its edge the ship
@@ -350,6 +352,14 @@ Config.game = {
         -- seconds comes up to `fold.reach` nearer in one step.
         gaunt    = { from = 3, range = Units.km(9), bite = 90, fold = { every = 9, reach = Units.km(400) } },
     },
+
+    -- Drones left in another system (Modules/NPC/LostDrones.lua): a module's
+    -- when they are further than `reach` from the ship as it jumps. One turns
+    -- after `turns` seconds, or `nearRift` within `rift` of a rift. It wakes
+    -- `wakes` seconds after the ship arrives, and opens fire from `strike`.
+    -- One that still waits comes aboard within `pickUp` of the ship.
+    lostDrones = { reach = Units.km(80), turns = 2700, nearRift = 600, rift = Units.km(1500), wakes = 12,
+                   strike = Units.km(60), pickUp = Units.km(12) },
 
     -- People nobody will have (Modules/NPC/Outcasts.lua), from hostility
     -- level `from`. A band stays `stay` seconds, or until there has been
@@ -1107,6 +1117,24 @@ Config.game = {
         },
     },
 
+    -- What each system's markets are like of themselves (MarketTides.lua):
+    -- `kinds` kinds of goods are always plentiful there and as many always
+    -- short; the demand for each kind and each item swings over `period`; and
+    -- what the player sells in bulk pushes the bids down by up to `saleCut`,
+    -- half of it forgotten every `saleHalfLife`.
+    marketTides = {
+        kinds        = 2,
+        plentiful    = 0.88,
+        short        = 1.14,
+        kindSwing    = 0.12,
+        itemSwing    = 0.06,
+        period       = 5400,  -- [s] the quicker of its two waves; the other takes 2.7 times as long
+        trendAhead   = 1200,  -- [s] how far ahead the market tab's rising/falling looks
+        trendAt      = 0.03,  -- the change that counts as one
+        saleCut      = 0.25,
+        saleHalfLife = 1800,  -- [s]
+    },
+
     -- The law (Modules/NPC/Wanted.lua). Crimes against lawful ships (the
     -- `lawful` factions) heat up the system they happen in; heat makes
     -- stars at `stars` and cools at `decay` a second (`awayDecay` while the
@@ -1127,6 +1155,21 @@ Config.game = {
         huntersAt = 3,
         hunterInterval = { 150, 300 },
         pirateStanding = 0.003,
+    },
+
+    -- Hunters find the player's ship by scanning for it (Modules/NPC/Hunts.lua).
+    -- A ship of loudness 1 is found in `findTime` seconds of sweeps, one every
+    -- `sweepEvery`. Loudness is the hull's `size` times what the ship is doing
+    -- (`activity`), its fittings' signature and the gravity well it is deep in.
+    -- Holding still (under `stillSpeed` of top speed) for `stillTime` takes
+    -- `stillLoss` off it; hidden, the hunters lose `hiddenLoss` instead. With
+    -- nothing on their scanners for `giveUp` seconds they stop looking.
+    hunts = {
+        findTime = 120, sweepEvery = 8, firstSweep = 6, giveUp = 60,
+        size = { S = 0.55, M = 1.0, L = 1.6, C = 2.4 },
+        activity = { cloaked = 0.1, still = 0.8, firing = 1.8, scanning = 1.8, warp = 2.0 },
+        stillSpeed = 0.15, stillTime = 10, stillLoss = 0.3, hiddenLoss = 1.5,
+        arrive = Units.km(45), -- how far off they come out of warp
     },
 
     -- A name made: the pirates' Infamy and the hunters' Renown
@@ -1521,7 +1564,7 @@ Config.game = {
             pirate = 640, pirateMerchant = 430, pirateMiner = 430, pirateScout = 300,
             pirateRaider = 1150, pirateDestroyer = 1700, pirateCruiser = 2700,
             pirateBattleship = 8500, pirateDreadnought = 17000,
-            motes = 300, husk = 2600, caller = 3400, follower = 5200, gaunt = 6000,
+            motes = 300, husk = 2600, lostDrone = 600, caller = 3400, follower = 5200, gaunt = 6000,
             remnantEater = 600, barrowman = 750, veilbreaker = 6500, veilbreakerGuard = 1100, oathless = 9000,
             ironGun = 1800, ironGuard = 3200, drownedShip = 3000, drownedFlagship = 11000,
             drifter = 48000, unmaker = 120000, attendant = 150000,
@@ -1690,7 +1733,10 @@ Config.game = {
     -- outputs back in it; the station takes a cut of each finished run.
     factory = {
         rentableLines     = 3,     -- lines a station will rent out
-        rentShare         = 0.03,  -- the station's cut of what a run's non-waste outputs are worth
+        rentShare         = 0.03,  -- the station's cut of what a run's non-waste outputs are worth, ordinarily
+        rentQuiet         = 0.5,   -- ...times this where the station's own lines stand idle
+        rentBusy          = 2.0,   -- ...rising to this where every one of them is running
+        rentStandingCut   = 0.8,   -- share of it let off at the best standing with the station's owner
         rentMinFee        = 3,     -- ...but never less than this
         playerSpeedBonus  = 1.25,  -- throughput multiplier on player-leased and player-owned lines
         playerBonusChance = 0.08,  -- base chance per run of +1 primary output unit on player lines
@@ -1731,6 +1777,7 @@ Config.game = {
     docking = {
         owner       = "security",
         rangeFactor = 4.0, -- [radii] dock from this many station radii away
+        clearRadii  = 5.0, -- [radii] ships this near a station run into nothing but it (StationSpace)
     },
 
     -- The player's cloak (X; Legacy Elements/Components/Cloak): while it is
@@ -1823,7 +1870,9 @@ Config.game = {
             globalCreditsPerHour    = 600000,
             galaxyDepthScale        = 0.35,
         },
-        -- Recurring operating upkeep per hour (deducted every dockingBonus.interval)
+        -- Upkeep an hour, taken every dockingBonus.interval. An outpost whose
+        -- upkeep cannot be paid stops: its lines, Foremen and market wait, and
+        -- nothing is lost. It starts again with the next payment.
         upkeepPerHour = {
             trading       = 1000,
             manufacturing = 800,

@@ -156,6 +156,8 @@
 ---@field public startSettings CustomSettings|nil
 ---@field public staticStarSystem boolean|nil
 ---@field public systemOrigin Position|nil
+---@field public galaxyOrigin Position|nil where the first system lies
+---@field public failedLoad { slot: string, backup: boolean, problem: string }|nil a save that would not build
 ---@field public targetFaction string|nil
 ---@field public targetName string|nil
 ---@field public wageTimer number|nil
@@ -253,7 +255,6 @@
 ---@field name string the destination's name
 ---@field frames integer frames left before the build
 ---@field drive boolean|nil the jump drive (no gate: arrives in open space)
----@field arrival SavedPlayer|nil a loaded game's ship, placed where it was saved
 
 ---@alias SceneBuildKind "start"|"load"|"jump"
 
@@ -1640,6 +1641,7 @@ function Meridian:onStateSim(data)
     Profiler.Begin('Sim.Player')
     self:checkPlayerDeath(dt)
     self.player:update(dt)
+    require("Modules.Physics.StationSpace").update(self, dt)
     require("Modules.Exploration.Managers.BerthApproach").update(self, dt)
     self:updateCloak(dt)
     self:updateArrivalGrace(dt)
@@ -1690,10 +1692,12 @@ function Meridian:onStateSim(data)
     require("Modules.Constructs.Managers.ClosedRing").update(self)
     self:updateRevenge(dt)
     self:updateWanted(dt)
+    require("Modules.NPC.Hunts").update(self, dt)
     require("Modules.NPC.Proctors").update(self, dt)
     require("Modules.NPC.StrayRaids").update(self, dt)
     require("Modules.NPC.RiftEntities").update(self, dt)
     require("Modules.NPC.RiftHunters").update(self, dt)
+    require("Modules.NPC.LostDrones").update(self)
     require("Modules.NPC.Outcasts").update(self, dt)
     require("Modules.NPC.StationSieges").update(self, dt)
     require("Modules.NPC.Encounters").update(self, dt)

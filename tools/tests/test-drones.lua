@@ -152,8 +152,14 @@ game.logMessage = function(_, text) said[#said + 1] = text end
 ---@param self NpcSystem
 ---@param role string
 ---@param at NpcPoint|Position
+---@param _seed integer
+---@param stats NpcRoleStats|nil
 ---@return NpcRecord|nil
-npcs.spawn = function(self, role, at) return npcAt(self, at.x, role, Factions.Player) end
+npcs.spawn = function(self, role, at, _seed, stats)
+    local record = npcAt(self, at.x, role, role == "lostDrone" and Factions.Rift or Factions.Player)
+    record.label = stats and stats.label or role
+    return record
+end
 ---@param gone NpcRecord
 npcs.remove = function(self, gone)
     gone.removed = true
@@ -739,6 +745,109 @@ local _, shared = Drones.toggle(game, "pallbearers")
 check(shared == "Your stations share one store already.", "and a shared store needs none")
 PlayerFactories:reset()
 PlayerStations:reset()
+
+print("13. Drones left behind")
+npcs.records, npcs.byEntity = {}, {}
+local LostDrones = require("Modules.NPC.LostDrones")
+local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
+local lostCfg = Config.game.lostDrones
+rawset(game, "galaxy", { systems = { { name = "Coldharbour" }, { name = "Bitterwell" } } })
+game.isTravelGame = function() return true end
+---@type string[]
+local alerts = {}
+---@param text string
+game.alert = function(_, _, text) alerts[#alerts + 1] = text end
+--- The ship arrives in a system, with nothing of the last one in it.
+---@param systemId integer
+local function arrive(systemId)
+    LostDrones.leave(game)
+    Drones.reset()
+    npcs.records, npcs.byEntity = {}, {}
+    ResourceZones.zones = {}
+    game.currentSystemId = systemId
+    LostDrones.update(game)
+end
+--- Seconds pass away from any drone.
+---@param seconds number
+local function wait(seconds)
+    game.simTime = game.simTime + seconds
+    LostDrones.update(game)
+end
+---@return NpcRecord|nil
+local function present() return LostDrones.drones[1] and LostDrones.drones[1].record end
+PlayerForces:reset()
+LostDrones.reset()
+Drones.readyAt = {}
+game.currentSystemId = 1
+use("lanterns", LANTERNS)
+put(Drones.out[1].record, 300)
+put(Drones.out[2].record, 1)
+arrive(2)
+check(#LostDrones.drones == 1 and said[#said]:find("left behind", 1, true) ~= nil, "a jump leaves the ones out of reach, and only those")
+check(#Drones.readyAt.lanterns == 1, "another is built aboard")
+check(LostDrones.marks()[1] == "Grave Lantern: waiting" and LostDrones.marks()[2] == nil, "the map says where it waits")
+wait(10)
+check(#npcs.records == 0, "it is not in any other system")
+arrive(1)
+local waiting = assert(present())
+check(waiting.faction == Factions.Player and assert(waiting.mind)(waiting, npcs):getName() == "Waiting for you", "it is there when the ship is back")
+wait(2)
+check(#LostDrones.drones == 1, "from afar it stays there")
+put(waiting, 0.5)
+wait(2)
+check(#LostDrones.drones == 0 and #Drones.readyAt.lanterns == 0 and waiting.removed == true, "and comes aboard close by")
+
+--- Leave a Grave Lantern in system 1, and be in system 2.
+local function strand()
+    LostDrones.reset()
+    Drones.readyAt = {}
+    use("lanterns", LANTERNS)
+    put(Drones.out[1].record, 300)
+end
+strand()
+arrive(2)
+wait(lostCfg.turns - 5)
+check(not LostDrones.drones[1].turned, "it waits a good while")
+wait(10)
+check(LostDrones.drones[1].turned and said[#said]:find("stopped answering", 1, true) ~= nil, "then it turns, and says no more")
+check(LostDrones.marks()[1] == "Grave Lantern: no answer", "and the map says so")
+local kept = LostDrones.snapshot()
+LostDrones.restore(kept)
+check(LostDrones.drones[1].turned and LostDrones.drones[1].name == "Grave Lantern" and LostDrones.drones[1].at.x == 300, "a save keeps it")
+arrive(1)
+check(present() == nil, "back there, nothing shows at first")
+wait(lostCfg.wakes + 1)
+local turned = assert(present())
+check(turned.faction == Factions.Rift and turned.label == "Grave Lantern" and #alerts == 1, "then it comes under its old name, an enemy")
+check(assert(turned.mind)(turned, npcs):getName() == "Hunting", "it flies to the player's ship")
+put(turned, 1)
+check(assert(turned.mind)(turned, npcs):getName() ~= "Hunting", "and attacks it")
+game.playerDead = setmetatable({}, DronesMockPlayerDeathMT)
+check(assert(turned.mind)(turned, npcs):getName() == "Drifting", "but nobody once there is nobody")
+game.playerDead = nil
+wait(2)
+check(#LostDrones.drones == 1 and turned.removed == nil, "it never comes aboard again")
+turned.dead = true
+wait(2)
+check(#LostDrones.drones == 0 and said[#said] == "Grave Lantern is at rest.", "destroyed, it is over")
+
+strand()
+ResourceZones.zones = { setmetatable({ kind = "rift", position = { x = 320, y = 0, z = 0 } }, DronesMockZoneMT) }
+arrive(2)
+wait(lostCfg.nearRift + 1)
+check(LostDrones.drones[1].turned, "near a rift it turns much sooner")
+
+LostDrones.reset()
+Drones.recall(game)
+game.currentSystemId = 1
+local assault = assert(PlayerForces:launchDrone(2, "2:1"))
+assault.systemId, assault.at, assault.order = 1, { x = 40, y = 0, z = 0 }, PlayerForces.Order.Guard
+arrive(2)
+check(LostDrones.marks()[1] == assault.name .. ": waiting", "an Assault Drone told to stay waits the same way")
+wait(lostCfg.turns + 1)
+check(PlayerForces:get(assault.id) == nil and LostDrones.drones[1].turned and LostDrones.drones[1].name == assault.name,
+    "and turns the same way")
+LostDrones.reset()
 
 print(string.format("test-drones: %d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

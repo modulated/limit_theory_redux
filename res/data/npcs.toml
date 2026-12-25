@@ -559,6 +559,23 @@ turnRate = 0.8
 detectRange = 60
 sensor = 1
 
+# (one of the player's own, left too long: Modules/NPC/LostDrones.lua)
+[npc.roles.lostDrone]
+faction = "rift"
+label = "Lost Drone"
+gunship = true
+scale = 0.024
+sizeClass = "small"
+maxHealth = 1300
+maxShield = 0
+shieldRegen = 0
+armor = 6
+maxSpeed = 0.8
+accel = 0.32
+turnRate = 1.5
+detectRange = 60
+sensor = 1.2
+
 # (they hunt, and pretend: Modules/NPC/RiftHunters.lua)
 [npc.roles.caller]
 faction = "rift"

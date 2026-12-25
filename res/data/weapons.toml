@@ -67,6 +67,8 @@ armor_mult  = 1.15
 guided      = true
 anti_swarm  = false
 sig_min     = 0.62
+ammo        = "Thorn Rocket"
+ammo_load   = 100
 sig_max     = 1.44
 guided_vel_ref = 1.25
 
@@ -82,6 +84,8 @@ armor_mult  = 1.10
 guided      = true
 anti_swarm  = false
 sig_min     = 0.42
+ammo        = "Knell Torpedo"
+ammo_load   = 30
 sig_max     = 1.65
 guided_vel_ref = 0.44
 
@@ -153,6 +157,7 @@ CorsairBeamMk2      = "laser"
 #   ramp, ramp_time               damage grows to `ramp` times over `ramp_time`
 #                                 seconds of staying on one target
 #   anchors                       true: the engines cut out while it fires
+#   ammo                          what it fires, when not the class's ("": nothing)
 
 [variants.Rimefrost]
 name = "Rimefrost Projector"
@@ -275,6 +280,7 @@ damage = 0.35
 wait = 40
 capacitor = 1.6
 tears = 420
+ammo = ""
 tear_chance = 1
 
 [variants.Anathema]

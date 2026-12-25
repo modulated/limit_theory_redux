@@ -5,6 +5,7 @@
 local HoverIntent = require("UI.HmGui.Components.HoverIntent")
 local Loaded = require("Shared.Helpers.Loaded")
 local LoreData = require("Shared.Data.LoreData")
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
 local C = E.color
@@ -93,6 +94,11 @@ function EntityTooltip.describe(ref)
         }
         local mine = Polities:shareOf(id, Polities.PLAYER)
         if mine >= 0.005 then rows[#rows + 1] = { "Your share", string.format("%d%%", math.floor(mine * 100 + 0.5)), GOOD_COL } end
+        local plentiful, short = MarketTides:character(id)
+        if #plentiful > 0 then
+            rows[#rows + 1] = { "Plenty of", table.concat(plentiful, ", ") }
+            rows[#rows + 1] = { "Short of", table.concat(short, ", ") }
+        end
         local MarketEvents = Loaded.get("Modules.Economy.Managers.MarketEvents")
         local event = MarketEvents and MarketEvents:affecting(id)[1]
         local note = event and (event.title .. ". " .. event.text .. ".") or nil

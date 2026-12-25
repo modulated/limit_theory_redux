@@ -324,8 +324,8 @@ end
 --- Dock the player's ship (Legacy Dockable:addDocked): inside the station,
 --- hidden, out of reach; hull and shields repaired; the camera orbits the
 --- station. Smoothly fades to black before opening the station screen unless
---- `instant` is true (e.g. restoring a docked save). A capital ship comes
---- alongside its berth first (BerthApproach), and docks when it is in.
+--- `instant` is true (e.g. restoring a docked save). The station flies the
+--- ship in first (BerthApproach), and it docks when it is there.
 ---@param dock StationDock
 ---@param instant boolean|nil
 function Meridian:dockPlayer(dock, instant)

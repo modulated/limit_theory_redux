@@ -78,19 +78,22 @@ impl Box3 {
             && a.upper.z >= b.upper.z
     }
 
+    /// Whether a ray from `ro` meets the box. `rdi` is one over its direction,
+    /// infinite along an axis it does not move on.
     pub fn intersects_ray(&self, ro: Vec3, rdi: Vec3) -> bool {
-        let mut t1: f64 = (rdi.x * (self.lower.x - ro.x)) as f64;
-        let mut t2: f64 = (rdi.x * (self.upper.x - ro.x)) as f64;
-        let mut t_min: f64 = f64::min(t1, t2);
-        let mut t_max: f64 = f64::max(t1, t2);
-        t1 = (rdi.y * (self.lower.y - ro.y)) as f64;
-        t2 = (rdi.y * (self.upper.y - ro.y)) as f64;
-        t_min = f64::max(t_min, f64::min(t1, t2));
-        t_max = f64::min(t_max, f64::max(t1, t2));
-        t1 = (rdi.z * (self.lower.z - ro.z)) as f64;
-        t2 = (rdi.z * (self.upper.z - ro.z)) as f64;
-        t_min = f64::max(t_min, f64::min(t1, t2));
-        t_max = f64::min(t_max, f64::max(t1, t2));
+        let mut t_min = f64::NEG_INFINITY;
+        let mut t_max = f64::INFINITY;
+        for axis in 0..3 {
+            let t1 = (rdi[axis] * (self.lower[axis] - ro[axis])) as f64;
+            let t2 = (rdi[axis] * (self.upper[axis] - ro[axis])) as f64;
+            // A ray along a face, starting on it: infinity times zero is NaN.
+            // It is within the box on that axis all the way.
+            if t1.is_nan() || t2.is_nan() {
+                continue;
+            }
+            t_min = t_min.max(t1.min(t2));
+            t_max = t_max.min(t1.max(t2));
+        }
         t_max >= t_min && t_max > 0.0
     }
 
@@ -105,5 +108,21 @@ impl Box3 {
             return false;
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ray_along_a_face_meets_the_box() {
+        let unit = Box3::new(Vec3::ZERO, Vec3::ONE);
+        let towards = |x: f32, y: f32, z: f32| Vec3::new(1.0 / x, 1.0 / y, 1.0 / z);
+        // Starting on the plane of a face, moving along it: infinity times zero
+        assert!(unit.intersects_ray(Vec3::new(-1.0, 0.0, 0.5), towards(1.0, 0.0, 0.0)));
+        assert!(unit.intersects_ray(Vec3::new(-1.0, 0.5, 0.5), towards(1.0, 0.0, 0.0)));
+        assert!(!unit.intersects_ray(Vec3::new(-1.0, 2.0, 0.5), towards(1.0, 0.0, 0.0)));
+        assert!(!unit.intersects_ray(Vec3::new(2.0, 0.5, 0.5), towards(1.0, 0.0, 0.0)));
     }
 }

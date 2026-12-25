@@ -74,6 +74,7 @@ end
 ---@field engagementRange number|nil contacts further away are ignored (default: twice the longest weapon range)
 ---@field aiConfig WeaponAIConfig|nil AIWeaponSystem config override {targetRange, defaultMode, modeBySizeClass}
 ---@field aiTargetRotationInterval number|nil seconds between AI focus target rotations (default 8)
+---@field magazine Magazine|nil what its launchers fire is taken from here (nil: they never run out)
 
 ---A live contact as WeaponCombatSystem:refreshTargets keeps it (one record per entity, kept while
 ---it lives, so the weapon systems can compare records across frames).
@@ -315,6 +316,7 @@ local function initWeaponBattery(self, construction, options)
         if r > longestRange then longestRange = r end
     end
     self.longestRange = longestRange
+    self.magazine = options.magazine
     self.engagementRange = options.engagementRange or longestRange * ENGAGEMENT_RANGE_FACTOR
     self.aimField = (AimField and AimField.Create) and AimField.Create() or nil
     self.trackingBuffers = self:ensureTrackingBuffers(self.mountCount)
@@ -342,6 +344,7 @@ end
 ---@field capitalBody RigidBody
 ---@field team string|nil
 ---@field hostileTeams table<string, boolean>|nil
+---@field magazine Magazine|nil what its launchers fire is taken from here (nil: they never run out)
 ---@field standsWatch boolean|nil every gun of it shoots down missiles, as a Gargoyle standing watch does
 ---@field control WeaponControlComponent
 ---@field targeting TargetingComponent

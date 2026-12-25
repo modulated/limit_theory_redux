@@ -61,6 +61,7 @@ local PlayerStations = {
 ---@field systemId integer
 ---@field anchorId string the slot it was deployed at ("o:2:3", "b:1:5")
 ---@field position { x: number, y: number, z: number }
+---@field unpaid boolean|nil its upkeep could not be paid: it waits until it can
 ---@field income { taxes: number, sales: number, purchases: number } credits, all told
 
 --- The key everything of the player's at an outpost is filed under.
@@ -90,6 +91,14 @@ function PlayerStations:reset()
     self._economyTimer = 0
     self._activity = {}
     recipesByKindCache = {}
+end
+
+--- Whether an outpost has stopped for want of its upkeep.
+---@param key string|nil
+---@return boolean
+function PlayerStations:isStopped(key)
+    local station = self:byKey(key)
+    return station ~= nil and station.unpaid == true
 end
 
 ---@param key string|nil
@@ -281,7 +290,7 @@ end
 
 --- Tick recurring outpost operating upkeep and activity-linked docking bonuses
 --- on the configured interval (60s). Deducts upkeep without driving PlayerWallet
---- negative (pausing docking bonuses if unpaid), grants zero public docking
+--- negative (an outpost whose bill is not paid stops until one is: `unpaid`), grants zero public docking
 --- bonus to concealed hideouts (`isHideout = true`), and applies diminishing
 --- returns plus a global hourly cap across all outposts.
 ---@param dt number real seconds
@@ -336,6 +345,14 @@ function PlayerStations:updateEconomy(dt)
                 totalUpkeep = totalUpkeep + upkeepBill
             else
                 upkeepPaid = false
+            end
+        end
+        if upkeepPaid == (station.unpaid == true) then
+            station.unpaid = not upkeepPaid or nil
+            if Meridian and Meridian.notify then
+                Meridian:notify(upkeepPaid and station.name .. " is running again."
+                    or string.format("%s has stopped: its upkeep of %s an hour is unpaid. Nothing there is lost.",
+                        station.name, PlayerWallet.format(upkeepRate)), upkeepPaid and { 0.6, 0.9, 1.0 } or { 1.0, 0.7, 0.3 })
             end
         end
 
@@ -522,6 +539,7 @@ function PlayerStations:snapshot()
             position = { x = station.position.x, y = station.position.y, z = station.position.z },
             income = { taxes = station.income.taxes or 0, sales = station.income.sales or 0,
                        purchases = station.income.purchases or 0 },
+            unpaid = station.unpaid,
             defense = station.defense and {
                 hull = station.defense.hull, shield = station.defense.shield,
                 destroyed = station.defense.destroyed,

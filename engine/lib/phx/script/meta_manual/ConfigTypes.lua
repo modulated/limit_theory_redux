@@ -221,6 +221,7 @@ function _ConfigCredits:formatted() end
 ---@class (exact) ConfigGameDocking
 ---@field owner string
 ---@field rangeFactor integer
+---@field clearRadii number
 
 ---@class (exact) ConfigGameEconomyBounties
 ---@field pirate integer
@@ -371,8 +372,11 @@ function _ConfigCredits:formatted() end
 ---@field offlineCatchUpMax integer
 ---@field playerBonusChance number
 ---@field playerSpeedBonus number
+---@field rentBusy number
 ---@field rentMinFee integer
+---@field rentQuiet number
 ---@field rentShare number
+---@field rentStandingCut number
 ---@field rentableLines integer
 ---@field reprocessBaseYield number
 ---@field reprocessOutpostYield number
@@ -1487,6 +1491,7 @@ function _ConfigCredits:formatted() end
 
 ---@class (exact) ConfigGameTravelDrive
 ---@field asteroidClearance number
+---@field asteroidArrival number
 ---@field asteroidKeepRadius number
 ---@field chargeRequired integer
 ---@field dropOut ConfigGameTravelDriveDropOut
@@ -1495,6 +1500,19 @@ function _ConfigCredits:formatted() end
 ---@field rampDownSpeed number
 ---@field rampUpSpeed number
 ---@field speedMultiplier integer
+
+---@class (exact) ConfigGameHunts
+---@field findTime number
+---@field sweepEvery number
+---@field firstSweep number
+---@field giveUp number
+---@field size table<string, number>
+---@field activity { cloaked: number, still: number, firing: number, scanning: number, warp: number }
+---@field stillSpeed number
+---@field stillTime number
+---@field stillLoss number
+---@field hiddenLoss number
+---@field arrive number
 
 ---@class (exact) ConfigGameWantedCrimes
 ---@field contraband integer
@@ -1520,6 +1538,18 @@ function _ConfigCredits:formatted() end
 ---@field pirateStanding number
 ---@field refuseAt integer
 ---@field stars integer[]
+
+---@class (exact) MarketTidesConfig
+---@field kinds integer
+---@field plentiful number
+---@field short number
+---@field kindSwing number
+---@field itemSwing number
+---@field period number
+---@field trendAhead number
+---@field trendAt number
+---@field saleCut number
+---@field saleHalfLife number
 
 ---@class (exact) ConfigGame
 ---@field academy ConfigGameAcademy
@@ -1568,12 +1598,14 @@ function _ConfigCredits:formatted() end
 ---@field manifests ConfigGameManifests
 ---@field market ConfigGameMarket
 ---@field marketEvents MarketEventsConfig
+---@field marketTides MarketTidesConfig
 ---@field mining ConfigGameMining
 ---@field moonTexRes integer
 ---@field navigators ConfigGameNavigators
 ---@field proctors ConfigGameProctors
 ---@field strayRaids ConfigGameStrayRaids
 ---@field riftEntities ConfigGameRiftEntities
+---@field lostDrones { reach: number, turns: number, nearRift: number, rift: number, wakes: number, strike: number, pickUp: number }
 ---@field riftHunters ConfigGameRiftHunters
 ---@field outcasts ConfigGameOutcasts
 ---@field drones ConfigGameDrones
@@ -1610,6 +1642,7 @@ function _ConfigCredits:formatted() end
 ---@field targeting ConfigGameTargeting
 ---@field trade ConfigGameTrade
 ---@field travelDrive ConfigGameTravelDrive
+---@field hunts ConfigGameHunts
 ---@field wanted ConfigGameWanted
 ---@field weaponGroup integer
 

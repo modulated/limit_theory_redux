@@ -82,6 +82,7 @@ local GalaxyEconomy = {
 ---@field label string
 ---@field archetype string|nil
 ---@field hostility integer|nil
+---@field ruleset string|nil the kind of system it is in, for its prices
 ---@field isHideout boolean|nil
 ---@field provisional boolean|nil
 ---@field at number the game clock it was last moved on to
@@ -178,6 +179,7 @@ function GalaxyEconomy:record(key, systemId, label, station, now)
         label = label,
         archetype = station.stationArchetype,
         hostility = station.systemHostility,
+        ruleset = station.systemRuleset,
         isHideout = station.isHideout or nil,
         at = now,
         stock = {},
@@ -431,6 +433,7 @@ local function ledgerPrice(ledger, itemId)
     local StationTradeSystem = package.loaded["Modules.Economy.Systems.StationTradeSystem"]
         or require("Modules.Economy.Systems.StationTradeSystem")
     base = base * StationTradeSystem.frontierPriceFactor(ledger.hostility, ledger.isHideout, def)
+        * StationTradeSystem.regionalPriceFactor(ledger.ruleset, def)
     local MarketEvents = Loaded.get("Modules.Economy.Managers.MarketEvents")
     local factor = (MarketEvents and MarketEvents.factor)
         and MarketEvents:factor(ledger.systemId, itemId) or 1

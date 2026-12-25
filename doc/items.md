@@ -365,8 +365,11 @@ generated again; everything is keyed by `system id:station index`, which is stab
   `factory.rentChoices` recipes of the trades its own floor knows — *not* the ones it is running
   itself, because a renter fighting the station for the same ore buys dear and sells cheap. A
   recipe that needs no inputs (a solar array) is never rented out.
-- **The cut.** Holding a lease is free; the station takes `factory.rentShare` of what each finished
-  run is worth (at least `factory.rentMinFee`). If the credits are not there when a run finishes,
+- **The cut.** Holding a lease is free; the station takes a share of what each finished run is
+  worth (`factory.rentShare`, at least `factory.rentMinFee`). It is `rentQuiet` of that where the
+  station's own lines are idle and up to `rentBusy` times it where they are all running; good
+  standing with the station's owner takes off up to `rentStandingCut`. At a station of the
+  player's own there is none. If the credits are not there when a run finishes,
   the station keeps the goods and the lease lapses.
 - **Inputs and outputs** are the hangar's: a line eats from it and fills it back up, so it stalls
   with "needs Siderite x4" or "hangar full" rather than quietly spending money.

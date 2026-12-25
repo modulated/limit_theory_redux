@@ -26,6 +26,10 @@ Built (see `Config.game.attrition`, `Config.game.economy.hullPerPlating`):
 | The random "Pirate raids" event only in systems the player is not in | `marketEvents.kinds` (`offscreenOnly`) | |
 | Haulers carry real cargo (traders goods, pirate merchants parts, miners ore); a wreck drops 20-30% of each stack, the rest burns | `Modules/Economy/Managers/Manifests.lua`, `Meridian:onNpcDestroyed`, `manifests` | `--selftest` |
 | Pirates pillage: a pirate that kills a lawful hauler takes the surviving cargo home to the hideout, whose fence sells it (`hideouts.fenceRate`) and buys the parts its rebuilds want; shoot the pirate down first and the plunder is in its wreck | `Meridian:pillage`, `Jobs/Pillage`, `Attrition:fund` | `--pillage P` |
+| Launchers fire rockets and torpedoes out of the hold; guns and beams need nothing | `Modules/Constructs/Systems/Magazine.lua`, `ammo` in `res/data/weapons.toml` | the station's Load ammo button |
+| Skimming Cells, Aegis Phials and Lantern Probes are boosts: a ship does without them | `TravelDriveSystem` (`slipSpeedMult`) | |
+| A factory run's fee follows how busy the station is, less standing, and nothing at the player's own | `PlayerFactories:rentScale` | |
+| An outpost whose upkeep is unpaid stops until it is, and loses nothing | `PlayerStations:updateEconomy` | |
 | Hulls wait in berths beside a station hangar, taking none of its mass, so one can be bought, built and made into a ship | `StockComponent:setBerths` | |
 | Licences cost what `paybackRuns` runs earn (8 for a factory, 3 for a hullworks) | `PlayerBlueprints.licenseCost`, `factory.licence` | `--recipes` |
 

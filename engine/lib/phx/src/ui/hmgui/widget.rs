@@ -4,8 +4,8 @@ use std::num::NonZeroU32;
 use glam::Vec2;
 
 use super::{
-    Alignment, FocusType, HmGui, HmGuiContainer, HmGuiImage, HmGuiShape, HmGuiText, TEXT_CTX,
-    TextData,
+    Alignment, FocusType, HmGui, HmGuiContainer, HmGuiImage, HmGuiShape, HmGuiText, TextData,
+    lock_text_ctx,
 };
 use crate::input::Input;
 use crate::render::{Color, Renderer, UIFadeSide, UIRenderer};
@@ -459,7 +459,7 @@ impl HmGui {
                 let data = self.data_mut(hash);
                 let text_view = data.text_view.as_mut().expect("Cannot get a text view");
 
-                let mut text_ctx = TEXT_CTX.lock().expect("Cannot use text context");
+                let mut text_ctx = lock_text_ctx();
                 let size = text_view
                     .data_mut()
                     .calculate_rect(text_ctx.borrow_mut(), scale_factor);
@@ -602,7 +602,7 @@ impl HmGui {
                     // TODO: TextContext could be part of HmGui without Lazy<Mutex<>> wrapper
                     // but here it would conflict with mutable borrow of hmgui.get_data() above.
                     // Check if this can be solved.
-                    let mut text_ctx = TEXT_CTX.lock().expect("Cannot use text context");
+                    let mut text_ctx = lock_text_ctx();
 
                     let (tex_ref, copied_text) = text_view.update(
                         r,

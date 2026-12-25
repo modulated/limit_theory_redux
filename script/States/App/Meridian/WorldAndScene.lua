@@ -281,12 +281,16 @@ function Meridian:resetGalaxy()
     require("Modules.Progression.Academy"):reset()
     GalaxyEconomy:reset()
     MarketEvents:reset()
+    require("Modules.Economy.Managers.MarketTides"):reset()
     require("Modules.Navigation.Managers.GateRaids").reset()
     require("Modules.Navigation.Managers.Navigators").reset()
     require("Modules.NPC.Proctors").reset()
     require("Modules.NPC.StrayRaids").reset()
     require("Modules.NPC.RiftEntities").reset()
     require("Modules.NPC.RiftHunters").reset()
+    require("Modules.NPC.Hunts").reset()
+    require("Modules.NPC.Residents").reset()
+    require("Modules.NPC.LostDrones").reset()
     require("Modules.NPC.Outcasts").reset()
     require("Modules.NPC.Encounters").reset()
     require("Modules.NPC.StationSieges").reset()
@@ -505,6 +509,7 @@ function Meridian:destroyScene(keepShip)
     self:stopLunarBeams()
     self:cancelDockFade()
     require("Modules.Exploration.Managers.BerthApproach").clear(self)
+    require("Modules.Physics.StationSpace").reset()
     if not self.jump then
         self:resetJumpState()
     else
@@ -877,6 +882,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
                 aiActive = true,
                 team = Factions.Player,
                 hostileTeams = Factions.hostileTeams(Factions.Player),
+                magazine = require("Modules.Constructs.Systems.Magazine"),
             }))
         end
         -- The mounts the battery doesn't move (the mining laser's, empty

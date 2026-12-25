@@ -168,10 +168,9 @@ end
 --- Per-ship Skimming Cell state for the current warp cycle:
 ---   nil   = idle / not yet latched
 ---   true  = Skimming Cell burned (+15% warp speed, 0.85x charge time)
----   false = emergency capacitor warp (0.72x warp speed, 1.20x charge time)
+---   false = none aboard: the drive's own pace
 ---@type table<EntityId|Entity, boolean>
 local slipFueled = {}
-local emergencyWarpSaid = -math.huge
 
 --- Latch Skimming Cell consumption when the player ship enters warp charge.
 ---@param shipEntity Entity
@@ -191,11 +190,6 @@ local function latchSlipFuel(shipEntity)
         return true
     end
     slipFueled[key] = false
-    local now = Meridian.simTime or 0
-    if now - emergencyWarpSaid >= 20 and Meridian.notify then
-        emergencyWarpSaid = now
-        Meridian:notify("No Skimming Cells: emergency capacitor warp (72% speed).", { 1.0, 0.78, 0.4 })
-    end
     return false
 end
 
@@ -204,10 +198,7 @@ end
 ---@return number
 function TravelDriveSystem.slipSpeedMult(shipEntity)
     if not (shipEntity and Meridian and Meridian.playerShip == shipEntity) then return 1.0 end
-    local fueled = slipFueled[shipEntity.id or shipEntity]
-    if fueled == true then return 1.15 end
-    if fueled == false then return 0.72 end
-    return 1.0
+    return slipFueled[shipEntity.id or shipEntity] and 1.15 or 1.0
 end
 
 --- The drive off at once, the ship solid again (docking: the drive cannot
@@ -314,8 +305,7 @@ function TravelDriveSystem:update(dt, shipEntity)
             TravelDriveSystem.sayInterdicted(blocker, false)
             return
         end
-        local fueled = latchSlipFuel(shipEntity)
-        local slipCharge = fueled == true and 0.85 or (fueled == false and 1.20 or 1.0)
+        local slipCharge = latchSlipFuel(shipEntity) and 0.85 or 1.0
         local targetable = shipEntity:get(ConstructComponents.Targetable)
         local sz = targetable and targetable:getSizeClass() or "medium"
         local hullWarpScale = (sz == "small" or sz == Enums.Target.SizeClass.Small) and 0.80

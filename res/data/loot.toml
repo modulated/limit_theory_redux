@@ -187,6 +187,13 @@ drops = [
     { item = "Hull Scrap", chance = 0.8, min = 4, max = 12 },
 ]
 
+[role.lostDrone]
+drops = [
+    { item = "Husk Chitin", chance = 0.25 },
+    { item = "Familiar Core", chance = 0.04 },
+    { item = "Hull Scrap", chance = 0.8, min = 2, max = 6 },
+]
+
 [role.caller]
 drops = [
     { item = "Caller's Tongue", chance = 1, min = 1, max = 2 },

@@ -2323,7 +2323,7 @@ group = "Consumable"
 mass = 2
 volume = 3.0
 price = 180
-description = "Fuel for skimming the surface of the warp. Each one gives a faster start and 15% more speed across a system. Without it, ships crawl."
+description = "Burned as the ship skims the surface of the warp: a faster start and 15% more speed across a system. A ship gets there without it. Pilots in a hurry carry a few."
 
 [[item]]
 id = 270
@@ -3457,4 +3457,22 @@ volume = 56.25
 price = 17500
 description = "Three slow haulers that carry a sealed casket between them and home. Nobody pays them."
 
-# The next free item id: 397
+[[item]]
+id = 397
+name = "Thorn Rocket"
+group = "Consumable"
+mass = 0.3
+volume = 0.4
+price = 12
+description = "A hand's length of steel and temper, sold by the crate. Every rocket pod in the reach takes them, which is the nicest thing anyone says about them."
+
+[[item]]
+id = 398
+name = "Knell Torpedo"
+group = "Consumable"
+mass = 2
+volume = 2.0
+price = 60
+description = "One toll each. Loaders chalk a name on the casing before a siege, and nobody says whose."
+
+# The next free item id: 399
