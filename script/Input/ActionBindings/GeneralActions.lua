@@ -189,8 +189,14 @@ local GeneralActions = {
     }),
 
     ---@type ActionBinding
+    Fleet = ActionBinding({
+        label = "Fleet (your ships)", group = "General",
+        keyboard = { Control.Single(Button.KeyboardO) },
+    }),
+
+    ---@type ActionBinding
     Holdings = ActionBinding({
-        label = "Holdings (fleet, outposts, forces)", group = "General",
+        label = "Holdings (outposts, forces)", group = "General",
         keyboard = { Control.Single(Button.KeyboardP) },
     }),
 

@@ -1524,6 +1524,7 @@ function Meridian:onInput(data)
     end
 
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
+                         { GeneralActions.Fleet, "fleet" },
                          { GeneralActions.Standings, "standings" }, { GeneralActions.Career, "career" },
                          { GeneralActions.Holdings, "holdings" }, { GeneralActions.Academy, "academy" } }) do
         if w[1]:isPressed() and self:overviewAvailable() and self:isTravelGame() then self:toggleWindow(w[2]) end

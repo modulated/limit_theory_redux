@@ -37,6 +37,7 @@ local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem"
 ---@field presets table<integer, FittingPreset[]>
 ---@field nextId integer the id the next commissioned ship gets
 ---@field activeId integer|nil the ship being flown
+---@field NAME_MAX integer the longest name a ship can have
 ---@field hullOf fun(ship: PlayerShip|nil): HullDefinition|nil
 ---@field traitOf fun(ship: PlayerShip|nil): FittingDefinition|nil
 ---@field fittingCount fun(ship: PlayerShip|LoadoutComponent|nil): integer
@@ -51,12 +52,13 @@ local PlayerFleet = {
     nextId = 1,
     ---@type integer|nil the ship being flown
     activeId = nil,
+    NAME_MAX = 28,
 }
 
 ---@class (exact) PlayerShip
 ---@field id integer
 ---@field hullId integer
----@field name string what the refit screen calls it: its hull's name
+---@field name string what its pilot calls it: its hull's name until renamed
 ---@field mountSizes table<string, string>|nil mount id -> its size class, from the built ship
 ---@field stationKey string|nil where it is parked (nil while it is flown)
 ---@field weapons table<string, integer> mount id -> fitting id
@@ -120,6 +122,16 @@ end
 ---@return PlayerShip|nil
 function PlayerFleet:get(id)
     return self.ships[id]
+end
+
+--- Call a ship something else. With nothing in it, it goes by its hull's
+--- name again.
+---@param ship PlayerShip
+---@param name string
+function PlayerFleet:rename(ship, name)
+    local clean = name:gsub("%c", ""):gsub("%s+", " "):match("^%s*(.-)%s*$") or ""
+    local hull = self.hullOf(ship)
+    ship.name = clean ~= "" and clean:sub(1, self.NAME_MAX) or hull and hull.displayName or ship.name
 end
 
 --- The hull a ship is.
@@ -569,7 +581,9 @@ end
 ---@return string
 function PlayerFleet.classLine(ship)
     local hull = PlayerFleet.hullOf(ship)
-    return string.format("Class %s", hull and hull.class or "?")
+    local class = string.format("Class %s", hull and hull.class or "?")
+    -- (a renamed ship: what it is, too)
+    return ship and hull and ship.name ~= hull.displayName and hull.displayName .. " · " .. class or class
 end
 
 ------------------------------------------------------------------------------

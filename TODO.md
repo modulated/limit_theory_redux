@@ -17,8 +17,6 @@ In order: each step builds on the one before.
 3. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
-   - [ ] Ships the player can rename, and a fleet list away from the station screen (you can only
-         see the ships parked where you are standing).
    - [ ] Balance: trading inside one system pays only about 11,000 credits an hour (safe work pays
          20,000-35,000), and crafting in some systems pays nothing. Tune with
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.

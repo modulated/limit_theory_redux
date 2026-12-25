@@ -527,5 +527,18 @@ do
         "an empty slot or an unknown ref leads to nothing")
 end
 
+print("Renaming a ship")
+do
+    local ship = assert(PlayerFleet:reset("Harpy"))
+    check(PlayerFleet.classLine(ship) == "Class S", "a ship by its hull's name shows its class alone")
+    PlayerFleet:rename(ship, "  Last \n Light ")
+    check(ship.name == "Last Light", "a new name is tidied up: " .. ship.name)
+    check(PlayerFleet.classLine(ship) == "Harpy · Class S", "and its hull is shown beside its class")
+    PlayerFleet:rename(ship, ("x"):rep(80))
+    check(#ship.name == PlayerFleet.NAME_MAX, "a long one is cut short")
+    PlayerFleet:rename(ship, "  ")
+    check(ship.name == "Harpy", "and none at all is its hull's name again")
+end
+
 print(string.format("\ntest-ship-fitting-and-fleet: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end
