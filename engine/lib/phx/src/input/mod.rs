@@ -32,7 +32,9 @@ pub struct Input {
     auto_hide_cursor: bool,
     user_changes: Vec<UserChange>,
 
-    // TODO: add support for multiple devices per type (like with gamepad)
+    // One state for each type: what any keyboard or any mouse does is the
+    // player's input, whichever of them is used. The gamepads are told apart
+    // inside theirs, for the scripts that ask by id.
     keyboard_state: KeyboardState,
     mouse_state: MouseState,
     touchpad_state: TouchpadState,

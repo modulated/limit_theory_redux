@@ -103,10 +103,8 @@ In order: each step builds on the one before.
       order mismatch; `Rng::get_int` endpoint bias (fixing it changes every generated system);
       `File::close` doesn't close FD (`engine/lib/phx/src/system/file.rs`).
 - [ ] **EventBus:** clean up `frame_stage_requests`/`current_message_request` on Lua error.
-- [ ] **Unimplemented window and touch events** in `engine/lib/phx/src/engine/main_loop.rs`
-      (`ScaleFactorChanged` doesn't notify renderer, `Resized` `try_resize` can drop final resize).
-- [ ] **Window position:** `Automatic` and `Centered` do not work (`engine/lib/phx/src/window/mod.rs`).
-- [ ] **Input:** only one device per type except gamepads (`engine/lib/phx/src/input/mod.rs`).
+- [ ] **Touch and input-method text entry** (Chinese, Japanese and Korean typing) are not handled
+      in `engine/lib/phx/src/engine/main_loop.rs`.
 - [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua`).
 - [ ] **Lua FFI `Type` hacks** (`script/Core/CFFI/Type.lua`) and `PayloadConverter.Cache`
       unbounded leak (`script/Core/Util/PayloadConverter.lua`).

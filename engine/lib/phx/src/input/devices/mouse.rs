@@ -54,6 +54,7 @@ pub struct MouseState {
     button_state: ButtonState<{ MouseControl::SIZE }>,
     axis_state: AxisState<{ MouseControl::SIZE }>,
 
+    /// In logical pixels, from the window's top left corner.
     position: Vec2,
     in_window: bool,
     /// Raw motion events (`update_raw_delta`) have arrived: they are the

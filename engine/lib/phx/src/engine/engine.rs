@@ -167,6 +167,15 @@ fn build_event_loop() -> EventLoop<()> {
         .expect("Failed to build event loop")
 }
 
+/// How much larger a window is with its title bar and borders.
+fn window_frame(window: &winit::window::Window) -> PhysicalSize<u32> {
+    let (outer, inner) = (window.outer_size(), window.inner_size());
+    PhysicalSize::new(
+        outer.width.saturating_sub(inner.width),
+        outer.height.saturating_sub(inner.height),
+    )
+}
+
 impl Engine {
     /// `event_loop` None: headless, with no window and a renderer without a
     /// GPU (every draw is dropped); the game's own logic runs as usual.
@@ -211,13 +220,13 @@ impl Engine {
             info!("Present mode forced to {mode:?} by --present-mode");
             window.present_mode = mode;
         }
-        let cache = CachedWindow {
-            window: window.clone(),
-        };
-        let scale_factor = window.scale_factor();
         let (winit_window, mut renderer) = match event_loop {
             Some(event_loop) => {
                 let winit_window = WinitWindow::new(event_loop, &window);
+                // The display's scale: most systems report only a change of it
+                window
+                    .resolution
+                    .set_scale_factor(winit_window.window().scale_factor());
                 // Every GPU-touching type submits through this renderer - see
                 // doc/engine/render-thread.md. The surface bundle moves to the
                 // render thread for good; frame end goes through
@@ -226,8 +235,8 @@ impl Engine {
                 let bundle = winit_window
                     .create_wgpu_surface(
                         window.present_mode,
-                        window.width() as u32,
-                        window.height() as u32,
+                        window.physical_width(),
+                        window.physical_height(),
                     )
                     .expect("Failed to create wgpu surface bundle for renderer");
                 let renderer = Renderer::start(bundle).expect("Failed to start renderer");
@@ -247,7 +256,10 @@ impl Engine {
             renderer.attach_stats_sink(sink);
         }
 
-        let hmgui = HmGui::new(&mut renderer, scale_factor);
+        let hmgui = HmGui::new(&mut renderer, window.scale_factor());
+        let cache = CachedWindow {
+            window: window.clone(),
+        };
 
         Self {
             init_time: TimeStamp::now(),
@@ -429,6 +441,7 @@ impl Engine {
                     winit_window.window().available_monitors(),
                     winit_window.window().primary_monitor(),
                     winit_window.window().current_monitor(),
+                    window_frame(winit_window.window()),
                 ) {
                     winit_window.window().set_outer_position(position);
                 }
@@ -622,6 +635,7 @@ impl Engine {
                 winit_window.window().available_monitors(),
                 winit_window.window().primary_monitor(),
                 winit_window.window().current_monitor(),
+                window_frame(winit_window.window()),
             )
         {
             let should_set = match winit_window.window().outer_position() {
