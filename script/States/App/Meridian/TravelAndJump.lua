@@ -47,16 +47,23 @@ return function(MeridianClass, D)
 --- system's stations, which belong to them.
 function Meridian:ensureGalaxy()
     if self.galaxy or not self.starSystem then return end
+    self:chartGalaxy(assert(self.systemOrigin, "the first system has a place"))
+    -- The first system has its name now
+    self:nameCelestials()
+end
+
+--- The galaxy, from the game's seed and where its first system lies.
+---@param origin Position
+function Meridian:chartGalaxy(origin)
+    self.galaxyOrigin = origin
     -- A seed of its own, next to the game seed (RNG.Create mixes the
     -- seed, so neighbouring seeds give unrelated streams)
-    self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = self.systemOrigin },
+    self.galaxy = GalaxyGenerator:generate(self.seed + 1, { position = origin },
         UniverseScaleConfig.universe, GameRules:galaxyConfig())
     self:assignRulesets()
     for _, line in ipairs(GalaxyGenerator:describe(self.galaxy)) do
         Log.Debug("Galaxy: %s", line)
     end
-    -- The first system has its name now
-    self:nameCelestials()
 end
 
 function Meridian:spawnJumpGates()
@@ -677,24 +684,6 @@ function Meridian:queueJumpBuild()
     self:queueSceneBuild("jump", REBUILD_DELAY_FRAMES, build)
 end
 
---- Enter jump transit directly from idle for a cross-system save load
---- (called from SaveAndLifecycle:finishLoad, skipping spool and departure fade).
----@param targetSystemId integer
----@param targetName string
----@param arrival SavedPlayer
-function Meridian:beginSaveJumpTransit(targetSystemId, targetName, arrival)
-    self.flow:to(Phase.Jumping, "to the saved system")
-    jumpFsm(self):to(JumpPhase.Transit, "save load to " .. targetName)
-    self.jump = {
-        from = nil,
-        to = targetSystemId,
-        name = targetName,
-        frames = REBUILD_DELAY_FRAMES,
-        arrival = arrival,
-    }
-    self:queueJumpBuild()
-end
-
 --- The first half of a jump, under the loading screen: the system left
 --- behind is recorded and taken down.
 ---@param depart { gate: JumpGatePlacement|{ destination: GalaxySystem }, drive: boolean|nil, from: integer, to: integer }
@@ -730,17 +719,13 @@ function Meridian:leaveSystem(depart)
     UIViewInGame:setPlayer(nil)
 end
 
---- The second half of a jump: build the destination system around the ship.
+--- Build a system of the galaxy other than the one the game began in: its
+--- sky, star, planets, stations and gates.
+---@param system GalaxySystem
+---@param helm fun()|nil the ship is built with it (a loaded game's: none yet)
 ---@async
-function Meridian:finishJump()
-    local jump = assert(self.jump, "no jump is under way")
-    local galaxy = assert(self.galaxy, "a jump needs a galaxy")
-    local system = galaxy.systems[jump.to]
-    self.currentSystemId = jump.to
-    require("Modules.Progression.Academy"):note("jump")
-    -- The system left is decided now (with what the player did there)
-    Polities:enter(jump.to)
-
+function Meridian:formSystem(system, helm)
+    -- (the scenario's own things belong to its own system: here it is plain travel)
     self.scenario = {
         id = self.scenario.id,
         name = self.scenario.name,
@@ -760,18 +745,29 @@ function Meridian:finishJump()
     self.sceneConstructs = {}
     LoadingScreen.stage("Forming " .. (system.name or "the system"), 0.25)
     self:generateUniverse(system.ruleset, system.seed)
+    if helm then helm() end
     LoadingScreen.stage("Building stations", 0.58)
     self:spawnStations()
     LoadingScreen.stage("Opening the gates", 0.70)
     self:spawnJumpGates()
     self.gateWatch = JumpGateSystem:watch(self.jumpGates)
+end
+
+--- The second half of a jump: build the destination system around the ship.
+---@async
+function Meridian:finishJump()
+    local jump = assert(self.jump, "no jump is under way")
+    local galaxy = assert(self.galaxy, "a jump needs a galaxy")
+    local system = galaxy.systems[jump.to]
+    self.currentSystemId = jump.to
+    require("Modules.Progression.Academy"):note("jump")
+    -- The system left is decided now (with what the player did there)
+    Polities:enter(jump.to)
+
+    self:formSystem(system)
     LoadingScreen.stage("Arriving", 0.78)
 
-    if jump.arrival then
-        -- A loaded game arriving where it was saved
-        self:placeShipFromSave(jump.arrival)
-        if not jump.arrival.position then self:placeShipAtArrival(nil) end
-    elseif jump.drive then
+    if jump.drive then
         -- The jump drive: in the system's open space, no gate
         self:placeShipAtArrival(nil)
     else
@@ -788,25 +784,21 @@ function Meridian:finishJump()
     self.jump = nil
     self.flow:to(Phase.InSystem, "arrived")
     -- A moment unseen on arrival, while the ship holds still (updateArrivalGrace)
-    if not jump.arrival then self:startArrivalGrace() end
+    self:startArrivalGrace()
     if jumpFsm(self):is(JumpPhase.Transit) then
-        jumpFsm(self):to(JumpPhase.Idle, jump.arrival and "save load arrived" or "arrived without grace")
+        jumpFsm(self):to(JumpPhase.Idle, "arrived without grace")
     end
     self.jumpFade = nil -- the loading screen fades out over the arrival
     self.systemBanner = SYSTEM_BANNER_TIME
     self:resetShipVoiceState(false)
     require("Modules.Exploration.Managers.SystemSurveyLog"):recordSystemVisit(self)
-    if jump.arrival then
-        self:dockFromSave(jump.arrival)
-    else
-        FeedbackCue.emit("jump_arrive")
-        ShipVoice.play("jump_complete", { skipCue = true })
-        self:announceSystemSecurity()
-        self:autosave()
-        self:continueCourse()
-        if self.pendingHomeDock and self.homeStation and self.homeStation.systemId == (self.currentSystemId or 1) then
-            self:navigateHome()
-        end
+    FeedbackCue.emit("jump_arrive")
+    ShipVoice.play("jump_complete", { skipCue = true })
+    self:announceSystemSecurity()
+    self:autosave()
+    self:continueCourse()
+    if self.pendingHomeDock and self.homeStation and self.homeStation.systemId == (self.currentSystemId or 1) then
+        self:navigateHome()
     end
 end
 

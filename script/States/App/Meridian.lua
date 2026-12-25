@@ -156,6 +156,8 @@
 ---@field public startSettings CustomSettings|nil
 ---@field public staticStarSystem boolean|nil
 ---@field public systemOrigin Position|nil
+---@field public galaxyOrigin Position|nil where the first system lies
+---@field public failedLoad { slot: string, backup: boolean, problem: string }|nil a save that would not build
 ---@field public targetFaction string|nil
 ---@field public targetName string|nil
 ---@field public wageTimer number|nil
@@ -253,7 +255,6 @@
 ---@field name string the destination's name
 ---@field frames integer frames left before the build
 ---@field drive boolean|nil the jump drive (no gate: arrives in open space)
----@field arrival SavedPlayer|nil a loaded game's ship, placed where it was saved
 
 ---@alias SceneBuildKind "start"|"load"|"jump"
 

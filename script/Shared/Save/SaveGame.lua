@@ -36,8 +36,8 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 --- Loading runs the game's own paths rather than a third way of building a
 --- world: a new game from the saved seed and scenario, with the persistent
 --- state put back between its reset and its first build (so the ship is
---- built in the saved hull), and then, for a save in another system, the
---- rebuild a jump does, into that system.
+--- built in the saved hull). A save in another system builds that one alone
+--- (Meridian:buildSavedSystem).
 ---
 --- `schema` is the version of this layout. A save of any other schema is
 --- refused, and so is one missing a section: there are no upgrades from
@@ -65,7 +65,8 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field stopWorker fun()
 ---@field saveAsync fun(game: Meridian, slot: string): boolean, string|nil, SaveErrorCode|nil
 ---@field save fun(game: Meridian, slot: string): boolean, string|nil, SaveErrorCode|nil
----@field read fun(slot: string): SaveMeta|nil, SaveGameState|string|nil, boolean|nil, SaveErrorCode|nil
+---@field hasBackup fun(slot: string): boolean
+---@field read fun(slot: string, backup?: boolean): SaveMeta|nil, SaveGameState|string|nil, boolean|nil, SaveErrorCode|nil
 ---@field isCompatible fun(meta: SaveGameMeta|SaveMeta|nil): boolean
 ---@field list fun(): SaveSlotEntry[]
 ---@field listCached fun(): SaveSlotEntry[]
@@ -79,7 +80,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 49
+SaveGame.SCHEMA = 50
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
@@ -289,6 +290,7 @@ end
 ---@field settings CustomSettings|nil
 ---@field seed PackedSeed
 ---@field system integer
+---@field origin NpcPoint where the first system lies: the galaxy is charted from it
 ---@field time number
 ---@field course integer[]|nil
 ---@field hostilityAccepted table<string, boolean>
@@ -403,6 +405,7 @@ function SaveGame.capture(game)
         }
     end
 
+    local origin = game.galaxyOrigin or Position(0, 0, 0)
     ---@type SaveGameState
     local state = {
         schema = SaveGame.SCHEMA,
@@ -411,6 +414,7 @@ function SaveGame.capture(game)
             settings = copy(game.startSettings),
             seed = SaveGame.packSeed(game.seed),
             system = game.currentSystemId or 1,
+            origin = { x = origin.x, y = origin.y, z = origin.z },
             time = game.simTime or 0,
             course = copy(game.course),
             hostilityAccepted = copy(game.hostilityAccepted) or {},
@@ -833,15 +837,21 @@ function SaveGame.save(game, slot)
     return SaveFile.write(SaveGame.path(slot), SaveGame.summary(game, slot), state)
 end
 
+--- Whether a slot has a backup: the save before its last.
+---@param slot string
+---@return boolean
+function SaveGame.hasBackup(slot) return SaveFile.exists(SaveGame.path(slot) .. ".bak") end
+
 --- Read a slot.
 ---@param slot string
+---@param backup boolean|nil only its backup
 ---@return SaveMeta|nil meta
 ---@return SaveGameState|string|nil state or the problem
 ---@return boolean|nil fromBackup
 ---@return SaveErrorCode|nil code
-function SaveGame.read(slot)
+function SaveGame.read(slot, backup)
     SaveGame.flushAsync()
-    local meta, state, fromBackup, readCode = SaveFile.read(SaveGame.path(slot))
+    local meta, state, fromBackup, readCode = SaveFile.read(SaveGame.path(slot) .. (backup and ".bak" or ""))
     if not meta or type(state) ~= "table" then
         return nil, type(state) == "string" and state or nil, nil, readCode or SaveError.Code.CorruptPayload
     end
@@ -849,7 +859,7 @@ function SaveGame.read(slot)
     if not ok then return nil, problem, nil, checkCode end
     -- Checked: this build's schema, every section there
     ---@cast state -SaveDataTable
-    return meta, state, fromBackup, nil
+    return meta, state, backup or fromBackup, nil
 end
 
 ---@class SaveGameMeta

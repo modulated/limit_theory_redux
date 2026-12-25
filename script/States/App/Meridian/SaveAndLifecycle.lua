@@ -124,11 +124,13 @@ end
 
 --- Load a slot: the game in progress (if any) ends, and the saved one is
 --- made again from its seed and put back as it was.
+--- A save that will not build (`abandonLoad`) is tried again from its backup.
 ---@param slot string
+---@param backup boolean|nil read the backup, not the save
 ---@return boolean ok
 ---@return string|nil problem
 ---@return SaveErrorCode|nil code
-function Meridian:loadGame(slot)
+function Meridian:loadGame(slot, backup)
     SaveGame.flushAsync()
     -- Who asked (a menu button, a key, the death screen): in the log, so a
     -- load nobody meant can be traced to its caller
@@ -137,7 +139,7 @@ function Meridian:loadGame(slot)
     if not self.flow:can(Phase.Loading) then
         return false, phaseBlockReason(self.flow and self.flow.phase)
     end
-    local meta, state, fromBackup, code = SaveGame.read(slot)
+    local meta, state, fromBackup, code = SaveGame.read(slot, backup)
     -- No meta: `state` is the problem
     if not meta or type(state) ~= "table" then
         local problem = tostring(state)
@@ -153,7 +155,10 @@ function Meridian:loadGame(slot)
     -- later, as a jump does: the GPU frees the old scene's
     -- textures only once the frames that drew them are done, and building at
     -- once would need room for both
-    if self._simTunnel then self:endGame() end
+    if self._simTunnel then
+        self:endGame()
+        UIRouter:setCurrentPage("Main_Menu") -- (no HUD over a game that is gone)
+    end
     self:cleanupMenuBackground()
     if GameState.paused then GameState:Unpause() end
     self.flow:to(Phase.Loading, SaveGame.nameOf(slot))
@@ -171,13 +176,18 @@ function Meridian:loadGame(slot)
         or Scenarios.default
     ---@async
     local function build()
+        self.loading, self.startingUp = true, true
+        ---@async
+        local function start() self:startGame(seed, scenario, state) end
+        local ok, problem = xpcall(start, debug.traceback)
+        self.loading, self.startingUp = false, false
+        if not ok then
+            self.failedLoad = { slot = slot, backup = fromBackup == true, problem = tostring(problem) }
+            return
+        end
         -- The pilot goes on saving into its own slot
         self.saveSlot = slot
-        self.loading, self.startingUp = true, true
-        self:startGame(seed, scenario, state)
-        self.loading, self.startingUp = false, false
-        -- A save in another system goes on to it (a jump, its own build)
-        if not self.jump then LoadingScreen.finish() end
+        LoadingScreen.finish()
         self:welcome(true)
         if fromBackup then
             self:notify("The last save was damaged: the one before it was loaded.", { 1.0, 0.7, 0.3 })
@@ -185,6 +195,28 @@ function Meridian:loadGame(slot)
     end
     self:queueSceneBuild("load", REBUILD_DELAY_FRAMES, build)
     return true
+end
+
+--- A save that could not be built, once its build has stopped: what there is
+--- of it goes, and its backup is loaded instead. With none (or that one no
+--- better), the main menu says so. The save itself is left as it was.
+function Meridian:abandonLoad()
+    local failed = self.failedLoad
+    if not failed then return end
+    self.failedLoad = nil
+    Log.Warn("Load of %s failed as it was built%s: %s", failed.slot, failed.backup and " (its backup)" or "", failed.problem)
+    self.saveSlot = nil
+    local ok, problem = pcall(function() self:endGame() end)
+    if not ok then
+        Log.Warn("Load: clearing up after it: %s", tostring(problem))
+        self.playerShip = nil
+        self.flow:to(Phase.Menu, "load failed")
+    end
+    if not failed.backup and SaveGame.hasBackup(failed.slot) and self:loadGame(failed.slot, true) then return end
+    LoadingScreen.finish()
+    SaveGame.lastProblem = SaveError.format(SaveError.Code.CorruptPayload,
+        { action = "load", pilot = SaveGame.nameOf(failed.slot) })
+    self:initMainMenu()
 end
 
 --- Queue a cooperative scene build (start, load, or jump) to run after
@@ -229,6 +261,7 @@ end
 function Meridian:tickSceneBuild()
     if self.buildTask then
         self:stepBuild()
+        if self.failedLoad and not self.buildTask then self:abandonLoad() end
         return true
     end
     local fsm = sceneBuildFsm(self)
@@ -455,7 +488,8 @@ function Meridian:startGame(seed, scenario, load)
     RenderCoreSystem:setDebugPhysics(self.world)
 
     LoadingScreen.stage("Charting the galaxy", 0.10)
-    self:createSkybox()
+    local elsewhere = load ~= nil and load.game.system ~= 1
+    if not elsewhere then self:createSkybox() end
     self:resetGalaxy()
     -- A saved game: what the player owns and has done goes back before
     -- anything is built, so the ship is built in the saved hull
@@ -463,7 +497,11 @@ function Meridian:startGame(seed, scenario, load)
         LoadingScreen.stage("Restoring your holdings", 0.18)
         SaveGame.restoreManagers(self, load)
     end
-    self:buildScene()
+    if load and elsewhere then
+        self:buildSavedSystem(load)
+    else
+        self:buildScene()
+    end
     LoadingScreen.stage("Taking the helm", 0.92)
 
     -- Player controller owns camera modes, input routing, and ship reference
@@ -511,24 +549,25 @@ function Meridian:startGame(seed, scenario, load)
     if load then self:finishLoad(load) end
 end
 
---- The rest of loading, once the game's own start has run: into the saved
---- system the way a jump goes (if the save was elsewhere), and the ship where
---- it was.
+--- A game saved in another system than its first: that system, and no other.
+---@param load SaveGameState
+---@async
+function Meridian:buildSavedSystem(load)
+    local origin = load.game.origin
+    self:chartGalaxy(Position(origin.x, origin.y, origin.z))
+    local system = assert(assert(self.galaxy).systems[load.game.system], "the save's system is not in its galaxy")
+    self.currentSystemId = system.id
+    require("Modules.NPC.Polities"):enter(system.id)
+    self:formSystem(system, function() self:spawnPlayerShip() end)
+    LoadingScreen.stage("Ships under way", 0.82)
+    self:populateSystem()
+    self.systemBanner = SYSTEM_BANNER_TIME
+end
+
+--- The rest of loading, once the game's own start has run: the ship where it
+--- was, docked if it was.
 ---@param state SaveGameState
 function Meridian:finishLoad(state)
-    local saved = state.game and state.game.system or 1
-    if self.galaxy and saved ~= self.currentSystemId and self.galaxy.systems[saved] then
-        -- The rebuild a jump does (finishJump), arriving where the save was
-        -- rather than at a gate
-        self:beginSaveJumpTransit(saved, self.galaxy.systems[saved].name, state.player or {})
-        self:destroyScene(true)
-        if self.skybox then
-            Registry:destroyEntity(self.skybox, Enums.Registry.EntityDestroyMode.DestroyChildren)
-            self.skybox = nil
-        end
-        UIViewInGame:setPlayer(nil)
-        return
-    end
     self:placeShipFromSave(state.player or {})
     self:dockFromSave(state.player or {})
 end

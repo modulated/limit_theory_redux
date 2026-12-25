@@ -199,11 +199,7 @@ GPU on a GTX 1660 class card at High, 60 fps on an integrated GPU at Low, and no
 
 ## 6. Lua & Gameplay Correctness
 
-- [ ] **Multi-system load:** avoid building system 1 before jumping when loading a save in another
-      system (`Meridian:loadGame` in `script/States/App/Meridian/SaveAndLifecycle.lua`).
-- [ ] **Scene teardown & gate sync:** tear down `reputationListening` closures
-      (`script/States/App/Meridian/SaveAndLifecycle.lua`); sync jump gate positions with orbiting
-      planets/rings (`script/Modules/Navigation/Managers/JumpGateGenerator.lua`,
+- [ ] **Gate sync:** sync jump gate positions with orbiting planets/rings (`script/Modules/Navigation/Managers/JumpGateGenerator.lua`,
       `script/Modules/CelestialObjects/Systems/OrbitalSystem.lua`).
 - [ ] **Settings & core Lua utils:** fix `IOEx` `io.mkdir` (`script/Core/LuaExtensions/IOEx.lua`)
       and `InitFiles:writeUserInits` (`script/Core/Util/InitFiles.lua`); throttle
