@@ -80,9 +80,14 @@ local function buildSkyline(k, s)
     k:body(deck, { { -1.9, 5.6, 3.7 }, { -1.1, 8.8, 6.0 }, { 0.35, 8.8, 6.0 }, { 0.95, 7.6, 4.9 } })
     k:dress({ faces[1], faces[2], faces[4], faces[5] }, 3 + s, 0.16, 1.6, 0.5)
     for i, face in ipairs(faces[3]) do
-        k:windows(face, 9 + i + s, 0.5)
-        k:clutter(face, 4 + i + s, 0.9, 0.45)
         local mouths = max(1, floor(face.w / 2.7))
+        ---@type StationUVRect[]
+        local hangarBounds = {}
+        for b = 1, mouths do
+            hangarBounds[b] = StationKit.hangarBounds(face, (b - 0.5) / mouths, 0.47, 1.35, 0.62)
+        end
+        k:windows(face, 9 + i + s, 0.5, hangarBounds)
+        k:clutter(face, 4 + i + s, 0.9, 0.45, nil, hangarBounds)
         for b = 1, mouths do k:hangar(face, (b - 0.5) / mouths, 0.47, 1.35, 0.62) end
         k:block(k.trim, face, 0.5, 0.06, face.w * 0.99, 0.12, 0.16)
         k:block(k.trim, face, 0.5, 0.95, face.w * 0.99, 0.10, 0.12)
@@ -146,7 +151,7 @@ local function buildSkyline(k, s)
             k:gun({ side * 7.1, 1.9, side * way * 2.4 }, { side * 7.0, 0.7, side * way * 2.2 })
         end
         for _, side in ipairs({ 1, -1 }) do
-            k:gun({ side * 4.0, -0.9, side * way * -7.6 }, { side * 4.0, -1.0, side * way * -5.6 })
+            k:gun({ side * 4.0, -0.9, side * way * -7.6 }, { side * 4.0, -1.0, side * way * -5.6 }, { 0, -1, 0 })
         end
     end
 end
@@ -388,7 +393,7 @@ local function buildLantern(k, s)
     end
     for _, i in ipairs({ 0, 2, 3 }) do
         local c, n = cos(i / 5 * 2 * pi), -sin(i / 5 * 2 * pi)
-        k:gun({ c * 5.0, -6.0, n * 5.0 }, { c * 3.8, -6.1, n * 3.8 })
+        k:gun({ c * 5.0, -6.0, n * 5.0 }, { c * 3.8, -6.1, n * 3.8 }, { 0, -1, 0 })
     end
 end
 
@@ -588,8 +593,9 @@ local function buildShipyard(k, s)
 
     for _, way in ipairs({ 1, -1 }) do
         for _, row in ipairs({ { 3.5, 6.2, 2.4, 6.2 }, { -2.2, -7.5, -2.6, -6.4 } }) do
+            local normal = row[1] < 0 and { 0, -1, 0 } or nil
             for _, side in ipairs({ 1, -1 }) do
-                k:gun({ side * 8.4, row[1], side * way * row[2] }, { side * 8.4, row[3], side * way * row[4] })
+                k:gun({ side * 8.4, row[1], side * way * row[2] }, { side * 8.4, row[3], side * way * row[4] }, normal)
             end
         end
     end
@@ -631,10 +637,10 @@ local function buildOutpost(k, s)
     k:floodlights(-6.8, 6.8, 9, 0.6)
 
     k:gun({ 6.3, 1.6, 0 }, { 6.3, 0.5, 0 })
-    k:gun({ -2.2, -3.2, 2.8 }, { -0.7, -3.0, 0.7 })
+    k:gun({ -2.2, -3.2, 2.8 }, { -0.7, -3.0, 0.7 }, { 0, -1, 0 })
     k:gun({ -6.3, 1.6, 0 }, { -6.3, 0.5, 0 })
     for _, side in ipairs({ 1, -1 }) do k:gun({ -4.4, 0.4, side * 4.5 }, { -4.4, 0, side * 3.5 }) end
-    k:gun({ 2.2, -3.2, -2.8 }, { 0.7, -3.0, -0.7 })
+    k:gun({ 2.2, -3.2, -2.8 }, { 0.7, -3.0, -0.7 }, { 0, -1, 0 })
     for _, side in ipairs({ 1, -1 }) do k:gun({ 2.7, 0.3, side * 2.0 }, { 2.7, 0, side * 0.5 }) end
 end
 

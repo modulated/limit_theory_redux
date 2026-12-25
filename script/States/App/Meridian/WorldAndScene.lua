@@ -1094,6 +1094,30 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
     local okMesh, turretMeshes = pcall(WeaponModels.getTurretMeshes, weapon)
     local meshes = okMesh and turretMeshes or {}
     local identityRot = Quat and Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
+    ---@param surfaceNormal Vec3f|nil
+    ---@return Quat
+    local function turretLocalRotation(surfaceNormal)
+        if not (surfaceNormal and Quat and Quat.FromLookUp and Vec3f) then
+            return identityRot
+        end
+        local nx, ny, nz = surfaceNormal.x, surfaceNormal.y, surfaceNormal.z
+        local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if len < 1e-6 then
+            return identityRot
+        end
+        nx, ny, nz = nx / len, ny / len, nz / len
+        local rx, ry, rz = 0, 0, -1
+        if math.abs(nz) > 0.99 then
+            rx, ry, rz = 1, 0, 0
+        end
+        local d = rx * nx + ry * ny + rz * nz
+        local fx, fy, fz = rx - d * nx, ry - d * ny, rz - d * nz
+        local fLen = math.sqrt(fx * fx + fy * fy + fz * fz)
+        if fLen < 1e-6 then
+            return identityRot
+        end
+        return Quat.FromLookUp(Vec3f(fx / fLen, fy / fLen, fz / fLen), Vec3f(nx, ny, nz))
+    end
     local turretScale = math.max(weapon.turretScale or 1, (self.cfg and self.cfg.stationScale or 1) * 0.6)
 
     local radius = rbCmp.getRadius and rbCmp:getRadius() or (body.getBoundingRadius and body:getBoundingRadius()) or 1.0
@@ -1117,10 +1141,11 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
             local s = minLocalDist / lpDist
             bodyLocalPos = Position(lp.x * s, lp.y * s, lp.z * s)
         end
+        local localRot = turretLocalRotation(hp.surfaceNormal)
         local worldPos = rbCmp.toWorldScaled and rbCmp:toWorldScaled(bodyLocalPos) or body:getPos()
         local turretEnt = TurretEntity(hp.mountId, bodyLocalPos, meshes, {
             position = worldPos,
-            localRotation = identityRot,
+            localRotation = localRot,
             scale = turretScale,
             weaponId = weaponId,
             weaponRef = weapon.weaponRef,
@@ -1141,7 +1166,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
                 body = turretBody,
                 localPosition = Vec3f(bodyLocalPos.x, bodyLocalPos.y, bodyLocalPos.z),
                 bodyLocalPosition = bodyLocalPos,
-                localRotation = identityRot,
+                localRotation = localRot,
                 surfaceNormal = hp.surfaceNormal,
                 mountSizeClass = hp.mountSizeClass or "M",
                 mountRole = hp.mountRole or "point_defense",
