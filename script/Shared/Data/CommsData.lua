@@ -19,8 +19,7 @@ local CommsData = {}
 ---@type CommsTable|nil
 local cached = nil
 
----@generic T
----@param list T
+---@param list TomlValue
 ---@param path string
 ---@return string[]
 local function validateBucket(list, path)
@@ -29,7 +28,9 @@ local function validateBucket(list, path)
     end
     ---@type string[]
     local out = {}
-    for i, entry in ipairs(list) do
+    for i = 1, #list do
+        ---@type TomlValue
+        local entry = rawget(list, i)
         if type(entry) ~= "string" then
             error(string.format("comms.toml: '%s[%d]' must be a string", path, i), 0)
         end
@@ -38,27 +39,33 @@ local function validateBucket(list, path)
     return out
 end
 
----@generic T
----@param tbl T
+---@param tbl TomlValue
 ---@param prefix string
 ---@return CommsSection
 local function validateSection(tbl, prefix)
     if type(tbl) ~= "table" then return {} end
     ---@type CommsSection
     local out = {}
-    for key, val in pairs(tbl) do
+    ---@type string|integer|nil
+    local key = next(tbl)
+    while key ~= nil do
+        ---@type TomlValue
+        local val = rawget(tbl, key)
         local keyStr = tostring(key)
         local path = prefix .. "." .. keyStr
-        if type(val) == "table" and val[1] ~= nil then
+        if type(val) == "table" and rawget(val, 1) ~= nil then
             out[keyStr] = validateBucket(val, path)
         elseif type(val) == "table" then
             -- Either an empty array or a nested sub-table (e.g. salvage.discover)
             local hasStringKeys = false
-            for k in pairs(val) do
+            ---@type string|integer|nil
+            local k = next(val)
+            while k ~= nil do
                 if type(k) == "string" then
                     hasStringKeys = true
                     break
                 end
+                k = next(val, k)
             end
             if hasStringKeys then
                 out[keyStr] = validateSection(val, path)
@@ -68,6 +75,7 @@ local function validateSection(tbl, prefix)
         else
             error(string.format("comms.toml: '%s' must be a table or array of strings", path), 0)
         end
+        key = next(tbl, key)
     end
     return out
 end
@@ -107,10 +115,14 @@ function CommsData.load()
     local raw = Toml.load("comms.toml")
     ---@type CommsTable
     local data = {}
-    for section, tbl in pairs(raw) do
+    ---@type string|nil
+    local section = next(raw)
+    while section ~= nil do
+        local tbl = raw[section]
         if type(tbl) == "table" then
             data[section] = validateSection(tbl, tostring(section))
         end
+        section = next(raw, section)
     end
     cached = data
     return cached

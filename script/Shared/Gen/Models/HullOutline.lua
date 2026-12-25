@@ -20,7 +20,11 @@ local HullOutline = {}
 function HullOutline.plan(xs, zs, corners, slices)
     ---@type number, number
     local bow, stern = math.huge, -math.huge
-    for _, i in ipairs(corners) do bow, stern = math.min(bow, zs[i]), math.max(stern, zs[i]) end
+    for _, i in ipairs(corners) do
+        local z = zs[i]
+        if z < bow then bow = z end
+        if z > stern then stern = z end
+    end
     local length = stern - bow
     if length <= 0 then return nil end
     ---@type number[]
@@ -31,19 +35,22 @@ function HullOutline.plan(xs, zs, corners, slices)
     ---@param a integer
     ---@param b integer
     local function edge(a, b)
-        local az, bz = (zs[a] - bow) / length * slices, (zs[b] - bow) / length * slices
-        local ax, bx = math.abs(xs[a]), math.abs(xs[b])
+        local az0, bz0 = (zs[a] - bow) / length * slices, (zs[b] - bow) / length * slices
+        local ax0, bx0 = math.abs(xs[a]), math.abs(xs[b])
         if xs[a] * xs[b] < 0 then return end -- (across the middle: its ends' other edges are further out)
-        if az > bz then az, bz, ax, bx = bz, az, bx, ax end
+        local swap = az0 > bz0
+        local az, bz = swap and bz0 or az0, swap and az0 or bz0
+        local ax, bx = swap and bx0 or ax0, swap and ax0 or bx0
         local first = math.max(1, math.min(slices, math.floor(az) + 1))
         local last = math.max(1, math.min(slices, math.ceil(bz)))
         for i = first, last do
+            ---@type number
             local reach = math.max(ax, bx)
             if bz - az > 1e-9 then
                 local from, to = math.max(az, i - 1), math.min(bz, i)
                 reach = math.max(ax + (bx - ax) * (from - az) / (bz - az), ax + (bx - ax) * (to - az) / (bz - az))
             end
-            half[i] = math.max(half[i], reach)
+            if reach > half[i] then half[i] = reach end
         end
     end
     for t = 1, #corners - 2, 3 do
@@ -53,7 +60,9 @@ function HullOutline.plan(xs, zs, corners, slices)
     end
     ---@type number
     local halfBeam = 0
-    for _, w in ipairs(half) do halfBeam = math.max(halfBeam, w) end
+    for _, w in ipairs(half) do
+        if w > halfBeam then halfBeam = w end
+    end
     return { halfWidths = half, bow = bow, length = length, halfBeam = halfBeam }
 end
 

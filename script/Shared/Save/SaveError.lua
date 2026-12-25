@@ -30,8 +30,13 @@ SaveError.Code = {
 
 ---@type table<string, SaveErrorCode>
 local KNOWN_CODES = {}
-for _, value in pairs(SaveError.Code) do
+---@type string|nil
+local codeKey = next(SaveError.Code)
+while codeKey ~= nil do
+    ---@type SaveErrorCode
+    local value = rawget(SaveError.Code, codeKey)
     KNOWN_CODES[value] = value
+    codeKey = next(SaveError.Code, codeKey)
 end
 
 ---@class (exact) SaveErrorContext

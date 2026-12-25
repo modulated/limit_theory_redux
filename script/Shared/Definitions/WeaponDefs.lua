@@ -398,8 +398,11 @@ for _, v in ipairs(MARK_II) do
     if base then
         ---@class (exact) WeaponDefinitionConstructor
         local spec = {}
-        for k, value in pairs(base) do
-            rawset(spec, k, value)
+        ---@type string|nil
+        local k = next(base)
+        while k ~= nil do
+            rawset(spec, k, rawget(base, k))
+            k = next(base, k)
         end
         spec.id = v.id
         spec.name = base.name .. ", Anointed"
@@ -457,8 +460,11 @@ for _, v in ipairs(FACTION_GUNS) do
     if base then
         ---@class (exact) WeaponDefinitionConstructor
         local spec = {}
-        for k, value in pairs(base) do
-            rawset(spec, k, value)
+        ---@type string|nil
+        local k = next(base)
+        while k ~= nil do
+            rawset(spec, k, rawget(base, k))
+            k = next(base, k)
         end
         spec.id = v.id
         spec.name = v.name
@@ -478,8 +484,11 @@ for _, v in ipairs(require("Shared.Data.WeaponClassData").variants()) do
     local base = assert(WeaponRegistry:get(v.baseId), "the gun a variant starts from")
     ---@class (exact) WeaponDefinitionConstructor
     local spec = {}
-    for k, value in pairs(base) do
-        rawset(spec, k, value)
+    ---@type string|nil
+    local k = next(base)
+    while k ~= nil do
+        rawset(spec, k, rawget(base, k))
+        k = next(base, k)
     end
     spec.id = v.id
     spec.baseWeaponId = v.baseId

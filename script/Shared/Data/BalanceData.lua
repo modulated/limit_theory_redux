@@ -41,10 +41,12 @@ local missionsCache = nil
 
 --- Convert a TOML table with numeric string keys ("0", "1", ...) into a
 --- Lua table with integer keys ([0], [1], ...).
----@generic V
----@param tbl table<string, V>|nil
----@return table<integer, V>
+---@overload fun(tbl: table<string, NpcHostilityLevel>|nil): table<integer, NpcHostilityLevel>
+---@overload fun(tbl: table<string, integer[]>|nil): table<integer, integer[]>
+---@param tbl table<string, NpcHostilityLevel|integer[]>|nil
+---@return table<integer, NpcHostilityLevel|integer[]>
 local function intKeyMap(tbl)
+    ---@type table<integer, NpcHostilityLevel|integer[]>
     local out = {}
     if tbl then
         for k, v in pairs(tbl) do
@@ -298,8 +300,11 @@ function BalanceData.missions()
     ---@type table<string, integer[]>
     local tiersByHostilityStr = {}
     if bTiersByHostilityRaw then
-        for k in pairs(bTiersByHostilityRaw.entry) do
+        ---@type string|nil
+        local k = next(bTiersByHostilityRaw.entry)
+        while k ~= nil do
             tiersByHostilityStr[k] = bTiersByHostilityRaw:intList(k)
+            k = next(bTiersByHostilityRaw.entry, k)
         end
     end
     ---@type BountyTierConfig[]

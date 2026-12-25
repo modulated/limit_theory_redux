@@ -257,13 +257,19 @@ local ROMAN_NUMERALS = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX",
 local function weaponName(id)
     if not weaponNames then
         weaponNames = {}
-        for name, typeId in pairs(Enums.Weapon.Type) do
-            local spaced = name:gsub("(%l)(%u)", "%1 %2")
-            spaced = spaced:gsub("Mk(%d+)$", function(digits)
+        ---@type string|nil
+        local name = next(Enums.Weapon.Type)
+        while name ~= nil do
+            ---@type integer
+            local typeId = rawget(Enums.Weapon.Type, name)
+            ---@type string
+            local spaced = (name:gsub("(%l)(%u)", "%1 %2"))
+            spaced = (spaced:gsub("Mk(%d+)$", function(digits)
                 local n = tonumber(digits)
                 return "Mk " .. ((n and ROMAN_NUMERALS[n]) or digits)
-            end)
+            end))
             weaponNames[typeId] = spaced
+            name = next(Enums.Weapon.Type, name)
         end
     end
     return weaponNames[id]

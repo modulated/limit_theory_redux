@@ -94,7 +94,9 @@ local function configOres()
     end
     if total <= 0 then
         ores = all
-        total = allTotal
+        ---@type number
+        local fallbackTotal = allTotal
+        total = fallbackTotal
     end
     assert(total > 0, "no ores: res/data/ores.toml has an empty [fallback]")
     ores.total = total
@@ -118,7 +120,7 @@ local function fieldComposition(field)
         if not entity then break end
         local cmp = entity:get(CelestialComponents.Composition)
         composition = cmp and cmp:getComposition()
-        if type(composition) == "table" and #composition > 0 then break end
+        if composition and #composition > 0 then break end
         composition = nil
         local parentCmp = entity:get(CoreComponents.Parent)
         entity = parentCmp and parentCmp:getParent() or nil
@@ -134,7 +136,9 @@ local function fieldComposition(field)
     local all = { total = 0 }
     ---@type number
     local allTotal = 0
-    for _, entry in ipairs(composition) do
+    ---@type OreEntry[]
+    local entries = composition
+    for _, entry in ipairs(entries) do
         local def = entry.id and Items:getDefinition(entry.id)
         local weight = entry.weight or 1
         if def and weight > 0 then

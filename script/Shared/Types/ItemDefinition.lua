@@ -20,7 +20,6 @@
 ---@field displayName string|nil
 ---@field description string|nil
 
-local itemDefClass = Class("ItemDefinition")
 ---@class (exact) ItemDefinition
 ---@field id integer
 ---@field group string
@@ -34,7 +33,9 @@ local itemDefClass = Class("ItemDefinition")
 ---@field found boolean|nil
 ---@field new? fun(args: ItemDefinitionConstructor): ItemDefinition|nil
 ---@overload fun(args: ItemDefinitionConstructor): ItemDefinition
-local ItemDefinition = itemDefClass
+local ItemDefinition = Class("ItemDefinition")
+---@type metatable
+local itemDefClass = rawget({ ItemDefinition }, 1)
 
 ---@param args ItemDefinitionConstructor
 ---@return ItemDefinition|nil

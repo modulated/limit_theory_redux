@@ -16,12 +16,13 @@ local LaserProfileRegistry = require("Shared.Registries.LaserProfileRegistry")
 ---@field damagePerSecond number|nil
 ---@field presentation WeaponVisual
 
-local laserProfileClass = Class("LaserProfileDefinition")
 ---@class (exact) LaserProfileDefinition: LaserProfileDefinitionConstructor
 ---@field kind integer|nil Enums.Weapon.Effect, set by the constructor
 ---@field new? fun(args: LaserProfileDefinitionConstructor): LaserProfileDefinition|nil
 ---@overload fun(args: LaserProfileDefinitionConstructor): LaserProfileDefinition
-local LaserProfileDefinition = laserProfileClass
+local LaserProfileDefinition = Class("LaserProfileDefinition")
+---@type metatable
+local laserProfileClass = rawget({ LaserProfileDefinition }, 1)
 
 ---@param args LaserProfileDefinitionConstructor
 ---@return LaserProfileDefinition|nil
@@ -49,8 +50,11 @@ function LaserProfileDefinition.new(args)
     ---@class (exact) LaserProfileDefinition
     local definition = setmetatable({}, laserProfileClass)
     definition.kind = Enums.Weapon.Effect.Beam
-    for field, value in pairs(args) do
-        rawset(definition, field, value)
+    ---@type string|nil
+    local field = next(args)
+    while field ~= nil do
+        rawset(definition, field, rawget(args, field))
+        field = next(args, field)
     end
     definition.photonEnergyEv = definition.photonEnergyEv
         or (1239.841984 / definition.wavelengthNm)

@@ -276,7 +276,9 @@ function Parser:number()
     if tok:match("^%d%d%d%d%-%d%d") or tok:match("^%d%d:%d%d") then
         self:fail("dates and times are not supported")
     end
+    ---@type string
     local plain = (tok:gsub("_", ""))
+    ---@type string|nil, string|nil
     local sign, rest = plain:match("^([%+%-]?)(.*)$")
     local restStr = type(rest) == "string" and rest or ""
     ---@type number|nil
@@ -425,10 +427,12 @@ end
 ---@param isArray boolean
 ---@return TomlTable
 function Parser:tableAt(root, parts, isArray)
+    ---@type TomlTable
     local tbl = root
     for i = 1, #parts do
         local part = parts[i]
         local last = i == #parts
+        ---@type TomlValue
         local nextVal = tbl[part]
         if last and isArray then
             ---@type TomlArray
@@ -458,23 +462,30 @@ function Parser:tableAt(root, parts, isArray)
             defined[subTbl] = true
             tbl[part] = subTbl
             tbl = subTbl
-        elseif type(nextVal) ~= "table" or not defined[nextVal] then
-            self:fail("'%s' is already a value, not a table", table.concat(parts, ".", 1, i))
-        elseif defined[nextVal] == "array" then
-            ---@cast nextVal -TomlTable
-            local elem = nextVal[#nextVal]
-            if type(elem) ~= "table" then
+        else
+            if type(nextVal) ~= "table" or not defined[nextVal] then
                 self:fail("'%s' is already a value, not a table", table.concat(parts, ".", 1, i))
                 return tbl
             end
-            ---@cast elem -TomlArray
-            tbl = elem
-        else
-            ---@cast nextVal -TomlArray
-            if last and self.headers[nextVal] then
-                self:fail("the table [%s] is defined twice", table.concat(parts, "."))
+            if defined[nextVal] == "array" then
+                ---@cast nextVal -TomlTable
+                ---@type TomlValue
+                local elem = rawget(nextVal, #nextVal)
+                if type(elem) ~= "table" then
+                    self:fail("'%s' is already a value, not a table", table.concat(parts, ".", 1, i))
+                    return tbl
+                end
+                ---@cast elem -TomlArray
+                tbl = elem
+            else
+                ---@cast nextVal -TomlArray
+                if last and self.headers[nextVal] then
+                    self:fail("the table [%s] is defined twice", table.concat(parts, "."))
+                end
+                ---@type TomlTable
+                local nextTbl = nextVal
+                tbl = nextTbl
             end
-            tbl = nextVal
         end
     end
     self.headers[tbl] = true

@@ -92,7 +92,9 @@ local function load()
     local tiers = rawget(_G, "Config") and Config.game and Config.game.mining and Config.game.mining.rarity
     local raritySub = raw:optSub("rarity")
     if raritySub then
-        for tier in pairs(raritySub.entry) do
+        ---@type string|nil
+        local tier = next(raritySub.entry)
+        while tier ~= nil do
             if tiers and not tiers[tier] then
                 error(string.format("res/data/%s: [rarity] tier '%s' is not in Config.game.mining.rarity", FILE, tier), 0)
             end
@@ -107,6 +109,7 @@ local function load()
                 end
                 d.rarity[def.id] = tier
             end
+            tier = next(raritySub.entry, tier)
         end
     end
     -- [cut_time]: optional tier -> cycle-time multiplier (overrides GameConfig)

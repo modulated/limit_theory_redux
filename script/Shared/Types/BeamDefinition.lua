@@ -50,11 +50,12 @@ local BeamRegistry = require("Shared.Registries.BeamRegistry")
 ---@field tickInterval number
 ---@field sway BeamSwayConfig|nil
 
-local beamClass = Class("BeamDefinition")
 ---@class (exact) BeamDefinition: BeamDefinitionConstructor
 ---@field new? fun(args: BeamDefinitionConstructor): BeamDefinition|nil
 ---@overload fun(args: BeamDefinitionConstructor): BeamDefinition
-local BeamDefinition = beamClass
+local BeamDefinition = Class("BeamDefinition")
+---@type metatable
+local beamClass = rawget({ BeamDefinition }, 1)
 
 ---@param args BeamDefinitionConstructor
 ---@return BeamDefinition|nil
@@ -73,8 +74,11 @@ function BeamDefinition.new(args)
     ---@class (exact) BeamDefinition
     local definition = setmetatable({}, beamClass)
     definition.kind = Enums.Weapon.Effect.Beam
-    for field, value in pairs(args) do
-        rawset(definition, field, value)
+    ---@type string|nil
+    local field = next(args)
+    while field ~= nil do
+        rawset(definition, field, rawget(args, field))
+        field = next(args, field)
     end
 
     BeamRegistry:new(args.id, definition)

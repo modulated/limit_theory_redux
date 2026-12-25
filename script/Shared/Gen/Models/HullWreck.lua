@@ -111,8 +111,10 @@ local function facet(tris, edge, breakAt, burnt)
     local limit = edge * edge
     ---@type WreckTriangle[]
     local out = {}
+    ---@type WreckTriangle[]
     local stack = tris
     while #stack > 0 do
+        ---@type WreckTriangle|nil
         local t = table.remove(stack)
         if not t then break end
         local a, b, c = t.a, t.b, t.c
@@ -201,8 +203,11 @@ function HullWreck.build(parts, seed, size)
     for i, part in ipairs(parts) do
         tris[i] = trianglesOf(part.mesh)
         for _, t in ipairs(tris[i]) do
-            bow, stern = min(bow, t.a.z), max(stern, t.a.z)
-            beam = max(beam, abs(t.a.x))
+            local z = t.a.z
+            if z < bow then bow = z end
+            if z > stern then stern = z end
+            local ax = abs(t.a.x)
+            if ax > beam then beam = ax end
         end
     end
     local len = stern - bow
@@ -334,10 +339,16 @@ function HullWreck.build(parts, seed, size)
     for k = 1, cutCount do
         for side = 1, 2 do
             local rim, piece = rims[k][side], pieces[k + side - 1]
+            ---@type number
             local back = (side == 1 and -1 or 1) * len
             if #rim >= 6 and piece then
+                ---@type number, number, number
                 local cx, cy, cz = 0, 0, 0
-                for _, p in ipairs(rim) do cx, cy, cz = cx + p.x / #rim, cy + p.y / #rim, cz + p.z / #rim end
+                for _, p in ipairs(rim) do
+                    cx = cx + p.x / #rim
+                    cy = cy + p.y / #rim
+                    cz = cz + p.z / #rim
+                end
                 -- its outline: the furthest of the rim in each direction
                 local SPOKES = 14
                 ---@type number[]
@@ -360,6 +371,7 @@ function HullWreck.build(parts, seed, size)
                     return { x * size, y * size, zz * size }
                 end
                 for deck = 1, 2 do
+                    ---@type number
                     local z = cz + back * (0.02 + 0.055 * deck)
                     local mx, my, mz = place(piece, cx, cy, z)
                     local mid = { mx * size, my * size, mz * size }
@@ -381,6 +393,7 @@ function HullWreck.build(parts, seed, size)
                 end
                 for _ = 1, 3 do
                     local s = rng:getInt(1, SPOKES)
+                    ---@type number, number
                     local share, z = rng:getUniformRange(0.2, 0.8), cz + back * 0.068
                     ember:addStrut(spoke(s, share, z), spoke(s + 1, share * 0.9, z),
                         len * size * 0.0022, { sides = 3 })

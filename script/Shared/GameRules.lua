@@ -26,8 +26,11 @@ function GameRules:galaxyConfig()
     if not self.systemCount then return cfg end
     ---@type GalaxyGenConfig
     local copy = { systemCount = self.systemCount }
-    for k, v in pairs(cfg) do
-        if k ~= "systemCount" then rawset(copy, k, v) end
+    ---@type string|nil
+    local k = next(cfg)
+    while k ~= nil do
+        if k ~= "systemCount" then rawset(copy, k, rawget(cfg, k)) end
+        k = next(cfg, k)
     end
     return copy
 end

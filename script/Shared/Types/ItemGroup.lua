@@ -4,11 +4,12 @@ local Items = require("Shared.Registries.Items")
 ---@field name string
 ---@field items ItemDefinition[]
 
-local itemGroupClass = Class("ItemGroup")
 ---@class (exact) ItemGroup: ItemGroupConstructor
 ---@field new? fun(args: ItemGroupConstructor): ItemGroup|nil
 ---@overload fun(args: ItemGroupConstructor): ItemGroup
-local ItemGroup = itemGroupClass
+local ItemGroup = Class("ItemGroup")
+---@type metatable
+local itemGroupClass = rawget({ ItemGroup }, 1)
 
 ---@param args ItemGroupConstructor
 ---@return ItemGroup|nil

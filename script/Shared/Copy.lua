@@ -139,10 +139,12 @@ function Copy.sentence(text)
     if not text then
         return ""
     end
+    ---@type string|nil
     local trimmed = tostring(text):match("^%s*(.-)%s*$")
     if not trimmed or trimmed == "" then
         return ""
     end
+    ---@type string
     local out = trimmed:sub(1, 1):upper() .. trimmed:sub(2)
     if not out:match("[%.%!%?]$") then
         out = out .. "."
@@ -154,8 +156,10 @@ end
 ---@param phrase string|nil
 ---@return string
 function Copy.indefiniteArticle(phrase)
+    ---@type string|nil
     local word = tostring(phrase or ""):match("^%s*([%a]+)")
     if type(word) ~= "string" then return "a" end
+    ---@type string
     local lower = word:lower()
     if lower:match("^honour") or lower:match("^honor")
         or lower:match("^hour") or lower:match("^heir") or lower:match("^honest") then
@@ -242,6 +246,7 @@ function Copy.formatTokens(template, tokens, fallback)
         local nextPos = e + 1
         if val ~= "" then
             local handledArticle = false
+            ---@type string|nil, string|nil, string|nil
             local before, article, space = prefix:match("^(.-)([%a]+)(%s+)$")
             if type(before) == "string" and type(article) == "string" and type(space) == "string"
                 and not (before == "" and pos > 1)

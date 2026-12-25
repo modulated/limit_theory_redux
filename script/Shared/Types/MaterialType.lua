@@ -29,7 +29,6 @@ local Pipelines = require("Render.Pipelines")
 ---@field timedPass string|nil  profiling: with `Config.render.debug.timedPasses` on, its draws go in a
 ---                  scene pass of their own, labelled `<bucket pass>.<timedPass>`, so its GPU time shows apart
 
-local materialTypeClass = Class("MaterialType")
 ---@class (exact) MaterialType
 ---@field name string
 ---@field shader Shader
@@ -42,7 +41,9 @@ local materialTypeClass = Class("MaterialType")
 ---@field paramsHash integer         `shader:blockHash('MaterialParams')` the type was made from
 ---@field new? fun(args: MaterialTypeConstructor): MaterialType|nil
 ---@overload fun(args: MaterialTypeConstructor): MaterialType
-local MaterialType = materialTypeClass
+local MaterialType = Class("MaterialType")
+---@type metatable
+local materialTypeClass = rawget({ MaterialType }, 1)
 
 --- Define and register a material type.
 ---@param args MaterialTypeConstructor
