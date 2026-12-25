@@ -164,10 +164,13 @@ end
 ---@return boolean bought
 function MiningClaims:buy(game)
     local now = game.simTime or 0
-    if not self.systemId or not self:sells() or self:permitLeft(now) > 0 then return false end
+    local systemId = self.systemId
+    if not systemId or not self:sells() or self:permitLeft(now) > 0 then return false end
     local price = self:price(game.beltEntities or {})
     if not require("Modules.Economy.Managers.PlayerWallet"):remove(price, "Mining permit") then return false end
-    self.permits[self.systemId] = now + cfg().permitSeconds
+    ---@type number
+    local till = now + cfg().permitSeconds
+    self.permits[systemId] = till
     self.alarm = 0
     game:notify(string.format("Mining permit bought: every claimed seam here is yours to cut for %d min.",
         math.floor(cfg().permitSeconds / 60 + 0.5)), GREEN)

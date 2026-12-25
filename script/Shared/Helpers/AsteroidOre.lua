@@ -107,11 +107,13 @@ local function fieldComposition(field)
     end
     if not composition then return nil end
 
+    ---@type OreEntry[]
+    local entries = composition
     ---@type WeightedOreList
     local ores = { total = 0 }
     ---@type number
     local total = 0
-    for _, entry in ipairs(composition) do
+    for _, entry in ipairs(entries) do
         local def = entry.id and Items:getDefinition(entry.id)
         local weight = entry.weight or 1
         if def and weight > 0 then

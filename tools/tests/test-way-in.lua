@@ -64,6 +64,15 @@ local function plan(from, to, stop, balls, atStart)
     return WayIn.path(from, from, to, stop, balls, {}, TURN, EASE, atStart)
 end
 
+---@param x number
+---@param y number
+---@param z number
+---@return number x, number y, number z of length 1
+local function unit(x, y, z)
+    local l = math.sqrt(x * x + y * y + z * z)
+    return x / l, y / l, z / l
+end
+
 --- Fly the path, then straight on.
 ---@param path FlightPathPlan
 ---@param to PathPoint
@@ -76,6 +85,7 @@ local function fly(path, to, stop, balls)
     local pos = { x = path.points[1].x, y = path.points[1].y, z = path.points[1].z }
     local first = path.points[2]
     local d0 = distance(pos, first)
+    ---@type number, number, number
     local nx, ny, nz = (first.x - pos.x) / d0, (first.y - pos.y) / d0, (first.z - pos.z) / d0
     local speed, gap, bend = 1, math.huge, 0
     local onLine, turning = false, 0
@@ -95,17 +105,14 @@ local function fly(path, to, stop, balls)
         if speed < 1.5 and turning > 0.245 then want = 1 end
         speed = math.max(1, speed + math.max(-speed * 1.8 * STEP, math.min(want - speed, speed * 2.6 * STEP)))
         local ax, ay, az = aim.x - pos.x, aim.y - pos.y, aim.z - pos.z
-        local a = math.sqrt(ax * ax + ay * ay + az * az)
-        ax, ay, az = ax / a, ay / a, az / a
-        local angle = math.acos(math.max(-1, math.min(1, nx * ax + ny * ay + nz * az)))
+        local tx, ty, tz = unit(ax, ay, az)
+        local angle = math.acos(math.max(-1, math.min(1, nx * tx + ny * ty + nz * tz)))
         turning = angle
         if angle > 1e-6 then
             local turn = math.min(angle, TURN * STEP)
             bend = math.max(bend, turn / STEP)
             local k = turn / angle
-            nx, ny, nz = nx + (ax - nx) * k, ny + (ay - ny) * k, nz + (az - nz) * k
-            local l = math.sqrt(nx * nx + ny * ny + nz * nz)
-            nx, ny, nz = nx / l, ny / l, nz / l
+            nx, ny, nz = unit(nx + (tx - nx) * k, ny + (ty - ny) * k, nz + (tz - nz) * k)
         end
         -- In small steps, so nothing is jumped over at warp
         local hops = math.max(1, math.ceil(speed * STEP / 0.1))
