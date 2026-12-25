@@ -102,8 +102,8 @@ impl Bytes {
     }
 
     pub fn load(path: &str) -> Bytes {
-        File::read_bytes(path)
-            .unwrap_or_else(|| panic!("Bytes::load: Failed to read file '{path}'"))
+        // (`read_bytes` has logged why)
+        File::read_bytes(path).unwrap_or_else(|| Bytes::new(0))
     }
 
     #[bind(name = "GetSize")]
@@ -151,8 +151,10 @@ impl Bytes {
     }
 
     pub fn save(&self, path: &str) {
-        let mut file = File::new(path)
-            .unwrap_or_else(|| panic!("Bytes_Save: Failed to open file '{path}' for writing"));
+        // (`File::new` has logged why)
+        let Some(mut file) = File::new(path) else {
+            return;
+        };
         // A failed write used to go unnoticed
         if let Err(e) = file.file.write_all(self.cursor.get_ref().as_slice()) {
             tracing::error!("Bytes_Save: Failed to write '{path}': {e}");

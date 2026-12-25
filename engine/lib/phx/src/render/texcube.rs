@@ -1,9 +1,11 @@
 use glam::{Vec3, Vec4};
-use image::{DynamicImage, GenericImageView, ImageBuffer, ImageReader, Rgba};
+use image::imageops::{FilterType, resize};
+use image::{ImageBuffer, Rgba};
+use tracing::error;
 
 use super::{
     CUBE_FACES, CubeFace, DataFormat, PassCmd, PipelineDesc, PixelFormat, Samplers, Tex2D,
-    TexFormat, VertexLayout,
+    TexFormat, VertexLayout, load_image,
 };
 use crate::render::{
     LoadOp, RenderPassDesc, Renderer, ResourceHandle, ResourceId, Shader, TexDesc, TexRegion,
@@ -197,47 +199,25 @@ impl TexCube {
 
     #[bind(meta = false)]
     pub fn load(r: &mut Renderer, path: &str) -> TexCube {
+        // Cubes are RGBA8: an RGB face gets an opaque alpha.
         let mut size = 0;
         let mut faces: Vec<Vec<u8>> = Vec::with_capacity(6);
 
-        for i in 0..6 {
-            let face_path = format!("{}{}.jpg", path, K_FACE_EXT[i as usize]);
-
-            let reader = ImageReader::open(&face_path).unwrap_or_else(|_| {
-                panic!("Failed to load cubemap face from '{face_path}', unable to open file")
-            });
-            let img = reader.decode().unwrap_or_else(|_| {
-                panic!("Failed to load cubemap face from '{face_path}', decode failed")
-            });
-            let (width, height) = img.dimensions();
-
-            // Cubes are RGBA8: an RGB face gets an opaque alpha.
-            let buffer = match img {
-                DynamicImage::ImageRgba8(buf) => buf.into_raw(),
-                DynamicImage::ImageRgb8(buf) => {
-                    DynamicImage::ImageRgb8(buf).into_rgba8().into_raw()
-                }
-                _ => panic!(
-                    "Failed to load cubemap face from '{face_path}', unsupported image format"
-                ),
-            };
-
-            if width != height {
-                panic!("Loaded cubemap face is not square");
+        for (i, ext) in K_FACE_EXT.iter().enumerate() {
+            let face_path = format!("{path}{ext}.jpg");
+            let mut img = load_image(&face_path).into_rgba8();
+            if i == 0 {
+                size = img.width();
             }
-
-            if i != 0 {
-                if width != size as u32 || height != size as u32 {
-                    panic!("Cubemap face {i} has a different resolution");
-                }
-            } else {
-                size = width as i32;
+            // Six squares of one size, whatever the files hold
+            if img.dimensions() != (size, size) {
+                error!("Cubemap face '{face_path}' is not {size}x{size}: stretched to fit");
+                img = resize(&img, size, size, FilterType::Triangle);
             }
-
-            faces.push(buffer);
+            faces.push(img.into_raw());
         }
 
-        let cube = Self::create(r, TexDesc::cube(size as u32, TexFormat::RGBA8));
+        let cube = Self::create(r, TexDesc::cube(size, TexFormat::RGBA8));
         let (id, desc) = {
             let this = cube.shared.as_ref();
             (this.handle.id(), this.desc)

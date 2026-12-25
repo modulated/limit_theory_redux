@@ -56,7 +56,8 @@ impl Quat {
     }
 
     pub fn angle_between(&self, other: &Quat) -> f32 {
-        self.0.dot(other.0).abs().acos() * 2.0
+        // (rounding takes the dot of two equal rotations past 1, whose acos is NaN)
+        self.0.dot(other.0).abs().min(1.0).acos() * 2.0
     }
 
     /// A rotation looking along `forward`, with `up` deciding the roll.
@@ -340,5 +341,18 @@ impl Quat {
         e |= validate_f64(self.0.z as f64);
         e |= validate_f64(self.0.w as f64);
         e
+    }
+}
+
+#[cfg(test)]
+mod angle_tests {
+    use super::*;
+
+    #[test]
+    fn the_angle_between_a_rotation_and_itself_is_none() {
+        for i in 0..200 {
+            let q = Quat::from_axis_angle(&Vec3::new(0.3, 0.5, 0.8).normalize(), i as f32 * 0.05);
+            assert!(q.angle_between(&q) < 2e-3, "{i}");
+        }
     }
 }

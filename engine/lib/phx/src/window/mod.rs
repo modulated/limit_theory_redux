@@ -12,9 +12,9 @@ mod winit_window;
 use std::sync::Arc;
 
 pub use cursor::*;
-use image::ImageReader;
 pub use monitor_selection::*;
 pub use present_mode::*;
+use tracing::error;
 pub use wgpu_render::*;
 pub use window_mode::*;
 pub use window_position::*;
@@ -25,7 +25,6 @@ pub use winit_window::*;
 
 use crate::math::*;
 use crate::render::*;
-use crate::system::{Resource, ResourceType};
 
 /// The cached state of the window so we can check which properties were changed from within the app.
 #[derive(Debug, Clone)]
@@ -425,24 +424,23 @@ impl Window {
     /// Load custom cursor images from a texture: a strip of `frames` frames
     /// side by side, each as tall as the image, with the click point at
     /// `hot_x`, `hot_y` pixels in each frame. Returns the first frame's id
-    /// (the others follow it) for `Cursor:setImage`.
+    /// (the others follow it) for `Cursor:setImage`, or -1 (the system's own
+    /// cursor) where the image is not such a strip.
     pub fn add_cursor_images(&mut self, name: &str, frames: u32, hot_x: u32, hot_y: u32) -> i32 {
-        let path = Resource::get_path(ResourceType::Tex2D, name);
-        let img = ImageReader::open(&path)
-            .unwrap_or_else(|_| panic!("Failed to load cursor '{path}', unable to open file"))
-            .decode()
-            .unwrap_or_else(|_| panic!("Failed to load cursor '{path}', decode failed"))
-            .into_rgba8();
+        let img = load_image(name).into_rgba8();
         let (width, height) = img.dimensions();
-        assert!(
-            frames > 0 && width % frames == 0,
-            "Cursor '{path}' is {width} wide: not {frames} frames"
-        );
-        let frame_width = width / frames;
-        assert!(
-            hot_x < frame_width && hot_y < height && u16::try_from(frame_width).is_ok(),
-            "Cursor '{path}': click point {hot_x},{hot_y} outside a {frame_width}x{height} frame"
-        );
+        let frame_width = width / frames.max(1);
+        if frames == 0
+            || width % frames != 0
+            || hot_x >= frame_width
+            || hot_y >= height
+            || u16::try_from(frame_width.max(height)).is_err()
+        {
+            error!(
+                "Cursor '{name}': {width}x{height} is not {frames} frames with the click point {hot_x},{hot_y} in each"
+            );
+            return -1;
+        }
 
         let first = self.cursor_images.len() as i32;
         for frame in 0..frames {

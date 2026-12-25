@@ -34,6 +34,8 @@ local ErrorHandler = require('Core.Util.ErrorHandler')
 ---@field captureAcc { lastFrame: number|nil, recv: number[], present: number[], busy: number[], commands: number[], draws: number[], mainWait: number[], gpu: number[], gpuFrame: number|nil }
 ---@field captureDone boolean|nil
 ---@field clearDesc RenderPassDesc|nil
+---@field goesOn fun(failures: number[], now: number): boolean
+---@field handlerErrors number[]|nil when handlers failed lately (`dispatch`)
 local Application = Class("Application")
 
 -- Opt-in deterministic screenshot capture (render validation):
@@ -95,6 +97,48 @@ end
 
 function Application:toggleHUD() end
 
+--- How many failed handlers in how many seconds end the game after all: one
+--- that fails every frame leaves nothing to play.
+local ERRORS_ALLOWED, ERRORS_WITHIN = 3, 60
+
+--- Whether the game goes on after a handler failed at `now`: a few times, not
+--- over and over.
+---@param failures number[] when handlers failed before; `now` is added
+---@param now number
+---@return boolean
+function Application.goesOn(failures, now)
+    for i = #failures, 1, -1 do
+        if now - failures[i] > ERRORS_WITHIN then table.remove(failures, i) end
+    end
+    failures[#failures + 1] = now
+    return #failures <= ERRORS_ALLOWED
+end
+
+--- Call an event's handler. One that fails while the game is being played
+--- loses its frame's work, is reported like a crash (ErrorHandler), and the
+--- game goes on: one bad value in one frame is no reason to lose the rest.
+---
+--- Not while drawing: a pass, a clip rectangle or a panel is left open there,
+--- and the engine cannot finish the frame. And not in a run without a window
+--- or one that takes a picture: those are tests, and a test must fail.
+---@param handler fun(eventData: EventData, payload: PayloadValue|nil)
+---@param eventData EventData
+---@param payload PayloadValue|nil
+function Application:dispatch(handler, eventData, payload)
+    local stage = eventData:frameStage()
+    if self.captureMode or stage == FrameStage.PreRender or stage == FrameStage.Render
+        or stage == FrameStage.PostRender or Engine:isHeadless() then
+        handler(eventData, payload)
+        return
+    end
+    if xpcall(handler, ErrorHandler, eventData, payload) then return end
+    self.handlerErrors = self.handlerErrors or {}
+    if not Application.goesOn(self.handlerErrors, Engine:getTime()) then
+        printf('Too many errors in a minute: the game cannot go on')
+        os.exit(1)
+    end
+end
+
 function Application:eventLoop()
     if not self.eventsRegistered then
         self:registerEvents()
@@ -119,11 +163,11 @@ function Application:eventLoop()
             if hitchActive then
                 local t0 = Engine:getTime()
                 local mem0 = collectgarbage('count')
-                tunnel(eventData, payload)
+                self:dispatch(tunnel, eventData, payload)
                 local allocKb = collectgarbage('count') - mem0
                 HitchRecorder:call(tunnelId, Engine:getTime() - t0, allocKb > 0 and allocKb or 0)
             else
-                tunnel(eventData, payload)
+                self:dispatch(tunnel, eventData, payload)
             end
         end
         eventData, payload = EventBus:nextEvent()

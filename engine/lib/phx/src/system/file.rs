@@ -22,7 +22,7 @@ macro_rules! read_type {
 
 macro_rules! write_type {
     ($obj:expr, $v:expr) => {
-        if let Err(err) = $obj.file.write($v.to_le_bytes().as_slice()) {
+        if let Err(err) = $obj.file.write_all($v.to_le_bytes().as_slice()) {
             error!("Cannot write into a file: {err}");
         }
     };
@@ -78,7 +78,7 @@ impl File {
 
     pub fn close(&self) -> bool {
         if let Err(err) = self.file.sync_all() {
-            error!("Cannot cloase file: {err}");
+            error!("Cannot close file: {err}");
             return false;
         }
         // TODO: proper close?
@@ -126,8 +126,9 @@ impl File {
     }
 
     pub fn write(&mut self, data: &[u8]) -> Option<usize> {
-        match self.file.write(data) {
-            Ok(size) => Some(size),
+        // (`File::write` may write part of it and say so: all of it, or an error)
+        match self.file.write_all(data) {
+            Ok(()) => Some(data.len()),
             Err(err) => {
                 error!("Cannot write data to a file: {err}");
                 None
@@ -138,8 +139,8 @@ impl File {
     pub fn write_str(&mut self, data: &str) -> Option<usize> {
         let buffer = data.as_bytes();
 
-        match self.file.write(buffer) {
-            Ok(size) => Some(size), // TODO: return Option<usize>
+        match self.file.write_all(buffer) {
+            Ok(()) => Some(buffer.len()),
             Err(err) => {
                 error!("Cannot write string to a file: {err}");
                 None

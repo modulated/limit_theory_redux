@@ -97,10 +97,13 @@ In order: each step builds on the one before.
       (`engine/lib/luajit-ffi-gen/src/impl_item/generate_rust.rs`,
       `engine/lib/luajit-ffi-gen/src/enum_item/generate_rust.rs`), and replace single-slot
       `thread_local!` buffer overwrites in `static_string!` / `gen_buffered_ret`.
-- [ ] **Fewer `unwrap()`s and panics** in `phx`, worst first: `engine/lib/phx/src/physics/`
-      (replace raw `NonNull` pointers with arena indices), `engine/lib/phx/src/render/`, and
-      the panic hook in `engine/lib/phx/src/engine/engine.rs` (`process::exit(1)` skips log
-      flush). Return `Result`s; `engine/lib/phx/src/render/mesh.rs` asks for an error enum.
+- [ ] **Fewer `unwrap()`s and panics** in `phx`: physics handles and raw `NonNull` pointers
+      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), a missing font, shader or
+      text file (`engine/lib/phx/src/system/resource.rs`), and the panic hook in
+      `engine/lib/phx/src/engine/engine.rs` (`process::exit(1)` skips log flush).
+      `engine/lib/phx/src/render/mesh.rs` asks for an error enum.
+- [ ] **A script error while drawing still ends the game** (`Application:dispatch`): it leaves
+      passes, clip rectangles and panels open. The engine would have to reset them.
 - [ ] **Remove `#[allow(unsafe_code)]`** where marked `TODO: remove`:
       `engine/lib/phx/src/physics/rigid_body.rs`,
       `engine/lib/phx/src/render/mesh.rs` (`get_vertex` aliasing UB),
@@ -114,18 +117,15 @@ In order: each step builds on the one before.
       `engine/lib/phx/src/input/devices/gamepad/state.rs`); decide on errors or warnings.
 - [ ] **Hanging worker threads** have no handling
       (`engine/lib/phx/src/engine/task_queue/worker_instance.rs`).
-- [ ] **Intersection & math bugs:** `box_cast`/`sphere_cast` use `f32`, `ShapeCache::evict_all` misses
-      scaled caches; `Quat::angle_between` (`NaN` acos) & `to_euler`/`from_euler` order mismatch;
-      `Box3::intersects_ray` `inf * 0.0 = NaN`; `Rng::get_int` endpoint bias; `Profiler::sort_by`
-      non-transitive comparator; `File::close` doesn't close FD and `write_str` ignores partial writes
-      (`engine/lib/phx/src/system/file.rs`).
+- [ ] **Intersection & math bugs:** `box_cast`/`sphere_cast` use `f32`; `to_euler`/`from_euler`
+      order mismatch; `Rng::get_int` endpoint bias (fixing it changes every generated system);
+      `File::close` doesn't close FD (`engine/lib/phx/src/system/file.rs`).
 - [ ] **EventBus:** clean up `frame_stage_requests`/`current_message_request` on Lua error.
 - [ ] **Unimplemented window and touch events** in `engine/lib/phx/src/engine/main_loop.rs`
       (`ScaleFactorChanged` doesn't notify renderer, `Resized` `try_resize` can drop final resize).
 - [ ] **Window position:** `Automatic` and `Centered` do not work (`engine/lib/phx/src/window/mod.rs`).
 - [ ] **Input:** only one device per type except gamepads (`engine/lib/phx/src/input/mod.rs`).
-- [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua`); `Core.Call`
-      vararg formatting bug (`script/Init.lua`).
+- [ ] **Lua error handler** does not print locals (`script/Core/Util/ErrorHandler.lua`).
 - [ ] **Lua FFI `Type` hacks** (`script/Core/CFFI/Type.lua`) and `PayloadConverter.Cache`
       unbounded leak (`script/Core/Util/PayloadConverter.lua`).
 - [ ] **ECS `DeepClone`:** `DeepClone` aliases native `cdata` (`script/Core/ECS/Registry.lua`,
