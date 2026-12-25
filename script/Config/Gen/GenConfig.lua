@@ -27,8 +27,6 @@ Config.gen = {
     nPirateNPCs                      = 0,
     randomizePirateNPCs              = false,
 
-    nDustFlecks                      = 256,
-    nDustClouds                      = 8,
     ---@param rng RNG
     ---@return number
     nStars                           = function(rng) return 30000 * (1.0 + 0.5 * rng:getExp()) end,

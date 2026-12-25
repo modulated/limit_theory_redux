@@ -17,6 +17,10 @@ local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 ---dust aside (travel mode). Specks fade out towards the cube's faces so the
 ---wrap never shows.
 ---
+---Among the specks hang the clouds: a few large, thin billows in a cube of
+---their own, which wraps the same way (vertex/dust_cloud.glsl). They face the
+---view and take the sky's colour.
+---
 ---Whoever drives the dust (SpeedFeelSystem) sets, every frame, each layer's
 ---opacity, brightness, streak and offset, and the bubble. The offset is how
 ---far the dust has fallen behind the camera's real motion: 0 keeps the dust
@@ -48,8 +52,18 @@ local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 ---streaks converge on the ship instead of where it's heading)
 ---@field shiftY number
 
+---@class (exact) SpaceDustClouds
+---@field cell number cube size (game units)
+---@field color Color
+---@field opacity number 0..1, set every frame
+---@field offsetX number how far they lag the camera (game units)
+---@field offsetY number
+---@field offsetZ number
+---@field mesh Mesh
+
 ---@class (exact) SpaceDustState
 ---@field layers SpaceDustLayer[]
+---@field clouds SpaceDustClouds
 ---@field bubble SpaceDustBubble
 
 local SEGMENTS = 12 -- pieces per streak (fewer let bent streaks cut into the bubble)
@@ -100,12 +114,125 @@ local function frac(x)
     return x - math.floor(x)
 end
 
----Render callback, run by RenderCoreSystem in every scene pass; draws in the
----additive one. Rendering is camera-relative: the shader gets the camera's
----place within each cube, not its position.
+local BILLOW = 128 -- pixels a side of the clouds' picture
+
+---@type Tex2D|nil
+local billow
+---@type Shader
+local cloudShader
+---@type ShaderBlockType<DrawBlockData>
+local CloudBlock
+
+-- Legacy's billow: four octaves of cell noise (the distance to the nearest of
+-- a scatter of points, one a cell), fading out towards the rim. Made once.
+---@return Tex2D
+local function billowTexture()
+    if billow then return billow end
+    local rng = RNG.Create(1337)
+    local n = BILLOW
+    ---@type number[]
+    local sum = {}
+    for i = 1, n * n do sum[i] = 0 end
+    local cells, weight, total = 3, 1, 0
+    for _ = 1, 4 do
+        ---@type number[], number[]
+        local px, py = {}, {}
+        local row = cells + 2
+        for j = 0, row - 1 do
+            for i = 0, row - 1 do
+                px[j * row + i] = i - 1 + rng:getUniform()
+                py[j * row + i] = j - 1 + rng:getUniform()
+            end
+        end
+        for y = 0, n - 1 do
+            local v = (y + 0.5) / n * cells
+            local cy = math.floor(v) + 1
+            for x = 0, n - 1 do
+                local u = (x + 0.5) / n * cells
+                local cx = math.floor(u) + 1
+                local best = math.huge
+                for j = cy - 1, cy + 1 do
+                    for i = cx - 1, cx + 1 do
+                        local k = j * row + i
+                        local dx, dy = u - px[k], v - py[k]
+                        best = math.min(best, dx * dx + dy * dy)
+                    end
+                end
+                local at = y * n + x + 1
+                sum[at] = sum[at] + weight * math.sqrt(best)
+            end
+        end
+        total = total + weight
+        cells, weight = cells * 2, weight / 2
+    end
+    local bytes = Bytes.Create(n * n)
+    for y = 0, n - 1 do
+        for x = 0, n - 1 do
+            local u, v = 2 * (x + 0.5) / n - 1, 2 * (y + 0.5) / n - 1
+            local rim = math.max(0, 1 - math.sqrt(u * u + v * v))
+            local a = sum[y * n + x + 1] / total * rim * rim * (3 - 2 * rim)
+            bytes:writeU8(math.floor(255 * math.min(1, a) + 0.5))
+        end
+    end
+    local tex = Tex2D.Create(n, n, TexFormat.R8, { mips = false })
+    tex:setDataBytes(bytes, PixelFormat.Red, DataFormat.U8)
+    billow = tex
+    return tex
+end
+
+-- One quad per cloud, its corners all at the cloud's place in the unit cube;
+-- the normal carries its size (a share of the cube) and how it is turned.
+---@param count integer
+---@param size number[] { least, most }
+---@param seed GameSeed
+---@return Mesh
+local function buildCloudMesh(count, size, seed)
+    local rng = RNG.Create(seed)
+    local mesh = Mesh.Create()
+    for i = 0, count - 1 do
+        local x, y, z = rng:getUniform(), rng:getUniform(), rng:getUniform()
+        local s, turn = rng:getUniformRange(size[1], size[2]), rng:getUniformRange(0, 2 * math.pi)
+        mesh:addVertex(x, y, z, s, turn, 0, -1, -1)
+        mesh:addVertex(x, y, z, s, turn, 0, 1, -1)
+        mesh:addVertex(x, y, z, s, turn, 0, 1, 1)
+        mesh:addVertex(x, y, z, s, turn, 0, -1, 1)
+        mesh:addQuad(4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3)
+    end
+    return mesh
+end
+
+---@param clouds SpaceDustClouds
+local function renderClouds(clouds)
+    if clouds.opacity <= 0.001 then return end
+    if not cloudShader then
+        cloudShader = Cache.Shader("dust_cloud", "effect/dust_cloud")
+        CloudBlock = cloudShader:blockType("DrawBlock")
+    end
+    local eye = CameraManager:getEye()
+    local pass = Renderer:currentPass()
+    pass:setPipeline(Pipelines.get(cloudShader, Pipelines.Alpha))
+    SceneDepth.bind(pass, 0)
+    pass:setInput(1, billowTexture():mipView(0), Samplers.LinearClamp)
+    local d = pass:alloc(CloudBlock)
+    local m = d.mWorld
+    m[0], m[5], m[10], m[15] = 1, 1, 1, 1
+    local user, cell = d.drawUser, clouds.cell
+    user[0], user[1], user[2], user[3] =
+        frac((eye.x - clouds.offsetX) / cell), frac((eye.y - clouds.offsetY) / cell),
+        frac((eye.z - clouds.offsetZ) / cell), cell
+    user[7] = clouds.opacity
+    user[12], user[13], user[14] = clouds.color.r, clouds.color.g, clouds.color.b
+    pass:drawMesh(clouds.mesh)
+end
+
+---Render callback, run by RenderCoreSystem in every scene pass; draws the
+---clouds in the alpha one and the specks in the additive one. Rendering is
+---camera-relative: the shader gets the camera's place within each cube, not
+---its position.
 ---@param state SpaceDustState
 ---@param blendMode BlendMode
 local function render(state, blendMode)
+    if blendMode == BlendMode.Alpha then renderClouds(state.clouds) end
     if blendMode ~= BlendMode.Additive then return end
 
     ensureShader()
@@ -137,12 +264,18 @@ end
 
 ---@param seed GameSeed
 ---@param layers { cell: number, count: integer, widthPx: number, color: Color }[]
+---@param clouds { cell: number, count: integer, size: number[], color: Color }
 ---@return Entity entity
 ---@return SpaceDustState state what the driver sets every frame (see SpaceDustLayer)
-return function(seed, layers)
+return function(seed, layers, clouds)
     ---@type SpaceDustState
     local state = {
         layers = {},
+        clouds = {
+            cell = clouds.cell, color = clouds.color, opacity = 0,
+            offsetX = 0, offsetY = 0, offsetZ = 0,
+            mesh = buildCloudMesh(clouds.count, clouds.size, seed + 31),
+        },
         bubble = { x = 0, y = 0, radius = 0, strength = 0, curl = 0, shiftX = 0, shiftY = 0 },
     }
     for i, cfg in ipairs(layers) do

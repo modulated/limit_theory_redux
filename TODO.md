@@ -24,9 +24,6 @@ In order: each step builds on the one before.
    - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
          can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
          still choose when to fire.
-   - [ ] Legacy's dust clouds (the streaking dust is upstream's SpeedFeelSystem, which
-         replaced this fork's port of Legacy's flecks; the clouds need their texture pass and
-         shader converted).
 
 ## 2. Performance
 

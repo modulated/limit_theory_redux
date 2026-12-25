@@ -231,7 +231,10 @@ function SpeedFeelSystem:setDust(on)
                 color = Color.from(layer.color, 1),
             }
         end
-        self.dustEntity, self.dust = SpaceDustEntity(1234, layers)
+        self.dustEntity, self.dust = SpaceDustEntity(1234, layers, {
+            cell = cfg.clouds.cell, count = cfg.clouds.count, size = cfg.clouds.size,
+            color = Color.from(cfg.clouds.color, 1),
+        })
     elseif not on and self.dustEntity then
         if self.dustEntity:isValid() then Registry:destroyEntity(self.dustEntity) end
         self.dustEntity, self.dust = nil, nil
@@ -365,6 +368,7 @@ function SpeedFeelSystem:onPreRender(e)
         self:clearOutputs()
         if self.dust then
             for _, layer in ipairs(self.dust.layers) do layer.opacity = 0 end
+            self.dust.clouds.opacity = 0
         end
         self:updateFlightAudio(game, nil, 0, GameState ~= nil and GameState.paused == true)
         return
@@ -593,7 +597,7 @@ end
 ---The streaks are the dust's own motion in the world: by perspective they
 ---meet where the ship is heading, and seen from the side they run past in
 ---parallel.
----@param dc { travel: { brightness: number, width: number, streakCells: number, bubbleRadius: number, curl: number }, layers: { maxSpeed: number, cell: number, fadeIn?: number[], widthPx: number }[], streakTime: number, restOpacity: number, fullAt: number } Config.render.speedFeel.dust
+---@param dc { travel: { brightness: number, width: number, streakCells: number, bubbleRadius: number, curl: number }, layers: { maxSpeed: number, cell: number, fadeIn?: number[], widthPx: number }[], clouds: { maxSpeed: number, opacity: number }, streakTime: number, restOpacity: number, fullAt: number } Config.render.speedFeel.dust
 ---@param d { speed: number, maxSpeed: number } what drives the cues (`self.drive`)
 ---@param travel number what to show of travel mode, 0..1 (d.travel, fading out on exit)
 ---@param v Vec3f the ship's velocity
@@ -631,6 +635,14 @@ function SpeedFeelSystem:updateDust(dc, d, travel, v, facing, ringU, ringV, ring
         layer.brightness = brightness
         layer.widthPx = lc.widthPx * widthScale
     end
+
+    -- The clouds drift by, there at rest too; the travel drive leaves them behind
+    local clouds, cc = self.dust.clouds, dc.clouds
+    local lag = math.max(0, speed - cc.maxSpeed * d.maxSpeed) * dt
+    clouds.offsetX = clouds.offsetX + dirX * lag
+    clouds.offsetY = clouds.offsetY + dirY * lag
+    clouds.offsetZ = clouds.offsetZ + dirZ * lag
+    clouds.opacity = cc.opacity * self:getIntensity() * (1 - band(rel, cc.maxSpeed, 4 * cc.maxSpeed)) * (1 - travel)
 
     local bubble = self.dust.bubble
     bubble.radius = tc.bubbleRadius * ringR

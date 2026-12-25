@@ -1911,8 +1911,6 @@ function _ConfigCredits:formatted() end
 ---@field nAIPlayers integer
 ---@field nAsteroids integer
 ---@field nBeltSize fun(rng: RNG): number
----@field nDustClouds integer
----@field nDustFlecks integer
 ---@field nEconNPCs integer
 ---@field nEscortNPCs integer
 ---@field nFieldSize fun(rng: RNG): number
@@ -2199,7 +2197,16 @@ function _ConfigCredits:formatted() end
 ---@field streakCells number
 ---@field width number
 
+---@class (exact) ConfigRenderSpeedFeelDustClouds
+---@field cell number
+---@field color number[]
+---@field count integer
+---@field maxSpeed number
+---@field opacity number
+---@field size number[]
+
 ---@class (exact) ConfigRenderSpeedFeelDust
+---@field clouds ConfigRenderSpeedFeelDustClouds
 ---@field fullAt number
 ---@field layers ConfigRenderSpeedFeelDustLayersEntry[]
 ---@field restOpacity number
