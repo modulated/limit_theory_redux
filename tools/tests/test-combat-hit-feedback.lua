@@ -194,6 +194,9 @@ check("playSpatial suppresses sound beyond maxDist", #spatialCalls == 0)
 -- 2. RadialFlightHud bearing math, directional arcs, flashes, and hit confirm
 --------------------------------------------------------------------------------
 HeadlessEnv.setGlobal("Color", setmetatable({
+    ---@param rgb number[]
+    ---@param a? number
+    ---@return { r: number, g: number, b: number, a: number }
     from = function(rgb, a) return { r = rgb[1], g = rgb[2], b = rgb[3], a = a or 1 } end,
 }, {
     __call = function(_, r, g, b, a) return { r = r, g = g, b = b, a = a or 1 } end,
@@ -347,7 +350,33 @@ local apActiveFlag = false
 local apDistance = 0
 local apArrived = false
 
-local hookTarget = {}
+---@class (exact) CombatFeedbackHookShip
+---@field isValid fun(): boolean
+---@field get fun(self: CombatFeedbackHookShip, k: string): { distance: number, getTargetEntity: fun(): Entity|nil, getTargetPos: fun(): Position|nil }|nil
+
+---@class (exact) CombatFeedbackHookTarget
+---@field __index? CombatFeedbackHookTarget
+---@field playerShip? CombatFeedbackHookShip
+---@field currentSystemId? integer
+---@field simTime? number
+---@field isTravelGame? fun(): boolean
+---@field shipPosition? fun(): { x: number, y: number, z: number }
+---@field updateShipVoice fun(self: CombatFeedbackHookTarget, dt: number)
+local CombatFeedbackHookTargetMT = {}
+CombatFeedbackHookTargetMT.__index = CombatFeedbackHookTargetMT
+
+---@class (exact) CombatFeedbackHookDeps
+---@field ShipVoice { play: (fun(key: string): boolean), reset: fun() }
+---@field FeedbackCue { emit: (fun(): boolean, integer) }
+---@field CoreComponentsAll { Health: string }
+---@field PhysicsComponents { RigidBody: string }
+---@field ConstructComponents { Defense: string, WeaponCapacitor: string, TravelDrive: string, AutoPilot: string }
+---@field AutoPilotSystem { isActive: (fun(): boolean), takeArrival: (fun(): boolean) }
+---@field WeaponSystem { resolveWeapon: fun(): nil }
+---@field Factions { Player: string, isHostile: (fun(): boolean) }
+
+local hookTarget = setmetatable({}, CombatFeedbackHookTargetMT)
+---@type fun(target: CombatFeedbackHookTarget, deps: CombatFeedbackHookDeps)
 local attachHooks = dofile(repoRoot .. "/script/States/App/Meridian/ShipVoiceHooks.lua")
 attachHooks(hookTarget, {
     ShipVoice = mockShipVoice,

@@ -75,7 +75,6 @@ rawset(mock, "harrowJobInfo", function() return nil end)
 HeadlessEnv.setGlobal("Meridian", mock)
 
 -- A stand-in for the system's ships: records on mock entities
----@type NpcRecord[]
 ---@class (exact) RiftHunterMockHandle : ConstructHandle
 ---@field __index? RiftHunterMockHandle
 local RiftHunterMockHandleMT = {}
@@ -91,6 +90,7 @@ RiftHunterMockLabelMT.__index = RiftHunterMockLabelMT
 local RiftHunterMockNpcSystemMT = {}
 RiftHunterMockNpcSystemMT.__index = RiftHunterMockNpcSystemMT
 
+---@type NpcRecord[]
 local ships = {}
 ---@param role string
 ---@param at NpcPoint|Position

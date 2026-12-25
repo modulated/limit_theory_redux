@@ -112,7 +112,7 @@ do
     ---@param out string[]
     ---@param value SaveValue
     ---@param strings { index: table<string, integer>, count: integer }
-    ---@param seen table<SaveTable, boolean>
+    ---@param seen table<SaveDataTable, boolean>
     ---@param path string
     local function writeValue(out, value, strings, seen, path)
         if value == nil then
@@ -147,6 +147,7 @@ do
                 out[#out + 1] = str
             end
         elseif type(value) == "table" then
+            ---@type SaveDataTable
             local tbl = value
             local mt = getmetatable(tbl)
             local cls = type(mt) == "table" and rawget(mt, "__type") or nil
@@ -166,15 +167,18 @@ do
             end
             ---@type SaveKey[]
             local keys = {}
-            for key in pairs(tbl) do
-                local isArray = type(key) == "number" and key >= 1 and key <= n and key == math.floor(key)
+            ---@type SaveKey|nil
+            local k = next(tbl)
+            while k ~= nil do
+                local isArray = type(k) == "number" and k >= 1 and k <= n and k == math.floor(k)
                 if not isArray then
-                    local keyKind = type(key)
+                    local keyKind = type(k)
                     if keyKind ~= "string" and keyKind ~= "number" and keyKind ~= "boolean" then
                         error(string.format("SaveCodec: %s has a key of type %s", path, keyKind), 0)
                     end
-                    keys[#keys + 1] = key
+                    keys[#keys + 1] = k
                 end
+                k = next(tbl, k)
             end
             table.sort(keys, keyLess)
             writeVarint(out, #keys)
@@ -766,8 +770,11 @@ do
         local function toMarketEventsSnapshot(raw)
             assert(type(raw) == "table", "Expected decoded MarketEvents snapshot table")
             local out = setmetatable({}, TestMarketEventsSnapshotMT)
-            for k, v in pairs(raw) do
-                rawset(out, k, v)
+            ---@type SaveKey|nil
+            local k = next(raw)
+            while k ~= nil do
+                rawset(out, k, rawget(raw, k))
+                k = next(raw, k)
             end
             return out
         end

@@ -615,6 +615,7 @@ do
         pilot = { setGoal = function() end },
     }, PdMockNpcRecordMT)
 
+    ---@type NpcAttack
     local action = Attack(enemyShip)
     action:onStart(npcRecord, mockCtx)
     action:onUpdate(npcRecord, mockCtx, 0.1)

@@ -130,7 +130,7 @@ local color = setmetatable({}, { __index = function() return {} end })
 ---@generic T
 ---@param name string
 ---@param module T
-local function stub(name, module) package.loaded[name] = module end
+local function stub(name, module) rawset(package.loaded, name, module) end
 stub("Input.ActionBindings.GeneralActions", actions)
 stub("Input.ControlsHelp", { keyOf = function() return "K" end })
 stub("Input.UIMouse", {})

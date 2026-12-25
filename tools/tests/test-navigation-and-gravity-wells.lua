@@ -387,6 +387,7 @@ do
     planet._transform = pt
 
     local starSystem = makeEntity("StarSystemEntity")
+    ---@type { parent: Entity, child: Entity }[]
     local attached = {}
     local origAttach = Registry.attachEntity
     ---@param _self Registry
@@ -401,8 +402,11 @@ do
     local NavMockPhysicsMT = {}
     NavMockPhysicsMT.__index = NavMockPhysicsMT
 
+    ---@type RigidBody[]
     local addedBodies = {}
     local mockWorld = setmetatable({
+        ---@param _self NavMockPhysics
+        ---@param rb RigidBody
         addRigidBody = function(_self, rb)
             addedBodies[#addedBodies + 1] = rb
         end,

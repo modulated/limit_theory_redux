@@ -371,6 +371,8 @@ local mockWorld = setmetatable({
     hitTargetBody = nil,
     addRigidBody = function() end,
     removeRigidBody = function() end,
+    ---@param self RangeTestPhysics
+    ---@return { body: RangeTestRigidBody|nil, posx: number, posy: number, posz: number, normx: number, normy: number, normz: number, t: number }
     rayCast = function(self)
         return {
             body = self.hitTargetBody,
@@ -501,7 +503,11 @@ do
     local checkedCount = 0
     local allMeetOrbit = true
     local noStaleDefTargetRange = true
-    for _, wid in pairs(Enums.Weapon.Type) do
+    ---@type string|nil
+    local wKey = next(Enums.Weapon.Type)
+    while wKey ~= nil do
+        ---@type integer
+        local wid = rawget(Enums.Weapon.Type, wKey)
         local weapon = WeaponRegistry:get(wid)
         if weapon then
             checkedCount = checkedCount + 1
@@ -523,6 +529,7 @@ do
             battery:destroy()
             Registry:destroyEntity(ship, Registry.DESTROY_MODE.DESTROY_CHILDREN)
         end
+        wKey = next(Enums.Weapon.Type, wKey)
     end
     check(checkedCount >= 20, string.format("audited %d registered weapon definitions (base + anointed + faction)", checkedCount))
     check(allMeetOrbit, "all weapon classes, anointed, and faction variants have AI targetRange >= preferredOrbitRange")

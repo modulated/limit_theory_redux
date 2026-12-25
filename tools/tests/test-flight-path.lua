@@ -57,6 +57,22 @@ end
 
 local TURN_RATE, DRAG = 1.0, 2.0
 
+---@param nx number
+---@param ny number
+---@param nz number
+---@param ax number
+---@param ay number
+---@param az number
+---@param k number
+---@return number, number, number
+local function turnNose(nx, ny, nz, ax, ay, az, k)
+    local bx = nx + (ax - nx) * k
+    local by = ny + (ay - ny) * k
+    local bz = nz + (az - nz) * k
+    local l = math.sqrt(bx * bx + by * by + bz * bz)
+    return bx / l, by / l, bz / l
+end
+
 --- The path keeps clear of the bodies, and a ship that follows it as the
 --- autopilot flies (its nose turned at a rate, its speed held to the path's)
 --- gets there clear of them too, never far off it.
@@ -99,9 +115,14 @@ local function flight(name, from, to, bodies)
     local dt = 1 / 60
     local p = at(from.x, from.y, from.z)
     local ahead0 = FlightPath.at(path, 1)
-    local nx, ny, nz = ahead0.x - p.x, ahead0.y - p.y, ahead0.z - p.z
-    local nl = math.sqrt(nx * nx + ny * ny + nz * nz)
-    nx, ny, nz = nx / nl, ny / nl, nz / nl
+    local dx0, dy0, dz0 = ahead0.x - p.x, ahead0.y - p.y, ahead0.z - p.z
+    local nl = math.sqrt(dx0 * dx0 + dy0 * dy0 + dz0 * dz0)
+    ---@type number
+    local nx = dx0 / nl
+    ---@type number
+    local ny = dy0 / nl
+    ---@type number
+    local nz = dz0 / nl
     local speed, near, jerk, was = 1, math.huge, 0, 0
     local along, steps = 0, 0
     while along < path.length - 1 and steps < 200000 do
@@ -118,10 +139,7 @@ local function flight(name, from, to, bodies)
         if steps > 60 then jerk = math.max(jerk, math.abs(turn - was) / dt) end
         was = turn
         if angle > 1e-6 then
-            local k = turn / angle
-            nx, ny, nz = nx + (ax - nx) * k, ny + (ay - ny) * k, nz + (az - nz) * k
-            local l = math.sqrt(nx * nx + ny * ny + nz * nz)
-            nx, ny, nz = nx / l, ny / l, nz / l
+            nx, ny, nz = turnNose(nx, ny, nz, ax, ay, az, turn / angle)
         end
         local limit = math.min(FlightPath.speedAt(path, along), 1 + (path.length - along) * DRAG * 0.28)
         speed = math.min(limit, speed * math.exp(2.6 * dt) + dt)

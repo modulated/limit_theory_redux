@@ -189,12 +189,14 @@ local function makeCtx(overrides)
             ---@cast target -NpcPoint
             if target.isValid and not target:isValid() then return nil end
             if target.get then
+                ---@type RigidBodyComponent|nil
                 local rbCmp = target:get(combat.PhysicsComponents.RigidBody)
                 local rb = rbCmp and rbCmp:getRigidBody()
                 if rb then return rb:getPos() end
             end
             return nil
         end,
+        ---@param self NpcSystem
         ---@param npc NpcRecord
         ---@param pos NpcPoint|nil
         ---@return number

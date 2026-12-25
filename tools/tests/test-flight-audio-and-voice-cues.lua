@@ -530,6 +530,7 @@ check("flight audio receives max(boost, boosting) and flight signals",
     and flightAudioCalls.lastState.docked == 0.0)
 
 -- Hull-class timbre maps S < M < L < C on flight audio
+---@type table<string, number|nil>
 local classTimbres = {}
 for _, hc in ipairs({ "S", "M", "L", "C" }) do
     mockMeridian.playerShip = setmetatable({
