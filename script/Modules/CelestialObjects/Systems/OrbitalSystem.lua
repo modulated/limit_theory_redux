@@ -192,4 +192,22 @@ function OrbitalSystem:update(orbiters, dt, followers)
     end
 end
 
+--- The jump gates keep their place by the bodies they stand at.
+---@param gates JumpGatePlacement[]
+function OrbitalSystem:moveGates(gates)
+    for _, gate in ipairs(gates) do
+        local from = gate.from
+        if from and gate.around and gate.around:isValid() then
+            local body, at = getEntityPos(gate.around), gate.position
+            -- (its position is changed in place: those bound for it hold on to it)
+            at.x, at.y, at.z = body.x + from.x, body.y + from.y, body.z + from.z
+            local rbCmp = gate.entity:get(PhysicsComponents.RigidBody)
+            local rb = rbCmp and rbCmp:getRigidBody()
+            if rb then rb:setPos(at) end
+            local transform = gate.entity:get(PhysicsComponents.Transform)
+            if transform then transform:setPos(at) end
+        end
+    end
+end
+
 return OrbitalSystem

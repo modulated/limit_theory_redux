@@ -1620,6 +1620,7 @@ function Meridian:onStateSim(data)
     if not self.staticStarSystem then
         Profiler.Begin('Sim.Orbits')
         OrbitalSystem:update(self.orbiters, dt, self.followers)
+        OrbitalSystem:moveGates(self.jumpGates or {})
         Profiler.End()
     end
     Profiler.Begin('Sim.AsteroidFields')

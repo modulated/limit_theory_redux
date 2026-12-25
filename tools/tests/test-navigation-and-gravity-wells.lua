@@ -247,6 +247,7 @@ end)
 -- Direct requires of target modules under test
 local JumpGateSystem    = require("Modules.Navigation.Systems.JumpGateSystem")
 local JumpGateGenerator = require("Modules.Navigation.Managers.JumpGateGenerator")
+local OrbitalSystem     = require("Modules.CelestialObjects.Systems.OrbitalSystem")
 local GravityWellSystem = require("Modules.Physics.Systems.GravityWellSystem")
 local GalaxyMap         = require("Modules.Navigation.Systems.GalaxyMap")
 
@@ -298,6 +299,20 @@ do
         axis = Vec3f(1, 0, 0),
         radius = 20,
     }
+
+    -- A gate keeps its place by a planet that moves
+    local planet = makeEntity("PlanetEntity")
+    local at = PhysicsComponents.Transform()
+    planet._transform = at
+    at:setPos(Position(90, 0, 0))
+    gateA.around, gateA.from = planet, Position(10, 0, 0)
+    local held = gateA.position
+    at:setPos(Position(90, 5, 40))
+    OrbitalSystem:moveGates({ gateA, gateB })
+    check(held.x == 100 and held.y == 5 and held.z == 40 and gateB.position.x == 500,
+        "a gate goes with its planet, for those already bound for it too; one that stands alone stays")
+    at:setPos(Position(90, 0, 0))
+    OrbitalSystem:moveGates({ gateA })
 
     local watch = JumpGateSystem:watch({ gateA, gateB })
     check(#watch.gates == 2, "JumpGateSystem:watch stores gate list")
