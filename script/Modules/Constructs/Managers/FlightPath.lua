@@ -172,9 +172,11 @@ local function wayRound(from, to, s)
 
     local total = math.acos(math.max(-1, math.min(1, dot)))
     -- Where the tangents from the two ends touch the circle
-    local a0 = d > wide and math.acos(wide / d) or 0
-    local a1 = total - (h > wide and math.acos(wide / h) or 0)
-    if a1 < a0 then a0, a1 = (a0 + a1) * 0.5, (a0 + a1) * 0.5 end
+    local rawA0 = d > wide and math.acos(wide / d) or 0
+    local rawA1 = total - (h > wide and math.acos(wide / h) or 0)
+    local mid = (rawA0 + rawA1) * 0.5
+    local a0 = rawA1 < rawA0 and mid or rawA0
+    local a1 = rawA1 < rawA0 and mid or rawA1
     local span = a1 - a0
 
     ---@type PathPoint[]

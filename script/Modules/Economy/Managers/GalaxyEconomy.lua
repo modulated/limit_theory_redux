@@ -829,11 +829,13 @@ local function importRun(ledgers, neighbours, made)
                 local target = targetOf(ledger, id) or 0
                 local held = ledger.stock[id] or 0
                 if held < target * f.importBelow then
-                    local units = math.floor(target * f.importTo - held)
+                    local rawUnits = math.floor(target * f.importTo - held)
+                    local units = rawUnits
                     if Freight.neighboursOnly(id) then
+                        ---@type number
                         local spare = 0
                         for _, there in ipairs(neighbours) do spare = spare + math.max(0, spareOf(there, id)) end
-                        units = math.min(units, math.floor(spare))
+                        units = math.min(rawUnits, math.floor(spare))
                     end
                     local short = units / (target * f.importTo)
                     lines[#lines + 1] = { id = id, units = units, worth = units * priceOf(id), need = short }

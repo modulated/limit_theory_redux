@@ -280,6 +280,19 @@ function MarketIntel:forItem(galaxy, fromId, itemId, now)
     return rows
 end
 
+---@param row MarketIntelNearbyRow
+---@param goods { item: ItemDefinition, count: number }[]
+---@return number
+local function basketWorth(row, goods)
+    ---@type number
+    local sum = 0
+    for _, good in ipairs(goods) do
+        local quote = row.quotes[good.item.id]
+        sum = sum + (quote and quote.bid or 0) * good.count
+    end
+    return sum
+end
+
 --- Which of some markets would pay the most for a set of goods, all sold
 --- there: where to take what a craft makes.
 ---@param rows MarketIntelNearbyRow[]
@@ -294,13 +307,11 @@ function MarketIntel.bestBuyer(rows, goods, exceptKey)
     local worth = 0
     for _, row in ipairs(rows) do
         if row.key ~= exceptKey then
-            ---@type number
-            local sum = 0
-            for _, good in ipairs(goods) do
-                local quote = row.quotes[good.item.id]
-                sum = sum + (quote and quote.bid or 0) * good.count
+            local sum = basketWorth(row, goods)
+            if sum > worth then
+                best = row
+                worth = sum
             end
-            if sum > worth then best, worth = row, sum end
         end
     end
     return best, worth

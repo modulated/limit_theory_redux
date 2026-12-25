@@ -37,7 +37,6 @@
 ---@field name string
 ---@field effect fun(a: { magnitude?: number, duration?: number }): string
 
-local fittingClass = Class("FittingDefinition")
 ---@class (exact) FittingDefinition
 ---@field id integer permanent, written by hand in res/data/modules.toml
 ---@field name string the lookup key, the plain letters of the name
@@ -66,7 +65,9 @@ local fittingClass = Class("FittingDefinition")
 ---@field percentChange fun(scale: number): integer
 ---@field new? fun(args: FittingDefinitionArgs): FittingDefinition
 ---@overload fun(args: FittingDefinitionArgs): FittingDefinition
-local FittingDefinition = fittingClass
+local FittingDefinition = Class("FittingDefinition")
+---@type metatable
+local fittingClass = rawget({ FittingDefinition }, 1)
 
 --- Where a fitting goes.
 FittingDefinition.Slot = {

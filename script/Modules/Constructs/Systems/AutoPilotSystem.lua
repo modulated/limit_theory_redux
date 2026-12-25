@@ -290,6 +290,7 @@ function AutoPilotSystem:pathSpheres(shipPos, target, targetEntity)
     for _, b in ipairs(TravelDriveSystem.bodies) do
         local pos, radius = TravelDriveSystem.bodyPlace(b.entity)
         if pos and radius > 0 and not (targetEntity and b.entity.id == targetEntity.id) then
+            ---@type number
             local hard = radius * (1 + margin)
             -- The star: round its radiation, not just its surface
             if b.kind == "star" then hard = math.max(hard, radius * Config.game.starHazard.outer * 1.05) end
@@ -1028,6 +1029,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         local targetWarpSpeed = baseSpeed + remWarpDist * (drag * 0.28)
         local decelMult = math.max(1.0, targetWarpSpeed / baseSpeed)
 
+        ---@type number
         local desiredMult = (remWarpDist > 0) and math.max(1.0, math.min(cruiseMax, easeInMult, decelMult)) or 1.0
 
         if ap.warpTargetMult then

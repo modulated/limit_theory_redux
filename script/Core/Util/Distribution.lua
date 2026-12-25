@@ -14,7 +14,10 @@
 ---@field cdf number[]|nil
 ---@field totalWeight number|nil
 ---@overload fun<T>(): Distribution<T>
-local Distribution = Class("Distribution", function(self)
+local Distribution = Class("Distribution",
+    ---@generic T
+    ---@param self Distribution<T>
+    function(self)
     self.values = {}
     self.weights = {}
 end)

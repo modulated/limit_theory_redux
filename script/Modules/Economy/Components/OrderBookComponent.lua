@@ -20,7 +20,9 @@ local Component = require("Core.ECS.Component")
 ---@field nextExpiry number
 ---@field nextId integer
 ---@field version integer
-local OrderBookComponent = Subclass("OrderBookComponent", Component, function(self)
+local OrderBookComponent = Subclass("OrderBookComponent", Component,
+    ---@param self OrderBookComponent
+    function(self)
     self:setComponentName("EconomyOrderBook")
     --- itemId -> orders, best first
     self.bids = {}

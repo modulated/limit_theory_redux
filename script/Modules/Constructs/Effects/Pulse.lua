@@ -66,11 +66,15 @@ Preload.Add(function()
     DrawBlock = shaderHead:blockType('DrawBlock')
 end)
 
-Pulse:setInitializer(function(self)
+Pulse:setInitializer(
+    ---@param self Pulse
+    function(self)
     self.matrix = Matrix.Identity()
 end)
 
-Pulse:addOnDestruct(function(self)
+Pulse:addOnDestruct(
+    ---@param self Pulse
+    function(self)
     DecRef(self.source)
 end)
 

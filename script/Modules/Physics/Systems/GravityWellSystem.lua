@@ -36,7 +36,9 @@ local Sfx               = require("Shared.Audio.Sfx")
 ---@field shipPos Position|nil
 ---@field prevZoneBody Entity|nil
 ---@overload fun(): GravityWellSystem
-local GravityWellSystem = Class("GravityWellSystem", function(self)
+local GravityWellSystem = Class("GravityWellSystem",
+    ---@param self GravityWellSystem
+    function(self)
     self.zones = {}           -- collected zones: { entity, parentEntity, parentName, zoneType, radius }
     ---@type GravityWellZone|nil
     self.currentZone = nil    -- the zone the ship is currently in

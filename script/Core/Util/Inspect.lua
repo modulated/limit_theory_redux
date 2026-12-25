@@ -252,7 +252,7 @@ local function processRecursive(process,
         for k, v in rawpairs(processed) do
             processedKey = processRecursive(process, k, makePath(path, k, inspect.KEY), visited)
             if processedKey ~= nil then
-                processedCopy[processedKey] = processRecursive(process, v, makePath(path, processedKey), visited)
+                rawset(processedCopy, processedKey, processRecursive(process, v, makePath(path, processedKey), visited))
             end
         end
 

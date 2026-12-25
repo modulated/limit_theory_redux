@@ -136,7 +136,9 @@ end
 ---@param sysB integer
 ---@return string
 local function pairEdgeKey(sysA, sysB)
-    if sysA > sysB then sysA, sysB = sysB, sysA end
+    if sysA > sysB then
+        return string.format("%d:%d", sysB, sysA)
+    end
     return string.format("%d:%d", sysA, sysB)
 end
 
@@ -546,9 +548,9 @@ function UnstableAnomalies:spawnReplacementPairs(game)
     ---@return integer|nil
     local function pickPartner(sysA)
         local hA = systems[sysA].hostility or 1
-        ---@type integer[]
+        ---@type integer[], integer[], integer[]
         local oppZero, oppUnder, oppAny = {}, {}, {}
-        ---@type integer[]
+        ---@type integer[], integer[], integer[]
         local sameZero, sameUnder, sameAny = {}, {}, {}
         local oppMinDeg, sameMinDeg = math.huge, math.huge
 
@@ -1030,9 +1032,11 @@ function UnstableAnomalies:restore(data)
     self.nextId = type(savedNextId) == "number" and math.floor(savedNextId) or 1
     self.lastSimTime = type(savedLastSimTime) == "number" and savedLastSimTime or nil
 
+    ---@type integer
     local maxId = 0
     for _, p in ipairs(savedPairs) do
         if type(p) == "table" and type(p.sysA) == "number" and type(p.sysB) == "number" and p.sysA ~= p.sysB then
+            ---@type integer
             local id = type(p.id) == "number" and math.floor(p.id) or (maxId + 1)
             if id > maxId then maxId = id end
             ---@type WormholePair

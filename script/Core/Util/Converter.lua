@@ -26,7 +26,11 @@ function Converter.TableToString(tbl, indent)
     ---@type string[]
     local parts = { "{\r\n" }
     indent = indent + 2
-    for k, v in pairs(tbl) do
+    ---@type InspectVal
+    local k = next(tbl)
+    while k ~= nil do
+        ---@type InspectVal
+        local v = rawget(tbl, k)
         parts[#parts + 1] = string.rep(" ", indent)
         if (type(k) == "number") then
             parts[#parts + 1] = "[" .. tostring(k) .. "] = "
@@ -44,6 +48,7 @@ function Converter.TableToString(tbl, indent)
         else
             parts[#parts + 1] = "\"" .. tostring(v) .. "\",\r\n"
         end
+        k = next(tbl, k)
     end
     parts[#parts + 1] = string.rep(" ", indent - 2) .. "}"
     return table.concat(parts)

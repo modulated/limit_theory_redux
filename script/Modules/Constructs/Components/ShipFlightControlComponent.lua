@@ -32,7 +32,9 @@ local Component = require("Core.ECS.Component")
 ---@field torqueScale number|nil
 ---@field _auraApplied boolean|nil
 ---@overload fun(): ShipFlightControlComponent
-local ShipFlightControlComponent = Subclass("ShipFlightControlComponent", Component, function(self)
+local ShipFlightControlComponent = Subclass("ShipFlightControlComponent", Component,
+    ---@param self ShipFlightControlComponent
+    function(self)
     self:setComponentName("ShipFlightControl")
 
     self._targetYaw   = 0

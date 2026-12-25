@@ -117,16 +117,21 @@ function ComponentState:new(args)
 
     ---@type UIComponentState|UIComponentStateMap
     local newState = {}
-    for index, arg in pairs(args) do
+    ---@type string|nil
+    local index = next(args)
+    while index ~= nil do
+        ---@type UIComponentStateValue|nil
+        local capturedArg = rawget(args, index)
         ---@param ... UIComponentCallbackArg
         ---@return UIComponentStateValue|nil
         newState[index] = function(...)
-            if type(arg) == "function" then
-                return arg(...)
+            if type(capturedArg) == "function" then
+                return capturedArg(...)
             else
-                return arg
+                return capturedArg
             end
         end
+        index = next(args, index)
     end
 
     ---@cast newState -UIComponentStateMap

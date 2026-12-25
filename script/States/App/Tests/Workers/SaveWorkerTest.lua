@@ -72,10 +72,15 @@ local function toMarketEventsSnapshot(value)
     local rawLastSystemAt = value.lastSystemAt
     if type(rawLastSystemAt) == "table" then
         lastSystemAt = {}
-        for k, v in pairs(rawLastSystemAt) do
+        ---@type SaveKey|nil
+        local k = next(rawLastSystemAt)
+        while k ~= nil do
+            ---@type SaveDataValue|nil
+            local v = rawget(rawLastSystemAt, k)
             if type(k) == "number" and type(v) == "number" then
                 lastSystemAt[math.floor(k)] = v
             end
+            k = next(rawLastSystemAt, k)
         end
     end
     ---@type table<string, number>|nil
@@ -83,10 +88,15 @@ local function toMarketEventsSnapshot(value)
     local rawLastKindAt = value.lastKindAt
     if type(rawLastKindAt) == "table" then
         lastKindAt = {}
-        for k, v in pairs(rawLastKindAt) do
+        ---@type SaveKey|nil
+        local k = next(rawLastKindAt)
+        while k ~= nil do
+            ---@type SaveDataValue|nil
+            local v = rawget(rawLastKindAt, k)
             if type(k) == "string" and type(v) == "number" then
                 lastKindAt[k] = v
             end
+            k = next(rawLastKindAt, k)
         end
     end
     local nextId = value.nextId

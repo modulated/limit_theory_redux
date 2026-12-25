@@ -475,6 +475,7 @@ end
 ---@param rng RNG
 ---@return PlanetRecipe
 byType[PT.GasGiant] = function(rng)
+    ---@type Vec3f[]
     local storms = { storm(rng, 0.25, 0.42, range(rng, 0.11, 0.17)) }
     if rng:getUniform() < 0.7 then storms[2] = storm(rng, 0.45, 0.65, range(rng, 0.04, 0.07)) end
     if rng:getUniform() < 0.5 then storms[3] = storm(rng, 0.10, 0.65, range(rng, 0.03, 0.05)) end
@@ -488,6 +489,7 @@ end
 ---@param rng RNG
 ---@return PlanetRecipe
 byType[PT.IceGiant] = function(rng)
+    ---@type Vec3f[]
     local storms = {}
     if rng:getUniform() < 0.6 then storms[1] = storm(rng, 0.25, 0.5, range(rng, 0.08, 0.13)) end
     local r = giant(rng, range(rng, 3, 5), range(rng, 0.3, 0.6), storms)
@@ -801,6 +803,7 @@ end
 --- The types with a recipe.
 ---@return string[]
 function PlanetRecipes.types()
+    ---@type string[]
     local list = {}
     for t in pairs(byType) do list[#list + 1] = t end
     table.sort(list)
