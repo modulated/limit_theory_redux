@@ -128,6 +128,51 @@ PlanetTables.rings = {
     [T.Ecumenopolis] = { [Ring.None] = 0.6, [Ring.Rocky] = 0.4 },
 }
 
+--- How likely a moon is an icy one, by how far its planet is from the star
+--- (AU): ice boils off close in, and past the frost line there is little
+--- else. An icy planet's moons formed from the same ices, a scorched or
+--- metal-rich one's from its rock.
+PlanetTables.icyMoonZones = {
+    { max = 1.0, chance = 0.0 }, { max = 2.2, chance = 0.15 }, { max = 6.0, chance = 0.55 }, { max = 1e9, chance = 0.8 },
+}
+---@type table<string, number> added to it
+PlanetTables.icyMoonBias = {
+    [T.Icy] = 0.25, [T.IceGiant] = 0.15, [T.Methane] = 0.2, [T.Ocean] = 0.1, [T.Hycean] = 0.1,
+    [T.Desert] = -0.15, [T.Barren] = -0.2, [T.Iron] = -0.4, [T.Lava] = -1.0, [T.HotJupiter] = -1.0,
+    [T.Carbon] = -0.3, [T.Shattered] = -0.4, [T.Crystal] = -0.4,
+}
+
+--- The chance a planet's moon is icy.
+---@param planetType string|nil
+---@param orbit number the planet's, in AU
+---@return number
+function PlanetTables.icyMoonChance(planetType, orbit)
+    for _, zone in ipairs(PlanetTables.icyMoonZones) do
+        if orbit <= zone.max then
+            if zone.chance <= 0 then return 0 end
+            return math.max(0, math.min(1, zone.chance + (planetType and PlanetTables.icyMoonBias[planetType] or 0)))
+        end
+    end
+    return 0
+end
+
+--- A Custom rule for `moons.aspects.type`.
+---@return Rule
+function PlanetTables.moonRule()
+    return {
+        type = Enums.Gen.Rule.Custom,
+        default = Enums.Gen.MoonTypes.Rocky,
+        ---@param rng RNG
+        ---@param _rule Rule
+        ---@param context GenerationContext
+        ---@return string
+        fn = function(rng, _rule, context)
+            local chance = PlanetTables.icyMoonChance(context:get("planetType"), context:get("planetOrbit") or 1.0)
+            return rng:getUniform() < chance and Enums.Gen.MoonTypes.Icy or Enums.Gen.MoonTypes.Rocky
+        end,
+    }
+end
+
 --- Pick a key of `weights` by weight, in a fixed order (repeatable per seed).
 ---@param rng RNG
 ---@param weights table<string, number>

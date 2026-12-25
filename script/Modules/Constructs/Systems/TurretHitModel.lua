@@ -18,7 +18,7 @@ local FlightModifierHelper = require("Modules.Constructs.Systems.FlightModifierH
 ---@field PD_MITIGATION_MAX number
 ---@field rangeBand fun(dist: number, profile: WeaponClassProfile|nil, fallbackRange: number|nil): string
 ---@field hitChance fun(sourceShip: Entity|nil, targetEntity: Entity|nil, weaponRange: number|nil, trackingSpeed: number|nil, profile: WeaponClassProfile|nil): number, number, string, string
----@field evasionVs fun(defenderShip: Entity|nil, attackerShip: Entity|nil): number
+---@field bestChance fun(attackerShip: Entity, turrets: TurretComponent[], defenderShip: Entity): number|nil
 ---@field roll fun(sourceShip: Entity|nil, targetEntity: Entity|nil, weaponRange: number|nil, trackingSpeed: number|nil, profile: WeaponClassProfile|nil): boolean, number, string
 local TurretHitModel = {}
 
@@ -247,15 +247,25 @@ function TurretHitModel.hitChance(sourceShip, targetEntity, weaponRange, trackin
     return chance, bonusScale, tag, band
 end
 
---- Estimate defender's current orbit evasion (0..1.00) against an attacker's
---- typical turret tracking, for HUD feedback.
----@param defenderShip Entity|nil
----@param attackerShip Entity|nil
----@return number evasion 0..1.00
-function TurretHitModel.evasionVs(defenderShip, attackerShip)
-    if not defenderShip or not attackerShip then return 0 end
-    local chance = TurretHitModel.hitChance(attackerShip, defenderShip, 5.5, 1.25, nil)
-    return math.max(0, math.min(1.00, 1.0 - chance))
+--- How likely a ship's best gun is to hit another right now, for the HUD: by
+--- the guns it really has, as `roll` decides each shot.
+---@param attackerShip Entity
+---@param turrets TurretComponent[] its guns (tools do not count)
+---@param defenderShip Entity
+---@return number|nil chance 0..1; nil when it has no guns
+function TurretHitModel.bestChance(attackerShip, turrets, defenderShip)
+    local WeaponSystem = require("Modules.Constructs.Systems.WeaponSystem")
+    ---@type number|nil
+    local best
+    for _, turret in ipairs(turrets) do
+        local ok, weapon = pcall(WeaponSystem.resolveWeapon, WeaponSystem, turret)
+        if ok and weapon then
+            local chance = TurretHitModel.hitChance(attackerShip, defenderShip, weapon.range, nil,
+                WeaponClassData.forWeapon(weapon))
+            if not best or chance > best then best = chance end
+        end
+    end
+    return best
 end
 
 --- Roll hit & damage quality multiplier.

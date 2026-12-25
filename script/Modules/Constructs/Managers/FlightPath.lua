@@ -32,13 +32,15 @@
 ---@field bends { from: number, to: number, name: string|nil }[] the ways round, in order
 ---@field ease number how quickly a speed may fall with distance (1/s)
 ---@field index integer the stretch the ship was last on
+---@field off number how far off it the ship last was
 
 ---@class (exact) FlightPath
 ---@field blocked fun(from: PathPoint|Position, to: PathPoint|Position, spheres: PathSphere[]): PathSphere|nil
----@field plan fun(from: PathPoint|Position, to: PathPoint|Position, spheres: PathSphere[], turnRate: number, ease: number): FlightPathPlan|nil
+---@field plan fun(from: PathPoint|Position, to: PathPoint|Position, spheres: PathSphere[], turnRate: number, ease: number, via: PathPoint|nil): FlightPathPlan|nil
 ---@field at fun(path: FlightPathPlan, along: number): PathPoint
 ---@field progress fun(path: FlightPathPlan, pos: PathPoint|Position): number, number
 ---@field speedAt fun(path: FlightPathPlan, along: number): number
+---@field follow fun(path: FlightPathPlan, s: number, off: number, speed: number): PathPoint|nil, number
 ---@field around fun(path: FlightPathPlan, along: number): string|nil
 local FlightPath = {}
 
@@ -299,15 +301,21 @@ end
 ---@param spheres PathSphere[]
 ---@param turnRate number the ship's (rad/s)
 ---@param ease number how quickly the ship slows with distance (1/s)
+---@param via PathPoint|nil a corner to go by (WayIn)
 ---@return FlightPathPlan|nil
-function FlightPath.plan(from, to, spheres, turnRate, ease)
-    if not FlightPath.blocked(from, to, spheres) then return nil end
+function FlightPath.plan(from, to, spheres, turnRate, ease, via)
+    if not via and not FlightPath.blocked(from, to, spheres) then return nil end
     ---@type PathLeg
     local leg = { points = { point(from.x, from.y, from.z) }, bends = {} }
+    local corner = 0
+    if via then
+        extend(leg, via, spheres, 0)
+        corner = #leg.points
+    end
     extend(leg, point(to.x, to.y, to.z), spheres, 0)
     for _, bend in ipairs(leg.bends) do clearBend(leg.points, bend.first, bend.last, spheres) end
 
-    -- Corners where one way round meets another
+    -- Corners where one way round meets another (and `via`, however slight)
     local raw = leg.points
     ---@type PathPoint[]
     local points = { raw[1] }
@@ -315,7 +323,7 @@ function FlightPath.plan(from, to, spheres, turnRate, ease)
     local moved = { 1 } -- where each raw point went
     for i = 2, #raw - 1 do
         local a, b, c = raw[i - 1], raw[i], raw[i + 1]
-        if turnAt(a, b, c) > CORNER then
+        if turnAt(a, b, c) > (i == corner and 1e-3 or CORNER) then
             local u, before = toward(a, b)
             local v, after = toward(b, c)
             local cut = math.min(before, after) * 0.45
@@ -348,14 +356,14 @@ function FlightPath.plan(from, to, spheres, turnRate, ease)
     end
     ---@type { from: number, to: number, name: string|nil }[]
     local bends = {}
-    local lastLeg = 0
+    local lastLeg = corner > 1 and corner < #raw and lengths[moved[corner]] or 0
     for i, bend in ipairs(leg.bends) do
         bends[i] = { from = lengths[moved[bend.first]], to = lengths[moved[bend.last]], name = bend.name }
         lastLeg = math.max(lastLeg, bends[i].to)
     end
     table.sort(bends, function(a, b) return a.from < b.from end)
     return { points = points, lengths = lengths, speeds = speeds, length = lengths[#lengths], lastLeg = lastLeg,
-        bends = bends, ease = ease, index = 1 }
+        bends = bends, ease = ease, index = 1, off = 0 }
 end
 
 --- The stretch (from point i to i + 1) a distance along the path is on.
@@ -400,7 +408,7 @@ function FlightPath.progress(path, pos)
         local off = distance(pos, along(a, u, t))
         if off < bestOff then best, bestAlong, bestOff = i, path.lengths[i] + t, off end
     end
-    path.index = best
+    path.index, path.off = best, bestOff
     return bestAlong, bestOff
 end
 
@@ -412,6 +420,30 @@ function FlightPath.speedAt(path, s)
     local i = stretchAt(path, s)
     local ahead = path.speeds[i + 1] + math.max(0, path.lengths[i + 1] - s) * path.ease
     return s <= path.lengths[i] and math.min(ahead, path.speeds[i]) or ahead
+end
+
+-- A ship steers for where it would be on the path in this long (seconds)
+local LOOK_AHEAD = 0.5
+-- Nearer the last leg's line than this (game units), the ship is on it
+local ON_LINE = 0.1
+
+--- Where a ship on the path is to steer for, and the fastest it may go. nil
+--- once it is round everything and on the line of the last leg: straight on
+--- from there. (Past the last bend but still beside the line it settles onto
+--- it first, no faster than it took the bend: heading straight for the end
+--- would cut the corner that keeps it clear.)
+---@param path FlightPathPlan
+---@param s number how far along it the ship is
+---@param off number how far off it
+---@param speed number
+---@return PathPoint|nil aim
+---@return number limit
+function FlightPath.follow(path, s, off, speed)
+    local aim = FlightPath.at(path, math.min(path.length, s + math.max(speed * LOOK_AHEAD, 1.0)))
+    if s < path.lastLeg then return aim, FlightPath.speedAt(path, s) end
+    if off <= ON_LINE or s >= path.length then return nil, math.huge end
+    local bend = path.lastLeg > 0 and FlightPath.speedAt(path, path.lastLeg - 1e-3) or math.huge
+    return aim, math.max(bend, speed * 0.98)
 end
 
 --- What the ship is going round, or will next.

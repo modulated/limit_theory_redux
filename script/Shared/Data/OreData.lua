@@ -13,6 +13,7 @@ local Items = require("Shared.Registries.Items")
 ---@field cutTime fun(itemId: integer|nil): number
 ---@field composition fun(key: string): OreEntry[]
 ---@field fallback fun(): OreEntry[]
+---@field turning fun(): OreEntry[]
 ---@field keys fun(): string[]
 local OreData = {}
 
@@ -30,6 +31,7 @@ local OreData = {}
 ---@class (exact) OreTable
 ---@field compositions table<string, OreEntry[]>
 ---@field fallback OreEntry[]
+---@field turning OreEntry[] what a rift turns a field's rock to
 ---@field rarity table<integer, string> item id -> rarity tier name
 ---@field cutTime table<string, number> tier -> cut-time multiplier
 ---@field security table<integer, OreSecurityRule> by item id
@@ -78,6 +80,7 @@ local function load()
     local d = {
         compositions = {},
         fallback = resolve(raw:optSub("fallback"), "[fallback]"),
+        turning = resolve(raw:optSub("turning"), "[turning]"),
         rarity = {},
         cutTime = {},
         security = {},
@@ -132,7 +135,8 @@ local function load()
     return d
 end
 
---- Whether an ore is allowed to spawn in a star system of `hostility` (0..4).
+--- Whether an ore is anybody's in a star system of `hostility` (0..4): where it
+--- is not, the realm that holds the system claims it (MiningClaims).
 ---@param itemId integer|nil
 ---@param hostility integer|nil
 ---@param entryMin integer|nil per-composition override
@@ -185,6 +189,12 @@ end
 ---@return OreEntry[]
 function OreData.fallback()
     return load().fallback
+end
+
+--- The ores a rift turns a field's rock to (OreTurning).
+---@return OreEntry[]
+function OreData.turning()
+    return load().turning
 end
 
 --- Every composition key, sorted (for tools).

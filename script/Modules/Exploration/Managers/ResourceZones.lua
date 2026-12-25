@@ -672,6 +672,12 @@ local function pickZonePosition(game, rng, existing, kind)
         end
     end
 
+    -- Now and then a rift opens right beside an asteroid field, and turns it
+    if kind == "rift" and rng:getUniform() < Config.game.turning.siteShare then
+        local site = require("Modules.Exploration.Managers.OreTurning").site(rng)
+        if site and isClear(site, avoid, existing) then return site end
+    end
+
     -- Gas clouds gather preferentially at planetary L4/L5 Trojan Lagrange points
     -- (+/- 60 deg ahead or behind a planet along its orbital ring, upstream #788 concept).
     if kind == "gas" and game.planets and #game.planets > 0 then
@@ -890,6 +896,7 @@ function ResourceZones:reform(zone, game)
     zone.radius, zone.currentRadius, zone.targetRadius = zone.baseRadius, zone.baseRadius, zone.baseRadius
     self:ensureAnchor(zone)
     self:syncPersisted(zone)
+    if zone.kind == "rift" then require("Modules.Exploration.Managers.OreTurning"):opened(zone) end
 end
 
 ---@param zone ResourceZone
@@ -1204,7 +1211,10 @@ function ResourceZones:place(game, z, id, pos, torn)
     }
     self:ensureAnchor(zone)
     self.zones[#self.zones + 1] = zone
-    if kind == "rift" then self:syncPersisted(zone) end
+    if kind == "rift" then
+        self:syncPersisted(zone)
+        require("Modules.Exploration.Managers.OreTurning"):opened(zone)
+    end
 end
 
 ---@param game Meridian

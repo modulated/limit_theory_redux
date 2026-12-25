@@ -63,6 +63,7 @@ fn on_ffi_panic(function: &str, message: &str) {
     // Written by the Lua handler already, or now without its traceback
     crate::crash::write_report(&error, "");
     crate::crash_upload::finish();
+    crate::logging::flush();
     std::process::exit(1);
 }
 
@@ -207,6 +208,7 @@ impl Engine {
                 let name = thread.name().unwrap_or("unnamed");
                 crate::crash::write_report(&format!("panic on thread '{name}': {message}"), "");
                 crate::crash_upload::finish();
+                crate::logging::flush();
                 std::process::exit(1);
             }
         }));
@@ -301,8 +303,9 @@ impl Engine {
             }
         }
 
-        // Keep log till the end of the execution
-        let _log = init_log(settings);
+        // The log is written out however this function ends
+        let _flush = crate::logging::FlushAtEnd;
+        init_log(settings);
 
         // Reports from earlier runs go out before any script runs, so a game
         // that dies while starting up still sends them (not headless: a sim
@@ -839,6 +842,7 @@ impl Engine {
 
     pub fn terminate() {
         crate::crash_upload::finish();
+        crate::logging::flush();
         std::process::exit(0);
     }
 

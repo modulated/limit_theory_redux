@@ -166,7 +166,29 @@ pub fn console_color() -> bool {
     CONSOLE_COLOR.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-pub fn init_log(settings: &EngineSettings) -> Option<WorkerGuard> {
+/// Keeps the thread that writes the log file going; dropped, it writes what
+/// is left (`flush`).
+static LOG_WRITER: std::sync::Mutex<Option<WorkerGuard>> = std::sync::Mutex::new(None);
+
+/// Write what the log still holds to its file, and close it. Call this last
+/// before the process ends: `process::exit` runs no destructors, and the lines
+/// lost were the ones that say why it ended.
+pub fn flush() {
+    let guard = LOG_WRITER.lock().ok().and_then(|mut writer| writer.take());
+    drop(guard);
+}
+
+/// Flushes the log when it goes out of scope: at the end of `main`, or as a
+/// panic unwinds it.
+pub struct FlushAtEnd;
+
+impl Drop for FlushAtEnd {
+    fn drop(&mut self) {
+        flush();
+    }
+}
+
+pub fn init_log(settings: &EngineSettings) {
     // Use either RUST_LOG environment variable or 'info' log level directives
     let filter_layer = EnvFilter::try_from_default_env()
         .or_else(|_| EnvFilter::try_new("info,symphonia=error,naga=warn"))
@@ -234,5 +256,7 @@ pub fn init_log(settings: &EngineSettings) -> Option<WorkerGuard> {
         .try_init()
         .expect("Cannot init log registry");
 
-    guard
+    if let Ok(mut writer) = LOG_WRITER.lock() {
+        *writer = guard;
+    }
 }

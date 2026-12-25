@@ -590,6 +590,7 @@ function UniverseManager:_generatePlanet(rng, cfg, context)
         moonContext:set("inclination", context:get("inclination"))
         moonContext:set("planetType", planetType)
         moonContext:set("planetSize", size)
+        moonContext:set("planetOrbit", orbitRadius)
         moonContext:set("gravity", gravity)
         moonContext:set("rotationPeriod", period)
         moonContext:set("temperature", temp)
@@ -660,7 +661,16 @@ function UniverseManager:_generateMoon(rng, cfg, context)
     local pPos = parentPos or Position()
     local moonAbsPos = Position(pPos.x + moonRelPos.x, pPos.y + moonRelPos.y, pPos.z + moonRelPos.z)
 
-    moon:add(CoreComponents.Type("Moon"))
+    -- Rock or ice, which decides what it holds (Moons.mineral). From numbers of
+    -- its own, so the rest of the moon does not depend on it; and no ruleset
+    -- keeps ice this close to a star
+    local typeRNG = RNG.Create(mSeed + 7717)
+    local moonType = RuleEvaluator.evaluate(typeRNG, cfg.moons.aspects.type, context, "moons.aspects.type")
+    if PlanetTables.icyMoonChance(nil, context:get("planetOrbit") or 1.0) <= 0 then
+        moonType = Enums.Gen.MoonTypes.Rocky
+    end
+    moon:add(CoreComponents.Type(moonType == Enums.Gen.MoonTypes.Icy and Enums.Gen.MoonTypes.Icy
+        or Enums.Gen.MoonTypes.Rocky))
     moon:get(PhysicsComponents.Transform):setScale(self.scaleConfig:earthRadiiToGameUnits(size, "moon"))
     moon:get(PhysicsComponents.Transform):setPos(moonAbsPos)
     moon:add(SpatialComponents.Orbit(orbitalRadiusGame))

@@ -2,6 +2,7 @@ local PhysicsComponents   = require("Modules.Physics.Components")
 local ConstructComponents = require("Modules.Constructs.Components")
 local FlightPath          = require("Modules.Constructs.Managers.FlightPath")
 local Sidestep            = require("Modules.Constructs.Managers.Sidestep")
+local WayIn               = require("Modules.Constructs.Managers.WayIn")
 local AsteroidVisuals     = require("Shared.Helpers.AsteroidVisuals")
 local RaycastHelper       = require("Shared.Helpers.RaycastHelper")
 
@@ -317,19 +318,72 @@ function AutoPilotSystem:pathSpheres(shipPos, target, targetEntity)
     return spheres
 end
 
+-- Rocks and stations this near the target, or the ship, are gone round (game
+-- units); the ones between are passed through at warp, too fast to be seen
+local NEAR_TARGET, NEAR_SHIP = 90, 35
+-- How far to stay off them, and how near the line a ship already on it may
+-- find one before it looks for another
+local ROOM, ROOM_KEPT = 0.3, 0.1
+-- They are looked up again after this long (seconds), or once either end has
+-- moved this far
+local NEARBY_AGE, NEARBY_MOVED = 6, 8
+
+--- The rocks and stations near the target and near the ship: not the target,
+--- nor a station the target is in.
+---@param ap AutoPilotComponent
+---@param shipR number
+---@param shipPos Position
+---@param target Position
+---@param targetEntity Entity|nil
+---@param dt number
+---@return SidestepBall[]
+function AutoPilotSystem:nearby(ap, shipR, shipPos, target, targetEntity, dt)
+    local last = ap._nearby
+    if last then
+        last.age = last.age + dt
+        if last.age < NEARBY_AGE and last.target:distance(target) < NEARBY_MOVED
+            and last.ship:distance(shipPos) < math.max(NEARBY_MOVED, last.target:distance(shipPos) * 0.1) then
+            return last.balls
+        end
+    end
+    ---@type SidestepBall[]
+    local balls = {}
+    local game = Meridian
+    if game then
+        local AsteroidFields = require("Modules.Exploration.Managers.AsteroidFields")
+        AsteroidFields.rocksNear(game.beltEntities or {}, target, NEAR_TARGET, shipPos, NEAR_SHIP, balls)
+        for _, station in ipairs(game.stations or {}) do
+            local rbCmp = station:isValid() and station ~= targetEntity and station:get(PhysicsComponents.RigidBody)
+            local rb = rbCmp and rbCmp:getRigidBody()
+            if rb then
+                local pos, radius = rb:getPos(), rb:getBoundingRadius()
+                if pos:distance(target) > radius
+                    and (pos:distance(target) < NEAR_TARGET or pos:distance(shipPos) < NEAR_SHIP) then
+                    balls[#balls + 1] = { x = pos.x, y = pos.y, z = pos.z, r = radius }
+                end
+            end
+        end
+        for _, ball in ipairs(balls) do ball.r = ball.r + shipR * 1.5 end
+    end
+    ap._nearby = { balls = balls, age = 0, target = Position(target.x, target.y, target.z),
+        ship = Position(shipPos.x, shipPos.y, shipPos.z) }
+    return balls
+end
+
 --- The smooth way round what is between the ship and its target
---- (FlightPath), kept until it no longer fits: the target has moved, or the
---- ship has been pushed off it. nil while the straight line is clear.
+--- (FlightPath), and in past the rocks round it (WayIn), kept until it no
+--- longer fits: the target has moved, or the ship has been pushed off it. nil while the straight line is clear.
 ---@param ap AutoPilotComponent
 ---@param shipEntity Entity
 ---@param shipPos Position
 ---@param speed number
 ---@param target Position
 ---@param targetEntity Entity|nil
+---@param stop number how far short of the target it stops
 ---@param dt number
 ---@return FlightPathPlan|nil path
 ---@return number along how far along it the ship is
-function AutoPilotSystem:route(ap, shipEntity, shipPos, speed, target, targetEntity, dt)
+function AutoPilotSystem:route(ap, shipEntity, shipPos, speed, target, targetEntity, stop, dt)
     local path = ap.path
     if path then
         local along, off = FlightPath.progress(path, shipPos)
@@ -337,7 +391,7 @@ function AutoPilotSystem:route(ap, shipEntity, shipPos, speed, target, targetEnt
         local left = path.length - along
         local mx, my, mz = target.x - goal.x, target.y - goal.y, target.z - goal.z
         local moved = math.sqrt(mx * mx + my * my + mz * mz)
-        if along >= path.lastLeg and path.lastLeg < path.length then
+        if path.lastLeg < path.length and not FlightPath.follow(path, along, off, speed) then
             -- Round everything: straight on from here
             ap.path, ap._pathAge = nil, 0
             return nil, 0
@@ -352,8 +406,40 @@ function AutoPilotSystem:route(ap, shipEntity, shipPos, speed, target, targetEnt
     ap._pathAge = 0
     local turnRate = require("Modules.Constructs.Systems.ShipFlightSystem"):turnLimits(shipEntity)
     local drag = math.max(Config.game.shipFlight.linearDrag or 2.0, 0.2)
-    path = FlightPath.plan(shipPos, target, self:pathSpheres(shipPos, target, targetEntity), turnRate,
-        drag * PATH_EASE)
+    local spheres = self:pathSpheres(shipPos, target, targetEntity)
+    path = FlightPath.plan(shipPos, target, spheres, turnRate, drag * PATH_EASE)
+    -- Rocks on the last leg (or right ahead)
+    ap._walled = nil
+    local rbCmp = shipEntity:get(PhysicsComponents.RigidBody)
+    local rb = rbCmp and rbCmp:getRigidBody()
+    local balls = WayIn.openTo(
+        self:nearby(ap, rb and rb:getBoundingRadius() or 0.1, shipPos, target, targetEntity, dt), target, stop)
+    ---@type PathPoint|Position
+    local from = path and FlightPath.at(path, path.lastLeg) or shipPos
+    local goal = WayIn.stopShort(from, target, stop)
+    local hit = #balls > 0 and WayIn.blockedAt(from, goal, balls, ap._wasRouted and ROOM_KEPT or ROOM) or nil
+    if hit then
+        local length = from == shipPos and shipPos:distance(target) or math.huge
+        local atStart = hit < NEAR_SHIP and hit < length * 0.5
+        -- (on a long trip the rocks of the far end are the next turn's)
+        local ahead = balls
+        if length > NEAR_TARGET + NEAR_SHIP then
+            ahead = {}
+            local here = atStart and shipPos or target
+            local reach = atStart and NEAR_SHIP * 1.5 or NEAR_TARGET * 1.5
+            for _, ball in ipairs(balls) do
+                if here:distance(Position(ball.x, ball.y, ball.z)) < reach + ball.r then ahead[#ahead + 1] = ball end
+            end
+        end
+        local round = WayIn.path(shipPos, from, target, stop, ahead, spheres, turnRate, drag * PATH_EASE, atStart)
+        if round then
+            ap.path, ap._wasRouted = round, true
+            return round, 0
+        end
+        -- Walled in: out of warp before the first of them, and on by eye
+        local x, y, z = goal.x - from.x, goal.y - from.y, goal.z - from.z
+        ap._walled = math.max(0, math.sqrt(x * x + y * y + z * z) - hit) + stop
+    end
     ap.path = path
     return path, 0
 end
@@ -408,8 +494,10 @@ end
 ---@param target Position
 ---@param targetEntity Entity|nil
 ---@param left number how far there is to go in all
+---@param walled number|nil how far from the target the rocks round it start, when there is no way in between them
 ---@return number
-function AutoPilotSystem:warpLeft(path, along, shipPos, target, targetEntity, left)
+function AutoPilotSystem:warpLeft(path, along, shipPos, target, targetEntity, left, walled)
+    if walled then left = math.max(0, left - walled) end
     local before = 0
     if path then
         local p = FlightPath.at(path, path.lastLeg)
@@ -663,6 +751,55 @@ function AutoPilotSystem.estimateTime(t)
     return time + s / math.max(v, base)
 end
 
+--- Where to go when the target is a ship that has docked: to the station it
+--- is in (docked, it lies unseen in the middle of the station, which nothing
+--- can fly to).
+---@param ap AutoPilotComponent
+---@param target Entity
+---@return Entity
+function AutoPilotSystem:followIn(ap, target)
+    local npcs = Meridian and Meridian.npcs
+    if not npcs then return target end
+    local record = npcs:recordOf(target)
+    if not record or not npcs:isDocked(record) then return target end
+    local dock = record.pilot.docked
+    if not dock or not dock.entity:isValid() then return target end
+    ap:setTargetEntity(dock.entity)
+    ap._requestedArrival = nil
+    ap.path, ap._nearby, ap._avoid, ap._prevTargetPos = nil, nil, nil, nil
+    Meridian:notify(string.format("%s docked at %s. Autopilot: approaching the station.",
+        record.label, dock.label), { 0.75, 0.85, 1.0 })
+    return dock.entity
+end
+
+--- Where to stop for a ship lying in among a station's works (moored, or
+--- coming in to dock): outside the station, on the side the ship is on. nil
+--- when the target is in the open.
+---@param target Position
+---@param from Position where the ship is
+---@param shipR number
+---@return Position|nil
+function AutoPilotSystem:outside(target, from, shipR)
+    for _, station in ipairs(Meridian and Meridian.stations or {}) do
+        local rbCmp = station:isValid() and station:get(PhysicsComponents.RigidBody)
+        local rb = rbCmp and rbCmp:getRigidBody()
+        if rb then
+            local c, radius = rb:getPos(), rb:getBoundingRadius()
+            local d = c:distance(target)
+            if d < radius then
+                -- (too near the middle to have a side: the near one)
+                local side = d > radius * 0.2 and target or from
+                local x, y, z = side.x - c.x, side.y - c.y, side.z - c.z
+                local len = math.sqrt(x * x + y * y + z * z)
+                if len < 1e-6 then x, y, z, len = 1, 0, 0, 1 end
+                local out = (radius + shipR * 2.5 + ROOM * 2) / len
+                return Position(c.x + x * out, c.y + y * out, c.z + z * out)
+            end
+        end
+    end
+    return nil
+end
+
 ---@param dt number
 ---@param shipEntity Entity|nil
 function AutoPilotSystem:update(dt, shipEntity)
@@ -678,6 +815,7 @@ function AutoPilotSystem:update(dt, shipEntity)
 
     -- Get target position
     local targetEntity = ap:getTargetEntity()
+    if targetEntity then targetEntity = self:followIn(ap, targetEntity) end
     local targetPos = ap:getTargetPos()
     if targetEntity then
         local tRbCmp = targetEntity:get(PhysicsComponents.RigidBody)
@@ -687,6 +825,14 @@ function AutoPilotSystem:update(dt, shipEntity)
             local tTransform = targetEntity:get(PhysicsComponents.Transform)
             if tTransform then targetPos = tTransform:getPos() end
         end
+    end
+    -- A ship in among a station's works: to a place outside, not to it
+    ---@type Position|nil
+    local outside
+    if targetEntity and targetPos and ap:getMode() ~= "orbit" and not ap._requestedArrival
+        and Meridian and Meridian.npcs and Meridian.npcs:recordOf(targetEntity) then
+        outside = self:outside(targetPos, rb:getPos(), rb:getBoundingRadius())
+        targetPos = outside or targetPos
     end
 
     -- Recompute position from parent + local offset (for orbiting targets)
@@ -837,6 +983,7 @@ function AutoPilotSystem:update(dt, shipEntity)
     if targetEntity and AsteroidVisuals.getEntityState(targetEntity) then
         safeRange = targetRadius + Math.Clamp(targetRadius * 0.35, minStandOff, 3.0)
     end
+    if outside then safeRange = minStandOff end
     local requestedArrival = ap._requestedArrival
     if requestedArrival and requestedArrival > 0 and requestedArrival < safeRange then
         safeRange = requestedArrival
@@ -883,8 +1030,10 @@ function AutoPilotSystem:update(dt, shipEntity)
 
     -- Something big in the way: a smooth path round it, followed by flying at
     -- a point some way on along it
-    local path, along = self:route(ap, shipEntity, shipPos, speed, targetPos, targetEntity, dt)
+    local path, along = self:route(ap, shipEntity, shipPos, speed, targetPos, targetEntity,
+        orbitRange or safeRange, dt)
     local left = dist
+    local pathSpeed = math.huge
     if path then
         left = path.length - along
         if not ap._pathBest or left < ap._pathBest - 0.01 then
@@ -903,8 +1052,9 @@ function AutoPilotSystem:update(dt, shipEntity)
                 return
             end
         end
-        local aim = FlightPath.at(path, math.min(path.length, along + math.max(speed * 0.8, 1.0)))
-        targetPos = Position(aim.x, aim.y, aim.z)
+        local aim, fastest = FlightPath.follow(path, along, path.off, speed)
+        pathSpeed = fastest
+        if aim then targetPos = Position(aim.x, aim.y, aim.z) end
     else
         ap._pathStall, ap._pathBest = 0, nil
     end
@@ -1066,7 +1216,7 @@ function AutoPilotSystem:update(dt, shipEntity)
         -- drop-out margin (a gate orbiting close in): the drive winds down
         -- before it and is not engaged again past it, so it does not cut
         -- out there, re-engage, and cut out again
-        local driveDist = self:warpLeft(path, along, shipPos, actualTargetPos, targetEntity, left)
+        local driveDist = self:warpLeft(path, along, shipPos, actualTargetPos, targetEntity, left, ap._walled)
 
         local remWarpDist = math.max(0, driveDist - dropOutDist)
 
@@ -1078,7 +1228,7 @@ function AutoPilotSystem:update(dt, shipEntity)
             cruiseMax = math.max(cruiseMax, math.min(5e8, targetCruiseMult))
         end
         -- No faster than the bends ahead can be flown
-        if path then cruiseMax = math.min(cruiseMax, math.max(1.0, FlightPath.speedAt(path, along) / baseSpeed)) end
+        if path then cruiseMax = math.min(cruiseMax, math.max(1.0, pathSpeed / baseSpeed)) end
         if Meridian and Meridian.playerShip == shipEntity then
             local targetable = shipEntity:get(ConstructComponents.Targetable)
             local sz = targetable and targetable:getSizeClass() or "medium"
@@ -1178,7 +1328,7 @@ function AutoPilotSystem:update(dt, shipEntity)
     local hasDrive = drive ~= nil and autoPilotCfg.enableTravelDrive ~= false
     local marginCut = 0
     if hasDrive then
-        marginCut = left - self:warpLeft(path, along, shipPos, actualTargetPos, targetEntity, left)
+        marginCut = left - self:warpLeft(path, along, shipPos, actualTargetPos, targetEntity, left, ap._walled)
     end
     ap.eta = AutoPilotSystem.estimateTime({
         dist = left,

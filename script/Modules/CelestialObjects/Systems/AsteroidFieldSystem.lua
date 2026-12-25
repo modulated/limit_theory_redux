@@ -793,7 +793,7 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
     -- What the rock holds, so it can be asked (a prospecting scanner
     -- reads these components): the same answer MiningField gives for
     -- this asteroid of this field.
-    local ore, units = AsteroidOre.forAsteroid(beltEntity, a)
+    local ore, units, turning, share = AsteroidOre.forAsteroid(beltEntity, a)
     local maxUnits = math.max(1, AsteroidOre.units(a))
     local stage, scaleMult = AsteroidVisuals.stageForFraction(units / maxUnits, units)
     a.mineStage = stage
@@ -810,7 +810,8 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
     )
 
     -- Ore-matched mineral tint + non-uniform 3-axis shape proportions
-    local r, g, b, rough = AsteroidVisuals.oreColor(ore and ore.displayName, a.rotSeed)
+    local r, g, b, rough = AsteroidVisuals.turningColor(ore.displayName,
+        turning and turning.displayName, share, a.rotSeed)
     local sx, sy, sz = AsteroidVisuals.shapeOf(a.rotSeed, stage)
     ---@type AsteroidVisualState
     local visState = {
@@ -1107,6 +1108,21 @@ function AsteroidFieldSystem:updatePositions(dt)
                     end
                 end
             end
+        end
+    end
+end
+
+--- The real rocks brought up to date with what they hold: a rift beside a
+--- field turns some of it (OreTurning), its tint with it.
+function AsteroidFieldSystem:refreshOres()
+    for _, belt in ipairs(spawnedBelts) do
+        for _, entry in ipairs(belt.entries) do
+            local ore, _, turning, share = AsteroidOre.forAsteroid(belt.beltEntity, entry.asteroid)
+            local item = entry.entity:get(EconomyComponents.Item)
+            if item and item:getItem() ~= ore.id then item:setItem(ore.id) end
+            local look = entry.visState
+            look.r, look.g, look.b, look.roughness = AsteroidVisuals.turningColor(ore.displayName,
+                turning and turning.displayName, share, entry.asteroid.rotSeed)
         end
     end
 end

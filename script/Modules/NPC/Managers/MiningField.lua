@@ -2,6 +2,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 local CoreComponents = require("Modules.Core.Components")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
 local AsteroidOre = require("Shared.Helpers.AsteroidOre")
+local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
 
 --- The rocks of the system's asteroid belts and rings that can be mined: the
 --- port of Legacy's Minable and Yield (Elements/Other/Minable.lua,
@@ -95,6 +96,10 @@ end
 ---@field yieldMax number
 ---@field known boolean|nil the player knows its ore (Meridian:markSurveyed)
 ---@field claimed NpcRecord|nil the miner working it
+---@field asteroid BeltAsteroidRecord|nil the belt's record of it
+---@field turning ItemDefinition|nil what a rift is turning it to (OreTurning)
+---@field turnShare number|nil how much of what is cut from it is that, 0..1
+---@field turnOwed number|nil of that, what is due and not yet cut
 ---@field key string|nil "system:field:asteroid seed", what it is saved under
 ---@field depositKey string|nil a moon's or planet's deposit: what it is saved under
 ---@field regrowRate number|nil a moon's or planet's deposit: units it grows back a second
@@ -262,13 +267,16 @@ function MiningField:build(belts, seed, systemId, now)
                     -- The ore and the size are the asteroid's own, so the
                     -- entity AsteroidFieldSystem spawns for this rock, and a
                     -- scanner reading it, say the same
-                    local ore, units = AsteroidOre.forAsteroid(belt, a)
+                    local ore, units, turning, share = AsteroidOre.forAsteroid(belt, a)
                     local rock = {
                         position = { x = origin.x + a.px, y = origin.y + a.py, z = origin.z + a.pz },
                         radius = a.scale,
                         item = ore.displayName,
                         itemId = ore.id,
                         field = belt,
+                        asteroid = a,
+                        turning = turning,
+                        turnShare = share,
                         yield = units,
                         yieldMax = units,
                         key = rockKey(systemId, self.fieldIndex[belt], rotSeed),
@@ -316,13 +324,16 @@ end
 function MiningField:trackAsteroid(field, asteroid, position)
     local rock = self:rockFor(field, asteroid)
     if rock then return rock end
-    local ore, units = AsteroidOre.forAsteroid(field, asteroid)
+    local ore, units, turning, share = AsteroidOre.forAsteroid(field, asteroid)
     rock = {
         position = position or { x = 0, y = 0, z = 0 },
         radius = asteroid.scale,
         item = ore.displayName,
         itemId = ore.id,
         field = field,
+        asteroid = asteroid,
+        turning = turning,
+        turnShare = share,
         yield = units,
         yieldMax = AsteroidOre.units(asteroid),
         key = self.systemId and self.fieldIndex[field]
@@ -339,13 +350,24 @@ function MiningField:trackAsteroid(field, asteroid, position)
     return rock
 end
 
---- The ores the field's rocks hold.
+--- The rocks brought up to date with what they hold (a rift turns some).
+function MiningField:refreshOres()
+    for _, rock in ipairs(self.rocks) do
+        if rock.asteroid and rock.field:isValid() then
+            local ore, _, turning, share = AsteroidOre.forAsteroid(rock.field, rock.asteroid)
+            rock.item, rock.itemId, rock.turning, rock.turnShare = ore.displayName, ore.id, turning, share
+        end
+    end
+end
+
+--- The ores the field's rocks hold that are anybody's to cut: the NPC miners
+--- leave what the realm here claims alone.
 ---@return table<integer, boolean>
 function MiningField:ores()
     ---@type table<integer, boolean>
     local out = {}
     for _, rock in ipairs(self.rocks) do
-        if rock.itemId then out[rock.itemId] = true end
+        if rock.itemId and not MiningClaims:claimed(rock.itemId) then out[rock.itemId] = true end
     end
     return out
 end
@@ -413,7 +435,7 @@ end
 --- The best unclaimed rock with at least one unit from `pos`. When
 --- `preferredOres` (`itemId -> weight >= 1`) is provided, rocks holding
 --- higher-demand ores win over slightly closer low-demand rocks.
---- With `only`, just rocks of those ores.
+--- With `only`, just rocks of those ores. Never one the realm here claims.
 ---@param pos NpcPoint|Position {x, y, z}
 ---@param preferredOres table<integer, number>|nil
 ---@param only table<integer, boolean>|nil
@@ -423,7 +445,7 @@ function MiningField:findRock(pos, preferredOres, only)
     local best, bestScore = nil, math.huge
     for _, rock in ipairs(self.rocks) do
         if rock.yield >= 1 and not (rock.claimed and not rock.claimed.removed and not rock.claimed.dead)
-            and (not only or only[rock.itemId]) then
+            and (not only or only[rock.itemId]) and not MiningClaims:claimed(rock.itemId) then
             local dx, dy, dz = rock.position.x - pos.x, rock.position.y - pos.y, rock.position.z - pos.z
             local d2 = dx * dx + dy * dy + dz * dz
             local w = (preferredOres and rock.itemId and preferredOres[rock.itemId]) or 1.0

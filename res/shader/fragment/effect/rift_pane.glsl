@@ -54,7 +54,7 @@ void main() {
       }
       cell += n * sign(d1) * span * 0.30;
       span *= 0.82;
-      id = fract(sin(id * 17.31 + sign(d1) * 4.7 + float(i)) * 431.7) * 97.0;
+      id = hash13(vec3(id, sign(d1) * 4.7, float(i))) * 97.0;
       if (i > 6 && length(cell) > 0.5 + 0.6 * h.x) break;
     }
     vec3 h = hash33(vec3(id, id * 0.7, 2.0));

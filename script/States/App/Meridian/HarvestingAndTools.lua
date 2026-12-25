@@ -26,6 +26,7 @@ return function(MeridianClass, D)
     local Moons = require("Modules.CelestialObjects.Managers.Moons")
     local Planets = require("Modules.CelestialObjects.Managers.Planets")
     local MiningField = require("Modules.NPC.Managers.MiningField")
+    local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
     local Hulls = require("Shared.Registries.Hulls")
     local Units = require("Shared.Units")
     local Copy = require("Shared.Copy")
@@ -114,6 +115,7 @@ local HARVEST_TRANSITIONS = {
 ---@field mountId? string
 ---@field progress? number
 ---@field gained? number
+---@field permitted? boolean it was the player's to cut when the laser started (MiningClaims)
 ---@field rock? MineableRockInfo
 ---@field deploy? number
 ---@field releaseLeft? number
@@ -473,15 +475,25 @@ end
 function Meridian:takeOre(info, units)
     ---@type integer
     local want = math.min(units, math.floor(info.rock.yield), PlayerCargo:get():getRoomFor(info.rock.itemId))
-    local got = 0
+    local rock = info.rock
+    local got, turned = 0, 0
     for _ = 1, want do
-        if not self.npcs.mining:take(info.rock) then break end
-        if PlayerCargo:add(info.rock.itemId, 1) < 1 then
-            info.rock.yield = info.rock.yield + 1
-            MiningField.note(info.rock)
+        if not self.npcs.mining:take(rock) then break end
+        -- A rock a rift is turning gives some of both
+        local owed = (rock.turnOwed or 0) + (rock.turning and rock.turnShare or 0)
+        local other = owed >= 1 and rock.turning or nil
+        if PlayerCargo:add(other and other.id or rock.itemId, 1) < 1 then
+            rock.yield = rock.yield + 1
+            MiningField.note(rock)
             break
         end
+        rock.turnOwed = other and owed - 1 or owed
+        if other then turned = turned + 1 end
         got = got + 1
+    end
+    if got > turned and not info.lance then MiningClaims:taken(self, rock.itemId, got - turned) end
+    if turned > 0 and rock.turning then
+        self:notify(string.format("+%d %s from the turning rock.", turned, rock.turning.displayName), { 0.80, 0.66, 1.00 })
     end
     if got > 0 then
         -- Immediate fracture / shrink check on the mined asteroid
@@ -492,7 +504,11 @@ function Meridian:takeOre(info, units)
         -- A unit in the hold is the rock identified, whatever the scanner said
         if not self:knowsRock(info) then self:markSurveyed(info) end
         require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
-            self.currentSystemId or 1, info.rock.itemId, "ore", got, self)
+            self.currentSystemId or 1, info.rock.itemId, "ore", got - turned, self)
+        if turned > 0 and rock.turning then
+            require("Modules.Exploration.Managers.SystemSurveyLog"):recordResource(
+                self.currentSystemId or 1, rock.turning.id, "ore", turned, self)
+        end
         require("Modules.Progression.ProfessionTracks"):addXp("prospector", got * 2, self)
         local Academy = require("Modules.Progression.Academy")
         Academy:note("mine", got)
@@ -565,6 +581,11 @@ function Meridian:updateMining(dt)
         return
     end
 
+    -- The permit ran out: the next cycle would be poaching, which is asked first
+    if state == HarvestState.Mining and job.permitted and MiningClaims:poaching(info.rock.itemId, self.simTime or 0) then
+        self:stopMining("Mining stopped: your permit here has run out. Hold F for another.", { 1.0, 0.75, 0.35 })
+        return
+    end
     -- Anchoring and charging: the beam comes on when that is done
     if state == HarvestState.LanceDeploy then
         local deploy = (job.deploy or 0) - dt
@@ -891,7 +912,12 @@ function Meridian:toggleMining(mountId)
         ShipVoice.play("cargo_full")
         return
     end
-    if not self:beginHarvestState(HarvestState.Mining, { mountId = mountId, rock = info, progress = 0 }, "mining started") then
+    -- Somebody's claim: said once, with the way to a permit
+    if not MiningClaims:mayStart(self, info.rock) then return end
+    if not self:beginHarvestState(HarvestState.Mining, {
+        mountId = mountId, rock = info, progress = 0,
+        permitted = not MiningClaims:poaching(info.rock.itemId, self.simTime or 0),
+    }, "mining started") then
         return
     end
     MiningBeam:start(self.playerShip, info.entity, function()
@@ -1572,6 +1598,8 @@ function Meridian:updateResourceHarvesting(dt)
     if not self:isTravelGame() then return end
     ResourceZones:update(self, dt)
     Rifts.update(self, dt)
+    require("Modules.Exploration.Managers.OreTurning"):update(self, dt)
+    MiningClaims:update(self, dt)
     require("Modules.Exploration.Managers.UnstableAnomalies"):update(self, dt)
     -- Too close to the star burns
     require("Modules.Exploration.Managers.StarHazard"):update(self, dt)
@@ -1692,7 +1720,9 @@ function Meridian:harvestStatus()
             local deploy = job.deploy or 0
             return {
                 kind = info.planet and "Planet" or info.moon and "Moon" or "Asteroid",
-                source = known and rock.item or "Unsurveyed",
+                source = (known and rock.item or "Unsurveyed")
+                    .. (MiningClaims.alarm > 0.01 and state == HarvestState.Mining
+                        and string.format("  ·  alarm %d%%", math.floor(MiningClaims.alarm * 100)) or ""),
                 item = known and rock.item or "Ore",
                 left = math.floor(rock.yield),
                 sourceFrac = rock.yield / math.max(1, rock.yieldMax or rock.yield),

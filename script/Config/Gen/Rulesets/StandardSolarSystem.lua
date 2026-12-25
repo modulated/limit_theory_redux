@@ -220,42 +220,7 @@ local Ruleset = {
             condition = { type = Enums.Gen.Condition.PlanetCount, ranges = { { min = 0, max = 4 }, { min = 5, max = 8 }, { min = 9, max = 12 } } }
         },
         aspects = {
-            type = {
-                type = Enums.Gen.Rule.Weighted,
-                values = {
-                    { value = Enums.Gen.MoonTypes.Rocky, weight = 0.6 },
-                    { value = Enums.Gen.MoonTypes.Icy,   weight = 0.4 }
-                },
-                condition = {
-                    type = Enums.Gen.Condition.PlanetType,
-                    types = {
-                        [Enums.Gen.PlanetTypes.GasGiant] = {
-                            weights = {
-                                [Enums.Gen.MoonTypes.Rocky] = 0.5,
-                                [Enums.Gen.MoonTypes.Icy] = 0.5
-                            }
-                        },
-                        [Enums.Gen.PlanetTypes.Rocky] = {
-                            weights = {
-                                [Enums.Gen.MoonTypes.Rocky] = 0.8,
-                                [Enums.Gen.MoonTypes.Icy] = 0.2
-                            }
-                        },
-                        [Enums.Gen.PlanetTypes.Icy] = {
-                            weights = {
-                                [Enums.Gen.MoonTypes.Rocky] = 0.3,
-                                [Enums.Gen.MoonTypes.Icy] = 0.7
-                            }
-                        },
-                        [Enums.Gen.PlanetTypes.Desert] = {
-                            weights = {
-                                [Enums.Gen.MoonTypes.Rocky] = 0.9,
-                                [Enums.Gen.MoonTypes.Icy] = 0.1
-                            }
-                        }
-                    }
-                }
-            },
+            type = PlanetTables.moonRule(),
             orbitalRadius = {
                 type = Enums.Gen.Rule.Range,
                 min = 1e5,

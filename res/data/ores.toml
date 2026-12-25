@@ -33,6 +33,10 @@ uncommon = 1.3
 rare = 2.2
 exotic = 4.5
 
+# [security] says which ores are worth a fight: below `min_hostility` the realm
+# that holds the system claims them, and cutting them takes a permit
+# (script/Modules/Economy/Managers/MiningClaims.lua). The rocks hold them
+# everywhere all the same.
 [security]
 Moralite = { min_hostility = 3 }
 Iridite = { min_hostility = 3 }
@@ -40,6 +44,15 @@ Cobaltite = { min_hostility = 3 }
 "Graveweight" = { min_hostility = 4 }
 Rhenite = { min_hostility = 3 }
 Tenebrite = { min_hostility = 4 }
+
+# What the rock beside a rift turns to (Modules/Exploration/Managers/OreTurning.lua).
+[turning]
+ores = [
+    { item = "Moralite", weight = 3 },
+    { item = "Graveweight", weight = 3 },
+    { item = "Singing Quartz", weight = 3 },
+    { item = "Nightglass", weight = 1 },
+]
 
 [fallback]
 ores = [

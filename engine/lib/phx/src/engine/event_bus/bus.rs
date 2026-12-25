@@ -249,10 +249,27 @@ impl EventBus {
     }
 
     pub fn start_event_iteration(&mut self) {
-        assert!(
-            self.frame_stage_requests.iter().all(|m| m.is_empty()),
-            "All events of the previous frame should be processed"
-        );
+        // A frame cut short (an error in a handler) leaves the rest of its
+        // events behind. They are a frame old: dropped, not handed out late
+        // (those that go out every frame are in `cached_requests` already, or
+        // are put back there here)
+        if self.current_message_request.take().is_some()
+            || self.frame_stage_requests.iter().any(|m| !m.is_empty())
+        {
+            tracing::warn!("The last frame's events were cut short; the rest are dropped");
+            for (stage, requests) in self.frame_stage_requests.iter_mut().enumerate() {
+                while let Some(request) = requests.pop() {
+                    if request.keep_alive {
+                        self.cached_requests[stage].push(request);
+                    }
+                }
+            }
+            // Every event is set to the same state, so the order does not matter
+            #[allow(clippy::iter_over_hash_type)]
+            for event in self.event_messages.values_mut() {
+                event.restart_subscribers();
+            }
+        }
 
         self.process_operations();
 
@@ -448,6 +465,29 @@ mod tests {
             next_event.is_none(),
             "There are more events than expected. Next event: {next_event:?}"
         );
+    }
+
+    /// An error in a handler leaves the frame's events half handed out. The
+    /// next frame used to panic on that; it starts afresh.
+    #[test]
+    fn a_frame_cut_short_does_not_stop_the_next() {
+        let mut event_bus = EventBus::new();
+        let id = Event::EngineEventsCount.index();
+        event_bus.register(id, "TestEvent", FrameStage::first(), true);
+        let first = event_bus.subscribe(id, None);
+        event_bus.subscribe(id, None);
+        event_bus.send(id, None, Some(&Payload::F64(1.0)));
+        event_bus.send(id, None, Some(&Payload::F64(2.0)));
+        event_bus.start_event_iteration();
+        assert!(event_bus.next_event().is_some());
+
+        event_bus.send(id, None, Some(&Payload::F64(3.0)));
+        event_bus.start_event_iteration();
+        let event = event_bus.next_event().expect("the new event");
+        assert_eq!(event.tunnel_id(), first, "from the first subscriber again");
+        assert_eq!(event.payload(), Some(&Payload::F64(3.0)), "not an old one");
+        assert!(event_bus.next_event().is_some(), "and to the second");
+        assert!(event_bus.next_event().is_none(), "the rest are gone");
     }
 
     #[test]
