@@ -126,10 +126,18 @@ local SignalTracker = {
 
 local function cfg() return Config.game.sensors end
 
+--- Whether what a track follows is no more: an anomaly that collapsed, a
+--- resource zone with nothing left in it.
 ---@param t SignalTrack|nil
 ---@return boolean
-local function isCollapsedAnomaly(t)
-    if t == nil or t.kind ~= "anomaly" then return false end
+local function isGone(t)
+    if t == nil then return false end
+    if t.kind == "zone" then
+        local zone = t.subject
+        ---@cast zone -NpcRecord, -StationDock, -SalvageSite, -UnstableAnomaly
+        return zone ~= nil and zone.remaining < 1
+    end
+    if t.kind ~= "anomaly" then return false end
     local subject = t.subject
     if subject == nil then return true end
     ---@cast subject -NpcRecord, -StationDock, -SalvageSite, -ResourceZone
@@ -386,7 +394,7 @@ function SignalTracker:subject(game)
     if selected then
         ---@type SignalTrack|nil
         local t = self.tracks[selected]
-        if isCollapsedAnomaly(t) then
+        if isGone(t) then
             self.tracks[selected] = nil
             self.selected = nil
             self.scanning = false
@@ -453,7 +461,7 @@ function SignalTracker:heard(now)
     local list = {}
     for _, t in pairs(self.tracks) do
         if not t.identified and t.truth and now - t.seenAt <= 1.0 and t.entity:isValid()
-            and not isCollapsedAnomaly(t) then
+            and not isGone(t) then
             list[#list + 1] = t
         end
     end
@@ -599,7 +607,7 @@ function SignalTracker:update(game, dt)
         self.scanning = false
         return
     end
-    if isCollapsedAnomaly(t) then
+    if isGone(t) then
         self.tracks[t.key] = nil
         if self.selected == t.key then self.selected = nil end
         if self.scanning then self.status = "Signal lost" end

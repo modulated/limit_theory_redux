@@ -672,8 +672,12 @@ function SystemOverview:refresh(game)
     table.sort(entries, function(a, b) return a.distance < b.distance end)
     self.entries, self.counts = entries, counts
 
-    -- A selection that has gone (a ship destroyed, an asteroid streamed out)
-    if self.selected and not self.selected:isValid() then self.selected = nil end
+    -- A selection that has gone (a ship destroyed, an asteroid streamed out,
+    -- a cloud or rift with nothing left in it)
+    if self.selected then
+        local zone = self.selected:isValid() and require("Modules.Exploration.Managers.ResourceZones"):zoneOf(self.selected)
+        if not self.selected:isValid() or (zone and zone.remaining < 1) then self.selected = nil end
+    end
 end
 
 ---@return string

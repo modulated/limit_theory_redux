@@ -143,8 +143,14 @@ check(GravityWellSystem:depthAt(Position(rift.position.x, rift.position.y, rift.
 
 print("Raking")
 rift.capacity, rift.remaining = 40, 40
-park(rift, rift.radius + 1)
+park(rift, Rifts.reach(rift) + 0.1)
 check(Rifts.at(game:shipPosition()) == nil, "too far off to rake")
+park(rift, Rifts.reach(rift) - 0.1)
+local from, none = Rifts.at(game:shipPosition())
+check(from == rift and none == 0 and Rifts.reach(rift) >= rift.radius + 4, "a harrow reaches well beyond the rift, at the edge's yield")
+local stop = ResourceZones:stopFor(rift.anchorEntity)
+check(stop ~= nil and stop > rift.radius and stop < Rifts.reach(rift), "the autopilot stops outside it, within reach")
+check(ResourceZones:zoneOf(rift.anchorEntity) == rift and ResourceZones:zoneOf(ship) == nil, "a zone is found by its entity")
 park(rift, rift.radius * 0.99)
 local _, edge = Rifts.at(game:shipPosition())
 park(rift, 0)
@@ -244,6 +250,74 @@ Rifts.update(game, 0.1)
 rawset(mock, "simTime", (rift.fadesAt or 0) + 1)
 Rifts.update(game, 0.1)
 check(rift.remaining == 0, "left alone it closes by itself")
+
+print("How it is drawn")
+rift = riftsAt(5)[1]
+assert(rift)
+rift.capacity, rift.remaining, rift.restless = 40, 40, 0.2
+rawset(mock, "simTime", 0)
+rift.rakedAt = 0
+Rifts.update(game, 1 / 60)
+rift.restless, rift.remaining = 0.7, 20
+local churned = rift.churn or 0
+Rifts.update(game, 1 / 60)
+check((rift.shownRestless or 1) < 0.25 and (rift.shownCrust or 0) > 0.95, "a pass doesn't change its look at a stroke")
+check((rift.churn or 1) - churned < 0.7 / 60, "and what it quickens doesn't leap")
+for _ = 1, 240 do Rifts.update(game, 1 / 60) end
+check(math.abs((rift.shownRestless or 0) - rift.restless) < 0.01 and (rift.shownCrust or 1) < 0.52, "in a few seconds it has caught up")
+
+print("Targeting one")
+do
+    ---@class (exact) RiftTestDeps : MeridianDeps
+    ---@field __index? RiftTestDeps
+    ---@field ResourceZones ResourceZones
+    ---@field SystemOverview { same: fun(a: Entity|nil, b: Entity|nil): boolean }
+    local DepsMT = {}
+    DepsMT.__index = DepsMT
+    local deps = setmetatable({
+        ResourceZones = ResourceZones,
+        SystemOverview = {
+            ---@param a Entity|nil
+            ---@param b Entity|nil
+            ---@return boolean
+            same = function(a, b) return a ~= nil and b ~= nil and a.id == b.id end,
+        },
+    }, DepsMT)
+    rawset(mock, "releaseTarget", nil)
+    require("States.App.Meridian.TargetingAndCombat")(game, deps)
+    rawset(mock, "miningJobInfo", function() return nil end)
+    rawset(mock, "logMessage", function() end)
+    rawset(mock, "maxTargets", function() return 8 end)
+    stats.scanRange, stats.signatureRange = 1, 1
+    rift = riftsAt(5)[1]
+    assert(rift)
+    local anchor = rift.anchorEntity
+    assert(anchor)
+    ---@return integer
+    local function targeted()
+        game:pruneTargets()
+        return #game:targetList()
+    end
+    local function lock()
+        game:clearAllTargets()
+        game:addTarget({ entity = anchor, kind = "ship", name = rift.name })
+        game.target = anchor
+    end
+    local out = ExplorationData.zones().detectRange * 3
+    check(game:targetEdge(anchor, 0.1) == rift.radius and game:targetEdge(ship, 0.1) == 0.1,
+        "the distance to a rift is to its edge, as on the overview")
+    park(rift, out)
+    lock()
+    check(targeted() == 1, "one targeted from beyond the sensors' reach stays")
+    park(rift, 5)
+    check(targeted() == 1, "and within it")
+    park(rift, out)
+    check(targeted() == 0 and game.target == nil, "left behind, it is let go")
+    park(rift, 5)
+    lock()
+    rift.remaining = 0
+    check(targeted() == 0 and game.target == nil, "and once it is no more")
+end
 
 print("Raw remnant in gravity")
 ---@param depth number

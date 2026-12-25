@@ -4,8 +4,9 @@
 --- ship's own fix on it, so the reticle never waits for the sensors to hear
 --- it. In the middle of a ship's square its icon, large and red; its name
 --- over the square and its distance under it. The active target's square is
---- bright, the others' dimmer. A rock's square has no icon: its marker
---- (UI/InteractMarkers) is in it already.
+--- bright, the others' dimmer. What has a marker in view (UI/InteractMarkers:
+--- a rock, a wreck, a cloud or a rift close by) has its icon, its name and
+--- its distance from that, and only the square from here.
 ---
 --- A locked thing carries nothing else on it: the world's labels, the sensor
 --- HUD's icons and the radial guides all leave it to its reticle
@@ -22,6 +23,7 @@ local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 local PhysicsComponents = require("Modules.Physics.Components")
 local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
+local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 
 ---@class (exact) TargetBrackets
 ---@field covers fun(entity: Entity|nil): boolean
@@ -182,6 +184,7 @@ function TargetBrackets.draw(game, w, h)
     local tanHalf = math.tan(math.rad(CameraManager:getFov()) / 2)
     local cx, cy = w / 2, h / 2
     local s = EdgeStyle.hudScale()
+    local InteractMarkers = require("UI.InteractMarkers") -- (it needs this file)
     local activeTelemetry = nil
     local telemetryChecked = false
 
@@ -215,13 +218,18 @@ function TargetBrackets.draw(game, w, h)
                         line(ex, ey, ex, ey - sgn[2] * arm, PALE, a, width)
                         line(ex, ey, ex - sgn[1] * arm, ey, PALE, a, width)
                     end
-                    if t.kind ~= "rock" then
+                    local marked = InteractMarkers.names(entity)
+                    local zone = not marked and ResourceZones:zoneOf(entity) or nil
+                    if zone then
+                        PoiIcons.draw(PoiIcons.kindOfEntry({ resourceZone = zone }), px, py, ICON_R * s, zone.color,
+                            active and 1 or 0.8)
+                    elseif t.kind ~= "rock" and not marked then
                         PoiIcons.draw(PoiIcons.shipKind(entity), px, py, ICON_R * s, RED, active and 1 or 0.8)
                     end
                     local nameSize = EdgeStyle.screenFontSize(EdgeStyle.type.label, s)
                     local distSize = EdgeStyle.screenFontSize(EdgeStyle.type.mono, s)
                     local tw = 400 * s
-                    if t.kind ~= "rock" then
+                    if t.kind ~= "rock" and not marked then
                         -- its name over the square, after the bounty badge when there is one on it
                         local name = t.name or "Target"
                         local nameH = math.max(nameSize + 4, 14 * s)
@@ -238,8 +246,8 @@ function TargetBrackets.draw(game, w, h)
                             PALE[1], PALE[2], PALE[3], a, 0.5, 0.5)
                     end
                     local dx, dy, dz = p.x - here.x, p.y - here.y, p.z - here.z
-                    local d = math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - radius)
-                    local distStr = UniverseScaleConfig:formatDistance(d)
+                    local d = math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - game:targetEdge(entity, radius))
+                    local distStr = marked and "" or UniverseScaleConfig:formatDistance(d)
                     local rowY = py + half + 4 * s
                     local tagSize = EdgeStyle.screenFontSize(EdgeStyle.type.mono, s)
                     local rowH = math.max(math.max(distSize, tagSize) + 6, 16 * s)
