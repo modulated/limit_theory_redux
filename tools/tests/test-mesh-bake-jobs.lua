@@ -191,12 +191,25 @@ end
 -- Install lightweight global shims for PolyMesh, AsteroidMesh, AsteroidBaseModels
 HeadlessEnv.setGlobal("floor", math.floor)
 HeadlessEnv.setGlobal("format", string.format)
-HeadlessEnv.setGlobal("Vec3f", function(x, y, z)
-    return { x = x or 0, y = y or 0, z = z or 0 }
-end)
-HeadlessEnv.setGlobal("Vec4f", function(x, y, z, w)
-    return { x = x or 0, y = y or 0, z = z or 0, w = w or 0 }
-end)
+HeadlessEnv.setGlobal("Vec3f",
+    ---@param x number?
+    ---@param y number?
+    ---@param z number?
+    ---@return { x: number, y: number, z: number }
+    function(x, y, z)
+        return { x = x or 0, y = y or 0, z = z or 0 }
+    end
+)
+HeadlessEnv.setGlobal("Vec4f",
+    ---@param x number?
+    ---@param y number?
+    ---@param z number?
+    ---@param w number?
+    ---@return { x: number, y: number, z: number, w: number }
+    function(x, y, z, w)
+        return { x = x or 0, y = y or 0, z = z or 0, w = w or 0 }
+    end
+)
 HeadlessEnv.setGlobal("TexFormat", { R32F = 1 })
 HeadlessEnv.setGlobal("Mesh", {
     Create = createMockMesh,
@@ -236,9 +249,14 @@ HeadlessEnv.setGlobal("LodMesh", {
 })
 
 HeadlessEnv.setGlobal("SDF", {
+    ---@param _tex { res: integer }
+    ---@return { computeNormals: fun(_self: SDF), toMesh: fun(_self: SDF): MockMesh }
     FromTex3D = function(_tex)
         return {
+            ---@param _self SDF
             computeNormals = function(_self) end,
+            ---@param _self SDF
+            ---@return MockMesh
             toMesh = function(_self)
                 return createMockMesh()
             end,

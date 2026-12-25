@@ -249,6 +249,7 @@ do
         entity = { isValid = function() return true end },
         body = { getPos = function() return otherPos end, getBoundingRadius = function() return 0.2 end },
     }
+    ---@class (exact) BerthMockPlayer
     ---@class (exact) BerthMockGame : Meridian
     ---@field __index? BerthMockGame
     local BerthMockGameMT = {}
@@ -258,11 +259,17 @@ do
         npcs = { records = { other }, isDocked = function() return false end },
         playerShip = ship,
         playerHullClass = function() return "S" end,
-        player = { setFacing = function(_, f) held = f ~= nil end },
+        player = {
+            ---@param _ BerthMockPlayer
+            ---@param f Vec3f|nil
+            setFacing = function(_, f) held = f ~= nil end,
+        },
         notify = function() end, clearArrivalAction = function() end, stopAllHarvesting = function() end,
         isMapOpen = function() return false end,
         dockRefusal = function() return refusal end,
         autosave = function() saves = saves + 1 end,
+        ---@param _ BerthMockGame
+        ---@param done fun()
         fadeIntoDock = function(_, _, done) docks = docks + 1; done() end,
     }, BerthMockGameMT)
 
@@ -413,6 +420,7 @@ do
         local npc = setmetatable({ shown = true, at = Position(c.x, c.y, c.z + z) }, GlideMockShipMT)
         npc.body = setmetatable({
             getPos = function() return npc.at end,
+            ---@param _ GlideMockBody
             ---@param p Position
             setPos = function(_, p) npc.at = p end,
             getRot = function() return Quat.Identity() end, setRot = function() end,
@@ -431,6 +439,7 @@ do
         }
         npc.entity = setmetatable({
             isValid = function() return true end,
+            ---@param _ GlideMockEntity
             ---@param kind ComponentType
             ---@return GlideMockBox|GlideMockRender|nil
             get = function(_, kind)
@@ -447,6 +456,7 @@ do
     local eye = Position(c.x, c.y, c.z + 200)
     local ctx = setmetatable({
         player = {}, positionOf = function() return eye end,
+        ---@param _ GlideMockSystem
         ---@param npc NpcRecord
         ---@param p Position
         ---@return number

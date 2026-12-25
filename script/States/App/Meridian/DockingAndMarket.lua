@@ -67,6 +67,7 @@ end
 ---@param rank integer
 function Meridian:onFactionRankUp(faction, rank)
     local f = FactionRanks.gear(faction)[rank]
+    ---@type string[]
     local given = {}
     if self.docked and self.docked.faction == faction then given = self:handOverFactionGear(true) end
     local gear = ""

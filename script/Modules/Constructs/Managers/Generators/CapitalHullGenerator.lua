@@ -154,6 +154,7 @@ end
 ---@param source T
 ---@return T
 local function copyTable(source)
+    ---@type CapitalHullCopyTable
     local result = {}
     if type(source) == "table" then
         ---@type string|integer|nil
@@ -315,6 +316,7 @@ end
 ---@param mountDecks CapitalHullMountDecks
 ---@return HullStructuralSocket[]
 local function addStructuralSockets(hull, dimensions, mountDecks)
+    ---@type HullStructuralSocket[]
     local sockets = {}
     local layout = mountDecks.sockets or DEFAULT_SOCKETS
     local halfBeam = dimensions.beam * 0.5

@@ -124,9 +124,12 @@ do
                 rb:setScale(cfg.scale or 0.01)
                 local rbCmp = assert(st:get(PhysicsComponents.RigidBody))
                 rbCmp:setRigidBody(rb)
-                ---@param p Position
-                ---@return Position
-                rawset(rbCmp, "toWorldScaled", function(_, p) return rb:toWorldScaled(p) end)
+                rawset(rbCmp, "toWorldScaled",
+                    ---@param _ RigidBodyComponent
+                    ---@param p Position
+                    ---@return Position
+                    function(_, p) return rb:toWorldScaled(p) end
+                )
                 rawset(rbCmp, "getRadius", function() return rb:getBoundingRadius() end)
                 return st
             end,

@@ -24,7 +24,13 @@ package.path = repoRoot .. "/tools/?.lua;" .. package.path
 
 local HeadlessEnv = require("lib.headless_env")
 HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
-HeadlessEnv.setGlobal("Vec3f", function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end)
+HeadlessEnv.setGlobal("Vec3f",
+    ---@param x? number
+    ---@param y? number
+    ---@param z? number
+    ---@return { x: number, y: number, z: number }
+    function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end
+)
 HeadlessEnv.setGlobal("Config", { game = { travelDrive = { chargeRequired = 5 } } })
 for _, name in ipairs({ "Modules.Physics.Components", "Modules.Constructs.Components",
     "Modules.Core.Components", "Modules.CelestialObjects.Components", "Modules.PhysicalEntity", "Core.ECS.Registry",

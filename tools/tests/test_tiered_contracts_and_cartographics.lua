@@ -171,17 +171,33 @@ Polities.hold = {
     [4] = { owner = "p3", shares = { p3 = 0.85, p1 = 0.15 } },
 }
 local mockHostility = { [1] = 0, [2] = 2, [3] = 3, [4] = 4 }
-rawset(Polities, "hostilityOf", function(_, sysId) return mockHostility[sysId] or 0 end)
-rawset(Polities, "ownerOf", function(_, sysId)
-    local h = Polities.hold[sysId]
-    return h and Polities.byId[h.owner] or nil
-end)
-rawset(Polities, "present", function(_, kind, sysId)
-    if kind == Factions.Pirate then return Polities.byId.p3 end
-    local owner = Polities:ownerOf(sysId or 1)
-    if owner and owner.kind == kind then return owner end
-    return Polities.byId.p1
-end)
+rawset(Polities, "hostilityOf",
+    ---@param _ Polities
+    ---@param sysId integer
+    ---@return integer
+    function(_, sysId) return mockHostility[sysId] or 0 end
+)
+rawset(Polities, "ownerOf",
+    ---@param _ Polities
+    ---@param sysId integer
+    ---@return Polity|nil
+    function(_, sysId)
+        local h = Polities.hold[sysId]
+        return h and Polities.byId[h.owner] or nil
+    end
+)
+rawset(Polities, "present",
+    ---@param _ Polities
+    ---@param kind integer
+    ---@param sysId integer?
+    ---@return Polity|nil
+    function(_, kind, sysId)
+        if kind == Factions.Pirate then return Polities.byId.p3 end
+        local owner = Polities:ownerOf(sysId or 1)
+        if owner and owner.kind == kind then return owner end
+        return Polities.byId.p1
+    end
+)
 
 local galaxy = setmetatable({
     systems = {
@@ -216,13 +232,21 @@ local game = setmetatable({
             },
         },
     },
+    ---@param self TieredMockGame
+    ---@return { name: string }, integer
     currentHostility = function(self)
         local h = mockHostility[self.currentSystemId] or 0
         return { name = h >= 3 and "Hostile" or "Secure" }, h
     end,
+    ---@param _ TieredMockGame
+    ---@param line string
+    ---@param color number[]|nil
     logMessage = function(_, line, color)
         logged[#logged + 1] = { line = line, color = color }
     end,
+    ---@param _ TieredMockGame
+    ---@param text string
+    ---@param color number[]|nil
     notify = function(_, text, color)
         notifications[#notifications + 1] = { text = text, color = color }
     end,
@@ -427,6 +451,9 @@ local instrumentedGalaxy = setmetatable({
         [4] = { id = 4, name = "Nyx",      links = { 3 } },
     },
     links = setmetatable({}, {
+        ---@param _ table<integer, { a: integer, b: integer }>
+        ---@param k integer
+        ---@return { a: integer, b: integer }|nil
         __index = function(_, k)
             linkReads = linkReads + 1
             return rawLinks[k]
@@ -496,10 +523,18 @@ rawGame.simTime = 500
 local isolatedDock = setmetatable({ key = "st_isolated", label = "Lonely Outpost", faction = "p1", position = Position(0, 0, 0) }, TieredMockDockMT)
 local drawCount = 0
 local origDraw = ContractBoard.draw
-rawset(ContractBoard, "draw", function(...)
-    drawCount = drawCount + 1
-    return origDraw(...)
-end)
+rawset(ContractBoard, "draw",
+    ---@param self ContractBoard
+    ---@param g Meridian
+    ---@param d StationDock
+    ---@param kind ContractKind
+    ---@param tierOverride integer|nil
+    ---@return Contract|nil
+    function(self, g, d, kind, tierOverride)
+        drawCount = drawCount + 1
+        return origDraw(self, g, d, kind, tierOverride)
+    end
+)
 local emptyOffers1 = ContractBoard:surveyBoard(game, isolatedDock)
 check(#emptyOffers1 == 0 and drawCount > 0, "Initial zero-offer surveyBoard attempts offer draws")
 drawCount = 0
@@ -519,7 +554,14 @@ rawGame.galaxy = origGalaxy
 local noop = function() end
 HeadlessEnv.setGlobal("AlignHorizontal", { Left = 1, Center = 2, Right = 3, Stretch = 4 })
 HeadlessEnv.setGlobal("AlignVertical", { Top = 1, Center = 2, Bottom = 3, Stretch = 4 })
-HeadlessEnv.setGlobal("Color", function(r, g, b, a) return { r = r or 0, g = g or 0, b = b or 0, a = a or 1 } end)
+HeadlessEnv.setGlobal("Color",
+    ---@param r number?
+    ---@param g number?
+    ---@param b number?
+    ---@param a number?
+    ---@return { r: number, g: number, b: number, a: number }
+    function(r, g, b, a) return { r = r or 0, g = g or 0, b = b or 0, a = a or 1 } end
+)
 HeadlessEnv.setGlobal("Gui", setmetatable({}, { __index = function() return noop end }))
 
 local cartoQuery = ""
@@ -631,18 +673,35 @@ local appraisalCalls, sortCalls, dossierCalls = 0, 0, 0
 local origAppraisal = SystemSurveyLog.appraisal
 local origSort = table.sort
 local origResourcesIn = SystemSurveyLog.resourcesIn
-rawset(SystemSurveyLog, "appraisal", function(...)
-    appraisalCalls = appraisalCalls + 1
-    return origAppraisal(...)
-end)
-rawset(table, "sort", function(...)
-    sortCalls = sortCalls + 1
-    return origSort(...)
-end)
-rawset(SystemSurveyLog, "resourcesIn", function(...)
-    dossierCalls = dossierCalls + 1
-    return origResourcesIn(...)
-end)
+rawset(SystemSurveyLog, "appraisal",
+    ---@param self SystemSurveyLog
+    ---@param g Meridian|nil
+    ---@param systemId integer
+    ---@param buyerFaction string|nil
+    ---@return SystemSurveyAppraisal|nil
+    function(self, g, systemId, buyerFaction)
+        appraisalCalls = appraisalCalls + 1
+        return origAppraisal(self, g, systemId, buyerFaction)
+    end
+)
+rawset(table, "sort",
+    ---@generic T
+    ---@param list T[]
+    ---@param comp? fun(a: T, b: T): boolean
+    function(list, comp)
+        sortCalls = sortCalls + 1
+        origSort(list, comp)
+    end
+)
+rawset(SystemSurveyLog, "resourcesIn",
+    ---@param self SystemSurveyLog
+    ---@param systemId integer
+    ---@return { item: ItemDefinition, kind: string, count: integer }[]
+    function(self, systemId)
+        dossierCalls = dossierCalls + 1
+        return origResourcesIn(self, systemId)
+    end
+)
 
 -- Frame 1: builds cache
 drawCartographics(dummyStation, 1800, 900)
@@ -907,6 +966,7 @@ check((salvT1.defenders or 0) == 0 and (salvT5.defenders or 0) >= 3, "Tier 5 sal
 local spawnedDefenders = {}
 local mockGuardGame = setmetatable({
     npcs = {
+        ---@param _ NpcSystem
         ---@param role string
         ---@return { role: string }
         spawn = function(_, role)
@@ -985,7 +1045,11 @@ local function loadMissionsAndLaw()
         ContractBoard = ContractBoard,
         Wanted = { stars = function() return 0 end, crime = noop },
         StolenGoods = require("Modules.Economy.Managers.StolenGoods"),
-        Actions = { Attack = function(t) return { kind = "attack", target = t } end },
+        Actions = {
+            ---@param t Entity
+            ---@return { kind: string, target: Entity }
+            Attack = function(t) return { kind = "attack", target = t } end,
+        },
         LootSystem = { describe = function() return "goods" end },
         LootData = {},
         Items = Items,
@@ -1020,10 +1084,15 @@ local function runSpawnMark(offer)
                 docks = { { key = "st_1", label = "Solis Prime", position = Position(0, 0, 0) } },
                 gates = { { position = Position(10, 0, 0), radius = 1 } },
             },
+            ---@param _ NpcSystem
             ---@param d { position: Position }
             ---@return Position
             dockingPoint = function(_, d) return d.position end,
+            ---@param _ NpcSystem
+            ---@param p Position
+            ---@return Position
             near = function(_, p) return p end,
+            ---@param _ NpcSystem
             ---@param role string
             ---@param _pos NpcPoint|Position
             ---@param _seed GameSeed|integer
@@ -1081,6 +1150,8 @@ local mockScanSelf = setmetatable({
     isTravelGame = function() return true end,
     shipPosition = function() return Position(0, 0, 0) end,
     fitStat = function() return 0 end,
+    ---@param _ TieredMockGame
+    ---@param msg string
     notify = function(_, msg) if tostring(msg):find("Scan") then scanFinished = true end end,
 }, TieredMockGameMT)
 MeridianMethods.updateScans(mockScanSelf, 2.1)
@@ -1098,7 +1169,11 @@ local mockInterceptorGame = setmetatable({
     playerShip = {},
     npcs = {
         places = { docks = {} },
+        ---@param _ NpcSystem
+        ---@param p Position
+        ---@return Position
         near = function(_, p) return p end,
+        ---@param _ NpcSystem
         ---@param role string
         ---@return { role: string }
         spawn = function(_, role)
@@ -1131,6 +1206,7 @@ RealProfessionTracks:reset()
 local rankUpAlerts = {}
 local xpAlertGame = setmetatable({
     notify = noop,
+    ---@param _ TieredMockGame
     ---@param title string
     ---@param msg string
     alert = function(_, title, msg)
@@ -1248,9 +1324,13 @@ do
     }
     local rawScanShip = setmetatable({
         isValid = function() return true end,
+        ---@param _ TieredMockEntity
+        ---@param comp LoadoutComponent
+        ---@return { findAbility: fun(_: LoadoutComponent, key: string): { displayName: string, ability: { key: string, cooldown: number, magnitude: number } }|nil }|nil
         get = function(_, comp)
             if comp == ConstructComponents.Loadout then
                 return {
+                    ---@param _ LoadoutComponent
                     ---@param key string
                     ---@return { displayName: string, ability: { key: string, cooldown: number, magnitude: number } }|nil
                     findAbility = function(_, key)
@@ -1498,10 +1578,15 @@ do
     assert(appBeforeZones)
     local academyNotes = 0
     local origAcademyNote = Academy.note
-    rawset(Academy, "note", function(self, event, amount)
-        academyNotes = academyNotes + 1
-        return origAcademyNote(self, event, amount)
-    end)
+    rawset(Academy, "note",
+        ---@param self Academy
+        ---@param event string
+        ---@param amount number?
+        function(self, event, amount)
+            academyNotes = academyNotes + 1
+            origAcademyNote(self, event, amount)
+        end
+    )
     local rawGasZone = setmetatable({
         id = 1, key = "2:1", systemId = 2, seed = 101, kind = "gas",
         name = "Hydrogen Nebula I", typeName = "Hydrogen Nebula", baseSeed = 100, gen = 0,

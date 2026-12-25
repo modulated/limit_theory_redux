@@ -29,15 +29,19 @@
 
 -- This function takes the class instance `self` and generates a string representation of it in
 -- the form: ClassName{field1: 0, field2: 0}.
----@generic K, V
----@param self table<K, V> an instance
+---@param self ClassDef an instance
 ---@return string
 local function defaulttostring(self)
     local result = {}
-    for key, value in pairs(self) do
+    ---@type string|nil
+    local key = next(self)
+    while key ~= nil do
+        ---@type ClassMember|nil
+        local value = rawget(self, key)
         local keyStr = tostring(key)
         local valueStr = tostring(value)
         table.insert(result, keyStr .. ": " .. valueStr)
+        key = next(self, key)
     end
     return typeName(self) .. "{" .. table.concat(result, ", ") .. "}"
 end

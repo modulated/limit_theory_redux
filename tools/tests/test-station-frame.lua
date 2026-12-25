@@ -28,6 +28,7 @@ HeadlessEnv.setup({ repoRoot = repoRoot, quietWarn = true })
 
 ---@alias MockTimeStamp { _t: number }
 ---@alias TestColor { r: number, g: number, b: number, a: number }
+---@class (exact) MockMouse
 
 local nowClock = 10.0
 
@@ -35,6 +36,7 @@ HeadlessEnv.setGlobal("TimeStamp", {
     Now = function()
         local captured = nowClock
         return {
+            ---@param _ MockTimeStamp
             ---@param other MockTimeStamp
             ---@return number
             getDifference = function(_, other)
@@ -87,13 +89,16 @@ local mouseState = { hover = false, pressed = false, down = false, scrollOver = 
 HeadlessEnv.setGlobal("Input", {
     mouse = function()
         return {
+            ---@param _ MockMouse
             ---@param btn integer
             ---@return boolean
             isPressed = function(_, btn) return btn == 1 and mouseState.pressed end,
+            ---@param _ MockMouse
             ---@param btn integer
             ---@return boolean
             isDown = function(_, btn) return btn == 1 and mouseState.down end,
             position = function() return { x = 0, y = 0 } end,
+            ---@param _ MockMouse
             ---@param control integer
             ---@return number
             value = function(_, control) return control == 9 and mouseState.wheel or mouseState.swipe end,
@@ -133,10 +138,13 @@ HeadlessEnv.setGlobal("Gui", {
     setChildrenAlignment = function() end,
     setBorderWidth = function() end,
     setAlpha = function() end,
+    ---@param _ HmGui
     ---@param c TestColor
     setBackgroundColor = function(_, c) drawLog.bg[#drawLog.bg + 1] = c end,
+    ---@param _ HmGui
     ---@param c TestColor
     setBorderColor = function(_, c) drawLog.border[#drawLog.border + 1] = c end,
+    ---@param _ HmGui
     ---@param c TestColor
     ---@param thickness number
     ---@param startDeg number
@@ -149,12 +157,14 @@ HeadlessEnv.setGlobal("Gui", {
             sweepDeg = sweepDeg,
         }
     end,
+    ---@param _ HmGui
     ---@param value string|number
     ---@param _font { name: string, size: number }|nil
     ---@param color TestColor
     text = function(_, value, _font, color)
         drawLog.texts[#drawLog.texts + 1] = { text = tostring(value), color = color }
     end,
+    ---@param _ HmGui
     ---@param focus integer
     ---@return boolean
     isMouseOver = function(_, focus)

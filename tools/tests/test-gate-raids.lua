@@ -67,7 +67,11 @@ GateRaidTestGameMT.__index = GateRaidTestGameMT
 
 local stub = setmetatable({
     galaxy = galaxy, currentSystemId = 1, simTime = 100,
+    ---@param _ GateRaidTestGame
+    ---@param text string
     notify = function(_, text) said[#said + 1] = tostring(text) end,
+    ---@param _ GateRaidTestGame
+    ---@param text string
     logMessage = function(_, text) said[#said + 1] = tostring(text) end,
 }, GateRaidTestGameMT)
 local game = stub

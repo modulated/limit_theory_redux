@@ -121,6 +121,7 @@ local function resetCapture()
 end
 
 HeadlessEnv.setGlobal("Gui", {
+    ---@param _ HmGui
     ---@param pos TooltipVec2
     beginLayerAtPos = function(_, pos)
         inLayer = true
@@ -142,6 +143,7 @@ HeadlessEnv.setGlobal("Gui", {
         containerStack[#containerStack] = nil
     end,
     setAlpha = function() end,
+    ---@param _ HmGui
     ---@param s number
     setScale = function(_, s) layerScale = s end,
     setAlignment = function() end,
@@ -159,6 +161,7 @@ HeadlessEnv.setGlobal("Gui", {
     setSpacing = function() end,
     image = function() end,
     isMouseOver = function() return false end,
+    ---@param _ HmGui
     ---@param str string
     ---@param font TooltipMockFont
     ---@param color TooltipColor

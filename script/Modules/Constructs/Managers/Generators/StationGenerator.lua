@@ -134,6 +134,7 @@ end
 ---@return Entity[]
 function StationGenerator:createCluster(baseSeed, count, config)
     config = config or {}
+    ---@type Entity[]
     local stations = {}
     local rng = RNG.Create(baseSeed)
 

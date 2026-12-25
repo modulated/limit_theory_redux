@@ -120,6 +120,7 @@ function Meridian:populateSystem()
     end
     -- Stations are docks (Legacy Dockable), owned by Config.game.docking.owner
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedStationNames = {}
     places.docks = {}
     for listed, station in ipairs(self.stations or {}) do
@@ -1216,6 +1217,7 @@ function Meridian:spawnStations()
     local cfg = self.cfg
 
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedNames = {}
     local numStations = math.min(cfg.maxStations, #self.planets)
     for i = 1, numStations do

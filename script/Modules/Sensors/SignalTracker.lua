@@ -773,6 +773,7 @@ function SignalTracker:analyse(game, t)
     if not stageFsmOf(t):to(SignalTracker.Stage.Analysed, t.key) then return end
     t.analysed = true
     t.analysis = 1
+    ---@type string[]
     local lines = {}
     local subject = t.subject
     if subject then

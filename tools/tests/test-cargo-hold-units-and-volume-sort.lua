@@ -170,6 +170,7 @@ HeadlessEnv.setGlobal("UICore", {
 -- Mock cargo, wallet, fleet, and UI helper modules
 ------------------------------------------------------------------------------
 
+---@type { item: { id: integer, displayName: string, mass: number, volume?: number, startEquilibriumPrice: number, group: string }, units: integer }[]
 local mockCargoRows = {}
 local mockUsedVolume = 350
 local mockCapacityVolume = 1200

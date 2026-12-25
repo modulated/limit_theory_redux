@@ -23,7 +23,10 @@ local function Slider(args)
         x = args.x, y = args.y - 4, h = 36, text = args.label,
         color = function() return isEnabled(args.enabled) and C.label or C.disabled end,
     }
-    local format = args.format or function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
+    local format = args.format or
+        ---@param v number
+        ---@return string
+        function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
     local valueLabel = Label {
         x = args.x + BAR_W + 20, y = args.y + 36, h = BAR_H,
         text = function() return format(args.get()) end,

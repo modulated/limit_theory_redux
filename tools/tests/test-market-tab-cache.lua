@@ -35,6 +35,7 @@ HeadlessEnv.setGlobal("TimeStamp", {
     Now = function()
         local captured = nowClock
         return {
+            ---@param _ { _t?: number }
             ---@param other { _t?: number }
             ---@return number
             getDifference = function(_, other) return captured - (other._t or 0) end,
@@ -565,10 +566,15 @@ test("steady-state MarketTab frames reuse caches with zero items/depth/sort/requ
         counts.requirements = counts.requirements + 1
         return origReqs(self, k)
     end
-    rawset(table, "sort", function(t, cmp)
-        counts.sort = counts.sort + 1
-        return origSort(t, cmp)
-    end)
+    rawset(table, "sort",
+        ---@generic T
+        ---@param t T[]
+        ---@param cmp? fun(a: T, b: T): boolean
+        function(t, cmp)
+            counts.sort = counts.sort + 1
+            origSort(t, cmp)
+        end
+    )
 
     local ok, err = pcall(function()
         for _ = 1, 10 do

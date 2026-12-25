@@ -376,12 +376,18 @@ local station = setmetatable({
     systemHostility = 1,
     systemRuleset = "Frontier",
     isValid = function() return true end,
+    ---@param _ IndustryMockStation
+    ---@param comp StockComponent|ProductionComponent|OrderBookComponent
+    ---@return StockComponent|ProductionComponent|OrderBookComponent|nil
     get = function(_, comp)
         if comp == Economy.Stock then return stationStock end
         if comp == Economy.Production then return stationProd end
         if comp == Economy.OrderBook then return stationBook end
         return nil
     end,
+    ---@param _ IndustryMockStation
+    ---@param inst StockComponent|ProductionComponent|OrderBookComponent
+    ---@return StockComponent|ProductionComponent|OrderBookComponent
     add = function(_, inst)
         if inst == stationStock then return stationStock end
         return inst
@@ -395,10 +401,14 @@ do
 
     local getAllCalls = 0
     local origGetAll = Productions.getAll
-    rawset(Productions, "getAll", function(self)
-        getAllCalls = getAllCalls + 1
-        return origGetAll(self)
-    end)
+    rawset(Productions, "getAll",
+        ---@param self Productions
+        ---@return ProductionDefinition[]
+        function(self)
+            getAllCalls = getAllCalls + 1
+            return origGetAll(self)
+        end
+    )
 
     local off1 = PlayerFactories:offered(station, stationKey)
     local callsAfterFirst = getAllCalls
@@ -441,10 +451,18 @@ do
 
     local previewCalls = 0
     local origPreview = PlayerFactories.reprocessPreview
-    rawset(PlayerFactories, "reprocessPreview", function(self, st, k, id, units)
-        previewCalls = previewCalls + 1
-        return origPreview(self, st, k, id, units)
-    end)
+    rawset(PlayerFactories, "reprocessPreview",
+        ---@param self PlayerFactories
+        ---@param st Entity|nil
+        ---@param k string
+        ---@param id integer
+        ---@param units integer
+        ---@return ReprocessPreview|nil
+        function(self, st, k, id, units)
+            previewCalls = previewCalls + 1
+            return origPreview(self, st, k, id, units)
+        end
+    )
 
     local ores1 = PlayerFactories:reprocessableOres(station, stationKey)
     check(previewCalls == 1, "First reprocessableOres call builds preview once")
@@ -508,18 +526,38 @@ do
     local origSortRows = StationFrame.sortRows
     local origGetAll = Productions.getAll
     local origPreview = PlayerFactories.reprocessPreview
-    rawset(StationFrame, "sortRows", function(rows, s, by, tie)
-        sortCalls = sortCalls + 1
-        return origSortRows(rows, s, by, tie)
-    end)
-    rawset(Productions, "getAll", function(self)
-        getAllCalls = getAllCalls + 1
-        return origGetAll(self)
-    end)
-    rawset(PlayerFactories, "reprocessPreview", function(self, st, k, id, units)
-        previewCalls = previewCalls + 1
-        return origPreview(self, st, k, id, units)
-    end)
+    rawset(StationFrame, "sortRows",
+        ---@generic T
+        ---@param rows T[]
+        ---@param s StationSort
+        ---@param by table<string, fun(row: T): (number|string)>
+        ---@param tie (fun(row: T): string)|nil
+        ---@return T[]
+        function(rows, s, by, tie)
+            sortCalls = sortCalls + 1
+            return origSortRows(rows, s, by, tie)
+        end
+    )
+    rawset(Productions, "getAll",
+        ---@param self Productions
+        ---@return ProductionDefinition[]
+        function(self)
+            getAllCalls = getAllCalls + 1
+            return origGetAll(self)
+        end
+    )
+    rawset(PlayerFactories, "reprocessPreview",
+        ---@param self PlayerFactories
+        ---@param st Entity|nil
+        ---@param k string
+        ---@param id integer
+        ---@param units integer
+        ---@return ReprocessPreview|nil
+        function(self, st, k, id, units)
+            previewCalls = previewCalls + 1
+            return origPreview(self, st, k, id, units)
+        end
+    )
 
     -- Frame 1: builds caches
     industryTab(station, 1800, 960)

@@ -110,14 +110,25 @@ function HeadlessEnv.setup(opts)
     HeadlessEnv.setGlobal("Log", {
         Warn = opts.quietWarn
             and function() end
-            or function(fmt, ...) io.stderr:write("WARN  " .. string.format(fmt, ...) .. "\n") end,
+            or
+            ---@param fmt string
+            ---@param ... string|number|boolean|nil
+            function(fmt, ...) io.stderr:write("WARN  " .. string.format(fmt, ...) .. "\n") end,
+        ---@param fmt string
+        ---@param ... string|number|boolean|nil
         Error = function(fmt, ...) io.stderr:write("ERROR " .. string.format(fmt, ...) .. "\n") end,
         Info = function() end,
         Debug = function() end,
     })
 
     HeadlessEnv.setGlobal("Math", {
+        ---@param x number
+        ---@return integer
         Round = function(x) return math.floor(x + 0.5) end,
+        ---@param x number
+        ---@param lo number
+        ---@param hi number
+        ---@return number
         Clamp = function(x, lo, hi) return math.max(lo, math.min(hi, x)) end,
     })
 
@@ -132,10 +143,30 @@ function HeadlessEnv.setup(opts)
         end,
     })
 
-    HeadlessEnv.setGlobal("Color", function(r, g, b, a) return { r = r or 1, g = g or 1, b = b or 1, a = a or 1 } end)
-    HeadlessEnv.setGlobal("Vec3f", function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end)
-    HeadlessEnv.setGlobal("Vec3d", function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end)
-    HeadlessEnv.setGlobal("Vec2f", function(x, y) return { x = x or 0, y = y or 0 } end)
+    HeadlessEnv.setGlobal("Color",
+        ---@param r? number
+        ---@param g? number
+        ---@param b? number
+        ---@param a? number
+        ---@return { r: number, g: number, b: number, a: number }
+        function(r, g, b, a) return { r = r or 1, g = g or 1, b = b or 1, a = a or 1 } end)
+    HeadlessEnv.setGlobal("Vec3f",
+        ---@param x? number
+        ---@param y? number
+        ---@param z? number
+        ---@return { x: number, y: number, z: number }
+        function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end)
+    HeadlessEnv.setGlobal("Vec3d",
+        ---@param x? number
+        ---@param y? number
+        ---@param z? number
+        ---@return { x: number, y: number, z: number }
+        function(x, y, z) return { x = x or 0, y = y or 0, z = z or 0 } end)
+    HeadlessEnv.setGlobal("Vec2f",
+        ---@param x? number
+        ---@param y? number
+        ---@return { x: number, y: number }
+        function(x, y) return { x = x or 0, y = y or 0 } end)
 
     ---@param x? number
     ---@param y? number
@@ -145,21 +176,36 @@ function HeadlessEnv.setup(opts)
         return { x = x or 0, y = y or 0, z = z or 0 }
     end
     HeadlessEnv.setGlobal("Position", setmetatable({ New = newPosition }, {
+        ---@param _ { New: fun(x?: number, y?: number, z?: number): { x: number, y: number, z: number } }
+        ---@param x? number
+        ---@param y? number
+        ---@param z? number
+        ---@return { x: number, y: number, z: number }
         __call = function(_, x, y, z) return newPosition(x, y, z) end,
     }))
 
-    HeadlessEnv.setGlobal("Ray", function(px, py, pz, dirx, diry, dirz, tMin, tMax)
-        return {
-            tMin = tMin or 0,
-            tMax = tMax or 1,
-            px = px or 0,
-            py = py or 0,
-            pz = pz or 0,
-            dirx = dirx or 0,
-            diry = diry or 0,
-            dirz = dirz or 0,
-        }
-    end)
+    HeadlessEnv.setGlobal("Ray",
+        ---@param px? number
+        ---@param py? number
+        ---@param pz? number
+        ---@param dirx? number
+        ---@param diry? number
+        ---@param dirz? number
+        ---@param tMin? number
+        ---@param tMax? number
+        ---@return { tMin: number, tMax: number, px: number, py: number, pz: number, dirx: number, diry: number, dirz: number }
+        function(px, py, pz, dirx, diry, dirz, tMin, tMax)
+            return {
+                tMin = tMin or 0,
+                tMax = tMax or 1,
+                px = px or 0,
+                py = py or 0,
+                pz = pz or 0,
+                dirx = dirx or 0,
+                diry = diry or 0,
+                dirz = dirz or 0,
+            }
+        end)
 
     -- Load real weapon and combat enums (used by Sfx, WeaponDefs, TurretHitModel, etc.)
     -- with a fallback metatable for unshimmed engine enum namespaces.

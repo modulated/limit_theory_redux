@@ -11,6 +11,7 @@ return function(WeaponSystemClass, D)
     local clamp = D.clamp
     local wrapAngle = D.wrapAngle
     local stepAngle = D.stepAngle
+    ---@type { targetRange?: number, defaultMode?: integer, modeBySizeClass?: table<string, integer>, traverseRate?: number, aimTolerance?: number, [string]: integer|nil }
     local EMPTY = {}
 
 ---The mounts that fire this turn: every ready one (volley), or the next ready one in order (sequence).

@@ -447,6 +447,7 @@ do
             label, tostring(errRef), tostring(errNew)))
     end
 
+    ---@type table<string, SaveValue>
     local directCycle = {}
     directCycle.self = directCycle
     assertSameError("direct cycle", directCycle)

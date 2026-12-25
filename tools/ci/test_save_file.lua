@@ -145,6 +145,9 @@ function MockBytes:decompressBounded(maxBytes)
 end
 
 rawset(_G, "Bytes", {
+    ---@param ptr ffi.cdata*|string
+    ---@param len integer
+    ---@return MockBytes
     FromData = function(ptr, len)
         return makeMockBytes(ffi.string(ptr, len))
     end,
