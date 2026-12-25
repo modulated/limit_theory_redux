@@ -32,6 +32,7 @@ end
 ---@overload fun(mode?: integer, sequence?: string[]): WeaponControlComponent
 local WeaponControlComponent = Subclass("WeaponControlComponent", Component, initWeaponControlComponent)
 
+---@return integer
 function WeaponControlComponent:getMode()
     return self.mode
 end
@@ -43,6 +44,7 @@ function WeaponControlComponent:setMode(mode)
     self.mode = mode
 end
 
+---@return string[]
 function WeaponControlComponent:getSequence()
     return self.sequence
 end
@@ -56,6 +58,7 @@ function WeaponControlComponent:setSequence(sequence)
     self.sequenceIndex = 1
 end
 
+---@return integer
 function WeaponControlComponent:getSequenceIndex()
     return self.sequenceIndex
 end
@@ -65,6 +68,7 @@ function WeaponControlComponent:setSequenceIndex(index)
     self.sequenceIndex = math.max(1, index)
 end
 
+---@return boolean
 function WeaponControlComponent:isTriggerHeld()
     return self.triggerHeld
 end
@@ -74,6 +78,7 @@ function WeaponControlComponent:setTriggerHeld(held)
     self.triggerHeld = held == true
 end
 
+---@return boolean
 function WeaponControlComponent:isActive()
     return self.active
 end

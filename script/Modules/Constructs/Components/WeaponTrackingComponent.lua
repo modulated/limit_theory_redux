@@ -24,6 +24,7 @@ end
 ---@overload fun(config?: { moduleRef?: ProceduralContentRef, moduleStats?: table<string, number> }): WeaponTrackingComponent
 local WeaponTrackingComponent = Subclass("WeaponTrackingComponent", Component, initWeaponTrackingComponent)
 
+---@return ProceduralContentRef|nil
 function WeaponTrackingComponent:getModuleRef()
     return self.moduleRef
 end
@@ -33,6 +34,7 @@ function WeaponTrackingComponent:setModuleRef(moduleRef)
     self.moduleRef = moduleRef
 end
 
+---@return ContactTrack|nil
 function WeaponTrackingComponent:getTrack()
     return self.track
 end

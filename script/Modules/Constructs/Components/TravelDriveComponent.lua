@@ -48,9 +48,13 @@ end)
 TravelDriveComponent.State = TravelDriveState
 
 -- GETTERS
+---@return string
 function TravelDriveComponent:getState()       return self._fsm:get() end
+---@return number
 function TravelDriveComponent:getChargeTime()   return self._chargeTime end
+---@return number
 function TravelDriveComponent:getCurrentMult()  return self._currentMult end
+---@return number
 function TravelDriveComponent:getActiveTime()   return self._activeTime end
 
 -- STATE TRANSITIONS

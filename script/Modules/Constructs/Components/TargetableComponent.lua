@@ -17,6 +17,7 @@ end
 ---@overload fun(team?: string, sizeClass?: string): TargetableComponent
 local TargetableComponent = Subclass("TargetableComponent", Component, initTargetableComponent)
 
+---@return boolean
 function TargetableComponent:isEnabled()
     return self.enabled
 end
@@ -26,6 +27,7 @@ function TargetableComponent:setEnabled(enabled)
     self.enabled = enabled == true
 end
 
+---@return string
 function TargetableComponent:getTeam()
     return self.team
 end
@@ -36,6 +38,7 @@ function TargetableComponent:setTeam(team)
     self.team = team
 end
 
+---@return string
 function TargetableComponent:getSizeClass()
     return self.sizeClass
 end

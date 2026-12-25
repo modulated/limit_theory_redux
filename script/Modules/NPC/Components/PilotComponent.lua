@@ -110,6 +110,7 @@ function PilotComponent:getFaction()
 end
 
 --- The action on top of the stack, or nil.
+---@return NpcAction|nil
 function PilotComponent:currentAction()
     return self.actions[#self.actions]
 end

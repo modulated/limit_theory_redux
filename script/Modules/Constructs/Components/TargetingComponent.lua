@@ -16,6 +16,7 @@ end
 ---@overload fun(range?: number): TargetingComponent
 local TargetingComponent = Subclass("TargetingComponent", Component, initTargetingComponent)
 
+---@return Entity|nil
 function TargetingComponent:getTarget()
     return self.target
 end
@@ -25,6 +26,7 @@ function TargetingComponent:setTarget(target)
     self.target = target
 end
 
+---@return number
 function TargetingComponent:getRange()
     return self.range
 end
@@ -35,6 +37,7 @@ function TargetingComponent:setRange(range)
     self.range = range
 end
 
+---@return boolean
 function TargetingComponent:isAutoAcquireEnabled()
     return self.autoAcquire
 end

@@ -40,7 +40,9 @@ local ShipFlightControlComponent = Subclass("ShipFlightControlComponent", Compon
 end)
 
 -- GETTERS
+---@return number
 function ShipFlightControlComponent:getTargetYaw()   return self._targetYaw end
+---@return number
 function ShipFlightControlComponent:getTargetPitch()  return self._targetPitch end
 
 -- SETTERS
