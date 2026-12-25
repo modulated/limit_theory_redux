@@ -85,6 +85,7 @@ local function generateNebulaLightTransport(rng, res, _starDir)
 
         for _ = 1, 8 do
             for _ = 1, rng:getInt(4, 8) do -- Emission
+                ---@type ShaderParams
                 local p = EmitParams()
                 local rot = rng:getQuat()
                 rng:getDir3() -- preserve RNG sequence
@@ -103,6 +104,7 @@ local function generateNebulaLightTransport(rng, res, _starDir)
             end
 
             for _ = 1, rng:getInt(2, 4) do -- Extinction
+                ---@type ShaderParams
                 local p = AbsorbParams()
                 local rot = rng:getQuat()
                 p.density = 1.0 + rng:getExp()
@@ -131,6 +133,7 @@ local function generateNebulaLightTransport(rng, res, _starDir)
     collectgarbage('collect') -- run finalizers to free the unused ping-pong cubemap before allocating the result
 
     local level = Cache.Shader('fullscreen_ndc', 'gen/nebula_level')
+    ---@type ShaderParams
     local levelParams = level:blockType('Params')()
     levelParams.meanBrightness = Config.gen.nebulaMeanBrightness
     levelParams.maxBrightness = Config.gen.nebulaMaxBrightness

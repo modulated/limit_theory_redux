@@ -41,10 +41,13 @@ function Fields.of(entry, kind, known, origin)
         error(self:formatError("is not a table"), 0)
     end
     if known then
-        for key in pairs(entry) do
+        ---@type string|nil
+        local key = next(entry)
+        while key ~= nil do
             if not self.known[key] then
                 error(self:formatError("has an unknown field '%s' (known: %s)", tostring(key), table.concat(known, ", ")), 0)
             end
+            key = next(entry, key)
         end
     end
     return self

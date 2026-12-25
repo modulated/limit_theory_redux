@@ -21,7 +21,6 @@
 ---@field inputs RecipeEntry[]|nil
 ---@field outputs RecipeEntry[]|nil
 
-local productionClass = Class("ProductionDefinition")
 ---@class (exact) ProductionDefinition
 ---@field id integer
 ---@field name string
@@ -34,7 +33,9 @@ local productionClass = Class("ProductionDefinition")
 ---@field Class { Powerplant: string, Refinery: string, Factory: string, Hullworks: string, Misc: string }
 ---@field new? fun(args: ProductionDefinitionArgs): ProductionDefinition
 ---@overload fun(args: ProductionDefinitionArgs): ProductionDefinition
-local ProductionDefinition = productionClass
+local ProductionDefinition = Class("ProductionDefinition")
+---@type metatable
+local productionClass = rawget({ ProductionDefinition }, 1)
 
 --- What kind of place runs a recipe (Legacy's P0..P4).
 ProductionDefinition.Class = {

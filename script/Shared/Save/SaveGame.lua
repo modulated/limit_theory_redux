@@ -127,11 +127,13 @@ local function copy(value, path)
     end
     ---@type SaveDataTable
     local out = {}
-    ---@type SaveKey|nil, SaveDataValue|nil
-    local k, v = next(value)
+    ---@type SaveKey|nil
+    local k = next(value)
     while k ~= nil do
+        ---@type SaveDataValue
+        local v = rawget(value, k)
         out[k] = copy(v, (path or "value") .. "." .. tostring(k))
-        k, v = next(value, k)
+        k = next(value, k)
     end
     return out
 end

@@ -34,8 +34,11 @@ local function copyTable(value)
         return value
     end
     local result = {}
-    for key, entry in pairs(value) do
-        rawset(result, key, copyTable(entry))
+    ---@type string|integer|nil
+    local key = next(value)
+    while key ~= nil do
+        rawset(result, key, copyTable(rawget(value, key)))
+        key = next(value, key)
     end
     return result
 end
@@ -54,10 +57,13 @@ local function cloneEffect(effect)
         sway = copyTable(effect.sway),
         visual = copyTable(effect.visual),
     }
-    for key, value in pairs(effect) do
+    ---@type string|nil
+    local key = next(effect)
+    while key ~= nil do
         if rawget(result, key) == nil then
-            rawset(result, key, copyTable(value))
+            rawset(result, key, copyTable(rawget(effect, key)))
         end
+        key = next(effect, key)
     end
     return result
 end

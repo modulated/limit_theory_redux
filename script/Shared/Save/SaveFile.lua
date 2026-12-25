@@ -287,10 +287,13 @@ function SaveFile.unpackMeta(bytes)
     end
     ---@type SaveMeta
     local result = {}
-    for k, v in pairs(meta) do
+    ---@type string|integer|nil
+    local k = next(meta)
+    while k ~= nil do
         if type(k) == "string" then
-            rawset(result, k, v)
+            rawset(result, k, rawget(meta, k))
         end
+        k = next(meta, k)
     end
     return result
 end

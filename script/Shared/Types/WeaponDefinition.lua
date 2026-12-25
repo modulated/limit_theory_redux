@@ -59,7 +59,6 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@field variant string|nil a generated weapon's Enums.Weapon.Variant
 ---@field fingerprint string|nil a generated weapon's stats, as a key
 
-local weaponClass = Class("WeaponDefinition")
 ---@class (exact) WeaponDefinition: WeaponDefinitionConstructor
 ---@field id? integer
 ---@field kind? string
@@ -69,7 +68,9 @@ local weaponClass = Class("WeaponDefinition")
 ---@field market? { canonicalKey: string, tier: integer, value: integer }
 ---@field new? fun(args: WeaponDefinitionConstructor): WeaponDefinition
 ---@overload fun(args: WeaponDefinitionConstructor): WeaponDefinition
-local WeaponDefinition = weaponClass
+local WeaponDefinition = Class("WeaponDefinition")
+---@type metatable
+local weaponClass = rawget({ WeaponDefinition }, 1)
 
 ---@param args WeaponDefinitionConstructor
 ---@return WeaponDefinition
@@ -83,8 +84,11 @@ function WeaponDefinition.new(args)
 
     ---@class (exact) WeaponDefinition
     local definition = setmetatable({}, weaponClass)
-    for field, value in pairs(args) do
-        rawset(definition, field, value)
+    ---@type string|nil
+    local field = next(args)
+    while field ~= nil do
+        rawset(definition, field, rawget(args, field))
+        field = next(args, field)
     end
 
     WeaponRegistry:new(args.id, definition)

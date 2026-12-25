@@ -12,6 +12,7 @@ local function generateNebulaIFS(rng, res, starDir)
     Profiler.Begin('Nebula.Generate.IFS')
     local shader = Cache.Shader('fullscreen_ndc', 'gen/nebula')
     local P = shader:blockType('Params')
+    ---@type ShaderParams
     local p = P()
 
     do -- Nebula color

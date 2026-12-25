@@ -802,8 +802,11 @@ function Frame:shell(mesh, rows, ao)
         local middle = self:point(x, y, row[1])
         for i = 1, count do
             local a, b = at(row, i), at(row, i % count + 1)
-            if side == 1 then a, b = b, a end
-            mesh:addTriSym(middle, b, a, ao * 0.9, true)
+            if side == 1 then
+                mesh:addTriSym(middle, a, b, ao * 0.9, true)
+            else
+                mesh:addTriSym(middle, b, a, ao * 0.9, true)
+            end
         end
     end
 end

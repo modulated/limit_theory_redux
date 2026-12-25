@@ -108,7 +108,7 @@
     "Shared/Save/SaveGame.lua:SaveGame.stopWorker": "78f081d76c22664d",
     "Shared/Save/SaveGame.lua:SaveGame.summary": "94337f535d9d369b",
     "Shared/Save/SaveGame.lua:SaveGame.unpackSeed": "e4a9891152baba9f",
-    "Shared/Save/SaveGame.lua:copy": "f499e42e23614193",
+    "Shared/Save/SaveGame.lua:copy": "03002a5f60b350ce",
     "Shared/Save/SaveGame.lua:ensureSaveWorker": "2f61282fd4378227",
     "Shared/Save/SaveGame.lua:handleWorkerResult": "d397e61f810ed270",
     "Shared/Save/SaveGame.lua:ordersOut": "882df56a62f9fa2e",

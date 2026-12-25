@@ -10,11 +10,12 @@ local ProjectileRegistry = require("Shared.Registries.ProjectileRegistry")
 ---@field scale number
 ---@field guidance ProjectileGuidance|nil
 
-local projectileClass = Class("ProjectileDefinition")
 ---@class (exact) ProjectileDefinition: ProjectileDefinitionConstructor
 ---@field new? fun(args: ProjectileDefinitionConstructor): ProjectileDefinition|nil
 ---@overload fun(args: ProjectileDefinitionConstructor): ProjectileDefinition
-local ProjectileDefinition = projectileClass
+local ProjectileDefinition = Class("ProjectileDefinition")
+---@type metatable
+local projectileClass = rawget({ ProjectileDefinition }, 1)
 
 ---@param args ProjectileDefinitionConstructor
 ---@return ProjectileDefinition|nil
@@ -33,8 +34,11 @@ function ProjectileDefinition.new(args)
     ---@class (exact) ProjectileDefinition
     local definition = setmetatable({}, projectileClass)
     definition.kind = Enums.Weapon.Effect.Projectile
-    for field, value in pairs(args) do
-        rawset(definition, field, value)
+    ---@type string|nil
+    local field = next(args)
+    while field ~= nil do
+        rawset(definition, field, rawget(args, field))
+        field = next(args, field)
     end
 
     ProjectileRegistry:new(args.id, definition)

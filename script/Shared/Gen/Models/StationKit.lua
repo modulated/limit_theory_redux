@@ -255,7 +255,10 @@ end
 function StationKit:quad(mesh, a, b, c, d, toward)
     local n = cross(sub(b, a), sub(d, a))
     if length(n) < 1e-9 then n = cross(sub(c, b), sub(d, b)) end
-    if dot(n, toward) < 0 then a, b, c, d = b, a, d, c end
+    if dot(n, toward) < 0 then
+        mesh:addQuad(b, a, d, c, 0.92)
+        return faceOf(b, a, d, c)
+    end
     mesh:addQuad(a, b, c, d, 0.92)
     return faceOf(a, b, c, d)
 end
@@ -307,8 +310,11 @@ function StationKit:solid(mesh, polygon, sections, ends)
             local out = self:direction({ 0, k == 1 and -1 or 1, 0 })
             for i = 1, n do
                 local a, b = row[i], row[i % n + 1]
-                if dot(cross(sub(a, middle), sub(b, middle)), out) < 0 then a, b = b, a end
-                mesh:addTri(middle, a, b, 0.85)
+                if dot(cross(sub(a, middle), sub(b, middle)), out) < 0 then
+                    mesh:addTri(middle, b, a, 0.85)
+                else
+                    mesh:addTri(middle, a, b, 0.85)
+                end
             end
         end
     end
@@ -397,9 +403,10 @@ function StationKit:clutter(face, seed, density, size, out)
         local n = seed * 17.3 + i * 3.7
         local grow = 0.25 + 0.75 * chance(n + 0.3) ^ 2
         local long = chance(n + 0.5) > 0.7
-        local w, h = size * grow * (long and 2.4 or 0.9), size * grow * (long and 0.3 or 0.8)
-        if chance(n + 0.9) > 0.5 then w, h = h, w end
-        w, h = min(face.w * 0.8, w), min(face.h * 0.8, h)
+        local w0, h0 = size * grow * (long and 2.4 or 0.9), size * grow * (long and 0.3 or 0.8)
+        local swap = chance(n + 0.9) > 0.5
+        local w = min(face.w * 0.8, swap and h0 or w0)
+        local h = min(face.h * 0.8, swap and w0 or h0)
         local u = w / 2 / face.w + chance(n) * (1 - w / face.w)
         local v = h / 2 / face.h + chance(n + 0.1) * (1 - h / face.h)
         self:block(chance(n + 0.8) > 0.62 and self.hull or self.trim, face, u, v, w, h,

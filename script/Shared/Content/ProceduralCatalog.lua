@@ -30,8 +30,11 @@ local function copyTable(value)
         return value
     end
     local result = {}
-    for key, entry in pairs(value) do
-        rawset(result, key, copyTable(entry))
+    ---@type string|integer|nil
+    local key = next(value)
+    while key ~= nil do
+        rawset(result, key, copyTable(rawget(value, key)))
+        key = next(value, key)
     end
     return result
 end
