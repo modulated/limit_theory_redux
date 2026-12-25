@@ -41,6 +41,7 @@ local Ruleset = {
                 ---@param rng RNG
                 ---@param _rule Rule
                 ---@param _context GenerationContext
+                ---@return string
                 fn = function(rng, _rule, _context)
                     -- LTR_PLANET_RES sets the size of its maps (a small one bakes
                     -- fast on a software renderer)
@@ -95,6 +96,7 @@ local Ruleset = {
                 ---@param rng RNG
                 ---@param _rule Rule
                 ---@param context GenerationContext
+                ---@return string
                 fn = function(rng, _rule, context)
                     -- LTR_PLANET_RING picks one (to look at or capture a kind)
                     local forced = os.getenv("LTR_PLANET_RING")

@@ -121,6 +121,7 @@ HeadlessEnv.setGlobal("Meridian", mock)
 local ships = {}
 ---@param role string
 ---@param at NpcPoint|Position
+---@param _seed integer|nil
 ---@param overrides NpcRoleStats|nil
 ---@return NpcRecord
 local function spawn(_, role, at, _seed, overrides)

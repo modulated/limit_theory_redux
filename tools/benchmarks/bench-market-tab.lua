@@ -84,6 +84,7 @@ HeadlessEnv.setPreload("Render.Cache", function()
     return {
         ---@param name string
         ---@param size number|nil
+        ---@return { name: string, size: number|nil }
         Font = function(name, size) return { name = name, size = size } end,
     }
 end)
@@ -104,8 +105,10 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
         now = function() return nowClock end,
         press = function() return 0 end,
         ---@param a Color
+        ---@return Color
         mix = function(a) return a end,
         ---@param base string
+        ---@return string
         key = function(base) return base end,
         flash = function() return 0 end,
         appear = function() return 1 end,
@@ -151,6 +154,7 @@ end)
 HeadlessEnv.setPreload("Modules.NPC.Factions", function()
     return {
         ---@param id string|integer|nil
+        ---@return string
         name = function(id) return tostring(id or "") end,
     }
 end)
@@ -183,16 +187,20 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
         STEP_VALUE_W = 120,
         type = { label = 12, mono = 12, body = 13 },
         ---@param n number
+        ---@return number
         px = function(n) return n end,
         txt = noop,
         cell = noop,
         ---@param n number
+        ---@return string
         grouped = function(n) return tostring(n) end,
         ---@param s string|nil
+        ---@return string
         truncate = function(s) return tostring(s or "") end,
         ---@param prefix string|nil
         ---@param s string|nil
         ---@param suffix string|nil
+        ---@return string
         truncateAffix = function(prefix, s, suffix) return tostring(prefix or "") .. tostring(s or "") .. tostring(suffix or "") end,
         button = function() return false end,
         rule = noop,
@@ -214,11 +222,13 @@ HeadlessEnv.setPreload("UI.HmGui.Views.Gameplay.StationFrame", function()
         navSlot = function() return false, false end,
         filters = function() return nil end,
         ---@param v integer
+        ---@return integer
         stepper = function(v) return v end,
         textField = noop,
         failed = noop,
         iconKind = function() return "cargo" end,
         ---@param id string
+        ---@return string
         query = function(id) return searchQueries[id] or "" end,
         search = noop,
     }

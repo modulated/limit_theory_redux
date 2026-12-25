@@ -227,6 +227,7 @@ local function makeCtx(overrides)
         isGuarding = function(_, charge)
             return charge ~= nil and charge.entity ~= nil and charge.entity:isValid()
         end,
+        ---@param _npc NpcRecord
         ---@param dock StationDock|nil
         ---@return boolean
         canDock = function(_, _npc, dock)

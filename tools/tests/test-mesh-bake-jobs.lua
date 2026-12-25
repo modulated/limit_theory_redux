@@ -247,7 +247,10 @@ HeadlessEnv.setGlobal("SDF", {
 })
 
 package.loaded["Core.ECS.Mesh.Util.GenUtil"] = {
+    ---@param _shader Shader|string|nil
     ---@param res integer
+    ---@param _fmt integer|nil
+    ---@param _args table<string, number|string|boolean>|nil
     ---@return { res: integer }
     ShaderToTex3D = function(_shader, res, _fmt, _args)
         return { res = res }

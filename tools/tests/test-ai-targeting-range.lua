@@ -400,6 +400,7 @@ local function buildBattery(weaponIds, opts)
     local shipRbCmp = assert(ship:get(PhysicsComponents.RigidBody))
     shipRbCmp:setRigidBody(shipRb)
     ---@param p Position
+    ---@return Position
     shipRbCmp.toWorldScaled = function(_, p) return shipRb:toWorldScaled(p) end
 
     ---@type WeaponMount[]

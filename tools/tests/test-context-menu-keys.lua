@@ -160,11 +160,13 @@ stub("UI.HmGui.Views.Gameplay.ShowInfo", {
 local game = setmetatable({ currentSystemId = 1 }, {
     ---@param _ userdata
     ---@param method string
+    ---@return nil|fun(_game: userdata, entry: Thing): ({ here: string, go: string, stop: string, running: boolean, inReach: fun(): boolean, halt: fun() }|nil)|fun(): string[]|fun(): nil|fun()
     __index = function(_, method)
         if method == "docked" or method == "lookingAt" or method == "attacking" or method == "playerShip" then return nil end
         if method == "harvestPlanFor" then
             ---@param _game userdata
             ---@param entry Thing
+            ---@return { here: string, go: string, stop: string, running: boolean, inReach: fun(): boolean, halt: fun() }|nil
             return function(_game, entry)
                 return entry.harvestable and { here = "Mine", go = "Approach and mine", stop = "Stop mining",
                     running = entry.running == true, inReach = function() return false end,

@@ -474,16 +474,19 @@ FittingDefinition.ABILITIES = {
     pickers = {
         name = "Pickers",
         ---@param a { magnitude?: number, duration?: number }
+        ---@return string
         effect = function(a) return string.format("sends out %d drones that mine nearby rocks, or calls them back", a.magnitude or 1) end,
     },
     gleaners = {
         name = "Gleaners",
         ---@param a { magnitude?: number, duration?: number }
+        ---@return string
         effect = function(a) return string.format("sends out %d drones that work a cloud, a radiation zone or a rift, or calls them back", a.magnitude or 1) end,
     },
     gravediggers = {
         name = "Gravediggers",
         ---@param a { magnitude?: number, duration?: number }
+        ---@return string
         effect = function(a) return string.format("sends out %d drones that strip nearby wrecks, or calls them back", a.magnitude or 1) end,
     },
     choir = {

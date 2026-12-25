@@ -278,6 +278,7 @@ end
 -- started a new cycle almost at once after each one ended, so the whole heap was marked over and over.
 local GC_MARGIN_KB = 8192
 ---@param heapKB number
+---@return number
 local function marginFor(heapKB)
     return math.max(GC_MARGIN_KB, heapKB * 0.5)
 end

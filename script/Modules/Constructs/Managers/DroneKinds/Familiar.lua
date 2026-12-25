@@ -9,6 +9,7 @@ local function cfg() return Config.game.drones.familiar end
 
 --- Whether the ship is by a rift, seen or not.
 ---@param game Meridian
+---@return boolean
 local function byRift(game)
     local here = game:shipPosition()
     if not here then return false end

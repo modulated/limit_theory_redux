@@ -421,6 +421,7 @@ local inspect_mt = {
     ---@param _ Inspect
     ---@param root InspectVal
     ---@param options { depth?: integer, newline?: string, indent?: string, process?: fun(item: InspectVal, path: InspectVal[]): InspectVal }?
+    ---@return string
     __call = function(_, root, options)
         return inspect.inspect(root, options)
     end,

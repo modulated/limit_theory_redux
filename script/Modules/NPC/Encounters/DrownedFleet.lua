@@ -61,6 +61,7 @@ end
 --- It is here, and so is its rift.
 ---@param game Meridian
 ---@param at NpcPoint
+---@return Drowned|nil
 function DrownedFleet.come(game, at)
     local c, t = cfg(), Common.now(game)
     ---@type NpcRecord[]

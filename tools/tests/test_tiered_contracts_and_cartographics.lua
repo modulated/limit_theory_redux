@@ -773,6 +773,7 @@ assert(sampleGood ~= nil, "Expected a non-ore trade good in Items")
 local rawMockStationEntity = {
     isValid = function() return true end,
     ---@param comp ComponentType
+    ---@return { getRecipes: fun(): { inputs: { item: ItemDefinition }[], outputs: ItemDefinition[] }[] }|{ count: fun(): integer, list: fun(): ItemDefinition[] }|nil
     get = function(_, comp)
         if comp == Economy.Production then
             return { getRecipes = function() return { { inputs = { { item = sampleGood } }, outputs = {} } } end }
@@ -1230,6 +1231,7 @@ do
             return {
                 entity = {
                     ---@param comp ComponentType
+                    ---@return { getItem: fun(): integer }|{ getQuantity: fun(): integer }|nil
                     get = function(_, comp)
                         if comp == Economy.Item then return { getItem = function() return sampleOre.id end } end
                         if comp == Economy.Quantity then return { getQuantity = function() return 40 end } end
@@ -1250,6 +1252,7 @@ do
             if comp == ConstructComponents.Loadout then
                 return {
                     ---@param key string
+                    ---@return { displayName: string, ability: { key: string, cooldown: number, magnitude: number } }|nil
                     findAbility = function(_, key)
                         if key == "surveyScan" then return rawSurveyFitting end
                         return nil

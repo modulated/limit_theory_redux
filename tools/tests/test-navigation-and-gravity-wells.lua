@@ -230,6 +230,8 @@ end
 -- Stub NavigationEntities.JumpGate to return a headless entity with Transform, RigidBody, and JumpGate component
 HeadlessEnv.setPreload("Modules.Navigation.Entities", function()
     return {
+        ---@param _seed GameSeed|nil
+        ---@param _meshes table<string, Mesh>|nil
         ---@param gateCmp JumpGateComponent|nil
         ---@return NavMockEntity
         JumpGate = function(_seed, _meshes, gateCmp)

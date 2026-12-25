@@ -54,6 +54,7 @@ end
 ---@return SignalTrack|nil
 local function nextSignal(game, drone)
     ---@param t SignalTrack
+    ---@return boolean
     local function free(t) return open(t) and not taken(drone, function(post) return post.signal == t end) end
     local chosen = SignalTracker.selected and SignalTracker:get(SignalTracker.selected)
     if chosen and free(chosen) then return chosen end

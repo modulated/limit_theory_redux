@@ -401,6 +401,7 @@ local ORE = 1
 ---@type table<Entity, MiningRock>
 local tracked = {}
 ---@param field Entity
+---@return MiningRock
 npcs.mining.trackAsteroid = function(_, field)
     ---@type MiningRock
     local rock = tracked[field]
@@ -413,6 +414,7 @@ game.fitStat = function() return 1 end
 local cut = 0
 ---@param info MineableRockInfo
 ---@param units integer
+---@return integer
 game.takeOre = function(_, info, units)
     local got = math.min(units, info.rock.yield)
     info.rock.yield = info.rock.yield - got
@@ -452,6 +454,7 @@ toWork()
 local plainStat = loadout.getStat
 ---@param stat string
 ---@param fallback number
+---@return number
 rawset(loadout, "getStat", function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end)
 pass(1)
 check(Drones.out[1].fed == 2, "a rig that speeds up rock mining speeds up their work")
@@ -488,6 +491,7 @@ SalvageSites.shipWrecks = { grave }
 SalvageSites.sites = {}
 ---@param dug SalvageHulk
 ---@param units integer
+---@return boolean
 SalvageSites.salvageCycle = function(_, _, dug, units)
     dug.charges = math.max(0, dug.charges - units)
     return true
@@ -518,6 +522,7 @@ local calls = {}
 ---@param _game Meridian
 ---@param zone ResourceZone
 ---@param units integer
+---@return boolean, integer
 ResourceZones.scoopCycle = function(_, _game, zone, units)
     calls[#calls + 1] = zone.kind
     return true, units
@@ -527,6 +532,7 @@ end
 ---@param zone ResourceZone
 ---@param units integer
 ---@param intensity number
+---@return boolean, integer
 ResourceZones.collectCycle = function(_, _game, zone, units, intensity)
     calls[#calls + 1] = zone.kind .. (intensity > 1 and " deep" or "")
     return true, units
@@ -536,6 +542,7 @@ local Rifts = require("Modules.Exploration.Managers.Rifts")
 ---@param zone ResourceZone
 ---@param tool ToolSpec
 ---@param depth number
+---@return boolean, integer
 Rifts.rake = function(_game, zone, tool, depth)
     calls[#calls + 1] = zone.kind .. (depth > 0 and " deep" or "")
     return true, tool.units

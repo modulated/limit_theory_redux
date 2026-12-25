@@ -23,6 +23,7 @@ local BAND_WIDTH, BAND_HEIGHT = 520, 64
 
 ---@param text string
 ---@param size number?
+---@return UIComponentText
 local function label(text, size)
     return UIComponent.Text { text = text, font = "Unageo-Medium", size = size or 14, color = white }
 end
@@ -77,6 +78,7 @@ function Test:onInit()
     ---@param color Color
     ---@param width number|string
     ---@param height number|string
+    ---@return UIComponentContainer
     local function share(text, size, color, width, height)
         return UIComponent.Container {
             width = width, height = height, color = { background = color },
@@ -102,6 +104,7 @@ function Test:onInit()
     local paragraph = "A text that is too long for one line breaks between its words, "
         .. "at the width it is given. A short line."
     ---@param align AlignHorizontal?
+    ---@return UIComponentText
     local function wrapped(align)
         return UIComponent.Text { text = paragraph, font = "Unageo-Medium", size = 14, color = white,
             wrap = 300, textAlign = align }

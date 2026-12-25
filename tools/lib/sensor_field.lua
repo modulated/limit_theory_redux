@@ -122,6 +122,7 @@ function HeadlessSensorField.Create()
         ---@param z number
         ---@param radius number
         ---@param kind integer
+        ---@return integer
         add = function(_, x, y, z, radius, kind)
             bodies[#bodies + 1] = { p = { x = x, y = y, z = z }, d = math.sqrt(x * x + y * y + z * z), r = radius, kind = kind }
             return #bodies - 1
@@ -131,18 +132,25 @@ function HeadlessSensorField.Create()
         end,
         getCount = function() return #bodies end,
         ---@param i integer
+        ---@return boolean
         isBlocked = function(_, i) return out[i + 1].blocked end,
         ---@param i integer
+        ---@return number
         getEm = function(_, i) return out[i + 1].em end,
         ---@param i integer
+        ---@return number
         getHeat = function(_, i) return out[i + 1].heat end,
         ---@param i integer
+        ---@return number
         getLight = function(_, i) return out[i + 1].light end,
         ---@param i integer
+        ---@return integer
         getBy = function(_, i) return out[i + 1].by end,
         ---@param i integer
+        ---@return integer
         getRocks = function(_, i) return out[i + 1].rocks end,
         ---@param i integer
+        ---@return integer
         getPlanetsBehind = function(_, i) return out[i + 1].planetsBehind end,
         clearCandidates = function() candidates, groupOf = {}, {} end,
         ---@param x number
@@ -151,6 +159,7 @@ function HeadlessSensorField.Create()
         addCandidate = function(_, x, y, z) candidates[#candidates + 1] = { x = x, y = y, z = z } end,
         -- Each joins the first group with a member within the resolution of it
         ---@param resolutionDegrees number
+        ---@return integer
         groupCandidates = function(_, resolutionDegrees)
             local limit, groups = math.rad(resolutionDegrees), 0
             for i, candidate in ipairs(candidates) do
@@ -164,6 +173,7 @@ function HeadlessSensorField.Create()
             return groups
         end,
         ---@param i integer
+        ---@return integer
         getGroup = function(_, i) return groupOf[i + 1] end,
     }
     return field

@@ -26,10 +26,12 @@ local Common = {}
 ---@field lost nil|fun(game: Meridian, drone: Drone): string|nil one was shot down; a text sends the rest home, saying that
 
 ---@param game Meridian
+---@return number
 function Common.now(game) return game.simTime or 0 end
 
 ---@param a NpcPoint|Position
 ---@param b NpcPoint|Position
+---@return number
 function Common.apart(a, b)
     local dx, dy, dz = a.x - b.x, a.y - b.y, a.z - b.z
     return math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -39,6 +41,7 @@ end
 ---@param game Meridian
 ---@param record NpcRecord
 ---@param range number
+---@return boolean
 function Common.isPrey(game, record, range)
     local here = game:shipPosition()
     return here ~= nil and record.body ~= nil and NpcSystem:isAlive(record)
@@ -47,6 +50,7 @@ end
 
 --- Whether what it was after is gone.
 ---@param target Entity|nil
+---@return boolean
 function Common.dead(target) return target ~= nil and not NpcSystem:isAlive(target) end
 
 return Common

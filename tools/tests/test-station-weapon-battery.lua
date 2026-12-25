@@ -125,6 +125,7 @@ do
                 local rbCmp = assert(st:get(PhysicsComponents.RigidBody))
                 rbCmp:setRigidBody(rb)
                 ---@param p Position
+                ---@return Position
                 rawset(rbCmp, "toWorldScaled", function(_, p) return rb:toWorldScaled(p) end)
                 rawset(rbCmp, "getRadius", function() return rb:getBoundingRadius() end)
                 return st

@@ -856,6 +856,7 @@ do
         ---@param p string
         ---@param m SaveValue
         ---@param s SaveValue
+        ---@return Payload
         local function afterAsyncDispatch(p, m, s)
             local mb = SaveCodec.encode(m)
             local raw = SaveCodec.encode(s)

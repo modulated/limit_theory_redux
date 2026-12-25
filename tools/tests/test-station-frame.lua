@@ -156,6 +156,7 @@ HeadlessEnv.setGlobal("Gui", {
         drawLog.texts[#drawLog.texts + 1] = { text = tostring(value), color = color }
     end,
     ---@param focus integer
+    ---@return boolean
     isMouseOver = function(_, focus)
         if focus == 2 then return mouseState.scrollOver end
         return mouseState.hover
@@ -172,11 +173,13 @@ HeadlessEnv.setPreload("Render.Cache", function()
     return {
         ---@param name string
         ---@param size number
+        ---@return { name: string, size: number, getSize: fun(_: userdata, text: string): { x: number, y: number, z: number, w: number } }
         Font = function(name, size)
             return {
                 name = name,
                 size = size,
                 ---@param text string
+                ---@return { x: number, y: number, z: number, w: number }
                 getSize = function(_, text)
                     return { x = 0, y = 0, z = #tostring(text or "") * 7, w = size }
                 end,
@@ -231,6 +234,8 @@ HeadlessEnv.setPreload("UI.HmGui.Components.Motion", function()
         now = function() return nowClock end,
         press = function() return 0 end,
         ---@param a TestColor
+        ---@param _b TestColor|nil
+        ---@param _t number|nil
         ---@return TestColor
         mix = function(a, _b, _t) return a end,
         ---@param base string

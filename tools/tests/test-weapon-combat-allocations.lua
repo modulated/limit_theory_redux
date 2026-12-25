@@ -42,6 +42,7 @@ rawset(RNG, "Create", function(seed)
     function wrapper:get64() return inner:get64() end
     ---@param a integer
     ---@param b integer
+    ---@return integer
     function wrapper:getInt(a, b) return inner:getInt(a, b) end
     function wrapper:getDir3() return inner:getDir3() end
     return wrapper
@@ -392,6 +393,7 @@ local sharedMesh = setmetatable({
 ---@param pos Position|TestVec3
 ---@param sizeClass string
 ---@param seed integer
+---@return Entity, TestRigidBody
 local function makeTarget(name, pos, sizeClass, seed)
     local rb = makeRigidBody(pos, Units.m(40))
     local rbCmp = PhysicsComponents.RigidBody()
@@ -416,6 +418,7 @@ local function makeBattery(shipPos, weapons)
     local shipRbCmp = PhysicsComponents.RigidBody()
     shipRbCmp:setRigidBody(shipRb)
     ---@param p Position
+    ---@return Position
     shipRbCmp.toWorldScaled = function(_, p) return shipRb:toWorldScaled(p) end
     local ship = Entity.Create("TestArmedShip", shipRbCmp, CoreComponents.Health(5000))
 

@@ -135,6 +135,7 @@ end)
 HeadlessEnv.setPreload("Modules.Constructs.Entities.PointLightEffectEntity", function()
     ---@param serial GameSeed
     ---@param cfg PointLightEffectConfig|nil
+    ---@return { serial: GameSeed, cfg: PointLightEffectConfig|nil }
     return function(serial, cfg) return { serial = serial, cfg = cfg } end
 end)
 HeadlessEnv.setPreload("Modules.Constructs.Systems.ProjectileSystem", function()

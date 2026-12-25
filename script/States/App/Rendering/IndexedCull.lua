@@ -19,6 +19,7 @@ local TARGET_W = 128
 local TARGET_H = 128
 
 ---@param reverse boolean
+---@return Mesh
 local function triangle(reverse)
     local mesh = Mesh.Create()
     mesh:addVertex(-1.0, -1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0)

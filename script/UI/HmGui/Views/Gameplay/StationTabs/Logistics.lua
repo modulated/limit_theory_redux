@@ -854,6 +854,7 @@ local function securityPanel(width, height, key)
     StationFrame.endPanel()
 end
 
+---@param _station Entity
 ---@param W number
 ---@param H number
 return function(_station, W, H)

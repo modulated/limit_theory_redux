@@ -428,6 +428,7 @@ end
 
 ---@param ignoreLaser boolean?
 ---@param reachScale number?
+---@return MineableRockInfo|nil
 function Meridian:mineableRock(ignoreLaser, reachScale)
     if self.docked or not self.playerShip or not self.npcs or not self.npcs.mining then return nil end
     -- A rock is just a rock without something to cut it with
@@ -1394,6 +1395,7 @@ end
 
 ---@param kind string
 ---@param mountId string?
+---@return FittingDefinition|nil, string|nil
 function Meridian:toolMountOfKind(kind, mountId)
     local loadout = self.playerShip and self.playerShip:isValid()
         and self.playerShip:get(ConstructComponents.Loadout)
