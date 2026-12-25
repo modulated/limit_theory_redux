@@ -15,8 +15,9 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 --- What is particular to rifts, the third kind of resource zone
 --- (ResourceZones places, charts, draws from and re-forms them like the rest).
 ---
---- A rift is raked with a Rift Harrow from close by: the nearer the tear, the
---- more each pass brings in, and the more it stirs. Left alone it calms. It
+--- A rift is raked with a Rift Harrow, from as far off as a rock is mined. From
+--- the edge of the rift in, the nearer the tear, the more each pass brings in
+--- and the more it stirs. Left alone it calms. It
 --- goes from calm to stirring (the sensors hear ships that aren't there), to
 --- whispering (so do the comms), to waking; pushed all the way it opens,
 --- takes the shields and part of the hull of a ship inside, and is gone with
@@ -32,6 +33,7 @@ local ResourceZones = require("Modules.Exploration.Managers.ResourceZones")
 ---@field ghosts NpcPoint[] where the false contacts are, from the rift
 ---@field stage fun(restless: number): string, integer
 ---@field at fun(pos: Position|nil): ResourceZone|nil, number
+---@field reach fun(zone: ResourceZone): number
 ---@field state fun(game: Meridian, zone: ResourceZone): string
 ---@field readings fun(game: Meridian, key: string|nil): string[]
 ---@field payFor fun(zone: ResourceZone): integer
@@ -69,6 +71,9 @@ local WHISPERS = {
 local GHOST_REACH = { 60, 420 }
 local GHOST_EVERY = 9 -- seconds between their moves
 
+--- How fast what is drawn of a rift catches up with it, a second
+local SHOWN_RATE = 1.6
+
 ---@param p Position
 ---@param q { x: number, y: number, z: number }
 ---@return number
@@ -94,8 +99,15 @@ function Rifts.stage(restless)
     return STAGES[index][2], index
 end
 
---- The rift a harrow reaches from `pos`, and how near the tear that is: 0 at
---- the limit of its reach, 1 on the lip.
+--- How far from a rift's middle a harrow reaches it.
+---@param zone ResourceZone
+---@return number
+function Rifts.reach(zone)
+    return zone.radius + cfg().harrowReach
+end
+
+--- The rift a harrow reaches from `pos`, and how near the tear that is: 0 out
+--- to the limit of its reach, rising from the rift's edge to 1 on the lip.
 ---@param pos Position|nil
 ---@return ResourceZone|nil, number
 function Rifts.at(pos)
@@ -103,7 +115,7 @@ function Rifts.at(pos)
     for _, z in ipairs(ResourceZones.zones) do
         if z.kind == "rift" and z.remaining >= 1 then
             local d = distance(pos, z.position)
-            if d <= z.radius then
+            if d <= Rifts.reach(z) then
                 return z, math.max(0, math.min(1, (z.radius - d) / math.max(0.1, z.radius - z.coreRadius)))
             end
         end
@@ -299,7 +311,7 @@ function Rifts.open(game, zone)
     require("Modules.NPC.RiftEntities").opened(game, zone)
     require("Modules.NPC.RiftHunters").opened(game)
     local ship = game.playerShip
-    if not ship or game.debugGod or Rifts.distance(game, zone) > zone.radius then return end
+    if not ship or game.debugGod or Rifts.distance(game, zone) > Rifts.reach(zone) then return end
     local defense, health = ship:get(ConstructComponents.Defense), ship:get(CoreComponents.Health)
     local shield = defense and defense:getCurrentShield() or 0
     if defense then defense:setCurrentShield(0) end
@@ -347,6 +359,20 @@ local function crumble(game, dt)
     end
 end
 
+--- How a rift is drawn follows how it is: it wakes, calms and loses its crust
+--- over a second or so, not at a stroke, and what quickens as it wakes runs on
+--- `churn` (the shaders' include/rift.glsl).
+---@param zone ResourceZone
+---@param dt number
+local function settleLook(zone, dt)
+    local crust = zone.remaining / math.max(1, zone.capacity)
+    local near = 1 - math.exp(-SHOWN_RATE * dt)
+    zone.shownRestless = zone.shownRestless and zone.shownRestless + (zone.restless - zone.shownRestless) * near
+        or zone.restless
+    zone.shownCrust = zone.shownCrust and zone.shownCrust + (crust - zone.shownCrust) * near or crust
+    zone.churn = (zone.churn or 0) + zone.shownRestless * dt
+end
+
 --- Each frame: rifts left alone calm, and in time close by themselves; what
 --- the hold carries of them crumbles.
 ---@param game Meridian
@@ -355,6 +381,7 @@ function Rifts.update(game, dt)
     local c, now = cfg(), simTime()
     for _, z in ipairs(ResourceZones.zones) do
         if z.kind == "rift" then
+            settleLook(z, dt)
             if z.flash then
                 z.flash = z.flash - dt / 1.6
                 if z.flash <= 0 then z.flash = nil end
@@ -458,7 +485,7 @@ end
 function Rifts.renderer(zone)
     local rng = RNG.Create(zone.seed + 31)
     local lean, around = rng:getUniform() * 0.5, rng:getUniform() * 2 * math.pi
-    local ax, ay, az = math.sin(lean) * math.cos(around), math.cos(lean), math.sin(lean) * math.sin(around)
+    local ax, az = math.sin(lean) * math.cos(around), math.sin(lean) * math.sin(around)
     local phase = tonumber(zone.seed % 997) or 0
     return function(_entity, blendMode)
         if blendMode ~= BlendMode.Alpha then return end
@@ -480,11 +507,11 @@ function Rifts.renderer(zone)
         local m = d.mWorld
         m[0], m[5], m[10], m[15] = 1, 1, 1, 1
         local u, p = d.drawUser, zone.position
-        u[0], u[1], u[2], u[3] = ResourceZones.clock, phase, zone.restless, zone.remaining >= 1 and 1 or zone.fade or 0
-        -- It stands well inside the harrow's reach, longer the richer it is
+        u[0], u[1], u[2], u[3] = ResourceZones.clock, phase, zone.shownRestless or zone.restless, zone.remaining >= 1 and 1 or zone.fade or 0
         u[4], u[5], u[6], u[7] = p.x - eye.x, p.y - eye.y, p.z - eye.z, zone.radius * 0.55
-        u[8], u[9], u[10], u[11] = up.x, up.y, up.z, zone.remaining / math.max(1, zone.capacity)
-        u[12], u[13], u[14], u[15] = ax, ay, az, zone.flash or 0
+        u[8], u[9], u[10], u[11] = up.x, up.y, up.z, zone.shownCrust or zone.remaining / math.max(1, zone.capacity)
+        -- (the axis leans no further than half a radian: its y comes from x and z)
+        u[12], u[13], u[14], u[15] = ax, zone.churn or 0, az, zone.flash or 0
         pass:drawMesh(quadMesh)
     end
 end

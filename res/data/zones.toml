@@ -161,6 +161,7 @@ min_hostility = 4
 per_system = [1, 2]
 extra_from = 3
 radius = [2.0, 3.6]
+harrow_reach = 5
 clearance = 1500000
 lifetime = [5400, 10800]
 depth_yield = 1.5

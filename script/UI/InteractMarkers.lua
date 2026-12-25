@@ -46,6 +46,7 @@ local LabelSlots = require("UI.LabelSlots")
 
 ---@class (exact) InteractMarkers
 ---@field draw fun(game: Meridian, w: number, h: number)
+---@field names fun(entity: Entity): boolean
 local InteractMarkers = {}
 
 -- How far away each kind gets a marker (game units: 1 = 10 km)
@@ -140,7 +141,7 @@ local function describe(game, e)
             return zoneJob.reverse and "Closing..." or info.working, color
         end
         if not def then return "Needs a " .. info.toolName, color, true end
-        if d > 0 then return info.prompt, color end
+        if not game:insideZone(zone) then return info.prompt, color end
         return keyHint(mount, info.verb, info.toolName), color
     elseif e.anomaly then
         if d > FAR then return nil end
@@ -173,6 +174,17 @@ end
 --- entity's id (as text): the cursor over the text is over the marker.
 ---@type table<string, number[]>
 local textBoxes = {}
+-- The entities whose marker was drawn in view with its name, by id (as text)
+---@type table<string, boolean>
+local named = {}
+
+--- Whether a marker in view has its name and distance on `entity` already
+--- (as of the last frame drawn), so nothing else puts them there.
+---@param entity Entity
+---@return boolean
+function InteractMarkers.names(entity)
+    return named[tostring(entity.id)] == true
+end
 
 -- (level with the icon or not at all)
 local slots = LabelSlots.new({ 0 })
@@ -218,6 +230,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
     slots:begin(dt)
     local texts = textBoxes
     textBoxes = {}
+    named = {}
     local here = game:shipPosition()
     if not here then return nil end
 
@@ -500,6 +513,7 @@ local function drawMarkers(game, w, h, mx, my, dt)
             local x, y, fade, box = slots:place(key, spot, placed, true)
             if box then textBoxes[key] = box end
             if x and fade > 0 then
+                named[key] = true
                 WorldMarker.text(x, y, name, dist, s, nil, alpha * fade)
                 if harvestFrac then
                     local barW = math.max(76 * s, math.min(textW, 140 * s))

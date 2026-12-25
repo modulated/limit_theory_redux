@@ -8,8 +8,12 @@
 //
 // Draw-block contract: drawUser[0] = (time, seed, restless 0..1, strength
 // 0..1), drawUser[1] = (origin.xyz, size), drawUser[2] = (camera up.xyz, crust
-// left 0..1), drawUser[3] = (long axis.xyz, flash 0..1). Origin is
-// camera-relative.
+// left 0..1), drawUser[3] = (long axis.x, churn, long axis.z, flash 0..1).
+// Origin is camera-relative; the long axis always has y > 0, so x and z give it.
+//
+// `churn` is the seconds gone by, each counted as far as the rift was awake
+// then. Whatever quickens as it wakes runs on time and churn: a speed taken
+// from `restless` and multiplied by the time would leap each time it stirred.
 
 #define time (drawUser[0].x)
 #define seed (drawUser[0].y)
@@ -18,7 +22,8 @@
 #define origin (drawUser[1].xyz)
 #define size (drawUser[1].w)
 #define crust (drawUser[2].w)
-#define axis (drawUser[3].xyz)
+#define churn (drawUser[3].y)
+#define axis (vec3(drawUser[3].x, sqrt(max(1.0 - drawUser[3].x * drawUser[3].x - drawUser[3].z * drawUser[3].z, 0.0)), drawUser[3].z))
 #define flash (drawUser[3].w)
 
 const float RIFT_BOUND = 2.2;
@@ -77,6 +82,17 @@ float riftStars(vec3 d, float scale, float share) {
 vec3 riftSky(vec3 d) {
   vec3 c = min(linear(textureLod(envMap, d, 0.0).xyz), vec3(2.0));
   return c + vec3(0.85, 0.90, 1.0) * riftStars(d, 80.0, 0.05) * 0.8;
+}
+
+// How it beats, 0..1: quicker the more it is awake
+float riftBeat() {
+  return pow(0.5 + 0.5 * sin(time * 1.1 + churn * 2.6 + seed), 3.0);
+}
+
+// How much of crystal `i` of `count` is left, 0..1: they go one by one, each
+// shrinking away, as the crust is taken
+float riftLeft(int i, int count) {
+  return clamp(float(count) * crust - float(i), 0.0, 1.0);
 }
 
 // The rift's own frame: its long axis is y

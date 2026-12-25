@@ -110,7 +110,8 @@ local ExplorationData = {}
 ---@class (exact) RiftZonesConfig
 ---@field perSystem integer[] { min, max }
 ---@field extraFrom integer one more from this hostility up
----@field radius number[] { min, max }: how close a harrow reaches from
+---@field radius number[] { min, max }: how far out from the tear raking deeper brings in more
+---@field harrowReach number how far beyond that a harrow still reaches
 ---@field clearance number how far from any planet one opens
 ---@field lifetime number[] { min, max } game seconds before one closes by itself
 ---@field depthYield number what raking at the tear itself adds, as a share of the edge's yield
@@ -423,6 +424,7 @@ function ExplorationData.zones()
             perSystem   = (rift and rift:optIntList("per_system")) or { 1, 2 },
             extraFrom   = (rift and rift:optInt("extra_from")) or 3,
             radius      = (rift and rift:optNumList("radius")) or { 2.0, 3.6 },
+            harrowReach = (rift and rift:optNum("harrow_reach")) or 5,
             clearance   = (rift and rift:optNum("clearance")) or 1.5e6,
             lifetime    = (rift and rift:optNumList("lifetime")) or { 5400, 10800 },
             depthYield  = (rift and rift:optNum("depth_yield")) or 1.5,

@@ -409,6 +409,7 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field overviewShowing fun(): boolean
 ---@field confirmationShowing fun(): boolean
 ---@field targetList fun(): { entity: { id: integer, isValid: fun(): boolean, get: fun(): nil }, name: string, kind: string, faction: integer }[]
+---@field targetEdge fun(self: MockHudGame, entity: { id: integer }, body: number): number
 ---@field maxTargets fun(): integer
 ---@field isActiveTarget fun(): boolean
 ---@field isHostileFaction fun(): boolean
@@ -448,6 +449,11 @@ local function makeGame(docked)
         overviewShowing = function() return true end,
         confirmationShowing = function() return false end,
         targetList = function() return { targetEntry } end,
+        ---@param _ MockHudGame
+        ---@param _e { id: integer }
+        ---@param body number
+        ---@return number
+        targetEdge = function(_, _e, body) return body end,
         maxTargets = function() return 4 end,
         isActiveTarget = function() return true end,
         isHostileFaction = function() return false end,
