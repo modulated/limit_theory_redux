@@ -518,8 +518,16 @@ function SystemOverview:refresh(game)
 
     -- Ships in flight
     -- Ships, through the sensors: beyond their range, a signature at a rough
-    -- place, unnamed (Meridian:mapNpcs)
+    -- place, unnamed (Meridian:mapNpcs). At warp the rift hides them, but for
+    -- one targeted (and where a bounty was last seen)
+    local NpcWarp = require("Modules.NPC.Managers.NpcWarp")
+    local SignalTracker = require("Modules.Sensors.SignalTracker")
     for _, npc in ipairs(game.mapNpcs and game:mapNpcs() or {}) do
+        local record = npc.entity and game.npcs and game.npcs:recordOf(npc.entity)
+        if record and not npc.lead and NpcWarp.lostInRift(record) and not game:isTarget(npc.entity)
+            and not (npc.trackKey and npc.trackKey == SignalTracker.selected) then
+            goto next_ship
+        end
         if npc.salvage then
             -- Undiscovered salvage signals show under Salvage as signatures;
             -- discovered salvage sites & hulks are added below via SalvageSites:overviewEntries
@@ -578,6 +586,7 @@ function SystemOverview:refresh(game)
                     faction = npc.faction }, pos)
             end
         end
+        ::next_ship::
     end
 
     -- Discovered salvage sites, nearby wrecks/hulks, and cargo caches

@@ -149,6 +149,7 @@ SensorModel.activityNames = { idle = "Idle", thrust = "Thrusting", firing = "Fir
 ---@field entity Entity|nil the ECS entity this sensor view represents
 ---@field standing string|nil owned, friendly, neutral or hostile; known once the object is classed (T2)
 ---@field labelled boolean|nil ships: named in the view by the world's labels, which draw its icon
+---@field inRift boolean|nil ships: at warp, and lost to the scanners (NpcWarp.lostInRift)
 ---@field contents string[]|nil what a T4 read shows (cargo, logs ...)
 ---@field world Position|{ x: number, y: number, z: number }|nil a sensor's view: where it is in the world, game units
 ---@field seenAt Position|{ x: number, y: number, z: number }|nil a sensor's view: where it last had it as a contact, game units

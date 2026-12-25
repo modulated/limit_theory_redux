@@ -1092,6 +1092,8 @@ local function new(_, args)
                         and c.distance <= HOSTILE_SHOW
                     -- sensed (a lost one only as the target's ghost); planets and stars only as the target
                     local sensed = c.world and (r.tier >= 1 or c.ghost or threat) and (isTarget or not c.ghost)
+                    -- (one at warp is hidden by the rift, unless it is targeted)
+                    if o.inRift and not isTarget and not TargetBrackets.covers(o.entity) then sensed = false end
                     if sensed and c.world and (isTarget or (o.kind ~= "planet" and o.kind ~= "star")) then
                         local world = c.world
                         ---@cast world -nil

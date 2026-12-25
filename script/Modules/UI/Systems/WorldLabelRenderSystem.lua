@@ -10,13 +10,20 @@ local Units               = require("Shared.Units")
 local SystemOverview      = require("Modules.Navigation.Systems.SystemOverview")
 local CelestialNames      = require("Modules.CelestialObjects.Managers.CelestialNames")
 local EdgeStyle           = require("UI.HmGui.Styles.EdgeStyle")
+local LabelSlots          = require("UI.LabelSlots")
+local NpcWarp             = require("Modules.NPC.Managers.NpcWarp")
 
 --- WorldLabelRenderSystem — marks what is listed in `labeledEntities` in the
 --- view: ships, stations, gates, the star, planets and moons, each the one
 --- way everything is marked (UI/WorldMarker): its icon on it and its name and
 --- distance beside. Priority orders who keeps its place when they crowd
---- (enemies > ships > stations/gates > celestials > moons); a label nudges up
---- or down to a free slot, or (anything but an enemy) shows its icon alone.
+--- (enemies > ships > stations/gates > celestials > moons); a label moves up
+--- or down to a free place, or (anything but an enemy) shows its icon alone.
+--- It keeps its place and slides to a new one (UI/LabelSlots), so ships
+--- flying past do not make the others jump.
+---
+--- A ship going into warp is lost to the scanners: its marker breaks up into
+--- static and goes, and clears again when it comes out (NpcWarp.lostInRift).
 ---
 --- What the overview's filters switch off is not marked either: its
 --- category (`overviewCategory`) the same as its row's.
@@ -42,6 +49,9 @@ local EdgeStyle           = require("UI.HmGui.Styles.EdgeStyle")
 ---@field shownScale number|nil
 ---@field shownDistText string|nil
 ---@field shownWidth number|nil
+---@field _rift number|nil how far a ship is lost in the rift, 0 to 1 (its marker gone)
+---@field _iconAlpha number|nil its icon's, fading as another's covers it
+---@field _iconFrame integer|nil the last frame its icon was considered
 ---@field _textBox number[]|nil where its text was last drawn { x0, y0, x1, y1 }
 ---@field _overviewCategory string|false|nil cached overviewCategory (false = none)
 
@@ -59,11 +69,12 @@ local EdgeStyle           = require("UI.HmGui.Styles.EdgeStyle")
 ---@field hovered boolean
 ---@field named boolean
 ---@field covered boolean
+---@field lost number how far it is lost in the rift, 0 to 1
+---@field into boolean going into it
 
 local WorldLabelRenderSystem = {}
 
 local NUDGE_OFFSETS  = { 0, -18, 18, -36, 36 }
-local PAD_X          = 5
 local PAD_Y          = 3
 local BADGE_R        = 7   -- the bounty badge's radius, and its gap to the name
 local BADGE_GAP      = 4
@@ -72,6 +83,10 @@ local HOVER_R        = 10  -- the mouse this near an icon (pixels beyond its edg
 local CLOSE          = Units.km(150) -- nearer than this, a name always shows
 local PULSE_TIME     = 1.2 -- seconds a pulse takes to sweep out to the farthest marker
 local PULSE_NAMES    = 2.0 -- seconds after it the names it revealed stay
+local RIFT_IN        = 0.5 -- seconds a marker takes to break up as its ship goes into warp
+local RIFT_OUT       = 0.4 -- seconds it takes to clear when the ship comes out
+local ICON_FADE      = 0.2 -- seconds an icon takes to go under another, or come out
+local STATIC         = "#%/=+*-"
 
 local PRIORITY = {
     enemy     = 50,
@@ -100,6 +115,12 @@ local prevCandidateCount = 0
 ---@type TimeStamp|nil when the last sensor pulse went out
 local pulseAt = nil
 
+local slots = LabelSlots.new(NUDGE_OFFSETS)
+local frame = 0
+local frameDt = 0
+---@type number seconds of drawing, for the static
+local clock = 0
+
 --- A sensor pulse went out: the markers are revealed as it sweeps out.
 function WorldLabelRenderSystem.pulse()
     pulseAt = TimeStamp.Now()
@@ -108,7 +129,12 @@ end
 --- Reset shared per-frame label occupancy. Call once per frame before one or
 --- more `draw()` calls so lower-priority passes (e.g. asteroids) respect
 --- screen rects already claimed by higher-priority labels.
-function WorldLabelRenderSystem:beginFrame()
+---@param dt number seconds since the last
+function WorldLabelRenderSystem:beginFrame(dt)
+    frame = frame + 1
+    frameDt = math.max(0, math.min(0.1, dt))
+    clock = clock + frameDt
+    slots:begin(frameDt)
     for i = #hits, 1, -1 do hits[i] = nil end
     if not frameOccupied then
         frameOccupied = {}
@@ -144,6 +170,42 @@ function WorldLabelRenderSystem:entityAt(x, y)
         if within(hit.box, x, y) then return hit.entity end
     end
     return nil
+end
+
+--- How far a ship's marker is lost in the rift, moved on by this frame.
+---@param entry WorldLabel
+---@return number lost 0 (as usual) to 1 (gone)
+---@return boolean into the ship is at warp
+local function riftOf(entry)
+    local rec = entry.npcRecord
+    if not rec then return 0, false end
+    local into = NpcWarp.lostInRift(rec)
+    local lost = entry._rift
+    if not lost then
+        lost = into and 1 or 0
+    elseif into then
+        lost = math.min(1, lost + frameDt / RIFT_IN)
+    else
+        lost = math.max(0, lost - frameDt / RIFT_OUT)
+    end
+    entry._rift = lost
+    return lost, into
+end
+
+--- A name breaking up: more of its letters are static the further it is lost.
+---@param text string
+---@param lost number 0 to 1
+---@return string
+local function static(text, lost)
+    local tick = math.floor(clock * 18)
+    local i = 0
+    return (text:gsub("[%w]", function(letter)
+        i = i + 1
+        local roll = (i * 7919 + tick * 104729) % 1009
+        if roll / 1009 >= lost then return letter end
+        local at = roll % #STATIC + 1
+        return STATIC:sub(at, at)
+    end))
 end
 
 ---@param entry WorldLabel
@@ -253,7 +315,9 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
     for _, entry in ipairs(labeledEntities) do
         -- A ship beyond sensor range carries no label (Meridian:updateSensors)
         if entry.hidden then goto next_label end
+        local lost, into = riftOf(entry)
         if skip and entry.entity and skip(entry.entity) then goto next_label end
+        if lost >= 1 then goto next_label end
         -- Filtered out of the overview
         local listedAs = overviewCategory(entry)
         if listedAs and not SystemOverview:shows(listedAs) then goto next_label end
@@ -325,6 +389,8 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
                     hovered = false,
                     named = false,
                     covered = false,
+                    lost = lost,
+                    into = into,
                 }
                 candidatePool[count] = c
             else
@@ -338,6 +404,8 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
                 c.icon = kind
                 c.ship = ship
                 c.covered = false
+                c.lost = lost
+                c.into = into
             end
             candidates[count] = c
         end
@@ -388,6 +456,11 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         if sweep then
             c.alpha = math.max(0, math.min(1, (sweep.radius - c.dist) / sweep.fade))
         end
+        if c.lost > 0 then
+            c.alpha = c.alpha * (1 - c.lost)
+            -- (going in, it flickers)
+            if c.into and math.floor(clock * 18) % 3 == 0 then c.alpha = c.alpha * 0.45 end
+        end
         local reach = (c.icon and WorldMarker.iconR(s, c.icon) or 0) + HOVER_R * s
         local dx, dy = mouse.x - c.px, mouse.y - c.py
         -- (over its text too, where it was last frame: a name shown by the
@@ -408,23 +481,31 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
     local places = {}
     for i = 1, #candidates do
         local c = candidates[i]
-        if c.icon and c.alpha > 0 then
+        local entry = c.entry
+        if entry and c.icon and c.alpha > 0 then
             local iconR = WorldMarker.iconR(s, c.icon)
-            local gap = iconR * 0.6
+            local known = entry._iconFrame == frame - 1
+            local was = known and entry._iconAlpha or nil
+            -- (one showing gives way later than one covered comes back: on
+            -- the edge of it neither flickers)
+            local gap = iconR * ((was and was >= 0.5) and 0.3 or 0.6)
             local box = { c.px - iconR, c.py - iconR, c.px + iconR, c.py + iconR }
             if not c.ship and overlapsAny(places, box[1] - gap, box[2] - gap, box[3] + gap, box[4] + gap) then
                 c.covered = true
             else
                 if not c.ship then places[#places + 1] = box end
                 occupied[#occupied + 1] = box
-                if c.entry then
-                    local pad = 6 * s
-                    hits[#hits + 1] = { entity = c.entry.entity,
-                        box = { box[1] - pad, box[2] - pad, box[3] + pad, box[4] + pad } }
-                end
-                local col = c.entry and c.entry.color or nil
-                local tint = c.ship and col or ((c.icon == "moon") and WorldMarker.soften(col) or nil)
-                WorldMarker.icon(c.icon, c.px, c.py, s, tint, 0.98 * c.alpha)
+                local pad = 6 * s
+                hits[#hits + 1] = { entity = entry.entity,
+                    box = { box[1] - pad, box[2] - pad, box[3] + pad, box[4] + pad } }
+            end
+            local step = frameDt / ICON_FADE
+            local shown = c.covered and 0 or 1
+            if was then shown = c.covered and math.max(0, was - step) or math.min(1, was + step) end
+            entry._iconAlpha, entry._iconFrame = shown, frame
+            if shown > 0 then
+                local tint = c.ship and entry.color or ((c.icon == "moon") and WorldMarker.soften(entry.color) or nil)
+                WorldMarker.icon(c.icon, c.px, c.py, s, tint, 0.98 * c.alpha * shown)
             end
         end
     end
@@ -432,53 +513,37 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
     local lineH = WorldMarker.lineH(s)
     for i = 1, #candidates do
         local item = candidates[i]
-        if item.covered or not item.named or item.alpha <= 0 then goto next_text end
         local entry = item.entry
-        if not entry then goto next_text end
-        local textW = item.width
-        local clearance = WorldMarker.clearance(s, item.icon)
-
-        -- To the right of the icon; to the left near the right screen edge
-        local baseX = item.px + clearance
-        if baseX + textW > resX - 8 then baseX = item.px - clearance - textW end
-        local baseY = item.py
-
-        ---@type number|nil
-        local placedY
-        for _, dy in ipairs(NUDGE_OFFSETS) do
-            local tryY = baseY + dy * s
-            local y1, y2 = tryY - lineH / 2 - PAD_Y, tryY + lineH / 2 + PAD_Y
-            if y1 >= 4 and y2 <= resY - 4 then
-                local x1, x2 = baseX - PAD_X, baseX + textW + PAD_X
-                if not overlapsAny(occupied, x1, y1, x2, y2) then
-                    placedY = tryY
-                    occupied[#occupied + 1] = { x1, y1, x2, y2 }
-                    break
+        if entry then
+            local threat = item.priority >= PRIORITY.enemy
+            ---@type LabelSpot
+            local spot = {
+                px = item.px, py = item.py, width = item.width,
+                height = lineH + PAD_Y * 2, lift = lineH / 2 + PAD_Y,
+                clearance = WorldMarker.clearance(s, item.icon), scale = s, screenW = resX, screenH = resY,
+                -- Threats (enemies, bounties) always show, even in a crowd
+                force = threat,
+            }
+            local x, y, shown, box = slots:place(entry, spot, occupied,
+                item.named and not item.covered and item.alpha > 0)
+            if box then
+                entry._textBox = box
+                hits[#hits + 1] = { entity = entry.entity, box = box }
+            end
+            local alpha = shown * item.alpha
+            if x and alpha > 0 then
+                -- The name pale, but a threat's in its colour
+                local nameColor = threat and WorldMarker.soften(entry.color) or nil
+                local textX = x
+                if item.badge then
+                    BountyBadge.draw(x + BADGE_R * s, y, BADGE_R * s, item.badge, 0.95 * alpha)
+                    textX = x + BADGE_R * 2 * s + BADGE_GAP * s
                 end
+                local broken = item.into and item.lost > 0
+                WorldMarker.text(textX, y, broken and static(entry.label, item.lost) or entry.label,
+                    broken and "--" or entry.shownDistText, s, nameColor, alpha)
             end
         end
-
-        -- Threats (enemies, bounties) always show, even in a crowd
-        if not placedY and item.priority >= PRIORITY.enemy then
-            placedY = baseY
-            occupied[#occupied + 1] = { baseX - PAD_X, baseY - lineH / 2 - PAD_Y, baseX + textW + PAD_X,
-                baseY + lineH / 2 + PAD_Y }
-        end
-
-        if placedY then
-            entry._textBox = { baseX - PAD_X, placedY - lineH / 2 - PAD_Y, baseX + textW + PAD_X,
-                placedY + lineH / 2 + PAD_Y }
-            hits[#hits + 1] = { entity = entry.entity, box = entry._textBox }
-            -- The name pale, but a threat's in its colour
-            local nameColor = item.priority >= PRIORITY.enemy and WorldMarker.soften(entry.color) or nil
-            local textX = baseX
-            if item.badge then
-                BountyBadge.draw(baseX + BADGE_R * s, placedY, BADGE_R * s, item.badge, 0.95 * item.alpha)
-                textX = baseX + BADGE_R * 2 * s + BADGE_GAP * s
-            end
-            WorldMarker.text(textX, placedY, entry.label, entry.shownDistText, s, nameColor, item.alpha)
-        end
-        ::next_text::
     end
 end
 

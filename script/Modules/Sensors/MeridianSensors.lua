@@ -17,6 +17,7 @@ local UniverseScaleConfig = require("Config.Gen.UniverseScaleConfig")
 local GeneralActions      = require("Input.ActionBindings.GeneralActions")
 local ShipFlightSystem    = require("Modules.Constructs.Systems.ShipFlightSystem")
 local Factions            = require("Modules.NPC.Factions")
+local NpcWarp             = require("Modules.NPC.Managers.NpcWarp")
 local Copy                = require("Shared.Copy")
 local ResourceZones       = require("Modules.Exploration.Managers.ResourceZones")
 local SalvageSites        = require("Modules.Exploration.Managers.SalvageSites")
@@ -295,6 +296,7 @@ local function syncSignatures(game)
                 -- Named in the view by the world's labels (UI/WorldMarker):
                 -- the sensor HUD leaves its icon to them
                 obj.labelled = rec ~= nil and rec.labelEntry ~= nil and not rec.labelEntry.hidden
+                obj.inRift = rec ~= nil and NpcWarp.lostInRift(rec)
                 obj.shield = shieldFractionOf(ent)
                 obj.hull = hullFractionOf(ent)
                 -- Deep in a gravity well it is harder to hear

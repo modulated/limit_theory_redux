@@ -42,6 +42,7 @@ local DrawEx = require("UI.DrawEx")
 local ControlsHelp = require("Input.ControlsHelp")
 local GeneralActions = require("Input.ActionBindings.GeneralActions")
 local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
+local LabelSlots = require("UI.LabelSlots")
 
 ---@class (exact) InteractMarkers
 ---@field draw fun(game: Meridian, w: number, h: number)
@@ -173,6 +174,11 @@ end
 ---@type table<string, number[]>
 local textBoxes = {}
 
+-- (level with the icon or not at all)
+local slots = LabelSlots.new({ 0 })
+local clock = TimeStamp.Now()
+local drawnAt = 0
+
 ---@param placed { [1]: number, [2]: number, [3]: number, [4]: number }[] rectangles already holding text { x0, y0, x1, y1 }
 ---@param x0 number
 ---@param y0 number
@@ -206,8 +212,10 @@ end
 ---@param h number window height
 ---@param mx number|nil the cursor (nil: hidden, or a panel's)
 ---@param my number|nil
+---@param dt number seconds since the last frame
 ---@return OverviewEntry|nil hovered the one under the cursor
-local function drawMarkers(game, w, h, mx, my)
+local function drawMarkers(game, w, h, mx, my, dt)
+    slots:begin(dt)
     local texts = textBoxes
     textBoxes = {}
     local here = game:shipPosition()
@@ -282,7 +290,8 @@ local function drawMarkers(game, w, h, mx, my)
         -- A signal where the sensors put it, not where it is
         if item.signal then
             local o = e.offset
-            p = (p and o) and Position(p.x + o.x, p.y + o.y, p.z + o.z) or e.estimate
+            -- (where one was last seen stays there, however far off it is now)
+            p = (p and o and not e.lead) and Position(p.x + o.x, p.y + o.y, p.z + o.z) or e.estimate
         end
         if p then
             local rx, ry, rz = p.x - cam.x, p.y - cam.y, p.z - cam.z
@@ -479,21 +488,24 @@ local function drawMarkers(game, w, h, mx, my)
             end
             local dist = far(e.distance)
             local textW = WorldMarker.width(name, dist, s)
-            local x = px + clearance
-            if x + textW > w - 8 then x = px - clearance - textW end
             local barExtra = harvestFrac and (8 * s) or 0
             local rows = hint and 2 or 1
-            local box = { x - 4, py - lineH / 2 - 2, x + math.max(textW, hint and WorldMarker.hintWidth(hint, s) or 0) + 4,
-                py - lineH / 2 + rows * lineH + barExtra + 2 }
-            if keep or clear(placed, box[1], box[2], box[3], box[4]) then
-                placed[#placed + 1] = box
-                textBoxes[tostring(e.entity.id)] = box
-                WorldMarker.text(x, py, name, dist, s, nil, alpha)
+            local key = tostring(e.entity.id)
+            ---@type LabelSpot
+            local spot = {
+                px = px, py = py, width = math.max(textW, hint and WorldMarker.hintWidth(hint, s) or 0),
+                height = rows * lineH + barExtra + 4, lift = lineH / 2 + 2,
+                clearance = clearance, scale = s, screenW = w, screenH = h, force = keep == true,
+            }
+            local x, y, fade, box = slots:place(key, spot, placed, true)
+            if box then textBoxes[key] = box end
+            if x and fade > 0 then
+                WorldMarker.text(x, y, name, dist, s, nil, alpha * fade)
                 if harvestFrac then
                     local barW = math.max(76 * s, math.min(textW, 140 * s))
-                    WorldMarker.bar(x, py + lineH * 0.45, barW, harvestFrac, item.color, alpha, s)
+                    WorldMarker.bar(x, y + lineH * 0.45, barW, harvestFrac, item.color, alpha * fade, s)
                 end
-                if hint then WorldMarker.hint(x, py + barExtra, hint, s, alpha, item.blocked and BLOCKED or nil) end
+                if hint then WorldMarker.hint(x, y + barExtra, hint, s, alpha * fade, item.blocked and BLOCKED or nil) end
             end
         end
     end
@@ -532,7 +544,9 @@ function InteractMarkers.draw(game, w, h)
         local mp = mouse:position()
         mx, my = mp.x, mp.y
     end
-    local entry = drawMarkers(game, w, h, mx, my)
+    local now = clock:getElapsed()
+    local entry = drawMarkers(game, w, h, mx, my, now - drawnAt)
+    drawnAt = now
     if not (mx and my) then return end
     entry = entry or labelledAt(mx, my)
     -- The cursor over one: its menu on a right click; the mouse is the
