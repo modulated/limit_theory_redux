@@ -93,7 +93,8 @@ Attrition:reset()
 ---@return { item: ItemDefinition, count: integer }[]|nil
 function Attrition.bill(role)
     local c = cfg()
-    local losses = c and c.losses and c.losses[role]
+    ---@type { [1]: string, [2]: integer }[]|nil
+    local losses = c and c.losses and rawget(c.losses, role) or nil
     if not losses then return nil end
     ---@type { item: ItemDefinition, count: integer }[]
     local out = {}
@@ -243,9 +244,12 @@ function Attrition:canResupply(station, now)
     local last = self.lastMerchantAt[station]
     if last == nil then return true end
     local h = Config.game.hideouts
+    ---@type number
     local cooldown = h and h.merchantCooldown or 0
     if (self.funds[station] or 0) > 0 and h and h.merchantPlunderCooldown then
-        cooldown = math.min(cooldown, h.merchantPlunderCooldown)
+        if h.merchantPlunderCooldown < cooldown then
+            cooldown = h.merchantPlunderCooldown
+        end
     end
     return (now - last) >= cooldown
 end
@@ -357,6 +361,7 @@ end
 ---@param shippedIn boolean|nil
 ---@return AttritionOrder
 local function close(self, index, shippedIn)
+    ---@type AttritionOrder
     local order = assert(table.remove(self.orders, index))
     for itemId, units in pairs(order.needs) do
         removeWanted(self, order.station, itemId, units)

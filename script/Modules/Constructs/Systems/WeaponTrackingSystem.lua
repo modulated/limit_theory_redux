@@ -42,9 +42,9 @@ local IN_RANGE = 19
 local DEFAULT_MOTION_AMPLITUDE = 0.05
 local DEFAULT_MOTION_FREQUENCY = 0.5
 
----@type number[]
+---@type table<integer, number>
 local aimIn = ffi.new("double[?]", AIM_INPUTS)
----@type number[]
+---@type table<integer, number>
 local aimOut = ffi.new("double[?]", OUT_SIZE)
 
 ---Return the battery's `AimField`, lazily creating it when `AimField` is available

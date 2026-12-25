@@ -60,6 +60,9 @@ local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 ---@overload fun(): ArmedShipBuilder
 local ArmedShipBuilder = Class("ArmedShipBuilder", function() end)
 
+---@class (exact) ArmedShipCopyTable
+---@field [string|integer] string|number|boolean|ArmedShipCopyTable|ffi.cdata*
+
 ---@generic T
 ---@param source T
 ---@return T
@@ -68,8 +71,13 @@ local function copyTable(source)
         return source
     end
     local result = {}
-    for key, value in pairs(source) do
+    ---@type string|integer|nil
+    local key = next(source)
+    while key ~= nil do
+        ---@type string|number|boolean|ArmedShipCopyTable|ffi.cdata*
+        local value = rawget(source, key)
         rawset(result, key, copyTable(value))
+        key = next(source, key)
     end
     return result
 end
@@ -251,8 +259,13 @@ function ArmedShipBuilder:build(recipe, options)
         local shipSpec = copyTable(recipe.ship or {})
         shipSpec.config = shipSpec.config or {}
         if options.shipConfig then
-            for key, value in pairs(options.shipConfig) do
+            ---@type string|nil
+            local key = next(options.shipConfig)
+            while key ~= nil do
+                ---@type string|number|boolean|ArmedShipCopyTable|ffi.cdata*
+                local value = rawget(options.shipConfig, key)
                 rawset(shipSpec.config, key, value)
+                key = next(options.shipConfig, key)
             end
         end
         shipHandle = constructManager:createShip({

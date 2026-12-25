@@ -85,12 +85,13 @@ function FlightRecorder:hit(now, hit)
     end
     self.taken = self.taken + math.max(0, hit.damage)
     local detail = hit.weapon or hit.hazard
-    if hit.hazard then
-        local last = self.seen[hit.hazard]
+    local hazard = hit.hazard
+    if hazard then
+        local last = self.seen[hazard]
         if not last or now - last >= FlightRecorder.FIGHT_GAP then
-            self:line(now, hit.hazard, nil)
+            self:line(now, hazard, nil)
         end
-        self.seen[hit.hazard] = now
+        self.seen[hazard] = now
     else
         local who = hit.attacker or "Unknown contact"
         local last = self.seen[who]

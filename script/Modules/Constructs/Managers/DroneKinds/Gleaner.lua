@@ -15,7 +15,10 @@ local function cfg() return Config.game.drones.harvest end
 ---@return integer
 local function gather(game, zone, from)
     if zone.remaining < 1 then return 0 end
-    local load = cfg()[zone.kind].load
+    local harvestCfg = cfg()
+    local zoneCfg = zone.kind == "gas" and harvestCfg.gas
+        or (zone.kind == "radiation" and harvestCfg.radiation or harvestCfg.rift)
+    local load = zoneCfg.load
     ---@type integer|nil
     local took
     if zone.kind == "gas" then

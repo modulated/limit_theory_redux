@@ -292,7 +292,8 @@ function GalaxyGenerator:generate(seed, home, universe, cfg)
 
     ---@type table<string, boolean>
     local used = {}
-    if home.name then used[home.name] = true end
+    local homeName = home.name
+    if homeName then used[homeName] = true end
     ---@type Galaxy
     local galaxy = { systems = {}, links = {}, radius = universe.radius }
     galaxy.systems[1] = {

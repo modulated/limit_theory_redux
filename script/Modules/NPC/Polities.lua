@@ -329,7 +329,8 @@ function Polities:claimForPlayer(systemId, share)
     self:applyHostility(false)
     local sysName = self.galaxy and self.galaxy.systems[systemId] and self.galaxy.systems[systemId].name
         or ("system " .. tostring(systemId))
-    local marketEvents = package.loaded["Modules.Economy.Managers.MarketEvents"]
+    ---@type MarketEvents|nil
+    local marketEvents = rawget(package.loaded, "Modules.Economy.Managers.MarketEvents")
     if marketEvents and marketEvents.triggerPolityWar then
         marketEvents:triggerPolityWar(systemId, "capture", {
             systemName = sysName,
@@ -595,7 +596,8 @@ function Polities:assignLines(seed)
     for _, kind in ipairs({ SECURITY, PIRATE }) do
         ---@type string[]
         local pool = {}
-        for i, line in ipairs(lines[kind] or {}) do pool[i] = line end
+        local kindLines = kind == PIRATE and lines.pirate or lines.security
+        for i, line in ipairs(kindLines or {}) do pool[i] = line end
         for i = #pool, 2, -1 do
             local j = rng:getInt(1, i)
             local tmp = pool[i]
@@ -960,6 +962,7 @@ function Polities:escalateHostility(attackerId, targetId, opts)
             local attacker = self.byId[attackerId]
             local atkName = (attacker and attacker.name) or "Your forces"
             local actionLabel = (opts and opts.action) or "aggression"
+            ---@type string
             local msg
             if brokeTreaty then
                 msg = string.format("%s broke their %s with %s (%s): war declared!",

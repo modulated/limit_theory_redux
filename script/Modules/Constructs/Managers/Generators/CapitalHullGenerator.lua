@@ -147,18 +147,26 @@ local function bounded(value, minimum, maximum, fallback)
     return math.max(minimum, math.min(maximum, value))
 end
 
+---@class (exact) CapitalHullCopyTable
+---@field [string|integer] string|number|boolean|CapitalHullCopyTable|ffi.cdata*
+
 ---@generic T
 ---@param source T
 ---@return T
 local function copyTable(source)
     local result = {}
     if type(source) == "table" then
-        for key, value in pairs(source) do
+        ---@type string|integer|nil
+        local key = next(source)
+        while key ~= nil do
+            ---@type string|number|boolean|CapitalHullCopyTable|ffi.cdata*
+            local value = rawget(source, key)
             if isPlainTable(value) then
                 rawset(result, key, copyTable(value))
             else
                 rawset(result, key, value)
             end
+            key = next(source, key)
         end
     end
     return result

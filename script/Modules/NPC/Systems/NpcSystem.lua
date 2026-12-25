@@ -304,15 +304,15 @@ local isEntity = require("Core.ECS.Entity").is
 ---@param target Entity|NpcPoint
 ---@return NpcPoint|nil
 function NpcSystem:positionOf(target)
-    if not isEntity(target) then
-        ---@cast target -Entity
-        return target
+    if isEntity(target) then
+        ---@cast target -NpcPoint
+        if not target:isValid() then return nil end
+        local bodyComponent = target:get(PhysicsComponents.RigidBody)
+        local body = bodyComponent and bodyComponent:getRigidBody()
+        return body and body:getPos() or nil
     end
-    ---@cast target -NpcPoint
-    if not target:isValid() then return nil end
-    local bodyComponent = target:get(PhysicsComponents.RigidBody)
-    local body = bodyComponent and bodyComponent:getRigidBody()
-    return body and body:getPos() or nil
+    ---@cast target -Entity
+    return target
 end
 
 --- Whether a ship entity or NPC record is still alive (not destroyed, wreck,

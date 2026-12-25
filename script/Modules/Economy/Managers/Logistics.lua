@@ -1278,24 +1278,38 @@ end
 ---@param bq LogisticsBrokerageQuote|nil
 ---@return integer units, integer cost
 local function price(offers, units, bq)
-    local got, cost = 0, 0
+    ---@type integer
+    local got = 0
+    ---@type integer
+    local cost = 0
     local hasBrokerage = bq ~= nil and bq.maxUnits > 0
     local brokerageUsed = false
     for _, offer in ipairs(offers) do
         if got >= units then break end
         local landed = offer.landed or offer.ask
         if hasBrokerage and not brokerageUsed and bq and landed > bq.price then
-            local extra = math.min(units - got, bq.maxUnits)
-            got, cost = got + extra, cost + extra * bq.price
+            ---@type integer
+            local rem = units - got
+            ---@type integer
+            local extra = rem < bq.maxUnits and rem or bq.maxUnits
+            got = got + extra
+            cost = cost + extra * bq.price
             brokerageUsed = true
             if got >= units then break end
         end
-        local take = math.min(units - got, offer.units)
-        got, cost = got + take, cost + take * landed
+        ---@type integer
+        local rem = units - got
+        ---@type integer
+        local take = rem < offer.units and rem or offer.units
+        got = got + take
+        cost = cost + take * landed
     end
     if got < units and hasBrokerage and not brokerageUsed and bq then
-        local extra = math.min(units - got, bq.maxUnits)
-        got, cost = got + extra, cost + extra * bq.price
+        ---@type integer
+        local rem = units - got
+        ---@type integer
+        local extra = rem < bq.maxUnits and rem or bq.maxUnits
+        return got + extra, cost + extra * bq.price
     end
     return got, cost
 end

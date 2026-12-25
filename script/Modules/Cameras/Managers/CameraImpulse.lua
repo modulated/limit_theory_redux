@@ -11,6 +11,22 @@
 --- events never saturate the camera.
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
 
+---@class (exact) CameraImpulseSpec
+---@field trauma? number
+---@field baseTrauma? number
+---@field damageTrauma? number
+---@field damageRef? number
+---@field maxSingle? number
+---@field refDist? number
+---@field maxDist? number
+---@field falloffExponent? number
+---@field minGap? number
+---@field cap? number
+
+---@class (exact) CameraImpulseProfile: CameraImpulseSpec
+---@field bySizeClass? table<string, CameraImpulseSpec>
+---@field defaultSizeClass? string
+
 ---@class (exact) CameraImpulse
 ---@field getIntensity fun(): number
 ---@field attenuation fun(pos: Position|{ x: number, y: number, z: number }, refDist: number, maxDist: number, exponent?: number): number
@@ -109,16 +125,18 @@ function CameraImpulse.emit(eventName, strength, pos, sizeClass)
 
     local speedFeel = Config and Config.render and Config.render.speedFeel
     local impulses = speedFeel and speedFeel.impulses
-    local profile = impulses and impulses[eventName]
+    ---@type CameraImpulseProfile|nil
+    local profile = impulses and rawget(impulses, eventName) or nil
     if not profile then
         return 0
     end
 
     -- Resolve optional size-class sub-profile (e.g. ship explosions)
+    ---@type CameraImpulseSpec|nil
     local spec = profile
     if profile.bySizeClass then
-        spec = profile.bySizeClass[sizeClass]
-            or profile.bySizeClass[profile.defaultSizeClass or "medium"]
+        spec = (sizeClass and rawget(profile.bySizeClass, sizeClass))
+            or rawget(profile.bySizeClass, profile.defaultSizeClass or "medium")
         if not spec then
             return 0
         end

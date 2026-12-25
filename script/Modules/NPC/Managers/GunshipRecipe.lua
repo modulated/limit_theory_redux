@@ -372,9 +372,11 @@ function GunshipRecipe.build(seed, faction, stats, hull)
         addHeavyArmament(recipe, heavyDmgMult, hull)
     end
     if stats.weapon then
+        ---@type integer|nil
+        local weaponId = rawget(Weapon.Type, stats.weapon)
         table.insert(recipe.loadoutPolicy.rules, 1, {
             when = { mountRole = MountRole.Heavy },
-            entry = { weaponId = assert(Weapon.Type[stats.weapon], "no such weapon: " .. stats.weapon) },
+            entry = { weaponId = assert(weaponId, "no such weapon: " .. stats.weapon) },
         })
     end
     return recipe

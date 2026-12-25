@@ -109,7 +109,8 @@ end
 ---@return string|nil
 function FactionRanks:title(faction, rank)
     rank = rank or self:rankOf(faction)
-    local titles = cfg().titles[Factions.kind(faction)]
+    ---@type string[]|nil
+    local titles = rawget(cfg().titles, Factions.kind(faction))
     return titles and titles[rank] or nil
 end
 

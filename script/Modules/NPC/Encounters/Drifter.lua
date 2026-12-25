@@ -107,7 +107,8 @@ end
 function Drifter.harpoon(game, lasts)
     local beast = assert(Drifter.beast, "there is a Drifter to harpoon")
     local till, at = Common.now(game) + lasts, beast.record.body:getPos()
-    if game.playerShip then beast.holds[game.playerShip] = till end
+    local playerShip = game.playerShip
+    if playerShip then beast.holds[playerShip] = till end
     local item = require("Shared.Registries.Items"):getByName("Leviathan Harpoon")
     local spare = item and PlayerCargo:count(item.id) or 0
     local wanting = 0

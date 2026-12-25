@@ -49,8 +49,13 @@ local function research() return require("Modules.NPC.SovereignResearch") end
 function Reputation:reset()
     self.standing = {}
     self.calm = {}
-    for faction, value in pairs(Config.game.reputation.initial) do
+    ---@type string|nil
+    local faction = next(Config.game.reputation.initial)
+    while faction ~= nil do
+        ---@type number
+        local value = rawget(Config.game.reputation.initial, faction)
         self.standing[faction] = value
+        faction = next(Config.game.reputation.initial, faction)
     end
 end
 

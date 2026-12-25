@@ -382,11 +382,12 @@ end
 ---@param game Meridian
 ---@return SignalTrack|nil
 function SignalTracker:subject(game)
-    if self.selected then
+    local selected = self.selected
+    if selected then
         ---@type SignalTrack|nil
-        local t = self.tracks[self.selected]
+        local t = self.tracks[selected]
         if isCollapsedAnomaly(t) then
-            self.tracks[self.selected] = nil
+            self.tracks[selected] = nil
             self.selected = nil
             self.scanning = false
         elseif t and t.entity and t.entity:isValid() then

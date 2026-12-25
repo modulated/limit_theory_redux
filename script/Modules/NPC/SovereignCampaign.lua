@@ -399,10 +399,11 @@ function SovereignCampaign:syncTheaters()
     ---@type table<integer, CampaignMode>
     local desired = {}
 
-    if self.siegeFsm:is("active") and self.siege.systemId then
-        desired[self.siege.systemId] = "active_siege"
-    elseif self.siegeFsm:is("pending") and self.siege.systemId then
-        desired[self.siege.systemId] = "pending_siege"
+    local siegeSystemId = self.siege.systemId
+    if self.siegeFsm:is("active") and siegeSystemId then
+        desired[siegeSystemId] = "active_siege"
+    elseif self.siegeFsm:is("pending") and siegeSystemId then
+        desired[siegeSystemId] = "pending_siege"
     end
 
     for _, fleet in ipairs(army.fleets or {}) do
