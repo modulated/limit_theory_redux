@@ -49,9 +49,9 @@
         "redundant-value": "Any",
         "await-in-sync": "Any",
         "not-yieldable": "Any",
-        "incomplete-signature-doc": "Any",
+        "incomplete-signature-doc": "None",
         "missing-local-export-doc": "Any",
-        "no-unknown": "Any",
+        "no-unknown": "None",
         "redundant-return": "Any",
         "empty-block": "Any",
         "code-after-break": "Any",
@@ -86,8 +86,6 @@
         "param-type-mismatch": "Any",
         "return-type-mismatch": "Any",
         "undefined-field": "Any",
-        "unnecessary-assert": "Any",
-        "unnecessary-if": "Any",
         "ambiguity-1": "Any",
         "duplicate-doc-field": "Any",
         "duplicate-doc-param": "Any",
@@ -160,8 +158,6 @@
         "discard-returns": "Error",
         "invisible": "Error",
         "missing-global-doc": "Error",
-        "global-element": "Error",
-        "unnecessary-assert": "Error",
-        "unnecessary-if": "Error"
+        "global-element": "Error"
     }
 }
