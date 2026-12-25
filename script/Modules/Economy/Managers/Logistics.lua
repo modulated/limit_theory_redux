@@ -840,11 +840,16 @@ function Logistics:plan(key)
     end
     -- What is in storage, as the plan spends it
     ---@type table<integer, number>
-    local avail = setmetatable({}, { __index = function(t, id)
-        local n = hangar:count(id)
-        rawset(t, id, n)
-        return n
-    end })
+    local avail = setmetatable({}, {
+        ---@param t table<integer, number>
+        ---@param id integer
+        ---@return number
+        __index = function(t, id)
+            local n = hangar:count(id)
+            rawset(t, id, n)
+            return n
+        end,
+    })
 
     -- Demand: everything under target, and what other stations of the
     -- network pulled from their inputs

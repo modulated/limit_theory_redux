@@ -149,15 +149,36 @@ function Test:buildGui()
     Gui:setSpacing(22)
     Gui:setChildrenVerticalAlignment(AlignVertical.Bottom)
     local kinds = {
-        { 'annulus', 60, function(c, glow) Gui:annulus(c, 10, glow) end },
-        { 'circle', 60, function(c, glow) Gui:circle(c, glow) end },
+        { 'annulus', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:annulus(c, 10, glow) end },
+        { 'circle', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:circle(c, glow) end },
         -- A star-like sprite: the core is about 1/100 of the widget, the
         -- glow fills it (the Legacy HUD draws points 128 to 320 px wide).
-        { 'point', 96, function(c, glow) Gui:point(c, glow) end },
-        { 'ring', 60, function(c, glow) Gui:ring(c, glow) end },
-        { 'wedge', 60, function(c, glow) Gui:wedge(c, 12, 300, 120, glow) end },
-        { 'triangle', 60, function(c, glow) Gui:triangle(c, 0.5, 0.1, 0.95, 0.9, 0.05, 0.9, glow) end },
-        { 'line', 60, function(c, glow) Gui:line(c, 0.1, 0.9, 0.9, 0.1, glow) end },
+        { 'point', 96,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:point(c, glow) end },
+        { 'ring', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:ring(c, glow) end },
+        { 'wedge', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:wedge(c, 12, 300, 120, glow) end },
+        { 'triangle', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:triangle(c, 0.5, 0.1, 0.95, 0.9, 0.05, 0.9, glow) end },
+        { 'line', 60,
+            ---@param c Color
+            ---@param glow boolean
+            function(c, glow) Gui:line(c, 0.1, 0.9, 0.9, 0.1, glow) end },
     }
     for _, kind in ipairs(kinds) do
         self:cell(kind[1] .. ': alpha, glow', function()

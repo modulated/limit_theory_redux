@@ -75,6 +75,9 @@ end
 
 -- Productions.IronRefinery and friends
 setmetatable(Productions, {
+    ---@param _ Productions
+    ---@param key string
+    ---@return ProductionDefinition|nil
     __index = function(_, key)
         return Productions.byName[key]
     end,

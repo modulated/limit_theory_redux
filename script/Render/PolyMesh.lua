@@ -366,6 +366,9 @@ function PolyMesh:getTopology()
     ---@type table<integer, PolyMeshFaceList>
     local v2f = {} -- Vertex -> Connected faces
     setmetatable(v2f, {
+        ---@param t table<integer, PolyMeshFaceList>
+        ---@param k integer
+        ---@return PolyMeshFaceList
         __index = function(t, k)
             local v = List()
             rawset(t, k, v)
@@ -375,6 +378,9 @@ function PolyMesh:getTopology()
     ---@type table<integer, PolyMeshIntList>
     local v2v = {} -- Vertex -> Connected vertices
     setmetatable(v2v, {
+        ---@param t table<integer, PolyMeshIntList>
+        ---@param k integer
+        ---@return PolyMeshIntList
         __index = function(t, k)
             local v = List()
             rawset(t, k, v)

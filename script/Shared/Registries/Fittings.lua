@@ -83,6 +83,9 @@ end
 
 -- Fittings.ShieldBooster and friends
 setmetatable(Fittings, {
+    ---@param _ Fittings
+    ---@param key string
+    ---@return FittingDefinition|nil
     __index = function(_, key)
         return Fittings.byName[key]
     end,
