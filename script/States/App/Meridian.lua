@@ -75,7 +75,6 @@
 ---@field public _outpostIncomeTimer number|nil
 ---@field public revealedHideouts table<string, boolean>|nil
 ---@field public hostilityAccepted table<string, boolean>|nil
----@field public surveyedRocks table<MiningRock, boolean>|nil
 ---@field public jumpFade number|nil
 ---@field public plumeShips { entity?: Entity, team?: string }[]|nil
 ---@field public messageLog { text: string, color?: Color, at: number, count?: integer }[]|nil

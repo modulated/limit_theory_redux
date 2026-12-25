@@ -812,6 +812,7 @@ Config.game = {
         playerRange     = Units.km(50),   -- how far off a rock's surface the mining laser reaches (x scanRange)
         rockRadiusScale = 1.4,   -- [ratio] a rock's surface reaches this far out, in its scale (the
                                  -- meshes are lumpy: well past a sphere of radius `scale`)
+        surveyMarkerRange = Units.km(1000), -- a rock whose ore is known is marked in the view this near
         playerScanInterval = 0.3, -- seconds between looks for a rock in reach
         -- What the rocks hold is data: res/data/ores.toml
     },

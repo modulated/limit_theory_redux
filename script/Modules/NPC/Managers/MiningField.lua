@@ -56,6 +56,7 @@ local MiningField = Class("MiningField", initMiningField)
 ---@field max number the rock's untouched maximum
 ---@field at number the game clock (`simTime`) when it was put away
 ---@field rate number|nil units it grows back a second: a moon's or planet's deposit (else a belt rock's)
+---@field known boolean|nil the player knows its ore
 
 --- "system:field:asteroid seed" -> the rock's state. Shared by every
 --- MiningField: it outlives the system that is live.
@@ -92,6 +93,7 @@ end
 ---@field field Entity the belt or ring the rock belongs to
 ---@field yield number units left
 ---@field yieldMax number
+---@field known boolean|nil the player knows its ore (Meridian:markSurveyed)
 ---@field claimed NpcRecord|nil the miner working it
 ---@field key string|nil "system:field:asteroid seed", what it is saved under
 ---@field depositKey string|nil a moon's or planet's deposit: what it is saved under
@@ -115,15 +117,15 @@ local function beltOrigin(belt)
 end
 
 --- Put the worked rocks of the live system away at game time `now`: the
---- ones grown back full are forgotten.
+--- ones grown back full are forgotten, unless the player knows their ore.
 ---@param now number
 function MiningField:stow(now)
     if self.generation ~= generation then return end
     for _, rock in ipairs(self.rocks) do
         local key = rock.key
         if key then
-            if rock.yield < rock.yieldMax then
-                stowed[key] = { yield = rock.yield, max = rock.yieldMax, at = now }
+            if rock.yield < rock.yieldMax or rock.known then
+                stowed[key] = { yield = rock.yield, max = rock.yieldMax, at = now, known = rock.known }
             else
                 stowed[key] = nil
             end
@@ -141,8 +143,8 @@ function MiningField.save(field, now)
     local out = {}
     for key, saved in pairs(stowed) do
         -- A rock that has grown back full since is not worth keeping
-        if regrown(saved, now) < saved.max then
-            out[key] = { yield = saved.yield, max = saved.max, at = saved.at, rate = saved.rate }
+        if saved.known or regrown(saved, now) < saved.max then
+            out[key] = { yield = saved.yield, max = saved.max, at = saved.at, rate = saved.rate, known = saved.known }
         end
     end
     return out
@@ -153,7 +155,7 @@ function MiningField.restore(data)
     generation = generation + 1
     stowed = {}
     for key, saved in pairs(data) do
-        stowed[key] = { yield = saved.yield, max = saved.max, at = saved.at, rate = saved.rate }
+        stowed[key] = { yield = saved.yield, max = saved.max, at = saved.at, rate = saved.rate, known = saved.known }
     end
 end
 
@@ -181,7 +183,7 @@ function MiningField:unstow(belts, systemId, now)
             local belt = idx and belts[idx] or nil
             local left = regrown(saved, now)
             stowed[key] = nil
-            if belt and idx and left < saved.max then
+            if belt and idx and (saved.known or left < saved.max) then
                 local seedRaw = tonumber(rotSeed)
                 local seedNum = seedRaw and math.floor(seedRaw) or nil
                 local rock = seedNum and self.rocksByField[belt] and self.rocksByField[belt][seedNum]
@@ -204,7 +206,10 @@ function MiningField:unstow(belts, systemId, now)
                             { x = origin.x + a.px, y = origin.y + a.py, z = origin.z + a.pz })
                     end
                 end
-                if rock then rock.yield = math.min(rock.yieldMax, left) end
+                if rock then
+                    rock.yield = math.min(rock.yieldMax, left)
+                    rock.known = saved.known
+                end
             end
         end
     end
@@ -362,15 +367,15 @@ local function clock()
     return Meridian and Meridian.simTime or 0
 end
 
---- A moon's or planet's deposit whose yield changed: kept as it is now, so
+--- A moon's or planet's deposit whose yield changed, or whose ore is known now: kept as it is now, so
 --- leaving the system (or saving) needs nothing more. It grows back at its
 --- own rate in the meantime, here or not, as a belt rock does.
 ---@param rock MiningRock
 function MiningField.note(rock)
     local key = rock.depositKey
     if not key then return end
-    if rock.yield < rock.yieldMax then
-        stowed[key] = { yield = rock.yield, max = rock.yieldMax, at = clock(), rate = rock.regrowRate }
+    if rock.yield < rock.yieldMax or rock.known then
+        stowed[key] = { yield = rock.yield, max = rock.yieldMax, at = clock(), rate = rock.regrowRate, known = rock.known }
     else
         stowed[key] = nil
     end
@@ -385,9 +390,10 @@ function MiningField.recallDeposit(rock, key, rate)
     rock.depositKey, rock.regrowRate = key, rate
     local saved = stowed[key]
     if not saved then return end
+    rock.known = saved.known
     local left = regrown(saved, clock())
     if left >= saved.max then
-        stowed[key] = nil
+        if not saved.known then stowed[key] = nil end
     else
         rock.yield = math.min(rock.yieldMax, left)
     end

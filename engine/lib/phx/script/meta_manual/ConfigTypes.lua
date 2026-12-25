@@ -928,6 +928,7 @@ function _ConfigCredits:formatted() end
 ---@field rocksPerBelt integer
 ---@field sellTime integer
 ---@field surplusAt number
+---@field surveyMarkerRange number
 ---@field timePerUnit integer
 ---@field unitsPerScale number
 

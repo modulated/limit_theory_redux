@@ -172,15 +172,17 @@ end
 ---@return boolean
 function Meridian:knowsRock(info)
     if not info or not info.rock then return false end
-    return (self.surveyedRocks or {})[info.rock] == true
+    return info.rock.known == true
 end
 
---- Note that a rock's contents are known (a survey, or a unit mined out).
+--- Note that a rock's contents are known (a survey, or a unit mined out):
+--- it is marked in the view from then on, and a save remembers it.
 ---@param info MineableRockInfo|nil
 function Meridian:markSurveyed(info)
     if not info or not info.rock then return end
-    self.surveyedRocks = self.surveyedRocks or {}
-    self.surveyedRocks[info.rock] = true
+    info.rock.known = true
+    require("Modules.NPC.Managers.MiningField").note(info.rock)
+    require("Modules.Exploration.Managers.SurveyMarkers"):add(self, info.rock)
 end
 
 --- The module the player has fitted for an ability, or nil.

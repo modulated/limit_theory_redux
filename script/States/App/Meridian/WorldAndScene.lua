@@ -198,6 +198,7 @@ function Meridian:populateSystem()
     require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
     -- The belts' dense asteroid fields, as places to fly to
     require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
+    require("Modules.Exploration.Managers.SurveyMarkers"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
     ContractBoard:enterSystem(self)
@@ -249,6 +250,7 @@ function Meridian:resetGalaxy()
     self._cachedMapNpcs = nil
     require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Exploration.Managers.AsteroidFields"):clear()
+    require("Modules.Exploration.Managers.SurveyMarkers"):clear()
     require("Modules.Progression.ProfessionTracks"):reset()
     Wanted:reset()
     self.revengeTimer = nil
@@ -290,6 +292,7 @@ function Meridian:resetGalaxy()
     require("Modules.NPC.RiftHunters").reset()
     require("Modules.NPC.Hunts").reset()
     require("Modules.NPC.Residents").reset()
+    LootSystem.waiting = nil
     require("Modules.NPC.LostDrones").reset()
     require("Modules.NPC.Outcasts").reset()
     require("Modules.NPC.Encounters").reset()
@@ -299,8 +302,6 @@ function Meridian:resetGalaxy()
     Freight.reset()
     PriceHistory:reset()
     self:connectMarket()
-    -- A new galaxy's rocks are all unread
-    self.surveyedRocks = {}
     -- The ship a new game starts in: empty slots but for what it comes with
     AbilitySystem:reset()
     require("Modules.Constructs.Systems.Deception").reset()
@@ -551,6 +552,7 @@ function Meridian:destroyScene(keepShip)
     require("Modules.Sensors.SignalTracker"):reset()
     require("Modules.Sensors.PirateIntel"):reset()
     require("Modules.Exploration.Managers.AsteroidFields"):clear()
+    require("Modules.Exploration.Managers.SurveyMarkers"):clear()
     -- Before the things it may follow go
     if self.player then
         self.player:setOrbitTarget(nil)
@@ -624,7 +626,6 @@ function Meridian:destroyScene(keepShip)
     self.labeledEntities = {}
     self.starEntity = nil
     self.beltEntities = {}
-    self.surveyedRocks = {}
 
     releaseGpuMemory()
 end

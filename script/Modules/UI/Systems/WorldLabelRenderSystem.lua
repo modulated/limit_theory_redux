@@ -32,10 +32,11 @@ local EdgeStyle           = require("UI.HmGui.Styles.EdgeStyle")
 ---@field entity Entity
 ---@field label string
 ---@field color number[]|nil
----@field category string|nil "station", "gate" or "npc"
+---@field category string|nil "station", "gate", "npc" or "asteroid"
 ---@field isMoon boolean|nil shown only near its planet
 ---@field npcRecord NpcRecord|nil an NPC ship's
 ---@field hidden boolean|nil beyond sensor range
+---@field rock MiningRock|nil a surveyed rock's: marked while there is ore in it, and only near
 ---@field shownLabel string|nil (the text last measured, and its sizes)
 ---@field shownDist number|nil
 ---@field shownScale number|nil
@@ -161,7 +162,7 @@ local function overviewCategory(entry)
     local cat = nil
     if entry.npcRecord then
         cat = "ship"
-    elseif entry.category == "station" or entry.category == "gate" then
+    elseif entry.category == "station" or entry.category == "gate" or entry.category == "asteroid" then
         cat = entry.category
     elseif entry.isMoon then
         cat = "celestial"
@@ -232,6 +233,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         if listedAs and not SystemOverview:shows(listedAs) then goto next_label end
         -- A moon only near its planet
         if entry.isMoon and not Moons.shown(entry.entity, camPos) then goto next_label end
+        if entry.rock and entry.rock.yield < 1 then goto next_label end
 
         local entity = entry.entity
         local transform = entity:get(PhysicsComponents.Transform)
@@ -241,7 +243,7 @@ function WorldLabelRenderSystem:draw(labeledEntities, skip)
         -- Relative position from the camera
         local relX, relY, relZ = pos.x - cx, pos.y - cy, pos.z - cz
         local dot = relX * fx + relY * fy + relZ * fz
-        if dot < 0 then goto next_label end
+        if dot < 0 or (entry.rock and dot > Config.game.mining.surveyMarkerRange) then goto next_label end
 
         local screenX = (relX * rx + relY * ry + relZ * rz) / (dot * tanHalfFov * aspect)
         local screenY = (relX * ux + relY * uy + relZ * uz) / (dot * tanHalfFov)
