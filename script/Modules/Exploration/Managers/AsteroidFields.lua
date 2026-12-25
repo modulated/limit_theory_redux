@@ -2,15 +2,26 @@ local Registry = require("Core.ECS.Registry")
 local PhysicalEntity = require("Modules.PhysicalEntity")
 local PhysicsComponents = require("Modules.Physics.Components")
 local CoreComponents = require("Modules.Core.Components")
+local Units = require("Shared.Units")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
+local AsteroidColliders = require("Modules.CelestialObjects.Systems.AsteroidColliders")
 
 --- The dense asteroid fields of the current system's belts, as places: one
 --- invisible anchor per field (the way resource zones have theirs), so the
 --- overview can list a field and the autopilot can fly to it. The rocks
 --- themselves are the belt's (AsteroidBeltRenderer.generateBeltAsteroids);
 --- AsteroidFieldSystem makes the near ones real as the ship arrives.
+---@class (exact) AsteroidFieldPlace
+---@field anchor Entity
+---@field field AsteroidField
+---@field belt Entity
+---@field name string
+---@field position Position
+---@field stop { x: number, y: number, z: number, range: number }|nil the last way in asked about (a unit vector out from the middle), and where to stop on it
+
 ---@class (exact) AsteroidFields
----@field places { anchor: Entity, field: AsteroidField, belt: Entity, name: string, position: Position }[]
+---@field places AsteroidFieldPlace[]
+---@field stopAlong fun(asteroids: BeltAsteroidRecord[], field: AsteroidField, ux: number, uy: number, uz: number, standoff: number, clearance: number): number
 local AsteroidFields = {
     places = {},
 }
@@ -80,6 +91,83 @@ function AsteroidFields:enterSystem(game)
         end
     end
     if n > 0 then Log.Debug("AsteroidFields: %d fields anchored", n) end
+end
+
+-- Rocks this near the line a ship comes in on are in its way (game units)
+local WAY_IN = Units.km(30)
+
+--- How far from the middle of a field to stop, coming in along a line (a unit
+--- vector out from the middle): `standoff` past its edge, or `clearance`
+--- short of the first rock on that line, if one lies further out (the edge
+--- is soft: one rock in ten is beyond it, some by nearly its radius again).
+---@param asteroids BeltAsteroidRecord[] the belt's
+---@param field AsteroidField
+---@param ux number
+---@param uy number
+---@param uz number
+---@param standoff number
+---@param clearance number
+---@return number
+function AsteroidFields.stopAlong(asteroids, field, ux, uy, uz, standoff, clearance)
+    local stop = field.radius + standoff
+    for _, a in ipairs(asteroids) do
+        if a.field == field.index then
+            local x, y, z = a.px - field.px, a.py - field.py, a.pz - field.pz
+            local out = x * ux + y * uy + z * uz
+            local span = AsteroidColliders.span(a)
+            if out + span + clearance > stop then
+                local sx, sy, sz = x - ux * out, y - uy * out, z - uz * out
+                if sx * sx + sy * sy + sz * sz < (WAY_IN + span) ^ 2 then stop = out + span + clearance end
+            end
+        end
+    end
+    return stop
+end
+
+--- How far from the middle of a field a ship flying to it stops: outside it,
+--- with the rocks ahead (nil: not a field's anchor).
+---@param entity Entity|nil
+---@param from Position where the ship is
+---@return number|nil
+function AsteroidFields:stopFor(entity, from)
+    if not entity then return nil end
+    for _, place in ipairs(self.places) do
+        if place.anchor.id == entity.id then
+            local p = place.position
+            local x, y, z = from.x - p.x, from.y - p.y, from.z - p.z
+            local d = math.sqrt(x * x + y * y + z * z)
+            if d < 1e-6 then x, y, z, d = 1, 0, 0, 1 end
+            x, y, z = x / d, y / d, z / d
+            local last = place.stop
+            -- The way in hardly turns: worked out again only when it has
+            if last and last.x * x + last.y * y + last.z * z > 0.99999 then return last.range end
+            local beltCmp = place.belt:isValid() and place.belt:get(CelestialComponents.AsteroidBelt)
+            local cfg = Config.game.travelDrive
+            local range = AsteroidFields.stopAlong(beltCmp and beltCmp:getAsteroidData() or {}, place.field,
+                x, y, z, cfg.fieldStandoff, cfg.fieldRockClearance)
+            place.stop = { x = x, y = y, z = z, range = range }
+            return range
+        end
+    end
+    return nil
+end
+
+--- Whether a ship flying to a field has nowhere nearer to stop: it is where
+--- it would stop already, or in among the rocks (false: not a field's anchor).
+---@param entity Entity
+---@param ship Entity
+---@return boolean
+function AsteroidFields:reached(entity, ship)
+    for _, place in ipairs(self.places) do
+        if place.anchor.id == entity.id then
+            local rbCmp = ship:get(PhysicsComponents.RigidBody)
+            local body = rbCmp and rbCmp:getRigidBody()
+            if not body then return false end
+            local pos = body:getPos()
+            return pos:distance(place.position) <= (self:stopFor(entity, pos) or 0) + 1
+        end
+    end
+    return false
 end
 
 --- The fields as overview entries (SystemOverview:refresh), under Asteroids.

@@ -11,6 +11,7 @@ local EconomyComponents = require("Modules.Economy.Components")
 local AsteroidOre       = require("Shared.Helpers.AsteroidOre")
 local AsteroidVisuals   = require("Shared.Helpers.AsteroidVisuals")
 local AsteroidMotion    = require("Modules.CelestialObjects.Systems.AsteroidMotion")
+local AsteroidColliders = require("Modules.CelestialObjects.Systems.AsteroidColliders")
 local TravelDriveSystem = require("Modules.Constructs.Systems.TravelDriveSystem")
 local ConstructComponents = require("Modules.Constructs.Components")
 local Units             = require("Shared.Units")
@@ -89,6 +90,14 @@ end
 ---@field index RockIndex
 ---@field reach number the largest rock's size plus its drift: how much wider than its own reach to ask
 
+-- The physics world the real rocks are in (the last `update`'s)
+---@type Physics|nil
+local rockWorld
+
+-- No rock reaches further from its middle than this, in its scale
+-- (AsteroidColliders.span: the longest stretch of the longest mesh)
+local LONGEST_SPAN = 2.05
+
 -- Each belt's rocks in a grid (RockIndex, Rust): built once per rock list,
 -- at the rocks' resting places relative to the belt's origin
 ---@type table<Entity, RockIndexEntry>
@@ -108,7 +117,7 @@ local function rockIndexOf(beltEntity, asteroids)
         index:add(a.px, a.py, a.pz)
         if (a.scale or 0) > maxScale then maxScale = a.scale end
     end
-    entry = { asteroids = asteroids, index = index, reach = maxScale * (1.15 + AsteroidMotion.DRIFT_SHARE) }
+    entry = { asteroids = asteroids, index = index, reach = maxScale * (LONGEST_SPAN + AsteroidMotion.DRIFT_SHARE) }
     rockIndexes[beltEntity] = entry
     return entry
 end
@@ -138,7 +147,7 @@ local function clearOfRocks(beltEntities, x, y, z, r)
                     local a = asteroids[index:getFound(f) + 1]
                     local mx, my, mz = AsteroidMotion.offset(a)
                     local dx, dy, dz = x - (bx + a.px + mx), y - (by + a.py + my), z - (bz + a.pz + mz)
-                    local reach = r + (a.scale or 0) * 1.15
+                    local reach = r + AsteroidColliders.span(a)
                     local d2 = dx * dx + dy * dy + dz * dz
                     if d2 < reach * reach then
                         local d = math.sqrt(d2)
@@ -164,6 +173,7 @@ end
 ---@field rot Quat
 ---@field transform TransformComponent
 ---@field rb RigidBody
+---@field meshIdx integer the mesh it is drawn with (and solid as)
 ---@field visState AsteroidVisualState
 ---@field maxUnits integer
 ---@field lastUnits integer
@@ -469,6 +479,42 @@ local function updateFragments(dt)
     end
 end
 
+--- The body of a rock: its shape as drawn, moved by the game.
+---@param meshIdx integer
+---@param shape AsteroidVisualState
+---@param pos Position
+---@param rot Quat
+---@param scale number
+---@return RigidBody
+local function createCollider(meshIdx, shape, pos, rot, scale)
+    local rb = AsteroidColliders.create(meshIdx, shape.sx, shape.sy, shape.sz)
+    rb:setKinematic(true)
+    rb:setPos(pos)
+    rb:setRot(rot)
+    rb:setScale(scale)
+    -- Something to bump against, not a trampoline: no friction to
+    -- twist a hull scraping past, little bounce
+    rb:setFriction(0)
+    rb:setRestitution(0.1)
+    return rb
+end
+
+--- A rock whose silhouette has changed (a piece broke off, or grew back):
+--- solid in its new shape.
+---@param entry SpawnedRockEntry
+---@param scale number
+local function refitCollider(entry, scale)
+    local rbCmp = entry.entity:get(PhysicsComponents.RigidBody)
+    if not rbCmp then return end
+    local rb = createCollider(entry.meshIdx, entry.visState, entry.pos, entry.rot, scale)
+    if rockWorld then
+        rockWorld:removeRigidBody(entry.rb)
+        rockWorld:addRigidBody(rb)
+    end
+    rbCmp:setRigidBody(rb)
+    entry.rb = rb
+end
+
 --- Synchronize a spawned asteroid's visual shrink & fracture stage with its live ore yield.
 ---@param beltEntity Entity
 ---@param idx integer|nil
@@ -541,6 +587,7 @@ local function syncMiningState(beltEntity, idx, a, entity, dt, worldPos, minerPo
                 local newMeshIdx = AsteroidVisuals.meshIndexOf(a.rotSeed, poolSize, newStage)
                 local newMesh = AsteroidMeshPool:getLod(newMeshIdx, 0)
                 if newMesh then
+                    if entry then entry.meshIdx = newMeshIdx end
                     rend:setMeshes({ { mesh = newMesh, material = Materials.Asteroid:instance() } })
                 end
             end
@@ -554,6 +601,9 @@ local function syncMiningState(beltEntity, idx, a, entity, dt, worldPos, minerPo
                 local sx, sy, sz = AsteroidVisuals.shapeOf(a.rotSeed, newStage)
                 visState.sx, visState.sy, visState.sz = sx, sy, sz
             end
+        end
+        if entry and newStage < 4 then
+            refitCollider(entry, math.max(0.01, a.scale * (a.mineScale or 1)))
         end
     end
 
@@ -665,7 +715,7 @@ local function collectNearCandidates(beltEntity, asteroids, beltPosX, beltPosY, 
                 local cx = beltPosX + a.px - clear.x
                 local cy = beltPosY + a.py - clear.y
                 local cz = beltPosZ + a.pz - clear.z
-                local reach = clear.r + (a.scale or 0)
+                local reach = clear.r + AsteroidColliders.span(a)
                 blocked = cx * cx + cy * cy + cz * cz < reach * reach
             end
             if not blocked then
@@ -801,16 +851,8 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
         end
     end
 
-    -- Sphere collider scaled to current intact/mined size
-    local rb = RigidBody.CreateSphere()
-    rb:setKinematic(true)
-    rb:setPos(pos)
-    rb:setRot(rot)
-    rb:setScale(effScale)
-    -- Something to bump against, not a trampoline: no friction to
-    -- twist a hull scraping past, little bounce
-    rb:setFriction(0)
-    rb:setRestitution(0.1)
+    -- Solid in the shape it is drawn, at its intact or mined size
+    local rb = createCollider(meshIdx, visState, pos, rot, effScale)
     if a.depleted then rb:setCollidable(false) end
     local rbCmp = assert(entity:add(PhysicsComponents.RigidBody()))
     rbCmp:setRigidBody(rb)
@@ -829,6 +871,7 @@ local function spawnAsteroid(beltEntity, idx, physicsWorld)
         rot = rot,
         transform = transform,
         rb = rb,
+        meshIdx = meshIdx,
         visState = visState,
         maxUnits = maxUnits,
         lastUnits = units,
@@ -850,6 +893,7 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
     if not beltEntities or #beltEntities == 0 then return end
 
     local warping, destination = TravelDriveSystem.warpOf(refEntity)
+    rockWorld = physicsWorld
     timeSinceUpdate = timeSinceUpdate + dt
     local interval = warping and UPDATE_INTERVAL * 0.25 or UPDATE_INTERVAL
     if timeSinceUpdate < interval and warping == wasWarping then return end
@@ -959,7 +1003,7 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
                         local cx = beltPosX + a.px - clear.x
                         local cy = beltPosY + a.py - clear.y
                         local cz = beltPosZ + a.pz - clear.z
-                        local reach = clear.r + (a.scale or 0) * (a.mineScale or 1.0)
+                        local reach = clear.r + AsteroidColliders.span(a)
                         onShip = cx * cx + cy * cy + cz * cz < reach * reach
                     end
                     if entity ~= flyingTo and (onShip or distSq > despawnRadius * despawnRadius) then

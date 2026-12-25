@@ -1357,6 +1357,7 @@ end
 ------------------------------------------------------------------------------
 
 local ffi = require("ffi")
+local Bumps = require("Modules.Physics.Bumps")
 
 --- The address of a rigid body, to compare two (cdata of either kind).
 ---@param body RigidBody|ffi.cdata*|nil
@@ -1378,12 +1379,10 @@ function Meridian:beforeCollisions()
     pre.vel = rb:getVelocity(pre.vel)
 end
 
---- After the physics step: if the player's hull touched anything, hold the
---- change the contact made to its spin and speed to a knock
---- (Config.game.shipFlight.bump*). The hull is light to turn, so an
---- off-centre contact would otherwise spin it far faster than steering can
---- bring it back.
-function Meridian:softenCollisions()
+--- After the physics step: if the player's hull touched anything, it comes
+--- off it gently and without a tumble (Modules/Physics/Bumps.lua).
+---@param dt number the step's
+function Meridian:softenCollisions(dt)
     local pre = self.preStep
     local rb = pre and pre.rb
     local spin0 = pre and pre.spin
@@ -1441,24 +1440,12 @@ function Meridian:softenCollisions()
     end
 
     local cfg = Config.game.shipFlight
-    --- `before` plus the change, the change no longer than `limit`.
-    ---@param before Vec3f
-    ---@param after Vec3f
-    ---@param limit number
-    ---@return Vec3f|nil
-    local function held(before, after, limit)
-        local dx, dy, dz = after.x - before.x, after.y - before.y, after.z - before.z
-        local len = math.sqrt(dx * dx + dy * dy + dz * dz)
-        if len <= limit or len < 1e-9 then return nil end
-        local k = limit / len
-        return Vec3f(before.x + dx * k, before.y + dy * k, before.z + dz * k)
-    end
-    local spin = held(spin0, rb:getVelocityA(), cfg.bumpSpin or 0.35)
+    local spin, vel = Bumps.soften(v0, rb:getVelocity(), spin0, rb:getVelocityA(),
+        1 / (1 + dt * (cfg.angularDrag or 0)),
+        { bumpSpin = cfg.bumpSpin, bumpPushOff = cfg.bumpPushOff, restitution = cfg.restitution })
     if spin then rb:setVelocityA(spin) end
-    local speed0 = math.sqrt(v0.x * v0.x + v0.y * v0.y + v0.z * v0.z)
-    local vel = held(v0, rb:getVelocity(),
-        math.max(cfg.bumpSpeedMin or 0.05, speed0 * (cfg.bumpSpeedShare or 0.6)))
     if vel then rb:setVelocity(vel) end
+    require("Modules.Constructs.Systems.AutoPilotSystem"):bumped(self.playerShip)
 end
 
 end

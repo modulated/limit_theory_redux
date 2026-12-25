@@ -39,7 +39,13 @@ local function initAutoPilotComponent(self)
     self._prevTargetPos = nil    -- for velocity computation
 end
 
----@class (exact) AutoPilotComponent: Component
+--- What tells the autopilot it is getting nowhere (AutoPilotSystem.gettingNowhere).
+---@class (exact) StuckWatch
+---@field _stuckBest number|nil the least there has been left to go on the engines
+---@field _stuckTime number|nil seconds since that got any less
+---@field _bumpAge number|nil seconds since the ship touched something
+
+---@class (exact) AutoPilotComponent: Component, StuckWatch
 ---@field _fsm StateMachine
 ---@field _active boolean
 ---@field _targetEntity Entity|nil
@@ -58,17 +64,11 @@ end
 ---@field _pathAge number|nil seconds since the straight line was last looked at
 ---@field _pathBest number|nil the least there has been left to go along it
 ---@field _pathStall number|nil seconds since that got any less
----@field _stuckPrevDist number|nil
----@field _stuckTime number|nil
 ---@field interceptPos Position|nil
 ---@field distance number
 ---@field eta number
 ---@field _etaAge number|nil
----@field _avoidTime number|nil
----@field _avoidX number|nil
----@field _avoidY number|nil
----@field _avoidZ number|nil
----@field _avoidAmount number|nil
+---@field _avoid SidestepBall[]|nil the things being passed
 ---@field targetVelX number
 ---@field targetVelY number
 ---@field targetVelZ number
@@ -96,9 +96,8 @@ function AutoPilotComponent:clearFlightState()
     self._prevTargetPos = nil
     self._etaAge = nil
     self.eta = 0
-    self._avoidTime = nil
-    self._avoidX, self._avoidY, self._avoidZ = nil, nil, nil
-    self._avoidAmount = nil
+    self._avoid = nil
+    self._stuckBest, self._stuckTime, self._bumpAge = nil, nil, nil
     self.path = nil
     self._pathAge = nil
     self._pathBest = nil
