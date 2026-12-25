@@ -1139,6 +1139,21 @@ Config.game = {
         pirateStanding = 0.003,
     },
 
+    -- Hunters find the player's ship by scanning for it (Modules/NPC/Hunts.lua).
+    -- A ship of loudness 1 is found in `findTime` seconds of sweeps, one every
+    -- `sweepEvery`. Loudness is the hull's `size` times what the ship is doing
+    -- (`activity`), its fittings' signature and the gravity well it is deep in.
+    -- Holding still (under `stillSpeed` of top speed) for `stillTime` takes
+    -- `stillLoss` off it; hidden, the hunters lose `hiddenLoss` instead. With
+    -- nothing on their scanners for `giveUp` seconds they stop looking.
+    hunts = {
+        findTime = 120, sweepEvery = 8, firstSweep = 6, giveUp = 60,
+        size = { S = 0.55, M = 1.0, L = 1.6, C = 2.4 },
+        activity = { cloaked = 0.1, still = 0.8, firing = 1.8, scanning = 1.8, warp = 2.0 },
+        stillSpeed = 0.15, stillTime = 10, stillLoss = 0.3, hiddenLoss = 1.5,
+        arrive = Units.km(45), -- how far off they come out of warp
+    },
+
     -- A name made: the pirates' Infamy and the hunters' Renown
     -- (Modules/NPC/Ladder.lua) climb the same six ranks at the same marks
     -- (`at` points), each with names of its own. From rank `huntedFrom` on

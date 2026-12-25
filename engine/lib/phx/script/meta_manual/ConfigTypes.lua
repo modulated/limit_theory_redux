@@ -1497,6 +1497,19 @@ function _ConfigCredits:formatted() end
 ---@field rampUpSpeed number
 ---@field speedMultiplier integer
 
+---@class (exact) ConfigGameHunts
+---@field findTime number
+---@field sweepEvery number
+---@field firstSweep number
+---@field giveUp number
+---@field size table<string, number>
+---@field activity { cloaked: number, still: number, firing: number, scanning: number, warp: number }
+---@field stillSpeed number
+---@field stillTime number
+---@field stillLoss number
+---@field hiddenLoss number
+---@field arrive number
+
 ---@class (exact) ConfigGameWantedCrimes
 ---@field contraband integer
 ---@field demand integer
@@ -1612,6 +1625,7 @@ function _ConfigCredits:formatted() end
 ---@field targeting ConfigGameTargeting
 ---@field trade ConfigGameTrade
 ---@field travelDrive ConfigGameTravelDrive
+---@field hunts ConfigGameHunts
 ---@field wanted ConfigGameWanted
 ---@field weaponGroup integer
 

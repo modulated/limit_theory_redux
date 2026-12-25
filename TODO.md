@@ -40,16 +40,8 @@ In order: each step builds on the one before.
    - [ ] Credits only come from bounties, trading and mining sales; they go on hull repairs,
          factory leases, fittings, hulls and ship insurance. Fuel and ammunition are the obvious
          sinks still missing.
-   - [ ] **Hunters scan the player down.** Ships that hunt the player now just appear next to them:
-         security hunter waves at 3+ stars (`Meridian:updateWanted`), the pirates' bounty
-         hunters and nemeses (`Meridian:updateRevenge`), siege defenders. Have them find the
-         player first: a hunter enters the system and sweeps it with scan pulses that narrow on
-         the player's signature (bigger and louder ships, warp and weapons fire show up sooner;
-         cloak, sensor masking deep in wells, and holding still after a jump hide it), then warps
-         to where it got a fix. Each sweep that touches the player plays "Caution: scanner
-         activity detected." (`scanner_activity`, recorded, not played yet) and puts a bearing on
-         the HUD, so the player has time to run, hide or set up. Use it for border-war invasion
-         fleets too, once they come for the player.
+   - [ ] Border-war invasion fleets that come for the player should have to find them first, as other
+         hunters do (`script/Modules/NPC/Hunts.lua`).
 
 ## 2. Performance
 
