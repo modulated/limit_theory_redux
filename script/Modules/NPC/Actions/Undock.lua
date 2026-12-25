@@ -1,7 +1,8 @@
 local Action = require("Modules.NPC.Actions.Action")
 
 --- Leave the station the ship is docked at (Legacy Actions/Undock): it comes
---- out at the docking point, visible and targetable again.
+--- out of one of the station's ports, visible and targetable again, or where
+--- the player can't see it, at the docking point.
 ---@class (exact) NpcUndock: NpcAction
 local Undock = Subclass("NpcUndock", Action)
 

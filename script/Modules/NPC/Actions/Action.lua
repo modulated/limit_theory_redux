@@ -22,6 +22,7 @@
 ---@field isAttack? boolean it is out to shoot `target`
 ---@field target? NpcTarget what it is about: a ship or a place
 ---@field started? boolean
+---@field dock? StationDock the station it is about to dock at
 local Action = Class("NpcAction")
 
 function Action:getName() return "Busy" end

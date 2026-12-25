@@ -37,6 +37,8 @@ HeadlessEnv.setPreload("Modules.Exploration.Managers.CapitalBerths", function()
     }
 end)
 
+HeadlessEnv.setPreload("Modules.Cameras.FreeLook", function() return { rest = 0 } end)
+
 local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
 
 local passed, failed = 0, 0
@@ -189,7 +191,26 @@ do
     local berth = berthAt(5.57, 1.85)
     local dock = berth.dock
     dock.label = "Testhaven"
-    rawset(dock, "entity", { isValid = function() return true end, get = function() return nil end })
+    -- The station: a bay to each side (+Z and -Z), and a cradle above the first
+    local DockingPorts = require("Modules.Exploration.Managers.DockingPorts")
+    ---@param kind "bay"|"cradle"|"door"
+    ---@param y number
+    ---@param side number
+    ---@return StationModelPort
+    local function portAt(kind, y, side)
+        return { kind = kind, place = Vec3f(0, y, side * 6), out = Vec3f(0, 0, side), along = Vec3f(-side, 0, 0), half = 0.4, depth = 0.5 }
+    end
+    local ports = DockingPorts.fit({ portAt("bay", 0, 1), portAt("bay", 0, -1) })
+    local stationBody = {
+        getPos = function() return dock.position end, getRot = function() return Quat.Identity() end,
+        getScale = function() return 0.5 end,
+    }
+    local station = {
+        dockPorts = ports, isValid = function() return true end,
+        ---@return { getRigidBody: fun(): { getPos: fun(): Position, getRot: fun(): Quat, getScale: fun(): number } }
+        get = function() return { getRigidBody = function() return stationBody end } end,
+    }
+    rawset(dock, "entity", station)
     local b = berth.position
     local pos, kinematic = Position(b.x + 5, b.y + 1, b.z - 5), false
     local solid ---@type boolean|nil
@@ -245,21 +266,53 @@ do
         fadeIntoDock = function(_, _, done) docks = docks + 1; done() end,
     }, BerthMockGameMT)
 
-    -- A small ship: straight to the station's side, quicker
+    -- A small ship: into the bay on its side of the station, quicker
     capital = false
     dock.key = "test_1"
+    local d = dock.position
+    pos = Position(d.x + 4, d.y + 1, d.z - 9)
     check(BerthApproach.begin(game, dock) and held and kinematic, "a small ship hands over the helm too")
     local small = assert(BerthApproach.active)
-    check(not small.capital and small.path.roundTime + small.path.slideTime < 8,
-        "and is in within 8 seconds: " .. small.path.roundTime + small.path.slideTime)
-    for _ = 1, 60 * 8 do BerthApproach.update(game, STEP) end
-    local d = dock.position
-    local off = math.sqrt((pos.x - d.x) ^ 2 + (pos.y - d.y) ^ 2 + (pos.z - d.z) ^ 2)
-    check(docks == 1 and off > dock.radius and off < dock.radius * 1.5, "it docks just off the station: " .. off)
+    check(not small.capital and small.path.roundTime + small.path.slideTime < 11,
+        "and is in within 11 seconds: " .. small.path.roundTime + small.path.slideTime)
+    for _ = 1, 60 * 11 do BerthApproach.update(game, STEP) end
+    check(docks == 1 and apart(pos, Position(d.x, d.y, d.z - 3)) < 1e-3, "it docks in the nearer bay")
+    check(small.path.facing.z > 0.999, "bow first")
     local place, out = BerthApproach.launch(game, dock)
-    check(math.abs(place.x - pos.x) + math.abs(place.y - pos.y) + math.abs(place.z - pos.z) < 0.05,
-        "and leaves from the side it came in")
-    check(out.x * (place.x - d.x) + out.y * (place.y - d.y) + out.z * (place.z - d.z) > 0, "pointing out")
+    check(apart(place, pos) < 1e-3 and out.z < -0.999, "and leaves by the way it came in, bow out")
+    BerthApproach.pushOff(game.playerShip)
+    BerthApproach.update(game, STEP)
+    check(not solid, "not solid while it is in the bay")
+    pos = Position(d.x, d.y, d.z - 9)
+    BerthApproach.update(game, STEP)
+    check(solid == true, "but clear of the station it is")
+
+    -- A cradle, with another ship in it
+    ports[2] = DockingPorts.fit({ portAt("cradle", 1, -1) })[1]
+    local shown = true
+    ---@class (exact) BerthMockHolder : NpcRecord
+    ---@field __index? BerthMockHolder
+    local BerthMockHolderMT = {}
+    BerthMockHolderMT.__index = BerthMockHolderMT
+    local holder = setmetatable({
+        pilot = { slip = ports[2], docked = dock },
+        ---@param v boolean
+        entity = { isValid = function() return true end, get = function() return { setVisible = function(_, v) shown = v end } end },
+    }, BerthMockHolderMT)
+    ports[2].holder = holder
+    docks = 0
+    pos = Position(d.x + 2, d.y + 1, d.z - 9)
+    BerthApproach.mouths = {}
+    BerthApproach.begin(game, dock)
+    check(assert(BerthApproach.active).berth.position.z > d.z, "it passes over a cradle that is taken")
+    BerthApproach.clear(game)
+    ports[1], ports[2] = ports[2], nil
+    BerthApproach.begin(game, dock)
+    local cradled = assert(BerthApproach.active)
+    check(ports[1].holder == nil and holder.pilot.slip == nil and not shown, "or, with no other port, has it cleared")
+    for _ = 1, 60 * 11 do BerthApproach.update(game, STEP) end
+    check(docks == 1 and apart(pos, Position(d.x, d.y + 0.5, d.z - 3)) < 1e-3, "it is held in the cradle")
+    check(math.abs(cradled.path.facing.x) > 0.999, "side on")
     docks, saves = 0, 0
     pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
     capital = true
@@ -298,6 +351,141 @@ do
     rawset(game, "playerDead", {})
     BerthApproach.update(game, STEP)
     check(BerthApproach.active == nil and docks == 1, "a ship lost on the way in never docks")
+end
+
+print("Ships nobody flies")
+do
+    local PhysicsComponents = require("Modules.Physics.Components")
+    local RenderComp = require("Modules.Rendering.Components").Render
+    local DockGlide = require("Modules.NPC.Managers.DockGlide")
+    local DockingPorts = require("Modules.Exploration.Managers.DockingPorts")
+    local berth = berthAt(5, 1.85)
+    local dock = berth.dock
+    local c = dock.position
+    local stationBody = {
+        getPos = function() return c end, getRot = function() return Quat.Identity() end, getScale = function() return 0.5 end,
+    }
+    ---@param kind "bay"|"cradle"|"door"
+    ---@param side number
+    ---@return StationModelPort
+    local function portAt(kind, side)
+        return { kind = kind, place = Vec3f(0, 0, side * 6), out = Vec3f(0, 0, side), along = Vec3f(-side, 0, 0), half = 0.4, depth = 0.5 }
+    end
+    local ports = DockingPorts.fit({ portAt("cradle", 1), portAt("door", 1) })
+    rawset(dock, "entity", {
+        dockPorts = ports, isValid = function() return true end,
+        ---@return { getRigidBody: fun(): { getPos: fun(): Position, getRot: fun(): Quat, getScale: fun(): number } }
+        get = function() return { getRigidBody = function() return stationBody end } end,
+    })
+
+    ---@class (exact) GlideMockShip : NpcRecord
+    ---@field shown boolean
+    ---@field at Position
+    ---@field __index? GlideMockShip
+    local GlideMockShipMT = {}
+    GlideMockShipMT.__index = GlideMockShipMT
+    ---@class (exact) GlideMockBody : RigidBody
+    ---@field __index? GlideMockBody
+    local GlideMockBodyMT = {}
+    GlideMockBodyMT.__index = GlideMockBodyMT
+    ---@class (exact) GlideMockPilot : PilotComponent
+    ---@field __index? GlideMockPilot
+    local GlideMockPilotMT = {}
+    GlideMockPilotMT.__index = GlideMockPilotMT
+    ---@class (exact) GlideMockEntity : Entity
+    ---@field __index? GlideMockEntity
+    local GlideMockEntityMT = {}
+    GlideMockEntityMT.__index = GlideMockEntityMT
+    ---@param z number
+    ---@return GlideMockShip
+    local function shipAt(z)
+        local npc = setmetatable({ shown = true, at = Position(c.x, c.y, c.z + z) }, GlideMockShipMT)
+        npc.body = setmetatable({
+            getPos = function() return npc.at end,
+            ---@param p Position
+            setPos = function(_, p) npc.at = p end,
+            getRot = function() return Quat.Identity() end, setRot = function() end,
+        }, GlideMockBodyMT)
+        local top = { dock = dock }
+        npc.pilot = setmetatable({ velocity = { x = 0, y = 0, z = 0 }, currentAction = function() return top end },
+            GlideMockPilotMT)
+        local box = { getBoundingBoxLocal = function()
+            return { lowerx = -0.1, lowery = -0.05, lowerz = -0.2, upperx = 0.1, uppery = 0.05, upperz = 0.2 }
+        end }
+        ---@param v boolean
+        local render = { setVisible = function(_, v) npc.shown = v end }
+        npc.entity = setmetatable({
+            isValid = function() return true end,
+            ---@param kind ComponentType
+            get = function(_, kind)
+                if kind == PhysicsComponents.RigidBody then return box end
+                return kind == RenderComp and render or nil
+            end,
+        }, GlideMockEntityMT)
+        return npc
+    end
+    ---@class (exact) GlideMockSystem : NpcSystem
+    ---@field __index? GlideMockSystem
+    local GlideMockSystemMT = {}
+    GlideMockSystemMT.__index = GlideMockSystemMT
+    local eye = Position(c.x, c.y, c.z + 200)
+    local ctx = setmetatable({
+        player = {}, positionOf = function() return eye end,
+        ---@param npc NpcRecord
+        ---@param p Position
+        distance = function(_, npc, p) return apart(npc.body:getPos(), p) end,
+        rng = { getInt = function() return 1 end },
+    }, GlideMockSystemMT)
+
+    ---@param npc NpcRecord
+    ---@return integer steps
+    local function comeIn(npc)
+        local steps = 0
+        while DockGlide.arrive(ctx, npc, dock) == "coming" and steps < 60 * 30 do
+            DockGlide.step(ctx, npc, STEP)
+            steps = steps + 1
+        end
+        return steps
+    end
+
+    local first, second = shipAt(8), shipAt(8.5)
+    check(DockGlide.arrive(ctx, first, dock) == "far", "with nobody near, a ship docks as it always has")
+    check(not DockGlide.leave(ctx, first, dock), "and leaves so")
+    eye = Position(c.x, c.y, c.z + 12)
+    first.at = Position(c.x, c.y, c.z + 40)
+    check(DockGlide.arrive(ctx, first, dock) == "far", "it flies to the station itself")
+    first.at = Position(c.x, c.y, c.z + 8)
+    local steps = comeIn(first)
+    check(steps > 60 and steps < 60 * 15 and DockGlide.arrive(ctx, first, dock) == "in", "then the station flies it in")
+    check(apart(first.at, Position(c.x, c.y, c.z + 3)) < 1e-3 and ports[1].holder == first, "into the cradle")
+    comeIn(second)
+    check(second.pilot.slip == nil and second.at.z < c.z + 3 - 0.25 - 0.2, "the next goes through a hangar door, out of sight")
+    first.pilot.glide, first.pilot.docked = nil, dock
+    DockGlide.makeRoom(ports[1])
+    check(not first.shown and first.pilot.slip == nil and ports[1].holder == nil, "one in a cradle makes room for another")
+
+    check(DockGlide.leave(ctx, second, dock), "it comes out again")
+    local inside = second.at
+    for _ = 1, 60 * 5 do DockGlide.step(ctx, second, STEP) end
+    check(second.pilot.glide == nil and second.at.z > c.z + dock.radius * 0.9 and inside.z < second.at.z, "clear of the station")
+    check(second.pilot.velocity.z > 0, "still moving")
+
+    local third = shipAt(8)
+    DockGlide.arrive(ctx, third, dock)
+    check(ports[1].holder == third, "a cradle is kept for the ship on its way to it")
+    rawset(third.pilot, "currentAction", function() return nil end)
+    check(not DockGlide.step(ctx, third, STEP) and ports[1].holder == nil, "and is free once it turns away")
+
+    -- Cradles come in two sizes
+    local small, large = portAt("cradle", 1), portAt("cradle", 1)
+    small.half = 0.2
+    local pair = DockingPorts.fit({ small, large })
+    rawset(dock.entity, "dockPorts", pair)
+    local ahead = Position(c.x, c.y, c.z + 9)
+    check(DockingPorts.pick(dock, ahead, 0.15) == pair[1], "a small ship takes the small cradle")
+    check(DockingPorts.pick(dock, ahead, 0.35) == pair[2], "a longer one takes the large")
+    check(DockingPorts.takes(dock, pair[1], 0.05, 0.35) and not DockingPorts.takes(dock, pair[1], 0.05, 0.5),
+        "a ship may stand out past the arms, but not far")
 end
 
 print(string.format("test-berth-approach: %d passed, %d failed", passed, failed))

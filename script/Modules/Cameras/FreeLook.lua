@@ -12,11 +12,15 @@ local UserSettings = require("Shared.UserSettings")
 --- Drifting (the ship lost, the death screen up): let go and the view keeps
 --- turning slowly round the wreck instead of easing back behind it, a little
 --- from above; holding the button takes over from wherever it has got to.
+---
+--- Resting (a ship drawn into a cradle): the view eases to one side of the ship
+--- instead of behind it, where the cradle's arms would be in the way.
 ---@class (exact) FreeLook
 ---@field yaw number radians, about the ship's up (positive: to the right)
 ---@field pitch number radians, about the ship's right (positive: up)
 ---@field held boolean
 ---@field drift number radians per second round the ship while not held (0: ease back)
+---@field rest number radians: the yaw the view eases back to
 ---@field update fun(dt: number, enabled: boolean)
 ---@field apply fun(x: number, y: number, z: number): number, number, number
 ---@field active fun(): boolean
@@ -27,6 +31,7 @@ local FreeLook = {
     pitch = 0,  -- radians, about the ship's right (positive: up)
     held = false,
     drift = 0,  -- radians per second round the ship while not held (0: ease back)
+    rest = 0,   -- radians: the yaw the view eases back to
 }
 
 local SENSITIVITY = 0.004 -- radians per pixel at the default Mouse Sensitivity
@@ -60,7 +65,7 @@ function FreeLook.update(dt, enabled)
         FreeLook.pitch = FreeLook.pitch + (DRIFT_PITCH - FreeLook.pitch) * settle
     else
         local keep = math.exp(-RETURN_RATE * (dt or 0))
-        FreeLook.yaw = FreeLook.yaw * keep
+        FreeLook.yaw = FreeLook.rest + (FreeLook.yaw - FreeLook.rest) * keep
         FreeLook.pitch = FreeLook.pitch * keep
         if math.abs(FreeLook.yaw) < 1e-4 then FreeLook.yaw = 0 end
         if math.abs(FreeLook.pitch) < 1e-4 then FreeLook.pitch = 0 end
@@ -93,6 +98,7 @@ end
 --- Straight ahead again at once (a camera switch, a new ship).
 function FreeLook.reset()
     FreeLook.yaw, FreeLook.pitch, FreeLook.held, FreeLook.drift = 0, 0, false, 0
+    FreeLook.rest = 0
 end
 
 --- Drift round the ship at `rate` radians per second while the button is

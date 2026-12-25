@@ -10,9 +10,7 @@ When you finish an item, delete it here. When you find new work, add it here, no
 
 In order: each step builds on the one before.
 
-1. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
-   nearest side), and NPC ships flying in as the player's does.
-2. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
+1. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
    - [ ] Balance: trading inside one system pays only about 11,000 credits an hour (safe work pays
@@ -20,7 +18,6 @@ In order: each step builds on the one before.
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
-3. **NPCs and combat.** Still to do:
 
 ## 2. Performance
 

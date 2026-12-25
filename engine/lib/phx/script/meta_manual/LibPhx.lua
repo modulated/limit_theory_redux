@@ -263,6 +263,7 @@
 ---@field public Hash_FNV64_Init fun(): integer
 ---@field public Hash_FNVStr32 fun(s: string|ffi.cdata*|nil): integer
 ---@field public Hash_FNVStr64 fun(s: string|ffi.cdata*|nil): integer
+---@field public HmGui_AbandonFrame fun(p1: HmGui|ffi.cdata*|nil)
 ---@field public HmGui_Annulus fun(p1: HmGui|ffi.cdata*|nil, color: Color|ffi.cdata*|nil, thickness: number, glow: boolean)
 ---@field public HmGui_Arc fun(p1: HmGui|ffi.cdata*|nil, color: Color|ffi.cdata*|nil, thickness: number, start: number, sweep: number)
 ---@field public HmGui_BeginContainer fun(p1: HmGui|ffi.cdata*|nil, layout: number)
@@ -359,6 +360,7 @@
 ---@field public HmGui_TextOutlined fun(p1: HmGui|ffi.cdata*|nil, text: string|ffi.cdata*|nil, font: Font|ffi.cdata*|nil, color: Color|ffi.cdata*|nil, outline: Color|ffi.cdata*|nil, halo: Color|ffi.cdata*|nil)
 ---@field public HmGui_TextView fun(p1: HmGui|ffi.cdata*|nil, textData: TextData|ffi.cdata*|nil, editable: boolean)
 ---@field public HmGui_Triangle fun(p1: HmGui|ffi.cdata*|nil, color: Color|ffi.cdata*|nil, x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, glow: boolean)
+---@field public HmGui_Unwind fun(p1: HmGui|ffi.cdata*|nil)
 ---@field public HmGui_UpdateContainerOffset fun(p1: HmGui|ffi.cdata*|nil, offset: Vec2f): Vec2f
 ---@field public HmGui_UpdateElementOffset fun(p1: HmGui|ffi.cdata*|nil, offset: Vec2f)
 ---@field public HmGui_Wedge fun(p1: HmGui|ffi.cdata*|nil, color: Color|ffi.cdata*|nil, thickness: number, start: number, sweep: number, glow: boolean)
@@ -693,6 +695,7 @@
 ---@field public ProcessMemory_ResidentBytes fun(): integer
 ---@field public Profiler_Backtrace fun()
 ---@field public Profiler_Begin fun(name: string|ffi.cdata*|nil)
+---@field public Profiler_Depth fun(): integer
 ---@field public Profiler_Disable fun()
 ---@field public Profiler_Enable fun()
 ---@field public Profiler_End fun()
@@ -701,6 +704,7 @@
 ---@field public Profiler_PendingToggle fun(): boolean
 ---@field public Profiler_RequestToggle fun()
 ---@field public Profiler_SetValue fun(name: string|ffi.cdata*|nil, value: number)
+---@field public Profiler_Unwind fun(depth: number)
 ---@field public Quat_ApproximatelyEqual fun(p1: Quat|ffi.cdata*|nil, p: Quat|ffi.cdata*|nil): boolean
 ---@field public Quat_Canonicalize fun(p1: Quat|ffi.cdata*|nil, out: Quat|ffi.cdata*|nil)
 ---@field public Quat_Create fun(x: number, y: number, z: number, w: number, out: Quat|ffi.cdata*|nil)
@@ -798,6 +802,7 @@
 ---@field public RenderPass_SetScissor fun(p1: RenderPass|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, x: number, y: number, width: number, height: number)
 ---@field public RenderPass_SetUiTransform fun(p1: RenderPass|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, transform: Matrix|ffi.cdata*|nil)
 ---@field public RenderPass_SetViewport fun(p1: RenderPass|ffi.cdata*|nil, r: Renderer|ffi.cdata*|nil, x: number, y: number, width: number, height: number)
+---@field public Renderer_AbandonFrame fun(p1: Renderer|ffi.cdata*|nil)
 ---@field public Renderer_BackendInfo fun(p1: Renderer|ffi.cdata*|nil): ffi.cdata*
 ---@field public Renderer_BeginPass fun(p1: Renderer|ffi.cdata*|nil, desc: RenderPassDesc|ffi.cdata*|nil): ffi.cdata*
 ---@field public Renderer_CreateBindGroup fun(p1: Renderer|ffi.cdata*|nil, desc: BindGroupDesc|ffi.cdata*|nil): ffi.cdata*

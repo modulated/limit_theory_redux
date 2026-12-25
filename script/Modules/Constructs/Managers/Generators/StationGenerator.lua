@@ -18,13 +18,13 @@ end)
 -- (BuildShapes), speeding up system loads
 -- and jumps while preserving 3 distinct silhouettes per station archetype.
 local STATION_MESH_VARIANTS = 3
----@type table<string, { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }>
+---@type table<string, { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], ports: StationModelPort[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }>
 local stationMeshCache = {}
 
 ---Generate station model bundle
 ---@param seed GameSeed
 ---@param config StationGenConfig|nil
----@return { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }
+---@return { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], ports: StationModelPort[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }
 local function generateStationModel(seed, config)
     config = config or {}
     ---@type string|nil
@@ -78,6 +78,7 @@ function StationGenerator:createStation(seed, config, stats)
     local entity = SpaceStationEntity(seed, meshes, stats)
     entity.stationMesh = mesh
     entity.stationArchetype = model.archetype
+    entity.dockPorts = require("Modules.Exploration.Managers.DockingPorts").fit(model.ports)
     if model.hardpoints and not (stats and stats.hardpoints) then entity.turretHardpoints = model.hardpoints end
 
     -- Setup physics if configured

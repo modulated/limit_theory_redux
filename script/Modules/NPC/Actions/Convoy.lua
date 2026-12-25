@@ -1,5 +1,6 @@
 local Action = require("Modules.NPC.Actions.Action")
 local PhysicsComponents = require("Modules.Physics.Components")
+local DockGlide = require("Modules.NPC.Managers.DockGlide")
 local ConvoyLifecycle = require("Modules.NPC.ConvoyLifecycle")
 local ConvoyLifecycleState = ConvoyLifecycle.State
 
@@ -20,6 +21,7 @@ local Convoy = Subclass("NpcConvoy", Action,
     ---@param self NpcConvoy
     ---@param to { position: NpcPoint, dock: StationDock|nil, gate: JumpGatePlacement|nil }
     function(self, to)
+    self.dock = to.dock
     self.to = to -- { position, dock = place|nil, gate = place|nil }
 end)
 
@@ -57,6 +59,12 @@ function Convoy:onUpdate(npc, ctx, dt)
     local dx, dy, dz = goal.x - pos.x, goal.y - pos.y, goal.z - pos.z
     local dist = length(dx, dy, dz)
     c.remaining = dist
+    -- Its station flies it in, where the player can see it (DockGlide)
+    if self.dock and ctx:canDock(npc, self.dock) then
+        local way = DockGlide.arrive(ctx, npc, self.dock)
+        if way == "coming" then return end
+        if way == "in" then dist = 0 end
+    end
     if dist <= arriveAt then
         ConvoyLifecycle.transition(c, ConvoyLifecycleState.Arrived, "reached destination")
         if self.to.dock then
