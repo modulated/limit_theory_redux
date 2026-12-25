@@ -191,6 +191,7 @@
 ---@field Alpha 4
 ---@field Debug 5
 ---@field UI 6
+---@field BackgroundAdditive 7
 
 ---@class (exact) EnumsShipGeneration
 ---@field LayeredCapital "layered-capital"

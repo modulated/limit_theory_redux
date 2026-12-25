@@ -174,7 +174,7 @@ EnumsTable.Tonemappers = {
     Lottes = 5, Uchimura = 6, GranTurismo = 7, NarkowiczACES = 8,
     ReinhardExt = 9, ReinhardLum = 10, AgX = 11, Illustris = 12, LimitTheory = 13,
 }
-EnumsTable.RenderingPasses = { Opaque = 1, Additive = 2, Alpha = 3, UI = 4 }
+EnumsTable.RenderingPasses = { Opaque = 1, Additive = 2, Alpha = 3, UI = 4, BackgroundAdditive = 7 }
 EnumsTable.BufferName = {
     buffer0 = 1, buffer1 = 2, buffer2 = 3,
     zBufferL = 4, zBuffer = 5, dsBuffer0 = 6, dsBuffer1 = 7,

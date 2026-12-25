@@ -21,4 +21,5 @@ Enums.RenderingPasses = {
     Alpha = 4,
     Debug = 5,
     UI = 6,
+    BackgroundAdditive = 7,
 }
