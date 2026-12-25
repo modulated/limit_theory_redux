@@ -75,6 +75,7 @@ end
 
 print("3. Moving smoothly, and the flash on target")
 do
+    ---@type number
     local now = 10
     local spread, lock = WeaponsPanel.settle(1, 4, "aiming", now)
     check(near(spread, 4) and near(lock, 0), "first drawn where it belongs")

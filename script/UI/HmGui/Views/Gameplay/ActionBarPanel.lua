@@ -329,6 +329,7 @@ function ActionBarPanel.render()
         local status = group and guns[group]
         ---@type ActionSlotState|nil
         local info = nil
+        ---@type boolean
         local on
         if status then
             on = WeaponsPanel.drawGroup(status, i, slotSize, column, s, target, press ~= nil)

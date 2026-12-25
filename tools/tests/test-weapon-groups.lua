@@ -117,7 +117,7 @@ function game:shipGuns()
         { mountId = "m3", kind = "b", name = "B" } }
 end
 function game:syncActionBar()
-    ---@type string[]
+    ---@type string[], table<string, boolean>
     local refs, seen = { "m:1" }, {}
     for _, gun in ipairs(self:shipGuns()) do
         local ref = ActionBar.groupRef(self:groupOf(gun.mountId))
