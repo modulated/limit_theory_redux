@@ -1,9 +1,9 @@
 local UIMouse = require("Input.UIMouse")
 
 -- The action bar, bottom centre: the number keys 1..8 and what is on each
--- (Meridian:actionSlot), as many slots as the ship has abilities on it. A slot is a dial
--- with its key and a picture of what is in it (HotbarMark), and round it what
--- it is doing: a module's cooldown and burn, the mining laser's cycle. Its
+-- (Meridian:actionSlot), as many slots as the ship has abilities on it. A slot is a
+-- picture of what is in it (HotbarMark) with its key, in brackets that show what
+-- it is doing: a module's time left and recharge, the mining laser's cycle. Its
 -- name is by the cursor.
 --
 -- A harvesting tool's readout (HarvestReadout) sits over the bar while it
@@ -28,7 +28,7 @@ local ActionBar = require("Modules.Constructs.Managers.ActionBar")
 local WeaponsPanel = require("UI.HmGui.Views.Gameplay.WeaponsPanel")
 local HarvestReadout = require("UI.HmGui.Views.Gameplay.HarvestReadout")
 local HotbarMark = require("UI.HmGui.Components.HotbarMark")
-local HudDial = require("UI.HmGui.Components.Hud.HudDial")
+local HudSlot = require("UI.HmGui.Components.Hud.HudSlot")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
 local GAP = 6
 local HudFocus = require("UI.HmGui.Components.Hud.HudFocus")
@@ -71,7 +71,7 @@ local press = nil
 ---@field dragging boolean
 ---@field over integer|nil the group the cursor was over last frame
 
----@type GroupPress|nil the press on a weapon group's dial
+---@type GroupPress|nil the press on a weapon group's slot
 local gunPress = nil
 
 --- What is being dragged, by the cursor and inside the window.
@@ -135,9 +135,6 @@ local function handleGroups(game, groups, over)
     end
 end
 
--- The clock the dials animate by
-local clock = TimeStamp.Now()
-
 --- What a slot is doing, in words.
 ---@param info ActionSlotState
 ---@return string
@@ -150,7 +147,7 @@ end
 --- Build the tooltip spec for a hovered action slot.
 ---@param index integer
 ---@param info ActionSlotState
----@return HudDialTooltipSpec
+---@return HudSlotTooltipSpec
 local function buildTooltipSpec(index, info)
     return {
         title = info.name,
@@ -160,10 +157,11 @@ local function buildTooltipSpec(index, info)
     }
 end
 
---- One slot, a shared HudDial like the guns' (WeaponsPanel.drawSlot): what is
---- in it as a picture, round it the cycle or cooldown filling clockwise, its
---- cooldown seconds in the top readout strip, and its key in the bottom badge
---- strip. Returns whether the cursor is over it.
+--- One slot, a shared HudSlot like the guns' (WeaponsPanel.drawGroup): what is
+--- in it as a picture in a square of brackets. While it runs the square opens
+--- as its time runs out, and it closes again as it recharges; ready, only the
+--- corners show. The seconds are above it, its key below. Returns whether the
+--- cursor is over it.
 ---@param index integer
 ---@param info ActionSlotState|nil
 ---@param highlight boolean being dragged over
@@ -173,10 +171,9 @@ end
 local function drawSlot(index, info, highlight, slotSize, scale)
     local d = slotSize or E.fitWidth(WeaponsPanel.SIZE, scale)
     local color = C.dim
-    local progressSweep = 0
-    local progressThickness = 2.0
-    ---@type number|nil
-    local sweepAngle = nil
+    local fill = 0
+    local thickness = 1.8
+    local gauge = false
     ---@type Tex2D|nil
     local iconTex = nil
     ---@type Color|nil
@@ -187,39 +184,31 @@ local function drawSlot(index, info, highlight, slotSize, scale)
     if info then
         color = info.active and C.teal or (info.ready and C.text or C.dim)
         local cooling = not info.active and not info.ready
-        progressSweep = 360
-        if (info.active or cooling) and info.progress > 0 then
-            progressSweep = math.min(1, info.progress) * 360
-        end
-        if cooling and info.progress <= 0 then
-            progressSweep = 0
-        end
-        progressThickness = info.active and 3.4 or 2.0
-        if info.active then
-            sweepAngle = (clock:getElapsed() * 200) % 360
-        end
+        gauge = info.active or cooling
+        -- (running with no end to it: closed)
+        fill = gauge and info.progress or 0
+        thickness = info.active and 2.6 or 1.8
 
         local seconds = cooling and info.remaining > 0.05
         iconTex = HotbarMark.texture(info.icon, info.kind)
         iconColor = E.alpha(color, seconds and 0.45 or 1)
         if seconds then
             readout = string.format("%.0f", math.ceil(info.remaining))
+        elseif info.active and info.kind == "module" and info.remaining > 0.05 then
+            readout = string.format("%.0fs", math.ceil(info.remaining))
         end
     end
 
-    return HudDial.draw({
+    return HudSlot.draw({
         size = d,
         scale = scale,
-        showHoverRing = (press ~= nil or info ~= nil),
-        forceHoverRing = highlight,
-        hoverRingColor = highlight and C.teal or C.sub,
-        progressSweep = progressSweep,
-        progressColor = color,
-        progressThickness = progressThickness,
-        sweepAngle = sweepAngle,
-        sweepSpan = 40,
-        sweepColor = C.white,
-        sweepThickness = 2.2,
+        showHover = (press ~= nil or info ~= nil),
+        forceHover = highlight,
+        hoverColor = highlight and C.teal or C.sub,
+        frameColor = info and color or E.alpha(C.dim, 0.5),
+        frameFill = fill,
+        frameThickness = thickness,
+        frameTrough = gauge,
         icon = iconTex,
         iconColor = iconColor,
         key = tostring(index),
@@ -238,7 +227,7 @@ function ActionBarPanel.render()
         or (game.isFlightHudVisible and not game:isFlightHudVisible()
             or (not game.isFlightHudVisible and (game.docked or game.hudHidden))) then
         press, gunPress = nil, nil
-        HudDial.clearTooltip()
+        HudSlot.clearTooltip()
         return
     end
     local most = ActionBar.slots()
@@ -259,7 +248,7 @@ function ActionBarPanel.render()
     local s = E.hudScale()
     local slotSize = E.fitWidth(WeaponsPanel.SIZE, s)
     local guns = WeaponsPanel.groups()
-    local slotH = HudDial.slotHeight(slotSize, s, guns ~= nil)
+    local slotH = HudSlot.slotHeight(slotSize, s, guns ~= nil)
     local mouse = Input:mouse()
     local hovered = nil
     ---@type integer|nil
@@ -283,7 +272,7 @@ function ActionBarPanel.render()
     end
     Gui:endContainer()
     Gui:setGroupAlpha(HudFocus.last or 1)
-    HudDial.clearTooltip()
+    HudSlot.clearTooltip()
 
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -302,7 +291,7 @@ function ActionBarPanel.render()
     end
     if guns and n > 0 then
         Gui:beginStackContainer()
-        Gui:setFixedSize(GUNS_GAP, HudDial.slotHeight(slotSize, s))
+        Gui:setFixedSize(GUNS_GAP, HudSlot.slotHeight(slotSize, s))
         Gui:beginStackContainer()
         Gui:setFixedSize(1, slotSize - 12)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
@@ -350,9 +339,9 @@ function ActionBarPanel.render()
     -- restore idle HUD group alpha for subsequent HUD panels.
     Gui:setGroupAlpha(1)
     if not press and not gunPress then
-        HudDial.flushTooltip()
+        HudSlot.flushTooltip()
     else
-        HudDial.clearTooltip()
+        HudSlot.clearTooltip()
     end
 
     -- The slot being dragged, clamped to viewport bounds under the cursor

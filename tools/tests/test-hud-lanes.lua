@@ -365,6 +365,7 @@ HeadlessEnv.setGlobal("Gui", {
     setBorderColor = function() end,
     rect = function() end,
     arc = function() end,
+    strokeBetween = function() end,
     image = function() end,
     setImageColor = function() end,
     ---@param txt string

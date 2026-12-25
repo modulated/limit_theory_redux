@@ -24,6 +24,7 @@ local Factions = require("Modules.NPC.Factions")
 ---@class (exact) AbilityTimerEntry
 ---@field timer number
 ---@field active number
+---@field span number how long the effect running now lasts in all
 
 ---@class (exact) AbilitySystem
 ---@field state table<integer|string, table<string, AbilityTimerEntry>>
@@ -161,7 +162,7 @@ function AbilitySystem:slot(ship, key)
     end
     local entry = slots[key]
     if not entry then
-        entry = { timer = 0, active = 0 }
+        entry = { timer = 0, active = 0, span = 0 }
         slots[key] = entry
     end
     return entry
@@ -1138,6 +1139,7 @@ function AbilitySystem:trigger(ship, abilityKey, game, fittingOverride)
     if not fired then return false, reason end
     entry.timer = fitting.ability.cooldown or 0
     entry.active = fitting.ability.duration or 0
+    entry.span = entry.active
     local cue = ABILITY_CUES[abilityKey]
     local playerShip = (game and game.playerShip) or (Meridian and Meridian.playerShip)
     if cue and (playerShip == nil or ship == playerShip) then
@@ -1153,7 +1155,10 @@ end
 ---@param seconds number
 function AbilitySystem:hold(ship, abilityKey, seconds)
     local entry = self:slot(ship, abilityKey)
-    entry.active = math.max(entry.active, seconds)
+    if seconds > entry.active then
+        entry.active = seconds
+        entry.span = seconds
+    end
 end
 
 --- End a running effect early. Its cooldown goes on.
@@ -1234,7 +1239,7 @@ function AbilitySystem:status(ship)
     for _, row in ipairs(loadout:listAbilities()) do
         local ability = row.fitting.ability
         local key = ability and ability.key or ""
-        local entry = (slots and slots[key]) or { timer = 0, active = 0 }
+        local entry = (slots and slots[key]) or { timer = 0, active = 0, span = 0 }
         rows[#rows + 1] = {
             fitting = row.fitting,
             slot = row.slot,
@@ -1251,9 +1256,9 @@ end
 --- Status of one active fitting on a ship, without allocating tables.
 ---@param ship Entity|nil
 ---@param def FittingDefinition
----@return boolean ready, number cooldown, number remaining, number active
+---@return boolean ready, number cooldown, number remaining, number active, number span how long the effect lasts in all
 function AbilitySystem:fittingStatus(ship, def)
-    if not ship or not ship:isValid() or not def:isActive() then return true, 0, 0, 0 end
+    if not ship or not ship:isValid() or not def:isActive() then return true, 0, 0, 0, 0 end
     local ability = def.ability
     local cooldown = ability and ability.cooldown or 0
     local key = ability and ability.key or ""
@@ -1261,10 +1266,10 @@ function AbilitySystem:fittingStatus(ship, def)
     local slots = shipKey ~= nil and self.state[shipKey] or nil
     local entry = slots and slots[key] or nil
     if not entry then
-        return true, cooldown, 0, 0
+        return true, cooldown, 0, 0, 0
     end
     local remaining = entry.timer
-    return remaining <= 0, cooldown, remaining, entry.active
+    return remaining <= 0, cooldown, remaining, entry.active, entry.span
 end
 
 return AbilitySystem

@@ -1813,7 +1813,7 @@ end
 ---@field icon string what it does, as a picture (HotbarMark)
 ---@field ready boolean
 ---@field active boolean
----@field progress number
+---@field progress number 0 to 1: a running module's time left, else its recharge or a tool's cycle
 ---@field remaining number
 
 ---@param self Meridian
@@ -1940,11 +1940,11 @@ function Meridian:actionSlot(index)
         local def = ActionBar.fitting(loadout, ref)
         if not def then return nil end
         local icon = "ability_" .. (def.ability and def.ability.key or "")
-        local ready, cooldown, remaining, active = AbilitySystem:fittingStatus(self.playerShip, def)
+        local ready, cooldown, remaining, active, span = AbilitySystem:fittingStatus(self.playerShip, def)
         local cooling = not ready and cooldown > 0
         return fillActionSlot(
             self, index, ref, def.displayName, "module", icon, ready, active > 0,
-            cooling and (1 - remaining / cooldown) or 0,
+            active > 0 and active / math.max(active, span) or cooling and (1 - remaining / cooldown) or 0,
             active > 0 and active or remaining
         )
     end
@@ -1996,6 +1996,7 @@ end
 ---@field ammo? integer what is left to fire (nil: it needs nothing)
 ---@field firing boolean
 ---@field glow number
+---@field aimError? number how far it still has to turn, in radians (nil: it has no solution)
 ---@field progress number
 ---@field remaining number
 ---@field target? string
@@ -2169,6 +2170,7 @@ function Meridian:weaponMounts()
                     state = state,
                     firing = firing,
                     glow = glow,
+                    aimError = turret.aimError,
                     progress = progress,
                     remaining = cooldown,
                     target = targetName,
@@ -2193,6 +2195,7 @@ function Meridian:weaponMounts()
                 entry.state = state
                 entry.firing = firing
                 entry.glow = glow
+                entry.aimError = turret.aimError
                 entry.progress = progress
                 entry.remaining = cooldown
                 entry.target = targetName

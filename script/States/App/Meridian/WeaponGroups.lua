@@ -212,7 +212,7 @@ function Meridian:groupsChanged()
     if Sfx and Sfx.play then Sfx.play("ui_click", 0.50) end
 end
 
---- Drop one group's dial on another's: they become one group.
+--- Drop one group's slot on another's: they become one group.
 ---@param from integer
 ---@param to integer
 function Meridian:stackGroups(from, to)
@@ -241,12 +241,12 @@ end
 ---@class (exact) WeaponGroupStatus
 ---@field group integer
 ---@field guns WeaponMountStatus[] in mount order
----@field lead WeaponMountStatus the gun its dial shows: the one doing the most
+---@field lead WeaponMountStatus the gun its slot shows: the one doing the most
 ---@field order WeaponGroupOrder|nil what it is firing at
 ---@field hitPct integer|nil the guns' average chance to hit
 ---@field ammo integer|nil the least any of its guns has left
 
--- Which of a group's guns its dial shows, first to last
+-- Which of a group's guns its slot shows, first to last
 local RANK = {
     ["firing"] = 1, ["reloading"] = 2, ["ready"] = 3, ["aiming"] = 4, ["no sight"] = 5, ["out of range"] = 6,
     ["waiting"] = 7, ["no ammo"] = 8, ["off"] = 9, ["disabled"] = 10,

@@ -248,8 +248,19 @@ do
     meridian.target = prey.entity
     check(AbilitySystem:trigger(ship, "conjoinedFate", meridian) and (prey._interdictedUntil or 0) > Engine:getTime()
         and GravityWellSystem:interdictor(meridian) == prey, "holds both ships out of warp")
-    AbilitySystem:update(ship, 21)
-    check(Deception.tethered(meridian) == nil and prey.tethered == nil, "for 20 s")
+    -- (the action bar's slot: its time left, out of the whole)
+    local def = Fittings:getByName("Conjoined Fate")
+    AbilitySystem:update(ship, 5)
+    local _, _, _, active, span = AbilitySystem:fittingStatus(ship, assert(def))
+    check(math.abs(active / span - 0.75) < 1e-6, "5 of 20 s in: three quarters left")
+    AbilitySystem:hold(ship, "conjoinedFate", 3)
+    _, _, _, active, span = AbilitySystem:fittingStatus(ship, assert(def))
+    check(math.abs(active / span - 0.75) < 1e-6, "a shorter hold changes nothing")
+    AbilitySystem:hold(ship, "conjoinedFate", 30)
+    _, _, _, active, span = AbilitySystem:fittingStatus(ship, assert(def))
+    check(math.abs(active / span - 1) < 1e-6, "a longer one is counted from its own start")
+    AbilitySystem:update(ship, 31)
+    check(Deception.tethered(meridian) == nil and prey.tethered == nil, "and then it ends")
 end
 
 print("5. Censer Array and Vesper Bell")
