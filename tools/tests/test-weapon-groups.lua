@@ -118,7 +118,9 @@ function game:shipGuns()
 end
 function game:syncActionBar()
     ---@type string[]
-    local refs, seen = { "m:1" }, {}
+    local refs = { "m:1" }
+    ---@type table<string, boolean>
+    local seen = {}
     for _, gun in ipairs(self:shipGuns()) do
         local ref = ActionBar.groupRef(self:groupOf(gun.mountId))
         if not seen[ref] then
