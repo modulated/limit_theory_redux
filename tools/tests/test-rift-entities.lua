@@ -394,11 +394,14 @@ for _, name in ipairs({ "Riftmaw Projector", "Anathema Torpedo" }) do
     check(recipe.found and not ok and not PlayerBlueprints:canBuild(recipe.id), "nobody licenses it")
     PlayerBlueprints:grantCopy(recipe.id, 1)
     check(PlayerBlueprints:canBuild(recipe.id), "a recipe found builds it")
-    for kind in pairs(Config.game.outposts.kinds) do
+    ---@type string|nil
+    local kind = next(Config.game.outposts.kinds)
+    while kind ~= nil do
         rawset(PlayerStations, "byKey", function() return { kind = kind } end)
         for _, r in ipairs(PlayerStations:recipes("x")) do
             if r.id == recipe.id then check(false, "an outpost makes it without the recipe") end
         end
+        kind = next(Config.game.outposts.kinds, kind)
     end
 end
 local yard = assert(ExplorationData.salvage().archetypes.capital_graveyard)

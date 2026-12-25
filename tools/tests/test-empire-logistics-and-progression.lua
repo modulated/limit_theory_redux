@@ -117,7 +117,9 @@ local function findOutpostRecipes()
     local bestAuto = nil
     ---@type ProductionDefinition|nil
     local bestKit = nil
-    for kindName in pairs(Config.game.outposts.kinds) do
+    ---@type string|nil
+    local kindName = next(Config.game.outposts.kinds)
+    while kindName ~= nil do
         local key = createOutpost(99, kindName, 1)
         ---@type ProductionDefinition|nil
         local foundAuto = nil
@@ -141,6 +143,7 @@ local function findOutpostRecipes()
         if foundAuto and not bestAuto then
             bestKind, bestAuto = kindName, foundAuto
         end
+        kindName = next(Config.game.outposts.kinds, kindName)
     end
     return bestKind, bestAuto, bestKit
 end
@@ -197,7 +200,9 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
     -- Kit order (if this outpost kind builds a kit) or another hullworks outpost
     local kitKey = key
     if not kitRecipe then
-        for kName in pairs(Config.game.outposts.kinds) do
+        ---@type string|nil
+        local kName = next(Config.game.outposts.kinds)
+        while kName ~= nil do
             local tmpKey = createOutpost(2, kName, 1)
             for _, r in ipairs(PlayerStations:recipes(tmpKey)) do
                 if not Logistics.automatable(r) and #r.inputs > 0 and #r.outputs > 0 then
@@ -208,6 +213,7 @@ suite("Logistics: foremen, demand, orders, quartermaster, approvals, save", func
             end
             if kitRecipe then break end
             PlayerStations.stations[2] = nil
+            kName = next(Config.game.outposts.kinds, kName)
         end
     end
     check(kitRecipe ~= nil, "found a kit recipe on an outpost kind")

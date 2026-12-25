@@ -49,6 +49,7 @@ check(MarketTides:factor(1, steel.id, 0) == 1, "without a galaxy nothing moves")
 MarketTides:begin(42)
 
 -- Strengths and shortages
+---@type table<string, boolean>
 local seen = {}
 local lowest, highest = math.huge, 0
 for system = 1, 40 do
