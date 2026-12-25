@@ -1,14 +1,19 @@
 -- Box3f -----------------------------------------------------------------------
 local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type FfiEmptyModule
 local Box3f
+---@type FfiCtype<Box3f>
+local Box3f_t
 
 do -- Global Symbol Table
     Box3f = {
     }
 
     local mt = {
-        __call = function(t, ...) return Box3f_t(...) end,
+        ---@param _t FfiEmptyModule
+        ---@param ... FfiInitArg|Box3f
+        ---@return Box3f
+        __call = function(_t, ...) return Box3f_t(...) end,
     }
 
     if onDef_Box3f then onDef_Box3f(Box3f, mt) end
@@ -19,6 +24,8 @@ do -- Metatype for class instances
     local t  = ffi.typeof('Box3f')
     local mt = {
         __index = {
+            ---@param x Box3f
+            ---@return Box3f
             clone = function(x) return Box3f_t(x) end,
         },
     }

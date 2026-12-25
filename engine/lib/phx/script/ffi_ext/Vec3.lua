@@ -1,5 +1,5 @@
 ---@generic T: Vec3f|Vec3d|Vec3i|Position
----@param t T
+---@param t Vec3Module<T>
 ---@param mt FfiMetatable<T>
 local function defineVec3(t, mt)
     local Vec3 = mt.__call
@@ -9,7 +9,7 @@ local function defineVec3(t, mt)
     end
 end
 
----@param t fun(x?: number, y?: number, z?: number): Vec3Base
+---@param t FfiCtype<Vec3Base>
 ---@param mt FfiMetatable<Vec3Base>
 local function defineVec3_t(t, mt)
     local Vec3 = t
@@ -440,7 +440,7 @@ local function defineVec3_t(t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number): Vec3i
+---@param _t FfiCtype<Vec3i>
 ---@param mt FfiMetatable<Vec3i>
 local function defineVec3i_t(_t, mt)
     ---@param v Vec3i
@@ -474,7 +474,7 @@ local function defineVec3i_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number): Vec3f
+---@param _t FfiCtype<Vec3f>
 ---@param mt FfiMetatable<Vec3f>
 local function defineVec3f_t(_t, mt)
     ---@param v Vec3f
@@ -514,7 +514,7 @@ local function defineVec3f_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number): Vec3d
+---@param _t FfiCtype<Vec3d>
 ---@param mt FfiMetatable<Vec3d>
 local function defineVec3d_t(_t, mt)
     ---@param v Vec3d
@@ -548,7 +548,7 @@ local function defineVec3d_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number, z?: number): Position
+---@param _t FfiCtype<Position>
 ---@param mt FfiMetatable<Position>
 local function definePosition_t(_t, mt)
     ---@param v Position
@@ -588,25 +588,25 @@ onDef_Vec3f = defineVec3
 onDef_Vec3d = defineVec3
 onDef_Position = defineVec3
 
----@param t fun(x?: number, y?: number, z?: number): Vec3i
+---@param t FfiCtype<Vec3i>
 ---@param mt FfiMetatable<Vec3i>
 onDef_Vec3i_t = function(t, mt)
     defineVec3_t(t, mt)
     defineVec3i_t(t, mt)
 end
----@param t fun(x?: number, y?: number, z?: number): Vec3f
+---@param t FfiCtype<Vec3f>
 ---@param mt FfiMetatable<Vec3f>
 onDef_Vec3f_t = function(t, mt)
     defineVec3_t(t, mt)
     defineVec3f_t(t, mt)
 end
----@param t fun(x?: number, y?: number, z?: number): Vec3d
+---@param t FfiCtype<Vec3d>
 ---@param mt FfiMetatable<Vec3d>
 onDef_Vec3d_t = function(t, mt)
     defineVec3_t(t, mt)
     defineVec3d_t(t, mt)
 end
----@param t fun(x?: number, y?: number, z?: number): Position
+---@param t FfiCtype<Position>
 ---@param mt FfiMetatable<Position>
 onDef_Position_t = function(t, mt)
     defineVec3_t(t, mt)

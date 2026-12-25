@@ -1,6 +1,7 @@
 -- Error -----------------------------------------------------------------------
 local ffi = require('ffi')
 local libphx = require('libphx').lib
+---@type ErrorModule
 local Error
 
 do -- C Definitions
@@ -34,6 +35,8 @@ do -- Global Symbol Table
         VertUV       = 0x01000000,
         Print        = libphx.Error_Print,
     }
+
+    local mt = {}
 
     if onDef_Error then onDef_Error(Error, mt) end
     Error = setmetatable(Error, mt)

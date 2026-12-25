@@ -20,7 +20,6 @@
         "bin",
         "doc",
         "engine/lib/luajit-ffi-gen",
-        "engine/lib/phx/script/ffi_common",
         "engine/lib/phx/script/ffi_gen",
         "res",
         "script/jit",

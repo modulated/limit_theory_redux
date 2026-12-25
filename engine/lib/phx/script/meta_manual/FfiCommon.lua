@@ -83,3 +83,86 @@ Memory = {}
 ---@field public getCapacity fun(self: MemPool): integer
 ---@field public getSize fun(self: MemPool): integer
 MemPool = {}
+
+--------------------------------------------------------------------------------
+-- Module symbol table types and optional onDef_* hooks for ffi_common/
+
+---@class (exact) FfiEmptyModule
+
+---@class (exact) ColorModule
+---@field public FromHSL? fun(h: number, s: number, l: number): Color
+---@field public FromTemperature? fun(K: number, gamma?: number): Color
+---@field public Random? fun(rng: RNG, minHue: number, maxHue: number, minSat: number, maxSat: number, minLum: number, maxLum: number): Color
+---@field public from? fun(value: ColorLike|nil, alpha?: number): Color
+
+---@class (exact) Vec3Module<T>
+---@field public Identity? fun(): T
+
+---@class (exact) MemPoolModule
+---@field public Create fun(cellSize: integer, blockSize: integer): MemPool
+---@field public CreateAuto fun(elemSize: integer): MemPool
+---@field public Free fun(pool: MemPool)
+---@field public Alloc fun(pool: MemPool): ffi.cdata*
+---@field public Clear fun(pool: MemPool)
+---@field public Dealloc fun(pool: MemPool, ptr: ffi.cdata*)
+---@field public GetCapacity fun(pool: MemPool): integer
+---@field public GetSize fun(pool: MemPool): integer
+
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Box3d>))?
+onDef_Box3d = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Box3f>))?
+onDef_Box3f = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Box3i>))?
+onDef_Box3i = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Collision>))?
+onDef_Collision = nil
+---@type (fun(t: FfiCtype<Collision>, mt: FfiMetatable<Collision>))?
+onDef_Collision_t = nil
+---@type (fun(t: CollisionGroup, mt: FfiMetatable<CollisionGroup>))?
+onDef_CollisionGroup = nil
+---@type (fun(t: CollisionMask, mt: FfiMetatable<CollisionMask>))?
+onDef_CollisionMask = nil
+---@type (fun(t: ErrorModule, mt: FfiMetatable<ErrorModule>))?
+onDef_Error = nil
+---@type (fun(t: MemPoolModule, mt: FfiMetatable<MemPool>))?
+onDef_MemPool = nil
+---@type (fun(t: ffi.ctype*, mt: FfiMetatable<MemPool>))?
+onDef_MemPool_t = nil
+---@type (fun(t: Memory, mt: FfiMetatable<Memory>))?
+onDef_Memory = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<RayCastResult>))?
+onDef_RayCastResult = nil
+---@type (fun(t: FfiCtype<RayCastResult>, mt: FfiMetatable<RayCastResult>))?
+onDef_RayCastResult_t = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<ShapeCastResult>))?
+onDef_ShapeCastResult = nil
+---@type (fun(t: FfiCtype<ShapeCastResult>, mt: FfiMetatable<ShapeCastResult>))?
+onDef_ShapeCastResult_t = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec2d>))?
+onDef_Vec2d = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec2f>))?
+onDef_Vec2f = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec2i>))?
+onDef_Vec2i = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec2u>))?
+onDef_Vec2u = nil
+---@type (fun(t: FfiCtype<Vec2u>, mt: FfiMetatable<Vec2u>))?
+onDef_Vec2u_t = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec3u>))?
+onDef_Vec3u = nil
+---@type (fun(t: FfiCtype<Vec3u>, mt: FfiMetatable<Vec3u>))?
+onDef_Vec3u_t = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec4d>))?
+onDef_Vec4d = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec4f>))?
+onDef_Vec4f = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec4i>))?
+onDef_Vec4i = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vec4u>))?
+onDef_Vec4u = nil
+---@type (fun(t: FfiCtype<Vec4u>, mt: FfiMetatable<Vec4u>))?
+onDef_Vec4u_t = nil
+---@type (fun(t: FfiEmptyModule, mt: FfiMetatable<Vertex>))?
+onDef_Vertex = nil
+---@type (fun(t: FfiCtype<Vertex>, mt: FfiMetatable<Vertex>))?
+onDef_Vertex_t = nil

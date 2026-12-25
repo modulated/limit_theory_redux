@@ -120,7 +120,7 @@ jobs:
               uses: ./.github/actions/setup-luacheck
 
             - name: Run full-repo luacheck
-              run: luacheck script tools engine/lib/phx/script/ffi_ext --config .luacheckrc --no-color --codes
+              run: luacheck script tools engine/lib/phx/script/ffi_ext engine/lib/phx/script/ffi_common --config .luacheckrc --no-color --codes
 
     lua-typecheck:
         name: Lua Type Analysis (LuaLS)

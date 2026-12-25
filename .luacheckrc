@@ -8,7 +8,6 @@ exclude_files = {
     "script/jit/**/*.lua",
     "engine/lib/luajit-ffi-gen/**/*.lua",
     "engine/lib/phx/script/ffi_gen/**/*.lua",
-    "engine/lib/phx/script/ffi_common/**/*.lua",
     "engine/lib/phx/script/meta/**/*.lua",
     "engine/lib/phx/script/meta_manual/**/*.lua",
     "engine/lib/phx/script/lfs_ffi.lua",
@@ -367,6 +366,9 @@ files["script/UI/HmGui/Views/MainMenu/Settings.lua"] = {
 -- Engine FFI extensions: define global onDef_* hooks and register dynamic event/worker IDs
 files["engine/lib/phx/script/ffi_ext/*.lua"] = {
     ignore = { "111/^onDef_" },
+}
+files["engine/lib/phx/script/ffi_common/*.lua"] = {
+    ignore = { "113/^onDef_" },
 }
 files["engine/lib/phx/script/ffi_ext/EventBus.lua"] = {
     globals = { "Event", "EventTunnels", "EventTunnelNames" },

@@ -1,4 +1,4 @@
----@param t fun(r?: number, g?: number, b?: number, a?: number): Color
+---@param t FfiCtype<Color>
 ---@param mt FfiMetatable<Color>
 function onDef_Color_t(t, mt)
     local Color = t
@@ -53,7 +53,7 @@ local function hueComponent(p, q, t)
     return p;
 end
 
----@param t Color
+---@param t ColorModule
 ---@param _mt FfiMetatable<Color>
 function onDef_Color(t, _mt)
     ---@param h number

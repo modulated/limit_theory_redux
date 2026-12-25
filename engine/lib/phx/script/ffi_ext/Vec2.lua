@@ -1,4 +1,4 @@
----@param t fun(x?: number, y?: number): Vec2Base
+---@param t FfiCtype<Vec2Base>
 ---@param mt FfiMetatable<Vec2Base>
 local function defineVec2_t(t, mt)
     local Vec2 = t
@@ -263,7 +263,7 @@ local function defineVec2_t(t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number): Vec2i
+---@param _t FfiCtype<Vec2i>
 ---@param mt FfiMetatable<Vec2i>
 local function defineVec2i_t(_t, mt)
     ---@param v Vec2i
@@ -297,7 +297,7 @@ local function defineVec2i_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number): Vec2f
+---@param _t FfiCtype<Vec2f>
 ---@param mt FfiMetatable<Vec2f>
 local function defineVec2f_t(_t, mt)
     ---@param v Vec2f
@@ -331,7 +331,7 @@ local function defineVec2f_t(_t, mt)
     end
 end
 
----@param _t fun(x?: number, y?: number): Vec2d
+---@param _t FfiCtype<Vec2d>
 ---@param mt FfiMetatable<Vec2d>
 local function defineVec2d_t(_t, mt)
     ---@param v Vec2d
@@ -365,19 +365,19 @@ local function defineVec2d_t(_t, mt)
     end
 end
 
----@param t fun(x?: number, y?: number): Vec2i
+---@param t FfiCtype<Vec2i>
 ---@param mt FfiMetatable<Vec2i>
 onDef_Vec2i_t = function(t, mt)
     defineVec2_t(t, mt)
     defineVec2i_t(t, mt)
 end
----@param t fun(x?: number, y?: number): Vec2f
+---@param t FfiCtype<Vec2f>
 ---@param mt FfiMetatable<Vec2f>
 onDef_Vec2f_t = function(t, mt)
     defineVec2_t(t, mt)
     defineVec2f_t(t, mt)
 end
----@param t fun(x?: number, y?: number): Vec2d
+---@param t FfiCtype<Vec2d>
 ---@param mt FfiMetatable<Vec2d>
 onDef_Vec2d_t = function(t, mt)
     defineVec2_t(t, mt)

@@ -1,14 +1,19 @@
 -- Vec3i -----------------------------------------------------------------------
 local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type Vec3Module<Vec3i>
 local Vec3i
+---@type FfiCtype<Vec3i>
+local Vec3i_t
 
 do -- Global Symbol Table
     Vec3i = {
     }
 
     local mt = {
-        __call = function(t, ...) return Vec3i_t(...) end,
+        ---@param _t Vec3Module<Vec3i>
+        ---@param ... FfiInitArg|Vec3i
+        ---@return Vec3i
+        __call = function(_t, ...) return Vec3i_t(...) end,
     }
 
     if onDef_Vec3i then onDef_Vec3i(Vec3i, mt) end
@@ -19,6 +24,8 @@ do -- Metatype for class instances
     local t  = ffi.typeof('Vec3i')
     local mt = {
         __index = {
+            ---@param x Vec3i
+            ---@return Vec3i
             clone = function(x) return Vec3i_t(x) end,
         },
     }

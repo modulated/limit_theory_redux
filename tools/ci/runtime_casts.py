@@ -28,6 +28,7 @@ from _lua_ratchet import scan_one_type
 RUNTIME_AS_PREFIXES = (
     "script/",
     "engine/lib/phx/script/ffi_ext/",
+    "engine/lib/phx/script/ffi_common/",
     "engine/lib/phx/script/meta_manual/",
     "engine/lib/phx/script/meta/",
     "tools/",

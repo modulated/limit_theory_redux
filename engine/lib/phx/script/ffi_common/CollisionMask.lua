@@ -1,11 +1,12 @@
 -- CollisionMask ---------------------------------------------------------------
-local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type CollisionMask
 local CollisionMask
 
 do -- Global Symbol Table
     CollisionMask = {
     }
+
+    local mt = {}
 
     if onDef_CollisionMask then onDef_CollisionMask(CollisionMask, mt) end
     CollisionMask = setmetatable(CollisionMask, mt)

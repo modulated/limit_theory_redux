@@ -1,14 +1,19 @@
 -- Color -----------------------------------------------------------------------
 local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type ColorModule
 local Color
+---@type FfiCtype<Color>
+local Color_t
 
 do -- Global Symbol Table
     Color = {
     }
 
     local mt = {
-        __call = function(t, ...) return Color_t(...) end,
+        ---@param _t ColorModule
+        ---@param ... FfiInitArg|Color
+        ---@return Color
+        __call = function(_t, ...) return Color_t(...) end,
     }
 
     if onDef_Color then onDef_Color(Color, mt) end
@@ -19,6 +24,8 @@ do -- Metatype for class instances
     local t  = ffi.typeof('Color')
     local mt = {
         __index = {
+            ---@param x Color
+            ---@return Color
             clone = function(x) return Color_t(x) end,
         },
     }

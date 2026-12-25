@@ -1,14 +1,19 @@
 -- RayCastResult ---------------------------------------------------------------
 local ffi = require('ffi')
-local libphx = require('libphx').lib
+---@type FfiEmptyModule
 local RayCastResult
+---@type FfiCtype<RayCastResult>
+local RayCastResult_t
 
 do -- Global Symbol Table
     RayCastResult = {
     }
 
     local mt = {
-        __call = function(t, ...) return RayCastResult_t(...) end,
+        ---@param _t FfiEmptyModule
+        ---@param ... FfiInitArg|RayCastResult
+        ---@return RayCastResult
+        __call = function(_t, ...) return RayCastResult_t(...) end,
     }
 
     if onDef_RayCastResult then onDef_RayCastResult(RayCastResult, mt) end
@@ -19,6 +24,8 @@ do -- Metatype for class instances
     local t  = ffi.typeof('RayCastResult')
     local mt = {
         __index = {
+            ---@param x RayCastResult
+            ---@return RayCastResult
             clone = function(x) return RayCastResult_t(x) end,
         },
     }
