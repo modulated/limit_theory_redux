@@ -527,7 +527,6 @@ function WeaponCombatSystem:preUpdate(dt)
     for index = #self.batteries, 1, -1 do
         local battery = self.batteries[index]
         if not battery:isValid() then
-            Log.Warn("WeaponCombatSystem: the ship of %s is gone, dropping its battery", battery.name)
             table.remove(self.batteries, index)
             battery:destroy()
         end
