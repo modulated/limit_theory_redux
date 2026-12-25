@@ -101,11 +101,14 @@ end
 ---@return LoadoutPlan
 function ShipArmamentManager:planLoadout(mounts, args)
     assert(type(args) == "table", "armament loadout planning requires options")
-    local resolver = args.resolver or function(entry)
-        local identity = WeaponResolver:normalize(entry)
-        local weapon = WeaponResolver:resolve(identity)
-        return weapon, identity
-    end
+    local resolver = args.resolver or
+        ---@param entry LoadoutEntry
+        ---@return WeaponDefinition|nil, WeaponIdentity
+        function(entry)
+            local identity = WeaponResolver:normalize(entry)
+            local weapon = WeaponResolver:resolve(identity)
+            return weapon, identity
+        end
     local explicitLoadout = args.explicitLoadout or args.explicitByMount
     local result = self.loadoutGenerator:build(
         mounts,

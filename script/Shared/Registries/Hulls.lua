@@ -209,6 +209,9 @@ function Hulls.describe(def)
 end
 
 setmetatable(Hulls, {
+    ---@param _ Hulls
+    ---@param key string
+    ---@return HullDefinition|nil
     __index = function(_, key)
         return Hulls.byName[key]
     end,
