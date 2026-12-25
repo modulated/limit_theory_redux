@@ -50,7 +50,7 @@ void main() {
   float reach = length(close_);
   if (reach > RIFT_BOUND) discard;
 
-  float beat = pow(0.5 + 0.5 * sin(time * (1.1 + 2.6 * restless) + seed), 3.0);
+  float beat = riftBeat();
   float R = (0.62 + 0.14 * restless + 0.012 * restless * beat + 0.10 * flash) * smoothstep(0.0, 0.7, strength);
   float dist2 = dot(ro, ro);
   bool inside = dist2 < R * R;
@@ -104,7 +104,7 @@ void main() {
 
   float near = hit;
   int count = int(ceil(float(CRYSTALS) * crust));
-  float drift = time * (0.015 + 0.04 * restless);
+  float drift = time * 0.015 + churn * 0.04;
   for (int i = 0; i < count; i++) {
     vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
     float r = 0.95 + 0.75 * h.y * h.y, an = (float(i) + h.x) / float(CRYSTALS) * 6.2831853 + drift / r;
@@ -113,7 +113,7 @@ void main() {
     float tilt = i % 4 == 0 ? 3.0 * (k.z - 0.5) : 0.0;
     c.yz = mat2(cos(tilt), -sin(tilt), sin(tilt), cos(tilt)) * c.yz;
     vec3 n;
-    float l = 0.035 + 0.12 * k.y * k.y * k.y;
+    float l = (0.035 + 0.12 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
     float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.17 + 0.13 * k.x), n);
     if (t > 0.0 && t < near) {
       near = t;

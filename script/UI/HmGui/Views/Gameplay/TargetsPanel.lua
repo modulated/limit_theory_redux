@@ -52,7 +52,7 @@ local function distanceText(game, entry)
     if record and NpcWarp.inRift(record) then return "In warp" end
     local here = game.playerShip and place(game.playerShip)
     local there, radius = place(entry.entity)
-    if entry.kind == "rock" and entry.rock then radius = game:rockRadius(entry.rock) end
+    radius = entry.kind == "rock" and entry.rock and game:rockRadius(entry.rock) or game:targetEdge(entry.entity, radius)
     if not here or not there then return "" end
     local dx, dy, dz = there.x - here.x, there.y - here.y, there.z - here.z
     return UniverseScaleConfig:formatDistance(math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - radius))

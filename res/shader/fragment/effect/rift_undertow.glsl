@@ -45,7 +45,7 @@ void main() {
   float reach = length(close_);
   if (reach > RIFT_BOUND) discard;
 
-  float beat = pow(0.5 + 0.5 * sin(time * (1.1 + 2.6 * restless) + seed), 3.0);
+  float beat = riftBeat();
   float pit = (0.17 + 0.13 * restless + 0.015 * restless * beat) * (0.4 + 0.6 * strength);
   vec3 col = vec3(0.0);
   float a = 0.0;
@@ -79,7 +79,7 @@ void main() {
   if (t1 > t0) {
     float dt = (t1 - t0) / float(STEPS);
     float t = t0 + dt * hash13(vec3(gl_FragCoord.xy, fract(time) * 61.0));
-    float spin = time * (0.10 + 0.22 * restless);
+    float spin = time * 0.10 + churn * 0.22;
     for (int i = 0; i < STEPS && through > 0.02; i++, t += dt) {
       vec3 p = ro + d * t;
       float r = length(p.xz);
@@ -111,13 +111,13 @@ void main() {
 
   float near = inPit > 0.0 ? min(inPit, far) : far;
   int count = int(ceil(float(CRYSTALS) * crust));
-  float drift = time * (0.02 + 0.05 * restless);
+  float drift = time * 0.02 + churn * 0.05;
   for (int i = 0; i < count; i++) {
     vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
     float r = 0.50 + 1.25 * h.y, an = h.x * 6.2831853 - drift / r;
     vec3 c = vec3(cos(an) * r, 0.16 * (h.z - 0.5), sin(an) * r);
     vec3 n;
-    float l = 0.035 + 0.13 * k.y * k.y * k.y;
+    float l = (0.035 + 0.13 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
     float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.18 + 0.16 * k.x), n);
     if (t > 0.0 && t < near) {
       near = t;

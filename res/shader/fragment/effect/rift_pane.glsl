@@ -29,7 +29,7 @@ void main() {
   float reach = length(close_);
   if (reach > RIFT_BOUND) discard;
 
-  float beat = pow(0.5 + 0.5 * sin(time * (1.1 + 2.6 * restless) + seed), 3.0);
+  float beat = riftBeat();
   float wake = restless * (0.75 + 0.25 * beat);
   vec3 col = vec3(0.0);
   float a = 0.0;
@@ -87,12 +87,14 @@ void main() {
     // The place where it broke: whole splinters gone, and the dark behind
     float core = length(cell);
     float hole = 0.13 + 0.25 * wake + 0.10 * (h.z - 0.5);
-    if (core < hole && r < hole * 2.4) {
+    // (a splinter goes and comes back by degrees as the hole breathes)
+    float gone = smoothstep(hole + 0.05, hole - 0.05, core) * smoothstep(hole * 2.7, hole * 2.1, r);
+    if (gone > 0.0) {
       float deep = fbm(p * 5.0 + d * 3.0 + vec3(0.0, time * 0.05, seed));
       vec3 under = vec3(0.004, 0.002, 0.010) + vec3(0.30, 0.15, 0.62) * deep * deep * deep * (0.4 + 3.2 * wake)
                  + vec3(1.0, 0.74, 0.92) * exp(-r * r * 38.0) * 1.4 * wake * wake;
-      col = under + vec3(0.55, 0.55, 0.80) * crack * 0.10;
-      a = 1.0;
+      col = mix(col, under + vec3(0.55, 0.55, 0.80) * crack * 0.10, gone);
+      a = max(a, gone);
     }
     col += RIFT_VIOLET * exp(-r * 3.0) * 0.05 * wake;
   }
@@ -103,7 +105,7 @@ void main() {
     vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
     vec3 dir = normalize(h - 0.5);
     vec3 n;
-    float l = 0.05 + 0.15 * k.y * k.y;
+    float l = (0.05 + 0.15 * k.y * k.y) * riftLeft(i, CRYSTALS);
     float t = riftCrystal(ro, d, dir * (0.24 + 0.95 * k.x), normalize(dir + 0.7 * (k - 0.5)), l, l * (0.16 + 0.12 * k.z), n);
     if (t > 0.0 && t < near) {
       near = t;

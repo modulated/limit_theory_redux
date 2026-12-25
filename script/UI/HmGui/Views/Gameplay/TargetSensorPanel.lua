@@ -406,6 +406,8 @@ local function drawSignalCard(game, t)
     local est = SignalTracker.estimateOf(t)
     local d = (here and est) and math.sqrt((est.x - here.x) ^ 2 + (est.y - here.y) ^ 2 + (est.z - here.z) ^ 2)
         or t.distance
+    -- (a charted zone from its edge, as everywhere else)
+    if t.identified and t.entity then d = math.max(0, d - game:targetEdge(t.entity, 0)) end
 
     local s = E.hudScale()
     Gui:beginStackContainer()

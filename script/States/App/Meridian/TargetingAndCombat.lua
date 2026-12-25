@@ -119,6 +119,7 @@ end
 ---@field faction? string
 ---@field rock? MineableRockInfo
 ---@field hulk? SalvageHulk
+---@field heard? boolean a resource zone: the sensors have reached it since it was targeted
 
 ---@return TargetListEntry[]
 function Meridian:targetList()
@@ -244,7 +245,22 @@ function Meridian:clearAllTargets()
     self.target, self.targetName, self.targetFaction = nil, nil, nil
 end
 
---- Each frame: targets that have gone (destroyed, mined out) leave the list.
+--- How far out from the middle of a target its edge is, to measure the
+--- distance from: a resource zone's own, as the overview has it, else its
+--- body's.
+---@param entity Entity
+---@param body number the bounding radius of its body
+---@return number
+function Meridian:targetEdge(entity, body)
+    local zone = D.ResourceZones:zoneOf(entity)
+    return zone and zone.radius or body
+end
+
+--- Each frame: targets that have gone (destroyed, mined out, a cloud or rift
+--- that is no more) leave the list, and so does a cloud or rift the ship has
+--- left behind, out of its sensors' reach (one targeted from further off
+--- stays until it has been reached). A ship goes when it docks, and out of
+--- the sensors' reach (updateSensors).
 function Meridian:pruneTargets()
     local list = self:targetList()
     if #list == 0 then return end
@@ -261,6 +277,14 @@ function Meridian:pruneTargets()
     for i = #list, 1, -1 do
         local t = list[i]
         local gone = not t.entity:isValid()
+        local zone = not gone and D.ResourceZones:zoneOf(t.entity) or nil
+        if zone then
+            local standing = D.ResourceZones:standing(self, zone)
+            if standing == "heard" then t.heard = true end
+            if standing == "spent" or (standing == "far" and t.heard) then self:releaseTarget(t.entity) end
+        end
+        local record = not gone and t.kind == "ship" and self.npcs and self.npcs:recordOf(t.entity)
+        if record and self.npcs:isDocked(record) then self:releaseTarget(t.entity) end
         local minedOut = not gone and t.kind == "rock" and t.rock and t.rock.rock and t.rock.rock.yield < 1
         if gone or minedOut then
             table.remove(list, i)
@@ -490,7 +514,7 @@ function Meridian:targetReadout()
     local function place(entity)
         local rbCmp = entity:get(PhysicsComponents.RigidBody)
         local body = rbCmp and rbCmp:getRigidBody()
-        return body and body:getPos(), body and body:getBoundingRadius() or 0
+        return body and body:getPos(), self:targetEdge(entity, body and body:getBoundingRadius() or 0)
     end
     local here = place(ship)
     local there, radius = place(target)

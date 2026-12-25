@@ -838,8 +838,10 @@ function AutoPilotSystem:update(dt, shipEntity)
     if requestedArrival and requestedArrival > 0 and requestedArrival < safeRange then
         safeRange = requestedArrival
     end
-    -- An asteroid field: outside it, short of its rocks
-    safeRange = require("Modules.Exploration.Managers.AsteroidFields"):stopFor(targetEntity, shipPos) or safeRange
+    -- An asteroid field: outside it, short of its rocks. A rift: where a
+    -- harrow reaches it from, not its middle
+    safeRange = require("Modules.Exploration.Managers.AsteroidFields"):stopFor(targetEntity, shipPos)
+        or require("Modules.Exploration.Managers.ResourceZones"):stopFor(targetEntity) or safeRange
 
     local isOrbit = ap._mode == "orbit"
     local orbitRange = isOrbit and (ap._orbitRange or math.max(1.5, targetRadius * 2.8)) or nil

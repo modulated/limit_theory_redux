@@ -108,6 +108,9 @@ local Primitive = require("Shared.Gen.Primitive")
 ---@field fade number|nil
 ---@field restless number a rift: 0 (calm) to 1 (it opens)
 ---@field rakedAt number|nil a rift: when it was last raked
+---@field shownRestless number|nil a rift: `restless` as it is drawn, catching up with it
+---@field shownCrust number|nil a rift: the share of its crust left, as it is drawn
+---@field churn number|nil a rift: seconds gone by, counted as far as it was awake
 ---@field rock MiningRock|nil a rift: as its system's miners see it (Rifts.rockOf)
 ---@field flash number|nil a rift: the flash as it opens, 1 to 0
 ---@field fadesAt number|nil a rift: when it closes by itself
@@ -297,6 +300,14 @@ local function distance3(a, b)
     local dy = a.y - b.y
     local dz = a.z - b.z
     return math.sqrt(dx * dx + dy * dy + dz * dz)
+end
+
+--- How far off the sensors hear a zone.
+---@param game Meridian
+---@param zone ResourceZone
+---@return number
+local function heardFrom(game, zone)
+    return cfg().detectRange * game:fitStat("scanRange", 1) * game:fitStat("signatureRange", 1) * (0.4 + zone.loudness)
 end
 
 local function ensureShaders()
@@ -905,6 +916,38 @@ function ResourceZones:ensureAnchor(zone)
     end
 end
 
+--- The zone an entity stands for, or nil.
+---@param entity Entity|nil
+---@return ResourceZone|nil
+function ResourceZones:zoneOf(entity)
+    if not entity then return nil end
+    for _, z in ipairs(self.zones) do
+        if z.anchorEntity and z.anchorEntity.id == entity.id then return z end
+    end
+    return nil
+end
+
+--- What becomes of a zone the player has targeted: "spent" once there is
+--- nothing left of it, "heard" while the sensors reach it, "far" beyond that.
+---@param game Meridian
+---@param zone ResourceZone
+---@return "spent"|"heard"|"far"
+function ResourceZones:standing(game, zone)
+    if spent(zone) then return "spent" end
+    local here = game:shipPosition()
+    return here and distance3(here, zone.position) <= heardFrom(game, zone) and "heard" or "far"
+end
+
+--- Where the autopilot stops for a rift, from its middle: outside it, well
+--- within a harrow's reach. (The other zones are worked from inside.)
+---@param entity Entity|nil
+---@return number|nil
+function ResourceZones:stopFor(entity)
+    local zone = self:zoneOf(entity)
+    if not zone or zone.kind ~= "rift" then return nil end
+    return zone.radius + cfg().rift.harrowReach * 0.3
+end
+
 ---@param zone ResourceZone
 function ResourceZones:spawnVisuals(zone)
     if zone.visualEntity and zone.visualEntity:isValid() then return end
@@ -1496,7 +1539,6 @@ function ResourceZones:mapEntries(game)
     if not here then return out end
     local c = cfg()
     local scan = game:fitStat("scanRange", 1)
-    local reach = game:fitStat("signatureRange", 1)
     local accuracy = math.max(0.1, game:fitStat("signatureAccuracy", 1))
     local sCfg = Config.game.sensors
 
@@ -1515,8 +1557,7 @@ function ResourceZones:mapEntries(game)
                     zone = z,
                 }
             else
-                local detectAt = c.detectRange * scan * reach * (0.4 + z.loudness)
-                if d <= detectAt then
+                if d <= heardFrom(game, z) then
                     local noise = math.min(d * sCfg.noiseShare * 0.8, sCfg.maxNoise) / accuracy
                     local trackKey = "zone:" .. z.key
                     local offset, track = SignalTracker:observe({
