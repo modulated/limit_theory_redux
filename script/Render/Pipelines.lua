@@ -65,6 +65,9 @@ local function buildSceneStates()
 end
 
 setmetatable(Pipelines, {
+    ---@param t Pipelines
+    ---@param key string
+    ---@return PipelineState|table<BlendMode, PipelineState>|nil
     __index = function(t, key)
         local states = buildSceneStates()
         for k, v in pairs(states) do rawset(t, k, v) end

@@ -70,6 +70,7 @@ local function copyTable(source)
     if rawtype(source) ~= "table" then
         return source
     end
+    ---@type ArmedShipCopyTable
     local result = {}
     ---@type string|integer|nil
     local key = next(source)

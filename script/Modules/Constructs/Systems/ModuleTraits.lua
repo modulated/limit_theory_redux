@@ -139,9 +139,10 @@ function ModuleTraits.incoming(target, damage, classKey)
         local own = target:get(ConstructComponents.Defense)
         local lent = patron:get(ConstructComponents.Defense)
         if lent and own and own:getCurrentShield() <= 0 and lent:getCurrentShield() > 0 then
-            local taken = math.min(damage, lent:getCurrentShield())
-            lent:setCurrentShield(lent:getCurrentShield() - taken)
-            damage = damage - taken
+            local shield = lent:getCurrentShield()
+            local taken = damage < shield and damage or shield
+            lent:setCurrentShield(shield - taken)
+            return damage - taken
         end
     end
     return damage

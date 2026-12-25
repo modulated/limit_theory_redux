@@ -1090,10 +1090,15 @@ cacheCounts.sharesLine = 0
 cacheCounts.ownsSystem = 0
 
 local origSort = table.sort
-rawset(table, "sort", function(t, cmp)
-    cacheCounts.sort = cacheCounts.sort + 1
-    return origSort(t, cmp)
-end)
+rawset(table, "sort",
+    ---@generic T
+    ---@param t T[]
+    ---@param cmp? fun(a: T, b: T): boolean
+    function(t, cmp)
+        cacheCounts.sort = cacheCounts.sort + 1
+        origSort(t, cmp)
+    end
+)
 
 local steadyOk, steadyErr = pcall(function()
     for step = 1, 5 do

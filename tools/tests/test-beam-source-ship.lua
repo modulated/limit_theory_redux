@@ -208,7 +208,11 @@ local function makeBody(pos, vel)
     return setmetatable({
         _pos = pos or Position(0, 0, 0),
         _vel = vel or Vec3f(0, 0, 0),
+        ---@param self TestBeamBody
+        ---@return Position
         getPos = function(self) return self._pos end,
+        ---@param self TestBeamBody
+        ---@return Vec3f
         getVelocity = function(self) return self._vel end,
     }, TestBeamBodyMT)
 end
@@ -414,6 +418,8 @@ do
             mountId = "ForeHeavy_L",
             shotSerial = 1,
         } },
+        ---@param self BeamTestMockBattery
+        ---@param idx integer
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
     }, BeamTestMockBatteryMT)
     BeamSystem:update(state, 0.08)
@@ -441,6 +447,8 @@ do
             mountId = "ForeHeavy_L",
             shotSerial = 2,
         } },
+        ---@param self BeamTestMockBattery
+        ---@param idx integer
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
     }, BeamTestMockBatteryMT)
     BeamSystem:update(state2, 0.08)
@@ -466,6 +474,8 @@ do
             mountId = "ForeHeavy_L",
             shotSerial = 3,
         } },
+        ---@param self BeamTestMockBattery
+        ---@param idx integer
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
     }, BeamTestMockBatteryMT)
     BeamSystem:update(state3, 0.08)
@@ -494,6 +504,8 @@ do
     local effect = assert(BeamRegistry:get(Enums.Weapon.Beam.Laser))
     local beams = {} ---@type WeaponBeam[]
     local state = setmetatable({ ship = ship, beams = beams,
+        ---@param self BeamTestMockBattery
+        ---@param idx integer
         removeBeam = function(self, idx) table.remove(self.beams, idx) end }, BeamTestMockBatteryMT)
 
     --- One beam lit for 0.1 s on a fresh target; what it did.
@@ -605,6 +617,8 @@ do
             mountId = "ForeHeavy_L",
             shotSerial = 10,
         } },
+        ---@param self BeamTestMockBattery
+        ---@param idx integer
         removeBeam = function(self, idx) table.remove(self.beams, idx) end,
     }, BeamTestMockBatteryMT)
     BeamSystem:update(state, 0.08)

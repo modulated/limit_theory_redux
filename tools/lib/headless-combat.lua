@@ -322,6 +322,11 @@ function HeadlessCombat.setup(opts)
     HeadlessEnv.setGlobal("Position", setmetatable({
         New = makeVec3,
     }, {
+        ---@param _ { New: fun(x?: number, y?: number, z?: number): HeadlessVec3 }
+        ---@param x? number
+        ---@param y? number
+        ---@param z? number
+        ---@return HeadlessVec3
         __call = function(_, x, y, z) return makeVec3(x, y, z) end,
     }))
 
@@ -342,6 +347,12 @@ function HeadlessCombat.setup(opts)
             return { r = 1, g = 1, b = 1, a = 1 }
         end,
     }, {
+        ---@param _ { from: fun(c: table<string|number, number>): { r: number, g: number, b: number, a: number } }
+        ---@param r? number
+        ---@param g? number
+        ---@param b? number
+        ---@param a? number
+        ---@return { r: number, g: number, b: number, a: number }
         __call = function(_, r, g, b, a)
             return { r = r or 1, g = g or 1, b = b or 1, a = a or 1 }
         end,

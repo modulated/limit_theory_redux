@@ -2121,6 +2121,7 @@ end
 
 ---@return ContractBoardSave
 function ContractBoard:snapshot()
+    ---@type Contract[]
     local out = {}
     for _, k in ipairs(self.contracts) do
         local isReady = ContractBoard.isReady(k)

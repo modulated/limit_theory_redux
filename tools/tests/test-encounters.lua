@@ -509,7 +509,13 @@ local shard = assert(Items:getByName("Attendant's Shard"))
 check(shard.prize == true, "it is only ever won")
 local Economy = require("Modules.Economy.Components")
 local stock = Economy.Stock()
-local hub = setmetatable({ isTradeHub = true, get = function(_, kind) return kind == Economy.Stock and stock or nil end }, StationLikeMT)
+local hub = setmetatable({
+    isTradeHub = true,
+    ---@param _ StationLike
+    ---@param kind StockComponent|ProductionComponent
+    ---@return StockComponent|nil
+    get = function(_, kind) return kind == Economy.Stock and stock or nil end,
+}, StationLikeMT)
 check(StationTradeSystem:trades(hub, assert(Items:getByName("Energy Cell")).id)
     and not StationTradeSystem:trades(hub, shard.id), "no station stocks one, or asks for one")
 

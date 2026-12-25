@@ -296,11 +296,13 @@ TestCameraImpulseEntityMT.__index = TestCameraImpulseEntityMT
 local function makeShip()
     local hp = 500
     return setmetatable({
+        ---@param _ TestCameraImpulseEntity
         ---@param cmp string
         ---@return TestCameraImpulseDefenseStub|TestCameraImpulseHealthStub|nil
         get = function(_, cmp)
             if cmp == "Defense" then
                 return {
+                    ---@param _ TestCameraImpulseDefenseStub
                     ---@param dmg number
                     ---@return number, number
                     applyDamage = function(_, dmg) return dmg * 0.5, dmg * 0.5 end,
@@ -309,6 +311,7 @@ local function makeShip()
                 return {
                     isDestroyed = function() return false end,
                     getCurrentHealth = function() return hp end,
+                    ---@param _ TestCameraImpulseHealthStub
                     ---@param v number
                     setCurrentHealth = function(_, v) hp = v end,
                 }

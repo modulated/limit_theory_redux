@@ -396,6 +396,7 @@ function InitFiles:writeUserInits()
                     elseif l_Variable == "menuTheme" then
                         l_Value = menuTheme
                         if Enums.SoundtrackNames and #Enums.SoundtrackNames > 1 then
+                            ---@type string[]
                             local cleanSoundtrackNames = {}
                             for _, name in ipairs(Enums.SoundtrackNames) do
                                 local cleanName = name:gsub("(%..-)$", "")

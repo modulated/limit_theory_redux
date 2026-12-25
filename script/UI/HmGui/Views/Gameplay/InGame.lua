@@ -35,6 +35,7 @@ InGame.overlayLines = nil
 ---@type UIComponent[]|nil
 InGame.scenarioHud = nil
 
+---@type string[]
 local NO_LINES = {}
 
 --- What the HUD shows this frame; filled in by onUpdate, read by the components.

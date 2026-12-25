@@ -112,10 +112,15 @@ local TestRenderComponent = Subclass("TestRenderComponent", Component,
 ---@return boolean
 function TestRenderComponent:isVisible() return self.visible end
 
+---@type table<string, nil>
 local KEY_RIGIDBODY = {}
+---@type table<string, nil>
 local KEY_SHIP_FLIGHT = {}
+---@type table<string, nil>
 local KEY_TRAVEL_DRIVE = {}
+---@type table<string, nil>
 local KEY_SHIP_DATA = {}
+---@type table<string, nil>
 local KEY_TARGETABLE = {}
 
 HeadlessEnv.setPreload("Render.Pipelines", function()

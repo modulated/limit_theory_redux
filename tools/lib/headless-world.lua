@@ -123,23 +123,35 @@ function HeadlessWorld.makeRigidBody(pos, radius)
         _mass = 1.0,
         _kinematic = true,
         _collidable = true,
+        ---@param self HeadlessRigidBody
+        ---@param v boolean
         setKinematic = function(self, v) self._kinematic = v end,
+        ---@param self HeadlessRigidBody
+        ---@param v boolean
         setCollidable = function(self, v) self._collidable = v end,
         ---@param self HeadlessRigidBody
         ---@param p { x: number, y: number, z: number }
         setPos = function(self, p) self._pos = Position(p.x, p.y, p.z) end,
         getPos = function(self) return Position(self._pos.x, self._pos.y, self._pos.z) end,
+        ---@param self HeadlessRigidBody
+        ---@param r Quat
         setRot = function(self, r) self._rot = r end,
         getRot = function(self) return self._rot end,
+        ---@param self HeadlessRigidBody
+        ---@param s number
         setScale = function(self, s) self._scale = s end,
         getScale = function(self) return self._scale end,
         ---@param self HeadlessRigidBody
         ---@param v { x: number, y: number, z: number }
         setVelocity = function(self, v) self._vel = Vec3f(v.x, v.y, v.z) end,
         getVelocity = function(self) return self._vel end,
+        ---@param self HeadlessRigidBody
+        ---@param v { x: number, y: number, z: number }
         setVelocityA = function(self, v) self._angVel = Vec3f(v.x, v.y, v.z) end,
         getVelocityA = function(self) return self._angVel end,
         getAngularVelocity = function(self) return self._angVel end,
+        ---@param self HeadlessRigidBody
+        ---@param m number
         setMass = function(self, m) self._mass = m end,
         getMass = function(self) return self._mass end,
         getBoundingRadius = function(self) return self._radius * self._scale end,
@@ -327,16 +339,19 @@ function HeadlessWorld.setup(opts)
 
     -- Ensure RNG instances also expose reseed/rewind no-ops used by GalaxyGenerator
     local origCreateRNG = RNG.Create
-    rawset(RNG, "Create", function(seed)
-        local r = origCreateRNG(seed)
-        if not rawget(r, "reseed") then
-            rawset(r, "reseed", function() end)
-        end
-        if not rawget(r, "rewind") then
-            rawset(r, "rewind", function() end)
-        end
-        return r
-    end)
+    rawset(RNG, "Create",
+        ---@param seed integer|uint64
+        ---@return RNG
+        function(seed)
+            local r = origCreateRNG(seed)
+            if not rawget(r, "reseed") then
+                rawset(r, "reseed", function() end)
+            end
+            if not rawget(r, "rewind") then
+                rawset(r, "rewind", function() end)
+            end
+            return r
+        end)
 
     -- Ensure a minimal Quat global exists even if headless-combat was not loaded first
     if not rawget(_G, "Quat") then

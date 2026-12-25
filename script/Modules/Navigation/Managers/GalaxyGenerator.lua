@@ -357,6 +357,7 @@ function GalaxyGenerator:route(galaxy, from, to, open)
         end
     end
 
+    ---@type integer[]
     local route = {}
     local id = to
     while id ~= from do
@@ -383,8 +384,10 @@ end
 ---@param galaxy Galaxy
 ---@return string[]
 function GalaxyGenerator:describe(galaxy)
+    ---@type string[]
     local lines = {}
     for _, system in ipairs(galaxy.systems) do
+        ---@type string[]
         local names = {}
         for _, linkId in ipairs(system.links) do
             table.insert(names, self:otherEnd(galaxy, galaxy.links[linkId], system.id).name)

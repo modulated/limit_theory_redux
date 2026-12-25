@@ -29,6 +29,7 @@ local function copyTable(value)
     if rawtype(value) ~= "table" then
         return value
     end
+    ---@type LuaTable
     local result = {}
     ---@type string|integer|nil
     local key = next(value)

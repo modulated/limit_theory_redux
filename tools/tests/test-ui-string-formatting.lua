@@ -722,7 +722,14 @@ do
     rawset(package.loaded, "UI.HmGui.Views.Gameplay.StationFrame", nil)
     rawset(package.preload, "UI.HmGui.Views.Gameplay.StationFrame", nil)
     rawset(package.loaded, "UI.HmGui.Styles.EdgeStyle", nil)
-    HeadlessEnv.setGlobal("Color", function(r, g, b, a) return { r = r, g = g, b = b, a = a } end)
+    HeadlessEnv.setGlobal("Color",
+        ---@param r number
+        ---@param g number
+        ---@param b number
+        ---@param a? number
+        ---@return { r: number, g: number, b: number, a: number|nil }
+        function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+    )
     HeadlessEnv.setGlobal("TimeStamp", { Now = function() return { getDifference = function() return 0 end } end })
     HeadlessEnv.setPreload("UI.HmGui.Styles.EdgeStyle", function()
         return {
