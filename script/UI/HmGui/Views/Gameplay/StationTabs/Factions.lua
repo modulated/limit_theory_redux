@@ -406,6 +406,7 @@ local function sharesBar(width, height, systemId, now)
     local n = #list
     for i = 1, n do
         local s = list[i]
+        ---@type number
         local w = i == n and (width - used) or math.floor(width * s.share + 0.5)
         if w > 0 then
             local _, col = Polities:holderName(s.id)

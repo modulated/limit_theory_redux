@@ -121,7 +121,9 @@ end
 ---@field PD_CONFIG { rangeGU: number, cooldown: number, interceptChance: number }
 ---@field impactSerial integer|nil
 ---@overload fun(): ProjectileSystem
-local ProjectileSystem = Class("ProjectileSystem", function(self)
+local ProjectileSystem = Class("ProjectileSystem",
+    ---@param self ProjectileSystem
+    function(self)
     self.shots = {}
     self.lights = {}
     self.activeShotCount = 0

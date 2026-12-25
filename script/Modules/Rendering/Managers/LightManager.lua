@@ -18,7 +18,9 @@
 ---@field sourceLights table<string, PointLightData[]>
 ---@field diagnosticsEnabled boolean
 ---@overload fun(): LightManager
-local LightManager = Class("LightManager", function(self)
+local LightManager = Class("LightManager",
+    ---@param self LightManager
+    function(self)
     self.pointLights = {}
     ---@type table<string, PointLightData[]> lights a system rebuilds as a list each update, by its name
     self.sourceLights = {}

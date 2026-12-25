@@ -203,9 +203,11 @@ end
 --- The names of the items launchers fire.
 ---@return table<string, boolean>
 function WeaponClassData.ammo()
-    local names = {} ---@type table<string, boolean>
+    ---@type table<string, boolean>
+    local names = {}
     for _, class in pairs(load().classes) do
-        if class.ammo then names[class.ammo] = true end
+        local ammo = class.ammo
+        if ammo then names[ammo] = true end
     end
     return names
 end

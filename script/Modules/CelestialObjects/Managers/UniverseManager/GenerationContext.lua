@@ -1,7 +1,9 @@
 ---@class (exact) GenerationContext
 ---@field data table<string, RuleValue>
 ---@overload fun(): GenerationContext
-local GenerationContext = Class("GenerationContext", function(self)
+local GenerationContext = Class("GenerationContext",
+    ---@param self GenerationContext
+    function(self)
     self.data = {}
 end)
 

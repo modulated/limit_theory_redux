@@ -364,11 +364,14 @@ function Registry:add(entity, component)
     local entityId = entity.id
     -- A component class given where an instance belongs (`add(Empty)` for
     -- `add(Empty())`): made into one, as was meant
+    ---@type Component
     local inst = component
-    if rawtype(inst) == "table" and rawget(inst, "__type") == inst then
-        local mt = getmetatable(inst)
-        if mt and type(mt.__call) == "function" then
-            inst = mt.__call(inst)
+    if rawtype(component) == "table" and rawget(component, "__type") == component then
+        local mt = getmetatable(component)
+        ---@type (fun(cls: Component): Component)|nil
+        local ctor = mt and mt.__call or nil
+        if type(ctor) == "function" then
+            inst = ctor(component)
         end
     end
     local archetype = classOf(inst)
@@ -549,6 +552,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
     end
 
     if t4 == nil then
+        ---@type ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil
         local s1, s2, s3 = storages[t1], storages[t2], storages[t3]
         if not s1 or not s2 or not s3 or not s1.dense or not s2.dense or not s3.dense then
             return noopIterator
@@ -559,6 +563,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
             return noopIterator
         end
 
+        ---@type Component[], integer
         local dense, minLen = d1, len1
         if len2 < minLen then dense, minLen = d2, len2 end
         if len3 < minLen then dense, minLen = d3, len3 end
@@ -587,6 +592,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
     end
 
     if t5 == nil then
+        ---@type ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil
         local s1, s2, s3, s4 = storages[t1], storages[t2], storages[t3], storages[t4]
         if not s1 or not s2 or not s3 or not s4
             or not s1.dense or not s2.dense or not s3.dense or not s4.dense then
@@ -598,6 +604,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
             return noopIterator
         end
 
+        ---@type Component[], integer
         local dense, minLen = d1, len1
         if len2 < minLen then dense, minLen = d2, len2 end
         if len3 < minLen then dense, minLen = d3, len3 end
@@ -632,6 +639,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
     ---@type integer
     local extraCount = select("#", ...)
     if extraCount == 0 then
+        ---@type ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil, ComponentStorage|nil
         local s1, s2, s3, s4, s5 = storages[t1], storages[t2], storages[t3], storages[t4], storages[t5]
         if not s1 or not s2 or not s3 or not s4 or not s5
             or not s1.dense or not s2.dense or not s3.dense or not s4.dense or not s5.dense then
@@ -643,6 +651,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
             return noopIterator
         end
 
+        ---@type Component[], integer
         local dense, minLen = d1, len1
         if len2 < minLen then dense, minLen = d2, len2 end
         if len3 < minLen then dense, minLen = d3, len3 end
@@ -688,6 +697,7 @@ function Registry:iterEntities(t1, t2, t3, t4, t5, ...)
     local dense
     local minLen = math.huge
     for k = 1, n do
+        ---@type ComponentStorage|nil
         local s = storages[types[k]]
         if not s or not s.dense then
             return noopIterator

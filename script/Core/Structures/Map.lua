@@ -33,8 +33,11 @@ end
 ---@return MapInstance<K, V>
 function Map:clone()
     local clone = Map(self.__ctor)
-    for k, v in pairs(self) do
-        clone[k] = v
+    ---@type ClassMember|nil
+    local k = next(self)
+    while k ~= nil do
+        rawset(clone, k, rawget(self, k))
+        k = next(self, k)
     end
     return clone
 end
@@ -44,8 +47,11 @@ end
 ---@param other table<K, V>
 ---@return MapInstance<K, V>
 function Map:iMerge(other)
-    for k, v in pairs(other) do
-        self[k] = v
+    ---@type ClassMember|nil
+    local k = next(other)
+    while k ~= nil do
+        rawset(self, k, rawget(other, k))
+        k = next(other, k)
     end
     return self
 end

@@ -133,7 +133,12 @@ local function billowTexture()
     ---@type number[]
     local sum = {}
     for i = 1, n * n do sum[i] = 0 end
-    local cells, weight, total = 3, 1, 0
+    ---@type integer
+    local cells = 3
+    ---@type number
+    local weight = 1
+    ---@type number
+    local total = 0
     for _ = 1, 4 do
         ---@type number[], number[]
         local px, py = {}, {}
@@ -170,6 +175,7 @@ local function billowTexture()
         for x = 0, n - 1 do
             local u, v = 2 * (x + 0.5) / n - 1, 2 * (y + 0.5) / n - 1
             local rim = math.max(0, 1 - math.sqrt(u * u + v * v))
+            ---@type number
             local a = sum[y * n + x + 1] / total * rim * rim * (3 - 2 * rim)
             bytes:writeU8(math.floor(255 * math.min(1, a) + 0.5))
         end

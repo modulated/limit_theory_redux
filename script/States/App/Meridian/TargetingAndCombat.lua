@@ -145,7 +145,12 @@ function Meridian:addTarget(entry)
     local list = self:targetList()
     local existing = self:findTarget(entry.entity)
     if existing then
-        for k, v in pairs(entry) do rawset(existing, k, v) end
+        existing.entity = entry.entity
+        existing.kind = entry.kind
+        if entry.name ~= nil then existing.name = entry.name end
+        if entry.faction ~= nil then existing.faction = entry.faction end
+        if entry.rock ~= nil then existing.rock = entry.rock end
+        if entry.hulk ~= nil then existing.hulk = entry.hulk end
         return existing
     end
     local max = self:maxTargets()

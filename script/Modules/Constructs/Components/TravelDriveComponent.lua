@@ -32,7 +32,9 @@ local DRIVE_TRANSITIONS = {
 ---@field _chargeNeeded number|nil seconds this charge needs
 ---@field phased boolean|nil
 ---@field State table<string, TravelDriveState>
-local TravelDriveComponent = Subclass("TravelDriveComponent", Component, function(self)
+local TravelDriveComponent = Subclass("TravelDriveComponent", Component,
+    ---@param self TravelDriveComponent
+    function(self)
     self:setComponentName("TravelDrive")
 
     self._fsm         = StateMachine.new("TravelDrive", TravelDriveState.Idle, DRIVE_TRANSITIONS)

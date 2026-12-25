@@ -206,8 +206,10 @@ function Freight.importRun(stations, rng, localOres, fromId)
                     local target = StationTradeSystem:targetStock(station, id)
                     local held = stock:count(id)
                     if held < target * cfg().importBelow then
-                        local units = math.floor(target * cfg().importTo - held)
-                        if Freight.neighboursOnly(id) then units = math.min(units, Freight.spareAt(fromId, id)) end
+                        local rawUnits = math.floor(target * cfg().importTo - held)
+                        local units = Freight.neighboursOnly(id)
+                            and math.min(rawUnits, Freight.spareAt(fromId, id))
+                            or rawUnits
                         local short = units / (target * cfg().importTo)
                         lines[#lines + 1] = { id = id, units = units, worth = units * priceOf(id), need = short }
                         empty = empty + short

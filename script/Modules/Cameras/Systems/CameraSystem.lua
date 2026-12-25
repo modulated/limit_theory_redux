@@ -4,7 +4,9 @@ local Camera = require("Modules.Cameras.Components")
 
 ---@class (exact) CameraSystem
 ---@overload fun(): CameraSystem
-local CameraSystem = Class("CameraSystem", function(self)
+local CameraSystem = Class("CameraSystem",
+    ---@param self CameraSystem
+    function(self)
     self:registerEvents()
 end)
 

@@ -13,7 +13,9 @@ local Component = require("Core.ECS.Component")
 ---@field pos Position
 ---@field rot Quat
 ---@field dirty boolean
-local TransformComponent = Subclass("TransformComponent", Component, function(self)
+local TransformComponent = Subclass("TransformComponent", Component,
+    ---@param self TransformComponent
+    function(self)
     self:setComponentName("Transform")
 
     self.posLocal = Position()

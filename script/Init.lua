@@ -35,10 +35,15 @@ end
     Importing all math functions (presumably from ffi and jit? Need Confirmation)
     into Global Table.
 ]]
-for k, v in pairs(math) do
-    if type(v) == 'function' then
-        rawset(_G, k, v)
+---@type string|nil
+local mathKey = next(math)
+while mathKey ~= nil do
+    ---@type (fun(...: number): ...: number)|number|nil
+    local mathVal = rawget(math, mathKey)
+    if type(mathVal) == 'function' then
+        rawset(_G, mathKey, mathVal)
     end
+    mathKey = next(math, mathKey)
 end
 
 ---- Global Variables
@@ -136,6 +141,7 @@ local builtins = {
 }
 
 -- Typedefs registered with Type library
+---@type [string, string][]
 local lua_typedefs = {
     { 'int8_t',   'Int8' },
     { 'int16_t',  'Int16' },

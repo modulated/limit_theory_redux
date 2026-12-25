@@ -512,8 +512,10 @@ local function wrapLines(cachedFont, text, maxW, maxLines)
     end
     ---@type string[]
     local lines = {}
+    ---@type string
     local cur = ""
     for word in text:gmatch("%S+") do
+        ---@type string
         local candidate = cur == "" and word or (cur .. " " .. word)
         if cachedFont:getSize(candidate).z <= maxW then
             cur = candidate

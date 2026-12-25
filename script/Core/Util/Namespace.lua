@@ -34,7 +34,11 @@ end
 ---@param srcName string
 function Namespace.Inject(dst, _dstName, src, srcName)
     keySource[dst] = keySource[dst] or {}
-    for k, v in pairs(src) do
+    ---@type string|nil
+    local k = next(src)
+    while k ~= nil do
+        ---@type ModuleValue|nil
+        local v = rawget(src, k)
         if type(v) ~= 'boolean' then
             -- We don't allow shadowing. If the type is there already, leave it.
             if not rawget(dst, k) then
@@ -42,6 +46,7 @@ function Namespace.Inject(dst, _dstName, src, srcName)
                 rawset(dst, k, v)
             end
         end
+        k = next(src, k)
     end
 end
 

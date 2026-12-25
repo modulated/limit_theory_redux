@@ -20,7 +20,9 @@
 ---@field trauma number
 ---@field rumble number
 ---@field lastTime number|nil
-local CameraShake = Class("CameraShake", function(self)
+local CameraShake = Class("CameraShake",
+    ---@param self CameraShake
+    function(self)
     self.maxYaw = 1.0
     self.maxPitch = 1.0
     self.maxRoll = 1.5
