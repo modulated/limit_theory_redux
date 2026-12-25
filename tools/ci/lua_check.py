@@ -772,6 +772,254 @@ def check_luarc_globals() -> list[Diagnostic]:
     return find_untyped_luarc_globals()
 
 
+# --------------------------------------------------------------------------- .luarc.json diagnostics
+
+LUALS_NEEDED_FILE_STATUS_VALUES = frozenset({
+    "Any", "Opened", "None", "Any!", "Opened!", "None!",
+})
+LUALS_SEVERITY_VALUES = frozenset({
+    "Error", "Warning", "Information", "Hint",
+    "Error!", "Warning!", "Information!", "Hint!",
+})
+# Diagnostic codes registered in pinned LuaLS 3.19.2 (script/proto/diagnostic.lua).
+# LuaLS validates `diagnostics.neededFileStatus` and `diagnostics.severity` with
+# `Type.Hash`, silently discarding the entire table if any single key is invalid.
+# Update this set whenever LUALS_VERSION is bumped.
+LUALS_DIAGNOSTIC_CODES = frozenset({
+    "ambiguity-1",
+    "assign-type-mismatch",
+    "await-in-sync",
+    "cast-local-type",
+    "cast-type-mismatch",
+    "circle-doc-class",
+    "close-non-object",
+    "code-after-break",
+    "codestyle-check",
+    "count-down-loop",
+    "deprecated",
+    "different-requires",
+    "discard-returns",
+    "doc-field-no-class",
+    "duplicate-doc-alias",
+    "duplicate-doc-field",
+    "duplicate-doc-param",
+    "duplicate-index",
+    "duplicate-set-field",
+    "empty-block",
+    "global-element",
+    "global-in-nil-env",
+    "incomplete-signature-doc",
+    "inject-field",
+    "invisible",
+    "lowercase-global",
+    "missing-fields",
+    "missing-global-doc",
+    "missing-local-export-doc",
+    "missing-parameter",
+    "missing-return",
+    "missing-return-value",
+    "name-style-check",
+    "need-check-nil",
+    "newfield-call",
+    "newline-call",
+    "no-unknown",
+    "not-yieldable",
+    "param-type-mismatch",
+    "redefined-local",
+    "redundant-parameter",
+    "redundant-return",
+    "redundant-return-value",
+    "redundant-value",
+    "return-type-mismatch",
+    "spell-check",
+    "trailing-space",
+    "unbalanced-assignments",
+    "undefined-doc-class",
+    "undefined-doc-name",
+    "undefined-doc-param",
+    "undefined-env-child",
+    "undefined-field",
+    "undefined-global",
+    "unknown-cast-variable",
+    "unknown-diag-code",
+    "unknown-operator",
+    "unreachable-code",
+    "unused-function",
+    "unused-label",
+    "unused-local",
+    "unused-vararg",
+})
+
+
+def load_luals_diagnostic_codes(luals_bin: str | None = None) -> frozenset[str]:
+    """Return valid LuaLS diagnostic codes from the installed LuaLS, else the pinned 3.19.2 set."""
+    if luals_bin:
+        diag_lua = Path(luals_bin).resolve().parent.parent / "script" / "proto" / "diagnostic.lua"
+        if diag_lua.is_file():
+            text = diag_lua.read_text(encoding="utf-8", errors="replace")
+            no_comments = "\n".join(re.sub(r"--.*$", "", line) for line in text.splitlines())
+            codes: set[str] = set()
+            for block in re.findall(r"m\.register\s*\{(.*?)\}", no_comments, re.DOTALL):
+                codes.update(re.findall(r"""['"]([a-z0-9-]+)['"]""", block))
+            if codes:
+                return frozenset(codes)
+    return LUALS_DIAGNOSTIC_CODES
+
+
+def _luarc_object_key_lines(luarc_text: str, section_key: str) -> tuple[int, dict[str, int]]:
+    """Return (section_line, key -> 1-based line) for a JSON object section in `.luarc.json`."""
+    section_line = 1
+    lines: dict[str, int] = {}
+    in_section = False
+    section_pat = re.compile(rf'"{re.escape(section_key)}"\s*:\s*\{{')
+    key_pat = re.compile(r'^\s*"([^"]+)"\s*:')
+    for number, line in enumerate(luarc_text.splitlines(), start=1):
+        if not in_section:
+            if section_pat.search(line):
+                section_line = number
+                in_section = True
+                if "}" in line.split("{", 1)[1]:
+                    in_section = False
+            continue
+        if "}" in line:
+            before_close = line.split("}", 1)[0]
+            m = key_pat.match(before_close)
+            if m:
+                lines.setdefault(m.group(1), number)
+            break
+        m = key_pat.match(line)
+        if m:
+            lines.setdefault(m.group(1), number)
+    return section_line, lines
+
+
+def find_invalid_luarc_diagnostics(
+    luarc_path: Path = REPO_ROOT / ".luarc.json",
+    valid_codes: Iterable[str] | None = None,
+    luals_bin: str | None = None,
+) -> list[Diagnostic]:
+    """Validate `.luarc.json` `diagnostics.neededFileStatus` and `diagnostics.severity`."""
+    text = luarc_path.read_text(encoding="utf-8")
+    data = json.loads(text)
+    rel = normalize_rel_path(luarc_path)
+    allowed_codes = frozenset(valid_codes) if valid_codes is not None else load_luals_diagnostic_codes(luals_bin)
+    found: list[Diagnostic] = []
+
+    nfs = data.get("diagnostics.neededFileStatus")
+    sev = data.get("diagnostics.severity")
+    nfs_sec_line, nfs_lines = _luarc_object_key_lines(text, "diagnostics.neededFileStatus")
+    sev_sec_line, sev_lines = _luarc_object_key_lines(text, "diagnostics.severity")
+
+    if not isinstance(nfs, dict):
+        found.append(Diagnostic(
+            "luarc-diagnostics",
+            rel,
+            nfs_sec_line,
+            1,
+            "error",
+            "invalid-luarc-diagnostics",
+            "'diagnostics.neededFileStatus' in .luarc.json must be a JSON object",
+        ))
+    if not isinstance(sev, dict):
+        found.append(Diagnostic(
+            "luarc-diagnostics",
+            rel,
+            sev_sec_line,
+            1,
+            "error",
+            "invalid-luarc-diagnostics",
+            "'diagnostics.severity' in .luarc.json must be a JSON object",
+        ))
+
+    if isinstance(nfs, dict):
+        for key, val in nfs.items():
+            line = nfs_lines.get(key, nfs_sec_line)
+            if key not in allowed_codes:
+                found.append(Diagnostic(
+                    "luarc-diagnostics",
+                    rel,
+                    line,
+                    1,
+                    "error",
+                    "unknown-luarc-diagnostic",
+                    f"unknown diagnostic code '{key}' in diagnostics.neededFileStatus "
+                    f"(not recognized by LuaLS {LUALS_VERSION}; invalid keys cause LuaLS to "
+                    "silently discard the entire diagnostics.neededFileStatus table)",
+                ))
+            if not isinstance(val, str) or val not in LUALS_NEEDED_FILE_STATUS_VALUES:
+                allowed_str = ", ".join(sorted(LUALS_NEEDED_FILE_STATUS_VALUES))
+                found.append(Diagnostic(
+                    "luarc-diagnostics",
+                    rel,
+                    line,
+                    1,
+                    "error",
+                    "invalid-luarc-diagnostics",
+                    f"invalid value {val!r} for '{key}' in diagnostics.neededFileStatus "
+                    f"(expected one of: {allowed_str})",
+                ))
+
+    if isinstance(sev, dict):
+        for key, val in sev.items():
+            line = sev_lines.get(key, sev_sec_line)
+            if key not in allowed_codes:
+                found.append(Diagnostic(
+                    "luarc-diagnostics",
+                    rel,
+                    line,
+                    1,
+                    "error",
+                    "unknown-luarc-diagnostic",
+                    f"unknown diagnostic code '{key}' in diagnostics.severity "
+                    f"(not recognized by LuaLS {LUALS_VERSION}; invalid keys cause LuaLS to "
+                    "silently discard the entire diagnostics.severity table)",
+                ))
+            if not isinstance(val, str) or val not in LUALS_SEVERITY_VALUES:
+                allowed_str = ", ".join(sorted(LUALS_SEVERITY_VALUES))
+                found.append(Diagnostic(
+                    "luarc-diagnostics",
+                    rel,
+                    line,
+                    1,
+                    "error",
+                    "invalid-luarc-diagnostics",
+                    f"invalid value {val!r} for '{key}' in diagnostics.severity "
+                    f"(expected one of: {allowed_str})",
+                ))
+
+    if isinstance(nfs, dict) and isinstance(sev, dict):
+        only_nfs = sorted(set(nfs) - set(sev))
+        only_sev = sorted(set(sev) - set(nfs))
+        for key in only_nfs:
+            found.append(Diagnostic(
+                "luarc-diagnostics",
+                rel,
+                nfs_lines.get(key, nfs_sec_line),
+                1,
+                "error",
+                "luarc-diagnostics-mismatch",
+                f"diagnostic '{key}' is in diagnostics.neededFileStatus but missing from diagnostics.severity "
+                "(keep both tables in sync)",
+            ))
+        for key in only_sev:
+            found.append(Diagnostic(
+                "luarc-diagnostics",
+                rel,
+                sev_lines.get(key, sev_sec_line),
+                1,
+                "error",
+                "luarc-diagnostics-mismatch",
+                f"diagnostic '{key}' is in diagnostics.severity but missing from diagnostics.neededFileStatus "
+                "(keep both tables in sync)",
+            ))
+
+    return found
+
+
+def check_luarc_diagnostics(luals_bin: str | None = None) -> list[Diagnostic]:
+    return find_invalid_luarc_diagnostics(luals_bin=luals_bin)
+
+
 # --------------------------------------------------------------------------- global namespace sync
 
 GLOBALS_META_REL = "engine/lib/phx/script/meta_manual/Globals.lua"
@@ -1362,9 +1610,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.mode == "changed":
         target_files = get_changed_lua_files(args.base_ref)
         if not target_files:
-            early_diags = [] if args.skip_python_checks else check_luarc_globals() + check_libphx_stub_sync()
+            early_diags = (
+                []
+                if args.skip_python_checks
+                else check_luarc_globals() + check_luarc_diagnostics() + check_libphx_stub_sync()
+            )
             if early_diags:
-                print("\n=== .luarc.json globals & libphx stub sync ===")
+                print("\n=== .luarc.json config & libphx stub sync ===")
                 for d in early_diags:
                     print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
                 emit_annotations(early_diags)
@@ -1536,6 +1788,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"found {len(no_unknown_diags)} `no-unknown` diagnostic(s).")
 
     luarc_global_diags: list[Diagnostic] = []
+    luarc_diag_diags: list[Diagnostic] = []
     namespace_sync_diags: list[Diagnostic] = []
     libphx_stub_diags: list[Diagnostic] = []
     if not args.skip_python_checks:
@@ -1544,6 +1797,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         for d in luarc_global_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(luarc_global_diags)} untyped global(s) in .luarc.json.")
+
+        print("\n=== .luarc.json diagnostics ===")
+        luarc_diag_diags = check_luarc_diagnostics(luals_bin=luals_bin)
+        for d in luarc_diag_diags:
+            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+        print(f"found {len(luarc_diag_diags)} invalid diagnostic config issue(s) in .luarc.json.")
 
         print("\n=== global namespace sync ===")
         namespace_sync_diags = check_namespace_sync()
@@ -1570,6 +1829,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         + runtime_cast_diags
         + no_unknown_diags
         + luarc_global_diags
+        + luarc_diag_diags
         + namespace_sync_diags
         + libphx_stub_diags
     )
