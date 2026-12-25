@@ -166,6 +166,12 @@ local function describeRock(game, e, reach)
     end
     local def, mount = game:miningMount(nil, "mining")
     if not def then return "Needs a Mining Laser", ROCK, true end
+    local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
+    local AsteroidOre = require("Shared.Helpers.AsteroidOre")
+    local ore = AsteroidOre.ofEntity(e.entity)
+    if ore and MiningClaims:poaching(ore.id, game.simTime or 0) then
+        return "Claimed: needs a mining permit", { 1.0, 0.75, 0.35 }
+    end
     if e.distance > reach then return "Fly closer to mine", ROCK end
     return keyHint(mount, "mine", "Mining Laser"), ROCK
 end

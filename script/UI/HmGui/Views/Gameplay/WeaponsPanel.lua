@@ -202,6 +202,7 @@ function WeaponsPanel.drawGroup(status, slot, size, width, scale, lit, quiet)
         readout = readout,
         readoutColor = lead.firing and C.text or (off and C.sub or shotCol),
         tooltip = not quiet and {
+            key = "weapon:" .. tostring(status.group),
             title = WeaponsPanel.contents(status.guns),
             meta = st.word .. (order and " at " .. order.name or "")
                 .. (status.ammo and string.format("  ·  %d left", status.ammo) or ""),

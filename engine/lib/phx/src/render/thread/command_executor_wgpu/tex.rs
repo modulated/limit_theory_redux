@@ -579,6 +579,25 @@ impl WgpuCommandExecutor {
         if src_mip >= src_tex.mip_level_count() || dst_mip >= dst_tex.mip_level_count() {
             return;
         }
+        // Past the edge of either level is an error that ends the game
+        let mip_size = |tex: &wgpu::Texture, mip: u32| {
+            let size = tex.size();
+            [(size.width >> mip).max(1), (size.height >> mip).max(1)]
+        };
+        let (from, to) = (mip_size(&src_tex, src_mip), mip_size(&dst_tex, dst_mip));
+        let fits = [
+            size[0].min(from[0]).min(to[0]),
+            size[1].min(from[1]).min(to[1]),
+        ];
+        if fits != [size[0], size[1]] {
+            warn!(
+                "wgpu: CopyTexture of {}x{} cut to {}x{}, the smaller of the two levels",
+                size[0], size[1], fits[0], fits[1]
+            );
+        }
+        if fits[0] == 0 || fits[1] == 0 {
+            return;
+        }
         self.suspend_pass();
         let encoder = self.encoder();
         encoder.copy_texture_to_texture(
@@ -603,8 +622,8 @@ impl WgpuCommandExecutor {
                 aspect: wgpu::TextureAspect::All,
             },
             wgpu::Extent3d {
-                width: size[0],
-                height: size[1],
+                width: fits[0],
+                height: fits[1],
                 depth_or_array_layers: 1,
             },
         );

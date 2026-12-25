@@ -662,6 +662,10 @@ function SystemOverview:refresh(game)
         local rock = mining and info.field and info.asteroid and mining:rockFor(info.field, info.asteroid)
         if rock and game.knowsRock and game:knowsRock({ rock = rock }) then
             name = rock.yield < 1 and "Asteroid (Spent)" or string.format("Asteroid: %s", rock.item)
+            if rock.turning and rock.yield >= 1 then
+                name = string.format("%s, %d%% %s", name, math.floor((rock.turnShare or 0) * 100 + 0.5),
+                    rock.turning.displayName)
+            end
         end
         local spentRock = rock ~= nil and rock.yield < 1
         add({ entity = info.entity, name = name, kind = "Asteroid",

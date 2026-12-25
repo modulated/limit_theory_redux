@@ -3,10 +3,10 @@
 --- tinted header wash, tier tag notched into the top-right corner, scannable stat rows, active
 --- ability callout, and origin + mass/value footer).
 
-local HoverIntent = require("UI.HmGui.Components.HoverIntent")
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local TooltipOverlay = require("UI.HmGui.Components.Hud.TooltipOverlay")
 local C = E.color
 
 ---@class (exact) ItemCardBand
@@ -78,16 +78,18 @@ local function resolveLinkFont(fontName, size)
     return E.font(reqSize, weight)
 end
 
----@type ItemRef|nil
-local hoveredItem = nil
-
----@type { item: ItemDefinition, x: number, y: number }|nil
+---@type fun(target: ItemRef, alpha: number)
+local drawOverlay
 
 -- Whether an `[Item]` link held the mouse this frame, and last frame. HmGui
 -- gives the hover to the innermost box only, so a link inside a clickable
 -- row takes it from the row; the row asks `linkHeldMouse` to know it was
 -- still pointed at (StationFrame.row).
 local linkOver, linkWasOver = false, false
+
+TooltipOverlay.registerEndFrame("item", function()
+    linkWasOver, linkOver = linkOver, false
+end)
 
 --- Whether an `[Item]` link had the mouse last frame.
 ---@return boolean
@@ -96,11 +98,15 @@ function ItemTooltip.linkHeldMouse()
 end
 
 --- Register an item (ItemDefinition, id, fitting, or name) as hovered for this
---- frame so `ItemTooltip.renderOverlay()` draws its tooltip near the cursor.
+--- frame so the shared tooltip overlay draws its card near the cursor.
 ---@param itemOrId ItemRef|nil
 function ItemTooltip.hover(itemOrId)
     if itemOrId then
-        hoveredItem = itemOrId
+        local def = ItemTiers.resolveItem(itemOrId)
+        local key = "item:" .. (def and tostring(def.id) or tostring(itemOrId))
+        TooltipOverlay.submit("item", key, function(alpha)
+            drawOverlay(itemOrId, alpha)
+        end)
     end
 end
 
@@ -140,7 +146,7 @@ function ItemTooltip.link(itemOrId, opts)
 
     if isOver then linkOver = true end
     if isOver and item then
-        hoveredItem = item
+        ItemTooltip.hover(item)
         -- The item's menu (ItemActions); a row the link sits in opens its
         -- own after this, which replaces it: one menu, the row's
         if Input:mouse():isPressed(MouseControl.Right) then
@@ -656,21 +662,9 @@ function ItemTooltip.openOnMarket(item)
     openItemOnMarket(item)
 end
 
----@type HoverIntentState<ItemRef>
-local intent = HoverIntent.new()
-
-function ItemTooltip.renderOverlay()
-    linkWasOver, linkOver = linkOver, false
-    local hovered = hoveredItem
-    hoveredItem = nil
-    if require("UI.HmGui.Views.Gameplay.ContextMenu").isOpen() then hovered = nil end
-    -- Shown after a short hover and faded in and out (HoverIntent), keyed by
-    -- the item so a fitting or a row redrawn each frame counts as the same
-    local def = hovered and ItemTiers.resolveItem(hovered)
-    local key = def and tostring(def.id) or (hovered and tostring(hovered)) or nil
-    local target, alpha = HoverIntent.step(intent, hovered, key)
-    if not target then return end
-
+---@param target ItemRef
+---@param alpha number
+drawOverlay = function(target, alpha)
     local data = ItemTiers.describe(target)
     if not data then return end
 
@@ -764,6 +758,10 @@ function ItemTooltip.renderOverlay()
     Gui:endContainer() -- body
     Gui:endContainer() -- content col
     TooltipFrame.finish()
+end
+
+function ItemTooltip.renderOverlay()
+    TooltipOverlay.renderOverlay()
 end
 
 return ItemTooltip

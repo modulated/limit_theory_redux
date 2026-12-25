@@ -9,6 +9,7 @@ local AsteroidOre = require("Shared.Helpers.AsteroidOre")
 --- transitions.
 ---@class (exact) AsteroidVisuals
 ---@field oreColor fun(oreName: string|nil, rotSeed: integer): number, number, number, number
+---@field turningColor fun(oreName: string|nil, turnName: string|nil, share: number, rotSeed: integer): number, number, number, number
 ---@field shapeOf fun(rotSeed: integer, fractureStage?: integer|nil): number, number, number
 ---@field meshIndexOf fun(rotSeed: integer, poolSize: integer, stageOffset?: integer|nil): integer
 ---@field packTintShape fun(tintVal: number, shapeVal: number): number
@@ -53,6 +54,8 @@ local ORE_PALETTES = {
     Hydrogen            = { r = 0.90, g = 1.04, b = 1.18, rough = 0.70 }, -- frosted cryo-rock
     Helium              = { r = 0.94, g = 1.04, b = 1.12, rough = 0.72 },
     Nitrogen            = { r = 0.86, g = 0.98, b = 1.14, rough = 0.74 },
+    ["Singing Quartz"]  = { r = 1.22, g = 0.92, b = 1.18, rough = 0.55 }, -- pale rose crystal
+    Nightglass          = { r = 0.34, g = 0.32, b = 0.46, rough = 0.55 }, -- black glass
     Oxygen              = { r = 0.84, g = 1.06, b = 1.20, rough = 0.68 },
 }
 
@@ -191,6 +194,19 @@ function AsteroidVisuals.packTintShape(tintVal, shapeVal)
     return a * 1024 + b
 end
 
+--- The tint of a rock on its way from one ore to another.
+---@param oreName string|nil
+---@param turnName string|nil what it is turning to (nil: nothing)
+---@param share number how far, 0..1
+---@param rotSeed integer
+---@return number r, number g, number b, number roughness
+function AsteroidVisuals.turningColor(oreName, turnName, share, rotSeed)
+    local r, g, b, rough = AsteroidVisuals.oreColor(oreName, rotSeed)
+    if not turnName or share <= 0 then return r, g, b, rough end
+    local r2, g2, b2, rough2 = AsteroidVisuals.oreColor(turnName, rotSeed)
+    return r + (r2 - r) * share, g + (g2 - g) * share, b + (b2 - b) * share, rough + (rough2 - rough) * share
+end
+
 --- Complete deterministic visual traits for a belt asteroid.
 ---@param beltEntity Entity|nil
 ---@param asteroid BeltAsteroidRecord { rotSeed, scale, ... }
@@ -198,12 +214,13 @@ end
 ---@return number r, number g, number b, number roughness, number sx, number sy, number sz, integer meshIndex
 function AsteroidVisuals.forAsteroid(beltEntity, asteroid, poolSize)
     local seed = asteroid and asteroid.rotSeed or 0
-    local oreName = nil
+    ---@type string|nil, string|nil, number
+    local oreName, turnName, share = nil, nil, 0
     if beltEntity then
-        local ore = AsteroidOre.forAsteroid(beltEntity, asteroid)
-        oreName = ore and ore.displayName or nil
+        local ore, _, turning, far = AsteroidOre.forAsteroid(beltEntity, asteroid)
+        oreName, turnName, share = ore.displayName, turning and turning.displayName, far
     end
-    local r, g, b, rough = AsteroidVisuals.oreColor(oreName, seed)
+    local r, g, b, rough = AsteroidVisuals.turningColor(oreName, turnName, share, seed)
     local sx, sy, sz = AsteroidVisuals.shapeOf(seed)
     local meshIndex = AsteroidVisuals.meshIndexOf(seed, poolSize or 8)
     return r, g, b, rough, sx, sy, sz, meshIndex

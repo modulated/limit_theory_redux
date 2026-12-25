@@ -68,9 +68,9 @@ HeadlessEnv.setGlobal("Mesh", {
 })
 
 -- Only the shapes matter here, not what they are made of
-package.loaded["Shared.Registries.Materials"] = { DriveGlow = {}, DriveMetal = {} }
+package.loaded["Shared.Registries.Materials"] = { DriveGlow = {}, DriveMetal = {}, StationWindow = {} }
 local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
-for _, name in ipairs({ "metalMaterial", "shipTrim", "emissiveMaterial", "beaconMaterial" }) do
+for _, name in ipairs({ "metalMaterial", "shipTrim", "emissiveMaterial", "stationWindowMaterial", "beaconMaterial" }) do
     rawset(MeshBuilder, name, function() return {} end)
 end
 local StationModels = require("Shared.Gen.Models.StationModels")

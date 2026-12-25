@@ -12,7 +12,7 @@
 // whoever looks: turning smoothly as one flies round it, it never shows less
 // of its face than LEAN allows.
 
-const int STEPS = 60;
+const int STEPS = 32;
 const float LEAN = 1.02;    // the most it tips away from the eye, radians
 const int CRYSTALS = 26;
 const float RIM = 1.95;     // how far out the dust reaches
@@ -86,13 +86,14 @@ void main() {
       if (r > RIM) continue;
       // Thin at the edge, drawn in towards the pit from above and below
       float sheet = 0.035 + 0.045 * r + 0.16 * exp(-r * 4.5);
-      float h = p.y - 0.05 * sin(atan(p.z, p.x) * 2.0 + seed) * r;
+      float ang = atan(p.z, p.x);
+      float h = p.y - 0.05 * sin(ang * 2.0 + seed) * r;
       float slab = exp(-h * h / (sheet * sheet));
       if (slab < 0.02) continue;
-      float turn = atan(p.z, p.x) + 2.6 * log(r + 0.1) + spin;
+      float turn = ang + 2.6 * log(r + 0.1) + spin;
       vec2 c = vec2(cos(turn), sin(turn));
       float broad = fbm(vec3(c * 1.9, r * 2.6 + h * 2.0 + seed));
-      float fine = fbm(vec3(c * 4.5, r * 11.0 + h * 9.0 + seed));
+      float fine = vnoise(vec3(c * 4.5, r * 11.0 + h * 9.0 + seed));
       float dens = clamp((broad * 0.62 + fine * 0.46 - 0.50) * 6.0, 0.0, 1.0) * slab
                  * smoothstep(RIM, 0.75, r + 0.5 * (broad - 0.5)) * smoothstep(pit * 0.9, pit * 1.5, r);
       if (dens < 0.004) continue;
@@ -110,21 +111,23 @@ void main() {
   a = 1.0 - (1.0 - a) * through;
 
   float near = inPit > 0.0 ? min(inPit, far) : far;
-  int count = int(ceil(float(CRYSTALS) * crust));
-  float drift = time * 0.02 + churn * 0.05;
-  for (int i = 0; i < count; i++) {
-    vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
-    float r = 0.50 + 1.25 * h.y, an = h.x * 6.2831853 - drift / r;
-    vec3 c = vec3(cos(an) * r, 0.16 * (h.z - 0.5), sin(an) * r);
-    vec3 n;
-    float l = (0.035 + 0.13 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
-    float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.18 + 0.16 * k.x), n);
-    if (t > 0.0 && t < near) {
-      near = t;
-      vec3 stone = riftCrystalColor(ro + d * t, n, d, sun, vec3(1.0, 0.6, 0.45) * (0.05 + 0.35 * restless));
-      float sunk = t > mid ? mix(1.0, through, 0.7) : mix(1.0, through, 0.25);  // half lost in the dust
-      col = stone * sunk + dust * (1.0 - sunk);
-      a = 1.0;
+  if (near > mid - RIFT_BOUND) {
+    int count = int(ceil(float(CRYSTALS) * crust));
+    float drift = time * 0.02 + churn * 0.05;
+    for (int i = 0; i < count; i++) {
+      vec3 h = hash33(vec3(float(i), seed, 21.0)), k = hash33(vec3(float(i), seed, 27.0));
+      float r = 0.50 + 1.25 * h.y, an = h.x * 6.2831853 - drift / r;
+      vec3 c = vec3(cos(an) * r, 0.16 * (h.z - 0.5), sin(an) * r);
+      vec3 n;
+      float l = (0.035 + 0.13 * k.y * k.y * k.y) * riftLeft(i, CRYSTALS);
+      float t = riftCrystal(ro, d, c, normalize(k - 0.5), l, l * (0.18 + 0.16 * k.x), n);
+      if (t > 0.0 && t < near) {
+        near = t;
+        vec3 stone = riftCrystalColor(ro + d * t, n, d, sun, vec3(1.0, 0.6, 0.45) * (0.05 + 0.35 * restless));
+        float sunk = t > mid ? mix(1.0, through, 0.7) : mix(1.0, through, 0.25);  // half lost in the dust
+        col = stone * sunk + dust * (1.0 - sunk);
+        a = 1.0;
+      }
     }
   }
 

@@ -5,6 +5,7 @@ local CoreComponents = require("Modules.Core.Components")
 local Units = require("Shared.Units")
 local CelestialComponents = require("Modules.CelestialObjects.Components")
 local AsteroidColliders = require("Modules.CelestialObjects.Systems.AsteroidColliders")
+local AsteroidMotion = require("Modules.CelestialObjects.Systems.AsteroidMotion")
 
 --- The dense asteroid fields of the current system's belts, as places: one
 --- invisible anchor per field (the way resource zones have theirs), so the
@@ -21,6 +22,7 @@ local AsteroidColliders = require("Modules.CelestialObjects.Systems.AsteroidColl
 
 ---@class (exact) AsteroidFields
 ---@field places AsteroidFieldPlace[]
+---@field rocksNear fun(belts: Entity[], target: Position, reach: number, ship: Position, shipReach: number, out: SidestepBall[])
 ---@field stopAlong fun(asteroids: BeltAsteroidRecord[], field: AsteroidField, ux: number, uy: number, uz: number, standoff: number, clearance: number): number
 local AsteroidFields = {
     places = {},
@@ -91,6 +93,41 @@ function AsteroidFields:enterSystem(game)
         end
     end
     if n > 0 then Log.Debug("AsteroidFields: %d fields anchored", n) end
+end
+
+--- The belts' rocks near a target and near a ship, as balls to keep clear of
+--- (AutoPilotSystem:nearby), added to `out`. The rock the target is, or lies
+--- in, is left out. From the belts' own lists: at warp the rocks ahead are not
+--- there yet.
+---@param belts Entity[]
+---@param target Position
+---@param reach number
+---@param ship Position
+---@param shipReach number
+---@param out SidestepBall[]
+function AsteroidFields.rocksNear(belts, target, reach, ship, shipReach, out)
+    for _, belt in ipairs(belts) do
+        local beltCmp = belt:isValid() and belt:get(CelestialComponents.AsteroidBelt)
+        if beltCmp then
+            local ox, oy, oz = originOf(belt)
+            local tx, ty, tz = target.x - ox, target.y - oy, target.z - oz
+            local sx, sy, sz = ship.x - ox, ship.y - oy, ship.z - oz
+            for _, a in ipairs(beltCmp:getAsteroidData() or {}) do
+                local dx, dy, dz = a.px - tx, a.py - ty, a.pz - tz
+                local offSq = dx * dx + dy * dy + dz * dz
+                local ex, ey, ez = a.px - sx, a.py - sy, a.pz - sz
+                if not a.depleted and (offSq < reach * reach
+                    or ex * ex + ey * ey + ez * ez < shipReach * shipReach) then
+                    local span = AsteroidColliders.span(a)
+                    if offSq > (span * 0.6) ^ 2 then
+                        -- (it drifts a little about its place)
+                        out[#out + 1] = { x = ox + a.px, y = oy + a.py, z = oz + a.pz,
+                            r = span + a.scale * AsteroidMotion.DRIFT_SHARE }
+                    end
+                end
+            end
+        end
+    end
 end
 
 -- Rocks this near the line a ship comes in on are in its way (game units)
@@ -174,6 +211,7 @@ end
 ---@param shipPos Position
 ---@return OverviewEntry[]
 function AsteroidFields:overviewEntries(shipPos)
+    local OreTurning = require("Modules.Exploration.Managers.OreTurning")
     ---@type OverviewEntry[]
     local out = {}
     if not shipPos then return out end
@@ -182,9 +220,11 @@ function AsteroidFields:overviewEntries(shipPos)
             local p = place.position
             local dx, dy, dz = shipPos.x - p.x, shipPos.y - p.y, shipPos.z - p.z
             local radius = place.field.radius
+            local turning, far = OreTurning:reading(place.belt, place.field)
             out[#out + 1] = {
                 entity = place.anchor,
-                name = place.name,
+                name = turning and string.format("%s (%d%% turned to %s)", place.name,
+                    math.floor(far * 100 + 0.5), turning.displayName) or place.name,
                 kind = "Field",
                 category = "asteroid",
                 distance = math.max(0, math.sqrt(dx * dx + dy * dy + dz * dz) - radius),

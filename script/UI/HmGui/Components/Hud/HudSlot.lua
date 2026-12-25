@@ -17,6 +17,7 @@
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
 local TooltipFrame = require("UI.HmGui.Components.Hud.TooltipFrame")
+local TooltipOverlay = require("UI.HmGui.Components.Hud.TooltipOverlay")
 local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 
 local C = E.color
@@ -31,6 +32,7 @@ local TIP_BORDER  = E.alpha(C.teal, 0.45)
 local TIP_W       = 212
 
 ---@class (exact) HudSlotTooltipSpec
+---@field key? string stable HoverIntent identity key across per-frame status updates
 ---@field title string
 ---@field meta string
 ---@field metaColor Color
@@ -76,7 +78,7 @@ local TIP_W       = 212
 ---@field slotHeight fun(size?: number, scale?: number, lined?: boolean): number
 ---@field clearTooltip fun()
 ---@field queueTooltip fun(spec: HudSlotTooltipSpec|nil)
----@field drawTooltip fun(spec: HudSlotTooltipSpec|nil)
+---@field drawTooltip fun(spec: HudSlotTooltipSpec|nil, alpha?: number)
 ---@field flushTooltip fun()
 ---@field draw fun(spec: HudSlotSpec): boolean
 local HudSlot = {}
@@ -86,9 +88,6 @@ HudSlot.FRAME_INSET = 10 -- the square at rest = SIZE - FRAME_INSET (38px): room
 HudSlot.CORNER = 5       -- how long a corner's arms are at the least
 HudSlot.STRIP_GAP = 2    -- vertical gap between badge strips and the slot
 HudSlot.STRIP_PAD_Y = 2  -- 1px top + 1px bottom border height on badge pills
-
----@type HudSlotTooltipSpec|nil
-local pendingTooltip = nil
 
 --- How long each corner's arms are: from a bare corner to half a side, where
 --- they meet and close the square.
@@ -165,23 +164,27 @@ function HudSlot.slotHeight(size, scale, lined)
     return stripH + HudSlot.STRIP_GAP + d + (HudSlot.STRIP_GAP + stripH) * (lined and 2 or 1)
 end
 
---- Clear any queued hover tooltip before rendering a row of slots.
+--- Clear any queued slot tooltip and dismiss an active one immediately.
 function HudSlot.clearTooltip()
-    pendingTooltip = nil
+    TooltipOverlay.dismiss("slot")
 end
 
---- Queue a hover tooltip to be rendered after the dimmed bar container closes.
+--- Queue a hover tooltip to be rendered in the shared end-of-frame overlay pass.
 ---@param spec HudSlotTooltipSpec|nil
 function HudSlot.queueTooltip(spec)
     if spec ~= nil then
-        pendingTooltip = spec
+        local key = "slot:" .. (spec.key or (spec.title .. "|" .. (spec.hints[1] or "")))
+        TooltipOverlay.submit("slot", key, function(alpha)
+            HudSlot.drawTooltip(spec, alpha)
+        end)
     end
 end
 
 --- Render a slot tooltip immediately at viewport-clamped cursor coordinates.
 --- Suppressed whenever `ContextMenu.isOpen()` is true.
 ---@param spec HudSlotTooltipSpec|nil
-function HudSlot.drawTooltip(spec)
+---@param alpha? number
+function HudSlot.drawTooltip(spec, alpha)
     if not spec or ContextMenu.isOpen() then return end
 
     local s = TooltipFrame.scale()
@@ -204,6 +207,7 @@ function HudSlot.drawTooltip(spec)
         boosted = true,
         height = tipH,
         scale = s,
+        alpha = alpha,
         preferAbove = true,
         gapX = 12,
         gapY = 12,
@@ -225,14 +229,9 @@ function HudSlot.drawTooltip(spec)
     TooltipFrame.finish()
 end
 
---- Flush and clear the queued hover tooltip under full group alpha.
---- Callers should wrap this in `Gui:setGroupAlpha(1)` (and restore prior group
---- alpha afterwards). Suppressed whenever `ContextMenu.isOpen()` is true.
+--- Flush via the shared end-of-frame tooltip overlay arbiter.
 function HudSlot.flushTooltip()
-    local spec = pendingTooltip
-    pendingTooltip = nil
-    if not spec or ContextMenu.isOpen() then return end
-    HudSlot.drawTooltip(spec)
+    TooltipOverlay.renderOverlay()
 end
 
 --- Draw a slot with its readout strip above and keycap strip below. Returns whether the cursor is over the slot column.

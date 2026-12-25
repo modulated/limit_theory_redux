@@ -154,14 +154,15 @@
 ---@field _curUvYMirror number|nil
 ---@field track MeshPartTrack|nil the part being added (`trackParts`)
 ---@field parts MeshPart[]|nil the parts added since `trackParts`
----@field new fun(mesh?: Mesh|nil): MeshBuilder
+---@field new fun(mesh?: Mesh|nil, uvY?: number|nil): MeshBuilder
 ---@field newBeacon fun(mesh?: Mesh|nil): MeshBuilder
 ---@field metalMaterial fun(paintColor?: number[]|nil, paintAttrib?: number[]|nil, texSet?: string|nil, shipReflectance?: number|nil, materialType?: MaterialType|nil): MaterialInstance
 ---@field trimMaterial fun(texSet?: string|nil, tintColor?: number[]|nil): MaterialInstance
 ---@field shipTrim fun(texSet?: string|nil, materialType?: MaterialType|nil, dims?: { length: number, beam: number, height?: number }|nil): MaterialInstance
 ---@field emissiveMaterial fun(r: number, g: number, b: number, intensity?: number|nil, materialType?: MaterialType|nil): MaterialInstance
+---@field stationWindowMaterial fun(color0: number[], color1: number[], color2: number[], color3: number[]): MaterialInstance
 ---@field beaconMaterial fun(r: number, g: number, b: number): MaterialInstance
----@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance }[], opts?: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
+---@field assemble fun(entries: { mesh: Mesh|MeshBuilder, material: MaterialInstance, lod?: boolean }[], opts?: MeshBuilderAssembleOpts|nil): MeshWithMaterial[]
 local MeshBuilder = {}
 MeshBuilder.__index = MeshBuilder
 
@@ -285,16 +286,19 @@ local function addDirectionalFrustum(self, center, length, axis, dir, rStart, rE
 end
 
 --- Create a new builder targeting an existing Mesh or a fresh `Mesh.Create()`.
+--- When `uvY` is provided, every emitted vertex stamps that value into `uv.y`
+--- (e.g. palette slot 0..3 for unified station window meshes).
 ---@param mesh Mesh|nil
+---@param uvY number|nil
 ---@return MeshBuilder
-function MeshBuilder.new(mesh)
+function MeshBuilder.new(mesh, uvY)
     return setmetatable({
         mesh = mesh or Mesh.Create(),
         mirrorX = false,
         autoBeaconPhase = false,
         _beaconIdx = 0,
-        _curUvY = nil,
-        _curUvYMirror = nil,
+        _curUvY = uvY,
+        _curUvYMirror = uvY,
     }, MeshBuilder)
 end
 
@@ -1441,6 +1445,27 @@ function MeshBuilder.emissiveMaterial(r, g, b, intensity, materialType)
     return mat
 end
 
+--- Create a 4-slot palette emissive material (`Materials.StationWindow`)
+--- indexed by vertex `uv.y` (0 = warm, 1 = dim, 2 = cool, 3 = accent).
+---@param color0 number[]
+---@param color1 number[]
+---@param color2 number[]
+---@param color3 number[]
+---@return MaterialInstance
+function MeshBuilder.stationWindowMaterial(color0, color1, color2, color3)
+    local Materials = require("Shared.Registries.Materials")
+    local mat = Materials.StationWindow:instance()
+    if mat and mat.params then
+        local p = mat:params()
+        if p.color0 then p.color0 = Vec3f(color0[1], color0[2], color0[3]) end
+        if p.color1 then p.color1 = Vec3f(color1[1], color1[2], color1[3]) end
+        if p.color2 then p.color2 = Vec3f(color2[1], color2[2], color2[3]) end
+        if p.color3 then p.color3 = Vec3f(color3[1], color3[2], color3[3]) end
+        mat:commit()
+    end
+    return mat
+end
+
 --- Create a blinking navigation beacon material (`Materials.Beacon`).
 ---@param r number
 ---@param g number
@@ -1574,7 +1599,8 @@ end
 --- Assemble a `MeshWithMaterial[]` list, skipping any empty builder meshes and
 --- automatically attaching multi-tier `LodMesh` chains built by Rust QEM
 --- decimation (keeping full-detail `mesh` intact for bounds and physics).
----@param entries { mesh: Mesh|MeshBuilder, material: MaterialInstance }[] list of `{ mesh = Mesh|MeshBuilder, material = MaterialInstance }`
+--- Entries may set `lod = false` to exempt a bucket from QEM decimation.
+---@param entries { mesh: Mesh|MeshBuilder, material: MaterialInstance, lod?: boolean }[] list of `{ mesh = Mesh|MeshBuilder, material = MaterialInstance, lod? = boolean }`
 ---@param opts MeshBuilderAssembleOpts|nil
 ---@return MeshWithMaterial[]
 function MeshBuilder.assemble(entries, opts)
@@ -1596,7 +1622,7 @@ function MeshBuilder.assemble(entries, opts)
         if m and m:getVertexCount() > 0 and e.material then
             ---@type LodMesh|nil
             local lodMesh = nil
-            if buildLod then
+            if buildLod and e.lod ~= false then
                 local triCount = math.floor(m:getIndexCount() / 3)
                 if triCount >= 120 then
                     lodMesh = LodMesh.FromMesh(m, 15.0, 0.45, 50.0, 0.18)
