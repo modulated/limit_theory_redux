@@ -10,15 +10,11 @@ When you finish an item, delete it here. When you find new work, add it here, no
 
 In order: each step builds on the one before.
 
-1. **Routes and waypoints.** Autopilot only flies to one target. Add a `NavigationComponent`
-   (ordered waypoints, current leg, route state) and a `NavigationSystem` that feeds
-   `AutoPilotSystem` one leg at a time. On `SystemMap`, shift-click appends a
-   waypoint and the route is drawn with an ETA per leg. Add a `ClearRoute` binding. Pure Lua.
-2. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
-   nearest side), NPC ships flying in as the player's does, and docking as a route waypoint.
-3. **Saves** (`script/Shared/Save/`). A saved NPC ship picks a new errand on load, and drifting
+1. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
+   nearest side), and NPC ships flying in as the player's does.
+2. **Saves** (`script/Shared/Save/`). A saved NPC ship picks a new errand on load, and drifting
    loot and shots in flight are not kept.
-4. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
+3. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
    - [ ] Ships the player can rename, and a fleet list away from the station screen (you can only
@@ -28,7 +24,7 @@ In order: each step builds on the one before.
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
-5. **NPCs and combat.** Still to do:
+4. **NPCs and combat.** Still to do:
    - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
          can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
          still choose when to fire.
@@ -176,7 +172,6 @@ GPU on a GTX 1660 class card at High, 60 fps on an integrated GPU at Low, and no
 4 ms of baking. Check them from `CAPTURE gpu_ms`.
 
 - [ ] Bake a low-resolution cube first and swap in the full one.
-- [ ] Clouds swirl oddly and land looks flat on some planets; judge it on a real GPU.
 - [ ] PG7 Performance: High is over budget (1.0-1.4 ms of planet on an RTX 2080 Ti at 1080p, so
       about 2.8 ms on a GTX 1660), mostly the air at 16 samples; Low and Medium are 0.5 and
       0.65-0.9 ms. Make High cheaper, then check the budgets on a mid-range GPU and an iGPU.
