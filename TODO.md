@@ -16,13 +16,9 @@ In order: each step builds on the one before.
    waypoint and the route is drawn with an ETA per leg. Add a `ClearRoute` binding. Pure Lua.
 2. **Docking** (started). Still to do: docking ports and an approach path (ships now appear
    inside the station), and docking as a route waypoint.
-4. **Obstacle avoidance.** Autopilot flies straight lines and can fly through a planet. Expose
-   `Physics::shape_cast`/`shape_overlap` (`engine/lib/phx/src/physics/physics.rs`) to Lua, then
-   steer around bodies' bounding spheres. Optional: smooth routes with a 3D Catmull-Rom or
-   Bézier curve.
-5. **Save persistence gaps** (`script/Shared/Save/`). Persist NPC ships across saves (they are
+3. **Save persistence gaps** (`script/Shared/Save/`). Persist NPC ships across saves (they are
    regenerated on load).
-6. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
+4. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
    - [ ] Ships the player can rename, and a fleet list away from the station screen (you can only
@@ -32,7 +28,7 @@ In order: each step builds on the one before.
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
-7. **NPCs and combat.** Still to do:
+5. **NPCs and combat.** Still to do:
    - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
          can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
          still choose when to fire.

@@ -20,12 +20,13 @@ local Sfx               = require("Shared.Audio.Sfx")
 --- Nearby asteroids become real entities (physics, selectable, mineable).
 --- Distant asteroids are batch-rendered by AsteroidBeltRenderer.
 ---
---- While the player's travel drive is engaged the rocks are only drawn:
---- every entity goes but those within `travelDrive.asteroidKeepRadius` of
---- where the autopilot is taking the ship, which are kept and spawned round
---- the destination instead, so nothing on the way is there to hit or to
---- steer round. Back at normal speed they spawn round the ship again, but
---- never one overlapping it (`asteroidClearance` beyond its hull).
+--- While the player's travel drive is engaged the rocks are only drawn: every
+--- entity goes, but the one the autopilot is flying to, so nothing on the way
+--- is there to hit or to steer round. As the warp ends (within
+--- `travelDrive.asteroidArrival` of the destination, or winding down) those
+--- within `asteroidKeepRadius` of the destination are put there, and back at
+--- normal speed they spawn round the ship again, but never one overlapping it
+--- (`asteroidClearance` beyond its hull).
 ---@class (exact) AsteroidFieldSystem
 ---@field setSpawnCaps fun(total: number, perUpdate: number)
 local AsteroidFieldSystem = {}
@@ -905,13 +906,21 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
         refX, refY, refZ = eye.x, eye.y, eye.z
     end
     local spawnRadius, despawnRadius = SPAWN_RADIUS, DESPAWN_RADIUS
+    ---@type Entity|nil
+    local flyingTo
     if warping then
-        local keep = Config.game.travelDrive.asteroidKeepRadius or 0
-        spawnRadius, despawnRadius = keep, keep
+        spawnRadius, despawnRadius = 0, 0
+        local ap = refEntity and refEntity:get(ConstructComponents.AutoPilot)
+        flyingTo = ap and ap:isActive() and ap:getTargetEntity() or nil
         if destination then
+            local cfg = Config.game.travelDrive
+            local dx, dy, dz = destination.x - refX, destination.y - refY, destination.z - refZ
+            local drive = refEntity and refEntity:get(ConstructComponents.TravelDrive)
+            if dx * dx + dy * dy + dz * dz < cfg.asteroidArrival ^ 2
+                or drive and drive:getState() == "decelerating" then
+                spawnRadius, despawnRadius = cfg.asteroidKeepRadius, cfg.asteroidKeepRadius
+            end
             refX, refY, refZ = destination.x, destination.y, destination.z
-        else
-            spawnRadius, despawnRadius = 0, 0
         end
     end
 
@@ -953,7 +962,7 @@ function AsteroidFieldSystem:update(dt, beltEntities, physicsWorld, refEntity)
                         local reach = clear.r + (a.scale or 0) * (a.mineScale or 1.0)
                         onShip = cx * cx + cy * cy + cz * cz < reach * reach
                     end
-                    if onShip or distSq > despawnRadius * despawnRadius then
+                    if entity ~= flyingTo and (onShip or distSq > despawnRadius * despawnRadius) then
                         despawnAsteroid(entity, physicsWorld)
                         removeSpawnedEntry(beltEntity, idx)
                         totalSpawned = totalSpawned - 1

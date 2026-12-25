@@ -169,9 +169,11 @@ Config.game = {
             reaction = 0.4,  -- seconds of travel allowed on top of the coast
         },
         -- While the drive is engaged the asteroid rocks are only drawn, not
-        -- there to hit (AsteroidFieldSystem), except within this distance of
-        -- where the autopilot is taking the ship; none are put back closer to
-        -- the ship than `asteroidClearance` beyond its hull.
+        -- there to hit (AsteroidFieldSystem). As the ship comes within
+        -- `asteroidArrival` of where it is going, those within
+        -- `asteroidKeepRadius` of the place are put there; none closer to the
+        -- ship than `asteroidClearance` beyond its hull.
+        asteroidArrival    = Units.km(2500),
         asteroidKeepRadius = Units.km(600),
         asteroidClearance  = Units.m(500),
         -- Warping to an asteroid field: how far out past its edge the ship

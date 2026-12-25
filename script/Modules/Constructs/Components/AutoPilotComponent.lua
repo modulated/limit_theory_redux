@@ -54,12 +54,10 @@ end
 ---@field _localOffsetZ number|nil
 ---@field _parentEntity Entity|nil
 ---@field _prevTargetPos Position|nil
----@field _detourBody Entity|string|nil
----@field _detourAxis { x: number, y: number, z: number }|Vec3f|nil
----@field _detourBestDist number|nil
----@field _detourStall number|nil
----@field detourPos Position|nil
----@field detourAround string|nil
+---@field path FlightPathPlan|nil the way round what is between the ship and its target
+---@field _pathAge number|nil seconds since the straight line was last looked at
+---@field _pathBest number|nil the least there has been left to go along it
+---@field _pathStall number|nil seconds since that got any less
 ---@field _stuckPrevDist number|nil
 ---@field _stuckTime number|nil
 ---@field interceptPos Position|nil
@@ -101,10 +99,10 @@ function AutoPilotComponent:clearFlightState()
     self._avoidTime = nil
     self._avoidX, self._avoidY, self._avoidZ = nil, nil, nil
     self._avoidAmount = nil
-    self._detourBody = nil
-    self._detourAxis = nil
-    self._detourStall = 0
-    self._detourBestDist = nil
+    self.path = nil
+    self._pathAge = nil
+    self._pathBest = nil
+    self._pathStall = 0
     self.targetVelX = 0
     self.targetVelY = 0
     self.targetVelZ = 0

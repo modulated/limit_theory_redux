@@ -1487,6 +1487,7 @@ function _ConfigCredits:formatted() end
 
 ---@class (exact) ConfigGameTravelDrive
 ---@field asteroidClearance number
+---@field asteroidArrival number
 ---@field asteroidKeepRadius number
 ---@field chargeRequired integer
 ---@field dropOut ConfigGameTravelDriveDropOut
