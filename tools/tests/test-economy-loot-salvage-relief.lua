@@ -192,6 +192,22 @@ do
     LootSystem:update(c.lifetime + 1.0, Position(c.tractorRange * 10, 0, 0), tinyHold, 100.0)
     check(#LootSystem.canisters == 0, "LootSystem:update expires canisters past lifetime")
 
+    -- A save keeps what is adrift, in its own system only
+    local adrift = assert(LootSystem:drop(Position(3, 4, 5), { { id = siderite.id, units = 6 } }, true, 2))
+    adrift.age = 40
+    local kept = LootSystem:snapshot(7)
+    LootSystem:clear()
+    LootSystem:restore(kept)
+    LootSystem:settle(8, nil, mockGame)
+    check(#LootSystem.canisters == 0, "a save's canisters stay out of another system")
+    LootSystem:restore(kept)
+    LootSystem:settle(7, nil, mockGame)
+    local again = LootSystem.canisters[1]
+    check(#LootSystem.canisters == 1 and again.contents[1].units == 6 and again.age == 40 and again.hot == true
+        and again.body:getPos().x == 3, "and float where they were in their own, as old as they were")
+    LootSystem:settle(7, nil, mockGame)
+    check(#LootSystem.canisters == 1, "once")
+
     LootSystem:clear()
     LootSystem.createEntity = origCreate
     LootSystem.destroyEntity = origDestroy

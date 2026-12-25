@@ -19,6 +19,19 @@ local SCAN_INTERVAL = 0.5
 
 function Patrolling:getName() return "Patrolling" end
 
+---@param _npc NpcRecord
+---@return SavedErrand|nil
+function Patrolling:errand(_npc)
+    ---@type NpcPoint[]
+    local nodes = {}
+    -- (the one it is flying to counts: it isn't there yet)
+    for i = math.max(1, (self.next or 1) - 1), #self.nodes do
+        local p = self.nodes[i]
+        nodes[#nodes + 1] = { x = p.x, y = p.y, z = p.z }
+    end
+    return #nodes > 0 and { kind = "patrol", nodes = nodes } or nil
+end
+
 function Patrolling:onStart(_npc, _ctx)
     self.next = 1
     self.scan = 0

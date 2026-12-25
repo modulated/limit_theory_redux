@@ -12,7 +12,19 @@ local PhysicsComponents = require("Modules.Physics.Components")
 --- (every `fullWarningInterval` seconds while the ship sits by it), until
 --- room is made or the canister drifts off: they last `lifetime` seconds.
 ---
---- Canisters belong to their system's scene: a jump clears them.
+--- Canisters belong to their system's scene: a jump clears them. A save
+--- keeps those of the system it is made in.
+---@class (exact) SavedCanister
+---@field at NpcPoint
+---@field contents LootEntry[]
+---@field age number
+---@field hot boolean|nil
+---@field pickupDelay number|nil
+
+---@class (exact) SavedCanisters
+---@field systemId integer
+---@field canisters SavedCanister[]
+
 ---@class (exact) LootEntry
 ---@field id integer
 ---@field units integer
@@ -42,6 +54,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 ---@field world Physics|nil
 ---@field game Meridian|nil
 ---@field count integer
+---@field waiting SavedCanisters|nil a loaded game's, until its system is filled
 ---@field createEntity fun(position: Position|{ x: number, y: number, z: number }, seed: GameSeed): Entity, RigidBody
 ---@field destroyEntity fun(canister: LootCanister)
 ---@field describe fun(contents: LootEntry[]): string
@@ -179,6 +192,44 @@ function LootSystem:removeAt(index)
         if list[i] == canister.label then table.remove(list, i) end
     end
     LootSystem.destroyEntity(canister)
+end
+
+---@param systemId integer
+---@return SavedCanisters
+function LootSystem:snapshot(systemId)
+    ---@type SavedCanister[]
+    local out = {}
+    for i, canister in ipairs(self.canisters) do
+        local p = canister.body:getPos()
+        ---@type LootEntry[]
+        local contents = {}
+        for j, entry in ipairs(canister.contents) do contents[j] = { id = entry.id, units = entry.units } end
+        out[i] = {
+            at = { x = p.x, y = p.y, z = p.z }, contents = contents,
+            age = canister.age, hot = canister.hot, pickupDelay = canister.pickupDelay,
+        }
+    end
+    return { systemId = systemId, canisters = out }
+end
+
+---@param state SavedCanisters
+function LootSystem:restore(state)
+    self.waiting = require("Shared.Save.SaveGame").copy(state)
+end
+
+--- Float the saved canisters again, once the system they were in is there.
+---@param systemId integer
+---@param world Physics|nil
+---@param game Meridian|nil
+function LootSystem:settle(systemId, world, game)
+    local state = self.waiting
+    self.waiting = nil
+    if not state or state.systemId ~= systemId then return end
+    self:attach(world, game)
+    for _, saved in ipairs(state.canisters) do
+        local canister = self:drop(saved.at, saved.contents, saved.hot, saved.pickupDelay)
+        if canister then canister.age = saved.age end
+    end
 end
 
 --- Every canister gone (a jump, a new game).

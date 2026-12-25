@@ -7,19 +7,28 @@ local Factions = require("Modules.NPC.Factions")
 --- shift is a wait; `NpcSystem:dock` is what puts the worker on the station's
 --- books, and undocking takes it off again.
 ---@class (exact) NpcShift: NpcAction
+---@field dock StationDock
 ---@field seconds number
 ---@field left number
----@overload fun(self: NpcShift, seconds: number): NpcShift
----@overload fun(seconds: number): NpcShift
+---@overload fun(self: NpcShift, dock: StationDock, seconds: number): NpcShift
+---@overload fun(dock: StationDock, seconds: number): NpcShift
 local Shift = Subclass("NpcShift", Action,
     ---@param self NpcShift
+    ---@param dock StationDock
     ---@param seconds number
-    function(self, seconds)
+    function(self, dock, seconds)
+    self.dock = dock
     self.seconds = seconds
     self.left = seconds
 end)
 
 function Shift:getName() return "On shift" end
+
+---@param _npc NpcRecord
+---@return SavedErrand|nil
+function Shift:errand(_npc)
+    return self.dock.key and { kind = "shift", dock = self.dock.key, seconds = self.left } or nil
+end
 
 ---@param npc NpcRecord
 ---@param _ctx NpcSystem
@@ -62,11 +71,15 @@ return function(_npc, _ctx)
             if not dock.outpost and system:canDock(worker, dock) then docks[#docks + 1] = dock end
         end
         if #docks == 0 then return nil end
+        -- (one it was on when the game was saved: the rest of it first)
+        local cut = worker.shiftLeft
+        worker.shiftLeft = nil
+        if cut then return { Actions.DockAt(cut.dock), Shift(cut.dock, cut.seconds), Actions.Undock() } end
         local dock = docks[system.rng:getInt(1, #docks)]
         local shift = system.rng:getUniformRange(cfg.shiftSeconds * 0.6, cfg.shiftSeconds * 1.4)
         return {
             Actions.DockAt(dock),
-            Shift(shift),
+            Shift(dock, shift),
             Actions.Undock(),
         }
     end, "Working a shift")

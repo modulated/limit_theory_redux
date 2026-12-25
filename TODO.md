@@ -12,9 +12,7 @@ In order: each step builds on the one before.
 
 1. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
    nearest side), and NPC ships flying in as the player's does.
-2. **Saves** (`script/Shared/Save/`). A saved NPC ship picks a new errand on load, and drifting
-   loot and shots in flight are not kept.
-3. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
+2. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.
    - [ ] Balance: trading inside one system pays only about 11,000 credits an hour (safe work pays
@@ -22,12 +20,10 @@ In order: each step builds on the one before.
          `luajit tools/economy-sim.lua --seeds 8 --prospector --trader`.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
-4. **NPCs and combat.** Still to do:
+3. **NPCs and combat.** Still to do:
    - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
          can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
          still choose when to fire.
-   - [ ] Prospecting follow-ups: hide unsurveyed belt compositions on the system map, and add a
-         world marker for surveyed rocks (see [doc/items.md](doc/items.md)).
    - [ ] Legacy's dust clouds (the streaking dust is upstream's SpeedFeelSystem, which
          replaced this fork's port of Legacy's flecks; the clouds need their texture pass and
          shader converted).
@@ -187,8 +183,6 @@ GPU on a GTX 1660 class card at High, 60 fps on an integrated GPU at Low, and no
 
 ## 6. Lua & Gameplay Correctness
 
-- [ ] **Gate sync:** sync jump gate positions with orbiting planets/rings (`script/Modules/Navigation/Managers/JumpGateGenerator.lua`,
-      `script/Modules/CelestialObjects/Systems/OrbitalSystem.lua`).
 - [ ] **Settings & core Lua utils:** fix `IOEx` `io.mkdir` (`script/Core/LuaExtensions/IOEx.lua`)
       and `InitFiles:writeUserInits` (`script/Core/Util/InitFiles.lua`); throttle
       `MemoryReporter` logging (`script/Modules/Profiling/MemoryReporter.lua`).

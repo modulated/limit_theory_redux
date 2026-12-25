@@ -152,6 +152,7 @@ end
 ---@field _lastDistress number|nil
 ---@field guards NpcRecord[]|nil the ships guarding it
 ---@field slot NpcPoint|nil a guard's place beside its charge, in the charge's frame
+---@field shiftLeft { dock: StationDock, seconds: number }|nil what is left of a worker's shift when the game was saved
 ---@field siegeSystemId integer|nil the system a player faction's siege is for
 ---@field campaignSystemId integer|nil the system a sovereign campaign defender belongs to
 ---@field campaignRole string|nil "flagship"|"escort"|"defender"|"scout" role within a sovereign campaign theater
@@ -1664,6 +1665,7 @@ function NpcSystem:populate(level, seed, systemId, now)
     local ls = Loaded.get("UI.LoadingScreen")
     self.populating = true
     self:prebuildHulls()
+    require("Modules.Economy.Systems.LootSystem"):settle(systemId, self.game.world, self.game)
     local settled = require("Modules.NPC.Residents").settle(self, systemId)
     for _, role in ipairs(settled and {} or ROLES) do
         for _ = 1, self:desiredCount(role, systemId) do
