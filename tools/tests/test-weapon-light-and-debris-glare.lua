@@ -214,6 +214,7 @@ local PhysicsComponents = require("Modules.Physics.Components")
 COMP.Transform = PhysicsComponents.Transform
 
 HeadlessEnv.setPreload("Modules.Rendering.Components", function()
+    ---@type table<string, nil>
     local PointLightKey = {}
     setmetatable(PointLightKey, {
         __call = function(_, color, radius, intensity)
@@ -232,6 +233,7 @@ HeadlessEnv.setPreload("Modules.Rendering.Components", function()
             }
         end,
     })
+    ---@type table<string, nil>
     local LightEffectKey = {}
     setmetatable(LightEffectKey, {
         __call = function(_, duration, fadeOutDuration, kind)
@@ -244,6 +246,7 @@ HeadlessEnv.setPreload("Modules.Rendering.Components", function()
             }
         end,
     })
+    ---@type table<string, nil>
     local RenderKey = {}
     setmetatable(RenderKey, {
         __call = function(_, fn)

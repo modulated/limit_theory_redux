@@ -134,6 +134,7 @@ end
 -- gets all available pages as strings
 ---@return table<string>
 function UIRouter:getAvailablePages()
+    ---@type string[]
     local pageNames = {}
     for name, _ in pairs(self.pages) do
         table.insert(pageNames, name)

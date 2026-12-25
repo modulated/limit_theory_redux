@@ -305,6 +305,7 @@ function GalaxyEconomy:seedGalaxy(galaxy, currentSystemId, now)
                     end
                 end
             end
+            ---@type table<string, boolean>
             local usedNames = {}
             local archPool = { "tradeHub", "refinery", "shipyard" }
             for i = 1, rng:getInt(1, cfg().provisionalStations or 3) do

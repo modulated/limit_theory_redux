@@ -192,6 +192,7 @@ local hullStretch = {}
 ---@type { x: number, y: number, z: number }
 local lastStretch = { x = 1, y = 1, z = 1 }
 HeadlessEnv.setGlobal("Mesh", { Create = function()
+    ---@type { addMesh?: fun(self: Mesh, other: Mesh), scale?: fun(self: Mesh, x: number, y: number, z: number) }
     local mesh = {}
     ---@param _ Mesh
     function mesh:addMesh(_) end
@@ -218,6 +219,13 @@ HeadlessEnv.setGlobal("RockIndex", {
         local found = {}
         ---@type table<integer, number>
         local dists = {}
+        ---@class (exact) TestRockIndex
+        ---@field clear? fun(self: TestRockIndex, n?: integer)
+        ---@field add? fun(self: TestRockIndex, x: number, y: number, z: number)
+        ---@field nearest? fun(self: TestRockIndex, lx: number, ly: number, lz: number, radius: number, k: integer): integer
+        ---@field within? fun(self: TestRockIndex, lx: number, ly: number, lz: number, radius: number): integer
+        ---@field getFound? fun(self: TestRockIndex, f: integer): integer
+        ---@field getFoundDistSq? fun(self: TestRockIndex, f: integer): number
         local idx = {}
         function idx:clear(_) pts = {} end
         ---@param x number
@@ -273,6 +281,7 @@ HeadlessEnv.setPreload("Shared.Registries.Materials", function()
     return {
         Asteroid = {
             instance = function()
+                ---@type table<string, number|boolean|string|Vec3f|Color>
                 local p = {}
                 return { params = function() return p end, commit = function() end }
             end,
@@ -283,6 +292,7 @@ HeadlessEnv.setPreload("Modules.Cameras.Managers.CameraManager", function()
     return { getEye = function() return cameraEye end }
 end)
 HeadlessEnv.setPreload("Modules.CelestialObjects.Systems.AsteroidMeshPool", function()
+    ---@type table<string, nil>
     local dummyMesh = {}
     return {
         getSize = function() return 4 end,

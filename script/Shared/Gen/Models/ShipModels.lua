@@ -3413,6 +3413,7 @@ local function buildDefensePlatformGeometry(hull, glow, trim, dims)
     local L, B, H = dims.length, dims.beam, dims.height
     local R = math.max(L, B) * 0.42
     local hH = H * 0.5
+    ---@type ShipEngineSpec[]
     local engines = {}
 
     -- Central octagonal armored fortress core

@@ -344,6 +344,7 @@ end
 local function makeMockShip(pos)
     local shield, maxShield = 40, 100
     local hull, maxHull = 50, 100
+    ---@type table<string, nil>
     local flight = {}
     local defense = {
         getMaxShield = function() return maxShield end,

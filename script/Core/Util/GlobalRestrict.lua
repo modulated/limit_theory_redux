@@ -8,6 +8,7 @@
 ---@field Off fun()
 local GlobalRestrict = {}
 
+---@type metatable
 local GlobalMT = {}
 ---@generic K, V
 ---@param _t table<K, V>

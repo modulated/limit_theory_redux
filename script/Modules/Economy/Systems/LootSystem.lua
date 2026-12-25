@@ -247,6 +247,7 @@ end
 ---@return LootEvent[] events
 function LootSystem:update(dt, shipPos, hold, now)
     local c = cfg()
+    ---@type LootEvent[]
     local events = {}
     for i = #self.canisters, 1, -1 do
         local canister = self.canisters[i]

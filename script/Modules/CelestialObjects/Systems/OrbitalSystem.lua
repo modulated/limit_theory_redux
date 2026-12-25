@@ -24,7 +24,9 @@ local OrbitalSystem = {}
 ---@param starSystem Entity The star system root entity
 ---@return OrbiterEntry[] orbiters, FollowerEntry[] followers
 function OrbitalSystem:collectOrbiters(starSystem)
+    ---@type OrbiterEntry[]
     local orbiters = {}
+    ---@type FollowerEntry[]
     local followers = {}
     self:_walkForOrbiters(starSystem, nil, orbiters, followers)
     return orbiters, followers

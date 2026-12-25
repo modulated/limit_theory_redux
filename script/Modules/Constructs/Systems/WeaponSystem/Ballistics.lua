@@ -43,6 +43,7 @@ local SAMPLE_POINT_FLOATS = 7
 local samplePointOut = ffi.new("float[?]", SAMPLE_POINT_FLOATS)
 local DEFAULT_MOTION_AMPLITUDE = 0.05
 local DEFAULT_MOTION_FREQUENCY = 0.5
+---@type { motionAmplitude?: number, motionFrequency?: number, viewDirection?: Vec3f, view?: Vec3f, minFacingDot?: number, spread?: number, trackingJitter?: number }
 local EMPTY = {}
 
 ---@class (exact) TargetPointSampleOptions
