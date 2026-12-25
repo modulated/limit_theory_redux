@@ -413,18 +413,15 @@ end
 function AsteroidBeltRenderer.createRenderFn(asteroidData, lodMesh, beltEntity)
     local inst_shader = Cache.Shader('wvp_instanced_tex', 'material/asteroid_instanced')
     local asteroid_tex = Cache.Texture('rock/01_d', false, true)
-    local asteroid_norm = Cache.Texture('rock/01_n')
-    local asteroid_rough = Cache.Texture('rock/01_r')
+    local asteroid_norm = Cache.Texture('rock/01_n', false, false, true)
     asteroid_tex:genMipmap() -- sampled with `Samplers.LinearMipRepeatAniso`
     asteroid_norm:genMipmap()
-    asteroid_rough:genMipmap()
 
     local libphx = require('libphx').lib
     local InstanceParams = inst_shader:blockType('InstanceParams')
     local materialGroup = BindGroupDesc.Create(inst_shader, 1)
     materialGroup:texture('texDiffuse', asteroid_tex:view(), Samplers.LinearMipRepeatAniso)
     materialGroup:texture('texNormal', asteroid_norm:view(), Samplers.LinearMipRepeatAniso)
-    materialGroup:texture('texRoughness', asteroid_rough:view(), Samplers.LinearMipRepeatAniso)
     local materialBindGroup = Renderer:createBindGroup(materialGroup)
 
     local nAst = #asteroidData
