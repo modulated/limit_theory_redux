@@ -539,13 +539,14 @@ function StationTabs.fitting(_station, W, H)
         if tried then trial[#trial + 1] = tried end
     end
     local _, hold = PlayerCargo:getLoad()
+    local hull = PlayerFleet.hullOf(flying)
     local statsNow = ShipFittingSystem:computeStats(ship, fitted)
-    local before = FitPreview.figures(statsNow, fitted, hold)
+    local before = FitPreview.figures(statsNow, fitted, hold, hull)
     local after = before
     if pick then
         local stats = ShipFittingSystem:computeStats(ship, trial)
         after = FitPreview.figures(stats, trial,
-            math.max(200, hold + (stats.cargoMass or 0) - (statsNow.cargoMass or 0)))
+            math.max(200, hold + (stats.cargoMass or 0) - (statsNow.cargoMass or 0)), hull)
     end
 
     Gui:beginVerticalContainer()

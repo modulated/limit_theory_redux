@@ -494,6 +494,8 @@ function ItemTiers.describe(itemOrId)
                 or (Config.game and Config.game.cargo and Config.game.cargo.holdCapacity) or 2400
             stats[#stats + 1] = { label = "Cargo Hold", value = string.format("%d m³", baseCargo),
                 tone = hull.cargoCapacity and hull.cargoCapacity > 2400 and "good" or "normal" }
+            stats[#stats + 1] = { label = "Scan Range", value = string.format("×%.2f", hull.sensor),
+                tone = hull.sensor > 1 and "good" or "normal" }
             if hull.bonuses then
                 for _, rate in ipairs(HULL_RATES) do
                     local bonus = hull.bonuses[rate[1]] or 1
@@ -501,10 +503,6 @@ function ItemTiers.describe(itemOrId)
                         stats[#stats + 1] = { label = rate[2],
                             value = string.format("%+d%%", math.floor((bonus - 1) * 100 + 0.5)), tone = "good" }
                     end
-                end
-                if hull.bonuses.scanRange and hull.bonuses.scanRange ~= 1 then
-                    stats[#stats + 1] = { label = "Sensor Range",
-                        value = string.format("+%d%%", math.floor((hull.bonuses.scanRange - 1) * 100 + 0.5)), tone = "good" }
                 end
                 if hull.bonuses.warpSpool and hull.bonuses.warpSpool > 1 then
                     stats[#stats + 1] = { label = "Warp Spool",

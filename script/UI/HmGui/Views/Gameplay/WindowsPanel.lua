@@ -21,6 +21,8 @@ local ScrollBar = require("UI.HmGui.Components.ScrollBar")
 local StationNames = require("Shared.Generation.StationNames")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
 local WeaponGroupTable = require("UI.HmGui.Components.WeaponGroupTable")
+local FitPreview = require("UI.HmGui.Views.Gameplay.StationTabs.FitPreview")
+local ShipFittingSystem = require("Modules.Constructs.Systems.ShipFittingSystem")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local Copy = require("Shared.Copy")
 
@@ -471,6 +473,35 @@ local GROUP_STYLE = {
     font = function(size, strong) return E.font(size, strong and "medium" or "regular") end,
 }
 
+--- What the fit comes to: the Fitting page's figures, in two columns.
+---@param entity Entity
+---@param loadout LoadoutComponent
+---@param hull HullDefinition|nil
+---@param capacity number what the hold takes
+---@param width number a column's
+local function shipFigures(entity, loadout, hull, capacity, width)
+    local parts = loadout:listAll()
+    local now = FitPreview.figures(ShipFittingSystem:computeStats(entity, parts), parts, capacity, hull)
+    ---@param title string
+    ---@param section FitSection
+    local function list(title, section)
+        Gui:beginVerticalContainer()
+        Gui:setSpacing(5)
+        E.label(title)
+        for _, r in ipairs(FitPreview.rows(section, now, now)) do row(r.label, r.after, width) end
+        Gui:endContainer()
+    end
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(24)
+    Gui:beginVerticalContainer()
+    Gui:setSpacing(14)
+    list("Defense", "defense")
+    list("Offense", "offense")
+    Gui:endContainer()
+    list("Avionics", "avionics")
+    Gui:endContainer()
+end
+
 ---@param game Meridian
 local function shipTab(game)
     local ship = PlayerFleet:active()
@@ -516,10 +547,13 @@ local function shipTab(game)
     local used, capacity = PlayerCargo:getLoad()
     stat("Cargo", thousands(used), " / " .. thousands(capacity) .. " m³", capacity > 0 and used / capacity or 0,
         C.sub, half)
-    local regen = hull and hull.stats.shieldRegen or 0
-    stat("Shield regen", string.format("%.1f", regen), " /s", 0, C.sub, half)
     Gui:endContainer()
     Gui:endContainer()
+
+    if entity and entity:isValid() and loadout then
+        E.hairline(INNER)
+        shipFigures(entity, loadout, hull, capacity, half)
+    end
 
     E.hairline(INNER)
 

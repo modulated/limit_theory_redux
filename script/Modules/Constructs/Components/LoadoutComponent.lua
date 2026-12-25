@@ -22,6 +22,7 @@ local Fittings = require("Shared.Registries.Fittings")
 ---@field hullClass string|nil
 ---@field hullSpeed number|nil how fast the hull flies by itself (Hulls `speed`)
 ---@field hullTurn number|nil how fast it turns by itself (Hulls `turn`)
+---@field hullSensor number|nil how strong its sensors are by themselves (Hulls `sensor`)
 ---@field hullSignature number|nil how far off it is noticed (Hulls `signature`)
 ---@field flownByPlayer boolean|nil the player's own ship: their faction's hull refit reaches it
 ---@field revision integer runtime-only monotonic counter incremented on loadout mutations

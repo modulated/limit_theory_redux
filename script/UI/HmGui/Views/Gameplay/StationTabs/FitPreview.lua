@@ -2,12 +2,14 @@ local WeaponClassData = require("Shared.Data.WeaponClassData")
 local LoadoutRangePolicy = require("Shared.Helpers.LoadoutRangePolicy")
 local WeaponRegistry = require("Shared.Registries.WeaponRegistry")
 local Armor = require("Shared.Helpers.Armor")
+local LockRange = require("Shared.Helpers.LockRange")
+local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 
 --- What a fit comes to, figure by figure, and what a swap would change: the
---- numbers behind the Refit tab. Draws nothing.
+--- numbers behind the Fitting page and the drawer's Ship tab. Draws nothing.
 ---@class (exact) FitPreview
 ---@field FIGURES FitFigure[]
----@field figures fun(stats: table<string, number>, parts: FittingDefinition[], cargo: number): table<string, number>
+---@field figures fun(stats: table<string, number>, parts: FittingDefinition[], cargo: number, hull?: HullDefinition): table<string, number>
 ---@field row fun(f: FitFigure, before: number, after: number): FitRow
 ---@field rows fun(section: FitSection, before: table<string, number>, after: table<string, number>): FitRow[]
 ---@field changes fun(before: table<string, number>, after: table<string, number>, most: integer): FitRow[], FitRow[]
@@ -64,6 +66,9 @@ end
 ---@param v number
 ---@return string
 local function km(v) return string.format("%.0f km", v) end
+---@param v number
+---@return string
+local function far(v) return require("Config.Gen.UniverseScaleConfig"):formatDistance(v) end
 
 --- Every figure, in the order the page lists them. More is better, except
 --- where `less` says so.
@@ -78,6 +83,7 @@ FitPreview.FIGURES = {
     { key = "thrust",            section = "avionics", label = "Thrust",          show = times },
     { key = "turn",              section = "avionics", label = "Turn Rate",       show = times },
     { key = "scanRange",         section = "avionics", label = "Scan Range",      show = times },
+    { key = "lockRange",         section = "avionics", label = "Target Lock Range", show = far },
     { key = "cargo",             section = "avionics", label = "Cargo Hold",      show = volume },
     { key = "warpSpool",         section = "avionics", label = "Warp Spool",      show = times, rare = 1 },
     { key = "hiddenCargo",       section = "avionics", label = "Hidden Hold",     show = volume, rare = 0 },
@@ -129,12 +135,19 @@ end
 ---@param stats table<string, number> as `ShipFittingSystem:computeStats` gives them
 ---@param parts FittingDefinition[] everything fitted
 ---@param cargo number what the hold takes
+---@param hull HullDefinition|nil what it is fitted to: its own bonuses (`Hulls` bonuses) count too
 ---@return table<string, number>
-function FitPreview.figures(stats, parts, cargo)
+function FitPreview.figures(stats, parts, cargo, hull)
     ---@type table<string, number>
     local out = {}
     for _, f in ipairs(FitPreview.FIGURES) do out[f.key] = stats[f.key] or f.rare or 0 end
+    for key, bonus in pairs(hull and hull.bonuses or {}) do
+        if out[key] then out[key] = out[key] * bonus end
+    end
     out.cargo = cargo
+    -- On a medium ship, as the pilot flying it holds one (Meridian:fitStat)
+    out.lockRange = LockRange.of((stats.scanRange or 1) * ProfessionTracks:multiplier("explorer"),
+        stats.signatureRange or 1, LockRange.MEDIUM)
     -- (what all of it comes to once the shield is down)
     if out.exposedArmor > 0 then out.exposedArmor = out.exposedArmor + out.armor end
     ---@type number|nil

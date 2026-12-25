@@ -16,7 +16,10 @@
 #   against others of its size (default 1).
 # `signature`: how far off other ships notice it (default S 0.8, M 1, L 1.25, C 1.6).
 # `cargoDrag`: how much of its cargo's weight it feels (default 1).
-# `bonuses`: scanRange, warpSpool, miningRate (every tool), or one kind of tool:
+# `sensor`: how strong its sensors are against a plain hull: how far it identifies
+#   ships, finds signals and holds a target. Scouts 1.5-2, capitals 1.3-1.5,
+#   warships 1-1.2, miners and salvagers 0.9-1.2, haulers 0.7-0.8.
+# `bonuses`: warpSpool, miningRate (every tool), or one kind of tool:
 #   rockRate, gasRate, starRate, salvageRate, moonRate, planetRate.
 # `traits`: what the hull does by itself, in no slot. `effects` and `ability` as in
 #   modules.toml. With more than one, the ship runs one, chosen at a station.
@@ -29,6 +32,7 @@ role = "Light Interceptor"
 description = "A single-seat frame: quick, cheap, and thin everywhere. It flies its best with holes in it."
 item = "Imp Hull"
 moduleSlots = 3
+sensor = 1.1
 cargoCapacity = 1200
 speed = 1.15
 turn = 1.1
@@ -50,6 +54,7 @@ role = "Escort Gunship"
 description = "The gunship: a pair of guns, a pair of point defense, and room to carry something."
 item = "Harpy Hull"
 moduleSlots = 4
+sensor = 1.0
 cargoCapacity = 1800
 scale = 0.014
 stats = { maxHealth = 700, maxShield = 160, shieldRegen = 6 }
@@ -67,6 +72,7 @@ role = "Tactical Destroyer"
 description = "A destroyer for a crew on its first warship. It takes a beating, and remembers what gave it one."
 item = "Griffin Hull"
 moduleSlots = 5
+sensor = 1.0
 scale = 0.019
 stats = { maxHealth = 1200, maxShield = 375, shieldRegen = 9 }
 capacitor = { maxCharge = 48, chargeRate = 28 }
@@ -86,6 +92,7 @@ role = "Assault Cruiser"
 description = "Four guns that hit above their size, on a frame that turns like a barge. It is meant to win before it has to. Its crews are briefed on the way in, and on nothing after that."
 item = "Manticore Hull"
 moduleSlots = 6
+sensor = 1.0
 speed = 0.95
 turn = 0.75
 scale = 0.026
@@ -107,6 +114,7 @@ role = "Line Battleship"
 description = "Heavy bays fore and aft, and the armor to stand in a fight. Breaking its shield is the easy part."
 item = "Hydra Hull"
 moduleSlots = 7
+sensor = 1.1
 speed = 0.88
 scale = 0.034
 stats = { maxHealth = 18000, maxShield = 7800, shieldRegen = 65, armor = 15 }
@@ -128,6 +136,7 @@ role = "Capital Dreadnought"
 description = "A beam weapon bay, a shield to rival a station's, and a shadow that arrives first. Most crews who see one decide they were leaving anyway."
 item = "Leviathan Hull"
 moduleSlots = 8
+sensor = 1.3
 speed = 0.7
 turn = 0.9
 scale = 0.05
@@ -151,9 +160,10 @@ role = "Mining Barge"
 description = "A mining barge: two prongs, a 4,800 m³ ore hold, and a rig that cuts rock half as fast again as any other. It has never hurried anywhere."
 item = "Scarab Hull"
 moduleSlots = 5
+sensor = 1.2
 auxiliarySlots = 2
 cargoCapacity = 4800
-bonuses = { rockRate = 1.5, scanRange = 1.2 }
+bonuses = { rockRate = 1.5 }
 speed = 0.85
 turn = 0.85
 scale = 0.022
@@ -172,6 +182,7 @@ role = "Bulk Freighter"
 description = "A cargo spine with engines on the end and the biggest hold that flies: 14,000 m³. Full or empty it handles much the same, which is badly."
 item = "Behemoth Hull"
 moduleSlots = 6
+sensor = 0.75
 auxiliarySlots = 3
 cargoCapacity = 14000
 bonuses = { warpSpool = 1.25 }
@@ -194,9 +205,10 @@ role = "Recon & Salvage"
 description = "A ring-drive corvette that goes looking for what is left. It hears a fight from across the system, and is there when it is over."
 item = "Sphinx Hull"
 moduleSlots = 5
+sensor = 2.0
 auxiliarySlots = 2
 cargoCapacity = 2200
-bonuses = { scanRange = 1.45, salvageRate = 1.25, warpSpool = 1.22 }
+bonuses = { salvageRate = 1.25, warpSpool = 1.22 }
 speed = 1.05
 scale = 0.015
 stats = { maxHealth = 780, maxShield = 240, shieldRegen = 10 }
@@ -217,10 +229,10 @@ role = "Command Carrier"
 description = "A command carrier with a hangar in each quarter of its back and a shield bank deep enough to wait behind. The doors are counted open and counted shut, and the fighters are counted in between."
 item = "Titan Hull"
 moduleSlots = 8
+sensor = 1.5
 auxiliarySlots = 3
 keystoneSlots = 1
 cargoCapacity = 4200
-bonuses = { scanRange = 1.25 }
 speed = 0.75
 scale = 0.046
 stats = { maxHealth = 32000, maxShield = 20000, shieldRegen = 150, armor = 18 }
@@ -243,9 +255,10 @@ role = "Gas & Solar Harvester"
 description = "A forward-swept ramscoop with cryo tanks and solar sails. It drinks clouds and starlight, and leaves the rocks to somebody else."
 item = "Phoenix Hull"
 moduleSlots = 5
+sensor = 1.15
 auxiliarySlots = 2
 cargoCapacity = 3600
-bonuses = { gasRate = 1.45, starRate = 1.45, scanRange = 1.15 }
+bonuses = { gasRate = 1.45, starRate = 1.45 }
 speed = 0.95
 scale = 0.021
 stats = { maxHealth = 1280, maxShield = 420, shieldRegen = 14 }
@@ -263,9 +276,10 @@ role = "Stealth Smuggler"
 description = "A razor-flat delta that patrols look straight past, with a quick warp spool and a compartment that is on none of its drawings."
 item = "Wraith Hull"
 moduleSlots = 5
+sensor = 1.15
 auxiliarySlots = 2
 cargoCapacity = 2800
-bonuses = { warpSpool = 1.45, scanRange = 1.15 }
+bonuses = { warpSpool = 1.45 }
 signature = 0.45
 speed = 1.12
 turn = 1.1
@@ -288,9 +302,9 @@ role = "Railgun Destroyer"
 description = "Twin booms around one long gun, with the sensors and the capacitor to feed it. It turns poorly. It is not supposed to need to."
 item = "Basilisk Hull"
 moduleSlots = 6
+sensor = 1.2
 auxiliarySlots = 2
 cargoCapacity = 1800
-bonuses = { scanRange = 1.3 }
 speed = 0.95
 turn = 0.75
 scale = 0.025
@@ -312,6 +326,7 @@ role = "Armored Brawler"
 description = "Two armored hulls with a gun deck between them, built to be hit. It takes offense."
 item = "Minotaur Hull"
 moduleSlots = 6
+sensor = 1.0
 cargoCapacity = 2100
 speed = 0.92
 turn = 0.9
@@ -334,6 +349,7 @@ role = "Moon Extractor"
 description = "An anchoring frame around one spinal Lunar Lance and a deep ore hold: the smallest hull that can cut a moon. Slow and expensive. The moon is in no hurry either."
 item = "Bakunawa Hull"
 moduleSlots = 5
+sensor = 0.9
 auxiliarySlots = 2
 cargoCapacity = 5500
 bonuses = { moonRate = 1.5 }
@@ -356,6 +372,7 @@ role = "Planet Extractor"
 description = "The planet destroyer: twin anchoring rings, a reactor spine and a hold like a freighter's, built around capacity for the Planetary Lance. A world-serpent of a platform."
 item = "Jormungandr Hull"
 moduleSlots = 6
+sensor = 1.3
 auxiliarySlots = 3
 keystoneSlots = 1
 cargoCapacity = 9000
@@ -383,6 +400,7 @@ role = "Courier"
 description = "The fastest hull there is, with room for one crate and one gun. Pilots are chosen young and light, and retired at thirty if they reach it."
 item = "Wisp Hull"
 moduleSlots = 3
+sensor = 0.8
 auxiliarySlots = 1
 cargoCapacity = 700
 bonuses = { warpSpool = 1.6 }
@@ -405,9 +423,9 @@ role = "Signal Warfare"
 description = "Jams targeting and drowns out distress calls. You hear it before you see it. Then you hear nothing."
 item = "Banshee Hull"
 moduleSlots = 4
+sensor = 1.7
 auxiliarySlots = 2
 cargoCapacity = 1300
-bonuses = { scanRange = 1.2 }
 speed = 1.05
 scale = 0.014
 stats = { maxHealth = 620, maxShield = 260, shieldRegen = 10 }
@@ -427,6 +445,7 @@ role = "Point Defense"
 description = "Sits still beside a larger ship and shoots down missiles and drones. Assigned in pairs. When one is lost, the other is scrapped."
 item = "Gargoyle Hull"
 moduleSlots = 4
+sensor = 1.1
 auxiliarySlots = 1
 cargoCapacity = 900
 speed = 0.95
@@ -449,6 +468,7 @@ role = "Beam Cruiser"
 description = "Slows whatever it holds in its beams until it can't turn. Its crews are forbidden to look at the target through glass."
 item = "Gorgon Hull"
 moduleSlots = 6
+sensor = 1.1
 auxiliarySlots = 1
 cargoCapacity = 1900
 speed = 0.95
@@ -471,6 +491,7 @@ role = "Blockade Runner"
 description = "Wears a false hull that fools scans until it opens fire. Sheds its skin once. After that, everyone knows its face."
 item = "Selkie Hull"
 moduleSlots = 6
+sensor = 0.8
 auxiliarySlots = 2
 cargoCapacity = 5200
 bonuses = { warpSpool = 1.35 }
@@ -494,6 +515,7 @@ role = "Adaptable Cruiser"
 description = "Swaps its role at a station: gunship, hauler or repair ship. Built from three failed designs that wouldn't stay dead."
 item = "Chimera Hull"
 moduleSlots = 6
+sensor = 1.0
 auxiliarySlots = 1
 cargoCapacity = 2400
 scale = 0.024
@@ -517,6 +539,7 @@ role = "Ship Carrier"
 description = "Carries two small fighters and sends them out to fight. Its bays are named after the pilots who didn't come home to them."
 item = "Roc Hull"
 moduleSlots = 6
+sensor = 1.2
 auxiliarySlots = 2
 cargoCapacity = 3200
 speed = 0.85
@@ -539,6 +562,7 @@ role = "Siege Gunship"
 description = "One enormous forward gun with a ship built round it. The gun was finished first. The ship was an afterthought."
 item = "Cyclops Hull"
 moduleSlots = 5
+sensor = 1.0
 auxiliarySlots = 2
 cargoCapacity = 2200
 speed = 0.78
@@ -562,6 +586,7 @@ role = "Remnant Refinery"
 description = "Refines remnant in deep space, beside the rift it came from. Crews serve one season and are paid for life."
 item = "Nidhogg Hull"
 moduleSlots = 6
+sensor = 0.95
 auxiliarySlots = 3
 cargoCapacity = 7000
 bonuses = { miningRate = 1.2 }
@@ -586,6 +611,7 @@ role = "Crossing Flagship"
 description = "Opens a passage that a whole fleet can follow through. Carries seven navigators. It needs three. The rest are for afterwards."
 item = "Tiamat Hull"
 moduleSlots = 8
+sensor = 1.4
 auxiliarySlots = 3
 keystoneSlots = 1
 cargoCapacity = 4600
@@ -610,6 +636,7 @@ role = "Siege Platform"
 description = "Anchors in place and shells its target from beyond any answer. Worlds have surrendered to its shadow on the scanner."
 item = "Cetus Hull"
 moduleSlots = 6
+sensor = 1.3
 auxiliarySlots = 2
 keystoneSlots = 1
 cargoCapacity = 2800
@@ -635,6 +662,7 @@ role = "Jump Breaker"
 description = "Named for the serpent that eats its own tail. Ships that jump away from it arrive back beside it."
 item = "Ouroboros Hull"
 moduleSlots = 7
+sensor = 1.5
 auxiliarySlots = 3
 keystoneSlots = 1
 cargoCapacity = 2400
@@ -659,6 +687,7 @@ role = "Sun Harvester"
 description = "Named for the serpent that swallows the sun. Worlds below it count the days until it leaves."
 item = "Apophis Hull"
 moduleSlots = 6
+sensor = 1.3
 auxiliarySlots = 3
 keystoneSlots = 1
 cargoCapacity = 8000
