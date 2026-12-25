@@ -38,6 +38,7 @@ local function makeMinimalState(iter, zeroText)
         factionRanks = {},
         contracts = {},
         marketEvents = {},
+        marketTides = {},
         gateRaids = { dark = {} },
         stationSieges = { states = {} },
         encounters = { done = {}, timers = {} },

@@ -1539,6 +1539,18 @@ function _ConfigCredits:formatted() end
 ---@field refuseAt integer
 ---@field stars integer[]
 
+---@class (exact) MarketTidesConfig
+---@field kinds integer
+---@field plentiful number
+---@field short number
+---@field kindSwing number
+---@field itemSwing number
+---@field period number
+---@field trendAhead number
+---@field trendAt number
+---@field saleCut number
+---@field saleHalfLife number
+
 ---@class (exact) ConfigGame
 ---@field academy ConfigGameAcademy
 ---@field actionBar ConfigGameActionBar
@@ -1586,6 +1598,7 @@ function _ConfigCredits:formatted() end
 ---@field manifests ConfigGameManifests
 ---@field market ConfigGameMarket
 ---@field marketEvents MarketEventsConfig
+---@field marketTides MarketTidesConfig
 ---@field mining ConfigGameMining
 ---@field moonTexRes integer
 ---@field navigators ConfigGameNavigators

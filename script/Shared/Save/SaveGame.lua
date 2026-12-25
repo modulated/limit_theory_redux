@@ -80,12 +80,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 51
+SaveGame.SCHEMA = 52
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "marketTides", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -349,6 +349,7 @@ end
 ---@field bounties BountyBoardSave
 ---@field factionRanks FactionRanksSave
 ---@field contracts ContractBoardSave
+---@field marketTides MarketTidesSaved[]
 ---@field marketEvents { events: { id: integer, kind: string, systemId: integer, items: integer[], factor: number, startsAt: number, endsAt: number, title: string, text: string }[], nextId: integer, timer: number|nil, now: number|nil, liveSystem: integer|nil, lastSystemAt: table<integer, number>|nil, lastKindAt: table<string, number>|nil }
 ---@field gateRaids GateRaidsSave
 ---@field stationSieges StationSiegesSave
@@ -446,6 +447,7 @@ function SaveGame.capture(game)
         factionRanks = require("Modules.NPC.FactionRanks"):snapshot(),
         contracts = require("Modules.Economy.Managers.ContractBoard"):snapshot(),
         marketEvents = require("Modules.Economy.Managers.MarketEvents"):snapshot(),
+        marketTides = require("Modules.Economy.Managers.MarketTides"):snapshot(),
         gateRaids = require("Modules.Navigation.Managers.GateRaids").snapshot(),
         stationSieges = require("Modules.NPC.StationSieges").snapshot(),
         encounters = require("Modules.NPC.Encounters").snapshot(),
@@ -553,6 +555,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Economy.Managers.ContractBoard"):restore(state.contracts)
     -- Market events and the price history
     require("Modules.Economy.Managers.MarketEvents"):restore(state.marketEvents)
+    require("Modules.Economy.Managers.MarketTides"):restore(state.marketTides)
     require("Modules.Navigation.Managers.GateRaids").restore(state.gateRaids)
     require("Modules.NPC.StationSieges").restore(state.stationSieges)
     require("Modules.NPC.Encounters").restore(state.encounters)

@@ -5,6 +5,8 @@ local PlayerStations, PlayerFactories, PlayerBlueprints = S.PlayerStations, S.Pl
 local ProductionDefinition, MarketEvents = S.ProductionDefinition, S.MarketEvents
 local StationFrame, state = S.StationFrame, S.state
 local Economy = require("Modules.Economy.Components")
+local MarketIntel = S.MarketIntel
+local MarketTides = require("Modules.Economy.Managers.MarketTides")
 local ShoppingList = require("Modules.Economy.Managers.ShoppingList")
 local ProfessionTracks = require("Modules.Progression.ProfessionTracks")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
@@ -62,11 +64,13 @@ local RECIPE_SORT_BY = {
 local function marketEventSignature()
     local liveSystem = MarketEvents.liveSystem
     if not liveSystem then return 0, 0, nil end
-    local events = MarketEvents.events
-    if not events or #events == 0 then return 0, 0, liveSystem end
     local now = MarketEvents.now or 0
+    -- (demand moves on a step at a time: MarketTides)
+    ---@type number
+    local sig = MarketTides.step(now)
+    local events = MarketEvents.events
+    if not events or #events == 0 then return 0, sig, liveSystem end
     local count = 0
-    local sig = 0
     for i = 1, #events do
         local e = events[i]
         if e.systemId == liveSystem then
@@ -126,19 +130,71 @@ local function recipeCategory(recipe)
     return "parts"
 end
 
----@param entries { item: ItemDefinition, count: number }[]|nil
----@param station Entity|nil
+--- What a station reckons goods are worth.
+---@param goods { item: ItemDefinition, count: number }[]
+---@param station Entity
 ---@return integer
-local function recipeValue(entries, station)
+local function goodsValue(goods, station)
+    ---@type number
     local total = 0
-    if entries then
-        for _, e in ipairs(entries) do
-            local p = station and StationTradeSystem:basePrice(station, e.item.id)
-                or e.item.startEquilibriumPrice or Config.game.trade.defaultPrice
-            total = total + p * e.count
-        end
+    for _, e in ipairs(goods) do
+        total = total + StationTradeSystem:basePrice(station, e.item.id) * e.count
     end
     return math.floor(total + 0.5)
+end
+
+--- What a run's inputs cost to buy here.
+---@param recipe ProductionDefinition
+---@param station Entity
+---@return integer
+local function inputCost(recipe, station)
+    ---@type number
+    local total = 0
+    for _, e in ipairs(recipe.inputs) do
+        total = total + StationTradeSystem:basePrice(station, e.item.id) * e.count
+    end
+    return math.floor(total * (1 + Config.game.market.stationMargin) + 0.5)
+end
+
+--- What a run's outputs sell for here, after tax.
+---@param recipe ProductionDefinition
+---@param station Entity
+---@param tax number the station's sales tax
+---@return integer
+local function outputWorth(recipe, station, tax)
+    ---@type number
+    local total = 0
+    for _, e in ipairs(recipe.outputs) do
+        total = total + MarketSystem.bidValue(station, e.item.id) * e.count
+    end
+    return math.floor(total * (1 - Config.game.market.stationMargin) * (1 - tax) + 0.5)
+end
+
+---@class (exact) IndustryNearby
+---@field recipeId integer|nil
+---@field version integer|nil the notes it was read from
+---@field systemId integer|nil
+---@field where string|nil the best other market for it
+---@field worth number what that one bids
+local nearbyBest = { worth = 0 }
+
+--- The best other market known within reach for what a recipe makes.
+---@param recipe ProductionDefinition
+---@param key string this station
+---@return IndustryNearby
+local function bestNearby(recipe, key)
+    local g = game()
+    local systemId = g.currentSystemId or 1
+    if nearbyBest.recipeId ~= recipe.id or nearbyBest.version ~= MarketIntel.version
+        or nearbyBest.systemId ~= systemId then
+        local row, worth = MarketIntel.bestBuyer(MarketIntel:nearby(g.galaxy, systemId, g.simTime or 0),
+            recipe.outputs, key)
+        nearbyBest.recipeId, nearbyBest.version, nearbyBest.systemId = recipe.id, MarketIntel.version, systemId
+        nearbyBest.worth = worth
+        nearbyBest.where = row and (row.jumps == 0 and row.label
+            or string.format("%s, %s, %s", row.label, row.systemName, StationFrame.plural(row.jumps, "jump"))) or nil
+    end
+    return nearbyBest
 end
 
 ---@param station Entity
@@ -152,6 +208,7 @@ function StationTabs.industry(station, W, H)
         return
     end
     local st = state.industry
+    local tax = MarketSystem.playerRates(key).tax
     local shopReq = ShoppingList:requirements(key)
     local shopCount = ShoppingList:count()
     local outpost = PlayerStations.isOwnedKey(key)
@@ -374,8 +431,8 @@ function StationTabs.industry(station, W, H)
                 local profit = nil
                 if prev and hasBatch then
                     local oreUsed = prev.oreUsed or (prev.batches * (row.orePerBatch or 1))
-                    local inVal = recipeValue({ { item = row.item, count = oreUsed } }, station)
-                    local outVal = recipeValue(outs, station)
+                    local inVal = goodsValue({ { item = row.item, count = oreUsed } }, station)
+                    local outVal = goodsValue(outs, station)
                     profit = outVal - inVal - fee
                 end
 
@@ -518,7 +575,7 @@ function StationTabs.industry(station, W, H)
                         local profit = 0
                         if sortProfit then
                             local copy = not (outpost or PlayerBlueprints:owns(r.id)) and PlayerBlueprints:copyRuns(r.id) > 0
-                            profit = recipeValue(r.outputs, station) - recipeValue(r.inputs, station)
+                            profit = outputWorth(r, station, tax) - inputCost(r, station)
                                 - PlayerFactories:feeFor(r, key, copy)
                         end
                         filtered[#filtered + 1] = { recipe = r, canRuns = canRuns, profit = profit }
@@ -588,7 +645,7 @@ function StationTabs.industry(station, W, H)
                     licColor = C.DIM
                 end
                 local rowFee = PlayerFactories:feeFor(r, key, useCopyRow)
-                local rowProfit = recipeValue(r.outputs, station) - recipeValue(r.inputs, station) - rowFee
+                local rowProfit = outputWorth(r, station, tax) - inputCost(r, station) - rowFee
 
                 local _, clicked = StationFrame.row(rowH, selected)
                 local outItem = r.outputs and r.outputs[1]
@@ -664,8 +721,8 @@ function StationTabs.industry(station, W, H)
         local speedMult = useCopy and PlayerBlueprints.copyBonus().speedMult or (mastery.speedMult or 1.0)
         local runSecs = math.max(1, math.ceil(chosen.duration / (Config.game.production.timeScale * speedMult)))
         local fee = PlayerFactories:feeFor(chosen, key, useCopy)
-        local inCost = recipeValue(chosen.inputs, station)
-        local outVal = recipeValue(chosen.outputs, station)
+        local inCost = inputCost(chosen, station)
+        local outVal = outputWorth(chosen, station, tax)
         local profit = outVal - inCost - fee
 
         -- Header: hoverable [Product] link on the first line with license/mastery badge on the right
@@ -710,8 +767,8 @@ function StationTabs.industry(station, W, H)
         Gui:beginHorizontalContainer()
         Gui:setSpacing(px(18))
         StationFrame.stat("INPUT COST", StationFrame.credits(inCost), C.SUB, nil, 15)
-        StationFrame.stat("OUTPUT VALUE", StationFrame.credits(outVal), C.TEXT, nil, 15)
-        StationFrame.stat("EST. PROFIT", StationFrame.creditsSigned(profit),
+        StationFrame.stat("SELLS FOR", StationFrame.credits(outVal), C.TEXT, nil, 15)
+        StationFrame.stat("PROFIT HERE", StationFrame.creditsSigned(profit),
             profit >= 0 and C.GAIN or C.WARN, nil, 15)
         StationFrame.stat("RUN TIME", runSecs .. "s", C.VALUE, nil, 15)
         StationFrame.stat("CAN BUILD", canBuildRuns > 0 and ("×" .. tostring(canBuildRuns)) or "0",
@@ -719,6 +776,14 @@ function StationTabs.industry(station, W, H)
         StationFrame.stat("STATION FEE", fee > 0 and StationFrame.credits(fee) or "FREE",
             fee == 0 and C.GAIN or C.SUB, nil, 15)
         Gui:endContainer()
+        local near = bestNearby(chosen, key)
+        if near.where then
+            local there = math.floor(near.worth * (1 - tax) + 0.5) - inCost - fee
+            txt(string.format("Best nearby: %s at %s", StationFrame.creditsSigned(there), near.where), F.BODY_SEMI, 13,
+                there <= 0 and C.WARN or (there > profit and C.GAIN or C.SUB))
+        else
+            txt("Best nearby: no other market you know of buys it", F.BODY, 13, C.DIM)
+        end
         rule()
 
         -- Material checklist (hangar + docked ship hold)

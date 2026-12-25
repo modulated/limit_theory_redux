@@ -1,5 +1,5 @@
 {
-  "schema": 51,
+  "schema": 52,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "5ee84aab7c671bba",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -16,6 +16,8 @@
     "Modules/Economy/Managers/MarketEvents.lua:MarketEvents:snapshot": "9a6acb7cf3e03175",
     "Modules/Economy/Managers/MarketNews.lua:MarketNews:restore": "7ef2bcfb03229369",
     "Modules/Economy/Managers/MarketNews.lua:MarketNews:snapshot": "24038c2d8ce585ee",
+    "Modules/Economy/Managers/MarketTides.lua:MarketTides:restore": "c5f6df4adeb7df8d",
+    "Modules/Economy/Managers/MarketTides.lua:MarketTides:snapshot": "1e054e26d72be5c2",
     "Modules/Economy/Managers/PlayerBlueprints.lua:PlayerBlueprints:restore": "432a113fb7fc3534",
     "Modules/Economy/Managers/PlayerBlueprints.lua:PlayerBlueprints:save": "1e7083b947ee7194",
     "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:restore": "4adecf21e98eb01d",
@@ -79,7 +81,7 @@
     "Modules/Progression/Academy.lua:Academy:snapshot": "d14322bd7e0e09f3",
     "Modules/Progression/ProfessionTracks.lua:ProfessionTracks:restore": "53e4b551071f6bc0",
     "Modules/Progression/ProfessionTracks.lua:ProfessionTracks:save": "713e36dc8c9cdae5",
-    "Shared/Save/SaveGame.lua:SaveGame.capture": "2309a10d5aec7aaf",
+    "Shared/Save/SaveGame.lua:SaveGame.capture": "655f2c9dc564163e",
     "Shared/Save/SaveGame.lua:SaveGame.check": "468e22209bc08252",
     "Shared/Save/SaveGame.lua:SaveGame.describe": "b0fe1fb960f0c1a1",
     "Shared/Save/SaveGame.lua:SaveGame.describeFields": "716d8f9d574e0cfa",
@@ -100,7 +102,7 @@
     "Shared/Save/SaveGame.lua:SaveGame.pollAsync": "7da87f493691f6fb",
     "Shared/Save/SaveGame.lua:SaveGame.read": "6c0b489fc02b2b8e",
     "Shared/Save/SaveGame.lua:SaveGame.remove": "0d9604f5ecdb0d29",
-    "Shared/Save/SaveGame.lua:SaveGame.restoreManagers": "a6d74cc3a723ba82",
+    "Shared/Save/SaveGame.lua:SaveGame.restoreManagers": "d926e5eab7192f95",
     "Shared/Save/SaveGame.lua:SaveGame.save": "7725b6630aa616fc",
     "Shared/Save/SaveGame.lua:SaveGame.saveAsync": "24f34da386b8d350",
     "Shared/Save/SaveGame.lua:SaveGame.stopWorker": "78f081d76c22664d",

@@ -312,6 +312,7 @@ local function buildCampaignSave(iter)
         factionRanks = { federation = 3, guild = 2 },
         contracts = {},
         marketEvents = {},
+        marketTides = {},
         gateRaids = { dark = {} },
         stationSieges = { states = {} },
         encounters = { done = {}, timers = {} },

@@ -176,6 +176,8 @@ function Meridian:assignHostility()
     Polities.onHostilityChange = function()
         self:refreshHostilities()
     end
+    require("Modules.Economy.Managers.MarketTides"):begin(
+        math.floor(tonumber(assert(self.seed, "the galaxy is taken on after the game's seed is set") % 2147483647) or 1))
     Polities:generate(self.galaxy, assert(self.seed, "the galaxy is taken on after the game's seed is set") + 11,
         start and start.homeLevel or nil, self.currentSystemId or 1)
     for _, polity in ipairs(Polities.list) do

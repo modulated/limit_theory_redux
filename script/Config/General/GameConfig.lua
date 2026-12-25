@@ -1117,6 +1117,24 @@ Config.game = {
         },
     },
 
+    -- What each system's markets are like of themselves (MarketTides.lua):
+    -- `kinds` kinds of goods are always plentiful there and as many always
+    -- short; the demand for each kind and each item swings over `period`; and
+    -- what the player sells in bulk pushes the bids down by up to `saleCut`,
+    -- half of it forgotten every `saleHalfLife`.
+    marketTides = {
+        kinds        = 2,
+        plentiful    = 0.88,
+        short        = 1.14,
+        kindSwing    = 0.12,
+        itemSwing    = 0.06,
+        period       = 5400,  -- [s] the quicker of its two waves; the other takes 2.7 times as long
+        trendAhead   = 1200,  -- [s] how far ahead the market tab's rising/falling looks
+        trendAt      = 0.03,  -- the change that counts as one
+        saleCut      = 0.25,
+        saleHalfLife = 1800,  -- [s]
+    },
+
     -- The law (Modules/NPC/Wanted.lua). Crimes against lawful ships (the
     -- `lawful` factions) heat up the system they happen in; heat makes
     -- stars at `stars` and cools at `decay` a second (`awayDecay` while the
