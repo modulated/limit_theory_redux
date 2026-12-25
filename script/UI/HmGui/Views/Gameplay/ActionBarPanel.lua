@@ -153,6 +153,7 @@ end
 ---@return HudDialTooltipSpec
 local function buildTooltipSpec(index, info)
     return {
+        key = "slot:" .. tostring(index),
         title = info.name,
         meta = stateOf(info),
         metaColor = info.active and C.teal or C.sub,
@@ -283,7 +284,6 @@ function ActionBarPanel.render()
     end
     Gui:endContainer()
     Gui:setGroupAlpha(HudFocus.last or 1)
-    HudDial.clearTooltip()
 
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -346,16 +346,14 @@ function ActionBarPanel.render()
     Gui:endContainer()
     Gui:endContainer()
 
-    -- Full-opacity overlays (hover tooltips and clamped drag ghost), then
-    -- restore idle HUD group alpha for subsequent HUD panels.
-    Gui:setGroupAlpha(1)
-    if not press and not gunPress then
-        HudDial.flushTooltip()
-    else
+    if press or gunPress then
         HudDial.clearTooltip()
     end
 
-    -- The slot being dragged, clamped to viewport bounds under the cursor
+    -- Full-opacity clamped drag ghost, then restore idle HUD group alpha
+    -- for subsequent HUD panels. Dial tooltips render in the shared
+    -- end-of-frame TooltipOverlay pass.
+    Gui:setGroupAlpha(1)
     if press and press.dragging and slots[press.slot] then
         drawGhost(slots[press.slot].name, s)
     elseif gunPress and gunPress.dragging then
