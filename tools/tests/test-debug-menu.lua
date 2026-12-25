@@ -57,7 +57,11 @@ end
 local given = { sums = {} }
 local game = env.makeMockGame({ seed = 1, simTime = 0 })
 rawset(game, "galaxy", { systems = { { id = 1, name = "Kell" }, { id = 2, name = "Shieldmoor" } } })
-rawset(game, "debugGiveCredits", function(_, n) table.insert(given.sums, n) end)
+rawset(game, "debugGiveCredits",
+    ---@param _ HeadlessMockGame
+    ---@param n integer
+    function(_, n) table.insert(given.sums, n) end
+)
 
 local all = DebugMenu.entries(game)
 check(DebugMenu.entries(game) == all, "the list is made once")

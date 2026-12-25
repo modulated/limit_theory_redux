@@ -53,10 +53,18 @@ local WeaponTrackingBuffers = require("Modules.Constructs.Systems.WeaponTracking
 -- executing the real RaycastHelper:castSegment implementation (allocations & all).
 local raycastCount = 0
 local origCastSegment = RaycastHelper.castSegment
-rawset(RaycastHelper, "castSegment", function(self, world, origin, target, options)
-    raycastCount = raycastCount + 1
-    return origCastSegment(self, world, origin, target, options)
-end)
+rawset(RaycastHelper, "castSegment",
+    ---@param self RaycastHelper
+    ---@param world Physics
+    ---@param origin Position|Vec3f
+    ---@param target Position|Vec3f
+    ---@param options RaycastOptions|nil
+    ---@return RaycastHit|nil
+    function(self, world, origin, target, options)
+        raycastCount = raycastCount + 1
+        return origCastSegment(self, world, origin, target, options)
+    end
+)
 
 ---@class (exact) TestLosBody : RigidBody
 ---@field __index? TestLosBody

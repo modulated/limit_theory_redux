@@ -126,7 +126,12 @@ end
 
 local mockHostility = { [1] = 1, [2] = 1, [3] = 3, [4] = 4 }
 resetPolities()
-rawset(Polities, "hostilityOf", function(_, sysId) return mockHostility[sysId] or 1 end)
+rawset(Polities, "hostilityOf",
+    ---@param _ Polities
+    ---@param sysId integer
+    ---@return integer
+    function(_, sysId) return mockHostility[sysId] or 1 end
+)
 
 local mockStationEntity = {
     isValid = function() return true end,
@@ -159,6 +164,7 @@ local rawGame = setmetatable({
     areaOf = function() return "Outer Belt" end,
     notify = function() end,
     logMessage = function() end,
+    ---@param _ WarMockGame
     ---@param title string
     ---@param msg string
     alert = function(_, title, msg)

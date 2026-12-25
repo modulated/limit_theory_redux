@@ -100,7 +100,14 @@ rawset(mock, "retireStation", function(_, entity, label) retired[entity] = label
 HeadlessEnv.setGlobal("Meridian", mock)
 ---@type { name: string, drops: SalvageDrop[] }|nil
 local wreck = nil
-rawset(SalvageSites, "spawnPlayerWreck", function(_, _game, _pos, name, drops) wreck = { name = name, drops = drops } end)
+rawset(SalvageSites, "spawnPlayerWreck",
+    ---@param _ SalvageSites
+    ---@param _game Meridian
+    ---@param _pos { x: number, y: number, z: number }
+    ---@param name string
+    ---@param drops SalvageDrop[]
+    function(_, _game, _pos, name, drops) wreck = { name = name, drops = drops } end
+)
 
 ---@param word string
 ---@return boolean
