@@ -16,8 +16,8 @@ In order: each step builds on the one before.
    waypoint and the route is drawn with an ETA per leg. Add a `ClearRoute` binding. Pure Lua.
 2. **Docking.** Still to do: docking ports modelled on the stations (a ship now comes in to the
    nearest side), NPC ships flying in as the player's does, and docking as a route waypoint.
-3. **Save persistence gaps** (`script/Shared/Save/`). Persist NPC ships across saves (they are
-   regenerated on load).
+3. **Saves** (`script/Shared/Save/`). A saved NPC ship picks a new errand on load, and drifting
+   loot and shots in flight are not kept.
 4. **Economy.** What it does and how to tune it is in [doc/items.md](doc/items.md). Still to do:
    - [ ] Workers are only hands: never paid, never hired, their cargo irrelevant. Wages and a
          labour market would make a station's crew a real cost.

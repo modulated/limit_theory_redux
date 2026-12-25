@@ -127,6 +127,8 @@ end
 ---@field bountyTier integer|nil
 ---@field convoy NpcConvoyRun|nil
 ---@field importRun NpcImportRun|nil
+---@field seed GameSeed|nil what it was built from
+---@field resident boolean|nil one of the system's own ships: a save keeps it (Residents)
 ---@field combatTarget Entity|nil
 ---@field charge NpcRecord|nil the ship it guards
 ---@field isGuard boolean|nil
@@ -1297,6 +1299,7 @@ function NpcSystem:spawn(role, position, seed, overrides)
         local record = {
             faction = faction,
             role = role,
+            seed = seed,
             toughness = toughness,
             handle = handle,
             entity = entity,
@@ -1554,9 +1557,13 @@ function NpcSystem:spawnWithEscorts(role, spot)
     if record and escorts then
         for _ = 1, self.rng:getInt(escorts.min, escorts.max) do
             local guard = self:spawn(escorts.role, self:near(spot, 0.6), self.rng:get64())
-            if guard then self:assignGuard(guard, record) end
+            if guard then
+                guard.resident = true
+                self:assignGuard(guard, record)
+            end
         end
     end
+    if record then record.resident = true end
     return record
 end
 
@@ -1637,7 +1644,8 @@ function NpcSystem:desiredCount(role, systemId)
     return math.max(0, base + totalExtra)
 end
 
---- Fill the system with the NPCs its hostility level calls for.
+--- Fill the system with the NPCs its hostility level calls for, or those a
+--- loaded game had in it (Residents).
 ---@param level NpcHostilityLevel Config.game.hostility.levels[n]
 ---@param seed GameSeed the system's seed
 ---@param systemId integer
@@ -1654,7 +1662,8 @@ function NpcSystem:populate(level, seed, systemId, now)
     local ls = Loaded.get("UI.LoadingScreen")
     self.populating = true
     self:prebuildHulls()
-    for _, role in ipairs(ROLES) do
+    local settled = require("Modules.NPC.Residents").settle(self, systemId)
+    for _, role in ipairs(settled and {} or ROLES) do
         for _ = 1, self:desiredCount(role, systemId) do
             local spot = self:startingSpot(role)
             if spot then self:spawnWithEscorts(role, spot) end

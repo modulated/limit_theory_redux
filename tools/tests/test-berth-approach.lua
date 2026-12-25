@@ -191,7 +191,8 @@ do
     dock.label = "Testhaven"
     rawset(dock, "entity", { isValid = function() return true end, get = function() return nil end })
     local b = berth.position
-    local pos, kinematic, solid = Position(b.x + 5, b.y + 1, b.z - 5), false, true
+    local pos, kinematic = Position(b.x + 5, b.y + 1, b.z - 5), false
+    local solid ---@type boolean|nil
     local rot = Quat.Identity()
     local body = {
         getPos = function() return pos end,

@@ -17,8 +17,8 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 --- What a saved game holds, and putting it back.
 ---
 --- A game is mostly made again rather than read back: the galaxy and every
---- star system in it are generated from the game's seed, the NPC ships from
---- each system's hostility. So a save keeps what cannot be generated -- what
+--- star system in it are generated from the game's seed, the NPC ships of
+--- the other systems from their hostility. So a save keeps what cannot be generated -- what
 --- the player has done and owns -- and the seed that makes the rest:
 ---
 ---   game        the scenario, the seed, the system, the clock, the course,
@@ -28,6 +28,7 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---   factories   every hangar and leased line, by station key
 ---   orders      the player's market orders, by station key, escrow and all
 ---   intel       what is known of the markets within reach
+---   residents   the NPC ships in the system the player is in
 ---   stations    the stock of the stations in the system the player is in
 ---   structures  the player's own stations (PlayerStations, when present)
 ---   forces      the player's drones and mercenaries (PlayerForces)
@@ -78,12 +79,12 @@ local PlayerForces = require("Modules.Economy.Managers.PlayerForces")
 ---@field describe fun(meta: SaveMeta|nil): string
 local SaveGame = {}
 
-SaveGame.SCHEMA = 48
+SaveGame.SCHEMA = 49
 
 --- The sections every save has (each a table).
 SaveGame.SECTIONS = { "game", "player", "wallet", "cargo", "fleet", "reputation", "polities", "factories",
     "orders", "intel", "galaxyEconomy", "stations", "structures", "forces", "bounties", "factionRanks",
-    "contracts", "marketEvents", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
+    "contracts", "marketEvents", "gateRaids", "stationSieges", "encounters", "navigators", "tornRifts", "residents", "riftHunters", "lostDrones", "wanted", "priceHistory", "blueprints", "salvageSites", "resourceZones",
     "unstableAnomalies", "professions", "asteroids", "salvageBattles" }
 
 --- The slots, in the order the screens list them: one character each. A
@@ -352,6 +353,7 @@ end
 ---@field encounters EncountersSave
 ---@field navigators NavigatorsSave
 ---@field tornRifts TornRiftsSave
+---@field residents SavedResidents
 ---@field riftHunters RiftHuntersSave
 ---@field lostDrones LostDronesSave
 ---@field wanted { heat: { system: integer, heat: number }[] }
@@ -445,6 +447,7 @@ function SaveGame.capture(game)
         encounters = require("Modules.NPC.Encounters").snapshot(),
         navigators = require("Modules.Navigation.Managers.Navigators").snapshot(),
         tornRifts = require("Modules.Exploration.Managers.ResourceZones"):saveTorn(),
+        residents = require("Modules.NPC.Residents").snapshot(game),
         riftHunters = require("Modules.NPC.RiftHunters").snapshot(),
         lostDrones = require("Modules.NPC.LostDrones").snapshot(),
         wanted = require("Modules.NPC.Wanted"):snapshot(),
@@ -555,6 +558,7 @@ function SaveGame.restoreManagers(game, state)
     require("Modules.Exploration.Managers.SalvageSites"):restoreBattles(state.salvageBattles)
     require("Modules.Exploration.Managers.ResourceZones"):restore(state.resourceZones)
     require("Modules.Exploration.Managers.ResourceZones"):restoreTorn(state.tornRifts)
+    require("Modules.NPC.Residents").restore(state.residents)
     require("Modules.NPC.RiftHunters").restore(state.riftHunters)
     require("Modules.NPC.LostDrones").restore(state.lostDrones)
     require("Modules.NPC.Managers.MiningField").restore(state.asteroids)

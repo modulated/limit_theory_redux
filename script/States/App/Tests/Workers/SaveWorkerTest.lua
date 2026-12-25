@@ -43,6 +43,7 @@ local function makeMinimalState(iter, zeroText)
         encounters = { done = {}, timers = {} },
         navigators = { paidUntil = 0 },
         tornRifts = { seq = 0, list = {} },
+        residents = {},
         riftHunters = { met = {} },
         lostDrones = { drones = {}, units = {} },
         wanted = {},
