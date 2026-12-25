@@ -316,11 +316,10 @@ local ContextMenu = require("UI.HmGui.Views.Gameplay.ContextMenu")
 Station:addContent({ render = function() if not mapOpen() then require("UI.HmGui.Views.Gameplay.ShowInfo").render() end end })
 Station:addContent({ render = function() if not mapOpen() then ContextMenu.render() end end })
 
--- Floating WoW/EVE-style [Item] tooltip overlay over the station screen
-local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
+-- Unified cursor-anchored tooltip overlay (items and entities)
+local TooltipOverlay = require("UI.HmGui.Components.Hud.TooltipOverlay")
 local RichText = require("UI.HmGui.Components.Hud.RichText")
-Station:addContent({ render = function() ItemTooltip.renderOverlay() end })
-Station:addContent({ render = function() require("UI.HmGui.Components.Hud.EntityTooltip").renderOverlay() end })
+Station:addContent({ render = function() TooltipOverlay.renderOverlay() end })
 Station:addContent({ render = function() RichText.endFrame() end })
 
 -- A question that has to be answered first (Meridian:confirmStandingCost),

@@ -64,6 +64,7 @@ local function getAimField(state)
     return nil
 end
 
+---@type { motionAmplitude?: number, motionFrequency?: number, viewDirection?: Vec3f, view?: Vec3f, minFacingDot?: number, spread?: number, trackingJitter?: number }
 local EMPTY = {}
 ---@type Quat|nil
 local identityQuat = nil

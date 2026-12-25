@@ -487,9 +487,16 @@ suite("Academy: chapter gating, events, trade tracking, claims, graduation, save
     local mockGame = setmetatable({
         docked = mockDockAcad,
         notify = true,
+        ---@param _self EmpireMockGame
+        ---@param _tag string
+        ---@param _msg string
+        ---@param _color Color|nil
         alert = function(_self, _tag, _msg, _color)
             alerts = alerts + 1
         end,
+        ---@param _self EmpireMockGame
+        ---@param _msg string
+        ---@param _color Color|nil
         logMessage = function(_self, _msg, _color) end,
     }, EmpireMockGameMT)
     HeadlessEnv.setGlobal("Meridian", mockGame)
@@ -586,6 +593,10 @@ suite("ProfessionTracks: addXp, rank-up, multipliers, all, save/restore", functi
     local rankAlerts = 0
     local mockGame = setmetatable({
         notify = true,
+        ---@param _self EmpireMockGame
+        ---@param _tag string
+        ---@param _msg string
+        ---@param _color Color|nil
         alert = function(_self, _tag, _msg, _color)
             rankAlerts = rankAlerts + 1
         end,

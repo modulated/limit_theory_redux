@@ -138,6 +138,9 @@ local npcs = setmetatable({
     spawn = spawn,
     playerHidden = false,
     playerDetection = 1,
+    ---@param _ RiftMockNpcSystem
+    ---@param at Position
+    ---@return Position
     near = function(_, at) return at end,
     loudness = function() return loud, false end,
     ---@param _ RiftMockNpcSystem
@@ -147,6 +150,8 @@ local npcs = setmetatable({
         local body = assert(entity:get(PhysicsComponents.RigidBody))
         return body:getRigidBody():getPos()
     end,
+    ---@param _ RiftMockNpcSystem
+    ---@param record NpcRecord
     remove = function(_, record) record.removed = true end,
     rng = RNG.Create(9),
     game = mock,

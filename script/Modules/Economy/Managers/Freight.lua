@@ -337,6 +337,7 @@ function Freight.arriveAt(systemId, manifest)
     if not manifest then return end
     local ledgers = ledgersOf(systemId)
     for _, stack in ipairs(manifest) do
+        ---@type integer
         local left = stack.units
         table.sort(ledgers, function(a, b) return (a.stock[stack.id] or 0) < (b.stock[stack.id] or 0) end)
         for _, ledger in ipairs(ledgers) do

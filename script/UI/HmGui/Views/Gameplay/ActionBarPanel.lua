@@ -189,6 +189,7 @@ local function buildTooltipSpec(index, info)
         use = "runs out by itself"
     end
     return {
+        key = "slot:" .. tostring(index),
         title = info.name,
         meta = stateOf(info),
         metaColor = info.active and C.teal or C.sub,
@@ -310,7 +311,6 @@ function ActionBarPanel.render()
     end
     Gui:endContainer()
     Gui:setGroupAlpha(HudFocus.last or 1)
-    HudSlot.clearTooltip()
 
     Gui:beginStackContainer()
     Gui:setScale(s)
@@ -363,16 +363,12 @@ function ActionBarPanel.render()
     Gui:endContainer()
     Gui:endContainer()
 
-    -- Full-opacity overlays (hover tooltips and clamped drag ghost), then
-    -- restore idle HUD group alpha for subsequent HUD panels.
-    Gui:setGroupAlpha(1)
-    if not press then
-        HudSlot.flushTooltip()
-    else
-        HudSlot.clearTooltip()
-    end
+    if press then HudSlot.clearTooltip() end
 
-    -- The slot being dragged, clamped to viewport bounds under the cursor
+    -- Full-opacity clamped drag ghost, then restore idle HUD group alpha
+    -- for subsequent HUD panels. Slot tooltips render in the shared
+    -- end-of-frame TooltipOverlay pass.
+    Gui:setGroupAlpha(1)
     if press and press.dragging and held then
         local onto = press.over and press.over ~= press.slot and game:groupInSlot(press.over)
         drawGhost(press.join and onto and game:groupInSlot(press.slot) and "Fire together" or held, s)

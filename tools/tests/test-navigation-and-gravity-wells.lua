@@ -71,15 +71,21 @@ end
 
 local NavPosMt = { __index = NavPosMethods }
 
-HeadlessEnv.setGlobal("Position", function(x, y, z)
-    local p = origPosition(x, y, z)
-    if not getmetatable(p) then
-        setmetatable(p, NavPosMt)
-    elseif not p.distance then
-        p.distance = NavPosMethods.distance
+HeadlessEnv.setGlobal("Position",
+    ---@param x? number
+    ---@param y? number
+    ---@param z? number
+    ---@return Position
+    function(x, y, z)
+        local p = origPosition(x, y, z)
+        if not getmetatable(p) then
+            setmetatable(p, NavPosMt)
+        elseif not p.distance then
+            p.distance = NavPosMethods.distance
+        end
+        return p
     end
-    return p
-end)
+)
 
 -- Minimal headless RigidBody mock supporting position, scale, rotation, bounding radius, and forces
 ---@class (exact) NavMockBody : RigidBody
@@ -172,9 +178,14 @@ end
 
 local quatGlobal = rawget(_G, "Quat")
 if type(quatGlobal) == "table" and not quatGlobal.FromRotateTo then
-    rawset(quatGlobal, "FromRotateTo", function(_from, _to)
-        return Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
-    end)
+    rawset(quatGlobal, "FromRotateTo",
+        ---@param _from Vec3f
+        ---@param _to Vec3f
+        ---@return Quat|{ x: number, y: number, z: number, w: number }
+        function(_from, _to)
+            return Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
+        end
+    )
 end
 
 HeadlessEnv.setGlobal("Window", {

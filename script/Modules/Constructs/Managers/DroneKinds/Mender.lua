@@ -15,8 +15,8 @@ local function whole(ship)
     local health, defense = ship:get(CoreComponents.Health), ship:get(ConstructComponents.Defense)
     if not health or health:isDestroyed() then return 1 end
     local left = health:getCurrentHealth() / math.max(1, health:getMaxHealth())
-    if defense and defense:getMaxShield() > 0 then left = math.min(left, defense:getCurrentShield() / defense:getMaxShield()) end
-    return left
+    if not defense or defense:getMaxShield() <= 0 then return left end
+    return math.min(left, defense:getCurrentShield() / defense:getMaxShield())
 end
 
 --- Who needs them: the ship itself first.

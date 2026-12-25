@@ -94,6 +94,7 @@ function Page.new(_, args)
         end,
 
         getAvailableViews = function(self)
+            ---@type string[]
             local viewNames = {}
             for name, _ in pairs(self.views) do
                 table.insert(viewNames, name)

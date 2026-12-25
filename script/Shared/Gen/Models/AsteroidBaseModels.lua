@@ -267,7 +267,7 @@ local function assembleAsteroidBase(rockMesh, cave, archetype, rng, config)
     -- Guns on pylons that stand clear of the rock
     for _, gun in ipairs({ { 5, 1 }, { 1, 1 }, { 3, 1 }, { 7, 1 }, { 0, -1 }, { 4, -1 }, { 2, -1 } }) do
         local x, y, z = math.cos(gun[1] * math.pi / 4) * 0.89, gun[2] * 0.45, math.sin(gun[1] * math.pi / 4) * 0.89
-        kit:gun({ x * 10.2, y * 10.2, z * 10.2 }, { x * 6.5, y * 6.5, z * 6.5 })
+        kit:gun({ x * 10.2, y * 10.2, z * 10.2 }, { x * 6.5, y * 6.5, z * 6.5 }, gun[2] < 0 and { 0, -1, 0 } or nil)
     end
 
     local rockMat = Materials.Asteroid:instance()

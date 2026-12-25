@@ -296,7 +296,7 @@ function HullWreck.build(parts, seed, size)
     for i, part in ipairs(parts) do
         local kind = part.material.type
         -- (its lights are out)
-        if kind ~= Materials.DriveGlow and kind ~= Materials.DebugColor and kind ~= Materials.Beacon then
+        if kind ~= Materials.DriveGlow and kind ~= Materials.StationWindow and kind ~= Materials.DebugColor and kind ~= Materials.Beacon then
             local mesh = Mesh.Create()
             for _, t in ipairs(facet(tris[i], len * FACET, breakAt, len * SCORCH)) do
                 local a, b, c = t.a, t.b, t.c

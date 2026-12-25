@@ -818,6 +818,33 @@ Config.game = {
         -- What the rocks hold is data: res/data/ores.toml
     },
 
+    -- A realm's claims (Modules/Economy/Managers/MiningClaims.lua): which ores
+    -- is data (res/data/ores.toml [security]). A permit costs `permitUnits`
+    -- units of the claimed ore's price, `standingShare` less for a friend of the
+    -- realm (more for the unloved). Poaching, the alarm calls a patrol after
+    -- `alarmSeconds` of cutting (by hostility, from 0), sooner where a lawful
+    -- ship sees it, later hidden; it says so at `warnAt` and calms over
+    -- `calmSeconds`; the patrol comes in `patrolFrom` away. The offer shows
+    -- for `offerSeconds` on coming to a field, and at a claimed rock.
+    claims = {
+        permitUnits = 30, permitSeconds = 3600, minPrice = 500, standingShare = 0.3,
+        offerRange = Units.km(120), offerSeconds = 12, warnSeconds = 12,
+        alarmSeconds = { 45, 60, 100 }, seenRange = Units.km(30), seenRate = 3, hiddenRate = 0.5, calmSeconds = 90,
+        patrolShips = 2, patrolEvery = 180, patrolFrom = Units.km(150), warnAt = 0.6,
+    },
+
+    -- A rift turns the rock of the field beside it
+    -- (Modules/Exploration/Managers/OreTurning.lua). `siteShare` of the rifts open
+    -- beside one, `standoff` off its edge; any rift within `reach` of a field's
+    -- edge will do. It turns `rocks` of the field's rocks, the nearest first,
+    -- over `turnSeconds`, each in `rockSpan` of that, and they settle back over
+    -- `settleSeconds` once it is gone. A rift found on arrival has been at it
+    -- for up to `headStart` of the time. Looked at `every` so many seconds.
+    turning = {
+        siteShare = 0.25, standoff = 6, reach = 25, rocks = 0.35,
+        turnSeconds = 5400, settleSeconds = 10800, rockSpan = 0.3, headStart = 0.6, every = 5,
+    },
+
     -- Moons (Modules/CelestialObjects/Managers/Moons.lua): one deposit each
     -- of a moon mineral found nowhere else (res/data/ores.toml
     -- [composition.moon_icy], [composition.moon_rocky]). A mining laser
@@ -831,7 +858,6 @@ Config.game = {
     -- A moon is listed and labelled only near its planet: within `showWithin`
     -- times its orbit of the planet's centre.
     moons = {
-        icyChance  = 0.4,
         units      = 600,  -- units a moon's deposit holds untouched
         regrowPerSecond = 0.1,
         showWithin = 2.5,
@@ -1147,7 +1173,7 @@ Config.game = {
     -- standing with the pirates (`pirateStanding` a point of heat).
     wanted = {
         lawful    = { security = true, trader = true },
-        crimes    = { hit = 3, kill = 35, killSecurity = 50, demand = 25, contraband = 20, stolen = 12 },
+        crimes    = { hit = 3, kill = 35, killSecurity = 50, demand = 25, contraband = 20, stolen = 12, poaching = 20 },
         stars     = { 10, 30, 60, 100, 160 },
         maxHeat   = 200,
         decay     = 0.06,

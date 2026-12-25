@@ -167,6 +167,7 @@ end
 --- Get all active tag names
 ---@return string[]
 function TagComponent:getTags()
+    ---@type string[]
     local result = {}
     for wordIndex = 0, self.tagWords - 1 do
         local word = self.tags[wordIndex]
@@ -187,6 +188,7 @@ end
 --- Print tags grouped
 function TagComponent:printTagsByGroup()
     for groupName, mask in pairs(Tags._groupMasks) do
+        ---@type string[]
         local active = {}
         for i = 0, self.tagWords - 1 do
             local word = self.tags[i]

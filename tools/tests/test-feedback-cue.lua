@@ -31,9 +31,13 @@ HeadlessEnv.setup({ repoRoot = repoRoot })
 ---@type string[]
 local warnMessages = {}
 HeadlessEnv.setGlobal("Log", {
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Warn = function(fmt, ...)
         warnMessages[#warnMessages + 1] = string.format(fmt, ...)
     end,
+    ---@param fmt string
+    ---@param ... string|number|boolean|nil
     Error = function(fmt, ...) io.stderr:write("ERROR " .. string.format(fmt, ...) .. "\n") end,
     Info = function() end,
     Debug = function() end,

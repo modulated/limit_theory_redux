@@ -889,7 +889,11 @@ local function oreRows(belt)
     ---@type { name: string, weight: number }[]
     local ores = {}
     local list = AsteroidOre.forField(belt)
-    for _, ore in ipairs(list) do ores[#ores + 1] = { name = ore.def.name, weight = ore.weight } end
+    local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
+    for _, ore in ipairs(list) do
+        ores[#ores + 1] = { name = ore.def.name .. (MiningClaims:claimed(ore.def.id) and " (claimed)" or ""),
+            weight = ore.weight }
+    end
     table.sort(ores, function(a, b)
         if a.weight ~= b.weight then return a.weight > b.weight end
         return a.name < b.name

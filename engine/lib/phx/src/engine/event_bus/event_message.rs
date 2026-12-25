@@ -53,6 +53,11 @@ impl EventMessage {
         result
     }
 
+    /// The next round starts from the first subscriber again.
+    pub fn restart_subscribers(&mut self) {
+        self.next_index = 0;
+    }
+
     pub fn has_rust_payload(&self) -> bool {
         self.rust_payload
     }

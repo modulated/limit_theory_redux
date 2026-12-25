@@ -89,22 +89,22 @@ do
     end
     check(biggest < 1.5, "no jump when the goal does")
     check(math.abs(last + 2) < 0.01, "and it gets there")
+    local from = now
+    --- The flash after drawing the frames `first` to `final` from here.
     ---@param goal number
     ---@param state string
-    ---@param frames integer
-    ---@return number the flash
-    local function flashAfter(goal, state, frames)
-        local flash = 0
-        for _ = 1, frames do
-            now = now + 1 / 60
-            flash = select(2, WeaponsPanel.settle(1, goal, state, now))
-        end
+    ---@param first integer
+    ---@param final integer
+    ---@return number
+    local function flashAfter(goal, state, first, final)
+        for frame = first, final - 1 do WeaponsPanel.settle(1, goal, state, from + frame / 60) end
+        local _, flash = WeaponsPanel.settle(1, goal, state, from + final / 60)
         return flash
     end
-    check(near(flashAfter(-2, "ready", 1), 1), "on target: it flashes")
-    check(flashAfter(-2, "ready", 90) < 0.01, "once")
-    flashAfter(-2, "aiming", 1)
-    check(flashAfter(4, "out of range", 1) < 0.01, "losing the target is no lock")
+    check(near(flashAfter(-2, "ready", 1, 1), 1), "on target: it flashes")
+    check(flashAfter(-2, "ready", 2, 91) < 0.01, "once")
+    flashAfter(-2, "aiming", 92, 92)
+    check(flashAfter(4, "out of range", 93, 93) < 0.01, "losing the target is no lock")
 end
 
 print(string.format("\ntest-action-bar-brackets: %d passed, %d failed", passed, failed))

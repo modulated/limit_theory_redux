@@ -61,6 +61,10 @@ float fbm(vec3 p) {
   return 0.55 * vnoise(p) + 0.29 * vnoise(p * 2.03 + 11.3) + 0.16 * vnoise(p * 4.1 + 5.7);
 }
 
+float fbm2(vec3 p) {
+  return 0.65 * vnoise(p) + 0.35 * vnoise(p * 2.03 + 11.3);
+}
+
 // Stars in direction d. The sky map holds none (they are drawn on their own),
 // so a bent piece of sky brings its own along.
 float riftStars(vec3 d, float scale, float share) {
@@ -110,7 +114,7 @@ float riftCrystal(vec3 ro, vec3 rd, vec3 c, vec3 a, float l, float r, out vec3 n
   vec3 o = ro - c;
   float b = dot(o, rd);
   if (dot(o, o) - b * b > l * l) return -1.0;
-  vec3 u = normalize(cross(a, vec3(0.31, 0.2, 0.93)));
+  vec3 u = normalize(cross(a, abs(a.z) < 0.8 ? vec3(0.31, 0.2, 0.93) : vec3(1.0, 0.0, 0.0)));
   vec3 w = cross(a, u);
   float tn = -1e9, tf = 1e9;
   float k = r / l;

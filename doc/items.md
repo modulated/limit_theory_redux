@@ -206,7 +206,20 @@ decides it, so every part of the game agrees:
 - a planet's ring is materialized as a child belt entity, so the composition lookup walks up to
   the parent that holds it.
 
-Nothing shows the ore in the HUD yet: the rocks carry it, and reading it is the scanner's job.
+- who holds the system does not change what its rocks hold, only whose it is (below).
+
+**c) Whose it is.** `Modules/Economy/Managers/MiningClaims.lua`, `Config.game.claims`. Where a realm
+holds a system below an ore's `min_hostility` (`[security]` in `res/data/ores.toml`), it claims that
+ore. A permit, bought with F at the rock or on coming to the field, covers every claimed ore in every
+field of that system for an hour. Without one, the laser asks once before it starts; what is cut is
+hot (`StolenGoods`), and an alarm fills that ends in the `poaching` crime and a patrol. NPC miners and
+the player's picker drones leave claimed rock alone. In contested, lawless, clan and the player's own
+systems nothing is claimed.
+
+**d) What a rift does to it.** `Modules/Exploration/Managers/OreTurning.lua`, `Config.game.turning`.
+About a third of the rocks of a field with a rift beside it turn to one of the `[turning]` ores,
+nearest the rift first; partway, a rock gives some of both. Closed or gone, the rift lets the field
+settle back over a few hours.
 
 The `[fallback]` of `res/data/ores.toml` is used for a field the generator gave no composition (it is
 logged at debug level when that happens):
@@ -560,9 +573,10 @@ module, which goes in a slot. A module either changes a stat or does something o
   `tool.units` of ore in the hold at the end of each and starting the next on its own, until it is
   stopped, the rock is empty or out of reach, or the hold is full. Without one, a rock is just a
   rock. With no rock in reach, it cuts the surface of a moon the ship is down by: each moon holds
-  one deposit (`Config.game.moons`), an icy moon water ice or a frozen gas, a rocky one an ore
+  one deposit (`Config.game.moons`), an icy moon Cryonite, Helium-3 or Mournsilver, a rocky one Titanite or Neodymite
   (`res/data/ores.toml` `[composition.moon_icy]`, `[composition.moon_rocky]`), which grows back
-  slowly. The overview's *Mine* and *Target for mining* work on a moon too.
+  slowly. Which it is follows from its planet and how far that is from the star
+  (`PlanetTables.icyMoonChance`): no ice within 1 AU, mostly ice past the frost line. The overview's *Mine* and *Target for mining* work on a moon too.
 
 **The action bar** (bottom centre, keys 1-8, `Config.game.actionBar.slots`) holds what the ship
 can do on command: tools on mounts and active modules. Each ship keeps its own arrangement; what is

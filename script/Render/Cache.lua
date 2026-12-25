@@ -16,7 +16,8 @@ local Cache    = {}
 
 ---@type table<string, string>
 local files    = {}
----@type table<string, Font>
+-- by name, then display density (thousandths), then size
+---@type table<string, table<integer, table<integer, Font>>>
 local fonts    = {}
 ---@type table<string, Shader>
 local shaders  = {}
@@ -138,7 +139,8 @@ function Cache.File(path)
     return self
 end
 
--- TODO AB : Figure out proper way to do UI font caching
+--- A font at a size, for this display's density. Asked for by every text
+--- drawn, every frame, so finding one makes no garbage.
 ---@param name string
 ---@param size number
 ---@return Font
@@ -147,11 +149,20 @@ function Cache.Font(name, size)
     local rawScale = (Window and Window.scaleFactor) and Window:scaleFactor() or 1.0
     local density = math.max(1.0, rawScale)
     local densityKey = math.floor(density * 1000.0 + 0.5)
-    local key = name .. ":" .. px .. "@" .. densityKey
-    local self = fonts[key]
+    local byDensity = fonts[name]
+    if not byDensity then
+        byDensity = {}
+        fonts[name] = byDensity
+    end
+    local bySize = byDensity[densityKey]
+    if not bySize then
+        bySize = {}
+        byDensity[densityKey] = bySize
+    end
+    local self = bySize[px]
     if self then return self end
     self = Font.Load(name, px, densityKey / 1000.0)
-    fonts[key] = self
+    bySize[px] = self
     return self
 end
 

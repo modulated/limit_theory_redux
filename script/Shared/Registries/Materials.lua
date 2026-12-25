@@ -34,6 +34,9 @@ end
 
 -- Global access
 setmetatable(Materials, {
+    ---@param _ Materials
+    ---@param key string
+    ---@return MaterialType|nil
     __index = function(_, key)
         return registry[key]
     end,

@@ -270,6 +270,7 @@ end
 ---Get all registered camera names
 ---@return string[] names Array of camera names
 function CameraManager:getCameraNames()
+    ---@type string[]
     local names = {}
     for name, _ in pairs(self.cameras) do
         table.insert(names, name)

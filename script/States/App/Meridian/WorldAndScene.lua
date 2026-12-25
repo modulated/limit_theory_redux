@@ -120,6 +120,7 @@ function Meridian:populateSystem()
     end
     -- Stations are docks (Legacy Dockable), owned by Config.game.docking.owner
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedStationNames = {}
     places.docks = {}
     for listed, station in ipairs(self.stations or {}) do
@@ -182,7 +183,7 @@ function Meridian:populateSystem()
 
     system = self.galaxy and self.galaxy.systems[self.currentSystemId]
     local level, hostilityIdx = self:currentHostility()
-    require("Shared.Helpers.AsteroidOre").setHostility(hostilityIdx)
+    require("Modules.Economy.Managers.MiningClaims"):enterSystem(self.currentSystemId or 1, hostilityIdx or 0)
     if level then
         self.npcs:populate(level, system and system.seed or assert(self.seed, "a system is populated after the game's seed is set"),
             self.currentSystemId or 1, self.simTime or 0)
@@ -193,11 +194,13 @@ function Meridian:populateSystem()
     self:spawnLunarOperation()
     -- Salvage sites, resource zones & unstable anomalies in this system
     SalvageSites:enterSystem(self)
+    -- The belts' dense asteroid fields, as places to fly to (before the zones: a
+    -- rift may open beside one, and turn it)
+    require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
     ResourceZones:enterSystem(self)
+    require("Modules.Exploration.Managers.OreTurning"):enterSystem(self)
     require("Modules.Exploration.Managers.CapitalBerths"):enterSystem(self)
     require("Modules.Exploration.Managers.UnstableAnomalies"):enterSystem(self)
-    -- The belts' dense asteroid fields, as places to fly to
-    require("Modules.Exploration.Managers.AsteroidFields"):enterSystem(self)
     require("Modules.Exploration.Managers.SurveyMarkers"):enterSystem(self)
     -- Bounty targets in this system: built where they were
     BountyBoard:enterSystem(self)
@@ -244,6 +247,8 @@ function Meridian:resetGalaxy()
     SalvageSites:reset()
     ResourceZones:reset()
     require("Modules.Exploration.Managers.Rifts").reset()
+    require("Modules.Exploration.Managers.OreTurning"):reset()
+    require("Modules.Economy.Managers.MiningClaims"):reset()
     require("Modules.NPC.Managers.MiningField").reset()
     require("Modules.Exploration.Managers.UnstableAnomalies"):reset()
     require("Modules.Sensors.SignalTracker"):reset()
@@ -1094,6 +1099,30 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
     local okMesh, turretMeshes = pcall(WeaponModels.getTurretMeshes, weapon)
     local meshes = okMesh and turretMeshes or {}
     local identityRot = Quat and Quat.Identity and Quat.Identity() or { x = 0, y = 0, z = 0, w = 1 }
+    ---@param surfaceNormal Vec3f|nil
+    ---@return Quat
+    local function turretLocalRotation(surfaceNormal)
+        if not (surfaceNormal and Quat and Quat.FromLookUp and Vec3f) then
+            return identityRot
+        end
+        local nx, ny, nz = surfaceNormal.x, surfaceNormal.y, surfaceNormal.z
+        local len = math.sqrt(nx * nx + ny * ny + nz * nz)
+        if len < 1e-6 then
+            return identityRot
+        end
+        nx, ny, nz = nx / len, ny / len, nz / len
+        local rx, ry, rz = 0, 0, -1
+        if math.abs(nz) > 0.99 then
+            rx, ry, rz = 1, 0, 0
+        end
+        local d = rx * nx + ry * ny + rz * nz
+        local fx, fy, fz = rx - d * nx, ry - d * ny, rz - d * nz
+        local fLen = math.sqrt(fx * fx + fy * fy + fz * fz)
+        if fLen < 1e-6 then
+            return identityRot
+        end
+        return Quat.FromLookUp(Vec3f(fx / fLen, fy / fLen, fz / fLen), Vec3f(nx, ny, nz))
+    end
     local turretScale = math.max(weapon.turretScale or 1, (self.cfg and self.cfg.stationScale or 1) * 0.6)
 
     local radius = rbCmp.getRadius and rbCmp:getRadius() or (body.getBoundingRadius and body:getBoundingRadius()) or 1.0
@@ -1117,10 +1146,11 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
             local s = minLocalDist / lpDist
             bodyLocalPos = Position(lp.x * s, lp.y * s, lp.z * s)
         end
+        local localRot = turretLocalRotation(hp.surfaceNormal)
         local worldPos = rbCmp.toWorldScaled and rbCmp:toWorldScaled(bodyLocalPos) or body:getPos()
         local turretEnt = TurretEntity(hp.mountId, bodyLocalPos, meshes, {
             position = worldPos,
-            localRotation = identityRot,
+            localRotation = localRot,
             scale = turretScale,
             weaponId = weaponId,
             weaponRef = weapon.weaponRef,
@@ -1141,7 +1171,7 @@ function Meridian:attachStationWeaponBattery(station, stationLabel, hostilityIdx
                 body = turretBody,
                 localPosition = Vec3f(bodyLocalPos.x, bodyLocalPos.y, bodyLocalPos.z),
                 bodyLocalPosition = bodyLocalPos,
-                localRotation = identityRot,
+                localRotation = localRot,
                 surfaceNormal = hp.surfaceNormal,
                 mountSizeClass = hp.mountSizeClass or "M",
                 mountRole = hp.mountRole or "point_defense",
@@ -1212,6 +1242,7 @@ function Meridian:spawnStations()
     local cfg = self.cfg
 
     local system = self.galaxy and self.galaxy.systems[self.currentSystemId]
+    ---@type table<string, boolean>
     local usedNames = {}
     local numStations = math.min(cfg.maxStations, #self.planets)
     for i = 1, numStations do

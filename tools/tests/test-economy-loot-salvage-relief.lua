@@ -589,27 +589,49 @@ do
     local ledgerPrices = { off_1 = 210, off_2 = 220, off_3 = 230, live_3 = 135 }
 
     GalaxyEconomy.stations = mockLedgers
-    rawset(GalaxyEconomy, "quote", function(_self, ledger, _itemId)
-        for k, l in pairs(GalaxyEconomy.stations) do
-            if l == ledger then
-                local p = ledgerPrices[k] or 200
-                return p - 5, p + 5
+    rawset(GalaxyEconomy, "quote",
+        ---@param _self GalaxyEconomy
+        ---@param ledger GalaxyLedger
+        ---@param _itemId integer
+        ---@return number|nil, number|nil
+        function(_self, ledger, _itemId)
+            for k, l in pairs(GalaxyEconomy.stations) do
+                if l == ledger then
+                    local p = ledgerPrices[k] or 200
+                    return p - 5, p + 5
+                end
             end
+            return nil, nil
         end
-        return nil, nil
-    end)
-    rawset(StationTradeSystem, "listing", function(_self, _station)
-        return { { item = siderite } }
-    end)
-    rawset(MarketSystem, "quote", function(_self, station, _itemId)
-        ---@type number
-        local price = rawget(station, "price")
-        assert(type(price) == "number")
-        return { bid = price - 2, ask = price + 2, last = price }
-    end)
-    rawset(MarketSystem, "listing", function(_self, _station)
-        return {}
-    end)
+    )
+    rawset(StationTradeSystem, "listing",
+        ---@param _self StationTradeSystem
+        ---@param _station Entity
+        ---@return { item: ItemDefinition }[]
+        function(_self, _station)
+            return { { item = siderite } }
+        end
+    )
+    rawset(MarketSystem, "quote",
+        ---@param _self MarketSystem
+        ---@param station Entity
+        ---@param _itemId integer
+        ---@return { bid: number, ask: number, last: number }
+        function(_self, station, _itemId)
+            ---@type number
+            local price = rawget(station, "price")
+            assert(type(price) == "number")
+            return { bid = price - 2, ask = price + 2, last = price }
+        end
+    )
+    rawset(MarketSystem, "listing",
+        ---@param _self MarketSystem
+        ---@param _station Entity
+        ---@return { item: ItemDefinition }[]
+        function(_self, _station)
+            return {}
+        end
+    )
 
     ---@class (exact) MockPriceGame : Meridian
     ---@field __index? MockPriceGame
@@ -620,6 +642,8 @@ do
 
     local mockGame = setmetatable({
         currentSystemId = 1,
+        ---@param _self MockPriceGame
+        ---@return Entity[], table<Entity, string>
         marketStations = function(_self)
             ---@type Entity[]
             local list = {}

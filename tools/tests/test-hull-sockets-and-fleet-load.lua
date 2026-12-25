@@ -148,11 +148,19 @@ do
     local loadout = LoadoutComponent(manticore.moduleSlots, 0, 0)
     local entity = setmetatable({
         _valid = true,
+        ---@param self HullSocketsMockEntity
+        ---@return boolean
         isValid = function(self) return self._valid end,
+        ---@param _ HullSocketsMockEntity
+        ---@param comp LoadoutComponent
+        ---@return LoadoutComponent|nil
         get = function(_, comp)
             if comp == ConstructComponents.Loadout then return loadout end
             return nil
         end,
+        ---@param _ HullSocketsMockEntity
+        ---@param instance LoadoutComponent
+        ---@return LoadoutComponent
         add = function(_, instance)
             loadout = instance
             return instance
@@ -181,6 +189,10 @@ do
 
     local stored = {} ---@type table<integer, integer>
     local spare = setmetatable({
+        ---@param _ HullSocketsMockStock
+        ---@param itemId integer
+        ---@param qty integer
+        ---@return integer
         restore = function(_, itemId, qty)
             stored[itemId] = (stored[itemId] or 0) + qty
             return qty

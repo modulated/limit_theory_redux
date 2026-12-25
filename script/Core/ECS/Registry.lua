@@ -470,6 +470,7 @@ function Registry:iterComponents(entity)
         return function() return nil end
     end
 
+    ---@type Component[]
     local components = {}
     for componentType in pairs(entityComponentIndex) do
         local comp = self.components[componentType]

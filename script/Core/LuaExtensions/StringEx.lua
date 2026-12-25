@@ -119,6 +119,7 @@ end
 ---@param delim string
 ---@return string[]
 function string.split(str, delim)
+    ---@type string[]
     local result = {}
     local from = 1
     local delim_from, delim_to = string.find(str, delim, from)

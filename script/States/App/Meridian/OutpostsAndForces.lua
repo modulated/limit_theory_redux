@@ -1285,18 +1285,21 @@ function Meridian:openPlayerStation(entry, docks)
 end
 
 --- The ores of this system's belts and rings, by item id: what its stations
---- deal in besides what they make.
+--- deal in besides what they make. Not the ones a realm claims here: no miner
+--- brings those in for a line to run on.
 ---@return integer[]
 function Meridian:systemOreIds()
     ---@type table<integer, boolean>
     local seen = {}
     ---@type integer[]
     local ids = {}
+    local _, hostility = self:currentHostility()
+    local OreData = require("Shared.Data.OreData")
     for _, belt in ipairs(self.beltEntities or {}) do
         ---@type { def: { id: integer } }[]
         local ores = AsteroidOre.forField(belt)
         for _, ore in ipairs(ores) do
-            if not seen[ore.def.id] then
+            if not seen[ore.def.id] and OreData.allowedAtHostility(ore.def.id, hostility) then
                 seen[ore.def.id] = true
                 ids[#ids + 1] = ore.def.id
             end

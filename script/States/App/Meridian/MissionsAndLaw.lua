@@ -521,6 +521,26 @@ function Meridian:lawFound(from)
     ShipVoice.play("security_inbound")
 end
 
+--- A claim's alarm has called the realm's patrol: it comes in on the poacher.
+---@param count integer
+function Meridian:claimPatrol(count)
+    local here = self:shipPosition()
+    if not here or not self.npcs then return end
+    self.lawRng = self.lawRng or RNG.Create((self.seed or 1) + 191)
+    local angle = self.lawRng:getUniform() * math.pi * 2
+    local away = Config.game.claims.patrolFrom
+    local spot = { x = here.x + math.cos(angle) * away, y = here.y + away * 0.2, z = here.z + math.sin(angle) * away }
+    for _ = 1, count do
+        local ship = self.npcs:spawn("security", self.npcs:near(spot, 1.0), self.lawRng:get64(), { label = "Claim Patrol" })
+        if ship then
+            ship.pilot:clearActions(ship)
+            ship.pilot:pushAction(Actions.Attack(self.playerShip))
+        end
+    end
+    self:alert("POACHING", "The claim's alarm has called a patrol. You are wanted here: leave, or fight it.", { 1.0, 0.35, 0.3 })
+    ShipVoice.play("security_inbound")
+end
+
 --- Each step: security ships close to the player scan the hold
 --- (Config.game.smuggling): a few seconds in range, then hot goods and
 --- contraband are confiscated, and it is a crime. Not while cloaked, docked

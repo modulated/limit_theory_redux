@@ -110,6 +110,7 @@ function Drifter.harpoon(game, lasts)
     local playerShip = game.playerShip
     if playerShip then beast.holds[playerShip] = till end
     local item = require("Shared.Registries.Items"):getByName("Leviathan Harpoon")
+    ---@type integer
     local spare = item and PlayerCargo:count(item.id) or 0
     local wanting = 0
     for _, record in ipairs(game.npcs.records) do

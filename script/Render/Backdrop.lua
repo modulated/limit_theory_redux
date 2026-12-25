@@ -28,7 +28,7 @@ function Backdrop.draw(backdrop, blendMode)
         pass:setPipeline(Pipelines.get(shader, Pipelines.OpaqueBackdrop))
         Imm.Box3(Box3f(-1, -1, -1, 1, 1, 1))
     elseif blendMode == BlendMode.Additive then
-        local shader = Cache.Shader('farplane', 'starbg')
+        local shader = Cache.Shader('starbg', 'starbg')
         local pass = Renderer:currentPass()
         pass:setPipeline(Pipelines.get(shader, Pipelines.Additive))
         if not starParamsType then

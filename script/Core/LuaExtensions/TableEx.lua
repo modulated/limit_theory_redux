@@ -151,6 +151,7 @@ end
 ---@param t T
 ---@return T
 function table.copy(t)
+    ---@type LuaTable
     local copy = {}
     copyPairs(t, copy)
     return copy

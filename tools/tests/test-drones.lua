@@ -458,10 +458,13 @@ check(Drones.out[1].laden == 0, "from afar they cut nothing")
 rawset(h, "reach", 1)
 toWork()
 local plainStat = loadout.getStat
----@param stat string
----@param fallback number
----@return number
-rawset(loadout, "getStat", function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end)
+rawset(loadout, "getStat",
+    ---@param _ LoadoutComponent
+    ---@param stat string
+    ---@param fallback number
+    ---@return number
+    function(_, stat, fallback) return stat == "rockRate" and 2 or fallback end
+)
 pass(1)
 check(Drones.out[1].fed == 2, "a rig that speeds up rock mining speeds up their work")
 rawset(loadout, "getStat", plainStat)
@@ -684,8 +687,18 @@ local anchor = { id = "1", position = { x = 0, y = 0, z = 0 } }
 local depot = PlayerStations.keyOf(assert(PlayerStations:deploy("refinery", 1, anchor, "Solis")).id)
 ---@type table<string, Position>
 local where = { [depot] = Position(100, 0, 0) }
-rawset(game, "basePlace", function(_, key) return where[key], 0.5 end)
-rawset(game, "baseName", function(_, key) return key == depot and "the Depot" or "the Works" end)
+rawset(game, "basePlace",
+    ---@param _ HeadlessMockGame
+    ---@param key string
+    ---@return Position|nil, number
+    function(_, key) return where[key], 0.5 end
+)
+rawset(game, "baseName",
+    ---@param _ HeadlessMockGame
+    ---@param key string|nil
+    ---@return string
+    function(_, key) return key == depot and "the Depot" or "the Works" end
+)
 local _, alone = Drones.toggle(game, "pallbearers")
 check(alone == "You need two stations of your own in this system.", "they need two stations")
 local works = PlayerStations.keyOf(assert(PlayerStations:deploy("refinery", 1, anchor, "Solis")).id)
