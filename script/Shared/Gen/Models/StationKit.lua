@@ -59,6 +59,16 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field half number half the width it has for a ship, or in a cradle half the length
 ---@field depth number from where a ship rests to what hides it, further in
 
+---@class (exact) StationUVRect
+---@field uMin number
+---@field uMax number
+---@field vMin number
+---@field vMax number
+
+---@class (exact) StationKitGun
+---@field place number[]
+---@field normal number[]
+
 ---@class (exact) StationKit
 ---@field __index StationKit
 ---@field DOWN number[][]
@@ -68,6 +78,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field between fun(a: number[], b: number[], t: number): number[]
 ---@field ring fun(sides: integer): number[][]
 ---@field slab fun(cut: number): number[][]
+---@field hangarBounds fun(face: StationFace, u: number, v: number, w: number, h: number): StationUVRect
 ---@field hull MeshBuilder
 ---@field trim MeshBuilder
 ---@field paint MeshBuilder
@@ -78,7 +89,7 @@ local abs, floor, max, min, sqrt = math.abs, math.floor, math.max, math.min, mat
 ---@field beacon MeshBuilder
 ---@field core MeshBuilder
 ---@field parts StationKitPart[]
----@field guns number[][] where the guns stand
+---@field guns StationKitGun[] where the guns stand
 ---@field ports StationKitPort[] where ships dock
 ---@field window number[]
 ---@field pitch number[]
@@ -377,11 +388,46 @@ function StationKit:pane(mesh, face, u, v, w, h, out)
     mesh:addQuad(at(u - du, v - dv, o), at(u + du, v - dv, o), at(u + du, v + dv, o), at(u - du, v + dv, o), 1)
 end
 
+local HANGAR_SURROUND = 0.12
+
+---@param u number
+---@param v number
+---@param du number
+---@param dv number
+---@param exclude StationUVRect[]|nil
+---@return boolean
+local function overlapsExcluded(u, v, du, dv, exclude)
+    if not exclude then return false end
+    local u0, u1 = u - du, u + du
+    local v0, v1 = v - dv, v + dv
+    for i = 1, #exclude do
+        local r = exclude[i]
+        if u1 > r.uMin and u0 < r.uMax and v1 > r.vMin and v0 < r.vMax then
+            return true
+        end
+    end
+    return false
+end
+
+--- The UV rectangle occupied by a hangar mouth and its armoured surround.
+---@param face StationFace
+---@param u number
+---@param v number
+---@param w number
+---@param h number
+---@return StationUVRect
+function StationKit.hangarBounds(face, u, v, w, h)
+    local du = (w / 2 + HANGAR_SURROUND) / face.w
+    local dv = (h / 2 + HANGAR_SURROUND) / face.h
+    return { uMin = u - du, uMax = u + du, vMin = v - dv, vMax = v + dv }
+end
+
 --- Decks of windows over a face, about `lit` of them awake, no two alike.
 ---@param face StationFace
 ---@param seed number
 ---@param lit number
-function StationKit:windows(face, seed, lit)
+---@param exclude StationUVRect[]|nil
+function StationKit:windows(face, seed, lit, exclude)
     local across, decks = floor(face.w / self.pitch[1]), floor(face.h / self.pitch[2])
     for deck = 1, decks do
         for i = 1, across do
@@ -389,15 +435,20 @@ function StationKit:windows(face, seed, lit)
             -- (whole stretches of a deck are awake or asleep together)
             local watch = chance(seed + deck * 7.1 + floor(i / 6) * 1.9)
             if chance(n) < lit * (watch > 0.5 and 1.5 or 0.3) then
-                local kind = chance(n + 0.3)
-                local mesh = kind < 0.60 and self.dim or self.warm
-                if kind < self.accentShare then
-                    mesh = self.accent
-                elseif kind < self.accentShare + self.coolShare then
-                    mesh = self.cool
+                local u = (i - 0.5) / across
+                local v = (deck - 0.5) / decks
+                local w = self.window[1] * (chance(n + 0.6) > 0.86 and 2.1 or 1)
+                local h = self.window[2]
+                if not overlapsExcluded(u, v, w / 2 / face.w, h / 2 / face.h, exclude) then
+                    local kind = chance(n + 0.3)
+                    local mesh = kind < 0.60 and self.dim or self.warm
+                    if kind < self.accentShare then
+                        mesh = self.accent
+                    elseif kind < self.accentShare + self.coolShare then
+                        mesh = self.cool
+                    end
+                    self:pane(mesh, face, u, v, w, h)
                 end
-                self:pane(mesh, face, (i - 0.5) / across, (deck - 0.5) / decks,
-                    self.window[1] * (chance(n + 0.6) > 0.86 and 2.1 or 1), self.window[2])
             end
         end
     end
@@ -410,7 +461,8 @@ end
 ---@param density number
 ---@param size number
 ---@param out number|nil the most any stands proud
-function StationKit:clutter(face, seed, density, size, out)
+---@param exclude StationUVRect[]|nil
+function StationKit:clutter(face, seed, density, size, out, exclude)
     for i = 1, floor(face.w * face.h * density) do
         local n = seed * 17.3 + i * 3.7
         local grow = 0.25 + 0.75 * chance(n + 0.3) ^ 2
@@ -421,8 +473,10 @@ function StationKit:clutter(face, seed, density, size, out)
         local h = min(face.h * 0.8, swap and w0 or h0)
         local u = w / 2 / face.w + chance(n) * (1 - w / face.w)
         local v = h / 2 / face.h + chance(n + 0.1) * (1 - h / face.h)
-        self:block(chance(n + 0.8) > 0.62 and self.hull or self.trim, face, u, v, w, h,
-            (out or 0.10) * (0.3 + 0.7 * chance(n + 0.7)), 0.9)
+        if not overlapsExcluded(u, v, w / 2 / face.w, h / 2 / face.h, exclude) then
+            self:block(chance(n + 0.8) > 0.62 and self.hull or self.trim, face, u, v, w, h,
+                (out or 0.10) * (0.3 + 0.7 * chance(n + 0.7)), 0.9)
+        end
     end
 end
 
@@ -453,21 +507,31 @@ end
 ---@param w number
 ---@param h number
 function StationKit:hangar(face, u, v, w, h)
-    local t = 0.12
-    self:pane(self.trim, face, u, v, w, h, 0.012)
-    self:block(self.hull, face, u, v + (h + t) / 2 / face.h, w + 2 * t, t, 0.22, 0.95)
-    self:block(self.hull, face, u, v - (h + t) / 2 / face.h, w + 2 * t, t, 0.30, 0.95)
+    local t = HANGAR_SURROUND
+    local backOut, rimOut = 0.04, 0.24
+    local du, dv, at = w / 2 / face.w, h / 2 / face.h, face.at
+    local u0, u1 = u - du, u + du
+    local v0, v1 = v - dv, v + dv
+    local b00, b10, b11, b01 = at(u0, v0, backOut), at(u1, v0, backOut), at(u1, v1, backOut), at(u0, v1, backOut)
+    local f00, f10, f11, f01 = at(u0, v0, rimOut), at(u1, v0, rimOut), at(u1, v1, rimOut), at(u0, v1, rimOut)
+    self.trim:addQuad(b00, b10, b11, b01, 0.72)
+    self.trim:addQuad(f00, f10, b10, b00, 0.50)
+    self.trim:addQuad(b01, b11, f11, f01, 0.50)
+    self.trim:addQuad(f00, b00, b01, f01, 0.50)
+    self.trim:addQuad(b10, f10, f11, b11, 0.50)
+    self:block(self.hull, face, u, v + (h + t) / 2 / face.h, w + 2 * t, t, 0.26, 0.95)
+    self:block(self.hull, face, u, v - (h + t) / 2 / face.h, w + 2 * t, t, 0.34, 0.95)
     for _, side in ipairs({ -1, 1 }) do
-        local at = u + side * (w + t) / 2 / face.w
-        self:block(self.hull, face, at, v, t, h, 0.22, 0.95)
-        self:pane(self.accent, face, at, v, 0.03, h * 0.8, 0.24)
+        local sideU = u + side * (w + t) / 2 / face.w
+        self:block(self.hull, face, sideU, v, t, h, 0.26, 0.95)
+        self:pane(self.accent, face, sideU, v, 0.03, h * 0.8, 0.29)
     end
     local lamps = max(2, floor(w / 0.16))
     for i = 1, lamps do
-        self:pane(self.warm, face, u + ((i - 0.5) / lamps - 0.5) * w / face.w, v + h * 0.40 / face.h, 0.07, 0.025, 0.02)
+        self:pane(self.warm, face, u + ((i - 0.5) / lamps - 0.5) * w / face.w, v + h * 0.40 / face.h, 0.07, 0.025, 0.16)
     end
     for i = 1, 3 do
-        self:pane(self.dim, face, u + ((i - 0.5) / 3 - 0.5) * w / face.w, v - h * 0.12 / face.h, w * 0.20, h * 0.34, 0.016)
+        self:pane(self.dim, face, u + ((i - 0.5) / 3 - 0.5) * w / face.w, v - h * 0.12 / face.h, w * 0.20, h * 0.34, 0.09)
     end
 end
 
@@ -719,15 +783,22 @@ end
 --- first ones are the first armed (Meridian:attachStationWeaponBattery).
 ---@param at StationPoint
 ---@param base StationPoint
-function StationKit:gun(at, base)
-    self:within(at, 0, function()
+---@param normal number[]|nil outward mount normal in the kit's current frame (defaults to up)
+function StationKit:gun(at, base, normal)
+    local up = normal and unit(normal) or { 0, 1, 0 }
+    local inverted = up[2] < 0
+    local sign = inverted and -1 or 1
+    self:within(at, inverted and StationKit.DOWN or 0, function()
         local top = self:solid(self.hull, StationKit.slab(0.3), { { -0.42, 0.22 }, { -0.30, 0.46 }, { -0.16, 0.46 } })
         self:clutter(top[1][2], at[1] + at[3], 6, 0.2)
         self:solid(self.trim, StationKit.ring(12), { { -0.18, 0.30 }, { 0, 0.26 } })
         self:lamp(0.40, -0.12, 0.40, 0.025)
     end)
-    self:strut(self.trim, base, { at[1], at[2] - 0.36, at[3] }, 0.13, 6)
-    self.guns[#self.guns + 1] = self:point(at[1], at[2], at[3])
+    self:strut(self.trim, base, { at[1], at[2] - 0.36 * sign, at[3] }, 0.13, 6)
+    self.guns[#self.guns + 1] = {
+        place = self:point(at[1], at[2], at[3]),
+        normal = unit(self:direction(up)),
+    }
 end
 
 -------------------------------------------------------------------------------
@@ -947,11 +1018,12 @@ function StationKit:finish(look, scale, material)
     end
     ---@type StationTurretHardpoint[]
     local hardpoints = {}
-    for i, p in ipairs(self.guns) do
+    for i, gun in ipairs(self.guns) do
+        local p, n = gun.place, gun.normal
         hardpoints[i] = {
             mountId = "station_gun_" .. i,
             localPosition = Position(p[1] * scale, p[2] * scale, p[3] * scale),
-            surfaceNormal = Vec3f(0, 1, 0), mountSizeClass = "M", mountRole = "point_defense", seated = true,
+            surfaceNormal = Vec3f(n[1], n[2], n[3]), mountSizeClass = "M", mountRole = "point_defense", seated = true,
         }
     end
     ---@type StationModelPort[]
