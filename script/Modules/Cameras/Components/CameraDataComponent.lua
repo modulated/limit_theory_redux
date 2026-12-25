@@ -91,6 +91,7 @@ function CameraDataComponent:getController()
     return self.controller
 end
 
+---@return boolean
 function CameraDataComponent:hasController()
     return self.controller ~= nil
 end

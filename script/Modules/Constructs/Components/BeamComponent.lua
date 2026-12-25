@@ -78,6 +78,7 @@ end
 ---@overload fun(source: Entity, target: Entity, effect: BeamDefinition, damagePerSecond: number, duration: number, targetPoint: Position|Vec3f|nil, visual: BeamVisual|nil, targetPointLocal: Vec3f|nil, aimAngles: Vec3f|nil, swayPhase: number|nil, swayTime: number|nil, swayBasis: BeamSwayBasis|nil): BeamComponent
 local BeamComponent = Subclass("BeamComponent", Component, initBeamComponent)
 
+---@return Entity
 function BeamComponent:getSource()
     return self.source
 end
@@ -87,34 +88,42 @@ function BeamComponent:getSourceShip()
     return self.sourceShip or self.source
 end
 
+---@return Entity
 function BeamComponent:getTarget()
     return self.target
 end
 
+---@return Position|Vec3f|nil
 function BeamComponent:getTargetPoint()
     return self.targetPoint
 end
 
+---@return Position|Vec3f|nil
 function BeamComponent:getBaseTargetPoint()
     return self.baseTargetPoint
 end
 
+---@return Vec3f|nil
 function BeamComponent:getTargetPointLocal()
     return self.targetPointLocal
 end
 
+---@return BeamDefinition
 function BeamComponent:getEffect()
     return self.effect
 end
 
+---@return BeamVisual|nil
 function BeamComponent:getVisual()
     return self.visual
 end
 
+---@return number
 function BeamComponent:getDamagePerSecond()
     return self.damagePerSecond
 end
 
+---@return number
 function BeamComponent:getRemainingDuration()
     return self.remainingDuration
 end

@@ -47,16 +47,23 @@ function EnginesComponent:addEngine(position, power)
     })
 end
 
+---@return { position: Position|Vec3f, power: number }[]
 function EnginesComponent:getEngines()
     return self._engines
 end
 
 -- GETTERS
+---@return number
 function EnginesComponent:getExhaustScale() return self._exhaustScale end
+---@return number
 function EnginesComponent:getThrustPower() return self._thrustPower end
+---@return number
 function EnginesComponent:getAfterburnerPower() return self._afterburnerPower end
+---@return number
 function EnginesComponent:getAfterburnerFuel() return self._afterburnerFuel end
+---@return number
 function EnginesComponent:getCurrentFuel() return self._currentFuel end
+---@return number
 function EnginesComponent:getFuelRegenRate() return self._fuelRegenRate end
 
 -- SETTERS

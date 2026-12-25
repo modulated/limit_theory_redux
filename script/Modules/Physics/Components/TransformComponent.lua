@@ -95,6 +95,7 @@ function TransformComponent:getScaleLocal()
     return self.scaleLocal
 end
 
+---@return boolean
 function TransformComponent:isDirty()
     return self.dirty
 end

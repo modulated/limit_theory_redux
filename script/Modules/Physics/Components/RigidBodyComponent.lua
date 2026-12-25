@@ -50,6 +50,7 @@ function RigidBodyComponent:applyTorqueLocal(torque)
     self.rigidBody:applyTorque(torque)
 end
 
+---@return Box3f
 function RigidBodyComponent:getBoundingBoxLocal()
     assert(self.rigidBody)
     local box = Box3f()
@@ -57,6 +58,7 @@ function RigidBodyComponent:getBoundingBoxLocal()
     return box
 end
 
+---@return Box3f
 function RigidBodyComponent:getBoundingBoxLocalCompound()
     assert(self.rigidBody)
     local box = Box3f()
@@ -64,6 +66,7 @@ function RigidBodyComponent:getBoundingBoxLocalCompound()
     return box
 end
 
+---@return Box3f
 function RigidBodyComponent:getBoundingBox()
     assert(self.rigidBody)
     local box = Box3f()
@@ -71,6 +74,7 @@ function RigidBodyComponent:getBoundingBox()
     return box
 end
 
+---@return Box3f
 function RigidBodyComponent:getBoundingBoxCompound()
     assert(self.rigidBody)
     local box = Box3f()
@@ -86,11 +90,13 @@ function RigidBodyComponent:getDistance(other)
     return self.rigidBody:distanceTo(other.body)
 end
 
+---@return Vec3f
 function RigidBodyComponent:getForward()
     assert(self.rigidBody)
     return self:getRot():getForward()
 end
 
+---@return number
 function RigidBodyComponent:getMass()
     assert(self.rigidBody)
     return self.rigidBody:getMass()
@@ -106,6 +112,7 @@ function RigidBodyComponent:getMinDistance(other)
         - other:getRadius())
 end
 
+---@return Position
 function RigidBodyComponent:getPos()
     assert(self.rigidBody)
     local pos = Position()
@@ -113,6 +120,7 @@ function RigidBodyComponent:getPos()
     return pos
 end
 
+---@return Position
 function RigidBodyComponent:getPosLocal()
     assert(self.rigidBody)
     local pos = Position()
@@ -120,16 +128,19 @@ function RigidBodyComponent:getPosLocal()
     return pos
 end
 
+---@return number
 function RigidBodyComponent:getRadius()
     assert(self.rigidBody)
     return self.rigidBody:getBoundingRadius()
 end
 
+---@return number
 function RigidBodyComponent:getRadiusCompound()
     assert(self.rigidBody)
     return self.rigidBody:getBoundingRadiusCompound()
 end
 
+---@return Vec3f
 function RigidBodyComponent:getRight()
     assert(self.rigidBody)
     return self:getRot():getRight()
@@ -151,11 +162,13 @@ function RigidBodyComponent:getRotLocal()
     return rot
 end
 
+---@return number
 function RigidBodyComponent:getScale()
     assert(self.rigidBody)
     return self.rigidBody:getScale()
 end
 
+---@return number
 function RigidBodyComponent:getSpeed()
     assert(self.rigidBody)
     return self.rigidBody:getSpeed()
@@ -175,16 +188,19 @@ function RigidBodyComponent:getToWorldMatrix(eye)
     return self.rigidBody:getToWorldMatrix(eye)
 end
 
+---@return RigidBody|nil
 function RigidBodyComponent:getParentBody()
     assert(self.rigidBody)
     return self.rigidBody:getParentBody()
 end
 
+---@return Vec3f
 function RigidBodyComponent:getUp()
     assert(self.rigidBody)
     return self:getRot():getUp()
 end
 
+---@return Vec3f
 function RigidBodyComponent:getVelocity()
     assert(self.rigidBody)
     local velocity = Vec3f()
@@ -192,6 +208,7 @@ function RigidBodyComponent:getVelocity()
     return velocity
 end
 
+---@return Vec3f
 function RigidBodyComponent:getVelocityLocal()
     assert(self.rigidBody)
     local velocity = Vec3f()
@@ -200,6 +217,7 @@ function RigidBodyComponent:getVelocityLocal()
     return velocity
 end
 
+---@return Vec3f
 function RigidBodyComponent:getVelocityA()
     assert(self.rigidBody)
     local velocityA = Vec3f()
@@ -207,6 +225,7 @@ function RigidBodyComponent:getVelocityA()
     return velocityA
 end
 
+---@return Vec3f
 function RigidBodyComponent:getVelocityALocal()
     assert(self.rigidBody)
     local velocityA = Vec3f()

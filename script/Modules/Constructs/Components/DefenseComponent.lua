@@ -50,13 +50,21 @@ end)
 DefenseComponent.COMBAT_REGEN_DELAY = 3.5
 
 -- GETTERS
+---@return number
 function DefenseComponent:getMaxHealth() return self._maxHealth end
+---@return number
 function DefenseComponent:getCurrentHealth() return self._currentHealth end
+---@return number
 function DefenseComponent:getMaxShield() return self._maxShield end
+---@return number
 function DefenseComponent:getCurrentShield() return self._currentShield end
+---@return number
 function DefenseComponent:getArmor() return self._armor end
+---@return number
 function DefenseComponent:getShieldRegen() return self._shieldRegen end
+---@return number
 function DefenseComponent:getShieldResist() return self._shieldResist end
+---@return number
 function DefenseComponent:getShieldRegenDelay() return self._shieldRegenDelay or 0 end
 
 -- SETTERS

@@ -71,14 +71,23 @@ local ShipDataComponent = Subclass("ShipDataComponent", Component,
 end)
 
 -- GETTERS
+---@return ShipType
 function ShipDataComponent:getShipType() return self._shipType end
+---@return integer|nil
 function ShipDataComponent:getHull() return self._hull end
+---@return string|nil
 function ShipDataComponent:getVariant() return self._variant end
+---@return string|nil
 function ShipDataComponent:getClass() return self._class end
+---@return Mesh|nil
 function ShipDataComponent:getGeneratedMesh() return self._generatedMesh end
+---@return ShipMountSocket[]
 function ShipDataComponent:getGeneratedMountSockets() return self._generatedMountSockets end
+---@return ShipGenerationMetadata|nil
 function ShipDataComponent:getGenerationMetadata() return self._generationMetadata end
+---@return HullEnginePoint[]|nil
 function ShipDataComponent:getGeneratedEngines() return self._generatedEngines end
+---@return HullLampPoint[]
 function ShipDataComponent:getGeneratedLamps() return self._generatedLamps end
 
 -- SETTERS

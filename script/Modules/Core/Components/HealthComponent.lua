@@ -22,7 +22,9 @@ end)
 ---@overload fun(maxHealth: number|nil): HealthComponent subclass external
 
 -- GETTERS
+---@return number
 function HealthComponent:getMaxHealth() return self._maxHealth end
+---@return number
 function HealthComponent:getCurrentHealth() return self._currentHealth end
 
 -- SETTERS
@@ -59,6 +61,7 @@ function HealthComponent:release()
 end
 
 -- Convenience method
+---@return boolean
 function HealthComponent:isDestroyed()
     return self._currentHealth <= 0
 end

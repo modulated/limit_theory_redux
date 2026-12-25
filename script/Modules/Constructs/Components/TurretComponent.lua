@@ -97,10 +97,12 @@ local TurretComponent = Subclass("TurretComponent", Component, initTurretCompone
 ---@class (exact) TurretComponent
 ---@overload fun(mountId: string, localPosition: Position, config?: TurretConfig): TurretComponent
 
+---@return string
 function TurretComponent:getMountId()
     return self.mountId
 end
 
+---@return Position
 function TurretComponent:getLocalPosition()
     return self.localPosition
 end
@@ -110,14 +112,17 @@ function TurretComponent:setLocalPosition(position)
     self.localPosition = position
 end
 
+---@return Quat
 function TurretComponent:getLocalRotation()
     return self.localRotation
 end
 
+---@return integer|nil
 function TurretComponent:getWeaponId()
     return self.weaponId
 end
 
+---@return number
 function TurretComponent:getYaw()
     return self.yaw
 end
@@ -127,6 +132,7 @@ function TurretComponent:setYaw(yaw)
     self.yaw = yaw
 end
 
+---@return number
 function TurretComponent:getPitch()
     return self.pitch
 end
