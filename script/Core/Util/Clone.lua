@@ -28,6 +28,7 @@ end
 ---@param obj T
 ---@return T
 function ShallowClone(obj)
+    ---@type LuaTable
     local copy = {}
     copyPairs(obj, copy)
 
@@ -50,6 +51,7 @@ function DeepClone(obj, seen)
         return seen[obj] -- Handle circular references
     end
 
+    ---@type LuaTable
     local copy = {}
     seen = seen or {}
     seen[obj] = copy

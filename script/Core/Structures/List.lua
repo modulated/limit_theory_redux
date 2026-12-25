@@ -711,6 +711,7 @@ end
 ---@param self List<T>
 ---@return string
 function List:__tostring()
+    ---@type string[]
     local elems = {}
     for i = 1, #self do
         table.insert(elems, tostring(self[i]))

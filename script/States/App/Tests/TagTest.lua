@@ -17,6 +17,7 @@ function TagTest:onInit()
     local groupCount = 10
     for g = 1, groupCount do
         local groupName = "Group" .. g
+        ---@type string[]
         local tagsList = {}
         for i = g, tagCount, groupCount do
             table.insert(tagsList, "Tag" .. i)

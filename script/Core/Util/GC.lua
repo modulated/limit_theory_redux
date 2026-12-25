@@ -13,7 +13,9 @@
 local GC        = {}
 
 local passes    = 0
+---@type (fun())[]
 local callbacks = {}
+---@type { __gc?: fun() }
 local proxyMT   = {}
 
 -- Debug tracking

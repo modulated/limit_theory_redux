@@ -703,6 +703,7 @@ function WeaponSystem:gateFirePlan(mode, plan, weaponByMount, capacitor)
         mode, plan, weaponByMount, capacitor, requestId, "gateFirePlan")
     if not reservation.ready then
         self:releaseFireReservation(capacitor, requestId, "gateFirePlan")
+        ---@type string[]
         local denied = {}
         for _, mountId in ipairs(plan.shots or {}) do
             table.insert(denied, mountId)
