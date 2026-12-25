@@ -132,5 +132,64 @@ rawset(mock, "currentSystemId", 2)
 Hunts.update(mock, 1)
 check(Hunts.running("bounty") == nil and not found, "leaving the system ends the hunt")
 
+-- A war fleet looks through scouts the player can shoot down
+Hunts.reset()
+said, speed = {}, top
+rawset(mock, "currentSystemId", 1)
+rawset(mock, "shipPosition", function() return { x = 0, y = 0, z = 0 } end)
+local sent, gone, came = 0, 0, 0
+---@type { lifecycle: string, away: number }
+local scout = { lifecycle = "active", away = 6 }
+---@class (exact) ScoutMock : NpcRecord
+---@field __index? ScoutMock
+local ScoutMock = {}
+ScoutMock.__index = ScoutMock
+local realActive = require("Modules.NPC.NpcLifecycle").isActive
+rawset(require("Modules.NPC.NpcLifecycle"), "isActive", function() return scout.lifecycle == "active" end)
+---@return NpcRecord
+local function send()
+    sent = sent + 1
+    scout.lifecycle = "active"
+    local record = setmetatable({}, ScoutMock)
+    rawset(record, "entity", { isValid = function() return true end })
+    rawset(record, "body", { getPos = function() return { x = scout.away, y = 0, z = 0 } end })
+    return record
+end
+---@param secs integer
+local function run(secs)
+    for _ = 1, secs do Hunts.update(mock, 1) end
+end
+local war = Hunts.startWar(mock, "Concord war scouts", RNG.Create(3), 1, send, function() came = came + 1 end,
+    function() gone = gone + 1 end)
+run(20)
+check(war ~= nil and war.fix > 0 and sent == 1, "a scout goes out and starts to get a fix")
+check(war ~= nil and war.from.x > 0.99, "and the HUD points at the scout itself")
+local cfgScouts = Config.game.hunts.scouts
+for n = 1, cfgScouts.patience do
+    scout.lifecycle = "dead"
+    run(2)
+    if n < cfgScouts.patience then
+        check(war ~= nil and war.fix == 0 and sent == n, "with scout " .. n .. " down they have nothing")
+        run(math.floor(cfgScouts.again) + 2)
+        check(sent == n + 1, "and the next comes later")
+    end
+end
+check(gone == 1 and came == 0 and Hunts.running("war") == nil, "enough scouts lost and the fleet stays home")
+---@param away number
+---@return integer|nil
+local function warFinds(away)
+    Hunts.reset()
+    came, scout.away = 0, away
+    Hunts.startWar(mock, "Concord war scouts", RNG.Create(3), 1, send, function() came = came + 1 end, function() end)
+    for t = 1, 1000 do
+        Hunts.update(mock, 1)
+        if came > 0 then return t end
+    end
+    return nil
+end
+local close, farOff = warFinds(2) or 0, warFinds(20) or 0
+check(close > 0 and farOff > close * 1.8, string.format("a scout kept at a distance takes longer: %d s, %d s", close, farOff))
+rawset(require("Modules.NPC.NpcLifecycle"), "isActive", realActive)
+
 print(string.format("Hunts: %d passed, %d failed", passed, failed))
 if failed > 0 then os.exit(1) end

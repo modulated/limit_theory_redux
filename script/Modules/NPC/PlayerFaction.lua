@@ -693,7 +693,14 @@ function PlayerFaction:update(game, dt)
     -- Advance pending/active Military Siege lifecycle via SovereignCampaign
     local launchSys = sovereignCampaign():updateSiegeLifecycle(game)
     if launchSys then
-        self:launchSiegeFleet(game, launchSys)
+        -- They have to find the player first
+        local campaign = sovereignCampaign()
+        campaign:scout(game, launchSys, function() self:launchSiegeFleet(game, launchSys) end, function()
+            local owner = Polities:ownerOf(launchSys)
+            campaign:completeSiege(launchSys)
+            game:alert("SIEGE OVER", string.format("%s has lost too many scouts to find you, and its fleet stays home. "
+                .. "Its hold here is weaker.", owner and owner.name or "The owner"), { 0.45, 0.95, 0.6 })
+        end)
     end
 
     -- Passive system sovereignty tariffs every TAX_INTERVAL seconds

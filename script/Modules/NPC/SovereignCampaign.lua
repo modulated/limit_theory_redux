@@ -2,6 +2,7 @@ local Polities = require("Modules.NPC.Polities")
 local Factions = require("Modules.NPC.Factions")
 local Actions = require("Modules.NPC.Actions")
 local Copy = require("Shared.Copy")
+local Hunts = require("Modules.NPC.Hunts")
 local StateMachine = require("Shared.Helpers.StateMachine")
 
 ---@alias SiegeState "idle"|"pending"|"active"
@@ -589,6 +590,41 @@ function SovereignCampaign:spawnDefenseWave(game, systemId, opts)
     return records
 end
 
+--- Send the owner's scouts to look for the player: a war fleet comes only
+--- once they have a fix (Hunts). `found` brings it in; `gone` is called when
+--- the player has shot down so many scouts that it stays away.
+---@param game Meridian
+---@param systemId integer
+---@param found fun(from: NpcPoint)
+---@param gone fun()
+function SovereignCampaign:scout(game, systemId, found, gone)
+    if Hunts.running("war") then return end
+    local cfg = Config.game.hunts.scouts
+    local owner = Polities:ownerOf(systemId)
+    local lawful = owner ~= nil and owner.kind == Factions.Security
+    local short = owner and owner.short or "System"
+    local rng = RNG.Create((game.seed or 1) + systemId * 557 + math.floor(game.simTime or 0))
+    local fleetHere = next(game.armyRecords or {}) ~= nil
+    Hunts.startWar(game, short .. " war scouts", rng, fleetHere and cfg.fleetLoud or 1, function()
+        local here = game:shipPosition()
+        if not here then return nil end
+        local dir = rng:getDir3()
+        local role = lawful and "security" or "pirateScout"
+        local record = game.npcs:spawn(role,
+            { x = here.x + dir.x * cfg.far, y = here.y + dir.y * 0.3 * cfg.far, z = here.z + dir.z * cfg.far },
+            rng:get64(), {
+                faction = owner and not owner.isPlayer and owner.id or nil,
+                sizeClass = "small", maxHealth = cfg.health, maxShield = cfg.shield,
+            })
+        if not record then return nil end
+        record.label = short .. " War Scout"
+        if record.labelEntry then record.labelEntry.label = record.label end
+        record.campaignSystemId = systemId
+        record.campaignRole = "scout"
+        return record
+    end, found, gone)
+end
+
 --- Direct live friendly army ships in `systemId` to engage active theater defenders.
 ---@param game Meridian
 ---@param systemId integer
@@ -812,26 +848,40 @@ function SovereignCampaign:update(game, dt)
         local alive = self.pruneDefenders(theater)
         theater.waveTimer = math.max(0, (theater.waveTimer or 0) - dt)
         local targetDefenders = (theater.mode == "invade") and 4 or 3
-        if alive < targetDefenders and theater.waveTimer <= 0 then
+        if alive < targetDefenders and theater.waveTimer <= 0 and not Hunts.running("war") then
             Polities:escalateHostility(Polities.PLAYER, owner.id, {
                 action = theater.mode,
                 systemId = curSys,
                 game = game,
                 exhaustion = 0.02,
             })
-            local needed = math.min(targetDefenders - alive, self.MAX_LIVE_DEFENDERS - alive)
-            if needed > 0 then
-                local spawned = self:spawnDefenseWave(game, curSys, {
-                    isSiege = false,
-                    count = needed,
-                    flagship = (theater.mode == "invade" and alive == 0),
-                })
-                if #spawned > 0 and game.notify then
-                    game:notify(string.format("%s defense wave (%d ship%s) engaging in %s!",
-                        owner.name, #spawned, #spawned == 1 and "" or "s", sysName), { 1.0, 0.48, 0.28 })
+            local function bringWave()
+                local needed = math.min(targetDefenders - alive, self.MAX_LIVE_DEFENDERS - alive)
+                if needed > 0 then
+                    local spawned = self:spawnDefenseWave(game, curSys, {
+                        isSiege = false,
+                        count = needed,
+                        flagship = (theater.mode == "invade" and alive == 0),
+                    })
+                    if #spawned > 0 and game.notify then
+                        game:notify(string.format("%s defense wave (%d ship%s) engaging in %s!",
+                            owner.name, #spawned, #spawned == 1 and "" or "s", sysName), { 1.0, 0.48, 0.28 })
+                    end
                 end
+                theater.waveTimer = self.WAVE_INTERVAL
             end
+            -- (ships already in the fight call the rest in; else they have
+            -- to find it first)
             theater.waveTimer = self.WAVE_INTERVAL
+            if alive > 0 then
+                bringWave()
+            else
+                self:scout(game, curSys, bringWave, function()
+                    theater.waveTimer = Config.game.hunts.scouts.standDown
+                    game:alert("NO ANSWER", string.format("%s has lost too many scouts, and keeps its fleet home for now.",
+                        owner.name), { 0.45, 0.95, 0.6 })
+                end)
+            end
         end
         engageLiveArmyShips(game, curSys)
     elseif theater.mode == "active_siege" then

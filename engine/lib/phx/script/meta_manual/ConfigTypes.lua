@@ -1513,6 +1513,7 @@ function _ConfigCredits:formatted() end
 ---@field stillLoss number
 ---@field hiddenLoss number
 ---@field arrive number
+---@field scouts { far: number, near: number, sees: number[], again: number, patience: integer, standDown: number, fleetLoud: number, health: number, shield: number }
 
 ---@class (exact) ConfigGameWantedCrimes
 ---@field contraband integer
