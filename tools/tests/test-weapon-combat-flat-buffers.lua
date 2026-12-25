@@ -479,6 +479,7 @@ HeadlessEnv.setPreload("Modules.Constructs.Systems.ProjectileSystem", function()
     return {
         ---@param _ ProjectileSystem
         ---@param cfg ProjectileShotConfig
+        ---@return ProjectileShotConfig
         newShot = function(_, cfg) return cfg end,
         ---@param _ ProjectileSystem
         ---@param shot WeaponProjectile

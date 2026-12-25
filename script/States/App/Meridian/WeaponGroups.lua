@@ -154,7 +154,10 @@ function Meridian:fireGroups(entity, name, faction, only)
         local StationSieges = require("Modules.NPC.StationSieges")
         local dock = StationSieges.dockOf(self, entity)
         if not dock then return end
-        if not StationSieges.agreed(entity) then return self:attackStation(dock, only) end
+        if not StationSieges.agreed(entity) then
+            self:attackStation(dock, only)
+            return
+        end
     end
     if not self:findTarget(entity) then
         self:lockTarget(entity, name, faction)

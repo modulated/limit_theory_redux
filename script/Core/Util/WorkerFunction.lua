@@ -19,6 +19,7 @@ function WorkerFunction.Create(f)
     end
 
     ---@param payload number
+    ---@return string?
     return function(payload)
         -- convert integer to the payload pointer sent from the Rust side
         local inPayloadPtr = ffi.cast("Payload*", payload)
