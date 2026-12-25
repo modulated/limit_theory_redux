@@ -50,6 +50,7 @@ import exact_classes  # noqa: E402
 import explicit_unknown  # noqa: E402
 import libphx_stub  # noqa: E402
 import loose_tables  # noqa: E402
+import missing_returns  # noqa: E402
 import no_unknown  # noqa: E402
 import runtime_casts  # noqa: E402
 import untyped_params  # noqa: E402
@@ -372,6 +373,72 @@ def check_untyped_params(
                 "untyped-params", rel, hit.line, hit.col, "error", "untyped-param",
                 f"parameter `{hit.param}` has no `---@param {hit.param} Type`"))
     return diags
+
+
+# --------------------------------------------------------------------------- missing returns
+
+
+def scan_missing_returns() -> dict[str, list[missing_returns.MissingReturn]]:
+    """Every non-meta Lua file's value-returning named functions without `---@return`."""
+    files = list_script_lua_files()
+    files.extend((REPO_ROOT / TOOLS_DIR).rglob("*.lua"))
+    files.extend((REPO_ROOT / FFI_EXT_DIR).rglob("*.lua"))
+    found: dict[str, list[missing_returns.MissingReturn]] = {}
+    for path in sorted(files):
+        rel = normalize_rel_path(path)
+        hits = missing_returns.scan(path.read_text(encoding="utf-8", errors="replace"))
+        if hits:
+            found[rel] = hits
+    return found
+
+
+def check_missing_returns(
+    target_set: set[str] | None,
+    found: dict[str, list[missing_returns.MissingReturn]] | None = None,
+    baseline: dict[str, int] | None = None,
+) -> list[Diagnostic]:
+    """The ratchet (missing_returns.py): a file over its allowance fails with
+    its findings; a file under it fails until the allowance is lowered."""
+    hits_by_file = scan_missing_returns() if found is None else found
+    counts = missing_returns.count_by_file(hits_by_file)
+    base = missing_returns.load_baseline() if baseline is None else baseline
+    result = missing_returns.ratchet(counts, base, target_set)
+    diags: list[Diagnostic] = []
+    for rel, (n, allowed) in result.over.items():
+        for hit in hits_by_file.get(rel, []):
+            diags.append(Diagnostic(
+                "missing-returns", rel, hit.line, hit.col, "error", "missing-return",
+                f"value-returning function `{hit.name}` omits `---@return` (or `---@type fun(...)` / `---@overload fun(...)`); "
+                f"this file may have {allowed} such, it has {n}"))
+    for rel, (n, allowed) in result.stale.items():
+        diags.append(Diagnostic(
+            "missing-returns", rel, 1, 1, "error", "missing-return-baseline",
+            f"{n} missing `---@return` annotation(s), down from {allowed}: lower the allowance with "
+            "`python3 tools/ci/lua_check.py --update-missing-returns-baseline`"))
+    return diags
+
+
+def update_missing_returns_baseline(
+    found: dict[str, list[missing_returns.MissingReturn]],
+    baseline_path: Path = missing_returns.BASELINE_PATH,
+) -> int:
+    """Rewrite missing_returns.json from current findings, never raising an existing file's count."""
+    counts = missing_returns.count_by_file(found)
+    if baseline_path.exists():
+        old = missing_returns.load_baseline(baseline_path)
+        raised = {f: (n, old.get(f, 0)) for f, n in counts.items() if n > old.get(f, 0)}
+        if raised:
+            for f, (n, allowed) in sorted(raised.items()):
+                print(f"{f}: {n} missing `---@return` annotation(s), allowed {allowed}", file=sys.stderr)
+            print(
+                "The allowance only goes down: add `---@return` (or `---@type fun(...)` / "
+                "`---@overload fun(...)`) to value-returning named functions.",
+                file=sys.stderr,
+            )
+            return 1
+    missing_returns.write_baseline(counts, baseline_path)
+    print(f"Wrote {baseline_path.name}: {sum(counts.values())} in {len(counts)} file(s).")
+    return 0
 
 
 # --------------------------------------------------------------------------- loose tables
@@ -1525,7 +1592,7 @@ def write_step_summary(
         f"- **Scope:** {scope_desc} ({scope_flags})",
         f"- **luacheck:** {len(luacheck_diags)} issue(s)",
         f"- **lua-language-server:** {len(luals_diags)} issue(s)",
-        f"- **suppressions, untyped parameters, loose tables, any annotations, bare functions, exact classes, runtime casts, and no-unknown:** {len(suppression_diags)}",
+        f"- **suppressions, untyped parameters, missing returns, loose tables, any annotations, bare functions, exact classes, runtime casts, and no-unknown:** {len(suppression_diags)}",
         f"- **Total:** {errors} error(s), {warnings} warning(s)",
         "",
     ]
@@ -1581,6 +1648,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=os.cpu_count() or 1,
         help="lua-language-server worker processes (default: CPU count)",
     )
+    parser.add_argument(
+        "--update-missing-returns-baseline",
+        action="store_true",
+        help="Rewrite tools/ci/missing_returns.json from today's findings, never raising a file's count, and exit",
+    )
     parser.add_argument("--skip-luacheck", action="store_true")
     parser.add_argument("--skip-luals", action="store_true")
     parser.add_argument(
@@ -1593,6 +1665,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.print_luals_version:
         print(LUALS_VERSION)
         return 0
+    if args.update_missing_returns_baseline:
+        return update_missing_returns_baseline(scan_missing_returns())
     luals_dir = args.luals_dir or default_luals_dir()
     if args.install_only:
         print(install_luals(luals_dir))
@@ -1693,6 +1767,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     require_diags: list[Diagnostic] = []
     suppression_diags: list[Diagnostic] = []
     untyped_diags: list[Diagnostic] = []
+    missing_return_diags: list[Diagnostic] = []
     loose_table_diags: list[Diagnostic] = []
     any_annotation_diags: list[Diagnostic] = []
     catchall_alias_diags: list[Diagnostic] = []
@@ -1718,6 +1793,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         for d in untyped_diags:
             print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
         print(f"found {len(untyped_diags)} untyped parameter(s).")
+
+        print("\n=== missing returns ===")
+        missing_return_diags = check_missing_returns(target_set)
+        for d in missing_return_diags:
+            print(f"{d.file}:{d.line}:{d.col}: [ERROR] ({d.code}) {d.message}")
+        print(f"found {len(missing_return_diags)} issue(s) over the allowance (tools/ci/missing_returns.json).")
 
         print("\n=== loose tables ===")
         loose_table_diags = check_loose_tables(target_set)
@@ -1814,6 +1895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         require_diags
         + suppression_diags
         + untyped_diags
+        + missing_return_diags
         + loose_table_diags
         + any_annotation_diags
         + catchall_alias_diags
