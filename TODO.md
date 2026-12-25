@@ -83,12 +83,9 @@ In order: each step builds on the one before.
       `engine/lib/luajit-ffi-gen/src/enum_item/generate_rust.rs`), and replace single-slot
       `thread_local!` buffer overwrites in `static_string!` / `gen_buffered_ret`.
 - [ ] **Fewer `unwrap()`s and panics** in `phx`: physics handles and raw `NonNull` pointers
-      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), a missing font, shader or
-      text file (`engine/lib/phx/src/system/resource.rs`), and the panic hook in
+      (`engine/lib/phx/src/physics/physics.rs`; arena indices instead), and the panic hook in
       `engine/lib/phx/src/engine/engine.rs` (`process::exit(1)` skips log flush).
       `engine/lib/phx/src/render/mesh.rs` asks for an error enum.
-- [ ] **A script error while drawing still ends the game** (`Application:dispatch`): it leaves
-      passes, clip rectangles and panels open. The engine would have to reset them.
 - [ ] **Remove `#[allow(unsafe_code)]`** where marked `TODO: remove`:
       `engine/lib/phx/src/physics/rigid_body.rs`,
       `engine/lib/phx/src/render/mesh.rs` (`get_vertex` aliasing UB),

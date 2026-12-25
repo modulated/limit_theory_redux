@@ -50,9 +50,17 @@ local styleBadLine     = style(fg(white), bright, bg(black))
 local linesBefore      = 1
 local linesAfter       = 1
 
+--- Put before an error that was reported already and is raised again.
+local REPORTED = "[reported] "
+
+--- Report an error: the log, and a crash report. Returns it as text, marked, so
+--- that raising it again (`error(err, 0)`) does not report it twice.
 ---@generic E
 ---@param e E
+---@return string
 local function ErrorHandler(e)
+    local text = tostring(e)
+    if text:sub(1, #REPORTED) == REPORTED then return text end
     print()
     styleErrorHeader('ERROR:')
     styleError(format('  %s', tostring(e)))
@@ -117,6 +125,7 @@ local function ErrorHandler(e)
             Log.Warn("Crash report: %s", path)
         end
     end
+    return REPORTED .. text
 end
 
 return ErrorHandler

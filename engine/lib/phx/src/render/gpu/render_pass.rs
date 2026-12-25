@@ -888,6 +888,19 @@ mod tests {
         borrowed.finish(&mut r);
     }
 
+    #[test]
+    fn an_abandoned_frame_leaves_no_pass_open() {
+        let mut r = Renderer::without_gpu();
+        r.abandon_frame(); // nothing open: nothing to do
+        let lost = window_pass(&mut r, "lost");
+        lost.draw_fullscreen(&mut r);
+        r.abandon_frame();
+        assert!(r.data.pass.open.is_none());
+        let mut pass = window_pass(&mut r, "next");
+        pass.finish(&mut r);
+        assert!(r.sync());
+    }
+
     /// Finished `PassCommands` batches return from the executor and are reused
     /// on subsequent flushes without allocating fresh command buffers.
     #[test]

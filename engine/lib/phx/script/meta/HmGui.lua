@@ -9,6 +9,15 @@ HmGui = {}
 ---@param sy number
 function HmGui:beginGui(sx, sy) end
 
+-- After a script error between `begin_gui` and `end_gui`: close every
+-- layer and container it left open, down to the screen itself. What it
+-- had made so far stays, half made; the rest of the UI goes on after it.
+function HmGui:unwind() end
+
+-- After a script error that ended the GUI's frame early: nothing of it
+-- is drawn, as it was not laid out.
+function HmGui:abandonFrame() end
+
 -- The blurred scene behind the UI, for the frosted backgrounds of the
 -- next `draw` (`set_backdrop_blur`): set each frame a scene is drawn,
 -- as it is forgotten after drawing. `image` is the scene's size or a

@@ -4,6 +4,10 @@
 ---@class (exact) Renderer
 Renderer = {}
 
+-- After a script error while drawing: end the pass it left open and
+-- forget its clip rectangles, so the next thing drawn starts clean.
+function Renderer:abandonFrame() end
+
 -- Synchronize with the render thread (wait for all commands to complete)
 ---@return boolean
 function Renderer:sync() end

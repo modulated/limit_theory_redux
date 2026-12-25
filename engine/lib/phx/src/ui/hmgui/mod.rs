@@ -107,6 +107,33 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_panel_leaves_the_rest_of_the_ui_whole() {
+        let (mut gui, input, mut r) = init_test();
+
+        gui.begin_gui(300.0, 200.0);
+        gui.set_group_alpha(0.5);
+        gui.begin_stack_container();
+        gui.begin_layer();
+        gui.begin_vertical_container();
+        // (an error here: nothing is closed)
+        gui.unwind();
+        gui.rect();
+        gui.set_fixed_size(30.0, 20.0);
+        gui.end_gui(&mut r, &input);
+        gui.draw(&mut r);
+
+        // One that ends the frame early draws nothing, and the next begins clean
+        gui.begin_gui(300.0, 200.0);
+        gui.begin_layer();
+        gui.begin_stack_container();
+        gui.abandon_frame();
+        gui.draw(&mut r);
+        gui.begin_gui(300.0, 200.0);
+        gui.rect();
+        gui.end_gui(&mut r, &input);
+    }
+
+    #[test]
     fn group_alpha_reaches_top_widgets_and_layers_once() {
         let (mut gui, input, mut r) = init_test();
 

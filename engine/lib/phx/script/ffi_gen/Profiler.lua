@@ -13,16 +13,18 @@ function Loader.defineType()
 
     do -- C Definitions
         ffi.cdef [[
-            bool Profiler_IsEnabled     ();
-            void Profiler_RequestToggle ();
-            bool Profiler_PendingToggle ();
-            void Profiler_Enable        ();
-            void Profiler_Disable       ();
-            void Profiler_Begin         (cstr name);
-            void Profiler_End           ();
-            void Profiler_SetValue      (cstr name, int value);
-            void Profiler_LoopMarker    ();
-            void Profiler_Backtrace     ();
+            bool   Profiler_IsEnabled     ();
+            void   Profiler_RequestToggle ();
+            bool   Profiler_PendingToggle ();
+            void   Profiler_Enable        ();
+            void   Profiler_Disable       ();
+            void   Profiler_Begin         (cstr name);
+            void   Profiler_End           ();
+            uint32 Profiler_Depth         ();
+            void   Profiler_Unwind        (uint32 depth);
+            void   Profiler_SetValue      (cstr name, int value);
+            void   Profiler_LoopMarker    ();
+            void   Profiler_Backtrace     ();
         ]]
     end
 
@@ -35,6 +37,8 @@ function Loader.defineType()
             Disable       = libphx.Profiler_Disable,
             Begin         = libphx.Profiler_Begin,
             End           = libphx.Profiler_End,
+            Depth         = libphx.Profiler_Depth,
+            Unwind        = libphx.Profiler_Unwind,
             SetValue      = libphx.Profiler_SetValue,
             LoopMarker    = libphx.Profiler_LoopMarker,
             Backtrace     = libphx.Profiler_Backtrace,

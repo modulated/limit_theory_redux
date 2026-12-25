@@ -18,6 +18,7 @@ function Loader.defineType()
     do -- C Definitions
         ffi.cdef [[
             void            Renderer_Free                   (Renderer*);
+            void            Renderer_AbandonFrame           (Renderer*);
             bool            Renderer_Sync                   (Renderer*);
             void            Renderer_GpuFinish              (Renderer*);
             uint64          Renderer_StatsDrawCalls         (Renderer*);
@@ -75,6 +76,7 @@ function Loader.defineType()
         local t  = ffi.typeof('Renderer')
         local mt = {
             __index = {
+                abandonFrame           = libphx.Renderer_AbandonFrame,
                 sync                   = libphx.Renderer_Sync,
                 gpuFinish              = libphx.Renderer_GpuFinish,
                 statsDrawCalls         = libphx.Renderer_StatsDrawCalls,

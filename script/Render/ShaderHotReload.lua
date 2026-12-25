@@ -61,13 +61,7 @@ end
 function ShaderHotReload:registerExistingShaders()
     local count = 0
     for _, key in ipairs(Cache.GetShaderKeys()) do
-        local info = Cache.GetShaderInfo(key)
-        if info then
-            local vsFile = Resource.GetPath(ResourceType.Shader, info.vsPath)
-            local fsFile = Resource.GetPath(ResourceType.Shader, info.fsPath)
-            ShaderWatcher.Register(key, vsFile, fsFile)
-            count = count + 1
-        end
+        if Cache.WatchShader(key) then count = count + 1 end
     end
 
     if count > 0 then

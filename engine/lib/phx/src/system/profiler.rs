@@ -338,6 +338,26 @@ impl Profiler {
         Self::end_intern(&mut profiler, false);
     }
 
+    /// How many scopes are open now (0 with the profiler off).
+    pub fn depth() -> u32 {
+        if !PROFILER_ENABLED.load(AtomicOrdering::Acquire) {
+            return 0;
+        }
+        lock_profiler().stack.len() as u32
+    }
+
+    /// Close the scopes a script error left open, down to `depth` of them
+    /// (what `depth` was before; 0 does nothing).
+    pub fn unwind(depth: u32) {
+        if depth == 0 || !PROFILER_ENABLED.load(AtomicOrdering::Acquire) {
+            return;
+        }
+        let mut profiler = lock_profiler();
+        while profiler.stack.len() > (depth as usize).max(1) {
+            Self::end_intern(&mut profiler, false);
+        }
+    }
+
     pub fn set_value(name: &str, value: i32) {
         if let Ok(mut values) = PROFILER_VALUES.lock() {
             if let Some(slot) = values.get_mut(name) {
