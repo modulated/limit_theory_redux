@@ -40,7 +40,9 @@ local Cache = require("Render.Cache")
 ---@field steps string[]
 ---@field tip string
 ---@field shown TimeStamp
----@field finished TimeStamp|nil
+---@field built TimeStamp|nil the work is done: it fades once the view runs smoothly
+---@field steady integer smooth frames in a row since then
+---@field finished TimeStamp|nil it is fading out since
 ---@field target number how far the work is (0..1), from `stage` / `tick`
 ---@field stageAt number when that stage began (seconds since shown)
 ---@field stageLabel string|nil
@@ -73,6 +75,7 @@ local DIM = EdgeStyle.color.dim
 local DISABLED = EdgeStyle.color.disabled
 local MIN_PX = EdgeStyle.MIN_EFFECTIVE_PX
 local FADE = 0.7
+local STEADY_FRAME, STEADY_FRAMES, SETTLE_MOST = 0.04, 4, 0.8
 
 ---@param designPx number
 ---@param sc number
@@ -166,6 +169,8 @@ function LoadingScreen.show(args)
         steps = args.steps or { "Preparing" },
         tip = ControlsHelp.formatText(args.note or TIPS[tipIndex]),
         shown = TimeStamp.Now(),
+        built = nil,
+        steady = 0,
         finished = nil,
         target = 0.08,      -- how far the work is (0..1), from `stage` / `tick`
         stageAt = 0,        -- when that stage began (seconds since shown)
@@ -241,11 +246,22 @@ function LoadingScreen.ready()
     return c == nil or since(c.shown) >= math.max(c.minTime, c.fadeIn)
 end
 
---- The work is done: fade out.
+--- The work is done: fade out, as soon as the new scene runs smoothly (its
+--- first frames are slow ones; `settle`).
 function LoadingScreen.finish()
     Core.FFI.Engine.SetCrashFact("building", "")
     local c = LoadingScreen.current
-    if c and not c.finished then c.finished = TimeStamp.Now() end
+    if c and not c.built then c.built = TimeStamp.Now() end
+end
+
+--- Once the work is done, each frame: start the fade when `STEADY_FRAMES` in
+--- a row were quick, or `SETTLE_MOST` seconds on.
+---@param c LoadingScreenCurrent
+---@param frame number seconds since the last one drawn
+local function settle(c, frame)
+    if not c.built or c.finished then return end
+    c.steady = frame <= STEADY_FRAME and c.steady + 1 or 0
+    if c.steady >= STEADY_FRAMES or since(c.built) >= SETTLE_MOST then c.finished = TimeStamp.Now() end
 end
 
 --- Whether a screen is up (or fading).
@@ -622,14 +638,16 @@ end
 function LoadingScreen.draw()
     local c = LoadingScreen.current
     if not c then return end
+    settle(c, since(c.shown) - c.drawnAt)
     local alpha = 1
     if c.fadeIn > 0 then alpha = math.min(1, since(c.shown) / c.fadeIn) ^ 1.5 end
     if c.finished then
-        alpha = 1 - since(c.finished) / FADE
-        if alpha <= 0 then
+        local x = 1 - since(c.finished) / FADE
+        if x <= 0 then
             LoadingScreen.current = nil
             return
         end
+        alpha = x * x * (3 - 2 * x)
     end
     local w, h = Window:width(), Window:height()
     local cx, cy = w * 0.5, h * 0.5

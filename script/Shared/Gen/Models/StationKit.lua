@@ -1,5 +1,6 @@
 local Materials   = require("Shared.Registries.Materials")
 local MeshBuilder = require("Shared.Gen.Models.MeshBuilder")
+local BuildShapes = require("Modules.Physics.BuildShapes")
 
 --- What stations are built from: plated solids, lattice girders, hangar
 --- mouths, windows and machinery, all at one scale whatever they stand on,
@@ -204,6 +205,7 @@ function StationKit:within(origin, turn, build)
     self.origin, self.X, self.Y, self.Z = at, nx, ny, nz
     build()
     self.origin, self.X, self.Y, self.Z = o, X, Y, Z
+    BuildShapes.breathe()
 end
 
 --- A part that turns about `axis` through `pivot`, built in a kit of its own
@@ -420,6 +422,7 @@ function StationKit:dress(rows, seed, lit, density, size)
                 self:clutter(face, n + 0.5, density, size)
             end
         end
+        BuildShapes.breathe()
     end
 end
 
@@ -765,6 +768,7 @@ function StationKit:finish(look, scale, material)
     local function resize(kit)
         for _, builder in ipairs({ kit.hull, kit.trim, kit.paint, kit.warm, kit.dim, kit.cool, kit.accent, kit.beacon, kit.core }) do
             builder:getMesh():scaleUniform(scale)
+            BuildShapes.breathe()
         end
     end
     local assemble = assembler(look, material)

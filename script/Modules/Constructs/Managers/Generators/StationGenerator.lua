@@ -1,6 +1,7 @@
 local SpaceStationEntity = require('Modules.Constructs.Entities.SpaceStationEntity')
 local Physics = require("Modules.Physics.Components")
 local Repro = require("Shared.Tools.Repro")
+local BuildShapes = require("Modules.Physics.BuildShapes")
 
 -- Model Generator
 local StationModels = require('Shared.Gen.Models.StationModels')
@@ -13,7 +14,7 @@ end)
 
 -- Variant mesh cache keyed by (archetype, family, variant).
 -- Reusing the same Mesh object per variant also hits Rust's physics ShapeCache
--- inside RigidBody.CreateConvexDecompositionFromMesh, speeding up system loads
+-- (BuildShapes), speeding up system loads
 -- and jumps while preserving 3 distinct silhouettes per station archetype.
 local STATION_MESH_VARIANTS = 3
 ---@type table<string, { mesh: Mesh, meshes: MeshWithMaterial[], archetype: string, hardpoints?: StationTurretHardpoint[], parts?: { meshes: MeshWithMaterial[], pivot: Vec3f, axis: Vec3f, sign?: number, phase?: number, rate?: number }[] }>
@@ -40,9 +41,8 @@ local function generateStationModel(seed, config)
 
     Log.Debug("@@@ StationGenerator:(create) - seed = %s", effectiveSeed)
 
-    Profiler.Begin('Gen.Station')
+    -- (no profiler scope: the build hands frames back as it goes)
     local result = StationModels.generate(effectiveSeed, config)
-    Profiler.End()
 
     if cacheKey and result then
         stationMeshCache[cacheKey] = result
@@ -85,7 +85,7 @@ function StationGenerator:createStation(seed, config, stats)
         if rbCmp then
             local rb = Repro.during(
                 string.format("station physics: %s, seed %s", tostring(model.archetype), tostring(seed)),
-                function() return RigidBody.CreateConvexDecompositionFromMesh(mesh) end)
+                function() return BuildShapes.body(mesh) end)
 
             if config.isKinematic ~= nil then
                 rb:setKinematic(config.isKinematic)
