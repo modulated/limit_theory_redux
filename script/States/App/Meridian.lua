@@ -1487,7 +1487,7 @@ function Meridian:onInput(data)
                     local localZ = sel._clickLocalZ
                     AutoPilotSystem:engagePosition(self.playerShip, sel.clickPos, nil, parentEnt, localX, localZ)
                 else
-                    AutoPilotSystem:engageEntity(self.playerShip, sel.entity)
+                    AutoPilotSystem:engageEntity(self.playerShip, sel.entity, sel.arrivalRange)
                 end
                 self:closeMap()
             end

@@ -10,8 +10,10 @@
 --- salvage", "Fly within 8 km to open"...) shows on a line under the name
 --- only for the one under the cursor or nearest the crosshair, or one being
 --- worked ("Mining...", "Opening 40%"). With the cursor showing (Space held),
---- right-click a marker for the same menu the overview's rows have
---- (OverviewPanel.openMenu).
+--- right-click a marker, on its icon or its text, for the same menu the
+--- overview's rows have (OverviewPanel.openMenu). So with everything else
+--- marked in the view: the world's labels (ships, stations, gates,
+--- celestials) and the locked targets' squares.
 ---
 --- What is near comes from the overview's list (SystemOverview.entries,
 --- refreshed a few times a second), so the markers and the list agree.
@@ -26,6 +28,7 @@ local PoiIcons = require("UI.PoiIcons")
 local LineIcon = require("UI.HmGui.Components.LineIcon")
 local WorldMarker = require("UI.WorldMarker")
 local WorldLabelRenderSystem = require("Modules.UI.Systems.WorldLabelRenderSystem")
+local TargetBrackets = require("UI.TargetBrackets")
 local UIMouse = require("Input.UIMouse")
 local CursorManager = require("Input.CursorManager")
 local CameraManager = require("Modules.Cameras.Managers.CameraManager")
@@ -165,6 +168,11 @@ local function describeRock(game, e, reach)
     return keyHint(mount, "mine", "Mining Laser"), ROCK
 end
 
+--- Where each marker's text was last drawn { x0, y0, x1, y1 }, by its
+--- entity's id (as text): the cursor over the text is over the marker.
+---@type table<string, number[]>
+local textBoxes = {}
+
 ---@param placed { [1]: number, [2]: number, [3]: number, [4]: number }[] rectangles already holding text { x0, y0, x1, y1 }
 ---@param x0 number
 ---@param y0 number
@@ -192,14 +200,18 @@ end
 ---@field ring? number
 ---@field pinned? boolean
 
---- Draw the markers, and open the menu on a right click on one.
+--- Draw the markers.
 ---@param game Meridian
 ---@param w number window width, pixels
 ---@param h number window height
-function InteractMarkers.draw(game, w, h)
-    UIMouse.overMarker = false
+---@param mx number|nil the cursor (nil: hidden, or a panel's)
+---@param my number|nil
+---@return OverviewEntry|nil hovered the one under the cursor
+local function drawMarkers(game, w, h, mx, my)
+    local texts = textBoxes
+    textBoxes = {}
     local here = game:shipPosition()
-    if not here or game.docked or game.playerDead or game.jump then return end
+    if not here then return nil end
 
     -- What gets a marker: the things near enough, nearest first, then the
     -- nearest few rocks with ore while the laser could reach them soon
@@ -242,11 +254,11 @@ function InteractMarkers.draw(game, w, h)
         end
         ::next_entry::
     end
-    if #list == 0 then return end
+    if #list == 0 then return nil end
 
     local camEntity = CameraManager:getActiveCameraEntity()
     local camTransform = camEntity and camEntity:get(PhysicsComponents.Transform)
-    if not camTransform then return end
+    if not camTransform then return nil end
     local cam = camTransform:getPos()
     local rot = CameraManager:getViewRot()
     local fwd, rt, up = rot:getForward(), rot:getRight(), rot:getUp()
@@ -254,21 +266,14 @@ function InteractMarkers.draw(game, w, h)
     local cx, cy = w / 2, h / 2
     local s = EdgeStyle.hudScale()
 
-    local mouse = Input:mouse()
-    local cursor = CursorManager:isVisible()
-    ---@type number|nil, number|nil
-    local mx, my
-    if cursor then
-        local mp = mouse:position()
-        mx, my = mp.x, mp.y
-    end
-
     -- Project each, and find the one under the cursor
     local iconR = WorldMarker.iconR(s)
     ---@type InteractMarkerItem[]
     local shown = {}
     ---@type InteractMarkerItem|nil
     local hovered = nil
+    ---@type InteractMarkerItem|nil
+    local textHovered = nil
     for _, item in ipairs(list) do
         local e = item.e
         local rb = e.entity:get(PhysicsComponents.RigidBody)
@@ -319,13 +324,19 @@ function InteractMarkers.draw(game, w, h)
                 item.reach = iconR + 6 * s
             end
             shown[#shown + 1] = item
-            if mx and not hovered and math.abs(mx - item.px) <= item.reach and math.abs(my - item.py) <= item.reach then
-                hovered = item
+            if mx and my then
+                if not hovered and math.abs(mx - item.px) <= item.reach and math.abs(my - item.py) <= item.reach then
+                    hovered = item
+                end
+                local box = texts[tostring(e.entity.id)]
+                if box and mx >= box[1] and mx <= box[3] and my >= box[2] and my <= box[4] then textHovered = item end
             end
         end
         ::next_item::
     end
-    if #shown == 0 then return end
+    -- (text first: it never overlaps other text, but may lie near another's icon)
+    hovered = textHovered or hovered
+    if #shown == 0 then return nil end
 
     -- Signals the sensors put in one place (on the screen) are one marker:
     -- the selected or a bounty's kept over the rest
@@ -364,7 +375,7 @@ function InteractMarkers.draw(game, w, h)
     -- The one nearest the crosshair shows what to do with it (cursor hidden)
     ---@type InteractMarkerItem|nil
     local teach
-    if not cursor then
+    if not CursorManager:isVisible() then
         local best = (h * 0.18) ^ 2
         for _, item in ipairs(shown) do
             local d2 = (item.px - cx) ^ 2 + (item.py - cy) ^ 2
@@ -428,6 +439,7 @@ function InteractMarkers.draw(game, w, h)
             if keep or clear(placed, tx - 2, ty - lineH / 2, tx + dw + 2, ty + lineH / 2) then
                 placed[#placed + 1] = { tx - 2, ty - lineH / 2, tx + dw + 2, ty + lineH / 2 }
                 WorldMarker.text(tx, ty, dist, nil, s, nil, alpha)
+                textBoxes[tostring(e.entity.id)] = placed[#placed]
                 if keep then
                     WorldMarker.text(tx, ty + lineH, e.name, nil, s, nil, alpha)
                 end
@@ -475,6 +487,7 @@ function InteractMarkers.draw(game, w, h)
                 py - lineH / 2 + rows * lineH + barExtra + 2 }
             if keep or clear(placed, box[1], box[2], box[3], box[4]) then
                 placed[#placed + 1] = box
+                textBoxes[tostring(e.entity.id)] = box
                 WorldMarker.text(x, py, name, dist, s, nil, alpha)
                 if harvestFrac then
                     local barW = math.max(76 * s, math.min(textW, 140 * s))
@@ -485,13 +498,50 @@ function InteractMarkers.draw(game, w, h)
         end
     end
 
+    return hovered and hovered.e or nil
+end
+
+--- The overview's entry for what else is marked at a place on the screen: a
+--- locked target's square, or one of the world's labels.
+---@param x number
+---@param y number
+---@return OverviewEntry|nil
+local function labelledAt(x, y)
+    local entity = TargetBrackets.at(x, y) or WorldLabelRenderSystem:entityAt(x, y)
+    if not entity then return nil end
+    for _, e in ipairs(SystemOverview.entries) do
+        if SystemOverview.same(e.entity, entity) then return e end
+    end
+    return nil
+end
+
+--- Draw the markers, and open the menu on a right click on one, or on
+--- anything else marked in the view.
+---@param game Meridian
+---@param w number window width, pixels
+---@param h number window height
+function InteractMarkers.draw(game, w, h)
+    UIMouse.overMarker = false
+    if game.docked or game.playerDead or game.jump then return end
+    local mouse = Input:mouse()
+    ---@type number|nil, number|nil
+    local mx, my
+    -- (A panel or a menu over a marker has the mouse)
+    if CursorManager:isVisible() and not UIMouse.overPanel
+        and not require("UI.HmGui.Views.Gameplay.ContextMenu").over then
+        local mp = mouse:position()
+        mx, my = mp.x, mp.y
+    end
+    local entry = drawMarkers(game, w, h, mx, my)
+    if not (mx and my) then return end
+    entry = entry or labelledAt(mx, my)
     -- The cursor over one: its menu on a right click; the mouse is the
     -- marker's (no free look starts)
-    if hovered then
+    if entry then
         UIMouse.overMarker = true
         CursorManager:want("interact")
-        if mouse:isPressed(MouseControl.Right) and mx and my then
-            require("UI.HmGui.Views.Gameplay.OverviewPanel").openMenu(hovered.e, mx, my)
+        if mouse:isPressed(MouseControl.Right) then
+            require("UI.HmGui.Views.Gameplay.OverviewPanel").openMenu(entry, mx, my)
         end
     end
 end

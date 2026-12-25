@@ -26,6 +26,7 @@ local EdgeStyle = require("UI.HmGui.Styles.EdgeStyle")
 ---@class (exact) TargetBrackets
 ---@field covers fun(entity: Entity|nil): boolean
 ---@field framed fun(entity: Entity|nil): boolean
+---@field at fun(x: number, y: number): Entity|nil
 ---@field update fun(game: Meridian)
 ---@field draw fun(game: Meridian, w: number, h: number)
 local TargetBrackets = {}
@@ -33,6 +34,7 @@ local TargetBrackets = {}
 -- Sizes in 1080p pixels
 local HALF = 30          -- the square's half side at least
 local ARM = 11           -- each corner's arm
+local HIT_MAX = 90       -- the square's half side the cursor is over it by, at most (a thing close up fills the view)
 local ICON_R = 17        -- the ship icon, centre to edge
 local MARGIN = 20        -- how far inside the window's edge a square still counts as on screen
 local FONT = "RobotoMedium"
@@ -51,6 +53,9 @@ local locked = {}
 -- Of those, the ones whose square is on screen this frame
 ---@type table<string, boolean>
 local framed = {}
+-- Where each square and its name are on screen this frame
+---@type { entity: Entity, x: number, y0: number, y1: number, half: number }[]
+local squares = {}
 -- When each was locked (seconds on `clock`)
 ---@type table<string, number>
 local lockedAt = {}
@@ -74,10 +79,23 @@ function TargetBrackets.framed(entity)
     return entity ~= nil and framed[key(entity)] == true
 end
 
+--- The locked target whose square (or the name and distance on it) is at a
+--- place on the screen, or nil.
+---@param x number window pixels
+---@param y number
+---@return Entity|nil
+function TargetBrackets.at(x, y)
+    for _, q in ipairs(squares) do
+        if math.abs(x - q.x) <= q.half and y >= q.y0 and y <= q.y1 then return q.entity end
+    end
+    return nil
+end
+
 --- Note what is locked (call every frame, before anything asks `covers`).
 ---@param game Meridian
 function TargetBrackets.update(game)
     locked = {}
+    squares = {}
     if game.docked or game.jump then
         lockedAt = {}
         return
@@ -186,6 +204,9 @@ function TargetBrackets.draw(game, w, h)
                     local width = (active and 1.8 or 1.3) * s
                     local half = math.max(HALF * s, radius * k + 8 * s) * (1 + LOCK_SPREAD * (1 - close))
                     local arm = ARM * s
+                    local hit = math.min(half, HIT_MAX * s)
+                    squares[#squares + 1] = { entity = entity, x = px, half = hit,
+                        y0 = py - hit - 20 * s, y1 = py + hit + 20 * s }
                     for _, sgn in ipairs({ { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } }) do
                         local ex, ey = px + sgn[1] * half, py + sgn[2] * half
                         line(ex, ey, ex, ey - sgn[2] * arm, PALE, a, width)
