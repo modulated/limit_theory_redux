@@ -396,6 +396,9 @@ function ItemTiers.describe(itemOrId)
                             }
                         end
                     end
+                    if profile and profile.ammo then
+                        stats[#stats + 1] = { label = "Fires", value = profile.ammo, tone = "normal" }
+                    end
                     if w.capacitorCost and w.capacitorCost > 0 then
                         stats[#stats + 1] = {
                             label = "Capacitor",

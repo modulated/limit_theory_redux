@@ -37,10 +37,7 @@ In order: each step builds on the one before.
    - [ ] Legacy's dust clouds (the streaking dust is upstream's SpeedFeelSystem, which
          replaced this fork's port of Legacy's flecks; the clouds need their texture pass and
          shader converted).
-   - [ ] Credits only come from bounties, trading and mining sales; they go on hull repairs,
-         factory leases, fittings, hulls and ship insurance. Fuel and ammunition are the obvious
-         sinks still missing.
-   - [ ] Border-war invasion fleets that come for the player should have to find them first, as other
+    - [ ] Border-war invasion fleets that come for the player should have to find them first, as other
          hunters do (`script/Modules/NPC/Hunts.lua`).
 
 ## 2. Performance

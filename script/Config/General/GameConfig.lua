@@ -1715,7 +1715,10 @@ Config.game = {
     -- outputs back in it; the station takes a cut of each finished run.
     factory = {
         rentableLines     = 3,     -- lines a station will rent out
-        rentShare         = 0.03,  -- the station's cut of what a run's non-waste outputs are worth
+        rentShare         = 0.03,  -- the station's cut of what a run's non-waste outputs are worth, ordinarily
+        rentQuiet         = 0.5,   -- ...times this where the station's own lines stand idle
+        rentBusy          = 2.0,   -- ...rising to this where every one of them is running
+        rentStandingCut   = 0.8,   -- share of it let off at the best standing with the station's owner
         rentMinFee        = 3,     -- ...but never less than this
         playerSpeedBonus  = 1.25,  -- throughput multiplier on player-leased and player-owned lines
         playerBonusChance = 0.08,  -- base chance per run of +1 primary output unit on player lines
@@ -1849,7 +1852,9 @@ Config.game = {
             globalCreditsPerHour    = 600000,
             galaxyDepthScale        = 0.35,
         },
-        -- Recurring operating upkeep per hour (deducted every dockingBonus.interval)
+        -- Upkeep an hour, taken every dockingBonus.interval. An outpost whose
+        -- upkeep cannot be paid stops: its lines, Foremen and market wait, and
+        -- nothing is lost. It starts again with the next payment.
         upkeepPerHour = {
             trading       = 1000,
             manufacturing = 800,

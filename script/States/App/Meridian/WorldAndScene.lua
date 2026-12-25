@@ -881,6 +881,7 @@ function Meridian:createPlayerShip(position, shipType, hullIdx, seed, archetype)
                 aiActive = true,
                 team = Factions.Player,
                 hostileTeams = Factions.hostileTeams(Factions.Player),
+                magazine = require("Modules.Constructs.Systems.Magazine"),
             }))
         end
         -- The mounts the battery doesn't move (the mining laser's, empty

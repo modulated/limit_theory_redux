@@ -1,5 +1,5 @@
 {
-  "schema": 50,
+  "schema": 51,
   "functions": {
     "Modules/Constructs/Managers/PlayerFleet.lua:PlayerFleet:restore": "5ee84aab7c671bba",
     "Modules/Economy/Components/StockComponent.lua:StockComponent:restore": "1aae443f59ab9afc",
@@ -21,7 +21,7 @@
     "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:restore": "4adecf21e98eb01d",
     "Modules/Economy/Managers/PlayerForces.lua:PlayerForces:snapshot": "4701a5f8284aeae1",
     "Modules/Economy/Managers/PlayerStations.lua:PlayerStations:restore": "841791ea60974a5b",
-    "Modules/Economy/Managers/PlayerStations.lua:PlayerStations:snapshot": "0398fd0578102cac",
+    "Modules/Economy/Managers/PlayerStations.lua:PlayerStations:snapshot": "04e2eb7f114638e0",
     "Modules/Economy/Managers/PriceHistory.lua:PriceHistory:restore": "b7d624c92f918270",
     "Modules/Economy/Managers/PriceHistory.lua:PriceHistory:snapshot": "e149a055e7d050d0",
     "Modules/Economy/Managers/Relief.lua:Relief:restore": "e73b3e2c2e046e06",

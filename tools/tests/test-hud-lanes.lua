@@ -763,7 +763,7 @@ test("ResourcesPanel shows what is aboard and gives way beside a wide action bar
         return table.concat(out, ";")
     end
     aboard, holdUsed = {}, 0
-    check(said(ResourcesPanel.collect()) == "=12,450;Cargo=0 / 1,200;Skimming cells=none", "an empty ship: " .. said(ResourcesPanel.collect()))
+    check(said(ResourcesPanel.collect()) == "=12,450;Cargo=0 / 1,200", "an empty ship: " .. said(ResourcesPanel.collect()))
     aboard, holdUsed = { [1] = 6, [2] = 2 }, 1200
     local all = ResourcesPanel.collect()
     check(said(all) == "=12,450;Cargo full=1,200 / 1,200;Skimming cells=6;Aegis phials=2", "a full ship: " .. said(all))

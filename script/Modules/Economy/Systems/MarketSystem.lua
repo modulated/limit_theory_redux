@@ -777,6 +777,7 @@ end
 ---@param units integer
 ---@return integer sold
 function MarketSystem:npcSell(station, key, itemId, units)
+    if PlayerStations:isStopped(key) then return 0 end
     local result = self:submit(station, key, "sell", itemId, units, self:minerFloor(itemId), "npc", false)
     return result.filled or 0
 end
@@ -833,7 +834,8 @@ end
 ---@return integer bought
 ---@return integer spent
 function MarketSystem:npcBuyItem(station, key, itemId, units, maxPrice)
-    if not (station and station:isValid() and key and units > 0 and maxPrice > 0) then
+    if not (station and station:isValid() and key and units > 0 and maxPrice > 0)
+        or PlayerStations:isStopped(key) then
         return 0, 0
     end
     local result = self:submit(station, key, "buy", itemId, units, maxPrice, "npc", false)
@@ -851,7 +853,7 @@ function MarketSystem:npcBuy(station, key, budget)
     local cfg = Config.game.outposts
     local left = budget or cfg.traderBudget
     local book = station and station:isValid() and station:get(Economy.OrderBook)
-    if not book then return 0, 0 end
+    if not book or PlayerStations:isStopped(key) then return 0, 0 end
     ---@type MarketOrder[]
     local listings = {}
     for _, order in ipairs(book:allOrders("sell")) do
@@ -1121,7 +1123,8 @@ function MarketSystem:tradeParked(now, dt, oresOf)
     self:tickWholesale(dt)
     self.offscreenTrade = self.offscreenTrade or {}
     for key, list in pairs(self.parked) do
-        local owned = PlayerStations.isOwnedKey(key)
+        -- (one that has stopped, its upkeep unpaid, trades with nobody)
+        local owned = PlayerStations.isOwnedKey(key) and not PlayerStations:isStopped(key)
         local outpost = owned and PlayerStations:byKey(key) or nil
         local wholesaleOk = owned and self:isPublicWholesaleEligible(key)
         local acc = self.offscreenTrade[key] or { ore = 0, visits = 0 }

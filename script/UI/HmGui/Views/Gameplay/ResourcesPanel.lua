@@ -2,8 +2,7 @@
 -- credits, how full the hold is, and the supplies aboard the ship burns by
 -- itself (Skimming Cells, Aegis Phials, Lantern Probes, jump cores).
 --
--- Skimming Cells always show, as a ship without them crawls at warp; the others
--- only while there are some. Where there is no room for all of it, the last
+-- Each only while there are some. Where there is no room for all of it, the last
 -- of `SUPPLIES` give way first, then the hold.
 
 local E = require("UI.HmGui.Styles.EdgeStyle")
@@ -30,14 +29,13 @@ local ResourcesPanel = {}
 ---@class (exact) ResourceSupply
 ---@field item string the item's name
 ---@field label string
----@field always boolean shown with none aboard too
 
 ---@type ResourceSupply[]
 local SUPPLIES = {
-    { item = "Skimming Cell", label = "Skimming cells", always = true },
-    { item = "Aegis Phial", label = "Aegis phials", always = false },
-    { item = "Lantern Probe", label = "Lantern probes", always = false },
-    { item = "Void Ember", label = "Void Embers", always = false },
+    { item = "Skimming Cell", label = "Skimming cells" },
+    { item = "Aegis Phial", label = "Aegis phials" },
+    { item = "Lantern Probe", label = "Lantern probes" },
+    { item = "Void Ember", label = "Void Embers" },
 }
 
 local C = E.color
@@ -71,11 +69,11 @@ function ResourcesPanel.collect()
     for _, supply in ipairs(SUPPLIES) do
         local def = Items:getByName(supply.item)
         local units = def and PlayerCargo:count(def.id) or 0
-        if units > 0 or supply.always then
+        if units > 0 then
             out[#out + 1] = {
                 label = supply.label,
-                value = units > 0 and thousands(units) or "none",
-                color = units > 0 and C.white or C.gold,
+                value = thousands(units),
+                color = C.white,
             }
         end
     end

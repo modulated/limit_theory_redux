@@ -688,12 +688,14 @@ function NpcSystem:isGuarding(charge)
 end
 
 --- Whether a ship may dock at a station (Legacy Dockable: not banned): the
---- station is there and its owner isn't hostile to the ship's faction.
+--- station is there, its owner isn't hostile to the ship's faction, and it
+--- has not stopped for want of its upkeep.
 ---@param npc { faction: string } a ship's record, or only its faction
 ---@param dock StationDock
 ---@return boolean
 function NpcSystem:canDock(npc, dock)
     return dock ~= nil and dock.entity:isValid() and not Factions.isHostile(dock.faction, npc.faction)
+        and not (dock.outpost and dock.outpost.unpaid)
 end
 
 --- Where ships dock and undock: above the station by its radius (Legacy

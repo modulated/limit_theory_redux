@@ -24,6 +24,7 @@ local STATE = {
     ["aiming"]       = { color = C.gold, sweep = true },
     ["no sight"]     = { color = C.hostile, blink = true },
     ["out of range"] = { color = C.hostile, blink = true },
+    ["no ammo"]      = { color = C.hostile, dim = 0.7 },
     ["no target"]    = { color = C.dim, dim = 0.7 },
     ["holding"]      = { color = C.sub, dim = 0.7 },
     ["disabled"]     = { color = C.dim, dim = 0.28 },
@@ -62,7 +63,8 @@ local function buildTooltipSpec(info, gIdx, disabled, arcCol)
     local nextGroup = (gIdx % 3) + 1
     return {
         title = weaponName,
-        meta = string.format("Group %d  ·  %s", gIdx, stateLabel),
+        meta = string.format("Group %d  ·  %s%s", gIdx, stateLabel,
+            info.ammo and string.format("  ·  %d left", info.ammo) or ""),
         metaColor = disabled and C.dim or arcCol,
         hints = {
             string.format("LMB: %s Group %d", disabled and "Enable" or "Disable", gIdx),
@@ -117,12 +119,17 @@ function WeaponsPanel.drawSlot(info, size)
     if not disabled and (info.firing or glow > 0.1) then iconD = iconD + math.floor(3 * glow + 0.5) end
     local ic = (not disabled and info.firing) and C.hostile or arcCol
 
+    if info.state == "no ammo" and not disabled then arcCol = C.hostile end
+
     local showLivePct = not disabled and info.hitPct ~= nil
     ---@type string|nil
     local readout = nil
     if showLivePct then
         readout = info.lockTag == "OUT" and "OUT" or string.format("%d%%", info.hitPct)
     end
+
+    -- What is left to fire, while nothing else is said
+    if not disabled and info.ammo and (info.ammo == 0 or not readout) then readout = tostring(info.ammo) end
 
     local gIdx = info.group or 1
     local key = ControlsHelp.keyOf(GeneralActions["ToggleWeaponGroup" .. gIdx]) or tostring(gIdx)

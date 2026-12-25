@@ -1787,6 +1787,40 @@ def torpedo(seed, nose=None, trim=OLD_BRASS, crown=False):
                   (turn(rings), metal(trim, 0.22)), (turn(fins), metal(IRON, 0.35)), (turn(jet), glow(FIRE, 0.9, 0.1))])
 
 
+def rockets(seed, nose=(0.7, 0.12, 0.08), trim=OLD_BRASS):
+    """Three small rockets side by side in a clip, noses up."""
+    M = rot('z', -40) @ rot('x', 60)
+    at = (-0.42, 0.0, 0.42)
+
+    def each(f):
+        def d(P):
+            Q = P @ M.T
+            out = None
+            for i, z in enumerate(at):
+                e = f(Q - c(0.12 * (i == 1), 0, z))
+                out = e if out is None else np.minimum(out, e)
+            return out
+        return d
+
+    def body(P):
+        return np.maximum(np.hypot(P[:, 1], P[:, 2]) - 0.14, np.abs(P[:, 0]) - 0.55)
+
+    def warhead(P):
+        Q = P - c(0.55, 0, 0)
+        return np.maximum(np.linalg.norm(Q * c(0.42, 1, 1), axis=-1) - 0.14, -Q[:, 0]) * 0.6
+
+    def fins(P):
+        blade = np.minimum(np.abs(P[:, 1]), np.abs(P[:, 2])) - 0.018
+        span = np.hypot(P[:, 1], P[:, 2]) - 0.2
+        return np.maximum(np.maximum(blade, span), np.maximum(-0.66 - P[:, 0], P[:, 0] + 0.4)) * 0.7
+
+    def clip(P):
+        Q = P @ M.T
+        return box(Q - c(-0.05, 0, 0), (0.07, 0.19, 0.62), 0.04)
+    return scene([(each(body), metal((0.34, 0.35, 0.36), 0.35)), (each(warhead), metal(nose, 0.3)),
+                  (each(fins), metal(IRON, 0.35)), (clip, metal(trim, 0.28))])
+
+
 def ledger(seed, col=(0.02, 0.02, 0.024)):
     """A thick clasped book, a wax seal on its cover."""
     M = rot('x', -48) @ rot('y', -22)

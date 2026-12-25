@@ -10,6 +10,7 @@ local ScaleConfig = require("Config.Gen.UniverseScaleConfig")
 ---@field forWeapon fun(weapon: WeaponDefinition|nil): WeaponClassProfile|nil
 ---@field class fun(classKey: string): WeaponClassProfile|nil
 ---@field variants fun(): WeaponVariant[]
+---@field ammo fun(): table<string, boolean>
 local WeaponClassData = {}
 
 --- A weapon class's tactical profile (weapons.toml [classes])
@@ -30,6 +31,8 @@ local WeaponClassData = {}
 ---@field sigMin number
 ---@field sigMax number
 ---@field guidedVelRef number
+---@field ammo string|nil the item it fires, one a launch (Magazine)
+---@field ammoLoad integer how many of them one launcher is stocked with
 
 --- A gun made from another (weapons.toml [variants]): what it starts as, and
 --- what differs. Multiples of the base weapon's figures, except the seconds.
@@ -56,7 +59,7 @@ local WeaponClassData = {}
 ---@field map table<string, string> weapon type name -> class key
 
 local VARIANT_FIELDS = { "name", "base", "class", "damage", "cooldown", "capacitor", "range", "tracking", "shield",
-    "armor", "sig_min", "sig_max", "beam", "wait", "ramp", "ramp_time", "anchors", "tears", "tear_chance" }
+    "armor", "sig_min", "sig_max", "beam", "wait", "ramp", "ramp_time", "anchors", "tears", "tear_chance", "ammo" }
 
 ---@type WeaponClassTable|nil
 local cache = nil
@@ -73,6 +76,9 @@ end
 ---@return WeaponClassProfile
 local function variantProfile(class, v)
     local reach = v:optNum("range", 0) or 1
+    ---@type string|nil
+    local ammo = v:optRawStr("ammo") or class.ammo
+    if ammo == "" then ammo = nil end
     return {
         key          = class.key,
         label        = class.label,
@@ -90,6 +96,8 @@ local function variantProfile(class, v)
         sigMin       = class.sigMin * (v:optNum("sig_min", 0) or 1),
         sigMax       = class.sigMax * (v:optNum("sig_max", 0) or 1),
         guidedVelRef = class.guidedVelRef,
+        ammo         = ammo,
+        ammoLoad     = class.ammoLoad,
     }
 end
 
@@ -118,6 +126,8 @@ local function load()
             sigMin       = c:optNum("sig_min") or 0.65,
             sigMax       = c:optNum("sig_max") or 1.18,
             guidedVelRef = c:optNum("guided_vel_ref") or 1.25,
+            ammo         = c:optStr("ammo"),
+            ammoLoad     = math.floor(c:optNum("ammo_load", 0) or 0),
         }
     end
     local byTypeId = {} ---@type table<integer, WeaponClassProfile>
@@ -188,6 +198,16 @@ end
 ---@return WeaponClassProfile|nil
 function WeaponClassData.class(classKey)
     return load().classes[classKey]
+end
+
+--- The names of the items launchers fire.
+---@return table<string, boolean>
+function WeaponClassData.ammo()
+    local names = {} ---@type table<string, boolean>
+    for _, class in pairs(load().classes) do
+        if class.ammo then names[class.ammo] = true end
+    end
+    return names
 end
 
 --- The guns made from another gun, for WeaponDefs to build.

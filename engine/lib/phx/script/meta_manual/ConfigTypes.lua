@@ -372,8 +372,11 @@ function _ConfigCredits:formatted() end
 ---@field offlineCatchUpMax integer
 ---@field playerBonusChance number
 ---@field playerSpeedBonus number
+---@field rentBusy number
 ---@field rentMinFee integer
+---@field rentQuiet number
 ---@field rentShare number
+---@field rentStandingCut number
 ---@field rentableLines integer
 ---@field reprocessBaseYield number
 ---@field reprocessOutpostYield number
