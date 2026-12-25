@@ -121,26 +121,32 @@ for _, list in ipairs({ WrittenNames.systems, WrittenNames.warships, WrittenName
         written[name] = true
     end
 end
+---@type integer, integer, integer
 local drawn, ofThose, doubled = 0, 0, 0
 for _ = 1, 200 do -- galaxies
     ---@type table<string, boolean>, table<string, boolean>
     local taken, seen = {}, {}
+    local sysDoubled = 0
     for _ = 1, 16 do
         local name = SystemNames.draw(chance, taken)
         drawn = drawn + 1
         ofThose = ofThose + (written[name] and 1 or 0)
-        doubled = doubled + (seen[name] and 1 or 0)
+        sysDoubled = sysDoubled + (seen[name] and 1 or 0)
         seen[name] = true
     end
+    local facDoubled = 0
     for i = 1, 4 do
         local realm, short = FactionNames.realm(chance, taken, i)
         local clan = FactionNames.clan(chance, taken, i)
         for _, name in ipairs({ realm, short, clan }) do
             -- (a realm whose ships go by its own whole name has one, not two)
-            if name ~= realm or short ~= realm then doubled = doubled + (seen[name] and 1 or 0) end
+            if name ~= realm or short ~= realm then
+                facDoubled = facDoubled + (seen[name] and 1 or 0)
+            end
             seen[name] = true
         end
     end
+    doubled = doubled + sysDoubled + facDoubled
 end
 check(string.format("about one system in three has a written name (%.2f)", ofThose / drawn), math.abs(ofThose / drawn - 1 / 3) < 0.05)
 check(string.format("no two systems, realms or clans of a galaxy share a name (%d)", doubled), doubled == 0)

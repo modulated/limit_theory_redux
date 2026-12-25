@@ -145,10 +145,13 @@ do
     local recMed = makeNpcRecord(medShip, Factions.Pirate, "pirate", "Med Skirmisher")
     local recHeavy = makeNpcRecord(heavyShip, Factions.Pirate, "pirate", "Heavy Dread")
 
+    ---@type NpcAttack
     local atkSmall = Attack(playerShip)
     atkSmall:onStart(recSmall, npcs)
+    ---@type NpcAttack
     local atkMed = Attack(playerShip)
     atkMed:onStart(recMed, npcs)
+    ---@type NpcAttack
     local atkHeavy = Attack(playerShip)
     atkHeavy:onStart(recHeavy, npcs)
 
@@ -186,6 +189,7 @@ do
 
     -- Leash breakoff when beyond leash distance
     local anchorShip = env.makeMockShip({ name = "LeashAnchor", pos = { x = 100, y = 0, z = 0 } })
+    ---@type NpcAttack
     local leashedAtk = Attack(playerShip, { entity = anchorShip, distance = 5.0 })
     recSmall.pilot:pushAction(leashedAtk)
     leashedAtk:onStart(recSmall, npcs)
@@ -195,6 +199,7 @@ do
     -- Dead target finishes Attack
     local deadTarget = env.makeMockShip({ name = "DeadTarget", pos = { x = 2, y = 0, z = 0 }, health = 100 })
     assert(deadTarget:get(CoreComponents.Health)):setCurrentHealth(0)
+    ---@type NpcAttack
     local deadAtk = Attack(deadTarget)
     recMed.pilot:pushAction(deadAtk)
     deadAtk:onStart(recMed, npcs)

@@ -388,10 +388,19 @@ function HeadlessWorld.setup(opts)
     -- No-op renderer, camera, audio, naming, and universe position shims
     HeadlessEnv.setPreload("Modules.Rendering.Components", function()
         local Component = require("Core.ECS.Component")
-        local LightEffect = Subclass("StubLightEffectComponent", Component, function(self)
-            self:setComponentName("LightEffect")
-        end)
+        ---@class (exact) StubLightEffectComponent : Component
+        local LightEffect = Subclass("StubLightEffectComponent", Component,
+            ---@param self StubLightEffectComponent
+            function(self)
+                self:setComponentName("LightEffect")
+            end)
+        ---@class (exact) StubPointLightComponent : Component
+        ---@field r number
+        ---@field g number
+        ---@field b number
+        ---@field intensity number
         local PointLight = Subclass("StubPointLightComponent", Component,
+            ---@param self StubPointLightComponent
             ---@param r? number
             ---@param g? number
             ---@param b? number
@@ -505,12 +514,18 @@ function HeadlessWorld.setup(opts)
     if opts.stubPhysics then
         HeadlessEnv.setPreload("Modules.Physics.Components", function()
             local Component = require("Core.ECS.Component")
-            local Transform = Subclass("StubTransformComponent", Component, function(self)
-                self:setComponentName("Transform")
-                self.pos = Position(0, 0, 0)
-                self.rot = Quat.Identity()
-                self.scale = 1.0
-            end)
+            ---@class (exact) StubTransformComponent : Component
+            ---@field pos Position
+            ---@field rot Quat
+            ---@field scale number
+            local Transform = Subclass("StubTransformComponent", Component,
+                ---@param self StubTransformComponent
+                function(self)
+                    self:setComponentName("Transform")
+                    self.pos = Position(0, 0, 0)
+                    self.rot = Quat.Identity()
+                    self.scale = 1.0
+                end)
             ---@param p Position
             function Transform:setPos(p) self.pos = p end
             function Transform:getPos() return self.pos end
@@ -521,13 +536,19 @@ function HeadlessWorld.setup(opts)
             function Transform:setScale(s) self.scale = s end
             function Transform:getScale() return self.scale end
 
+            ---@class (exact) StubMassComponent : Component
+            ---@field mass number
             local Mass = Subclass("StubMassComponent", Component,
+                ---@param self StubMassComponent
                 ---@param m? number
                 function(self, m)
                     self:setComponentName("Mass")
                     self.mass = m or 1.0
                 end)
+            ---@class (exact) StubDensityComponent : Component
+            ---@field density number
             local Density = Subclass("StubDensityComponent", Component,
+                ---@param self StubDensityComponent
                 ---@param d? number
                 function(self, d)
                     self:setComponentName("Density")

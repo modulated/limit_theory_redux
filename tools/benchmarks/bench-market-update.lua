@@ -79,6 +79,7 @@ local function buildPopulatedStations(stationCount, itemCount, depth, withPlayer
         keys[station] = key
         local book = assert(station:get(OrderBookComponent))
         local count = math.min(itemCount, #allItems)
+        local bookOrders = 0
         for i = 1, count do
             local item = allItems[i]
             local basePrice = math.max(10, math.floor(item.startEquilibriumPrice or 100))
@@ -99,15 +100,18 @@ local function buildPopulatedStations(stationCount, itemCount, depth, withPlayer
                     owner = "station",
                     placedAt = 0,
                 })
-                totalOrders = totalOrders + 2
+                bookOrders = bookOrders + 2
             end
         end
+        local restingOrder = 0
         if withPlayerOrders and count >= 2 then
             MarketSystem.now = 0
-            ---@type { resting?: boolean }|nil
             local res = MarketSystem:placeOrder(station, key, "buy", allItems[1].id, 5, 1)
-            if res and res.resting then totalOrders = totalOrders + 1 end
+            if res and res.resting then
+                restingOrder = 1
+            end
         end
+        totalOrders = totalOrders + bookOrders + restingOrder
         station.marketRefreshedAt = 0
     end
     return stations, keys, totalOrders

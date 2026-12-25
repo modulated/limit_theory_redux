@@ -155,6 +155,7 @@ assert(founderSys, "expected at least one non-capital system")
 PlayerFaction:reset()
 PlayerStations:reset()
 PlayerWallet.balance = 1e9
+---@type string
 local outpostKind = assert(next(Config.game.outposts.kinds), "expected at least one outpost kind")
 PlayerStations:restore({
     nextId = 2,
@@ -534,11 +535,12 @@ do
     -- 7d. Fitted fleet-cost parity verification (run weapon-duel-sim fleet-cost parity gate)
     local wepPrices = {} ---@type table<integer, number>
     for _, fit in ipairs(Fittings:getAll()) do
-        if fit.weaponId and not fit.prize and not fit.blackMarket and not fit.line and not fit.pattern then
+        local weaponId = fit.weaponId
+        if weaponId and not fit.prize and not fit.blackMarket and not fit.line and not fit.pattern then
             local it = Items:getDefinition(fit.itemId)
             local p = it and it.startEquilibriumPrice or 0
-            if p > 0 and (not wepPrices[fit.weaponId] or p < wepPrices[fit.weaponId]) then
-                wepPrices[fit.weaponId] = p
+            if p > 0 and (not wepPrices[weaponId] or p < wepPrices[weaponId]) then
+                wepPrices[weaponId] = p
             end
         end
     end
