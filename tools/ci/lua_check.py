@@ -344,14 +344,12 @@ def scan_untyped_params() -> dict[str, list[untyped_params.UntypedParam]]:
     found = {}
     for path in list_checked_lua_files():
         rel = normalize_rel_path(path)
-        # Enforce inline Class/Subclass constructors globally across all checked
-        # Lua files, and table-literal functions everywhere except `tools/tests/`
-        # (keeping headless test mocks concise; closures and varargs remain
-        # enforced globally, including in `tools/tests/`).
-        check_table_funcs = not rel.startswith(f"{TOOLS_DIR}/tests/")
+        # Enforce both table-literal functions and inline Class/Subclass
+        # constructors globally across 100% of checked Lua files (including
+        # `tools/tests/`).
         hits = untyped_params.scan(
             path.read_text(encoding="utf-8", errors="replace"),
-            check_table_funcs=check_table_funcs,
+            check_table_funcs=True,
             check_class_ctors=True,
         )
         if hits:
