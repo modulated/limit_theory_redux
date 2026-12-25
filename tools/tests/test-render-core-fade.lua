@@ -54,13 +54,6 @@
 ---@field showNowIds table<integer, boolean>
 ---@field bodyFadeById table<integer, number>
 ---@field skipBodyIds table<integer, boolean>
----@field reset fun(self: MockSceneList)
----@field setFade fun(self: MockSceneList, dt: number, seconds: number)
----@field showNow fun(self: MockSceneList, id: integer)
----@field setDots fun(self: MockSceneList, belowPx: number, abovePx: number, cullPx: number, pxPerRad: number)
----@field addBody fun(self: MockSceneList, rb: RigidBody, scale: number, eye: Position, bound: number, id: integer): MockTransform|nil
----@field addTransform fun(self: MockSceneList): MockTransform
----@field addItem fun(self: MockSceneList, index: integer, mesh: Mesh, material: MaterialInstance, entity: MockEntity)
 local MockSceneListMT = {}
 MockSceneListMT.__index = MockSceneListMT
 
@@ -199,6 +192,77 @@ dofile(repoRoot .. "/script/Config/Render/RenderConfig.lua")
 ---@type table<SceneList, MockSceneList>
 local mockSceneLists = {}
 
+---@param dt number
+---@param seconds number
+function MockSceneListMT:setFade(dt, seconds)
+    self.callSeq = self.callSeq + 1
+    self.setFadeSeq = self.callSeq
+    self.lastFadeDt = dt
+    self.lastFadeSeconds = seconds
+end
+
+---@param id integer
+function MockSceneListMT:showNow(id)
+    self.showNowCount = self.showNowCount + 1
+    self.showNowIds[id] = true
+end
+
+function MockSceneListMT:reset()
+    self.callSeq = self.callSeq + 1
+    self.resetSeq = self.callSeq
+    self.transformCount = 0
+    self.itemCount = 0
+end
+
+function MockSceneListMT:setDots() end
+
+---@param _rb RigidBody
+---@param scale number
+---@param _eye Position
+---@param _bound number
+---@param id integer
+---@return MockTransform|nil
+function MockSceneListMT:addBody(_rb, scale, _eye, _bound, id)
+    if self.skipBodyIds[id] then return nil end
+    local t = self:addTransform()
+    t.scale = scale
+    t.fade = self.bodyFadeById[id] or 0.0
+    return t
+end
+
+---@return MockTransform
+function MockSceneListMT:addTransform()
+    local n = self.transformCount + 1
+    self.transformCount = n
+    local t = self.transforms[n]
+    if not t then
+        t = { cx = 0, cy = 0, cz = 0, scale = -1, fade = 0, index = n, world = { m = {} } }
+        self.transforms[n] = t
+    else
+        t.fade = 0
+    end
+    return t
+end
+
+---@param index integer
+---@param mesh Mesh
+---@param material MaterialInstance
+---@param entity MockEntity
+function MockSceneListMT:addItem(index, mesh, material, entity)
+    local n = self.itemCount + 1
+    self.itemCount = n
+    local item = self.items[n]
+    if not item then
+        item = { index = index, mesh = mesh, material = material, entity = entity }
+        self.items[n] = item
+    else
+        item.index = index
+        item.mesh = mesh
+        item.material = material
+        item.entity = entity
+    end
+end
+
 ---@return MockSceneList
 local function createSceneList()
     local list = setmetatable({
@@ -215,56 +279,6 @@ local function createSceneList()
         showNowIds = {},
         bodyFadeById = {},
         skipBodyIds = {},
-        setFade = function(self, dt, seconds)
-            self.callSeq = self.callSeq + 1
-            self.setFadeSeq = self.callSeq
-            self.lastFadeDt = dt
-            self.lastFadeSeconds = seconds
-        end,
-        showNow = function(self, id)
-            self.showNowCount = self.showNowCount + 1
-            self.showNowIds[id] = true
-        end,
-        reset = function(self)
-            self.callSeq = self.callSeq + 1
-            self.resetSeq = self.callSeq
-            self.transformCount = 0
-            self.itemCount = 0
-        end,
-        setDots = function() end,
-        addBody = function(self, _rb, scale, _eye, _bound, id)
-            if self.skipBodyIds[id] then return nil end
-            local t = self:addTransform()
-            t.scale = scale
-            t.fade = self.bodyFadeById[id] or 0.0
-            return t
-        end,
-        addTransform = function(self)
-            local n = self.transformCount + 1
-            self.transformCount = n
-            local t = self.transforms[n]
-            if not t then
-                t = { cx = 0, cy = 0, cz = 0, scale = -1, fade = 0, index = n, world = { m = {} } }
-                self.transforms[n] = t
-            else
-                t.fade = 0
-            end
-            return t
-        end,
-        addItem = function(self, index, mesh, material, entity)
-            local n = self.itemCount + 1
-            self.itemCount = n
-            local item = self.items[n]
-            if not item then
-                item = { index = index, mesh = mesh, material = material, entity = entity }
-                self.items[n] = item
-            else
-                item.index = index
-                item.mesh = mesh
-                item.material = material
-                item.entity = entity
-            end
-        end,
     }, MockSceneListMT)
     mockSceneLists[list] = list
     return list
