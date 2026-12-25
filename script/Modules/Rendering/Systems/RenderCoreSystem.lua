@@ -188,6 +188,7 @@ local function fillTransform(list, rb, scale, eye, fade)
     else
         t.cx, t.cy, t.cz = 0, 0, 0
         t.scale = -1
+        ---@type table<integer, number>
         local m = t.world.m
         m[0], m[5], m[10], m[15] = 1, 1, 1, 1
     end
@@ -1743,6 +1744,7 @@ function RenderCoreSystem:colorLut(file)
     if not entry then
         entry = self.luts[""]
         if not entry then
+            ---@type table<integer, integer>
             local data = ffi.new("uint8_t[32]")
             for i = 0, 7 do
                 data[4 * i] = (i % 2) * 255

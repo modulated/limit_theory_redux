@@ -13,6 +13,12 @@ local Items = require("Shared.Registries.Items")
 ---
 --- When a ship carrying any of it is destroyed, `survival` of each stack
 --- comes through as loot and the rest goes up with the wreck (`survivors`).
+---@class (exact) ManifestRoleSpec
+---@field value integer[]
+---@field pirateParts? boolean
+---@field groups? string[]
+---@field kinds? integer[]
+
 ---@class (exact) Manifests
 ---@field plunderBonus fun(station: StationEntity|nil): number, number
 ---@field roll fun(role: string, rng: RNG, bonusBudget?: number): ItemStack[]|nil
@@ -58,9 +64,12 @@ local function pirateParts()
     local losses = Config.game.attrition and Config.game.attrition.losses or {}
     ---@type table<integer, integer>
     local mix = {}
+    ---@type number
     local value = 0
     for _, role in ipairs({ "pirate", "pirateScout", "pirateMerchant", "pirateMiner" }) do
-        for _, entry in ipairs(losses[role] or {}) do
+        ---@type { [1]: string, [2]: integer }[]|nil
+        local entries = rawget(losses, role)
+        for _, entry in ipairs(entries or {}) do
             local def = Items:getByName(entry[1])
             if def then
                 mix[def.id] = (mix[def.id] or 0) + entry[2]
@@ -98,8 +107,10 @@ end
 ---@return ItemStack[]|nil
 function Manifests.roll(role, rng, bonusBudget)
     local c = cfg()
-    local spec = c and c.roles and c.roles[role]
+    ---@type ManifestRoleSpec|nil
+    local spec = c and c.roles and rawget(c.roles, role) or nil
     if not spec then return nil end
+    ---@type number
     local budget = spec.value[1] + (spec.value[2] - spec.value[1]) * rng:getUniform()
     if bonusBudget and bonusBudget > 0 then
         budget = budget + bonusBudget
@@ -119,6 +130,7 @@ function Manifests.roll(role, rng, bonusBudget)
         end
         return out
     end
+    if not spec.groups or not spec.kinds then return nil end
     local goods = goodsOf(spec.groups, budget)
     if #goods == 0 then return nil end
     local kinds = math.min(#goods, rng:getInt(spec.kinds[1], spec.kinds[2]))

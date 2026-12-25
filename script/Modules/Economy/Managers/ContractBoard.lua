@@ -1167,22 +1167,25 @@ function ContractBoard:draw(game, dock, kind, tierOverride)
         offer.escortTo = t
         offer.ambushes = ambushes
         offer.convoy = CALL_A[r:getInt(1, #CALL_A)] .. " " .. CALL_B[r:getInt(1, #CALL_B)]
+        ---@type table<string, number>
         local roleBonusMap = (c.suppress and c.suppress.roleBonus) or {}
-        local waveBonus = 0
-        for _, roleName in ipairs(tierCfg.escortWave1 or {}) do
-            waveBonus = waveBonus + (roleBonusMap[roleName] or 0) * 0.4
-        end
-        if ambushes >= 3 then
-            for _, roleName in ipairs(tierCfg.escortWaveMid or {}) do
-                waveBonus = waveBonus + (roleBonusMap[roleName] or 0) * 0.4
+        ---@param roles string[]|nil
+        ---@param weight number
+        ---@return number
+        local function sumWaveBonus(roles, weight)
+            ---@type number
+            local sum = 0
+            for _, roleName in ipairs(roles or {}) do
+                sum = sum + (roleBonusMap[roleName] or 0) * weight
             end
+            return sum
         end
-        if tierCfg.escortBoss then
-            waveBonus = waveBonus + (roleBonusMap[tierCfg.escortBoss] or 0) * 0.6
-        end
-        for _, roleName in ipairs(tierCfg.escortBossGuards or {}) do
-            waveBonus = waveBonus + (roleBonusMap[roleName] or 0) * 0.35
-        end
+        local bossBonus = tierCfg.escortBoss and ((roleBonusMap[tierCfg.escortBoss] or 0) * 0.6) or 0
+        local midBonus = ambushes >= 3 and sumWaveBonus(tierCfg.escortWaveMid, 0.4) or 0
+        local waveBonus = sumWaveBonus(tierCfg.escortWave1, 0.4)
+            + midBonus
+            + bossBonus
+            + sumWaveBonus(tierCfg.escortBossGuards, 0.35)
         local hostMult = 1.0 + math.max(0, curHostility - 1) * (ec.hostilityBonus or 0.12)
         offer.reward = roundTo((ec.base + ec.perAmbush * ambushes + waveBonus) * (tierCfg.creditMult or 1.0) * hostMult * warPayMult, 50)
         offer.duration = math.max(300, roundTo(ec.time * (tierCfg.deadlineMult or 1.0), 30))

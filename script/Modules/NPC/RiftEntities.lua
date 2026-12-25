@@ -408,6 +408,22 @@ function RiftEntities.job(npc, ctx)
     return Actions.Orbit(brood.home, 1.5, 45, LOOK_EVERY, "Drifting")
 end
 
+---@param banks { charge: number }[]
+---@param asked number
+---@return number|nil remainingFraction nil when the capacitor absorbed the full drain
+local function drainCapacitor(banks, asked)
+    ---@type number
+    local want = asked
+    for _, bank in ipairs(banks) do
+        ---@type number
+        local take = want < bank.charge and want or bank.charge
+        bank.charge = bank.charge - take
+        want = want - take
+        if want <= 0 then return nil end
+    end
+    return want / (asked > 1e-6 and asked or 1e-6)
+end
+
 --- Motes on a ship: its weapon capacitor first, then the shield, then the
 --- hull. (A Gaunt has no use for the capacitor.)
 ---@param game Meridian
@@ -417,7 +433,7 @@ end
 ---@param amount number seconds of it, by how strong they are here
 local function drink(game, brood, record, prey, amount)
     local motes = brood.kind == "motes"
-    local c = cfg()[motes and "motes" or "gaunt"]
+    local c = motes and cfg().motes or cfg().gaunt
     local isPlayer = prey == game.playerShip
     if isPlayer and game.debugGod then return end
     if isPlayer and not brood.felt then
@@ -425,17 +441,13 @@ local function drink(game, brood, record, prey, amount)
         game:notify(motes and "The Motes are drinking the weapon capacitor. Flak scatters them, and gravity weakens them."
             or "The Gaunt is tearing at the ship. It folds back when you run: hold it off, or find gravity.", COLD)
     end
+    ---@type number
     local thirst = 1 -- how much of it the capacitor couldn't give
     local capacitor = motes and prey:get(ConstructComponents.WeaponCapacitor)
     if capacitor then
-        local asked = cfg().motes.drain * amount
-        local want = asked
-        for _, bank in ipairs(capacitor:getBanks()) do
-            local take = math.min(want, bank.charge)
-            bank.charge, want = bank.charge - take, want - take
-            if want <= 0 then return end
-        end
-        thirst = want / math.max(1e-6, asked)
+        local remaining = drainCapacitor(capacitor:getBanks(), cfg().motes.drain * amount)
+        if not remaining then return end
+        thirst = remaining
     end
     -- The ship gives the rest
     local health = prey:get(CoreComponents.Health)

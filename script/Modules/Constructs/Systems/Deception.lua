@@ -161,6 +161,7 @@ function Deception.ledger(game, record)
     local PlayerWallet = require("Modules.Economy.Managers.PlayerWallet")
     local carried = Manifests.carried(record)
     local economy = Config.game.economy
+    ---@type string[]
     local lines = {
         "cargo: " .. (#carried == 0 and "empty" or PlayerWallet.format(math.floor(Manifests.worth(carried)))),
     }

@@ -146,7 +146,12 @@ end
 function Factions.all()
     ---@type string[]
     local out = {}
-    for kind in pairs(Config.game.factions) do out[#out + 1] = kind end
+    ---@type string|nil
+    local kind = next(Config.game.factions)
+    while kind ~= nil do
+        out[#out + 1] = kind
+        kind = next(Config.game.factions, kind)
+    end
     for _, polity in ipairs(Factions.polities().list) do out[#out + 1] = polity.id end
     table.sort(out)
     return out

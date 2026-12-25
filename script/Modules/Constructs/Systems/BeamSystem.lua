@@ -170,21 +170,24 @@ local function getDamageDuration(component, duration)
         return duration
     end
 
-    local nextTick = component.nextTick
-    if not nextTick or nextTick <= 0 then
-        nextTick = tickInterval
-    end
+    local rawNextTick = component.nextTick
+    ---@type number
+    local nextTick = (rawNextTick and rawNextTick > 0) and rawNextTick or tickInterval
 
     ---@type number
     local remaining = duration
     local damageDuration = 0
     while remaining > TICK_EPSILON do
+        ---@type number
         local step = remaining < nextTick and remaining or nextTick
         remaining = remaining - step
-        nextTick = nextTick - step
-        if nextTick <= TICK_EPSILON then
+        ---@type number
+        local updatedTick = nextTick - step
+        if updatedTick <= TICK_EPSILON then
             damageDuration = damageDuration + tickInterval
             nextTick = tickInterval
+        else
+            nextTick = updatedTick
         end
     end
 

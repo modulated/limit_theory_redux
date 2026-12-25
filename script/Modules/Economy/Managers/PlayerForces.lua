@@ -161,8 +161,13 @@ end
 ---@param kind string
 ---@return boolean
 function PlayerForces.isValidKind(kind)
-    for _, v in pairs(PlayerForces.Kind) do
+    ---@type string|nil
+    local k = next(PlayerForces.Kind)
+    while k ~= nil do
+        ---@type string
+        local v = rawget(PlayerForces.Kind, k)
         if v == kind then return true end
+        k = next(PlayerForces.Kind, k)
     end
     return false
 end
