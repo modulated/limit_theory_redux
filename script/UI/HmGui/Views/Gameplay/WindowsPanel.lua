@@ -20,6 +20,7 @@ local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ScrollBar = require("UI.HmGui.Components.ScrollBar")
 local StationNames = require("Shared.Generation.StationNames")
 local TextEntry = require("UI.HmGui.Components.TextEntry")
+local WeaponGroupTable = require("UI.HmGui.Components.WeaponGroupTable")
 local BountyBoard = require("Modules.Economy.Managers.BountyBoard")
 local Copy = require("Shared.Copy")
 
@@ -459,6 +460,17 @@ end
 -- Ship: your ship's state and what it has fitted
 ------------------------------------------------------------------------------
 
+---@type WeaponGroupTableStyle
+local GROUP_STYLE = {
+    ---@param size number
+    ---@return number
+    px = function(size) return size end,
+    ---@param size number
+    ---@param strong boolean
+    ---@return Font
+    font = function(size, strong) return E.font(size, strong and "medium" or "regular") end,
+}
+
 ---@param game Meridian
 local function shipTab(game)
     local ship = PlayerFleet:active()
@@ -530,6 +542,11 @@ local function shipTab(game)
     end
     local filled = 0
     for _, s in ipairs(slots) do if s.name then filled = filled + 1 end end
+    -- Which guns fire together, and on which key
+    if #game:shipGuns() > 0 then
+        labels("Weapon groups")
+        WeaponGroupTable.draw(game, INNER, GROUP_STYLE)
+    end
     labels(string.format("Fit · %d of %d", filled, #slots))
     if #slots == 0 then empty("Nothing to fit.") end
     local cardW = (INNER - 8) / 2
@@ -546,6 +563,7 @@ local function shipTab(game)
         end
         Gui:endContainer()
     end
+
 end
 
 ------------------------------------------------------------------------------

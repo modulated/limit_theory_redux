@@ -258,6 +258,7 @@ local mockMeridian = setmetatable({
     currentSystemId = 1,
     galaxy = { systems = { [1] = { name = "Sol" } } },
     currentHostility = function() return { name = "Calm" } end,
+    shipGuns = function() return {} end,
     harvestStatus = function()
         return {
             kind = "Asteroid",

@@ -9,6 +9,7 @@ local E = require("UI.HmGui.Styles.EdgeStyle").color
 local ItemTiers = require("Shared.Definitions.ItemTiers")
 local ItemTooltip = require("UI.HmGui.Components.Hud.ItemTooltip")
 local RichText = require("UI.HmGui.Components.Hud.RichText")
+local WeaponGroupTable = require("UI.HmGui.Components.WeaponGroupTable")
 local C, F = StationFrame.C, StationFrame.F
 local px, txt, cell = StationFrame.px, StationFrame.txt, StationFrame.cell
 local truncate, button, rule = StationFrame.truncate, StationFrame.button, StationFrame.rule
@@ -205,6 +206,30 @@ local function savedFits(ship, flying, hangar, W, refresh)
     StationFrame.endList()
 end
 
+---@type WeaponGroupTableStyle
+local GROUP_STYLE = {
+    px = px,
+    ---@param size number
+    ---@param strong boolean
+    ---@return Font
+    font = function(size, strong) return StationFrame.font(strong and F.BODY_SEMI or F.BODY, size) end,
+}
+
+--- Which guns fire together: the guns against the groups' keys, in place of
+--- the parts.
+---@param W number
+local function gunGroups(W)
+    Gui:beginHorizontalContainer()
+    Gui:setSpacing(px(12))
+    Gui:setChildrenAlignment(LEFT, MIDDLE)
+    txt("Weapon groups", F.HEAD, 19, C.TEXT)
+    txt("Guns in one group fire together, at one target, on its key.", F.BODY, 13, C.SUB)
+    Gui:endContainer()
+    if WeaponGroupTable.draw(game(), math.min(W, 760), GROUP_STYLE) == 0 then
+        StationFrame.empty(W, "No guns fitted", "Fit one in a mount, and it is put in a group.", "module")
+    end
+end
+
 ---@type RichTextHolder
 local traitTextCache = {}
 
@@ -262,9 +287,10 @@ local function shipBar(flying, class, W, refresh)
         or string.format("Insure hull  %s", StationFrame.credits(insureCost))
     local savedLabel = st.saved and "Back to parts" or "Saved fits"
     local stripLabel = "Strip all"
+    local groupsLabel = st.groups and "Back to parts" or "Weapon groups"
 
     local insureW = insured and textWidth(insureLabel, F.BODY_SEMI, 13) or buttonWidth(insureLabel)
-    local rightW = insureW + buttonWidth(savedLabel) + buttonWidth(stripLabel) + 2 * 10
+    local rightW = insureW + buttonWidth(groupsLabel) + buttonWidth(savedLabel) + buttonWidth(stripLabel) + 3 * 10
     local leftBudget = math.max(1, W - rightW - 20)
     local metaW = meta ~= "" and math.min(textWidth(meta, F.BODY, 14), math.floor(leftBudget * 0.45)) or 0
     local nameBudget = math.max(0, leftBudget - metaW - (metaW > 0 and 14 or 0))
@@ -318,8 +344,11 @@ local function shipBar(flying, class, W, refresh)
                 or StationFrame.failureText("Insurance failed", err), ok)
         end
     end
+    if button(groupsLabel, { kind = st.groups and "on" or nil }) then
+        st.groups, st.saved = not st.groups, false
+    end
     if button(savedLabel, { kind = st.saved and "on" or nil }) then
-        st.saved = not st.saved
+        st.groups, st.saved = false, not st.saved
     end
     if button(stripLabel, { kind = "danger", hold = true, popupHold = true,
             enabled = PlayerFleet.fittingCount(flying) > 0 }) then
@@ -580,12 +609,17 @@ function StationTabs.fitting(_station, W, H)
     Gui:endContainer()
     Gui:endContainer()
     if clicked and clicked ~= st.slot then
-        st.slot, st.pick, st.saved = clicked, nil, false
+        st.slot, st.pick, st.saved, st.groups = clicked, nil, false, false
         StationFrame.clearSearch("fitParts")
     end
 
     -- The parts for the slot, or the hull's saved fits
     rule()
+    if st.groups then
+        gunGroups(W)
+        Gui:endContainer()
+        return
+    end
     if st.saved then
         savedFits(ship, flying, hangar, W, refresh)
         Gui:endContainer()

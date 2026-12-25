@@ -7,7 +7,6 @@ return function(MeridianClass, D)
     -- Declared here so the methods below extend the class
     ---@class (exact) Meridian
     local Meridian = MeridianClass
-    local Sfx = D.Sfx
     local FeedbackCue = D.FeedbackCue
     local ShipVoice = D.ShipVoice
     local PhysicsComponents = D.PhysicsComponents
@@ -1975,59 +1974,15 @@ end
 --- 0..1), remaining (s), target (name) }, in mount order.
 ---
 --- state is one of "firing", "reloading", "ready", "aiming", "no sight",
---- "out of range", "no target", "holding" (weapons off, the trigger free).
---- Sync each player turret's `groupDisabled` flag from weapon group toggles.
-function Meridian:syncWeaponGroups()
-    self.weaponGroups = self.weaponGroups or {}
-    self.weaponGroupEnabled = self.weaponGroupEnabled or { [1] = true, [2] = true, [3] = true }
-    local battery = self.playerBattery
-    if not battery or not battery.turretsById then return end
-    for _, mountId in ipairs(battery.mountIds or {}) do
-        local mount = battery.turretsById[mountId]
-        local turret = mount and mount.component
-        if turret then
-            local gIdx = self.weaponGroups[mountId] or 1
-            turret.groupDisabled = (self.weaponGroupEnabled[gIdx] == false)
-        end
-    end
-end
-
---- Toggle a weapon group (1..3) on or off.
----@param gIdx integer
-function Meridian:toggleWeaponGroup(gIdx)
-    self.weaponGroupEnabled = self.weaponGroupEnabled or { [1] = true, [2] = true, [3] = true }
-    local nextState = (self.weaponGroupEnabled[gIdx] == false)
-    self.weaponGroupEnabled[gIdx] = nextState
-    self._weaponMountsCachedFrame = nil
-    self:syncWeaponGroups()
-    if Sfx and Sfx.play then Sfx.play("ui_click", 0.55) end
-    if self.notify then
-        self:notify(string.format("Weapon Group %d: %s", gIdx, nextState and "ON" or "OFF"),
-            nextState and { 0.45, 0.90, 0.85 } or { 0.72, 0.72, 0.78 })
-    end
-end
-
---- Cycle a weapon mount's assigned group (1 -> 2 -> 3 -> 1).
----@param mountId string
-function Meridian:cycleMountGroup(mountId)
-    self.weaponGroups = self.weaponGroups or {}
-    local cur = self.weaponGroups[mountId] or 1
-    local nxt = (cur % 3) + 1
-    self.weaponGroups[mountId] = nxt
-    self._weaponMountsCachedFrame = nil
-    self:syncWeaponGroups()
-    if Sfx and Sfx.play then Sfx.play("ui_click", 0.50) end
-    if self.notify then
-        self:notify(string.format("Assigned mount to Weapon Group %d", nxt), { 0.75, 0.88, 1.0 })
-    end
-end
+--- "out of range", "off", "waiting" (until the player answers a question
+--- about the attack), "disabled" (something keeps it from firing).
 
 ---@class (exact) WeaponMountStatus
 ---@field mountId string
 ---@field name string
 ---@field size? string
 ---@field group integer
----@field enabled boolean
+---@field on boolean its group is firing (at `target`)
 ---@field classLabel? string
 ---@field classKey? string
 ---@field rangeBand? string
@@ -2075,7 +2030,7 @@ function Meridian:weaponMounts()
         end
         return list
     end
-    self:syncWeaponGroups()
+    self:shipGuns() -- (each gun in a group)
     local playerValid = playerShip ~= nil and playerShip:isValid()
     local loadout = playerShip and playerValid and playerShip:get(ConstructComponents.Loadout) or nil
     local beaming = self._weaponMountsBeaming
@@ -2122,14 +2077,15 @@ function Meridian:weaponMounts()
             local weapon = WeaponSystem:tryResolveWeapon(turret)
             local cooldownMax = weapon and weapon.cooldown or 0
             local cooldown = turret.cooldown or 0
-            local targetEntity = battery:getMountTarget(mountId)
+            local gIdx = self:groupOf(mountId)
+            local order = self:groupOrder(gIdx)
+            local targetEntity = order and order.entity or nil
             local firing = (turret.shotGlow or 0) > 0 or beaming[mountId] == true
-            local gIdx = self.weaponGroups[mountId] or 1
-            local groupOn = self.weaponGroupEnabled[gIdx] ~= false
+            local assigned = battery.mountTargetRecords[battery.mountIndexById[mountId]] ~= nil
             local ammo = weapon and Magazine.left(weapon.id)
             ---@type string
             local state
-            if not groupOn or turret.silenced then
+            if turret.silenced then
                 state = "disabled"
             elseif firing then
                 state = "firing"
@@ -2137,11 +2093,11 @@ function Meridian:weaponMounts()
                 state = "no ammo"
             elseif cooldown > 0.05 then
                 state = "reloading"
-            elseif not targetEntity then
-                state = "no target"
-            elseif not aiOn and not triggerHeld then
-                state = "holding"
-            elseif turret.inRange == false then
+            elseif not order then
+                state = "off"
+            elseif order.waiting or (not aiOn and not triggerHeld) then
+                state = "waiting"
+            elseif not assigned or turret.inRange == false then
                 state = "out of range"
             elseif turret.hasLineOfSight == false then
                 state = "no sight"
@@ -2192,15 +2148,15 @@ function Meridian:weaponMounts()
             local maxRange = weapon and weapon.range or nil
             local glow = turret.shotGlow or 0
             local progress = cooldownMax > 0 and math.max(0, math.min(1, 1 - cooldown / cooldownMax)) or 1
-            local targetName = targetEntity and self:contactName(targetEntity) or nil
-            local hostile = targetEntity ~= nil
+            local targetName = order and order.name or nil
+            local hostile = order ~= nil and self:isHostileFaction(order.faction)
             if not entry then
                 entry = {
                     mountId = mountId,
                     name = name,
                     size = size,
                     group = gIdx,
-                    enabled = groupOn,
+                    on = order ~= nil,
                     classLabel = classLabel,
                     classKey = classKey,
                     rangeBand = rangeBand,
@@ -2224,7 +2180,7 @@ function Meridian:weaponMounts()
                 entry.name = name
                 entry.size = size
                 entry.group = gIdx
-                entry.enabled = groupOn
+                entry.on = order ~= nil
                 entry.classLabel = classLabel
                 entry.classKey = classKey
                 entry.rangeBand = rangeBand

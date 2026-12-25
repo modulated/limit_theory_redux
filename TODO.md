@@ -21,9 +21,6 @@ In order: each step builds on the one before.
    - [ ] **Material mastery:** recipe mastery makes runs faster and cheaper to rent; let it also
          reduce the materials a run uses.
 3. **NPCs and combat.** Still to do:
-   - [ ] Manual fire for the player. Target lock exists (the overview's Target: every mount that
-         can reach it takes it; Attack turns them on a ship that is not hostile), but the turrets
-         still choose when to fire.
 
 ## 2. Performance
 

@@ -55,6 +55,12 @@ local TIP_W       = 212
 ---@field readoutColor? Color readout text color (default C.text)
 ---@field readoutBold? boolean use medium-weight FiraMono for readout (default false)
 ---@field tooltip? HudDialTooltipSpec|nil optional hover tooltip spec queued when hovered
+---@field width? number the column's width (default `size`): room for `word` and `line`
+---@field badge? string|nil a count on the dial's lower right ("x2")
+---@field word? string|nil what it is doing, beside the keycap
+---@field wordColor? Color
+---@field line? string|nil a line of its own under the keycap (a weapon group's target)
+---@field lineColor? Color
 
 ---@class (exact) HudDial
 ---@field SIZE number
@@ -62,7 +68,7 @@ local TIP_W       = 212
 ---@field STRIP_GAP number
 ---@field STRIP_PAD_Y number
 ---@field stripHeight fun(scale?: number): number
----@field slotHeight fun(size?: number, scale?: number): number
+---@field slotHeight fun(size?: number, scale?: number, lined?: boolean): number
 ---@field clearTooltip fun()
 ---@field queueTooltip fun(spec: HudDialTooltipSpec|nil)
 ---@field drawTooltip fun(spec: HudDialTooltipSpec|nil)
@@ -100,14 +106,15 @@ function HudDial.stripHeight(scale)
 end
 
 --- Composite vertical height of a dial column (readout strip + dial + keycap strip)
---- in design pixels.
+--- in design pixels; `lined` with the line under the keycap.
 ---@param size? number
 ---@param scale? number
+---@param lined? boolean
 ---@return number
-function HudDial.slotHeight(size, scale)
+function HudDial.slotHeight(size, scale, lined)
     local d = size or HudDial.SIZE
     local stripH = HudDial.stripHeight(scale)
-    return stripH + HudDial.STRIP_GAP + d + HudDial.STRIP_GAP + stripH
+    return stripH + HudDial.STRIP_GAP + d + (HudDial.STRIP_GAP + stripH) * (lined and 2 or 1)
 end
 
 --- Clear any queued hover tooltip before rendering a row of dials.
@@ -186,13 +193,14 @@ end
 ---@return boolean over
 function HudDial.draw(spec)
     local d = spec.size or HudDial.SIZE
+    local w = spec.width or d
     local arcD = d - HudDial.ARC_INSET
     local stripH = HudDial.stripHeight(spec.scale)
     local monoFont = E.mono(E.type.mono, false, spec.scale)
 
     Gui:beginVerticalContainer()
     Gui:setClipping(false)
-    Gui:setFixedWidth(d)
+    Gui:setFixedWidth(w)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
     Gui:setSpacing(HudDial.STRIP_GAP)
     local over = Gui:isMouseOver(FocusType.Mouse)
@@ -263,16 +271,28 @@ function HudDial.draw(spec)
         Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
     end
 
+    -- How many it stands for
+    if spec.badge then
+        Gui:beginStackContainer()
+        Gui:setAlignment(AlignHorizontal.Right, AlignVertical.Bottom)
+        Gui:setPadding(3, 0)
+        Gui:setBackgroundColor(BADGE_BG)
+        Gui:setBorderWidth(1)
+        Gui:setBorderColor(spec.progressColor or C.dim)
+        Gui:text(spec.badge, monoFont, C.text)
+        Gui:endContainer()
+    end
+
     Gui:endContainer()
 
-    -- 3. Bottom keycap badge strip
-    Gui:beginStackContainer()
+    -- 3. Bottom keycap badge strip, and what it is doing beside it
+    Gui:beginHorizontalContainer()
     Gui:setClipping(false)
-    Gui:setFixedSize(d, stripH)
+    Gui:setFixedHeight(stripH)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+    Gui:setSpacing(5)
     if spec.key and spec.key ~= "" then
         Gui:beginStackContainer()
-        Gui:setAlignment(AlignHorizontal.Center, AlignVertical.Center)
         Gui:setPadding(3, 0)
         Gui:setBackgroundColor(BADGE_BG)
         Gui:setBorderWidth(1)
@@ -280,7 +300,21 @@ function HudDial.draw(spec)
         Gui:text(spec.key, monoFont, spec.keyTextColor or C.text)
         Gui:endContainer()
     end
+    if spec.word then
+        Gui:text(spec.word, E.font(E.type.caption, "regular", spec.scale), spec.wordColor or C.sub)
+    end
     Gui:endContainer()
+
+    -- 4. A line of its own
+    if spec.line then
+        local font = E.font(E.type.caption, "regular", spec.scale)
+        Gui:beginStackContainer()
+        Gui:setClipping(false)
+        Gui:setFixedSize(w, stripH)
+        Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
+        Gui:text(E.truncate(spec.line, font, w), font, spec.lineColor or C.sub)
+        Gui:endContainer()
+    end
 
     Gui:endContainer()
 

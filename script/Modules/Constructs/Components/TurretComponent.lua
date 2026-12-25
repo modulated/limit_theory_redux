@@ -86,7 +86,6 @@ end
 ---@field aimError number|nil
 ---@field withinAimLimits boolean|nil
 ---@field silenced boolean|nil true when a Vow Engine has sworn the ship to another gun
----@field groupDisabled boolean|nil true when the mount's weapon group is toggled off
 ---@field fireSolution WeaponFireSolution|nil where its next shot goes (WeaponTrackingSystem), nil when it has none
 ---@field aimPosition Position|nil
 ---@field inRange boolean|nil

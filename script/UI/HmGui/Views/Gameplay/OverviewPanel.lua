@@ -211,15 +211,15 @@ local function actionsFor(entry)
     -- Ships: lock, attack, orbit at optimal, release (not the player's own drones and hires)
     if entry.category == "ship" and entry.faction ~= "player" and not entry.signature then
         if game:isTarget(entry.entity) then
-            if not game.attacking and not entry.hostile then
-                add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
+            if game:isAttacking(entry.entity) then
+                add("Hold fire", function() game:ceaseFireOn(entry.entity) end)
+            else
+                add("Attack with every group", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
             end
             add("Clear target", function() game:releaseTarget(entry.entity) end, true, TARGET)
         else
             add("Target", function() game:lockTarget(entry.entity, entry.name, entry.faction) end, true, TARGET)
-            if not entry.hostile then
-                add("Attack", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
-            end
+            add("Attack with every group", function() game:attackTarget(entry.entity, entry.name, entry.faction) end)
         end
         if game:isOrbitingEntity(entry.entity) then
             add("Stop orbiting", function() game:orbitAtOptimal(entry.entity) end, true, GeneralActions.OrbitTarget)
@@ -509,7 +509,7 @@ local function drawRow(entry, apTarget)
     -- What the player has pointed at it: weapons, the autopilot, the camera
     local marker = "  "
     if targeted then
-        marker = game.attacking and "X " or "+ "
+        marker = game:isAttacking(entry.entity) and "X " or "+ "
     elseif same(apTarget, entry.entity) then
         marker = "> "
     elseif same(game.lookingAt, entry.entity) then

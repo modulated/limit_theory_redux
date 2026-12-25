@@ -219,7 +219,7 @@ return function(MeridianClass, D)
 
         -- 6. Target out of weapon range while actively trying to engage
         local tryingFire = self.target and self.target:isValid()
-            and (self.attacking or (self.playerBattery and self.playerBattery.manualTrigger))
+            and (self:isAttacking(self.target) or (self.playerBattery and self.playerBattery.manualTrigger))
         if tryingFire then
             local range = maxWeaponRange(self.playerBattery)
             if range > 0 then

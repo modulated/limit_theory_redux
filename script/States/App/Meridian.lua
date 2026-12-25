@@ -64,7 +64,8 @@
 ---@field public starSystem Entity|nil
 ---@field public travelBodies MeridianTravelBody[]|nil
 ---@field public targets TargetListEntry[]|nil
----@field public weaponGroups table<string, integer>|nil
+---@field public weaponGroups table<string, integer>|nil the guns' groups, for a ship not in the fleet
+---@field public groupOrders table<integer, WeaponGroupOrder>|nil what each weapon group is firing at
 ---@field public battleLog BattleLogEntry[]|nil
 ---@field public forceRecords table<integer, NpcRecord>|nil
 ---@field public armyRecords table<integer, NpcRecord>|nil
@@ -163,7 +164,6 @@
 ---@field public warpFlash number|nil
 ---@field public warpSettle number|nil
 ---@field public weaponCombat WeaponCombatSystem|nil
----@field public weaponGroupEnabled table<integer, boolean>|nil
 ---@field public world Physics|nil
 --- A game's seed: a uint64 from the engine's RNG (boxed cdata, not a Lua
 --- number: tonumber it, or keep to + - * %, before maths that need a number),
@@ -353,6 +353,7 @@ local WorldLabelRenderSystem = require('Modules.UI.Systems.WorldLabelRenderSyste
 local NpcSystem = require('Modules.NPC.Systems.NpcSystem')
 local TargetBrackets = require('UI.TargetBrackets')
 local TextEntry = require('UI.HmGui.Components.TextEntry')
+local WeaponGroups = require('Modules.Constructs.Managers.WeaponGroups')
 -- General actions read (updated) by their own systems, not Meridian's input
 local UPDATED_ELSEWHERE = {
     CycleCamera = true,       -- PlayerController
@@ -1517,9 +1518,12 @@ function Meridian:onInput(data)
     end
 
     if not self.docked and not self:isMapOpen() and self.playerShip then
-        if GeneralActions.ToggleWeaponGroup1:isPressed() then self:toggleWeaponGroup(1) end
-        if GeneralActions.ToggleWeaponGroup2:isPressed() then self:toggleWeaponGroup(2) end
-        if GeneralActions.ToggleWeaponGroup3:isPressed() then self:toggleWeaponGroup(3) end
+        -- (with Ctrl, the function keys are the debug tools')
+        if not Input:isDown(Button.KeyboardControlLeft) and not Input:isDown(Button.KeyboardControlRight) then
+            for group = 1, WeaponGroups.MAX do
+                if GeneralActions["ToggleWeaponGroup" .. group]:isPressed() then self:toggleWeaponGroup(group) end
+            end
+        end
     end
 
     for _, w in ipairs({ { GeneralActions.Inventory, "inventory" }, { GeneralActions.Ship, "ship" },
@@ -1932,6 +1936,7 @@ for _, modName in ipairs({
     'DebugAndFleet',
     'OverviewAndAutopilot',
     'TargetingAndCombat',
+    'WeaponGroups',
     'SensorsAndHud',
     'MissionsAndLaw',
     'WorldAndScene',

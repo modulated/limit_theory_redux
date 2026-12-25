@@ -70,6 +70,7 @@ local PlayerFleet = {
 ---@field baysEmpty integer|nil fighters its bays have lost since it last docked
 ---@field role integer|nil which of its hull's traits it runs, when there is a choice
 ---@field actionBar table<integer, string>|nil the ability bar: key -> ref (ActionBar)
+---@field weaponGroups table<string, integer>|nil which guns fire together: mount id -> group (WeaponGroups)
 
 ------------------------------------------------------------------------------
 -- The fleet

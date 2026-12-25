@@ -263,14 +263,19 @@ package.loaded["Modules.Constructs.Managers.ActionBar"] = {
 local weaponsMountCount = 3
 package.loaded["UI.HmGui.Views.Gameplay.WeaponsPanel"] = {
     SIZE = 48,
-    mounts = function()
+    WIDTH = 84,
+    GAP = 6,
+    ---@param group integer
+    ---@return string
+    keyOf = function(group) return "F" .. group end,
+    groups = function()
         if weaponsMountCount <= 0 then return nil end
-        ---@type { name: string }[]
+        ---@type { group: integer, guns: { mountId: string, name: string }[] }[]
         local out = {}
-        for i = 1, weaponsMountCount do out[i] = { name = "Laser " .. i } end
+        for i = 1, weaponsMountCount do out[i] = { group = i, guns = { { mountId = "m" .. i, name = "Laser " .. i } } } end
         return out
     end,
-    drawSlot = function() return mouseState.hover end,
+    drawGroup = function() return mouseState.hover end,
 }
 
 ---@type { entity: { id: integer, isValid: fun(): boolean }, name: string, category: string, kind: string, distance: number }[]
@@ -402,10 +407,12 @@ local UIJuice = require("UI.HmGui.Components.Hud.UIJuice")
 ---@field overviewAvailable fun(): boolean
 ---@field overviewShowing fun(): boolean
 ---@field confirmationShowing fun(): boolean
----@field targetList fun(): { entity: { id: integer, isValid: fun(): boolean, get: fun(): nil }, name: string, kind: string, faction: integer, attack: boolean }[]
+---@field targetList fun(): { entity: { id: integer, isValid: fun(): boolean, get: fun(): nil }, name: string, kind: string, faction: integer }[]
 ---@field maxTargets fun(): integer
 ---@field isActiveTarget fun(): boolean
 ---@field isHostileFaction fun(): boolean
+---@field groupsOn fun(): integer[]
+---@field isAttacking fun(): boolean
 ---@field isTarget fun(): boolean
 ---@field actionSlot fun(self: MockHudGame, i: integer): ActionSlotState|nil
 ---@field toggleWindow fun()
@@ -421,7 +428,6 @@ local function makeGame(docked)
         name = "Corsair Scout",
         kind = "ship",
         faction = 2,
-        attack = false,
     }
     return {
         playerShip = shipEntity,
@@ -444,6 +450,8 @@ local function makeGame(docked)
         maxTargets = function() return 4 end,
         isActiveTarget = function() return true end,
         isHostileFaction = function() return false end,
+        groupsOn = function() return { 1, 2 } end,
+        isAttacking = function() return true end,
         isTarget = function() return false end,
         ---@param i integer
         ---@return ActionSlotState|nil
@@ -634,7 +642,7 @@ for _, vp in ipairs(VIEWPORTS) do
 
             -- 1) ActionBarPanel
             local slotSize = E.fitWidth(48, s)
-            local expectedBarW = 6 * slotSize + 5 * 6 + 6 + 14 + 6 + 3 * slotSize + 2 * 6
+            local expectedBarW = 6 * slotSize + 5 * 6 + 6 + 14 + 6 + 3 * E.fitWidth(84, s) + 2 * 6
             local estBarW = ActionBarPanel.estimateWidth(6, 3, s)
             check(estBarW == expectedBarW, string.format(
                 "6-slot 3-gun ActionBarPanel width must be %d design px at %s (got %d)",

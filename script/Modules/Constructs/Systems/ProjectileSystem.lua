@@ -816,7 +816,7 @@ function ProjectileSystem:refreshPointDefense(batteries)
                     if turrets and #turrets > 0 then
                         for mi = 1, #turrets do
                             local mount = turrets[mi]
-                            if mount and mount.component and not mount.component.groupDisabled and not mount.component.silenced then
+                            if mount and mount.component and not mount.component.silenced then
                                 local spec = resolveMountWeapon(battery, mi, mount)
                                 local profile = spec and WeaponClassData.forWeapon(spec) or nil
                                 if battery.standsWatch or (profile and profile.antiSwarm) then

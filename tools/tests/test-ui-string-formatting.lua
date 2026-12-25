@@ -221,6 +221,8 @@ do
         "UI.HmGui.Components.Hud.ItemTooltip",
         "Shared.Definitions.ItemTiers",
         "UI.HmGui.Components.ScrollBar",
+        "UI.HmGui.Components.TextEntry",
+        "UI.HmGui.Components.WeaponGroupTable",
     }
     for _, modName in ipairs(stubModules) do
         if not package.loaded[modName] then

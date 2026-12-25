@@ -162,7 +162,7 @@ local game = setmetatable({ currentSystemId = 1 }, {
     ---@param method string
     ---@return nil|fun(_game: userdata, entry: Thing): ({ here: string, go: string, stop: string, running: boolean, inReach: fun(): boolean, halt: fun() }|nil)|fun(): string[]|fun(): nil|fun()
     __index = function(_, method)
-        if method == "docked" or method == "lookingAt" or method == "attacking" or method == "playerShip" then return nil end
+        if method == "docked" or method == "lookingAt" or method == "playerShip" then return nil end
         if method == "harvestPlanFor" then
             ---@param _game userdata
             ---@param entry Thing
