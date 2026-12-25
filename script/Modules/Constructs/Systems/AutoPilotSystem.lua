@@ -301,7 +301,10 @@ function AutoPilotSystem:pathSpheres(shipPos, target, targetEntity)
             ---@type number
             local hard = radius * (1 + margin)
             -- The star: round its radiation, not just its surface
-            if b.kind == "star" then hard = math.max(hard, radius * Config.game.starHazard.outer * 1.05) end
+            if b.kind == "star" then
+                local starHard = radius * Config.game.starHazard.outer * 1.05
+                if starHard > hard then hard = starHard end
+            end
             local wide = hard * 1.3
             local tx, ty, tz = target.x - pos.x, target.y - pos.y, target.z - pos.z
             if tx * tx + ty * ty + tz * tz < hard * hard then hard = radius * 1.05 end
@@ -1100,7 +1103,8 @@ function AutoPilotSystem:update(dt, shipEntity)
         local desiredMult = (remWarpDist > 0) and math.max(1.0, math.min(cruiseMax, easeInMult, decelMult)) or 1.0
 
         if ap.warpTargetMult then
-            desiredMult = math.min(desiredMult, (ap.warpTargetMult + 1.0) * math.exp(DRIVE_GROWTH * dt))
+            local growthCap = (ap.warpTargetMult + 1.0) * math.exp(DRIVE_GROWTH * dt)
+            if growthCap < desiredMult then desiredMult = growthCap end
         end
 
         -- A margin ahead: off before the drive's own look-ahead would cut it
