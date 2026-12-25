@@ -252,8 +252,8 @@ function TextEntry.search(id, o)
     Gui:setAlignment(AlignHorizontal.Left, AlignVertical.Stretch)
     Gui:setPaddingEx(o.pad, 0, o.pad, 0)
     TextEntry.text("search:" .. id, value, {
+        -- (no height: a box taller than its text draws the text at its top)
         width = o.width - crossW - o.pad * 2,
-        height = o.height,
         size = o.size,
         color = c.text,
         selection = c.select,

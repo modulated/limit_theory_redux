@@ -617,16 +617,17 @@ end
 ---@param primary boolean|nil
 ---@param enabled boolean|nil
 ---@param height number|nil (20)
+---@param key string|nil tells it from others with the same label, which light up with it as it is pressed
 ---@return boolean clicked
-function EdgeStyle.rowButton(label, width, primary, enabled, height)
+function EdgeStyle.rowButton(label, width, primary, enabled, height, key)
     local C = EdgeStyle.color
     if enabled == nil then enabled = true end
     Gui:beginStackContainer()
     Gui:setFixedSize(width, height or 20)
     Gui:setChildrenAlignment(AlignHorizontal.Center, AlignVertical.Center)
     local hover = enabled and (Gui:isMouseOver(FocusType.Mouse) and not ScrollBar.anyHovered())
-    if hover then Sfx.hover("edge.row|" .. label) end
-    local glow = enabled and Motion.press("edge.row|" .. label, hover) or 0
+    if hover then Sfx.hover("edge.row|" .. (key or label)) end
+    local glow = enabled and Motion.press("edge.row|" .. (key or label), hover) or 0
     Gui:setBorderWidth(1)
     if primary and enabled then
         Gui:setBackgroundColor(Motion.mix(hover and C.teal or C.tealSoft, PRESS_FILL, glow))
