@@ -36,7 +36,7 @@ return Harvest.spec({
             local info = near.info
             local rock = mining:trackAsteroid(info.field, info.asteroid, { x = info.pos.x, y = info.pos.y, z = info.pos.z })
             -- (they leave a claimed rock alone without a permit)
-            if rock.yield >= 1 and not MiningClaims:poaching(rock.itemId, game.simTime or 0) then
+            if rock.yield >= 1 and not MiningClaims:rockPoaching(rock, game.simTime or 0) then
                 ---@type MineableRockInfo
                 local source = { entity = info.entity, field = info.field, asteroid = info.asteroid, pos = info.pos, scale = info.scale, rock = rock }
                 digs[#digs + 1] = {

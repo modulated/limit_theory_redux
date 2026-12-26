@@ -165,12 +165,33 @@ local function describeRock(game, e, reach)
         return string.format("Mining... (%d%%)", pct), ROCK
     end
     local def, mount = game:miningMount(nil, "mining")
-    if not def then return "Needs a Mining Laser", ROCK, true end
+    local hasPickers = not def and require("Modules.Constructs.Managers.DroneKinds.Harvest").racked(game, "pickers") > 0
+    if not def and not hasPickers then return "Needs a Mining Laser", ROCK, true end
     local MiningClaims = require("Modules.Economy.Managers.MiningClaims")
     local AsteroidOre = require("Shared.Helpers.AsteroidOre")
+    local now = game.simTime or 0
     local ore = AsteroidOre.ofEntity(e.entity)
-    if ore and MiningClaims:poaching(ore.id, game.simTime or 0) then
+    local poached = ore ~= nil and MiningClaims:poaching(ore.id, now)
+    if not poached then
+        local OreTurning = require("Modules.Exploration.Managers.OreTurning")
+        if next(OreTurning.live) then
+            for _, spawned in ipairs(require("Modules.CelestialObjects.Systems.AsteroidFieldSystem"):getSpawnedEntities()) do
+                if SystemOverview.same(spawned.entity, e.entity) then
+                    local turned, share = OreTurning:of(spawned.field, spawned.asteroid)
+                    if turned and share > 0 and MiningClaims:poaching(turned.id, now) then
+                        poached = true
+                    end
+                    break
+                end
+            end
+        end
+    end
+    if poached then
         return "Claimed: needs a mining permit", { 1.0, 0.75, 0.35 }
+    end
+    if not def then
+        if e.distance > Config.game.drones.harvest.range then return "Fly closer for Pickers", ROCK end
+        return "Pickers can mine", ROCK
     end
     if e.distance > reach then return "Fly closer to mine", ROCK end
     return keyHint(mount, "mine", "Mining Laser"), ROCK

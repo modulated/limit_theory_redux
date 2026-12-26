@@ -32,11 +32,12 @@ local Items = require("Shared.Registries.Items")
 ---@field list FieldTurning[] every field turning or settling, in any system
 ---@field live table<Entity, table<integer, LiveTurning>> belt -> field index -> its turning, in the system being played
 ---@field timer number
+---@field version integer monotonic version bumped whenever live turning fields change
 ---@field progress fun(state: FieldTurning, now: number): number
 ---@field shareOf fun(state: FieldTurning, field: AsteroidField, asteroid: BeltAsteroidRecord, progress: number): number
 ---@field pick fun(seed: GameSeed): integer|nil
 ---@field site fun(rng: RNG): { x: number, y: number, z: number }|nil
-local OreTurning = { list = {}, live = setmetatable({}, { __mode = "k" }), timer = 0 }
+local OreTurning = { list = {}, live = setmetatable({}, { __mode = "k" }), timer = 0, version = 0 }
 
 local VIOLET = { 0.80, 0.66, 1.00 }
 
@@ -50,6 +51,7 @@ function OreTurning:reset()
     self.list = {}
     self.live = setmetatable({}, { __mode = "k" })
     self.timer = 0
+    self.version = self.version + 1
 end
 
 --- How far a field has turned, 0..1: up while its rift stands, down after.
@@ -130,6 +132,7 @@ function OreTurning:refresh(systemId)
             end
         end
     end
+    self.version = self.version + 1
 end
 
 --- A rift stands here: any field right beside it begins to turn (unless
