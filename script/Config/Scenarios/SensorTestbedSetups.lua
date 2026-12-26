@@ -117,6 +117,7 @@ local function like(base, own)
     return o
 end
 
+---@return SensorTestbedObjectSpec[]
 local function ladder()
     ---@type SensorTestbedObjectSpec[]
     local objects = {}
@@ -139,6 +140,7 @@ local function ladder()
     return objects
 end
 
+---@return SensorTestbedObjectSpec[]
 local function group()
     ---@type SensorTestbedObjectSpec[]
     local objects = {}
@@ -151,6 +153,7 @@ local function group()
     return objects
 end
 
+---@return SensorTestbedObjectSpec[]
 local function listeners()
     ---@type SensorTestbedObjectSpec[]
     local objects = {}

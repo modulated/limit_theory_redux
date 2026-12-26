@@ -54,6 +54,7 @@ local REPEAT_AFTER, REPEAT_EVERY = 0.4, 0.06
 local G = UniverseScaleConfig.globalScale -- game units per real metre
 
 -- The HUD's size: the window height, times the UI Scale setting
+---@return number
 local function hudScale() return Window:height() / 1080 * GameState.ui.hudScale end
 -- Meridian binds backquote (`~`) to the Debug Menu, so radar focus uses G
 local FOCUS_KEY, FOCUS_KEY_NAME = Button.KeyboardG, "G"

@@ -199,6 +199,7 @@ local NAME_POOLS = {
 
 local cacheModelCache = nil
 
+---@return SalvageConfig
 local function cfg()
     return ExplorationData.salvage()
 end
@@ -256,6 +257,7 @@ local function distance3(a, b)
     return math.sqrt(dx * dx + dy * dy + dz * dz)
 end
 
+---@return MeshWithMaterial[]
 local function getCacheModel()
     if cacheModelCache then return cacheModelCache end
     local PropModels = require("Shared.Gen.Models.PropModels")
@@ -1183,6 +1185,7 @@ function SalvageSites:spawnShipWreck(game, pos, record, rng)
         end
     end
 
+    ---@return number
     local function rand01()
         return rng and rng:getUniform() or math.random()
     end

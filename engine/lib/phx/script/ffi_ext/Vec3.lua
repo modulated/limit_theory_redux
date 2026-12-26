@@ -4,6 +4,7 @@
 local function defineVec3(t, mt)
     local Vec3 = mt.__call
 
+    ---@return Vec3f|Vec3d|Vec3i|Position
     function t.Identity()
         return (Vec3(0, 0, 0))
     end

@@ -48,16 +48,19 @@ function GC.Collect()
 end
 
 -- Average GC frequency since Engine_Init
+---@return number
 function GC.GetFrequency()
     return passes / Engine:getTime()
 end
 
 -- GC Memory in Kb
+---@return number
 function GC.GetMemory()
     return collectgarbage('count')
 end
 
 -- Cumulative number of full GC passes
+---@return integer
 function GC.GetPasses()
     return passes
 end

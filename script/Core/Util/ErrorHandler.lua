@@ -7,6 +7,7 @@ local function fg(x) return 30 + x end
 local function bg(x) return 40 + x end
 
 --- The engine, once it is there (this file is loaded before it).
+---@return Engine|nil
 local function engine()
     return rawget(_G, "Core") and Core.FFI and Core.FFI.Engine or nil
 end

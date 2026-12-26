@@ -82,6 +82,7 @@ Registry.DESTROY_MODE   = {
     DESTROY_CHILDREN = 1, -- recursively destroy the whole subtree
 }
 
+---@return string
 function Entity:__tostring()
     local nameComponent = self:get(NameComponent)
     if not nameComponent then
@@ -128,6 +129,7 @@ function Entity.Create(name, ...)
     return entity
 end
 
+---@return boolean
 function Entity:isValid()
     return Registry.Instance:hasEntity(self)
 end
@@ -597,6 +599,7 @@ function Registry:iterMany(t1, t2, t3, t4, t5, ...)
 
         local sp1, sp2, sp3 = s1.sparse, s2.sparse, s3.sparse
         local i = minLen + 1
+        ---@return Entity|nil, Component|nil, Component|nil, Component|nil
         local function step()
             i = i - 1
             local len = #dense
@@ -639,6 +642,7 @@ function Registry:iterMany(t1, t2, t3, t4, t5, ...)
 
         local sp1, sp2, sp3, sp4 = s1.sparse, s2.sparse, s3.sparse, s4.sparse
         local i = minLen + 1
+        ---@return Entity|nil, Component|nil, Component|nil, Component|nil, Component|nil
         local function step()
             i = i - 1
             local len = #dense
@@ -687,6 +691,7 @@ function Registry:iterMany(t1, t2, t3, t4, t5, ...)
 
         local sp1, sp2, sp3, sp4, sp5 = s1.sparse, s2.sparse, s3.sparse, s4.sparse, s5.sparse
         local i = minLen + 1
+        ---@return Entity|nil, Component|nil, Component|nil, Component|nil, Component|nil, Component|nil
         local function step()
             i = i - 1
             local len = #dense
@@ -744,6 +749,7 @@ function Registry:iterMany(t1, t2, t3, t4, t5, ...)
     ---@type Component[]
     local results = {}
     local i = minLen + 1
+    ---@return Entity|nil, ...: Component
     local function step()
         i = i - 1
         local len = #dense
