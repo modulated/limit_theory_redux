@@ -370,7 +370,7 @@ function Garrisons.update(game, dt)
             game:logMessage("The garrison has called its ships back.", PALE)
         end
     end
-    Worldbreaker.update(game, here.station, here.key, alarmed, dt)
+    Worldbreaker.update(game, here.station, here.key, alarmed, here.berths, dt)
     local out, capitals = 0, 0
     -- (a ship can change berths as it comes home, so the ones out are counted after)
     for _, berth in ipairs(here.berths) do tend(here, berth, now) end

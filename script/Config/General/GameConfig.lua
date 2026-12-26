@@ -516,11 +516,14 @@ Config.game = {
         capitals  = { from = 1450, each = 1000, most = 2, every = 15 },
         -- A culverin's great gun (Modules/NPC/Worldbreaker.lua): `charge`
         -- seconds of warning, then it burns for `seconds`, and then it is cold for
-        -- `reload`. It turns its beam no further than `arc` from the way it
-        -- points, `aims` a second as it charges and `sweeps` as it burns;
-        -- everyone hostile within `width` of the beam takes `damage` a second
-        worldbreaker = { charge = 7, seconds = 4, reload = 360, range = Units.km(160), arc = math.rad(32),
-                         aims = math.rad(12), sweeps = math.rad(1.5), width = Units.km(0.9), damage = 9000 },
+        -- `reload`. The station turns to aim it, no faster than `turns` (it
+        -- `gathers` that much speed a second), or `sweeps` as it burns, and
+        -- tips no further than `tilt`. It begins to charge when it `begins`
+        -- to bear, and fires `inLine`. Everyone hostile within `width` of the
+        -- beam takes `damage` a second
+        worldbreaker = { charge = 7, seconds = 4, reload = 360, range = Units.km(160), tilt = math.rad(50),
+                         turns = math.rad(7), gathers = math.rad(3), sweeps = math.rad(1.5), begins = math.rad(25), inLine = math.rad(1.5),
+                         width = Units.km(0.9), damage = 9000 },
     },
 
     -- The two that hunt (Modules/NPC/RiftHunters.lua). `meets`: how close a

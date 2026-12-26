@@ -763,8 +763,11 @@ function _ConfigCredits:formatted() end
 ---@field seconds number
 ---@field reload number
 ---@field range number
----@field arc number
----@field aims number
+---@field tilt number
+---@field turns number
+---@field gathers number
+---@field begins number
+---@field inLine number
 ---@field sweeps number
 ---@field width number
 ---@field damage number

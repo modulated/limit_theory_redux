@@ -12,18 +12,20 @@ local RenderComponents = require("Modules.Rendering.Components")
 local SceneDepth = require("Render.SceneDepth")
 local Sfx = require("Shared.Audio.Sfx")
 local ShipVoice = require("Shared.Audio.ShipVoice")
+local StationTurn = require("Modules.NPC.StationTurn")
 local ffi = require("ffi")
 
 --- The great gun of a culverin (GarrisonModels): a remnant cannon, the only
 --- kind of gun that can break a capital ship at one blow. It charges for all
 --- to see, burns for a few seconds, and then is cold for minutes.
 ---
---- It picks the largest foe before its barrel, large ships and capitals only,
---- and burns everyone hostile who is in the way. It can't turn its beam far,
---- nor fast: whoever keeps out from before the barrel, or is quick, is safe.
+--- The barrel is fixed: the whole station turns to bring it to bear
+--- (StationTurn), on the largest foe about, large ships and capitals only. It
+--- begins to charge as it comes into line, and burns everyone hostile who is
+--- in the way. It is slow to turn: whoever goes round it fast enough is safe.
+--- When it is quiet again it turns back to how it stood.
 ---@class (exact) WorldbreakerShot
 ---@field target Entity|nil who it was aimed at; it goes on without them
----@field way Vec3f where its beam points now
 ---@field t number seconds since it began to charge
 ---@field fired boolean
 ---@field tick number until it next does damage
@@ -32,11 +34,14 @@ local ffi = require("ffi")
 ---@class (exact) Worldbreaker
 ---@field shot WorldbreakerShot|nil
 ---@field station Entity|nil the one that has it
+---@field rest Quat|nil how that stood before it was turned
+---@field spin number how fast it is turning now (rad/s)
+---@field target Entity|nil who it is turning to
 ---@field cold table<string, number> when each can fire again, by station key
 ---@field reset fun()
 ---@field leave fun()
----@field update fun(game: Meridian, station: Entity, key: string, awake: boolean, dt: number)
-local Worldbreaker = { shot = nil, station = nil, cold = {} }
+---@field update fun(game: Meridian, station: Entity, key: string, awake: boolean, berths: GarrisonBerth[], dt: number)
+local Worldbreaker = { shot = nil, station = nil, rest = nil, spin = 0, target = nil, cold = {} }
 
 local NAME = "Worldbreaker"
 local WARN = { 1.0, 0.45, 0.35 }
@@ -96,9 +101,9 @@ local function draw(station, shot, blendMode)
     if blendMode ~= BlendMode.Additive or not station:isValid() then return end
     ensureAssets()
     local c = cfg()
-    local at, _, bore = muzzleOf(station)
+    local at, way, bore = muzzleOf(station)
     local beam, back = strengthOf(shot), bore * BEHIND
-    local eye, way = CameraManager:getEye(), shot.way
+    local eye = CameraManager:getEye()
     local start = Vec3f(at.x - way.x * back - eye.x, at.y - way.y * back - eye.y, at.z - way.z * back - eye.z)
     local matrix = Matrix.LookUp(start, -way, Math.OrthoVector(way))
     local pass = Renderer:currentPass()
@@ -120,18 +125,33 @@ end
 ---@return number radians
 local function between(a, b) return math.acos(math.max(-1, math.min(1, a:dot(b)))) end
 
---- `from` turned towards `to`, by `most` at the most.
----@param from Vec3f
----@param to Vec3f
----@param most number
----@return Vec3f
-local function turned(from, to, most)
-    local off = between(from, to)
-    if off <= most or off < 1e-5 then return to end
-    local k = most / off
-    local s = math.sin(off)
-    local a, b = math.sin((1 - k) * off) / s, math.sin(k * off) / s
-    return Vec3f(from.x * a + to.x * b, from.y * a + to.y * b, from.z * a + to.z * b):normalize()
+--- Turn the station a little towards a heading, gathering speed and losing it
+--- gently.
+---@param game Meridian
+---@param station Entity
+---@param want Quat
+---@param most number how fast it may turn
+---@param berths GarrisonBerth[]
+---@param dt number
+local function swing(game, station, want, most, berths, dt)
+    local rot = station:get(PhysicsComponents.RigidBody):getRigidBody():getRot()
+    local dot = math.abs(rot.x * want.x + rot.y * want.y + rot.z * want.z + rot.w * want.w)
+    local off = 2 * math.acos(math.min(1, dot))
+    if off < 1e-4 or dt <= 0 or StationTurn.held(station) then
+        Worldbreaker.spin = 0
+        return
+    end
+    Worldbreaker.spin = math.min(most, off * 0.8, Worldbreaker.spin + cfg().gathers * dt)
+    StationTurn.to(game, station, rot:slerp(want, math.min(1, Worldbreaker.spin * dt / off)), berths)
+end
+
+--- How the station stands with its barrel along `way`, upright.
+---@param station Entity
+---@param way Vec3f
+---@return Quat
+local function facing(station, way)
+    local up = Vec3f(0, 1, 0)
+    return Quat.FromLookUp(way, up) * Quat.FromLookUp(assert(station.stationMuzzle).out, up):inverse()
 end
 
 --- The foes in its reach: those the station's other guns may fire at.
@@ -153,17 +173,17 @@ local function eachFoe(game, station, at, visit)
     end
 end
 
---- The one worth firing at: the toughest of the capitals before its barrel,
---- or else of the large ships.
+--- The one worth firing at: the toughest of the capitals, or else of the
+--- large ships. None too steeply above it or below.
 ---@param game Meridian
 ---@param station Entity
 ---@return Entity|nil
 local function choose(game, station)
-    local at, out = muzzleOf(station)
+    local at = station:get(PhysicsComponents.RigidBody):getRigidBody():getPos()
     ---@type Entity|nil, number
     local best, most = nil, 0
     eachFoe(game, station, at, function(foe, way)
-        if foe.sizeClass ~= "capital" and foe.sizeClass ~= "large" or between(way, out) > cfg().arc then return end
+        if foe.sizeClass ~= "capital" and foe.sizeClass ~= "large" or math.abs(way.y) > math.sin(cfg().tilt) then return end
         local worth = game:shipToughness(foe.entity) * (foe.sizeClass == "capital" and 100 or 1)
         if worth > most then best, most = foe.entity, worth end
     end)
@@ -173,12 +193,12 @@ end
 --- Everyone hostile in the beam burns.
 ---@param game Meridian
 ---@param station Entity
----@param shot WorldbreakerShot
-local function burn(game, station, shot)
-    local c, at = cfg(), muzzleOf(station)
+local function burn(game, station)
+    local c = cfg()
+    local at, out = muzzleOf(station)
     local WeaponClassData = require("Shared.Data.WeaponClassData")
     eachFoe(game, station, at, function(foe, way, distance)
-        local off = between(way, shot.way)
+        local off = between(way, out)
         local body = foe.entity:get(PhysicsComponents.RigidBody)
         local reach = c.width + (body and body:getRigidBody():getBoundingRadius() or 0) * 0.6
         if off > math.pi / 2 or math.sin(off) * distance > reach then return end
@@ -208,7 +228,7 @@ end
 
 function Worldbreaker.leave()
     stop()
-    Worldbreaker.station = nil
+    Worldbreaker.station, Worldbreaker.rest, Worldbreaker.target, Worldbreaker.spin = nil, nil, nil, 0
 end
 
 function Worldbreaker.reset()
@@ -220,10 +240,10 @@ end
 ---@param station Entity
 ---@param target Entity
 local function begin(game, station, target)
-    local at, out, bore = muzzleOf(station)
+    local at, _, bore = muzzleOf(station)
     ---@type WorldbreakerShot
     local shot = {
-        target = target, way = out, t = 0, fired = false, tick = 0,
+        target = target, t = 0, fired = false, tick = 0,
         drawn = Entity.Create("WorldbreakerBeam", PhysicsComponents.Transform(),
             RenderComponents.PointLight(Color(0.72, 0.62, 1.0, 1.0), bore * 14, 0),
             RenderComponents.Render(function(_, blendMode)
@@ -248,36 +268,58 @@ end
 ---@param station Entity
 ---@param key string
 ---@param awake boolean its garrison is fighting
+---@param berths GarrisonBerth[]
 ---@param dt number
-function Worldbreaker.update(game, station, key, awake, dt)
+function Worldbreaker.update(game, station, key, awake, berths, dt)
     if not station.stationMuzzle then return end
-    Worldbreaker.station = station
+    local rb = station:get(PhysicsComponents.RigidBody):getRigidBody()
+    if Worldbreaker.station ~= station then
+        Worldbreaker.leave()
+        Worldbreaker.station, Worldbreaker.rest = station, rb:getRot()
+    end
     local c, now, shot = cfg(), game.simTime or 0, Worldbreaker.shot
-    if not shot then
-        if not awake or now < (Worldbreaker.cold[key] or 0) then return end
-        local target = choose(game, station)
-        if target then begin(game, station, target) end
-        return
-    end
-    -- (one that has begun to charge fires, at whoever is there then)
-    if not awake and not shot.fired then
+    -- (one that has begun to burn burns on, whatever becomes of the target)
+    if not awake and not (shot and shot.fired) then
         stop()
+        Worldbreaker.target = nil
+        swing(game, station, assert(Worldbreaker.rest), c.turns, berths, dt)
         return
     end
-    shot.t = shot.t + dt
-    local at, out = muzzleOf(station)
-    local target = shot.target
-    local aimed = target and target:isValid() and target:get(PhysicsComponents.RigidBody)
-    if aimed then
-        local p = aimed:getRigidBody():getPos()
+    if not shot and now < (Worldbreaker.cold[key] or 0) then return end
+    if not (shot and shot.fired) then
+        -- Another, if the one it was after is gone
+        local health = Worldbreaker.target and Worldbreaker.target:isValid() and Worldbreaker.target:get(CoreComponents.Health)
+        if not health or health:isDestroyed() then Worldbreaker.target = choose(game, station) end
+    end
+    local target = Worldbreaker.target
+    local held = target and target:isValid() and target:get(PhysicsComponents.RigidBody)
+    local off = math.huge
+    if held then
+        local p, at = held:getRigidBody():getPos(), rb:getPos()
         local way = Vec3f(p.x - at.x, p.y - at.y, p.z - at.z):normalize()
-        if between(way, out) > c.arc then way = turned(out, way, c.arc) end
-        shot.way = turned(shot.way, way, (shot.fired and c.sweeps or c.aims) * dt)
+        swing(game, station, facing(station, way), shot and shot.fired and c.sweeps or c.turns, berths, dt)
+        local _, out = muzzleOf(station)
+        off = between(way, out)
     end
+    if not shot then
+        if target and off < c.begins then begin(game, station, target) end
+        return
+    end
+    -- It charges, and holds its fire until it is in line
+    if not shot.fired then
+        if not target then
+            stop()
+            return
+        end
+        shot.target = target
+        shot.t = math.min(shot.t + dt, off < c.inLine and math.huge or c.charge - 0.01)
+    else
+        shot.t = shot.t + dt
+    end
+    local at = muzzleOf(station)
+    assert(shot.drawn:get(PhysicsComponents.Transform)):setPos(at)
     local light = shot.drawn:get(RenderComponents.PointLight)
-    if light then
-        light:setIntensity(shot.fired and 26 * strengthOf(shot) or 9 * (shot.t / c.charge) ^ 2)
-    end
+    if light then light:setIntensity(shot.fired and 26 * strengthOf(shot) or 9 * (shot.t / c.charge) ^ 2) end
     if shot.t < c.charge then return end
     if not shot.fired then
         shot.fired = true
@@ -289,10 +331,11 @@ function Worldbreaker.update(game, station, key, awake, dt)
         shot.tick = shot.tick - dt
         if shot.tick <= 0 then
             shot.tick = shot.tick + TICK
-            burn(game, station, shot)
+            burn(game, station)
         end
     elseif shot.t > c.charge + c.seconds + DIES then
         stop()
+        Worldbreaker.target = nil
     end
 end
 

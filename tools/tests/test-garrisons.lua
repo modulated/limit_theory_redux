@@ -29,6 +29,7 @@ HeadlessEnv.setPreload("Modules.Physics.BuildShapes", function()
     return { body = function() return env.makeRigidBody(Position(0, 0, 0), 1) end }
 end)
 
+local BerthLanes = require("Modules.NPC.BerthLanes")
 local BerthApproach = require("Modules.Exploration.Managers.BerthApproach")
 local CoreComponents = env.CoreComponents
 local Factions = require("Modules.NPC.Factions")
@@ -201,6 +202,7 @@ local contacts = {}
 rawset(station, "weaponBattery", { targetCandidates = contacts })
 ---@type table<EntityId, number>
 local power = {}
+local stationBody = assert(station:get(PhysicsComponents.RigidBody)):getRigidBody()
 rawset(Firepower, "byShip", function() return power end)
 ---@param guns number
 ---@param sizeClass string
@@ -337,13 +339,35 @@ check(Worldbreaker.shot == nil, "then it is cold")
 local kept = Garrisons.snapshot().cold["1:9"]
 check(kept ~= nil and kept > assert(game.simTime), "and a save remembers that")
 rawset(game, "simTime", kept)
-for _, contact in ipairs(contacts) do contact.position = Position(0, 0, 12) end
-aim(1)
-check(Worldbreaker.shot == nil, "it does not fire at a ship behind it")
+---@type Position
+local behind = Position(12, 0, 0)
+for _, contact in ipairs(contacts) do
+    contact.position = behind
+    contact.body:setPos(behind)
+end
+---@return Vec3f
+local function barrel() return stationBody:getRot():mulV(Vec3f(0, 0, -1)) end
+aim(3)
+check(Worldbreaker.shot == nil and barrel().z > -0.999, "for a ship abeam, the whole station begins to turn")
+aim(math.pi / 2 / gun.turns + 4)
+check(barrel().x > 0.98 and Worldbreaker.shot ~= nil, "until its barrel points at it")
+aim(gun.charge + gun.seconds + 2)
+local worst = 0
+for _, berth in ipairs(assert(Garrisons.here).berths) do
+    if berth.ship then
+        local want = BerthLanes.placeOf(station, berth.spec)
+        local lies = assert(berth.ship:get(PhysicsComponents.RigidBody)):getRigidBody():getPos()
+        worst = math.max(worst, math.abs(want.x - lies.x) + math.abs(want.y - lies.y) + math.abs(want.z - lies.z))
+    end
+end
+check(worst < 0.001, "and its berthed ships with it")
+rawset(game, "simTime", assert(game.simTime) + gun.reload)
 for _, contact in ipairs(contacts) do contact.position, contact.sizeClass = Position(0, 0, -9), "small" end
 aim(1)
 check(Worldbreaker.shot == nil, "nor at a small one")
 for i = #contacts, 1, -1 do contacts[i] = nil end
+aim(cfg.calm + 40)
+check(barrel().z < -0.999, "all quiet: it turns back to how it stood")
 Garrisons.restore(nil)
 flying, laid = {}, {}
 Garrisons.moor(game, station, "1:9")
